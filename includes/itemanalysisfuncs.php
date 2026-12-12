@@ -9,13 +9,6 @@
 class ItemAnalysisFuncs
 {
 	/**
-	 * Raw score (a 0-1 fraction of the points possible) at or above which a
-	 * score counts as full credit.  Part raw scores are stored rounded to 2
-	 * decimals and question raw scores to 4, so only all-parts-correct reaches it.
-	 */
-	const FULL_CREDIT_MIN = 0.9999;
-
-	/**
 	 * Whether the final score awarded on a question is full credit.
 	 *
 	 * This is the raw score the gradebook uses, before penalties are applied,
@@ -25,7 +18,8 @@ class ItemAnalysisFuncs
 	 * @return bool
 	 */
 	public static function isFinalFullCredit($questionData) {
-		return is_array($questionData) && ($questionData['rawscore'] ?? 0) >= self::FULL_CREDIT_MIN;
+		$raw = $questionData['rawscore'] ?? null;
+		return is_numeric($raw) && $raw >= 1;
 	}
 
 	/**
@@ -53,13 +47,19 @@ class ItemAnalysisFuncs
 			// nothing was ever submitted on the first version
 			return false;
 		}
+		$scoredver = $questionData['scored_version'] ?? 0;
+		$firstqid = $firstver['qid'] ?? null;
+		$scoredqid = $questionData['question_versions'][$scoredver]['qid'] ?? null;
+		if ($firstqid === null || $firstqid != $scoredqid) {
+			// A regenerated group question can select a different question.
+			return false;
+		}
 		// answer weights were recorded when the question was scored;
 		// treat a version without them as a single-part question, as scoring does
 		$answeights = isset($firstver['answeights']) && is_array($firstver['answeights'])
 			? $firstver['answeights'] : array(1);
 
-		$weighttot = 0;
-		$rawtot = 0;
+		$hasScoredPart = false;
 		foreach ($answeights as $pn => $weight) {
 			if ($weight <= 0) {
 				continue; // this part doesn't count in the score
@@ -68,15 +68,19 @@ class ItemAnalysisFuncs
 				// the first version was left with this part untried
 				return false;
 			}
-			$raw = $firstver['tries'][$pn][0]['raw'] ?? 0;
+			$raw = $firstver['tries'][$pn][0]['raw'] ?? null;
+			if (!is_numeric($raw)) {
+				return false;
+			}
 			if ($raw == -1) {
 				continue; // "don't count in score" submission: leaves it out, like scoring does
 			}
-			// raw -2 (a manual grading item) and 0 both count as no credit here
-			$weighttot += $weight;
-			$rawtot += max($raw, 0) * $weight;
+			if ($raw < 1) {
+				return false;
+			}
+			$hasScoredPart = true;
 		}
-		return $weighttot > 0 && $rawtot / $weighttot >= self::FULL_CREDIT_MIN;
+		return $hasScoredPart;
 	}
 
 	/**

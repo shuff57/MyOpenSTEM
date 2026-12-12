@@ -148,6 +148,8 @@ $cases = [
 		qdata([qver(101, []), qver(101, [0 => [1]])], 1, 1), false, true],
 	['regenerated twice: right first, wrong second version, right third',
 		qdata([qver(101, [0 => [1]]), qver(101, [0 => [0]]), qver(101, [0 => [1]])], 1, 0), true, true],
+	['the kept version selected a different question from the group',
+		qdata([qver(101, [0 => [1]]), qver(102, [0 => [1]])], 1, 1), false, true],
 	['multipart: every part right on the first try',
 		qdata([qver(101, [0 => [1], 1 => [1]])], 1), true, true],
 	['multipart: one part wrong on the first try',
@@ -158,6 +160,8 @@ $cases = [
 		qdata([qver(101, [0 => [1], 1 => [1]], [1, 2])], 1), true, true],
 	['multipart: weighted parts, one at 99%',
 		qdata([qver(101, [0 => [1], 1 => [0.99]], [1, 2])], 0.9933), false, false],
+	['multipart: a low-weight part still needs full credit',
+		qdata([qver(101, [0 => [1], 1 => [0]], [10000, 1])], 0.9999), false, false],
 	['multipart: wrong part with weight 0 is ignored',
 		qdata([qver(101, [0 => [1], 1 => [1], 2 => [0]], [1, 1, 0])], 1), true, true],
 	['multipart: part with weight 0 never tried',
@@ -178,9 +182,9 @@ $cases = [
 	['withdrawn for zero points', qdata([qver(101, [])], 0, 0, ['withdrawn' => 1]), false, false],
 	['answer weights never recorded', qdata([qver(101, [0 => [1]], false)], 1), true, true],
 	['final score rounds up to full credit', q1([1], 0.99996), true, true],
-	['final score just under full credit', q1([0.99], 0.9999), false, true],
+	['final score just under full credit', q1([0.99], 0.9999), false, false],
 	['final score below full credit', q1([0.995], 0.995), false, false],
-	['no final score recorded', q1([1], 0, ['rawscore' => null]), true, false],
+	['no final score recorded', q1([1], 0, 101, ['rawscore' => null]), true, false],
 	['not an array', null, false, false],
 	['no question versions', ['rawscore' => 1], false, true],
 	['corrupt first version', ['rawscore' => 1, 'question_versions' => ['x']], false, true],
@@ -308,7 +312,9 @@ function build_stub_course($scenario) {
 	file_put_contents(STUB_DIR . '/includes/itemanalysisfuncs.php', "<?php\nrequire_once " .
 		var_export(realpath(__DIR__ . '/../includes/itemanalysisfuncs.php'), true) . ";\n");
 
-	function _($text) { return $text; }
+	if (!function_exists('_')) {
+		function _($text) { return $text; }
+	}
 	function loadGbMode($cid, $useGet = true, $store = false, $defgbmode = null) { return 0; }
 	function gbmodeGet($gbmode, $field) { return 0; }
 
@@ -395,18 +401,14 @@ function page_checks($scenario, array $expect, $wantcols) {
 			check("page ($scenario) row $num cell $i", $row[$i] ?? null, $expected);
 		}
 	}
-	// part rows are left out of the alignment check: they have always held
-	// one cell more than the header when the assessment shows no help links
 	$isPart = function ($r) {
 		return in_array($r['cells'][1] ?? '', ['Part 1', 'Part 2']);
 	};
-	$spans = array_column(array_filter($rows, function ($r) use ($isPart) {
-		return !$isPart($r);
-	}), 'spans');
+	$spans = array_column($rows, 'spans');
 	check("page ($scenario): column count", $cols, $wantcols);
-	check("page ($scenario): question and group rows line up with the header",
+	check("page ($scenario): all rows line up with the header",
 		array_values(array_unique($spans)), [$cols]);
-	check("page ($scenario): the part rows are there", count($rows) - count($spans), 2);
+	check("page ($scenario): the part rows are there", count(array_filter($rows, $isPart)), 2);
 	// numeric sorting for the # column, text for Question, none for Grade,
 	// numeric again from Average Score through the time column, and for the
 	// help column when the assessment has one
@@ -415,11 +417,11 @@ function page_checks($scenario, array $expect, $wantcols) {
 	check("page ($scenario): sorting is set up for the new columns", strpos($html, $sort) !== false, true);
 	if ($scenario === 'sectionA') {
 		check('header describes the first try column',
-			strpos($html, '<th scope="col" title="Percentage of students who completed this question who earned full credit on their first try: ') !== false, true);
+			strpos($html, '<th scope="col" title="Full credit on the first recorded try of each scored part') !== false, true);
 		check('header labels', strpos($html, 'First Try<br/>% Full Credit</th>') !== false &&
 			strpos($html, 'Final Score<br/>% Full Credit</th>') !== false, true);
 		check('the explanation is printed',
-			strpos($html, '% Full Credit under First Try is the percentage of students who completed the question') !== false, true);
+			strpos($html, 'First Try counts full credit on the first recorded submission') !== false, true);
 	}
 }
 

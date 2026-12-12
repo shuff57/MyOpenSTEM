@@ -307,8 +307,8 @@
 	echo "<tr><th scope=\"col\"># <span class=\"sr-only\">Question Number</span></th><th scope=\"col\">Question</th><th scope=\"col\">Grade</th>";
 	//echo "<th scope=\"col\">Average Score<br/>All</th>";
 	echo "<th scope=\"col\" title=\"Average score for all students who attempted this question\">Average Score</th>";
-	echo "<th scope=\"col\" title=\"Percentage of students who completed this question who earned full credit on their first try: the first submission of every scored part on the first version of the question, in the attempt kept for the grade. Retries, regens, and manual score overrides are not counted.\">" . _('First Try') . "<br/>" . _('% Full Credit') . "</th>";
-	echo "<th scope=\"col\" title=\"Percentage of students who completed this question whose final score is full credit, after retries, regens, and manual score overrides. Like Average Score, this is before any penalties are applied.\">" . _('Final Score') . "<br/>" . _('% Full Credit') . "</th>";
+	echo "<th scope=\"col\" title=\"Full credit on the first recorded try of each scored part in the original question version, using the attempt kept for the grade.\">" . _('First Try') . "<br/>" . _('% Full Credit') . "</th>";
+	echo "<th scope=\"col\" title=\"Full credit on the recorded raw score after retries, new versions, and teacher overrides.\">" . _('Final Score') . "<br/>" . _('% Full Credit') . "</th>";
 	if ($submitby == 'by_question') {
 		echo "<th title=\"Average number of tries and regens (new versions)\" scope=\"col\">Average Tries<br/>(Regens)</th>";
 	} else {
@@ -395,17 +395,16 @@
 				if ($pts>0) {
 					$pc = round(100*$avg);
 					$pc2 = round(100*$avg2);
+					$completed = $qcnt[$qid] - $qincomplete[$qid];
+					$fullfinal = ItemAnalysisFuncs::pct($qfullcredit[$qid] ?? 0, $completed);
+					$fullfirst = isset($needmanualgrade[$qid]) ? 'N/A'
+						: ItemAnalysisFuncs::pct($qfirsttry[$qid] ?? 0, $completed);
 				} else {
 					$pc = 'N/A';
 					$pc2 = 'N/A';
+					$fullfirst = 'N/A'; $fullfinal = 'N/A';
 				}
 				$pi = round(100*$qincomplete[$qid]/$qcnt[$qid],1);
-				// Full credit rates use the same students as Average Score: those who
-				// completed the question.  First-try success isn't reported on questions
-				// that require manual grading, since it isn't scored automatically.
-				$fullfinal = ItemAnalysisFuncs::pct($qfullcredit[$qid] ?? 0, $qcnt[$qid] - $qincomplete[$qid]);
-				$fullfirst = isset($needmanualgrade[$qid]) ? 'N/A'
-					: ItemAnalysisFuncs::pct($qfirsttry[$qid] ?? 0, $qcnt[$qid] - $qincomplete[$qid]);
 				if ($qcnt[$qid] - $qincomplete[$qid]>0) {
 					$avgatt = round($attempts[$qid]/($qcnt[$qid] - $qincomplete[$qid]),2);
 					$avgreg = round($regens[$qid]/($qcnt[$qid] - $qincomplete[$qid]),2);
@@ -515,7 +514,7 @@
 					$cntpartscores = isset($partscores[$qid][$pn]) ? count($partscores[$qid][$pn]) : 0;
 					echo round(100*($qcnt[$qid] - $cntpartscores)/($qcnt[$qid])).'%';
 					echo '</td>';
-					echo '<td colspan=3></td>';
+					echo '<td colspan=' . ($showhints ? 3 : 2) . '></td>';
 					echo '</tr>';
 					$rowcnt++;
 				}
@@ -653,9 +652,8 @@
 	echo "Note: Average Score, Tries, Regens, and Times only counts those who completed the problem.<br/>";
 	echo 'Average Score is based on raw score, before any penalties are applied.<br/>';
 	echo 'All averages only include those who have started the assessment.</p>';
-	echo '<p>% Full Credit under First Try is the percentage of students who completed the question with full credit on their first try: the first submission of every scored part on the first version of the question, in the attempt kept for the grade. Retries, regens, and manual score overrides are not counted, a student who regenerated the question before submitting anything does not count, and it is not shown for questions that require manual grading.<br/>';
-	echo '% Full Credit under Final Score is the percentage whose final score is full credit, including retries, regens, and manual score overrides.<br/>';
-	echo 'Both use the same students as Average Score and, like it, are based on raw score, before any penalties are applied.</p>';
+	echo '<p>First Try counts full credit on the first recorded submission of each scored part in the original version of that question. It uses the attempt kept for the grade. Questions that need manual grading show N/A.<br/>';
+	echo 'Final Score counts full credit after retries, new versions, and teacher overrides. Both percentages use completed questions and raw scores before penalties.</p>';
 	if ($submitby == 'by_assessment') {
 		echo '<p>Note: Average time only includes time on the scored assessment attempt.</p>';
 	}
