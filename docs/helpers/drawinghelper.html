@@ -83,7 +83,7 @@ the curve is not drawn for the student. All five closed dots are required and di
 <label>width <input type="text" id="gwidth" value="300"></label>
 <label>height <input type="text" id="gheight" value="300"></label>
 <p class="note">Spacing can be a single value or <code>label:grid</code> (e.g. <code>1:2</code>), or <code>label:smalltick</code> for numberline.<br/>
-Fraction/pi axis labels are shown as decimals in this preview.<br/>
+Use <code>pi/2</code> for radian tick labels or <code>1/4</code> for fraction tick labels.<br/>
 A leading <code>0:</code> on xmin/ymin (e.g. <code>0:-1</code>) gives first-quadrant-style axes.</p>
 </fieldset>
 
@@ -196,7 +196,10 @@ function piDiv(n) { return n < 0 ? 'pi/(' + fd(n) + ')' : 'pi/' + fd(n); }
 function parseScl(str) {
   var p = String(str).split(':');
   var lbl = evalNum(p[0]), grid = p.length > 1 ? evalNum(p[1]) : lbl;
-  return { lbl: lbl, grid: grid, name: p.length > 2 ? p[2] : '' };
+  var label = p[0].trim();
+  var symbolic = /^(?:(?:\d+\s*\*?\s*)?pi(?:\s*\/\s*\d+)?|\d+\s*\/\s*\d+)$/i.test(label);
+  return { lbl: lbl, axisLabel: lbl > 0 && symbolic ? JSON.stringify(label) : lbl,
+    grid: grid, name: p.length > 2 ? p[2] : '' };
 }
 function readSettings() {
   var errs = [];
@@ -262,7 +265,9 @@ function buildBg(s) {
   }
   if (xl === 0) { xl = 1; nox = true; }
   if (yl === 0) { yl = 1; noy = true; }
-  var cmd = 'axes(' + xl + ',' + yl + ',1,' + xg + ',' + yg;
+  var xLabel = nox || s.numberline ? xl : s.xscl.axisLabel;
+  var yLabel = noy ? yl : s.yscl.axisLabel;
+  var cmd = 'axes(' + xLabel + ',' + yLabel + ',1,' + xg + ',' + yg;
   if (nox || noy) { cmd += ',' + (nox ? 0 : 1) + ',' + (noy ? 0 : 1) + ',1);'; }
   else if (s.fqx || s.fqy) { cmd += ',' + (s.fqx ? '"fq"' : 1) + ',' + (s.fqy ? '"fq"' : 1) + ');'; }
   else { cmd += ');'; }
@@ -682,25 +687,16 @@ function generate(ansOverride) {
   S.dec = cur.dec;
   var str = $('#qn' + QN).val() || '';
   var ans;
-  if (ansOverride) {
+  var presetAnswers = ansOverride || (/^;*$/.test(str) && S.presetAnswers);
+  if (presetAnswers) {
     // A preset supplies the exact answers (including symbolic pi multiples),
     // while reusing the normal Common Control output path below.
     warns = [];
-    ans = ansOverride.slice();
+    ans = presetAnswers.slice();
     $('#rawdraw').text('Preset answers (no encoded drawing).');
   } else {
     $('#rawdraw').text(str);
-    var d = decode(str);
-    var hasDrawing = d.lines.length || d.dots.length || d.odots.length || d.tp.length || d.ineq.length;
-    if (S.presetAnswers && !hasDrawing) {
-      // Keep the preset's exact answers when Generate $answers is clicked on
-      // an empty canvas; drawing anything switches back to drawn answers.
-      warns = [];
-      ans = S.presetAnswers.slice();
-      $('#rawdraw').text('Preset answers (no encoded drawing).');
-    } else {
-      ans = convertAll(str);
-    }
+    ans = convertAll(str);
   }
   if ((S.af[0] === 'polygon' || S.af[0] === 'closedpolygon') && ans.length > 1) {
     var isClosed = S.afOut === 'closedpolygon', bgpts = ans.slice();
@@ -795,13 +791,9 @@ function applyTrigPreset() {
   var p = readTrigPreset();
   if (!p.ok) { updateTrigPreset(); return false; }
   var expected = trigExpected(p);
-  if (uniq(expected).length !== 5) {
-    $('#trigmsg').text('The five key points must be distinct.');
-    return false;
-  }
   var ylim = Math.max(2, Math.ceil(p.A + Math.abs(p.D) + 1));
-  $('#xmin').val('-2*pi');
-  $('#xmax').val('2*pi');
+  $('#xmin').val('-pi/2');
+  $('#xmax').val('5*pi/2');
   $('#ymin').val(String(-ylim));
   $('#ymax').val(String(ylim));
   $('#xscl').val('pi/2');
@@ -809,6 +801,7 @@ function applyTrigPreset() {
   $('#gwidth').val('600');
   $('#gheight').val('300');
   $('#snap').val('pi/2:1');
+  $('#bgtext').val('');
   $('#atype').val('twopoint');
   renderSubs();
   $('#asublist input').each(function() { $(this).prop('checked', this.value === 'dot'); });
@@ -821,12 +814,14 @@ function applyTrigPreset() {
 }
 function copyOutput() {
   var ta = document.getElementById('outtext');
-  ta.select();
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(ta.value).catch(function() { document.execCommand('copy'); });
-  } else {
-    document.execCommand('copy');
+  function copySelection() {
+    ta.select();
+    return document.execCommand('copy');
   }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(ta.value).then(function() { return true; }, copySelection);
+  }
+  return Promise.resolve(copySelection());
 }
 $(document).on('click', function(ev) {
   if (!$(ev.target).closest('#asubwrap').length) { $('#asubwrap').prop('open', false); }
@@ -853,8 +848,9 @@ $('#triggen').on('click', function() {
 });
 $('#trigcopy').on('click', function() {
   if (applyTrigPreset()) {
-    copyOutput();
-    $('#trigmsg').text('Generated Common Control and sent it to the clipboard.');
+    copyOutput().then(function(copied) {
+      $('#trigmsg').text(copied ? 'Common Control copied.' : 'Select and copy the generated Common Control.');
+    });
   }
 });
 $('#trigfunc, #trigamp, #trigmid').on('input change', updateTrigPreset);
