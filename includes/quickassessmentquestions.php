@@ -38,6 +38,32 @@ function buildQuickAssessmentQuestion(array $fields, bool $canGradeAxes): array 
             throw new InvalidArgumentException(_('Enter a valid number for the answer.'));
         }
         $control = '$answer = ' . json_encode($answer);
+    } else if ($type === 'numfunc') {
+        $control = buildQuickExpressionControl($get('expression'), $get('variables'), $get('domainmin'), $get('domainmax'));
+    } else if ($type === 'string') {
+        $blankMarker = '/(?<!_)___(?!_)/';
+        if (preg_match_all($blankMarker, $prompt) !== 1) {
+            throw new InvalidArgumentException(_('Use exactly one ___ in the question text to mark the blank.'));
+        }
+        require_once __DIR__ . '/../assess2/questions/answerboxhelpers.php';
+        $accepted = [];
+        $displayed = [];
+        foreach (['blankanswer', 'blankalt1', 'blankalt2'] as $field) {
+            $answer = $get($field);
+            if ($answer === '' && $field !== 'blankanswer') {
+                continue;
+            }
+            $normalized = trim(preg_replace('/\s+/u', ' ', normalizemathunicode($answer)) ?? '');
+            if ($normalized === '' || mb_strlen($answer) > 120 || preg_match('/ \*or\* /i', $normalized)) {
+                throw new InvalidArgumentException(_('Enter each accepted answer separately, up to 120 characters.'));
+            }
+            $accepted[] = $normalized;
+            $displayed[] = $plain($answer);
+        }
+        $control = '$answer = ' . quoteQuickQuestionString(implode(' *or* ', $accepted)) . "\n"
+            . '$strflags = "special_or' . ($get('casesensitive') === '1' ? ',ignore_case=0' : '') . '"' . "\n"
+            . '$showanswer = ' . quoteQuickQuestionString(implode(', ', $displayed));
+        $text = preg_replace($blankMarker, '[AB]', nl2br($plain($prompt), false));
     } else if ($type === 'choices' || $type === 'multans') {
         $correctFields = $type === 'multans' ? ['correct', 'correct2', 'correct3'] : ['correct'];
         $nonempty = static function ($choice) { return $choice !== ''; };
@@ -83,6 +109,52 @@ function buildQuickAssessmentQuestion(array $fields, bool $canGradeAxes): array 
         throw new InvalidArgumentException(_('Choose a question type.'));
     }
     return ['description' => $description, 'type' => $type, 'control' => $control, 'text' => $text];
+}
+
+function quoteQuickQuestionString(string $text): string {
+    // Keep literal backslashes and dollars out of the question interpreter's syntax.
+    return strtr(json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), [
+        '\\\\' => '\x5c', '$' => '\x24',
+    ]);
+}
+
+function buildQuickExpressionControl(string $expression, string $variables, string $min, string $max): string {
+    require_once __DIR__ . '/../assess2/questions/QuestionGenerator.php';
+    $variables = array_map('trim', explode(',', $variables === '' ? 'x' : $variables));
+    if (count($variables) > 3 || count(array_unique($variables)) !== count($variables) || in_array('e', $variables, true) ||
+        !preg_match('/\A[A-Za-z](?:,[A-Za-z]){0,2}\z/', implode(',', $variables))
+    ) {
+        throw new InvalidArgumentException(_('Enter up to three different single-letter variables separated by commas. The letter e is reserved for Euler’s number.'));
+    }
+    $varList = implode(',', $variables);
+    $expression = str_replace('×', '*', normalizemathunicode($expression));
+    if (strlen($expression) > 250 || !preg_match('~\A[A-Za-z0-9_ .+*/^(),\[\]!-]+\z~', $expression)) {
+        throw new InvalidArgumentException(_('Enter an algebraic expression such as 2(x+3) or sin(x).'));
+    }
+
+    $domain = '';
+    if ($min !== '' || $max !== '') {
+        $lower = filter_var($min, FILTER_VALIDATE_FLOAT);
+        $upper = filter_var($max, FILTER_VALIDATE_FLOAT);
+        if ($lower === false || $upper === false || !is_finite($upper - $lower) || $lower >= $upper) {
+            throw new InvalidArgumentException(_('Enter a finite lower and upper grading bound, with the lower bound first.'));
+        }
+        $domain = json_encode($lower) . ',' . json_encode($upper);
+    }
+
+    // Use the same math parser and test-point selection as the native expression grader.
+    [$vars, $testPoints] = numfuncGenerateTestpoints($varList, $domain);
+    $parsed = parseMathQuiet(makepretty(numfuncPrepForEval($expression, $vars)), $varList, [], '', true);
+    if ($parsed === false) {
+        throw new InvalidArgumentException(_('Enter a valid expression using the listed variables.'));
+    }
+    foreach ($testPoints as $point) {
+        if (!isNaN($parsed->evaluateQuiet(array_combine($vars, $point)))) {
+            return '$answer = ' . quoteQuickQuestionString($expression) . "\n"
+                . '$variables = "' . $varList . '"' . ($domain === '' ? '' : "\n" . '$domain = "' . $domain . '"');
+        }
+    }
+    throw new InvalidArgumentException(_('The expression needs real values in the grading interval. Check the answer or choose a different interval.'));
 }
 
 function buildQuickTrigQuestion(string $wave, int $amplitude, int $midline, bool $gradeSpacing, bool $gradeBounds): array {

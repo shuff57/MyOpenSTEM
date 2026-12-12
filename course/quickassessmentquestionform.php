@@ -8,20 +8,47 @@ $quickToken = $_SESSION['quick_question_token'] ??= bin2hex(random_bytes(24));
         <p><label for="quick-question-type"><?php echo _('Question type'); ?></label>
             <select id="quick-question-type" name="quickquestion[type]">
                 <option value="number"><?php echo _('Number'); ?></option>
+                <option value="numfunc"><?php echo _('Algebraic expression'); ?></option>
+                <option value="string"><?php echo _('Fill in the blank'); ?></option>
                 <option value="choices"><?php echo _('Multiple choice'); ?></option>
                 <option value="multans"><?php echo _('Select all that apply'); ?></option>
                 <option value="matching"><?php echo _('Matching'); ?></option>
                 <option value="trig"><?php echo _('Sine or cosine graph'); ?></option>
             </select>
         </p>
-        <div data-quick-types="number choices multans matching">
+        <div data-quick-types="number numfunc string choices multans matching">
             <label for="quick-question-prompt"><?php echo _('Question text'); ?></label><br>
             <textarea id="quick-question-prompt" name="quickquestion[prompt]" rows="3" maxlength="2000" required></textarea>
+            <p data-quick-types="string" hidden><?php echo _('Type ___ where the answer box should appear.'); ?></p>
         </div>
         <p data-quick-types="number">
             <label for="quick-question-number"><?php echo _('Correct answer'); ?></label>
             <input id="quick-question-number" type="number" step="any" name="quickquestion[number]" required>
         </p>
+        <div data-quick-types="numfunc" hidden>
+            <p><label for="quick-expression-answer"><?php echo _('Correct expression'); ?></label>
+                <input id="quick-expression-answer" type="text" name="quickquestion[expression]" maxlength="250" placeholder="2(x+3)" required disabled></p>
+            <p><label for="quick-expression-variables"><?php echo _('Variables (comma-separated)'); ?></label>
+                <input id="quick-expression-variables" type="text" name="quickquestion[variables]" value="x" maxlength="24" size="12" disabled></p>
+            <details>
+                <summary><?php echo _('Grading interval (optional)'); ?></summary>
+                <p><?php echo _('IMathAS compares equivalent expressions using values in this interval. The default is −10 to 10 for each variable.'); ?></p>
+                <p><label for="quick-expression-min"><?php echo _('Lower bound'); ?></label>
+                    <input id="quick-expression-min" type="number" step="any" name="quickquestion[domainmin]" disabled>
+                    <label for="quick-expression-max"><?php echo _('Upper bound'); ?></label>
+                    <input id="quick-expression-max" type="number" step="any" name="quickquestion[domainmax]" disabled></p>
+            </details>
+        </div>
+        <div data-quick-types="string" hidden>
+            <p><label for="quick-blank-answer"><?php echo _('Accepted answer'); ?></label>
+                <input id="quick-blank-answer" type="text" name="quickquestion[blankanswer]" maxlength="120" required disabled></p>
+            <p><label for="quick-blank-alt1"><?php echo _('Alternate answer 1 (optional)'); ?></label>
+                <input id="quick-blank-alt1" type="text" name="quickquestion[blankalt1]" maxlength="120" disabled></p>
+            <p><label for="quick-blank-alt2"><?php echo _('Alternate answer 2 (optional)'); ?></label>
+                <input id="quick-blank-alt2" type="text" name="quickquestion[blankalt2]" maxlength="120" disabled></p>
+            <p><label><input type="checkbox" name="quickquestion[casesensitive]" value="1" disabled>
+                <?php echo _('Require matching capitalization'); ?></label></p>
+        </div>
         <div data-quick-types="choices multans" hidden>
             <p><label for="quick-choice-correct"><?php echo _('Correct answer'); ?></label>
                 <input id="quick-choice-correct" type="text" name="quickquestion[correct]" maxlength="250" required disabled></p>
