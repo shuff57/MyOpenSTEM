@@ -12,6 +12,7 @@
 		exit;
 	}
 	require_once "../includes/gbmode.php";
+	require_once "../includes/itemanalysisfuncs.php";
 	$gbmode = loadGbMode($cid, false, false);
 	if (isset($_GET['stu']) && $_GET['stu']!='') {
 		$stu = Sanitize::onlyInt($_GET['stu']);
@@ -107,6 +108,8 @@
 	$timeontask = array();
 	$attempts = array();
 	$regens = array();
+	$qfirsttry = array();   // completed attempts with full credit on the first try
+	$qfullcredit = array(); // completed attempts whose final score is full credit
     $timeontaskperversion = array();
     $partscores = array();
     $parttries = array();
@@ -240,6 +243,18 @@
                 continue;
             }
 
+            // Full credit on the first try (no retries, regens, or score
+            // overrides) versus on the final score.  Only completed attempts
+            // reach this point, so both use the Average Score denominator.
+            if (!isset($qfirsttry[$questionId])) { $qfirsttry[$questionId] = 0; }
+            if (!isset($qfullcredit[$questionId])) { $qfullcredit[$questionId] = 0; }
+            if (ItemAnalysisFuncs::isFirstTryFullCredit($questionData)) {
+                $qfirsttry[$questionId] += 1;
+            }
+            if (ItemAnalysisFuncs::isFinalFullCredit($questionData)) {
+                $qfullcredit[$questionId] += 1;
+            }
+
             // number of tries on the question version
             $attempts[$questionId] += max($scoredTries);
 
@@ -292,6 +307,8 @@
 	echo "<tr><th scope=\"col\"># <span class=\"sr-only\">Question Number</span></th><th scope=\"col\">Question</th><th scope=\"col\">Grade</th>";
 	//echo "<th scope=\"col\">Average Score<br/>All</th>";
 	echo "<th scope=\"col\" title=\"Average score for all students who attempted this question\">Average Score</th>";
+	echo "<th scope=\"col\" title=\"Percentage of students who completed this question who earned full credit on their first try: the first submission of every scored part on the first version of the question, in the attempt kept for the grade. Retries, regens, and manual score overrides are not counted.\">" . _('First Try') . "<br/>" . _('% Full Credit') . "</th>";
+	echo "<th scope=\"col\" title=\"Percentage of students who completed this question whose final score is full credit, after retries, regens, and manual score overrides. Like Average Score, this is before any penalties are applied.\">" . _('Final Score') . "<br/>" . _('% Full Credit') . "</th>";
 	if ($submitby == 'by_question') {
 		echo "<th title=\"Average number of tries and regens (new versions)\" scope=\"col\">Average Tries<br/>(Regens)</th>";
 	} else {
@@ -355,7 +372,7 @@
 
 		/* helper: render a single question row (updates $rowcnt) */
 		function renderQuestionRow($qid) {
-			global $points,$defpoints,$qcnt,$qincomplete,$qtotal,$attempts,$regens,$timeontask,$timeontaskperversion;
+			global $points,$defpoints,$qcnt,$qincomplete,$qtotal,$attempts,$regens,$timeontask,$timeontaskperversion,$qfirsttry,$qfullcredit;
 			global $partscores,$parttries,$partcounts,$descrips,$withdrawn,$itemnum,$qsetids,$needmanualgrade,$showwork,$extracredit;
 			global $showhints,$vidcnt,$showextref,$submitby,$stu,$cid,$aid,$rowcnt,$avgscore,$qs,$showpartdets;
 
@@ -383,6 +400,12 @@
 					$pc2 = 'N/A';
 				}
 				$pi = round(100*$qincomplete[$qid]/$qcnt[$qid],1);
+				// Full credit rates use the same students as Average Score: those who
+				// completed the question.  First-try success isn't reported on questions
+				// that require manual grading, since it isn't scored automatically.
+				$fullfinal = ItemAnalysisFuncs::pct($qfullcredit[$qid] ?? 0, $qcnt[$qid] - $qincomplete[$qid]);
+				$fullfirst = isset($needmanualgrade[$qid]) ? 'N/A'
+					: ItemAnalysisFuncs::pct($qfirsttry[$qid] ?? 0, $qcnt[$qid] - $qincomplete[$qid]);
 				if ($qcnt[$qid] - $qincomplete[$qid]>0) {
 					$avgatt = round($attempts[$qid]/($qcnt[$qid] - $qincomplete[$qid]),2);
 					$avgreg = round($regens[$qid]/($qcnt[$qid] - $qincomplete[$qid]),2);
@@ -412,6 +435,7 @@
 				$avgtot = "NA";
 				$avgtota = "NA";
 				$pc = 0; $pc2 = 0; $pi = "NA";
+				$fullfirst = 'N/A'; $fullfinal = 'N/A';
 			}
 
 			echo '<td title="'._('Question ID').' '. Sanitize::onlyInt($qsetids[$qid]) . '">'; 
@@ -437,6 +461,8 @@
 				echo ' <span data-tip="' . _('Extra Credit') . '">' . _('EC') . '</span>';
 			}
 			echo '</td>';
+			echo '<td class="c">' . $fullfirst . '</td>';
+			echo '<td class="c">' . $fullfinal . '</td>';
 			if ($submitby == 'by_question') {
 				echo sprintf("<td class=\"c\"><button type=\"button\" class=\"linkbutton\" aria-haspopup=\"dialog\" onclick=\"GB_show('Most Attempts and Regens','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=attr',500,500);return false;\">%s (%s)</button></td>",
 				$cid, Sanitize::onlyInt($aid), Sanitize::onlyInt($qid), Sanitize::encodeStringForDisplay($avgatt), Sanitize::encodeStringForDisplay($avgreg));
@@ -479,6 +505,7 @@
 						echo '0%';
 					}
 					echo '</td>';
+					echo '<td colspan=2></td>'; // full credit rates are not broken out by part
 					echo '<td>';
 					if (!empty($parttries[$qid][$pn])) {
 						echo round(array_sum($parttries[$qid][$pn])/count($parttries[$qid][$pn]), 1);
@@ -507,6 +534,9 @@
 				$groupTimeTotal = 0;
 				$groupTimePerVersionTotal = 0;
 				$groupVidCntTotal = 0;
+				$groupFullCreditTotal = 0; // completed attempts with full credit on the final score
+				$groupFirstTryTotal = 0;   // completed attempts with full credit on the first try,
+				$groupFirstTryCount = 0;   // on questions where first-try success can be told
 				$group_qcnt_sum = 0;
 				$group_qincomplete_sum = 0;
 				$groupShowextref = false;
@@ -530,6 +560,11 @@
 						$groupVidCntTotal += ($vidcnt[$gqid] ?? 0);
 						$groupShowextref |= $showextref[$gqid];
 						$group_effectiveCount_sum += $effective;
+						$groupFullCreditTotal += $qfullcredit[$gqid] ?? 0;
+						if (!isset($needmanualgrade[$gqid])) {
+							$groupFirstTryTotal += $qfirsttry[$gqid] ?? 0;
+							$groupFirstTryCount += $effective;
+						}
 					} else {
 						// if pts<=0, skip percent/attempt/time/regens aggregation entirely (can't compute valid percent)
 						// (do not add to percent_sum or effectiveCount_sum)
@@ -571,6 +606,9 @@
 				} else {
 					echo "<td class=\"c\">N/A</td>";
 				}
+				// pooled over the same completed attempts as the group average
+				echo '<td class="c">' . ItemAnalysisFuncs::pct($groupFirstTryTotal, $groupFirstTryCount) . '</td>';
+				echo '<td class="c">' . ItemAnalysisFuncs::pct($groupFullCreditTotal, $group_effectiveCount_sum) . '</td>';
 				if (is_numeric($groupAvgAtt)) {
 					echo "<td class=\"c\">".Sanitize::encodeStringForDisplay($groupAvgAtt).($groupAvgReg !== 'N/A' ? " ($groupAvgReg)" : "")."</td>";
 				} else {
@@ -597,7 +635,11 @@
 			}
 		}
 		echo "<script type=\"text/javascript\">\n";
-		echo "initSortTable('myTable',Array('N','S',false,'N','N','N','N','N',false),true);\n";
+		if ($showhints) {
+			echo "initSortTable('myTable',Array('N','S',false,'N','N','N','N','N','N','N',false),true);\n";
+		} else {
+			echo "initSortTable('myTable',Array('N','S',false,'N','N','N','N','N','N',false),true);\n";
+		}
 		echo "</script>\n";
 		
 	} else {
@@ -611,6 +653,9 @@
 	echo "Note: Average Score, Tries, Regens, and Times only counts those who completed the problem.<br/>";
 	echo 'Average Score is based on raw score, before any penalties are applied.<br/>';
 	echo 'All averages only include those who have started the assessment.</p>';
+	echo '<p>% Full Credit under First Try is the percentage of students who completed the question with full credit on their first try: the first submission of every scored part on the first version of the question, in the attempt kept for the grade. Retries, regens, and manual score overrides are not counted, a student who regenerated the question before submitting anything does not count, and it is not shown for questions that require manual grading.<br/>';
+	echo '% Full Credit under Final Score is the percentage whose final score is full credit, including retries, regens, and manual score overrides.<br/>';
+	echo 'Both use the same students as Average Score and, like it, are based on raw score, before any penalties are applied.</p>';
 	if ($submitby == 'by_assessment') {
 		echo '<p>Note: Average time only includes time on the scored assessment attempt.</p>';
 	}
