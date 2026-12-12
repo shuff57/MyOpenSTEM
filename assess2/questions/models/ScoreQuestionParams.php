@@ -15,6 +15,7 @@ class ScoreQuestionParams
     private $givenAnswer;       // Orig: $givenans
     private $attemptNumber;     // Orig: $attemptn
     private $qnpointval;        // Orig: $qnpointval
+    private ?array $partPointWeights = null;
     private $allQuestionAnswers;        // Orig: $GLOBALS['stuanswers']
     private $allQuestionAnswersAsNum;   // Orig: $GLOBALS['stuanswersval']
 
@@ -27,6 +28,17 @@ class ScoreQuestionParams
     private $isRescore = false;
     private $parts_to_score = true;
     private $processed_stuans = [];
+
+    public function getPartPointWeights(): ?array
+    {
+        return $this->partPointWeights;
+    }
+
+    public function setPartPointWeights(?array $weights): self
+    {
+        $this->partPointWeights = $weights;
+        return $this;
+    }
 
     /**
      * The user's rights. (from imas_users table, "rights" column)

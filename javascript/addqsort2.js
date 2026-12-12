@@ -1894,6 +1894,12 @@ function generateTable() {
                     '&from=addq2">' +
                     _("Change Settings") +
                     "</a></li>";
+                if (assessver > 1 && curitems[j][3] === "multipart" && curitems[j][6] == 0) {
+                    html +=
+                        '<li><a href="editpartpoints.php?id=' + curitems[j][0] +
+                        '&aid=' + curaid + '&cid=' + curcid + '">' +
+                        _("Edit part points") + "</a></li>";
+                }
                 if (curitems[j][5] == 1) {
                     html +=
                         '<li><a href="moddataset.php?id=' +

@@ -2,6 +2,8 @@
 
 namespace IMathAS\assess2\questions;
 
+require_once __DIR__ . '/../../includes/questionpartpoints.php';
+
 require_once __DIR__ . '/answerboxes/AnswerBoxParams.php';
 require_once __DIR__ . '/answerboxes/AnswerBoxFactory.php';
 require_once __DIR__ . '/models/Question.php';
@@ -474,6 +476,7 @@ class QuestionHtmlGenerator
               $anstypes = array("number");
             }
 
+            $scoremethodwhole = is_array($scoremethod ?? null) ? ($scoremethod['whole'] ?? '') : ($scoremethod ?? '');
             // Calculate answer weights.
             // $answeights - question writer defined
             if ($quesData['qtype'] == "multipart") {
@@ -520,7 +523,10 @@ class QuestionHtmlGenerator
                     } else {
                         $answeights = array(1);
                     }
-                }    
+                }
+                $answeights = resolveQuestionPartWeights(
+                    $answeights, $this->questionParams->getPartPointWeights(), $scoremethodwhole
+                );
             }
 
             // Get the answers to all parts of this question.
@@ -598,7 +604,6 @@ class QuestionHtmlGenerator
 			 *                     by the question writer.
 			 */
 
-            $scoremethodwhole = is_array($scoremethod ?? null) ? ($scoremethod['whole'] ?? '') : ($scoremethod ?? '');
             $questionPoints = $this->questionParams->getPointsPossible();
             $showPartPoints = $questionPoints !== null && $quesData['qtype'] === 'multipart' &&
                 count($anstypes) > 1 && !in_array($scoremethodwhole, ['acct', 'singlescore', 'allornothing'], true);

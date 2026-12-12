@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/questionpartpoints.php';
+
 // Build ordinary IMathAS questions from the structured assignment form.
 function buildQuickAssessmentQuestion(array $fields, bool $canGradeAxes): array {
     $get = static function (string $key) use ($fields): string {
@@ -48,7 +50,6 @@ function buildQuickMultipartQuestion(array $fields): array {
     $control = [];
     $customPoints = ($fields['custompartpoints'] ?? '') === '1';
     $partPoints = [];
-    $totalHundredths = 0;
     foreach (array_values($parts) as $index => $part) {
         $label = sprintf(_('Part %d'), $index + 1);
         if (!is_array($part)) {
@@ -63,12 +64,7 @@ function buildQuickMultipartQuestion(array $fields): array {
             $description = $question['description'];
         }
         if ($customPoints) {
-            $points = filter_var($part['points'] ?? '', FILTER_VALIDATE_FLOAT);
-            if ($points === false || $points <= 0 || $points > 9998 || round($points, 2) !== $points) {
-                throw new InvalidArgumentException($label . '. ' . _('Enter positive points with up to two decimal places.'));
-            }
-            $partPoints[] = $points;
-            $totalHundredths += (int) round($points * 100);
+            $partPoints[] = $part['points'] ?? '';
         }
         $types[] = $question['type'];
         $control[] = $question['control'];
@@ -81,12 +77,8 @@ function buildQuickMultipartQuestion(array $fields): array {
         'text' => str_replace('///', '&#47;&#47;&#47;', implode("\n\n", $text)),
     ];
     if ($customPoints) {
-        // A question total must be a whole number below the 9999 default-points sentinel.
-        if ($totalHundredths % 100 !== 0 || $totalHundredths > 999800) {
-            throw new InvalidArgumentException(_('The part points must add up to a whole-number total from 1 to 9998.'));
-        }
-        $question['points'] = intdiv($totalHundredths, 100);
-        $question['control'] .= "\n" . '$answeights = ' . json_encode($partPoints);
+        [$weights, $question['points']] = parseQuestionPartPoints($partPoints);
+        $question['control'] .= "\n" . '$answeights = ' . json_encode($weights);
     }
     return $question;
 }

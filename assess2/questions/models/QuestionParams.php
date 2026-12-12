@@ -14,6 +14,7 @@ class QuestionParams
     private $assessmentId = 0;
     private $questionId = 0; // imas_questions.id
     private ?float $pointsPossible = null;
+    private ?array $partPointWeights = null;
     private $questionSeed;      // Orig: $seed
     private $questionData;      // Obtained from imas_questionset; optional
 
@@ -49,6 +50,17 @@ class QuestionParams
     // after answers have been released) - enables detailed per-item
     // correctness markup for multi-part answer boxes (matching, etc).
     private $showGbDetails = false;
+
+    public function getPartPointWeights(): ?array
+    {
+        return $this->partPointWeights;
+    }
+
+    public function setPartPointWeights(?array $weights): self
+    {
+        $this->partPointWeights = $weights;
+        return $this;
+    }
 
     /**
      * Get the question's database row ID from imas_questionset.

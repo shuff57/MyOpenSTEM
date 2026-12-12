@@ -2634,6 +2634,7 @@ class AssessRecord
         ->setQuestionId($qver['qid'])
         ->setAssessmentId($this->assess_info->getSetting('id'))
         ->setPointsPossible($this->inGb ? null : $qsettings['points_possible'])
+        ->setPartPointWeights($this->assess_info->getQuestionSetting($qver['qid'], 'partpoints') ?: null)
         ->setQuestionSeed($qver['seed'])
         ->setShowHints($this->assess_info->getQuestionSetting($qver['qid'], 'showhints'))
         ->setShowAnswer($showans)
@@ -2804,6 +2805,7 @@ class AssessRecord
         ->setAllQuestionAnswers($stuanswers)
         ->setAllQuestionAnswersAsNum($stuanswersval)
         ->setQnpointval($qsettings['points_possible'])
+        ->setPartPointWeights($this->assess_info->getQuestionSetting($qver['qid'], 'partpoints') ?: null)
         ->setPartsToScore($parts_to_score);
 
     $scoreResult = $scoreEngine->scoreQuestion($scoreQuestionParams);
@@ -3175,6 +3177,11 @@ class AssessRecord
         $totalQtime = 0;
         for ($qv = 0; $qv < count($curAver['questions'][$qn]['question_versions']); $qv++) {
           $curQver = &$curAver['questions'][$qn]['question_versions'][$qv];
+          if (isset($curQver['answeights']) && empty($curQver['singlescore'])) {
+            $curQver['answeights'] = resolveQuestionPartWeights(
+              $curQver['answeights'], $this->assess_info->getQuestionSetting($curQver['qid'], 'partpoints') ?: null
+            );
+          }
           // scoreoverride can be a single value override, or array per-part
           // should be RAW (0-1) override.
           if (isset($curQver['scoreoverride']) && !is_array($curQver['scoreoverride'])) {
@@ -3436,7 +3443,8 @@ class AssessRecord
               ->setAttemptNumber($attemptn)
               ->setAllQuestionAnswers($stuanswers)
               ->setAllQuestionAnswersAsNum($stuanswersval)
-              ->setQnpointval($qsettings['points_possible']);
+              ->setQnpointval($qsettings['points_possible'])
+              ->setPartPointWeights($this->assess_info->getQuestionSetting($curQver['qid'], 'partpoints') ?: null);
 
           $scoreResult = $scoreEngine->scoreQuestion($scoreQuestionParams);
           $rawparts = $scoreResult['rawScores'];

@@ -91,19 +91,19 @@ if (isset($_POST['mergefrom']) && is_array($_POST['mergefrom'])) {
 			$aitems = explode(',', $itemorder);
 			foreach ($aitems as $k=>$aitem) {
 				if (strpos($aitem,'~')===FALSE) {
-					$stm = $DBH->prepare("SELECT questionsetid,points,attempts,penalty,category,regen,showans,showhints,rubric,fixedseeds,showwork,extracredit FROM imas_questions WHERE id=:id");
+					$stm = $DBH->prepare("SELECT questionsetid,points,attempts,penalty,category,regen,showans,showhints,rubric,fixedseeds,showwork,extracredit,partpoints FROM imas_questions WHERE id=:id");
 					$stm->execute(array(':id'=>$aitem));
 					$row = $stm->fetch(PDO::FETCH_ASSOC);
                     if ($row['points'] == 9999 && $thisdefpoints !== $defpoints) {
                         $row['points'] = $thisdefpoints;
                     }
 					$query = "INSERT INTO imas_questions (assessmentid,questionsetid,points,attempts,penalty,category,
-                        regen,showans,showhints,rubric,fixedseeds,showwork,extracredit) ";
-					$query .= "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)";
+                        regen,showans,showhints,rubric,fixedseeds,showwork,extracredit,partpoints) ";
+					$query .= "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
 					$stm = $DBH->prepare($query);
 					$stm->execute(array($newaid, $row['questionsetid'], $row['points'],
 						$row['attempts'], $row['penalty'], $row['category'], $row['regen'],
-                        $row['showans'], $row['showhints'], $row['rubric'], $row['fixedseeds'], $row['showwork'], $row['extracredit']));
+                        $row['showans'], $row['showhints'], $row['rubric'], $row['fixedseeds'], $row['showwork'], $row['extracredit'], $row['partpoints']));
 					$newid = $DBH->lastInsertId();
 					$newaitems[] = $newid;
 					$thisqcnt++;
@@ -116,19 +116,19 @@ if (isset($_POST['mergefrom']) && is_array($_POST['mergefrom'])) {
 						$thisqcnt += $pt[0];
 					}
 					foreach ($sub as $subi) {
-                        $stm = $DBH->prepare("SELECT questionsetid,points,attempts,penalty,category,regen,showans,showhints,rubric,fixedseeds,showwork,extracredit FROM imas_questions WHERE id=:id");
+                        $stm = $DBH->prepare("SELECT questionsetid,points,attempts,penalty,category,regen,showans,showhints,rubric,fixedseeds,showwork,extracredit,partpoints FROM imas_questions WHERE id=:id");
 						$stm->execute(array(':id'=>$subi));
 						$row = $stm->fetch(PDO::FETCH_ASSOC);
                         if ($row['points'] == 9999 && $thisdefpoints !== $defpoints) {
                             $row['points'] = $thisdefpoints;
                         }
                         $query = "INSERT INTO imas_questions (assessmentid,questionsetid,points,attempts,penalty,category,
-                            regen,showans,showhints,rubric,fixedseeds,showwork,extracredit) ";
-					    $query .= "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)";
+                            regen,showans,showhints,rubric,fixedseeds,showwork,extracredit,partpoints) ";
+					    $query .= "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
 						$stm = $DBH->prepare($query);
                         $stm->execute(array($newaid, $row['questionsetid'], $row['points'],
 						    $row['attempts'], $row['penalty'], $row['category'], $row['regen'],
-                            $row['showans'], $row['showhints'], $row['rubric'], $row['fixedseeds'], $row['showwork'], $row['extracredit']));
+                            $row['showans'], $row['showhints'], $row['rubric'], $row['fixedseeds'], $row['showwork'], $row['extracredit'], $row['partpoints']));
 						$newid = $DBH->lastInsertId();
 						$newsub[] = $newid;
 					}

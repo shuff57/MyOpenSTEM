@@ -127,7 +127,7 @@ if (!(isset($teacherid))) {
             }
             if ($replacementid > 0) {
                 $query = "UPDATE imas_questions SET points=:points,attempts=:attempts,penalty=:penalty,regen=:regen,showans=:showans,showwork=:showwork,rubric=:rubric,showhints=:showhints,fixedseeds=:fixedseeds";
-                $query .= ',questionsetid=:questionsetid,extracredit=:extracredit WHERE id=:id';
+                $query .= ',questionsetid=:questionsetid,partpoints=NULL,extracredit=:extracredit WHERE id=:id';
                 $stm = $DBH->prepare($query);
                 $settings = array(':points' => $points, ':attempts' => $attempts,
                     ':penalty' => $penalty, ':regen' => $regen, ':showans' => $showans, ':showwork' => $showwork,
@@ -189,11 +189,12 @@ if (!(isset($teacherid))) {
         require_once "../includes/updateptsposs.php";
         if (isset($_GET['qsetid'])) { //new - adding
             for ($i = 0; $i < $_POST['copies']; $i++) {
-                $query = "INSERT INTO imas_questions (assessmentid,points,attempts,penalty,regen,showans,showwork,questionsetid,rubric,showhints,fixedseeds,extracredit) ";
-                $query .= "VALUES (:assessmentid, :points, :attempts, :penalty, :regen, :showans, :showwork, :questionsetid, :rubric, :showhints, :fixedseeds, :extracredit)";
+                $query = "INSERT INTO imas_questions (assessmentid,points,attempts,penalty,regen,showans,showwork,questionsetid,rubric,showhints,fixedseeds,extracredit,partpoints) ";
+                $query .= "VALUES (:assessmentid, :points, :attempts, :penalty, :regen, :showans, :showwork, :questionsetid, :rubric, :showhints, :fixedseeds, :extracredit, :partpoints)";
                 $stm = $DBH->prepare($query);
                 $stm->execute(array(':assessmentid' => $aid, ':points' => $points, ':attempts' => $attempts, ':penalty' => $penalty, ':regen' => $regen,
-                    ':showans' => $showans, ':showwork' => $showwork, ':questionsetid' => Sanitize::onlyInt($_GET['qsetid']), ':rubric' => $rubric, ':showhints' => $showhints, ':fixedseeds' => $fixedseeds, ':extracredit' => $extracredit));
+                    ':showans' => $showans, ':showwork' => $showwork, ':questionsetid' => Sanitize::onlyInt($_GET['qsetid']), ':rubric' => $rubric, ':showhints' => $showhints, ':fixedseeds' => $fixedseeds, ':extracredit' => $extracredit,
+                    ':partpoints' => empty($replacementid) ? ($old_settings['partpoints'] ?? null) : null));
                 $qid = $DBH->lastInsertId();
 
                 //add to itemorder

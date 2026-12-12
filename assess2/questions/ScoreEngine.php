@@ -2,6 +2,8 @@
 
 namespace IMathAS\assess2\questions;
 
+require_once __DIR__ . '/../../includes/questionpartpoints.php';
+
 require_once __DIR__ . '/ErrorHandler.php';
 require_once __DIR__ . '/QuestionHtmlGenerator.php';
 require_once __DIR__ . '/models/ScoreQuestionParams.php';
@@ -714,6 +716,12 @@ class ScoreEngine
             } else if (!empty($scoremethod['whole'])) {
                 $scoremethodwhole = $scoremethod['whole'];
             }
+        }
+
+        if ($quesData['qtype'] === 'multipart') {
+            $answeights = resolveQuestionPartWeights(
+                $answeights, $scoreQuestionParams->getPartPointWeights(), $scoremethodwhole
+            );
         }
 
         $scores = array();

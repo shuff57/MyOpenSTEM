@@ -1,4 +1,6 @@
 <?php
+
+require_once __DIR__ . '/../includes/questionpartpoints.php';
 /*
  * IMathAS: Assessment Settings Class
  * (c) 2019 David Lippman
@@ -1149,6 +1151,7 @@ class AssessInfo
       $settings['points_possible'] = $settings['points'];
     }
     unset($settings['points']);
+    $settings['partpoints'] = decodeQuestionPartPoints($settings['partpoints'] ?? null);
     if ($settings['attempts'] == 9999) {
       $settings['tries_max'] = $defaults['deftries'];
     } else {
