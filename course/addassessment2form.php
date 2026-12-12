@@ -1,5 +1,6 @@
 <?php
 
+$isNewAssessment = !isset($_GET['id']);
 if ($line['workcutoff'] == 0) {
     $workcutofftype = 'hr';
     $workcutoffval = 1;
@@ -122,6 +123,17 @@ $vueData = array(
 		<input type=text size=30 name=name id=name v-model="name" required>
 	</span><br class=form />
 
+	<?php if ($isNewAssessment) { ?>
+	<label for="quick-assessment-type" class="form"><?php echo _('Assignment type'); ?></label>
+	<span class="formright">
+		<select id="quick-assessment-type" v-model="subtype">
+			<option value="by_question"><?php echo _('Homework'); ?></option>
+			<option value="by_assessment"><?php echo _('Quiz'); ?></option>
+			<option value="drill"><?php echo _('Drill'); ?></option>
+		</select>
+	</span><br class="form">
+	<details><summary><?php echo _('Summary and instructions'); ?></summary>
+	<?php } ?>
 	<label for=summary><?php echo _('Summary');?></label>:<br/>
 	<div class=editor>
 		<textarea cols=50 rows=15 id=summary name=summary v-model="summary" style="width: 100%"></textarea>
@@ -132,6 +144,7 @@ $vueData = array(
 	<div class=editor>
 		<textarea cols=50 rows=20 id=intro name=intro v-model="intro" style="width: 100%"></textarea>
 	</div><br class=form />
+	<?php if ($isNewAssessment) { ?></details><?php } ?>
 
 	<span class=form id=showlabel><?php echo _('Show');?>:</span>
 	<span class=formright role=radiogroup aria-labelledby=showlabel>
@@ -203,6 +216,7 @@ $vueData = array(
 		</span><br class=form />
 	</div>
 
+	<?php if ($isNewAssessment) { ?><details><summary><?php echo _('More assessment settings'); ?></summary><?php } ?>
 	<fieldset>
 		<legend><?php echo _('Assessment Options');?></legend>
 		<div v-if="reqscoreOptions.length > 0">
@@ -863,6 +877,7 @@ $vueData = array(
 		</div>
 		</div>
 	</fieldset>
+	<?php if ($isNewAssessment) { ?></details><?php } ?>
 	<div v-if="showDisplayDialog" class="fullwrap">
 		<div class="dialog-overlay">
 			<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialoghdr">

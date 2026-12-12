@@ -35,61 +35,92 @@
 		$beentaken = false;
 	}
 
-    if (isset($_POST['addnewdef'])) {
-        if (!is_array($_POST['addnewdef'])) {
-            echo '{"error": "invalid data"}';
-            exit;
-        }
-        if (!isset($_POST['lastitemhash']) || md5($rawitemorder . $current_intro_json) !== $_POST['lastitemhash']) {
-            echo '{"error": "assessment questions have changed elsewhere. Reload the page and try again."}';
-            exit;
-        }
+    if (isset($_POST['addnewdef']) || isset($_POST['quickquestion'])) {
         header('Content-Type: application/json; charset=utf-8');
-        if ($beentaken) {
-            echo '{"error": "'._('Students have started the assessment, and you cannot change questions or order after students have started; reload the page').'"}';
+        $quickQuestion = isset($_POST['quickquestion']);
+        if ($quickQuestion && (!is_array($_POST['quickquestion']) || !is_string($_POST['quicktoken'] ?? null) ||
+            empty($_SESSION['quick_question_token']) || !hash_equals($_SESSION['quick_question_token'], $_POST['quicktoken']))) {
+            echo json_encode(['error' => _('Reload the assessment questions page and try again.')]);
             exit;
         }
-        $DBH->beginTransaction();
-        $newqs = array_map('intval', $_POST['addnewdef']);
-        $qids = [];
-        foreach ($newqs as $qsetid) {
-            if ($qsetid == 0) { continue; }
-            $query = "INSERT INTO imas_questions (assessmentid,points,attempts,penalty,questionsetid,showhints) ";
-            $query .= "VALUES (:assessmentid, :points, :attempts, :penalty, :questionsetid, :showhints);";
-            $stm = $DBH->prepare($query);
-            $stm->execute(array(':assessmentid'=>$aid, ':points'=>9999, ':attempts'=>9999,
-                ':penalty'=>9999, ':questionsetid'=>$qsetid,
-                ':showhints' => ($aver > 1) ? -1 : 0
-            ));
-            $qids[] = $DBH->lastInsertId();
+        if (!$quickQuestion && !is_array($_POST['addnewdef'])) {
+            echo json_encode(['error' => _('Select questions to add.')]);
+            exit;
         }
-        //add to itemorder
-        if (($_POST['asgroup'] ?? 0) == 1) {
-            $newitems = '1|0~'.implode('~', $qids);
-            $numnew = 1;
-        } else {
-            $newitems = implode(',', $qids);
-            $numnew = count($qids);
+        if ($beentaken) {
+            echo json_encode(['error' => _('Students have started the assessment. Reload the page to see its current questions.')]);
+            exit;
         }
-        if ($rawitemorder=='') {
-            $itemorder = $newitems;
-        } else {
-            $itemorder  = $rawitemorder . "," . $newitems;
-        }
-        $viddata = appendBlankVidSegments($rawitemorder, $numnew, $viddata);
-        $stm = $DBH->prepare("UPDATE imas_assessments SET itemorder=:itemorder,viddata=:viddata WHERE id=:id");
-        $stm->execute(array(':itemorder'=>$itemorder, ':viddata'=>$viddata, ':id'=>$aid));
+        $DBH->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        try {
+            $DBH->beginTransaction();
+            $stm = $DBH->prepare('SELECT itemorder, intro, viddata, defpoints, ver, submitby, displaymethod, showwork, showhints
+                FROM imas_assessments WHERE id=? AND courseid=? FOR UPDATE');
+            $stm->execute([$aid, $cid]);
+            $locked = $stm->fetch(PDO::FETCH_ASSOC);
+            if (!$locked || md5($locked['itemorder'] . $locked['intro']) !== ($_POST['lastitemhash'] ?? '')) {
+                throw new InvalidArgumentException(_('The assessment questions changed. Reload the page and try again.'));
+            }
+            $rawitemorder = (string) $locked['itemorder'];
+            $current_intro_json = $locked['intro'];
+            $defpoints = $locked['defpoints'];
+            $aver = $locked['ver'];
+            if ($quickQuestion) {
+                if ($aver < 2) {
+                    throw new InvalidArgumentException(_('Quick question creation is available in the current assessment player.'));
+                }
+                $stm = $DBH->prepare('SELECT 1 FROM imas_assessment_records iar JOIN imas_students s ON s.userid=iar.userid
+                    WHERE iar.assessmentid=? AND s.courseid=? LIMIT 1');
+                $stm->execute([$aid, $cid]);
+                if ($stm->fetchColumn()) {
+                    throw new InvalidArgumentException(_('Students have started the assessment. Reload the page to see its current questions.'));
+                }
+                require_once '../includes/quickassessmentquestions.php';
+                $question = buildQuickAssessmentQuestion($_POST['quickquestion'],
+                    $locked['submitby'] === 'by_question' && $locked['displaymethod'] !== 'drill');
+                $newqs = [insertQuickAssessmentQuestion($DBH, $userid, $question)];
+            } else {
+                $newqs = array_filter(array_map('intval', $_POST['addnewdef']));
+            }
+            if (!$newqs) {
+                throw new InvalidArgumentException(_('Select questions to add.'));
+            }
+            $stmt = $DBH->prepare('INSERT INTO imas_questions (assessmentid,points,attempts,penalty,questionsetid,showhints)
+                VALUES (?,9999,9999,9999,?,?)');
+            $qids = [];
+            foreach ($newqs as $qsetid) {
+                $stmt->execute([$aid, $qsetid, $aver > 1 ? -1 : 0]);
+                $qids[] = $DBH->lastInsertId();
+            }
+            $asGroup = !$quickQuestion && ($_POST['asgroup'] ?? 0) == 1;
+            $newitems = $asGroup ? '1|0~' . implode('~', $qids) : implode(',', $qids);
+            $itemorder = $rawitemorder === '' ? $newitems : $rawitemorder . ',' . $newitems;
+            $viddata = appendBlankVidSegments($rawitemorder, $asGroup ? 1 : count($qids), $locked['viddata']);
+            $stm = $DBH->prepare('UPDATE imas_assessments SET itemorder=?,viddata=? WHERE id=?');
+            $stm->execute([$itemorder, $viddata, $aid]);
 
-        require_once "../includes/updateptsposs.php";
-        updatePointsPossible($aid, $itemorder, $defpoints);
-        $DBH->commit();
+            require_once '../includes/updateptsposs.php';
+            updatePointsPossible($aid, $itemorder, $defpoints);
+            $DBH->commit();
+        } catch (Throwable $e) {
+            if ($DBH->inTransaction()) {
+                $DBH->rollBack();
+            }
+            if ($e instanceof InvalidArgumentException) {
+                echo json_encode(['error' => $e->getMessage()]);
+            } else {
+                error_log('Adding assessment questions: ' . $e->getMessage());
+                echo json_encode(['error' => _('Could not add the questions. Reload the page and try again.')]);
+            }
+            exit;
+        }
 
         require_once '../includes/addquestions2util.php';
         list($jsarr, $existingqs, $introconvertmsg) = getQuestionsAsJSON($cid, $aid, [
             'intro' => $current_intro_json,
             'itemorder' => $itemorder,
-            'showwork' => $showwork,
-            'showhints' => $showhints
+            'showwork' => $locked['showwork'] & 3,
+            'showhints' => $locked['showhints']
         ]);
         
         echo json_encode(['itemarray'=>$jsarr, 'lastitemhash'=>md5($itemorder . $current_intro_json)], 

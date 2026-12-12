@@ -168,8 +168,9 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$toset['intro'] = Sanitize::incomingHtml($_POST['intro']);
 		}
     require_once "../includes/parsedatetime.php";
-		$toset['avail'] = Sanitize::onlyInt($_POST['avail']);
-		if ($toset['avail'] == 1 && $dates_by_lti == 0) {
+        $quickDraft = !isset($_GET['id']) && isset($_POST['quickdraft']);
+        $toset['avail'] = $quickDraft ? 0 : Sanitize::onlyInt($_POST['avail']);
+		if (($toset['avail'] == 1 || $quickDraft) && $dates_by_lti == 0) {
 			if ($_POST['sdatetype']=='0') {
 				$toset['startdate'] = 0;
 			} else {
@@ -667,7 +668,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
       $stm = $DBH->prepare($query);
       $stm->execute(array(':courseid'=>$cid, ':itemtype'=>'Assessment', ':typeid'=>$newaid));
       $itemid = $DBH->lastInsertId();
-      $stm = $DBH->prepare("SELECT itemorder FROM imas_courses WHERE id=:id");
+      $stm = $DBH->prepare("SELECT itemorder FROM imas_courses WHERE id=:id FOR UPDATE");
       $stm->execute(array(':id'=>$cid));
       $line = $stm->fetch(PDO::FETCH_ASSOC);
       $items = unserialize($line['itemorder']);
@@ -781,7 +782,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
                     $line['showcat'] = 0;
                     $line['timelimit'] = 0;
 					$taken = false;
-          $savetitle = _("Create Assessment");
+					$savetitle = _("Create and add questions");
 
       }
       if (($introjson=json_decode($line['intro']))!==null) { //is json intro
@@ -1026,15 +1027,17 @@ $placeinhead .= '<script>
 function showinvalid(e) {
 	if (document.getElementById("reqscoreshowtype").value > -1 && document.getElementById("newAssessId").value !== "") {
 		alert("'._('You selected a prerequisite assessment but did not finish adding it.  Click the Add button to add the prerequisite.').'");
+		$("#newAssessId").closest("details").prop("open", true);
 		$("#newAssessId").closest(".blockitems:not(:visible)").show().prev().trigger("click");
 		$("#newAssessId").focus();
 		e.preventDefault();
 		return false;
 	}
-	document.getElementById("addform").reportValidity();
 	$("form :invalid").each(function(index,el) {
+		$(el).closest("details").prop("open", true);
 		$(el).closest(".blockitems:not(:visible)").show().prev().trigger("click");
 	});
+	document.getElementById("addform").reportValidity();
 }
 </script>';
 
@@ -1076,7 +1079,12 @@ if ($overwriteBody==1) {
 		require_once "addassessment2form.php";
 	?>
 
-	<div class=submit><input type=submit onclick="showinvalid(event)" value="<?php echo $savetitle;?>"></div>
+	<div class=submit>
+		<input type=submit onclick="showinvalid(event)" value="<?php echo $savetitle;?>">
+		<?php if (!isset($_GET['id'])) { ?>
+			<button type="submit" name="quickdraft" value="1" class="secondary" onclick="showinvalid(event)"><?php echo _('Create hidden draft'); ?></button>
+		<?php } ?>
+	</div>
 	</form>
 	<p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p>
 <?php

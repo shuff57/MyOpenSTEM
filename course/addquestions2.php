@@ -34,7 +34,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 
 	$cid = Sanitize::courseId($_GET['cid']);
 	$aid = Sanitize::onlyInt($_GET['aid']);
-	$stm = $DBH->prepare("SELECT courseid,ver,submitby,defpoints,name,intro,showhints,showwork,itemorder,displaymethod,defregens,defattempts,drilljson FROM imas_assessments WHERE id=?");
+	$stm = $DBH->prepare("SELECT courseid,ver,submitby,defpoints,name,intro,showhints,showwork,itemorder,displaymethod,defregens,defattempts,drilljson,avail FROM imas_assessments WHERE id=?");
 	$stm->execute(array($aid));
 	$row = $stm->fetch(PDO::FETCH_ASSOC);
 	if ($row === false || $row['courseid'] != $cid) {
@@ -50,6 +50,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
     $modquestion = ($aver > 1) ? 'modquestion2' : 'modquestion';
     $defpoints = $row['defpoints'];
     $assessmentname = $row['name'];
+    $hiddenFromStudents = (int) $row['avail'] === 0;
     $displaymethod = $row['displaymethod'];
     $itemorder = $row['itemorder'];
 	$rawintro = $row['intro'];
@@ -402,6 +403,9 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         var qscolmask = $qscolmask;
 		</script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=120926\"></script>";
+    if (!$beentaken && $aver > 1) {
+        $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=1\"></script>";
+    }
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=111026\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
@@ -536,7 +540,10 @@ if ($overwriteBody==1) {
     echo '<br><a href="findquestion.php?aid='.$aid.'&amp;cid='.$cid.'&amp;from=addq2">'._('Find Question in Course').'</a>';
     echo '<br><a href="addquestions.php?aid='.$aid.'&amp;cid='.$cid.'">'._('Use Classic Add/Remove').'</a>';
 
-    echo '</span><br class=clear /></div>';
+	echo '</span><br class=clear /></div>';
+    if ($hiddenFromStudents && $aver > 1) {
+        echo '<p>' . _('Hidden from students. To publish, choose Show by Dates in Assessment Settings.') . '</p>';
+    }
 	if ($beentaken) {
 ?>
 	<h2><?php echo _("Warning") ?></h2>
@@ -553,6 +560,9 @@ if ($overwriteBody==1) {
 	<h2><?php echo _('Questions in Assessment'),' - ',Sanitize::encodeStringForDisplay($assessmentname); ?></h2>
 
 <?php
+    if (!$beentaken && $aver > 1) {
+        require 'quickassessmentquestionform.php';
+    }
     echo '<div id="noqs"'. (count($jsarr)==0?'':' style="display:none;"') . '>';
     echo "<p>"._("No Questions currently in assessment")."</p>\n";
 
