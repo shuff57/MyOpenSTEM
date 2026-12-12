@@ -2,9 +2,9 @@
   <div id="assess-header" :class="{'assess-header': true, 'headerpane': true, 'practice': ainfo.in_practice}"
     role="region" :aria-label="$t('regions-aheader')"
   >
-    <div style="flex-grow: 1">
+    <div class="assess-header-title" style="flex-grow: 1">
       <h1>{{ ainfo.name }}</h1>
-      <div>
+      <div class="assess-header-status">
         <span v-if="isDrill" class="subdued">
           {{ drillsCompletedLabel }}
         </span> <span
@@ -18,12 +18,13 @@
     </div>
 
     <timer v-if="ainfo.timelimit > 0"
+      class="assess-header-timer"
       :total="ainfo.timelimit"
       :end="ainfo.timelimit_local_expires"
       :grace="ainfo.timelimit_local_grace">
     </timer>
 
-    <div class="flexgroup">
+    <div class="flexgroup assess-header-actions">
       <span
         v-if = "saveStatus > 0"
         :class = "['noticetext', saveStatus === 3 ? 'sr-only' : '']"
@@ -50,7 +51,7 @@
       </button>
     </div>
 
-    <div class="assess-header">
+    <div class="assess-header assess-header-tools">
       <dropdown
         v-if="ainfo.resources.length > 0"
         id="resource-dropdown"
@@ -446,5 +447,59 @@ export default {
 }
 .switch-toggle[aria-checked="true"] .switch-toggle__ui:after {
   background: #090;
+}
+
+/* On narrow screens the title, progress, timer, submit controls, and tool
+   icons would otherwise interleave as they wrap. Stack them in a clear order:
+   title and progress, then timer and actions, then the tool icons. */
+@media only screen and (max-width: 700px) {
+  #assess-header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 12px;
+    row-gap: 6px;
+    align-items: center;
+  }
+  #assess-header > * {
+    margin-right: 0;
+  }
+  #assess-header .assess-header-title {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  #assess-header h1 {
+    margin: .1em 0 .2em;
+    font-size: 1.2em;
+    line-height: 1.3;
+    overflow-wrap: break-word;
+  }
+  #assess-header .assess-header-status {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: 2px 14px;
+    font-size: .95em;
+  }
+  #assess-header .assess-header-status .med-left {
+    margin-left: 0;
+  }
+  #assess-header .assess-header-timer {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+  }
+  #assess-header .assess-header-actions {
+    grid-column: 2;
+    grid-row: 2;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+  #assess-header .assess-header-tools {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-content: flex-start;
+    padding-top: 4px;
+    border-top: 1px solid #eee;
+  }
 }
 </style>
