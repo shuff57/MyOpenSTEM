@@ -1,5 +1,14 @@
 <?php
 $quickToken = $_SESSION['quick_question_token'] ??= bin2hex(random_bytes(24));
+$quickPartTypes = [
+    'number' => _('Number'),
+    'numfunc' => _('Algebraic expression'),
+    'chemeqn' => _('Chemical equation'),
+    'string' => _('Fill in the blank'),
+    'choices' => _('Multiple choice'),
+    'multans' => _('Select all that apply'),
+    'matching' => _('Matching'),
+];
 $scienceTemplateRoot = $imasroot . '/img/quickscience/';
 $scienceTemplates = [
     'wavelength' => [
@@ -33,6 +42,50 @@ $scienceTemplates = [
         ],
     ],
 ];
+$scienceTemplates['wavelength-multipart'] = [
+    'label' => _('Wave graph — multipart'),
+    'type' => 'multipart',
+    'figure' => $scienceTemplates['wavelength']['figure'],
+    'fields' => [
+        'multipartintro' => _('Use the wave graph to answer each part.'),
+        'figurealt' => $scienceTemplates['wavelength']['fields']['figurealt'],
+    ],
+    'parts' => [
+        ['type' => 'number', 'prompt' => $scienceTemplates['wavelength']['fields']['prompt'], 'number' => '4'],
+        ['type' => 'number', 'prompt' => _('What is the amplitude in centimeters?'), 'number' => '3'],
+        ['type' => 'choices', 'prompt' => _('Are the points at 1 m and 5 m in phase or out of phase?'),
+            'correct' => _('In phase'), 'wrong1' => _('Out of phase')],
+    ],
+];
+$scienceTemplates['heating-multipart'] = [
+    'label' => _('Water heating curve — multipart'),
+    'type' => 'multipart',
+    'figure' => $scienceTemplates['heating']['figure'],
+    'fields' => [
+        'multipartintro' => _('Use the water heating curve to answer each part.'),
+        'figurealt' => $scienceTemplates['heating']['fields']['figurealt'],
+    ],
+    'parts' => [
+        ['type' => 'number', 'prompt' => _('What is the temperature in degrees Celsius from B to C?'), 'number' => '0'],
+        ['type' => 'chemeqn', 'prompt' => $scienceTemplates['heating']['fields']['prompt'], 'equation' => 'H2O(s) -> H2O(l)'],
+        ['type' => 'choices', 'prompt' => _('Which segment shows liquid water warming?'),
+            'correct' => 'C–D', 'wrong1' => 'A–B', 'wrong2' => 'D–E'],
+    ],
+];
+$scienceTemplates['punnett-multipart'] = [
+    'label' => _('Punnett square — multipart'),
+    'type' => 'multipart',
+    'figure' => $scienceTemplates['punnett']['figure'],
+    'fields' => [
+        'multipartintro' => _('Tall (T) is dominant and short (t) is recessive in these pea plants. Use the Punnett square for this cross.'),
+        'figurealt' => $scienceTemplates['punnett']['fields']['figurealt'],
+    ],
+    'parts' => [
+        ['type' => 'number', 'prompt' => _('What percentage of offspring are expected to be short? Enter a number from 0 to 100.'), 'number' => '25'],
+        ['type' => 'number', 'prompt' => _('What percentage of offspring are expected to be heterozygous? Enter a number from 0 to 100.'), 'number' => '50'],
+        ['type' => 'string', 'prompt' => _('The genotype of a plant with two recessive alleles is ___.'), 'blankanswer' => 'tt', 'casesensitive' => '1'],
+    ],
+];
 ?>
 <details id="quick-question">
     <summary><?php echo _('Create a question'); ?></summary>
@@ -52,100 +105,63 @@ $scienceTemplates = [
         </details>
         <p><label for="quick-question-type"><?php echo _('Question type'); ?></label>
             <select id="quick-question-type" name="quickquestion[type]">
-                <option value="number"><?php echo _('Number'); ?></option>
-                <option value="numfunc"><?php echo _('Algebraic expression'); ?></option>
-                <option value="chemeqn"><?php echo _('Chemical equation'); ?></option>
-                <option value="string"><?php echo _('Fill in the blank'); ?></option>
-                <option value="choices"><?php echo _('Multiple choice'); ?></option>
-                <option value="multans"><?php echo _('Select all that apply'); ?></option>
-                <option value="matching"><?php echo _('Matching'); ?></option>
+                <?php foreach ($quickPartTypes as $key => $label) { ?>
+                <option value="<?php echo $key ?>"><?php echo Sanitize::encodeStringForDisplay($label); ?></option>
+                <?php } ?>
+                <option value="multipart"><?php echo _('Multipart science'); ?></option>
                 <option value="trig"><?php echo _('Sine or cosine graph'); ?></option>
             </select>
         </p>
-        <div data-quick-types="number numfunc chemeqn string choices multans matching">
-            <label for="quick-question-prompt"><?php echo _('Question text'); ?></label><br>
-            <textarea id="quick-question-prompt" name="quickquestion[prompt]" rows="3" maxlength="2000" required></textarea>
-            <p data-quick-types="string" hidden><?php echo _('Type ___ where the answer box should appear.'); ?></p>
-        </div>
-        <p data-quick-types="number">
-            <label for="quick-question-number"><?php echo _('Correct answer'); ?></label>
-            <input id="quick-question-number" type="number" step="any" name="quickquestion[number]" required>
-        </p>
-        <div data-quick-types="chemeqn" hidden>
-            <p><label for="quick-chemical-equation"><?php echo _('Correct chemical equation'); ?></label>
-                <input id="quick-chemical-equation" type="text" name="quickquestion[equation]" maxlength="350" size="35" style="max-width: 100%" placeholder="2H2 + O2 -> 2H2O" aria-describedby="quick-chemical-help" required disabled></p>
-            <p id="quick-chemical-help"><?php echo Sanitize::encodeStringForDisplay(_('Use -> for a reaction or <-> for equilibrium. Enter the coefficients and any state symbols students should include.')); ?></p>
-        </div>
-        <div data-quick-types="numfunc" hidden>
-            <p><label for="quick-expression-answer"><?php echo _('Correct expression'); ?></label>
-                <input id="quick-expression-answer" type="text" name="quickquestion[expression]" maxlength="250" placeholder="2(x+3)" required disabled></p>
-            <p><label for="quick-expression-variables"><?php echo _('Variables (comma-separated)'); ?></label>
-                <input id="quick-expression-variables" type="text" name="quickquestion[variables]" value="x" maxlength="24" size="12" disabled></p>
-            <details>
-                <summary><?php echo _('Grading interval (optional)'); ?></summary>
-                <p><?php echo _('IMathAS compares equivalent expressions using values in this interval. The default is −10 to 10 for each variable.'); ?></p>
-                <p><label for="quick-expression-min"><?php echo _('Lower bound'); ?></label>
-                    <input id="quick-expression-min" type="number" step="any" name="quickquestion[domainmin]" disabled>
-                    <label for="quick-expression-max"><?php echo _('Upper bound'); ?></label>
-                    <input id="quick-expression-max" type="number" step="any" name="quickquestion[domainmax]" disabled></p>
-            </details>
-        </div>
-        <div data-quick-types="string" hidden>
-            <p><label for="quick-blank-answer"><?php echo _('Accepted answer'); ?></label>
-                <input id="quick-blank-answer" type="text" name="quickquestion[blankanswer]" maxlength="120" required disabled></p>
-            <p><label for="quick-blank-alt1"><?php echo _('Alternate answer 1 (optional)'); ?></label>
-                <input id="quick-blank-alt1" type="text" name="quickquestion[blankalt1]" maxlength="120" disabled></p>
-            <p><label for="quick-blank-alt2"><?php echo _('Alternate answer 2 (optional)'); ?></label>
-                <input id="quick-blank-alt2" type="text" name="quickquestion[blankalt2]" maxlength="120" disabled></p>
-            <p><label><input type="checkbox" name="quickquestion[casesensitive]" value="1" disabled>
-                <?php echo _('Require matching capitalization'); ?></label></p>
-        </div>
-        <div data-quick-types="choices multans" hidden>
-            <p><label for="quick-choice-correct"><?php echo _('Correct answer'); ?></label>
-                <input id="quick-choice-correct" type="text" name="quickquestion[correct]" maxlength="250" required disabled></p>
-            <div data-quick-types="multans" hidden>
-                <p><label for="quick-choice-correct2"><?php echo _('Correct answer 2'); ?></label>
-                    <input id="quick-choice-correct2" type="text" name="quickquestion[correct2]" maxlength="250" required disabled></p>
-                <p><label for="quick-choice-correct3"><?php echo _('Correct answer 3 (optional)'); ?></label>
-                    <input id="quick-choice-correct3" type="text" name="quickquestion[correct3]" maxlength="250" disabled></p>
-                <p><?php echo _('Students earn full credit by selecting every correct answer and no distractors.'); ?></p>
+        <div id="quick-question-fields">
+            <?php
+            $quickFieldPrefix = 'quick-';
+            $quickFieldName = 'quickquestion';
+            require 'quickassessmentpartfields.php';
+            ?>
+            <div data-quick-types="trig" hidden>
+                <p><label for="quick-trig-wave"><?php echo _('Function'); ?></label>
+                    <select id="quick-trig-wave" name="quickquestion[wave]" disabled>
+                        <option value="sin"><?php echo _('Sine'); ?></option>
+                        <option value="cos"><?php echo _('Cosine'); ?></option>
+                    </select></p>
+                <p><label for="quick-trig-amplitude"><?php echo _('Amplitude'); ?></label>
+                    <input id="quick-trig-amplitude" type="number" name="quickquestion[amplitude]" value="1" min="1" max="5" required disabled></p>
+                <p><label for="quick-trig-midline"><?php echo _('Midline'); ?></label>
+                    <input id="quick-trig-midline" type="number" name="quickquestion[midline]" value="0" min="-5" max="5" required disabled></p>
+                <?php if ($submitby === 'by_question' && $displaymethod !== 'drill') { ?>
+                <p><label><input type="checkbox" name="quickquestion[gradebounds]" value="1" checked disabled>
+                    <?php echo _('Grade axis bounds'); ?></label></p>
+                <p><label><input type="checkbox" name="quickquestion[gradeaxes]" value="1" checked disabled>
+                    <?php echo _('Grade axis spacing'); ?></label></p>
+                <p><?php echo _('When graded, the axis settings share 30% of the score and the five plotted points are worth 70%.'); ?></p>
+                <?php } ?>
             </div>
-            <p><label for="quick-choice-wrong1"><?php echo _('Distractor 1'); ?></label>
-                <input id="quick-choice-wrong1" type="text" name="quickquestion[wrong1]" maxlength="250" required disabled></p>
-            <p><label for="quick-choice-wrong2"><?php echo _('Distractor 2 (optional)'); ?></label>
-                <input id="quick-choice-wrong2" type="text" name="quickquestion[wrong2]" maxlength="250" disabled></p>
-            <p><label for="quick-choice-wrong3"><?php echo _('Distractor 3 (optional)'); ?></label>
-                <input id="quick-choice-wrong3" type="text" name="quickquestion[wrong3]" maxlength="250" disabled></p>
         </div>
-        <div data-quick-types="matching" hidden>
-            <p><?php echo _('Enter two to four pairs. Each correct match is worth equal credit.'); ?></p>
-            <?php for ($pair = 1; $pair <= 4; $pair++) { ?>
-            <p>
-                <label for="quick-match-item<?php echo $pair ?>"><?php echo sprintf(_('Item %d'), $pair); ?></label>
-                <input id="quick-match-item<?php echo $pair ?>" type="text" name="quickquestion[item<?php echo $pair ?>]" maxlength="250" <?php if ($pair <= 2) { echo 'required '; } ?>disabled>
-                <label for="quick-match-answer<?php echo $pair ?>"><?php echo sprintf(_('Match %d'), $pair); ?></label>
-                <input id="quick-match-answer<?php echo $pair ?>" type="text" name="quickquestion[match<?php echo $pair ?>]" maxlength="250" <?php if ($pair <= 2) { echo 'required '; } ?>disabled>
-            </p>
-            <?php } ?>
-        </div>
-        <div data-quick-types="trig" hidden>
-            <p><label for="quick-trig-wave"><?php echo _('Function'); ?></label>
-                <select id="quick-trig-wave" name="quickquestion[wave]" disabled>
-                    <option value="sin"><?php echo _('Sine'); ?></option>
-                    <option value="cos"><?php echo _('Cosine'); ?></option>
-                </select></p>
-            <p><label for="quick-trig-amplitude"><?php echo _('Amplitude'); ?></label>
-                <input id="quick-trig-amplitude" type="number" name="quickquestion[amplitude]" value="1" min="1" max="5" required disabled></p>
-            <p><label for="quick-trig-midline"><?php echo _('Midline'); ?></label>
-                <input id="quick-trig-midline" type="number" name="quickquestion[midline]" value="0" min="-5" max="5" required disabled></p>
-            <?php if ($submitby === 'by_question' && $displaymethod !== 'drill') { ?>
-            <p><label><input type="checkbox" name="quickquestion[gradebounds]" value="1" checked disabled>
-                <?php echo _('Grade axis bounds'); ?></label></p>
-            <p><label><input type="checkbox" name="quickquestion[gradeaxes]" value="1" checked disabled>
-                <?php echo _('Grade axis spacing'); ?></label></p>
-            <p><?php echo _('When graded, the axis settings share 30% of the score and the five plotted points are worth 70%.'); ?></p>
-            <?php } ?>
-        </div>
+        <fieldset id="quick-multipart-fields" hidden disabled>
+            <legend><?php echo _('Multipart question'); ?></legend>
+            <p><label for="quick-multipart-intro"><?php echo _('Shared instructions (optional)'); ?></label><br>
+                <textarea id="quick-multipart-intro" name="quickquestion[multipartintro]" rows="3" maxlength="2000"></textarea></p>
+            <p><?php echo _('Parts are shown together and count equally. Attach the shared figure below.'); ?></p>
+            <div id="quick-multipart-parts"></div>
+            <p><button id="quick-multipart-add" type="button"><?php echo _('Add part'); ?></button></p>
+        </fieldset>
+        <template id="quick-multipart-part-template">
+            <fieldset>
+                <legend data-quick-part-title></legend>
+                <p><label for="quick-part-__part__-type"><?php echo _('Answer type'); ?></label>
+                    <select id="quick-part-__part__-type" name="quickquestion[parts][__part__][type]" data-quick-part-type>
+                        <?php foreach ($quickPartTypes as $key => $label) { ?>
+                        <option value="<?php echo $key ?>"><?php echo Sanitize::encodeStringForDisplay($label); ?></option>
+                        <?php } ?>
+                    </select></p>
+                <?php
+                $quickFieldPrefix = 'quick-part-__part__-';
+                $quickFieldName = 'quickquestion[parts][__part__]';
+                require 'quickassessmentpartfields.php';
+                ?>
+                <button type="button" class="linkbutton" data-quick-remove-part><?php echo _('Remove part'); ?></button>
+            </fieldset>
+        </template>
         <details>
             <summary><?php echo _('Import a verSHion figure'); ?></summary>
             <p><label for="quick-figure-file"><?php echo _('Student PNG'); ?></label>

@@ -5,43 +5,94 @@ function buildQuickAssessmentQuestion(array $fields, bool $canGradeAxes): array 
     $get = static function (string $key) use ($fields): string {
         return is_string($fields[$key] ?? null) ? trim($fields[$key]) : '';
     };
-    $plain = static function (string $text): string {
-        return strtr(Sanitize::encodeStringForDisplay($text), [
-            '\\' => '&#92;', '$' => '&#36;', '[' => '&#91;',
-        ]);
-    };
     $type = $get('type');
-    if ($type === 'trig') {
-        $wave = $get('wave');
-        $amplitude = filter_var($get('amplitude'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 5]]);
-        $midline = filter_var($get('midline'), FILTER_VALIDATE_INT, ['options' => ['min_range' => -5, 'max_range' => 5]]);
-        if (!in_array($wave, ['sin', 'cos'], true) || $amplitude === false || $midline === false) {
-            throw new InvalidArgumentException(_('Choose sine or cosine, an integer amplitude from 1 to 5, and an integer midline from -5 to 5.'));
-        }
-        $gradeSpacing = $get('gradeaxes') === '1';
-        $gradeBounds = $get('gradebounds') === '1';
-        if (($gradeSpacing || $gradeBounds) && !$canGradeAxes) {
-            throw new InvalidArgumentException(_('Use a homework-style assessment to grade axis bounds or spacing.'));
-        }
-        return buildQuickTrigQuestion($wave, $amplitude, $midline, $gradeSpacing, $gradeBounds);
+    if ($type === 'multipart') {
+        return buildQuickMultipartQuestion($fields);
+    }
+    if ($type !== 'trig') {
+        return buildQuickQuestionPart($fields);
     }
 
+    $wave = $get('wave');
+    $amplitude = filter_var($get('amplitude'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 5]]);
+    $midline = filter_var($get('midline'), FILTER_VALIDATE_INT, ['options' => ['min_range' => -5, 'max_range' => 5]]);
+    if (!in_array($wave, ['sin', 'cos'], true) || $amplitude === false || $midline === false) {
+        throw new InvalidArgumentException(_('Choose sine or cosine, an integer amplitude from 1 to 5, and an integer midline from -5 to 5.'));
+    }
+    $gradeSpacing = $get('gradeaxes') === '1';
+    $gradeBounds = $get('gradebounds') === '1';
+    if (($gradeSpacing || $gradeBounds) && !$canGradeAxes) {
+        throw new InvalidArgumentException(_('Use a homework-style assessment to grade axis bounds or spacing.'));
+    }
+    return buildQuickTrigQuestion($wave, $amplitude, $midline, $gradeSpacing, $gradeBounds);
+}
+
+function encodeQuickQuestionText(string $text): string {
+    return strtr(Sanitize::encodeStringForDisplay($text), [
+        '\\' => '&#92;', '$' => '&#36;', '[' => '&#91;',
+    ]);
+}
+
+function buildQuickMultipartQuestion(array $fields): array {
+    $parts = $fields['parts'] ?? null;
+    if (!is_array($parts) || count($parts) < 2 || count($parts) > 6) {
+        throw new InvalidArgumentException(_('Add two to six parts to the question.'));
+    }
+    $intro = is_string($fields['multipartintro'] ?? null) ? trim($fields['multipartintro']) : '';
+    if (mb_strlen($intro) > 2000) {
+        throw new InvalidArgumentException(_('Enter shared instructions of up to 2,000 characters.'));
+    }
+    $description = mb_substr(Sanitize::stripHtmlTags($intro), 0, 254);
+    $text = $intro === '' ? [] : [nl2br(encodeQuickQuestionText($intro), false)];
+    $types = [];
+    $control = [];
+    foreach (array_values($parts) as $index => $part) {
+        $label = sprintf(_('Part %d'), $index + 1);
+        if (!is_array($part)) {
+            throw new InvalidArgumentException(_('Enter a prompt and answer for each part.'));
+        }
+        try {
+            $question = buildQuickQuestionPart($part, $index);
+        } catch (InvalidArgumentException $e) {
+            throw new InvalidArgumentException($label . '. ' . $e->getMessage());
+        }
+        if ($index === 0 && $description === '') {
+            $description = $question['description'];
+        }
+        $types[] = $question['type'];
+        $control[] = $question['control'];
+        $text[] = '<strong>' . Sanitize::encodeStringForDisplay($label) . '</strong><br>' . $question['text'];
+    }
+    return [
+        'description' => $description,
+        'type' => 'multipart',
+        'control' => '$anstypes = "' . implode(',', $types) . '"' . "\n" . implode("\n", $control),
+        'text' => str_replace('///', '&#47;&#47;&#47;', implode("\n\n", $text)),
+    ];
+}
+
+function buildQuickQuestionPart(array $fields, ?int $partNumber = null): array {
+    $get = static function (string $key) use ($fields): string {
+        return is_string($fields[$key] ?? null) ? trim($fields[$key]) : '';
+    };
+    $type = $get('type');
     $prompt = $get('prompt');
     if ($prompt === '' || mb_strlen($prompt) > 2000) {
         throw new InvalidArgumentException(_('Enter a question prompt of up to 2,000 characters.'));
     }
     $description = mb_substr(Sanitize::stripHtmlTags($prompt), 0, 254);
-    $text = nl2br($plain($prompt), false) . "\n\n" . '$answerbox';
+    $partIndex = $partNumber === null ? '' : '[' . $partNumber . ']';
+    $text = nl2br(encodeQuickQuestionText($prompt), false) . "\n\n" . '$answerbox' . $partIndex;
     if ($type === 'number') {
         $answer = filter_var($get('number'), FILTER_VALIDATE_FLOAT);
         if ($answer === false || !is_finite($answer)) {
             throw new InvalidArgumentException(_('Enter a valid number for the answer.'));
         }
-        $control = '$answer = ' . json_encode($answer);
+        $options = ['answer' => json_encode($answer)];
     } else if ($type === 'numfunc') {
-        $control = buildQuickExpressionControl($get('expression'), $get('variables'), $get('domainmin'), $get('domainmax'));
+        $options = buildQuickExpressionOptions($get('expression'), $get('variables'), $get('domainmin'), $get('domainmax'));
     } else if ($type === 'chemeqn') {
-        $control = buildQuickChemicalEquationControl($get('equation'));
+        $options = buildQuickChemicalEquationOptions($get('equation'));
     } else if ($type === 'string') {
         $blankMarker = '/(?<!_)___(?!_)/';
         if (preg_match_all($blankMarker, $prompt) !== 1) {
@@ -60,12 +111,14 @@ function buildQuickAssessmentQuestion(array $fields, bool $canGradeAxes): array 
                 throw new InvalidArgumentException(_('Enter each accepted answer separately, up to 120 characters.'));
             }
             $accepted[] = $normalized;
-            $displayed[] = $plain($answer);
+            $displayed[] = encodeQuickQuestionText($answer);
         }
-        $control = '$answer = ' . quoteQuickQuestionString(implode(' *or* ', $accepted)) . "\n"
-            . '$strflags = "special_or' . ($get('casesensitive') === '1' ? ',ignore_case=0' : '') . '"' . "\n"
-            . '$showanswer = ' . quoteQuickQuestionString(implode(', ', $displayed));
-        $text = preg_replace($blankMarker, '[AB]', nl2br($plain($prompt), false));
+        $options = [
+            'answer' => quoteQuickQuestionString(implode(' *or* ', $accepted)),
+            'strflags' => '"special_or' . ($get('casesensitive') === '1' ? ',ignore_case=0' : '') . '"',
+            'showanswer' => quoteQuickQuestionString(implode(', ', $displayed)),
+        ];
+        $text = preg_replace($blankMarker, '[AB' . ($partNumber ?? '') . ']', nl2br(encodeQuickQuestionText($prompt), false));
     } else if ($type === 'choices' || $type === 'multans') {
         $correctFields = $type === 'multans' ? ['correct', 'correct2', 'correct3'] : ['correct'];
         $nonempty = static function ($choice) { return $choice !== ''; };
@@ -80,11 +133,12 @@ function buildQuickAssessmentQuestion(array $fields, bool $canGradeAxes): array 
                 ? _('Enter at least two correct answers and one distractor. Each option must be distinct and up to 250 characters.')
                 : _('Enter a correct answer and at least one distinct distractor, up to 250 characters each.'));
         }
-        $control = '$questions = ' . json_encode(array_map($plain, $choices), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $options = ['questions' => json_encode(array_map('encodeQuickQuestionText', $choices), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)];
         if ($type === 'multans') {
-            $control .= "\n" . '$answers = "' . implode(',', array_keys($correct)) . '"' . "\n" . '$scoremethod = "allornothing"';
+            $options['answers'] = '"' . implode(',', array_keys($correct)) . '"';
+            $options['scoremethod'] = '"allornothing"';
         } else {
-            $control .= "\n" . '$answer = 0';
+            $options['answer'] = '0';
         }
     } else if ($type === 'matching') {
         $items = [];
@@ -104,13 +158,19 @@ function buildQuickAssessmentQuestion(array $fields, bool $canGradeAxes): array 
         if (count($items) < 2 || count(array_unique($items)) !== count($items) || count(array_unique($matches)) !== count($matches)) {
             throw new InvalidArgumentException(_('Enter at least two matching pairs with distinct items and distinct answers.'));
         }
-        $control = '$questions = ' . json_encode(array_map($plain, $items), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
-            . "\n" . '$answers = ' . json_encode(array_map($plain, $matches), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
-            . "\n" . '$displayformat = "select"';
+        $options = [
+            'questions' => json_encode(array_map('encodeQuickQuestionText', $items), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'answers' => json_encode(array_map('encodeQuickQuestionText', $matches), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'displayformat' => '"select"',
+        ];
     } else {
         throw new InvalidArgumentException(_('Choose a question type.'));
     }
-    return ['description' => $description, 'type' => $type, 'control' => $control, 'text' => $text];
+    $control = [];
+    foreach ($options as $variable => $value) {
+        $control[] = '$' . $variable . $partIndex . ' = ' . $value;
+    }
+    return ['description' => $description, 'type' => $type, 'control' => implode("\n", $control), 'text' => $text];
 }
 
 function quoteQuickQuestionString(string $text): string {
@@ -120,7 +180,7 @@ function quoteQuickQuestionString(string $text): string {
     ]);
 }
 
-function buildQuickChemicalEquationControl(string $equation): string {
+function buildQuickChemicalEquationOptions(string $equation): array {
     require_once __DIR__ . '/../assess2/questions/QuestionGenerator.php';
     $equation = normalizeChemicalReaction(normalizemathunicode($equation));
     if (strlen($equation) > 350 || !preg_match('/\A[A-Za-z0-9^().\[\]*+> -]+\z/', $equation)) {
@@ -140,10 +200,10 @@ function buildQuickChemicalEquationControl(string $equation): string {
     }
     // Use subscripts in the displayed answer. The reaction parser accepts either notation.
     $equation = preg_replace('/([A-Za-z)\]])(\d+)/', '$1_$2', $equation);
-    return '$answer = ' . quoteQuickQuestionString($equation) . "\n" . '$answerformat = "reaction"';
+    return ['answer' => quoteQuickQuestionString($equation), 'answerformat' => '"reaction"'];
 }
 
-function buildQuickExpressionControl(string $expression, string $variables, string $min, string $max): string {
+function buildQuickExpressionOptions(string $expression, string $variables, string $min, string $max): array {
     require_once __DIR__ . '/../assess2/questions/QuestionGenerator.php';
     $variables = array_map('trim', explode(',', $variables === '' ? 'x' : $variables));
     if (count($variables) > 3 || count(array_unique($variables)) !== count($variables) || in_array('e', $variables, true) ||
@@ -175,8 +235,11 @@ function buildQuickExpressionControl(string $expression, string $variables, stri
     }
     foreach ($testPoints as $point) {
         if (!isNaN($parsed->evaluateQuiet(array_combine($vars, $point)))) {
-            return '$answer = ' . quoteQuickQuestionString($expression) . "\n"
-                . '$variables = "' . $varList . '"' . ($domain === '' ? '' : "\n" . '$domain = "' . $domain . '"');
+            $options = ['answer' => quoteQuickQuestionString($expression), 'variables' => '"' . $varList . '"'];
+            if ($domain !== '') {
+                $options['domain'] = '"' . $domain . '"';
+            }
+            return $options;
         }
     }
     throw new InvalidArgumentException(_('The expression needs real values in the grading interval. Check the answer or choose a different interval.'));

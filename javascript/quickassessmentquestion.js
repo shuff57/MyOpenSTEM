@@ -10,14 +10,77 @@ $(function() {
     var scienceTemplate = document.getElementById('quick-science-template');
     var scienceLoad = document.getElementById('quick-science-load');
     var scienceData = JSON.parse(document.getElementById('quick-science-data').textContent);
+    var questionFields = document.getElementById('quick-question-fields');
+    var multipartFields = document.getElementById('quick-multipart-fields');
+    var parts = document.getElementById('quick-multipart-parts');
+    var partTemplate = document.getElementById('quick-multipart-part-template');
+    var addPartButton = document.getElementById('quick-multipart-add');
+    var nextPartIndex = 0;
     var figureURL;
 
-    function updateFields() {
-        $(form).find('[data-quick-types]').each(function() {
-            var active = this.dataset.quickTypes.split(' ').includes(type.value);
+    function updateTypedFields(container, answerType) {
+        $(container).find('[data-quick-types]').each(function() {
+            var active = this.dataset.quickTypes.split(' ').includes(answerType);
             this.hidden = !active;
             $(this).find(':input').prop('disabled', !active);
         });
+    }
+
+    function fillQuestionFields(prefix, values) {
+        for (var field of Object.keys(values)) {
+            var input = form.elements.namedItem(prefix + '[' + field + ']');
+            if (input.type === 'checkbox') {
+                input.checked = values[field] === '1';
+            } else {
+                input.value = values[field];
+            }
+        }
+    }
+
+    function appendPart(values) {
+        var part = partTemplate.content.firstElementChild.cloneNode(true);
+        var index = nextPartIndex++;
+        var attributes = ['id', 'for', 'name', 'aria-describedby'];
+        part.querySelectorAll('[id], [for], [name], [aria-describedby]').forEach(function(element) {
+            for (var attribute of attributes) {
+                var value = element.getAttribute(attribute);
+                if (value && value.includes('__part__')) {
+                    element.setAttribute(attribute, value.replace('__part__', index));
+                }
+            }
+        });
+        parts.appendChild(part);
+        if (values) {
+            fillQuestionFields('quickquestion[parts][' + index + ']', values);
+        }
+        return part;
+    }
+
+    function updatePartFields() {
+        var count = parts.children.length;
+        addPartButton.disabled = count >= 6;
+        Array.from(parts.children).forEach(function(part, index) {
+            part.querySelector('[data-quick-part-title]').textContent = _('Part %d').replace('%d', index + 1);
+            part.querySelector('[data-quick-remove-part]').disabled = count <= 2;
+            updateTypedFields(part, part.querySelector('[data-quick-part-type]').value);
+        });
+    }
+
+    function updateFields() {
+        updateTypedFields(questionFields, type.value);
+        var isMultipart = type.value === 'multipart';
+        multipartFields.hidden = !isMultipart;
+        multipartFields.disabled = !isMultipart;
+        if (isMultipart && parts.children.length === 0) {
+            appendPart();
+            appendPart();
+        }
+        updatePartFields();
+    }
+
+    function resetParts() {
+        parts.replaceChildren();
+        nextPartIndex = 0;
     }
 
     function updateFigurePreview() {
@@ -36,6 +99,24 @@ $(function() {
     }
 
     type.addEventListener('change', updateFields);
+    addPartButton.addEventListener('click', function() {
+        var part = appendPart();
+        updatePartFields();
+        part.querySelector('[data-quick-part-type]').focus();
+    });
+    parts.addEventListener('change', function(event) {
+        if (event.target.matches('[data-quick-part-type]')) {
+            updateTypedFields(event.target.closest('fieldset'), event.target.value);
+        }
+    });
+    parts.addEventListener('click', function(event) {
+        if (!event.target.matches('[data-quick-remove-part]') || parts.children.length <= 2) { return; }
+        var part = event.target.closest('fieldset');
+        var neighbor = part.nextElementSibling || part.previousElementSibling;
+        part.remove();
+        updatePartFields();
+        neighbor.querySelector('[data-quick-part-type]').focus();
+    });
     figureFile.addEventListener('change', updateFigurePreview);
     figureRemove.addEventListener('click', function() {
         figureFile.value = '';
@@ -60,12 +141,14 @@ $(function() {
             var files = new DataTransfer();
             files.items.add(new File([png], template.figure.split('/').pop(), {type: 'image/png'}));
             form.reset();
+            resetParts();
             scienceTemplate.value = selected;
             type.value = template.type;
-            updateFields();
-            for (var field of Object.keys(template.fields)) {
-                form.elements.namedItem('quickquestion[' + field + ']').value = template.fields[field];
+            fillQuestionFields('quickquestion', template.fields);
+            if (template.parts) {
+                template.parts.forEach(appendPart);
             }
+            updateFields();
             figureFile.files = files.files;
             figureFile.closest('details').open = true;
             updateFigurePreview();
@@ -98,6 +181,7 @@ $(function() {
             doneadding(result);
             var previousType = type.value;
             form.reset();
+            resetParts();
             scienceLoad.disabled = true;
             type.value = previousType;
             updateFields();
