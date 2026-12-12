@@ -36,6 +36,24 @@ textarea { width: 100%; box-sizing: border-box; font-family: monospace; }
 <code>$grid</code>, <code>$snaptogrid</code>, <code>$answerformat</code> and <code>$answers</code> lines to paste into your question code.
 </p>
 
+<fieldset id="trigpreset">
+<legend>Preset: five key points of one sine or cosine period</legend>
+<p class="note">Builds a dot-only question on a radian x-axis, with one period from 0 to 2&pi;.
+Set <code>y = A sin(x) + D</code> or <code>y = A cos(x) + D</code>. The period and phase are fixed;
+the curve is not drawn for the student. All five closed dots are required and distinct.</p>
+<label>Function
+<select id="trigfunc">
+  <option value="sin">Sine</option>
+  <option value="cos">Cosine</option>
+</select></label>
+<label>Amplitude A <input type="text" id="trigamp" value="1" style="width:4em"></label>
+<label>Midline D <input type="text" id="trigmid" value="0" style="width:4em"></label><br>
+<p class="note">Expected dots (x,y): <code id="trigpoints"></code></p>
+<p class="note" id="trigmsg" aria-live="polite"></p>
+<button type="button" id="triggen">Apply preset &amp; generate Common Control</button>
+<button type="button" id="trigcopy">Copy Common Control</button>
+</fieldset>
+
 <fieldset>
 <legend>Question type</legend>
 <label>This drawing is for:
@@ -652,7 +670,7 @@ function convertAll(str) {
 }
 
 function q(s) { return '"' + s.replace(/"/g, '\\"') + '"'; }
-function generate() {
+function generate(ansOverride) {
   if (!S) { return; }
   var cur = readSettings();
   if (cur.errs.length || cur.cw !== S.cw || cur.ch !== S.ch || cur.xmin !== S.xmin || cur.xmax !== S.xmax ||
@@ -663,8 +681,27 @@ function generate() {
   $('#errs').text('');
   S.dec = cur.dec;
   var str = $('#qn' + QN).val() || '';
-  $('#rawdraw').text(str);
-  var ans = convertAll(str);
+  var ans;
+  if (ansOverride) {
+    // A preset supplies the exact answers (including symbolic pi multiples),
+    // while reusing the normal Common Control output path below.
+    warns = [];
+    ans = ansOverride.slice();
+    $('#rawdraw').text('Preset answers (no encoded drawing).');
+  } else {
+    $('#rawdraw').text(str);
+    var d = decode(str);
+    var hasDrawing = d.lines.length || d.dots.length || d.odots.length || d.tp.length || d.ineq.length;
+    if (S.presetAnswers && !hasDrawing) {
+      // Keep the preset's exact answers when Generate $answers is clicked on
+      // an empty canvas; drawing anything switches back to drawn answers.
+      warns = [];
+      ans = S.presetAnswers.slice();
+      $('#rawdraw').text('Preset answers (no encoded drawing).');
+    } else {
+      ans = convertAll(str);
+    }
+  }
   if ((S.af[0] === 'polygon' || S.af[0] === 'closedpolygon') && ans.length > 1) {
     var isClosed = S.afOut === 'closedpolygon', bgpts = ans.slice();
     if (isClosed && bgpts[0] !== bgpts[bgpts.length - 1]) { bgpts.push(bgpts[0]); }
@@ -727,10 +764,75 @@ function renderSubs() {
   });
   $('#asubwrap').show();
 }
+// ---------- sine/cosine key-point preset ----------
+// One fixed period, 0 to 2pi. Only amplitude and midline are parameterized.
+var TRIG_X = ['0', 'pi/2', 'pi', '3*pi/2', '2*pi'];
+function readTrigPreset() {
+  var A = evalNum($('#trigamp').val()), D = evalNum($('#trigmid').val());
+  var ok = isFinite(A) && isFinite(D) && Math.floor(A) === A && Math.floor(D) === D &&
+    A >= 1 && A <= 5 && D >= -5 && D <= 5;
+  return { func: $('#trigfunc').val() === 'cos' ? 'cos' : 'sin', A: A, D: D, ok: ok };
+}
+function trigExpected(p) {
+  var wave = p.func === 'cos' ? [1, 0, -1, 0, 1] : [0, 1, 0, -1, 0];
+  return TRIG_X.map(function(x, i) { return x + ',' + fmt(p.D + p.A * wave[i]); });
+}
+function updateTrigPreset() {
+  var p = readTrigPreset();
+  if (!p.ok) {
+    $('#trigpoints').text('');
+    $('#trigmsg').text('Use an integer amplitude from 1 to 5 and an integer midline from -5 to 5.');
+    return false;
+  }
+  $('#trigpoints').text(trigExpected(p).map(function(a) {
+    var xy = a.split(',');
+    return '(' + xy[0] + ', ' + xy[1] + ')';
+  }).join(', '));
+  $('#trigmsg').text('');
+  return true;
+}
+function applyTrigPreset() {
+  var p = readTrigPreset();
+  if (!p.ok) { updateTrigPreset(); return false; }
+  var expected = trigExpected(p);
+  if (uniq(expected).length !== 5) {
+    $('#trigmsg').text('The five key points must be distinct.');
+    return false;
+  }
+  var ylim = Math.max(2, Math.ceil(p.A + Math.abs(p.D) + 1));
+  $('#xmin').val('-2*pi');
+  $('#xmax').val('2*pi');
+  $('#ymin').val(String(-ylim));
+  $('#ymax').val(String(ylim));
+  $('#xscl').val('pi/2');
+  $('#yscl').val('1');
+  $('#gwidth').val('600');
+  $('#gheight').val('300');
+  $('#snap').val('pi/2:1');
+  $('#atype').val('twopoint');
+  renderSubs();
+  $('#asublist input').each(function() { $(this).prop('checked', this.value === 'dot'); });
+  createDrawing();
+  S.presetAnswers = expected;
+  generate(expected);
+  $('#trigmsg').text('Generated Common Control for ' + (p.func === 'cos' ? 'cosine' : 'sine') +
+    ' with five required dots.');
+  return true;
+}
+function copyOutput() {
+  var ta = document.getElementById('outtext');
+  ta.select();
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(ta.value).catch(function() { document.execCommand('copy'); });
+  } else {
+    document.execCommand('copy');
+  }
+}
 $(document).on('click', function(ev) {
   if (!$(ev.target).closest('#asubwrap').length) { $('#asubwrap').prop('open', false); }
 });
 renderSubs();
+updateTrigPreset();
 $('#atype').on('change', function() {
   renderSubs();
   var nl = $(this).val() === 'numberline';
@@ -741,12 +843,21 @@ $('#atype').on('change', function() {
   }
 });
 $('#genbtn').on('click', createDrawing);
-$('#outbtn').on('click', generate);
-$('#copybtn').on('click', function() {
-  var ta = document.getElementById('outtext');
-  ta.select();
-  if (navigator.clipboard) { navigator.clipboard.writeText(ta.value); } else { document.execCommand('copy'); }
+$('#outbtn').on('click', function() { generate(); });
+$('#copybtn').on('click', copyOutput);
+$('#triggen').on('click', function() {
+  if (applyTrigPreset()) {
+    var out = document.getElementById('outarea');
+    if (out && out.scrollIntoView) { out.scrollIntoView({ block: 'nearest' }); }
+  }
 });
+$('#trigcopy').on('click', function() {
+  if (applyTrigPreset()) {
+    copyOutput();
+    $('#trigmsg').text('Generated Common Control and sent it to the clipboard.');
+  }
+});
+$('#trigfunc, #trigamp, #trigmid').on('input change', updateTrigPreset);
 })();
 </script>
 </body>
