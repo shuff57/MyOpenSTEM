@@ -3,7 +3,7 @@ $quickToken = $_SESSION['quick_question_token'] ??= bin2hex(random_bytes(24));
 ?>
 <details id="quick-question">
     <summary><?php echo _('Create a question'); ?></summary>
-    <form id="quick-question-form" method="post" action="addquestionssave.php?cid=<?php echo $cid ?>&amp;aid=<?php echo $aid ?>">
+    <form id="quick-question-form" method="post" enctype="multipart/form-data" action="addquestionssave.php?cid=<?php echo $cid ?>&amp;aid=<?php echo $aid ?>">
         <input type="hidden" name="quicktoken" value="<?php echo $quickToken ?>">
         <p><label for="quick-question-type"><?php echo _('Question type'); ?></label>
             <select id="quick-question-type" name="quickquestion[type]">
@@ -95,6 +95,16 @@ $quickToken = $_SESSION['quick_question_token'] ??= bin2hex(random_bytes(24));
             <p><?php echo _('When graded, the axis settings share 30% of the score and the five plotted points are worth 70%.'); ?></p>
             <?php } ?>
         </div>
+        <details>
+            <summary><?php echo _('Import a verSHion figure'); ?></summary>
+            <p><label for="quick-figure-file"><?php echo _('Student PNG'); ?></label>
+                <input id="quick-figure-file" type="file" name="quickfigure" accept=".png,image/png" aria-describedby="quick-figure-help">
+                <button id="quick-figure-remove" type="button" class="linkbutton" hidden><?php echo _('Remove figure'); ?></button><br>
+                <span id="quick-figure-help"><?php echo _('In verSHion, use Export PNG or choose the student file from Student + key.'); ?></span></p>
+            <p><label for="quick-figure-alt"><?php echo _('Figure description (alt text)'); ?></label>
+                <input id="quick-figure-alt" type="text" name="quickquestion[figurealt]" maxlength="254"></p>
+            <p><img id="quick-figure-preview" alt="" style="max-width: min(100%, 28rem); max-height: 16rem" hidden></p>
+        </details>
         <p><button type="submit" class="primary"><?php echo _('Add to assessment'); ?></button></p>
         <p id="quick-question-status" role="status" aria-live="polite"></p>
     </form>

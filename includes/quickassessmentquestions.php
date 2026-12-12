@@ -242,6 +242,37 @@ function buildQuickTrigQuestion(string $wave, int $amplitude, int $midline, bool
     return ['description' => $description, 'type' => 'multipart', 'control' => implode("\n", $control), 'text' => implode("\n\n", $text)];
 }
 
+// Return the description for a validated PNG, or null when no figure was chosen.
+function validateQuickQuestionFigure(array $upload, $description): ?string {
+    $error = $upload['error'] ?? UPLOAD_ERR_NO_FILE;
+    if ($error === UPLOAD_ERR_NO_FILE) {
+        return null;
+    }
+    if ($error === UPLOAD_ERR_INI_SIZE || $error === UPLOAD_ERR_FORM_SIZE) {
+        throw new InvalidArgumentException(_('The PNG exceeds the server’s upload limit. Export a smaller figure.'));
+    }
+    $path = $upload['tmp_name'] ?? '';
+    if ($error !== UPLOAD_ERR_OK || !is_string($path) || !is_uploaded_file($path)) {
+        throw new InvalidArgumentException(_('The figure upload did not complete. Choose the PNG again.'));
+    }
+    $info = @getimagesize($path);
+    if ($info === false || $info[2] !== IMAGETYPE_PNG) {
+        throw new InvalidArgumentException(_('Choose a PNG image exported from verSHion.'));
+    }
+    // Bound the decoded image size before asking libpng to read its pixels.
+    if ($info[0] * $info[1] > 12000000) {
+        throw new InvalidArgumentException(_('The figure is larger than 12 megapixels. Export a smaller PNG.'));
+    }
+    if (function_exists('imagecreatefrompng') && @imagecreatefrompng($path) === false) {
+        throw new InvalidArgumentException(_('The PNG could not be read. Export the figure again.'));
+    }
+    $description = is_string($description) ? trim(Sanitize::stripHtmlTags($description)) : '';
+    if (mb_strlen($description) > 254) {
+        throw new InvalidArgumentException(_('Use 254 characters or fewer for the figure description.'));
+    }
+    return $description;
+}
+
 function insertQuickAssessmentQuestion(PDO $db, int $userid, array $question): int {
     [$fraction, $seconds] = explode(' ', microtime());
     $uniqueid = $seconds . substr($fraction, 2, 6);

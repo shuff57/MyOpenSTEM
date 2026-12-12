@@ -52,6 +52,7 @@
             exit;
         }
         $DBH->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $storedFigure = null;
         try {
             $DBH->beginTransaction();
             $stm = $DBH->prepare('SELECT itemorder, intro, viddata, defpoints, ver, submitby, displaymethod, showwork, showhints
@@ -78,7 +79,24 @@
                 require_once '../includes/quickassessmentquestions.php';
                 $question = buildQuickAssessmentQuestion($_POST['quickquestion'],
                     $locked['submitby'] === 'by_question' && $locked['displaymethod'] !== 'drill');
-                $newqs = [insertQuickAssessmentQuestion($DBH, $userid, $question)];
+                $figureAlt = validateQuickQuestionFigure($_FILES['quickfigure'] ?? [], $_POST['quickquestion']['figurealt'] ?? '');
+                if ($figureAlt !== null) {
+                    $question['text'] = '$figure' . "\n\n" . $question['text'];
+                }
+                $questionSetId = insertQuickAssessmentQuestion($DBH, $userid, $question);
+                if ($figureAlt !== null) {
+                    require_once '../includes/filehandler.php';
+                    $filename = storeuploadedqimage('quickfigure', 'figure_' . bin2hex(random_bytes(16)) . '.png');
+                    if ($filename === false) {
+                        throw new RuntimeException('Could not store the imported PNG');
+                    }
+                    $storedFigure = $filename;
+                    $stm = $DBH->prepare("INSERT INTO imas_qimages (qsetid, var, filename, alttext) VALUES (?, 'figure', ?, ?)");
+                    $stm->execute([$questionSetId, $storedFigure, $figureAlt]);
+                    $stm = $DBH->prepare('UPDATE imas_questionset SET hasimg=1 WHERE id=?');
+                    $stm->execute([$questionSetId]);
+                }
+                $newqs = [$questionSetId];
             } else {
                 $newqs = array_filter(array_map('intval', $_POST['addnewdef']));
             }
@@ -105,6 +123,9 @@
         } catch (Throwable $e) {
             if ($DBH->inTransaction()) {
                 $DBH->rollBack();
+                if ($storedFigure !== null && !deleteqimage($storedFigure)) {
+                    error_log('Could not remove rolled-back question image ' . $storedFigure);
+                }
             }
             if ($e instanceof InvalidArgumentException) {
                 echo json_encode(['error' => $e->getMessage()]);
