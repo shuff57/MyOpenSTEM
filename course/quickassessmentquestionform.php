@@ -141,7 +141,14 @@ $scienceTemplates['punnett-multipart'] = [
             <legend><?php echo _('Multipart question'); ?></legend>
             <p><label for="quick-multipart-intro"><?php echo _('Shared instructions (optional)'); ?></label><br>
                 <textarea id="quick-multipart-intro" name="quickquestion[multipartintro]" rows="3" maxlength="2000"></textarea></p>
-            <p><?php echo _('Parts are shown together and count equally. Attach the shared figure below.'); ?></p>
+            <p><?php echo _('Parts are shown together and share the question points equally by default.'); ?></p>
+            <p><label><input id="quick-multipart-custom-points" type="checkbox" name="quickquestion[custompartpoints]" value="1">
+                <?php echo _('Set points per part'); ?></label></p>
+            <p id="quick-multipart-points-summary" hidden>
+                <label for="quick-multipart-points-total"><?php echo _('Question total'); ?></label>
+                <output id="quick-multipart-points-total"></output><br>
+                <?php echo _('Part points may have up to two decimal places. The total must be a whole number.'); ?>
+            </p>
             <div id="quick-multipart-parts"></div>
             <p><button id="quick-multipart-add" type="button"><?php echo _('Add part'); ?></button></p>
         </fieldset>
@@ -154,6 +161,11 @@ $scienceTemplates['punnett-multipart'] = [
                         <option value="<?php echo $key ?>"><?php echo Sanitize::encodeStringForDisplay($label); ?></option>
                         <?php } ?>
                     </select></p>
+                <p data-quick-part-points-row hidden>
+                    <label for="quick-part-__part__-points"><?php echo _('Points for this part'); ?></label>
+                    <input id="quick-part-__part__-points" type="number" name="quickquestion[parts][__part__][points]"
+                        value="1" min="0.01" max="9998" step="0.01" required disabled data-quick-part-points>
+                </p>
                 <?php
                 $quickFieldPrefix = 'quick-part-__part__-';
                 $quickFieldName = 'quickquestion[parts][__part__]';

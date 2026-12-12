@@ -46,6 +46,9 @@ function buildQuickMultipartQuestion(array $fields): array {
     $text = $intro === '' ? [] : [nl2br(encodeQuickQuestionText($intro), false)];
     $types = [];
     $control = [];
+    $customPoints = ($fields['custompartpoints'] ?? '') === '1';
+    $partPoints = [];
+    $totalHundredths = 0;
     foreach (array_values($parts) as $index => $part) {
         $label = sprintf(_('Part %d'), $index + 1);
         if (!is_array($part)) {
@@ -59,16 +62,33 @@ function buildQuickMultipartQuestion(array $fields): array {
         if ($index === 0 && $description === '') {
             $description = $question['description'];
         }
+        if ($customPoints) {
+            $points = filter_var($part['points'] ?? '', FILTER_VALIDATE_FLOAT);
+            if ($points === false || $points <= 0 || $points > 9998 || round($points, 2) !== $points) {
+                throw new InvalidArgumentException($label . '. ' . _('Enter positive points with up to two decimal places.'));
+            }
+            $partPoints[] = $points;
+            $totalHundredths += (int) round($points * 100);
+        }
         $types[] = $question['type'];
         $control[] = $question['control'];
         $text[] = '<strong>' . Sanitize::encodeStringForDisplay($label) . '</strong><br>' . $question['text'];
     }
-    return [
+    $question = [
         'description' => $description,
         'type' => 'multipart',
         'control' => '$anstypes = "' . implode(',', $types) . '"' . "\n" . implode("\n", $control),
         'text' => str_replace('///', '&#47;&#47;&#47;', implode("\n\n", $text)),
     ];
+    if ($customPoints) {
+        // A question total must be a whole number below the 9999 default-points sentinel.
+        if ($totalHundredths % 100 !== 0 || $totalHundredths > 999800) {
+            throw new InvalidArgumentException(_('The part points must add up to a whole-number total from 1 to 9998.'));
+        }
+        $question['points'] = intdiv($totalHundredths, 100);
+        $question['control'] .= "\n" . '$answeights = ' . json_encode($partPoints);
+    }
+    return $question;
 }
 
 function buildQuickQuestionPart(array $fields, ?int $partNumber = null): array {

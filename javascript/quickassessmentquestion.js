@@ -15,6 +15,9 @@ $(function() {
     var parts = document.getElementById('quick-multipart-parts');
     var partTemplate = document.getElementById('quick-multipart-part-template');
     var addPartButton = document.getElementById('quick-multipart-add');
+    var customPartPoints = document.getElementById('quick-multipart-custom-points');
+    var pointsSummary = document.getElementById('quick-multipart-points-summary');
+    var pointsTotal = document.getElementById('quick-multipart-points-total');
     var nextPartIndex = 0;
     var figureURL;
 
@@ -64,6 +67,23 @@ $(function() {
             part.querySelector('[data-quick-remove-part]').disabled = count <= 2;
             updateTypedFields(part, part.querySelector('[data-quick-part-type]').value);
         });
+        updatePartPoints();
+    }
+
+    function updatePartPoints() {
+        var enabled = customPartPoints.checked;
+        var totalHundredths = 0;
+        var valid = true;
+        pointsSummary.hidden = !enabled;
+        parts.querySelectorAll('[data-quick-part-points]').forEach(function(input) {
+            input.disabled = !enabled;
+            input.closest('[data-quick-part-points-row]').hidden = !enabled;
+            if (enabled) {
+                valid = valid && input.validity.valid;
+                totalHundredths += Math.round(input.valueAsNumber * 100);
+            }
+        });
+        pointsTotal.value = valid ? (totalHundredths / 100).toLocaleString() : '—';
     }
 
     function updateFields() {
@@ -99,6 +119,12 @@ $(function() {
     }
 
     type.addEventListener('change', updateFields);
+    customPartPoints.addEventListener('change', updatePartPoints);
+    parts.addEventListener('input', function(event) {
+        if (event.target.matches('[data-quick-part-points]')) {
+            updatePartPoints();
+        }
+    });
     addPartButton.addEventListener('click', function() {
         var part = appendPart();
         updatePartFields();

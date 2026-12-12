@@ -66,6 +66,7 @@
             $current_intro_json = $locked['intro'];
             $defpoints = $locked['defpoints'];
             $aver = $locked['ver'];
+            $questionPoints = 9999;
             if ($quickQuestion) {
                 if ($aver < 2) {
                     throw new InvalidArgumentException(_('Quick question creation is available in the current assessment player.'));
@@ -79,6 +80,7 @@
                 require_once '../includes/quickassessmentquestions.php';
                 $question = buildQuickAssessmentQuestion($_POST['quickquestion'],
                     $locked['submitby'] === 'by_question' && $locked['displaymethod'] !== 'drill');
+                $questionPoints = $question['points'] ?? $questionPoints;
                 $figureAlt = validateQuickQuestionFigure($_FILES['quickfigure'] ?? [], $_POST['quickquestion']['figurealt'] ?? '');
                 if ($figureAlt !== null) {
                     $question['text'] = '$figure' . "\n\n" . $question['text'];
@@ -104,10 +106,10 @@
                 throw new InvalidArgumentException(_('Select questions to add.'));
             }
             $stmt = $DBH->prepare('INSERT INTO imas_questions (assessmentid,points,attempts,penalty,questionsetid,showhints)
-                VALUES (?,9999,9999,9999,?,?)');
+                VALUES (?,?,9999,9999,?,?)');
             $qids = [];
             foreach ($newqs as $qsetid) {
-                $stmt->execute([$aid, $qsetid, $aver > 1 ? -1 : 0]);
+                $stmt->execute([$aid, $questionPoints, $qsetid, $aver > 1 ? -1 : 0]);
                 $qids[] = $DBH->lastInsertId();
             }
             $asGroup = !$quickQuestion && ($_POST['asgroup'] ?? 0) == 1;
