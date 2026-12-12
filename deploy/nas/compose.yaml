@@ -1,0 +1,50 @@
+name: imathas-pilot
+
+services:
+  app:
+    build:
+      context: ../..
+      dockerfile: deploy/nas/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      IMATHAS_URL: ${IMATHAS_URL:?Set the pilot base URL}
+      IMATHAS_DB_PASSWORD: ${IMATHAS_DB_PASSWORD:?Set the MySQL app password}
+      IMATHAS_FILE_PRESECRET: ${IMATHAS_FILE_PRESECRET:?Set the file prefix secret}
+      IMATHAS_FILE_SIGSECRET: ${IMATHAS_FILE_SIGSECRET:?Set the file signing secret}
+    ports:
+      - "${IMATHAS_BIND:-127.0.0.1}:${IMATHAS_PORT:-8176}:80"
+    volumes:
+      - question-images:/var/www/html/assessment/qimages
+      - import-files:/var/www/html/admin/import
+      - course-files:/var/www/html/course/files
+      - graph-cache:/var/www/html/filter/graph/imgs
+      - public-files:/var/www/html/filestore
+      - private-files:/var/www/html/privfilestore
+
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: imathas
+      MYSQL_USER: imathas
+      MYSQL_PASSWORD: ${IMATHAS_DB_PASSWORD:?Set the MySQL app password}
+      MYSQL_ROOT_PASSWORD: ${IMATHAS_DB_ROOT_PASSWORD:?Set the MySQL root password}
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=tcp -h 127.0.0.1 -u imathas -D imathas -Nse 'SELECT 1' >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - database:/var/lib/mysql
+
+volumes:
+  database:
+  question-images:
+  import-files:
+  course-files:
+  graph-cache:
+  public-files:
+  private-files:

@@ -1,0 +1,15 @@
+# IMathAS NAS pilot
+
+The Compose stack runs PHP/Apache and MySQL, with named volumes for the database and application files. The web port binds to loopback by default. Set `IMATHAS_BIND` to the NAS's Tailscale address for private remote access.
+
+Keep a Compose environment file outside the checkout. Set `IMATHAS_URL` to the origin users will open, including the port, and generate distinct values with `openssl rand -hex 24` for `IMATHAS_DB_PASSWORD`, `IMATHAS_DB_ROOT_PASSWORD`, `IMATHAS_FILE_PRESECRET`, and `IMATHAS_FILE_SIGSECRET`. Keep these values with the corresponding volumes when rebuilding or restoring the stack.
+
+From the repository root, start the stack and initialize its empty database:
+
+```sh
+docker compose --env-file /path/to/pilot.env -f deploy/nas/compose.yaml up -d --build --wait
+docker compose --env-file /path/to/pilot.env -f deploy/nas/compose.yaml exec -T --user www-data app \
+  php /opt/imathas/bootstrap.php < /path/to/admin-password
+```
+
+The bootstrap reads a password of at least 12 characters from the file and creates the `pilotadmin` account. Sign in and open `/installexamples.php` to load the optional sample question library. For a code update, rebuild the app, then run `php upgrade.php` in the app container or open `/upgrade.php` as an administrator. Preserve the database and file volumes across updates.
