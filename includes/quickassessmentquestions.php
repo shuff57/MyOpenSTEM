@@ -40,6 +40,8 @@ function buildQuickAssessmentQuestion(array $fields, bool $canGradeAxes): array 
         $control = '$answer = ' . json_encode($answer);
     } else if ($type === 'numfunc') {
         $control = buildQuickExpressionControl($get('expression'), $get('variables'), $get('domainmin'), $get('domainmax'));
+    } else if ($type === 'chemeqn') {
+        $control = buildQuickChemicalEquationControl($get('equation'));
     } else if ($type === 'string') {
         $blankMarker = '/(?<!_)___(?!_)/';
         if (preg_match_all($blankMarker, $prompt) !== 1) {
@@ -116,6 +118,29 @@ function quoteQuickQuestionString(string $text): string {
     return strtr(json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), [
         '\\\\' => '\x5c', '$' => '\x24',
     ]);
+}
+
+function buildQuickChemicalEquationControl(string $equation): string {
+    require_once __DIR__ . '/../assess2/questions/QuestionGenerator.php';
+    $equation = normalizeChemicalReaction(normalizemathunicode($equation));
+    if (strlen($equation) > 350 || !preg_match('/\A[A-Za-z0-9^().\[\]*+> -]+\z/', $equation)) {
+        throw new InvalidArgumentException(_('Enter one chemical equation, such as 2H2 + O2 -> 2H2O.'));
+    }
+    [$sides, $arrow] = parseChemical($equation);
+    $error = _('Enter a reaction with formulas on both sides and positive whole-number coefficients.');
+    if ($arrow === null || count($sides) !== 2) {
+        throw new InvalidArgumentException($error);
+    }
+    foreach ($sides as $side) {
+        foreach ($side as [$coefficient, $formula]) {
+            if ($coefficient < 1 || !preg_match('/\A(?:[A-Z(\[][A-Za-z0-9().\[\]*]*|e)(?:\^\(\d*[+-]\))?(?:\((?:aq|s|l|g)\))?\z/', $formula)) {
+                throw new InvalidArgumentException($error);
+            }
+        }
+    }
+    // Use subscripts in the displayed answer. The reaction parser accepts either notation.
+    $equation = preg_replace('/([A-Za-z)\]])(\d+)/', '$1_$2', $equation);
+    return '$answer = ' . quoteQuickQuestionString($equation) . "\n" . '$answerformat = "reaction"';
 }
 
 function buildQuickExpressionControl(string $expression, string $variables, string $min, string $max): string {

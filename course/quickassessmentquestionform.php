@@ -1,14 +1,60 @@
 <?php
 $quickToken = $_SESSION['quick_question_token'] ??= bin2hex(random_bytes(24));
+$scienceTemplateRoot = $imasroot . '/img/quickscience/';
+$scienceTemplates = [
+    'wavelength' => [
+        'label' => _('Wave graph — read the wavelength'),
+        'type' => 'number',
+        'figure' => $scienceTemplateRoot . 'waves.png',
+        'fields' => [
+            'prompt' => _('Use the graph to find the wavelength. Enter your answer in meters.'),
+            'number' => '4',
+            'figurealt' => _('Displacement versus distance graph. Consecutive crests are at 1 m and 5 m. Consecutive troughs are at 3 m and 7 m.'),
+        ],
+    ],
+    'heating' => [
+        'label' => _('Water heating curve — write the phase-change equation'),
+        'type' => 'chemeqn',
+        'figure' => $scienceTemplateRoot . 'heating-curve.png',
+        'fields' => [
+            'prompt' => _('Write the equation for the phase change shown between B and C on the heating curve for water. Include state symbols.'),
+            'equation' => 'H2O(s) -> H2O(l)',
+            'figurealt' => _('Water heats from −20 °C at A to 0 °C at B, stays at 0 °C to C, heats to 100 °C at D, stays at 100 °C to E, then heats to 120 °C at F.'),
+        ],
+    ],
+    'punnett' => [
+        'label' => _('Punnett square — predict a recessive trait'),
+        'type' => 'number',
+        'figure' => $scienceTemplateRoot . 'punnett-square.png',
+        'fields' => [
+            'prompt' => _('Tall (T) is dominant and short (t) is recessive in these pea plants. What percentage of offspring in this cross are expected to be short? Enter a number from 0 to 100.'),
+            'number' => '25',
+            'figurealt' => _('Blank two-by-two Punnett square for Tt crossed with Tt. The columns are labeled T and t, and the rows are labeled T and t.'),
+        ],
+    ],
+];
 ?>
 <details id="quick-question">
     <summary><?php echo _('Create a question'); ?></summary>
     <form id="quick-question-form" method="post" enctype="multipart/form-data" action="addquestionssave.php?cid=<?php echo $cid ?>&amp;aid=<?php echo $aid ?>">
         <input type="hidden" name="quicktoken" value="<?php echo $quickToken ?>">
+        <details>
+            <summary><?php echo _('Science templates'); ?></summary>
+            <p><label for="quick-science-template"><?php echo _('Template'); ?></label>
+                <select id="quick-science-template" style="max-width: 100%">
+                    <option value=""><?php echo _('Choose a science template'); ?></option>
+                    <?php foreach ($scienceTemplates as $key => $template) { ?>
+                    <option value="<?php echo $key ?>"><?php echo Sanitize::encodeStringForDisplay($template['label']); ?></option>
+                    <?php } ?>
+                </select>
+                <button type="button" id="quick-science-load" disabled><?php echo _('Load template'); ?></button></p>
+            <script id="quick-science-data" type="application/json"><?php echo json_encode($scienceTemplates, JSON_HEX_TAG); ?></script>
+        </details>
         <p><label for="quick-question-type"><?php echo _('Question type'); ?></label>
             <select id="quick-question-type" name="quickquestion[type]">
                 <option value="number"><?php echo _('Number'); ?></option>
                 <option value="numfunc"><?php echo _('Algebraic expression'); ?></option>
+                <option value="chemeqn"><?php echo _('Chemical equation'); ?></option>
                 <option value="string"><?php echo _('Fill in the blank'); ?></option>
                 <option value="choices"><?php echo _('Multiple choice'); ?></option>
                 <option value="multans"><?php echo _('Select all that apply'); ?></option>
@@ -16,7 +62,7 @@ $quickToken = $_SESSION['quick_question_token'] ??= bin2hex(random_bytes(24));
                 <option value="trig"><?php echo _('Sine or cosine graph'); ?></option>
             </select>
         </p>
-        <div data-quick-types="number numfunc string choices multans matching">
+        <div data-quick-types="number numfunc chemeqn string choices multans matching">
             <label for="quick-question-prompt"><?php echo _('Question text'); ?></label><br>
             <textarea id="quick-question-prompt" name="quickquestion[prompt]" rows="3" maxlength="2000" required></textarea>
             <p data-quick-types="string" hidden><?php echo _('Type ___ where the answer box should appear.'); ?></p>
@@ -25,6 +71,11 @@ $quickToken = $_SESSION['quick_question_token'] ??= bin2hex(random_bytes(24));
             <label for="quick-question-number"><?php echo _('Correct answer'); ?></label>
             <input id="quick-question-number" type="number" step="any" name="quickquestion[number]" required>
         </p>
+        <div data-quick-types="chemeqn" hidden>
+            <p><label for="quick-chemical-equation"><?php echo _('Correct chemical equation'); ?></label>
+                <input id="quick-chemical-equation" type="text" name="quickquestion[equation]" maxlength="350" size="35" style="max-width: 100%" placeholder="2H2 + O2 -> 2H2O" aria-describedby="quick-chemical-help" required disabled></p>
+            <p id="quick-chemical-help"><?php echo Sanitize::encodeStringForDisplay(_('Use -> for a reaction or <-> for equilibrium. Enter the coefficients and any state symbols students should include.')); ?></p>
+        </div>
         <div data-quick-types="numfunc" hidden>
             <p><label for="quick-expression-answer"><?php echo _('Correct expression'); ?></label>
                 <input id="quick-expression-answer" type="text" name="quickquestion[expression]" maxlength="250" placeholder="2(x+3)" required disabled></p>

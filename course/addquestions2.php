@@ -404,7 +404,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		</script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=120926\"></script>";
     if (!$beentaken && $aver > 1) {
-        $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=2\"></script>";
+        $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=3\"></script>";
     }
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=111026\"></script>";

@@ -63,26 +63,9 @@ class ChemEquationScorePart implements ScorePart
         $anss = explode(' or ', $answer);
         foreach ($anss as $ans) {
             if ($answerformat == 'reaction') {
-                $ansparsed = parseChemical($ans);
-
-                // check reaction type
-                if ($givenparsed[1] !== $ansparsed[1]) {
-                    continue;
+                if ($givenparsed === parseChemical($ans)) {
+                    $score = 1; break;
                 }
-                foreach ($ansparsed[0] as $k=>$side) {
-                    foreach ($side as $sk=>$anspart) {
-                        $gapart = $givenparsed[0][$k][$sk];
-                        // check chemical
-                        if ($anspart[1] !== $gapart[1]) {
-                            continue 3;
-                        }
-                        // check weight
-                        if (abs($anspart[0] - $gapart[0]) > .0001) {
-                            continue 3;
-                        }
-                    }
-                }
-                $score = 1; break;
             } else {
                 $ans = str_replace(' ','',$ans);
                 if ($ans === $givenans) {

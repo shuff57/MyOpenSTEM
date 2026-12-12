@@ -818,12 +818,22 @@ function parsedIntervalToString($parsed, $islist) {
     }
 }
 
-function parseChemical($string) {
-    $string = str_replace(['<->', '<=>'], 'rightleftharpoons', $string);
+function normalizeChemicalReaction($string) {
+    $string = preg_replace('/\s+/u', ' ', $string) ?? $string;
+    $string = strtr($string, [
+        '<->' => 'rightleftharpoons', '<=>' => 'rightleftharpoons', '⇌' => 'rightleftharpoons', '→' => '->',
+        '₀' => '0', '₁' => '1', '₂' => '2', '₃' => '3', '₄' => '4',
+        '₅' => '5', '₆' => '6', '₇' => '7', '₈' => '8', '₉' => '9',
+    ]);
     $string = str_replace(['to', 'rarr', 'implies'], '->', $string);
+    $string = preg_replace('/_(?:\((\d+)\)|\{(\d+)\}|(\d+))/', '$1$2$3', $string);
     $string = preg_replace('/\^{(.*?)}/', '^($1)', $string);
     $string = preg_replace('/\(\(([^\(\)]*)\)\)/', '($1)', $string);
-    $string = str_replace('^+', '^(+)', $string);
+    return preg_replace('/\^(\d*[+-])/', '^($1)', $string);
+}
+
+function parseChemical($string) {
+    $string = normalizeChemicalReaction($string);
     $parts = preg_split('/(->|rightleftharpoons)/', $string, -1, PREG_SPLIT_DELIM_CAPTURE);
     $reactiontype = (count($parts) > 1) ? $parts[1] : null;
     $sides = [];
@@ -834,9 +844,9 @@ function parseChemical($string) {
         $strlen = strlen($str);
         $depth = 0;
         // cut by + signs, parse out coefficient and chemical
-        for ($p = 1; $p < $strlen - 1; $p++) {
+        for ($p = 0; $p < $strlen; $p++) {
             $c = $str[$p];
-            if ($c == '+' && $depth == 0 && $str[$p - 1] != '^' && $str[$p - 1] != '_') {
+            if ($c == '+' && $p > 0 && $p < $strlen - 1 && $depth == 0 && $str[$p - 1] != '^' && $str[$p - 1] != '_') {
                 preg_match('/^\s*(\d+)?\s*\*?\s*(.*?)\s*$/', substr($str, $lastcut, $p - $lastcut), $matches);
                 $sideparts[] = [
                     $matches[1] === '' ? 1 : intval($matches[1]),
@@ -863,7 +873,7 @@ function parseChemical($string) {
     // if dual direction reaction, sort sides to standarize
     if (count($sides) > 1 && $reactiontype == 'rightleftharpoons') {
         usort($sides, function ($a, $b) {
-            return strcmp($a[0][1], $b[0][1]);
+            return $a <=> $b;
         });
     }
     return [$sides, $reactiontype];
