@@ -13,6 +13,7 @@ class QuestionParams
     private $displayQuestionNumber;
     private $assessmentId = 0;
     private $questionId = 0; // imas_questions.id
+    private ?float $pointsPossible = null;
     private $questionSeed;      // Orig: $seed
     private $questionData;      // Obtained from imas_questionset; optional
 
@@ -169,6 +170,17 @@ class QuestionParams
     public function setQuestionId(?int $questionId): QuestionParams
     {
         $this->questionId = $questionId;
+        return $this;
+    }
+
+    public function getPointsPossible(): ?float
+    {
+        return $this->pointsPossible;
+    }
+
+    public function setPointsPossible(?float $pointsPossible): QuestionParams
+    {
+        $this->pointsPossible = $pointsPossible;
         return $this;
     }
 

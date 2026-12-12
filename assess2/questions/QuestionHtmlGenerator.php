@@ -598,6 +598,12 @@ class QuestionHtmlGenerator
 			 *                     by the question writer.
 			 */
 
+            $scoremethodwhole = is_array($scoremethod ?? null) ? ($scoremethod['whole'] ?? '') : ($scoremethod ?? '');
+            $questionPoints = $this->questionParams->getPointsPossible();
+            $showPartPoints = $questionPoints !== null && $quesData['qtype'] === 'multipart' &&
+                count($anstypes) > 1 && !in_array($scoremethodwhole, ['acct', 'singlescore', 'allornothing'], true);
+            $totalPartWeight = $showPartPoints ? array_sum($answeights) : 0;
+
             // Generate answer boxes. (multipart question)
             foreach ($anstypes as $atIdx => $anstype) {
                 if (!empty($skipAnswerboxGeneration[$atIdx])) {
@@ -641,6 +647,11 @@ class QuestionHtmlGenerator
                 }
 
                 $answerbox[$atIdx] = $answerBoxGenerator->getAnswerBox();
+                if ($totalPartWeight > 0) {
+                    $partPoints = round($questionPoints * $answeights[$atIdx] / $totalPartWeight + 1e-8, 3);
+                    $label = sprintf($partPoints === 1.0 ? _('%s point') : _('%s points'), $partPoints);
+                    $answerbox[$atIdx] .= ' <small class="question-part-points">(' . Sanitize::encodeStringForDisplay($label) . ')</small>';
+                }
                 $answerbox[$atIdx] .= '<span class="afterquestion"></span>';
                 $entryTips[$atIdx] = $answerBoxGenerator->getEntryTip();
                 $qnRef = ($this->questionParams->getDisplayQuestionNumber()+1)*1000 + $atIdx;
@@ -665,14 +676,6 @@ class QuestionHtmlGenerator
                 if (!empty($hidetips) && (!is_array($hidetips) || !empty($hidetips[$atIdx]))) {
                   unset($jsParams[$qnRef]['tip']);
                   unset($jsParams[$qnRef]['longtip']);
-                }
-            }
-            $scoremethodwhole = '';
-            if (isset($scoremethod)) {
-                if (!is_array($scoremethod)) {
-                    $scoremethodwhole = $scoremethod;
-                } else if (!empty($scoremethod['whole'])) {
-                    $scoremethodwhole = $scoremethod['whole'];
                 }
             }
             if (($scoremethodwhole == 'acct' || 

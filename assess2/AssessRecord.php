@@ -2633,6 +2633,7 @@ class AssessRecord
         ->setQuestionNumber($qn)
         ->setQuestionId($qver['qid'])
         ->setAssessmentId($this->assess_info->getSetting('id'))
+        ->setPointsPossible($this->inGb ? null : $qsettings['points_possible'])
         ->setQuestionSeed($qver['seed'])
         ->setShowHints($this->assess_info->getQuestionSetting($qver['qid'], 'showhints'))
         ->setShowAnswer($showans)
