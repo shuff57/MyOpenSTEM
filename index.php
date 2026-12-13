@@ -65,7 +65,7 @@ $placeinhead = '
    }
    #homefullwidth { clear: both;}
   </style>';
-$placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=121226\">\n";
+$placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=121226b\">\n";
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
 if ($showpostsgadget) {
 	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/forumthreadcache.js?v=090226\"></script>\n";

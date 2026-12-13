@@ -5,7 +5,7 @@ if (!isset($imasroot)) {
 }
 
 $pagetitle = _('Sign in');
-$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-login.css?v=121226\">\n";
+$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-login.css?v=121226b\">\n";
 $placeinhead .= "<script src=\"$imasroot/javascript/jstz_min.js?v=102226\"></script>";
 if (!empty($CFG['allow_passkeys'])) {
     $placeinhead .= "<script src=\"$imasroot/javascript/passkey-login.js?v=121126\"></script>";

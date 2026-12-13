@@ -1,18 +1,15 @@
 body:has(.stem-login) {
-    background: #f3f6fa;
+    background: var(--stem-paper);
     margin: 0;
 }
 
 .stem-login {
-    --stem-ink: #17273a;
-    --stem-blue: #1d4ed8;
-    --stem-border: #cbd5e1;
     box-sizing: border-box;
     max-width: 72rem;
     margin-inline: auto;
     padding: clamp(1rem, 4vw, 3rem);
     color: var(--stem-ink);
-    font: 1rem/1.5 system-ui, sans-serif;
+    font: 1.0625rem/1.55 var(--stem-font);
 }
 
 .stem-login *,
@@ -27,9 +24,8 @@ body:has(.stem-login) {
     margin-block-start: clamp(0rem, 3vh, 2.5rem);
     overflow: hidden;
     border: 1px solid var(--stem-border);
-    border-radius: 12px;
-    background: #fff;
-    box-shadow: 0 12px 38px rgb(23 39 58 / 8%);
+    border-radius: 6px;
+    background: var(--stem-surface);
 }
 
 .stem-login-brand {
@@ -40,29 +36,34 @@ body:has(.stem-login) {
     gap: 2.5rem;
     min-width: 0;
     padding: clamp(1.5rem, 5vw, 3.5rem);
-    color: #fff;
-    background:
-        linear-gradient(135deg, rgb(30 65 135 / 42%), transparent 65%),
-        repeating-linear-gradient(90deg, transparent 0 31px, rgb(219 234 254 / 7%) 31px 32px),
-        repeating-linear-gradient(0deg, transparent 0 31px, rgb(219 234 254 / 7%) 31px 32px),
-        #17273a;
+    border-inline-end: 1px solid var(--stem-border);
+    background: var(--stem-paper);
 }
 
 .stem-login-name {
     font-size: clamp(1.25rem, 2.4vw, 1.7rem);
-    font-weight: 760;
-    letter-spacing: -.035em;
+    font-weight: 600;
+    letter-spacing: -.025em;
     overflow-wrap: anywhere;
 }
 
 .stem-login-heading {
-    max-width: 12ch;
+    max-width: 15ch;
     padding: 0;
     font-size: clamp(2.125rem, 5vw, 4rem);
-    font-weight: 720;
-    letter-spacing: -.055em;
-    line-height: 1.06;
+    font-weight: 600;
+    letter-spacing: -.04em;
+    line-height: 1.08;
     text-wrap: balance;
+}
+
+.stem-login-heading::after {
+    display: block;
+    inline-size: 4rem;
+    block-size: 3px;
+    margin-block-start: .875rem;
+    background: var(--stem-warm);
+    content: "";
 }
 
 .stem-login-panel {
@@ -73,7 +74,7 @@ body:has(.stem-login) {
 .stem-login-panel h1 {
     margin: 0 0 1.5rem;
     font-size: clamp(1.65rem, 4vw, 2.25rem);
-    letter-spacing: -.04em;
+    letter-spacing: -.025em;
     line-height: 1.15;
 }
 
@@ -85,7 +86,7 @@ body:has(.stem-login) {
 
 .stem-login-field label {
     font-size: .9375rem;
-    font-weight: 650;
+    font-weight: 600;
 }
 
 .stem-login-field input {
@@ -93,9 +94,9 @@ body:has(.stem-login) {
     min-block-size: 2.875rem;
     margin: 0;
     padding: .65rem .75rem;
-    border: 1px solid #8795a8;
-    border-radius: 8px;
-    background: #fff;
+    border: 1px solid #928d81;
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
     color: var(--stem-ink);
     font: inherit;
 }
@@ -109,46 +110,45 @@ body:has(.stem-login) {
     min-block-size: 2.875rem;
     margin: .25rem 0 0;
     padding: .65rem 1rem;
-    border: 1px solid var(--stem-blue);
-    border-radius: 8px;
-    background: var(--stem-blue);
-    color: #fff;
+    border: 1px solid var(--stem-action);
+    border-radius: var(--stem-radius);
+    background: var(--stem-action);
+    color: var(--stem-surface);
     font: inherit;
-    font-weight: 680;
+    font-weight: 600;
     text-align: center;
     text-decoration: none;
     cursor: pointer;
 }
 
 .stem-login button.stem-login-submit:hover {
-    background: #173ca6;
+    border-color: var(--stem-ink);
+    background: var(--stem-ink);
 }
 
 .stem-login .stem-login-alt {
     margin-block-start: .75rem;
-    border-color: var(--stem-border);
-    background: #fff;
-    color: #193e9c;
+    border-color: var(--stem-action);
+    background: var(--stem-surface);
+    color: var(--stem-action);
 }
 
 .stem-login .stem-login-alt:hover {
-    background: #eff6ff;
+    background: var(--stem-action);
+    color: var(--stem-surface);
+    text-decoration: none;
 }
 
 .stem-login :focus-visible {
-    outline: 3px solid var(--stem-blue);
+    outline: 3px solid var(--stem-accent);
     outline-offset: 3px;
-}
-
-.stem-login-brand :focus-visible {
-    outline-color: #bfdbfe;
 }
 
 .stem-login-error {
     margin: 0 0 1rem;
     padding: .75rem;
     border: 1px solid #fca5a5;
-    border-radius: 8px;
+    border-radius: var(--stem-radius);
     background: #fef2f2;
     color: #991b1b;
 }
@@ -182,11 +182,7 @@ body:has(.stem-login) {
 }
 
 .stem-login a {
-    color: #1745ad;
-}
-
-.stem-login-brand a {
-    color: #dbeafe;
+    color: var(--stem-action);
 }
 
 .stem-login a:hover {
@@ -195,7 +191,7 @@ body:has(.stem-login) {
 
 .stem-login-credit {
     margin-block-start: 1rem;
-    color: #475569;
+    color: var(--stem-muted);
     font-size: .8125rem;
     text-align: center;
 }
@@ -207,6 +203,8 @@ body:has(.stem-login) {
 
     .stem-login-brand {
         gap: .65rem;
+        border-inline-end: 0;
+        border-block-end: 1px solid var(--stem-border);
     }
 
     .stem-login-heading {

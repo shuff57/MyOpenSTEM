@@ -29,6 +29,7 @@ if (empty($_SESSION['tzoffset']) && !empty($CFG['static_server'])) {
 }
 ?>
 <link rel="stylesheet" href="<?php echo $staticroot . "/imascore.css?ver=121126";?>" type="text/css">
+<link rel="stylesheet" href="<?php echo $staticroot . "/myopenstem-theme.css?v=121226";?>">
 <?php
 $isfw = false;
 if (isset($coursetheme)) {
