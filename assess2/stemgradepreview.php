@@ -35,7 +35,7 @@ try {
         exit;
     }
 
-    $body = json_decode(file_get_contents('php://input', false, null, 0, 4096), true);
+    $body = json_decode(file_get_contents('php://input', false, null, 0, 16384), true);
     $action = $body['action'] ?? 'suggest';
     if (!is_array($body) || !in_array($action, ['suggest', 'apply'], true)) {
         throw new InvalidArgumentException(_('Choose a grading preview action.'));
@@ -48,6 +48,10 @@ try {
             $proposal['settings'] !== $settings['revision'] || $proposal['expires'] < time()) {
             throw new StemStudioConflict(_('This preview suggestion expired or its rubric changed. Request a fresh suggestion.'));
         }
+        $points = array_key_exists('points', $body) ? $body['points'] : $proposal['points'];
+        $feedback = array_key_exists('feedback', $body)
+            ? stemStudioText($body['feedback'], 2000, true)
+            : $proposal['feedback'];
         $body = $proposal;
     }
     $qn = filter_var($body['question'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
@@ -83,7 +87,7 @@ try {
         if (!$context || !hash_equals($proposal['hash'], $context['hash'])) {
             throw new StemStudioConflict(_('The response or grade changed. Request a fresh suggestion.'));
         }
-        stemStudioSaveRubricGrade($record, $context, $part, $proposal['points'], $proposal['feedback']);
+        stemStudioSaveRubricGrade($record, $context, $part, $points, $feedback);
         unset($_SESSION['stemstudio_preview_proposals'][$approval]);
         stemStudioJson(['applied' => true]);
         exit;

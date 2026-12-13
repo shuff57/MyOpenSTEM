@@ -19,12 +19,30 @@
             <strong>{{ item.criterion }} ({{ item.score }}/{{ item.max }})</strong> {{ item.evidence }}
           </li>
         </ul>
-        <p>{{ suggestion.feedback }}</p>
+        <p v-if="!suggestion.approval">{{ suggestion.feedback }}</p>
       </template>
     </div>
-    <button v-if="suggestion?.approval" type="button" :disabled="!!loading" @click="applyPreview">
-      {{ loading === 'apply' ? 'Applying…' : 'Apply to preview' }}
-    </button>
+    <div v-if="suggestion?.approval" class="preview-grade-edits">
+      <label>
+        Awarded points (maximum {{ suggestion.maxPoints }})
+        <input
+          v-model.number="points"
+          type="number"
+          min="0"
+          :max="suggestion.maxPoints"
+          step="any"
+          :disabled="!!loading"
+          required
+        >
+      </label>
+      <label>
+        Feedback
+        <textarea v-model="feedback" rows="3" maxlength="2000" :disabled="!!loading" required />
+      </label>
+      <button type="button" :disabled="!!loading || !canApply" @click="applyPreview">
+        {{ loading === 'apply' ? 'Applying…' : 'Apply to preview' }}
+      </button>
+    </div>
   </details>
 </template>
 
@@ -33,7 +51,13 @@ export default {
   props: { qn: Number, seed: [Number, String], parts: Array },
   emits: ['applied'],
   data () {
-    return { selected: this.parts[0].part, loading: '', suggestion: null, error: '' };
+    return { selected: this.parts[0].part, loading: '', suggestion: null, points: '', feedback: '', error: '' };
+  },
+  computed: {
+    canApply () {
+      return !!this.suggestion?.approval && Number.isFinite(this.points) && this.points >= 0 &&
+        this.points <= this.suggestion.maxPoints && this.feedback.trim() !== '';
+    }
   },
   watch: {
     selected () {
@@ -60,6 +84,8 @@ export default {
         const result = await this.request({ question: this.qn, part, seed: this.seed, tries });
         if (!result.suggestion) throw new Error('The grading preview is temporarily unavailable.');
         this.suggestion = result.suggestion;
+        this.points = this.suggestion.points;
+        this.feedback = this.suggestion.feedback;
       } catch (error) {
         this.error = error instanceof SyntaxError ? 'The grading preview is temporarily unavailable.' : error.message;
       } finally {
@@ -70,7 +96,8 @@ export default {
       this.loading = 'apply';
       this.error = '';
       try {
-        const result = await this.request({ action: 'apply', approval: this.suggestion.approval });
+        const result = await this.request({ action: 'apply', approval: this.suggestion.approval,
+          points: this.points, feedback: this.feedback });
         if (!result.applied) throw new Error('The preview grade could not be applied.');
         this.suggestion = null;
         this.$emit('applied', this.seed);
@@ -94,4 +121,13 @@ export default {
 .stem-grade-preview summary { cursor: pointer; font-weight: 600; }
 .stem-grade-preview button, .stem-grade-preview select { margin: .6rem .45rem 0 0; }
 .stem-grade-preview p { margin-bottom: 0; }
+.preview-grade-edits label { display: block; margin-top: .75rem; }
+.preview-grade-edits input, .preview-grade-edits textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  margin-top: .3rem;
+  font: inherit;
+}
+.preview-grade-edits input { max-width: 8rem; }
 </style>
