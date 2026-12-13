@@ -76,7 +76,7 @@ function stemStudioWorksheetSeed(PDO $db, int $cid, int $aid): array {
                 $answerPart = implode(' / ', array_filter($answerPart, 'is_scalar'));
             }
             $answerPart = html_entity_decode(strip_tags(is_scalar($answerPart) ? (string)$answerPart : ''), ENT_QUOTES, 'UTF-8');
-            return sprintf(_('Part %d'), $index + 1) . '. ' . ($answerPart ?: _('Teacher review'));
+            return sprintf(_('Part %d'), $index + 1) . '. ' . ($answerPart !== '' ? $answerPart : _('Teacher review'));
         }, array_values((array)$key), array_keys(array_values((array)$key)));
         $intro = $setting['text'] ?? '';
         $problem = (is_string($intro) ? $intro : '') . $render['html'];

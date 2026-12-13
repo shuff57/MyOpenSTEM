@@ -411,7 +411,8 @@
                     h1, h2 { line-height: 1.18; } h2 { font-size: 14pt; } .worksheet-question { margin-block: 1.4rem; }
                     img, svg { max-width: 100%; object-fit: contain; }
                     .worksheet-directions, .worksheet-answer { white-space: pre-wrap; }
-                    .worksheet-page-break { break-before: page; } @media print { button { display: none; } }
+                    .worksheet-page-break { break-before: page; }
+                    @media print { button { display: none; } .worksheet-question img { max-height: 2.75in; width: auto; } }
                 `, doc.head);
                 const print = node('button', 'Print or save as PDF');
                 print.type = 'button';
@@ -435,7 +436,22 @@
                 if (!response.ok) throw new Error('Unable to include the figure ' + (img.alt || url.pathname) + '.');
                 const extension = /\.(png|jpg|jpeg|gif|svg|webp)$/i.exec(url.pathname)?.[1] || 'png';
                 const path = 'media/figure-' + (++count) + '.' + extension;
-                media[path] = new Uint8Array(await response.arrayBuffer());
+                const figure = await response.blob();
+                media[path] = new Uint8Array(await figure.arrayBuffer());
+                const figureUrl = URL.createObjectURL(figure);
+                try {
+                    const image = new Image();
+                    image.src = figureUrl;
+                    await image.decode();
+                    // Limit the printed figure to 5.5 by 2.75 inches at 96 pixels per inch.
+                    const scale = Math.min(1, 528 / image.naturalWidth, 264 / image.naturalHeight);
+                    img.width = Math.max(1, Math.round(image.naturalWidth * scale));
+                    img.height = Math.max(1, Math.round(image.naturalHeight * scale));
+                } catch {
+                    // Leave sizing to the DOCX converter for figures the browser cannot decode.
+                } finally {
+                    URL.revokeObjectURL(figureUrl);
+                }
                 img.setAttribute('src', path);
             }
             const base = root.dataset.root + '/javascript/weavon/';
@@ -443,9 +459,15 @@
             const weavon = await createWeavon(fetch(base + 'weavon_wasm.wasm'));
             doc.querySelector('title').remove();
             const ast = JSON.parse(weavon.convert({input: doc.documentElement.outerHTML, from: 'html+tex_math_single_backslash', to: 'json'}));
+            const pageHeadings = Array.from(doc.body.querySelectorAll(':scope > .worksheet-page-break > h2'));
             ast.blocks = ast.blocks.flatMap(block => {
                 if (block.t === 'Div' && block.c[0][1].includes('worksheet-page-break')) {
-                    return [{t: 'RawBlock', c: ['openxml', '<w:p><w:r><w:br w:type="page"/></w:r></w:p>']}, ...block.c[1]];
+                    // A separate break paragraph can create a blank page when the previous question fills its page.
+                    const title = pageHeadings.shift().textContent.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '')
+                        .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+                    const heading = '<w:p><w:pPr><w:pStyle w:val="Heading2"/><w:pageBreakBefore/></w:pPr>' +
+                        '<w:r><w:t xml:space="preserve">' + title + '</w:t></w:r></w:p>';
+                    return [{t: 'RawBlock', c: ['openxml', heading]}, ...block.c[1].slice(1)];
                 }
                 return [block];
             });
