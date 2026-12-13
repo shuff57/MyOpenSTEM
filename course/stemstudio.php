@@ -94,7 +94,7 @@ require_once '../header.php';
             <button type="submit">Save AI settings</button>
         </form>
         <h2 id="studio-grade-review">Free-response review</h2>
-        <p>Generate suggestions for the whole class using the saved rubric. Each eligible written response is sent to the configured AI model. You can close this page while suggestions are generated and return to review them.</p>
+        <p>Generate suggestions for the whole class using the saved rubric. Each eligible written response is sent to the configured AI model. MyOpenSTEM sends you a message when the class run finishes, even if you close this page.</p>
         <p id="studio-grade-message" role="status"></p>
         <p id="studio-grade-progress" role="status"></p>
         <div id="studio-grade-controls">

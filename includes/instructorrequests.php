@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/inbox.php';
+
 function canReviewInstructorRequests(int $userId, int $rights, int $specialRights): bool {
     global $CFG;
 
@@ -15,13 +17,7 @@ function canReviewInstructorRequests(int $userId, int $rights, int $specialRight
 
 function sendInstructorRequestMessage(int $recipientId, string $subject, string $message, int $senderId = 0): void {
     global $DBH;
-
-    $statement = $DBH->prepare(
-        'INSERT INTO imas_msgs (courseid,title,message,msgto,msgfrom,senddate,deleted) VALUES (0,?,?,?,?,?,?)'
-    );
-    if (!$statement->execute([$subject, $message, $recipientId, $senderId, time(), $senderId === 0 ? 1 : 0])) {
-        throw new RuntimeException('Unable to send instructor request message');
-    }
+    sendPersonalInboxMessage($DBH, $recipientId, $subject, $message, $senderId);
 }
 
 function emailInstructorRequestReviewer(int $requestId): void {

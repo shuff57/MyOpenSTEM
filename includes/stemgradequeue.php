@@ -1,8 +1,12 @@
 <?php
 
 require_once __DIR__ . '/stemstudiograding.php';
+require_once __DIR__ . '/inbox.php';
 
 function stemGradeQueueStart(PDO $db, int $aid, int $owner, int $revision, array $items, bool $refresh = false): void {
+    if (!$items) {
+        return;
+    }
     $insert = $db->prepare('INSERT IGNORE INTO imas_stem_grade_queue
         (assessmentid,ownerid,studentid,questionnum,partnum,rubric_revision,response_hash,run_after) VALUES (?,?,?,?,?,?,?,?)');
     $update = $db->prepare("UPDATE imas_stem_grade_queue SET state='queued', rubric_revision=?, response_hash=?, run_after=?,
@@ -12,6 +16,7 @@ function stemGradeQueueStart(PDO $db, int $aid, int $owner, int $revision, array
             OR (state='stopping' AND run_after<=?) OR (state='ready' AND ?=1))");
     $now = time();
     $db->beginTransaction();
+    stemStudioLockRubric($db, $aid, $revision);
     foreach ($items as $item) {
         $key = [$aid, $owner, $item['uid'], $item['question'], $item['part']];
         $hash = $item['responseHash'];
@@ -20,14 +25,34 @@ function stemGradeQueueStart(PDO $db, int $aid, int $owner, int $revision, array
             $update->execute([$revision, $hash, $now, ...$key, $revision, $hash, $now, (int)$refresh]);
         }
     }
+    if (!$refresh) {
+        $pending = $db->prepare("SELECT 1 FROM imas_stem_grade_queue WHERE assessmentid=? AND ownerid=? AND rubric_revision=?
+            AND state IN ('queued','running') LIMIT 1");
+        $pending->execute([$aid, $owner, $revision]);
+        if ($pending->fetchColumn()) {
+            $notice = stemStudioLoad($db, $aid, $owner, 'gradeNotice');
+            if (($notice['document']['rubricRevision'] ?? null) !== $revision) {
+                stemStudioSave($db, $aid, $owner, 'gradeNotice', $notice['revision'], ['rubricRevision' => $revision]);
+            }
+        }
+    }
     $db->commit();
 }
 
+function stemGradeQueueClearNotice(PDO $db, int $aid, int $owner): void {
+    $delete = $db->prepare("DELETE FROM imas_stemstudio WHERE assessmentid=? AND ownerid=? AND kind='gradeNotice'");
+    $delete->execute([$aid, $owner]);
+}
+
 function stemGradeQueuePause(PDO $db, int $aid, int $owner): void {
+    $db->beginTransaction();
+    stemStudioLockRubric($db, $aid);
     $stmt = $db->prepare("UPDATE imas_stem_grade_queue
         SET state=IF(state='running' AND run_after>?, 'stopping', 'paused')
         WHERE assessmentid=? AND ownerid=? AND state IN ('queued','running')");
     $stmt->execute([time(), $aid, $owner]);
+    stemGradeQueueClearNotice($db, $aid, $owner);
+    $db->commit();
 }
 
 function stemGradeQueueStatus(PDO $db, int $aid, int $owner, int $revision): array {
@@ -99,6 +124,44 @@ function stemGradeQueueOwnerCanGrade(PDO $db, int $owner, int $cid): bool {
     return (bool)$stmt->fetchColumn();
 }
 
+// The caller holds the rubric lock and commits the message with the final queue update.
+function stemGradeQueueNotify(PDO $db, int $aid, int $cid, int $owner, int $revision): void {
+    $notice = stemStudioLoad($db, $aid, $owner, 'gradeNotice')['document'];
+    if ($notice === null) {
+        return;
+    }
+    if ($notice['rubricRevision'] !== $revision) {
+        stemGradeQueueClearNotice($db, $aid, $owner);
+        return;
+    }
+    $stmt = $db->prepare('SELECT state, COUNT(*) FROM imas_stem_grade_queue
+        WHERE assessmentid=? AND ownerid=? AND rubric_revision=? GROUP BY state');
+    $stmt->execute([$aid, $owner, $revision]);
+    $counts = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+    if (!empty($counts['queued']) || !empty($counts['running'])) {
+        return;
+    }
+    stemGradeQueueClearNotice($db, $aid, $owner);
+    if ((empty($counts['ready']) && empty($counts['failed'])) || !stemGradeQueueOwnerCanGrade($db, $owner, $cid)) {
+        return;
+    }
+    $stmt = $db->prepare('SELECT name FROM imas_assessments WHERE id=? AND courseid=?');
+    $stmt->execute([$aid, $cid]);
+    $name = $stmt->fetchColumn();
+    if ($name === false) {
+        return;
+    }
+    $title = empty($counts['ready']) ? _('AI grading needs attention') : _('AI grade suggestions ready to review');
+    $body = '<p>' . Sanitize::encodeStringForDisplay(sprintf(_('AI grading finished for %s.'), $name)) . '</p>';
+    if (!empty($counts['failed'])) {
+        $body .= '<p>' . _('Some responses need attention. See their details on the review page.') . '</p>';
+    }
+    $base = rtrim($GLOBALS['basesiteurl'] ?? $GLOBALS['imasroot'] ?? '', '/');
+    $url = Sanitize::encodeStringForDisplay($base . "/course/stemstudio.php?cid=$cid&aid=$aid&tab=ai#studio-grade-review");
+    $body .= '<p><a href="' . $url . '">' . _('Open AI grade review') . '</a></p>';
+    sendPersonalInboxMessage($db, $owner, $title, $body);
+}
+
 function stemGradeQueueProcess(PDO $db, array $job): void {
     $suggestion = null;
     $error = null;
@@ -147,7 +210,13 @@ function stemGradeQueueProcess(PDO $db, array $job): void {
             }
         }
     }
+    $db->beginTransaction();
+    $revision = stemStudioLockRubric($db, (int)$job['assessmentid']);
     $update = $db->prepare("UPDATE imas_stem_grade_queue SET state=IF(state='stopping' AND ?='queued','paused',?),
         run_after=?, retries=?, suggestion=?, error=? WHERE id=? AND claim=? AND state IN ('running','stopping')");
     $update->execute([$nextState, $nextState, $runAfter, $retries, $suggestion, $error, $job['id'], $job['claim']]);
+    if ($update->rowCount() === 1 && $nextState !== 'queued') {
+        stemGradeQueueNotify($db, (int)$job['assessmentid'], (int)$job['courseid'], (int)$job['ownerid'], $revision);
+    }
+    $db->commit();
 }

@@ -216,12 +216,14 @@ function stemStudioApplyProposal(PDO $db, AssessInfo $info, array $settings, arr
     $record->updateLTIscore(true, false);
 }
 
-function stemStudioLockRubric(PDO $db, int $aid, int $revision): void {
+function stemStudioLockRubric(PDO $db, int $aid, ?int $revision = null): int {
     $lock = $db->prepare("SELECT revision FROM imas_stemstudio WHERE assessmentid=? AND ownerid=0 AND kind='settings' FOR UPDATE");
     $lock->execute([$aid]);
-    if ((int)$lock->fetchColumn() !== $revision) {
+    $current = (int)$lock->fetchColumn();
+    if ($revision !== null && $current !== $revision) {
         throw new StemStudioConflict(_('The rubric changed. Request a fresh suggestion.'));
     }
+    return $current;
 }
 
 function stemStudioSaveRubricGrade(AssessRecord $record, array $context, int $part, $points, string $feedback): array {
