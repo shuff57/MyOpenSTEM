@@ -20,14 +20,15 @@ $draftReady = stemStudioModelReady('draft');
 $rubricDraftLabel = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude'
     ? _('Draft rubrics with Claude') : _('Draft rubrics with AI');
 $placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=6">';
-$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=9"></script>';
+$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=10"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
     &gt; <a href="addquestions2.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>"><?= Sanitize::encodeStringForDisplay($name) ?></a>
     &gt; <?= _('Assessment studio') ?></div>
 <div class="stem-studio" id="stem-studio" data-api="stemstudio-api.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>" data-token="<?= $token ?>" data-root="<?= Sanitize::encodeStringForDisplay($staticroot) ?>"
-    data-rubric-draft-label="<?= Sanitize::encodeStringForDisplay($rubricDraftLabel) ?>" data-draft-ready="<?= $draftReady ? '1' : '0' ?>">
+    data-rubric-draft-label="<?= Sanitize::encodeStringForDisplay($rubricDraftLabel) ?>" data-draft-ready="<?= $draftReady ? '1' : '0' ?>"
+    data-worksheet-part-label="<?= Sanitize::encodeStringForDisplay(_('Part %d')) ?>">
     <h1><?= Sanitize::encodeStringForDisplay($name) ?></h1>
     <nav aria-label="Assessment studio">
         <button type="button" data-tab="draft">Question drafts</button>
@@ -68,6 +69,7 @@ require_once '../header.php';
             <button type="button" id="studio-print" disabled>Print student sheet</button>
             <button type="button" id="studio-key" disabled>Print answer key</button>
             <button type="button" id="studio-docx" disabled>Download student DOCX</button>
+            <button type="button" id="studio-vershion" disabled>Export to verSHion</button>
         </div>
         <div class="studio-desk">
             <aside><h3>Question shelf</h3><p>Drag a question onto the sheet or use Add.</p><div id="studio-shelf"></div></aside>

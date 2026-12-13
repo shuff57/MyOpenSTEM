@@ -115,7 +115,11 @@ try {
             $worksheet = stemStudioValidateWorksheet($body['worksheet']);
             $result = $action === 'saveWorksheet'
                 ? ['saved' => stemStudioSave($DBH, $aid, $userid, 'worksheet', $revision, $worksheet)]
-                : ['worksheet' => ($body['output'] ?? '') === 'docx' ? stemStudioWorksheetForDocx($worksheet) : $worksheet];
+                : ['worksheet' => match ($body['output'] ?? '') {
+                    'docx' => stemStudioWorksheetWithTex($worksheet),
+                    'vershion' => stemStudioWorksheetWithTex($worksheet, true),
+                    default => $worksheet,
+                }];
             break;
         case 'settings':
             $hints = $body['hints'] ?? 'off';

@@ -92,7 +92,7 @@ function stemStudioWorksheetSeed(PDO $db, int $cid, int $aid): array {
     return ['title' => $info->getSetting('name'), 'directions' => mb_substr(trim($directions), 0, 5000), 'questions' => $items];
 }
 
-function stemStudioWorksheetForDocx(array $sheet): array {
+function stemStudioWorksheetWithTex(array $sheet, bool $includeKey = false): array {
     require_once __DIR__ . '/../filter/math/ASCIIMath2TeX.php';
     $converter = new AMtoTeX();
     foreach ($sheet['questions'] as &$item) {
@@ -104,6 +104,12 @@ function stemStudioWorksheetForDocx(array $sheet): array {
             $tex = $converter->convert(html_entity_decode($match[1], ENT_QUOTES, 'UTF-8'));
             return $tex === '' ? $match[0] : ' \\(' . htmlspecialchars($tex, ENT_NOQUOTES, 'UTF-8') . '\\) ';
         }, $item['html']);
+        if ($includeKey) {
+            $item['key'] = preg_replace_callback('/`([^`\r\n]+)`/u', function ($match) use ($converter) {
+                $tex = $converter->convert($match[1]);
+                return $tex === '' ? $match[0] : '\\(' . $tex . '\\)';
+            }, $item['key']);
+        }
     }
     unset($item);
     return $sheet;

@@ -293,6 +293,7 @@
         shelf.replaceChildren();
         list.replaceChildren();
         for (const action of ['save-sheet', 'download', 'print', 'key', 'docx']) byId(action).disabled = !state.sheet;
+        byId('vershion').disabled = !state.sheet?.questions.length;
         byId('undo').disabled = state.history.length === 0;
         byId('sheet-title').disabled = byId('sheet-directions').disabled = !state.sheet;
         if (!state.sheet) return;
@@ -407,6 +408,12 @@
                 download(new Blob([JSON.stringify({format: 'myopenstem/worksheet', version: 1, worksheet}, null, 2)],
                     {type: 'application/json'}), name + '.worksheet.json');
                 return 'Editable worksheet downloaded.';
+            }
+            if (output === 'vershion') {
+                const {vershionPackage} = await import('./stemstudio-vershion.js?v=1');
+                const {file, notes} = await vershionPackage(worksheet, root.dataset.worksheetPartLabel);
+                download(new Blob([JSON.stringify(file)], {type: 'application/json'}), name + '.parrot.json');
+                return ['Worksheet downloaded. In verSHion, choose Import and open this file.', ...notes].join(' ');
             }
             const doc = worksheetDocument(worksheet, output === 'key', !!printWindow);
             if (printWindow) {
@@ -786,7 +793,7 @@
             return 'Worksheet opened. Save it to keep your edits here.';
         });
     };
-    for (const [id, output] of [['download', 'json'], ['docx', 'docx']]) {
+    for (const [id, output] of [['download', 'json'], ['docx', 'docx'], ['vershion', 'vershion']]) {
         byId(id).onclick = () => run('Preparing worksheet download…', () => exportSheet(output));
     }
     for (const output of ['print', 'key']) {

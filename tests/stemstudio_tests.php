@@ -84,7 +84,11 @@ $item = $sheet['questions'][0];
 verifyStudio($item['parts'] === [2, 3] && $item['pageBreak'] && $item['lines'] === 4, 'Expected worksheet layout and points');
 verifyStudio(!str_contains($item['html'], 'alert(1)') && !str_contains($item['html'], '<canvas'), 'Expected static sanitized HTML');
 verifyStudio(str_contains($item['html'], 'stem-worksheet-grid.svg') && str_contains($item['html'], 'waves.png'), 'Expected both figures');
-verifyStudio(str_contains(stemStudioWorksheetForDocx($sheet)['questions'][0]['html'], '\('), 'Expected Word math input');
+verifyStudio(str_contains(stemStudioWorksheetWithTex($sheet)['questions'][0]['html'], '\('), 'Expected Word math input');
+$sheet['questions'][0]['key'] = "Part 1. `sin(x)`\nPart 2. Teacher review";
+$exported = stemStudioWorksheetWithTex($sheet, true)['questions'][0];
+verifyStudio(str_contains($exported['key'], '\(\sin') && str_contains($exported['key'], "\nPart 2. Teacher review"),
+    'Expected verSHion math in the answer key with part numbering intact');
 verifyStudio(stemStudioAllowsHints('by_question', 'full', 0, false), 'Expected untimed homework hints');
 verifyStudio(!stemStudioAllowsHints('by_assessment', 'full', 0, false), 'Expected no hints on by-assessment submissions');
 verifyStudio(!stemStudioAllowsHints('by_question', 'full', 30, false), 'Expected no hints on timed questions');
