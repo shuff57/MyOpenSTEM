@@ -12,5 +12,7 @@ if (!LeftHandDevAuth::enabled($CFG) || !empty($_SESSION['userid'])) {
 
 header('Cache-Control: no-store');
 header('Location: ' . LeftHandDevAuth::start(
-    $CFG['LEFTHANDDEV']['client_id'], $GLOBALS['basesiteurl'] . '/lefthanddevcallback.php'
+    $CFG['LEFTHANDDEV']['client_id'],
+    $GLOBALS['basesiteurl'] . '/lefthanddevcallback.php',
+    ($_GET['link'] ?? null) === '1'
 ));

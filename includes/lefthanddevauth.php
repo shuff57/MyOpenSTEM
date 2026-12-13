@@ -19,12 +19,13 @@ class LeftHandDevAuth {
         return rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
     }
 
-    public static function start(string $clientId, string $callback): string {
+    public static function start(string $clientId, string $callback, bool $linkExisting): string {
         $request = [
             'state' => self::base64url(random_bytes(32)),
             'nonce' => self::base64url(random_bytes(32)),
             'verifier' => self::base64url(random_bytes(32)),
             'expires' => time() + self::REQUEST_LIFETIME,
+            'link_existing' => $linkExisting,
         ];
         unset($_SESSION['lefthanddev_login'], $_SESSION['lefthanddev_link']);
         $_SESSION['lefthanddev_request'] = $request;
@@ -70,7 +71,7 @@ class LeftHandDevAuth {
         return $data;
     }
 
-    public static function exchangeCode(array $config, string $callback, string $code, array $request): string {
+    public static function exchangeCode(array $config, string $callback, string $code, array $request): array {
         $response = self::requestJson('oidc/token', [
             CURLOPT_HTTPAUTH => CURLAUTH_BASIC,
             CURLOPT_USERPWD => urlencode($config['client_id']) . ':' . urlencode($config['client_secret']),
@@ -84,9 +85,29 @@ class LeftHandDevAuth {
         if (!is_string($response['id_token'] ?? null)) {
             throw new RuntimeException('Missing LeftHandDev ID token');
         }
-        return self::verifyIdToken(
+        $subject = self::verifyIdToken(
             $response['id_token'], self::requestJson('oidc/certs'), $config['client_id'], $request['nonce']
         );
+        return [$subject, $response['access_token'] ?? null];
+    }
+
+    public static function studentNames(string $subject, $accessToken): array {
+        if (!is_string($accessToken) || !preg_match('/^[A-Za-z0-9._~+\/=\-]+$/D', $accessToken)) {
+            throw new RuntimeException('Missing or invalid LeftHandDev access token');
+        }
+        $profile = self::requestJson('oidc/userinfo', [
+            CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $accessToken],
+        ]);
+        if (($profile['sub'] ?? null) !== $subject) {
+            throw new RuntimeException('LeftHandDev profile subject did not match the ID token');
+        }
+
+        $name = trim(Sanitize::stripHtmlTags(Sanitize::onlyString($profile['name'] ?? '')));
+        $parts = preg_split('/\s+/u', $name, 2, PREG_SPLIT_NO_EMPTY);
+        return [
+            mb_substr($parts[0] ?? _('Student'), 0, 50, 'UTF-8'),
+            mb_substr($parts[1] ?? '', 0, 50, 'UTF-8'),
+        ];
     }
 
     public static function verifyIdToken(string $idToken, array $keySet, string $clientId, string $nonce): string {

@@ -18,10 +18,18 @@ try {
     if ($request === null || !is_string($code) || $code === '' || isset($_GET['error'])) {
         throw new RuntimeException('Missing or expired LeftHandDev authorization');
     }
-    $subject = LeftHandDevAuth::exchangeCode(
+    [$subject, $accessToken] = LeftHandDevAuth::exchangeCode(
         $CFG['LEFTHANDDEV'], $GLOBALS['basesiteurl'] . '/lefthanddevcallback.php', $code, $request
     );
     $linkedUser = LeftHandDevAuth::linkedUser($DBH, $subject);
+    if ($linkedUser === null && ($request['link_existing'] ?? true) === false &&
+        LeftHandDevAuth::studentSignupEnabled($CFG)
+    ) {
+        [$firstName, $lastName] = LeftHandDevAuth::studentNames($subject, $accessToken);
+        $linkedUser = LeftHandDevAuth::provisionStudent(
+            $DBH, $subject, $firstName, $lastName, $CFG['GEN']['homelayout'] ?? '|0,1,2||0,1'
+        );
+    }
 } catch (Throwable $error) {
     $_SESSION['lefthanddev_message'] = 'error';
     header('Location: ' . $home);
