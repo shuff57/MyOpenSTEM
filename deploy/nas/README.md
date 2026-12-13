@@ -41,3 +41,5 @@ To connect Claude, store the Anthropic API key in a file outside the checkout in
 Full site administrators can open **AI model settings** from the home page. Set `IMATHAS_AI_ADMIN_ID` to give a designated Course Creator access to this page. Choose a model separately for question drafting and repair, student hints, and rubric grading. The saved selections apply to every account.
 
 Set `IMATHAS_AI_ALLOW_RESPONSE_TEXT=1` to let teachers request rubric suggestions. Select a local Ollama grading model to keep response text on the NAS. Each teacher enables grading for an assessment, enters the rubric, and reviews the suggested scores before applying selected grades.
+
+Compose runs `grade-worker` alongside the web app. It generates class-wide suggestions in the background and stores them in MySQL for the requesting teacher to review. For an existing install, run `php upgrade.php` in the app container to create the queue, then run `docker compose up -d --wait grade-worker` with the same Compose file and environment. Recreate the worker alongside the app after rotating the Claude key.

@@ -1,5 +1,11 @@
 <?php
 
+class StemStudioModelRetry extends RuntimeException {
+    public function __construct(string $message, public readonly int $retryAfter, public readonly bool $throttled) {
+        parent::__construct($message);
+    }
+}
+
 function stemStudioModelTasks(): array {
     return [
         'draft' => _('Question drafting and repair'),
@@ -67,6 +73,7 @@ function stemStudioAiRequest(string $provider, string $path, ?array $payload, in
         $url = rtrim($CFG['GEN']['stem_ai_url'], '/') . $path;
         $protocols = CURLPROTO_HTTP | CURLPROTO_HTTPS;
     }
+    $retryAfter = null;
     $options = [
         CURLOPT_HTTPHEADER => $headers,
         CURLOPT_PROTOCOLS => $protocols,
@@ -74,6 +81,13 @@ function stemStudioAiRequest(string $provider, string $path, ?array $payload, in
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_CONNECTTIMEOUT => 4,
         CURLOPT_TIMEOUT => $timeout,
+        CURLOPT_HEADERFUNCTION => static function ($handle, string $header) use (&$retryAfter): int {
+            if (stripos($header, 'Retry-After:') === 0) {
+                $value = trim(substr($header, 12));
+                $retryAfter = ctype_digit($value) ? (int)$value : ((int)strtotime($value) - time());
+            }
+            return strlen($header);
+        },
     ];
     if ($payload !== null) {
         $options[CURLOPT_POSTFIELDS] = json_encode($payload, JSON_THROW_ON_ERROR);
@@ -92,6 +106,10 @@ function stemStudioAiRequest(string $provider, string $path, ?array $payload, in
                 429 => _('Claude reached its rate limit. Try again in a moment.'),
                 default => $message,
             };
+        }
+        if ($status === 429 || $status === 0 || $status >= 500) {
+            $delay = ($retryAfter ?? 0) > 0 ? $retryAfter : ($status === 429 ? 60 : 30);
+            throw new StemStudioModelRetry($message, min($delay, 86400), $status === 429);
         }
         throw new RuntimeException($message);
     }

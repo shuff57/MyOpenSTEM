@@ -5,7 +5,7 @@ $init_csrfp_scope = 'question';
 require_once '../init.php';
 require_once '../includes/stemstudio.php';
 require_once '../includes/stemstudioworksheet.php';
-require_once '../includes/stemstudiograding.php';
+require_once '../includes/stemgradequeue.php';
 
 $aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 $cid = Sanitize::onlyInt($_GET['cid'] ?? 0);
@@ -34,6 +34,10 @@ try {
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'load') {
         stemStudioJson(['draft' => stemStudioLoad($DBH, $aid, $userid, 'draft'),
             'worksheet' => stemStudioLoad($DBH, $aid, $userid, 'worksheet'), 'settings' => $settings]);
+        exit;
+    }
+    if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'gradeQueueStatus') {
+        stemStudioJson(['queue' => stemGradeQueueStatus($DBH, $aid, $userid, $settings['revision']), 'revision' => $settings['revision']]);
         exit;
     }
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -117,15 +121,42 @@ try {
                 ['hints' => $hints, 'grading' => $grading, 'rubric' => $rubric,
                     'hintNotes' => stemStudioText($body['hintNotes'] ?? '', 4000)])];
             break;
+        case 'pauseGradeQueue':
+            stemGradeQueuePause($DBH, $aid, $userid);
+            $result = ['queue' => stemGradeQueueStatus($DBH, $aid, $userid, $settings['revision']), 'revision' => $settings['revision']];
+            break;
         case 'gradeList':
+        case 'startGradeQueue':
+        case 'applyQueuedGrade':
         case 'suggest':
         case 'applyGrade':
-            if (!$settings['document']['grading'] || !stemStudioCanGradeWithAi()) {
+            if (!$settings['document']['grading'] ||
+                (in_array($action, ['suggest', 'startGradeQueue'], true) && !stemStudioCanGradeWithAi())) {
                 throw new InvalidArgumentException(_('AI grading is off for this assessment.'));
             }
             $info = new AssessInfo($DBH, $aid, $cid, 'all');
             if ($action === 'gradeList') {
-                $result = ['items' => stemStudioGradeItems($DBH, $info), 'revision' => $settings['revision']];
+                $result = ['items' => stemStudioGradeItems($DBH, $info), 'revision' => $settings['revision'],
+                    'queue' => stemGradeQueueStatus($DBH, $aid, $userid, $settings['revision'])];
+            } else if ($action === 'startGradeQueue') {
+                if ($revision !== $settings['revision']) {
+                    throw new StemStudioConflict(_('The rubric changed. Reload ungraded responses before continuing.'));
+                }
+                if (isset($body['target'])) {
+                    $target = $body['target'];
+                    if (!is_array($target) || !is_int($target['uid'] ?? null) || !is_int($target['question'] ?? null) ||
+                        !is_int($target['part'] ?? null) || $target['uid'] < 1 || $target['question'] < 0 || $target['part'] < 0) {
+                        throw new InvalidArgumentException(_('Select an eligible written response.'));
+                    }
+                    $hash = stemStudioText($target['responseHash'] ?? null, 64, true);
+                    stemStudioGradeContext($DBH, $info, $target['uid'], $target['question'], $target['part'], $hash);
+                    $target['responseHash'] = $hash;
+                    $items = [$target];
+                } else {
+                    $items = stemStudioGradeItems($DBH, $info);
+                }
+                stemGradeQueueStart($DBH, $aid, $userid, $settings['revision'], $items, isset($body['target']));
+                $result = ['queue' => stemGradeQueueStatus($DBH, $aid, $userid, $settings['revision']), 'revision' => $settings['revision']];
             } else if ($action === 'suggest') {
                 if ($revision && $revision !== $settings['revision']) {
                     stemStudioJson(['error' => _('The rubric changed. Reload ungraded responses before continuing.'),
@@ -135,6 +166,10 @@ try {
                 $result = ['suggestion' => stemStudioSuggest($DBH, $info, $settings, (int)($body['uid'] ?? 0),
                     (int)($body['question'] ?? -1), (int)($body['part'] ?? -1),
                     isset($body['responseHash']) ? stemStudioText($body['responseHash'], 64, true) : null)];
+            } else if ($action === 'applyQueuedGrade') {
+                stemGradeQueueApply($DBH, $info, $settings, $userid, stemStudioText($body['token'] ?? '', 40, true),
+                    $body['points'] ?? null, stemStudioText($body['feedback'] ?? '', 2000, true));
+                $result = ['applied' => true];
             } else {
                 stemStudioApply($DBH, $info, $settings, stemStudioText($body['token'] ?? '', 40, true),
                     $body['points'] ?? null, stemStudioText($body['feedback'] ?? '', 2000, true));

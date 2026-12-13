@@ -1,7 +1,18 @@
 name: imathas-pilot
 
+x-ai-environment: &ai-environment
+  IMATHAS_URL: ${IMATHAS_URL:?Set the pilot base URL}
+  IMATHAS_DB_PASSWORD: ${IMATHAS_DB_PASSWORD:?Set the MySQL app password}
+  IMATHAS_FILE_PRESECRET: ${IMATHAS_FILE_PRESECRET:?Set the file prefix secret}
+  IMATHAS_FILE_SIGSECRET: ${IMATHAS_FILE_SIGSECRET:?Set the file signing secret}
+  IMATHAS_AI_OLLAMA_URL: ${IMATHAS_AI_OLLAMA_URL:-}
+  IMATHAS_AI_MODEL: ${IMATHAS_AI_MODEL:-}
+  IMATHAS_AI_GRADING_MODEL: ${IMATHAS_AI_GRADING_MODEL:-}
+  IMATHAS_AI_ALLOW_RESPONSE_TEXT: ${IMATHAS_AI_ALLOW_RESPONSE_TEXT:-0}
+
 services:
   app:
+    image: ${COMPOSE_PROJECT_NAME}-app
     build:
       context: ../..
       dockerfile: deploy/nas/Dockerfile
@@ -10,19 +21,12 @@ services:
       db:
         condition: service_healthy
     environment:
-      IMATHAS_URL: ${IMATHAS_URL:?Set the pilot base URL}
-      IMATHAS_DB_PASSWORD: ${IMATHAS_DB_PASSWORD:?Set the MySQL app password}
-      IMATHAS_FILE_PRESECRET: ${IMATHAS_FILE_PRESECRET:?Set the file prefix secret}
-      IMATHAS_FILE_SIGSECRET: ${IMATHAS_FILE_SIGSECRET:?Set the file signing secret}
+      <<: *ai-environment
       IMATHAS_LHD_CLIENT_ID: ${IMATHAS_LHD_CLIENT_ID:-}
       IMATHAS_LHD_CLIENT_SECRET: ${IMATHAS_LHD_CLIENT_SECRET:-}
       IMATHAS_INSTRUCTOR_REVIEWER_ID: ${IMATHAS_INSTRUCTOR_REVIEWER_ID:-0}
       IMATHAS_INSTRUCTOR_MAIL_URL: ${IMATHAS_INSTRUCTOR_MAIL_URL:-}
       IMATHAS_INSTRUCTOR_MAIL_TOKEN: ${IMATHAS_INSTRUCTOR_MAIL_TOKEN:-}
-      IMATHAS_AI_OLLAMA_URL: ${IMATHAS_AI_OLLAMA_URL:-}
-      IMATHAS_AI_MODEL: ${IMATHAS_AI_MODEL:-}
-      IMATHAS_AI_GRADING_MODEL: ${IMATHAS_AI_GRADING_MODEL:-}
-      IMATHAS_AI_ALLOW_RESPONSE_TEXT: ${IMATHAS_AI_ALLOW_RESPONSE_TEXT:-0}
       IMATHAS_AI_ADMIN_ID: ${IMATHAS_AI_ADMIN_ID:-0}
     secrets:
       - claude_api_key
@@ -37,6 +41,37 @@ services:
       - graph-cache:/var/www/html/filter/graph/imgs
       - public-files:/var/www/html/filestore
       - private-files:/var/www/html/privfilestore
+
+  grade-worker:
+    image: ${COMPOSE_PROJECT_NAME}-app
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_started
+    user: www-data
+    init: true
+    stop_signal: SIGTERM
+    stop_grace_period: 90s
+    environment: *ai-environment
+    secrets:
+      - claude_api_key
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - question-images:/var/www/html/assessment/qimages
+      - course-files:/var/www/html/course/files
+      - graph-cache:/var/www/html/filter/graph/imgs
+      - public-files:/var/www/html/filestore
+      - private-files:/var/www/html/privfilestore
+    command:
+      - /bin/sh
+      - -c
+      - |
+        trap 'exit 0' TERM INT
+        while :; do
+          php /var/www/html/util/processstemgrades.php "$${IMATHAS_URL}" || sleep 3
+        done
 
   db:
     image: mysql:8.4
