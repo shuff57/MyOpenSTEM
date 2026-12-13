@@ -397,6 +397,10 @@ if (!isset($CFG['GEN']['homelinkbox'])) {
 	} else if (!empty($userHasAdminMFA)) {
 		echo '<br/><a href="admin/forms.php?action=entermfa">'._('Enable Admin Features').'</a>';
 	}
+	require_once __DIR__ . '/includes/stemstudio.php';
+	if (stemStudioCanManageModels($userid ?? 0, $myrights ?? 0)) {
+		echo '<br><a href="admin/stemmodels.php">' . _('AI model settings') . '</a>';
+	}
 	if ($canReviewEducatorRequests) {
 		echo '<br><a href="admin/approvepending2.php?from=home">' . _('Educator requests') . '</a>';
 	}

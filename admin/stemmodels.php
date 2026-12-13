@@ -1,0 +1,126 @@
+<?php
+
+require_once '../init.php';
+require_once '../includes/stemstudio.php';
+
+if (!stemStudioCanManageModels($userid ?? 0, $myrights ?? 0)) {
+    http_response_code(403);
+    echoSimplePage(_('Site AI model settings require administrator access.'), _('AI models'));
+    exit;
+}
+$pagetitle = _('AI models');
+$tasks = stemStudioModelTasks();
+$providers = ['claude' => _('Claude'), 'ollama' => _('Ollama')];
+$settings = stemStudioModelSettings();
+$token = $_SESSION['stem_model_settings_token'] ??= bin2hex(random_bytes(32));
+$error = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!is_string($_POST['token'] ?? null) || !hash_equals($token, $_POST['token'])) {
+        http_response_code(403);
+        echoSimplePage(_('Reload the AI model settings and try again.'), $pagetitle);
+        exit;
+    }
+    try {
+        $revision = filter_var($_POST['revision'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+        if ($revision === false) {
+            throw new InvalidArgumentException(_('Reload the AI model settings and try again.'));
+        }
+        $models = [];
+        foreach ($tasks as $task => $label) {
+            $value = $_POST['model'][$task] ?? null;
+            if ($value === '') {
+                $models[$task] = ['provider' => '', 'model' => ''];
+                continue;
+            }
+            if (!is_string($value) || !preg_match('~^(claude|ollama)\|([A-Za-z0-9][A-Za-z0-9_./:@+\-]{0,159})$~D', $value, $match)) {
+                throw new InvalidArgumentException(sprintf(_('Choose an available model for %s.'), $label));
+            }
+            $selection = ['provider' => $match[1], 'model' => $match[2]];
+            if ($selection !== $settings['document'][$task] && !stemStudioProviderReady($selection['provider'])) {
+                throw new InvalidArgumentException(sprintf(_('%s needs a connection before it can run this task.'), $providers[$match[1]]));
+            }
+            $models[$task] = $selection;
+        }
+        $DBH->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        stemStudioSave($DBH, 0, 0, 'models', $revision, $models);
+        header('Location: ' . $imasroot . '/admin/stemmodels.php?saved=1', true, 303);
+        exit;
+    } catch (StemStudioConflict $exception) {
+        http_response_code(409);
+        $error = $exception->getMessage();
+    } catch (InvalidArgumentException $exception) {
+        http_response_code(422);
+        $error = $exception->getMessage();
+    } catch (PDOException $exception) {
+        error_log('MyOpenSTEM AI model settings could not be saved');
+        http_response_code(500);
+        $error = _('The AI model settings could not be saved. Try again.');
+    }
+}
+
+$catalog = [];
+$unavailable = [];
+foreach ($providers as $id => $label) {
+    if (!stemStudioProviderReady($id)) {
+        $unavailable[] = sprintf(_('%s is disconnected.'), $label);
+        continue;
+    }
+    try {
+        $catalog[$id] = stemStudioAvailableModels($id);
+    } catch (RuntimeException $exception) {
+        $catalog[$id] = [];
+        $unavailable[] = sprintf(_('The %s model list is temporarily unavailable.'), $label);
+    }
+}
+foreach ($settings['document'] as $selection) {
+    if ($selection['model'] !== '') {
+        $catalog[$selection['provider']][] = $selection['model'];
+    }
+}
+$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=2">';
+require_once '../header.php';
+?>
+<div class="breadcrumb"><?= $breadcrumbbase ?> <?= _('AI models') ?></div>
+<div class="stem-studio">
+    <h1><?= _('AI models') ?></h1>
+    <div class="studio-panel">
+        <p><?= _('The selected models serve all MyOpenSTEM accounts. Educators control which AI features are enabled in each assessment.') ?></p>
+        <?php if (isset($_GET['saved'])) { ?><p role="status"><?= _('Site-wide model settings saved.') ?></p><?php } ?>
+        <?php if ($error !== '') { ?><p role="alert" class="studio-error"><?= Sanitize::encodeStringForDisplay($error) ?></p><?php } ?>
+        <?php foreach ($unavailable as $message) { ?><p><?= Sanitize::encodeStringForDisplay($message) ?></p><?php } ?>
+        <form method="post" action="stemmodels.php">
+            <input type="hidden" name="token" value="<?= $token ?>">
+            <input type="hidden" name="revision" value="<?= $settings['revision'] ?>">
+            <div class="studio-fields">
+                <?php foreach ($tasks as $task => $label) {
+                    $selection = $settings['document'][$task];
+                    $selected = $selection['model'] === '' ? '' : $selection['provider'] . '|' . $selection['model'];
+                ?>
+                <label><?= $label ?>
+                    <select name="model[<?= $task ?>]">
+                        <option value="" <?= $selected === '' ? 'selected' : '' ?>><?= _('Disabled') ?></option>
+                        <?php foreach ($providers as $provider => $providerLabel) {
+                            $available = array_unique($catalog[$provider] ?? []);
+                            if (!$available) { continue; }
+                        ?>
+                        <optgroup label="<?= $providerLabel ?>">
+                            <?php foreach ($available as $model) {
+                                $value = $provider . '|' . $model;
+                            ?>
+                            <option value="<?= Sanitize::encodeStringForDisplay($value) ?>" <?= $selected === $value ? 'selected' : '' ?>>
+                                <?= Sanitize::encodeStringForDisplay($model) ?>
+                            </option>
+                            <?php } ?>
+                        </optgroup>
+                        <?php } ?>
+                    </select>
+                </label>
+                <?php } ?>
+            </div>
+            <p><?= _('Rubric grading sends the written response and rubric to the selected grading model.') ?></p>
+            <button type="submit" class="studio-primary"><?= _('Save model choices') ?></button>
+        </form>
+    </div>
+</div>
+<?php require_once '../footer.php'; ?>

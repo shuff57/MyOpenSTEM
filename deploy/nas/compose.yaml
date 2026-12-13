@@ -23,6 +23,9 @@ services:
       IMATHAS_AI_MODEL: ${IMATHAS_AI_MODEL:-}
       IMATHAS_AI_GRADING_MODEL: ${IMATHAS_AI_GRADING_MODEL:-}
       IMATHAS_AI_ALLOW_RESPONSE_TEXT: ${IMATHAS_AI_ALLOW_RESPONSE_TEXT:-0}
+      IMATHAS_AI_ADMIN_ID: ${IMATHAS_AI_ADMIN_ID:-0}
+    secrets:
+      - claude_api_key
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -59,3 +62,7 @@ volumes:
   graph-cache:
   public-files:
   private-files:
+
+secrets:
+  claude_api_key:
+    file: ${IMATHAS_AI_CLAUDE_KEY_FILE:-/dev/null}

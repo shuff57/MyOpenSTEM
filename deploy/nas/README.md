@@ -34,6 +34,10 @@ The worker in `deploy/nas/educator-mail` uses Cloudflare Email Sending for new-r
 
 Open an assessment's question editor and choose **Assessment studio**. Existing assessments use their standard scoring and hints until an educator enables a studio option. Worksheets and manually written drafts work with the model settings empty.
 
-Set `IMATHAS_AI_OLLAMA_URL` to an Ollama server that the app container can reach and `IMATHAS_AI_MODEL` to the installed model for question drafts and homework hints. When Ollama is listening on the NAS host, use `http://host.docker.internal:11434` from the app container.
+Set `IMATHAS_AI_OLLAMA_URL` to an Ollama server that the app container can reach. When Ollama is listening on the NAS host, use `http://host.docker.internal:11434` from the app container. `IMATHAS_AI_MODEL` and `IMATHAS_AI_GRADING_MODEL` provide defaults until the site administrator saves model choices.
 
-Set `IMATHAS_AI_ALLOW_RESPONSE_TEXT=1` to let teachers request rubric suggestions. Set `IMATHAS_AI_GRADING_MODEL` to an installed local model to keep the response text on the NAS when drafts or hints use a cloud model. Each teacher enables grading for an assessment, enters the rubric, and reviews the suggested scores before applying selected grades.
+To connect Claude, store the Anthropic API key in a file outside the checkout in a private directory and set `IMATHAS_AI_CLAUDE_KEY_FILE` to its absolute path. Docker Compose mounts the file read-only in the app container. The file needs to be readable by the app process inside the container. Recreate the app after connecting or rotating the key.
+
+Full site administrators can open **AI model settings** from the home page. Set `IMATHAS_AI_ADMIN_ID` to give a designated Course Creator access to this page. Choose a model separately for question drafting and repair, student hints, and rubric grading. The saved selections apply to every account.
+
+Set `IMATHAS_AI_ALLOW_RESPONSE_TEXT=1` to let teachers request rubric suggestions. Select a local Ollama grading model to keep response text on the NAS. Each teacher enables grading for an assessment, enters the rubric, and reviews the suggested scores before applying selected grades.

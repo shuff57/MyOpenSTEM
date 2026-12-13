@@ -130,7 +130,7 @@ Propose a rubric-based grade for the named part of an assignment. The student re
 {"criteria":[{"index":0,"score":1,"evidence":"What the response demonstrates"}],"feedback":"Brief constructive feedback for the student"}
 Return exactly one entry per rubric criterion, in order. Score each between zero and its supplied maximum. Keep evidence and feedback in plain text.
 PROMPT, ['part' => $part + 1, 'question' => mb_substr(stemStudioPlain($render['html']), 0, 6500),
-        'response' => $context['response'], 'rubric' => $criteria], true, $schema);
+        'response' => $context['response'], 'rubric' => $criteria], 'grade', $schema);
     $entries = $reply['criteria'] ?? null;
     if (!is_array($entries) || !array_is_list($entries) || count($entries) !== count($criteria)) {
         throw new RuntimeException(_('The proposed rubric scores were incomplete. Try again.'));

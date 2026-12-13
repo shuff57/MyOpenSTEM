@@ -34,7 +34,7 @@ $placeinhead .= 'var inTreeReader = ' . ($inTreeReader ? 1 : 0) . ';';
 $placeinhead .= '</script>';
 if (isset($studentid) && (!isset($_SESSION['stuview']) || $inInstrStuView) && !$isdiag) {
   require_once '../includes/stemstudio.php';
-  $hintReady = stemStudioModelReady();
+  $hintReady = stemStudioModelReady('hint');
   $gradePreviewReady = $inInstrStuView && stemStudioCanGradeWithAi();
   if ($hintReady || $gradePreviewReady) {
     $studioInfo = $DBH->prepare('SELECT submitby, displaymethod, timelimit, password FROM imas_assessments WHERE id=? AND courseid=? AND ver>=2');

@@ -1,0 +1,171 @@
+<?php
+
+function stemStudioModelTasks(): array {
+    return [
+        'draft' => _('Question drafting and repair'),
+        'hint' => _('Student hints'),
+        'grade' => _('Rubric grading'),
+    ];
+}
+
+function stemStudioCanManageModels(int $uid, int $rights): bool {
+    global $CFG;
+    return $uid > 0 && !isset($_SESSION['stuview']) &&
+        ($rights >= 100 || ($rights >= 40 && $uid === (int)($CFG['GEN']['stem_ai_admin_id'] ?? 0)));
+}
+
+function stemStudioModelSettings(): array {
+    global $CFG, $DBH;
+    static $settings;
+    if ($settings === null) {
+        $settings = stemStudioLoad($DBH, 0, 0, 'models');
+        $default = ['provider' => 'ollama', 'model' => $CFG['GEN']['stem_ai_model'] ?? ''];
+        $grade = ['provider' => 'ollama', 'model' => ($CFG['GEN']['stem_ai_grading_model'] ?? '') ?: $default['model']];
+        $settings['document'] = ($settings['document'] ?? []) + ['draft' => $default, 'hint' => $default, 'grade' => $grade];
+    }
+    return $settings;
+}
+
+function stemStudioProviderReady(string $provider): bool {
+    global $CFG;
+    if ($provider === 'ollama') {
+        return !empty($CFG['GEN']['stem_ai_url']);
+    }
+    if ($provider === 'claude') {
+        $keyPath = $CFG['GEN']['stem_ai_claude_key_file'] ?? '';
+        return is_file($keyPath) && is_readable($keyPath) && filesize($keyPath) > 0;
+    }
+    return false;
+}
+
+function stemStudioModelReady(string $task = 'draft'): bool {
+    if (!stemStudioProviderReady('ollama') && !stemStudioProviderReady('claude')) {
+        return false;
+    }
+    $selection = stemStudioModelSettings()['document'][$task] ?? [];
+    return !empty($selection['model']) && stemStudioProviderReady($selection['provider']);
+}
+
+function stemStudioCanGradeWithAi(): bool {
+    global $CFG;
+    return !empty($CFG['GEN']['stem_ai_response_text']) && stemStudioModelReady('grade');
+}
+
+function stemStudioAiRequest(string $provider, string $path, ?array $payload, int $timeout): array {
+    global $CFG;
+    $headers = ['Content-Type: application/json'];
+    if ($provider === 'claude') {
+        $url = 'https://api.anthropic.com' . $path;
+        $key = trim((string)file_get_contents($CFG['GEN']['stem_ai_claude_key_file'], false, null, 0, 1024));
+        if ($key === '' || strpbrk($key, "\r\n") !== false) {
+            throw new RuntimeException(_('The site administrator can check the Claude API key.'));
+        }
+        $headers[] = 'Authorization: Bearer ' . $key;
+        $headers[] = 'anthropic-version: 2026-10-21';
+        $protocols = CURLPROTO_HTTPS;
+    } else {
+        $url = rtrim($CFG['GEN']['stem_ai_url'], '/') . $path;
+        $protocols = CURLPROTO_HTTP | CURLPROTO_HTTPS;
+    }
+    $options = [
+        CURLOPT_HTTPHEADER => $headers,
+        CURLOPT_PROTOCOLS => $protocols,
+        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 4,
+        CURLOPT_TIMEOUT => $timeout,
+    ];
+    if ($payload !== null) {
+        $options[CURLOPT_POSTFIELDS] = json_encode($payload, JSON_THROW_ON_ERROR);
+    }
+    $curl = curl_init($url);
+    curl_setopt_array($curl, $options);
+    $response = curl_exec($curl);
+    $status = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+    if ($status !== 200 || !is_string($response) || strlen($response) > 200000) {
+        $message = _('The AI model did not complete the request. Try again in a moment.');
+        if ($provider === 'claude') {
+            $message = match ($status) {
+                401 => _('Claude rejected the API key. Ask the site administrator to check it.'),
+                403 => _('The Claude API key cannot access this request.'),
+                404 => _('The configured Claude model is unavailable for this API key.'),
+                429 => _('Claude reached its rate limit. Try again in a moment.'),
+                default => $message,
+            };
+        }
+        throw new RuntimeException($message);
+    }
+    $reply = json_decode($response, true);
+    if (!is_array($reply)) {
+        throw new RuntimeException(_('The AI service returned an invalid result.'));
+    }
+    return $reply;
+}
+
+function stemStudioAvailableModels(string $provider): array {
+    if (!stemStudioProviderReady($provider)) {
+        return [];
+    }
+    if ($provider === 'claude') {
+        $catalog = stemStudioAiRequest($provider, '/v1/models?limit=40', null, 5);
+        return array_values(array_filter(array_column($catalog['data'] ?? [], 'id'), 'is_string'));
+    }
+    $catalog = stemStudioAiRequest($provider, '/api/tags', null, 5);
+    return array_values(array_filter(array_column($catalog['models'] ?? [], 'name'), 'is_string'));
+}
+
+function stemStudioClaudeSchema(array $schema): array {
+    // Claude constrains the array shape. The rubric evaluator checks the exact count.
+    if (isset($schema['maxItems'])) {
+        unset($schema['maxItems']);
+    }
+    if (isset($schema['minItems'])) {
+        $schema['minItems'] = min(1, $schema['minItems']);
+    }
+    if (isset($schema['properties'])) {
+        $schema['properties'] = array_map('stemStudioClaudeSchema', $schema['properties']);
+    }
+    if (isset($schema['items'])) {
+        $schema['items'] = stemStudioClaudeSchema($schema['items']);
+    }
+    return $schema;
+}
+
+// Model and credential selection is controlled by site settings, independently of request data.
+function stemStudioModel(string $instruction, array $content, string $task = 'draft', ?array $schema = null): array {
+    if (!stemStudioModelReady($task)) {
+        throw new RuntimeException(_('The site administrator has not configured an AI model for this task.'));
+    }
+    $selection = stemStudioModelSettings()['document'][$task];
+    $provider = $selection['provider'];
+    $model = $selection['model'];
+    $userMessage = ['role' => 'user', 'content' => json_encode($content, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE)];
+    if ($provider === 'claude') {
+        $payload = ['model' => $model, 'system' => $instruction,
+            'max_tokens' => $task === 'draft' ? 8192 : 2048, 'messages' => [$userMessage]];
+        if ($schema !== null) {
+            $payload['output_config']['format'] = ['type' => 'json_schema', 'schema' => stemStudioClaudeSchema($schema)];
+        }
+        $reply = stemStudioAiRequest($provider, '/v1/messages', $payload, 70);
+        $message = '';
+        foreach ($reply['content'] ?? [] as $block) {
+            if (($block['type'] ?? '') === 'text') {
+                $message .= $block['text'];
+            }
+        }
+    } else {
+        $payload = ['model' => $model, 'stream' => false, 'think' => false, 'options' => ['temperature' => 0.15],
+            'messages' => [['role' => 'system', 'content' => $instruction], $userMessage]];
+        if (!preg_match('/(?:[:\-]cloud)$/i', $model)) {
+            $payload['format'] = $schema ?? 'json';
+        }
+        $reply = stemStudioAiRequest($provider, '/api/chat', $payload, 70);
+        $message = $reply['message']['content'] ?? '';
+    }
+    $message = preg_replace('/^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$/i', '', trim($message));
+    $decoded = json_decode($message, true, 32);
+    if (!is_array($decoded) || array_is_list($decoded)) {
+        throw new RuntimeException(_('The AI model returned an invalid result. Try again.'));
+    }
+    return $decoded;
+}
