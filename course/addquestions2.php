@@ -412,7 +412,9 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=080818\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
     $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=090226\" type=\"text/css\" />";
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=121326\" type=\"text/css\" />";
+    if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
+        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=121326b\" type=\"text/css\" />";
+    }
     $placeinhead .= '<script>
         $(function() {
             if (window.top != window.self) {
@@ -580,7 +582,7 @@ if ($overwriteBody==1) {
 ?>
 	<div class="authoring-alert" role="alert">
 	<h2><?php echo _("Warning") ?></h2>
-	<p><?php echo _("This assessment has already been taken.  Adding or removing questions, or changing a	question's settings (point value, penalty, attempts) now would majorly mess things up. If you want to make these changes, you need to clear all existing assessment attempts") ?>
+	<p><?php echo _('Students have started this assessment. Changes to part points recalculate existing scores.'); ?>
 	</p>
 	<p><input type=button value="Clear Assessment Attempts" onclick="window.location='addquestions2.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>&clearattempts=ask'">
 	<a href="isolateassessgrade.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>" target="_blank">
@@ -596,6 +598,7 @@ if ($overwriteBody==1) {
 ?>
 	<section class="authoring-card current-questions" id="questions-in-assessment" aria-labelledby="questions-heading">
 	<div class="section-heading"><h2 id="questions-heading"><?php echo _('Questions in Assessment'); ?></h2></div>
+<?php
     echo '<div id="noqs"'. (count($jsarr)==0?'':' style="display:none;"') . '>';
     echo "<p>"._("No Questions currently in assessment")."</p>\n";
 
@@ -760,6 +763,7 @@ if ($overwriteBody==1) {
         setlibhistory();
     });
 </script>
+	</div>
 	</section>
 <?php
     }

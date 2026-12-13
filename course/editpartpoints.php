@@ -131,7 +131,9 @@ if ($saving && $DBH->inTransaction()) {
 $pagetitle = _('Edit part points');
 $curBreadcrumb = $breadcrumbbase . ' <a href="' . Sanitize::encodeStringForDisplay($back) . '">' .
     _('Add/Remove Questions') . '</a> &gt; ' . $pagetitle;
-$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/teacher-authoring.css?v=121326" type="text/css" />';
+if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
+    $placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/teacher-authoring.css?v=121326b" type="text/css" />';
+}
 require '../header.php';
 ?>
 <script>document.body.classList.add('teacher-authoring-body');</script>

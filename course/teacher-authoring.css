@@ -615,8 +615,6 @@ body.teacher-authoring-body {
 .teacher-authoring .authoring-table-wrap {
     width: 100%;
     max-width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
 }
 .teacher-authoring table.gb {
     width: 100%;
@@ -902,10 +900,7 @@ body.teacher-authoring-body {
         flex: 1 1 100%;
         width: 100%;
     }
-    .teacher-authoring .authoring-table-wrap {
-        overflow-x: visible;
-    }
-    .teacher-authoring table.gb thead {
+    .teacher-authoring table.narrowcards > thead {
         display: none;
     }
     .teacher-authoring table.narrowcards,
