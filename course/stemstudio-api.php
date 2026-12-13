@@ -128,7 +128,8 @@ try {
                 $result = ['items' => stemStudioGradeItems($DBH, $info)];
             } else if ($action === 'suggest') {
                 $result = ['suggestion' => stemStudioSuggest($DBH, $info, $settings, (int)($body['uid'] ?? 0),
-                    (int)($body['question'] ?? -1), (int)($body['part'] ?? -1))];
+                    (int)($body['question'] ?? -1), (int)($body['part'] ?? -1),
+                    isset($body['responseHash']) ? stemStudioText($body['responseHash'], 64, true) : null)];
             } else {
                 stemStudioApply($DBH, $info, $settings, stemStudioText($body['token'] ?? '', 40, true),
                     $body['points'] ?? null, stemStudioText($body['feedback'] ?? '', 2000, true));

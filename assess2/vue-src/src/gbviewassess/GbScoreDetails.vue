@@ -88,6 +88,18 @@
       :value = "qdata.feedback"
       @update = "updateFeedback"
     />
+    <p v-if="aiGradeStatus" ref="aiGradeStatus" role="status" tabindex="-1">{{ aiGradeStatus }}</p>
+    <stem-grade-preview
+      v-if="aiGradebook && qdata.stem_grade_parts?.length"
+      :key="aiGradeKey"
+      :qn="qn"
+      :parts="qdata.stem_grade_parts"
+      :gradebook="aiGradebook"
+      :blocked="inTransit"
+      :unsaved-grades="unsavedGrades"
+      @applying="onAiGradeApplying"
+      @applied="onAiGradeApplied"
+    />
 
     <div v-if="showfull">
       <span v-if="qdata.timeactive.total > 0">
@@ -180,6 +192,7 @@ import GbPenalties from '@/gbviewassess/GbPenalties.vue';
 import Icons from '@/components/widgets/Icons.vue';
 import MenuButton from '@/components/widgets/MenuButton.vue';
 import GbFeedback from '@/gbviewassess/GbFeedback.vue';
+import StemGradePreview from '@/components/question/StemGradePreview.vue';
 
 export default {
   name: 'GbScoreDetails',
@@ -189,7 +202,8 @@ export default {
     GbPenalties,
     MenuButton,
     Icons,
-    GbFeedback
+    GbFeedback,
+    StemGradePreview
   },
   data: function () {
     return {
@@ -197,10 +211,24 @@ export default {
       showfeedback: false,
       showAllTries: false,
       showPenalties: false,
-      showAutosaves: false
+      showAutosaves: false,
+      aiGradeStatus: ''
     };
   },
   computed: {
+    aiGradebook () {
+      return this.canedit && !this.isPractice && store.curAver === store.assessInfo.scored_version ?
+        store.assessInfo.stem_gradebook : null;
+    },
+    aiGradeKey () {
+      return this.qdata.stem_grade_parts.map(item => item.responseHash).join(':');
+    },
+    inTransit () {
+      return store.inTransit;
+    },
+    unsavedGrades () {
+      return Object.keys(store.scoreOverrides).length > 0 || Object.keys(store.feedbacks).length > 0;
+    },
     answeights () {
       if (!this.qdata.answeights || this.qdata.singlescore) { // if answeights not generated yet
         return [1];
@@ -405,6 +433,18 @@ export default {
     }
   },
   methods: {
+    onAiGradeApplying (applying) {
+      store.inTransit = applying;
+    },
+    onAiGradeApplied () {
+      this.aiGradeStatus = this.unsavedGrades ?
+        'AI grade saved. Save your other changes, then refresh to see the updated score.' :
+        'AI grade saved to the gradebook.';
+      this.$nextTick(() => this.$refs.aiGradeStatus?.focus());
+      if (!this.unsavedGrades) {
+        actions.loadGbAssessData(!!store.assessInfo.interquestion_text);
+      }
+    },
     updateScore (pn, evt) {
       if (this.curScores[pn].trim() === '') {
         actions.setScoreOverride(this.qn, pn, '');

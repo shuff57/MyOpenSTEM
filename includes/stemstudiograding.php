@@ -60,7 +60,7 @@ function stemStudioManualContext(AssessInfo $info, AssessRecord $record, int $qn
         return null;
     }
     return ['points' => round($points, 6), 'key' => $key, 'feedbackKey' => implode('-', array_slice(explode('-', $key), 0, 3)),
-        'hash' => hash('sha256', serialize([$key, $version['qid'], $version['seed'], $response, $points, $qset['lastmoddate']])),
+        'hash' => hash('sha256', serialize([$key, $version['qid'], $version['seed'], $response, (float)$points, $qset['lastmoddate']])),
         'feedback' => $version['feedback'] ?? '',
         'response' => mb_substr(stemStudioPlain($response['stuans']), 0, 7000), 'question' => $qset, 'seed' => $version['seed']];
 }
@@ -152,11 +152,14 @@ PROMPT, ['part' => $part + 1, 'question' => mb_substr(stemStudioPlain($render['h
     return ['points' => $points, 'maxPoints' => $context['points'], 'feedback' => $feedback, 'criteria' => $breakdown];
 }
 
-function stemStudioSuggest(PDO $db, AssessInfo $info, array $settings, int $uid, int $qn, int $part): array {
+function stemStudioSuggest(PDO $db, AssessInfo $info, array $settings, int $uid, int $qn, int $part, ?string $responseHash = null): array {
     $record = stemStudioRecord($db, $info, $uid, false);
     $context = stemStudioManualContext($info, $record, $qn, $part);
     if (!$context) {
         throw new StemStudioConflict(_('This part has no eligible ungraded text response.'));
+    }
+    if ($responseHash !== null && !hash_equals($context['hash'], $responseHash)) {
+        throw new StemStudioConflict(_('The response changed. Reload the submission before requesting a suggestion.'));
     }
     $suggestion = stemStudioEvaluateResponse($db, $settings, $context, $part);
     $token = bin2hex(random_bytes(20));

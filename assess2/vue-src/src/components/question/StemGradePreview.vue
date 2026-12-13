@@ -1,6 +1,7 @@
 <template>
   <details class="stem-grade-preview">
-    <summary>AI grading preview</summary>
+    <summary>{{ gradebook ? 'AI grading' : 'AI grading preview' }}</summary>
+    <p v-if="gradebook">Requesting a suggestion sends the written response and rubric to the configured AI model.</p>
     <label v-if="parts.length > 1">
       Part
       <select v-model.number="selected" :disabled="!!loading">
@@ -8,21 +9,21 @@
       </select>
     </label>
     <button type="button" :disabled="!!loading" @click="requestPreview">
-      {{ loading === 'suggest' ? 'Getting suggestion…' : 'Preview AI grade' }}
+      {{ loading === 'suggest' ? 'Getting suggestion…' : (gradebook ? 'Suggest grade' : 'Preview AI grade') }}
     </button>
     <div role="status">
       <p v-if="error">{{ error }}</p>
       <template v-if="suggestion">
-        <p><strong>Suggested preview score</strong> {{ suggestion.points }} of {{ suggestion.maxPoints }} points</p>
+        <p><strong>{{ gradebook ? 'Suggested score' : 'Suggested preview score' }}</strong> {{ suggestion.points }} of {{ suggestion.maxPoints }} points</p>
         <ul>
           <li v-for="(item, index) in suggestion.criteria" :key="index">
             <strong>{{ item.criterion }} ({{ item.score }}/{{ item.max }})</strong> {{ item.evidence }}
           </li>
         </ul>
-        <p v-if="!suggestion.approval">{{ suggestion.feedback }}</p>
+        <p v-if="!approval">{{ suggestion.feedback }}</p>
       </template>
     </div>
-    <div v-if="suggestion?.approval" class="preview-grade-edits">
+    <div v-if="approval" class="preview-grade-edits">
       <label>
         Awarded points (maximum {{ suggestion.maxPoints }})
         <input
@@ -39,8 +40,9 @@
         Feedback
         <textarea v-model="feedback" rows="3" maxlength="2000" :disabled="!!loading" required />
       </label>
-      <button type="button" :disabled="!!loading || !canApply" @click="applyPreview">
-        {{ loading === 'apply' ? 'Applying…' : 'Apply to preview' }}
+      <p v-if="unsavedGrades">Save your other gradebook changes before applying this score.</p>
+      <button type="button" :disabled="!!loading || blocked || unsavedGrades || !canApply" @click="applyGrade">
+        {{ loading === 'apply' ? 'Applying…' : (gradebook ? 'Apply to gradebook' : 'Apply to preview') }}
       </button>
     </div>
   </details>
@@ -48,14 +50,24 @@
 
 <script>
 export default {
-  props: { qn: Number, seed: [Number, String], parts: Array },
-  emits: ['applied'],
+  props: {
+    qn: Number,
+    seed: [Number, String],
+    parts: Array,
+    gradebook: Object,
+    blocked: Boolean,
+    unsavedGrades: Boolean
+  },
+  emits: ['applied', 'applying'],
   data () {
     return { selected: this.parts[0].part, loading: '', suggestion: null, points: '', feedback: '', error: '' };
   },
   computed: {
+    approval () {
+      return this.gradebook ? this.suggestion?.token : this.suggestion?.approval;
+    },
     canApply () {
-      return !!this.suggestion?.approval && Number.isFinite(this.points) && this.points >= 0 &&
+      return !!this.approval && Number.isFinite(this.points) && this.points >= 0 &&
         this.points <= this.suggestion.maxPoints && this.feedback.trim() !== '';
     }
   },
@@ -66,11 +78,12 @@ export default {
     }
   },
   methods: {
-    async request (body) {
-      const config = window.stemStudioGradePreview;
+    async request (body, action) {
+      const config = this.gradebook || window.stemStudioGradePreview;
+      const url = this.gradebook ? `${config.url}&action=${action}` : config.url;
       const headers = { 'X-STEM-STUDIO': config.token, 'Content-Type': 'application/json' };
       if (window.CSRFP?._getAuthKey) headers['csrfp-token'] = window.CSRFP._getAuthKey();
-      const response = await fetch(config.url, { method: 'POST', headers, body: JSON.stringify(body) });
+      const response = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
       const result = await response.json();
       if (!response.ok || result.error) throw new Error(result.error || 'The grading preview is temporarily unavailable.');
       return result;
@@ -80,8 +93,9 @@ export default {
       this.suggestion = null;
       this.error = '';
       try {
-        const { part, tries } = this.parts.find(item => item.part === this.selected);
-        const result = await this.request({ question: this.qn, part, seed: this.seed, tries });
+        const { part, tries, responseHash } = this.parts.find(item => item.part === this.selected);
+        const response = this.gradebook ? { uid: this.gradebook.uid, responseHash } : { seed: this.seed, tries };
+        const result = await this.request({ question: this.qn, part, ...response }, 'suggest');
         if (!result.suggestion) throw new Error('The grading preview is temporarily unavailable.');
         this.suggestion = result.suggestion;
         this.points = this.suggestion.points;
@@ -92,20 +106,25 @@ export default {
         this.loading = '';
       }
     },
-    async applyPreview () {
+    async applyGrade () {
+      if (this.loading || this.blocked || this.unsavedGrades || !this.canApply) return;
       this.loading = 'apply';
       this.error = '';
+      this.$emit('applying', true);
+      const failureMessage = this.gradebook ? 'The grade could not be applied.' : 'The preview grade could not be applied.';
       try {
-        const result = await this.request({ action: 'apply', approval: this.suggestion.approval,
-          points: this.points, feedback: this.feedback });
-        if (!result.applied) throw new Error('The preview grade could not be applied.');
+        const approval = this.gradebook ? { token: this.approval } : { action: 'apply', approval: this.approval };
+        const result = await this.request({ ...approval, points: this.points, feedback: this.feedback }, 'applyGrade');
+        if (!result.applied) throw new Error(failureMessage);
         this.suggestion = null;
-        this.$emit('applied', this.seed);
       } catch (error) {
-        this.error = error instanceof SyntaxError ? 'The preview grade could not be applied.' : error.message;
+        this.error = error instanceof SyntaxError ? failureMessage : error.message;
+        return;
       } finally {
         this.loading = '';
+        this.$emit('applying', false);
       }
+      this.$emit('applied', this.seed);
     }
   }
 };

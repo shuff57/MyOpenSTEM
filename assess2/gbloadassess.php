@@ -284,6 +284,40 @@ $assessInfoOut['userfullname'] = $studata['LastName'].', '.$studata['FirstName']
 
 // get records of all previous attempts, as well as HTML for the scored versions
 $assessInfoOut['assess_versions'] = $assess_record->getGbAssessData();
+if ($isActualTeacher && !isset($_SESSION['stuview']) && !isset($_SESSION['isdiag']) &&
+    $viewfull && empty($assessInfoOut['assess_excused'])) {
+  require_once '../includes/stemstudio.php';
+  if (stemStudioCanGradeWithAi() && stemStudioSettings($DBH, $aid)['document']['grading']) {
+    require_once '../includes/stemstudiograding.php';
+    $aver = $assessInfoOut['scored_version'];
+    $questions = &$assessInfoOut['assess_versions'][$aver]['questions'];
+    foreach ($questions as $qn => &$versions) {
+      foreach ($versions as &$version) {
+        if (empty($version['scored'])) {
+          continue;
+        }
+        foreach (($version['parts'] ?? []) as $part => $partData) {
+          if (empty($partData['req_manual'])) {
+            continue;
+          }
+          $context = stemStudioManualContext($assess_info, $assess_record, $qn, $part);
+          if ($context && $context['response'] !== '') {
+            $version['stem_grade_parts'][] = ['part' => $part, 'responseHash' => $context['hash']];
+          }
+        }
+        if (!empty($version['stem_grade_parts'])) {
+          $assessInfoOut['stem_gradebook'] ??= [
+            'url' => $imasroot . '/course/stemstudio-api.php?cid=' . $cid . '&aid=' . $aid,
+            'token' => $_SESSION['stem_studio_token'] ??= bin2hex(random_bytes(32)),
+            'uid' => $uid,
+          ];
+        }
+      }
+      unset($version);
+    }
+    unset($versions, $questions);
+  }
+}
 $assessInfoOut['has_practice'] = ($assess_record->getStatus()&16)>0;
 if ($assessInfoOut['has_practice']) {
   $assessInfoOut['assess_versions'][] = array(
