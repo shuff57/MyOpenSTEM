@@ -395,6 +395,9 @@ if (!isset($CFG['GEN']['homelinkbox'])) {
 	} else if (!empty($userHasAdminMFA)) {
 		echo '<br/><a href="admin/forms.php?action=entermfa">'._('Enable Admin Features').'</a>';
 	}
+	if ((int)$myrights === 100 || ($myrights >= 20 && ($myspecialrights & 64) === 64)) {
+		echo '<br><a href="admin/approvepending2.php?from=home">' . _('Educator requests') . '</a>';
+	}
 	if ((($myspecialrights&32)==32) || $myrights == 100) {
 		if ($myrights >=75 || ($myspecialrights&4)==4) {
 			echo ' | ';
@@ -432,8 +435,9 @@ if ($myrights<75 && ($myspecialrights&(16+32))!=0) {
 	}
 	echo '</div>';
 }
-if ($myrights==100 || ($myspecialrights&64)!=0) {
-	$stm = $DBH->query("SELECT status,count(userid) FROM imas_instr_acct_reqs WHERE status<10 GROUP BY status ORDER BY status");
+if ((int)$myrights === 100 || ($myrights >= 20 && ($myspecialrights & 64) === 64)) {
+	$stm = $DBH->query('SELECT ir.status, COUNT(ir.userid) FROM imas_instr_acct_reqs ir
+		JOIN imas_users iu ON iu.id=ir.userid WHERE ir.status<10 AND iu.rights=12 GROUP BY ir.status ORDER BY ir.status');
 	$newreqs = array();
 	while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 		$newreqs[$row[0]] = $row[1];

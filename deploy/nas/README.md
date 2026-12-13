@@ -21,3 +21,11 @@ Create a dedicated confidential client in the LeftHandDev Rauthy admin console. 
 Apply the database migration, then set `IMATHAS_LHD_CLIENT_ID` and `IMATHAS_LHD_CLIENT_SECRET` in the private Compose environment file and recreate the app container. The sign-in option appears when both values are configured.
 
 The LeftHandDev redirect takes users to MyOpenSTEM. On the first sign-in, MyOpenSTEM creates a student record using the display name from LeftHandDev. Users who already have a MyOpenSTEM account can choose **Link an existing MyOpenSTEM account** on the sign-in page and confirm with their current password and any configured two-factor code. The connection uses the LeftHandDev account identifier. Accounts with a local password can disconnect the link from Change User Info.
+
+## Educator requests
+
+Share `/newinstructor.php` with educators. Each submission creates a pending account. An approved applicant receives Course Creator access and a MyOpenSTEM message with the decision.
+
+Grant the reviewer **Approve instructor account requests** and set `IMATHAS_INSTRUCTOR_REVIEWER_ID` to their MyOpenSTEM user ID. The dashboard's **Educator requests** link opens the approval queue. New applications also appear in the reviewer's MyOpenSTEM inbox.
+
+The worker in `deploy/nas/educator-mail` uses Cloudflare Email Sending for new-request alerts from `noreply@oerbookshelf.app`. Set its `REQUEST_MAIL_TOKEN` secret and set `IMATHAS_INSTRUCTOR_MAIL_URL` and the matching `IMATHAS_INSTRUCTOR_MAIL_TOKEN` in the private NAS environment file. The worker accepts a request ID and sends to the configured owner mailbox. The application saves the request and inbox notification before attempting email delivery.

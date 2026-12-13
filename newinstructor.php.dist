@@ -3,6 +3,8 @@
 	$init_session_start = true;
 	require("init_without_validate.php");
 	require_once(__DIR__.'/includes/newusercommon.php');
+    require_once __DIR__ . '/includes/instructorrequests.php';
+    $reviewerId = (int) ($CFG['GEN']['instructor_request_reviewer_id'] ?? 0);
 	$pagetitle = "New instructor account request";
 	$placeinhead = "<link rel=\"stylesheet\" href=\"$imasroot/infopages.css\" type=\"text/css\">\n";
 	$placeinhead .= '<script type="text/javascript" src="'.$imasroot.'/javascript/jquery.validate.min.js"></script>';
@@ -32,68 +34,96 @@
 				$homelayout = '|0,1,2||0,1';
 			}
 
-			require_once("./includes/password.php");
-			$pwhash = password_hash($_POST['pw1'], PASSWORD_DEFAULT);
+            require_once './includes/password.php';
+            $originalErrorMode = $DBH->getAttribute(PDO::ATTR_ERRMODE);
+            $DBH->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+            $created = false;
+            try {
+                $DBH->beginTransaction();
+                $pwhash = password_hash($_POST['pw1'], PASSWORD_DEFAULT);
+                $stm = $DBH->prepare(
+                    'INSERT INTO imas_users (SID, password, rights, FirstName, LastName, email, homelayout)
+                     VALUES (?, ?, 12, ?, ?, ?, ?)'
+                );
+                $stm->execute([$_POST['SID'], $pwhash, $_POST['firstname'], $_POST['lastname'], $_POST['email'], $homelayout]);
+                $newuserid = (int) $DBH->lastInsertId();
 
-			$query = "INSERT INTO imas_users (SID, password, rights, FirstName, LastName, email, homelayout) ";
-			$query .= "VALUES (:SID, :password, :rights, :FirstName, :LastName, :email, :homelayout);";
-			$stm = $DBH->prepare($query);
-			$stm->execute(array(':SID'=>$_POST['SID'], ':password'=>$pwhash, ':rights'=>12, ':FirstName'=>$_POST['firstname'], ':LastName'=>$_POST['lastname'], ':email'=>$_POST['email'], ':homelayout'=>$homelayout));
-			$newuserid = $DBH->lastInsertId();
-			if (!empty($CFG['allow_google_login'])) {
-				require_once(__DIR__.'/includes/googleoauth.php');
-				$pendingGoogle = !empty($_POST['fromGoogle']) ? GoogleOAuthManager::getPendingProfileForToken($_POST['fromGoogle']) : null;
-				if ($pendingGoogle !== null) {
-					$googleMgr = new GoogleOAuthManager($CFG['GOOGLE']['client_id'] ?? '', $CFG['GOOGLE']['client_secret'] ?? '', $GLOBALS['basesiteurl'] . '/googlecallback.php');
-					try {
-						$googleMgr->linkUser($newuserid, $pendingGoogle['sub'], $pendingGoogle['email']);
-					} catch (Exception $e) {
-						// account creation should still succeed even if the Google link fails
-					}
-					unset($_SESSION['google_pending_profile']);
-				}
-			}
-			if (isset($CFG['GEN']['enrollonnewinstructor'])) {
-				$valbits = array();
-				foreach ($CFG['GEN']['enrollonnewinstructor'] as $ncid) {
-				  $ncid = intval($ncid);
-					$valbits[] = "($newuserid,$ncid)";
-				}
-				//DB $query = "INSERT INTO imas_students (userid,courseid) VALUES ".implode(',',$valbits);
-				//DB mysql_query($query) or die("Query failed : " . mysql_error());
+                if (!empty($CFG['allow_google_login']) && !empty($_POST['fromGoogle'])) {
+                    require_once __DIR__ . '/includes/googleoauth.php';
+                    $pendingGoogle = GoogleOAuthManager::getPendingProfileForToken($_POST['fromGoogle']);
+                    if ($pendingGoogle !== null) {
+                        $googleMgr = new GoogleOAuthManager(
+                            $CFG['GOOGLE']['client_id'] ?? '', $CFG['GOOGLE']['client_secret'] ?? '',
+                            $GLOBALS['basesiteurl'] . '/googlecallback.php'
+                        );
+                        try {
+                            $googleMgr->linkUser($newuserid, $pendingGoogle['sub'], $pendingGoogle['email']);
+                        } catch (Exception $error) {
+                            // Keep a pending instructor account when the external identity is already linked.
+                        }
+                        unset($_SESSION['google_pending_profile']);
+                    }
+                }
 
-				$stm = $DBH->query("INSERT INTO imas_students (userid,courseid) VALUES ".implode(',',$valbits)); //known INTs - safe
-			}
-			$subject = "New Instructor Account Request";
-			$message = "Name: {$_POST['firstname']} {$_POST['lastname']} <br/>\n";
-			$message .= "Email: {$_POST['email']} <br/>\n";
-			$message .= "School: {$_POST['school']} <br/>\n";
-			$message .= "Phone: {$_POST['phone']} <br/>\n";
-			$message .= "Username: {$_POST['SID']} <br/>\n";
-			
-			require_once("./includes/email.php");
-			
-			send_email($sendfrom, $sendfrom, $subject, $message, array(), array(), 10); 
+                if (!empty($CFG['GEN']['enrollonnewinstructor'])) {
+                    $enroll = $DBH->prepare('INSERT INTO imas_students (userid, courseid) VALUES (?, ?)');
+                    foreach ($CFG['GEN']['enrollonnewinstructor'] as $courseId) {
+                        $enroll->execute([$newuserid, (int) $courseId]);
+                    }
+                }
+                $now = time();
+                $reqdata = ['reqmade' => $now, 'school' => $_POST['school'], 'phone' => $_POST['phone']];
+                $stm = $DBH->prepare('INSERT INTO imas_instr_acct_reqs (userid,status,reqdate,reqdata) VALUES (?,0,?,?)');
+                $stm->execute([$newuserid, $now, json_encode($reqdata)]);
+                $stm = $DBH->prepare('INSERT INTO imas_log (time, log) VALUES (?, ?)');
+                $stm->execute([$now, 'New Instructor Request: ' . $newuserid]);
 
-			$now = time();
-			//DB $query = "INSERT INTO imas_log (time, log) VALUES ($now, 'New Instructor Request: $newuserid:: School: {$_POST['school']} <br/> Phone: {$_POST['phone']} <br/>')";
-			//DB mysql_query($query) or die("Query failed : " . mysql_error());
-			$stm = $DBH->prepare("INSERT INTO imas_log (time, log) VALUES (:now, :log)");
-			$stm->execute(array(':now'=>$now, ':log'=>"New Instructor Request: $newuserid:: School: {$_POST['school']} <br/> Phone: {$_POST['phone']} <br/>"));
+                if ($reviewerId > 0) {
+                    $reviewer = $DBH->prepare('SELECT id FROM imas_users WHERE id=? AND rights>=20 AND (rights=100 OR (specialrights&64)=64)');
+                    $reviewer->execute([$reviewerId]);
+                    if ($reviewer->fetchColumn() !== false) {
+                        $reviewLink = Sanitize::encodeStringForDisplay($GLOBALS['basesiteurl'] . '/admin/approvepending2.php?from=home');
+                        sendInstructorRequestMessage(
+                            $reviewerId,
+                            _('New educator account request'),
+                            '<p>' . _('An educator account request is waiting for your review.') . '</p><p><a href="' .
+                                $reviewLink . '">' . _('Review educator requests') . '</a></p>'
+                        );
+                    }
+                }
+                $DBH->commit();
+                $created = true;
+            } catch (Throwable $error) {
+                if ($DBH->inTransaction()) {
+                    $DBH->rollBack();
+                }
+                error_log('Unable to create a pending MyOpenSTEM instructor request');
+                echo '<p class="noticetext">' . _('Your educator request could not be saved. Please try again.') . '</p>';
+            } finally {
+                $DBH->setAttribute(PDO::ATTR_ERRMODE, $originalErrorMode);
+            }
 
-			$reqdata = array('reqmade'=>$now, 'school'=>$_POST['school'], 'phone'=>$_POST['phone']);
-			$stm = $DBH->prepare("INSERT INTO imas_instr_acct_reqs (userid,status,reqdate,reqdata) VALUES (?,0,?,?)");
-			$stm->execute(array($newuserid, $now, json_encode($reqdata)));
-
-			$message = "<p>Your new account request has been sent.</p>  ";
-			$message .= "<p>This request is processed by hand, so please be patient.</p>";
-			
-			send_email($_POST['email'], $sendfrom, $subject, $message, array(), array(), 10); 
-
-			echo $message;
-			require("footer.php");
-			exit;
-
+            if ($created) {
+                if ($reviewerId > 0) {
+                    emailInstructorRequestReviewer($newuserid);
+                    echo '<p>' . _('Your educator request is pending review. Sign in and check Messages for a decision.') . '</p>';
+                } else {
+                    require_once './includes/email.php';
+                    $subject = _('New Instructor Account Request');
+                    $message = '';
+                    foreach (['firstname' => 'First name', 'lastname' => 'Last name', 'email' => 'Email',
+                        'school' => 'School', 'phone' => 'Phone', 'SID' => 'Username'] as $field => $label
+                    ) {
+                        $message .= $label . ': ' . Sanitize::encodeStringForDisplay($_POST[$field]) . '<br>';
+                    }
+                    send_email($sendfrom, $sendfrom, $subject, $message);
+                    $message = '<p>' . _('Your educator request is pending review.') . '</p>';
+                    send_email($_POST['email'], $sendfrom, $subject, $message);
+                    echo $message;
+                }
+                require 'footer.php';
+                exit;
+            }
 		}
 	}
 	$googlePending = null;

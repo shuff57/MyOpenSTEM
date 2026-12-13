@@ -3,8 +3,13 @@
 require_once "../init.php";
 require_once '../includes/filehandler.php';
 require_once '../includes/chglog.php';
+require_once '../includes/instructorrequests.php';
 
-if ($myrights<100 && ($myspecialrights&64)!=64) {exit;}
+if ($myrights < 100 && ($myrights < 20 || ($myspecialrights & 64) !== 64)) {
+    http_response_code(403);
+    exit;
+}
+$notifyInApp = !empty($CFG['GEN']['instructor_request_reviewer_id']);
 
 //Look to see if a hook file is defined, and include if it is
 if (isset($CFG['hooks']['admin/approvepending'])) {
@@ -17,164 +22,201 @@ $defGrouptype = isset($CFG['GEN']['defGroupType'])?$CFG['GEN']['defGroupType']:0
 if (!empty($_POST['newstatus'])) {
     $newStatus = Sanitize::onlyInt($_POST['newstatus']);
     $instId = Sanitize::onlyInt($_POST['userid'] ?? 0);
-	$stm = $DBH->prepare("SELECT status,reqdata FROM imas_instr_acct_reqs WHERE userid=?");
-    $stm->execute(array($instId));
-    $reqrow = $stm->fetch(PDO::FETCH_NUM);
-    if ($reqrow === false) {
-        echo "Invalid user";
+    if (!in_array($newStatus, [1, 2, 3, 4, 10, 11], true) ||
+        !is_string($_POST['reviewToken'] ?? null) || empty($_SESSION['instructor_review_token']) ||
+        !hash_equals($_SESSION['instructor_review_token'], $_POST['reviewToken'])
+    ) {
+        http_response_code(403);
+        echo _('Refresh the review page and try again.');
         exit;
     }
-    list($oldstatus, $reqdata) = $reqrow;
-	$reqdata = json_decode($reqdata, true);
 
-	if ($oldstatus > 9) {
-		// already approved or denied
-		echo "User already processed";
-		exit;
-	}
+    $emailNotice = null;
+    $DBH->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    try {
+        $DBH->beginTransaction();
+        $stm = $DBH->prepare(
+            'SELECT ir.status, ir.reqdata FROM imas_instr_acct_reqs ir
+             JOIN imas_users iu ON iu.id=ir.userid
+             WHERE ir.userid=? AND ir.status<10 AND iu.rights=12 FOR UPDATE'
+        );
+        $stm->execute([$instId]);
+        $reqrow = $stm->fetch(PDO::FETCH_NUM);
+        if ($reqrow === false) {
+            $DBH->rollBack();
+            http_response_code(409);
+            echo _('This instructor request has already been processed.');
+            exit;
+        }
+        [$oldstatus, $reqdata] = $reqrow;
+        $reqdata = json_decode($reqdata, true);
+        if (!isset($reqdata['actions'])) {
+            $reqdata['actions'] = array();
+        }
+        $reqdata['actions'][] = array(
+            'by'=>$userid,
+            'on'=>time(),
+            'status'=>$newStatus);
 
-	if (!isset($reqdata['actions'])) {
-		$reqdata['actions'] = array();
-	}
-	$reqdata['actions'][] = array(
-		'by'=>$userid,
-		'on'=>time(),
-		'status'=>$newStatus);
+        $stm = $DBH->prepare("UPDATE imas_instr_acct_reqs SET status=?,reqdata=? WHERE userid=?");
+        $stm->execute(array($newStatus, json_encode($reqdata), $instId));
 
-	$stm = $DBH->prepare("UPDATE imas_instr_acct_reqs SET status=?,reqdata=? WHERE userid=?");
-	$stm->execute(array($newStatus, json_encode($reqdata), $instId));
-
-	if ($newStatus==4) { // request more info
-		$stm = $DBH->prepare("SELECT FirstName,LastName,SID,email FROM imas_users WHERE id=:id");
-		$stm->execute(array(':id'=>$instId));
-		$row = $stm->fetch(PDO::FETCH_ASSOC);
-
-		//call hook, if defined
-		if (function_exists('getMoreInfoMessage')) {
-			$message = getMoreInfoMessage($row['FirstName'], $row['LastName'], $row['SID'], null);
-		} else {
-			$message = '<style type="text/css">p {margin:0 0 1em 0} </style><p>Hi '.Sanitize::encodeStringForDisplay($row['FirstName']).'</p>';
-			$message .= '<p>You recently requested an instructor account on '.$installname.' with the username <b>'.Sanitize::encodeStringForDisplay($row['SID']).'</b>. ';
-			$message .= 'Unfortunately, the information you provided was not sufficient for us to verify your instructor status. ';
-			$message .= 'If you believe you should have an instructor account, ';
-			$message .= 'you are welcome to reply to this email with additional verification information.</p>';
-		}
-
-		require_once "../includes/email.php";
-		send_email(Sanitize::emailAddress($row['email']), !empty($accountapproval)?$accountapproval:$sendfrom,
-			$installname._(' Account Status'), $message,
-			!empty($CFG['email']['new_acct_replyto'])?$CFG['email']['new_acct_replyto']:array(),
-			!empty($CFG['email']['new_acct_bcclist'])?$CFG['email']['new_acct_bcclist']:array(), 10);
-
-	} else if ($newStatus==10) { //deny
-		$stm = $DBH->prepare("UPDATE imas_users SET rights=10 WHERE id=:id");
-		$stm->execute(array(':id'=>$instId));
-		addAccountChangeLog($instId, ['newrights'=>10, 'by'=>$userid, 'via'=>'approvepending']);
-		if (isset($CFG['GEN']['enrollonnewinstructor'])) {
-			require_once "../includes/unenroll.php";
-			foreach ($CFG['GEN']['enrollonnewinstructor'] as $rcid) {
-				unenrollstu($rcid, array(intval($instId)));
-			}
-		}
-        if ($oldstatus != 4) {
+        if ($newStatus==4) { // request more info
             $stm = $DBH->prepare("SELECT FirstName,LastName,SID,email FROM imas_users WHERE id=:id");
             $stm->execute(array(':id'=>$instId));
             $row = $stm->fetch(PDO::FETCH_ASSOC);
 
             //call hook, if defined
-            if (function_exists('getDenyMessage')) {
-                $message = getDenyMessage($row['FirstName'], $row['LastName'], $row['SID'], null);
+            if (function_exists('getMoreInfoMessage')) {
+                $message = getMoreInfoMessage($row['FirstName'], $row['LastName'], $row['SID'], null);
             } else {
                 $message = '<style type="text/css">p {margin:0 0 1em 0} </style><p>Hi '.Sanitize::encodeStringForDisplay($row['FirstName']).'</p>';
                 $message .= '<p>You recently requested an instructor account on '.$installname.' with the username <b>'.Sanitize::encodeStringForDisplay($row['SID']).'</b>. ';
-                $message .= 'Unfortunately, the information you provided was not sufficient for us to verify your instructor status, ';
-                $message .= 'so your account has been converted to a student account. If you believe you should have an instructor account, ';
+                $message .= 'Unfortunately, the information you provided was not sufficient for us to verify your instructor status. ';
+                $message .= 'If you believe you should have an instructor account, ';
                 $message .= 'you are welcome to reply to this email with additional verification information.</p>';
             }
 
-            //call hook, if defined
-            if (function_exists('getDenyBcc')) {
-                $CFG['email']['new_acct_bcclist'] = getDenyBcc();
-            }
+            $emailNotice = [Sanitize::emailAddress($row['email']), $installname._(' Account Status'), $message];
 
-            require_once "../includes/email.php";
-            send_email(Sanitize::emailAddress($row['email']), !empty($accountapproval)?$accountapproval:$sendfrom,
-                $installname._(' Account Status'), $message,
-                !empty($CFG['email']['new_acct_replyto'])?$CFG['email']['new_acct_replyto']:array(),
-                !empty($CFG['email']['new_acct_bcclist'])?$CFG['email']['new_acct_bcclist']:array(), 10);
-        }
-	} else if ($newStatus==11) { //approve
-		if ($_POST['group']>-1) {
-			$group = Sanitize::onlyInt($_POST['group']);
-		} else if (trim($_POST['newgroup'])!='') {
-			$newGroupName = Sanitize::stripHtmlTags(trim($_POST['newgroup']));
-			$stm = $DBH->prepare("SELECT id FROM imas_groups WHERE name REGEXP ?");
-			$stm->execute(array('^[[:space:]]*'.str_replace('.','[.]',preg_replace('/\s+/', '[[:space:]]+', $newGroupName)).'[[:space:]]*$'));
-			$group = $stm->fetchColumn(0);
-			if ($group === false) {
-				$stm = $DBH->prepare("INSERT INTO imas_groups (name,grouptype) VALUES (:name,:grouptype)");
-				$stm->execute(array(':name'=>$newGroupName, ':grouptype'=>$defGrouptype));
-				$group = $DBH->lastInsertId();
-			}
-		} else {
-			$group = 0;
-        }
-        
-        if ($group > 0 && !empty($reqdata['ipeds']) && strpos($reqdata['ipeds'],'-')!==false) {
-            list($ipedtype, $ipedid) = explode('-', $reqdata['ipeds']);
-            $stm = $DBH->prepare("INSERT IGNORE INTO imas_ipeds_group (type,ipedsid,groupid) VALUES (?,?,?)");
-            $stm->execute(array($ipedtype, $ipedid, $group));
-        }
-
-		$stm = $DBH->prepare("UPDATE imas_users SET rights=40,groupid=:groupid WHERE id=:id");
-		$stm->execute(array(':groupid'=>$group, ':id'=>$instId));
-		addAccountChangeLog($instId, ['newrights'=>40, 'newgroupid'=>$group, 'by'=>$userid, 'via'=>'approvepending']);
-
-		$stm = $DBH->prepare("SELECT FirstName,LastName,SID,email FROM imas_users WHERE id=:id");
-		$stm->execute(array(':id'=>$instId));
-        $row = $stm->fetch(PDO::FETCH_ASSOC);
-        
-        // enroll in courses, if not already
-        if (isset($CFG['GEN']['enrollonnewinstructor']) || isset($CFG['GEN']['enrolloninstructorapproval'])) {
-            $allInstrEnroll = array_unique(array_merge($CFG['GEN']['enrollonnewinstructor'] ?? [], $CFG['GEN']['enrolloninstructorapproval'] ?? [])); 
-            $stm = $DBH->prepare("SELECT courseid FROM imas_students WHERE userid=?");
-            $stm->execute([$instId]);
-            $existingEnroll = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
-            $toEnroll = array_diff($allInstrEnroll, $existingEnroll);
-            if (count($toEnroll) > 0) {
-                $valbits = array();
-                $valvals = array();
-                foreach ($toEnroll as $ncid) {
-                    $valbits[] = "(?,?)";
-                    array_push($valvals, $instId, $ncid);
+        } else if ($newStatus==10) { //deny
+            $stm = $DBH->prepare("UPDATE imas_users SET rights=10 WHERE id=:id");
+            $stm->execute(array(':id'=>$instId));
+            addAccountChangeLog($instId, ['newrights'=>10, 'by'=>$userid, 'via'=>'approvepending']);
+            if (isset($CFG['GEN']['enrollonnewinstructor'])) {
+                require_once "../includes/unenroll.php";
+                foreach ($CFG['GEN']['enrollonnewinstructor'] as $rcid) {
+                    unenrollstu($rcid, array(intval($instId)));
                 }
-                $stm = $DBH->prepare("INSERT INTO imas_students (userid,courseid) VALUES ".implode(',',$valbits));
-                $stm->execute($valvals);
             }
+            if ($oldstatus != 4) {
+                $stm = $DBH->prepare("SELECT FirstName,LastName,SID,email FROM imas_users WHERE id=:id");
+                $stm->execute(array(':id'=>$instId));
+                $row = $stm->fetch(PDO::FETCH_ASSOC);
+
+                //call hook, if defined
+                if (function_exists('getDenyMessage')) {
+                    $message = getDenyMessage($row['FirstName'], $row['LastName'], $row['SID'], null);
+                } else {
+                    $message = '<style type="text/css">p {margin:0 0 1em 0} </style><p>Hi '.Sanitize::encodeStringForDisplay($row['FirstName']).'</p>';
+                    $message .= '<p>You recently requested an instructor account on '.$installname.' with the username <b>'.Sanitize::encodeStringForDisplay($row['SID']).'</b>. ';
+                    $message .= 'Unfortunately, the information you provided was not sufficient for us to verify your instructor status, ';
+                    $message .= 'so your account has been converted to a student account. If you believe you should have an instructor account, ';
+                    $message .= 'you are welcome to reply to this email with additional verification information.</p>';
+                }
+
+                //call hook, if defined
+                if (function_exists('getDenyBcc')) {
+                    $CFG['email']['new_acct_bcclist'] = getDenyBcc();
+                }
+
+                $emailNotice = [Sanitize::emailAddress($row['email']), $installname._(' Account Status'), $message];
+            }
+        } else if ($newStatus==11) { //approve
+            if ($_POST['group']>-1) {
+                $group = Sanitize::onlyInt($_POST['group']);
+            } else if (trim($_POST['newgroup'])!='') {
+                $newGroupName = Sanitize::stripHtmlTags(trim($_POST['newgroup']));
+                $stm = $DBH->prepare("SELECT id FROM imas_groups WHERE name REGEXP ?");
+                $stm->execute(array('^[[:space:]]*'.str_replace('.','[.]',preg_replace('/\s+/', '[[:space:]]+', $newGroupName)).'[[:space:]]*$'));
+                $group = $stm->fetchColumn(0);
+                if ($group === false) {
+                    $stm = $DBH->prepare("INSERT INTO imas_groups (name,grouptype) VALUES (:name,:grouptype)");
+                    $stm->execute(array(':name'=>$newGroupName, ':grouptype'=>$defGrouptype));
+                    $group = $DBH->lastInsertId();
+                }
+            } else {
+                $group = 0;
+            }
+
+            if ($group > 0 && !empty($reqdata['ipeds']) && strpos($reqdata['ipeds'],'-')!==false) {
+                list($ipedtype, $ipedid) = explode('-', $reqdata['ipeds']);
+                $stm = $DBH->prepare("INSERT IGNORE INTO imas_ipeds_group (type,ipedsid,groupid) VALUES (?,?,?)");
+                $stm->execute(array($ipedtype, $ipedid, $group));
+            }
+
+            $stm = $DBH->prepare("UPDATE imas_users SET rights=40,groupid=:groupid WHERE id=:id");
+            $stm->execute(array(':groupid'=>$group, ':id'=>$instId));
+            addAccountChangeLog($instId, ['newrights'=>40, 'newgroupid'=>$group, 'by'=>$userid, 'via'=>'approvepending']);
+
+            $stm = $DBH->prepare("SELECT FirstName,LastName,SID,email FROM imas_users WHERE id=:id");
+            $stm->execute(array(':id'=>$instId));
+            $row = $stm->fetch(PDO::FETCH_ASSOC);
+
+            // enroll in courses, if not already
+            if (isset($CFG['GEN']['enrollonnewinstructor']) || isset($CFG['GEN']['enrolloninstructorapproval'])) {
+                $allInstrEnroll = array_unique(array_merge($CFG['GEN']['enrollonnewinstructor'] ?? [], $CFG['GEN']['enrolloninstructorapproval'] ?? []));
+                $stm = $DBH->prepare("SELECT courseid FROM imas_students WHERE userid=?");
+                $stm->execute([$instId]);
+                $existingEnroll = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
+                $toEnroll = array_diff($allInstrEnroll, $existingEnroll);
+                if (count($toEnroll) > 0) {
+                    $valbits = array();
+                    $valvals = array();
+                    foreach ($toEnroll as $ncid) {
+                        $valbits[] = "(?,?)";
+                        array_push($valvals, $instId, $ncid);
+                    }
+                    $stm = $DBH->prepare("INSERT INTO imas_students (userid,courseid) VALUES ".implode(',',$valbits));
+                    $stm->execute($valvals);
+                }
+            }
+
+            //call hook, if defined
+            if (function_exists('getApproveMessage')) {
+                $message = getApproveMessage($row['FirstName'], $row['LastName'], $row['SID'], $group);
+            } else {
+                $message = '<style type="text/css">p {margin:0 0 1em 0} </style><p>Hi '.Sanitize::encodeStringForDisplay($row['FirstName']).'</p>';
+                $message .= '<p>'.sprintf(_('Welcome to %s.  Your account has been activated, and you\'re all set to log in as an instructor using the username %s and the password you provided.'),$installname,'<b>'.Sanitize::encodeStringForDisplay($row['SID']).'</b>').'</p>';
+            }
+
+            //call hook, if defined
+            if (function_exists('getApproveBcc')) {
+                $CFG['email']['new_acct_bcclist'] = getApproveBcc();
+            }
+
+            $emailNotice = [Sanitize::emailAddress($row['email']), $installname._(' Account Approval'), $message];
+
         }
+        if ($notifyInApp && in_array($newStatus, [4, 10, 11], true)) {
+            if ($newStatus === 4) {
+                $title = _('More information needed for your educator request');
+                $message = '<p>' . _('Please reply with your school or college and a staff directory link or school contact we can use to verify your educator role.') . '</p>';
+                $senderId = $userid;
+            } else if ($newStatus === 11) {
+                $title = _('Educator request approved');
+                $message = '<p>' . _('Your request was approved. You can now create courses in MyOpenSTEM.') . '</p>';
+                $senderId = 0;
+            } else {
+                $title = _('Educator request reviewed');
+                $message = '<p>' . _('Your educator request was declined. You can continue using MyOpenSTEM as a student.') . '</p>';
+                $senderId = 0;
+            }
+            sendInstructorRequestMessage($instId, $title, $message, $senderId);
+        }
+        $DBH->commit();
+    } catch (Throwable $error) {
+        if ($DBH->inTransaction()) {
+            $DBH->rollBack();
+        }
+        error_log('Unable to update a MyOpenSTEM educator request');
+        http_response_code(500);
+        echo _('The request could not be updated. Please try again.');
+        exit;
+    }
 
-		//call hook, if defined
-		if (function_exists('getApproveMessage')) {
-			$message = getApproveMessage($row['FirstName'], $row['LastName'], $row['SID'], $group);
-		} else {
-			$message = '<style type="text/css">p {margin:0 0 1em 0} </style><p>Hi '.Sanitize::encodeStringForDisplay($row['FirstName']).'</p>';
-			$message .= '<p>'.sprintf(_('Welcome to %s.  Your account has been activated, and you\'re all set to log in as an instructor using the username %s and the password you provided.'),$installname,'<b>'.Sanitize::encodeStringForDisplay($row['SID']).'</b>').'</p>';
-		}
-
-		//call hook, if defined
-		if (function_exists('getApproveBcc')) {
-			$CFG['email']['new_acct_bcclist'] = getApproveBcc();
-		}
-
-		require_once "../includes/email.php";
-		send_email(Sanitize::emailAddress($row['email']), !empty($accountapproval)?$accountapproval:$sendfrom,
-			$installname._(' Account Approval'), $message,
-			!empty($CFG['email']['new_acct_replyto'])?$CFG['email']['new_acct_replyto']:array(),
-			!empty($CFG['email']['new_acct_bcclist'])?$CFG['email']['new_acct_bcclist']:array(), 10);
-
-	}
-	echo "OK";
-	exit;
+    if (!$notifyInApp && $emailNotice !== null) {
+        require_once '../includes/email.php';
+        send_email(
+            $emailNotice[0], !empty($accountapproval) ? $accountapproval : $sendfrom, $emailNotice[1], $emailNotice[2],
+            $CFG['email']['new_acct_replyto'] ?? [], $CFG['email']['new_acct_bcclist'] ?? [], 10
+        );
+    }
+    echo 'OK';
+    exit;
+}
+if (empty($_SESSION['instructor_review_token'])) {
+    $_SESSION['instructor_review_token'] = bin2hex(random_bytes(32));
 }
 
 $countries = ['AF'=>'Afghanistan', 'AL'=>'Albania', 'DZ'=>'Algeria', 'AD'=>'Andorra', 'AO'=>'Angola', 'AI'=>'Anguilla', 'AQ'=>'Antarctica', 'AG'=>'Antigua and Barbuda', 'AR'=>'Argentina', 'AM'=>'Armenia', 'AW'=>'Aruba', 'AU'=>'Australia', 'AT'=>'Austria', 'AZ'=>'Azerbaijan', 'BS'=>'Bahamas (the)', 'BH'=>'Bahrain', 'BD'=>'Bangladesh', 'BB'=>'Barbados', 'BY'=>'Belarus', 'BE'=>'Belgium', 'BZ'=>'Belize', 'BJ'=>'Benin', 'BM'=>'Bermuda', 'BT'=>'Bhutan', 'BO'=>'Bolivia (Plurinational State of)', 'BQ'=>'Bonaire, Sint Eustatius and Saba', 'BA'=>'Bosnia and Herzegovina', 'BW'=>'Botswana', 'BV'=>'Bouvet Island', 'BR'=>'Brazil', 'IO'=>'British Indian Ocean Territory (the)', 'BN'=>'Brunei Darussalam', 'BG'=>'Bulgaria', 'BF'=>'Burkina Faso', 'BI'=>'Burundi', 'CV'=>'Cabo Verde', 'KH'=>'Cambodia', 'CM'=>'Cameroon', 'CA'=>'Canada', 'KY'=>'Cayman Islands (the)', 'CF'=>'Central African Republic (the)', 'TD'=>'Chad', 'CL'=>'Chile', 'CN'=>'China', 'CX'=>'Christmas Island', 'CC'=>'Cocos (Keeling) Islands (the)', 'CO'=>'Colombia', 'KM'=>'Comoros (the)', 'CD'=>'Congo (the Democratic Republic of the)', 'CG'=>'Congo (the)', 'CK'=>'Cook Islands (the)', 'CR'=>'Costa Rica', 'HR'=>'Croatia', 'CU'=>'Cuba', 'CW'=>'Curaçao', 'CY'=>'Cyprus', 'CZ'=>'Czechia', 'CI'=>'Côte d\'Ivoire', 'DK'=>'Denmark', 'DJ'=>'Djibouti', 'DM'=>'Dominica', 'DO'=>'Dominican Republic (the)', 'EC'=>'Ecuador', 'EG'=>'Egypt', 'SV'=>'El Salvador', 'GQ'=>'Equatorial Guinea', 'ER'=>'Eritrea', 'EE'=>'Estonia', 'SZ'=>'Eswatini', 'ET'=>'Ethiopia', 'FK'=>'Falkland Islands (the) [Malvinas]', 'FO'=>'Faroe Islands (the)', 'FJ'=>'Fiji', 'FI'=>'Finland', 'FR'=>'France', 'GF'=>'French Guiana', 'PF'=>'French Polynesia', 'TF'=>'French Southern Territories (the)', 'GA'=>'Gabon', 'GM'=>'Gambia (the)', 'GE'=>'Georgia', 'DE'=>'Germany', 'GH'=>'Ghana', 'GI'=>'Gibraltar', 'GR'=>'Greece', 'GL'=>'Greenland', 'GD'=>'Grenada', 'GP'=>'Guadeloupe', 'GT'=>'Guatemala', 'GG'=>'Guernsey', 'GN'=>'Guinea', 'GW'=>'Guinea-Bissau', 'GY'=>'Guyana', 'HT'=>'Haiti', 'HM'=>'Heard Island and McDonald Islands', 'VA'=>'Holy See (the)', 'HN'=>'Honduras', 'HK'=>'Hong Kong', 'HU'=>'Hungary', 'IS'=>'Iceland', 'IN'=>'India', 'ID'=>'Indonesia', 'IR'=>'Iran (Islamic Republic of)', 'IQ'=>'Iraq', 'IE'=>'Ireland', 'IM'=>'Isle of Man', 'IL'=>'Israel', 'IT'=>'Italy', 'JM'=>'Jamaica', 'JP'=>'Japan', 'JE'=>'Jersey', 'JO'=>'Jordan', 'KZ'=>'Kazakhstan', 'KE'=>'Kenya', 'KI'=>'Kiribati', 'KP'=>'Korea (the Democratic People\'s Republic of)', 'KR'=>'Korea (the Republic of)', 'KW'=>'Kuwait', 'KG'=>'Kyrgyzstan', 'LA'=>'Lao People\'s Democratic Republic (the)', 'LV'=>'Latvia', 'LB'=>'Lebanon', 'LS'=>'Lesotho', 'LR'=>'Liberia', 'LY'=>'Libya', 'LI'=>'Liechtenstein', 'LT'=>'Lithuania', 'LU'=>'Luxembourg', 'MO'=>'Macao', 'MG'=>'Madagascar', 'MW'=>'Malawi', 'MY'=>'Malaysia', 'MV'=>'Maldives', 'ML'=>'Mali', 'MT'=>'Malta', 'MQ'=>'Martinique', 'MR'=>'Mauritania', 'MU'=>'Mauritius', 'YT'=>'Mayotte', 'MX'=>'Mexico', 'MD'=>'Moldova (the Republic of)', 'MC'=>'Monaco', 'MN'=>'Mongolia', 'ME'=>'Montenegro', 'MS'=>'Montserrat', 'MA'=>'Morocco', 'MZ'=>'Mozambique', 'MM'=>'Myanmar', 'NA'=>'Namibia', 'NR'=>'Nauru', 'NP'=>'Nepal', 'NL'=>'Netherlands (the)', 'NC'=>'New Caledonia', 'NZ'=>'New Zealand', 'NI'=>'Nicaragua', 'NE'=>'Niger (the)', 'NG'=>'Nigeria', 'NU'=>'Niue', 'NF'=>'Norfolk Island', 'NO'=>'Norway', 'OM'=>'Oman', 'PK'=>'Pakistan', 'PS'=>'Palestine, State of', 'PA'=>'Panama', 'PG'=>'Papua New Guinea', 'PY'=>'Paraguay', 'PE'=>'Peru', 'PH'=>'Philippines (the)', 'PN'=>'Pitcairn', 'PL'=>'Poland', 'PT'=>'Portugal', 'QA'=>'Qatar', 'MK'=>'Republic of North Macedonia', 'RO'=>'Romania', 'RU'=>'Russian Federation (the)', 'RW'=>'Rwanda', 'RE'=>'Réunion', 'BL'=>'Saint Barthélemy', 'SH'=>'Saint Helena, Ascension and Tristan da Cunha', 'KN'=>'Saint Kitts and Nevis', 'LC'=>'Saint Lucia', 'MF'=>'Saint Martin (French part)', 'PM'=>'Saint Pierre and Miquelon', 'VC'=>'Saint Vincent and the Grenadines', 'WS'=>'Samoa', 'SM'=>'San Marino', 'ST'=>'Sao Tome and Principe', 'SA'=>'Saudi Arabia', 'SN'=>'Senegal', 'RS'=>'Serbia', 'SC'=>'Seychelles', 'SL'=>'Sierra Leone', 'SG'=>'Singapore', 'SX'=>'Sint Maarten (Dutch part)', 'SK'=>'Slovakia', 'SI'=>'Slovenia', 'SB'=>'Solomon Islands', 'SO'=>'Somalia', 'ZA'=>'South Africa', 'GS'=>'South Georgia and the South Sandwich Islands', 'SS'=>'South Sudan', 'ES'=>'Spain', 'LK'=>'Sri Lanka', 'SD'=>'Sudan (the)', 'SR'=>'Suriname', 'SJ'=>'Svalbard and Jan Mayen', 'SE'=>'Sweden', 'CH'=>'Switzerland', 'SY'=>'Syrian Arab Republic', 'TW'=>'Taiwan', 'TJ'=>'Tajikistan', 'TZ'=>'Tanzania, United Republic of', 'TH'=>'Thailand', 'TL'=>'Timor-Leste', 'TG'=>'Togo', 'TK'=>'Tokelau', 'TO'=>'Tonga', 'TT'=>'Trinidad and Tobago', 'TN'=>'Tunisia', 'TR'=>'Turkey', 'TM'=>'Turkmenistan', 'TC'=>'Turks and Caicos Islands (the)', 'TV'=>'Tuvalu', 'UG'=>'Uganda', 'UA'=>'Ukraine', 'AE'=>'United Arab Emirates (the)', 'GB'=>'United Kingdom of Great Britain and Northern Ireland (the)', 'UM'=>'United States Minor Outlying Islands (the)', 'UY'=>'Uruguay', 'UZ'=>'Uzbekistan', 'VU'=>'Vanuatu', 'VE'=>'Venezuela (Bolivarian Republic of)', 'VN'=>'Viet Nam', 'VG'=>'Virgin Islands (British)', 'WF'=>'Wallis and Futuna', 'EH'=>'Western Sahara', 'YE'=>'Yemen', 'ZM'=>'Zambia', 'ZW'=>'Zimbabwe', 'AX'=>'Åland Islands', 'us'=>'USA'];
@@ -184,7 +226,7 @@ function getReqData() {
 
 	$query = 'SELECT ir.status,ir.reqdata,ir.reqdate,iu.id,iu.email,iu.LastName,iu.FirstName,iu.SID ';
 	$query .= 'FROM imas_instr_acct_reqs AS ir JOIN imas_users AS iu ';
-	$query .= 'ON ir.userid=iu.id WHERE ir.status<10 ORDER BY ir.status,ir.reqdate';
+	$query .= 'ON ir.userid=iu.id WHERE ir.status<10 AND iu.rights=12 ORDER BY ir.status,ir.reqdate';
 	$stm = $DBH->query($query);
 
 	$out = array();
@@ -327,7 +369,7 @@ echo '<div class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
 
 <div id="app" v-cloak>
   <div style="float:right" class="noticetext">{{statusMsg}}</div>
-  <div v-if="toApprove.length==0">No requests to process</div>
+  <div v-if="Object.values(toApprove).every(users => users.length === 0)">No requests to process</div>
   <div v-for="(users,status) in toApprove">
     <div v-if="users.length>0">
         <h3>{{ statusTitle[status] }}</h3>
@@ -372,11 +414,15 @@ echo '<div class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
                 <li>
                     <button @click="chgStatus(status, userindex, 11)">Approve Request</button>
                     <button @click="chgStatus(status, userindex, 10)">Deny Request</button>
-                                <span v-if="status!=4">
+                    <span v-if="status!=4">
                         <button @click="chgStatus(status, userindex, 4)">Request More Info</button>
                     </span>
                     <br/>
-                    With an Approve, Deny, or Request More Info, an email is automatically sent to the requester.
+                    <?php if ($notifyInApp) { ?>
+                        The requester receives your decision in MyOpenSTEM Messages.
+                    <?php } else { ?>
+                        With an Approve, Deny, or Request More Info, an email is automatically sent to the requester.
+                    <?php } ?>
                 </li>
             </ul>
         </li>
@@ -393,7 +439,7 @@ createApp({
         return {
             groups: null,
             grpsearch: '',
-            toApprove: <?php echo json_encode(getReqData(), JSON_HEX_TAG|JSON_INVALID_UTF8_IGNORE); ?>,
+            toApprove: <?php echo json_encode((object) getReqData(), JSON_HEX_TAG|JSON_INVALID_UTF8_IGNORE); ?>,
             fieldTitles: <?php echo json_encode($reqFields, JSON_HEX_TAG|JSON_INVALID_UTF8_IGNORE);?>,
             activeUser: -1,
             activeUserStatus: -1,
@@ -464,7 +510,8 @@ createApp({
 					"userid": this.toApprove[status][userindex].id,
 					"group": this.group,
 					"newgroup": this.newgroup,
-					"newstatus": newstatus
+					"newstatus": newstatus,
+                    "reviewToken": <?php echo json_encode($_SESSION['instructor_review_token']); ?>
 				}
 			}).done(function(msg) {
 			  if (msg=="OK") {
@@ -485,7 +532,7 @@ createApp({
 			    self.statusMsg = msg;
 			  }
 			}).fail(function(msg) {
-			  self.statusMsg = msg;
+			  self.statusMsg = msg.responseText || _("The request could not be updated.");
 			});
 		},
 		clone: function(obj) {
