@@ -1,4 +1,7 @@
-<?php if (!isset($imasroot)) {exit;} ?>
+<?php
+if (!isset($imasroot)) {exit;}
+require_once __DIR__ . '/../includes/branding.php';
+?>
 <!DOCTYPE html>
 <?php if (isset($CFG['locale'])) {
 	echo '<html lang="'.$CFG['locale'].'">';
@@ -95,11 +98,7 @@ if (!empty($isdiag)) {
 } else {
 	echo "<link rel=\"stylesheet\" type=\"text/css\" href=\"$staticroot/assessment/print.css\" media=\"print\"/>\n";
 }
-if (isset($CFG['GEN']['favicon'])) {
-	echo '<link rel="shortcut icon" href="'.$CFG['GEN']['favicon'].'" />';
-} else {
-	echo '<link rel="shortcut icon" href="/favicon.ico" />';
-}
+echo siteFaviconLinks($installname, $imasroot, $CFG['GEN'] ?? []);
 if (!empty($CFG['use_csrfp']) && class_exists('csrfProtector')) {
 	echo csrfProtector::output_header_code();
 }

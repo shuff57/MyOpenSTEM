@@ -3,12 +3,14 @@
 	$init_skip_csrfp = true;
 	require_once "init_without_validate.php";
 	if (!isset($_GET['bare'])) {
+		require_once __DIR__ . '/includes/branding.php';
 ?>
 <!doctype html>
 <html lang="en">
 <head>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?php echo $installname;?> Help</title>
+<?= siteFaviconLinks($installname, $imasroot, $CFG['GEN'] ?? []) ?>
 <link rel="stylesheet" href="<?php echo $staticroot;?>/assessment/libs/help.css?v=112426" type="text/css" />
 <link rel="stylesheet" href="<?php echo $staticroot;?>/iconfonts/style.css?v=081316" type="text/css" />
 <link rel="stylesheet" href="<?php echo $staticroot;?>/tinymce4/skins/lightgray/skin.min.css?v=061416" type="text/css" />

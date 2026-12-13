@@ -1,4 +1,7 @@
-<?php if (!isset($imasroot)) {exit;} ?>
+<?php
+if (!isset($imasroot)) {exit;}
+require_once __DIR__ . '/includes/branding.php';
+?>
 <!DOCTYPE html>
 <?php if (isset($CFG['locale'])) {
 	echo '<html lang="'.$CFG['locale'].'">';
@@ -62,14 +65,7 @@ if ($stemEnrollment) {
     echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-enrollment.css?v=121326">';
 }
 
-if (isset($CFG['GEN']['favicon'])) {
-	echo '<link rel="icon" sizes="32x32" href="'.$CFG['GEN']['favicon'].'">';
-} else {
-	echo '<link rel="icon" sizes="32x32" href="/favicon.ico">';
-}
-if (isset($CFG['GEN']['svgfavicon'])) {
-	echo '<link rel="icon" sizes="any" type="image/svg+xml" href="'.$CFG['GEN']['svgfavicon'].'">';
-}
+echo siteFaviconLinks($installname, $imasroot, $CFG['GEN'] ?? []);
 if (isset($CFG['GEN']['96icon'])) {
 	echo '<link rel="icon" sizes="96x96" href="'.$CFG['GEN']['96icon'].'">';
 } 
@@ -361,11 +357,15 @@ require_once "$curdir/filter/filter.php";
 //CUSTOMIZE:  put a small (max 120px wide) logo on upper right of course pages
 
 if (!isset($nologo) && !empty($smallheaderlogo)) {
+	$headerLogo = $smallheaderlogo;
+	if ($smallheaderlogo === $installname) {
+		$headerLogo = myOpenStemLogo($installname, $imasroot, 120, $coursetheme ?? '') ?? $smallheaderlogo;
+	}
 	echo '<div id="headerlogo" class="hideinmobile" ';
 	if (isset($myrights) && $myrights>10 && !$ispublic && !isset($_SESSION['ltiitemtype'])) {
 		echo 'onclick="GB_show(\''._('My Classes').'\',\''.$imasroot.'/gethomemenu.php\',800,\'auto\',true);"';
 	}
-	echo '>'.$smallheaderlogo.'</div>';
+	echo '>'.$headerLogo.'</div>';
 }
 
 

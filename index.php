@@ -415,9 +415,16 @@ if (!isset($CFG['GEN']['homelinkbox'])) {
 	echo '</div>';
 }
 
-echo '<div class="pagetitle" id="headerhome" role="banner"><h1>';
+echo '<div class="pagetitle" id="headerhome" role="banner">';
+$homeLogo = isset($CFG['GEN']['hometitle']) ? null : myOpenStemLogo($installname, $imasroot, 260, $coursetheme ?? '');
+if ($homeLogo !== null) {
+	echo $homeLogo;
+}
+echo '<h1>';
 if (isset($CFG['GEN']['hometitle'])) {
 	echo $CFG['GEN']['hometitle'];
+} else if ($homeLogo !== null) {
+	printf(_('Welcome, %s'), '<span class="pii-full-name">' . Sanitize::encodeStringForDisplay($userfullname) . '</span>');
 } else {
 	echo _('Welcome to'), " $installname, ";
     printf('<span class="pii-full-name">%s</span>', Sanitize::encodeStringForDisplay($userfullname));

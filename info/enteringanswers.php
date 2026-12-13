@@ -2,10 +2,12 @@
 <?php
 	$dbsetup = true; //prevents connection to database
 	require_once "../init_without_validate.php";
+	require_once __DIR__ . '/../includes/branding.php';
 ?>
 <html lang="en">
 <head>
 <title><?php echo $installname; ?></title>
+<?= siteFaviconLinks($installname, $imasroot, $CFG['GEN'] ?? []) ?>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="<?php echo $staticroot;?>/myopenstem-theme.css?v=121226b">
 <link rel="stylesheet" href="<?php echo $staticroot;?>/infopages.css?v=121326" type="text/css">

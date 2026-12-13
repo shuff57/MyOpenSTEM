@@ -1,6 +1,8 @@
+<?php require_once __DIR__ . '/includes/branding.php'; ?>
 <header class="stem-info-header">
     <nav class="stem-info-nav" aria-label="<?= _('Site navigation') ?>">
-        <a class="stem-info-brand" href="<?= $imasroot ?>/index.php"><?= Sanitize::encodeStringForDisplay($installname) ?></a>
+        <a class="stem-info-brand" href="<?= $imasroot ?>/index.php"><?= myOpenStemLogo($installname, $imasroot, 168, $coursetheme ?? '')
+            ?? Sanitize::encodeStringForDisplay($installname) ?></a>
         <a href="<?= $imasroot ?>/diag/index.php"><?= _('Diagnostics') ?></a>
     </nav>
     <h1><?= Sanitize::encodeStringForDisplay($pagetitle) ?></h1>
