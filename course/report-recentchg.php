@@ -113,7 +113,8 @@ echo '<p><button type=submit>'._('Update').'</button></p>';
 if ($stm->rowCount()==0) {
     echo '<p>'._('Nothing has been submitted in the specified time interval').'</p>';
 } else {
-    echo '<table class=gb id=maintable><thead><tr>';
+    echo '<div class="report-scroll" role="region" tabindex="0" aria-label="'._('Recent submissions').'">';
+	echo '<table class=gb id=maintable><thead><tr>';
     echo '<th>'._('Assessment').'</th>';
     echo '<th>'._('Student').'</th>';
     echo '<th>'._('Score').'</th>';
@@ -161,7 +162,7 @@ if ($stm->rowCount()==0) {
         echo '</td>';
         echo '</tr>';
     }
-    echo '</tbody></table>';
+    echo '</tbody></table></div>';
     echo '<p>&nbsp;</p><p>'._('Note: For quiz-style assessments, an IP marker here indicates either an in-progress or unsubmitted attempt.').'</p>';
     echo "<script>initSortTable('maintable',['S','S','P','N','D','S'],false);</script>\n";
 }

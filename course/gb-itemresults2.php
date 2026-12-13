@@ -189,13 +189,13 @@ foreach ($itemarr as $k=>$q) {
 	$a2->setState($state);
     $res = $a2->displayQuestion($k, ['showhints'=>false, 'includeans'=>true, 'showallparts'=>true]);
 
-	echo '<div style="border:1px solid #000;padding:10px;margin-bottom:10px;clear:left;">';
+	echo '<div class="report-question" style="border:1px solid #000;padding:10px;margin-bottom:10px;clear:left;">';
 	echo '<p><span style="float:right">(Question ID '.Sanitize::onlyInt($qsids[$q]).')</span><b>'.Sanitize::encodeStringForDisplay($qsdata[$qsids[$q]]['description']).'</b></p>';
-	echo '<div class="flexrow" style="gap: 10px">';
+	echo '<div class="flexrow report-question-layout" style="gap: 10px">';
 	echo '<div>';
 	showresults2($q, $qsdata[$qsids[$q]]['qtype'], $k, $res);
 	echo '</div>';
-	echo '<div style="flex:1; max-width:700px; margin:0;">';
+	echo '<div class="report-question-preview" style="flex:1; max-width:700px; margin:0;">';
     echo $res['html'];
 	echo '</div>';
 	echo '</div>';
@@ -274,6 +274,7 @@ function disp($q,$qtype,$part=-1,$answer='',$questions=array()) {
 		$restot = 1;
 	}
 	if ($part>-1) {echo "Part ".($part+1);}
+	echo '<div class="report-scroll" role="region" tabindex="0" aria-label="'.Sanitize::encodeStringForDisplay(_('Answer counts')).'">';
 	echo '<table class="gridded">';
 	echo '<thead>';
 	echo '<tr><td>Answer</td><td>Count of students</td></tr>';
@@ -312,7 +313,7 @@ function disp($q,$qtype,$part=-1,$answer='',$questions=array()) {
 		}
 
 	}
-	echo '</tbody></table>';
+	echo '</tbody></table></div>';
 }
 
 

@@ -41,6 +41,21 @@ if (isset($coursetheme)) {
 		$coursetheme = str_replace(array('_fw1000','_fw'),'',$coursetheme);
 	}
 } 
+$stemReporting = !in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true) &&
+    in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), [
+        'gradebook.php', 'gbsettings.php', 'gbcomments.php', 'gbviewassess.php',
+        'gb-itemanalysis.php', 'gb-itemanalysis2.php', 'gb-itemanalysisdetail.php',
+        'gb-itemanalysisdetail2.php', 'gb-itemresults2.php',
+        'isolateassessgrade.php', 'isolateassessbygroup.php', 'coursereports.php',
+        'outcomereport.php', 'logingrid.php', 'report-weeklylab.php',
+        'report-commonstu.php', 'report-engagement.php', 'report-recentchg.php',
+        'report-brokenq.php', 'report-withdrawnq.php', 'report-a11y.php',
+        'report-missingwork.php', 'report-ungraded.php',
+    ], true);
+if ($stemReporting) {
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/course/stem-reporting.css?v=121326">';
+}
+
 if (isset($CFG['GEN']['favicon'])) {
 	echo '<link rel="icon" sizes="32x32" href="'.$CFG['GEN']['favicon'].'">';
 } else {
@@ -235,6 +250,7 @@ if (isset($_SESSION['ltiitemtype'])) {
 }
 echo "</head>\n";
 $stemCourseClass = !empty($cid) && is_numeric($cid) && ($coursetheme ?? '') === 'modern.css' ? ' stem-course-shell' : '';
+$stemCourseClass .= $stemReporting ? ' stem-reporting' : '';
 if ($isfw!==false) {
 	if (!empty($flexwidth) || !empty($usefullwidth)) {
 		echo "<body data-fw=\"fw$isfw\" class=\"notfw$stemCourseClass\">\n";

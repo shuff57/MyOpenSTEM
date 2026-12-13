@@ -1,0 +1,260 @@
+/* Course gradebook and reports use the same paper theme as the authoring and assessment screens. */
+body.stem-reporting {
+    color: var(--stem-ink);
+    background: var(--stem-paper);
+    font-family: var(--stem-font);
+    line-height: 1.5;
+}
+
+.stem-reporting .midwrapper {
+    min-width: 0;
+}
+
+.stem-reporting .pagetitle {
+    margin: 0 0 1rem;
+    padding: .75rem 0;
+    border: 0;
+    background: none;
+    color: var(--stem-ink);
+}
+
+.stem-reporting .pagetitle h1,
+.stem-reporting .gbmainview h1 {
+    margin: 0;
+    font-size: clamp(1.6rem, 3.5vw, 2.15rem);
+    font-weight: 600;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.stem-reporting .pagetitle::after,
+.stem-reporting .gbmainview h1::after {
+    display: block;
+    width: 3.5rem;
+    height: 2px;
+    margin-top: .65rem;
+    background: var(--stem-warm);
+    content: "";
+}
+
+.stem-reporting :is(a:link, a:visited, button.linkbutton, .link) {
+    color: var(--stem-action);
+    text-underline-offset: .16em;
+}
+
+.stem-reporting :focus-visible {
+    outline: 2px solid var(--stem-accent);
+    outline-offset: 2px;
+}
+
+.stem-reporting :is(.cp, .cpmid, .report-group, .report-question, :where(.gbmainview) .pane-body) {
+    box-sizing: border-box;
+    margin-block: .75rem;
+    padding: .75rem 1rem;
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+}
+
+.stem-reporting .gradebook-toolbar {
+    line-height: 2.15;
+}
+
+.stem-reporting .gradebook-toolbar label {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .25rem;
+    max-inline-size: 100%;
+}
+
+.stem-reporting .gradebook-toolbar .dropdown-menu label {
+    display: inline;
+}
+
+.stem-reporting :is(button, input, select, textarea):not(.mq-textarea) {
+    font-family: inherit;
+}
+
+.stem-reporting :is(select, textarea, input[type="text"], input[type="number"], input[type="date"]) {
+    box-sizing: border-box;
+    max-inline-size: 100%;
+    min-block-size: 2rem;
+    border: 1px solid #918b7f;
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+    color: var(--stem-ink);
+}
+
+.stem-reporting input:is([type="checkbox"], [type="radio"]) {
+    accent-color: var(--stem-action);
+}
+
+.stem-reporting :is(button:not(.linkbutton, .plain), input[type="submit"], input[type="button"], a.abutton) {
+    border-color: var(--stem-border);
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+    color: var(--stem-action);
+}
+
+.stem-reporting :is(button, input, a.abutton).primary {
+    border-color: var(--stem-action);
+    background: var(--stem-action);
+    color: var(--stem-surface);
+}
+
+.stem-reporting :is(button, input, a.abutton).primary:enabled:hover,
+.stem-reporting a.abutton.primary:hover {
+    border-color: var(--stem-ink);
+    background: var(--stem-ink);
+    color: var(--stem-surface);
+}
+
+.stem-reporting :is(.dropdown-menu, .gbmainview .dropdown-pane) {
+    max-inline-size: calc(100vw - 1.25rem);
+    border-color: var(--stem-border);
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+}
+
+.stem-reporting :is(.report-scroll, #tblcontmyTable) {
+    box-sizing: border-box;
+    max-inline-size: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+}
+
+.stem-reporting :is(.report-scroll, #tblcontmyTable) > :is(table.gb, table.gridded) {
+    margin: 0;
+}
+
+.stem-reporting :is(table.gb, table.gridded) {
+    color: var(--stem-ink);
+    background: var(--stem-surface);
+    font-variant-numeric: tabular-nums;
+}
+
+.stem-reporting table.gb thead :is(th, td),
+.stem-reporting table.gridded thead :is(th, td) {
+    padding: .5rem .625rem;
+    border-color: var(--stem-border);
+    background: var(--stem-paper);
+    color: var(--stem-quiet);
+}
+
+.stem-reporting .report-scroll thead :is(th, td) {
+    white-space: nowrap;
+}
+
+.stem-reporting :is(table.gb, table.gridded) tbody :is(th, td) {
+    padding: .375rem .625rem;
+    border-color: var(--stem-border);
+}
+
+.stem-reporting table.gb tbody :is(tr.odd, tr.odd > *) {
+    background: #f1f0e9;
+}
+
+.stem-reporting table.gb tbody :is(tr.even, tr.even > *) {
+    background: var(--stem-surface);
+}
+
+.stem-reporting #tblcontmyTable.sticky-table tbody :is(th, td):first-child {
+    background-color: var(--stem-surface);
+}
+
+.stem-reporting #tblcontmyTable.sticky-table tbody tr.odd :is(th, td):first-child {
+    background-color: #f1f0e9;
+}
+
+.stem-reporting #tblcontmyTable.sticky-table thead :is(th, td) {
+    border-bottom-color: var(--stem-border) !important;
+}
+
+.stem-reporting :is(table.gb, table.gridded) :is(td, th).manualgrade {
+    background-color: #fff0c2;
+}
+
+.stem-reporting .report-directory {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr));
+    gap: .875rem;
+    max-width: 76rem;
+}
+
+.stem-reporting .report-group {
+    margin: 0;
+    padding: 0;
+}
+
+.stem-reporting .report-group h2 {
+    margin: 0;
+    padding: .875rem 1rem;
+    border-bottom: 1px solid var(--stem-border);
+    font-size: 1.15rem;
+}
+
+.stem-reporting .report-group ul {
+    margin: 0;
+    padding: 0 1rem;
+    list-style: none;
+}
+
+.stem-reporting .report-group li + li {
+    border-top: 1px solid var(--stem-border);
+}
+
+.stem-reporting .report-group a {
+    display: flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    padding-block: .375rem;
+}
+
+.stem-reporting .report-directory + p {
+    margin-block-start: .875rem;
+    max-width: 72ch;
+}
+
+.stem-reporting .gbmainview .headerpane {
+    border-color: var(--stem-border);
+    background: var(--stem-paper);
+}
+
+.stem-reporting .gbmainview :is(.sidebar, .scrollpane, .questionpane) {
+    min-width: 0;
+}
+
+.stem-reporting .report-question {
+    border-color: var(--stem-border) !important;
+}
+
+.stem-reporting .report-question-layout > div {
+    min-width: 0;
+}
+
+.stem-reporting .report-question-preview {
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 680px) {
+    .stem-reporting .gradebook-toolbar {
+        padding: .5rem .75rem;
+    }
+
+    .stem-reporting .gbmainview {
+        overflow-wrap: anywhere;
+    }
+
+    .stem-reporting .report-question-layout {
+        flex-direction: column;
+    }
+
+    .stem-reporting .report-question > :is(.report-results, .report-question-preview) {
+        float: none !important;
+        width: auto !important;
+        margin: .5rem 0 !important;
+    }
+}

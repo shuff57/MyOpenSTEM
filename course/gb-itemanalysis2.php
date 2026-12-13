@@ -303,6 +303,7 @@
 	echo '</p>';
 	//echo '<a href="isolateassessgrade.php?cid='.$cid.'&aid='.$aid.'">View Score List</a>.</p>';
 	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
+	echo '<div class="report-scroll" role="region" tabindex="0" aria-label="'._('Item analysis results').'">';
 	echo "<table class=gb id=myTable><thead>"; //<tr><td>Name</td>\n";
 	echo "<tr><th scope=\"col\"># <span class=\"sr-only\">Question Number</span></th><th scope=\"col\">Question</th><th scope=\"col\">Grade</th>";
 	//echo "<th scope=\"col\">Average Score<br/>All</th>";
@@ -642,7 +643,7 @@
 		echo "</script>\n";
 		
 	} else {
-		echo '</tbody></table>';
+		echo '</tbody></table></div>';
 	}
 
     echo '<p>Items with grade link <span class="manualgrade">highlighted</span> require manual grading. ';

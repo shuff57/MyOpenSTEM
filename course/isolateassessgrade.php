@@ -354,6 +354,7 @@
         echo '</div>';
     }
 
+	echo '<div class="report-scroll" role="region" tabindex="0" aria-label="'._('Assessment scores').'">';
 	echo "<table id=myTable class=gb><thead><tr><th>" . _('Name') . "</th>";
 	if ($hassection && !$hidesection) {
 		echo '<th>' . _('Section') . '</th>';
@@ -649,7 +650,7 @@
         echo '<td></td>';
     }
     echo "<td>$timeavg</td><td></td></tr>";
-	echo "</tbody></table>";
+	echo "</tbody></table></div>";
 	
 	if ($includeduedate) {
         $duedatesort = ",'D'";

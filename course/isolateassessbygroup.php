@@ -110,6 +110,7 @@
 
 	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
 
+	echo '<div class="report-scroll" role="region" tabindex="0" aria-label="'._('Group scores').'">';
 	echo "<table id=myTable class=gb><thead><tr><th>Group</th>";
 	echo "<th>Grade</th><th>%</th><th>Feedback</th></tr></thead><tbody>";
 	$now = time();
@@ -296,7 +297,7 @@
 		$pct = '';
 	}
 	echo "</a></td><td>".Sanitize::onlyFloat($pct)."</td></tr>";
-	echo "</tbody></table>";
+	echo "</tbody></table></div>";
 	echo "<script> initSortTable('myTable',Array('S','N','N'),true,false);</script>";
 	require_once "../footer.php";
 

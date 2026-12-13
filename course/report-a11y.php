@@ -314,7 +314,8 @@ function outputerrortable($errorlevel) {
         });
     } 
     //echo '<ul>';
-    echo '<table class=gb id=errortable'.$errorlevel.'><thead><tr>';
+    echo '<div class="report-scroll" role="region" tabindex="0" aria-label="'._('Accessibility issues').'">';
+	echo '<table class=gb id=errortable'.$errorlevel.'><thead><tr>';
     echo '<th>'._('Issue').'</th>';
     echo '<th>'._('Location').'</th>';
     if ($what !== 'myqs') {
@@ -365,7 +366,7 @@ function outputerrortable($errorlevel) {
         }
         echo '</tr>';
     }
-    echo '</tbody></table>';
+    echo '</tbody></table></div>';
     $sortstr = '"S","S"';
     if ($what !== 'myqs') {
         $sortstr .= ',"S","S"';

@@ -508,7 +508,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 	if ($isdiag) {
 		echo "<a href=\"gb-testing.php?cid=$cid\">", _('View diagnostic gradebook'), "</a>";
 	}
-	echo "<div class=cpmid>";
+	echo '<div class="cpmid gradebook-toolbar">';
 	$i = 0;
 
 	$togglehtml = '<span class="dropdown">';
@@ -690,6 +690,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 	</script>';
 
 	if ($isteacher) {
+		echo '<div class="cpmid gradebook-toolbar">';
 		echo _('Check:'), ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">', _('All'), '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',false)">', _('None'), '</button> ';
 		echo '<span class="dropdown">';
 		echo ' <a tabindex=0 class="dropdown-toggle arrow-down" id="dropdownMenuWithsel" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
@@ -709,7 +710,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 			echo ' <li><a href="#" onclick="postGBform(\'Unenroll\');return false;" title="',_("Unenroll the selected students"),'">', _('Unenroll'), "</a></li>";
 		}
 
-		echo '</ul></span>';
+		echo '</ul></span></div>';
 
 		/*echo _('With Selected:'), '  <button type="submit" name="posted" value="Print Report" title="',_("Generate printable grade reports"),'">',_('Print Report'),'</button> ';
 		if (!isset($CFG['GEN']['noEmailButton'])) {
@@ -1783,9 +1784,9 @@ function gbinstrdisp() {
 	echo "<div id=\"tbl-container\">";
 	echo '<div id="bigcontmyTable">';
 	if ($headerslocked) {
-		echo '<div id="tblcontmyTable" class="sticky-table">';
+		echo '<div id="tblcontmyTable" class="sticky-table" role="region" tabindex="0" aria-label="'._('Gradebook scores').'">';
 	} else {
-		echo '<div id="tblcontmyTable">';
+		echo '<div id="tblcontmyTable" role="region" tabindex="0" aria-label="'._('Gradebook scores').'">';
 	}
 
 	//echo '<div id="gbloading">'._('Loading...').'</div>';

@@ -134,6 +134,7 @@ if ($assesscid !== $cid) {
 	exit;
 }
 $useeqnhelper = 0;
+$showReportingTheme = true;
 require_once "../assessment/header.php";
 echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=".Sanitize::courseId($_GET['cid'])."\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
 echo "&gt; <a href=\"gradebook.php?stu=0&cid=$cid\">Gradebook</a> ";
@@ -167,13 +168,13 @@ echo '<p style="color:#f00;">Warning: Results are not accurate or meaningful for
 require_once "../assessment/displayq2.php";
 $questions = array_keys($qdata);
 foreach ($itemarr as $k=>$q) {
-	echo '<div style="border:1px solid #000;padding:10px;margin-bottom:10px;clear:left;">';
+	echo '<div class="report-question" style="border:1px solid #000;padding:10px;margin-bottom:10px;clear:left;">';
 	echo '<p><span style="float:right">(Question ID '.Sanitize::onlyInt($qsids[$q]).')</span><b>'.Sanitize::encodeStringForDisplay($qsdata[$qsids[$q]][2]).'</b></p>';
 	echo '<br class="clear"/>';
-	echo '<div style="float:left;width:35%;">';
+	echo '<div class="report-results" style="float:left;width:35%;">';
 	showresults($q,$qsdata[$qsids[$q]][0]);
 	echo '</div>';
-	echo '<div style="float:left;width:60%;margin-left:10px;">';
+	echo '<div class="report-question-preview" style="float:left;width:60%;margin-left:10px;">';
 	displayq($k,$qsids[$q],0,0,0,0);
 	echo '</div>';
 	echo '<br class="clear"/>';
@@ -304,6 +305,7 @@ function disp($q,$qtype,$part=-1,$answer,$questions=array()) {
 		$restot = 1;
 	}
 	if ($part>-1) {echo "Part ".($part+1);}
+	echo '<div class="report-scroll" role="region" tabindex="0" aria-label="'.Sanitize::encodeStringForDisplay(_('Answer counts')).'">';
 	echo '<table class="gridded">';
 	echo '<thead>';
 	echo '<tr><td>Answer</td><td>Count of students</td></tr>';
@@ -342,7 +344,7 @@ function disp($q,$qtype,$part=-1,$answer,$questions=array()) {
 		}
 
 	}
-	echo '</tbody></table>';
+	echo '</tbody></table></div>';
 }
 
 

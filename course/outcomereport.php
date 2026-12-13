@@ -201,11 +201,8 @@ if ($report=='overview') {
 		echo '</div>';
 		echo "<div id=\"tbl-container\">";
 		echo '<div id="bigcontmyTable">';
-		if ($headerslocked) {
-			echo '<div id="tblcontmyTable" class="sticky-table">';
-		} else {
-			echo '<div id="tblcontmyTable">';
-		}
+		echo '<div id="tblcontmyTable"' . ($headerslocked ? ' class="sticky-table"' : '') .
+			' role="region" tabindex="0" aria-label="' . Sanitize::encodeStringForDisplay(_('Outcome scores')) . '">';
 
 		echo '<table id="myTable" class="gb"><thead><tr><th><div>'._('Name').'</div></th>';
 		$sarr = '"S"';
@@ -250,6 +247,7 @@ if ($report=='overview') {
 
 	echo "<div id=\"headercourse\" class=\"pagetitle\"><h1>"._("Outcomes Detail on Outcome: ").Sanitize::encodeStringForDisplay($outcomeinfo[$outcome])."</h1></div>\n";
 	echo '<div class="cpmid">'.$typesel.'</div>';
+	echo '<div class="report-scroll" role="region" tabindex="0" aria-label="'.Sanitize::encodeStringForDisplay(_('Outcome scores')).'">';
 	echo '<table id="myTable" class="gb"><thead><tr><th>'._('Name').'</th>';
 	echo '<th>'._('Total').'</th>';
 	$sarr = '"S","N"';
@@ -314,7 +312,7 @@ if ($report=='overview') {
 		}
 		echo '</tr>';
 	}
-	echo '</tbody></table>';
+	echo '</tbody></table></div>';
 
 	echo "<script>initSortTable('myTable',Array($sarr),true,false);</script>\n";
 } else if ($report=='onestu') {
@@ -327,6 +325,7 @@ if ($report=='overview') {
 	$ot = outcometable($stu);
 	echo "<div id=\"headercourse\" class=\"pagetitle\"><h1>"._("Outcomes Student Detail for: ").Sanitize::encodeStringForDisplay($ot[1][0][0])."</h1></div>\n";
 	echo '<div class="cpmid">'.$typesel.'</div>';
+	echo '<div class="report-scroll" role="region" tabindex="0" aria-label="'.Sanitize::encodeStringForDisplay(_('Outcome scores')).'">';
 	echo '<table class="gb"><thead><tr><th>'._('Outcome').'</th>';
 
 	echo '<th>'._('Total').'</th>';
@@ -400,6 +399,7 @@ if ($report=='overview') {
 	}
 	list($html,$tots) = printoutcomestu($outcomes,0);
 	echo $html;
+	echo '</tbody></table></div>';
 
 } else if ($report=='export') {
 	header('Content-type: text/csv');

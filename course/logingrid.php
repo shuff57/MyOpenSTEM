@@ -155,6 +155,7 @@ if ($haslocked) {
 }
 ?>
 
+	<div class="report-scroll" role="region" tabindex="0" aria-label="<?= _('Login grid') ?>">
 	<table class="gb logingrid" id="myTable">
 	<thead>
 	<tr>
@@ -193,6 +194,7 @@ if ($haslocked) {
 ?>
 	</tbody>
 	</table>
+	</div>
 	<p>Note:  Be aware that login sessions last for 24 hours, so if a student logins in Wednesday at 7pm and never
 	closes their browser, they can continue using the same session on the same computer until 7pm Thursday.</p>
 <?php

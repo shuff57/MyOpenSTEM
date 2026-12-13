@@ -33,24 +33,48 @@ if ($overwriteBody==1) {
 } else {
 
 	$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-	$curname = Sanitize::encodeStringForDisplay($coursename);
 	echo '<div class="breadcrumb">'.$curBreadcrumb.' &gt; '._('Course Reports').'</div>';
 	echo '<div class="pagetitle"><h1>'._('Course Reports').'</h1></div>';
-	echo '<ul class="nomark">';
-	echo '<li><a href="report-weeklylab.php?cid='.$cid.'">'._('Activity Report - Lab Style Courses').'</a></li>';
-	echo '<li><a href="report-commonstu.php?cid='.$cid.'">'._('Activity Report - Sort Students by Activity').'</a></li>';
-	echo '<li><a href="outcomereport.php?cid='.$cid.'">'._('Outcome Report').'</a></li>';
-	echo '<li><a href="logingrid.php?cid='.$cid.'">'._('Login Grid').'</a></li>';
-    echo '<li><a href="report-engagement.php?cid='.$cid.'">'._('Instructor Engagement Report').'</a></li>';
-    echo '<li><a href="report-recentchg.php?cid='.$cid.'">'._('Recent Submissions Report').'</a></li>';
-    echo '<li><a href="report-brokenq.php?cid='.$cid.'">'._('Broken Questions Report').'</a></li>';
-    echo '<li><a href="report-withdrawnq.php?cid='.$cid.'">'._('Withdrawn Questions Report').'</a></li>';
-    echo '<li><a href="report-a11y.php?cid='.$cid.'">'._('Accessibility Report').'</a></li>';
-	echo '<li><a href="report-missingwork.php?cid='.$cid.'">'._('Assessments Missing Work Report').'</a></li>';
-    echo '<li><a href="report-ungraded.php?cid='.$cid.'">'._('Assessments To Grade Report').'</a></li>';
-	echo '</ul>';
+	$reportGroups = [
+		[
+			_('Activity'),
+			[
+				['report-weeklylab.php', _('Activity Report - Lab Style Courses')],
+				['report-commonstu.php', _('Activity Report - Sort Students by Activity')],
+				['logingrid.php', _('Login Grid')],
+				['report-engagement.php', _('Instructor Engagement Report')],
+			],
+		],
+		[
+			_('Grading'),
+			[
+				['outcomereport.php', _('Outcome Report')],
+				['report-recentchg.php', _('Recent Submissions Report')],
+				['report-missingwork.php', _('Assessments Missing Work Report')],
+				['report-ungraded.php', _('Assessments To Grade Report')],
+			],
+		],
+		[
+			_('Question quality'),
+			[
+				['report-brokenq.php', _('Broken Questions Report')],
+				['report-withdrawnq.php', _('Withdrawn Questions Report')],
+				['report-a11y.php', _('Accessibility Report')],
+			],
+		],
+	];
+	echo '<div class="report-directory">';
+	foreach ($reportGroups as $index => [$label, $reports]) {
+		$heading = 'report-group-' . $index;
+		echo '<section class="report-group" aria-labelledby="'.$heading.'">';
+		echo '<h2 id="'.$heading.'">'.Sanitize::encodeStringForDisplay($label).'</h2><ul>';
+		foreach ($reports as [$page, $title]) {
+			echo '<li><a href="'.$page.'?cid='.$cid.'">'.Sanitize::encodeStringForDisplay($title).'</a></li>';
+		}
+		echo '</ul></section>';
+	}
+	echo '</div>';
 
-	echo '<p>&nbsp;</p>';
 	echo '<p>'._('Individual student login logs and detailed activity logs can be accessed from the Gradebook report for an individual student').'.</p>';
 }
 

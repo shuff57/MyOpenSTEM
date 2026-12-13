@@ -344,6 +344,7 @@ if ($overwriteBody==1) {
    <button type="button" onclick="collapseAllSummaries('stu')">Collapse All</button>
    </p>
 
+<div class="report-scroll" role="region" tabindex="0" aria-label="<?= _('Student summary') ?>">
 <table class="gb" id="stuTable">
 <caption class="sr-only">Student Activity</caption>
 <thead><tr>
@@ -425,6 +426,7 @@ foreach ($st as $uid=>$stu) {
 
 </tbody>
 </table>
+</div>
 
 <br/>
 
@@ -435,6 +437,7 @@ foreach ($st as $uid=>$stu) {
    <button type="button" onclick="collapseAllSummaries('as')">Collapse All</button>
    </p>
 
+<div class="report-scroll" role="region" tabindex="0" aria-label="<?= _('Assessment summary') ?>">
 <table class="gb" id="assessTable">
 <caption class="sr-only">Assessment summary</caption>
   <thead>
@@ -499,6 +502,7 @@ foreach ($assessmentInfo as $aid=>$ainfo) {
 ?>
 </tbody>
 </table>
+</div>
 
 <p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p>
 
