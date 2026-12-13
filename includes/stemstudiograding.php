@@ -24,8 +24,8 @@ function stemStudioPlain(string $html): string {
     return trim(preg_replace('/\s+/u', ' ', $plain) ?? '');
 }
 
-function stemStudioManualContext(AssessInfo $info, AssessRecord $record, int $qn, int $part): ?array {
-    $stored = $record->getStudioQuestionVersion($qn, true);
+function stemStudioManualContext(AssessInfo $info, AssessRecord $record, int $qn, int $part, bool $scored = true): ?array {
+    $stored = $record->getStudioQuestionVersion($qn, $scored);
     if (!$stored || $stored['assessmentOverride'] || $stored['group']) {
         return null;
     }
@@ -35,7 +35,8 @@ function stemStudioManualContext(AssessInfo $info, AssessRecord $record, int $qn
         return null;
     }
     $tries = $version['tries'][$part] ?? [];
-    $response = $tries[$version['scored_try'][$part] ?? -1] ?? ($tries ? end($tries) : null);
+    $try = $scored ? ($version['scored_try'][$part] ?? -1) : -1;
+    $response = $tries[$try] ?? ($tries ? end($tries) : null);
     if (!$response || (float)($response['raw'] ?? 0) !== -2.0 || !is_string($response['stuans'] ?? null) ||
         str_contains($response['stuans'], '@FILE')) {
         return null;
@@ -100,10 +101,8 @@ function stemStudioGradeItems(PDO $db, AssessInfo $info): array {
     return $items;
 }
 
-function stemStudioSuggest(PDO $db, AssessInfo $info, array $settings, int $uid, int $qn, int $part): array {
-    $record = stemStudioRecord($db, $info, $uid, false);
-    $context = stemStudioManualContext($info, $record, $qn, $part);
-    if (!$context || $context['response'] === '') {
+function stemStudioEvaluateResponse(PDO $db, array $settings, array $context, int $part): array {
+    if ($context['response'] === '') {
         throw new StemStudioConflict(_('This part has no eligible ungraded text response.'));
     }
     $criteria = stemStudioRubric($settings['document']['rubric']);
@@ -150,12 +149,22 @@ PROMPT, ['part' => $part + 1, 'question' => mb_substr(stemStudioPlain($render['h
     }
     $points = min($context['points'], round($context['points'] * $total / array_sum(array_column($criteria, 'max')), 6));
     $feedback = stemStudioText($reply['feedback'] ?? '', 2000, true);
+    return ['points' => $points, 'maxPoints' => $context['points'], 'feedback' => $feedback, 'criteria' => $breakdown];
+}
+
+function stemStudioSuggest(PDO $db, AssessInfo $info, array $settings, int $uid, int $qn, int $part): array {
+    $record = stemStudioRecord($db, $info, $uid, false);
+    $context = stemStudioManualContext($info, $record, $qn, $part);
+    if (!$context) {
+        throw new StemStudioConflict(_('This part has no eligible ungraded text response.'));
+    }
+    $suggestion = stemStudioEvaluateResponse($db, $settings, $context, $part);
     $token = bin2hex(random_bytes(20));
     $proposals = $_SESSION['stemstudio_proposals'] ?? [];
     $proposals[$token] = ['uid' => $uid, 'qn' => $qn, 'part' => $part, 'hash' => $context['hash'],
         'aid' => $info->getAssessmentId(), 'settings' => $settings['revision'], 'expires' => time() + 3600];
     $_SESSION['stemstudio_proposals'] = array_slice($proposals, -100, null, true);
-    return ['token' => $token, 'points' => $points, 'feedback' => $feedback, 'criteria' => $breakdown];
+    return ['token' => $token] + $suggestion;
 }
 
 function stemStudioApply(PDO $db, AssessInfo $info, array $settings, string $token, $points, string $feedback): void {

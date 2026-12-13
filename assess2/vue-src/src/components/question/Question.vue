@@ -115,6 +115,13 @@
         </button>
       </router-link>
     </div>
+    <stem-grade-preview
+      v-if="showStemGradePreview"
+      :key="stemGradePreviewKey"
+      :qn="qn"
+      :seed="questionData.seed"
+      :parts="questionData.stem_grade_preview_parts"
+    />
   </div>
 </template>
 
@@ -124,6 +131,7 @@ import ScoreResult from '@/components/question/ScoreResult.vue';
 import Icons from '@/components/widgets/Icons.vue';
 import QuestionHelps from '@/components/question/QuestionHelps.vue';
 import StemHint from '@/components/question/StemHint.vue';
+import StemGradePreview from '@/components/question/StemGradePreview.vue';
 import ShowworkInput from '@/components/ShowworkInput.vue';
 import { pauseVideos } from '@/components/pauseVideos';
 
@@ -134,6 +142,7 @@ export default {
     ScoreResult,
     QuestionHelps,
     StemHint,
+    StemGradePreview,
     ShowworkInput,
     Icons
   },
@@ -162,6 +171,14 @@ export default {
     showStemHint () {
       return !!window.stemStudioHint && store.inProgress && !store.inPrintView &&
         !this.disabled && this.questionContentLoaded && this.questionData.withdrawn === 0;
+    },
+    showStemGradePreview () {
+      return !!window.stemStudioGradePreview && store.inProgress && !store.inPrintView &&
+        !this.disabled && this.questionContentLoaded && this.questionData.withdrawn === 0 &&
+        this.questionData.stem_grade_preview_parts?.length > 0;
+    },
+    stemGradePreviewKey () {
+      return JSON.stringify([this.questionData.seed, this.questionData.stem_grade_preview_parts]);
     },
     hasSeqNext () {
       return (this.questionData.jsparams &&

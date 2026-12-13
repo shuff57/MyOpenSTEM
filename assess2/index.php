@@ -34,21 +34,31 @@ $placeinhead .= 'var inTreeReader = ' . ($inTreeReader ? 1 : 0) . ';';
 $placeinhead .= '</script>';
 if (isset($studentid) && (!isset($_SESSION['stuview']) || $inInstrStuView) && !$isdiag) {
   require_once '../includes/stemstudio.php';
-  if (stemStudioModelReady()) {
-    $hintinfo = $DBH->prepare('SELECT submitby, displaymethod, timelimit, password FROM imas_assessments WHERE id=? AND courseid=? AND ver>=2');
-    $hintinfo->execute([$aid, $cid]);
-    $hintsettings = $hintinfo->fetch(PDO::FETCH_ASSOC);
-    if ($hintsettings && stemStudioAllowsHints($hintsettings['submitby'], $hintsettings['displaymethod'],
-        (int)$hintsettings['timelimit'], (string)$hintsettings['password'] !== '') &&
-        stemStudioSettings($DBH, $aid)['document']['hints'] !== 'off') {
-      $placeinhead .= '<script>window.stemStudioHint=' . json_encode([
-        'token' => $_SESSION['stem_hint_token'] ??= bin2hex(random_bytes(32)),
-        'url' => $imasroot . '/assess2/stemhint.php?cid=' . $cid . '&aid=' . $aid,
-      ], JSON_HEX_TAG | JSON_HEX_AMP) . ';</script>';
+  $hintReady = stemStudioModelReady();
+  $gradePreviewReady = $inInstrStuView && stemStudioCanGradeWithAi();
+  if ($hintReady || $gradePreviewReady) {
+    $studioInfo = $DBH->prepare('SELECT submitby, displaymethod, timelimit, password FROM imas_assessments WHERE id=? AND courseid=? AND ver>=2');
+    $studioInfo->execute([$aid, $cid]);
+    $studioAssessment = $studioInfo->fetch(PDO::FETCH_ASSOC);
+    if ($studioAssessment) {
+      $studioSettings = stemStudioSettings($DBH, $aid)['document'];
+      if ($hintReady && $studioSettings['hints'] !== 'off' && stemStudioAllowsHints($studioAssessment['submitby'],
+          $studioAssessment['displaymethod'], (int)$studioAssessment['timelimit'], (string)$studioAssessment['password'] !== '')) {
+        $placeinhead .= '<script>window.stemStudioHint=' . json_encode([
+          'token' => $_SESSION['stem_hint_token'] ??= bin2hex(random_bytes(32)),
+          'url' => $imasroot . '/assess2/stemhint.php?cid=' . $cid . '&aid=' . $aid,
+        ], JSON_HEX_TAG | JSON_HEX_AMP) . ';</script>';
+      }
+      if ($gradePreviewReady && $studioSettings['grading'] && $studioAssessment['submitby'] === 'by_question') {
+        $placeinhead .= '<script>window.stemStudioGradePreview=' . json_encode([
+          'token' => $_SESSION['stem_grade_preview_token'] ??= bin2hex(random_bytes(32)),
+          'url' => $imasroot . '/assess2/stemgradepreview.php?cid=' . $cid . '&aid=' . $aid,
+        ], JSON_HEX_TAG | JSON_HEX_AMP) . ';</script>';
+      }
     }
   }
 }
-$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=CHRmvGzg" />';
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=jum1MzA4" />';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
 $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
 $placeinhead .= '<script src="'.$staticroot.'/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
@@ -105,11 +115,11 @@ if (preg_match('/Chrome\/(\d+)/', $_SERVER['HTTP_USER_AGENT'] ?? '', $matches)) 
     $isOldChrome = $chromeVersion < 105;
 }
 if ($isOldChrome) {
-  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/index-legacy.js?v=ls3cpEa-"></script>';
+  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/index-legacy.js?v=VlqAO7eO"></script>';
 } else {
 ?>
-<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/index.js?v=DFMuJ8Ze"></script>
-<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/index-legacy.js?v=ls3cpEa-"></script>
+<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/index.js?v=DruTkx7f"></script>
+<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/index-legacy.js?v=VlqAO7eO"></script>
 <?php
 }
 $placeinfooter = '<div id="ehdd" class="ehdd" style="display:none;">

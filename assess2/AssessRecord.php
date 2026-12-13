@@ -2028,6 +2028,17 @@ class AssessRecord
     $out['seed'] = $curq['seed'];
     $out['singlescore'] = !empty($curq['singlescore']);
 
+    if ($by_question && !$this->is_practice && !empty($GLOBALS['inInstrStuView'])) {
+      $out['stem_grade_preview_parts'] = [];
+      foreach ($curq['tries'] as $part => $tries) {
+        $last = end($tries);
+        if ((float)($last['raw'] ?? 0) === -2.0 && is_string($last['stuans'] ?? null) &&
+            trim($last['stuans']) !== '' && !str_contains($last['stuans'], '@FILE')) {
+          $out['stem_grade_preview_parts'][] = ['part' => (int)$part, 'tries' => count($tries)];
+        }
+      }
+    }
+
     if ($generate_html) {
       $force_scores = ($include_scores && $include_parts);
       $showans = $this->assess_info->getQuestionSetting($curq['qid'], 'showans');
