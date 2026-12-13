@@ -5,7 +5,7 @@ require_once '../includes/filehandler.php';
 require_once '../includes/chglog.php';
 require_once '../includes/instructorrequests.php';
 
-if ($myrights < 100 && ($myrights < 20 || ($myspecialrights & 64) !== 64)) {
+if (!canReviewInstructorRequests($userid ?? 0, $myrights ?? 0, $myspecialrights ?? 0)) {
     http_response_code(403);
     exit;
 }

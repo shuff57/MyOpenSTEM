@@ -79,9 +79,10 @@
                 $stm->execute([$now, 'New Instructor Request: ' . $newuserid]);
 
                 if ($reviewerId > 0) {
-                    $reviewer = $DBH->prepare('SELECT id FROM imas_users WHERE id=? AND rights>=20 AND (rights=100 OR (specialrights&64)=64)');
+                    $reviewer = $DBH->prepare('SELECT rights, specialrights FROM imas_users WHERE id=?');
                     $reviewer->execute([$reviewerId]);
-                    if ($reviewer->fetchColumn() !== false) {
+                    $reviewerRights = $reviewer->fetch(PDO::FETCH_NUM);
+                    if ($reviewerRights !== false && canReviewInstructorRequests($reviewerId, $reviewerRights[0], $reviewerRights[1])) {
                         $reviewLink = Sanitize::encodeStringForDisplay($GLOBALS['basesiteurl'] . '/admin/approvepending2.php?from=home');
                         sendInstructorRequestMessage(
                             $reviewerId,

@@ -1,5 +1,18 @@
 <?php
 
+function canReviewInstructorRequests(int $userId, int $rights, int $specialRights): bool {
+    global $CFG;
+
+    if ($rights === 100) {
+        return true;
+    }
+    $reviewerId = (int) ($CFG['GEN']['instructor_request_reviewer_id'] ?? 0);
+    if ($reviewerId > 0) {
+        return $rights >= 40 && $userId === $reviewerId;
+    }
+    return $rights >= 20 && ($specialRights & 64) === 64;
+}
+
 function sendInstructorRequestMessage(int $recipientId, string $subject, string $message, int $senderId = 0): void {
     global $DBH;
 

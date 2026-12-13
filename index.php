@@ -5,6 +5,8 @@
 
 /*** master includes ***/
 require_once "./init.php";
+require_once "./includes/instructorrequests.php";
+$canReviewEducatorRequests = canReviewInstructorRequests($userid ?? 0, $myrights ?? 0, $myspecialrights ?? 0);
 $now = time();
 
 if (isset($_GET['unsetbackupdb']) && $myrights == 100) {
@@ -395,7 +397,7 @@ if (!isset($CFG['GEN']['homelinkbox'])) {
 	} else if (!empty($userHasAdminMFA)) {
 		echo '<br/><a href="admin/forms.php?action=entermfa">'._('Enable Admin Features').'</a>';
 	}
-	if ((int)$myrights === 100 || ($myrights >= 20 && ($myspecialrights & 64) === 64)) {
+	if ($canReviewEducatorRequests) {
 		echo '<br><a href="admin/approvepending2.php?from=home">' . _('Educator requests') . '</a>';
 	}
 	if ((($myspecialrights&32)==32) || $myrights == 100) {
@@ -435,7 +437,7 @@ if ($myrights<75 && ($myspecialrights&(16+32))!=0) {
 	}
 	echo '</div>';
 }
-if ((int)$myrights === 100 || ($myrights >= 20 && ($myspecialrights & 64) === 64)) {
+if ($canReviewEducatorRequests) {
 	$stm = $DBH->query('SELECT ir.status, COUNT(ir.userid) FROM imas_instr_acct_reqs ir
 		JOIN imas_users iu ON iu.id=ir.userid WHERE ir.status<10 AND iu.rights=12 GROUP BY ir.status ORDER BY ir.status');
 	$newreqs = array();
