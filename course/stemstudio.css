@@ -58,7 +58,9 @@
 }
 .stem-studio label input[type="number"] { max-width: 10rem; }
 .studio-rubric-settings summary { cursor: pointer; font-weight: 600; }
-.studio-rubric-question { margin-block: .75rem; padding: .65rem; border: 1px solid var(--stem-border, #d6cbbb); border-radius: 4px; }
+.studio-rubric-question, .studio-rubric-draft { margin-block: .75rem; padding: .65rem; border: 1px solid var(--stem-border, #d6cbbb); border-radius: 4px; }
+.studio-rubric-draft pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.studio-rubric-draft-status:empty { display: none; }
 .stem-studio .studio-inline { display: flex; align-items: center; gap: .5rem; }
 .studio-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .25rem 1rem; }
 .studio-desk { display: grid; grid-template-columns: minmax(11rem, 1fr) minmax(0, 3fr); gap: 1rem; align-items: start; }

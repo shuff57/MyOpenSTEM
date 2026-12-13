@@ -123,6 +123,12 @@ function stemStudioRender(PDO $db, array $question, int $seed, bool $fromDraft =
     return $render;
 }
 
+function stemStudioPlain(string $html): string {
+    $html = preg_replace('~<(script|style|textarea|select|button)\b[^>]*>.*?</\1>~is', ' ', $html);
+    $plain = html_entity_decode(strip_tags(preg_replace('~</(?:p|div|li|tr)>|<br\s*/?>~i', ' ', $html)), ENT_QUOTES, 'UTF-8');
+    return trim(preg_replace('/\s+/u', ' ', $plain) ?? '');
+}
+
 function stemStudioCheckScoring(PDO $db, array $item, array $question): int {
     $answerFields = ['number' => 'number', 'numfunc' => 'expression', 'string' => 'blankanswer', 'chemeqn' => 'equation'];
     $multipart = $question['type'] === 'multipart';

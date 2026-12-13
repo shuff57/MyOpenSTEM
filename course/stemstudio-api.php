@@ -67,6 +67,15 @@ try {
             $draft = stemStudioGenerateDraft(stemStudioText($body['brief'] ?? '', 4000, true), $count);
             $result = ['draft' => $draft, 'checks' => stemStudioCheckDraft($DBH, $draft, $canGradeAxes)];
             break;
+        case 'draftRubrics':
+            $qid = $body['qid'] ?? null;
+            $questionSetId = $body['questionSetId'] ?? null;
+            if (!is_int($qid) || $qid < 1 || !is_int($questionSetId) || $questionSetId < 1) {
+                throw new InvalidArgumentException(_('Choose a written question to draft rubrics.'));
+            }
+            $info = new AssessInfo($DBH, $aid, $cid, 'all', true);
+            $result = ['rubrics' => stemStudioDraftRubrics($DBH, $info, $qid, $questionSetId)];
+            break;
         case 'check':
         case 'saveDraft':
         case 'repair':

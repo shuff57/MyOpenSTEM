@@ -475,6 +475,7 @@
             const row = node('details', null, list);
             row.className = 'studio-rubric-question';
             node('summary', label, row);
+            const controls = node('div', null, row);
             const editor = (label, value) => {
                 const input = field(row, label, value, null, {rows: 3});
                 input.maxLength = 3000;
@@ -482,8 +483,42 @@
             };
             const rubric = editor('Question rubric', overrides.rubric);
             const partEditors = parts.map(part => [part, editor(`Part ${part + 1} rubric`, overrides.parts?.[part])]);
+            const targets = parts.length ? new Map(partEditors) : new Map([[0, rubric]]);
+            addRubricDraftTools(controls, qid, questionSetId, targets, parts.length > 0);
             return {qid, questionSetId, rubric, partEditors};
         });
+    }
+
+    function addRubricDraftTools(controls, qid, questionSetId, targets, byPart) {
+        const actions = node('div', null, controls);
+        actions.className = 'studio-actions';
+        const status = node('p', null, controls);
+        status.className = 'studio-rubric-draft-status';
+        status.id = `studio-rubric-draft-status-${qid}`;
+        status.setAttribute('role', 'status');
+        const suggestions = node('div', null, controls);
+        const draftButton = button(root.dataset.rubricDraftLabel, actions, () => run('Drafting rubrics…', async () => {
+            const {rubrics} = await api('draftRubrics', {qid, questionSetId});
+            if (!Array.isArray(rubrics) || rubrics.length !== targets.size || rubrics.some(draft => !targets.has(draft.part))) {
+                throw new Error('The written parts changed. Reload the assignment to draft rubrics for the current parts.');
+            }
+            suggestions.replaceChildren();
+            for (const {part, text} of rubrics) {
+                const label = byPart ? `Part ${part + 1}` : 'Question';
+                const draft = node('div', null, suggestions);
+                draft.className = 'studio-rubric-draft';
+                node('strong', `${label} draft`, draft);
+                node('pre', text, draft);
+                button(`Use ${label.toLowerCase()} draft`, draft, () => {
+                    targets.get(part).value = text;
+                    draft.remove();
+                    status.textContent = `${label} draft added to the editor. Save AI settings when you are ready.`;
+                    targets.get(part).focus();
+                });
+            }
+            return 'Review the drafts and choose which ones to use.';
+        }, `rubric-draft-status-${qid}`));
+        draftButton.disabled = root.dataset.draftReady !== '1';
     }
 
     function readRubricOverrides() {

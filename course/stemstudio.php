@@ -16,14 +16,18 @@ if (!isset($teacherid) || !$name || !empty($_SESSION['stuview'])) {
 
 $pagetitle = _('Assessment studio');
 $token = $_SESSION['stem_studio_token'] ??= bin2hex(random_bytes(32));
-$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=5">';
-$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=5"></script>';
+$draftReady = stemStudioModelReady('draft');
+$rubricDraftLabel = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude'
+    ? _('Draft rubrics with Claude') : _('Draft rubrics with AI');
+$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=6">';
+$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=6"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
     &gt; <a href="addquestions2.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>"><?= Sanitize::encodeStringForDisplay($name) ?></a>
     &gt; <?= _('Assessment studio') ?></div>
-<div class="stem-studio" id="stem-studio" data-api="stemstudio-api.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>" data-token="<?= $token ?>" data-root="<?= Sanitize::encodeStringForDisplay($staticroot) ?>">
+<div class="stem-studio" id="stem-studio" data-api="stemstudio-api.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>" data-token="<?= $token ?>" data-root="<?= Sanitize::encodeStringForDisplay($staticroot) ?>"
+    data-rubric-draft-label="<?= Sanitize::encodeStringForDisplay($rubricDraftLabel) ?>" data-draft-ready="<?= $draftReady ? '1' : '0' ?>">
     <h1><?= Sanitize::encodeStringForDisplay($name) ?></h1>
     <nav aria-label="Assessment studio">
         <button type="button" data-tab="draft">Question drafts</button>
@@ -38,8 +42,8 @@ require_once '../header.php';
                 <textarea name="brief" rows="3" maxlength="4000" placeholder="Create a 20-point practice assignment on radian graphs and waves" required></textarea>
             </label>
             <label>Question count <input type="number" name="count" value="3" min="1" max="10" required></label>
-            <button type="submit" <?= stemStudioModelReady() ? '' : 'disabled' ?>>Draft with AI</button>
-            <?php if (!stemStudioModelReady()) { ?><p>The site administrator can connect an AI model.</p><?php } ?>
+            <button type="submit" <?= $draftReady ? '' : 'disabled' ?>>Draft with AI</button>
+            <?php if (!$draftReady) { ?><p>The site administrator can connect an AI model.</p><?php } ?>
         </form>
         <p>Review answers and points before adding the draft to this assessment.</p>
         <label>Draft title <input type="text" id="studio-draft-title" maxlength="254"></label>

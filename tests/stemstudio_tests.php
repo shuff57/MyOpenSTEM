@@ -94,6 +94,27 @@ verifyStudio(stemStudioRubric("Crests | 2\nHorizontal distance | 1") === [
 ], 'Expected a typed rubric');
 $written = stemStudioRender($DBH, stemStudioCompileQuestion($wave, true), 7, true, false);
 verifyStudio(stemStudioWrittenParts($written) === [1], 'Only the written part of the wave question can have a rubric');
+$rubricExample = stemStudioRubricDraftExample($written, [1], $written['weights'], 5);
+verifyStudio(str_contains($rubricExample['question'], '[Written answer for part 2]') &&
+    str_contains($rubricExample['question'], '[Figure: Displacement versus distance.'), 'Drafting examples identify the written answer and describe the figure');
+verifyStudio($rubricExample['written_parts'][0]['maximum_points'] === 3.0, 'Drafting examples carry the written part value');
+$drafts = [
+    ['part' => 2, 'criteria' => [['criterion' => 'Compare the crest positions', 'points' => 2]]],
+    ['part' => 1, 'criteria' => [['criterion' => 'Use the vertical scale', 'points' => 1]]],
+];
+verifyStudio(stemStudioFormatRubricDrafts($drafts, [1, 2]) === [
+    ['part' => 0, 'text' => 'Use the vertical scale | 1'],
+    ['part' => 1, 'text' => 'Compare the crest positions | 2'],
+], 'Draft rubrics follow the requested part order');
+foreach ([['part' => 1], ['part' => 3], ['criteria' => [['criterion' => "Unclear\ncriterion", 'points' => 2]]]] as $invalid) {
+    try {
+        stemStudioFormatRubricDrafts([$invalid + $drafts[0], $drafts[1]], [1, 2]);
+        $didReject = false;
+    } catch (RuntimeException $error) {
+        $didReject = true;
+    }
+    verifyStudio($didReject, 'Reject duplicate parts, unrequested parts and malformed criterion text');
+}
 $rubricQuestions = [9 => ['questionSetId' => 92, 'label' => 'Wave', 'parts' => [1, 2]]];
 $override = [9 => ['questionSetId' => 92, 'rubric' => 'Graph evidence | 2', 'parts' => [1 => 'Horizontal distance | 3', 2 => '  ']]];
 $rubricSettings = ['rubric' => 'Clear reasoning | 1', 'rubricOverrides' => stemStudioValidateRubricOverrides($override, $rubricQuestions)];

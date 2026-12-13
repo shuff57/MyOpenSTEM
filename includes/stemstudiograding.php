@@ -4,12 +4,6 @@ require_once __DIR__ . '/../assess2/AssessRecord.php';
 require_once __DIR__ . '/../assess2/AssessInfo.php';
 require_once __DIR__ . '/stemstudiorubrics.php';
 
-function stemStudioPlain(string $html): string {
-    $html = preg_replace('~<(script|style|textarea|select|button)\b[^>]*>.*?</\1>~is', ' ', $html);
-    $plain = html_entity_decode(strip_tags(preg_replace('~</(?:p|div|li|tr)>|<br\s*/?>~i', ' ', $html)), ENT_QUOTES, 'UTF-8');
-    return trim(preg_replace('/\s+/u', ' ', $plain) ?? '');
-}
-
 function stemStudioManualContext(AssessInfo $info, AssessRecord $record, int $qn, int $part, bool $scored = true): ?array {
     $stored = $record->getStudioQuestionVersion($qn, $scored);
     if (!$stored || $stored['assessmentOverride'] || $stored['group']) {
