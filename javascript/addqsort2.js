@@ -114,6 +114,10 @@ var curqlastfocus = [];
 function refreshTable() {
     tinymce.remove();
     document.getElementById("curqtbl").innerHTML = generateTable();
+    var curqTable = document.querySelector("#curqtbl table");
+    if (curqTable && typeof labelTableCells === "function") {
+        labelTableCells(curqTable);
+    }
     setupTooltips("#curqtbl");
     updateqgrpcookie();
     initeditor("selector", "div.textsegment", null, true /*inline*/, editorSetup);
@@ -1226,13 +1230,13 @@ function generateTable() {
     var totcnt = 0;
     var totmissing = false;
 
-    html += "<table cellpadding=5 class='gb questions-in-assessment'><thead><tr>";
+    html += "<table cellpadding=5 class='gb questions-in-assessment narrowcards'><thead><tr>";
     if (!beentaken) {
         html += "<th><span class='sr-only'>Select</span></th>";
     }
     html += "<th>" + _("Order") + "</th>";
     //return "<span onclick=\"toggleCollapseTextSegments();//refreshTable();\" style=\"color: grey; font-weight: normal;\" >[<span id=\"collapseexpandsymbol\">"+this.getCollapseExpandSymbol()+"</span>]</span>";
-    html += "<th>" + _("Description");
+    html += "<th class='cardtitle'>" + _("Description");
     html +=
         "</th><th><span class=\"sr-only\">" +
         _("Features") +
@@ -1857,9 +1861,16 @@ function generateTable() {
                     //} else if (badthisgrppoints) {
                     //	html += "<td class=c><span class=noticehighlight>"+curpt+"</span></td>"; //points
                 } else {
+                    var partPointsLink = '';
+                    if (assessver > 1 && curitems[j][3] === "multipart" && curitems[j][6] == 0) {
+                        partPointsLink = '<br/><a class="part-points-link" href="editpartpoints.php?id=' +
+                            curitems[j][0] + '&aid=' + curaid + '&cid=' + curcid + '">' +
+                            _("Edit part points") + '</a>';
+                    }
                     if (beentaken) {
                         html += "<td>" + curpt + 
                             (curitems[j][9] > 0 ? ECmark : '') +
+                            partPointsLink +
                             "</td>";
                     } else {
                         html +=
@@ -1873,6 +1884,7 @@ function generateTable() {
                             'aria-labelledby="qsd' + ln + '"' +
                             '/>' +
                             (curitems[j][9] > 0 ? ECmark : '') +
+                            partPointsLink +
                             '</td>'; //points
                     }
                 }

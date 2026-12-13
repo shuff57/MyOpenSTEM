@@ -293,7 +293,7 @@ function displayQuestionList(results) {
     var showcols = {};
     var $theadRow = $('<tr>').append(
         $('<th>').append($('<span class="sr-only">').text(_('Select'))),
-        $('<th>').text(_('Description')),
+        $('<th>').addClass('cardtitle').text(_('Description')),
         $('<th>').text(_('Actions'))
     );
     var sortinit = [false,'S',false];
@@ -495,6 +495,10 @@ function displayQuestionList(results) {
     setupTooltips("#myTable");
 
     initSortTable('myTable', sortinit);
+    var questionTable = document.getElementById("myTable");
+    if (questionTable && questionTable.classList.contains("narrowcards") && typeof labelTableCells === "function") {
+        labelTableCells(questionTable);
+    }
     $(".dropdown-toggle").dropdown();
     if (window.top == window.self && document.getElementById("addbar")) {
          $("#selq input[type=checkbox]").on("change", function () {

@@ -1,0 +1,1043 @@
+/* Teacher assignment authoring surfaces: Add/Remove Questions, quick question
+   builder, and part-point editing. Scoped to .teacher-authoring so the
+   assessment player and shared site styles are untouched. */
+
+.teacher-authoring {
+    --ta-ink: var(--stem-ink, #141413);
+    --ta-accent: var(--stem-accent, #4e6e8e);
+    --ta-action: var(--stem-action, #3d5a80);
+    --ta-accent-soft: color-mix(in srgb, var(--ta-accent) 9%, var(--ta-surface));
+    --ta-warm: var(--stem-warm, #b3520f);
+    --ta-page: var(--stem-paper, #f5f4ed);
+    --ta-surface: var(--stem-surface, #faf9f5);
+    --ta-surface-muted: var(--stem-paper, #f5f4ed);
+    --ta-border: var(--stem-border, #d1cfc5);
+    --ta-border-strong: var(--stem-border, #d1cfc5);
+    --ta-muted: var(--stem-quiet, #3d3d3a);
+    --ta-radius: var(--stem-radius, 4px);
+    --ta-radius-small: calc(var(--stem-radius, 4px) - 1px);
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: 4px 0 40px;
+    color: var(--ta-ink);
+    background: var(--ta-page);
+    font-family: var(--stem-font, Georgia, serif);
+    line-height: 1.5;
+    overflow-wrap: break-word;
+}
+.teacher-authoring *, .teacher-authoring *::before, .teacher-authoring *::after {
+    box-sizing: border-box;
+}
+.teacher-authoring [hidden] {
+    display: none !important;
+}
+.teacher-authoring img, .teacher-authoring video, .teacher-authoring iframe {
+    max-width: 100%;
+}
+.teacher-authoring h1, .teacher-authoring h2, .teacher-authoring h3,
+.teacher-authoring h4, .teacher-authoring legend {
+    color: var(--ta-ink);
+}
+.teacher-authoring h1 {
+    margin: 0;
+    font-size: clamp(1.5rem, 2.4vw, 2rem);
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+}
+.teacher-authoring h2 {
+    margin: 0;
+    font-size: 1.25rem;
+    line-height: 1.3;
+}
+.teacher-authoring h3 {
+    margin: 0;
+    font-size: 1.05rem;
+}
+.teacher-authoring p {
+    max-width: 75ch;
+}
+.teacher-authoring a {
+    color: var(--ta-accent);
+}
+.teacher-authoring a:hover { color: var(--ta-action); }
+.teacher-authoring a:focus-visible,
+.teacher-authoring button:focus-visible,
+.teacher-authoring input:focus-visible,
+.teacher-authoring select:focus-visible,
+.teacher-authoring textarea:focus-visible,
+.teacher-authoring summary:focus-visible,
+.teacher-authoring [tabindex]:focus-visible {
+    outline: 2px solid var(--ta-accent);
+    outline-offset: 2px;
+    border-radius: var(--ta-radius-small);
+}
+.teacher-authoring .sr-only {
+    outline-offset: 0;
+}
+body.teacher-authoring-body {
+    background: var(--stem-paper, #f5f4ed);
+}
+
+/* Surfaces and section hierarchy */
+.teacher-authoring .authoring-card {
+    margin: 0 0 18px;
+    padding: 20px;
+    background: var(--ta-surface);
+    border: 1px solid var(--ta-border);
+    border-radius: var(--ta-radius);
+    box-shadow: none;
+}
+.teacher-authoring .authoring-card > :last-child {
+    margin-bottom: 0;
+}
+.teacher-authoring .section-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--ta-border);
+}
+.teacher-authoring .section-heading p {
+    margin: 0;
+    color: var(--ta-muted);
+    font-size: 0.93rem;
+}
+.teacher-authoring .authoring-kicker {
+    margin: 0 0 4px;
+    color: var(--ta-accent);
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+}
+.teacher-authoring .authoring-subtitle {
+    margin: 6px 0 0;
+    color: var(--ta-muted);
+    font-size: 1rem;
+}
+.teacher-authoring .breadcrumb {
+    margin: 0 0 14px;
+    padding: 8px 12px;
+    color: var(--ta-muted);
+    background: transparent;
+    border: 0;
+    border-radius: var(--ta-radius-small);
+    font-size: 0.9rem;
+}
+.teacher-authoring .breadcrumb a {
+    color: var(--ta-muted);
+}
+
+/* Assignment overview */
+.teacher-authoring .assignment-overview {
+    border-top: 4px solid var(--ta-accent);
+}
+.teacher-authoring .assignment-overview-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+}
+.teacher-authoring .assignment-heading {
+    min-width: 0;
+    flex: 1 1 20rem;
+}
+.teacher-authoring .assignment-heading h1::after {
+    content: "";
+    display: block;
+    width: 72px;
+    height: 3px;
+    margin-top: 12px;
+    background: var(--ta-warm);
+}
+.teacher-authoring .assignment-overview-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    flex: 0 1 auto;
+}
+.teacher-authoring .authoring-button,
+.teacher-authoring a.authoring-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    margin: 0;
+    padding: 8px 14px;
+    border: 1px solid var(--ta-border-strong);
+    border-radius: var(--ta-radius-small);
+    color: var(--ta-ink);
+    background: var(--ta-surface);
+    font: inherit;
+    font-weight: 600;
+    line-height: 1.25;
+    text-decoration: none;
+    cursor: pointer;
+}
+.teacher-authoring .authoring-button:hover,
+.teacher-authoring a.authoring-button:hover {
+    color: var(--ta-ink);
+    background: var(--ta-accent-soft);
+    border-color: var(--ta-accent);
+}
+.teacher-authoring .authoring-button.primary,
+.teacher-authoring a.authoring-button.primary {
+    color: var(--ta-surface);
+    background: var(--ta-action);
+    border-color: var(--ta-action);
+}
+.teacher-authoring .authoring-button.primary:hover,
+.teacher-authoring a.authoring-button.primary:hover {
+    color: var(--ta-surface);
+    background: var(--ta-ink);
+    border-color: var(--ta-ink);
+}
+.teacher-authoring .assignment-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 20px 0 0;
+    padding: 16px 0 0;
+    border-top: 1px solid var(--ta-border);
+}
+.teacher-authoring .assignment-stats > div {
+    min-width: 0;
+    padding: 0 16px;
+    border-left: 1px solid var(--ta-border);
+}
+.teacher-authoring .assignment-stats > div:first-child {
+    padding-left: 0;
+    border-left: 0;
+}
+.teacher-authoring .assignment-stats dt {
+    color: var(--ta-muted);
+    font-size: 0.84rem;
+    font-weight: 600;
+}
+.teacher-authoring .assignment-stats dd {
+    margin: 3px 0 0;
+    color: var(--ta-ink);
+    font-size: 1.25rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.teacher-authoring .assignment-stats dd .small {
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+.teacher-authoring .assignment-stat-note {
+    margin: 12px 0 0;
+    color: var(--ta-muted);
+    font-size: 0.88rem;
+}
+.teacher-authoring .assignment-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+    margin-top: 0;
+    padding: 12px 20px;
+}
+.teacher-authoring .assignment-tools a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding-bottom: 2px;
+    border-bottom: 2px solid transparent;
+    font-size: 0.93rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+.teacher-authoring .assignment-tools a:hover,
+.teacher-authoring .assignment-tools a:focus-visible {
+    border-bottom-color: var(--ta-warm);
+    text-decoration: none;
+}
+.teacher-authoring .authoring-alert {
+    margin: 0 0 18px;
+    padding: 16px 18px;
+    background: #fff8e8;
+    border: 1px solid #e7c76a;
+    border-left: 4px solid #b7791f;
+    border-radius: var(--ta-radius-small);
+}
+.teacher-authoring .authoring-alert h2 {
+    margin-bottom: 6px;
+    font-size: 1.05rem;
+}
+.teacher-authoring .authoring-alert p { margin: 6px 0; }
+.teacher-authoring .authoring-status {
+    margin: 0 0 18px;
+    padding: 12px 16px;
+    background: var(--ta-accent-soft);
+    border: 1px solid var(--ta-accent);
+    border-radius: var(--ta-radius-small);
+    color: var(--ta-ink);
+}
+
+/* Buttons share the classroom accent, without touching global buttons */
+.teacher-authoring button,
+.teacher-authoring input[type=submit],
+.teacher-authoring input[type=button],
+.teacher-authoring input:not([type=checkbox]):not([type=radio]):not([type=file]):not(.mq-textarea),
+.teacher-authoring select,
+.teacher-authoring textarea:not(.mq-textarea):not(.mq-editable-field) {
+    font-family: inherit;
+}
+.teacher-authoring button.primary,
+.teacher-authoring input[type=submit].primary,
+.teacher-authoring input[type=button].primary {
+    color: var(--ta-surface);
+    background: var(--ta-action);
+    border-color: var(--ta-action);
+}
+.teacher-authoring button.primary:enabled:hover,
+.teacher-authoring button.primary:enabled:focus,
+.teacher-authoring input[type=submit].primary:enabled:hover,
+.teacher-authoring input[type=submit].primary:enabled:focus,
+.teacher-authoring input[type=button].primary:enabled:hover,
+.teacher-authoring input[type=button].primary:enabled:focus {
+    color: var(--ta-surface);
+    background: var(--ta-ink);
+    border-color: var(--ta-ink);
+}
+.teacher-authoring button:disabled {
+    cursor: not-allowed;
+}
+
+/* Quick question builder */
+.teacher-authoring .quick-question-card {
+    scroll-margin-top: 16px;
+}
+.teacher-authoring .quick-question-card > summary {
+    position: relative;
+    padding-right: 2rem;
+    cursor: pointer;
+}
+.teacher-authoring .quick-question-card > summary::after {
+    content: "";
+    position: absolute;
+    top: 0.45rem;
+    right: 0.45rem;
+    width: 0.55rem;
+    height: 0.55rem;
+    border-right: 2px solid var(--ta-accent);
+    border-bottom: 2px solid var(--ta-accent);
+    transform: rotate(45deg);
+}
+.teacher-authoring .quick-question-card:not([open]) > summary::after {
+    top: 0.3rem;
+    transform: rotate(-45deg);
+}
+.teacher-authoring .quick-question-card > summary h2 {
+    display: inline;
+}
+.teacher-authoring .quick-question-form {
+    margin: 0;
+}
+.teacher-authoring .quick-start-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(230px, 2fr);
+    gap: 16px;
+    align-items: stretch;
+    margin-bottom: 16px;
+}
+.teacher-authoring .quick-science-panel,
+.teacher-authoring .quick-type-panel {
+    min-width: 0;
+    margin: 0;
+    padding: 16px;
+    background: var(--ta-surface-muted);
+    border: 1px solid var(--ta-border);
+    border-radius: var(--ta-radius-small);
+}
+.teacher-authoring .quick-science-panel legend,
+.teacher-authoring .quick-type-panel legend,
+.teacher-authoring .quick-science-panel > label:first-child {
+    padding: 0;
+    font-weight: 700;
+}
+.teacher-authoring .quick-science-panel {
+    border-left: 4px solid var(--ta-accent);
+}
+.teacher-authoring .quick-science-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 8px;
+    margin-top: 8px;
+}
+.teacher-authoring .quick-science-controls label {
+    flex: 1 1 100%;
+    font-weight: 600;
+}
+.teacher-authoring .quick-science-controls select {
+    flex: 1 1 15rem;
+    min-width: 0;
+}
+.teacher-authoring .quick-field-help {
+    margin: 10px 0 0;
+    color: var(--ta-muted);
+    font-size: 0.87rem;
+}
+.teacher-authoring .quick-type-panel label {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: 600;
+}
+.teacher-authoring .quick-type-panel select {
+    width: 100%;
+}
+.teacher-authoring .quick-fields {
+    margin-bottom: 8px;
+}
+.teacher-authoring .quick-fields > div,
+.teacher-authoring .quick-part-card > div {
+    min-width: 0;
+}
+.teacher-authoring .quick-question-form textarea,
+.teacher-authoring .quick-question-form input[type=text],
+.teacher-authoring .quick-question-form input[type=number],
+.teacher-authoring .quick-question-form select {
+    max-width: 100%;
+    border: 1px solid var(--ta-border-strong);
+    border-radius: var(--ta-radius-small);
+    background: var(--ta-surface);
+    color: var(--ta-ink);
+}
+.teacher-authoring .quick-question-form textarea,
+.teacher-authoring .quick-question-form input[type=text] {
+    width: 100%;
+}
+.teacher-authoring .quick-question-form textarea {
+    min-height: 5.5rem;
+    padding: 9px 10px;
+    resize: vertical;
+}
+.teacher-authoring .quick-question-form input[type=text],
+.teacher-authoring .quick-question-form input[type=number],
+.teacher-authoring .quick-question-form select {
+    min-height: 40px;
+    padding: 7px 9px;
+}
+.teacher-authoring .quick-question-form input[type=number] {
+    width: auto;
+    min-width: 6.5rem;
+}
+.teacher-authoring .quick-question-form label {
+    font-weight: 600;
+}
+.teacher-authoring .quick-question-form p {
+    margin: 10px 0;
+}
+.teacher-authoring .quick-question-form details:not(.quick-question-card) {
+    margin: 12px 0;
+    padding: 10px 12px;
+    background: var(--ta-surface-muted);
+    border: 1px solid var(--ta-border);
+    border-radius: var(--ta-radius-small);
+}
+.teacher-authoring .quick-question-form details:not(.quick-question-card) summary {
+    min-height: 32px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.teacher-authoring #quick-figure-preview {
+    display: block;
+    margin-top: 10px;
+    border: 1px solid var(--ta-border);
+    border-radius: var(--ta-radius-small);
+    background: var(--ta-surface);
+}
+.teacher-authoring .quick-figure-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.teacher-authoring .quick-submit-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--ta-border);
+}
+.teacher-authoring .quick-submit-row button[type=submit] {
+    min-height: 42px;
+    padding-inline: 20px;
+    font-weight: 700;
+}
+.teacher-authoring #quick-question-status {
+    flex: 1 1 16rem;
+    min-height: 1.4em;
+    margin: 0;
+    color: var(--ta-muted);
+}
+
+/* Multipart builder */
+.teacher-authoring #quick-multipart-fields {
+    min-width: 0;
+    margin: 18px 0 0;
+    padding: 16px;
+    background: var(--ta-accent-soft);
+    border: 1px solid var(--ta-border);
+    border-radius: var(--ta-radius);
+}
+.teacher-authoring #quick-multipart-fields > legend {
+    padding: 0 6px;
+    font-size: 1.05rem;
+    font-weight: 600;
+}
+.teacher-authoring #quick-multipart-fields > p {
+    margin: 8px 0;
+}
+.teacher-authoring #quick-multipart-intro {
+    width: 100%;
+}
+.teacher-authoring .quick-custom-points {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 8px 10px;
+    background: var(--ta-surface);
+    border: 1px solid var(--ta-border);
+    border-radius: var(--ta-radius-small);
+}
+.teacher-authoring .quick-custom-points input {
+    width: 1.1rem;
+    height: 1.1rem;
+    margin: 0;
+}
+.teacher-authoring #quick-multipart-points-summary {
+    margin: 12px 0;
+    padding: 10px 12px;
+    background: var(--ta-accent-soft);
+    border: 1px solid var(--ta-accent);
+    border-radius: var(--ta-radius-small);
+}
+.teacher-authoring #quick-multipart-points-summary output {
+    display: inline-block;
+    min-width: 3ch;
+    margin-left: 6px;
+    font-size: 1.2rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.teacher-authoring #quick-multipart-points-summary .quick-points-help {
+    display: block;
+    margin-top: 4px;
+    color: var(--ta-muted);
+    font-size: 0.85rem;
+}
+.teacher-authoring #quick-multipart-points-warning,
+.teacher-authoring #part-points-total-warning {
+    display: block;
+    margin-top: 6px;
+}
+.teacher-authoring #quick-multipart-parts {
+    display: grid;
+    gap: 12px;
+    margin-top: 14px;
+}
+.teacher-authoring .quick-part-card {
+    min-width: 0;
+    margin: 0;
+    padding: 14px;
+    background: var(--ta-surface);
+    border: 1px solid var(--ta-border);
+    border-radius: var(--ta-radius);
+}
+.teacher-authoring .quick-part-card > legend {
+    padding: 0;
+}
+.teacher-authoring .quick-part-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 0 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--ta-border);
+}
+.teacher-authoring .quick-part-heading {
+    font-size: 1rem;
+    font-weight: 600;
+}
+.teacher-authoring .quick-part-header .quick-part-remove {
+    margin: 0;
+    min-height: 36px;
+}
+.teacher-authoring .quick-part-points-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    background: var(--ta-accent-soft);
+    border-radius: var(--ta-radius-small);
+}
+.teacher-authoring .quick-part-points-row input {
+    width: 7rem;
+}
+.teacher-authoring #quick-multipart-add {
+    margin-top: 12px;
+}
+
+/* Current questions */
+.teacher-authoring .current-questions {
+    scroll-margin-top: 16px;
+}
+.teacher-authoring #curqform {
+    margin: 0;
+}
+.teacher-authoring #curqform > .stickyonscroll {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    padding: 10px 0;
+}
+.teacher-authoring #curqform > .stickyonscroll[data-fixed=true] {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--ta-border);
+}
+.teacher-authoring #submitnotice {
+    flex: 1 1 12rem;
+    min-height: 1.2em;
+}
+.teacher-authoring .authoring-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+.teacher-authoring table.gb {
+    width: 100%;
+    margin: 0;
+    color: var(--ta-ink);
+    border-collapse: collapse;
+}
+.teacher-authoring table.gb thead th {
+    padding: 10px 8px;
+    color: var(--ta-muted);
+    background: var(--ta-surface-muted);
+    border-top: 1px solid var(--ta-border);
+    border-bottom: 1px solid var(--ta-border);
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-align: left;
+    vertical-align: bottom;
+}
+.teacher-authoring table.gb tbody td {
+    padding: 10px 8px;
+    border-bottom: 1px solid var(--ta-border);
+    vertical-align: top;
+}
+.teacher-authoring table.gb tbody tr:last-child td {
+    border-bottom: 0;
+}
+.teacher-authoring table.gb .description-cell {
+    max-width: 34rem;
+}
+.teacher-authoring .questions-in-assessment input[type=number] {
+    width: 4.5rem;
+    max-width: 100%;
+    min-height: 36px;
+    padding: 5px;
+    text-align: center;
+}
+.teacher-authoring .questions-in-assessment .dropdown-toggle {
+    min-width: 38px;
+    min-height: 36px;
+}
+.teacher-authoring .questions-in-assessment td {
+    overflow-wrap: anywhere;
+}
+.teacher-authoring .part-points-link {
+    display: inline-block;
+    margin-top: 4px;
+    font-size: 0.82rem;
+    white-space: normal;
+}
+.teacher-authoring .tox-tinymce,
+.teacher-authoring .intro,
+.teacher-authoring .intro-like {
+    max-width: 100%;
+}
+.teacher-authoring .pagetitle h1 {
+    margin: 0 0 16px;
+}
+.teacher-authoring .questions-in-assessment td:last-child {
+    text-align: right;
+    white-space: nowrap;
+}
+.teacher-authoring .questions-in-assessment .textsegmentrow td {
+    background: var(--ta-surface-muted);
+}
+.teacher-authoring .questions-in-assessment .textsegment {
+    max-width: 100%;
+}
+.teacher-authoring #add-text-button {
+    margin-top: 8px;
+}
+.teacher-authoring .question-totals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 24px;
+    margin: 14px 0 0;
+    padding: 12px 14px;
+    background: var(--ta-surface-muted);
+    border: 1px solid var(--ta-border);
+    border-radius: var(--ta-radius-small);
+}
+.teacher-authoring .question-totals p { margin: 0; }
+.teacher-authoring .no-questions {
+    padding: 16px;
+    background: var(--ta-surface-muted);
+    border: 1px dashed var(--ta-border-strong);
+    border-radius: var(--ta-radius-small);
+}
+.teacher-authoring .no-questions p { margin: 0 0 8px; }
+.teacher-authoring #helpwithadding ul {
+    margin: 8px 0;
+    padding-left: 22px;
+}
+.teacher-authoring #helpwithadding li { margin: 6px 0; }
+
+/* Page-level actions */
+.teacher-authoring .authoring-actions-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 18px;
+    padding: 14px 16px;
+    background: var(--ta-surface);
+    border: 1px solid var(--ta-border);
+    border-radius: var(--ta-radius);
+}
+.teacher-authoring .authoring-actions-bar > * {
+    margin: 0;
+}
+.teacher-authoring .authoring-actions-bar .spacer {
+    flex: 1 1 auto;
+}
+
+/* Question bank search */
+.teacher-authoring .question-bank-card {
+    scroll-margin-top: 16px;
+}
+.teacher-authoring #fullqsearchwrap,
+.teacher-authoring #qsearchbarswrap,
+.teacher-authoring #searchwrap {
+    min-width: 0;
+    max-width: 100%;
+}
+.teacher-authoring #qsearchbarswrap {
+    max-width: none;
+}
+.teacher-authoring .searchbar {
+    align-items: stretch;
+    gap: 6px;
+}
+.teacher-authoring #searchwrap > #search {
+    min-height: 40px;
+    border: 1px solid var(--ta-border-strong);
+    border-radius: var(--ta-radius-small);
+}
+.teacher-authoring #searchwrap.hastext > #search {
+    width: calc(100% - 30px);
+}
+.teacher-authoring .selectedlibs {
+    margin-top: 10px;
+    border: 1px solid var(--ta-border);
+    border-radius: var(--ta-radius-small);
+    color: var(--ta-ink);
+    background: var(--ta-surface-muted);
+}
+.teacher-authoring table.zebra tbody tr:nth-of-type(even) {
+    background-color: transparent;
+}
+.teacher-authoring .potential-question-list {
+    margin-top: 12px;
+}
+.teacher-authoring .potential-question-list td label {
+    cursor: pointer;
+}
+.teacher-authoring .potential-question-list tbody tr:hover {
+    background: var(--ta-surface-muted);
+}
+.teacher-authoring #selq {
+    margin: 0;
+}
+.teacher-authoring #searchnums {
+    color: var(--ta-muted);
+}
+.teacher-authoring #addbar {
+    align-items: center;
+    gap: 6px;
+}
+.teacher-authoring #addbar:not(.sr-only) {
+    display: flex;
+    flex-wrap: wrap;
+}
+.teacher-authoring #addbar.footerbar {
+    right: 0;
+    width: 100%;
+    max-width: 100%;
+    padding: 10px 15px;
+}
+.teacher-authoring #addbar.footerbar.sr-only {
+    width: 1px;
+    padding: 0;
+}
+
+/* Part points editor */
+.teacher-authoring .part-points-card {
+    max-width: 760px;
+}
+.teacher-authoring .part-points-question {
+    margin: 0 0 8px;
+    font-size: 1.08rem;
+    font-weight: 600;
+}
+.teacher-authoring .part-points-help {
+    margin: 0 0 16px;
+    color: var(--ta-muted);
+}
+.teacher-authoring .part-points-grid {
+    display: grid;
+    gap: 10px;
+    margin: 16px 0;
+}
+.teacher-authoring .part-point-row {
+    display: grid;
+    grid-template-columns: minmax(6rem, 1fr) minmax(7rem, 10rem);
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    background: var(--ta-surface-muted);
+    border: 1px solid var(--ta-border);
+    border-radius: var(--ta-radius-small);
+}
+.teacher-authoring .part-point-row label {
+    font-weight: 600;
+}
+.teacher-authoring .part-point-row input {
+    width: 100%;
+    min-height: 40px;
+    padding: 7px 9px;
+    border: 1px solid var(--ta-border-strong);
+    border-radius: var(--ta-radius-small);
+    color: var(--ta-ink);
+    background: var(--ta-surface);
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+}
+.teacher-authoring .part-points-total {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 16px 0;
+    padding: 14px 16px;
+    background: var(--ta-accent-soft);
+    border: 1px solid var(--ta-accent);
+    border-radius: var(--ta-radius-small);
+}
+.teacher-authoring .part-points-total output {
+    font-size: 1.5rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.teacher-authoring .part-points-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+/* Narrow screens: stack the dense authoring tables into labelled cards. The
+   labelTableCells() helper in general.js supplies data-label/cardtitle. */
+@media (max-width: 760px) {
+    .teacher-authoring .authoring-card {
+        padding: 15px;
+        border-radius: var(--ta-radius);
+    }
+    .teacher-authoring .quick-start-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .teacher-authoring .assignment-stats {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+    }
+    .teacher-authoring .assignment-stats > div,
+    .teacher-authoring .assignment-stats > div:first-child {
+        padding: 10px 0;
+        border-top: 1px solid var(--ta-border);
+        border-left: 0;
+    }
+    .teacher-authoring .assignment-stats > div:first-child {
+        padding-top: 0;
+        border-top: 0;
+    }
+    .teacher-authoring .assignment-overview-actions,
+    .teacher-authoring .assignment-overview-actions .authoring-button {
+        width: 100%;
+    }
+    .teacher-authoring .assignment-tools {
+        gap: 0 14px;
+        padding-inline: 15px;
+    }
+    .teacher-authoring .quick-science-controls select,
+    .teacher-authoring .quick-science-controls button {
+        flex: 1 1 100%;
+        width: 100%;
+    }
+    .teacher-authoring .authoring-table-wrap {
+        overflow-x: visible;
+    }
+    .teacher-authoring table.gb thead {
+        display: none;
+    }
+    .teacher-authoring table.narrowcards,
+    .teacher-authoring table.narrowcards > tbody {
+        display: block;
+        width: 100%;
+    }
+    .teacher-authoring table.narrowcards > tbody > tr {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 4px 10px;
+        margin: 0 0 12px;
+        padding: 12px;
+        background: var(--ta-surface);
+        border: 1px solid var(--ta-border);
+        border-radius: var(--ta-radius);
+    }
+    .teacher-authoring table.narrowcards > tbody > tr > * {
+        max-width: 100%;
+        padding: 3px 0;
+        border: 0;
+        text-align: left;
+    }
+    .teacher-authoring table.narrowcards > tbody > tr > :empty {
+        display: none;
+    }
+    .teacher-authoring table.narrowcards > tbody > tr > .cardlead {
+        flex: 0 0 2.25rem;
+        box-sizing: border-box;
+        margin: 0;
+        padding-top: 5px;
+        background: transparent;
+        text-align: center;
+    }
+    .teacher-authoring table.narrowcards > tbody > tr > .cardtitle {
+        flex: 1 1 calc(100% - 3.25rem);
+        min-width: 0;
+        background: transparent;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+    .teacher-authoring table.narrowcards > tbody > tr > .cardtitle:first-child,
+    .teacher-authoring table.narrowcards > tbody > tr > [colspan] {
+        flex-basis: 100%;
+    }
+    .teacher-authoring table.narrowcards td[data-label]::before {
+        content: attr(data-label) ": ";
+        display: inline-block;
+        margin-right: 4px;
+        color: var(--ta-muted);
+        font-size: 0.82rem;
+        font-weight: 600;
+    }
+    .teacher-authoring .questions-in-assessment > tbody > tr > td.cardtitle {
+        flex-basis: calc(100% - 5.5rem);
+    }
+    .teacher-authoring .questions-in-assessment > tbody > tr > td:nth-child(2).cardlead {
+        flex-basis: auto;
+        min-width: 2.6rem;
+        white-space: nowrap;
+    }
+    .teacher-authoring .questions-in-assessment td:last-child {
+        text-align: left;
+        white-space: normal;
+    }
+    .teacher-authoring .questions-in-assessment input[type=number] {
+        width: 5rem;
+    }
+    .teacher-authoring .potential-question-list td.cardtitle {
+        flex-basis: calc(100% - 3.25rem);
+    }
+    .teacher-authoring .potential-question-list td[data-label] {
+        flex: 1 1 100%;
+        overflow-wrap: anywhere;
+    }
+    .teacher-authoring .potential-question-list .splitbtn {
+        display: inline-flex;
+        flex-wrap: wrap;
+    }
+    .teacher-authoring .searchbar,
+    .teacher-authoring .searchbar > .flexrow {
+        flex-wrap: wrap;
+    }
+    .teacher-authoring .searchbar > .flexrow {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+    .teacher-authoring .advsearch {
+        width: min(80vw, 26rem);
+        max-width: calc(100vw - 32px);
+    }
+    .teacher-authoring .mform > div {
+        flex-wrap: wrap;
+    }
+    .teacher-authoring .mform > div > label {
+        flex: 1 1 100%;
+        min-width: 0;
+        margin: 0 0 4px;
+    }
+    .teacher-authoring .mform > div > label + * {
+        min-width: 0;
+        max-width: 100%;
+    }
+    .teacher-authoring .part-point-row {
+        grid-template-columns: minmax(0, 1fr) minmax(6.5rem, 8rem);
+    }
+}
+@media (max-width: 420px) {
+    .teacher-authoring {
+        padding-inline: 0;
+    }
+    .teacher-authoring .authoring-card {
+        padding: 13px;
+    }
+    .teacher-authoring .assignment-tools {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .teacher-authoring .part-point-row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 5px;
+    }
+    .teacher-authoring .quick-submit-row,
+    .teacher-authoring .authoring-actions-bar,
+    .teacher-authoring .part-points-actions {
+        align-items: stretch;
+        flex-direction: column;
+    }
+    .teacher-authoring .quick-submit-row > *,n    .teacher-authoring .authoring-actions-bar > *,n    .teacher-authoring .part-points-actions > * {
+        width: 100%;
+        margin: 0;
+        text-align: center;
+    }
+}

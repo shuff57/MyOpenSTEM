@@ -18,8 +18,18 @@ $(function() {
     var customPartPoints = document.getElementById('quick-multipart-custom-points');
     var pointsSummary = document.getElementById('quick-multipart-points-summary');
     var pointsTotal = document.getElementById('quick-multipart-points-total');
+    var pointsWarning = document.getElementById('quick-multipart-points-warning');
     var nextPartIndex = 0;
     var figureURL;
+
+    document.querySelectorAll('a[href="#quick-question"], a[href="#quick-science-templates"]').forEach(function(link) {
+        link.addEventListener('click', function() {
+            var builder = document.getElementById('quick-question');
+            if (builder && builder.tagName === 'DETAILS') {
+                builder.open = true;
+            }
+        });
+    });
 
     function updateTypedFields(container, answerType) {
         $(container).find('[data-quick-types]').each(function() {
@@ -63,7 +73,12 @@ $(function() {
         var count = parts.children.length;
         addPartButton.disabled = count >= 6;
         Array.from(parts.children).forEach(function(part, index) {
-            part.querySelector('[data-quick-part-title]').textContent = _('Part %d').replace('%d', index + 1);
+            var partTitle = _('Part %d').replace('%d', index + 1);
+            part.querySelector('[data-quick-part-title]').textContent = partTitle;
+            var visibleTitle = part.querySelector('[data-quick-part-title-display]');
+            if (visibleTitle) {
+                visibleTitle.textContent = partTitle;
+            }
             part.querySelector('[data-quick-remove-part]').disabled = count <= 2;
             updateTypedFields(part, part.querySelector('[data-quick-part-type]').value);
         });
@@ -73,17 +88,20 @@ $(function() {
     function updatePartPoints() {
         var enabled = customPartPoints.checked;
         var totalHundredths = 0;
-        var valid = true;
+        var inputsValid = true;
         pointsSummary.hidden = !enabled;
         parts.querySelectorAll('[data-quick-part-points]').forEach(function(input) {
             input.disabled = !enabled;
             input.closest('[data-quick-part-points-row]').hidden = !enabled;
             if (enabled) {
-                valid = valid && input.validity.valid;
-                totalHundredths += Math.round(input.valueAsNumber * 100);
+                inputsValid = inputsValid && input.validity.valid;
+                totalHundredths += Number.isFinite(input.valueAsNumber) ? Math.round(input.valueAsNumber * 100) : 0;
             }
         });
-        pointsTotal.value = valid ? (totalHundredths / 100).toLocaleString() : '—';
+        var wholeTotal = totalHundredths >= 100 && totalHundredths <= 999800 && totalHundredths % 100 === 0;
+        pointsTotal.value = inputsValid ? (totalHundredths / 100).toLocaleString() : '—';
+        pointsTotal.setAttribute('aria-invalid', enabled && !wholeTotal ? 'true' : 'false');
+        pointsWarning.hidden = !enabled || !inputsValid || wholeTotal;
     }
 
     function updateFields() {

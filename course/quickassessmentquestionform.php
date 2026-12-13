@@ -87,32 +87,40 @@ $scienceTemplates['punnett-multipart'] = [
     ],
 ];
 ?>
-<details id="quick-question">
-    <summary><?php echo _('Create a question'); ?></summary>
-    <form id="quick-question-form" method="post" enctype="multipart/form-data" action="addquestionssave.php?cid=<?php echo $cid ?>&amp;aid=<?php echo $aid ?>">
+<details id="quick-question" class="authoring-card quick-question-card" aria-labelledby="quick-question-heading" open>
+    <summary class="section-heading">
+        <h2 id="quick-question-heading"><?php echo _('Create a question'); ?></h2>
+    </summary>
+    <form id="quick-question-form" class="quick-question-form" method="post" enctype="multipart/form-data" action="addquestionssave.php?cid=<?php echo $cid ?>&amp;aid=<?php echo $aid ?>">
         <input type="hidden" name="quicktoken" value="<?php echo $quickToken ?>">
-        <details>
-            <summary><?php echo _('Science templates'); ?></summary>
-            <p><label for="quick-science-template"><?php echo _('Template'); ?></label>
-                <select id="quick-science-template" style="max-width: 100%">
-                    <option value=""><?php echo _('Choose a science template'); ?></option>
-                    <?php foreach ($scienceTemplates as $key => $template) { ?>
-                    <option value="<?php echo $key ?>"><?php echo Sanitize::encodeStringForDisplay($template['label']); ?></option>
+        <div class="quick-start-grid">
+            <fieldset class="quick-science-panel" id="quick-science-templates">
+                <legend><?php echo _('Science templates'); ?></legend>
+                <div class="quick-science-controls">
+                    <label for="quick-science-template"><?php echo _('Template'); ?></label>
+                    <select id="quick-science-template">
+                        <option value=""><?php echo _('Choose a science template'); ?></option>
+                        <?php foreach ($scienceTemplates as $key => $template) { ?>
+                        <option value="<?php echo $key ?>"><?php echo Sanitize::encodeStringForDisplay($template['label']); ?></option>
+                        <?php } ?>
+                    </select>
+                    <button type="button" id="quick-science-load" disabled><?php echo _('Load template'); ?></button>
+                </div>
+                <p class="quick-field-help"><?php echo _('Load a ready-made graph, heating curve, or Punnett square, including its figure and question parts.'); ?></p>
+                <script id="quick-science-data" type="application/json"><?php echo json_encode($scienceTemplates, JSON_HEX_TAG); ?></script>
+            </fieldset>
+            <div class="quick-type-panel">
+                <label for="quick-question-type"><?php echo _('Question type'); ?></label>
+                <select id="quick-question-type" name="quickquestion[type]">
+                    <?php foreach ($quickPartTypes as $key => $label) { ?>
+                    <option value="<?php echo $key ?>"><?php echo Sanitize::encodeStringForDisplay($label); ?></option>
                     <?php } ?>
+                    <option value="multipart"><?php echo _('Multipart science'); ?></option>
+                    <option value="trig"><?php echo _('Sine or cosine graph'); ?></option>
                 </select>
-                <button type="button" id="quick-science-load" disabled><?php echo _('Load template'); ?></button></p>
-            <script id="quick-science-data" type="application/json"><?php echo json_encode($scienceTemplates, JSON_HEX_TAG); ?></script>
-        </details>
-        <p><label for="quick-question-type"><?php echo _('Question type'); ?></label>
-            <select id="quick-question-type" name="quickquestion[type]">
-                <?php foreach ($quickPartTypes as $key => $label) { ?>
-                <option value="<?php echo $key ?>"><?php echo Sanitize::encodeStringForDisplay($label); ?></option>
-                <?php } ?>
-                <option value="multipart"><?php echo _('Multipart science'); ?></option>
-                <option value="trig"><?php echo _('Sine or cosine graph'); ?></option>
-            </select>
-        </p>
-        <div id="quick-question-fields">
+            </div>
+        </div>
+        <div id="quick-question-fields" class="quick-fields">
             <?php
             $quickFieldPrefix = 'quick-';
             $quickFieldName = 'quickquestion';
@@ -142,26 +150,31 @@ $scienceTemplates['punnett-multipart'] = [
             <p><label for="quick-multipart-intro"><?php echo _('Shared instructions (optional)'); ?></label><br>
                 <textarea id="quick-multipart-intro" name="quickquestion[multipartintro]" rows="3" maxlength="2000"></textarea></p>
             <p><?php echo _('Parts are shown together and share the question points equally by default.'); ?></p>
-            <p><label><input id="quick-multipart-custom-points" type="checkbox" name="quickquestion[custompartpoints]" value="1">
+            <p><label class="quick-custom-points"><input id="quick-multipart-custom-points" type="checkbox" name="quickquestion[custompartpoints]" value="1">
                 <?php echo _('Set points per part'); ?></label></p>
             <p id="quick-multipart-points-summary" hidden>
                 <label for="quick-multipart-points-total"><?php echo _('Question total'); ?></label>
-                <output id="quick-multipart-points-total"></output><br>
-                <?php echo _('Part points may have up to two decimal places. The total must be a whole number.'); ?>
+                <output id="quick-multipart-points-total"></output>
+                <span class="quick-points-help"><?php echo _('Part points may have up to two decimal places. The total must be a whole number.'); ?></span>
+                <span id="quick-multipart-points-warning" class="noticetext" role="alert" hidden><?php echo _('The part points must add up to a whole-number total from 1 to 9998.'); ?></span>
             </p>
             <div id="quick-multipart-parts"></div>
             <p><button id="quick-multipart-add" type="button"><?php echo _('Add part'); ?></button></p>
         </fieldset>
         <template id="quick-multipart-part-template">
-            <fieldset>
-                <legend data-quick-part-title></legend>
+            <fieldset class="quick-part-card">
+                <legend class="sr-only" data-quick-part-title></legend>
+                <div class="quick-part-header">
+                    <span class="quick-part-heading" data-quick-part-title-display aria-hidden="true"></span>
+                    <button type="button" class="linkbutton quick-part-remove" data-quick-remove-part><?php echo _('Remove part'); ?></button>
+                </div>
                 <p><label for="quick-part-__part__-type"><?php echo _('Answer type'); ?></label>
                     <select id="quick-part-__part__-type" name="quickquestion[parts][__part__][type]" data-quick-part-type>
                         <?php foreach ($quickPartTypes as $key => $label) { ?>
                         <option value="<?php echo $key ?>"><?php echo Sanitize::encodeStringForDisplay($label); ?></option>
                         <?php } ?>
                     </select></p>
-                <p data-quick-part-points-row hidden>
+                <p class="quick-part-points-row" data-quick-part-points-row hidden>
                     <label for="quick-part-__part__-points"><?php echo _('Points for this part'); ?></label>
                     <input id="quick-part-__part__-points" type="number" name="quickquestion[parts][__part__][points]"
                         value="1" min="0.01" max="9998" step="0.01" required disabled data-quick-part-points>
@@ -171,10 +184,9 @@ $scienceTemplates['punnett-multipart'] = [
                 $quickFieldName = 'quickquestion[parts][__part__]';
                 require 'quickassessmentpartfields.php';
                 ?>
-                <button type="button" class="linkbutton" data-quick-remove-part><?php echo _('Remove part'); ?></button>
             </fieldset>
         </template>
-        <details>
+        <details class="quick-figure-details">
             <summary><?php echo _('Import a verSHion figure'); ?></summary>
             <p><label for="quick-figure-file"><?php echo _('Student PNG'); ?></label>
                 <input id="quick-figure-file" type="file" name="quickfigure" accept=".png,image/png" aria-describedby="quick-figure-help">
@@ -184,7 +196,9 @@ $scienceTemplates['punnett-multipart'] = [
                 <input id="quick-figure-alt" type="text" name="quickquestion[figurealt]" maxlength="254"></p>
             <p><img id="quick-figure-preview" alt="" style="max-width: min(100%, 28rem); max-height: 16rem" hidden></p>
         </details>
-        <p><button type="submit" class="primary"><?php echo _('Add to assessment'); ?></button></p>
-        <p id="quick-question-status" role="status" aria-live="polite"></p>
+        <div class="quick-submit-row">
+            <button type="submit" class="primary"><?php echo _('Add to assessment'); ?></button>
+            <p id="quick-question-status" role="status" aria-live="polite"></p>
+        </div>
     </form>
 </details>

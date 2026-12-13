@@ -402,16 +402,17 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         var assessver = '$aver';
         var qscolmask = $qscolmask;
 		</script>";
-    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=121226\"></script>";
+    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=121326\"></script>";
     if (!$beentaken && $aver > 1) {
-        $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=5\"></script>";
+        $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=6\"></script>";
     }
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>";
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=111026\"></script>";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=121326\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=080818\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
     $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=090226\" type=\"text/css\" />";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=121326\" type=\"text/css\" />";
     $placeinhead .= '<script>
         $(function() {
             if (window.top != window.self) {
@@ -515,37 +516,69 @@ if ($overwriteBody==1) {
         var cursearchtype = '<?php echo Sanitize::simpleString($searchtype); ?>';
 	</script>
 
+	<script>document.body.classList.add('teacher-authoring-body');</script>
+	<div class="teacher-authoring addquestions-page">
 	<div class="breadcrumb"><?php echo $curBreadcrumb ?></div>
 
-	<div id="headeraddquestions" class="pagetitle">
-		<h1><?php echo _('Add/Remove Questions'); ?></h1>
-	</div>
-    <div class="cp">
-        <span class="column">
+	<section class="authoring-card assignment-overview" aria-labelledby="assignment-title">
+		<div class="assignment-overview-main">
+			<div class="assignment-heading">
+				<p class="authoring-kicker"><?php echo _('Assessment'); ?></p>
+				<h1 id="assignment-title"><?php echo Sanitize::encodeStringForDisplay($assessmentname); ?></h1>
+				<p class="authoring-subtitle"><?php echo _('Add/Remove Questions'); ?></p>
+			</div>
+			<?php if (!$beentaken && $aver > 1) { ?>
+			<div class="assignment-overview-actions">
+				<a class="authoring-button primary" href="#quick-question"><?php echo _('Create a question'); ?></a>
+				<a class="authoring-button" href="#quick-science-templates"><?php echo _('Science templates'); ?></a>
+				<a class="authoring-button" href="#questions-in-assessment"><?php echo _('Questions in Assessment'); ?></a>
+			</div>
+			<?php } ?>
+		</div>
+		<dl class="assignment-stats">
+			<div>
+				<dt><?php echo _('Assessment points total:'); ?></dt>
+				<dd><span id="pttotal">0</span></dd>
+			</div>
+			<div>
+				<dt><?php echo _('Estimated average time:'); ?></dt>
+				<dd><span id="avgtimetotal">0</span> <?php echo _('min'); ?></dd>
+			</div>
+			<div>
+				<dt><span data-tip="<?php echo Sanitize::encodeStringForDisplay(_('95th percentile: 95% of past students would take this long or less to complete 1 try at each question')) ?>">P<sub>95</sub></span></dt>
+				<dd><span id="p95timetotal">0</span> <?php echo _('min'); ?></dd>
+			</div>
+		</dl>
+		<p id="avgtimemissing" class="assignment-stat-note" style="display:none;"><em><?php echo _('Not all questions have time data yet, so this estimate will be inaccurate.');?></em></p>
+		<?php if ($showtimewarning) {
+			echo '<p class="assignment-stat-note">'._('Your assessment allows multiple attempts or tries on questions, so keep in mind the estimate is for a single try at each question.').'</p>';
+		}?>
+	</section>
+
+    <div class="cp authoring-card assignment-tools">
 <?php
     echo '<a href="'.$addassess.'?id='.$aid.'&amp;cid='.$cid.'">'._('Assessment Settings').'</a>';
-    echo '<br><a href="categorize.php?aid='.$aid.'&amp;cid='.$cid.'&from=addq2">'._('Categorize Questions').'</a>';
-    echo '<br><a href="';
+    echo '<a href="categorize.php?aid='.$aid.'&amp;cid='.$cid.'&from=addq2">'._('Categorize Questions').'</a>';
+    echo '<a href="';
     if (isset($CFG['GEN']['pandocserver']) || ($CFG['GEN']['pandocwasm'] ?? true) !== false) {
         echo 'printlayoutword.php?cid='.$cid.'&aid='.$aid;
     } else {
         echo 'printlayoutbare.php?cid='.$cid.'&aid='.$aid;
     }
     echo '&from=addq2">'._('Create Print Version').'</a>';
-    echo '</span><span class="column">';
     echo '<a href="assessendmsg.php?aid='.$aid.'&amp;cid='.$cid.'&from=addq2">'._('Define End Messages').'</a>';
     if ($aver > 1 && $submitby == 'by_assessment') {
-        echo '<br><a href="autoexcuse.php?aid='.$aid.'&amp;cid='.$cid.'&from=addq2">'._('Define Auto-Excuse').'</a>';
+        echo '<a href="autoexcuse.php?aid='.$aid.'&amp;cid='.$cid.'&from=addq2">'._('Define Auto-Excuse').'</a>';
     }
-    echo '<br><a href="findquestion.php?aid='.$aid.'&amp;cid='.$cid.'&amp;from=addq2">'._('Find Question in Course').'</a>';
-    echo '<br><a href="addquestions.php?aid='.$aid.'&amp;cid='.$cid.'">'._('Use Classic Add/Remove').'</a>';
-
-	echo '</span><br class=clear /></div>';
+    echo '<a href="findquestion.php?aid='.$aid.'&amp;cid='.$cid.'&amp;from=addq2">'._('Find Question in Course').'</a>';
+    echo '<a href="addquestions.php?aid='.$aid.'&amp;cid='.$cid.'">'._('Use Classic Add/Remove').'</a>';
+    echo '</div>';
     if ($hiddenFromStudents && $aver > 1) {
-        echo '<p>' . _('Hidden from students. To publish, choose Show by Dates in Assessment Settings.') . '</p>';
+        echo '<p class="authoring-status">' . _('Hidden from students. To publish, choose Show by Dates in Assessment Settings.') . '</p>';
     }
 	if ($beentaken) {
 ?>
+	<div class="authoring-alert" role="alert">
 	<h2><?php echo _("Warning") ?></h2>
 	<p><?php echo _("This assessment has already been taken.  Adding or removing questions, or changing a	question's settings (point value, penalty, attempts) now would majorly mess things up. If you want to make these changes, you need to clear all existing assessment attempts") ?>
 	</p>
@@ -554,15 +587,15 @@ if ($overwriteBody==1) {
 		<?php echo _('View Scores');?>
 	</a>
 	</p>
+	</div>
 <?php
 	}
-?>
-	<h2><?php echo _('Questions in Assessment'),' - ',Sanitize::encodeStringForDisplay($assessmentname); ?></h2>
-
-<?php
     if (!$beentaken && $aver > 1) {
         require 'quickassessmentquestionform.php';
     }
+?>
+	<section class="authoring-card current-questions" id="questions-in-assessment" aria-labelledby="questions-heading">
+	<div class="section-heading"><h2 id="questions-heading"><?php echo _('Questions in Assessment'); ?></h2></div>
     echo '<div id="noqs"'. (count($jsarr)==0?'':' style="display:none;"') . '>';
     echo "<p>"._("No Questions currently in assessment")."</p>\n";
 
@@ -620,19 +653,9 @@ if ($overwriteBody==1) {
 ?>
 		<span id="submitnotice" class=noticetext></span>
 		</div>
-		<div id="curqtbl"></div>
+		<div class="authoring-table-wrap"><div id="curqtbl"></div></div>
 
 	</form>
-	<p><?php echo _('Assessment points total:') ?> <span id="pttotal"></span><br>
-	   <?php echo _('Estimated average time:') ?> <span id="avgtimetotal"></span> <?php echo _('min'); ?>. 
-		<span class="nowrap" data-tip="<?php echo Sanitize::encodeStringForDisplay(_('95th percentile: 95% of past students would take this long or less to complete 1 try at each question')) ?>">P<sub>95</sub>: <span id="p95timetotal"></span> <?php echo _('min'); ?>.</span>
-		<span id="avgtimemissing" class="small" style="display:none;"><br><em><?php echo _('Not all questions have time data yet, so this estimate will be inaccurate.');?></em></span>
-		<?php if ($showtimewarning) {
-			echo '<br><span class="small">'._('Your assessment allows multiple attempts or tries on questions, so keep in mind the estimate is for a single try at each question.').'</span>';
-		}?>
-		<br/>
-		
-	</p>
 	<?php if (!empty($introconvertmsg)) {echo $introconvertmsg;}?>
 	<script>
 		var itemarray = <?php echo json_encode($jsarr, JSON_HEX_QUOT|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_INVALID_UTF8_IGNORE); ?>;
@@ -645,16 +668,17 @@ if ($overwriteBody==1) {
 		refreshTable();
 	</script>
 <?php
-    
 	if ($displaymethod=='VideoCue' || $displaymethod == 'video_cued') {
-		echo '<p><input type=button value="'._('Define Video Cues').'" onClick="window.location=\'addvideotimes.php?cid='.$cid.'&from=addq2&aid='.$aid.'\'"/></p>';
+		echo '<p class="assignment-stat-note"><input type=button value="'._('Define Video Cues').'" onClick="window.location=\'addvideotimes.php?cid='.$cid.'&from=addq2&aid='.$aid.'\'"/></p>';
 	} else if ($displaymethod == 'full') {
-		echo '<p>'._('You can break your assessment into pages by using the +Text button and selecting the New Page option.').'</p>';
+		echo '<p class="assignment-stat-note">'._('You can break your assessment into pages by using the +Text button and selecting the New Page option.').'</p>';
 	}
 ?>
-	<p>
-		<a class="abutton" href="course.php?cid=<?php echo $cid ?>" onclick="return prePageChange()"><?php echo _("Done"); ?></a>
-		<button type="button" title=<?php echo '"'._("Preview this assessment").'"'; ?> onClick="window.open('<?php
+	</section>
+
+	<div class="authoring-actions-bar">
+		<a class="authoring-button primary" href="course.php?cid=<?php echo $cid ?>" onclick="return prePageChange()"><?php echo _("Done"); ?></a>
+		<button type="button" class="authoring-button" title=<?php echo '"'._("Preview this assessment").'"'; ?> onClick="window.open('<?php
 			if ($aver > 1) {
 				echo $imasroot . '/assess2/?cid=' . $cid . '&aid=' . $aid;
 			} else {
@@ -662,16 +686,16 @@ if ($overwriteBody==1) {
 			}
         ?>','Testing','width='+(.4*screen.width)+',height='+(.8*screen.height)+',scrollbars=1,resizable=1,status=1,top=20,left='+(.6*screen.width-20))"><?php echo _("Preview"); ?></button>
         <?php if (!$beentaken) { ?>
-        <a href="moddataset.php?aid=<?php echo $aid ?>&cid=<?php echo $cid ?>&from=addq2"><?php echo _("Add New Question") ?></a>
+        <a class="authoring-button" href="moddataset.php?aid=<?php echo $aid ?>&cid=<?php echo $cid ?>&from=addq2"><?php echo _("Add New Question") ?></a>
         <?php } ?>
-
-	</p>
+	</div>
 
 <?php
 	if (!$beentaken) {
 ?>
 
-<h2><?php echo _('Potential Questions') ?></h2>
+	<section class="authoring-card question-bank-card" id="potential-questions" aria-labelledby="potential-questions-heading">
+	<div class="section-heading"><h2 id="potential-questions-heading"><?php echo _('Potential Questions') ?></h2></div>
 
 <?php
 	require_once('../includes/questionsearch.php');
@@ -722,7 +746,7 @@ if ($overwriteBody==1) {
 </div>
         
 <form id="selq">
-	<table cellpadding="5" id="myTable" class="gb zebra potential-question-list" style="clear:both; position:relative;" tabindex="-1">
+	<table cellpadding="5" id="myTable" class="gb zebra potential-question-list narrowcards" style="clear:both; position:relative;" tabindex="-1">
     </table>
     <p><span id="searchnums"><?php echo _('Showing');?> <span id="searchnumvals"></span></span>
       <a href="#" id="searchprev" style="display:none"><?php echo _('Previous Results');?></a>
@@ -736,9 +760,12 @@ if ($overwriteBody==1) {
         setlibhistory();
     });
 </script>
-</div>
+	</section>
 <?php
     }
+?>
+	</div>
+<?php
 }
 
 require_once "../footer.php";

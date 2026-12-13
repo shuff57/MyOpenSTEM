@@ -26,7 +26,8 @@ try {
         $DBH->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $DBH->beginTransaction();
     }
-    $stm = $DBH->prepare('SELECT qs.*, q.points, q.partpoints, q.fixedseeds, a.defpoints, a.itemorder
+    $stm = $DBH->prepare('SELECT qs.*, q.points, q.partpoints, q.fixedseeds, a.defpoints, a.itemorder,
+        a.name AS assessmentname
         FROM imas_questions q
         JOIN imas_assessments a ON q.assessmentid = a.id
         JOIN imas_questionset qs ON qs.id = q.questionsetid
@@ -130,38 +131,57 @@ if ($saving && $DBH->inTransaction()) {
 $pagetitle = _('Edit part points');
 $curBreadcrumb = $breadcrumbbase . ' <a href="' . Sanitize::encodeStringForDisplay($back) . '">' .
     _('Add/Remove Questions') . '</a> &gt; ' . $pagetitle;
+$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/teacher-authoring.css?v=121326" type="text/css" />';
 require '../header.php';
 ?>
-<div class="pagetitle"><h1><?= $pagetitle ?></h1></div>
-<?php if ($error !== '') { ?>
-    <p role="alert" class="noticetext"><?= Sanitize::encodeStringForDisplay($error) ?></p>
-<?php } ?>
-<?php if ($editable) { ?>
-    <p><?= Sanitize::encodeStringForDisplay($row['description']) ?></p>
-    <p><?= _('Enter a positive point value for each part. The sum becomes the question total and existing scores are recalculated.') ?></p>
-    <?php if ($groupTotalLocked) { ?>
-        <p><?= sprintf(_('This question group requires keeping the current total of %d points.'), $currentTotal) ?></p>
-    <?php } ?>
-    <form method="post" action="<?= Sanitize::encodeStringForDisplay($action) ?>" id="edit-part-points">
-        <input type="hidden" name="formkey" value="<?= $formKey ?>">
-        <?php foreach ($points as $index => $value) { ?>
-            <p><label><?= sprintf(_('Part %d'), $index + 1) ?>
-                <input name="points[]" type="number" min="0.01" max="9998" step="0.01" required
-                    value="<?= Sanitize::encodeStringForDisplay((string) $value) ?>">
-            </label></p>
-        <?php } ?>
-        <p><?= _('Total points') ?> <output id="part-points-total"><?= array_sum(array_map('floatval', $points)) ?></output></p>
-        <button type="submit"><?= _('Save part points') ?></button>
-        <a href="<?= Sanitize::encodeStringForDisplay($back) ?>"><?= _('Cancel') ?></a>
-    </form>
-    <script>
-        document.getElementById('edit-part-points').addEventListener('input', function () {
-            const fields = Array.from(this.querySelectorAll('input[type="number"]'));
-            const cents = fields.reduce((total, field) => total + Math.round((field.valueAsNumber || 0) * 100), 0);
-            document.getElementById('part-points-total').value = cents / 100;
-        });
-    </script>
-<?php } else { ?>
-    <p><a href="<?= Sanitize::encodeStringForDisplay($back) ?>"><?= _('Back to Add/Remove Questions') ?></a></p>
-<?php } ?>
+<script>document.body.classList.add('teacher-authoring-body');</script>
+<div class="teacher-authoring">
+	<div class="breadcrumb"><?= $curBreadcrumb ?></div>
+	<section class="authoring-card part-points-card" aria-labelledby="part-points-heading">
+		<p class="authoring-kicker"><?= Sanitize::encodeStringForDisplay($row['assessmentname'] ?? '') ?></p>
+		<div class="pagetitle"><h1 id="part-points-heading"><?= $pagetitle ?></h1></div>
+		<?php if ($error !== '') { ?>
+			<p role="alert" class="noticetext authoring-alert"><?= Sanitize::encodeStringForDisplay($error) ?></p>
+		<?php } ?>
+		<?php if ($editable) { ?>
+			<p class="part-points-question"><?= Sanitize::encodeStringForDisplay($row['description']) ?></p>
+			<p class="part-points-help"><?= _('Enter a positive point value for each part. The sum becomes the question total and existing scores are recalculated.') ?></p>
+			<?php if ($groupTotalLocked) { ?>
+				<p class="authoring-status"><?= sprintf(_('This question group requires keeping the current total of %d points.'), $currentTotal) ?></p>
+			<?php } ?>
+			<form method="post" action="<?= Sanitize::encodeStringForDisplay($action) ?>" id="edit-part-points">
+				<input type="hidden" name="formkey" value="<?= $formKey ?>">
+				<div class="part-points-grid">
+				<?php foreach ($points as $index => $value) { ?>
+					<div class="part-point-row">
+						<label for="part-point-<?= $index ?>"><?= sprintf(_('Part %d'), $index + 1) ?></label>
+						<input id="part-point-<?= $index ?>" name="points[]" type="number" min="0.01" max="9998" step="0.01" required
+							value="<?= Sanitize::encodeStringForDisplay((string) $value) ?>">
+					</div>
+				<?php } ?>
+				</div>
+				<p class="part-points-total"><span><?= _('Total points') ?></span> <output id="part-points-total" aria-live="polite"><?= array_sum(array_map('floatval', $points)) ?></output></p>
+				<p id="part-points-total-warning" class="noticetext" role="alert" hidden><?= _('The part points must add up to a whole-number total from 1 to 9998.') ?></p>
+				<div class="part-points-actions">
+					<button type="submit" class="primary"><?= _('Save part points') ?></button>
+					<a class="authoring-button" href="<?= Sanitize::encodeStringForDisplay($back) ?>"><?= _('Cancel') ?></a>
+				</div>
+			</form>
+			<script>
+				document.getElementById('edit-part-points').addEventListener('input', function () {
+					const fields = Array.from(this.querySelectorAll('input[type="number"]'));
+					const fieldsValid = fields.every(field => field.validity.valid);
+					const cents = fields.reduce((total, field) => total + (Number.isFinite(field.valueAsNumber) ? Math.round(field.valueAsNumber * 100) : 0), 0);
+					const wholeTotal = cents >= 100 && cents <= 999800 && cents % 100 === 0;
+					const total = document.getElementById('part-points-total');
+					total.value = fieldsValid ? cents / 100 : '—';
+					total.setAttribute('aria-invalid', fieldsValid && !wholeTotal ? 'true' : 'false');
+					document.getElementById('part-points-total-warning').hidden = !fieldsValid || wholeTotal;
+				});
+			</script>
+		<?php } else { ?>
+			<p><a class="authoring-button" href="<?= Sanitize::encodeStringForDisplay($back) ?>"><?= _('Back to Add/Remove Questions') ?></a></p>
+		<?php } ?>
+	</section>
+</div>
 <?php require '../footer.php'; ?>
