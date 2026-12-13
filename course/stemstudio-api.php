@@ -125,8 +125,13 @@ try {
             }
             $info = new AssessInfo($DBH, $aid, $cid, 'all');
             if ($action === 'gradeList') {
-                $result = ['items' => stemStudioGradeItems($DBH, $info)];
+                $result = ['items' => stemStudioGradeItems($DBH, $info), 'revision' => $settings['revision']];
             } else if ($action === 'suggest') {
+                if ($revision && $revision !== $settings['revision']) {
+                    stemStudioJson(['error' => _('The rubric changed. Reload ungraded responses before continuing.'),
+                        'rubricChanged' => true], 409);
+                    exit;
+                }
                 $result = ['suggestion' => stemStudioSuggest($DBH, $info, $settings, (int)($body['uid'] ?? 0),
                     (int)($body['question'] ?? -1), (int)($body['part'] ?? -1),
                     isset($body['responseHash']) ? stemStudioText($body['responseHash'], 64, true) : null)];
@@ -141,6 +146,12 @@ try {
             exit;
     }
     stemStudioJson($result);
+} catch (StemStudioModelBudgetExceeded $error) {
+    if ($DBH->inTransaction()) {
+        $DBH->rollBack();
+    }
+    header('Retry-After: ' . $error->retryAfter);
+    stemStudioJson(['error' => $error->getMessage()], 429);
 } catch (StemStudioConflict $error) {
     if ($DBH->inTransaction()) {
         $DBH->rollBack();

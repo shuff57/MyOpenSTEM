@@ -66,10 +66,15 @@ function stemStudioManualContext(AssessInfo $info, AssessRecord $record, int $qn
 }
 
 function stemStudioRecord(PDO $db, AssessInfo $info, int $uid, bool $lock): AssessRecord {
-    $stmt = $db->prepare('SELECT 1 FROM imas_students WHERE courseid=? AND userid=?');
-    $stmt->execute([$info->getCourseId(), $uid]);
-    if (!$stmt->fetchColumn()) {
+    $stmt = $db->prepare("SELECT e.userid FROM imas_students s LEFT JOIN imas_excused e
+        ON e.userid=s.userid AND e.type='A' AND e.typeid=? WHERE s.courseid=? AND s.userid=?");
+    $stmt->execute([$info->getAssessmentId(), $info->getCourseId(), $uid]);
+    $excused = $stmt->fetchColumn();
+    if ($excused === false) {
         throw new InvalidArgumentException(_('Select a student enrolled in this course.'));
+    }
+    if ($excused !== null) {
+        throw new StemStudioConflict(_('This student is excused from the assessment.'));
     }
     $record = new AssessRecord($db, $info, false);
     $record->loadRecord($uid, $lock);
@@ -78,10 +83,12 @@ function stemStudioRecord(PDO $db, AssessInfo $info, int $uid, bool $lock): Asse
 }
 
 function stemStudioGradeItems(PDO $db, AssessInfo $info): array {
-    $stmt = $db->prepare('SELECT r.*, u.FirstName, u.LastName FROM imas_assessment_records r
+    $stmt = $db->prepare("SELECT r.*, u.FirstName, u.LastName FROM imas_assessment_records r
         JOIN imas_students s ON s.userid=r.userid AND s.courseid=?
         JOIN imas_users u ON u.id=r.userid
-        WHERE r.assessmentid=? ORDER BY u.LastName, u.FirstName, u.id');
+        WHERE r.assessmentid=? AND NOT EXISTS (
+            SELECT 1 FROM imas_excused e WHERE e.userid=r.userid AND e.type='A' AND e.typeid=r.assessmentid
+        ) ORDER BY u.LastName, u.FirstName, u.id");
     $stmt->execute([$info->getCourseId(), $info->getAssessmentId()]);
     $items = [];
     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
@@ -93,7 +100,8 @@ function stemStudioGradeItems(PDO $db, AssessInfo $info): array {
                 $context = stemStudioManualContext($info, $record, $qn, $part);
                 if ($context && $context['response'] !== '') {
                     $items[] = ['uid' => (int)$row['userid'], 'name' => $row['FirstName'] . ' ' . $row['LastName'],
-                        'question' => $qn, 'part' => $part, 'points' => $context['points'], 'response' => $context['response']];
+                        'question' => $qn, 'part' => $part, 'points' => $context['points'],
+                        'response' => $context['response'], 'responseHash' => $context['hash']];
                 }
             }
         }
@@ -163,10 +171,11 @@ function stemStudioSuggest(PDO $db, AssessInfo $info, array $settings, int $uid,
     }
     $suggestion = stemStudioEvaluateResponse($db, $settings, $context, $part);
     $token = bin2hex(random_bytes(20));
-    $proposals = $_SESSION['stemstudio_proposals'] ?? [];
+    $now = time();
+    $proposals = array_filter($_SESSION['stemstudio_proposals'] ?? [], fn($proposal) => $proposal['expires'] >= $now);
     $proposals[$token] = ['uid' => $uid, 'qn' => $qn, 'part' => $part, 'hash' => $context['hash'],
-        'aid' => $info->getAssessmentId(), 'settings' => $settings['revision'], 'expires' => time() + 3600];
-    $_SESSION['stemstudio_proposals'] = array_slice($proposals, -100, null, true);
+        'aid' => $info->getAssessmentId(), 'settings' => $settings['revision'], 'expires' => $now + 28800];
+    $_SESSION['stemstudio_proposals'] = $proposals;
     return ['token' => $token] + $suggestion;
 }
 

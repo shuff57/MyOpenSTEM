@@ -4,6 +4,12 @@ require_once __DIR__ . '/stemstudiomodels.php';
 
 class StemStudioConflict extends RuntimeException {}
 
+class StemStudioModelBudgetExceeded extends RuntimeException {
+    public function __construct(public readonly int $retryAfter) {
+        parent::__construct(_('The AI request limit has been reached. Try again in a few minutes.'));
+    }
+}
+
 function stemStudioLoad(PDO $db, int $aid, int $owner, string $kind): array {
     $stmt = $db->prepare('SELECT revision, document FROM imas_stemstudio WHERE assessmentid=? AND ownerid=? AND kind=?');
     $stmt->execute([$aid, $owner, $kind]);
@@ -58,10 +64,11 @@ function stemStudioIsOwnAssessmentPreview(): bool {
 
 // Session budgets keep duplicate clicks and repeated help requests bounded.
 function stemStudioUseModelBudget(string $use, int $limit): void {
-    $slot = intdiv(time(), 900);
+    $now = time();
+    $slot = intdiv($now, 900);
     $count = (int)($_SESSION['stem_model_calls'][$use][$slot] ?? 0);
     if ($count >= $limit) {
-        throw new RuntimeException(_('The AI request limit has been reached. Try again in a few minutes.'));
+        throw new StemStudioModelBudgetExceeded(($slot + 1) * 900 - $now);
     }
     $_SESSION['stem_model_calls'][$use] = [$slot => $count + 1];
 }

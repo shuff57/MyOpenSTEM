@@ -6,8 +6,9 @@
     const blankQuestion = () => ({type: 'number', title: '', prompt: '', points: 1, number: ''});
     const state = {
         draft: {title: '', questions: []}, draftRev: 0, settingsRev: 0, sheetRev: 0,
-        sheet: null, shelf: [], history: [], grades: [], busy: false
+        sheet: null, shelf: [], history: [], grades: [], gradeRevision: 0, busy: false
     };
+    let gradeBatch;
     const types = {
         number: 'Number', numfunc: 'Algebraic expression', chemeqn: 'Chemical equation',
         string: 'Fill in the blank', choices: 'Multiple choice', multans: 'Select all',
@@ -78,29 +79,39 @@
         }
         const res = await fetch(root.dataset.api + '&action=' + action, request);
         const data = await res.json().catch(() => ({}));
-        if (!res.ok || data.error) throw new Error(data.error || 'The request could not be completed.');
+        if (!res.ok || data.error) {
+            const error = new Error(data.error || 'The request could not be completed.');
+            error.retryAfter = res.status === 429 ? Number(res.headers.get('Retry-After')) : 0;
+            error.rubricChanged = data.rubricChanged === true;
+            throw error;
+        }
         return data;
     }
 
-    function message(text, error = false) {
-        byId('message').textContent = text;
-        byId('message').classList.toggle('studio-error', error);
+    function message(text, error = false, status = 'message') {
+        byId(status).textContent = text;
+        byId(status).classList.toggle('studio-error', error);
     }
 
-    async function run(progress, action) {
+    async function run(progress, action, status = 'message') {
         if (state.busy) return;
         state.busy = true;
-        root.setAttribute('aria-busy', 'true');
-        root.querySelectorAll('.studio-panel').forEach(panel => { panel.inert = true; });
-        message(progress);
+        const panels = root.querySelectorAll('.studio-panel:not(#studio-ai), #studio-settings, #studio-grade-controls');
+        panels.forEach(panel => {
+            panel.inert = true;
+            panel.setAttribute('aria-busy', 'true');
+        });
+        message(progress, false, status);
         try {
-            message((await action()) || '');
+            message((await action()) || '', false, status);
         } catch (error) {
-            message(error.message, true);
+            message(error.message, true, status);
         } finally {
             state.busy = false;
-            root.removeAttribute('aria-busy');
-            root.querySelectorAll('.studio-panel').forEach(panel => { panel.inert = false; });
+            panels.forEach(panel => {
+                panel.inert = false;
+                panel.removeAttribute('aria-busy');
+            });
         }
     }
 
@@ -439,8 +450,72 @@
         }
     }
 
-    function enableApply() {
-        byId('apply-grades').disabled = !state.grades.some(item => item.selected && item.suggestion);
+    function validGrade({points, maxPoints, feedback}) {
+        return points !== '' && Number.isFinite(Number(points)) && Number(points) >= 0 && Number(points) <= maxPoints &&
+            feedback.trim() !== '' && feedback.length <= 2000;
+    }
+
+    function updateGradeSelection() {
+        const suggestions = state.grades.filter(item => item.suggestion);
+        const selected = suggestions.filter(item => item.selected);
+        byId('apply-grades').disabled = selected.length === 0 || selected.some(item => !validGrade(item.suggestion));
+        byId('grade-select').hidden = suggestions.length === 0;
+        byId('select-grades').checked = selected.length > 0 && selected.length === suggestions.length;
+        byId('select-grades').indeterminate = selected.length > 0 && selected.length < suggestions.length;
+    }
+
+    async function loadGradeItems() {
+        const {items, revision} = await api('gradeList', {});
+        const key = item => `${item.uid}:${item.question}:${item.part}`;
+        const prior = state.gradeRevision === revision ? new Map(state.grades.map(item => [key(item), item])) : new Map();
+        state.gradeRevision = revision;
+        state.grades = items.map(item => {
+            const old = prior.get(key(item));
+            return old?.suggestion && old.responseHash === item.responseHash ?
+                {...item, suggestion: old.suggestion, selected: old.selected} : item;
+        });
+    }
+
+    async function suggestGrade(item) {
+        const {uid, question, part, responseHash} = item;
+        const {suggestion} = await api('suggest', {uid, question, part, responseHash, revision: state.gradeRevision});
+        item.suggestion = suggestion;
+        item.error = '';
+        item.selected = false;
+    }
+
+    function waitForGradeBudget(seconds, signal) {
+        return new Promise(resolve => {
+            if (signal.aborted) {
+                resolve();
+                return;
+            }
+            const finish = () => {
+                clearTimeout(timer);
+                signal.removeEventListener('abort', finish);
+                resolve();
+            };
+            const timer = setTimeout(finish, seconds * 1000);
+            signal.addEventListener('abort', finish);
+        });
+    }
+
+    async function suggestQueuedGrade(item, progress, signal) {
+        while (!signal.aborted) {
+            try {
+                await suggestGrade(item);
+                return;
+            } catch (error) {
+                if (error.rubricChanged) throw error;
+                if (!(error.retryAfter > 0)) {
+                    item.error = error.message;
+                    return;
+                }
+                const retryTime = new Date(Date.now() + error.retryAfter * 1000).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
+                message(`${progress} The AI request limit resets at ${retryTime}. Generation will resume then.`, false, 'grade-message');
+                await waitForGradeBudget(error.retryAfter, signal);
+            }
+        }
     }
 
     function renderGrades() {
@@ -451,13 +526,12 @@
             const card = node('article', null, list);
             node('h3', item.name + ' · Question ' + (item.question + 1) + ', part ' + (item.part + 1), card);
             node('blockquote', item.response, card);
-            button('Suggest grade', card, () => run('Reading the response against the rubric…', async () => {
-                const {suggestion} = await api('suggest', {uid: item.uid, question: item.question, part: item.part});
-                item.suggestion = suggestion;
-                item.selected = false;
+            button(item.suggestion ? 'Refresh suggestion' : 'Suggest grade', card, () => run('Reading the response against the rubric…', async () => {
+                await suggestGrade(item);
                 renderGrades();
                 return 'Review and edit the proposed score before applying it.';
-            }));
+            }, 'grade-message'));
+            if (item.error) node('p', item.error, card).className = 'studio-error';
             if (!item.suggestion) continue;
             const proposed = item.suggestion;
             const criteria = node('ul', null, card);
@@ -465,21 +539,26 @@
                 node('li', criterion.criterion + ' (' + criterion.score + '/' + criterion.max + ') · ' + criterion.evidence, criteria);
             }
             field(card, 'Awarded points (maximum ' + item.points + ')', proposed.points,
-                value => { proposed.points = value; }, {type: 'number', max: item.points});
-            field(card, 'Feedback for student', proposed.feedback, value => { proposed.feedback = value; }, {rows: 3});
-            field(card, 'Select this score to apply', item.selected, value => {
+                value => { proposed.points = value; updateGradeSelection(); }, {type: 'number', max: item.points});
+            const feedback = field(card, 'Feedback for student', proposed.feedback,
+                value => { proposed.feedback = value; updateGradeSelection(); }, {rows: 3});
+            feedback.maxLength = 2000;
+            const checkbox = field(card, 'Select this score to apply', item.selected, value => {
                 item.selected = value;
-                enableApply();
+                updateGradeSelection();
             }, {type: 'checkbox'});
+            checkbox.dataset.gradeSelection = '';
         }
-        enableApply();
+        updateGradeSelection();
     }
 
-    root.querySelectorAll('[data-tab]').forEach(tab => tab.addEventListener('click', () => {
+    function showTab(tab) {
         root.querySelectorAll('[data-tab]').forEach(other => other.setAttribute('aria-current', other === tab ? 'page' : 'false'));
         root.querySelectorAll('.studio-panel').forEach(panel => { panel.hidden = panel !== byId(tab.dataset.tab); });
-    }));
-    root.querySelector('[data-tab]').setAttribute('aria-current', 'page');
+    }
+    root.querySelectorAll('[data-tab]').forEach(tab => tab.addEventListener('click', () => showTab(tab)));
+    const openGradeReview = new URLSearchParams(window.location.search).get('tab') === 'ai';
+    showTab(root.querySelector(openGradeReview ? '[data-tab="ai"]' : '[data-tab="draft"]'));
     byId('draft-title').oninput = event => { state.draft.title = event.target.value; invalidateDraft(); };
     byId('add-draft').onclick = () => { state.draft.questions.push(blankQuestion()); invalidateDraft(); renderDraft(); };
     byId('generate').onsubmit = event => {
@@ -576,32 +655,78 @@
                 rubric: form.get('rubric'), hintNotes: form.get('hintNotes')});
             state.settingsRev = saved.revision;
             state.grades = [];
+            byId('suggest-grades').disabled = !saved.document.grading;
             byId('grade-items').replaceChildren();
-            enableApply();
+            updateGradeSelection();
             return 'AI settings saved.';
         });
     };
     byId('load-grades').onclick = () => run('Loading ungraded responses…', async () => {
-        state.grades = (await api('gradeList', {})).items;
+        await loadGradeItems();
         renderGrades();
-    });
+    }, 'grade-message');
+    byId('stop-grades').onclick = () => {
+        byId('stop-grades').disabled = true;
+        gradeBatch.abort();
+        message('Stopping after the current request…', false, 'grade-message');
+    };
+    byId('suggest-grades').onclick = () => run('Loading ungraded responses…', async () => {
+        gradeBatch = new AbortController();
+        const {signal} = gradeBatch;
+        const stop = byId('stop-grades');
+        stop.disabled = false;
+        stop.hidden = false;
+        let generated = 0;
+        let failed = 0;
+        try {
+            await loadGradeItems();
+            const pending = state.grades.filter(item => !item.suggestion);
+            if (!pending.length) {
+                return state.grades.length ? 'All eligible responses have suggestions ready to review.' : 'No eligible ungraded text responses.';
+            }
+            for (const [index, item] of pending.entries()) {
+                if (signal.aborted) break;
+                const progress = `Generating suggestions. ${index} of ${pending.length} responses processed.`;
+                message(progress, false, 'grade-message');
+                await suggestQueuedGrade(item, progress, signal);
+                if (item.suggestion) generated++;
+                if (item.error) failed++;
+            }
+            const failures = failed ? ` ${failed} failed. See the affected responses below.` : '';
+            const summary = `${generated} new ${generated === 1 ? 'suggestion' : 'suggestions'} ready to review.${failures}`;
+            return signal.aborted ? `Generation stopped. ${summary}` : summary;
+        } finally {
+            stop.hidden = true;
+            gradeBatch = null;
+            renderGrades();
+        }
+    }, 'grade-message');
+    byId('select-grades').onchange = event => {
+        const checked = event.target.checked;
+        for (const item of state.grades) {
+            if (item.suggestion) item.selected = checked;
+        }
+        byId('grade-items').querySelectorAll('[data-grade-selection]').forEach(input => { input.checked = checked; });
+        updateGradeSelection();
+    };
     byId('apply-grades').onclick = () => run('Applying selected scores to the gradebook…', async () => {
         let applied = 0;
         const skipped = [];
         for (const item of state.grades.filter(item => item.selected && item.suggestion)) {
             const {token, points, feedback} = item.suggestion;
             try {
-                if (points === '' || !Number.isFinite(Number(points))) throw new Error('Enter awarded points.');
+                if (!validGrade(item.suggestion)) throw new Error('Enter valid points and feedback.');
                 await api('applyGrade', {token, points: Number(points), feedback});
                 state.grades.splice(state.grades.indexOf(item), 1);
                 applied++;
             } catch (error) {
+                item.error = error.message;
                 skipped.push(item.name + ', question ' + (item.question + 1) + ': ' + error.message);
             }
         }
         renderGrades();
         return applied + ' scores applied.' + (skipped.length ? ' ' + skipped.join(' ') : '');
-    });
+    }, 'grade-message');
     run('Loading assessment studio…', async () => {
         const {draft, worksheet, settings} = await api('load');
         if (draft.document) state.draft = draft.document;
@@ -612,9 +737,11 @@
         const form = byId('settings').elements;
         form.hints.value = settings.document.hints;
         form.grading.checked = settings.document.grading;
+        byId('suggest-grades').disabled = form.grading.disabled || !settings.document.grading;
         form.rubric.value = settings.document.rubric;
         form.hintNotes.value = settings.document.hintNotes;
         renderDraft();
         renderSheet();
+        if (openGradeReview && window.location.hash === '#studio-grade-review') byId('grade-review').scrollIntoView();
     });
 })();

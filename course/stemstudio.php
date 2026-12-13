@@ -16,8 +16,8 @@ if (!isset($teacherid) || !$name || !empty($_SESSION['stuview'])) {
 
 $pagetitle = _('Assessment studio');
 $token = $_SESSION['stem_studio_token'] ??= bin2hex(random_bytes(32));
-$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=2">';
-$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=2"></script>';
+$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=3">';
+$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=3"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -93,12 +93,21 @@ require_once '../header.php';
             <p>When you request a suggestion, the response text and rubric are sent to the configured model. You choose which suggestions to apply.</p>
             <button type="submit">Save AI settings</button>
         </form>
-        <h2>Free-response review</h2>
-        <div class="studio-actions">
-            <button type="button" id="studio-load-grades">Load ungraded responses</button>
-            <button type="button" id="studio-apply-grades" disabled>Apply selected scores</button>
+        <h2 id="studio-grade-review">Free-response review</h2>
+        <p>Generate suggestions for the whole class using the saved rubric. Each eligible written response is sent to the configured AI model. Review and edit suggestions before choosing which scores to apply.</p>
+        <p id="studio-grade-message" role="status"></p>
+        <button type="button" id="studio-stop-grades" hidden>Stop generation</button>
+        <div id="studio-grade-controls">
+            <div class="studio-actions">
+                <button type="button" id="studio-load-grades">Load ungraded responses</button>
+                <button type="button" id="studio-suggest-grades" disabled>Suggest all grades</button>
+                <button type="button" id="studio-apply-grades" disabled>Apply selected scores</button>
+            </div>
+            <div id="studio-grade-select" hidden>
+                <label class="studio-inline"><input type="checkbox" id="studio-select-grades"> Select all suggestions</label>
+            </div>
+            <div id="studio-grade-items"></div>
         </div>
-        <div id="studio-grade-items"></div>
     </section>
 </div>
 <?php require_once '../footer.php'; ?>

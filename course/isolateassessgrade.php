@@ -194,6 +194,11 @@
 	echo '<div id="headerisolateassessgrade" class="pagetitle"><h1>';
 	echo "Grades for " . Sanitize::encodeStringForDisplay($name) . "</h1></div>";
 
+    if ($aver > 1 && isset($teacherid) && !isset($_SESSION['stuview'])) {
+        echo '<p><a href="stemstudio.php?cid='.$cid.'&amp;aid='.$aid.'&amp;tab=ai#studio-grade-review">'
+            . _('AI grade review') . '</a></p>';
+    }
+
     echo "<p>$totalpossible "._('points possible').'. ';
     if ($hassection && empty($tutorsection)) {
         echo _('Section').': ';
