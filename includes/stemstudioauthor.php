@@ -104,6 +104,11 @@ function stemStudioDraftItems($draft): array {
     return $items;
 }
 
+function stemStudioNormalizeDraft($draft): array {
+    $questions = stemStudioDraftItems($draft);
+    return ['title' => stemStudioText($draft['title'] ?? '', 254), 'questions' => $questions];
+}
+
 function stemStudioStandalone(PDO $db, array $question, int $seed, bool $fromDraft): AssessStandalone {
     require_once __DIR__ . '/../assess2/AssessStandalone.php';
     $a2 = new AssessStandalone($db);
@@ -282,28 +287,29 @@ function stemStudioEditableItemOrder(string $order): string {
     return implode(',', $parts);
 }
 
-function stemStudioPublishDraft(PDO $db, int $cid, int $aid, int $uid, int $revision): array {
+function stemStudioPublishDraft(PDO $db, int $cid, int $aid, int $uid, int $revision, ?array $currentDraft = null): array {
     require_once __DIR__ . '/updateptsposs.php';
     require_once __DIR__ . '/viddatautil.php';
     $db->beginTransaction();
     try {
-        $lock = $db->prepare("SELECT revision,document FROM imas_stemstudio WHERE assessmentid=? AND ownerid=? AND kind='draft' FOR UPDATE");
-        $lock->execute([$aid, $uid]);
-        $saved = $lock->fetch(PDO::FETCH_ASSOC);
-        if (!$saved || (int)$saved['revision'] !== $revision) {
-            throw new StemStudioConflict(_('Save the current draft before publishing.'));
-        }
-        $draft = json_decode($saved['document'], true, 64, JSON_THROW_ON_ERROR);
-        if (!empty($draft['published'])) {
-            throw new StemStudioConflict(_('This revision was already added to the assignment.'));
-        }
-        $items = stemStudioDraftItems($draft);
         $stmt = $db->prepare('SELECT itemorder,viddata,defpoints,submitby,displaymethod,ver FROM imas_assessments WHERE id=? AND courseid=? FOR UPDATE');
         $stmt->execute([$aid, $cid]);
         $assessment = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$assessment || $assessment['ver'] < 2) {
             throw new InvalidArgumentException(_('The current assessment player is required.'));
         }
+        $saved = stemStudioLoad($db, $aid, $uid, 'draft');
+        if ($saved['revision'] !== $revision) {
+            throw new StemStudioConflict(_('This draft changed in another tab. Reload before adding it.'));
+        }
+        $draft = $currentDraft ?? $saved['document'];
+        if ($draft === null) {
+            throw new StemStudioConflict(_('Save the current draft before publishing.'));
+        }
+        if (!empty($draft['published'])) {
+            throw new StemStudioConflict(_('This revision was already added to the assignment.'));
+        }
+        $items = stemStudioDraftItems($draft);
         $attempts = $db->prepare('SELECT 1 FROM imas_assessment_records r JOIN imas_students s ON s.userid=r.userid AND s.courseid=? WHERE r.assessmentid=? LIMIT 1');
         $attempts->execute([$cid, $aid]);
         if ($attempts->fetchColumn()) {

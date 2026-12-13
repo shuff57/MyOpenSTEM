@@ -56,7 +56,7 @@
 	if ($type!='allstu' || !$isteacher) {
 		$query .= " AND (msgto=:msgto OR msgfrom=:msgfrom)";
 	} else {
-		$query .= " AND courseid=:cid";
+		$query .= " AND courseid=:cid AND msgfrom<>0";
 	}
 	$stm = $DBH->prepare($query);
 	if ($type!='allstu' || !$isteacher) {

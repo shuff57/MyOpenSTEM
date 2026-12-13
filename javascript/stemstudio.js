@@ -118,6 +118,8 @@
     }
 
     function invalidateDraft() {
+        delete state.draft.published;
+        byId('publish').textContent = 'Add checked draft to assessment';
         byId('publish').disabled = true;
         byId('repair').disabled = true;
         byId('preview').replaceChildren();
@@ -198,7 +200,9 @@
         state.requireWrittenRubrics = requireWrittenRubrics;
         const preview = byId('preview');
         preview.replaceChildren();
-        byId('repair').disabled = byId('generate').querySelector('button').disabled || !checks.some(item => item.error);
+        const hasErrors = checks.some(item => item.error);
+        byId('repair').disabled = byId('generate').querySelector('button').disabled || !hasErrors;
+        byId('publish').disabled = hasErrors || Boolean(state.draft.published);
         node('h3', 'Native engine preview', preview);
         for (const item of checks) {
             const card = node('article', null, preview);
@@ -724,11 +728,10 @@
         state.draftRev = saved.revision;
         showChecks(checks);
         byId('publish').textContent = 'Add checked draft to assessment';
-        byId('publish').disabled = checks.some(item => item.error);
         return byId('publish').disabled ? 'Draft saved. Correct the highlighted questions before adding them.' : 'Checked draft saved.';
     });
     byId('publish').onclick = () => run('Adding questions to the assessment…', async () => {
-        const {saved, settings, questionsWithRubrics} = await api('publish', {revision: state.draftRev});
+        const {saved, settings, questionsWithRubrics} = await api('publish', {revision: state.draftRev, draft: state.draft});
         state.draft = saved.document;
         state.draftRev = saved.revision;
         renderDraft();

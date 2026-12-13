@@ -159,7 +159,7 @@ function stemGradeQueueNotify(PDO $db, int $aid, int $cid, int $owner, int $revi
     $base = rtrim($GLOBALS['basesiteurl'] ?? $GLOBALS['imasroot'] ?? '', '/');
     $url = Sanitize::encodeStringForDisplay($base . "/course/stemstudio.php?cid=$cid&aid=$aid&tab=ai#studio-grade-review");
     $body .= '<p><a href="' . $url . '">' . _('Open AI grade review') . '</a></p>';
-    sendPersonalInboxMessage($db, $owner, $title, $body);
+    sendPersonalInboxMessage($db, $owner, $title, $body, courseId: $cid);
 }
 
 function stemGradeQueueProcess(PDO $db, array $job): void {

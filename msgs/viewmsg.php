@@ -97,7 +97,7 @@
 	if ($type!='allstu' || !$isteacher) {
 		$query .= "AND (imas_msgs.msgto=:msgto OR imas_msgs.msgfrom=:msgfrom)";
 	} else {
-		$query .= "AND imas_msgs.courseid=:cid";
+		$query .= "AND imas_msgs.courseid=:cid AND imas_msgs.msgfrom<>0";
 	}
 
 	$stm = $DBH->prepare($query);

@@ -79,9 +79,7 @@ try {
         case 'check':
         case 'saveDraft':
         case 'repair':
-            $draft = $body['draft'] ?? [];
-            stemStudioDraftItems($draft);
-            $draft = ['title' => stemStudioText($draft['title'] ?? '', 254), 'questions' => $draft['questions']];
+            $draft = stemStudioNormalizeDraft($body['draft'] ?? []);
             $requireRubrics = $action === 'repair' && ($body['requireWrittenRubrics'] ?? false) === true;
             $result = ['checks' => stemStudioCheckDraft($DBH, $draft, $canGradeAxes, $requireRubrics)];
             if ($action === 'repair') {
@@ -103,7 +101,8 @@ try {
             }
             break;
         case 'publish':
-            $result = stemStudioPublishDraft($DBH, $cid, $aid, $userid, $revision);
+            $draft = array_key_exists('draft', $body) ? stemStudioNormalizeDraft($body['draft']) : null;
+            $result = stemStudioPublishDraft($DBH, $cid, $aid, $userid, $revision, $draft);
             break;
         case 'worksheetSource':
             $result = ['worksheet' => stemStudioWorksheetSeed($DBH, $cid, $aid)];
