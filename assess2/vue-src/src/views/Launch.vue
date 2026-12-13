@@ -1,16 +1,16 @@
 <template>
   <div class="home flexpanes">
-    <div style="flex-grow: 1">
-      <h1>{{ aInfo.name }}</h1>
+      <div class="launch-main">
+        <h1>{{ aInfo.name }}</h1>
 
-      <div v-if="!aInfo.srready" class="sr-only">
+        <div v-if="!aInfo.srready" class="sr-only">
         {{ $t('launch-a11ywarn') }}
         <button @click="showUserPrefs">
           {{ $t('lti-userprefs') }}
         </button>
       </div>
 
-      <div v-if="aInfo.summary !== ''" class="med-below introtext" v-html="aInfo.summary" ref="summary"></div>
+      <div v-if="aInfo.summary !== ''" class="launch-summary" v-html="aInfo.summary" ref="summary"></div>
 
       <settings-list />
 
@@ -101,7 +101,7 @@
       <p v-if="aInfo.view_as_stu" class="noticetext">
         {{ $t('launch-view_as_stu', {name: aInfo.stu_fullname}) }}
       </p>
-      <p>
+      <p class="launch-actions">
         <button
           v-if="okToLaunch"
           type="button"
@@ -133,11 +133,13 @@
         </button>
       </p>
     </div>
-    <div v-if="aInfo.hasOwnProperty('prev_attempts') && aInfo.prev_attempts.length > 0" >
+    <div v-if="aInfo.hasOwnProperty('prev_attempts') && aInfo.prev_attempts.length > 0"
+      class="launch-sidebar"
+    >
       <summary-gb-score />
       <previous-attempts :caption = "$t('prev-previous_attempts')" />
     </div>
-    <div v-else-if="showGbLink" class="pane-body">
+    <div v-else-if="showGbLink" class="pane-body launch-sidebar">
       <p>
         <a :href="gbUrl">{{ $t('prev-viewingb') }}</a>
       </p>

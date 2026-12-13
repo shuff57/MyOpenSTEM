@@ -15,6 +15,18 @@
           {{ curAnswered }}
         </span>
       </div>
+      <span
+        v-if="showProgress"
+        class="assess-progress"
+        role="progressbar"
+        aria-valuemin="0"
+        :aria-valuemax="progressMax"
+        :aria-valuenow="progressValue"
+        :aria-valuetext="progressLabel"
+        :aria-label="progressLabel"
+      >
+        <span :style="{ width: progressPercent + '%' }"></span>
+      </span>
     </div>
 
     <timer v-if="ainfo.timelimit > 0"
@@ -56,6 +68,7 @@
         v-if="ainfo.resources.length > 0"
         id="resource-dropdown"
         :tip = "$t('header-resources_header')"
+        :label = "$t('header-resources_header')"
       >
         <template v-slot:button>
           <icons name="file" size="medium"/>
@@ -193,6 +206,25 @@ export default {
     curAnswered () {
       const nQuestions = this.ainfo.questions.length;
       return this.$t('header-answered', { n: this.qAttempted, tot: nQuestions });
+    },
+    showProgress () {
+      return (this.ainfo.displaymethod !== 'livepoll' &&
+        this.ainfo.questions.length > 0);
+    },
+    progressValue () {
+      return this.isDrill ? this.drillsCompleted : this.qAttempted;
+    },
+    progressMax () {
+      return this.ainfo.questions.length;
+    },
+    progressPercent () {
+      if (this.progressMax <= 0) {
+        return 0;
+      }
+      return Math.min(100, Math.round(100 * this.progressValue / this.progressMax));
+    },
+    progressLabel () {
+      return this.isDrill ? this.drillsCompletedLabel : this.curAnswered;
     },
     isDrill () {
       return this.ainfo.displaymethod === 'drill';

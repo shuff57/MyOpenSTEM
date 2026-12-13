@@ -28,6 +28,7 @@
       :id="'qd-dd-'+qn"
       class="question-details"
       v-if="showDetails"
+      :label="$t('header-details')"
     >
       <template v-slot:button>
         <icons name="info" size="medium"/>

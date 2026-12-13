@@ -39,8 +39,32 @@
         qn = "general"
       />
 
+      <nav
+        v-if="questionCount > 1"
+        class="question-jumper"
+        :aria-label="$t('regions-qnav')"
+      >
+        <span class="question-jumper-label">
+          {{ $t('header-answered', { n: qAttempted, tot: questionCount }) }}
+        </span>
+        <ol class="question-jumper-list">
+          <li v-for="n in questionCount" :key="'jump'+n">
+            <a
+              :href="'#question-' + n"
+              :class="jumpClasses(n - 1)"
+              :aria-label="$t('question_n', { n: n })"
+              :title="$t('question_n', { n: n })"
+            >
+              {{ n }}
+            </a>
+          </li>
+        </ol>
+      </nav>
+
       <div
         v-for="curqn in questionArray" :key="curqn"
+        class="question-card"
+        :id="'question-' + (curqn + 1)"
       >
         <inter-question-text-list
           v-show="showTexts"
@@ -52,7 +76,7 @@
           :active = "showTexts"
         />
         <full-question-header :qn = "curqn" />
-        <feedback 
+        <feedback
           :active = "showTexts"
           :qn = "curqn"
         />
@@ -76,7 +100,10 @@
       showheader="true"
       v-if="showSingleShowwork" 
     />
-    <p v-if = "showSubmit">
+    <div v-if = "showSubmit" class="completion-bar">
+      <span class="completion-summary">
+        {{ $t('header-answered', { n: qAttempted, tot: questionCount }) }}
+      </span>
       <button
         type = "button"
         class = "primary"
@@ -84,7 +111,7 @@
       >
         {{ $t('header-assess_submit') }}
       </button>
-    </p>
+    </div>
   </div>
 </template>
 
@@ -96,6 +123,7 @@ import InterQuestionTextList from '@/components/InterQuestionTextList.vue';
 import IntroText from '@/components/IntroText.vue';
 import Feedback from '@/components/Feedback.vue';
 import ShowworkSingle from '@/components/ShowworkSingle.vue';
+import { attemptedMixin } from '@/mixins/attemptedMixin';
 import { store, actions } from '@/basicstore';
 
 export default {
@@ -114,6 +142,7 @@ export default {
     Feedback,
     ShowworkSingle
   },
+  mixins: [attemptedMixin],
   computed: {
     intro () {
       return store.assessInfo.intro;
@@ -133,6 +162,18 @@ export default {
     },
     lastQ () {
       return store.assessInfo.questions.length - 1;
+    },
+    questionCount () {
+      return store.assessInfo.questions.length;
+    },
+    qAttempted () {
+      let count = 0;
+      for (let i = 0; i < this.qsAttempted.length; i++) {
+        if (this.qsAttempted[i] === 1) {
+          count++;
+        }
+      }
+      return count;
     },
     showSubmit () {
       return (store.assessInfo.submitby === 'by_assessment');
@@ -165,6 +206,23 @@ export default {
     showAllAns () {
       window.$("span[id^='ans']").removeClass('hidden').toggle();
       window.$('.keybtn').attr('aria-expanded', function (i, v) { return !JSON.parse(v); });
+    },
+    jumpClasses (qn) {
+      const q = store.assessInfo.questions[qn];
+      const classes = [];
+      if (q.withdrawn !== 0) {
+        classes.push('withdrawn');
+      }
+      if (q.status === 'unattempted') {
+        if (this.qsAttempted[qn] === 1) {
+          classes.push('answered');
+        } else if (this.qsAttempted[qn] > 0) {
+          classes.push('partanswered');
+        }
+      } else {
+        classes.push('answered');
+      }
+      return classes;
     },
     jumpFocus () {
       this.$refs.scrollpane.setAttribute("tabindex","-1");

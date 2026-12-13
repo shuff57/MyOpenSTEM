@@ -40,7 +40,8 @@
         <div v-else>
           <div
             v-for="curqn in pageData[0].questions" :key="curqn"
-            class="fullpaged"
+            class="fullpaged question-card"
+            :id="'question-' + (curqn + 1)"
           >
             <inter-question-text-list
               pos="beforeexact"
@@ -76,17 +77,22 @@
           />
         </div>
       </div>
-      <div v-if = "page < allPages.length - 1">
-        <p>&nbsp;</p>
-        <p>
-          <router-link
-            :to="'/full/page/'+ (page+2)"
-          >
-            {{ $t('pages-next') }}
-          </router-link>
-        </p>
+      <div v-if = "page < allPages.length - 1" class="completion-bar">
+        <span class="completion-summary">
+          {{ $t('header-answered', { n: qAttempted, tot: questionCount }) }}
+        </span>
+        <router-link
+          class="page-next-link"
+          :to="'/full/page/'+ (page+2)"
+        >
+          {{ $t('pages-next') }}
+          <icons name="right" alt="" />
+        </router-link>
       </div>
-      <p v-else-if = "showSubmit">
+      <div v-else-if = "showSubmit" class="completion-bar">
+        <span class="completion-summary">
+          {{ $t('header-answered', { n: qAttempted, tot: questionCount }) }}
+        </span>
         <button
           type = "button"
           class = "primary"
@@ -94,7 +100,7 @@
         >
           {{ $t('header-assess_submit') }}
         </button>
-      </p>
+      </div>
     </div>
   </div>
 </template>
@@ -108,6 +114,8 @@ import InterQuestionTextList from '@/components/InterQuestionTextList.vue';
 import IntroText from '@/components/IntroText.vue';
 import Feedback from '@/components/Feedback.vue';
 import ShowworkSingle from '@/components/ShowworkSingle.vue';
+import Icons from '@/components/widgets/Icons.vue';
+import { attemptedMixin } from '@/mixins/attemptedMixin';
 import { store, actions } from '@/basicstore';
 
 export default {
@@ -120,8 +128,10 @@ export default {
     InterQuestionTextList,
     IntroText,
     Feedback,
-    ShowworkSingle
+    ShowworkSingle,
+    Icons
   },
+  mixins: [attemptedMixin],
   computed: {
     page () {
       return parseInt(this.$route.params.page) - 1;
@@ -141,6 +151,18 @@ export default {
     },
     showSubmit () {
       return (store.assessInfo.submitby === 'by_assessment');
+    },
+    questionCount () {
+      return store.assessInfo.questions.length;
+    },
+    qAttempted () {
+      let count = 0;
+      for (let i = 0; i < this.qsAttempted.length; i++) {
+        if (this.qsAttempted[i] === 1) {
+          count++;
+        }
+      }
+      return count;
     },
     lastQ () {
       const out = [];

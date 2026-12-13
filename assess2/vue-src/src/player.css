@@ -1,0 +1,1298 @@
+/* Student assessment player presentation (bookSHelf paper theme).
+ *
+ * Everything here is scoped to the assess2 player root. The gradebook detail
+ * app shares assess2.css but does not get the .assess-player class, and the
+ * course/login pages never load this file. Colors, type, and corner radii use
+ * the parent-level --stem-* tokens so the course theme can supply them.
+ */
+
+#app.assess-player {
+  --ap-ink: var(--stem-ink, #141413);
+  --ap-accent: var(--stem-accent, #4e6e8e);
+  --ap-action: var(--stem-action, #3d5a80);
+  --ap-page: var(--stem-paper, #f5f4ed);
+  --ap-surface: var(--stem-surface, #faf9f5);
+  --ap-muted: var(--stem-quiet, #3d3d3a);
+  --ap-border: var(--stem-border, #d1cfc5);
+  --ap-border-strong: var(--stem-border, #d1cfc5);
+  --ap-warm: var(--stem-warm, #b3520f);
+  --ap-soft: color-mix(in srgb, var(--ap-accent) 8%, var(--ap-surface));
+  --ap-success: #2f7a52;
+  --ap-danger: #a32121;
+  --ap-warning: #8a5300;
+  --ap-radius: var(--stem-radius, 4px);
+  --ap-radius-sm: 3px;
+  --ap-radius-lg: 6px;
+  --ap-shadow: none;
+
+  background: var(--ap-page);
+  color: var(--ap-ink);
+  font-family: var(--stem-font, Georgia, serif);
+  font-size: 17px;
+  line-height: 1.55;
+  min-height: calc(100vh - 20px);
+  padding: 22px clamp(12px, 3vw, 32px) 56px;
+}
+
+/* Keep the paper behind the player even where the site theme paints the body
+   white. :has() limits this to pages that actually mount the player. */
+body:has(#app.assess-player) {
+  background: var(--stem-paper, #f5f4ed);
+}
+
+#app.assess-player .home {
+  max-width: 1040px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* Links and keyboard focus */
+#app.assess-player a:link,
+#app.assess-player a:visited {
+  color: var(--ap-accent);
+  text-underline-offset: 2px;
+}
+#app.assess-player a:hover {
+  color: var(--ap-action);
+}
+#app.assess-player .subdued {
+  color: var(--ap-muted);
+}
+#app.assess-player a:focus-visible,
+#app.assess-player button:focus-visible,
+#app.assess-player input:focus-visible,
+#app.assess-player select:focus-visible,
+#app.assess-player textarea:focus-visible,
+#app.assess-player [role="button"]:focus-visible,
+#app.assess-player [tabindex]:focus-visible {
+  outline: 3px solid var(--ap-accent);
+  outline-offset: 2px;
+}
+#app.assess-player .menubutton a:focus-visible {
+  outline: 3px solid var(--ap-accent);
+  outline-offset: -3px;
+}
+
+/* Buttons */
+#app.assess-player button,
+#app.assess-player input[type="submit"],
+#app.assess-player input[type="button"],
+#app.assess-player a.abutton,
+#app.assess-player span.fakebutton {
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ap-ink);
+  background: var(--ap-surface);
+  border: 1px solid var(--ap-border-strong);
+  border-radius: var(--ap-radius);
+  padding: 8px 14px;
+  min-height: 40px;
+  margin: 2px 6px 2px 0;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+#app.assess-player button:hover,
+#app.assess-player input[type="submit"]:hover,
+#app.assess-player input[type="button"]:hover,
+#app.assess-player a.abutton:hover,
+#app.assess-player span.fakebutton:hover {
+  background: var(--ap-soft);
+  border-color: var(--ap-border-strong);
+}
+#app.assess-player button.primary,
+#app.assess-player input[type="submit"].primary,
+#app.assess-player input[type="button"].primary,
+#app.assess-player a.abutton.primary {
+  background: var(--ap-action);
+  border-color: var(--ap-action);
+  color: var(--ap-surface);
+}
+#app.assess-player button.primary:hover,
+#app.assess-player button.primary:focus,
+#app.assess-player input[type="submit"].primary:hover,
+#app.assess-player input[type="button"].primary:hover,
+#app.assess-player a.abutton.primary:hover {
+  background: var(--ap-ink);
+  border-color: var(--ap-ink);
+}
+#app.assess-player button.secondary,
+#app.assess-player button.secondarybtn,
+#app.assess-player input[type="submit"].secondarybtn,
+#app.assess-player input[type="button"].secondarybtn {
+  background: var(--ap-surface);
+  color: var(--ap-ink);
+}
+#app.assess-player button.plain {
+  background: transparent;
+  border-color: transparent;
+}
+#app.assess-player button.plain:hover {
+  background: var(--ap-soft);
+}
+#app.assess-player button.slim {
+  min-height: 32px;
+  padding: 4px 10px;
+}
+#app.assess-player button:disabled,
+#app.assess-player input[type="submit"]:disabled,
+#app.assess-player input[type="button"]:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+#app.assess-player button:disabled:hover,
+#app.assess-player input[type="submit"]:disabled:hover,
+#app.assess-player input[type="button"]:disabled:hover {
+  background: var(--ap-surface);
+}
+#app.assess-player button.primary:disabled:hover,
+#app.assess-player input[type="submit"].primary:disabled:hover,
+#app.assess-player input[type="button"].primary:disabled:hover {
+  background: var(--ap-action);
+}
+
+/* Generic text inputs. MathQuill has its own internals; this only frames the
+   editable field so math entry remains recognizable and focusable. */
+#app.assess-player input,
+#app.assess-player select,
+#app.assess-player textarea,
+#app.assess-player .mq-editable-field,
+#app.assess-player .mathquill-math-field,
+#app.assess-player .mqinnerboxed {
+  color: var(--ap-ink);
+  background-color: var(--ap-surface);
+  border: 1px solid var(--ap-border-strong);
+  border-radius: var(--ap-radius);
+}
+#app.assess-player input,
+#app.assess-player select,
+#app.assess-player textarea {
+  font: inherit;
+}
+#app.assess-player input[type="text"],
+#app.assess-player input[type="password"],
+#app.assess-player select,
+#app.assess-player textarea {
+  padding: 7px 9px;
+  min-height: 40px;
+}
+#app.assess-player input[type="radio"],
+#app.assess-player input[type="checkbox"] {
+  min-height: 0;
+  margin-right: 6px;
+  accent-color: var(--ap-accent);
+}
+#app.assess-player input:focus,
+#app.assess-player select:focus,
+#app.assess-player textarea:focus,
+#app.assess-player .mq-editable-field.mq-focused,
+#app.assess-player .mathquill-math-field.mq-focused,
+#app.assess-player .mqinnerboxed.mq-focused {
+  border-color: var(--ap-accent);
+}
+#app.assess-player input[type="text"]:disabled,
+#app.assess-player .mathquill-math-field.disabled,
+#app.assess-player .mqinnerboxed.disabled {
+  background-color: var(--ap-soft);
+  color: var(--ap-muted);
+}
+#app.assess-player input.green {
+  border-color: var(--ap-success);
+}
+#app.assess-player input.red {
+  border-color: var(--ap-danger);
+}
+
+/* Assessment header */
+#app.assess-player #assess-header {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 12px 18px;
+  background: var(--ap-surface);
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius-lg);
+  box-shadow: var(--ap-shadow);
+  padding: 16px 18px;
+  margin-bottom: 18px;
+}
+#app.assess-player #assess-header > * {
+  margin-right: 0;
+}
+#app.assess-player #assess-header.practice {
+  border-top: 3px solid var(--ap-danger);
+}
+#app.assess-player .assess-header-title {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+#app.assess-player #assess-header h1 {
+  color: var(--ap-ink);
+  font-size: 1.4rem;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  margin: 0 0 5px;
+  overflow-wrap: anywhere;
+}
+#app.assess-player .assess-header-status {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: baseline;
+  gap: 3px 16px;
+  color: var(--ap-muted);
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+#app.assess-player .assess-header-status .med-left {
+  margin-left: 0;
+}
+#app.assess-player .practicenotice {
+  color: var(--ap-danger);
+  font-style: normal;
+  font-weight: 600;
+}
+#app.assess-player .assess-progress {
+  display: block;
+  width: min(100%, 380px);
+  height: 7px;
+  margin-top: 10px;
+  overflow: hidden;
+  background: var(--ap-border);
+  border-radius: var(--ap-radius-sm);
+}
+#app.assess-player .assess-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--ap-accent);
+  border-radius: inherit;
+  transition: width 0.2s ease;
+}
+#app.assess-player .assess-header-actions {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  min-width: 0;
+}
+#app.assess-player .assess-header-actions button {
+  margin: 0;
+}
+#app.assess-player .assess-header-actions .noticetext {
+  color: var(--ap-muted);
+  font-size: 0.86rem;
+}
+#app.assess-player .assess-header-tools {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 5px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+#app.assess-player .assess-header-tools button,
+#app.assess-player .assess-header-tools a.noextlink,
+#app.assess-player .assess-header-tools .dropdown-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+  min-height: 38px;
+  padding: 6px;
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: var(--ap-radius);
+  color: var(--ap-ink);
+  text-decoration: none;
+}
+#app.assess-player .assess-header-tools button:hover,
+#app.assess-player .assess-header-tools a.noextlink:hover,
+#app.assess-player .assess-header-tools .dropdown-button:hover {
+  background: var(--ap-soft);
+  border-color: var(--ap-border);
+}
+#app.assess-player .assess-header-tools .switch-toggle {
+  gap: 4px;
+  padding: 4px 7px;
+}
+#app.assess-player .switch-toggle__ui:after {
+  box-shadow: none;
+}
+
+/* Timer */
+#app.assess-player #timerbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--ap-border-strong);
+  border-radius: var(--ap-radius);
+  background: var(--ap-soft);
+  color: var(--ap-ink);
+  font-variant-numeric: tabular-nums;
+  padding: 7px 10px;
+  margin: 0;
+  min-height: 40px;
+  cursor: pointer;
+}
+#app.assess-player #timerbox span {
+  margin-left: 0;
+}
+#app.assess-player #timerbox.sticky {
+  top: 8px;
+  right: 8px;
+  border-radius: var(--ap-radius);
+  box-shadow: none;
+}
+
+/* Question navigation: skip mode, paged full mode, and drill mode */
+#app.assess-player #skip-question-header,
+#app.assess-player .subheader.pagenav,
+#app.assess-player #drill-question-header {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--ap-surface);
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius);
+  box-shadow: var(--ap-shadow);
+  padding: 8px;
+  margin-bottom: 14px;
+}
+#app.assess-player #skip-question-header > *,
+#app.assess-player .subheader.pagenav > *,
+#app.assess-player #drill-question-header > * {
+  margin: 0;
+}
+#app.assess-player #skip-question-header > .flexrow {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+#app.assess-player #skip-question-select,
+#app.assess-player #drill-question-select {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: stretch;
+  min-width: 0;
+  width: 100%;
+  flex: 1 1 auto;
+}
+#app.assess-player #skip-question-select .menubutton,
+#app.assess-player #drill-question-select .menubutton,
+#app.assess-player .pagenav > .menubutton {
+  flex: 1 1 180px;
+  min-width: 0;
+  max-width: 680px;
+}
+#app.assess-player #skip-question-select .menubutton > .dropdown-wrap,
+#app.assess-player #drill-question-select .menubutton > .dropdown-wrap,
+#app.assess-player .pagenav > .menubutton > .dropdown-wrap {
+  display: block;
+  width: 100%;
+}
+#app.assess-player #skip-question-select .menubutton button,
+#app.assess-player #drill-question-select .menubutton button,
+#app.assess-player .pagenav > .menubutton button {
+  box-sizing: border-box;
+  width: 100%;
+}
+#app.assess-player .menubutton button {
+  min-height: 40px;
+  height: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 12px;
+  background: var(--ap-surface);
+  color: var(--ap-ink);
+  border: 1px solid var(--ap-border-strong);
+  border-radius: var(--ap-radius);
+  text-align: left;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#app.assess-player .menubutton button:hover {
+  background: var(--ap-soft);
+}
+#app.assess-player .menubutton button.nobutton {
+  border: 0;
+  padding: 0;
+}
+#app.assess-player .menubutton ul {
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius);
+  box-shadow: none;
+  min-width: min(340px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: 70vh;
+  padding: 4px 0;
+}
+#app.assess-player .menubutton li {
+  border-bottom: 1px solid var(--ap-border);
+}
+#app.assess-player .menubutton li:last-child {
+  border-bottom: 0;
+}
+#app.assess-player .menubutton li a,
+#app.assess-player .menubutton li > span {
+  display: block;
+  padding: 11px 14px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#app.assess-player .menubutton-focus {
+  background: var(--ap-soft);
+}
+#app.assess-player .mb_downarrow {
+  margin-right: 0;
+}
+#app.assess-player #qprev,
+#app.assess-player #qnext {
+  flex: 0 0 42px;
+  width: 42px;
+  min-width: 42px;
+  padding: 0;
+  margin: 0;
+  min-height: 40px;
+}
+#app.assess-player #skip-question-select #qprev,
+#app.assess-player #drill-question-select #qprev {
+  margin-left: 8px;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+#app.assess-player #skip-question-select #qnext,
+#app.assess-player #drill-question-select #qnext {
+  margin-right: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+#app.assess-player .headericons {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 7px;
+  color: var(--ap-muted);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+#app.assess-player .headericons > * {
+  margin-left: 0;
+}
+#app.assess-player .dropdown-button {
+  border: 1px solid var(--ap-border-strong);
+  border-radius: var(--ap-radius);
+  background: var(--ap-surface);
+  padding: 7px 10px;
+  cursor: pointer;
+}
+#app.assess-player .dropdown-pane {
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius);
+  box-shadow: none;
+}
+#app.assess-player .dropdown-pane.tooltip-pane {
+  color: var(--ap-surface);
+  background: var(--ap-ink);
+  border-color: var(--ap-ink);
+}
+
+/* Compact full-mode question jumper */
+#app.assess-player .question-jumper {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 10px 14px;
+  background: var(--ap-surface);
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius);
+  padding: 10px 12px;
+  margin-bottom: 16px;
+}
+#app.assess-player .question-jumper-label {
+  flex: 0 0 auto;
+  color: var(--ap-muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+#app.assess-player .question-jumper-list {
+  display: flex;
+  flex-flow: row wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+#app.assess-player .question-jumper-list a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--ap-border-strong);
+  border-radius: var(--ap-radius);
+  color: var(--ap-ink);
+  background: var(--ap-surface);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+}
+#app.assess-player .question-jumper-list a:hover {
+  background: var(--ap-soft);
+  border-color: var(--ap-border-strong);
+}
+#app.assess-player .question-jumper-list a.answered {
+  color: var(--ap-accent);
+  border-color: var(--ap-accent);
+  background: var(--ap-soft);
+}
+#app.assess-player .question-jumper-list a.partanswered {
+  border-style: dashed;
+  color: var(--ap-accent);
+}
+#app.assess-player .question-jumper-list a.withdrawn {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+/* Question work surfaces */
+#app.assess-player .question-card,
+#app.assess-player .questionwrap.questionpane,
+#app.assess-player .questionpane.introtext,
+#app.assess-player .launch-card,
+#app.assess-player .summary-card {
+  background: var(--ap-surface);
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius-lg);
+  box-shadow: var(--ap-shadow);
+}
+#app.assess-player .question-card,
+#app.assess-player .skip-question-card {
+  padding: 18px 20px 20px;
+  margin: 0 0 18px;
+  scroll-margin-top: 16px;
+}
+#app.assess-player .skip-question-card {
+  background: var(--ap-surface);
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius-lg);
+  box-shadow: var(--ap-shadow);
+}
+#app.assess-player .skip-question-card #skip-question-header {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--ap-border);
+  border-radius: 0;
+  box-shadow: none;
+  margin: 0 0 16px;
+  padding: 0 0 12px;
+}
+#app.assess-player .skip-question-card .questionwrap.questionpane {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
+}
+#app.assess-player .question-card .full-question-header {
+  max-width: none;
+  border: 0;
+  border-bottom: 1px solid var(--ap-border);
+  padding: 0 0 12px;
+  margin: 0 0 14px;
+}
+#app.assess-player .fulldisp > div > div:first-of-type,
+#app.assess-player .fulldisp > div:first-of-type > div:first-of-type,
+#app.assess-player .question-card.fullpaged > div:first-of-type,
+#app.assess-player .question-card.fullpaged:first-of-type > div:first-of-type {
+  margin-top: 0;
+}
+#app.assess-player .question-card .questionwrap.questionpane {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
+}
+#app.assess-player .question-card > .questionpane.introtext,
+#app.assess-player .question-card .interquestiontext.questionpane {
+  background: var(--ap-soft);
+  border-color: var(--ap-border);
+  box-shadow: none;
+  padding: 12px 14px;
+  margin: 0 0 14px;
+}
+#app.assess-player .questionwrap.questionpane {
+  max-width: none;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 20px;
+  margin: 0 0 18px;
+  overflow: visible;
+}
+#app.assess-player .questionpane > .question {
+  background: transparent;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  max-width: none;
+}
+#app.assess-player .questionwrap .question {
+  background: transparent;
+  border: 0;
+  color: var(--ap-ink);
+  font-size: 1.02rem;
+  line-height: 1.6;
+}
+#app.assess-player .questionwrap .question > .question {
+  margin: 0;
+  padding: 0;
+}
+#app.assess-player .questionwrap .question p {
+  margin: 0;
+  padding: 0.4em 0;
+}
+#app.assess-player .questionwrap .question .toppad {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+#app.assess-player .question-part-points {
+  display: inline-block;
+  color: var(--ap-muted);
+  font-size: 0.86em;
+  font-weight: 500;
+  line-height: 1.3;
+  margin-left: 3px;
+  white-space: nowrap;
+}
+#app.assess-player .seqsep {
+  color: var(--ap-muted);
+  border-bottom: 1px solid var(--ap-border);
+  margin: 16px 0 10px;
+  padding: 0 0 6px;
+  text-align: left;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+#app.assess-player .seqscoreresult {
+  background: var(--ap-soft);
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius);
+  padding: 10px 12px;
+}
+#app.assess-player .seqscoreresult.partial {
+  background: #fff9e8;
+  border-color: #ecd291;
+}
+#app.assess-player .question img,
+#app.assess-player .introtext img,
+#app.assess-player .sidepreview img {
+  max-width: 100%;
+  height: auto;
+}
+#app.assess-player .question svg,
+#app.assess-player .introtext svg {
+  max-width: 100%;
+}
+#app.assess-player .question table,
+#app.assess-player .introtext table {
+  max-width: 100%;
+}
+#app.assess-player .scrollpane {
+  background-color: transparent;
+}
+
+/* Question headers, status, scores, and retry controls */
+#app.assess-player .full-question-header h2,
+#app.assess-player .full-question-header .inlineheader {
+  margin: 0;
+  font-size: 1.08rem;
+  line-height: 1.4;
+}
+#app.assess-player .full-question-header .qstatusicon {
+  margin-right: 7px;
+}
+#app.assess-player .submitbtnwrap {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 0 0;
+}
+#app.assess-player .submitbtnwrap button {
+  margin: 0;
+}
+#app.assess-player .submitbtnwrap .secondarybtn {
+  background: var(--ap-surface);
+}
+#app.assess-player .scoreresult {
+  border: 1px solid var(--ap-border);
+  border-top-width: 3px;
+  border-radius: var(--ap-radius);
+  padding: 12px 14px;
+  margin: 0 0 16px;
+  background: var(--ap-soft);
+}
+#app.assess-player .scoreresult p {
+  padding: 3px 0;
+}
+#app.assess-player .scoreresult.correct {
+  background: #f1faf4;
+  border-color: #a9d7b9;
+  border-top-color: #2c8a4d;
+}
+#app.assess-player .scoreresult.incorrect {
+  background: #fff4f4;
+  border-color: #efbcbc;
+  border-top-color: #bd3b3b;
+}
+#app.assess-player .scoreresult.partial {
+  background: #fff9e8;
+  border-color: #ecd291;
+  border-top-color: #b87908;
+}
+#app.assess-player .scoreresult.neutral {
+  background: var(--ap-soft);
+  border-top-color: var(--ap-border-strong);
+}
+#app.assess-player .feedbackwrap {
+  border-radius: var(--ap-radius);
+}
+#app.assess-player .question .tips,
+#app.assess-player .tips {
+  color: var(--ap-muted);
+}
+#app.assess-player .helplist li {
+  opacity: 1;
+}
+#app.assess-player .dsbox {
+  background: var(--ap-soft);
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius);
+  color: var(--ap-ink);
+  padding: 12px;
+}
+#app.assess-player .suggestion_list {
+  background: var(--ap-surface);
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius);
+  box-shadow: none;
+}
+#app.assess-player .suggestion_list a {
+  color: var(--ap-accent);
+}
+#app.assess-player .suggestion_list .selected {
+  background: var(--ap-soft);
+}
+#app.assess-player .drawtools [data-drawaction]:hover,
+#app.assess-player .drawtools [data-drawaction].sel {
+  background-color: var(--ap-soft);
+}
+#app.assess-player .keywrap,
+#app.assess-player .mq-math-mode .keywrap {
+  border-color: var(--ap-border-strong);
+  border-radius: var(--ap-radius-sm);
+}
+#app.assess-player .keybtn,
+#app.assess-player .mq-math-mode .keybtn {
+  background: var(--ap-surface);
+  border-color: var(--ap-border);
+  color: var(--ap-ink);
+}
+#app.assess-player span.inlinebtn,
+#app.assess-player span.spanbutton {
+  background: var(--ap-surface);
+  border: 1px solid var(--ap-border-strong);
+  border-radius: var(--ap-radius-sm);
+  color: var(--ap-ink);
+}
+#app.assess-player span.inlinebtn:hover,
+#app.assess-player span.inlinebtn:active,
+#app.assess-player span.spanbutton:hover,
+#app.assess-player span.spanbutton:active {
+  background: var(--ap-soft);
+}
+
+/* Completion area */
+#app.assess-player .completion-bar {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  background: var(--ap-surface);
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius-lg);
+  box-shadow: var(--ap-shadow);
+  padding: 16px 18px;
+  margin: 22px 0 0;
+}
+#app.assess-player .completion-summary {
+  color: var(--ap-muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#app.assess-player .completion-bar button {
+  margin: 0;
+}
+#app.assess-player .page-next-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--ap-border-strong);
+  border-radius: var(--ap-radius);
+  background: var(--ap-surface);
+  color: var(--ap-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+#app.assess-player .page-next-link:hover {
+  background: var(--ap-soft);
+  border-color: var(--ap-border-strong);
+}
+
+/* Intro text and standalone text blocks */
+#app.assess-player .questionpane.introtext {
+  box-sizing: border-box;
+  padding: 18px 20px;
+  margin: 0 0 18px;
+  max-width: none;
+  color: var(--ap-ink);
+  line-height: 1.6;
+}
+#app.assess-player .questionpane.introtext > div:first-child > :first-child {
+  margin-top: 0;
+}
+#app.assess-player .noqtext {
+  background: var(--ap-surface);
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius-lg);
+  padding: 18px 20px;
+}
+
+/* Launch and closed pages */
+#app.assess-player .home.flexpanes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  align-items: start;
+  gap: 20px;
+}
+#app.assess-player .home.flexpanes > div + div {
+  border: 0;
+  margin-top: 0;
+}
+#app.assess-player .launch-main,
+#app.assess-player .closed-main {
+  min-width: 0;
+}
+#app.assess-player .launch-main > h1,
+#app.assess-player .closed-main > h1 {
+  margin: 0 0 16px;
+  font-size: 1.65rem;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+#app.assess-player .launch-main > h1::after,
+#app.assess-player .closed-main > h1::after,
+#app.assess-player .summary-header h1::after {
+  content: "";
+  display: block;
+  width: 76px;
+  margin-top: 12px;
+  border-bottom: 2px solid var(--ap-warm);
+}
+#app.assess-player .launch-summary a,
+#app.assess-player .questionpane.introtext a,
+#app.assess-player .summary-endmsg a,
+#app.assess-player .launch-main p a,
+#app.assess-player .closed-main p a {
+  text-decoration-color: var(--ap-warm);
+  text-underline-offset: 3px;
+}
+#app.assess-player .launch-summary a:hover,
+#app.assess-player .questionpane.introtext a:hover,
+#app.assess-player .summary-endmsg a:hover,
+#app.assess-player .launch-main p a:hover,
+#app.assess-player .closed-main p a:hover {
+  text-decoration-color: var(--ap-accent);
+}
+#app.assess-player .launch-summary {
+  padding: 16px 18px;
+  margin: 0 0 18px;
+  background: var(--ap-surface);
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius-lg);
+}
+#app.assess-player .settings-list {
+  background: var(--ap-surface);
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius-lg);
+  box-shadow: var(--ap-shadow);
+  padding: 16px 18px;
+  margin-bottom: 18px;
+}
+#app.assess-player .settings-list + .settings-list {
+  margin-top: 0;
+}
+#app.assess-player .settings-list .flexrow {
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+#app.assess-player .settings-list .flexrow:last-child {
+  margin-bottom: 0;
+}
+#app.assess-player .settings-list .flexrow > div:first-child svg {
+  padding: 2px 0 0;
+  color: var(--ap-accent);
+  stroke: var(--ap-accent);
+}
+#app.assess-player .settings-list .flexrow > div:last-child {
+  min-width: 0;
+}
+#app.assess-player .launch-actions,
+#app.assess-player .closed-actions {
+  display: flex;
+  flex-flow: row wrap;
+  gap: 8px;
+  margin: 18px 0;
+}
+#app.assess-player .launch-actions button,
+#app.assess-player .closed-actions button {
+  margin: 0;
+}
+#app.assess-player .launch-sidebar,
+#app.assess-player .summary-sidebar {
+  min-width: 0;
+}
+#app.assess-player .launch-sidebar > .pane-body,
+#app.assess-player .summary-sidebar > .pane-body,
+#app.assess-player .launch-sidebar .scorelist,
+#app.assess-player .summary-sidebar .scorelist {
+  background: var(--ap-surface);
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius-lg);
+  box-shadow: var(--ap-shadow);
+}
+#app.assess-player .launch-sidebar > .pane-body,
+#app.assess-player .summary-sidebar > .pane-body {
+  padding: 16px 18px;
+}
+#app.assess-player .noticetext {
+  overflow-wrap: anywhere;
+}
+
+/* Summary */
+#app.assess-player .summary-header {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 12px 18px;
+  background: var(--ap-surface);
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius-lg);
+  box-shadow: var(--ap-shadow);
+  padding: 16px 18px;
+  margin-bottom: 18px;
+}
+#app.assess-player .summary-header h1 {
+  flex: 1 1 320px;
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+#app.assess-player .summary-header button {
+  margin: 0;
+}
+#app.assess-player .summary-header-actions {
+  display: flex;
+  flex-flow: row wrap;
+  gap: 8px;
+}
+#app.assess-player .summary-main {
+  min-width: 0;
+}
+#app.assess-player .summary-main > .summary-card,
+#app.assess-player .summary-card {
+  padding: 18px 20px;
+  margin-bottom: 18px;
+}
+#app.assess-player .summary-score-total {
+  font-size: 1.05rem;
+}
+#app.assess-player .summary-score-total .larger {
+  display: block;
+  color: var(--ap-ink);
+  font-size: 1.8rem;
+  line-height: 1.25;
+  margin-bottom: 4px;
+}
+#app.assess-player .summary-endmsg {
+  padding: 16px 18px;
+  margin-bottom: 18px;
+  background: var(--ap-surface);
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius-lg);
+}
+#app.assess-player .vuetablist {
+  display: flex;
+  flex-flow: row wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--ap-border);
+  padding: 0 0 0 4px;
+  margin-bottom: 0;
+  list-style: none;
+}
+#app.assess-player .vuetablist li {
+  margin: 0 0 -1px;
+  padding: 9px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--ap-radius) var(--ap-radius) 0 0;
+  background: transparent;
+  color: var(--ap-muted);
+  cursor: pointer;
+}
+#app.assess-player .vuetablist li.active {
+  background: var(--ap-surface);
+  border-color: var(--ap-border);
+  border-bottom-color: var(--ap-surface);
+  color: var(--ap-accent);
+  font-weight: 600;
+}
+#app.assess-player .vuetabpanel {
+  background: var(--ap-surface);
+  border: 1px solid var(--ap-border);
+  border-top: 0;
+  border-radius: 0 0 var(--ap-radius-lg) var(--ap-radius-lg);
+  padding: 16px 18px;
+}
+#app.assess-player .scorelist {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+#app.assess-player .scorelist caption {
+  text-align: left;
+  font-weight: 700;
+  padding: 0 0 12px;
+}
+#app.assess-player .scorelist th,
+#app.assess-player .scorelist td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--ap-border);
+  vertical-align: top;
+}
+#app.assess-player .scorelist thead th {
+  color: var(--ap-muted);
+  font-size: 0.86rem;
+  border-bottom: 2px solid var(--ap-border);
+}
+#app.assess-player .scorelist tbody tr:last-child td {
+  border-bottom: 0;
+}
+#app.assess-player .scorelist .med-left {
+  margin-left: 0;
+}
+#app.assess-player #scoretabs {
+  margin-bottom: 18px;
+}
+#app.assess-player #excusedlist {
+  margin-bottom: 18px;
+  padding-left: 22px;
+}
+
+/* Dialogs */
+#app.assess-player .dialog {
+  box-sizing: border-box;
+  width: min(460px, calc(100vw - 24px));
+  min-width: 0;
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius-lg);
+  box-shadow: none;
+  color: var(--ap-ink);
+}
+#app.assess-player .dialog .pane-header {
+  border-bottom: 1px solid var(--ap-border);
+  padding: 14px 16px;
+  font-weight: 700;
+}
+#app.assess-player .dialog .pane-body {
+  padding: 16px;
+}
+#app.assess-player .dialog .flexright {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#app.assess-player .dialog .flexright button {
+  margin: 0;
+}
+
+/* Claim overlay and other fixed notices remain readable over the player */
+#app.assess-player .claim-overlay,
+#app.assess-player .claim-overlay * {
+  font-family: inherit;
+}
+
+/* Mobile: title, progress, and primary actions stay in a predictable order. */
+@media only screen and (max-width: 720px) {
+  #app.assess-player .home.flexpanes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #app.assess-player .menubutton button .flex-nowrap-center {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 2px 8px;
+  }
+  #app.assess-player .menubutton .qname-wrap {
+    min-width: 0;
+    margin-right: 8px;
+  }
+  #app.assess-player .question-jumper {
+    align-items: flex-start;
+  }
+  #app.assess-player .question-jumper-list {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    padding-bottom: 3px;
+  }
+  #app.assess-player .question-jumper-list li {
+    flex: 0 0 auto;
+  }
+  #app.assess-player .completion-bar {
+    align-items: stretch;
+  }
+  #app.assess-player .completion-bar button {
+    width: 100%;
+  }
+}
+
+@media only screen and (max-width: 640px) {
+  #app.assess-player {
+    padding: 14px 12px 42px;
+  }
+  #app.assess-player #assess-header {
+    display: flex;
+    flex-flow: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 14px;
+  }
+  #app.assess-player .assess-header-title {
+    flex-basis: auto;
+  }
+  #app.assess-player #assess-header h1 {
+    font-size: 1.25rem;
+  }
+  #app.assess-player .assess-header-timer {
+    justify-self: start;
+  }
+  #app.assess-player .assess-header-actions {
+    justify-content: flex-start;
+  }
+  #app.assess-player .assess-header-actions button {
+    flex: 1 1 auto;
+  }
+  #app.assess-player .assess-header-tools {
+    padding-top: 9px;
+    border-top: 1px solid var(--ap-border);
+  }
+  #app.assess-player .question-card,
+  #app.assess-player .skip-question-card,
+  #app.assess-player .questionwrap.questionpane {
+    padding: 14px;
+    border-radius: var(--ap-radius);
+  }
+  #app.assess-player .question-card .full-question-header {
+    padding-bottom: 10px;
+  }
+  #app.assess-player .questionwrap .question {
+    font-size: 1rem;
+    line-height: 1.55;
+  }
+  #app.assess-player .launch-actions,
+  #app.assess-player .closed-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  #app.assess-player .launch-actions button,
+  #app.assess-player .closed-actions button {
+    width: 100%;
+  }
+  #app.assess-player .summary-header {
+    padding: 14px;
+  }
+  #app.assess-player .summary-header h1 {
+    flex-basis: 100%;
+    font-size: 1.3rem;
+  }
+}
+
+@media only screen and (max-width: 380px) {
+  #app.assess-player {
+    padding-left: 9px;
+    padding-right: 9px;
+  }
+  #app.assess-player #assess-header,
+  #app.assess-player .question-card,
+  #app.assess-player .skip-question-card,
+  #app.assess-player .questionwrap.questionpane,
+  #app.assess-player .questionpane.introtext,
+  #app.assess-player .settings-list,
+  #app.assess-player .completion-bar {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  #app.assess-player #skip-question-header,
+  #app.assess-player .subheader.pagenav,
+  #app.assess-player #drill-question-header {
+    gap: 6px;
+    padding: 6px;
+  }
+  #app.assess-player #skip-question-select #qprev,
+  #app.assess-player #drill-question-select #qprev {
+    margin-left: 5px;
+  }
+  #app.assess-player .headericons {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  #app.assess-player .scorelist th,
+  #app.assess-player .scorelist td {
+    padding: 8px;
+  }
+}
+
+@media print {
+  #app.assess-player {
+    background: var(--ap-surface);
+    padding: 0;
+    min-height: 0;
+  }
+  #app.assess-player .assess-header-tools,
+  #app.assess-player .question-jumper,
+  #app.assess-player .completion-bar,
+  #app.assess-player #skip-question-header,
+  #app.assess-player .subheader.pagenav {
+    display: none;
+  }
+  #app.assess-player .question-card,
+  #app.assess-player .questionwrap.questionpane,
+  #app.assess-player .questionpane.introtext,
+  #app.assess-player .settings-list,
+  #app.assess-player #assess-header,
+  #app.assess-player .summary-header {
+    box-shadow: none;
+  }
+}

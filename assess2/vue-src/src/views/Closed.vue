@@ -1,9 +1,9 @@
 <template>
   <div class="home flexpanes">
-    <div style="flex-grow: 1">
-      <h1>{{ settings.name }}</h1>
+      <div class="closed-main">
+        <h1>{{ settings.name }}</h1>
 
-      <div v-if="settings.summary !== ''" class="med-below introtext" v-html="settings.summary" ref="summary"></div>
+        <div v-if="settings.summary !== ''" class="launch-summary" v-html="settings.summary" ref="summary"></div>
 
       <p>{{ closedMessage }}</p>
 
@@ -71,7 +71,7 @@
         </span>
       </p>
 
-      <p>
+      <p class="closed-actions">
         <button
           v-if = "primaryButton != ''"
           class = "primary"
@@ -124,7 +124,9 @@
       </p>
 
     </div>
-    <div v-if="settings.hasOwnProperty('prev_attempts') && settings.prev_attempts.length > 0" >
+    <div v-if="settings.hasOwnProperty('prev_attempts') && settings.prev_attempts.length > 0"
+      class="launch-sidebar"
+    >
       <summary-gb-score />
       <previous-attempts :caption = "$t('prev-scored_attempts')" />
     </div>

@@ -1,17 +1,21 @@
 <template>
   <div class="home">
     <summary-header class="headerpane" ref="header" />
-    <div class="flexpanes" v-show="ready">
-      <div style="flex-grow: 1">
-        <summary-diag-info />
+      <div class="flexpanes" v-show="ready">
+        <div class="summary-main">
+          <div class="summary-card">
+            <summary-diag-info />
+          </div>
 
-        <summary-score-total />
+          <div class="summary-card summary-score-total">
+            <summary-score-total />
+          </div>
 
-        <div
-          v-if="ainfo.hasOwnProperty('endmsg') && ainfo.endmsg != ''"
-          v-html = "ainfo.endmsg"
-          class = "introtext"
-        />
+          <div
+            v-if="ainfo.hasOwnProperty('endmsg') && ainfo.endmsg != ''"
+            v-html = "ainfo.endmsg"
+            class = "summary-endmsg"
+          />
 
         <div
           v-if="ainfo.hasOwnProperty('newexcused') && Object.keys(ainfo.newexcused).length > 0"
@@ -45,7 +49,9 @@
 
         </div>
       </div>
-      <div v-if="ainfo.hasOwnProperty('prev_attempts') && ainfo.prev_attempts.length > 0">
+      <div v-if="ainfo.hasOwnProperty('prev_attempts') && ainfo.prev_attempts.length > 0"
+        class="summary-sidebar"
+      >
         <summary-gb-score />
         <previous-attempts :caption = "$t('prev-all_attempts')" />
       </div>

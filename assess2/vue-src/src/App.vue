@@ -1,5 +1,5 @@
 <template>
-  <div id="app" role="main" :class="{ 'claim-blocked': claimBlocked }"
+  <div id="app" class="assess-player" role="main" :class="{ 'claim-blocked': claimBlocked }"
     :inert="claimBlocked ? '' : null"
   >
     <div v-if="!assessInfoLoaded">
@@ -43,6 +43,7 @@ import DueDialog from '@/components/DueDialog.vue';
 import ClaimOverlay from '@/components/ClaimOverlay.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import './assess2.css';
+import './player.css';
 
 export default {
   components: {

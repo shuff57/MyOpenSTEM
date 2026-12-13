@@ -11,6 +11,7 @@
         ref = "button"
         role = "button"
         tabindex = "0"
+        :aria-label = "label || undefined"
         @click = "triggerOpen"
         @keydown.enter.prevent = "triggerOpen"
         @keydown.space.prevent = "triggerOpen"
@@ -41,7 +42,7 @@ import TooltipSpan from '@/components/widgets/TooltipSpan.vue';
 
 export default {
   name: 'Dropdown',
-  props: ['id', 'position', 'tip'],
+  props: ['id', 'position', 'tip', 'label'],
   components: {
     TooltipSpan
   },

@@ -1,9 +1,7 @@
 <template>
-  <div class="assess-header headerpane">
-    <div style="flex-grow: 1">
-      <h1 ref="heading" tabindex="-1">{{ ainfo.name }}</h1>
-    </div>
-    <div>
+  <div class="assess-header summary-header headerpane">
+    <h1 ref="heading" tabindex="-1">{{ ainfo.name }}</h1>
+    <div class="summary-header-actions">
       <button
         v-if="retakeLabel != ''"
         @click = "retake"

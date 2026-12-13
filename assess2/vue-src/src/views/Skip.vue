@@ -4,13 +4,14 @@
       {{ $t('jumptocontent') }}
     </a>
     <assess-header></assess-header>
-    <skip-question-header :qn="qn"/>
-    <div
-      class="scrollpane"
-      role="region"
-      ref="scrollpane"
-      :aria-label="$t('regions-questions')"
-    >
+    <div class="skip-question-card">
+      <skip-question-header :qn="qn"/>
+      <div
+        class="scrollpane"
+        role="region"
+        ref="scrollpane"
+        :aria-label="$t('regions-questions')"
+      >
       <intro-text
         :active = "qn == -1"
         :html = "intro"
@@ -67,6 +68,7 @@
         pos = "after"
         :qn = "qn"
       />
+      </div>
     </div>
   </div>
 </template>
