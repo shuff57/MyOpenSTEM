@@ -16,6 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !stemStudioIsOwnAssessmentPreview()
     exit;
 }
 
+$DBH->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 try {
     $assessment = $DBH->prepare('SELECT 1 FROM imas_assessments WHERE id=? AND courseid=? AND ver>=2 AND submitby=?');
     $assessment->execute([$aid, $cid, 'by_question']);
@@ -35,6 +36,20 @@ try {
     }
 
     $body = json_decode(file_get_contents('php://input', false, null, 0, 4096), true);
+    $action = $body['action'] ?? 'suggest';
+    if (!is_array($body) || !in_array($action, ['suggest', 'apply'], true)) {
+        throw new InvalidArgumentException(_('Choose a grading preview action.'));
+    }
+    $apply = $action === 'apply';
+    if ($apply) {
+        $approval = stemStudioText($body['approval'] ?? '', 40, true);
+        $proposal = $_SESSION['stemstudio_preview_proposals'][$approval] ?? null;
+        if (!$proposal || $proposal['aid'] !== $aid || $proposal['uid'] !== (int)$userid ||
+            $proposal['settings'] !== $settings['revision'] || $proposal['expires'] < time()) {
+            throw new StemStudioConflict(_('This preview suggestion expired or its rubric changed. Request a fresh suggestion.'));
+        }
+        $body = $proposal;
+    }
     $qn = filter_var($body['question'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
     $part = filter_var($body['part'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
     $seed = filter_var($body['seed'] ?? null, FILTER_VALIDATE_INT);
@@ -44,23 +59,56 @@ try {
     }
     $record = new AssessRecord($DBH, $info, false);
     // Both instructor preview modes use the instructor's own assessment record.
-    $record->loadRecord($userid, false);
+    $record->loadRecord($userid, $apply);
     if (!$record->hasActiveAttempt() || !$record->hasUnsubmittedAttempt()) {
         throw new InvalidArgumentException(_('Open your active preview attempt first.'));
     }
-    $version = $record->getStudioQuestionVersion($qn, false)['version'] ?? null;
-    if (!$version || (int)$version['seed'] !== $seed || count($version['tries'][$part] ?? []) !== $tries) {
+    if ($apply) {
+        $enrollment = $DBH->prepare('SELECT 1 FROM imas_students WHERE courseid=? AND userid=? FOR UPDATE');
+        $enrollment->execute([$cid, $userid]);
+        if ($enrollment->fetchColumn()) {
+            throw new StemStudioConflict(_('Apply preview scores from your instructor account.'));
+        }
+        stemStudioLockRubric($DBH, $aid, $proposal['settings']);
+    }
+    $stored = $record->getStudioQuestionVersion($qn, false);
+    $version = $stored['version'] ?? null;
+    if (!$version || (int)$version['seed'] !== $seed || count($version['tries'][$part] ?? []) !== $tries ||
+        ($apply && $stored['startTime'] !== $proposal['startTime'])) {
         throw new StemStudioConflict(_('The submission changed. Reload the question to preview its current response.'));
     }
-    $info->loadQuestionSettings([$version['qid']], false, false);
+    $info->loadQuestionSettings($apply ? 'all' : [$version['qid']], false, false);
     $context = stemStudioManualContext($info, $record, $qn, $part, false);
+    if ($apply) {
+        if (!$context || !hash_equals($proposal['hash'], $context['hash'])) {
+            throw new StemStudioConflict(_('The response or grade changed. Request a fresh suggestion.'));
+        }
+        stemStudioSaveRubricGrade($record, $context, $part, $proposal['points'], $proposal['feedback']);
+        unset($_SESSION['stemstudio_preview_proposals'][$approval]);
+        stemStudioJson(['applied' => true]);
+        exit;
+    }
     if (!$context) {
         throw new InvalidArgumentException(_('Submit a written response for this part first.'));
     }
-    stemStudioJson(['suggestion' => stemStudioEvaluateResponse($DBH, $settings, $context, $part)]);
+    $suggestion = stemStudioEvaluateResponse($DBH, $settings, $context, $part);
+    $approval = bin2hex(random_bytes(20));
+    $proposals = $_SESSION['stemstudio_preview_proposals'] ?? [];
+    $proposals[$approval] = ['uid' => (int)$userid, 'aid' => $aid, 'question' => $qn, 'part' => $part,
+        'seed' => $seed, 'tries' => $tries, 'startTime' => $stored['startTime'],
+        'hash' => $context['hash'], 'settings' => $settings['revision'],
+        'points' => $suggestion['points'], 'feedback' => $suggestion['feedback'], 'expires' => time() + 3600];
+    $_SESSION['stemstudio_preview_proposals'] = array_slice($proposals, -30, null, true);
+    stemStudioJson(['suggestion' => $suggestion + ['approval' => $approval]]);
 } catch (StemStudioConflict $error) {
+    if ($DBH->inTransaction()) {
+        $DBH->rollBack();
+    }
     stemStudioJson(['error' => $error->getMessage()], 409);
 } catch (InvalidArgumentException | RuntimeException $error) {
+    if ($DBH->inTransaction()) {
+        $DBH->rollBack();
+    }
     if ($error instanceof PDOException) {
         error_log('MyOpenSTEM grading preview database operation failed');
         stemStudioJson(['error' => _('The grading preview is temporarily unavailable.')], 500);
@@ -68,6 +116,9 @@ try {
         stemStudioJson(['error' => $error->getMessage()], 422);
     }
 } catch (Throwable $error) {
+    if ($DBH->inTransaction()) {
+        $DBH->rollBack();
+    }
     error_log('MyOpenSTEM grading preview failed: ' . get_class($error));
     stemStudioJson(['error' => _('The grading preview is temporarily unavailable.')], 500);
 }

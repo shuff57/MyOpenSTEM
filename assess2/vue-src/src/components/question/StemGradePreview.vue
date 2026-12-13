@@ -3,12 +3,12 @@
     <summary>AI grading preview</summary>
     <label v-if="parts.length > 1">
       Part
-      <select v-model.number="selected" :disabled="loading">
+      <select v-model.number="selected" :disabled="!!loading">
         <option v-for="item in parts" :key="item.part" :value="item.part">{{ item.part + 1 }}</option>
       </select>
     </label>
-    <button type="button" :disabled="loading" @click="requestPreview">
-      {{ loading ? 'Getting suggestion…' : 'Preview AI grade' }}
+    <button type="button" :disabled="!!loading" @click="requestPreview">
+      {{ loading === 'suggest' ? 'Getting suggestion…' : 'Preview AI grade' }}
     </button>
     <div role="status">
       <p v-if="error">{{ error }}</p>
@@ -22,14 +22,18 @@
         <p>{{ suggestion.feedback }}</p>
       </template>
     </div>
+    <button v-if="suggestion?.approval" type="button" :disabled="!!loading" @click="applyPreview">
+      {{ loading === 'apply' ? 'Applying…' : 'Apply to preview' }}
+    </button>
   </details>
 </template>
 
 <script>
 export default {
   props: { qn: Number, seed: [Number, String], parts: Array },
+  emits: ['applied'],
   data () {
-    return { selected: this.parts[0].part, loading: false, suggestion: null, error: '' };
+    return { selected: this.parts[0].part, loading: '', suggestion: null, error: '' };
   },
   watch: {
     selected () {
@@ -38,24 +42,42 @@ export default {
     }
   },
   methods: {
+    async request (body) {
+      const config = window.stemStudioGradePreview;
+      const headers = { 'X-STEM-STUDIO': config.token, 'Content-Type': 'application/json' };
+      if (window.CSRFP?._getAuthKey) headers['csrfp-token'] = window.CSRFP._getAuthKey();
+      const response = await fetch(config.url, { method: 'POST', headers, body: JSON.stringify(body) });
+      const result = await response.json();
+      if (!response.ok || result.error) throw new Error(result.error || 'The grading preview is temporarily unavailable.');
+      return result;
+    },
     async requestPreview () {
-      this.loading = true;
+      this.loading = 'suggest';
       this.suggestion = null;
       this.error = '';
       try {
-        const config = window.stemStudioGradePreview;
-        const headers = { 'X-STEM-STUDIO': config.token, 'Content-Type': 'application/json' };
-        if (window.CSRFP?._getAuthKey) headers['csrfp-token'] = window.CSRFP._getAuthKey();
         const { part, tries } = this.parts.find(item => item.part === this.selected);
-        const response = await fetch(config.url, { method: 'POST', headers,
-          body: JSON.stringify({ question: this.qn, part, seed: this.seed, tries }) });
-        const result = await response.json();
-        if (!response.ok || !result.suggestion) throw new Error(result.error || 'The grading preview is temporarily unavailable.');
+        const result = await this.request({ question: this.qn, part, seed: this.seed, tries });
+        if (!result.suggestion) throw new Error('The grading preview is temporarily unavailable.');
         this.suggestion = result.suggestion;
       } catch (error) {
         this.error = error instanceof SyntaxError ? 'The grading preview is temporarily unavailable.' : error.message;
       } finally {
-        this.loading = false;
+        this.loading = '';
+      }
+    },
+    async applyPreview () {
+      this.loading = 'apply';
+      this.error = '';
+      try {
+        const result = await this.request({ action: 'apply', approval: this.suggestion.approval });
+        if (!result.applied) throw new Error('The preview grade could not be applied.');
+        this.suggestion = null;
+        this.$emit('applied', this.seed);
+      } catch (error) {
+        this.error = error instanceof SyntaxError ? 'The preview grade could not be applied.' : error.message;
+      } finally {
+        this.loading = '';
       }
     }
   }

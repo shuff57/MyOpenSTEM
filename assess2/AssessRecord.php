@@ -2032,9 +2032,11 @@ class AssessRecord
     if ($by_question && !$this->is_practice && (int)$this->curUid === (int)($GLOBALS['userid'] ?? 0) &&
         stemStudioIsOwnAssessmentPreview()) {
       $out['stem_grade_preview_parts'] = [];
+      $overrides = $curq['scoreoverride'] ?? [];
       foreach ($curq['tries'] as $part => $tries) {
         $last = end($tries);
-        if ((float)($last['raw'] ?? 0) === -2.0 && is_string($last['stuans'] ?? null) &&
+        if (is_array($overrides) && !array_key_exists($part, $overrides) &&
+            (float)($last['raw'] ?? 0) === -2.0 && is_string($last['stuans'] ?? null) &&
             trim($last['stuans']) !== '' && !str_contains($last['stuans'], '@FILE')) {
           $out['stem_grade_preview_parts'][] = ['part' => (int)$part, 'tries' => count($tries)];
         }
@@ -2420,7 +2422,7 @@ class AssessRecord
         'score' => round($partscores[$pn] + 1e-8,3),
         'rawscore' => round($partrawscores[$pn] + 1e-8,4),
         'penalties' => $partpenalty,
-        'req_manual' => $partReqManual,
+        'req_manual' => $partReqManual && !isset($overrides[$pn]),
         'points_possible' => round($qsettings['points_possible'] * $answeights[$pn]/$answeightTot + 1e-8,3)
       );
     }

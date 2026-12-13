@@ -115,12 +115,16 @@
         </button>
       </router-link>
     </div>
+    <p v-if="previewGradeAppliedSeed !== null && previewGradeAppliedSeed === questionData.seed" role="status">
+      Preview grade applied.
+    </p>
     <stem-grade-preview
       v-if="showStemGradePreview"
       :key="stemGradePreviewKey"
       :qn="qn"
       :seed="questionData.seed"
       :parts="questionData.stem_grade_preview_parts"
+      @applied="refreshPreviewScore"
     />
   </div>
 </template>
@@ -152,6 +156,7 @@ export default {
       lastWorkVal: '',
       showWorkInput: false,
       loadingAttempted: false,
+      previewGradeAppliedSeed: null,
       mathrendered: false
     };
   },
@@ -278,6 +283,10 @@ export default {
     }
   },
   methods: {
+    refreshPreviewScore (seed) {
+      this.previewGradeAppliedSeed = seed;
+      actions.loadQuestion(this.qn, false, false);
+    },
     loadQuestionIfNeeded (skiprender) {
       if (this.questionContentLoaded && !this.loadingAttempted) {
         // if question content is loaded, mark it as loading attempted

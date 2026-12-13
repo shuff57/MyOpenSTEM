@@ -175,24 +175,33 @@ function stemStudioApply(PDO $db, AssessInfo $info, array $settings, string $tok
         throw new StemStudioConflict(_('This suggestion expired or its rubric changed. Request a fresh suggestion.'));
     }
     $record = stemStudioRecord($db, $info, $proposal['uid'], true);
-    $lock = $db->prepare("SELECT revision FROM imas_stemstudio WHERE assessmentid=? AND ownerid=0 AND kind='settings' FOR UPDATE");
-    $lock->execute([$info->getAssessmentId()]);
-    if ((int)$lock->fetchColumn() !== $proposal['settings']) {
-        throw new StemStudioConflict(_('The rubric changed. Request a fresh suggestion.'));
-    }
+    stemStudioLockRubric($db, $info->getAssessmentId(), $proposal['settings']);
     $context = stemStudioManualContext($info, $record, $proposal['qn'], $proposal['part']);
     if (!$context || !hash_equals($proposal['hash'], $context['hash'])) {
         throw new StemStudioConflict(_('The response or grade changed. Review it again before applying a score.'));
     }
+    $changes = stemStudioSaveRubricGrade($record, $context, $proposal['part'], $points, $feedback);
+    unset($_SESSION['stemstudio_proposals'][$token]);
+    TeacherAuditLog::addTracking($info->getCourseId(), 'Change Grades', $info->getAssessmentId(),
+        ['stu' => $proposal['uid'], 'overrides' => $changes, 'approved_ai_suggestion' => true]);
+    $record->updateLTIscore(true, false);
+}
+
+function stemStudioLockRubric(PDO $db, int $aid, int $revision): void {
+    $lock = $db->prepare("SELECT revision FROM imas_stemstudio WHERE assessmentid=? AND ownerid=0 AND kind='settings' FOR UPDATE");
+    $lock->execute([$aid]);
+    if ((int)$lock->fetchColumn() !== $revision) {
+        throw new StemStudioConflict(_('The rubric changed. Request a fresh suggestion.'));
+    }
+}
+
+function stemStudioSaveRubricGrade(AssessRecord $record, array $context, int $part, $points, string $feedback): array {
     if (!is_numeric($points) || !is_finite((float)$points) || $points < 0 || $points > $context['points']) {
         throw new InvalidArgumentException(_('Enter a score between zero and the part’s maximum points.'));
     }
     $changes = $record->setGbScoreOverrides([$context['key'] => $points / $context['points']]);
     $record->setGbFeedbacks([$context['feedbackKey'] => $context['feedback'] . '<p>' .
-        sprintf(_('Part %d:'), $proposal['part'] + 1) . ' ' . Sanitize::encodeStringForDisplay($feedback) . '</p>']);
+        sprintf(_('Part %d:'), $part + 1) . ' ' . Sanitize::encodeStringForDisplay($feedback) . '</p>']);
     $record->saveRecord();
-    unset($_SESSION['stemstudio_proposals'][$token]);
-    TeacherAuditLog::addTracking($info->getCourseId(), 'Change Grades', $info->getAssessmentId(),
-        ['stu' => $proposal['uid'], 'overrides' => $changes, 'approved_ai_suggestion' => true]);
-    $record->updateLTIscore(true, false);
+    return $changes;
 }
