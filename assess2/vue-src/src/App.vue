@@ -1,5 +1,5 @@
 <template>
-  <div id="app" class="assess-player" role="main" :class="{ 'claim-blocked': claimBlocked }"
+  <div id="app" role="main" :class="{ 'assess-player': usePaperTheme, 'claim-blocked': claimBlocked }"
     :inert="claimBlocked ? '' : null"
   >
     <div v-if="!assessInfoLoaded">
@@ -55,7 +55,8 @@ export default {
   },
   data: function () {
     return {
-      prewarned: false
+      prewarned: false,
+      usePaperTheme: document.getElementById('app')?.dataset.paperTheme !== 'off'
     };
   },
   computed: {

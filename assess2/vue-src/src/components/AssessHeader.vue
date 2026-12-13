@@ -16,7 +16,7 @@
         </span>
       </div>
       <span
-        v-if="showProgress"
+        v-if="showProgress && $root.usePaperTheme"
         class="assess-progress"
         role="progressbar"
         aria-valuemin="0"

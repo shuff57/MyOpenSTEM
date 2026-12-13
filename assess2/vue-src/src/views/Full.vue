@@ -40,7 +40,7 @@
       />
 
       <nav
-        v-if="questionCount > 1"
+        v-if="questionCount > 1 && $root.usePaperTheme"
         class="question-jumper"
         :aria-label="$t('regions-qnav')"
       >
@@ -49,14 +49,15 @@
         </span>
         <ol class="question-jumper-list">
           <li v-for="n in questionCount" :key="'jump'+n">
-            <a
-              :href="'#question-' + n"
+            <button
+              type="button"
+              @click="jumpToQuestion(n)"
               :class="jumpClasses(n - 1)"
               :aria-label="$t('question_n', { n: n })"
               :title="$t('question_n', { n: n })"
             >
               {{ n }}
-            </a>
+            </button>
           </li>
         </ol>
       </nav>
@@ -223,6 +224,14 @@ export default {
         classes.push('answered');
       }
       return classes;
+    },
+    jumpToQuestion (number) {
+      const card = document.getElementById('question-' + number);
+      const heading = card?.querySelector('.full-question-header h2');
+      if (heading) {
+        heading.focus({ preventScroll: true });
+        card.scrollIntoView({ block: 'start' });
+      }
     },
     jumpFocus () {
       this.$refs.scrollpane.setAttribute("tabindex","-1");

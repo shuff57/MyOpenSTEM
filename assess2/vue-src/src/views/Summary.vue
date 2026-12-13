@@ -1,21 +1,21 @@
 <template>
   <div class="home">
     <summary-header class="headerpane" ref="header" />
-      <div class="flexpanes" v-show="ready">
-        <div class="summary-main">
-          <div class="summary-card">
-            <summary-diag-info />
-          </div>
+    <div class="flexpanes" v-show="ready">
+      <div class="summary-main" style="flex-grow: 1">
+        <div class="summary-card">
+          <summary-diag-info />
+        </div>
 
-          <div class="summary-card summary-score-total">
-            <summary-score-total />
-          </div>
+        <div class="summary-card summary-score-total">
+          <summary-score-total />
+        </div>
 
-          <div
-            v-if="ainfo.hasOwnProperty('endmsg') && ainfo.endmsg != ''"
-            v-html = "ainfo.endmsg"
-            class = "summary-endmsg"
-          />
+        <div
+          v-if="ainfo.hasOwnProperty('endmsg') && ainfo.endmsg != ''"
+          v-html = "ainfo.endmsg"
+          class = "summary-endmsg introtext"
+        />
 
         <div
           v-if="ainfo.hasOwnProperty('newexcused') && Object.keys(ainfo.newexcused).length > 0"

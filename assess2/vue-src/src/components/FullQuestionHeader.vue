@@ -3,6 +3,7 @@
     <div style="flex-grow: 1">
       <icons :name="statusIcon" class="qstatusicon" />
       <h2
+        tabindex="-1"
         :class="{inlineheader: true, greystrike: curQData.withdrawn !==0}"
       >
         {{ $t('question_n', { n: dispqn }) }}

@@ -1,16 +1,16 @@
 <template>
   <div class="home flexpanes">
-      <div class="launch-main">
-        <h1>{{ aInfo.name }}</h1>
+    <div class="launch-main" style="flex-grow: 1">
+      <h1>{{ aInfo.name }}</h1>
 
-        <div v-if="!aInfo.srready" class="sr-only">
+      <div v-if="!aInfo.srready" class="sr-only">
         {{ $t('launch-a11ywarn') }}
         <button @click="showUserPrefs">
           {{ $t('lti-userprefs') }}
         </button>
       </div>
 
-      <div v-if="aInfo.summary !== ''" class="launch-summary" v-html="aInfo.summary" ref="summary"></div>
+      <div v-if="aInfo.summary !== ''" class="launch-summary med-below introtext" v-html="aInfo.summary" ref="summary"></div>
 
       <settings-list />
 

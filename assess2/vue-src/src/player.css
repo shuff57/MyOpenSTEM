@@ -523,12 +523,15 @@ body:has(#app.assess-player) {
   margin: 0;
   padding: 0;
 }
-#app.assess-player .question-jumper-list a {
+#app.assess-player .question-jumper-list button {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 36px;
   height: 36px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0;
   border: 1px solid var(--ap-border-strong);
   border-radius: var(--ap-radius);
   color: var(--ap-ink);
@@ -537,20 +540,20 @@ body:has(#app.assess-player) {
   font-variant-numeric: tabular-nums;
   text-decoration: none;
 }
-#app.assess-player .question-jumper-list a:hover {
+#app.assess-player .question-jumper-list button:hover {
   background: var(--ap-soft);
   border-color: var(--ap-border-strong);
 }
-#app.assess-player .question-jumper-list a.answered {
+#app.assess-player .question-jumper-list button.answered {
   color: var(--ap-accent);
   border-color: var(--ap-accent);
   background: var(--ap-soft);
 }
-#app.assess-player .question-jumper-list a.partanswered {
+#app.assess-player .question-jumper-list button.partanswered {
   border-style: dashed;
   color: var(--ap-accent);
 }
-#app.assess-player .question-jumper-list a.withdrawn {
+#app.assess-player .question-jumper-list button.withdrawn {
   opacity: 0.55;
   text-decoration: line-through;
 }
