@@ -9,7 +9,8 @@ require_once '../includes/stemstudiograding.php';
 $cid = Sanitize::onlyInt($_GET['cid'] ?? 0);
 $aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 $token = $_SERVER['HTTP_X_STEM_STUDIO'] ?? '';
-if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !isset($studentid) || isset($_SESSION['stuview']) ||
+$canRequestHint = isset($studentid) && (!isset($_SESSION['stuview']) || $inInstrStuView);
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$canRequestHint || isset($_SESSION['isdiag']) ||
     $cid < 1 || $aid < 1 || !stemStudioModelReady() || empty($_SESSION['stem_hint_token']) ||
     !hash_equals($_SESSION['stem_hint_token'], $token)) {
     stemStudioJson(['error' => _('Hints are unavailable for this attempt.')], 403);
@@ -18,7 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !isset($studentid) || isset($_SESSI
 
 try {
     $info = new AssessInfo($DBH, $aid, $cid);
-    $info->loadException($userid, true, $studentinfo['latepasses'], $latepasshrs, $courseenddate);
+    $info->loadException($userid, true, $studentinfo['latepasses'] ?? 0, $latepasshrs, $courseenddate);
     $info->checkPrereq($userid);
     $settings = stemStudioSettings($DBH, $aid)['document'];
     if ($settings['hints'] === 'off' || !stemStudioAllowsHints($info->getSetting('submitby'),

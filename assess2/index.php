@@ -32,7 +32,7 @@ if ($isltilimited || $inTreeReader) {
 $placeinhead = '<script type="text/javascript">var APIbase = "'.$GLOBALS['basesiteurl'].'/assess2/";';
 $placeinhead .= 'var inTreeReader = ' . ($inTreeReader ? 1 : 0) . ';';
 $placeinhead .= '</script>';
-if (isset($studentid) && !isset($_SESSION['stuview']) && !$isdiag) {
+if (isset($studentid) && (!isset($_SESSION['stuview']) || $inInstrStuView) && !$isdiag) {
   require_once '../includes/stemstudio.php';
   if (stemStudioModelReady()) {
     $hintinfo = $DBH->prepare('SELECT submitby, displaymethod, timelimit, password FROM imas_assessments WHERE id=? AND courseid=? AND ver>=2');
