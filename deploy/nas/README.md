@@ -13,3 +13,11 @@ docker compose --env-file /path/to/pilot.env -f deploy/nas/compose.yaml exec -T 
 ```
 
 The bootstrap reads a password of at least 12 characters from the file and creates the `pilotadmin` account. Sign in and open `/installexamples.php` to load the optional sample question library. For a code update, rebuild the app, then run `php upgrade.php` in the app container or open `/upgrade.php` as an administrator. Preserve the database and file volumes across updates.
+
+## LeftHandDev sign-in
+
+Create a dedicated confidential client in the LeftHandDev Rauthy admin console. Use the authorization code flow, require S256 PKCE, enable the `openid` scope, and select RS256 for ID tokens. Set the redirect URI to `IMATHAS_URL` followed by `/lefthanddevcallback.php`. Use the HTTPS public URL for a live deployment.
+
+Apply the database migration, then set `IMATHAS_LHD_CLIENT_ID` and `IMATHAS_LHD_CLIENT_SECRET` in the private Compose environment file and recreate the app container. The sign-in option appears when both values are configured.
+
+The first LeftHandDev sign-in asks for the password and any configured two-factor code of an existing MyOpenSTEM account. The connection uses the LeftHandDev account identifier. Users can disconnect it from Change User Info.

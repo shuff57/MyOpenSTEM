@@ -1,0 +1,16 @@
+<?php
+
+$init_session_start = true;
+require_once __DIR__ . '/init_without_validate.php';
+require_once __DIR__ . '/includes/lefthanddevauth.php';
+
+$home = $GLOBALS['basesiteurl'] . '/index.php';
+if (!LeftHandDevAuth::enabled($CFG) || !empty($_SESSION['userid'])) {
+    header('Location: ' . $home);
+    exit;
+}
+
+header('Cache-Control: no-store');
+header('Location: ' . LeftHandDevAuth::start(
+    $CFG['LEFTHANDDEV']['client_id'], $GLOBALS['basesiteurl'] . '/lefthanddevcallback.php'
+));

@@ -131,7 +131,7 @@ function mfa_verify($mfadata, $formaction, $uid = 0, $showtrust = true, $admin =
         if ($uid > 0) {
             require_once __DIR__.'/GoogleAuthenticator.php';
             $MFA = new GoogleAuthenticator();
-            if (isset($_POST['mfatrust'])) {
+            if ($showtrust && isset($_POST['mfatrust'])) {
                 $trusttoken = $MFA->createSecret();
                 // admin trust (enabling admin features) is tracked separately from login trust
                 $cookiename = $admin ? 'gat' : 'gatl';

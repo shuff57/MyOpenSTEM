@@ -1098,7 +1098,9 @@ require_once "includes/sanitize.php";
         }
         
         $dochgmfa = Sanitize::onlyInt($_POST['dochgmfa'] ?? 0);
-        if (isset($_POST['dochgpw']) || 
+        $disconnectLeftHandDev = isset($_POST['disconnectlefthanddev']) &&
+            !empty($CFG['LEFTHANDDEV']) && LeftHandDevAuth::enabled($CFG);
+        if (isset($_POST['dochgpw']) || $disconnectLeftHandDev ||
             $dochgmfa < $lastmfatype ||
             trim($old_email) != trim($_POST['email'])
         ) {
@@ -1157,6 +1159,11 @@ require_once "includes/sanitize.php";
                 require_once "footer.php";
                 exit;
             }
+        }
+
+        if ($disconnectLeftHandDev && !LeftHandDevAuth::unlinkUser($DBH, (int) $userid)) {
+            echoSimplePage(_('Could not disconnect LeftHandDev. Please try again.'), _('Profile update failed'));
+            exit;
         }
 
 		$query = "UPDATE imas_users SET FirstName=:FirstName, LastName=:LastName, email=:email, msgnotify=:msgnotify, qrightsdef=:qrightsdef, deflib=:deflib,";

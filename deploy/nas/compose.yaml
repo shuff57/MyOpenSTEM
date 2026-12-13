@@ -14,6 +14,8 @@ services:
       IMATHAS_DB_PASSWORD: ${IMATHAS_DB_PASSWORD:?Set the MySQL app password}
       IMATHAS_FILE_PRESECRET: ${IMATHAS_FILE_PRESECRET:?Set the file prefix secret}
       IMATHAS_FILE_SIGSECRET: ${IMATHAS_FILE_SIGSECRET:?Set the file signing secret}
+      IMATHAS_LHD_CLIENT_ID: ${IMATHAS_LHD_CLIENT_ID:-}
+      IMATHAS_LHD_CLIENT_SECRET: ${IMATHAS_LHD_CLIENT_SECRET:-}
     ports:
       - "${IMATHAS_BIND:-127.0.0.1}:${IMATHAS_PORT:-8176}:80"
     volumes:

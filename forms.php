@@ -315,8 +315,9 @@ switch($_GET['action']) {
             }
             var oldemail = "'.Sanitize::encodeStringForJavascript($line['email']).'";
             $(function () {
-                $("#dochgpw,#email,#dochgmfa").on("input change keydown paste", function() {
+                $("#dochgpw,#email,#dochgmfa,#disconnectlefthanddev").on("input change keydown paste", function() {
                     var needchk = $("#dochgpw").prop("checked") ||
+                        $("#disconnectlefthanddev").prop("checked") ||
                         $("#email").val() != oldemail ||
                         ($("#dochgmfa").val() < '.$mfatype.');
                     if (needchk && !$("#seccheck").is(":visible")) {
@@ -491,6 +492,16 @@ switch($_GET['action']) {
 			}
 			echo '<a href="forms.php?action=addpasskey' . $gb . '" target="_blank" rel="opener">' . _('Add Passkey') . '</a>';
 			echo '</span><br class=form>';
+		}
+
+		if (!empty($CFG['LEFTHANDDEV']) && LeftHandDevAuth::enabled($CFG)) {
+			echo '<span class="form">' . _('LeftHandDev sign-in') . '</span><span class="formright">';
+			if (LeftHandDevAuth::userIsLinked($DBH, (int) $userid)) {
+				echo '<label><input type="checkbox" name="disconnectlefthanddev" id="disconnectlefthanddev"> ' . _('Disconnect LeftHandDev when I save') . '</label>';
+			} else {
+				echo _('To connect an account, sign out and choose Sign in with LeftHandDev.');
+			}
+			echo '</span><br class="form">';
 		}
 
 		// Google account management

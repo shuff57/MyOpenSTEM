@@ -71,9 +71,15 @@ if (!empty($_SESSION['userid'])) { // logged in
 }
 
 $hasusername = isset($userid);
+$lefthanddevLogin = false;
+if (!empty($CFG['LEFTHANDDEV'])) {
+    require_once __DIR__ . '/includes/lefthanddevauth.php';
+    $lefthanddevLogin = LeftHandDevAuth::enabled($CFG) && isset($_POST['lefthanddevLoginToken']);
+}
 $haslogin = (isset($_POST['password']) && isset($_POST['username']))
     || (!empty($CFG['allow_passkeys']) && !empty($_POST['passkeyCredentialId']))
-    || (!empty($CFG['allow_google_login']) && !empty($_POST['googleLoginToken']));
+    || (!empty($CFG['allow_google_login']) && !empty($_POST['googleLoginToken']))
+    || $lefthanddevLogin;
 
 // A guest account is only created by a POST to a URL containing guestaccess
 // and carrying the session's challenge, which is issued on the confirmation page below.
@@ -151,7 +157,26 @@ $now = time();
 //Just put in username and password, trying to log in
 if ($haslogin && !$hasusername) {
 
-    if (isset($CFG['GEN']['guesttempaccts']) && isset($_POST['username']) && $_POST['username'] == 'guest') { // create a temp account when someone logs in w/ username: guest
+    if ($lefthanddevLogin) {
+        $pendingLogin = LeftHandDevAuth::pending('login', $_POST['lefthanddevLoginToken']);
+        $line = false;
+        try {
+            if ($pendingLogin !== null && LeftHandDevAuth::linkedUser($DBH, $pendingLogin['subject']) === $pendingLogin['userid']) {
+                $stm = $DBH->prepare('SELECT id, password, rights, groupid, jsondata, mfa, SID FROM imas_users WHERE id = ?');
+                $stm->execute([$pendingLogin['userid']]);
+                $line = $stm->fetch(PDO::FETCH_ASSOC);
+            }
+        } catch (RuntimeException $error) {
+            // Keep authentication failures on the sign-in page.
+        }
+        if (!$line) {
+            unset($_SESSION['lefthanddev_login']);
+            $_SESSION['lefthanddev_message'] = 'error';
+            header('Location: ' . $GLOBALS['basesiteurl'] . '/index.php', true, 303);
+            exit;
+        }
+        $_POST['username'] = $line['SID'];
+    } else if (isset($CFG['GEN']['guesttempaccts']) && isset($_POST['username']) && $_POST['username'] == 'guest') { // create a temp account when someone logs in w/ username: guest
         unset($_SESSION['challenge']); // single use
         if (empty($_POST['tzname'])) { // set an arbitrary default for guests
             $_POST['tzname'] = 'America/Los_Angeles';
@@ -220,7 +245,7 @@ if ($haslogin && !$hasusername) {
     // Check for passkey login first
     $passkeyApproved = false;
 
-    if (!empty($CFG['allow_passkeys']) && !empty($_POST['passkeyCredentialId'])) {
+    if (!$lefthanddevLogin && !empty($CFG['allow_passkeys']) && !empty($_POST['passkeyCredentialId'])) {
         if (isset($_POST['mfatoken']) && !empty($_SESSION['passkey_login_verified'][$_POST['passkeyCredentialId']])) {
             // MFA follow-up submission for a passkey login that was already verified below.
             // A WebAuthn assertion is single-use (its challenge and signature counter are
@@ -288,7 +313,7 @@ if ($haslogin && !$hasusername) {
     // Check for Google sign-in login next
     $googleApproved = false;
 
-    if (!empty($CFG['allow_google_login']) && !empty($_POST['googleLoginToken'])) {
+    if (!$lefthanddevLogin && !empty($CFG['allow_google_login']) && !empty($_POST['googleLoginToken'])) {
         $googleToken = $_POST['googleLoginToken'];
         if (isset($_POST['mfatoken']) && !empty($_SESSION['google_login_verified'][$googleToken])) {
             // MFA follow-up submission for a Google login that was already verified below.
@@ -342,7 +367,9 @@ if ($haslogin && !$hasusername) {
         $formAction = $GLOBALS['basesiteurl'] . substr($_SERVER['SCRIPT_NAME'], strlen($imasroot)) . Sanitize::encodeStringForDisplay($querys);    
     }
 
-    if ($line != false && (password_verify($_POST['password'] ?? '', $line['password']) || $passkeyApproved || $googleApproved)) {
+    if ($line != false && ($lefthanddevLogin || $passkeyApproved || $googleApproved ||
+        password_verify($_POST['password'] ?? '', $line['password']))
+    ) {
         if (empty($_POST['tzname']) && (!isset($_POST['tzoffset']) || $_POST['tzoffset'] == '') && strpos(basename($_SERVER['PHP_SELF']), 'upgrade.php') === false) {
             echo _('Uh oh, something went wrong.  Please go back and try again');
             exit;
@@ -399,14 +426,28 @@ if ($haslogin && !$hasusername) {
         }
         $isGoogleLink = ($pendingGoogle !== null);
 
-        // check for MFA before actual login. Linking a Google account adds a persistent
-        // login method, so always require a fresh MFA check
+        $pendingLeftHandDev = null;
+        if (!empty($CFG['LEFTHANDDEV']) && LeftHandDevAuth::enabled($CFG) &&
+            isset($_POST['lefthanddevLinkToken']) && !$lefthanddevLogin && !$googleApproved &&
+            !$passkeyApproved && $_POST['username'] !== 'guest'
+        ) {
+            $pendingLeftHandDev = LeftHandDevAuth::pending('link', $_POST['lefthanddevLinkToken']);
+        }
+        $isLeftHandDevLink = ($pendingLeftHandDev !== null);
+        if (!$isLeftHandDevLink && isset($_POST['lefthanddevLinkToken'])) {
+            unset($_SESSION['lefthanddev_link']);
+            $_SESSION['lefthanddev_message'] = 'error';
+            header('Location: ' . $GLOBALS['basesiteurl'] . '/index.php', true, 303);
+            exit;
+        }
+
+        // Linking a persistent login method requires a fresh MFA check.
         if (!empty($line['mfa']) && 
-            (empty($mfadata['mfatype']) || $mfadata['mfatype'] == 'all') 
+            ($isLeftHandDevLink || empty($mfadata['mfatype']) || $mfadata['mfatype'] == 'all')
         ) {
             $loginmfaverified = false;
-            $showtrust = (empty($mfadata['mfatype']) || $mfadata['mfatype'] == 'all');
-            if (!$isGoogleLink && isset($_COOKIE['gatl']) && isset($mfadata['logintrusted']) &&
+            $showtrust = !$isLeftHandDevLink && (empty($mfadata['mfatype']) || $mfadata['mfatype'] == 'all');
+            if (!$isGoogleLink && !$isLeftHandDevLink && isset($_COOKIE['gatl'], $mfadata['logintrusted']) &&
                 mfa_tokenTrusted($mfadata['logintrusted'], $_COOKIE['gatl'])
             ) {
                 $loginmfaverified = true;
@@ -419,6 +460,16 @@ if ($haslogin && !$hasusername) {
                 exit;
             }
         }
+        if ($isLeftHandDevLink) {
+            try {
+                $linked = LeftHandDevAuth::linkUser($DBH, $pendingLeftHandDev['subject'], (int) $userid);
+            } catch (RuntimeException $error) {
+                $linked = false;
+            }
+            $_SESSION['lefthanddev_message'] = $linked ? 'linked' : 'link_error';
+        }
+        unset($_SESSION['lefthanddev_request'], $_SESSION['lefthanddev_login'], $_SESSION['lefthanddev_link']);
+
         // do actual login
         // issue a new session id (dropping the old one) so a pre-login session id can't be reused
         session_regenerate_id(true);
@@ -466,7 +517,7 @@ if ($haslogin && !$hasusername) {
         }
 
         $needToForcePasswordReset = false;
-        if (!$passkeyApproved && !$googleApproved && $_POST['username'] != 'guest') {
+        if (!$passkeyApproved && !$googleApproved && !$lefthanddevLogin && $_POST['username'] != 'guest') {
             if (isset($CFG['acct']['passwordMinlength']) && strlen($_POST['password']) < $CFG['acct']['passwordMinlength']) {
                 $needToForcePasswordReset = true;
             } else if (isset($CFG['acct']['passwordFormat'])) {

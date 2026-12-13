@@ -362,7 +362,15 @@ if (!empty($CFG['logquestionerrors']) && $myrights >= 20) {
 }
 /*** done pulling stuff.  Time to display something ***/
 require_once "header.php";
-echo '<div class="stem-home"><div class="stem-home-top">';
+echo '<div class="stem-home">';
+$leftHandDevMessage = $_SESSION['lefthanddev_message'] ?? '';
+if ($leftHandDevMessage === 'linked') {
+    echo '<p role="status">' . _('Your LeftHandDev account is connected.') . '</p>';
+} else if ($leftHandDevMessage === 'link_error') {
+    echo '<p class="noticetext" role="alert">' . _('This LeftHandDev identity or MyOpenSTEM account is already connected. Review your sign-in options in Change User Info.') . '</p>';
+}
+unset($_SESSION['lefthanddev_message']);
+echo '<div class="stem-home-top">';
 $msgtotal = array_sum($newmsgcnt);
 if (!isset($CFG['GEN']['homelinkbox'])) {
 	echo '<div class="floatright" id="homelinkbox" role="navigation" aria-label="'._('Site tools').'">';

@@ -21,6 +21,10 @@ $CFG['acct']['passwordMinlength'] = 12;
 $CFG['GEN']['domainlevel'] = 0;
 $CFG['GEN']['filepresecret'] = getenv('IMATHAS_FILE_PRESECRET');
 $CFG['GEN']['filesigsecret'] = [getenv('IMATHAS_FILE_SIGSECRET')];
+$CFG['LEFTHANDDEV'] = [
+    'client_id' => getenv('IMATHAS_LHD_CLIENT_ID'),
+    'client_secret' => getenv('IMATHAS_LHD_CLIENT_SECRET'),
+];
 
 ini_set('display_errors', '0');
 $DBH = new PDO(

@@ -1,0 +1,162 @@
+<?php
+
+class LeftHandDevAuth {
+    const ISSUER = 'https://login.lefthanddev.com/auth/v1/';
+    const REQUEST_LIFETIME = 600;
+
+    public static function enabled(array $config): bool {
+        return !empty($config['LEFTHANDDEV']['client_id']) && !empty($config['LEFTHANDDEV']['client_secret']);
+    }
+
+    private static function base64url(string $bytes): string {
+        return rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
+    }
+
+    public static function start(string $clientId, string $callback): string {
+        $request = [
+            'state' => self::base64url(random_bytes(32)),
+            'nonce' => self::base64url(random_bytes(32)),
+            'verifier' => self::base64url(random_bytes(32)),
+            'expires' => time() + self::REQUEST_LIFETIME,
+        ];
+        unset($_SESSION['lefthanddev_login'], $_SESSION['lefthanddev_link']);
+        $_SESSION['lefthanddev_request'] = $request;
+        return self::ISSUER . 'oidc/authorize?' . http_build_query([
+            'client_id' => $clientId,
+            'redirect_uri' => $callback,
+            'response_type' => 'code',
+            'scope' => 'openid',
+            'state' => $request['state'],
+            'nonce' => $request['nonce'],
+            'code_challenge' => self::base64url(hash('sha256', $request['verifier'], true)),
+            'code_challenge_method' => 'S256',
+        ], '', '&', PHP_QUERY_RFC3986);
+    }
+
+    public static function consumeRequest($state): ?array {
+        $request = $_SESSION['lefthanddev_request'] ?? null;
+        if ($request === null || $request['expires'] <= time() ||
+            !is_string($state) || !hash_equals($request['state'], $state)
+        ) {
+            return null;
+        }
+        unset($_SESSION['lefthanddev_request']);
+        return $request;
+    }
+
+    private static function requestJson(string $endpoint, array $options = []): array {
+        $curl = curl_init(self::ISSUER . $endpoint);
+        curl_setopt_array($curl, $options + [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT => 10,
+        ]);
+        $body = curl_exec($curl);
+        if ($body === false || curl_getinfo($curl, CURLINFO_HTTP_CODE) !== 200) {
+            throw new RuntimeException('LeftHandDev request failed');
+        }
+        $data = json_decode($body, true);
+        if (!is_array($data)) {
+            throw new RuntimeException('Invalid LeftHandDev response');
+        }
+        return $data;
+    }
+
+    public static function exchangeCode(array $config, string $callback, string $code, array $request): string {
+        $response = self::requestJson('oidc/token', [
+            CURLOPT_HTTPAUTH => CURLAUTH_BASIC,
+            CURLOPT_USERPWD => urlencode($config['client_id']) . ':' . urlencode($config['client_secret']),
+            CURLOPT_POSTFIELDS => http_build_query([
+                'grant_type' => 'authorization_code',
+                'redirect_uri' => $callback,
+                'code' => $code,
+                'code_verifier' => $request['verifier'],
+            ], '', '&', PHP_QUERY_RFC3986),
+        ]);
+        if (!is_string($response['id_token'] ?? null)) {
+            throw new RuntimeException('Missing LeftHandDev ID token');
+        }
+        return self::verifyIdToken(
+            $response['id_token'], self::requestJson('oidc/certs'), $config['client_id'], $request['nonce']
+        );
+    }
+
+    public static function verifyIdToken(string $idToken, array $keySet, string $clientId, string $nonce): string {
+        require_once __DIR__ . '/../lti/php-jwt/JWT.php';
+        require_once __DIR__ . '/../lti/php-jwt/JWK.php';
+        require_once __DIR__ . '/../lti/php-jwt/BeforeValidException.php';
+        require_once __DIR__ . '/../lti/php-jwt/ExpiredException.php';
+        require_once __DIR__ . '/../lti/php-jwt/SignatureInvalidException.php';
+
+        $keys = [];
+        foreach ($keySet['keys'] ?? [] as $key) {
+            if (($key['kty'] ?? '') === 'RSA' && ($key['alg'] ?? 'RS256') === 'RS256' &&
+                ($key['use'] ?? 'sig') === 'sig' && is_string($key['kid'] ?? null)
+            ) {
+                $keys[$key['kid']] = Firebase\JWT\JWK::parseKey($key);
+            }
+        }
+        $claims = (array) Firebase\JWT\JWT::decode($idToken, $keys, ['RS256']);
+        $audience = is_array($claims['aud'] ?? null) ? $claims['aud'] : [$claims['aud'] ?? null];
+        $subject = $claims['sub'] ?? null;
+        $now = time();
+        if (($claims['iss'] ?? null) !== self::ISSUER ||
+            $audience !== [$clientId] || ($claims['azp'] ?? $clientId) !== $clientId ||
+            !is_int($claims['iat'] ?? null) || $claims['iat'] < $now - self::REQUEST_LIFETIME ||
+            !is_int($claims['exp'] ?? null) || $claims['exp'] <= $now ||
+            !is_string($claims['nonce'] ?? null) || !hash_equals($nonce, $claims['nonce']) ||
+            !is_string($subject) || !preg_match('/^[\x21-\x7e]{1,255}$/D', $subject)
+        ) {
+            throw new RuntimeException('Invalid LeftHandDev ID token claims');
+        }
+        return $subject;
+    }
+
+    public static function linkedUser(PDO $db, string $subject): ?int {
+        $statement = $db->prepare('SELECT userid FROM imas_lefthanddev_logins WHERE subject = ?');
+        if (!$statement->execute([$subject])) {
+            throw new RuntimeException('Could not look up LeftHandDev account');
+        }
+        $userId = $statement->fetchColumn();
+        return $userId === false ? null : (int) $userId;
+    }
+
+    public static function linkUser(PDO $db, string $subject, int $userId): bool {
+        $statement = $db->prepare(
+            'INSERT IGNORE INTO imas_lefthanddev_logins (subject, userid) VALUES (?, ?)'
+        );
+        return $statement->execute([$subject, $userId]) && self::linkedUser($db, $subject) === $userId;
+    }
+
+    public static function userIsLinked(PDO $db, int $userId): bool {
+        $statement = $db->prepare('SELECT 1 FROM imas_lefthanddev_logins WHERE userid = ?');
+        return $statement->execute([$userId]) && $statement->fetchColumn() !== false;
+    }
+
+    public static function unlinkUser(PDO $db, int $userId): bool {
+        $statement = $db->prepare('DELETE FROM imas_lefthanddev_logins WHERE userid = ?');
+        return $statement->execute([$userId]);
+    }
+
+    public static function issuePending(string $type, string $subject, ?int $userId = null): string {
+        $token = self::base64url(random_bytes(32));
+        $_SESSION['lefthanddev_' . $type] = [
+            'token' => $token,
+            'subject' => $subject,
+            'userid' => $userId,
+            'expires' => time() + self::REQUEST_LIFETIME,
+        ];
+        return $token;
+    }
+
+    public static function pending(string $type, $token): ?array {
+        $pending = $_SESSION['lefthanddev_' . $type] ?? null;
+        if ($pending === null || $pending['expires'] <= time() ||
+            !is_string($token) || !hash_equals($pending['token'], $token)
+        ) {
+            return null;
+        }
+        return $pending;
+    }
+}
