@@ -6,7 +6,8 @@
     const blankQuestion = () => ({type: 'number', title: '', prompt: '', points: 1, number: ''});
     const state = {
         draft: {title: '', questions: []}, draftRev: 0, settingsRev: 0, sheetRev: 0,
-        sheet: null, shelf: [], history: [], grades: [], gradeRevision: 0, gradingEnabled: false, busy: false
+        sheet: null, shelf: [], history: [], grades: [], gradeRevision: 0, gradingEnabled: false, busy: false,
+        rubricOverrides: {}, rubricEditors: null
     };
     let gradePoll;
     let gradeRequest = 0;
@@ -64,9 +65,11 @@
         } else {
             input.value = value ?? '';
         }
-        input.addEventListener(options.choices || input.type === 'checkbox' ? 'change' : 'input', () => {
-            change(input.type === 'checkbox' ? input.checked : input.value);
-        });
+        if (change) {
+            input.addEventListener(options.choices || input.type === 'checkbox' ? 'change' : 'input', () => {
+                change(input.type === 'checkbox' ? input.checked : input.value);
+            });
+        }
         return input;
     }
 
@@ -463,6 +466,36 @@
         byId('select-grades').indeterminate = selected.length > 0 && selected.length < suggestions.length;
     }
 
+    function renderRubricQuestions(questions) {
+        const list = byId('rubric-questions');
+        if (!questions.length) node('p', 'Add a written question to set a question or part rubric.', list);
+        state.rubricEditors = questions.map(({qid, questionSetId, label, parts}) => {
+            const stored = state.rubricOverrides[qid];
+            const overrides = stored?.questionSetId === questionSetId ? stored : {};
+            const row = node('details', null, list);
+            row.className = 'studio-rubric-question';
+            node('summary', label, row);
+            const editor = (label, value) => {
+                const input = field(row, label, value, null, {rows: 3});
+                input.maxLength = 3000;
+                return input;
+            };
+            const rubric = editor('Question rubric', overrides.rubric);
+            const partEditors = parts.map(part => [part, editor(`Part ${part + 1} rubric`, overrides.parts?.[part])]);
+            return {qid, questionSetId, rubric, partEditors};
+        });
+    }
+
+    function readRubricOverrides() {
+        const overrides = {};
+        for (const {qid, questionSetId, rubric, partEditors} of state.rubricEditors) {
+            const text = rubric.value.trim();
+            const parts = Object.fromEntries(partEditors.map(([part, input]) => [part, input.value.trim()]).filter(([, value]) => value));
+            if (text || Object.keys(parts).length) overrides[qid] = {questionSetId, rubric: text, parts};
+        }
+        return overrides;
+    }
+
     async function loadGradeItems() {
         const {items, revision, queue} = await api('gradeList', {});
         const prior = new Map(state.grades.map(item => [gradeKey(item), item]));
@@ -562,6 +595,7 @@
             if (item.error) node('p', item.error, card).className = 'studio-error';
             if (!item.suggestion) continue;
             const proposed = item.suggestion;
+            if (proposed.rubricSource) node('p', proposed.rubricSource, card);
             const criteria = node('ul', null, card);
             for (const criterion of proposed.criteria) {
                 node('li', criterion.criterion + ' (' + criterion.score + '/' + criterion.max + ') · ' + criterion.evidence, criteria);
@@ -683,15 +717,26 @@
             run('Preparing the print view…', () => exportSheet(output, popup));
         };
     }
+    byId('rubric-overrides').ontoggle = event => {
+        if (event.target.open && state.rubricEditors === null) {
+            run('Loading written questions…', async () => {
+                const {questions} = await api('rubricQuestions');
+                renderRubricQuestions(questions);
+            });
+        }
+    };
     byId('settings').onsubmit = event => {
         event.preventDefault();
         const form = new FormData(event.target);
         run('Saving AI settings…', async () => {
-            const {saved} = await api('settings', {revision: state.settingsRev, hints: form.get('hints'), grading: form.has('grading'),
-                rubric: form.get('rubric'), hintNotes: form.get('hintNotes')});
+            const request = {revision: state.settingsRev, hints: form.get('hints'), grading: form.has('grading'),
+                rubric: form.get('rubric'), hintNotes: form.get('hintNotes')};
+            if (state.rubricEditors !== null) request.rubricOverrides = readRubricOverrides();
+            const {saved} = await api('settings', request);
             state.settingsRev = saved.revision;
             state.gradeRevision = saved.revision;
             state.gradingEnabled = saved.document.grading;
+            state.rubricOverrides = saved.document.rubricOverrides;
             state.grades = [];
             byId('grade-items').replaceChildren();
             updateGradeSelection();
@@ -743,6 +788,7 @@
         state.settingsRev = settings.revision;
         state.gradeRevision = settings.revision;
         state.gradingEnabled = settings.document.grading;
+        state.rubricOverrides = settings.document.rubricOverrides;
         const form = byId('settings').elements;
         form.hints.value = settings.document.hints;
         form.grading.checked = settings.document.grading;

@@ -92,6 +92,27 @@ verifyStudio(!stemStudioAllowsHints('by_question', 'skip', 0, true), 'Expected n
 verifyStudio(stemStudioRubric("Crests | 2\nHorizontal distance | 1") === [
     ['criterion' => 'Crests', 'max' => 2], ['criterion' => 'Horizontal distance', 'max' => 1],
 ], 'Expected a typed rubric');
+$written = stemStudioRender($DBH, stemStudioCompileQuestion($wave, true), 7, true, false);
+verifyStudio(stemStudioWrittenParts($written) === [1], 'Only the written part of the wave question can have a rubric');
+$rubricQuestions = [9 => ['questionSetId' => 92, 'label' => 'Wave', 'parts' => [1, 2]]];
+$override = [9 => ['questionSetId' => 92, 'rubric' => 'Graph evidence | 2', 'parts' => [1 => 'Horizontal distance | 3', 2 => '  ']]];
+$rubricSettings = ['rubric' => 'Clear reasoning | 1', 'rubricOverrides' => stemStudioValidateRubricOverrides($override, $rubricQuestions)];
+verifyStudio(stemStudioResolveRubric($rubricSettings, 9, 92, 1) === ['text' => 'Horizontal distance | 3', 'scope' => 'part'],
+    'Expected the part rubric to take precedence');
+verifyStudio(stemStudioResolveRubric($rubricSettings, 9, 92, 2) === ['text' => 'Graph evidence | 2', 'scope' => 'question'],
+    'Expected a blank part rubric to inherit from the question');
+verifyStudio(stemStudioResolveRubric($rubricSettings, 9, 93, 1) === ['text' => 'Clear reasoning | 1', 'scope' => 'assignment'],
+    'Expected a replacement question to inherit the assignment rubric');
+verifyStudio(stemStudioResolveRubric(['rubric' => 'Clear reasoning | 1'], 9, 92, 1)['scope'] === 'assignment',
+    'Existing assessment rubrics must work without an overrides field');
+try {
+    $override[9]['parts'][0] = 'Numeric part | 2';
+    stemStudioValidateRubricOverrides($override, $rubricQuestions);
+    $didReject = false;
+} catch (InvalidArgumentException $error) {
+    $didReject = true;
+}
+verifyStudio($didReject, 'Expected automatic part rubric to be rejected');
 verifyStudio(stemStudioEditableItemOrder('[8,{"type":"pool","n":2,"replace":1,"qids":[4,5],"grouplabel":"Wave"}]')
     === '8,2|1|Wave~4~5', 'Expected existing JSON pools to survive draft publication');
 echo $checks . " studio checks passed" . PHP_EOL;

@@ -2,21 +2,7 @@
 
 require_once __DIR__ . '/../assess2/AssessRecord.php';
 require_once __DIR__ . '/../assess2/AssessInfo.php';
-require_once __DIR__ . '/stemstudioauthor.php';
-
-function stemStudioRubric(string $text): array {
-    $criteria = [];
-    foreach (preg_split('/\R/u', trim($text)) as $line) {
-        if (!preg_match('/^(.+?)\s*\|\s*([1-9][0-9]?)$/u', trim($line), $match)) {
-            throw new InvalidArgumentException(_('Enter one rubric criterion per line as Criterion | points.'));
-        }
-        $criteria[] = ['criterion' => stemStudioText($match[1], 250, true), 'max' => (int)$match[2]];
-    }
-    if (count($criteria) > 10) {
-        throw new InvalidArgumentException(_('Use ten or fewer rubric criteria.'));
-    }
-    return $criteria;
-}
+require_once __DIR__ . '/stemstudiorubrics.php';
 
 function stemStudioPlain(string $html): string {
     $html = preg_replace('~<(script|style|textarea|select|button)\b[^>]*>.*?</\1>~is', ' ', $html);
@@ -61,7 +47,7 @@ function stemStudioManualContext(AssessInfo $info, AssessRecord $record, int $qn
     }
     return ['points' => round($points, 6), 'key' => $key, 'feedbackKey' => implode('-', array_slice(explode('-', $key), 0, 3)),
         'hash' => hash('sha256', serialize([$key, $version['qid'], $version['seed'], $response, (float)$points, $qset['lastmoddate']])),
-        'feedback' => $version['feedback'] ?? '',
+        'feedback' => $version['feedback'] ?? '', 'qid' => (int)$version['qid'], 'questionSetId' => (int)$setting['questionsetid'],
         'response' => mb_substr(stemStudioPlain($response['stuans']), 0, 7000), 'question' => $qset, 'seed' => $version['seed']];
 }
 
@@ -113,7 +99,8 @@ function stemStudioEvaluateResponse(PDO $db, array $settings, array $context, in
     if ($context['response'] === '') {
         throw new StemStudioConflict(_('This part has no eligible ungraded text response.'));
     }
-    $criteria = stemStudioRubric($settings['document']['rubric']);
+    $rubric = stemStudioResolveRubric($settings['document'], $context['qid'], $context['questionSetId'], $part);
+    $criteria = stemStudioRubric($rubric['text']);
     $render = stemStudioRender($db, $context['question'], (int)$context['seed']);
     if (!empty($render['errors'])) {
         throw new InvalidArgumentException(_('The question needs a successful preview before requesting a grade suggestion.'));
@@ -159,7 +146,12 @@ PROMPT, ['part' => $part + 1, 'question' => mb_substr(stemStudioPlain($render['h
     }
     $points = min($context['points'], round($context['points'] * $total / array_sum(array_column($criteria, 'max')), 6));
     $feedback = stemStudioText($reply['feedback'] ?? '', 2000, true);
-    return ['points' => $points, 'maxPoints' => $context['points'], 'feedback' => $feedback, 'criteria' => $breakdown];
+    return ['points' => $points, 'maxPoints' => $context['points'], 'feedback' => $feedback, 'criteria' => $breakdown,
+        'rubricSource' => match ($rubric['scope']) {
+            'part' => _('Part rubric'),
+            'question' => _('Question rubric'),
+            default => _('Assignment rubric'),
+        }];
 }
 
 function stemStudioGradeContext(PDO $db, AssessInfo $info, int $uid, int $qn, int $part, ?string $responseHash): array {

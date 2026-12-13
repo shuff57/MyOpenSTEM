@@ -15,6 +15,7 @@
       <p v-if="error">{{ error }}</p>
       <template v-if="suggestion">
         <p><strong>{{ gradebook ? 'Suggested score' : 'Suggested preview score' }}</strong> {{ suggestion.points }} of {{ suggestion.maxPoints }} points</p>
+        <p v-if="suggestion.rubricSource">{{ suggestion.rubricSource }}</p>
         <ul>
           <li v-for="(item, index) in suggestion.criteria" :key="index">
             <strong>{{ item.criterion }} ({{ item.score }}/{{ item.max }})</strong> {{ item.evidence }}

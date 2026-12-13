@@ -16,8 +16,8 @@ if (!isset($teacherid) || !$name || !empty($_SESSION['stuview'])) {
 
 $pagetitle = _('Assessment studio');
 $token = $_SESSION['stem_studio_token'] ??= bin2hex(random_bytes(32));
-$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=4">';
-$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=4"></script>';
+$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=5">';
+$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=5"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -87,9 +87,14 @@ require_once '../header.php';
             <label>Teacher guidance for hints <textarea name="hintNotes" rows="3" maxlength="4000" placeholder="Ask students to locate the minimum and maximum."></textarea></label>
             <label class="studio-inline"><input type="checkbox" name="grading" <?= stemStudioCanGradeWithAi() ? '' : 'disabled' ?>> Suggest grades for ungraded free responses</label>
             <?php if (!stemStudioCanGradeWithAi()) { ?><p>The site administrator can enable the model for response text.</p><?php } ?>
-            <label>Rubric, one criterion per line as Criterion | points
+            <label>Assignment rubric, one criterion per line as Criterion | points
                 <textarea name="rubric" rows="5" maxlength="3000" placeholder="Correct reasoning | 3&#10;Clear explanation | 2"></textarea>
             </label>
+            <details id="studio-rubric-overrides" class="studio-rubric-settings">
+                <summary>Rubrics by question and part</summary>
+                <p>Leave a part rubric blank to use the question rubric. Leave both blank to use the assignment rubric. Criterion points are scaled to the part’s maximum score.</p>
+                <div id="studio-rubric-questions"></div>
+            </details>
             <p>When you request a suggestion, the response text and rubric are sent to the configured model. You choose which suggestions to apply.</p>
             <button type="submit">Save AI settings</button>
         </form>

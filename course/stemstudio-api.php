@@ -40,6 +40,11 @@ try {
         stemStudioJson(['queue' => stemGradeQueueStatus($DBH, $aid, $userid, $settings['revision']), 'revision' => $settings['revision']]);
         exit;
     }
+    if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'rubricQuestions') {
+        $info = new AssessInfo($DBH, $aid, $cid, 'all', true);
+        stemStudioJson(['questions' => array_values(stemStudioRubricQuestions($DBH, $info))]);
+        exit;
+    }
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         stemStudioJson(['error' => _('Unsupported request.')], 405);
         exit;
@@ -117,8 +122,13 @@ try {
                 }
                 stemStudioRubric($rubric);
             }
+            $overrides = $settings['document']['rubricOverrides'];
+            if (array_key_exists('rubricOverrides', $body)) {
+                $info = new AssessInfo($DBH, $aid, $cid, 'all', true);
+                $overrides = stemStudioValidateRubricOverrides($body['rubricOverrides'], stemStudioRubricQuestions($DBH, $info));
+            }
             $result = ['saved' => stemStudioSave($DBH, $aid, 0, 'settings', $revision,
-                ['hints' => $hints, 'grading' => $grading, 'rubric' => $rubric,
+                ['hints' => $hints, 'grading' => $grading, 'rubric' => $rubric, 'rubricOverrides' => $overrides,
                     'hintNotes' => stemStudioText($body['hintNotes'] ?? '', 4000)])];
             break;
         case 'pauseGradeQueue':
