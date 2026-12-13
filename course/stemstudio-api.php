@@ -65,7 +65,7 @@ try {
                 throw new InvalidArgumentException(_('Choose between one and ten questions.'));
             }
             $draft = stemStudioGenerateDraft(stemStudioText($body['brief'] ?? '', 4000, true), $count);
-            $result = ['draft' => $draft, 'checks' => stemStudioCheckDraft($DBH, $draft, $canGradeAxes)];
+            $result = ['draft' => $draft, 'checks' => stemStudioCheckDraft($DBH, $draft, $canGradeAxes, true)];
             break;
         case 'draftRubrics':
             $qid = $body['qid'] ?? null;
@@ -82,7 +82,8 @@ try {
             $draft = $body['draft'] ?? [];
             stemStudioDraftItems($draft);
             $draft = ['title' => stemStudioText($draft['title'] ?? '', 254), 'questions' => $draft['questions']];
-            $result = ['checks' => stemStudioCheckDraft($DBH, $draft, $canGradeAxes)];
+            $requireRubrics = $action === 'repair' && ($body['requireWrittenRubrics'] ?? false) === true;
+            $result = ['checks' => stemStudioCheckDraft($DBH, $draft, $canGradeAxes, $requireRubrics)];
             if ($action === 'repair') {
                 $issues = array_values(array_filter($result['checks'], fn($check) => isset($check['error'])));
                 if (!$issues) {
@@ -92,16 +93,17 @@ try {
                 $modelDraft = ['title' => $draft['title'], 'questions' => array_map('stemStudioDraftModelItem', $draft['questions'])];
                 $revised = stemStudioGenerateDraft(_('Repair the indicated draft questions.'), count($draft['questions']), $modelDraft, $issues);
                 foreach ($issues as $issue) {
-                    $draft['questions'][$issue['index']] = $revised['questions'][$issue['index']];
+                    $index = $issue['index'];
+                    $draft['questions'][$index] = stemStudioPreserveDraftRubrics($modelDraft['questions'][$index], $revised['questions'][$index]);
                 }
-                $result = ['draft' => $draft, 'checks' => stemStudioCheckDraft($DBH, $draft, $canGradeAxes)];
+                $result = ['draft' => $draft, 'checks' => stemStudioCheckDraft($DBH, $draft, $canGradeAxes, $requireRubrics)];
             }
             if ($action === 'saveDraft') {
                 $result['saved'] = stemStudioSave($DBH, $aid, $userid, 'draft', $revision, $draft);
             }
             break;
         case 'publish':
-            $result = ['saved' => stemStudioPublishDraft($DBH, $cid, $aid, $userid, $revision)];
+            $result = stemStudioPublishDraft($DBH, $cid, $aid, $userid, $revision);
             break;
         case 'worksheetSource':
             $result = ['worksheet' => stemStudioWorksheetSeed($DBH, $cid, $aid)];

@@ -94,6 +94,30 @@ verifyStudio(stemStudioRubric("Crests | 2\nHorizontal distance | 1") === [
 ], 'Expected a typed rubric');
 $written = stemStudioRender($DBH, stemStudioCompileQuestion($wave, true), 7, true, false);
 verifyStudio(stemStudioWrittenParts($written) === [1], 'Only the written part of the wave question can have a rubric');
+$rubricWave = $wave;
+$rubricWave['parts'][0]['rubric'] = 'An automatic answer should never have an AI rubric';
+$rubricWave['parts'][1]['rubric'] = "Identifies consecutive crests | 1\nComputes their horizontal separation | 2";
+verifyStudio(stemStudioDraftRubricOverrides($rubricWave, true) === ['rubric' => '', 'parts' => [1 => $rubricWave['parts'][1]['rubric']]],
+    'Publish the supplied rubric on its written part only');
+verifyStudio(stemStudioDraftModelItem($rubricWave)['parts'][1]['rubric'] === $rubricWave['parts'][1]['rubric'],
+    'Keep the written rubric when submitting a question for repair');
+$revised = $rubricWave;
+$revised['parts'][0]['number'] = '5';
+$revised['parts'][1]['rubric'] = 'Unexpected replacement | 1';
+verifyStudio(stemStudioPreserveDraftRubrics($rubricWave, $revised)['parts'][1]['rubric'] === $rubricWave['parts'][1]['rubric'],
+    'Keep an edited rubric when repair leaves the written prompt unchanged');
+$revised['parts'][1]['prompt'] = 'Describe how the vertical axis shows amplitude.';
+verifyStudio(stemStudioPreserveDraftRubrics($rubricWave, $revised)['parts'][1]['rubric'] === $revised['parts'][1]['rubric'],
+    'Accept a revised rubric when repair changes its written prompt');
+$essay = ['type' => 'essay', 'prompt' => 'Explain the result.', 'points' => 2, 'rubric' => 'Uses evidence | 2'];
+verifyStudio(stemStudioDraftRubricOverrides($essay, true) === ['rubric' => 'Uses evidence | 2', 'parts' => []],
+    'Publish a standalone written rubric at question scope');
+verifyStudio(isset(stemStudioCheckDraft($DBH, ['questions' => [$wave]], true, true)[0]['error']) &&
+    !isset(stemStudioCheckDraft($DBH, ['questions' => [$wave]], true)[0]['error']),
+    'Flag missing generated rubrics while preserving existing manual drafts');
+$essay['rubric'] = 'Criterion without a weight';
+verifyStudio(isset(stemStudioCheckDraft($DBH, ['questions' => [$essay]], true)[0]['error']),
+    'Reject a malformed edited rubric before publication');
 $rubricExample = stemStudioRubricDraftExample($written, [1], $written['weights'], 5);
 verifyStudio(str_contains($rubricExample['question'], '[Written answer for part 2]') &&
     str_contains($rubricExample['question'], '[Figure: Displacement versus distance.'), 'Drafting examples identify the written answer and describe the figure');

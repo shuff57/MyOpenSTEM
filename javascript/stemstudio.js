@@ -7,7 +7,7 @@
     const state = {
         draft: {title: '', questions: []}, draftRev: 0, settingsRev: 0, sheetRev: 0,
         sheet: null, shelf: [], history: [], grades: [], gradeRevision: 0, gradingEnabled: false, busy: false,
-        rubricOverrides: {}, rubricEditors: null
+        rubricOverrides: {}, rubricEditors: null, requireWrittenRubrics: false
     };
     let gradePoll;
     let gradeRequest = 0;
@@ -142,6 +142,11 @@
         field(controls, 'Points', item.points, value => { item.points = Number(value); invalidateDraft(); }, {type: 'number', min: part ? 0.01 : 1});
         field(card, item.type === 'string' ? 'Prompt with ___ for the blank' : 'Prompt', item.prompt,
             value => { item.prompt = value; invalidateDraft(); }, {rows: 2});
+        if (item.type === 'essay') {
+            const rubric = field(card, part ? 'Part rubric' : 'Question rubric', item.rubric,
+                value => { item.rubric = value; invalidateDraft(); }, {rows: 3});
+            rubric.maxLength = 3000;
+        }
         for (const [key, label] of Object.entries(fields[item.type] || {})) {
             const flag = ['casesensitive', 'gradeaxes', 'gradebounds'].includes(key);
             field(controls, label, item[key], value => {
@@ -189,7 +194,8 @@
         else byId('publish').textContent = 'Add checked draft to assessment';
     }
 
-    function showChecks(checks) {
+    function showChecks(checks, requireWrittenRubrics = false) {
+        state.requireWrittenRubrics = requireWrittenRubrics;
         const preview = byId('preview');
         preview.replaceChildren();
         byId('repair').disabled = byId('generate').querySelector('button').disabled || !checks.some(item => item.error);
@@ -466,11 +472,12 @@
         byId('select-grades').indeterminate = selected.length > 0 && selected.length < suggestions.length;
     }
 
-    function renderRubricQuestions(questions) {
+    function renderRubricQuestions(questions, overridesByQuestion = state.rubricOverrides) {
         const list = byId('rubric-questions');
+        list.replaceChildren();
         if (!questions.length) node('p', 'Add a written question to set a question or part rubric.', list);
         state.rubricEditors = questions.map(({qid, questionSetId, label, parts}) => {
-            const stored = state.rubricOverrides[qid];
+            const stored = overridesByQuestion[qid];
             const overrides = stored?.questionSetId === questionSetId ? stored : {};
             const row = node('details', null, list);
             row.className = 'studio-rubric-question';
@@ -521,12 +528,13 @@
         draftButton.disabled = root.dataset.draftReady !== '1';
     }
 
-    function readRubricOverrides() {
-        const overrides = {};
+    function readRubricOverrides(base = {}) {
+        const overrides = {...base};
         for (const {qid, questionSetId, rubric, partEditors} of state.rubricEditors) {
             const text = rubric.value.trim();
             const parts = Object.fromEntries(partEditors.map(([part, input]) => [part, input.value.trim()]).filter(([, value]) => value));
             if (text || Object.keys(parts).length) overrides[qid] = {questionSetId, rubric: text, parts};
+            else delete overrides[qid];
         }
         return overrides;
     }
@@ -669,11 +677,11 @@
     byId('generate').onsubmit = event => {
         event.preventDefault();
         const form = new FormData(event.target);
-        run('Drafting and checking questions…', async () => {
+        run('Drafting questions and rubrics…', async () => {
             const data = await api('generate', {brief: form.get('brief'), count: Number(form.get('count'))});
             state.draft = data.draft;
             renderDraft();
-            showChecks(data.checks);
+            showChecks(data.checks, true);
             return 'Draft ready to review.';
         });
     };
@@ -682,10 +690,10 @@
         return 'Review the engine checks below.';
     });
     byId('repair').onclick = () => run('Repairing flagged questions…', async () => {
-        const {draft, checks} = await api('repair', {draft: state.draft});
+        const {draft, checks} = await api('repair', {draft: state.draft, requireWrittenRubrics: state.requireWrittenRubrics});
         state.draft = draft;
         renderDraft();
-        showChecks(checks);
+        showChecks(checks, state.requireWrittenRubrics);
         return 'Review the revised questions and engine checks.';
     });
     byId('save-draft').onclick = () => run('Saving and checking the draft…', async () => {
@@ -698,11 +706,27 @@
         return byId('publish').disabled ? 'Draft saved. Correct the highlighted questions before adding them.' : 'Checked draft saved.';
     });
     byId('publish').onclick = () => run('Adding questions to the assessment…', async () => {
-        const {saved} = await api('publish', {revision: state.draftRev});
+        const {saved, settings, questionsWithRubrics} = await api('publish', {revision: state.draftRev});
         state.draft = saved.document;
         state.draftRev = saved.revision;
         renderDraft();
-        return saved.document.published.length + ' questions added to the assessment.';
+        const total = saved.document.published.length;
+        const summary = `${total} ${total === 1 ? 'question' : 'questions'} added to the assessment.` +
+            (questionsWithRubrics ? ` Rubrics saved for ${questionsWithRubrics} ${questionsWithRubrics === 1 ? 'question' : 'questions'}.` : '');
+        if (settings && settings.revision === state.settingsRev + 1) {
+            if (state.rubricEditors !== null) {
+                try {
+                    const {questions} = await api('rubricQuestions');
+                    renderRubricQuestions(questions, readRubricOverrides(settings.document.rubricOverrides));
+                } catch (error) {
+                    return `${summary} Reload AI settings to see the new rubrics.`;
+                }
+            }
+            state.settingsRev = settings.revision;
+            state.gradeRevision = settings.revision;
+            state.rubricOverrides = settings.document.rubricOverrides;
+        }
+        return summary;
     });
     byId('load-sheet').onclick = () => run('Rendering the assignment questions…', async () => {
         const {worksheet} = await api('worksheetSource', {});

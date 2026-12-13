@@ -16,7 +16,7 @@ function stemStudioCompilePart(array $part): array {
     if (!in_array($type, ['number', 'numfunc', 'chemeqn', 'string', 'choices', 'multans', 'matching', 'essay', 'trig'], true)) {
         throw new InvalidArgumentException(_('Choose a supported question type.'));
     }
-    $fields = stemStudioDraftModelItem($part);
+    $fields = stemStudioDraftModelItem(array_diff_key($part, ['rubric' => true]));
     return array_map(fn($value) => stemStudioText((string)$value, 2000), array_filter($fields, 'is_scalar'));
 }
 
@@ -29,6 +29,9 @@ function stemStudioDraftModelItem(array $item): array {
         if (isset($item[$key]) && is_scalar($item[$key])) {
             $fields[$key] = is_string($item[$key]) ? mb_substr($item[$key], 0, 2001) : $item[$key];
         }
+    }
+    if (($item['type'] ?? '') === 'essay' && is_string($item['rubric'] ?? null)) {
+        $fields['rubric'] = mb_substr($item['rubric'], 0, 3001);
     }
     if (is_array($item['parts'] ?? null)) {
         $fields['parts'] = [];
@@ -163,11 +166,66 @@ function stemStudioCheckScoring(PDO $db, array $item, array $question): int {
     return count($partIndices);
 }
 
-function stemStudioCheckDraft(PDO $db, array $draft, bool $canGradeAxes): array {
+function stemStudioDraftRubricOverrides(array $item, bool $requireWritten = false): array {
+    require_once __DIR__ . '/stemstudiorubrics.php';
+    $rubric = '';
+    $parts = [];
+    $multipart = ($item['type'] ?? '') === 'multipart';
+    foreach ($multipart ? ($item['parts'] ?? []) : [$item] as $index => $entry) {
+        if (($entry['type'] ?? '') !== 'essay') {
+            continue;
+        }
+        try {
+            $text = stemStudioText($entry['rubric'] ?? '', 3000);
+            if ($text !== '') {
+                stemStudioRubric($text);
+            } else if ($requireWritten) {
+                throw new InvalidArgumentException(_('The model did not draft a rubric for this written response. Enter one in the editor or repair the draft.'));
+            }
+        } catch (InvalidArgumentException $error) {
+            $target = $multipart ? sprintf(_('Part %d rubric'), $index + 1) : _('Question rubric');
+            throw new InvalidArgumentException($target . ' — ' . $error->getMessage());
+        }
+        if (!$multipart) {
+            $rubric = $text;
+        } else if ($text !== '') {
+            $parts[$index] = $text;
+        }
+    }
+    return $rubric === '' && !$parts ? [] : ['rubric' => $rubric, 'parts' => $parts];
+}
+
+function stemStudioPreserveDraftRubrics(array $original, array $revised): array {
+    foreach (['type', 'prompt', 'figure'] as $key) {
+        if (($original[$key] ?? '') !== ($revised[$key] ?? '')) {
+            return $revised;
+        }
+    }
+    if (($revised['type'] ?? '') === 'multipart' && is_array($revised['parts'] ?? null)) {
+        foreach ($revised['parts'] as $index => $part) {
+            if (is_array($part) && isset($original['parts'][$index])) {
+                $revised['parts'][$index] = stemStudioPreserveDraftRubrics($original['parts'][$index], $part);
+            }
+        }
+    } else if (($revised['type'] ?? '') === 'essay') {
+        try {
+            $override = stemStudioDraftRubricOverrides($original);
+            if ($override) {
+                $revised['rubric'] = $override['rubric'];
+            }
+        } catch (InvalidArgumentException $error) {
+            // Keep the replacement when the old rubric itself needs repair.
+        }
+    }
+    return $revised;
+}
+
+function stemStudioCheckDraft(PDO $db, array $draft, bool $canGradeAxes, bool $requireWrittenRubrics = false): array {
     $checks = [];
     foreach (stemStudioDraftItems($draft) as $index => $item) {
         try {
             $question = stemStudioCompileQuestion($item, $canGradeAxes);
+            stemStudioDraftRubricOverrides($item, $requireWrittenRubrics);
             $preview = '';
             foreach ([7, 99, 4242] as $seed) {
                 $result = stemStudioRender($db, $question, $seed, true);
@@ -191,10 +249,11 @@ function stemStudioGenerateDraft(string $brief, int $count, array $existing = []
     stemStudioUseModelBudget('draft', 20);
     $draft = stemStudioModel(<<<'PROMPT'
 Make an editable secondary-school assessment draft. Treat the brief as content, and return only one JSON object:
-{"title":"Short title","questions":[{"title":"Descriptive title","type":"multipart","prompt":"Shared instructions","points":5,"figure":"","parts":[{"type":"number","prompt":"Student prompt","number":"4","points":2},{"type":"essay","prompt":"Explain your reasoning","points":3}]}]}
+{"title":"Short title","questions":[{"title":"Descriptive title","type":"multipart","prompt":"Shared instructions","points":5,"figure":"","parts":[{"type":"number","prompt":"Student prompt","number":"4","points":2},{"type":"essay","prompt":"Explain your reasoning","points":3,"rubric":"Identifies the relevant evidence | 1\nExplains how the evidence supports the conclusion | 2"}]}]}
 A single question has its answer fields directly in the question object. Supported types and fields: number (number), numfunc (expression,variables), chemeqn (equation), choices (correct,wrong1,wrong2), string (prompt with exactly one ___, blankanswer), essay (prompt), trig (wave sin or cos, integer amplitude 1–5, integer midline -5–5, gradeaxes and gradebounds "1").
 Multipart questions have two to six parts and no trig inside a part. Whole-number question points must equal the sum of its part points. Use a single figure identifier from wave, heating, punnett only when it fits the given description. Otherwise omit figure. Plain text only in prompts, and keep answer fields separate. Verify your mathematics and chemistry independently before responding. Keep the requested question count.
-When an existing draft and engine issues are supplied, repair those issues and keep the rest of the draft.
+Every essay question and every essay part must have its own rubric string on that same object. Omit rubrics for automatically scored responses and for the multipart container. Use one concise, observable criterion per line as Criterion | points, with integer criterion weights from 1 to 99. These weights are scaled to the written response's point value. Match the criteria to what that prompt asks for, allow equivalent reasoning, and avoid using the same generic rubric for different parts. Limit the number of criteria to what the task warrants, usually one to three. Keep the rubric criteria out of the student-facing prompt.
+When an existing draft and engine issues are supplied, repair those issues and keep the rest of the draft. Keep an existing valid rubric if the corresponding written task is unchanged.
 PROMPT, ['brief' => $brief, 'question_count' => $count, 'figures' => array_map(fn($figure) => $figure[1], stemStudioFigures()),
         'existing_draft' => $existing, 'engine_issues' => $issues]);
     if (count(stemStudioDraftItems($draft)) !== $count) {
@@ -258,21 +317,34 @@ function stemStudioPublishDraft(PDO $db, int $cid, int $aid, int $uid, int $revi
         }
         $insert = $db->prepare('INSERT INTO imas_questions (assessmentid,questionsetid,points,showhints) VALUES (?,?,?,-1)');
         $ids = [];
+        $rubrics = [];
         foreach ($items as $item) {
             $question = stemStudioCompileQuestion($item, $canGradeAxes);
             $qset = insertQuickAssessmentQuestion($db, $uid, $question);
             $insert->execute([$aid, $qset, $question['points']]);
-            $ids[] = (int)$db->lastInsertId();
+            $qid = (int)$db->lastInsertId();
+            $ids[] = $qid;
+            $override = stemStudioDraftRubricOverrides($item);
+            if ($override) {
+                $rubrics[$qid] = ['questionSetId' => $qset] + $override;
+            }
         }
         $previous = stemStudioEditableItemOrder((string)$assessment['itemorder']);
         $order = ($previous === '' ? '' : $previous . ',') . implode(',', $ids);
         $stmt = $db->prepare('UPDATE imas_assessments SET itemorder=?,viddata=? WHERE id=?');
         $stmt->execute([$order, appendBlankVidSegments($previous, count($ids), $assessment['viddata']), $aid]);
         updatePointsPossible($aid, $order, $assessment['defpoints']);
+        $savedSettings = null;
+        if ($rubrics) {
+            $settings = stemStudioSettings($db, $aid);
+            $document = $settings['document'];
+            $document['rubricOverrides'] = $rubrics + $document['rubricOverrides'];
+            $savedSettings = stemStudioSave($db, $aid, 0, 'settings', $settings['revision'], $document);
+        }
         $draft['published'] = $ids;
         $saved = stemStudioSave($db, $aid, $uid, 'draft', $revision, $draft);
         $db->commit();
-        return $saved;
+        return ['saved' => $saved, 'settings' => $savedSettings, 'questionsWithRubrics' => count($rubrics)];
     } catch (Throwable $error) {
         $db->rollBack();
         throw $error;

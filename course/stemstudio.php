@@ -20,7 +20,7 @@ $draftReady = stemStudioModelReady('draft');
 $rubricDraftLabel = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude'
     ? _('Draft rubrics with Claude') : _('Draft rubrics with AI');
 $placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=6">';
-$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=6"></script>';
+$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=7"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -45,7 +45,7 @@ require_once '../header.php';
             <button type="submit" <?= $draftReady ? '' : 'disabled' ?>>Draft with AI</button>
             <?php if (!$draftReady) { ?><p>The site administrator can connect an AI model.</p><?php } ?>
         </form>
-        <p>Review answers and points before adding the draft to this assessment.</p>
+        <p>Review the answers, points, and suggested rubrics before adding the draft to the assessment. For written responses, use one rubric criterion per line in the format Criterion | points.</p>
         <label>Draft title <input type="text" id="studio-draft-title" maxlength="254"></label>
         <div id="studio-draft-questions"></div>
         <div class="studio-actions">
