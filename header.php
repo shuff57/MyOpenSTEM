@@ -55,6 +55,12 @@ $stemReporting = !in_array($coursetheme ?? '', ['highcontrast.css', 'highcontras
 if ($stemReporting) {
     echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/course/stem-reporting.css?v=121326">';
 }
+$stemEnrollment = ($_GET['action'] ?? null) === 'enroll' &&
+    in_array($_SERVER['SCRIPT_NAME'] ?? '', [$imasroot . '/forms.php', $imasroot . '/actions.php'], true) &&
+    !in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true);
+if ($stemEnrollment) {
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-enrollment.css?v=121326">';
+}
 
 if (isset($CFG['GEN']['favicon'])) {
 	echo '<link rel="icon" sizes="32x32" href="'.$CFG['GEN']['favicon'].'">';
@@ -251,6 +257,7 @@ if (isset($_SESSION['ltiitemtype'])) {
 echo "</head>\n";
 $stemCourseClass = !empty($cid) && is_numeric($cid) && ($coursetheme ?? '') === 'modern.css' ? ' stem-course-shell' : '';
 $stemCourseClass .= $stemReporting ? ' stem-reporting' : '';
+$stemCourseClass .= $stemEnrollment ? ' stem-enrollment' : '';
 if ($isfw!==false) {
 	if (!empty($flexwidth) || !empty($usefullwidth)) {
 		echo "<body data-fw=\"fw$isfw\" class=\"notfw$stemCourseClass\">\n";

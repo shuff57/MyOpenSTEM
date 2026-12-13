@@ -56,7 +56,7 @@ switch($_GET['action']) {
 		$pagetitle = _('Add Passkey');
 		break;
 	case "enroll":
-		$pagetitle = _('Enroll in a Course');
+		$pagetitle = _('Enroll in a New Class');
 		break;
 	case "unenroll":
 		$pagetitle = _('Unenroll');
@@ -838,60 +838,83 @@ switch($_GET['action']) {
 		</script>';
 		break;
 	case "enroll":
-		if ($gb == '') {
-			echo "<div class=breadcrumb><a href=\"index.php\">Home</a> &gt; ",_('Enroll in a Course'),"</div>\n";
-		}
-		echo '<div id="headerforms" class="pagetitle"><h1>',_('Enroll in a Course'),'</h1></div>';
-		echo "<form id=\"pageform\" method=post action=\"actions.php?action=enroll$gb\">";
-		$doselfenroll = false;
+        $doselfenroll = false;
         $stm = $DBH->query("SELECT id,name FROM imas_courses WHERE istemplate > 0 AND (istemplate&4)=4 AND available<4 ORDER BY name");
         $row = $stm->fetch(PDO::FETCH_NUM);
         if ($row !== false) {
             $stm2 = $DBH->prepare("SELECT jsondata FROM imas_users WHERE id=?");
-            $stm2->execute(array($userid));
+            $stm2->execute([$userid]);
             $jsondata = json_decode($stm2->fetchColumn(0), true);
-            if (empty($jsondata['under13'])) {
-                $doselfenroll = true;
-            }
+            $doselfenroll = empty($jsondata['under13']);
         }
-		if ($doselfenroll) {
-			echo '<p><label for="courseselect">',_('Select the course you\'d like to enroll in'),'</label></p>';
-			echo '<p><select id="courseselect" name="courseselect" onchange="courseselectupdate(this);">';
-			echo '<option value="0" selected="selected">',_('My teacher gave me a course ID (enter below)').'</option>';
-			echo '<optgroup label="Self-study courses">';
-			do {
-				echo '<option value="'.Sanitize::encodeStringForDisplay($row[0]).'">'.Sanitize::encodeStringForDisplay($row[1]).'</option>';
-			} while ($row = $stm->fetch(PDO::FETCH_NUM));
-			echo '</optgroup>';
-			echo '</select></p>';
-			echo '<div id="courseinfo">';
-			echo '<script type="text/javascript"> function courseselectupdate(el) { var c = document.getElementById("courseinfo"); var c2 = document.getElementById("selfenrollwarn"); ';
-			echo 'if (el.value==0) {c.style.display="";c2.textContent="";} else {c.style.display="none";c2.textContent=c2.getAttribute("data-msg");}}</script>';
-		} else {
-			echo '<p>',_('Enter the course ID provided by your teacher.'),'</p>';
-			echo '<input type="hidden" name="courseselect" id="courseselect" value="0"/>';
-		}
-		echo '<span class="form"><label for="cid">',_('Course ID'),':</label></span><input class="form" type="text" size="20" name="cid" id="cid"/><br class="form"/>';
-		echo '<span class="form"><label for="ekey">',_('Enrollment Key'),':</label></span><input class="form" type="text" size="20" name="ekey" id="ekey"/><br class="form"/>';
-		if ($doselfenroll) {
-			echo '</div>';
-			echo '<div id="selfenrollwarn" class="noticetext" role="status" data-msg="',Sanitize::encodeStringForDisplay(_('Warning: You have selected a non-credit self-study course. '));
-			echo Sanitize::encodeStringForDisplay(sprintf(_('If you are using %s with an instructor-led course, this is NOT what you want; nothing you do in the self-study course will be viewable by your instructor or count towards your course. For an instructor-led course, you need to enter the course ID and key provided by your instructor.'),$installname));
-			echo '"></div>';
-		}
-		echo '<script type="text/javascript">
-		$("#pageform").validate({errorElement: "span",
-			rules: {
-				cid: {
-					required: {depends: function(element) {return $("#courseselect").val()==0}}
-				}
-			},
-			invalidHandler: function() {setTimeout(function(){$("#pageform").removeClass("submitted").removeClass("submitted2");}, 100)}}
-		);
-		</script>';
-		echo '<div class=submit><input type=submit value="',_('Sign Up'),'"></div>';
-		echo '</form>';
-		break;
+        ?>
+        <?php if ($gb === '') { ?>
+            <div class="breadcrumb"><a href="index.php"><?= _('My courses') ?></a></div>
+        <?php } ?>
+        <div id="headerforms" class="pagetitle"><h1><?= _('Enroll in a New Class') ?></h1></div>
+        <div class="enrollment-card">
+            <form id="pageform" class="limitaftervalidate" method="post"
+                action="<?= Sanitize::encodeStringForDisplay('actions.php?action=enroll'.$gb) ?>"
+                aria-labelledby="headerforms">
+                <?php if ($doselfenroll) { ?>
+                    <div class="enrollment-field">
+                        <label for="courseselect"><?= _('Choose a class') ?></label>
+                        <select id="courseselect" name="courseselect">
+                            <option value="0"><?= _('Join with a course ID') ?></option>
+                            <optgroup label="<?= Sanitize::encodeStringForDisplay(_('Self-study courses')) ?>">
+                                <?php do { ?>
+                                    <option value="<?= Sanitize::onlyInt($row[0]) ?>"><?= Sanitize::encodeStringForDisplay($row[1]) ?></option>
+                                <?php } while ($row = $stm->fetch(PDO::FETCH_NUM)); ?>
+                            </optgroup>
+                        </select>
+                    </div>
+                <?php } else { ?>
+                    <input type="hidden" name="courseselect" id="courseselect" value="0">
+                <?php } ?>
+                <div id="courseinfo">
+                    <p class="enrollment-help" id="enrollment-help"><?= _('Use the course ID from your teacher. Enter the enrollment key if they gave you one.') ?></p>
+                    <div class="enrollment-field">
+                        <label for="cid"><?= _('Course ID') ?></label>
+                        <input type="text" name="cid" id="cid" inputmode="numeric" aria-describedby="enrollment-help">
+                    </div>
+                    <div class="enrollment-field">
+                        <label for="ekey"><?= _('Enrollment key') ?></label>
+                        <input type="text" name="ekey" id="ekey">
+                    </div>
+                </div>
+                <?php if ($doselfenroll) { ?>
+                    <div id="selfenrollwarn" class="enrollment-note" role="status"
+                        data-message="<?= Sanitize::encodeStringForDisplay(_('Self-study courses are for independent practice. For class credit, join using the course ID and key from your teacher.')) ?>"></div>
+                <?php } ?>
+                <button class="enrollment-submit" type="submit"><?= _('Enroll') ?></button>
+            </form>
+        </div>
+        <script>
+            $(function () {
+                const courseSelect = document.getElementById('courseselect');
+                const notice = document.getElementById('selfenrollwarn');
+                if (notice) {
+                    function updateEnrollmentFields() {
+                        const selfStudy = courseSelect.value !== '0';
+                        document.getElementById('courseinfo').hidden = selfStudy;
+                        document.getElementById('cid').disabled = selfStudy;
+                        document.getElementById('ekey').disabled = selfStudy;
+                        notice.textContent = selfStudy ? notice.dataset.message : '';
+                    }
+                    courseSelect.addEventListener('change', updateEnrollmentFields);
+                    updateEnrollmentFields();
+                }
+                $('#pageform').validate({
+                    errorElement: 'span',
+                    rules: {
+                        cid: {required: {depends: function () { return courseSelect.value === '0'; }}}
+                    },
+                    submitHandler: function (form, event) { return submitlimiter(event); }
+                });
+            });
+        </script>
+        <?php
+        break;
 	case "unenroll":
 		if (!isset($_GET['cid'])) { echo _("Course ID not specified")."\n"; break;}
 		if ($gb == '') {

@@ -835,15 +835,18 @@ require_once "includes/sanitize.php";
 			$_POST['cid'] = $_POST['courseselect'];
 			$_POST['ekey'] = '';
 		}
-		$pagetopper = '';
-		if ($gb == '') {
-			$pagetopper .= "<div class=breadcrumb><a href=\"index.php\">"._("Home")."</a> &gt; "._("Enroll in a Course")."</div>\n";
-		}
-		$pagetopper .= '<div id="headerforms" class="pagetitle"><h1>'._('Enroll in a Course').'</h1></div>';
+        $pagetitle = _('Enroll in a New Class');
+        $pagetopper = '';
+        if ($gb === '') {
+            $pagetopper = '<div class="breadcrumb"><a href="index.php">' . _('My courses') . '</a></div>';
+        }
+        $pagetopper .= '<div id="headerforms" class="pagetitle"><h1>' . $pagetitle . '</h1></div>';
+        $pagetopper .= '<div class="enrollment-card">';
 		if (empty($_POST['cid']) || !is_numeric($_POST['cid'])) {
 			require_once "header.php";
 			echo $pagetopper;
 			echo _("Please include Course ID."),"  <a href=\"forms.php?action=enroll$gb\">",_("Try Again"),"</a>\n";
+			echo '</div>';
 			require_once "footer.php";
 			exit;
 		}
@@ -857,18 +860,21 @@ require_once "includes/sanitize.php";
 			require_once "header.php";
 			echo $pagetopper;
 			echo _("Course not found."),"  <a href=\"forms.php?action=enroll$gb\">",_("Try Again"),"</a>\n";
+			echo '</div>';
 			require_once "footer.php";
 			exit;
 		} else if (($line['allowunenroll']&2)==2) {
 			require_once "header.php";
 			echo $pagetopper;
 			echo _("Course is closed for self enrollment.  Contact your instructor for access."),"  <a href=\"index.php\">",_("Return to home page."),"</a>\n";
+			echo '</div>';
 			require_once "footer.php";
 			exit;
 		} else if ($_POST['ekey']=="" && $line['enrollkey'] != '') {
 			require_once "header.php";
 			echo $pagetopper;
 			echo _("Please include Enrollment Key."),"  <a href=\"forms.php?action=enroll$gb\">",_("Try Again"),"</a>\n";
+			echo '</div>';
 			require_once "footer.php";
 			exit;
 		}  else {
@@ -879,6 +885,7 @@ require_once "includes/sanitize.php";
 				echo $pagetopper;
 				echo _("You are a teacher for this course, and can't enroll as a student.  Use Student View to see the class from a student's perspective, or create a dummy student account.  ");
 				echo _("Click on the course name on the <a href=\"index.php\">main page</a> to access the course"),"\n";
+				echo '</div>';
 				require_once "footer.php";
 				exit;
 			}
@@ -889,6 +896,7 @@ require_once "includes/sanitize.php";
 				echo $pagetopper;
 				echo _("You are a tutor for this course, and can't enroll as a student. ");
 				echo _("Click on the course name on the <a href=\"index.php\">main page</a> to access the course"),"\n";
+				echo '</div>';
 				require_once "footer.php";
 				exit;
 			}
@@ -898,6 +906,7 @@ require_once "includes/sanitize.php";
 				require_once "header.php";
 				echo $pagetopper;
 				echo _("You are already enrolled in the course.  Click on the course name on the <a href=\"index.php\">main page</a> to access the course"),"\n";
+				echo '</div>';
 				require_once "footer.php";
 				exit;
 			} else {
@@ -906,6 +915,7 @@ require_once "includes/sanitize.php";
 					require_once "header.php";
 					echo $pagetopper;
 					echo _("Incorrect Enrollment Key."),"  <a href=\"forms.php?action=enroll$gb\">",_("Try Again"),"</a>\n";
+					echo '</div>';
 					require_once "footer.php";
 					exit;
 				} else {
@@ -934,6 +944,7 @@ require_once "includes/sanitize.php";
 					echo $pagetopper;
 					echo '<p>',_('You have been enrolled in course ID ').Sanitize::courseId($_POST['cid']).'</p>';
 					echo "<p>",_("Return to the <a href=\"index.php\">main page</a> and click on the course name to access the course"),"</p>";
+					echo '</div>';
 					require_once "footer.php";
 					exit;
 				}
