@@ -13,6 +13,7 @@ require_once __DIR__ . '/questions/ScoreEngine.php';
 require_once __DIR__ . '/questions/models/ScoreQuestionParams.php';
 require_once __DIR__ . '/../includes/TeacherAuditLog.php';
 require_once __DIR__ . '/../includes/exceptionfuncs.php';
+require_once __DIR__ . '/../includes/stemstudio.php';
 
 use IMathAS\assess2\questions\QuestionGenerator;
 use IMathAS\assess2\questions\models\QuestionParams;
@@ -2028,7 +2029,8 @@ class AssessRecord
     $out['seed'] = $curq['seed'];
     $out['singlescore'] = !empty($curq['singlescore']);
 
-    if ($by_question && !$this->is_practice && !empty($GLOBALS['inInstrStuView'])) {
+    if ($by_question && !$this->is_practice && (int)$this->curUid === (int)($GLOBALS['userid'] ?? 0) &&
+        stemStudioIsOwnAssessmentPreview()) {
       $out['stem_grade_preview_parts'] = [];
       foreach ($curq['tries'] as $part => $tries) {
         $last = end($tries);

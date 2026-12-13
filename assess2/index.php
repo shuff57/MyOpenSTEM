@@ -32,10 +32,11 @@ if ($isltilimited || $inTreeReader) {
 $placeinhead = '<script type="text/javascript">var APIbase = "'.$GLOBALS['basesiteurl'].'/assess2/";';
 $placeinhead .= 'var inTreeReader = ' . ($inTreeReader ? 1 : 0) . ';';
 $placeinhead .= '</script>';
-if (isset($studentid) && (!isset($_SESSION['stuview']) || $inInstrStuView) && !$isdiag) {
-  require_once '../includes/stemstudio.php';
+require_once '../includes/stemstudio.php';
+$studioOwnPreview = stemStudioIsOwnAssessmentPreview();
+if (!$isdiag && ($studioOwnPreview || (isset($studentid) && !isset($_SESSION['stuview'])))) {
   $hintReady = stemStudioModelReady('hint');
-  $gradePreviewReady = $inInstrStuView && stemStudioCanGradeWithAi();
+  $gradePreviewReady = $studioOwnPreview && stemStudioCanGradeWithAi();
   if ($hintReady || $gradePreviewReady) {
     $studioInfo = $DBH->prepare('SELECT submitby, displaymethod, timelimit, password FROM imas_assessments WHERE id=? AND courseid=? AND ver>=2');
     $studioInfo->execute([$aid, $cid]);

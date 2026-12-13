@@ -9,7 +9,7 @@ require_once '../includes/stemstudiograding.php';
 $cid = Sanitize::onlyInt($_GET['cid'] ?? 0);
 $aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 $token = $_SERVER['HTTP_X_STEM_STUDIO'] ?? '';
-$canRequestHint = isset($studentid) && (!isset($_SESSION['stuview']) || $inInstrStuView);
+$canRequestHint = stemStudioIsOwnAssessmentPreview() || (isset($studentid) && !isset($_SESSION['stuview']));
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$canRequestHint || isset($_SESSION['isdiag']) ||
     $cid < 1 || $aid < 1 || !stemStudioModelReady('hint') || empty($_SESSION['stem_hint_token']) ||
     !hash_equals($_SESSION['stem_hint_token'], $token)) {
@@ -19,8 +19,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$canRequestHint || isset($_SESSION
 
 try {
     $info = new AssessInfo($DBH, $aid, $cid);
-    $info->loadException($userid, true, $studentinfo['latepasses'] ?? 0, $latepasshrs, $courseenddate);
-    $info->checkPrereq($userid);
+    $info->loadException($userid, isset($studentid), $studentinfo['latepasses'] ?? 0, $latepasshrs, $courseenddate);
+    if (isset($studentid)) {
+        $info->checkPrereq($userid);
+    }
     $settings = stemStudioSettings($DBH, $aid)['document'];
     if ($settings['hints'] === 'off' || !stemStudioAllowsHints($info->getSetting('submitby'),
         $info->getSetting('displaymethod'), $info->getSetting('timelimit'), $info->hasPassword()) ||

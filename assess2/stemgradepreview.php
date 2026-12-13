@@ -9,10 +9,10 @@ require_once '../includes/stemstudiograding.php';
 $cid = Sanitize::onlyInt($_GET['cid'] ?? 0);
 $aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 $token = $_SERVER['HTTP_X_STEM_STUDIO'] ?? '';
-if ($_SERVER['REQUEST_METHOD'] !== 'POST' || empty($inInstrStuView) || isset($_SESSION['isdiag']) ||
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !stemStudioIsOwnAssessmentPreview() ||
     $cid < 1 || $aid < 1 || !stemStudioCanGradeWithAi() || empty($_SESSION['stem_grade_preview_token']) ||
     !hash_equals($_SESSION['stem_grade_preview_token'], $token)) {
-    stemStudioJson(['error' => _('The grading preview is available in instructor Student View.')], 403);
+    stemStudioJson(['error' => _('The grading preview is available in your own instructor preview.')], 403);
     exit;
 }
 
@@ -25,8 +25,10 @@ try {
     }
     $settings = stemStudioSettings($DBH, $aid);
     $info = new AssessInfo($DBH, $aid, $cid);
-    $info->loadException($userid, true, 0, $latepasshrs, $courseenddate);
-    $info->checkPrereq($userid);
+    $info->loadException($userid, isset($studentid), 0, $latepasshrs, $courseenddate);
+    if (isset($studentid)) {
+        $info->checkPrereq($userid);
+    }
     if (!$settings['document']['grading'] || $info->getSetting('available') !== 'yes') {
         stemStudioJson(['error' => _('The AI grading preview is unavailable for this assessment.')], 403);
         exit;
@@ -41,10 +43,10 @@ try {
         throw new InvalidArgumentException(_('Choose a submitted written response to preview.'));
     }
     $record = new AssessRecord($DBH, $info, false);
-    // Student View uses the instructor's own assessment record.
+    // Both instructor preview modes use the instructor's own assessment record.
     $record->loadRecord($userid, false);
     if (!$record->hasActiveAttempt() || !$record->hasUnsubmittedAttempt()) {
-        throw new InvalidArgumentException(_('Open your active Student View attempt first.'));
+        throw new InvalidArgumentException(_('Open your active preview attempt first.'));
     }
     $version = $record->getStudioQuestionVersion($qn, false)['version'] ?? null;
     if (!$version || (int)$version['seed'] !== $seed || count($version['tries'][$part] ?? []) !== $tries) {

@@ -50,6 +50,12 @@ function stemStudioAllowsHints(string $submitBy, string $display, int $timeLimit
         && $timeLimit === 0 && !$hasPassword;
 }
 
+function stemStudioIsOwnAssessmentPreview(): bool {
+    global $teacherid, $inInstrStuView, $instrPreviewId;
+    return !isset($_GET['uid']) && !isset($_SESSION['isdiag']) && !isset($instrPreviewId) &&
+        (isset($teacherid) || !empty($inInstrStuView));
+}
+
 // Session budgets keep duplicate clicks and repeated help requests bounded.
 function stemStudioUseModelBudget(string $use, int $limit): void {
     $slot = intdiv(time(), 900);
