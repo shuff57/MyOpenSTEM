@@ -65,13 +65,24 @@ class AssessRecord
    * Load an assessment record given the user id and assessment id.
    * @param  integer $userid  The user ID
    * @param boolean $forupdate  True to use transaction with row locking
+   * @param boolean $startingIndividual  True when starting an individual assessment
    * @return void
    */
-  public function loadRecord($userid, $forupdate = true) {
+  public function loadRecord($userid, $forupdate = true, $startingIndividual = false) {
     $this->curUid = $userid;
     $selectQuery = "SELECT * FROM imas_assessment_records WHERE userid=? AND assessmentid=?";
     if ($forupdate) {
+      if ($startingIndividual) {
+        // Concurrent first attempts must not lock gaps for records that do not exist yet.
+        $this->DBH->exec('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+      }
       $this->DBH->beginTransaction();
+      if ($startingIndividual) {
+        // Serialize starts by the same user even before an attempt row exists.
+        $userLock = $this->DBH->prepare('SELECT id FROM imas_users WHERE id=? FOR UPDATE');
+        $userLock->execute([$userid]);
+        $userLock->closeCursor();
+      }
       $selectQuery .= ' FOR UPDATE';
       $this->inTransaction = true;
     }

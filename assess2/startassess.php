@@ -117,7 +117,7 @@ if ($claimResult === 'in_use') {
   echo '{"error": "attempt_in_use"}';
   exit;
 }
-$assess_record->loadRecord($uid);
+$assess_record->loadRecord($uid, startingIndividual: !$assess_info->getSetting('isgroup'));
 if ($isRealStudent && !$assess_record->hasRecord()) {
   // Serialize a student's first attempt with draft publication for this assessment.
   $orderLock = $DBH->prepare('SELECT itemorder FROM imas_assessments WHERE id=? AND courseid=? LOCK IN SHARE MODE');
