@@ -29,7 +29,7 @@ if (empty($_SESSION['tzoffset']) && !empty($CFG['static_server'])) {
 }
 ?>
 <link rel="stylesheet" href="<?php echo $staticroot . "/imascore.css?ver=121126";?>" type="text/css">
-<link rel="stylesheet" href="<?php echo $staticroot . "/myopenstem-theme.css?v=121226";?>">
+<link rel="stylesheet" href="<?php echo $staticroot . "/myopenstem-theme.css?v=121226b";?>">
 <?php
 $isfw = false;
 if (isset($coursetheme)) {
@@ -234,14 +234,15 @@ if (isset($_SESSION['ltiitemtype'])) {
 	</script>';
 }
 echo "</head>\n";
+$stemCourseClass = !empty($cid) && is_numeric($cid) && ($coursetheme ?? '') === 'modern.css' ? ' stem-course-shell' : '';
 if ($isfw!==false) {
 	if (!empty($flexwidth) || !empty($usefullwidth)) {
-		echo "<body data-fw=\"fw$isfw\" class=\"notfw\">\n";
+		echo "<body data-fw=\"fw$isfw\" class=\"notfw$stemCourseClass\">\n";
 	} else {
-		echo "<body class=\"fw$isfw\">\n";
+		echo "<body class=\"fw$isfw$stemCourseClass\">\n";
 	}
 } else {
-	echo "<body class=\"notfw\">\n";
+	echo "<body class=\"notfw$stemCourseClass\">\n";
 }
 echo '<div class="mainbody">';
 if (empty($noskipnavlink)) {

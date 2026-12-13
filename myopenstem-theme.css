@@ -23,3 +23,63 @@
     --stem-font: "Source Serif 4", Charter, "Bitstream Charter", Georgia, serif;
     --stem-radius: 4px;
 }
+
+.stem-course-shell #navlist {
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 .5rem;
+    float: none;
+    margin: 0;
+    padding: .125rem .5rem 0;
+    border-bottom: 1px solid var(--stem-border);
+    background: var(--stem-paper);
+    font: 1rem/1.4 var(--stem-font);
+}
+
+.stem-course-shell #navlist li {
+    font: inherit;
+}
+
+.stem-course-shell #navlist li a {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    float: none;
+    padding: .5rem .5rem .375rem;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--stem-quiet);
+    line-height: 1.4;
+    text-decoration: none;
+}
+
+.stem-course-shell #navlist li a:is(.activetab, :hover, :focus-visible) {
+    border-bottom-color: var(--stem-warm);
+    background: transparent;
+    color: var(--stem-ink);
+}
+
+.stem-course-shell #navlist a:focus-visible,
+.stem-course-shell .breadcrumb a:focus-visible {
+    outline: 2px solid var(--stem-accent);
+    outline-offset: 1px;
+}
+
+.stem-course-shell .breadcrumb {
+    margin: 0 0 .5rem;
+    padding: .5rem 1rem;
+    border: 0;
+    border-bottom: 1px solid var(--stem-border);
+    border-radius: 0;
+    background: var(--stem-surface);
+    color: var(--stem-quiet);
+    font: .9375rem/1.45 var(--stem-font);
+    overflow-wrap: anywhere;
+}
+
+.stem-course-shell .breadcrumb a {
+    color: var(--stem-action);
+}
