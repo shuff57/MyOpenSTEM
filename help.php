@@ -4,12 +4,16 @@
 	require_once "init_without_validate.php";
 	if (!isset($_GET['bare'])) {
 ?>
+<!doctype html>
 <html lang="en">
 <head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?php echo $installname;?> Help</title>
 <link rel="stylesheet" href="<?php echo $staticroot;?>/assessment/libs/help.css?v=112426" type="text/css" />
 <link rel="stylesheet" href="<?php echo $staticroot;?>/iconfonts/style.css?v=081316" type="text/css" />
 <link rel="stylesheet" href="<?php echo $staticroot;?>/tinymce4/skins/lightgray/skin.min.css?v=061416" type="text/css" />
+<link rel="stylesheet" media="screen" href="<?php echo $staticroot;?>/myopenstem-theme.css?v=121226b">
+<link rel="stylesheet" media="screen" href="<?php echo $staticroot;?>/myopenstem-paper.css?v=121326b">
 <?php
 	}
 //IMathAS:  Reads sections of the help.html file
@@ -21,7 +25,7 @@
 		echo "</style>\n";
 	}
 	if (!isset($_GET['bare'])) {
-		echo "</head><body>\n";
+		echo "</head><body class=\"stem-paper-shell stem-guide\">\n";
 	}
 	if ($section !== null && !isset($_GET['bare'])) {
 		echo '<div id="headerindex" class="pagetitle"><h1>'.$installname.' Help</h1></div>';

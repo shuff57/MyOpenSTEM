@@ -1,13 +1,15 @@
+@import url("../myopenstem-theme.css?v=121226b");
+
 p {
 	padding-left: 20px;
 }
 div.title {
-	background-color: #eef;
+	background-color: var(--stem-surface);
 	padding-left: 10px;
-	border: 3px outset #aaf;
+	border: 1px solid var(--stem-border);
 }
 h3 {
-	color: #339;
+	color: var(--stem-action);
 }
 #leftcontent {
 	position: absolute;
@@ -24,14 +26,14 @@ a.menu {
 	margin-top: 2px;
 }
 #login {
-	background:#efe;
-	border:1px solid #000;
+	background:var(--stem-surface);
+	border:1px solid var(--stem-border);
 	margin-bottom: 10px;
 	padding:0px 10px;
 }
 .leftdiv {
-	background:#efe;
-	border:1px solid #000;
+	background:var(--stem-surface);
+	border:1px solid var(--stem-border);
 	margin-bottom: 10px;
 	padding:10px;
 }
@@ -40,7 +42,7 @@ a.menu {
 	padding-left:10px;
 	margin-top:10px;
 	margin-right: 20px;
-	background:#fff;
+	background:var(--stem-surface);
 }
 fieldset { 
         padding-left: 5px; 
@@ -62,7 +64,7 @@ div.right {
 	}
  pre {
  	margin-left: 20px;
-	color: blue;
+	color: var(--stem-action);
 	}
 	
 table {
@@ -72,9 +74,36 @@ table {
 
 table td {
 	padding: 8px 5px 8px 5px;
-	border: 1px solid #000;
+	border: 1px solid var(--stem-border);
 }
 
 table.centered td {
 	text-align: center;
+}
+
+
+@media screen {
+    body {
+        box-sizing: border-box;
+        max-width: 66rem;
+        margin: 0 auto;
+        padding: clamp(.875rem, 4vw, 2rem);
+        background: var(--stem-paper);
+        color: var(--stem-ink);
+        font: 1rem/1.55 var(--stem-font);
+        overflow-wrap: anywhere;
+    }
+
+    a { color: var(--stem-action); }
+    a:focus-visible { outline: 2px solid var(--stem-accent); outline-offset: 2px; }
+    img { max-width: 100%; height: auto; }
+    pre { max-width: 100%; overflow-x: auto; }
+    div.title { border-radius: var(--stem-radius); }
+}
+
+@media screen and (max-width: 680px) {
+    #leftcontent { position: static; width: auto; }
+    #centercontent { margin-inline: 0; }
+    p { padding-left: 0; }
+    pre, table { margin-inline: 0; }
 }

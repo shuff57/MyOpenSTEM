@@ -326,35 +326,9 @@ if (!empty($CFG['GEN']['uselocaljs'])) {
 } else {
     $placeinhead = '<script src="https://cdnjs.cloudflare.com/ajax/libs/vue/3.4.31/vue.global.prod.min.js" integrity="sha512-Dg9zup8nHc50WBBvFpkEyU0H8QRVZTkiJa/U1a5Pdwf9XdbJj+hZjshorMtLKIg642bh/kb0+EvznGUwq9lQqQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>';
 }
-$placeinhead .= '<style type="text/css">
- [v-cloak] { display: none;}
- .userdata, .userlist {
- 	list-style-type: none;
- }
- .userlist {
- 	padding-left: 10px;
- }
- .userdata {
- 	padding-left: 20px;
- }
- .userlist > li {
- 	display:block;
- 	border: 1px solid #ccc;
- 	margin-bottom: 4px;
- }
- .userlist > li > span {
- 	display: block;
- 	padding: 5px;
- 	background-color: #eee;
- 	cursor: pointer;
- }
- .userdata li {
- 	margin: 5px 0px;
- }
+$placeinhead .= '<style>#app[v-cloak] { display: none; }</style>';
 
- </style>';
-
-$pagetitle = _('Approve Instructor Accounts');
+$pagetitle = _('Educator requests');
 $curBreadcrumb = $breadcrumbbase;
 if (!isset($_GET['from'])) {
 	$curBreadcrumb .= "<a href=\"../admin/admin2.php\">Admin</a> ";
@@ -367,20 +341,20 @@ echo '<div class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
 
 ?>
 
-<div id="app" v-cloak>
-  <div style="float:right" class="noticetext">{{statusMsg}}</div>
-  <div v-if="Object.values(toApprove).every(users => users.length === 0)">No requests to process</div>
+<div id="app" class="stem-educator-queue" v-cloak>
+  <div class="noticetext" role="status">{{statusMsg}}</div>
+  <p v-if="Object.values(toApprove).every(users => users.length === 0)" class="educator-queue-empty"><?= _('No educator requests are waiting for review.') ?></p>
   <div v-for="(users,status) in toApprove">
     <div v-if="users.length>0">
         <h3>{{ statusTitle[status] }}</h3>
         <ul class="userlist">
         <li v-for="(user,userindex) in users">
-            <span @click="toggleActiveUser(user.id, status, userindex)">
-            <span v-if="activeUser==user.id">[-]</span>
-            <span v-else>[+]</span>
-            <span class="pii-full-name">{{user.name}}</span> ({{user.school}})
-            </span>
-            <ul class="userdata" v-if="activeUser==user.id">
+            <button type="button" class="educator-request-toggle" :aria-expanded="activeUser==user.id"
+                :aria-controls="'educator-request-' + user.id" @click="toggleActiveUser(user.id, status, userindex)">
+                <span aria-hidden="true">{{activeUser==user.id ? '−' : '+'}}</span>
+                <span><strong class="pii-full-name">{{user.name}}</strong> · {{user.school}}</span>
+            </button>
+            <ul class="userdata" :id="'educator-request-' + user.id" v-show="activeUser==user.id">
                 <li>Request Made: {{user.reqdate}}</li>
                 <li>Username: <span class="pii-username">{{user.username}}</span></li>
                 <li>Email: <span class="pii-email">{{user.email}}</span></li>
@@ -388,7 +362,7 @@ echo '<div class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
                     <span v-if="fieldindex=='url' || fieldindex=='search'" v-html="user[fieldindex]"></span>
                     <span v-else>{{title}}: {{user[fieldindex]}}</span>
                 </li>
-                <li>
+                <li class="educator-review-actions">
                     <span v-if="status!=1">
                         <button @click="chgStatus(status, userindex, 1)">Needs Investigation</button>
                     </span>
@@ -411,13 +385,14 @@ echo '<div class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
                     </select>
                     <span v-if="group==-1">New group name: <input size=30 v-model="newgroup" @blur="checkgroupname"></span>
                 </li>
-                <li>
+                <li class="educator-review-actions">
                     <button @click="chgStatus(status, userindex, 11)">Approve Request</button>
                     <button @click="chgStatus(status, userindex, 10)">Deny Request</button>
                     <span v-if="status!=4">
                         <button @click="chgStatus(status, userindex, 4)">Request More Info</button>
                     </span>
-                    <br/>
+                </li>
+                <li class="educator-review-delivery">
                     <?php if ($notifyInApp) { ?>
                         The requester receives your decision in MyOpenSTEM Messages.
                     <?php } else { ?>

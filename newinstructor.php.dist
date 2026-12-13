@@ -5,15 +5,14 @@
 	require_once(__DIR__.'/includes/newusercommon.php');
     require_once __DIR__ . '/includes/instructorrequests.php';
     $reviewerId = (int) ($CFG['GEN']['instructor_request_reviewer_id'] ?? 0);
-	$pagetitle = "New instructor account request";
-	$placeinhead = "<link rel=\"stylesheet\" href=\"$imasroot/infopages.css\" type=\"text/css\">\n";
+	$pagetitle = _('Request an educator account');
+	$placeinhead = "<link rel=\"stylesheet\" href=\"$imasroot/infopages.css?v=121326\" type=\"text/css\">\n";
 	$placeinhead .= '<script type="text/javascript" src="'.$imasroot.'/javascript/jquery.validate.min.js"></script>';
 	if (isset($CFG['locale'])) {
 	  $placeinhead .= '<script type="text/javascript" src="'.$imasroot.'/javascript/jqvalidatei18n/messages_'.substr($CFG['locale'],0,2).'.min.js"></script>';
 	}
 	$nologo = true;
 	require("header.php");
-	$pagetitle = "Instructor Account Request";
 	require("infoheader.php");
 	$required = array('SID','firstname','lastname','email','pw1','pw2','school','phone','agree');
 
@@ -139,26 +138,50 @@
 	if (isset($_POST['school'])) {$school=Sanitize::encodeStringForDisplay($_POST['school']);} else {$school='';}
 	if (isset($_POST['SID'])) {$username=Sanitize::encodeStringForDisplay($_POST['SID']);} else {$username='';}
 
-	echo "<h3>New Instructor Account Request</h3>\n";
-	if ($googlePending) {
-		echo '<p>'._('You signed in with Google. Finish requesting your account below - your name and email have been filled in for you.')."</p>\n";
-	}
-	echo "<form method=post id=newinstrform class=limitaftervalidate action=\"newinstructor.php\">\n";
-	if ($googlePending) {
-		echo "<input type=hidden name=fromGoogle value=\"".Sanitize::encodeStringForDisplay($googlePending['linktoken'])."\">\n";
-	}
-	echo "<span class=form>First Name</span><span class=formright><input type=text id=firstname name=firstname value=\"$firstname\" autocomplete=\"given-name\" size=40></span><br class=form />\n";
-	echo "<span class=form>Last Name</span><span class=formright><input type=text id=lastname name=lastname value=\"$lastname\" size=40 autocomplete=\"family-name\"></span><br class=form />\n";
-	echo "<span class=form>Email Address</span><span class=formright><input type=text id=email name=email value=\"$email\" size=40 autocomplete=\"email\"></span><br class=form />\n";
-	echo "<span class=form>Phone Number</span><span class=formright><input type=text id=phone name=phone value=\"$phone\" size=40 autocomplete=\"tel\"></span><br class=form />\n";
-	echo "<span class=form>School/College</span><span class=formright><input type=text id=school name=school value=\"$school\" size=40></span><br class=form />\n";
-	echo "<span class=form>Requested Username</span><span class=formright><input type=text id=SID name=SID value=\"$username\" size=40></span><br class=form />\n";
-	echo "<span class=form>Requested Password".getPasswordHintHtml()."</span><span class=formright><input type=password id=pw1 name=pw1 size=40></span><br class=form />\n";
-	echo "<span class=form>Retype Password</span><span class=formright><input type=password id=pw2 name=pw2 size=40></span><br class=form />\n";
-	echo "<span class=form>I have read and agree to the Terms of Use (below)</span><span class=formright><input type=checkbox id=agree name=agree></span><br class=form />\n";
-	echo "<div class=submit><input type=submit value=\"Request Account\"></div>\n";
-	echo "</form>\n";
-	echo "<h4>Terms of Use</h4>\n";
+    if ($googlePending) {
+        echo '<p>' . _('You signed in with Google. Finish requesting your account below - your name and email have been filled in for you.') . '</p>';
+    }
+    ?>
+    <form method="post" id="newinstrform" class="limitaftervalidate" action="newinstructor.php">
+        <?php if ($googlePending) { ?>
+            <input type="hidden" name="fromGoogle" value="<?= Sanitize::encodeStringForDisplay($googlePending['linktoken']) ?>">
+        <?php } ?>
+        <div class="stem-request-fields">
+            <label class="stem-request-field" for="firstname"><?= _('First name') ?>
+                <input type="text" id="firstname" name="firstname" value="<?= $firstname ?>" autocomplete="given-name">
+            </label>
+            <label class="stem-request-field" for="lastname"><?= _('Last name') ?>
+                <input type="text" id="lastname" name="lastname" value="<?= $lastname ?>" autocomplete="family-name">
+            </label>
+            <label class="stem-request-field" for="email"><?= _('Email address') ?>
+                <input type="email" id="email" name="email" value="<?= $email ?>" autocomplete="email">
+            </label>
+            <label class="stem-request-field" for="phone"><?= _('Phone number') ?>
+                <input type="tel" id="phone" name="phone" value="<?= $phone ?>" autocomplete="tel">
+            </label>
+            <label class="stem-request-field" for="school"><?= _('School or college') ?>
+                <input type="text" id="school" name="school" value="<?= $school ?>" autocomplete="organization">
+            </label>
+            <label class="stem-request-field" for="SID"><?= _('Requested username') ?>
+                <input type="text" id="SID" name="SID" value="<?= $username ?>" autocomplete="username">
+            </label>
+            <div class="stem-request-field">
+                <label for="pw1"><?= _('Choose a password') ?></label>
+                <?= getPasswordHintHtml() ?>
+                <input type="password" id="pw1" name="pw1" autocomplete="new-password">
+            </div>
+            <label class="stem-request-field" for="pw2"><?= _('Confirm password') ?>
+                <input type="password" id="pw2" name="pw2" autocomplete="new-password">
+            </label>
+        </div>
+        <label class="stem-request-agreement" for="agree">
+            <input type="checkbox" id="agree" name="agree">
+            <?= _('I have read and agree to the Terms of Use below.') ?>
+        </label>
+        <input type="submit" value="<?= _('Request account') ?>">
+    </form>
+    <?php
+	echo "<h2>Terms of Use</h2>\n";
 	echo "<p><em>This software is made available with <strong>no warranty</strong> and <strong>no guarantees</strong>.  The ";
 	echo "server or software might crash or mysteriously lose all your data.  Your account or this service may be terminated without warning.  ";
 	echo "No official support is provided. </em></p>\n";

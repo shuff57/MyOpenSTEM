@@ -6,7 +6,9 @@
 <html lang="en">
 <head>
 <title><?php echo $installname; ?></title>
-<link rel="stylesheet" href="<?php echo $staticroot;?>/infopages.css" type="text/css">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="<?php echo $staticroot;?>/myopenstem-theme.css?v=121226b">
+<link rel="stylesheet" href="<?php echo $staticroot;?>/infopages.css?v=121326" type="text/css">
 <style type="text/css">
 img {
 	vertical-align: middle;

@@ -261,6 +261,7 @@ foreach ($existblocks as $pos=>$name) {
 }
 ?>
 </ul>
+<div class="stem-table-scroll" role="region" aria-label="<?= _('Block settings') ?>" tabindex="0">
 <table class="gb" id="opttable">
 <caption class="sr-only">Settings</caption>
 <thead>
@@ -374,6 +375,7 @@ foreach ($existblocks as $pos=>$name) {
 	</tr>
 </tbody>
 </table>
+</div>
 <div class=submit><input type=submit value="<?php echo _('Apply Changes')?>"></div>
 </form>
 <?php

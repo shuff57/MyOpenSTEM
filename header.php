@@ -242,6 +242,16 @@ if (isset($coursetheme)) {
 	echo '<link rel="stylesheet" href="'. $staticroot . "/themes/$coursetheme?v=120926\" type=\"text/css\">";
 }
 echo '<link rel="stylesheet" href="'. $staticroot . '/handheld.css?v=071320" media="only screen and (max-width:480px)">';
+$stemPaperShell = in_array($coursetheme ?? '', ['', 'modern.css', 'default.css'], true);
+$stemAccountPage = ($_SERVER['SCRIPT_NAME'] ?? '') === $imasroot . '/newinstructor.php' ||
+    (in_array($_SERVER['SCRIPT_NAME'] ?? '', [$imasroot . '/forms.php', $imasroot . '/actions.php'], true) &&
+    in_array($_GET['action'] ?? null, [
+        'newuser', 'resetpw', 'lookupusername', 'googlelink', 'chgpwd', 'forcechgpwd',
+        'chguserinfo', 'addpasskey', 'unenroll', 'adminmfanotice',
+    ], true));
+if ($stemPaperShell) {
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=121326b">';
+}
 if (isset($CFG['GEN']['translatewidgetID'])) {
 	echo '<meta name="google-translate-customization" content="'.$CFG['GEN']['translatewidgetID'].'">';
 }
@@ -258,6 +268,8 @@ echo "</head>\n";
 $stemCourseClass = !empty($cid) && is_numeric($cid) && ($coursetheme ?? '') === 'modern.css' ? ' stem-course-shell' : '';
 $stemCourseClass .= $stemReporting ? ' stem-reporting' : '';
 $stemCourseClass .= $stemEnrollment ? ' stem-enrollment' : '';
+$stemCourseClass .= $stemPaperShell ? ' stem-paper-shell' : '';
+$stemCourseClass .= $stemPaperShell && $stemAccountPage ? ' stem-account-page' : '';
 if ($isfw!==false) {
 	if (!empty($flexwidth) || !empty($usefullwidth)) {
 		echo "<body data-fw=\"fw$isfw\" class=\"notfw$stemCourseClass\">\n";

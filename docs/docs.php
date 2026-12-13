@@ -2,13 +2,13 @@
 $nologo = true;
 $dbsetup = true; //prevents connection to database
 require_once "../init_without_validate.php";
-$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/infopages.css\" type=\"text/css\">\n";
+$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/infopages.css?v=121326\" type=\"text/css\">\n";
 require_once "../header.php";
 $pagetitle = "Documentation";
 require_once (isset($CFG['GEN']['diagincludepath'])?$CFG['GEN']['diagincludepath']:'../')."infoheader.php";
 ?>
 
-<h1>Guides</h1>
+<h2>Guides</h2>
 <h3>Use Guides</h3>
 <ul>
 <li><a href="GettingStarted.pdf">Getting Started in WAMAP</a> (PDF file).  A walkthrough of creating a course in WAMAP, with screenshots.  This
@@ -41,15 +41,15 @@ require_once (isset($CFG['GEN']['diagincludepath'])?$CFG['GEN']['diagincludepath
 <li><a href="langquickref.doc">Language Quick Reference</a>.  Short document with quick function reference.</li>
 </ul>
 
-<h1>Documentation</h1>
+<h2>Documentation</h2>
 <ul>
-<li><a href="../help.html">Help file</a>.  Detailed documentation of all of IMathAS's features and
+<li><a href="../help.php">Help file</a>.  Detailed documentation of all of IMathAS's features and
    question language</li>
 <li><a href="AccessingOnlineHomeworkinWAMAP.doc">Getting enrolled for students</a>.  Not so much documentation, but
    a word document containing instructions for students to sign up and enroll in your course.  Suitable for including
    in your syllabus or handing out to students</li>
 <li><a href="asciimathref.html">ASCIIMath syntax reference</a>.  A reference sheet for ASCIIMath symbol entry.</li>
-<li><a href="../readme.html">Installation</a>.  Step-by-step installation instructions, part of the system's
+<li><a href="https://github.com/shuff57/MyOpenSTEM/blob/nas-pilot/deploy/nas/README.md">Installation</a>.  Step-by-step installation instructions, part of the system's
    readme file.  This is only needed for server installation - teachers should not need this</li>
 </ul>
 

@@ -199,9 +199,9 @@
 		}
 
 		if (isset($CFG['GEN']['directaccessincludepath'])) {
-			$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/".$CFG['GEN']['directaccessincludepath']."infopages.css\" type=\"text/css\">\n";
+			$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/".$CFG['GEN']['directaccessincludepath']."infopages.css?v=121326\" type=\"text/css\">\n";
 		} else {
-			$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/infopages.css\" type=\"text/css\">\n";
+			$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/infopages.css?v=121326\" type=\"text/css\">\n";
 		}
 		$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js?v=102226\" ></script>";
 		if (!empty($CFG['allow_passkeys'])) {

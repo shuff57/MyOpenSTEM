@@ -200,3 +200,69 @@ color: #fff;
 		margin-left: 0;
 	}
 }
+/* Public information pages use the same paper chrome as the account forms. */
+body:has(.stem-info-header) {
+    background: var(--stem-paper);
+    color: var(--stem-ink);
+    font: 1rem/1.5 var(--stem-font);
+}
+
+.stem-info-header {
+    margin-block-end: 1.25rem;
+    color: var(--stem-ink);
+}
+
+.stem-info-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .5rem 1.25rem;
+    padding-block: .65rem;
+    border-bottom: 1px solid var(--stem-border);
+}
+
+.stem-info-nav a {
+    color: var(--stem-action);
+    text-underline-offset: .15em;
+}
+
+.stem-info-brand {
+    font-size: 1.125rem;
+    font-weight: 600;
+}
+
+.stem-info-header h1 {
+    margin: 1rem 0;
+    font-size: clamp(1.65rem, 4vw, 2.375rem);
+    font-weight: 600;
+    line-height: 1.15;
+}
+
+.stem-info-header h1::after {
+    display: block;
+    inline-size: 3rem;
+    block-size: 2px;
+    margin-block-start: .65rem;
+    background: var(--stem-warm);
+    content: "";
+}
+
+body:has(.stem-info-header) :is(.mainbody, .midwrapper) {
+    box-sizing: border-box;
+}
+
+body:has(.stem-info-header) .midwrapper {
+    margin-inline: auto;
+    max-inline-size: 58rem;
+}
+
+body:has(.stem-info-header).stem-account-page .midwrapper {
+    max-inline-size: 48rem;
+}
+
+body:has(.stem-info-header) table.bordered :is(th, td) {
+    padding: .4rem .65rem;
+    border-color: var(--stem-border);
+    background: var(--stem-surface);
+}

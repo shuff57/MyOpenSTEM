@@ -1,0 +1,334 @@
+/* Shared chrome for pages using MyOpenSTEM's default course themes. */
+body.stem-paper-shell {
+    background: var(--stem-paper);
+    color: var(--stem-ink);
+    font: 1rem/1.5 var(--stem-font);
+}
+
+body.stem-paper-shell :where(.midwrapper, .footerwrapper) {
+    overflow-wrap: anywhere;
+}
+
+body.stem-paper-shell :where(.breadcrumb) {
+    margin-block: 0 .75rem;
+    padding: .55rem .75rem;
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+    color: var(--stem-quiet);
+    font-size: .9375rem;
+}
+
+body.stem-paper-shell :where(.pagetitle) {
+    padding: 0;
+    border: 0;
+    background: none;
+}
+
+body.stem-paper-shell :where(.pagetitle) > :where(h1, h2) {
+    margin: .75rem 0 1.125rem;
+    font-size: clamp(1.5rem, 4vw, 2.125rem);
+    font-weight: 600;
+    letter-spacing: -.025em;
+    line-height: 1.2;
+}
+
+body.stem-paper-shell :where(.pagetitle) > :where(h1, h2)::after {
+    display: block;
+    inline-size: 2.75rem;
+    block-size: 2px;
+    margin-block-start: .5rem;
+    background: var(--stem-warm);
+    content: "";
+}
+
+body.stem-paper-shell :where(.stem-home, .teacher-authoring, .assess-player) :where(.pagetitle) > :where(h1, h2)::after,
+body.stem-paper-shell:where(.stem-enrollment, .stem-reporting) :where(.pagetitle) > :where(h1, h2)::after {
+    content: none;
+}
+
+body.stem-paper-shell :where(a:not(.abutton, .noticetext, .red), .linkbutton, span.link) {
+    color: var(--stem-action);
+    text-underline-offset: .15em;
+}
+
+body.stem-paper-shell :where(a, button, input, select, textarea, summary):focus-visible {
+    outline: 2px solid var(--stem-accent);
+    outline-offset: 2px;
+}
+
+body.stem-paper-shell :where(.cp, .cpmid, .ddmenu, .fbbox, fieldset) {
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+}
+
+body.stem-paper-shell fieldset {
+    min-inline-size: 0;
+}
+
+body.stem-paper-shell .stem-table-scroll {
+    max-inline-size: 100%;
+    overflow-x: auto;
+}
+
+body.stem-paper-shell :where(#leftcontent, #centercontent) {
+    background: var(--stem-surface);
+}
+
+body.stem-paper-shell :where(.item) {
+    background: var(--stem-surface);
+    border-color: var(--stem-border);
+}
+
+body.stem-paper-shell :where(.block) {
+    background: var(--stem-paper);
+    border-color: var(--stem-border);
+}
+
+body.stem-paper-shell :where(.blockitems) {
+    background: var(--stem-surface);
+    border-color: var(--stem-border);
+}
+
+body.stem-paper-shell :where(table.cal) :where(th, td) {
+    border-color: var(--stem-border);
+}
+
+body.stem-paper-shell :where(table.cal thead th, .day, .caldatebar) {
+    background: var(--stem-paper);
+}
+
+body.stem-paper-shell :where(table.cal tbody td) {
+    background: var(--stem-surface);
+}
+
+body.stem-paper-shell :where(.today) {
+    background: #f2e5d7;
+}
+
+body.stem-paper-shell :where(input:not([type]), input:is([type="text"], [type="email"], [type="password"], [type="url"], [type="search"], [type="tel"], [type="number"]), select, textarea) {
+    box-sizing: border-box;
+    max-inline-size: 100%;
+    border: 1px solid #928d81;
+    border-radius: var(--stem-radius);
+    background-color: var(--stem-surface);
+    color: var(--stem-ink);
+    font-family: inherit;
+}
+
+body.stem-paper-shell :where(input[type="submit"]:not(.secondarybtn), button.primarybtn) {
+    padding: .4em .85em;
+    border: 1px solid var(--stem-action);
+    border-radius: var(--stem-radius);
+    background-color: var(--stem-action);
+    color: var(--stem-surface);
+    font-family: inherit;
+}
+
+body.stem-paper-shell :where(input[type="submit"]:not(.secondarybtn), button.primarybtn):hover:enabled {
+    border-color: var(--stem-ink);
+    background-color: var(--stem-ink);
+}
+
+body.stem-paper-shell :where(input[type="submit"], button, input[type="button"]):disabled {
+    opacity: .7;
+}
+
+body.stem-paper-shell :where(.noticetext) {
+    overflow-wrap: anywhere;
+}
+
+body.stem-paper-shell .assess-player .launch-summary:empty {
+    display: none;
+}
+
+.stem-account-page .midwrapper {
+    box-sizing: border-box;
+    max-inline-size: 48rem;
+    margin-inline: auto;
+    padding: clamp(.75rem, 3vw, 1.5rem);
+}
+
+.stem-account-page :where(#newuserform, #pageform, #newinstrform) {
+    display: flow-root;
+    padding: clamp(.875rem, 3vw, 1.5rem);
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+}
+
+.stem-account-page :where(span.form, label.form) {
+    font-weight: 600;
+}
+
+.stem-account-page :where(span.formright, span.wideformright) {
+    inline-size: min(30rem, calc(100% - 220px));
+}
+
+.stem-account-page :where(input.form, span.formright, span.wideformright) {
+    max-inline-size: 100%;
+}
+
+.stem-account-page fieldset {
+    margin-inline: 0;
+}
+
+.stem-account-page fieldset details .formright {
+    max-inline-size: 100%;
+}
+
+.stem-account-page :where(input:not([type]), input:is([type="text"], [type="password"], [type="email"], [type="tel"]), select) {
+    min-block-size: 2.5rem;
+    padding: .35rem .55rem;
+    font-size: 1rem;
+}
+
+.stem-account-page :where(input[type="submit"]) {
+    min-block-size: 2.75rem;
+}
+
+.stem-account-page :where(.stem-request-fields) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.stem-account-page :where(.stem-request-field) {
+    display: grid;
+    align-content: start;
+    gap: .25rem;
+    font-weight: 600;
+}
+
+.stem-account-page :where(.stem-request-field) input {
+    inline-size: 100%;
+}
+
+.stem-account-page :where(.stem-request-agreement) {
+    display: flex;
+    align-items: baseline;
+    gap: .45rem;
+    margin-block: 1rem;
+}
+
+.stem-account-page :where(.stem-request-agreement) input {
+    flex: none;
+}
+
+@media (max-width: 800px) {
+    body.stem-paper-shell :where(span.formright, span.wideformright, span.form + span.left) {
+        max-inline-size: 100%;
+    }
+
+    .stem-account-page :where(input.form) {
+        float: none;
+    }
+
+    .stem-account-page :where(span.formright, span.wideformright),
+    .stem-account-page fieldset details .formright {
+        inline-size: auto;
+    }
+}
+
+@media (max-width: 540px) {
+    .stem-account-page :where(.stem-request-fields) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+body.stem-paper-shell .stem-educator-queue {
+    max-inline-size: 58rem;
+}
+
+.stem-educator-queue :is(.userlist, .userdata) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.stem-educator-queue .userlist > li,
+.stem-educator-queue .educator-queue-empty {
+    margin-block: .5rem;
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+}
+
+.stem-educator-queue .educator-queue-empty {
+    padding: .875rem 1rem;
+}
+
+.stem-educator-queue .educator-request-toggle {
+    display: flex;
+    align-items: baseline;
+    gap: .65rem;
+    inline-size: 100%;
+    min-block-size: 2.75rem;
+    padding: .65rem .875rem;
+    border: 0;
+    background: transparent;
+    color: var(--stem-action);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.stem-educator-queue .educator-request-toggle:hover,
+.stem-educator-queue .educator-request-toggle[aria-expanded="true"] {
+    background: var(--stem-paper);
+}
+
+.stem-educator-queue .userdata {
+    display: grid;
+    gap: .55rem;
+    padding: .875rem;
+    border-top: 1px solid var(--stem-border);
+}
+
+.stem-educator-queue .educator-review-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.stem-educator-queue .educator-review-actions button {
+    min-block-size: 2.5rem;
+    padding: .35rem .65rem;
+    border: 1px solid var(--stem-action);
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+    color: var(--stem-action);
+    font: inherit;
+}
+
+.stem-educator-queue .educator-review-actions button:hover {
+    background: var(--stem-paper);
+}
+
+.stem-educator-queue .educator-review-actions > button:first-child {
+    background: var(--stem-action);
+    color: var(--stem-surface);
+}
+
+.stem-educator-queue .educator-review-delivery {
+    color: var(--stem-quiet);
+}
+
+body.stem-guide {
+    box-sizing: border-box;
+    max-inline-size: 62rem;
+    margin: 0 auto;
+    padding: clamp(.875rem, 4vw, 2rem);
+    overflow-wrap: anywhere;
+}
+
+.stem-guide :where(img) {
+    max-inline-size: 100%;
+    height: auto;
+}
+
+.stem-guide pre {
+    max-inline-size: 100%;
+    overflow-x: auto;
+}
