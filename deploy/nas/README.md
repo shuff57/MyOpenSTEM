@@ -20,4 +20,4 @@ Create a dedicated confidential client in the LeftHandDev Rauthy admin console. 
 
 Apply the database migration, then set `IMATHAS_LHD_CLIENT_ID` and `IMATHAS_LHD_CLIENT_SECRET` in the private Compose environment file and recreate the app container. The sign-in option appears when both values are configured.
 
-The first LeftHandDev sign-in asks for the password and any configured two-factor code of an existing MyOpenSTEM account. The connection uses the LeftHandDev account identifier. Users can disconnect it from Change User Info.
+On their first LeftHandDev sign-in, new students enter the name their teacher will see in the gradebook. MyOpenSTEM creates the student record and uses LeftHandDev for future sign-ins. Existing users can connect their MyOpenSTEM account by entering their current password and any configured two-factor code. The connection uses the LeftHandDev account identifier. Accounts with a local password can disconnect the link from Change User Info.

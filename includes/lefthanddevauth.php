@@ -8,6 +8,13 @@ class LeftHandDevAuth {
         return !empty($config['LEFTHANDDEV']['client_id']) && !empty($config['LEFTHANDDEV']['client_secret']);
     }
 
+    public static function studentSignupEnabled(array $config): bool {
+        global $emailconfirmation, $studentTOS;
+        return self::enabled($config) && !empty($config['LEFTHANDDEV']['student_signup']) &&
+            empty($emailconfirmation) && !isset($studentTOS) &&
+            !isset($config['GEN']['COPPA']) && !isset($config['GEN']['TOSpage']);
+    }
+
     private static function base64url(string $bytes): string {
         return rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
     }
@@ -127,6 +134,45 @@ class LeftHandDevAuth {
             'INSERT IGNORE INTO imas_lefthanddev_logins (subject, userid) VALUES (?, ?)'
         );
         return $statement->execute([$subject, $userId]) && self::linkedUser($db, $subject) === $userId;
+    }
+
+    public static function provisionStudent(PDO $db, string $subject, string $firstName, string $lastName, string $homeLayout): int {
+        $linkedUser = self::linkedUser($db, $subject);
+        if ($linkedUser !== null) {
+            return $linkedUser;
+        }
+
+        if (!$db->beginTransaction()) {
+            throw new RuntimeException('Unable to start the LeftHandDev signup transaction');
+        }
+        try {
+            $statement = $db->prepare(
+                "INSERT INTO imas_users (SID, password, rights, FirstName, LastName, email, homelayout, jsondata)
+                 VALUES (?, '', 10, ?, ?, '', ?, '{}')"
+            );
+            $username = 'lhd-' . bin2hex(random_bytes(16));
+            if (!$statement->execute([$username, $firstName, $lastName, $homeLayout])) {
+                throw new RuntimeException('Unable to create a LeftHandDev student account');
+            }
+            $userId = (int) $db->lastInsertId();
+            if (!self::linkUser($db, $subject, $userId)) {
+                throw new RuntimeException('Unable to link the LeftHandDev student account');
+            }
+            if (!$db->commit()) {
+                throw new RuntimeException('Unable to save the LeftHandDev student account');
+            }
+            return $userId;
+        } catch (Throwable $error) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            // Another browser may have linked this identity while the signup was in progress.
+            $linkedUser = self::linkedUser($db, $subject);
+            if ($linkedUser !== null) {
+                return $linkedUser;
+            }
+            throw $error;
+        }
     }
 
     public static function userIsLinked(PDO $db, int $userId): bool {

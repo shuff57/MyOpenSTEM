@@ -11,6 +11,11 @@ if ($leftHandDevEnabled && isset($_GET['lefthanddevlink'])) {
     $pending = LeftHandDevAuth::pending('link', $_SESSION['lefthanddev_link']['token'] ?? null);
     $linkToken = $pending['token'] ?? null;
 }
+$canStartStudent = $linkToken !== null && LeftHandDevAuth::studentSignupEnabled($CFG);
+$showStudentForm = $canStartStudent && ($_GET['lefthanddevlink'] ?? '') !== 'existing';
+if ($linkToken !== null) {
+    header('Cache-Control: no-store');
+}
 $placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-login.css?v=121226b\">\n";
 $placeinhead .= "<script src=\"$imasroot/javascript/jstz_min.js?v=102226\"></script>";
 if ($linkToken === null && !empty($CFG['allow_passkeys'])) {
@@ -35,6 +40,9 @@ $loginError = '';
 if (($_SESSION['lefthanddev_message'] ?? '') === 'error' || (isset($_GET['lefthanddevlink']) && $linkToken === null)) {
     $loginError = _('Your LeftHandDev sign-in could not be completed. Please try again.');
     unset($_SESSION['lefthanddev_message']);
+}
+if ($showStudentForm && !empty($lefthanddevSignupError)) {
+    $loginError = $lefthanddevSignupError;
 }
 if ($haslogin) {
     if ($badsession) {
@@ -62,8 +70,10 @@ require 'header.php';
         </div>
 
         <section id="loginbox" class="stem-login-panel" aria-labelledby="stem-sign-in">
-            <h1 id="stem-sign-in"><?= $linkToken !== null ? _('Connect LeftHandDev') : _('Sign in') ?></h1>
-            <?php if ($linkToken !== null) { ?>
+            <h1 id="stem-sign-in"><?= $showStudentForm ? _('Continue with LeftHandDev') : ($linkToken !== null ? _('Connect LeftHandDev') : _('Sign in')) ?></h1>
+            <?php if ($showStudentForm) { ?>
+                <p><?= _('Enter the name your teacher will see in the gradebook.') ?></p>
+            <?php } else if ($linkToken !== null) { ?>
                 <p><?= _('Sign in to the MyOpenSTEM account you want to connect.') ?></p>
             <?php } ?>
             <?php if ($loginError !== '') { ?>
@@ -71,6 +81,25 @@ require 'header.php';
             <?php } ?>
             <noscript><p class="stem-login-error"><?= _('Enable JavaScript in your browser to use this platform.') ?></p></noscript>
 
+            <?php if ($showStudentForm) { ?>
+                <form method="post" action="<?= $imasroot ?>/index.php?lefthanddevlink=1">
+                    <div class="stem-login-field">
+                        <label for="firstname"><?= _('First name') ?></label>
+                        <input type="text" id="firstname" name="firstname" autocomplete="given-name" maxlength="50" required
+                            value="<?= Sanitize::encodeStringForDisplay(Sanitize::onlyString($_POST['firstname'] ?? '')) ?>">
+                    </div>
+                    <div class="stem-login-field">
+                        <label for="lastname"><?= _('Last name') ?></label>
+                        <input type="text" id="lastname" name="lastname" autocomplete="family-name" maxlength="50" required
+                            value="<?= Sanitize::encodeStringForDisplay(Sanitize::onlyString($_POST['lastname'] ?? '')) ?>">
+                    </div>
+                    <input type="hidden" name="lefthanddevStudentToken" value="<?= Sanitize::encodeStringForDisplay($linkToken) ?>">
+                    <input type="hidden" id="tzoffset" name="tzoffset" value="0">
+                    <input type="hidden" id="tzname" name="tzname" value="">
+                    <button class="stem-login-submit" type="submit"><?= _('Continue as a student') ?></button>
+                </form>
+                <a class="stem-login-alt" href="<?= $imasroot ?>/index.php?lefthanddevlink=existing"><?= _('I already have a MyOpenSTEM account') ?></a>
+            <?php } else { ?>
             <form method="post" action="<?= $loginFormAction ?>">
                 <div class="stem-login-field">
                     <label for="username"><?= Sanitize::encodeStringForDisplay($loginprompt) ?></label>
@@ -113,18 +142,25 @@ require 'header.php';
                 <input type="hidden" id="tzname" name="tzname" value="">
                 <input type="hidden" id="challenge" name="challenge" value="<?= Sanitize::encodeStringForDisplay($challenge) ?>">
             </form>
-            <?php if ($linkToken !== null) { ?>
-                <p><a href="<?= $imasroot ?>/index.php"><?= _('Cancel connection') ?></a></p>
-            <?php } ?>
 
             <div class="stem-login-recovery">
                 <a href="<?= $imasroot ?>/forms.php?action=resetpw"><?= _('Forgot password?') ?></a>
                 <a href="<?= $imasroot ?>/forms.php?action=lookupusername"><?= _('Forgot username?') ?></a>
             </div>
+            <?php } ?>
+            <?php if ($linkToken !== null) { ?>
+                <div class="stem-login-recovery">
+                    <?php if ($canStartStudent && !$showStudentForm) { ?>
+                        <a href="<?= $imasroot ?>/index.php?lefthanddevlink=1"><?= _('Continue as a new student') ?></a>
+                    <?php } ?>
+                    <a href="<?= $imasroot ?>/index.php"><?= _('Cancel') ?></a>
+                </div>
+            <?php } else { ?>
             <div class="stem-login-accounts">
                 <a href="<?= $imasroot ?>/forms.php?action=newuser"><?= _('Create a student account') ?></a>
                 <a href="<?= $imasroot ?>/newinstructor.php"><?= _('Request an instructor account') ?></a>
             </div>
+            <?php } ?>
         </section>
     </div>
 

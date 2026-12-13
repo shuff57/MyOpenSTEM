@@ -497,7 +497,11 @@ switch($_GET['action']) {
 		if (!empty($CFG['LEFTHANDDEV']) && LeftHandDevAuth::enabled($CFG)) {
 			echo '<span class="form">' . _('LeftHandDev sign-in') . '</span><span class="formright">';
 			if (LeftHandDevAuth::userIsLinked($DBH, (int) $userid)) {
-				echo '<label><input type="checkbox" name="disconnectlefthanddev" id="disconnectlefthanddev"> ' . _('Disconnect LeftHandDev when I save') . '</label>';
+				if ($line['password'] === '') {
+					echo _('This account signs in with LeftHandDev.');
+				} else {
+					echo '<label><input type="checkbox" name="disconnectlefthanddev" id="disconnectlefthanddev"> ' . _('Disconnect LeftHandDev when I save') . '</label>';
+				}
 			} else {
 				echo _('To connect an account, sign out and choose Sign in with LeftHandDev.');
 			}

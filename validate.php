@@ -72,8 +72,35 @@ if (!empty($_SESSION['userid'])) { // logged in
 
 $hasusername = isset($userid);
 $lefthanddevLogin = false;
+$lefthanddevSignupError = '';
 if (!empty($CFG['LEFTHANDDEV'])) {
     require_once __DIR__ . '/includes/lefthanddevauth.php';
+    if (!$hasusername && isset($_POST['lefthanddevStudentToken'])) {
+        $pendingSignup = LeftHandDevAuth::pending('link', $_POST['lefthanddevStudentToken']);
+        if (!LeftHandDevAuth::studentSignupEnabled($CFG) || $pendingSignup === null) {
+            $_SESSION['lefthanddev_message'] = 'error';
+            header('Location: ' . $GLOBALS['basesiteurl'] . '/index.php', true, 303);
+            exit;
+        }
+        $firstName = trim(Sanitize::stripHtmlTags(Sanitize::onlyString($_POST['firstname'] ?? '')));
+        $lastName = trim(Sanitize::stripHtmlTags(Sanitize::onlyString($_POST['lastname'] ?? '')));
+        if ($firstName === '' || $lastName === '' || mb_strlen($firstName) > 50 || mb_strlen($lastName) > 50) {
+            $lefthanddevSignupError = _('Enter a first and last name, up to 50 characters each.');
+        } else {
+            try {
+                $newUserId = LeftHandDevAuth::provisionStudent(
+                    $DBH, $pendingSignup['subject'], $firstName, $lastName, $CFG['GEN']['homelayout'] ?? '|0,1,2||0,1'
+                );
+                $_POST = [
+                    'lefthanddevLoginToken' => LeftHandDevAuth::issuePending('login', $pendingSignup['subject'], $newUserId),
+                    'tzoffset' => Sanitize::onlyString($_POST['tzoffset'] ?? '0'),
+                    'tzname' => Sanitize::onlyString($_POST['tzname'] ?? ''),
+                ];
+            } catch (RuntimeException $error) {
+                $lefthanddevSignupError = _('MyOpenSTEM could not start your student account. Please try again.');
+            }
+        }
+    }
     $lefthanddevLogin = LeftHandDevAuth::enabled($CFG) && isset($_POST['lefthanddevLoginToken']);
 }
 $haslogin = (isset($_POST['password']) && isset($_POST['username']))
