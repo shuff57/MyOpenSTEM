@@ -204,10 +204,10 @@ p.imp {
 	background: #fcc;
 }
 </style>
-<title>IMathAS Install</title>
+<title>MyOpenSTEM Install</title>
 </head>
 <body>
-<h1>IMathAS Install</h1>
+<h1>MyOpenSTEM Install</h1>
 <?php
 if (PHP_VERSION_ID < 70400) {
 	echo '<p><b>Warning</b>:  PHP 7.4 or higher is needed for full functionality.</p>';
@@ -225,7 +225,7 @@ if (!function_exists('curl_init')) {
 	echo '<p><b>Warning</b>:  It appears your PHP does not have the curl extension installed, which is needed for some functionality.</p>';
 }
 ?>
-<p>This page will help you configure IMathAS.  The database settings <b>must</b> be
+<p>This page will help you configure MyOpenSTEM.  The database settings <b>must</b> be
 changed.  The rest of the settings autopopulate to reasonable defaults but can be
 changed to allow for customization.</p>
 <form method="post" action="install.php?submit=true">
@@ -257,13 +257,13 @@ Database password.  The password for the database user above.<br/>
 <h2>Customization</h2>
 <p>
 The name of this installation.  This allows you to custom-brand the site<br/>
-<input type="text" name="installname" value="IMathAS" />
+<input type="text" name="installname" value="MyOpenSTEM" />
 </p>
 
 <p>
 A small logo or name to display on the upper right of course pages.  Can use &lt;img src="/path/to/img.gif"/&gt;
 for an image, or just put in some text or your installation name.  Image should be 120x80px if used.<br/>
-<input type="text" name="smallheaderlogo" value="IMathAS" />
+<input type="text" name="smallheaderlogo" value="MyOpenSTEM" />
 </p>
 
 <p>

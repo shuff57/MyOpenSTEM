@@ -65,6 +65,7 @@ $placeinhead = '
    }
    #homefullwidth { clear: both;}
   </style>';
+$placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=121226\">\n";
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
 if ($showpostsgadget) {
 	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/forumthreadcache.js?v=090226\"></script>\n";
@@ -359,6 +360,7 @@ if (!empty($CFG['logquestionerrors']) && $myrights >= 20) {
 }
 /*** done pulling stuff.  Time to display something ***/
 require_once "header.php";
+echo '<div class="stem-home"><div class="stem-home-top">';
 $msgtotal = array_sum($newmsgcnt);
 if (!isset($CFG['GEN']['homelinkbox'])) {
 	echo '<div class="floatright" id="homelinkbox" role="navigation" aria-label="'._('Site tools').'">';
@@ -401,8 +403,7 @@ if (isset($CFG['GEN']['hometitle'])) {
 	echo _('Welcome to'), " $installname, ";
     printf('<span class="pii-full-name">%s</span>', Sanitize::encodeStringForDisplay($userfullname));
 }
-echo '</h1>';
-echo '</div>';
+echo '</h1></div></div>';
 if (isset($_SESSION['emulateuseroriginaluser'])) {
 	echo '<form method="post" action="util/utils.php"><p>Currenting emulating this user. ';
 	echo '<button type="submit" class="linkbutton" name="unemulateuser" value="1">Stop emulating user</button></p></form>';
@@ -488,6 +489,7 @@ for ($i=0; $i<3; $i++) {
 	}
 }
 
+echo '</div>';
 require_once 'footer.php';
 
 function printCourses($data,$title,$type=null,$hashiddencourses=false) {

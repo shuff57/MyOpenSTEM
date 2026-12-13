@@ -1,6 +1,6 @@
 <?php
 
-$installname = 'IMathAS Pilot';
+$installname = 'MyOpenSTEM';
 $imasroot = '';
 $GLOBALS['basesiteurl'] = rtrim(getenv('IMATHAS_URL'), '/');
 $loginprompt = 'Username';

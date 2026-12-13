@@ -1,6 +1,8 @@
-# IMathAS
+# MyOpenSTEM
 
-The most recent version of the code is available on  [GitHub](https://github.com/drlippman/imathas)
+MyOpenSTEM is a self-hosted fork of [IMathAS](https://github.com/drlippman/IMathAS) for teaching mathematics and science. It adds quick question templates, shared science figures, multipart scoring, and gradable graph axes.
+
+See the [NAS setup guide](deploy/nas/README.md) for the PHP 8.4 and MySQL 8.4 Compose stack.
 
 ## What is IMathAS
 

@@ -1,4 +1,4 @@
-# IMathAS NAS pilot
+# MyOpenSTEM on a NAS
 
 The Compose stack runs PHP/Apache and MySQL, with named volumes for the database and application files. The web port binds to loopback by default. Set `IMATHAS_BIND` to the NAS's Tailscale address for private remote access.
 

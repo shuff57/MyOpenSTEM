@@ -1,0 +1,147 @@
+body:has(.stem-home) {
+    background: #f3f6fa;
+}
+
+.stem-home {
+    --stem-ink: #17273a;
+    --stem-blue: #1d4ed8;
+    --stem-border: #cbd5e1;
+    display: flow-root;
+    max-width: 78rem;
+    margin-inline: auto;
+    padding: clamp(.5rem, 3vw, 2rem);
+    color: var(--stem-ink);
+    font: 1rem/1.5 system-ui, sans-serif;
+}
+
+.stem-home-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+    grid-template-areas: "title tools";
+    align-items: start;
+    gap: .75rem 1.5rem;
+    margin-block-end: 1.5rem;
+    padding: 1.125rem clamp(.875rem, 3vw, 1.5rem);
+    border: 1px solid var(--stem-border);
+    border-radius: 12px;
+    background: #fff;
+}
+
+.stem-home #headerhome {
+    grid-area: title;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+}
+
+.stem-home #headerhome h1 {
+    margin: 0;
+    font-size: clamp(1.4rem, 3.4vw, 2rem);
+    line-height: 1.2;
+    letter-spacing: -.035em;
+    overflow-wrap: anywhere;
+}
+
+.stem-home #homelinkbox {
+    grid-area: tools;
+    float: none;
+    margin: 0;
+    padding: 0;
+    font-size: .875rem;
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+}
+
+.stem-home .block {
+    margin: 0;
+    padding: .9rem 1rem;
+    border: 1px solid var(--stem-border);
+    border-radius: 12px 12px 0 0;
+    background: #eaf0fa;
+    color: var(--stem-ink);
+}
+
+.stem-home .block h2 {
+    margin: 0;
+    font-size: 1.0625rem;
+}
+
+.stem-home .blockitems {
+    margin: 0 0 1rem;
+    padding: .75rem 1rem;
+    border: 1px solid var(--stem-border);
+    border-top: 0;
+    border-radius: 0 0 12px 12px;
+    background: #fff;
+    overflow-wrap: anywhere;
+}
+
+.stem-home .courselist > li {
+    min-block-size: 2.5rem;
+    padding-block: .45rem;
+    border-color: #e2e8f0;
+}
+
+.stem-home .courselist > li > a {
+    font-weight: 620;
+}
+
+.stem-home a:not(.abutton, .noticetext),
+.stem-home #homelinkbox a:not(.noticetext) {
+    color: #1745ad;
+}
+
+.stem-home a.abutton {
+    display: inline-flex;
+    min-block-size: 2.75rem;
+    align-items: center;
+    margin-block: .25rem;
+    padding-inline: .875rem;
+    border-color: #b7c7e2;
+    border-radius: 8px;
+    background: #edf3fd;
+    color: #193e9c;
+    font-weight: 620;
+}
+
+.stem-home a.abutton:hover {
+    background: #dbeafe;
+}
+
+.stem-home .courselist > li > a:hover,
+.stem-home #homelinkbox a:hover {
+    text-decoration: underline;
+    text-underline-offset: .16em;
+}
+
+.stem-home :focus-visible {
+    outline: 3px solid var(--stem-blue);
+    outline-offset: 2px;
+}
+
+.stem-home .courselist .coursedd {
+    top: .125rem;
+}
+
+.stem-home .coursedd .dropdown-toggle {
+    display: inline-grid;
+    min-inline-size: 2.75rem;
+    min-block-size: 2.75rem;
+    place-items: center;
+}
+
+.stem-home .courselist > li[data-cid] > a {
+    margin-inline-end: 2.875rem;
+}
+
+@media (max-width: 805px) {
+    .stem-home-top {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "title" "tools";
+    }
+
+    .stem-home :is(#leftcolumn, #rightcolumn) {
+        min-width: 0;
+    }
+}

@@ -1,0 +1,215 @@
+body:has(.stem-login) {
+    background: #f3f6fa;
+    margin: 0;
+}
+
+.stem-login {
+    --stem-ink: #17273a;
+    --stem-blue: #1d4ed8;
+    --stem-border: #cbd5e1;
+    box-sizing: border-box;
+    max-width: 72rem;
+    margin-inline: auto;
+    padding: clamp(1rem, 4vw, 3rem);
+    color: var(--stem-ink);
+    font: 1rem/1.5 system-ui, sans-serif;
+}
+
+.stem-login *,
+.stem-login *::before,
+.stem-login *::after {
+    box-sizing: border-box;
+}
+
+.stem-login-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    margin-block-start: clamp(0rem, 3vh, 2.5rem);
+    overflow: hidden;
+    border: 1px solid var(--stem-border);
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 12px 38px rgb(23 39 58 / 8%);
+}
+
+.stem-login-brand {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: start;
+    gap: 2.5rem;
+    min-width: 0;
+    padding: clamp(1.5rem, 5vw, 3.5rem);
+    color: #fff;
+    background:
+        linear-gradient(135deg, rgb(30 65 135 / 42%), transparent 65%),
+        repeating-linear-gradient(90deg, transparent 0 31px, rgb(219 234 254 / 7%) 31px 32px),
+        repeating-linear-gradient(0deg, transparent 0 31px, rgb(219 234 254 / 7%) 31px 32px),
+        #17273a;
+}
+
+.stem-login-name {
+    font-size: clamp(1.25rem, 2.4vw, 1.7rem);
+    font-weight: 760;
+    letter-spacing: -.035em;
+    overflow-wrap: anywhere;
+}
+
+.stem-login-heading {
+    max-width: 12ch;
+    padding: 0;
+    font-size: clamp(2.125rem, 5vw, 4rem);
+    font-weight: 720;
+    letter-spacing: -.055em;
+    line-height: 1.06;
+    text-wrap: balance;
+}
+
+.stem-login-panel {
+    min-width: 0;
+    padding: clamp(1.25rem, 4.5vw, 3.25rem);
+}
+
+.stem-login-panel h1 {
+    margin: 0 0 1.5rem;
+    font-size: clamp(1.65rem, 4vw, 2.25rem);
+    letter-spacing: -.04em;
+    line-height: 1.15;
+}
+
+.stem-login-field {
+    display: grid;
+    gap: .4rem;
+    margin-block-end: 1rem;
+}
+
+.stem-login-field label {
+    font-size: .9375rem;
+    font-weight: 650;
+}
+
+.stem-login-field input {
+    inline-size: 100%;
+    min-block-size: 2.875rem;
+    margin: 0;
+    padding: .65rem .75rem;
+    border: 1px solid #8795a8;
+    border-radius: 8px;
+    background: #fff;
+    color: var(--stem-ink);
+    font: inherit;
+}
+
+.stem-login button.stem-login-submit,
+.stem-login .stem-login-alt {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 100%;
+    min-block-size: 2.875rem;
+    margin: .25rem 0 0;
+    padding: .65rem 1rem;
+    border: 1px solid var(--stem-blue);
+    border-radius: 8px;
+    background: var(--stem-blue);
+    color: #fff;
+    font: inherit;
+    font-weight: 680;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.stem-login button.stem-login-submit:hover {
+    background: #173ca6;
+}
+
+.stem-login .stem-login-alt {
+    margin-block-start: .75rem;
+    border-color: var(--stem-border);
+    background: #fff;
+    color: #193e9c;
+}
+
+.stem-login .stem-login-alt:hover {
+    background: #eff6ff;
+}
+
+.stem-login :focus-visible {
+    outline: 3px solid var(--stem-blue);
+    outline-offset: 3px;
+}
+
+.stem-login-brand :focus-visible {
+    outline-color: #bfdbfe;
+}
+
+.stem-login-error {
+    margin: 0 0 1rem;
+    padding: .75rem;
+    border: 1px solid #fca5a5;
+    border-radius: 8px;
+    background: #fef2f2;
+    color: #991b1b;
+}
+
+.stem-login-resources,
+.stem-login-recovery,
+.stem-login-accounts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .125rem 1rem;
+    font-size: .9375rem;
+}
+
+.stem-login-recovery {
+    margin-block-start: .5rem;
+}
+
+.stem-login-accounts {
+    flex-direction: column;
+    align-items: start;
+    margin-block-start: .75rem;
+    padding-block-start: .75rem;
+    border-top: 1px solid var(--stem-border);
+}
+
+.stem-login :is(.stem-login-resources, .stem-login-recovery, .stem-login-accounts) a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    text-underline-offset: .19em;
+}
+
+.stem-login a {
+    color: #1745ad;
+}
+
+.stem-login-brand a {
+    color: #dbeafe;
+}
+
+.stem-login a:hover {
+    text-decoration: underline;
+}
+
+.stem-login-credit {
+    margin-block-start: 1rem;
+    color: #475569;
+    font-size: .8125rem;
+    text-align: center;
+}
+
+@media (max-width: 700px) {
+    .stem-login-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .stem-login-brand {
+        gap: .65rem;
+    }
+
+    .stem-login-heading {
+        max-width: 20ch;
+    }
+}

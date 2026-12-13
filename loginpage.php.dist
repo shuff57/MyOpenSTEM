@@ -1,132 +1,119 @@
 <?php
-if (!isset($imasroot)) { //don't allow direct access to loginpage.php
-	header("Location: index.php");
-	exit;
+if (!isset($imasroot)) {
+    header('Location: index.php');
+    exit;
 }
-//any extra CSS, javascript, etc needed for login page
-	$placeinhead = "<link rel=\"stylesheet\" href=\"$imasroot/infopages.css\" type=\"text/css\" />\n";
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$imasroot/javascript/jstz_min.js?v=102226\" ></script>";
-	if (!empty($CFG['allow_passkeys'])) {
-		$placeinhead .= "<script type=\"text/javascript\" src=\"$imasroot/javascript/passkey-login.js?v=121126\" ></script>";
-	}
-	if (!empty($CFG['allow_google_login'])) {
-		require_once __DIR__ . '/includes/googleoauth.php';
-	}
-	$nologo = true;
-	require("header.php");
-	if (!empty($_SERVER['QUERY_STRING'])) {
-		 $querys = '?'.Sanitize::fullQueryString($_SERVER['QUERY_STRING']);
-	 } else {
-		 $querys = '';
-	 }
-	 $loginReturnUrl = $GLOBALS['basesiteurl'] . substr($_SERVER['SCRIPT_NAME'],strlen($imasroot)) . $querys;
-	 $loginFormAction = Sanitize::encodeStringForDisplay($loginReturnUrl);
-	 if (!empty($_SESSION['challenge'])) {
-		 $challenge = $_SESSION['challenge'];
-	 } else {
-		 //use of microtime guarantees no challenge used twice
-		 $challenge = base64_encode(microtime() . rand(0,9999));
-		 $_SESSION['challenge'] = $challenge;
-	 }
-	 $pagetitle = "About Us";
-	 include("infoheader.php");
-	 
-?>
-	
 
-
-<div id="loginbox">
-<form method="post" action="<?php echo $loginFormAction;?>">
-<?php
-	if ($haslogin) {
-		if ($badsession) {
-			if (isset($_COOKIE[session_name()])) {
-				echo 'Problems with session storage';
-			}  else {
-				echo '<p>Unable to establish a session.  Check that your browser is set to allow session cookies</p>';
-			}
-		} else if (isset($line['password']) && substr($line['password'],0,8)=='cleared_') {
-			echo '<p>Your password has expired since your account has been unused. Use the Reset Password link below to reset your password.</p>';
-		} else {
-			echo "<p>Login Error.  Try Again</p>\n";
-		}
-	}
-?>
-<b>Login</b>
-
-<div><noscript>JavaScript is not enabled.  JavaScript is required for <?php echo $installname; ?>.  Please enable JavaScript and reload this page</noscript></div>
-
-<table role="presentation">
-<tr><td><label for="username"><?php echo $loginprompt;?></label>:</td><td><input type="text" size="15" id="username" name="username" /></td></tr>
-<tr><td><label for="password">Password</label>:</td><td><input type="password" size="15" id="password" name="password" /></td></tr>
-</table>
-<div class=textright><input type="submit" value="Login"></div>
-
-<?php
+$pagetitle = _('Sign in');
+$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-login.css?v=121226\">\n";
+$placeinhead .= "<script src=\"$imasroot/javascript/jstz_min.js?v=102226\"></script>";
 if (!empty($CFG['allow_passkeys'])) {
-?>
-<div id="passkeyentry" style="display:none">
-<div class="separator"><span>or</span></div>
-<p id="passkeyerror" class="noticetext" style="display:none"></p>
-<div class=textright><button type=button onclick="loginWithPasskey()">Login with Passkey</button></div>
-<input type="hidden" id="passkeyCredentialId" name="passkeyCredentialId" value="">
-<input type="hidden" id="passkeyClientDataJSON" name="passkeyClientDataJSON" value="">
-<input type="hidden" id="passkeySignature" name="passkeySignature" value="">
-<input type="hidden" id="passkeyAuthenticatorData" name="passkeyAuthenticatorData" value="">
-</div>
-<?php
+    $placeinhead .= "<script src=\"$imasroot/javascript/passkey-login.js?v=121126\"></script>";
 }
 if (!empty($CFG['allow_google_login'])) {
-	$googleMgr = new GoogleOAuthManager($CFG['GOOGLE']['client_id'] ?? '', $CFG['GOOGLE']['client_secret'] ?? '', $GLOBALS['basesiteurl'] . '/googlecallback.php');
-	$googleAuthUrl = $googleMgr->getAuthorizationUrl($loginReturnUrl);
-?>
-<div class="separator"><span>or</span></div>
-<div class=textright><button type=button onclick="location.href='<?php echo Sanitize::encodeStringForDisplay($googleAuthUrl); ?>'"><?php echo _('Sign in with Google'); ?></button></div>
-<?php
+    require_once __DIR__ . '/includes/googleoauth.php';
 }
+$hideAllHeaderNav = true;
+$nologo = true;
+
+$querys = !empty($_SERVER['QUERY_STRING']) ? '?' . Sanitize::fullQueryString($_SERVER['QUERY_STRING']) : '';
+$loginReturnUrl = $GLOBALS['basesiteurl'] . substr($_SERVER['SCRIPT_NAME'], strlen($imasroot)) . $querys;
+$loginFormAction = Sanitize::encodeStringForDisplay($loginReturnUrl);
+if (empty($_SESSION['challenge'])) {
+    // Use a distinct challenge when a new session reaches the form.
+    $_SESSION['challenge'] = base64_encode(microtime() . rand(0, 9999));
+}
+$challenge = $_SESSION['challenge'];
+
+$loginError = '';
+if ($haslogin) {
+    if ($badsession) {
+        $loginError = isset($_COOKIE[session_name()]) ? _('Problems with session storage') :
+            _('Unable to establish a session. Check that your browser is set to allow session cookies.');
+    } else if (isset($line['password']) && substr($line['password'], 0, 8) === 'cleared_') {
+        $loginError = _('Your password has expired. Use the password reset link below to choose a new one.');
+    } else {
+        $loginError = _('Sign-in failed. Check your username and password and try again.');
+    }
+}
+
+require 'header.php';
 ?>
+<div class="stem-login">
+    <div class="stem-login-layout">
+        <div class="stem-login-brand">
+            <div class="stem-login-name"><?= Sanitize::encodeStringForDisplay($installname) ?></div>
+            <p class="stem-login-heading"><?= _('Math and science assignments') ?></p>
+            <nav class="stem-login-resources" aria-label="<?= _('Help and resources') ?>">
+                <a href="<?= $imasroot ?>/info/enteringanswers.php"><?= _('Answer entry help') ?></a>
+                <a href="<?= $imasroot ?>/docs/docs.php"><?= _('Instructor documentation') ?></a>
+                <a href="<?= $imasroot ?>/diag/index.php"><?= _('Diagnostics') ?></a>
+            </nav>
+        </div>
 
-<div class="textright"><a href="<?php echo $imasroot; ?>/forms.php?action=newuser">Register as a new student</a></div>
-<div class="textright"><a href="<?php echo $imasroot; ?>/forms.php?action=resetpw">Forgot Password</a><br/>
-<a href="<?php echo $imasroot; ?>/forms.php?action=lookupusername">Forgot Username</a></div>
+        <section id="loginbox" class="stem-login-panel" aria-labelledby="stem-sign-in">
+            <h1 id="stem-sign-in"><?= _('Sign in') ?></h1>
+            <?php if ($loginError !== '') { ?>
+                <p class="stem-login-error" role="alert"><?= Sanitize::encodeStringForDisplay($loginError) ?></p>
+            <?php } ?>
+            <noscript><p class="stem-login-error"><?= _('Enable JavaScript in your browser to use this platform.') ?></p></noscript>
 
-<input type="hidden" id="tzoffset" name="tzoffset" value=""> 
-<input type="hidden" id="tzname" name="tzname" value=""> 
-<input type="hidden" id="challenge" name="challenge" value="<?php echo $challenge; ?>" />
-<script type="text/javascript">     
-$(function() {
-        var thedate = new Date();  
-        document.getElementById("tzoffset").value = thedate.getTimezoneOffset();
-        var tz = jstz.determine(); 
-        document.getElementById("tzname").value = tz.name();
-        $("#username").focus();
-});
-</script>  
+            <form method="post" action="<?= $loginFormAction ?>">
+                <div class="stem-login-field">
+                    <label for="username"><?= Sanitize::encodeStringForDisplay($loginprompt) ?></label>
+                    <input type="text" id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+                </div>
+                <div class="stem-login-field">
+                    <label for="password"><?= _('Password') ?></label>
+                    <input type="password" id="password" name="password" autocomplete="current-password" required>
+                </div>
+                <button class="stem-login-submit" type="submit"><?= _('Sign in') ?></button>
 
-</form>
+                <?php if (!empty($CFG['allow_passkeys'])) { ?>
+                    <div id="passkeyentry" style="display:none">
+                        <p id="passkeyerror" class="stem-login-error" role="alert" style="display:none"></p>
+                        <button class="stem-login-alt" type="button" onclick="loginWithPasskey()"><?= _('Sign in with passkey') ?></button>
+                        <input type="hidden" id="passkeyCredentialId" name="passkeyCredentialId" value="">
+                        <input type="hidden" id="passkeyClientDataJSON" name="passkeyClientDataJSON" value="">
+                        <input type="hidden" id="passkeyAuthenticatorData" name="passkeyAuthenticatorData" value="">
+                        <input type="hidden" id="passkeySignature" name="passkeySignature" value="">
+                    </div>
+                <?php } ?>
+                <?php
+                if (!empty($CFG['allow_google_login'])) {
+                    $googleMgr = new GoogleOAuthManager(
+                        $CFG['GOOGLE']['client_id'] ?? '',
+                        $CFG['GOOGLE']['client_secret'] ?? '',
+                        $GLOBALS['basesiteurl'] . '/googlecallback.php'
+                    );
+                    $googleAuthUrl = $googleMgr->getAuthorizationUrl($loginReturnUrl);
+                    ?>
+                    <a class="stem-login-alt" href="<?= Sanitize::encodeStringForDisplay($googleAuthUrl) ?>"><?= _('Sign in with Google') ?></a>
+                <?php } ?>
+
+                <input type="hidden" id="tzoffset" name="tzoffset" value="">
+                <input type="hidden" id="tzname" name="tzname" value="">
+                <input type="hidden" id="challenge" name="challenge" value="<?= Sanitize::encodeStringForDisplay($challenge) ?>">
+            </form>
+
+            <div class="stem-login-recovery">
+                <a href="<?= $imasroot ?>/forms.php?action=resetpw"><?= _('Forgot password?') ?></a>
+                <a href="<?= $imasroot ?>/forms.php?action=lookupusername"><?= _('Forgot username?') ?></a>
+            </div>
+            <div class="stem-login-accounts">
+                <a href="<?= $imasroot ?>/forms.php?action=newuser"><?= _('Create a student account') ?></a>
+                <a href="<?= $imasroot ?>/newinstructor.php"><?= _('Request an instructor account') ?></a>
+            </div>
+        </section>
+    </div>
+
+    <p class="stem-login-credit">
+        <?= sprintf(_('Powered by %s'), '<a href="https://www.imathas.com">IMathAS</a>') ?>
+        &copy; 2006–<?= date('Y') ?> David Lippman
+    </p>
 </div>
-<div class="text">
-<p><?php echo $installname; ?> is a web based mathematics assessment and course management platform.  </p>
- <img style="float: left; margin-right: 20px;" src="<?php echo $imasroot; ?>/img/screens.jpg" alt="Computer screens"/>
-
-<p>This system is designed for mathematics, providing delivery of homework, quizzes, tests, practice tests,
-and diagnostics with rich mathematical content.  Students can receive immediate feedback on algorithmically generated questions with
-numerical or algebraic expression answers.
-</p>
-
-<p>If you already have an account, you can log on using the box to the right.</p>
-<p>If you are a new student to the system, <a href="<?php echo $imasroot; ?>/forms.php?action=newuser">Register as a new student</a></p>
-<p>If you are an instructor, you can <a href="<?php echo $imasroot;?>/newinstructor.php">request an account</a></p>
-
-<p>Also available:
-<ul>
-<li><a href="<?php echo $imasroot;?>/info/enteringanswers.php">Help for student with entering answers</a></li>
-<li><a href="<?php echo $imasroot;?>/docs/docs.php">Instructor Documentation</a></li>
-</ul>
-
-<br class=clear>
-<p class="textright"><?php echo $installname;?> is powered by <a href="http://www.imathas.com">IMathAS</a> &copy; 2006-<?php echo date("Y");?> David Lippman</p>
-</div>
-<?php 
-	require("footer.php");
-?>
+<script>
+    document.getElementById('tzoffset').value = new Date().getTimezoneOffset();
+    document.getElementById('tzname').value = jstz.determine().name();
+</script>
+<?php require 'footer.php'; ?>
