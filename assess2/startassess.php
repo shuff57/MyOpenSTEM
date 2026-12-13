@@ -118,6 +118,15 @@ if ($claimResult === 'in_use') {
   exit;
 }
 $assess_record->loadRecord($uid);
+if ($isRealStudent && !$assess_record->hasRecord()) {
+  // Serialize a student's first attempt with draft publication for this assessment.
+  $orderLock = $DBH->prepare('SELECT itemorder FROM imas_assessments WHERE id=? AND courseid=? LOCK IN SHARE MODE');
+  $orderLock->execute([$aid, $cid]);
+  if ($orderLock->fetchColumn() !== $assess_info->getSetting('raw_itemorder')) {
+    echo '{"error": "not_ready"}';
+    exit;
+  }
+}
 if ($canViewAll) {
     $assess_record->setIncludeErrors(true); //only show errors to teachers/tutors
 }

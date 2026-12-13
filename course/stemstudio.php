@@ -1,0 +1,104 @@
+<?php
+
+$init_csrfp_scope = 'question';
+require_once '../init.php';
+require_once '../includes/stemstudio.php';
+$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
+$cid = Sanitize::onlyInt($_GET['cid'] ?? 0);
+$find = $DBH->prepare('SELECT name FROM imas_assessments WHERE id=? AND courseid=? AND ver>=2');
+$find->execute([$aid, $cid]);
+$name = $find->fetchColumn();
+if (!isset($teacherid) || !$name || !empty($_SESSION['stuview'])) {
+    http_response_code(403);
+    echoSimplePage(_('Teacher access to this assessment is required.'), _('Assessment studio'));
+    exit;
+}
+
+$pagetitle = _('Assessment studio');
+$token = $_SESSION['stem_studio_token'] ??= bin2hex(random_bytes(32));
+$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=2">';
+$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=2"></script>';
+require_once '../header.php';
+?>
+<div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
+    &gt; <a href="addquestions2.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>"><?= Sanitize::encodeStringForDisplay($name) ?></a>
+    &gt; <?= _('Assessment studio') ?></div>
+<div class="stem-studio" id="stem-studio" data-api="stemstudio-api.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>" data-token="<?= $token ?>" data-root="<?= Sanitize::encodeStringForDisplay($staticroot) ?>">
+    <h1><?= Sanitize::encodeStringForDisplay($name) ?></h1>
+    <nav aria-label="Assessment studio">
+        <button type="button" data-tab="draft">Question drafts</button>
+        <button type="button" data-tab="worksheet">Worksheet</button>
+        <button type="button" data-tab="ai">AI settings and grading</button>
+    </nav>
+    <p id="studio-message" role="status" aria-live="polite"></p>
+    <section id="studio-draft" class="studio-panel">
+        <h2>Draft questions</h2>
+        <form id="studio-generate">
+            <label>Describe the questions or assignment
+                <textarea name="brief" rows="3" maxlength="4000" placeholder="Create a 20-point practice assignment on radian graphs and waves" required></textarea>
+            </label>
+            <label>Question count <input type="number" name="count" value="3" min="1" max="10" required></label>
+            <button type="submit" <?= stemStudioModelReady() ? '' : 'disabled' ?>>Draft with AI</button>
+            <?php if (!stemStudioModelReady()) { ?><p>The site administrator can connect an AI model.</p><?php } ?>
+        </form>
+        <p>Review answers and points before adding the draft to this assessment.</p>
+        <label>Draft title <input type="text" id="studio-draft-title" maxlength="254"></label>
+        <div id="studio-draft-questions"></div>
+        <div class="studio-actions">
+            <button type="button" id="studio-add-draft">Add a question</button>
+            <button type="button" id="studio-check">Check and preview</button>
+            <button type="button" id="studio-repair" disabled>Repair flagged questions with AI</button>
+            <button type="button" id="studio-save-draft">Save draft</button>
+            <button type="button" class="studio-primary" id="studio-publish" disabled>Add checked draft to assessment</button>
+        </div>
+        <div id="studio-preview"></div>
+    </section>
+    <section id="studio-worksheet" class="studio-panel" hidden>
+        <h2>Worksheet</h2>
+        <div class="studio-actions">
+            <button type="button" id="studio-load-sheet">Load assignment questions</button>
+            <label>Open editable worksheet <input type="file" id="studio-import" accept=".json,application/json"></label>
+            <button type="button" id="studio-save-sheet">Save editable worksheet</button>
+            <button type="button" id="studio-undo" disabled>Undo layout change</button>
+            <button type="button" id="studio-download" disabled>Download editable worksheet</button>
+            <button type="button" id="studio-print" disabled>Print student sheet</button>
+            <button type="button" id="studio-key" disabled>Print answer key</button>
+            <button type="button" id="studio-docx" disabled>Download student DOCX</button>
+        </div>
+        <div class="studio-desk">
+            <aside><h3>Question shelf</h3><p>Drag a question onto the sheet or use Add.</p><div id="studio-shelf"></div></aside>
+            <div class="studio-page">
+                <label>Worksheet title <input type="text" id="studio-sheet-title" maxlength="254"></label>
+                <label>Directions <textarea id="studio-sheet-directions" rows="2" maxlength="5000"></textarea></label>
+                <ol id="studio-sheet-items"></ol>
+            </div>
+        </div>
+    </section>
+    <section id="studio-ai" class="studio-panel" hidden>
+        <h2>AI settings</h2>
+        <form id="studio-settings">
+            <label>Student hints
+                <select name="hints">
+                    <option value="off">Off</option>
+                    <option value="after-try">Homework, after the first submission</option>
+                    <option value="homework">Homework, during the attempt</option>
+                </select>
+            </label>
+            <label>Teacher guidance for hints <textarea name="hintNotes" rows="3" maxlength="4000" placeholder="Ask students to locate the minimum and maximum."></textarea></label>
+            <label class="studio-inline"><input type="checkbox" name="grading" <?= stemStudioCanGradeWithAi() ? '' : 'disabled' ?>> Suggest grades for ungraded free responses</label>
+            <?php if (!stemStudioCanGradeWithAi()) { ?><p>The site administrator can enable the model for response text.</p><?php } ?>
+            <label>Rubric, one criterion per line as Criterion | points
+                <textarea name="rubric" rows="5" maxlength="3000" placeholder="Correct reasoning | 3&#10;Clear explanation | 2"></textarea>
+            </label>
+            <p>When you request a suggestion, the response text and rubric are sent to the configured model. You choose which suggestions to apply.</p>
+            <button type="submit">Save AI settings</button>
+        </form>
+        <h2>Free-response review</h2>
+        <div class="studio-actions">
+            <button type="button" id="studio-load-grades">Load ungraded responses</button>
+            <button type="button" id="studio-apply-grades" disabled>Apply selected scores</button>
+        </div>
+        <div id="studio-grade-items"></div>
+    </section>
+</div>
+<?php require_once '../footer.php'; ?>

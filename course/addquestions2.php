@@ -560,6 +560,9 @@ if ($overwriteBody==1) {
     <div class="cp authoring-card assignment-tools">
 <?php
     echo '<a href="'.$addassess.'?id='.$aid.'&amp;cid='.$cid.'">'._('Assessment Settings').'</a>';
+    if ($aver > 1) {
+        echo '<a href="stemstudio.php?cid='.$cid.'&amp;aid='.$aid.'">'._('Assessment studio').'</a>';
+    }
     echo '<a href="categorize.php?aid='.$aid.'&amp;cid='.$cid.'&from=addq2">'._('Categorize Questions').'</a>';
     echo '<a href="';
     if (isset($CFG['GEN']['pandocserver']) || ($CFG['GEN']['pandocwasm'] ?? true) !== false) {

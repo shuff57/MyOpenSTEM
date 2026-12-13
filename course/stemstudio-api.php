@@ -1,0 +1,164 @@
+<?php
+
+$no_session_handler = 'json_error';
+$init_csrfp_scope = 'question';
+require_once '../init.php';
+require_once '../includes/stemstudio.php';
+require_once '../includes/stemstudioworksheet.php';
+require_once '../includes/stemstudiograding.php';
+
+$aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
+$cid = Sanitize::onlyInt($_GET['cid'] ?? 0);
+if (!isset($teacherid) || $aid < 1 || $cid < 1 || !empty($_SESSION['stuview'])) {
+    stemStudioJson(['error' => _('Teacher access is required.')], 403);
+    exit;
+}
+$find = $DBH->prepare('SELECT name, submitby, displaymethod, timelimit, password FROM imas_assessments WHERE id=? AND courseid=? AND ver>=2');
+$find->execute([$aid, $cid]);
+$assessment = $find->fetch(PDO::FETCH_ASSOC);
+if (!$assessment) {
+    stemStudioJson(['error' => _('Assessment not found.')], 404);
+    exit;
+}
+$token = $_SERVER['HTTP_X_STEM_STUDIO'] ?? '';
+if (empty($_SESSION['stem_studio_token']) || !hash_equals($_SESSION['stem_studio_token'], $token)) {
+    stemStudioJson(['error' => _('Reload the assessment studio and try again.')], 403);
+    exit;
+}
+$action = $_GET['action'] ?? '';
+$canGradeAxes = $assessment['submitby'] === 'by_question' && $assessment['displaymethod'] !== 'drill';
+$DBH->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
+try {
+    $settings = stemStudioSettings($DBH, $aid);
+    if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'load') {
+        stemStudioJson(['draft' => stemStudioLoad($DBH, $aid, $userid, 'draft'),
+            'worksheet' => stemStudioLoad($DBH, $aid, $userid, 'worksheet'), 'settings' => $settings]);
+        exit;
+    }
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        stemStudioJson(['error' => _('Unsupported request.')], 405);
+        exit;
+    }
+    $raw = file_get_contents('php://input', false, null, 0, 2500001);
+    $body = is_string($raw) && strlen($raw) <= 2500000 ? json_decode($raw, true, 48) : null;
+    if (!is_array($body)) {
+        throw new InvalidArgumentException(_('Invalid request body.'));
+    }
+    $revision = filter_var($body['revision'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+    if ($revision === false) {
+        throw new InvalidArgumentException(_('Invalid revision.'));
+    }
+    switch ($action) {
+        case 'generate':
+            $count = filter_var($body['count'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 10]]);
+            if ($count === false) {
+                throw new InvalidArgumentException(_('Choose between one and ten questions.'));
+            }
+            $draft = stemStudioGenerateDraft(stemStudioText($body['brief'] ?? '', 4000, true), $count);
+            $result = ['draft' => $draft, 'checks' => stemStudioCheckDraft($DBH, $draft, $canGradeAxes)];
+            break;
+        case 'check':
+        case 'saveDraft':
+        case 'repair':
+            $draft = $body['draft'] ?? [];
+            stemStudioDraftItems($draft);
+            $draft = ['title' => stemStudioText($draft['title'] ?? '', 254), 'questions' => $draft['questions']];
+            $result = ['checks' => stemStudioCheckDraft($DBH, $draft, $canGradeAxes)];
+            if ($action === 'repair') {
+                $issues = array_values(array_filter($result['checks'], fn($check) => isset($check['error'])));
+                if (!$issues) {
+                    throw new InvalidArgumentException(_('The engine found no errors to repair.'));
+                }
+                // Send only validated draft fields to the model.
+                $modelDraft = ['title' => $draft['title'], 'questions' => array_map('stemStudioDraftModelItem', $draft['questions'])];
+                $revised = stemStudioGenerateDraft(_('Repair the indicated draft questions.'), count($draft['questions']), $modelDraft, $issues);
+                foreach ($issues as $issue) {
+                    $draft['questions'][$issue['index']] = $revised['questions'][$issue['index']];
+                }
+                $result = ['draft' => $draft, 'checks' => stemStudioCheckDraft($DBH, $draft, $canGradeAxes)];
+            }
+            if ($action === 'saveDraft') {
+                $result['saved'] = stemStudioSave($DBH, $aid, $userid, 'draft', $revision, $draft);
+            }
+            break;
+        case 'publish':
+            $result = ['saved' => stemStudioPublishDraft($DBH, $cid, $aid, $userid, $revision)];
+            break;
+        case 'worksheetSource':
+            $result = ['worksheet' => stemStudioWorksheetSeed($DBH, $cid, $aid)];
+            break;
+        case 'checkWorksheet':
+        case 'saveWorksheet':
+            if (!is_array($body['worksheet'] ?? null)) {
+                throw new InvalidArgumentException(_('Invalid worksheet.'));
+            }
+            $worksheet = stemStudioValidateWorksheet($body['worksheet']);
+            $result = $action === 'saveWorksheet'
+                ? ['saved' => stemStudioSave($DBH, $aid, $userid, 'worksheet', $revision, $worksheet)]
+                : ['worksheet' => ($body['output'] ?? '') === 'docx' ? stemStudioWorksheetForDocx($worksheet) : $worksheet];
+            break;
+        case 'settings':
+            $hints = $body['hints'] ?? 'off';
+            if (!in_array($hints, ['off', 'after-try', 'homework'], true) ||
+                ($hints !== 'off' && !stemStudioAllowsHints($assessment['submitby'], $assessment['displaymethod'],
+                    (int)$assessment['timelimit'], (string)$assessment['password'] !== ''))) {
+                throw new InvalidArgumentException(_('AI hints are available on untimed, password-free homework in full, paged, or one-question-at-a-time mode.'));
+            }
+            $grading = ($body['grading'] ?? false) === true;
+            $rubric = stemStudioText($body['rubric'] ?? '', 3000);
+            if ($grading) {
+                if (!stemStudioCanGradeWithAi()) {
+                    throw new InvalidArgumentException(_('The site administrator must enable the model for response text.'));
+                }
+                stemStudioRubric($rubric);
+            }
+            $result = ['saved' => stemStudioSave($DBH, $aid, 0, 'settings', $revision,
+                ['hints' => $hints, 'grading' => $grading, 'rubric' => $rubric,
+                    'hintNotes' => stemStudioText($body['hintNotes'] ?? '', 4000)])];
+            break;
+        case 'gradeList':
+        case 'suggest':
+        case 'applyGrade':
+            if (!$settings['document']['grading'] || !stemStudioCanGradeWithAi()) {
+                throw new InvalidArgumentException(_('AI grading is off for this assessment.'));
+            }
+            $info = new AssessInfo($DBH, $aid, $cid, 'all');
+            if ($action === 'gradeList') {
+                $result = ['items' => stemStudioGradeItems($DBH, $info)];
+            } else if ($action === 'suggest') {
+                $result = ['suggestion' => stemStudioSuggest($DBH, $info, $settings, (int)($body['uid'] ?? 0),
+                    (int)($body['question'] ?? -1), (int)($body['part'] ?? -1))];
+            } else {
+                stemStudioApply($DBH, $info, $settings, stemStudioText($body['token'] ?? '', 40, true),
+                    $body['points'] ?? null, stemStudioText($body['feedback'] ?? '', 2000, true));
+                $result = ['applied' => true];
+            }
+            break;
+        default:
+            stemStudioJson(['error' => _('Unsupported request.')], 404);
+            exit;
+    }
+    stemStudioJson($result);
+} catch (StemStudioConflict $error) {
+    if ($DBH->inTransaction()) {
+        $DBH->rollBack();
+    }
+    stemStudioJson(['error' => $error->getMessage()], 409);
+} catch (InvalidArgumentException | RuntimeException $error) {
+    if ($DBH->inTransaction()) {
+        $DBH->rollBack();
+    }
+    if ($error instanceof PDOException) {
+        error_log('MyOpenSTEM studio database operation failed');
+        stemStudioJson(['error' => _('The studio could not complete the request.')], 500);
+    } else {
+        stemStudioJson(['error' => $error->getMessage()], 422);
+    }
+} catch (Throwable $error) {
+    if ($DBH->inTransaction()) {
+        $DBH->rollBack();
+    }
+    error_log('MyOpenSTEM studio request failed: ' . get_class($error));
+    stemStudioJson(['error' => _('The studio could not complete the request.')], 500);
+}

@@ -46,6 +46,13 @@
       v-if = "showHelps"
       :qn = "qn"
     />
+    <stem-hint
+      v-if="showStemHint"
+      :key="questionData.seed"
+      :qn="qn"
+      :seed="questionData.seed"
+      :parts="Object.keys(questionData.answeights || {}).length || 1"
+    />
 
     <div v-if="showWork && questionContentLoaded">
       <button
@@ -116,6 +123,7 @@ import { store, actions } from '@/basicstore';
 import ScoreResult from '@/components/question/ScoreResult.vue';
 import Icons from '@/components/widgets/Icons.vue';
 import QuestionHelps from '@/components/question/QuestionHelps.vue';
+import StemHint from '@/components/question/StemHint.vue';
 import ShowworkInput from '@/components/ShowworkInput.vue';
 import { pauseVideos } from '@/components/pauseVideos';
 
@@ -125,6 +133,7 @@ export default {
   components: {
     ScoreResult,
     QuestionHelps,
+    StemHint,
     ShowworkInput,
     Icons
   },
@@ -149,6 +158,10 @@ export default {
     },
     questionContentLoaded () {
       return (this.questionData.html !== null);
+    },
+    showStemHint () {
+      return !!window.stemStudioHint && store.inProgress && !store.inPrintView &&
+        !this.disabled && this.questionContentLoaded && this.questionData.withdrawn === 0;
     },
     hasSeqNext () {
       return (this.questionData.jsparams &&

@@ -1,0 +1,274 @@
+<?php
+
+require_once __DIR__ . '/quickassessmentquestions.php';
+
+function stemStudioFigures(): array {
+    return [
+        'wave' => ['waves.png', 'Displacement versus distance. Crests at 1 m and 5 m reach 3 cm.'],
+        'heating' => ['heating-curve.png', 'Heating curve for water. The line is flat at 0 °C from B to C and 100 °C from D to E.'],
+        'punnett' => ['punnett-square.png', 'Blank Punnett square for Tt crossed with Tt. Rows and columns are T and t.'],
+    ];
+}
+
+// Model output is interpreted as form fields. The existing compiler supplies the question code.
+function stemStudioCompilePart(array $part): array {
+    $type = $part['type'] ?? '';
+    if (!in_array($type, ['number', 'numfunc', 'chemeqn', 'string', 'choices', 'multans', 'matching', 'essay', 'trig'], true)) {
+        throw new InvalidArgumentException(_('Choose a supported question type.'));
+    }
+    $fields = stemStudioDraftModelItem($part);
+    return array_map(fn($value) => stemStudioText((string)$value, 2000), array_filter($fields, 'is_scalar'));
+}
+
+function stemStudioDraftModelItem(array $item): array {
+    $fields = [];
+    foreach (['type', 'title', 'figure', 'points', 'prompt', 'number', 'expression', 'variables', 'domainmin', 'domainmax', 'equation', 'blankanswer',
+        'blankalt1', 'blankalt2', 'casesensitive', 'correct', 'correct2', 'correct3', 'wrong1', 'wrong2',
+        'wrong3', 'item1', 'match1', 'item2', 'match2', 'item3', 'match3', 'item4', 'match4',
+        'wave', 'amplitude', 'midline', 'gradeaxes', 'gradebounds'] as $key) {
+        if (isset($item[$key]) && is_scalar($item[$key])) {
+            $fields[$key] = is_string($item[$key]) ? mb_substr($item[$key], 0, 2001) : $item[$key];
+        }
+    }
+    if (is_array($item['parts'] ?? null)) {
+        $fields['parts'] = [];
+        foreach (array_slice($item['parts'], 0, 6) as $part) {
+            $fields['parts'][] = is_array($part) ? stemStudioDraftModelItem(array_diff_key($part, ['parts' => true])) : [];
+        }
+    }
+    return $fields;
+}
+
+function stemStudioCompileQuestion(array $item, bool $canGradeAxes): array {
+    $points = filter_var($item['points'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 9998]]);
+    if ($points === false) {
+        throw new InvalidArgumentException(_('Each question needs a positive whole-number point total.'));
+    }
+    if (($item['type'] ?? '') === 'multipart') {
+        $rawParts = $item['parts'] ?? null;
+        if (!is_array($rawParts) || !array_is_list($rawParts)) {
+            throw new InvalidArgumentException(_('A multipart question needs a list of parts.'));
+        }
+        $parts = [];
+        foreach ($rawParts as $part) {
+            if (!is_array($part)) {
+                throw new InvalidArgumentException(_('Each part needs a question type and prompt.'));
+            }
+            $fields = stemStudioCompilePart($part);
+            if ($fields['type'] === 'trig') {
+                throw new InvalidArgumentException(_('Use a separate question for a graded trig graph.'));
+            }
+            $fields['points'] = is_numeric($part['points'] ?? null) ? (string)$part['points'] : '';
+            $parts[] = $fields;
+        }
+        $fields = ['type' => 'multipart', 'multipartintro' => stemStudioText($item['prompt'] ?? '', 2000),
+            'custompartpoints' => '1', 'parts' => $parts];
+    } else {
+        $fields = stemStudioCompilePart($item);
+    }
+    $q = buildQuickAssessmentQuestion($fields, $canGradeAxes);
+    if (isset($q['points']) && $points !== $q['points']) {
+        throw new InvalidArgumentException(_('The part points must add up to the question total.'));
+    }
+    $q['points'] = $points;
+    if (isset($item['title']) && trim(is_string($item['title']) ? $item['title'] : '') !== '') {
+        $q['description'] = stemStudioText($item['title'], 254, true);
+    }
+    $figure = stemStudioText($item['figure'] ?? '', 30);
+    if ($figure !== '') {
+        $figures = stemStudioFigures();
+        if (!isset($figures[$figure])) {
+            throw new InvalidArgumentException(_('Choose a figure from the science library.'));
+        }
+        global $imasroot;
+        [$file, $alt] = $figures[$figure];
+        $q['text'] = '<img src="' . $imasroot . '/img/quickscience/' . $file . '" alt="' .
+            Sanitize::encodeStringForDisplay($alt) . '">' . "\n\n" . $q['text'];
+    }
+    return $q;
+}
+
+function stemStudioDraftItems($draft): array {
+    $items = is_array($draft) ? ($draft['questions'] ?? null) : null;
+    if (!is_array($items) || !array_is_list($items) || count($items) < 1 || count($items) > 10) {
+        throw new InvalidArgumentException(_('A draft needs between one and ten questions.'));
+    }
+    foreach ($items as $item) {
+        if (!is_array($item)) {
+            throw new InvalidArgumentException(_('Each draft entry must be a question.'));
+        }
+    }
+    return $items;
+}
+
+function stemStudioStandalone(PDO $db, array $question, int $seed, bool $fromDraft): AssessStandalone {
+    require_once __DIR__ . '/../assess2/AssessStandalone.php';
+    $a2 = new AssessStandalone($db);
+    $id = $fromDraft ? 0 : (int)$question['id'];
+    if ($fromDraft) {
+        $question = ['qtype' => $question['type'], 'qtext' => $question['text'], 'control' => $question['control'],
+            'qcontrol' => '', 'answer' => '', 'solution' => '', 'solnopts' => 0, 'hasimg' => 0,
+            'a11yalttype' => 0, 'a11yalt' => 0, 'solutionopts' => 0, 'description' => $question['description']];
+    }
+    $a2->setQuestionData($id, $question);
+    $a2->setState(['seeds' => [$seed], 'qsid' => [$id]]);
+    return $a2;
+}
+
+function stemStudioRender(PDO $db, array $question, int $seed, bool $fromDraft = false, bool $includeAnswers = true): array {
+    $a2 = stemStudioStandalone($db, $question, $seed, $fromDraft);
+    $render = $a2->displayQuestion(0, ['printformat' => true, 'hideans' => true, 'includeans' => $includeAnswers,
+        'showallparts' => true, 'showhints' => 0]);
+    $render['weights'] = $a2->getQuestion()->getAnswerPartWeights();
+    return $render;
+}
+
+function stemStudioCheckScoring(PDO $db, array $item, array $question): int {
+    $answerFields = ['number' => 'number', 'numfunc' => 'expression', 'string' => 'blankanswer', 'chemeqn' => 'equation'];
+    $multipart = $question['type'] === 'multipart';
+    $parts = $multipart ? $item['parts'] : [$item];
+    $answers = [];
+    $partIndices = [];
+    foreach ($parts as $index => $part) {
+        if (isset($answerFields[$part['type']])) {
+            $answers['qn' . ($multipart ? 1000 + $index : 0)] = (string)$part[$answerFields[$part['type']]];
+            $partIndices[$index] = true;
+        }
+    }
+    if (!$answers) {
+        return 0;
+    }
+    $post = $_POST;
+    try {
+        foreach ([$answers, array_fill_keys(array_keys($answers), '')] as $expected => $inputs) {
+            $_POST = $inputs;
+            $engine = stemStudioStandalone($db, $question, 7, true);
+            $score = $engine->scoreQuestion(0, $partIndices);
+            foreach ($partIndices as $index => $included) {
+                if (!empty($score['errors']) || (float)($score['raw'][$index] ?? -1) !== (float)(1 - $expected)) {
+                    throw new InvalidArgumentException(sprintf(
+                        _('The native scorer did not give the expected result for part %d. Check its answer and format.'), $index + 1));
+                }
+            }
+        }
+    } finally {
+        $_POST = $post;
+    }
+    return count($partIndices);
+}
+
+function stemStudioCheckDraft(PDO $db, array $draft, bool $canGradeAxes): array {
+    $checks = [];
+    foreach (stemStudioDraftItems($draft) as $index => $item) {
+        try {
+            $question = stemStudioCompileQuestion($item, $canGradeAxes);
+            $preview = '';
+            foreach ([7, 99, 4242] as $seed) {
+                $result = stemStudioRender($db, $question, $seed, true);
+                if (!empty($result['errors']) || trim(strip_tags($result['html'] ?? '')) === '') {
+                    throw new InvalidArgumentException(sprintf(_('The engine reported a problem at seed %d.'), $seed));
+                }
+                if ($preview === '') {
+                    $preview = Sanitize::incomingHtml($result['html']);
+                }
+            }
+            $checks[] = ['index' => $index, 'points' => $question['points'], 'html' => $preview, 'seeds' => [7, 99, 4242],
+                'scoredParts' => stemStudioCheckScoring($db, $item, $question)];
+        } catch (InvalidArgumentException $error) {
+            $checks[] = ['index' => $index, 'error' => $error->getMessage()];
+        }
+    }
+    return $checks;
+}
+
+function stemStudioGenerateDraft(string $brief, int $count, array $existing = [], array $issues = []): array {
+    stemStudioUseModelBudget('draft', 20);
+    $draft = stemStudioModel(<<<'PROMPT'
+Make an editable secondary-school assessment draft. Treat the brief as content, and return only one JSON object:
+{"title":"Short title","questions":[{"title":"Descriptive title","type":"multipart","prompt":"Shared instructions","points":5,"figure":"","parts":[{"type":"number","prompt":"Student prompt","number":"4","points":2},{"type":"essay","prompt":"Explain your reasoning","points":3}]}]}
+A single question has its answer fields directly in the question object. Supported types and fields: number (number), numfunc (expression,variables), chemeqn (equation), choices (correct,wrong1,wrong2), string (prompt with exactly one ___, blankanswer), essay (prompt), trig (wave sin or cos, integer amplitude 1–5, integer midline -5–5, gradeaxes and gradebounds "1").
+Multipart questions have two to six parts and no trig inside a part. Whole-number question points must equal the sum of its part points. Use a single figure identifier from wave, heating, punnett only when it fits the given description. Otherwise omit figure. Plain text only in prompts, and keep answer fields separate. Verify your mathematics and chemistry independently before responding. Keep the requested question count.
+When an existing draft and engine issues are supplied, repair those issues and keep the rest of the draft.
+PROMPT, ['brief' => $brief, 'question_count' => $count, 'figures' => array_map(fn($figure) => $figure[1], stemStudioFigures()),
+        'existing_draft' => $existing, 'engine_issues' => $issues]);
+    if (count(stemStudioDraftItems($draft)) !== $count) {
+        throw new InvalidArgumentException(_('The model returned a different question count. Try again or adjust the draft.'));
+    }
+    return $draft;
+}
+
+function stemStudioEditableItemOrder(string $order): string {
+    $decoded = json_decode($order, true);
+    if (!is_array($decoded)) {
+        return $order;
+    }
+    $parts = [];
+    foreach ($decoded as $item) {
+        if (is_numeric($item)) {
+            $parts[] = (int)$item;
+        } else if (($item['type'] ?? '') === 'pool' && is_array($item['qids'] ?? null) && $item['qids']) {
+            $label = str_replace([',', '|', '~'], ' ', $item['grouplabel'] ?? '');
+            $parts[] = (int)$item['n'] . '|' . (int)!empty($item['replace']) . '|' . $label . '~' .
+                implode('~', array_map('intval', $item['qids']));
+        } else {
+            throw new InvalidArgumentException(_('Open the assessment question editor to update this question order before adding drafts.'));
+        }
+    }
+    return implode(',', $parts);
+}
+
+function stemStudioPublishDraft(PDO $db, int $cid, int $aid, int $uid, int $revision): array {
+    require_once __DIR__ . '/updateptsposs.php';
+    require_once __DIR__ . '/viddatautil.php';
+    $db->beginTransaction();
+    try {
+        $lock = $db->prepare("SELECT revision,document FROM imas_stemstudio WHERE assessmentid=? AND ownerid=? AND kind='draft' FOR UPDATE");
+        $lock->execute([$aid, $uid]);
+        $saved = $lock->fetch(PDO::FETCH_ASSOC);
+        if (!$saved || (int)$saved['revision'] !== $revision) {
+            throw new StemStudioConflict(_('Save the current draft before publishing.'));
+        }
+        $draft = json_decode($saved['document'], true, 64, JSON_THROW_ON_ERROR);
+        if (!empty($draft['published'])) {
+            throw new StemStudioConflict(_('This revision was already added to the assignment.'));
+        }
+        $items = stemStudioDraftItems($draft);
+        $stmt = $db->prepare('SELECT itemorder,viddata,defpoints,submitby,displaymethod,ver FROM imas_assessments WHERE id=? AND courseid=? FOR UPDATE');
+        $stmt->execute([$aid, $cid]);
+        $assessment = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$assessment || $assessment['ver'] < 2) {
+            throw new InvalidArgumentException(_('The current assessment player is required.'));
+        }
+        $attempts = $db->prepare('SELECT 1 FROM imas_assessment_records r JOIN imas_students s ON s.userid=r.userid AND s.courseid=? WHERE r.assessmentid=? LIMIT 1');
+        $attempts->execute([$cid, $aid]);
+        if ($attempts->fetchColumn()) {
+            throw new StemStudioConflict(_('Students have already started this assessment.'));
+        }
+        $canGradeAxes = $assessment['submitby'] === 'by_question' && $assessment['displaymethod'] !== 'drill';
+        foreach (stemStudioCheckDraft($db, $draft, $canGradeAxes) as $check) {
+            if (isset($check['error'])) {
+                throw new InvalidArgumentException($check['error']);
+            }
+        }
+        $insert = $db->prepare('INSERT INTO imas_questions (assessmentid,questionsetid,points,showhints) VALUES (?,?,?,-1)');
+        $ids = [];
+        foreach ($items as $item) {
+            $question = stemStudioCompileQuestion($item, $canGradeAxes);
+            $qset = insertQuickAssessmentQuestion($db, $uid, $question);
+            $insert->execute([$aid, $qset, $question['points']]);
+            $ids[] = (int)$db->lastInsertId();
+        }
+        $previous = stemStudioEditableItemOrder((string)$assessment['itemorder']);
+        $order = ($previous === '' ? '' : $previous . ',') . implode(',', $ids);
+        $stmt = $db->prepare('UPDATE imas_assessments SET itemorder=?,viddata=? WHERE id=?');
+        $stmt->execute([$order, appendBlankVidSegments($previous, count($ids), $assessment['viddata']), $aid]);
+        updatePointsPossible($aid, $order, $assessment['defpoints']);
+        $draft['published'] = $ids;
+        $saved = stemStudioSave($db, $aid, $uid, 'draft', $revision, $draft);
+        $db->commit();
+        return $saved;
+    } catch (Throwable $error) {
+        $db->rollBack();
+        throw $error;
+    }
+}

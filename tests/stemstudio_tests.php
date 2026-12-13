@@ -1,0 +1,97 @@
+<?php
+
+// Run from a configured MyOpenSTEM install: php tests/stemstudio_tests.php
+// The tests render and score synthetic questions without writing course data.
+if (PHP_SAPI !== 'cli') {
+    exit;
+}
+
+chdir(dirname(__DIR__));
+$_SERVER['HTTP_HOST'] = 'localhost';
+$_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+require_once 'init_without_validate.php';
+require_once 'includes/stemstudio.php';
+require_once 'includes/stemstudioworksheet.php';
+require_once 'includes/stemstudiograding.php';
+$myrights = 40;
+$_SESSION['graphdisp'] = 1;
+$_SESSION['mathdisp'] = 9;
+$_SESSION['userprefs'] = ['graphdisp' => 1, 'drawentry' => 1];
+
+$checks = 0;
+function verifyStudio(bool $condition, string $label): void {
+    global $checks;
+    $checks++;
+    if (!$condition) {
+        fwrite(STDERR, $label . PHP_EOL);
+        exit(1);
+    }
+}
+
+$wave = ['title' => 'Wave', 'type' => 'multipart', 'prompt' => 'Study the wave.', 'figure' => 'wave', 'points' => 5,
+    'parts' => [
+        ['type' => 'number', 'prompt' => 'Find the wavelength.', 'number' => '4', 'points' => 2],
+        ['type' => 'essay', 'prompt' => 'Explain your result.', 'points' => 3],
+    ]];
+$trig = ['title' => 'Sine', 'type' => 'trig', 'wave' => 'sin', 'amplitude' => '1', 'midline' => '0',
+    'gradeaxes' => '1', 'gradebounds' => '1', 'points' => 6];
+$chemistry = ['type' => 'chemeqn', 'prompt' => 'Balance the formation of water.', 'equation' => '2H2 + O2 -> 2H2O', 'points' => 3];
+$algebra = ['type' => 'numfunc', 'prompt' => 'Expand (x+1)^2.', 'expression' => 'x^2+2x+1', 'variables' => 'x', 'points' => 2];
+$blank = ['type' => 'string', 'prompt' => 'The highest point of a wave is a ___.', 'blankanswer' => 'crest', 'points' => 1];
+$results = stemStudioCheckDraft($DBH, ['questions' => [$wave, $trig, $chemistry, $algebra, $blank]], true);
+verifyStudio(count($results) === 5, 'Expected one result per question');
+foreach ($results as $index => $result) {
+    verifyStudio(!isset($result['error']), 'Question ' . ($index + 1) . ': ' . ($result['error'] ?? ''));
+    verifyStudio($result['seeds'] === [7, 99, 4242], 'Expected three rendering seeds');
+    verifyStudio($result['scoredParts'] === ($index === 1 ? 0 : 1), 'Unexpected native scoring coverage');
+}
+verifyStudio(str_contains($results[0]['html'], '/img/quickscience/waves.png'), 'Expected the shared wave figure');
+verifyStudio(str_contains($results[1]['html'], 'Plot the five key points'), 'Expected the five-point radian graph');
+verifyStudio(isset(stemStudioCheckDraft($DBH, ['questions' => [$trig]], false)[0]['error']), 'Expected axes validation');
+$compiledTrig = stemStudioCompileQuestion($trig, true);
+$xmin = evalbasic('-pi/2', true);
+$xmax = evalbasic('5*pi/2', true);
+[$width, $height] = getsnapwidthheight($xmin, $xmax, -2, 2, 600, 300, evalbasic('pi/4') . ':0.5');
+$dots = [];
+foreach ([0, 1, 0, -1, 0] as $i => $y) {
+    $x = evalbasic($i . '*pi/2', true);
+    $dots[] = '(' . round(5 + ($x - $xmin) * ($width - 10) / ($xmax - $xmin)) . ',' .
+        round($height - 5 - ($y + 2) * ($height - 10) / 4) . ')';
+}
+$choices = ['qn1000' => '1', 'qn1001' => '2', 'qn1002' => '1', 'qn1003' => '1'];
+foreach ([5, 4] as $dotCount) {
+    $_POST = $choices + ['qn1004' => implode(';;', ['', implode(',', array_slice($dots, 0, $dotCount)), '', '', ''])];
+    $score = stemStudioStandalone($DBH, $compiledTrig, 7, true)->scoreQuestion(0)['raw'];
+    verifyStudio(array_map('floatval', array_slice($score, 0, 4)) === [1.0, 1.0, 1.0, 1.0],
+        'Expected full credit for correct axis bounds and scale');
+    verifyStudio(((float)$score[4] === 1.0) === ($dotCount === 5), 'Expected all five required dots for full credit');
+}
+$_POST = ['qn1000' => '0', 'qn1001' => '0', 'qn1002' => '0', 'qn1003' => '0', 'qn1004' => ''];
+$wrongAxes = stemStudioStandalone($DBH, $compiledTrig, 7, true)->scoreQuestion(0)['raw'];
+verifyStudio(array_map('floatval', $wrongAxes) === [0.0, 0.0, 0.0, 0.0, 0.0], 'Expected zero for wrong bounds and scale');
+$_POST = [];
+$bad = $wave;
+$bad['points'] = 4;
+verifyStudio(isset(stemStudioCheckDraft($DBH, ['questions' => [$bad]], true)[0]['error']), 'Expected part total validation');
+
+$sheet = stemStudioValidateWorksheet(['title' => 'Fixture', 'questions' => [[
+    'id' => '1234567890abcdef', 'title' => 'Wave', 'points' => 5, 'parts' => [2, 3],
+    'html' => '<p>Graph `sin(x)` <img src="/img/quickscience/waves.png" alt="Wave" onerror="alert(1)"></p>'.
+        '<script>alert(1)</script><div class="drawcanvas"><canvas></canvas></div>',
+    'key' => 'Teacher answer', 'lines' => 4, 'pageBreak' => true,
+]]]);
+$item = $sheet['questions'][0];
+verifyStudio($item['parts'] === [2, 3] && $item['pageBreak'] && $item['lines'] === 4, 'Expected worksheet layout and points');
+verifyStudio(!str_contains($item['html'], 'alert(1)') && !str_contains($item['html'], '<canvas'), 'Expected static sanitized HTML');
+verifyStudio(str_contains($item['html'], 'stem-worksheet-grid.svg') && str_contains($item['html'], 'waves.png'), 'Expected both figures');
+verifyStudio(str_contains(stemStudioWorksheetForDocx($sheet)['questions'][0]['html'], '\('), 'Expected Word math input');
+verifyStudio(stemStudioAllowsHints('by_question', 'full', 0, false), 'Expected untimed homework hints');
+verifyStudio(!stemStudioAllowsHints('by_assessment', 'full', 0, false), 'Expected no hints on by-assessment submissions');
+verifyStudio(!stemStudioAllowsHints('by_question', 'full', 30, false), 'Expected no hints on timed questions');
+verifyStudio(!stemStudioAllowsHints('by_question', 'skip', 0, true), 'Expected no hints on passworded questions');
+verifyStudio(stemStudioRubric("Crests | 2\nHorizontal distance | 1") === [
+    ['criterion' => 'Crests', 'max' => 2], ['criterion' => 'Horizontal distance', 'max' => 1],
+], 'Expected a typed rubric');
+verifyStudio(stemStudioEditableItemOrder('[8,{"type":"pool","n":2,"replace":1,"qids":[4,5],"grouplabel":"Wave"}]')
+    === '8,2|1|Wave~4~5', 'Expected existing JSON pools to survive draft publication');
+echo $checks . " studio checks passed" . PHP_EOL;

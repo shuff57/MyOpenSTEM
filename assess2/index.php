@@ -32,7 +32,23 @@ if ($isltilimited || $inTreeReader) {
 $placeinhead = '<script type="text/javascript">var APIbase = "'.$GLOBALS['basesiteurl'].'/assess2/";';
 $placeinhead .= 'var inTreeReader = ' . ($inTreeReader ? 1 : 0) . ';';
 $placeinhead .= '</script>';
-$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=CG3NuDxb" />';
+if (isset($studentid) && !isset($_SESSION['stuview']) && !$isdiag) {
+  require_once '../includes/stemstudio.php';
+  if (stemStudioModelReady()) {
+    $hintinfo = $DBH->prepare('SELECT submitby, displaymethod, timelimit, password FROM imas_assessments WHERE id=? AND courseid=? AND ver>=2');
+    $hintinfo->execute([$aid, $cid]);
+    $hintsettings = $hintinfo->fetch(PDO::FETCH_ASSOC);
+    if ($hintsettings && stemStudioAllowsHints($hintsettings['submitby'], $hintsettings['displaymethod'],
+        (int)$hintsettings['timelimit'], (string)$hintsettings['password'] !== '') &&
+        stemStudioSettings($DBH, $aid)['document']['hints'] !== 'off') {
+      $placeinhead .= '<script>window.stemStudioHint=' . json_encode([
+        'token' => $_SESSION['stem_hint_token'] ??= bin2hex(random_bytes(32)),
+        'url' => $imasroot . '/assess2/stemhint.php?cid=' . $cid . '&aid=' . $aid,
+      ], JSON_HEX_TAG | JSON_HEX_AMP) . ';</script>';
+    }
+  }
+}
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=CHRmvGzg" />';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
 $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
 $placeinhead .= '<script src="'.$staticroot.'/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
@@ -89,11 +105,11 @@ if (preg_match('/Chrome\/(\d+)/', $_SERVER['HTTP_USER_AGENT'] ?? '', $matches)) 
     $isOldChrome = $chromeVersion < 105;
 }
 if ($isOldChrome) {
-  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/index-legacy.js?v=BHdZVuzn"></script>';
+  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/index-legacy.js?v=ls3cpEa-"></script>';
 } else {
 ?>
-<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/index.js?v=bnmS7mb-"></script>
-<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/index-legacy.js?v=BHdZVuzn"></script>
+<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/index.js?v=DFMuJ8Ze"></script>
+<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/index-legacy.js?v=ls3cpEa-"></script>
 <?php
 }
 $placeinfooter = '<div id="ehdd" class="ehdd" style="display:none;">

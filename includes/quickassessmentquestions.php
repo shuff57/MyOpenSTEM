@@ -95,7 +95,9 @@ function buildQuickQuestionPart(array $fields, ?int $partNumber = null): array {
     $description = mb_substr(Sanitize::stripHtmlTags($prompt), 0, 254);
     $partIndex = $partNumber === null ? '' : '[' . $partNumber . ']';
     $text = nl2br(encodeQuickQuestionText($prompt), false) . "\n\n" . '$answerbox' . $partIndex;
-    if ($type === 'number') {
+    if ($type === 'essay') {
+        $options = [];
+    } else if ($type === 'number') {
         $answer = filter_var($get('number'), FILTER_VALIDATE_FLOAT);
         if ($answer === false || !is_finite($answer)) {
             throw new InvalidArgumentException(_('Enter a valid number for the answer.'));

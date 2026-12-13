@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="240" viewBox="0 0 480 240" role="img" aria-label="Blank coordinate grid">
+  <defs>
+    <pattern id="square" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M24 0H0V24" fill="none" stroke="#a0a0a0" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect x=".5" y=".5" width="479" height="239" fill="url(#square)" stroke="#a0a0a0"/>
+</svg>

@@ -29,3 +29,11 @@ Share `/newinstructor.php` with educators. Each submission creates a pending acc
 Set `IMATHAS_INSTRUCTOR_REVIEWER_ID` to the reviewer's MyOpenSTEM user ID. The configured Course Creator and site administrators can open the queue. The dashboard's **Educator requests** link opens the approval queue. New applications also appear in the reviewer's MyOpenSTEM inbox.
 
 The worker in `deploy/nas/educator-mail` uses Cloudflare Email Sending for new-request alerts from `noreply@oerbookshelf.app`. Set the `EDUCATOR_MAIL_RECIPIENT` secret to the owner mailbox and use that address as `destination_address` in a private copy of the Wrangler config. Set the worker's `REQUEST_MAIL_TOKEN` secret and set `IMATHAS_INSTRUCTOR_MAIL_URL` and the matching `IMATHAS_INSTRUCTOR_MAIL_TOKEN` in the private NAS environment file. The application saves the request and inbox notification before attempting email delivery.
+
+## Assessment studio
+
+Open an assessment's question editor and choose **Assessment studio**. Existing assessments use their standard scoring and hints until an educator enables a studio option. Worksheets and manually written drafts work with the model settings empty.
+
+Set `IMATHAS_AI_OLLAMA_URL` to an Ollama server that the app container can reach and `IMATHAS_AI_MODEL` to the installed model for question drafts and homework hints. When Ollama is listening on the NAS host, use `http://host.docker.internal:11434` from the app container.
+
+Set `IMATHAS_AI_ALLOW_RESPONSE_TEXT=1` to let teachers request rubric suggestions. Set `IMATHAS_AI_GRADING_MODEL` to an installed local model to keep the response text on the NAS when drafts or hints use a cloud model. Each teacher enables grading for an assessment, enters the rubric, and reviews the suggested scores before applying selected grades.

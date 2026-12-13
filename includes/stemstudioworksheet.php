@@ -1,0 +1,147 @@
+<?php
+
+require_once __DIR__ . '/stemstudioauthor.php';
+
+function stemStudioWorksheetHtml(string $html, bool $blankGraph = false): string {
+    global $imasroot;
+    $clean = Sanitize::incomingHtml(preg_replace('~<(script|style)\b[^>]*>.*?</\1\s*>~is', '', $html), true);
+    $doc = new DOMDocument();
+    $doc->loadHTML('<!doctype html><html><head><meta charset="utf-8"></head><body>' . $clean . '</body></html>',
+        LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+    $xpath = new DOMXPath($doc);
+    $class = 'contains(concat(" ", normalize-space(@class), " "), "%s")';
+    $remove = array_map(fn($name) => sprintf($class, ' ' . $name . ' '), ['drawtools', 'sr-only', 'seqscoreresult']);
+    foreach ($xpath->query('//*[' . implode(' or ', $remove) . '] | //iframe | //canvas') as $element) {
+        $element->parentNode->removeChild($element);
+    }
+    foreach ($xpath->query('//*[' . sprintf($class, ' drawcanvas ') . '] | //embed') as $element) {
+        $background = $element->getElementsByTagName('img')->item(0);
+        $image = $background && !$blankGraph ? $background->cloneNode(true) : $doc->createElement('img');
+        if (!$image->hasAttribute('src')) {
+            $image->setAttribute('src', $imasroot . '/img/stem-worksheet-grid.svg');
+            $image->setAttribute('alt', _('Blank grid for plotting'));
+        }
+        $element->parentNode->replaceChild($image, $element);
+    }
+    foreach ($xpath->query('//input | //select | //textarea | //button') as $element) {
+        $type = $element->getAttribute('type');
+        $line = in_array($element->tagName, ['select', 'textarea'], true) ||
+            ($element->tagName === 'input' && !in_array($type, ['hidden', 'checkbox', 'radio', 'button', 'submit'], true));
+        $element->parentNode->replaceChild($doc->createTextNode($line ? ' __________ ' : ''), $element);
+    }
+    $result = '';
+    foreach ($doc->getElementsByTagName('body')->item(0)->childNodes as $node) {
+        $result .= $doc->saveHTML($node);
+    }
+    return trim($result);
+}
+
+function stemStudioWorksheetSeed(PDO $db, int $cid, int $aid): array {
+    require_once __DIR__ . '/../assess2/AssessInfo.php';
+    $info = new AssessInfo($db, $aid, $cid, false);
+    $info->loadQuestionSettings('all', false, false);
+    [$ids, $seeds] = $info->assignQuestionsAndSeeds();
+    if (!$ids) {
+        throw new InvalidArgumentException(_('Add questions to the assignment before creating a worksheet.'));
+    }
+    $items = [];
+    foreach ($ids as $position => $qid) {
+        $setting = $info->getQuestionSettings($qid);
+        $source = $info->getQuestionSetData($setting['questionsetid']);
+        $seed = (int)$seeds[$position];
+        $ogGraph = $_SESSION['graphdisp'];
+        try {
+            $_SESSION['graphdisp'] = 1;
+            $render = stemStudioRender($db, $source, $seed);
+            $_SESSION['graphdisp'] = 0;
+            require_once __DIR__ . '/../filter/graph/sscrtotext.php';
+            $key = stemStudioRender($db, $source, $seed)['jsparams']['ans'] ?? [];
+        } finally {
+            $_SESSION['graphdisp'] = $ogGraph;
+        }
+        if (!empty($render['errors'])) {
+            throw new InvalidArgumentException(sprintf(_('Question %d needs a successful preview before export.'), $position + 1));
+        }
+        $partWeights = $render['weights'] ?? [];
+        $points = (float)$setting['points_possible'];
+        $stmt = $db->prepare('SELECT partpoints FROM imas_questions WHERE id=?');
+        $stmt->execute([$qid]);
+        $override = decodeQuestionPartPoints($stmt->fetchColumn() ?: null);
+        $partWeights = resolveQuestionPartWeights($partWeights, $override);
+        $weightTotal = array_sum($partWeights);
+        $parts = $weightTotal > 0 && count($partWeights) > 1
+            ? array_map(fn($weight) => round($points * $weight / $weightTotal, 4), $partWeights) : [];
+        $answer = array_map(function ($answerPart, $index) {
+            if (is_array($answerPart)) {
+                $answerPart = implode(' / ', array_filter($answerPart, 'is_scalar'));
+            }
+            $answerPart = html_entity_decode(strip_tags(is_scalar($answerPart) ? (string)$answerPart : ''), ENT_QUOTES, 'UTF-8');
+            return sprintf(_('Part %d'), $index + 1) . '. ' . ($answerPart ?: _('Teacher review'));
+        }, array_values((array)$key), array_keys(array_values((array)$key)));
+        $intro = $setting['text'] ?? '';
+        $problem = (is_string($intro) ? $intro : '') . $render['html'];
+        $items[] = [
+            'id' => bin2hex(random_bytes(8)), 'qid' => $qid, 'seed' => $seed,
+            'title' => $source['description'], 'points' => $points, 'parts' => $parts,
+            'html' => stemStudioWorksheetHtml(forcefiltergraph($problem), str_contains($source['control'], '$gridchoices =')),
+            'key' => implode("\n", $answer), 'lines' => 2, 'pageBreak' => false,
+        ];
+    }
+    $directions = html_entity_decode(strip_tags(preg_replace('~<br\s*/?>|</(?:div|p|li)>~i', "\n",
+        (string)$info->getSetting('intro'))), ENT_QUOTES, 'UTF-8');
+    return ['title' => $info->getSetting('name'), 'directions' => mb_substr(trim($directions), 0, 5000), 'questions' => $items];
+}
+
+function stemStudioWorksheetForDocx(array $sheet): array {
+    require_once __DIR__ . '/../filter/math/ASCIIMath2TeX.php';
+    $converter = new AMtoTeX();
+    foreach ($sheet['questions'] as &$item) {
+        // Restrict conversion to text nodes so image attributes and teacher markup stay intact.
+        $item['html'] = preg_replace_callback('~<[^>]+>|\x60([^\x60<]*)\x60~u', function ($match) use ($converter) {
+            if (!isset($match[1])) {
+                return $match[0];
+            }
+            $tex = $converter->convert(html_entity_decode($match[1], ENT_QUOTES, 'UTF-8'));
+            return $tex === '' ? $match[0] : ' \\(' . htmlspecialchars($tex, ENT_NOQUOTES, 'UTF-8') . '\\) ';
+        }, $item['html']);
+    }
+    unset($item);
+    return $sheet;
+}
+
+function stemStudioValidateWorksheet(array $sheet): array {
+    if (!is_array($sheet['questions'] ?? null) || !array_is_list($sheet['questions']) || count($sheet['questions']) > 150) {
+        throw new InvalidArgumentException(_('Invalid worksheet question list.'));
+    }
+    $clean = ['title' => stemStudioText($sheet['title'] ?? '', 254, true),
+        'directions' => stemStudioText($sheet['directions'] ?? '', 5000), 'questions' => []];
+    $seen = [];
+    foreach ($sheet['questions'] as $item) {
+        if (!is_array($item) || !is_string($item['id'] ?? null) || !preg_match('/^[a-f0-9]{16}$/D', $item['id']) ||
+            isset($seen[$item['id']]) || !is_numeric($item['points'] ?? null)) {
+            throw new InvalidArgumentException(_('Invalid worksheet question.'));
+        }
+        $points = (float)$item['points'];
+        if (!is_finite($points) || $points < 0 || $points > 9998) {
+            throw new InvalidArgumentException(_('Worksheet points are out of range.'));
+        }
+        $parts = $item['parts'] ?? [];
+        if (!is_array($parts) || count($parts) > 30) {
+            throw new InvalidArgumentException(_('Invalid worksheet part points.'));
+        }
+        foreach ($parts as $weight) {
+            if (!is_numeric($weight) || !is_finite((float)$weight) || (float)$weight < 0 || (float)$weight > $points) {
+                throw new InvalidArgumentException(_('Worksheet part points are out of range.'));
+            }
+        }
+        $seen[$item['id']] = true;
+        $clean['questions'][] = [
+            'id' => $item['id'], 'qid' => (int)($item['qid'] ?? 0), 'seed' => (int)($item['seed'] ?? 0),
+            'title' => stemStudioText($item['title'] ?? '', 254), 'points' => $points, 'parts' => array_values($parts),
+            'html' => stemStudioWorksheetHtml(stemStudioText($item['html'] ?? '', 60000, true)),
+            'key' => stemStudioText($item['key'] ?? '', 10000),
+            'lines' => max(0, min(20, (int)($item['lines'] ?? 0))), 'pageBreak' => ($item['pageBreak'] ?? false) === true,
+        ];
+    }
+    return $clean;
+}

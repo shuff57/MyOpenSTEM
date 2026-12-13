@@ -3915,6 +3915,30 @@ class AssessRecord
     return $out;
   }
 
+  /** Return stored version data for the studio after the caller authorizes the record. */
+  public function getStudioQuestionVersion(int $qn, bool $scored): ?array {
+    if (!$this->hasRecord()) {
+      return null;
+    }
+    $this->parseData();
+    $byQuestion = $this->assess_info->getSetting('submitby') === 'by_question';
+    $av = $byQuestion ? 0 : ($scored ? ($this->data['scored_version'] ?? -1) : count($this->data['assess_versions']) - 1);
+    $attempt = $this->data['assess_versions'][$av] ?? null;
+    $question = $attempt['questions'][$qn] ?? null;
+    if (!$question || ($scored && !$byQuestion && ($attempt['status'] ?? 0) !== 1)) {
+      return null;
+    }
+    $qv = $byQuestion && $scored ? ($question['scored_version'] ?? -1) : count($question['question_versions']) - 1;
+    $version = $question['question_versions'][$qv] ?? null;
+    if (!$version) {
+      return null;
+    }
+    return ['assessmentVersion' => $av, 'questionVersion' => $qv, 'version' => $version,
+      'assessmentOverride' => isset($this->data['scoreoverride']) || isset($attempt['scoreoverride']),
+      'startTime' => (int)$this->assessRecord['starttime'], 'submissions' => $this->data['submissions'] ?? [],
+      'group' => !empty($this->assessRecord['agroupid'])];
+  }
+
   /**
    * Get the specific details on a question version
    * @param  int  $qn                Question number

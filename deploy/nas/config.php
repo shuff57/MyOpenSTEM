@@ -24,6 +24,10 @@ $CFG['GEN']['filesigsecret'] = [getenv('IMATHAS_FILE_SIGSECRET')];
 $CFG['GEN']['instructor_request_reviewer_id'] = (int) getenv('IMATHAS_INSTRUCTOR_REVIEWER_ID');
 $CFG['GEN']['instructor_request_mail_url'] = getenv('IMATHAS_INSTRUCTOR_MAIL_URL') ?: '';
 $CFG['GEN']['instructor_request_mail_token'] = getenv('IMATHAS_INSTRUCTOR_MAIL_TOKEN') ?: '';
+$CFG['GEN']['stem_ai_url'] = getenv('IMATHAS_AI_OLLAMA_URL') ?: '';
+$CFG['GEN']['stem_ai_model'] = getenv('IMATHAS_AI_MODEL') ?: '';
+$CFG['GEN']['stem_ai_grading_model'] = getenv('IMATHAS_AI_GRADING_MODEL') ?: '';
+$CFG['GEN']['stem_ai_response_text'] = getenv('IMATHAS_AI_ALLOW_RESPONSE_TEXT') === '1';
 $CFG['LEFTHANDDEV'] = [
     'client_id' => getenv('IMATHAS_LHD_CLIENT_ID'),
     'client_secret' => getenv('IMATHAS_LHD_CLIENT_SECRET'),

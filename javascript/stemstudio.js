@@ -1,0 +1,620 @@
+'use strict';
+
+(() => {
+    const root = document.getElementById('stem-studio');
+    const byId = id => document.getElementById('studio-' + id);
+    const blankQuestion = () => ({type: 'number', title: '', prompt: '', points: 1, number: ''});
+    const state = {
+        draft: {title: '', questions: []}, draftRev: 0, settingsRev: 0, sheetRev: 0,
+        sheet: null, shelf: [], history: [], grades: [], busy: false
+    };
+    const types = {
+        number: 'Number', numfunc: 'Algebraic expression', chemeqn: 'Chemical equation',
+        string: 'Fill in the blank', choices: 'Multiple choice', multans: 'Select all',
+        matching: 'Matching', essay: 'Free response', trig: 'Radian trig graph', multipart: 'Multipart'
+    };
+    const fields = {
+        number: {number: 'Correct number'},
+        numfunc: {expression: 'Correct expression', variables: 'Variables', domainmin: 'Domain minimum', domainmax: 'Domain maximum'},
+        chemeqn: {equation: 'Balanced equation'},
+        string: {blankanswer: 'Correct text', blankalt1: 'Alternate answer', blankalt2: 'Alternate answer', casesensitive: 'Case sensitive'},
+        choices: {correct: 'Correct option', wrong1: 'Distractor 1', wrong2: 'Distractor 2', wrong3: 'Distractor 3'},
+        multans: {correct: 'Correct option', correct2: 'Correct option 2', correct3: 'Correct option 3', wrong1: 'Distractor 1', wrong2: 'Distractor 2', wrong3: 'Distractor 3'},
+        matching: {item1: 'Item 1', match1: 'Match 1', item2: 'Item 2', match2: 'Match 2', item3: 'Item 3', match3: 'Match 3', item4: 'Item 4', match4: 'Match 4'},
+        trig: {wave: 'Function (sin or cos)', amplitude: 'Amplitude', midline: 'Midline', gradeaxes: 'Grade scale', gradebounds: 'Grade bounds'}
+    };
+
+    function node(tag, text, parent) {
+        const el = document.createElement(tag);
+        if (text != null) el.textContent = text;
+        if (parent) parent.append(el);
+        return el;
+    }
+
+    function button(text, parent, click) {
+        const el = node('button', text, parent);
+        el.type = 'button';
+        el.addEventListener('click', click);
+        return el;
+    }
+
+    function field(parent, label, value, change, options = {}) {
+        const wrap = node('label', label, parent);
+        const input = node(options.choices ? 'select' : options.rows ? 'textarea' : 'input', null, wrap);
+        if (options.choices) {
+            for (const [key, text] of Object.entries(options.choices)) {
+                node('option', text, input).value = key;
+            }
+        } else if (options.rows) {
+            input.rows = options.rows;
+        } else {
+            input.type = options.type || 'text';
+            if (options.type === 'number') {
+                input.min = options.min ?? 0;
+                input.max = options.max ?? 9998;
+                input.step = options.step || 'any';
+            }
+        }
+        if (input.type === 'checkbox') {
+            input.checked = value === true || value === '1';
+            wrap.className = 'studio-inline';
+        } else {
+            input.value = value ?? '';
+        }
+        input.addEventListener(options.choices || input.type === 'checkbox' ? 'change' : 'input', () => {
+            change(input.type === 'checkbox' ? input.checked : input.value);
+        });
+        return input;
+    }
+
+    async function api(action, body) {
+        const headers = {'X-STEM-STUDIO': root.dataset.token, Accept: 'application/json'};
+        if (window.CSRFP?._getAuthKey) headers['csrfp-token'] = window.CSRFP._getAuthKey();
+        const request = {headers};
+        if (body) {
+            headers['Content-Type'] = 'application/json';
+            request.method = 'POST';
+            request.body = JSON.stringify(body);
+        }
+        const res = await fetch(root.dataset.api + '&action=' + action, request);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.error) throw new Error(data.error || 'The request could not be completed.');
+        return data;
+    }
+
+    function message(text, error = false) {
+        byId('message').textContent = text;
+        byId('message').classList.toggle('studio-error', error);
+    }
+
+    async function run(progress, action) {
+        if (state.busy) return;
+        state.busy = true;
+        root.setAttribute('aria-busy', 'true');
+        root.querySelectorAll('.studio-panel').forEach(panel => { panel.inert = true; });
+        message(progress);
+        try {
+            message((await action()) || '');
+        } catch (error) {
+            message(error.message, true);
+        } finally {
+            state.busy = false;
+            root.removeAttribute('aria-busy');
+            root.querySelectorAll('.studio-panel').forEach(panel => { panel.inert = false; });
+        }
+    }
+
+    function invalidateDraft() {
+        byId('publish').disabled = true;
+        byId('repair').disabled = true;
+        byId('preview').replaceChildren();
+    }
+
+    function editQuestion(item, parent, index, siblings, part = false) {
+        const card = node('fieldset', null, parent);
+        node('legend', (part ? 'Part ' : 'Question ') + (index + 1), card);
+        const controls = node('div', null, card);
+        controls.className = 'studio-fields';
+        field(controls, 'Type', item.type, type => {
+            item.type = type;
+            if (type === 'multipart' && !item.parts) item.parts = [blankQuestion(), blankQuestion()];
+            invalidateDraft();
+            renderDraft();
+        }, {choices: part ? Object.fromEntries(Object.entries(types).filter(([key]) => !['multipart', 'trig'].includes(key))) : types});
+        if (!part) {
+            field(controls, 'Title', item.title, value => { item.title = value; invalidateDraft(); });
+            field(controls, 'Shared figure', item.figure || '', value => { item.figure = value; invalidateDraft(); },
+                {choices: {'': 'None', wave: 'Wave graph', heating: 'Heating curve', punnett: 'Punnett square'}});
+        }
+        field(controls, 'Points', item.points, value => { item.points = Number(value); invalidateDraft(); }, {type: 'number', min: part ? 0.01 : 1});
+        field(card, item.type === 'string' ? 'Prompt with ___ for the blank' : 'Prompt', item.prompt,
+            value => { item.prompt = value; invalidateDraft(); }, {rows: 2});
+        for (const [key, label] of Object.entries(fields[item.type] || {})) {
+            const flag = ['casesensitive', 'gradeaxes', 'gradebounds'].includes(key);
+            field(controls, label, item[key], value => {
+                item[key] = flag ? (value ? '1' : '') : value;
+                invalidateDraft();
+            }, {type: flag ? 'checkbox' : 'text'});
+        }
+        if (item.type === 'multipart') {
+            if (!Array.isArray(item.parts)) item.parts = [];
+            const parts = node('div', null, card);
+            item.parts.forEach((p, n) => editQuestion(p, parts, n, item.parts, true));
+            button('Add part', card, () => {
+                item.parts.push(blankQuestion());
+                invalidateDraft();
+                renderDraft();
+            }).disabled = item.parts.length >= 6;
+        }
+        const actions = node('div', null, card);
+        actions.className = 'studio-actions';
+        for (const [label, offset] of [['Move up', -1], ['Move down', 1]]) {
+            const next = index + offset;
+            button(label, actions, () => {
+                [siblings[index], siblings[next]] = [siblings[next], siblings[index]];
+                invalidateDraft();
+                renderDraft();
+            }).disabled = next < 0 || next >= siblings.length;
+        }
+        button(part ? 'Remove part' : 'Remove question', actions, () => {
+            siblings.splice(index, 1);
+            invalidateDraft();
+            renderDraft();
+        });
+    }
+
+    function renderDraft() {
+        byId('draft-title').value = state.draft.title ?? '';
+        byId('draft-questions').replaceChildren();
+        const items = state.draft.questions;
+        items.forEach((item, index) => editQuestion(item, byId('draft-questions'), index, items));
+        byId('add-draft').disabled = items.length >= 10;
+        byId('check').disabled = byId('save-draft').disabled = items.length === 0;
+        byId('publish').disabled = true;
+        byId('repair').disabled = true;
+        if (state.draft.published) byId('publish').textContent = 'Draft added';
+        else byId('publish').textContent = 'Add checked draft to assessment';
+    }
+
+    function showChecks(checks) {
+        const preview = byId('preview');
+        preview.replaceChildren();
+        byId('repair').disabled = byId('generate').querySelector('button').disabled || !checks.some(item => item.error);
+        node('h3', 'Native engine preview', preview);
+        for (const item of checks) {
+            const card = node('article', null, preview);
+            node('h4', 'Question ' + (item.index + 1), card);
+            if (item.error) {
+                node('p', item.error, card).className = 'studio-error';
+                continue;
+            }
+            node('p', item.points + ' points · rendered at seeds ' + item.seeds.join(', ') +
+                (item.scoredParts ? ' · ' + item.scoredParts + ' auto-scored parts checked' : ''), card);
+            const rendered = node('div', null, card);
+            rendered.innerHTML = item.html;
+            if (window.rendermathnode) window.rendermathnode(rendered);
+        }
+    }
+
+    function copy(value) {
+        return JSON.parse(JSON.stringify(value));
+    }
+
+    function layoutChange(change) {
+        state.history.push(copy(state.sheet));
+        if (state.history.length > 25) state.history.shift();
+        change();
+        renderSheet();
+    }
+
+    function freshId() {
+        return Array.from(crypto.getRandomValues(new Uint8Array(8)), value => value.toString(16).padStart(2, '0')).join('');
+    }
+
+    function placeQuestion(origin, id, before) {
+        if (!state.sheet || id === before) return;
+        const items = state.sheet.questions;
+        if (origin === 'shelf') {
+            const source = state.shelf.find(item => item.id === id);
+            if (source && items.length < 150) {
+                layoutChange(() => {
+                    const index = items.findIndex(item => item.id === before);
+                    items.splice(index < 0 ? items.length : index, 0, {...copy(source), id: freshId()});
+                });
+            }
+        } else if (origin === 'sheet') {
+            const index = items.findIndex(item => item.id === id);
+            if (index >= 0) {
+                layoutChange(() => {
+                    const [item] = items.splice(index, 1);
+                    const dest = items.findIndex(item => item.id === before);
+                    items.splice(dest < 0 ? items.length : dest, 0, item);
+                });
+            }
+        }
+    }
+
+    function draggable(el, origin, id) {
+        el.draggable = true;
+        el.addEventListener('dragstart', event => {
+            event.dataTransfer.setData('application/x-myopenstem-question', origin + '/' + id);
+            event.dataTransfer.effectAllowed = origin === 'shelf' ? 'copy' : 'move';
+        });
+    }
+
+    function droppable(el, before) {
+        el.ondragover = event => {
+            if (event.dataTransfer.types.includes('application/x-myopenstem-question')) {
+                event.preventDefault();
+                event.stopPropagation();
+                el.classList.add('studio-drag-over');
+            }
+        };
+        el.ondragleave = event => {
+            if (!el.contains(event.relatedTarget)) el.classList.remove('studio-drag-over');
+        };
+        el.ondrop = event => {
+            el.classList.remove('studio-drag-over');
+            const [origin, id] = event.dataTransfer.getData('application/x-myopenstem-question').split('/');
+            if (id) {
+                event.preventDefault();
+                event.stopPropagation();
+                placeQuestion(origin, id, before);
+            }
+        };
+    }
+
+    function renderSheet() {
+        const shelf = byId('shelf');
+        const list = byId('sheet-items');
+        shelf.replaceChildren();
+        list.replaceChildren();
+        for (const action of ['save-sheet', 'download', 'print', 'key', 'docx']) byId(action).disabled = !state.sheet;
+        byId('undo').disabled = state.history.length === 0;
+        byId('sheet-title').disabled = byId('sheet-directions').disabled = !state.sheet;
+        if (!state.sheet) return;
+        byId('sheet-title').value = state.sheet.title;
+        byId('sheet-directions').value = state.sheet.directions;
+        droppable(list);
+        for (const item of state.shelf) {
+            const entry = node('div', null, shelf);
+            entry.className = 'studio-shelf-item';
+            node('span', item.title, entry);
+            draggable(entry, 'shelf', item.id);
+            button('Add', entry, () => placeQuestion('shelf', item.id));
+        }
+        const items = state.sheet.questions;
+        items.forEach((item, index) => {
+            const row = node('li', null, list);
+            droppable(row, item.id);
+            const bar = node('div', null, row);
+            bar.className = 'studio-actions';
+            const handle = node('strong', 'Drag to move', bar);
+            handle.className = 'studio-handle';
+            draggable(handle, 'sheet', item.id);
+            button('Move up', bar, () => placeQuestion('sheet', item.id, items[index - 1].id)).disabled = index === 0;
+            button('Move down', bar, () => placeQuestion('sheet', item.id, items[index + 2]?.id)).disabled = index === items.length - 1;
+            button('Remove', bar, () => layoutChange(() => items.splice(index, 1)));
+            field(row, 'Question title', item.title, value => { item.title = value; });
+            node('p', item.points + ' points' + (item.parts.length ? ' · ' +
+                item.parts.map((points, part) => 'Part ' + (part + 1) + ': ' + points).join(' · ') : ''), row);
+            const content = node('div', null, row);
+            content.className = 'studio-question-html';
+            content.innerHTML = item.html;
+            if (window.rendermathnode) window.rendermathnode(content);
+            const editing = node('details', null, row);
+            node('summary', 'Edit question text and answer key', editing);
+            const editable = node('div', null, editing);
+            editable.className = 'studio-editable';
+            editable.setAttribute('contenteditable', 'true');
+            editable.setAttribute('role', 'textbox');
+            editable.setAttribute('aria-label', 'Question text');
+            editable.setAttribute('aria-multiline', 'true');
+            editable.innerHTML = item.html;
+            editable.addEventListener('paste', event => {
+                event.preventDefault();
+                document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
+            });
+            editable.addEventListener('drop', event => event.preventDefault());
+            editable.addEventListener('input', () => {
+                item.html = editable.innerHTML;
+                content.innerHTML = item.html;
+            });
+            field(editing, 'Answer key', item.key, value => { item.key = value; }, {rows: 2});
+            field(row, 'Work lines', item.lines, value => { item.lines = Number(value); }, {type: 'number', max: 20, step: '1'});
+            field(row, 'Start on a new page', item.pageBreak, value => { item.pageBreak = value; }, {type: 'checkbox'});
+        });
+        const end = node('li', 'Drop questions here to move them to the end', list);
+        end.className = 'studio-drop';
+    }
+
+    function download(blob, name) {
+        const url = URL.createObjectURL(blob);
+        const link = node('a', null, document.body);
+        link.href = url;
+        link.download = name;
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+    }
+
+    function worksheetDocument(sheet, answerKey, print) {
+        const doc = document.implementation.createHTMLDocument(sheet.title);
+        const body = doc.body;
+        node('h1', sheet.title + (answerKey ? ' · Answer key' : ''), body);
+        if (sheet.directions) node('p', sheet.directions, body).className = 'worksheet-directions';
+        if (!answerKey) node('p', 'Name _________________________    Date ______________', body);
+        sheet.questions.forEach((item, index) => {
+            const section = node('div', null, body);
+            section.className = 'worksheet-question';
+            if (item.pageBreak && index > 0) section.classList.add('worksheet-page-break');
+            node('h2', (index + 1) + '. ' + item.title + ' (' + item.points + ' points)', section);
+            if (item.parts.length) {
+                node('p', item.parts.map((points, part) => 'Part ' + (part + 1) + ': ' + points + ' pts').join(' · '), section);
+            }
+            node('div', null, section).innerHTML = item.html;
+            if (answerKey) node('p', item.key || 'Teacher-scored response', section).className = 'worksheet-answer';
+            else for (let line = 0; line < item.lines; line++) node('p', '____________________________________________________________', section);
+        });
+        body.querySelectorAll('img').forEach(img => {
+            // The print document has a separate URL.
+            img.src = new URL(img.getAttribute('src'), location.href).href;
+        });
+        if (print) {
+            const scripts = ['mathjaxconfig.js', 'mathjax4/startup.js'];
+            node('script', 'var mathjaxdisp=9; var uselocaljs=true; var staticroot=' + JSON.stringify(root.dataset.root) +
+                '; function sendLTIresizemsg() {}', doc.head);
+            for (const name of scripts) {
+                const script = node('script', null, doc.head);
+                if (name.includes('/')) {
+                    script.type = 'module';
+                    script.id = 'MathJax-script';
+                }
+                script.src = root.dataset.root + '/javascript/' + name;
+            }
+        }
+        return doc;
+    }
+
+    async function exportSheet(output, printWindow) {
+        try {
+            const {worksheet} = await api('checkWorksheet', {worksheet: state.sheet, output});
+            const name = worksheet.title.replace(/[^\p{L}\p{N} -]/gu, '').trim() || 'Worksheet';
+            if (output === 'json') {
+                download(new Blob([JSON.stringify({format: 'myopenstem/worksheet', version: 1, worksheet}, null, 2)],
+                    {type: 'application/json'}), name + '.worksheet.json');
+                return 'Editable worksheet downloaded.';
+            }
+            const doc = worksheetDocument(worksheet, output === 'key', !!printWindow);
+            if (printWindow) {
+                node('style', `
+                    body { max-width: 49rem; margin: 2rem auto; padding: 0 1.5rem; font: 12pt/1.4 Georgia, serif; color: #25231f; }
+                    h1, h2 { line-height: 1.18; } h2 { font-size: 14pt; } .worksheet-question { margin-block: 1.4rem; }
+                    img, svg { max-width: 100%; object-fit: contain; }
+                    .worksheet-directions, .worksheet-answer { white-space: pre-wrap; }
+                    .worksheet-page-break { break-before: page; } @media print { button { display: none; } }
+                `, doc.head);
+                const print = node('button', 'Print or save as PDF');
+                print.type = 'button';
+                print.id = 'stem-worksheet-print';
+                doc.body.prepend(print);
+                node('script', "document.getElementById('stem-worksheet-print').onclick = function () { window.print(); };", doc.body);
+                printWindow.document.open();
+                printWindow.document.write('<!doctype html>' + doc.documentElement.outerHTML);
+                printWindow.document.close();
+                return 'Print preview opened.';
+            }
+            const media = {};
+            let count = 0;
+            for (const img of doc.images) {
+                const url = new URL(img.src);
+                if (url.origin !== location.origin) {
+                    img.replaceWith(doc.createTextNode(img.alt || 'External figure'));
+                    continue;
+                }
+                const response = await fetch(url);
+                if (!response.ok) throw new Error('Unable to include the figure ' + (img.alt || url.pathname) + '.');
+                const extension = /\.(png|jpg|jpeg|gif|svg|webp)$/i.exec(url.pathname)?.[1] || 'png';
+                const path = 'media/figure-' + (++count) + '.' + extension;
+                media[path] = new Uint8Array(await response.arrayBuffer());
+                img.setAttribute('src', path);
+            }
+            const base = root.dataset.root + '/javascript/weavon/';
+            const {createWeavon} = await import(base + 'weavon.js');
+            const weavon = await createWeavon(fetch(base + 'weavon_wasm.wasm'));
+            doc.querySelector('title').remove();
+            const ast = JSON.parse(weavon.convert({input: doc.documentElement.outerHTML, from: 'html+tex_math_single_backslash', to: 'json'}));
+            ast.blocks = ast.blocks.flatMap(block => {
+                if (block.t === 'Div' && block.c[0][1].includes('worksheet-page-break')) {
+                    return [{t: 'RawBlock', c: ['openxml', '<w:p><w:r><w:br w:type="page"/></w:r></w:p>']}, ...block.c[1]];
+                }
+                return [block];
+            });
+            const result = weavon.convertBytesWithLog({input: JSON.stringify(ast), from: 'json', to: 'docx', media});
+            download(new Blob([result.output], {type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}), name + '.docx');
+            return 'Student DOCX downloaded.';
+        } catch (error) {
+            if (printWindow) printWindow.close();
+            throw error;
+        }
+    }
+
+    function enableApply() {
+        byId('apply-grades').disabled = !state.grades.some(item => item.selected && item.suggestion);
+    }
+
+    function renderGrades() {
+        const list = byId('grade-items');
+        list.replaceChildren();
+        if (!state.grades.length) node('p', 'No eligible ungraded text responses.', list);
+        for (const item of state.grades) {
+            const card = node('article', null, list);
+            node('h3', item.name + ' · Question ' + (item.question + 1) + ', part ' + (item.part + 1), card);
+            node('blockquote', item.response, card);
+            button('Suggest grade', card, () => run('Reading the response against the rubric…', async () => {
+                const {suggestion} = await api('suggest', {uid: item.uid, question: item.question, part: item.part});
+                item.suggestion = suggestion;
+                item.selected = false;
+                renderGrades();
+                return 'Review and edit the proposed score before applying it.';
+            }));
+            if (!item.suggestion) continue;
+            const proposed = item.suggestion;
+            const criteria = node('ul', null, card);
+            for (const criterion of proposed.criteria) {
+                node('li', criterion.criterion + ' (' + criterion.score + '/' + criterion.max + ') · ' + criterion.evidence, criteria);
+            }
+            field(card, 'Awarded points (maximum ' + item.points + ')', proposed.points,
+                value => { proposed.points = value; }, {type: 'number', max: item.points});
+            field(card, 'Feedback for student', proposed.feedback, value => { proposed.feedback = value; }, {rows: 3});
+            field(card, 'Select this score to apply', item.selected, value => {
+                item.selected = value;
+                enableApply();
+            }, {type: 'checkbox'});
+        }
+        enableApply();
+    }
+
+    root.querySelectorAll('[data-tab]').forEach(tab => tab.addEventListener('click', () => {
+        root.querySelectorAll('[data-tab]').forEach(other => other.setAttribute('aria-current', other === tab ? 'page' : 'false'));
+        root.querySelectorAll('.studio-panel').forEach(panel => { panel.hidden = panel !== byId(tab.dataset.tab); });
+    }));
+    root.querySelector('[data-tab]').setAttribute('aria-current', 'page');
+    byId('draft-title').oninput = event => { state.draft.title = event.target.value; invalidateDraft(); };
+    byId('add-draft').onclick = () => { state.draft.questions.push(blankQuestion()); invalidateDraft(); renderDraft(); };
+    byId('generate').onsubmit = event => {
+        event.preventDefault();
+        const form = new FormData(event.target);
+        run('Drafting and checking questions…', async () => {
+            const data = await api('generate', {brief: form.get('brief'), count: Number(form.get('count'))});
+            state.draft = data.draft;
+            renderDraft();
+            showChecks(data.checks);
+            return 'Draft ready to review.';
+        });
+    };
+    byId('check').onclick = () => run('Checking the draft…', async () => {
+        showChecks((await api('check', {draft: state.draft})).checks);
+        return 'Review the engine checks below.';
+    });
+    byId('repair').onclick = () => run('Repairing flagged questions…', async () => {
+        const {draft, checks} = await api('repair', {draft: state.draft});
+        state.draft = draft;
+        renderDraft();
+        showChecks(checks);
+        return 'Review the revised questions and engine checks.';
+    });
+    byId('save-draft').onclick = () => run('Saving and checking the draft…', async () => {
+        const {saved, checks} = await api('saveDraft', {draft: state.draft, revision: state.draftRev});
+        state.draft = saved.document;
+        state.draftRev = saved.revision;
+        showChecks(checks);
+        byId('publish').textContent = 'Add checked draft to assessment';
+        byId('publish').disabled = checks.some(item => item.error);
+        return byId('publish').disabled ? 'Draft saved. Correct the highlighted questions before adding them.' : 'Checked draft saved.';
+    });
+    byId('publish').onclick = () => run('Adding questions to the assessment…', async () => {
+        const {saved} = await api('publish', {revision: state.draftRev});
+        state.draft = saved.document;
+        state.draftRev = saved.revision;
+        renderDraft();
+        return saved.document.published.length + ' questions added to the assessment.';
+    });
+    byId('load-sheet').onclick = () => run('Rendering the assignment questions…', async () => {
+        const {worksheet} = await api('worksheetSource', {});
+        state.shelf = worksheet.questions;
+        if (!state.sheet) state.sheet = copy(worksheet);
+        renderSheet();
+        return 'Assignment questions loaded into the shelf.';
+    });
+    byId('sheet-title').oninput = event => { state.sheet.title = event.target.value; };
+    byId('sheet-directions').oninput = event => { state.sheet.directions = event.target.value; };
+    byId('undo').onclick = () => {
+        state.sheet = state.history.pop();
+        renderSheet();
+    };
+    byId('save-sheet').onclick = () => run('Saving the editable worksheet…', async () => {
+        const {saved} = await api('saveWorksheet', {worksheet: state.sheet, revision: state.sheetRev});
+        state.sheet = saved.document;
+        state.sheetRev = saved.revision;
+        renderSheet();
+        return 'Editable worksheet saved.';
+    });
+    byId('import').onchange = event => {
+        const [file] = event.target.files;
+        event.target.value = '';
+        if (!file) return;
+        run('Opening worksheet…', async () => {
+            if (file.size > 2500000) throw new Error('The worksheet exceeds the file size limit.');
+            const data = JSON.parse(await file.text());
+            if (data.format !== 'myopenstem/worksheet' || data.version !== 1) throw new Error('Choose a MyOpenSTEM worksheet file.');
+            const {worksheet} = await api('checkWorksheet', {worksheet: data.worksheet});
+            layoutChange(() => { state.sheet = worksheet; });
+            return 'Worksheet opened. Save it to keep your edits here.';
+        });
+    };
+    for (const [id, output] of [['download', 'json'], ['docx', 'docx']]) {
+        byId(id).onclick = () => run('Preparing worksheet download…', () => exportSheet(output));
+    }
+    for (const output of ['print', 'key']) {
+        byId(output).onclick = () => {
+            if (state.busy) return;
+            const popup = window.open('', '_blank');
+            if (!popup) {
+                message('Allow popups for this site to open the print view.', true);
+                return;
+            }
+            popup.opener = null;
+            run('Preparing the print view…', () => exportSheet(output, popup));
+        };
+    }
+    byId('settings').onsubmit = event => {
+        event.preventDefault();
+        const form = new FormData(event.target);
+        run('Saving AI settings…', async () => {
+            const {saved} = await api('settings', {revision: state.settingsRev, hints: form.get('hints'), grading: form.has('grading'),
+                rubric: form.get('rubric'), hintNotes: form.get('hintNotes')});
+            state.settingsRev = saved.revision;
+            state.grades = [];
+            byId('grade-items').replaceChildren();
+            enableApply();
+            return 'AI settings saved.';
+        });
+    };
+    byId('load-grades').onclick = () => run('Loading ungraded responses…', async () => {
+        state.grades = (await api('gradeList', {})).items;
+        renderGrades();
+    });
+    byId('apply-grades').onclick = () => run('Applying selected scores to the gradebook…', async () => {
+        let applied = 0;
+        const skipped = [];
+        for (const item of state.grades.filter(item => item.selected && item.suggestion)) {
+            const {token, points, feedback} = item.suggestion;
+            try {
+                if (points === '' || !Number.isFinite(Number(points))) throw new Error('Enter awarded points.');
+                await api('applyGrade', {token, points: Number(points), feedback});
+                state.grades.splice(state.grades.indexOf(item), 1);
+                applied++;
+            } catch (error) {
+                skipped.push(item.name + ', question ' + (item.question + 1) + ': ' + error.message);
+            }
+        }
+        renderGrades();
+        return applied + ' scores applied.' + (skipped.length ? ' ' + skipped.join(' ') : '');
+    });
+    run('Loading assessment studio…', async () => {
+        const {draft, worksheet, settings} = await api('load');
+        if (draft.document) state.draft = draft.document;
+        state.draftRev = draft.revision;
+        state.sheet = worksheet.document;
+        state.sheetRev = worksheet.revision;
+        state.settingsRev = settings.revision;
+        const form = byId('settings').elements;
+        form.hints.value = settings.document.hints;
+        form.grading.checked = settings.document.grading;
+        form.rubric.value = settings.document.rubric;
+        form.hintNotes.value = settings.document.hintNotes;
+        renderDraft();
+        renderSheet();
+    });
+})();

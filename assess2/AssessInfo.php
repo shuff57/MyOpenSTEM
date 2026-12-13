@@ -1461,6 +1461,7 @@ class AssessInfo
     }
 
     //unpack itemorder
+    $settings['raw_itemorder'] = $settings['itemorder'];
     $itemorder = json_decode($settings['itemorder'], true);
     //temp handling of old format
     if ($itemorder === null) {
@@ -1503,7 +1504,7 @@ class AssessInfo
 
     foreach ($settings as $k=>$v) {
       //convert numeric strings to numbers
-      if (is_string($v) && is_numeric($v) && $k != 'name') {
+      if (is_string($v) && is_numeric($v) && $k != 'name' && $k !== 'raw_itemorder') {
         $settings[$k] = $v + 0;
       }
     }

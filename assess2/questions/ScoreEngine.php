@@ -718,7 +718,7 @@ class ScoreEngine
             }
         }
 
-        if ($quesData['qtype'] === 'multipart') {
+        if ($qtype === 'multipart') {
             $answeights = resolveQuestionPartWeights(
                 $answeights, $scoreQuestionParams->getPartPointWeights(), $scoremethodwhole
             );
