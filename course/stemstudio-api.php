@@ -168,20 +168,23 @@ try {
             }
             $grading = ($body['grading'] ?? false) === true;
             $rubric = stemStudioText($body['rubric'] ?? '', 3000);
-            if ($grading) {
-                if (!stemStudioCanGradeWithAi()) {
-                    throw new InvalidArgumentException(_('The site administrator must enable the model for response text.'));
-                }
-                stemStudioRubric($rubric);
+            if ($grading && !stemStudioCanGradeWithAi()) {
+                throw new InvalidArgumentException(_('The site administrator must enable the model for response text.'));
             }
-            $overrides = $settings['document']['rubricOverrides'];
-            if (array_key_exists('rubricOverrides', $body)) {
+            $hasRubricEdits = array_key_exists('rubricOverrides', $body);
+            $questions = [];
+            if ($hasRubricEdits || ($grading && $rubric === '')) {
                 $info = new AssessInfo($DBH, $aid, $cid, 'all', true);
-                $overrides = stemStudioValidateRubricOverrides($body['rubricOverrides'], stemStudioRubricQuestions($DBH, $info));
+                $questions = stemStudioRubricQuestions($DBH, $info);
             }
-            $result = ['saved' => stemStudioSave($DBH, $aid, 0, 'settings', $revision,
-                ['hints' => $hints, 'grading' => $grading, 'rubric' => $rubric, 'rubricOverrides' => $overrides,
-                    'hintNotes' => stemStudioText($body['hintNotes'] ?? '', 4000)])];
+            $overrides = $hasRubricEdits ? stemStudioValidateRubricOverrides($body['rubricOverrides'], $questions)
+                : $settings['document']['rubricOverrides'];
+            $document = ['hints' => $hints, 'grading' => $grading, 'rubric' => $rubric, 'rubricOverrides' => $overrides,
+                'hintNotes' => stemStudioText($body['hintNotes'] ?? '', 4000)];
+            if ($grading) {
+                stemStudioValidateGradingRubrics($document, $questions);
+            }
+            $result = ['saved' => stemStudioSave($DBH, $aid, 0, 'settings', $revision, $document)];
             break;
         case 'pauseGradeQueue':
             stemGradeQueuePause($DBH, $aid, $userid);

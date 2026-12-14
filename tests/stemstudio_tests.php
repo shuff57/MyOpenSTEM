@@ -178,6 +178,42 @@ verifyStudio(stemStudioResolveRubric($rubricSettings, 9, 93, 1) === ['text' => '
     'Expected a replacement question to inherit the assignment rubric');
 verifyStudio(stemStudioResolveRubric(['rubric' => 'Clear reasoning | 1'], 9, 92, 1)['scope'] === 'assignment',
     'Existing assessment rubrics must work without an overrides field');
+$writtenQuestions = $rubricQuestions + [10 => ['questionSetId' => 94, 'label' => 'Explanation', 'parts' => []]];
+$covered = ['rubric' => '', 'rubricOverrides' => $rubricSettings['rubricOverrides'] +
+    [10 => ['questionSetId' => 94, 'rubric' => 'Uses evidence | 2', 'parts' => []]]];
+stemStudioValidateGradingRubrics($covered, $writtenQuestions);
+verifyStudio(stemStudioResolveRubric($covered, 10, 94, 0)['scope'] === 'question',
+    'Allow grading without an assignment rubric when question and part rubrics cover the assessment');
+foreach ([
+    ['Wave, part 3', [9 => ['questionSetId' => 92, 'rubric' => '', 'parts' => [1 => 'Horizontal distance | 3']]] + $covered['rubricOverrides']],
+    ['Explanation', [10 => ['questionSetId' => 95, 'rubric' => 'Uses evidence | 2']] + $covered['rubricOverrides']],
+] as [$missing, $overrides]) {
+    $error = '';
+    try {
+        stemStudioValidateGradingRubrics(['rubric' => '', 'rubricOverrides' => $overrides], $writtenQuestions);
+    } catch (InvalidArgumentException $exception) {
+        $error = $exception->getMessage();
+    }
+    verifyStudio(str_contains($error, $missing), 'Identify the uncovered question or part when a rubric is required');
+}
+stemStudioValidateGradingRubrics(['rubric' => 'Uses evidence | 1', 'rubricOverrides' => []], $writtenQuestions);
+try {
+    stemStudioValidateGradingRubrics(['rubric' => 'Missing criterion weight', 'rubricOverrides' => []], $writtenQuestions);
+    $error = '';
+} catch (InvalidArgumentException $exception) {
+    $error = $exception->getMessage();
+}
+verifyStudio(str_contains($error, 'Criterion | points'), 'Validate the format of a supplied assignment rubric');
+try {
+    stemStudioEvaluateResponse($DBH, ['document' => $covered], [
+        'response' => 'An explanation', 'qid' => 10, 'questionSetId' => 95,
+    ], 0);
+    $error = '';
+} catch (InvalidArgumentException $exception) {
+    $error = $exception->getMessage();
+}
+verifyStudio(str_contains($error, 'Add a rubric for this written response'),
+    'Stop before model evaluation if a replacement question no longer has a rubric');
 try {
     $override[9]['parts'][0] = 'Numeric part | 2';
     stemStudioValidateRubricOverrides($override, $rubricQuestions);

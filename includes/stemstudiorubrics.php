@@ -29,6 +29,24 @@ function stemStudioResolveRubric(array $settings, int $qid, int $questionSetId, 
     return ['text' => $settings['rubric'], 'scope' => 'assignment'];
 }
 
+function stemStudioValidateGradingRubrics(array $settings, array $questions): void {
+    if ($settings['rubric'] !== '') {
+        stemStudioRubric($settings['rubric']);
+        return;
+    }
+    foreach ($questions as $qid => $question) {
+        foreach ($question['parts'] ?: [0] as $part) {
+            $rubric = stemStudioResolveRubric($settings, (int)$qid, $question['questionSetId'], $part);
+            if ($rubric['text'] === '') {
+                $label = $question['parts']
+                    ? sprintf(_('%1$s, part %2$d'), $question['label'], $part + 1)
+                    : $question['label'];
+                throw new InvalidArgumentException(sprintf(_('Add a rubric for %s or enter an assignment rubric.'), $label));
+            }
+        }
+    }
+}
+
 function stemStudioWrittenParts(array $render): array {
     $parts = [];
     if (empty($render['errors'])) {

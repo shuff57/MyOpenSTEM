@@ -135,9 +135,10 @@ require_once '../header.php';
             <label>Teacher guidance for hints <textarea name="hintNotes" rows="3" maxlength="4000" placeholder="Ask students to locate the minimum and maximum."></textarea></label>
             <label class="studio-inline"><input type="checkbox" name="grading" <?= stemStudioCanGradeWithAi() ? '' : 'disabled' ?>> Suggest grades for ungraded free responses</label>
             <?php if (!stemStudioCanGradeWithAi()) { ?><p>The site administrator can enable the model for response text.</p><?php } ?>
-            <label>Assignment rubric, one criterion per line as Criterion | points
+            <label>Assignment rubric
                 <textarea name="rubric" rows="5" maxlength="3000" placeholder="Correct reasoning | 3&#10;Clear explanation | 2"></textarea>
             </label>
+            <p>AI grading uses this rubric for written responses without a question or part rubric. Enter one criterion per line as Criterion | points.</p>
             <details id="studio-rubric-overrides" class="studio-rubric-settings">
                 <summary>Rubrics by question and part</summary>
                 <p>Leave a part rubric blank to use the question rubric. Leave both blank to use the assignment rubric. Criterion points are scaled to the part’s maximum score.</p>

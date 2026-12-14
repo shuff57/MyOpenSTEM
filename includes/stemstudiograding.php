@@ -94,6 +94,9 @@ function stemStudioEvaluateResponse(PDO $db, array $settings, array $context, in
         throw new StemStudioConflict(_('This part has no eligible ungraded text response.'));
     }
     $rubric = stemStudioResolveRubric($settings['document'], $context['qid'], $context['questionSetId'], $part);
+    if ($rubric['text'] === '') {
+        throw new InvalidArgumentException(_('Add a rubric for this written response or enter an assignment rubric before requesting a suggestion.'));
+    }
     $criteria = stemStudioRubric($rubric['text']);
     $render = stemStudioRender($db, $context['question'], (int)$context['seed']);
     if (!empty($render['errors'])) {
