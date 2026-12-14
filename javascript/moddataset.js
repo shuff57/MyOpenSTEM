@@ -227,21 +227,17 @@ $("input[name=imgfile]").on("change", function(event) {
 
 function saveEditors() {
 	try {
-		if (controlEditor) controlEditor.save();
-		if (window.tinymce) {
-			window.tinymce.triggerSave();
-			if (editoron) {
-				tinymce.get("qtext").save();
-			} else {
-				qEditor["qtext"].save();
-			}
-			if (seditoron) {
-				tinymce.get("solution").save();
-			} else {
-				qEditor["solution"].save();
-			}
+		controlEditor?.save();
+		window.tinymce?.triggerSave();
+		if (editoron) {
+			window.tinymce?.get("qtext")?.save();
 		} else {
-			for (i in qEditor) { qEditor[i].save(); }
+			qEditor.qtext?.save();
+		}
+		if (seditoron) {
+			window.tinymce?.get("solution")?.save();
+		} else {
+			qEditor.solution?.save();
 		}
 		return true;
 	} catch (err){

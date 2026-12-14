@@ -174,7 +174,9 @@ function vershionWorksheetDocument($node, array $media, ?array &$figures, ?array
     }
     $type = $node['type'] ?? '';
     if ($type === 'text') {
-        $text = htmlspecialchars(stemStudioText($node['text'] ?? '', 60000), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $raw = $node['text'] ?? '';
+        $text = htmlspecialchars(vershionWorksheetLegacyMath(stemStudioText($raw, 60000)),
+            ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         foreach ($node['marks'] ?? [] as $mark) {
             $tag = match (is_string($mark) ? $mark : ($mark['type'] ?? '')) {
                 'bold', 'strong' => 'strong', 'italic', 'em' => 'em', 'subscript' => 'sub', 'superscript' => 'sup', default => '',
@@ -184,7 +186,6 @@ function vershionWorksheetDocument($node, array $media, ?array &$figures, ?array
             }
         }
         // Text nodes can have significant whitespace between differently formatted phrases.
-        $raw = $node['text'] ?? '';
         return (preg_match('/^\s/u', $raw) ? ' ' : '') . $text . (preg_match('/\s$/u', $raw) ? ' ' : '');
     }
     if ($type === 'inline-math' || $type === 'display-math') {
@@ -220,6 +221,16 @@ function vershionWorksheetDocument($node, array $media, ?array &$figures, ?array
         'table' => 'table', 'table-row' => 'tr', 'table-cell' => 'td', 'table-header' => 'th', default => '',
     };
     return $tag === '' ? $html : "<$tag>$html</$tag>";
+}
+
+function vershionWorksheetLegacyMath(string $text): string {
+    // Older worksheet packages put TeX in ordinary text nodes with dollar fences.
+    // A closing dollar followed by a letter or digit is not a math delimiter.
+    $fences = <<<'REGEX'
+~(?<![\\$])\$\$(?!\$)([^$\r\n]+)\$\$(?!\$)|(?<![\\$])\$(?![\s$])((?:\\.|[^\\$\r\n])+?)(?<!\s)\$(?![\p{L}\p{N}_$])~u
+REGEX;
+    return preg_replace_callback($fences, static fn($match) =>
+        isset($match[2]) ? '\\(' . $match[2] . '\\)' : '\\[' . $match[1] . '\\]', $text);
 }
 
 function vershionWorksheetPlain(string $html): string {

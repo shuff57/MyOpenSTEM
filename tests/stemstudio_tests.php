@@ -278,6 +278,9 @@ verifyStudio($imported['title'] === 'Practice test' && $imported['questions'][0]
 verifyStudio(isset($imported['figures'][$figureId]) && str_contains($imported['questions'][1]['html'], '#stem-worksheet-figure-' . $figureId) &&
     $imported === stemStudioValidateWorksheet($imported),
     'Keep validated, embedded figures attached through worksheet validation');
+verifyStudio(vershionWorksheetLegacyMath('Prices are $5 or $10. Plot $y=2\cos(x)-1$ and use $0$ to $2\pi$.') ===
+    'Prices are $5 or $10. Plot \(y=2\cos(x)-1\) and use \(0\) to \(2\pi\).', 'Render legacy verSHion math without changing prices');
+verifyStudio(vershionWorksheetLegacyMath('Solve $$x^2=9$$.') === 'Solve \[x^2=9\].', 'Preserve display math from legacy packages');
 $package['exams'][0]['positions'][1]['question']['question'] = 'missing';
 try {
     vershionWorksheet($package);
