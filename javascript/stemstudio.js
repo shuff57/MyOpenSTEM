@@ -297,6 +297,24 @@
         };
     }
 
+    function worksheetContent(element, html, figures) {
+        const template = element.ownerDocument.createElement('template');
+        template.innerHTML = html;
+        for (const img of template.content.querySelectorAll('img')) {
+            const id = /^#stem-worksheet-figure-([a-f0-9]{64})$/.exec(img.getAttribute('src'))?.[1];
+            if (id) {
+                const figure = figures?.[id];
+                if (!figure) {
+                    img.replaceWith(element.ownerDocument.createTextNode(img.alt || 'Missing figure'));
+                    continue;
+                }
+                img.dataset.worksheetFigure = id;
+                img.src = 'data:' + figure.mimeType + ';base64,' + figure.data;
+            }
+        }
+        element.replaceChildren(template.content);
+    }
+
     function renderSheet() {
         const shelf = byId('shelf');
         const list = byId('sheet-items');
@@ -334,7 +352,7 @@
                 item.parts.map((points, part) => 'Part ' + (part + 1) + ': ' + points).join(' · ') : ''), row);
             const content = node('div', null, row);
             content.className = 'studio-question-html';
-            content.innerHTML = item.html;
+            worksheetContent(content, item.html, state.sheet.figures);
             if (window.rendermathnode) window.rendermathnode(content);
             const editing = node('details', null, row);
             node('summary', 'Edit question text and answer key', editing);
@@ -344,15 +362,20 @@
             editable.setAttribute('role', 'textbox');
             editable.setAttribute('aria-label', 'Question text');
             editable.setAttribute('aria-multiline', 'true');
-            editable.innerHTML = item.html;
+            worksheetContent(editable, item.html, state.sheet.figures);
             editable.addEventListener('paste', event => {
                 event.preventDefault();
                 document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
             });
             editable.addEventListener('drop', event => event.preventDefault());
             editable.addEventListener('input', () => {
-                item.html = editable.innerHTML;
-                content.innerHTML = item.html;
+                const copy = editable.cloneNode(true);
+                for (const img of copy.querySelectorAll('img[data-worksheet-figure]')) {
+                    img.setAttribute('src', '#stem-worksheet-figure-' + img.dataset.worksheetFigure);
+                    delete img.dataset.worksheetFigure;
+                }
+                item.html = copy.innerHTML;
+                worksheetContent(content, item.html, state.sheet.figures);
             });
             field(editing, 'Answer key', item.key, value => { item.key = value; }, {rows: 2});
             field(row, 'Work lines', item.lines, value => { item.lines = Number(value); }, {type: 'number', max: 20, step: '1'});
@@ -386,7 +409,7 @@
             if (item.parts.length) {
                 node('p', item.parts.map((points, part) => 'Part ' + (part + 1) + ': ' + points + ' pts').join(' · '), section);
             }
-            node('div', null, section).innerHTML = item.html;
+            worksheetContent(node('div', null, section), item.html, sheet.figures);
             if (answerKey) node('p', item.key || 'Teacher-scored response', section).className = 'worksheet-answer';
             else for (let line = 0; line < item.lines; line++) node('p', '____________________________________________________________', section);
         });
@@ -420,10 +443,10 @@
                 return 'Editable worksheet downloaded.';
             }
             if (output === 'vershion') {
-                const {vershionPackage} = await import('./stemstudio-vershion.js?v=1');
+                const {vershionPackage} = await import('./stemstudio-vershion.js?v=2');
                 const {file, notes} = await vershionPackage(worksheet, root.dataset.worksheetPartLabel);
                 download(new Blob([JSON.stringify(file)], {type: 'application/json'}), name + '.parrot.json');
-                return ['Worksheet downloaded. In verSHion, choose Import and open this file.', ...notes].join(' ');
+                return ['verSHion package downloaded.', ...notes].join(' ');
             }
             const doc = worksheetDocument(worksheet, output === 'key', !!printWindow);
             if (printWindow) {
@@ -449,13 +472,15 @@
             let count = 0;
             for (const img of doc.images) {
                 const url = new URL(img.src);
-                if (url.origin !== location.origin) {
+                const embedded = worksheet.figures?.[img.dataset.worksheetFigure];
+                if (!embedded && url.origin !== location.origin) {
                     img.replaceWith(doc.createTextNode(img.alt || 'External figure'));
                     continue;
                 }
                 const response = await fetch(url);
                 if (!response.ok) throw new Error('Unable to include the figure ' + (img.alt || url.pathname) + '.');
-                const extension = /\.(png|jpg|jpeg|gif|svg|webp)$/i.exec(url.pathname)?.[1] || 'png';
+                const extension = embedded ? (embedded.mimeType === 'image/jpeg' ? 'jpg' : 'png') :
+                    /\.(png|jpg|jpeg|gif|svg|webp)$/i.exec(url.pathname)?.[1] || 'png';
                 const path = 'media/figure-' + (++count) + '.' + extension;
                 const figure = await response.blob();
                 media[path] = new Uint8Array(await figure.arrayBuffer());
@@ -836,8 +861,7 @@
         run('Opening worksheet…', async () => {
             if (file.size > 2500000) throw new Error('The worksheet exceeds the file size limit.');
             const data = JSON.parse(await file.text());
-            if (data.format !== 'myopenstem/worksheet' || data.version !== 1) throw new Error('Choose a MyOpenSTEM worksheet file.');
-            const {worksheet} = await api('checkWorksheet', {worksheet: data.worksheet});
+            const {worksheet} = await api('openWorksheet', data);
             layoutChange(() => { state.sheet = worksheet; });
             return 'Worksheet opened. Save it to keep your edits here.';
         });
@@ -877,6 +901,12 @@
             state.gradeRevision = saved.revision;
             state.gradingEnabled = saved.document.grading;
             state.rubricOverrides = saved.document.rubricOverrides;
+            event.target.elements.rubric.value = saved.document.rubric;
+            for (const {qid, rubric, partEditors} of state.rubricEditors ?? []) {
+                const stored = state.rubricOverrides[qid];
+                rubric.value = stored?.rubric ?? '';
+                for (const [part, input] of partEditors) input.value = stored?.parts?.[part] ?? '';
+            }
             state.grades = [];
             byId('grade-items').replaceChildren();
             updateGradeSelection();

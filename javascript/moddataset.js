@@ -253,7 +253,7 @@ function saveEditors() {
 if (FormData){ // Only allow quicksave if FormData object exists
 	$(function () {
 		// use quicksave and exit instead of regular form submission
-		$("button[type=submit]").attr("type","button").on('click', function() {
+		$("#mainform button[type=submit]").attr("type","button").on('click', function() {
 			quickSaveQuestion(true);
 		});
 	});
@@ -267,7 +267,7 @@ if (FormData){ // Only allow quicksave if FormData object exists
 		}
 
 		// Get form data
-		var data = new FormData($("form")[0]);
+		var data = new FormData(document.getElementById("mainform"));
 		var cleara11yreviews = ($("[name=cleara11yreviews]").prop("checked") === true);
 
 		$.ajax({
@@ -293,7 +293,7 @@ if (FormData){ // Only allow quicksave if FormData object exists
 					quickSaveQuestion.errorFunc();
 				}
 				// Change form action and url in address bar
-				$("form")[0].action = quickSaveQuestion.url;
+				document.getElementById("mainform").action = quickSaveQuestion.url;
 				if (window.history.replaceState) window.history.replaceState({}, "qs", quickSaveQuestion.url);
 				// Change outputmsg and errmsg
 				$("#outputmsgContainer").html(res.outputmsg).toggleClass("cpmid", res.outputmsg !== '');

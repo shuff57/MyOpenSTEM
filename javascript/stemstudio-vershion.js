@@ -154,9 +154,17 @@ export async function vershionPackage(sheet, partLabel = 'Part %d') {
             const alt = img.alt.trim();
             const src = img.getAttribute('src');
             const url = src && URL.canParse(src, location.href) ? new URL(src, location.href) : null;
-            if (!figure && url?.origin === location.origin && !img.closest(choiceGroup)) {
-                if (!assets.has(url.href)) assets.set(url.href, await figureAsset(url, alt || url.pathname));
-                const asset = assets.get(url.href);
+            const id = /^#stem-worksheet-figure-([a-f0-9]{64})$/.exec(src)?.[1];
+            const embedded = sheet.figures?.[id];
+            if (!figure && (embedded || (!id && url?.origin === location.origin)) && !img.closest(choiceGroup)) {
+                let asset;
+                if (embedded) {
+                    const extension = embedded.mimeType === 'image/jpeg' ? 'jpg' : 'png';
+                    asset = {id: 'sha256:' + id, filename: id + '.' + extension, ...embedded};
+                } else {
+                    if (!assets.has(url.href)) assets.set(url.href, await figureAsset(url, alt || url.pathname));
+                    asset = assets.get(url.href);
+                }
                 media.set(asset.id, asset);
                 figure = {id: asset.id, alt};
                 img.remove();
@@ -184,7 +192,7 @@ export async function vershionPackage(sheet, partLabel = 'Part %d') {
         questions.push({...question, points: item.points});
     }
     if (sheet.questions.some(item => item.lines || item.pageBreak)) {
-        notes.add('verSHion applies its own page layout. Add work lines there if needed.');
+        notes.add('The package carries the questions. Use the MyOpenSTEM worksheet export to include work lines and page breaks.');
     }
     const generator = {name: 'MyOpenSTEM', version: '1'};
     const name = sheet.title;

@@ -359,7 +359,7 @@ function validateQuickQuestionFigure(array $upload, $description): ?string {
     }
     $info = @getimagesize($path);
     if ($info === false || $info[2] !== IMAGETYPE_PNG) {
-        throw new InvalidArgumentException(_('Choose a PNG image exported from verSHion.'));
+        throw new InvalidArgumentException(_('Choose a valid PNG image.'));
     }
     // Bound the decoded image size before asking libpng to read its pixels.
     if ($info[0] * $info[1] > 12000000) {

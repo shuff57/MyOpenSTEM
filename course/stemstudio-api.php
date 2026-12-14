@@ -145,6 +145,17 @@ try {
         case 'worksheetSource':
             $result = ['worksheet' => stemStudioWorksheetSeed($DBH, $cid, $aid)];
             break;
+        case 'openWorksheet':
+            if (($body['format'] ?? '') === 'myopenstem/worksheet' && ($body['version'] ?? null) === 1 &&
+                is_array($body['worksheet'] ?? null)) {
+                $result = ['worksheet' => stemStudioValidateWorksheet($body['worksheet'])];
+            } elseif (in_array($body['format'] ?? '', ['test-parrot/package', 'test-parrot/question-bank'], true)) {
+                require_once '../includes/vendor/vershion/worksheet-package.php';
+                $result = ['worksheet' => vershionWorksheet($body)];
+            } else {
+                throw new InvalidArgumentException(_('Choose a MyOpenSTEM worksheet or a verSHion package.'));
+            }
+            break;
         case 'checkWorksheet':
         case 'saveWorksheet':
             if (!is_array($body['worksheet'] ?? null)) {
@@ -167,7 +178,7 @@ try {
                 throw new InvalidArgumentException(_('AI hints are available on untimed, password-free homework in full, paged, or one-question-at-a-time mode.'));
             }
             $grading = ($body['grading'] ?? false) === true;
-            $rubric = stemStudioText($body['rubric'] ?? '', 3000);
+            $rubric = stemStudioNormalizeRubricText($body['rubric'] ?? '');
             if ($grading && !stemStudioCanGradeWithAi()) {
                 throw new InvalidArgumentException(_('The site administrator must enable the model for response text.'));
             }

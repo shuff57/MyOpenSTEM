@@ -187,11 +187,11 @@ $scienceTemplates['punnett-multipart'] = [
             </fieldset>
         </template>
         <details class="quick-figure-details">
-            <summary><?php echo _('Import a verSHion figure'); ?></summary>
+            <summary><?php echo _('Attach a PNG figure'); ?></summary>
             <p><label for="quick-figure-file"><?php echo _('Student PNG'); ?></label>
                 <input id="quick-figure-file" type="file" name="quickfigure" accept=".png,image/png" aria-describedby="quick-figure-help">
                 <button id="quick-figure-remove" type="button" class="linkbutton" hidden><?php echo _('Remove figure'); ?></button><br>
-                <span id="quick-figure-help"><?php echo _('In verSHion, use Export PNG or choose the student file from Student + key.'); ?></span></p>
+                <span id="quick-figure-help"><?php echo _('Choose the image students should see with the question.'); ?></span></p>
             <p><label for="quick-figure-alt"><?php echo _('Figure description (alt text)'); ?></label>
                 <input id="quick-figure-alt" type="text" name="quickquestion[figurealt]" maxlength="254"></p>
             <p><img id="quick-figure-preview" alt="" style="max-width: min(100%, 28rem); max-height: 16rem" hidden></p>

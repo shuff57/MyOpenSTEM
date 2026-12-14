@@ -2,6 +2,40 @@
 
 require_once __DIR__ . '/stemstudioauthor.php';
 
+function stemStudioNormalizeRubricText($value): string {
+    $text = stemStudioText($value, 3000);
+    if (preg_match('/\|\h*[1-9][0-9]?\h*$/m', $text) || !preg_match('/\(\d+(?:\.\d+)?\h*pts?\b/i', $text)) {
+        return $text;
+    }
+    require_once __DIR__ . '/vendor/ogre/rubric-text.php';
+    $criteria = ogrePointCriteria($text);
+    $divisor = 0;
+    $nativePoints = true;
+    foreach ($criteria as $criterion) {
+        $value = $criterion['points'];
+        $nativePoints = $nativePoints && $value <= 99000 && $value % 1000 === 0;
+        while ($value > 0) {
+            [$divisor, $value] = [$value, $divisor % $value];
+        }
+    }
+    if (!$divisor) {
+        throw new InvalidArgumentException(_('Paste at least one scored OGRE criterion.'));
+    }
+    // A common divisor keeps fractional OGRE point ratios exact in the native integer format.
+    $divisor = $nativePoints ? 1000 : $divisor;
+    $lines = [];
+    foreach ($criteria as $criterion) {
+        $weight = intdiv($criterion['points'], $divisor);
+        if ($weight > 99) {
+            throw new InvalidArgumentException(_('Use simpler OGRE point ratios that fit criterion weights from 1 to 99.'));
+        }
+        $lines[] = str_replace('|', '/', $criterion['text']) . ' | ' . $weight;
+    }
+    $rubric = stemStudioText(implode("\n", $lines), 3000);
+    stemStudioRubric($rubric);
+    return $rubric;
+}
+
 function stemStudioRubric(string $text): array {
     $criteria = [];
     foreach (preg_split('/\R/u', trim($text)) as $line) {
@@ -237,7 +271,7 @@ function stemStudioValidateRubricOverrides($overrides, array $questions): array 
         if (!$question || !is_array($entry) || ($entry['questionSetId'] ?? null) !== $question['questionSetId']) {
             throw new StemStudioConflict(_('The rubric question changed. Reload the assignment before saving its rubrics.'));
         }
-        $rubric = stemStudioText($entry['rubric'] ?? '', 3000);
+        $rubric = stemStudioNormalizeRubricText($entry['rubric'] ?? '');
         $parts = $entry['parts'] ?? [];
         if (!is_array($parts) || array_diff(array_keys($parts), $question['parts'])) {
             throw new InvalidArgumentException(sprintf(_('Choose a written part for %s.'), $question['label']));
@@ -248,7 +282,7 @@ function stemStudioValidateRubricOverrides($overrides, array $questions): array 
                 stemStudioRubric($rubric);
             }
             foreach ($parts as $part => $text) {
-                $text = stemStudioText($text, 3000);
+                $text = stemStudioNormalizeRubricText($text);
                 if ($text !== '') {
                     stemStudioRubric($text);
                     $partRubrics[$part] = $text;

@@ -115,12 +115,35 @@ function stemStudioWorksheetWithTex(array $sheet, bool $includeKey = false): arr
     return $sheet;
 }
 
+function stemStudioWorksheetFigure(string $id, $data): array {
+    $bytes = is_string($data) && strlen($data) <= 2000000 ? base64_decode($data, true) : false;
+    $image = is_string($bytes) && $bytes !== '' ? @getimagesizefromstring($bytes) : false;
+    if (!$image || !in_array($image['mime'], ['image/png', 'image/jpeg'], true) ||
+        $image[0] < 1 || $image[1] < 1 || $image[0] * $image[1] > 12000000 ||
+        !hash_equals(hash('sha256', $bytes), $id)) {
+        throw new InvalidArgumentException(_('A worksheet figure needs valid embedded PNG or JPEG data.'));
+    }
+    return ['mimeType' => $image['mime'], 'data' => base64_encode($bytes)];
+}
+
 function stemStudioValidateWorksheet(array $sheet): array {
     if (!is_array($sheet['questions'] ?? null) || !array_is_list($sheet['questions']) || count($sheet['questions']) > 150) {
         throw new InvalidArgumentException(_('Invalid worksheet question list.'));
     }
     $clean = ['title' => stemStudioText($sheet['title'] ?? '', 254, true),
         'directions' => stemStudioText($sheet['directions'] ?? '', 5000), 'questions' => []];
+    $figures = $sheet['figures'] ?? [];
+    if (!is_array($figures) || count($figures) > 150) {
+        throw new InvalidArgumentException(_('Invalid worksheet figure list.'));
+    }
+    $figureBytes = 0;
+    foreach ($figures as $id => $figure) {
+        $clean['figures'][$id] = stemStudioWorksheetFigure((string)$id, $figure['data'] ?? null);
+        $figureBytes += strlen($clean['figures'][$id]['data']);
+        if ($figureBytes > 2000000) {
+            throw new InvalidArgumentException(_('The worksheet exceeds the embedded figure size limit.'));
+        }
+    }
     $seen = [];
     foreach ($sheet['questions'] as $item) {
         if (!is_array($item) || !is_string($item['id'] ?? null) || !preg_match('/^[a-f0-9]{16}$/D', $item['id']) ||
@@ -148,6 +171,11 @@ function stemStudioValidateWorksheet(array $sheet): array {
             'key' => stemStudioText($item['key'] ?? '', 10000),
             'lines' => max(0, min(20, (int)($item['lines'] ?? 0))), 'pageBreak' => ($item['pageBreak'] ?? false) === true,
         ];
+    }
+    if (isset($clean['figures'])) {
+        preg_match_all('/#stem-worksheet-figure-([a-f0-9]{64})\b/',
+            implode('', array_column($clean['questions'], 'html')), $references);
+        $clean['figures'] = array_intersect_key($clean['figures'], array_flip($references[1]));
     }
     return $clean;
 }

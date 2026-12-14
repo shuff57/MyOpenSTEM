@@ -21,7 +21,7 @@ $worksheetSourceReady = $draftReady && stemStudioModelSettings()['document']['dr
 $rubricDraftLabel = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude'
     ? _('Draft rubrics with Claude') : _('Draft rubrics with AI');
 $placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=8">';
-$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=12"></script>';
+$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=13"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -74,6 +74,7 @@ require_once '../header.php';
                 </form>
             </div>
         </details>
+        <p><a href="moddataset.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>&amp;from=addq2&amp;dad=1">Open a DAD question file</a></p>
         <p>Review the answers, points, and suggested rubrics before adding the draft to the assessment. For written responses, use one rubric criterion per line in the format Criterion | points.</p>
         <p id="studio-draft-source-note" hidden></p>
         <label>Draft title <input type="text" id="studio-draft-title" maxlength="254"></label>
@@ -104,14 +105,14 @@ require_once '../header.php';
         <h2>Worksheet</h2>
         <div class="studio-actions">
             <button type="button" id="studio-load-sheet">Load assignment questions</button>
-            <label>Open editable worksheet <input type="file" id="studio-import" accept=".json,application/json"></label>
+            <label>Open MyOpenSTEM or verSHion worksheet <input type="file" id="studio-import" accept=".json,application/json"></label>
             <button type="button" id="studio-save-sheet">Save editable worksheet</button>
             <button type="button" id="studio-undo" disabled>Undo layout change</button>
             <button type="button" id="studio-download" disabled>Download editable worksheet</button>
             <button type="button" id="studio-print" disabled>Print student sheet</button>
             <button type="button" id="studio-key" disabled>Print answer key</button>
             <button type="button" id="studio-docx" disabled>Download student DOCX</button>
-            <button type="button" id="studio-vershion" disabled>Export to verSHion</button>
+            <button type="button" id="studio-vershion" disabled>Download verSHion package</button>
         </div>
         <div class="studio-desk">
             <aside><h3>Question shelf</h3><p>Drag a question onto the sheet or use Add.</p><div id="studio-shelf"></div></aside>
@@ -138,7 +139,7 @@ require_once '../header.php';
             <label>Assignment rubric
                 <textarea name="rubric" rows="5" maxlength="3000" placeholder="Correct reasoning | 3&#10;Clear explanation | 2"></textarea>
             </label>
-            <p>AI grading uses this rubric for written responses without a question or part rubric. Enter one criterion per line as Criterion | points.</p>
+            <p>AI grading uses this rubric for written responses without a question or part rubric. Enter one criterion per line as Criterion | points, or paste a point-based OGRE rubric.</p>
             <details id="studio-rubric-overrides" class="studio-rubric-settings">
                 <summary>Rubrics by question and part</summary>
                 <p>Leave a part rubric blank to use the question rubric. Leave both blank to use the assignment rubric. Criterion points are scaled to the part’s maximum score.</p>

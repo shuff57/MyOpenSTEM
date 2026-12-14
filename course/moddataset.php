@@ -826,6 +826,17 @@
         $olnames = implode(", ",$olnames);
     }
 
+    $canImportDad = $canedit && !isset($_GET['id']) && !$quicksave;
+    if ($canImportDad && isset($_FILES['dadquestion']) && !isset($_POST['qtext'])) {
+        require_once '../includes/dadquestionimport.php';
+        try {
+            $line = array_replace($line, loadDadQuestionFile($_FILES['dadquestion']));
+            $outputmsg = Sanitize::encodeStringForDisplay(_('Question loaded. Review the fields and preview it before saving.'));
+        } catch (InvalidArgumentException $error) {
+            $errmsg = Sanitize::encodeStringForDisplay($error->getMessage());
+        }
+    }
+
 	$a11yscan = new A11yScanner($DBH, $cid);
 	$a11yscan->scan($line['control'].';;'.$line['qtext'], '', '', '');
 	$a11yscan->a11ycheckvids();
@@ -925,7 +936,7 @@
 	$placeinhead .= 'var canedit = ' . ($canedit ? "true" : "false") . ';';
 
 	$placeinhead .= '</script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=112926"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=121426"></script>';
 
 	$placeinhead .= "<script src=\"$staticroot/javascript/solver.js?ver=112226\" type=\"text/javascript\"></script>\n";
 	$placeinhead .= '<style type="text/css">.cm-editor {font-size: medium;border: 1px solid #ccc;}
@@ -1007,6 +1018,24 @@
 	if ($canedit && $bada11yreviews>0) {
 		echo '<p class="noticetext a11ynegrev">'.sprintf(_('This question has received %d "needs work" accessibility reviews.'), $bada11yreviews).'</p>';
 	}
+    if ($canImportDad) {
+        $importArgs = ['cid' => $cid, 'dad' => 1];
+        if (isset($_GET['aid'])) {
+            $importArgs += ['aid' => Sanitize::onlyInt($_GET['aid']), 'from' => $from];
+        } else if (isset($_GET['daid'])) {
+            $importArgs['daid'] = Sanitize::onlyInt($_GET['daid']);
+        }
+        $importAction = 'moddataset.php?' . http_build_query($importArgs);
+?>
+<details<?= isset($_GET['dad']) || isset($_FILES['dadquestion']) ? ' open' : '' ?>>
+    <summary><?= _('Open a DAD question file') ?></summary>
+    <form method="post" enctype="multipart/form-data" action="<?= Sanitize::encodeStringForDisplay($importAction) ?>">
+        <label><?= _('DAD question file') ?> <input type="file" name="dadquestion" accept=".php,.txt,.mom,text/plain" required></label>
+        <button type="submit"><?= _('Load into editor') ?></button>
+    </form>
+</details>
+<?php
+    }
 ?>
 <form id=mainform enctype="multipart/form-data" method=post action="<?php echo $formAction; // Sanitized near line 806 ?>">
 <?php

@@ -14,6 +14,8 @@ require_once 'includes/stemstudio.php';
 require_once 'includes/stemstudioworksheet.php';
 require_once 'includes/stemstudiograding.php';
 require_once 'includes/stemstudiosource.php';
+require_once 'includes/dadquestionimport.php';
+require_once 'includes/vendor/vershion/worksheet-package.php';
 $myrights = 40;
 $_SESSION['graphdisp'] = 1;
 $_SESSION['mathdisp'] = 9;
@@ -224,4 +226,64 @@ try {
 verifyStudio($didReject, 'Expected automatic part rubric to be rejected');
 verifyStudio(stemStudioEditableItemOrder('[8,{"type":"pool","n":2,"replace":1,"qids":[4,5],"grouplabel":"Wave"}]')
     === '8,2|1|Wave~4~5', 'Expected existing JSON pools to survive draft publication');
+$dad = dadQuestionEditorFields(<<<'QUESTION'
+// === NAME - DESCRIPTION: Add one ===
+// === SET QUESTION TYPE TO: number ===
+// === COMMON CONTROL ===
+// === Fixed values ===
+$answer = 3
+// === QUESTION TEXT ===
+What is `2 + 1`? $answerbox
+// === ANSWER ===
+$solutionguide = 'The sum is three.'
+QUESTION);
+verifyStudio($dad['qtype'] === 'number' && $dad['description'] === 'Add one' && $dad['solution'] === '$solutionguide' &&
+    str_contains($dad['control'], '// === Fixed values ===') && str_contains($dad['qtext'], '$answerbox'),
+    'Load DAD question sections into the normal question editor fields with their solution guide');
+verifyStudio(stemStudioNormalizeRubricText("## Model\nStarts at seven (1.5pts): Gives t(1).\nRule (2.5pts)\n--- Model Response ---\nSample") ===
+    "Model — Starts at seven — Gives t(1). | 3\nModel — Rule | 5", 'Import OGRE point ratios and descriptions without including the model response');
+try {
+    stemStudioNormalizeRubricText("Proof (2pts, 25%): Explain the result.");
+    $didReject = false;
+} catch (InvalidArgumentException $error) {
+    $didReject = str_contains($error->getMessage(), 'percentage weights');
+}
+verifyStudio($didReject, 'Identify an OGRE rubric whose percentage weights cannot be silently converted');
+
+$doc = fn(string $text) => ['type' => 'document',
+    'content' => [['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => $text]]]]];
+$png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aR1sAAAAASUVORK5CYII=';
+$figureId = hash('sha256', base64_decode($png));
+$choiceStem = $doc('Choose the matching figure.');
+$choiceStem['content'][] = ['type' => 'block-image', 'asset' => 'sha256:' . $figureId, 'alt' => 'Sample figure'];
+$package = ['format' => 'test-parrot/package', 'formatVersion' => '0.1.0', 'questionBanks' => [
+    ['id' => 'samples', 'record' => ['bank' => ['name' => 'Practice', 'questions' => [
+        ['id' => 'choice', 'type' => 'multiple-choice', 'points' => 2, 'stem' => $choiceStem, 'choices' => [
+            ['content' => $doc('First option'), 'correct' => false], ['content' => $doc('Second option'), 'correct' => true],
+        ]],
+        ['id' => 'parts', 'type' => 'multipart', 'points' => 5, 'stem' => $doc('Explain your reasoning.'), 'parts' => [
+            ['stem' => $doc('Part prompt A'), 'points' => 2, 'suggestedAnswer' => $doc('Answer A')],
+            ['stem' => $doc('Part prompt B'), 'points' => 3, 'suggestedAnswer' => $doc('Answer B')],
+        ]],
+    ]], 'media' => [['id' => 'sha256:' . $figureId, 'data' => $png]]]],
+], 'exams' => [['name' => 'Practice test', 'positions' => [
+    ['question' => ['bank' => 'samples', 'question' => 'parts']],
+    ['question' => ['bank' => 'samples', 'question' => 'choice']],
+]]]];
+$imported = vershionWorksheet($package);
+verifyStudio($imported['title'] === 'Practice test' && $imported['questions'][0]['parts'] === [2, 3] &&
+    str_contains($imported['questions'][0]['key'], 'Part 2. Answer B') &&
+    $imported['questions'][1]['key'] === 'B: Second option',
+    'Follow the verSHion exam order and carry multipart weights and choice keys into the editable worksheet');
+verifyStudio(isset($imported['figures'][$figureId]) && str_contains($imported['questions'][1]['html'], '#stem-worksheet-figure-' . $figureId) &&
+    $imported === stemStudioValidateWorksheet($imported),
+    'Keep validated, embedded figures attached through worksheet validation');
+$package['exams'][0]['positions'][1]['question']['question'] = 'missing';
+try {
+    vershionWorksheet($package);
+    $didReject = false;
+} catch (InvalidArgumentException $error) {
+    $didReject = str_contains($error->getMessage(), 'is missing');
+}
+verifyStudio($didReject, 'Reject a broken exam reference instead of omitting a question');
 echo $checks . " studio checks passed" . PHP_EOL;
