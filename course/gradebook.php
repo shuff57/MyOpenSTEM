@@ -508,6 +508,10 @@ if (isset($studentid) || $stu!=0) { //show student view
 	if ($isdiag) {
 		echo "<a href=\"gb-testing.php?cid=$cid\">", _('View diagnostic gradebook'), "</a>";
 	}
+    if ($isteacher && strlen(getenv('IMATHAS_BOOKSHELF_FEEDBACK_SECRET') ?: '') >= 32) {
+        echo '<p><a href="https://oerbookshelf.app/class-learning-profiles?course=', (int)$cid, '">',
+            _('Student learning profiles'), '</a></p>';
+    }
 	echo '<div class="cpmid gradebook-toolbar">';
 	$i = 0;
 
