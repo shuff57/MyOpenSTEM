@@ -432,7 +432,7 @@ body.stem-paper-shell :where(.noticetext) {
     overflow-wrap: anywhere;
 }
 
-body.stem-paper-shell .assess-player .launch-summary:empty {
+body.stem-paper-shell .assess-player :is(.launch-summary, .launch-main > .settings-list):empty {
     display: none;
 }
 
