@@ -19,7 +19,7 @@ $token = $_SESSION['stem_studio_token'] ??= bin2hex(random_bytes(32));
 $draftReady = stemStudioModelReady('draft');
 $rubricDraftLabel = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude'
     ? _('Draft rubrics with Claude') : _('Draft rubrics with AI');
-$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=6">';
+$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=7">';
 $placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=10"></script>';
 require_once '../header.php';
 ?>

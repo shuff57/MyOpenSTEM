@@ -779,7 +779,7 @@ if ($myrights > 5 && $filtercid > 0) {
 $actbar = array();
 
 if ($cansendmsgs) {
-	$actbar[] = "<button type=\"button\" onclick=\"window.location.href='msglist.php?page=$page&cid=$cid&filtercid=$filtercid&filteruid=$filteruid&add=new'\">" . _('Send New Message') . "</button>";
+	$actbar[] = "<button type=\"button\" class=\"primary\" onclick=\"window.location.href='msglist.php?page=$page&cid=$cid&filtercid=$filtercid&filteruid=$filteruid&add=new'\">" . _('Send New Message') . "</button>";
 }
 if ($page == -2) {
 	$actbar[] = "<a href=\"msglist.php?page=1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\">Show All</a>";
@@ -943,9 +943,9 @@ $address = $GLOBALS['basesiteurl'] . "/msgs/msglist.php?cid=$cid&filtercid=";
 
 			?>
 			Check: <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',false)">None</button>
-			With Selected: <input type=submit name="unread" value="Mark as Unread">
-			<input type=submit name="markread" value="Mark as Read">
-			<input type=submit name="remove" value="Delete" onclick="return confirm('<?php echo _('Are you SURE you want to delete these messages?'); ?>');">
+			With Selected: <input type=submit class="secondarybtn" name="unread" value="Mark as Unread">
+			<input type=submit class="secondarybtn" name="markread" value="Mark as Read">
+			<input type=submit class="secondarybtn" name="remove" value="Delete" onclick="return confirm('<?php echo _('Are you SURE you want to delete these messages?'); ?>');">
 
 
 			<table class="gb narrowcards" id="myTable">

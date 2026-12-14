@@ -226,7 +226,8 @@ END;
 	echo "<form id=\"selform\" method=post action=\"categorize.php?aid=$aid&cid=$cid&from=$from&record=true\">";
 	echo _('Check').': <button type="button" class="linkbutton" onclick="$(\'input[type=checkbox]\').prop(\'checked\',true);return false;">'._('All').'</button> ';
 	echo '<button type="button" class="linkbutton" onclick="$(\'input[type=checkbox]\').prop(\'checked\',false);return false;">'._('None').'</button>';
-	echo '<table class="gb"><thead><tr><th></th><th>Q#</th><th>'._('Description').'</th><th class="sr-only">'._('Preview').'</th><th>'._('Category').'</th></tr></thead><tbody>';
+	echo '<div class="stem-table-scroll" role="region" aria-label="' .
+        Sanitize::encodeStringForDisplay(_('Question categories')) . '" tabindex="0"><table class="gb"><thead><tr><th></th><th>Q#</th><th>'._('Description').'</th><th class="sr-only">'._('Preview').'</th><th>'._('Category').'</th></tr></thead><tbody>';
 
 	foreach($itemarr as $qid) {
         if (!isset($qsetids[$qid])) { continue; }
@@ -286,7 +287,7 @@ END;
 		echo '</optgroup>';
 		echo "</select></td></tr>\n";
 	}
-	echo "</tbody></table>\n";
+	echo "</tbody></table></div>\n";
 	if (count($outcomes)>0) {
 		echo '<p>'._('Apply outcome to selected').': <select id="masssel">';
 		$ingrp = false;

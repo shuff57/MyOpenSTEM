@@ -195,7 +195,7 @@
 	echo "Grades for " . Sanitize::encodeStringForDisplay($name) . "</h1></div>";
 
     if ($aver > 1 && isset($teacherid) && !isset($_SESSION['stuview'])) {
-        echo '<p><a href="stemstudio.php?cid='.$cid.'&amp;aid='.$aid.'&amp;tab=ai#studio-grade-review">'
+        echo '<p><a class="abutton primary stem-grade-review-link" href="stemstudio.php?cid='.$cid.'&amp;aid='.$aid.'&amp;tab=ai#studio-grade-review">'
             . _('AI grade review') . '</a></p>';
     }
 

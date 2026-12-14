@@ -32,7 +32,7 @@ if (empty($_SESSION['tzoffset']) && !empty($CFG['static_server'])) {
 }
 ?>
 <link rel="stylesheet" href="<?php echo $staticroot . "/imascore.css?ver=121126";?>" type="text/css">
-<link rel="stylesheet" href="<?php echo $staticroot . "/myopenstem-theme.css?v=121226b";?>">
+<link rel="stylesheet" href="<?php echo $staticroot . "/myopenstem-theme.css?v=121327a";?>">
 <?php
 $isfw = false;
 if (isset($coursetheme)) {
@@ -56,13 +56,13 @@ $stemReporting = !in_array($coursetheme ?? '', ['highcontrast.css', 'highcontras
         'report-missingwork.php', 'report-ungraded.php',
     ], true);
 if ($stemReporting) {
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/course/stem-reporting.css?v=121326">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/course/stem-reporting.css?v=121327a">';
 }
 $stemEnrollment = ($_GET['action'] ?? null) === 'enroll' &&
     in_array($_SERVER['SCRIPT_NAME'] ?? '', [$imasroot . '/forms.php', $imasroot . '/actions.php'], true) &&
     !in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true);
 if ($stemEnrollment) {
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-enrollment.css?v=121326">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-enrollment.css?v=121327a">';
 }
 
 echo siteFaviconLinks($installname, $imasroot, $CFG['GEN'] ?? []);
@@ -239,6 +239,12 @@ if (isset($coursetheme)) {
 }
 echo '<link rel="stylesheet" href="'. $staticroot . '/handheld.css?v=071320" media="only screen and (max-width:480px)">';
 $stemPaperShell = in_array($coursetheme ?? '', ['', 'modern.css', 'default.css'], true);
+$stemHeaderBrand = null;
+if ($stemPaperShell && !empty($cid) &&
+    !isset($flexwidth) && !isset($hideAllHeaderNav) && (!isset($nologo) || !empty($stemAssessmentShell)) &&
+    empty($CFG['GEN']['headerinclude']) && ($smallheaderlogo ?? null) === $installname) {
+    $stemHeaderBrand = myOpenStemLogo($installname, $imasroot, 164, $coursetheme ?? '');
+}
 $stemAccountPage = ($_SERVER['SCRIPT_NAME'] ?? '') === $imasroot . '/newinstructor.php' ||
     (in_array($_SERVER['SCRIPT_NAME'] ?? '', [$imasroot . '/forms.php', $imasroot . '/actions.php'], true) &&
     in_array($_GET['action'] ?? null, [
@@ -246,7 +252,7 @@ $stemAccountPage = ($_SERVER['SCRIPT_NAME'] ?? '') === $imasroot . '/newinstruct
         'chguserinfo', 'addpasskey', 'unenroll', 'adminmfanotice',
     ], true));
 if ($stemPaperShell) {
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=121326b">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=121327a">';
 }
 if (isset($CFG['GEN']['translatewidgetID'])) {
 	echo '<meta name="google-translate-customization" content="'.$CFG['GEN']['translatewidgetID'].'">';
@@ -265,6 +271,9 @@ $stemCourseClass = !empty($cid) && is_numeric($cid) && ($coursetheme ?? '') === 
 $stemCourseClass .= $stemReporting ? ' stem-reporting' : '';
 $stemCourseClass .= $stemEnrollment ? ' stem-enrollment' : '';
 $stemCourseClass .= $stemPaperShell ? ' stem-paper-shell' : '';
+$stemCourseClass .= $stemHeaderBrand !== null ? ' stem-workspace' : '';
+$stemCourseClass .= $stemHeaderBrand !== null && basename($_SERVER['SCRIPT_NAME'] ?? '') === 'course.php'
+    ? ' stem-course-page' : '';
 $stemCourseClass .= $stemPaperShell && $stemAccountPage ? ' stem-account-page' : '';
 if ($isfw!==false) {
 	if (!empty($flexwidth) || !empty($usefullwidth)) {
@@ -285,7 +294,19 @@ if (isset($insertinheaderwrapper)) {
 	//echo '<div class="headerwrapper">'.$insertinheaderwrapper.'</div>';
 }
 if (!isset($flexwidth) && !isset($hideAllHeaderNav)) {
-	echo '<div class="headerwrapper">';
+	echo '<div class="headerwrapper' . ($stemHeaderBrand !== null ? ' stem-workspace-bar' : '') . '">';
+	if ($stemHeaderBrand !== null) {
+		if ($myrights > 10 && empty($ispublic) && !isset($_SESSION['ltiitemtype'])) {
+			$myClasses = _('My Classes');
+			$openClasses = "GB_show(" . json_encode($myClasses) . "," . json_encode($imasroot . '/gethomemenu.php') .
+				",800,'auto',true);";
+			echo '<button type="button" class="stem-workspace-brand" aria-label="' .
+				Sanitize::encodeStringForDisplay($myClasses) . '" onclick="' .
+				Sanitize::encodeStringForDisplay($openClasses) . '">' . $stemHeaderBrand . '</button>';
+		} else {
+			echo '<a class="stem-workspace-brand" href="' . $imasroot . '/index.php">' . $stemHeaderBrand . '</a>';
+		}
+	}
 }
 if (isset($CFG['GEN']['headerinclude']) && !isset($flexwidth) && !isset($hideAllHeaderNav)) {
     $prepend = '/' == substr($CFG['GEN']['headerinclude'], 0, 1) ? '' : $curdir;
@@ -313,7 +334,7 @@ if (!empty($cid) && !isset($flexwidth) && !isset($hideAllHeaderNav) && !isset($n
 	echo '<ul id="navlist">';
 	$a = array('course'=>'', 'msg'=>'', 'forum'=>'', 'cal'=>'', 'gb'=>'', 'roster'=>'');
 	$c = getactivetab();
-	$a[$c] = 'class="activetab"';
+	$a[$c] = 'class="activetab" aria-current="page"';
 
 	echo "<li><a {$a['course']} href=\"$imasroot/course/course.php?cid=$cid\">",_('Course'),"</a></li> ";
 	if (isset($coursemsgset) && $coursemsgset<4) { //messages
@@ -356,7 +377,7 @@ require_once "$curdir/filter/filter.php";
 
 //CUSTOMIZE:  put a small (max 120px wide) logo on upper right of course pages
 
-if (!isset($nologo) && !empty($smallheaderlogo)) {
+if ($stemHeaderBrand === null && !isset($nologo) && !empty($smallheaderlogo)) {
 	$headerLogo = $smallheaderlogo;
 	if ($smallheaderlogo === $installname) {
 		$headerLogo = myOpenStemLogo($installname, $imasroot, 120, $coursetheme ?? '') ?? $smallheaderlogo;

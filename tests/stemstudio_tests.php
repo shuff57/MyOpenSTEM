@@ -87,7 +87,8 @@ verifyStudio(str_contains($item['html'], 'stem-worksheet-grid.svg') && str_conta
 verifyStudio(str_contains(stemStudioWorksheetWithTex($sheet)['questions'][0]['html'], '\('), 'Expected Word math input');
 $sheet['questions'][0]['key'] = "Part 1. `sin(x)`\nPart 2. Teacher review";
 $exported = stemStudioWorksheetWithTex($sheet, true)['questions'][0];
-verifyStudio(str_contains($exported['key'], '\(\sin') && str_contains($exported['key'], "\nPart 2. Teacher review"),
+$keyWithoutDisplayStyle = str_replace('\displaystyle{', '', $exported['key']);
+verifyStudio(str_contains($keyWithoutDisplayStyle, 'Part 1. \(\sin') && str_contains($exported['key'], "\nPart 2. Teacher review"),
     'Expected verSHion math in the answer key with part numbering intact');
 verifyStudio(stemStudioAllowsHints('by_question', 'full', 0, false), 'Expected untimed homework hints');
 verifyStudio(!stemStudioAllowsHints('by_assessment', 'full', 0, false), 'Expected no hints on by-assessment submissions');

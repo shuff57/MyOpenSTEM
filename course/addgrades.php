@@ -765,7 +765,8 @@
 			echo ' <input type=button value="Append" onClick="sendtoall(1,0);"/> <input type=button value="Prepend" onclick="sendtoall(1,1)"/> <input type=button value="Replace" onclick="sendtoall(1,2)"/></span><br class="form"/>';
 		}
 		echo '<div class="clear"></div>';
-		echo "<table id=myTable><thead><tr><th>Name</th>";
+		echo '<div class="stem-table-scroll" role="region" aria-label="' .
+            Sanitize::encodeStringForDisplay(_('Offline grades')) . '" tabindex="0"><table id="myTable"><thead><tr><th>Name</th>';
 		if ($hassection) {
 			echo '<th>Section</th>';
 		}
@@ -889,7 +890,7 @@
 			echo "</tr>";
 		}
 
-		echo "</tbody></table>";
+		echo "</tbody></table></div>";
 		if ($hassection) {
 			echo "<script> initSortTable('myTable',Array('S','S',false,false),false);</script>";
 		}

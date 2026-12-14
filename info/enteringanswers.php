@@ -9,23 +9,21 @@
 <title><?php echo $installname; ?></title>
 <?= siteFaviconLinks($installname, $imasroot, $CFG['GEN'] ?? []) ?>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="<?php echo $staticroot;?>/myopenstem-theme.css?v=121226b">
-<link rel="stylesheet" href="<?php echo $staticroot;?>/infopages.css?v=121326" type="text/css">
+<link rel="stylesheet" href="<?php echo $staticroot;?>/myopenstem-theme.css?v=121327a">
+<link rel="stylesheet" href="<?php echo $staticroot;?>/infopages.css?v=121327a" type="text/css">
 <style type="text/css">
 img {
 	vertical-align: middle;
 }
 </style>
 </head>
-<body>
+<body class="stem-answer-guide">
 <?php
 	$pagetitle = "Entering Answers";
 	require_once "../infoheader.php";
 ?>
 
-<img class="floatleft" src="<?php echo "$imasroot/img/typing.jpg"?>" alt="Picture of typing"/>
-
-<div class="content">
+<main class="content">
 <h3>Answer Types</h3>
 <p class="ind">
 Each question requests a specific type of answer.  Usually a question will display a hint
@@ -113,7 +111,7 @@ can understand what you typed (though it may not be the correct answer).  If you
 parenthese or have used the wrong variables in your answer.</p>
 
 
-</div>
+</main>
 
 </body>
 </html>

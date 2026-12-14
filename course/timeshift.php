@@ -206,7 +206,7 @@ if ($overwriteBody==1) {
 } else {
 ?>
 	<div class=breadcrumb><?php echo $curBreadcrumb ?></div>
-	<h2>Shift Course Dates</h2>
+	<div class="pagetitle"><h1><?= _('Shift Course Dates') ?></h1></div>
 	<p>
 		This page will change <b>ALL</b> course available dates and due dates based on
 		changing one item.  This is intended to allow you to reset all course item

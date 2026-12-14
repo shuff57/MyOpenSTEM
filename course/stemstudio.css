@@ -1,12 +1,19 @@
 .stem-studio {
     color: var(--stem-ink, #28251f);
-    font-family: var(--stem-font, Georgia, serif);
-    max-width: 78rem;
+    font-family: var(--stem-ui-font, system-ui, sans-serif);
+    max-width: 80rem;
     margin-inline: auto;
-    padding: clamp(.75rem, 2vw, 1.75rem);
+    padding-block: .75rem 2rem;
 }
 .stem-studio h1, .stem-studio h2, .stem-studio h3 {
     font-family: var(--stem-font, Georgia, serif);
+}
+.stem-studio h1 {
+    margin: .15rem 0 1rem;
+    font-size: clamp(1.7rem, 4vw, 2.6rem);
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -.03em;
 }
 .stem-studio nav, .studio-actions {
     display: flex;
@@ -16,34 +23,63 @@
     margin-block: .85rem;
 }
 .stem-studio nav {
-    border-bottom: 1px solid var(--stem-border, #d6cbbb);
-    padding-bottom: .6rem;
+    margin-block: 0 1rem;
+    gap: .25rem;
+    padding: .375rem;
+    border: 1px solid var(--stem-border, #d6cbbb);
+    border-radius: var(--stem-panel-radius, 12px);
+    background: var(--stem-surface, #fffcf4);
 }
 .stem-studio button {
     background: var(--stem-surface, #fffcf4);
     border: 1px solid var(--stem-border, #d6cbbb);
-    border-radius: 4px;
+    border-radius: var(--stem-radius, 6px);
     color: var(--stem-ink, #28251f);
     cursor: pointer;
-    font: inherit;
+    font: 600 .9rem/1.3 var(--stem-ui-font, system-ui, sans-serif);
+    min-block-size: 2.75rem;
     padding: .45rem .75rem;
 }
-.stem-studio button[aria-current="page"], .stem-studio .studio-primary:not(:disabled) {
+.stem-studio nav button {
+    margin: 0;
+    border-color: transparent;
+}
+.stem-studio nav button[aria-current="page"] {
+    border-color: var(--stem-action);
+    background: var(--stem-tint);
+    color: var(--stem-action);
+}
+.stem-studio button:hover:enabled {
+    border-color: var(--stem-action);
+    background: var(--stem-tint);
+}
+.stem-studio :is(.studio-primary, #studio-vershion, #studio-apply-grades, #studio-generate button, #studio-settings button[type="submit"]):enabled {
+    border-color: var(--stem-action);
     background: var(--stem-action, #3d5a80);
     color: white;
 }
+.stem-studio :is(.studio-primary, #studio-vershion, #studio-apply-grades, #studio-generate button, #studio-settings button[type="submit"]):enabled:hover {
+    background: var(--stem-ink);
+}
 .stem-studio button:disabled { opacity: .55; cursor: default; }
 .stem-studio :focus-visible { outline: 3px solid var(--stem-action, #3d5a80); outline-offset: 3px; }
-.studio-panel { background: var(--stem-paper, #f4ecdc); padding: clamp(1rem, 3vw, 2rem); border-radius: 4px; }
+.studio-panel { padding-block-start: .4rem; }
 .studio-panel h2 { margin-top: 0; }
+.studio-panel > p { max-inline-size: 72ch; }
 .studio-panel form, .studio-panel fieldset, .studio-panel article, .studio-desk aside, .studio-page {
-    padding: 1rem;
+    padding: clamp(.75rem, 2.5vw, 1.35rem);
     margin-block: .8rem;
     min-width: 0;
     border: 1px solid var(--stem-border, #d6cbbb);
-    border-radius: 4px;
+    border-radius: var(--stem-panel-radius, 12px);
     background: var(--stem-surface, #fffcf4);
     overflow-wrap: anywhere;
+}
+.studio-panel > .studio-actions {
+    padding: .5rem .65rem;
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-panel-radius);
+    background: var(--stem-surface);
 }
 .stem-studio legend { font-weight: 650; }
 .stem-studio label { display: block; margin-block: .65rem; font-weight: 600; }
@@ -53,7 +89,7 @@
     max-width: 100%;
     width: 100%;
     margin-top: .25rem;
-    padding: .35rem;
+    padding: .5rem .6rem;
     font: inherit;
 }
 .stem-studio label input[type="number"] { max-width: 10rem; }
@@ -76,10 +112,16 @@
 .studio-editable, .studio-question-html { overflow-x: auto; }
 .studio-drop { list-style: none; border: 1px dashed var(--stem-border, #d6cbbb); text-align: center; }
 #studio-message:empty, #studio-grade-message:empty, #studio-grade-progress:empty { display: none; }
+#studio-message:not(:empty), #studio-grade-progress:not(:empty) {
+    padding: .65rem .85rem;
+    border-inline-start: 3px solid var(--stem-action);
+    background: var(--stem-tint);
+}
 .studio-error { color: var(--stem-rust, #8a361d); font-weight: 650; }
 #studio-grade-items blockquote { margin-inline: 0; padding: .75rem; border-inline-start: 3px solid var(--stem-action, #3d5a80); white-space: pre-wrap; }
 @media (max-width: 680px) {
     .studio-desk { grid-template-columns: minmax(0, 1fr); gap: 0; }
     .studio-desk aside { position: static; }
     .studio-panel fieldset { padding: .65rem; }
+    .stem-studio nav button { flex: 1 1 auto; }
 }

@@ -122,7 +122,7 @@ if (isset($_GET['create']) && isset($_POST['whichitems'])) {
         echo '</div>';
     }
 
-    echo '<h2>Export For Another LMS</h2>';
+    echo '<div class="pagetitle"><h1>', _('Export For Another LMS'), '</h1></div>';
     echo '<p>This feature will allow you to export package which can then be loaded into another Learning Management System. ';
     echo 'Inline text, web links, course files, and forums will all transfer reasonably well.</p>';
     echo '<p>Since LMSs cannot support the type of question types that this system ';

@@ -2,7 +2,112 @@
 body.stem-paper-shell {
     background: var(--stem-paper);
     color: var(--stem-ink);
-    font: 1rem/1.5 var(--stem-font);
+    font: 1rem/1.5 var(--stem-ui-font);
+}
+
+.stem-paper-shell :is(h1, h2, h3) {
+    font-family: var(--stem-font);
+}
+
+.stem-paper-shell h1 {
+    text-wrap: balance;
+}
+
+body.stem-workspace {
+    margin: 0;
+}
+
+.stem-workspace > .mainbody > :is(.headerwrapper, .midwrapper, .footerwrapper) {
+    box-sizing: border-box;
+    inline-size: 100%;
+    max-inline-size: var(--stem-workspace-width);
+    margin-inline: auto;
+    padding-inline: var(--stem-gutter);
+}
+
+.stem-workspace > .mainbody > .midwrapper {
+    padding-block: .875rem 2rem;
+}
+
+.stem-workspace > .mainbody > .stem-workspace-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem clamp(.75rem, 3vw, 2rem);
+    min-block-size: 4rem;
+    padding-block: .4rem;
+    border-bottom: 1px solid var(--stem-border);
+    background: var(--stem-surface);
+}
+
+.stem-workspace .stem-workspace-brand {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    min-block-size: 2.75rem;
+    margin: 0;
+    padding: 0 .25rem;
+    border: 0;
+    border-radius: var(--stem-radius);
+    background: transparent;
+    cursor: pointer;
+}
+
+.stem-workspace .stem-workspace-brand:hover {
+    background: var(--stem-tint);
+}
+
+.stem-workspace #navlistcont {
+    width: auto;
+    max-inline-size: 100%;
+    margin: 0;
+    min-inline-size: 0;
+}
+
+.stem-workspace #navlist {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .125rem .25rem;
+    float: none;
+    width: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: 600 .875rem/1.25 var(--stem-ui-font);
+}
+
+.stem-workspace #navlist li a {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    width: auto;
+    min-block-size: 2.75rem;
+    padding: .45rem .65rem;
+    border: 0;
+    border-radius: var(--stem-radius);
+    background: transparent;
+    color: var(--stem-quiet);
+    text-decoration: none;
+}
+
+.stem-workspace #navlist li a:is(.activetab, :hover) {
+    background: var(--stem-tint);
+    color: var(--stem-action);
+}
+
+.stem-workspace #navlist li a.activetab {
+    box-shadow: inset 0 -2px var(--stem-action);
+}
+
+.stem-workspace #pageskipnav:focus {
+    top: .5rem;
+    left: var(--stem-gutter);
+    z-index: 1100;
+    padding: .625rem .9rem;
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+    color: var(--stem-action);
 }
 
 body.stem-paper-shell :where(.midwrapper, .footerwrapper) {
@@ -16,7 +121,19 @@ body.stem-paper-shell :where(.breadcrumb) {
     border-radius: var(--stem-radius);
     background: var(--stem-surface);
     color: var(--stem-quiet);
-    font-size: .9375rem;
+    font: .875rem/1.5 var(--stem-ui-font);
+}
+
+.stem-workspace .breadcrumb {
+    padding: .6rem .8rem;
+    border: 0;
+    border-bottom: 1px solid var(--stem-border);
+    border-radius: 0;
+    background: transparent;
+}
+
+.stem-workspace .breadcrumb .padright {
+    padding-inline-end: 0;
 }
 
 body.stem-paper-shell :where(.pagetitle) {
@@ -63,6 +180,33 @@ body.stem-paper-shell :where(.cp, .cpmid, .ddmenu, .fbbox, fieldset) {
     background: var(--stem-surface);
 }
 
+.stem-paper-shell :is(.cp, .cpmid) {
+    box-sizing: border-box;
+    padding: .65rem .85rem;
+    border-radius: var(--stem-panel-radius);
+    line-height: 1.65;
+}
+
+.stem-paper-shell :where(.cp, .cpmid) a {
+    text-decoration-thickness: 1px;
+}
+
+.stem-paper-shell :is(.gb, .gbl, .forum) thead :is(th, td):not(.manualgrade) {
+    border-color: var(--stem-border);
+    background: var(--stem-tint);
+    color: var(--stem-quiet);
+    font-size: .875rem;
+}
+
+.stem-paper-shell :where(.gb, .gbl, .forum) tbody > :is(.even, .odd) > :is(th, td):not([class], [style]) {
+    border-block-end: 1px solid var(--stem-border);
+    background: var(--stem-surface);
+}
+
+.stem-paper-shell :where(.gb, .gbl, .forum) tbody > .odd > :is(th, td):not([class], [style]) {
+    background: var(--stem-paper);
+}
+
 body.stem-paper-shell fieldset {
     min-inline-size: 0;
 }
@@ -72,8 +216,136 @@ body.stem-paper-shell .stem-table-scroll {
     overflow-x: auto;
 }
 
+body.stem-paper-shell .stem-table-scroll:focus-visible {
+    outline: 2px solid var(--stem-accent);
+    outline-offset: 2px;
+}
+
+.stem-paper-shell table.stem-end-message-table {
+    inline-size: 100%;
+    max-inline-size: 52rem;
+    table-layout: fixed;
+}
+
+.stem-end-message-table thead th:first-child {
+    inline-size: clamp(5rem, 22%, 10rem);
+}
+
+.stem-end-message-table input[type="text"] {
+    inline-size: 100%;
+    min-block-size: 2.125rem;
+    padding: .25rem .45rem;
+}
+
 body.stem-paper-shell :where(#leftcontent, #centercontent) {
     background: var(--stem-surface);
+}
+
+.stem-course-page #centercontent {
+    min-inline-size: 0;
+    padding: 0;
+    background: transparent;
+}
+
+.stem-course-page #leftcontent:not(.treeleftcontent) {
+    box-sizing: border-box;
+    max-inline-size: 100%;
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-panel-radius);
+    background: var(--stem-surface);
+    font-size: .875rem;
+}
+
+.stem-course-page #leftcontent > p {
+    padding: .55rem .55rem .65rem;
+    line-height: 1.75;
+}
+
+.stem-course-page #leftcontent > p + p {
+    border-block-start: 1px solid var(--stem-border);
+}
+
+.stem-course-page #leftcontent > p > b {
+    color: var(--stem-ink);
+}
+
+.stem-course-page #centercontent .item {
+    box-sizing: border-box;
+    padding: .75rem .9rem;
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-panel-radius);
+    background: var(--stem-surface);
+}
+
+.stem-course-page #centercontent .item a:hover {
+    text-decoration: underline;
+}
+
+.stem-course-page #viewbuttoncont {
+    background: transparent;
+    font: 600 .875rem/1.35 var(--stem-ui-font);
+}
+
+.stem-course-page #viewbuttoncont a:is(.buttonactive, .buttoninactive) {
+    box-sizing: border-box;
+    padding: .55rem .65rem;
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+    color: var(--stem-action);
+}
+
+.stem-course-page #viewbuttoncont a:is(.buttonactive, .buttoninactive:hover, .buttoninactive:focus-visible) {
+    border-color: var(--stem-action);
+    background: var(--stem-tint);
+    color: var(--stem-action);
+}
+
+.stem-course-page #centercontent select[id^="addtype"] {
+    min-block-size: 2.5rem;
+    padding: .35rem .6rem;
+}
+
+@media (min-width: 481px) {
+    .stem-course-page .midwrapper:has(> #leftcontent:not(.treeleftcontent)) {
+        display: grid;
+        grid-template-columns: minmax(9rem, 12rem) minmax(0, 1fr);
+        align-items: start;
+        gap: .875rem clamp(.75rem, 2vw, 1.5rem);
+    }
+
+    .stem-course-page .midwrapper:has(> #leftcontent:not(.treeleftcontent)) > * {
+        grid-column: 1 / -1;
+    }
+
+    .stem-course-page .midwrapper > #leftcontent:not(.treeleftcontent) {
+        position: static;
+        grid-column: 1;
+        width: auto;
+        margin: 0;
+    }
+
+    .stem-course-page .midwrapper:has(> #leftcontent:not(.treeleftcontent)) > #centercontent {
+        grid-column: 2;
+        margin: 0;
+    }
+}
+
+@media (max-width: 480px) {
+    .stem-course-page #viewbuttoncont {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .25rem;
+        margin-block: .75rem;
+    }
+
+    .stem-course-page #viewbuttoncont a {
+        display: inline-flex;
+        align-items: center;
+        min-block-size: 2.75rem;
+        margin: 0;
+    }
 }
 
 body.stem-paper-shell :where(.item) {
@@ -110,11 +382,32 @@ body.stem-paper-shell :where(.today) {
 body.stem-paper-shell :where(input:not([type]), input:is([type="text"], [type="email"], [type="password"], [type="url"], [type="search"], [type="tel"], [type="number"]), select, textarea) {
     box-sizing: border-box;
     max-inline-size: 100%;
-    border: 1px solid #928d81;
+    border: 1px solid var(--stem-field-border);
     border-radius: var(--stem-radius);
     background-color: var(--stem-surface);
     color: var(--stem-ink);
     font-family: inherit;
+}
+
+body.stem-paper-shell :where(input[type="checkbox"], input[type="radio"]) {
+    accent-color: var(--stem-action);
+}
+
+.stem-paper-shell :where(.midwrapper) :is(a.abutton, input[type="button"], button.secondarybtn, input.secondarybtn) {
+    border-color: var(--stem-border);
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+    color: var(--stem-action);
+}
+
+.stem-paper-shell :where(.midwrapper) :is(a.abutton, input[type="button"], button.secondarybtn, input.secondarybtn):hover:not(:disabled) {
+    background: var(--stem-tint);
+}
+
+.stem-paper-shell :where(.midwrapper) :is(a.abutton, input[type="button"], button, input[type="submit"]).primary {
+    border-color: var(--stem-action);
+    background: var(--stem-action);
+    color: var(--stem-surface);
 }
 
 body.stem-paper-shell :where(input[type="submit"]:not(.secondarybtn), button.primarybtn) {
@@ -143,6 +436,47 @@ body.stem-paper-shell .assess-player .launch-summary:empty {
     display: none;
 }
 
+body.stem-paper-shell #app.assess-player {
+    min-height: auto;
+    padding-inline: 0;
+}
+
+body.stem-paper-shell #app.assess-player :is(.headerpane, .launch-summary, .stem-hint, .stem-grade-preview) {
+    border-radius: var(--stem-panel-radius);
+}
+
+body.stem-paper-shell #app.assess-player :is(.headerpane button, .headerpane a, .stem-hint button, .stem-grade-preview button) {
+    font-family: var(--stem-ui-font);
+}
+
+.stem-paper-shell :is(#addform, #pageform) > :where(fieldset) {
+    box-sizing: border-box;
+    padding: clamp(.75rem, 2vw, 1.25rem);
+    border-radius: var(--stem-panel-radius);
+}
+
+.stem-paper-shell #addform {
+    max-inline-size: 72rem;
+}
+
+.stem-paper-shell #addform :is(select, input[type="text"], input[type="number"]) {
+    min-block-size: 2.125rem;
+    padding: .25rem .45rem;
+}
+
+.stem-paper-shell .midwrapper:has(#headermsglist) table#myTable {
+    inline-size: 100%;
+}
+
+.stem-paper-shell .midwrapper:has(#headermsglist) :is(.cp button, .cp a.abutton) {
+    min-block-size: 2.5rem;
+}
+
+.stem-paper-shell :where(.midwrapper) .tox-tinymce {
+    border-color: var(--stem-border);
+    border-radius: var(--stem-radius);
+}
+
 .stem-account-page .midwrapper {
     box-sizing: border-box;
     max-inline-size: 48rem;
@@ -154,7 +488,7 @@ body.stem-paper-shell .assess-player .launch-summary:empty {
     display: flow-root;
     padding: clamp(.875rem, 3vw, 1.5rem);
     border: 1px solid var(--stem-border);
-    border-radius: var(--stem-radius);
+    border-radius: var(--stem-panel-radius);
     background: var(--stem-surface);
 }
 

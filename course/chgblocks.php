@@ -245,6 +245,7 @@ if ($overwriteBody==1) {
 <div class=breadcrumb>
 	<?php echo $curBreadcrumb; ?>
 </div>
+<div class="pagetitle"><h1><?= _('Mass Change Block Settings') ?></h1></div>
 <form id="qform" method="post" action="chgblocks.php?cid=<?php echo $cid;?>">
 <h2><?php echo _('Blocks to Change');?></h2>
 Check: <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',true)"><?php echo _('All');?></button>

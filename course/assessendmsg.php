@@ -114,7 +114,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	if ($endmsg['type']==1) { echo 'checked="checked"';}
 	echo ' />Percents</label></p>';
 
-	echo '<table class="gb"><thead><tr><th>If score is at least</th><th>Display this message</th></tr></thead><tbody>';
+	echo '<table class="gb stem-end-message-table"><thead><tr><th>If score is at least</th><th>Display this message</th></tr></thead><tbody>';
 	$i=1;
 	foreach($endmsg['msgs'] as $sc=>$msg) {
 		$msg = Sanitize::encodeStringForDisplay($msg);

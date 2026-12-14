@@ -271,3 +271,43 @@ body:has(.stem-info-header) table.bordered :is(th, td) {
     border-color: var(--stem-border);
     background: var(--stem-surface);
 }
+
+body.stem-answer-guide {
+    max-inline-size: 58rem;
+    margin: 0 auto;
+    padding: var(--stem-gutter);
+    background: var(--stem-paper);
+    color: var(--stem-ink);
+    font: 1rem/1.65 var(--stem-ui-font);
+}
+
+.stem-answer-guide .stem-info-header,
+.stem-answer-guide .content {
+    margin-inline: 0;
+}
+
+.stem-answer-guide .content {
+    padding: clamp(.875rem, 3vw, 1.75rem);
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-panel-radius);
+    background: var(--stem-surface);
+    overflow-wrap: anywhere;
+}
+
+.stem-answer-guide :is(h1, h3) {
+    font-family: var(--stem-font);
+    color: var(--stem-ink);
+}
+
+.stem-answer-guide :where(.ind) {
+    margin-inline-start: 0;
+}
+
+.stem-answer-guide a {
+    color: var(--stem-action);
+}
+
+.stem-answer-guide :focus-visible {
+    outline: 2px solid var(--stem-accent);
+    outline-offset: 2px;
+}

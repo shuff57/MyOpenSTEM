@@ -16,12 +16,12 @@
     --ta-muted: var(--stem-quiet, #3d3d3a);
     --ta-radius: var(--stem-radius, 4px);
     --ta-radius-small: calc(var(--stem-radius, 4px) - 1px);
-    max-width: 1220px;
+    max-width: 80rem;
     margin: 0 auto;
     padding: 4px 0 40px;
     color: var(--ta-ink);
     background: var(--ta-page);
-    font-family: var(--stem-font, Georgia, serif);
+    font-family: var(--stem-ui-font, system-ui, sans-serif);
     line-height: 1.5;
     overflow-wrap: break-word;
 }
@@ -84,7 +84,7 @@ body.teacher-authoring-body {
     padding: 20px;
     background: var(--ta-surface);
     border: 1px solid var(--ta-border);
-    border-radius: var(--ta-radius);
+    border-radius: var(--stem-panel-radius, 12px);
     box-shadow: none;
 }
 .teacher-authoring .authoring-card > :last-child {
