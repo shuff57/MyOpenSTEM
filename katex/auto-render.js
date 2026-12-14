@@ -1,4 +1,4 @@
-function setupKatexAutoRender() {
+function setupKatexAutoRender(bindPage) {
 
 var findEndOfMath = function(delimiter, text, startIndex) {
     // Adapted from
@@ -171,11 +171,11 @@ var renderMathInText = function(text, delimiters) {
                 }
                 span.className = "mj";
                 if (data[i].format == "asciimath") {
-                	span.innerHTML = "`"+data[i].data+"`";
+                    span.textContent = data[i].rawData;
                 } else {
-                	span.innerHTML = "\\("+data[i].data+"\\)";
+                    span.textContent = "\\(" + data[i].data + "\\)";
                 }
-                if (typeof MathJax != "undefined" && MathJax.version) {
+                if (window.MathJax && MathJax.Hub) {
                 	MathJax.Hub.Queue(["Typeset",MathJax.Hub,span]);
                 	usedMathJax = true;
                 }
@@ -262,6 +262,10 @@ var renderMathInElement = function(elem, options) {
     }
 };
 
+if (bindPage === false) {
+    return renderMathInElement;
+}
+
 window.renderMathInElement = renderMathInElement;
 window.rendermathnode = function (node, callback) {
   renderMathInElement(node);
@@ -272,3 +276,12 @@ $(function() {
 });
 
 };
+
+function setupKatexTexRenderer() {
+    var render = setupKatexAutoRender(false);
+    var delimiters = [
+        {left: "\\(", right: "\\)", format: "tex"},
+        {left: "\\[", right: "\\]", format: "tex", display: true}
+    ];
+    return function (element) { render(element, {delimiters: delimiters}); };
+}

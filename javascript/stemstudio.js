@@ -3,6 +3,7 @@
 (() => {
     const root = document.getElementById('stem-studio');
     const byId = id => document.getElementById('studio-' + id);
+    const renderWorksheetTex = window.setupKatexTexRenderer?.();
     const blankQuestion = () => ({type: 'number', title: '', prompt: '', points: 1, number: ''});
     const state = {
         draft: {title: '', questions: []}, draftRev: 0, settingsRev: 0, sheetRev: 0,
@@ -315,6 +316,12 @@
         element.replaceChildren(template.content);
     }
 
+    function renderWorksheetPreview(element, html) {
+        worksheetContent(element, html, state.sheet.figures);
+        renderWorksheetTex?.(element);
+        window.rendermathnode?.(element);
+    }
+
     function renderSheet() {
         const shelf = byId('shelf');
         const list = byId('sheet-items');
@@ -352,8 +359,7 @@
                 item.parts.map((points, part) => 'Part ' + (part + 1) + ': ' + points).join(' · ') : ''), row);
             const content = node('div', null, row);
             content.className = 'studio-question-html';
-            worksheetContent(content, item.html, state.sheet.figures);
-            if (window.rendermathnode) window.rendermathnode(content);
+            renderWorksheetPreview(content, item.html);
             const editing = node('details', null, row);
             node('summary', 'Edit question text and answer key', editing);
             const editable = node('div', null, editing);
@@ -375,7 +381,7 @@
                     delete img.dataset.worksheetFigure;
                 }
                 item.html = copy.innerHTML;
-                worksheetContent(content, item.html, state.sheet.figures);
+                renderWorksheetPreview(content, item.html);
             });
             field(editing, 'Answer key', item.key, value => { item.key = value; }, {rows: 2});
             field(row, 'Work lines', item.lines, value => { item.lines = Number(value); }, {type: 'number', max: 20, step: '1'});
@@ -418,16 +424,22 @@
             img.src = new URL(img.getAttribute('src'), location.href).href;
         });
         if (print) {
-            const scripts = ['mathjaxconfig.js', 'mathjax4/startup.js'];
+            const katexStyle = node('link', null, doc.head);
+            katexStyle.rel = 'stylesheet';
+            katexStyle.href = root.dataset.root + '/katex/katex.min.css';
+            const scripts = ['javascript/mathjaxconfig.js', 'javascript/mathjax4/startup.js',
+                'katex/katex.min.js', 'katex/auto-render.js?v=121426'];
             node('script', 'var mathjaxdisp=9; var uselocaljs=true; var staticroot=' + JSON.stringify(root.dataset.root) +
-                '; function sendLTIresizemsg() {}', doc.head);
+                '; function sendLTIresizemsg() {}' +
+                ' document.addEventListener("DOMContentLoaded", function () { setupKatexTexRenderer()(document.body); });', doc.head);
             for (const name of scripts) {
                 const script = node('script', null, doc.head);
-                if (name.includes('/')) {
+                if (name.includes('/mathjax4/')) {
                     script.type = 'module';
                     script.id = 'MathJax-script';
                 }
-                script.src = root.dataset.root + '/javascript/' + name;
+                if (name.startsWith('katex/')) script.defer = true;
+                script.src = root.dataset.root + '/' + name;
             }
         }
         return doc;
