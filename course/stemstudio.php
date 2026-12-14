@@ -20,13 +20,13 @@ $draftReady = stemStudioModelReady('draft');
 $worksheetSourceReady = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude';
 $rubricDraftLabel = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude'
     ? _('Draft rubrics with Claude') : _('Draft rubrics with AI');
-$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=8">';
+$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=9">';
 if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/katex/katex.min.css">';
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=15"></script>';
+$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=16"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -43,15 +43,31 @@ require_once '../header.php';
     </nav>
     <p id="studio-message" role="status" aria-live="polite"></p>
     <section id="studio-draft" class="studio-panel">
-        <h2>Draft questions</h2>
-        <form id="studio-generate">
-            <label>Describe the questions or assignment
-                <textarea name="brief" rows="3" maxlength="4000" placeholder="Create a 20-point practice assignment on radian graphs and waves" required></textarea>
-            </label>
-            <label>Question count <input type="number" name="count" value="3" min="1" max="10" required></label>
-            <button type="submit" <?= $draftReady ? '' : 'disabled' ?>>Draft with AI</button>
-            <?php if (!$draftReady) { ?><p>The site administrator can connect an AI model.</p><?php } ?>
-        </form>
+        <h2 id="studio-composer-heading">AI question composer</h2>
+        <p>Describe what you want to teach. To revise a question, choose it from your draft and ask for a specific change.</p>
+        <div class="studio-composer" aria-labelledby="studio-composer-heading">
+            <ol id="studio-conversation" class="studio-conversation" role="log" aria-label="Composer conversation" hidden></ol>
+            <form id="studio-compose">
+                <div class="studio-fields">
+                    <label>Work on
+                        <select name="target" <?= $draftReady ? '' : 'disabled' ?>><option value="">New questions</option></select>
+                    </label>
+                    <label id="studio-compose-count">Question count
+                        <input type="number" name="count" value="3" min="1" max="10" required <?= $draftReady ? '' : 'disabled' ?>>
+                    </label>
+                </div>
+                <label>Message
+                    <textarea name="brief" rows="3" maxlength="4000" placeholder="Create two questions about arithmetic sequences. Make the second one a written response." required <?= $draftReady ? '' : 'disabled' ?>></textarea>
+                </label>
+                <div class="studio-actions">
+                    <button type="submit" class="studio-primary" <?= $draftReady ? '' : 'disabled' ?>>Send to AI</button>
+                    <button type="button" id="studio-compose-reset" hidden>New conversation</button>
+                </div>
+                <?php if (!$draftReady) { ?><p>The site administrator can connect an AI model.</p><?php } ?>
+            </form>
+            <p id="studio-compose-message" role="status" aria-live="polite"></p>
+            <section id="studio-compose-proposal" aria-label="Proposed changes" hidden></section>
+        </div>
         <details class="studio-source">
             <summary>Start with a chapter or worksheet</summary>
             <p>Source material goes to the configured model. Review the draft before adding questions.</p>

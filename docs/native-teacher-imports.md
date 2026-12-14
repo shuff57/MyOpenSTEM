@@ -10,6 +10,10 @@ Assessment Studio keeps question authoring, rubric review, and worksheet layout 
 
 The verSHion import creates a worksheet layout. Use the native question editor for changes to online scoring. The worksheet starts with the package’s questions and uses MyOpenSTEM’s print layout.
 
+## AI question composer
+
+Open **Assessment studio → Question drafts**. Choose **New questions** to draft a set, or choose a draft question under **Work on** to revise it. Ask follow-up questions or request changes before using **Add to draft** or **Use revision in draft**. The conversation stays in the open Studio page. **Save draft** saves the questions you accepted. **Check and preview** verifies the draft before you add questions to the assessment.
+
 ## Vendored source
 
 - [DAD question parser](../includes/vendor/dad/momformat.php) comes from `engine/momformat.php` in D.A.D at `5a210ebf3b2030af1dc926609abde461ac4e9063`. The parser uses the engine’s GPL-2.0-only license. MyOpenSTEM adapts its parsed fields for the question editor in [dadquestionimport.php](../includes/dadquestionimport.php).

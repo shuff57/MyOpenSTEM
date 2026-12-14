@@ -5,6 +5,7 @@
     const byId = id => document.getElementById('studio-' + id);
     const renderWorksheetTex = window.setupKatexTexRenderer?.();
     const blankQuestion = () => ({type: 'number', title: '', prompt: '', points: 1, number: ''});
+    const draftReady = root.dataset.draftReady === '1';
     const state = {
         draft: {title: '', questions: []}, draftRev: 0, settingsRev: 0, sheetRev: 0,
         sheet: null, shelf: [], history: [], grades: [], gradeRevision: 0, gradingEnabled: false, busy: false,
@@ -13,6 +14,7 @@
     let gradePoll;
     let gradeRequest = 0;
     let gradeQueueSignature = '';
+    let composer = {turns: [], targets: [], originals: [], proposal: null};
     const types = {
         number: 'Number', numfunc: 'Algebraic expression', chemeqn: 'Chemical equation',
         string: 'Fill in the blank', choices: 'Multiple choice', multans: 'Select all',
@@ -204,6 +206,20 @@
         byId('repair').disabled = true;
         if (state.draft.published) byId('publish').textContent = 'Draft added';
         else byId('publish').textContent = 'Add checked draft to assessment';
+        renderComposer();
+    }
+
+    function renderEngineCheck(card, item) {
+        if (item.error) {
+            node('p', item.error, card).className = 'studio-error';
+            return;
+        }
+        node('p', item.points + ' points · rendered at seeds ' + item.seeds.join(', ') +
+            (item.scoredParts ? ' · ' + item.scoredParts + ' auto-scored parts checked' : ''), card);
+        const rendered = node('div', null, card);
+        rendered.className = 'studio-question-preview';
+        rendered.innerHTML = item.html;
+        window.rendermathnode?.(rendered);
     }
 
     function showChecks(checks, requireWrittenRubrics = false) {
@@ -211,23 +227,126 @@
         const preview = byId('preview');
         preview.replaceChildren();
         const hasErrors = checks.some(item => item.error);
-        byId('repair').disabled = byId('generate').querySelector('button').disabled || !hasErrors;
+        byId('repair').disabled = !draftReady || !hasErrors;
         byId('publish').disabled = hasErrors || Boolean(state.draft.published);
         byId('save-library').disabled = hasErrors;
         node('h3', 'Native engine preview', preview);
         for (const item of checks) {
             const card = node('article', null, preview);
             node('h4', 'Question ' + (item.index + 1), card);
-            if (item.error) {
-                node('p', item.error, card).className = 'studio-error';
-                continue;
-            }
-            node('p', item.points + ' points · rendered at seeds ' + item.seeds.join(', ') +
-                (item.scoredParts ? ' · ' + item.scoredParts + ' auto-scored parts checked' : ''), card);
-            const rendered = node('div', null, card);
-            rendered.innerHTML = item.html;
-            if (window.rendermathnode) window.rendermathnode(rendered);
+            renderEngineCheck(card, item);
         }
+    }
+
+    function composerTargetsCurrent() {
+        return composer.targets.every((item, index) =>
+            state.draft.questions.includes(item) && JSON.stringify(item) === composer.originals[index]);
+    }
+
+    function renderComposer() {
+        const {target, count} = byId('compose').elements;
+        const continuing = composer.turns.length > 0;
+        const previousSelection = target.value;
+        target.replaceChildren();
+        if (continuing) {
+            const label = composer.targets.length === 1
+                ? composer.targets[0].title || 'Selected question'
+                : composer.targets.length > 1 ? 'Questions from this conversation' : 'New questions';
+            node('option', label, target);
+        } else {
+            node('option', 'New questions', target).value = '';
+            state.draft.questions.forEach((item, index) => {
+                const label = 'Question ' + (index + 1) + (item.title ? ' · ' + item.title : '');
+                node('option', label + (state.draft.published ? ' (revise a copy)' : ''), target).value = index;
+            });
+            if ([...target.options].some(option => option.value === previousSelection)) target.value = previousSelection;
+        }
+        target.disabled = !draftReady || continuing;
+        count.disabled = !draftReady || continuing || target.value !== '';
+        byId('compose-count').hidden = continuing || target.value !== '';
+        byId('compose-reset').hidden = !continuing;
+
+        const chat = byId('conversation');
+        chat.hidden = !continuing;
+        chat.replaceChildren();
+        for (const {request, reply} of composer.turns) {
+            const teacher = node('li', null, chat);
+            teacher.className = 'studio-teacher-message';
+            node('strong', 'You', teacher);
+            node('p', request, teacher);
+            const assistant = node('li', null, chat);
+            node('strong', 'AI', assistant);
+            node('p', reply, assistant);
+        }
+        chat.scrollTop = chat.scrollHeight;
+
+        const preview = byId('compose-proposal');
+        preview.replaceChildren();
+        preview.hidden = !composer.proposal;
+        if (!composer.proposal) return;
+        const {draft, checks} = composer.proposal;
+        node('h3', 'Proposed questions', preview);
+        draft.questions.forEach((item, index) => {
+            const card = node('article', null, preview);
+            node('h4', item.title || 'Question ' + (index + 1), card);
+            renderEngineCheck(card, checks[index]);
+            const parts = item.type === 'multipart' && Array.isArray(item.parts) ? item.parts : [item];
+            const details = node('details', null, card);
+            node('summary', 'Prompt, answers and rubric', details);
+            if (item.type === 'multipart') node('p', item.prompt, details);
+            parts.forEach((part, partIndex) => {
+                if (parts.length > 1) node('h5', 'Part ' + (partIndex + 1) + ' · ' + part.points + ' points', details);
+                node('p', part.prompt, details);
+                const answers = Object.entries(fields[part.type] || {}).filter(([key]) => part[key] !== undefined && part[key] !== '');
+                for (const [key, label] of answers) {
+                    node('p', label + ' · ' + part[key], details);
+                }
+                if (part.rubric) node('p', part.rubric, details).className = 'studio-composer-answer';
+            });
+        });
+        const actions = node('div', null, preview);
+        actions.className = 'studio-actions';
+        const label = composer.targets.length && !state.draft.published ? 'Use revision in draft' : 'Add to draft';
+        button(label, actions, applyComposerProposal).className = 'studio-primary';
+        button('Discard proposal', actions, () => {
+            composer.proposal = null;
+            renderComposer();
+            message('Proposal discarded.', false, 'compose-message');
+            byId('compose').elements.brief.focus();
+        });
+    }
+
+    function applyComposerProposal() {
+        if (!composerTargetsCurrent()) {
+            message('The draft question changed. Start a new conversation to revise its current version.', true, 'compose-message');
+            return;
+        }
+        const {draft} = composer.proposal;
+        const questions = draft.questions.map((item, index) => {
+            const section = composer.targets[index]?.librarySection;
+            return section ? {...item, librarySection: section} : item;
+        });
+        if (state.draft.published) {
+            state.draft = {title: draft.title, questions};
+        } else if (composer.targets.length) {
+            composer.targets.forEach((item, index) => {
+                state.draft.questions[state.draft.questions.indexOf(item)] = questions[index];
+            });
+        } else {
+            if (state.draft.questions.length + questions.length > 10) {
+                message('A draft can have up to ten questions. Make room before adding these.', true, 'compose-message');
+                return;
+            }
+            state.draft.title ||= draft.title;
+            state.draft.questions.push(...questions);
+        }
+        composer.targets = questions;
+        composer.originals = questions.map(item => JSON.stringify(item));
+        composer.proposal = null;
+        invalidateDraft();
+        renderDraft();
+        message('Changes are in your draft. Use Check and preview before adding them to the assessment.', false, 'compose-message');
+        byId('compose').elements.brief.focus();
     }
 
     function copy(value) {
@@ -760,12 +879,45 @@
         showChecks(checks, true);
         return 'Draft ready to review.';
     }
-    byId('generate').onsubmit = event => {
+    byId('compose').elements.target.onchange = renderComposer;
+    byId('compose-reset').onclick = () => {
+        composer = {turns: [], targets: [], originals: [], proposal: null};
+        byId('compose').reset();
+        renderComposer();
+        message('', false, 'compose-message');
+        byId('compose').elements.brief.focus();
+    };
+    byId('compose').onsubmit = async event => {
         event.preventDefault();
-        const form = new FormData(event.target);
-        run('Drafting questions and rubrics…', async () => {
-            return showGeneratedDraft(await api('generate', {brief: form.get('brief'), count: Number(form.get('count'))}));
-        });
+        if (!draftReady || state.busy) return;
+        const {brief, count, target} = event.target.elements;
+        const request = brief.value.trim();
+        if (!request) return;
+        if (!composer.turns.length && target.value !== '') {
+            const item = state.draft.questions[Number(target.value)];
+            composer.targets = [item];
+            composer.originals = [JSON.stringify(item)];
+        } else if (!composer.turns.length) {
+            composer.targets = [];
+            composer.originals = [];
+        }
+        if (!composerTargetsCurrent()) {
+            message('The draft question changed. Start a new conversation to revise its current version.', true, 'compose-message');
+            return;
+        }
+        const context = composer.proposal?.draft || (composer.targets.length ?
+            {title: state.draft.title, questions: composer.targets} : null);
+        await run('Waiting for an AI reply…', async () => {
+            const result = await api('compose', {brief: request, count: Number(count.value), draft: context,
+                history: composer.turns.slice(-4)});
+            composer.turns.push({request, reply: result.reply});
+            if (composer.turns.length > 12) composer.turns.shift();
+            if (result.draft) composer.proposal = result;
+            brief.value = '';
+            renderComposer();
+            return result.draft ? 'Review the proposal, or ask for a change.' : 'AI replied.';
+        }, 'compose-message');
+        brief.focus();
     };
     byId('chapter-source').onsubmit = event => {
         event.preventDefault();

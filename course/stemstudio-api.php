@@ -61,6 +61,9 @@ try {
         throw new InvalidArgumentException(_('Invalid revision.'));
     }
     switch ($action) {
+        case 'compose':
+            $result = stemStudioComposeDraft($DBH, $body, $canGradeAxes);
+            break;
         case 'generate':
         case 'generateFromChapter':
         case 'convertWorksheet':
