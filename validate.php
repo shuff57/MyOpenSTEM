@@ -611,7 +611,8 @@ if ($hasusername) {
     $stm->execute(array(':id' => $userid));
     $line = $stm->fetch(PDO::FETCH_ASSOC);
     if ($line === false) {
-        echo "Error. Please log in again";
+        user_logout();
+        header('Location: ' . $GLOBALS['basesiteurl'] . '/index.php?r=' . Sanitize::randomQueryStringParam(), true, 303);
         exit;
     }
     if (!isset($_SESSION['started'])) {
