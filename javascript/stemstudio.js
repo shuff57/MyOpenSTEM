@@ -121,6 +121,7 @@
         delete state.draft.published;
         byId('publish').textContent = 'Add checked draft to assessment';
         byId('publish').disabled = true;
+        byId('save-library').disabled = true;
         byId('repair').disabled = true;
         byId('preview').replaceChildren();
     }
@@ -138,6 +139,7 @@
         }, {choices: part ? Object.fromEntries(Object.entries(types).filter(([key]) => !['multipart', 'trig'].includes(key))) : types});
         if (!part) {
             field(controls, 'Title', item.title, value => { item.title = value; invalidateDraft(); });
+            field(controls, 'Library section', item.librarySection, value => { item.librarySection = value; }).maxLength = 160;
             field(controls, 'Shared figure', item.figure || '', value => { item.figure = value; invalidateDraft(); },
                 {choices: {'': 'None', wave: 'Wave graph', heating: 'Heating curve', punnett: 'Punnett square'}});
         }
@@ -185,12 +187,19 @@
 
     function renderDraft() {
         byId('draft-title').value = state.draft.title ?? '';
+        for (const field of byId('library-form').querySelectorAll('input')) {
+            field.value = state.draft.library?.[field.name] ?? '';
+        }
+        const source = byId('draft-source-note');
+        source.textContent = [state.draft.sourceLabel, state.draft.reviewNotes].filter(Boolean).join(' · ');
+        source.hidden = !source.textContent;
         byId('draft-questions').replaceChildren();
         const items = state.draft.questions;
         items.forEach((item, index) => editQuestion(item, byId('draft-questions'), index, items));
         byId('add-draft').disabled = items.length >= 10;
         byId('check').disabled = byId('save-draft').disabled = items.length === 0;
         byId('publish').disabled = true;
+        byId('save-library').disabled = true;
         byId('repair').disabled = true;
         if (state.draft.published) byId('publish').textContent = 'Draft added';
         else byId('publish').textContent = 'Add checked draft to assessment';
@@ -203,6 +212,7 @@
         const hasErrors = checks.some(item => item.error);
         byId('repair').disabled = byId('generate').querySelector('button').disabled || !hasErrors;
         byId('publish').disabled = hasErrors || Boolean(state.draft.published);
+        byId('save-library').disabled = hasErrors;
         node('h3', 'Native engine preview', preview);
         for (const item of checks) {
             const card = node('article', null, preview);
@@ -707,21 +717,60 @@
     showTab(root.querySelector(openGradeReview ? '[data-tab="ai"]' : '[data-tab="draft"]'));
     byId('draft-title').oninput = event => { state.draft.title = event.target.value; invalidateDraft(); };
     byId('add-draft').onclick = () => { state.draft.questions.push(blankQuestion()); invalidateDraft(); renderDraft(); };
+    function showGeneratedDraft({draft, checks}) {
+        state.draft = draft;
+        renderDraft();
+        showChecks(checks, true);
+        return 'Draft ready to review.';
+    }
     byId('generate').onsubmit = event => {
         event.preventDefault();
         const form = new FormData(event.target);
         run('Drafting questions and rubrics…', async () => {
-            const data = await api('generate', {brief: form.get('brief'), count: Number(form.get('count'))});
-            state.draft = data.draft;
-            renderDraft();
-            showChecks(data.checks, true);
-            return 'Draft ready to review.';
+            return showGeneratedDraft(await api('generate', {brief: form.get('brief'), count: Number(form.get('count'))}));
+        });
+    };
+    byId('chapter-source').onsubmit = event => {
+        event.preventDefault();
+        const form = new FormData(event.target);
+        run('Reading the book chapter and drafting questions…', async () => showGeneratedDraft(await api('generateFromChapter', {
+            url: form.get('url').trim(), chapter: form.get('chapter'), count: Number(form.get('count')),
+        })));
+    };
+    byId('worksheet-source').onsubmit = event => {
+        event.preventDefault();
+        const form = new FormData(event.target);
+        run('Reading worksheet exercises…', async () => {
+            const file = form.get('file');
+            if (!(file instanceof File) || !file.size || file.size > 1500000) {
+                throw new Error('Choose a worksheet PDF or image of up to 1.5 MB.');
+            }
+            const data = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result.slice(reader.result.indexOf(',') + 1));
+                reader.onerror = () => reject(new Error('The worksheet file could not be read.'));
+                reader.readAsDataURL(file);
+            });
+            return showGeneratedDraft(await api('convertWorksheet', {filename: file.name, data, count: Number(form.get('count'))}));
         });
     };
     byId('check').onclick = () => run('Checking the draft…', async () => {
         showChecks((await api('check', {draft: state.draft})).checks);
         return 'Review the engine checks below.';
     });
+    byId('library-form').oninput = event => {
+        state.draft.library ??= {};
+        state.draft.library[event.target.name] = event.target.value;
+    };
+    byId('library-form').onsubmit = event => {
+        event.preventDefault();
+        run('Saving to your book library…', async () => {
+            const {added, existing} = await api('saveLibrary', {draft: state.draft});
+            const saved = added === 1 ? '1 question saved.' : `${added} questions saved.`;
+            const retained = existing === 1 ? '1 question was already in this library.' : `${existing} questions were already in this library.`;
+            return [added ? saved : '', existing ? retained : ''].filter(Boolean).join(' ');
+        }, 'library-message');
+    };
     byId('repair').onclick = () => run('Repairing flagged questions…', async () => {
         const {draft, checks} = await api('repair', {draft: state.draft, requireWrittenRubrics: state.requireWrittenRubrics});
         state.draft = draft;

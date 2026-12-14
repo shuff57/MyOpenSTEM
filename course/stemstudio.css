@@ -66,6 +66,12 @@
 .studio-panel { padding-block-start: .4rem; }
 .studio-panel h2 { margin-top: 0; }
 .studio-panel > p { max-inline-size: 72ch; }
+.studio-source { margin-block: 1rem; }
+.studio-source summary { cursor: pointer; font-weight: 650; }
+.studio-source-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr)); gap: 1rem; }
+.studio-source-options h3 { margin-block: 0 .65rem; }
+.studio-source-options form { margin-top: 0; }
+.studio-source-options input[type="file"] { padding-inline: 0; }
 .studio-panel form, .studio-panel fieldset, .studio-panel article, .studio-desk aside, .studio-page {
     padding: clamp(.75rem, 2.5vw, 1.35rem);
     margin-block: .8rem;

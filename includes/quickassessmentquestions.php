@@ -375,7 +375,7 @@ function validateQuickQuestionFigure(array $upload, $description): ?string {
     return $description;
 }
 
-function insertQuickAssessmentQuestion(PDO $db, int $userid, array $question): int {
+function insertQuickAssessmentQuestion(PDO $db, int $userid, array $question, int $library = 0, bool $shared = false, string $attribution = ''): int {
     [$fraction, $seconds] = explode(' ', microtime());
     $uniqueid = $seconds . substr($fraction, 2, 6);
     $author = $db->prepare('SELECT CONCAT(LastName, ",", FirstName) FROM imas_users WHERE id=?');
@@ -383,11 +383,11 @@ function insertQuickAssessmentQuestion(PDO $db, int $userid, array $question): i
     $stmt = $db->prepare("INSERT INTO imas_questionset
         (uniqueid, adddate, lastmoddate, description, ownerid, author, userights,
          qtype, control, qtext, qcontrol, answer, solution, extref, ancestors, ancestorauthors, otherattribution, isrand)
-        VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, '', '', '', '', '', '', '', 0)");
-    $stmt->execute([$uniqueid, $seconds, $seconds, $question['description'], $userid, $author->fetchColumn(),
-        $question['type'], $question['control'], $question['text']]);
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', '', '', '', '', ?, 0)");
+    $stmt->execute([$uniqueid, $seconds, $seconds, $question['description'], $userid, $author->fetchColumn(), $shared ? 2 : 0,
+        $question['type'], $question['control'], $question['text'], $attribution]);
     $id = (int) $db->lastInsertId();
-    $stmt = $db->prepare('INSERT INTO imas_library_items (libid, qsetid, ownerid, lastmoddate) VALUES (0, ?, ?, ?)');
-    $stmt->execute([$id, $userid, $seconds]);
+    $stmt = $db->prepare('INSERT INTO imas_library_items (libid, qsetid, ownerid, lastmoddate) VALUES (?, ?, ?, ?)');
+    $stmt->execute([$library, $id, $userid, $seconds]);
     return $id;
 }

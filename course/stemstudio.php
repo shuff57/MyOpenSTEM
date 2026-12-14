@@ -17,10 +17,11 @@ if (!isset($teacherid) || !$name || !empty($_SESSION['stuview'])) {
 $pagetitle = _('Assessment studio');
 $token = $_SESSION['stem_studio_token'] ??= bin2hex(random_bytes(32));
 $draftReady = stemStudioModelReady('draft');
+$worksheetSourceReady = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude';
 $rubricDraftLabel = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude'
     ? _('Draft rubrics with Claude') : _('Draft rubrics with AI');
-$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=7">';
-$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=10"></script>';
+$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=8">';
+$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=12"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -46,7 +47,35 @@ require_once '../header.php';
             <button type="submit" <?= $draftReady ? '' : 'disabled' ?>>Draft with AI</button>
             <?php if (!$draftReady) { ?><p>The site administrator can connect an AI model.</p><?php } ?>
         </form>
+        <details class="studio-source">
+            <summary>Start with a chapter or worksheet</summary>
+            <p>Source material goes to the configured model. Review the draft before adding questions.</p>
+            <div class="studio-source-options">
+                <form id="studio-chapter-source">
+                    <h3>Draft from a book chapter</h3>
+                    <label>bookSHelf contents link
+                        <input type="url" name="url" required maxlength="512" placeholder="https://oerbookshelf.app/shelf/…/">
+                    </label>
+                    <div class="studio-fields">
+                        <label>Chapter number <input type="number" name="chapter" min="0" max="999" required></label>
+                        <label>Question count <input type="number" name="count" min="1" max="10" value="7" required></label>
+                    </div>
+                    <button type="submit" <?= $draftReady ? '' : 'disabled' ?>>Draft chapter practice</button>
+                </form>
+                <form id="studio-worksheet-source">
+                    <h3>Convert a worksheet</h3>
+                    <label>Worksheet PDF or image
+                        <input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png,.webp" required>
+                    </label>
+                    <label>Maximum questions <input type="number" name="count" min="1" max="10" value="6" required></label>
+                    <p>PDF, JPEG, PNG, or WebP up to 1.5 MB.</p>
+                    <button type="submit" <?= $worksheetSourceReady ? '' : 'disabled' ?>>Convert worksheet</button>
+                    <?php if (!$worksheetSourceReady) { ?><p>PDF and image conversion requires Claude as the drafting model.</p><?php } ?>
+                </form>
+            </div>
+        </details>
         <p>Review the answers, points, and suggested rubrics before adding the draft to the assessment. For written responses, use one rubric criterion per line in the format Criterion | points.</p>
+        <p id="studio-draft-source-note" hidden></p>
         <label>Draft title <input type="text" id="studio-draft-title" maxlength="254"></label>
         <div id="studio-draft-questions"></div>
         <div class="studio-actions">
@@ -56,6 +85,19 @@ require_once '../header.php';
             <button type="button" id="studio-save-draft">Save draft</button>
             <button type="button" class="studio-primary" id="studio-publish" disabled>Add checked draft to assessment</button>
         </div>
+        <details class="studio-source">
+            <summary>Save to a book library</summary>
+            <form id="studio-library-form">
+                <div class="studio-fields">
+                    <label>Book <input name="book" maxlength="160" required></label>
+                    <label>Chapter <input name="chapter" maxlength="160" required></label>
+                    <label>Default section <input name="section" maxlength="160"></label>
+                </div>
+                <p>Check the draft first. A question’s library section overrides the default. Your book libraries are private.</p>
+                <button type="submit" id="studio-save-library" disabled>Save checked questions to library</button>
+                <p id="studio-library-message" role="status" aria-live="polite"></p>
+            </form>
+        </details>
         <div id="studio-preview"></div>
     </section>
     <section id="studio-worksheet" class="studio-panel" hidden>

@@ -150,14 +150,18 @@ function stemStudioClaudeSchema(array $schema): array {
 }
 
 // Model and credential selection is controlled by site settings, independently of request data.
-function stemStudioModel(string $instruction, array $content, string $task = 'draft', ?array $schema = null): array {
+function stemStudioModel(string $instruction, array $content, string $task = 'draft', ?array $schema = null, ?array $attachment = null): array {
     if (!stemStudioModelReady($task)) {
         throw new RuntimeException(_('The site administrator has not configured an AI model for this task.'));
     }
     $selection = stemStudioModelSettings()['document'][$task];
     $provider = $selection['provider'];
     $model = $selection['model'];
-    $userMessage = ['role' => 'user', 'content' => json_encode($content, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE)];
+    $text = json_encode($content, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
+    if ($attachment !== null && $provider !== 'claude') {
+        throw new InvalidArgumentException(_('Worksheet PDFs and images require Claude as the drafting model.'));
+    }
+    $userMessage = ['role' => 'user', 'content' => $attachment === null ? $text : [$attachment, ['type' => 'text', 'text' => $text]]];
     if ($provider === 'claude') {
         $payload = ['model' => $model, 'system' => $instruction,
             'max_tokens' => $task === 'draft' ? 8192 : 2048, 'messages' => [$userMessage]];

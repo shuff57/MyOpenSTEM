@@ -51,6 +51,16 @@ function stemStudioSettings(PDO $db, int $aid): array {
     return $saved;
 }
 
+function stemStudioSaveQuestionRubrics(PDO $db, int $aid, array $rubrics): ?array {
+    if (!$rubrics) {
+        return null;
+    }
+    $settings = stemStudioSettings($db, $aid);
+    $document = $settings['document'];
+    $document['rubricOverrides'] = $rubrics + $document['rubricOverrides'];
+    return stemStudioSave($db, $aid, 0, 'settings', $settings['revision'], $document);
+}
+
 function stemStudioAllowsHints(string $submitBy, string $display, int $timeLimit, bool $hasPassword): bool {
     return $submitBy === 'by_question' && in_array($display, ['full', 'fullpaged', 'skip'], true)
         && $timeLimit === 0 && !$hasPassword;

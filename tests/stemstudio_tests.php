@@ -13,6 +13,7 @@ require_once 'init_without_validate.php';
 require_once 'includes/stemstudio.php';
 require_once 'includes/stemstudioworksheet.php';
 require_once 'includes/stemstudiograding.php';
+require_once 'includes/stemstudiosource.php';
 $myrights = 40;
 $_SESSION['graphdisp'] = 1;
 $_SESSION['mathdisp'] = 9;
@@ -27,6 +28,28 @@ function verifyStudio(bool $condition, string $label): void {
         exit(1);
     }
 }
+
+$shelf = "<script>\nconst UNITS = " . json_encode([['2', 'Linear functions', [
+    ['num' => '2.1', 'title' => 'Growth', 'read' => '../../integrated-math-1/chapter-2-linear-functions/2.1_growth.html'],
+    ['num' => '2.2', 'title' => 'Slope', 'read' => null],
+]]], JSON_THROW_ON_ERROR) . ";\n</script>";
+$slug = stemStudioBookSlug('https://oerbookshelf.app/shelf/integrated-math-1/');
+$chapter = stemStudioBookshelfSections($shelf, $slug, '2');
+verifyStudio($chapter['title'] === 'Linear functions' && $chapter['sections'] === [[
+    'path' => '/integrated-math-1/chapter-2-linear-functions/2.1_growth', 'title' => 'Growth', 'number' => '2.1',
+]], 'Expected the public chapter section and its canonical path');
+$chapterText = stemStudioBookshelfSectionText('<main id="main-content"><h2>Growth</h2><script>hidden()</script><p>Rate of change</p></main>');
+verifyStudio(str_contains($chapterText, 'Rate of change') && !str_contains($chapterText, 'hidden()'), 'Expected only chapter content');
+try {
+    stemStudioBookSlug('https://example.invalid/shelf/integrated-math-1/');
+    verifyStudio(false, 'An unrelated source host was accepted');
+} catch (InvalidArgumentException $expected) {
+    verifyStudio(true, 'Expected the bookSHelf source host');
+}
+$pdf = stemStudioWorksheetAttachment(base64_encode("%PDF-1.7\n"));
+verifyStudio($pdf['type'] === 'document' && $pdf['source']['media_type'] === 'application/pdf', 'Expected a PDF document attachment');
+$picture = stemStudioWorksheetAttachment(base64_encode(file_get_contents('img/quickscience/waves.png')));
+verifyStudio($picture['type'] === 'image' && $picture['source']['media_type'] === 'image/png', 'Expected a PNG image attachment');
 
 $wave = ['title' => 'Wave', 'type' => 'multipart', 'prompt' => 'Study the wave.', 'figure' => 'wave', 'points' => 5,
     'parts' => [

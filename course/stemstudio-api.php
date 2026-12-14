@@ -4,6 +4,8 @@ $no_session_handler = 'json_error';
 $init_csrfp_scope = 'question';
 require_once '../init.php';
 require_once '../includes/stemstudio.php';
+require_once '../includes/stemstudiolibrary.php';
+require_once '../includes/stemstudiosource.php';
 require_once '../includes/stemstudioworksheet.php';
 require_once '../includes/stemgradequeue.php';
 
@@ -60,11 +62,42 @@ try {
     }
     switch ($action) {
         case 'generate':
+        case 'generateFromChapter':
+        case 'convertWorksheet':
             $count = filter_var($body['count'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 10]]);
             if ($count === false) {
                 throw new InvalidArgumentException(_('Choose between one and ten questions.'));
             }
-            $draft = stemStudioGenerateDraft(stemStudioText($body['brief'] ?? '', 4000, true), $count);
+            if ($action === 'generateFromChapter') {
+                if (!stemStudioModelReady('draft')) {
+                    throw new InvalidArgumentException(_('The site administrator has not configured a drafting model.'));
+                }
+                stemStudioUseModelBudget('book-source', 12);
+            }
+            $source = match ($action) {
+                'generateFromChapter' => stemStudioBookshelfChapter(stemStudioText($body['url'] ?? '', 512, true),
+                    stemStudioText($body['chapter'] ?? '', 10, true)),
+                'convertWorksheet' => ['mode' => 'worksheet', 'title' => stemStudioText($body['filename'] ?? '', 254, true)],
+                default => [],
+            };
+            $attachment = $action === 'convertWorksheet' ? stemStudioWorksheetAttachment($body['data'] ?? null) : null;
+            $brief = stemStudioText($body['brief'] ?? '', 4000, $action === 'generate');
+            $draft = stemStudioGenerateDraft($brief, $count, source: $source, attachment: $attachment);
+            if ($source) {
+                $draft['sourceLabel'] = $action === 'generateFromChapter'
+                    ? sprintf(_('%s · Chapter %s · %s'), $source['book'], $source['chapter'], $source['title']) : $source['title'];
+                if ($action === 'generateFromChapter') {
+                    $draft['library'] = ['book' => mb_substr($source['book'], 0, 160),
+                        'chapter' => mb_substr(sprintf(_('Chapter %s · %s'), $source['chapter'], $source['title']), 0, 160)];
+                    $sections = array_column($source['sections'], 'title', 'number');
+                    foreach ($draft['questions'] as $index => $question) {
+                        if (preg_match('/^\s*(\d+\.\d+)\b/', $question['title'], $match) && isset($sections[$match[1]])) {
+                            $draft['questions'][$index]['librarySection'] = mb_substr($match[1] . ' ' . $sections[$match[1]], 0, 160);
+                        }
+                    }
+                }
+                $draft = stemStudioNormalizeDraft($draft);
+            }
             $result = ['draft' => $draft, 'checks' => stemStudioCheckDraft($DBH, $draft, $canGradeAxes, true)];
             break;
         case 'draftRubrics':
@@ -92,13 +125,18 @@ try {
                 $revised = stemStudioGenerateDraft(_('Repair the indicated draft questions.'), count($draft['questions']), $modelDraft, $issues);
                 foreach ($issues as $issue) {
                     $index = $issue['index'];
-                    $draft['questions'][$index] = stemStudioPreserveDraftRubrics($modelDraft['questions'][$index], $revised['questions'][$index]);
+                    $draft['questions'][$index] = array_intersect_key($draft['questions'][$index], ['librarySection' => true])
+                        + stemStudioPreserveDraftRubrics($modelDraft['questions'][$index], $revised['questions'][$index]);
                 }
                 $result = ['draft' => $draft, 'checks' => stemStudioCheckDraft($DBH, $draft, $canGradeAxes, $requireRubrics)];
             }
             if ($action === 'saveDraft') {
                 $result['saved'] = stemStudioSave($DBH, $aid, $userid, 'draft', $revision, $draft);
             }
+            break;
+        case 'saveLibrary':
+            $draft = stemStudioNormalizeDraft($body['draft'] ?? []);
+            $result = stemStudioSaveLibrary($DBH, (int)$userid, stemStudioLibraryEntries($DBH, $draft, $canGradeAxes));
             break;
         case 'publish':
             $draft = array_key_exists('draft', $body) ? stemStudioNormalizeDraft($body['draft']) : null;

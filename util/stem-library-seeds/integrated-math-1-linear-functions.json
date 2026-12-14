@@ -1,0 +1,394 @@
+{
+  "format": "myopenstem/book-library-seed",
+  "version": 1,
+  "drafts": [
+    {
+      "title": "Linear functions",
+      "questions": [
+        {
+          "title": "2.1 Growth and starting value in a tile pattern",
+          "type": "multipart",
+          "prompt": "A tile pattern has 7 tiles in Figure 1, 11 tiles in Figure 2, and 15 tiles in Figure 3. Each figure adds the same number of tiles to the one before it. Let x be the figure number and y the number of tiles.",
+          "points": 4,
+          "figure": "",
+          "parts": [
+            {
+              "type": "number",
+              "prompt": "How many tiles does each figure add to the previous figure (the growth)?",
+              "number": "4",
+              "points": 1
+            },
+            {
+              "type": "number",
+              "prompt": "How many tiles are in Figure 0?",
+              "number": "3",
+              "points": 1
+            },
+            {
+              "type": "number",
+              "prompt": "Using the rule y = 4x + 3, how many tiles are in Figure 40?",
+              "number": "163",
+              "points": 2
+            }
+          ],
+          "librarySection": "2.1 Recognizing Growth in Linear Functions"
+        },
+        {
+          "title": "2.2 Slope from two points",
+          "type": "multipart",
+          "prompt": "A line passes through the points (1, 7) and (5, 1).",
+          "points": 3,
+          "figure": "",
+          "parts": [
+            {
+              "type": "number",
+              "prompt": "Find the slope of the line. Give a decimal.",
+              "number": "-1.5",
+              "points": 2
+            },
+            {
+              "type": "choices",
+              "prompt": "A student draws a different slope triangle using two other points on the same line. What slope will the student find?",
+              "correct": "The same slope, -1.5",
+              "wrong1": "A steeper slope than -1.5",
+              "wrong2": "A slope with the opposite sign, 1.5",
+              "points": 1
+            }
+          ],
+          "librarySection": "2.2 Comparing Change to Find Slope"
+        },
+        {
+          "title": "2.3 Slope-intercept form, intercepts, and special lines",
+          "type": "multipart",
+          "prompt": "Answer each question about lines and their equations.",
+          "points": 4,
+          "figure": "",
+          "parts": [
+            {
+              "type": "number",
+              "prompt": "Find the x-intercept of the line y = 2x - 6.",
+              "number": "3",
+              "points": 2
+            },
+            {
+              "type": "string",
+              "prompt": "The slope of a vertical line is ___.",
+              "blankanswer": "undefined",
+              "points": 1
+            },
+            {
+              "type": "numfunc",
+              "prompt": "Write y in terms of x for the line with slope 2/3 and y-intercept -1.",
+              "expression": "(2/3)*x-1",
+              "variables": "x",
+              "points": 1
+            }
+          ],
+          "librarySection": "2.3 Slope-Intercept Form"
+        },
+        {
+          "title": "2.4 Linear model for a draining battery",
+          "type": "multipart",
+          "prompt": "A phone battery is at 90 percent charge at noon. It drains at a steady 1.5 percentage points every hour. Let t be the hours after noon and B the battery charge in percent.",
+          "points": 5,
+          "figure": "",
+          "parts": [
+            {
+              "type": "numfunc",
+              "prompt": "Write B in terms of t.",
+              "expression": "90-1.5*t",
+              "variables": "t",
+              "points": 2
+            },
+            {
+              "type": "number",
+              "prompt": "After how many hours does the model say the battery reaches 0 percent?",
+              "number": "60",
+              "points": 1
+            },
+            {
+              "type": "essay",
+              "prompt": "Explain what the slope of the model means in this situation. Include units.",
+              "points": 2,
+              "rubric": "States that the charge falls by 1.5 percentage points for each hour | 2\nGives the units as percent (or percentage points) per hour | 1"
+            }
+          ],
+          "librarySection": "2.4 Linear Models and Rate of Change"
+        },
+        {
+          "title": "2.5 Unit rates, conversions, and direct variation",
+          "type": "multipart",
+          "prompt": "Use unit rates and conversion factors to answer each question.",
+          "points": 4,
+          "figure": "",
+          "parts": [
+            {
+              "type": "number",
+              "prompt": "A tap fills a tank with 12 liters every 8 minutes. How many liters does it fill in 1 minute?",
+              "number": "1.5",
+              "points": 1
+            },
+            {
+              "type": "number",
+              "prompt": "A train travels at 72 kilometers per hour. How many meters per second is that? (1 kilometer = 1000 meters, 1 hour = 3600 seconds)",
+              "number": "20",
+              "points": 2
+            },
+            {
+              "type": "numfunc",
+              "prompt": "The tank starts empty and fills at 1.5 liters per minute. Write V, the liters in the tank, in terms of t, the minutes.",
+              "expression": "1.5*t",
+              "variables": "t",
+              "points": 1
+            }
+          ],
+          "librarySection": "2.5 Writing Equations and Working with Units"
+        },
+        {
+          "title": "2.6 Writing the equation of a line",
+          "type": "multipart",
+          "prompt": "Practice writing equations of lines from different information.",
+          "points": 5,
+          "figure": "",
+          "parts": [
+            {
+              "type": "numfunc",
+              "prompt": "Write y in terms of x for the line with slope 2 that passes through the point (4, -1).",
+              "expression": "2*x-9",
+              "variables": "x",
+              "points": 2
+            },
+            {
+              "type": "number",
+              "prompt": "Find the y-intercept of the line through the points (1, 4) and (3, 10).",
+              "number": "1",
+              "points": 1
+            },
+            {
+              "type": "essay",
+              "prompt": "Explain why a vertical line cannot be written in slope-intercept form, y = mx + b.",
+              "points": 2,
+              "rubric": "Explains that a vertical line has no defined slope because its run is 0 | 1\nConcludes that y = mx + b cannot describe it, since x stays constant while y takes every value | 1"
+            }
+          ],
+          "librarySection": "2.6 Writing the Equation of a Line"
+        },
+        {
+          "title": "2.7 Equation from a table with unordered readings",
+          "type": "multipart",
+          "prompt": "A gardener recorded a plant's height h, in centimeters, on three different days d. The readings are listed in the order she wrote them.\n\nDay 4: 15 cm\nDay 1: 9 cm\nDay 10: 27 cm",
+          "points": 4,
+          "figure": "",
+          "parts": [
+            {
+              "type": "number",
+              "prompt": "Find the rate of change in centimeters per day. The readings lie on one line.",
+              "number": "2",
+              "points": 1
+            },
+            {
+              "type": "numfunc",
+              "prompt": "Write h in terms of d.",
+              "expression": "2*d+7",
+              "variables": "d",
+              "points": 2
+            },
+            {
+              "type": "choices",
+              "prompt": "A sticky note says the plant was 21 cm on day 6. Which statement is correct?",
+              "correct": "It does not fit the line, because the line predicts 19 cm on day 6",
+              "wrong1": "It fits the line, because the plant grew between the other readings",
+              "wrong2": "It does not fit the line, because the line predicts 21 cm on day 6",
+              "points": 1
+            }
+          ],
+          "librarySection": "2.7 From Graphs and Tables"
+        }
+      ],
+      "sourceLabel": "Integrated Math 1 · Chapter 2 · Linear functions · https://oerbookshelf.app/shelf/integrated-math-1/",
+      "library": {
+        "book": "Integrated Math 1",
+        "chapter": "Chapter 2 · Linear functions"
+      }
+    },
+    {
+      "title": "Linear Models and Rate of Change",
+      "questions": [
+        {
+          "title": "Exercise 1: Tank draining model",
+          "type": "multipart",
+          "prompt": "A tank starts with 80 liters and loses 6 liters every 4 minutes. Let `V` be the liters in the tank after `t` minutes.",
+          "points": 4,
+          "figure": "",
+          "parts": [
+            {
+              "type": "numfunc",
+              "prompt": "Write the model for `V` in terms of `t`.",
+              "expression": "80-1.5*t",
+              "variables": "t",
+              "points": 2
+            },
+            {
+              "type": "numfunc",
+              "prompt": "Find when the tank empties. Enter the exact number of minutes as a fraction.",
+              "expression": "160/3",
+              "variables": "x",
+              "points": 2
+            }
+          ]
+        },
+        {
+          "title": "Exercise 2: Comparing elevator speeds",
+          "type": "multipart",
+          "prompt": "Elevator A rises 4 meters in 3 seconds. Elevator B rises 7 meters in 6 seconds.",
+          "points": 3,
+          "figure": "",
+          "parts": [
+            {
+              "type": "choices",
+              "prompt": "Which elevator is faster?",
+              "correct": "Elevator A",
+              "wrong1": "Elevator B",
+              "wrong2": "They have the same speed",
+              "points": 1
+            },
+            {
+              "type": "numfunc",
+              "prompt": "How much faster is it, in meters per second? Enter the exact value as a fraction.",
+              "expression": "1/6",
+              "variables": "x",
+              "points": 2
+            }
+          ]
+        },
+        {
+          "title": "Exercise 3: Road slope and percent grade",
+          "type": "multipart",
+          "prompt": "A road rises 12 meters over 200 horizontal meters.",
+          "points": 3,
+          "figure": "",
+          "parts": [
+            {
+              "type": "numfunc",
+              "prompt": "Find the slope of the road.",
+              "expression": "3/50",
+              "variables": "x",
+              "points": 2
+            },
+            {
+              "type": "number",
+              "prompt": "Find the percent grade of the road. Enter the number only, without the percent sign.",
+              "number": "6",
+              "points": 1
+            }
+          ]
+        },
+        {
+          "title": "Exercise 4: Roof pitch and slope",
+          "type": "multipart",
+          "prompt": "A roof rises 5 inches for every 12 horizontal inches.",
+          "points": 4,
+          "figure": "",
+          "parts": [
+            {
+              "type": "string",
+              "prompt": "State the pitch of the roof as a rise-to-run ratio: ___.",
+              "blankanswer": "5:12",
+              "points": 1,
+              "blankalt1": "5 in 12"
+            },
+            {
+              "type": "numfunc",
+              "prompt": "State the slope of the roof as an exact fraction.",
+              "expression": "5/12",
+              "variables": "x",
+              "points": 1
+            },
+            {
+              "type": "essay",
+              "prompt": "Does changing the units from inches to feet change the slope? Explain your reasoning.",
+              "points": 2,
+              "rubric": "States that the slope does not change | 1\nExplains that rise and run are converted by the same factor, so the ratio stays the same | 2"
+            }
+          ]
+        },
+        {
+          "title": "Exercise 5: Interpreting rate and intercept",
+          "type": "essay",
+          "prompt": "Explain the rate and the intercept in `C = 18 + 2.5m`, where `C` is delivery cost in dollars and `m` is miles.",
+          "points": 4,
+          "rubric": "Interprets 2.5 as the rate: the cost increases by $2.50 for each additional mile | 2\nInterprets 18 as the intercept: the cost is $18 when the distance is 0 miles (a starting or fixed fee) | 2"
+        },
+        {
+          "title": "Exercise 6: Cautious interpretation of an intercept",
+          "type": "essay",
+          "prompt": "A height model fitted only for ages 12 through 16 is `h = 5a + 85` centimeters, where `a` is age in years. Interpret its intercept cautiously.",
+          "points": 4,
+          "rubric": "States that 85 is the model's predicted height in centimeters at age 0 | 1\nExplains that age 0 is outside the fitted range of 12 to 16, so this is extrapolation and may not be reliable or realistic | 2"
+        },
+        {
+          "title": "Exercise 7: Average speed of a cyclist",
+          "type": "multipart",
+          "prompt": "A cyclist travels 9 km by minute 20 and 21 km by minute 50. Find the average speed over that interval.",
+          "points": 4,
+          "figure": "",
+          "parts": [
+            {
+              "type": "number",
+              "prompt": "Average speed in km per minute.",
+              "number": "0.4",
+              "points": 2
+            },
+            {
+              "type": "number",
+              "prompt": "Average speed in km per hour.",
+              "number": "24",
+              "points": 2
+            }
+          ]
+        },
+        {
+          "title": "Exercise 8: Water temperature model",
+          "type": "multipart",
+          "prompt": "Water follows `T = 20 + 2t` (temperature in degrees Celsius, `t` in minutes) during observations from 5 to 25 minutes.",
+          "points": 5,
+          "figure": "",
+          "parts": [
+            {
+              "type": "number",
+              "prompt": "Predict `T(15)` in degrees Celsius.",
+              "number": "50",
+              "points": 1
+            },
+            {
+              "type": "number",
+              "prompt": "Predict `T(50)` in degrees Celsius.",
+              "number": "120",
+              "points": 1
+            },
+            {
+              "type": "choices",
+              "prompt": "Classify each prediction.",
+              "correct": "`T(15)` is interpolation and `T(50)` is extrapolation",
+              "wrong1": "`T(15)` is extrapolation and `T(50)` is interpolation",
+              "wrong2": "Both predictions are interpolation",
+              "points": 1
+            },
+            {
+              "type": "essay",
+              "prompt": "Explain a likely limit of this model for water in an open pot at sea level.",
+              "points": 2,
+              "rubric": "Identifies that water at sea level boils at about 100 degrees Celsius and cannot keep heating linearly past that | 2\nConnects the limit to the model's prediction of 120 degrees Celsius at 50 minutes being unrealistic | 1"
+            }
+          ]
+        }
+      ],
+      "sourceLabel": "IM1_2.4_Practice.pdf · https://oerbookshelf.app/integrated-math-1/chapter-2-linear-functions/materials/IM1_2.4_Practice.pdf",
+      "library": {
+        "book": "Integrated Math 1",
+        "chapter": "Chapter 2 · Linear functions",
+        "section": "2.4 Linear Models and Rate of Change"
+      }
+    }
+  ]
+}

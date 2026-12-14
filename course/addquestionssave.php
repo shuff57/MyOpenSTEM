@@ -105,12 +105,27 @@
             if (!$newqs) {
                 throw new InvalidArgumentException(_('Select questions to add.'));
             }
+            $libraryDefaults = [];
+            if (!$quickQuestion) {
+                require_once '../includes/stemstudiolibrary.php';
+                $libraryDefaults = stemStudioLibraryQuestionDefaults($DBH, $newqs, (int)$userid,
+                    $aver > 1 && $locked['submitby'] === 'by_question' && $locked['displaymethod'] !== 'drill');
+            }
             $stmt = $DBH->prepare('INSERT INTO imas_questions (assessmentid,points,attempts,penalty,questionsetid,showhints)
                 VALUES (?,?,9999,9999,?,?)');
             $qids = [];
+            $rubrics = [];
             foreach ($newqs as $qsetid) {
-                $stmt->execute([$aid, $questionPoints, $qsetid, $aver > 1 ? -1 : 0]);
-                $qids[] = $DBH->lastInsertId();
+                $defaults = $libraryDefaults[$qsetid] ?? [];
+                $stmt->execute([$aid, $defaults['points'] ?? $questionPoints, $qsetid, $aver > 1 ? -1 : 0]);
+                $qid = $DBH->lastInsertId();
+                $qids[] = $qid;
+                if ($aver > 1 && !empty($defaults['rubrics'])) {
+                    $rubrics[$qid] = ['questionSetId' => $qsetid] + $defaults['rubrics'];
+                }
+            }
+            if ($rubrics) {
+                stemStudioSaveQuestionRubrics($DBH, (int)$aid, $rubrics);
             }
             $asGroup = !$quickQuestion && ($_POST['asgroup'] ?? 0) == 1;
             $newitems = $asGroup ? '1|0~' . implode('~', $qids) : implode(',', $qids);
