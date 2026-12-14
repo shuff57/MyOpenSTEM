@@ -22,6 +22,12 @@ Apply the database migration, then set `IMATHAS_LHD_CLIENT_ID` and `IMATHAS_LHD_
 
 The LeftHandDev redirect takes users to MyOpenSTEM. On the first sign-in, MyOpenSTEM creates a student record using the display name from LeftHandDev. Users who already have a MyOpenSTEM account can choose **Link an existing MyOpenSTEM account** on the sign-in page and confirm with their current password and any configured two-factor code. The connection uses the LeftHandDev account identifier. Accounts with a local password can disconnect the link from Change User Info.
 
+## bookSHelf tutor practice
+
+Students sign in to both apps with the same LeftHandDev account. The bookSHelf tutor can then load recent wrong-attempt counts and outcomes for individual MyOpenSTEM practice on questions from the shared Integrated Math 1 bookSHelf library. The feedback includes the book and section so the tutor can look up the lesson title. Submitted answers, grades, and names stay in MyOpenSTEM.
+
+Apply the database migration before enabling feedback. Generate a shared key with `openssl rand -hex 32`. Set it as `IMATHAS_BOOKSHELF_FEEDBACK_SECRET` in the private NAS Compose environment and as `MYOPENSTEM_FEEDBACK_SECRET` in the bookSHelf Pages production secrets. Recreate the MyOpenSTEM app after setting or rotating the key.
+
 ## Educator requests
 
 Share `/newinstructor.php` with educators. Each submission creates a pending account. An approved applicant receives Course Creator access and a MyOpenSTEM message with the decision.
