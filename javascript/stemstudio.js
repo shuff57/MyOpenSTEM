@@ -455,7 +455,7 @@
                 return 'Editable worksheet downloaded.';
             }
             if (output === 'vershion') {
-                const {vershionPackage} = await import('./stemstudio-vershion.js?v=2');
+                const {vershionPackage} = await import('./stemstudio-vershion.js?v=3');
                 const {file, notes} = await vershionPackage(worksheet, root.dataset.worksheetPartLabel);
                 download(new Blob([JSON.stringify(file)], {type: 'application/json'}), name + '.parrot.json');
                 return ['verSHion package downloaded.', ...notes].join(' ');

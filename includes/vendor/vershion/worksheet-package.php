@@ -31,6 +31,8 @@ function vershionWorksheet(array $package): array {
         if ($name === '') {
             $name = stemStudioText($bank['name'] ?? '', 254);
         }
+        $titleInHeading = ($record['generator']['name'] ?? '') === 'MyOpenSTEM' &&
+            ($record['generator']['version'] ?? '') === '2';
         $questions[$bankId] = [];
         foreach ($record['media'] ?? [] as $asset) {
             $id = $asset['id'] ?? '';
@@ -42,6 +44,18 @@ function vershionWorksheet(array $package): array {
             $id = stemStudioText($question['id'] ?? '', 254, true);
             if (isset($questions[$bankId][$id])) {
                 throw new InvalidArgumentException(_('The verSHion file contains a duplicate question ID.'));
+            }
+            if ($titleInHeading && !isset($question['title'])) {
+                $question['title'] = '';
+                // The exporter uses a heading for the title and paragraphs for directions and prompts.
+                foreach ($question['stem']['content'] ?? [] as $index => $node) {
+                    $text = $node['content'][0]['text'] ?? null;
+                    if (($node['type'] ?? null) === 'heading' && is_string($text)) {
+                        $question['title'] = $text;
+                        unset($question['stem']['content'][$index]);
+                        break;
+                    }
+                }
             }
             $questions[$bankId][$id] = $question;
         }

@@ -278,6 +278,24 @@ verifyStudio($imported['title'] === 'Practice test' && $imported['questions'][0]
 verifyStudio(isset($imported['figures'][$figureId]) && str_contains($imported['questions'][1]['html'], '#stem-worksheet-figure-' . $figureId) &&
     $imported === stemStudioValidateWorksheet($imported),
     'Keep validated, embedded figures attached through worksheet validation');
+$titledPackage = $package;
+$titledBank = &$titledPackage['questionBanks'][0]['record'];
+$titledBank['generator'] = ['name' => 'MyOpenSTEM', 'version' => '2'];
+array_unshift($titledBank['bank']['questions'][1]['stem']['content'],
+    $doc('Read the directions first.')['content'][0],
+    ['type' => 'heading', 'level' => 3, 'content' => [['type' => 'text', 'text' => 'Sequences & reasoning']]]);
+$titled = vershionWorksheet($titledPackage);
+verifyStudio($titled['questions'][0]['title'] === 'Sequences & reasoning' &&
+    str_contains($titled['questions'][0]['html'], 'Read the directions first.') &&
+    str_contains($titled['questions'][0]['html'], 'Explain your reasoning.') &&
+    !str_contains($titled['questions'][0]['html'], 'Sequences'),
+    'Recover the editable title from its heading while keeping directions and prompt text');
+verifyStudio($titled['questions'][1]['title'] === '', 'Preserve a blank title in a MyOpenSTEM export');
+$titledBank['generator']['version'] = '1';
+$legacySheet = vershionWorksheet($titledPackage);
+verifyStudio($legacySheet['questions'][0]['title'] === $imported['questions'][0]['title'] &&
+    str_contains($legacySheet['questions'][0]['html'], 'Sequences &amp; reasoning'),
+    'Preserve the original prompt headings and title fallback for older packages');
 verifyStudio(vershionWorksheetLegacyMath('Prices are $5 or $10. Plot $y=2\cos(x)-1$ and use $0$ to $2\pi$.') ===
     'Prices are $5 or $10. Plot \(y=2\cos(x)-1\) and use \(0\) to \(2\pi\).', 'Render legacy verSHion math without changing prices');
 verifyStudio(vershionWorksheetLegacyMath('Solve $$x^2=9$$.') === 'Solve \[x^2=9\].', 'Preserve display math from legacy packages');

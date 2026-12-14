@@ -173,28 +173,31 @@ export async function vershionPackage(sheet, partLabel = 'Part %d') {
                 notes.add('Some figures were included as descriptions.');
             }
         }
-        const heading = [index === 0 ? sheet.directions : '', item.title].filter(Boolean).join('\n\n');
+        const leadIn = index === 0 ? documentOf(sheet.directions).content : [];
+        if (item.title) {
+            leadIn.push({type: 'heading', level: 3, content: [{type: 'text', text: item.title}]});
+        }
         const keys = numberedKeys(item.key, partLabel);
         const count = item.parts.length || keys.length;
         const split = count > 1 && (!item.key || keys.length === count) ? splitParts(body, count) : null;
         let question;
         if (split) {
-            const stem = documentOf([heading, split.intro].filter(Boolean).join('\n\n'), figure);
+            const stem = documentOf(split.intro, figure);
             const parts = split.parts.map((part, i) => answerRecord(part, keys[i] ?? '', item.id + '-part-' + (i + 1), item.parts[i]));
             question = {id: item.id, type: 'multipart', stem, parts};
         } else {
             const pointSummary = item.parts.map((points, i) => partLabel.replace('%d', i + 1) + ': ' + points).join(' · ');
-            const prefix = [heading, pointSummary].filter(Boolean).join('\n\n');
-            question = answerRecord(body, keys.length === 1 ? keys[0] : item.key, item.id, undefined, prefix);
+            question = answerRecord(body, keys.length === 1 ? keys[0] : item.key, item.id, undefined, pointSummary);
             if (figure) question.stem.content.push({type: 'block-image', asset: figure.id, alt: figure.alt});
             if (count > 1) notes.add('Some multipart questions were exported as a single printable question.');
         }
+        question.stem.content.unshift(...leadIn);
         questions.push({...question, points: item.points});
     }
     if (sheet.questions.some(item => item.lines || item.pageBreak)) {
         notes.add('The package carries the questions. Use the MyOpenSTEM worksheet export to include work lines and page breaks.');
     }
-    const generator = {name: 'MyOpenSTEM', version: '1'};
+    const generator = {name: 'MyOpenSTEM', version: '2'};
     const name = sheet.title;
     return {notes: Array.from(notes), file: {
         format: 'test-parrot/package', formatVersion: '0.1.0', generator, requiredFeatures: [],
