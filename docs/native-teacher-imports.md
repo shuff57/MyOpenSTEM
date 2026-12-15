@@ -12,7 +12,9 @@ The verSHion import creates a worksheet layout. Use the native question editor f
 
 ## AI question composer
 
-Open **Assessment studio → Question drafts**. Choose **New questions** to draft a set, or choose a draft question under **Work on** to revise it. Ask follow-up questions or request changes before using **Add to draft** or **Use revision in draft**. The conversation stays in the open Studio page. **Save draft** saves the questions you accepted. **Check and preview** verifies the draft before you add questions to the assessment.
+Open **Assessment studio → Question drafts**. Choose **New questions** to draft a set, or choose a draft question under **Work on** to revise it. For new questions, **Question type**, **Difficulty**, and **Graph or figure** default to **Let AI choose**. Choose **Radian trig graph** as the question type for a graph students plot on. Use **Graph or figure** to select a reference image such as the wave graph.
+
+Ask follow-up questions or request changes before using **Add to draft** or **Use revision in draft**. The conversation stays in the open Studio page. **Save draft** saves the questions you accepted. **Check and preview** verifies the draft before you add questions to the assessment.
 
 ## Vendored source
 

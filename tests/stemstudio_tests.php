@@ -53,6 +53,18 @@ verifyStudio($pdf['type'] === 'document' && $pdf['source']['media_type'] === 'ap
 $picture = stemStudioWorksheetAttachment(base64_encode(file_get_contents('img/quickscience/waves.png')));
 verifyStudio($picture['type'] === 'image' && $picture['source']['media_type'] === 'image/png', 'Expected a PNG image attachment');
 
+verifyStudio(stemStudioComposerSetup(['type' => '', 'difficulty' => '', 'figure' => '']) === [],
+    'Let AI choose leaves all composer preferences open');
+verifyStudio(stemStudioComposerSetup(['type' => 'trig', 'difficulty' => 'medium', 'figure' => 'none']) ===
+    ['type' => 'trig', 'difficulty' => 'medium', 'figure' => 'none'],
+    'Keep the selected question type, difficulty and no-reference-figure preference');
+try {
+    stemStudioComposerSetup(['figure' => 'custom']);
+    verifyStudio(false, 'An unsupported composer figure was accepted');
+} catch (InvalidArgumentException $expected) {
+    verifyStudio(true, 'Only supported figures can be chosen in the composer');
+}
+
 $wave = ['title' => 'Wave', 'type' => 'multipart', 'prompt' => 'Study the wave.', 'figure' => 'wave', 'points' => 5,
     'parts' => [
         ['type' => 'number', 'prompt' => 'Find the wavelength.', 'number' => '4', 'points' => 2],

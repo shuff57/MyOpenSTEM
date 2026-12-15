@@ -90,7 +90,7 @@
 .studio-conversation strong { font-size: .86rem; }
 .studio-conversation p, .studio-composer-answer { margin-block: .3rem 0; white-space: pre-wrap; }
 #studio-compose .studio-actions { margin-block: .75rem 0; }
-#studio-compose-count[hidden] { display: none; }
+#studio-compose-setup[hidden] { display: none; }
 #studio-compose-message:empty { display: none; }
 #studio-compose-proposal { border-inline-start: 3px solid var(--stem-action); padding: .85rem 1rem; margin-block: .75rem; }
 #studio-compose-proposal h3, #studio-compose-proposal h4 { margin-block: 0 .45rem; }

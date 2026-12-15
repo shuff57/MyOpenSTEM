@@ -3,6 +3,7 @@
 $init_csrfp_scope = 'question';
 require_once '../init.php';
 require_once '../includes/stemstudio.php';
+require_once '../includes/stemstudioauthor.php';
 $aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 $cid = Sanitize::onlyInt($_GET['cid'] ?? 0);
 $find = $DBH->prepare('SELECT name FROM imas_assessments WHERE id=? AND courseid=? AND ver>=2');
@@ -17,16 +18,17 @@ if (!isset($teacherid) || !$name || !empty($_SESSION['stuview'])) {
 $pagetitle = _('Assessment studio');
 $token = $_SESSION['stem_studio_token'] ??= bin2hex(random_bytes(32));
 $draftReady = stemStudioModelReady('draft');
+$composerOptions = stemStudioComposerOptions();
 $worksheetSourceReady = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude';
 $rubricDraftLabel = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude'
     ? _('Draft rubrics with Claude') : _('Draft rubrics with AI');
-$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=9">';
+$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=10">';
 if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/katex/katex.min.css">';
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=16"></script>';
+$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=17"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -48,16 +50,27 @@ require_once '../header.php';
         <div class="studio-composer" aria-labelledby="studio-composer-heading">
             <ol id="studio-conversation" class="studio-conversation" role="log" aria-label="Composer conversation" hidden></ol>
             <form id="studio-compose">
-                <div class="studio-fields">
-                    <label>Work on
-                        <select name="target" <?= $draftReady ? '' : 'disabled' ?>><option value="">New questions</option></select>
-                    </label>
-                    <label id="studio-compose-count">Question count
+                <label>Work on
+                    <select name="target" <?= $draftReady ? '' : 'disabled' ?>><option value="">New questions</option></select>
+                </label>
+                <div class="studio-fields" id="studio-compose-setup">
+                    <label>Question count
                         <input type="number" name="count" value="3" min="1" max="10" required <?= $draftReady ? '' : 'disabled' ?>>
                     </label>
+                    <?php foreach (['type' => _('Question type'), 'difficulty' => _('Difficulty'), 'figure' => _('Graph or figure')] as $field => $label) { ?>
+                        <label>
+                            <span id="studio-compose-<?= $field ?>-label"><?= Sanitize::encodeStringForDisplay($label) ?></span>
+                            <select name="<?= $field ?>" aria-labelledby="studio-compose-<?= $field ?>-label" <?= $draftReady ? '' : 'disabled' ?>>
+                                <option value=""><?= _('Let AI choose') ?></option>
+                                <?php foreach ($composerOptions[$field] as $value => $option) { ?>
+                                    <option value="<?= $value ?>"><?= Sanitize::encodeStringForDisplay($option) ?></option>
+                                <?php } ?>
+                            </select>
+                        </label>
+                    <?php } ?>
                 </div>
                 <label>Message
-                    <textarea name="brief" rows="3" maxlength="4000" placeholder="Create two questions about arithmetic sequences. Make the second one a written response." required <?= $draftReady ? '' : 'disabled' ?>></textarea>
+                    <textarea name="brief" rows="3" maxlength="4000" placeholder="Make a question about reading a graph." required <?= $draftReady ? '' : 'disabled' ?>></textarea>
                 </label>
                 <div class="studio-actions">
                     <button type="submit" class="studio-primary" <?= $draftReady ? '' : 'disabled' ?>>Send to AI</button>

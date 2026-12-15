@@ -15,11 +15,8 @@
     let gradeRequest = 0;
     let gradeQueueSignature = '';
     let composer = {turns: [], targets: [], originals: [], proposal: null};
-    const types = {
-        number: 'Number', numfunc: 'Algebraic expression', chemeqn: 'Chemical equation',
-        string: 'Fill in the blank', choices: 'Multiple choice', multans: 'Select all',
-        matching: 'Matching', essay: 'Free response', trig: 'Radian trig graph', multipart: 'Multipart'
-    };
+    const types = Object.fromEntries([...byId('compose').elements.type.options].slice(1)
+        .map(option => [option.value, option.textContent]));
     const fields = {
         number: {number: 'Correct number'},
         numfunc: {expression: 'Correct expression', variables: 'Variables', domainmin: 'Domain minimum', domainmax: 'Domain maximum'},
@@ -244,7 +241,7 @@
     }
 
     function renderComposer() {
-        const {target, count} = byId('compose').elements;
+        const {target} = byId('compose').elements;
         const continuing = composer.turns.length > 0;
         const previousSelection = target.value;
         target.replaceChildren();
@@ -262,8 +259,9 @@
             if ([...target.options].some(option => option.value === previousSelection)) target.value = previousSelection;
         }
         target.disabled = !draftReady || continuing;
-        count.disabled = !draftReady || continuing || target.value !== '';
-        byId('compose-count').hidden = continuing || target.value !== '';
+        const setup = byId('compose-setup');
+        setup.hidden = continuing ? Boolean(composer.targets.length || composer.proposal) : target.value !== '';
+        for (const field of setup.querySelectorAll('input, select')) field.disabled = !draftReady || setup.hidden;
         byId('compose-reset').hidden = !continuing;
 
         const chat = byId('conversation');
@@ -890,7 +888,7 @@
     byId('compose').onsubmit = async event => {
         event.preventDefault();
         if (!draftReady || state.busy) return;
-        const {brief, count, target} = event.target.elements;
+        const {brief, count, target, type, difficulty, figure} = event.target.elements;
         const request = brief.value.trim();
         if (!request) return;
         if (!composer.turns.length && target.value !== '') {
@@ -909,6 +907,7 @@
             {title: state.draft.title, questions: composer.targets} : null);
         await run('Waiting for an AI reply…', async () => {
             const result = await api('compose', {brief: request, count: Number(count.value), draft: context,
+                setup: context ? undefined : {type: type.value, difficulty: difficulty.value, figure: figure.value},
                 history: composer.turns.slice(-4)});
             composer.turns.push({request, reply: result.reply});
             if (composer.turns.length > 12) composer.turns.shift();
