@@ -247,7 +247,7 @@ if ($stemPaperShell && !empty($cid) &&
     $stemHeaderBrand = myOpenStemLogo($installname, $imasroot, 164, $coursetheme ?? '');
 }
 $stemAccountPage = in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), [
-    'newinstructor.php', 'requestteacher.php', 'requeststudent.php', 'studentaccess.php',
+    'newinstructor.php', 'requestteacher.php', 'requeststudent.php', 'studentaccess.php', 'teacher-signup-complete.php',
 ], true) ||
     (in_array($_SERVER['SCRIPT_NAME'] ?? '', [$imasroot . '/forms.php', $imasroot . '/actions.php'], true) &&
     in_array($_GET['action'] ?? null, [

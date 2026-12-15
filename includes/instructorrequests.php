@@ -13,6 +13,42 @@ function pendingInstructorRequestCondition(): string {
     )";
 }
 
+function submitLinkedInstructorRequest(int $userId, string $school, string $email, string $directory): void {
+    global $DBH;
+    $previousMode = $DBH->getAttribute(PDO::ATTR_ERRMODE);
+    $DBH->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $created = false;
+    try {
+        $DBH->beginTransaction();
+        $account = $DBH->prepare('SELECT rights FROM imas_users WHERE id=? FOR UPDATE');
+        $account->execute([$userId]);
+        $rights = (int)$account->fetchColumn();
+        $existing = $DBH->prepare('SELECT status FROM imas_instr_acct_reqs WHERE userid=?');
+        $existing->execute([$userId]);
+        $hash = accessRequestIdentity($DBH, $userId);
+        if ($rights === 10 && $existing->fetchColumn() === false && $hash !== null) {
+            $now = time();
+            $data = ['reqmade'=>$now, 'school'=>$school, 'work_email'=>$email, 'directory'=>$directory];
+            $insert = $DBH->prepare('INSERT INTO imas_instr_acct_reqs (userid,status,reqdate,reqdata,auth_subject_hash)
+                VALUES (?,0,?,?,UNHEX(?))');
+            $insert->execute([$userId,$now,json_encode($data, JSON_THROW_ON_ERROR),$hash]);
+            notifyInstructorRequestReviewer($userId);
+            $created = true;
+        }
+        $DBH->commit();
+    } catch (Throwable $error) {
+        if ($DBH->inTransaction()) {
+            $DBH->rollBack();
+        }
+        throw $error;
+    } finally {
+        $DBH->setAttribute(PDO::ATTR_ERRMODE, $previousMode);
+    }
+    if ($created) {
+        emailInstructorRequestReviewer($userId);
+    }
+}
+
 function notifyInstructorRequestReviewer(int $requestId): void {
     global $DBH, $CFG;
 

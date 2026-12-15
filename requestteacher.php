@@ -1,7 +1,16 @@
 <?php
 
 require_once __DIR__ . '/includes/accessrequests.php';
-$no_session_handler = fn() => startAccessRequest('teacher');
+require_once __DIR__ . '/includes/teachersignup.php';
+$no_session_handler = function () {
+    global $CFG;
+    if (teacherSignupKey($CFG) !== null) {
+        header('Cache-Control: no-store');
+        header('Location: https://lefthanddev.com/signup/?source=myopenstem&return=%2Frequestteacher.php', true, 303);
+        exit;
+    }
+    startAccessRequest('teacher');
+};
 require_once __DIR__ . '/init.php';
 require_once __DIR__ . '/includes/instructorrequests.php';
 
@@ -33,36 +42,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         parse_url($directory, PHP_URL_SCHEME) !== 'https')) {
         $error = _('Use an HTTPS link to your school’s staff directory.');
     } else {
-        $DBH->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         try {
-            $DBH->beginTransaction();
-            $account = $DBH->prepare('SELECT rights FROM imas_users WHERE id=? FOR UPDATE');
-            $account->execute([$uid]);
-            $rights = (int)$account->fetchColumn();
-            $request->execute([$uid]);
-            $hash = accessRequestIdentity($DBH, $uid);
-            $created = $rights === 10 && $request->fetchColumn() === false && $hash !== null;
-            if ($created) {
-                $now = time();
-                $data = ['reqmade'=>$now, 'school'=>$school, 'work_email'=>$email, 'directory'=>$directory];
-                $insert = $DBH->prepare('INSERT INTO imas_instr_acct_reqs (userid,status,reqdate,reqdata,auth_subject_hash)
-                    VALUES (?,0,?,?,UNHEX(?))');
-                $insert->execute([$uid,$now,json_encode($data, JSON_THROW_ON_ERROR),$hash]);
-                notifyInstructorRequestReviewer($uid);
-            }
-            $DBH->commit();
+            submitLinkedInstructorRequest($uid, $school, $email, $directory);
         } catch (Throwable $exception) {
-            if ($DBH->inTransaction()) {
-                $DBH->rollBack();
-            }
-            $created = false;
             error_log('Could not save LeftHandDev educator request');
             $error = _('Your request could not be saved. Please try again.');
         }
         if ($error === '') {
-            if ($created) {
-                emailInstructorRequestReviewer($uid);
-            }
             header('Location: requestteacher.php', true, 303);
             exit;
         }
