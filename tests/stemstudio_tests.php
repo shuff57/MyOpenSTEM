@@ -70,9 +70,13 @@ verifyStudio(stemStudioPdfOutlineChapters($outline, 24) === [
     ['title' => 'Chapter 2: Functions', 'firstPage' => 13, 'lastPage' => 21],
 ], 'Expected chapter bookmarks to use physical PDF pages and skip parts, sections and the index');
 $numberedOutline = '<pdf2xml><outline><item page="1">Preface</item><item page="2">1 Linear Models</item>' .
-    '<outline><item page="3">1.1 Exercises</item></outline><item page="5">2 Functions</item></outline></pdf2xml>';
-verifyStudio(array_column(stemStudioPdfOutlineChapters($numberedOutline, 7), 'firstPage') === [2, 5],
-    'Expected top-level chapter titles when bookmarks omit the word chapter');
+    '<outline><item page="3">1.1 Exercises</item></outline><item page="5">2 Functions</item>' .
+    '<item page="8">A Exercise solutions</item><item page="10">B Data sets within the text</item>' .
+    '<item page="11">C Distribution tables</item></outline></pdf2xml>';
+verifyStudio(stemStudioPdfOutlineChapters($numberedOutline, 12) === [
+    ['title' => '1 Linear Models', 'firstPage' => 2, 'lastPage' => 4],
+    ['title' => '2 Functions', 'firstPage' => 5, 'lastPage' => 7],
+], 'Expected numbered chapter bookmarks to end before lettered answer keys and reference tables');
 $headedPdfText = "Contents\nChapter 1 · Linear Models .... 3\nChapter 2 · Functions .... 5\f" .
     "Chapter 1\nLinear Models\nLesson text\fChapter 1\nRunning heading and exercises\f" .
     "Chapter 2: Functions\nLesson text\fAppendix A\nReference table\f";

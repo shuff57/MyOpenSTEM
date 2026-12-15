@@ -11,7 +11,9 @@ function stemStudioPdfChapterHeading(string $line): ?array {
 }
 
 function stemStudioPdfEndMatter(string $title): bool {
-    return preg_match('/\A(?:appendix|appendices|glossary|bibliography|index)(?:\z|[\s:.\-–—])/iu', $title) === 1;
+    return preg_match('/\A(?:appendix|appendices|glossary|bibliography|index)(?:\z|[\s:.\-–—])/iu', $title) === 1
+        || preg_match('/\A[A-Z][\h:.\-–—]+(?i:exercise solutions|answer keys?|data sets within the text|distribution tables)(?:\z|[\s:.\-–—])/u',
+            $title) === 1;
 }
 
 function stemStudioPdfChapterRanges(array $starts, array $endMatter, int $pageCount): array {
