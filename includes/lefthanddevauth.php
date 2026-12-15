@@ -42,7 +42,7 @@ class LeftHandDevAuth {
         ];
         unset($_SESSION['lefthanddev_login'], $_SESSION['lefthanddev_link']);
         $_SESSION['lefthanddev_request'] = $request;
-        return self::ISSUER . 'oidc/authorize?' . http_build_query([
+        $parameters = [
             'client_id' => $clientId,
             'redirect_uri' => $callback,
             'response_type' => 'code',
@@ -51,7 +51,11 @@ class LeftHandDevAuth {
             'nonce' => $request['nonce'],
             'code_challenge' => self::base64url(hash('sha256', $request['verifier'], true)),
             'code_challenge_method' => 'S256',
-        ], '', '&', PHP_QUERY_RFC3986);
+        ];
+        if (($signupReturn = self::accessRequestPath($accessRole)) !== null) {
+            $parameters['lhd_signup_return'] = $signupReturn;
+        }
+        return self::ISSUER . 'oidc/authorize?' . http_build_query($parameters, '', '&', PHP_QUERY_RFC3986);
     }
 
     public static function consumeRequest($state): ?array {
