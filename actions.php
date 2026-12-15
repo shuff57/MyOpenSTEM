@@ -161,6 +161,11 @@ require_once "includes/sanitize.php";
 	if (isset($_GET['action']) && $_GET['action']=="newuser") {
 		$init_session_start = true;
 		require_once "init_without_validate.php";
+		require_once "includes/lefthanddevauth.php";
+		if (LeftHandDevAuth::accessRequestsEnabled($CFG)) {
+			header('Location: requeststudent.php', true, 303);
+			exit;
+		}
 		require_once "includes/newusercommon.php";
         if (!isset($_SESSION['challenge']) || !isset($_POST['challenge']) || 
             $_POST['challenge'] !== $_SESSION['challenge'] ||
@@ -921,19 +926,7 @@ require_once "includes/sanitize.php";
 				} else {
                     $_POST['ekey'] = $keylist[$p];
                     require_once './includes/setSectionGroups.php';
-					if (count($keylist)>1) {
-						$query = "INSERT INTO imas_students (userid,courseid,section,latepass) VALUES (:uid,:cid,:section,:latepass);";
-                        $array = array(':uid'=>$userid, ':cid'=>$_POST['cid'], ':section'=>$_POST['ekey'],':latepass'=>$line['deflatepass']);
-                        setSectionGroups($userid, $_POST['cid'], $_POST['ekey']);
-					} else {
-						$query = "INSERT INTO imas_students (userid,courseid,latepass) VALUES (:uid,:cid,:latepass);";
-                        $array = array(':uid'=>$userid, ':cid'=>$_POST['cid'], ':latepass'=>$line['deflatepass']);
-                        setSectionGroups($userid, $_POST['cid'], '');
-					}
-					$stm = $DBH->prepare($query);
-                    $stm->execute($array);
-
-                    sendMsgOnEnroll($line['msgset'], $_POST['cid'], $userid);
+                    enrollStudentInCourse((int)$userid, (int)$_POST['cid'], $line, count($keylist) > 1 ? $_POST['ekey'] : '');
 
 					//call hook, if defined
 					if (function_exists('onEnroll')) {

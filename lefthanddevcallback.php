@@ -36,13 +36,14 @@ try {
     exit;
 }
 
+$accessRole = LeftHandDevAuth::accessRequestsEnabled($CFG) ? ($request['access_role'] ?? null) : null;
 if ($linkedUser === null) {
-    LeftHandDevAuth::issuePending('link', $subject);
+    LeftHandDevAuth::issuePending('link', $subject, null, $accessRole);
     header('Location: ' . $home . '?lefthanddevlink=1');
     exit;
 }
 
-$token = LeftHandDevAuth::issuePending('login', $subject, $linkedUser);
+$token = LeftHandDevAuth::issuePending('login', $subject, $linkedUser, $accessRole);
 ?>
 <!doctype html>
 <html>

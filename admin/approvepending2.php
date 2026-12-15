@@ -36,9 +36,9 @@ if (!empty($_POST['newstatus'])) {
     try {
         $DBH->beginTransaction();
         $stm = $DBH->prepare(
-            'SELECT ir.status, ir.reqdata FROM imas_instr_acct_reqs ir
+            'SELECT ir.status, ir.reqdata, ir.auth_subject_hash FROM imas_instr_acct_reqs ir
              JOIN imas_users iu ON iu.id=ir.userid
-             WHERE ir.userid=? AND ir.status<10 AND iu.rights=12 FOR UPDATE'
+             WHERE ir.userid=? AND ' . pendingInstructorRequestCondition() . ' FOR UPDATE'
         );
         $stm->execute([$instId]);
         $reqrow = $stm->fetch(PDO::FETCH_NUM);
@@ -48,7 +48,28 @@ if (!empty($_POST['newstatus'])) {
             echo _('This instructor request has already been processed.');
             exit;
         }
-        [$oldstatus, $reqdata] = $reqrow;
+        [$oldstatus, $reqdata, $authHash] = $reqrow;
+        $linkedRequest = $authHash !== null;
+        if ($linkedRequest && !hash_equals(bin2hex($authHash), accessRequestIdentity($DBH, $instId) ?? '')) {
+            $DBH->rollBack();
+            http_response_code(409);
+            echo _('The applicant’s LeftHandDev account link changed.');
+            exit;
+        }
+        $teacherCourse = $linkedRequest && $newStatus === 11 ? Sanitize::onlyInt($_POST['teacherCourse'] ?? 0) : 0;
+        if ($teacherCourse > 0) {
+            $course = $DBH->prepare('SELECT id FROM imas_courses WHERE id=? AND available<4 AND (ownerid=? OR ?=100) FOR UPDATE');
+            $course->execute([$teacherCourse,$userid,$myrights]);
+            $canAddTeacher = $course->fetchColumn() !== false;
+            $student = $DBH->prepare('SELECT 1 FROM imas_students WHERE courseid=? AND userid=?');
+            $student->execute([$teacherCourse,$instId]);
+            if (!$canAddTeacher || $student->fetchColumn() !== false) {
+                $DBH->rollBack();
+                http_response_code(409);
+                echo _('Choose a course you can manage where the applicant is not already enrolled as a student.');
+                exit;
+            }
+        }
         $reqdata = json_decode($reqdata, true);
         if (!isset($reqdata['actions'])) {
             $reqdata['actions'] = array();
@@ -83,7 +104,7 @@ if (!empty($_POST['newstatus'])) {
             $stm = $DBH->prepare("UPDATE imas_users SET rights=10 WHERE id=:id");
             $stm->execute(array(':id'=>$instId));
             addAccountChangeLog($instId, ['newrights'=>10, 'by'=>$userid, 'via'=>'approvepending']);
-            if (isset($CFG['GEN']['enrollonnewinstructor'])) {
+            if (!$linkedRequest && isset($CFG['GEN']['enrollonnewinstructor'])) {
                 require_once "../includes/unenroll.php";
                 foreach ($CFG['GEN']['enrollonnewinstructor'] as $rcid) {
                     unenrollstu($rcid, array(intval($instId)));
@@ -138,13 +159,18 @@ if (!empty($_POST['newstatus'])) {
             $stm = $DBH->prepare("UPDATE imas_users SET rights=40,groupid=:groupid WHERE id=:id");
             $stm->execute(array(':groupid'=>$group, ':id'=>$instId));
             addAccountChangeLog($instId, ['newrights'=>40, 'newgroupid'=>$group, 'by'=>$userid, 'via'=>'approvepending']);
+            if ($teacherCourse > 0) {
+                $stm = $DBH->prepare('INSERT INTO imas_teachers (courseid,userid)
+                    SELECT ?,? WHERE NOT EXISTS (SELECT 1 FROM imas_teachers WHERE courseid=? AND userid=?)');
+                $stm->execute([$teacherCourse,$instId,$teacherCourse,$instId]);
+            }
 
             $stm = $DBH->prepare("SELECT FirstName,LastName,SID,email FROM imas_users WHERE id=:id");
             $stm->execute(array(':id'=>$instId));
             $row = $stm->fetch(PDO::FETCH_ASSOC);
 
             // enroll in courses, if not already
-            if (isset($CFG['GEN']['enrollonnewinstructor']) || isset($CFG['GEN']['enrolloninstructorapproval'])) {
+            if (!$linkedRequest && (isset($CFG['GEN']['enrollonnewinstructor']) || isset($CFG['GEN']['enrolloninstructorapproval']))) {
                 $allInstrEnroll = array_unique(array_merge($CFG['GEN']['enrollonnewinstructor'] ?? [], $CFG['GEN']['enrolloninstructorapproval'] ?? []));
                 $stm = $DBH->prepare("SELECT courseid FROM imas_students WHERE userid=?");
                 $stm->execute([$instId]);
@@ -178,7 +204,7 @@ if (!empty($_POST['newstatus'])) {
             $emailNotice = [Sanitize::emailAddress($row['email']), $installname._(' Account Approval'), $message];
 
         }
-        if ($notifyInApp && in_array($newStatus, [4, 10, 11], true)) {
+        if (($notifyInApp || $linkedRequest) && in_array($newStatus, [4, 10, 11], true)) {
             if ($newStatus === 4) {
                 $title = _('More information needed for your educator request');
                 $message = '<p>' . _('Please reply with your school or college and a staff directory link or school contact we can use to verify your educator role.') . '</p>';
@@ -186,6 +212,10 @@ if (!empty($_POST['newstatus'])) {
             } else if ($newStatus === 11) {
                 $title = _('Educator request approved');
                 $message = '<p>' . _('Your request was approved. You can now create courses in MyOpenSTEM.') . '</p>';
+                if ($teacherCourse > 0) {
+                    $message .= '<p><a href="' . Sanitize::encodeStringForDisplay($GLOBALS['basesiteurl'] .
+                        '/course/course.php?cid=' . $teacherCourse) . '">' . _('Open the course you can teach') . '</a></p>';
+                }
                 $senderId = 0;
             } else {
                 $title = _('Educator request reviewed');
@@ -205,7 +235,7 @@ if (!empty($_POST['newstatus'])) {
         exit;
     }
 
-    if (!$notifyInApp && $emailNotice !== null) {
+    if (!$notifyInApp && !$linkedRequest && $emailNotice !== null) {
         require_once '../includes/email.php';
         send_email(
             $emailNotice[0], !empty($accountapproval) ? $accountapproval : $sendfrom, $emailNotice[1], $emailNotice[2],
@@ -218,15 +248,18 @@ if (!empty($_POST['newstatus'])) {
 if (empty($_SESSION['instructor_review_token'])) {
     $_SESSION['instructor_review_token'] = bin2hex(random_bytes(32));
 }
+$courses = $DBH->prepare('SELECT id,name FROM imas_courses WHERE available<4 AND (ownerid=? OR ?=100) ORDER BY name,id');
+$courses->execute([$userid,$myrights]);
+$teachingOptions = $courses->fetchAll(PDO::FETCH_ASSOC);
 
 $countries = ['AF'=>'Afghanistan', 'AL'=>'Albania', 'DZ'=>'Algeria', 'AD'=>'Andorra', 'AO'=>'Angola', 'AI'=>'Anguilla', 'AQ'=>'Antarctica', 'AG'=>'Antigua and Barbuda', 'AR'=>'Argentina', 'AM'=>'Armenia', 'AW'=>'Aruba', 'AU'=>'Australia', 'AT'=>'Austria', 'AZ'=>'Azerbaijan', 'BS'=>'Bahamas (the)', 'BH'=>'Bahrain', 'BD'=>'Bangladesh', 'BB'=>'Barbados', 'BY'=>'Belarus', 'BE'=>'Belgium', 'BZ'=>'Belize', 'BJ'=>'Benin', 'BM'=>'Bermuda', 'BT'=>'Bhutan', 'BO'=>'Bolivia (Plurinational State of)', 'BQ'=>'Bonaire, Sint Eustatius and Saba', 'BA'=>'Bosnia and Herzegovina', 'BW'=>'Botswana', 'BV'=>'Bouvet Island', 'BR'=>'Brazil', 'IO'=>'British Indian Ocean Territory (the)', 'BN'=>'Brunei Darussalam', 'BG'=>'Bulgaria', 'BF'=>'Burkina Faso', 'BI'=>'Burundi', 'CV'=>'Cabo Verde', 'KH'=>'Cambodia', 'CM'=>'Cameroon', 'CA'=>'Canada', 'KY'=>'Cayman Islands (the)', 'CF'=>'Central African Republic (the)', 'TD'=>'Chad', 'CL'=>'Chile', 'CN'=>'China', 'CX'=>'Christmas Island', 'CC'=>'Cocos (Keeling) Islands (the)', 'CO'=>'Colombia', 'KM'=>'Comoros (the)', 'CD'=>'Congo (the Democratic Republic of the)', 'CG'=>'Congo (the)', 'CK'=>'Cook Islands (the)', 'CR'=>'Costa Rica', 'HR'=>'Croatia', 'CU'=>'Cuba', 'CW'=>'Curaçao', 'CY'=>'Cyprus', 'CZ'=>'Czechia', 'CI'=>'Côte d\'Ivoire', 'DK'=>'Denmark', 'DJ'=>'Djibouti', 'DM'=>'Dominica', 'DO'=>'Dominican Republic (the)', 'EC'=>'Ecuador', 'EG'=>'Egypt', 'SV'=>'El Salvador', 'GQ'=>'Equatorial Guinea', 'ER'=>'Eritrea', 'EE'=>'Estonia', 'SZ'=>'Eswatini', 'ET'=>'Ethiopia', 'FK'=>'Falkland Islands (the) [Malvinas]', 'FO'=>'Faroe Islands (the)', 'FJ'=>'Fiji', 'FI'=>'Finland', 'FR'=>'France', 'GF'=>'French Guiana', 'PF'=>'French Polynesia', 'TF'=>'French Southern Territories (the)', 'GA'=>'Gabon', 'GM'=>'Gambia (the)', 'GE'=>'Georgia', 'DE'=>'Germany', 'GH'=>'Ghana', 'GI'=>'Gibraltar', 'GR'=>'Greece', 'GL'=>'Greenland', 'GD'=>'Grenada', 'GP'=>'Guadeloupe', 'GT'=>'Guatemala', 'GG'=>'Guernsey', 'GN'=>'Guinea', 'GW'=>'Guinea-Bissau', 'GY'=>'Guyana', 'HT'=>'Haiti', 'HM'=>'Heard Island and McDonald Islands', 'VA'=>'Holy See (the)', 'HN'=>'Honduras', 'HK'=>'Hong Kong', 'HU'=>'Hungary', 'IS'=>'Iceland', 'IN'=>'India', 'ID'=>'Indonesia', 'IR'=>'Iran (Islamic Republic of)', 'IQ'=>'Iraq', 'IE'=>'Ireland', 'IM'=>'Isle of Man', 'IL'=>'Israel', 'IT'=>'Italy', 'JM'=>'Jamaica', 'JP'=>'Japan', 'JE'=>'Jersey', 'JO'=>'Jordan', 'KZ'=>'Kazakhstan', 'KE'=>'Kenya', 'KI'=>'Kiribati', 'KP'=>'Korea (the Democratic People\'s Republic of)', 'KR'=>'Korea (the Republic of)', 'KW'=>'Kuwait', 'KG'=>'Kyrgyzstan', 'LA'=>'Lao People\'s Democratic Republic (the)', 'LV'=>'Latvia', 'LB'=>'Lebanon', 'LS'=>'Lesotho', 'LR'=>'Liberia', 'LY'=>'Libya', 'LI'=>'Liechtenstein', 'LT'=>'Lithuania', 'LU'=>'Luxembourg', 'MO'=>'Macao', 'MG'=>'Madagascar', 'MW'=>'Malawi', 'MY'=>'Malaysia', 'MV'=>'Maldives', 'ML'=>'Mali', 'MT'=>'Malta', 'MQ'=>'Martinique', 'MR'=>'Mauritania', 'MU'=>'Mauritius', 'YT'=>'Mayotte', 'MX'=>'Mexico', 'MD'=>'Moldova (the Republic of)', 'MC'=>'Monaco', 'MN'=>'Mongolia', 'ME'=>'Montenegro', 'MS'=>'Montserrat', 'MA'=>'Morocco', 'MZ'=>'Mozambique', 'MM'=>'Myanmar', 'NA'=>'Namibia', 'NR'=>'Nauru', 'NP'=>'Nepal', 'NL'=>'Netherlands (the)', 'NC'=>'New Caledonia', 'NZ'=>'New Zealand', 'NI'=>'Nicaragua', 'NE'=>'Niger (the)', 'NG'=>'Nigeria', 'NU'=>'Niue', 'NF'=>'Norfolk Island', 'NO'=>'Norway', 'OM'=>'Oman', 'PK'=>'Pakistan', 'PS'=>'Palestine, State of', 'PA'=>'Panama', 'PG'=>'Papua New Guinea', 'PY'=>'Paraguay', 'PE'=>'Peru', 'PH'=>'Philippines (the)', 'PN'=>'Pitcairn', 'PL'=>'Poland', 'PT'=>'Portugal', 'QA'=>'Qatar', 'MK'=>'Republic of North Macedonia', 'RO'=>'Romania', 'RU'=>'Russian Federation (the)', 'RW'=>'Rwanda', 'RE'=>'Réunion', 'BL'=>'Saint Barthélemy', 'SH'=>'Saint Helena, Ascension and Tristan da Cunha', 'KN'=>'Saint Kitts and Nevis', 'LC'=>'Saint Lucia', 'MF'=>'Saint Martin (French part)', 'PM'=>'Saint Pierre and Miquelon', 'VC'=>'Saint Vincent and the Grenadines', 'WS'=>'Samoa', 'SM'=>'San Marino', 'ST'=>'Sao Tome and Principe', 'SA'=>'Saudi Arabia', 'SN'=>'Senegal', 'RS'=>'Serbia', 'SC'=>'Seychelles', 'SL'=>'Sierra Leone', 'SG'=>'Singapore', 'SX'=>'Sint Maarten (Dutch part)', 'SK'=>'Slovakia', 'SI'=>'Slovenia', 'SB'=>'Solomon Islands', 'SO'=>'Somalia', 'ZA'=>'South Africa', 'GS'=>'South Georgia and the South Sandwich Islands', 'SS'=>'South Sudan', 'ES'=>'Spain', 'LK'=>'Sri Lanka', 'SD'=>'Sudan (the)', 'SR'=>'Suriname', 'SJ'=>'Svalbard and Jan Mayen', 'SE'=>'Sweden', 'CH'=>'Switzerland', 'SY'=>'Syrian Arab Republic', 'TW'=>'Taiwan', 'TJ'=>'Tajikistan', 'TZ'=>'Tanzania, United Republic of', 'TH'=>'Thailand', 'TL'=>'Timor-Leste', 'TG'=>'Togo', 'TK'=>'Tokelau', 'TO'=>'Tonga', 'TT'=>'Trinidad and Tobago', 'TN'=>'Tunisia', 'TR'=>'Turkey', 'TM'=>'Turkmenistan', 'TC'=>'Turks and Caicos Islands (the)', 'TV'=>'Tuvalu', 'UG'=>'Uganda', 'UA'=>'Ukraine', 'AE'=>'United Arab Emirates (the)', 'GB'=>'United Kingdom of Great Britain and Northern Ireland (the)', 'UM'=>'United States Minor Outlying Islands (the)', 'UY'=>'Uruguay', 'UZ'=>'Uzbekistan', 'VU'=>'Vanuatu', 'VE'=>'Venezuela (Bolivarian Republic of)', 'VN'=>'Viet Nam', 'VG'=>'Virgin Islands (British)', 'WF'=>'Wallis and Futuna', 'EH'=>'Western Sahara', 'YE'=>'Yemen', 'ZM'=>'Zambia', 'ZW'=>'Zimbabwe', 'AX'=>'Åland Islands', 'us'=>'USA'];
 
 function getReqData() {
 	global $DBH, $countries;
 
-	$query = 'SELECT ir.status,ir.reqdata,ir.reqdate,iu.id,iu.email,iu.LastName,iu.FirstName,iu.SID ';
+	$query = 'SELECT ir.status,ir.reqdata,ir.reqdate,ir.auth_subject_hash IS NOT NULL AS linked_request,iu.id,iu.email,iu.LastName,iu.FirstName,iu.SID ';
 	$query .= 'FROM imas_instr_acct_reqs AS ir JOIN imas_users AS iu ';
-	$query .= 'ON ir.userid=iu.id WHERE ir.status<10 AND iu.rights=12 ORDER BY ir.status,ir.reqdate';
+	$query .= 'ON ir.userid=iu.id WHERE ' . pendingInstructorRequestCondition() . ' ORDER BY ir.status,ir.reqdate';
 	$stm = $DBH->query($query);
 
 	$out = array();
@@ -288,7 +321,11 @@ function getReqData() {
 		}
 		$userdata['reqdate'] = tzdate("D n/j/y, g:i a", $row['reqdate']);
 		$userdata['name'] = $row['LastName'].', '.$row['FirstName'];
-        $userdata['email'] = $row['email'];
+        $userdata['email'] = $userdata['work_email'] ?? $row['email'];
+        $userdata['linked_request'] = (bool)$row['linked_request'];
+        if (!is_string($userdata['directory'] ?? null) || parse_url($userdata['directory'], PHP_URL_SCHEME) !== 'https') {
+            unset($userdata['directory']);
+        }
         $userdata['username'] = $row['SID'];
 		$userdata['id'] = $row['id'];
 		if (isset($userdata['school'])) {
@@ -360,8 +397,9 @@ echo '<div class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
                 <li>Email: <span class="pii-email">{{user.email}}</span></li>
                 <li v-for="(title,fieldindex) in fieldTitles">
                     <span v-if="fieldindex=='url' || fieldindex=='search'" v-html="user[fieldindex]"></span>
-                    <span v-else>{{title}}: {{user[fieldindex]}}</span>
+                    <span v-else-if="user[fieldindex]">{{title}}: {{user[fieldindex]}}</span>
                 </li>
+                <li v-if="user.directory"><?= _('Staff directory') ?>: <a :href="user.directory" target="_blank" rel="noopener noreferrer">{{user.directory}}</a></li>
                 <li class="educator-review-actions">
                     <span v-if="status!=1">
                         <button @click="chgStatus(status, userindex, 1)">Needs Investigation</button>
@@ -385,6 +423,14 @@ echo '<div class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
                     </select>
                     <span v-if="group==-1">New group name: <input size=30 v-model="newgroup" @blur="checkgroupname"></span>
                 </li>
+                <li v-if="user.linked_request && teachingOptions.length">
+                    <label><?= _('Also add as a teacher in') ?>
+                        <select v-model.number="teacherCourse">
+                            <option :value="0"><?= _('No course selected') ?></option>
+                            <option v-for="course in teachingOptions" :key="course.id" :value="course.id">{{course.name}}</option>
+                        </select>
+                    </label>
+                </li>
                 <li class="educator-review-actions">
                     <button @click="chgStatus(status, userindex, 11)">Approve Request</button>
                     <button @click="chgStatus(status, userindex, 10)">Deny Request</button>
@@ -396,7 +442,8 @@ echo '<div class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
                     <?php if ($notifyInApp) { ?>
                         The requester receives your decision in MyOpenSTEM Messages.
                     <?php } else { ?>
-                        With an Approve, Deny, or Request More Info, an email is automatically sent to the requester.
+                        <span v-if="user.linked_request"><?= _('The requester receives your decision in MyOpenSTEM Messages.') ?></span>
+                        <span v-else><?= _('The requester receives your decision by email.') ?></span>
                     <?php } ?>
                 </li>
             </ul>
@@ -413,6 +460,8 @@ createApp({
 	data: function () {
         return {
             groups: null,
+            teachingOptions: <?= json_encode($teachingOptions, JSON_HEX_TAG | JSON_INVALID_UTF8_SUBSTITUTE) ?>,
+            teacherCourse: 0,
             grpsearch: '',
             toApprove: <?php echo json_encode((object) getReqData(), JSON_HEX_TAG|JSON_INVALID_UTF8_IGNORE); ?>,
             fieldTitles: <?php echo json_encode($reqFields, JSON_HEX_TAG|JSON_INVALID_UTF8_IGNORE);?>,
@@ -432,8 +481,20 @@ createApp({
             newgroup: ""
         };
 	},
+    mounted() {
+        const requested = <?= (int)Sanitize::onlyInt($_GET['request'] ?? 0) ?>;
+        if (!requested) return;
+        for (const [status, users] of Object.entries(this.toApprove)) {
+            const index = users.findIndex(user => Number(user.id) === requested);
+            if (index !== -1) {
+                this.toggleActiveUser(requested, status, index);
+                break;
+            }
+        }
+    },
 	methods: {
 		toggleActiveUser: function(userid, status, userindex) {
+			this.teacherCourse = 0;
 			if (userid==this.activeUser) {
 				this.activeUser = -1;
 				this.activeUserStatus = -1;
@@ -486,6 +547,7 @@ createApp({
 					"group": this.group,
 					"newgroup": this.newgroup,
 					"newstatus": newstatus,
+					"teacherCourse": this.teacherCourse,
                     "reviewToken": <?php echo json_encode($_SESSION['instructor_review_token']); ?>
 				}
 			}).done(function(msg) {

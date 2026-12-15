@@ -4,6 +4,10 @@
 	require("init_without_validate.php");
 	require_once(__DIR__.'/includes/newusercommon.php');
     require_once __DIR__ . '/includes/instructorrequests.php';
+    if (LeftHandDevAuth::accessRequestsEnabled($CFG)) {
+        header('Location: requestteacher.php', true, 303);
+        exit;
+    }
     $reviewerId = (int) ($CFG['GEN']['instructor_request_reviewer_id'] ?? 0);
 	$pagetitle = _('Request an educator account');
 	$placeinhead = "<link rel=\"stylesheet\" href=\"$imasroot/infopages.css?v=121326b\" type=\"text/css\">\n";

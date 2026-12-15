@@ -6,6 +6,7 @@
 
 /*** master php includes *******/
 require_once "../init.php";
+require_once __DIR__ . '/../includes/lefthanddevauth.php';
 
 
 /*** pre-html data manipulation, including function code *******/
@@ -809,6 +810,9 @@ if ($overwriteBody==1) {
 	<script type="text/javascript" src="<?php echo $staticroot ?>/javascript/tablesorter.js?v=120326"></script>
 	<div class="cpmid">
 		<div class="stem-tool-group" role="group" aria-label="<?= _('Roster tools') ?>">
+			<?php if (LeftHandDevAuth::accessRequestsEnabled($CFG)) { ?>
+				<a href="studentaccess.php?cid=<?= $cid ?>"><?= _('Student access requests') ?></a>
+			<?php } ?>
 			<a href="logingrid.php?cid=<?= $cid ?>"><?= _('Login grid') ?></a>
 			<a href="listusers.php?cid=<?= $cid ?>&amp;assigncode=1"><?= _('Assign sections and codes') ?></a>
 			<a href="latepasses.php?cid=<?= $cid ?>"><?= _('Manage LatePasses') ?></a>

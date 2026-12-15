@@ -28,11 +28,13 @@ Students sign in to both apps with the same LeftHandDev account. The bookSHelf t
 
 Apply the database migration before enabling feedback. Generate a shared key with `openssl rand -hex 32`. Set it as `IMATHAS_BOOKSHELF_FEEDBACK_SECRET` in the private NAS Compose environment and as `MYOPENSTEM_FEEDBACK_SECRET` in the bookSHelf Pages production secrets. Recreate the MyOpenSTEM app after setting or rotating the key.
 
-## Educator requests
+## Teacher and student access requests
 
-Share `/newinstructor.php` with educators. Each submission creates a pending account. An approved applicant receives Course Creator access and a MyOpenSTEM message with the decision.
+On the NAS, the access request forms use the applicant’s linked LeftHandDev account. Share `/requestteacher.php` for teacher requests or `/requeststudent.php` for course enrollment. The old public signup links route to these forms when enabled. Existing accounts can sign in normally and link their LeftHandDev account.
 
-Set `IMATHAS_INSTRUCTOR_REVIEWER_ID` to the reviewer's MyOpenSTEM user ID. The configured Course Creator and site administrators can open the queue. The dashboard's **Educator requests** link opens the approval queue. New applications also appear in the reviewer's MyOpenSTEM inbox.
+Set `IMATHAS_INSTRUCTOR_REVIEWER_ID` to the reviewer’s MyOpenSTEM user ID. The configured Course Creator and site administrators can open **Educator requests**. Approval grants Course Creator access and can add the applicant as an instructor in a course the reviewer manages. Applicants continue to use their existing account while waiting for the decision.
+
+Students can join with a course ID and valid key or request the course teacher’s approval. Teachers open **Student access requests** from the roster or the inbox notice. Decisions appear in the applicant’s Messages.
 
 The worker in `deploy/nas/educator-mail` uses Cloudflare Email Sending for new-request alerts from `noreply@oerbookshelf.app`. Set the `EDUCATOR_MAIL_RECIPIENT` secret to the owner mailbox and use that address as `destination_address` in a private copy of the Wrangler config. Set the worker's `REQUEST_MAIL_TOKEN` secret and set `IMATHAS_INSTRUCTOR_MAIL_URL` and the matching `IMATHAS_INSTRUCTOR_MAIL_TOKEN` in the private NAS environment file. The application saves the request and inbox notification before attempting email delivery.
 

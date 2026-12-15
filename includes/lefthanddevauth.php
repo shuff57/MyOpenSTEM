@@ -15,17 +15,30 @@ class LeftHandDevAuth {
             !isset($config['GEN']['COPPA']) && !isset($config['GEN']['TOSpage']);
     }
 
+    public static function accessRequestsEnabled(array $config): bool {
+        return !empty($config['LEFTHANDDEV']['access_requests']) && self::studentSignupEnabled($config);
+    }
+
+    public static function accessRequestPath($role): ?string {
+        return match ($role) {
+            'teacher' => '/requestteacher.php',
+            'student' => '/requeststudent.php',
+            default => null,
+        };
+    }
+
     private static function base64url(string $bytes): string {
         return rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
     }
 
-    public static function start(string $clientId, string $callback, bool $linkExisting): string {
+    public static function start(string $clientId, string $callback, bool $linkExisting, ?string $accessRole = null): string {
         $request = [
             'state' => self::base64url(random_bytes(32)),
             'nonce' => self::base64url(random_bytes(32)),
             'verifier' => self::base64url(random_bytes(32)),
             'expires' => time() + self::REQUEST_LIFETIME,
             'link_existing' => $linkExisting,
+            'access_role' => $accessRole,
         ];
         unset($_SESSION['lefthanddev_login'], $_SESSION['lefthanddev_link']);
         $_SESSION['lefthanddev_request'] = $request;
@@ -206,12 +219,13 @@ class LeftHandDevAuth {
         return $statement->execute([$userId]);
     }
 
-    public static function issuePending(string $type, string $subject, ?int $userId = null): string {
+    public static function issuePending(string $type, string $subject, ?int $userId = null, ?string $accessRole = null): string {
         $token = self::base64url(random_bytes(32));
         $_SESSION['lefthanddev_' . $type] = [
             'token' => $token,
             'subject' => $subject,
             'userid' => $userId,
+            'access_role' => $accessRole,
             'expires' => time() + self::REQUEST_LIFETIME,
         ];
         return $token;

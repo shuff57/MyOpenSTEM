@@ -534,10 +534,15 @@ if ($haslogin && !$hasusername) {
             $rqp = "?r=" . Sanitize::randomQueryStringParam();
         }
         
+        $accessPath = ($lefthanddevLogin || ($isLeftHandDevLink && $linked)) &&
+            LeftHandDevAuth::accessRequestsEnabled($CFG)
+            ? LeftHandDevAuth::accessRequestPath(($pendingLogin ?? $pendingLeftHandDev)['access_role'] ?? null) : null;
         if ($line['rights'] > 74 && !empty($CFG['reqadminmfa']) && empty($line['mfa'])) {
             header('Location: ' . $GLOBALS['basesiteurl'] . '/forms.php?action=adminmfanotice&r=' . Sanitize::randomQueryStringParam());
         } else if ($needToForcePasswordReset) {
             header('Location: ' . $GLOBALS['basesiteurl'] . '/forms.php?action=forcechgpwd&r=' . Sanitize::randomQueryStringParam());
+        } else if ($accessPath !== null) {
+            header('Location: ' . $GLOBALS['basesiteurl'] . $accessPath, true, 303);
         } else {
             header('Location: ' . $GLOBALS['basesiteurl'] . substr($_SERVER['SCRIPT_NAME'], strlen($imasroot)) . $querys . $rqp);
         }

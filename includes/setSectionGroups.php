@@ -110,3 +110,14 @@ function sendMsgOnEnroll($msgset,$cid,$userid) {
         }
     }
 }
+
+function enrollStudentInCourse(int $userid, int $courseId, array $course, string $section = ''): void {
+    global $DBH;
+    $stmt = $DBH->prepare("INSERT INTO imas_students (userid,courseid,section,latepass,gbcomment,gbinstrcomment,custominfo)
+        VALUES (?,?,?,?,'','','')");
+    if (!$stmt->execute([$userid,$courseId,$section === '' ? null : $section,$course['deflatepass']])) {
+        throw new RuntimeException('Could not enroll student');
+    }
+    setSectionGroups($userid, $courseId, $section);
+    sendMsgOnEnroll($course['msgset'], $courseId, $userid);
+}

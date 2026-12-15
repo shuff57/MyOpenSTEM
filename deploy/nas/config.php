@@ -34,6 +34,7 @@ $CFG['LEFTHANDDEV'] = [
     'client_id' => getenv('IMATHAS_LHD_CLIENT_ID'),
     'client_secret' => getenv('IMATHAS_LHD_CLIENT_SECRET'),
     'student_signup' => true,
+    'access_requests' => true,
 ];
 
 ini_set('display_errors', '0');

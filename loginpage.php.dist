@@ -129,8 +129,13 @@ require 'header.php';
                 <?php if ($leftHandDevEnabled && $linkToken === null && LeftHandDevAuth::studentSignupEnabled($CFG)) { ?>
                     <a href="<?= $imasroot ?>/lefthanddev.php?link=1"><?= _('Link an existing MyOpenSTEM account') ?></a>
                 <?php } ?>
-                <a href="<?= $imasroot ?>/forms.php?action=newuser"><?= _('Create a student account') ?></a>
-                <a href="<?= $imasroot ?>/newinstructor.php"><?= _('Request an educator account') ?></a>
+                <?php if ($leftHandDevEnabled && LeftHandDevAuth::accessRequestsEnabled($CFG)) { ?>
+                    <a href="<?= $imasroot ?>/requeststudent.php"><?= _('Join as a student') ?></a>
+                    <a href="<?= $imasroot ?>/requestteacher.php"><?= _('Request teacher access') ?></a>
+                <?php } else { ?>
+                    <a href="<?= $imasroot ?>/forms.php?action=newuser"><?= _('Create a student account') ?></a>
+                    <a href="<?= $imasroot ?>/newinstructor.php"><?= _('Request an educator account') ?></a>
+                <?php } ?>
             </div>
         </section>
     </div>

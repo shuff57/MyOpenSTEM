@@ -7,6 +7,8 @@
 require_once "./init.php";
 require_once "./includes/instructorrequests.php";
 $canReviewEducatorRequests = canReviewInstructorRequests($userid ?? 0, $myrights ?? 0, $myspecialrights ?? 0);
+$lhdAccess = LeftHandDevAuth::accessRequestsEnabled($CFG) && LeftHandDevAuth::userIsLinked($DBH, (int)($userid ?? 0));
+$joinCoursePath = $lhdAccess ? 'requeststudent.php' : 'forms.php?action=enroll';
 $now = time();
 
 if (isset($_GET['unsetbackupdb']) && $myrights == 100) {
@@ -379,6 +381,9 @@ $msgtotal = array_sum($newmsgcnt);
 if (!isset($CFG['GEN']['homelinkbox'])) {
 	echo '<nav id="homelinkbox" aria-label="'._('Account and site tools').'"><ul class="stem-home-tools">';
 	echo '<li><a href="msgs/msglist.php?cid=0">', _('Messages'), '</a></li>';
+	if ($lhdAccess && $myrights <= 19) {
+		echo '<li><a href="requestteacher.php">', _('Teacher access request'), '</a></li>';
+	}
 	if ($msgtotal>0) {
 		echo '<li><a href="msgs/newmsglist.php?cid=0" class="noticetext">', sprintf(_('%d unread messages'), Sanitize::onlyFloat($msgtotal)), '</a></li>';
 	}
@@ -495,7 +500,7 @@ if (!$pendingEducator && ($myrights <= 10 || count($page_studentCourseData) > 0)
 		$homeSteps[] = [
 			'title' => _('Join your course'),
 			'body' => _('Use the enrollment link from your teacher, or choose Join a course. Enter the Course ID and the enrollment key if your teacher gave you one.'),
-			'action' => [_('Join a course'), 'forms.php?action=enroll'],
+			'action' => [_('Join a course'), $joinCoursePath],
 			'media' => 'student-join-course',
 		];
 	} else if (str_starts_with($username, 'lti-')) {
@@ -525,7 +530,7 @@ if ($myrights<75 && ($myspecialrights&(16+32))!=0) {
 }
 if ($canReviewEducatorRequests) {
 	$stm = $DBH->query('SELECT ir.status, COUNT(ir.userid) FROM imas_instr_acct_reqs ir
-		JOIN imas_users iu ON iu.id=ir.userid WHERE ir.status<10 AND iu.rights=12 GROUP BY ir.status ORDER BY ir.status');
+		JOIN imas_users iu ON iu.id=ir.userid WHERE ' . pendingInstructorRequestCondition() . ' GROUP BY ir.status ORDER BY ir.status');
 	$newreqs = array();
 	while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 		$newreqs[$row[0]] = $row[1];
@@ -596,6 +601,7 @@ require_once 'footer.php';
 
 function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 	global $myrights, $shownewmsgnote, $shownewpostnote, $imasroot, $userid, $username, $courseListOrder, $myspecialrights;
+	global $joinCoursePath;
 	if (count($data)==0 && $type=='tutor' && !$hashiddencourses) {return;}
 
 	echo '<div role="navigation" aria-label="'.$title.'">';
@@ -604,7 +610,7 @@ function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 	if ($type === 'teach' && $myrights > 39) {
 		echo '<a class="abutton" href="admin/addcourse.php">', _('Add course'), '</a>';
 	} else if ($canJoin) {
-		echo '<a class="abutton" href="forms.php?action=enroll">', _('Join a course'), '</a>';
+		echo '<a class="abutton" href="', Sanitize::encodeStringForDisplay($joinCoursePath), '">', _('Join a course'), '</a>';
 	}
 	echo '</div>';
 	echo '<div class="blockitems"><ul class="courselist courselist-'.$type.'">';

@@ -17,6 +17,13 @@ if ($_GET['action']!="newuser" && $_GET['action']!="resetpw" && $_GET['action']!
 }
 
 //Look to see if a hook file is defined, and include if it is
+if ($_GET['action'] === 'newuser') {
+    require_once __DIR__ . '/includes/lefthanddevauth.php';
+    if (LeftHandDevAuth::accessRequestsEnabled($CFG)) {
+        header('Location: requeststudent.php', true, 303);
+        exit;
+    }
+}
 if (isset($CFG['hooks']['forms'])) {
 	require_once $CFG['hooks']['forms'];
 }
