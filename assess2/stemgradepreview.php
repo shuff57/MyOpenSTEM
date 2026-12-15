@@ -30,6 +30,10 @@ try {
     if (isset($studentid)) {
         $info->checkPrereq($userid);
     }
+    if (isset($teacherid)) {
+        // Match the assessment player's availability for the instructor's own preview.
+        $info->overrideAvailable('yes', false);
+    }
     if (!$settings['document']['grading'] || $info->getSetting('available') !== 'yes') {
         stemStudioJson(['error' => _('The AI grading preview is unavailable for this assessment.')], 403);
         exit;
