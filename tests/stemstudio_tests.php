@@ -33,6 +33,16 @@ function verifyStudio(bool $condition, string $label): void {
     }
 }
 
+$licenseDraft = ['title' => 'Probability practice', 'library' => ['book' => 'Practice', 'chapter' => 'Probability', 'section' => 'Events'],
+    'sourceLabel' => 'Adapted from OpenIntro Statistics', 'questions' => [[
+        'title' => 'Complement', 'type' => 'number', 'points' => 1, 'prompt' => 'Find 1 − 0.25.', 'number' => '0.75',
+    ]]];
+$defaultLicense = stemStudioLibraryEntries($DBH, $licenseDraft, false)[0];
+$explicitLicense = stemStudioLibraryEntries($DBH, $licenseDraft, false, QUESTION_LICENSE_CC_BY_SA_30)[0];
+verifyStudio($defaultLicense['license'] === null && $explicitLicense['license'] === QUESTION_LICENSE_CC_BY_SA_30 &&
+    $defaultLicense['fingerprint'] === $explicitLicense['fingerprint'],
+    'Expected an explicitly licensed seed to retain its selected license without creating a duplicate question');
+
 $shelf = "<script>\nconst UNITS = " . json_encode([['2', 'Linear functions', [
     ['num' => '2.1', 'title' => 'Growth', 'read' => '../../integrated-math-1/chapter-2-linear-functions/2.1_growth.html'],
     ['num' => '2.2', 'title' => 'Slope', 'read' => '../../integrated-math-1/chapter-2-linear-functions/2.2_slope.html'],

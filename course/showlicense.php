@@ -1,6 +1,7 @@
 <?php
 
 require_once "../init_without_validate.php";
+require_once '../includes/questionlicenses.php';
 $pagetitle = _('Question License');
 require_once "../header.php";
 echo '<h1>'.$pagetitle.'</h1>';
@@ -33,7 +34,9 @@ function getquestionlicense($row) {
 	} else if ($row['license']==3) {
 		$license .= '. This work, both code and generated output, is licensed under the <a href="http://creativecommons.org/licenses/by-nc-sa/4.0/">Creative Commons Attribution-NonCommercial-ShareAlike</a> license. ';
 	} else if ($row['license']==4) {
-		$license .= '. This work, both code and generated output, is licensed under the <a href="http://creativecommons.org/licenses/by-sa/4.0/">Creative Commons Attribution-ShareAlike</a> license. ';
+		$license .= '. This work, both code and generated output, is licensed under the <a href="https://creativecommons.org/licenses/by-sa/4.0/">Creative Commons Attribution-ShareAlike 4.0</a> license. ';
+	} else if ($row['license']==QUESTION_LICENSE_CC_BY_SA_30) {
+		$license .= '. This work, both code and generated output, is licensed under the <a rel="license" href="https://creativecommons.org/licenses/by-sa/3.0/">Creative Commons Attribution-ShareAlike 3.0 Unported</a> license. ';
 	}
 	if ($row['otherattribution']!='') {
 		$license .= '<br/>Other Attribution: '.Sanitize::encodeStringForDisplay($row['otherattribution']);

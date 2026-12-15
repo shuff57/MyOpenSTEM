@@ -2,8 +2,12 @@
 
 require_once __DIR__ . '/stemstudio.php';
 require_once __DIR__ . '/stemstudioauthor.php';
+require_once __DIR__ . '/questionlicenses.php';
 
-function stemStudioLibraryEntries(PDO $db, array $draft, bool $canGradeAxes): array {
+function stemStudioLibraryEntries(PDO $db, array $draft, bool $canGradeAxes, ?int $license = null): array {
+    if ($license !== null && !isset(questionLicenseChoices()[$license])) {
+        throw new InvalidArgumentException(_('Choose a supported question license.'));
+    }
     $location = $draft['library'] ?? [];
     $book = stemStudioText($location['book'] ?? '', 160);
     $chapter = stemStudioText($location['chapter'] ?? '', 160);
@@ -31,7 +35,7 @@ function stemStudioLibraryEntries(PDO $db, array $draft, bool $canGradeAxes): ar
         $needsHomework = $item['type'] === 'trig' &&
             ((string)($item['gradebounds'] ?? '') === '1' || (string)($item['gradeaxes'] ?? '') === '1');
         $fingerprint = hash('sha256', json_encode([$question, $rubrics, $attribution], JSON_THROW_ON_ERROR));
-        $entries[] = compact('book', 'chapter', 'section', 'question', 'rubrics', 'attribution', 'needsHomework', 'fingerprint');
+        $entries[] = compact('book', 'chapter', 'section', 'question', 'rubrics', 'attribution', 'needsHomework', 'fingerprint', 'license');
     }
     return $entries;
 }
@@ -62,7 +66,7 @@ function stemStudioSaveLibrary(PDO $db, int $owner, array $entries, bool $shared
             throw new InvalidArgumentException(_('A teacher must own this library.'));
         }
         $root = stemStudioLibraryFolder($db, $owner, (int)$group, 0, $shared ? 'bookSHelf Question Libraries' : _('My Book Libraries'), $shared);
-        $find = $db->prepare('SELECT q.questionsetid, iq.deleted, EXISTS(SELECT 1 FROM imas_library_items i
+        $find = $db->prepare('SELECT q.questionsetid, iq.deleted, iq.license, EXISTS(SELECT 1 FROM imas_library_items i
             WHERE i.libid=q.libraryid AND i.qsetid=q.questionsetid AND i.deleted=0) AS listed
             FROM imas_stem_library_questions q LEFT JOIN imas_questionset iq ON iq.id=q.questionsetid
             WHERE q.libraryid=? AND q.fingerprint=?');
@@ -82,10 +86,13 @@ function stemStudioSaveLibrary(PDO $db, int $owner, array $entries, bool $shared
                 if ($saved['deleted'] === null || (int)$saved['deleted'] !== 0 || !$saved['listed']) {
                     throw new InvalidArgumentException(_('A matching question was removed. Restore it in Library Management before saving this batch.'));
                 }
+                if (isset($entry['license']) && (int)$saved['license'] !== $entry['license']) {
+                    throw new InvalidArgumentException(_('A matching question has a different license. Review its license in Library Management before saving this batch.'));
+                }
                 $existing++;
                 continue;
             }
-            $qsetid = insertQuickAssessmentQuestion($db, $owner, $entry['question'], $section, $shared, $entry['attribution']);
+            $qsetid = insertQuickAssessmentQuestion($db, $owner, $entry['question'], $section, $shared, $entry['attribution'], $entry['license'] ?? null);
             $insert->execute([$section, $entry['fingerprint'], $qsetid, $entry['question']['points'], (int)$entry['needsHomework'],
                 json_encode($entry['rubrics'], JSON_THROW_ON_ERROR)]);
             $added++;

@@ -5,6 +5,7 @@
 /*** master php includes *******/
 require_once "../init.php";
 require_once "../includes/htmlutil.php";
+require_once '../includes/questionlicenses.php';
 
  //set some page specific variables and counters
 $overwriteBody = 0;
@@ -850,11 +851,9 @@ if (isset($searchtype)) {
 		<p>
 		License: <select name="sellicense">
 			<option value="-1">Do not change license</option>
-			<option value="0">Copyrighted</option>
-			<option value="1">IMathAS / WAMAP / MyOpenMath Community License</option>
-			<option value="2">Public Domain</option>
-			<option value="3">Creative Commons Attribution-NonCommercial-ShareAlike</option>
-			<option value="4">Creative Commons Attribution-ShareAlike</option>
+			<?php foreach (questionLicenseChoices() as $code => $label) { ?>
+				<option value="<?= $code ?>"><?= Sanitize::encodeStringForDisplay($label) ?></option>
+			<?php } ?>
 		</select>
 		</p>
 		<p>Other Attribution: <select name="otherattribtype">

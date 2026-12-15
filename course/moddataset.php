@@ -2,17 +2,13 @@
 //IMathAS:  Modify a question's code
 //(c) 2006 David Lippman
 //
-//license options:
-//0 - contains copywrited content
-//1 - IMathAS community license (GPL + CC-BY)
-//2 - Public domain
-//3 - CC-BY-SA-NC
-//4 - CC-BY-SA
+// License codes are defined in includes/questionlicenses.php.
 
 	require_once "../init.php";
 	require_once '../includes/videodata.php';
 	require_once '../includes/htmlutil.php';
 	require_once '../includes/a11yscan.php';
+	require_once '../includes/questionlicenses.php';
 
 	if ($myrights<20) {
 		require_once "../header.php";
@@ -936,7 +932,7 @@
 	$placeinhead .= 'var canedit = ' . ($canedit ? "true" : "false") . ';';
 
 	$placeinhead .= '</script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=121426d"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=121426e"></script>';
 
 	$placeinhead .= "<script src=\"$staticroot/javascript/solver.js?ver=112226\" type=\"text/javascript\"></script>\n";
 	$placeinhead .= '<style type="text/css">.cm-editor {font-size: medium;border: 1px solid #ccc;}
@@ -1287,11 +1283,10 @@ if (!isset($line['ownerid']) || isset($_GET['template']) || $line['ownerid']==$u
 	echo ">"._("Allow use by all and modifications by all")."</option>\n";
 	echo '</select><br>';
 	echo '<label for=license>' . _('License:').'</label> <select name="license" id="license" onchange="checklicense()">';
-	echo '<option value="0" '.($line['license']==0?'selected':'').'>Copyrighted</option>';
-	echo '<option value="1" '.($line['license']==1?'selected':'').'>IMathAS / WAMAP / MyOpenMath Community License</option>';
-	echo '<option value="2" '.($line['license']==2?'selected':'').'>Public Domain</option>';
-	echo '<option value="3" '.($line['license']==3?'selected':'').'>Creative Commons Attribution-NonCommercial-ShareAlike</option>';
-	echo '<option value="4" '.($line['license']==4?'selected':'').'>Creative Commons Attribution-ShareAlike</option>';
+	foreach (questionLicenseChoices() as $code => $label) {
+		echo '<option value="' . $code . '"' . ((int)$line['license'] === $code ? ' selected' : '') . '>'
+			. Sanitize::encodeStringForDisplay($label) . '</option>';
+	}
 	echo '</select><span id="licensewarn" class=noticetext style="font-size:80%;"></span>';
 	if ($line['otherattribution']=='') {
 		echo '<br><button type="button" class="linkbutton" onclick="$(\'#addattrspan\').show();$(this).hide();return false;">'._('Add additional attribution').'</button>';
