@@ -1,7 +1,10 @@
 <?php
 
+require_once __DIR__ . '/stemstudiopdfchapters.php';
+
 const STEM_STUDIO_PDF_MAX_BYTES = 20 * 1024 * 1024;
 const STEM_STUDIO_PDF_MAX_RANGE = 8;
+const STEM_STUDIO_PDF_MAX_REFERENCE_CHARACTERS = 40000;
 
 function stemStudioPdfAvailable(): bool {
     return function_exists('proc_open') && is_executable('/usr/bin/timeout') &&
@@ -40,31 +43,42 @@ function stemStudioPdfPageCount(string $path): int {
     return (int) $matches[1];
 }
 
-function stemStudioPdfSelectedPages(string $path, int $first, int $last): array {
-    $output = stemStudioPdfProcess(['/usr/bin/pdftotext', '-f', (string)$first, '-l', (string)$last,
-        '-enc', 'UTF-8', '-eol', 'unix', '-layout', $path, '-'], 192000);
+function stemStudioPdfReadText(string $path, int $first, int $last, int $maxBytes): string {
+    return stemStudioPdfProcess(['/usr/bin/pdftotext', '-f', (string)$first, '-l', (string)$last,
+        '-enc', 'UTF-8', '-eol', 'unix', '-layout', $path, '-'], $maxBytes);
+}
+
+function stemStudioPdfTextPages(string $output, int $first, int $last): array {
     $pages = [];
-    $characters = 0;
     foreach (array_slice(explode("\f", $output), 0, $last - $first + 1) as $index => $page) {
         $text = trim(preg_replace('/[ \t]+/', ' ', $page));
         if ($text !== '') {
             $pages[] = ['number' => $first + $index, 'text' => $text];
-            $characters += mb_strlen($text);
         }
     }
     if (!$pages) {
         throw new InvalidArgumentException(_('These pages have no selectable text. Choose different pages or a text-based PDF.'));
     }
-    if ($characters > 40000) {
+    return $pages;
+}
+
+function stemStudioPdfSelectedPages(string $path, int $first, int $last): array {
+    $pages = stemStudioPdfTextPages(stemStudioPdfReadText($path, $first, $last, 192000), $first, $last);
+    if (array_sum(array_map('mb_strlen', array_column($pages, 'text'))) > STEM_STUDIO_PDF_MAX_REFERENCE_CHARACTERS) {
         throw new InvalidArgumentException(_('These pages contain too much text. Choose a smaller page range.'));
     }
     return $pages;
 }
 
 function stemStudioCoursePdfs(PDO $db, int $cid): array {
-    $stmt = $db->prepare('SELECT id, title, pages FROM imas_stem_course_pdfs WHERE courseid=? ORDER BY id');
+    $stmt = $db->prepare('SELECT id, title, pages, chapters FROM imas_stem_course_pdfs WHERE courseid=? ORDER BY id');
     $stmt->execute([$cid]);
-    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $pdfs = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($pdfs as &$pdf) {
+        $pdf['chapters'] = $pdf['chapters'] === null ? null : json_decode($pdf['chapters'], true, 16, JSON_THROW_ON_ERROR);
+    }
+    unset($pdf);
+    return $pdfs;
 }
 
 function stemStudioSaveCoursePdf(PDO $db, int $cid, string $title, array $file): void {
@@ -77,6 +91,7 @@ function stemStudioSaveCoursePdf(PDO $db, int $cid, string $title, array $file):
         throw new InvalidArgumentException(_('Choose a PDF file.'));
     }
     $pages = stemStudioPdfPageCount($path);
+    $chapters = json_encode(stemStudioDetectPdfChapters($path, $pages), JSON_THROW_ON_ERROR);
     $digest = hash_file('sha256', $path, true);
     if ($digest === false) {
         throw new RuntimeException(_('The uploaded PDF could not be opened.'));
@@ -86,13 +101,15 @@ function stemStudioSaveCoursePdf(PDO $db, int $cid, string $title, array $file):
         throw new RuntimeException(_('The uploaded PDF could not be opened.'));
     }
     try {
-        $stmt = $db->prepare('INSERT INTO imas_stem_course_pdfs (courseid, title, pages, digest, content)
-            VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE id=id');
+        $stmt = $db->prepare('INSERT INTO imas_stem_course_pdfs (courseid, title, pages, digest, content, chapters)
+            VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE chapters=COALESCE(chapters, ?)');
         $stmt->bindValue(1, $cid, PDO::PARAM_INT);
         $stmt->bindValue(2, $title);
         $stmt->bindValue(3, $pages, PDO::PARAM_INT);
         $stmt->bindValue(4, $digest, PDO::PARAM_LOB);
         $stmt->bindValue(5, $content, PDO::PARAM_LOB);
+        $stmt->bindValue(6, $chapters);
+        $stmt->bindValue(7, $chapters);
         $stmt->execute();
     } finally {
         fclose($content);
@@ -104,30 +121,78 @@ function stemStudioRemoveCoursePdf(PDO $db, int $cid, int $id): void {
     $stmt->execute([$cid, $id]);
 }
 
-function stemStudioCoursePdfReference(PDO $db, int $cid, int $id, int $first, int $last): array {
-    if ($first < 1 || $last < $first || $last - $first >= STEM_STUDIO_PDF_MAX_RANGE) {
-        throw new InvalidArgumentException(sprintf(_('Choose a range of up to %d PDF pages.'), STEM_STUDIO_PDF_MAX_RANGE));
-    }
-    $stmt = $db->prepare('SELECT title, pages, content FROM imas_stem_course_pdfs WHERE courseid=? AND id=?');
+function stemStudioStoredCoursePdf(PDO $db, int $cid, int $id): array {
+    $stmt = $db->prepare('SELECT title, pages, content, chapters FROM imas_stem_course_pdfs WHERE courseid=? AND id=?');
     $stmt->execute([$cid, $id]);
     $pdf = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$pdf) {
         throw new StemStudioConflict(_('This PDF is no longer saved for the course. Reload Assessment studio and select a reference.'));
     }
-    if ($last > (int)$pdf['pages']) {
-        throw new InvalidArgumentException(_('The selected range extends past the end of this PDF.'));
-    }
+    return $pdf;
+}
+
+function stemStudioWithCoursePdf(string $content, callable $useFile): array {
     $path = tempnam(sys_get_temp_dir(), 'stem-pdf-');
     if ($path === false) {
         throw new RuntimeException(_('The saved PDF could not be opened.'));
     }
     try {
-        if (file_put_contents($path, $pdf['content']) !== strlen($pdf['content'])) {
+        if (file_put_contents($path, $content) !== strlen($content)) {
             throw new RuntimeException(_('The saved PDF could not be opened.'));
         }
-        $pages = stemStudioPdfSelectedPages($path, $first, $last);
+        return $useFile($path);
     } finally {
         unlink($path);
     }
+}
+
+function stemStudioIndexCoursePdf(PDO $db, int $cid, int $id): array {
+    $pdf = stemStudioStoredCoursePdf($db, $cid, $id);
+    if ($pdf['chapters'] !== null) {
+        return json_decode($pdf['chapters'], true, 16, JSON_THROW_ON_ERROR);
+    }
+    $chapters = stemStudioWithCoursePdf($pdf['content'], fn($path) => stemStudioDetectPdfChapters($path, (int)$pdf['pages']));
+    $stmt = $db->prepare('UPDATE imas_stem_course_pdfs SET chapters=? WHERE courseid=? AND id=? AND chapters IS NULL');
+    $stmt->execute([json_encode($chapters, JSON_THROW_ON_ERROR), $cid, $id]);
+    return $chapters;
+}
+
+function stemStudioCoursePdfReference(PDO $db, int $cid, int $id, int $first, int $last): array {
+    if ($first < 1 || $last < $first || $last - $first >= STEM_STUDIO_PDF_MAX_RANGE) {
+        throw new InvalidArgumentException(sprintf(_('Choose a range of up to %d PDF pages.'), STEM_STUDIO_PDF_MAX_RANGE));
+    }
+    $pdf = stemStudioStoredCoursePdf($db, $cid, $id);
+    if ($last > (int)$pdf['pages']) {
+        throw new InvalidArgumentException(_('The selected range extends past the end of this PDF.'));
+    }
+    $pages = stemStudioWithCoursePdf($pdf['content'], fn($path) => stemStudioPdfSelectedPages($path, $first, $last));
     return ['mode' => 'pdf-reference', 'book' => $pdf['title'], 'firstPage' => $first, 'lastPage' => $last, 'pages' => $pages];
+}
+
+function stemStudioPdfChapterPages(string $path, int $first, int $last): array {
+    $pages = stemStudioPdfTextPages(stemStudioPdfReadText($path, $first, $last, 4000000), $first, $last);
+    $lengths = array_map('mb_strlen', array_column($pages, 'text'));
+    $excerpts = array_sum($lengths) > STEM_STUDIO_PDF_MAX_REFERENCE_CHARACTERS;
+    if ($excerpts) {
+        $limit = intdiv(STEM_STUDIO_PDF_MAX_REFERENCE_CHARACTERS, count($pages));
+        foreach ($pages as &$page) {
+            $page['text'] = mb_substr($page['text'], 0, $limit);
+        }
+        unset($page);
+    }
+    return ['pages' => $pages, 'excerpts' => $excerpts];
+}
+
+function stemStudioCoursePdfChapterReference(PDO $db, int $cid, int $id, int $chapterStart): array {
+    $pdf = stemStudioStoredCoursePdf($db, $cid, $id);
+    $chapters = $pdf['chapters'] === null ? [] : json_decode($pdf['chapters'], true, 16, JSON_THROW_ON_ERROR);
+    $chapter = array_column($chapters, null, 'firstPage')[$chapterStart] ?? null;
+    if (!$chapter) {
+        throw new InvalidArgumentException(_('Choose a detected chapter from this PDF.'));
+    }
+    $first = $chapter['firstPage'];
+    $last = $chapter['lastPage'];
+    $content = stemStudioWithCoursePdf($pdf['content'], fn($path) => stemStudioPdfChapterPages($path, $first, $last));
+    return ['mode' => 'pdf-reference', 'book' => $pdf['title'], 'chapterTitle' => $chapter['title'],
+        'firstPage' => $first, 'lastPage' => $last] + $content;
 }

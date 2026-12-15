@@ -30,7 +30,7 @@ if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=22"></script>';
+$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=23"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -76,16 +76,27 @@ require_once '../header.php';
                         </label>
                     </div>
                     <div id="studio-compose-pdf-location" hidden>
-                        <div class="studio-fields">
-                            <label><?= _('First PDF page') ?>
-                                <input type="number" name="firstPage" min="1" disabled>
-                            </label>
-                            <label><?= _('Last PDF page') ?>
-                                <input type="number" name="lastPage" min="1" disabled>
+                        <div id="studio-compose-pdf-chapters" hidden>
+                            <label><?= _('PDF chapter') ?>
+                                <select name="pdfChapter" disabled>
+                                    <option value=""><?= _('Choose a chapter') ?></option>
+                                    <option value="pages"><?= _('Enter a page range') ?></option>
+                                </select>
                             </label>
                         </div>
-                        <p id="studio-compose-pdf-page-count"></p>
-                        <p><?= sprintf(_('Use the PDF page numbers. Leave the last page blank to use one page. Choose up to %d pages.'), STEM_STUDIO_PDF_MAX_RANGE) ?></p>
+                        <p id="studio-compose-pdf-chapter-status" role="status" aria-live="polite" hidden></p>
+                        <div id="studio-compose-pdf-pages" hidden>
+                            <div class="studio-fields">
+                                <label><?= _('First PDF page') ?>
+                                    <input type="number" name="firstPage" min="1" disabled>
+                                </label>
+                                <label><?= _('Last PDF page') ?>
+                                    <input type="number" name="lastPage" min="1" disabled>
+                                </label>
+                            </div>
+                            <p id="studio-compose-pdf-page-count"></p>
+                            <p><?= sprintf(_('Use the PDF page numbers. Leave the last page blank to use one page. Choose up to %d pages.'), STEM_STUDIO_PDF_MAX_RANGE) ?></p>
+                        </div>
                     </div>
                 </div>
                 <label>Message

@@ -61,6 +61,26 @@ if (stemStudioPdfAvailable()) {
     verifyStudio(array_column($pages, 'number') === [2, 3] && str_starts_with($pages[0]['text'], 'The Course Page')
         && str_starts_with($pages[1]['text'], 'Adding a Block or Folder'), 'Expected only the two selected PDF pages with the original PDF page numbers');
 }
+$outline = '<pdf2xml><outline><item page="1">Contents</item><item page="2">Part 1: Algebra</item><outline>' .
+    '<item page="3">Chapter 1: Linear Models</item><outline><item page="6">1.1 Practice</item></outline>' .
+    '<item page="13">Chapter 2: Functions</item></outline><item page="22">Index</item></outline></pdf2xml>';
+verifyStudio(stemStudioPdfOutlineChapters($outline, 24) === [
+    ['title' => 'Chapter 1: Linear Models', 'firstPage' => 3, 'lastPage' => 12],
+    ['title' => 'Chapter 2: Functions', 'firstPage' => 13, 'lastPage' => 21],
+], 'Expected chapter bookmarks to use physical PDF pages and skip parts, sections and the index');
+$numberedOutline = '<pdf2xml><outline><item page="1">Preface</item><item page="2">1 Linear Models</item>' .
+    '<outline><item page="3">1.1 Exercises</item></outline><item page="5">2 Functions</item></outline></pdf2xml>';
+verifyStudio(array_column(stemStudioPdfOutlineChapters($numberedOutline, 7), 'firstPage') === [2, 5],
+    'Expected top-level chapter titles when bookmarks omit the word chapter');
+$headedPdfText = "Contents\nChapter 1 · Linear Models .... 3\nChapter 2 · Functions .... 5\f" .
+    "Chapter 1\nLinear Models\nLesson text\fChapter 1\nRunning heading and exercises\f" .
+    "Chapter 2: Functions\nLesson text\fAppendix A\nReference table\f";
+verifyStudio(stemStudioPdfTextChapters($headedPdfText, 5) === [
+    ['title' => 'Chapter 1 · Linear Models', 'firstPage' => 2, 'lastPage' => 3],
+    ['title' => 'Chapter 2: Functions', 'firstPage' => 4, 'lastPage' => 4],
+], 'Expected text chapter detection to ignore contents entries and repeated headings');
+verifyStudio(stemStudioPdfTextChapters("Practice problems\nFind the next value.\f", 1) === [],
+    'Expected an unstructured PDF to fall back to page ranges');
 $singleSection = stemStudioBookshelfSections($shelf, $slug, '2', '2.2');
 verifyStudio(count($singleSection['sections']) === 1 && $singleSection['sections'][0]['number'] === '2.2',
     'Expected only the selected section to be included in a book reference');

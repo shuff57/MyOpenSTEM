@@ -258,21 +258,36 @@
     }
 
     function lockReferenceControls() {
-        const {referenceBook, reference, firstPage, lastPage} = byId('compose').elements;
+        const {referenceBook, reference, pdfChapter, firstPage, lastPage} = byId('compose').elements;
         referenceBook.disabled = !draftReady || composer.turns.length > 0;
         reference.disabled = referenceBook.disabled || byId('compose-reference-location').hidden;
-        firstPage.disabled = lastPage.disabled = referenceBook.disabled || byId('compose-pdf-location').hidden;
+        pdfChapter.disabled = referenceBook.disabled || byId('compose-pdf-chapters').hidden;
+        firstPage.disabled = lastPage.disabled = referenceBook.disabled || byId('compose-pdf-pages').hidden;
+    }
+
+    function showPdfLocation(book) {
+        const {pdfChapter, firstPage} = byId('compose').elements;
+        const hasChapters = Boolean(book?.chapters?.length);
+        const usePages = Boolean(book) && (!hasChapters || pdfChapter.value === 'pages');
+        byId('compose-pdf-chapters').hidden = !hasChapters;
+        byId('compose-pdf-pages').hidden = !usePages;
+        pdfChapter.required = hasChapters;
+        firstPage.required = usePages;
+        const status = byId('compose-pdf-chapter-status');
+        status.textContent = book?.detectingChapters ? 'Looking for PDF chapters…'
+            : book && !hasChapters && Array.isArray(book.chapters) ? 'No chapters detected. You can enter a page range.' : '';
+        status.hidden = !status.textContent;
+        lockReferenceControls();
     }
 
     function showCourseBookLocations(previous = {}) {
-        const {reference, firstPage, lastPage} = byId('compose').elements;
+        const {reference, pdfChapter, firstPage, lastPage} = byId('compose').elements;
         const book = selectedCourseReference();
         const pdf = book?.pages > 0;
         byId('compose-reference-location').hidden = !book || pdf;
         byId('compose-pdf-location').hidden = !pdf;
         byId('compose-pdf-page-count').textContent = pdf ? book.pages + (Number(book.pages) === 1 ? ' PDF page' : ' PDF pages') : '';
         reference.required = Boolean(book) && !pdf;
-        firstPage.required = pdf;
         firstPage.max = lastPage.max = pdf ? book.pages : '';
         firstPage.value = pdf ? previous.firstPage ?? '' : '';
         lastPage.value = pdf ? previous.lastPage ?? '' : '';
@@ -288,15 +303,46 @@
             }
         }
         reference.value = [...reference.options].some(option => option.value === previous.reference) ? previous.reference : '';
-        lockReferenceControls();
+        const placeholder = pdfChapter.options[0];
+        const pageRange = pdfChapter.querySelector('option[value="pages"]');
+        pdfChapter.replaceChildren(placeholder, pageRange);
+        if (pdf && book.chapters?.length) {
+            for (const chapter of book.chapters) {
+                const option = node('option', chapter.title);
+                option.value = chapter.firstPage;
+                pdfChapter.insertBefore(option, pageRange);
+            }
+        }
+        pdfChapter.value = [...pdfChapter.options].some(option => option.value === previous.pdfChapter) ? previous.pdfChapter : '';
+        showPdfLocation(pdf ? book : null);
+    }
+
+    async function detectSavedPdfChapters() {
+        const book = selectedCourseReference();
+        if (!book || book.url || book.chapters !== null || book.detectingChapters) return;
+        book.detectingChapters = true;
+        showPdfLocation(book);
+        try {
+            book.chapters = (await api('detectCoursePdfChapters', {pdfId: Number(book.id)})).chapters;
+        } catch {
+            book.chapters = [];
+        } finally {
+            book.detectingChapters = false;
+            const current = state.coursePdfs.find(pdf => pdf.id === book.id);
+            if (current) current.chapters = book.chapters;
+            if (current && selectedCourseReference() === current) {
+                const {firstPage, lastPage} = byId('compose').elements;
+                showCourseBookLocations({pdfChapter: firstPage.value ? 'pages' : '', firstPage: firstPage.value, lastPage: lastPage.value});
+            }
+        }
     }
 
     function showCourseBooks() {
         const books = courseReferences();
         byId('compose-reference').hidden = !books.length;
-        const {referenceBook, reference, firstPage, lastPage} = byId('compose').elements;
+        const {referenceBook, reference, pdfChapter, firstPage, lastPage} = byId('compose').elements;
         const selection = referenceBook.value;
-        const location = {reference: reference.value, firstPage: firstPage.value, lastPage: lastPage.value};
+        const location = {reference: reference.value, pdfChapter: pdfChapter.value, firstPage: firstPage.value, lastPage: lastPage.value};
         referenceBook.replaceChildren(referenceBook.options[0]);
         const list = byId('course-books');
         list.hidden = !books.length;
@@ -979,7 +1025,11 @@
         return 'Draft ready to review.';
     }
     byId('compose').elements.target.onchange = renderComposer;
-    byId('compose').elements.referenceBook.onchange = () => showCourseBookLocations();
+    byId('compose').elements.referenceBook.onchange = () => {
+        showCourseBookLocations();
+        detectSavedPdfChapters();
+    };
+    byId('compose').elements.pdfChapter.onchange = () => showPdfLocation(selectedCourseReference());
     byId('compose-reset').onclick = () => {
         composer = {turns: [], targets: [], originals: [], proposal: null};
         byId('compose').reset();
@@ -991,7 +1041,7 @@
     byId('compose').onsubmit = async event => {
         event.preventDefault();
         if (!draftReady || state.busy) return;
-        const {brief, count, target, type, difficulty, figure, reference, firstPage, lastPage} = event.target.elements;
+        const {brief, count, target, type, difficulty, figure, reference, pdfChapter, firstPage, lastPage} = event.target.elements;
         const request = brief.value.trim();
         if (!request) return;
         if (!composer.turns.length && target.value !== '') {
@@ -1014,6 +1064,8 @@
             if (book.url) {
                 const [chapter, section] = reference.value.split('/');
                 bookReference = {url: book.url, chapter, section};
+            } else if (pdfChapter.value && pdfChapter.value !== 'pages') {
+                bookReference = {pdfId: Number(book.id), pdfChapter: Number(pdfChapter.value)};
             } else {
                 const first = Number(firstPage.value);
                 const last = lastPage.value === '' ? first : Number(lastPage.value);

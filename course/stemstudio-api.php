@@ -81,12 +81,17 @@ try {
             $result = ['courseBooks' => stemStudioUpdateCourseBook($DBH, $cid, $url, $action === 'removeCourseBook')];
             break;
         case 'removeCoursePdf':
+        case 'detectCoursePdfChapters':
             $id = $body['pdfId'] ?? null;
             if (!is_int($id) || $id < 1) {
                 throw new InvalidArgumentException(_('Choose a saved PDF.'));
             }
-            stemStudioRemoveCoursePdf($DBH, $cid, $id);
-            $result = ['coursePdfs' => stemStudioCoursePdfs($DBH, $cid)];
+            if ($action === 'detectCoursePdfChapters') {
+                $result = ['chapters' => stemStudioIndexCoursePdf($DBH, $cid, $id)];
+            } else {
+                stemStudioRemoveCoursePdf($DBH, $cid, $id);
+                $result = ['coursePdfs' => stemStudioCoursePdfs($DBH, $cid)];
+            }
             break;
         case 'compose':
             $source = [];
@@ -98,12 +103,23 @@ try {
                 stemStudioUseModelBudget('book-source', 12);
                 if (isset($reference['pdfId'])) {
                     $id = $reference['pdfId'];
-                    $first = $reference['firstPage'] ?? null;
-                    $last = $reference['lastPage'] ?? null;
-                    if (!is_int($id) || $id < 1 || !is_int($first) || !is_int($last)) {
-                        throw new InvalidArgumentException(_('Choose a saved PDF and enter the first and last PDF page numbers.'));
+                    if (!is_int($id) || $id < 1) {
+                        throw new InvalidArgumentException(_('Choose a saved PDF.'));
                     }
-                    $source = stemStudioCoursePdfReference($DBH, $cid, $id, $first, $last);
+                    if (isset($reference['pdfChapter'])) {
+                        $chapterStart = $reference['pdfChapter'];
+                        if (!is_int($chapterStart) || $chapterStart < 1) {
+                            throw new InvalidArgumentException(_('Choose a detected chapter from this PDF.'));
+                        }
+                        $source = stemStudioCoursePdfChapterReference($DBH, $cid, $id, $chapterStart);
+                    } else {
+                        $first = $reference['firstPage'] ?? null;
+                        $last = $reference['lastPage'] ?? null;
+                        if (!is_int($first) || !is_int($last)) {
+                            throw new InvalidArgumentException(_('Enter the first and last PDF page numbers.'));
+                        }
+                        $source = stemStudioCoursePdfReference($DBH, $cid, $id, $first, $last);
+                    }
                 } else {
                     $url = stemStudioText($reference['url'] ?? '', 512, true);
                     $books = array_column(stemStudioCourseBooks($DBH, $cid), null, 'url');
