@@ -79,7 +79,7 @@ body.stem-workspace {
     background: var(--stem-tint);
 }
 
-.stem-workspace .stem-workspace-brand:hover > span {
+.stem-workspace .stem-workspace-brand:hover > span:last-child {
     text-decoration: underline;
 }
 

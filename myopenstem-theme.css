@@ -30,6 +30,22 @@
     --stem-workspace-width: 90rem;
 }
 
+.stem-wordmark {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    max-inline-size: 100%;
+    vertical-align: middle;
+}
+
+.stem-wordmark-attribution {
+    margin-block-start: .125rem;
+    padding-inline-start: .25rem;
+    color: var(--stem-muted);
+    font: 500 .8125rem/1.25 var(--stem-ui-font);
+    letter-spacing: normal;
+}
+
 .stem-course-shell #navlist {
     box-sizing: border-box;
     display: flex;

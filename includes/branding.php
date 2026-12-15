@@ -1,17 +1,24 @@
 <?php
 
-function myOpenStemLogo(string $installname, string $imasroot, int $width, string $theme = ''): ?string
+function myOpenStemLogo(string $installname, string $imasroot, int $width, string $theme = '', bool $withAttribution = true): ?string
 {
     if ($installname !== 'MyOpenSTEM' || in_array($theme, ['highcontrast.css', 'highcontrast_dark.css'], true)) {
         return null;
     }
 
-    return sprintf(
+    $logo = sprintf(
         '<img src="%s" alt="MyOpenSTEM" width="%d" height="%d" style="max-width:100%%;height:auto;vertical-align:middle">',
         Sanitize::encodeStringForDisplay($imasroot . '/img/branding/myopenstem-logo.svg'),
         $width,
         (int) round($width * 128 / 600)
     );
+
+    if (!$withAttribution) {
+        return $logo;
+    }
+
+    return '<span class="stem-wordmark">' . $logo . '<span class="stem-wordmark-attribution">'
+        . Sanitize::encodeStringForDisplay(_('by LeftHandDev')) . '</span></span>';
 }
 
 function siteFaviconLinks(string $installname, string $imasroot, array $settings): string

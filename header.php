@@ -32,7 +32,7 @@ if (empty($_SESSION['tzoffset']) && !empty($CFG['static_server'])) {
 }
 ?>
 <link rel="stylesheet" href="<?php echo $staticroot . "/imascore.css?ver=121126";?>" type="text/css">
-<link rel="stylesheet" href="<?php echo $staticroot . "/myopenstem-theme.css?v=121426d";?>">
+<link rel="stylesheet" href="<?php echo $staticroot . "/myopenstem-theme.css?v=121526a";?>">
 <?php
 $isfw = false;
 if (isset($coursetheme)) {
@@ -255,7 +255,7 @@ $stemAccountPage = in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), [
         'chguserinfo', 'addpasskey', 'unenroll', 'adminmfanotice',
     ], true));
 if ($stemPaperShell) {
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=121615a">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=121615b">';
 }
 if (isset($CFG['GEN']['translatewidgetID'])) {
 	echo '<meta name="google-translate-customization" content="'.$CFG['GEN']['translatewidgetID'].'">';
@@ -383,7 +383,7 @@ require_once "$curdir/filter/filter.php";
 if ($stemHeaderBrand === null && !isset($nologo) && !empty($smallheaderlogo)) {
 	$headerLogo = $smallheaderlogo;
 	if ($smallheaderlogo === $installname) {
-		$headerLogo = myOpenStemLogo($installname, $imasroot, 120, $coursetheme ?? '') ?? $smallheaderlogo;
+		$headerLogo = myOpenStemLogo($installname, $imasroot, 120, $coursetheme ?? '', withAttribution: false) ?? $smallheaderlogo;
 	}
 	echo '<div id="headerlogo" class="hideinmobile" ';
 	if (isset($myrights) && $myrights>10 && !$ispublic && !isset($_SESSION['ltiitemtype'])) {
