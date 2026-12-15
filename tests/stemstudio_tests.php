@@ -14,6 +14,7 @@ require_once 'includes/stemstudio.php';
 require_once 'includes/stemstudioworksheet.php';
 require_once 'includes/stemstudiograding.php';
 require_once 'includes/stemstudiosource.php';
+require_once 'includes/stemstudiopdf.php';
 require_once 'includes/dadquestionimport.php';
 require_once 'includes/vendor/vershion/worksheet-package.php';
 $myrights = 40;
@@ -53,6 +54,13 @@ $secondCatalog = array_replace($catalog, ['url' => 'https://oerbookshelf.app/she
 verifyStudio(stemStudioDecodeCourseBooks(json_encode([$catalog, $secondCatalog], JSON_THROW_ON_ERROR)) === [$catalog, $secondCatalog],
     'Expected both catalogs to load in saved order');
 verifyStudio(stemStudioDecodeCourseBooks(null) === [], 'Expected an empty list for courses without a book');
+if (stemStudioPdfAvailable()) {
+    $samplePdf = __DIR__ . '/../docs/GettingStarted.pdf';
+    verifyStudio(stemStudioPdfPageCount($samplePdf) === 8, 'Expected Poppler to identify the reference PDF page count');
+    $pages = stemStudioPdfSelectedPages($samplePdf, 2, 3);
+    verifyStudio(array_column($pages, 'number') === [2, 3] && str_starts_with($pages[0]['text'], 'The Course Page')
+        && str_starts_with($pages[1]['text'], 'Adding a Block or Folder'), 'Expected only the two selected PDF pages with the original PDF page numbers');
+}
 $singleSection = stemStudioBookshelfSections($shelf, $slug, '2', '2.2');
 verifyStudio(count($singleSection['sections']) === 1 && $singleSection['sections'][0]['number'] === '2.2',
     'Expected only the selected section to be included in a book reference');

@@ -4,6 +4,7 @@ $init_csrfp_scope = 'question';
 require_once '../init.php';
 require_once '../includes/stemstudio.php';
 require_once '../includes/stemstudioauthor.php';
+require_once '../includes/stemstudiopdf.php';
 $aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 $cid = Sanitize::onlyInt($_GET['cid'] ?? 0);
 $find = $DBH->prepare('SELECT name FROM imas_assessments WHERE id=? AND courseid=? AND ver>=2');
@@ -19,16 +20,17 @@ $pagetitle = _('Assessment studio');
 $token = $_SESSION['stem_studio_token'] ??= bin2hex(random_bytes(32));
 $draftReady = stemStudioModelReady('draft');
 $composerOptions = stemStudioComposerOptions();
+$pdfUploadReady = stemStudioPdfAvailable() && ini_get('file_uploads');
 $worksheetSourceReady = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude';
 $rubricDraftLabel = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude'
     ? _('Draft rubrics with Claude') : _('Draft rubrics with AI');
-$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=13">';
+$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=14">';
 if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/katex/katex.min.css">';
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=21"></script>';
+$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=22"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -36,6 +38,7 @@ require_once '../header.php';
     &gt; <?= _('Assessment studio') ?></div>
 <div class="stem-studio" id="stem-studio" data-api="stemstudio-api.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>" data-token="<?= $token ?>" data-root="<?= Sanitize::encodeStringForDisplay($staticroot) ?>"
     data-rubric-draft-label="<?= Sanitize::encodeStringForDisplay($rubricDraftLabel) ?>" data-draft-ready="<?= $draftReady ? '1' : '0' ?>"
+    data-pdf-max-range="<?= STEM_STUDIO_PDF_MAX_RANGE ?>" data-pdf-max-bytes="<?= STEM_STUDIO_PDF_MAX_BYTES ?>"
     data-worksheet-part-label="<?= Sanitize::encodeStringForDisplay(_('Part %d')) ?>">
     <h1><?= Sanitize::encodeStringForDisplay($name) ?></h1>
     <nav aria-label="Assessment studio">
@@ -72,6 +75,18 @@ require_once '../header.php';
                             </select>
                         </label>
                     </div>
+                    <div id="studio-compose-pdf-location" hidden>
+                        <div class="studio-fields">
+                            <label><?= _('First PDF page') ?>
+                                <input type="number" name="firstPage" min="1" disabled>
+                            </label>
+                            <label><?= _('Last PDF page') ?>
+                                <input type="number" name="lastPage" min="1" disabled>
+                            </label>
+                        </div>
+                        <p id="studio-compose-pdf-page-count"></p>
+                        <p><?= sprintf(_('Use the PDF page numbers. Leave the last page blank to use one page. Choose up to %d pages.'), STEM_STUDIO_PDF_MAX_RANGE) ?></p>
+                    </div>
                 </div>
                 <label>Message
                     <textarea name="brief" rows="3" maxlength="4000" placeholder="Make a question about reading a graph." required <?= $draftReady ? '' : 'disabled' ?>></textarea>
@@ -104,18 +119,31 @@ require_once '../header.php';
         <details class="studio-source" id="studio-source-materials">
             <summary><?= _('Course books, chapter, or worksheet') ?></summary>
             <p>Source material goes to the configured model. Review the draft before adding questions.</p>
-            <form id="studio-course-book">
-                <h3><?= _('Course books') ?></h3>
-                <p><?= _('Add public bookSHelf contents links to make those books available in the AI composer for every assessment in this course.') ?></p>
-                <ul id="studio-course-books" hidden></ul>
-                <label><?= _('bookSHelf contents link') ?>
-                    <input type="url" name="bookUrl" required maxlength="512" placeholder="https://oerbookshelf.app/shelf/…/">
-                </label>
-                <div class="studio-actions">
-                    <button type="submit"><?= _('Add course book') ?></button>
-                </div>
-                <p id="studio-course-book-message" role="status" aria-live="polite"></p>
-            </form>
+            <h3><?= _('Course books') ?></h3>
+            <p><?= _('Saved references are available to teachers in the AI composer for every assessment in this course.') ?></p>
+            <ul id="studio-course-books" hidden></ul>
+            <div class="studio-source-options">
+                <form id="studio-course-book">
+                    <label><?= _('bookSHelf contents link') ?>
+                        <input type="url" name="bookUrl" required maxlength="512" placeholder="https://oerbookshelf.app/shelf/…/">
+                    </label>
+                    <div class="studio-actions">
+                        <button type="submit"><?= _('Add course book') ?></button>
+                    </div>
+                </form>
+                <form id="studio-course-pdf" method="post" enctype="multipart/form-data">
+                    <label><?= _('PDF title') ?>
+                        <input type="text" name="pdfTitle" maxlength="160" required <?= $pdfUploadReady ? '' : 'disabled' ?>>
+                    </label>
+                    <label><?= _('PDF with selectable text') ?>
+                        <input type="file" name="bookPdf" accept=".pdf,application/pdf" required <?= $pdfUploadReady ? '' : 'disabled' ?>>
+                    </label>
+                    <p><?= _('Up to 20 MB. Only the selected pages are sent to the drafting model.') ?></p>
+                    <button type="submit" <?= $pdfUploadReady ? '' : 'disabled' ?>><?= _('Upload PDF') ?></button>
+                    <?php if (!$pdfUploadReady) { ?><p><?= _('The site administrator needs to enable PDF uploads.') ?></p><?php } ?>
+                </form>
+            </div>
+            <p id="studio-course-book-message" role="status" aria-live="polite"></p>
             <div class="studio-source-options">
                 <form id="studio-chapter-source">
                     <h3>Draft from a book chapter</h3>

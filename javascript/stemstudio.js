@@ -6,10 +6,12 @@
     const renderWorksheetTex = window.setupKatexTexRenderer?.();
     const blankQuestion = () => ({type: 'number', title: '', prompt: '', points: 1, number: ''});
     const draftReady = root.dataset.draftReady === '1';
+    const maxPdfRange = Number(root.dataset.pdfMaxRange);
+    const maxPdfBytes = Number(root.dataset.pdfMaxBytes);
     const state = {
         draft: {title: '', questions: []}, draftRev: 0, settingsRev: 0, sheetRev: 0,
         sheet: null, shelf: [], history: [], grades: [], gradeRevision: 0, gradingEnabled: false, busy: false,
-        rubricOverrides: {}, rubricEditors: null, requireWrittenRubrics: false, courseBooks: []
+        rubricOverrides: {}, rubricEditors: null, requireWrittenRubrics: false, courseBooks: [], coursePdfs: []
     };
     let gradePoll;
     let gradeRequest = 0;
@@ -78,9 +80,13 @@
         if (window.CSRFP?._getAuthKey) headers['csrfp-token'] = window.CSRFP._getAuthKey();
         const request = {headers};
         if (body) {
-            headers['Content-Type'] = 'application/json';
             request.method = 'POST';
-            request.body = JSON.stringify(body);
+            if (body instanceof FormData) {
+                request.body = body;
+            } else {
+                headers['Content-Type'] = 'application/json';
+                request.body = JSON.stringify(body);
+            }
         }
         const res = await fetch(root.dataset.api + '&action=' + action, request);
         const data = await res.json().catch(() => ({}));
@@ -129,6 +135,7 @@
     function editQuestion(item, parent, index, siblings, part = false) {
         const card = node('fieldset', null, parent);
         node('legend', (part ? 'Part ' : 'Question ') + (index + 1), card);
+        if (!part && item.sourceLabel) node('p', 'Reference · ' + item.sourceLabel, card);
         const controls = node('div', null, card);
         controls.className = 'studio-fields';
         field(controls, 'Type', item.type, type => {
@@ -242,14 +249,35 @@
             state.draft.questions.includes(item) && JSON.stringify(item) === composer.originals[index]);
     }
 
-    function showCourseBookLocations(previous = '') {
-        const {referenceBook, reference} = byId('compose').elements;
-        const book = state.courseBooks.find(item => item.url === referenceBook.value);
-        byId('compose-reference-location').hidden = !book;
-        reference.required = Boolean(book);
-        reference.disabled = !book || !draftReady || composer.turns.length > 0;
+    const referenceKey = book => book.url ?? 'pdf:' + book.id;
+    const courseReferences = () => [...state.courseBooks, ...state.coursePdfs];
+
+    function selectedCourseReference() {
+        const {referenceBook} = byId('compose').elements;
+        return courseReferences().find(book => referenceKey(book) === referenceBook.value);
+    }
+
+    function lockReferenceControls() {
+        const {referenceBook, reference, firstPage, lastPage} = byId('compose').elements;
+        referenceBook.disabled = !draftReady || composer.turns.length > 0;
+        reference.disabled = referenceBook.disabled || byId('compose-reference-location').hidden;
+        firstPage.disabled = lastPage.disabled = referenceBook.disabled || byId('compose-pdf-location').hidden;
+    }
+
+    function showCourseBookLocations(previous = {}) {
+        const {reference, firstPage, lastPage} = byId('compose').elements;
+        const book = selectedCourseReference();
+        const pdf = book?.pages > 0;
+        byId('compose-reference-location').hidden = !book || pdf;
+        byId('compose-pdf-location').hidden = !pdf;
+        byId('compose-pdf-page-count').textContent = pdf ? book.pages + (Number(book.pages) === 1 ? ' PDF page' : ' PDF pages') : '';
+        reference.required = Boolean(book) && !pdf;
+        firstPage.required = pdf;
+        firstPage.max = lastPage.max = pdf ? book.pages : '';
+        firstPage.value = pdf ? previous.firstPage ?? '' : '';
+        lastPage.value = pdf ? previous.lastPage ?? '' : '';
         reference.replaceChildren(reference.options[0]);
-        if (book) {
+        if (book && !pdf) {
             for (const chapter of book.chapters) {
                 const group = node('optgroup', null, reference);
                 group.label = chapter.number + ' · ' + chapter.title;
@@ -259,37 +287,45 @@
                 }
             }
         }
-        reference.value = [...reference.options].some(option => option.value === previous) ? previous : '';
+        reference.value = [...reference.options].some(option => option.value === previous.reference) ? previous.reference : '';
+        lockReferenceControls();
     }
 
-    function showCourseBooks(books) {
-        state.courseBooks = books;
+    function showCourseBooks() {
+        const books = courseReferences();
         byId('compose-reference').hidden = !books.length;
-        const {referenceBook, reference} = byId('compose').elements;
+        const {referenceBook, reference, firstPage, lastPage} = byId('compose').elements;
         const selection = referenceBook.value;
+        const location = {reference: reference.value, firstPage: firstPage.value, lastPage: lastPage.value};
         referenceBook.replaceChildren(referenceBook.options[0]);
         const list = byId('course-books');
         list.hidden = !books.length;
         list.replaceChildren();
         for (const book of books) {
-            node('option', book.title, referenceBook).value = book.url;
+            const label = book.url ? book.title : book.title + ' (PDF)';
+            node('option', label, referenceBook).value = referenceKey(book);
             const item = node('li', null, list);
-            node('span', book.title, item);
+            node('span', book.url ? label : label + ' · ' + book.pages + (Number(book.pages) === 1 ? ' page' : ' pages'), item);
             const remove = button('Remove', item, async () => {
                 await run('Removing course book…', async () => {
-                    showCourseBooks((await api('removeCourseBook', {bookUrl: book.url})).courseBooks);
+                    if (book.url) {
+                        state.courseBooks = (await api('removeCourseBook', {bookUrl: book.url})).courseBooks;
+                    } else {
+                        state.coursePdfs = (await api('removeCoursePdf', {pdfId: Number(book.id)})).coursePdfs;
+                    }
+                    showCourseBooks();
                     return 'Removed ' + book.title + ' from the course.';
                 }, 'course-book-message');
-                (remove.isConnected ? remove : byId('course-book').elements.bookUrl).focus();
+                (remove.isConnected ? remove : book.url ? byId('course-book').elements.bookUrl : byId('course-pdf').elements.pdfTitle).focus();
             });
             remove.setAttribute('aria-label', 'Remove ' + book.title);
         }
-        referenceBook.value = books.some(book => book.url === selection) ? selection : '';
-        showCourseBookLocations(referenceBook.value ? reference.value : '');
+        referenceBook.value = books.some(book => referenceKey(book) === selection) ? selection : '';
+        showCourseBookLocations(referenceBook.value ? location : {});
     }
 
     function renderComposer() {
-        const {target, count, referenceBook, reference} = byId('compose').elements;
+        const {target, count} = byId('compose').elements;
         const continuing = composer.turns.length > 0;
         const previousSelection = target.value;
         target.replaceChildren();
@@ -307,8 +343,7 @@
             if ([...target.options].some(option => option.value === previousSelection)) target.value = previousSelection;
         }
         target.disabled = !draftReady || continuing;
-        referenceBook.disabled = !draftReady || continuing;
-        reference.disabled = !draftReady || continuing || !referenceBook.value;
+        lockReferenceControls();
         const setup = byId('compose-setup');
         setup.hidden = continuing ? Boolean(composer.targets.length || composer.proposal) : target.value !== '';
         count.disabled = !draftReady || setup.hidden;
@@ -376,8 +411,11 @@
         }
         const {draft} = composer.proposal;
         const questions = draft.questions.map((item, index) => {
-            const section = composer.targets[index]?.librarySection;
-            return section ? {...item, librarySection: section} : item;
+            const original = composer.targets[index];
+            const revised = {...item};
+            if (original?.librarySection) revised.librarySection = original.librarySection;
+            if (!revised.sourceLabel && original?.sourceLabel) revised.sourceLabel = original.sourceLabel;
+            return revised;
         });
         if (state.draft.published) {
             state.draft = {title: draft.title, questions};
@@ -953,7 +991,7 @@
     byId('compose').onsubmit = async event => {
         event.preventDefault();
         if (!draftReady || state.busy) return;
-        const {brief, count, target, type, difficulty, figure, referenceBook, reference} = event.target.elements;
+        const {brief, count, target, type, difficulty, figure, reference, firstPage, lastPage} = event.target.elements;
         const request = brief.value.trim();
         if (!request) return;
         if (!composer.turns.length && target.value !== '') {
@@ -970,9 +1008,23 @@
         }
         const context = composer.proposal?.draft || (composer.targets.length ?
             {title: state.draft.title, questions: composer.targets} : null);
-        const [chapter, section] = reference.value.split('/');
-        const bookReference = composer.turns.length ? composer.bookReference
-            : chapter && referenceBook.value ? {url: referenceBook.value, chapter, section} : undefined;
+        let bookReference = composer.bookReference;
+        const book = selectedCourseReference();
+        if (!composer.turns.length && book) {
+            if (book.url) {
+                const [chapter, section] = reference.value.split('/');
+                bookReference = {url: book.url, chapter, section};
+            } else {
+                const first = Number(firstPage.value);
+                const last = lastPage.value === '' ? first : Number(lastPage.value);
+                if (last < first || last - first >= maxPdfRange) {
+                    message('Choose up to ' + maxPdfRange + ' pages, with the last page on or after the first.', true, 'compose-message');
+                    lastPage.focus();
+                    return;
+                }
+                bookReference = {pdfId: Number(book.id), firstPage: first, lastPage: last};
+            }
+        }
         await run('Waiting for an AI reply…', async () => {
             const result = await api('compose', {brief: request, count: Number(count.value), draft: context,
                 setup: context ? undefined : {type: type.value, difficulty: difficulty.value, figure: figure.value},
@@ -991,11 +1043,33 @@
         event.preventDefault();
         const field = event.target.elements.bookUrl;
         await run('Reading the book contents…', async () => {
-            showCourseBooks((await api('saveCourseBook', {bookUrl: field.value.trim()})).courseBooks);
+            state.courseBooks = (await api('saveCourseBook', {bookUrl: field.value.trim()})).courseBooks;
+            showCourseBooks();
             field.value = '';
             return 'Course book saved. Choose a reference book in the AI composer.';
         }, 'course-book-message');
         field.focus();
+    };
+    const coursePdfForm = byId('course-pdf');
+    coursePdfForm.elements.bookPdf.onchange = () => {
+        const file = coursePdfForm.elements.bookPdf.files[0];
+        const title = coursePdfForm.elements.pdfTitle;
+        if (file && !title.value.trim()) title.value = file.name.replace(/\.pdf$/i, '').slice(0, title.maxLength);
+    };
+    coursePdfForm.onsubmit = async event => {
+        event.preventDefault();
+        const file = coursePdfForm.elements.bookPdf.files[0];
+        if (!file?.size || file.size > maxPdfBytes) {
+            message('Choose a PDF of up to 20 MB.', true, 'course-book-message');
+            return;
+        }
+        await run('Uploading course PDF…', async () => {
+            state.coursePdfs = (await api('uploadCoursePdf', new FormData(coursePdfForm))).coursePdfs;
+            showCourseBooks();
+            coursePdfForm.reset();
+            return 'Course PDF saved. Choose it as a reference in the AI composer.';
+        }, 'course-book-message');
+        coursePdfForm.elements.pdfTitle.focus();
     };
     byId('chapter-source').onsubmit = event => {
         event.preventDefault();
@@ -1192,8 +1266,10 @@
         return applied + ' scores applied.' + (skipped.length ? ' ' + skipped.join(' ') : '');
     }, 'grade-message');
     run('Loading assessment studio…', async () => {
-        const {draft, worksheet, settings, courseBooks} = await api('load');
-        showCourseBooks(courseBooks);
+        const {draft, worksheet, settings, courseBooks, coursePdfs} = await api('load');
+        state.courseBooks = courseBooks;
+        state.coursePdfs = coursePdfs;
+        showCourseBooks();
         if (draft.document) state.draft = draft.document;
         state.draftRev = draft.revision;
         state.sheet = worksheet.document;

@@ -6,6 +6,7 @@ require_once '../init.php';
 require_once '../includes/stemstudio.php';
 require_once '../includes/stemstudiolibrary.php';
 require_once '../includes/stemstudiosource.php';
+require_once '../includes/stemstudiopdf.php';
 require_once '../includes/stemstudioworksheet.php';
 require_once '../includes/stemgradequeue.php';
 
@@ -36,7 +37,7 @@ try {
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'load') {
         stemStudioJson(['draft' => stemStudioLoad($DBH, $aid, $userid, 'draft'),
             'worksheet' => stemStudioLoad($DBH, $aid, $userid, 'worksheet'), 'settings' => $settings,
-            'courseBooks' => stemStudioCourseBooks($DBH, $cid)]);
+            'courseBooks' => stemStudioCourseBooks($DBH, $cid), 'coursePdfs' => stemStudioCoursePdfs($DBH, $cid)]);
         exit;
     }
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'gradeQueueStatus') {
@@ -50,6 +51,15 @@ try {
     }
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         stemStudioJson(['error' => _('Unsupported request.')], 405);
+        exit;
+    }
+    if ($action === 'uploadCoursePdf') {
+        if (!is_array($_FILES['bookPdf'] ?? null)) {
+            throw new InvalidArgumentException(_('Choose a PDF of up to 20 MB.'));
+        }
+        $title = stemStudioText($_POST['pdfTitle'] ?? '', 160, true);
+        stemStudioSaveCoursePdf($DBH, $cid, $title, $_FILES['bookPdf']);
+        stemStudioJson(['coursePdfs' => stemStudioCoursePdfs($DBH, $cid)]);
         exit;
     }
     $raw = file_get_contents('php://input', false, null, 0, 2500001);
@@ -70,23 +80,41 @@ try {
             $url = stemStudioText($body['bookUrl'], 512, true);
             $result = ['courseBooks' => stemStudioUpdateCourseBook($DBH, $cid, $url, $action === 'removeCourseBook')];
             break;
+        case 'removeCoursePdf':
+            $id = $body['pdfId'] ?? null;
+            if (!is_int($id) || $id < 1) {
+                throw new InvalidArgumentException(_('Choose a saved PDF.'));
+            }
+            stemStudioRemoveCoursePdf($DBH, $cid, $id);
+            $result = ['coursePdfs' => stemStudioCoursePdfs($DBH, $cid)];
+            break;
         case 'compose':
             $source = [];
             if (isset($body['bookReference'])) {
                 $reference = $body['bookReference'];
-                $url = stemStudioText($reference['url'] ?? '', 512, true);
-                $books = array_column(stemStudioCourseBooks($DBH, $cid), null, 'url');
-                if (!isset($books[$url])) {
-                    throw new StemStudioConflict(_('This book is no longer saved for the course. Reload Assessment studio and select a book.'));
-                }
                 if (!stemStudioModelReady('draft')) {
                     throw new InvalidArgumentException(_('The site administrator has not configured a drafting model.'));
                 }
-                $chapter = stemStudioText($reference['chapter'] ?? '', 10, true);
-                $section = isset($reference['section']) ? stemStudioText($reference['section'], 20, true) : null;
                 stemStudioUseModelBudget('book-source', 12);
-                $source = stemStudioBookshelfChapter($books[$url]['url'], $chapter, $section);
-                $source['mode'] = 'book-reference';
+                if (isset($reference['pdfId'])) {
+                    $id = $reference['pdfId'];
+                    $first = $reference['firstPage'] ?? null;
+                    $last = $reference['lastPage'] ?? null;
+                    if (!is_int($id) || $id < 1 || !is_int($first) || !is_int($last)) {
+                        throw new InvalidArgumentException(_('Choose a saved PDF and enter the first and last PDF page numbers.'));
+                    }
+                    $source = stemStudioCoursePdfReference($DBH, $cid, $id, $first, $last);
+                } else {
+                    $url = stemStudioText($reference['url'] ?? '', 512, true);
+                    $books = array_column(stemStudioCourseBooks($DBH, $cid), null, 'url');
+                    if (!isset($books[$url])) {
+                        throw new StemStudioConflict(_('This book is no longer saved for the course. Reload Assessment studio and select a book.'));
+                    }
+                    $chapter = stemStudioText($reference['chapter'] ?? '', 10, true);
+                    $section = isset($reference['section']) ? stemStudioText($reference['section'], 20, true) : null;
+                    $source = stemStudioBookshelfChapter($books[$url]['url'], $chapter, $section);
+                    $source['mode'] = 'book-reference';
+                }
             }
             $result = stemStudioComposeDraft($DBH, $body, $canGradeAxes, $source);
             break;
@@ -154,7 +182,7 @@ try {
                 $revised = stemStudioGenerateDraft(_('Repair the indicated draft questions.'), count($draft['questions']), $modelDraft, $issues);
                 foreach ($issues as $issue) {
                     $index = $issue['index'];
-                    $draft['questions'][$index] = array_intersect_key($draft['questions'][$index], ['librarySection' => true])
+                    $draft['questions'][$index] = array_intersect_key($draft['questions'][$index], ['librarySection' => true, 'sourceLabel' => true])
                         + stemStudioPreserveDraftRubrics($modelDraft['questions'][$index], $revised['questions'][$index]);
                 }
                 $result = ['draft' => $draft, 'checks' => stemStudioCheckDraft($DBH, $draft, $canGradeAxes, $requireRubrics)];
