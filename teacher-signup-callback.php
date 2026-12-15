@@ -11,7 +11,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 $key = teacherSignupKey($CFG);
-if ($key === null || !hash_equals('Bearer ' . $key, $_SERVER['HTTP_AUTHORIZATION'] ?? '')) {
+$headers = array_change_key_case(getallheaders(), CASE_LOWER);
+if ($key === null || !hash_equals('Bearer ' . $key, $headers['authorization'] ?? '')) {
     http_response_code(403);
     exit;
 }
