@@ -28,7 +28,7 @@ if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=19"></script>';
+$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=20"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -59,6 +59,13 @@ require_once '../header.php';
                         <input type="number" name="count" value="3" min="1" max="10" required <?= $draftReady ? '' : 'disabled' ?>>
                     </label>
                 </div>
+                <div id="studio-compose-reference" hidden>
+                    <label><?= _('Reference from course book') ?> <span id="studio-compose-book-title"></span>
+                        <select name="reference" <?= $draftReady ? '' : 'disabled' ?>>
+                            <option value=""><?= _('No book reference') ?></option>
+                        </select>
+                    </label>
+                </div>
                 <label>Message
                     <textarea name="brief" rows="3" maxlength="4000" placeholder="Make a question about reading a graph." required <?= $draftReady ? '' : 'disabled' ?>></textarea>
                 </label>
@@ -87,9 +94,21 @@ require_once '../header.php';
             <p id="studio-compose-message" role="status" aria-live="polite"></p>
             <section id="studio-compose-proposal" aria-label="Proposed changes" hidden></section>
         </div>
-        <details class="studio-source">
-            <summary>Start with a chapter or worksheet</summary>
+        <details class="studio-source" id="studio-source-materials">
+            <summary><?= _('Course book, chapter, or worksheet') ?></summary>
             <p>Source material goes to the configured model. Review the draft before adding questions.</p>
+            <form id="studio-course-book">
+                <h3><?= _('Course book') ?></h3>
+                <p><?= _('Save a public bookSHelf contents link once. Teachers in this course can choose its chapters or sections in the AI composer for any assessment.') ?></p>
+                <label><?= _('bookSHelf contents link') ?>
+                    <input type="url" name="url" required maxlength="512" placeholder="https://oerbookshelf.app/shelf/…/">
+                </label>
+                <div class="studio-actions">
+                    <button type="submit"><?= _('Save course book') ?></button>
+                    <button type="button" id="studio-remove-course-book" hidden><?= _('Remove course book') ?></button>
+                </div>
+                <p id="studio-course-book-message" role="status" aria-live="polite"></p>
+            </form>
             <div class="studio-source-options">
                 <form id="studio-chapter-source">
                     <h3>Draft from a book chapter</h3>

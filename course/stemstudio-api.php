@@ -35,7 +35,8 @@ try {
     $settings = stemStudioSettings($DBH, $aid);
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'load') {
         stemStudioJson(['draft' => stemStudioLoad($DBH, $aid, $userid, 'draft'),
-            'worksheet' => stemStudioLoad($DBH, $aid, $userid, 'worksheet'), 'settings' => $settings]);
+            'worksheet' => stemStudioLoad($DBH, $aid, $userid, 'worksheet'), 'settings' => $settings,
+            'courseBook' => stemStudioCourseBook($DBH, $cid)]);
         exit;
     }
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'gradeQueueStatus') {
@@ -61,8 +62,30 @@ try {
         throw new InvalidArgumentException(_('Invalid revision.'));
     }
     switch ($action) {
+        case 'saveCourseBook':
+            $result = ['courseBook' => stemStudioSaveCourseBook($DBH, $cid, stemStudioText($body['url'] ?? null, 512, true))];
+            break;
+        case 'removeCourseBook':
+            $result = ['courseBook' => stemStudioSaveCourseBook($DBH, $cid, '')];
+            break;
         case 'compose':
-            $result = stemStudioComposeDraft($DBH, $body, $canGradeAxes);
+            $source = [];
+            if (isset($body['bookReference'])) {
+                $reference = $body['bookReference'];
+                $book = stemStudioCourseBook($DBH, $cid);
+                if (!$book || ($reference['url'] ?? null) !== $book['url']) {
+                    throw new StemStudioConflict(_('The course book changed. Reload Assessment studio and select a section.'));
+                }
+                if (!stemStudioModelReady('draft')) {
+                    throw new InvalidArgumentException(_('The site administrator has not configured a drafting model.'));
+                }
+                $chapter = stemStudioText($reference['chapter'] ?? '', 10, true);
+                $section = isset($reference['section']) ? stemStudioText($reference['section'], 20, true) : null;
+                stemStudioUseModelBudget('book-source', 12);
+                $source = stemStudioBookshelfChapter($book['url'], $chapter, $section);
+                $source['mode'] = 'book-reference';
+            }
+            $result = stemStudioComposeDraft($DBH, $body, $canGradeAxes, $source);
             break;
         case 'generate':
         case 'generateFromChapter':

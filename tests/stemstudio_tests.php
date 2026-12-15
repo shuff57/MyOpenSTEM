@@ -33,13 +33,29 @@ function verifyStudio(bool $condition, string $label): void {
 
 $shelf = "<script>\nconst UNITS = " . json_encode([['2', 'Linear functions', [
     ['num' => '2.1', 'title' => 'Growth', 'read' => '../../integrated-math-1/chapter-2-linear-functions/2.1_growth.html'],
-    ['num' => '2.2', 'title' => 'Slope', 'read' => null],
+    ['num' => '2.2', 'title' => 'Slope', 'read' => '../../integrated-math-1/chapter-2-linear-functions/2.2_slope.html'],
+    ['num' => '2.3', 'title' => 'Review', 'read' => null],
 ]]], JSON_THROW_ON_ERROR) . ";\n</script>";
 $slug = stemStudioBookSlug('https://oerbookshelf.app/shelf/integrated-math-1/');
 $chapter = stemStudioBookshelfSections($shelf, $slug, '2');
 verifyStudio($chapter['title'] === 'Linear functions' && $chapter['sections'] === [[
     'path' => '/integrated-math-1/chapter-2-linear-functions/2.1_growth', 'title' => 'Growth', 'number' => '2.1',
+], [
+    'path' => '/integrated-math-1/chapter-2-linear-functions/2.2_slope', 'title' => 'Slope', 'number' => '2.2',
 ]], 'Expected the public chapter section and its canonical path');
+$catalog = stemStudioBookshelfCatalog('<title>Integrated Math 1</title>' . $shelf, $slug);
+verifyStudio($catalog['url'] === 'https://oerbookshelf.app/shelf/integrated-math-1/' && $catalog['title'] === 'Integrated Math 1'
+    && $catalog['chapters'][0]['sections'] === [['number' => '2.1', 'title' => 'Growth'], ['number' => '2.2', 'title' => 'Slope']],
+    'Expected a saved catalog with readable section labels and no section URLs');
+$singleSection = stemStudioBookshelfSections($shelf, $slug, '2', '2.2');
+verifyStudio(count($singleSection['sections']) === 1 && $singleSection['sections'][0]['number'] === '2.2',
+    'Expected only the selected section to be included in a book reference');
+try {
+    stemStudioBookshelfSections($shelf, $slug, '2', '4.1');
+    verifyStudio(false, 'A section outside the selected chapter was accepted');
+} catch (InvalidArgumentException $expected) {
+    verifyStudio(true, 'Expected the reference section to belong to the selected chapter');
+}
 $chapterText = stemStudioBookshelfSectionText('<main id="main-content"><h2>Growth</h2><script>hidden()</script><p>Rate of change</p></main>');
 verifyStudio(str_contains($chapterText, 'Rate of change') && !str_contains($chapterText, 'hidden()'), 'Expected only chapter content');
 try {

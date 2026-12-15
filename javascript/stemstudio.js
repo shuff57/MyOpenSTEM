@@ -9,7 +9,7 @@
     const state = {
         draft: {title: '', questions: []}, draftRev: 0, settingsRev: 0, sheetRev: 0,
         sheet: null, shelf: [], history: [], grades: [], gradeRevision: 0, gradingEnabled: false, busy: false,
-        rubricOverrides: {}, rubricEditors: null, requireWrittenRubrics: false
+        rubricOverrides: {}, rubricEditors: null, requireWrittenRubrics: false, courseBook: null
     };
     let gradePoll;
     let gradeRequest = 0;
@@ -242,8 +242,31 @@
             state.draft.questions.includes(item) && JSON.stringify(item) === composer.originals[index]);
     }
 
+    function showCourseBook(book) {
+        const select = byId('compose').elements.reference;
+        const previous = book && state.courseBook?.url === book.url ? select.value : '';
+        const label = byId('compose-book-title');
+        label.textContent = book ? ' · ' + book.title : '';
+        state.courseBook = book;
+        byId('compose-reference').hidden = !book;
+        byId('remove-course-book').hidden = !book;
+        byId('course-book').elements.url.value = book?.url ?? '';
+        select.replaceChildren(select.options[0]);
+        if (book) {
+            for (const chapter of book.chapters) {
+                const group = node('optgroup', null, select);
+                group.label = chapter.number + ' · ' + chapter.title;
+                if (chapter.wholeChapter) node('option', 'Whole chapter ' + chapter.number, group).value = chapter.number;
+                for (const section of chapter.sections) {
+                    node('option', section.number + ' · ' + section.title, group).value = chapter.number + '/' + section.number;
+                }
+            }
+        }
+        if ([...select.options].some(option => option.value === previous)) select.value = previous;
+    }
+
     function renderComposer() {
-        const {target, count} = byId('compose').elements;
+        const {target, count, reference} = byId('compose').elements;
         const continuing = composer.turns.length > 0;
         const previousSelection = target.value;
         target.replaceChildren();
@@ -261,6 +284,7 @@
             if ([...target.options].some(option => option.value === previousSelection)) target.value = previousSelection;
         }
         target.disabled = !draftReady || continuing;
+        reference.disabled = !draftReady || continuing;
         const setup = byId('compose-setup');
         setup.hidden = continuing ? Boolean(composer.targets.length || composer.proposal) : target.value !== '';
         count.disabled = !draftReady || setup.hidden;
@@ -288,8 +312,9 @@
         preview.replaceChildren();
         preview.hidden = !composer.proposal;
         if (!composer.proposal) return;
-        const {draft, checks} = composer.proposal;
+        const {draft, checks, sourceLabel} = composer.proposal;
         node('h3', 'Proposed questions', preview);
+        if (sourceLabel) node('p', 'Reference · ' + sourceLabel, preview);
         draft.questions.forEach((item, index) => {
             const card = node('article', null, preview);
             node('h4', item.title || 'Question ' + (index + 1), card);
@@ -902,7 +927,7 @@
     byId('compose').onsubmit = async event => {
         event.preventDefault();
         if (!draftReady || state.busy) return;
-        const {brief, count, target, type, difficulty, figure} = event.target.elements;
+        const {brief, count, target, type, difficulty, figure, reference} = event.target.elements;
         const request = brief.value.trim();
         if (!request) return;
         if (!composer.turns.length && target.value !== '') {
@@ -919,10 +944,14 @@
         }
         const context = composer.proposal?.draft || (composer.targets.length ?
             {title: state.draft.title, questions: composer.targets} : null);
+        const [chapter, section] = reference.value.split('/');
+        const bookReference = composer.turns.length ? composer.bookReference
+            : chapter && state.courseBook ? {url: state.courseBook.url, chapter, section} : undefined;
         await run('Waiting for an AI reply…', async () => {
             const result = await api('compose', {brief: request, count: Number(count.value), draft: context,
                 setup: context ? undefined : {type: type.value, difficulty: difficulty.value, figure: figure.value},
-                history: composer.turns.slice(-4)});
+                history: composer.turns.slice(-4), bookReference});
+            composer.bookReference = bookReference;
             composer.turns.push({request, reply: result.reply});
             if (composer.turns.length > 12) composer.turns.shift();
             if (result.draft) composer.proposal = result;
@@ -932,6 +961,18 @@
         }, 'compose-message');
         brief.focus();
     };
+    byId('course-book').onsubmit = event => {
+        event.preventDefault();
+        const url = event.target.elements.url.value.trim();
+        run('Reading the book contents…', async () => {
+            showCourseBook((await api('saveCourseBook', {url})).courseBook);
+            return 'Course book saved. Choose a chapter or section in the AI composer.';
+        }, 'course-book-message');
+    };
+    byId('remove-course-book').onclick = () => run('Removing the course book…', async () => {
+        showCourseBook((await api('removeCourseBook', {})).courseBook);
+        return 'Course book removed.';
+    }, 'course-book-message');
     byId('chapter-source').onsubmit = event => {
         event.preventDefault();
         const form = new FormData(event.target);
@@ -1127,7 +1168,8 @@
         return applied + ' scores applied.' + (skipped.length ? ' ' + skipped.join(' ') : '');
     }, 'grade-message');
     run('Loading assessment studio…', async () => {
-        const {draft, worksheet, settings} = await api('load');
+        const {draft, worksheet, settings, courseBook} = await api('load');
+        showCourseBook(courseBook);
         if (draft.document) state.draft = draft.document;
         state.draftRev = draft.revision;
         state.sheet = worksheet.document;

@@ -31,7 +31,7 @@ function stemStudioBookshelfPage(string $path): string {
     return $body;
 }
 
-function stemStudioBookshelfSections(string $html, string $slug, string $chapter): array {
+function stemStudioBookshelfUnits(string $html): array {
     if (!preg_match('/^const UNITS = (\[.*\]);\h*$/m', $html, $match)) {
         throw new InvalidArgumentException(_('This contents page has no supported bookSHelf chapter list.'));
     }
@@ -39,25 +39,41 @@ function stemStudioBookshelfSections(string $html, string $slug, string $chapter
     if (!is_array($units)) {
         throw new InvalidArgumentException(_('This contents page has no supported bookSHelf chapter list.'));
     }
-    foreach ($units as $unit) {
+    return $units;
+}
+
+function stemStudioBookshelfUnit(array $unit, string $slug): array {
+    $sections = [];
+    foreach ($unit[2] ?? [] as $section) {
+        $read = $section['read'] ?? '';
+        if (!is_string($read) || !preg_match('~\A\.\./\.\./(' . preg_quote($slug, '~') .
+                '/chapter-[a-z0-9-]+/[0-9]+\.[0-9]+_[a-z0-9_-]+\.html)\z~', $read, $path)) {
+            continue;
+        }
+        // The contents catalog lists .html files; the public site serves the extensionless path.
+        $sections[] = ['path' => '/' . substr($path[1], 0, -5), 'title' => stemStudioText($section['title'] ?? '', 160, true),
+            'number' => stemStudioText($section['num'] ?? '', 20, true)];
+    }
+    return ['title' => stemStudioText($unit[1] ?? '', 160, true), 'sections' => $sections];
+}
+
+function stemStudioBookshelfSections(string $html, string $slug, string $chapter, ?string $sectionNumber = null): array {
+    foreach (stemStudioBookshelfUnits($html) as $unit) {
         if (($unit[0] ?? null) !== $chapter || !is_array($unit[2] ?? null)) {
             continue;
         }
-        $sections = [];
-        foreach ($unit[2] as $section) {
-            $read = $section['read'] ?? '';
-            if (!is_string($read) || !preg_match('~\A\.\./\.\./(' . preg_quote($slug, '~') .
-                    '/chapter-[a-z0-9-]+/[0-9]+\.[0-9]+_[a-z0-9_-]+\.html)\z~', $read, $path)) {
-                continue;
+        $result = stemStudioBookshelfUnit($unit, $slug);
+        $sections = $result['sections'];
+        if ($sectionNumber !== null) {
+            $sections = array_values(array_filter($sections, fn($section) => $section['number'] === $sectionNumber));
+            if (count($sections) !== 1) {
+                throw new InvalidArgumentException(_('That section was not found in the selected chapter.'));
             }
-            // The contents catalog lists .html files; the public site serves the extensionless path.
-            $sections[] = ['path' => '/' . substr($path[1], 0, -5), 'title' => stemStudioText($section['title'] ?? '', 160, true),
-                'number' => stemStudioText($section['num'] ?? '', 20, true)];
         }
         if (!$sections || count($sections) > 12) {
             throw new InvalidArgumentException(_('Choose a chapter with one to twelve readable sections.'));
         }
-        return ['title' => stemStudioText($unit[1] ?? '', 160, true), 'sections' => $sections];
+        return ['title' => $result['title'], 'sections' => $sections];
     }
     throw new InvalidArgumentException(_('That chapter number was not found in the book.'));
 }
@@ -81,15 +97,55 @@ function stemStudioBookshelfSectionText(string $html): string {
     return mb_substr(implode("\n", $headings), 0, 1500) . "\n" . mb_substr(trim($text ?? ''), 0, 5200);
 }
 
-function stemStudioBookshelfChapter(string $url, string $chapter): array {
+function stemStudioBookshelfTitle(string $html, string $slug): string {
+    preg_match('~<title>([^<]+)</title>~i', $html, $title);
+    return stemStudioText(html_entity_decode($title[1] ?? $slug, ENT_QUOTES, 'UTF-8'), 160, true);
+}
+
+function stemStudioBookshelfCatalog(string $html, string $slug): array {
+    $chapters = [];
+    foreach (stemStudioBookshelfUnits($html) as $unit) {
+        if (!is_string($unit[0] ?? null) || !preg_match('/\A(?:0|[1-9][0-9]{0,2})\z/', $unit[0]) || !is_array($unit[2] ?? null)) {
+            continue;
+        }
+        $chapter = stemStudioBookshelfUnit($unit, $slug);
+        if ($chapter['sections']) {
+            $chapters[] = ['number' => $unit[0], 'title' => $chapter['title'], 'wholeChapter' => count($chapter['sections']) <= 12,
+                'sections' => array_map(fn($section) => ['number' => $section['number'], 'title' => $section['title']], $chapter['sections'])];
+        }
+    }
+    if (!$chapters) {
+        throw new InvalidArgumentException(_('This book has no readable sections.'));
+    }
+    return ['url' => 'https://oerbookshelf.app/shelf/' . $slug . '/', 'title' => stemStudioBookshelfTitle($html, $slug), 'chapters' => $chapters];
+}
+
+function stemStudioCourseBook(PDO $db, int $cid): ?array {
+    $stmt = $db->prepare('SELECT stem_book_reference FROM imas_courses WHERE id=?');
+    $stmt->execute([$cid]);
+    $document = $stmt->fetchColumn();
+    return $document ? json_decode($document, true, 32, JSON_THROW_ON_ERROR) : null;
+}
+
+function stemStudioSaveCourseBook(PDO $db, int $cid, string $url): ?array {
+    $book = null;
+    if ($url !== '') {
+        $slug = stemStudioBookSlug($url);
+        $book = stemStudioBookshelfCatalog(stemStudioBookshelfPage('/shelf/' . $slug . '/'), $slug);
+    }
+    $stmt = $db->prepare('UPDATE imas_courses SET stem_book_reference=? WHERE id=?');
+    $stmt->execute([$book === null ? null : json_encode($book, JSON_THROW_ON_ERROR), $cid]);
+    return $book;
+}
+
+function stemStudioBookshelfChapter(string $url, string $chapter, ?string $sectionNumber = null): array {
     $slug = stemStudioBookSlug($url);
     if (!preg_match('/\A(?:0|[1-9][0-9]{0,2})\z/', $chapter)) {
         throw new InvalidArgumentException(_('Enter a chapter number.'));
     }
     $html = stemStudioBookshelfPage('/shelf/' . $slug . '/');
-    $unit = stemStudioBookshelfSections($html, $slug, $chapter);
-    preg_match('~<title>([^<]+)</title>~i', $html, $title);
-    $book = stemStudioText(html_entity_decode($title[1] ?? $slug, ENT_QUOTES, 'UTF-8'), 160, true);
+    $unit = stemStudioBookshelfSections($html, $slug, $chapter, $sectionNumber);
+    $book = stemStudioBookshelfTitle($html, $slug);
     foreach ($unit['sections'] as &$section) {
         $section['text'] = stemStudioBookshelfSectionText(stemStudioBookshelfPage($section['path']));
     }
