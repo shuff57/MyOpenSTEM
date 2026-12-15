@@ -89,3 +89,34 @@ span.leftbtns img {
 .newglow.curactive {
 	box-shadow: 0 0 6px 0px #F00;
 }
+.forum-page-nav,
+.forum-search,
+.forum-search fieldset {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: .4rem .75rem;
+}
+
+.forum-page-nav a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+}
+
+.forum-search {
+	margin-block: .75rem;
+}
+
+.forum-search fieldset {
+	min-width: 0;
+	margin: 0;
+}
+
+.forum-search input[type="search"] {
+	max-width: 100%;
+}
+
+.forum-search .primary {
+	margin: 0;
+}

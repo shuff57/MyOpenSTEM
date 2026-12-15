@@ -508,17 +508,13 @@ if (isset($studentid) || $stu!=0) { //show student view
 	if ($isdiag) {
 		echo "<a href=\"gb-testing.php?cid=$cid\">", _('View diagnostic gradebook'), "</a>";
 	}
-    if ($isteacher && strlen(getenv('IMATHAS_BOOKSHELF_FEEDBACK_SECRET') ?: '') >= 32) {
-        echo '<p><a href="https://oerbookshelf.app/class-learning-profiles?course=', (int)$cid, '">',
-            _('Student learning profiles'), '</a></p>';
-    }
 	echo '<div class="cpmid gradebook-toolbar">';
 	$i = 0;
 
 	$togglehtml = '<span class="dropdown">';
-	$togglehtml .= ' <a tabindex=0 class="dropdown-toggle arrow-down" id="dropdownMenu'.$i.'" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
-	$togglehtml .= _('Toggles').'</a>';
-	$togglehtml .= '<div class="dropdown-menu gbtoggle" aria-labelledby="dropdownMenu'.$i.'">';
+	$togglehtml .= ' <button type="button" class="dropdown-toggle arrow-down" id="dropdownMenu'.$i.'" data-toggle="dropdown" aria-controls="gb-display-options" aria-expanded="false">';
+	$togglehtml .= _('Display options').'</button>';
+	$togglehtml .= '<div class="dropdown-menu gbtoggle" id="gb-display-options" aria-labelledby="dropdownMenu'.$i.'">';
 	
 	$togglehtml .= '<div role=radiogroup aria-labelledby=toghdrlbl>';
 	$togglehtml .= '<div id=toghdrlbl class="dropdown-header">'._('Headers').'</div><div class="dropdown-group">';
@@ -604,6 +600,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 
 	if ($isteacher) {
         echo '<div class="stem-gradebook-actions" role="group" aria-label="'._('Gradebook actions').'">';
+        echo '<a class="abutton primary" href="report-ungraded.php?cid='.$cid.'">'._('Find work to grade').'</a>';
 		echo '<span class="dropdown">';
 		echo ' <button type="button" class="dropdown-toggle arrow-down" id="dropdownMenu'.$i.'" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
 		echo _('Offline grades').'</button>';
@@ -615,13 +612,17 @@ if (isset($studentid) || $stu!=0) { //show student view
 
 		echo '<a href="gb-export.php?cid='.$cid.'&export=true">'._('Export grades').'</a>';
 		echo "<a href=\"gbsettings.php?cid=$cid\">", _('Gradebook settings'), "</a>";
-		echo "<a href=\"gbcomments.php?cid=$cid&stu=0\">", _('Comments'), "</a>";
+		echo "<a href=\"gbcomments.php?cid=$cid&stu=0\">", _('Gradebook comments'), "</a>";
+        if (strlen(getenv('IMATHAS_BOOKSHELF_FEEDBACK_SECRET') ?: '') >= 32) {
+            echo '<a href="https://oerbookshelf.app/class-learning-profiles?course=', (int)$cid, '">',
+                _('Student learning profiles'), '</a>';
+        }
         echo $togglehtml;
         echo '</div>';
     }
     echo '<div class="stem-gradebook-filters" role="group" aria-label="'._('Gradebook filters').'">';
     if ($isteacher) {
-		echo '<label>', _('Color:'), ' <select id="colorsel" onchange="updateColors(this)">';
+		echo '<label>', _('Score colors'), ' <select id="colorsel" onchange="updateColors(this)">';
 		echo '<option value="0">', _('None'), '</option>';
 		for ($j=50;$j<90;$j+=($j<70?10:5)) {
 			for ($k=$j+($j<70?10:5);$k<100;$k+=($k<70?10:5)) {
@@ -642,7 +643,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 
 	}
 	echo '<span class="sr-only">Note changing these filters will reload the page</span>';
-	echo '<label>', _('Category:'), ' <select id="filtersel" onchange="chgfilter()">';
+	echo '<label>', _('Category'), ' <select id="filtersel" onchange="chgfilter()">';
 	echo '<option value="-1" ';
 	if ($catfilter==-1) {echo "selected=1";}
 	echo '>', _('All'), '</option>';
@@ -660,12 +661,12 @@ if (isset($studentid) || $stu!=0) { //show student view
 	if ($catfilter==-2) {echo "selected=1";}
 	echo '>', ('Category Totals'), '</option>';
 	echo '</select></label>';
-	echo '<label>', _('Not Counted:'), " <select id=\"hidenc\" onchange=\"chggbfilters()\">";
+	echo '<label>', _('Items outside totals'), " <select id=\"hidenc\" onchange=\"chggbfilters()\">";
 	echo "<option value=0 "; writeHtmlSelected($hidenc,0); echo ">", _('Show all'), "</option>";
-	echo "<option value=1 "; writeHtmlSelected($hidenc,1); echo ">", _('Show stu view'), "</option>";
+	echo "<option value=1 "; writeHtmlSelected($hidenc,1); echo ">", _('Show student-visible items'), "</option>";
 	echo "<option value=2 "; writeHtmlSelected($hidenc,2); echo ">", _('Hide all'), "</option>";
 	echo "</select></label>";
-	echo '<label>', _('Show:'), " <select id=\"availshow\" onchange=\"chggbfilters()\">";
+	echo '<label>', _('Assessment availability'), " <select id=\"availshow\" onchange=\"chggbfilters()\">";
 	echo "<option value=0 "; writeHtmlSelected($availshow,0); echo ">", _('Past due'), "</option>";
 	echo "<option value=3 "; writeHtmlSelected($availshow,3); echo ">", _('Past &amp; Attempted'), "</option>";
 	echo "<option value=4 "; writeHtmlSelected($availshow,4); echo ">", _('Available Only'), "</option>";
@@ -697,10 +698,10 @@ if (isset($studentid) || $stu!=0) { //show student view
 
 	if ($isteacher) {
 		echo '<div class="cpmid gradebook-toolbar">';
-		echo _('Check:'), ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">', _('All'), '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',false)">', _('None'), '</button> ';
+		echo '<span>', _('Select students'), '</span> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">', _('Select all'), '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',false)">', _('Clear selection'), '</button> ';
 		echo '<span class="dropdown">';
-		echo ' <a tabindex=0 class="dropdown-toggle arrow-down" id="dropdownMenuWithsel" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
-		echo _('With Selected').'</a>';
+		echo ' <button type="button" class="dropdown-toggle arrow-down" id="dropdownMenuWithsel" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
+		echo _('Selected student actions').'</button>';
 		echo '<ul class="dropdown-menu" role="menu" aria-labelledby="dropdownMenuWithsel">';
 		echo ' <li><a href="#" onclick="postGBform(\'Message\');return false;" title="',_("Send a message to the selected students"),'">', _('Message'), "</a></li>";
 		if (!isset($CFG['GEN']['noEmailButton'])) {
@@ -1904,19 +1905,23 @@ function gbinstrdisp() {
 			}
 			//links
 			if ($gbt[0][1][$i][6]==0 ) { //online
+                $assessmentLabel = Sanitize::encodeStringForDisplay(sprintf(
+                    _('Assessment grades for %s'), $gbt[0][1][$i][0]
+                ));
+                $assessmentGrades = '<br/><a class="small stem-assessment-grades" aria-label="'.$assessmentLabel.'" href="isolateassessgrade.php?cid='.$cid.'&amp;aid='.$gbt[0][1][$i][7].'">'._('Assessment grades').'</a>';
 				if ($isteacher) {
 					if (!empty($gbt[0][1][$i][15]) && $gbt[0][1][$i][15]>1) {
 						$addassess = 'addassessment2.php';
 					} else {
 						$addassess = 'addassessment.php';
 					}
-					$d2 .= "<br/><a class=small href=\"$addassess?id={$gbt[0][1][$i][7]}&amp;cid=$cid&amp;from=gb\">". _('[Settings]'). "</a>";
-					$d2 .= "<br/><a class=small href=\"isolateassessgrade.php?cid=$cid&amp;aid={$gbt[0][1][$i][7]}\">". _('[Isolate]'). "</a>";
+					$d2 .= $assessmentGrades;
+					$d2 .= "<br/><a class=small href=\"$addassess?id={$gbt[0][1][$i][7]}&amp;cid=$cid&amp;from=gb\">". _('Assessment settings'). "</a>";
 					if ($gbt[0][1][$i][10]==true) {
-						$d2 .= "<br/><a class=small href=\"isolateassessbygroup.php?cid=$cid&amp;aid={$gbt[0][1][$i][7]}\">". _('[By Group]'). "</a>";
+						$d2 .= "<br/><a class=small href=\"isolateassessbygroup.php?cid=$cid&amp;aid={$gbt[0][1][$i][7]}\">". _('Group grades'). "</a>";
 					}
 				} else {
-					$d2 .= "<br/><a class=small href=\"isolateassessgrade.php?cid=$cid&amp;aid={$gbt[0][1][$i][7]}\">". _('[Isolate]'). "</a>";
+					$d2 .= $assessmentGrades;
 				}
 			} else if ($gbt[0][1][$i][6]==1  && ($isteacher || ($istutor && $gbt[0][1][$i][8]==1))) { //offline
 				if ($isteacher) {

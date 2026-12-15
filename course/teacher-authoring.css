@@ -446,9 +446,9 @@ body.teacher-authoring-body {
 }
 .teacher-authoring .quick-start-grid {
     display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(230px, 2fr);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: 16px;
-    align-items: stretch;
+    align-items: start;
     margin-bottom: 16px;
 }
 .teacher-authoring .quick-science-panel,
@@ -465,9 +465,6 @@ body.teacher-authoring-body {
 .teacher-authoring .quick-science-panel > label:first-child {
     padding: 0;
     font-weight: 700;
-}
-.teacher-authoring .quick-science-panel {
-    border-left: 4px solid var(--ta-accent);
 }
 .teacher-authoring .quick-science-controls {
     display: flex;
@@ -808,12 +805,6 @@ body.teacher-authoring-body {
     border: 1px dashed var(--ta-border-strong);
     border-radius: var(--ta-radius-small);
 }
-.teacher-authoring .no-questions p { margin: 0 0 8px; }
-.teacher-authoring #helpwithadding ul {
-    margin: 8px 0;
-    padding-left: 22px;
-}
-.teacher-authoring #helpwithadding li { margin: 6px 0; }
 
 /* Page-level actions */
 .teacher-authoring .authoring-actions-bar {
@@ -837,6 +828,9 @@ body.teacher-authoring-body {
 /* Question bank search */
 .teacher-authoring .question-bank-card {
     scroll-margin-top: 16px;
+}
+.teacher-authoring .question-bank-card:has(#addbar.footerbar:not(.sr-only)) {
+    padding-block-end: 9rem;
 }
 .teacher-authoring #fullqsearchwrap,
 .teacher-authoring #qsearchbarswrap,

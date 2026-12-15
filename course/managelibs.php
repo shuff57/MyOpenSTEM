@@ -558,7 +558,7 @@ if ($myrights<20) {
 		}
 
 	} else { //DEFAULT PROCESSING HERE
-		$pagetitle = "Library Management";
+		$pagetitle = _('Manage libraries');
 		$curBreadcrumb .= " &gt; Manage Libraries ";
 		if ($isadmin) {
 			$page_AdminModeMsg = "You are in Admin mode, which means actions will apply to all libraries, regardless of owner";
@@ -770,9 +770,11 @@ if ($overwriteBody==1) {
 
 		echo $page_AdminModeMsg;
 ?>
-	<form method=post action="managelibs.php?cid=<?php echo $cid ?>">
-		<input type=button value="Add New Library" onclick="window.location='managelibs.php?modify=new&cid=<?php echo $cid ?>'">
-	</form>
+    <div class="flexrow wrap">
+        <a class="abutton primary" href="managelibs.php?modify=new&amp;cid=<?= $cid ?>"><?= _('Create a library') ?></a>
+        <a class="abutton" href="manageqset.php?cid=<?= $cid ?>"><?= _('Browse questions') ?></a>
+    </div>
+    <p><?= _('Open a library to see its sections. Select libraries to manage them together.') ?></p>
 
 	<form id="qform" method=post action="managelibs.php?cid=<?php echo $cid ?>">
 		<div style="margin: 10px 0">

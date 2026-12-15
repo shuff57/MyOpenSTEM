@@ -39,10 +39,9 @@ if (isset($_POST['cat'])) {
     $foundlist = [];
     function addtolist($d, $addtxt = '') {
         global $cid, $foundlist;
-        $out = '<li><a href="../assess2/gbviewassess.php?cid='.$cid.'&aid='.$d['id'].'&uid='.$d['userid'].'" target="_blank">';
-        $out .= sprintf('%s for %s, %s', $d['name'], $d['LastName'], $d['FirstName']);
-        $out .= ' '.$addtxt;
-        $out .= '</li>';
+        $out = '<li><a href="../assess2/gbviewassess.php?cid='.$cid.'&amp;aid='.$d['id'].'&amp;uid='.$d['userid'].'" target="_blank" rel="noopener">';
+        $out .= Sanitize::encodeStringForDisplay(sprintf(_('%s for %s, %s'), $d['name'], $d['LastName'], $d['FirstName']));
+        $out .= '</a> '.Sanitize::encodeStringForDisplay($addtxt).'</li>';
         $foundlist[] = $out;
     }
     while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
@@ -123,7 +122,7 @@ $stm = $DBH->prepare('SELECT id,name FROM imas_gbcats WHERE courseid=? ORDER BY 
 $stm->execute([$cid]);
 $gbcats = $stm->fetchAll(PDO::FETCH_KEY_PAIR);
 
-$pagetitle = _('Assessments To Grade');
+$pagetitle = _('Find work to grade');
 
 $curBreadcrumb = $breadcrumbbase;
 $curBreadcrumb .= "<a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
@@ -133,60 +132,61 @@ $curBreadcrumb .= "&gt; <a href=\"coursereports.php?cid=$cid\">" . _('Course Rep
 require_once "../header.php";
 ?>
 <script>
-    function getresults() {
-        $("#results").empty();
-        $("#spinner").show();
-        $("#statusmsg").text(_('Searching'));
-        let cat = $("#cat").val();
-        let avail = $("#avail").val();
-        let feature = $('input[name="feature"]:checked').val();
-        $.post({
-            url: window.location.href,
-            data: {cat: cat, avail:avail, feature: feature},
-            dataType: "html"
-        }).done(function(data) {
-            if (data == '') {
-                $("#results").html('<?php echo _('No Results'); ?>');
-            } else {
-                $("#results").html('<ul>'+data+'</ul>');
-            }
-            
-        }).always(function() {
-            $("#spinner").hide();
-            $("#statusmsg").text(_('Done'));
-        })
-    }
+    $(function () {
+        const form = document.getElementById('grade-search');
+        const searchButton = form.querySelector('button[type=submit]');
+        const results = document.getElementById('grade-search-results');
+        const resultsStatus = document.getElementById('grade-search-status');
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            searchButton.disabled = true;
+            results.replaceChildren();
+            results.setAttribute('aria-busy', 'true');
+            resultsStatus.textContent = <?= json_encode(_('Searching for submissions…'), JSON_HEX_TAG) ?>;
+            $.post(window.location.href, $(form).serialize(), function (data) {
+                if (data.trim() === '') {
+                    resultsStatus.textContent = <?= json_encode(_('No submissions matched these filters.'), JSON_HEX_TAG) ?>;
+                    return;
+                }
+                results.innerHTML = '<ul>' + data + '</ul>';
+                resultsStatus.textContent = <?= json_encode(_('Matching submissions are listed below.'), JSON_HEX_TAG) ?>;
+            }, 'html').fail(function () {
+                resultsStatus.textContent = <?= json_encode(_('Search failed. Try again.'), JSON_HEX_TAG) ?>;
+            }).always(function () {
+                searchButton.disabled = false;
+                results.setAttribute('aria-busy', 'false');
+            });
+        });
+    });
 </script>
 <?php
 echo '<div class="breadcrumb">'. $curBreadcrumb . '&gt; '.$pagetitle.'</div>';
 echo '<div class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
 
-echo '<p>'._('This page can help you find assignments you need to manually grade.').'</p>';
-
-echo '<p><label>'._('Find submitted assignments in gradebook category');
-echo ' <select id=cat>';
+echo '<form id="grade-search" class="cpmid stem-grade-search" method="post">';
+echo '<div class="stem-gradebook-filters">';
+echo '<label>'._('Gradebook category');
+echo ' <select name="cat">';
 echo ' <option value="all" selected>' . _('All categories') . '</option>';
 echo ' <option value="0">' . _('Default') . '</option>';
 foreach ($gbcats as $id=>$cat) {
     echo '<option value="'.intval($id).'">'.Sanitize::encodeStringForDisplay($cat).'</option>';
 }
-echo '</select></label><br/><label>' . _('with availability');
-echo ' <select id=avail>';
-echo ' <option value="0" selected>' . _('Past Due') . '</option>';
-echo ' <option value="1">' . _('Past Due and Available') . '</option>';
-echo '</select><label><br/>';
-echo _('having this feature:') . '</p>';
-echo '<ul class=nomark>';
-echo ' <li><label><input type=radio name=feature value=zero checked />' . _('A score of zero') . '</label>';
-echo ' <li><label><input type=radio name=feature value=nofb />' . _('No feedback (assessment or question level)') . '</label>';
-echo ' <li><label><input type=radio name=feature value=mg />' . _('A manual grade question with a score of 0 and no question-level feedback') . '</label>';
-echo ' <li><label><input type=radio name=feature value=work />' . _('Assessment has work added, but no feedback (assessment or question level)') . '</label>';
-echo ' <li><label><input type=radio name=feature value=qwork />' . _('Question has work added, but no question-level feedback') . '</label>';
-echo ' <li><label><input type=radio name=feature value=manual />' . _('Score not released on a manual-release assessment') . '</label>';
-echo '</ul>';
-echo '<p><button type=button onclick="getresults()">'._('Search').'</button>';
-echo '<span id=spinner style="display:none;"><img alt="" src="../img/updating.gif"/></span></p>';
-
-echo '<div id="results"></div>';
+echo '</select></label><label>' . _('Assessment availability');
+echo ' <select name="avail">';
+echo ' <option value="0">' . _('Past due') . '</option>';
+echo ' <option value="1" selected>' . _('All dates') . '</option>';
+echo '</select></label></div>';
+echo '<fieldset><legend>'._('Match submissions with').'</legend>';
+echo '<label><input type="radio" name="feature" value="mg" checked> ' . _('Questions that still need manual grading') . '</label>';
+echo '<label><input type="radio" name="feature" value="zero"> ' . _('An assessment score of zero') . '</label>';
+echo '<label><input type="radio" name="feature" value="nofb"> ' . _('No assessment or question feedback') . '</label>';
+echo '<label><input type="radio" name="feature" value="work"> ' . _('Work shown and no feedback anywhere on the assessment') . '</label>';
+echo '<label><input type="radio" name="feature" value="qwork"> ' . _('Work shown and no feedback on the question') . '</label>';
+echo '<label><input type="radio" name="feature" value="manual"> ' . _('A score awaiting manual release') . '</label>';
+echo '</fieldset>';
+echo '<button class="primary" type="submit">'._('Search submissions').'</button></form>';
+echo '<div id="grade-search-status" role="status"></div>';
+echo '<div id="grade-search-results"></div>';
 
 require_once '../footer.php';

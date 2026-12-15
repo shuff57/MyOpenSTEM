@@ -39,6 +39,7 @@
       v-html="questionData.html"
       class = "question"
       :id="'questionwrap' + qn"
+      :data-readonly-question="disabled ? '' : null"
       :key="questionData.seed"
       ref = "thisqwrap"
     />

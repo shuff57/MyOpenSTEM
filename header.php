@@ -54,9 +54,10 @@ $stemReporting = !in_array($coursetheme ?? '', ['highcontrast.css', 'highcontras
         'report-commonstu.php', 'report-engagement.php', 'report-recentchg.php',
         'report-brokenq.php', 'report-withdrawnq.php', 'report-a11y.php',
         'report-missingwork.php', 'report-ungraded.php',
+        'listusers.php', 'managetutors.php', 'managestugrps.php', 'managecalitems.php',
     ], true);
 if ($stemReporting) {
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/course/stem-reporting.css?v=121426b">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/course/stem-reporting.css?v=121615b">';
 }
 $stemEnrollment = ($_GET['action'] ?? null) === 'enroll' &&
     in_array($_SERVER['SCRIPT_NAME'] ?? '', [$imasroot . '/forms.php', $imasroot . '/actions.php'], true) &&
@@ -252,7 +253,7 @@ $stemAccountPage = ($_SERVER['SCRIPT_NAME'] ?? '') === $imasroot . '/newinstruct
         'chguserinfo', 'addpasskey', 'unenroll', 'adminmfanotice',
     ], true));
 if ($stemPaperShell) {
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=121327b">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=121615a">';
 }
 if (isset($CFG['GEN']['translatewidgetID'])) {
 	echo '<meta name="google-translate-customization" content="'.$CFG['GEN']['translatewidgetID'].'">';
@@ -296,16 +297,16 @@ if (isset($insertinheaderwrapper)) {
 if (!isset($flexwidth) && !isset($hideAllHeaderNav)) {
 	echo '<div class="headerwrapper' . ($stemHeaderBrand !== null ? ' stem-workspace-bar' : '') . '">';
 	if ($stemHeaderBrand !== null) {
+		echo '<div class="stem-workspace-home">';
+		echo '<a class="stem-workspace-brand" href="' . $imasroot . '/index.php">' .
+			$stemHeaderBrand . '<span>' . _('My courses') . '</span></a>';
 		if ($myrights > 10 && empty($ispublic) && !isset($_SESSION['ltiitemtype'])) {
-			$myClasses = _('My Classes');
-			$openClasses = "GB_show(" . json_encode($myClasses) . "," . json_encode($imasroot . '/gethomemenu.php') .
+			$openClasses = "GB_show(" . json_encode(_('Switch course')) . "," . json_encode($imasroot . '/gethomemenu.php') .
 				",800,'auto',true);";
-			echo '<button type="button" class="stem-workspace-brand" aria-label="' .
-				Sanitize::encodeStringForDisplay($myClasses) . '" onclick="' .
-				Sanitize::encodeStringForDisplay($openClasses) . '">' . $stemHeaderBrand . '</button>';
-		} else {
-			echo '<a class="stem-workspace-brand" href="' . $imasroot . '/index.php">' . $stemHeaderBrand . '</a>';
+			echo '<button type="button" class="stem-switch-course" aria-haspopup="dialog" onclick="' .
+				Sanitize::encodeStringForDisplay($openClasses) . '">' . _('Switch course') . '</button>';
 		}
+		echo '</div>';
 	}
 }
 if (isset($CFG['GEN']['headerinclude']) && !isset($flexwidth) && !isset($hideAllHeaderNav)) {

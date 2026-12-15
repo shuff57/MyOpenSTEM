@@ -475,7 +475,7 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 		$sectionrows = $stm->fetchAll(PDO::FETCH_NUM);
 		if (count($sectionrows)>0) {
 			$hassection = true;
-			$sectionselect = "<br/><select id=\"secfiltersel\" onchange=\"chgsecfilter()\"><option value=\"-1\" " ;
+			$sectionselect = "<select id=\"secfiltersel\" onchange=\"chgsecfilter()\"><option value=\"-1\" " ;
 			if ($secfilter==-1) {$sectionselect .= 'selected=1';}
 			$sectionselect .=  '>'._('All').'</option>';
 			foreach ($sectionrows as $row) {
@@ -531,7 +531,7 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 				$haslatepasses=true;
 			}
 		}
-		$hasSectionRowHeader = ($hassection)? "<th><label for=\"secfiltersel\">"._('Section')."</label>$sectionselect</th>" : "";
+		$hasSectionRowHeader = $hassection ? "<th>"._('Section')."</th>" : "";
 		$hasCodeRowHeader = ($hascode) ? "<th>"._('Code')."</th>" : "";
 		$hasLatePassHeader = ($haslatepasses) ? "<th>"._('LatePasses')."</th>" : "";
 
@@ -559,32 +559,7 @@ $placeinhead .= '$(function() { $(".lal").attr("title","'._('View login log').'"
 	$("input[type=checkbox]").on("change",function() {$(this).parents("tr").toggleClass("highlight");});
 	});';
 $placeinhead .= "</script>";
-$placeinhead .= '<script type="text/javascript">$(function() {
-  var html = \'<span class="dropdown"><a role="button" tabindex=0 class="dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">INSERTNAME <img src="'.$staticroot.'/img/collapse.svg" width="10" class="mida" alt="" /></a>\';
-  html += \'<ul role="menu" class="dropdown-menu">\';
-  $("a[data-uid]").each(function (i,el) {
-  	var uid = $(el).attr("data-uid");
-	var thishtml = html.replace("INSERTNAME", el.textContent) + \' <li><a href="listusers.php?cid=\'+cid+\'&chgstuinfo=true&uid=\'+uid+\'">'._('Student profile and options').'</a></li>\';
-	thishtml += \' <li><a href="gradebook.php?cid=\'+cid+\'&stu=\'+uid+\'&from=listusers">'._('View Grades').'</a></li>\';
-	thishtml += \' <li><a href="viewloginlog.php?cid=\'+cid+\'&uid=\'+uid+\'">'._('Login Log').'</a></li>\';
-	thishtml += \' <li><a href="viewactionlog.php?cid=\'+cid+\'&uid=\'+uid+\'">'._('Activity Log').'</a></li>\';
-	if ($(el).parent(".greystrike").length) {
-		thishtml += \' <li><a href="#" onclick="postRosterForm(\'+uid+\',\\\'unlockone\\\');return false;">'._('Unlock').'</a></li>\';
-	} else {
-		thishtml += \' <li><a href="#" onclick="postRosterForm(\'+uid+\',\\\'lockone\\\');return false;">'._('Lock out of course').'</a></li>\';
-	}
-	';
-if (!isset($CFG['GEN']['noInstrUnenroll'])) {
-	$placeinhead .= 'thishtml += \'<li role="separator" class="divider"></li>\';';
-	//$placeinhead .= 'thishtml += \'<li><a href="#" onclick="postRosterForm(\'+uid+\',\\\'unenroll\\\');;return false;">'. _('Unenroll'). '</a></li>\'';
-	$placeinhead .= 'thishtml += \'<li><a href="listusers.php?cid=\'+cid+\'&action=unenroll&uid=\'+uid+\'">'. _('Unenroll'). '</a></li>\'';
-}
-$placeinhead .= '
-	thishtml += \'</ul></span> \';
-	$(el).replaceWith(thishtml);
-  });
-  $(".dropdown-toggle").dropdown();
-  });
+$placeinhead .= '<script type="text/javascript">
   function postRosterForm(uid,action) {
   	$("<form>", {method: "POST", action: $("#qform").attr("action")})
 	  .append($("<input>", {name:"action", value:action, type:"hidden"}))
@@ -833,33 +808,36 @@ if ($overwriteBody==1) {
 	</script>
 	<script type="text/javascript" src="<?php echo $staticroot ?>/javascript/tablesorter.js?v=120326"></script>
 	<div class="cpmid">
+		<div class="stem-tool-group" role="group" aria-label="<?= _('Roster tools') ?>">
+			<a href="logingrid.php?cid=<?= $cid ?>"><?= _('Login grid') ?></a>
+			<a href="listusers.php?cid=<?= $cid ?>&amp;assigncode=1"><?= _('Assign sections and codes') ?></a>
+			<a href="latepasses.php?cid=<?= $cid ?>"><?= _('Manage LatePasses') ?></a>
+			<?php if (!empty($CFG['GEN']['allowinstraddtutors'])) { ?>
+				<a href="managetutors.php?cid=<?= $cid ?>"><?= _('Manage tutors') ?></a>
+			<?php } ?>
+		</div>
+		<?php if (empty($_COOKIE['fromltimenu'])) { ?>
+			<details class="stem-roster-enrollment">
+				<summary><?= _('Enrollment options') ?></summary>
+				<div class="stem-tool-group">
+					<?php if ($myrights == 100 || !empty($CFG['GEN']['allowinstraddbyusername'])) { ?>
+						<a href="listusers.php?cid=<?= $cid ?>&amp;enroll=student"><?= _('Enroll by username') ?></a>
+					<?php } ?>
+					<a href="enrollfromothercourse.php?cid=<?= $cid ?>"><?= _('Enroll from another course') ?></a>
+					<?php if (!empty($CFG['GEN']['allowinstraddstus'])) { ?>
+						<a href="<?= $imasroot ?>/admin/importstu.php?cid=<?= $cid ?>"><?= _('Import students from a file') ?></a>
+						<a href="listusers.php?cid=<?= $cid ?>&amp;newstu=new"><?= _('Create and enroll a student') ?></a>
+					<?php } ?>
+				</div>
+			</details>
+		<?php } ?>
+	</div>
 	<?php
-	echo '<span class="column" style="width:auto;">';
-	echo "<a href=\"logingrid.php?cid=$cid\">" . _('View Login Grid') . "</a><br/>";
-	echo "<a href=\"listusers.php?cid=$cid&assigncode=1\">" . _('Assign Sections and/or Codes') . "</a>";
-	echo '</span>';
-	echo '<span class="column" style="width:auto;">';
-	echo "<a href=\"latepasses.php?cid=$cid\">" . _('Manage LatePasses') . "</a>";
-	if ($CFG['GEN']['allowinstraddtutors']) {
-		echo "<br/><a href=\"managetutors.php?cid=$cid\">" . _('Manage Tutors') . "</a>";
+	echo '<div class="stem-gradebook-filters" role="group" aria-label="'._('Roster display options').'">';
+	if ($hassection) {
+	    echo '<label>'._('Section').' '.$sectionselect.'</label>';
 	}
-    echo '</span>';
-    if (empty($_COOKIE['fromltimenu'])) {
-        echo '<span class="column" style="width:auto;">';
-        if ($myrights==100 || (isset($CFG['GEN']['allowinstraddbyusername']) && $CFG['GEN']['allowinstraddbyusername']==true)) {
-            echo "<a href=\"listusers.php?cid=$cid&enroll=student\">" . _('Enroll Student with known username') . "</a><br/>";
-        }
-        echo "<a href=\"enrollfromothercourse.php?cid=$cid\">" . _('Enroll from another course') . "</a>";
-        if (isset($CFG['GEN']['allowinstraddstus']) && $CFG['GEN']['allowinstraddstus']==true) {
-            echo '</span><span class="column" style="width:auto;">';
-            echo "<a href=\"$imasroot/admin/importstu.php?cid=$cid\">" . _('Import Students from File') . "</a><br/>";
-            echo "<a href=\"listusers.php?cid=$cid&newstu=new\">" . _('Create and Enroll new student') . "</a>";
-        }
-        echo '</span>';
-    }
-    echo '<br class="clear"/>';
-	echo '</div>';
-	echo '<p><label>'._('Pictures').': <select id="picsize" onchange="chgpicsize()">';
+	echo '<label>'._('Pictures').': <select id="picsize" onchange="chgpicsize()">';
 	echo "<option value=0 selected>", _('None'), "</option>";
 	echo "<option value=1>", _('Small'), "</option>";
 	echo "<option value=2>", _('Big'), "</option></select></label> ";
@@ -871,14 +849,15 @@ if ($overwriteBody==1) {
 	echo '<option value=1 '.($showSID==true?'selected':'').'>'._('Show').'</option>';
 	echo '<option value=0 '.($showSID==true?'':'selected').'>'._('Hide').'</option>';
 	echo '</select></label> ';
-	echo '</p>';
+	echo '</div>';
 	?>
 	<form id="qform" method=post action="listusers.php?cid=<?php echo $cid ?>">
+		<div class="stem-tool-group stem-roster-selection" role="group" aria-label="<?= _('Student selection') ?>">
 	<?php
-	echo _('Check:'), ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">', _('All'), '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true,\'locked\')">', _('Non-locked'), '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',false)">', _('None'), '</button> ';
+	echo _('Select students'), ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">', _('Select all'), '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true,\'locked\')">', _('Select unlocked'), '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',false)">', _('Clear selection'), '</button> ';
 	echo '<span class="dropdown">';
-	echo ' <a tabindex=0 class="dropdown-toggle arrow-down" id="dropdownMenuWithsel" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
-	echo _('With Selected').'</a>';
+	echo ' <button type="button" class="dropdown-toggle arrow-down" id="dropdownMenuWithsel" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
+	echo _('Selected student actions').'</button>';
 	echo '<ul class="dropdown-menu" role="menu" aria-labelledby="dropdownMenuWithsel">';
 	echo ' <li><a href="#" onclick="postWithSelform(\'Message\');return false;" title="',_("Send a message to the selected students"),'">', _('Message'), "</a></li>";
 	if (!isset($CFG['GEN']['noEmailButton'])) {
@@ -897,9 +876,12 @@ if ($overwriteBody==1) {
 		echo ' <li><a href="#" onclick="postWithSelform(\'Unenroll\');return false;" title="',_("Unenroll the selected students"),'">', _('Unenroll'), "</a></li>";
 	}
 
-	echo '</ul></span>';
+	echo '</ul></span></div>';
+	if (!$defaultUserList) {
+	    echo '<p>'.($secfilter == -1 ? _('No students are enrolled yet.') : _('No students match this section.')).'</p>';
+	}
 	?>
-		
+	<div class="report-scroll stem-roster-table" role="region" tabindex="0" aria-label="<?= _('Roster table') ?>">
 	<table class=gb id=myTable>
     <caption class="sr-only"><?php echo _('Roster'); ?></caption>
 		<thead>
@@ -909,7 +891,7 @@ if ($overwriteBody==1) {
 			<?php echo $hasSectionRowHeader; ?>
 			<?php echo $hasCodeRowHeader; ?>
 			<th><?php echo _('Name'); ?></th>
-			<th><span class="sr-only"><?php echo _('Notes'); ?></span></th>
+			<th><?= _('Student actions') ?></th>
 			<?php
 			if ($showSID) {
 				echo '<th>'.Sanitize::encodeStringForDisplay($loginprompt).'</th>';
@@ -957,7 +939,9 @@ if ($overwriteBody==1) {
 			if ($alt==0) {echo "<tr class=even>"; $alt=1;} else {echo "<tr class=odd>"; $alt=0;}
 ?>
 				<td><input type=checkbox name="checked[]" id="userchk<?php echo Sanitize::onlyInt($line['userid']); ?>" 
-					value="<?php echo Sanitize::onlyInt($line['userid']); ?>" <?php if ($line['locked']>0) echo 'class="locked"'?>></td>
+					value="<?php echo Sanitize::onlyInt($line['userid']); ?>"
+					aria-label="<?= Sanitize::encodeStringForDisplay(sprintf(_('Select %s'), $line['FirstName'].' '.$line['LastName'])) ?>"
+					<?php if ($line['locked']>0) echo 'class="locked"'?>></td>
 				<td>
 <?php
 
@@ -983,9 +967,28 @@ if ($overwriteBody==1) {
 				} else {
 					$lineclass = '';
 				}
-				echo '<label for="userchk'. Sanitize::onlyInt($line['userid']) . '" class="' . $lineclass . 'pii-full-name" id="u'.$ln.'">';
-				echo '<a data-uid="'. Sanitize::onlyInt($line['userid']).'">'.$nameline.'</a></label></th>';
-				echo '<td>'.$icons.'</td>';
+				$studentUserId = (int)$line['userid'];
+				echo '<span class="' . $lineclass . 'pii-full-name" id="u'.$ln.'">'.$nameline.'</span></th>';
+				echo '<td>'.$icons;
+				?>
+				<details class="stem-roster-row-actions">
+					<summary aria-label="<?= Sanitize::encodeStringForDisplay(sprintf(_('Actions for %s'), $line['FirstName'].' '.$line['LastName'])) ?>"><?= _('Actions') ?></summary>
+					<ul>
+						<li><a href="listusers.php?cid=<?= $cid ?>&amp;chgstuinfo=true&amp;uid=<?= $studentUserId ?>"><?= _('Edit student details') ?></a></li>
+						<li><a href="viewloginlog.php?cid=<?= $cid ?>&amp;uid=<?= $studentUserId ?>"><?= _('View login log') ?></a></li>
+						<li><a href="viewactionlog.php?cid=<?= $cid ?>&amp;uid=<?= $studentUserId ?>"><?= _('View activity log') ?></a></li>
+						<?php if ($line['locked'] > 0) { ?>
+							<li><button class="linkbutton" type="button" onclick="postRosterForm(<?= $studentUserId ?>, 'unlockone')"><?= _('Restore course access') ?></button></li>
+						<?php } else { ?>
+							<li><button class="linkbutton" type="button" onclick="postRosterForm(<?= $studentUserId ?>, 'lockone')"><?= _('Lock course access') ?></button></li>
+						<?php } ?>
+						<?php if (!isset($CFG['GEN']['noInstrUnenroll'])) { ?>
+							<li><a href="listusers.php?cid=<?= $cid ?>&amp;action=unenroll&amp;uid=<?= $studentUserId ?>"><?= _('Unenroll') ?></a></li>
+						<?php } ?>
+					</ul>
+				</details>
+				</td>
+				<?php
 				if ($showSID) {
 					echo '<td><span class="' . $lineclass . 'pii-username">'.Sanitize::encodeStringForDisplay($line['SID']).'</span></td>';
 				}
@@ -1009,6 +1012,7 @@ if ($overwriteBody==1) {
 
 			</tbody>
 		</table>
+	</div>
 <?php
 		echo "<p>"._('Number of students:')." <b>$numunlocked</b>";
 		if ($numstu != $numunlocked) {

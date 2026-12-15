@@ -353,7 +353,23 @@
             node('option', label, referenceBook).value = referenceKey(book);
             const item = node('li', null, list);
             node('span', book.url ? label : label + ' · ' + book.pages + (Number(book.pages) === 1 ? ' page' : ' pages'), item);
-            const remove = button('Remove', item, async () => {
+            const actions = node('div', null, item);
+            actions.className = 'studio-book-actions';
+            if (draftReady) {
+                const use = button('Use in composer', actions, () => {
+                    if (referenceBook.disabled) {
+                        message('Start a new conversation in the composer to choose a different reference.', true, 'course-book-message');
+                        byId('compose-reset').focus();
+                        return;
+                    }
+                    referenceBook.value = referenceKey(book);
+                    referenceBook.dispatchEvent(new Event('change', {bubbles: true}));
+                    const next = book.url ? reference : pdfChapter.disabled ? firstPage : pdfChapter;
+                    next.focus();
+                });
+                use.setAttribute('aria-label', 'Use ' + book.title + ' in composer');
+            }
+            const remove = button('Remove', actions, async () => {
                 await run('Removing course book…', async () => {
                     if (book.url) {
                         state.courseBooks = (await api('removeCourseBook', {bookUrl: book.url})).courseBooks;
@@ -682,6 +698,8 @@
         const list = byId('sheet-items');
         shelf.replaceChildren();
         list.replaceChildren();
+        byId('desk').hidden = byId('worksheet-tools').hidden = !state.sheet;
+        byId('sheet-empty').hidden = Boolean(state.sheet);
         for (const action of ['save-sheet', 'download', 'print', 'key', 'docx']) byId(action).disabled = !state.sheet;
         byId('vershion').disabled = !state.sheet?.questions.length;
         byId('undo').disabled = state.history.length === 0;
@@ -1099,6 +1117,10 @@
     }
     root.querySelectorAll('[data-tab]').forEach(tab => tab.addEventListener('click', () => {
         showTab(tab);
+        const url = new URL(window.location.href);
+        url.searchParams.set('tab', tab.dataset.tab);
+        url.hash = '';
+        history.replaceState(null, '', url);
         if (tab.dataset.tab === 'ai' && state.gradingEnabled) {
             run('Loading grade review…', loadGradeItems, 'grade-message');
         } else {
@@ -1110,6 +1132,10 @@
     const openGradeReview = requestedTab === 'ai';
     showTab(initialTab || root.querySelector('[data-tab="draft"]'));
     if (window.matchMedia('(max-width: 700px)').matches) byId('compose-options').open = false;
+    byId('find-sources').onclick = () => {
+        byId('source-materials').open = true;
+        byId('source-heading').focus();
+    };
     byId('draft-title').oninput = event => { state.draft.title = event.target.value; invalidateDraft(); };
     byId('add-draft').onclick = () => {
         state.draft.questions.push(blankQuestion());
@@ -1357,10 +1383,11 @@
     });
     byId('load-sheet').onclick = () => run('Rendering the assignment questions…', async () => {
         const {worksheet} = await api('worksheetSource', {});
+        const isNew = !state.sheet;
         state.shelf = worksheet.questions;
-        if (!state.sheet) state.sheet = copy(worksheet);
+        if (isNew) state.sheet = copy(worksheet);
         renderSheet();
-        return 'Assignment questions loaded into the shelf.';
+        return isNew ? 'Worksheet started with the assessment questions.' : 'Question shelf refreshed. Your worksheet is ready to edit.';
     });
     byId('sheet-title').oninput = event => { state.sheet.title = event.target.value; };
     byId('sheet-directions').oninput = event => { state.sheet.directions = event.target.value; };

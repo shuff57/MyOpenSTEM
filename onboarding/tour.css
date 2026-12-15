@@ -1,0 +1,96 @@
+.stem-onboarding {
+    margin-block: .5rem 1rem;
+}
+
+.stem-onboarding > summary {
+    width: fit-content;
+    padding: .65rem .85rem;
+    border: 1px solid currentColor;
+    border-radius: var(--stem-radius, 6px);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.stem-paper-shell .stem-onboarding > summary {
+    color: var(--stem-action);
+    background: var(--stem-surface);
+    border-color: var(--stem-border);
+}
+
+.stem-paper-shell .stem-onboarding > summary:hover {
+    background: var(--stem-tint);
+}
+
+.stem-onboarding-dialog {
+    box-sizing: border-box;
+    inline-size: min(42rem, calc(100% - 1.5rem));
+    max-block-size: calc(100% - 1.5rem);
+    padding: clamp(.85rem, 3vw, 1.5rem);
+    border: 1px solid;
+    border-radius: var(--stem-panel-radius, 12px);
+    color: CanvasText;
+    background: Canvas;
+    overflow: auto;
+}
+
+.stem-paper-shell .stem-onboarding-dialog {
+    color: var(--stem-ink);
+    background: var(--stem-surface);
+    border-color: var(--stem-border);
+}
+
+.stem-onboarding-dialog::backdrop {
+    background: rgb(19 30 44 / 65%);
+}
+
+.stem-onboarding-title,
+.stem-onboarding-step h3 {
+    margin: 0 0 .625rem;
+}
+
+.stem-onboarding-step {
+    margin-block: 1rem;
+}
+
+.stem-onboarding-step video {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    border-radius: var(--stem-radius, 6px);
+    background: #182438;
+}
+
+.stem-onboarding-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .375rem;
+    margin-block-start: 1rem;
+}
+
+.stem-onboarding-dialog [hidden],
+.stem-onboarding [hidden] {
+    display: none;
+}
+
+.stem-onboarding-progress {
+    flex: 1 0 auto;
+    margin-inline-end: .5rem;
+}
+
+.stem-onboarding :is(summary, a),
+.stem-onboarding-dialog :is(button, a.abutton) {
+    box-sizing: border-box;
+    min-block-size: 2.75rem;
+}
+
+.stem-onboarding-dialog a.abutton {
+    display: inline-flex;
+    align-items: center;
+}
+
+.stem-onboarding :focus-visible,
+.stem-onboarding-dialog :focus-visible {
+    outline: 2px solid var(--stem-accent, Highlight);
+    outline-offset: 2px;
+}

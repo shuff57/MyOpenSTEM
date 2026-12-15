@@ -14,10 +14,12 @@
     <tbody>
       <tr v-for="(part,index) in parts" :key="index">
         <td>
-          <icons :name="partIcons[index]" />
+          <icons :name="partIcons[index]" :alt="part.req_manual ? '' : undefined" />
           {{ index + 1 }}
         </td>
-        <td v-if="showScore">{{ part.score }}/{{ part.points_possible }}</td>
+        <td v-if="showScore">
+          {{ part.req_manual ? $t('qdetails-awaiting_grade') : part.score + '/' + part.points_possible }}
+        </td>
         <td v-if="doShowTries">{{ triesRemaining[index] }}</td>
         <td v-if="hasPenalty">
           <penalties-applied
@@ -85,6 +87,8 @@ export default {
       for (let i = 0; i < this.parts.length; i++) {
         if (this.parts[i].try === 0) {
           out[i] = 'unattempted';
+        } else if (this.parts[i].req_manual) {
+          out[i] = 'timer';
         } else if (!this.parts[i].hasOwnProperty('rawscore')) {
           out[i] = 'attempted';
         } else if (this.parts[i].rawscore > 0.99) {

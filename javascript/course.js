@@ -101,9 +101,9 @@ function showcalcontents(el) {
 		}
 
 	} else if (caleventsarr[el.id]!=null) {
-		html += '<button class="slim floatright plain" onclick="showcalcontents(1)">'+_('Show all')+'</button>';
+		html += '<button type="button" class="slim floatright plain" onclick="showcalcontents(1)">'+_('Show all events')+'</button>';
 		html += '<div class="caldatebar">'+caleventsarr[el.id].date + '</div>';
-		html += showcalcontentsid(el.id);
+		html += showcalcontentsid(el.id) || '<p>'+_('No events on this day.')+'</p>';
 		var mlink = document.getElementById("mcelink");
 		if (mlink!=null) {
 			var href = mlink.href;
@@ -112,7 +112,7 @@ function showcalcontents(el) {
 		}
 	}
 
-	document.getElementById('caleventslist').innerHTML = html;
+	document.getElementById('caleventslist').innerHTML = html || '<p>'+_('No events in this date range.')+'</p>';
 	jQuery("table.cal td").removeClass("today");
 	if (typeof el != 'number') {
 		jQuery(el).addClass("today");
@@ -128,19 +128,19 @@ function hidevisualcal() {
 }
 
 function setcalview(n, skipfocus, setcookie) {
-	$("button.calview0").attr("aria-selected",n==0);
-	$("button.calview1").attr("aria-selected",n==1);
+	$("button.calview0").attr("aria-pressed", n==0).toggleClass("primary", n==0);
+	$("button.calview1").attr("aria-pressed", n==1).toggleClass("primary", n==1);
 	if (n==0) {
 		$("table.cal").show();
 		$("#agendaheader").hide();
-		$("#caleventslist").empty();
 		if ($("td.today").length > 0) {
 			showcalcontents($("td.today")[0]);
+		} else {
+			showcalcontents(1);
 		}
 		if (!skipfocus) {
 			$("button.calview0").focus();
 		}
-		$(".cala11y").show();
 		if (setcookie !== false) {
 			setCookie('calview-' +cid, 0);
 		}
@@ -151,7 +151,6 @@ function setcalview(n, skipfocus, setcookie) {
 		if (!skipfocus) {
 			$("button.calview1").focus();
 		}
-		$(".cala11y").hide();
 		if (setcookie !== false) {
 			setCookie('calview-' +cid, 1);
 		}
@@ -174,11 +173,21 @@ function updatecal(pageshift, start, length) {
 		setCookie('calstart'+cid, start);
 	}
 	url += '&ajax=true';
-	$.get(url, function (data) {
-		$("#calwrap").empty().append(data);
+	var activeCalendarView = $("button.calview1").attr("aria-pressed") === "true" ? 1 : 0;
+	var calendar = $("#calwrap");
+	var status = $(".calupdatenotice");
+	calendar.attr("aria-busy", "true");
+	$.get(url).done(function (data) {
+		calendar.empty().append(data);
+		setcalview(activeCalendarView, true, false);
+		status.text("");
 		if (typeof initcaldragreorder === 'function') {
 			initcaldragreorder();
 		}
+	}).fail(function () {
+		status.text(_("The calendar could not be updated. Try again."));
+	}).always(function () {
+		calendar.attr("aria-busy", "false");
 	});
 }
 function changecallength(el) {

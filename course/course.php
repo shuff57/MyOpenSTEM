@@ -461,7 +461,9 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($inst
 	}
 }
 
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/course.js?v=121026\"></script>";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/course.js?v=121515a\"></script>";
+$placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/onboarding/tour.css?v=2\">\n";
+$placeinhead .= "<script defer src=\"$staticroot/javascript/onboarding.js?v=3\"></script>\n";
 if (isset($tutorid) && isset($_SESSION['ltiitemtype']) && $_SESSION['ltiitemtype']==3) {
 	$placeinhead .= '<script type="text/javascript">$(function(){$(".instrdates").hide();});</script>';
 }
@@ -565,10 +567,12 @@ if ($overwriteBody==1) {
 	if ($useleftnav && isset($teacherid)) {
 ?>
 	<div id="leftcontent" class="hiddenmobile" role="navigation" aria-label="<?php echo _('Instructor tool navigation');?>">
+		<?php if ($stemHeaderBrand === null) { ?>
 		<p class="showinmobile"><b><?php echo _('Views'); ?></b><br/>
 			<a href="course.php?cid=<?php echo $cid ?>&stuview=on"><?php echo _('Student View'); ?></a><br/>
 			<a href="course.php?cid=<?php echo $cid ?>&quickview=on"><?php echo _('Quick Rearrange'); ?></a>
 		</p>
+		<?php } ?>
 
 		<p>
 		<b><?php echo _('Communication'); ?></b><br/>
@@ -657,7 +661,7 @@ if ($overwriteBody==1) {
 		<div id="leftcontent" class="hiddenmobile"  role="navigation" aria-label="<?php echo _('Tools navigation');?>">
 
 <?php
-		if ($inInstrStuView) { //instructor in student view
+		if ($inInstrStuView && $stemHeaderBrand === null) { //instructor in student view
 ?>
 		  <p class="showinmobile"><b><?php echo _('Views'); ?></b><br/>
 			<a href="course.php?cid=<?php echo $cid ?>&quickview=off&teachview=1"><?php echo _('Instructor View'); ?></a><br/>
@@ -721,18 +725,89 @@ if ($overwriteBody==1) {
 		<div id="centercontent">
 <?php
 	}
-   makeTopMenu();
+   if ($stemHeaderBrand === null) {
+       makeTopMenu();
+   }
+   $addAssessmentUrl = $addassess . '?cid=' . $cid . '&block=' . Sanitize::encodeUrlParam($_GET['folder']) . '&tb=t';
    echo '<div id="headercourse" class="pagetitle'.(isset($teacherid) && $quickview !== 'on' ? ' stem-course-heading' : '').'"><h1>'.
        Sanitize::encodeStringForDisplay($curname).'</h1>';
    if (isset($teacherid) && $quickview !== 'on') {
        echo '<div class="stem-course-actions">';
-       echo '<a class="abutton primary" href="'.$addassess.'?cid='.$cid.'&amp;block='.Sanitize::encodeUrlParam($_GET['folder']).'&amp;tb=t">'._('Add assessment').'</a>';
+       echo '<a class="abutton primary" href="'.Sanitize::encodeStringForDisplay($addAssessmentUrl).'">'._('Add assessment').'</a>';
        if (!isset($CFG['CPS']['leftnavtools']) || !in_array($CFG['CPS']['leftnavtools'], [false, 'limited'], true)) {
            echo '<a class="abutton" href="gradebook.php?cid='.$cid.'">'._('Open gradebook').'</a>';
        }
        echo '</div>';
    }
    echo "</div>\n";
+   if ($stemHeaderBrand !== null) {
+       makeTopMenu();
+   }
+   if ($quickview !== 'on' && empty($ispublic) && !isset($_SESSION['ltiitemtype']) && !isset($instrPreviewId) &&
+       (isset($teacherid) || isset($studentid))) {
+       require_once __DIR__ . '/../includes/onboarding.php';
+       $courseTour = [];
+       if (isset($teacherid) || $inInstrStuView) {
+           $courseTour[] = [
+               'title' => _('Create an assessment'),
+               'body' => $courseUIver > 1
+                   ? _('Choose Add assessment. Enter a name and choose Create hidden draft. Add questions before making the assessment available.')
+                   : _('Choose Add assessment and set when students can open it. Add questions from the assessment’s question editor.'),
+           ];
+           if ($courseUIver > 1) {
+               $courseTour[0]['media'] = 'teacher-hidden-draft';
+           }
+           if (isset($teacherid)) {
+               $courseTour[0]['action'] = [_('Add assessment'), $addAssessmentUrl];
+           }
+           $courseTour[] = [
+               'title' => _('See what students see'),
+               'body' => $stemHeaderBrand !== null
+                   ? _('Choose Student view to see the course from a student’s perspective. Choose Teacher view to return.')
+                   : _('Choose Student in the course view controls. Choose Instructor to return.'),
+               'action' => $inInstrStuView
+                   ? [_('Return to teacher view'), "course.php?cid=$cid&quickview=off&teachview=1"]
+                   : [_('Open Student view'), "course.php?cid=$cid&quickview=off&stuview=on"],
+           ];
+           if ($stemHeaderBrand !== null) {
+               $courseTour[1]['media'] = 'teacher-student-view';
+           }
+           if (($toolset & 4) === 0) {
+               $courseTour[] = [
+                   'title' => _('Find work to grade'),
+                   'body' => _('Open Gradebook, then choose Find work to grade and Search submissions to see responses that need review.'),
+               ];
+               if (isset($teacherid)) {
+                   $courseTour[2]['action'] = [_('Open gradebook'), "gradebook.php?cid=$cid"];
+               }
+           }
+           $tourTitle = _('Teaching in this course');
+       } else {
+           $courseTour[] = [
+               'title' => _('Open an assignment'),
+               'body' => _('When your teacher adds an assignment, select it by name. Read the instructions and choose Start. Choose Resume to continue an attempt you’ve already started.'),
+           ];
+           if ($courseUIver > 1) {
+               $courseTour[0]['media'] = 'student-open-assignment';
+           }
+           if (($toolset & 1) === 0) {
+               $courseTour[] = [
+                   'title' => _('Find due dates'),
+                   'body' => _('Open Calendar to see due dates your teacher has added.'),
+                   'action' => [_('Open Calendar'), "showcalendar.php?cid=$cid"],
+               ];
+           }
+           if (($toolset & 4) === 0) {
+               $courseTour[] = [
+                   'title' => _('Check your scores'),
+                   'body' => _('Open Gradebook to see the scores and feedback your teacher has made available.'),
+                   'action' => [_('Open Gradebook'), "gradebook.php?cid=$cid"],
+               ];
+           }
+           $tourTitle = _('Getting around this course');
+       }
+       stemOnboarding(_('Course tour'), $tourTitle, $courseTour, $staticroot);
+   }
 
    if (count($items)>0) {
 
@@ -792,36 +867,53 @@ function makeTopMenu() {
 	global $CFG;
 	global $inInstrStuView;
 	global $useleftnav;
+	global $stemHeaderBrand;
 
 	if (isset($teacherid) || $inInstrStuView) {
-		echo '<div id="viewbuttoncont" class="hideinmobile">';
-
-		echo 'View: ';
-		echo "<a href=\"course.php?cid=$cid&quickview=off&teachview=1\" ";
-		if (!$inInstrStuView && $quickview != 'on') {
-			echo 'class="buttonactive buttoncurveleft"';
+		if ($stemHeaderBrand !== null) {
+			$view = $quickview === 'on' ? 'reorder' : ($inInstrStuView ? 'student' : 'teacher');
+			$views = [
+				'teacher' => [_('Teacher view'), 'quickview=off&teachview=1'],
+				'student' => [_('Student view'), 'quickview=off&stuview=on'],
+				'reorder' => [_('Reorder course items'), 'quickview=on&teachview=1'],
+			];
+			echo '<nav id="viewbuttoncont" class="stem-course-views" aria-label="' . _('Course views') . '">';
+			foreach ($views as $key => [$label, $query]) {
+				$current = $key === $view ? ' class="buttonactive" aria-current="page"' : ' class="buttoninactive"';
+				echo '<a' . $current . ' href="course.php?cid=' . $cid . '&amp;' . str_replace('&', '&amp;', $query) . '">' .
+					Sanitize::encodeStringForDisplay($label) . '</a>';
+			}
+			echo '</nav>';
+			if ($inInstrStuView) {
+				echo '<p class="stem-course-preview-note">' . _('You are previewing this course as a student.') . '</p>';
+			}
 		} else {
-			echo 'class="buttoninactive buttoncurveleft"';
-		}
-		echo '>', _('Instructor'), '</a>';
-		echo "<a href=\"course.php?cid=$cid&quickview=off&stuview=on\" ";
-		if ($inInstrStuView && $quickview != 'on') {
-			echo 'class="buttonactive"';
-		} else {
-			echo 'class="buttoninactive"';
-		}
-		echo '>', _('Student'), '</a>';
-		echo "<a href=\"course.php?cid=$cid&quickview=on&teachview=1\" ";
-		if (!$inInstrStuView && $quickview == 'on') {
-			echo 'class="buttonactive buttoncurveright"';
-		} else {
-			echo 'class="buttoninactive buttoncurveright"';
-		}
-		echo '>', _('Quick Rearrange'), '</a>';
-		echo '</div>';
-		//echo '<br class="clear"/>';
+			echo '<div id="viewbuttoncont" class="hideinmobile">';
 
-
+			echo 'View: ';
+			echo "<a href=\"course.php?cid=$cid&quickview=off&teachview=1\" ";
+			if (!$inInstrStuView && $quickview != 'on') {
+				echo 'class="buttonactive buttoncurveleft"';
+			} else {
+				echo 'class="buttoninactive buttoncurveleft"';
+			}
+			echo '>', _('Instructor'), '</a>';
+			echo "<a href=\"course.php?cid=$cid&quickview=off&stuview=on\" ";
+			if ($inInstrStuView && $quickview != 'on') {
+				echo 'class="buttonactive"';
+			} else {
+				echo 'class="buttoninactive"';
+			}
+			echo '>', _('Student'), '</a>';
+			echo "<a href=\"course.php?cid=$cid&quickview=on&teachview=1\" ";
+			if (!$inInstrStuView && $quickview == 'on') {
+				echo 'class="buttonactive buttoncurveright"';
+			} else {
+				echo 'class="buttoninactive buttoncurveright"';
+			}
+			echo '>', _('Quick Rearrange'), '</a>';
+			echo '</div>';
+		}
 	}
 
 	if (isset($teacherid) && $quickview=='on') {
@@ -829,7 +921,9 @@ function makeTopMenu() {
 
 		echo '<div class="cpmid">';
 
-		echo '<span class="showinmobile"><b>'._('Quick Rearrange.'), "</b> <a href=\"course.php?cid=$cid&quickview=off\">", _('Back to regular view'), "</a>.</span> ";
+		if ($stemHeaderBrand === null) {
+			echo '<span class="showinmobile"><b>'._('Quick Rearrange.'), "</b> <a href=\"course.php?cid=$cid&quickview=off\">", _('Back to regular view'), "</a>.</span> ";
+		}
 
 		if (isset($CFG['CPS']['miniicons'])) {
 			echo _('Use icons to drag-and-drop order.'),' ',_('Click the [+] or [-] next to a block to expand or collapse it. Click a title to edit in place. Hover-over or click on an element to show links (when there are not unsaved changes).'), '  <input type="button" id="recchg" disabled="disabled" value="', _('Save Changes'), '" onclick="submitChanges(\'json\',\'changed\')"/>';

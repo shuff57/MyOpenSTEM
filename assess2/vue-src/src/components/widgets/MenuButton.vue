@@ -99,8 +99,7 @@ export default {
       open: false,
       curSelected: 0,
       keybuffer: '',
-      closetimer: null,
-      screenwidth: 1200
+      closetimer: null
     };
   },
   computed: {
@@ -159,17 +158,18 @@ export default {
         this.open = !this.open;
       }
       if (this.open) { // now open
-        this.screenwidth = document.documentElement.offsetWidth;
         this.curSelected = this.selected ? this.selected : 0;
-        this.$nextTick(this.setMenuHeight);
+        this.$nextTick(this.fitMenuInViewport);
         this.$nextTick(this.scrollToCurrent);
         this.$nextTick(() => { document.getElementById(this.id + '_' + this.curSelected).focus(); });
       } else if (!nofocus) {
         this.$nextTick(() => { document.getElementById(this.id).focus(); });
       }
     },
-    setMenuHeight () {
+    fitMenuInViewport () {
       const wrapper = document.getElementById(this.id + '_wrap');
+      wrapper.style.left = '';
+      wrapper.style.right = '';
       const bndbox = wrapper.getBoundingClientRect();
       const wrapperHeight = wrapper.clientHeight;
       const wrapperTop = bndbox.top;
@@ -179,10 +179,11 @@ export default {
       } else {
         wrapper.style.height = 'auto';
       }
-      wrapper.style.left = '';
-      wrapper.style.right = '';
-      if (bndbox.left < 0) {
-        wrapper.style.left = '0px';
+      const space = Math.max(0, document.documentElement.clientWidth - bndbox.width);
+      const gutter = Math.min(8, space / 2);
+      const left = Math.max(gutter, Math.min(bndbox.left, space - gutter));
+      if (left !== bndbox.left) {
+        wrapper.style.left = (left - this.$el.getBoundingClientRect().left - this.$el.clientLeft) + 'px';
         wrapper.style.right = 'auto';
       }
     },

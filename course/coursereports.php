@@ -11,7 +11,7 @@ require_once "../init.php";
 //set some page specific variables and counters
 $overwriteBody = 0;
 $body = "";
-$pagetitle = "Course Reports";
+$pagetitle = _('Course Reports');
 
 if (!isset($teacherid) && !isset($tutorid)) { // loaded by a NON-teacher
 	$overwriteBody=1;
@@ -36,33 +36,36 @@ if ($overwriteBody==1) {
 	echo '<div class="breadcrumb">'.$curBreadcrumb.' &gt; '._('Course Reports').'</div>';
 	echo '<div class="pagetitle"><h1>'._('Course Reports').'</h1></div>';
 	$reportGroups = [
-		[
-			_('Activity'),
-			[
-				['report-weeklylab.php', _('Activity Report - Lab Style Courses')],
-				['report-commonstu.php', _('Activity Report - Sort Students by Activity')],
-				['logingrid.php', _('Login Grid')],
-				['report-engagement.php', _('Instructor Engagement Report')],
-			],
-		],
-		[
-			_('Grading'),
-			[
-				['outcomereport.php', _('Outcome Report')],
-				['report-recentchg.php', _('Recent Submissions Report')],
-				['report-missingwork.php', _('Assessments Missing Work Report')],
-				['report-ungraded.php', _('Assessments To Grade Report')],
-			],
-		],
-		[
-			_('Question quality'),
-			[
-				['report-brokenq.php', _('Broken Questions Report')],
-				['report-withdrawnq.php', _('Withdrawn Questions Report')],
-				['report-a11y.php', _('Accessibility Report')],
-			],
-		],
+	    [
+	        _('Grading'),
+	        [
+	            ['report-ungraded.php', _('Find work to grade')],
+	            ['report-missingwork.php', _('Missing assignments')],
+	            ['report-recentchg.php', _('Recent submissions')],
+	            ['outcomereport.php', _('Learning outcomes')],
+	        ],
+	    ],
+	    [
+	        _('Participation'),
+	        [
+	            ['report-commonstu.php', _('Student activity')],
+	            ['report-weeklylab.php', _('Lab activity by week')],
+	            ['logingrid.php', _('Login grid')],
+	            ['report-engagement.php', _('Instructor engagement')],
+	        ],
+	    ],
+	    [
+	        _('Question quality'),
+	        [
+	            ['report-brokenq.php', _('Questions reported broken')],
+	            ['report-withdrawnq.php', _('Withdrawn questions')],
+	            ['report-a11y.php', _('Question accessibility')],
+	        ],
+	    ],
 	];
+	if (!isset($teacherid)) {
+	    $reportGroups = [[_('Participation'), [['report-weeklylab.php', _('Lab activity by week')]]]];
+	}
 	echo '<div class="report-directory">';
 	foreach ($reportGroups as $index => [$label, $reports]) {
 		$heading = 'report-group-' . $index;
@@ -75,7 +78,6 @@ if ($overwriteBody==1) {
 	}
 	echo '</div>';
 
-	echo '<p>'._('Individual student login logs and detailed activity logs can be accessed from the Gradebook report for an individual student').'.</p>';
 }
 
 require_once "../footer.php";

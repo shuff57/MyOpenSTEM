@@ -1169,7 +1169,7 @@ export const actions = {
       store.assessInfo.questions[qn].rendered = value;
     }
   },
-  getChangedQuestions (qns) {
+  getChangedQuestions (qns, { forSubmission = true } = {}) {
     if (typeof qns !== 'object') {
       if (!store.assessInfo.hasOwnProperty('questions')) {
         return {};
@@ -1192,7 +1192,8 @@ export const actions = {
         }
       }
       var regex = new RegExp('^(qn|tc|qs)(' + qn + '\\b|' + (qn * 1 + 1) + '\\d{3})');
-      window.$('#questionwrap' + qn).find('input,select,textarea').each(function (i, el) {
+      const questionSelector = '#questionwrap' + qn + (forSubmission ? '' : ':not([data-readonly-question])');
+      window.$(questionSelector).find('input,select,textarea').each(function (i, el) {
         if ((m = el.name.match(regex)) !== null) {
           let thisChanged = false;
           if (el.type === 'radio' || el.type === 'checkbox') {
@@ -1227,7 +1228,7 @@ export const actions = {
         }
       });
       // look to see if any have submitblank set
-      if (store.assessInfo.questions[qn].hasOwnProperty('jsparams')) {
+      if (forSubmission && store.assessInfo.questions[qn].hasOwnProperty('jsparams')) {
         const curqparams = store.assessInfo.questions[qn].jsparams;
         for (const qref in curqparams) {
           if (curqparams.submitall ||

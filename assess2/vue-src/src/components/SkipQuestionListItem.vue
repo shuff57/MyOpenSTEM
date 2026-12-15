@@ -1,6 +1,6 @@
 <template>
   <span class="flex-nowrap-center">
-    <icons :name="statusIcon" class="qstatusicon" v-if="showIcon" />
+    <icons :name="statusIcon" :alt="awaitingGrade ? '' : undefined" class="qstatusicon" v-if="showIcon" />
     <span class="qname-wrap">
       <span
         :class="{greystrike: option.withdrawn > 0}"
@@ -10,6 +10,9 @@
         <em v-if="option.extracredit" class="small subdued">
           {{ $t('extracredit') }}
         </em>
+      </span>
+      <span v-if="awaitingGrade" class="question-awaiting-grade subdued">
+        {{ $t('qdetails-awaiting_grade') }}
       </span>
     </span>
     <span v-if="scoreDisplay !== '' && !selected" class="subdued">
@@ -37,9 +40,14 @@ export default {
     showIcon () {
       return this.option.hasOwnProperty('status');
     },
+    awaitingGrade () {
+      return this.option.parts?.some(part => part.req_manual);
+    },
     statusIcon () {
       if (!this.option.hasOwnProperty('status')) {
         return 'none';
+      } else if (this.awaitingGrade) {
+        return 'timer';
       } else {
         return this.option.status;
       }

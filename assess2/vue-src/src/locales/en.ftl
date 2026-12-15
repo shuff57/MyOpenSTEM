@@ -86,6 +86,7 @@ closed-unsubmitted_pastdue = You have an unsubmitted assessment attempt.
 closed-unsubmitted_overtime = You have an unsubmitted assessment attempt whose time limit has expired.
 closed-submit_now = Submit it now
 closed-exit = Exit
+assessment-back_to_course = Back to course
 closed-teacher_preview = This assessment is closed to students, but you can preview it.
 closed-teacher_preview_button = Student Preview
 closed-teacher_previewall_button = Teacher Preview
@@ -280,8 +281,8 @@ header-possible =
     }
 header-answered = Answered: {$n}/{$tot}
 header-drills_completed = Drills completed: {$n}/{$tot}
-header-assess_submit = Submit and End
-header-done = Done
+header-assess_submit = Submit assessment
+header-review_progress = Review progress
 header-resources_header = Resources
 header-pts = 
     { $n ->
@@ -370,13 +371,14 @@ scoreresult-scorepts =
         *[other] {$pts} of {$poss} pts
     }
 scoreresult-scorelast = Score on last try:
+scoreresult-score_so_far = Score so far:
 scoreresult-submitted = Question submitted.
 scoreresult-see_details = See Details for more.
-scoreresult-manual_grade = This question contains parts that must be graded by your instructor. They will show a score of 0 until they are graded.
-scoreresult-jumptoincorrect = Jump to first changable incorrect part
-scoreresult-jumptoincorrectstart = Jump to start of first changable incorrect part
+scoreresult-manual_grade = Your instructor still needs to grade the written work in this question.
+scoreresult-jumptoincorrect = Jump to first editable incorrect part
+scoreresult-jumptoincorrectstart = Jump to start of first editable incorrect part
 scoreresult-jumptolast = Jump to after last submitted part
-scoreresult-allpartscorrect = All submitted parts correct.
+scoreresult-allpartscorrect = All graded parts are correct.
 scoreresult-onepartincorrect = At least one scored part is incorrect.
 
 # Sequential Score results
@@ -385,6 +387,8 @@ seqresult-continue = Continue working on this part
 seqresult-next = Continue to the next part
 
 # Summary
+summary-progress_title = Progress for {$name}
+summary-results_title = Results for {$name}
 summary-no_total = Your assessment has been submitted.
 summary-viewwork_work = You can view your work in the gradebook.
 summary-viewwork_work_after = You can view your work in the gradebook after the due date.
@@ -455,6 +459,8 @@ qdetails-category = Category
 qdetails-gbscore = Recorded score
 qdetails-bestpractice = Best practice score
 qdetails-lastscore = Score on last try
+qdetails-score_so_far = Score so far
+qdetails-awaiting_grade = Awaiting instructor grading
 qdetails-license = License
 qdetails-extracredit = This question is extra credit
 

@@ -389,6 +389,7 @@ if (isset($_GET['add'])) {
                 }
                 </script>';
 
+		$placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/msgs/messages.css?v=20261215">';
 		require_once "../header.php";
 		echo "<div class=breadcrumb>$breadcrumbbase ";
 		if ($cid > 0 && (!isset($_SESSION['ltiitemtype']) || $_SESSION['ltiitemtype'] != 0)) {
@@ -686,7 +687,13 @@ if (isset($_GET['add'])) {
 		if ($msgmonitor == 1) {
 			echo '<span class="red form">Note:</span><span class=formright>' . _('Student-to-student messages may be monitored by your instructor') . '</span><br class=form>';
 		}
-		echo '<div class="submit"><button type="submit" name="submit" value="send">' . _('Send Message') . '</button></div>';
+		$cancelPath = "msglist.php?page=$page&amp;cid=$cid&amp;filtercid=$filtercid&amp;filteruid=$filteruid";
+		if ($replyto > 0) {
+			$cancelPath = "viewmsg.php?page=$page&amp;type=" . Sanitize::encodeUrlParam($type) .
+				"&amp;cid=$cid&amp;filtercid=$filtercid&amp;msgid=" . Sanitize::onlyInt($replyto);
+		}
+		echo '<div class="submit message-compose-actions"><button type="submit" class="primary" name="submit" value="send">' .
+			_('Send message') . '</button> <a href="' . $cancelPath . '">' . _('Cancel') . '</a></div>';
 
 		echo '</form>';
 		require_once "../footer.php";
@@ -733,6 +740,7 @@ if (isset($_GET['removeid'])) {
 $pagetitle = "Messages";
 $placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/msg.js?v=121026\"></script>";
 $placeinhead .= "<script type=\"text/javascript\">var AHAHsaveurl = '" . $GLOBALS['basesiteurl'] . "/msgs/savetagged.php?cid=$cid';</script>";
+$placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/msgs/messages.css?v=20261215">';
 $placeinhead .= '<style type="text/css"> tr.tagged {background-color: #dff;}
 		.pagelist { display: inline-block; margin:0; padding: 0}
 		.pagelist li { display: inline-block; padding: 0 .5ch;}
@@ -751,12 +759,12 @@ echo "<div class=breadcrumb>$breadcrumbbase ";
 if ($cid > 0 && (!isset($_SESSION['ltiitemtype']) || $_SESSION['ltiitemtype'] != 0)) {
 	echo " <a href=\"../course/course.php?cid=$cid\">" . Sanitize::encodeStringForDisplay($coursename) . "</a> &gt; ";
 }
-echo " Message List</div>";
+echo _('Messages') . "</div>";
 echo '<div id="headermsglist" class="pagetitle"><h1>';
 if ($limittotagged) {
-	echo _('Tagged Messages');
+	echo _('Tagged messages');
 } else if ($limittonew) {
-	echo _('New Messages');
+	echo _('Unread messages');
 } else {
 	echo _('Messages');
 }
@@ -775,30 +783,6 @@ if ($myrights > 5 && $filtercid > 0) {
 	$cansendmsgs = true;
 	$msgmonitor = 0;
 }
-
-$actbar = array();
-
-if ($cansendmsgs) {
-	$actbar[] = "<button type=\"button\" class=\"primary\" onclick=\"window.location.href='msglist.php?page=$page&cid=$cid&filtercid=$filtercid&filteruid=$filteruid&add=new'\">" . _('Send New Message') . "</button>";
-}
-if ($page == -2) {
-	$actbar[] = "<a href=\"msglist.php?page=1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\">Show All</a>";
-	$actbar[] = "<a href=\"msglist.php?page=-1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\">Limit to New</a>";
-} else if ($page == -1) {
-	$actbar[] = "<a href=\"msglist.php?page=1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\">Show All</a>";
-	$actbar[] = "<a href=\"msglist.php?page=-2&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\">Limit to Tagged</a>";
-} else {
-	$actbar[] = "<a href=\"msglist.php?page=-2&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\">Limit to Tagged</a>";
-	$actbar[] = "<a href=\"msglist.php?page=-1&cid=$cid&filtercid=$filtercid&filteruid=$filteruid\">Limit to New</a>";
-}
-$actbar[] = "<a href=\"sentlist.php?cid=$cid\">Sent Messages</a>";
-
-if ($isteacher && $filtercid > 0 && $msgmonitor == 1) {
-	$actbar[] = "<a href=\"allstumsglist.php?cid=$cid\">Student Messages</a>";
-}
-$actbar[] = '<input type="button" value="Pictures" onclick="rotatepics()" title="View/hide student pictures, if available" />';
-$actbar[] = '<a href="cleanupmsgs.php?cid=' . $cid . '">' . _('Delete old messages') . '</a>';
-echo '<div class="cpmid">' . implode(' | ', $actbar) . '</div>';
 
 $query = "SELECT COUNT(id) FROM imas_msgs WHERE msgto=:msgto AND deleted<2";
 $qarr = array(':msgto' => $userid);
@@ -841,6 +825,28 @@ if ($numpages == 0 && $filteruid > 0) {
 	}
 	$numpages = ceil($stm->fetchColumn(0) / $threadsperpage);
 }
+
+echo '<div class="cpmid message-toolbar">';
+if ($cansendmsgs) {
+	echo "<a class=\"abutton primary\" href=\"msglist.php?page=$page&amp;cid=$cid&amp;filtercid=$filtercid&amp;filteruid=$filteruid&amp;add=new\">" . _('New message') . "</a>";
+}
+echo '<nav class="message-folders" aria-label="' . _('Message folders') . '">';
+foreach ([1 => _('Inbox'), -1 => _('Unread'), -2 => _('Tagged')] as $folderPage => $folderLabel) {
+	$current = ($folderPage == 1 ? $page > 0 : $page == $folderPage) ? ' aria-current="page"' : '';
+	echo "<a$current href=\"msglist.php?page=$folderPage&amp;cid=$cid&amp;filtercid=$filtercid&amp;filteruid=$filteruid\">$folderLabel</a>";
+}
+echo "<a href=\"sentlist.php?cid=$cid\">" . _('Sent') . "</a>";
+if ($isteacher && $filtercid > 0 && $msgmonitor == 1) {
+	echo "<a href=\"allstumsglist.php?cid=$cid\">" . _('Student messages') . "</a>";
+}
+echo '</nav>';
+echo '<details class="message-tools"><summary>' . _('Message tools') . '</summary>';
+if ($numpages > 0) {
+	echo '<button type="button" class="secondary" onclick="rotatepics()">' . _('Toggle sender pictures') . '</button> ';
+}
+echo '<a href="cleanupmsgs.php?cid=' . $cid . '">' . _('Delete old messages') . '</a>';
+echo '</details></div>';
+
 $prevnext = '';
 if ($numpages > 1 && !$limittotagged && !$limittonew) {
 	$prevnext .= '<nav aria-labelledby="pagelbl">';
@@ -889,33 +895,25 @@ if ($numpages > 1 && !$limittotagged && !$limittonew) {
 	$prevnext .= '</nav>';
 	echo "<div>$prevnext</div>\n";
 }
-$address = $GLOBALS['basesiteurl'] . "/msgs/msglist.php?cid=$cid&filtercid=";
-
-
 ?>
-<script type="text/javascript">
-	function chgfilter() {
-		var filtercid = document.getElementById("filtercid").value;
-		var filteruid = document.getElementById("filteruid").value;
-		window.location = "<?php echo $address; ?>" + filtercid + "&filteruid=" + filteruid;
-	}
-</script>
-<form id="qform" method=post action="msglist.php?page=<?php echo $page; ?>&cid=<?php echo $cid; ?>">
-	<p><label for="filtercid">Filter by course</label>: <select id="filtercid" onchange="chgfilter()">
+<form class="message-filters" method="get" action="msglist.php" aria-label="<?= _('Filter messages') ?>">
+	<input type="hidden" name="cid" value="<?= $cid ?>">
+	<?php if ($page < 0) { ?><input type="hidden" name="page" value="<?= $page ?>"><?php } ?>
+	<label for="filtercid"><?= _('Course') ?> <select id="filtercid" name="filtercid">
 			<?php
 			echo "<option value=\"0\" ";
 			if ($filtercid == 0) {
 				echo "selected=1 ";
 			}
-			echo ">All courses</option>";
+			echo ">" . _('All courses') . "</option>";
 			echo getCourseOpts(false, $filtercid);
-			echo "</select> ";
+			echo "</select></label> ";
 
-			echo '<label for="filteruid">By sender</label>: <select id="filteruid" class="pii-full-name" onchange="chgfilter()"><option value="0" ';
+			echo '<label for="filteruid">' . _('Sender') . ' <select id="filteruid" name="filteruid" class="pii-full-name"><option value="0" ';
 			if ($filteruid == 0) {
 				echo 'selected="selected" ';
 			}
-			echo '>All</option>';
+			echo '>' . _('All senders') . '</option>';
 			$query = "SELECT DISTINCT imas_users.id, imas_users.LastName, imas_users.FirstName FROM imas_users ";
 			$query .= "JOIN imas_msgs ON imas_msgs.msgfrom=imas_users.id WHERE imas_msgs.msgto=:msgto";
 			if ($filtercid > 0) {
@@ -939,13 +937,23 @@ $address = $GLOBALS['basesiteurl'] . "/msgs/msglist.php?cid=$cid&filtercid=";
 				}
 				echo '>' . Sanitize::encodeStringForDisplay($sname) . '</option>';
 			}
-			echo "</select></p>";
+			echo "</select></label>";
 
-			?>
-			Check: <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',false)">None</button>
-			With Selected: <input type=submit class="secondarybtn" name="unread" value="Mark as Unread">
-			<input type=submit class="secondarybtn" name="markread" value="Mark as Read">
-			<input type=submit class="secondarybtn" name="remove" value="Delete" onclick="return confirm('<?php echo _('Are you SURE you want to delete these messages?'); ?>');">
+	?>
+	<button class="secondary" type="submit"><?= _('Apply filters') ?></button>
+</form>
+<?php if ($numpages == 0) { ?>
+	<p class="cpmid"><?= $limittotagged ? _('No tagged messages for these filters.') :
+		($limittonew ? _('No unread messages for these filters.') : _('No messages for these filters.')) ?></p>
+<?php } else { ?>
+<form id="qform" method="post" action="msglist.php?page=<?= $page ?>&amp;cid=<?= $cid ?>&amp;filtercid=<?= $filtercid ?>&amp;filteruid=<?= $filteruid ?>">
+	<div class="message-bulk">
+		<button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',true)"><?= _('Select all') ?></button>
+		<button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',false)"><?= _('Clear selection') ?></button>
+		<input type="submit" class="secondarybtn" name="unread" value="<?= _('Mark as unread') ?>">
+		<input type="submit" class="secondarybtn" name="markread" value="<?= _('Mark as read') ?>">
+		<input type="submit" class="secondarybtn" name="remove" value="<?= _('Delete selected') ?>" onclick="return confirm('<?php echo _('Are you SURE you want to delete these messages?'); ?>');">
+	</div>
 
 
 			<table class="gb narrowcards" id="myTable">
@@ -992,13 +1000,14 @@ $address = $GLOBALS['basesiteurl'] . "/msgs/msglist.php?cid=$cid&filtercid=";
 					$stm->execute($qarr);
 					$line = $stm->fetch(PDO::FETCH_ASSOC);
 					if ($line === false) {
-						echo "<tr><td></td><td>No messages</td><td></td></tr>";
+						echo '<tr><td colspan="8">' . _('No more messages on this page.') . '</td></tr>';
 					}
 					$cnt = 0;
 					while ($line !== false) {
 						if (trim($line['title']) == '') {
 							$line['title'] = '[No Subject]';
 						}
+						$selectionLabel = Sanitize::encodeStringForDisplay(sprintf(_('Select message %s'), $line['title']));
 						$n = 0;
 						while (strpos($line['title'], 'Re: ') === 0) {
 							$line['title'] = substr($line['title'], 4);
@@ -1017,15 +1026,15 @@ $address = $GLOBALS['basesiteurl'] . "/msgs/msglist.php?cid=$cid&filtercid=";
 						} else {
 							echo 'class="' . $stripe . '"';
 						}
-						echo "><td><input type=checkbox name=\"checked[]\" value=\"" . Sanitize::onlyInt($line['id']) . "\" id=\"cb" . Sanitize::onlyInt($line['id']) . "\"/></td><td>";
-						echo '<label for="cb' . Sanitize::onlyInt($line['id']) . '">';
+						echo '><td><input type="checkbox" name="checked[]" value="' . Sanitize::onlyInt($line['id']) .
+							'" aria-label="' . $selectionLabel . '"></td><td>';
 						echo "<a href=\"viewmsg.php?page=$page&cid=$cid&filtercid=$filtercid&filteruid=$filteruid&type=msg&msgid=" . Sanitize::onlyInt($line['id']) . "\">";
 						if ($line['viewed'] == 0) {
 							echo "<b>" . $line['title'] . "</b>";
 						} else {
 							echo $line['title'];
 						}
-						echo "</a></label></td><td>";
+						echo "</a></td><td>";
 						if ($line['replied'] == 1) {
 							echo "Yes";
 						}
@@ -1049,7 +1058,7 @@ $address = $GLOBALS['basesiteurl'] . "/msgs/msglist.php?cid=$cid&filtercid=";
 						}
 
 						echo "</td><td>";
-						echo '<button type=button class=plain onclick="toggletagged(' . Sanitize::onlyInt($line['id']) . ');" role="switch" aria-checked="' . ($line['tagged'] == 1 ? 'true' : 'false') . '" aria-label="' . _('Tag post') . '">';
+						echo '<button type=button class=plain onclick="toggletagged(' . Sanitize::onlyInt($line['id']) . ');" role="switch" aria-checked="' . ($line['tagged'] == 1 ? 'true' : 'false') . '" aria-label="' . _('Tag message') . '">';
 						if ($line['tagged'] == 1) {
 							echo "<img class=\"pointer\" id=\"tag" . Sanitize::onlyInt($line['id']) . "\" src=\"$staticroot/img/flagfilled.svg\" alt=\"\"/>";
 						} else {
@@ -1078,10 +1087,6 @@ $address = $GLOBALS['basesiteurl'] . "/msgs/msglist.php?cid=$cid&filtercid=";
 if ($prevnext != '') {
 	echo "<p>$prevnext</p>";
 }
-if ($cansendmsgs) {
-	echo "<p><button type=\"button\" onclick=\"window.location.href='msglist.php?page=$page&cid=$cid&filtercid=$filtercid&filteruid=$filteruid&add=new'\">" . _('Send New Message') . "</button></p>";
 }
-
-echo '<p>&nbsp;</p>';
 require_once "../footer.php";
 ?>

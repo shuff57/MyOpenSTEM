@@ -404,6 +404,12 @@ function displayQuestionList(results) {
             $actionsMenu.append($('<li>').append($('<a>').attr('href', editqaddr).text(_('Edit Code'))));
         }
         $actionsMenu.append($('<li>').append($('<a>').attr('href', editqaddr + '&template=true').text(_('Template (Copy)'))));
+        $actionsMenu.append($('<li>').append($('<a>', {
+            href: 'showlicense.php?id=' + encodeURIComponent(q['id']),
+            target: '_blank',
+            rel: 'noopener',
+            text: _('License and attribution')
+        })));
         if (results.type=='libs') {
             var $wronglibA = $('<a href="#" class="wronglibtoggle">')
                 .text((q['junkflag'] == 1) ? _('Un-mark as in wrong library') : _('Mark as in wrong library'))
@@ -429,8 +435,8 @@ function displayQuestionList(results) {
                 };
             })(i, q['id']));
 
-        var $dropdownToggle = $('<button role="button" class="dropdown-toggle arrow-down secondary" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">')
-            .append($('<span class="sr-only">').text('More'));
+        var $dropdownToggle = $('<button type="button" class="dropdown-toggle arrow-down secondary" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">')
+            .append($('<span class="sr-only">').text(_('More question actions')));
 
         var $actionsTd = $('<td>').append(
             $('<div class="dropdown splitbtn nowrap">').append($previewBtn, $dropdownToggle, $actionsMenu)
@@ -490,6 +496,12 @@ function displayQuestionList(results) {
         }
         $tbody.append($row);
     }
+    if (!$tbody.children().length) {
+        $tbody.append($('<tr>').append($('<td>', {
+            colspan: colcnt,
+            text: _('No matching questions. Try a different library or search term.')
+        })));
+    }
     $("#myTable").empty().append($thead, $tbody);
     rendermathnode(document.getElementById("myTable"));
     setupTooltips("#myTable");
@@ -501,6 +513,7 @@ function displayQuestionList(results) {
     }
     $(".dropdown-toggle").dropdown();
     if (window.top == window.self && document.getElementById("addbar")) {
+         $("#addbar.footerbar").addClass("sr-only");
          $("#selq input[type=checkbox]").on("change", function () {
              if (!$("#addbar").hasClass("nofooterbar")) {
                 $("#addbar").addClass("footerbar");

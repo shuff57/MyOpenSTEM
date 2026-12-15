@@ -51,6 +51,29 @@ body:has(.stem-home) {
     overflow-wrap: anywhere;
 }
 
+.stem-home-tools {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: .25rem .5rem;
+    max-inline-size: 30rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.stem-home-tools a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    padding-inline: .5rem;
+    border-radius: var(--stem-radius);
+}
+
+.stem-home-tools a:hover {
+    background: var(--stem-tint);
+}
+
 .stem-home .block {
     margin: 0;
     padding: .9rem 1rem;
@@ -64,14 +87,14 @@ body:has(.stem-home) {
     margin: 0;
     font-size: 1.0625rem;
 }
-.stem-home .stem-teaching-heading {
+.stem-home .stem-course-list-heading {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: .4rem .85rem;
 }
-.stem-home .stem-teaching-heading a.abutton {
+.stem-home .stem-course-list-heading a.abutton {
     margin: 0;
 }
 
@@ -156,5 +179,9 @@ body:has(.stem-home) {
 
     .stem-home :is(#leftcolumn, #rightcolumn) {
         min-width: 0;
+    }
+
+    .stem-home-tools {
+        justify-content: flex-start;
     }
 }

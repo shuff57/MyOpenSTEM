@@ -45,8 +45,13 @@
 				$_SESSION[$cid.'viewcalas'] = $userid;
 			}
 		} else if (isset($_SESSION[$cid.'viewcalas'])) {
-			$userid = $_SESSION[$cid.'viewcalas'];
-			$viewcalasstu = true;
+			$previewStudentId = $_SESSION[$cid.'viewcalas'];
+			if (isset($stunames[$previewStudentId])) {
+				$userid = $previewStudentId;
+				$viewcalasstu = true;
+			} else {
+				unset($_SESSION[$cid.'viewcalas']);
+			}
 		}
 		if ($viewcalasstu) {
 			$studentid = $userid;
@@ -75,7 +80,7 @@
 		showcalendar("showcalendar");
 		exit;
 	}
-	$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/course.js?v=121026\"></script>";
+	$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/course.js?v=121515a\"></script>";
 	if ($editingon) {
 		$loadiconfont = true;
 	}
@@ -117,25 +122,27 @@
 		window.location.href = "showcalendar.php?cid='.$cid.'&viewcalas="+el.value;
 		}</script>';
 	echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-	echo "&gt; Calendar</div>";
-	echo '<div id="headercalendar" class="pagetitle"><h1>Calendar</h1></div>';
+	echo ' &gt; '._('Calendar').'</div>';
+	echo '<div id="headercalendar" class="pagetitle"><h1>'._('Calendar').'</h1></div>';
 
 	if (isset($teacherid) || $viewcalasstu) {
-		echo "<div class=\"cpmid\">";
+		echo '<div class="cpmid flexgroup">';
 	}
 	if (isset($teacherid)) {
-		echo "<a id=\"mcelink\" href=\"managecalitems.php?from=cal&cid=$cid\">Manage Events</a> | ";
+		echo '<a class="abutton" id="mcelink" href="managecalitems.php?from=cal&amp;cid='.$cid.'">'._('Manage calendar events').'</a>';
 		if ($editingon) {
-			echo '<a href="showcalendar.php?cid='.$cid.'&editing=off">'._('Disable Drag-and-drop Editing').'</a> ';
+			echo '<a class="abutton" href="showcalendar.php?cid='.$cid.'&amp;editing=off">'._('Done editing dates').'</a> ';
 		} else {
-			echo '<a href="showcalendar.php?cid='.$cid.'&editing=on">'._('Enable Drag-and-drop Editing').'</a> ';
+			echo '<a class="abutton" href="showcalendar.php?cid='.$cid.'&amp;editing=on">'._('Edit dates on calendar').'</a> ';
 		}
-		//echo '<a href="exportcalfeed.php?cid='.$cid.'">'._('Export Calendar Feed').'</a>';
-		echo '<br>';
+	}
+	if ($viewcalasstu) {
+		echo '<p>'.Sanitize::encodeStringForDisplay(sprintf(_('Viewing calendar for %s'), $stunames[$userid])).'</p>';
+		echo '<a class="abutton" href="showcalendar.php?cid='.$cid.'&amp;viewcalas=0">'._('Return to instructor calendar').'</a>';
 	 }
 	 if ((isset($teacherid) || $viewcalasstu)) {
-		if (!$editingon) {
-			echo '<label>'._('View calendar as:').' <select onchange="changeviewcalas(this)">';
+		if (!$editingon && $stunames) {
+			echo '<label>'._('Preview calendar as').' <select onchange="changeviewcalas(this)">';
 			echo '<option value=0'.(!$viewcalasstu ? ' selected':'').'>'._('Instructor').'</option>';
 			foreach ($stunames as $id=>$name) {
 				echo '<option value='.$id.($userid == $id ? ' selected':'').'>'.Sanitize::encodeStringForDisplay($name).'</option>';
@@ -145,8 +152,8 @@
 		echo "</div>";
 	 }
 	 if ($editingon) {
-		 echo '<p>'._('Drag-and-drop events to change dates. Note that time of day is not changed - use Mass Change Dates for that.').'</p>';
-		 echo '<p>'.sprintf(_('Drag-and-drop is not keyboard accessible. Use <%s>Mass Change Dates</a> instead.'),'a href="masschgdates.php?cid='.$cid.'"').'</p>';
+		 echo '<p>'.sprintf(_('Drag an event to change its date. Use %s to edit dates with the keyboard or change times.'),
+			'<a href="masschgdates.php?cid='.$cid.'">'._('Mass Change Dates').'</a>').'</p>';
 		 echo '<p>'._('Item Legend:').' <span class="icon-startdate"></span>'. _('Available After date');
 		 echo ', <span class="icon-enddate"></span> '. _('Available Until (Due) date');
 		 echo ', <span class="icon-eye2"></span>'. _('Assessment Review date');

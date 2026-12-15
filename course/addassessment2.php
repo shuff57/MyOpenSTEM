@@ -782,7 +782,6 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
                     $line['showcat'] = 0;
                     $line['timelimit'] = 0;
 					$taken = false;
-					$savetitle = _("Create and add questions");
 
       }
       if (($introjson=json_decode($line['intro']))!==null) { //is json intro
@@ -1080,11 +1079,12 @@ if ($overwriteBody==1) {
 		require_once "addassessment2form.php";
 	?>
 
-	<div class=submit>
-		<input type=submit onclick="showinvalid(event)" value="<?php echo $savetitle;?>">
-	</div>
+    <?php if (isset($_GET['id'])) { ?>
+        <div class="submit">
+            <input type="submit" onclick="showinvalid(event)" value="<?= Sanitize::encodeStringForDisplay($savetitle) ?>">
+        </div>
+    <?php } ?>
 	</form>
-	<p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p>
 <?php
 }
 	require_once "../footer.php";

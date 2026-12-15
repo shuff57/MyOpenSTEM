@@ -136,6 +136,8 @@ $vueData = array(
         <button type="submit" name="quickdraft" value="1" class="primary" onclick="showinvalid(event)"><?php echo _('Create hidden draft'); ?></button>
         <p><?php echo _('Add questions now and set availability when you are ready.'); ?></p>
     </div>
+    <details class="stem-assessment-advanced">
+        <summary><?= _('Customize availability and settings') ?></summary>
 	<?php } ?>
 
 	<span class=form id=showlabel><?php echo _('Availability');?>:</span>
@@ -222,7 +224,6 @@ $vueData = array(
 	</div><br class=form />
     </details>
 
-	<?php if ($isNewAssessment) { ?><details class="stem-assessment-advanced"><summary><?php echo _('More assessment settings'); ?></summary><?php } ?>
 	<fieldset>
 		<legend><?php echo _('Assessment Options');?></legend>
 		<div v-if="reqscoreOptions.length > 0">
@@ -877,7 +878,12 @@ $vueData = array(
 		</details>
 		</div>
 	</fieldset>
-	<?php if ($isNewAssessment) { ?></details><?php } ?>
+	<?php if ($isNewAssessment) { ?>
+        <div class="submit">
+            <button type="submit" onclick="showinvalid(event)"><?= _('Create assessment with these settings') ?></button>
+        </div>
+    </details>
+    <?php } ?>
 	<div v-if="showDisplayDialog" class="fullwrap">
 		<div class="dialog-overlay">
 			<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialoghdr">

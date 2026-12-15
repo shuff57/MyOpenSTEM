@@ -1,6 +1,6 @@
 <template>
   <table class="scorelist">
-    <caption class="sr-only">Scores</caption>
+    <caption class="sr-only">{{ $t('summary-scorelist') }}</caption>
     <thead>
       <tr>
         <th>{{ $t('scorelist-question') }}</th>
@@ -10,7 +10,7 @@
     <tbody>
     <tr v-for="(question,index) in questions" :key="index">
       <td>
-        <icons :name="question.status" />
+        <icons :name="awaitingGrade[index] ? 'timer' : question.status" :alt="awaitingGrade[index] ? '' : undefined" />
         {{ $t('question_n', {n: index+1}) }}
         <em v-if="question.extracredit" class="small subdued">
           {{ $t('extracredit') }}
@@ -20,9 +20,12 @@
         {{ $t('scorelist-unattempted') }}
       </td>
       <td v-else>
-        {{ $t('scorelist-pts', {
-          pts: question.gbscore, 
-          poss: question.points_possible}) }}
+        <span v-if="!awaitingGrade[index] || question.parts.length > 1">
+          {{ $t('scorelist-pts', { pts: question.gbscore, poss: question.points_possible }) }}
+        </span>
+        <span v-if="awaitingGrade[index]" class="question-awaiting-grade subdued">
+          {{ $t('qdetails-awaiting_grade') }}
+        </span>
         &nbsp;&nbsp;
         <click-to-show
           v-if = "question.has_details"
@@ -60,6 +63,13 @@ export default {
   computed: {
     questions () {
       return store.assessInfo.questions;
+    },
+    awaitingGrade () {
+      const pending = {};
+      for (const i in this.questions) {
+        pending[i] = this.questions[i].parts?.some(part => part.req_manual);
+      }
+      return pending;
     },
     noTries () {
       var out = {};

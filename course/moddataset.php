@@ -1032,7 +1032,8 @@
 <details class="writer-details"<?= isset($_GET['dad']) || isset($_FILES['dadquestion']) ? ' open' : '' ?>>
     <summary><?= _('Open a DAD question file') ?></summary>
     <form method="post" enctype="multipart/form-data" action="<?= Sanitize::encodeStringForDisplay($importAction) ?>">
-        <label><?= _('DAD question file') ?> <input type="file" name="dadquestion" accept=".php,.txt,.mom,text/plain" required></label>
+        <label><?= _('DAD question file') ?> <input type="file" name="dadquestion" accept=".php,.txt,.mom,text/plain" required aria-describedby="writer-dad-help"></label>
+        <p id="writer-dad-help"><?= _('Load the file to review the question in the editor before saving it.') ?></p>
         <button type="submit"><?= _('Load into editor') ?></button>
     </form>
 </details>

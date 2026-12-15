@@ -14,7 +14,7 @@
 
       <settings-list />
 
-      <div class="settings-list">
+      <div v-if="aInfo.has_password || aInfo.isgroup > 0" class="settings-list">
         <div class="flexrow" v-if="aInfo.has_password">
           <div>
             <icons name="lock" size="small"/>
@@ -129,7 +129,7 @@
           class="secondary"
           @click="exitAssess"
         >
-          {{ $t('closed-exit') }}
+          {{ $t(aInfo.is_diag ? 'closed-exit' : 'assessment-back_to_course') }}
         </button>
       </p>
     </div>

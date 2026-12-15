@@ -49,7 +49,7 @@
 
 
 	$pagetitle = "Forums";
-	$placeinhead = "<style type=\"text/css\">\n@import url(\"$staticroot/forums/forums.css\");\n</style>\n";
+	$placeinhead = "<style type=\"text/css\">\n@import url(\"$staticroot/forums/forums.css?v=20261215\");\n</style>\n";
 	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/thread.js?v=021326"></script>';
 	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/forumthreadcache.js?v=090226"></script>';
 	$placeinhead .= "<script type=\"text/javascript\">var AHAHsaveurl = '" . $GLOBALS['basesiteurl'] . "/forums/savetagged.php?cid=$cid';</script>";
@@ -124,6 +124,18 @@
 	}
 	flattenitems($itemorder,$forumcourseorder,$forumhidden,false);
 
+	$visibleForumOrder = [];
+	foreach ($forumcourseorder as $forumid) {
+		if (!isset($forumdata[$forumid])) {
+			continue;
+		}
+		$forum = $forumdata[$forumid];
+		if ($isteacher || (!in_array($forumid, $forumhidden) &&
+			($forum['avail'] == 2 || ($forum['avail'] == 1 && $forum['startdate'] < $now && $forum['enddate'] > $now)))) {
+			$visibleForumOrder[] = $forumid;
+		}
+	}
+
 	//construct tag list selector
 	$taginfo = array();
 	foreach ($forumcourseorder as $forumid) {
@@ -144,12 +156,7 @@
 	if (count($taginfo)==0) {
 		$tagfilterselect = '';
 	} else {
-		if (count($taginfo)>1) {
-			$tagfilterselect = 'Category: ';
-		} else {
-			$tagfilterselect = $catname .': ';
-		}
-		$tagfilterselect .= '<select name="tagfiltersel">';
+		$tagfilterselect = '<select name="tagfiltersel">';
 		$tagfilterselect .= '<option value="">All</option>';
 		foreach ($taginfo as $catname=>$tagarr) {
 			if (count($taginfo)>1) {
@@ -166,37 +173,33 @@
 		}
 		$tagfilterselect .= '</select>';
 	}
-	echo '<div class="cpmid">';
-	echo '<a href="newthreads.php?cid='.$cid.'">'._('New Forum Posts').'</a> | ';
-	echo '<a href="flaggedthreads.php?cid='.$cid.'">'._('Flagged Forum Posts').'</a>';
-	echo '</div>';
-
-	if ($searchtype=='none') {
-		echo '<div id="headerforums" class="pagetitle"><h1>Forums</h1></div>';
-	} else {
-		echo '<div id="headerforums" class="pagetitle"><h1>Forum Search Results</h1></div>';
-	}
+	echo '<div id="headerforums" class="pagetitle"><h1>' .
+		($searchtype === 'none' ? _('Forums') : _('Forum search results')) . '</h1></div>';
+	if ($visibleForumOrder || $searchtype !== 'none') {
 ?>
+		<nav class="cpmid forum-page-nav" aria-label="<?= _('Forum activity') ?>">
+			<?php if ($searchtype !== 'none') { ?>
+				<a href="forums.php?cid=<?= $cid ?>&amp;clearsearch=true"><?= _('Back to forums') ?></a>
+			<?php } ?>
+			<a href="newthreads.php?cid=<?= $cid ?>"><?= _('New forum posts') ?></a>
+			<a href="flaggedthreads.php?cid=<?= $cid ?>"><?= _('Flagged forum posts') ?></a>
+		</nav>
 
-
-	<div id="forumsearch">
-	<form method="post" action="forums.php?cid=<?php echo $cid;?>">
-		<p>
-		<label for="search">Search</label>: <input type=text id="search" name="search" value="<?php echo Sanitize::encodeStringForDisplay($searchstr);?>" />
-		<span role="radiogroup" aria-label="what to search">
-		<label><input type="radio" name="searchtype" value="thread" <?php if ($searchtype!='posts') {echo 'checked="checked"';}?>/>All thread subjects</label>
-		<label><input type="radio" name="searchtype" value="posts" <?php if ($searchtype=='posts') {echo 'checked="checked"';}?>/>All posts</label>
-		</span>
-		<?php
-		if ($tagfilterselect != '') {
-			echo "Limit by $tagfilterselect";
-		}
-		?>
-		<input name="searchsubmit" type="submit" value="Search"/>
-		</p>
-	</form>
-	</div>
+		<form class="forum-search" role="search" aria-label="<?= _('Search forums') ?>" method="post" action="forums.php?cid=<?= $cid ?>">
+			<label for="search"><?= _('Search forums') ?></label>
+			<input type="search" id="search" name="search" value="<?= Sanitize::encodeStringForDisplay($searchstr) ?>">
+			<fieldset>
+				<legend><?= _('Search in') ?></legend>
+				<label><input type="radio" name="searchtype" value="thread" <?= $searchtype !== 'posts' ? 'checked' : '' ?>> <?= _('Topic titles') ?></label>
+				<label><input type="radio" name="searchtype" value="posts" <?= $searchtype === 'posts' ? 'checked' : '' ?>> <?= _('All posts') ?></label>
+			</fieldset>
+			<?php if ($tagfilterselect !== '') { ?>
+				<label><?= _('Filter by tag') ?> <?= $tagfilterselect ?></label>
+			<?php } ?>
+			<button class="primary" name="searchsubmit" type="submit"><?= _('Search') ?></button>
+		</form>
 <?php
+	}
 if ($searchtype == 'thread') {
 	//doing a search of thread subjects
 	$now = time();
@@ -242,7 +245,7 @@ if ($searchtype == 'thread') {
 		$threadids[] = $line['id'];
 	}
 	if (count($threadids)==0) {
-		echo 'No results';
+		echo '<p class="cpmid">' . _('No forum posts match your search.') . '</p>';
 	} else {
 		$limthreads = implode(',', array_map('intval', $threadids));
     	$query = "SELECT threadid,COUNT(id) AS postcount,MAX(postdate) AS maxdate FROM imas_forum_posts ";
@@ -421,12 +424,14 @@ if ($searchtype == 'thread') {
 	}
 
 } else {
-	if (count($forumdata)==0) {
-		if ($isteacher) {
-			echo '<p>There are no forums in this class yet.  You can add forums from the course page.</p>';
-		} else {
-			echo '<p>There are no active forums at this time.</p>';
+	if (!$visibleForumOrder) {
+		echo '<div class="cpmid"><p>' .
+			($isteacher ? _('There are no forums in this course yet. You can add one from the course page.') : _('There are no active forums in this course.')) .
+			'</p><a href="../course/course.php?cid=' . $cid . '">' . _('Back to course') . '</a>';
+		if (!$isteacher && isset($coursemsgset) && $coursemsgset < 4) {
+			echo ' <a href="../msgs/msglist.php?cid=' . $cid . '">' . _('Go to messages') . '</a>';
 		}
+		echo '</div>';
 	} else {
 	//default display
 
@@ -498,14 +503,9 @@ if ($searchtype == 'thread') {
 		$newcnt[$row[0]] = $row[1];
 	}
 
-	foreach ($forumcourseorder as $forumid) {
-		if (!isset($forumdata[$forumid])) { continue; }
+	foreach ($visibleForumOrder as $forumid) {
 		$forumblockhidden = in_array($forumid, $forumhidden);
 		$line = $forumdata[$forumid];
-
-		if (!$isteacher && (!($line['avail']==2 || ($line['avail']==1 && $line['startdate']<$now && $line['enddate']>$now)) || $forumblockhidden)) {
-				continue;
-		}
 		echo "<tr><td>";
 		echo '<div class="flexrow"><span style="flex-grow:1">';
         if (($line['avail']==2 || ($line['avail']==1 && $line['startdate']<$now && $line['enddate']>$now)) && !$forumblockhidden) {
@@ -513,7 +513,7 @@ if ($searchtype == 'thread') {
         } else {
             echo '<i>';
         }
-        echo "<a href=\"thread.php?cid=$cid&forum={$line['id']}\">".Sanitize::encodeStringForDisplay($line['name'])."</a></b> ";
+        echo "<a href=\"thread.php?cid=$cid&forum={$line['id']}\">".Sanitize::encodeStringForDisplay($line['name'])."</a> ";
         if (($line['avail']==2 || ($line['avail']==1 && $line['startdate']<$now && $line['enddate']>$now)) && !$forumblockhidden) {
             echo '</b>';
         } else {

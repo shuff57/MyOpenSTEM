@@ -3,7 +3,7 @@
     <summary-header class="headerpane" ref="header" />
     <div class="flexpanes" v-show="ready">
       <div class="summary-main" style="flex-grow: 1">
-        <div class="summary-card">
+        <div v-if="ainfo.is_diag" class="summary-card">
           <summary-diag-info />
         </div>
 

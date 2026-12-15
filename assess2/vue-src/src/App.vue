@@ -124,7 +124,7 @@ export default {
         return this.$t('unload-unsubmitted_work');
       } else if (!store.inProgress) {
         // do nothing
-      } else if (Object.keys(actions.getChangedQuestions()).length > 0 &&
+      } else if (Object.keys(actions.getChangedQuestions(undefined, { forSubmission: false })).length > 0 &&
         !this.prewarned
       ) {
         evt.preventDefault();

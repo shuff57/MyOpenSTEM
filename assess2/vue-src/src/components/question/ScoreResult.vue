@@ -4,10 +4,9 @@
       :class="['scoreresult', status.general]"
       tabindex = "-1"
       v-if="expanded"
-      @keydown.tab = "tabDown"
     >
       <p v-if="showScores">
-        {{ $t('scoreresult-scorelast') }}
+        {{ $t(hasManualScore ? 'scoreresult-score_so_far' : 'scoreresult-scorelast') }}
         <strong>
           {{ $t('scoreresult-scorepts',
             {pts: qdata.score, poss: qdata.points_possible }) }}.
@@ -23,7 +22,7 @@
       </p>
       <p v-if="showScores && showRetryButtons && status.general !== 'correct' && status.partcount > 1 && (status.firstincorrect > -1 || status.untried > 0)">
         {{ partStatusMessage }}
-        <a v-if="status.firstincorrect > -1" class="sr-only" ref="jumpbefore"
+        <a v-if="status.firstincorrect > -1" class="sr-only showonfocus"
           href="#" @click.prevent="jumpBeforeIncorrect">
           {{ $t('scoreresult-jumptoincorrectstart') }}.
         </a>
@@ -31,7 +30,7 @@
           href="#" @click.prevent="jumpToIncorrect">
           {{ $t('scoreresult-jumptoincorrect') }}.
         </a>
-        <a v-if="status.untried > 0" href="#" @click.prevent="jumpToLastTried">
+        <a v-if="status.untried > 0 && status.lasttried > -1" href="#" @click.prevent="jumpToLastTried">
           {{ $t('scoreresult-jumptolast') }}.
         </a>
       </p>
@@ -123,11 +122,15 @@ export default {
         let correct = 0;
         let incorrect = 0;
         let zeroweight = 0;
+        let pending = 0;
         for (let i = 0; i < this.qdata.parts.length; i++) {
           if (parseFloat(this.qdata.answeights[i]) === 0) {
             zeroweight++;
           } else if (!this.qdata.parts[i].hasOwnProperty('rawscore')) {
             untried++;
+          } else if (this.qdata.parts[i].req_manual) {
+            lasttried = i;
+            pending++;
           } else if (this.qdata.parts[i].rawscore > 0.99) {
             lasttried = i;
             correct++;
@@ -136,17 +139,18 @@ export default {
             if (this.qdata.parts[i].rawscore < 0.01) {
               incorrect++; // only count as totally incorrect if 0
             }
-            if (firstincorrect < 0 && !this.qdata.parts[i].req_manual) {
+            if (firstincorrect < 0) {
+              firstincorrect = -1;
               if (this.qdata.parts[i].try < this.qdata.tries_max) {
                 firstincorrect = i;
-              } else {
-                firstincorrect = -1; // note there's an incorrect part, but don't indicate specific part
               }
             }
           }
         }
 
-        if (this.qdata.singlescore) {
+        if (pending > 0 && correct + pending === partcount - zeroweight) {
+          statusgeneral = 'neutral';
+        } else if (this.qdata.singlescore && pending === 0) {
           if (this.qdata.rawscore > 0.99) {
             statusgeneral = 'correct';
           } else if (this.qdata.rawscore < 0.01) {
@@ -173,7 +177,7 @@ export default {
     },
     partStatusMessage () {
       // if multipart and should show details;
-      if (this.status.partcount > 1 && this.status.general !== 'neutral') {
+      if (this.status.partcount > 1) {
         if (this.status.firstincorrect === -2) {
           return this.$t('scoreresult-allpartscorrect');
         } else {
@@ -220,16 +224,13 @@ export default {
     submitAssess () {
       actions.submitAssessment();
     },
-    tabDown () {
-      this.$refs.jumpbefore.classList.remove("sr-only");
-    },
-    jumpToIncorrect (event) {
+    jumpToIncorrect () {
       this.focusOnPart(this.status.firstincorrect, "onel");
     },
-    jumpBeforeIncorrect (event) {
+    jumpBeforeIncorrect () {
       this.focusOnPart(this.status.firstincorrect, "afterprevel");
     },
-    jumpToLastTried (event) {
+    jumpToLastTried () {
       this.focusOnPart(this.status.lasttried, "afterel");
     },
     getQuestionEl (pn) {
@@ -256,12 +257,15 @@ export default {
     focusOnPart (pn, type) {
       //type: "onel", "afterel", or "afterprevel"
       const tofocus = this.getQuestionEl(pn);
+      if (!tofocus) {
+        return;
+      }
       if (type === "afterel") {
-        window.$(tofocus[0]).nextAll('.afterquestion').first().attr('tabindex', '-1')[0].focus();
+        const after = window.$(tofocus[0]).nextAll('.afterquestion').first().attr('tabindex', '-1')[0];
+        (after || tofocus[0]).focus();
       } else if (type === "afterprevel") {
-        const prev = this.closestPreceding(tofocus, '.afterquestion,div[id^=questionwrap]');
-        prev.attr('tabindex', '-1')[0].focus();
-        prev[0].scrollIntoView();
+        const prev = this.closestPreceding(tofocus[0], '.afterquestion,div[id^=questionwrap]');
+        (prev.attr('tabindex', '-1')[0] || tofocus[0]).focus();
       } else {
         if (tofocus[1]) { // if MQ
           window.MQ(tofocus[0]).focus();

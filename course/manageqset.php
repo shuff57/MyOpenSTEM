@@ -595,8 +595,8 @@ if ($myrights<20) {
         */
 
 	} else { //DEFAULT DATA MANIPULATION
-		$curBreadcrumb .= " &gt; " . _('Manage Question Set');
-		$pagetitle = _("Question Set Management");
+		$curBreadcrumb .= " &gt; " . _('Manage questions');
+		$pagetitle = _("Manage questions");
 		if ($isadmin) {
 			$page_adminMsg =  '<p>'._("You are in Admin mode, which means actions will apply to all questions, regardless of owner").'</p>';
 		} else if ($isgrpadmin) {
@@ -649,7 +649,7 @@ $qscolmask = getQsearchColMask('manageq');
 
 /******* begin html output ********/
 $placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
-$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=111026\"></script>";
+$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=121526\"></script>";
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=080818\"></script>";
 $placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '" . $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
 $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=060823\" type=\"text/css\" />";
@@ -927,7 +927,13 @@ if (isset($searchtype)) {
 	} else { //DEFAULT DISPLAY
 
 		echo $page_adminMsg;
-
+        ?>
+        <div class="flexrow wrap">
+            <a class="abutton primary" href="moddataset.php?cid=<?= $cid ?>"><?= _('Create a question') ?></a>
+            <button type="button" onclick="libselect()"><?= _('Choose libraries') ?></button>
+            <a class="abutton" href="managelibs.php?cid=<?= $cid ?>"><?= _('Manage libraries') ?></a>
+        </div>
+        <?php
 		require_once('../includes/questionsearch.php');
 		outputSearchUI($searchtype, $searchterms, $search_results);
 
@@ -952,9 +958,6 @@ if (isset($searchtype)) {
         echo ' <li><a href="#" onclick="postWSform(\'license\');return false;" title="',_("Change license or attribution"),'">',_('Change License'), "</a></li>";
 		echo '</ul></span>';
 
-        echo " <input type=button value=\"Add New Question\" onclick=\"window.location='moddataset.php?cid=$cid'\">\n";
-
-		
         echo '</div>';
 		echo '<table cellpadding="5" id="myTable" class="gb zebra potential-question-list" style="clear:both; position:relative;" tabindex="-1"></table>';
         echo '<p><span id="searchnums">' . _('Showing') . ' <span id="searchnumvals"></span></span>

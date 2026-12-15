@@ -40,7 +40,7 @@ if ($_GET['action']=='chguserinfo') {
 }
 switch($_GET['action']) {
 	case "newuser":
-		$pagetitle = _('New Student Signup');
+		$pagetitle = _('Create a student account');
 		break;
 	case "googlelink":
 		$pagetitle = _('Sign in with Google');
@@ -50,22 +50,22 @@ switch($_GET['action']) {
 		$pagetitle = _('Change Your Password');
 		break;
 	case "chguserinfo":
-		$pagetitle = _('User Profile');
+		$pagetitle = _('Account settings');
 		break;
 	case "addpasskey":
 		$pagetitle = _('Add Passkey');
 		break;
 	case "enroll":
-		$pagetitle = _('Enroll in a New Class');
+		$pagetitle = _('Join a course');
 		break;
 	case "unenroll":
 		$pagetitle = _('Unenroll');
 		break;
 	case "resetpw":
-		$pagetitle = _('Reset Password');
+		$pagetitle = _('Reset password');
 		break;
 	case "lookupusername":
-		$pagetitle = _('Lookup Username');
+		$pagetitle = _('Find your username');
 		break;
 	case "forumwidgetsettings":
 		$pagetitle = _('Forum Widget Settings');
@@ -93,9 +93,9 @@ require_once "header.php";
 switch($_GET['action']) {
 	case "newuser":
 		if ($gb == '') {
-			echo "<div class=breadcrumb><a href=\"index.php\">Home</a> &gt; ",_('New Student Signup'),"</div>\n";
+			echo '<div class="breadcrumb"><a href="index.php">', _('Back to sign in'), '</a></div>';
 		}
-		echo '<div id="headerforms" class="pagetitle"><h1>',_('New Student Signup'),'</h1></div>';
+		echo '<div id="headerforms" class="pagetitle"><h1>',_('Create a student account'),'</h1></div>';
 		$googlePending = null;
 		if (!empty($CFG['allow_google_login'])) {
 			require_once __DIR__ . '/includes/googleoauth.php';
@@ -105,9 +105,9 @@ switch($_GET['action']) {
 			echo '<p>'._('You signed in with Google. Finish creating your account below - your name and email have been filled in for you.')."</p>\n";
 		}
 		echo "<form id=\"newuserform\" aria-labelledby=\"headerforms\" class=limitaftervalidate method=post action=\"actions.php?action=newuser$gb\">\n";
-        echo "<span class=form><label for=\"SID\">$longloginprompt:</label></span> <input class=\"form pii-username\" type=\"text\" size=12 id=SID name=SID><BR class=\"form\">\n";
-		echo "<span class=\"form\"><label for=\"pw1\">",_('Choose a password:'),"</label>",getPasswordHintHtml(),"</span><input class=\"form\" type=\"password\" size=20 id=pw1 name=pw1><BR class=\"form\">\n";
-		echo "<span class=\"form\"><label for=\"pw2\">",_('Confirm password:'),"</label></span> <input class=\"form\" type=\"password\" size=20 id=pw2 name=pw2><BR class=\"form\">\n";
+        echo "<span class=form><label for=\"SID\">$longloginprompt:</label></span> <input class=\"form pii-username\" type=\"text\" size=12 id=SID name=SID autocomplete=\"username\" autocapitalize=\"none\" spellcheck=\"false\"><BR class=\"form\">\n";
+		echo "<span class=\"form\"><label for=\"pw1\">",_('Choose a password:'),"</label>",getPasswordHintHtml(),"</span><input class=\"form\" type=\"password\" size=20 id=pw1 name=pw1 autocomplete=\"new-password\"><BR class=\"form\">\n";
+		echo "<span class=\"form\"><label for=\"pw2\">",_('Confirm password:'),"</label></span> <input class=\"form\" type=\"password\" size=20 id=pw2 name=pw2 autocomplete=\"new-password\"><BR class=\"form\">\n";
 		echo "<span class=\"form\"><label for=\"firstname\">",_('Enter First Name:'),"</label></span> <input class=\"form pii-first-name\" type=\"text\" size=20 id=firstname name=firstname autocomplete=\"given-name\" value=\"".($googlePending ? Sanitize::encodeStringForDisplay($googlePending['given_name']) : '')."\"><BR class=\"form\">\n";
 		echo "<span class=\"form\"><label for=\"lastname\">",_('Enter Last Name:'),"</label></span> <input class=\"form pii-last-name\" type=\"text\" size=20 id=lastname name=lastname autocomplete=\"family-name\" value=\"".($googlePending ? Sanitize::encodeStringForDisplay($googlePending['family_name']) : '')."\"><BR class=\"form\">\n";
 		echo "<span class=\"form\"><label for=\"email\">",_('Enter E-mail address:'),"</label></span>  <input class=\"form pii-email\" type=\"text\" size=60 id=email name=email autocomplete=\"email\" value=\"".($googlePending ? Sanitize::encodeStringForDisplay($googlePending['email']) : '')."\"><BR class=\"form\">\n";
@@ -201,7 +201,7 @@ switch($_GET['action']) {
         $_SESSION['newuserstart'] = time();
 		echo '<input type=hidden name=challenge value="'.Sanitize::encodeStringForDisplay($_SESSION['challenge']).'"/>';
 		echo '<span class="sr-only"><label aria-hidden=true">Do not fill this out <input name=hval tabindex="-1"></label></span>';
-		echo "<div class=submit><input type=submit value='",_('Sign Up'),"'></div>\n";
+		echo "<div class=submit><input type=submit value='",_('Create student account'),"'></div>\n";
 		echo "</form>\n";
 		if (isset($studentTOS)) {
 			require_once $studentTOS;
@@ -406,7 +406,7 @@ switch($_GET['action']) {
 		if ($gb == '') {
 			echo "<div class=breadcrumb><a href=\"index.php\">Home</a> &gt; ",_('Modify User Profile'),"</div>\n";
 		}
-		echo '<div id="headerforms" class="pagetitle"><h1>',_('User Profile'),'</h1></div>';
+		echo '<div id="headerforms" class="pagetitle"><h1>',_('Account settings'),'</h1></div>';
 
 		//call hook, if defined
 		if (function_exists('chguserinfoExtras')) {
@@ -851,7 +851,7 @@ switch($_GET['action']) {
         <?php if ($gb === '') { ?>
             <div class="breadcrumb"><a href="index.php"><?= _('My courses') ?></a></div>
         <?php } ?>
-        <div id="headerforms" class="pagetitle"><h1><?= _('Enroll in a New Class') ?></h1></div>
+        <div id="headerforms" class="pagetitle"><h1><?= _('Join a course') ?></h1></div>
         <div class="enrollment-card">
             <form id="pageform" class="limitaftervalidate" method="post"
                 action="<?= Sanitize::encodeStringForDisplay('actions.php?action=enroll'.$gb) ?>"
@@ -886,7 +886,7 @@ switch($_GET['action']) {
                     <div id="selfenrollwarn" class="enrollment-note" role="status"
                         data-message="<?= Sanitize::encodeStringForDisplay(_('Self-study courses are for independent practice. For class credit, join using the course ID and key from your teacher.')) ?>"></div>
                 <?php } ?>
-                <button class="enrollment-submit" type="submit"><?= _('Enroll') ?></button>
+                <button class="enrollment-submit" type="submit"><?= _('Join course') ?></button>
             </form>
         </div>
         <script>
@@ -930,37 +930,41 @@ switch($_GET['action']) {
 		break;
 	case "resetpw":
 		if ($gb == '') {
-			echo "<div class=breadcrumb><a href=\"index.php\">Home</a> &gt; ",_('Password Reset'),"</div>\n";
+			echo '<div class="breadcrumb"><a href="index.php">', isset($userid) ? _('My courses') : _('Back to sign in'), '</a></div>';
 		}
-		echo '<div id="headerforms" class="pagetitle"><h1>',_('Reset Password'),'</h1></div>';
-		echo "<form id=\"pageform\" class=limitaftervalidate method=post action=\"actions.php?action=resetpw$gb\">\n";
+		echo '<div id="headerforms" class="pagetitle"><h1>',_('Reset password'),'</h1></div>';
         if (isset($_GET['code']) && is_string($_GET['code'])) {
             require_once './includes/passwordreset.php';
             // verify reset code
             $linkdata = verify_pwreset_link($_GET['code']);
 			if (!empty($linkdata['uid'])) {
+				echo "<form id=\"pageform\" class=limitaftervalidate method=post action=\"actions.php?action=resetpw$gb\">\n";
 				echo '<input type="hidden" name="code" value="'.Sanitize::encodeStringForDisplay($_GET['code']).'"/>';
-				echo '<p>',_('Please select a new password'),':</p>';
-				echo '<p>',_('Enter new password'),':',getPasswordHintHtml(),'<br/><input type="password" size="25" id=pw1 name="pw1"/><br/>';
-				echo '<p>',_('Verify new password'),':  <input type="password" size="25" id=pw2 name="pw2"/></p>';
+				echo '<p class="stem-account-field"><label for="pw1">',_('New password'),'</label>',
+					getPasswordHintHtml(),'<input type="password" size="25" id="pw1" name="pw1" autocomplete="new-password"></p>';
+				echo '<p class="stem-account-field"><label for="pw2">',_('Confirm new password'),
+					'</label><input type="password" size="25" id="pw2" name="pw2" autocomplete="new-password"></p>';
 
 				if ($linkdata['recoverylink']) {
 					$stm = $DBH->prepare("SELECT email FROM imas_users WHERE id=?");
 					$stm->execute([$linkdata['uid']]);
 					$email = $stm->fetchColumn(0);
 
-					echo '<p>'._('Verify email, and fix if needed').': <input type=text size=40 id=email name=email value="' . 
-						Sanitize::encodeStringForDisplay($email) . '" /></p>';
+					echo '<p class="stem-account-field"><label for="email">'._('Confirm your email address').
+						'</label><input type="email" size="40" id="email" name="email" autocomplete="email" value="' .
+						Sanitize::encodeStringForDisplay($email) . '"></p>';
 				}
 
-				echo "<p><input type=submit value=\"",_('Submit'),"\" /></p></form>";
+				echo "<p><input type=submit value=\"",_('Save new password'),"\" /></p></form>";
 				showNewUserValidation("pageform");
 			} else {
 				echo '<p>',_('Invalid reset code.  If you have requested a password reset multiple times, you need the link from the most recent email.'),'</p>';
 			}
 		} else {
-			echo "<p>",_('Enter your User Name below and click Submit.  An email will be sent to your email address on file.  A link in that email will reset your password.'),"</p>";
-			echo "<p><label for=username>",_('User Name'),"</label>: <input type=text class=\"pii-username\" name=\"username\" id=username aria-required=true /></p>";
+			echo "<form id=\"pageform\" class=limitaftervalidate method=post action=\"actions.php?action=resetpw$gb\">\n";
+			echo '<p>', _('Enter your username. We’ll send a reset link to the email address on your account.'), '</p>';
+			echo '<p class="stem-account-field"><label for="username">',_('Username'),
+				'</label><input type="text" class="pii-username" name="username" id="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></p>';
 			echo '<script type="text/javascript">
 			$("#pageform").validate({errorElement: "span",
 				rules: {
@@ -973,19 +977,20 @@ switch($_GET['action']) {
             $_SESSION['challenge'] = bin2hex(random_bytes(16));
             echo '<input type=hidden name=challenge value="'.Sanitize::encodeStringForDisplay($_SESSION['challenge']).'"/>';
             $_SESSION['resetpwstart'] = time();    
-			echo "<p><input type=submit value=\"",_('Submit'),"\" /></p>";
+			echo "<p><input type=submit value=\"",_('Send password reset link'),"\" /></p>";
 			echo "</form>";
 		}
 
 		break;
 	case "lookupusername":
 		if ($gb == '') {
-			echo "<div class=breadcrumb><a href=\"index.php\">Home</a> &gt; ",_('Username Lookup'),"</div>\n";
+			echo '<div class="breadcrumb"><a href="index.php">', isset($userid) ? _('My courses') : _('Back to sign in'), '</a></div>';
 		}
-		echo '<div id="headerforms" class="pagetitle"><h1>',_('Lookup Username'),'</h1></div>';
+		echo '<div id="headerforms" class="pagetitle"><h1>',_('Find your username'),'</h1></div>';
 		echo "<form id=\"pageform\" method=post action=\"actions.php?action=lookupusername$gb\">\n";
-		echo _("If you can't remember your username, enter your email address below.  An email will be sent to your email address with your username. ");
-		echo "<p><label for=email>",_('Email'),"</label>: <input type=text class=\"pii-email\" name=\"email\" id=email aria-required=true /></p>";
+		echo '<p>', _('Enter the email address you used to sign up. We’ll send your username to that address.'), '</p>';
+		echo '<p class="stem-account-field"><label for="email">',_('Email address'),
+			'</label><input type="email" class="pii-email" name="email" id="email" autocomplete="email" required></p>';
 		echo '<script type="text/javascript">
 		$("#pageform").validate({errorElement: "span",
 			rules: {
@@ -999,7 +1004,7 @@ switch($_GET['action']) {
         echo '<input type=hidden name=challenge value="'.Sanitize::encodeStringForDisplay($_SESSION['challenge']).'"/>';
         $_SESSION['lookupusernamestart'] = time();    
 
-		echo "<p><input type=submit value=\"",_('Submit'),"\" /></p>";
+		echo "<p><input type=submit value=\"",_('Email my username'),"\" /></p>";
 		echo "</form>";
 		break;
 	case "forumwidgetsettings":

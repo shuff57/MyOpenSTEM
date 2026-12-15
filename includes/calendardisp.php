@@ -96,25 +96,24 @@ for ($i=0;$i<7*$callength;$i++) {
 $address = $GLOBALS['basesiteurl'] . "/course/showcalendar.php?cid=$cid";
 if (empty($_GET['ajax'])) {
 echo '<script type="text/javascript">var calcallback = "'.$address.'";</script>';
-echo '<div class=flexgroup><div class="center" style="flex-grow:1;">';
-echo '<button type=button class="plain nopad" onclick="updatecal(-1,null,null)" aria-label="'.sprintf(_('Back %d weeks'),$callength).'">&lt; &lt;</button> ';
-echo '<button type=button class="plain nopad" onclick="updatecal(0,0,null)">Now</button> ';
-echo '<button type=button class="plain nopad" onclick="updatecal(1,null,null)" aria-label="'.sprintf(_('Forward %d weeks'),$callength).'">&gt; &gt;</button> ';
+echo '<div class="flexgroup"><div role="group" aria-label="'._('Date range').'">';
+echo '<button type="button" onclick="updatecal(-1,null,null)">'._('Previous weeks').'</button> ';
+echo '<button type="button" onclick="updatecal(0,0,null)">'._('Today').'</button> ';
+echo '<button type="button" onclick="updatecal(1,null,null)">'._('Next weeks').'</button> ';
 
 echo '</div>';
 
-echo '<span class="calupdatenotice red"></span>';
-echo '<label>Show <select id="callength" onchange="changecallength(this)" aria-label="'._('Number of weeks to display').'">';
+echo '<span class="calupdatenotice red" role="status"></span>';
+echo '<label>'._('Weeks to display').' <select id="callength" onchange="changecallength(this)">';
 for ($i=2;$i<26;$i++) {
 	echo '<option value="'.$i.'" ';
 	if ($i==$callength) {echo 'selected="selected"';}
 	echo '>'.$i.'</option>';
 }
-echo '</select> weeks.</label> ';
-echo '<button type=button onclick="setcalview(1);" class="sr-only showonfocus cala11y">'._('For improved accessibility, please use the Agenda view').'</button>';
-echo '<div role=group aria-label="Calendar view">';
-echo '<button type=button onclick="setcalview(0);" aria-selected="true" class="calview0">Calendar</button>';
-echo '<button type=button onclick="setcalview(1);" aria-selected="false" class="calview1">Agenda</button>';
+echo '</select></label> ';
+echo '<div role="group" aria-label="'._('Calendar view').'">';
+echo '<button type="button" onclick="setcalview(0);" aria-pressed="true" class="calview0">'._('Calendar').'</button> ';
+echo '<button type="button" onclick="setcalview(1);" aria-pressed="false" class="calview1">'._('Agenda').'</button>';
 echo '</div>';
 echo $toprightheader;
 echo '</div> ';
@@ -842,7 +841,10 @@ foreach ($dates as $moday=>$val) {
 $firstdate = reset($dates);
 $lastdate = end($dates);
 
-echo '<div id="calwrap">';
+$initialView = empty($_GET['ajax']);
+if ($initialView) {
+	echo '<div id="calwrap">';
+}
 echo '<script type="text/javascript">';
 echo "cid = $cid;";
 echo "var curcalstart = $today;";
@@ -854,7 +856,11 @@ echo '$(function() {
 	 });';
 echo '</script>';
 echo "<table class=\"cal\" >";
-echo "<thead><tr><th>Sunday</th> <th>Monday</th> <th>Tuesday</th> <th>Wednesday</th> <th>Thursday</th> <th>Friday</th> <th>Saturday</th></tr></thead>";
+echo '<thead><tr>';
+foreach ([_('Sunday'), _('Monday'), _('Tuesday'), _('Wednesday'), _('Thursday'), _('Friday'), _('Saturday')] as $weekday) {
+	echo '<th scope="col">'.Sanitize::encodeStringForDisplay($weekday).'</th>';
+}
+echo '</tr></thead>';
 echo "<tbody>";
 for ($i=0;$i<count($hdrs);$i++) {
 	echo "<tr>";
@@ -910,12 +916,16 @@ echo "</tbody></table>";
 echo "<div style=\"margin-top: 10px; padding:10px; border:1px solid #000;\">";
 echo '<p id=agendaheader style="display:none" aria-live="polite"><b>' . _("Agenda for ") . $firstdate . ' - ' . $lastdate.'</b></p>';
 echo "<div id=\"caleventslist\"></div><div class=\"clear\"></div></div>";
-if ($calview == -1) {
-	echo "<script>setcalview(document.documentElement.clientWidth < 760 ? 1 : 0, true, false);</script>";
-} else {
-	echo "<script>setcalview(".(empty($calview)?0:1).", true, false);</script>";
+if ($initialView) {
+	if ($editingon) {
+		echo '<script>setcalview(0, true, false);</script>';
+	} else if ($calview == -1) {
+		echo '<script>setcalview(document.documentElement.clientWidth < 760 ? 1 : 0, true, false);</script>';
+	} else {
+		echo '<script>setcalview('.(empty($calview) ? 0 : 1).', true, false);</script>';
+	}
+	echo '</div>';
 }
-echo '</div>';
 
 }
 function flattenitems($items,&$addto,&$folderholder,&$hiddenholder,&$greyitems,$folder,$avail=true,$ishidden=false,$curblockgrey=0) {

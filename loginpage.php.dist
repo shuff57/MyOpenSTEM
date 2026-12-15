@@ -130,7 +130,7 @@ require 'header.php';
                     <a href="<?= $imasroot ?>/lefthanddev.php?link=1"><?= _('Link an existing MyOpenSTEM account') ?></a>
                 <?php } ?>
                 <a href="<?= $imasroot ?>/forms.php?action=newuser"><?= _('Create a student account') ?></a>
-                <a href="<?= $imasroot ?>/newinstructor.php"><?= _('Request an instructor account') ?></a>
+                <a href="<?= $imasroot ?>/newinstructor.php"><?= _('Request an educator account') ?></a>
             </div>
         </section>
     </div>

@@ -24,13 +24,13 @@ $pdfUploadReady = stemStudioPdfAvailable() && ini_get('file_uploads');
 $worksheetSourceReady = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude';
 $rubricDraftLabel = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude'
     ? _('Draft rubrics with Claude') : _('Draft rubrics with AI');
-$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=14">';
+$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=15">';
 if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/katex/katex.min.css">';
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=24"></script>';
+$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=25"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -42,9 +42,9 @@ require_once '../header.php';
     data-worksheet-part-label="<?= Sanitize::encodeStringForDisplay(_('Part %d')) ?>">
     <h1><?= Sanitize::encodeStringForDisplay($name) ?></h1>
     <nav aria-label="Assessment studio">
-        <button type="button" data-tab="draft">Question drafts</button>
-        <button type="button" data-tab="worksheet">Worksheet</button>
-        <button type="button" data-tab="ai">AI settings and grading</button>
+        <button type="button" data-tab="draft" aria-controls="studio-draft">Question drafts</button>
+        <button type="button" data-tab="worksheet" aria-controls="studio-worksheet">Worksheet</button>
+        <button type="button" data-tab="ai" aria-controls="studio-ai">AI settings and grading</button>
     </nav>
     <p id="studio-message" role="status" aria-live="polite"></p>
     <section id="studio-draft" class="studio-panel">
@@ -62,6 +62,7 @@ require_once '../header.php';
                         <input type="number" name="count" value="3" min="1" max="10" required <?= $draftReady ? '' : 'disabled' ?>>
                     </label>
                 </div>
+                <button type="button" id="studio-find-sources" aria-controls="studio-source-materials"><?= _('Add a book or source worksheet') ?></button>
                 <div id="studio-compose-reference" hidden>
                     <label><?= _('Reference book') ?>
                         <select name="referenceBook" <?= $draftReady ? '' : 'disabled' ?>>
@@ -99,13 +100,6 @@ require_once '../header.php';
                         </div>
                     </div>
                 </div>
-                <label>Message
-                    <textarea name="brief" rows="3" maxlength="4000" placeholder="Make a question about reading a graph." required <?= $draftReady ? '' : 'disabled' ?>></textarea>
-                </label>
-                <div class="studio-actions">
-                    <button type="submit" class="studio-primary" <?= $draftReady ? '' : 'disabled' ?>>Send to AI</button>
-                    <button type="button" id="studio-compose-reset" hidden>New conversation</button>
-                </div>
                 <details id="studio-compose-options" class="studio-source" open>
                     <summary>Question setup</summary>
                 <div class="studio-fields" id="studio-compose-setup">
@@ -122,19 +116,27 @@ require_once '../header.php';
                     <?php } ?>
                 </div>
                 </details>
+                <label>Message
+                    <textarea name="brief" rows="3" maxlength="4000" placeholder="Make a question about reading a graph." required <?= $draftReady ? '' : 'disabled' ?>></textarea>
+                </label>
+                <div class="studio-actions">
+                    <button type="submit" class="studio-primary" <?= $draftReady ? '' : 'disabled' ?>>Send to AI</button>
+                    <button type="button" id="studio-compose-reset" hidden>New conversation</button>
+                </div>
                 <?php if (!$draftReady) { ?><p>The site administrator can connect an AI model.</p><?php } ?>
             </form>
             <p id="studio-compose-message" role="status" aria-live="polite"></p>
             <section id="studio-compose-proposal" aria-label="Proposed changes" hidden></section>
         </div>
         <details class="studio-source" id="studio-source-materials">
-            <summary><?= _('Course books, chapter, or worksheet') ?></summary>
+            <summary id="studio-source-heading"><?= _('Books and worksheets for drafting') ?></summary>
             <p>Source material goes to the configured model. Review the draft before adding questions.</p>
             <h3><?= _('Course books') ?></h3>
             <p><?= _('Saved references are available to teachers in the AI composer for every assessment in this course.') ?></p>
             <ul id="studio-course-books" hidden></ul>
             <div class="studio-source-options">
                 <form id="studio-course-book">
+                    <h4><?= _('Save a linked book') ?></h4>
                     <label><?= _('bookSHelf contents link') ?>
                         <input type="url" name="bookUrl" required maxlength="512" placeholder="https://oerbookshelf.app/shelf/…/">
                     </label>
@@ -143,6 +145,7 @@ require_once '../header.php';
                     </div>
                 </form>
                 <form id="studio-course-pdf" method="post" enctype="multipart/form-data">
+                    <h4><?= _('Save a PDF book') ?></h4>
                     <label><?= _('PDF title') ?>
                         <input type="text" name="pdfTitle" maxlength="160" required <?= $pdfUploadReady ? '' : 'disabled' ?>>
                     </label>
@@ -168,13 +171,13 @@ require_once '../header.php';
                     <button type="submit" <?= $draftReady ? '' : 'disabled' ?>>Draft chapter practice</button>
                 </form>
                 <form id="studio-worksheet-source">
-                    <h3>Convert a worksheet</h3>
+                    <h3>Turn a worksheet into questions</h3>
                     <label>Worksheet PDF or image
                         <input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png,.webp" required>
                     </label>
                     <label>Maximum questions <input type="number" name="count" min="1" max="10" value="6" required></label>
                     <p>PDF, JPEG, PNG, or WebP up to 1.5 MB.</p>
-                    <button type="submit" <?= $worksheetSourceReady ? '' : 'disabled' ?>>Convert worksheet</button>
+                    <button type="submit" <?= $worksheetSourceReady ? '' : 'disabled' ?>>Draft questions from worksheet</button>
                     <?php if (!$worksheetSourceReady) { ?><p>PDF and image conversion requires Claude as the drafting model.</p><?php } ?>
                 </form>
             </div>
@@ -208,7 +211,7 @@ require_once '../header.php';
             <h2 id="studio-your-draft">Your draft</h2>
             <button type="button" id="studio-add-draft">Write a question</button>
         </div>
-        <p id="studio-draft-empty">Questions you accept from the composer appear here.</p>
+        <p id="studio-draft-empty">Add a proposal from the AI composer or write a question here.</p>
         <div id="studio-draft-content" hidden>
         <p id="studio-draft-source-note" hidden></p>
         <label>Draft title <input type="text" id="studio-draft-title" maxlength="254"></label>
@@ -240,10 +243,12 @@ require_once '../header.php';
     <section id="studio-worksheet" class="studio-panel" hidden>
         <h2>Worksheet</h2>
         <div class="studio-actions studio-worksheet-source">
-            <button type="button" id="studio-load-sheet">Load assignment questions</button>
-            <label>Open MyOpenSTEM or verSHion worksheet <input type="file" id="studio-import" accept=".json,application/json"></label>
+            <button type="button" id="studio-load-sheet">Load assessment questions</button>
+            <label>Open a saved worksheet file <input type="file" id="studio-import" accept=".json,application/json" aria-describedby="studio-import-help"></label>
+            <p id="studio-import-help">Choose a MyOpenSTEM or verSHion JSON file.</p>
         </div>
-        <div class="studio-actions studio-worksheet-tools">
+        <p id="studio-sheet-empty">Load the assessment questions to start a worksheet, or open a saved worksheet file.</p>
+        <div id="studio-worksheet-tools" class="studio-actions studio-worksheet-tools" hidden>
             <button type="button" id="studio-save-sheet" class="studio-primary">Save editable worksheet</button>
             <button type="button" id="studio-undo" disabled>Undo layout change</button>
             <button type="button" id="studio-docx" disabled>Download student DOCX</button>
@@ -257,8 +262,8 @@ require_once '../header.php';
                 </div>
             </details>
         </div>
-        <div class="studio-desk">
-            <aside><h3>Question shelf</h3><p>Drag a question onto the sheet or use Add.</p><div id="studio-shelf"></div></aside>
+        <div id="studio-desk" class="studio-desk" hidden>
+            <aside><h3>Question shelf</h3><p>Drag a question onto the sheet or use Add.</p><div id="studio-shelf"></div><a href="#studio-sheet-title">Go to worksheet</a></aside>
             <div class="studio-page">
                 <label>Worksheet title <input type="text" id="studio-sheet-title" maxlength="254"></label>
                 <label>Directions <textarea id="studio-sheet-directions" rows="2" maxlength="5000"></textarea></label>

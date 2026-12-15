@@ -257,7 +257,7 @@ export default {
       } else if (this.hasShowWorkAfter && !this.ainfo.in_practice) {
         return this.$t('work-add');
       } else if (this.ainfo.showscores === 'during') {
-        return this.$t('header-done');
+        return this.$t('header-review_progress');
       } else {
         return '';
       }

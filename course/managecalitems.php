@@ -107,7 +107,8 @@ if (isset($_POST['submit'])) {
 //HTML output
 $placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js\"></script>";
 $placeinhead .= '<script type="text/javascript">
-	$(document).on("submit","form",function() {
+	$(document).on("change","#calendar-event-form input",txtchg);
+	$(document).on("submit","#calendar-event-form",function() {
 		window.onbeforeunload = null;
 		return true;
 	});
@@ -118,11 +119,11 @@ $placeinhead .= '<script type="text/javascript">
 	}
 	var nextnewcnt = 0;
 	function addnewevent(date) {
-		var html = "<tr><td><span id=\"ne"+nextnewcnt+"\" class=\"sr-only\">New event "+(nextnewcnt+1)+"</span>";
-		html += "<input type=text class=dateinput id=\"datenew-"+nextnewcnt+"\" name=\"datenew-"+nextnewcnt+"\" aria-labelledby=\"ne"+nextnewcnt+"\"> ";
+		var html = "<tr role=\"row\"><td role=\"cell\"><span class=\"stem-event-cell-label\" aria-hidden=\"true\">'. _('Date') .'</span><span id=\"ne"+nextnewcnt+"\" class=\"sr-only\">New event "+(nextnewcnt+1)+"</span>";
+		html += "<input type=text class=dateinput id=\"datenew-"+nextnewcnt+"\" name=\"datenew-"+nextnewcnt+"\" aria-labelledby=\"new-event-date ne"+nextnewcnt+"\"> ";
 		html += "<button type=\"button\" class=\"linkbutton\" onClick=\"displayDatePicker(\'datenew-"+nextnewcnt+"\', this); return false\"><img src=\"'.$staticroot.'/img/cal.svg\" alt=\"Calendar\"/></button></td>";
-		html += "<td><input name=\"tagnew-"+nextnewcnt+"\" id=\"tagnew-"+nextnewcnt+"\" type=text size=8  aria-labelledby=\"ne"+nextnewcnt+"\"/></td>";
-        html += "<td><input name=\"txtnew-"+nextnewcnt+"\" id=\"txtnew-"+nextnewcnt+"\" type=text size=80  aria-labelledby=\"ne"+nextnewcnt+"\"/>";
+		html += "<td role=\"cell\"><span class=\"stem-event-cell-label\" aria-hidden=\"true\">'. _('Calendar tag') .'</span><input name=\"tagnew-"+nextnewcnt+"\" id=\"tagnew-"+nextnewcnt+"\" type=text size=8  aria-labelledby=\"new-event-tag ne"+nextnewcnt+"\"/></td>";
+        html += "<td class=\"stem-event-details-cell\" role=\"cell\"><span class=\"stem-event-cell-label\" aria-hidden=\"true\">'. _('Event details') .'</span><input name=\"txtnew-"+nextnewcnt+"\" id=\"txtnew-"+nextnewcnt+"\" type=text size=80  aria-labelledby=\"new-event-details ne"+nextnewcnt+"\"/>";
         html += "<button type=\"button\" onclick=\"togglerepeat(this)\" aria-controls=\"repeat"+nextnewcnt+"\" aria-expanded=\"false\">'._('Repeat').'</button>";
         html += "<span id=\"repeat"+nextnewcnt+"\" style=\"display:none\"><br/>'._('Repeat every').'"
           + "<input type=\"checkbox\" value=\"1\" name=\"repeat"+nextnewcnt+"[]\" aria-label=\"'._('Monday').'\">'._('M').' "
@@ -134,7 +135,6 @@ $placeinhead .= '<script type="text/javascript">
           + "<input type=\"checkbox\" value=\"0\" name=\"repeat"+nextnewcnt+"[]\" aria-label=\"'._('Sunday').'\">'._('Su').' "
           + "'._('for').' <label><input size=2 name=\"repeatN"+nextnewcnt+"\" value=1> '._('weeks').'</label></span></td></tr>";
         $("#newEventsTable tbody").append(html);
-		$("#datenew-"+nextnewcnt).focus();
         if (typeof date != "undefined") {
             $("#datenew-"+nextnewcnt).val(date);
             $("#tagnew-"+nextnewcnt).val("!");
@@ -142,12 +142,10 @@ $placeinhead .= '<script type="text/javascript">
             $("#datenew-"+nextnewcnt).val($("#datenew-"+(nextnewcnt-1)).val());
             $("#tagnew-"+nextnewcnt).val($("#tagnew-"+(nextnewcnt-1)).val());
             $("#txtnew-"+nextnewcnt).val($("#txtnew-"+(nextnewcnt-1)).val());
+			$("#datenew-"+nextnewcnt).focus();
+			txtchg();
         }
 		nextnewcnt++;
-		if (!haschanged) {
-			haschanged = true;
-			window.onbeforeunload = function() {return unsavedmsg;}
-		}
 	}
 	var unsavedmsg = "'._("You have unrecorded changes.  Are you sure you want to abandon your changes?").'";
 	var haschanged = false;
@@ -157,52 +155,60 @@ $placeinhead .= '<script type="text/javascript">
 			window.onbeforeunload = function() {return unsavedmsg;}
 		}
 	}
-    </script>
-    <style> td { white-space: nowrap;}</style>';
+    </script>';
+$pagetitle = _('Manage calendar events');
 require_once "../header.php";
 
 echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
 if ($from=="cal") {
 	echo "&gt; <a href=\"showcalendar.php?cid=$cid\">Calendar</a> ";
 }
-echo "&gt; "._("Manage Calendar Items")."</div>\n";
-echo '<div id="headermanagecalitems" class="pagetitle"><h1>'._('Manage Calendar Items').'</h1></div>';
-echo "<p>"._("This page allows you to add events to the calendar.  Course items automatically place themselves on the calendar.")."</p>";
+echo "&gt; ".$pagetitle."</div>\n";
+echo '<div id="headermanagecalitems" class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
+echo '<p>'._('Course assignments appear on the calendar automatically. Add events here for other dates you want students to see.').'</p>';
 $stm = $DBH->prepare("SELECT id,date,title,tag FROM imas_calitems WHERE courseid=:courseid ORDER BY date");
 $stm->execute(array(':courseid'=>$cid));
 
 ?>
-<form method=post action="managecalitems.php?cid=<?php echo $cid.'&amp;from='.$from;?>">
-<h3>Manage Events</h3>
-<table class="gb">
-<caption class="sr-only">Calendar Events</caption>
-<thead>
-<tr><th>Date</th><th>Tag</th><th>Event Details</th><th>Delete?</th></tr>
+<form method="post" id="calendar-event-form" action="managecalitems.php?cid=<?php echo $cid.'&amp;from='.$from;?>">
+<h2 id="calendar-existing"><?= _('Existing events') ?></h2>
+<?php
+$events = $stm->fetchAll(PDO::FETCH_NUM);
+if (!$events) {
+	echo '<p>'._('No custom events have been added.').'</p>';
+} else {
+?>
+<div class="report-scroll stem-calendar-event-fields" role="region" tabindex="0" aria-labelledby="calendar-existing">
+<table class="gb" role="table">
+<thead role="rowgroup">
+<tr role="row"><th scope="col" role="columnheader" id="event-date"><?= _('Date') ?></th><th scope="col" role="columnheader" id="event-tag"><?= _('Calendar tag') ?></th><th scope="col" role="columnheader" id="event-details"><?= _('Event details') ?></th><th scope="col" role="columnheader" id="event-delete"><?= _('Delete') ?></th></tr>
 </thead>
-<tbody>
+<tbody role="rowgroup">
 <?php
 $cnt = 0;
-while ($row = $stm->fetch(PDO::FETCH_NUM)) {
+foreach ($events as $row) {
 	$cnt++;
-	echo '<tr>';
+	echo '<tr role="row">';
 	$date = tzdate("m/d/Y",$row[1]);
-	echo "<td><span id=\"ee$cnt\" class=\"sr-only\">".sprintf('Event %d', $cnt).'</span>';
+	echo '<td role="cell"><span class="stem-event-cell-label" aria-hidden="true">'._('Date').'</span>';
+	echo "<span id=\"ee$cnt\" class=\"sr-only\">".sprintf('Event %d', $cnt).'</span>';
 	echo "<input type=text class=dateinput id=\"date" . Sanitize::onlyInt($row[0]) . "\" name=\"date".Sanitize::onlyInt($row[0])."\" value=\"";
-	echo Sanitize::encodeStringForDisplay($date) . "\" oninput=\"txtchg()\" aria-labelledby=\"ee". $cnt . "\" /> ";
+	echo Sanitize::encodeStringForDisplay($date) . "\" oninput=\"txtchg()\" aria-labelledby=\"event-date ee". $cnt . "\" /> ";
 	echo "<button type=\"button\" class=\"linkbutton\" onClick=\"displayDatePicker('date".Sanitize::onlyInt($row[0])."', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"Calendar\"/></button></td>";
-	echo '<td><input name="tag['.Sanitize::onlyInt($row[0]).']" type=text size=8 value="'.Sanitize::encodeStringForDisplay($row[3]).'" oninput="txtchg()" aria-labelledby="ee'.$cnt.'"/></td>';
-	echo '<td><input name="txt['.Sanitize::onlyInt($row[0]).']" type=text size=80 value="'.Sanitize::encodeStringForDisplay($row[2]).'" oninput="txtchg()" aria-labelledby="ee'.$cnt.'"/></td>';
-	echo '<td><input type=checkbox name="del['.Sanitize::onlyInt($row[0]).']" aria-labelledby="ee'.$cnt.'"/></td>';
+	echo '<td role="cell"><span class="stem-event-cell-label" aria-hidden="true">'._('Calendar tag').'</span><input name="tag['.Sanitize::onlyInt($row[0]).']" type=text size=8 value="'.Sanitize::encodeStringForDisplay($row[3]).'" oninput="txtchg()" aria-labelledby="event-tag ee'.$cnt.'"/></td>';
+	echo '<td class="stem-event-details-cell" role="cell"><span class="stem-event-cell-label" aria-hidden="true">'._('Event details').'</span><input name="txt['.Sanitize::onlyInt($row[0]).']" type=text size=80 value="'.Sanitize::encodeStringForDisplay($row[2]).'" oninput="txtchg()" aria-labelledby="event-details ee'.$cnt.'"/></td>';
+	echo '<td role="cell"><span class="stem-event-cell-label" aria-hidden="true">'._('Delete').'</span><input type=checkbox name="del['.Sanitize::onlyInt($row[0]).']" aria-labelledby="event-delete ee'.$cnt.'"/></td>';
 	echo '</tr>';
 }
-echo '</tbody></table>';
-echo '<p><button type="submit" name="submit" value="Save">'._('Save Changes').'</button></p>';
-echo '<h3>Add New Events</h3>';
-echo '<table class="gb" id="newEventsTable">
-<thead>
-<tr><th>Date</th><th>Tag</th><th>'._('Event Details').'</th></tr>
+echo '</tbody></table></div>';
+}
+echo '<h2 id="calendar-new">'._('Add events').'</h2>';
+echo '<div class="report-scroll stem-calendar-event-fields" role="region" tabindex="0" aria-labelledby="calendar-new">';
+echo '<table class="gb" role="table" id="newEventsTable">
+<thead role="rowgroup">
+<tr role="row"><th scope="col" role="columnheader" id="new-event-date">'._('Date').'</th><th scope="col" role="columnheader" id="new-event-tag">'._('Calendar tag').'</th><th scope="col" role="columnheader" id="new-event-details">'._('Event details').'</th></tr>
 </thead>
-<tbody>';
+<tbody role="rowgroup">';
 $now = time();
 if (isset($_GET['addto']) && is_numeric($_GET['addto'])) {
 	$date = tzdate("m/d/Y",intval($_GET['addto']));
@@ -212,20 +218,14 @@ if (isset($_GET['addto']) && is_numeric($_GET['addto'])) {
 	$date = tzdate("m/d/Y",$now);
 }
 echo '<script>$(function() { addnewevent("'.Sanitize::encodeStringForDisplay($date).'");});</script>';
-/*echo '<tr>';
-//echo '<td></td>';
-echo "<td><input type=text class=dateinput id=\"datenew-0\" name=\"datenew-0\" value=\"$date\" oninput=\"txtchg()\"/> ";
-echo "<button type=\"button\" class=\"linkbutton\" onClick=\"displayDatePicker('datenew-0', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"Calendar\"/></button></td>";
-$cnt++;
-echo '<td><input name="tagnew-0" id="tagnew-0" type=text size=8 value="!" oninput="txtchg()" /></td>';
-echo '<td><input name="txtnew-0" id="txtnew-0" type=text size=80 value="" oninput="txtchg()" /></td>';
-echo '<tr/>';
-*/
 ?>
-</thead>
+</tbody>
 </table>
-<button type="button" onclick="addnewevent()"><?php echo _('Add Event') ?></button>
-<button type="submit" name="submit" value="Save"><?php echo _('Save Changes') ?></button>
+</div>
+<div class="stem-tool-group">
+	<button type="button" onclick="addnewevent()"><?= _('Add another event') ?></button>
+	<button type="submit" class="primary" name="submit" value="Save"><?= _('Save calendar events') ?></button>
+</div>
 </form>
 
 <?php

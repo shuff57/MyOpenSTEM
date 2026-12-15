@@ -68,8 +68,10 @@ $placeinhead = '
    #homefullwidth { clear: both;}
   </style>';
 if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=121426b\">\n";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=121615a\">\n";
 }
+$placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/onboarding/tour.css?v=2\">\n";
+$placeinhead .= "<script defer src=\"$staticroot/javascript/onboarding.js?v=3\"></script>\n";
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
 if ($showpostsgadget) {
 	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/forumthreadcache.js?v=090226\"></script>\n";
@@ -369,50 +371,47 @@ $leftHandDevMessage = $_SESSION['lefthanddev_message'] ?? '';
 if ($leftHandDevMessage === 'linked') {
     echo '<p role="status">' . _('Your LeftHandDev account is connected.') . '</p>';
 } else if ($leftHandDevMessage === 'link_error') {
-    echo '<p class="noticetext" role="alert">' . _('This LeftHandDev identity or MyOpenSTEM account is already connected. Review your sign-in options in Change User Info.') . '</p>';
+    echo '<p class="noticetext" role="alert">' . _('This LeftHandDev identity or MyOpenSTEM account is already connected. Review your sign-in options in Account settings.') . '</p>';
 }
 unset($_SESSION['lefthanddev_message']);
 echo '<div class="stem-home-top">';
 $msgtotal = array_sum($newmsgcnt);
 if (!isset($CFG['GEN']['homelinkbox'])) {
-	echo '<div class="floatright" id="homelinkbox" role="navigation" aria-label="'._('Site tools').'">';
+	echo '<nav id="homelinkbox" aria-label="'._('Account and site tools').'"><ul class="stem-home-tools">';
+	echo '<li><a href="msgs/msglist.php?cid=0">', _('Messages'), '</a></li>';
+	if ($msgtotal>0) {
+		echo '<li><a href="msgs/newmsglist.php?cid=0" class="noticetext">', sprintf(_('%d unread messages'), Sanitize::onlyFloat($msgtotal)), '</a></li>';
+	}
 	if (!isset($CFG['GEN']['hidedefindexmenu'])) {
 		if ($myrights>5) {
-			echo "<a href=\"forms.php?action=chguserinfo\">", _('Change User Info'), "</a> | \n";
-			echo "<a href=\"forms.php?action=chgpwd\">", _('Change Password'), "</a> | \n";
+			echo '<li><a href="forms.php?action=chguserinfo">', _('Account settings'), '</a></li>';
+			echo '<li><a href="forms.php?action=chgpwd">', _('Change password'), '</a></li>';
 		}
-		echo '<a href="actions.php?action=logout">', _('Log Out'), '</a><br/>';
-	}
-	echo '<a href="msgs/msglist.php?cid=0">', _('Messages'), '</a>';
-	if ($msgtotal>0) {
-		echo ' <a href="msgs/newmsglist.php?cid=0" class="noticetext">', sprintf(_('New (%d)'), Sanitize::onlyFloat($msgtotal)), '</a>';
 	}
 	if ($myrights > 9) {
-		echo " | <a href=\"help.php?section=usingimas\">", _('Help'), "</a>\n";
+		echo '<li><a href="help.php?section=usingimas">', _('Help'), '</a></li>';
 	}
 	if ($myrights >=75) {
-		echo '<br/><a href="admin/admin2.php">'._('Admin Page').'</a>';
+		echo '<li><a href="admin/admin2.php">'._('Admin Page').'</a></li>';
 	} else if (($myspecialrights&4)==4) {
-		echo '<br/><a href="admin/listdiag.php">'._('Diagnostics').'</a>';
+		echo '<li><a href="admin/listdiag.php">'._('Diagnostics').'</a></li>';
 	} else if (!empty($userHasAdminMFA)) {
-		echo '<br/><a href="admin/forms.php?action=entermfa">'._('Enable Admin Features').'</a>';
+		echo '<li><a href="admin/forms.php?action=entermfa">'._('Enable Admin Features').'</a></li>';
 	}
 	require_once __DIR__ . '/includes/stemstudio.php';
 	if (stemStudioCanManageModels($userid ?? 0, $myrights ?? 0)) {
-		echo '<br><a href="admin/stemmodels.php">' . _('AI model settings') . '</a>';
+		echo '<li><a href="admin/stemmodels.php">' . _('AI model settings') . '</a></li>';
 	}
 	if ($canReviewEducatorRequests) {
-		echo '<br><a href="admin/approvepending2.php?from=home">' . _('Educator requests') . '</a>';
+		echo '<li><a href="admin/approvepending2.php?from=home">' . _('Educator requests') . '</a></li>';
 	}
 	if ((($myspecialrights&32)==32) || $myrights == 100) {
-		if ($myrights >=75 || ($myspecialrights&4)==4) {
-			echo ' | ';
-		} else {
-			echo '<br/>';
-		}
-		echo '<a href="admin/userreports.php">'._('User Reports').'</a>';
+		echo '<li><a href="admin/userreports.php">'._('User Reports').'</a></li>';
 	}
-	echo '</div>';
+	if (!isset($CFG['GEN']['hidedefindexmenu'])) {
+		echo '<li><a href="actions.php?action=logout">', _('Log out'), '</a></li>';
+	}
+	echo '</ul></nav>';
 }
 
 echo '<div class="pagetitle" id="headerhome" role="banner">';
@@ -430,6 +429,82 @@ if (isset($CFG['GEN']['hometitle'])) {
     printf('<span class="pii-full-name">%s</span>', Sanitize::encodeStringForDisplay($userfullname));
 }
 echo '</h1></div></div>';
+require_once __DIR__ . '/includes/onboarding.php';
+$pendingEducator = false;
+if ((int)$myrights === 5) {
+	$stmt = $DBH->prepare('SELECT rights FROM imas_users WHERE id=?');
+	$stmt->execute([$userid]);
+	$pendingEducator = (int)$stmt->fetchColumn() === 12;
+}
+$homeSteps = [];
+if ($pendingEducator) {
+	$homeSteps[] = [
+		'title' => _('Check your educator request'),
+		'body' => _('Open Messages to check for a decision. Once your access is approved, your teaching courses will appear here.'),
+		'action' => [_('Open Messages'), 'msgs/msglist.php?cid=0'],
+	];
+} else if ($myrights > 10) {
+	if (count($page_teacherCourseData) > 0) {
+		$homeSteps[] = [
+			'title' => _('Open your teaching course'),
+			'body' => _('Choose a course under Courses you’re teaching. Open Course tour there to see how to add an assessment or find work to grade.'),
+		];
+		if (count($page_teacherCourseData) === 1) {
+			$courseId = (int) reset($page_teacherCourseData)['id'];
+			$homeSteps[0]['action'] = [_('Open course'), "course/course.php?cid=$courseId"];
+		}
+	} else if (!empty($teachhashiddencourses)) {
+		$homeSteps[] = [
+			'title' => _('Find a hidden course'),
+			'body' => _('Choose View hidden courses to find or restore a course you teach.'),
+			'action' => [_('View hidden courses'), 'admin/unhidefromcourselist.php?type=teach'],
+		];
+	} else if ($myrights > 39) {
+		$homeSteps[] = [
+			'title' => _('Set up your first course'),
+			'body' => _('Choose Add course to create a class. Your course will appear under Courses you’re teaching.'),
+			'action' => [_('Add course'), 'admin/addcourse.php'],
+		];
+	} else {
+		$homeSteps[] = [
+			'title' => _('Find your teaching course'),
+			'body' => _('Ask your course organizer to add you as a teacher. Your class will appear under Courses you’re teaching.'),
+		];
+	}
+}
+if (!$pendingEducator && ($myrights <= 10 || count($page_studentCourseData) > 0)) {
+	if (count($page_studentCourseData) > 0) {
+		$homeSteps[] = [
+			'title' => _('Find your course'),
+			'body' => _('Choose your class under Courses you’re taking. If it starts later, check the start date beside the name. Open Course tour inside the class to find assignments and grades.'),
+		];
+		if (count($page_studentCourseData) === 1) {
+			$course = reset($page_studentCourseData);
+			if (empty($course['locked']) && time() > $course['startdate']) {
+				$courseId = (int)$course['id'];
+				$homeSteps[array_key_last($homeSteps)]['action'] = [_('Open course'), "course/course.php?cid=$courseId"];
+			}
+		}
+	} else if ($stuhashiddencourses) {
+		$homeSteps[] = [
+			'title' => _('Find a hidden course'),
+			'body' => _('Choose View hidden courses to find or restore a course you’re taking.'),
+			'action' => [_('View hidden courses'), 'admin/unhidefromcourselist.php?type=take'],
+		];
+	} else if ($myrights > 5 && !str_starts_with($username, 'lti-')) {
+		$homeSteps[] = [
+			'title' => _('Join your course'),
+			'body' => _('Use the enrollment link from your teacher, or choose Join a course. Enter the Course ID and the enrollment key if your teacher gave you one.'),
+			'action' => [_('Join a course'), 'forms.php?action=enroll'],
+			'media' => 'student-join-course',
+		];
+	} else if (str_starts_with($username, 'lti-')) {
+		$homeSteps[] = ['title' => _('Find your course'), 'body' => _('Open your class from your school’s course site.')];
+	}
+}
+if ($homeSteps) {
+	stemOnboarding(_('Getting started'), _('Welcome to MyOpenSTEM'), $homeSteps, $staticroot);
+}
 if (isset($_SESSION['emulateuseroriginaluser'])) {
 	echo '<form method="post" action="util/utils.php"><p>Currenting emulating this user. ';
 	echo '<button type="submit" class="linkbutton" name="unemulateuser" value="1">Stop emulating user</button></p></form>';
@@ -524,9 +599,12 @@ function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 	if (count($data)==0 && $type=='tutor' && !$hashiddencourses) {return;}
 
 	echo '<div role="navigation" aria-label="'.$title.'">';
-	echo '<div class="block'.($type === 'teach' ? ' stem-teaching-heading' : '').'"><h2>'.$title.'</h2>';
+	$canJoin = $type === 'take' && $myrights > 5 && substr($username, 0, 4) !== 'lti-';
+	echo '<div class="block stem-course-list-heading"><h2>'.$title.'</h2>';
 	if ($type === 'teach' && $myrights > 39) {
 		echo '<a class="abutton" href="admin/addcourse.php">', _('Add course'), '</a>';
+	} else if ($canJoin) {
+		echo '<a class="abutton" href="forms.php?action=enroll">', _('Join a course'), '</a>';
 	}
 	echo '</div>';
 	echo '<div class="blockitems"><ul class="courselist courselist-'.$type.'">';
@@ -547,7 +625,11 @@ function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 	if ($type=='teach' && $myrights>39 && count($data)==0) {
 		echo '<li>', _('Add a course to start creating assessments.'), '</li>';
 	} else if ($type=='teach' && $myrights<13 && $myrights>10 && count($data)==0) {
-		echo '<li>', _('Your instructor account has not been approved yet. Please be patient.'), '</li>';
+		echo '<li>', _('Your educator account is pending review. Check Messages for a decision.'), '</li>';
+	} else if ($type === 'take' && count($data) === 0) {
+		echo '<li>', $canJoin && $myrights <= 10
+			? _('Use the course ID or enrollment link from your teacher to join a course.')
+			: _('You are not enrolled in any student courses.'), '</li>';
 	}
 	echo '</ul>';
 
@@ -564,10 +646,6 @@ function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 			echo _('course is scheduled for cleanup').'</p>';
 		}
 	}
-    if ($type=='take' && substr($username, 0, 4) != 'lti-') {
-        echo '<div class="center"><a class="abutton" href="forms.php?action=enroll">', _('Enroll in a New Class'), '</a></div>';
-    }
-
     echo '<div class="center">';
     if (count($data)>0) {
         echo '<a class="small" href="admin/modcourseorder.php?type='.$type.'">',_('Change Course Order'),'</a>';

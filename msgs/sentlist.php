@@ -61,16 +61,19 @@
 		.pagelist { display: inline-block; margin:0; padding: 0}
 		.pagelist li { display: inline-block; padding: 0 .5ch;} 
 		.pagelist li:has(a[aria-current]) { background-color: #ddd;} </style>';
+	$placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/msgs/messages.css?v=20261215">';
 	require_once "../header.php";
 
 	echo "<div class=breadcrumb>$breadcrumbbase ";
 	if ($cid>0 && (!isset($_SESSION['ltiitemtype']) || $_SESSION['ltiitemtype']!=0)) {
 		echo " <a href=\"../course/course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
 	}
-	echo " Sent Message List</div>";
+	echo _('Sent messages') . "</div>";
 	echo '<div id="headersentlist" class="pagetitle"><h1>Sent Messages</h1></div>';
 
-	echo "<div class=\"cpmid\"><a href=\"msglist.php?cid=$cid\">Received Messages</a></div>";
+	echo '<nav class="cpmid message-folders" aria-label="' . _('Message folders') . '">';
+	echo "<a href=\"msglist.php?cid=$cid&amp;filtercid=$filtercid\">" . _('Inbox') . "</a>";
+	echo "<a aria-current=\"page\" href=\"sentlist.php?cid=$cid&amp;filtercid=$filtercid\">" . _('Sent') . "</a></nav>";
 	$query = "SELECT COUNT(id) FROM imas_msgs WHERE msgfrom=:msgfrom AND deleted<>1 ";
 	$qarr = array(':msgfrom'=>$userid);
 	if ($filtercid>0) {
@@ -144,32 +147,23 @@
 		$prevnext .= '</nav>';
 		echo "<div>$prevnext</div>\n";
 	}
-	$address = $GLOBALS['basesiteurl'] . "/msgs/sentlist.php?cid=$cid&filtercid=";
-
-
 ?>
-<script type="text/javascript">
-function chgfilter() {
-	var filtercid = document.getElementById("filtercid").value;
-	var filteruid = document.getElementById("filteruid").value;
-	window.location = "<?php echo $address;?>"+filtercid+"&filteruid="+filteruid;
-}
-</script>
-	<form id="qform" method="post" action="sentlist.php?page=<?php echo $page;?>&cid=<?php echo $cid;?>">
-	<p><label for="filtercid">Filter by course</label>: <select id="filtercid" onchange="chgfilter()">
+<form class="message-filters" method="get" action="sentlist.php" aria-label="<?= _('Filter sent messages') ?>">
+	<input type="hidden" name="cid" value="<?= $cid ?>">
+	<label for="filtercid"><?= _('Course') ?> <select id="filtercid" name="filtercid">
 <?php
 	echo "<option value=\"0\" ";
 	if ($filtercid==0) {
 		echo "selected=1 ";
 	}
-	echo ">All courses</option>";
+	echo ">" . _('All courses') . "</option>";
 	echo getCourseOpts(false, $filtercid);
-	echo "</select> ";
-	echo '<label for="filteruid">By recipient</label>: <select id="filteruid" class="pii-full-name" onchange="chgfilter()"><option value="0" ';
+	echo "</select></label> ";
+	echo '<label for="filteruid">' . _('Recipient') . ' <select id="filteruid" name="filteruid" class="pii-full-name"><option value="0" ';
 	if ($filteruid==0) {
 		echo 'selected="selected" ';
 	}
-	echo '>All</option>';
+	echo '>' . _('All recipients') . '</option>';
 	$query = "SELECT DISTINCT imas_users.id, imas_users.LastName, imas_users.FirstName FROM imas_users ";
 	$query .= "JOIN imas_msgs ON imas_msgs.msgto=imas_users.id WHERE imas_msgs.msgfrom=:msgfrom";
 	if ($filtercid>0) {
@@ -193,19 +187,26 @@ function chgfilter() {
 		}
 		echo '>' . Sanitize::encodeStringForDisplay($sname) . '</option>';
 	}
-	echo "</select></p>";
+	echo "</select></label>";
 ?>
-	Check: <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',false)">None</button>
-	With Selected: 	<input type=submit name="remove" value="Remove from Sent Message List">
-	<?php
-	if ($isteacher) {
-		echo ' <input type=submit name="unsend" value="Unsend" onclick="return confirm(\'Are you sure? This will delete the message from the receiver\\\'s inbox and your send list.\');">';
-	}
-	?>
+	<button class="secondary" type="submit"><?= _('Apply filters') ?></button>
+</form>
+<?php if ($numpages == 0) { ?>
+	<p class="cpmid"><?= _('No sent messages for these filters.') ?></p>
+<?php } else { ?>
+<form id="qform" method="post" action="sentlist.php?page=<?= $page ?>&amp;cid=<?= $cid ?>&amp;filtercid=<?= $filtercid ?>&amp;filteruid=<?= $filteruid ?>">
+	<div class="message-bulk">
+		<button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',true)"><?= _('Select all') ?></button>
+		<button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',false)"><?= _('Clear selection') ?></button>
+		<input type="submit" name="remove" value="<?= _('Remove selected from sent messages') ?>">
+		<?php if ($isteacher) { ?>
+			<input type="submit" name="unsend" value="<?= _('Unsend') ?>" onclick="return confirm(<?= Sanitize::encodeStringForDisplay(json_encode(_('Remove the selected message from your sent messages and the recipient’s inbox?'))) ?>);">
+		<?php } ?>
+	</div>
 
-	<table class=gb>
+	<table class="gb narrowcards">
 	<thead>
-	<tr><th></th><th>Message</th><th>To</th><th>Read</th><th>Sent</th></tr>
+	<tr><th><span class="sr-only"><?= _('Select') ?></span></th><th class="cardtitle"><?= _('Message') ?></th><th><?= _('To') ?></th><th><?= _('Read') ?></th><th><?= _('Sent') ?></th></tr>
 	</thead>
 	<tbody>
 <?php
@@ -226,12 +227,13 @@ function chgfilter() {
 	$stm = $DBH->prepare($query);
   $stm->execute($qarr);
 	if ($stm->rowCount()==0) {
-		echo "<tr><td></td><td>No messages</td><td></td><td></td></tr>";
+		echo '<tr><td colspan="5">' . _('No more messages on this page.') . '</td></tr>';
 	}
 	while ($line = $stm->fetch(PDO::FETCH_ASSOC)) {
 		if (trim($line['title'])=='') {
 			$line['title'] = '[No Subject]';
 		}
+		$selectionLabel = Sanitize::encodeStringForDisplay(sprintf(_('Select message %s'), $line['title']));
 		$n = 0;
 		while (strpos($line['title'],'Re: ')===0) {
 			$line['title'] = substr($line['title'],4);
@@ -243,8 +245,10 @@ function chgfilter() {
 		} else if ($n>1) {
 			$line['title'] = "Re<sup>$n</sup>: ".$line['title'];
 		}
-		echo "<tr><td><input type=checkbox name=\"checked[]\" value=\"".Sanitize::onlyInt($line['id'])."\"/></td><td>";
-		echo "<a href=\"viewmsg.php?page$page&cid=$cid&filtercid=$filtercid&filteruid=$filteruid&type=sent&msgid=".Sanitize::onlyInt($line['id'])."\">";
+		echo '<tr><td><input type="checkbox" name="checked[]" value="' . Sanitize::onlyInt($line['id']) .
+			'" aria-label="' . $selectionLabel . '"></td><td>';
+		echo "<a href=\"viewmsg.php?page=$page&amp;cid=$cid&amp;filtercid=$filtercid&amp;filteruid=$filteruid&amp;type=sent&amp;msgid=" .
+			Sanitize::onlyInt($line['id']) . "\">";
 		echo $line['title'];
 		echo "</a></td>";
 		printf("<td><span class='pii-full-name'>%s, %s</span></td>", Sanitize::encodeStringForDisplay($line['LastName']),
@@ -266,5 +270,6 @@ function chgfilter() {
 		echo "<p>$prevnext</p>";
 	}
 
-	require_once "../footer.php";
+}
+require_once "../footer.php";
 ?>

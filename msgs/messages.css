@@ -1,0 +1,61 @@
+.message-toolbar,
+.message-folders,
+.message-filters,
+.message-bulk,
+.message-compose-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem .75rem;
+}
+
+.message-toolbar {
+    align-items: flex-start;
+}
+
+.message-folders a,
+.message-toolbar > a,
+.message-tools > summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: .375rem .55rem;
+}
+
+.message-toolbar > a {
+    margin: 0;
+}
+
+.message-folders [aria-current="page"] {
+    font-weight: bold;
+    text-decoration-thickness: 2px;
+}
+
+.message-tools > summary {
+    display: list-item;
+    align-content: center;
+    cursor: pointer;
+}
+
+.message-tools > button,
+.message-tools > a {
+    margin-inline: .55rem;
+}
+
+.message-filters,
+.message-bulk {
+    margin-block: .75rem;
+}
+
+.message-filters label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem;
+}
+
+.message-filters label,
+.message-filters select {
+    max-width: 100%;
+}

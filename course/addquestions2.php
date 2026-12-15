@@ -407,13 +407,13 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=6\"></script>";
     }
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>";
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=121326\"></script>";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=121526\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=080818\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
     $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=090226\" type=\"text/css\" />";
     if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=121426d\" type=\"text/css\" />";
+        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=121526\" type=\"text/css\" />";
     }
     $placeinhead .= '<script>
         $(function() {
@@ -539,7 +539,7 @@ if ($overwriteBody==1) {
                 <a class="authoring-button primary" href="#potential-questions"><?php echo _('Browse question library'); ?></a>
             <?php } ?>
             <?php if ($aver > 1) { ?>
-                <a class="authoring-button" href="stemstudio.php?cid=<?php echo $cid ?>&amp;aid=<?php echo $aid ?>" onclick="return prePageChange()"><?php echo _('Assessment studio'); ?></a>
+                <a class="authoring-button" href="stemstudio.php?cid=<?php echo $cid ?>&amp;aid=<?php echo $aid ?>" onclick="return prePageChange()"><?php echo _('AI drafting and worksheets'); ?></a>
             <?php } ?>
             <?php if (!$beentaken && $aver > 1) { ?>
                 <a class="authoring-button" href="#quick-question"><?php echo _('Write a question'); ?></a>
@@ -547,6 +547,7 @@ if ($overwriteBody==1) {
             <a class="authoring-button" target="_blank" rel="noopener" href="<?php
                 echo $aver > 1 ? "$imasroot/assess2/?cid=$cid&amp;aid=$aid" : "$imasroot/assessment/showtest.php?cid=$cid&amp;id=$aid";
             ?>"><?php echo _('Preview assessment'); ?></a>
+            <a class="authoring-button" href="<?= $addassess ?>?id=<?= $aid ?>&amp;cid=<?= $cid ?>" onclick="return prePageChange()"><?= _('Assessment settings') ?></a>
         </div>
         <details class="assignment-timing">
             <summary><?php echo _('Time estimates'); ?></summary>
@@ -568,10 +569,9 @@ if ($overwriteBody==1) {
 	</section>
 
     <details class="authoring-card assignment-options">
-        <summary><?php echo _('Assessment settings and other tools'); ?></summary>
+        <summary><?php echo _('More assessment tools'); ?></summary>
         <div class="assignment-tools">
 <?php
-    echo '<a href="'.$addassess.'?id='.$aid.'&amp;cid='.$cid.'" onclick="return prePageChange()">'._('Assessment Settings').'</a>';
     echo '<a href="categorize.php?aid='.$aid.'&amp;cid='.$cid.'&from=addq2">'._('Categorize Questions').'</a>';
     echo '<a href="';
     if (isset($CFG['GEN']['pandocserver']) || ($CFG['GEN']['pandocwasm'] ?? true) !== false) {
@@ -579,7 +579,7 @@ if ($overwriteBody==1) {
     } else {
         echo 'printlayoutbare.php?cid='.$cid.'&aid='.$aid;
     }
-    echo '&from=addq2">'._('Create Print Version').'</a>';
+    echo '&from=addq2">'._('Classic print layout').'</a>';
     echo '<a href="assessendmsg.php?aid='.$aid.'&amp;cid='.$cid.'&from=addq2">'._('Define End Messages').'</a>';
     if ($aver > 1 && $submitby == 'by_assessment') {
         echo '<a href="autoexcuse.php?aid='.$aid.'&amp;cid='.$cid.'&from=addq2">'._('Define Auto-Excuse').'</a>';
@@ -607,33 +607,12 @@ if ($overwriteBody==1) {
 	}
 ?>
 	<section class="authoring-card current-questions" id="questions-in-assessment" aria-labelledby="questions-heading">
-	<div class="section-heading"><h2 id="questions-heading"><?php echo _('Questions in Assessment'); ?></h2></div>
+	<div class="section-heading"><h2 id="questions-heading"><?php echo _('Questions in this assessment'); ?></h2></div>
 <?php
-    echo '<div id="noqs"'. (count($jsarr)==0?'':' style="display:none;"') . '>';
-    echo "<p>"._("No Questions currently in assessment")."</p>\n";
-
-    echo '<button type="button" class="linkbutton" onclick="this.style.display=\'none\';document.getElementById(\'helpwithadding\').style.display=\'block\';return false;">';
-    echo _('How do I find questions to add?'),'</button>';
-    echo '<div id="helpwithadding" style="display:none">';
-    echo '<p>',_('Under Potential Questions below, use the selector on the left to decide whether you want to select specific libraries, search all libraries, or select assessments to choose from.'),'</p>';
-    
-    echo '<ul><li>',_('If you choose <b>Select Libraries</b>, in the library selector, open up the topics of interest, and click the checkboxes to select libraries to use. ');
-    echo _('Click the <b>Use Libraries</b> button to list the contents of those libraries. ');
-    echo _('You can also use the search bar to search within the selected libraries'),'</li>';
-
-    echo '<li>',_('If you choose <b>Select Assessments</b>, in the assessment selector, click the checkboxes to select the assessments to use. ');
-    echo _('Click the <b>Use Assessments</b> button to list the contents of those assessments. ');
-    echo _('You can also use the search bar to search within the selected assessments'),'</li>';
-
-    echo '<li>',_('If you choose <b>All Libraries</b>, you must provide a search term then click Search. '),'</li></ul>';
-
-    echo "<p>",_("To select questions and add them:"),"</p><ul>";
-    echo " <li>",_("Click the <b>Preview</b> button to view an example of the question"),"</li>";
-    echo " <li>",_("Use the checkboxes to mark the questions you want to use"),"</li>";
-    echo " <li>",_("Click the <b>Add</b> button to add the questions to your assessment"),"</li> ";
-    echo "  </ul>";
-    echo '</div>';
-    echo '</div>';
+    echo '<p id="noqs" class="no-questions"'. (count($jsarr)==0?'':' style="display:none;"') . '>';
+    echo _('This assessment has no questions yet.');
+    echo !$beentaken ? ' ' . _('Browse the question library or write a question to get started.') : '';
+    echo '</p>';
         
 ?>
     <form id="curqform" method="post" action="addquestions2.php?modqs=true&aid=<?php echo $aid ?>&cid=<?php echo $cid ?>"
@@ -697,7 +676,11 @@ if ($overwriteBody==1) {
 ?>
 
 	<section class="authoring-card question-bank-card" id="potential-questions" aria-labelledby="potential-questions-heading">
-	<div class="section-heading"><h2 id="potential-questions-heading"><?php echo _('Question library') ?></h2></div>
+	<div class="section-heading">
+        <h2 id="potential-questions-heading"><?php echo _('Question library') ?></h2>
+        <button type="button" class="authoring-button" onclick="libselect()"><?= _('Choose libraries') ?></button>
+    </div>
+    <p class="authoring-subtitle"><?= _('Choose a library to browse, or switch the search to All Libraries. Check questions to add them to this assessment.') ?></p>
 
 <?php
 	require_once('../includes/questionsearch.php');
@@ -707,7 +690,7 @@ if ($overwriteBody==1) {
 <div id="addbar" class="sr-only">
     <div class="dropup inlinediv splitbtn">
         <button type="button" class="primary" onclick="addusingdefaults(false)">
-            <?php echo _('Add'); ?>
+            <?php echo _('Add selected questions'); ?>
         </button><button type="button" class="primary dropdown-toggle arrow-up" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
             <span class="sr-only"><?php echo _('Options for adding'); ?></span>
         </button>
@@ -733,7 +716,7 @@ if ($overwriteBody==1) {
         <?php echo _('Select All'); ?>
     </button>
     <div class="dropup inlinediv">
-        <button type="button" class="plain dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+        <button type="button" class="plain dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="<?= _('More selection actions') ?>">
         ⋮
         </button>
         <ul class="dropdown-menu">
@@ -755,7 +738,6 @@ if ($overwriteBody==1) {
       <a href="#" id="searchnext" style="display:none"><?php echo _('More Results');?></a>
     </p>
 </form>
-<div style="height:200px"></div>
 <script type="text/javascript">
     $(function() {
         displayQuestionList(<?php echo json_encode($search_results, JSON_INVALID_UTF8_IGNORE); ?>);

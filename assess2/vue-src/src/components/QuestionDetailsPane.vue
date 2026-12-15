@@ -16,12 +16,13 @@
         </span>
       </p>
       <p v-if="showScore">
-        {{ $t('qdetails-lastscore') }}:
+        {{ $t(awaitingGrade ? 'qdetails-score_so_far' : 'qdetails-lastscore') }}:
         <span class="nowrap">
           {{ $t('scoreresult-scorepts',
             {pts: qinfo.score, poss: qinfo.points_possible}) }}
         </span>
       </p>
+      <p v-if="awaitingGrade">{{ $t('qdetails-awaiting_grade') }}</p>
 
       <question-details-table
         v-if="hasParts"
@@ -88,6 +89,9 @@ export default {
     },
     showGBScore () {
       return this.qinfo.hasOwnProperty('gbscore');
+    },
+    awaitingGrade () {
+      return this.qinfo.parts?.some(part => part.req_manual);
     },
     gbScoreString () {
       if (store.assessInfo.in_practice) {

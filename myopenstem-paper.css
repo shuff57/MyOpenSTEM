@@ -40,9 +40,18 @@ body.stem-workspace {
     background: var(--stem-surface);
 }
 
+.stem-workspace-home {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .65rem;
+}
+
 .stem-workspace .stem-workspace-brand {
-    display: inline-grid;
-    place-items: center;
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .35rem .75rem;
     flex: none;
     min-block-size: 2.75rem;
     margin: 0;
@@ -50,11 +59,28 @@ body.stem-workspace {
     border: 0;
     border-radius: var(--stem-radius);
     background: transparent;
-    cursor: pointer;
+    color: var(--stem-action);
+    font-size: .875rem;
+    font-weight: 600;
+    text-decoration: none;
 }
 
-.stem-workspace .stem-workspace-brand:hover {
+.stem-workspace .stem-switch-course {
+    min-block-size: 2.75rem;
+    padding: .35rem .65rem;
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+    color: var(--stem-action);
+    font: 600 .875rem/1.25 var(--stem-ui-font);
+}
+
+.stem-workspace :is(.stem-workspace-brand, .stem-switch-course):hover {
     background: var(--stem-tint);
+}
+
+.stem-workspace .stem-workspace-brand:hover > span {
+    text-decoration: underline;
 }
 
 .stem-workspace #navlistcont {
@@ -284,6 +310,30 @@ body.stem-paper-shell :where(#leftcontent, #centercontent) {
 .stem-course-page #viewbuttoncont {
     background: transparent;
     font: 600 .875rem/1.35 var(--stem-ui-font);
+}
+
+.stem-course-page #viewbuttoncont.stem-course-views {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .375rem;
+    float: none;
+    margin-block: 0 .875rem;
+}
+
+.stem-course-page #viewbuttoncont.stem-course-views a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    margin: 0;
+}
+
+.stem-course-preview-note {
+    margin-block: 0 1rem;
+    padding: .55rem .75rem;
+    border-inline-start: 3px solid var(--stem-accent);
+    background: var(--stem-tint);
+    color: var(--stem-ink);
 }
 
 .stem-course-page #viewbuttoncont a:is(.buttonactive, .buttoninactive) {
@@ -520,6 +570,17 @@ body.stem-paper-shell #app.assess-player :is(.headerpane button, .headerpane a, 
 
 .stem-account-page :where(input[type="submit"]) {
     min-block-size: 2.75rem;
+}
+
+.stem-account-page .stem-account-field {
+    display: grid;
+    justify-items: start;
+    gap: .3rem;
+    margin-block: 1rem;
+}
+
+.stem-account-page .stem-account-field > label {
+    font-weight: 600;
 }
 
 .stem-account-page :where(.stem-request-fields) {

@@ -132,11 +132,6 @@
     }
     echo _('View Scores').'</div>';
 
-	if ($aver > 1 ) {
-		echo '<div class="cpmid"><a href="gb-itemanalysis2.php?cid='.$cid.'&amp;aid='.$aid.'">View Item Analysis</a></div>';
-	} else {
-		echo '<div class="cpmid"><a href="gb-itemanalysis.php?cid='.$cid.'&amp;aid='.$aid.'">View Item Analysis</a></div>';
-	}
 	/*$query = "SELECT COUNT(imas_users.id) FROM imas_users,imas_students WHERE imas_users.id=imas_students.userid ";
 	$query .= "AND imas_students.courseid=:courseid AND imas_students.section IS NOT NULL";
 	$stm = $DBH->prepare($query);
@@ -192,16 +187,19 @@
 	}
 	
 	echo '<div id="headerisolateassessgrade" class="pagetitle"><h1>';
-	echo "Grades for " . Sanitize::encodeStringForDisplay($name) . "</h1></div>";
+	echo Sanitize::encodeStringForDisplay(sprintf(_('Grades for %s'), $name)).'</h1></div>';
 
-    if ($aver > 1 && isset($teacherid) && !isset($_SESSION['stuview'])) {
-        echo '<p><a class="abutton primary stem-grade-review-link" href="stemstudio.php?cid='.$cid.'&amp;aid='.$aid.'&amp;tab=ai#studio-grade-review">'
-            . _('AI grade review') . '</a></p>';
-    }
+	echo '<div class="cpmid stem-tool-group" role="group" aria-label="'._('Assessment grade tools').'">';
+	if ($aver > 1 && isset($teacherid) && !isset($_SESSION['stuview'])) {
+	    echo '<a class="abutton primary stem-grade-review-link" href="stemstudio.php?cid='.$cid.'&amp;aid='.$aid.'&amp;tab=ai#studio-grade-review">'
+	        ._('AI grade review').'</a>';
+	}
+	$itemAnalysisPage = $aver > 1 ? 'gb-itemanalysis2.php' : 'gb-itemanalysis.php';
+	echo '<a class="abutton" href="'.$itemAnalysisPage.'?cid='.$cid.'&amp;aid='.$aid.'">'._('Item analysis').'</a></div>';
 
-    echo "<p>$totalpossible "._('points possible').'. ';
+	echo "<p>$totalpossible "._('points possible').'. ';
     if ($hassection && empty($tutorsection)) {
-        echo _('Section').': ';
+        echo '<label for="secfiltersel">'._('Section').'</label> ';
         echo '<select id="secfiltersel" onchange="chgsecfilter(this)">';
         echo '<option value="-1"' . ($secfilter == -1 ? ' selected' : '') . '>';
         echo _('All') . '</option>';

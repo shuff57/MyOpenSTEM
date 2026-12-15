@@ -88,6 +88,7 @@ closed-unsubmitted_pastdue = Sie haben im Test einen nicht eingereichten Versuch
 closed-unsubmitted_overtime = Sie haben im Test einen nicht eingereichten Versuch dessen Zeitbegrenzung abgelaufen ist.
 closed-submit_now = Jetzt einreichen
 closed-exit = Beenden
+assessment-back_to_course = Zurück zum Kurs
 closed-teacher_preview = Dieser Test ist für Studierende nicht geöffnet; Sie können ihn aber als Vorschau ansehen.
 closed-teacher_preview_button = Test-Vorschau
 closed-teacher_previewall_button = Dozenten-Ansicht
@@ -219,7 +220,7 @@ header-practicescore = Punkte (Übung): {$pts}/{$poss}
 header-possible = {$poss} mögliche Punkte
 header-answered = {$n}/{$tot} beantwortet
 header-assess_submit = Test einreichen
-header-done = Fertig
+header-review_progress = Fortschritt ansehen
 header-resources_header = Resourcen
 header-pts = 
     { $n ->
@@ -298,10 +299,11 @@ scoreresult-next = Nächste Frage
 scoreresult-retryq = Sie können diese Frage unten noch einmal versuchen
 scoreresult-trysimilar = Eine ähnliche Frage versuchen
 scoreresult-scorepts = {$pts} von {$poss} Punkten
+scoreresult-score_so_far = Bisherige Punktzahl:
 scoreresult-scorelast = Punkte beim letzten Versuch:
 scoreresult-submitted = Frage eingereicht.
 scoreresult-see_details = Mehr unter Details.
-scoreresult-manual_grade = Die Frage enthält Teile, die Ihr Dozent bewerten muss. Bis sie bewertet wurden werden 0 Punkte angezeigt.
+scoreresult-manual_grade = Ihre Lehrkraft muss die schriftliche Antwort auf diese Frage noch bewerten.
 #checkme 4
 scoreresult-jumptoincorrect = Springe zum ersten veränderbaren fehlerhaften Teil.
 scoreresult-jumptolast = Zum zuletzt eingereichten Teil springen
@@ -315,6 +317,8 @@ seqresult-continue = Continue working on this part
 seqresult-next = Continue to the next part
 
 # Summary
+summary-progress_title = Fortschritt für {$name}
+summary-results_title = Ergebnisse für {$name}
 summary-no_total = Ihr Test wurde eingereicht.
 #checkme 2
 summary-viewwork_work = Sie können Ihre Arbeit in der Notenübersicht ansehen.
@@ -384,6 +388,8 @@ qdetails-category = Kategorie
 qdetails-gbscore = Gespeicherte Punkte
 qdetails-bestpractice = Höchste erreichte Punktzahl
 qdetails-lastscore = Punkte im letzten Versuch
+qdetails-score_so_far = Bisherige Punkte
+qdetails-awaiting_grade = Bewertung durch die Lehrkraft steht noch aus
 qdetails-license = Lizenz
 #checkme
 qdetails-extracredit = Diese Frage ist eine Zusatzaufgabe.

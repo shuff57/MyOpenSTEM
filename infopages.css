@@ -294,9 +294,32 @@ body.stem-answer-guide {
     overflow-wrap: anywhere;
 }
 
-.stem-answer-guide :is(h1, h3) {
+.stem-answer-guide :is(h1, h2) {
     font-family: var(--stem-font);
     color: var(--stem-ink);
+}
+
+.stem-answer-sections {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem .75rem;
+    border-block-end: 1px solid var(--stem-border);
+    padding-block-end: .5rem;
+}
+
+.stem-answer-sections a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+}
+
+.stem-answer-guide :is(caption, th, td) {
+    padding: .35rem .55rem;
+    text-align: start;
+}
+
+.stem-answer-guide caption {
+    font-weight: 600;
 }
 
 .stem-answer-guide :where(.ind) {

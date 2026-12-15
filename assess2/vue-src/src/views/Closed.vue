@@ -5,7 +5,7 @@
 
       <div v-if="settings.summary !== ''" class="launch-summary med-below introtext" v-html="settings.summary" ref="summary"></div>
 
-      <p>{{ closedMessage }}</p>
+      <p v-if="closedMessage" class="assessment-availability">{{ closedMessage }}</p>
 
       <p v-if="showTutorLinks">
         {{ $t('launch-gblinks') }}:
@@ -74,13 +74,13 @@
       <p class="closed-actions">
         <button
           v-if = "primaryButton != ''"
-          class = "primary"
+          :class="{ primary: primaryAction !== 'exit' || !canViewAll, secondary: primaryAction === 'exit' && canViewAll }"
           @click = "handlePrimary"
         >
           {{ primaryButton }}
         </button>
         <button
-          v-if = "canViewScored"
+          v-if = "canViewScored && primaryAction !== 'scored'"
           class = "secondarybtn"
           @click = "handleViewScored"
         >
@@ -106,22 +106,17 @@
           {{ $t('launch-doreset') }}
         </button>
       </p>
-      <p v-if = "canViewAll">
-        {{ $t('closed-teacher_preview') }}
-        <br/>
-        <button
-          class = "primary"
-          @click = "teacherPreview"
-        >
-          {{ $t('closed-teacher_preview_button') }}
-        </button>
-        <button
-          class = "secondary"
-          @click = "teacherPreviewAll"
-        >
-          {{ $t('closed-teacher_previewall_button') }}
-        </button>
-      </p>
+      <div v-if="canViewAll" class="assessment-preview-options">
+        <p>{{ $t('closed-teacher_preview') }}</p>
+        <div class="closed-actions">
+          <button type="button" class="primary" @click="teacherPreview">
+            {{ $t('closed-teacher_preview_button') }}
+          </button>
+          <button type="button" class="secondary" @click="teacherPreviewAll">
+            {{ $t('closed-teacher_previewall_button') }}
+          </button>
+        </div>
+      </div>
 
     </div>
     <div v-if="settings.hasOwnProperty('prev_attempts') && settings.prev_attempts.length > 0"
@@ -194,8 +189,7 @@ export default {
       }
     },
     showLatePassOffer () {
-      return (this.settings.available !== 'needprereq' &&
-        this.settings.available !== 'retakewait' &&
+      return (!['hidden', 'notyet', 'needprereq', 'retakewait'].includes(this.settings.available) &&
         !this.settings.hasOwnProperty('pasttime'));
     },
     latepassExtendMsg () {
@@ -209,6 +203,8 @@ export default {
         return 'latepass';
       } else if (this.settings.available === 'practice') {
         return 'practice';
+      } else if (this.canViewScored) {
+        return 'scored';
       } else if (window.exiturl && window.exiturl !== '') {
         return 'exit';
       } else {
@@ -220,8 +216,10 @@ export default {
         return this.$t('closed-use_latepass', {n: this.settings.can_use_latepass});
       } else if (this.primaryAction === 'practice') {
         return this.$t('closed-do_practice');
+      } else if (this.primaryAction === 'scored') {
+        return this.$t('closed-view_scored');
       } else if (this.primaryAction === 'exit') {
-        return this.$t('closed-exit');
+        return this.$t(this.settings.is_diag ? 'closed-exit' : 'assessment-back_to_course');
       } else {
         return '';
       }
@@ -243,7 +241,7 @@ export default {
       if (this.secondaryAction === 'practice') {
         return this.$t('closed-do_practice');
       } else if (this.secondaryAction === 'exit') {
-        return this.$t('closed-exit');
+        return this.$t(this.settings.is_diag ? 'closed-exit' : 'assessment-back_to_course');
       } else {
         return '';
       }
@@ -300,6 +298,8 @@ export default {
       } else if (this.primaryAction === 'practice') {
         // start practice mode
         actions.startAssess(true, '', []);
+      } else if (this.primaryAction === 'scored') {
+        this.handleViewScored();
       } else if (this.primaryAction === 'exit') {
         // exit assessment
         window.location = window.exiturl;

@@ -94,6 +94,16 @@ $scienceTemplates['punnett-multipart'] = [
     <form id="quick-question-form" class="quick-question-form" method="post" enctype="multipart/form-data" action="addquestionssave.php?cid=<?php echo $cid ?>&amp;aid=<?php echo $aid ?>">
         <input type="hidden" name="quicktoken" value="<?php echo $quickToken ?>">
         <div class="quick-start-grid">
+            <div class="quick-type-panel">
+                <label for="quick-question-type"><?php echo _('Question type'); ?></label>
+                <select id="quick-question-type" name="quickquestion[type]">
+                    <?php foreach ($quickPartTypes as $key => $label) { ?>
+                    <option value="<?php echo $key ?>"><?php echo Sanitize::encodeStringForDisplay($label); ?></option>
+                    <?php } ?>
+                    <option value="multipart"><?php echo _('Multipart'); ?></option>
+                    <option value="trig"><?php echo _('Sine or cosine graph'); ?></option>
+                </select>
+            </div>
             <fieldset class="quick-science-panel" id="quick-science-templates">
                 <legend><?php echo _('Science templates'); ?></legend>
                 <div class="quick-science-controls">
@@ -109,16 +119,6 @@ $scienceTemplates['punnett-multipart'] = [
                 <p class="quick-field-help"><?php echo _('Load a ready-made graph, heating curve, or Punnett square, including its figure and question parts.'); ?></p>
                 <script id="quick-science-data" type="application/json"><?php echo json_encode($scienceTemplates, JSON_HEX_TAG); ?></script>
             </fieldset>
-            <div class="quick-type-panel">
-                <label for="quick-question-type"><?php echo _('Question type'); ?></label>
-                <select id="quick-question-type" name="quickquestion[type]">
-                    <?php foreach ($quickPartTypes as $key => $label) { ?>
-                    <option value="<?php echo $key ?>"><?php echo Sanitize::encodeStringForDisplay($label); ?></option>
-                    <?php } ?>
-                    <option value="multipart"><?php echo _('Multipart science'); ?></option>
-                    <option value="trig"><?php echo _('Sine or cosine graph'); ?></option>
-                </select>
-            </div>
         </div>
         <div id="quick-question-fields" class="quick-fields">
             <?php

@@ -760,6 +760,10 @@ body:has(#app.assess-player) {
   background: var(--ap-soft);
   border-top-color: var(--ap-border-strong);
 }
+.question-awaiting-grade {
+  display: block;
+  font-size: .85em;
+}
 #app.assess-player .feedbackwrap {
   border-radius: var(--ap-radius);
 }
@@ -881,9 +885,12 @@ body:has(#app.assess-player) {
 /* Launch and closed pages */
 #app.assess-player .home.flexpanes {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 20px;
+}
+#app.assess-player .home.flexpanes:has(> .launch-sidebar) {
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 320px);
 }
 #app.assess-player .home.flexpanes > div + div {
   border: 0;
@@ -892,6 +899,7 @@ body:has(#app.assess-player) {
 #app.assess-player .launch-main,
 #app.assess-player .closed-main {
   min-width: 0;
+  max-width: 52rem;
 }
 #app.assess-player .launch-main > h1,
 #app.assess-player .closed-main > h1 {
@@ -931,6 +939,19 @@ body:has(#app.assess-player) {
   background: var(--ap-surface);
   border: 1px solid var(--ap-border);
   border-radius: var(--ap-radius-lg);
+}
+#app.assess-player .assessment-availability,
+#app.assess-player .assessment-preview-options {
+  padding: 12px 16px;
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius-lg);
+  background: var(--ap-surface);
+}
+#app.assess-player .assessment-preview-options > p {
+  margin-block: 0;
+}
+#app.assess-player .assessment-preview-options > .closed-actions {
+  margin-block: 12px 0;
 }
 #app.assess-player .settings-list {
   background: var(--ap-surface);
@@ -1149,7 +1170,7 @@ body:has(#app.assess-player) {
 
 /* Mobile: title, progress, and primary actions stay in a predictable order. */
 @media only screen and (max-width: 720px) {
-  #app.assess-player .home.flexpanes {
+  #app.assess-player .home.flexpanes:has(> .launch-sidebar) {
     grid-template-columns: minmax(0, 1fr);
   }
   #app.assess-player .menubutton button .flex-nowrap-center {

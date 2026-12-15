@@ -92,7 +92,14 @@
     margin-block-end: .4rem;
 }
 .studio-worksheet-source label { margin: 0; }
+.studio-worksheet-source p {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--stem-muted);
+    font-size: .875rem;
+}
 .studio-worksheet-tools { margin-block-start: .6rem; }
+:is(.studio-worksheet-tools, .studio-desk)[hidden] { display: none; }
 .studio-worksheet-exports {
     min-inline-size: 0;
     align-self: center;
@@ -136,7 +143,8 @@
 }
 .studio-compose-scope.studio-compose-locked { grid-template-columns: minmax(0, 1fr); }
 #studio-compose-count[hidden] { display: none; }
-#studio-compose-options { margin-block: .85rem 0; }
+#studio-compose-options { margin-block: .65rem; }
+#studio-find-sources { margin-block: .2rem .4rem; }
 #studio-compose-setup[hidden] { display: none; }
 @container (min-width: 28rem) {
     #studio-compose-setup { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -150,10 +158,12 @@
 #studio-course-books { margin-block: .75rem; padding: 0; }
 #studio-course-books li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding-block: .3rem; }
 #studio-course-books li + li { border-block-start: 1px solid var(--stem-border); }
+.studio-book-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.studio-book-actions button { margin: 0; }
 #studio-compose-pdf-location p { margin-block: .4rem; }
 #studio-course-pdf input[type="file"] { padding-inline: 0; }
 .studio-source-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr)); gap: 1rem; }
-.studio-source-options h3 { margin-block: 0 .65rem; }
+.studio-source-options :is(h3, h4) { margin-block: 0 .65rem; }
 .studio-source-options form { margin-top: 0; }
 .studio-source-options input[type="file"] { padding-inline: 0; }
 .studio-panel form, .studio-panel fieldset, .studio-panel article, .studio-desk aside, .studio-page {

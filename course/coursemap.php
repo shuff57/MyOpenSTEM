@@ -7,7 +7,9 @@ require_once '../includes/loaditemshowdata.php';
 require_once '../includes/reqscorefuncs.php';
 
 $placeinhead = '<style type="text/css">
-ul.qview ul { border-left: 1px dashed #ccc; padding-left: 10px;}
+.coursemap, .coursemap ul { padding-inline-start: 1.25rem; }
+.coursemap ul { border-inline-start: 1px solid var(--stem-border, #ccc); }
+.coursemap li > a { display: inline-block; padding-block: .425rem; }
 </style>';
 
 require_once "../header.php";
@@ -92,7 +94,6 @@ function showitemtree($items,$parent,$greyitems=0) {
 			if ($itemshowdata[$item]['itemtype']=='Calendar') {
 				continue; //no need to show calendars in map
 			}
-			echo '<li>';;
 			$line = $itemshowdata[$item];
 			if ($line['itemtype']=='Assessment') {
 				if (!$viewall && isset($exceptions[$item])) {
@@ -170,7 +171,6 @@ function showitemtree($items,$parent,$greyitems=0) {
 					echo '</a></li>';
 				}
 			}
-			echo '</li>';
 		}
 	}
 }
@@ -182,10 +182,14 @@ echo _('Course Map');
 echo '</div>';
 
 echo '<div id="headercoursemap" class="pagetitle"><h1>'._('Course Map').'</h1></div>';
-echo '<p>'._('Select an item to jump to its location in the course, or a folder to view the contents').'</p>';
-echo '<ul class="qview coursemap">';
+ob_start();
 showitemtree($items,'0');
-echo '</ul>';
+$tree = ob_get_clean();
+if ($tree === '') {
+	echo '<p>'._('There are no course items to show.').'</p>';
+} else {
+	echo '<ul class="qview coursemap">'.$tree.'</ul>';
+}
 
 require_once "../footer.php";
 
