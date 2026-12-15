@@ -36,7 +36,7 @@ try {
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'load') {
         stemStudioJson(['draft' => stemStudioLoad($DBH, $aid, $userid, 'draft'),
             'worksheet' => stemStudioLoad($DBH, $aid, $userid, 'worksheet'), 'settings' => $settings,
-            'courseBook' => stemStudioCourseBook($DBH, $cid)]);
+            'courseBooks' => stemStudioCourseBooks($DBH, $cid)]);
         exit;
     }
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'gradeQueueStatus') {
@@ -63,18 +63,21 @@ try {
     }
     switch ($action) {
         case 'saveCourseBook':
-            $result = ['courseBook' => stemStudioSaveCourseBook($DBH, $cid, stemStudioText($body['url'] ?? null, 512, true))];
-            break;
         case 'removeCourseBook':
-            $result = ['courseBook' => stemStudioSaveCourseBook($DBH, $cid, '')];
+            if (!isset($body['bookUrl'])) {
+                throw new StemStudioConflict(_('Reload Assessment studio to manage course books.'));
+            }
+            $url = stemStudioText($body['bookUrl'], 512, true);
+            $result = ['courseBooks' => stemStudioUpdateCourseBook($DBH, $cid, $url, $action === 'removeCourseBook')];
             break;
         case 'compose':
             $source = [];
             if (isset($body['bookReference'])) {
                 $reference = $body['bookReference'];
-                $book = stemStudioCourseBook($DBH, $cid);
-                if (!$book || ($reference['url'] ?? null) !== $book['url']) {
-                    throw new StemStudioConflict(_('The course book changed. Reload Assessment studio and select a section.'));
+                $url = stemStudioText($reference['url'] ?? '', 512, true);
+                $books = array_column(stemStudioCourseBooks($DBH, $cid), null, 'url');
+                if (!isset($books[$url])) {
+                    throw new StemStudioConflict(_('This book is no longer saved for the course. Reload Assessment studio and select a book.'));
                 }
                 if (!stemStudioModelReady('draft')) {
                     throw new InvalidArgumentException(_('The site administrator has not configured a drafting model.'));
@@ -82,7 +85,7 @@ try {
                 $chapter = stemStudioText($reference['chapter'] ?? '', 10, true);
                 $section = isset($reference['section']) ? stemStudioText($reference['section'], 20, true) : null;
                 stemStudioUseModelBudget('book-source', 12);
-                $source = stemStudioBookshelfChapter($book['url'], $chapter, $section);
+                $source = stemStudioBookshelfChapter($books[$url]['url'], $chapter, $section);
                 $source['mode'] = 'book-reference';
             }
             $result = stemStudioComposeDraft($DBH, $body, $canGradeAxes, $source);

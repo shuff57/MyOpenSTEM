@@ -22,13 +22,13 @@ $composerOptions = stemStudioComposerOptions();
 $worksheetSourceReady = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude';
 $rubricDraftLabel = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude'
     ? _('Draft rubrics with Claude') : _('Draft rubrics with AI');
-$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=12">';
+$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=13">';
 if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/katex/katex.min.css">';
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=20"></script>';
+$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=21"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -60,11 +60,18 @@ require_once '../header.php';
                     </label>
                 </div>
                 <div id="studio-compose-reference" hidden>
-                    <label><?= _('Reference from course book') ?> <span id="studio-compose-book-title"></span>
-                        <select name="reference" <?= $draftReady ? '' : 'disabled' ?>>
+                    <label><?= _('Reference book') ?>
+                        <select name="referenceBook" <?= $draftReady ? '' : 'disabled' ?>>
                             <option value=""><?= _('No book reference') ?></option>
                         </select>
                     </label>
+                    <div id="studio-compose-reference-location" hidden>
+                        <label><?= _('Chapter or section') ?>
+                            <select name="reference" disabled>
+                                <option value=""><?= _('Choose a chapter or section') ?></option>
+                            </select>
+                        </label>
+                    </div>
                 </div>
                 <label>Message
                     <textarea name="brief" rows="3" maxlength="4000" placeholder="Make a question about reading a graph." required <?= $draftReady ? '' : 'disabled' ?>></textarea>
@@ -95,17 +102,17 @@ require_once '../header.php';
             <section id="studio-compose-proposal" aria-label="Proposed changes" hidden></section>
         </div>
         <details class="studio-source" id="studio-source-materials">
-            <summary><?= _('Course book, chapter, or worksheet') ?></summary>
+            <summary><?= _('Course books, chapter, or worksheet') ?></summary>
             <p>Source material goes to the configured model. Review the draft before adding questions.</p>
             <form id="studio-course-book">
-                <h3><?= _('Course book') ?></h3>
-                <p><?= _('Save a public bookSHelf contents link once. Teachers in this course can choose its chapters or sections in the AI composer for any assessment.') ?></p>
+                <h3><?= _('Course books') ?></h3>
+                <p><?= _('Add public bookSHelf contents links to make those books available in the AI composer for every assessment in this course.') ?></p>
+                <ul id="studio-course-books" hidden></ul>
                 <label><?= _('bookSHelf contents link') ?>
-                    <input type="url" name="url" required maxlength="512" placeholder="https://oerbookshelf.app/shelf/…/">
+                    <input type="url" name="bookUrl" required maxlength="512" placeholder="https://oerbookshelf.app/shelf/…/">
                 </label>
                 <div class="studio-actions">
-                    <button type="submit"><?= _('Save course book') ?></button>
-                    <button type="button" id="studio-remove-course-book" hidden><?= _('Remove course book') ?></button>
+                    <button type="submit"><?= _('Add course book') ?></button>
                 </div>
                 <p id="studio-course-book-message" role="status" aria-live="polite"></p>
             </form>

@@ -47,6 +47,12 @@ $catalog = stemStudioBookshelfCatalog('<title>Integrated Math 1</title>' . $shel
 verifyStudio($catalog['url'] === 'https://oerbookshelf.app/shelf/integrated-math-1/' && $catalog['title'] === 'Integrated Math 1'
     && $catalog['chapters'][0]['sections'] === [['number' => '2.1', 'title' => 'Growth'], ['number' => '2.2', 'title' => 'Slope']],
     'Expected a saved catalog with readable section labels and no section URLs');
+verifyStudio(stemStudioDecodeCourseBooks(json_encode($catalog, JSON_THROW_ON_ERROR)) === [$catalog],
+    'Expected an existing single-book catalog to load as a list with its metadata intact');
+$secondCatalog = array_replace($catalog, ['url' => 'https://oerbookshelf.app/shelf/algebra-1/', 'title' => 'Algebra 1']);
+verifyStudio(stemStudioDecodeCourseBooks(json_encode([$catalog, $secondCatalog], JSON_THROW_ON_ERROR)) === [$catalog, $secondCatalog],
+    'Expected both catalogs to load in saved order');
+verifyStudio(stemStudioDecodeCourseBooks(null) === [], 'Expected an empty list for courses without a book');
 $singleSection = stemStudioBookshelfSections($shelf, $slug, '2', '2.2');
 verifyStudio(count($singleSection['sections']) === 1 && $singleSection['sections'][0]['number'] === '2.2',
     'Expected only the selected section to be included in a book reference');

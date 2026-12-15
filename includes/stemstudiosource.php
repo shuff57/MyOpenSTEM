@@ -120,22 +120,48 @@ function stemStudioBookshelfCatalog(string $html, string $slug): array {
     return ['url' => 'https://oerbookshelf.app/shelf/' . $slug . '/', 'title' => stemStudioBookshelfTitle($html, $slug), 'chapters' => $chapters];
 }
 
-function stemStudioCourseBook(PDO $db, int $cid): ?array {
-    $stmt = $db->prepare('SELECT stem_book_reference FROM imas_courses WHERE id=?');
-    $stmt->execute([$cid]);
-    $document = $stmt->fetchColumn();
-    return $document ? json_decode($document, true, 32, JSON_THROW_ON_ERROR) : null;
+function stemStudioDecodeCourseBooks(?string $document): array {
+    if ($document === null) {
+        return [];
+    }
+    $books = json_decode($document, true, 32, JSON_THROW_ON_ERROR);
+    // Earlier versions saved a single catalog directly in the course column.
+    return isset($books['url']) ? [$books] : $books;
 }
 
-function stemStudioSaveCourseBook(PDO $db, int $cid, string $url): ?array {
-    $book = null;
-    if ($url !== '') {
-        $slug = stemStudioBookSlug($url);
-        $book = stemStudioBookshelfCatalog(stemStudioBookshelfPage('/shelf/' . $slug . '/'), $slug);
+function stemStudioCourseBooks(PDO $db, int $cid, bool $forUpdate = false): array {
+    $stmt = $db->prepare('SELECT stem_book_reference FROM imas_courses WHERE id=?' . ($forUpdate ? ' FOR UPDATE' : ''));
+    $stmt->execute([$cid]);
+    $document = $stmt->fetchColumn();
+    if ($document === false) {
+        throw new InvalidArgumentException(_('Course not found.'));
     }
-    $stmt = $db->prepare('UPDATE imas_courses SET stem_book_reference=? WHERE id=?');
-    $stmt->execute([$book === null ? null : json_encode($book, JSON_THROW_ON_ERROR), $cid]);
-    return $book;
+    return stemStudioDecodeCourseBooks($document);
+}
+
+function stemStudioUpdateCourseBook(PDO $db, int $cid, string $url, bool $remove): array {
+    $slug = stemStudioBookSlug($url);
+    $contentsPath = '/shelf/' . $slug . '/';
+    $canonicalUrl = 'https://oerbookshelf.app' . $contentsPath;
+    $book = $remove ? null : stemStudioBookshelfCatalog(stemStudioBookshelfPage($contentsPath), $slug);
+
+    $db->beginTransaction();
+    try {
+        $books = array_column(stemStudioCourseBooks($db, $cid, true), null, 'url');
+        if ($remove) {
+            unset($books[$canonicalUrl]);
+        } else {
+            $books[$canonicalUrl] = $book;
+        }
+        $books = array_values($books);
+        $stmt = $db->prepare('UPDATE imas_courses SET stem_book_reference=? WHERE id=?');
+        $stmt->execute([$books ? json_encode($books, JSON_THROW_ON_ERROR) : null, $cid]);
+        $db->commit();
+        return $books;
+    } catch (Throwable $error) {
+        $db->rollBack();
+        throw $error;
+    }
 }
 
 function stemStudioBookshelfChapter(string $url, string $chapter, ?string $sectionNumber = null): array {

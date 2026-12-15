@@ -9,7 +9,7 @@
     const state = {
         draft: {title: '', questions: []}, draftRev: 0, settingsRev: 0, sheetRev: 0,
         sheet: null, shelf: [], history: [], grades: [], gradeRevision: 0, gradingEnabled: false, busy: false,
-        rubricOverrides: {}, rubricEditors: null, requireWrittenRubrics: false, courseBook: null
+        rubricOverrides: {}, rubricEditors: null, requireWrittenRubrics: false, courseBooks: []
     };
     let gradePoll;
     let gradeRequest = 0;
@@ -242,19 +242,16 @@
             state.draft.questions.includes(item) && JSON.stringify(item) === composer.originals[index]);
     }
 
-    function showCourseBook(book) {
-        const select = byId('compose').elements.reference;
-        const previous = book && state.courseBook?.url === book.url ? select.value : '';
-        const label = byId('compose-book-title');
-        label.textContent = book ? ' · ' + book.title : '';
-        state.courseBook = book;
-        byId('compose-reference').hidden = !book;
-        byId('remove-course-book').hidden = !book;
-        byId('course-book').elements.url.value = book?.url ?? '';
-        select.replaceChildren(select.options[0]);
+    function showCourseBookLocations(previous = '') {
+        const {referenceBook, reference} = byId('compose').elements;
+        const book = state.courseBooks.find(item => item.url === referenceBook.value);
+        byId('compose-reference-location').hidden = !book;
+        reference.required = Boolean(book);
+        reference.disabled = !book || !draftReady || composer.turns.length > 0;
+        reference.replaceChildren(reference.options[0]);
         if (book) {
             for (const chapter of book.chapters) {
-                const group = node('optgroup', null, select);
+                const group = node('optgroup', null, reference);
                 group.label = chapter.number + ' · ' + chapter.title;
                 if (chapter.wholeChapter) node('option', 'Whole chapter ' + chapter.number, group).value = chapter.number;
                 for (const section of chapter.sections) {
@@ -262,11 +259,37 @@
                 }
             }
         }
-        if ([...select.options].some(option => option.value === previous)) select.value = previous;
+        reference.value = [...reference.options].some(option => option.value === previous) ? previous : '';
+    }
+
+    function showCourseBooks(books) {
+        state.courseBooks = books;
+        byId('compose-reference').hidden = !books.length;
+        const {referenceBook, reference} = byId('compose').elements;
+        const selection = referenceBook.value;
+        referenceBook.replaceChildren(referenceBook.options[0]);
+        const list = byId('course-books');
+        list.hidden = !books.length;
+        list.replaceChildren();
+        for (const book of books) {
+            node('option', book.title, referenceBook).value = book.url;
+            const item = node('li', null, list);
+            node('span', book.title, item);
+            const remove = button('Remove', item, async () => {
+                await run('Removing course book…', async () => {
+                    showCourseBooks((await api('removeCourseBook', {bookUrl: book.url})).courseBooks);
+                    return 'Removed ' + book.title + ' from the course.';
+                }, 'course-book-message');
+                (remove.isConnected ? remove : byId('course-book').elements.bookUrl).focus();
+            });
+            remove.setAttribute('aria-label', 'Remove ' + book.title);
+        }
+        referenceBook.value = books.some(book => book.url === selection) ? selection : '';
+        showCourseBookLocations(referenceBook.value ? reference.value : '');
     }
 
     function renderComposer() {
-        const {target, count, reference} = byId('compose').elements;
+        const {target, count, referenceBook, reference} = byId('compose').elements;
         const continuing = composer.turns.length > 0;
         const previousSelection = target.value;
         target.replaceChildren();
@@ -284,7 +307,8 @@
             if ([...target.options].some(option => option.value === previousSelection)) target.value = previousSelection;
         }
         target.disabled = !draftReady || continuing;
-        reference.disabled = !draftReady || continuing;
+        referenceBook.disabled = !draftReady || continuing;
+        reference.disabled = !draftReady || continuing || !referenceBook.value;
         const setup = byId('compose-setup');
         setup.hidden = continuing ? Boolean(composer.targets.length || composer.proposal) : target.value !== '';
         count.disabled = !draftReady || setup.hidden;
@@ -917,9 +941,11 @@
         return 'Draft ready to review.';
     }
     byId('compose').elements.target.onchange = renderComposer;
+    byId('compose').elements.referenceBook.onchange = () => showCourseBookLocations();
     byId('compose-reset').onclick = () => {
         composer = {turns: [], targets: [], originals: [], proposal: null};
         byId('compose').reset();
+        showCourseBookLocations();
         renderComposer();
         message('', false, 'compose-message');
         byId('compose').elements.brief.focus();
@@ -927,7 +953,7 @@
     byId('compose').onsubmit = async event => {
         event.preventDefault();
         if (!draftReady || state.busy) return;
-        const {brief, count, target, type, difficulty, figure, reference} = event.target.elements;
+        const {brief, count, target, type, difficulty, figure, referenceBook, reference} = event.target.elements;
         const request = brief.value.trim();
         if (!request) return;
         if (!composer.turns.length && target.value !== '') {
@@ -946,7 +972,7 @@
             {title: state.draft.title, questions: composer.targets} : null);
         const [chapter, section] = reference.value.split('/');
         const bookReference = composer.turns.length ? composer.bookReference
-            : chapter && state.courseBook ? {url: state.courseBook.url, chapter, section} : undefined;
+            : chapter && referenceBook.value ? {url: referenceBook.value, chapter, section} : undefined;
         await run('Waiting for an AI reply…', async () => {
             const result = await api('compose', {brief: request, count: Number(count.value), draft: context,
                 setup: context ? undefined : {type: type.value, difficulty: difficulty.value, figure: figure.value},
@@ -961,18 +987,16 @@
         }, 'compose-message');
         brief.focus();
     };
-    byId('course-book').onsubmit = event => {
+    byId('course-book').onsubmit = async event => {
         event.preventDefault();
-        const url = event.target.elements.url.value.trim();
-        run('Reading the book contents…', async () => {
-            showCourseBook((await api('saveCourseBook', {url})).courseBook);
-            return 'Course book saved. Choose a chapter or section in the AI composer.';
+        const field = event.target.elements.bookUrl;
+        await run('Reading the book contents…', async () => {
+            showCourseBooks((await api('saveCourseBook', {bookUrl: field.value.trim()})).courseBooks);
+            field.value = '';
+            return 'Course book saved. Choose a reference book in the AI composer.';
         }, 'course-book-message');
+        field.focus();
     };
-    byId('remove-course-book').onclick = () => run('Removing the course book…', async () => {
-        showCourseBook((await api('removeCourseBook', {})).courseBook);
-        return 'Course book removed.';
-    }, 'course-book-message');
     byId('chapter-source').onsubmit = event => {
         event.preventDefault();
         const form = new FormData(event.target);
@@ -1168,8 +1192,8 @@
         return applied + ' scores applied.' + (skipped.length ? ' ' + skipped.join(' ') : '');
     }, 'grade-message');
     run('Loading assessment studio…', async () => {
-        const {draft, worksheet, settings, courseBook} = await api('load');
-        showCourseBook(courseBook);
+        const {draft, worksheet, settings, courseBooks} = await api('load');
+        showCourseBooks(courseBooks);
         if (draft.document) state.draft = draft.document;
         state.draftRev = draft.revision;
         state.sheet = worksheet.document;
