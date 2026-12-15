@@ -57,7 +57,8 @@ function stemStudioBookshelfUnit(array $unit, string $slug): array {
     return ['title' => stemStudioText($unit[1] ?? '', 160, true), 'sections' => $sections];
 }
 
-function stemStudioBookshelfSections(string $html, string $slug, string $chapter, ?string $sectionNumber = null): array {
+function stemStudioBookshelfSections(string $html, string $slug, string $chapter, ?string $sectionNumber = null,
+    bool $sampleLargeChapter = false): array {
     foreach (stemStudioBookshelfUnits($html) as $unit) {
         if (($unit[0] ?? null) !== $chapter || !is_array($unit[2] ?? null)) {
             continue;
@@ -70,10 +71,15 @@ function stemStudioBookshelfSections(string $html, string $slug, string $chapter
                 throw new InvalidArgumentException(_('That section was not found in the selected chapter.'));
             }
         }
+        $sampled = $sampleLargeChapter && count($sections) > 12;
+        if ($sampled) {
+            $last = count($sections) - 1;
+            $sections = array_map(fn($i) => $sections[(int)round($i * $last / 11)], range(0, 11));
+        }
         if (!$sections || count($sections) > 12) {
             throw new InvalidArgumentException(_('Choose a chapter with one to twelve readable sections.'));
         }
-        return ['title' => $result['title'], 'sections' => $sections];
+        return ['title' => $result['title'], 'sections' => $sections] + ($sampled ? ['sampled' => true] : []);
     }
     throw new InvalidArgumentException(_('That chapter number was not found in the book.'));
 }
@@ -164,19 +170,19 @@ function stemStudioUpdateCourseBook(PDO $db, int $cid, string $url, bool $remove
     }
 }
 
-function stemStudioBookshelfChapter(string $url, string $chapter, ?string $sectionNumber = null): array {
+function stemStudioBookshelfChapter(string $url, string $chapter, ?string $sectionNumber = null, bool $sampleLargeChapter = false): array {
     $slug = stemStudioBookSlug($url);
     if (!preg_match('/\A(?:0|[1-9][0-9]{0,2})\z/', $chapter)) {
         throw new InvalidArgumentException(_('Enter a chapter number.'));
     }
     $html = stemStudioBookshelfPage('/shelf/' . $slug . '/');
-    $unit = stemStudioBookshelfSections($html, $slug, $chapter, $sectionNumber);
+    $unit = stemStudioBookshelfSections($html, $slug, $chapter, $sectionNumber, $sampleLargeChapter);
     $book = stemStudioBookshelfTitle($html, $slug);
     foreach ($unit['sections'] as &$section) {
         $section['text'] = stemStudioBookshelfSectionText(stemStudioBookshelfPage($section['path']));
     }
     unset($section);
-    return ['mode' => 'chapter', 'book' => $book, 'chapter' => $chapter, 'title' => $unit['title'], 'sections' => $unit['sections']];
+    return ['mode' => 'chapter', 'book' => $book, 'chapter' => $chapter] + $unit;
 }
 
 function stemStudioWorksheetAttachment($data): array {

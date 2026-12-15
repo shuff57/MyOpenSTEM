@@ -30,7 +30,7 @@ if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=23"></script>';
+$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=24"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -178,6 +178,28 @@ require_once '../header.php';
                     <?php if (!$worksheetSourceReady) { ?><p>PDF and image conversion requires Claude as the drafting model.</p><?php } ?>
                 </form>
             </div>
+        </details>
+        <details class="studio-source" id="studio-book-bank" hidden>
+            <summary><?= _('Draft a whole-book question bank') ?></summary>
+            <form id="studio-book-bank-form">
+                <div class="studio-fields">
+                    <label><?= _('Saved reference book') ?>
+                        <select name="book" required><option value=""><?= _('Choose a saved book') ?></option></select>
+                    </label>
+                    <label><?= _('Questions per chapter') ?>
+                        <input type="number" name="count" min="1" max="10" value="3" required>
+                    </label>
+                </div>
+                <p><?= _('Draft chapters in this tab. Completed drafts are saved as you go and can be reopened from another assessment in this course.') ?></p>
+                <div class="studio-actions">
+                    <button type="submit" <?= $draftReady ? '' : 'disabled' ?>><?= _('Draft question bank') ?></button>
+                    <button type="button" id="studio-pause-book-bank" hidden><?= _('Pause after this chapter') ?></button>
+                </div>
+            </form>
+            <p id="studio-book-bank-message" role="status" aria-live="polite"></p>
+            <ol id="studio-book-bank-chapters" hidden></ol>
+            <button type="button" id="studio-save-book-bank" hidden><?= _('Save checked chapters to My Book Libraries') ?></button>
+            <section id="studio-book-bank-review" aria-label="<?= _('Chapter draft review') ?>" hidden></section>
         </details>
         <p><a href="moddataset.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>&amp;from=addq2&amp;dad=1">Open a DAD question file</a></p>
         </section>

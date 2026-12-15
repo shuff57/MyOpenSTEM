@@ -17,6 +17,7 @@
     let gradeRequest = 0;
     let gradeQueueSignature = '';
     let composer = {turns: [], targets: [], originals: [], proposal: null};
+    const bookBank = {data: null, running: false, paused: false, loading: false, selection: 0};
     const types = Object.fromEntries([...byId('compose').elements.type.options].slice(1)
         .map(option => [option.value, option.textContent]));
     const fields = {
@@ -368,6 +369,7 @@
         }
         referenceBook.value = books.some(book => referenceKey(book) === selection) ? selection : '';
         showCourseBookLocations(referenceBook.value ? location : {});
+        refreshBookBankChoices(books);
     }
 
     function renderComposer() {
@@ -420,6 +422,20 @@
         const {draft, checks, sourceLabel} = composer.proposal;
         node('h3', 'Proposed questions', preview);
         if (sourceLabel) node('p', 'Reference · ' + sourceLabel, preview);
+        renderDraftReview(preview, draft, checks);
+        const actions = node('div', null, preview);
+        actions.className = 'studio-actions';
+        const label = composer.targets.length && !state.draft.published ? 'Use revision in draft' : 'Add to draft';
+        button(label, actions, applyComposerProposal).className = 'studio-primary';
+        button('Discard proposal', actions, () => {
+            composer.proposal = null;
+            renderComposer();
+            message('Proposal discarded.', false, 'compose-message');
+            byId('compose').elements.brief.focus();
+        });
+    }
+
+    function renderDraftReview(preview, draft, checks) {
         draft.questions.forEach((item, index) => {
             const card = node('article', null, preview);
             node('h4', item.title || 'Question ' + (index + 1), card);
@@ -438,16 +454,99 @@
                 if (part.rubric) node('p', part.rubric, details).className = 'studio-composer-answer';
             });
         });
-        const actions = node('div', null, preview);
-        actions.className = 'studio-actions';
-        const label = composer.targets.length && !state.draft.published ? 'Use revision in draft' : 'Add to draft';
-        button(label, actions, applyComposerProposal).className = 'studio-primary';
-        button('Discard proposal', actions, () => {
-            composer.proposal = null;
-            renderComposer();
-            message('Proposal discarded.', false, 'compose-message');
-            byId('compose').elements.brief.focus();
-        });
+    }
+
+    function refreshBookBankChoices(books) {
+        const select = byId('book-bank-form').elements.book;
+        const selected = select.value;
+        select.replaceChildren(select.options[0]);
+        for (const book of books) {
+            node('option', book.title + (book.url ? '' : ' (PDF)'), select).value = referenceKey(book);
+        }
+        select.value = books.some(book => referenceKey(book) === selected) ? selected : '';
+        byId('book-bank').hidden = !books.length;
+        if (selected && !select.value) loadBookBank();
+        else renderBookBank();
+    }
+
+    function renderBookBank() {
+        const form = byId('book-bank-form');
+        const chapters = bookBank.data?.chapters ?? [];
+        const pending = chapters.some(chapter => !chapter.questionCount && !chapter.error);
+        const failed = chapters.some(chapter => chapter.error);
+        const ready = chapters.filter(chapter => chapter.questionCount);
+        const unavailable = bookBank.loading || bookBank.running;
+        form.elements.book.disabled = bookBank.running;
+        form.elements.count.disabled = unavailable || Boolean(bookBank.data);
+        if (bookBank.data) form.elements.count.value = bookBank.data.count;
+        const submit = form.querySelector('button[type=submit]');
+        submit.textContent = bookBank.data ? (pending ? 'Continue drafting' : failed ? 'Retry failed chapters' : 'Drafting complete') : 'Draft question bank';
+        submit.disabled = !draftReady || !form.elements.book.value || unavailable || (Boolean(bookBank.data) && !pending && !failed);
+        byId('pause-book-bank').hidden = !bookBank.running;
+        byId('pause-book-bank').disabled = bookBank.paused;
+        byId('save-book-bank').hidden = !ready.some(chapter => chapter.checked);
+        byId('save-book-bank').disabled = unavailable;
+
+        const list = byId('book-bank-chapters');
+        list.hidden = !chapters.length;
+        list.replaceChildren();
+        for (const chapter of chapters) {
+            const row = node('li', null, list);
+            node('strong', chapter.title, row);
+            const status = chapter.questionCount ? chapter.questionCount + ' drafted' + (chapter.checked ? '' : ' · Needs edits')
+                : chapter.error ?? (chapter.running ? 'Drafting' : 'Waiting');
+            node('p', status, row);
+            if (chapter.questionCount) {
+                button('Review ' + chapter.title, row, () => reviewBookBankChapter(chapter.key)).disabled = unavailable;
+            }
+        }
+    }
+
+    async function loadBookBank() {
+        const book = byId('book-bank-form').elements.book.value;
+        const selection = ++bookBank.selection;
+        bookBank.data = null;
+        bookBank.loading = Boolean(book);
+        byId('book-bank-review').hidden = true;
+        message(book ? 'Loading book drafts…' : '', false, 'book-bank-message');
+        renderBookBank();
+        if (!book) return;
+        try {
+            const {bank} = await api('loadCourseBookDrafts', {book});
+            if (selection !== bookBank.selection) return;
+            bookBank.data = bank;
+            message('', false, 'book-bank-message');
+        } catch (error) {
+            if (selection === bookBank.selection) message(error.message, true, 'book-bank-message');
+        } finally {
+            if (selection === bookBank.selection) {
+                bookBank.loading = false;
+                renderBookBank();
+            }
+        }
+    }
+
+    async function reviewBookBankChapter(chapter) {
+        const book = byId('book-bank-form').elements.book.value;
+        const review = byId('book-bank-review');
+        await run('Loading chapter draft…', async () => {
+            const {draft, checks} = await api('reviewBookChapter', {book, chapter});
+            review.hidden = false;
+            review.replaceChildren();
+            node('h3', draft.title, review);
+            node('p', draft.sourceLabel, review);
+            renderDraftReview(review, draft, checks);
+            button('Copy chapter to Your draft', review, () => {
+                if (state.draft.questions.length) {
+                    message('Your draft already has questions. Review this chapter here or open an empty assessment draft to edit a copy.', true, 'book-bank-message');
+                    return;
+                }
+                state.draft = copy(draft);
+                renderDraft();
+                showChecks(checks, true);
+                byId('draft-title').focus();
+            });
+        }, 'book-bank-message');
     }
 
     function applyComposerProposal() {
@@ -1130,6 +1229,60 @@
             url: form.get('url').trim(), chapter: form.get('chapter'), count: Number(form.get('count')),
         })));
     };
+    const bookBankForm = byId('book-bank-form');
+    bookBankForm.elements.book.onchange = loadBookBank;
+    bookBankForm.onsubmit = async event => {
+        event.preventDefault();
+        if (bookBank.running || bookBank.loading || !draftReady) return;
+        const book = bookBankForm.elements.book.value;
+        const count = Number(bookBankForm.elements.count.value);
+        if (!book) return;
+        bookBank.running = true;
+        bookBank.paused = false;
+        renderBookBank();
+        try {
+            if (!bookBank.data) bookBank.data = (await api('startCourseBookDrafts', {book, count})).bank;
+            const hasPending = chapter => !chapter.questionCount && !chapter.error;
+            const retries = bookBank.data.chapters.some(hasPending) ? [] : bookBank.data.chapters.filter(chapter => chapter.error);
+            const isActive = () => !bookBank.paused && bookBankForm.elements.book.value === book;
+            const draftChapter = async (chapter, retry) => {
+                message('Drafting ' + chapter.title + '…', false, 'book-bank-message');
+                bookBank.data = (await api('draftNextBookChapter', {book, retry})).bank;
+                renderBookBank();
+            };
+            let next = bookBank.data.chapters.find(hasPending);
+            while (isActive() && next) {
+                await draftChapter(next);
+                next = bookBank.data.chapters.find(hasPending);
+            }
+            for (const chapter of retries) {
+                if (!isActive()) break;
+                await draftChapter(chapter, chapter.key);
+            }
+            if (bookBankForm.elements.book.value !== book) {
+                bookBank.data = null;
+                return;
+            }
+            const complete = bookBank.data.chapters.filter(chapter => chapter.questionCount).length;
+            const prefix = bookBank.paused ? 'Paused. ' : '';
+            message(prefix + complete + ' of ' + bookBank.data.chapters.length + ' chapters drafted.', false, 'book-bank-message');
+        } catch (error) {
+            message(error.message, true, 'book-bank-message');
+        } finally {
+            bookBank.running = false;
+            renderBookBank();
+        }
+    };
+    byId('pause-book-bank').onclick = () => {
+        bookBank.paused = true;
+        byId('pause-book-bank').disabled = true;
+        message('Finishing this chapter before pausing…', false, 'book-bank-message');
+    };
+    byId('save-book-bank').onclick = () => run('Saving checked questions to My Book Libraries…', async () => {
+        const book = bookBankForm.elements.book.value;
+        const {added, existing} = await api('saveCourseBookDraftsToLibrary', {book});
+        return added + ' questions added to My Book Libraries.' + (existing ? ' ' + existing + ' already saved.' : '');
+    }, 'book-bank-message');
     byId('worksheet-source').onsubmit = event => {
         event.preventDefault();
         const form = new FormData(event.target);

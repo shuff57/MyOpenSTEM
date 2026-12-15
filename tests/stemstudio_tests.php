@@ -15,6 +15,7 @@ require_once 'includes/stemstudioworksheet.php';
 require_once 'includes/stemstudiograding.php';
 require_once 'includes/stemstudiosource.php';
 require_once 'includes/stemstudiopdf.php';
+require_once 'includes/stemstudiobookdrafts.php';
 require_once 'includes/dadquestionimport.php';
 require_once 'includes/vendor/vershion/worksheet-package.php';
 $myrights = 40;
@@ -81,6 +82,25 @@ verifyStudio(stemStudioPdfTextChapters($headedPdfText, 5) === [
 ], 'Expected text chapter detection to ignore contents entries and repeated headings');
 verifyStudio(stemStudioPdfTextChapters("Practice problems\nFind the next value.\f", 1) === [],
     'Expected an unstructured PDF to fall back to page ranges');
+$oversizedSections = array_map(fn($number) => ['title' => 'Section ' . $number, 'num' => '3.' . $number,
+    'read' => '../../integrated-math-1/chapter-3-examples/3.' . $number . '_example.html'], range(1, 15));
+$largeShelf = 'const UNITS = ' . json_encode([['3', 'Examples', $oversizedSections]], JSON_THROW_ON_ERROR) . ';';
+$sampled = stemStudioBookshelfSections($largeShelf, $slug, '3', sampleLargeChapter: true);
+verifyStudio($sampled['sampled'] && count($sampled['sections']) === 12 && $sampled['sections'][0]['number'] === '3.1'
+    && $sampled['sections'][11]['number'] === '3.15', 'Expected a large chapter to sample across the chapter instead of dropping the end');
+$bankSummary = stemStudioBookDraftsSummary(['chapters' => [
+    ['key' => '1', 'draft' => ['questions' => [['title' => 'Question']]], 'checked' => true],
+    ['key' => '2', 'claim' => 'internal', 'claimedUntil' => time() + 300],
+]]);
+verifyStudio($bankSummary['chapters'] === [
+    ['key' => '1', 'checked' => true, 'questionCount' => 1, 'running' => false],
+    ['key' => '2', 'questionCount' => 0, 'running' => true],
+], 'Expected chapter summaries to show progress without exposing stored questions or claim tokens');
+$bankQuestion = stemStudioBookDraftItem(['type' => 'multipart', 'title' => '6.1–6.2 Geometry practice', 'points' => 11,
+    'parts' => [['type' => 'number', 'points' => 3], ['type' => 'essay', 'points' => 7]]],
+    ['6.1' => 'Congruence'], 'Geometry reference');
+verifyStudio($bankQuestion['points'] === 10 && !isset($bankQuestion['librarySection']) && $bankQuestion['sourceLabel'] === 'Geometry reference',
+    'Expected generated multipart totals to match part points and topic ranges to stay in chapter practice');
 $singleSection = stemStudioBookshelfSections($shelf, $slug, '2', '2.2');
 verifyStudio(count($singleSection['sections']) === 1 && $singleSection['sections'][0]['number'] === '2.2',
     'Expected only the selected section to be included in a book reference');

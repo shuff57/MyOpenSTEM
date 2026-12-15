@@ -7,6 +7,7 @@ require_once '../includes/stemstudio.php';
 require_once '../includes/stemstudiolibrary.php';
 require_once '../includes/stemstudiosource.php';
 require_once '../includes/stemstudiopdf.php';
+require_once '../includes/stemstudiobookdrafts.php';
 require_once '../includes/stemstudioworksheet.php';
 require_once '../includes/stemgradequeue.php';
 
@@ -133,6 +134,30 @@ try {
                 }
             }
             $result = stemStudioComposeDraft($DBH, $body, $canGradeAxes, $source);
+            break;
+        case 'loadCourseBookDrafts':
+        case 'startCourseBookDrafts':
+        case 'draftNextBookChapter':
+        case 'reviewBookChapter':
+        case 'saveCourseBookDraftsToLibrary':
+            $book = stemStudioText($body['book'] ?? '', 512, true);
+            if ($action === 'startCourseBookDrafts') {
+                $count = $body['count'] ?? null;
+                if (!is_int($count) || $count < 1 || $count > 10) {
+                    throw new InvalidArgumentException(_('Choose between one and ten questions per chapter.'));
+                }
+                $document = stemStudioBookDraftsStart($DBH, $cid, $userid, $book, $count);
+            } elseif ($action === 'draftNextBookChapter') {
+                $retry = isset($body['retry']) ? stemStudioText($body['retry'], 16, true) : null;
+                $document = stemStudioBookDraftsGenerate($DBH, $cid, $userid, $book, $retry);
+            } else {
+                $document = stemStudioBookDraftsLoad($DBH, $cid, $userid, $book);
+            }
+            $result = match ($action) {
+                'reviewBookChapter' => stemStudioBookDraftsReview($DBH, $document, stemStudioText($body['chapter'] ?? '', 16, true)),
+                'saveCourseBookDraftsToLibrary' => stemStudioBookDraftsSaveLibrary($DBH, $userid, $document),
+                default => ['bank' => stemStudioBookDraftsSummary($document)],
+            };
             break;
         case 'generate':
         case 'generateFromChapter':
