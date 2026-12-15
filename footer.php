@@ -45,6 +45,28 @@ $curdir = rtrim(dirname(__FILE__), '/\\');
 if (isset($CFG['GEN']['footerscriptinclude'])) {
 	require_once "$curdir/{$CFG['GEN']['footerscriptinclude']}";
 }
+if (!empty($stemIssuesEnabled) && ($stemIssueDialog ?? true)) {
+    $stemIssueUseDialog = true;
+    $stemIssueForm = ['key' => bin2hex(random_bytes(16)), 'kind' => 'bug', 'title' => '', 'description' => ''] +
+        stemIssueContext($_SERVER['SCRIPT_NAME'] ?? '', $cid ?? 0);
+    ?>
+    <dialog id="stem-issue-dialog" class="stem-issue-dialog" aria-labelledby="stem-issue-dialog-title"
+        data-send-error="<?= Sanitize::encodeStringForDisplay(_('The report couldn’t be saved. Try again.')) ?>">
+        <div class="stem-issues-heading">
+            <h2 id="stem-issue-dialog-title" tabindex="-1" autofocus><?= _('Report an issue') ?></h2>
+            <a href="<?= Sanitize::encodeStringForDisplay($imasroot . '/issues.php') ?>"><?= _('View issues') ?></a>
+        </div>
+        <?php require __DIR__ . '/includes/issuereportform.php'; ?>
+        <div data-stem-issue-sent hidden>
+            <p tabindex="-1"><?= _('Report sent. You can check its status in Issues.') ?></p>
+            <div class="stem-issue-actions">
+                <button type="button" data-stem-issue-close><?= _('Close') ?></button>
+                <a class="stem-issue-primary" data-stem-issue-view><?= _('View report') ?></a>
+            </div>
+        </div>
+    </dialog>
+    <?php
+}
 ?>
 <span class="sr-only" id=statusmsg aria-live=polite aria-atomic=true></span>
 </body>

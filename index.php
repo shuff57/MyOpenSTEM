@@ -381,6 +381,9 @@ $msgtotal = array_sum($newmsgcnt);
 if (!isset($CFG['GEN']['homelinkbox'])) {
 	echo '<nav id="homelinkbox" aria-label="'._('Account and site tools').'"><ul class="stem-home-tools">';
 	echo '<li><a href="msgs/msglist.php?cid=0">', _('Messages'), '</a></li>';
+	if ($stemIssuesEnabled) {
+		echo '<li><a href="issues.php">', _('Issues'), '</a></li>';
+	}
 	if ($lhdAccess && $myrights <= 19) {
 		echo '<li><a href="requestteacher.php">', _('Teacher access request'), '</a></li>';
 	}

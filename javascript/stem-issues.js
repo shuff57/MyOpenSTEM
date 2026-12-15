@@ -1,0 +1,61 @@
+(() => {
+    const dialog = document.getElementById('stem-issue-dialog');
+    if (!dialog || typeof dialog.showModal !== 'function') return;
+
+    let opener;
+    const form = dialog.querySelector('form');
+    const sent = dialog.querySelector('[data-stem-issue-sent]');
+    const error = dialog.querySelector('[data-stem-issue-error]');
+    const submit = form.querySelector('[type=submit]');
+    const showError = (message = dialog.dataset.sendError) => {
+        error.textContent = message;
+        error.hidden = false;
+    };
+    document.querySelectorAll('[data-stem-issue-open]').forEach(link => {
+        link.addEventListener('click', event => {
+            if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || dialog.open) return;
+            event.preventDefault();
+            opener = link;
+            dialog.showModal();
+        });
+    });
+    dialog.querySelectorAll('[data-stem-issue-close]').forEach(button => {
+        button.addEventListener('click', () => dialog.close());
+    });
+    dialog.addEventListener('close', () => {
+        sent.hidden = true;
+        form.hidden = false;
+        error.hidden = true;
+        opener?.focus();
+    });
+
+    form.addEventListener('submit', async event => {
+        if (typeof fetch !== 'function') return;
+        event.preventDefault();
+        if (submit.disabled) return;
+        error.hidden = true;
+        submit.disabled = true;
+        try {
+            const response = await fetch(form.getAttribute('action'), {
+                method: 'POST', headers: { Accept: 'application/json' }, body: new FormData(form),
+            });
+            const result = await response.json();
+            if (!response.ok || !result.url || !result.next_key) {
+                showError(result.error || undefined);
+                return;
+            }
+            form.reset();
+            form.elements.submission_key.value = result.next_key;
+            if (dialog.open) {
+                sent.querySelector('[data-stem-issue-view]').href = result.url;
+                form.hidden = true;
+                sent.hidden = false;
+                sent.querySelector('p').focus();
+            }
+        } catch {
+            showError();
+        } finally {
+            submit.disabled = false;
+        }
+    });
+})();

@@ -1,0 +1,214 @@
+.stem-issues-launcher {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    min-block-size: 2.75rem;
+    margin: .25rem var(--stem-gutter);
+    padding-inline: .75rem;
+    border: 1px solid var(--stem-border);
+    border-radius: 999px;
+    background: var(--stem-surface);
+    color: var(--stem-action);
+    font: 600 .875rem/1.25 var(--stem-ui-font);
+    text-decoration: none;
+}
+
+.stem-workspace-bar > .stem-issues-launcher {
+    margin: 0;
+    margin-inline-start: auto;
+}
+
+.stem-issues-launcher:hover,
+.stem-issues-filters a[aria-current="page"] {
+    background: var(--stem-tint);
+}
+
+.stem-issues-page {
+    box-sizing: border-box;
+    max-inline-size: 64rem;
+    margin-inline: auto;
+    padding: var(--stem-gutter);
+    color: var(--stem-ink);
+    font: 1rem/1.5 var(--stem-ui-font);
+}
+
+.stem-issues-heading,
+.stem-issue-actions,
+.stem-issues-filters,
+.stem-issue-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .45rem .8rem;
+}
+
+.stem-issues-heading {
+    justify-content: space-between;
+    margin-block-end: 1rem;
+}
+
+.stem-issues-heading :is(h1, h2, p),
+.stem-issue-card h2 {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.stem-issues-heading p,
+.stem-issue-note,
+.stem-issue-meta {
+    color: var(--stem-muted);
+}
+
+.stem-issue-meta {
+    margin-block: .35rem;
+    font-size: .875rem;
+}
+
+.stem-issues-filters {
+    margin-block: .75rem;
+}
+
+.stem-issues-filters a {
+    padding: .4rem .65rem;
+    border-radius: var(--stem-radius);
+    color: var(--stem-action);
+}
+
+.stem-issues-list {
+    display: grid;
+    gap: .75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.stem-issue-card,
+.stem-issue-dialog {
+    box-sizing: border-box;
+    padding: clamp(.85rem, 3vw, 1.35rem);
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-panel-radius);
+    background: var(--stem-surface);
+    color: var(--stem-ink);
+}
+
+.stem-issue-dialog {
+    inline-size: min(36rem, calc(100% - 1.5rem));
+    max-block-size: calc(100dvh - 1.5rem);
+    overflow: auto;
+    font: 1rem/1.5 var(--stem-ui-font);
+}
+
+.stem-issue-dialog::backdrop {
+    background: rgb(24 36 56 / .55);
+}
+
+.stem-issue-description {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.stem-issue-chip {
+    padding: .1rem .55rem;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+}
+
+[data-kind="bug"] { --issue-kind-color: #8c3a2d; }
+[data-kind="quirk"] { --issue-kind-color: #77561f; }
+[data-kind="improve"] { --issue-kind-color: #27664f; }
+.stem-issue-chip[data-kind] { color: var(--issue-kind-color); }
+.stem-issue-chip[data-status="in_progress"] { color: var(--stem-action); }
+.stem-issue-chip[data-status="resolved"] { color: #27664f; }
+
+.stem-issue-form:not([hidden]) {
+    display: grid;
+    gap: .5rem;
+}
+
+.stem-issue-form fieldset {
+    min-inline-size: 0;
+    margin: 0 0 .25rem;
+    padding: 0;
+    border: 0;
+}
+
+.stem-issue-form legend,
+.stem-issue-form > label {
+    font-weight: 600;
+}
+
+.stem-issue-kinds {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    gap: .4rem;
+    margin-block-start: .35rem;
+}
+
+.stem-issue-kind {
+    display: flex;
+    align-items: flex-start;
+    gap: .35rem;
+    min-block-size: 2.75rem;
+    padding: .45rem;
+    border: 1px solid var(--stem-field-border);
+    border-radius: var(--stem-radius);
+    cursor: pointer;
+}
+
+.stem-issue-kind small { display: block; }
+.stem-issue-kind:has(:checked) {
+    border-color: var(--issue-kind-color);
+    background: var(--stem-paper);
+    color: var(--issue-kind-color);
+}
+
+.stem-issue-form :is(input:not([type]), textarea, select) {
+    box-sizing: border-box;
+    inline-size: 100%;
+    max-inline-size: 100%;
+    padding: .5rem .6rem;
+    border: 1px solid var(--stem-field-border);
+    border-radius: var(--stem-radius);
+    background: white;
+    color: var(--stem-ink);
+    font: inherit;
+}
+
+.stem-issue-actions {
+    justify-content: flex-end;
+    margin-block-start: .35rem;
+}
+
+.stem-issue-primary,
+.stem-issue-actions button {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    box-sizing: border-box;
+    min-block-size: 2.75rem;
+    padding: .45rem .8rem;
+    border: 1px solid var(--stem-action);
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+    color: var(--stem-action);
+    font: 600 .9rem/1.25 var(--stem-ui-font);
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.stem-issue-primary,
+.stem-issue-actions .stem-issue-primary {
+    background: var(--stem-action);
+    color: white;
+}
+
+.stem-issue-note { overflow-wrap: anywhere; }
+.stem-issue-notice { padding: .55rem; background: var(--stem-tint); }
+.stem-issue-review { margin-block-start: 1rem; padding-block-start: 1rem; border-block-start: 1px solid var(--stem-border); }
+
+:is(.stem-issues-page, .stem-issue-dialog, .stem-issues-launcher) :focus-visible,
+.stem-issues-launcher:focus-visible {
+    outline: 2px solid var(--stem-action);
+    outline-offset: 2px;
+}

@@ -1,6 +1,7 @@
 <?php
 if (!isset($imasroot)) {exit;}
 require_once __DIR__ . '/includes/branding.php';
+require_once __DIR__ . '/includes/issuereports.php';
 ?>
 <!DOCTYPE html>
 <?php if (isset($CFG['locale'])) {
@@ -11,6 +12,7 @@ require_once __DIR__ . '/includes/branding.php';
 if (!isset($myrights)) { 
     $myrights = 0; // avoid errors in headercontent if not defined
 }
+$stemIssuesEnabled = stemIssuesAvailable($installname, (int)$myrights) && empty($ispublic) && !isset($hideAllHeaderNav) && !isset($flexwidth);
 //Look to see if a hook file is defined, and include if it is
 if (isset($CFG['hooks']['header'])) {
     require_once $CFG['hooks']['header'];
@@ -33,6 +35,10 @@ if (empty($_SESSION['tzoffset']) && !empty($CFG['static_server'])) {
 ?>
 <link rel="stylesheet" href="<?php echo $staticroot . "/imascore.css?ver=121126";?>" type="text/css">
 <link rel="stylesheet" href="<?php echo $staticroot . "/myopenstem-theme.css?v=121526a";?>">
+<?php if ($stemIssuesEnabled) { ?>
+<link rel="stylesheet" href="<?= $staticroot ?>/myopenstem-issues.css?v=1">
+<script src="<?= $staticroot ?>/javascript/stem-issues.js?v=1" defer></script>
+<?php } ?>
 <?php
 $isfw = false;
 if (isset($coursetheme)) {
@@ -370,6 +376,13 @@ if (!empty($cid) && !isset($flexwidth) && !isset($hideAllHeaderNav) && !isset($n
 	$didnavlist = true;
 }
 if (!isset($flexwidth) && !isset($hideAllHeaderNav)) {
+	if ($stemIssuesEnabled && basename($_SERVER['SCRIPT_NAME'] ?? '') !== 'issues.php') {
+		$stemIssueFrom = stemIssueContext($_SERVER['SCRIPT_NAME'] ?? '', $cid ?? 0);
+		$stemIssueHref = $imasroot . '/issues.php?' . http_build_query(['report' => 1] + $stemIssueFrom);
+		$stemIssueFlag = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 21V4m0 1c6-5 11 4 16 0v11c-5 4-10-5-16 0"/></svg>';
+		echo '<a class="stem-issues-launcher" data-stem-issue-open href="' . Sanitize::encodeStringForDisplay($stemIssueHref) . '">'
+			. $stemIssueFlag . '<span>' . _('Report an issue') . '</span></a>';
+	}
 	echo '</div>';
 }
 echo '<div class="midwrapper" role="main">';
