@@ -607,9 +607,11 @@ if ($overwriteBody==1) {
 	?>
 
 		<p><b><?php echo _('Questions'); ?></b><br/>
-			<a href="manageqset.php?cid=<?php echo $cid ?>"><?php echo _('Manage'); ?></a><br/>
+			<a href="manageqset.php?cid=<?php echo $cid ?>"><?php echo _('Manage questions'); ?></a><br/>
 			<a href="managelibs.php?cid=<?php echo $cid ?>"><?php echo _('Libraries'); ?></a>
 		</p>
+        <details class="stem-course-more-tools">
+            <summary><?= _('Course management tools') ?></summary>
 <?php
 		if ($allowcourseimport) {
 ?>
@@ -641,6 +643,7 @@ if ($overwriteBody==1) {
 			<a href="masschgdates.php?cid=<?php echo $cid ?>"><?php echo _('Dates'); ?></a><br/>
 			<a href="timeshift.php?cid=<?php echo $cid ?>"><?php echo _('Time Shift'); ?></a>
 		</p>
+        </details>
 		<p>
 			<a href="../admin/forms.php?action=modify&id=<?php echo $cid ?>&cid=<?php echo $cid ?>"><?php echo _('Course Settings'); ?></a><br/>
 			<a href="<?php echo $imasroot ?>/help.php?section=coursemanagement"><?php echo _('Help'); ?></a><br/>
@@ -719,7 +722,17 @@ if ($overwriteBody==1) {
 <?php
 	}
    makeTopMenu();
-   echo "<div id=\"headercourse\" class=\"pagetitle\"><h1>".Sanitize::encodeStringForDisplay($curname)."</h1></div>\n";
+   echo '<div id="headercourse" class="pagetitle'.(isset($teacherid) && $quickview !== 'on' ? ' stem-course-heading' : '').'"><h1>'.
+       Sanitize::encodeStringForDisplay($curname).'</h1>';
+   if (isset($teacherid) && $quickview !== 'on') {
+       echo '<div class="stem-course-actions">';
+       echo '<a class="abutton primary" href="'.$addassess.'?cid='.$cid.'&amp;block='.Sanitize::encodeUrlParam($_GET['folder']).'&amp;tb=t">'._('Add assessment').'</a>';
+       if (!isset($CFG['CPS']['leftnavtools']) || !in_array($CFG['CPS']['leftnavtools'], [false, 'limited'], true)) {
+           echo '<a class="abutton" href="gradebook.php?cid='.$cid.'">'._('Open gradebook').'</a>';
+       }
+       echo '</div>';
+   }
+   echo "</div>\n";
 
    if (count($items)>0) {
 

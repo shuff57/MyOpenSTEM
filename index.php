@@ -68,7 +68,7 @@ $placeinhead = '
    #homefullwidth { clear: both;}
   </style>';
 if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=121327a\">\n";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=121426b\">\n";
 }
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
 if ($showpostsgadget) {
@@ -524,7 +524,11 @@ function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 	if (count($data)==0 && $type=='tutor' && !$hashiddencourses) {return;}
 
 	echo '<div role="navigation" aria-label="'.$title.'">';
-	echo '<div class="block"><h2>'.$title.'</h2></div>';
+	echo '<div class="block'.($type === 'teach' ? ' stem-teaching-heading' : '').'"><h2>'.$title.'</h2>';
+	if ($type === 'teach' && $myrights > 39) {
+		echo '<a class="abutton" href="admin/addcourse.php">', _('Add course'), '</a>';
+	}
+	echo '</div>';
 	echo '<div class="blockitems"><ul class="courselist courselist-'.$type.'">';
 	if (!empty($courseListOrder) && isset($courseListOrder[$type])) {
 		$printed = array();
@@ -541,7 +545,7 @@ function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 		}
 	}
 	if ($type=='teach' && $myrights>39 && count($data)==0) {
-		echo '<li>', _('To add a course, click the button below'), '</li>';
+		echo '<li>', _('Add a course to start creating assessments.'), '</li>';
 	} else if ($type=='teach' && $myrights<13 && $myrights>10 && count($data)==0) {
 		echo '<li>', _('Your instructor account has not been approved yet. Please be patient.'), '</li>';
 	}
@@ -562,8 +566,6 @@ function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 	}
     if ($type=='take' && substr($username, 0, 4) != 'lti-') {
         echo '<div class="center"><a class="abutton" href="forms.php?action=enroll">', _('Enroll in a New Class'), '</a></div>';
-    } else if ($type=='teach' && $myrights>39) {
-        echo '<div class="center"><a class="abutton" href="admin/addcourse.php">', _('Add New Course'), '</a></div>';
     }
 
     echo '<div class="center">';

@@ -59,6 +59,26 @@ body.stem-reporting {
 .stem-reporting .gradebook-toolbar {
     line-height: 2.15;
 }
+.stem-gradebook-actions,
+.stem-gradebook-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .35rem 1rem;
+}
+.stem-gradebook-actions {
+    border-block-end: 1px solid var(--stem-border);
+    padding-block-end: .55rem;
+    margin-block-end: .55rem;
+}
+.stem-gradebook-actions > :is(a, span > button, span > a),
+.stem-gradebook-filters select {
+    min-block-size: 2.75rem;
+}
+.stem-gradebook-actions > :is(a, span > a) {
+    display: inline-flex;
+    align-items: center;
+}
 
 .stem-reporting .stem-grade-review-link {
     display: inline-flex;

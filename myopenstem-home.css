@@ -64,6 +64,16 @@ body:has(.stem-home) {
     margin: 0;
     font-size: 1.0625rem;
 }
+.stem-home .stem-teaching-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .4rem .85rem;
+}
+.stem-home .stem-teaching-heading a.abutton {
+    margin: 0;
+}
 
 .stem-home .blockitems {
     margin: 0 0 1rem;

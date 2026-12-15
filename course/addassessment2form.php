@@ -132,25 +132,17 @@ $vueData = array(
 			<option value="drill"><?php echo _('Drill'); ?></option>
 		</select>
 	</span><br class="form">
-	<details><summary><?php echo _('Summary and instructions'); ?></summary>
+    <div class="stem-assessment-start">
+        <button type="submit" name="quickdraft" value="1" class="primary" onclick="showinvalid(event)"><?php echo _('Create hidden draft'); ?></button>
+        <p><?php echo _('Add questions now and set availability when you are ready.'); ?></p>
+    </div>
 	<?php } ?>
-	<label for=summary><?php echo _('Summary');?></label>:<br/>
-	<div class=editor>
-		<textarea cols=50 rows=15 id=summary name=summary v-model="summary" style="width: 100%"></textarea>
-	</div><br class=form />
 
-	<label for=intro><?php echo _('Intro/Instructions');?></label>:<br/>
-	<?php if (isset($introconvertmsg)) {echo $introconvertmsg;} ?>
-	<div class=editor>
-		<textarea cols=50 rows=20 id=intro name=intro v-model="intro" style="width: 100%"></textarea>
-	</div><br class=form />
-	<?php if ($isNewAssessment) { ?></details><?php } ?>
-
-	<span class=form id=showlabel><?php echo _('Show');?>:</span>
+	<span class=form id=showlabel><?php echo _('Availability');?>:</span>
 	<span class=formright role=radiogroup aria-labelledby=showlabel>
 		<label>
 			<input type=radio name="avail" value="0" v-model="avail" />
-			<?php echo _('Hide');?>
+			<?php echo _('Hidden from students');?>
 		</label><br/>
 		<label>
 			<input type=radio name="avail" value="1" v-model="avail"/>
@@ -216,7 +208,21 @@ $vueData = array(
 		</span><br class=form />
 	</div>
 
-	<?php if ($isNewAssessment) { ?><details><summary><?php echo _('More assessment settings'); ?></summary><?php } ?>
+    <details class="stem-assessment-description">
+        <summary><?= _('Summary and student instructions') ?></summary>
+	<label for=summary><?php echo _('Summary');?></label>:<br/>
+	<div class=editor>
+		<textarea cols=50 rows=15 id=summary name=summary v-model="summary" style="width: 100%"></textarea>
+	</div><br class=form />
+
+	<label for=intro><?php echo _('Intro/Instructions');?></label>:<br/>
+	<?php if (isset($introconvertmsg)) {echo $introconvertmsg;} ?>
+	<div class=editor>
+		<textarea cols=50 rows=20 id=intro name=intro v-model="intro" style="width: 100%"></textarea>
+	</div><br class=form />
+    </details>
+
+	<?php if ($isNewAssessment) { ?><details class="stem-assessment-advanced"><summary><?php echo _('More assessment settings'); ?></summary><?php } ?>
 	<fieldset>
 		<legend><?php echo _('Assessment Options');?></legend>
 		<div v-if="reqscoreOptions.length > 0">
@@ -248,14 +254,12 @@ $vueData = array(
 		<div v-show="copyfrom == 0">
 			<hr v-if="reqscoreOptions.length > 0" />
 		<div>
-			<button type="button" class="linkbutton" onclick="groupToggleAll(1);return false;"><?php echo _('Expand All');?></button>&nbsp;
-	 		<button type="button" class="linkbutton" onclick="groupToggleAll(0);return false;"><?php echo _('Collapse All');?></button>
+			<button type="button" class="linkbutton" onclick="setAssessmentSections(true)"><?php echo _('Expand All');?></button>&nbsp;
+			<button type="button" class="linkbutton" onclick="setAssessmentSections(false)"><?php echo _('Collapse All');?></button>
 		</div>
-		<div class="block grouptoggle">
-			<img class="mida" src="<?php echo $staticroot;?>/img/collapse.svg" alt="Collapse" />
-			<?php echo _('Core Options');?>
-		</div>
-		<div class="blockitems">
+		<details class="stem-assessment-option" open>
+			<summary><?= _('Display and attempts') ?></summary>
+			<div class="stem-assessment-option-fields">
 			<div v-show="subtype != 'drill'">
 				<label class=form for="displaymethod"><?php echo _('Display style');?>:</label>
 				<span class=formright>
@@ -445,12 +449,11 @@ $vueData = array(
 			</span><br class=form />
 
 		</div>
+		</details>
 
-		<div class="block grouptoggle">
-			<img class="mida" src="<?php echo $staticroot;?>/img/expand.svg" alt="Expand" />
-			<?php echo _('Additional Display Options');?>
-		</div>
-		<div class="blockitems hidden">
+		<details class="stem-assessment-option">
+			<summary><?= _('Calendar, question order and printing') ?></summary>
+			<div class="stem-assessment-option-fields">
 			<label class="form" for="caltag"><?php echo _('Calendar icon');?>:</label>
 			<span class="formright">
                 <label><input name="caltagradio" type="radio" value="usetext" v-model="caltagradio"><?php echo _('Use Text');?>:</label>
@@ -550,12 +553,11 @@ $vueData = array(
 				</label>
 			</span><br class=form />
 		</div>
+		</details>
 
-		<div class="block grouptoggle">
-			<img class="mida" src="<?php echo $staticroot;?>/img/expand.svg" alt="Expand" />
-			<?php echo _('Time Limit and Access Control');?>
-		</div>
-		<div class="blockitems hidden">
+		<details class="stem-assessment-option">
+			<summary><?= _('Time limits and access') ?></summary>
+			<div class="stem-assessment-option-fields">
 			<label for="allowlate" class=form><?php echo _('Allow use of LatePasses?');?>:</label>
 			<span class=formright>
 				<select name="allowlate" id="allowlate" v-model="allowlate">
@@ -613,7 +615,7 @@ $vueData = array(
 				<input :type="revealpw?'text':'password'" name="assmpassword"
 					id="assmpassword" v-model="assmpassword" autocomplete="new-password">
 				<a v-if="assmpassword != ''" href="#" @click.prevent="revealpw = !revealpw">
-					{{ revealpw ? '<?php echo _('Hide');?>' : '<?php echo _('Show');?>' }}
+					{{ revealpw ? '<?php echo _('Hidden from students');?>' : '<?php echo _('Show');?>' }}
 				</a>
 			</span><br class=form />
 
@@ -660,12 +662,11 @@ $vueData = array(
 				</span>
 			</span><br class=form />
 		</div>
+		</details>
 
-		<div class="block grouptoggle">
-			<img class="mida" src="<?php echo $staticroot;?>/img/expand.svg" alt="Expand" />
-			<?php echo _('Help and Hints');?>
-		</div>
-		<div class="blockitems hidden">
+		<details class="stem-assessment-option">
+			<summary><?= _('Hints and student help') ?></summary>
+			<div class="stem-assessment-option-fields">
 			<span class=form><?php echo _('Hints and Videos');?></span>
 			<span class=formright>
 				<label>
@@ -739,12 +740,11 @@ $vueData = array(
 			</span><br class=form />
 
 		</div>
+		</details>
 
-		<div class="block grouptoggle">
-			<img class="mida" src="<?php echo $staticroot;?>/img/expand.svg" alt="Expand" />
-			<?php echo _('Grading and Feedback');?>
-		</div>
-		<div class="blockitems hidden">
+		<details class="stem-assessment-option">
+			<summary><?= _('Grading and feedback') ?></summary>
+			<div class="stem-assessment-option-fields">
 			<label for="cntingb" class=form><?php echo _('Count');?>:</label>
 			<span class=formright>
 				<select name="cntingb" id="cntingb" v-model="cntingb">
@@ -832,12 +832,11 @@ $vueData = array(
 				</select>
 			</span><br class=form />
 		</div>
+		</details>
 
-		<div class="block grouptoggle">
-			<img class="mida" src="<?php echo $staticroot;?>/img/expand.svg" alt="Expand" />
-			<?php echo _('Group Assessment');?>
-		</div>
-		<div class="blockitems hidden">
+		<details class="stem-assessment-option">
+			<summary><?= _('Group work') ?></summary>
+			<div class="stem-assessment-option-fields">
 
 			<label for="isgroup" class=form><?php echo _('Group assessment');?>: </label>
 			<span class=formright>
@@ -875,6 +874,7 @@ $vueData = array(
 				</span><br class="form" />
 			</div>
 		</div>
+		</details>
 		</div>
 	</fieldset>
 	<?php if ($isNewAssessment) { ?></details><?php } ?>

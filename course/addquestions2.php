@@ -413,7 +413,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
     $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=090226\" type=\"text/css\" />";
     if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=121327a\" type=\"text/css\" />";
+        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=121426d\" type=\"text/css\" />";
     }
     $placeinhead .= '<script>
         $(function() {
@@ -525,23 +525,32 @@ if ($overwriteBody==1) {
 	<section class="authoring-card assignment-overview" aria-labelledby="assignment-title">
 		<div class="assignment-overview-main">
 			<div class="assignment-heading">
-				<p class="authoring-kicker"><?php echo _('Assessment'); ?></p>
 				<h1 id="assignment-title"><?php echo Sanitize::encodeStringForDisplay($assessmentname); ?></h1>
-				<p class="authoring-subtitle"><?php echo _('Add/Remove Questions'); ?></p>
+				<p class="authoring-subtitle">
+                    <span id="pttotal">0</span> <?php echo _('points'); ?>
+                    <?php if ($hiddenFromStudents && $aver > 1) { ?>
+                        <span class="assignment-visibility"><?php echo _('Hidden from students'); ?></span>
+                    <?php } ?>
+                </p>
 			</div>
-			<?php if (!$beentaken && $aver > 1) { ?>
-			<div class="assignment-overview-actions">
-				<a class="authoring-button primary" href="#quick-question"><?php echo _('Create a question'); ?></a>
-				<a class="authoring-button" href="#quick-science-templates"><?php echo _('Science templates'); ?></a>
-				<a class="authoring-button" href="#questions-in-assessment"><?php echo _('Questions in Assessment'); ?></a>
-			</div>
-			<?php } ?>
 		</div>
+        <div class="assignment-overview-actions">
+            <?php if (!$beentaken) { ?>
+                <a class="authoring-button primary" href="#potential-questions"><?php echo _('Browse question library'); ?></a>
+            <?php } ?>
+            <?php if ($aver > 1) { ?>
+                <a class="authoring-button" href="stemstudio.php?cid=<?php echo $cid ?>&amp;aid=<?php echo $aid ?>" onclick="return prePageChange()"><?php echo _('Assessment studio'); ?></a>
+            <?php } ?>
+            <?php if (!$beentaken && $aver > 1) { ?>
+                <a class="authoring-button" href="#quick-question"><?php echo _('Write a question'); ?></a>
+            <?php } ?>
+            <a class="authoring-button" target="_blank" rel="noopener" href="<?php
+                echo $aver > 1 ? "$imasroot/assess2/?cid=$cid&amp;aid=$aid" : "$imasroot/assessment/showtest.php?cid=$cid&amp;id=$aid";
+            ?>"><?php echo _('Preview assessment'); ?></a>
+        </div>
+        <details class="assignment-timing">
+            <summary><?php echo _('Time estimates'); ?></summary>
 		<dl class="assignment-stats">
-			<div>
-				<dt><?php echo _('Assessment points total:'); ?></dt>
-				<dd><span id="pttotal">0</span></dd>
-			</div>
 			<div>
 				<dt><?php echo _('Estimated average time:'); ?></dt>
 				<dd><span id="avgtimetotal">0</span> <?php echo _('min'); ?></dd>
@@ -555,14 +564,14 @@ if ($overwriteBody==1) {
 		<?php if ($showtimewarning) {
 			echo '<p class="assignment-stat-note">'._('Your assessment allows multiple attempts or tries on questions, so keep in mind the estimate is for a single try at each question.').'</p>';
 		}?>
+        </details>
 	</section>
 
-    <div class="cp authoring-card assignment-tools">
+    <details class="authoring-card assignment-options">
+        <summary><?php echo _('Assessment settings and other tools'); ?></summary>
+        <div class="assignment-tools">
 <?php
-    echo '<a href="'.$addassess.'?id='.$aid.'&amp;cid='.$cid.'">'._('Assessment Settings').'</a>';
-    if ($aver > 1) {
-        echo '<a href="stemstudio.php?cid='.$cid.'&amp;aid='.$aid.'">'._('Assessment studio').'</a>';
-    }
+    echo '<a href="'.$addassess.'?id='.$aid.'&amp;cid='.$cid.'" onclick="return prePageChange()">'._('Assessment Settings').'</a>';
     echo '<a href="categorize.php?aid='.$aid.'&amp;cid='.$cid.'&from=addq2">'._('Categorize Questions').'</a>';
     echo '<a href="';
     if (isset($CFG['GEN']['pandocserver']) || ($CFG['GEN']['pandocwasm'] ?? true) !== false) {
@@ -577,10 +586,11 @@ if ($overwriteBody==1) {
     }
     echo '<a href="findquestion.php?aid='.$aid.'&amp;cid='.$cid.'&amp;from=addq2">'._('Find Question in Course').'</a>';
     echo '<a href="addquestions.php?aid='.$aid.'&amp;cid='.$cid.'">'._('Use Classic Add/Remove').'</a>';
-    echo '</div>';
-    if ($hiddenFromStudents && $aver > 1) {
-        echo '<p class="authoring-status">' . _('Hidden from students. To publish, choose Show by Dates in Assessment Settings.') . '</p>';
+    if (!$beentaken) {
+        echo '<a href="moddataset.php?aid='.$aid.'&amp;cid='.$cid.'&amp;from=addq2">'._('Open advanced question editor').'</a>';
     }
+    echo '<a href="course.php?cid='.$cid.'" onclick="return prePageChange()">'._('Back to course').'</a>';
+    echo '</div></details>';
 	if ($beentaken) {
 ?>
 	<div class="authoring-alert" role="alert">
@@ -595,9 +605,6 @@ if ($overwriteBody==1) {
 	</div>
 <?php
 	}
-    if (!$beentaken && $aver > 1) {
-        require 'quickassessmentquestionform.php';
-    }
 ?>
 	<section class="authoring-card current-questions" id="questions-in-assessment" aria-labelledby="questions-heading">
 	<div class="section-heading"><h2 id="questions-heading"><?php echo _('Questions in Assessment'); ?></h2></div>
@@ -682,26 +689,15 @@ if ($overwriteBody==1) {
 ?>
 	</section>
 
-	<div class="authoring-actions-bar">
-		<a class="authoring-button primary" href="course.php?cid=<?php echo $cid ?>" onclick="return prePageChange()"><?php echo _("Done"); ?></a>
-		<button type="button" class="authoring-button" title=<?php echo '"'._("Preview this assessment").'"'; ?> onClick="window.open('<?php
-			if ($aver > 1) {
-				echo $imasroot . '/assess2/?cid=' . $cid . '&aid=' . $aid;
-			} else {
-				echo $imasroot . '/assessment/showtest.php?cid=' . $cid . '&id=' . $aid;
-			}
-        ?>','Testing','width='+(.4*screen.width)+',height='+(.8*screen.height)+',scrollbars=1,resizable=1,status=1,top=20,left='+(.6*screen.width-20))"><?php echo _("Preview"); ?></button>
-        <?php if (!$beentaken) { ?>
-        <a class="authoring-button" href="moddataset.php?aid=<?php echo $aid ?>&cid=<?php echo $cid ?>&from=addq2"><?php echo _("Add New Question") ?></a>
-        <?php } ?>
-	</div>
-
 <?php
+    if (!$beentaken && $aver > 1) {
+        require 'quickassessmentquestionform.php';
+    }
 	if (!$beentaken) {
 ?>
 
 	<section class="authoring-card question-bank-card" id="potential-questions" aria-labelledby="potential-questions-heading">
-	<div class="section-heading"><h2 id="potential-questions-heading"><?php echo _('Potential Questions') ?></h2></div>
+	<div class="section-heading"><h2 id="potential-questions-heading"><?php echo _('Question library') ?></h2></div>
 
 <?php
 	require_once('../includes/questionsearch.php');

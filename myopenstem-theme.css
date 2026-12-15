@@ -89,3 +89,110 @@
 .stem-course-shell .breadcrumb a {
     color: var(--stem-action);
 }
+.stem-course-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .75rem 1rem;
+}
+.stem-course-heading h1 {
+    min-inline-size: 0;
+}
+.stem-course-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+.stem-course-actions > a.abutton {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    margin: 0;
+}
+.stem-course-more-tools {
+    margin-block: .55rem 1rem;
+}
+.stem-course-more-tools > summary {
+    padding-block: .45rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.itemhdr:has(> .stem-assessment-row-actions) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: .35rem .65rem;
+}
+.itemhdr:has(> .stem-assessment-row-actions) > .title {
+    min-width: 0;
+    margin-inline-end: 0;
+    overflow-wrap: anywhere;
+}
+.stem-assessment-row-actions {
+    display: flex;
+    align-items: center;
+    gap: .3rem;
+}
+.stem-assessment-row-actions > .itemhdrdd { position: relative; }
+.stem-edit-questions,
+.stem-assessment-more {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin: 0;
+    padding: .3rem .6rem;
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+    color: var(--stem-action);
+    font-weight: 600;
+}
+.stem-assessment-more { min-width: 44px; justify-content: center; }
+.stem-assessment-more img { margin: 0; }
+.stem-edit-questions:hover,
+.stem-assessment-more:hover {
+    background: var(--stem-tint);
+    color: var(--stem-ink);
+}
+@media (max-width: 540px) {
+    .itemhdr:has(> .stem-assessment-row-actions) { grid-template-columns: minmax(0, 1fr); }
+    .stem-assessment-row-actions { margin-inline-start: 30px; }
+}
+.stem-assessment-start {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem .85rem;
+    margin-block: .75rem 1.2rem;
+}
+.stem-assessment-start p { margin: 0; }
+.stem-assessment-start button { min-block-size: 2.75rem; }
+.stem-assessment-description,
+.stem-assessment-advanced {
+    margin-block: .75rem;
+}
+:is(.stem-assessment-description, .stem-assessment-advanced, .stem-assessment-option) > summary {
+    padding: .65rem .8rem;
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+    cursor: pointer;
+    font-weight: 650;
+}
+.stem-assessment-option {
+    margin-block: .55rem;
+}
+.stem-assessment-option[open] > summary {
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+    background: var(--stem-tint);
+}
+.stem-assessment-option-fields {
+    min-width: 0;
+    padding: .75rem;
+    border: 1px solid var(--stem-border);
+    border-top: 0;
+    border-radius: 0 0 var(--stem-radius) var(--stem-radius);
+}
+.stem-assessment-description > summary { margin-bottom: .55rem; }

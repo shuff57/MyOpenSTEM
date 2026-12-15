@@ -156,28 +156,6 @@ function setboxexpanded(id, expanded) {
 		}
 	}
 }
-$(function () {
-	$("#qtypedd a[data-sn]").on("click", function (e) {
-		$("#qtypedd dd-active").removeClass("dd-active");
-		selectqtype(this.getAttribute("data-sn"));
-		$("#qtype").val(this.getAttribute("data-sn"));
-	});
-});
-function selectqtype(sn) {
-	// close all second-levels
-	$(".dropdown-submenu").removeClass("open");
-	$("#qtypedd a").removeClass("dd-active").attr("aria-expanded", false);
-	var selel = $("#qtypedd a[data-sn=" + sn + "]");
-	selel.addClass("dd-active");
-	selel.closest(".dropdown-submenu").addClass("open").children("a").addClass("dd-active").attr("aria-expanded", true);
-	var longname = selel.text();
-	if (selel.attr("data-ln")) {
-		longname = selel.attr("data-ln");
-	}
-	$("#qtypedd > button.dropdown-toggle").html(longname + " <span class=\'arrow-down\'></span>");
-}
-$(function () { selectqtype($("#qtype").val()); });
-
 function libselect() {
 	GB_show(_('Library Select'),'libtree3.php?cid='+cid+'&libtree=popup&selectrights=1&libs='+curlibs+'&locklibs='+locklibs,500,500);
 }
@@ -376,7 +354,14 @@ if (FormData){ // Only allow quicksave if FormData object exists
     			let toppos = screen.top ?? screen.availTop ?? 0;
 
 				var previewpop = window.open(quickSaveQuestion.testAddr, 'Testing', 'width='+(.4*screen.width)+',height='+(.8*screen.height)+',scrollbars=1,resizable=1,status=1,top='+(20+toppos)+',left='+(.6*screen.width-20+leftpos));
-				previewpop.focus();
+				if (previewpop) {
+					previewpop.focus();
+				} else {
+					$(".quickSaveNotice").text(_("Question saved. ")).append(
+						$("<a>").attr({href: quickSaveQuestion.testAddr, target: "_blank", rel: "noopener"})
+							.text(_("Open saved preview"))
+					);
+				}
 			},
 			error: function(res){
 				quickSaveQuestion.errorFunc();

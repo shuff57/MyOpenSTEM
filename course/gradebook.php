@@ -603,18 +603,24 @@ if (isset($studentid) || $stu!=0) { //show student view
 	$i++;
 
 	if ($isteacher) {
+        echo '<div class="stem-gradebook-actions" role="group" aria-label="'._('Gradebook actions').'">';
 		echo '<span class="dropdown">';
-		echo ' <a tabindex=0 class="dropdown-toggle arrow-down" id="dropdownMenu'.$i.'" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
-		echo _('Offline Grades').'</a>';
+		echo ' <button type="button" class="dropdown-toggle arrow-down" id="dropdownMenu'.$i.'" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
+		echo _('Offline grades').'</button>';
 		echo '<ul class="dropdown-menu" role="menu" aria-labelledby="dropdownMenu'.$i.'">';
 		echo " <li><a href=\"addgrades.php?cid=$cid&gbitem=new&grades=all\">", _('Add'), "</a></li>";
 		echo " <li><a href=\"chgoffline.php?cid=$cid\">", _('Manage'), "</a></li>";
-		echo '</ul></span> &nbsp; ';
+		echo '</ul></span>';
 		$i++;
 
-		echo '<a href="gb-export.php?cid='.$cid.'&export=true">'._('Export').'</a> &nbsp; ';
-		echo "<a href=\"gbsettings.php?cid=$cid\">", _('Settings'), "</a> &nbsp; ";
-		echo "<a href=\"gbcomments.php?cid=$cid&stu=0\">", _('Comments'), "</a> &nbsp; ";
+		echo '<a href="gb-export.php?cid='.$cid.'&export=true">'._('Export grades').'</a>';
+		echo "<a href=\"gbsettings.php?cid=$cid\">", _('Gradebook settings'), "</a>";
+		echo "<a href=\"gbcomments.php?cid=$cid&stu=0\">", _('Comments'), "</a>";
+        echo $togglehtml;
+        echo '</div>';
+    }
+    echo '<div class="stem-gradebook-filters" role="group" aria-label="'._('Gradebook filters').'">';
+    if ($isteacher) {
 		echo '<label>', _('Color:'), ' <select id="colorsel" onchange="updateColors(this)">';
 		echo '<option value="0">', _('None'), '</option>';
 		for ($j=50;$j<90;$j+=($j<70?10:5)) {
@@ -632,11 +638,7 @@ if (isset($studentid) || $stu!=0) { //show student view
         echo '<option value="-2:-2" ';
 		if ($colorize == "-2:-2") { echo 'selected="selected" ';}
 		echo '>', _('NC'), '</option>';
-		echo '</select></label> &nbsp; ';
-		//echo ' | <a href="#" onclick="chgnewflag(); return false;">', _('NewFlag'), '</a>';
-		//echo '<input type="button" value="Pics" onclick="rotatepics()" />';
-		echo $togglehtml;
-		echo "<br/>\n";
+		echo '</select></label>';
 
 	}
 	echo '<span class="sr-only">Note changing these filters will reload the page</span>';
@@ -657,24 +659,24 @@ if (isset($studentid) || $stu!=0) { //show student view
 	echo '<option value="-2" ';
 	if ($catfilter==-2) {echo "selected=1";}
 	echo '>', ('Category Totals'), '</option>';
-	echo '</select></label> &nbsp; ';
+	echo '</select></label>';
 	echo '<label>', _('Not Counted:'), " <select id=\"hidenc\" onchange=\"chggbfilters()\">";
 	echo "<option value=0 "; writeHtmlSelected($hidenc,0); echo ">", _('Show all'), "</option>";
 	echo "<option value=1 "; writeHtmlSelected($hidenc,1); echo ">", _('Show stu view'), "</option>";
 	echo "<option value=2 "; writeHtmlSelected($hidenc,2); echo ">", _('Hide all'), "</option>";
-	echo "</select></label> &nbsp; ";
+	echo "</select></label>";
 	echo '<label>', _('Show:'), " <select id=\"availshow\" onchange=\"chggbfilters()\">";
 	echo "<option value=0 "; writeHtmlSelected($availshow,0); echo ">", _('Past due'), "</option>";
 	echo "<option value=3 "; writeHtmlSelected($availshow,3); echo ">", _('Past &amp; Attempted'), "</option>";
 	echo "<option value=4 "; writeHtmlSelected($availshow,4); echo ">", _('Available Only'), "</option>";
 	echo "<option value=1 "; writeHtmlSelected($availshow,1); echo ">", _('Past &amp; Available'), "</option>";
-	echo "<option value=2 "; writeHtmlSelected($availshow,2); echo ">", _('All'), "</option></select></label> &nbsp; ";
+	echo "<option value=2 "; writeHtmlSelected($availshow,2); echo ">", _('All'), "</option></select></label>";
 
 	if (!$isteacher) {
 		echo $togglehtml;
 	}
 
-	echo "</div>";
+	echo "</div></div>";
 	echo '<script type="text/javascript">
 	$(function() {
 		$("input[name=hdrs][value='.($headerslocked?1:0).']").prop("checked", true);

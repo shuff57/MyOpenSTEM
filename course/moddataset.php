@@ -936,7 +936,7 @@
 	$placeinhead .= 'var canedit = ' . ($canedit ? "true" : "false") . ';';
 
 	$placeinhead .= '</script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=121426b"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/moddataset.js?v=121426d"></script>';
 
 	$placeinhead .= "<script src=\"$staticroot/javascript/solver.js?ver=112226\" type=\"text/javascript\"></script>\n";
 	$placeinhead .= '<style type="text/css">.cm-editor {font-size: medium;border: 1px solid #ccc;}
@@ -948,11 +948,13 @@
 			.sizetoggle[aria-pressed=true] .icon-collapse {display:inline;}
 		
 		.cm-editor { -webkit-text-size-adjust: 100%; }
-        .dd-active {background-color: #eef;}
 		#description { width: 98% }
 		</style>';
 	$placeinhead .= "<link href=\"$staticroot/course/solver.css?ver=111826\" rel=\"stylesheet\">";
 	$placeinhead .= "<style>.quickSaveButton {display:none;}</style>";
+	if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
+		$placeinhead .= "<link href=\"$staticroot/course/teacher-authoring.css?v=121426d\" rel=\"stylesheet\">";
+	}
 
 	require_once "../header.php";
 
@@ -978,8 +980,12 @@
 
 	}
 
+	echo '<div class="teacher-authoring question-writer">';
 	echo '<div id="headermoddataset" class="pagetitle">';
 	echo "<h1>" , Sanitize::encodeStringForDisplay($addmod) ,"</h1>\n";
+	if (isset($_GET['aid']) && $addq === 'addquestions2') {
+		echo '<a class="authoring-button" href="stemstudio.php?cid='.$cid.'&amp;aid='.Sanitize::onlyInt($_GET['aid']).'">'._('AI question composer').'</a>';
+	}
 	echo '</div>';
 
 	echo "<div id='errmsgContainer' class='noticetext".($errmsg==''?'':' cpmid')."'>$errmsg</div>";
@@ -1027,7 +1033,7 @@
         }
         $importAction = 'moddataset.php?' . http_build_query($importArgs);
 ?>
-<details<?= isset($_GET['dad']) || isset($_FILES['dadquestion']) ? ' open' : '' ?>>
+<details class="writer-details"<?= isset($_GET['dad']) || isset($_FILES['dadquestion']) ? ' open' : '' ?>>
     <summary><?= _('Open a DAD question file') ?></summary>
     <form method="post" enctype="multipart/form-data" action="<?= Sanitize::encodeStringForDisplay($importAction) ?>">
         <label><?= _('DAD question file') ?> <input type="file" name="dadquestion" accept=".php,.txt,.mom,text/plain" required></label>
@@ -1044,147 +1050,63 @@ if ($viewonly) {
 }
 ?>
 <input type="hidden" name="hasimg" value="<?php echo Sanitize::encodeStringForDisplay($line['hasimg']);?>"/>
-<p>
-<label for=description><?php echo _('Description');?></label>:<br>
-<textarea cols=60 rows=4 name=description id=description <?php if (!$canedit) echo "disabled";?>><?php echo Sanitize::encodeStringForDisplay($line['description'], true);?></textarea>
-</p>
-<p>
-<?php echo _('Author');?>: <?php echo Sanitize::encodeStringForDisplay($line['author']); ?> <input type="hidden" name="author" value="<?php echo Sanitize::encodeStringForDisplay($author); ?>">
-</p>
-<?php
-if (!isset($line['ownerid']) || isset($_GET['template']) || $line['ownerid']==$userid || ($line['userights']==3 && $line['groupid']==$groupid) || $isadmin || ($isgrpadmin && $line['groupid']==$groupid)) {
-    echo '<p>';
-	echo '<label for=userights>'._('Use Rights:').'</label> <select name="userights" id="userights">';
-	echo "<option value=\"0\" ";
-	if ($line['userights']==0) {echo "SELECTED";}
-	echo ">"._("Private")."</option>\n";
-	echo "<option value=\"2\" ";
-	if ($line['userights']==2) {echo "SELECTED";}
-	echo ">"._("Allow use by all")."</option>\n";
-	echo "<option value=\"3\" ";
-	if ($line['userights']==3) {echo "SELECTED";}
-	echo ">"._("Allow use by all and modifications by group")."</option>\n";
-	echo "<option value=\"4\" ";
-	if ($line['userights']==4) {echo "SELECTED";}
-	echo ">"._("Allow use by all and modifications by all")."</option>\n";
-	echo '</select><br>';
-	echo '<label for=license>' . _('License:').'</label> <select name="license" id="license" onchange="checklicense()">';
-	echo '<option value="0" '.($line['license']==0?'selected':'').'>Copyrighted</option>';
-	echo '<option value="1" '.($line['license']==1?'selected':'').'>IMathAS / WAMAP / MyOpenMath Community License</option>';
-	echo '<option value="2" '.($line['license']==2?'selected':'').'>Public Domain</option>';
-	echo '<option value="3" '.($line['license']==3?'selected':'').'>Creative Commons Attribution-NonCommercial-ShareAlike</option>';
-	echo '<option value="4" '.($line['license']==4?'selected':'').'>Creative Commons Attribution-ShareAlike</option>';
-	echo '</select><span id="licensewarn" class=noticetext style="font-size:80%;"></span>';
-	if ($line['otherattribution']=='') {
-		echo '<br><button type="button" class="linkbutton" onclick="$(\'#addattrspan\').show();$(this).hide();return false;">'._('Add additional attribution').'</button>';
-		echo '<span id="addattrspan" style="display:none;">';
-	} else {
-		echo '<br><span id="addattrspan">';
-	}
-	echo '<label for=addattr>'._('Additional Attribution').'</label>: <input type="text" size="80" name="addattr" id="addattr" value="'.Sanitize::encodeStringForDisplay($line['otherattribution'], true).'"/>';
-	if ($line['otherattribution']!='') {
-		echo '<br><span class=noticetext style="font-size:80%">'._('You should only modify the attribution if you are SURE you are removing all portions of the question that require the attribution').'</span>';
-	}
-	echo '</span>';
-    echo '</p>';
-}
-?>
-<script>
-var curlibs = '<?php echo Sanitize::encodeStringForJavascript($inlibs);?>';
-var locklibs = '<?php echo Sanitize::encodeStringForJavascript($locklibs);?>';
-</script>
-<p>
-<?php echo _('My library assignments:'); ?> <span id="libnames"><?php echo Sanitize::encodeStringForDisplay($lnames);?></span><input type=hidden name="libs" id="libs" value="<?php echo Sanitize::encodeStringForDisplay($inlibs);?>">
-<button type="button" onClick="libselect()"><?php echo _("Select Libraries"); ?></button>
-<?php
-if (isset($_GET['id']) && $canedit) {
-	echo '<span id=libonlysubmit style="display:none"><input type=submit name=justupdatelibs value="Save Library Change Only"/></span>';
-} 
-if ($olnames !== '') {
-    echo '<br><span class="small">' . _("Other's library assignments: ") . $olnames. '</span>';
-}
-?>
-</p>
-<div class="pdiv">
-<?php echo _('Question type:'); ?> 
-<div style="display:inline-block" class="dropdown" id="qtypedd">
-    <button class="btn btn-default dropdown-toggle" type="button" data-toggle="dropdown">Select Type</button>
-    <ul class="dropdown-menu">
-      <li class="dropdown-submenu">
-        <a href="#">Number</a>
-        <ul class="dropdown-menu">
-          <li><a href="#" data-sn="number" data-ln="Number">Numeric</a></li>
-          <li><a href="#" data-sn="calculated" data-ln="Calculated Number">Calculated</a></li>
-          <li><a href="#" data-sn="complex" data-ln="Complex Number">Complex</a></li>
-          <li><a href="#" data-sn="calccomplex" data-ln="Calculated Complex Number">Calculated Complex</a></li>
-        </ul>
-      </li>
-      <li class="dropdown-submenu">
-        <a href="#">Selecting from Options</a>
-        <ul class="dropdown-menu">
-          <li><a href="#" data-sn="choices">Multiple-choice</a></li>
-          <li><a href="#" data-sn="multans">Multiple-answer</a></li>
-          <li><a href="#" data-sn="matching">Matching</a></li>
-        </ul>
-      </li>
-      <li><a href="#" data-sn="numfunc">Algebraic Expression (Function)</a></li>
-      <li class="dropdown-submenu">
-        <a href="#">Text Entry / Upload</a>
-        <ul class="dropdown-menu">
-          <li><a href="#" data-sn="string">String</a></li>
-          <li><a href="#" data-sn="essay">Essay</a></li>
-          <li><a href="#" data-sn="file">File Upload</a></li>
-         </ul>
-      </li>
-      <li><a href="#" data-sn="draw">Drawing</a></li>
-      <li class="dropdown-submenu">
-        <a href="#">N-Tuple</a>
-        <ul class="dropdown-menu">
-          <li><a href="#" data-sn="ntuple" data-ln="N-Tuple">Numeric</a></li>
-          <li><a href="#" data-sn="calcntuple" data-ln="Calculated N-Tuple">Calculated</a></li>
-          <li><a href="#" data-sn="complexntuple" data-ln="Complex N-Tuple">Complex</a></li>
-          <li><a href="#" data-sn="calccomplexntuple" data-ln="Calculated Complex N-Tuple">Calculated Complex</a></li>
-          <li><a href="#" data-sn="algntuple" data-ln="Algebraic N-Tuple">Algebraic</a></li>
-        </ul>
-      </li>
-      <li class="dropdown-submenu">
-        <a href="#">Matrix</a>
-        <ul class="dropdown-menu">
-          <li><a href="#" data-sn="matrix" data-ln="Matrix">Numeric</a></li>
-          <li><a href="#" data-sn="calcmatrix" data-ln="Calculated Matrix">Calculated</a></li>
-          <li><a href="#" data-sn="complexmatrix" data-ln="Complex Matrix">Complex</a></li>
-          <li><a href="#" data-sn="calccomplexmatrix" data-ln="Calculated Complex Matrix">Calculated Complex</a></li>
-          <li><a href="#" data-sn="algmatrix" data-ln="Algebraic Matrix">Algebraic</a></li>
-        </ul>
-      </li>
-      <li class="dropdown-submenu">
-        <a href="#">Interval</a>
-        <ul class="dropdown-menu">
-          <li><a href="#" data-sn="interval" data-ln="Interval">Numeric</a></li>
-          <li><a href="#" data-sn="calcinterval" data-ln="Calculated Interval">Calculated</a></li>
-        </ul>
-      </li>
-      <li class="dropdown-submenu">
-        <a href="#">Chemical</a>
-        <ul class="dropdown-menu">
-          <li><a href="#" data-sn="chemeqn" data-ln="Chemical Equation">Equation</a></li>
-          <li><a href="#" data-sn="molecule" data-ln="Chemical Molecule">Molecule</a></li>
-        </ul>
-      </li>
-      <li><a href="#" data-sn="multipart">Multipart</a></li>
-      <li><a href="#" data-sn="conditional">Conditional</a></li>
-    </ul>
+<div class="writer-toolbar" role="group" aria-label="<?= _('Save question') ?>">
+    <button type="submit" class="authoring-button"><?php echo _('Save question'); ?></button>
+    <input type="submit" name="test" value="<?= _('Save and preview') ?>" class="saveandtest authoring-button primary">
+    <button type="button" class="quickSaveButton authoring-button primary" style="display:none" onclick="quickSaveQuestion()"><?= _('Save and preview') ?></button>
+    <span class="noticetext quickSaveNotice" role="status"></span>
 </div>
-<input type=hidden name=qtype id=qtype value="<?php echo Sanitize::encodeStringForDisplay($line['qtype']);?>" />
+<div class="writer-first-fields">
+    <div>
+        <label for="description"><?= _('Question title') ?></label>
+        <textarea cols="60" rows="2" name="description" id="description" <?= $canedit ? '' : 'disabled' ?>><?= Sanitize::encodeStringForDisplay($line['description'], true) ?></textarea>
+    </div>
+    <div>
+        <label for="qtype"><?= _('Answer format') ?></label>
+        <?php
+        $questionFormats = [
+            _('Common formats') => [
+                'number' => _('Number'), 'numfunc' => _('Algebraic expression'), 'choices' => _('Multiple choice'),
+                'multans' => _('Select all that apply'), 'matching' => _('Matching'), 'string' => _('Short text'),
+                'essay' => _('Written response'), 'multipart' => _('Multipart'), 'draw' => _('Drawing'),
+                'file' => _('File upload'), 'conditional' => _('Conditional'),
+            ],
+            _('Other number formats') => [
+                'calculated' => _('Calculated number'), 'complex' => _('Complex number'),
+                'calccomplex' => _('Calculated complex number'),
+            ],
+            _('Ordered tuples') => [
+                'ntuple' => _('Numeric tuple'), 'calcntuple' => _('Calculated tuple'), 'complexntuple' => _('Complex tuple'),
+                'calccomplexntuple' => _('Calculated complex tuple'), 'algntuple' => _('Algebraic tuple'),
+            ],
+            _('Matrices') => [
+                'matrix' => _('Numeric matrix'), 'calcmatrix' => _('Calculated matrix'), 'complexmatrix' => _('Complex matrix'),
+                'calccomplexmatrix' => _('Calculated complex matrix'), 'algmatrix' => _('Algebraic matrix'),
+            ],
+            _('Intervals') => ['interval' => _('Numeric interval'), 'calcinterval' => _('Calculated interval')],
+            _('Chemistry') => ['chemeqn' => _('Chemical equation'), 'molecule' => _('Chemical molecule')],
+        ];
+        $storedFormat = $line['qtype'];
+        $knownFormat = array_key_exists($storedFormat, array_merge(...array_values($questionFormats)));
+        ?>
+        <select name="qtype" id="qtype" <?= $canedit ? '' : 'disabled' ?>>
+            <?php if (!$knownFormat) { ?>
+                <option selected value="<?= Sanitize::encodeStringForDisplay($storedFormat) ?>"><?= Sanitize::encodeStringForDisplay($storedFormat) ?></option>
+            <?php } ?>
+            <?php foreach ($questionFormats as $formatGroup => $formats) { ?>
+                <optgroup label="<?= Sanitize::encodeStringForDisplay($formatGroup) ?>">
+                    <?php foreach ($formats as $format => $formatLabel) { ?>
+                        <option value="<?= $format ?>" <?= $format === $storedFormat ? 'selected' : '' ?>><?= Sanitize::encodeStringForDisplay($formatLabel) ?></option>
+                    <?php } ?>
+                </optgroup>
+            <?php } ?>
+        </select>
+        <?php if (!$canedit) { ?>
+            <input type="hidden" name="qtype" value="<?= Sanitize::encodeStringForDisplay($storedFormat) ?>">
+        <?php } ?>
+    </div>
 </div>
-<p>
-<button type="button" class="linkbutton" onclick="window.open('<?php echo $imasroot;?>/help.php?section=writingquestions','Help','width='+(.35*screen.width)+',height='+(.7*screen.height)+',scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width*.6));return false;"><?php echo _('Writing Questions Help'); ?></button> |
-<button type="button" class="linkbutton" onclick="window.open('<?php echo $imasroot;?>/assessment/libs/libhelp.php','Help','width='+(.35*screen.width)+',height='+(.7*screen.height)+',scrollbars=1,resizable=1,status=1,top=20,left='+(screen.width*.6));return false;"><?php echo _('Macro Library Help'); ?></button>
-<?php if (!isset($_GET['id'])) {
-	echo ' | <a href="modtutorialq.php?'.Sanitize::encodeStringForDisplay($_SERVER['QUERY_STRING']).'">'._('Tutorial Style editor').'</a>';
-}?>
-</p>
-<div id=ccbox class="skipmathrender">
+<input type="hidden" name="author" value="<?= Sanitize::encodeStringForDisplay($author) ?>">
 <?php
 function sizeToggleButton($id) {
 	return '<button type="button" class="sizetoggle" aria-pressed="false" aria-label="'._('Expand to fit content').'" title="'._('Expand to fit content').'" onclick="toggleboxsize(\''.$id.'\')">'
@@ -1193,27 +1115,26 @@ function sizeToggleButton($id) {
 	. '</button> ';
 }
 ?>
-<label for=control><?php echo _('Common Control'); ?></label>: <?php echo sizeToggleButton('control'); ?>
-<input type=button id="solveropenbutton" value="Solver">
-<button type="submit"><?php echo _("Save"); ?></button>
-<input type=submit name=test value="Save and Test Question" class="saveandtest" />
-<button type="button" class="quickSaveButton" onclick="quickSaveQuestion()"><?php echo _('Quick Save and Preview'); ?></button>
-<span class="noticetext quickSaveNotice"></span>
-<BR>
-<textarea style="width: 100%" cols=60 rows=<?php echo min(35,max(20,substr_count($line['control'],"\n")+3));?> id=control name=control <?php if (!$canedit) echo _("disabled");?>><?php echo Sanitize::encodeStringForDisplay($line['control'], true);?></textarea>
-</div>
-
-
 <div id=qtbox class="skipmathrender">
-<label for=qtext><?php echo _('Question Text'); ?></label>: <?php echo sizeToggleButton('qtext'); ?>
-<button type="button" onclick="toggleeditor('qtext')" ><?php echo _("Toggle Editor"); ?></button>
-<button type="submit"><?php echo _("Save"); ?></button>
-<input type=submit name=test value="Save and Test Question" class="saveandtest" />
-<button type="button" class="quickSaveButton" onclick="quickSaveQuestion()"><?php echo _('Quick Save and Preview'); ?></button>
-<span class="noticetext quickSaveNotice"></span>
-<BR>
-<textarea style="width: 100%" cols=60 rows=<?php echo min(35,max(10,substr_count($line['qtext'],"\n")+3));?> id="qtext" name="qtext" <?php if (!$canedit) echo "readonly=\"readonly\"";?>><?php echo Sanitize::encodeStringForDisplay($line['qtext'], true);?></textarea>
+<div class="writer-section-heading">
+    <label for="qtext"><?= _('Student prompt') ?></label>
+    <?= sizeToggleButton('qtext') ?>
+    <button type="button" onclick="toggleeditor('qtext')"><?= _('Switch editor mode') ?></button>
 </div>
+<p id="writer-prompt-help" class="writer-field-help"><?= sprintf(_('Use %s where students should enter their response.'), '<code>$answerbox</code>') ?></p>
+<textarea style="width: 100%" cols=60 rows=<?php echo min(35,max(10,substr_count($line['qtext'],"\n")+3));?> id="qtext" name="qtext" aria-describedby="writer-prompt-help" <?php if (!$canedit) echo "readonly=\"readonly\"";?>><?php echo Sanitize::encodeStringForDisplay($line['qtext'], true);?></textarea>
+</div>
+
+<div id=ccbox class="skipmathrender">
+<div class="writer-section-heading">
+    <label for="control"><?= _('Answer and variables') ?></label>
+    <?= sizeToggleButton('control') ?>
+    <input type="button" id="solveropenbutton" value="<?= _('Open solver') ?>">
+</div>
+<p id="writer-answer-help" class="writer-field-help"><?= sprintf(_('Common Control sets the answer, variables and scoring. For a fixed number, enter %s.'), '<code>$answer = 3</code>') ?></p>
+<textarea style="width: 100%" cols=60 rows=<?php echo min(35,max(20,substr_count($line['control'],"\n")+3));?> id=control name=control aria-describedby="writer-answer-help" <?php if (!$canedit) echo _("disabled");?>><?php echo Sanitize::encodeStringForDisplay($line['control'], true);?></textarea>
+</div>
+
 
 <?php
 if ($line['solution']=='') {
@@ -1226,9 +1147,6 @@ if ($line['solution']=='') {
 <label for="solution"><?php echo _('Detailed Solution:'); ?></label>
 <?php echo sizeToggleButton('solution'); ?>
 <button type="button" onclick="toggleeditor('solution')" ><?php echo _("Toggle Editor"); ?></button>
-<button type="submit"><?php echo _("Save"); ?></button>
-<input type=submit name=test value="Save and Test Question" class="saveandtest" />
-<button type="button" class="quickSaveButton" onclick="quickSaveQuestion()"><?php echo _('Quick Save and Preview'); ?></button>
 <br>
 <label><input type="checkbox" name="usesrand" value="1" <?php if (($line['solutionopts']&1)==1) {echo 'checked="checked"';};?>
    onclick="$('#userandnote').toggle()">
@@ -1242,6 +1160,8 @@ if ($line['solution']=='') {
 <?php echo _('Display with the "Show Answer"'); ?></label><br>
 <textarea style="width: 100%" cols=60 rows=<?php echo min(35,max(10,substr_count($line['solution'],"\n")+1));?> id="solution" name="solution" <?php if (!$canedit) echo "readonly=\"readonly\"";?>><?php echo Sanitize::encodeStringForDisplay($line['solution'], true);?></textarea>
 </div>
+<details class="writer-details">
+<summary><?= _('Images, help buttons and accessibility') ?></summary>
 <div id=imgbox>
 <input type="hidden" name="MAX_FILE_SIZE" value="500000" />
 <label for=imgfile><?php echo _('Image file:'); ?></label> 
@@ -1338,13 +1258,74 @@ if ($line['deleted']==1 && ($myrights==100 || $line['ownerid']==$userid)) {
 }
 ?>
 </div>
+</details>
+<nav aria-label="<?= _('Question editor help') ?>" class="writer-links">
+    <a href="<?= $imasroot ?>/help.php?section=writingquestions" target="_blank" rel="noopener"><?= _('Question writing guide') ?></a>
+    <a href="<?= $imasroot ?>/assessment/libs/libhelp.php" target="_blank" rel="noopener"><?= _('Macro library') ?></a>
+    <?php if (!isset($_GET['id'])) { ?>
+        <a href="modtutorialq.php?<?= Sanitize::encodeStringForDisplay($_SERVER['QUERY_STRING']) ?>"><?= _('Tutorial style editor') ?></a>
+    <?php } ?>
+</nav>
+<details class="writer-details">
+<summary><?= _('Libraries, sharing and attribution') ?></summary>
+<p><?= _('Author') ?> <?= Sanitize::encodeStringForDisplay($line['author']) ?></p>
+<?php
+if (!isset($line['ownerid']) || isset($_GET['template']) || $line['ownerid']==$userid || ($line['userights']==3 && $line['groupid']==$groupid) || $isadmin || ($isgrpadmin && $line['groupid']==$groupid)) {
+    echo '<p>';
+	echo '<label for=userights>'._('Use Rights:').'</label> <select name="userights" id="userights">';
+	echo "<option value=\"0\" ";
+	if ($line['userights']==0) {echo "SELECTED";}
+	echo ">"._("Private")."</option>\n";
+	echo "<option value=\"2\" ";
+	if ($line['userights']==2) {echo "SELECTED";}
+	echo ">"._("Allow use by all")."</option>\n";
+	echo "<option value=\"3\" ";
+	if ($line['userights']==3) {echo "SELECTED";}
+	echo ">"._("Allow use by all and modifications by group")."</option>\n";
+	echo "<option value=\"4\" ";
+	if ($line['userights']==4) {echo "SELECTED";}
+	echo ">"._("Allow use by all and modifications by all")."</option>\n";
+	echo '</select><br>';
+	echo '<label for=license>' . _('License:').'</label> <select name="license" id="license" onchange="checklicense()">';
+	echo '<option value="0" '.($line['license']==0?'selected':'').'>Copyrighted</option>';
+	echo '<option value="1" '.($line['license']==1?'selected':'').'>IMathAS / WAMAP / MyOpenMath Community License</option>';
+	echo '<option value="2" '.($line['license']==2?'selected':'').'>Public Domain</option>';
+	echo '<option value="3" '.($line['license']==3?'selected':'').'>Creative Commons Attribution-NonCommercial-ShareAlike</option>';
+	echo '<option value="4" '.($line['license']==4?'selected':'').'>Creative Commons Attribution-ShareAlike</option>';
+	echo '</select><span id="licensewarn" class=noticetext style="font-size:80%;"></span>';
+	if ($line['otherattribution']=='') {
+		echo '<br><button type="button" class="linkbutton" onclick="$(\'#addattrspan\').show();$(this).hide();return false;">'._('Add additional attribution').'</button>';
+		echo '<span id="addattrspan" style="display:none;">';
+	} else {
+		echo '<br><span id="addattrspan">';
+	}
+	echo '<label for=addattr>'._('Additional Attribution').'</label>: <input type="text" size="80" name="addattr" id="addattr" value="'.Sanitize::encodeStringForDisplay($line['otherattribution'], true).'"/>';
+	if ($line['otherattribution']!='') {
+		echo '<br><span class=noticetext style="font-size:80%">'._('You should only modify the attribution if you are SURE you are removing all portions of the question that require the attribution').'</span>';
+	}
+	echo '</span>';
+    echo '</p>';
+}
+?>
+<script>
+var curlibs = '<?php echo Sanitize::encodeStringForJavascript($inlibs);?>';
+var locklibs = '<?php echo Sanitize::encodeStringForJavascript($locklibs);?>';
+</script>
 <p>
-<button type="submit"><?php echo _("Save"); ?></button>
-<input type=submit name=test value="Save and Test Question" class="saveandtest" />
-<button type="button" class="quickSaveButton" onclick="quickSaveQuestion()"><?php echo _('Quick Save and Preview'); ?></button>
-<span class="noticetext quickSaveNotice"></span>
+<?php echo _('My library assignments:'); ?> <span id="libnames"><?php echo Sanitize::encodeStringForDisplay($lnames);?></span><input type=hidden name="libs" id="libs" value="<?php echo Sanitize::encodeStringForDisplay($inlibs);?>">
+<button type="button" onClick="libselect()"><?php echo _("Select Libraries"); ?></button>
+<?php
+if (isset($_GET['id']) && $canedit) {
+	echo '<span id=libonlysubmit style="display:none"><input type=submit name=justupdatelibs value="Save Library Change Only"/></span>';
+}
+if ($olnames !== '') {
+    echo '<br><span class="small">' . _("Other's library assignments: ") . $olnames. '</span>';
+}
+?>
 </p>
+</details>
 </form>
+</div>
 
 <?php
 $placeinfooter='

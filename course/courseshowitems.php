@@ -134,12 +134,15 @@ function getBlockDD($blocktype, $i, $parent, $bnum, $blockid, $name)
 function getAssessDD($i, $typeid, $parent, $itemid, $thisaddassess, $ver, $name)
 {
     global $cid, $staticroot;
-    $out = '<div class="itemhdrdd dropdown">';
-    $out .= '<a tabindex=0 class="dropdown-toggle" role="button" id="dropdownMenuCtrl' . $i . '" aria-controls="dropdownMenu' . $i . '" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
-    $out .= ' <img src="' . $staticroot . '/img/gearsdd.svg" alt="' . _('Options for') . ' ' . Sanitize::encodeStringForDisplay($name) . '" class="mida"/>';
-    $out .= '</a>';
+    $out = '<div class="stem-assessment-row-actions">';
+    $out .= '<a class="stem-edit-questions" href="addquestions2.php?aid='.$typeid.'&amp;cid='.$cid.'" aria-label="' .
+        Sanitize::encodeStringForDisplay(sprintf(_('Edit questions for %s'), $name)) . '">' . _('Edit questions') . '</a>';
+    $out .= '<div class="itemhdrdd dropdown">';
+    $out .= '<button type="button" class="dropdown-toggle stem-assessment-more" id="dropdownMenuCtrl' . $i . '" aria-controls="dropdownMenu' . $i . '" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="' .
+        Sanitize::encodeStringForDisplay(sprintf(_('More options for %s'), $name)) . '">';
+    $out .= '<img src="' . $staticroot . '/img/gearsdd.svg" alt="" class="mida">';
+    $out .= '</button>';
     $out .= '<ul class="dropdown-menu dropdown-menu-right" role="menu" id="dropdownMenu' . $i . '" aria-labelledby="dropdownMenuCtrl' . $i . '">';
-    $out .= " <li><a href=\"addquestions2.php?aid=$typeid&cid=$cid\">" . _('Questions') . "</a></li>";
     $out .= " <li><a href=\"$thisaddassess?id=$typeid&block=$parent&cid=$cid\">" . _('Settings') . "</a></li>";
     $out .= " <li><a href=\"#\" onclick=\"return moveDialog('$parent','$itemid');\">" . _('Move') . '</a></li>';
     $out .= " <li><a href=\"deleteassessment.php?id=$typeid&block=$parent&cid=$cid&remove=ask\">" . _('Delete') . "</a></li>";
@@ -152,7 +155,7 @@ function getAssessDD($i, $typeid, $parent, $itemid, $thisaddassess, $ver, $name)
     }
     $out .= " <li><a href=\"contentstats.php?cid=$cid&type=A&id=$typeid\">" . _('Stats') . '</a></li>';
     $out .= '</ul>';
-    $out .= '</div>';
+    $out .= '</div></div>';
     return $out;
 }
 function getDrillDD($i, $typeid, $parent, $itemid, $name)

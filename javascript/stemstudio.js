@@ -195,6 +195,8 @@
         source.hidden = !source.textContent;
         byId('draft-questions').replaceChildren();
         const items = state.draft.questions;
+        byId('draft-empty').hidden = items.length > 0;
+        byId('draft-content').hidden = items.length === 0;
         items.forEach((item, index) => editQuestion(item, byId('draft-questions'), index, items));
         byId('add-draft').disabled = items.length >= 10;
         byId('check').disabled = byId('save-draft').disabled = items.length === 0;
@@ -241,7 +243,7 @@
     }
 
     function renderComposer() {
-        const {target} = byId('compose').elements;
+        const {target, count} = byId('compose').elements;
         const continuing = composer.turns.length > 0;
         const previousSelection = target.value;
         target.replaceChildren();
@@ -261,7 +263,11 @@
         target.disabled = !draftReady || continuing;
         const setup = byId('compose-setup');
         setup.hidden = continuing ? Boolean(composer.targets.length || composer.proposal) : target.value !== '';
+        count.disabled = !draftReady || setup.hidden;
+        byId('compose-count').hidden = setup.hidden;
+        byId('compose-count').parentElement.classList.toggle('studio-compose-locked', setup.hidden);
         for (const field of setup.querySelectorAll('input, select')) field.disabled = !draftReady || setup.hidden;
+        byId('compose-options').hidden = setup.hidden;
         byId('compose-reset').hidden = !continuing;
 
         const chat = byId('conversation');
@@ -867,10 +873,18 @@
             scheduleGradePoll();
         }
     }));
-    const openGradeReview = new URLSearchParams(window.location.search).get('tab') === 'ai';
-    showTab(root.querySelector(openGradeReview ? '[data-tab="ai"]' : '[data-tab="draft"]'));
+    const requestedTab = new URLSearchParams(window.location.search).get('tab');
+    const initialTab = [...root.querySelectorAll('[data-tab]')].find(tab => tab.dataset.tab === requestedTab);
+    const openGradeReview = requestedTab === 'ai';
+    showTab(initialTab || root.querySelector('[data-tab="draft"]'));
+    if (window.matchMedia('(max-width: 700px)').matches) byId('compose-options').open = false;
     byId('draft-title').oninput = event => { state.draft.title = event.target.value; invalidateDraft(); };
-    byId('add-draft').onclick = () => { state.draft.questions.push(blankQuestion()); invalidateDraft(); renderDraft(); };
+    byId('add-draft').onclick = () => {
+        state.draft.questions.push(blankQuestion());
+        invalidateDraft();
+        renderDraft();
+        byId('draft-questions').lastElementChild.querySelector('textarea')?.focus();
+    };
     function showGeneratedDraft({draft, checks}) {
         state.draft = draft;
         renderDraft();

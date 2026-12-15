@@ -22,13 +22,13 @@ $composerOptions = stemStudioComposerOptions();
 $worksheetSourceReady = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude';
 $rubricDraftLabel = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude'
     ? _('Draft rubrics with Claude') : _('Draft rubrics with AI');
-$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=10">';
+$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=12">';
 if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/katex/katex.min.css">';
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=17"></script>';
+$placeinfooter = '<script defer src="' . $staticroot . '/javascript/stemstudio.js?v=19"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -45,18 +45,30 @@ require_once '../header.php';
     </nav>
     <p id="studio-message" role="status" aria-live="polite"></p>
     <section id="studio-draft" class="studio-panel">
+        <div class="studio-authoring-layout">
+        <section class="studio-compose-column" aria-labelledby="studio-composer-heading">
         <h2 id="studio-composer-heading">AI question composer</h2>
-        <p>Describe what you want to teach. To revise a question, choose it from your draft and ask for a specific change.</p>
-        <div class="studio-composer" aria-labelledby="studio-composer-heading">
+        <div class="studio-composer">
             <ol id="studio-conversation" class="studio-conversation" role="log" aria-label="Composer conversation" hidden></ol>
             <form id="studio-compose">
-                <label>Work on
-                    <select name="target" <?= $draftReady ? '' : 'disabled' ?>><option value="">New questions</option></select>
-                </label>
-                <div class="studio-fields" id="studio-compose-setup">
-                    <label>Question count
+                <div class="studio-compose-scope">
+                    <label>Work on
+                        <select name="target" <?= $draftReady ? '' : 'disabled' ?>><option value="">New questions</option></select>
+                    </label>
+                    <label id="studio-compose-count">Question count
                         <input type="number" name="count" value="3" min="1" max="10" required <?= $draftReady ? '' : 'disabled' ?>>
                     </label>
+                </div>
+                <label>Message
+                    <textarea name="brief" rows="3" maxlength="4000" placeholder="Make a question about reading a graph." required <?= $draftReady ? '' : 'disabled' ?>></textarea>
+                </label>
+                <div class="studio-actions">
+                    <button type="submit" class="studio-primary" <?= $draftReady ? '' : 'disabled' ?>>Send to AI</button>
+                    <button type="button" id="studio-compose-reset" hidden>New conversation</button>
+                </div>
+                <details id="studio-compose-options" class="studio-source" open>
+                    <summary>Question setup</summary>
+                <div class="studio-fields" id="studio-compose-setup">
                     <?php foreach (['type' => _('Question type'), 'difficulty' => _('Difficulty'), 'figure' => _('Graph or figure')] as $field => $label) { ?>
                         <label>
                             <span id="studio-compose-<?= $field ?>-label"><?= Sanitize::encodeStringForDisplay($label) ?></span>
@@ -69,13 +81,7 @@ require_once '../header.php';
                         </label>
                     <?php } ?>
                 </div>
-                <label>Message
-                    <textarea name="brief" rows="3" maxlength="4000" placeholder="Make a question about reading a graph." required <?= $draftReady ? '' : 'disabled' ?>></textarea>
-                </label>
-                <div class="studio-actions">
-                    <button type="submit" class="studio-primary" <?= $draftReady ? '' : 'disabled' ?>>Send to AI</button>
-                    <button type="button" id="studio-compose-reset" hidden>New conversation</button>
-                </div>
+                </details>
                 <?php if (!$draftReady) { ?><p>The site administrator can connect an AI model.</p><?php } ?>
             </form>
             <p id="studio-compose-message" role="status" aria-live="polite"></p>
@@ -109,17 +115,24 @@ require_once '../header.php';
             </div>
         </details>
         <p><a href="moddataset.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>&amp;from=addq2&amp;dad=1">Open a DAD question file</a></p>
-        <p>Review the answers, points, and suggested rubrics before adding the draft to the assessment. For written responses, use one rubric criterion per line in the format Criterion | points.</p>
+        </section>
+        <section class="studio-draft-column" aria-labelledby="studio-your-draft">
+        <div class="studio-section-heading">
+            <h2 id="studio-your-draft">Your draft</h2>
+            <button type="button" id="studio-add-draft">Write a question</button>
+        </div>
+        <p id="studio-draft-empty">Questions you accept from the composer appear here.</p>
+        <div id="studio-draft-content" hidden>
         <p id="studio-draft-source-note" hidden></p>
         <label>Draft title <input type="text" id="studio-draft-title" maxlength="254"></label>
         <div id="studio-draft-questions"></div>
         <div class="studio-actions">
-            <button type="button" id="studio-add-draft">Add a question</button>
             <button type="button" id="studio-check">Check and preview</button>
             <button type="button" id="studio-repair" disabled>Repair flagged questions with AI</button>
             <button type="button" id="studio-save-draft">Save draft</button>
             <button type="button" class="studio-primary" id="studio-publish" disabled>Add checked draft to assessment</button>
         </div>
+        <div id="studio-preview"></div>
         <details class="studio-source">
             <summary>Save to a book library</summary>
             <form id="studio-library-form">
@@ -133,20 +146,29 @@ require_once '../header.php';
                 <p id="studio-library-message" role="status" aria-live="polite"></p>
             </form>
         </details>
-        <div id="studio-preview"></div>
+        </div>
+        </section>
+        </div>
     </section>
     <section id="studio-worksheet" class="studio-panel" hidden>
         <h2>Worksheet</h2>
-        <div class="studio-actions">
+        <div class="studio-actions studio-worksheet-source">
             <button type="button" id="studio-load-sheet">Load assignment questions</button>
             <label>Open MyOpenSTEM or verSHion worksheet <input type="file" id="studio-import" accept=".json,application/json"></label>
-            <button type="button" id="studio-save-sheet">Save editable worksheet</button>
+        </div>
+        <div class="studio-actions studio-worksheet-tools">
+            <button type="button" id="studio-save-sheet" class="studio-primary">Save editable worksheet</button>
             <button type="button" id="studio-undo" disabled>Undo layout change</button>
-            <button type="button" id="studio-download" disabled>Download editable worksheet</button>
-            <button type="button" id="studio-print" disabled>Print student sheet</button>
-            <button type="button" id="studio-key" disabled>Print answer key</button>
             <button type="button" id="studio-docx" disabled>Download student DOCX</button>
-            <button type="button" id="studio-vershion" disabled>Download verSHion package</button>
+            <details class="studio-worksheet-exports">
+                <summary>Print and other exports</summary>
+                <div class="studio-actions">
+                    <button type="button" id="studio-print" disabled>Print student sheet</button>
+                    <button type="button" id="studio-key" disabled>Print answer key</button>
+                    <button type="button" id="studio-download" disabled>Download editable worksheet</button>
+                    <button type="button" id="studio-vershion" disabled>Download verSHion package</button>
+                </div>
+            </details>
         </div>
         <div class="studio-desk">
             <aside><h3>Question shelf</h3><p>Drag a question onto the sheet or use Add.</p><div id="studio-shelf"></div></aside>
@@ -158,7 +180,26 @@ require_once '../header.php';
         </div>
     </section>
     <section id="studio-ai" class="studio-panel" hidden>
-        <h2>AI settings</h2>
+        <div class="studio-section-heading">
+            <h2 id="studio-grade-review">Free-response review</h2>
+            <a href="#studio-ai-settings">Hints and rubric settings</a>
+        </div>
+        <p>Generate suggestions for the whole class using the saved rubric. Each eligible written response is sent to the configured AI model. MyOpenSTEM sends you a message when the class run finishes, even if you close this page.</p>
+        <p id="studio-grade-message" role="status"></p>
+        <p id="studio-grade-progress" role="status"></p>
+        <div id="studio-grade-controls">
+            <div class="studio-actions">
+                <button type="button" id="studio-load-grades">Load ungraded responses</button>
+                <button type="button" id="studio-suggest-grades" disabled>Suggest all grades</button>
+                <button type="button" id="studio-stop-grades" hidden>Pause generation</button>
+                <button type="button" id="studio-apply-grades" disabled>Apply selected scores</button>
+            </div>
+            <div id="studio-grade-select" hidden>
+                <label class="studio-inline"><input type="checkbox" id="studio-select-grades"> Select all suggestions</label>
+            </div>
+            <div id="studio-grade-items"></div>
+        </div>
+        <h2 id="studio-ai-settings">AI settings</h2>
         <form id="studio-settings">
             <label>Student hints
                 <select name="hints">
@@ -182,22 +223,6 @@ require_once '../header.php';
             <p>When you request a suggestion, the response text and rubric are sent to the configured model. You choose which suggestions to apply.</p>
             <button type="submit">Save AI settings</button>
         </form>
-        <h2 id="studio-grade-review">Free-response review</h2>
-        <p>Generate suggestions for the whole class using the saved rubric. Each eligible written response is sent to the configured AI model. MyOpenSTEM sends you a message when the class run finishes, even if you close this page.</p>
-        <p id="studio-grade-message" role="status"></p>
-        <p id="studio-grade-progress" role="status"></p>
-        <div id="studio-grade-controls">
-            <div class="studio-actions">
-                <button type="button" id="studio-load-grades">Load ungraded responses</button>
-                <button type="button" id="studio-suggest-grades" disabled>Suggest all grades</button>
-                <button type="button" id="studio-stop-grades" hidden>Pause generation</button>
-                <button type="button" id="studio-apply-grades" disabled>Apply selected scores</button>
-            </div>
-            <div id="studio-grade-select" hidden>
-                <label class="studio-inline"><input type="checkbox" id="studio-select-grades"> Select all suggestions</label>
-            </div>
-            <div id="studio-grade-items"></div>
-        </div>
     </section>
 </div>
 <?php require_once '../footer.php'; ?>
