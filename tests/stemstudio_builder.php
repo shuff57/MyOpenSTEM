@@ -155,3 +155,24 @@ foreach ([[0,1],[1,21],[2,1],[2,62],['x',5]] as [$a,$b]) {
     } catch(InvalidArgumentException $expected) { verifyStudio(true,'Rejected invalid range'); }
 }
 echo "$checks checks passed including page selection\n";
+
+$shared=[];
+foreach (['Compare rock layer A to B.', 'Look at the left of the picture.', 'Explain the event in #2.',
+          'Find the age of the rock layers in the picture.', 'Which layer formed first?', 'Calculate the median.'] as $index=>$text) {
+    $shared[]=['type'=>'essay','prompt'=>$text,'title'=>'Page 1 · '.($index+1)];
+}
+$shared[0]['diagram']=['id'=>'strata','alt'=>'Layers'];
+$twoImages=$shared;
+$twoImages[4]['diagram']=['id'=>'other','alt'=>'Unrelated'];
+verifyStudio(!stemStudioSharedFigureItems($twoImages),'Ambiguous figure inherited across exercises');
+stemStudioReviewBlanks($shared);
+foreach ([1,2,3,4] as $index) {
+    verifyStudio($shared[$index]['diagram']===$shared[0]['diagram'] && isset($shared[$index]['sourceWarning']),'Missing shared science diagram');
+}
+verifyStudio(!isset($shared[5]['diagram']),'Unrelated question inherited a shared image');
+echo "$checks checks passed including shared figures\n";
+$prose=stemStudioConvertKind('Pay \$35 for $x < 4$ and <b></b>save \$7.', ['Short'=>['sample'=>'']], 1);
+verifyStudio($prose['prompt']==='Pay $35 for \(x < 4\) and save $7.','Currency and inequality did not survive import');
+$tex=stemStudioConvertKind('Compare $\$20 + x$ with $y > 4$.', ['Short'=>['sample'=>'']], 1);
+verifyStudio($tex['prompt']==='Compare \(\$20 + x\) with \(y > 4\).','Changed currency inside math');
+echo "$checks checks including native transcription\n";

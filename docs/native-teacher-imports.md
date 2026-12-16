@@ -79,3 +79,24 @@ The full upstream acceptance test still failed. Of 143 referenced items on the f
 Run `python3 tests/stemstudio_first_pass.py BENCHMARK_DIRECTORY` to check the fixed source hashes, saved questions, trace indices and uncached report. Its exit status tests only the strict above-98% numbered recovery target (at least 402 of 410). It reports upstream acceptance separately.
 
 For a new run use verSHion’s `tools/worksheet_banks.py` in document mode with the manifest and source references for the same pages. Use `python3 tests/stemstudio_compare.py CASES_JSON LIVE_DOCUMENTS REVIEWED_DOCUMENTS OUT_CSV` to flag prompt, label, figure and response differences for inspection. Use `php tests/stemstudio_corpus.php LIVE_DOCUMENTS` on a disposable installation to check native rendering and the approval barrier. The optional `--solve` flag calls the configured model and caches teacher-only draft keys in the input directories. Keep those directories private and outside the web root.
+
+### Mathematical and scientific transcription
+
+The content check uses the same fixed 53 pages. Run it locally with the private benchmark and the original council-round-61 directory. Keep the CSV private because it contains worksheet text.
+
+```sh
+python3 tests/test_stemstudio_transcription.py
+python3 tests/stemstudio_transcription.py BENCHMARK_DIRECTORY ROUND_61_DIRECTORY OUTPUT_CSV
+```
+
+For a live teacher-prompt run, set the pinned worksheet harness module's `HINT` to the exact value of `STEM_STUDIO_TRANSCRIPTION_HINT` before calling its `main()`. Use an empty output directory, document mode, the same manifest, gold file, Sonnet 5.5, four workers and a 480-second page timeout. Preserve the hint alongside the report. Run the native corpus check on a disposable installation. It checks ordered prompts and subparts in the sanitized preview, grading safeguards and rendering with three seeds.
+
+The comparator checks the persisted question text, directions, subparts, choice text and tables against 353 independently source-reviewed math items from Round 61 and 57 source transcriptions in the sealed cases file. The four supplemental statistics items count as math. The comparison preserves variable and unit case, precision, signs, grouping and cell order. It accepts equivalent math notation and whitespace. A diagram caption printed once can accompany the first exercise, provided the activity directions remain. Separate CSV statuses identify a source subtitle and a single terminal answer line rendered as a short-answer input. Missing or unresolved questions count as failures. Each subject and the overall result must exceed 98% without rounding.
+
+| Live run | Math | Science | All |
+| --- | --- | --- | --- |
+| First archived import | 351/357 | 53/53 | 404/410 |
+| Archived confirmation | 351/357 | 53/53 | 404/410 |
+| Revised teacher instructions | 352/357 | 53/53 | 405/410 |
+
+The teacher run took 914 seconds. It had 401 normalized matches, four additional statistics matches with the printed subtitle, and five unresolved differences. Algebra systems 13–14 included an extra heading, higher derivatives 9–10 repeated instructions and the confidence interval exercise differed in formatting, heading and choice labels. All 410 previews retained the imported prompts. The 120 required editable figures were present. The check verifies referenced media hashes but cannot establish every diagram's visual accuracy, correctness of generated answers or performance on unseen worksheets. The upstream acceptance result remains false. Its narrower content comparator and its structural rules are unchanged.
