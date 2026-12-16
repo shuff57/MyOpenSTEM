@@ -194,3 +194,24 @@ The denominator includes every sealed source exercise, even if conversion failed
 The December 2026 benchmark used Claude Sonnet 5.5 for conversion, drafting and comparison and Claude Haiku 5.5 for blind solving and secondary image checks, alongside local verification. Four successive sets of new first pages from Kuta Software and Physics Tribune yielded 173/176, 192/213, 183/188 and 229/230 approvals supported by answer and context review. Changes between sets mean these are separate observations. The last set had 230 automatic approvals and one additional unnumbered task held for review. A missing density lookup table caused one unsupported approval, so the zero-unsafe check failed even though the percentage exceeded 98%. The subsequent reference-table fix is outside that first-run measurement.
 
 Imported exercises now retain unambiguous earlier givens and shared data for matching plots. Density lookups can use complete student reference tables from later on the same page. Conflicts require review. True/false tasks requiring corrections use written responses. Shared crop review still requires source and key checks. These results describe clean one-page student PDFs from two publishers. They do not establish a minimum rate for future uploads, other subjects, photos, handwriting or multi-page context.
+
+## Worksheet API usage
+
+The pilot enables per-import tracking in the private file volume. Rebuild and install the matching verSHion runtime with the application. On other installations set $CFG['GEN']['stem_import_usage_dir'] to a persistent, private absolute path writable by PHP. The patched runtime appends to the same per-import log as PHP. Administrators can select a UTC month in AI models to see recorded cost, completion counts and recent imports.
+
+Each log includes a random import ID in its filename, timestamps, pages, question count, call boundaries, response IDs, HTTP status, model and usage counters. Do not publish the logs. They omit prompts, files, answers, account IDs and API keys. Back up or rotate the directory under the site's retention rules. Use the following inside the application container for a monthly breakdown.
+
+```sh
+php util/studio_cost.php /var/www/html/privfilestore/worksheet-usage 202612
+```
+
+Each JSON line describes one import. The nano field is integer billionths of a US dollar. Stage and model amounts are two views of the same total. Conversion includes verSHion transcription, figure work and its internal reviews. The other stages are answer drafting, independent verification and final source checks. Local computations do not consume API tokens. The CLI exits 1 for incomplete usage and 2 when there are no logs or the invocation is invalid. Unknown pricing, missing responses and outdated runtimes make a record incomplete. Known usage on incomplete or failed imports remains in recorded spend and outside the successful worksheet average.
+
+Version 1 uses [Anthropic standard global rates](https://platform.claude.com/docs/en/about-claude/pricing) checked December 2026 for Sonnet 5.5 and Haiku 5.5, including cache buckets and Haiku's long prompt price. Thinking tokens are already in output totals. The [compatibility API](https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk) reports prompt and completion totals for the uncached conversion requests. Update the rate card with a new log version when prices change. Amounts exclude account discounts, taxes, credits, hosting, and any usage the provider never returned. Reconcile with the provider invoice for accounting.
+
+Run the offline checks and, on a disposable configured installation only, a paid first-page benchmark with a fresh output directory. Keep the student PDFs separate from publisher keys. The manifest format is the same as the first-import review above. The benchmark records failures, refuses existing destinations and returns a nonzero exit code for incomplete results.
+
+```sh
+php tests/stemstudio_cost.php
+php tests/stemstudio_benchmark_cost.php --live "$MANIFEST" "$STUDENT_DIR" "$NEW_RESULTS_DIR" > "$REPORT"
+```

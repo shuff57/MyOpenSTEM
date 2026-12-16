@@ -122,5 +122,54 @@ require_once '../header.php';
             <button type="submit" class="studio-primary"><?= _('Save model choices') ?></button>
         </form>
     </div>
+    <?php
+    if (!empty($CFG['GEN']['stem_import_usage_dir'])) {
+        require_once '../includes/stemstudiocost.php';
+        $period = $_GET['month'] ?? '';
+        if (!is_string($period) || !preg_match('/^[0-9]{4}-(?:0[1-9]|1[0-2])$/D',$period)) {
+            $period = gmdate('Y-m');
+        }
+        $files = glob($CFG['GEN']['stem_import_usage_dir'].'/'.str_replace('-','',$period).'*.jsonl') ?: [];
+        $usage = stemStudioCostSummary($files);
+        $usd = static fn($nano) => '$'.number_format($nano/1e9, 6, '.', ',');
+    ?>
+    <section class="studio-panel">
+        <h2><?= _('Worksheet import costs') ?></h2>
+        <form method="get" action="stemmodels.php">
+            <label><?= _('Month (UTC)') ?> <input type="month" name="month" value="<?= $period ?>"></label>
+            <button type="submit"><?= _('View month') ?></button>
+        </form>
+        <p><?= sprintf(_('Recorded API cost at standard rates: %s USD across %d imports.'),$usd($usage['nano']),$usage['imports']) ?></p>
+        <?php if ($usage['incomplete']) { ?>
+            <p role="status"><?= sprintf(_('%d imports are in progress or have unpriced calls. The recorded total may be low.'),$usage['incomplete']) ?></p>
+        <?php } ?>
+        <?php if ($usage['failed']) { ?>
+            <p><?= sprintf(_('%d failed imports with complete usage are included in the total.'),$usage['failed']) ?></p>
+        <?php } ?>
+        <?php if ($usage['complete']) { ?>
+            <p><?= sprintf(_('Average per successful worksheet: %s across %d fully measured imports (%d pages, %d questions).'),
+                $usd($usage['successNano']/$usage['complete']),$usage['complete'],$usage['pages'],$usage['questions']) ?></p>
+        <?php } ?>
+        <?php if ($files) { ?>
+            <table class="generaltable">
+                <caption><?= _('Most recent imports · USD') ?></caption>
+                <thead><tr><?php foreach ([_('Started (UTC)'),_('Pages'),_('Questions'),_('Calls'),_('Recorded cost'),_('Status')] as $heading) { ?>
+                    <th scope="col"><?= $heading ?></th>
+                <?php } ?></tr></thead>
+                <tbody>
+                <?php foreach (array_slice(array_reverse($files),0,10) as $path) {
+                    $record = stemStudioImportCost($path);
+                ?>
+                    <tr><td><?= gmdate('Y-m-d H:i:s',$record['started']) ?></td>
+                        <td><?= $record['pages'] ?></td><td><?= $record['questions'] ?></td>
+                        <td><?= $record['attempts'] ?></td><td><?= $usd($record['nano']) ?></td>
+                        <td><?= $record['issues'] ? _('Incomplete usage') : ($record['success'] ? _('Complete') : _('Failed')) ?></td></tr>
+                <?php } ?>
+                </tbody>
+            </table>
+        <?php } ?>
+        <p><?= _('Uses provider token counts. Excludes hosting, taxes, credits and negotiated discounts.') ?></p>
+    </section>
+    <?php } ?>
 </div>
 <?php require_once '../footer.php'; ?>

@@ -30,6 +30,7 @@ $CFG['GEN']['stem_ai_grading_model'] = getenv('IMATHAS_AI_GRADING_MODEL') ?: '';
 $CFG['GEN']['stem_ai_response_text'] = getenv('IMATHAS_AI_ALLOW_RESPONSE_TEXT') === '1';
 $CFG['GEN']['stem_ai_admin_id'] = (int)getenv('IMATHAS_AI_ADMIN_ID');
 $CFG['GEN']['stem_ai_claude_key_file'] = '/run/secrets/claude_api_key';
+$CFG['GEN']['stem_import_usage_dir'] = '/var/www/html/privfilestore/worksheet-usage';
 $CFG['LEFTHANDDEV'] = [
     'client_id' => getenv('IMATHAS_LHD_CLIENT_ID'),
     'client_secret' => getenv('IMATHAS_LHD_CLIENT_SECRET'),

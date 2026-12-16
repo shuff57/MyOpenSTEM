@@ -1,0 +1,35 @@
+<?php
+// One private, append-only event stream per import. Capture usage before
+// validation so a discarded response and its replacement are both counted.
+final class StemStudioUsage {
+    public static ?self $active = null;
+    public string $stage = 'conversion';
+    public readonly string $path;
+    private int $sequence = 0;
+
+    public function __construct(string $dir, string $provider) {
+        if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
+            throw new RuntimeException(_('Cannot open worksheet usage storage.'));
+        }
+        $this->path = $dir.'/'.gmdate('Ymd-His').'-'.bin2hex(random_bytes(12)).'.jsonl';
+        $this->write(['version'=>1, 'started'=>time(), 'provider'=>$provider]);
+    }
+
+    public function write(array $event): void {
+        $line = json_encode($event, JSON_THROW_ON_ERROR)."\n";
+        if (file_put_contents($this->path, $line, FILE_APPEND | LOCK_EX) !== strlen($line)) {
+            throw new RuntimeException(_('Cannot record worksheet usage.'));
+        }
+    }
+
+    public function start(string $model): string {
+        $id = 'php-'.(++$this->sequence);
+        $this->write(['start'=>$id, 'model'=>$model, 'stage'=>$this->stage]);
+        return $id;
+    }
+
+    public function end(string $id, int $status, ?array $reply): void {
+        $this->write(['end'=>$id, 'status'=>$status, 'model'=>$reply['model']??null,
+            'id'=>$reply['id']??null, 'usage'=>$reply['usage']??null]);
+    }
+}
