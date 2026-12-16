@@ -57,6 +57,7 @@ function stemStudioImportCost(string $path): array {
     $totals = ['input'=>0,'out'=>0,'read'=>0,'short'=>0,'long'=>0,'nano'=>0];
     $started = $finished = $pages = $questions = $calls = $attempts = 0;
     $http = [];
+    $route = 'vershion';
     $engine = $success = false;
     foreach (file($path, FILE_IGNORE_NEW_LINES) ?: [] as $line) {
         $e = json_decode($line,true);
@@ -68,6 +69,10 @@ function stemStudioImportCost(string $path): array {
                 $issues[] = 'unsupported meter';
             }
             $started = (int)$e['started'];
+        } elseif (($e['route']??null)==='missing-keys' && !$attempts && $pages) {
+            $route = 'missing-keys';
+        } elseif (($e['route']??null)==='verified-text' && !$engine && $stages['conversion']>0) {
+            $route = 'verified-text';
         } elseif (isset($e['pages'])) {
             $pages = (int)$e['pages'];
         } elseif (isset($e['finished'])) {
@@ -120,11 +125,11 @@ function stemStudioImportCost(string $path): array {
         }
     }
     if (!$started || !$finished || $pending) $issues[] = 'unfinished';
-    if (($pages || $success) && !$engine) {
+    if (($pages || $success) && !$engine && $route==='vershion') {
         $issues[] = 'missing conversion usage';
     }
     $issues = array_values(array_unique($issues));
-    return compact('started','finished','success','pages','questions','attempts','calls','models','stages','http','issues')+$totals;
+    return compact('started','finished','success','pages','questions','attempts','calls','models','stages','route','http','issues')+$totals;
 }
 
 function stemStudioCostSummary(iterable $files): array {

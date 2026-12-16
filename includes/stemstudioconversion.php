@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__.'/stemstudiousage.php';
+require_once __DIR__.'/stemstudioeconomy.php';
 require_once __DIR__ . '/stemstudiofigures.php';
 require_once __DIR__ . '/stemstudiokeys.php';
 require_once __DIR__ . '/stemstudioindependent.php';
@@ -454,7 +455,12 @@ function stemStudioRunConversion(array $attachment, string $title, array $select
     } else {
         $settings += ['ai_provider'=>'ollama','ollama_base'=>$CFG['GEN']['stem_ai_url']];
     }
-    return stemStudioWorkspace(function ($dir) use ($attachment,$settings,$env,$title) {
+    if (!empty($attachment['reuseFigures']) && $selection['provider']==='claude') {
+        $cache = stemStudioRedrawCache((int)($GLOBALS['userid']??0),
+            $CFG['GEN']['stem_redraw_cache_dir']??'', $CFG['GEN']['filesigsecret'][0]??'', dirname(STEM_STUDIO_ENGINE).'/engine');
+        if ($cache) $env['VERSHION_WORKSHEET_CACHE'] = $cache;
+    }
+    return stemStudioWorkspace(function ($dir) use ($attachment,$settings,$env,$title,$selection) {
         file_put_contents("$dir/settings.json",json_encode($settings,JSON_THROW_ON_ERROR));
         $bytes = $attachment['bytes'] ?? base64_decode($attachment['source']['data'],true);
         $pages = [];
@@ -486,6 +492,17 @@ function stemStudioRunConversion(array $attachment, string $title, array $select
         if ($meter) {
             $meter->write(['pages'=>count($pages)]);
             $env['VERSHION_IMPORT_USAGE'] = $meter->path;
+        }
+        if (!empty($attachment['retryIndices'])) {
+            $meter?->write(['route'=>'missing-keys']);
+            return stemStudioRetryMissingKeys($attachment['retryDraft'],$attachment['retryIndices'],$title);
+        }
+        if ($attachment['type']==='document' && count($pages)===1 && empty($attachment['fullConversion'])) {
+            $simple = stemStudioTryTextPage("$dir/source.pdf",$pages[0],$first,$title,$selection);
+            if ($simple!==null) {
+                $meter?->write(['route'=>'verified-text']);
+                return $simple;
+            }
         }
         stemStudioEngine($dir,$env+['VERSHION_IMPORT_DOCUMENT'=>"$dir/pages.txt",'VERSHION_IMPORT_TRACE'=>"$dir/trace.json",
             'VERSHION_IMPORT_HINT'=>STEM_STUDIO_TRANSCRIPTION_HINT],$documentTimeout);
@@ -548,7 +565,7 @@ function stemStudioKeyImages(array $questions, array $batch): ?array {
 
 // Missing short answers are common on student worksheets. Match by index,
 // never let an answer-generation call rewrite the original prompt or figure.
-function stemStudioCompleteKeys(array &$draft): void {
+function stemStudioCompleteKeys(array &$draft, bool $singletons=false): void {
     $pending = [];
     foreach ($draft['questions'] as $i => &$item) {
         if (!stemStudioNeedsReference($item)) continue;
@@ -591,10 +608,10 @@ function stemStudioCompleteKeys(array &$draft): void {
                 'answer'=>['type'=>'string']
             ]]]
     ]];
-    // Retry incomplete batches in smaller groups, never resubmitting a
+    // Retry unresolved items individually, never resubmitting a
     // completed key. Keep the request count bounded even during outages.
-    $queue=array_chunk($pending,10);
-    $firstPass=count($queue);
+    $queue=array_chunk($pending,$singletons ? 1 : 10);
+    $firstPass=$singletons ? 0 : count($queue);
     for ($call=0; $queue && $call<12; $call++) {
         $batch=array_shift($queue);
         try {
@@ -637,7 +654,7 @@ PROMPT, ['questions'=>$batch], 'draft', $schema, stemStudioKeyImages($draft['que
         }
         if ($call<$firstPass) {
             $unanswered=array_filter($batch,static fn($entry)=>stemStudioNeedsReference($draft['questions'][$entry['index']]));
-            array_push($queue,...array_chunk($unanswered,5));
+            array_push($queue,...array_chunk($unanswered,1));
         }
     }
     $missing=count(array_filter($draft['questions'],'stemStudioNeedsReference'));

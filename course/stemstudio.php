@@ -222,8 +222,8 @@ require_once '../header.php';
                         <p>Enter only the first page to import one page.</p>
                     </details>
                     <label class="studio-inline"><input type="checkbox" name="reuse" value="1" checked>
-                        Reuse my latest verified import when the file, pages and models match</label>
-                    <p>Reuse adds no API cost. Otherwise a new import runs. Clear the checkbox to always run a new import.</p>
+                        Use cost-saving worksheet import</label>
+                    <p>Reuse matching verified imports and figures. Simple arithmetic PDFs can use a lighter transcription check. Clear for a fresh full conversion.</p>
                     <div id="studio-cost-inline" hidden></div>
                     <button type="submit" <?= $worksheetSourceReady ? '' : 'disabled' ?>>Draft questions from worksheet</button>
                     <button type="button" id="studio-last-import">Check latest import</button>

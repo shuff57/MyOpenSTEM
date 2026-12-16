@@ -27,19 +27,33 @@ function stemStudioImportFingerprint(string $file, bool $word, array $fields, ar
         $fields['lastPage']??'',$models['draft'],$models['hint']],JSON_THROW_ON_ERROR));
 }
 
-function stemStudioReusableImport(?array $job, string $fingerprint): bool {
+// null requires a full import, [] is an exact verified hit. Otherwise only
+// genuinely missing references can be retried. Never shop for another verdict
+// on a rejected answer or bypass a figure/source review.
+function stemStudioImportRetryPlan(?array $job, string $fingerprint): ?array {
     if (($job['state']??'')!=='ready' || ($job['fingerprint']??'')!==$fingerprint ||
-        empty($job['draft']['questions']) || !empty($job['draft']['reviewNotes'])) return false;
-    foreach ($job['draft']['questions'] as $item) {
-        if (empty($item['worksheetImport']) || empty($item['verified']) || !empty($item['approved']) ||
-            !stemStudioVerifiedArithmetic($item)) return false;
+        empty($job['draft']['questions'])) return null;
+    $retry = [];
+    foreach ($job['draft']['questions'] as $index=>$item) {
+        if (empty($item['worksheetImport']) || !empty($item['approved'])) return null;
+        if (empty($item['verified']) || !stemStudioVerifiedArithmetic($item)) {
+            if (!stemStudioNeedsReference($item) || !empty($item['sourceWarning']) ||
+                isset($item['answerCheck']) || isset($item['diagram']) || $item['type']!=='essay') return null;
+            $retry[] = $index;
+        }
         foreach (array_merge([$item],$item['parts']??[]) as $part) {
             if (!isset($part['diagram'])) continue;
             $id = $part['diagram']['id']??'';
-            if (!preg_match('/^studio-[a-f0-9]{64}$/D',$id)) return false;
+            if (!preg_match('/^studio-[a-f0-9]{64}$/D',$id)) return null;
             $path = __DIR__."/../assessment/qimages/$id.png";
-            if (!is_file($path) || 'studio-'.hash_file('sha256',$path)!==$id) return false;
+            if (!is_file($path) || 'studio-'.hash_file('sha256',$path)!==$id) return null;
         }
     }
-    return true;
+    $expected = $retry ? sprintf(_('%d responses need a manual key or rubric. '),count($retry)) : '';
+    if (trim($job['draft']['reviewNotes']??'')!==trim($expected)) return null;
+    return $retry;
+}
+
+function stemStudioReusableImport(?array $job, string $fingerprint): bool {
+    return stemStudioImportRetryPlan($job,$fingerprint)===[];
 }
