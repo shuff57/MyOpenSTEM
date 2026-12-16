@@ -17,7 +17,10 @@ function stemStudioModel($prompt,$input,$task,$schema,$images) {
     $row=['index'=>0,'matches'=>true,'supported'=>true,'clean'=>true,'evidence'=>'The exact prompt appears above a blank answer line.'];
     if (isset($schema['properties']['results']['items']['properties']['detailsMatch'])) {
         $row+=['sourceDetails'=>'The rider is near the left end.','studentDetails'=>'The rider is near the left end.',
-            'detailsMatch'=>true];
+            'detailsMatch'=>true,'scaleStatus'=>'measured','sourceReadings'=>[3.5,22],'studentReadings'=>[3.5,22.0]];
+        if ($mode==='changedReading') $row['studentReadings'][1]=22.65;
+        if ($mode==='missingReading') unset($row['sourceReadings']);
+        if ($mode==='uncertainReading') $row['scaleStatus']='uncertain';
         if ($mode==='noInventory') unset($row['studentDetails']);
         if ($mode==='blankInventory') $row['sourceDetails']='   ';
         if ($mode==='untypedInventory') $row['detailsMatch']='true';
@@ -136,7 +139,7 @@ try {
     $item=$base;
     $item['diagram']=['id'=>$id];
     $editable=['diagram'=>['id'=>$id,'source'=>'geometry-diagram']];
-    foreach (['pass','noInventory','blankInventory','detailsMatch','untypedInventory'] as $mode) {
+    foreach (['pass','noInventory','blankInventory','detailsMatch','untypedInventory','changedReading','missingReading','uncertainReading'] as $mode) {
         $rows=stemStudioCompareSource([$editable],[['index'=>0,'hasFigure'=>true]],$path);
         checkApproval(isset($rows[0])===($mode==='pass'),'Figure evidence '.$mode);
     }
@@ -196,3 +199,22 @@ $items=[$lookup,['prompt'=>"Metal | Density\nTin | 7.31\nLead | 11.34\nGold | __
 stemStudioLinkDensityTables($items);
 checkApproval(!empty($items[0]['sourceWarning']),'Incomplete reference table');
 echo "$checks checks including incomplete reference tables passed\n";
+
+foreach ([
+    ['none',[],[],true],
+    ['none',[0],[0],false],
+    ['uncertain',[],[],false],
+    ['measured',[],[],false],
+    ['measured',[0,-1.2],[0.0,-1.2],true],
+    ['measured',[2.83,4],[2.81,2],false],
+    ['measured',[3.5,22],[3.5,23],false],
+    ['measured',[3.5,22],[22,3.5],false],
+    ['measured',[3.5,22],[3.5],false],
+    ['measured',[3.5,22],[3.5,'22'],false],
+    ['measured',[INF],[INF],false],
+    ['measured',['a'=>2],['a'=>2],false],
+] as [$scaleStatus,$sourceReadings,$studentReadings,$expected]) {
+    checkApproval(stemStudioScaleReadingsMatch(compact('scaleStatus','sourceReadings','studentReadings'))===$expected,
+        'Scale comparison '.$scaleStatus);
+}
+echo "$checks approval checks including instrument readings passed\n";
