@@ -691,7 +691,8 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
       $stm = $DBH->prepare("UPDATE imas_courses SET itemorder=:itemorder WHERE id=:id");
       $stm->execute(array(':itemorder'=>$itemorder, ':id'=>$cid));
       $DBH->commit();
-      header(sprintf('Location: %s/course/addquestions2.php?cid=%s&aid=%d', $GLOBALS['basesiteurl'], $cid, $newaid));
+      $editor = ($_POST['quickdraft'] ?? '') === 'studio' ? 'stemstudio.php' : 'addquestions2.php';
+      header(sprintf('Location: %s/course/%s?cid=%s&aid=%d', $GLOBALS['basesiteurl'], $editor, $cid, $newaid));
       exit;
 		}
 

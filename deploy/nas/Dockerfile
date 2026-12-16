@@ -1,9 +1,9 @@
 FROM php:8.4-apache-bookworm
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libfreetype6-dev libjpeg62-turbo-dev libpng-dev libzip-dev poppler-utils \
-    && docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install -j2 pdo_mysql gettext gd zip \
+    && apt-get install -y --no-install-recommends libfreetype6-dev libjpeg62-turbo-dev libpng-dev libwebp-dev libzip-dev poppler-utils \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
+    && docker-php-ext-install -j4 pdo_mysql gettext gd zip \
     && php -m | grep -qx mbstring \
     && a2enmod rewrite headers \
     && rm -rf /var/lib/apt/lists/*

@@ -10,3 +10,5 @@ admin/import/
 !admin/import/.htaccess
 assessment/qimages/
 filter/graph/imgs/
+
+/deploy/nas/vershion-runtime/

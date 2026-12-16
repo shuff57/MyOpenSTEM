@@ -539,7 +539,7 @@ if ($overwriteBody==1) {
                 <a class="authoring-button primary" href="#potential-questions"><?php echo _('Browse question library'); ?></a>
             <?php } ?>
             <?php if ($aver > 1) { ?>
-                <a class="authoring-button" href="stemstudio.php?cid=<?php echo $cid ?>&amp;aid=<?php echo $aid ?>" onclick="return prePageChange()"><?php echo _('AI drafting and worksheets'); ?></a>
+                <a class="authoring-button" href="stemstudio.php?cid=<?php echo $cid ?>&amp;aid=<?php echo $aid ?>" onclick="return prePageChange()"><?php echo _('Assignment studio'); ?></a>
             <?php } ?>
             <?php if (!$beentaken && $aver > 1) { ?>
                 <a class="authoring-button" href="#quick-question"><?php echo _('Write a question'); ?></a>

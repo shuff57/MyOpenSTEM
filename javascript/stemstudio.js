@@ -1,5 +1,8 @@
 'use strict';
 
+import {draftSession} from './stemstudio-session.js';
+import {builder} from './stemstudio-builder.js';
+
 (() => {
     const root = document.getElementById('stem-studio');
     const byId = id => document.getElementById('studio-' + id);
@@ -20,6 +23,9 @@
     const bookBank = {data: null, running: false, paused: false, loading: false, selection: 0};
     const types = Object.fromEntries([...byId('compose').elements.type.options].slice(1)
         .map(option => [option.value, option.textContent]));
+    types.plot = 'Graph or construct';
+    const editor = builder({root, byId, node, field, button, state, run, api, message, invalidateDraft, renderDraft});
+    const session=draftSession({state,byId,api,renderDraft,invalidateDraft,renderEngineCheck});
     const fields = {
         number: {number: 'Correct number'},
         numfunc: {expression: 'Correct expression', variables: 'Variables', domainmin: 'Domain minimum', domainmax: 'Domain maximum'},
@@ -111,6 +117,7 @@
         });
         message(progress, false, status);
         try {
+            await session.settle();
             message((await action()) || '', false, status);
         } catch (error) {
             message(error.message, true, status);
@@ -126,6 +133,9 @@
 
     function invalidateDraft() {
         delete state.draft.published;
+        session.change();
+        editor.summary();
+        byId('save-draft').disabled = state.draft.questions.length===0;
         byId('publish').textContent = 'Add checked draft to assessment';
         byId('publish').disabled = true;
         byId('save-library').disabled = true;
@@ -141,19 +151,28 @@
         controls.className = 'studio-fields';
         field(controls, 'Type', item.type, type => {
             item.type = type;
+            delete item.variants;
+            delete item.pin;
             if (type === 'multipart' && !item.parts) item.parts = [blankQuestion(), blankQuestion()];
             invalidateDraft();
             renderDraft();
-        }, {choices: part ? Object.fromEntries(Object.entries(types).filter(([key]) => !['multipart', 'trig'].includes(key))) : types});
+        }, {choices: part ? Object.fromEntries(Object.entries(types).filter(([key]) => !['multipart', 'trig', 'plot'].includes(key))) : types});
         if (!part) {
             field(controls, 'Title', item.title, value => { item.title = value; invalidateDraft(); });
-            field(controls, 'Library section', item.librarySection, value => { item.librarySection = value; }).maxLength = 160;
-            field(controls, 'Shared figure', item.figure || '', value => { item.figure = value; invalidateDraft(); },
+            field(controls, 'Library section', item.librarySection, value => { item.librarySection = value; session.change(); }).maxLength = 160;
+            if (item.figure && !item.diagram) field(controls, 'Shared figure', item.figure || '', value => { item.figure = value; invalidateDraft(); },
                 {choices: {'': 'None', wave: 'Wave graph', heating: 'Heating curve', punnett: 'Punnett square'}});
         }
         field(controls, 'Points', item.points, value => { item.points = Number(value); invalidateDraft(); }, {type: 'number', min: part ? 0.01 : 1});
         field(card, item.type === 'string' ? 'Prompt with ___ for the blank' : 'Prompt', item.prompt,
             value => { item.prompt = value; invalidateDraft(); }, {rows: 2});
+        if (item.sourceWarning) node('p',item.sourceWarning,card).className='studio-error';
+        if (item.referenceKey || (item.worksheetImport && item.type==='essay')) field(card,'Teacher reference only',item.referenceKey,value=>{item.referenceKey=value;invalidateDraft();},{rows:2});
+        if (item.type === 'plot') {
+            field(controls,'Drawing tool',item.plotMode || 'dot',v=>{item.plotMode=v;invalidateDraft();},
+                {choices:{dot:'Point',line:'Line',lineseg:'Segment',vector:'Vector'}});
+            field(card,'Coordinates · x,y or x1,y1,x2,y2 · separate objects with ;',item.coordinates,v=>{item.coordinates=v;invalidateDraft();});
+        }
         if (item.type === 'essay') {
             const rubric = field(card, part ? 'Part rubric' : 'Question rubric', item.rubric,
                 value => { item.rubric = value; invalidateDraft(); }, {rows: 3});
@@ -166,11 +185,50 @@
                 invalidateDraft();
             }, {type: flag ? 'checkbox' : 'text'});
         }
+        if (item.type==='number') {
+            const rules=node('details',null,card);
+            node('summary','Units and precision',rules);
+            const inputs=node('div',null,rules);
+            inputs.className='studio-fields';
+            for (const [name,label] of [['units','Required units'],['tolerance','Absolute tolerance'],['sigfigs','Significant figures']]) {
+                field(inputs,label,item[name],value=>{item[name]=value;invalidateDraft();});
+            }
+        }
+        if (!part && item.type==='number') {
+            const details=node('details',null,card);
+            details.open=Boolean(item.variants);
+            node('summary','Randomize values per student',details);
+            node('p','Use {{value}} in the prompt and list value,answer pairs below. Leave empty for one fixed version.',details);
+            field(details,'One pair per line',item.variants,v=>{item.variants=v;invalidateDraft();},{rows:4});
+        }
+        if (!part) editor.figureEditor(item,card);
+        if (!part && item.worksheetImport) {
+            const review=node('div',null,card);
+            review.className='studio-review';
+            const approval=field(review,'Needs review · I checked the source, response type and answer',item.approved,v=>{item.approved=v;invalidateDraft();},{type:'checkbox'});
+            if (item.type==='essay' && !item.referenceKey) node('p','No suggested key. Add a reference or review this response manually.',review);
+            const status=node('strong',item.verification || 'Independently verified',review);
+            status.hidden=!item.verified;
+            approval.parentElement.hidden=Boolean(item.verified);
+            card.addEventListener('studio-edit',()=>{item.verified=false;status.hidden=true;approval.parentElement.hidden=false;item.approved=approval.checked=false;});
+            card.addEventListener('click',event=>{
+                if (event.target.closest('button') && event.target.closest('fieldset')!==card) card.dispatchEvent(new Event('studio-edit'));
+            },true);
+            card.addEventListener('input',event=>{
+                if (event.target===approval) return;
+                item.verified=false;
+                status.hidden=true;
+                approval.parentElement.hidden=false;
+                item.approved=approval.checked=false;
+                invalidateDraft();
+            });
+        }
         if (item.type === 'multipart') {
             if (!Array.isArray(item.parts)) item.parts = [];
             const parts = node('div', null, card);
             item.parts.forEach((p, n) => editQuestion(p, parts, n, item.parts, true));
             button('Add part', card, () => {
+                card.dispatchEvent(new Event('studio-edit'));
                 item.parts.push(blankQuestion());
                 invalidateDraft();
                 renderDraft();
@@ -186,6 +244,11 @@
                 renderDraft();
             }).disabled = next < 0 || next >= siblings.length;
         }
+        if (!part) button('Duplicate',actions,()=>{
+            siblings.splice(index+1,0,copy(item));
+            invalidateDraft();
+            renderDraft();
+        }).disabled=siblings.length>=100;
         button(part ? 'Remove part' : 'Remove question', actions, () => {
             siblings.splice(index, 1);
             invalidateDraft();
@@ -206,11 +269,13 @@
         byId('draft-empty').hidden = items.length > 0;
         byId('draft-content').hidden = items.length === 0;
         items.forEach((item, index) => editQuestion(item, byId('draft-questions'), index, items));
-        byId('add-draft').disabled = items.length >= 10;
+        editor.summary();
+        byId('add-draft').disabled = items.length >= 100 && !state.draft.published;
         byId('check').disabled = byId('save-draft').disabled = items.length === 0;
         byId('publish').disabled = true;
         byId('save-library').disabled = true;
         byId('repair').disabled = true;
+        byId('save-draft').disabled ||= Boolean(state.draft.published);
         if (state.draft.published) byId('publish').textContent = 'Draft added';
         else byId('publish').textContent = 'Add checked draft to assessment';
         renderComposer();
@@ -226,6 +291,7 @@
         const rendered = node('div', null, card);
         rendered.className = 'studio-question-preview';
         rendered.innerHTML = item.html;
+        renderWorksheetTex?.(rendered);
         window.rendermathnode?.(rendered);
     }
 
@@ -234,7 +300,11 @@
         const preview = byId('preview');
         preview.replaceChildren();
         const hasErrors = checks.some(item => item.error);
-        byId('repair').disabled = !draftReady || !hasErrors;
+        const manualReview = checks.some(check => {
+            const item = state.draft.questions[check.index];
+            return check.error && item && (item.worksheetImport || item.diagram || item.variants || item.type === 'plot');
+        });
+        byId('repair').disabled = !draftReady || !hasErrors || manualReview || state.draft.questions.length > 10;
         byId('publish').disabled = hasErrors || Boolean(state.draft.published);
         byId('save-library').disabled = hasErrors;
         node('h3', 'Native engine preview', preview);
@@ -558,6 +628,7 @@
                     return;
                 }
                 state.draft = copy(draft);
+                session.change();
                 renderDraft();
                 showChecks(checks, true);
                 byId('draft-title').focus();
@@ -585,8 +656,8 @@
                 state.draft.questions[state.draft.questions.indexOf(item)] = questions[index];
             });
         } else {
-            if (state.draft.questions.length + questions.length > 10) {
-                message('A draft can have up to ten questions. Make room before adding these.', true, 'compose-message');
+            if (state.draft.questions.length + questions.length > 100) {
+                message('A draft can have up to 100 questions. Make room before adding these.', true, 'compose-message');
                 return;
             }
             state.draft.title ||= draft.title;
@@ -841,7 +912,7 @@
                     img, svg { max-width: 100%; object-fit: contain; }
                     .worksheet-directions, .worksheet-answer { white-space: pre-wrap; }
                     .worksheet-page-break { break-before: page; }
-                    @media print { button { display: none; } .worksheet-question img { max-height: 2.75in; width: auto; } }
+                    @media print { button { display: none; } .worksheet-question { break-inside: avoid; } .worksheet-question img { max-height: 2.75in; width: auto; } .studio-diagram img { max-height: none; } }
                 `, doc.head);
                 const print = node('button', 'Print or save as PDF');
                 print.type = 'button';
@@ -1138,13 +1209,12 @@
     };
     byId('draft-title').oninput = event => { state.draft.title = event.target.value; invalidateDraft(); };
     byId('add-draft').onclick = () => {
-        state.draft.questions.push(blankQuestion());
-        invalidateDraft();
-        renderDraft();
+        editor.append(blankQuestion());
         byId('draft-questions').lastElementChild.querySelector('textarea')?.focus();
     };
     function showGeneratedDraft({draft, checks}) {
         state.draft = draft;
+        session.change();
         renderDraft();
         showChecks(checks, true);
         return 'Draft ready to review.';
@@ -1171,6 +1241,10 @@
         if (!request) return;
         if (!composer.turns.length && target.value !== '') {
             const item = state.draft.questions[Number(target.value)];
+            if (item.diagram || item.worksheetImport || item.variants || item.type==='plot') {
+                message('Edit this question directly to preserve its figure, review state and versions.',true,'compose-message');
+                return;
+            }
             composer.targets = [item];
             composer.originals = [JSON.stringify(item)];
         } else if (!composer.turns.length) {
@@ -1309,21 +1383,128 @@
         const {added, existing} = await api('saveCourseBookDraftsToLibrary', {book});
         return added + ' questions added to My Book Libraries.' + (existing ? ' ' + existing + ' already saved.' : '');
     }, 'book-bank-message');
+    function mergeImport(draft) {
+        if (state.draft.published) state.draft={title:'',questions:[]};
+        if (state.draft.questions.length+draft.questions.length>100) throw new Error('These questions exceed the 100-question draft limit. Your draft is unchanged.');
+        state.draft.title ||= draft.title;
+        state.draft.sourceLabel=draft.sourceLabel;
+        state.draft.reviewNotes=[state.draft.reviewNotes,draft.reviewNotes].filter(Boolean).join(' · ').slice(0,2000);
+        state.draft.questions.push(...draft.questions);
+        invalidateDraft();
+        renderDraft();
+    }
+    byId('last-import').onclick=()=>run('Looking up the latest import…',async()=>{
+        const {conversion}=await api('lastImport');
+        const status=byId('import-status');
+        status.replaceChildren();
+        if (!conversion) return 'No worksheets have been imported for this assessment.';
+        if (conversion.state==='running') return 'Conversion is still running. Check again shortly.';
+        if (conversion.state!=='ready') return 'The last import could not finish. Try a smaller document.';
+        const draft=conversion.draft;
+        node('p',draft.title+' · '+draft.questions.length+' questions',status);
+        button('Append a copy to this draft',status,()=>{
+            try {
+                mergeImport(copy(draft));
+                status.replaceChildren();
+                byId('original').replaceChildren();
+                compare(true);
+                message('Imported questions restored. Compare them with your original file.');
+            } catch(error) {message(error.message,true);}
+        });
+        return 'Latest import found.';
+    });
+    let originalUrl,displayUrl;
+    function showSource(file,pdf) {
+        if (originalUrl) URL.revokeObjectURL(originalUrl);
+        if (displayUrl && displayUrl!==originalUrl) URL.revokeObjectURL(displayUrl);
+        const original=byId('original');
+        original.replaceChildren();
+        originalUrl=URL.createObjectURL(file);
+        displayUrl=originalUrl;
+        let mime=file.type;
+        if (pdf) {
+            const bytes=Uint8Array.from(atob(pdf),c=>c.charCodeAt(0));
+            mime='application/pdf';
+            displayUrl=URL.createObjectURL(new Blob([bytes],{type:mime}));
+        }
+        if (['application/pdf','image/png','image/jpeg','image/webp'].includes(mime)) {
+            const view=node(mime==='application/pdf'?'iframe':'img',null,original);
+            view.title=view.alt='Original worksheet';
+            view.src=displayUrl;
+        }
+        const link=node('a','Download original worksheet',original);
+        link.download=file.name;
+        link.href=originalUrl;
+        link.target='_blank';
+        link.rel='noopener';
+        byId('compare').hidden=false;
+        compare(true);
+    }
+    function compare(open) {
+        byId('source-panel').hidden=!open;
+        byId('outline').hidden=open;
+        root.querySelector('.studio-compose-column').hidden=true;
+    }
+    byId('compare').onclick=()=>compare(true);
+    byId('close-compare').onclick=()=>compare(false);
+    byId('compare-file').onchange=event=>{
+        const file=event.target.files[0];
+        if (file) showSource(file);
+    };
+    byId('draft-questions').addEventListener('focusin',event=>{
+        const index=[...byId('draft-questions').children].findIndex(card=>card.contains(event.target));
+        const page=state.draft.questions[index]?.sourcePage;
+        const pdf=byId('original').querySelector('iframe');
+        if (pdf && Number.isInteger(page) && page>0 && page<=9999 && pdf.dataset.page!==String(page)) {
+            pdf.dataset.page=page;
+            pdf.src=displayUrl+'#page='+page;
+        }
+    });
+
     byId('worksheet-source').onsubmit = event => {
         event.preventDefault();
         const form = new FormData(event.target);
-        run('Reading worksheet exercises…', async () => {
+        run('Reading the document and rebuilding figures…', async () => {
             const file = form.get('file');
-            if (!(file instanceof File) || !file.size || file.size > 1500000) {
-                throw new Error('Choose a worksheet PDF or image of up to 1.5 MB.');
+            if (!(file instanceof File) || !file.size || file.size > 20971520) throw new Error('Choose a file up to 20 MB.');
+            byId('import-status').replaceChildren();
+            let draft,previewPdf;
+            try { ({draft,previewPdf}=await api('convertWorksheet',form)); }
+            catch (error) {
+                throw new Error(error.message+' Use Check latest import before retrying a timed-out request.');
             }
-            const data = await new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = () => resolve(reader.result.slice(reader.result.indexOf(',') + 1));
-                reader.onerror = () => reject(new Error('The worksheet file could not be read.'));
-                reader.readAsDataURL(file);
-            });
-            return showGeneratedDraft(await api('convertWorksheet', {filename: file.name, data, count: Number(form.get('count'))}));
+            mergeImport(draft);
+            showSource(file,previewPdf);
+            byId('your-draft').scrollIntoView({block:'start'});
+            return draft.questions.length+' questions imported. Compare the source and review flagged answers.';
+        });
+    };
+    byId('versions').onclick=()=>{
+        const count=Number(byId('version-count').value);
+        if (!Number.isInteger(count)||count<2||count>8) return message('Choose 2 to 8 versions.',true);
+        const tab=window.open('','_blank');
+        if (!tab) return message('Allow print previews in your browser.',true);
+        run('Preparing student copies and matching keys…',async()=>{
+            try {
+                const sheets=[];
+                for (let i=0;i<count;i++) {
+                    const {worksheet}=await api('worksheetSource',{version:i});
+                    worksheet.title+=' · Version '+String.fromCharCode(65+i);
+                    sheets.push(worksheet);
+                }
+                const doc=worksheetDocument(sheets[0],false,true);
+                for (const key of [false,true]) for (const sheet of sheets) {
+                    if (!key && sheet===sheets[0]) continue;
+                    const page=worksheetDocument(sheet,key,false);
+                    page.body.firstElementChild.style.breakBefore='page';
+                    doc.body.append(...page.body.children);
+                }
+                node('style','body{max-width:48rem;margin:auto}img{max-width:100%}.worksheet-answer,.worksheet-directions{white-space:pre-wrap}.worksheet-page-break{break-before:page}.worksheet-question{break-inside:avoid}',doc.head);
+                tab.document.open();
+                tab.document.write('<!doctype html>'+doc.documentElement.outerHTML);
+                tab.document.close();
+                return 'Student copies first, then answer keys. Fixed questions stay the same. Check versions before printing.';
+            } catch(error) { tab.close(); throw error; }
         });
     };
     byId('check').onclick = () => run('Checking the draft…', async () => {
@@ -1333,6 +1514,7 @@
     byId('library-form').oninput = event => {
         state.draft.library ??= {};
         state.draft.library[event.target.name] = event.target.value;
+        session.change();
     };
     byId('library-form').onsubmit = event => {
         event.preventDefault();
@@ -1346,6 +1528,7 @@
     byId('repair').onclick = () => run('Repairing flagged questions…', async () => {
         const {draft, checks} = await api('repair', {draft: state.draft, requireWrittenRubrics: state.requireWrittenRubrics});
         state.draft = draft;
+        session.change();
         renderDraft();
         showChecks(checks, state.requireWrittenRubrics);
         return 'Review the revised questions and engine checks.';
@@ -1354,6 +1537,8 @@
         const {saved, checks} = await api('saveDraft', {draft: state.draft, revision: state.draftRev});
         state.draft = saved.document;
         state.draftRev = saved.revision;
+        if (state.draft.published) session.reset(); else session.acknowledge();
+        renderDraft();
         showChecks(checks);
         byId('publish').textContent = 'Add checked draft to assessment';
         return byId('publish').disabled ? 'Draft saved. Correct the highlighted questions before adding them.' : 'Checked draft saved.';
@@ -1362,7 +1547,9 @@
         const {saved, settings, questionsWithRubrics} = await api('publish', {revision: state.draftRev, draft: state.draft});
         state.draft = saved.document;
         state.draftRev = saved.revision;
+        if (state.draft.published) session.reset(); else session.acknowledge();
         renderDraft();
+        byId('finish').scrollIntoView({block:'center'});
         const total = saved.document.published.length;
         const summary = `${total} ${total === 1 ? 'question' : 'questions'} added to the assessment.` +
             (questionsWithRubrics ? ` Rubrics saved for ${questionsWithRubrics} ${questionsWithRubrics === 1 ? 'question' : 'questions'}.` : '');
@@ -1504,6 +1691,7 @@
         showCourseBooks();
         if (draft.document) state.draft = draft.document;
         state.draftRev = draft.revision;
+        session.reset();
         state.sheet = worksheet.document;
         state.sheetRev = worksheet.revision;
         state.settingsRev = settings.revision;

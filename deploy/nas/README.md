@@ -51,3 +51,17 @@ Full site administrators can open **AI model settings** from the home page. Set 
 Set `IMATHAS_AI_ALLOW_RESPONSE_TEXT=1` to let teachers request rubric suggestions. Select a local Ollama grading model to keep response text on the NAS. Each teacher enables grading for an assessment, enters the rubric, and reviews the suggested scores before applying selected grades.
 
 Compose runs `grade-worker` alongside the web app. It generates class-wide suggestions in the background and stores them in MySQL for the requesting teacher to review. For an existing install, run `php upgrade.php` in the app container to create the queue, then run `docker compose up -d --wait grade-worker` with the same Compose file and environment. Recreate the worker alongside the app after rotating the Claude key.
+
+## Assignment studio runtime
+
+For worksheet conversion and parametric rendering, prepare the runtime before starting Compose. Use a trusted Linux x86-64 glibc build host with Git, Rust/Cargo, patch, binutils, build tools and the pinned verSHion checkout. Run from the MyOpenSTEM root with a new output directory.
+
+```sh
+sh deploy/nas/prepare-vershion.sh /path/to/verSHion deploy/nas/vershion-runtime
+```
+
+The script checks revision `62265c89be5876162f9a3f2b6428035ca9e2375a`, builds an archived copy with the Claude compatibility patch and configurable page deadline and tests the figure catalog. It leaves the upstream checkout unchanged. The generated runtime is ignored by Git. Transfer the directory with its executable bits to the deployment host or set `IMATHAS_VERSHION_DIR` to its absolute path there. Keep it outside the public site. Compose mounts it read-only at `/opt/vershion`.
+
+Rebuild the app and start the full stack including `studio-documents`. That service converts Word files on an internal network. It needs no published port or credentials. Keep MyOpenSTEM's drafting model configured for image input. Check the proxy upload limit allows 20 MB plus form overhead. Conversion can run for several minutes. A proxy timeout can be recovered through **Check latest import** if the PHP process continued. Test with a non-sensitive worksheet before opening access. See [teacher workflow and regression tests](../../docs/native-teacher-imports.md).
+
+The app gives verSHion 40–150 seconds per page, depending on document length. At the model-call deadline, the engine can retain a source crop for teacher review. A separate process timeout limits the entire run. Use smaller page ranges for complex graphics. Original file previews stay in the current tab. Server-side import recovery retains only the most recent converted draft for that teacher and assessment.

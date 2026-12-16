@@ -23,6 +23,9 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false): string
         }
         $element->parentNode->replaceChild($image, $element);
     }
+    foreach ($xpath->query('//*[@class="studio-label"]') as $label) {
+        $label->parentNode->replaceChild($doc->createTextNode(' ' . $label->textContent . ' '), $label);
+    }
     foreach ($xpath->query('//input | //select | //textarea | //button') as $element) {
         $type = $element->getAttribute('type');
         $line = in_array($element->tagName, ['select', 'textarea'], true) ||
@@ -36,7 +39,7 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false): string
     return trim($result);
 }
 
-function stemStudioWorksheetSeed(PDO $db, int $cid, int $aid): array {
+function stemStudioWorksheetSeed(PDO $db, int $cid, int $aid, ?int $version = null): array {
     require_once __DIR__ . '/../assess2/AssessInfo.php';
     $info = new AssessInfo($db, $aid, $cid, false);
     $info->loadQuestionSettings('all', false, false);
@@ -49,6 +52,11 @@ function stemStudioWorksheetSeed(PDO $db, int $cid, int $aid): array {
         $setting = $info->getQuestionSettings($qid);
         $source = $info->getQuestionSetData($setting['questionsetid']);
         $seed = (int)$seeds[$position];
+        // Cycle through the teacher's paired variants without changing student seeds.
+        if ($version !== null && preg_match('/^\$inputs = \[[^\n]+\]\n\$keys = \[[^\n]+\]\n\$pick = rand\(0,(\d+)\)$/m', $source['control'], $m)) {
+            $source['control'] = preg_replace_callback('/^\$pick = rand\(0,\d+\)$/m',
+                fn() => '$pick = ' . ($version % (1+(int)$m[1])), $source['control']);
+        }
         $ogGraph = $_SESSION['graphdisp'];
         try {
             $_SESSION['graphdisp'] = 1;
@@ -78,6 +86,13 @@ function stemStudioWorksheetSeed(PDO $db, int $cid, int $aid): array {
             $answerPart = html_entity_decode(strip_tags(is_scalar($answerPart) ? (string)$answerPart : ''), ENT_QUOTES, 'UTF-8');
             return sprintf(_('Part %d'), $index + 1) . '. ' . ($answerPart !== '' ? $answerPart : _('Teacher review'));
         }, array_values((array)$key), array_keys(array_values((array)$key)));
+        if (str_contains($source['control'], '$grid = "-10,10,-10,10,1,1,440,440"') &&
+            preg_match('/^\$answers = (\[.*\])$/m', $source['control'], $match)) {
+            $objects = json_decode($match[1], true);
+            if (is_array($objects) && !array_filter($objects, fn($value)=>!is_string($value))) {
+                $answer = [implode('; ', $objects)];
+            }
+        }
         $intro = $setting['text'] ?? '';
         $problem = (is_string($intro) ? $intro : '') . $render['html'];
         $items[] = [
