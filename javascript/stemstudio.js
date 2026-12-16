@@ -2,7 +2,7 @@
 
 import {costLabels, importCounter} from './stemstudio-cost.js';
 import {draftSession} from './stemstudio-session.js';
-import {builder} from './stemstudio-builder.js?v=28';
+import {builder} from './stemstudio-builder.js?v=29';
 
 (() => {
     const root = document.getElementById('stem-studio');

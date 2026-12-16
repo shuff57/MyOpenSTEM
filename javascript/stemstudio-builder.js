@@ -1,3 +1,4 @@
+import {figureControlVisible,prepareFigureControls} from './stemstudio-figure-controls.js';
 import {templates} from './stemstudio-templates.js';
 
 export function builder({root, byId, node, field, button, state, run, api, message, invalidateDraft, renderDraft}) {
@@ -6,7 +7,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
     const outline = byId('outline');
     let catalog, loading, target;
     function load() {
-        loading ??= fetch(root.dataset.root + '/img/studio/catalog.json').then(async response => {
+        loading ??= fetch(root.dataset.root + '/img/studio/catalog.json?v=2').then(async response => {
             if (!response.ok) throw new Error('Could not open the catalog.');
             catalog = await response.json();
             for (const [id, name, subject] of [['wave','Wave graph','Physics'],['punnett','Blank Punnett square','Biology'],['heating','Heating curve','Chemistry']]) {
@@ -257,6 +258,13 @@ export function builder({root, byId, node, field, button, state, run, api, messa
                 return;
             }
             const values=Object.fromEntries(Object.entries(figure.params || {}).filter(([key])=>Object.hasOwn(params,key)));
+            prepareFigureControls(source,values);
+            const inputs=new Map();
+            const updateVisibility=()=>{
+                for (const [key,input] of inputs) {
+                    input.parentElement.hidden=!figureControlVisible(source,key,values);
+                }
+            };
             const controls=node('div',null,details);
             controls.className='studio-fields studio-params';
             for (const [key,[label,kind,range,initial]] of Object.entries(params)) {
@@ -265,8 +273,19 @@ export function builder({root, byId, node, field, button, state, run, api, messa
                 const options=numeric?{type:'number',min,max,step:kind==='integer'?1:'any'}:
                     kind==='choice'?{choices:Object.fromEntries(range.split(' | ').map(s=>[s,s]))}:
                     kind==='bool'?{type:'checkbox'}:kind==='color'?{type:'color'}:kind==='multiline'?{rows:5}:{};
-                field(controls,label,values[key]??initial,v=>{values[key]=numeric?Number(v):v;},options);
+                const input=field(controls,label,values[key]??initial,v=>{
+                    values[key]=numeric?Number(v):v;
+                    if (key==='axes_mode' || key==='picture') {
+                        prepareFigureControls(source,values);
+                        for (const [name,control] of inputs) {
+                            if (/^[xy](min|max|step)$/.test(name) && Object.hasOwn(values,name)) control.value=values[name];
+                        }
+                        updateVisibility();
+                    }
+                },options);
+                inputs.set(key,input);
             }
+            updateVisibility();
             button('Apply figure changes',details,()=>run('Rendering figure…',async()=>{
                 const {id}=await api('renderFigure',{id:source,params:values});
                 Object.assign(figure,{id,source,params:values});

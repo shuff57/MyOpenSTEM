@@ -1,0 +1,248 @@
+--- a/src/figure_agent.rs
++++ b/src/figure_agent.rs
+@@ -382,4 +382,6 @@
+
+ fn build_params_context(d: &FigureDef, over: &Json, has_reference: bool) -> (Params, Vec<String>) {
++    let fixed = figures::worksheet_params(d.id, over);
++    let over = fixed.as_ref().unwrap_or(over);
+     let defs = context_param_defs(d, has_reference);
+     let mut p = figures::start_params(d);
+@@ -464,4 +466,8 @@
+     let geometry=if id=="geometry-diagram"{Some(figures::geometry_diagram::semantic_report(&p)?)}else{None};
+     let (svg,drawing) = draw(d,&p);
++    if has_reference && id == "scatterplot" && drawing.as_ref().is_some_and(|report|
++        report["counts"]["skipped_manual_out_of_range"].as_u64().unwrap_or(0) > 0) {
++        return Err("Scatterplot omitted points outside its axes. Verify each source point and axis bound before retrying.".into());
++    }
+     if drawing.as_ref().is_some_and(|d|d["status"]=="unsupported_request"){
+         return Err(format!("The requested drawing cannot be rendered safely: {}. Reduce the axis extension or grid-step/window ratio.",drawing.as_ref().unwrap()["reason"].as_str().unwrap_or("unsupported native request")));
+@@ -813,4 +819,5 @@
+     );
+     if has_reference {
++        p.push_str("\nFor spring Before and after, copy measured lengths with units to unloaded_length and loaded_length, the unloaded caption to no_load_label and the weight to object_label. Match extension percentage, omit extraneous labels with none. For Manual scatterplot use numeric xmin/xmax/xstep and ymin/ymax/ystep. Use clock_hours for time labels and connect_points only for a visible connected series. Count minor grid spaces between printed ticks separately on each axis. Use grid steps for the finest spacing and explicit x_ticks/y_ticks for sparse labels. Check all point locations including overlaps. For coordinate-grid supply points as (x,y); (x,y), use the source colour and radius, and preserve the equation to be graphed in the question text only.\n");
+         p.push_str(
+             "\nThe first message has a reference image. Reproduce it: choose the generator that matches, \
+@@ -1345,5 +1352,5 @@
+         if let Some(r) = reference {
+             images.push(r);
+-            prompt.push_str(" Image 2 is the reference picture it was supposed to reproduce; compare the two shapes, labels, numbers and layout.");
++            prompt.push_str(" Image 2 is the reference picture it was supposed to reproduce; compare the two shapes, labels, numbers and layout. Count the minor divisions between labeled ticks independently on both axes. Reject omitted points, even on axes, clipped force labels and missing measured lengths or load captions.");
+             if details.len()==2 {
+                 images.extend(details.iter().map(|panel|panel.png.as_slice()));
+@@ -3053,2 +3060,53 @@
+
+ }
++
++#[cfg(test)]
++mod studio_plots {
++    use super::*;
++
++    #[test]
++    fn source_manual_ranges_are_persisted_without_overwriting_explicit_settings() {
++        let mut input = json!({"axes_mode":"Manual","x_from":"6","x_to":"18","x_count_by":"1",
++            "y_from":"0","y_to":"25","y_count_by":"1","pts":"","fit":false,"clock_hours":true});
++        let blank = render_context("scatterplot",&input,true).unwrap();
++        assert_eq!(blank.spec.params["xmin"],6.0);
++        assert_eq!(blank.spec.params["ymax"],25.0);
++        assert!(blank.svg.contains(">6:00<") && blank.svg.contains(">18:00<"));
++        assert_eq!(blank.drawing.unwrap()["counts"]["authored"],0);
++        let saved = render_context("scatterplot",&json!(blank.spec.params),true).unwrap();
++        assert_eq!(saved.png,blank.png);
++        input["xmin"] = json!(5);
++        input["xmax"] = json!(20);
++        let explicit = render_context("scatterplot",&input,true).unwrap();
++        assert_eq!(explicit.spec.params["xmin"],5.0);
++        assert_eq!(explicit.spec.params["xmax"],20.0);
++        input["pts"] = json!("6,8\n7,26");
++        assert!(render_context("scatterplot",&input,true).err().unwrap().contains("omitted points"));
++    }
++
++    #[test]
++    fn coordinate_rows_match_parenthesized_points_on_the_axis() {
++        let mut input = json!({"xmin":-5,"xmax":5,"ymin":-5,"ymax":5,"equations":"x = 0","points":"0,-2\n0,-4","pt_label":"None","show_answers":true});
++        let converted = render_context("coordinate-grid",&input,true).unwrap();
++        input["points"] = json!("(0,-2); (0,-4)");
++        let expected = render_context("coordinate-grid",&input,true).unwrap();
++        assert_eq!(converted.png, expected.png);
++        assert_eq!(converted.spec.params["points"],"0,-2\n0,-4");
++        input["points"] = json!("");
++        assert_ne!(converted.png, render_context("coordinate-grid",&input,true).unwrap().png);
++        assert_eq!(render_context("coordinate-grid",&json!({"points":"1,2,3"}),true).unwrap().spec.params["points"],"1,2,3");
++    }
++
++    #[test]
++    fn line_segments_follow_points_and_answer_ring_is_key_only() {
++        let mut input = json!({"axes_mode":"Manual","pts":"1,2\n3,5\n4,3","fit":false,
++            "show_answers":false,"circle_point":2});
++        let base = render_context("scatterplot",&input,true).unwrap().svg;
++        input["connect_points"] = json!(true);
++        let lines = render_context("scatterplot",&input,true).unwrap().svg;
++        assert_eq!(lines.matches("<line ").count(),base.matches("<line ").count()+2);
++        assert_eq!(lines.matches("<circle ").count(),3);
++        input["show_answers"] = json!(true);
++        assert_eq!(render_context("scatterplot",&input,true).unwrap().svg.matches("<circle ").count(),4);
++    }
++}
+--- a/src/figures/mod.rs
++++ b/src/figures/mod.rs
+@@ -1227,5 +1227,26 @@
+ /// Params for `def`: its opening state (`start_params`) overridden by a JSON object of strings, bools and numbers
+ /// (used by the headless figure hooks).
++// Importers sometimes send the automatic text controls for a manual plot.
++// Only translate explicit, complete ranges. A supplied numeric control wins.
++pub(crate) fn worksheet_params(id: &str, over: &serde_json::Value) -> Option<serde_json::Value> {
++    if id != "scatterplot" || over["axes_mode"] != "Manual" { return None; }
++    let mut fixed = over.clone();
++    for axis in ["x","y"] {
++        let keys = ["min","max","step"].map(|s| format!("{axis}{s}"));
++        if keys.iter().any(|k| over.get(k).is_some()) { continue; }
++        let [Some(lo),Some(hi),Some(step)] = ["from","to","count_by"].map(|s| {
++            let v = &over[format!("{axis}_{s}")];
++            v.as_f64().or_else(|| v.as_str()?.trim().parse::<f64>().ok())
++        }) else { continue; };
++        if lo.is_finite() && hi.is_finite() && step.is_finite() && lo < hi && step > 0.0 {
++            for (key,v) in keys.into_iter().zip([lo,hi,step]) { fixed[key] = v.into(); }
++        }
++    }
++    (fixed != *over).then_some(fixed)
++}
++
+ pub fn params_from_json(def: &FigureDef, over: &serde_json::Value) -> Params {
++    let fixed = worksheet_params(def.id, over);
++    let over = fixed.as_ref().unwrap_or(over);
+     let mut p = start_params(def);
+     // the circle's editor notes say when a loaded radius was out of range (it is clamped just below)
+--- a/src/figures/math.rs
++++ b/src/figures/math.rs
+@@ -3160,4 +3160,18 @@
+ fn wide_flat(p: &Params, g: &GridL) -> bool { p.b("square") && g.pw / g.ph.max(1.0) > 6.0 }
+
++// Accept a two-column worksheet table without rewriting the stored input.
++// Leave named points, existing parentheses and ambiguous rows to the original parser.
++fn worksheet_point_rows(raw: &str) -> Option<String> {
++    if raw.contains('(') || raw.trim().is_empty() { return None; }
++    let mut rows = Vec::new();
++    for row in raw.split([';', '\n']).map(str::trim).filter(|s| !s.is_empty()) {
++        let (x,y) = row.split_once(',')?;
++        let (x,y) = (x.trim().parse::<f64>().ok()?, y.trim().parse::<f64>().ok()?);
++        if !x.is_finite() || !y.is_finite() { return None; }
++        rows.push(format!("({x},{y})"));
++    }
++    Some(rows.join("; "))
++}
++
+ fn coordinate_grid_render(p: &Params) -> String {
+     // (the limit questions, when one is asked, are added over the grid's own drawing; off, the drawing is returned as built)
+@@ -3690,5 +3704,7 @@
+     if y0 <= 0.0 && y1 >= 0.0 { placed.push([ml, sy(0.0) - 9.0, ml + pw, sy(0.0) + 24.0]); }
+     if x0 <= 0.0 && x1 >= 0.0 { placed.push([sx(0.0) - if has_conic { 40.0 } else { 28.0 }, mt, sx(0.0) + 9.0, mt + ph]); }
+-    for seg in p.s("points").split(';').take(MAX_POINTS) {
++    let rows = worksheet_point_rows(p.s("points"));
++    let points = rows.as_deref().unwrap_or_else(|| p.s("points"));
++    for seg in points.split(';').take(MAX_POINTS) {
+         let mut at = 0;
+         while let Some(a) = seg[at..].find('(') {
+@@ -4257,5 +4273,5 @@
+     let mut pt_count = 0usize;
+     let points_start=d.len();
+-    for seg in p.s("points").split(';') {
++    for seg in points.split(';') {
+         let seg = seg.trim();
+         if pt_count >= MAX_POINTS { notes.push(format!("Only the first {MAX_POINTS} points are drawn")); break; }
+--- a/src/figures/physics/mechanics_figures/spring.rs
++++ b/src/figures/physics/mechanics_figures/spring.rs
+@@ -60,4 +60,7 @@
+             label_param("object_label", "Object label"),
+             label_param("spring_label", "Spring label"),
++            P::text("unloaded_length", "Unloaded length including units (before and after)", ""),
++            P::text("loaded_length", "Loaded length including units (before and after)", ""),
++            P::text("no_load_label", "Caption under unloaded spring", ""),
+             P::bool("show_extension", "Mark extension or compression", true),
+             label_param("extension_label", "Extension label"),
+@@ -207,5 +210,6 @@
+         guide(&mut g, equilibrium * natural);
+     }
+-    if p.b("show_natural") {
++    let pair = picture == "Before and after";
++    if p.b("show_natural") && !(pair && !p.s("unloaded_length").trim().is_empty()) {
+         let axis = slots[0];
+         bracket(&mut g, axis.point(0.0, -52.0), axis.point(natural, -52.0));
+@@ -220,4 +224,24 @@
+     for (&i, &axis) in indices.iter().zip(&slots) {
+         let end = natural * extents[i];
++        if pair {
++            let key = if i == 0 { "unloaded_length" } else { "loaded_length" };
++            let measurement = label(p, key, "");
++            if !measurement.is_empty() {
++                // Keep the extension guide on the opposite side of the coil.
++                let offset = if vertical { 48.0 } else { 36.0 };
++                bracket(&mut g, axis.point(0.0, offset), axis.point(end, offset));
++                let size = (110.0 / (0.62 * measurement.chars().count() as f64)).min(16.0);
++                if vertical {
++                    text(&mut g, axis.point(end / 2.0 + 5.0, offset + 9.0), size, "start", &measurement);
++                } else {
++                    text(&mut g, axis.point(end / 2.0, offset + 18.0), size, "middle", &measurement);
++                }
++            }
++            if i == 0 {
++                let caption = label(p, "no_load_label", "");
++                let pos = if vertical { axis.point(end + 29.0, 0.0) } else { axis.point(end + 12.0, -10.0) };
++                text(&mut g, pos, 15.0, if vertical { "middle" } else { "start" }, &caption);
++            }
++        }
+         let object_visible = oscillation || picture == "One spring" || i != 0;
+         let mass = 16.0_f64.max(extent + 3.0);
+--- a/src/figures/stats/scatter.rs
++++ b/src/figures/stats/scatter.rs
+@@ -100,4 +100,7 @@
+         ParamDef::choice("grid_weight", "Gridline weight", &["Light", "Standard", "Bold"], "Standard"),
+         ParamDef::choice("minor_gridlines", "Minor gridlines", &["None", "2 per block", "4 per block", "5 per block"], "None"),
++        ParamDef::int("circle_point", "Circle data point in answer key (0 = none)", 0, 10000, 0),
++        ParamDef::bool("clock_hours", "Show horizontal values as hours and minutes", false),
++        ParamDef::bool("connect_points", "Join consecutive data points in input order", false),
+         ParamDef::choice("axes_mode", "Axis ranges", &["Automatic", "Manual"], "Automatic"),
+         ParamDef::text("x_from", "From", ""),
+@@ -724,5 +727,13 @@
+     let label_chars = yticks.iter().filter(|(v, _)| show_tick(*v, edited_y_step))
+         .map(|t| t.1.chars().count()).max().unwrap_or(1) as f64;
+-    let x_label_width = if edited_x_bounds || edited_x_step {
++    if p.b("clock_hours") {
++        for (value, caption) in &mut xticks {
++            if !caption.is_empty() && *value >= 0.0 {
++                let minutes = (*value * 60.0).round() as u64;
++                *caption = format!("{}:{:02}", minutes / 60, minutes % 60);
++            }
++        }
++    }
++    let x_label_width = if p.b("clock_hours") || edited_x_bounds || edited_x_step {
+         xticks.iter().filter(|(v, _)| show_tick(*v, edited_x_step))
+             .map(|(_, label)| super::bar::tw(label, fs)).fold(0.0, f64::max)
+@@ -863,5 +874,5 @@
+         _ => (1.0, None),
+     };
+-    let custom=manual||edited_x_step||edited_y_step||rotate_x_numbers||y_tick_size!=fs||grid_shade.is_some()||subdivisions>1||explicit_grid||xext>0.0||yext>0.0||p.i("x_major_every")>1||p.i("y_major_every")>1||p.s("grid_directions")=="Both"||p.s("grid_color")!="#dfe3ea"||p.s("axis_style")!="Left and bottom"||p.f("axis_width")!=2.0||!p.b("tick_marks")||!p.b("zero_labels")||!p.s("x_ticks").trim().is_empty()||!p.s("y_ticks").trim().is_empty()||arrows||!x_end.is_empty()||!y_end.is_empty()||y_above;
++    let custom=p.b("clock_hours")||manual||edited_x_step||edited_y_step||rotate_x_numbers||y_tick_size!=fs||grid_shade.is_some()||subdivisions>1||explicit_grid||xext>0.0||yext>0.0||p.i("x_major_every")>1||p.i("y_major_every")>1||p.s("grid_directions")=="Both"||p.s("grid_color")!="#dfe3ea"||p.s("axis_style")!="Left and bottom"||p.f("axis_width")!=2.0||!p.b("tick_marks")||!p.b("zero_labels")||!p.s("x_ticks").trim().is_empty()||!p.s("y_ticks").trim().is_empty()||arrows||!x_end.is_empty()||!y_end.is_empty()||y_above;
+     if !custom {
+         let from = d.len();
+@@ -1022,4 +1033,13 @@
+         p.s("point_color").to_string()
+     };
++    if p.b("connect_points") {
++        let stroke = if fills.is_print() { PRINT_INK } else { &color };
++        for pair in pts.windows(2) {
++            if pair.iter().all(|&(x,y)| x >= ax0 && x <= ax1 && y >= ay0 && y <= ay1) {
++                let [(x0,y0),(x1,y1)] = [pair[0],pair[1]];
++                d.line(px(x0), py(y0), px(x1), py(y1), stroke, 2.0);
++            }
++        }
++    }
+     for (index, (x, y)) in pts.iter().enumerate() {
+         if (manual || edited_bounds) && (*x<ax0||*x>ax1||*y<ay0||*y>ay1){
+@@ -1028,4 +1048,7 @@
+         }
+         let (px, py) = (px(*x), py(*y));
++        if answers && p.i("circle_point") == (index + 1) as i64 {
++            d.circle(px, py, radius + 6.0, "none", INK, 1.8);
++        }
+         if crosses {
+             let stroke = if fills.is_print() { fills.line(0) } else { &color };
