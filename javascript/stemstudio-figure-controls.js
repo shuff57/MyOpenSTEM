@@ -1,10 +1,16 @@
 // Hide inactive controls without discarding values when a teacher switches modes.
 export function figureControlVisible(source, key, values) {
+    if (source === 'coordinate-grid' && key === 'shape_fill') return !values.shape_shade;
     if (source === 'spring' && ['unloaded_length','loaded_length','no_load_label'].includes(key)) {
         return (values.picture ?? 'Before and after') === 'Before and after';
     }
     if (source === 'scatterplot') {
         const manual = values.axes_mode === 'Manual';
+        if (key === 'break_x' || key === 'break_y') {
+            const axis = key.slice(-1);
+            const start = values[axis + (manual ? 'min' : '_from')];
+            return values.axis_style !== 'None' && (start == null || start === '' || Number(start) > 0);
+        }
         if (/^[xy]_(from|to|count_by)$/.test(key)) return !manual;
         if (/^[xy](min|max|step)$/.test(key)) return manual;
     }

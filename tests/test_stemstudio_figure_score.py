@@ -1,3 +1,4 @@
+import hashlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -25,3 +26,33 @@ class FigureScore(unittest.TestCase):
             reviews[1]['figure'] = 'false'
             (root/'2.png').write_bytes(b'broken')
             self.assertEqual(score(ids, root, reviews)['misses'], ['0', '1', '2'])
+
+    def test_failed_or_changed_replay_cannot_pass(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            row = dict(id='a', figure=dict(id='spring', params={}), png='a.png')
+            source = root / 'attempts.json'
+            source.write_text(json.dumps([row]))
+            image = root / 'a.png'
+            Image.new('RGB', (4, 3)).save(image)
+            reviews = [dict(id='a', figure=True, note='Reviewed')]
+            case = dict(id='a', studentHtml='<img src="a.png">', sha256=hashlib.sha256(image.read_bytes()).hexdigest())
+            receipt = dict(attemptsSha256=hashlib.sha256(source.read_bytes()).hexdigest(), cases=[case])
+            self.assertRaises(ValueError, score, ['a'], root, reviews, require_replay=True)
+
+            def passed():
+                (root / 'replay.json').write_text(json.dumps(receipt))
+                return score(['a'], root, reviews)['passed']
+            self.assertEqual(passed(), 1)
+            case['studentHtml'] = '<img src="other.png">'
+            self.assertEqual(passed(), 0)
+            case['studentHtml'] = '<img src="a.png">'
+            case['error'] = 'figure failed to reopen'
+            self.assertEqual(passed(), 0)
+            del case['error']
+            Image.new('RGB', (5, 3)).save(image)
+            self.assertEqual(passed(), 0)
+            receipt['cases'] = []
+            self.assertEqual(passed(), 0)
+            source.write_text('[]')
+            self.assertRaises(ValueError, passed)
