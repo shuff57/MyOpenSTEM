@@ -59,9 +59,16 @@ function stemStudioCompareSource(array $questions,array $group,string $path,bool
         $counts=['type'=>'array','items'=>['type'=>'integer']];
         $fields+=['sourceCounts'=>$counts,'studentCounts'=>$counts,'scaleStatus'=>['type'=>'string','enum'=>['none','measured','uncertain']],
             'sourceReadings'=>$readings,'studentReadings'=>$readings,'sourceDetails'=>['type'=>'string'],'studentDetails'=>['type'=>'string'],
+            'distinctions'=>['type'=>'string','enum'=>['single','preserved','changed','uncertain']],
             'detailsMatch'=>['type'=>'boolean']];
         $instructions="For each figure, first inventory the visible landmarks in sourceDetails using the original page alone. Describe their positions in studentDetails using the rendered image. For instruments include end ticks, graduations, riders, scales and liquid levels even in identification tasks. For graphs count intervals between numbered ticks independently on both axes. Set detailsMatch false for missing, changed or uncertain details. For questions without figures use empty details and true.\n";
         $instructions.=<<<'SCALES'
+For comparisons, answer choices and before/after sequences, state what differs between the
+original panels in sourceDetails. Independently describe differences visible in the rendered
+panels in studentDetails. Inspect outlines, boundaries, textures, shading, connections and
+directions. Set distinctions to preserved only when all relevant differences remain visible.
+Use changed if a difference is lost or introduced, uncertain if unclear, and single only for
+a task without compared elements. Never infer a visual difference from the prompt.
 Count printed data and response tables, then graduated instrument scales, even on identification
 tasks. Report sourceCounts from the original figure and studentCounts from the rendered image.
 Start each list with the number of tables and the number of scales. Append rows (including
@@ -95,7 +102,9 @@ PROMPT,['exercises'=>$group],$blind?'hint':'draft',$schema,$blocks);
     $rows=stemStudioIndependentRows($reply,$group);
     foreach ($redraws as $i=>$_) {
         $row=$rows[$i]??[];
-        if (($row['detailsMatch']??null)!==true || !stemStudioFigureCountsMatch($row) || !stemStudioScaleReadingsMatch($row)) unset($rows[$i]);
+        if (($row['detailsMatch']??null)!==true ||
+            !in_array($row['distinctions']??null,['single','preserved'],true) ||
+            !stemStudioFigureCountsMatch($row) || !stemStudioScaleReadingsMatch($row)) unset($rows[$i]);
         foreach (['sourceDetails','studentDetails'] as $key) {
             if (!is_string($row[$key]??null) || mb_strlen(trim($row[$key]))<10) unset($rows[$i]);
         }
