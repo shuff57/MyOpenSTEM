@@ -235,3 +235,13 @@ The pilot provides a private cache root in stem_redraw_cache_dir. Each teacher a
 The cost CLI reports vershion, verified-text or missing-keys in the route field. Unsuccessful transcription attempts remain in usage. A matching whole-draft reuse makes no provider calls and adds no charge.
 
 Run `php tests/stemstudio_economy.php` for offline checks. Optionally supply the 22-page student PDF folder as the first argument for the fixture-based image-read test. Set STUDIO_TERRA to the private Terra High evidence directory when running the runtime test script to replay the two coordinate grids and the spring negative control. The live model route requires separate provider evaluation before making claims about dollar savings or accuracy.
+
+### Worksheet figure reviews
+
+With private usage storage enabled, open **Admin → AI models → Worksheet figure reviews** and choose a UTC month. Match the six-character suffix to the recent import list. Each flag shows the source page, item position, optional part and choice, known generator, reason and image outcome. The item position can differ from a printed exercise label.
+
+Compare the source with the draft. Use **Conversion mistake** for incorrect parameters, **Template limitation** for a generator that cannot express the required detail, and **Confirmed catalog gap** only after checking alternatives. For example, geometry-diagram can draw the two measured lengths that the spring template omits. New flags start unclassified. Changing a decision affects only the review log.
+
+The importer enables the verSHion clipping check and warns when text ranges conflict with numeric Manual scatterplot controls. A successful render can still omit information. The log depends on the conversion trace and cannot detect every silent omission, identify an intended scale by itself, or inspect a job that failed before a trace was written. Text-only shortcuts and answer-only retries do not run a figure inspection.
+
+Review records live under `stem_import_usage_dir/figure-reviews/` with the import identifier. They contain positions, status codes and public generator IDs, without worksheet text, student names, files, model responses or answers. Keep this directory private and expire its files along with the corresponding usage logs. The records do not contribute to API cost.

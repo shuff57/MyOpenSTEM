@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__.'/stemstudiousage.php';
 require_once __DIR__.'/stemstudioeconomy.php';
+require_once __DIR__.'/stemstudiofigurereview.php';
 require_once __DIR__ . '/stemstudiofigures.php';
 require_once __DIR__ . '/stemstudiokeys.php';
 require_once __DIR__ . '/stemstudioindependent.php';
@@ -29,7 +30,7 @@ function stemStudioWorkspace(callable $work) {
 
 function stemStudioEngine(string $dir, array $env, int $seconds): void {
     if (!is_executable(STEM_STUDIO_ENGINE)) throw new RuntimeException(_('Install the verSHion runtime to use this tool.'));
-    $env += ['PATH'=>'/usr/bin:/bin', 'HOME'=>$dir, 'VERSHION_STORE_DIR'=>$dir, 'VERSHION_AI_PARALLEL'=>'1'];
+    $env += ['CHEAPIMPORT_CLIP_CHECK'=>'1', 'PATH'=>'/usr/bin:/bin', 'HOME'=>$dir, 'VERSHION_STORE_DIR'=>$dir, 'VERSHION_AI_PARALLEL'=>'1'];
     $proc = proc_open(['/usr/bin/timeout','-k','3', (string)$seconds, '/usr/bin/prlimit', '--as=4294967296',
         '--fsize=67108864', '--', STEM_STUDIO_ENGINE],
         [['file','/dev/null','r'],['file','/dev/null','w'],['file','/dev/null','w']], $pipes, $dir, $env);
@@ -382,6 +383,9 @@ function stemStudioConvertTrace(string $dir, array $trace, string $title): array
                 if (!$path || !str_starts_with($path, "$dir/media/")) throw new RuntimeException(_('A figure could not be retrieved.'));
                 $item['diagram'] = ['id'=>stemStudioSaveImage(file_get_contents($path)), 'alt'=>_('Worksheet figure') . " · $label"];
                 if (!empty($question['figure'])) {
+                    if (stemStudioInactiveAxes($question['figure'])) {
+                        $item['sourceWarning'] = trim(($item['sourceWarning']??'').' '.stemStudioFigureReasons()['axes']);
+                    }
                     $item['diagram']['source'] = $question['figure']['id'];
                     $item['diagram']['params'] = $question['figure']['params'];
                 } else {
@@ -509,6 +513,7 @@ function stemStudioRunConversion(array $attachment, string $title, array $select
         $trace = json_decode(file_get_contents("$dir/trace.json"),true,80,JSON_THROW_ON_ERROR);
         if (count($trace['pages'])!==count($pages)) throw new RuntimeException(_('The conversion did not account for all pages.'));
         foreach ($trace['pages'] as $index=>$page) $trace['pages'][$index]['page']=$first+$index;
+        if ($meter) stemStudioLogFigureIssues($meter,$trace,$dir);
         $draft = stemStudioConvertTrace($dir,$trace,$title);
         if ($meter) $meter->stage = 'answers';
         stemStudioCompleteKeys($draft);
