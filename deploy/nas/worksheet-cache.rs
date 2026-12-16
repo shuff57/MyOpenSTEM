@@ -6,10 +6,17 @@ mod worksheet_cache {
     use sha2::{Digest, Sha256};
     use std::{fs, path::{Path, PathBuf}};
 
-    // This template shows a relative extension, not the two measured lengths
-    // printed beside a before/after spring. Preserve the original crop.
+    // A shared coil label cannot stand in for two separately measured lengths.
+    // Require visible captions before accepting or reusing this comparison.
     pub(super) fn loses_labels(spec: &crate::model::FigureSpec) -> bool {
-        spec.id == "spring" && spec.params.get("picture").and_then(Value::as_str) == Some("Before and after")
+        if spec.id != "spring" || spec.params.get("picture").and_then(Value::as_str) != Some("Before and after") {
+            return false;
+        }
+        ["unloaded_length", "loaded_length", "no_load_label", "object_label"].iter().any(|&key| {
+            let text = spec.params.get(key).and_then(Value::as_str).unwrap_or("").trim();
+            text.is_empty() || text == "-" || text.eq_ignore_ascii_case("none")
+                || (key.ends_with("_length") && !text.chars().any(|c| c.is_ascii_digit()))
+        })
     }
 
     pub(super) fn key(root: &Path, crop: &[u8], stem: &str, label: Option<&str>,
@@ -55,5 +62,30 @@ mod worksheet_cache {
             note:"Reused a previously reviewed identical redraw, verified by rendering again.".into(),
             error:None, failure:None
         }))
+    }
+}
+
+#[cfg(test)]
+mod studio_measurements {
+    use super::*;
+    #[test]
+    fn measured_spring_requires_every_caption_and_survives_reload() {
+        let input = json!({"orientation":"Hanging","picture":"Before and after",
+            "unloaded_length":"8 cm","loaded_length":"12.5 cm","no_load_label":"no load",
+            "object_label":"9 N","extension":56.25,"spring_label":"none","show_extension":false});
+        let (spec, png) = crate::figure_agent::render_png("spring",&input).unwrap();
+        assert!(!worksheet_cache::loses_labels(&spec));
+        let (again, rendered) = crate::figure_agent::render_png("spring",&json!(spec.params)).unwrap();
+        assert_eq!(again,spec);
+        assert_eq!(png,rendered);
+        let def = crate::figures::registry().into_iter().find(|f| f.id == "spring").unwrap();
+        let svg = def.svg(&crate::figures::spec::params_from_spec(&def,&spec));
+        for key in ["unloaded_length","loaded_length","no_load_label","object_label"] {
+            let expected = format!(">{}<",input[key].as_str().unwrap());
+            assert_eq!(svg.matches(&expected).count(),1);
+            let mut incomplete = spec.clone();
+            incomplete.params.insert(key.to_owned(),json!("none"));
+            assert!(worksheet_cache::loses_labels(&incomplete));
+        }
     }
 }

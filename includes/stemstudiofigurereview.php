@@ -7,7 +7,7 @@ function stemStudioFigureReasons(): array {
         'attachment'=>_('Expected figure not attached'),
         'reference'=>_('Prompt refers to a figure with no image'),
         'scope'=>_('Source crop or question ownership unclear'),
-        'spring'=>_('Spring length labels unsupported by this template. Try geometry-diagram.'),
+        'spring'=>_('Incomplete spring comparison. Check both length labels, unloaded caption and weight.'),
         'mismatch'=>_('Drawing failed source comparison'),
         'text'=>_('Drawing contains question text'),
         'unknown'=>_('Requested generator not registered'),
