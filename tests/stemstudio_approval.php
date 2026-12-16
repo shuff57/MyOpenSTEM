@@ -9,8 +9,13 @@ function stemStudioModelSettings() {
 }
 function stemStudioModel($prompt,$input,$task,$schema,$images) {
     global $mode;
+    if ($task==='hint') {
+        checkApproval(count($input['exercises'])===1 && !isset($input['exercises'][0]['teacherReference']),'Recheck saw teacher evidence');
+        if ($mode==='missingSecond') return [];
+    }
     if ($mode==='timeout') throw new RuntimeException();
     $row=['index'=>0,'matches'=>true,'supported'=>true,'clean'=>true,'evidence'=>'The exact prompt appears above a blank answer line.'];
+    if (($mode==='rejectSecond' && $task==='hint') || ($mode==='rejectFirst' && $task==='draft')) $row['matches']=false;
     if ($mode==='duplicate') return ['results'=>[$row,$row]];
     if ($mode==='foreign') $row['index']=9;
     if ($mode==='empty') $row['evidence']='';
@@ -76,3 +81,106 @@ $shape['segments'][0][1]=[-2,1];
 $shape['segments'][3][0]=[2,-1];
 checkApproval(polarTest($shape)===null,'Crossed quadrants');
 echo "$checks approval checks passed\n";
+
+$first=['title'=>'Page 1 · 2','prompt'=>'A runner travels 50 m in 10 s. Find the speed.','type'=>'essay','referenceKey'=>'PRIVATE'];
+$next=['title'=>'Page 1 · 4','prompt'=>'In problem 2, what if the time doubles?','type'=>'essay'];
+$items=[$first,$next];
+stemStudioLinkExercises($items);
+checkApproval(str_contains($items[1]['prompt'],'50 m') && !str_contains($items[1]['prompt'],'PRIVATE'),'Standalone reference without key');
+foreach ([[$next],[$first,$first,$next],[$first+['diagram'=>['id'=>'demo']],$next],
+    [$first+['sourceWarning'=>'Check'],$next],[$next,$first]] as $items) {
+    stemStudioLinkExercises($items);
+    $question=$items[array_search($next['title'],array_column($items,'title'),true)];
+    checkApproval(!empty($question['sourceWarning']) && $question['prompt']===$next['prompt'],'Ambiguous reference');
+}
+$radical=stemStudioRadicalReference('Simplify. \sqrt{12x^{2}y}');
+checkApproval(str_contains($radical,'x = 0') && str_contains($radical,'|2x|√(3y)'),'Zero multiplier and absolute value');
+checkApproval(stemStudioRadicalReference('Simplify. \sqrt{18a^{4}}')==='3a^2√(2)','Even power');
+foreach (['12x^{2}+y','12x^{2}x','10i','12x^0','0x','12xy} + 2','3x^{-2}'] as $bad)
+    checkApproval(stemStudioRadicalReference('Simplify. \sqrt{'.$bad.'}')===null,'Unrecognized radical');
+echo "$checks checks including standalone references and radical domains passed\n";
+
+$tf=['Tf'=>['correct'=>false]];
+$mc=['Mc'=>['answers'=>[['text'=>'True','correct'=>false],['text'=>'False','correct'=>true]]]];
+foreach ([$tf,$mc] as $kind) {
+    checkApproval(stemStudioConvertKind('Correct each false statement. A cube has five faces.',$kind,1)['type']==='essay','Correction needs a written answer');
+    checkApproval(stemStudioConvertKind('True or false? A cube has five faces.',$kind,1)['type']==='choices','Plain binary choice changed');
+}
+$overlap='Question A figure box overlaps question 1 by 100.0% of the smaller box';
+$crop=['status'=>'saved_figure_box_unresolved','figure'=>'attached_needs_review','figure_source'=>['origin'=>'question'],
+    'figure_review'=>[$overlap],'index'=>0,'reason'=>$overlap];
+$review=['issues_after'=>[['kind'=>'overlap','message'=>$overlap,'indices'=>[0,1]]]];
+$figure=['diagram'=>['id'=>'studio-'.str_repeat('0',64)]];
+checkApproval(stemStudioReviewableCrop($crop,$review,$figure),'Nested graph comparison lost');
+foreach (['figure'=>'dropped','reason'=>'wrong owner','status'=>'saved_figure_ownership_unresolved'] as $name=>$value)
+    checkApproval(!stemStudioReviewableCrop([$name=>$value]+$crop,$review,$figure),'Unsafe crop');
+$review['issues_after'][0]['message']=str_replace('100.0%','54.0%',$overlap);
+checkApproval(!stemStudioReviewableCrop($crop,$review,$figure),'Partial overlap');
+echo "$checks approval checks including crop scope and response types passed\n";
+
+// Exercise both source readers on a synthetic, uniquely named student image.
+$img=imagecreatetruecolor(80,40);
+imagestring($img,2,0,0,bin2hex(random_bytes(5)),0xffffff);
+ob_start();
+imagepng($img);
+$id=stemStudioSaveImage(ob_get_clean());
+$path=dirname(__DIR__).stemStudioFigurePath($id);
+try {
+    $item=$base;
+    $item['diagram']=['id'=>$id];
+    $item['sourceWarning']='Check the figure and instructions against the source. This image is a source crop. Check for visible answers.';
+    stemStudioRecordCheck($item,'blind');
+    $review['issues_after'][0]['message']=$overlap;
+    $scene=['page'=>1,'items'=>[$crop+$source],'questions'=>[['image'=>['file'=>'crop.png']]],'source_box_review'=>$review];
+    foreach (['pass','rejectFirst','rejectSecond','missingSecond'] as $mode) {
+        $result=checkImport($item,$scene,[1=>$path]);
+        checkApproval(stemStudioVerifiedArithmetic($result)===($mode==='pass'),'Nested comparison '.$mode);
+    }
+    $mode='pass';
+    $scene['items'][0]['reason']='Unresolved ownership';
+    checkApproval(!stemStudioVerifiedArithmetic(checkImport($item,$scene,[1=>$path])),'Mixed review reasons');
+} finally {
+    unlink($path);
+}
+echo "$checks approval checks passed including independent crop review\n";
+$expanded=$next;
+$expanded['prompt'].="\n(Problem 2: ".$first['prompt'].')';
+$items=[$first,$expanded];
+stemStudioLinkExercises($items);
+checkApproval($items[1]===$expanded,'Repeated context');
+echo "$checks checks including expanded references passed\n";
+$grid=['diagram'=>['id'=>'plot'],'type'=>'essay'];
+$measurements=$grid+['prompt'=>"Mass | Force | Extension\n0 | | 0\n50 | | 19\n100 | | 42",'referenceKey'=>'PRIVATE'];
+$follow=$grid+['prompt'=>'Using your force-extension graph, find the gradient.'];
+$items=[$measurements,$measurements,$follow];
+stemStudioLinkMeasurements($items);
+checkApproval(substr_count($items[2]['prompt'],'50 | | 19')===1 && !str_contains($items[2]['prompt'],'PRIVATE'),'Shared table not copied safely');
+$items=[$measurements,['prompt'=>"Mass | Force | Extension\n0 | | 0\n100 | | 90"]+$grid,$follow];
+stemStudioLinkMeasurements($items);
+checkApproval(!empty($items[2]['sourceWarning']) && $items[2]['prompt']===$follow['prompt'],'Multiple tables');
+$items=[$measurements,['diagram'=>['id'=>'unrelated']]+$follow];
+stemStudioLinkMeasurements($items);
+checkApproval($items[1]['prompt']===$follow['prompt'],'Unrelated grid');
+$items=[$measurements,['prompt'=>$follow['prompt'].str_repeat('x',1880)]+$grid];
+stemStudioLinkMeasurements($items);
+checkApproval(!empty($items[1]['sourceWarning']),'Oversize context');
+echo "$checks approval checks including measurement tables passed\n";
+$lookup=['prompt'=>'Match your density to the closest value in the table.'];
+$metals=['prompt'=>"Block | Volume\nA | ___\nMetal | Typical density (g/cm³)\nAluminum | 2.70\nIron | 7.87\nEnd",'referenceKey'=>'PRIVATE'];
+$items=[$lookup,$metals,$metals];
+stemStudioLinkDensityTables($items);
+stemStudioLinkDensityTables($items);
+checkApproval($items[0]['prompt']===$lookup['prompt']."\n\nMetal | Typical density (g/cm³)\nAluminum | 2.70\nIron | 7.87",'Reference table only once');
+foreach ([[],[$metals,['prompt'=>str_replace('7.87','9.00',$metals['prompt'])]],[$metals+['sourceWarning'=>'bad']]] as $sources) {
+    $items=array_merge([$lookup],$sources);
+    stemStudioLinkDensityTables($items);
+    checkApproval(!empty($items[0]['sourceWarning']) && $items[0]['prompt']===$lookup['prompt'],'Missing or conflicting density data');
+}
+echo "$checks approval checks passed\n";
+$items=[$lookup,['prompt'=>$metals['prompt']."\nMetal | Density\nTin | 7.31\nLead | 11.34\nGold | ___"]];
+stemStudioLinkDensityTables($items);
+checkApproval(!str_contains($items[0]['prompt'],'Tin'),'Partial reference table');
+$items=[$lookup,['prompt'=>"Metal | Density\nTin | 7.31\nLead | 11.34\nGold | ___"]];
+stemStudioLinkDensityTables($items);
+checkApproval(!empty($items[0]['sourceWarning']),'Incomplete reference table');
+echo "$checks checks including incomplete reference tables passed\n";
