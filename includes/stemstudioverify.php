@@ -33,6 +33,7 @@ function stemStudioFractionProblem(string $s): ?array {
     $s=preg_replace('~\\\\left\(([^\\\\]+)\\\\right\)~','$1',$s);
     $s=preg_replace('~\((-?\(\d+\)/\(\d+\))\)~','$1',$s);
     if (!str_contains($s,'/') && !str_contains($s,'\\frac')) return null;
+    $s=preg_replace('~^\(([-+]?\d{1,5})\)(?= [+-] )~','$1',$s);
     if (!preg_match('~^(.+?)\s*([+×*÷-])\s*(.+)$~uD',$s,$m)) return null;
     $left=stemStudioRational($m[1]);
     $right=stemStudioRational($m[3]);
@@ -138,11 +139,65 @@ function stemStudioVerifiedReaction(string $s,string $key): bool {
     return $g===1 && $formula[0]===$formula[1] && !array_filter($elements);
 }
 
+// Verify interest by accumulating the balance in cents one period at a
+// time, independently of the closed-form key generator. Reject ambiguous
+// rounding near a half cent instead of using a tolerance on the final key.
+function stemStudioBalanceCheck(string $text, string $proposed): bool {
+    if (!preg_match('~^\$([1-9]\d{0,2}(?:,\d{3})*|0)\.(\d\d)$~D',$proposed,$out)) return false;
+    $currency='\$([1-9]\d{0,2}(?:,\d{3}){1,2}|[1-9]\d{0,8})(?:\.(\d\d))? at (\d{1,3})(?:\.(\d{1,4}))?%';
+    $simple=preg_match('~^Use simple interest to find the ending balance\. '.$currency.' for (.+) years?\.?$~D',$text,$m);
+    if (!$simple && !preg_match('~^Find the total value of the investment after the time given\. '.$currency.' compounded (annually|semiannually|quarterly|monthly) for ([1-9]\d?) years?\.?$~D',$text,$m)) return false;
+    $cents=(int)str_replace(',','',$m[1])*100+(int)$m[2];
+    $rate=(int)$m[3]*10000+(int)str_pad($m[4],4,'0');
+    $target=(int)str_replace(',','',$out[1])*100+(int)$out[2];
+    if ($simple) {
+        $years=stemStudioRational($m[5]);
+        if (!$years || $years[0]<=0 || $years[0]>100*$years[1]) return false;
+        $numerator=$cents*$rate*$years[0];
+        $denominator=1000000*$years[1];
+        $rounded=$numerator+intdiv($denominator,2);
+        return is_int($rounded) && $cents+intdiv($rounded,$denominator)===$target;
+    }
+    $perYear=match($m[5]) {'annually'=>1,'semiannually'=>2,'quarterly'=>4,'monthly'=>12};
+    for ($i=0;$i<$perYear*$m[6];$i++) {
+        $cents+=$cents*$rate/(1000000*$perYear);
+        if ($cents>1e12) return false;
+    }
+    return abs($cents-$target)<0.5-max(1e-7,abs($cents)*1e-12);
+}
+
+// Only the server can issue an independent model check. Bind it to the
+// entire item, including diagrams, parts and source warnings. Browser JSON
+// round trips may reorder properties or serialize integral floats as ints.
+function stemStudioAnswerSeal(array $item): ?string {
+    $secret=$GLOBALS['CFG']['GEN']['filesigsecret']??null;
+    if (is_array($secret)) $secret=$secret[0]??null;
+    if (!is_string($secret) || strlen($secret)<16) return null;
+    unset($item['answerSeal'],$item['verified'],$item['answerVerified'],$item['verification'],$item['approved']);
+    $sort=static function (&$value) use (&$sort) {
+        if (!is_array($value)) return;
+        if (!array_is_list($value)) ksort($value,SORT_STRING);
+        foreach ($value as &$child) $sort($child);
+    };
+    $sort($item);
+    $json=json_encode($item,0,64);
+    if ($json===false) return null;
+    return hash_hmac('sha256',"studio-answer-v1\0".$json,$secret);
+}
+
 function stemStudioVerification(array $item): ?string {
+    if (is_string($item['answerSeal']??null) && ($seal=stemStudioAnswerSeal($item))!==null &&
+        hash_equals($seal,$item['answerSeal'])) return match ($item['answerCheck']??'') {
+            'blind'=>'Independent AI solution and comparison',
+            'calculation'=>'Independent calculation and AI comparison',
+            'reconciled'=>'Independent AI solution with additional checks',
+            default=>null
+        };
     foreach (['diagram','figure','variants','sigfigs','sourceWarning','tolerance','domainmin','domainmax'] as $field)
         if (isset($item[$field]) && $item[$field]!=='' && $item[$field]!==false) return null;
     $s=stemStudioPlainProblem($item['prompt']??'');
     $type=$item['type']??'';
+    if ($type==='essay' && is_string($item['referenceKey']??null) && stemStudioBalanceCheck($s,$item['referenceKey'])) return 'Interest calculation in cents';
     if ($type==='chemeqn') return stemStudioVerifiedReaction($s,$item['equation']??'')?'Atom counts and species':null;
     if ($type==='numfunc' && ($item['variables']??'')==='x') {
         $given=stemStudioPolynomial($item['expression']??'');
@@ -173,6 +228,7 @@ function stemStudioVerification(array $item): ?string {
 
 function stemStudioUpdateVerification(array &$item): void {
     $method=stemStudioVerification($item);
-    $item['verified']=$method!==null;
-    $item['verification']=$method===null?'':'Verified · '.$method;
+    $item['answerVerified']=$method!==null;
+    $item['verified']=$method!==null && empty($item['sourceWarning']);
+    $item['verification']=$method===null?'':($item['verified']?'Verified · ':'Answer checked · Source review required · ').$method;
 }

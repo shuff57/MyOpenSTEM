@@ -125,3 +125,36 @@ python3 tests/stemstudio_fidelity.py "$BENCHMARK" "$SOLVED" "$LEDGER" --score
 ```
 
 Keep the solved drafts and ledger private. Scoring checks the source and candidate hashes and the fixed denominators. Only documented passes count. Both rates must exceed 98% before rounding. Run `python3 tests/test_stemstudio_fidelity.py` for mutation tests and `php tests/stemstudio_keys.php` for the offline model contract.
+
+### Independent answer verification
+
+The verifier first applies local arithmetic, algebra, chemistry and measurement rules. For example, it checks compound interest by accruing one period at a time independently of the closed-form key generator. For supported figures and statistics problems it computes facts from the drawing data or observations, then compares the proposed answer with those facts and the source.
+
+For remaining questions, the site’s configured hint model solves a student-facing copy without receiving the proposed answer. A separate comparison checks the two answers and, for figures, the original scan. Disputed cases can receive another blind solution using the source detail. More specific graph checks can resolve outstanding cases with calculated landmarks. The pilot used Claude Haiku 5.5 for the blind solution and Sonnet 5.5 for drafting and comparison. These are separate models from the same provider and can share mistakes. This check is neither a formal proof nor independent human validation.
+
+Model verification requires two distinct configured Claude models and a server signing secret. It permits up to 32 additional requests per import, stopping new requests after 420 seconds or a throttle signal. This adds latency and model usage. Unresolved answers stay available for teacher review. The server signs the complete question, excluding UI status flags, and validates the signature again when saving or compiling. Editing a key, prompt, part or diagram invalidates the check. Separate source warnings still require approval.
+
+The December 15 test reused the frozen 410 draft questions and proposed answers from the fidelity review. The first full verification run confirmed 400. A fresh run with the proportion check supplied the inputs to the final analytical graph stage. That stage checked every remaining eligible graph without changing any proposed key. The original source scans, ledger and answer hashes were held fixed. The final score gives credit only where the prior review passed the answer and the new independent check succeeded.
+
+| Measure | Result |
+| --- | ---: |
+| Local checks | 73 |
+| Computed facts with AI comparison | 18 |
+| Blind solutions with AI comparison | 303 |
+| Blind solutions requiring reconciliation | 11 |
+| Total positive checks | 405 |
+| Previously uncertain answers excluded | 3 |
+| Confirmed independent verification | 402/410 (98.049%) |
+| Cleared without any teacher review | 320/410 |
+
+Model agreement on cell cycle 4 and relative dating 5 and 6 did not resolve the original source uncertainty. All three stayed blocked by source review. The other five misses were cell cycle 3 and 15, graph theory 2 (no key), similar triangles 8 and polar graphs 3. A single additional miss would put this benchmark below the target. The result does not establish the same rate on future imports. The earlier upstream acceptance result remains unchanged.
+
+Use a disposable configured installation and private, absolute directories. The first and last commands make live model calls. The first command requires an empty output directory and regenerates checks on the saved answers. The Python scorer rechecks the original evidence, rejects changed questions and answers, and checks that unsupported cases were blocked. Authorization always depends on the server check.
+
+```sh
+php tests/stemstudio_corpus.php "$BENCHMARK/live/documents" --answers="$SOLVED" --verify-to="$CHECKED"
+python3 tests/stemstudio_verification.py "$BENCHMARK" "$SOLVED" "$LEDGER" "$CHECKED"
+php tests/stemstudio_independent.php
+python3 -m unittest discover -s tests -p 'test_stemstudio*.py'
+php tests/stemstudio_wrong_keys.php --live
+```

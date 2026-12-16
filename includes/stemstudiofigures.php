@@ -154,7 +154,7 @@ function stemStudioArithmeticValue(string $prompt): ?int {
 }
 
 function stemStudioVerifiedArithmetic(array $item): bool {
-    return stemStudioVerification($item)!==null;
+    return empty($item['sourceWarning']) && stemStudioVerification($item)!==null;
 }
 
 function stemStudioNumberRules(array $item, array $question): array {

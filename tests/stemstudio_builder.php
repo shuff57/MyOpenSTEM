@@ -201,8 +201,29 @@ $refs=['questions'=>[['type'=>'essay','prompt'=>$compound,'points'=>1],['type'=>
 stemStudioCompleteKeys($refs);
 $calculated=$refs['questions'][0];
 verifyStudio($refs['questions'][1]['referenceKey']==='supplied','Supplied reference preserved');
-verifyStudio($calculated['referenceKey']==='$110.25' && stemStudioVerification($calculated)===null,'Generated references still need approval');
+verifyStudio($calculated['referenceKey']==='$110.25' && stemStudioVerification($calculated)==='Interest calculation in cents','Verify using independent accumulation');
 $calculated['approved']=true;
 $student=stemStudioRender($DBH,stemStudioCompileQuestion($calculated,true),7,true,false)['html'];
 verifyStudio(!str_contains($student,'110.25'),'Teacher reference leaked to student');
 echo "$checks checks passed including reference keys\n";
+
+// Simulate a server-issued result through save, reload and teacher preview.
+$sealed=['prompt'=>'Explain why the result is even.','type'=>'essay','points'=>1,'title'=>'Short explanation',
+    'referenceKey'=>'Both factors are even.','answerCheck'=>'blind','worksheetImport'=>true];
+$sealed['answerSeal']=stemStudioAnswerSeal($sealed);
+verifyStudio($sealed['answerSeal']!==null,'Test installation must have a file signing secret');
+$roundtrip=stemStudioNormalizeDraft(json_decode(json_encode(['title'=>'Import','questions'=>[$sealed]]),true));
+$restored=$roundtrip['questions'][0];
+verifyStudio($restored['verified'] && !isset(stemStudioCheckDraft($DBH,$roundtrip,true)[0]['error']),'Saved check did not survive reload');
+foreach (['prompt','referenceKey','answerSeal'] as $field) {
+    $modified=$restored;
+    $modified[$field].=' changed';
+    verifyStudio(isset(stemStudioCheckDraft($DBH,['questions'=>[$modified]],true)[0]['error']),'Stale verification accepted after editing '.$field);
+}
+$sealed['sourceWarning']='Check the scan';
+$sealed['answerSeal']=stemStudioAnswerSeal($sealed);
+stemStudioUpdateVerification($sealed);
+verifyStudio($sealed['answerVerified'] && !$sealed['verified'] && isset(stemStudioCheckDraft($DBH,['questions'=>[$sealed]],true)[0]['error']),'Answer check cleared a source warning');
+$sealed['approved']=true;
+verifyStudio(!isset(stemStudioCheckDraft($DBH,['questions'=>[$sealed]],true)[0]['error']),'Source approval did not persist');
+echo "$checks checks passed including verification and source review\n";
