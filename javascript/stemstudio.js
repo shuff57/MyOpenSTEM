@@ -1,5 +1,6 @@
 'use strict';
 
+import {costLabels, importCounter} from './stemstudio-cost.js';
 import {draftSession} from './stemstudio-session.js';
 import {builder} from './stemstudio-builder.js?v=28';
 
@@ -1406,8 +1407,18 @@ import {builder} from './stemstudio-builder.js?v=28';
         invalidateDraft();
         renderDraft();
     }
+    const counter = importCounter(() => api('importCost'), (usage, reused) => {
+        byId('import-cost').hidden = byId('cost-inline').hidden = !usage;
+        if (!usage) return;
+        const {total, detail} = costLabels(usage, reused);
+        byId('cost-total').textContent = total;
+        byId('cost-latest').textContent = detail;
+        byId('cost-inline').textContent = ['Your tracked imports for this assignment · ' + total + ' USD', detail,
+            'Based on reported API usage at standard rates.'].filter(Boolean).join(' — ');
+    });
     byId('last-import').onclick=()=>run('Looking up the latest import…',async()=>{
-        const {conversion}=await api('lastImport');
+        const {conversion,usage}=await api('lastImport');
+        counter.update(usage);
         const status=byId('import-status');
         status.replaceChildren();
         if (!conversion) return 'No worksheets have been imported for this assessment.';
@@ -1481,15 +1492,19 @@ import {builder} from './stemstudio-builder.js?v=28';
             const file = form.get('file');
             if (!(file instanceof File) || !file.size || file.size > 20971520) throw new Error('Choose a file up to 20 MB.');
             byId('import-status').replaceChildren();
-            let draft,previewPdf;
-            try { ({draft,previewPdf}=await api('convertWorksheet',form)); }
+            let draft,previewPdf,usage,reused;
+            counter.begin();
+            try { ({draft,previewPdf,usage,reused}=await api('convertWorksheet',form)); }
             catch (error) {
+                const latest = await api('importCost').catch(() => ({}));
+                counter.update(latest.usage);
                 throw new Error(error.message+' Use Check latest import before retrying a timed-out request.');
             }
+            counter.update(usage, reused);
             mergeImport(draft);
             showSource(file,previewPdf);
             byId('your-draft').scrollIntoView({block:'start'});
-            return draft.questions.length+' questions imported. Compare the source and review flagged answers.';
+            return (reused ? 'Reused the latest verified import at no additional cost. ' : '')+draft.questions.length+' questions imported. Compare the source and review flagged answers.';
         });
     };
     byId('versions').onclick=()=>{
@@ -1698,7 +1713,8 @@ import {builder} from './stemstudio-builder.js?v=28';
         return applied + ' scores applied.' + (skipped.length ? ' ' + skipped.join(' ') : '');
     }, 'grade-message');
     run('Loading assessment studio…', async () => {
-        const {draft, worksheet, settings, courseBooks, coursePdfs} = await api('load');
+        const {draft, worksheet, settings, courseBooks, coursePdfs, usage} = await api('load');
+        counter.update(usage);
         state.courseBooks = courseBooks;
         state.coursePdfs = coursePdfs;
         showCourseBooks();

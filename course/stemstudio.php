@@ -24,13 +24,13 @@ $pdfUploadReady = stemStudioPdfAvailable() && ini_get('file_uploads');
 $worksheetSourceReady = $draftReady && is_executable(STEM_STUDIO_ENGINE);
 $rubricDraftLabel = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude'
     ? _('Draft rubrics with Claude') : _('Draft rubrics with AI');
-$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=17">';
+$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=18">';
 if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/katex/katex.min.css">';
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=28"></script>';
+$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=29"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -40,7 +40,14 @@ require_once '../header.php';
     data-rubric-draft-label="<?= Sanitize::encodeStringForDisplay($rubricDraftLabel) ?>" data-draft-ready="<?= $draftReady ? '1' : '0' ?>"
     data-pdf-max-range="<?= STEM_STUDIO_PDF_MAX_RANGE ?>" data-pdf-max-bytes="<?= STEM_STUDIO_PDF_MAX_BYTES ?>"
     data-worksheet-part-label="<?= Sanitize::encodeStringForDisplay(_('Part %d')) ?>">
-    <h1><?= Sanitize::encodeStringForDisplay($name) ?></h1>
+    <div class="studio-cost-heading">
+        <h1><?= Sanitize::encodeStringForDisplay($name) ?></h1>
+        <div id="studio-import-cost" role="status" aria-atomic="true" hidden>
+            <span>Your imports for this assignment</span>
+            <strong id="studio-cost-total"></strong> USD
+            <small id="studio-cost-latest"></small>
+        </div>
+    </div>
     <nav aria-label="Assessment studio">
         <button type="button" data-tab="draft" aria-controls="studio-draft">Build assignment</button>
         <button type="button" data-tab="worksheet" aria-controls="studio-worksheet">Worksheet</button>
@@ -214,6 +221,10 @@ require_once '../header.php';
                         </div>
                         <p>Enter only the first page to import one page.</p>
                     </details>
+                    <label class="studio-inline"><input type="checkbox" name="reuse" value="1" checked>
+                        Reuse my latest verified import when the file, pages and models match</label>
+                    <p>Reuse adds no API cost. Otherwise a new import runs. Clear the checkbox to always run a new import.</p>
+                    <div id="studio-cost-inline" hidden></div>
                     <button type="submit" <?= $worksheetSourceReady ? '' : 'disabled' ?>>Draft questions from worksheet</button>
                     <button type="button" id="studio-last-import">Check latest import</button>
                     <div id="studio-import-status" role="status"></div>

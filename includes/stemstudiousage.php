@@ -7,11 +7,19 @@ final class StemStudioUsage {
     public readonly string $path;
     private int $sequence = 0;
 
-    public function __construct(string $dir, string $provider) {
+    public static function filename(): string {
+        return gmdate('Ymd-His').'-'.bin2hex(random_bytes(12)).'.jsonl';
+    }
+
+    public function __construct(string $dir, string $provider, ?string $filename = null) {
+        $filename ??= self::filename();
+        if (basename($filename)!==$filename || !str_ends_with($filename,'.jsonl')) {
+            throw new InvalidArgumentException('Invalid usage filename');
+        }
         if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
             throw new RuntimeException(_('Cannot open worksheet usage storage.'));
         }
-        $this->path = $dir.'/'.gmdate('Ymd-His').'-'.bin2hex(random_bytes(12)).'.jsonl';
+        $this->path = $dir.'/'.$filename;
         $this->write(['version'=>1, 'started'=>time(), 'provider'=>$provider]);
     }
 
