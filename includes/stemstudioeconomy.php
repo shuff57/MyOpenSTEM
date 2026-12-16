@@ -94,7 +94,7 @@ function stemStudioRedrawCache(int $teacher, string $root, string $secret, strin
     if ($teacher<=0 || strlen($secret)<16 || !$root || !is_file($engine)) return null;
     $version = @hash_file('sha256',$engine);
     if (!$version) return null;
-    $dir = $root.'/'.hash_hmac('sha256',"redraw-v1:$teacher:$version",$secret);
+    $dir = $root.'/'.hash_hmac('sha256',"redraw-clip-v2:$teacher:$version",$secret);
     if (!is_dir($dir) && !@mkdir($dir,0700,true) && !is_dir($dir)) return null;
     if (!is_writable($dir)) return null;
     foreach (glob("$dir/*.json") ?: [] as $file) {

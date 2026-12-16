@@ -8,6 +8,8 @@ if (!stemStudioCanManageModels($userid ?? 0, $myrights ?? 0)) {
     echoSimplePage(_('Site AI model settings require administrator access.'), _('AI models'));
     exit;
 }
+require_once '../includes/stemstudiofigurereview.php';
+$usageRoot = $CFG['GEN']['stem_import_usage_dir'] ?? '';
 $pagetitle = _('AI models');
 $tasks = stemStudioModelTasks();
 $providers = ['claude' => _('Claude'), 'ollama' => _('Ollama')];
@@ -22,6 +24,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
     try {
+        if (isset($_POST['figureReview'])) {
+            $id = $_POST['figureReview'];
+            $issue = filter_var($_POST['issue']??null, FILTER_VALIDATE_INT, ['options'=>['min_range'=>0]]);
+            $decision = $_POST['decision']??null;
+            if (!$usageRoot || !is_string($id) || $issue===false || !is_string($decision) ||
+                !stemStudioClassifyFigure($usageRoot,$id,$issue,$decision)) {
+                throw new InvalidArgumentException(_('Could not update this figure. Reload the review list and try again.'));
+            }
+            $month = substr($id,0,4).'-'.substr($id,4,2);
+            $offset = max(0,(int)($_POST['offset']??0));
+            header("Location: $imasroot/admin/stemmodels.php?month=$month&offset=$offset&reviewed=1#figure-reviews",true,303);
+            exit;
+        }
         $revision = filter_var($_POST['revision'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
         if ($revision === false) {
             throw new InvalidArgumentException(_('Reload the AI model settings and try again.'));
@@ -160,7 +175,7 @@ require_once '../header.php';
                 <?php foreach (array_slice(array_reverse($files),0,10) as $path) {
                     $record = stemStudioImportCost($path);
                 ?>
-                    <tr><td><?= gmdate('Y-m-d H:i:s',$record['started']) ?></td>
+                    <tr><td><?= gmdate('Y-m-d H:i:s',$record['started']) ?> · <?= htmlspecialchars(substr(basename($path,'.jsonl'),-6)) ?></td>
                         <td><?= $record['pages'] ?></td><td><?= $record['questions'] ?></td>
                         <td><?= $record['attempts'] ?></td><td><?= $usd($record['nano']) ?></td>
                         <td><?= $record['issues'] ? _('Incomplete usage') : ($record['success'] ? _('Complete') : _('Failed')) ?></td></tr>
@@ -169,6 +184,59 @@ require_once '../header.php';
             </table>
         <?php } ?>
         <p><?= _('Uses provider token counts. Excludes hosting, taxes, credits and negotiated discounts.') ?></p>
+    </section>
+    <?php
+    $reasons = stemStudioFigureReasons();
+    $decisions = stemStudioFigureDecisions();
+    $offset = max(0,(int)($_GET['offset']??0));
+    $reviews = [];
+    $total = $open = $gaps = 0;
+    $logs = glob($usageRoot.'/figure-reviews/'.str_replace('-','',$period).'*.json') ?: [];
+    foreach (array_reverse($logs) as $log) {
+        $id = basename($log,'.json');
+        if (!stemStudioFigureReviewId($id)) continue;
+        foreach (stemStudioReadFigureIssues($log) as $index=>$row) {
+            $decision = $row['decision']??'open';
+            if (!isset($reasons[$row['reason']??''],$decisions[$decision])) continue;
+            if ($decision==='open') $open++;
+            if ($decision==='gap') $gaps++;
+            if ($total >= $offset && count($reviews)<25) $reviews[] = [$id,$index,$row,$decision];
+            $total++;
+        }
+    }
+    ?>
+    <section class="studio-panel" id="figure-reviews">
+        <h2><?= _('Worksheet figure reviews') ?> · <?= $period ?></h2>
+        <?php if (isset($_GET['reviewed'])) { ?><p role="status"><?= _('Review saved.') ?></p><?php } ?>
+        <p><?= sprintf(_('%d flagged figures · %d awaiting review · %d confirmed catalog gaps'),$total,$open,$gaps) ?></p>
+        <p><?= _('Check the original worksheet and other available generators before confirming a catalog gap. Item numbers follow source order on the page. Reviews do not change assignments.') ?></p>
+        <?php foreach ($reviews as [$id,$index,$row,$decision]) { ?>
+            <details>
+                <summary><?= htmlspecialchars(substr($id,0,15).' · '.substr($id,-6)) ?>
+                    · <?= sprintf(_('Page %d, item %d'),$row['page'],$row['item']) ?>
+                    <?= empty($row['part'])?'':sprintf(_('part %d'),$row['part']) ?>
+                    <?= empty($row['choice'])?'':sprintf(_('choice %d'),$row['choice']) ?>
+                    · <?= $reasons[$row['reason']] ?> · <?= $decisions[$decision] ?></summary>
+                <p><?= htmlspecialchars($row['generator']??'') ?>
+                    <?= ['none'=>_('No image'),'crop'=>_('Original crop'),'editable'=>_('Editable drawing')][$row['result']]??'' ?></p>
+                <form method="post">
+                    <input type="hidden" name="figureReview" value="<?= $id ?>">
+                    <input type="hidden" name="issue" value="<?= (int)$index ?>">
+                    <input type="hidden" name="offset" value="<?= $offset ?>">
+                    <input type="hidden" name="token" value="<?= $token ?>">
+                    <label><?= _('Review outcome') ?>
+                        <select name="decision">
+                            <?php foreach ($decisions as $value=>$label) { ?>
+                                <option value="<?= $value ?>" <?= $value===$decision?'selected':'' ?>><?= $label ?></option>
+                            <?php } ?>
+                        </select>
+                    </label>
+                    <button type="submit"><?= _('Save review') ?></button>
+                </form>
+            </details>
+        <?php } ?>
+        <?php if ($offset>0) { ?><a href="?month=<?= $period ?>&amp;offset=<?= max(0,$offset-25) ?>#figure-reviews"><?= _('Newer figures') ?></a><?php } ?>
+        <?php if ($offset+25<$total) { ?><a href="?month=<?= $period ?>&amp;offset=<?= $offset+25 ?>#figure-reviews"><?= _('Older figures') ?></a><?php } ?>
     </section>
     <?php } ?>
 </div>
