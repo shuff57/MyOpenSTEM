@@ -1,0 +1,223 @@
+--- a/src/figures/math.rs
++++ b/src/figures/math.rs
+@@ -2962,4 +2962,8 @@
+             .hint("One per semicolon, for example y = 2x + 1; 2x + 3y = 6; x = 4; y > x - 2; -2 < x <= 3; y = x + 2, x < 1 (a piece with a domain); x^2 + y^2 = 25 (circle or any conic, x^2 + y^2 < 25 shades it, x^2 + y^2 = 25, y > 0 keeps the top half)."),
+         ParamDef::bool("eq_labels", "Write each equation on its line", false),
++        ParamDef::long("polygons", "Closed shapes, one per line (A: 1,2 4,2 4,6)", "")
++            .hint("Optional label and colon, then at least three x,y pairs in boundary order. These are givens, not generated images."),
++        ParamDef::bool("shape_shade", "Shade shapes with the grid visible", false),
++        ParamDef::bool("shape_fill", "White fill behind closed shapes", true),
+         ParamDef::long("points", "Points", "")
+             .hint("For example A(1, 2), B(-3, 4) or (2,3) A; (-1,4) B."),
+@@ -3174,4 +3178,36 @@
+ }
+
++// The same vertices drive the printed figure, preview and saved question.
++fn grid_shapes(p: &Params) -> Result<Vec<(&str, Vec<Pt>)>, String> {
++    let mut shapes = Vec::new();
++    let raw = p.s("polygons");
++    if raw.trim().is_empty() { return Ok(shapes); }
++    let g = grid_layout(p);
++    for (i, row) in raw.lines().enumerate() {
++        if row.trim().is_empty() { continue; }
++        let invalid = || format!("Check polygon row {}. Use a label and colon followed by 3–64 visible x,y pairs.", i+1);
++        let (label, coords) = row.split_once(':').unwrap_or(("", row));
++        if shapes.len() >= 32 || label.chars().count() > 24 { return Err(invalid()); }
++        let mut polygon = Vec::new();
++        for point in coords.split_whitespace() {
++            let (x,y) = point.split_once(',').ok_or_else(invalid)?;
++            let (x,y) = (x.parse::<f64>().map_err(|_| invalid())?, y.parse::<f64>().map_err(|_| invalid())?);
++            if polygon.len() >= 64 || !(g.x0..=g.x1).contains(&x) || !(g.y0..=g.y1).contains(&y) {
++                return Err(invalid());
++            }
++            polygon.push((x,y));
++        }
++        let area: f64 = polygon.iter().zip(polygon.iter().cycle().skip(1))
++            .map(|(&(x,y), &(u,v))| x*v-y*u).sum();
++        if polygon.len() < 3 || area.abs() < 1e-12 { return Err(invalid()); }
++        shapes.push((label.trim(), polygon));
++    }
++    Ok(shapes)
++}
++
++pub fn validate_grid_shapes(p: &Params) -> Result<(), String> {
++    grid_shapes(p).map(|_| ())
++}
++
+ fn coordinate_grid_render(p: &Params) -> String {
+     // (the limit questions, when one is asked, are added over the grid's own drawing; off, the drawing is returned as built)
+@@ -3184,12 +3220,17 @@
+ pub(crate) fn grid_render_with_diagnostics(p: &Params) -> (String, serde_json::Value) {
+     let mut capture = grid_diagnostics::Collector::default();
++    let mut warnings = Vec::new();
+     let svg = coordinate_grid_build_in_with(
+         p,
+-        &mut vec![],
++        &mut warnings,
+         (480.0, 480.0),
+         &GridHooks::default(),
+         Some(&mut capture),
+     );
+-    (svg, capture.finish())
++    let mut report = capture.finish();
++    if warnings.iter().any(|w| w.contains("Cannot read:") || w.contains("too long to draw") || w.contains("more were ignored")) {
++        report["omitted_equation"] = serde_json::json!(true);
++    }
++    (svg, report)
+ }
+
+@@ -4272,4 +4313,22 @@
+     let pcol = colp(p, "pt_color", INK);
+     let mut pt_count = 0usize;
++    if let Ok(shapes) = grid_shapes(p) {
++        for (label, vertices) in shapes {
++            let points: Vec<Pt> = vertices.iter().map(|&(x,y)| (sx(x),sy(y))).collect();
++            if p.b("shape_shade") {
++                d.raw(r#"<g fill-opacity="0.22">"#);
++                d.poly(&points, INK, INK, 2.1);
++                d.raw("</g>");
++            } else {
++                d.poly(&points, if p.b("shape_fill") { "#ffffff" } else { "none" }, INK, 2.1);
++            }
++            if !label.is_empty() {
++                let n = points.len() as f64;
++                let x = points.iter().map(|v| v.0).sum::<f64>() / n;
++                let y = points.iter().map(|v| v.1).sum::<f64>() / n;
++                d.text(x, y + 5.0, 15.0, "middle", label);
++            }
++        }
++    }
+     let points_start=d.len();
+     for seg in points.split(';') {
+@@ -4313,4 +4372,7 @@
+                     let ly = [py - 11.0, py + 24.0, py - 28.0].into_iter().find(|ly| !hits(*ly)).unwrap_or(py - 11.0);
+                     d.raw(&math_text_halo(px + 7.0, ly, 15.0, &lab));
++                } else if p.s("pt_label") == "Letter and coordinates" && px + 10.0 + 8.5 * lab.chars().count() as f64 > ml + pw {
++                    let ly = if py < mt + 26.0 { py + 24.0 } else { py - 11.0 };
++                    math_text(&mut d, px - 9.0, ly, 15.0, "end", &lab, false);
+                 } else { math_text(&mut d, px + 7.0, py - 11.0, 15.0, "start", &lab, false); }
+             }
+--- a/src/figure_agent.rs
++++ b/src/figure_agent.rs
+@@ -462,8 +462,12 @@
+     let (p, notes) = build_params_context(d, over, has_reference);
+     if id == "geometry-diagram" { figures::geometry_diagram::validate(&p)?; }
++    if id == "coordinate-grid" { figures::math::validate_grid_shapes(&p)?; }
+     if id == "polar-grid" { figures::polar::validate(&p)?; }
+     if id == "direction-field" { figures::direction_field::validate(&p)?; }
+     let geometry=if id=="geometry-diagram"{Some(figures::geometry_diagram::semantic_report(&p)?)}else{None};
+     let (svg,drawing) = draw(d,&p);
++    if has_reference && id == "coordinate-grid" && drawing.as_ref().is_some_and(|r| r["omitted_equation"] == true) {
++        return Err("The grid skipped a curve. Use semicolon-separated equations with comma domains, or polygons for closed shapes.".into());
++    }
+     if has_reference && id == "scatterplot" && drawing.as_ref().is_some_and(|report|
+         report["counts"]["skipped_manual_out_of_range"].as_u64().unwrap_or(0) > 0) {
+@@ -819,5 +823,5 @@
+     );
+     if has_reference {
+-        p.push_str("\nFor spring Before and after, copy measured lengths with units to unloaded_length and loaded_length, the unloaded caption to no_load_label and the weight to object_label. Match extension percentage, omit extraneous labels with none. For Manual scatterplot use numeric xmin/xmax/xstep and ymin/ymax/ystep. Use clock_hours for time labels and connect_points only for a visible connected series. Count minor grid spaces between printed ticks separately on each axis. Use grid steps for the finest spacing and explicit x_ticks/y_ticks for sparse labels. Check all point locations including overlaps. For coordinate-grid supply points as (x,y); (x,y), use the source colour and radius, and preserve the equation to be graphed in the question text only.\n");
++        p.push_str("\nCount intervals between consecutive major ticks independently on each axis. Four interior lines mean FIVE subdivisions. Use x_minor and y_minor on coordinate-grid, minor_gridlines=5 per block for a scatterplot with fifths. For a truncated positive scatterplot with a zigzag, enable break_x or break_y as printed. Preserve the first and last graduations even at the crop edges. Keep all panels needed for one task together. For closed shapes on coordinate-grid set polygons to one row per shape (A: 1,2 4,2 4,6), equations empty. Confirm every label, arc direction and marking in the rendered preview. Keep dimension arrows clear of edge labels. If an instrument template changes the graduation interval, beam count, range, units, or blank state, use geometry-diagram scales with exact intervals, rider positions and levels. For labeled molecules use filled ellipses with element labels, preserving the printed arrangement. Reproduce selection boxes and diagram keys. For spring Before and after, copy measured lengths with units to unloaded_length and loaded_length, the unloaded caption to no_load_label and the weight to object_label. Match extension percentage, omit extraneous labels with none. For Manual scatterplot use numeric xmin/xmax/xstep and ymin/ymax/ystep. Use clock_hours for time labels and connect_points only for a visible connected series. Count minor grid spaces between printed ticks separately on each axis. Use grid steps for the finest spacing and explicit x_ticks/y_ticks for sparse labels. Check all point locations including overlaps. For coordinate-grid supply points as (x,y); (x,y), use the source colour and radius, and preserve the equation to be graphed in the question text only.\n");
+         p.push_str(
+             "\nThe first message has a reference image. Reproduce it: choose the generator that matches, \
+@@ -3111,2 +3115,24 @@
+     }
+ }
++
++#[cfg(test)]
++mod studio_shapes {
++    use super::*;
++
++    #[test]
++    fn grid_source_preserves_closed_givens_and_rejects_invalid_rows() {
++        let mut input = json!({"xmin":-5,"xmax":5,"ymin":-5,"ymax":5,"equations":"",
++            "polygons":"A: -4,1 -2,1 -4,4\nB: 1,-2 3,-2 3,-4 1,-4","show_answers":false});
++        let fig = render_context("coordinate-grid",&input,true).unwrap();
++        for name in [">A<",">B<"] { assert!(fig.svg.contains(name)); }
++        let saved = render_context("coordinate-grid",&json!(fig.spec.params),true).unwrap();
++        assert_eq!(fig.png, saved.png);
++        for bad in ["A: 0,0 1,1", "B: 0,0 4,4 8,0", "0,0 1,1 2,2", "0,0 1,1 NaN,2"] {
++            input["polygons"] = json!(bad);
++            assert!(render_context("coordinate-grid",&input,true).is_err());
++        }
++        input["polygons"] = json!("");
++        input["equations"] = json!("y = 2 {-4 <= x <= -2}\nx = -4 {1 <= y <= 2}");
++        assert!(render_context("coordinate-grid",&input,true).is_err());
++    }
++}
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -86,4 +86,7 @@
+         let over: serde_json::Value = vershion::env_var("VERSHION_FIG_PARAMS").ok().and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default();
+         let p = figures::params_from_json(&def, &over);
++        if id == "coordinate-grid" && figures::math::validate_grid_shapes(&p).is_err() {
++            std::process::exit(2);
++        }
+         let png = figures::to_png(&(def.render)(&p), 1.5).expect("render");
+         std::fs::write(vershion::env_var("VERSHION_OUT").expect("VERSHION_OUT"), png).expect("write");
+--- a/src/figures/stats/scatter.rs
++++ b/src/figures/stats/scatter.rs
+@@ -140,4 +140,6 @@
+             .hint("Extends only the upper axis stroke into extra canvas space; does not add gridlines, numbers, points or a top border."),
+         ParamDef::float("axis_width", "Axis thickness", 0.0, 4.0, 0.1, 2.0),
++        ParamDef::bool("break_x", "Mark a skipped range before the first x interval", false),
++        ParamDef::bool("break_y", "Mark a skipped range before the first y interval", false),
+         ParamDef::bool("axis_arrows", "Arrowheads on the axis ends", false)
+             .hint("Filled arrowheads at the right end of the x-axis and the top of the y-axis, as printed on many test graphs. Pair with the axis extensions when the source arrow runs past the grid or box."),
+@@ -874,5 +876,7 @@
+         _ => (1.0, None),
+     };
+-    let custom=p.b("clock_hours")||manual||edited_x_step||edited_y_step||rotate_x_numbers||y_tick_size!=fs||grid_shade.is_some()||subdivisions>1||explicit_grid||xext>0.0||yext>0.0||p.i("x_major_every")>1||p.i("y_major_every")>1||p.s("grid_directions")=="Both"||p.s("grid_color")!="#dfe3ea"||p.s("axis_style")!="Left and bottom"||p.f("axis_width")!=2.0||!p.b("tick_marks")||!p.b("zero_labels")||!p.s("x_ticks").trim().is_empty()||!p.s("y_ticks").trim().is_empty()||arrows||!x_end.is_empty()||!y_end.is_empty()||y_above;
++    let break_x = ends && p.b("break_x") && ax0 > 0.0;
++    let break_y = ends && p.b("break_y") && ay0 > 0.0;
++    let custom=break_x||break_y||p.b("clock_hours")||manual||edited_x_step||edited_y_step||rotate_x_numbers||y_tick_size!=fs||grid_shade.is_some()||subdivisions>1||explicit_grid||xext>0.0||yext>0.0||p.i("x_major_every")>1||p.i("y_major_every")>1||p.s("grid_directions")=="Both"||p.s("grid_color")!="#dfe3ea"||p.s("axis_style")!="Left and bottom"||p.f("axis_width")!=2.0||!p.b("tick_marks")||!p.b("zero_labels")||!p.s("x_ticks").trim().is_empty()||!p.s("y_ticks").trim().is_empty()||arrows||!x_end.is_empty()||!y_end.is_empty()||y_above;
+     if !custom {
+         let from = d.len();
+@@ -961,5 +965,19 @@
+             if arrows { c.arrows(); }
+         }
++        // Break marks replace only the beginning of each axis, leaving data coordinates intact.
++        for (horizontal, enabled, span) in [(true,break_x,px(ax0+xs)-px(ax0)),(false,break_y,py(ay0)-py(ay0+ys))] {
++            if !enabled { continue; }
++            let at = |offset: f64, across: f64| {
++                let along = span.min(32.0) * offset;
++                if horizontal { (frame.left()+along,frame.bottom()+across) }
++                else { (frame.left()+across,frame.bottom()-along) }
++            };
++            let (x,y) = at(0.2,0.0);
++            let (u,v) = at(0.8,0.0);
++            d.line(x,y,u,v,"#ffffff",p.f("axis_width")+1.0);
++            d.polyline(&[at(0.15,0.0),at(0.35,-3.5),at(0.65,3.5),at(0.85,0.0)],INK,p.f("axis_width"));
++        }
+         for (v, label) in &xticks {
++            if break_x && (*v-ax0).abs()<1e-9 { continue; }
+             let x = px(*v);
+             if p.b("tick_marks") {
+@@ -975,4 +993,5 @@
+         }
+         for (v, label) in &yticks {
++            if break_y && (*v-ay0).abs()<1e-9 { continue; }
+             let y = py(*v);
+             if p.b("tick_marks") {
+@@ -1177,4 +1196,22 @@
+     }
+
++    #[test]
++    fn studio_break_marks_require_a_truncated_axis() {
++        let mut p=defaults();
++        p.set_s("axes_mode","Manual");
++        p.set_f("xmin",0.0); p.set_f("xmax",200.0); p.set_f("xstep",10.0);
++        p.set_f("ymin",0.0); p.set_f("ymax",190.0); p.set_f("ystep",10.0);
++        let plain=render(&p);
++        p.set_b("break_x",true); p.set_b("break_y",true);
++        assert_eq!(render(&p),plain);
++        p.set_f("xmin",100.0); p.set_f("ymin",90.0);
++        let both=render(&p);
++        p.set_b("break_y",false);
++        let one=render(&p);
++        assert_ne!(both,one);
++        p.set_b("break_x",false);
++        assert_ne!(one,render(&p));
++    }
++
+     #[test]
+     fn axis_arrows_and_end_letters_are_drawn_only_when_asked() {

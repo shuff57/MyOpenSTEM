@@ -1,4 +1,4 @@
-import {figureControlVisible,prepareFigureControls} from './stemstudio-figure-controls.js';
+import {figureControlVisible,prepareFigureControls} from './stemstudio-figure-controls.js?v=2';
 import {templates} from './stemstudio-templates.js';
 
 export function builder({root, byId, node, field, button, state, run, api, message, invalidateDraft, renderDraft}) {
@@ -7,7 +7,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
     const outline = byId('outline');
     let catalog, loading, target;
     function load() {
-        loading ??= fetch(root.dataset.root + '/img/studio/catalog.json?v=2').then(async response => {
+        loading ??= fetch(root.dataset.root + '/img/studio/catalog.json?v=3').then(async response => {
             if (!response.ok) throw new Error('Could not open the catalog.');
             catalog = await response.json();
             for (const [id, name, subject] of [['wave','Wave graph','Physics'],['punnett','Blank Punnett square','Biology'],['heating','Heating curve','Chemistry']]) {
@@ -275,10 +275,12 @@ export function builder({root, byId, node, field, button, state, run, api, messa
                     kind==='bool'?{type:'checkbox'}:kind==='color'?{type:'color'}:kind==='multiline'?{rows:5}:{};
                 const input=field(controls,label,values[key]??initial,v=>{
                     values[key]=numeric?Number(v):v;
-                    if (key==='axes_mode' || key==='picture') {
-                        prepareFigureControls(source,values);
-                        for (const [name,control] of inputs) {
-                            if (/^[xy](min|max|step)$/.test(name) && Object.hasOwn(values,name)) control.value=values[name];
+                    if (['axes_mode','picture','shape_shade','axis_style','xmin','ymin','x_from','y_from'].includes(key)) {
+                        if (key==='axes_mode') {
+                            prepareFigureControls(source,values);
+                            for (const [name,control] of inputs) {
+                                if (/^[xy](min|max|step)$/.test(name) && Object.hasOwn(values,name)) control.value=values[name];
+                            }
                         }
                         updateVisibility();
                     }
