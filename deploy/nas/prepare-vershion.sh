@@ -19,6 +19,16 @@ cp "$src/LICENSE" "$out/"
 cat > "$out/vershion" <<'EOF'
 #!/bin/sh
 dir=$(dirname "$0")
+# Use the same per-page deadline for the harness and teacher document uploads.
+if [ -n "${VERSHION_IMPORT_DOCUMENT:-}" ]; then
+    pages=$(awk 'NF { n++ } END { print n+0 }' "$VERSHION_IMPORT_DOCUMENT")
+    [ "$pages" -gt 0 ] || exit 2
+    budget=$((840 / pages))
+    if [ "$budget" -gt 330 ]; then budget=330; fi
+    export VERSHION_DOCUMENT_PAGE_SECONDS=$budget
+    # Unwrap Markdown around JSON before the normal schema and image checks.
+    export CHEAPIMPORT_TOLERANT_JSON=1
+fi
 exec "$dir/ld-linux-x86-64.so.2" --library-path "$dir" "$dir/engine"
 EOF
 chmod 755 "$out/vershion"

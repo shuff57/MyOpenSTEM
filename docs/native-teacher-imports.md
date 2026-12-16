@@ -60,8 +60,22 @@ Use **Import specific pages** to bring in part of a long PDF or Word document. E
 
 ### Worksheet benchmark
 
-The December 2026 run used the pinned verSHion document harness with the pilot's Claude Sonnet 5.5 drafting model, all 45 Math Round 61 pages and eight additional classroom pages from the science corpus. The sealed holdout was excluded. The first pass took 1,005 seconds across four workers. It finished 52 of 53 pages, finding 388 of 410 numbered exercises and recreating 112 of 120 required figures. The upstream 98% acceptance test failed. Its exact content checker had references it could score on only 14 pages. It passed 86 of the 123 items checked. Manual comparison remains necessary for other formats, especially diagrams and tables.
+The December 2026 run used the pinned verSHion document harness with the pilot's Claude Sonnet 5.5 drafting model, all 45 Math Round 61 pages and eight additional classroom pages from the science corpus. The sealed holdout was excluded. The first pass took 1,005 seconds across four workers. It finished 52 of 53 pages, finding 388 of 410 numbered exercises and recreating 112 of 120 required figures. The upstream 98% acceptance test failed. Fourteen pages included references. The exact math comparator supports only the seven with structured math expressions. It passed 86 of the 123 items checked. Manual comparison remains necessary for other formats, especially diagrams and tables.
 
 Separate retries in the updated app imported all eight exercises with editable figures from the affected geometry page and the 20 numbered exercises plus five lettered blanks on the biology page. The biology diagram remained a source crop. Retries are separate from the first-pass results. The benchmark asks for transcription without generated answers. The app requests answers separately when needed. A fresh native upload of a 14-question fraction page took 6.9 seconds and verified all 14 keys. This sample does not establish a general conversion time or accuracy guarantee.
+
+Two subsequent live runs used the same 31 documents, 53 pages, model and four workers. Each started with an empty output directory. First pass means one document import including verSHion’s built-in review steps. No separate page retries count toward these scores.
+
+| Run | Numbered questions saved | Required editable figures | Elapsed |
+| --- | --- | --- | --- |
+| Baseline | 388/410 | 112/120 | 1,005 s |
+| Page deadlines and coordinate correction | 410/410 | 116/120 | 937 s |
+| Also accept Markdown-wrapped review JSON | 410/410 | 120/120 | 924 s |
+
+All 410 questions in each new run rendered in a disposable MyOpenSTEM installation. The final run had no extra or duplicate question numbers. The upstream structural test passed 47 of 53 pages. Six pages included images outside the expected figure list, including a retained source crop of the biology diagram. Review these alongside the originals.
+
+The full upstream acceptance test still failed. Of 143 referenced items on the final run, 86 had structured math references and all 86 matched the expression and directions. The remaining 57 used other reference formats that the comparator scores as failures. The other 267 exercises lacked item references. Neither numbered recovery nor figure recreation certifies complete transcription, visual fidelity or answer keys.
+
+Run `python3 tests/stemstudio_first_pass.py BENCHMARK_DIRECTORY` to check the fixed source hashes, saved questions, trace indices and uncached report. Its exit status tests only the strict above-98% numbered recovery target (at least 402 of 410). It reports upstream acceptance separately.
 
 For a new run use verSHion’s `tools/worksheet_banks.py` in document mode with the manifest and source references for the same pages. Use `python3 tests/stemstudio_compare.py CASES_JSON LIVE_DOCUMENTS REVIEWED_DOCUMENTS OUT_CSV` to flag prompt, label, figure and response differences for inspection. Use `php tests/stemstudio_corpus.php LIVE_DOCUMENTS` on a disposable installation to check native rendering and the approval barrier. The optional `--solve` flag calls the configured model and caches teacher-only draft keys in the input directories. Keep those directories private and outside the web root.

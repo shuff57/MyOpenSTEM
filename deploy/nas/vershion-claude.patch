@@ -38,3 +38,50 @@
          CallDeadline(CALL_DEADLINE.with(|d| d.replace(Some(end))))
      }
  }
+--- a/src/ai.rs
++++ b/src/ai.rs
+@@ -85,6 +85,33 @@
++// Some vision providers return a page of pixel boxes instead of the requested
++// 0..1000 grid. Only infer pixels if a box starts outside the normalized grid,
++// every question box fits the actual image, and multiple boxes agree on scale.
++// The usual source-scope review still gets the image and all corrected boxes.
++fn normalize_page_boxes(raw: String, bytes: &[u8]) -> (String, bool) {
++    let Some(mut root) = crate::ditto::json_object(&raw) else { return (raw, false); };
++    let Some(questions) = root["bank"]["questions"].as_array_mut() else { return (raw, false); };
++    let boxes: Vec<_> = questions.iter_mut().filter_map(|q| q.pointer_mut("/figure/box")).collect();
++    if boxes.len() < 2 || !boxes.iter().any(|b| (0..2).any(|i| b[i].as_f64().is_some_and(|v| v>=1000.0))) {
++        return (raw, false);
++    }
++    let Ok(image) = image::load_from_memory(bytes) else { return (raw, false); };
++    let dims = [image.height() as f64, image.width() as f64];
++    if boxes.iter().any(|b| b.as_array().map(Vec::len)!=Some(4) ||
++        (0..4).any(|i| !b[i].as_f64().is_some_and(|v| v>=0.0 && v<=dims[i%2])) ||
++        (0..2).any(|i| b[i+2].as_f64().unwrap()-b[i].as_f64().unwrap()<2.0)) {
++        return (raw, false);
++    }
++    for b in boxes {
++        for i in 0..4 {
++            b[i] = json!((b[i].as_f64().unwrap()*1000.0/dims[i%2]).round() as u64);
++        }
++    }
++    (root.to_string(), true)
++}
++
+ /// The conversion prompt for one page, with the directions earlier pages of the same document printed.
+ fn page_prompt(hint: &str, context: Option<&crate::ditto::DocContext>, page_no: usize) -> String {
+     let base = transcription_prompt(hint);
++    let base = format!("{base}\nCount printed exercises through the bottom row, including standalone numbered label lines and problems whose only content is a diagram. Keep each printed number exactly once. Express every figure box as [top,left,bottom,right] on the 0 to 1000 grid, never pixel coordinates. For a shared illustration use one source image and refer to its printed labels. Check all four edges before returning the page.");
+     match context.map(|c| c.prompt_block(page_no)).filter(|b| !b.is_empty()) {
+         Some(block) => format!("{base}\n\n{block}"),
+         None => base,
+@@ -2444,8 +2471,10 @@
+     };
+     let raw = crate::ditto::split_part_figures(&raw);
+     let (raw, direction_review) = directions::review(raw,bytes,mime,cfg,page_no,context).await;
++    let (raw, rescaled) = normalize_page_boxes(raw, bytes);
+     let (raw, review) = review_source_figure_boxes(raw, bytes, mime, cfg, page_no).await;
+     let mut converted=finish_page_async(&raw, bytes, cfg, page_no, context, review).await?;
++    if rescaled { converted.warnings.push(format!("Page {page_no}: source coordinates appeared to be pixels. Check the adjusted figure boundaries.")); }
+     if let Some(warning) = label_warning {
+         converted.warnings.push(warning);
+     }
