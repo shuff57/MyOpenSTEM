@@ -1,6 +1,6 @@
 <?php
 
-const STEM_STUDIO_SOURCE_MAX_BYTES = 1500000;
+const STEM_STUDIO_SOURCE_MAX_BYTES = 20971520;
 
 function stemStudioBookSlug(string $url): string {
     if (!preg_match('~\Ahttps://oerbookshelf\.app/shelf/([a-z0-9]+(?:-[a-z0-9]+)*)/?(?:#[a-z0-9-]+)?\z~', $url, $match)) {
@@ -187,11 +187,11 @@ function stemStudioBookshelfChapter(string $url, string $chapter, ?string $secti
 
 function stemStudioWorksheetAttachment($data): array {
     if (!is_string($data) || $data === '' || strlen($data) > 4 * intdiv(STEM_STUDIO_SOURCE_MAX_BYTES + 2, 3)) {
-        throw new InvalidArgumentException(_('Choose a worksheet PDF or image of up to 1.5 MB.'));
+        throw new InvalidArgumentException(_('Choose a worksheet PDF or image of up to 20 MB.'));
     }
     $bytes = base64_decode($data, true);
     if ($bytes === false || strlen($bytes) > STEM_STUDIO_SOURCE_MAX_BYTES) {
-        throw new InvalidArgumentException(_('Choose a worksheet PDF or image of up to 1.5 MB.'));
+        throw new InvalidArgumentException(_('Choose a worksheet PDF or image of up to 20 MB.'));
     }
     $mime = (new finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
     if (!in_array($mime, ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'], true)) {

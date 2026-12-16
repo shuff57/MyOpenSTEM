@@ -1,0 +1,40 @@
+--- a/src/ai/engine.rs
++++ b/src/ai/engine.rs
+@@ -101,6 +101,11 @@
+                 body["response_format"] = json!({"type":"json_object"});
+             }
+         }
++        // The Anthropic compatibility endpoint rejects temperature on Sonnet 5.5.
++        if cfg.provider == "custom" && cfg.base == "https://api.anthropic.com/v1" {
++            body.as_object_mut().unwrap().remove("temperature");
++            body.as_object_mut().unwrap().remove("response_format");
++        }
+         if cfg.provider == "openrouter" {
+             if openrouter_gpt_sol(cfg) {
+                 // This route does not advertise temperature or parallel_tool_calls.
+@@ -414,7 +419,9 @@
+     let mut request = body(cfg, wire, 0.2);
+     request.as_object_mut().unwrap().remove("response_format");
+     request["tools"] = json!(definitions);
+-    request["tool_choice"] = json!("required");
++    if cfg.base != "https://api.anthropic.com/v1" {
++        request["tool_choice"] = json!("required");
++    }
+     if !openrouter_gpt_sol(cfg) {
+         request["parallel_tool_calls"] = json!(false);
+     }
+--- a/src/ai.rs
++++ b/src/ai.rs
+@@ -1816,7 +1816,11 @@
+ #[cfg(not(target_arch = "wasm32"))]
+ impl CallDeadline {
+     fn for_page(page_started: std::time::Instant) -> Self {
+-        let end = page_started + Duration::from_secs(PAGE_CALL_LIMIT_SECS);
++        // Allow the embedding worksheet service to reserve time for saving source crops.
++        let limit = crate::env_var("VERSHION_DOCUMENT_PAGE_SECONDS").ok()
++            .and_then(|v| v.parse::<u64>().ok()).unwrap_or(PAGE_CALL_LIMIT_SECS)
++            .clamp(MIN_CALL_SECS + 1, PAGE_CALL_LIMIT_SECS);
++        let end = page_started + Duration::from_secs(limit);
+         CallDeadline(CALL_DEADLINE.with(|d| d.replace(Some(end))))
+     }
+ }

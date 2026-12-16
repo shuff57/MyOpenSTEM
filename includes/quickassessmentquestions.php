@@ -384,9 +384,9 @@ function insertQuickAssessmentQuestion(PDO $db, int $userid, array $question, in
     $stmt = $db->prepare("INSERT INTO imas_questionset
         (uniqueid, adddate, lastmoddate, description, ownerid, author, userights,
          qtype, control, qtext, qcontrol, answer, solution, extref, ancestors, ancestorauthors, otherattribution, isrand, license)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', '', '', '', '', ?, 0, COALESCE(?, DEFAULT(license)))");
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', '', '', '', '', ?, ?, COALESCE(?, DEFAULT(license)))");
     $stmt->execute([$uniqueid, $seconds, $seconds, $question['description'], $userid, $author->fetchColumn(), $shared ? 2 : 0,
-        $question['type'], $question['control'], $question['text'], $attribution, $license]);
+        $question['type'], $question['control'], $question['text'], $attribution, $question['isrand'] ?? 0, $license]);
     $id = (int) $db->lastInsertId();
     $stmt = $db->prepare('INSERT INTO imas_library_items (libid, qsetid, ownerid, lastmoddate) VALUES (?, ?, ?, ?)');
     $stmt->execute([$library, $id, $userid, $seconds]);

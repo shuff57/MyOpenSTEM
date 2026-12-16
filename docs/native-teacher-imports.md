@@ -4,7 +4,7 @@ Assessment Studio keeps question authoring, rubric review, and worksheet layout 
 
 | Source | Where to use it | What comes in |
 | --- | --- | --- |
-| DAD | **Assessment studio → Question drafts → Open a DAD question file** | A marked-up DAD question file fills the native question editor with its type, description, Common Control, prompt, and solution. Review and save it from the editor. |
+| DAD | **Assessment studio → Build assignment → Open a DAD question file** | A marked-up DAD question file fills the native question editor with its type, description, Common Control, prompt, and solution. Review and save it from the editor. |
 | OGRE | **Assessment studio → AI settings and grading** | Paste point-based rubric text into the assignment, question, or part rubric field. Criterion names and descriptions are preserved. Fractional points are converted to equivalent integer weights when the native rubric can represent the same ratio. Convert percentage-weighted rubrics to points before pasting. |
 | verSHion | **Assessment studio → Worksheet → Open MyOpenSTEM or verSHion worksheet** | Open a JSON question bank or single-exam package. The editable worksheet keeps exam question order, supplied points, answer text, TeX equations, and embedded PNG or JPEG figures. Use MyOpenSTEM’s print view or DOCX download. **Download verSHion package** provides a portable copy. |
 
@@ -12,7 +12,7 @@ The verSHion import creates a worksheet layout. Use the native question editor f
 
 ## AI question composer
 
-Open **Assessment studio → Question drafts**. Choose **New questions** to draft a set, or choose a draft question under **Work on** to revise it. For new questions, **Question type**, **Difficulty**, and **Graph or figure** default to **Let AI choose**. Choose **Radian trig graph** as the question type for a graph students plot on. Use **Graph or figure** to select a reference image such as the wave graph.
+Open **Assessment studio → Build assignment**. Choose **New questions** to draft a set, or choose a draft question under **Work on** to revise it. For new questions, **Question type**, **Difficulty**, and **Graph or figure** default to **Let AI choose**. Choose **Radian trig graph** as the question type for a graph students plot on. Use **Graph or figure** to select a reference image such as the wave graph.
 
 Ask follow-up questions or request changes before using **Add to draft** or **Use revision in draft**. The conversation stays in the open Studio page. **Save draft** saves the questions you accepted. **Check and preview** verifies the draft before you add questions to the assessment.
 
@@ -25,3 +25,43 @@ Ask follow-up questions or request changes before using **Add to draft** or **Us
 Run `php tests/stemstudio_tests.php` against a configured install to check the import mappings and the existing Studio workflows.
 
 The staging rehearsal saved a DAD question through the native editor and saved an OGRE rubric with fractional points at the exact equivalent 3:5 ratio. The pilot’s existing trig and science package opened as six worksheet questions with four source diagrams, survived reordering and reopening, and exported to DOCX and back to a verSHion package with figures embedded.
+
+## Building an assignment
+
+Choose **Create in assignment studio** on a new assessment or open Studio from an existing assessment. Use **Build assignment → Templates & figures** to search the 515 scored starters, browse figures, or narrow bookSHelf results by course, chapter and section. Learning objectives open editable explanation prompts with two-point rubrics. Figure-only starters ask for evidence. Change the response type and key to grade a specific answer.
+
+- **Insert figure** attaches artwork to an existing question. Edit verSHion parameters or bookSHelf text and colors, apply the change, and update the description and answer key. Static images support overlaid answer fields. Check that the artwork and description do not reveal the answer.
+- For a number, text or expression response, click the artwork or enter percentages. For multipart questions place every field, up to six. Students can type or place a label by dragging it or selecting it and clicking a field. With a keyboard, select a label, focus the input and press Enter. Drawing questions grade points, lines, segments and vectors on a unit grid from −10 through 10.
+- For fixed questions leave the variant list empty. For randomized numeric questions include `{{value}}` in the prompt and enter 2–40 distinct value,answer pairs, one per row. Online attempts use the native question seed. **Worksheet → Create versions with keys** creates 2–8 student sheets followed by keys. Pairs cycle in row order, so short lists repeat. Fixed questions stay the same.
+- **Import worksheet** accepts PDF, DOCX, JPEG, WebP and PNG up to 20 MB, 20 pages per pass and 100 questions per draft. The configured drafting model receives page images. The importer requests missing keys and independently checks supported arithmetic, rational expressions, linear equations, polynomial expansions and derivatives, geometry, special angles, summary statistics, probability, unit conversions, selected physics and chemistry relationships and conservation of atoms in simple equations. Other imported answers need teacher approval. Review warnings for missing content, source crops, illustrated options, changed point totals and manual grading. Compare every prompt with the original because key checks cannot verify transcription.
+- After a timeout choose **Check latest import**. A completed result can be appended to the draft. Each new import replaces that teacher’s recovery copy for the assessment. The original upload is temporary. Converted question images remain in the site's question image store. Use materials appropriate for the configured provider and avoid student-identifying information.
+- Save, check and preview, then add the checked draft. Use **Student preview** and **Set dates and availability** to finish. The existing restrictions on assessments with attempts still apply.
+
+## Reproducing the checks
+
+Run these from the project root against a configured disposable installation with the normal database and writable question images. The replay writes question images and requires a local copy of the verSHion Round 61 Sonnet full-corpus documents directory.
+
+```sh
+node tests/stemstudio_templates.mjs | php tests/stemstudio_builder.php
+php tests/stemstudio_replay.php /path/to/sonnet-full-corpus/documents
+```
+
+The replay checks that 45 pages produce 353 renderable questions and 119 editable figure specifications. It simulates approval in memory to test rendering. It does not call a model or measure extraction accuracy. The upstream harness lives in the verSHion checkout under `tests/worksheet_banks` and `tests/page_rebuild`.
+
+The packaged catalog uses verSHion revision `62265c89be5876162f9a3f2b6428035ca9e2375a` and bookSHelf revision `497e6a8d4d7920fb179cf4b66201bf817d9ed294`. To refresh with Python, Beautiful Soup and Playwright Chromium installed, run `python3 util/studio_catalog.py deploy/nas/vershion-runtime/vershion /path/to/bookSHelf/docs`. Keep the generated catalog, PNGs and editable sources together. Existing questions may still reference older images.
+
+### Working with longer assignments
+
+The 515 starters include 65 individual questions and 450 generated templates. The latter cover 50 relationships, with three choices of unknown and three levels of difficulty. Each of these 450 has four paired inputs and answers. Use the subject, unit, topic and difficulty filters or search by objective.
+
+The draft saves to the server as you work. Check for **Saved** before leaving. A concurrent edit in another tab blocks a stale save. Undo and redo apply within the current tab and reset after adding questions to the assignment. Drag the outline to reorder questions, or use the move buttons. Select a field to update the student view. Drag an answer marker to reposition it or enter exact percentages. Choose **Check and preview** before adding the full draft.
+
+Use **Import specific pages** to bring in part of a long PDF or Word document. Enter the first page alone to retry a single page. Each pass appends questions. Remove duplicates and check numbering before assigning. Keep the original for comparison. Word files use a temporary PDF preview. After reopening a draft you can select a local PDF or image to compare again. **Next answer to review** jumps to outstanding items. Verification labels describe a deterministic check of the imported prompt and key. They cannot detect a misread source value.
+
+### Worksheet benchmark
+
+The December 2026 run used the pinned verSHion document harness with the pilot's Claude Sonnet 5.5 drafting model, all 45 Math Round 61 pages and eight additional classroom pages from the science corpus. The sealed holdout was excluded. The first pass took 1,005 seconds across four workers. It finished 52 of 53 pages, finding 388 of 410 numbered exercises and recreating 112 of 120 required figures. The upstream 98% acceptance test failed. Its exact content checker had references it could score on only 14 pages. It passed 86 of the 123 items checked. Manual comparison remains necessary for other formats, especially diagrams and tables.
+
+Separate retries in the updated app imported all eight exercises with editable figures from the affected geometry page and the 20 numbered exercises plus five lettered blanks on the biology page. The biology diagram remained a source crop. Retries are separate from the first-pass results. The benchmark asks for transcription without generated answers. The app requests answers separately when needed. A fresh native upload of a 14-question fraction page took 6.9 seconds and verified all 14 keys. This sample does not establish a general conversion time or accuracy guarantee.
+
+For a new run use verSHion’s `tools/worksheet_banks.py` in document mode with the manifest and source references for the same pages. Use `python3 tests/stemstudio_compare.py CASES_JSON LIVE_DOCUMENTS REVIEWED_DOCUMENTS OUT_CSV` to flag prompt, label, figure and response differences for inspection. Use `php tests/stemstudio_corpus.php LIVE_DOCUMENTS` on a disposable installation to check native rendering and the approval barrier. The optional `--solve` flag calls the configured model and caches teacher-only draft keys in the input directories. Keep those directories private and outside the web root.

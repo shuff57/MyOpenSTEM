@@ -11,7 +11,16 @@ x-ai-environment: &ai-environment
   IMATHAS_AI_ALLOW_RESPONSE_TEXT: ${IMATHAS_AI_ALLOW_RESPONSE_TEXT:-0}
 
 services:
+  studio-documents:
+    image: gotenberg/gotenberg:8.20
+    command: ["gotenberg", "--chromium-disable-routes", "--pdfengines-disable-routes"]
+    restart: unless-stopped
+    networks: [documents]
+    mem_limit: 1g
+    security_opt: ["no-new-privileges:true"]
+
   app:
+    networks: [default, documents]
     image: ${COMPOSE_PROJECT_NAME}-app
     build:
       context: ../..
@@ -37,6 +46,7 @@ services:
     ports:
       - "${IMATHAS_BIND:-127.0.0.1}:${IMATHAS_PORT:-8176}:80"
     volumes:
+      - ${IMATHAS_VERSHION_DIR:-./vershion-runtime}:/opt/vershion:ro
       - question-images:/var/www/html/assessment/qimages
       - import-files:/var/www/html/admin/import
       - course-files:/var/www/html/course/files
@@ -90,6 +100,11 @@ services:
       retries: 20
     volumes:
       - database:/var/lib/mysql
+
+networks:
+  default: {}
+  documents:
+    internal: true
 
 volumes:
   database:

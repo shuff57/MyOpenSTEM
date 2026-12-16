@@ -4,6 +4,7 @@ $no_session_handler = 'json_error';
 $init_csrfp_scope = 'question';
 require_once '../init.php';
 require_once '../includes/stemstudio.php';
+require_once '../includes/stemstudioconversion.php';
 require_once '../includes/stemstudiolibrary.php';
 require_once '../includes/stemstudiosource.php';
 require_once '../includes/stemstudiopdf.php';
@@ -41,6 +42,14 @@ try {
             'courseBooks' => stemStudioCourseBooks($DBH, $cid), 'coursePdfs' => stemStudioCoursePdfs($DBH, $cid)]);
         exit;
     }
+    if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'lastImport') {
+        $last = stemStudioLoad($DBH,$aid,$userid,'lastImport')['document'];
+        if (($last['state'] ?? '') === 'running' && $last['started'] <= time()-1500) {
+            $last['state'] = 'failed';
+        }
+        stemStudioJson(['conversion'=>$last]);
+        exit;
+    }
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'gradeQueueStatus') {
         stemStudioJson(['queue' => stemGradeQueueStatus($DBH, $aid, $userid, $settings['revision']), 'revision' => $settings['revision']]);
         exit;
@@ -63,6 +72,51 @@ try {
         stemStudioJson(['coursePdfs' => stemStudioCoursePdfs($DBH, $cid)]);
         exit;
     }
+    if ($action === 'saveIllustration') {
+        $file = $_FILES['file'] ?? [];
+        if (($file['error'] ?? -1) !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name']) || $file['size']>4000000) {
+            throw new InvalidArgumentException(_('Choose a figure up to 4 MB.'));
+        }
+        stemStudioUseModelBudget('render',120);
+        stemStudioJson(['id'=>stemStudioSaveImage(file_get_contents($file['tmp_name']))]);
+        exit;
+    }
+    if ($action === 'convertWorksheet' && isset($_FILES['file'])) {
+        $file = $_FILES['file'];
+        if ($file['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name']) || $file['size'] > 20*1024*1024) {
+            throw new InvalidArgumentException(_('Upload a worksheet up to 20 MB.'));
+        }
+        $title = stemStudioText($file['name'],254,true);
+        $previous = stemStudioLoad($DBH,$aid,$userid,'lastImport');
+        if (($previous['document']['state'] ?? '') === 'running' && $previous['document']['started'] > time()-1500) {
+            throw new StemStudioConflict(_('An import is already running. Check the latest import instead.'));
+        }
+        if (!stemStudioModelReady()) throw new InvalidArgumentException(_('Configure a drafting model first.'));
+        stemStudioUseModelBudget('worksheet',12);
+        $job = ['title'=>$title,'started'=>time(),'state'=>'running'];
+        $revision = stemStudioSave($DBH,$aid,$userid,'lastImport',$previous['revision'],$job)['revision'];
+        // Keep the result available after a proxy timeout, without persisting the original file.
+        ignore_user_abort(true);
+        session_write_close();
+        try {
+            $word = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION))==='docx';
+            $data = $word ? stemStudioWordPdf($file['tmp_name']) : file_get_contents($file['tmp_name']);
+            $mime = (new finfo(FILEINFO_MIME_TYPE))->buffer($data);
+            if (!in_array($mime,['application/pdf','image/png','image/jpeg','image/webp'],true)) {
+                throw new InvalidArgumentException(_('Choose a DOCX, PDF, PNG, JPEG or WebP worksheet.'));
+            }
+            $draft = stemStudioConvertDocument(['type'=>$mime==='application/pdf'?'document':'image','bytes'=>$data,
+                'firstPage'=>$_POST['firstPage']??'', 'lastPage'=>$_POST['lastPage']??''],$title);
+            $job['state']='ready';
+            $job['draft']=$draft;
+            stemStudioSave($DBH,$aid,$userid,'lastImport',$revision,$job);
+        } catch (Throwable $error) {
+            stemStudioSave($DBH,$aid,$userid,'lastImport',$revision,['state'=>'failed','title'=>$title]);
+            throw $error;
+        }
+        stemStudioJson(['draft'=>$draft,'previewPdf'=>$word ? base64_encode($data) : null]);
+        exit;
+    }
     $raw = file_get_contents('php://input', false, null, 0, 2500001);
     $body = is_string($raw) && strlen($raw) <= 2500000 ? json_decode($raw, true, 48) : null;
     if (!is_array($body)) {
@@ -73,6 +127,23 @@ try {
         throw new InvalidArgumentException(_('Invalid revision.'));
     }
     switch ($action) {
+        case 'autosave':
+            $draft = $body['draft'] ?? null;
+            if (($draft['questions'] ?? null) === []) {
+                $draft = ['title'=>stemStudioText($draft['title'] ?? '',254), 'questions'=>[]];
+            } else {
+                $draft = stemStudioNormalizeDraft($draft);
+            }
+            $saved = stemStudioSave($DBH,$aid,$userid,'draft',$revision,$draft);
+            $result = ['revision'=>$saved['revision']];
+            break;
+        case 'previewItem':
+            $item = $body['item'] ?? null;
+            if (!is_array($item)) throw new InvalidArgumentException(_('Choose a question.'));
+            // A preview may show an unapproved draft. Never persist this override.
+            $item['approved'] = true;
+            $result = ['check'=>stemStudioCheckDraft($DBH,['questions'=>[$item]],$canGradeAxes)[0]];
+            break;
         case 'saveCourseBook':
         case 'removeCourseBook':
             if (!isset($body['bookUrl'])) {
@@ -159,9 +230,17 @@ try {
                 default => ['bank' => stemStudioBookDraftsSummary($document)],
             };
             break;
+        case 'renderFigure':
+            stemStudioUseModelBudget('render', 120);
+            $result = ['id'=>stemStudioRenderFigure($body)];
+            break;
+        case 'convertWorksheet':
+            stemStudioUseModelBudget('worksheet',12);
+            $result = ['draft'=>stemStudioConvertDocument(stemStudioWorksheetAttachment($body['data'] ?? null),
+                stemStudioText($body['filename'] ?? '',254,true))];
+            break;
         case 'generate':
         case 'generateFromChapter':
-        case 'convertWorksheet':
             $count = filter_var($body['count'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 10]]);
             if ($count === false) {
                 throw new InvalidArgumentException(_('Choose between one and ten questions.'));
@@ -175,12 +254,10 @@ try {
             $source = match ($action) {
                 'generateFromChapter' => stemStudioBookshelfChapter(stemStudioText($body['url'] ?? '', 512, true),
                     stemStudioText($body['chapter'] ?? '', 10, true)),
-                'convertWorksheet' => ['mode' => 'worksheet', 'title' => stemStudioText($body['filename'] ?? '', 254, true)],
                 default => [],
             };
-            $attachment = $action === 'convertWorksheet' ? stemStudioWorksheetAttachment($body['data'] ?? null) : null;
             $brief = stemStudioText($body['brief'] ?? '', 4000, $action === 'generate');
-            $draft = stemStudioGenerateDraft($brief, $count, source: $source, attachment: $attachment);
+            $draft = stemStudioGenerateDraft($brief, $count, source: $source);
             if ($source) {
                 $draft['sourceLabel'] = $action === 'generateFromChapter'
                     ? sprintf(_('%s · Chapter %s · %s'), $source['book'], $source['chapter'], $source['title']) : $source['title'];
@@ -218,6 +295,12 @@ try {
                 if (!$issues) {
                     throw new InvalidArgumentException(_('The engine found no errors to repair.'));
                 }
+                foreach ($issues as $issue) {
+                    $item = $draft['questions'][$issue['index']];
+                    if (isset($item['diagram']) || isset($item['worksheetImport']) || !empty($item['variants']) || $item['type']==='plot') {
+                        throw new InvalidArgumentException(_('Review imported questions, diagrams and versions directly in the editor.'));
+                    }
+                }
                 // Send only validated draft fields to the model.
                 $modelDraft = ['title' => $draft['title'], 'questions' => array_map('stemStudioDraftModelItem', $draft['questions'])];
                 $revised = stemStudioGenerateDraft(_('Repair the indicated draft questions.'), count($draft['questions']), $modelDraft, $issues);
@@ -241,7 +324,11 @@ try {
             $result = stemStudioPublishDraft($DBH, $cid, $aid, $userid, $revision, $draft);
             break;
         case 'worksheetSource':
-            $result = ['worksheet' => stemStudioWorksheetSeed($DBH, $cid, $aid)];
+            $version = $body['version'] ?? null;
+            if ($version !== null && (!is_int($version) || $version < 0 || $version > 7)) {
+                throw new InvalidArgumentException(_('Choose a valid worksheet version.'));
+            }
+            $result = ['worksheet' => stemStudioWorksheetSeed($DBH, $cid, $aid, $version)];
             break;
         case 'openWorksheet':
             if (($body['format'] ?? '') === 'myopenstem/worksheet' && ($body['version'] ?? null) === 1 &&

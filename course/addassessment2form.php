@@ -133,7 +133,8 @@ $vueData = array(
 		</select>
 	</span><br class="form">
     <div class="stem-assessment-start">
-        <button type="submit" name="quickdraft" value="1" class="primary" onclick="showinvalid(event)"><?php echo _('Create hidden draft'); ?></button>
+        <button type="submit" name="quickdraft" value="studio" class="primary" onclick="showinvalid(event)"><?php echo _('Create in assignment studio'); ?></button>
+        <button type="submit" name="quickdraft" value="1" onclick="showinvalid(event)"><?php echo _('Create hidden draft'); ?></button>
         <p><?php echo _('Add questions now and set availability when you are ready.'); ?></p>
     </div>
     <details class="stem-assessment-advanced">
