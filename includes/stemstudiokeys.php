@@ -3,6 +3,7 @@
 function stemStudioCalculatedReference(array $item): ?string {
     $prompt=stemStudioPlainProblem($item['prompt']);
     if ($item['type']==='essay' && !isset($item['diagram'])) {
+        if (($radical=stemStudioRadicalReference($prompt))!==null) return $radical;
         if (($interest=stemStudioInterestReference($prompt))!==null) return $interest;
         if (($vector=stemStudioVectorReference($prompt))!==null) return $vector;
     }
@@ -72,4 +73,46 @@ function stemStudioVectorReference(string $text): ?string {
     $root=(int)sqrt($square);
     $area=$root*$root===$square ? (string)($root/$d) : '√'.$square.($d===2?' / 2':'');
     return $area.' square units (cross product '.$label.')';
+}
+
+// Extract square factors from a single real monomial. Keep the conventional
+// classroom form, but also cover a zero product with a negative remaining
+// radicand. This is a proposed key, still subject to independent review.
+function stemStudioRadicalReference(string $text): ?string {
+    if (!preg_match('~^Simplify\. \\\\sqrt\{([1-9]\d{0,5})((?:[a-z](?:\^\{[1-9]\})?){1,4})\}$~D',$text,$match)) return null;
+    $n=(int)$match[1];
+    $factor=(int)sqrt($n);
+    while ($n%($factor*$factor)!==0) --$factor;
+    $rest=intdiv($n,$factor*$factor);
+    $outside=$factor>1?(string)$factor:'';
+    $inside=$rest>1?(string)$rest:'';
+    preg_match_all('/([a-z])(?:\^\{([1-9])\})?/',$match[2],$terms,PREG_SET_ORDER);
+    $vars=$even=$odd=$zero=[];
+    foreach ($terms as $term) {
+        $name=$term[1];
+        if (isset($vars[$name]) || in_array($name,['e','i'],true)) return null;
+        $vars[$name]=true;
+        $power=(int)($term[2]??1);
+        $pairs=intdiv($power,2);
+        if ($pairs) {
+            $outside.=$name.($pairs>1?"^$pairs":'');
+            if ($pairs%2) $even[]=$name;
+            if ($power%2===0) $zero[]=$name;
+        }
+        if ($power%2) {
+            $inside.=$name;
+            $odd[]=$name;
+        }
+    }
+    $root=$inside===''?'':"√($inside)";
+    $value=$outside.$root;
+    if ($value==='') return '1';
+    if (!$even && (!$odd || !$zero)) return $value;
+    $answer=$value.' assuming nonnegative variables.';
+    $real=$even?"|$outside|":$outside;
+    if ($odd && $zero) {
+        $answer.=' For real variables, if '.implode(' or ',array_map(static fn($v)=>"$v = 0",$zero)).
+            ', the original value is 0 regardless of the other factors. Otherwise ';
+    } else $answer.=' For general real variables ';
+    return $answer.$real.$root.($odd?" when $inside ≥ 0. Otherwise there is no real value.":'.');
 }

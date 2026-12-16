@@ -174,3 +174,23 @@ The staged test reused 31 documents, 53 saved pages and all 410 frozen prompts a
 This measures approval against a fixed benchmark. It does not establish a 98% rate on new worksheets or across repeated model calls. One more hold would put this result below the target. The separate figure review still flags a dense direction field at reduced size on differential equations question 5, which cleared the answer gate. Full upstream acceptance remains false.
 
 Run the verification command above with `--automatic` appended to require more than 98% automatic approvals. The scorer checks the prior answer verdict and scan hash and rejects teacher overrides. Run `php tests/stemstudio_approval.php` offline. On a disposable configured installation run `php tests/stemstudio_source_controls.php --live` and `php tests/stemstudio_wrong_keys.php --live` for provider controls. Replay signed drafts with the original test signing secret to exercise native compilation before any simulated approval.
+
+## Testing first-time imports on new worksheets
+
+Use question-only PDFs and keep the publisher keys outside the conversion job. Check for duplicates against earlier sets by hashing the original PDF and the whitespace-normalized first-page text. Freeze the manifest and its SHA-256 before conversion. For each document record a unique ID, original PDF hash in `original`, student PDF hash in `sha256`, and ordered source exercise labels in `labels`. Qualify repeated numbers by section. A source exercise may require a table, several inputs or linked graphs.
+
+On a disposable installation with the pilot models configured, use a separate signing secret. The live command sends the student pages to the configured provider, stores signed drafts and student images, and refuses to overwrite an earlier attempt. The replay command runs without provider calls, using the same test signing secret.
+
+```sh
+php tests/stemstudio_holdout.php "$MANIFEST" "$STUDENT_DIR" --live > "$LIVE_LOG"
+php tests/stemstudio_holdout.php "$MANIFEST" "$STUDENT_DIR" --replay > "$REPLAY_LOG"
+python3 tests/stemstudio_holdout.py "$MANIFEST" "$FROZEN_SHA256" "$REPLAY_LOG" "$REVIEW_CSV"
+```
+
+Prepare the review CSV separately against the original task and publisher answer. Use columns `id,label,draft,index,verdict,basis`. Copy the draft digest from replay. Use one-based indices and list all relevant indices separated by spaces for a split task. Review each labeled row of a grouped question separately. Use `pass`, `wrong`, `uncertain` or `missing` and leave the index blank only for missing exercises. Keep the private PDFs, answers and student images out of Git.
+
+The denominator includes every sealed source exercise, even if conversion failed. A split task only counts when all its items passed the native compiler without a teacher override. The stricter score also requires a passing content review. The scorer exits unsuccessfully for an approved wrong or uncertain answer, an unmatched approval or a confirmed rate at or below 98%. Report draft counts separately from source exercise counts and keep repeat attempts out of the first-time score.
+
+The December 2026 benchmark used Claude Sonnet 5.5 for conversion, drafting and comparison and Claude Haiku 5.5 for blind solving and secondary image checks, alongside local verification. Four successive sets of new first pages from Kuta Software and Physics Tribune yielded 173/176, 192/213, 183/188 and 229/230 approvals supported by answer and context review. Changes between sets mean these are separate observations. The last set had 230 automatic approvals and one additional unnumbered task held for review. A missing density lookup table caused one unsupported approval, so the zero-unsafe check failed even though the percentage exceeded 98%. The subsequent reference-table fix is outside that first-run measurement.
+
+Imported exercises now retain unambiguous earlier givens and shared data for matching plots. Density lookups can use complete student reference tables from later on the same page. Conflicts require review. True/false tasks requiring corrections use written responses. Shared crop review still requires source and key checks. These results describe clean one-page student PDFs from two publishers. They do not establish a minimum rate for future uploads, other subjects, photos, handwriting or multi-page context.
