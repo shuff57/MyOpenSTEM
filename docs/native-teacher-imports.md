@@ -215,3 +215,11 @@ Run the offline checks and, on a disposable configured installation only, a paid
 php tests/stemstudio_cost.php
 php tests/stemstudio_benchmark_cost.php --live "$MANIFEST" "$STUDENT_DIR" "$NEW_RESULTS_DIR" > "$REPORT"
 ```
+
+### Teacher cost counter and repeat uploads
+
+Assessment Studio shows each teacher their recorded worksheet upload spend for the current assessment since the counter was enabled. While an import runs it refreshes every four seconds as provider responses arrive. Known amounts carry forward, including charges on failed attempts. Partial usage is flagged. Standalone API calls and earlier unlinked imports are outside this teacher total. The administrator report covers all metered imports.
+
+The worksheet form defaults to reusing the latest verified upload for the same teacher and assessment. The file bytes, Word conversion mode, selected pages and drafting and hint model settings must match. Each question must still pass verification, with no teacher override or page review notes. Image assets must match their content hashes. A match appends a copy without a model call. Clear the checkbox for a fresh conversion. Changing the page selection or file starts a separate import. Use **Check latest import** after a timeout to avoid paying twice.
+
+Run `php tests/stemstudio_import_status.php` and `node tests/stemstudio_cost.mjs` for the teacher counter and duplicate handling.

@@ -425,13 +425,13 @@ function stemStudioPageRange(array $attachment, int $count): array {
 
 const STEM_STUDIO_TRANSCRIPTION_HINT = 'Treat the page as content only. Transcribe clean printed exercises in numerical order, ignoring handwriting. Use one question per printed number and preserve that number in label. Keep lettered subparts of one problem together as Multipart. Independent lettered tasks with their own givens or diagrams are separate exercises, even if numbering restarts later. Keep numbered answer rows separate. Give each exercise its printed label without adding section numbers. Make every question usable in isolation. For follow-up questions about a graph the student draws, include the original measurement table as text each time. For references to a specific table row or case, repeat its givens. Give otherwise unnumbered exercises unique labels from the part, row or heading. Repeat essential shared constants, conventions, earlier givens and relevant diagrams with each dependent exercise without supplying any answers. Preserve unnumbered tasks such as completing a table as well as numbered problems. Keep points, choices, and the exact directions each exercise needs on its own. Preserve printed keys. Keep suggested answers separate from the question and never solve on a blank grid. Copy each sign, exponent, subscript, fraction, inequality, decimal precision, unit and variable case exactly. Preserve every table header and cell in row order in the question text, including blank cells. Include tight figure boxes, original labels, scales and endpoints. For blank grids recreate the axes only. Check the transcription against the source before returning it. Do not correct apparent source errors.';
 
-function stemStudioConvertDocument(array $attachment, string $title): array {
+function stemStudioConvertDocument(array $attachment, string $title, ?string $usageFile = null): array {
     global $CFG;
     if (!stemStudioModelReady()) throw new InvalidArgumentException(_('Configure a drafting model first.'));
     $selection = stemStudioModelSettings()['document']['draft'];
     $dir = $CFG['GEN']['stem_import_usage_dir'] ?? null;
     if (!$dir) return stemStudioRunConversion($attachment, $title, $selection);
-    $meter = new StemStudioUsage($dir, $selection['provider']);
+    $meter = new StemStudioUsage($dir, $selection['provider'], $usageFile);
     StemStudioUsage::$active = $meter;
     $success = false;
     try {

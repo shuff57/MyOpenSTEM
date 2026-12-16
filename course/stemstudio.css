@@ -312,3 +312,26 @@
     #studio-source-panel {position:sticky;top:1rem;}
     .studio-authoring-layout:has(#studio-source-panel:not([hidden])) {grid-template-columns: minmax(0,1fr) minmax(0,1fr);}
 }
+
+.studio-cost-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+    margin-bottom: 1rem;
+}
+.studio-cost-heading h1 { margin: 0; overflow-wrap: anywhere; }
+#studio-import-cost, #studio-cost-inline {
+    font-variant-numeric: tabular-nums;
+    font-size: .875rem;
+    line-height: 1.5;
+}
+#studio-cost-total { font-size: 1.1rem; margin-inline-start: .5rem; }
+#studio-cost-latest { display: block; font-size: .8125rem; }
+#studio-cost-inline {
+    padding: .65rem .85rem;
+    border-inline-start: 3px solid var(--stem-accent, #247566);
+    background: color-mix(in srgb, currentColor 5%, transparent);
+    margin-block: .75rem;
+}
