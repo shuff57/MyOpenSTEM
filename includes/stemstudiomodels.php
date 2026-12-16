@@ -165,7 +165,7 @@ function stemStudioModel(string $instruction, array $content, string $task = 'dr
     $userMessage = ['role'=>'user', 'content'=>$blocks ? [...$blocks, ['type'=>'text','text'=>$text]] : $text];
     if ($provider === 'claude') {
         $payload = ['model' => $model, 'system' => $instruction,
-            'max_tokens' => $task === 'draft' ? 8192 : 2048, 'messages' => [$userMessage]];
+            'max_tokens' => $task === 'draft' || ($task === 'hint' && $schema !== null) ? 8192 : 2048, 'messages' => [$userMessage]];
         if ($schema !== null) {
             $payload['output_config']['format'] = ['type' => 'json_schema', 'schema' => stemStudioClaudeSchema($schema)];
         }

@@ -60,7 +60,11 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         const diagram = entry.id ? {id:entry.id,alt:entry.title} : null;
         if (target) {
             target.diagram = diagram;
-            if (target.worksheetImport) target.verified=target.approved=false;
+            if (target.worksheetImport) {
+                target.verified=target.approved=target.answerVerified=false;
+                delete target.answerSeal;
+                delete target.answerCheck;
+            }
             delete target.figure;
             return changed();
         }
@@ -367,11 +371,11 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         outline.replaceChildren();
         const items=state.draft.questions;
         const imports=items.filter(q=>q.worksheetImport);
-        const verified=imports.filter(q=>q.verified).length;
+        const verified=imports.filter(q=>q.answerVerified ?? q.verified).length;
         const pending=imports.filter(q=>!q.verified&&!q.approved).length;
         byId('compare').hidden=!imports.length;
         byId('next-review').hidden=!pending;
-        byId('review-count').textContent=imports.length?verified+' verified · '+(imports.length-verified-pending)+' approved · '+pending+' need review':'';
+        byId('review-count').textContent=imports.length?verified+' of '+imports.length+' answers checked · '+pending+(pending===1?' question needs review':' questions need review'):'';
         node('h2','Assignment outline',outline);
         node('p',items.length+' questions · '+items.reduce((n,q)=>n+Number(q.points||0),0)+' points',outline);
         items.forEach((q,i)=>button((i+1)+'. '+(q.title||q.prompt||'Untitled question').slice(0,70),outline,()=>{

@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__ . '/stemstudiofigures.php';
 require_once __DIR__ . '/stemstudiokeys.php';
+require_once __DIR__ . '/stemstudioindependent.php';
+require_once __DIR__ . '/stemstudioevidence.php';
 require_once __DIR__ . '/stemstudiopdf.php';
 require_once __DIR__ . '/vendor/vershion/worksheet-package.php';
 
@@ -350,6 +352,7 @@ function stemStudioConvertDocument(array $attachment, string $title): array {
         foreach ($trace['pages'] as $index=>$page) $trace['pages'][$index]['page']=$first+$index;
         $draft = stemStudioConvertTrace($dir,$trace,$title);
         stemStudioCompleteKeys($draft);
+        stemStudioCheckImportedAnswers($draft,$trace,array_combine(range($first,$first+count($pages)-1),$pages));
         return $draft;
     });
 }

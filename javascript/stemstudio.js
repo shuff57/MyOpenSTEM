@@ -207,21 +207,26 @@ import {builder} from './stemstudio-builder.js';
         if (!part && item.worksheetImport) {
             const review=node('div',null,card);
             review.className='studio-review';
-            const approval=field(review,'Needs review · I checked the source, response type and answer',item.approved,v=>{item.approved=v;invalidateDraft();},{type:'checkbox'});
+            const approval=field(review,'I checked the source, response type and answer',item.approved,v=>{item.approved=v;invalidateDraft();},{type:'checkbox'});
             if (needsReference && !item.referenceKey) node('p','No suggested key. Add a reference or review this response manually.',review);
             const status=node('strong',item.verification || 'Independently verified',review);
-            status.hidden=!item.verified;
+            status.hidden=!(item.answerVerified ?? item.verified);
             approval.parentElement.hidden=Boolean(item.verified);
-            card.addEventListener('studio-edit',()=>{item.verified=false;status.hidden=true;approval.parentElement.hidden=false;item.approved=approval.checked=false;});
+            const clearReview=()=>{
+                item.verified=item.answerVerified=false;
+                delete item.answerSeal;
+                delete item.answerCheck;
+                status.hidden=true;
+                approval.parentElement.hidden=false;
+                item.approved=approval.checked=false;
+            };
+            card.addEventListener('studio-edit',clearReview);
             card.addEventListener('click',event=>{
                 if (event.target.closest('button') && event.target.closest('fieldset')!==card) card.dispatchEvent(new Event('studio-edit'));
             },true);
             card.addEventListener('input',event=>{
                 if (event.target===approval) return;
-                item.verified=false;
-                status.hidden=true;
-                approval.parentElement.hidden=false;
-                item.approved=approval.checked=false;
+                clearReview();
                 invalidateDraft();
             });
         }
