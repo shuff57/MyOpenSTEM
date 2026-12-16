@@ -63,6 +63,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             if (target.worksheetImport) {
                 target.verified=target.approved=target.answerVerified=false;
                 delete target.answerSeal;
+                delete target.sourceCheck;
                 delete target.answerCheck;
             }
             delete target.figure;
@@ -375,7 +376,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         const pending=imports.filter(q=>!q.verified&&!q.approved).length;
         byId('compare').hidden=!imports.length;
         byId('next-review').hidden=!pending;
-        byId('review-count').textContent=imports.length?verified+' of '+imports.length+' answers checked · '+pending+(pending===1?' question needs review':' questions need review'):'';
+        byId('review-count').textContent=imports.length?verified+' of '+imports.length+' answers checked · '+imports.filter(q=>q.verified).length+' automatically approved · '+pending+(pending===1?' question needs review':' questions need review'):'';
         node('h2','Assignment outline',outline);
         node('p',items.length+' questions · '+items.reduce((n,q)=>n+Number(q.points||0),0)+' points',outline);
         items.forEach((q,i)=>button((i+1)+'. '+(q.title||q.prompt||'Untitled question').slice(0,70),outline,()=>{

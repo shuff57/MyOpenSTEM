@@ -288,3 +288,54 @@ function stemStudioTrigFacts(array $item): ?array {
         'period'=>$period,'phase shift'=>-$c/$b,'vertical shift'=>$d,'vertical scale'=>$scale,
         'vertical asymptotes (partial list)'=>$poles,'points'=>$points];
 }
+
+// For two closed lobes, reversing a cubic reverses its control polygon.
+// Negated controls prove half-turn symmetry. The convex hull property rules
+// out both axial reflections when the lobes stay in opposite quadrants.
+function stemStudioPolarLobes(array $item): ?array {
+    $params=$item['diagram']['params']??[];
+    if (($item['diagram']['source']??'')!=='polar-grid' || !empty($params['curve_points']) ||
+        !empty($params['curves']) || !is_string($params['curve_beziers']??null)) return null;
+    $paths=json_decode($params['curve_beziers'],true,12)['paths']??null;
+    if (!is_array($paths) || count($paths)!==1 || ($paths[0]['start']??null)!==[0,0]) return null;
+    $segments=$paths[0]['segments']??null;
+    if (!is_array($segments) || count($segments)<4 || count($segments)>100 || count($segments)%2) return null;
+    $half=intdiv(count($segments),2);
+    $controls=[[0,0]];
+    $tip=0;
+    $sx=$sy=0;
+    foreach ($segments as $i=>$segment) {
+        if (!is_array($segment) || !array_is_list($segment) || count($segment)!==3) return null;
+        foreach ($segment as $point) {
+            if (!is_array($point) || !array_is_list($point) || count($point)!==2) return null;
+            foreach ($point as $v) if ((!is_int($v) && !is_float($v)) || !is_finite($v)) return null;
+            $controls[]=$point;
+        }
+        if ($i>=$half) continue;
+        [$x,$y]=$segment[2];
+        if ($i===$half-1) {
+            if ($x!=0 || $y!=0) return null;
+        } else {
+            if (!$x || !$y) return null;
+            $sx=$x<=>0;
+            $sy=$y<=>0;
+        }
+        // Sample only for an approximate size, never to decide symmetry.
+        [$a,$b,$c,$d]=array_slice($controls,-4);
+        for ($j=1;$j<=32;$j++) {
+            $t=$j/32;
+            $u=1-$t;
+            $coordinate=static fn($k)=>$u**3*$a[$k]+3*$u**2*$t*$b[$k]+3*$u*$t**2*$c[$k]+$t**3*$d[$k];
+            $tip=max($tip,hypot($coordinate(0),$coordinate(1)));
+        }
+    }
+    $last=count($controls)-1;
+    for ($j=0;$j<=3*$half;$j++) {
+        [$x,$y]=$controls[$j];
+        if ($sx*$x<0 || $sy*$y<0 || $x!=-$controls[$last-$j][0] || $y!=-$controls[$last-$j][1]) return null;
+    }
+    if (!$tip || $tip>($params['rmax']??0)) return null;
+    return ['opposite closed lobes through origin'=>true,'quadrants'=>$sx===$sy?'I and III':'II and IV',
+        'sampled maximum radius'=>round($tip,2),'origin symmetry'=>true,'polar axis symmetry'=>false,
+        'vertical symmetry'=>false,'proof'=>'Reversed control points are negatives, all controls in opposite quadrants. The drawing alone does not specify an exact equation.'];
+}

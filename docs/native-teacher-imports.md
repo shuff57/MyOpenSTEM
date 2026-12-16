@@ -158,3 +158,19 @@ php tests/stemstudio_independent.php
 python3 -m unittest discover -s tests -p 'test_stemstudio*.py'
 php tests/stemstudio_wrong_keys.php --live
 ```
+
+## Automatic approval for worksheet imports
+
+The editor counts answers checked and questions ready to assign separately. A teacher still chooses when to assign. Approved essay references do not convert essays to automatically graded questions.
+
+New conversions can resolve specific source warnings after comparing the student prompt and actual rendered image against the original scan. This covers originally empty keys, shared images, numbered labels, source crops and figure-only exercises. The converter checks the trace, printed exercise number, figure identity, crop review and provenance of repeated directions. A blind reader separately traces numbered labels before a different model compares them with the key. A mathematical check can establish half-turn symmetry directly from reversed, negated cubic control points on two-lobed polar drawings.
+
+The server retains the original warning and signs the scan digest together with the answer and question. A change to the prompt, key, diagram or proof invalidates that signature. A missing exercise, unmatched label, uncertain crop, exposed answer, missing evidence or provider failure leaves the affected warning unresolved. The extra source stage allows up to 24 model requests and stops starting requests after 210 seconds. A request already in progress can take another 70 seconds. Existing drafts keep their prior review state.
+
+### December 15 pilot measurement
+
+The staged test reused 31 documents, 53 saved pages and all 410 frozen prompts and proposed keys. It reran independent checks and source comparisons, including follow-up checks for inherited directions and polar symmetry. It did not rerun OCR. The earlier automatic count was 320. On this run 319 passed without a source warning and 83 passed with signed source evidence. The native compiler accepted **402/410 (98.049%)** without a teacher override. All 402 had passing answers in the prior assistant-reviewed ledger. Of 406 positive answer checks, 403 had ledger support. The gate held eight questions for review, including all five missing, uncertain or incorrect keys.
+
+This measures approval against a fixed benchmark. It does not establish a 98% rate on new worksheets or across repeated model calls. One more hold would put this result below the target. The separate figure review still flags a dense direction field at reduced size on differential equations question 5, which cleared the answer gate. Full upstream acceptance remains false.
+
+Run the verification command above with `--automatic` appended to require more than 98% automatic approvals. The scorer checks the prior answer verdict and scan hash and rejects teacher overrides. Run `php tests/stemstudio_approval.php` offline. On a disposable configured installation run `php tests/stemstudio_source_controls.php --live` and `php tests/stemstudio_wrong_keys.php --live` for provider controls. Replay signed drafts with the original test signing secret to exercise native compilation before any simulated approval.

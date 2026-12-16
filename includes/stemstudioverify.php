@@ -226,9 +226,17 @@ function stemStudioVerification(array $item): ?string {
     return $rule[1];
 }
 
+// For warned questions stemStudioVerification requires a valid signature
+// covering the warning, source check, image ID, prompt and answer together.
+function stemStudioSourceReady(array $item): bool {
+    return empty($item['sourceWarning']) || (($item['sourceCheck']['version']??null)===1 &&
+        is_string($item['sourceCheck']['pageHash']??null) &&
+        preg_match('/^[a-f0-9]{64}$/D',$item['sourceCheck']['pageHash']));
+}
+
 function stemStudioUpdateVerification(array &$item): void {
     $method=stemStudioVerification($item);
     $item['answerVerified']=$method!==null;
-    $item['verified']=$method!==null && empty($item['sourceWarning']);
+    $item['verified']=$method!==null && stemStudioSourceReady($item);
     $item['verification']=$method===null?'':($item['verified']?'Verified · ':'Answer checked · Source review required · ').$method;
 }
