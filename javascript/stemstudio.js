@@ -1,7 +1,7 @@
 'use strict';
 
 import {draftSession} from './stemstudio-session.js';
-import {builder} from './stemstudio-builder.js';
+import {builder} from './stemstudio-builder.js?v=28';
 
 (() => {
     const root = document.getElementById('stem-studio');
@@ -166,7 +166,11 @@ import {builder} from './stemstudio-builder.js';
         field(controls, 'Points', item.points, value => { item.points = Number(value); invalidateDraft(); }, {type: 'number', min: part ? 0.01 : 1});
         field(card, item.type === 'string' ? 'Prompt with ___ for the blank' : 'Prompt', item.prompt,
             value => { item.prompt = value; invalidateDraft(); }, {rows: 2});
-        if (item.sourceWarning) node('p',item.sourceWarning,card).className='studio-error';
+        const warning=item.sourceWarning ? node('p',item.sourceWarning,card) : null;
+        if (warning) {
+            warning.className='studio-error';
+            warning.hidden=Boolean(item.verified && item.sourceCheck);
+        }
         const needsReference = item.type==='essay' || (item.type==='multipart' &&
             item.parts?.some(sub => sub.type==='essay' && !sub.referenceKey));
         if (item.referenceKey || (item.worksheetImport && needsReference)) field(card,'Teacher reference only',item.referenceKey,value=>{item.referenceKey=value;invalidateDraft();},{rows:2});
@@ -215,6 +219,8 @@ import {builder} from './stemstudio-builder.js';
             const clearReview=()=>{
                 item.verified=item.answerVerified=false;
                 delete item.answerSeal;
+                delete item.sourceCheck;
+                if (warning) warning.hidden=false;
                 delete item.answerCheck;
                 status.hidden=true;
                 approval.parentElement.hidden=false;

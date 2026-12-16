@@ -290,7 +290,7 @@ function stemStudioGraphChecks(array &$questions,array $pages,array $regions,cal
     foreach ($questions as $i=>$item) {
         if (!empty($item['answerVerified']) || $item['type']!=='essay' || !empty($item['variants']) ||
             !empty($item['parts']) || !empty($item['figure']) || !empty($item['tolerance']) || ($key=stemStudioProposedKey($item))===null) continue;
-        $facts=stemStudioEllipseFacts($item)??stemStudioTrigFacts($item);
+        $facts=stemStudioEllipseFacts($item)??stemStudioTrigFacts($item)??stemStudioPolarLobes($item);
         if ($facts===null) continue;
         $graphs[]=['index'=>$i,'prompt'=>$item['prompt'],'facts'=>$facts,'proposed'=>$key];
     }

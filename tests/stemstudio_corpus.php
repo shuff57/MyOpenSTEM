@@ -83,17 +83,28 @@ foreach ($files as $file) {
             }
             if (count($pages)!==count($trace['pages'])) throw new RuntimeException('Missing benchmark scans');
             foreach ($draft['questions'] as &$q) {
-                unset($q['answerCheck'],$q['answerSeal'],$q['approved']);
+                unset($q['sourceCheck'],$q['answerCheck'],$q['answerSeal'],$q['approved']);
                 stemStudioUpdateVerification($q);
             }
             unset($q);
             stemStudioCheckImportedAnswers($draft,$trace,$pages);
+            stemStudioCheckSources($draft,$trace,$pages);
             $serialized=json_encode($draft,JSON_THROW_ON_ERROR);
             $draft=json_decode($serialized,true,100,JSON_THROW_ON_ERROR);
             foreach ($draft['questions'] as $q) {
                 if ($q['answerVerified']!==(stemStudioVerification($q)!==null)) throw new RuntimeException('Stale verification');
             }
             if (!file_put_contents("$verification/$id.json",$serialized)) throw new RuntimeException('Cannot save checks');
+        }
+        if ($replay) {
+            $eligible=[];
+            foreach (stemStudioSourceGroups($draft['questions'],$trace) as $group) {
+                foreach ($group as $entry) $eligible[$entry['index']]=true;
+            }
+            foreach ($draft['questions'] as $i=>$question) {
+                if (isset($question['sourceCheck']) && (!isset($eligible[$i]) || !stemStudioVerifiedArithmetic($question)))
+                    throw new RuntimeException("Invalid source approval at $i");
+            }
         }
         $result=['document'=>$id,'items'=>count($draft['questions']),'verified'=>0,'review'=>0,'missing'=>0,'errors'=>[]];
         foreach ($draft['questions'] as $i=>&$item) {
@@ -104,7 +115,10 @@ foreach ($files as $file) {
                 $bad[$field]='invalid key';
                 if (stemStudioVerification($bad)!==null) throw new RuntimeException('Changed answer retained verification');
             }
-            if (!stemStudioVerifiedArithmetic($item)) {
+            if (stemStudioVerifiedArithmetic($item)) {
+                unset($item['approved']);
+                stemStudioCompileQuestion($item,true);
+            } else {
                 $result['review']++;
                 try {
                     stemStudioCompileQuestion($item,true);
@@ -112,8 +126,8 @@ foreach ($files as $file) {
                 } catch (InvalidArgumentException $expected) {}
             }
             if (stemStudioNeedsReference($item)) $result['missing']++;
-            // Simulate approval only for the native rendering check.
-            $item['approved']=true;
+            // Only held items need a simulated approval for rendering.
+            if (!stemStudioVerifiedArithmetic($item)) $item['approved']=true;
         }
         unset($item);
         foreach (stemStudioCheckDraft($DBH,$draft,true) as $check) {

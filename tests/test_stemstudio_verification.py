@@ -42,6 +42,21 @@ class VerificationTests(unittest.TestCase):
             unchanged(before, after)
         unchanged(before, dict(after, verified=False))
 
+    def test_signed_source_result(self):
+        before = dict(self.original, sourceWarning="Check the scan")
+        proof = {"version": 1, "pageHash": "d" * 64}
+        after = dict(self.checked, sourceWarning="Check the scan", sourceCheck=proof)
+        unchanged(before, after)
+        for change in (
+            {"sourceCheck": dict(proof, version=2)},
+            {"sourceCheck": dict(proof, pageHash="")},
+            {"answerSeal": ""},
+            {"answerVerified": False},
+            {"verified": False},
+        ):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                unchanged(before, dict(after, **change))
+
     def test_incomplete_metadata(self):
         for field, value in (
             ("answerSeal", ""),
