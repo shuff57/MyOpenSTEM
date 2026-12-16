@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/stemstudiousage.php';
 require_once __DIR__ . '/stemstudiofigures.php';
 require_once __DIR__ . '/stemstudiokeys.php';
 require_once __DIR__ . '/stemstudioindependent.php';
@@ -428,6 +429,23 @@ function stemStudioConvertDocument(array $attachment, string $title): array {
     global $CFG;
     if (!stemStudioModelReady()) throw new InvalidArgumentException(_('Configure a drafting model first.'));
     $selection = stemStudioModelSettings()['document']['draft'];
+    $dir = $CFG['GEN']['stem_import_usage_dir'] ?? null;
+    if (!$dir) return stemStudioRunConversion($attachment, $title, $selection);
+    $meter = new StemStudioUsage($dir, $selection['provider']);
+    StemStudioUsage::$active = $meter;
+    $success = false;
+    try {
+        $draft = stemStudioRunConversion($attachment, $title, $selection);
+        $success = true;
+        return $draft;
+    } finally {
+        StemStudioUsage::$active = null;
+        $meter->write(['finished'=>time(), 'success'=>$success, 'questions'=>count($draft['questions']??[])]);
+    }
+}
+
+function stemStudioRunConversion(array $attachment, string $title, array $selection): array {
+    global $CFG;
     $settings = ['ai_model'=>$selection['model'], 'ai_native_tools'=>true];
     $env = [];
     if ($selection['provider']==='claude') {
@@ -464,15 +482,23 @@ function stemStudioConvertDocument(array $attachment, string $title): array {
         // The launcher sets the per-page limit for both live imports and the harness.
         // Allow time to persist the trace and the source crops after the final model call.
         $documentTimeout=60+min(840,330*count($pages));
+        $meter = StemStudioUsage::$active;
+        if ($meter) {
+            $meter->write(['pages'=>count($pages)]);
+            $env['VERSHION_IMPORT_USAGE'] = $meter->path;
+        }
         stemStudioEngine($dir,$env+['VERSHION_IMPORT_DOCUMENT'=>"$dir/pages.txt",'VERSHION_IMPORT_TRACE'=>"$dir/trace.json",
             'VERSHION_IMPORT_HINT'=>STEM_STUDIO_TRANSCRIPTION_HINT],$documentTimeout);
         $trace = json_decode(file_get_contents("$dir/trace.json"),true,80,JSON_THROW_ON_ERROR);
         if (count($trace['pages'])!==count($pages)) throw new RuntimeException(_('The conversion did not account for all pages.'));
         foreach ($trace['pages'] as $index=>$page) $trace['pages'][$index]['page']=$first+$index;
         $draft = stemStudioConvertTrace($dir,$trace,$title);
+        if ($meter) $meter->stage = 'answers';
         stemStudioCompleteKeys($draft);
         $scans=array_combine(range($first,$first+count($pages)-1),$pages);
+        if ($meter) $meter->stage = 'verification';
         stemStudioCheckImportedAnswers($draft,$trace,$scans);
+        if ($meter) $meter->stage = 'source';
         stemStudioCheckSources($draft,$trace,$scans);
         return $draft;
     });

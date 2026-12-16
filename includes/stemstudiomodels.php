@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/stemstudiousage.php';
 
 class StemStudioModelRetry extends RuntimeException {
     public function __construct(string $message, public readonly int $retryAfter, public readonly bool $throttled) {
@@ -94,8 +95,14 @@ function stemStudioAiRequest(string $provider, string $path, ?array $payload, in
     }
     $curl = curl_init($url);
     curl_setopt_array($curl, $options);
+    $meter = $provider === 'claude' && $path === '/v1/messages' ? StemStudioUsage::$active : null;
+    $call = $meter?->start($payload['model']);
     $response = curl_exec($curl);
     $status = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+    if ($meter) {
+        $reply = is_string($response) ? json_decode($response, true) : null;
+        $meter->end($call, $status, is_array($reply) ? $reply : null);
+    }
     if ($status !== 200 || !is_string($response) || strlen($response) > 200000) {
         $message = _('The AI model did not complete the request. Try again in a moment.');
         if ($provider === 'claude') {

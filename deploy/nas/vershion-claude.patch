@@ -85,3 +85,43 @@
      if let Some(warning) = label_warning {
          converted.warnings.push(warning);
      }
+--- a/src/ai.rs
++++ b/src/ai.rs
+@@ -2264,4 +2264,19 @@
+ #[cfg(not(target_arch = "wasm32"))]
+ fn post_json_step(url: &str, body: Value, key: Option<&str>, step: Option<&str>) -> Result<Value, String> {
++    // The host supplies a per-import private path. Never record prompts, images,
++    // headers or model output. An unmatched start means unknown billing.
++    let meter = crate::env_var_os("VERSHION_IMPORT_USAGE");
++    let record = |event: Value| -> Result<(), String> {
++        use std::io::Write;
++        if let Some(path) = &meter {
++            let line = format!("{event}\n");
++            std::fs::OpenOptions::new().create(true).append(true).open(path)
++                .and_then(|mut f| f.write_all(line.as_bytes()))
++                .map_err(|_| "Cannot record worksheet usage".to_string())?;
++        }
++        Ok(())
++    };
++    static CALL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
++    let call = CALL.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+     let timeout = call_timeout()?;
+     let send = || {
+@@ -2278,8 +2293,11 @@
+     // repeat or double-bill work. Every other failure is reported at once.
+     let refused = |e: &ureq::Error| matches!(e, ureq::Error::Io(io) if io.kind() == std::io::ErrorKind::ConnectionRefused);
++    record(json!({"start":call,"model":body["model"]}))?;
+     let first = send();
+     let sent = match first {
+         Err(e) if refused(&e) => {
+             std::thread::sleep(std::time::Duration::from_millis(REFUSED_RETRY_MS));
++            record(json!({"end":call,"status":0}))?;
++            record(json!({"start":call,"model":body["model"]}))?;
+             send()
+         }
+@@ -2291,4 +2309,5 @@
+     let v: Value = serde_json::from_str(&text)
+         .map_err(|e| format!("{url} did not answer with JSON ({e})."))?;
++    record(json!({"end":call,"status":status,"model":v["model"],"usage":v["usage"],"id":v["id"]}))?;
+     if !(200..300).contains(&status) {
+         let msg = v.pointer("/error/message").and_then(Value::as_str).or_else(|| v.get("error").and_then(Value::as_str)).unwrap_or("request failed");
