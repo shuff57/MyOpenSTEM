@@ -34,6 +34,9 @@ def lookup(root, source, page_index):
         if index is None:
             continue
         number = item.get('number') or item.get('label')
+        label = re.fullmatch(r'(?:Puzzle|Question|Exercise)\s*#?\s*(\d+)[.)]?', str(number).strip(), re.I)
+        if label:
+            number = int(label[1])
         entries[str(number)] = page['questions'][index]
     return entries
 

@@ -126,9 +126,17 @@ foreach (['6 - (1)/(6)'=>[35,6],'2 (1)/(3) + \left(-1 (2)/(3)\right)'=>[2,3],
     verifyStudio(stemStudioFractionProblem($s)===$expected,$s);
 echo "$checks total checks including fractions\n";
 $lines=[['type'=>'string','prompt'=>'___','title'=>'Page 1 · A','blankanswer'=>'X','diagram'=>['id'=>'rectangle','alt'=>'Rectangle']],
-    ['type'=>'string','prompt'=>'___','title'=>'Page 1 · 1','blankanswer'=>'']];
+    ['type'=>'string','prompt'=>'___','title'=>'Page 1 · 1','blankanswer'=>'','sourceWarning'=>'Review crop.'],
+    ['type'=>'essay','prompt'=>'In the cell pictured above, how many chromosomes are visible?'],
+    ['type'=>'essay','prompt'=>'Name the phases.']];
 stemStudioReviewBlanks($lines);
 verifyStudio($lines[1]['type']==='essay' && isset($lines[1]['sourceWarning']) && $lines[1]['diagram']===$lines[0]['diagram'],'Lost shared image or blank key');
+verifyStudio(str_contains($lines[1]['sourceWarning'],'Review crop.'),'Lost source warning on blank');
+verifyStudio($lines[2]['diagram']===$lines[0]['diagram'] && isset($lines[2]['sourceWarning']),'Lost referenced image');
+verifyStudio(!isset($lines[3]['diagram']),'Unrelated exercise inherited a figure');
+$ambiguous=[$lines[0],$lines[1],['type'=>'essay','prompt'=>'Use the graph above.']];
+stemStudioReviewBlanks($ambiguous);
+verifyStudio(!isset($ambiguous[2]['diagram']) && isset($ambiguous[2]['sourceWarning']),'Ambiguous figure assigned');
 verifyStudio(str_contains($lines[0]['prompt'],'A.'),'Lost lettered label');
 $multi=stemStudioConvertKind("First ___\nSecond ___",['Blank'=>['accept'=>[['2'],['72']]]],1);
 verifyStudio($multi['type']==='multipart' && !isset(stemStudioCheckDraft($DBH,['questions'=>[$multi]],true)[0]['error']),'Multi-blank import failed');

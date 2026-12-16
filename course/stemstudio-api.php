@@ -12,6 +12,10 @@ require_once '../includes/stemstudiobookdrafts.php';
 require_once '../includes/stemstudioworksheet.php';
 require_once '../includes/stemgradequeue.php';
 
+// Allow for Word conversion, 900 seconds of document processing and up to
+// ten 70-second answer batches before declaring an import abandoned.
+const STEM_STUDIO_IMPORT_EXPIRY = 1800;
+
 $aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 $cid = Sanitize::onlyInt($_GET['cid'] ?? 0);
 if (!isset($teacherid) || $aid < 1 || $cid < 1 || !empty($_SESSION['stuview'])) {
@@ -44,7 +48,7 @@ try {
     }
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'lastImport') {
         $last = stemStudioLoad($DBH,$aid,$userid,'lastImport')['document'];
-        if (($last['state'] ?? '') === 'running' && $last['started'] <= time()-1500) {
+        if (($last['state'] ?? '') === 'running' && $last['started'] <= time()-STEM_STUDIO_IMPORT_EXPIRY) {
             $last['state'] = 'failed';
         }
         stemStudioJson(['conversion'=>$last]);
@@ -88,7 +92,7 @@ try {
         }
         $title = stemStudioText($file['name'],254,true);
         $previous = stemStudioLoad($DBH,$aid,$userid,'lastImport');
-        if (($previous['document']['state'] ?? '') === 'running' && $previous['document']['started'] > time()-1500) {
+        if (($previous['document']['state'] ?? '') === 'running' && $previous['document']['started'] > time()-STEM_STUDIO_IMPORT_EXPIRY) {
             throw new StemStudioConflict(_('An import is already running. Check the latest import instead.'));
         }
         if (!stemStudioModelReady()) throw new InvalidArgumentException(_('Configure a drafting model first.'));

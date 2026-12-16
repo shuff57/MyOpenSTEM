@@ -1,0 +1,74 @@
+// Include in the patched verSHion ai module for cargo test --lib studio_boxes.
+#[cfg(test)]
+mod studio_boxes {
+    use super::*;
+
+    fn normalize(boxes: Value) -> (Value, bool) {
+        let img = image::GrayImage::new(1200, 1600);
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        img.write_to(&mut bytes, image::ImageFormat::Png).unwrap();
+        let questions: Vec<_> = boxes
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|b| json!({"figure":{"box":b,"alt":"retain this"},"label":"1"}))
+            .collect();
+        let raw = json!({"bank":{"questions":questions}}).to_string();
+        let (out, changed) = normalize_page_boxes(raw.clone(), bytes.get_ref());
+        if !changed {
+            assert_eq!(raw, out);
+        }
+        (serde_json::from_str(&out).unwrap(), changed)
+    }
+
+    #[test]
+    fn scale_both_axes_and_preserve_labels() {
+        let (out, changed) = normalize(json!([[80, 120, 400, 600], [1200, 600, 1520, 1140]]));
+        assert!(changed);
+        assert_eq!(
+            out["bank"]["questions"][0]["figure"]["box"],
+            json!([50, 100, 250, 500])
+        );
+        assert_eq!(
+            out["bank"]["questions"][1]["figure"]["box"],
+            json!([750, 500, 950, 950])
+        );
+        assert_eq!(out["bank"]["questions"][0]["figure"]["alt"], "retain this");
+    }
+
+    #[test]
+    fn leave_uncertain_or_normalized_coordinates_for_review() {
+        for boxes in [
+            json!([[0, 50, 400, 1000], [750, 500, 1000, 950]]),
+            json!([[0.1, 0.1, 0.5, 0.5], [0.5, 0.5, 0.9, 0.9]]),
+            json!([[1100, 20, 1200, 60]]),
+            json!([[0, 50, 400, 600], [1100, 500, 1800, 950]]),
+            json!([[0, 50, 400, 600], [1100, 500, 1000, 950]]),
+            json!([[0, 50, 400, 600], [1100, 500, null, 950]]),
+            json!([[0, 50, 400, 600], [1100, 500, 1200]]),
+        ] {
+            assert!(!normalize(boxes).1);
+        }
+    }
+
+    #[test]
+    #[ignore = "requires the private baseline scan and original model response"]
+    fn replay_geometry() {
+        let root = std::path::PathBuf::from(std::env::var_os("STUDIO_BASELINE").unwrap());
+        let bytes =
+            std::fs::read(root.join("pages/geometry-similar-triangles/page-03.png")).unwrap();
+        let trace: Value = serde_json::from_slice(
+            &std::fs::read(root.join("live/documents/geometry-similar-triangles/store/trace.json"))
+                .unwrap(),
+        )
+        .unwrap();
+        let raw = trace["pages"][2]["raw_reply"].as_str().unwrap();
+        let original = crate::ditto::import_text(raw, Some(&bytes), 3, "converted").unwrap();
+        assert_eq!(original.doc.questions.len(), 6);
+        let (fixed, changed) = normalize_page_boxes(raw.to_owned(), &bytes);
+        assert!(changed);
+        let result = crate::ditto::import_text(&fixed, Some(&bytes), 3, "converted").unwrap();
+        assert_eq!(result.doc.questions.len(), 8);
+        assert_eq!(result.figures, 8);
+    }
+}
