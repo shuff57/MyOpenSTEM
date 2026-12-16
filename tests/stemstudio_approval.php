@@ -15,6 +15,13 @@ function stemStudioModel($prompt,$input,$task,$schema,$images) {
     }
     if ($mode==='timeout') throw new RuntimeException();
     $row=['index'=>0,'matches'=>true,'supported'=>true,'clean'=>true,'evidence'=>'The exact prompt appears above a blank answer line.'];
+    if (isset($schema['properties']['results']['items']['properties']['detailsMatch'])) {
+        $row+=['sourceDetails'=>'The rider is near the left end.','studentDetails'=>'The rider is near the left end.',
+            'detailsMatch'=>true];
+        if ($mode==='noInventory') unset($row['studentDetails']);
+        if ($mode==='blankInventory') $row['sourceDetails']='   ';
+        if ($mode==='untypedInventory') $row['detailsMatch']='true';
+    }
     if (($mode==='rejectSecond' && $task==='hint') || ($mode==='rejectFirst' && $task==='draft')) $row['matches']=false;
     if ($mode==='duplicate') return ['results'=>[$row,$row]];
     if ($mode==='foreign') $row['index']=9;
@@ -128,6 +135,11 @@ $path=dirname(__DIR__).stemStudioFigurePath($id);
 try {
     $item=$base;
     $item['diagram']=['id'=>$id];
+    $editable=['diagram'=>['id'=>$id,'source'=>'geometry-diagram']];
+    foreach (['pass','noInventory','blankInventory','detailsMatch','untypedInventory'] as $mode) {
+        $rows=stemStudioCompareSource([$editable],[['index'=>0,'hasFigure'=>true]],$path);
+        checkApproval(isset($rows[0])===($mode==='pass'),'Figure evidence '.$mode);
+    }
     $item['sourceWarning']='Check the figure and instructions against the source. This image is a source crop. Check for visible answers.';
     stemStudioRecordCheck($item,'blind');
     $review['issues_after'][0]['message']=$overlap;
