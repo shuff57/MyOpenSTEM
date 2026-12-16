@@ -13,8 +13,8 @@ require_once '../includes/stemstudioworksheet.php';
 require_once '../includes/stemgradequeue.php';
 
 // Allow for Word conversion, 900 seconds of document processing and up to
-// ten 70-second answer batches before declaring an import abandoned.
-const STEM_STUDIO_IMPORT_EXPIRY = 1800;
+// twelve 70-second answer batches before declaring an import abandoned.
+const STEM_STUDIO_IMPORT_EXPIRY = 1920;
 
 $aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
 $cid = Sanitize::onlyInt($_GET['cid'] ?? 0);

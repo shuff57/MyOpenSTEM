@@ -1,0 +1,75 @@
+<?php
+// Reference answers only. These routines cannot set the verification or approval bits.
+function stemStudioCalculatedReference(array $item): ?string {
+    $prompt=stemStudioPlainProblem($item['prompt']);
+    if ($item['type']==='essay' && !isset($item['diagram'])) {
+        if (($interest=stemStudioInterestReference($prompt))!==null) return $interest;
+        if (($vector=stemStudioVectorReference($prompt))!==null) return $vector;
+    }
+    return null;
+}
+function stemStudioInterestReference(string $text): ?string {
+    $amount='\$([1-9]\d{0,2}(?:,\d{3}){1,2}|[1-9]\d{0,8})(?:\.(\d{2}))? at (\d{1,3}(?:\.\d{1,4})?)%';
+    if (preg_match('~^Use simple interest to find the ending balance\. '.$amount.' for (.+) years?\.?$~D',$text,$m)) {
+        $duration=stemStudioRational(preg_replace('~\((\d+)\)/\((\d+)\)~','$1/$2',$m[4]));
+        if (!$duration || $duration[0]<=0 || $duration[0]/$duration[1]>100) return null;
+        $factor=1+($m[3]/100)*$duration[0]/$duration[1];
+    } elseif (preg_match('~^Find the total value of the investment after the time given\. '.$amount.' compounded (annually|semiannually|quarterly|monthly) for ([1-9]\d?) years?\.?$~D',$text,$m)) {
+        $periods=['annually'=>1,'semiannually'=>2,'quarterly'=>4,'monthly'=>12][$m[4]];
+        $factor=(1+$m[3]/(100*$periods))**($periods*$m[5]);
+    } else return null;
+    $balance=((float)str_replace(',','',$m[1])+(int)$m[2]/100)*$factor;
+    if (!is_finite($balance) || $balance>1e10) return null;
+    return '$'.number_format($balance,2,'.',',');
+}
+
+function stemStudioVectorReference(string $text): ?string {
+    if (!preg_match('~^Find (the cross product of the given vectors|a vector that is perpendicular to the given vectors|the area of a (?:triangle|parallelogram) with the given (?:vertices|vectors as two adjacent sides)|the volume of a parallelepiped with the given vectors as adjacent edges)\. (.+)$~D',$text,$parts)) return null;
+    $body=strtr($parts[2],['\langle'=>'(', '\rangle'=>')']);
+    $vector='(-?\d{1,3}), *(-?\d{1,3}), *(-?\d{1,3})';
+    $count=preg_match_all('~([A-Z]|\\\\vec\{[a-z]\}) *= *\( *'.$vector.' *\)~',$body,$rows,PREG_SET_ORDER);
+    $volume=str_contains($parts[1],'volume');
+    $needed=$volume?3:2;
+    $values=[];
+    foreach ($rows as $row) $values[$row[1]]=array_map('intval',array_slice($row,2));
+    // Consume the entire declaration list. Decline extra instructions,
+    // duplicate names, missing coordinates and unsupported vector operations.
+    if (!$count || count($values)!==$count) return null;
+    $declarations=implode(' ',array_column($rows,0));
+    if (!str_ends_with($body,$declarations)) return null;
+    $prefix=trim(substr($body,0,-strlen($declarations)));
+    $subtract=static fn($b,$a)=>array_map(static fn($x,$y)=>$x-$y,$b,$a);
+    $vectors=[];
+    if (preg_match_all('~\\\\overrightarrow\{([A-Z])([A-Z])\}~',$body,$pairs,PREG_SET_ORDER)) {
+        $names=array_column($pairs,0);
+        $operator=str_contains($parts[1],'cross product')?' × ':' and ';
+        $expression=$volume && count($names)===3 ? $names[0].', '.$names[1].', and '.$names[2] : implode($operator,$names);
+        if ($prefix!==$expression.' Given:') return null;
+        foreach ($pairs as [,$a,$b]) {
+            if (!isset($values[$a],$values[$b])) return null;
+            $vectors[]=$subtract($values[$b],$values[$a]);
+        }
+    } elseif ($prefix==='' && str_contains($parts[1],'vertices') && $count===3) {
+        [$p,$q,$r]=array_values($values);
+        $vectors=[$subtract($q,$p),$subtract($r,$p)];
+    } elseif ($count===$needed && str_starts_with(array_key_first($values),'\vec')) {
+        $vectors=array_values($values);
+        $expected=str_contains($parts[1],'cross product')?implode(' × ',array_keys($values)):'';
+        if ($prefix!==$expected) return null;
+    }
+    if (count($vectors)!==$needed) return null;
+    [[$x,$y,$z],[$a,$b,$c]]=$vectors;
+    $cross=[$y*$c-$z*$b,$z*$a-$x*$c,$x*$b-$y*$a];
+    $label='⟨'.implode(', ',$cross).'⟩';
+    if ($volume) {
+        $value=abs(array_sum(array_map(static fn($v,$w)=>$v*$w,$cross,$vectors[2])));
+        return $value.' cubic units';
+    }
+    if (str_contains($parts[1],'perpendicular') && !array_filter($cross)) return null;
+    if (!str_contains($parts[1],'area')) return $label;
+    $square=array_sum(array_map(static fn($v)=>$v*$v,$cross));
+    $d=str_contains($parts[1],'triangle')?2:1;
+    $root=(int)sqrt($square);
+    $area=$root*$root===$square ? (string)($root/$d) : '√'.$square.($d===2?' / 2':'');
+    return $area.' square units (cross product '.$label.')';
+}

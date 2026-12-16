@@ -167,7 +167,9 @@ import {builder} from './stemstudio-builder.js';
         field(card, item.type === 'string' ? 'Prompt with ___ for the blank' : 'Prompt', item.prompt,
             value => { item.prompt = value; invalidateDraft(); }, {rows: 2});
         if (item.sourceWarning) node('p',item.sourceWarning,card).className='studio-error';
-        if (item.referenceKey || (item.worksheetImport && item.type==='essay')) field(card,'Teacher reference only',item.referenceKey,value=>{item.referenceKey=value;invalidateDraft();},{rows:2});
+        const needsReference = item.type==='essay' || (item.type==='multipart' &&
+            item.parts?.some(sub => sub.type==='essay' && !sub.referenceKey));
+        if (item.referenceKey || (item.worksheetImport && needsReference)) field(card,'Teacher reference only',item.referenceKey,value=>{item.referenceKey=value;invalidateDraft();},{rows:2});
         if (item.type === 'plot') {
             field(controls,'Drawing tool',item.plotMode || 'dot',v=>{item.plotMode=v;invalidateDraft();},
                 {choices:{dot:'Point',line:'Line',lineseg:'Segment',vector:'Vector'}});
@@ -206,7 +208,7 @@ import {builder} from './stemstudio-builder.js';
             const review=node('div',null,card);
             review.className='studio-review';
             const approval=field(review,'Needs review · I checked the source, response type and answer',item.approved,v=>{item.approved=v;invalidateDraft();},{type:'checkbox'});
-            if (item.type==='essay' && !item.referenceKey) node('p','No suggested key. Add a reference or review this response manually.',review);
+            if (needsReference && !item.referenceKey) node('p','No suggested key. Add a reference or review this response manually.',review);
             const status=node('strong',item.verification || 'Independently verified',review);
             status.hidden=!item.verified;
             approval.parentElement.hidden=Boolean(item.verified);

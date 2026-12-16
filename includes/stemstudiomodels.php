@@ -161,7 +161,8 @@ function stemStudioModel(string $instruction, array $content, string $task = 'dr
     if ($attachment !== null && $provider !== 'claude') {
         throw new InvalidArgumentException(_('Worksheet PDFs and images require Claude as the drafting model.'));
     }
-    $userMessage = ['role' => 'user', 'content' => $attachment === null ? $text : [$attachment, ['type' => 'text', 'text' => $text]]];
+    $blocks = $attachment === null ? [] : (array_is_list($attachment) ? $attachment : [$attachment]);
+    $userMessage = ['role'=>'user', 'content'=>$blocks ? [...$blocks, ['type'=>'text','text'=>$text]] : $text];
     if ($provider === 'claude') {
         $payload = ['model' => $model, 'system' => $instruction,
             'max_tokens' => $task === 'draft' ? 8192 : 2048, 'messages' => [$userMessage]];
