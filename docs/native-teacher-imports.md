@@ -100,3 +100,28 @@ The comparator checks the persisted question text, directions, subparts, choice 
 | Revised teacher instructions | 352/357 | 53/53 | 405/410 |
 
 The teacher run took 914 seconds. It had 401 normalized matches, four additional statistics matches with the printed subtitle, and five unresolved differences. Algebra systems 13–14 included an extra heading, higher derivatives 9–10 repeated instructions and the confidence interval exercise differed in formatting, heading and choice labels. All 410 previews retained the imported prompts. The 120 required editable figures were present. The check verifies referenced media hashes but cannot establish every diagram's visual accuracy, correctness of generated answers or performance on unseen worksheets. The upstream acceptance result remains false. Its narrower content comparator and its structural rules are unchanged.
+
+### Answer correctness and functional visual fidelity
+
+The December 15 answer run used the saved 53-page teacher transcription and generated fresh answers with the configured Claude Sonnet 5.5 drafting model and local calculations. It did not rerun OCR. Supplied keys stay in place. Shared figures are sent once per batch with question indices and small geometry descriptions. An incomplete batch can be retried in smaller groups within a twelve-call limit. Reference answers for interest and vectors are suggestions. Only the existing independent checks can exempt a response from teacher approval.
+
+| Review | Passed | Rate |
+| --- | ---: | ---: |
+| Proposed answer or rubric | 405/410 | 98.78% |
+| Required editable figure | 118/120 | 98.33% |
+
+These are assistant review results on the development set. They are not independent teacher certification or an estimate for unseen worksheets. The reviewer compared proposed results with worksheet keys where available, calculations and source diagrams. The figure review compared the saved images with the original scans for labels, markings, scale, relationships and usable blank areas. It allows cosmetic styling differences and excludes supplemental source crops. A present key or a renderable figure alone earns no credit.
+
+The review withheld credit for cell-cycle label 4, relative dating 5 and 6, missing graph-family proof 2 and the explanation for similar triangles 8. That drawing shows four arcs instead of three at G. It and the dense slope field in differential equations 5 failed the visual review. All 410 questions rendered at three seeds after simulated approval in a disposable installation. The application independently verified 52 and required teacher approval for 358. Upstream acceptance remains false.
+
+To repeat the review on a disposable installation, use an empty private directory outside the web root. The first command contacts the configured provider. The second replays saved drafts offline and checks the source prompts, figures, approval gate and native previews.
+
+```sh
+php tests/stemstudio_corpus.php "$BENCHMARK/live/documents" --solve-to="$SOLVED"
+php tests/stemstudio_corpus.php "$BENCHMARK/live/documents" --answers="$SOLVED"
+python3 tests/stemstudio_fidelity.py "$BENCHMARK" "$SOLVED" "$LEDGER"
+# Review each row against the scan. Enter pass, wrong, uncertain or missing, and document the basis.
+python3 tests/stemstudio_fidelity.py "$BENCHMARK" "$SOLVED" "$LEDGER" --score
+```
+
+Keep the solved drafts and ledger private. Scoring checks the source and candidate hashes and the fixed denominators. Only documented passes count. Both rates must exceed 98% before rounding. Run `python3 tests/test_stemstudio_fidelity.py` for mutation tests and `php tests/stemstudio_keys.php` for the offline model contract.

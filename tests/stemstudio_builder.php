@@ -176,3 +176,33 @@ verifyStudio($prose['prompt']==='Pay $35 for \(x < 4\) and save $7.','Currency a
 $tex=stemStudioConvertKind('Compare $\$20 + x$ with $y > 4$.', ['Short'=>['sample'=>'']], 1);
 verifyStudio($tex['prompt']==='Compare \(\$20 + x\) with \(y > 4\).','Changed currency inside math');
 echo "$checks checks including native transcription\n";
+
+foreach ([[],[[],[]],[[' '],['']]] as $answers) {
+    $empty=stemStudioConvertKind('Complete the entries.', ['Blank'=>['accept'=>$answers]], 1);
+    verifyStudio(stemStudioNeedsReference($empty),'Empty answers must remain unresolved');
+}
+verifyStudio(!stemStudioNeedsReference($multi),'Keep multipart supplied answers');
+$parent=['type'=>'multipart','parts'=>[['type'=>'essay','prompt'=>'Explain.']]];
+verifyStudio(stemStudioNeedsReference($parent),'Missing multipart explanation');
+verifyStudio(!stemStudioNeedsReference($parent+['referenceKey'=>'0']),'Keep zero reference');
+$interest='Use simple interest to find the ending balance. $1,000.50 at 5% for 1 1/2 years.';
+verifyStudio(stemStudioInterestReference($interest)==='$1,075.54','Fractional years and cents');
+verifyStudio(stemStudioInterestReference(str_replace('1 1/2','1/0',$interest))===null,'Invalid duration');
+verifyStudio(stemStudioInterestReference($interest.' Apply fees.')===null,'Do not ignore new conditions');
+$compound='Find the total value of the investment after the time given. $100 at 10% compounded semiannually for 1 year.';
+verifyStudio(stemStudioInterestReference($compound)==='$110.25','Round once at maturity');
+$crossPrompt='Find the cross product of the given vectors. \vec{a} × \vec{b} \vec{a} = (1, 0, 0) \vec{b} = (0, 1, 0)';
+verifyStudio(stemStudioVectorReference($crossPrompt)==='⟨0, 0, 1⟩','Right-handed basis');
+verifyStudio(stemStudioVectorReference(str_replace('a} × \vec{b','b} × \vec{a',$crossPrompt))===null,'Avoid reversing cross products');
+verifyStudio(stemStudioVectorReference(str_replace('{b}','{a}',$crossPrompt))===null,'Duplicate names');
+verifyStudio(stemStudioVectorReference('Find the area of a triangle with the given vertices. A = (1,1,1) B = (4,1,1) C = (1,5,1)')==='6 square units (cross product ⟨0, 0, 12⟩)','Translate triangle vertices');
+verifyStudio(stemStudioVectorReference('Find the volume of a parallelepiped with the given vectors as adjacent edges. \vec{a} = (3,0,0) \vec{b} = (0,0,2) \vec{c} = (0,5,0)')==='30 cubic units','Unsigned volume');
+$refs=['questions'=>[['type'=>'essay','prompt'=>$compound,'points'=>1],['type'=>'essay','prompt'=>$interest,'referenceKey'=>'supplied','points'=>1]],'reviewNotes'=>''];
+stemStudioCompleteKeys($refs);
+$calculated=$refs['questions'][0];
+verifyStudio($refs['questions'][1]['referenceKey']==='supplied','Supplied reference preserved');
+verifyStudio($calculated['referenceKey']==='$110.25' && stemStudioVerification($calculated)===null,'Generated references still need approval');
+$calculated['approved']=true;
+$student=stemStudioRender($DBH,stemStudioCompileQuestion($calculated,true),7,true,false)['html'];
+verifyStudio(!str_contains($student,'110.25'),'Teacher reference leaked to student');
+echo "$checks checks passed including reference keys\n";
