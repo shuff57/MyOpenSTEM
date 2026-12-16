@@ -26,6 +26,7 @@ if VERSHION_IMPORT_DOCUMENT="$dir/pages.txt" "$dir/vershion"; then exit 1; fi
 echo "Launcher deadlines passed"
 git -C "$src" archive HEAD | tar -x -C "$dir"
 patch -d "$dir" -p1 < "$here/../deploy/nas/vershion-claude.patch"
+cp "$here/../deploy/nas/worksheet-cache.rs" "$dir/src/ai/"
 cp "$here/stemstudio_boxes.rs" "$dir/src/ai/studio_boxes_test.rs"
 printf '\n#[cfg(test)]\ninclude!("ai/studio_boxes_test.rs");\n' >> "$dir/src/ai.rs"
 export VERSHION_STORE_DIR="$dir/store"

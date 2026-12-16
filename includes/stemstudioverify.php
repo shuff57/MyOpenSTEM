@@ -50,6 +50,15 @@ function stemStudioFractionProblem(string $s): ?array {
 }
 
 function stemStudioIndependentNumber(string $s): ?array {
+    // Verify the original two signed operands, independently of the PDF parser.
+    if (preg_match('/^(Find each (?:sum|difference|product|quotient)|Calculate|Evaluate(?: each expression)?)\. (.+)$/D',$s,$pair)) {
+        $op = ['Find each sum'=>'+','Find each difference'=>'-','Find each product'=>'×','Find each quotient'=>'÷'][$pair[1]]??null;
+        $expr = preg_replace('/\((-?\d{1,5})\)/','$1',$pair[2]);
+        if (!preg_match('/[0-9)]\s*\(|\)\s*[0-9]/',$pair[2]) && preg_match('/^-?\d{1,5}\s*([-+×÷*])\s*-?\d{1,5}$/Du',$expr,$parts) &&
+            ($op===null || $op===str_replace('*','×',$parts[1])) && ($answer=stemStudioArithmeticValue($expr))!==null) {
+            return [$answer,'Signed integer arithmetic'];
+        }
+    }
     if (($value=stemStudioArithmeticValue($s))!==null) return [$value,'Integer arithmetic or linear equation'];
     if (preg_match('/^Write each as a percent\. Round to the nearest tenth of a percent\. (\d{1,4}(?:\.\d{1,5})?)$/D',$s,$m))
         return [round($m[1]*100,1),'Percent conversion'];

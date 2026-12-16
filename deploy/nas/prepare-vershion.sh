@@ -10,6 +10,7 @@ build=$(mktemp -d "$cache/studio-build.XXXXXXXX")
 trap 'rm -rf "$build"' EXIT
 git -C "$src" archive HEAD | tar -x -C "$build"
 patch -d "$build" -p1 < "$(dirname "$0")/vershion-claude.patch"
+cp "$(dirname "$0")/worksheet-cache.rs" "$build/src/ai/"
 target=${CARGO_TARGET_DIR:-"$build/target"}
 cargo build --manifest-path "$build/Cargo.toml" --locked --target-dir "$target" --bin vershion
 mkdir -m 755 "$out"

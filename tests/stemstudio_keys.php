@@ -31,7 +31,7 @@ $reply=function ($batch) {
 };
 stemStudioCompleteKeys($draft);
 checkKeys(array_column($requests[0],'index')===[0,1,2] && count($requests[0][2]['parts'])===2);
-checkKeys(count($requests)===2 && array_column($requests[1],'index')===[1,2]);
+checkKeys(count($requests)===3 && array_column($requests[1],'index')===[1] && array_column($requests[2],'index')===[2]);
 [$first,$second,$third,$fourth,$fifth]=$draft['questions'];
 checkKeys($first['referenceKey']==='proposed' && $second['number']==='0');
 checkKeys($third['type']==='multipart' && $third['parts']===$multipart['parts'] && $third['referenceKey']==='proposed');

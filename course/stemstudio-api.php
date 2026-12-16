@@ -110,7 +110,8 @@ try {
         $word = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION))==='docx';
         $fingerprint = stemStudioImportFingerprint($file['tmp_name'],$word,$_POST,stemStudioModelSettings()['document']);
         $prior = stemStudioImportStatus($previous['document'],$usageDir);
-        if (($_POST['reuse']??'')==='1' && stemStudioReusableImport($previous['document'],$fingerprint)) {
+        $plan = ($_POST['reuse']??'')==='1' ? stemStudioImportRetryPlan($previous['document'],$fingerprint) : null;
+        if ($plan===[]) {
             $draft = $previous['document']['draft'];
             $draft['title'] = $draft['sourceLabel'] = $title;
             stemStudioJson(['draft'=>$draft,'reused'=>true,'usage'=>$prior,
@@ -133,6 +134,8 @@ try {
                 throw new InvalidArgumentException(_('Choose a DOCX, PDF, PNG, JPEG or WebP worksheet.'));
             }
             $draft = stemStudioConvertDocument(['type'=>$mime==='application/pdf'?'document':'image','bytes'=>$data,
+                'retryDraft'=>$plan ? $previous['document']['draft'] : null,'retryIndices'=>$plan,
+                'reuseFigures'=>($_POST['reuse']??'')==='1','fullConversion'=>($_POST['reuse']??'')!=='1',
                 'firstPage'=>$_POST['firstPage']??'', 'lastPage'=>$_POST['lastPage']??''],$title,$job['usageFile']);
             $job['state']='ready';
             $job['draft']=$draft;

@@ -125,3 +125,37 @@
 +    record(json!({"end":call,"status":status,"model":v["model"],"usage":v["usage"],"id":v["id"]}))?;
      if !(200..300).contains(&status) {
          let msg = v.pointer("/error/message").and_then(Value::as_str).or_else(|| v.get("error").and_then(Value::as_str)).unwrap_or("request failed");
+--- a/src/ai.rs
++++ b/src/ai.rs
+@@ -2025,6 +2025,16 @@
++include!("ai/worksheet-cache.rs");
++
+ /// One cropped picture through the figure agent, asking once more when the drawing copies the
+ /// question text. Some((image, spec)) only for a verified redraw that was saved; otherwise the
+ /// trace's failure says why the source crop stays. The trace is recorded either way.
+ async fn redraw_crop_async(crop: &[u8], stem: &str, printed_label: Option<&str>, question_index: usize, choice: Option<ChoiceRef>, cfg: &AiCfg) -> (Option<(crate::model::ImageRef, crate::model::FigureSpec)>, FigureImportTrace) {
++    #[cfg(not(target_arch = "wasm32"))]
++    let cache = crate::env_var_os("VERSHION_WORKSHEET_CACHE").map(|root|
++        worksheet_cache::key(std::path::Path::new(&root),crop,stem,printed_label,choice,cfg));
++    #[cfg(not(target_arch = "wasm32"))]
++    if let Some(path) = &cache
++        && let Ok(Some(hit)) = std::panic::catch_unwind(|| worksheet_cache::load(path,question_index,choice)) {
++        return hit;
++    }
+     let request = figure_request_for_item(stem, "", printed_label);
+     let mut run = crate::figure_agent::run_model_for_question_async(&request, Some(crop), cfg, stem).await;
+@@ -2050,4 +2060,14 @@
+             Err(e) => failure = Some(FigureFailure::new("storage_error", format!("The rendered figure could not be saved: {e}"), Some(&spec.id))),
+         }
++    }
++    #[cfg(not(target_arch = "wasm32"))]
++    if saved.as_ref().is_some_and(|(_,spec)| worksheet_cache::loses_labels(spec)) {
++        saved = None;
++        leak = Some("Check the original spring measurements and labels.".into());
++    }
++    #[cfg(not(target_arch = "wasm32"))]
++    if let (Some(path),Some((_,spec)),Some(png)) = (&cache,&saved,&run.png)
++        && run.review.as_ref().is_some_and(|v| v.matches && v.problems.is_empty()) {
++        worksheet_cache::save(path,spec,png);
+     }
+     let accepted = saved.is_some();

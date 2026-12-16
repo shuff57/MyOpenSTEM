@@ -72,3 +72,49 @@ mod studio_boxes {
         assert_eq!(result.figures, 8);
     }
 }
+
+#[cfg(test)]
+mod studio_boxes_cache {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn editable_replay_requires_matching_pixels_context_and_settings() {
+        let root = std::env::temp_dir().join(format!("studio-cache-{}",std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let mut cases = vec![(vec![1,2,3],"Plot.".to_owned(),"1".to_owned(),json!({
+            "id":"coordinate-grid","params":{"xmin":-5,"xmax":5,"equations":""}
+        }))];
+        if let Ok(fixture) = std::env::var("STUDIO_TERRA") {
+            let dir = std::path::PathBuf::from(fixture);
+            for name in ["graph-q1","slope-q1","hooke-spring-a"] {
+                let d:Value = serde_json::from_slice(&fs::read(dir.join(format!("{name}-spec.json"))).unwrap()).unwrap();
+                cases.push((fs::read(dir.join(d["source_crop"].as_str().unwrap())).unwrap(),
+                    d["prompt"].as_str().unwrap().into(),d["printed_label"].as_str().unwrap().into(),d["figure"].clone()));
+            }
+        }
+        for (crop,stem,label,fig) in cases {
+            let mut cfg = AiCfg::default();
+            let key = worksheet_cache::key(&root,&crop,&stem,Some(&label),None,&cfg);
+            let (spec,png) = crate::figure_agent::render_png(fig["id"].as_str().unwrap(),&fig["params"]).unwrap();
+            worksheet_cache::save(&key,&spec,&png);
+            if spec.id=="spring" {
+                assert!(worksheet_cache::loses_labels(&spec));
+                assert!(worksheet_cache::load(&key,2,None).is_none());
+                continue;
+            }
+            let (result,trace) = worksheet_cache::load(&key,2,None).expect("verified redraw");
+            assert!(trace.accepted && trace.question_index==2 && result.unwrap().1==spec);
+            assert_ne!(key,worksheet_cache::key(&root,&crop,"changed",Some(&label),None,&cfg));
+            assert_ne!(key,worksheet_cache::key(&root,b"other",&stem,Some(&label),None,&cfg));
+            assert_ne!(key,worksheet_cache::key(&root,&crop,&stem,None,None,&cfg));
+            cfg.model.push_str("-other");
+            assert_ne!(key,worksheet_cache::key(&root,&crop,&stem,Some(&label),None,&cfg));
+            worksheet_cache::save(&key,&spec,b"changed");
+            assert!(worksheet_cache::load(&key,2,None).is_none());
+            fs::write(&key,b"corrupt").unwrap();
+            assert!(worksheet_cache::load(&key,2,None).is_none());
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+}
