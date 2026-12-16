@@ -1,4 +1,21 @@
 <?php
+// A positive visual judgment cannot override a different scale reading.
+// Values are given in the same order and units, at the precision of the printed marks.
+function stemStudioScaleReadingsMatch(array $row): bool {
+    $source=$row['sourceReadings']??null;
+    $student=$row['studentReadings']??null;
+    if (!is_array($source) || !is_array($student) || !array_is_list($source) || !array_is_list($student)
+        || count($source)!==count($student)) return false;
+    if (($row['scaleStatus']??null)==='none') return $source===[];
+    if (($row['scaleStatus']??null)!=='measured' || !$source) return false;
+    foreach ($source as $i=>$value) {
+        $other=$student[$i];
+        if ((!is_int($value) && !is_float($value)) || (!is_int($other) && !is_float($other)) ||
+            !is_finite($value) || !is_finite($other) || $value!=$other) return false;
+    }
+    return true;
+}
+
 // Compare the student-facing material with the original page. Only a
 // successful check of the exact diagram and prompt can resolve a warning.
 function stemStudioCompareSource(array $questions,array $group,string $path,bool $blind=false): array {
@@ -16,9 +33,21 @@ function stemStudioCompareSource(array $questions,array $group,string $path,bool
         'supported'=>['type'=>'boolean'],'evidence'=>['type'=>'string']];
     $instructions='';
     if ($redraws) {
-        $fields+=['sourceDetails'=>['type'=>'string'],'studentDetails'=>['type'=>'string'],
+        $readings=['type'=>'array','items'=>['type'=>'number']];
+        $fields+=['scaleStatus'=>['type'=>'string','enum'=>['none','measured','uncertain']],
+            'sourceReadings'=>$readings,'studentReadings'=>$readings,'sourceDetails'=>['type'=>'string'],'studentDetails'=>['type'=>'string'],
             'detailsMatch'=>['type'=>'boolean']];
         $instructions="For each figure, first inventory the visible landmarks in sourceDetails using the original page alone. Describe their positions in studentDetails using the rendered image. For instruments include end ticks, graduations, riders, scales and liquid levels even in identification tasks. For graphs count intervals between numbered ticks independently on both axes. Set detailsMatch false for missing, changed or uncertain details. For questions without figures use empty details and true.\n";
+        $instructions.=<<<'SCALES'
+For measuring instruments, count minor intervals and distinct tick heights. Read the original
+and student images separately. In sourceReadings and studentReadings list each indicated
+position in reading order, using matching units and the printed precision. Include component
+readings such as each balance rider, the vernier zero and coincident tick, and the micrometer
+sleeve and aligned thimble tick. Never substitute an expected answer. Set scaleStatus to
+measured when all readings are clear, uncertain when an alignment is unclear, or none with
+two empty arrays when there is no indicated measurement. Include units in the details.
+
+SCALES;
     }
     $schema=stemStudioCheckSchema($fields);
     if ($blind) {
@@ -35,7 +64,7 @@ PROMPT,['exercises'=>$group],$blind?'hint':'draft',$schema,$blocks);
     $rows=stemStudioIndependentRows($reply,$group);
     foreach ($redraws as $i=>$_) {
         $row=$rows[$i]??[];
-        if (($row['detailsMatch']??null)!==true) unset($rows[$i]);
+        if (($row['detailsMatch']??null)!==true || !stemStudioScaleReadingsMatch($row)) unset($rows[$i]);
         foreach (['sourceDetails','studentDetails'] as $key) {
             if (!is_string($row[$key]??null) || mb_strlen(trim($row[$key]))<10) unset($rows[$i]);
         }
