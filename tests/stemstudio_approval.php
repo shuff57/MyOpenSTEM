@@ -18,6 +18,10 @@ function stemStudioModel($prompt,$input,$task,$schema,$images) {
     if (isset($schema['properties']['results']['items']['properties']['detailsMatch'])) {
         $row+=['sourceDetails'=>'The rider is near the left end.','studentDetails'=>'The rider is near the left end.',
             'detailsMatch'=>true,'scaleStatus'=>'measured','sourceReadings'=>[3.5,22],'studentReadings'=>[3.5,22.0]];
+        $row['sourceCounts']=$row['studentCounts']=[1,1,12,3,5,0,5,3,1];
+        if ($mode==='missingTable') $row['studentCounts']=[0,1,5,0,5,3,1];
+        if ($mode==='extraTick') $row['studentCounts']=[1,1,12,3,5,0,6,3,3];
+        if ($mode==='missingCounts') unset($row['sourceCounts']);
         if ($mode==='changedReading') $row['studentReadings'][1]=22.65;
         if ($mode==='missingReading') unset($row['sourceReadings']);
         if ($mode==='uncertainReading') $row['scaleStatus']='uncertain';
@@ -139,7 +143,7 @@ try {
     $item=$base;
     $item['diagram']=['id'=>$id];
     $editable=['diagram'=>['id'=>$id,'source'=>'geometry-diagram']];
-    foreach (['pass','noInventory','blankInventory','detailsMatch','untypedInventory','changedReading','missingReading','uncertainReading'] as $mode) {
+    foreach (['pass','missingTable','extraTick','missingCounts','noInventory','blankInventory','detailsMatch','untypedInventory','changedReading','missingReading','uncertainReading'] as $mode) {
         $rows=stemStudioCompareSource([$editable],[['index'=>0,'hasFigure'=>true]],$path);
         checkApproval(isset($rows[0])===($mode==='pass'),'Figure evidence '.$mode);
     }
@@ -186,6 +190,12 @@ $items=[$lookup,$metals,$metals];
 stemStudioLinkDensityTables($items);
 stemStudioLinkDensityTables($items);
 checkApproval($items[0]['prompt']===$lookup['prompt']."\n\nMetal | Typical density (g/cm³)\nAluminum | 2.70\nIron | 7.87",'Reference table only once');
+foreach ([[[0,0],true],[[0,1,5,0,5,3,1],true],[[1,0,12,3],true],
+    [[1,0,0,3],false],[[0,1,5,0,5,2,3],false],[[0,1,5,0,5,3,4],false],
+    [[0,1,5,0,5,3],false],[[0,0,1],false],[[false,0],false],[[0,-1],false]] as [$counts,$expected]) {
+    checkApproval(stemStudioFigureCountsMatch(['sourceCounts'=>$counts,'studentCounts'=>$counts])===$expected,
+        'Validate figure counts '.json_encode($counts));
+}
 foreach ([[],[$metals,['prompt'=>str_replace('7.87','9.00',$metals['prompt'])]],[$metals+['sourceWarning'=>'bad']]] as $sources) {
     $items=array_merge([$lookup],$sources);
     stemStudioLinkDensityTables($items);

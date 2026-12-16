@@ -16,6 +16,28 @@ function stemStudioScaleReadingsMatch(array $row): bool {
     return true;
 }
 
+// Table dimensions and scale marks are observable even when no value is being read.
+function stemStudioFigureCountsMatch(array $row): bool {
+    $counts=$row['sourceCounts']??null;
+    if (!is_array($counts) || !array_is_list($counts) || count($counts)<2 ||
+        $counts!==($row['studentCounts']??null)) return false;
+    foreach ($counts as $value) {
+        if (!is_int($value) || $value<0 || $value>10000) return false;
+    }
+    [$tables,$scales]=$counts;
+    $offset=2+2*$tables;
+    if (count($counts)!==$offset+5*$scales) return false;
+    for ($i=2;$i<$offset;$i++) {
+        if (!$counts[$i]) return false;
+    }
+    for ($i=$offset;$i<count($counts);$i+=5) {
+        foreach ([$counts[$i+3],$counts[$i+4]] as $type) {
+            if ($type<1 || $type>3 || !$counts[$i+$type-1]) return false;
+        }
+    }
+    return true;
+}
+
 // Compare the student-facing material with the original page. Only a
 // successful check of the exact diagram and prompt can resolve a warning.
 function stemStudioCompareSource(array $questions,array $group,string $path,bool $blind=false): array {
@@ -34,11 +56,20 @@ function stemStudioCompareSource(array $questions,array $group,string $path,bool
     $instructions='';
     if ($redraws) {
         $readings=['type'=>'array','items'=>['type'=>'number']];
-        $fields+=['scaleStatus'=>['type'=>'string','enum'=>['none','measured','uncertain']],
+        $counts=['type'=>'array','items'=>['type'=>'integer']];
+        $fields+=['sourceCounts'=>$counts,'studentCounts'=>$counts,'scaleStatus'=>['type'=>'string','enum'=>['none','measured','uncertain']],
             'sourceReadings'=>$readings,'studentReadings'=>$readings,'sourceDetails'=>['type'=>'string'],'studentDetails'=>['type'=>'string'],
             'detailsMatch'=>['type'=>'boolean']];
         $instructions="For each figure, first inventory the visible landmarks in sourceDetails using the original page alone. Describe their positions in studentDetails using the rendered image. For instruments include end ticks, graduations, riders, scales and liquid levels even in identification tasks. For graphs count intervals between numbered ticks independently on both axes. Set detailsMatch false for missing, changed or uncertain details. For questions without figures use empty details and true.\n";
         $instructions.=<<<'SCALES'
+Count printed data and response tables, then graduated instrument scales, even on identification
+tasks. Report sourceCounts from the original figure and studentCounts from the rendered image.
+Start each list with the number of tables and the number of scales. Append rows (including
+headers) and columns per table, then five integers per scale in reading order: counts of short,
+medium and long ticks including endpoints, then the first and last tick types (1 short, 2 medium,
+3 long). For example, one scale with three long and eight short ticks starting and ending long
+gives [0,1,8,0,3,3,3]. Use [0,0] if neither exists. A table transcribed as prose is missing.
+If a count is unclear set detailsMatch false. Check all panels and blank responses.
 For measuring instruments, count minor intervals and distinct tick heights. Read the original
 and student images separately. In sourceReadings and studentReadings list each indicated
 position in reading order, using matching units and the printed precision. Include component
@@ -64,7 +95,7 @@ PROMPT,['exercises'=>$group],$blind?'hint':'draft',$schema,$blocks);
     $rows=stemStudioIndependentRows($reply,$group);
     foreach ($redraws as $i=>$_) {
         $row=$rows[$i]??[];
-        if (($row['detailsMatch']??null)!==true || !stemStudioScaleReadingsMatch($row)) unset($rows[$i]);
+        if (($row['detailsMatch']??null)!==true || !stemStudioFigureCountsMatch($row) || !stemStudioScaleReadingsMatch($row)) unset($rows[$i]);
         foreach (['sourceDetails','studentDetails'] as $key) {
             if (!is_string($row[$key]??null) || mb_strlen(trim($row[$key]))<10) unset($rows[$i]);
         }
