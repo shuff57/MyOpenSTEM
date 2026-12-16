@@ -25,7 +25,7 @@ function stemStudioImportStatus(?array $job, ?string $directory): ?array {
 function stemStudioImportFingerprint(string $file, bool $word, array $fields, array $models): string {
     // Avoid replaying a fully approved draft created before measured springs
     // and coordinate-row parsing were supported. Existing assignments stay intact.
-    return hash('sha256',json_encode(['figures-v5',hash_file('sha256',$file),$word,$fields['firstPage']??'',
+    return hash('sha256',json_encode(['figures-v6',hash_file('sha256',$file),$word,$fields['firstPage']??'',
         $fields['lastPage']??'',$models['draft'],$models['hint']],JSON_THROW_ON_ERROR));
 }
 

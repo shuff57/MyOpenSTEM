@@ -19,6 +19,11 @@ function stemStudioModel($prompt,$input,$task,$schema,$images) {
         $row+=['sourceDetails'=>'The rider is near the left end.','studentDetails'=>'The rider is near the left end.',
             'detailsMatch'=>true,'scaleStatus'=>'measured','sourceReadings'=>[3.5,22],'studentReadings'=>[3.5,22.0]];
         $row['sourceCounts']=$row['studentCounts']=[1,1,12,3,5,0,5,3,1];
+        $row['distinctions']=$mode==='matchedPanels'?'preserved':'single';
+        if ($mode==='lostBoundary') $row['distinctions']='changed';
+        if ($mode==='unclearTexture') $row['distinctions']='uncertain';
+        if ($mode==='noComparison') unset($row['distinctions']);
+        if ($mode==='invalidComparison') $row['distinctions']=true;
         if ($mode==='missingTable') $row['studentCounts']=[0,1,5,0,5,3,1];
         if ($mode==='extraTick') $row['studentCounts']=[1,1,12,3,5,0,6,3,3];
         if ($mode==='missingCounts') unset($row['sourceCounts']);
@@ -143,9 +148,9 @@ try {
     $item=$base;
     $item['diagram']=['id'=>$id];
     $editable=['diagram'=>['id'=>$id,'source'=>'geometry-diagram']];
-    foreach (['pass','missingTable','extraTick','missingCounts','noInventory','blankInventory','detailsMatch','untypedInventory','changedReading','missingReading','uncertainReading'] as $mode) {
+    foreach (['pass','matchedPanels','lostBoundary','unclearTexture','noComparison','invalidComparison','missingTable','extraTick','missingCounts','noInventory','blankInventory','detailsMatch','untypedInventory','changedReading','missingReading','uncertainReading'] as $mode) {
         $rows=stemStudioCompareSource([$editable],[['index'=>0,'hasFigure'=>true]],$path);
-        checkApproval(isset($rows[0])===($mode==='pass'),'Figure evidence '.$mode);
+        checkApproval(isset($rows[0])===in_array($mode,['pass','matchedPanels'],true),'Figure evidence '.$mode);
     }
     $item['sourceWarning']='Check the figure and instructions against the source. This image is a source crop. Check for visible answers.';
     stemStudioRecordCheck($item,'blind');
