@@ -20,7 +20,10 @@ groups = {'free-body-diagram':'Physics','population-growth':'Biology','volume-re
           'music-staff':'Music','break-even':'Financial math','plot-arc':'Language arts',
           'food-plate':'Health','block-diagram':'Engineering','colour-wheel':'Art',
           'maslow':'Psychology','experiment-flow':'Science','conic-sections':'Precalculus','limits-discontinuities':'Calculus'}
-extra={'moon-seasons':'Astronomy','hr-diagram':'Astronomy','body-map':'Anatomy','brain-regions':'Anatomy',
+extra={'molecular-structure':'Chemistry','lewis-vsepr':'Chemistry','lab-apparatus':'Chemistry',
+       'science-comparison':'Science','science-callouts':'Science','dna-feature-map':'Biology',
+       'pathway-process':'Biology','feynman-diagram':'Physics',
+       'moon-seasons':'Astronomy','hr-diagram':'Astronomy','body-map':'Anatomy','brain-regions':'Anatomy',
        'climate-graph':'Environmental science','table-of-values':'Algebra 1 / IM1','coordinate-grid':'Algebra 1 / IM1',
        'slope-triangle':'Algebra 1 / IM1','sequences-series':'Algebra 1 / IM1','sine-cosine':'Precalculus',
        'unit-circle':'Precalculus','fraction-models':'Middle school math','base-ten-blocks':'Middle school math'}

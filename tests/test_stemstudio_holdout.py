@@ -1,6 +1,6 @@
 import unittest
 
-from stemstudio_holdout import score_holdout
+from stemstudio_holdout import meets_target, score_holdout
 
 
 class HoldoutTests(unittest.TestCase):
@@ -34,7 +34,7 @@ class HoldoutTests(unittest.TestCase):
     def test_missing(self):
         self.assertEqual(
             self.score(),
-            {"expected": 3, "approved": 1, "confirmed": 1, "held": 1, "missing": 1},
+            {"worksheets": 1, "complete": 0, "expected": 3, "approved": 1, "confirmed": 1, "held": 1, "missing": 1},
         )
 
     def test_wrong(self):
@@ -68,3 +68,27 @@ class HoldoutTests(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 changed = dict(self.review[0], **{field: value})
                 score_holdout([self.doc], [self.run], [changed, *self.review[1:]])
+
+    def test_whole_worksheet(self):
+        self.run["rows"][1]["ready"] = True
+        self.review[2].update(index="2", verdict="pass")
+        self.assertTrue(meets_target(self.score()))
+        self.run["rows"].append({"ready": False})
+        self.assertEqual(self.score()["complete"], 0)
+        self.assertFalse(meets_target(self.score()))
+
+    def test_failed_import(self):
+        self.run.update(rows=[], draft=None)
+        for row in self.review:
+            row.update(index="", verdict="missing")
+        self.assertEqual(self.score()["missing"], 3)
+        self.assertEqual(self.score()["complete"], 0)
+
+    def test_strict_threshold_and_unsafe(self):
+        counts = dict(complete=49, worksheets=50, confirmed=999, expected=1000,
+                      unsafe=0, extra_approved=0)
+        self.assertFalse(meets_target(counts))
+        counts.update(complete=50, worksheets=51)
+        self.assertTrue(meets_target(counts))
+        for field in ("unsafe", "extra_approved"):
+            self.assertFalse(meets_target(dict(counts, **{field: 1})))

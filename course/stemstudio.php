@@ -21,16 +21,16 @@ $token = $_SESSION['stem_studio_token'] ??= bin2hex(random_bytes(32));
 $draftReady = stemStudioModelReady('draft');
 $composerOptions = stemStudioComposerOptions();
 $pdfUploadReady = stemStudioPdfAvailable() && ini_get('file_uploads');
-$worksheetSourceReady = $draftReady && is_executable(STEM_STUDIO_ENGINE);
+$worksheetSourceReady = StemStudioWorksheetModels::ready() && is_executable(STEM_STUDIO_ENGINE);
 $rubricDraftLabel = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude'
     ? _('Draft rubrics with Claude') : _('Draft rubrics with AI');
-$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=18">';
+$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=21">';
 if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/katex/katex.min.css">';
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=31"></script>';
+$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=36"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -39,6 +39,7 @@ require_once '../header.php';
 <div class="stem-studio" id="stem-studio" data-engine="<?= is_executable(STEM_STUDIO_ENGINE) ? 1 : 0 ?>" data-api="stemstudio-api.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>" data-token="<?= $token ?>" data-root="<?= Sanitize::encodeStringForDisplay($staticroot) ?>"
     data-rubric-draft-label="<?= Sanitize::encodeStringForDisplay($rubricDraftLabel) ?>" data-draft-ready="<?= $draftReady ? '1' : '0' ?>"
     data-pdf-max-range="<?= STEM_STUDIO_PDF_MAX_RANGE ?>" data-pdf-max-bytes="<?= STEM_STUDIO_PDF_MAX_BYTES ?>"
+    data-redraw="<?= $worksheetSourceReady && StemStudioWorksheetModels::enabled() && !empty($CFG['GEN']['stem_import_usage_dir']) ? 1 : 0 ?>"
     data-worksheet-part-label="<?= Sanitize::encodeStringForDisplay(_('Part %d')) ?>">
     <div class="studio-cost-heading">
         <h1><?= Sanitize::encodeStringForDisplay($name) ?></h1>
@@ -224,6 +225,8 @@ require_once '../header.php';
                     <label class="studio-inline"><input type="checkbox" name="reuse" value="1" checked>
                         Use cost-saving worksheet import</label>
                     <p>Reuse matching verified imports and figures. Simple arithmetic PDFs can use a lighter transcription check. Clear for a fresh full conversion.</p>
+                    <div id="studio-progress" hidden><progress aria-label="Worksheet import"></progress>
+                        <span id="studio-progress-label" role="status"></span></div>
                     <div id="studio-cost-inline" hidden></div>
                     <button type="submit" <?= $worksheetSourceReady ? '' : 'disabled' ?>>Draft questions from worksheet</button>
                     <button type="button" id="studio-last-import">Check latest import</button>
@@ -267,10 +270,11 @@ require_once '../header.php';
         </div>
         <p id="studio-draft-empty">Start with a template, write your own question or import an existing worksheet.</p>
         <div id="studio-draft-content" hidden>
-        <div class="studio-actions">
+        <div class="studio-actions" id="studio-review-tools">
+            <button type="button" id="studio-filter-review" aria-pressed="false" hidden>Needs review only</button>
             <button type="button" id="studio-compare" hidden>Compare source</button>
             <span id="studio-review-count" role="status"></span>
-            <button type="button" id="studio-next-review" hidden>Next answer to review</button>
+            <button type="button" id="studio-next-review" hidden>Next flagged question</button>
         </div>
         <p id="studio-draft-source-note" hidden></p>
         <label>Draft title <input type="text" id="studio-draft-title" maxlength="254"></label>

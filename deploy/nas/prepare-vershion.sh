@@ -12,6 +12,9 @@ git -C "$src" archive HEAD | tar -x -C "$build"
 patch -d "$build" -p1 < "$(dirname "$0")/vershion-claude.patch"
 patch -d "$build" -p1 < "$(dirname "$0")/vershion-figures.patch"
 patch -d "$build" -p1 < "$(dirname "$0")/vershion-holdout.patch"
+patch -d "$build" -p1 < "$(dirname "$0")/vershion-vision.patch"
+# PC2 feat/science-figures through e2bf140a427a0dee085c1de63c4bcd44e090db32
+patch -d "$build" -p1 < "$(dirname "$0")/vershion-science.patch"
 cp "$(dirname "$0")/worksheet-cache.rs" "$build/src/ai/"
 target=${CARGO_TARGET_DIR:-"$build/target"}
 cargo build --manifest-path "$build/Cargo.toml" --locked --target-dir "$target" --bin vershion

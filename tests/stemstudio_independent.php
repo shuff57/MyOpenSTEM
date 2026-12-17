@@ -93,6 +93,15 @@ $polar=stemStudioComputedFacts(['prompt'=>'r = 4\cos(5\theta), 0 \le \theta < \p
 independentAssert($polar['count']===5 && $polar['polar axis symmetry'] && !$polar['vertical symmetry'],'Polar symmetries');
 $scatter=stemStudioComputedFacts(['prompt'=>'Find the correlation','diagram'=>['source'=>'scatterplot','params'=>['pts'=>"1,5\n2,4\n3,3\n4,2\n5,1"]]]);
 independentAssert($scatter['Pearson r']==-1 && $scatter['slope']==-1,'Regression orientation');
+$estimate=['type'=>'essay','prompt'=>'Explain why ignoring the solute volume seems reasonable.'];
+foreach (['Below the measurement uncertainty.', 'Smaller than the precision of the glassware.', 'Within instrument tolerance.'] as $claim) {
+    independentAssert(stemStudioProposedKey($estimate+['referenceKey'=>'0.427 g. '.$claim])===null,'Unsupported tolerance');
+}
+$estimate['referenceKey']='The solute is only about 0.15% of the total mass.';
+independentAssert(stemStudioProposedKey($estimate)===$estimate['referenceKey'],'Mass fraction justification');
+$estimate['parts']=[['prompt'=>'Compare to the stated instrument tolerance of 1 mL.']];
+$estimate['referenceKey']='0.43 mL is within the instrument tolerance.';
+independentAssert(stemStudioProposedKey($estimate)===$estimate['referenceKey'],'Explicit tolerance in subpart');
 echo "$checks independent verification checks passed\n";
 $prism=['nodes'=>['A'=>[0,0],'B'=>[30,0],'C'=>[0,40],'D'=>[90,80],'E'=>[120,80],'F'=>[90,120]],
     'angles'=>[['right'=>true,'vertex'=>'A','from'=>'B','to'=>'C']],
@@ -127,4 +136,13 @@ independentAssert($facts['period']==4 && $facts['phase shift']==-1.5 && $facts['
     && in_array(0.5,$facts['vertical asymptotes (partial list)']) && in_array([1.5,-1.75],$facts['points']),'Transformed cosecant');
 independentAssert(stemStudioTrigFacts(['prompt'=>'y = \tan\left(\theta - (\pi)/(3)\right)'])['period']==1,'Tangent period');
 independentAssert(stemStudioTrigFacts(['prompt'=>'y = \cos\left(2\theta + (\pi)/(0)\right)'])===null,'Zero denominator');
+$estimate=['type'=>'essay','prompt'=>'Explain why ignoring the solute volume seems reasonable.'];
+foreach (['Below the measurement uncertainty.', 'Smaller than the precision of the glassware.', 'Within instrument tolerance.'] as $claim) {
+    independentAssert(stemStudioProposedKey($estimate+['referenceKey'=>'0.427 g. '.$claim])===null,'Unsupported tolerance');
+}
+$estimate['referenceKey']='The solute is only about 0.15% of the total mass.';
+independentAssert(stemStudioProposedKey($estimate)===$estimate['referenceKey'],'Mass fraction justification');
+$estimate['parts']=[['prompt'=>'Compare to the stated instrument tolerance of 1 mL.']];
+$estimate['referenceKey']='0.43 mL is within the instrument tolerance.';
+independentAssert(stemStudioProposedKey($estimate)===$estimate['referenceKey'],'Explicit tolerance in subpart');
 echo "$checks independent checks passed including graph calculations\n";

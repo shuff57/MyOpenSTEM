@@ -34,6 +34,7 @@ Choose **Create in assignment studio** on a new assessment or open Studio from a
 - For a number, text or expression response, click the artwork or enter percentages. For multipart questions place every field, up to six. Students can type or place a label by dragging it or selecting it and clicking a field. With a keyboard, select a label, focus the input and press Enter. Drawing questions grade points, lines, segments and vectors on a unit grid from −10 through 10.
 - For fixed questions leave the variant list empty. For randomized numeric questions include `{{value}}` in the prompt and enter 2–40 distinct value,answer pairs, one per row. Online attempts use the native question seed. **Worksheet → Create versions with keys** creates 2–8 student sheets followed by keys. Pairs cycle in row order, so short lists repeat. Fixed questions stay the same.
 - **Import worksheet** accepts PDF, DOCX, JPEG, WebP and PNG up to 20 MB, 20 pages per pass and 100 questions per draft. The configured drafting model receives page images. The importer requests missing keys and independently checks supported arithmetic, rational expressions, linear equations, polynomial expansions and derivatives, geometry, special angles, summary statistics, probability, unit conversions, selected physics and chemistry relationships and conservation of atoms in simple equations. Other imported answers need teacher approval. Review warnings for missing content, source crops, illustrated options, changed point totals and manual grading. Compare every prompt with the original because key checks cannot verify transcription.
+- If an image is missing or cut off, choose **Crop from worksheet** on the question. After reopening a draft, select the original PDF or an image again. For a Word document, use the converted preview while available or supply a PDF or screenshot. The server renders the selected PDF page without an AI call. Zoom and drag over the figure or enter pixel coordinates. Check the preview, add a description and choose **Use crop**. The static image replaces the figure. Reposition any answer fields and review the question again before assigning.
 - After a timeout choose **Check latest import**. A completed result can be appended to the draft. Each new import replaces that teacher’s recovery copy for the assessment. The original upload is temporary. Converted question images remain in the site's question image store. Use materials appropriate for the configured provider and avoid student-identifying information.
 - Save, check and preview, then add the checked draft. Use **Student preview** and **Set dates and availability** to finish. The existing restrictions on assessments with attempts still apply.
 
@@ -177,9 +178,9 @@ Run the verification command above with `--automatic` appended to require more t
 
 ## Testing first-time imports on new worksheets
 
-Use question-only PDFs and keep the publisher keys outside the conversion job. Check for duplicates against earlier sets by hashing the original PDF and the whitespace-normalized first-page text. Freeze the manifest and its SHA-256 before conversion. For each document record a unique ID, original PDF hash in `original`, student PDF hash in `sha256`, and ordered source exercise labels in `labels`. Qualify repeated numbers by section. A source exercise may require a table, several inputs or linked graphs.
+Use question-only PDFs and keep the publisher keys outside the conversion job. Check for duplicates against earlier sets by hashing the original PDF and the whitespace-normalized first-page text. Freeze the manifest and its SHA-256 before conversion. For each document record a unique ID, original PDF hash in `original`, student PDF hash in `sha256`, and ordered source exercise labels in `labels`. Set `pages` to the exact student PDF length (1–20, default 1). Both the cost and accuracy tests check the entire batch before sending any documents. Qualify repeated numbers by page and section. A source exercise may require a table, several inputs or linked graphs.
 
-On a disposable installation with the pilot models configured, use a separate signing secret. The live command sends the student pages to the configured provider, stores signed drafts and student images, and refuses to overwrite an earlier attempt. The replay command runs without provider calls, using the same test signing secret.
+On a disposable installation with the pilot models configured, use a separate signing secret. The live command sends the student pages to the configured provider, stores signed drafts and student images, and refuses to overwrite an earlier attempt. Each live attempt records its own private log under `$STUDENT_DIR/usage/`. Both commands include the corresponding `usage` summary, so measuring first-attempt cost does not require a second paid conversion. Missing usage or any entry in `issues` means the total is incomplete. The replay command runs without provider calls, using the same test signing secret.
 
 ```sh
 php tests/stemstudio_holdout.php "$MANIFEST" "$STUDENT_DIR" --live > "$LIVE_LOG"
@@ -189,9 +190,9 @@ python3 tests/stemstudio_holdout.py "$MANIFEST" "$FROZEN_SHA256" "$REPLAY_LOG" "
 
 Prepare the review CSV separately against the original task and publisher answer. Use columns `id,label,draft,index,verdict,basis`. Copy the draft digest from replay. Use one-based indices and list all relevant indices separated by spaces for a split task. Review each labeled row of a grouped question separately. Use `pass`, `wrong`, `uncertain` or `missing` and leave the index blank only for missing exercises. Keep the private PDFs, answers and student images out of Git.
 
-The denominator includes every sealed source exercise, even if conversion failed. A split task only counts when all its items passed the native compiler without a teacher override. The stricter score also requires a passing content review. The scorer exits unsuccessfully for an approved wrong or uncertain answer, an unmatched approval or a confirmed rate at or below 98%. Report draft counts separately from source exercise counts and keep repeat attempts out of the first-time score.
+The denominator includes every sealed source exercise, even if conversion failed. A split task only counts when all its items passed the native compiler without a teacher override. The stricter score also requires a passing content review. A worksheet counts once and passes only if every source exercise is confirmed and no extra output remains, even an extra held for review. Both the complete worksheet and confirmed exercise rates must exceed 98%. An approved wrong or uncertain answer or an unmatched approval fails the run regardless of the rates. Report draft counts separately from source exercise counts and keep repeat attempts out of the first-time score.
 
-The December 2026 benchmark used Claude Sonnet 5.5 for conversion, drafting and comparison and Claude Haiku 5.5 for blind solving and secondary image checks, alongside local verification. Four successive sets of new first pages from Kuta Software and Physics Tribune yielded 173/176, 192/213, 183/188 and 229/230 approvals supported by answer and context review. Changes between sets mean these are separate observations. The last set had 230 automatic approvals and one additional unnumbered task held for review. A missing density lookup table caused one unsupported approval, so the zero-unsafe check failed even though the percentage exceeded 98%. The subsequent reference-table fix is outside that first-run measurement.
+The December 2026 benchmark used Claude Sonnet 5.5 for conversion, drafting and comparison and Claude Haiku 5.5 for blind solving and secondary image checks, alongside local verification. Four successive sets of new first pages from Kuta Software and Physics Tribune yielded 173/176, 192/213, 183/188 and 229/230 approvals supported by answer and context review. The corresponding whole-worksheet counts were 15/19, 15/19, 18/20 and 20/22. These are retrospective scores on saved first imports. Changes between sets mean these are separate observations. The last set had 230 automatic approvals and one additional unnumbered task held for review. A missing density lookup table caused one unsupported approval, so the zero-unsafe check failed even though the percentage exceeded 98%. The subsequent reference-table fix is outside that first-run measurement.
 
 Imported exercises now retain unambiguous earlier givens and shared data for matching plots. Density lookups can use complete student reference tables from later on the same page. Conflicts require review. True/false tasks requiring corrections use written responses. Shared crop review still requires source and key checks. These results describe clean one-page student PDFs from two publishers. They do not establish a minimum rate for future uploads, other subjects, photos, handwriting or multi-page context.
 
@@ -232,7 +233,7 @@ For a single selected digital PDF page, local text extraction looks for 2–30 c
 
 The pilot provides a private cache root in stem_redraw_cache_dir. Each teacher and renderer build has its own namespace. Only successful, reviewed editable redraws with no reported issues are saved. The lookup includes crop bytes, prompt, label, choice, model, provider and redraw settings. A hit must render the same specification and PNG again. This saves figure generation, never the answer or source checks. Entries over 30 days old are ignored and removed on the next use of the namespace. Retire old build directories under the site's private storage policy. Before-and-after springs now have separate unloaded and loaded length brackets, an unloaded caption and a weight label. Incomplete comparisons retain the original crop for review.
 
-The cost CLI reports vershion, verified-text or missing-keys in the route field. Unsuccessful transcription attempts remain in usage. A matching whole-draft reuse makes no provider calls and adds no charge.
+The cost CLI reports vershion, verified-text, verified-template or missing-keys in the route field. Unsuccessful transcription attempts remain in usage. A matching whole-draft reuse makes no provider calls and adds no charge.
 
 Run `php tests/stemstudio_economy.php` for offline checks. Optionally supply the 22-page student PDF folder as the first argument for the fixture-based image-read test. Set STUDIO_TERRA to the private Terra High evidence directory when running the runtime test script to replay the two coordinate grids and the spring negative control. The live model route requires separate provider evaluation before making claims about dollar savings or accuracy.
 
@@ -263,3 +264,95 @@ The MyOpenSTEM build applies `deploy/nas/vershion-figures.patch` and then `deplo
 For a scored replay keep a frozen JSON list of case IDs and separate student specs, references, PNGs and verdicts. Use a disposable installation and empty output directory. Supply a JSON array with `id`, student `prompt`, editable `figure` containing `id` and `params`, and `png` equal to the case ID with the .png extension. Run `php tests/stemstudio_figure_replay.php attempts.json ATTEMPT_DIRECTORY`, then copy the identical attempts.json into that directory. The replay saves student HTML, image hashes and errors after conversion and reload. Have a separate reviewer compare each student render with the source and record `id`, boolean `figure` and a specific `note` in an array. Run `python3 tests/stemstudio_figure_score.py --require-replay CASE_IDS.json ATTEMPT_DIRECTORY REVIEW.json` on each round separately. A PNG alone cannot establish accuracy. Review the question with its student image and separately verify the solved graph. A repair must never overwrite a first attempt.
 
 Run `php tests/stemstudio_figure_render.php` on a disposable installation with the packaged runtime and a temporary question-image directory. This exercises sixteen edits through the app renderer and compares the saved and reopened images. The scoring utility requires Pillow.
+
+### Optional hybrid worksheet imports
+
+The NAS app can use a separate route for worksheet uploads. Set `IMATHAS_WORKSHEET_INFERENCE_KEY_FILE` to the path of a private key file outside the repository, rebuild the pinned verSHion runtime with `deploy/nas/prepare-vershion.sh`, and recreate the app with its new secret. Leave the variable unset to keep using the existing model configuration. Enabling this sends worksheet data to Cheaper Inference with request-level ZDR off. Confirm that retention is appropriate for the uploaded content. A provider account policy can still enforce ZDR. No credentials are published to the browser.
+
+With GPT-6.1 Terra selected, Terra High reads worksheets and drafts answers. DeepSeek V4.1 Flash 1214 solves independently without seeing the proposed answers. Set `IMATHAS_WORKSHEET_SONNET=1` to enable bounded Sonnet exception checks. Other AI tasks keep their site settings. Set `IMATHAS_WORKSHEET_TERRA_PRIMARY=0` to restore the earlier writer assignment or `IMATHAS_WORKSHEET_PARALLEL=0` to serialize independent checks. The default allows two groups at once, with the solve and comparison ordered within each group. The capped CLI relay always runs serially.
+
+A single page can mix blank numbered unit grids, unmarked straight lines with arrows at both ends and text-only line exercises. Two visible lattice intersections determine each printed line. A separate comparison checks the rendered images and prompts against the page. A failed comparison returns the page to the full converter.
+
+During import, the latest import record saves progress after extraction and key batches. An interrupted draft is available for manual recovery after failure or expiry. All recovered questions require review. Only a completed, verified matching import with intact images is eligible for free reuse.
+
+In the editor, use **Needs review only** and **Next flagged question** while comparing with the original. **Redraw crop with AI** uses metered inference for an original crop belonging to the latest completed import. An independent comparison must accept the render before replacement. Use **Edit illustration** to change labels and colors on bookSHelf drawings and the three native science figures. Wave amplitude, wavelength and heating plateaus are adjustable. Existing PNGs stay unchanged until you apply an edit. Generators expose their own parameter controls. Use **Undo** to reverse replacement or **Crop from worksheet** to select the original region by hand. Reopen the source file after reloading the editor.
+
+For a single PDF page of up to eight numbered line-graphing exercises on identical blank unit grids or plain right triangles with two known legs, the vision model reads the original image. The printed exercise numbers must agree with the PDF text. DeepSeek compares every actual template render and prompt against the page. For measured unnumbered grids, the app checks the interval counts against the source raster. When the first comparison fails, Sonnet can independently compare a Qwen proposal against that page. Sonnet cannot validate its own redraw. A failed comparison without a successful specialist retry sends the entire page through the full converter. Answer verification still runs separately.
+
+On a single selected digital PDF page, if the converter returns an empty question list with no extracted items, the Cheaper Inference route can recover up to twelve consecutive numbered text exercises. DeepSeek drafts prompts from the PDF text. The vision model independently checks every exercise against the page image before answer generation. A missing, ambiguous or unsupported item rejects the recovery. Partial conversions stay on the original review path. An interrupted upstream request may still be billed.
+
+For numbered slope worksheets, the importer measures a single blue line on each symmetric, unnumbered square grid. It checks grid spacing, fits the line, locates marked points and derives a reduced slope from two grid intersections. The vision reader identifies arrowheads separately from dots. With specialist review enabled, Sonnet compares the redraws and prompts against the source when another model read the page. Otherwise DeepSeek compares them. An incomplete match returns the page to general conversion. The independent answer check still applies.
+
+Set `IMATHAS_WORKSHEET_SONNET=1` to allow up to two Claude Sonnet 5.5 calls per upload through the same Cheaper Inference account. This setting defaults to off. If the first supported template attempt fails, Sonnet can read the original image afresh. The separate DeepSeek render comparison still applies. For unresolved key comparisons Sonnet can supply an independent solution using only student-facing text and renders. DeepSeek must reconcile it with the first solution and proposed key. Missing evidence, a failed source check or unresolved disagreement keeps the question in review. The site’s direct Claude credentials are never used in this mode.
+
+The counter uses each [settled API charge](https://api.cheaperinference.com/docs) in `usage.cost`, including zero. Missing charges, timeouts and unfinished calls make totals partial. The CLI spending guard below applies only to the benchmark. Set billing limits independently for a deployed service.
+
+### Isolated Cheaper Inference test
+
+Run from the repository root on a test host with the pinned verSHion runtime and the local PHP test image. Use only approved public or synthetic student PDFs. The command sends worksheet images and question data to Cheaper Inference. Use a restricted key and a fresh private output directory.
+
+```sh
+python3 -B tests/stemstudio_endpoint.py "$RUNTIME" "$NEW_OUTPUT" "$STUDENT_PDF" < "$PRIVATE_KEY_FILE"
+```
+
+The disposable worker runs the application converter. Only the loopback relay receives the upstream credential. Use `STUDIO_VISION=gpt-6.1-terra STUDIO_HYBRID=1` for hybrid validation. The test relay defaults to Qwen3.5 Flash without Sonnet. The app defaults to Terra High when the worksheet override is configured. To retain Qwen, set `IMATHAS_WORKSHEET_VISION` to `qwen3.8-omni-flash` or `qwen3.5-flash`. Rebuild the pinned runtime alongside the PHP changes. The relay allows only DeepSeek V4.1 Flash 1214, the selected vision model and, if enabled, Sonnet 5.5. The local ledger includes request duration in milliseconds and the settled charge when returned. It reserves the list cost of the full context plus a capped response before each request. Once the provider supplies a settled charge, the relay replaces the reservation with that amount. Requests without reliable token usage retain their full reservation. For Terra receipts with validated token counts but no charge, reserve the undiscounted cache-write rate for every input token and the full output rate. These reservations are excluded from settled totals. No redirects are followed.
+
+The cap defaults to $1 per invocation. Set `STUDIO_CAP_USD` to an authorized whole-dollar cap up to $5. A Sonnet request needs over $2 of headroom for a full-context reservation. To carry a budget across sequential runs, set `STUDIO_PREVIOUS_PICO` to the sum of previous `reserved_pico` fields in all run ledgers. After an interruption also include the full reservation in any remaining `pending.json` until reconciled. Recheck list prices before running. Each row of `usage.jsonl` identifies its worksheet by SHA-256. Divide `settled_pico` by 10^12 for the charge in USD. `estimate_pico` is a separate catalog estimate. Compare the drafts with frozen student tasks and separate keys. This test does not modify pilot settings or create an assignment.
+
+### Comparing vision readers
+
+For single-page public or synthetic worksheets, the optional comparison script rotates model order across pages. Each model receives one student PNG and the same extraction and answer instructions. GPT-6.1 Terra uses high reasoning effort. Sonnet 5.5 and Qwen3.8 Omni Flash use their normal provider settings. The comparison never sends the answer manifest. It shares the endpoint relay's reservation and credential rules. Include the previous runs' reservations before starting another paid run.
+
+```sh
+python3 -B tests/stemstudio_vision_compare.py "$NEW_OUTPUT" "$STUDENT_PDF" < "$PRIVATE_KEY_FILE"
+```
+
+This diagnostic saves structured responses for independent scoring. Count missing responses as misses. Compare diagrams and solutions with the original worksheet and a separate key. Do not include this diagnostic in the automatic import score, which also requires editable rendering, checked answers and a save/reload through MyOpenSTEM.
+
+### Phase 4 first-upload validation
+
+Use a new private directory for each cohort. Select public student pages without solutions and screen for reuse against previous runs. Freeze the task inventory before conversion. Keep the source PDFs, model artifacts and credentials out of Git.
+
+* Save each single student page as `<id>.pdf`. In `manifest.json`, use an array of records with integer `id`, original PDF SHA-256 `source`, student file SHA-256 `student`, integer task `count`, and one-based `figure_tasks`. Keep source URLs and page locators alongside them.
+* Write grading criteria and task boundaries in `protocol.md`. In the cohort directory run `sha256sum manifest.json protocol.md [0-9]*.pdf > manifest.sha256`. Keep an independent copy of the lock and a record of the tested revision.
+* Validate the inputs using the offline scorer before authorizing live calls. The paid command reads direct OpenAI and Cheaper Inference credentials on separate lines from private stdin. Use an approved budget, one runner at a time, and repeat `--prior DIRECTORY` for every earlier cohort sharing the cap. Existing output directories are skipped, including interrupted uploads. Preserve retries in new directories.
+
+```sh
+python3 -B tests/stemstudio_phase4.py "$COHORT"
+python3 -B tests/stemstudio_paired.py "$RUNTIME" "$COHORT" --primary-terra --count-inputs \
+  --pages "$PAGE_COUNT" --budget "$AUTHORIZED_USD" < "$PRIVATE_CREDENTIALS"
+python3 -B tests/stemstudio_phase4.py "$COHORT" --export "$NEW_REVIEW_DIRECTORY"
+python3 -B tests/stemstudio_phase4.py "$COHORT" > "$COHORT/results.json"
+```
+
+Compare the exported prompts, keys and images against the PDFs without seeing readiness flags. Recalculate answers, check all shared directions, subparts and source markings, and inspect graph solutions. Save one review in `reviews/<id>.json` using the exported draft hash. Each task in source order needs a distinct list of one-based output indices, a boolean verdict and specific evidence. Use an empty list and false for an omission. Include a boolean `figure` for every required figure. For example, a two-task review could contain
+
+```json
+{"draft":"<sha256>","tasks":[
+  {"outputs":[1],"correct":true,"figure":true,"notes":"Rise 2 over run 3, both points and the grid match."},
+  {"outputs":[],"correct":false,"notes":"The final equation is missing."}
+]}
+```
+
+The gate requires over 98% correct and automatically verified tasks, zero erroneous automatic approvals, complete reviews, and priced receipts with evidence of the configured route. Unmatched questions increase the denominator. A legible original crop can preserve a task while earning zero editable credit. The scorer checks file consistency and relies on the reviewer for semantic judgments. An estimate based on token usage is separate from provider settlement. Pending amounts are budget reservations. A rerun measures regression recovery and never replaces a first attempt.
+
+#### Testing an alternative exception reviewer
+
+For a separate public cohort, set `review_model` to `gpt-6.2-sol` on each manifest row before hashing it. Add `--sol-review` to the Terra-primary command. The test relay routes only requests for the Sonnet exception slot to the OpenAI Responses API with high reasoning. It records the requested role and the actual model separately. Terra remains the reader and key writer. DeepSeek remains the independent solver. Without this switch the original routing remains in place. A page with no escalations provides no direct evidence about the specialist. Compare specialist costs on identical requests separately from overall import performance.
+
+Use the relay ledger for these diagnostics. Application telemetry identifies the configured slot and does not measure OpenAI billing. The direct adapter estimates standard charges from input, cache and output token counts, counting reasoning tokens within output. The budget reserves the long-context rate until a valid receipt arrives. Missing usage, interrupted requests and provider errors can leave holds that are separate from reported charges.
+
+#### Editable worksheet figures
+
+Build the renderer and catalog together. The science patch in the NAS preparation script adapts the local verSHion science branch through e2bf140a to the pinned build. It adds molecular structures, Lewis/VSEPR models, lab apparatus, science comparisons, annotated diagrams, DNA feature maps, linear pathways and Feynman diagrams. These generators support specific layouts. A new molecular structure needs a prepared drawing from the verSHion RDKit toolchain. Preserve both the chemical source and the matching drawing JSON when moving a figure.
+
+The worksheet reader uses editable geometry for variable scales and grouped forces. The teacher can adjust liquid levels and diagram labels in the figure editor. The source comparison must check the rendered marks, direction, units, contacts and panel membership. If a page cannot be represented safely, keep the original and offer crop review. A saved crop earns no editable credit.
+
+For a frozen primary run, review the blinded prompts and renders against each source, record the verdicts with the draft digest, then run the following in a disposable test installation with the exact renderer and writable temporary question image directory. Use one replay file per page.
+
+```sh
+php tests/stemstudio_editable_replay.php "$run/$page-primary/0/draft.json" > "$run/edit-$page.jsonl"
+python3 -B tests/stemstudio_editable_score.py "$run"
+```
+
+The replay reconstructs each saved render, changes a parameter and checks that the changed render survives JSON serialization. Unsupported mutations fail closed. The score counts a grouped exercise once and requires all mapped figures to pass. Report individual panel checks separately. This checks draft storage and rendering. Test database persistence and student/key separation with the Studio suite as well.

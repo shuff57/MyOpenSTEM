@@ -233,3 +233,29 @@ foreach ([
         'Scale comparison '.$scaleStatus);
 }
 echo "$checks approval checks including instrument readings passed\n";
+
+$instructions="Calculate density. Circle FLOAT or SINK.\n\n";
+$head=$instructions."Object | Mass | Volume | Density | Result\n";
+$apple=['type'=>'essay','title'=>'Page 1 · 1','prompt'=>$head.'Apple | 25 g | 30 cm³ | ___ | ___','referenceKey'=>'PRIVATE'];
+$stone=['type'=>'essay','title'=>'Page 1 · 2','prompt'=>$head.'Stone | 12 g | 5 mL | ___ | ___'];
+$sort=['type'=>'essay','prompt'=>$instructions."FLOATS\nSINKS"];
+$items=[$apple,$stone,$sort];
+stemStudioLinkSortingRows($items);
+$prompt=$items[2]['prompt'];
+checkApproval(str_contains($prompt,'Apple | 25 g | 30 cm³') && str_contains($prompt,'Stone | 12 g | 5 mL')
+    && !str_contains($prompt,'PRIVATE') && !isset($items[2]['referenceKey']),'Carry sorting inputs without answers');
+stemStudioLinkSortingRows($items);
+checkApproval($prompt===$items[2]['prompt'],'Sorting context added twice');
+foreach ([$stone+['sourceWarning'=>'Check'],array_replace($stone,['title'=>'Page 1 · 3']),
+    array_replace($stone,['prompt'=>$head.'Apple | 12 g | 5 mL | ___ | ___']),
+    array_replace($stone,['prompt'=>$head.'Stone | 12 g | 5 mL | 2.4 | SINK'])] as $bad) {
+    $items=[$apple,$bad,$sort];
+    stemStudioLinkSortingRows($items);
+    checkApproval(!empty($items[2]['sourceWarning']) && $items[2]['prompt']===$sort['prompt'],'Reject uncertain sorting data');
+}
+$unlabeled=['stem'=>'Question','kind'=>['Essay'=>[]]];
+$trace=['pages'=>[['page'=>1,'questions'=>[$unlabeled,$unlabeled],'warnings'=>[]],
+    ['page'=>2,'questions'=>[$unlabeled,$unlabeled],'warnings'=>[]]]];
+checkApproval(array_column(stemStudioConvertTrace('', $trace,'Test')['questions'],'title')===
+    ['Page 1 · 1','Page 1 · 2','Page 2 · 3','Page 2 · 4'],'Distinct fallback numbering');
+echo "$checks approval checks including sorting and numbering passed\n";

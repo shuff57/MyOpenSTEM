@@ -95,4 +95,36 @@ try {
     foreach (glob("$dir/*.jsonl") as $path) unlink($path);
     rmdir($dir);
 }
+$file=tempnam(sys_get_temp_dir(),'studio-meter');
+try {
+    foreach ([['qwen3.8-omni-flash','deepseek-v4.1-flash-1214'],
+              ['gpt-6.1-terra','deepseek-v4.1-flash-1214'],
+              ['gpt-6.1-terra','claude-sonnet-5.5']] as $pair) {
+        $events=[['started'=>1,'version'=>1,'provider'=>'cheaper'],['pages'=>1]];
+        foreach ($pair as $i=>$model) {
+            $events[]=['start'=>"php-$i",'stage'=>'source','model'=>$model];
+            $events[]=['end'=>"php-$i",'status'=>200,'usage'=>$chat+['cost'=>0.0]];
+        }
+        $events[]=['route'=>'verified-template'];
+        $events[]=['finished'=>2,'success'=>true];
+        file_put_contents($file,implode("\n",array_map('json_encode',$events)));
+        $u=stemStudioImportCost($file);
+        costCheck($u['route']==='verified-template' && !$u['issues'] && $u['calls']===2,'Cached template source checks');
+        unset($events[4]);
+        file_put_contents($file,implode("\n",array_map('json_encode',$events)));
+        costCheck((bool)stemStudioImportCost($file)['issues'],'Unpriced template call');
+    }
+    $events=[['started'=>1,'version'=>1,'provider'=>'cheaper'],['route'=>'redraw'],
+        ['start'=>'php-1','stage'=>'source','model'=>'gpt-6.1-terra'],
+        ['start'=>'php-2','stage'=>'source','model'=>'deepseek-v4.1-flash-1214'],
+        ['end'=>'php-2','status'=>200,'usage'=>$chat+['cost'=>0.012]],
+        ['end'=>'php-1','status'=>200,'usage'=>$chat+['cost'=>0.035]],
+        ['finished'=>2,'success'=>true]];
+    file_put_contents($file,implode("\n",array_map('json_encode',$events)));
+    $u=stemStudioImportCost($file);
+    costCheck(!$u['issues'] && $u['route']==='redraw' && $u['calls']===2 && $u['nano']===47000000,'Overlapping usage and redraw');
+} finally {unlink($file);}
 echo "$checks cost checks passed\n";
+
+costCheck(stemStudioPriceCall('gpt-6.2-sol',['prompt_tokens'=>8,'completion_tokens'=>3,'studio_estimate_pico'=>12345000])['nano']===12345,'direct estimate');
+costCheck(stemStudioPriceCall('gpt-6.2-sol',['prompt_tokens'=>8,'completion_tokens'=>3,'cost'=>.00004])['nano']===40000,'fallback charge');

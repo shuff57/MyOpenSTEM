@@ -63,3 +63,5 @@ try {
     unlink($meter->path);
     rmdir($root);
 }
+checkReview(stemStudioFigureTriage('axes')!==stemStudioFigureTriage('unknown'));
+checkReview(stemStudioFigureTriage('provider')!==stemStudioFigureTriage('scope'));

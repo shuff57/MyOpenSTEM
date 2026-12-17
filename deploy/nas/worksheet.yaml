@@ -1,0 +1,28 @@
+# Optional overlay. The app receives only a private random gateway token.
+services:
+  app:
+    environment:
+      IMATHAS_WORKSHEET_GATEWAY: "1"
+      IMATHAS_WORKSHEET_VISION: gpt-6.1-terra
+      IMATHAS_WORKSHEET_TERRA_PRIMARY: "1"
+    depends_on:
+      worksheet-router:
+        condition: service_healthy
+  worksheet-router:
+    build: ./worksheet
+    restart: unless-stopped
+    read_only: true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1',8080),2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+    security_opt: ["no-new-privileges:true"]
+    secrets: [worksheet_inference_key, worksheet_openai, worksheet_cheaper]
+secrets:
+  worksheet_inference_key:
+    file: ${STUDIO_GATEWAY_TOKEN_FILE:?Set private gateway token file}
+  worksheet_openai:
+    file: ${STUDIO_OPENAI_FILE:?Set OpenAI key file}
+  worksheet_cheaper:
+    file: ${STUDIO_CHEAPER_FILE:?Set Cheaper Inference key file}

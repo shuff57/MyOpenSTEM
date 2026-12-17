@@ -20,6 +20,17 @@ function stemStudioFigureReasons(): array {
     ];
 }
 
+// Suggest the next investigation. A missing generator ID can also be a
+// mistaken selection, so only an explicit reviewer can confirm a gap.
+function stemStudioFigureTriage(string $reason): string {
+    return match ($reason) {
+        'axes','spring','text','mismatch'=>_('Check the selected generator and its settings against the source.'),
+        'unknown','declined','crop','choice'=>_('Check for a suitable template or missing controls across all three libraries.'),
+        'provider','timeout'=>_('Check the inference service and render logs before changing templates.'),
+        default=>_('Confirm the source region and legibility before redrawing.'),
+    };
+}
+
 function stemStudioFigureDecisions(): array {
     return ['open'=>_('Needs review'), 'conversion'=>_('Conversion mistake'),
         'template'=>_('Template limitation'), 'gap'=>_('Confirmed catalog gap'),

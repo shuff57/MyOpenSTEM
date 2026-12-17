@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {nativeIllustration as draw} from '../javascript/stemstudio-native.js';
+const wave=draw('native-wave');
+assert.match(wave,/197.00,110.00/);
+assert.match(wave,/581.00,110.00/);
+assert.match(draw('native-wave',{amplitude:2,wavelength:8}),/293.00,158.00/);
+const heat=draw('native-heating');
+assert.match(heat,/114,701 210,605 354,605 594,125 978,125 1074,29/);
+assert.match(draw('native-heating',{low:10,high:90}),/210,557 354,557 594,173 978,173/);
+const square=draw('native-punnett');
+assert.equal(square.match(/<path /g).length,6);
+assert.equal(square.match(/>Tt</g).length,2);
+assert.equal(square.match(/>T</g).length,2);
+assert.equal(square.match(/>t</g).length,2);
+for (const wavelength of [0,-1,0.1,17,NaN,Infinity,'<svg>']) assert.throws(()=>draw('native-wave',{wavelength}));
+assert.throws(()=>draw('unknown'));
+for (const svg of [heat,wave,square]) assert.doesNotMatch(svg,/NaN|undefined|<script|href=/);

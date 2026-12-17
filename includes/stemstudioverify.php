@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/stemstudioreactions.php';
 // Match complete prompts only. Never trust a model-provided formula, label or verification flag.
 function stemStudioPlainProblem(string $prompt): string {
     return trim(preg_replace('/\s+/u',' ',strtr($prompt,[
@@ -30,9 +31,40 @@ function stemStudioFractionProblem(string $s): ?array {
         return [intdiv((int)$m[1],$g),intdiv(100,$g)];
     }
     $s=preg_replace('/^(?:Evaluate(?: each expression)?|Calculate|Simplify)[.:]?\s+/i','',$s);
-    $s=preg_replace('~\\\\left\(([^\\\\]+)\\\\right\)~','$1',$s);
+    // Preserve grouping. Removing delimiters could turn a-(b-c) into a-b-c.
+    $s=str_replace(['\\left(', '\\right)'],['(', ')'],$s);
+    $required=null;
+    if (preg_match('/^Find each (sum|difference)\. (.+)$/D',$s,$direction)) {
+        $required=$direction[1]==='sum'?'+':'-';
+        $s=$direction[2];
+    }
     $s=preg_replace('~\((-?\(\d+\)/\(\d+\))\)~','$1',$s);
     if (!str_contains($s,'/') && !str_contains($s,'\\frac')) return null;
+    // Two or three signed terms. Only strip parentheses around one
+    // complete number, never a grouped expression. Keep the reduced result
+    // inside the same ten-digit range supported by the answer verifier.
+    $terms=preg_split('/ ([+-]) /',$s,-1,PREG_SPLIT_DELIM_CAPTURE);
+    if ($required!==null && (count($terms)!==3 || $terms[1]!==$required)) return null;
+    if (count($terms)===3 || count($terms)===5) {
+        $n=0;
+        $den=1;
+        for ($i=0; $i<count($terms); $i+=2) {
+            $term=trim($terms[$i]);
+            $part=stemStudioRational($term);
+            if (!$part && str_starts_with($term,'(') && str_ends_with($term,')'))
+                $part=stemStudioRational(substr($term,1,-1));
+            if (!$part) return null;
+            [$a,$b]=$part;
+            $n=$n*$b+($i && $terms[$i-1]==='-'?-1:1)*$a*$den;
+            $den*=$b;
+            if (!is_int($n)) return null;
+            $g=stemStudioGcd($n,$den);
+            $n=intdiv($n,$g);
+            $den=intdiv($den,$g);
+            if (abs($n)>9999999999 || $den>9999999999) return null;
+        }
+        return [$n,$den];
+    }
     $s=preg_replace('~^\(([-+]?\d{1,5})\)(?= [+-] )~','$1',$s);
     if (!preg_match('~^(.+?)\s*([+×*÷-])\s*(.+)$~uD',$s,$m)) return null;
     $left=stemStudioRational($m[1]);
@@ -194,9 +226,47 @@ function stemStudioAnswerSeal(array $item): ?string {
     return hash_hmac('sha256',"studio-answer-v1\0".$json,$secret);
 }
 
+function stemStudioStandaloneMentalMath(string $text): ?string {
+    if (!preg_match('/^Use the [a-z -]+ property to find each (?:product|sum)\.?\h*\R\h*\R(.+)$/isuD',$text,$section)) return null;
+    $body=trim($section[1]);
+    if (!preg_match('/\bmental math\b/i',$body) ||
+        preg_match('/\bproperty\b/i',preg_replace('/\b(?:which|what) property\b/i','',$body))) return null;
+    return $body;
+}
+
+function stemStudioQuestionTree(string $key): bool {
+    $rows=json_decode($key,true,64);
+    return is_array($rows) && isset($rows[0]['kind'],$rows[0]['stem']);
+}
+
 function stemStudioVerification(array $item): ?string {
+    if (!empty($item["slopeConflict"])) return null;
+    if (is_string($item['referenceKey']??null) && stemStudioQuestionTree($item['referenceKey'])) return null;
+    // Older imported drafts can carry a seal issued before the section check.
+    if (!empty($item['worksheetImport']) && stemStudioStandaloneMentalMath($item['prompt']??'')!==null) return null;
+    $plain=stemStudioPlainProblem($item['prompt']??'');
+    $simple=($item['type']??'')==='essay' && !array_intersect(['diagram','figure','parts','variants','sourceWarning','sigfigs','domainmin','domainmax','tolerance'],array_keys($item));
+    if ($simple && ($power=stemStudioPowerKey($plain))!==null) {
+        return $power===($item["referenceKey"]??null)?"Positive exponent simplification":null;
+    }
+    if ($simple && ($linear=stemStudioLinearKey($plain))!==null) {
+        return $linear===($item["referenceKey"]??null)?"Linear equation":null;
+    }
+    if ($simple && ($sum=stemStudioPolynomialSum($plain))!==null) {
+        return $sum===($item['referenceKey']??null)?'Polynomial addition and subtraction':null;
+    }
+    if ($simple && ($factors=stemStudioProductFactors($plain))) {
+        return stemStudioExpandedProduct($factors)===($item['referenceKey']??null)?'Polynomial multiplication':null;
+    }
+    $reaction=stemStudioReactionMatrix($plain);
+    if ($reaction && ($item['type']??'')==='essay') {
+        $key=stemStudioReactionKey($reaction);
+        if (!$key || $key!==($item['referenceKey']??null)) return null;
+        if ($simple) return 'Atom counts, species and integer coefficients';
+    }
     if (is_string($item['answerSeal']??null) && ($seal=stemStudioAnswerSeal($item))!==null &&
         hash_equals($seal,$item['answerSeal'])) return match ($item['answerCheck']??'') {
+            'slope-intercept'=>stemStudioSlopeInterceptMatches($item)?'Exact slope and y-intercept':null,
             'blind'=>'Independent AI solution and comparison',
             'calculation'=>'Independent calculation and AI comparison',
             'reconciled'=>'Independent AI solution with additional checks',
@@ -204,7 +274,7 @@ function stemStudioVerification(array $item): ?string {
         };
     foreach (['diagram','figure','variants','sigfigs','sourceWarning','tolerance','domainmin','domainmax'] as $field)
         if (isset($item[$field]) && $item[$field]!=='' && $item[$field]!==false) return null;
-    $s=stemStudioPlainProblem($item['prompt']??'');
+    $s=$plain;
     $type=$item['type']??'';
     if ($type==='essay' && is_string($item['referenceKey']??null) && stemStudioBalanceCheck($s,$item['referenceKey'])) return 'Interest calculation in cents';
     if ($type==='chemeqn') return stemStudioVerifiedReaction($s,$item['equation']??'')?'Atom counts and species':null;
@@ -237,15 +307,188 @@ function stemStudioVerification(array $item): ?string {
 
 // For warned questions stemStudioVerification requires a valid signature
 // covering the warning, source check, image ID, prompt and answer together.
+// Matching a page cannot establish that a referenced problem will still
+// be present or correctly numbered after a teacher reorders the assignment.
+function stemStudioDependsOnProblem(array $item): bool {
+    return !empty($item['worksheetImport']) && preg_match(
+        '/\b(?:same\s+[\p{L}-]+(?:\s+[\p{L}-]+){0,4}|(?:use|using|from|refer to|as in|see|in)\s+(?:the\s+)?(?:answer (?:to|from)\s+)?)\s*(?:problems?|questions?|exercises?)\s*#?\s*\d+\b/iu',
+        $item['prompt']??'');
+}
+
 function stemStudioSourceReady(array $item): bool {
+    if (stemStudioDependsOnProblem($item)) return false;
     return empty($item['sourceWarning']) || (($item['sourceCheck']['version']??null)===1 &&
         is_string($item['sourceCheck']['pageHash']??null) &&
         preg_match('/^[a-f0-9]{64}$/D',$item['sourceCheck']['pageHash']));
 }
 
 function stemStudioUpdateVerification(array &$item): void {
+    if (stemStudioDependsOnProblem($item) && empty($item['sourceWarning'])) {
+        $item['sourceWarning']=_('Check the reference to another problem and include its required information here.');
+    }
     $method=stemStudioVerification($item);
     $item['answerVerified']=$method!==null;
     $item['verified']=$method!==null && stemStudioSourceReady($item);
     $item['verification']=$method===null?'':($item['verified']?'Verified · ':'Answer checked · Source review required · ').$method;
+}
+
+// A single variable, two factors, no implied changes of variable and no
+// other directions. Bound both arithmetic and the degree before expanding.
+function stemStudioProductFactors(string $text): ?array {
+    $text=str_replace(['**','²','³'],['','^2','^3'],$text);
+    if (!preg_match('/^(?:Multiplying Polynomials: )?(?:Find each product|Multiply and simplify each product|Multiply|Expand)[.:]? (\([^()]+\)|-?\d{0,3}[a-z](?:\^[1-6])?)\s*\(([^()]+)\)$/D',$text,$m)) return null;
+    preg_match_all('/[a-z]/',$m[1].$m[2],$vars);
+    if (count(array_unique($vars[0]))!==1) return null;
+    $v=$vars[0][0];
+    $factors=[];
+    foreach ([trim($m[1],'()'),$m[2]] as $part) {
+        if (preg_match('/\d{4}|\d\s+\d|\*[^a-z]/',$part)) return null;
+        $p=stemStudioPolynomial(str_replace($v,'x',$part));
+        if (!$p || !array_filter($p)) return null;
+        $factors[]=$p;
+    }
+    return [$v,...$factors];
+}
+
+function stemStudioExpandedProduct(array $factors): ?string {
+    [$v,$left,$right]=$factors;
+    $coefs=array_fill(0,13,0);
+    foreach ($left as $i=>$a) foreach ($right as $j=>$b) $coefs[$i+$j]+=$a*$b;
+    return stemStudioFormatCoefficients($v,$coefs);
+}
+
+// Match only two explicitly grouped, single-variable polynomials. Preserve
+// the subtraction sign across the entire second group, including constants.
+function stemStudioPolynomialSum(string $text): ?string {
+    $text=strtr($text,['²'=>'^2','³'=>'^3','⁴'=>'^4','⁵'=>'^5','⁶'=>'^6']);
+    if (!preg_match('/^Simplify(?: each expression)?[.:]? \(([^()]+)\) *([+-]) *\(([^()]+)\)$/D',$text,$m)) return null;
+    preg_match_all('/[a-z]/',$m[1].$m[3],$vars);
+    if (count(array_unique($vars[0]))!==1) return null;
+    $v=$vars[0][0];
+    $a=stemStudioPolynomial(str_replace($v,'x',$m[1]));
+    $b=stemStudioPolynomial(str_replace($v,'x',$m[3]));
+    if (!$a || !$b) return null;
+    foreach ($b as $i=>$c) $a[$i]+=$m[2]==='-'?-$c:$c;
+    return stemStudioFormatCoefficients($v,$a);
+}
+
+function stemStudioFormatCoefficients(string $v,array $coefs): string {
+    $out='';
+    for ($i=count($coefs)-1;$i>=0;$i--) {
+        $c=$coefs[$i];
+        if (!$c) continue;
+        $out.=$c<0?'-':($out!==''?'+':'');
+        if (!$i || abs($c)!==1) $out.=abs($c);
+        if ($i) $out.=$v.($i===1?'':'^'.$i);
+    }
+    return $out===''?'0':$out;
+}
+
+// Strictly linear integer expressions, with at most one layer of distribution.
+// Return the coefficient and constant separately. Never evaluate prompt code.
+function stemStudioLinearSide(string $side,bool $groups=true): ?array {
+    $a=$b=$pos=0;
+    while ($pos<strlen($side)) {
+        if (!preg_match('/\G([+-]?)(?:(\d{0,4})\(([^()]+)\)|(\d{0,4})x|(\d{1,4}))(?=[+-]|$)/D',$side,$m,0,$pos)
+            || ($pos && $m[1]==='')) return null;
+        $sign=$m[1]==='-'?-1:1;
+        if (($m[3]??'')!=='') {
+            if (!$groups || !($inner=stemStudioLinearSide($m[3],false))) return null;
+            $factor=$sign*($m[2]===''?1:(int)$m[2]);
+            $a+=$factor*$inner[0];
+            $b+=$factor*$inner[1];
+        } elseif (isset($m[5])) {
+            $b+=$sign*(int)$m[5];
+        } else {
+            $a+=$sign*($m[4]===''?1:(int)$m[4]);
+        }
+        $pos+=strlen($m[0]);
+    }
+    return $pos?[$a,$b]:null;
+}
+
+function stemStudioLinearKey(string $text): ?string {
+    if (strlen($text)>160 || !preg_match('/^(?:Solve each equation[.]|\*\*Solve each equation[.]\*\*) ([a-z0-9()+ =-]+)$/D',$text,$m)
+        || preg_match('/\d +\d/',$m[1]) || substr_count($m[1],'=')!==1) return null;
+    preg_match_all('/[a-z]/',$m[1],$letters);
+    if (count(array_unique($letters[0]))!==1) return null;
+    $v=$letters[0][0];
+    [$left,$right]=explode('=',str_replace([' ',$v],['','x'],$m[1]));
+    $l=stemStudioLinearSide($left);
+    $r=stemStudioLinearSide($right);
+    if (!$l || !$r) return null;
+    $a=$l[0]-$r[0];
+    $b=$r[1]-$l[1];
+    if (!$a) return $b?'No solution.':'All real numbers.';
+    $g=stemStudioGcd(abs($a),abs($b));
+    $num=intdiv($a<0?-$b:$b,$g);
+    $den=intdiv(abs($a),$g);
+    return "$v = ".$num.($den===1?'':"/$den");
+}
+
+// Products of integer powers with one grouping level. Do not treat a
+// trailing number as a factor without an explicit multiplication sign.
+function stemStudioPowerTerms(string $text): ?array {
+    $powers=[];
+    foreach (explode('×',$text) as $product) {
+        $product=trim($product);
+        if (!preg_match('/^(?:[1-9][0-9]?(?:\^-?[1-9])?)?(?:[a-z](?:\^-?[1-9])?)*$/D',$product) || $product==='') return null;
+        preg_match_all('/([1-9][0-9]?|[a-z])(?:\^(-?[1-9]))?/',$product,$matches,PREG_SET_ORDER);
+        foreach ($matches as $term) {
+            $base=$term[1];
+            $powers[$base]=($powers[$base]??0)+(int)($term[2]??1);
+        }
+    }
+    return $powers;
+}
+
+function stemStudioPowerKey(string $text): ?string {
+    if (strlen($text)>220 || !preg_match('/^(?:\*\*)?Simplify[.] Your answer should contain only positive exponents[.](?:\*\*)? (.+)$/D',$text,$m)) return null;
+    $formula=preg_replace('/\^\{(-?[1-9])\}/','^$1',$m[1]);
+    if (preg_match('/^\(([^()]+)\)\^(-?[1-9])(?: *× *(.+))?$/D',$formula,$parts)) {
+        $powers=stemStudioPowerTerms($parts[1]);
+        $rest=isset($parts[3])?stemStudioPowerTerms($parts[3]):[];
+        if (!$powers || $rest===null) return null;
+        foreach ($powers as $base=>$n) $powers[$base]=$n*(int)$parts[2];
+        foreach ($rest as $base=>$n) $powers[$base]=($powers[$base]??0)+$n;
+    } else {
+        $powers=stemStudioPowerTerms($formula);
+    }
+    if (!$powers) return null;
+    $values=[1,1];
+    $symbols=['',''];
+    ksort($powers);
+    foreach ($powers as $base=>$exponent) {
+        if (!$exponent) continue;
+        $side=(int)($exponent<0);
+        $n=abs($exponent);
+        if (is_int($base)) {
+            $values[$side]*=$base**$n;
+            if (!is_int($values[$side]) || $values[$side]>1000000000) return null;
+        } else {
+            $symbols[$side].=$base.($n===1?'':'^'.$n);
+        }
+    }
+    $g=stemStudioGcd(...$values);
+    foreach ($values as $i=>$v) {
+        $number=intdiv($v,$g);
+        $symbols[$i]=($number===1 && $symbols[$i]!==''?'':$number).$symbols[$i];
+    }
+    return $symbols[0].($symbols[1]==='1'?'':'/('.$symbols[1].')');
+}
+
+// Derive both quantities from the prompt independently of the proposed key.
+// Accept only a complete, single equation and an exact point on the y-axis.
+function stemStudioSlopeInterceptMatches(array $q): bool {
+    if (($q['type']??null)!=='essay' || empty($q['worksheetImport']) || !empty($q['slopeConflict']) ||
+        array_intersect(['figure','diagram','parts','variants','units','tolerance','sigfigs','domainmin','domainmax'],array_keys($q))) return false;
+    $prompt=stemStudioPlainProblem($q['prompt']??'');
+    $key=stemStudioPlainProblem($q['referenceKey']??'');
+    if (!preg_match('~^Find the slope and (?:the )?y-intercept of (?:each|the) line\. y\s*=\s*(-?)([1-9]\d{0,4})?(?:/([1-9]\d{0,4}))?\s*x(?:\s*([+-])\s*(\d{1,5}))?$~iD',$prompt,$m) ||
+        (!empty($m[3]) && empty($m[2])) ||
+        !preg_match('~^Slope:\s*(-?[1-9]\d{0,4})(?:/([1-9]\d{0,4}))?;\s*y-intercept:\s*\(0,\s*(-?\d{1,5})\)\.?$~iD',$key,$k)) return false;
+    $numerator=($m[1]==='-'?-1:1)*(int)(($m[2]??'')?:1);
+    $denominator=(int)(($m[3]??'')?:1);
+    $b=(($m[4]??'')==='-'?-1:1)*(int)($m[5]??0);
+    return $numerator*(int)($k[2]?:1)===(int)$k[1]*$denominator && $b===(int)$k[3];
 }

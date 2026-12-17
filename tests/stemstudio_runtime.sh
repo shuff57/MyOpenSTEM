@@ -28,6 +28,8 @@ git -C "$src" archive HEAD | tar -x -C "$dir"
 patch -d "$dir" -p1 < "$here/../deploy/nas/vershion-claude.patch"
 patch -d "$dir" -p1 < "$here/../deploy/nas/vershion-figures.patch"
 patch -d "$dir" -p1 < "$here/../deploy/nas/vershion-holdout.patch"
+patch -d "$dir" -p1 --fuzz=0 < "$here/../deploy/nas/vershion-vision.patch"
+patch -d "$dir" -p1 --fuzz=0 < "$here/../deploy/nas/vershion-science.patch"
 cp "$here/../deploy/nas/worksheet-cache.rs" "$dir/src/ai/"
 cp "$here/stemstudio_boxes.rs" "$dir/src/ai/studio_boxes_test.rs"
 printf '\n#[cfg(test)]\ninclude!("ai/studio_boxes_test.rs");\n' >> "$dir/src/ai.rs"
@@ -39,4 +41,5 @@ if [ -n "${3:-}" ]; then
 else
     set --
 fi
+cargo test --locked --manifest-path "$dir/Cargo.toml" --lib figures::science::
 cargo test --locked --manifest-path "$dir/Cargo.toml" --lib studio_ -- "$@"
