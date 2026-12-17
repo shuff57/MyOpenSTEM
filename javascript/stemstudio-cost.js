@@ -13,6 +13,7 @@ export function costLabels(usage, reused = false) {
         if (usage.pages) details.push(usage.pages + (usage.pages === 1 ? ' page' : ' pages'));
         details.push(usage.calls + (usage.calls === 1 ? ' priced call' : ' priced calls'));
     }
+    if (usage.estimated) details.push('Includes estimated OpenAI charges');
     if (usage.partial) details.push('Partial usage · actual cost may be higher');
     return {total, detail:details.join(' · ')};
 }
@@ -29,10 +30,10 @@ export function importCounter(fetchUsage, render, schedule = setTimeout, cancel 
         timer = schedule(async () => {
             if (generation !== current) return;
             try {
-                const {usage} = await fetchUsage();
+                const {usage,progress} = await fetchUsage();
                 if (generation !== current) return;
-                render(usage);
-                if (uploading || usage?.running) poll();
+                render(usage,false,progress);
+                if (uploading || usage?.running || progress) poll();
             } catch {
                 if (generation === current && uploading) poll();
             }
@@ -40,11 +41,11 @@ export function importCounter(fetchUsage, render, schedule = setTimeout, cancel 
     }
     return {
         begin() { stop(); uploading = true; poll(); },
-        update(usage, reused = false) {
+        update(usage, reused = false, progress = null) {
             stop();
             uploading = false;
-            render(usage, reused);
-            if (usage?.running) poll();
+            render(usage, reused, progress);
+            if (usage?.running || progress) poll();
         }
     };
 }

@@ -18,6 +18,7 @@ function stemStudioImportStatus(?array $job, ?string $directory): ?array {
         'calls'=>$row['calls']??0,
         'pages'=>$row['pages']??0,
         'total'=>($job['previousNano']??0)+$nano,
+        'estimated'=>!empty($GLOBALS['CFG']['GEN']['stem_worksheet_gateway']),
         'partial'=>!empty($job['previousPartial']) || (!$running && $name!=='' && (!$row || $row['issues'])),
     ];
 }
@@ -25,8 +26,8 @@ function stemStudioImportStatus(?array $job, ?string $directory): ?array {
 function stemStudioImportFingerprint(string $file, bool $word, array $fields, array $models): string {
     // Avoid replaying a fully approved draft created before measured springs
     // and coordinate-row parsing were supported. Existing assignments stay intact.
-    return hash('sha256',json_encode(['figures-v6',hash_file('sha256',$file),$word,$fields['firstPage']??'',
-        $fields['lastPage']??'',$models['draft'],$models['hint']],JSON_THROW_ON_ERROR));
+    return hash('sha256',json_encode(['figures-v8',$GLOBALS['CFG']['GEN']['stem_worksheet_terra_primary']??true,hash_file('sha256',$file),$word,$fields['firstPage']??'',
+        $fields['lastPage']??'',$models['draft'],$models['hint'],$models['review']??null],JSON_THROW_ON_ERROR));
 }
 
 // null requires a full import, [] is an exact verified hit. Otherwise only
@@ -58,4 +59,29 @@ function stemStudioImportRetryPlan(?array $job, string $fingerprint): ?array {
 
 function stemStudioReusableImport(?array $job, string $fingerprint): bool {
     return stemStudioImportRetryPlan($job,$fingerprint)===[];
+}
+
+// A checkpoint is a recovery draft, never a verified cache entry. Do not
+// retain provider inputs, source bytes or an approval before the source pass.
+function stemStudioCheckpoint(array $job,string $stage,array $draft): array {
+    if (!in_array($stage,['answers','verification','source'],true) || empty($draft['questions'])) {
+        throw new InvalidArgumentException('Invalid worksheet checkpoint');
+    }
+    $job['stage']=$stage;
+    $job['keys']=0;
+    $draft['questions']=array_map(static function ($q) use (&$job) {
+        if (!stemStudioNeedsReference($q)) $job['keys']++;
+        unset($q['answerCheck'],$q['sourceCheck'],$q['answerSeal'],$q['verification']);
+        $q['approved']=$q['verified']=$q['answerVerified']=false;
+        $q['sourceWarning']=mb_substr(_('Recovered before final checks. Compare with the worksheet.').' '.($q['sourceWarning']??''),0,500);
+        return $q;
+    },$draft['questions']);
+    $job['draft']=$draft;
+    return $job;
+}
+
+function stemStudioImportProgress(?array $job): ?array {
+    if (($job['state']??'')!=='running' || $job['started']<=time()-STEM_STUDIO_IMPORT_EXPIRY) return null;
+    return ['stage'=>$job['stage']??'conversion','questions'=>count($job['draft']['questions']??[]),
+        'keys'=>$job['keys']??0,'seconds'=>max(0,time()-$job['started'])];
 }

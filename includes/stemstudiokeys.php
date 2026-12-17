@@ -2,7 +2,15 @@
 // Reference answers only. These routines cannot set the verification or approval bits.
 function stemStudioCalculatedReference(array $item): ?string {
     $prompt=stemStudioPlainProblem($item['prompt']);
+    if ($item['type']==='essay' && ($item['diagram']['source']??null)==='coordinate-grid') {
+        return stemStudioGridLineReference($prompt,$item['diagram']['params']??[]);
+    }
     if ($item['type']==='essay' && !isset($item['diagram'])) {
+        if (!isset($item["parts"]) && ($power=stemStudioPowerKey($prompt))!==null) return $power;
+        if (!isset($item["parts"]) && ($linear=stemStudioLinearKey($prompt))!==null) return $linear;
+        if (!isset($item["parts"]) && ($sum=stemStudioPolynomialSum($prompt))!==null) return $sum;
+        if ($factors=stemStudioProductFactors($prompt)) return stemStudioExpandedProduct($factors);
+        if (($reaction=stemStudioReactionMatrix($prompt))!==null) return stemStudioReactionKey($reaction);
         if (($table=stemStudioProductTable($item['prompt']))!==null) return $table;
         if (($radical=stemStudioRadicalReference($prompt))!==null) return $radical;
         if (($interest=stemStudioInterestReference($prompt))!==null) return $interest;
@@ -10,6 +18,39 @@ function stemStudioCalculatedReference(array $item): ?string {
     }
     return null;
 }
+// Restrict this shortcut to blank unit grids and a single, unrestricted line.
+// Select actual lattice points. Never infer the viewport from the picture.
+function stemStudioGridLineReference(string $prompt,array $params): ?string {
+    foreach (['x','y'] as $axis) {
+        $max=$params[$axis.'max']??null;
+        if (!is_int($max) || $max<2 || $max>15 || ($params[$axis.'min']??null)!==-$max ||
+            ($params[$axis.'step']??null)!==1) return null;
+    }
+    foreach (['points','equations','polygons'] as $field) if (($params[$field]??null)!=='') return null;
+    if (!preg_match('~^(?:Graph|Plot|Draw|Sketch) (?:each |the )?(?:line|equation)(?: on the grid)?[.:]? (?:One square is one unit on each axis\. |Each square represents one unit on both axes\. )?(?:\d+[.)] )?([xy])\s*=\s*([x0-9+ -]+)\.?$~iD',$prompt,$m)) return null;
+    $rhs=str_replace(' ','',trim($m[2]));
+    $vertical=strtolower($m[1])==='x';
+    if (preg_match('~^-?\d{1,3}$~D',$rhs)) {
+        $a=0;
+        $b=(int)$rhs;
+    } elseif (!$vertical && preg_match('~^(-?\d{0,3})x([+-]\d{1,3})?$~D',$rhs,$parts)) {
+        $a=match($parts[1]) { ''=>1, '-'=>-1, default=>(int)$parts[1] };
+        $b=(int)($parts[2]??0);
+    } elseif (!$vertical && preg_match('~^(-?\d{1,3})([+-])(\d{0,3})x$~D',$rhs,$parts)) {
+        $a=($parts[2]==='+'?1:-1)*($parts[3]===''?1:(int)$parts[3]);
+        $b=(int)$parts[1];
+    } else return null;
+    $points=[];
+    $half=$params[$vertical?'ymax':'xmax'];
+    for ($t=-$half;$t<=$half;$t++) {
+        [$x,$y]=$vertical?[$b,$t]:[$t,$a*$t+$b];
+        if (abs($x)<=$params['xmax'] && abs($y)<=$params['ymax']) $points[]="($x, $y)";
+    }
+    if (count($points)<2) return null;
+    return sprintf('Draw the straight line %s = %s through %s and %s. Extend it across the grid.',
+        $m[1],$rhs,$points[0],end($points));
+}
+
 function stemStudioInterestReference(string $text): ?string {
     $amount='\$([1-9]\d{0,2}(?:,\d{3}){1,2}|[1-9]\d{0,8})(?:\.(\d{2}))? at (\d{1,3}(?:\.\d{1,4})?)%';
     if (preg_match('~^Use simple interest to find the ending balance\. '.$amount.' for (.+) years?\.?$~D',$text,$m)) {

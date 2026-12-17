@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/stemstudioparallel.php';
+require_once __DIR__.'/stemstudioworksheetmodels.php';
 require_once __DIR__.'/stemstudiousage.php';
 
 class StemStudioModelRetry extends RuntimeException {
@@ -23,6 +25,7 @@ function stemStudioCanManageModels(int $uid, int $rights): bool {
 
 function stemStudioModelSettings(): array {
     global $CFG, $DBH;
+    if (StemStudioWorksheetModels::$active) return ['document'=>StemStudioWorksheetModels::models()];
     static $settings;
     if ($settings === null) {
         $settings = stemStudioLoad($DBH, 0, 0, 'models');
@@ -46,6 +49,8 @@ function stemStudioProviderReady(string $provider): bool {
 }
 
 function stemStudioModelReady(string $task = 'draft'): bool {
+    if (StemStudioWorksheetModels::$active) return (in_array($task,['draft','hint'],true) ||
+        ($task==='review' && StemStudioWorksheetModels::canReview())) && StemStudioWorksheetModels::ready();
     if (!stemStudioProviderReady('ollama') && !stemStudioProviderReady('claude')) {
         return false;
     }
@@ -61,7 +66,11 @@ function stemStudioCanGradeWithAi(): bool {
 function stemStudioAiRequest(string $provider, string $path, ?array $payload, int $timeout): array {
     global $CFG;
     $headers = ['Content-Type: application/json'];
-    if ($provider === 'claude') {
+    if ($provider==='cheaper' && StemStudioWorksheetModels::$active && $path==='/chat/completions') {
+        $url=StemStudioWorksheetModels::base().$path;
+        $headers[]='Authorization: Bearer '.StemStudioWorksheetModels::key();
+        $protocols=str_starts_with($url,'https:') ? CURLPROTO_HTTPS : CURLPROTO_HTTP;
+    } elseif ($provider === 'claude') {
         $url = 'https://api.anthropic.com' . $path;
         $key = trim((string)file_get_contents($CFG['GEN']['stem_ai_claude_key_file'], false, null, 0, 1024));
         if ($key === '' || strpbrk($key, "\r\n") !== false) {
@@ -95,9 +104,9 @@ function stemStudioAiRequest(string $provider, string $path, ?array $payload, in
     }
     $curl = curl_init($url);
     curl_setopt_array($curl, $options);
-    $meter = $provider === 'claude' && $path === '/v1/messages' ? StemStudioUsage::$active : null;
+    $meter = ($provider==='cheaper' || ($provider === 'claude' && $path === '/v1/messages')) ? StemStudioUsage::$active : null;
     $call = $meter?->start($payload['model']);
-    $response = curl_exec($curl);
+    $response = StemStudioParallel::send($curl);
     $status = curl_getinfo($curl, CURLINFO_HTTP_CODE);
     if ($meter) {
         $reply = is_string($response) ? json_decode($response, true) : null;
@@ -161,16 +170,22 @@ function stemStudioModel(string $instruction, array $content, string $task = 'dr
     if (!stemStudioModelReady($task)) {
         throw new RuntimeException(_('The site administrator has not configured an AI model for this task.'));
     }
+    if ($task==='review') StemStudioWorksheetModels::takeReview();
     $selection = stemStudioModelSettings()['document'][$task];
     $provider = $selection['provider'];
     $model = $selection['model'];
     $text = json_encode($content, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
-    if ($attachment !== null && $provider !== 'claude') {
+    if ($attachment !== null && !in_array($provider,['claude','cheaper'],true)) {
         throw new InvalidArgumentException(_('Worksheet PDFs and images require Claude as the drafting model.'));
     }
     $blocks = $attachment === null ? [] : (array_is_list($attachment) ? $attachment : [$attachment]);
     $userMessage = ['role'=>'user', 'content'=>$blocks ? [...$blocks, ['type'=>'text','text'=>$text]] : $text];
-    if ($provider === 'claude') {
+    if ($provider==='cheaper' && StemStudioWorksheetModels::$active) {
+        $payload=StemStudioWorksheetModels::payload($model,$instruction,$text,$blocks,$schema);
+        $reply=stemStudioAiRequest($provider,'/chat/completions',$payload,150);
+        if (($reply['choices'][0]['finish_reason']??'')!=='stop') throw new RuntimeException('Incomplete worksheet response');
+        $message=$reply['choices'][0]['message']['content']??'';
+    } elseif ($provider === 'claude') {
         $payload = ['model' => $model, 'system' => $instruction,
             'max_tokens' => $task === 'draft' || ($task === 'hint' && $schema !== null) ? 8192 : 2048, 'messages' => [$userMessage]];
         if ($schema !== null) {

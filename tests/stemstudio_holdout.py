@@ -28,12 +28,15 @@ def score_holdout(docs, runs, review):
     ledger = {(r["id"], r["label"]): r for r in review}
     require(len(review) == len(ledger) and set(ledger) == set(expected), "Review gap")
     counts = Counter(expected=len(expected))
+    counts["worksheets"] = len(docs)
+    incomplete = set()
     used = set()
     for key in expected:
         audit = ledger[key]
         run = by_id[key[0]]
         if not audit["index"]:
             require(audit["verdict"] == "missing", "Undocumented omission")
+            incomplete.add(key[0])
             counts["missing"] += 1
             continue
         require(run["draft"] and run["draft"] == audit["draft"], "Stale review")
@@ -50,15 +53,26 @@ def score_holdout(docs, runs, review):
             if audit["verdict"] == "pass":
                 counts["confirmed"] += 1
             else:
+                incomplete.add(key[0])
                 counts["unsafe"] += 1
         else:
+            incomplete.add(key[0])
             counts["held"] += 1
     for run in runs:
         for i, row in enumerate(run["rows"]):
+            require(type(row["ready"]) is bool, "Invalid gate")
             if (run["id"], i) not in used:
+                incomplete.add(run["id"])
                 counts["extra"] += 1
                 counts["extra_approved"] += int(row["ready"])
+    counts["complete"] = len(docs) - len(incomplete)
     return counts
+
+
+def meets_target(counts):
+    return (above_target(counts["complete"], counts["worksheets"])
+            and above_target(counts["confirmed"], counts["expected"])
+            and not counts["unsafe"] and not counts["extra_approved"])
 
 
 def main(manifest, digest, replay, ledger):
@@ -76,9 +90,9 @@ def main(manifest, digest, replay, ledger):
         print(
             f"{metric}: {counts[metric]}/{counts['expected']} ({counts[metric] / counts['expected']:.3%})"
         )
-    return above_target(counts["confirmed"], counts["expected"]) and not (
-        counts["unsafe"] or counts["extra_approved"]
-    )
+    print(f"complete worksheets: {counts['complete']}/{counts['worksheets']} "
+          f"({counts['complete'] / counts['worksheets']:.3%})")
+    return meets_target(counts)
 
 
 if __name__ == "__main__":

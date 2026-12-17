@@ -1,0 +1,57 @@
+--- a/src/ai/engine.rs
++++ b/src/ai/engine.rs
+@@ -163,6 +163,35 @@
+         account_signed_in_check(cfg)?;
+         return Err("Set a base URL for the custom AI endpoint in Settings.".into());
+     }
++    let vision = crate::env_var("VERSHION_WORKSHEET_VISION").unwrap_or_default();
++    // One short-lived engine process per document. Do not retry a rejected
++    // tool protocol for every subsequent figure on that same worksheet.
++    use std::sync::atomic::{AtomicUsize, Ordering};
++    static TOOL_REJECTIONS: AtomicUsize = AtomicUsize::new(0);
++    let worksheet = cfg.provider == "custom" && cfg.model == "deepseek-v4.1-flash-1214"
++        && matches!(vision.as_str(), "qwen3.5-flash" | "qwen3.8-omni-flash" | "gpt-6.1-terra");
++    let worksheet_tool = worksheet && body.get("tools").is_some();
++    if worksheet_tool {
++        if TOOL_REJECTIONS.load(Ordering::Relaxed) >= 2 {
++            return Err("Worksheet tool requests rejected twice; keep the source for review.".into());
++        }
++        body.as_object_mut().unwrap().remove("parallel_tool_calls");
++    }
++    if worksheet {
++        body["zdr"] = json!(false);
++        body["min_discount_percent"] = json!(0);
++        let visual = vision == "gpt-6.1-terra" && body["messages"].as_array().is_some_and(|messages|
++            messages.iter().any(|m| m["content"].as_array().is_some_and(|parts|
++                parts.iter().any(|part| part["type"] == "image_url"))));
++        if visual ||
++            matches!(cfg.step, Some("agent" | "judge" | "observe" | "scope" | "other_figfit")) {
++            if vision == "gpt-6.1-terra" {
++                body["reasoning_effort"] = json!("high");
++                body.as_object_mut().unwrap().remove("temperature");
++            }
++            body["model"] = json!(vision);
++        }
++    }
+     let url = format!(
+         "{}{}",
+         cfg.base.trim_end_matches('/'),
+@@ -172,7 +201,7 @@
+             "/chat/completions"
+         }
+     );
+-    let target = format!("{}|{}|{}", cfg.provider, cfg.base, cfg.model);
++    let target = format!("{}|{}|{}", cfg.provider, cfg.base, body["model"].as_str().unwrap_or(&cfg.model));
+     let compatibility = cfg.provider == "custom"
+         && cfg.output_mode == OutputMode::Json
+         && body.get("tools").is_none();
+@@ -184,6 +213,9 @@
+         return Err("Your sign-in has expired. Sign in again before continuing.".into());
+     }
+     let result = post_json_step_async(&url, &body, key.as_deref(), cfg.step).await;
++    if worksheet_tool && matches!(&result, Err(e) if e.contains("answered 400")) {
++        TOOL_REJECTIONS.fetch_add(1, Ordering::Relaxed);
++    }
+     let result = match result {
+         Err(e)
+             if cfg.provider == "openrouter"

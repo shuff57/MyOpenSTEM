@@ -1,5 +1,18 @@
 // Hide inactive controls without discarding values when a teacher switches modes.
 export function figureControlVisible(source, key, values) {
+    if (source === 'lab-apparatus') {
+        const instrument = values.instrument ?? 'Cylinder';
+        if (key === 'mass') return instrument === 'Balance';
+        if (key === 'temperature') return instrument === 'Thermometer';
+        if (key === 'volume') return !['Balance', 'Thermometer'].includes(instrument);
+    }
+    if (source === 'science-comparison') {
+        const model = values.model ?? 'Reaction';
+        if (key === 'count') return ['Reaction', 'Evaporation', 'Mixture'].includes(model);
+        if (key === 'initial' || key === 'final') return model === 'Liquid level';
+        // Worksheet figures are saved as static frames.
+        if (key === 'seconds' || key === 'animate') return false;
+    }
     if (source === 'coordinate-grid' && key === 'shape_fill') return !values.shape_shade;
     if (source === 'spring' && ['unloaded_length','loaded_length','no_load_label'].includes(key)) {
         return (values.picture ?? 'Before and after') === 'Before and after';

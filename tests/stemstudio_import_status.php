@@ -23,7 +23,7 @@ try {
     $log->write(['end'=>0,'status'=>200,'id'=>'secret-id','usage'=>['prompt_tokens'=>100,'completion_tokens'=>20]]);
     $call = $log->start('claude-haiku-5-5');
     $live = stemStudioImportStatus($job,$dir);
-    statusCheck($live===['running'=>true,'latest'=>400000,'calls'=>1,'pages'=>2,'total'=>400123,'partial'=>false],'live totals or private metadata');
+    statusCheck($live===['running'=>true,'latest'=>400000,'calls'=>1,'pages'=>2,'total'=>400123,'estimated'=>false,'partial'=>false],'live totals or private metadata');
     $log->end($call,200,['usage'=>['input_tokens'=>10,'output_tokens'=>3]]);
     $log->write(['finished'=>time(),'success'=>true,'questions'=>1]);
     $job['state'] = 'ready';

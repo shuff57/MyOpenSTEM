@@ -1,27 +1,29 @@
 <?php
 // CLI only, disposable installation. With --live, submit only the sealed
-// single-page student PDFs. Never mount the publisher keys in that job.
+// student PDFs. Never mount the publisher keys in that job.
 // Replay signed drafts with the same test secret to validate native grading.
 if (PHP_SAPI!=='cli' || $argc!==4 || !in_array($argv[3],['--live','--replay'],true)) exit(2);
 $manifest=realpath($argv[1]);
 $dir=realpath($argv[2]);
 if (!$manifest || !$dir || !is_dir($dir)) exit(2);
 $docs=json_decode(file_get_contents($manifest),true,64,JSON_THROW_ON_ERROR);
+require_once __DIR__.'/stemstudio_benchmark_inputs.php';
+studioBenchmarkInputs($docs,$dir);
 umask(0077);
 require __DIR__.'/stemstudio_tests.php';
 require_once 'includes/stemstudioconversion.php';
+require_once 'includes/stemstudiocost.php';
 foreach ($docs as $doc) {
     $id=$doc['id'];
-    if (!preg_match('/^[a-z0-9-]+$/D',$id)) exit(2);
-    $pdf="$dir/$id.pdf";
     $file="$dir/$id.json";
-    if (hash_file('sha256',$pdf)!==$doc['sha256'] || stemStudioPdfPageCount($pdf)!==1)
-        throw new RuntimeException("Changed or multi-page input $id");
+    $usage="$dir/usage/$id.jsonl";
     if ($argv[3]==='--live') {
+        $CFG['GEN']['stem_import_usage_dir']="$dir/usage";
+        if (file_exists($usage)) throw new RuntimeException("Existing import usage for $id");
         $stream=fopen($file,'xb');
         if (!$stream) throw new RuntimeException("Refusing to replace an existing attempt for $id");
         try {
-            $draft=stemStudioConvertDocument(['type'=>'document','bytes'=>file_get_contents($pdf),'firstPage'=>1,'lastPage'=>1],$id);
+            $draft=stemStudioConvertDocument(studioBenchmarkUpload($doc,$dir),$id,"$id.jsonl");
             foreach ($draft['questions'] as $q) {
                 if (isset($q['diagram'])) {
                     $path=stemStudioFigurePath($q['diagram']['id']);
@@ -59,5 +61,6 @@ foreach ($docs as $doc) {
             $rows[]=['title'=>$item['title'],'ready'=>$ready];
         }
     }
-    echo json_encode(['id'=>$id,'draft'=>$rows?hash_file('sha256',$file):null,'rows'=>$rows],JSON_THROW_ON_ERROR)."\n";
+    $cost=is_file($usage)?stemStudioImportCost($usage):null;
+    echo json_encode(['id'=>$id,'usage'=>$cost,'draft'=>$rows?hash_file('sha256',$file):null,'rows'=>$rows],JSON_THROW_ON_ERROR)."\n";
 }

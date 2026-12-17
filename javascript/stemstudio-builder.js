@@ -1,13 +1,16 @@
-import {figureControlVisible,prepareFigureControls} from './stemstudio-figure-controls.js?v=2';
+import {nativeIllustration,nativeSettings} from './stemstudio-native.js';
+import {reviewFilter,suggestFigures} from './stemstudio-review.js';
+import {figureControlVisible,prepareFigureControls} from './stemstudio-figure-controls.js?v=3';
 import {templates} from './stemstudio-templates.js';
+import {openCrop} from './stemstudio-crop.js?v=1';
 
-export function builder({root, byId, node, field, button, state, run, api, message, invalidateDraft, renderDraft}) {
+export function builder({root, byId, node, field, button, state, run, api, message, invalidateDraft, renderDraft, cropSources, importMeter}) {
     const picker = byId('picker');
     const tools = root.querySelector('.studio-compose-column');
     const outline = byId('outline');
     let catalog, loading, target;
     function load() {
-        loading ??= fetch(root.dataset.root + '/img/studio/catalog.json?v=3').then(async response => {
+        loading ??= fetch(root.dataset.root + '/img/studio/catalog.json?v=4').then(async response => {
             if (!response.ok) throw new Error('Could not open the catalog.');
             catalog = await response.json();
             for (const [id, name, subject] of [['wave','Wave graph','Physics'],['punnett','Blank Punnett square','Biology'],['heating','Heating curve','Chemistry']]) {
@@ -31,6 +34,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
     function append(question) {
         if (state.draft.published) state.draft = {title:'', questions:[]};
         if (state.draft.questions.length>=100) return message('Start another draft after 100 questions.', true);
+        onlyFlagged=false;
         state.draft.questions.push(question);
         changed();
         byId('draft-questions').lastElementChild.scrollIntoView({block:'start'});
@@ -60,6 +64,8 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         if (entry.question) return append(structuredClone(entry.question));
         const diagram = entry.id ? {id:entry.id,alt:entry.title} : null;
         if (target) {
+            delete target.pin;
+            for (const part of target.parts || []) delete part.pin;
             target.diagram = diagram;
             if (target.worksheetImport) {
                 target.verified=target.approved=target.answerVerified=false;
@@ -103,7 +109,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         const selected = {};
         function paint() {
             results.replaceChildren();
-            byId('matches').textContent = matches.length ? matches.length+' results' : 'No matches. Try another topic or clear a filter.';
+            byId('matches').textContent = matches.length ? matches.length+' results'+(item && mode==='figures'?' · Best matches for this question first':'') : 'No matches. Try another topic or clear a filter.';
             for (const entry of matches.slice(0,limit)) {
                 const tile = button('',results,()=>select(entry));
                 const id = entry.id || entry.question?.diagram?.id;
@@ -140,6 +146,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
                 controls();
             },{choices:modes});
             candidates = mode==='course' ? curriculum.filter(e=>!item||e.id) : entries.filter(e=>mode==='figures'?e.id:e.question);
+            if (item && mode==='figures') candidates=suggestFigures(candidates,item);
             const keys = mode==='course'?['course','chapter','section']:mode==='figures'?['source','subject']:['subject','unit','topic','level'];
             keys.forEach((key,i)=>{
                 const choices = [...new Set(candidates.map(e=>e[key]))];
@@ -160,20 +167,29 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         form.querySelector('input').focus();
     }
 
-    async function shelfEditor(source,figure,details,img,review) {
-        const response=await fetch(root.dataset.root+'/img/studio/sources/'+source+'.json');
-        if (!response.ok) throw new Error('Source illustration unavailable.');
-        const xml=new DOMParser().parseFromString(await response.json(),'image/svg+xml');
-        const svg=xml.documentElement;
+    async function illustrationEditor(source,figure,details,img,review,item) {
+        const native=Object.hasOwn(nativeSettings,source);
+        const values={...figure.params};
+        const parse=data=>new DOMParser().parseFromString(data,'image/svg+xml').documentElement;
+        let svg;
+        if (native) svg=parse(nativeIllustration(source,values));
+        else {
+            const response=await fetch(root.dataset.root+'/img/studio/sources/'+source+'.json');
+            if (!response.ok) throw new Error('Source illustration unavailable.');
+            svg=parse(await response.json());
+        }
         if (svg.localName!=='svg') throw new Error('Invalid illustration.');
         const labels=[...svg.querySelectorAll('text,tspan')].flatMap(el=>[...el.childNodes])
             .filter(n=>n.nodeType===Node.TEXT_NODE && n.textContent.trim());
         details.hidden=false;
         node('summary','Edit illustration',details);
-        const values={...figure.params};
         const controls=node('div',null,details);
         controls.className='studio-fields studio-params';
+        if (native) for (const [key,title,initial,min,max] of nativeSettings[source]) {
+            field(controls,title,values[key]??initial,v=>{values[key]=Number(v);},{type:'number',min,max,step:'any'});
+        }
         labels.forEach((label,index)=>{
+            if (native && /^-?\d+$/.test(label.textContent)) return;
             const original=label.textContent;
             field(controls,'Label '+(index+1),values[index]??original,value=>{
                 if (value===original) delete values[index];
@@ -184,7 +200,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         colors.forEach(color=>field(controls,'Replace '+color,values[color]||color,value=>{values[color]=value;},{type:'color'}));
         node('p','Clear a label to leave a blank. Place an answer field over it after applying changes.',details);
         button('Apply illustration changes',details,()=>run('Updating illustration…',async()=>{
-            const edited=svg.cloneNode(true);
+            const edited=native?parse(nativeIllustration(source,values)):svg.cloneNode(true);
             const texts=[...edited.querySelectorAll('text,tspan')].flatMap(el=>[...el.childNodes])
                 .filter(n=>n.nodeType===Node.TEXT_NODE && n.textContent.trim());
             texts.forEach((t,i)=>{ if (Object.hasOwn(values,i)) t.textContent=values[i]; });
@@ -201,7 +217,8 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             const form=new FormData();
             form.set('file',await new Promise(resolve=>canvas.toBlob(resolve)),'illustration.png');
             const {id}=await api('saveIllustration',form);
-            Object.assign(figure,{id,source,params:values});
+            if (item.diagram!==figure || !state.draft.questions.includes(item)) return 'Question changed. Illustration was not replaced.';
+            Object.assign(figure,{id,source,params:{...values}});
             img.src=imageUrl(id);
             details.open=false;
             review();
@@ -215,6 +232,17 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         const actions = node('div',null,card);
         actions.className='studio-actions';
         button(figure?'Replace figure':'Insert figure',actions,()=>browse(item));
+        button('Crop from worksheet',actions,()=>openCrop({
+            root, node, field, button, api, item, source:cropSources.get(item),
+            active:()=>state.draft.questions.includes(item) && item.diagram===figure,
+            applied:file=>{
+                cropSources.set(item,file);
+                changed();
+                const index=state.draft.questions.indexOf(item);
+                byId('draft-questions').children[index]?.scrollIntoView({block:'nearest'});
+                message('Crop applied. Check the answer and place any answer boxes again.');
+            }
+        }));
         if (!figure) {
             const upload = field(actions,'Use your own PNG, JPEG or WebP','',null,{type:'file'});
             upload.accept='image/png,image/jpeg,image/webp';
@@ -225,6 +253,8 @@ export function builder({root, byId, node, field, button, state, run, api, messa
                 const form=new FormData();
                 form.set('file',file);
                 const {id}=await api('saveIllustration',form);
+                if (!state.draft.questions.includes(item) || item.diagram) return 'Question changed. Please select the image again.';
+                card.dispatchEvent(new Event('studio-edit'));
                 item.diagram={id,alt:''};
                 delete item.figure;
                 changed();
@@ -235,6 +265,23 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         const parts = item.type==='multipart' ? item.parts : [item];
         const review = () => card.dispatchEvent(new Event('studio-edit'));
         const clear = () => { review(); parts.forEach(part=>delete part.pin); };
+        if (root.dataset.redraw==='1' && item.worksheetImport && !figure.source && figure.id.startsWith('studio-')) {
+            const redraw=button('Redraw crop with AI',actions,()=>run('Rebuilding and checking the figure…',async()=>{
+                const meter=importMeter();
+                meter.begin();
+                let result;
+                try { result=await api('redrawCrop',{id:figure.id}); }
+                finally { meter.update(result?.usage || (await api('importCost').catch(()=>({}))).usage); }
+                if (!result.diagram) return 'Could not verify the redraw. Original retained. Try Crop from worksheet or Replace figure.';
+                if (item.diagram!==figure || !state.draft.questions.includes(item)) return 'Question changed. Figure was not replaced.';
+                clear();
+                item.diagram=result.diagram;
+                item.sourceWarning='Check the new figure, description and answer against the worksheet.';
+                changed();
+                return 'Redraw added. Use Undo to restore the original crop.';
+            }));
+            redraw.title='Uses your configured worksheet models and adds to import costs. Available for the latest upload.';
+        }
         button('Remove figure',actions,()=>{clear();delete item.diagram;changed();});
         const panel = node('div',null,card);
         panel.className='studio-art';
@@ -248,7 +295,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         details.hidden=true;
         const source = figure.source || figure.id;
         load().then(()=>{
-            if (/^shelf-[0-9a-f]{20}$/.test(source)) return shelfEditor(source,figure,details,img,review);
+            if (Object.hasOwn(nativeSettings,source) || /^shelf-[0-9a-f]{20}$/.test(source)) return illustrationEditor(source,figure,details,img,review,item);
             const params=catalog.figures[source]?.[3];
             if (!params || !Object.keys(params).length) return;
             details.hidden=false;
@@ -265,6 +312,37 @@ export function builder({root, byId, node, field, button, state, run, api, messa
                     input.parentElement.hidden=!figureControlVisible(source,key,values);
                 }
             };
+            // Surface common edits without making teachers rewrite the
+            // drawing. Always rebuild from the current JSON after a raw edit.
+            const quick=source==='geometry-diagram'?node('div',null,details):null;
+            function syncDrawing() {
+                if (!quick) return;
+                quick.textContent='';
+                quick.className='studio-fields studio-params';
+                const raw=inputs.get('diagram');
+                if (!raw) return;
+                let drawing;
+                try { drawing=JSON.parse(raw.value); } catch { return; }
+                const write=()=>{
+                    values.diagram=JSON.stringify(drawing);
+                    raw.value=values.diagram;
+                };
+                if (Array.isArray(drawing?.scales)) drawing.scales.forEach((scale,index)=>{
+                    if (!Number.isFinite(scale?.level)) return;
+                    field(quick,'Liquid level '+(index+1),scale.level,v=>{
+                        if (v==='' || !Number.isFinite(Number(v))) return;
+                        scale.level=Number(v);
+                        write();
+                    },{type:'number',step:'any',min:Math.min(scale.start,scale.end),max:Math.max(scale.start,scale.end)});
+                });
+                if (Array.isArray(drawing?.labels)) drawing.labels.slice(0,48).forEach((label,index)=>{
+                    if (typeof label?.text!=='string') return;
+                    field(quick,'Diagram label '+(index+1),label.text,v=>{
+                        label.text=v;
+                        write();
+                    });
+                });
+            }
             const controls=node('div',null,details);
             controls.className='studio-fields studio-params';
             for (const [key,[label,kind,range,initial]] of Object.entries(params)) {
@@ -275,7 +353,8 @@ export function builder({root, byId, node, field, button, state, run, api, messa
                     kind==='bool'?{type:'checkbox'}:kind==='color'?{type:'color'}:kind==='multiline'?{rows:5}:{};
                 const input=field(controls,label,values[key]??initial,v=>{
                     values[key]=numeric?Number(v):v;
-                    if (['axes_mode','picture','shape_shade','axis_style','xmin','ymin','x_from','y_from'].includes(key)) {
+                    if (key==='diagram') syncDrawing();
+                    if (['instrument','model','axes_mode','picture','shape_shade','axis_style','xmin','ymin','x_from','y_from'].includes(key)) {
                         if (key==='axes_mode') {
                             prepareFigureControls(source,values);
                             for (const [name,control] of inputs) {
@@ -287,16 +366,20 @@ export function builder({root, byId, node, field, button, state, run, api, messa
                 },options);
                 inputs.set(key,input);
             }
+            syncDrawing();
             updateVisibility();
-            button('Apply figure changes',details,()=>run('Rendering figure…',async()=>{
+            const regenerate=()=>run('Rendering figure…',async()=>{
                 const {id}=await api('renderFigure',{id:source,params:values});
-                Object.assign(figure,{id,source,params:values});
+                if (item.diagram!==figure || !state.draft.questions.includes(item)) return 'Question changed. Figure was not replaced.';
+                Object.assign(figure,{id,source,params:{...values}});
                 img.src=imageUrl(id);
                 details.open=false;
                 review();
                 invalidateDraft();
                 return 'Figure updated. Check the answer positions and key.';
-            }));
+            });
+            button('Apply figure changes',details,regenerate);
+            button('Regenerate figure',actions,regenerate);
         }).catch(()=>message('The figure controls could not load.',true));
         if (!parts.length || parts.some(p=>!['number','string','numfunc'].includes(p.type))) {
             node('p','Choose number, text or expression for each field you want on this image.',panel);
@@ -373,7 +456,13 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         button('Move all answers below the image',panel,()=>{clear();positions();invalidateDraft();});
         field(panel,'Optional draggable labels, separated by commas',figure.labels,v=>{figure.labels=v;invalidateDraft();}).maxLength=400;
     }
-    let lastReview=-1;
+    let lastReview=-1,onlyFlagged=false;
+    const toggle=byId('filter-review');
+    toggle.onclick=()=>{
+        onlyFlagged=!onlyFlagged;
+        summary();
+        if (onlyFlagged) byId('next-review').click();
+    };
     byId('next-review').onclick=()=>{
         const items=state.draft.questions;
         for (let i=1;i<=items.length;i++) {
@@ -394,7 +483,12 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         const items=state.draft.questions;
         const imports=items.filter(q=>q.worksheetImport);
         const verified=imports.filter(q=>q.answerVerified ?? q.verified).length;
-        const pending=imports.filter(q=>!q.verified&&!q.approved).length;
+        const {active,pending}=reviewFilter(items,onlyFlagged,byId('draft-questions').children);
+        onlyFlagged=active;
+        toggle.hidden=!pending;
+        toggle.setAttribute('aria-pressed',String(active));
+        toggle.textContent=active?'Show all questions':'Needs review only ('+pending+')';
+        byId('review-tools').hidden=!imports.length;
         byId('compare').hidden=!imports.length;
         byId('next-review').hidden=!pending;
         byId('review-count').textContent=imports.length?verified+' of '+imports.length+' answers checked · '+imports.filter(q=>q.verified).length+' automatically approved · '+pending+(pending===1?' question needs review':' questions need review'):'';
@@ -402,6 +496,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         node('p',items.length+' questions · '+items.reduce((n,q)=>n+Number(q.points||0),0)+' points',outline);
         items.forEach((q,i)=>button((i+1)+'. '+(q.title||q.prompt||'Untitled question').slice(0,70),outline,()=>{
             const card=byId('draft-questions').children[i];
+            if (card.hidden) {onlyFlagged=false;summary();}
             card.scrollIntoView({block:'start'});
             card.querySelector('select')?.focus({preventScroll:true});
         }));

@@ -27,3 +27,11 @@ await poll;
 assert.equal(events.at(-1)[0],done);
 assert.equal(events.length,3);
 console.log('Counter formatting, recovery and stale response checks passed');
+const progress={stage:'verification',questions:8,keys:7,seconds:20};
+const observed=[];
+const progressCounter=importCounter(async()=>({usage:null,progress:null}),
+    (...args)=>observed.push(args),fn=>{callback=fn;},()=>{callback=null;});
+progressCounter.update(null,false,progress);
+assert.deepEqual(observed[0],[null,false,progress]);
+await callback();
+assert.deepEqual(observed[1],[null,false,null]);

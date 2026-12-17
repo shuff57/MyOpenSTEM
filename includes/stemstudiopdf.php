@@ -43,6 +43,21 @@ function stemStudioPdfPageCount(string $path): int {
     return (int) $matches[1];
 }
 
+// Preview one page for a teacher-selected crop. Do not publish the full page
+// to the question image directory or depend on a selectable text layer.
+function stemStudioCropPreview(string $path, int $page): array {
+    $count = stemStudioPdfPageCount($path);
+    if ($page < 1 || $page > $count) {
+        throw new InvalidArgumentException(sprintf(_('Choose a page from 1 to %d.'), $count));
+    }
+    $png = stemStudioPdfProcess(['/usr/bin/pdftoppm', '-f', (string)$page, '-l', (string)$page,
+        '-scale-to', '2000', '-png', '-singlefile', $path], 13000000);
+    if (!str_starts_with($png, "\x89PNG\r\n\x1a\n")) {
+        throw new InvalidArgumentException(_('Could not render this page. Try a screenshot instead.'));
+    }
+    return ['pages'=>$count, 'png'=>base64_encode($png)];
+}
+
 function stemStudioPdfReadText(string $path, int $first, int $last, int $maxBytes): string {
     return stemStudioPdfProcess(['/usr/bin/pdftotext', '-f', (string)$first, '-l', (string)$last,
         '-enc', 'UTF-8', '-eol', 'unix', '-layout', $path, '-'], $maxBytes);

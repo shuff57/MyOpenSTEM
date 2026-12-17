@@ -31,6 +31,10 @@ services:
         condition: service_healthy
     environment:
       <<: *ai-environment
+      IMATHAS_WORKSHEET_VISION: ${IMATHAS_WORKSHEET_VISION:-gpt-6.1-terra}
+      IMATHAS_WORKSHEET_TERRA_PRIMARY: ${IMATHAS_WORKSHEET_TERRA_PRIMARY:-1}
+      IMATHAS_WORKSHEET_PARALLEL: ${IMATHAS_WORKSHEET_PARALLEL:-1}
+      IMATHAS_WORKSHEET_SONNET: ${IMATHAS_WORKSHEET_SONNET:-0}
       IMATHAS_LHD_CLIENT_ID: ${IMATHAS_LHD_CLIENT_ID:-}
       IMATHAS_LHD_CLIENT_SECRET: ${IMATHAS_LHD_CLIENT_SECRET:-}
       IMATHAS_LHD_TEACHER_SIGNUP_KEY: ${IMATHAS_LHD_TEACHER_SIGNUP_KEY:-}
@@ -41,6 +45,7 @@ services:
       IMATHAS_AI_ADMIN_ID: ${IMATHAS_AI_ADMIN_ID:-0}
     secrets:
       - claude_api_key
+      - worksheet_inference_key
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -116,5 +121,7 @@ volumes:
   private-files:
 
 secrets:
+  worksheet_inference_key:
+    file: ${IMATHAS_WORKSHEET_INFERENCE_KEY_FILE:-/dev/null}
   claude_api_key:
     file: ${IMATHAS_AI_CLAUDE_KEY_FILE:-/dev/null}

@@ -30,11 +30,13 @@ console.log('Figure controls passed');
 // Exercise the actual editor's asynchronous catalog, change handlers and save payload.
 const {builder}=await import('../javascript/stemstudio-builder.js');
 const controls=new Map(),actions=new Map();
-let saved,invalidated=false;
+let replacement,charges=0,saved,invalidated=false;
+const questions=[];
 globalThis.fetch=async()=>({ok:true,json:async()=>({figures:catalog})});
 const editor=builder({
-    root:{dataset:{engine:'1',root:''},querySelector:()=>({})},
-    byId:()=>({}),node:()=>({}),state:{},
+    renderDraft:()=>{},importMeter:()=>({begin(){},update(){charges++;}}),
+    root:{dataset:{engine:'1',redraw:'1',root:''},querySelector:()=>({})},
+    byId:()=>({}),node:()=>({}),state:{draft:{questions}},
     field:(_parent,label,value,change)=>{
         const input={value,change,parentElement:{}};
         controls.set(label,input);
@@ -42,6 +44,10 @@ const editor=builder({
     },
     button:(label,_parent,click)=>actions.set(label,click),
     run:(_title,fn)=>fn(),api:async (name,payload)=>{
+        if (name==='redrawCrop') {
+            assert.deepEqual(payload,{id:'studio-test'});
+            return {usage:{},diagram:replacement};
+        }
         assert.equal(name,'renderFigure');
         saved=structuredClone(payload);
         return {id:'studio-edited'};
@@ -49,7 +55,8 @@ const editor=builder({
     message:msg=>assert.fail(msg),invalidateDraft:()=>{invalidated=true;}
 });
 const figure={id:'studio-before',source:'spring',params:{picture:'Before and after',unloaded_length:'12 cm',loaded_length:'15 cm'}};
-editor.figureEditor({type:'essay',diagram:figure},{dispatchEvent:()=>{}});
+questions.push({type:'essay',diagram:figure});
+editor.figureEditor(questions.at(-1),{dispatchEvent:()=>{}});
 await new Promise(resolve=>setImmediate(resolve));
 const loaded=controls.get(catalog.spring[3].loaded_length[0]);
 assert.equal(loaded.value,'15 cm');
@@ -70,7 +77,8 @@ const shapes=catalog['coordinate-grid'][3];
 assert.equal(shapes.polygons[1],'multiline');
 assert.equal(shapes.shape_fill[1],'bool');
 const grid={id:'studio-original',source:'coordinate-grid',params:{equations:'',polygons:'A: 0,0 1,1 2,0',show_answers:false}};
-editor.figureEditor({type:'essay',diagram:grid},{dispatchEvent:()=>{}});
+questions.push({type:'essay',diagram:grid});
+editor.figureEditor(questions.at(-1),{dispatchEvent:()=>{}});
 await new Promise(resolve=>setImmediate(resolve));
 const polygon=controls.get(shapes.polygons[0]);
 assert.equal(polygon.value,grid.params.polygons);
@@ -92,3 +100,54 @@ assert.equal(saved.params.shape_fill,false);
 assert.equal(saved.params.show_answers,false);
 assert.equal(grid.params.polygons,edited);
 console.log('Closed shapes retained in student-mode editor');
+
+assert.ok(actions.has('Regenerate figure'));
+questions.pop();
+assert.match(await actions.get('Regenerate figure')(),/not replaced/);
+
+const original={id:'studio-test',alt:'Question'};
+const imported={type:'essay',worksheetImport:true,diagram:original,pin:{x:5,y:50}};
+questions.push(imported);
+let resets=0;
+editor.figureEditor(imported,{dispatchEvent:()=>{resets++;}});
+const redraw=actions.get('Redraw crop with AI');
+assert.match(await redraw(),/Original retained/);
+assert.equal(imported.diagram,original);
+assert.equal(resets,0);
+replacement={id:'studio-rebuilt',source:'spring',params:{},alt:'Question'};
+assert.match(await redraw(),/Undo/);
+assert.equal(imported.diagram,replacement);
+assert.equal(imported.pin,undefined);
+assert.equal(resets,1);
+assert.match(await redraw(),/not replaced/);
+assert.equal(charges,3);
+
+for (const instrument of ['Cylinder','Beaker','Burette','Balance','Thermometer']) {
+    const active = ['mass','temperature','volume'].filter(k=>figureControlVisible('lab-apparatus',k,{instrument}));
+    assert.deepEqual(active,[instrument==='Balance'?'mass':instrument==='Thermometer'?'temperature':'volume']);
+}
+for (const model of ['Reaction','Liquid level','Heat transfer']) {
+    assert.equal(figureControlVisible('science-comparison','count',{model}),model==='Reaction');
+    assert.equal(figureControlVisible('science-comparison','initial',{model}),model==='Liquid level');
+}
+
+const editable={id:'studio-geometry',source:'geometry-diagram',params:{diagram:JSON.stringify({
+    nodes:{A:[1,2]},labels:[{text:'17 mm',at:[50,60]}],scales:[{start:1,end:50,level:15}]
+})}};
+questions.push({type:'essay',diagram:editable});
+editor.figureEditor(questions.at(-1),{dispatchEvent:()=>{}});
+await new Promise(resolve=>setImmediate(resolve));
+controls.get('Liquid level 1').change('25');
+controls.get('Diagram label 1').change('18 mm');
+const jsonInput=controls.get(catalog['geometry-diagram'][3].diagram[0]);
+const parsed=JSON.parse(jsonInput.value);
+assert.equal(parsed.scales[0].level,25);
+assert.equal(parsed.labels[0].text,'18 mm');
+parsed.nodes.A=[18,42];
+jsonInput.value=JSON.stringify(parsed);
+jsonInput.change(jsonInput.value);
+controls.get('Diagram label 1').change('20 mm');
+await actions.get('Apply figure changes')();
+assert.deepEqual(JSON.parse(saved.params.diagram).nodes.A,[18,42]);
+assert.equal(JSON.parse(editable.params.diagram).labels[0].text,'20 mm');
+console.log('Diagram label and scale edits retained after advanced changes');

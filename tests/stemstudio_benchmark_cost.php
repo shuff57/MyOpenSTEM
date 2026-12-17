@@ -10,15 +10,8 @@ $docs = json_decode(file_get_contents($argv[2]),true,64,JSON_THROW_ON_ERROR);
 $source = realpath($argv[3]);
 if (!$docs || !$source || !mkdir($argv[4],0700)) exit(2);
 $root = realpath($argv[4]);
-$seen = [];
-foreach ($docs as $doc) {
-    $id = $doc['id'];
-    if (!preg_match('/^[a-z0-9-]+$/D',$id) || isset($seen[$id]) ||
-        hash_file('sha256',"$source/$id.pdf")!==$doc['sha256']) {
-        throw new RuntimeException('Changed or duplicate input');
-    }
-    $seen[$id] = true;
-}
+require_once __DIR__.'/stemstudio_benchmark_inputs.php';
+studioBenchmarkInputs($docs,$source);
 chdir(dirname(__DIR__));
 $_SERVER['HTTP_HOST']='localhost';
 $_SERVER['REMOTE_ADDR']='127.0.0.1';
@@ -31,8 +24,7 @@ foreach ($docs as $doc) {
     $id = $doc['id'];
     $CFG['GEN']['stem_import_usage_dir'] = "$root/$id";
     try {
-        $draft = stemStudioConvertDocument(['type'=>'document','bytes'=>file_get_contents("$source/$id.pdf"),
-            'firstPage'=>1,'lastPage'=>1],$id);
+        $draft = stemStudioConvertDocument(studioBenchmarkUpload($doc,$source),$id);
     } catch (Throwable $error) {
         $bad = true;
         fwrite(STDERR,"Failed to convert $id\n");

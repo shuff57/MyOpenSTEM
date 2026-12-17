@@ -1,8 +1,9 @@
 'use strict';
 
-import {costLabels, importCounter} from './stemstudio-cost.js';
-import {draftSession} from './stemstudio-session.js';
-import {builder} from './stemstudio-builder.js?v=30';
+import {progressText} from './stemstudio-review.js';
+import {costLabels, importCounter} from './stemstudio-cost.js?v=4';
+import {draftSession} from './stemstudio-session.js?v=2';
+import {builder} from './stemstudio-builder.js?v=34';
 
 (() => {
     const root = document.getElementById('stem-studio');
@@ -25,8 +26,10 @@ import {builder} from './stemstudio-builder.js?v=30';
     const types = Object.fromEntries([...byId('compose').elements.type.options].slice(1)
         .map(option => [option.value, option.textContent]));
     types.plot = 'Graph or construct';
-    const editor = builder({root, byId, node, field, button, state, run, api, message, invalidateDraft, renderDraft});
-    const session=draftSession({state,byId,api,renderDraft,invalidateDraft,renderEngineCheck});
+    // Source files belong to this tab only. A draft may combine several uploads.
+    const cropSources = new WeakMap();
+    const editor = builder({root, byId, node, field, button, state, run, api, message, invalidateDraft, renderDraft, cropSources, importMeter:()=>counter});
+    const session=draftSession({state,cropSources,byId,api,renderDraft,invalidateDraft,renderEngineCheck});
     const fields = {
         number: {number: 'Correct number'},
         numfunc: {expression: 'Correct expression', variables: 'Variables', domainmin: 'Domain minimum', domainmax: 'Domain maximum'},
@@ -146,7 +149,8 @@ import {builder} from './stemstudio-builder.js?v=30';
 
     function editQuestion(item, parent, index, siblings, part = false) {
         const card = node('fieldset', null, parent);
-        node('legend', (part ? 'Part ' : 'Question ') + (index + 1), card);
+        const legend=node('legend', (part ? 'Part ' : 'Question ') + (index + 1), card);
+        if (!part && item.worksheetImport) node('span','',legend).className='studio-review-badge';
         if (!part && item.sourceLabel) node('p', 'Reference · ' + item.sourceLabel, card);
         const controls = node('div', null, card);
         controls.className = 'studio-fields';
@@ -259,7 +263,9 @@ import {builder} from './stemstudio-builder.js?v=30';
             }).disabled = next < 0 || next >= siblings.length;
         }
         if (!part) button('Duplicate',actions,()=>{
-            siblings.splice(index+1,0,copy(item));
+            const duplicate=copy(item);
+            if (cropSources.has(item)) cropSources.set(duplicate,cropSources.get(item));
+            siblings.splice(index+1,0,duplicate);
             invalidateDraft();
             renderDraft();
         }).disabled=siblings.length>=100;
@@ -1407,7 +1413,9 @@ import {builder} from './stemstudio-builder.js?v=30';
         invalidateDraft();
         renderDraft();
     }
-    const counter = importCounter(() => api('importCost'), (usage, reused) => {
+    const counter = importCounter(() => api('importCost'), (usage, reused, progress) => {
+        byId('progress').hidden=!progress;
+        byId('progress-label').textContent=progressText(progress);
         byId('import-cost').hidden = byId('cost-inline').hidden = !usage;
         if (!usage) return;
         const {total, detail} = costLabels(usage, reused);
@@ -1417,40 +1425,46 @@ import {builder} from './stemstudio-builder.js?v=30';
             'Based on reported API usage at standard rates.'].filter(Boolean).join(' — ');
     });
     byId('last-import').onclick=()=>run('Looking up the latest import…',async()=>{
-        const {conversion,usage}=await api('lastImport');
-        counter.update(usage);
+        const {conversion,usage,progress}=await api('lastImport');
+        counter.update(usage,false,progress);
         const status=byId('import-status');
         status.replaceChildren();
         if (!conversion) return 'No worksheets have been imported for this assessment.';
         if (conversion.state==='running') return 'Conversion is still running. Check again shortly.';
-        if (conversion.state!=='ready') return 'The last import could not finish. Try a smaller document.';
+        const partial=conversion.state!=='ready';
+        if (!conversion.draft?.questions?.length) return 'No questions were saved. Try a smaller document.';
+        if (partial) node('p','Import interrupted. Check the recovered questions against the original before assigning.',status);
         const draft=conversion.draft;
         node('p',draft.title+' · '+draft.questions.length+' questions',status);
-        button('Append a copy to this draft',status,()=>{
+        button(partial?'Recover unfinished questions':'Append a copy to this draft',status,()=>{
             try {
                 mergeImport(copy(draft));
                 status.replaceChildren();
+                displaySource=null;
                 byId('original').replaceChildren();
                 compare(true);
                 message('Imported questions restored. Compare them with your original file.');
             } catch(error) {message(error.message,true);}
         });
-        return 'Latest import found.';
+        return partial?'An unfinished import is available.':'Latest import found.';
     });
-    let originalUrl,displayUrl;
-    function showSource(file,pdf) {
+    let originalUrl,displayUrl,displaySource;
+    function showSource(file,pdf,questions=[]) {
         if (originalUrl) URL.revokeObjectURL(originalUrl);
         if (displayUrl && displayUrl!==originalUrl) URL.revokeObjectURL(displayUrl);
         const original=byId('original');
         original.replaceChildren();
         originalUrl=URL.createObjectURL(file);
         displayUrl=originalUrl;
-        let mime=file.type;
+        let source=file, mime=file.type;
         if (pdf) {
             const bytes=Uint8Array.from(atob(pdf),c=>c.charCodeAt(0));
             mime='application/pdf';
-            displayUrl=URL.createObjectURL(new Blob([bytes],{type:mime}));
+            source=new File([bytes],file.name.replace(/\.docx$/i,'.pdf'),{type:mime});
+            displayUrl=URL.createObjectURL(source);
         }
+        displaySource=source;
+        for (const question of questions) cropSources.set(question,source);
         if (['application/pdf','image/png','image/jpeg','image/webp'].includes(mime)) {
             const view=node(mime==='application/pdf'?'iframe':'img',null,original);
             view.title=view.alt='Original worksheet';
@@ -1471,13 +1485,25 @@ import {builder} from './stemstudio-builder.js?v=30';
     }
     byId('compare').onclick=()=>compare(true);
     byId('close-compare').onclick=()=>compare(false);
+    let focusedQuestion;
     byId('compare-file').onchange=event=>{
         const file=event.target.files[0];
-        if (file) showSource(file);
+        if (!file) return;
+        // A recovered draft can contain several uploads. Link only the
+        // question the teacher is comparing when the source is ambiguous.
+        const missing=state.draft.questions.filter(q=>q.worksheetImport && !cropSources.has(q));
+        const titles=new Set(missing.map(q=>q.sourceLabel?.split(' · ')[0]));
+        const link=titles.size===1 && !titles.has(undefined) ? missing : missing.filter(q=>q===focusedQuestion);
+        showSource(file,null,link);
+        event.target.value='';
     };
     byId('draft-questions').addEventListener('focusin',event=>{
         const index=[...byId('draft-questions').children].findIndex(card=>card.contains(event.target));
-        const page=state.draft.questions[index]?.sourcePage;
+        const current=state.draft.questions[index];
+        focusedQuestion=current;
+        const page=current?.sourcePage;
+        const source=cropSources.get(current);
+        if (!byId('source-panel').hidden && source && source!==displaySource) showSource(source,null);
         const pdf=byId('original').querySelector('iframe');
         if (pdf && Number.isInteger(page) && page>0 && page<=9999 && pdf.dataset.page!==String(page)) {
             pdf.dataset.page=page;
@@ -1493,16 +1519,18 @@ import {builder} from './stemstudio-builder.js?v=30';
             if (!(file instanceof File) || !file.size || file.size > 20971520) throw new Error('Choose a file up to 20 MB.');
             byId('import-status').replaceChildren();
             let draft,previewPdf,usage,reused;
+            byId('progress').hidden=false;
+            byId('progress-label').textContent='Preparing worksheet…';
             counter.begin();
             try { ({draft,previewPdf,usage,reused}=await api('convertWorksheet',form)); }
             catch (error) {
                 const latest = await api('importCost').catch(() => ({}));
-                counter.update(latest.usage);
+                counter.update(latest.usage,false,latest.progress);
                 throw new Error(error.message+' Use Check latest import before retrying a timed-out request.');
             }
             counter.update(usage, reused);
             mergeImport(draft);
-            showSource(file,previewPdf);
+            showSource(file,previewPdf,draft.questions);
             byId('your-draft').scrollIntoView({block:'start'});
             return (reused ? 'Reused the latest verified import at no additional cost. ' : '')+draft.questions.length+' questions imported. Compare the source and review flagged answers.';
         });

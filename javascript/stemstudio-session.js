@@ -1,9 +1,13 @@
 // Only the server stores a durable copy. Keep undo history private to this tab.
-export function draftSession({state, byId, api, renderDraft, invalidateDraft, renderEngineCheck}) {
+export function draftSession({state, cropSources, byId, api, renderDraft, invalidateDraft, renderEngineCheck}) {
     const undo=[], redo=[];
     const status=byId('sync');
     let current, saved, timer, pending, lastInput, lastTime, previewTimer, request=0;
     let active=0;
+    // Keep the source associations for the previous order, including after
+    // deletion or reorder. Local files never enter serialized draft data.
+    let refs=[];
+    const remember=()=>({json:current,files:refs.map(item=>cropSources?.get(item))});
     const snapshot=()=>JSON.stringify(state.draft);
     function controls() {
         byId('undo-draft').disabled=!undo.length;
@@ -18,6 +22,7 @@ export function draftSession({state, byId, api, renderDraft, invalidateDraft, re
     function acknowledge() {
         clearTimeout(timer);
         current=saved=snapshot();
+        refs=state.draft.questions.slice();
         status.textContent=state.draft.published?'Added to assessment':state.draftRev?'Saved':'';
         preview();
     }
@@ -49,22 +54,26 @@ export function draftSession({state, byId, api, renderDraft, invalidateDraft, re
         const typing=target?.matches('textarea,input:not([type=checkbox])');
         if (!typing || lastInput!==target || Date.now()-lastTime>700) {
             // A new draft after publication must never restore an already added draft.
-            if (!JSON.parse(current).published) undo.push(current);
-            while (undo.length>40 || undo.reduce((n,s)=>n+s.length,0)>10000000) undo.shift();
+            if (!JSON.parse(current).published) undo.push(remember());
+            while (undo.length>40 || undo.reduce((n,s)=>n+s.json.length,0)>10000000) undo.shift();
         }
         lastInput=typing?target:null;
         lastTime=Date.now();
         redo.length=0;
         current=next;
+        refs=state.draft.questions.slice();
         controls();
         schedule();
         preview();
     }
     function restore(from,to) {
         if (!from.length || state.busy) return;
-        to.push(current);
-        current=from.pop();
+        to.push(remember());
+        const {json,files}=from.pop();
+        current=json;
         state.draft=JSON.parse(current);
+        refs=state.draft.questions.slice();
+        refs.forEach((item,i)=>{if (files[i]) cropSources.set(item,files[i]);});
         lastInput=null;
         invalidateDraft();
         renderDraft();

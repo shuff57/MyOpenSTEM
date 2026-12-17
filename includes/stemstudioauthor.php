@@ -218,7 +218,8 @@ function stemStudioCheckScoring(PDO $db, array $item, array $question): int {
     }
     $answerFields = ['number' => 'number', 'numfunc' => 'expression', 'string' => 'blankanswer', 'chemeqn' => 'equation'];
     $multipart = $question['type'] === 'multipart';
-    $parts = $multipart ? $item['parts'] : [$item];
+    // Native composite widgets can compile to multipart without authored parts.
+    $parts = $multipart ? ($item['parts'] ?? []) : [$item];
     $answers = [];
     $partIndices = [];
     foreach ($parts as $index => $part) {

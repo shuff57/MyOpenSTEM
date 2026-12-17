@@ -217,6 +217,7 @@ require_once '../header.php';
                     <?= empty($row['part'])?'':sprintf(_('part %d'),$row['part']) ?>
                     <?= empty($row['choice'])?'':sprintf(_('choice %d'),$row['choice']) ?>
                     · <?= $reasons[$row['reason']] ?> · <?= $decisions[$decision] ?></summary>
+                <?php if ($decision==='open') { ?><p><?= htmlspecialchars(stemStudioFigureTriage($row['reason'])) ?></p><?php } ?>
                 <p><?= htmlspecialchars($row['generator']??'') ?>
                     <?= ['none'=>_('No image'),'crop'=>_('Original crop'),'editable'=>_('Editable drawing')][$row['result']]??'' ?></p>
                 <form method="post">

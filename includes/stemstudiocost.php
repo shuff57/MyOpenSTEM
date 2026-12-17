@@ -39,6 +39,21 @@ function stemStudioPriceCall(string $model, array $usage): array {
         || !empty(array_filter($usage['server_tool_use']??[]))) {
         throw new UnexpectedValueException('Nonstandard billing');
     }
+    if ($compat && in_array($model,['gpt-6.1-terra','gpt-6.2-sol'],true) && isset($usage['studio_estimate_pico'])) {
+        $estimate=$usage['studio_estimate_pico'];
+        if (!is_int($estimate) || $estimate<0 || $estimate>1000000000000000) throw new UnexpectedValueException('Invalid estimate');
+        $nano=(int)round($estimate/1000);
+        return compact('input','out','read','short','long','nano');
+    }
+    // Cheaper Inference settles per request. Cached responses can cost zero.
+    // https://api.cheaperinference.com/docs (usage.cost)
+    if (in_array($model,['deepseek-v4.1-flash-1214','qwen3.5-flash','qwen3.8-omni-flash','gpt-6.1-terra','gpt-6.2-sol','claude-sonnet-5.5'],true)) {
+        $cost=$usage['cost']??null;
+        if (!$compat || (!is_float($cost) && !is_int($cost)) || !is_finite($cost) || $cost<0 || $cost>1000)
+            throw new UnexpectedValueException('Missing or invalid settled charge');
+        $nano=(int)round($cost*1000000000);
+        return compact('input','out','read','short','long','nano');
+    }
     $rates = match ($model) {
         'claude-sonnet-5-5' => [2000,10000,100,2500,4000],
         'claude-haiku-5-5' => $input+$read+$short+$long>100000
@@ -59,20 +74,34 @@ function stemStudioImportCost(string $path): array {
     $http = [];
     $route = 'vershion';
     $engine = $success = false;
+    $sourceModels=[];
     foreach (file($path, FILE_IGNORE_NEW_LINES) ?: [] as $line) {
         $e = json_decode($line,true);
         $key = $e['start']??$e['end']??0;
         if (!is_array($e) || $finished || (!is_int($key) && !is_string($key))) {
             $issues[] = 'invalid event';
+        } elseif (isset($e['scaleAudit']) && is_array($e['scaleAudit'])) {
+            continue;
         } elseif (isset($e['started'])) {
-            if ($started || ($e['version']??null)!==1 || ($e['provider']??null)!=='claude') {
+            if ($started || ($e['version']??null)!==1 || !in_array($e['provider']??null,['claude','cheaper'],true)) {
                 $issues[] = 'unsupported meter';
             }
             $started = (int)$e['started'];
+        } elseif (($e['route']??null)==='redraw' && !$attempts && !$pages) {
+            $route='redraw';
         } elseif (($e['route']??null)==='missing-keys' && !$attempts && $pages) {
             $route = 'missing-keys';
         } elseif (($e['route']??null)==='verified-text' && !$engine && $stages['conversion']>0) {
             $route = 'verified-text';
+        } elseif (($e['route']??null)==='verified-template' && $pages===1 && !$engine &&
+            $route==='vershion' && (
+                (isset($sourceModels['deepseek-v4.1-flash-1214']) &&
+                    (isset($sourceModels['gpt-6.1-terra']) || isset($sourceModels['qwen3.5-flash']) ||
+                     isset($sourceModels['qwen3.8-omni-flash']) || (isset($sourceModels['claude-sonnet-5.5']) || isset($sourceModels['gpt-6.2-sol'])))) ||
+                ((isset($sourceModels['claude-sonnet-5.5']) || isset($sourceModels['gpt-6.2-sol'])) &&
+                    (isset($sourceModels['gpt-6.1-terra']) || isset($sourceModels['qwen3.5-flash']) ||
+                     isset($sourceModels['qwen3.8-omni-flash']))))) {
+            $route='verified-template';
         } elseif (isset($e['pages'])) {
             $pages = (int)$e['pages'];
         } elseif (isset($e['finished'])) {
@@ -111,6 +140,7 @@ function stemStudioImportCost(string $path): array {
                 $issues[] = $error->getMessage();
                 continue;
             }
+            if ($stage==='source' && $status===200) $sourceModels[$model]=true;
             $calls++;
             if (is_int($e['end'])) $engine = true;
             $stages[$stage] += $cost['nano'];

@@ -29,6 +29,14 @@ $CFG['GEN']['stem_ai_model'] = getenv('IMATHAS_AI_MODEL') ?: '';
 $CFG['GEN']['stem_ai_grading_model'] = getenv('IMATHAS_AI_GRADING_MODEL') ?: '';
 $CFG['GEN']['stem_ai_response_text'] = getenv('IMATHAS_AI_ALLOW_RESPONSE_TEXT') === '1';
 $CFG['GEN']['stem_ai_admin_id'] = (int)getenv('IMATHAS_AI_ADMIN_ID');
+if (is_file('/run/secrets/worksheet_inference_key') && filesize('/run/secrets/worksheet_inference_key')>0) {
+    $CFG['GEN']['stem_worksheet_gateway']=getenv('IMATHAS_WORKSHEET_GATEWAY')==='1';
+    $CFG['GEN']['stem_worksheet_vision']=getenv('IMATHAS_WORKSHEET_VISION')?:'gpt-6.1-terra';
+    $CFG['GEN']['stem_worksheet_terra_primary']=getenv('IMATHAS_WORKSHEET_TERRA_PRIMARY')!=='0';
+    $CFG['GEN']['stem_worksheet_parallel']=getenv('IMATHAS_WORKSHEET_PARALLEL')!=='0';
+    $CFG['GEN']['stem_worksheet_sonnet']=getenv('IMATHAS_WORKSHEET_SONNET')==='1';
+    $CFG['GEN']['stem_worksheet_cheaper_key_file']='/run/secrets/worksheet_inference_key';
+}
 $CFG['GEN']['stem_ai_claude_key_file'] = '/run/secrets/claude_api_key';
 $CFG['GEN']['stem_redraw_cache_dir'] = '/var/www/html/privfilestore/worksheet-redraws';
 $CFG['GEN']['stem_import_usage_dir'] = '/var/www/html/privfilestore/worksheet-usage';

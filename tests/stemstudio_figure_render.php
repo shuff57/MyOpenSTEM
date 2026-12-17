@@ -44,3 +44,17 @@ $total += checkFigureEdits('scatterplot',[
     'minor_gridlines'=>'5 per block','pts'=>"120,122\n130,128",'fit'=>false
 ],['break_x'=>true,'break_y'=>true,'minor_gridlines'=>'4 per block']);
 echo "$total figure changes and reloads passed\n";
+
+$science=0;
+$science+=checkFigureEdits('lab-apparatus',['instrument'=>'Cylinder','volume'=>22.4,'show_answers'=>false],
+    ['volume'=>19.8,'instrument'=>'Burette','show_answers'=>true]);
+$science+=checkFigureEdits('lewis-vsepr',['molecule'=>'H2O','show_answers'=>false],
+    ['molecule'=>'NH3','show_answers'=>true]);
+$science+=checkFigureEdits('science-comparison',['model'=>'Liquid level','initial'=>12,'final'=>23],
+    ['initial'=>7,'final'=>28]);
+$science+=checkFigureEdits('science-callouts',['dimension'=>'12 mm'],['dimension'=>'2 cm']);
+$science+=checkFigureEdits('dna-feature-map',['features'=>'50,240,+,Region A'],['features'=>'70,200,-,Region B']);
+$science+=checkFigureEdits('pathway-process',['entities'=>"A\nB"],['entities'=>"Input\nOutput"]);
+$science+=checkFigureEdits('feynman-diagram',['labels'=>true],['labels'=>false]);
+$science+=checkFigureEdits('molecular-structure',['source'=>'CC(C)O','theme'=>'Light'],['theme'=>'Dark']);
+echo "$science science figure changes and reloads passed\n";
