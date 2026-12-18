@@ -244,5 +244,8 @@ stemStudioCompleteKeys($draft);
 checkKeys($charge['type']==='essay' && $charge['referenceKey']==='-1');
 checkKeys($sigfig['type']==='essay' && $sigfig['referenceKey']==='3');
 checkKeys($count['type']==='number' && $count['number']==='1');
+$live=json_decode('"There are also rules for reporting numbers when you multiply and/or divide:\\n\\n1. Count the sig. figs. in the numbers you are multiplying and/or dividing. Your answer should be\\nrounded off to the smallest number of sig. figs. in your problem.\\nReport the answer to the following problems, paying particular attention to the correct number of sig. figs.\\n\\n\\\\(10. \\/ 3 =\\\\)"');
+checkKeys(is_string($live) && stemStudioNumberNeedsNotation($live));
+checkKeys(!stemStudioNumberNeedsNotation('How many sig. figs in the following number? 87') && !stemStudioNumberNeedsNotation('Determine the number of significant figures in the following numbers. 0.02'));
 checkKeys(stemStudioNumberNeedsNotation('Ion Cl⁻ charge') && !stemStudioNumberNeedsNotation('How much force is required to accelerate a 50 kg mass at 4 m/s²?'));
 echo "Charge and significant-figure answers stay written\n";
