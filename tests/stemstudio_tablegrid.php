@@ -123,6 +123,14 @@ foreach (['aluminum sulfate', 'aluminium sulphate', 'Aluminium sulfate'] as $v) 
 foreach ([[0, 'Golgi vesicle'], [1, 'rough ER'], [2, 'ribosomal RNA'], [3, 'chloroplast'], [4, 'aluminum sulfide'], [4, 'alumina sulfate']] as [$i, $v])
     gridAssert(gridScore($bq, [$i => $v])[$i] === 0.0, "rejects $v");
 gridAssert(!in_array('alumina', stemStudioNameVariants('aluminum'), true) && !in_array('sodia', stemStudioNameVariants('sodium'), true), 'no guessed irregular plurals');
+// Reaction types: the word "reaction" is optional and exact synonyms count (confirm-18).
+$rx = stemStudioCompileQuestion(['type' => 'table', 'points' => 3, 'table' => ['rows' => [['Reaction', 'Type'],
+    ['Pb + FeSO4', ['answer' => 'Single Replacement Reaction']], ['P4 + 3 O2', ['answer' => 'Synthesis Reaction']], ['CaCO3', ['answer' => 'decomposition']]]]], true);
+foreach (['Single Replacement Reaction', 'single replacement', 'single displacement', 'Single Displacement Reaction'] as $v)
+    gridAssert(gridScore($rx, [0 => $v])[0] === 1.0, "accepts $v");
+foreach (['synthesis', 'combination', 'Combination reaction'] as $v) gridAssert(gridScore($rx, [1 => $v])[1] === 1.0, "accepts $v");
+foreach (['decomposition', 'Decomposition Reaction'] as $v) gridAssert(gridScore($rx, [2 => $v])[2] === 1.0, "accepts $v");
+foreach ([[0, 'double replacement'], [1, 'decomposition'], [2, 'synthesis']] as [$i, $v]) gridAssert(gridScore($rx, [$i => $v])[$i] === 0.0, "rejects $v");
 // Decimal cells use the printed precision; units sit beside the box; prose is a written response.
 $mixed = ['type' => 'table', 'points' => 4, 'table' => ['rows' => [['Object', 'Density', 'Mass', 'Function'],
     ['block', ['answer' => '1.59 g/cm³'], ['answer' => '24'], ['answer' => 'Protects and supports the cell']],

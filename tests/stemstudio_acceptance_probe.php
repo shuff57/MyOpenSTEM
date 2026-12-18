@@ -60,6 +60,8 @@ function probeVariants(string $kind, string $key): array {
             'ribosomes' => ['ribosome'], 'ribosome' => ['ribosomes'], 'mitochondria' => ['mitochondrion'],
             'vacuole' => ['vacuoles'], 'lysosome' => ['lysosomes'], 'chloroplast' => ['chloroplasts'],
             'cell membrane' => ['plasma membrane'], 'nucleus' => ['nuclei'], 'nucleolus' => ['nucleoli']];
+        // Reaction types are written with or without the word "reaction".
+        if (preg_match('/^(.+?)\s+reactions?$/i', $key, $r)) $out[] = mb_strtolower($r[1]);
         foreach ($same[mb_strtolower($key)] ?? [] as $alt) $out[] = $alt;
         if (preg_match('/^(.*?)\s*\(([IVX]+)\)(.*)$/', $key, $m)) {
             $out[] = $m[1] . ' (' . $m[2] . ')' . $m[3];
