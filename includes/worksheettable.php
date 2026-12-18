@@ -194,16 +194,24 @@ function stemStudioNameVariants(string $answer): array {
     }
     foreach ($out as $v) {
         if (preg_match('/^(.+)\s+ion$/iD',$v,$m)) $out[]=$m[1];
+        // "Single replacement reaction" and "single replacement" name one type.
+        if (preg_match('/^(.+)\s+reactions?$/iD',$v,$m)) $out[]=$m[1];
     }
     // Names that mean exactly the same structure or molecule. Anything less
     // certain belongs in a teacher's "Also accept" list, not here.
     $groups=[['golgi apparatus','golgi body','golgi complex','golgi'],['endoplasmic reticulum','er'],
         ['rough endoplasmic reticulum','rough er','rer'],['smooth endoplasmic reticulum','smooth er','ser'],
         ['cell membrane','plasma membrane'],['mitochondria','mitochondrion'],['nucleus','nuclei'],['nucleolus','nucleoli'],['bacteria','bacterium'],['ribosome','ribosomes'],
-        ['deoxyribonucleic acid','dna'],['ribonucleic acid','rna'],['adenosine triphosphate','atp']];
+        ['deoxyribonucleic acid','dna'],['ribonucleic acid','rna'],['adenosine triphosphate','atp'],
+        ['single replacement','single displacement'],['double replacement','double displacement','metathesis'],
+        ['synthesis','combination']];
     foreach ($out as $v) {
         $key=mb_strtolower(preg_replace('/\s+/u',' ',trim($v)));
         foreach ($groups as $group) if (in_array($key,$group,true)) array_push($out,...$group);
+    }
+    foreach ($out as $v) {
+        if (preg_match('/^(?:synthesis|combination|decomposition|combustion|(?:single|double) (?:replacement|displacement)|neutralization|acid-base|redox)$/iD',trim($v)))
+            $out[]=trim($v).' reaction';
     }
     // American and British spellings of the same element or ion, one word
     // at a time so mixed spellings such as aluminium sulfate are accepted.
