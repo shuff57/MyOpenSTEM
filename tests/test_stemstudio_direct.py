@@ -34,6 +34,10 @@ class DirectTest(unittest.TestCase):
         self.assertEqual(out['input'][0], dict(role='developer', content='Return one valid JSON object.'))
         body['messages'][0]['content'] = 'Return JSON for the page directions.'
         self.assertEqual(direct.payload(body)['input'][0]['role'], 'user')
+        # confirm-20: base64 image data happened to contain "JSoN"; only text counts.
+        body['messages'][0]['content'] = [dict(type='image_url', image_url=dict(url='data:image/png;base64,9JSoNx')),
+                                          dict(type='text', text='Read the page directions.')]
+        self.assertEqual(direct.payload(body)['input'][0], dict(role='developer', content='Return one valid JSON object.'))
 
     def test_tools(self):
         call=dict(name='draw',arguments='{}')

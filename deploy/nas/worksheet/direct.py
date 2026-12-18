@@ -35,6 +35,19 @@ def direction_schema(schema):
     return result
 
 
+def message_text(inputs):
+    texts = []
+    for item in inputs:
+        content = item.get('content')
+        if isinstance(content, str):
+            texts.append(content)
+        elif isinstance(content, list):
+            texts += [p['text'] for p in content if p.get('type') == 'input_text']
+        if isinstance(item.get('output'), str):
+            texts.append(item['output'])
+    return '\n'.join(texts)
+
+
 def payload(body):
     inputs = []
     for msg in body['messages']:
@@ -77,7 +90,8 @@ def payload(body):
         result['text'] = {'format':fmt}
         # OpenAI requires the word "json" in the input for json_object output.
         # Cheaper Inference does not, so some engine prompts omit it.
-        if fmt['type'] == 'json_object' and 'json' not in json.dumps(inputs).lower():
+        # Only message text counts: image data can contain "json" by chance.
+        if fmt['type'] == 'json_object' and 'json' not in message_text(inputs).lower():
             result['input'] = [dict(role='developer', content='Return one valid JSON object.'), *inputs]
     return result
 
