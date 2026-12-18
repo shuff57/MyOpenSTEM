@@ -184,7 +184,13 @@ def alternative(browser, label, build, want=None):
         check(False, "%s: no suitable problem in 10 fresh attempts" % label)
         return
     L = p["L"]
-    txt, via_buttons, pair = build(p)
+    try:
+        txt, via_buttons, pair = build(p)
+    except (IndexError, KeyError, ValueError):
+        # build() works from the page's target and an independent count; when they disagree there is nothing to try
+        check(False, "%s: the independent count finds no cross that reaches the page's %s %d percent" % (label, p["ask"], p["target"]))
+        s.close()
+        return
     if via_buttons:
         pick(s, *pair)
     else:
