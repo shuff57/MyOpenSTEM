@@ -195,6 +195,45 @@ function stemStudioNameVariants(string $answer): array {
     foreach ($out as $v) {
         if (preg_match('/^(.+)\s+ion$/iD',$v,$m)) $out[]=$m[1];
     }
+    // Names that mean exactly the same structure or molecule. Anything less
+    // certain belongs in a teacher's "Also accept" list, not here.
+    $groups=[['golgi apparatus','golgi body','golgi complex','golgi'],['endoplasmic reticulum','er'],
+        ['rough endoplasmic reticulum','rough er','rer'],['smooth endoplasmic reticulum','smooth er','ser'],
+        ['cell membrane','plasma membrane'],['mitochondria','mitochondrion'],['nucleus','nuclei'],['nucleolus','nucleoli'],['bacteria','bacterium'],['ribosome','ribosomes'],
+        ['deoxyribonucleic acid','dna'],['ribonucleic acid','rna'],['adenosine triphosphate','atp']];
+    foreach ($out as $v) {
+        $key=mb_strtolower(preg_replace('/\s+/u',' ',trim($v)));
+        foreach ($groups as $group) if (in_array($key,$group,true)) array_push($out,...$group);
+    }
+    // American and British spellings of the same element or ion, one word
+    // at a time so mixed spellings such as aluminium sulfate are accepted.
+    $flip=static function (string $word): string {
+        if (preg_match('/^(alumin)(um|ium)$/iD',$word,$m)) return $m[1].(strtolower($m[2])==='um'?'ium':'um');
+        if (preg_match('/^(sul)(f|ph)(ur|ide|ate|ite)$/iD',$word,$m)) return $m[1].(strtolower($m[2])==='f'?'ph':'f').$m[3];
+        if (preg_match('/^(c)(esium|aesium)$/iD',$word,$m)) return $m[1].(strtolower($m[2])==='esium'?'aesium':'esium');
+        return $word;
+    };
+    for ($pass=0;$pass<2;$pass++) {
+        foreach ($out as $v) {
+            $words=preg_split('/(\s+)/u',$v,-1,PREG_SPLIT_DELIM_CAPTURE);
+            foreach ($words as $i=>$word) {
+                if (($other=$flip($word))===$word) continue;
+                $copy=$words;
+                $copy[$i]=$other;
+                $out[]=implode('',$copy);
+            }
+        }
+        $out=array_values(array_unique($out));
+    }
+    // Singular or plural of the last word, only where the spelling is
+    // regular (ribosome/ribosomes, cell wall/cell walls). Irregular forms
+    // come from the list above; never guess them (aluminum is not alumina).
+    foreach ($out as $v) {
+        if (!preg_match('/^(.*?)([a-z]{4,})$/uD',$v,$m)) continue;
+        [$head,$word]=[$m[1],$m[2]];
+        if (preg_match('/(?:[^aeiousy]s|[^s]es)$/i',$word) && !preg_match('/(?:ss|us|is|ous)$/i',$word)) $out[]=$head.substr($word,0,-1);
+        elseif (preg_match('/(?:[bdgklmnprt]e|[dlkpt])$/i',$word)) $out[]=$head.$word.'s';
+    }
     return array_values(array_unique($out));
 }
 
