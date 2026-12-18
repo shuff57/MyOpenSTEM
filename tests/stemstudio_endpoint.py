@@ -197,6 +197,20 @@ class Relay(BaseHTTPRequestHandler):
             run.spent += record['reserved_pico'] - reserve
         except (OSError, ValueError, KeyError, TypeError, error.HTTPError) as exc:
             if isinstance(exc, error.HTTPError):
+                # Keep the provider's error text (never the key) so a rejected
+                # request can be diagnosed, and save a rejected direct request.
+                try:
+                    detail = json.loads(exc.read(20000) or b'{}').get('error') or {}
+                    record['error'] = {k: str(detail.get(k))[:500] for k in ('type','code','param','message') if detail.get(k)}
+                except (ValueError, OSError, AttributeError):
+                    pass
+                if via_openai and exc.code == 400 and 'outgoing' in locals():
+                    dump = Path(run.ledger.name).parent / f"openai-400-{record.get('step') or 'call'}-{int(time.time()*1000)}.json"
+                    old_mask = os.umask(0o077)
+                    try:
+                        dump.write_text(json.dumps(outgoing))
+                    finally:
+                        os.umask(old_mask)
                 exc.close()
             record['status'] = getattr(exc, 'code', 502)
             # A DNS outage affects the whole upload. Avoid reserving the
