@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+    <title>circuit help</title>
+    <link rel="stylesheet" href="help.css?v=112325" type="text/css" />
+</head><body>
+<a name="top" id="top"></a>
+<p id="libhelpback"><a href="libhelp.php">&laquo; Back to Macro Library list</a> <a id="floating-top-btn" href="#top">&uarr; Top</a></p>
+<h1>Macro Library circuit</h1>
+<p>Circuit - an interactive, graded series and parallel circuit simulation.</p>
+<p>The student has a battery and a few resistors. Each resistor is a button that moves it between the series chain
+and the parallel bank, and the schematic and an ammeter update as they click. The goal is to wire every resistor,
+each used exactly once, so the ammeter reads a target current.</p>
+<p>Use it with the <strong>String</strong> question type. The browser only draws. The score is decided on the server,
+by reading the wiring from the answer box (for example <code>S:10,22|P:47,100</code>), checking that it uses exactly the
+given resistors, computing the current and comparing it with the target. Any wiring that gives the target current
+scores, and the hidden wiring the target came from is never sent to the browser.</p>
+<ul>
+    <li><a href="#circuitsetup">circuitsetup</a></li>
+    <li><a href="#circuitscore">circuitscore</a></li>
+    <li><a href="#circuitcurrent">circuitcurrent</a></li>
+    <li><a href="#circuitproblem">circuitproblem</a></li>
+    <li><a href="#circuitparse">circuitparse</a></li>
+    <li><a href="#circuitexample">circuitexample</a></li>
+</ul>
+
+<h2>Example</h2>
+<p>Question type String. Common Control:</p>
+<pre>loadlibrary("circuit")
+$prob = circuitproblem(rand(1,1000000))
+$V = $prob[0]
+$R = $prob[1]
+$target = $prob[2]
+$tol = $prob[3]
+$rlist = joinarray($R,", ")
+$stua = $stuanswers[$thisq]
+$sim = circuitsetup($stua,$thisq,null,array("V"=&gt;$V,"R"=&gt;$R,"target"=&gt;$target,"tol"=&gt;$tol))
+$answer = circuitscore($stua,$V,$R,$target,$tol)
+$showanswer = "For example ".circuitexample($V,$R,$target,$tol)</pre>
+<p>Question Text:</p>
+<pre>&lt;p&gt;A battery of $V volts and resistors of $rlist ohms are available. Wire all of them, each one exactly once,
+so that the ammeter reads $target A, give or take $tol A. Click a resistor to move it between series and parallel.&lt;/p&gt;
+$sim
+&lt;p&gt;Your wiring (S: series | P: parallel): $answerbox&lt;/p&gt;</pre>
+<p>The answer text lists the series resistor values after S: and the parallel ones after P:, for example
+<code>S:10,22|P:47,100</code>. Either list may be empty. Order inside a list does not matter, and spaces are ignored.</p>
+
+<h3 id="circuitsetup"><a name="circuitsetup">circuitsetup</a></h3>
+<p><strong>circuitsetup(stuans, qn, [part, options])</strong></p>
+<p>Returns the simulation HTML. Put it in the question text next to $answerbox.</p>
+<ul>
+    <li><strong>stuans</strong>: <code>$stuanswers[$thisq]</code>, or <code>$stuanswers[$thisq][$part]</code> in a multipart question. The sim reopens at the student's saved wiring.</li>
+    <li><strong>qn</strong>: <code>$thisq</code></li>
+    <li><strong>part</strong>: the part number in a multipart question, or null.</li>
+    <li><strong>options</strong>: an array with
+        <ul>
+            <li><strong>V</strong>: battery voltage, volts</li>
+            <li><strong>R</strong>: an array of the resistor values, ohms (up to 8, 3 or 4 is best)</li>
+            <li><strong>target</strong>: the target current, amps</li>
+            <li><strong>tol</strong>: half-width of the target band, amps. Must match the tol given to circuitscore.</li>
+            <li><strong>title</strong>: description for screen reader users (a default is generated)</li>
+        </ul>
+    </li>
+</ul>
+
+<h3 id="circuitscore"><a name="circuitscore">circuitscore</a></h3>
+<p><strong>circuitscore(stuans, V, resistors, target, tol, [part])</strong></p>
+<p>Use as the <code>$answer</code> of a String question. Returns the student's own answer when it is a valid wiring
+that uses every resistor in the array exactly once (nothing invented, nothing dropped, no zero or negative values) and
+the current is within tol amps of the target, otherwise a value that can never equal the student's answer.</p>
+<p>In a multipart question pass <code>$stuanswers[$thisq][$part]</code> and leave part off, or pass the whole
+<code>$stuanswers[$thisq]</code> array together with the part number. An array without a part is never graded
+by guessing.</p>
+
+<h3 id="circuitcurrent"><a name="circuitcurrent">circuitcurrent</a></h3>
+<p><strong>circuitcurrent(V, series, parallel)</strong></p>
+<p>The current in amps. The two arrays hold ohm values. R = sum(series) + 1/sum(1/r) for the parallel bank
+(nothing is added when the bank is empty), and I = V/R. Returns 0 for a nonpositive value or an empty circuit.</p>
+
+<h3 id="circuitproblem"><a name="circuitproblem">circuitproblem</a></h3>
+<p><strong>circuitproblem(seed)</strong></p>
+<p>Draws a problem from one integer, for example <code>circuitproblem(rand(1,1000000))</code>, and returns
+<code>array(volts, resistors, target, tol)</code>. The battery is 6, 9 or 12 V and there are 3 or 4 resistors from
+10, 15, 22, 33, 47, 68 and 100 ohms (sorted). The target is the current of a hidden random wiring, rounded to
+0.01 A, so it is always reachable. tol is the larger of 0.01 A and 2% of the target. The draw repeats until the
+resistors are not all equal, the all-series wiring does not already read the target, and at most half of the wirings do.</p>
+
+<h3 id="circuitparse"><a name="circuitparse">circuitparse</a></h3>
+<p><strong>circuitparse(text, [resistors])</strong></p>
+<p>Reads <code>S:10,22|P:47,100</code> into <code>array("S"=&gt;array(10,22),"P"=&gt;array(47,100))</code>. Returns null for
+anything malformed, and, when the array of resistor values is given, for anything that is not an exact use of them.</p>
+
+<h3 id="circuitexample"><a name="circuitexample">circuitexample</a></h3>
+<p><strong>circuitexample(V, resistors, target, tol)</strong></p>
+<p>Returns one wiring that reaches the target, as answer text. Useful for $showanswer.</p>
+</body></html>
