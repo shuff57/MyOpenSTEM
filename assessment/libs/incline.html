@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+    <title>incline help</title>
+    <link rel="stylesheet" href="help.css?v=112325" type="text/css" />
+</head><body>
+<a name="top" id="top"></a>
+<p id="libhelpback"><a href="libhelp.php">&laquo; Back to Macro Library list</a> <a id="floating-top-btn" href="#top">&uarr; Top</a></p>
+<h1>Macro Library incline</h1>
+<p>Incline - an interactive, graded inclined plane simulation.</p>
+<p>A block rests on an adjustable ramp. The student sets the ramp angle with a slider (or by typing it), presses
+Release, watches the block slide with a running clock, and reads the measured acceleration. The goal is a ramp angle
+at which the block accelerates down the ramp at a target value. They can test as many angles as they like; the angle
+left in the answer box is the one that is graded.</p>
+<p>Use it with the <strong>String</strong> question type. The browser only draws and animates. The score is
+decided on the server: a = g(sin &theta; &minus; &mu; cos &theta;) when that is positive, otherwise the block does not move and
+a = 0. Every angle whose acceleration is within the tolerance of the target scores, and the correct angle is never sent to
+the browser.</p>
+<ul>
+    <li><a href="#inclinesetup">inclinesetup</a></li>
+    <li><a href="#inclinescore">inclinescore</a></li>
+    <li><a href="#inclineaccel">inclineaccel</a></li>
+    <li><a href="#inclineangle">inclineangle</a></li>
+    <li><a href="#inclineband">inclineband</a></li>
+</ul>
+
+<h2>Example</h2>
+<p>Question type String. Common Control:</p>
+<pre>loadlibrary("incline")
+$mu = round(rand(2,9)/20,2)
+$g = 9.8
+$lo = max(15,ceil(inclineangle(1,$mu,$g)))
+$th = rand($lo,50)
+$target = round(inclineaccel($th,$mu,$g),1)
+$tol = 0.1
+$stua = $stuanswers[$thisq]
+$sim = inclinesetup($stua,$thisq,null,array("mu"=&gt;$mu,"g"=&gt;$g,"target"=&gt;$target,"tol"=&gt;$tol))
+$answer = inclinescore($stua,$mu,$target,$tol,$g)
+$band = inclineband($target,$tol,$mu,$g)
+$showanswer = "Any ramp angle from ".$band[0]." to ".$band[1]." degrees"</pre>
+<p>Question Text:</p>
+<pre>&lt;p&gt;A block rests on a ramp whose surface has a coefficient of kinetic friction of $mu. Use g = $g m/s&lt;sup&gt;2&lt;/sup&gt;.
+Set the ramp angle so that the block accelerates down the ramp at $target m/s&lt;sup&gt;2&lt;/sup&gt; (give or take $tol m/s&lt;sup&gt;2&lt;/sup&gt;).&lt;/p&gt;
+$sim
+&lt;p&gt;Ramp angle (degrees): $answerbox&lt;/p&gt;</pre>
+<p>$th only picks a target that is always reachable and never zero. The slider moves in 0.1&deg; steps and the tolerance
+is 0.1 m/s<sup>2</sup>, so the passing band is about a degree wide or more.</p>
+
+<h3 id="inclinesetup"><a name="inclinesetup">inclinesetup</a></h3>
+<p><strong>inclinesetup(stuans, qn, [part, options])</strong></p>
+<p>Returns the simulation HTML. Put it in the question text next to $answerbox.</p>
+<ul>
+    <li><strong>stuans</strong>: <code>$stuanswers[$thisq]</code>, or <code>$stuanswers[$thisq][$part]</code> in a multipart question. The sim reopens at the student's saved angle.</li>
+    <li><strong>qn</strong>: <code>$thisq</code></li>
+    <li><strong>part</strong>: the part number in a multipart question, or null.</li>
+    <li><strong>options</strong>: an array with
+        <ul>
+            <li><strong>mu</strong>: coefficient of kinetic friction</li>
+            <li><strong>g</strong>: gravitational acceleration (default 9.8)</li>
+            <li><strong>target</strong>: the acceleration to reach, m/s<sup>2</sup></li>
+            <li><strong>tol</strong>: half-width of the accepted acceleration, m/s<sup>2</sup>. Must match the tol given to inclinescore.</li>
+            <li><strong>title</strong>: description for screen reader users (a default is generated)</li>
+        </ul>
+    </li>
+</ul>
+
+<h3 id="inclinescore"><a name="inclinescore">inclinescore</a></h3>
+<p><strong>inclinescore(stuans, mu, target, tol, [g, part])</strong></p>
+<p>Use as the <code>$answer</code> of a String question. Returns the student's own answer when the acceleration at
+that ramp angle is within tol of target, otherwise a value that can never equal the student's answer. Angles must be
+a number from 0 to 60.</p>
+<p>In a multipart question pass <code>$stuanswers[$thisq][$part]</code> and leave part off, or pass the whole
+<code>$stuanswers[$thisq]</code> array together with the part number. An array without a part is never graded
+by guessing.</p>
+
+<h3 id="inclineaccel"><a name="inclineaccel">inclineaccel</a></h3>
+<p><strong>inclineaccel(theta, mu, [g])</strong></p>
+<p>The acceleration in m/s<sup>2</sup> of a block sliding down a ramp at theta degrees with kinetic friction
+coefficient mu: g(sin &theta; &minus; &mu; cos &theta;), or 0 when the block does not move.</p>
+
+<h3 id="inclineangle"><a name="inclineangle">inclineangle</a></h3>
+<p><strong>inclineangle(a, mu, [g])</strong></p>
+<p>The ramp angle in degrees (not rounded) at which the block accelerates at a. For a at or below 0 it gives the sliding
+threshold, atan(&mu;).</p>
+
+<h3 id="inclineband"><a name="inclineband">inclineband</a></h3>
+<p><strong>inclineband(target, tol, mu, [g])</strong></p>
+<p>Returns array(low, high): the ramp angles, to 0.1&deg;, that score. Useful for $showanswer.</p>
+</body></html>
