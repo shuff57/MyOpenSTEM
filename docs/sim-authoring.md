@@ -60,6 +60,8 @@ The live test is the one that matters most. It must cover: the sim renders in th
 
 `sh tests/sims_all.sh` runs the all-libraries-together check (`tests/sims_together.php`), then each sim's unit, engine and live tests, three live stacks at a time (`LIVE=0` skips the live tests; `JOBS`, `SIMS` and `LOGS` are described in the script). Sims are discovered from `docs/<name>-sim.md`, so a new sim is picked up when its doc exists. `tests/sims_together.php` fails if a library defines a function that does not start with its own name, registers a macro twice, or reuses a DOM id.
 
+The live tests run in Chromium at 1000 by 1300 by default. To run any of them in another browser or window size, set `PROJV_BROWSER=firefox` (or `chromium`), `PROJV_VIEWPORT=390x844`, and, when the installed Playwright expects a different Firefox revision than the one on disk, `PROJV_BROWSER_PATH=/path/to/firefox`. For example `PROJV_BROWSER=firefox PROJV_VIEWPORT=390x844 SIM=circuit sh tests/sim_live.sh`. Each run prints the browser and window it used on its first line. Scenarios that set their own window size (freefall, pendulum, spring, punnett) keep it.
+
 When running containers in parallel on one directory, mount it with `:z` (shared SELinux label), not `:Z`. With `:Z` each container takes the label from the others and loses access to the files.
 
 ## What not to do
