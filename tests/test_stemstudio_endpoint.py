@@ -7,7 +7,7 @@ class EndpointTest(unittest.TestCase):
         priced = charge(dict(prompt_tokens=1000, completion_tokens=100,
                              prompt_tokens_details=dict(cached_tokens=200)))
         self.assertEqual(priced["estimate_pico"], 59598000)
-        self.assertEqual(priced["reserved_pico"], 210000000)
+        self.assertEqual(priced["reserved_pico"], 420000000)
         self.assertEqual(RESERVE, charge(dict(prompt_tokens=1048576, completion_tokens=16384))["reserved_pico"])
         self.assertLess(RESERVE, LIMIT)
 
@@ -156,12 +156,13 @@ class EndpointTest(unittest.TestCase):
         relay.send_error=Mock()
         body=json.dumps(dict(model=MODEL)).encode()
         relay.headers={'Authorization':'Bearer test','Content-Length':str(len(body))}
-        with patch('stemstudio_endpoint.request.build_opener') as upstream:
+        with patch('stemstudio_endpoint.request.build_opener') as upstream, patch('time.sleep') as delay:
             upstream.return_value.open.side_effect=URLError(socket.gaierror('unreachable'))
             for _ in range(3):
                 relay.rfile=io.BytesIO(body)
                 relay.do_POST()
-            self.assertEqual(upstream.return_value.open.call_count,1)
+            self.assertEqual(upstream.return_value.open.call_count,5)
+            self.assertEqual([c.args[0] for c in delay.call_args_list], [1,2,4,8])
         self.assertTrue(json.loads(relay.server.ledger.getvalue())['network_stop'])
         self.assertEqual(relay.server.spent, RESERVE)
         relay.send_error.assert_called_with(503)
@@ -207,3 +208,43 @@ class PreflightTest(unittest.TestCase):
                 call.return_value.stdout = info
                 with self.assertRaises(ValueError):
                     preflight([__file__])
+
+class FallbackRelayTest(unittest.TestCase):
+    def test_sol_charge_and_model_identity(self):
+        import io, json
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+        from stemstudio_endpoint import Relay, TERRA, SONNET, direct
+        usage=dict(prompt_tokens=1780,completion_tokens=120,cost=.004)
+        self.assertEqual(charge(usage,direct.SOL)['reserved_pico'],2*charge(usage,TERRA)['reserved_pico'])
+        body=json.dumps(dict(model=SONNET,messages=[])).encode()
+        for model in (direct.SOL,TERRA):
+            relay=object.__new__(Relay)
+            relay.path='/v1/chat/completions'
+            relay.server=SimpleNamespace(hybrid=True,vision=TERRA,token='test',key='test',spent=0,
+                limit=10*LIMIT,worksheet='test',ledger=io.StringIO(),sol_review=True,all_terra=False,fallback=True)
+            relay.send_error=relay.send_response=relay.send_header=relay.end_headers=Mock()
+            relay.headers={'Authorization':'Bearer test','Content-Length':str(len(body))}
+            relay.wfile=io.BytesIO()
+            relay.rfile=io.BytesIO(body)
+            with patch('stemstudio_endpoint.request.build_opener') as upstream:
+                op=upstream.return_value.open
+                op.return_value.__enter__.return_value.read.return_value=json.dumps(dict(model=model,usage=usage)).encode()
+                relay.do_POST()
+                sent=json.loads(op.call_args.args[0].data)
+                self.assertEqual((sent['model'],sent['reasoning_effort'],sent['zdr']),(direct.SOL,'high',False))
+            receipt=json.loads(relay.server.ledger.getvalue())
+            self.assertEqual(receipt['route'],'cheaper')
+            self.assertEqual(receipt['status'],200 if model==direct.SOL else 502)
+            self.assertEqual(receipt['reserved_pico'],4000000000 if model==direct.SOL else 2*direct.RESERVE)
+
+class FallbackBudgetTest(unittest.TestCase):
+    def test_explicit_output_ceiling_only(self):
+        from stemstudio_endpoint import fallback_reserve, direct
+        for model in (direct.MODEL, direct.SOL):
+            factor = direct.multiplier(model)
+            self.assertEqual(fallback_reserve(model, dict(max_tokens=8192)),
+                             factor * (1050000*2500000 + 8192*7500000))
+            for fields in ({}, dict(max_tokens=0), dict(max_tokens=True), dict(max_tokens='8192'),
+                           dict(max_tokens=8192, n=2), dict(max_tokens=8192, max_completion_tokens=16384)):
+                self.assertEqual(fallback_reserve(model, fields), factor * direct.RESERVE)

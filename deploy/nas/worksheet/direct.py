@@ -110,3 +110,17 @@ def price(usage, model=MODEL):
     rate = multiplier(model)
     return dict(prompt=n,output=out,cached=cached,writes=writes,estimate_pico=rate*cost,
                 reserved_pico=rate*(cost if 'cache_write_tokens' in details else cost+scale*(n-cached)*250000))
+
+
+def open_with_dns_retry(opener, req, timeout):
+    """Retry name lookup only. Read errors and HTTP failures may already be billed."""
+    import socket
+    import time
+    from urllib.error import URLError
+    for attempt in range(5):
+        try:
+            return opener.open(req, timeout=timeout)
+        except (URLError, socket.gaierror) as exc:
+            if attempt == 4 or not isinstance(getattr(exc, 'reason', exc), socket.gaierror):
+                raise
+            time.sleep(2 ** attempt)

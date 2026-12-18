@@ -44,9 +44,13 @@ def run(args):
         raise ValueError('Sol review requires Terra primary')
     os.environ['STUDIO_SOL_REVIEW']='1' if sol else '0'
     os.environ['STUDIO_PRIMARY_TERRA']='1' if primary else '0'
-    direct = sys.stdin.readline().strip()
+    fallback = getattr(args,'fallback',False)
+    if fallback and (not primary or not sol or counted or args.budget>16 or
+                     any(row.get('vision_route')!='cheaper' for row in rows)):
+        raise ValueError('Require a frozen fallback set and Terra primary with Sol')
+    direct = None if fallback else sys.stdin.readline().strip()
     cheaper = 'disabled' if terra_only else sys.stdin.readline().strip()
-    if not direct or not cheaper or direct == cheaper:
+    if (not fallback and not direct) or not cheaper or direct == cheaper:
         raise ValueError('Need two distinct provider credentials')
     os.environ.update(STUDIO_VISION=TERRA,STUDIO_CAP_USD=str(args.budget),STUDIO_HYBRID='1')
     with (root/'benchmark.lock').open('a') as lock:
@@ -63,7 +67,7 @@ def run(args):
                 os.environ['STUDIO_PREVIOUS_PICO'] = str(spent)
                 print('Starting',dest.name,flush=True)
                 try:
-                    benchmark(args.runtime,dest,pdf,openai_key=direct,cheaper_key=cheaper,all_terra=arm=='terra')
+                    benchmark(args.runtime,dest,pdf,openai_key=direct,cheaper_key=cheaper,all_terra=arm=='terra',fallback=fallback)
                 except subprocess.CalledProcessError:
                     print('Worker failed',dest.name,flush=True)
                 receipts = [json.loads(line) for line in (dest/'usage.jsonl').read_text().splitlines()]
@@ -83,6 +87,7 @@ if __name__=='__main__':
     parser.add_argument('--pages',type=int,required=True,choices=range(1,65))
     parser.add_argument('--count-inputs',action='store_true')
     parser.add_argument('--prior',type=Path,action='append',default=[])
+    parser.add_argument('--fallback',action='store_true',help='Use Cheaper Inference for all three models')
     parser.add_argument('--sol-review',action='store_true',help='Route exception reviews to direct GPT-6.2 Sol High')
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--primary-terra',action='store_true',help='Terra writer with independent DeepSeek verification')

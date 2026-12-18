@@ -91,6 +91,8 @@ function stemStudioCompileQuestion(array $item, bool $canGradeAxes): array {
     }
     if (($item['type'] ?? '') === 'plot') {
         $q = stemStudioPlot($item);
+    } elseif (($item['type'] ?? '') === 'table') {
+        $q = stemStudioTableQuestion($item);
     } elseif (($item['type'] ?? '') === 'multipart') {
         $rawParts = $item['parts'] ?? null;
         if (!is_array($rawParts) || !array_is_list($rawParts)) {
@@ -113,6 +115,7 @@ function stemStudioCompileQuestion(array $item, bool $canGradeAxes): array {
     } else {
         $fields = stemStudioCompilePart($item);
     }
+    if (!isset($q) && !empty($item['worksheetImport'])) $fields['worksheetTable']=true;
     $q ??= buildQuickAssessmentQuestion($fields, $canGradeAxes);
     if (isset($q['points']) && $points !== $q['points']) {
         throw new InvalidArgumentException(_('The part points must add up to the question total.'));
@@ -218,7 +221,21 @@ function stemStudioCheckScoring(PDO $db, array $item, array $question): int {
         $render = stemStudioRender($db, $question, 7, true);
         $item['number'] = explode(' ', stemStudioPlain((string)($render['jsparams']['ans'][0] ?? '')))[0];
     }
-    $answerFields = ['number' => 'number', 'numfunc' => 'expression', 'string' => 'blankanswer', 'chemeqn' => 'equation'];
+    if (($item['type'] ?? '') === 'table') {
+        // Each answer cell is a native part. Its key and an empty attempt must
+        // score full and zero credit respectively.
+        $cells = stemStudioTableAnswerCells($item);
+        $item = ['type' => 'multipart', 'parts' => array_map(static function ($cell) {
+            $kind = stemStudioTableCellKind($cell);
+            return match ($kind['kind']) {
+                'choice' => ['type' => 'tablechoice', 'answer' => (string)array_search($cell['answer'], $cell['options'], true)],
+                'number' => ['type' => 'number', 'number' => $kind['value']],
+                'prose' => ['type' => 'essay'],
+                default => ['type' => 'string', 'blankanswer' => $cell['answer']],
+            };
+        }, $cells)];
+    }
+    $answerFields = ['number' => 'number', 'numfunc' => 'expression', 'string' => 'blankanswer', 'chemeqn' => 'equation', 'tablechoice' => 'answer'];
     $multipart = $question['type'] === 'multipart';
     // Native composite widgets can compile to multipart without authored parts.
     $parts = $multipart ? ($item['parts'] ?? []) : [$item];

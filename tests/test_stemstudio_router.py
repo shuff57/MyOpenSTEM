@@ -56,3 +56,22 @@ class Router(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_case('unknown')
         self.assertEqual(self.calls,[])
+
+
+class LookupRetry(unittest.TestCase):
+    def test_only_dns_is_retried(self):
+        from socket import gaierror
+        from urllib.error import URLError
+        from unittest.mock import Mock, patch
+        opener = Mock()
+        with patch('time.sleep'):
+            opener.open.side_effect = [URLError(gaierror()), 'response']
+            self.assertEqual(g.direct.open_with_dns_retry(opener, 'request', 30), 'response')
+            self.assertEqual(opener.open.call_count, 2)
+            for failure in (TimeoutError(), URLError(ConnectionResetError()),
+                            HTTPError('url', 429, 'slow down', {}, None)):
+                opener.open.reset_mock()
+                opener.open.side_effect = failure
+                with self.assertRaises(OSError):
+                    g.direct.open_with_dns_retry(opener, 'request', 30)
+                self.assertEqual(opener.open.call_count, 1)

@@ -1,0 +1,104 @@
+<?php
+// Offline import contract: response tables become graded table questions only
+// with an exact cell list, and verification survives only for unedited cells.
+if (PHP_SAPI!=='cli') exit;
+require_once __DIR__.'/../includes/stemstudioconversion.php';
+require_once __DIR__.'/../includes/stemstudioindependent.php';
+class StemStudioModelRetry extends RuntimeException { public bool $throttled=true; }
+function stemStudioModelSettings(): array { return ['document'=>['draft'=>['provider'=>'ollama']]]; }
+function stemStudioModel($instruction,$content,$task,$schema,$images): array { global $reply; return $reply($content['questions']); }
+function tableImport(bool $ok,string $label): void { if (!$ok) throw new Exception('Table import check failed: '.$label); }
+$GLOBALS['CFG']['GEN']['filesigsecret']=[str_repeat('s',32)];
+$prompt='Nomenclature. Names and Charges of Monatomic Ions (excluding those derived from transition and post transition elements):
+Name of ion | Metallic ion or non-metallic ion | Formula
+a. magnesium ion | ___ | ___
+b. potassium ion | ___ | ___
+c. iodide | ___ | ___
+d. oxide | ___ | ___
+e. calcium ion | ___ | ___
+f. phosphide | ___ | ___
+g. chloride | ___ | ___
+h. selenide | ___ | ___
+i. lithium ion | ___ | ___
+j. ___ | ___ | Br⁻
+k. ___ | ___ | Ba²⁺
+l. ___ | ___ | N³⁻
+m. ___ | ___ | Sr²⁺
+n. ___ | ___ | Li⁺
+o. ___ | ___ | S²⁻
+p. ___ | ___ | O²⁻
+q. ___ | ___ | Cs⁺
+r. ___ | ___ | H⁻
+s. ___ | ___ | Rb⁺';
+$cells=["Metallic ion", "Mg2+", "Metallic ion", "K+", "Non-metallic ion", "I-", "Non-metallic ion", "O2-", "Metallic ion", "Ca2+", "Non-metallic ion", "P3-", "Non-metallic ion", "Cl-", "Non-metallic ion", "Se2-", "Metallic ion", "Li+", "bromide", "non-metallic", "barium ion", "metallic", "nitride", "non-metallic", "strontium ion", "metallic", "lithium ion", "metallic", "sulfide", "non-metallic", "oxide", "non-metallic", "cesium ion", "metallic", "hydride", "non-metallic", "rubidium ion", "metallic"];
+$item=['type'=>'essay','worksheetImport'=>true,'prompt'=>$prompt,'points'=>1,'title'=>'Page 1 · I'];
+$table=stemStudioPromptTable($prompt);
+tableImport($table!==null && count($table['blanks'])===38 && count($table['rows'])===20, 'finds all 38 blanks including labeled cells');
+tableImport(str_starts_with($table['directions'],'Nomenclature.') && !str_contains($table['directions'],'|'), 'directions exclude the table');
+$sent=null;
+$reply=function($batch) use (&$sent,$cells) { $sent=$batch; return ['keys'=>[['index'=>0,'type'=>'table','answer'=>json_encode($cells)]]]; };
+$draft=['questions'=>[$item],'reviewNotes'=>''];
+stemStudioCompleteKeys($draft);
+tableImport(($sent[0]['tableBlanks']??null)===38, 'key request states the blank count');
+$keyed=$draft['questions'][0];
+tableImport($keyed['type']==='essay' && $keyed['tableCells']===$cells && str_contains($keyed['referenceKey'],'magnesium ion → Metallic ion or non-metallic ion: Metallic ion; Formula: Mg2+'), 'cells and row reference stored');
+// Verified with these exact cells: converts and keeps verification.
+$sealed=$keyed; stemStudioRecordCheck($sealed,'blind');
+tableImport(stemStudioVerification($sealed)!==null, 'essay form verifies');
+$d=['questions'=>[$sealed]]; stemStudioApplyTableKeys($d); $t=$d['questions'][0];
+tableImport($t['type']==='table' && $t['points']===38 && !isset($t['referenceKey']) && !isset($t['tableCells']), 'converted to a table question');
+tableImport($t['answerVerified']===true && ($t['answerCheck']??'')==='blind' && stemStudioVerification($t)!==null, 'verification carried to the table');
+tableImport($t['table']['rows'][1][1]===['answer'=>'Metallic ion','options'=>['Metallic ion','non-metallic ion']], 'header choices become a dropdown');
+tableImport($t['table']['rows'][3][1]['answer']==='non-metallic ion', 'answer mapped onto the printed option');
+tableImport($t['table']['rows'][10][0]===['answer'=>'bromide','label'=>'j.'], 'labeled blank keeps its label');
+tableImport($t['table']['rows'][10][2]==='Br⁻' && $t['table']['rows'][1][0]==='a. magnesium ion', 'given cells unchanged');
+tableImport(count(stemStudioTableAnswerCells($t))===38, 'compiler accepts all 38 cells');
+$t['table']['rows'][1][2]['answer']='Mg+';
+tableImport(stemStudioVerification($t)===null, 'editing a cell invalidates the seal');
+// A teacher edit to the reference before conversion blocks it.
+$edited=$sealed; $edited['referenceKey'].=' (edited)';
+$d=['questions'=>[$edited]]; stemStudioApplyTableKeys($d);
+tableImport($d['questions'][0]['type']==='essay' && !isset($d['questions'][0]['tableCells']), 'edited reference stays an essay');
+// Unverified items convert but stay unverified.
+$d=['questions'=>[$keyed]]; stemStudioApplyTableKeys($d);
+tableImport($d['questions'][0]['type']==='table' && empty($d['questions'][0]['answerVerified']), 'unverified table stays unverified');
+// A wrong cell count keeps a readable key and no table.
+$reply=fn($batch)=>['keys'=>[['index'=>0,'type'=>'table','answer'=>json_encode(array_slice($cells,0,30))]]];
+$draft=['questions'=>[$item],'reviewNotes'=>''];
+stemStudioCompleteKeys($draft);
+tableImport(!isset($draft['questions'][0]['tableCells']) && str_contains($draft['questions'][0]['referenceKey'],'Mg2+'), 'wrong count falls back to a readable key');
+tableImport(stemStudioPromptTable("A | B\nx | y")===null && stemStudioPromptTable("A | B\n___ | y")===null, 'needs two blank cells');
+// Model-listed spellings survive only when the formula is the same species.
+$small=['rows'=>[['Ion','Formula'],['acetate','___'],['nitrate','___']],'blanks'=>[[1,1],[2,1]],'directions'=>''];
+$rows=stemStudioTableFromAnswers($small,[['answer'=>'C2H3O2-','accept'=>['CH3COO-','C2H3O2','NO3-']],['answer'=>'NO3-','accept'=>['NO2-']]]);
+tableImport($rows[1][1]===['answer'=>'C2H3O2-','accept'=>['CH3COO-']] && $rows[2][1]===['answer'=>'NO3-'], 'only equivalent formulas kept');
+$grid=stemStudioPromptTable("Write formulas.\n | zinc | iron (II)\nchloride | ZnCl₂ | ___\noxide | ___ | ___");
+tableImport($grid!==null && $grid['blanks']===[[1,2],[2,1],[2,2]] && $grid['rows'][0][0]==='', 'grid with an empty corner header');
+tableImport(stemStudioPromptTable("A | ___\nx | ___\ny | ___")===null, 'a blank header is not a response table');
+// Cells may arrive as {answer, accept} objects (confirm-15 regression crash on 844).
+$objCells=array_map(fn($c)=>['answer'=>' '.$c.' ','accept'=>[]],$cells);
+$reply=fn($batch)=>['keys'=>[['index'=>0,'type'=>'table','answer'=>json_encode($objCells)]]];
+$draft=['questions'=>[$item],'reviewNotes'=>''];
+stemStudioCompleteKeys($draft);
+$keyedObj=$draft['questions'][0];
+tableImport(is_array($keyedObj['tableCells']??null) && str_contains($keyedObj['referenceKey'],'Formula: Mg2+') && stemStudioTableKeyed($keyedObj)!==null, 'object cells keep a matching reference');
+$d=['questions'=>[$keyedObj]]; stemStudioApplyTableKeys($d);
+tableImport($d['questions'][0]['type']==='table' && $d['questions'][0]['table']['rows'][1][2]['answer']==='Mg2+', 'object cells convert');
+// Corner header transcribed as ___ (confirm-15 page 843) is still a table.
+$corner=stemStudioPromptTable("___ | Name of Cation | Formula of Cation\n1 | Calcium ion | ___\n2 | ___ | Na¹⁺");
+tableImport($corner!==null && $corner['blanks']===[[1,2],[2,1]], 'corner ___ header');
+// "Complete the following table" directions do not block a sealed native table (841).
+$ions=['type'=>'essay','worksheetImport'=>true,'points'=>1,'prompt'=>"Complete the following table.\nIon Symbol | Protons | Charge\nS²⁻ | ___ | ___\nK⁺ | ___ | ___"];
+$ions['tableCells']=['16','2-','19','1+'];
+$ions['referenceKey']=stemStudioTableReference(stemStudioPromptTable($ions['prompt']),$ions['tableCells']);
+stemStudioRecordCheck($ions,'blind');
+$d=['questions'=>[$ions]]; stemStudioApplyTableKeys($d);
+tableImport($d['questions'][0]['type']==='table' && $d['questions'][0]['verified']===true, 'native table with complete-the-table directions verifies');
+// Hedged cell keys (842) convert for review but are never approved.
+$hedge=$ions; $hedge['tableCells']=['16','2-','19','1+ if potassium ion is assumed'];
+$hedge['referenceKey']=stemStudioTableReference(stemStudioPromptTable($hedge['prompt']),$hedge['tableCells']);
+unset($hedge['answerSeal'],$hedge['answerCheck']); stemStudioRecordCheck($hedge,'blind');
+$d=['questions'=>[$hedge]]; stemStudioApplyTableKeys($d);
+tableImport($d['questions'][0]['type']==='table' && empty($d['questions'][0]['verified']) && str_contains($d['questions'][0]['sourceWarning'],'conditions'), 'hedged cells held');
+tableImport(stemStudioHeaderChoices('Balanced or unbalanced')===['Balanced','unbalanced'] && stemStudioHeaderChoices('Formula')===null, 'header choices');
+echo "Response table import, verification transfer and fallback passed\n";

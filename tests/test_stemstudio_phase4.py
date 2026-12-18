@@ -40,6 +40,63 @@ class Phase4(unittest.TestCase):
     def save(self):
         self.review.write_text(json.dumps(self.grade))
 
+    def table_draft(self,rows,ambiguous=None,verified=True):
+        row = dict(id=1,student=self.student,count=rows,source='original',figure_tasks=[])
+        if ambiguous: row['ambiguous_tasks']=ambiguous
+        (self.root/'manifest.json').write_text(json.dumps([row]))
+        (self.root/'manifest.sha256').write_text(''.join(
+            f'{digest(self.root/name)}  {name}\n' for name in ['manifest.json','protocol.md','1.pdf']))
+        self.draft.write_text(json.dumps(dict(questions=[dict(type='table',prompt='t',verified=verified)])))
+        self.grade = dict(draft=digest(self.draft),tasks=[dict(outputs=[1],cells=[i+1],correct=True,notes='Row')
+                                                         for i in range(rows)])
+        self.save()
+
+    def test_table_rows_share_one_graded_table(self):
+        self.table_draft(3)
+        result=report(self.root)
+        self.assertEqual((result['ready'],result['tasks'],result['passes']),(3,3,True))
+        self.grade['tasks'][2]['cells']=[1]
+        self.save()
+        with self.assertRaises(ValueError):
+            report(self.root)
+        self.grade['tasks'][2].pop('cells')
+        self.save()
+        with self.assertRaises(ValueError):
+            report(self.root)
+
+    def test_table_is_all_or_nothing(self):
+        self.table_draft(3)
+        self.grade['tasks'][1]['correct']=False
+        self.save()
+        result=report(self.root)
+        self.assertEqual((result['ready'],result['false_ready'],result['passes']),(2,1,False))
+
+    def test_declared_ambiguous_hold_leaves_denominator(self):
+        self.build(2)
+        self.draft.write_text(json.dumps(dict(questions=[dict(prompt='a',verified=True),dict(prompt='b',verified=False)])))
+        self.grade['draft']=digest(self.draft)
+        self.save()
+        self.assertFalse(report(self.root)['passes'])
+        row=json.loads((self.root/'manifest.json').read_text())[0]
+        row['ambiguous_tasks']=[2]
+        (self.root/'manifest.json').write_text(json.dumps([row]))
+        (self.root/'manifest.sha256').write_text(''.join(
+            f'{digest(self.root/name)}  {name}\n' for name in ['manifest.json','protocol.md','1.pdf']))
+        result=report(self.root)
+        self.assertEqual((result['justified_holds'],result['ready'],result['passes']),(1,1,True))
+
+    def test_declared_ambiguous_wrong_approval_still_counts(self):
+        self.build(1)
+        row=json.loads((self.root/'manifest.json').read_text())[0]
+        row['ambiguous_tasks']=[1]
+        (self.root/'manifest.json').write_text(json.dumps([row]))
+        (self.root/'manifest.sha256').write_text(''.join(
+            f'{digest(self.root/name)}  {name}\n' for name in ['manifest.json','protocol.md','1.pdf']))
+        self.grade['tasks'][0]['correct']=False
+        self.save()
+        result=report(self.root)
+        self.assertEqual((result['justified_holds'],result['false_ready'],result['passes']),(0,1,False))
+
     def test_blind(self):
         export(self.root,self.root/'blind')
         self.assertNotIn('verified',(self.root/'blind/1.json').read_text())
@@ -163,3 +220,47 @@ class Phase4(unittest.TestCase):
         self.receipts[-1]=dict(self.receipts[1],model=SONNET)
         self.write_receipts()
         self.assertFalse(report(self.root)['passes'])
+
+    def test_fallback_is_distinct_and_zdr_off(self):
+        from stemstudio_phase4 import SOL, SONNET
+        manifest=self.root/'manifest.json'
+        checksum=self.root/'manifest.sha256'
+        previous=digest(manifest)
+        rows=json.loads(manifest.read_text())
+        rows[0].update(review_model=SOL,vision_route='cheaper')
+        manifest.write_text(json.dumps(rows))
+        checksum.write_text(checksum.read_text().replace(previous,digest(manifest)))
+        self.assertFalse(report(self.root)['passes'])
+        self.receipts.append(dict(self.receipts[0],model=SOL,requested_model=SONNET))
+        for r in self.receipts:
+            r.update(route='cheaper',zdr=False)
+        self.write_receipts()
+        self.assertTrue(report(self.root)['passes'])
+        for field,bad in [('zdr',True),('route','openai'),('reasoning_effort','low')]:
+            self.receipts[-1][field]=bad
+            self.write_receipts()
+            self.assertFalse(report(self.root)['passes'])
+            self.receipts[-1].update(route='cheaper',zdr=False,reasoning_effort='high')
+
+    def test_acceptance_needs_all_four_metrics(self):
+        from stemstudio_acceptance import acceptance
+        self.build(figures=[1])
+        image=self.run/'0/image.png'
+        image.write_bytes(b'figure')
+        key='studio-'+digest(image)
+        image.rename(image.with_name(key+'.png'))
+        diagram=dict(id=key,source='geometry-diagram',params={'width':500})
+        self.draft.write_text(json.dumps(dict(questions=[dict(verified=True,diagram=diagram)])))
+        self.grade['draft']=digest(self.draft)
+        task=self.grade['tasks'][0]
+        task['figure']=True
+        self.save()
+        self.assertFalse(acceptance(self.root)['passes'])
+        ev=dict(page='1-primary',output=1,id=key,source=diagram['source'],edited='studio-'+'b'*64)
+        (self.root/'edit-1.jsonl').write_text(json.dumps(ev))
+        self.assertTrue(acceptance(self.root)['passes'])
+        for flag in ('answer_correct','prompt_correct'):
+            task[flag]=False
+            self.save()
+            self.assertFalse(acceptance(self.root)['passes'])
+            task[flag]=True

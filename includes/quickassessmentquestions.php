@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/worksheettable.php';
 
 require_once __DIR__ . '/questionpartpoints.php';
 
@@ -45,7 +46,7 @@ function buildQuickMultipartQuestion(array $fields): array {
         throw new InvalidArgumentException(_('Enter shared instructions of up to 2,000 characters.'));
     }
     $description = mb_substr(Sanitize::stripHtmlTags($intro), 0, 254);
-    $text = $intro === '' ? [] : [nl2br(encodeQuickQuestionText($intro), false)];
+    $text = $intro === '' ? [] : [stemStudioWorksheetTableText($intro,($fields['worksheetTable']??false)===true)];
     $types = [];
     $control = [];
     $customPoints = ($fields['custompartpoints'] ?? '') === '1';
@@ -94,7 +95,7 @@ function buildQuickQuestionPart(array $fields, ?int $partNumber = null): array {
     }
     $description = mb_substr(Sanitize::stripHtmlTags($prompt), 0, 254);
     $partIndex = $partNumber === null ? '' : '[' . $partNumber . ']';
-    $text = nl2br(encodeQuickQuestionText($prompt), false) . "\n\n" . '$answerbox' . $partIndex;
+    $text = stemStudioWorksheetTableText($prompt,($fields['worksheetTable']??false)===true) . "\n\n" . '$answerbox' . $partIndex;
     if ($type === 'essay') {
         $options = [];
     } else if ($type === 'number') {
@@ -105,6 +106,13 @@ function buildQuickQuestionPart(array $fields, ?int $partNumber = null): array {
         $options = ['answer' => json_encode($answer)];
     } else if ($type === 'numfunc') {
         $options = buildQuickExpressionOptions($get('expression'), $get('variables'), $get('domainmin'), $get('domainmax'));
+        // The grader accepts only the listed variable. When the prompt never
+        // names it, say so beside the box, or a correct n - 8 scores zero.
+        $variables = array_filter(array_map('trim', explode(',', $get('variables'))));
+        $unnamed = array_filter($variables, static fn($v) => !preg_match('/(?<![A-Za-z\\\\])' . preg_quote($v, '/') . '(?![A-Za-z])/u', $prompt));
+        if ($unnamed) {
+            $text .= ' ' . encodeQuickQuestionText(sprintf(_('Write your answer using %s.'), implode(', ', $unnamed)));
+        }
     } else if ($type === 'chemeqn') {
         $options = buildQuickChemicalEquationOptions($get('equation'));
     } else if ($type === 'string') {
@@ -132,7 +140,7 @@ function buildQuickQuestionPart(array $fields, ?int $partNumber = null): array {
             'strflags' => '"special_or' . ($get('casesensitive') === '1' ? ',ignore_case=0' : '') . '"',
             'showanswer' => quoteQuickQuestionString(implode(', ', $displayed)),
         ];
-        $text = preg_replace($blankMarker, '[AB' . ($partNumber ?? '') . ']', nl2br(encodeQuickQuestionText($prompt), false));
+        $text = preg_replace($blankMarker, '[AB' . ($partNumber ?? '') . ']', stemStudioWorksheetTableText($prompt,($fields['worksheetTable']??false)===true));
     } else if ($type === 'choices' || $type === 'multans') {
         $correctFields = $type === 'multans' ? ['correct', 'correct2', 'correct3'] : ['correct'];
         $nonempty = static function ($choice) { return $choice !== ''; };
