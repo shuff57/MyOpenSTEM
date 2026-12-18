@@ -190,7 +190,9 @@ function stemStudioStandalone(PDO $db, array $question, int $seed, bool $fromDra
     if ($fromDraft) {
         $question = ['qtype' => $question['type'], 'qtext' => $question['text'], 'control' => $question['control'],
             'qcontrol' => '', 'answer' => '', 'solution' => '', 'solnopts' => 0, 'hasimg' => 0,
-            'a11yalttype' => 0, 'a11yalt' => 0, 'solutionopts' => 0, 'description' => $question['description']];
+            'a11yalttype' => 0, 'a11yalt' => 0, 'solutionopts' => 0, 'description' => $question['description'],
+            // The renderer reads this for every question; unset, site administrators see a warning on each draft.
+            'lastmoddate' => 0];
     }
     $a2->setQuestionData($id, $question);
     $a2->setState(['seeds' => [$seed], 'qsid' => [$id]]);
