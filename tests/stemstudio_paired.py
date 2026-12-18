@@ -83,7 +83,7 @@ if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('runtime',type=Path)
     parser.add_argument('directory',type=Path)
-    parser.add_argument('--budget',type=int,required=True,choices=range(3,21))
+    parser.add_argument('--budget',type=int,required=True,choices=range(3,26))
     parser.add_argument('--pages',type=int,required=True,choices=range(1,65))
     parser.add_argument('--count-inputs',action='store_true')
     parser.add_argument('--prior',type=Path,action='append',default=[])

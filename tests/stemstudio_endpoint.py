@@ -274,7 +274,7 @@ def benchmark(runtime, output, *pdfs, openai_key=None, all_terra=False, cheaper_
         server.count_inputs = os.environ.get('STUDIO_COUNT_INPUTS')=='1'
         server.hybrid = os.environ.get('STUDIO_HYBRID') == '1'
         server.limit = int(os.environ.get('STUDIO_CAP_USD', '1')) * LIMIT
-        if not LIMIT <= server.limit <= (20 if openai_key else 16 if fallback else 5) * LIMIT:
+        if not LIMIT <= server.limit <= (25 if openai_key else 16 if fallback else 5) * LIMIT:
             raise ValueError('Budget outside supported range')
         server.vision = os.environ.get('STUDIO_VISION', VISION)
         if server.vision not in (VISION, OMNI, TERRA):
