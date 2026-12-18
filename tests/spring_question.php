@@ -92,6 +92,26 @@ ok(count($ks) === 5 && count(array_diff(array_keys($ks), array(10, 20, 25, 40, 5
 ok(count($seen) >= 20, 'seeds vary the problem: ' . count($seen) . ' distinct of ' . count($seeds));
 ok(min($hiddens) >= 50 && max($hiddens) <= 800, 'hidden totals stay inside 50 to 800 g: ' . min($hiddens) . ' to ' . max($hiddens));
 
+//The 1000 g cap, through the real scorer. The random sample problem can never test it (its hidden total is at
+//most 800 g), and an input above the cap that merely misses the target proves nothing. So build a question
+//whose target is the stretch of 1100 g (past the cap): 1100 g WOULD hit it without the cap, and must score 0;
+//1000 g and 1100 g are both checked against the same fixed question, and a total inside the cap still scores.
+function springFixedRow($row, $k, $target, $tol) {
+	$row['control'] = 'loadlibrary("spring")' . "\n" . '$k = ' . $k . "\n" . '$g = 9.8' . "\n" . '$target = ' . $target . "\n" . '$tol = ' . $tol . "\n"
+		. '$stua = $stuanswers[$thisq]' . "\n"
+		. '$sim = springsetup($stua,$thisq,null,array("k"=>$k,"g"=>$g,"target"=>$target,"tol"=>$tol))' . "\n"
+		. '$answer = springscore($stua,$k,$target,$tol,$g)';
+	return $row;
+}
+$past = round(springstretch(1100, 10, 9.8), 1);   //107.8 cm: only a total of about 1100 g reaches it
+$fcap = springFixedRow($row, 10, $past, 0.2);
+ok(abs(springstretch(1100, 10, 9.8) - $past) <= 0.2, 'precondition: 1100 g at k=10 would hit a target of ' . $past . ' cm if there were no cap');
+ok(engineScore($fcap, 5, '1100') == 0, 'a total above the 1000 g cap scores 0 through the real scorer even though it would hit the target');
+//a total inside the cap, with the target set to its stretch, still scores (so the cap is the only reason above)
+$inside = round(springstretch(1000, 10, 9.8), 1);   //98.0 cm
+$fin = springFixedRow($row, 10, $inside, 0.2);
+ok(engineScore($fin, 5, '1000') == 1, 'the cap itself (1000 g) still scores when it is the answer');
+
 ok(strpos($engineNoise, 'Caught error') === false && strpos($engineNoise, 'Warning') === false && strpos($engineNoise, 'Notice') === false && strpos($engineNoise, 'Deprecated') === false,
 	'the engine reported no errors, warnings or notices' . ($engineNoise ? ': ' . substr($engineNoise, 0, 300) : ''));
 echo $fail ? "\n$fail FAILED\n" : "\nAll passed\n";
