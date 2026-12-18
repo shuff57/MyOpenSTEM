@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+    <title>punnett help</title>
+    <link rel="stylesheet" href="help.css?v=112325" type="text/css" />
+</head><body>
+<a name="top" id="top"></a>
+<p id="libhelpback"><a href="libhelp.php">&laquo; Back to Macro Library list</a> <a id="floating-top-btn" href="#top">&uarr; Top</a></p>
+<h1>Macro Library punnett</h1>
+<p>Punnett - an interactive, graded Punnett square (monohybrid cross) simulation.</p>
+<p>The student chooses the genotype of two parents for one gene with a dominant and a recessive allele
+(homozygous dominant, heterozygous or homozygous recessive). A live Punnett square shows the gametes, the four
+offspring genotypes, the genotype tally and the phenotype percentages. The goal is to choose parents so that a
+named phenotype shows up in a target percentage of the offspring. The cross left in the answer box, written as
+<code>Tt x tt</code>, is the one that is graded.</p>
+<p>Use it with the <strong>String</strong> question type. The browser only draws. The score is decided on the
+server by counting the offspring squares that show the phenotype (exact integers out of 4) and comparing with the
+target. Every cross that gives the target scores, in either parent order, and the hidden cross is never sent to the
+browser.</p>
+<p><strong>Reachability.</strong> For one gene the dominant phenotype can only show up in 0, 50, 75 or 100 percent of
+the offspring, and the recessive phenotype in 0, 25, 50 or 100 percent. 25 percent dominant is impossible. Draw the
+target from a hidden random cross, as in the example, never from an arbitrary percentage.</p>
+<ul>
+    <li><a href="#punnettsetup">punnettsetup</a></li>
+    <li><a href="#punnettscore">punnettscore</a></li>
+    <li><a href="#punnettpercent">punnettpercent</a></li>
+    <li><a href="#punnettquarters">punnettquarters</a></li>
+    <li><a href="#punnettparse">punnettparse</a></li>
+    <li><a href="#punnettgeno">punnettgeno</a></li>
+    <li><a href="#punnettcrosses">punnettcrosses</a></li>
+    <li><a href="#punnettreachable">punnettreachable</a></li>
+    <li><a href="#punnetttrait">punnetttrait</a></li>
+</ul>
+
+<h2>Example</h2>
+<p>Question type String. Common Control:</p>
+<pre>loadlibrary("punnett")
+$tr = punnetttrait(rand(0,5))
+$trait = $tr[0]
+$dom = $tr[1]
+$rec = $tr[2]
+$L = $tr[3]
+$l = strtolower($L)
+$p1 = rand(0,2)
+$p2 = rand(0,2)
+$asks = array("dominant","recessive")
+$ask = $asks[rand(0,1)]
+$names = array("dominant"=&gt;$dom,"recessive"=&gt;$rec)
+$askname = $names[$ask]
+$target = punnettpercent($p1,$p2,$ask)
+$stua = $stuanswers[$thisq]
+$sim = punnettsetup($stua,$thisq,null,array("letter"=&gt;$L,"dom"=&gt;$dom,"rec"=&gt;$rec,"trait"=&gt;$trait,"ask"=&gt;$ask,"target"=&gt;$target))
+$answer = punnettscore($stua,$L,$ask,$target)
+$showanswer = "Any of: ".joinarray(punnettcrosses($L,$ask,$target)," or ")</pre>
+<p>Question Text:</p>
+<pre>&lt;p&gt;For the gene that controls $trait, the allele $L ($dom) is dominant over the allele $l ($rec). Choose the genotype of each parent so that exactly $target percent of their offspring show $askname.&lt;/p&gt;
+$sim
+&lt;p&gt;Write the cross as two genotypes with an x between them, parent 1 first. Cross: $answerbox&lt;/p&gt;</pre>
+<p>$p1 and $p2 only pick a target that is always reachable. Do not put an example cross in the question text: whichever one you choose is the answer for some target.</p>
+
+<h3 id="punnettsetup"><a name="punnettsetup">punnettsetup</a></h3>
+<p><strong>punnettsetup(stuans, qn, [part, options])</strong></p>
+<p>Returns the simulation HTML. Put it in the question text next to $answerbox.</p>
+<ul>
+    <li><strong>stuans</strong>: <code>$stuanswers[$thisq]</code>, or <code>$stuanswers[$thisq][$part]</code> in a multipart question. The sim reopens at the student's saved cross.</li>
+    <li><strong>qn</strong>: <code>$thisq</code></li>
+    <li><strong>part</strong>: the part number in a multipart question, or null.</li>
+    <li><strong>options</strong>: an array with
+        <ul>
+            <li><strong>letter</strong>: the dominant allele letter, A to Z except X (X is the cross sign)</li>
+            <li><strong>dom</strong>, <strong>rec</strong>: names of the dominant and recessive phenotypes</li>
+            <li><strong>trait</strong>: what the gene controls</li>
+            <li><strong>ask</strong>: "dominant" or "recessive", the phenotype whose percentage is the goal</li>
+            <li><strong>target</strong>: the goal, percent of offspring. Must match the target given to punnettscore.</li>
+            <li><strong>title</strong>: description for screen reader users (a default is generated)</li>
+        </ul>
+    </li>
+</ul>
+
+<h3 id="punnettscore"><a name="punnettscore">punnettscore</a></h3>
+<p><strong>punnettscore(stuans, letter, phenotype, target, [part])</strong></p>
+<p>Use as the <code>$answer</code> of a String question. Returns the student's own answer when the cross in it gives
+target percent of the phenotype, otherwise a value that can never equal the student's answer. The cross is two
+genotypes with an x or X between them, spaces optional, letters case sensitive: <code>Tt x tt</code>, <code>ttXTt</code>.
+Anything that is not two legal genotypes for that letter scores 0.</p>
+<p>In a multipart question pass <code>$stuanswers[$thisq][$part]</code> and leave part off, or pass the whole
+<code>$stuanswers[$thisq]</code> array together with the part number. An array without a part is never graded
+by guessing.</p>
+
+<h3 id="punnettpercent"><a name="punnettpercent">punnettpercent</a></h3>
+<p><strong>punnettpercent(i, j, phenotype)</strong></p>
+<p>The percent of offspring showing the phenotype ("dominant" or "recessive") for parents with i and j recessive alleles
+(0 = TT, 1 = Tt, 2 = tt). An integer: 0, 25, 50, 75 or 100. Use it with random i and j to draw a target that can be reached.</p>
+
+<h3 id="punnettquarters"><a name="punnettquarters">punnettquarters</a></h3>
+<p><strong>punnettquarters(i, j, phenotype)</strong></p>
+<p>How many of the four squares show the phenotype, 0 to 4. Null for bad input.</p>
+
+<h3 id="punnettparse"><a name="punnettparse">punnettparse</a></h3>
+<p><strong>punnettparse(text, letter)</strong></p>
+<p>Reads a cross such as "Tt x tt" and returns array(i, j), the number of recessive alleles in each parent, or null if it is not a cross of two legal genotypes for that letter.</p>
+
+<h3 id="punnettgeno"><a name="punnettgeno">punnettgeno</a></h3>
+<p><strong>punnettgeno(i, letter)</strong></p>
+<p>The genotype with i recessive alleles: "TT", "Tt" or "tt".</p>
+
+<h3 id="punnettcrosses"><a name="punnettcrosses">punnettcrosses</a></h3>
+<p><strong>punnettcrosses(letter, phenotype, target)</strong></p>
+<p>An array of every cross that gives the target percentage, each written once, for example array("TT x TT", "TT x Tt", "TT x tt"). Empty if the target is not reachable. Useful for $showanswer.</p>
+
+<h3 id="punnettreachable"><a name="punnettreachable">punnettreachable</a></h3>
+<p><strong>punnettreachable(phenotype)</strong></p>
+<p>The percentages one gene can give: array(0, 50, 75, 100) for "dominant", array(0, 25, 50, 100) for "recessive".</p>
+
+<h3 id="punnetttrait"><a name="punnetttrait">punnetttrait</a></h3>
+<p><strong>punnetttrait(k)</strong></p>
+<p>One of six sample traits as array(trait, dominant phenotype, recessive phenotype, letter), for example array("plant height", "tall", "short", "T"). k wraps around.</p>
+</body></html>
