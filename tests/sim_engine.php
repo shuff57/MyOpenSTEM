@@ -97,6 +97,16 @@ function engineScripts($disp) {
 	return $out;
 }
 
+//The sim's config object, when the script follows the projectile pattern: initstack.push(function(){(function(c){...})({json});});
+//The JSON must be flat (no nested objects), as projectile's is. Returns null if the pattern is not found, in which
+//case write a regex for your own script.
+function engineJsonConfig($disp) {
+	foreach (engineScripts($disp) as $code) {
+		if (preg_match('/\}\)\((\{[^}]*\})\);\}\);$/', $code, $m)) { return json_decode($m[1], true); }
+	}
+	return null;
+}
+
 //What the browser is sent as markup, after the AsciiMath filter, which is where backticks get eaten.
 function engineFiltered($disp) {
 	return quiet(function () use ($disp) { return filter($disp['html']); });

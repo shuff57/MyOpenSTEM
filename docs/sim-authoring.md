@@ -41,6 +41,12 @@ The live test is the one that matters most. It must cover: the sim renders in th
 
 **Mutation check (required):** run the live test against a copy of the library whose grading is broken (`PROJV_LIB=/tmp/<copy>.php SIM=<name> sh tests/sim_live.sh`) and confirm it fails on the grading checks. Do the same with a copy that stops firing the answer-box events and confirm the autosave checks fail. Report both results. A test that cannot fail proves nothing.
 
+## Housekeeping
+
+- **Trust the physics over the brief.** If a number in your brief disagrees with a hand calculation, do the calculation, follow it, say so in your report, and assert the correct values in the tests. (A brief once gave wrong pH values; the delegate caught it.)
+- Importing `sim_live_lib` or running Python tests leaves an untracked `tests/__pycache__/`. Delete it before you commit.
+- `engineJsonConfig($disp)` in `tests/sim_engine.php` extracts a flat JSON config from a script that follows the projectile pattern. If yours does not, write your own extraction in your engine test.
+
 ## What not to do
 
 - Do not edit `tests/sim_*`, `tests/projectile*`, `assessment/libs/projectile.*` or `docs/projectile-sim.md`. If the shared kit has a bug, report it and work around it.
