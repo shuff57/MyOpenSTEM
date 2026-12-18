@@ -92,9 +92,13 @@ class Student:
         self.page.fill("input[name=username]", "projstu")
         self.page.fill("input[name=password]", PW)
         self.page.locator("form").first.evaluate("f => f.submit()")
-        self.page.wait_for_load_state("networkidle")
-        if self.page.locator("input[name=password]").count():
+        # Wait until the sign-in form is gone, not just for the network to go quiet: under load "networkidle" can return
+        # before the login redirect lands, and a goto that follows then collides with it.
+        try:
+            self.page.wait_for_selector("input[name=password]", state="detached", timeout=30000)
+        except Exception:
             raise RuntimeError("login failed: still on the sign-in form")
+        self.page.wait_for_load_state("networkidle")
 
     def _enter(self, ready):
         # the landing page is drawn by the Vue app after load, so wait for the button rather than looking for it
