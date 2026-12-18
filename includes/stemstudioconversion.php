@@ -1010,7 +1010,8 @@ function stemStudioCompleteKeys(array &$draft, bool $singletons=false, ?callable
             stemStudioUpdateVerification($item);
             continue;
         }
-        if ($item['type']==='essay' && !stemStudioRequestsWork($item['prompt']) && !isset($item['diagram']) && ($rule=stemStudioIndependentNumber($plain)) && round($rule[0],8)==$rule[0]) {
+        if ($item['type']==='essay' && !stemStudioRequestsWork($item['prompt']) && !isset($item['diagram']) && !stemStudioNumberNeedsNotation($item['prompt']) &&
+            ($rule=stemStudioIndependentNumber($plain)) && round($rule[0],8)==$rule[0]) {
             $value=$rule[0];
             $item['type'] = 'number';
             $item['number'] = (string)$value;
@@ -1086,7 +1087,7 @@ PROMPT, ['questions'=>$batch], StemStudioWorksheetModels::writer(), $schema, ste
                 }
                 if ($item['type']==='multipart' || stemStudioRequiresLetter($item['prompt']) || stemStudioRequestsWork($item['prompt'])) {
                     $item['referenceKey']=$answer;
-                } elseif (($key['type']??'') === 'number' && is_numeric($answer) && is_finite((float)$answer)) {
+                } elseif (($key['type']??'') === 'number' && is_numeric($answer) && is_finite((float)$answer) && !stemStudioNumberNeedsNotation($item['prompt'])) {
                     $item['type']='number';
                     $item['number']=$answer;
                 } elseif (($key['type']??'')==='numfunc' && stemStudioPolynomial($answer)) {

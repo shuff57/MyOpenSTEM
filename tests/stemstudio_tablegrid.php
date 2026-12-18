@@ -137,6 +137,13 @@ gridAssert(gridScore($mq, [3 => '0.037'])[3] === 1.0 && gridScore($mq, [3 => '.0
 gridAssert(stemStudioTableCellKind(['answer' => 'Protects and supports the cell'])['kind'] === 'prose' &&
     stemStudioTableCellKind(['answer' => 'iron(III) phosphide'])['kind'] === 'text' &&
     stemStudioTableCellKind(['answer' => 'Mg2+'])['kind'] === 'formula', 'cell kinds');
+// Detailed reference values also accept periodic-table rounding (confirm-17).
+$mass = stemStudioCompileQuestion(['type' => 'table', 'points' => 2, 'table' => ['rows' => [['Element', 'Avg atomic mass'],
+    ['beryllium', ['answer' => '9.0122']], ['gold', ['answer' => '196.96657']]]]], true);
+foreach (['9.0122', '9.01', '9.012'] as $v) gridAssert(gridScore($mass, [0 => $v])[0] === 1.0, "accepts beryllium $v");
+foreach (['9.0', '9', '9.1'] as $v) gridAssert(gridScore($mass, [0 => $v])[0] === 0.0, "rejects beryllium $v");
+foreach (['196.97', '197.0', '196.966'] as $v) gridAssert(gridScore($mass, [1 => $v])[1] === 1.0, "accepts gold $v");
+gridAssert(gridScore($mass, [1 => '195.1'])[1] === 0.0, 'rejects a wrong mass');
 // Numeric cells accept the number with surrounding spaces.
 $nums = ['type' => 'table', 'points' => 1, 'table' => ['rows' => [['Ion', 'Protons'], ['S²⁻', ['answer' => '16']]]]];
 $nq = stemStudioCompileQuestion($nums, true);
