@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+    <title>freefall help</title>
+    <link rel="stylesheet" href="help.css?v=112325" type="text/css" />
+</head><body>
+<a name="top" id="top"></a>
+<p id="libhelpback"><a href="libhelp.php">&laquo; Back to Macro Library list</a> <a id="floating-top-btn" href="#top">&uarr; Top</a></p>
+<h1>Macro Library freefall</h1>
+<p>Freefall - an interactive, graded free-fall drop simulation.</p>
+<p>An object is dropped from rest on a planet with a known gravitational acceleration g. The student sets the release
+height with a slider (or by typing it), presses Drop, watches the object fall with a running clock, and tries to make the
+fall last a target time. They can test as many heights as they like; the height left in the answer box is the one that is graded.</p>
+<p>Use it with the <strong>String</strong> question type. The browser only draws and animates. The score is
+decided on the server, by falling the object from the submitted height (t = sqrt(2h/g)) and checking the time against the
+target. Any height that gives a time within the tolerance scores, and the correct height is never sent to the browser.</p>
+<ul>
+    <li><a href="#freefallsetup">freefallsetup</a></li>
+    <li><a href="#freefallscore">freefallscore</a></li>
+    <li><a href="#freefalltime">freefalltime</a></li>
+    <li><a href="#freefallheight">freefallheight</a></li>
+    <li><a href="#freefallwindow">freefallwindow</a></li>
+    <li><a href="#freefallmaxheight">freefallmaxheight</a></li>
+    <li><a href="#freefallstep">freefallstep</a></li>
+</ul>
+
+<h2>Example</h2>
+<p>Question type String. Common Control:</p>
+<pre>loadlibrary("freefall")
+$names = array("Earth","the Moon","Mars","Jupiter")
+$gs = array(9.8,1.6,3.7,24.8)
+$pl = rand(0,3)
+$g = $gs[$pl]
+$name = $names[$pl]
+$h0 = rand(round(1.2*$g,0),round(8*$g,0))
+$T = round(freefalltime($h0,$g),1)
+$tol = 0.1
+$stua = $stuanswers[$thisq]
+$sim = freefallsetup($stua,$thisq,null,array("planet"=&gt;$name,"g"=&gt;$g,"target"=&gt;$T,"tol"=&gt;$tol))
+$answer = freefallscore($stua,$g,$T,$tol)
+$w = freefallwindow($T,$tol,$g)
+$showanswer = "Release height about ".round(freefallheight($T,$g),1)." m (any height from ".round($w[0],1)." to ".round($w[1],1)." m)"</pre>
+<p>Question Text:</p>
+<pre>&lt;p&gt;An object is dropped from rest on $name, where the gravitational acceleration is $g m/s&lt;sup&gt;2&lt;/sup&gt;.
+Set the release height so that it reaches the ground after $T s, give or take $tol s. Ignore air resistance.&lt;/p&gt;
+$sim
+&lt;p&gt;Release height (meters): $answerbox&lt;/p&gt;</pre>
+<p>$h0 only picks a target that is always reachable: $T is its fall time rounded to 0.1 s, which is within the 0.1 s tolerance of the
+true time, so $h0 itself always scores.</p>
+<p>The slider step and range come from g, T and tol so that at least two slider positions always score. A low g and a short fall
+make the scoring window narrowest (it is 2 g T tol meters wide), which is why the step is not a fixed number.</p>
+
+<h3 id="freefallsetup"><a name="freefallsetup">freefallsetup</a></h3>
+<p><strong>freefallsetup(stuans, qn, [part, options])</strong></p>
+<p>Returns the simulation HTML. Put it in the question text next to $answerbox.</p>
+<ul>
+    <li><strong>stuans</strong>: <code>$stuanswers[$thisq]</code>, or <code>$stuanswers[$thisq][$part]</code> in a multipart question. The sim reopens at the student's saved height.</li>
+    <li><strong>qn</strong>: <code>$thisq</code></li>
+    <li><strong>part</strong>: the part number in a multipart question, or null.</li>
+    <li><strong>options</strong>: an array with
+        <ul>
+            <li><strong>planet</strong>: the name shown in the result line</li>
+            <li><strong>g</strong>: gravitational acceleration, m/s<sup>2</sup> (default 9.8)</li>
+            <li><strong>target</strong>: the target fall time, seconds. Must match the T given to freefallscore.</li>
+            <li><strong>tol</strong>: the tolerance, seconds. Must match the tol given to freefallscore.</li>
+            <li><strong>title</strong>: description for screen reader users (a default is generated)</li>
+        </ul>
+    </li>
+</ul>
+
+<h3 id="freefallscore"><a name="freefallscore">freefallscore</a></h3>
+<p><strong>freefallscore(stuans, g, T, tol, [part])</strong></p>
+<p>Use as the <code>$answer</code> of a String question. Returns the student's own answer when the fall time from that height
+is within tol seconds of T, otherwise a value that can never equal the student's answer. The height must be a plain number
+above 0 and not above freefallmaxheight; blank, text such as "19.6 m", zero, negative and too large heights score nothing.</p>
+<p>In a multipart question pass <code>$stuanswers[$thisq][$part]</code> and leave part off, or pass the whole
+<code>$stuanswers[$thisq]</code> array together with the part number. An array without a part is never graded
+by guessing.</p>
+
+<h3 id="freefalltime"><a name="freefalltime">freefalltime</a></h3>
+<p><strong>freefalltime(h, [g])</strong></p>
+<p>The time in seconds for an object dropped from rest at height h (meters) to reach the ground: sqrt(2h/g). No air resistance.
+Zero for a zero or negative height.</p>
+
+<h3 id="freefallheight"><a name="freefallheight">freefallheight</a></h3>
+<p><strong>freefallheight(t, [g])</strong></p>
+<p>The height from which a drop takes t seconds: g t<sup>2</sup>/2.</p>
+
+<h3 id="freefallwindow"><a name="freefallwindow">freefallwindow</a></h3>
+<p><strong>freefallwindow(T, tol, [g])</strong></p>
+<p>Returns array(lowest, highest): the release heights whose fall time is within tol of T. Useful for $showanswer.</p>
+
+<h3 id="freefallmaxheight"><a name="freefallmaxheight">freefallmaxheight</a></h3>
+<p><strong>freefallmaxheight(g, T, tol)</strong></p>
+<p>The top of the slider range, in whole meters: room for a 5 s fall, or for the target if it is longer. The scale is drawn for this
+height, and the server accepts nothing above it.</p>
+
+<h3 id="freefallstep"><a name="freefallstep">freefallstep</a></h3>
+<p><strong>freefallstep(g, T, tol)</strong></p>
+<p>The slider step in meters: the largest of 1, 0.5, 0.2, 0.1, 0.05, 0.02 or 0.01 that is at most a third of the scoring window.</p>
+</body></html>
