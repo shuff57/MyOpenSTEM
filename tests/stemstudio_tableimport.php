@@ -153,4 +153,29 @@ $q['referenceKey']='AA, XX'; $d=['questions'=>[$q]];
 stemStudioRestoreChoices($d,['pages'=>[['questions'=>[['kind'=>['Mc'=>['answers'=>array_map(fn($v)=>['text'=>$v],$opts)]]]]]]]);
 tableImport($d['questions'][0]['type']==='essay', 'unknown option keeps the question held');
 tableImport(stemStudioHeaderChoices('Balanced or unbalanced')===['Balanced','unbalanced'] && stemStudioHeaderChoices('Formula')===null, 'header choices');
+// Word cells gain only the equivalent wordings both models confirm.
+$organelles=['type'=>'table','worksheetImport'=>true,'prompt'=>'Name the organelle for each function.','points'=>3,'title'=>'Page 2 · A',
+    'table'=>['rows'=>[['Function','Organelle'],['packages proteins',['answer'=>'Golgi apparatus']],['makes ATP',['answer'=>'mitochondria']],['formula of water',['answer'=>'H2O']]]]];
+stemStudioRecordCheck($organelles,'blind');
+tableImport(stemStudioVerification($organelles)!==null,'word table verifies');
+$calls=[];
+$fake=function($instruction,$content,$task,$schema) use (&$calls) {
+    $calls[]=[$task,$content];
+    if (isset($content['cells'])) return ['results'=>array_map(fn($c)=>['index'=>$c['index'],'variants'=>match($c['answer']) {
+        'Golgi apparatus'=>['dictyosome','Golgi body','organelle','mitochondria','ER or Golgi'],
+        'mitochondria'=>['mitochondrion','powerhouse'],
+        default=>['should not be asked']}],$content['cells'])];
+    return ['results'=>array_map(fn($p)=>['index'=>$p['index'],'verdict'=>in_array($p['candidate'],['organelle','powerhouse'],true)?'different':'same'],$content['pairs'])];
+};
+$d=['questions'=>[$organelles]]; stemStudioExpandTableAccepts($d,$fake); $w=$d['questions'][0];
+tableImport(count($calls)===2 && count($calls[0][1]['cells'])===2 && !isset($calls[1][1]['pairs'][0]['cell']),'one proposal and one confirmation call, word cells only');
+tableImport(!in_array('ER or Golgi',array_column($calls[1][1]['pairs'],'candidate'),true),'alternatives are never proposed for confirmation');
+tableImport($w['table']['rows'][1][1]['accept']===['dictyosome'],'confirmed new wording added; built-in, rejected and other-cell keys dropped');
+tableImport($w['table']['rows'][2][1]['accept']===[],'mitochondrion is already a built-in variant; powerhouse rejected');
+tableImport(!isset($w['table']['rows'][3][1]['accept']) && ($w['answerCheck']??'')==='blind' && stemStudioVerification($w)!==null,'formula untouched and seal renewed');
+$calls=[]; $held=$organelles; unset($held['answerCheck'],$held['answerSeal']);
+$d=['questions'=>[$held]]; stemStudioExpandTableAccepts($d,$fake);
+tableImport(!$calls && $d['questions'][0]===$held,'unverified tables are not expanded');
+$d=['questions'=>[$organelles]]; stemStudioExpandTableAccepts($d,function() { throw new RuntimeException('down'); });
+tableImport($d['questions'][0]===$organelles && stemStudioVerification($d['questions'][0])!==null,'a failed model call keeps the verified table unchanged');
 echo "Response table import, verification transfer and fallback passed\n";
