@@ -63,6 +63,7 @@ class ScoreEngine
     const ADDITIONAL_VARS_FOR_SCORING = array(
         'feedback',
         'qnpointval',
+        'stemmeaning',
     );
 
     private $dbh;
@@ -726,6 +727,7 @@ class ScoreEngine
 
         $scores = array();
         $raw = array();
+        $liveParts = array();
         $accpts = 0;
         $answeightTot = array_sum($answeights);
         foreach ($anstypes as $partnum => $anstype) {
@@ -745,6 +747,7 @@ class ScoreEngine
                 $scoreQuestionParams->setGivenAnswer($_POST["qn$inputReferenceNumber"] ?? '');
             }
 
+            $liveParts[$partnum] = !$scoreQuestionParams->getIsRescore();
             $raw[$partnum] = 0;
             try {
               $scorePart = ScorePartFactory::getScorePart($scoreQuestionParams);
@@ -796,6 +799,22 @@ class ScoreEngine
                 $partLastAnswerAsGiven[$partnum] = '';
                 $partLastAnswerAsNumber[$partnum] = '';
                 $partCorrectAnswerWrongFormat[$partnum] = false;
+            }
+        }
+
+        // Word cells in imported tables: a non-matching answer that means the
+        // same as the verified key earns the cell (see worksheetmeaning.php).
+        if (isset($stemmeaning) && is_array($stemmeaning) && $scoremethodwhole === '' && isset($answer) && is_array($answer)) {
+            try {
+                require_once __DIR__ . '/../../includes/worksheetmeaning.php';
+                $meaning = stemCellMeaningRescore($this->dbh, (int)$scoreQuestionParams->getDbQuestionSetId(), $stemmeaning,
+                    $anstypes, $answer, $partLastAnswerAsGiven, $raw, $liveParts);
+                foreach ($meaning as $partnum) {
+                    $raw[$partnum] = 1;
+                    $scores[$partnum] = round($answeights[$partnum]/$answeightTot, 4);
+                }
+            } catch (\Throwable $t) {
+                // The exact result stands.
             }
         }
 

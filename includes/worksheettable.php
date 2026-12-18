@@ -348,6 +348,12 @@ function stemStudioTableQuestion(array $item): array {
         $control[]='$answer['.$i.'] = '.quoteQuickQuestionString(implode(' *or* ',$accepted));
         $control[]='$strflags['.$i.'] = "special_or,trim_whitespace=1,'.($formula?'remove_whitespace=1,ignore_case=0':'compress_whitespace=1,ignore_case=1').'"';
         $control[]='$showanswer['.$i.'] = '.quoteQuickQuestionString($cell['answer']);
+        // A word or name can also be judged by meaning when it does not match.
+        if (!$formula) {
+            $given=array_values(array_filter($rows[$cell['row']],fn($v)=>is_string($v) && trim($v)!==''));
+            $context=trim($rows[0][$cell['col']].($given?' — row: '.implode(' | ',$given):''));
+            $control[]='$stemmeaning['.$i.'] = '.quoteQuickQuestionString(mb_substr($context!==''?$context:'Table cell',0,300));
+        }
     }
     $control[]='$answeights = '.json_encode(array_fill(0,count($cells),1));
     $html='<div style="overflow-x:auto"><table class="gridded"><thead>';

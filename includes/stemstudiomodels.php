@@ -69,6 +69,8 @@ function stemStudioCanGradeWithAi(): bool {
 
 function stemStudioAiRequest(string $provider, string $path, ?array $payload, int $timeout): array {
     global $CFG;
+    // Scoring-time calls cap the wait so a student's submission stays responsive.
+    if (isset($GLOBALS['stemStudioModelTimeoutCap'])) $timeout = min($timeout, (int)$GLOBALS['stemStudioModelTimeoutCap']);
     $headers = ['Content-Type: application/json'];
     if ($provider==='cheaper' && StemStudioWorksheetModels::$active && $path==='/chat/completions') {
         $url=StemStudioWorksheetModels::base().$path;

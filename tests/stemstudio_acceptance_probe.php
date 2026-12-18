@@ -4,6 +4,8 @@
 // For every verified, auto-graded answer in imported drafts, score realistic
 // correct spellings built independently from the key. A rejected spelling
 // would mark a correct student wrong, so it counts as an incorrect approval.
+// Each table cell must also reject every other cell's distinct key, so an
+// over-broad accepted wording cannot give credit for a different answer.
 if (PHP_SAPI !== 'cli') exit;
 chdir(dirname(__DIR__));
 $_SERVER['HTTP_HOST'] = 'localhost';
@@ -82,7 +84,7 @@ function probeScore(array $compiled, int $part, bool $multipart, string $value):
     return (float)($raw[$part] ?? $raw[0] ?? 0);
 }
 
-$checked = $rejections = 0;
+$checked = $rejections = $crossChecked = $crossAccepted = 0;
 foreach (array_slice($argv, 1) as $path) {
     $draft = json_decode(file_get_contents($path), true, 128, JSON_THROW_ON_ERROR);
     foreach ($draft['questions'] as $n => $item) {
@@ -115,6 +117,21 @@ foreach (array_slice($argv, 1) as $path) {
                 if (($part['type'] ?? '') === 'numfunc') $targets[] = [$i, true, 'expression', (string)$part['expression']];
             }
         }
+        if ($item['type'] === 'table') {
+            $cells = stemStudioTableAnswerCells($item);
+            foreach ($cells as $i => $cell) {
+                if (in_array(stemStudioTableCellKind($cell)['kind'], ['choice', 'prose', 'number'], true)) continue;
+                $own = array_map('mb_strtolower', array_merge([$cell['answer']], $cell['accept']));
+                foreach ($cells as $j => $other) {
+                    if ($j === $i || in_array(mb_strtolower($other['answer']), $own, true) || $other['options']) continue;
+                    $crossChecked++;
+                    if (probeScore($compiled, $i, true, $other['answer']) !== 0.0) {
+                        $crossAccepted++;
+                        echo basename(dirname($path, 2)) . ' #' . ($n + 1) . " part $i key '{$cell['answer']}' accepts other cell key '{$other['answer']}'\n";
+                    }
+                }
+            }
+        }
         foreach ($targets as [$part, $multi, $kind, $key]) {
             foreach (probeVariants($kind, $key) as $variant) {
                 $checked++;
@@ -127,4 +144,5 @@ foreach (array_slice($argv, 1) as $path) {
     }
 }
 echo "$checked correct spellings scored, $rejections rejected\n";
-exit($rejections ? 1 : 0);
+echo "$crossChecked other-cell keys scored, $crossAccepted accepted\n";
+exit($rejections || $crossAccepted ? 1 : 0);
