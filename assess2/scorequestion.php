@@ -224,7 +224,9 @@ if (count($qns) > 0) {
     }
   }
 
-  // Score the questions
+  // Score the questions. A student's own submission may ask the grading
+  // model about word cells; rescoring reads only recorded verdicts.
+  $GLOBALS['stemStudioLiveScoring'] = true;
   $scoreErrors = array();
   foreach ($qns as $k=>$qn) {
     if (!isset($timeactive[$k])) {
