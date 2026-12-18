@@ -133,6 +133,9 @@ def scenario_typed_and_alternatives(browser):
     print("   V=%s R=%s target=%s tol=%s; passing masks %s" % (V, R, target, tol, passing))
     texts = sorted({text(R, k) for k in passing})
     box = s.page.locator(BOX)
+    if not check(passing, "the independent Python calculation finds a passing wiring for the page's target (if not, PHP and Python disagree about the current)"):
+        s.close()
+        return
 
     # typing a valid wiring drives the sim; an invalid one is ignored without error
     k = passing[-1]
