@@ -27,6 +27,14 @@ class DirectTest(unittest.TestCase):
         fmt['json_schema']['name']='other'
         self.assertEqual(direct.payload(dict(messages=[],response_format=fmt))['text']['format']['schema'],schema)
 
+    def test_json_object_requests_mention_json(self):
+        body = dict(model='gpt-6.1-terra', messages=[dict(role='user', content='Read the page directions.')],
+                    response_format=dict(type='json_object'))
+        out = direct.payload(body)
+        self.assertEqual(out['input'][0], dict(role='developer', content='Return one valid JSON object.'))
+        body['messages'][0]['content'] = 'Return JSON for the page directions.'
+        self.assertEqual(direct.payload(body)['input'][0]['role'], 'user')
+
     def test_tools(self):
         call=dict(name='draw',arguments='{}')
         body=direct.payload(dict(messages=[

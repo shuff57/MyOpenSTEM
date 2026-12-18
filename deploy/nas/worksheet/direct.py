@@ -1,4 +1,5 @@
 """OpenAI Responses adapter shared by Studio and the public benchmark."""
+import json
 
 URL = 'https://api.openai.com/v1/responses'
 MODEL = 'gpt-6.1-terra'
@@ -74,6 +75,10 @@ def payload(body):
             if fmt.get('name') == 'current_page_directions_v1':
                 fmt['schema'] = direction_schema(fmt['schema'])
         result['text'] = {'format':fmt}
+        # OpenAI requires the word "json" in the input for json_object output.
+        # Cheaper Inference does not, so some engine prompts omit it.
+        if fmt['type'] == 'json_object' and 'json' not in json.dumps(inputs).lower():
+            result['input'] = [dict(role='developer', content='Return one valid JSON object.'), *inputs]
     return result
 
 
