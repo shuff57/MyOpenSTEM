@@ -237,6 +237,17 @@ function stemStudioNameVariants(string $answer): array {
     return array_values(array_unique($out));
 }
 
+// A number box compares values only. Charge answers (1+, 3−) and reported
+// significant figures (3 versus 3.0) carry meaning a number box cannot check,
+// so those stay written answers graded against the reference.
+function stemStudioNumberNeedsNotation(string $prompt): bool {
+    $text=strip_tags($prompt);
+    if (preg_match('/\(\s*\d*\s*[+\-−]\s*\)|\d\s*[⁺⁻]|[⁺⁻]|\bcharges?\b/u',$text)) return true;
+    return preg_match('/\bsig(?:\.|nificant)?\s*(?:figs?\.?|figures?|digits?)\b|\bs\.\s*f\.|\bS\.F\./iu',$text) &&
+        // Counting tasks ("how many sig figs in 0.020") still have a plain number answer.
+        !preg_match('/\b(?:how many|(?:determine|indicate|find|give|state) the number of)\b.{0,20}\b(?:sig|significant|s\.f)|\bnumber of (?:sig\.?|significant) (?:figs?\.?|figures|digits) (?:in|are in|does)\b/iu',$text);
+}
+
 // A charge alone may be written 2-, -2, 2−, or for one unit just - or 1-.
 function stemStudioChargeOnlyVariants(string $answer): ?array {
     $text=strtr(trim($answer),['−'=>'-','–'=>'-','⁺'=>'+','⁻'=>'-','¹'=>'1','²'=>'2','³'=>'3','⁴'=>'4','⁵'=>'5','⁶'=>'6','⁷'=>'7']);
@@ -290,7 +301,10 @@ function stemStudioTableQuestion(array $item): array {
             // Tolerance follows the printed precision: 1.59 accepts 1.587 and 1.6.
             $types[]='number';
             $control[]='$answer['.$i.'] = '.json_encode((float)$kind['value']);
-            if ($kind['decimals']>0) $control[]='$abstolerance['.$i.'] = '.json_encode(10**-$kind['decimals']);
+            // Tolerance follows the printed precision, but a key copied from a
+            // detailed reference (9.0122) also accepts a periodic-table value
+            // within 0.1% (9.01). Whole numbers stay exact.
+            if ($kind['decimals']>0) $control[]='$abstolerance['.$i.'] = '.json_encode(max(10**-$kind['decimals'],abs((float)$kind['value'])*0.001));
             if ($kind['unit']!=='') $boxes[$cell['row']][$cell['col']].=' '.encodeQuickQuestionText($kind['unit']);
             continue;
         }

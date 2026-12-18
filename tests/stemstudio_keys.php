@@ -233,3 +233,16 @@ stemStudioCompleteKeys($draft);
 checkKeys($verbal['type']==='numfunc' && $verbal['expression']==='x-8' && !str_contains($verbal['prompt'],'Use x'));
 checkKeys($named['type']==='numfunc' && $named['prompt']==='Expand (x+1)^2.');
 echo "Expression variable instruction passed\n";
+
+// Charges and reported significant figures stay written answers (confirm-17).
+$reply=fn($batch)=>['keys'=>array_map(fn($q)=>['index'=>$q['index'],'type'=>'number','answer'=>['-1','3','1'][$q['index']]],$batch)];
+$draft=['questions'=>[['type'=>'essay','prompt'=>'Solve the equations: \((2+) + 3(1-) = [blank]\)'],
+    ['type'=>'essay','prompt'=>'Report the answer, paying particular attention to the correct number of sig. figs. 10. / 3 ='],
+    ['type'=>'essay','prompt'=>'Determine the number of significant figures in the following numbers. 0.02 [blank]']],'reviewNotes'=>''];
+stemStudioCompleteKeys($draft);
+[$charge,$sigfig,$count]=$draft['questions'];
+checkKeys($charge['type']==='essay' && $charge['referenceKey']==='-1');
+checkKeys($sigfig['type']==='essay' && $sigfig['referenceKey']==='3');
+checkKeys($count['type']==='number' && $count['number']==='1');
+checkKeys(stemStudioNumberNeedsNotation('Ion Cl⁻ charge') && !stemStudioNumberNeedsNotation('How much force is required to accelerate a 50 kg mass at 4 m/s²?'));
+echo "Charge and significant-figure answers stay written\n";
