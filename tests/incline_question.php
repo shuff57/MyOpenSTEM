@@ -118,6 +118,24 @@ for ($s = 1; $s <= 9999; $s += 37) {
 ok($minT >= 0.5, "270 seeds: the smallest target is $minT (never the 'does not move' answer); the largest is $maxT");
 ok(count($mus) == 8, 'mu takes all eight values 0.10 to 0.45: ' . implode(',', array_keys($mus)));
 
+//The 60 degree range cap, through the real scorer. The random sample problem can never test it (its hidden
+//angle is at most 50 degrees), and an angle above the cap that merely misses the target proves nothing. So
+//build a question whose target is the acceleration at 70 degrees (past the cap): 70 degrees WOULD hit it
+//without the cap and must score 0. A target at the cap itself still scores at 60 degrees.
+function inclineFixedRow($row, $mu, $target, $tol) {
+	$row['control'] = 'loadlibrary("incline")' . "\n" . '$mu = ' . $mu . "\n" . '$g = 9.8' . "\n" . '$target = ' . $target . "\n" . '$tol = ' . $tol . "\n"
+		. '$stua = $stuanswers[$thisq]' . "\n"
+		. '$sim = inclinesetup($stua,$thisq,null,array("mu"=>$mu,"g"=>$g,"target"=>$target,"tol"=>$tol))' . "\n"
+		. '$answer = inclinescore($stua,$mu,$target,$tol,$g)';
+	return $row;
+}
+$past = round(inclineaccel(70, 0.2, 9.8), 1);     //past the cap: only about 70 degrees reaches it
+$fcap = inclineFixedRow($row, 0.2, $past, 0.1);
+ok(abs(inclineaccel(70, 0.2, 9.8) - $past) <= 0.1, 'precondition: 70 degrees at mu 0.2 would hit a target of ' . $past . ' m/s^2 if there were no cap');
+ok(engineScore($fcap, 5, '70') == 0, 'an angle above the 60 degree cap scores 0 through the real scorer even though it would hit the target');
+$atcap = round(inclineaccel(60, 0.2, 9.8), 1);
+ok(engineScore(inclineFixedRow($row, 0.2, $atcap, 0.1), 5, '60') == 1, 'the cap itself (60 degrees) still scores when it is the answer');
+
 ok(strpos($engineNoise, 'Caught error') === false && strpos($engineNoise, 'Warning') === false && strpos($engineNoise, 'Notice') === false,
 	'the engine reported no errors, warnings or notices' . ($engineNoise ? ': ' . substr($engineNoise, 0, 300) : ''));
 echo $fail ? "\n$fail FAILED\n" : "\nAll passed\n";
