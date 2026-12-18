@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+    <title>projectile help</title>
+    <link rel="stylesheet" href="help.css?v=112325" type="text/css" />
+</head><body>
+<a name="top" id="top"></a>
+<p id="libhelpback"><a href="libhelp.php">&laquo; Back to Macro Library list</a> <a id="floating-top-btn" href="#top">&uarr; Top</a></p>
+<h1>Macro Library projectile</h1>
+<p>Projectile - an interactive, graded projectile launcher simulation.</p>
+<p>The student sets a launch angle with a slider (or by typing it), presses Launch, watches the
+projectile fly, and tries to land it on a target. They can test as many angles as they like; the angle
+left in the answer box is the one that is graded.</p>
+<p>Use it with the <strong>String</strong> question type. The browser only draws and animates. The score is
+decided on the server, by landing the shot with the submitted angle and checking it against the target zone.
+Both angles that reach a target (&theta; and 90&deg; &minus; &theta; from ground level) score, and the correct
+angle is never sent to the browser.</p>
+<ul>
+    <li><a href="#projsetup">projsetup</a></li>
+    <li><a href="#projscore">projscore</a></li>
+    <li><a href="#projrange">projrange</a></li>
+    <li><a href="#projangles">projangles</a></li>
+</ul>
+
+<h2>Example</h2>
+<p>Question type String. Common Control:</p>
+<pre>loadlibrary("projectile")
+$v0 = rand(15,25)
+$th = rand(20,70)
+$h = 0
+$target = floor(projrange($v0,$th,$h))
+$tol = max(1,round($target*0.03,1))
+$stua = $stuanswers[$thisq]
+$sim = projsetup($stua,$thisq,null,array("v0"=&gt;$v0,"target"=&gt;$target,"tol"=&gt;$tol,"h"=&gt;$h))
+$answer = projscore($stua,$v0,$target,$tol,$h)
+$showanswer = "Launch at ".joinarray(projangles($v0,$target,$h)," or ")." degrees"</pre>
+<p>Question Text:</p>
+<pre>&lt;p&gt;A launcher fires a ball at $v0 m/s from ground level. Set the launch angle so the ball lands on the
+green target, $target m from the launcher (give or take $tol m). Ignore air resistance and use g = 9.8 m/s&lt;sup&gt;2&lt;/sup&gt;.&lt;/p&gt;
+$sim
+&lt;p&gt;Launch angle (degrees): $answerbox&lt;/p&gt;</pre>
+<p>$th only picks a target that is always reachable. floor() keeps the target at or below the true range.</p>
+
+<h3 id="projsetup"><a name="projsetup">projsetup</a></h3>
+<p><strong>projsetup(stuans, qn, [part, options])</strong></p>
+<p>Returns the simulation HTML. Put it in the question text next to $answerbox.</p>
+<ul>
+    <li><strong>stuans</strong>: <code>$stuanswers[$thisq]</code>, or <code>$stuanswers[$thisq][$part]</code> in a multipart question. The sim reopens at the student's saved angle.</li>
+    <li><strong>qn</strong>: <code>$thisq</code></li>
+    <li><strong>part</strong>: the part number in a multipart question, or null.</li>
+    <li><strong>options</strong>: an array with
+        <ul>
+            <li><strong>v0</strong>: launch speed, m/s</li>
+            <li><strong>target</strong>: distance from the launcher to the center of the target, m</li>
+            <li><strong>tol</strong>: half-width of the target zone, m. Must match the tol given to projscore.</li>
+            <li><strong>h</strong>: launcher height above the ground, m (default 0)</li>
+            <li><strong>g</strong>: gravitational acceleration (default 9.8)</li>
+            <li><strong>title</strong>: description for screen reader users (a default is generated)</li>
+        </ul>
+    </li>
+</ul>
+
+<h3 id="projscore"><a name="projscore">projscore</a></h3>
+<p><strong>projscore(stuans, v0, target, tol, [h, g, part])</strong></p>
+<p>Use as the <code>$answer</code> of a String question. Returns the student's own answer when the angle in it
+lands within tol meters of target, otherwise a value that can never equal the student's answer. Angles must be a
+number from 0 to 90.</p>
+<p>In a multipart question pass <code>$stuanswers[$thisq][$part]</code> and leave part off, or pass the whole
+<code>$stuanswers[$thisq]</code> array together with the part number. An array without a part is never graded
+by guessing.</p>
+
+<h3 id="projrange"><a name="projrange">projrange</a></h3>
+<p><strong>projrange(v0, angle, [h, g])</strong></p>
+<p>The distance in meters at which a projectile launched at the given angle (degrees) and speed v0 from height h lands
+on the ground. No air resistance.</p>
+
+<h3 id="projangles"><a name="projangles">projangles</a></h3>
+<p><strong>projangles(v0, distance, [h, g])</strong></p>
+<p>Returns an array of the launch angles (degrees, 0 to 90, to 0.1) that land at the given distance: two angles,
+one if the distance is the maximum range, or an empty array if it is out of reach. Useful for $showanswer.</p>
+</body></html>
