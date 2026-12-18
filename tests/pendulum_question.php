@@ -106,6 +106,24 @@ $distinct = array();
 foreach (engineSeeds(16) as $s) { $k = engineJsonConfig(engineShow($row, $s)); $distinct[$k['planet'] . '/' . $k['target']] = 1; }
 ok(count($distinct) >= 10, 'seeds vary the problem: ' . count($distinct) . ' distinct of 16');
 
+//An explicit length cap (the lmax argument), through the real scorer. By default the cap is the slider maximum,
+//which is never below the top of the scoring window, so it cannot change a result and the random sample question
+//cannot test it. Build a fixed question that passes lmax = 0.9 m and whose target is the period of 1.2 m: 1.2 m
+//WOULD hit it without the cap and must score 0, while a length inside the cap that hits a nearer target scores.
+function pendulumFixedRow($row, $target, $tol, $lmax) {
+	$row['control'] = 'loadlibrary("pendulum")' . "\n" . '$g = 9.8' . "\n" . '$target = ' . $target . "\n" . '$tol = ' . $tol . "\n"
+		. '$stua = $stuanswers[$thisq]' . "\n"
+		. '$sim = pendulumsetup($stua,$thisq,null,array("g"=>$g,"target"=>$target,"tol"=>$tol,"planet"=>"Earth"))' . "\n"
+		. '$answer = pendulumscore($stua,$g,$target,$tol,' . $lmax . ')';
+	return $row;
+}
+$tFar = round(pendulumperiod(1.2, 9.8), 2);          //2.2 s: only about 1.2 m reaches it
+$fcap = pendulumFixedRow($row, $tFar, 0.05, 0.9);
+ok(pendulumhit(1.2, 9.8, $tFar, 0.05), 'precondition: 1.2 m would hit a target of ' . $tFar . ' s if there were no cap');
+ok(engineScore($fcap, 5, '1.2') == 0, 'a length above an explicit cap scores 0 through the real scorer even though it would hit the target');
+$tNear = round(pendulumperiod(0.8, 9.8), 2);
+ok(engineScore(pendulumFixedRow($row, $tNear, 0.05, 0.9), 5, '0.8') == 1, 'a length inside the cap that hits the target still scores');
+
 ok(strpos($engineNoise, 'Caught error') === false && strpos($engineNoise, 'Warning') === false && strpos($engineNoise, 'Notice') === false && strpos($engineNoise, 'Deprecated') === false,
 	'the engine reported no errors, warnings or notices' . ($engineNoise ? ': ' . substr($engineNoise, 0, 300) : ''));
 echo $fail ? "\n$fail FAILED\n" : "\nAll passed\n";
