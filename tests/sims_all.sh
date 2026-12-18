@@ -1,6 +1,6 @@
 #!/bin/sh
 # Run every sim's tests: unit, engine, and (unless LIVE=0) the live test in the real app, plus the all-libraries-together
-# check. Sims are discovered from docs/<name>-sim.md.
+# check and the starter pack file check (tests/sim_pack.sh imports it through the real importer). Sims are discovered from docs/<name>-sim.md.
 #
 #   sh tests/sims_all.sh                     everything, 3 live stacks at a time
 #   LIVE=0 sh tests/sims_all.sh              skip the live tests (about a minute)
@@ -59,6 +59,23 @@ if [ $status -eq 0 ] && ! grep -q '^FAIL' "$LOGS/together.log"; then
     echo "together: $(grep -c '^ok:' "$LOGS/together.log") ok"
 else
     echo "together: FAIL"; grep '^FAIL' "$LOGS/together.log" | head -5; status=1
+fi
+
+echo "== starter pack file (docs/sim-starter-pack.imas)"
+if [ "$live" = "1" ]; then
+    # imports it through the real importer in a throwaway stack; this also checks it is up to date with the docs
+    APP_IMAGE="$app_image" sh "$here/sim_pack.sh" > "$LOGS/pack.log" 2>&1
+    pack_code=$?
+    pack_what="import test"
+else
+    $ctr run --rm -v "$root":/app:z -w /app "$php_image" php util/makesimpack.php --check > "$LOGS/pack.log" 2>&1
+    pack_code=$?
+    pack_what="up to date with the docs (LIVE=0 skips the import test)"
+fi
+if [ $pack_code -eq 0 ] && ! grep -q '^FAIL' "$LOGS/pack.log"; then
+    echo "pack: $pack_what ok ($(grep -c '^ok:' "$LOGS/pack.log") checks)"
+else
+    echo "pack: FAIL"; grep -E '^FAIL|makesimpack' "$LOGS/pack.log" | head -5; status=1
 fi
 
 echo "== per sim (unit, engine$( [ "$live" = "1" ] && echo ', live' ), $jobs at a time)"
