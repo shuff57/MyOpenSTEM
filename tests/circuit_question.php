@@ -141,6 +141,34 @@ ok(count($volts) >= 2 && count($counts) >= 2, 'voltages seen: ' . implode(',', a
 $a = circuitSimConfig(engineShow($row, 4321)); $b = circuitSimConfig(engineShow($row, 4321)); unset($a['id'], $b['id']);
 ok($a === $b, 'rendering one seed twice gives the same V, R, target and tol');
 
+//Resistor validation, through the real scorer. A tampered wiring must be refused because it is not these
+//resistors, NOT merely because its current misses the target. So each case below is built so the tampered
+//wiring WOULD hit the target if validation were missing (asserted as a precondition), and a library that
+//stops validating fails here. (The random sample problem cannot do this: a dropped resistor changes the
+//current, so it scores 0 for the wrong reason.)
+function circuitFixedRow($row, $target, $tol) {
+	$row['control'] = 'loadlibrary("circuit")' . "\n" . '$V = 9' . "\n" . '$R = array(10,22,47)' . "\n" . '$target = ' . $target . "\n" . '$tol = ' . $tol . "\n"
+		. '$stua = $stuanswers[$thisq]' . "\n"
+		. '$sim = circuitsetup($stua,$thisq,null,array("V"=>$V,"R"=>$R,"target"=>$target,"tol"=>$tol))' . "\n"
+		. '$answer = circuitscore($stua,$V,$R,$target,$tol)';
+	return $row;
+}
+//dropped the 47: S:10,22 reads 9/32 = 0.28125 A
+$fx = circuitFixedRow($row, 0.28, 0.01);
+ok(abs(circuitcurrent(9, array(10, 22), array()) - 0.28) <= 0.01, 'precondition: with the 47 dropped the current would hit the target');
+ok(engineScore($fx, 5, 'S:10,22|P:') == 0, 'a wiring with a resistor dropped scores 0 even though its current hits the target');
+//used the 22 twice and dropped the 47: S:10,22,22 reads 9/54 = 0.16667 A
+$fy = circuitFixedRow($row, 0.1667, 0.005);
+ok(abs(circuitcurrent(9, array(10, 22, 22), array()) - 0.1667) <= 0.005, 'precondition: with a resistor repeated the current would hit the target');
+ok(engineScore($fy, 5, 'S:10,22,22|P:') == 0, 'a wiring that repeats a resistor scores 0 even though its current hits the target');
+//an invented extra resistor (10,22,47 plus a 100 in parallel): S:10,22,47 || 100 reads 9/(79+... no: use 100 in P
+$extra = 9 / (10 + 22 + 47 + 100);
+$fz = circuitFixedRow($row, round($extra, 4), 0.002);
+ok(abs(circuitcurrent(9, array(10, 22, 47, 100), array()) - $extra) < 1e-9 && engineScore($fz, 5, 'S:10,22,47,100|P:') == 0, 'a wiring with an invented resistor scores 0 even though its current hits the target');
+//and the same fixed rows accept the real wirings, in any order or spelling
+$fr = circuitFixedRow($row, round(9 / 79, 4), 0.005);
+ok(engineScore($fr, 5, 'S:10,22,47|P:') == 1 && engineScore($fr, 5, ' p: | s : 47 , 22 , 10 ') == 1, 'the genuine wiring scores in either order and spelling');
+
 ok(strpos($engineNoise, 'Caught error') === false && strpos($engineNoise, 'Warning') === false && strpos($engineNoise, 'Notice') === false && strpos($engineNoise, 'Deprecated') === false,
 	'the engine reported no errors, warnings or notices' . ($engineNoise ? ': ' . substr($engineNoise, 0, 300) : ''));
 echo $fail ? "\n$fail FAILED\n" : "\nAll passed\n";
