@@ -45,7 +45,7 @@ sh tests/sims_all.sh          # every sim: unit, engine and live tests, three li
 LIVE=0 sh tests/sims_all.sh   # skip the live tests (about 15 seconds)
 ```
 
-`tests/sims_together.php` checks that all the libraries load in one process, share no function names, and never reuse a DOM id on one page. `tests/sim_pack.sh` imports the pack through the real importer in a throwaway stack and checks what it stored. The live tests run as a student in the real assessment app against an isolated throwaway stack.
+`tests/sims_together.php` checks that all the libraries load in one process, share no function names, and never reuse a DOM id on one page. `tests/sim_pack.sh` imports the pack through the real importer in a throwaway stack and checks what it stored. `tests/sim_pack_roles.sh` checks the pack the way people meet it: an administrator imports it, a teacher finds the questions in the library picker and adds them to assessments in the browser (one per sim, plus one holding the whole pack), and a student plays them, running each sim's own live test against the question the teacher added. It takes about 15 minutes and is not part of `tests/sims_all.sh`. The live tests run as a student in the real assessment app against an isolated throwaway stack.
 
 ## Open design question
 
