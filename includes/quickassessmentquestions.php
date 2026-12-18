@@ -142,11 +142,12 @@ function buildQuickQuestionPart(array $fields, ?int $partNumber = null): array {
         ];
         $text = preg_replace($blankMarker, '[AB' . ($partNumber ?? '') . ']', stemStudioWorksheetTableText($prompt,($fields['worksheetTable']??false)===true));
     } else if ($type === 'choices' || $type === 'multans') {
-        $correctFields = $type === 'multans' ? ['correct', 'correct2', 'correct3'] : ['correct'];
+        $correctFields = $type === 'multans' ? ['correct', 'correct2', 'correct3', 'correct4', 'correct5', 'correct6'] : ['correct'];
         $nonempty = static function ($choice) { return $choice !== ''; };
         $correct = array_values(array_filter(array_map($get, $correctFields), $nonempty));
         $choices = array_values(array_filter(
-            array_merge($correct, array_map($get, ['wrong1', 'wrong2', 'wrong3'])), $nonempty
+            array_merge($correct, array_map($get, $type === 'multans'
+                ? ['wrong1', 'wrong2', 'wrong3', 'wrong4', 'wrong5', 'wrong6'] : ['wrong1', 'wrong2', 'wrong3'])), $nonempty
         ));
         if (count($correct) < ($type === 'multans' ? 2 : 1) || count($choices) <= count($correct) ||
             count(array_unique($choices)) !== count($choices) || max(array_map('mb_strlen', $choices)) > 250

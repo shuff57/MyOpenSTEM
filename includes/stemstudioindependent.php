@@ -7,6 +7,10 @@ require_once __DIR__.'/stemstudioworksheetmodels.php';
 function stemStudioBlindProblem(array $item, int $index): array {
     $problem=['index'=>$index,'question'=>$item['prompt'],'parts'=>array_column($item['parts']??[],'prompt')];
     if (($item['type']??'')==='choices') $problem['options']=stemStudioChoiceOptions($item);
+    if (($item['type']??'')==='multans') {
+        $problem['options']=stemStudioChoiceOptions($item);
+        $problem['selectAll']=true;
+    }
     $diagram=$item['diagram']??null;
     if ($diagram) {
         $problem['imageRequired']=true;
@@ -57,7 +61,7 @@ PROMPT,['problems'=>$batch],StemStudioWorksheetModels::blindSolver(),$schema,$im
 // Sort by content so the independent solver cannot use key position.
 function stemStudioChoiceOptions(array $item): array {
     $values=[];
-    foreach (['correct','wrong1','wrong2','wrong3'] as $field) {
+    foreach (['correct','correct2','correct3','correct4','correct5','correct6','wrong1','wrong2','wrong3','wrong4','wrong5','wrong6'] as $field) {
         if (!isset($item[$field]) || $item[$field]==='') continue;
         if (!is_string($item[$field]) || !trim($item[$field])) return [];
         $values[]=trim($item[$field]);
@@ -70,6 +74,17 @@ function stemStudioProposedKey(array $item): ?string {
     if (($item['type']??'')==='choices' && (count(stemStudioChoiceOptions($item))<2 ||
         !empty($item['correct2']) || !empty($item['correct3']) || isset($item['diagram']) ||
         preg_match('/correct (?:word|term|statement)|rewrite|explain|show (?:all |your )?work/i',$item['prompt']))) return null;
+    if (($item['type']??'')==='multans') {
+        // Every correct option, in a stable order, against the printed options.
+        $correct=[];
+        foreach (['correct','correct2','correct3','correct4','correct5','correct6'] as $f) {
+            if (is_string($item[$f]??null) && trim($item[$f])!=='') $correct[]=trim($item[$f]);
+        }
+        if (count($correct)<2 || count(stemStudioChoiceOptions($item))<=count($correct) || isset($item['diagram']) ||
+            preg_match('/explain|justify|rewrite|show (?:all |your )?work/i',$item['prompt'])) return null;
+        sort($correct,SORT_STRING);
+        return 'All of: '.implode(', ',$correct);
+    }
     $field=match ($item['type']??'') {
         'choices'=>'correct','number'=>'number','numfunc'=>'expression','essay','multipart'=>'referenceKey',default=>null
     };

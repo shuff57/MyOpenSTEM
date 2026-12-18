@@ -344,7 +344,7 @@ function stemStudioTableQuestion(array $item): array {
 
 // Find a response table in a transcribed prompt: a pipe table whose header is
 // complete and whose body has at least two blank cells.
-function stemStudioPromptTable(string $prompt): ?array {
+function stemStudioPromptTable(string $prompt,int $minBlanks=2): ?array {
     $lines=preg_split('/\R/u',$prompt);
     for ($i=0,$n=count($lines);$i<$n;$i++) {
         if (!preg_match('/\h\|\h/u',$lines[$i])) continue;
@@ -373,7 +373,7 @@ function stemStudioPromptTable(string $prompt): ?array {
                 $blanks[]=[$r,$c];
             }
         }
-        if (count($blanks)<2 || count($blanks)>STEM_STUDIO_TABLE_MAX_CELLS) return null;
+        if (count($blanks)<$minBlanks || count($blanks)>STEM_STUDIO_TABLE_MAX_CELLS) return null;
         return ['rows'=>$rows,'blanks'=>$blanks,
             'directions'=>trim(implode("\n",array_merge(array_slice($lines,0,$start),array_slice($lines,$i))))];
     }
@@ -388,6 +388,114 @@ function stemStudioTableIsTask(array $table): bool {
     if (str_contains($text,'?')) return false;
     if (preg_match('/\b(?:complete|fill (?:in|out)|record|place .{0,60}\b(?:in|into) (?:the|each) .{0,40}\b(?:column|row|box|table|chart)|write .{0,60}\b(?:in|into) (?:the|each) .{0,30}\b(?:box|cell|column|row|blank|table|chart))\b/iu',$text)) return true;
     return !preg_match('/\b(?:how|what|why|which|describe|explain|compare|determine|predict|plot|graph|draw|use the (?:completed|data|table|graph))\b/iu',$text);
+}
+
+// The transcriber sometimes splits one response table into one question per
+// row, each repeating the directions and header. Join consecutive rows that
+// share both back into one table before keys are written, so the page is
+// graded the same way however it was transcribed.
+function stemStudioMergeTableRows(array &$draft): void {
+    $norm=static fn(string $v)=>preg_replace('/\s+/u',' ',str_replace('**','',trim($v)));
+    $rowOf=static function (array $q) use ($norm): ?array {
+        if (($q['type']??'')!=='essay' || !empty($q['parts']) || isset($q['diagram']) || !empty($q['figure']) ||
+            empty($q['worksheetImport']) || !is_string($q['prompt']??null)) return null;
+        $t=stemStudioPromptTable($q['prompt'],1);
+        if (!$t || count($t['rows'])!==2 || !stemStudioTableIsTask($t)) return null;
+        return ['key'=>$norm($t['directions'])."\n".$norm(implode(' | ',$t['rows'][0])),'table'=>$t];
+    };
+    $out=[];
+    $questions=$draft['questions'];
+    for ($i=0,$n=count($questions);$i<$n;) {
+        $first=$rowOf($questions[$i]);
+        $j=$i+1;
+        while ($first && $j<$n && ($next=$rowOf($questions[$j])) && $next['key']===$first['key'] &&
+            ($questions[$j]['sourcePage']??null)===($questions[$i]['sourcePage']??null) && $j-$i<40) $j++;
+        if (!$first || $j-$i<2) {
+            $out[]=$questions[$i++];
+            continue;
+        }
+        $merged=$questions[$i];
+        $header=$first['table']['rows'][0];
+        $lines=[implode(' | ',$header)];
+        $warnings=[];
+        $points=0;
+        for ($k=$i;$k<$j;$k++) {
+            $lines[]=implode(' | ',$rowOf($questions[$k])['table']['rows'][1]);
+            $points+=(int)($questions[$k]['points']??1);
+            foreach (preg_split('/(?<=\.)\s+/u',trim($questions[$k]['sourceWarning']??'')) as $w) if ($w!=='') $warnings[$w]=true;
+        }
+        $checks=array_unique(array_map(fn($q)=>json_encode($q['sourceCheck']??null),array_slice($questions,$i,$j-$i)));
+        unset($merged['referenceKey'],$merged['answerSeal'],$merged['answerCheck'],$merged['sourceCheck'],$merged['tableCells']);
+        if (count($checks)===1 && ($shared=json_decode($checks[0],true))) $merged['sourceCheck']=$shared;
+        $merged['prompt']=trim($first['table']['directions'])."\n\n".implode("\n",$lines);
+        $merged['points']=max(1,$points);
+        if ($warnings) $merged['sourceWarning']=implode(' ',array_keys($warnings));
+        else unset($merged['sourceWarning']);
+        stemStudioUpdateVerification($merged);
+        $out[]=$merged;
+        $i=$j;
+    }
+    $draft['questions']=$out;
+}
+
+// Slow route: rows split into separate questions were already keyed one by
+// one. Join consecutive rows with one blank each into one graded table. The
+// table counts as verified only if every row carried a valid answer seal.
+function stemStudioMergeKeyedRows(array &$draft): void {
+    $norm=static fn(string $v)=>preg_replace('/\s+/u',' ',str_replace('**','',trim($v)));
+    $rowOf=static function (array $q) use ($norm): ?array {
+        if (($q['type']??'')!=='essay' || !empty($q['parts']) || isset($q['diagram']) || !empty($q['figure']) ||
+            empty($q['worksheetImport']) || !is_string($q['prompt']??null) || !is_string($q['referenceKey']??null)) return null;
+        $key=trim($q['referenceKey']);
+        $t=stemStudioPromptTable($q['prompt'],1);
+        if (!$t || count($t['rows'])!==2 || count($t['blanks'])!==1 || !stemStudioTableIsTask($t) ||
+            $key==='' || mb_strlen($key)>120 || str_contains($key,"\n")) return null;
+        return ['key'=>$norm($t['directions'])."\n".$norm(implode(' | ',$t['rows'][0])),'table'=>$t,'answer'=>$key];
+    };
+    $sealed=static fn(array $q)=>is_string($q['answerSeal']??null) && !empty($q['answerCheck']) &&
+        ($seal=stemStudioAnswerSeal($q))!==null && hash_equals($seal,$q['answerSeal']);
+    $out=[];
+    $questions=$draft['questions'];
+    for ($i=0,$n=count($questions);$i<$n;) {
+        $first=$rowOf($questions[$i]);
+        $j=$i+1;
+        while ($first && $j<$n && ($next=$rowOf($questions[$j])) && $next['key']===$first['key'] &&
+            ($questions[$j]['sourcePage']??null)===($questions[$i]['sourcePage']??null) && $j-$i<40) $j++;
+        if (!$first || $j-$i<2) {
+            $out[]=$questions[$i++];
+            continue;
+        }
+        $rows=[$first['table']['rows'][0]];
+        $allSealed=true;
+        $warnings=[];
+        for ($k=$i;$k<$j;$k++) {
+            $r=$rowOf($questions[$k]);
+            [$br,$bc]=$r['table']['blanks'][0];
+            $row=$r['table']['rows'][1];
+            $label=preg_match('/^([A-Za-z0-9]{1,3}[.)])\h*(?:_{2,}|\[blank\])$/iD',$row[$bc],$m)?$m[1]:'';
+            $row[$bc]=['answer'=>$r['answer']]+($label!==''?['label'=>$label]:[]);
+            $rows[]=$row;
+            $allSealed=$allSealed && $sealed($questions[$k]);
+            foreach (preg_split('/(?<=\.)\s+/u',trim($questions[$k]['sourceWarning']??'')) as $w) if ($w!=='') $warnings[$w]=true;
+        }
+        // Warnings stay: only a page comparison may clear them. A source check
+        // carries over only when every row passed the same one.
+        $checks=array_unique(array_map(fn($q)=>json_encode($q['sourceCheck']??null),array_slice($questions,$i,$j-$i)));
+        $merged=$questions[$i];
+        unset($merged['referenceKey'],$merged['answerSeal'],$merged['answerCheck'],$merged['sourceCheck']);
+        if (count($checks)===1 && ($shared=json_decode($checks[0],true))) $merged['sourceCheck']=$shared;
+        $merged['type']='table';
+        $merged['table']=['rows'=>$rows];
+        $merged['prompt']=trim($first['table']['directions']);
+        $merged['points']=$j-$i;
+        if ($warnings) $merged['sourceWarning']=implode(' ',array_keys($warnings));
+        else unset($merged['sourceWarning']);
+        if ($allSealed) stemStudioRecordCheck($merged,'blind');
+        else stemStudioUpdateVerification($merged);
+        $out[]=$merged;
+        $i=$j;
+    }
+    $draft['questions']=$out;
 }
 
 // A header that names its two allowed values, such as "Metallic ion or

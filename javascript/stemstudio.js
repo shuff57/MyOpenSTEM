@@ -37,7 +37,9 @@ import {builder} from './stemstudio-builder.js?v=34';
         chemeqn: {equation: 'Balanced equation'},
         string: {blankanswer: 'Correct text', blankalt1: 'Alternate answer', blankalt2: 'Alternate answer', casesensitive: 'Case sensitive'},
         choices: {correct: 'Correct option', wrong1: 'Distractor 1', wrong2: 'Distractor 2', wrong3: 'Distractor 3'},
-        multans: {correct: 'Correct option', correct2: 'Correct option 2', correct3: 'Correct option 3', wrong1: 'Distractor 1', wrong2: 'Distractor 2', wrong3: 'Distractor 3'},
+        multans: {correct: 'Correct option', correct2: 'Correct option 2', correct3: 'Correct option 3', correct4: 'Correct option 4',
+            correct5: 'Correct option 5', correct6: 'Correct option 6', wrong1: 'Distractor 1', wrong2: 'Distractor 2', wrong3: 'Distractor 3',
+            wrong4: 'Distractor 4', wrong5: 'Distractor 5', wrong6: 'Distractor 6'},
         matching: {item1: 'Item 1', match1: 'Match 1', item2: 'Item 2', match2: 'Match 2', item3: 'Item 3', match3: 'Match 3', item4: 'Item 4', match4: 'Match 4'},
         trig: {wave: 'Function (sin or cos)', amplitude: 'Amplitude', midline: 'Midline', gradeaxes: 'Grade scale', gradebounds: 'Grade bounds'}
     };
