@@ -114,7 +114,7 @@ function stemStudioConvertKind(string $prompt, array $kind, int $points): array 
         if ($correction && in_array($options,[['false','true'],['f','t']],true)) {
             return $base+['type'=>'essay'];
         }
-        if ($yes && $no && count($yes)<=3 && count($no)<=3) {
+        if ($yes && $no && count($yes)<=(count($yes)>1?6:3) && count($no)<=(count($yes)>1?6:3)) {
             $base['type'] = count($yes)>1 ? 'multans' : 'choices';
             foreach ($yes as $i=>$text) $base[$i ? 'correct'.($i+1) : 'correct'] = $text;
             foreach ($no as $i=>$text) $base['wrong'.($i+1)] = $text;
@@ -671,6 +671,32 @@ function stemStudioRestoreChoices(array &$draft,array $trace): void {
         $key=$normal((string)($q['referenceKey']??$q['expression']??$q['number']??''));
         $answers=array_map($normal,$values);
         $match=array_search($key,$answers,true);
+        // "Circle all that apply": a key listing several printed options.
+        $picked=array_values(array_filter(array_map('trim',preg_split('/\s*(?:,|;|\band\b)\s*/u',(string)($q['referenceKey']??'')))));
+        $hits=array_map(fn($v)=>array_search($normal($v),$answers,true),$picked);
+        if ($match===false && count($picked)>=2 && !in_array(false,$hits,true) && count(array_unique($hits))===count($hits) &&
+            count($values)===count($options) && count(array_unique($answers))===count($values) && count($values)<=12 &&
+            count($hits)<=6 && count($values)-count($hits)>=1 && count($values)-count($hits)<=6 && trim($stem)!=='' &&
+            str_ends_with($q['prompt'],$suffix) && !array_filter($options,fn($o)=>!empty($o['image'])) &&
+            !stemStudioRequestsWork($stem) && !preg_match('/explain|justify|rewrite|none (?:of )?the above/i',$q['prompt']) &&
+            preg_match('/\b(?:circle|select|choose|check|mark|identify)\b.{0,40}\b(?:all|choices|those|ones|each|examples?)\b|\ball that apply\b/iu',$stem)) {
+            unset($q['referenceKey'],$q['expression'],$q['number'],$q['variables'],$q['equation']);
+            $q['prompt']=$stem;
+            $q['type']='multans';
+            $c=$w=1;
+            foreach ($values as $j=>$value) {
+                if (in_array($j,$hits,true)) {
+                    $q[$c===1?'correct':'correct'.$c]=vershionWorksheetLegacyMath($value);
+                    $c++;
+                } else {
+                    $q['wrong'.$w++]=vershionWorksheetLegacyMath($value);
+                }
+            }
+            $q['sourceWarning']=trim(str_replace(_('Check the original answer choices before assigning.'),'',$q['sourceWarning']??''));
+            stemStudioUpdateVerification($q);
+            unset($q);
+            continue;
+        }
         if ($key==='' || $match===false || count($values)!==count($options) ||
             count($values)<2 || count($values)>4 || count(array_unique($answers))!==count($values) ||
             in_array('',$answers,true) || max(array_map('mb_strlen',$values))>248 ||
@@ -809,6 +835,7 @@ function stemStudioRunConversion(array $attachment, string $title, array $select
             if ($inventory) {
                 $meter?->write(['route'=>'inventory-document']);
                 if ($meter) $meter->stage='answers';
+                stemStudioMergeTableRows($inventory);
                 stemStudioCompleteKeys($inventory,false,$checkpoint);
                 $checkpoint('verification',$inventory);
                 if ($meter) $meter->stage='verification';
@@ -843,6 +870,7 @@ function stemStudioRunConversion(array $attachment, string $title, array $select
                     $meter?->write(['route'=>'verified-template']);
                     if ($meter) $meter->stage='answers';
                     $checkpoint('answers',$draft);
+                    stemStudioMergeTableRows($draft);
                     stemStudioCompleteKeys($draft,false,$checkpoint);
                     $checkpoint('verification',$draft);
                     if ($meter) $meter->stage='verification';
@@ -900,6 +928,8 @@ function stemStudioRunConversion(array $attachment, string $title, array $select
         stemStudioCheckSources($draft,$trace,$scans);
         stemStudioCollapseResponseLines($draft,$emptyRows);
         if (count($pages)===1 && !empty($text)) stemStudioExcludeExamples($draft,$text);
+        // Trace-indexed steps are done; split table rows can now be joined.
+        stemStudioMergeKeyedRows($draft);
         stemStudioApplyTableKeys($draft);
         return $draft;
     });

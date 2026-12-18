@@ -142,6 +142,12 @@ $nums = ['type' => 'table', 'points' => 1, 'table' => ['rows' => [['Ion', 'Proto
 $nq = stemStudioCompileQuestion($nums, true);
 foreach (['16', ' 16 ', '16.0'] as $v) gridAssert(gridScore($nq, [0 => $v])[0] === 1.0, "accepts number '$v'");
 gridAssert(gridScore($nq, [0 => '18'])[0] === 0.0, 'rejects the wrong number');
+// Select-all questions hold up to six correct options and grade all-or-nothing.
+$sel = ['type' => 'multans', 'points' => 1, 'prompt' => 'Circle the homozygous dominant genotypes.',
+    'correct' => 'AA', 'correct2' => 'KK', 'correct3' => 'TT', 'correct4' => 'RR', 'wrong1' => 'Gg', 'wrong2' => 'mm', 'wrong3' => 'uu', 'wrong4' => 'Rr'];
+$sq = stemStudioCompileQuestion($sel, true);
+gridAssert(substr_count($sq['control'], '"AA"') + substr_count($sq['control'], 'AA') > 0 && str_contains($sq['control'], 'allornothing'), 'select-all compiles with eight options');
+gridAssert(stemStudioCheckScoring($DBH, ['type' => 'essay', 'prompt' => 'x'], $sq) === 0, 'select-all is not a typed-answer part');
 // An expression answer in x needs the variable named when the prompt does not.
 $expr = ['type' => 'numfunc', 'points' => 1, 'prompt' => 'Write an algebraic expression. a number decreased by 8', 'expression' => 'x-8', 'variables' => 'x'];
 $compiledExpr = stemStudioCompileQuestion($expr, true);
