@@ -125,7 +125,10 @@ class Student:
     def submit(self, button="Submit Question"):
         """Press the app's Submit button. Returns (the assess2 POSTs it made, (score, possible) or None)."""
         n = len(self.calls)
-        self.page.get_by_role("button", name=button).click()
+        # Wait for the scorer's response, not just for the text: "Score on last try" is already on the page after the
+        # first submit of an attempt, so a second submit could otherwise return the previous score.
+        with self.page.expect_response(lambda r: "scorequestion" in r.url, timeout=15000):
+            self.page.get_by_role("button", name=button).click()
         self.page.wait_for_function("document.body.innerText.indexOf('Score on last try') >= 0", timeout=15000)
         self.page.wait_for_timeout(500)
         text = self.page.locator("body").inner_text().replace("\u2068", "").replace("\u2069", "")  # the app isolates numbers
