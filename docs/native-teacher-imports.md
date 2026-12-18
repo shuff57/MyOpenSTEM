@@ -356,3 +356,21 @@ python3 -B tests/stemstudio_editable_score.py "$run"
 ```
 
 The replay reconstructs each saved render, changes a parameter and checks that the changed render survives JSON serialization. Unsupported mutations fail closed. The score counts a grouped exercise once and requires all mapped figures to pass. Report individual panel checks separately. This checks draft storage and rendering. Test database persistence and student/key separation with the Studio suite as well.
+
+#### Resumable public fallback tests
+
+Run `python3 -B tests/stemstudio_screen.py RUN --render` after freezing the input manifest. Inspect every page in the resulting screen directory for handwritten answers, annotations, personal information and keys. PDF text extraction alone misses annotations. For each eligible public document record its filename and SHA-256 digest as a property of the JSON object in `RUN/student-screen.json`. A missing entry or a changed file prevents the fallback launcher from starting. Retain rejected batches as preflight records.
+
+Run `bash tests/stemstudio_fallback_run.sh RUNTIME RUN KEY_FILE BUDGET_USD PRIOR_RUN...` from the repository root on a systemd user host. Include every earlier ledger sharing that cap. The key is supplied on stdin. The launcher checks candidate and input digests, serializes runs using the same key file and writes to the run's live log. Reusing a directory skips previously started uploads, including interrupted ones. Keep unresolved reservations. A separate rerun needs its own directory and the earlier ledgers. A checkpoint is recoverable work with approval flags cleared. It cannot stand in for a completed draft or independent acceptance.
+
+For imported tables, compare the source and rendered cells including blanks before replacing an audited crop. For simple physics schematics, check arrow directions, labels, orbit geometry and any shaded areas. Test save, reload, rerender and a parameter edit. Report crop preservation separately from editable conversion.
+
+### Worksheet inventory and visual checks
+
+For automatic Terra imports, the inventory reader associates each numbered exercise with its directions, labeled subparts, expected response spaces, and visual owner. It keeps shared visuals on the question and preserves the printed part labels when one response covers several visual subparts. The current editor supports one primary drawing per question. Composite content that cannot be separated safely may use a source crop or continue through the document engine. An explicit full conversion still uses the document engine.
+
+The converter accepts bounded table, grid, triangle, circle and schematic parameters. Model output cannot supply a stored image ID, approval, or key. A separate comparison receives the source, student text and rendered previews before key generation. The comparison sheets use a fixed font and the saved figure pixels. When font support or sheet capacity is unavailable the reviewer receives the actual figures and text separately. This check does not emulate browser typography.
+
+A local mismatch can trigger one specialist repair of up to four entries. The indices and labels must stay fixed, and the new page must pass comparison again. An incomplete inventory falls through to the existing import routes. Multi-page sets use the independent reader for initial comparisons to preserve the specialist allowance. Cross-page dependencies need document context. A source check never signs an answer.
+
+For a frozen public validation directory, run the phase 4 blind export and record task judgments against the source and draft digest. Run the offline editable replay on each saved draft, saving its JSON lines as `edit-PAGE.jsonl`. Run `python3 -B tests/stemstudio_acceptance.py DIRECTORY` to require strictly over 98% in transcription, answers, automatic readiness and replayed editable figures. Optional per-task booleans `prompt_correct` and `answer_correct` separate partial failures. Otherwise both use the combined verdict. A run without figures cannot establish an editable rate. Report prior failed uploads separately. Never merge a retry into a frozen run.

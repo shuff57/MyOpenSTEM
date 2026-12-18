@@ -1,0 +1,433 @@
+<?php
+// Imported tables stay editable as text. Only format a rectangular block with
+// an explicit header and two data rows or a single blank response row.
+function stemStudioBlankResponseRow(array $rows): bool {
+    if (count($rows)!==2 || count($rows[0])<2 || count($rows[0])!==count($rows[1])) return false;
+    foreach ($rows[0] as $header) if (!preg_match('/[a-z]{2}/i',$header)) return false;
+    foreach ($rows[1] as $cell) if (!preg_match('/^(?:_{3,}|\[blank\])$/iD',$cell)) return false;
+    return true;
+}
+
+function stemStudioMissingTable(string $prompt): bool {
+    // An accessible transcription supplements a table crop. It cannot certify
+    // that the visual itself survived import or that all rows were retained.
+    return preg_match('/\b(?:fill in|complete) (?:the |this )?(?:following )?(?:table|chart)\b/i',$prompt) ||
+        preg_match('/\bIsotope:.*Percent abundance:/i',$prompt) ||
+        (preg_match('/\h\|\h[^\r\n]*\R[^\r\n]*\h\|\h/u',$prompt) && preg_match('/_{3,}/',$prompt));
+}
+
+function stemStudioWorksheetTableText(string $text,bool $imported=true): string {
+    if (!$imported || !str_contains($text,'|')) return nl2br(encodeQuickQuestionText($text),false);
+    $lines=preg_split('/\R/u',$text);
+    $out=[];
+    for ($i=0,$n=count($lines);$i<$n;) {
+        $start=$i;
+        $rows=[];
+        while ($i<$n && preg_match('/\h\|\h/u',$lines[$i])) {
+            $rows[]=array_map('trim',explode('|',trim($lines[$i++])));
+        }
+        if (!$rows) {
+            $out[]=encodeQuickQuestionText($lines[$i++]);
+            continue;
+        }
+        $width=count($rows[0]);
+        if ((count($rows)<3 && !stemStudioBlankResponseRow($rows)) || $width<2 || $width>16 ||
+            count(array_unique(array_map('count',$rows)))!==1 ||
+            !preg_match('/[a-z]{2}/i',implode(' ',$rows[0])) ||
+            preg_match('/[\\\\$=]/',implode(' ',array_slice($lines,$start,count($rows))))) {
+            foreach (array_slice($lines,$start,count($rows)) as $line) $out[]=encodeQuickQuestionText($line);
+            continue;
+        }
+        $padded=$rows[0][0]==='' && end($rows[0])==='';
+        if ($padded) foreach ($rows as $row) {
+            if ($row[0]!=='' || end($row)!=='') $padded=false;
+        }
+        $html='<div style="overflow-x:auto"><table class="gridded"><thead>';
+        foreach ($rows as $j=>$row) {
+            if ($padded) $row=array_slice($row,1,-1);
+            $html.='<tr>';
+            foreach ($row as $cell) {
+                $cell=encodeQuickQuestionText($cell);
+                $html.=$j ? '<td>'.$cell.'</td>' : '<th scope="col">'.$cell.'</th>';
+            }
+            $html.='</tr>';
+            if (!$j) $html.='</thead><tbody>';
+        }
+        $out[]=$html.'</tbody></table></div>';
+    }
+    return implode("<br>\n",$out);
+}
+
+// A response table stays one visual question, with one auto-graded answer box
+// in each blank cell. Row 0 is the header. A cell is given text, or an answer
+// cell: {answer, accept?: [variants], options?: [dropdown choices]}.
+const STEM_STUDIO_TABLE_MAX_CELLS = 80;
+
+function stemStudioTableAnswerCells(array $item): array {
+    $rows=$item['table']['rows']??null;
+    if (!is_array($rows) || !array_is_list($rows) || count($rows)<2 || count($rows)>41) {
+        throw new InvalidArgumentException(_('A table question needs a header row and up to 40 rows.'));
+    }
+    $width=is_array($rows[0])?count($rows[0]):0;
+    if ($width<1 || $width>8) throw new InvalidArgumentException(_('Use one to eight table columns.'));
+    $cells=[];
+    foreach ($rows as $r=>$row) {
+        if (!is_array($row) || !array_is_list($row) || count($row)!==$width) {
+            throw new InvalidArgumentException(_('Every table row needs the same number of cells.'));
+        }
+        foreach ($row as $c=>$cell) {
+            if (is_string($cell)) {
+                if (mb_strlen($cell)>300) throw new InvalidArgumentException(_('Keep each table cell under 300 characters.'));
+                continue;
+            }
+            $answer=is_array($cell) && is_string($cell['answer']??null) ? trim($cell['answer']) : '';
+            if ($r===0 || $answer==='' || mb_strlen($answer)>120) {
+                throw new InvalidArgumentException(_('Give every answer cell an answer of up to 120 characters.'));
+            }
+            $options=$cell['options']??null;
+            if ($options!==null && (!is_array($options) || !array_is_list($options) || count($options)<2 || count($options)>6 ||
+                count(array_unique(array_map('strval',$options)))!==count($options) || !in_array($answer,$options,true))) {
+                throw new InvalidArgumentException(_('A dropdown cell needs two to six distinct choices, including the answer.'));
+            }
+            $label=$cell['label']??'';
+            if (!is_string($label) || mb_strlen($label)>8) throw new InvalidArgumentException(_('Keep a cell label under eight characters.'));
+            $accept=$cell['accept']??[];
+            if (!is_array($accept) || count($accept)>8) throw new InvalidArgumentException(_('Give up to eight accepted variants per cell.'));
+            $cells[]=['row'=>$r,'col'=>$c,'answer'=>$answer,'options'=>$options,'label'=>trim($label),
+                'accept'=>array_values(array_filter(array_map(fn($v)=>is_string($v)?trim($v):'',$accept),fn($v)=>$v!==''&&mb_strlen($v)<=120))];
+        }
+    }
+    if (!$cells || count($cells)>STEM_STUDIO_TABLE_MAX_CELLS) {
+        throw new InvalidArgumentException(sprintf(_('A table question needs one to %d answer cells.'),STEM_STUDIO_TABLE_MAX_CELLS));
+    }
+    return $cells;
+}
+
+// Students write ion charges several ways: Mg2+, Mg^2+, Mg+2, Mg²⁺. Accept
+// each spelling of the same charge. Element case still matters. A digit
+// before the sign is a charge only for a single element or with explicit ^
+// or superscript notation; otherwise it could be a subscript (SO42-).
+function stemStudioChargeVariants(string $formula): array {
+    $super=['0'=>'⁰','1'=>'¹','2'=>'²','3'=>'³','4'=>'⁴','5'=>'⁵','6'=>'⁶','7'=>'⁷','8'=>'⁸','9'=>'⁹','+'=>'⁺','-'=>'⁻'];
+    $text=strtr(trim($formula),['−'=>'-','–'=>'-','₀'=>'0','₁'=>'1','₂'=>'2','₃'=>'3','₄'=>'4','₅'=>'5','₆'=>'6','₇'=>'7','₈'=>'8','₉'=>'9']);
+    if (preg_match('/^(.*?)([⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+)$/u',$text,$m)) $text=$m[1].'^'.strtr($m[2],array_flip($super));
+    $group='(?:[A-Z][a-z]?\d*|\((?:[A-Z][a-z]?\d*)+\)\d*)+';
+    if (preg_match('/^('.$group.')\^\(?(?:(\d*)([+-])|([+-])(\d+))\)?$/D',$text,$m) ||
+        preg_match('/^([A-Z][a-z]?)(?:(\d*)([+-])|([+-])(\d+))$/D',$text,$m)) {
+        $base=$m[1];
+        $n=($m[2]??'')!==''?$m[2]:($m[5]??'');
+        $sign=($m[3]??'')!==''?$m[3]:$m[4];
+    } elseif (preg_match('/^('.$group.'[A-Za-z)]\d)(\d)([+-])$/D',$text,$m)) {
+        // Plain polyatomic spelling: CO32- is CO3 with charge 2-.
+        [$base,$n,$sign]=[$m[1],$m[2],$m[3]];
+    } elseif (preg_match('/^('.$group.')([+-])$/D',$text,$m) && !preg_match('/^[A-Z][a-z]?\d+$/D',$m[1])) {
+        // NO3- and C2H3O2- carry a single charge.
+        [$base,$n,$sign]=[$m[1],'',$m[2]];
+    } else return [trim($formula)];
+    if ($n==='1') $n='';
+    $out=[$base.'^'.$n.$sign,$base.'^('.$n.$sign.')',$base.strtr($n.$sign,$super)];
+    if (preg_match('/^[A-Z][a-z]?$/D',$base)) {
+        array_unshift($out,$base.$n.$sign);
+        if ($n!=='') array_push($out,$base.$sign.$n,$base.'^'.$sign.$n);
+        else array_push($out,$base.'1'.$sign,$base.$sign.'1');
+    } else {
+        // Students type CO3 2- or CO32-, and NO3- for a single charge.
+        array_unshift($out,$base.$n.$sign);
+        if ($n!=='') $out[]=$base.$sign.$n;
+    }
+    return array_values(array_unique($out));
+}
+
+// Element counts and net charge of a formula such as Ca(NO3)2, CH3COO⁻ or
+// SO4^2-. Two spellings are the same species only if both match exactly.
+function stemStudioFormulaComposition(string $formula): ?array {
+    $text=strtr(trim($formula),['−'=>'-','–'=>'-','₀'=>'0','₁'=>'1','₂'=>'2','₃'=>'3','₄'=>'4','₅'=>'5','₆'=>'6','₇'=>'7','₈'=>'8','₉'=>'9',
+        '⁰'=>'^0','¹'=>'^1','²'=>'^2','³'=>'^3','⁴'=>'^4','⁵'=>'^5','⁶'=>'^6','⁷'=>'^7','⁸'=>'^8','⁹'=>'^9','⁺'=>'^+','⁻'=>'^-']);
+    $text=preg_replace('/\^(\d)\^([+-])/','^$1$2',str_replace(' ','',$text));
+    $charge=0;
+    if (preg_match('/^(.*?)\^\(?(?:(\d*)([+-])|([+-])(\d+))\)?$/D',$text,$m)) {
+        $text=$m[1];
+        $n=($m[2]??'')!==''?$m[2]:($m[5]??'');
+        $charge=((($m[3]??'')!==''?$m[3]:$m[4])==='-'?-1:1)*($n===''?1:(int)$n);
+    } elseif (preg_match('/^([A-Z][a-z]?)(\d*)([+-])$/D',$text,$m)) {
+        $text=$m[1];
+        $charge=($m[3]==='-'?-1:1)*($m[2]===''?1:(int)$m[2]);
+    } elseif (preg_match('/^(.*[A-Za-z)]\d)(\d)([+-])$/D',$text,$m)) {
+        // CO32- reads as CO3 with charge 2-.
+        $text=$m[1];
+        $charge=($m[3]==='-'?-1:1)*(int)$m[2];
+    } elseif (preg_match('/^(.*[A-Za-z)0-9])([+-])$/D',$text,$m)) {
+        // NO3- and CH3COO- carry a single charge.
+        $text=$m[1];
+        $charge=$m[2]==='-'?-1:1;
+    }
+    if ($text==='' || !preg_match('/^[A-Za-z0-9()]+$/D',$text)) return null;
+    $stack=[[]];
+    $i=0;$len=strlen($text);
+    while ($i<$len) {
+        if ($text[$i]==='(') { $stack[]=[]; $i++; continue; }
+        if ($text[$i]===')') {
+            if (count($stack)<2) return null;
+            $i++;
+            preg_match('/\d*/A',$text,$d,0,$i); $i+=strlen($d[0]);
+            $group=array_pop($stack);
+            foreach ($group as $el=>$c) $stack[count($stack)-1][$el]=($stack[count($stack)-1][$el]??0)+$c*($d[0]===''?1:(int)$d[0]);
+            continue;
+        }
+        if (!preg_match('/[A-Z][a-z]?/A',$text,$el,0,$i)) return null;
+        $i+=strlen($el[0]);
+        preg_match('/\d*/A',$text,$d,0,$i); $i+=strlen($d[0]);
+        $stack[count($stack)-1][$el[0]]=($stack[count($stack)-1][$el[0]]??0)+($d[0]===''?1:(int)$d[0]);
+    }
+    if (count($stack)!==1 || !$stack[0]) return null;
+    ksort($stack[0]);
+    return ['atoms'=>$stack[0],'charge'=>$charge];
+}
+
+// Names: iron(III), iron (III) and iron III are one name, and an ion column
+// accepts the name with or without the word "ion".
+function stemStudioNameVariants(string $answer): array {
+    $out=[trim($answer)];
+    if (preg_match('/^(.*?)\s*\(?\s*\b([IVX]{1,4})\b\s*\)?(\s.*)?$/uD',trim($answer),$m) && preg_match('/[a-z]/i',$m[1])) {
+        $rest=$m[3]??'';
+        foreach (["$m[1]($m[2])","$m[1] ($m[2])","$m[1] $m[2]"] as $v) $out[]=$v.$rest;
+    }
+    foreach ($out as $v) {
+        if (preg_match('/^(.+)\s+ion$/iD',$v,$m)) $out[]=$m[1];
+    }
+    return array_values(array_unique($out));
+}
+
+// A charge alone may be written 2-, -2, 2−, or for one unit just - or 1-.
+function stemStudioChargeOnlyVariants(string $answer): ?array {
+    $text=strtr(trim($answer),['−'=>'-','–'=>'-','⁺'=>'+','⁻'=>'-','¹'=>'1','²'=>'2','³'=>'3','⁴'=>'4','⁵'=>'5','⁶'=>'6','⁷'=>'7']);
+    $text=preg_replace('/\s+/','',$text);
+    if (!preg_match('/^(?:([+-])(\d{1,2})|(\d{1,2})([+-]))$/D',$text,$m)) return null;
+    $n=($m[2]??'')!==''?$m[2]:$m[3];
+    $sign=($m[1]??'')!==''?$m[1]:$m[4];
+    if ((int)$n===0) return null;
+    $out=[$n.$sign,$sign.$n];
+    if ($n==='1') array_push($out,$sign);
+    if ($sign==='+') array_push($out,$n);
+    return array_values(array_unique($out));
+}
+
+// How a cell is graded. Only short closed answers are matched exactly;
+// numbers use a tolerance from the printed precision, and prose is a
+// written response that is never exact-matched.
+function stemStudioTableCellKind(array $cell): array {
+    $answer=trim($cell['answer']);
+    if ($cell['options']??null) return ['kind'=>'choice'];
+    if (stemStudioChargeOnlyVariants($answer)!==null) return ['kind'=>'charge'];
+    if (preg_match('/^([-+−]?\d+(?:\.(\d+))?)(?:\s*([^\d\s][^\d]{0,11}))?$/uD',$answer,$m) &&
+        (($m[3]??'')==='' || preg_match('/^[a-zA-Z°%µ\/·³²^ .]+$/uD',$m[3]))) {
+        return ['kind'=>'number','value'=>str_replace('−','-',$m[1]),'decimals'=>strlen($m[2]??''),'unit'=>trim($m[3]??'')];
+    }
+    $formula=(bool)preg_match('/^[A-Z(].*[0-9+\-⁺⁻²³]$|^[A-Z][a-z]?\d*(?:[A-Z][a-z]?\d*)*$/u',$answer) && !str_contains($answer,' ');
+    if ($formula) return ['kind'=>'formula'];
+    $words=count(preg_split('/\s+/u',$answer));
+    if ($words>=4 || ($words>=3 && preg_match('/[.,:]/',$answer))) return ['kind'=>'prose'];
+    return ['kind'=>'text'];
+}
+
+function stemStudioTableQuestion(array $item): array {
+    $cells=stemStudioTableAnswerCells($item);
+    $rows=$item['table']['rows'];
+    require_once __DIR__.'/../assess2/questions/answerboxhelpers.php';
+    $types=$control=[];
+    $boxes=[];
+    foreach ($cells as $i=>$cell) {
+        $boxes[$cell['row']][$cell['col']]=($cell['label']!==''?encodeQuickQuestionText($cell['label']).' ':'').'$answerbox['.$i.']';
+        if ($cell['options']) {
+            $types[]='choices';
+            $control[]='$questions['.$i.'] = '.json_encode(array_map('encodeQuickQuestionText',$cell['options']),JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+            $control[]='$answer['.$i.'] = '.array_search($cell['answer'],$cell['options'],true);
+            $control[]='$displayformat['.$i.'] = "select"';
+            $control[]='$noshuffle['.$i.'] = "all"';
+            continue;
+        }
+        $kind=stemStudioTableCellKind($cell);
+        if ($kind['kind']==='number') {
+            // Tolerance follows the printed precision: 1.59 accepts 1.587 and 1.6.
+            $types[]='number';
+            $control[]='$answer['.$i.'] = '.json_encode((float)$kind['value']);
+            if ($kind['decimals']>0) $control[]='$abstolerance['.$i.'] = '.json_encode(10**-$kind['decimals']);
+            if ($kind['unit']!=='') $boxes[$cell['row']][$cell['col']].=' '.encodeQuickQuestionText($kind['unit']);
+            continue;
+        }
+        if ($kind['kind']==='prose') {
+            // A description is a written response, graded by its reference.
+            $types[]='essay';
+            continue;
+        }
+        $formula=$kind['kind']==='formula';
+        $charge=stemStudioChargeOnlyVariants($cell['answer']);
+        if ($charge!==null) $accepted=$charge;
+        elseif ($formula) {
+            // Plain-digit, subscript and charge spellings of the key itself.
+            $accepted=stemStudioChargeVariants($cell['answer']);
+            $sub=strtr(preg_replace('/\^.*$/','',$cell['answer']),['0'=>'₀','1'=>'₁','2'=>'₂','3'=>'₃','4'=>'₄','5'=>'₅','6'=>'₆','7'=>'₇','8'=>'₈','9'=>'₉']);
+            if (!stemStudioFormulaComposition($cell['answer'])['charge']) $accepted[]=$sub;
+            // Acetate is written C2H3O2 or CH3COO (also CH3CO2).
+            $aliases=[['C2H3O2','CH3COO','CH3CO2'],['C₂H₃O₂','CH₃COO','CH₃CO₂']];
+            foreach ($accepted as $v) {
+                foreach ($aliases as $set) foreach ($set as $from) {
+                    if (!str_contains($v,$from)) continue;
+                    foreach ($set as $to) $accepted[]=str_replace($from,$to,$v);
+                }
+            }
+        } else $accepted=stemStudioNameVariants($cell['answer']);
+        $accepted=array_merge($accepted,$cell['accept']);
+        $formula=$formula || $charge!==null;
+        $accepted=array_values(array_unique(array_map(fn($v)=>trim(preg_replace('/\s+/u',' ',normalizemathunicode($v)) ?? ''),$accepted)));
+        $accepted=array_values(array_filter($accepted,fn($v)=>$v!=='' && !preg_match('/ \*or\* /i',$v)));
+        $types[]='string';
+        $control[]='$answer['.$i.'] = '.quoteQuickQuestionString(implode(' *or* ',$accepted));
+        $control[]='$strflags['.$i.'] = "special_or,trim_whitespace=1,'.($formula?'remove_whitespace=1,ignore_case=0':'compress_whitespace=1,ignore_case=1').'"';
+        $control[]='$showanswer['.$i.'] = '.quoteQuickQuestionString($cell['answer']);
+    }
+    $control[]='$answeights = '.json_encode(array_fill(0,count($cells),1));
+    $html='<div style="overflow-x:auto"><table class="gridded"><thead>';
+    foreach ($rows as $r=>$row) {
+        $html.='<tr>';
+        foreach ($row as $c=>$cell) {
+            $content=$boxes[$r][$c]??encodeQuickQuestionText((string)$cell);
+            $html.=$r ? '<td>'.$content.'</td>' : '<th scope="col">'.$content.'</th>';
+        }
+        $html.='</tr>'.($r?'':'</thead><tbody>');
+    }
+    $html.='</tbody></table></div>';
+    $prompt=stemStudioText($item['prompt']??'',2000);
+    return ['description'=>mb_substr(Sanitize::stripHtmlTags($prompt!==''?$prompt:'Table'),0,254),'type'=>'multipart',
+        'control'=>'$anstypes = "'.implode(',',$types).'"'."\n".implode("\n",$control),
+        'text'=>str_replace('///','&#47;&#47;&#47;',($prompt!==''?nl2br(encodeQuickQuestionText($prompt),false)."\n\n":'').$html)];
+}
+
+// Find a response table in a transcribed prompt: a pipe table whose header is
+// complete and whose body has at least two blank cells.
+function stemStudioPromptTable(string $prompt): ?array {
+    $lines=preg_split('/\R/u',$prompt);
+    for ($i=0,$n=count($lines);$i<$n;$i++) {
+        if (!preg_match('/\h\|\h/u',$lines[$i])) continue;
+        $start=$i;
+        $rows=[];
+        while ($i<$n && preg_match('/\h\|\h|^\h*\|/u',$lines[$i])) $rows[]=array_map('trim',explode('|',trim($lines[$i++])));
+        if (count($rows)<2) continue;
+        if (count(array_unique(array_map('count',$rows)))!==1) return null;
+        if ($rows[0][0]==='' && end($rows[0])==='') $rows=array_map(fn($row)=>array_slice($row,1,-1),$rows);
+        $width=count($rows[0]);
+        if ($width<1 || $width>8 || count($rows)>41) return null;
+        $blanks=[];
+        foreach ($rows as $r=>$row) foreach ($row as $c=>$cell) {
+            $blank=(bool)preg_match('/^(?:[A-Za-z0-9]{1,3}[.)]\h*)?(?:_{2,}|\[blank\]|)$/iD',$cell);
+            // An empty corner header is normal, even when transcribed as ___;
+            // any other header asking for an answer is not.
+            if ($blank && !$r) {
+                if ($cell==='' || $c===0) continue;
+                return null;
+            }
+            if ($blank) $blanks[]=[$r,$c];
+        }
+        if (count($blanks)<2 || count($blanks)>STEM_STUDIO_TABLE_MAX_CELLS) return null;
+        return ['rows'=>$rows,'blanks'=>$blanks,
+            'directions'=>trim(implode("\n",array_merge(array_slice($lines,0,$start),array_slice($lines,$i))))];
+    }
+    return null;
+}
+
+// A header that names its two allowed values, such as "Metallic ion or
+// non-metallic ion", becomes a dropdown. Otherwise the cell is typed.
+function stemStudioHeaderChoices(string $header): ?array {
+    if (!preg_match('/^(.{2,40}?)\s+or\s+(.{2,40})$/iuD',trim($header),$m)) return null;
+    $options=[trim($m[1]),trim($m[2])];
+    return mb_strtolower($options[0])===mb_strtolower($options[1])?null:$options;
+}
+
+function stemStudioTableFromAnswers(array $table,array $answers): ?array {
+    if (count($answers)!==count($table['blanks'])) return null;
+    $rows=$table['rows'];
+    foreach ($table['blanks'] as $i=>[$r,$c]) {
+        $entry=$answers[$i];
+        $answer=is_string($entry) ? trim($entry) : (is_array($entry) && is_string($entry['answer']??null) ? trim($entry['answer']) : '');
+        if ($answer==='' || mb_strlen($answer)>120) return null;
+        $cell=['answer'=>$answer];
+        // A model may list other spellings. Keep a formula only when its
+        // element counts and charge match the key exactly.
+        $key=stemStudioFormulaComposition($answer);
+        $alts=[];
+        foreach (is_array($entry) && is_array($entry['accept']??null) ? $entry['accept'] : [] as $alt) {
+            if (is_string($alt) && $key && trim($alt)!==$answer && stemStudioFormulaComposition($alt)===$key) $alts[]=trim($alt);
+        }
+        if ($alts) $cell['accept']=array_slice(array_values(array_unique($alts)),0,8);
+        if (preg_match('/^([A-Za-z0-9]{1,3}[.)])\h*(?:_{2,}|\[blank\])$/iD',$rows[$r][$c],$label)) $cell['label']=$label[1];
+        if ($options=stemStudioHeaderChoices($rows[0][$c])) {
+            $lower=mb_strtolower($answer);
+            $hits=array_values(array_filter($options,fn($o)=>mb_strtolower($o)===$lower ||
+                str_starts_with(mb_strtolower($o),$lower.' ') || str_starts_with($lower,mb_strtolower($o))));
+            if (count($hits)===1) $cell=['answer'=>$hits[0],'options'=>$options]+array_intersect_key($cell,['label'=>1]);
+        }
+        $rows[$r][$c]=$cell;
+    }
+    return $rows;
+}
+
+function stemStudioTableReference(array $table,array $answers): string {
+    $lines=[];
+    $k=0;
+    foreach ($table['rows'] as $r=>$row) {
+        $given=[];$filled=[];
+        foreach ($row as $c=>$cell) {
+            if (($table['blanks'][$k][0]??null)===$r && $table['blanks'][$k][1]===$c) {
+                $value=$answers[$k++];
+                $filled[]=($table['rows'][0][$c]!==''?$table['rows'][0][$c].': ':'').trim(is_array($value)?(string)($value['answer']??''):(string)$value);
+            }
+            elseif ($cell!=='' && $r) $given[]=$cell;
+        }
+        if ($filled) $lines[]=($given?implode(' | ',$given).' → ':'Row '.$r.' → ').implode('; ',$filled);
+    }
+    return implode("\n",$lines);
+}
+
+// The stored cells exactly reproduce the reference, so the item will become a
+// native table whose cells are themselves the visual.
+function stemStudioTableKeyed(array $item): ?array {
+    if (($item['type']??'')!=='essay' || !is_array($item['tableCells']??null) || !is_string($item['prompt']??null)) return null;
+    $table=stemStudioPromptTable($item['prompt']);
+    if (!$table || !stemStudioTableFromAnswers($table,$item['tableCells']) ||
+        ($item['referenceKey']??null)!==stemStudioTableReference($table,$item['tableCells'])) return null;
+    return $table;
+}
+
+// After independent verification, keep the verified cells as a table question
+// with one graded box per blank cell. The seal is renewed only for an item
+// that was already verified with these exact cells.
+function stemStudioApplyTableKeys(array &$draft): void {
+    foreach ($draft['questions'] as &$item) {
+        if (($item['type']??'')!=='essay' || !is_array($item['tableCells']??null)) continue;
+        $table=stemStudioTableKeyed($item);
+        if (!$table) {
+            unset($item['tableCells']);
+            continue;
+        }
+        $rows=stemStudioTableFromAnswers($table,$item['tableCells']);
+        $checked=stemStudioVerification($item)!==null ? ($item['answerCheck']??null) : null;
+        // A cell key with conditions or explanation is not a value a student
+        // could type. Keep the table for review but never approve it.
+        $hedged=array_filter($rows,fn($row)=>array_filter($row,fn($cell)=>is_array($cell) &&
+            preg_match('/\b(?:if|otherwise|assum\w*|unless|undetermined|not specified|depends)\b|;/iu',$cell['answer'])));
+        if ($hedged) {
+            $checked=null;
+            $item['sourceWarning']=trim(($item['sourceWarning']??'').' '._('Some table cell keys include conditions. Enter one answer per cell before approving.'));
+        }
+        $item['type']='table';
+        $item['table']=['rows'=>$rows];
+        $item['prompt']=$table['directions'];
+        $item['points']=count($table['blanks']);
+        // A figure attached to a fill-in table depicts that table, which now renders natively.
+        if (stemStudioMissingTable($table['directions']."\n".implode("\n",array_map(fn($r)=>implode(' | ',$r),$table['rows'])))) unset($item['diagram']);
+        unset($item['tableCells'],$item['referenceKey'],$item['answerSeal'],$item['answerCheck']);
+        if ($checked) stemStudioRecordCheck($item,$checked);
+        else stemStudioUpdateVerification($item);
+    }
+    unset($item);
+}

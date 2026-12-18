@@ -31,10 +31,26 @@ URL = 'https://api.cheaperinference.com/v1/chat/completions'
 # Picodollars, using the higher published list prices for the budget.
 # https://www.cheaperinference.com/models/deepseek-v4.1-flash-1214
 LIMIT = 10**12
-RESERVE = 1048576 * 150000 + 16384 * 600000
+RESERVE = 1048576 * 300000 + 16384 * 1200000
+
+
+def fallback_reserve(model, body):
+    # Retain the full input, cache-write and long-context allowance. For
+    # single-completion chat requests use the explicit output ceiling sent
+    # upstream, including reasoning. Never recompute an existing ledger.
+    ceiling = body.get('max_tokens')
+    if (type(ceiling) is not int or not 1 <= ceiling <= 16384 or
+            body.get('n', 1) != 1 or 'max_completion_tokens' in body or 'max_output_tokens' in body):
+        ceiling = 16384
+    return direct.multiplier(model) * (1050000 * 2500000 + ceiling * 7500000)
 
 
 def charge(usage, model=MODEL):
+    if model == direct.SOL:
+        amounts = charge(usage, TERRA)
+        for field in ('estimate_pico','reserved_pico'):
+            amounts[field] *= direct.multiplier(model)
+        return amounts
     prompt, output = usage['prompt_tokens'], usage['completion_tokens']
     cached = (usage.get('prompt_tokens_details') or {}).get('cached_tokens', 0)
     if (any(type(x) is not int for x in (prompt, output, cached))
@@ -42,7 +58,7 @@ def charge(usage, model=MODEL):
             or usage.get('total_tokens', prompt + output) != prompt + output):
         raise ValueError('Unreliable usage')
     rates = {MODEL:(49500,990,198000), VISION:(65000,6500,260000), OMNI:(97500,10400,305500), SONNET:(2000000,100000,10000000), TERRA:(650000,32500,3250000)}[model]
-    maximum = {SONNET:(2000000,10000000), TERRA:(1250000,5000000)}.get(model,(150000,600000))
+    maximum = {SONNET:(2000000,10000000), TERRA:(1250000,5000000)}.get(model,(300000,1200000))
     estimate = (prompt-cached)*rates[0] + cached*rates[1] + output*rates[2]
     if model == TERRA:
         writes = (usage.get('prompt_tokens_details') or {}).get('cache_write_tokens', 0)
@@ -66,7 +82,7 @@ def counted_reserve(body,key):
     count_body = {k:v for k,v in outgoing.items() if k in ('model','input','tools','tool_choice','text')}
     req = request.Request(direct.URL+'/input_tokens', json.dumps(count_body).encode(),
                           {'Authorization':'Bearer '+key,'Content-Type':'application/json'})
-    with request.build_opener(NoRedirect).open(req, timeout=40) as response:
+    with direct.open_with_dns_retry(request.build_opener(NoRedirect), req, timeout=40) as response:
         tokens = json.loads(response.read(65536))['input_tokens']
     if type(tokens) is not int or not 0 < tokens <= 1050000:
         raise ValueError('Invalid input count')
@@ -98,12 +114,14 @@ class Relay(BaseHTTPRequestHandler):
         # An isolated benchmark may substitute Sol for the exception slot.
         # Preserve the requested role as well as the actual billed model.
         sol = role == SONNET and getattr(run,'sol_review',False)
-        if sol and (not getattr(run,'openai_key',None) or run.all_terra or role not in allowed):
+        fallback = getattr(run,'fallback',False)
+        if sol and ((not fallback and not getattr(run,'openai_key',None)) or run.all_terra or role not in allowed):
             return self.send_error(403)
         via_openai = bool(getattr(run,'openai_key',None)) and (role == TERRA or run.all_terra or sol)
         target_model = direct.SOL if sol else TERRA
-        if via_openai:
-            reserve = direct.RESERVE * direct.multiplier(target_model)
+        if via_openai or (fallback and (sol or role == TERRA)):
+            reserve = (fallback_reserve(target_model, body) if fallback and not via_openai
+                       else direct.RESERVE * direct.multiplier(target_model))
         limit = getattr(run, 'limit', LIMIT)
         if (via_openai and getattr(run,'count_inputs',False)
                 and role in allowed and not body.get('stream') and run.spent + 143360000000 < limit):
@@ -113,7 +131,7 @@ class Relay(BaseHTTPRequestHandler):
                 return self.send_error(503)
         if body.get('model') not in allowed or body.get('stream') or run.spent + reserve > limit:
             return self.send_error(403)
-        if via_openai:
+        if via_openai or (fallback and (sol or role == TERRA)):
             body['model'] = target_model
             body['reasoning_effort'] = 'high'
         # A page deadline can expire while an earlier call occupies the relay.
@@ -128,6 +146,8 @@ class Relay(BaseHTTPRequestHandler):
         run.spent += reserve
         start = time.monotonic()
         record = dict(worksheet=run.worksheet, model=body['model'], step=self.headers.get('X-vershion-step'), reserved_pico=reserve)
+        if fallback:
+            record.update(route='cheaper',requested_model=role,zdr=False)
         if via_openai:
             record.update(route='openai',requested_model=role)
         # The single-threaded relay has at most one upstream request in flight.
@@ -147,7 +167,7 @@ class Relay(BaseHTTPRequestHandler):
             target, key, outgoing = (direct.URL, run.openai_key, direct.payload(body)) if via_openai else (URL, run.key, body)
             req = request.Request(target, json.dumps(outgoing).encode(), {
                 'Authorization': 'Bearer '+key, 'Content-Type': 'application/json'})
-            with request.build_opener(NoRedirect).open(req, timeout=200) as r:
+            with direct.open_with_dns_retry(request.build_opener(NoRedirect), req, timeout=200) as r:
                 data = r.read(4000000)
             record['status'] = 200
             reply = json.loads(data)
@@ -158,18 +178,26 @@ class Relay(BaseHTTPRequestHandler):
                 record.update(direct.price(reply['usage'],target_model))
                 data = json.dumps(reply).encode()
             else:
+                if fallback and reply.get('model') != body['model']:
+                    raise ValueError('Unexpected fallback model')
                 record.update(charge(reply['usage'], body['model']))
+                if fallback and body['model'] in (TERRA,direct.SOL):
+                    if record['prompt'] > 272000:
+                        record['reserved_pico'] = direct.multiplier(body['model']) * (
+                            record['prompt']*2500000 + record['output']*7500000)
             cost = reply['usage'].get('cost')
             if type(cost) in (float, int) and 0 <= cost <= 1000:
                 record['settled_pico'] = round(cost * 10**12)
                 record['reserved_pico'] = record['settled_pico']
-            elif not via_openai and body['model'] != TERRA:
+            elif not via_openai and not fallback and body['model'] != TERRA:
                 record['reserved_pico'] = reserve
             # For a complete Terra token receipt without cost, charge() reserves
             # every input at the undiscounted cache-write rate. Never synthesize
             # a settlement. Missing or malformed usage keeps the full reserve.
             run.spent += record['reserved_pico'] - reserve
         except (OSError, ValueError, KeyError, TypeError, error.HTTPError) as exc:
+            if isinstance(exc, error.HTTPError):
+                exc.close()
             record['status'] = getattr(exc, 'code', 502)
             # A DNS outage affects the whole upload. Avoid reserving the
             # entire remaining budget on queued checks during that outage.
@@ -214,7 +242,7 @@ def preflight(pdfs):
             raise ValueError(f"Expected a readable, unencrypted PDF of 1–8 student pages: {path.name}")
 
 
-def benchmark(runtime, output, *pdfs, openai_key=None, all_terra=False, cheaper_key=None):
+def benchmark(runtime, output, *pdfs, openai_key=None, all_terra=False, cheaper_key=None, fallback=False):
     key = cheaper_key if cheaper_key is not None else sys.stdin.readline().strip()
     if all_terra and not openai_key:
         raise ValueError('Missing direct key')
@@ -224,12 +252,15 @@ def benchmark(runtime, output, *pdfs, openai_key=None, all_terra=False, cheaper_
     root = Path(output).resolve()
     root.mkdir(mode=0o700)
     with HTTPServer(('127.0.0.1', 0), Relay) as server, (root/'usage.jsonl').open('x') as ledger:
+        if fallback and (openai_key or all_terra):
+            raise ValueError('Fallback must use only Cheaper Inference')
+        server.fallback = fallback
         server.openai_key, server.all_terra = openai_key, all_terra
         server.sol_review = os.environ.get('STUDIO_SOL_REVIEW')=='1'
         server.count_inputs = os.environ.get('STUDIO_COUNT_INPUTS')=='1'
         server.hybrid = os.environ.get('STUDIO_HYBRID') == '1'
         server.limit = int(os.environ.get('STUDIO_CAP_USD', '1')) * LIMIT
-        if not LIMIT <= server.limit <= (20 if openai_key else 5) * LIMIT:
+        if not LIMIT <= server.limit <= (20 if openai_key else 16 if fallback else 5) * LIMIT:
             raise ValueError('Budget outside supported range')
         server.vision = os.environ.get('STUDIO_VISION', VISION)
         if server.vision not in (VISION, OMNI, TERRA):

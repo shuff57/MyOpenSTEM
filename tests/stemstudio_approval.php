@@ -35,6 +35,16 @@ function stemStudioModel($prompt,$input,$task,$schema,$images) {
         if ($mode==='untypedInventory') $row['detailsMatch']='true';
     }
     if (($mode==='rejectSecond' && $task==='hint') || ($mode==='rejectFirst' && $task==='draft')) $row['matches']=false;
+    if (in_array($mode,['omittedRow','negativeRow','duplicateRow'],true)) {
+        if ($task==='review') {
+            checkApproval($mode==='omittedRow' && array_column($input['exercises'],'index')===[1],'Retry only absent row');
+            return ['results'=>[['index'=>1]+$row]];
+        }
+        $negative=['index'=>1,'matches'=>false]+$row;
+        return ['results'=>match ($mode) {
+            'omittedRow'=>[$row], 'negativeRow'=>[$row,$negative], default=>[$row,$negative,$negative]
+        }];
+    }
     if ($mode==='duplicate') return ['results'=>[$row,$row]];
     if ($mode==='foreign') $row['index']=9;
     if ($mode==='empty') $row['evidence']='';
@@ -67,6 +77,24 @@ $mode='pass';
 $ok=checkImport($base,$page);
 checkApproval($ok['verified'] && stemStudioVerifiedArithmetic($ok) && $ok['sourceWarning']===$base['sourceWarning'],'Signed source');
 checkApproval(!stemStudioVerifiedArithmetic(checkImport($base,$page,[])),'Missing scan');
+$savedConfig=$CFG;
+$CFG['GEN']+=['stem_worksheet_cheaper_key_file'=>'unused','stem_worksheet_sonnet'=>true];
+StemStudioWorksheetModels::$active=true;
+StemStudioWorksheetModels::$reviewsLeft=1;
+$pair=$page;
+$pair['items'][]=['label'=>'2','index'=>1,'question_index'=>1]+$source;
+$pair['questions'][]=[];
+foreach (['omittedRow','negativeRow','duplicateRow'] as $mode) {
+    $draft=['questions'=>[$base,['title'=>'Page 1 · 2']+$base]];
+    stemStudioRecordCheck($draft["questions"][1],"blind");
+    stemStudioCheckSources($draft,['pages'=>[$pair]],[1=>__FILE__]);
+    checkApproval(stemStudioVerifiedArithmetic($draft['questions'][0]),'Keep original confirmation');
+    checkApproval(stemStudioVerifiedArithmetic($draft['questions'][1])===($mode==='omittedRow'),'Require unique positive audit '.$mode);
+}
+$CFG=$savedConfig;
+StemStudioWorksheetModels::$active=false;
+StemStudioWorksheetModels::$reviewsLeft=0;
+$mode='pass';
 foreach (['sourceCheck','answerSeal','referenceKey','diagram','prompt','sourcePage','sourceWarning'] as $field) {
     $changed=$ok;
     $changed[$field]='edit';
@@ -106,6 +134,12 @@ $next=['title'=>'Page 1 · 4','prompt'=>'In problem 2, what if the time doubles?
 $items=[$first,$next];
 stemStudioLinkExercises($items);
 checkApproval(str_contains($items[1]['prompt'],'50 m') && !str_contains($items[1]['prompt'],'PRIVATE'),'Standalone reference without key');
+checkApproval(!stemStudioDependsOnProblem($items[1]+['worksheetImport'=>true]) &&
+    str_contains($items[1]['prompt'],'In the context above'),'Local reference survives reordering');
+$dependent=['prompt'=>'Use the answer in question 2 to find the acceleration.']+$next;
+$items=[$first,$dependent];
+stemStudioLinkExercises($items);
+checkApproval(stemStudioDependsOnProblem($items[1]+['worksheetImport'=>true]),'Prior answer still required');
 foreach ([[$next],[$first,$first,$next],[$first+['diagram'=>['id'=>'demo']],$next],
     [$first+['sourceWarning'=>'Check'],$next],[$next,$first]] as $items) {
     stemStudioLinkExercises($items);
@@ -259,3 +293,33 @@ $trace=['pages'=>[['page'=>1,'questions'=>[$unlabeled,$unlabeled],'warnings'=>[]
 checkApproval(array_column(stemStudioConvertTrace('', $trace,'Test')['questions'],'title')===
     ['Page 1 · 1','Page 1 · 2','Page 2 · 3','Page 2 · 4'],'Distinct fallback numbering');
 echo "$checks approval checks including sorting and numbering passed\n";
+$written=['type'=>'essay','points'=>1,'prompt'=>'a. Identify the element'];
+$multi=['type'=>'multipart','worksheetImport'=>true,'sourcePage'=>1,'title'=>'Page 1 · 1',
+    'sourceWarning'=>'No answer was supplied. Verify the prompt and add a key or use manual grading.',
+    'prompt'=>'Use the periodic table.','referenceKey'=>'a. Gold b. 79',
+    'parts'=>[$written,['prompt'=>'b. Give the atomic number']+$written]];
+$plainTrace=['pages'=>[['page'=>1,'items'=>[['label'=>'1','index'=>0,'question_index'=>0,'status'=>'saved','figure'=>'none']],'questions'=>[[]]]]];
+checkApproval(!stemStudioSourceGroups([$multi],$plainTrace),'Unverified multipart');
+stemStudioRecordCheck($multi,'blind');
+checkApproval((stemStudioSourceGroups([$multi],$plainTrace)[1][0]['parts']??[])===array_column($multi['parts'],'prompt'),'Compare all written parts');
+foreach (['parts','diagram','choices','variants'] as $extra) {
+    $dirty=$multi;
+    $dirty['parts'][0][$extra]=['extra'];
+    checkApproval(!stemStudioSourceGroups([$dirty],$plainTrace),'Unsupported nested content');
+}
+echo "Multipart source handling passed\n";
+$sketch=['type'=>'essay','worksheetImport'=>true,'prompt'=>'Draw and label a picture of a cell in metaphase.',
+    'referenceKey'=>'Draw X-shaped chromosomes. Label the poles and spindle.'];
+stemStudioRecordCheck($sketch,'blind');
+checkApproval(!stemStudioVerifiedArithmetic($sketch) && stemStudioProposedKey($sketch)===null,'Sketch rubric blocked');
+$sketch['referenceKey']="Metaphase\n( *---X---* )\n* poles, X chromosome";
+checkApproval(!stemStudioMissingSketch($sketch) && !stemStudioVerifiedArithmetic($sketch),'Sketch requires independent checks');
+checkApproval(!stemStudioMissingSketch(['prompt'=>'Draw a conclusion from the data.']+$sketch),'Prose is not a drawing');
+echo "Drawing reference checks passed\n";
+$directions="Directions: Write answers next to the question. Draw pictures on the back of this page, in order.\n\n";
+$written=['prompt'=>$directions.'What is mitosis?', 'referenceKey'=>'Division of the nucleus.']+$sketch;
+checkApproval(!stemStudioMissingSketch($written),'Ignore page-wide drawing placement');
+$actual=['prompt'=>$directions.'Draw and label a picture of telophase.', 'referenceKey'=>'Draw newly forming nuclei.']+$sketch;
+checkApproval(stemStudioMissingSketch($actual),'Keep drawing requirement after page instructions');
+$actual['referenceKey']="Telophase I\n[ (X) ]   [ (x) ]\nX and x are homologs.";
+checkApproval(!stemStudioMissingSketch($actual),'Allow bracketed schematic');

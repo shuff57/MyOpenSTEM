@@ -92,17 +92,22 @@ def score_page(root, row):
     if timing:
         require(timing[0]['model']==TERRA and type(timing[0]['elapsed_ms']) is int
                 and timing[0]['elapsed_ms']>0, 'Invalid timing')
-    primary = any(r['model']==TERRA and r.get('route')=='openai' and r.get('images',0)>0
+    route = row.get('vision_route','openai')
+    require(route in ('openai','cheaper'), 'Unknown route')
+    primary = any(r['model']==TERRA and r.get('route')==route and r.get('images',0)>0
                   and r.get('status')==200 for r in receipts)
     reviewer = row.get('review_model',SONNET)
     require(reviewer in (SONNET,SOL), 'Invalid exception reviewer')
     independent = any(r['model'] in (MODEL,reviewer) and r.get('status')==200 for r in receipts)
     route_ok = primary and independent and all(
         (r['model']==MODEL or r['model']==reviewer==SONNET) and r.get('route')!='openai' or
-        r['model']==reviewer==SOL and r.get('route')=='openai' and r.get('requested_model')==SONNET
+        r['model']==reviewer==SOL and r.get('route')==route and r.get('requested_model')==SONNET
         and r.get('reasoning_effort')=='high' or
-        r['model']==TERRA and r.get('reasoning_effort')=='high' and r.get('route')=='openai'
+        r['model']==TERRA and r.get('reasoning_effort')=='high' and r.get('route')==route
         and r.get('requested_model')==TERRA for r in receipts)
+    if route=='cheaper':
+        route_ok = route_ok and reviewer==SOL and all(
+            r.get('route')=='cheaper' and r.get('zdr') is False for r in receipts)
     completed = draft.exists() and bool(timing)
     questions = json.loads(draft.read_text())['questions'] if draft.exists() else []
     graded = completed and review.exists()
@@ -113,12 +118,25 @@ def score_page(root, row):
         tasks = grades['tasks']
         require(len(tasks)==count, 'Incomplete task review')
     used = set()
-    correct = ready = false_ready = editable = preserved = 0
+    table_rows = set()
+    ambiguous = set(row.get('ambiguous_tasks',[]))
+    require(all(type(i) is int and 1<=i<=count for i in ambiguous), 'Invalid ambiguous task list')
+    correct = ready = false_ready = editable = preserved = justified = 0
     misses = []
     for i, task in enumerate(tasks,1):
         indices = task['outputs']
         require(isinstance(indices,list) and all(type(j) is int and 1<=j<=len(questions) for j in indices)
-                and len(set(indices))==len(indices) and not used.intersection(indices), 'Invalid output mapping')
+                and len(set(indices))==len(indices), 'Invalid output mapping')
+        # Rows of one graded table question may share that output, each row once.
+        cells = task.get('cells')
+        if cells is not None:
+            require(len(indices)==1 and questions[indices[0]-1].get('type')=='table' and isinstance(cells,list) and cells
+                    and all(type(r) is int and r>=1 for r in cells)
+                    and not table_rows.intersection((indices[0],r) for r in cells), 'Invalid table cell mapping')
+            table_rows.update((indices[0],r) for r in cells)
+        else:
+            require(not used.intersection(indices), 'Invalid output mapping')
+        require(cells is not None or not any((j,r) in table_rows for j in indices for r in range(1,42)), 'Invalid output mapping')
         used.update(indices)
         require(type(task['correct']) is bool and task['notes'].strip(), 'Missing verdict or evidence')
         selected = [questions[j-1] for j in indices]
@@ -137,9 +155,13 @@ def score_page(root, row):
         correct += ok
         accepted = ok and all(q.get('verified') is True and not q.get('approved') for q in selected)
         ready += accepted
-        if not accepted:
+        wrong_ready = not ok and any(q.get('verified') for q in selected)
+        if not accepted and i in ambiguous and not wrong_ready and not any(q.get('verified') for q in selected):
+            # A hold declared before upload as genuinely ambiguous leaves the denominator.
+            justified += 1
+        elif not accepted:
             misses.append(i)
-        if not ok and any(q.get('verified') for q in selected):
+        if wrong_ready:
             false_ready += 1
     extras = [q for j,q in enumerate(questions,1) if j not in used] if graded else []
     false_ready += sum(bool(q.get('verified')) for q in extras)
@@ -150,6 +172,7 @@ def score_page(root, row):
     reserved = sum(r['reserved_pico'] for r in receipts+pending)
     reconciled = route_ok and not pending and all('settled_pico' in r or 'estimate_pico' in r for r in receipts)
     return dict(page=page, tasks=count, completed=completed, reviewed=graded, correct=correct, ready=ready,
+                justified_holds=justified if graded else 0,
                 extras=len(extras), false_ready=false_ready, misses=misses if graded else list(range(1,count+1)),
                 figures=len(row['figure_tasks']), preserved=preserved, editable=editable,
                 seconds=timing[0]['elapsed_ms']/1000 if timing else None, priced_pico=priced,
@@ -159,9 +182,9 @@ def score_page(root, row):
 
 def report(root):
     pages = [score_page(root,r) for r in manifest(root)]
-    totals = {k:sum(p[k] for p in pages) for k in ('tasks','correct','ready','extras','false_ready',
+    totals = {k:sum(p[k] for p in pages) for k in ('tasks','correct','ready','extras','false_ready','justified_holds',
               'figures','preserved','editable','priced_pico','reserved_pico','held_pico','settled_pico','estimated_pico','completed','reviewed')}
-    denominator = totals['tasks']+totals['extras']
+    denominator = totals['tasks']-totals['justified_holds']+totals['extras']
     times = [p['seconds'] for p in pages if p['seconds'] is not None]
     return dict(totals, pages=pages, perfect=sum(not p['misses'] and not p['extras'] for p in pages),
                 correct_percent=100*totals['correct']/denominator,

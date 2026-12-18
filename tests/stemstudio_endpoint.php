@@ -14,7 +14,22 @@ $imasroot='';
 $CFG['GEN']['filesigsecret']=[random_bytes(32)];
 if (!mkdir($argv[2],0700)) exit(2);
 $CFG['GEN']['stem_import_usage_dir']=$argv[2].'/usage';
-$draft=stemStudioConvertDocument(['type'=>'document','bytes'=>file_get_contents($argv[1])],'Benchmark');
+require_once __DIR__.'/../includes/stemstudioimportstatus.php';
+$checkpoint=static function (string $stage,array $draft) use ($argv) {
+    $path=$argv[2].'/checkpoint.json';
+    $snapshot=stemStudioCheckpoint([],$stage,$draft);
+    foreach ($snapshot['draft']['questions'] as $q) {
+        if (empty($q['diagram'])) continue;
+        $image=stemStudioFigurePath($q['diagram']['id']);
+        $to=$argv[2].'/'.basename($image);
+        if (!is_file($to) && !copy(dirname(__DIR__).$image,$to)) throw new RuntimeException('Missing recovery figure');
+    }
+    $json=json_encode($snapshot,JSON_THROW_ON_ERROR);
+    if (file_put_contents($path.'.tmp',$json)!==strlen($json) || !rename($path.'.tmp',$path)) {
+        throw new RuntimeException('Checkpoint write failed');
+    }
+};
+$draft=stemStudioConvertDocument(['checkpoint'=>$checkpoint,'type'=>'document','bytes'=>file_get_contents($argv[1])],'Benchmark');
 foreach ($draft['questions'] as $q) {
     if (isset($q['diagram'])) {
         $path=stemStudioFigurePath($q['diagram']['id']);
