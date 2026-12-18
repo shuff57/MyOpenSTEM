@@ -1,0 +1,649 @@
+PACKAGE DESCRIPTION
+MyOpenSTEM interactive sims starter pack
+INSTALLNAME
+MyOpenSTEM
+
+START LIBRARY
+ID
+1
+UID
+9000000291877157
+LASTMODDATE
+1797621873
+OWNERID
+1
+USERIGHTS
+8
+NAME
+Interactive sims starter pack
+PARENT
+0
+
+START LIBRARY
+ID
+2
+UID
+9000004039343423
+LASTMODDATE
+1797621873
+OWNERID
+1
+USERIGHTS
+8
+NAME
+Physics
+PARENT
+1
+
+START LIBRARY
+ID
+3
+UID
+9000002888848958
+LASTMODDATE
+1797621873
+OWNERID
+1
+USERIGHTS
+8
+NAME
+Biology
+PARENT
+1
+
+START LIBRARY
+ID
+4
+UID
+9000001524284818
+LASTMODDATE
+1797621873
+OWNERID
+1
+USERIGHTS
+8
+NAME
+Chemistry
+PARENT
+1
+
+START LIBRARY ITEMS
+LIBID
+2
+QSETIDS
+0,1,2,3,4,6
+
+START LIBRARY ITEMS
+LIBID
+3
+QSETIDS
+5
+
+START LIBRARY ITEMS
+LIBID
+4
+QSETIDS
+7
+
+START QUESTION
+QID
+0
+
+UQID
+9000002610274389
+
+LASTMOD
+1797621873
+
+DESCRIPTION
+Circuit builder: wire the resistors to read a target current
+
+AUTHOR
+MyOpenSTEM
+
+OWNERID
+1
+
+USERIGHTS
+2
+
+CONTROL
+loadlibrary("circuit")
+$prob = circuitproblem(rand(1,1000000))
+$V = $prob[0]
+$R = $prob[1]
+$target = $prob[2]
+$tol = $prob[3]
+$rlist = joinarray($R,", ")
+$stua = $stuanswers[$thisq]
+$sim = circuitsetup($stua,$thisq,null,array("V"=>$V,"R"=>$R,"target"=>$target,"tol"=>$tol))
+$answer = circuitscore($stua,$V,$R,$target,$tol)
+$showanswer = "Any wiring that reads $target A (give or take $tol A), for example ".circuitexample($V,$R,$target,$tol)
+
+QCONTROL
+
+
+QTYPE
+string
+
+QTEXT
+<p>A battery of $V volts and resistors of $rlist ohms are available. Wire all of them, each one exactly once, so that the ammeter reads $target A, give or take $tol A. Each resistor is either in the series chain or in the parallel bank. Click a resistor to move it between the two.</p>
+$sim
+<p>Your wiring, written as S: the series resistor values, a bar, then P: the parallel resistor values (like S:r1,r2|P:r3, with the ohm values in place of r1, r2, r3): $answerbox</p>
+
+ANSWER
+
+
+SOLUTION
+
+
+SOLUTIONOPTS
+0
+
+EXTREF
+
+
+LICENSE
+1
+
+ANCESTORAUTHORS
+
+
+OTHERATTRIBUTION
+
+
+START QUESTION
+QID
+1
+
+UQID
+9000004287808102
+
+LASTMOD
+1797621873
+
+DESCRIPTION
+Free fall: choose the release height for a target fall time
+
+AUTHOR
+MyOpenSTEM
+
+OWNERID
+1
+
+USERIGHTS
+2
+
+CONTROL
+loadlibrary("freefall")
+$names = array("Earth","the Moon","Mars","Jupiter")
+$gs = array(9.8,1.6,3.7,24.8)
+$pl = rand(0,3)
+$g = $gs[$pl]
+$name = $names[$pl]
+$h0 = rand(round(1.2*$g,0),round(8*$g,0))
+$T = round(freefalltime($h0,$g),1)
+$tol = 0.1
+$stua = $stuanswers[$thisq]
+$sim = freefallsetup($stua,$thisq,null,array("planet"=>$name,"g"=>$g,"target"=>$T,"tol"=>$tol))
+$answer = freefallscore($stua,$g,$T,$tol)
+$w = freefallwindow($T,$tol,$g)
+$showanswer = "Release height about ".round(freefallheight($T,$g),1)." m (any height from ".round($w[0],1)." to ".round($w[1],1)." m)"
+
+QCONTROL
+
+
+QTYPE
+string
+
+QTEXT
+<p>An object is dropped from rest on $name, where the gravitational acceleration is $g m/s<sup>2</sup>. Set the release height so that it reaches the ground after $T s, give or take $tol s. Ignore air resistance.</p>
+<p>Drop it as many times as you like. The height in the box is the one that is graded.</p>
+$sim
+<p>Release height (meters): $answerbox</p>
+
+ANSWER
+
+
+SOLUTION
+
+
+SOLUTIONOPTS
+0
+
+EXTREF
+
+
+LICENSE
+1
+
+ANCESTORAUTHORS
+
+
+OTHERATTRIBUTION
+
+
+START QUESTION
+QID
+2
+
+UQID
+9000000399412710
+
+LASTMOD
+1797621873
+
+DESCRIPTION
+Inclined plane: set the ramp angle for a target acceleration
+
+AUTHOR
+MyOpenSTEM
+
+OWNERID
+1
+
+USERIGHTS
+2
+
+CONTROL
+loadlibrary("incline")
+$mu = round(rand(2,9)/20,2)
+$g = 9.8
+$lo = max(15,ceil(inclineangle(1,$mu,$g)))
+$th = rand($lo,50)
+$target = round(inclineaccel($th,$mu,$g),1)
+$tol = 0.1
+$stua = $stuanswers[$thisq]
+$sim = inclinesetup($stua,$thisq,null,array("mu"=>$mu,"g"=>$g,"target"=>$target,"tol"=>$tol))
+$answer = inclinescore($stua,$mu,$target,$tol,$g)
+$band = inclineband($target,$tol,$mu,$g)
+$showanswer = "Any ramp angle from ".$band[0]." to ".$band[1]." degrees"
+
+QCONTROL
+
+
+QTYPE
+string
+
+QTEXT
+<p>A block rests on a ramp whose surface has a coefficient of kinetic friction of $mu. Use g = $g m/s<sup>2</sup>. Set the ramp angle so that the block accelerates down the ramp at $target m/s<sup>2</sup> (give or take $tol m/s<sup>2</sup>).</p>
+<p>Release the block as many times as you like. The angle in the box is the one that is graded.</p>
+$sim
+<p>Ramp angle (degrees): $answerbox</p>
+
+ANSWER
+
+
+SOLUTION
+
+
+SOLUTIONOPTS
+0
+
+EXTREF
+
+
+LICENSE
+1
+
+ANCESTORAUTHORS
+
+
+OTHERATTRIBUTION
+
+
+START QUESTION
+QID
+3
+
+UQID
+9000000384529237
+
+LASTMOD
+1797621873
+
+DESCRIPTION
+Pendulum: choose the string length for a target period
+
+AUTHOR
+MyOpenSTEM
+
+OWNERID
+1
+
+USERIGHTS
+2
+
+CONTROL
+loadlibrary("pendulum")
+$names = array("Earth","the Moon","Mars","Jupiter")
+$gs = array(9.8,1.6,3.7,24.8)
+$k = rand(0,3)
+$planet = $names[$k]
+$g = $gs[$k]
+$L0 = round(rand(30,200)*$g/980,3)
+$target = round(round(pendulumperiod($L0,$g)*20,0)/20,2)
+$tol = 0.05
+$lo = round(pendulumlength($target-$tol,$g),3)
+$hi = round(pendulumlength($target+$tol,$g),3)
+$stua = $stuanswers[$thisq]
+$sim = pendulumsetup($stua,$thisq,null,array("g"=>$g,"target"=>$target,"tol"=>$tol,"planet"=>$planet))
+$answer = pendulumscore($stua,$g,$target,$tol)
+$showanswer = "A string length of about ".round(pendulumlength($target,$g),3)." m (anything from ".$lo." m to ".$hi." m works)"
+
+QCONTROL
+
+
+QTYPE
+string
+
+QTEXT
+<p>A simple pendulum, a small bob on a light string, swings on $planet, where g = $g m/s<sup>2</sup>. Choose the string length so that its period is $target seconds, give or take $tol seconds.</p>
+<p>Use the small-angle formula T = 2&pi;&radic;(<i>L</i>/<i>g</i>), with <i>T</i> in seconds, <i>L</i> in meters and <i>g</i> in m/s<sup>2</sup>. The pendulum in the picture swings through only about 8&deg; each side, so the formula applies.</p>
+<p>Press Swing to time 10 swings as often as you like. The length in the box is the one that is graded.</p>
+$sim
+<p>String length (meters): $answerbox</p>
+
+ANSWER
+
+
+SOLUTION
+
+
+SOLUTIONOPTS
+0
+
+EXTREF
+
+
+LICENSE
+1
+
+ANCESTORAUTHORS
+
+
+OTHERATTRIBUTION
+
+
+START QUESTION
+QID
+4
+
+UQID
+9000003515757175
+
+LASTMOD
+1797621873
+
+DESCRIPTION
+Projectile launcher: set the launch angle to land on the target
+
+AUTHOR
+MyOpenSTEM
+
+OWNERID
+1
+
+USERIGHTS
+2
+
+CONTROL
+loadlibrary("projectile")
+$v0 = rand(15,25)
+$th = rand(20,70)
+$h = 0
+$target = floor(projrange($v0,$th,$h))
+$tol = max(1,round($target*0.03,1))
+$stua = $stuanswers[$thisq]
+$sim = projsetup($stua,$thisq,null,array("v0"=>$v0,"target"=>$target,"tol"=>$tol,"h"=>$h))
+$answer = projscore($stua,$v0,$target,$tol,$h)
+$showanswer = "Launch at ".joinarray(projangles($v0,$target,$h)," or ")." degrees"
+
+QCONTROL
+
+
+QTYPE
+string
+
+QTEXT
+<p>A launcher fires a ball at $v0 m/s from ground level. Set the launch angle so the ball lands on the green target, $target m from the launcher (give or take $tol m). Ignore air resistance and use g = 9.8 m/s<sup>2</sup>.</p>
+<p>Launch as many test shots as you like. The angle in the box is the one that is graded.</p>
+$sim
+<p>Launch angle (degrees): $answerbox</p>
+
+ANSWER
+
+
+SOLUTION
+
+
+SOLUTIONOPTS
+0
+
+EXTREF
+
+
+LICENSE
+1
+
+ANCESTORAUTHORS
+
+
+OTHERATTRIBUTION
+
+
+START QUESTION
+QID
+5
+
+UQID
+9000000226986452
+
+LASTMOD
+1797621873
+
+DESCRIPTION
+Punnett square: choose the parents for a target offspring percentage
+
+AUTHOR
+MyOpenSTEM
+
+OWNERID
+1
+
+USERIGHTS
+2
+
+CONTROL
+loadlibrary("punnett")
+$tr = punnetttrait(rand(0,5))
+$trait = $tr[0]
+$dom = $tr[1]
+$rec = $tr[2]
+$L = $tr[3]
+$l = strtolower($L)
+$p1 = rand(0,2)
+$p2 = rand(0,2)
+$asks = array("dominant","recessive")
+$ask = $asks[rand(0,1)]
+$names = array("dominant"=>$dom,"recessive"=>$rec)
+$askname = $names[$ask]
+$target = punnettpercent($p1,$p2,$ask)
+$stua = $stuanswers[$thisq]
+$sim = punnettsetup($stua,$thisq,null,array("letter"=>$L,"dom"=>$dom,"rec"=>$rec,"trait"=>$trait,"ask"=>$ask,"target"=>$target))
+$answer = punnettscore($stua,$L,$ask,$target)
+$showanswer = "Any of: ".joinarray(punnettcrosses($L,$ask,$target)," or ")
+
+QCONTROL
+
+
+QTYPE
+string
+
+QTEXT
+<p>For the gene that controls $trait, the allele $L ($dom) is dominant over the allele $l ($rec). Choose the genotype of each parent so that exactly $target percent of their offspring show $askname.</p>
+$sim
+<p>Write the cross as two genotypes with an x between them, parent 1 first. Cross: $answerbox</p>
+
+ANSWER
+
+
+SOLUTION
+
+
+SOLUTIONOPTS
+0
+
+EXTREF
+
+
+LICENSE
+1
+
+ANCESTORAUTHORS
+
+
+OTHERATTRIBUTION
+
+
+START QUESTION
+QID
+6
+
+UQID
+9000003543597489
+
+LASTMOD
+1797621873
+
+DESCRIPTION
+Hooke law: hang the right mass to stretch the spring to the marked line
+
+AUTHOR
+MyOpenSTEM
+
+OWNERID
+1
+
+USERIGHTS
+2
+
+CONTROL
+loadlibrary("spring")
+$k = randfrom("10,20,25,40,50")
+$g = 9.8
+$hidden = 50*rand(1,16)
+$target = round(springstretch($hidden,$k,$g),1)
+$tol = 0.2
+$band = springmassrange($target,$tol,$k,$g)
+$stua = $stuanswers[$thisq]
+$sim = springsetup($stua,$thisq,null,array("k"=>$k,"g"=>$g,"target"=>$target,"tol"=>$tol))
+$answer = springscore($stua,$k,$target,$tol,$g)
+$showanswer = "Hang ".$hidden." g (".springbreakdown($hidden)."), or any total from ".$band[0]." to ".$band[1]." g"
+
+QCONTROL
+
+
+QTYPE
+string
+
+QTEXT
+<p>A spring with spring constant k = $k N/m hangs from a support beside a ruler marked in centimeters. Use g = 9.8 m/s<sup>2</sup>. Hang mass tokens on the hook so the spring stretches to the green target line, $target cm below its unstretched position (give or take $tol cm). The total mass can be at most 1000 g.</p>
+<p>Add and remove tokens as often as you like. The total mass in the box is the one that is graded.</p>
+$sim
+<p>Total mass (grams): $answerbox</p>
+
+ANSWER
+
+
+SOLUTION
+
+
+SOLUTIONOPTS
+0
+
+EXTREF
+
+
+LICENSE
+1
+
+ANCESTORAUTHORS
+
+
+OTHERATTRIBUTION
+
+
+START QUESTION
+QID
+7
+
+UQID
+9000001488649531
+
+LASTMOD
+1797621873
+
+DESCRIPTION
+Acid-base titration: stop adding base at the equivalence point
+
+AUTHOR
+MyOpenSTEM
+
+OWNERID
+1
+
+USERIGHTS
+2
+
+CONTROL
+loadlibrary("titration")
+$cas = array(0.05,0.10,0.20)
+$vas = array(20,25,30)
+$cbs = array(0.05,0.10,0.20)
+$eq = 0
+while ($eq < 10 || $eq > 45) {
+  $ca = $cas[rand(0,2)]
+  $va = $vas[rand(0,2)]
+  $cb = $cbs[rand(0,2)]
+  $eq = titrationeq($ca,$va,$cb)
+}
+$vmax = 60
+$tol = 0.1
+$stua = $stuanswers[$thisq]
+$sim = titrationsetup($stua,$thisq,null,array("ca"=>$ca,"va"=>$va,"cb"=>$cb,"tol"=>$tol,"vmax"=>$vmax))
+$answer = titrationscore($stua,$ca,$va,$cb,$tol,$vmax)
+$showanswer = "About $eq mL of NaOH (any volume within $tol mL of that)"
+
+QCONTROL
+
+
+QTYPE
+string
+
+QTEXT
+<p>A flask holds $va mL of $ca M hydrochloric acid (HCl). It is titrated with $cb M sodium hydroxide (NaOH) from a burette. Add base until you reach the equivalence point, to within $tol mL.</p>
+<p>Add as much base as you like and watch the pH meter, the indicator and the curve. The volume in the box is the one that is graded.</p>
+$sim
+<p>Volume of NaOH added (mL): $answerbox</p>
+
+ANSWER
+
+
+SOLUTION
+
+
+SOLUTIONOPTS
+0
+
+EXTREF
+
+
+LICENSE
+1
+
+ANCESTORAUTHORS
+
+
+OTHERATTRIBUTION
+

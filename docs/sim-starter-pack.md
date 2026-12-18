@@ -15,6 +15,25 @@ Eight graded simulations for MyOpenSTEM questions. In each, the student manipula
 
 All eight use the String question type. Each guide has a ready-to-paste sample question (the `control` and `qtext` blocks), what the sim shows the student, and the test commands. A sim needs one line in the question code, `loadlibrary("<name>")`, plus the sample question's setup and scoring calls.
 
+## Importing the pack
+
+`docs/sim-starter-pack.imas` is an importable question library with one sample question per sim: 8 questions in a library called **Interactive sims starter pack**, with **Physics**, **Chemistry** and **Biology** sub-libraries. The libraries are open to all and the questions can be used and copied as a template.
+
+1. The server needs the sim libraries (`assessment/libs/<name>.php`), so deploy first. A question that loads a library the server doesn't have shows an error.
+2. Sign in as an administrator, open `/admin/importlib.php` (Admin, then Import Question Libraries) and upload the file. Only administrators can import libraries.
+3. Leave the defaults: all four libraries selected, "Use rights in import", and "Update existing if not edited locally". Press **Import Libraries**. A first import reports 4 new libraries, 8 new questions and 8 new library items.
+4. The libraries are stored as open to all (library use rights 8, the importer's own "Open to all" option), so any teacher can browse them in the question library when adding questions to an assessment.
+
+Importing the file again creates nothing new. If a sim's sample question has been improved and the pack regenerated, importing updates that question in place.
+
+To regenerate the pack after changing a sim's sample question (PHP runs in a container on this machine):
+
+```sh
+podman run --rm -v "$PWD":/app:z -w /app docker.io/library/php:8.4-apache-bookworm php util/makesimpack.php
+```
+
+It reads the `control` and `qtext` blocks from `docs/<name>-sim.md`, so the pack and the guides cannot drift. `php util/makesimpack.php --check` fails if the committed file is stale, and it refuses any line the importer would mangle (a line that is exactly `CONTROL` or `QTEXT`, or one over 4000 bytes). A question's `LASTMOD` is kept unless that question's content changed, because the importer only updates a question that is newer than the one it already has.
+
 ## Writing another
 
 `docs/sim-authoring.md` is the contract and the mechanics, with the mistakes that cost time on these eight. A new sim is a library, a help page, a doc with a sample question, and three tests.
@@ -26,7 +45,7 @@ sh tests/sims_all.sh          # every sim: unit, engine and live tests, three li
 LIVE=0 sh tests/sims_all.sh   # skip the live tests (about 15 seconds)
 ```
 
-`tests/sims_together.php` checks that all the libraries load in one process, share no function names, and never reuse a DOM id on one page. The live tests run as a student in the real assessment app against an isolated throwaway stack.
+`tests/sims_together.php` checks that all the libraries load in one process, share no function names, and never reuse a DOM id on one page. `tests/sim_pack.sh` imports the pack through the real importer in a throwaway stack and checks what it stored. The live tests run as a student in the real assessment app against an isolated throwaway stack.
 
 ## Open design question
 
