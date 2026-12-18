@@ -12,7 +12,7 @@ require_once '../includes/stemstudiofigurereview.php';
 $usageRoot = $CFG['GEN']['stem_import_usage_dir'] ?? '';
 $pagetitle = _('AI models');
 $tasks = stemStudioModelTasks();
-$providers = ['claude' => _('Claude'), 'ollama' => _('Ollama')];
+$providers = ['claude' => _('Claude'), 'openai' => _('OpenAI'), 'ollama' => _('Ollama')];
 $settings = stemStudioModelSettings();
 $token = $_SESSION['stem_model_settings_token'] ??= bin2hex(random_bytes(32));
 $error = '';
@@ -48,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $models[$task] = ['provider' => '', 'model' => ''];
                 continue;
             }
-            if (!is_string($value) || !preg_match('~^(claude|ollama)\|([A-Za-z0-9][A-Za-z0-9_./:@+\-]{0,159})$~D', $value, $match)) {
+            if (!is_string($value) || !preg_match('~^(claude|openai|ollama)\|([A-Za-z0-9][A-Za-z0-9_./:@+\-]{0,159})$~D', $value, $match)) {
                 throw new InvalidArgumentException(sprintf(_('Choose an available model for %s.'), $label));
             }
             $selection = ['provider' => $match[1], 'model' => $match[2]];

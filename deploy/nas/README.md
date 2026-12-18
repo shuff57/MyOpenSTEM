@@ -46,6 +46,8 @@ Set `IMATHAS_AI_OLLAMA_URL` to an Ollama server that the app container can reach
 
 To connect Claude, store the Anthropic API key in a file outside the checkout in a private directory and set `IMATHAS_AI_CLAUDE_KEY_FILE` to its absolute path. Docker Compose mounts the file read-only in the app container. The file needs to be readable by the app process inside the container. Recreate the app after connecting or rotating the key.
 
+To use OpenAI for hints, drafting and rubric grading, store a project-scoped OpenAI key in a private file outside the checkout and set `IMATHAS_AI_OPENAI_KEY_FILE` to its absolute path. Compose mounts it read-only in both `app` and `grade-worker`, so recreate both after connecting or rotating it. Then choose an OpenAI model per task under **AI model settings**. Source and PDF worksheet drafting still requires Claude. The key's project should have its own spending limit.
+
 Full site administrators can open **AI model settings** from the home page. Set `IMATHAS_AI_ADMIN_ID` to give a designated Course Creator access to this page. Choose a model separately for question drafting and repair, student hints, and rubric grading. The saved selections apply to every account.
 
 Set `IMATHAS_AI_ALLOW_RESPONSE_TEXT=1` to let teachers request rubric suggestions. Select a local Ollama grading model to keep response text on the NAS. Each teacher enables grading for an assessment, enters the rubric, and reviews the suggested scores before applying selected grades.

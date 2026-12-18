@@ -45,13 +45,17 @@ function stemStudioProviderReady(string $provider): bool {
         $keyPath = $CFG['GEN']['stem_ai_claude_key_file'] ?? '';
         return is_file($keyPath) && is_readable($keyPath) && filesize($keyPath) > 0;
     }
+    if ($provider === 'openai') {
+        $keyPath = $CFG['GEN']['stem_ai_openai_key_file'] ?? '';
+        return is_file($keyPath) && is_readable($keyPath) && filesize($keyPath) > 0;
+    }
     return false;
 }
 
 function stemStudioModelReady(string $task = 'draft'): bool {
     if (StemStudioWorksheetModels::$active) return (in_array($task,['draft','hint'],true) ||
         ($task==='review' && StemStudioWorksheetModels::canReview())) && StemStudioWorksheetModels::ready();
-    if (!stemStudioProviderReady('ollama') && !stemStudioProviderReady('claude')) {
+    if (!stemStudioProviderReady('ollama') && !stemStudioProviderReady('claude') && !stemStudioProviderReady('openai')) {
         return false;
     }
     $selection = stemStudioModelSettings()['document'][$task] ?? [];
@@ -78,6 +82,14 @@ function stemStudioAiRequest(string $provider, string $path, ?array $payload, in
         }
         $headers[] = 'Authorization: Bearer ' . $key;
         $headers[] = 'anthropic-version: 2026-10-21';
+        $protocols = CURLPROTO_HTTPS;
+    } elseif ($provider === 'openai') {
+        $url = 'https://api.openai.com/v1' . $path;
+        $key = trim((string)file_get_contents($CFG['GEN']['stem_ai_openai_key_file'], false, null, 0, 1024));
+        if ($key === '' || strpbrk($key, "\r\n") !== false) {
+            throw new RuntimeException(_('The site administrator can check the OpenAI API key.'));
+        }
+        $headers[] = 'Authorization: Bearer ' . $key;
         $protocols = CURLPROTO_HTTPS;
     } else {
         $url = rtrim($CFG['GEN']['stem_ai_url'], '/') . $path;
@@ -122,6 +134,26 @@ function stemStudioAiRequest(string $provider, string $path, ?array $payload, in
                 429 => _('Claude reached its rate limit. Try again in a moment.'),
                 default => $message,
             };
+            // Anthropic reports an empty balance as a 400, which would otherwise look like a transient failure.
+            if ($status === 400 && is_string($response) && stripos($response, 'credit balance') !== false) {
+                throw new RuntimeException(_('The Claude API account is out of credit. Ask the site administrator to add credit.'));
+            }
+        } elseif ($provider === 'openai') {
+            $errorCode = '';
+            if (is_string($response) && is_array($body = json_decode($response, true))) {
+                $errorCode = (string)($body['error']['code'] ?? $body['error']['type'] ?? '');
+            }
+            // A spent quota is a billing problem, not a rate limit, so it is neither retried nor shown as one.
+            if (in_array($errorCode, ['insufficient_quota', 'billing_hard_limit_reached'], true)) {
+                throw new RuntimeException(_('The OpenAI project is out of quota. Ask the site administrator to check billing.'));
+            }
+            $message = match ($status) {
+                401 => _('OpenAI rejected the API key. Ask the site administrator to check it.'),
+                403 => _('The OpenAI API key cannot access this request.'),
+                404 => _('The configured OpenAI model is unavailable for this API key.'),
+                429 => _('OpenAI reached its rate limit. Try again in a moment.'),
+                default => $message,
+            };
         }
         if ($status === 429 || $status === 0 || $status >= 500) {
             $delay = ($retryAfter ?? 0) > 0 ? $retryAfter : ($status === 429 ? 60 : 30);
@@ -133,7 +165,17 @@ function stemStudioAiRequest(string $provider, string $path, ?array $payload, in
     if (!is_array($reply)) {
         throw new RuntimeException(_('The AI service returned an invalid result.'));
     }
+    stemStudioAiUsage(is_array($reply['usage'] ?? null) ? $reply['usage'] : null);
     return $reply;
+}
+
+// Token usage reported by the most recent AI reply, so cost can be measured without a metering run.
+function stemStudioAiUsage(?array $usage = null): ?array {
+    static $last = null;
+    if (func_num_args() > 0) {
+        $last = $usage;
+    }
+    return $last;
 }
 
 function stemStudioAvailableModels(string $provider): array {
@@ -143,6 +185,14 @@ function stemStudioAvailableModels(string $provider): array {
     if ($provider === 'claude') {
         $catalog = stemStudioAiRequest($provider, '/v1/models?limit=40', null, 5);
         return array_values(array_filter(array_column($catalog['data'] ?? [], 'id'), 'is_string'));
+    }
+    if ($provider === 'openai') {
+        $catalog = stemStudioAiRequest($provider, '/models', null, 8);
+        $ids = array_filter(array_column($catalog['data'] ?? [], 'id'), 'is_string');
+        $ids = array_filter($ids, static fn(string $id): bool => preg_match('/^gpt-[A-Za-z0-9._\-]+$/D', $id) === 1
+            && preg_match('/embed|tts|image|audio|transcribe|realtime|moderation|search/i', $id) !== 1);
+        sort($ids);
+        return array_values($ids);
     }
     $catalog = stemStudioAiRequest($provider, '/api/tags', null, 5);
     return array_values(array_filter(array_column($catalog['models'] ?? [], 'name'), 'is_string'));
@@ -163,6 +213,26 @@ function stemStudioClaudeSchema(array $schema): array {
         $schema['items'] = stemStudioClaudeSchema($schema['items']);
     }
     return $schema;
+}
+
+// OpenAI strict output needs every object closed and every property required. Anything else uses plain JSON mode.
+function stemStudioOpenAiStrict(array $schema): bool {
+    if (($schema['type'] ?? null) === 'object') {
+        $properties = $schema['properties'] ?? [];
+        if (($schema['additionalProperties'] ?? null) !== false || !is_array($properties)) {
+            return false;
+        }
+        $required = $schema['required'] ?? [];
+        if (!is_array($required) || array_diff(array_keys($properties), $required) || array_diff($required, array_keys($properties))) {
+            return false;
+        }
+        foreach ($properties as $child) {
+            if (!is_array($child) || !stemStudioOpenAiStrict($child)) {
+                return false;
+            }
+        }
+    }
+    return !isset($schema['items']) || (is_array($schema['items']) && stemStudioOpenAiStrict($schema['items']));
 }
 
 // Model and credential selection is controlled by site settings, independently of request data.
@@ -198,6 +268,28 @@ function stemStudioModel(string $instruction, array $content, string $task = 'dr
                 $message .= $block['text'];
             }
         }
+    } elseif ($provider === 'openai') {
+        // Reasoning tokens count against the completion limit, so each task gets room beyond its visible output.
+        [$effort, $limit] = match ($task) {
+            'hint' => ['low', 4096],
+            'grade' => ['medium', 8192],
+            default => ['medium', 16384],
+        };
+        $payload = ['model' => $model, 'reasoning_effort' => $effort, 'max_completion_tokens' => $limit,
+            'messages' => [['role' => 'system', 'content' => $instruction], $userMessage]];
+        if ($schema !== null && stemStudioOpenAiStrict($schema)) {
+            $payload['response_format'] = ['type' => 'json_schema',
+                'json_schema' => ['name' => $task . '_result', 'strict' => true, 'schema' => $schema]];
+        } else {
+            $payload['response_format'] = ['type' => 'json_object'];
+            $payload['messages'][0]['content'] .= "\n\nRespond with a single JSON object.";
+        }
+        $reply = stemStudioAiRequest($provider, '/chat/completions', $payload, 90);
+        $choice = $reply['choices'][0] ?? [];
+        if (($choice['finish_reason'] ?? '') === 'length' || !empty($choice['message']['refusal'])) {
+            throw new RuntimeException(_('The AI model did not finish its answer. Try again.'));
+        }
+        $message = (string)($choice['message']['content'] ?? '');
     } else {
         $payload = ['model' => $model, 'stream' => false, 'think' => false, 'options' => ['temperature' => 0.15],
             'messages' => [['role' => 'system', 'content' => $instruction], $userMessage]];

@@ -45,6 +45,7 @@ services:
       IMATHAS_AI_ADMIN_ID: ${IMATHAS_AI_ADMIN_ID:-0}
     secrets:
       - claude_api_key
+      - openai_api_key
       - worksheet_inference_key
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -73,6 +74,7 @@ services:
     environment: *ai-environment
     secrets:
       - claude_api_key
+      - openai_api_key
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -125,3 +127,5 @@ secrets:
     file: ${IMATHAS_WORKSHEET_INFERENCE_KEY_FILE:-/dev/null}
   claude_api_key:
     file: ${IMATHAS_AI_CLAUDE_KEY_FILE:-/dev/null}
+  openai_api_key:
+    file: ${IMATHAS_AI_OPENAI_KEY_FILE:-/dev/null}

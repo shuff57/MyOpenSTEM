@@ -132,6 +132,10 @@ For each criterion, ground the score in a specific phrase or an idea expressed a
 Score criteria independently. Follow any partial-credit rules in the rubric. Otherwise, half credit is appropriate when a response shows a correct piece of the reasoning or result but leaves another required piece unstated. Recognizing a process and saying what drives it can earn partial credit when the required mechanism is missing. Give no credit for evidence that is absent or contradicted; do not infer missing work from the question alone.
 Check that each deduction matches the evidence. In the feedback, acknowledge what the response got right and name the most useful change for this part. For a full-credit answer, confirm the reasoning without asking for a restatement.
 GUIDANCE;
+    } elseif ($model['provider'] === 'openai') {
+        $instruction .= "\n\n" . <<<'GUIDANCE'
+When a criterion names a specific rule, theorem, reason or method, award it only if the response relies on that one or an equivalent. A response that cites a different or invalid rule, even while stating the same conclusion, earns no credit for that criterion. Score each criterion independently and do not give credit for a conclusion that rests on invalid reasoning.
+GUIDANCE;
     }
     $reply = stemStudioModel($instruction, ['part' => $part + 1, 'question' => mb_substr(stemStudioPlain($render['html']), 0, 6500),
         'response' => $context['response'], 'rubric' => $criteria], 'grade', $schema);

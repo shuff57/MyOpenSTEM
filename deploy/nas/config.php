@@ -38,6 +38,7 @@ if (is_file('/run/secrets/worksheet_inference_key') && filesize('/run/secrets/wo
     $CFG['GEN']['stem_worksheet_cheaper_key_file']='/run/secrets/worksheet_inference_key';
 }
 $CFG['GEN']['stem_ai_claude_key_file'] = '/run/secrets/claude_api_key';
+$CFG['GEN']['stem_ai_openai_key_file'] = '/run/secrets/openai_api_key';
 $CFG['GEN']['stem_redraw_cache_dir'] = '/var/www/html/privfilestore/worksheet-redraws';
 $CFG['GEN']['stem_import_usage_dir'] = '/var/www/html/privfilestore/worksheet-usage';
 $CFG['LEFTHANDDEV'] = [
