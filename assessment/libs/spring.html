@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+    <title>spring help</title>
+    <link rel="stylesheet" href="help.css?v=112325" type="text/css" />
+</head><body>
+<a name="top" id="top"></a>
+<p id="libhelpback"><a href="libhelp.php">&laquo; Back to Macro Library list</a> <a id="floating-top-btn" href="#top">&uarr; Top</a></p>
+<h1>Macro Library spring</h1>
+<p>Spring - an interactive, graded hanging spring simulation.</p>
+<p>A spring hangs beside a ruler marked in centimeters. The student hangs mass tokens (50 g, 100 g or 200 g,
+up to 1000 g in all) on the hook, watches the spring stretch and bounce to rest, and tries to bring it to a
+marked target line. They can change the masses as often as they like; the total mass left in the answer box
+is the one that is graded. Typing a total in the box works too: the sim hangs 200 g, 100 g and 50 g tokens for
+it, with any remainder shown as extra mass.</p>
+<p>Use it with the <strong>String</strong> question type. The browser only draws and animates. The score is
+decided on the server, by computing the stretch x = m g / k for the submitted total and checking it against
+the target zone. Any total in the zone scores however it was made from tokens, and the correct total is never
+sent to the browser.</p>
+<ul>
+    <li><a href="#springsetup">springsetup</a></li>
+    <li><a href="#springscore">springscore</a></li>
+    <li><a href="#springstretch">springstretch</a></li>
+    <li><a href="#springmass">springmass</a></li>
+    <li><a href="#springmassrange">springmassrange</a></li>
+    <li><a href="#springbreakdown">springbreakdown</a></li>
+</ul>
+
+<h2>Example</h2>
+<p>Question type String. Common Control:</p>
+<pre>loadlibrary("spring")
+$k = randfrom("10,20,25,40,50")
+$g = 9.8
+$hidden = 50*rand(1,16)
+$target = round(springstretch($hidden,$k,$g),1)
+$tol = 0.2
+$band = springmassrange($target,$tol,$k,$g)
+$stua = $stuanswers[$thisq]
+$sim = springsetup($stua,$thisq,null,array("k"=&gt;$k,"g"=&gt;$g,"target"=&gt;$target,"tol"=&gt;$tol))
+$answer = springscore($stua,$k,$target,$tol,$g)
+$showanswer = "Hang ".$hidden." g (".springbreakdown($hidden)."), or any total from ".$band[0]." to ".$band[1]." g"</pre>
+<p>Question Text:</p>
+<pre>&lt;p&gt;A spring with spring constant k = $k N/m hangs from a support beside a ruler marked in centimeters.
+Use g = 9.8 m/s&lt;sup&gt;2&lt;/sup&gt;. Hang mass tokens on the hook so the spring stretches to the green target line,
+$target cm below its unstretched position (give or take $tol cm). The total mass can be at most 1000 g.&lt;/p&gt;
+$sim
+&lt;p&gt;Total mass (grams): $answerbox&lt;/p&gt;</pre>
+<p>$hidden only picks a target that is always reachable: a multiple of 50 g can always be hung from the
+tokens. Keep tol below half of the stretch of one 50 g step (50 g &times; 9.8 / k, which is 0.98 cm at k = 50),
+or neighbouring totals will also score.</p>
+
+<h3 id="springsetup"><a name="springsetup">springsetup</a></h3>
+<p><strong>springsetup(stuans, qn, [part, options])</strong></p>
+<p>Returns the simulation HTML. Put it in the question text next to $answerbox.</p>
+<ul>
+    <li><strong>stuans</strong>: <code>$stuanswers[$thisq]</code>, or <code>$stuanswers[$thisq][$part]</code> in a multipart question. The sim reopens at the student's saved total.</li>
+    <li><strong>qn</strong>: <code>$thisq</code></li>
+    <li><strong>part</strong>: the part number in a multipart question, or null.</li>
+    <li><strong>options</strong>: an array with
+        <ul>
+            <li><strong>k</strong>: spring constant, N/m</li>
+            <li><strong>g</strong>: gravitational acceleration (default 9.8)</li>
+            <li><strong>target</strong>: stretch of the target line, cm below the unstretched hook position</li>
+            <li><strong>tol</strong>: half-width of the target zone, cm. Must match the tol given to springscore.</li>
+            <li><strong>title</strong>: description for screen reader users (a default is generated)</li>
+        </ul>
+    </li>
+</ul>
+
+<h3 id="springscore"><a name="springscore">springscore</a></h3>
+<p><strong>springscore(stuans, k, target, tol, [g, part])</strong></p>
+<p>Use as the <code>$answer</code> of a String question. Returns the student's own answer when the total mass in it
+stretches the spring to within tol cm of target, otherwise a value that can never equal the student's answer. The answer
+must be a plain number of grams from 0 to 1000; blank, text, negative numbers and totals over 1000 never score.</p>
+<p>In a multipart question pass <code>$stuanswers[$thisq][$part]</code> and leave part off, or pass the whole
+<code>$stuanswers[$thisq]</code> array together with the part number. An array without a part is never graded
+by guessing.</p>
+
+<h3 id="springstretch"><a name="springstretch">springstretch</a></h3>
+<p><strong>springstretch(m_grams, k, [g])</strong></p>
+<p>The equilibrium stretch in cm of a spring with constant k (N/m) holding m grams: x = m g / k with m in kg.
+For example 200 g on k = 20 N/m gives 9.8 cm.</p>
+
+<h3 id="springmass"><a name="springmass">springmass</a></h3>
+<p><strong>springmass(x_cm, k, [g])</strong></p>
+<p>The mass in grams that stretches the spring x cm. The inverse of springstretch.</p>
+
+<h3 id="springmassrange"><a name="springmassrange">springmassrange</a></h3>
+<p><strong>springmassrange(target, tol, k, [g])</strong></p>
+<p>Returns <code>array(lo, hi)</code>: the totals in grams, limited to 0 to 1000, that stretch the spring to within tol
+of the target. Useful for $showanswer.</p>
+
+<h3 id="springbreakdown"><a name="springbreakdown">springbreakdown</a></h3>
+<p><strong>springbreakdown(m_grams)</strong></p>
+<p>The tokens the sim shows for a total, as text: 200 g tokens, then 100 g, then 50 g, then any remainder as extra mass.
+350 gives "200 g + 100 g + 50 g".</p>
+</body></html>
