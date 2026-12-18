@@ -153,6 +153,14 @@ $q['referenceKey']='AA, XX'; $d=['questions'=>[$q]];
 stemStudioRestoreChoices($d,['pages'=>[['questions'=>[['kind'=>['Mc'=>['answers'=>array_map(fn($v)=>['text'=>$v],$opts)]]]]]]]);
 tableImport($d['questions'][0]['type']==='essay', 'unknown option keeps the question held');
 tableImport(stemStudioHeaderChoices('Balanced or unbalanced')===['Balanced','unbalanced'] && stemStudioHeaderChoices('Formula')===null, 'header choices');
+// Numbered rows with one answer column (confirm-18 page 1082): "1." labels a
+// row and is not a blank.
+$accel="Calculate the acceleration for the following data. SHOW WORK!\n___ | V₁ | V₂ | ΔTime | Acceleration\n1. | 0m/s | 24 m/s | 3 s | ___\n2. | 0 m/s | 35 m/s | 5 s | ___\n3. | 20 m/s | 60 m/s | 10 s | ___\n4. | 50 m/s | 150 m/s | 5 s | ___\n5. | 25 m/s | 1200 m/s | 3600 s | ___";
+$t=stemStudioPromptTable($accel);
+tableImport($t!==null && $t['blanks']===[[1,4],[2,4],[3,4],[4,4],[5,4]] && stemStudioTableIsTask($t),'row labels are not blanks');
+$rows=stemStudioTableFromAnswers($t,['8 m/s²','7 m/s²','4 m/s²','20 m/s²','0.33 m/s²']);
+tableImport($rows[1][0]==='1.' && $rows[1][4]===['answer'=>'8 m/s²'] && $rows[5][4]===['answer'=>'0.33 m/s²'],'answers fill only the answer column');
+tableImport(stemStudioPromptTable("Label each.\nName | Formula\nj. ___ | NaCl\nk. | KCl\nl. ___ | LiF")['blanks']===[[1,0],[3,0]],'labeled blanks still count');
 // Word cells gain only the equivalent wordings both models confirm.
 $organelles=['type'=>'table','worksheetImport'=>true,'prompt'=>'Name the organelle for each function.','points'=>3,'title'=>'Page 2 · A',
     'table'=>['rows'=>[['Function','Organelle'],['packages proteins',['answer'=>'Golgi apparatus']],['makes ATP',['answer'=>'mitochondria']],['formula of water',['answer'=>'H2O']]]]];

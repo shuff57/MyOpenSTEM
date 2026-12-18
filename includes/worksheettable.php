@@ -388,7 +388,8 @@ function stemStudioPromptTable(string $prompt,int $minBlanks=2): ?array {
         if ($width<1 || $width>8 || count($rows)>41) return null;
         $blanks=[];
         foreach ($rows as $r=>$row) foreach ($row as $c=>$cell) {
-            $blank=(bool)preg_match('/^(?:[A-Za-z0-9]{1,3}[.)]\h*)?(?:_{2,}|\[blank\]|)$/iD',$cell);
+            // A bare row label such as "1." is not a blank; "j. ___" is.
+            $blank=(bool)preg_match('/^(?:(?:[A-Za-z0-9]{1,3}[.)]\h*)?(?:_{2,}|\[blank\])|)$/iD',$cell);
             // An empty corner header is normal, even when transcribed as ___;
             // any other header asking for an answer is not.
             if ($blank && !$r) {
@@ -398,7 +399,7 @@ function stemStudioPromptTable(string $prompt,int $minBlanks=2): ?array {
             // Blank cells under an arrow such as ↓ continue that arrow
             // (small → large); they are not answers.
             if ($blank) {
-                for ($up=$r-1;$up>0 && preg_match('/^(?:[A-Za-z0-9]{1,3}[.)]\h*)?(?:_{2,}|\[blank\]|)$/iD',$rows[$up][$c]);$up--);
+                for ($up=$r-1;$up>0 && preg_match('/^(?:(?:[A-Za-z0-9]{1,3}[.)]\h*)?(?:_{2,}|\[blank\])|)$/iD',$rows[$up][$c]);$up--);
                 if ($up>0 && preg_match('/^[↓↑⇣⇡|│⋮]+$/uD',trim($rows[$up][$c]))) continue;
                 $blanks[]=[$r,$c];
             }
