@@ -100,5 +100,22 @@ $hedge['referenceKey']=stemStudioTableReference(stemStudioPromptTable($hedge['pr
 unset($hedge['answerSeal'],$hedge['answerCheck']); stemStudioRecordCheck($hedge,'blind');
 $d=['questions'=>[$hedge]]; stemStudioApplyTableKeys($d);
 tableImport($d['questions'][0]['type']==='table' && empty($d['questions'][0]['verified']) && str_contains($d['questions'][0]['sourceWarning'],'conditions'), 'hedged cells held');
+// A shared data table repeated as context (confirm-16 page 862) stays context;
+// only directions that ask to fill the table make graded cells.
+tableImport(stemStudioTableIsTask(['directions'=>"Chemistry: Ions and Subatomic Particles. Complete the following table."]), 'task directions 0');
+tableImport(stemStudioTableIsTask(['directions'=>"Use your periodic table to help you fill in the chart below:"]), 'task directions 1');
+tableImport(stemStudioTableIsTask(['directions'=>"Write chemical formulas for the compounds in each box. The names are found by\nfinding the intersection between the cations and anions. Example: The first box is the\nintersection between the “zinc” cation and the “chloride” anion, so you should write\n“ZnCl₂”, as shown."]), 'task directions 2');
+tableImport(stemStudioTableIsTask(['directions'=>"Complete the following table by writing the name of the cell part or organelle in the right hand column that matches the structure/function in the left hand column. A cell part may be used more than once."]), 'task directions 3');
+tableImport(stemStudioTableIsTask(['directions'=>"Procedure\n\nCalculate the density of samples 1-5 and place the value in the “density” column of the data table\nbelow."]), 'task directions 4');
+tableImport(stemStudioTableIsTask(['directions'=>"Names and Charges of Monatomic Ions (excluding those derived from transition and post transition elements):"]), 'task directions 5');
+tableImport(stemStudioTableIsTask(['directions'=>""]), 'task directions 6');
+tableImport(!stemStudioTableIsTask(['directions'=>"Procedure\n\nUse the data table below and the attached graph paper to plot the mass and volume of the 5\nsamples of the minerals galena below. Note: the resulting line you plot is the minerals density!"]), 'context directions 0');
+tableImport(!stemStudioTableIsTask(['directions'=>"Questions\n\nAnswer the questions below.\n\nUse the completed graph to determine how much mass a sample of galena would have if its\nvolume was 75 cm³"]), 'context directions 1');
+tableImport(!stemStudioTableIsTask(['directions'=>"Questions\n\nAnswer the questions below.\n\nUse the completed graph to determine how much volume a sample of galena would have if it’s\nmass was 300 g."]), 'context directions 2');
+tableImport(!stemStudioTableIsTask(['directions'=>"Questions\n\nAnswer the questions below.\n\nDescribe the relationship between mass and volume shown by the graph."]), 'context directions 3');
+tableImport(!stemStudioTableIsTask(['directions'=>"Questions\n\nAnswer the questions below.\n\nHow does the density of Sample 2 compare to that of Sample 4?"]), 'context directions 4');
+tableImport(!stemStudioTableIsTask(['directions'=>"Questions\n\nAnswer the questions below.\n\nHow did the density of the largest sample (5) compare to the smallest sample (1)?"]), 'context directions 5');
+tableImport(!stemStudioTableIsTask(['directions'=>"Questions\n\nAnswer the questions below.\n\nWhat is the effect of sample size on the density of a material?"]), 'context directions 6');
+tableImport(!stemStudioTableIsTask(['directions'=>"Questions\n\nAnswer the questions below.\n\nDescribe the trick you were taught on how to change around the density formula to solve for\ndifferent parts of it."]), 'context directions 7');
 tableImport(stemStudioHeaderChoices('Balanced or unbalanced')===['Balanced','unbalanced'] && stemStudioHeaderChoices('Formula')===null, 'header choices');
 echo "Response table import, verification transfer and fallback passed\n";

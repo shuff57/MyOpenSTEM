@@ -994,7 +994,7 @@ function stemStudioCompleteKeys(array &$draft, bool $singletons=false, ?callable
         }
         $entry = ['index'=>$i,'label'=>$item['title']??'', 'prompt'=>$item['prompt'],
             'parts'=>array_column($item['parts']??[],'prompt'), 'figureRequired'=>isset($item['diagram'])];
-        if ($item['type']==='essay' && empty($item['parts']) && ($table=stemStudioPromptTable($item['prompt']))) {
+        if ($item['type']==='essay' && empty($item['parts']) && ($table=stemStudioPromptTable($item['prompt'])) && stemStudioTableIsTask($table)) {
             $entry['tableBlanks']=count($table['blanks']);
         }
         // Preserve small markings that are hard to count in the raster image.

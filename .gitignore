@@ -12,3 +12,4 @@ assessment/qimages/
 filter/graph/imgs/
 
 /deploy/nas/vershion-runtime/
+__pycache__/
