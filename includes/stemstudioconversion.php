@@ -737,14 +737,20 @@ function stemStudioConvertDocument(array $attachment, string $title, ?string $us
     StemStudioWorksheetModels::$reviewsLeft=2;
     StemStudioWorksheetModels::$active=StemStudioWorksheetModels::enabled();
     try {
-        // Every route, including key retries, ends with graded tables.
-        $draft=stemStudioMeteredConversion($attachment,$title,$usageFile);
-        stemStudioApplyTableKeys($draft);
-        return $draft;
+        return stemStudioMeteredConversion($attachment,$title,$usageFile);
     } finally {
         StemStudioWorksheetModels::$active=$previous;
         StemStudioWorksheetModels::$reviewsLeft=$previousLimit;
     }
+}
+
+// Every route ends with graded tables. Verified word cells then gain the
+// equivalent wordings both models confirm, inside the same usage meter.
+function stemStudioFinishTables(array $draft): array {
+    stemStudioApplyTableKeys($draft);
+    if (StemStudioWorksheetModels::$active && stemStudioModelReady(StemStudioWorksheetModels::writer()) &&
+        stemStudioModelReady(StemStudioWorksheetModels::blindSolver())) stemStudioExpandTableAccepts($draft);
+    return $draft;
 }
 
 function stemStudioMeteredConversion(array $attachment,string $title,?string $usageFile): array {
@@ -752,12 +758,12 @@ function stemStudioMeteredConversion(array $attachment,string $title,?string $us
     if (!stemStudioModelReady()) throw new InvalidArgumentException(_('Configure a drafting model first.'));
     $selection = stemStudioModelSettings()['document'][StemStudioWorksheetModels::writer()];
     $dir = $CFG['GEN']['stem_import_usage_dir'] ?? null;
-    if (!$dir) return stemStudioRunConversion($attachment, $title, $selection);
+    if (!$dir) return stemStudioFinishTables(stemStudioRunConversion($attachment, $title, $selection));
     $meter = new StemStudioUsage($dir, $selection['provider'], $usageFile);
     StemStudioUsage::$active = $meter;
     $success = false;
     try {
-        $draft = stemStudioRunConversion($attachment, $title, $selection);
+        $draft = stemStudioFinishTables(stemStudioRunConversion($attachment, $title, $selection));
         $success = true;
         return $draft;
     } finally {
