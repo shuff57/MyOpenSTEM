@@ -1,0 +1,48 @@
+# Writing a graded simulation
+
+A sim is a macro library that gives a question an interactive widget. The student manipulates the widget, the widget writes the result into the visible answer box, and the **server** grades by recomputing the outcome from that answer. The reference implementation is `assessment/libs/projectile.php` with `docs/projectile-sim.md`. Read both first.
+
+## The contract
+
+1. **Browser draws, server grades.** The page JS only draws and animates. It never decides a score. The correct answer is never sent to the browser. The page may carry the problem (givens, target, tolerance), which the student can see anyway.
+2. **Grade by outcome.** Recompute what the student's answer *does* and compare with the target. Do not compare strings to one stored answer. Every valid answer must pass, for example both launch angles for one projectile target.
+3. **One visible answer box**, String question type unless the sim truly needs several parts. The sim writes the box and fires `input` and `change` events. It fires nothing when restoring. Typing a valid value in the box updates the sim. An invalid typed value is ignored without error.
+4. **Restore:** on init, take the box's value first, then the server-supplied saved answer, else a neutral default. Reopening a question must not look like a new answer (no events, no autosave).
+5. **Box index:** `$qn-1` for a single-part question, `1000*$qn+$part` for multipart. This is the same as `vmgetlistener` in `virtmanip.php`.
+6. **Multipart answers:** never `reset()` an array answer. Use a part-aware unwrap like `projpickanswer` in `projectile.php`.
+7. **Reachability:** the sample question picks the target from a hidden valid answer, so a solution always exists. State in the doc how.
+8. **Score cannot be guessed.** A blank, junk, out-of-range or the literal word `wrong` must score 0. Use the `$answer = "wrong".$stua` pattern from `projscore`.
+9. **No answer leaks:** the grading call, worked answer and correct values must not appear in the markup or the extracted scripts.
+
+## Mechanics that cost time before
+
+- **Macros:** register every callable in `$allowedmacros` (`array_push($allowedmacros, ...)`). Question code can call nothing else. Core functions like `floor`, `round`, `max`, `min` are allowed by default. For joining an array use `joinarray($a, " or ")`, not `implode`.
+- **Names:** prefix **every** PHP function, helpers included, with the library name (`freefall_range`, not `range`). Two libraries loaded together fatal on a redeclared name. Library file names must match `^[A-Za-z0-9_]+$`. Grep `assessment/libs` and `assessment/macros` before choosing.
+- **Emitted JS:** inline, no CDN. No `$`, no backticks, no `//` comments in what you emit, because question text goes through variable interpolation and AsciiMath processing. Defer setup with `initstack.push(function(){ ... })` (the client runs each script with `window.eval`, then drains `initstack`). Guard against double init with a `data-ready` attribute. Generate DOM ids with `uniqid()` so two sims on one page do not collide.
+- **Cast every param** (`floatval`, `intval`). Escape any text you emit. JSON-encode config with `JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT`.
+- **Accessibility:** an `sr-only` description with the problem, labelled controls, keyboard operable, `aria-live` status for results, `prefers-reduced-motion` skips animation. Drawing is `aria-hidden`; the box carries the answer.
+- **Canvas:** size the scale for the **worst case across the full control range**, not a typical value. A projectile bug clipped every shot of 75 degrees and up because the scale fit a typical arc. Test the extremes.
+- **Seeds:** real question seeds are `rand(1,9999)`, but the PRNG correlates tiny consecutive seeds, so test across the range. `engineSeeds()` in `tests/sim_engine.php` does this. Check that the control's step size can still score on every seed.
+- **Help page:** `assessment/libs/<name>.html` is required, or `libhelp.php` will not list the library. Copy the structure of `projectile.html`.
+- **PHP is not installed on this machine.** Use podman. Plain PHP: `podman run --rm -v "$PWD":/app:Z -w /app docker.io/library/php:8.4-apache-bookworm php tests/<name>.php`. Engine tests need the app image's extensions: `SIM=<name> podman run --rm -e SIM -v "$PWD":/app:Z -w /app --entrypoint php localhost/studio-release-app:latest tests/<name>_question.php`.
+
+## Deliverables for sim `<name>` (all new files)
+
+| File | Purpose |
+|---|---|
+| `assessment/libs/<name>.php` | the library |
+| `assessment/libs/<name>.html` | help page (house format) |
+| `docs/<name>-sim.md` | what it does, the sample question in fenced blocks ` ```control `, ` ```qtext ` and, if not String, ` ```qtype `, a "Design note" on trial and error, the test commands |
+| `tests/<name>.php` | library unit tests: physics/chemistry/biology math against hand-computed values, scoring of every valid and invalid answer, markup, injection, box index, restore, no-answer-leak |
+| `tests/<name>_question.php` | engine test using `tests/sim_engine.php`: the doc's sample question through the real engine and scorer across `engineSeeds()`, script survives `filter()` byte-identical, nothing leaks, every valid answer scores, junk scores 0, the control step can score on every seed, engine noise is clean |
+| `tests/<name>_live.py` | live test using `tests/sim_live_lib.py`, run as `SIM=<name> sh tests/sim_live.sh` |
+
+The live test is the one that matters most. It must cover: the sim renders in the real app; a wrong answer through the app's Submit scores 0; a right answer scores full marks and the gradebook record holds it; every valid alternative answer scores; reopening restores the answer; and a student who only uses the sim's control, never types and never submits, has the answer flushed by the app's autosave on unload and restored. Read the problem from the page and compute the expected answer **independently in Python**.
+
+**Mutation check (required):** run the live test against a copy of the library whose grading is broken (`PROJV_LIB=/tmp/<copy>.php SIM=<name> sh tests/sim_live.sh`) and confirm it fails on the grading checks. Do the same with a copy that stops firing the answer-box events and confirm the autosave checks fail. Report both results. A test that cannot fail proves nothing.
+
+## What not to do
+
+- Do not edit `tests/sim_*`, `tests/projectile*`, `assessment/libs/projectile.*` or `docs/projectile-sim.md`. If the shared kit has a bug, report it and work around it.
+- Do not touch containers you did not create. `sim_live.sh` creates and removes its own.
+- Do not push, open a PR or switch the remote. Make **one local commit** on your own branch.
