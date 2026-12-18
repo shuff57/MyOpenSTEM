@@ -172,4 +172,15 @@ gridAssert((float)stemStudioStandalone($DBH, $compiledExpr, 7, true)->scoreQuest
 $_POST = [];
 $named = stemStudioCompileQuestion(['prompt' => 'Expand (x+1)^2.', 'expression' => 'x^2+2*x+1'] + $expr, true);
 gridAssert(!str_contains($named['text'], 'Write your answer using'), 'named variable needs no hint');
+// A reference chart in the directions renders as its own table (confirm-19 page 1203).
+$dens = ['type' => 'table', 'points' => 4, 'prompt' => "Use the density chart.\nSubstance | Density (g/cm³)\nGold | 19.3\nLead | 11.4\nIron | 7.87\nUse the data below to calculate the density of each unknown substance.",
+    'table' => ['rows' => [['Mass (g)', 'Volume (cm³)', 'D = m/v Variable Substitutions', 'Density (g/cm³)', 'Substance'],
+        ['171', '15', ['answer' => '171/15'], ['answer' => '11.4 g/cm³'], ['answer' => 'lead']]]]];
+$dq = stemStudioCompileQuestion($dens, true);
+$dr = stemStudioRender($DBH, $dq, 7, true);
+gridAssert(empty($dr['errors']) && substr_count($dr['html'], '<table') === 2 && str_contains($dr['html'], 'Gold') && !str_contains($dr['html'], 'Gold |'),
+    'directions chart renders as a table');
+gridAssert(str_contains($dq['control'], '$anstypes = "essay,number,string"'), 'shown arithmetic is a written part');
+$ds = gridScore($dq, [1 => '11.4', 2 => 'Lead']);
+gridAssert($ds[1] === 1.0 && $ds[2] === 1.0 && gridScore($dq, [1 => '11.0', 2 => 'iron'])[2] === 0.0, 'density and substance cells score');
 echo "Table grid compile, render, per-cell acceptance and validation passed\n";
