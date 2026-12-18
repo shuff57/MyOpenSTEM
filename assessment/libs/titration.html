@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+    <title>titration help</title>
+    <link rel="stylesheet" href="help.css?v=112325" type="text/css" />
+</head><body>
+<a name="top" id="top"></a>
+<p id="libhelpback"><a href="libhelp.php">&laquo; Back to Macro Library list</a> <a id="floating-top-btn" href="#top">&uarr; Top</a></p>
+<h1>Macro Library titration</h1>
+<p>Titration - an interactive, graded acid-base titration simulation.</p>
+<p>A strong acid (HCl) of known concentration and volume sits in a flask. The student adds a strong base (NaOH)
+from a burette with a slider (or by typing the volume), watching a live pH meter, an indicator color and a
+titration curve (pH against volume) that traces as they add. The goal is to stop at the equivalence point. The
+volume left in the answer box is the one that is graded.</p>
+<p>Use it with the <strong>String</strong> question type. The browser only draws. The score is decided on the
+server: the answer is correct when the volume is within the tolerance of the equivalence volume Ca&middot;Va/Cb.
+The equivalence volume is never sent to the browser. The pH meter and curve are shown on purpose, so a student can
+find the endpoint from the steep jump in the curve.</p>
+<ul>
+    <li><a href="#titrationsetup">titrationsetup</a></li>
+    <li><a href="#titrationscore">titrationscore</a></li>
+    <li><a href="#titrationeq">titrationeq</a></li>
+    <li><a href="#titrationph">titrationph</a></li>
+</ul>
+
+<h2>Example</h2>
+<p>Question type String. Common Control:</p>
+<pre>loadlibrary("titration")
+$cas = array(0.05,0.10,0.20)
+$vas = array(20,25,30)
+$cbs = array(0.05,0.10,0.20)
+$eq = 0
+while ($eq &lt; 10 || $eq &gt; 45) {
+  $ca = $cas[rand(0,2)]
+  $va = $vas[rand(0,2)]
+  $cb = $cbs[rand(0,2)]
+  $eq = titrationeq($ca,$va,$cb)
+}
+$vmax = 60
+$tol = 0.1
+$stua = $stuanswers[$thisq]
+$sim = titrationsetup($stua,$thisq,null,array("ca"=&gt;$ca,"va"=&gt;$va,"cb"=&gt;$cb,"tol"=&gt;$tol,"vmax"=&gt;$vmax))
+$answer = titrationscore($stua,$ca,$va,$cb,$tol,$vmax)
+$showanswer = "About $eq mL of NaOH (any volume within $tol mL of that)"</pre>
+<p>Question Text:</p>
+<pre>&lt;p&gt;A flask holds $va mL of $ca M hydrochloric acid (HCl). It is titrated with $cb M sodium hydroxide (NaOH)
+from a burette. Add base until you reach the equivalence point, to within $tol mL.&lt;/p&gt;
+$sim
+&lt;p&gt;Volume of NaOH added (mL): $answerbox&lt;/p&gt;</pre>
+<p>The while loop only picks a problem whose equivalence volume fits the burette (10 to 45 mL), so a solution always exists.</p>
+
+<h3 id="titrationsetup"><a name="titrationsetup">titrationsetup</a></h3>
+<p><strong>titrationsetup(stuans, qn, [part, options])</strong></p>
+<p>Returns the simulation HTML. Put it in the question text next to $answerbox.</p>
+<ul>
+    <li><strong>stuans</strong>: <code>$stuanswers[$thisq]</code>, or <code>$stuanswers[$thisq][$part]</code> in a multipart question. The sim reopens at the student's saved volume.</li>
+    <li><strong>qn</strong>: <code>$thisq</code></li>
+    <li><strong>part</strong>: the part number in a multipart question, or null.</li>
+    <li><strong>options</strong>: an array with
+        <ul>
+            <li><strong>ca</strong>: HCl concentration, mol/L</li>
+            <li><strong>va</strong>: HCl volume in the flask, mL</li>
+            <li><strong>cb</strong>: NaOH concentration, mol/L</li>
+            <li><strong>tol</strong>: half-width of the accepted band, mL. Must match the tol given to titrationscore. Values below 0.1 are raised to 0.1 so the 0.05 mL slider can always score.</li>
+            <li><strong>vmax</strong>: burette size and slider maximum, mL (default 60)</li>
+            <li><strong>title</strong>: description for screen reader users (a default is generated)</li>
+        </ul>
+    </li>
+</ul>
+
+<h3 id="titrationscore"><a name="titrationscore">titrationscore</a></h3>
+<p><strong>titrationscore(stuans, ca, va, cb, tol, [vmax, part])</strong></p>
+<p>Use as the <code>$answer</code> of a String question. Returns the student's own answer when the volume in it is
+within tol mL of the equivalence volume, otherwise a value that can never equal the student's answer. The volume
+must be a number from 0 to vmax (default 60).</p>
+<p>In a multipart question pass <code>$stuanswers[$thisq][$part]</code> and leave part off, or pass the whole
+<code>$stuanswers[$thisq]</code> array together with the part number. An array without a part is never graded
+by guessing.</p>
+
+<h3 id="titrationeq"><a name="titrationeq">titrationeq</a></h3>
+<p><strong>titrationeq(ca, va, cb)</strong></p>
+<p>The equivalence volume of base in mL, Ca&middot;Va/Cb, for a strong acid and a strong base. Useful for $showanswer.</p>
+
+<h3 id="titrationph"><a name="titrationph">titrationph</a></h3>
+<p><strong>titrationph(ca, va, cb, vb)</strong></p>
+<p>The exact pH after vb mL of base is added to va mL of acid, including the autoionization of water (Kw = 1e-14).
+For example, 25.00 mL of 0.100 M HCl with 0.100 M NaOH gives pH 1.00 at 0 mL, 7.00 at 25.00 mL and 12.52 at 50.00 mL.</p>
+</body></html>
