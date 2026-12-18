@@ -46,8 +46,11 @@ def check(cond, msg):
     return bool(cond)
 
 
+CTR = os.environ.get("DOCKER", "podman")  # the same switch sim_live.sh honors
+
+
 def sql(q):
-    return subprocess.run(["podman", "exec", DB, "sh", "-c",
+    return subprocess.run([CTR, "exec", DB, "sh", "-c",
                            'MYSQL_PWD="$MYSQL_PASSWORD" mysql --protocol=tcp -h 127.0.0.1 -u imathas -D imathas -Nse "%s"' % q],
                           capture_output=True, text=True, check=True).stdout.strip()
 
@@ -65,7 +68,7 @@ def server_record():
            "if(!$r){echo json_encode(['score'=>null,'autosave'=>false,'raw'=>'']);exit;}"
            "$d=gzuncompress($r['scoreddata']);"
            "echo json_encode(['score'=>(float)$r['score'],'autosave'=>strpos($d,'autosave')!==false,'raw'=>$d]);") % (AID, STUID)
-    out = subprocess.run(["podman", "exec", APP, "php", "-r", php], capture_output=True, text=True).stdout
+    out = subprocess.run([CTR, "exec", APP, "php", "-r", php], capture_output=True, text=True).stdout
     return json.loads(out)
 
 
