@@ -110,6 +110,19 @@ gridAssert(gridScore($acet, [0 => 'Zn(CH3COO)'])[0] === 0.0, 'rejects a wrong ac
 gridAssert(stemStudioFormulaComposition('CH3COO-') === stemStudioFormulaComposition('C2H3O2^-') &&
     stemStudioFormulaComposition('CO32-') === stemStudioFormulaComposition('CO3^2-') &&
     stemStudioFormulaComposition('CO3-') !== stemStudioFormulaComposition('CO3^2-'), 'formula composition');
+// Exact-equivalent names, regular plurals and British spellings; never guesses.
+$bio = ['type' => 'table', 'points' => 5, 'table' => ['rows' => [['Function', 'Cell part'],
+    ['packages proteins', ['answer' => 'Golgi apparatus']], ['transport', ['answer' => 'endoplasmic reticulum']],
+    ['protein synthesis', ['answer' => 'ribosomes']], ['energy', ['answer' => 'mitochondria']], ['compound', ['answer' => 'aluminum sulfate']]]]];
+$bq = stemStudioCompileQuestion($bio, true);
+foreach (['Golgi apparatus', 'Golgi body', 'golgi complex', 'Golgi'] as $v) gridAssert(gridScore($bq, [0 => $v])[0] === 1.0, "accepts $v");
+foreach (['endoplasmic reticulum', 'ER', 'Endoplasmic Reticulum'] as $v) gridAssert(gridScore($bq, [1 => $v])[1] === 1.0, "accepts $v");
+foreach (['ribosomes', 'ribosome', 'Ribosome'] as $v) gridAssert(gridScore($bq, [2 => $v])[2] === 1.0, "accepts $v");
+foreach (['mitochondria', 'mitochondrion'] as $v) gridAssert(gridScore($bq, [3 => $v])[3] === 1.0, "accepts $v");
+foreach (['aluminum sulfate', 'aluminium sulphate', 'Aluminium sulfate'] as $v) gridAssert(gridScore($bq, [4 => $v])[4] === 1.0, "accepts $v");
+foreach ([[0, 'Golgi vesicle'], [1, 'rough ER'], [2, 'ribosomal RNA'], [3, 'chloroplast'], [4, 'aluminum sulfide'], [4, 'alumina sulfate']] as [$i, $v])
+    gridAssert(gridScore($bq, [$i => $v])[$i] === 0.0, "rejects $v");
+gridAssert(!in_array('alumina', stemStudioNameVariants('aluminum'), true) && !in_array('sodia', stemStudioNameVariants('sodium'), true), 'no guessed irregular plurals');
 // Decimal cells use the printed precision; units sit beside the box; prose is a written response.
 $mixed = ['type' => 'table', 'points' => 4, 'table' => ['rows' => [['Object', 'Density', 'Mass', 'Function'],
     ['block', ['answer' => '1.59 g/cm³'], ['answer' => '24'], ['answer' => 'Protects and supports the cell']],

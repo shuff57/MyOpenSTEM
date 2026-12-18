@@ -55,6 +55,12 @@ function probeVariants(string $kind, string $key): array {
         $out[] = mb_strtolower($key);
         $out[] = ucfirst(mb_strtolower($key));
         $out[] = '  ' . $key . ' ';
+        // Common equivalent names, listed independently of the compiler.
+        $same = ['golgi apparatus' => ['Golgi body', 'Golgi complex'], 'endoplasmic reticulum' => ['ER'],
+            'ribosomes' => ['ribosome'], 'ribosome' => ['ribosomes'], 'mitochondria' => ['mitochondrion'],
+            'vacuole' => ['vacuoles'], 'lysosome' => ['lysosomes'], 'chloroplast' => ['chloroplasts'],
+            'cell membrane' => ['plasma membrane'], 'nucleus' => ['nuclei'], 'nucleolus' => ['nucleoli']];
+        foreach ($same[mb_strtolower($key)] ?? [] as $alt) $out[] = $alt;
         if (preg_match('/^(.*?)\s*\(([IVX]+)\)(.*)$/', $key, $m)) {
             $out[] = $m[1] . ' (' . $m[2] . ')' . $m[3];
             $out[] = $m[1] . ' ' . $m[2] . $m[3];
