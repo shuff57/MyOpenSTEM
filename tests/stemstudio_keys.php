@@ -187,3 +187,49 @@ foreach (['plain','key','image','weighted'] as $case) {
     checkKeys($case==='plain' ? (count($qs)===10 && $qs[9]['kind']===['Short'=>['sample'=>'']]) : $qs===[$parent]);
 }
 echo "Oversized multipart drill checks passed\n";
+$draft=['questions'=>[
+    ['worksheetImport'=>true,'type'=>'essay','prompt'=>"Write the letter of the answer that matches the product.\na. 3\nb. 6\n2 times 3"],
+    ['worksheetImport'=>true,'type'=>'essay','prompt'=>"Calculate molar mass\n17 | Na₂SO₃ | ___ | ___ | ___"]
+],'reviewNotes'=>''];
+$reply=fn($batch)=>['keys'=>[['index'=>0,'type'=>'number','answer'=>'6'],['index'=>1,'type'=>'essay','answer'=>'Ionic compound; sodium sulfite; 125.94 g/mol.']]];
+stemStudioCompleteKeys($draft);
+checkKeys($draft['questions'][0]['type']==='essay' && stemStudioVerification($draft['questions'][0])===null);
+checkKeys($draft['questions'][1]['referenceKey']==='Ionic compound; sodium sulfite; 126.04 g/mol.');
+$draft=['questions'=>[['type'=>'essay','prompt'=>'Evaluate each function. \(w(n)=-2\cdot 2^{2n}+1\); Find \(w(-1)\)','worksheetImport'=>true]],'reviewNotes'=>''];
+stemStudioCompleteKeys($draft);
+checkKeys($draft['questions'][0]['number']==='0.5');
+checkKeys(empty($draft['questions'][0]['verified']));
+echo "Exponential draft requires independent verification\n";
+$draft=['questions'=>[['type'=>'essay','prompt'=>'**Solve each system by elimination.** \(5x + 3y = 17\), \(2x − 3y = −3\)','worksheetImport'=>true]],'reviewNotes'=>''];
+stemStudioCompleteKeys($draft);
+checkKeys(str_contains($draft['questions'][0]['referenceKey'],'(2, 7/3)'));
+checkKeys(empty($draft['questions'][0]['verified']));
+$draft['questions'][0]['referenceKey']='Original key';
+stemStudioCompleteKeys($draft);
+checkKeys($draft['questions'][0]['referenceKey']==='Original key');
+foreach (['SeCl₂'=>'Selenium dichloride','H₂O'=>'Dihydrogen monoxide (water)','CO'=>'Carbon monoxide',
+    'CCl4'=>'Carbon tetrachloride','N2O5'=>'Dinitrogen pentoxide','P₄O₁₀'=>'Tetraphosphorus decoxide',
+    'Co'=>null,'NaCl'=>null,'C5H12'=>null,'C3H6'=>null,'Ge3(PO4)4'=>null,'Cl2'=>null,
+    'CO₂²⁻'=>null,'HCl'=>null,'SO2 and explain'=>null,'C01O'=>null] as $formula=>$expected) {
+    checkKeys(stemStudioMolecularName("Name the following molecular compounds.\n$formula [blank]")===$expected);
+}
+$draft=['questions'=>[['type'=>'essay','worksheetImport'=>true,'prompt'=>'Name the following molecular compounds. SeCl₂ ___']],'reviewNotes'=>''];
+stemStudioCompleteKeys($draft);
+checkKeys($draft['questions'][0]['referenceKey']==='Selenium dichloride' && empty($draft['questions'][0]['verified']));
+echo "Molecular draft and review boundary passed\n";
+foreach (['nitrous'=>'HNO₂','nitric'=>'HNO₃','sulfurous'=>'H₂SO₃','sulfuric'=>'H₂SO₄','phosphoric'=>'H₃PO₄',
+    'phosphorous'=>null,'mystery'=>null] as $name=>$formula) {
+    checkKeys(stemStudioAcidFormula("Write the formulas of the following acids and\nbases:\n$name acid [blank]")===$formula);
+}
+checkKeys(stemStudioAcidFormula('Write the formula for nitric acid and explain.')===null);
+echo "Acid formula draft checks passed\n";
+// Imported prompts stay faithful to the page. The compiler adds the variable
+// hint beside the answer box (see stemstudio_tablegrid.php).
+$reply=fn($batch)=>['keys'=>array_map(fn($q)=>['index'=>$q['index'],'type'=>'numfunc','answer'=>$q['index']?'x^2+2*x+1':'x-8'],$batch)];
+$draft=['questions'=>[['type'=>'essay','prompt'=>"Write an algebraic expression for each verbal expression.\na number decreased by 8"],
+    ['type'=>'essay','prompt'=>'Expand (x+1)^2.']],'reviewNotes'=>''];
+stemStudioCompleteKeys($draft);
+[$verbal,$named]=$draft['questions'];
+checkKeys($verbal['type']==='numfunc' && $verbal['expression']==='x-8' && !str_contains($verbal['prompt'],'Use x'));
+checkKeys($named['type']==='numfunc' && $named['prompt']==='Expand (x+1)^2.');
+echo "Expression variable instruction passed\n";

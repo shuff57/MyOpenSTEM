@@ -26,6 +26,7 @@ import {builder} from './stemstudio-builder.js?v=34';
     const types = Object.fromEntries([...byId('compose').elements.type.options].slice(1)
         .map(option => [option.value, option.textContent]));
     types.plot = 'Graph or construct';
+    types.table = 'Table with graded cells';
     // Source files belong to this tab only. A draft may combine several uploads.
     const cropSources = new WeakMap();
     const editor = builder({root, byId, node, field, button, state, run, api, message, invalidateDraft, renderDraft, cropSources, importMeter:()=>counter});
@@ -147,6 +148,51 @@ import {builder} from './stemstudio-builder.js?v=34';
         byId('preview').replaceChildren();
     }
 
+    // A table keeps its layout. Given cells are text. An answer cell holds the
+    // key, optional dropdown choices and accepted spellings, each graded alone.
+    function editTable(item, card) {
+        if (!item.table || !Array.isArray(item.table.rows)) item.table = {rows: [['Item', 'Answer'], ['', {answer: ''}]]};
+        const rows = item.table.rows;
+        const wrap = node('div', null, card);
+        wrap.className = 'studio-table-editor';
+        const grid = node('table', null, wrap);
+        grid.className = 'gridded';
+        const changed = () => { invalidateDraft(); renderDraft(); };
+        rows.forEach((row, r) => {
+            const tr = node('tr', null, grid);
+            row.forEach((cell, c) => {
+                const td = node(r ? 'td' : 'th', null, tr);
+                if (!r || typeof cell === 'string') {
+                    const input = node('input', null, td);
+                    input.value = cell;
+                    input.setAttribute('aria-label', (r ? 'Row ' + r : 'Header') + ', column ' + (c + 1));
+                    input.addEventListener('input', () => { row[c] = input.value; invalidateDraft(); });
+                } else {
+                    for (const [key, label] of [['answer', 'Answer'], ['options', 'Dropdown choices, comma separated'], ['accept', 'Also accept, comma separated']]) {
+                        const input = node('input', null, node('label', label, td));
+                        input.value = key === 'answer' ? (cell.answer || '') : (cell[key] || []).join(', ');
+                        input.addEventListener('input', () => {
+                            const list = input.value.split(',').map(v => v.trim()).filter(Boolean);
+                            if (key === 'answer') cell.answer = input.value;
+                            else if (list.length) cell[key] = list;
+                            else delete cell[key];
+                            invalidateDraft();
+                        });
+                    }
+                }
+                if (r) button(typeof cell === 'string' ? 'Make answer cell' : 'Make given text', td, () => {
+                    row[c] = typeof cell === 'string' ? {answer: cell} : (cell.answer || '');
+                    changed();
+                });
+            });
+            if (r) button('Remove row', node('td', null, tr), () => { rows.splice(r, 1); changed(); }).disabled = rows.length <= 2;
+        });
+        const actions = node('div', null, wrap);
+        button('Add row', actions, () => { rows.push(rows[0].map(() => ({answer: ''}))); changed(); }).disabled = rows.length > 40;
+        button('Add column', actions, () => { rows.forEach((row, r) => row.push(r ? {answer: ''} : 'Column')); changed(); }).disabled = rows[0].length >= 8;
+        button('Remove last column', actions, () => { rows.forEach(row => row.pop()); changed(); }).disabled = rows[0].length <= 1;
+    }
+
     function editQuestion(item, parent, index, siblings, part = false) {
         const card = node('fieldset', null, parent);
         const legend=node('legend', (part ? 'Part ' : 'Question ') + (index + 1), card);
@@ -159,9 +205,10 @@ import {builder} from './stemstudio-builder.js?v=34';
             delete item.variants;
             delete item.pin;
             if (type === 'multipart' && !item.parts) item.parts = [blankQuestion(), blankQuestion()];
+            if (type === 'table' && !item.table) item.table = {rows: [['Item', 'Answer'], ['', {answer: ''}]]};
             invalidateDraft();
             renderDraft();
-        }, {choices: part ? Object.fromEntries(Object.entries(types).filter(([key]) => !['multipart', 'trig', 'plot'].includes(key))) : types});
+        }, {choices: part ? Object.fromEntries(Object.entries(types).filter(([key]) => !['multipart', 'trig', 'plot', 'table'].includes(key))) : types});
         if (!part) {
             field(controls, 'Title', item.title, value => { item.title = value; invalidateDraft(); });
             field(controls, 'Library section', item.librarySection, value => { item.librarySection = value; session.change(); }).maxLength = 160;
@@ -179,6 +226,7 @@ import {builder} from './stemstudio-builder.js?v=34';
         const needsReference = item.type==='essay' || (item.type==='multipart' &&
             item.parts?.some(sub => sub.type==='essay' && !sub.referenceKey));
         if (item.referenceKey || (item.worksheetImport && needsReference)) field(card,'Teacher reference only',item.referenceKey,value=>{item.referenceKey=value;invalidateDraft();},{rows:2});
+        if (item.type === 'table') editTable(item, card);
         if (item.type === 'plot') {
             field(controls,'Drawing tool',item.plotMode || 'dot',v=>{item.plotMode=v;invalidateDraft();},
                 {choices:{dot:'Point',line:'Line',lineseg:'Segment',vector:'Vector'}});

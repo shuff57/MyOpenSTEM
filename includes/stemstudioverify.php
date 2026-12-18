@@ -1,4 +1,12 @@
 <?php
+require_once __DIR__.'/worksheetfunction.php';
+require_once __DIR__.'/worksheettable.php';
+require_once __DIR__.'/stemstudioformulamass.php';
+
+function stemStudioRequiresLetter(string $prompt): bool {
+    return preg_match('/\b(?:write|give|enter|select|choose) (?:the )?letter of the (?:correct )?answer\b/i',$prompt)===1;
+}
+
 require_once __DIR__.'/stemstudioreactions.php';
 // Match complete prompts only. Never trust a model-provided formula, label or verification flag.
 function stemStudioPlainProblem(string $prompt): string {
@@ -239,7 +247,70 @@ function stemStudioQuestionTree(string $key): bool {
     return is_array($rows) && isset($rows[0]['kind'],$rows[0]['stem']);
 }
 
+// A grading rubric can describe a drawing without supplying one. Require
+// diagram evidence in the reference before allowing the separate model audit.
+// This is a veto only. A layout still needs a correct independent solution.
+function stemStudioMissingSketch(array $item): bool {
+    if (empty($item['worksheetImport']) || ($item['type']??'')!=='essay') return false;
+    $prompt=$item['prompt']??'';
+    // Page-wide placement instructions are often copied into every prompt.
+    // Keep the actual task and remove only the generic location sentence.
+    $prompt=preg_replace('/\bdraw pictures on the back of (?:this|the) page(?:, in order)?\.(?=\s*\R)/iu','',$prompt);
+    if (!preg_match('/\b(?:draw|sketch)\s+(?:and\s+label\s+)?(?:(?:an?|the|two|both|your|labeled|labelled)\s+){0,3}(?:picture|diagram|cell|illustration|sketch)s?\b/i',$prompt)) return false;
+    $key=trim($item['referenceKey']??'');
+    // An unboxed spindle can use two poles, a centered chromosome and
+    // fibers or opposite motion arrows. This only admits it for review.
+    if (preg_match('/\R/u',$key) && preg_match('/\b(?:metaphase|anaphase)\b/i',$prompt) &&
+        preg_match('/\*\h*(?:[-─━]{2,}←?|←[-─━]*)\h*[XxIi](?:_[A-Za-z0-9]+)?(?:\h*\|?\h*[XxIi](?:_[A-Za-z0-9]+)?)?\h*(?:→?[-─━]{2,}|[-─━]*→)\h*\*/u',$key)) return false;
+    // Opposing labeled horizontal forces on a boxed body. Still requires
+    // independent verification of magnitudes, directions and the calculation.
+    if (preg_match('/\bforces?\b/i',$prompt) && preg_match('/\R/u',$key) &&
+        preg_match('/\d(?:\.\d+)?\h*N\b[^\r\n]{0,30}←\h*\[[^\[\]\r\n]{1,30}\]\h*→[^\r\n]{0,30}\d\h*N\b/u',$key)) return false;
+    // A line of prose, Markdown bullets or a list of parts is insufficient.
+    return !preg_match('/\R/u',$key) ||
+        !preg_match('~(?:_{3,}|\[\s*\([A-Za-z]+\)\s*\]|\([^()\n]{0,60}[X*|<>\[\]═─→←]{1}[^()\n]{0,60}\)|[┌┐└┘╭╮╰╯]|[|│][^\n]{1,80}[|│])~u',$key);
+}
+
 function stemStudioVerification(array $item): ?string {
+    if (stemStudioMissingSketch($item)) return null;
+    if (!empty($item['worksheetImport'])) {
+        $prompt=$item['prompt']??'';
+        $key=$item['referenceKey']??'';
+        // Group discussion instructions need a teacher's grading decision.
+        if (preg_match('/^\s*(?:\*\*)?Class Discussion\s*:/i',$prompt)) return null;
+        // A native table question renders its own cells, so its directions
+        // may say "complete the table" without a separate table figure.
+        if (($item['type']??'')!=='table' && empty($item['diagram']) && empty($item['figure']) &&
+            stemStudioMissingTable($prompt) && !stemStudioTableKeyed($item)) return null;
+        foreach ($item['parts']??[] as $part) {
+            if (empty($part['diagram']) && empty($part['figure']) && stemStudioMissingTable($part['prompt']??'')) return null;
+        }
+        if (($item['diagram']['source']??'')==='geometry-diagram' && stemStudioMissingTable($prompt) &&
+            preg_match('/^_{3,}(?:\h+\|\h+_{3,})+\h*$/m',$prompt)) {
+            // A list alongside the table is not the grid. A two-column
+            // response grid needs at least three horizontal and three vertical rules.
+            $raw=$item['diagram']['params']['diagram']??null;
+            if (!is_string($raw)) return null;
+            $drawing=json_decode($raw,true);
+            if (!is_array($drawing['segments']??null) || !is_array($drawing['nodes']??null)) return null;
+            $vertical=$horizontal=[];
+            foreach ($drawing['segments'] as $line) {
+                if (!is_string($line['from']??null) || !is_string($line['to']??null)) continue;
+                $a=$drawing['nodes'][$line['from']]??null;
+                $b=$drawing['nodes'][$line['to']]??null;
+                if (!isset($a[0],$a[1],$b[0],$b[1]) || $a===$b) continue;
+                if ($a[0]===$b[0] && is_numeric($a[0])) $vertical[(string)$a[0]]=true;
+                if ($a[1]===$b[1] && is_numeric($a[1])) $horizontal[(string)$a[1]]=true;
+            }
+            if (count($vertical)<3 || count($horizontal)<3) return null;
+        }
+        if (($item['type']??'')==='number' && ($v=stemStudioExponentialValue(stemStudioPlainProblem($prompt)))!==null &&
+            (!is_numeric($item['number']??null) || (float)$item['number']!==(float)$v)) return null;
+        if (stemStudioRequiresLetter($prompt) && (!is_string($key) ||
+            !preg_match('/^(?:answer\s*[:=]\s*)?[(]?([a-z])(?:[.)\s,:;]|$)/i',trim($key),$letter) ||
+            !preg_match('/^\h*'.strtoupper($letter[1]).'[.)]\h+/mi',$prompt))) return null;
+        if (is_string($key) && stemStudioMassRowAnswer($prompt,$key)!==$key) return null;
+    }
     if (!empty($item["slopeConflict"])) return null;
     if (is_string($item['referenceKey']??null) && stemStudioQuestionTree($item['referenceKey'])) return null;
     // Older imported drafts can carry a seal issued before the section check.

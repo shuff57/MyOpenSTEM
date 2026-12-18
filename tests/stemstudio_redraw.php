@@ -53,7 +53,7 @@ $rows=[];
 foreach ([['blank',6,[],'Sketch 6x - 5y = -25'],['blank',6,[],'Sketch y = 7x/2 + 5'],
     ['line',5,[0,4,1,1],'Write the equation of the line.'],['line',5,[-1,0,-1,2],'Write the equation of the line.'],
     ['none',0,[],'Through (-1,-1), slope -2.'],['none',0,[],'Through (4,-2), slope -1/2.']] as [$drawing,$width,$intersections,$prompt]) {
-    $rows[]=compact('drawing','intersections','prompt')+['label'=>count($rows)+1,'xHalf'=>$width,'yHalf'=>$width];
+    $rows[]=compact('drawing','intersections','prompt')+['numbered'=>$drawing!=='none','label'=>count($rows)+1,'xHalf'=>$width,'yHalf'=>$width];
 }
 $text="Sketch each graph. Write the equation of each line.\n1) a 2) b 3) c 4) d 5) e 6) f";
 if (isset($argv[2])) $text=file_get_contents($argv[2]);

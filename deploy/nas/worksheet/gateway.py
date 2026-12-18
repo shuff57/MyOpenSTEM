@@ -23,7 +23,7 @@ class NoRedirect(request.HTTPRedirectHandler):
 def send(url, body, key):
     req = request.Request(url, json.dumps(body).encode(),
                           {'Authorization': 'Bearer '+key, 'Content-Type': 'application/json'})
-    with request.build_opener(NoRedirect).open(req, timeout=180) as response:
+    with direct.open_with_dns_retry(request.build_opener(NoRedirect), req, timeout=180) as response:
         return json.loads(response.read(4_000_000))
 
 
@@ -37,9 +37,10 @@ def route(body, primary, secondary, post=send):
         try:
             reply = direct.completion(post(direct.URL, direct.payload(body), primary))
         except error.HTTPError as exc:
-            if exc.code not in (402,429):
-                raise
-            reason = json.loads(exc.read(65536)).get('error', {})
+            with exc:
+                if exc.code not in (402,429):
+                    raise
+                reason = json.loads(exc.read(65536)).get('error', {})
             if reason.get('code') not in ('insufficient_quota','billing_hard_limit_reached') and reason.get('type') != 'insufficient_quota':
                 raise
             print(json.dumps({'event':'quota_fallback','model':model}), file=sys.stderr, flush=True)
@@ -74,6 +75,7 @@ class Handler(BaseHTTPRequestHandler):
             result = route(body, self.server.primary, self.server.secondary)
             data = json.dumps(result).encode()
         except error.HTTPError as exc:
+            exc.close()
             return self.send_error(exc.code if 400<=exc.code<=599 else 502)
         except (OSError, KeyError, TypeError, ValueError, AttributeError):
             return self.send_error(502)

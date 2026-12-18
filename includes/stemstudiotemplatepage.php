@@ -401,7 +401,7 @@ function stemStudioCircleSpec(array $row): ?array {
 
 // Compact straight-line drawings avoid a separate observation and tool
 // conversation per question. Only allow a bounded list of visible marks.
-function stemStudioLineDrawing(array $row): ?array {
+function stemStudioLineDrawing(array $row,bool $schematic=false): ?array {
     $edges=$row['edges']??null;
     $labels=$row['labels']??null;
     if (!is_array($edges) || !array_is_list($edges) || !$edges || count($edges)>24 ||
@@ -424,12 +424,13 @@ function stemStudioLineDrawing(array $row): ?array {
         }
         $segments[]=$line;
     }
+    $pattern=$schematic?'~^[a-zA-Z0-9₀-₉°²³.,?+()=/ −-]{1,24}$~uD':'~^[a-zA-Z0-9°²³.?+()=/ −-]{1,20}$~uD';
     foreach ($labels as $label) {
         $text=$label['text']??null;
         $at=$label['at']??null;
-        if (!$point($at) || !is_string($text) || !preg_match('~^[a-zA-Z0-9°²³.?+()=/ −-]{1,20}$~uD',$text) ||
+        if (!$point($at) || !is_string($text) || !preg_match($pattern,$text) ||
             trim($text)==='') return null;
-        $annotations[]=['text'=>$text,'at'=>$at,'size'=>40];
+        $annotations[]=['text'=>$text,'at'=>$at,'size'=>$schematic?32:40];
     }
     $g=['nodes'=>$nodes,'segments'=>$segments,'labels'=>$annotations];
     return ['id'=>'geometry-diagram','params'=>['width'=>1000,'height'=>1000,'font'=>'Sans',
