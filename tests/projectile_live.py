@@ -18,6 +18,9 @@ DB = os.environ["PROJV_DB"]
 APP = os.environ["PROJV_APP"]
 IDS = json.loads(os.environ["PROJV_IDS"])
 SHOTS = os.environ.get("PROJV_SHOTS")
+# Same switches as sim_live_lib.py: PROJV_BROWSER, PROJV_BROWSER_PATH, PROJV_VIEWPORT (WxH)
+BROWSER = os.environ.get("PROJV_BROWSER", "chromium")
+VIEWPORT = dict(zip(("width", "height"), (int(v) for v in os.environ.get("PROJV_VIEWPORT", "1000x1300").split("x"))))
 CID, AID, STUID = IDS["cid"], IDS["aid"], IDS["stuid"]
 ASSESS = "%s/assess2/?cid=%d&aid=%d" % (BASE, CID, AID)
 failures = 0
@@ -63,7 +66,7 @@ def shot(page, name):
 
 class Student:
     def __init__(self, browser):
-        self.page = browser.new_page(viewport={"width": 1000, "height": 1300})
+        self.page = browser.new_page(viewport=VIEWPORT)
         self.errs, self.calls = [], []
         self.page.on("pageerror", lambda e: self.errs.append("pageerror: " + str(e)))
         self.page.on("console", lambda m: self.errs.append("console: " + m.text[:200]) if m.type == "error" else None)
@@ -73,9 +76,13 @@ class Student:
         self.page.fill("input[name=username]", "projstu")
         self.page.fill("input[name=password]", PW)
         self.page.locator("form").first.evaluate("f => f.submit()")
-        self.page.wait_for_load_state("networkidle")
-        if self.page.locator("input[name=password]").count():
+        # Wait until the sign-in form is gone, not just for the network to go quiet: "networkidle" can return before the
+        # login redirect lands (it did, under load and in Firefox), the same race tests/sim_live_lib.py already handles.
+        try:
+            self.page.wait_for_selector("input[name=password]", state="detached", timeout=30000)
+        except Exception:
             raise RuntimeError("login failed: still on the sign-in form")
+        self.page.wait_for_load_state("networkidle")
 
     def open(self):
         """Go to the assessment and press whichever of Start/Resume/Continue the landing page offers."""
@@ -128,8 +135,10 @@ class Student:
 
 
 with sync_playwright() as pw:
-    browser = pw.chromium.launch()
+    _path = os.environ.get("PROJV_BROWSER_PATH")
+    browser = getattr(pw, BROWSER).launch(executable_path=_path) if _path else getattr(pw, BROWSER).launch()
 
+    print("browser: %s %s, window %dx%d" % (BROWSER, browser.version, VIEWPORT["width"], VIEWPORT["height"]), flush=True)
     print("\n== scenario 1: wrong angle, then a correct one, through Submit")
     fresh_attempt()
     s = Student(browser)
