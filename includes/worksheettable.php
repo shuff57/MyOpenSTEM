@@ -374,6 +374,16 @@ function stemStudioPromptTable(string $prompt): ?array {
     return null;
 }
 
+// A table becomes graded cells only when filling it in is the task. A shared
+// data table repeated as context for another question stays context, so that
+// question keeps its own answer.
+function stemStudioTableIsTask(array $table): bool {
+    $text=trim(preg_replace('/\s+/u',' ',$table['directions']));
+    if (str_contains($text,'?')) return false;
+    if (preg_match('/\b(?:complete|fill (?:in|out)|record|place .{0,60}\b(?:in|into) (?:the|each) .{0,40}\b(?:column|row|box|table|chart)|write .{0,60}\b(?:in|into) (?:the|each) .{0,30}\b(?:box|cell|column|row|blank|table|chart))\b/iu',$text)) return true;
+    return !preg_match('/\b(?:how|what|why|which|describe|explain|compare|determine|predict|plot|graph|draw|use the (?:completed|data|table|graph))\b/iu',$text);
+}
+
 // A header that names its two allowed values, such as "Metallic ion or
 // non-metallic ion", becomes a dropdown. Otherwise the cell is typed.
 function stemStudioHeaderChoices(string $header): ?array {
@@ -432,7 +442,7 @@ function stemStudioTableReference(array $table,array $answers): string {
 function stemStudioTableKeyed(array $item): ?array {
     if (($item['type']??'')!=='essay' || !is_array($item['tableCells']??null) || !is_string($item['prompt']??null)) return null;
     $table=stemStudioPromptTable($item['prompt']);
-    if (!$table || !stemStudioTableFromAnswers($table,$item['tableCells']) ||
+    if (!$table || !stemStudioTableIsTask($table) || !stemStudioTableFromAnswers($table,$item['tableCells']) ||
         ($item['referenceKey']??null)!==stemStudioTableReference($table,$item['tableCells'])) return null;
     return $table;
 }
