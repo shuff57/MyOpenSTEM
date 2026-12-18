@@ -245,7 +245,9 @@ function stemStudioNumberNeedsNotation(string $prompt): bool {
     if (preg_match('/\(\s*\d*\s*[+\-−]\s*\)|\d\s*[⁺⁻]|[⁺⁻]|\bcharges?\b/u',$text)) return true;
     return preg_match('/\bsig(?:\.|nificant)?\s*(?:figs?\.?|figures?|digits?)\b|\bs\.\s*f\.|\bS\.F\./iu',$text) &&
         // Counting tasks ("how many sig figs in 0.020") still have a plain number answer.
-        !preg_match('/\b(?:how many|(?:determine|indicate|find|give|state) the number of)\b.{0,20}\b(?:sig|significant|s\.f)|\bnumber of (?:sig\.?|significant) (?:figs?\.?|figures|digits) (?:in|are in|does)\b/iu',$text);
+        // Shared rules such as "round to the smallest number of sig. figs. in
+        // your problem" are not counting tasks, so only explicit requests count.
+        !preg_match('/\b(?:how many|(?:determine|indicate|find|give|state|count|write) the number of)\b.{0,20}\b(?:sig|significant|s\.f)/iu',$text);
 }
 
 // A charge alone may be written 2-, -2, 2−, or for one unit just - or 1-.
