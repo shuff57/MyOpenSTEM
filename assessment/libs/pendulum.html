@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+    <title>pendulum help</title>
+    <link rel="stylesheet" href="help.css?v=112325" type="text/css" />
+</head><body>
+<a name="top" id="top"></a>
+<p id="libhelpback"><a href="libhelp.php">&laquo; Back to Macro Library list</a> <a id="floating-top-btn" href="#top">&uarr; Top</a></p>
+<h1>Macro Library pendulum</h1>
+<p>Pendulum - an interactive, graded simple pendulum simulation.</p>
+<p>A pendulum hangs on a named planet with a known g. The student chooses the string length so that the period equals a
+target. A slider (or typing the length) sets it, the picture redraws to scale, and a Swing button runs the pendulum at its
+true period while a stopwatch times 10 swings and shows the period they imply. Students can try as many lengths as they
+like; the length left in the answer box is the one that is graded.</p>
+<p>Use it with the <strong>String</strong> question type. The browser only draws and animates. The score is decided on the
+server, by computing the period of the submitted length and checking it against the target. Any length within the
+tolerance scores, and the correct length is never sent to the browser.</p>
+<p>Everything uses the small-angle formula T = 2&pi;&radic;(L/g). The sim swings through about 8&deg; each side, where the
+formula and a real pendulum agree to about 0.1 percent. Say so in the question text.</p>
+<ul>
+    <li><a href="#pendulumsetup">pendulumsetup</a></li>
+    <li><a href="#pendulumscore">pendulumscore</a></li>
+    <li><a href="#pendulumperiod">pendulumperiod</a></li>
+    <li><a href="#pendulumlength">pendulumlength</a></li>
+    <li><a href="#pendulumslider">pendulumslider</a></li>
+</ul>
+
+<h2>Example</h2>
+<p>Question type String. Common Control:</p>
+<pre>loadlibrary("pendulum")
+$names = array("Earth","the Moon","Mars","Jupiter")
+$gs = array(9.8,1.6,3.7,24.8)
+$k = rand(0,3)
+$planet = $names[$k]
+$g = $gs[$k]
+$L0 = round(rand(30,200)*$g/980,3)
+$target = round(round(pendulumperiod($L0,$g)*20,0)/20,2)
+$tol = 0.05
+$lo = round(pendulumlength($target-$tol,$g),3)
+$hi = round(pendulumlength($target+$tol,$g),3)
+$stua = $stuanswers[$thisq]
+$sim = pendulumsetup($stua,$thisq,null,array("g"=&gt;$g,"target"=&gt;$target,"tol"=&gt;$tol,"planet"=&gt;$planet))
+$answer = pendulumscore($stua,$g,$target,$tol)
+$showanswer = "A string length of about ".round(pendulumlength($target,$g),3)." m (anything from ".$lo." m to ".$hi." m works)"</pre>
+<p>Question Text:</p>
+<pre>&lt;p&gt;A simple pendulum, a small bob on a light string, swings on $planet, where g = $g m/s&lt;sup&gt;2&lt;/sup&gt;. Choose the string length so that its period is $target seconds, give or take $tol seconds.&lt;/p&gt;
+&lt;p&gt;Use the small-angle formula T = 2&amp;pi;&amp;radic;(&lt;i&gt;L&lt;/i&gt;/&lt;i&gt;g&lt;/i&gt;), with &lt;i&gt;T&lt;/i&gt; in seconds, &lt;i&gt;L&lt;/i&gt; in meters and &lt;i&gt;g&lt;/i&gt; in m/s&lt;sup&gt;2&lt;/sup&gt;. The pendulum in the picture swings through only about 8&amp;deg; each side, so the formula applies.&lt;/p&gt;
+&lt;p&gt;Press Swing to time 10 swings as often as you like. The length in the box is the one that is graded.&lt;/p&gt;
+$sim
+&lt;p&gt;String length (meters): $answerbox&lt;/p&gt;</pre>
+<p>$L0 only picks a target that is always reachable: the target is its period rounded to 0.05 s, which moves the period
+by at most 0.025 s, inside the tolerance.</p>
+
+<h3 id="pendulumsetup"><a name="pendulumsetup">pendulumsetup</a></h3>
+<p><strong>pendulumsetup(stuans, qn, [part, options])</strong></p>
+<p>Returns the simulation HTML. Put it in the question text next to $answerbox.</p>
+<ul>
+    <li><strong>stuans</strong>: <code>$stuanswers[$thisq]</code>, or <code>$stuanswers[$thisq][$part]</code> in a multipart question. The sim reopens at the student's saved length.</li>
+    <li><strong>qn</strong>: <code>$thisq</code></li>
+    <li><strong>part</strong>: the part number in a multipart question, or null.</li>
+    <li><strong>options</strong>: an array with
+        <ul>
+            <li><strong>g</strong>: gravitational acceleration, m/s<sup>2</sup> (default 9.8)</li>
+            <li><strong>target</strong>: the period to reach, s</li>
+            <li><strong>tol</strong>: half-width of the accepted band, s. Must match the tol given to pendulumscore.</li>
+            <li><strong>planet</strong>: the name drawn on the picture</li>
+            <li><strong>title</strong>: description for screen reader users (a default is generated)</li>
+        </ul>
+    </li>
+</ul>
+<p>The slider range and step come from <a href="#pendulumslider">pendulumslider</a>, so they follow the problem.</p>
+
+<h3 id="pendulumscore"><a name="pendulumscore">pendulumscore</a></h3>
+<p><strong>pendulumscore(stuans, g, target, tol, [lmax, part])</strong></p>
+<p>Use as the <code>$answer</code> of a String question. Returns the student's own answer when the string length in it
+gives a period within tol seconds of target, otherwise a value that can never equal the student's answer. The answer must be
+a plain number: a blank, text, a number with units or trailing junk, zero, a negative length, a length that is not finite and
+a length above lmax all score 0. Zero is rejected as a length; it is not graded as a period of 0. lmax defaults to the slider
+maximum, which can never change a result because the period only grows with length; pass a smaller lmax to cap lengths.</p>
+<p>In a multipart question pass <code>$stuanswers[$thisq][$part]</code> and leave part off, or pass the whole
+<code>$stuanswers[$thisq]</code> array together with the part number (lmax before it, null for the default). An array without a part is never graded
+by guessing.</p>
+
+<h3 id="pendulumperiod"><a name="pendulumperiod">pendulumperiod</a></h3>
+<p><strong>pendulumperiod(L, [g])</strong></p>
+<p>The period in seconds of a simple pendulum of string length L meters where gravity is g (default 9.8): 2&pi;&radic;(L/g).
+Returns 0 if L or g is zero or negative.</p>
+
+<h3 id="pendulumlength"><a name="pendulumlength">pendulumlength</a></h3>
+<p><strong>pendulumlength(T, [g])</strong></p>
+<p>The string length in meters whose period is T seconds: g(T/2&pi;)<sup>2</sup>. Returns 0 if T or g is zero or negative.
+Useful for $showanswer, or for the ends of the accepted window with T &minus; tol and T + tol.</p>
+
+<h3 id="pendulumslider"><a name="pendulumslider">pendulumslider</a></h3>
+<p><strong>pendulumslider(g, target, tol, [tmax])</strong></p>
+<p>Returns the slider for a problem as <code>array("min","max","step","dec","default")</code>. dT/dL is largest for short strings
+on low-g planets, so the step is the largest of 1, 0.5, 0.2, 0.1, 0.05, ... 0.0001 m that is at most a third of the accepted
+window in length, which leaves at least three slider positions that score. The maximum is the length with a period of tmax
+(default 3.2 s) on that planet, or 25 percent past the top of the window if longer. The default position is near the middle
+and never scores.</p>
+</body></html>
