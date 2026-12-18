@@ -13,7 +13,34 @@ function stemStudioMissingTable(string $prompt): bool {
     // that the visual itself survived import or that all rows were retained.
     return preg_match('/\b(?:fill in|complete) (?:the |this )?(?:following )?(?:table|chart)\b/i',$prompt) ||
         preg_match('/\bIsotope:.*Percent abundance:/i',$prompt) ||
-        (preg_match('/\h\|\h[^\r\n]*\R[^\r\n]*\h\|\h/u',$prompt) && preg_match('/_{3,}/',$prompt));
+        (preg_match('/\h\|\h[^\r\n]*\R[^\r\n]*\h\|\h/u',$prompt) && preg_match('/_{3,}/',stemStudioWithoutWorkGrids($prompt)));
+}
+
+// A blank work grid (Formula | Substitution | Answer over one row of blanks)
+// is a place to show work, not a printed table whose contents could be lost.
+// Remove it before deciding whether a table needs its original visual.
+function stemStudioWorkGrid(array $head,array $body): bool {
+    $work='/^(?:\*\*)?(?:problem(?: statement)?|question|given|unknowns?|formula|equation|define variables|variables?|substitutions?|work|solution|calculations?|answer|units?)(?:\*\*)?$/iu';
+    if (count($head)!==count($body) || count($head)<2) return false;
+    foreach ($head as $h) if (!preg_match($work,trim($h))) return false;
+    // The body may restate the problem in its first cell; the rest are blanks.
+    foreach ($body as $c=>$cell) if ($c>0 && !preg_match('/^(?:_{3,}|\[blank\])?$/iD',trim($cell))) return false;
+    return true;
+}
+
+function stemStudioWithoutWorkGrids(string $prompt): string {
+    $lines=preg_split('/\R/u',$prompt);
+    $out=[];
+    $pipe=fn($k)=>isset($lines[$k]) && preg_match('/\h\|\h/u',$lines[$k]);
+    for ($i=0,$n=count($lines);$i<$n;$i++) {
+        if ($pipe($i) && $pipe($i+1) && !$pipe($i+2) && !$pipe($i-1) &&
+            stemStudioWorkGrid(explode('|',trim($lines[$i])),explode('|',trim($lines[$i+1])))) {
+            $i++;
+            continue;
+        }
+        $out[]=$lines[$i];
+    }
+    return implode("\n",$out);
 }
 
 function stemStudioWorksheetTableText(string $text,bool $imported=true): string {
@@ -283,6 +310,8 @@ function stemStudioTableCellKind(array $cell): array {
         (($m[3]??'')==='' || preg_match('/^[a-zA-Z°%µ\/·³²^ .]+$/uD',$m[3]))) {
         return ['kind'=>'number','value'=>str_replace('−','-',$m[1]),'decimals'=>strlen($m[2]??''),'unit'=>trim($m[3]??'')];
     }
+    // Shown arithmetic such as "137 − 56" or "171/15" is work, written in many ways.
+    if (preg_match('/\d\s*[-−+×*\/÷=]\s*\d/u',$answer) && !preg_match('/[A-Z][a-z]?\d*[+-]$/u',$answer)) return ['kind'=>'prose'];
     $formula=(bool)preg_match('/^[A-Z(].*[0-9+\-⁺⁻²³]$|^[A-Z][a-z]?\d*(?:[A-Z][a-z]?\d*)*$/u',$answer) && !str_contains($answer,' ');
     if ($formula) return ['kind'=>'formula'];
     $words=count(preg_split('/\s+/u',$answer));
@@ -369,7 +398,7 @@ function stemStudioTableQuestion(array $item): array {
     $prompt=stemStudioText($item['prompt']??'',2000);
     return ['description'=>mb_substr(Sanitize::stripHtmlTags($prompt!==''?$prompt:'Table'),0,254),'type'=>'multipart',
         'control'=>'$anstypes = "'.implode(',',$types).'"'."\n".implode("\n",$control),
-        'text'=>str_replace('///','&#47;&#47;&#47;',($prompt!==''?nl2br(encodeQuickQuestionText($prompt),false)."\n\n":'').$html)];
+        'text'=>str_replace('///','&#47;&#47;&#47;',($prompt!==''?stemStudioWorksheetTableText($prompt,true)."\n\n":'').$html)];
 }
 
 // Find a response table in a transcribed prompt: a pipe table whose header is
@@ -380,7 +409,7 @@ function stemStudioPromptTable(string $prompt,int $minBlanks=2): ?array {
         if (!preg_match('/\h\|\h/u',$lines[$i])) continue;
         $start=$i;
         $rows=[];
-        while ($i<$n && preg_match('/\h\|\h|^\h*\|/u',$lines[$i])) $rows[]=array_map('trim',explode('|',trim($lines[$i++])));
+        while ($i<$n && preg_match('/\h\|\h|^\h*\|/u',$lines[$i])) $rows[]=array_map(fn($c)=>preg_replace('/^\*\*(.+)\*\*$/u','$1',trim($c)),explode('|',trim($lines[$i++])));
         if (count($rows)<2) continue;
         if (count(array_unique(array_map('count',$rows)))!==1) return null;
         if ($rows[0][0]==='' && end($rows[0])==='') $rows=array_map(fn($row)=>array_slice($row,1,-1),$rows);
@@ -404,9 +433,50 @@ function stemStudioPromptTable(string $prompt,int $minBlanks=2): ?array {
                 $blanks[]=[$r,$c];
             }
         }
-        if (count($blanks)<$minBlanks || count($blanks)>STEM_STUDIO_TABLE_MAX_CELLS) return null;
+        // A reference chart with no blanks can precede the response table, and
+        // a blank work grid is a place to show work, answered in writing.
+        if (count($blanks)<$minBlanks || (count($rows)===2 && stemStudioWorkGrid($rows[0],$rows[1]))) continue;
+        if (count($blanks)>STEM_STUDIO_TABLE_MAX_CELLS) return null;
         return ['rows'=>$rows,'blanks'=>$blanks,
             'directions'=>trim(implode("\n",array_merge(array_slice($lines,0,$start),array_slice($lines,$i))))];
+    }
+    return stemStudioPromptList($prompt);
+}
+
+// Entries listed under one direction, each followed by a blank ("Lithium ___"),
+// become a table with one row per entry, so each entry is graded on its own.
+// Directions that ask for two things ("the symbol of and the number of
+// protons in") give two answer columns.
+function stemStudioPromptList(string $prompt): ?array {
+    $lines=preg_split('/\R/u',$prompt);
+    $scaffold='/^(?:given|unknowns?|work|formula|equation|substitution|solution|answer|variables?|calculations?|units?|name|date|period|class|block|teacher|score)\b/iu';
+    for ($i=0,$n=count($lines);$i<$n;$i++) {
+        $start=$i;
+        $labels=[];
+        while ($i<$n && preg_match('/^\h*([^_|\[\]]{2,60}?)\h*(?:_{3,}|\[blank\])\h*$/u',$lines[$i],$m)) {
+            $labels[]=trim($m[1],' :');
+            $i++;
+        }
+        if (count($labels)<3) continue;
+        $directions=trim(implode("\n",array_merge(array_slice($lines,0,$start),array_slice($lines,$i))));
+        if ($directions==='' || preg_match('/_{3,}|\[blank\]/iu',$directions) || count(array_unique(array_map('mb_strtolower',$labels)))!==count($labels)) return null;
+        foreach ($labels as $label) if (!preg_match('/\p{L}{2}/u',$label) || preg_match($scaffold,$label)) return null;
+        $header=['','Answer'];
+        if (preg_match('/\b(?:give|write|list|find|state|provide|identify|determine)\s+(?:the\s+)?(\p{L}[\p{L}#\h]{1,30}?)\s+(?:of\s+)?and\s+(?:the\s+)?(\p{L}[\p{L}#\h]{1,40}?)\s*(?:\b(?:in|for|per)\b|:)/iu',$directions,$m)) {
+            $header=['',mb_convert_case(trim($m[1]),MB_CASE_TITLE),mb_strtoupper(mb_substr(trim($m[2]),0,1)).mb_substr(trim($m[2]),1)];
+        }
+        $rows=[$header];
+        $blanks=[];
+        foreach ($labels as $r=>$label) {
+            $row=[$label];
+            for ($c=1;$c<count($header);$c++) {
+                $row[]='___';
+                $blanks[]=[$r+1,$c];
+            }
+            $rows[]=$row;
+        }
+        if (count($rows)>41 || count($blanks)>STEM_STUDIO_TABLE_MAX_CELLS) return null;
+        return ['rows'=>$rows,'blanks'=>$blanks,'directions'=>$directions];
     }
     return null;
 }
@@ -417,6 +487,8 @@ function stemStudioPromptTable(string $prompt,int $minBlanks=2): ?array {
 function stemStudioTableIsTask(array $table): bool {
     $text=trim(preg_replace('/\s+/u',' ',$table['directions']));
     if (str_contains($text,'?')) return false;
+    // Working through every row ("calculate the density of each unknown substance") fills the table.
+    if (preg_match('/\b(?:calculate|find|determine|identify|name|write)\b[^.?\n]{0,60}\beach\b/iu',$text)) return true;
     if (preg_match('/\b(?:complete|fill (?:in|out)|record|place .{0,60}\b(?:in|into) (?:the|each) .{0,40}\b(?:column|row|box|table|chart)|write .{0,60}\b(?:in|into) (?:the|each) .{0,30}\b(?:box|cell|column|row|blank|table|chart))\b/iu',$text)) return true;
     return !preg_match('/\b(?:how|what|why|which|describe|explain|compare|determine|predict|plot|graph|draw|use the (?:completed|data|table|graph))\b/iu',$text);
 }

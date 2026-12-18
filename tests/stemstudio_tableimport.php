@@ -161,6 +161,31 @@ tableImport($t!==null && $t['blanks']===[[1,4],[2,4],[3,4],[4,4],[5,4]] && stemS
 $rows=stemStudioTableFromAnswers($t,['8 m/s²','7 m/s²','4 m/s²','20 m/s²','0.33 m/s²']);
 tableImport($rows[1][0]==='1.' && $rows[1][4]===['answer'=>'8 m/s²'] && $rows[5][4]===['answer'=>'0.33 m/s²'],'answers fill only the answer column');
 tableImport(stemStudioPromptTable("Label each.\nName | Formula\nj. ___ | NaCl\nk. | KCl\nl. ___ | LiF")['blanks']===[[1,0],[3,0]],'labeled blanks still count');
+// confirm-19 page 1205: entries listed under one direction become rows.
+$protons="Give the symbol of and the number of protons in one atom of:\nLithium ___\nIron ___\nOxygen ___\nKrypton ___\nBromine ___\nCopper ___\nMercury ___\nHelium ___";
+$t=stemStudioPromptTable($protons);
+tableImport($t!==null && $t['rows'][0]===['','Symbol','Number of protons'] && $t['rows'][1]===['Lithium','___','___'] && count($t['blanks'])===16 &&
+    $t['directions']==='Give the symbol of and the number of protons in one atom of:' && stemStudioTableIsTask($t),'listed entries become a two-column table');
+$rows=stemStudioTableFromAnswers($t,['Li','3','Fe','26','O','8','Kr','36','Br','35','Cu','29','Hg','80','He','2']);
+tableImport($rows[2]===['Iron',['answer'=>'Fe'],['answer'=>'26']],'symbol and number are separate cells');
+tableImport(stemStudioTableCellKind(['answer'=>'Fe'])['kind']==='formula' && stemStudioTableCellKind(['answer'=>'26'])['kind']==='number','symbol exact, count numeric');
+$t=stemStudioPromptTable("Name the following:\nNaBr ___\nCaO ___\nLi2S ___");
+tableImport($t!==null && $t['rows'][0]===['','Answer'] && count($t['blanks'])===3,'single answer column');
+tableImport(stemStudioPromptTable("Show your work.\nGiven: ___\nFormula: ___\nWork: ___\nAnswer: ___")===null,'a work scaffold is not a list');
+tableImport(stemStudioPromptTable("Particles:\na. ___\nb. ___\nc. ___")===null,'lettered blanks are not a list');
+tableImport(stemStudioPromptTable("Element list\nLithium ___\nIron ___\nThe ___ of an element is its mass.")===null,'too few entries or other blanks');
+// confirm-19 page 1203: a reference chart with no blanks precedes the response table.
+$density="**Calculate density.**\n**Substance** | **Density (g/cm³)**\nGold | 19.3\nLead | 11.4\nUse the data below to calculate the density of each unknown substance. Then use the density chart above to\ndetermine the identity of each substance.\n\n**Mass (g)** | **Volume (cm³)** | **D = m/v Variable Substitutions** | **Density (g/cm³)** | **Substance**\n171 | 15 | ___ | ___ | ___\n148 | 40 | ___ | ___ | ___";
+$t=stemStudioPromptTable($density);
+tableImport($t!==null && $t['rows'][0]===['Mass (g)','Volume (cm³)','D = m/v Variable Substitutions','Density (g/cm³)','Substance'] && count($t['blanks'])===6 &&
+    str_contains($t['directions'],'Gold | 19.3') && stemStudioTableIsTask($t),'skips the reference chart and finds the response table');
+tableImport(stemStudioTableCellKind(['answer'=>'171/15'])['kind']==='prose' && stemStudioTableCellKind(['answer'=>'137 − 56'])['kind']==='prose' &&
+    stemStudioTableCellKind(['answer'=>'11.4 g/cm³'])['kind']==='number' && stemStudioTableCellKind(['answer'=>'SO4 2-'])['kind']!=='prose','shown arithmetic is written work');
+// A blank work grid does not need the original table image.
+$grid="**Substance** | **Density (g/cm³)**\nGold | 19.3\nLead | 11.4\n\n**Problem Statement** | **Formula** | **Define Variables** | **Substitution** | **Answer**\nA loaf of bread has a volume of 2270 cm³ and a mass of 454 g. What is the density of the bread? | ___ | ___ | ___ | ___";
+tableImport(!stemStudioMissingTable($grid),'work grid is not a missing table');
+tableImport(stemStudioMissingTable("Mass | Volume\n171 | ___\n148 | ___"),'a data table with blanks still needs its visual');
+tableImport(stemStudioPromptTable($grid,1)===null,'a work grid stays a written answer');
 // Word cells gain only the equivalent wordings both models confirm.
 $organelles=['type'=>'table','worksheetImport'=>true,'prompt'=>'Name the organelle for each function.','points'=>3,'title'=>'Page 2 · A',
     'table'=>['rows'=>[['Function','Organelle'],['packages proteins',['answer'=>'Golgi apparatus']],['makes ATP',['answer'=>'mitochondria']],['formula of water',['answer'=>'H2O']]]]];
