@@ -117,5 +117,8 @@ tableImport(!stemStudioTableIsTask(['directions'=>"Questions\n\nAnswer the quest
 tableImport(!stemStudioTableIsTask(['directions'=>"Questions\n\nAnswer the questions below.\n\nHow did the density of the largest sample (5) compare to the smallest sample (1)?"]), 'context directions 5');
 tableImport(!stemStudioTableIsTask(['directions'=>"Questions\n\nAnswer the questions below.\n\nWhat is the effect of sample size on the density of a material?"]), 'context directions 6');
 tableImport(!stemStudioTableIsTask(['directions'=>"Questions\n\nAnswer the questions below.\n\nDescribe the trick you were taught on how to change around the density formula to solve for\ndifferent parts of it."]), 'context directions 7');
+// Blank cells under ↓ continue the arrow (confirm-16 page 862) and are not graded.
+$arrow=stemStudioPromptTable("Calculate the density and place it in the density column.\nSample | Size | Density\n1 | small | ___\n2 | ↓ | ___\n3 |  | ___\n4 |  | ___\n5 | large | ___");
+tableImport($arrow!==null && array_column($arrow['blanks'],1)===[2,2,2,2,2], 'cells under an arrow are not answers');
 tableImport(stemStudioHeaderChoices('Balanced or unbalanced')===['Balanced','unbalanced'] && stemStudioHeaderChoices('Formula')===null, 'header choices');
 echo "Response table import, verification transfer and fallback passed\n";

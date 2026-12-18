@@ -365,7 +365,13 @@ function stemStudioPromptTable(string $prompt): ?array {
                 if ($cell==='' || $c===0) continue;
                 return null;
             }
-            if ($blank) $blanks[]=[$r,$c];
+            // Blank cells under an arrow such as ↓ continue that arrow
+            // (small → large); they are not answers.
+            if ($blank) {
+                for ($up=$r-1;$up>0 && preg_match('/^(?:[A-Za-z0-9]{1,3}[.)]\h*)?(?:_{2,}|\[blank\]|)$/iD',$rows[$up][$c]);$up--);
+                if ($up>0 && preg_match('/^[↓↑⇣⇡|│⋮]+$/uD',trim($rows[$up][$c]))) continue;
+                $blanks[]=[$r,$c];
+            }
         }
         if (count($blanks)<2 || count($blanks)>STEM_STUDIO_TABLE_MAX_CELLS) return null;
         return ['rows'=>$rows,'blanks'=>$blanks,
