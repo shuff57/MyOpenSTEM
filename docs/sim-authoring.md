@@ -47,6 +47,19 @@ The live test is the one that matters most. It must cover: the sim renders in th
 - Importing `sim_live_lib` or running Python tests leaves an untracked `tests/__pycache__/`. Delete it before you commit.
 - `engineJsonConfig($disp)` in `tests/sim_engine.php` extracts a flat JSON config from a script that follows the projectile pattern. If yours does not, write your own extraction in your engine test.
 
+## Testing input limits
+
+- **A limit needs a test whose input would pass without it.** The random sample question cannot reach a cap (its hidden answer sits well inside the range), and an input that merely misses the target proves nothing. Build a fixed question whose target is the value just past the cap, assert as a precondition that the capped value *would* hit it, and then assert it scores 0. `circuitFixedRow` in `tests/circuit_question.php`, `springFixedRow` and `inclineFixedRow` do exactly this. Reviews found that a library which dropped the resistor check, the 1000 g cap, or the 60 degree cap still passed every other test.
+- **The live test cannot choose the random problem**, so it cannot test a limit by itself. Cover limits in the engine test through the real scorer, and keep the unit test as well.
+- **One live attempt allows 3 submits** (`defattempts` is 3 in `tests/sim_live_seed.php`). Plan each scenario within that, and call `fresh_attempt()` to start another.
+- **`engineJsonConfig` needs a flat JSON config** (no nested objects). If yours nests, write your own extraction.
+
+## Running everything
+
+`sh tests/sims_all.sh` runs the all-libraries-together check (`tests/sims_together.php`), then each sim's unit, engine and live tests, three live stacks at a time (`LIVE=0` skips the live tests; `JOBS`, `SIMS` and `LOGS` are described in the script). Sims are discovered from `docs/<name>-sim.md`, so a new sim is picked up when its doc exists. `tests/sims_together.php` fails if a library defines a function that does not start with its own name, registers a macro twice, or reuses a DOM id.
+
+When running containers in parallel on one directory, mount it with `:z` (shared SELinux label), not `:Z`. With `:Z` each container takes the label from the others and loses access to the files.
+
 ## What not to do
 
 - Do not edit `tests/sim_*`, `tests/projectile*`, `assessment/libs/projectile.*` or `docs/projectile-sim.md`. If the shared kit has a bug, report it and work around it.
