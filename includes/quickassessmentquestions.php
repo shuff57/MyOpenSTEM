@@ -36,10 +36,10 @@ function encodeQuickQuestionText(string $text): string {
     ]);
 }
 
-function buildQuickMultipartQuestion(array $fields): array {
+function buildQuickMultipartQuestion(array $fields, bool $studio = false): array {
     $parts = $fields['parts'] ?? null;
-    if (!is_array($parts) || count($parts) < 2 || count($parts) > 6) {
-        throw new InvalidArgumentException(_('Add two to six parts to the question.'));
+    if (!is_array($parts) || count($parts) < 2 || count($parts) > ($studio ? 8 : 6)) {
+        throw new InvalidArgumentException($studio ? _('Add two to eight parts to the question.') : _('Add two to six parts to the question.'));
     }
     $intro = is_string($fields['multipartintro'] ?? null) ? trim($fields['multipartintro']) : '';
     if (mb_strlen($intro) > 2000) {

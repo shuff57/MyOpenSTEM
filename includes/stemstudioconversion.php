@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__."/worksheetinventory.php";
+require_once __DIR__.'/worksheetresponses.php';
 require_once __DIR__.'/stemstudiostructured.php';
 require_once __DIR__.'/worksheetelimination.php';
 require_once __DIR__.'/worksheetnomenclature.php';
@@ -747,6 +748,9 @@ function stemStudioConvertDocument(array $attachment, string $title, ?string $us
 // Every route ends with graded tables. Verified word cells then gain the
 // equivalent wordings both models confirm, inside the same usage meter.
 function stemStudioFinishTables(array $draft): array {
+    // Lettered parts with no keys of their own get one key each, held for review.
+    foreach ($draft['questions'] as &$question) stemStudioRecoverResponseKeys($question);
+    unset($question);
     stemStudioApplyTableKeys($draft);
     if (StemStudioWorksheetModels::$active && stemStudioModelReady(StemStudioWorksheetModels::writer()) &&
         stemStudioModelReady(StemStudioWorksheetModels::blindSolver())) stemStudioExpandTableAccepts($draft);

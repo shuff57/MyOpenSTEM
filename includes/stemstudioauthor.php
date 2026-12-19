@@ -70,7 +70,7 @@ function stemStudioDraftModelItem(array $item): array {
     }
     if (is_array($item['parts'] ?? null)) {
         $fields['parts'] = [];
-        foreach (array_slice($item['parts'], 0, 6) as $part) {
+        foreach (array_slice($item['parts'], 0, 8) as $part) {
             $fields['parts'][] = is_array($part) ? stemStudioDraftModelItem(array_diff_key($part, ['parts' => true])) : [];
         }
     }
@@ -116,7 +116,10 @@ function stemStudioCompileQuestion(array $item, bool $canGradeAxes): array {
         $fields = stemStudioCompilePart($item);
     }
     if (!isset($q) && !empty($item['worksheetImport'])) $fields['worksheetTable']=true;
-    $q ??= buildQuickAssessmentQuestion($fields, $canGradeAxes);
+    // The original quick form keeps its six-part limit. Studio can show
+    // printed lists with up to eight labels.
+    $q ??= $fields['type']==='multipart' ? buildQuickMultipartQuestion($fields,true)
+        : buildQuickAssessmentQuestion($fields, $canGradeAxes);
     if (isset($q['points']) && $points !== $q['points']) {
         throw new InvalidArgumentException(_('The part points must add up to the question total.'));
     }
