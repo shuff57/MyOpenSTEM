@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {reviewFilter,suggestFigures,progressText} from '../javascript/stemstudio-review.js';
+import {reviewFilter,suggestFigures,progressText,reviewMessage} from '../javascript/stemstudio-review.js';
 const items=[{worksheetImport:true},{worksheetImport:true,verified:true},{worksheetImport:true,approved:true},{}];
 const cards=items.map(()=>({classList:{toggle(name,on){this.on=on;}},querySelector(){return this.badge;},badge:{}}));
 assert.deepEqual(reviewFilter(items,true,cards),{active:true,pending:1});
@@ -43,3 +43,10 @@ byId('redo-draft').onclick();
 assert.deepEqual(associations(),[files[1]]);
 assert.equal(JSON.stringify(state.draft).includes('pdf'),false);
 session.reset();
+
+const original='Visible crop. No answer was supplied. Verify the prompt and add a key or use manual grading. Check the units.';
+const question={sourceWarning:original,answerVerified:true};
+assert.equal(reviewMessage(question),'Visible crop. This key was generated and checked. Check the original prompt. Check the units.');
+assert.equal(reviewMessage({...question,verified:true}),'Visible crop. This key was generated and checked. Check the units.');
+assert.equal(reviewMessage({...question,answerVerified:false}),original);
+assert.equal(question.sourceWarning,original);

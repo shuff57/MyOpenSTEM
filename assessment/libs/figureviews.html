@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<title>Compare figure choices</title>
+<link rel="stylesheet" href="help.css?v=112325" type="text/css">
+</head><body>
+<p id="libhelpback"><a href="libhelp.php">&laquo; Back to Macro Library list</a></p>
+<h1>Compare figure choices</h1>
+<p>Use this question when more than one diagram can be correct, or when a near miss deserves some credit. Students can
+switch views and zoom before choosing a figure. Only the selected number is graded.</p>
+<h2>In Assessment Studio</h2>
+<p>Import the graded activity from Figure Studio. Review each drawing and its description in order.
+Use descriptions that convey the visible evidence without telling students which answer to choose.
+Give at least one view 100% and at least one a lower score. Set attempts and feedback timing in the assessment.</p>
+<p>For a sequence such as rising water levels or a rotating solid, arrange the drawings in order and enable the slider.
+Students can move between the numbered drawings without changing an answer they already chose.
+They select a drawing with the Choose button or type its number in the answer box.</p>
+<p>For example, show four diagrams of forces on a block. Give 100% to two correct drawings at different scales,
+50% to a drawing with the right directions but unequal balancing forces, and 0% to one with a missing force.
+State those criteria in the prompt if students need to explain their reasoning in another part.</p>
+<h2>String question template</h2>
+<p>For manual authoring, replace each image placeholder with a Studio image ID from this installation
+(<code>studio-</code> followed by the 64 lowercase hexadecimal characters, without the filename extension).
+Keep all three lists in the same order. Use between two and eight views. Studio generates these fields automatically.</p>
+<pre id="control">loadlibrary("figureviews")
+$images = array("studio-HASH1","studio-HASH2","studio-HASH3","studio-HASH4")
+$alts = array("Equal arrows up and down","Longer upward arrow","Equal shorter arrows up and down","One arrow down")
+$credits = array(100,50,100,0)
+$stua = $stuanswers[$thisq]
+$sim = figureviewssetup($stua,$thisq,$images,$alts)
+$answer = figureviewsscore($stua,$credits)
+$partialcredit = figureviewspartial($stua,$credits)
+$showanswer = figureviewskey($credits)</pre>
+<p>Question text</p>
+<pre id="qtext">&lt;p&gt;A block rests on a level floor. Which drawing shows the forces on the block in balance? Choose one.&lt;/p&gt;
+$sim
+&lt;p&gt;Selected figure number $answerbox&lt;/p&gt;</pre>
+<h3 id="figureviewssetup">figureviewssetup(response, question, images, descriptions [, part, slider])</h3>
+<p>Shows the student drawings in the order given. The numbered answer box remains usable without scripts.
+Use Tab and the left and right arrow keys to preview choices. Use Enter or Space on Choose to select one.
+Printed copies show every figure. Do not pass grades into this function.</p>
+<p>By default, students preview drawings with thumbnail buttons.
+Use <code>$sim = figureviewssetup($stua,$thisq,$images,$alts,null,true)</code> for a slider.
+In multipart questions replace <code>null</code> with the part index. The scoring functions stay the same.</p>
+<h3 id="figureviewsscore">figureviewsscore(response, credits [, part])</h3>
+<p>A single figure number with a score of 100 earns full credit. The first figure is 1.
+Use the same optional zero-based part index for setup, scoring and partial credit in a multipart question.</p>
+<h3 id="figureviewspartial">figureviewspartial(response, credits [, part])</h3>
+<p>Returns the fraction for a valid choice scored from 1% to 99%. Use zero for no credit.
+Blank answers, multiple numbers and out-of-range numbers earn zero.</p>
+<h3 id="figureviewskey">figureviewskey(credits)</h3>
+<p>Lists all full-credit choices for the answer display.</p>
+</body></html>

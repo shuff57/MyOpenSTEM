@@ -271,7 +271,26 @@ function stemStudioMissingSketch(array $item): bool {
         !preg_match('~(?:_{3,}|\[\s*\([A-Za-z]+\)\s*\]|\([^()\n]{0,60}[X*|<>\[\]═─→←]{1}[^()\n]{0,60}\)|[┌┐└┘╭╮╰╯]|[|│][^\n]{1,80}[|│])~u',$key);
 }
 
+// Equal weights on every part cannot implement "complete any two for credit".
+// A correct parent key alone must not approve a different scoring rule.
+function stemStudioOptionalParts(array $item): bool {
+    if (empty($item['worksheetImport']) || ($item['type']??'')!=='multipart' || empty($item['parts'])) return false;
+    $prompt=$item['prompt']??'';
+    return (bool)preg_match('/\b(?:choose|complete|answer|solve|do)\s+(?:a\s+minimum\s+of\s+|any\s+|at\s+least\s+|only\s+)?(?:[1-9]|one|two|three|four|five)\s+(?:out\s+)?of\s+(?:the\s+)?(?:[2-9]|two|three|four|five|six|following)\b/iu',$prompt);
+}
+
+// A learning objective can be mistaken for a separate written question.
+// Keep it in the draft so a teacher can distinguish it from real instructions.
+function stemStudioObjectiveOnly(array $item): bool {
+    return !empty($item['worksheetImport']) && ($item['type']??'')==='essay'
+        && empty($item['diagram']) && empty($item['parts']) && is_string($item['prompt']??null)
+        && preg_match('/^\h*(?:learning\h+)?objectives?\h*:\h*[^?\r\n_]+$/iuD',trim($item['prompt']))
+        && !preg_match('/\[blank\]/iu',$item['prompt']);
+}
+
 function stemStudioVerification(array $item): ?string {
+    if (stemStudioObjectiveOnly($item)) return null;
+    if (stemStudioOptionalParts($item)) return null;
     if (stemStudioMissingSketch($item)) return null;
     if (!empty($item['worksheetImport'])) {
         $prompt=$item['prompt']??'';
@@ -394,6 +413,16 @@ function stemStudioSourceReady(array $item): bool {
 }
 
 function stemStudioUpdateVerification(array &$item): void {
+    if (stemStudioObjectiveOnly($item)) {
+        $notice=_('This looks like a lesson objective. Remove the question if students do not need to answer it.');
+        if (!str_contains($item['sourceWarning']??'', $notice))
+            $item['sourceWarning']=trim(($item['sourceWarning']??'').' '.$notice);
+    }
+    if (stemStudioOptionalParts($item)) {
+        $notice=_('The worksheet allows a choice of parts. Decide which responses count for credit before assigning. The current point weights count every part.');
+        if (!str_contains($item['sourceWarning']??'', $notice))
+            $item['sourceWarning']=trim(($item['sourceWarning']??'').' '.$notice);
+    }
     if (stemStudioDependsOnProblem($item) && empty($item['sourceWarning'])) {
         $item['sourceWarning']=_('Check the reference to another problem and include its required information here.');
     }

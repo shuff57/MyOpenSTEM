@@ -2,6 +2,9 @@
 
 require_once __DIR__ . '/quickassessmentquestions.php';
 require_once __DIR__ . '/stemstudiofigures.php';
+require_once __DIR__ . '/stemstudioactivities.php';
+require_once __DIR__ . '/stemstudiotarget.php';
+require_once __DIR__ . '/stemstudiooptional.php';
 
 function stemStudioFigures(): array {
     return [
@@ -85,11 +88,18 @@ function stemStudioCompileQuestion(array $item, bool $canGradeAxes): array {
     if (!empty($item['worksheetImport']) && ($item['approved'] ?? false) !== true && !stemStudioVerifiedArithmetic($item)) {
         throw new InvalidArgumentException(_('Review this imported answer and approve it before assigning.'));
     }
+    if (array_key_exists('bestOf',$item) && ($item['type'] ?? '') !== 'multipart') {
+        throw new InvalidArgumentException(_('Optional responses need a multipart question.'));
+    }
     if (!empty($item['variants']) && is_string($item['variants'])) {
         $first = explode(',',explode("\n", $item['variants'])[0]);
         $item['number'] = trim($first[1] ?? '');
     }
-    if (($item['type'] ?? '') === 'plot') {
+    if (($item['type'] ?? '')==='figuretarget') {
+        $q=stemStudioTargetQuestion($item);
+    } elseif (in_array($item['type'] ?? '', ['figureviews','plantcell'], true)) {
+        $q = stemStudioActivityQuestion($item);
+    } elseif (($item['type'] ?? '') === 'plot') {
         $q = stemStudioPlot($item);
     } elseif (($item['type'] ?? '') === 'table') {
         $q = stemStudioTableQuestion($item);
@@ -111,13 +121,13 @@ function stemStudioCompileQuestion(array $item, bool $canGradeAxes): array {
             $parts[] = $fields;
         }
         $fields = ['type' => 'multipart', 'multipartintro' => stemStudioText($item['prompt'] ?? '', 2000),
-            'custompartpoints' => '1', 'parts' => $parts];
+            'custompartpoints' => array_key_exists('bestOf',$item) ? '' : '1', 'parts' => $parts];
     } else {
         $fields = stemStudioCompilePart($item);
     }
     if (!isset($q) && !empty($item['worksheetImport'])) $fields['worksheetTable']=true;
-    // The original quick form keeps its six-part limit. Studio can show
-    // printed lists with up to eight labels.
+    // The original quick form keeps its six-part limit. Studio can display
+    // longer written lists, including printed exercises with seven labels.
     $q ??= $fields['type']==='multipart' ? buildQuickMultipartQuestion($fields,true)
         : buildQuickAssessmentQuestion($fields, $canGradeAxes);
     if (isset($q['points']) && $points !== $q['points']) {
@@ -147,6 +157,7 @@ function stemStudioCompileQuestion(array $item, bool $canGradeAxes): array {
         }
     }
     if (!empty($item['variants'])) $q = stemStudioVariants($item, $q);
+    if (array_key_exists('bestOf',$item)) return stemStudioBestOfQuestion($item,$q);
     return stemStudioNumberRules($item,$q);
 }
 
@@ -220,6 +231,7 @@ function stemStudioPlain(string $html): string {
 }
 
 function stemStudioCheckScoring(PDO $db, array $item, array $question): int {
+    if ($question['type'] === 'conditional' && isset($item['bestOf'])) return stemStudioCheckBestOf($db,$item,$question);
     if (!empty($item['variants'])) {
         $render = stemStudioRender($db, $question, 7, true);
         $item['number'] = explode(' ', stemStudioPlain((string)($render['jsparams']['ans'][0] ?? '')))[0];
@@ -237,6 +249,16 @@ function stemStudioCheckScoring(PDO $db, array $item, array $question): int {
                 default => ['type' => 'string', 'blankanswer' => $cell['answer']],
             };
         }, $cells)];
+    }
+    if (($item['type'] ?? '') === 'figuretarget') {
+        foreach ($item['zones'] as $zone) if ($zone['credit']===100) {
+            $item=['type'=>'string','blankanswer'=>$zone['x'].','.$zone['y']];
+            break;
+        }
+    } elseif (($item['type'] ?? '') === 'plantcell') {
+        $item = ['type'=>'string','blankanswer'=>implode(',',stemStudioPlantTargets($item))];
+    } elseif (($item['type'] ?? '') === 'figureviews') {
+        $item = ['type'=>'string','blankanswer'=>(string)(1+array_search(100,array_column($item['views'],'credit'),true))];
     }
     $answerFields = ['number' => 'number', 'numfunc' => 'expression', 'string' => 'blankanswer', 'chemeqn' => 'equation', 'tablechoice' => 'answer'];
     $multipart = $question['type'] === 'multipart';

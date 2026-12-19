@@ -38,7 +38,10 @@ function stemStudioFigureHtml(array $item, array $question): string {
     $path = stemStudioFigurePath($diagram['id'] ?? '');
     $alt = encodeQuickQuestionText(stemStudioText($diagram['alt'] ?? '', 500, true));
     $image = '<img src="' . $imasroot . $path . '" alt="' . $alt . '" style="display:block;width:100%;height:auto">';
-    $frame = '<div style="position:relative;width:100%;max-width:640px;min-width:320px">' . $image;
+    // Pinned answers need a minimum canvas inside their scrollable wrapper.
+    // A plain reference image must fit even a narrow phone or split pane.
+    $pinned = !empty($item['pin']) || !empty($item['parts'][0]['pin']);
+    $frame = '<div style="position:relative;width:100%;max-width:640px' . ($pinned ? ';min-width:320px' : '') . '">' . $image;
     $parts = $item['type'] === 'multipart' ? $item['parts'] : [$item];
     $labels = [];
     foreach ($parts as $i => $part) {
@@ -58,8 +61,16 @@ function stemStudioFigureHtml(array $item, array $question): string {
         }
         $box = '[AB' . ($item['type'] === 'multipart' ? $i : '') . ']';
         $label = $i + 1;
-        $frame .= '<span style="position:absolute;left:' . $position['x'] . '%;top:' . $position['y'] .
-            '%;transform:translate(-50%,-50%);white-space:nowrap;background:white;color:black;padding:2px">' .
+        // Anchor the field inward at an edge so the first characters remain reachable.
+        $offset = static function ($percent, $margin) {
+            if ($percent < $margin) return 50 * $percent / $margin;
+            if ($percent > 100 - $margin) return 100 - 50 * (100 - $percent) / $margin;
+            return 50;
+        };
+        $dx = $offset($position['x'], 20);
+        $dy = $offset($position['y'], 10);
+        $frame .= '<span class="studio-answer-pin" style="position:absolute;left:' . $position['x'] . '%;top:' . $position['y'] .
+            '%;transform:translate(-'.$dx.'%,-'.$dy.'%);white-space:nowrap;background:white;color:black;padding:2px">' .
             '<strong>' . $label . '</strong> ' . $box . '</span>';
         $labels[] = $label . '. ' . encodeQuickQuestionText(str_replace('___', '', $part['prompt']));
     }
@@ -73,7 +84,8 @@ function stemStudioFigureHtml(array $item, array $question): string {
                 encodeQuickQuestionText(trim($chip)) . '</button> ';
         }
     }
-    return '<div class="studio-diagram" style="overflow-x:auto;padding:1em 0">' . $intro . implode('<br>', $labels) . '<br>' . $chips . $frame . '</div>';
+    $layout = '<button type="button" class="studio-answer-layout" style="display:none">Move answer fields below the image</button>';
+    return '<div class="studio-diagram" style="overflow-x:auto;padding:1em 0">' . $intro . implode('<br>', $labels) . '<br>' . $chips . $layout . $frame . '</div>';
 }
 
 function stemStudioPlot(array $item): array {

@@ -1,17 +1,46 @@
 <?php
-// Per-letter keys for lettered parts that arrive with one shared key.
-// Ported from the PC2 candidate (patch 3c06749b, worksheetresponses.php) so
-// a later merge of the full file resolves to the same functions.
-require_once __DIR__.'/stemstudioformulamass.php';
-
-// Entry point (same name as the PC2 candidate). This branch carries only the
-// multipart path: lettered parts that share one key. A choice of parts
-// ("answer any two") needs a teacher's scoring decision and is left alone.
+// Recover independent fields from a private, structured reference. Never infer
+// a missing answer, change a teacher-approved draft or carry a stale approval.
 function stemStudioRecoverResponseKeys(array &$q): void {
     if (empty($q['worksheetImport']) || !empty($q['approved']) || !empty($q['variants']) ||
-        !is_string($q['referenceKey']??null) || !is_string($q['prompt']??null) || ($q['type']??'')!=='multipart') return;
-    if (preg_match('/\b(?:choose|complete|answer|solve|do)\s+(?:a\s+minimum\s+of\s+|any\s+|at\s+least\s+|only\s+)?(?:[1-9]|one|two|three|four|five)\s+(?:out\s+)?of\s+(?:the\s+)?(?:[2-9]|two|three|four|five|six|following)\b/iu',$q['prompt'])) return;
-    stemStudioRecoverLetteredParts($q);
+        !is_string($q['referenceKey']??null) || !is_string($q['prompt']??null)) return;
+    if (stemStudioOptionalParts($q)) {
+        $parts=stemStudioLetteredNumbers($q);
+        if ($parts) {
+            $q['parts']=$parts;
+            unset($q['referenceKey'],$q['answerSeal'],$q['answerCheck']);
+        }
+        stemStudioUpdateVerification($q);
+        return;
+    }
+    if (($q['type']??'')==='multipart') {
+        stemStudioRecoverLetteredParts($q);
+        return;
+    }
+    if (($q['type']??'')!=='essay' || !empty($q['parts']) || isset($q['tableCells']) ||
+        !str_contains($q['referenceKey'],' | ')) return;
+    $table=stemStudioPromptTable($q['prompt']);
+    if (!$table || !stemStudioTableIsTask($table) || count($table['rows'][0])<3) return;
+    $answers=stemStudioKeyedColumns($table,$q['referenceKey']);
+    if (!$answers) {
+        // An independently checked essay can still have shifted columns or
+        // rows. Keep the original reference intact for the teacher to inspect.
+        if (!ctype_digit($table['rows'][$table['blanks'][0][0]][0]) ||
+            !preg_match('/^[^\r\n]* \| [^\r\n]*\R[^\r\n]* \| /mu',$q['referenceKey'])) return;
+        $warning=_('The answer table does not match the worksheet. Check the row labels, column order and missing entries before assigning.');
+        if (!str_contains($q['sourceWarning']??'',$warning))
+            $q['sourceWarning']=trim(($q['sourceWarning']??'').' '.$warning);
+        unset($q['answerSeal'],$q['answerCheck']);
+        stemStudioUpdateVerification($q);
+        return;
+    }
+    $q['tableCells']=$answers;
+    $q['referenceKey']=stemStudioTableReference($table,$answers);
+    // Mapping a differently shaped answer table is a new grading decision.
+    // Retain source review and ask a teacher to inspect the new fields.
+    unset($q['answerSeal'],$q['answerCheck']);
+    $q['sourceWarning']=trim(($q['sourceWarning']??'').' '._('Check the matched table columns, worked examples and written calculations before assigning.'));
+    stemStudioUpdateVerification($q);
 }
 
 // Split only an ordered, one-to-one private reference. A checked essay is
@@ -136,11 +165,66 @@ function stemStudioLetteredField(array $part,string $prompt,string $entry,string
     return $part;
 }
 
-if (!function_exists('stemStudioMolarMassValue')) {
-function stemStudioMolarMassValue(string $formula,string $answer): ?string {
-    $mass=stemStudioFormulaMass($formula);
-    if ($mass===null || !preg_match('/^(\d{1,8}(?:\.\d{1,8})?)\h*g\h*\/\h*mol\h*$/uD',$answer,$m) ||
-        abs($mass-(float)$m[1])>max(0.01,$mass*0.001)) return null;
-    return $m[1].' g/mol';
+// Match a key that omits the printed row numbers and completed examples.
+// Require one complete row in the same order for each response row.
+function stemStudioKeyedColumns(array $table, string $key): ?array {
+    $normalize=static function(string $value): string {
+        $v=mb_strtolower(trim($value));
+        $v=preg_replace('/^(?:\(show work\)\h*)?(?:# of\h+|number of\h+)?/u','',$v);
+        return $v==='rounded atomic mass'?'rounded mass':$v;
+    };
+    $rows=$table['rows'];
+    $headers=array_map($normalize,array_slice($rows[0],1));
+    if (in_array('',$headers,true) || count(array_unique($headers))!==count($headers)) return null;
+    $lines=preg_split('/\R/u',trim($key));
+    if (trim($lines[0])==='For neutral atoms, electrons equal protons.') array_shift($lines);
+    $lines=array_values(array_filter(array_map('trim',$lines),'strlen'));
+    $cells=static fn($s)=>array_map('trim',explode('|',trim($s,' |')));
+    if (!$lines || array_map($normalize,$cells(array_shift($lines)))!==$headers) return null;
+    $indices=[];
+    foreach ($table['blanks'] as [$r,$c]) {
+        if ($c<2) return null;
+        $indices[$r][]=$c;
+    }
+    if (count($indices)!==count($lines)) return null;
+    $result=$seen=[];
+    foreach ($indices as $r=>$cols) {
+        $values=$cells(array_shift($lines));
+        $name=$rows[$r][1];
+        if (!ctype_digit($rows[$r][0]) || $name==='' || isset($seen[$name]) ||
+            $cols!==range(2,count($headers)) || count($values)!==count($headers) ||
+            array_shift($values)!==$name) return null;
+        $seen[$name]=true;
+        foreach ($values as $value) {
+            if ($value==='' || mb_strlen($value)>120 || preg_match('/_{2,}|\[blank\]/i',$value)) return null;
+            $result[]=$value;
+        }
+    }
+    return $result;
 }
+
+// Only convert simple quantity answers. Preserve the printed choice rule and
+// part weights for teacher review. Put the requested unit next to the prompt.
+function stemStudioLetteredNumbers(array $q): ?array {
+    $parts=$q['parts'];
+    $written=static fn(string $text)=>stemStudioNumberNeedsNotation($text) ||
+        preg_match('/\b(?:show|explain|justify|prove|derive)\b/iu',$text);
+    if (!is_array($parts) || !array_is_list($parts) || count($parts)<2 || count($parts)>6 ||
+        $written($q['prompt'])) return null;
+    $keys=preg_split('/\R/u',trim($q['referenceKey']));
+    if (count($keys)!==count($parts)) return null;
+    foreach ($parts as $i=>&$part) {
+        $letter=chr(97+$i);
+        if (($part['type']??null)!=='essay' || array_diff(array_keys($part),['type','prompt','points']) ||
+            !preg_match('/^'.$letter.'[.)]\h+/iu',$part['prompt']??'') || $written($part['prompt']) ||
+            !preg_match('/^'.$letter.'[.)]\h+(\d+(?:\.(\d+))?)(?:\h*×\h*10([⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]{1,2}))?\h+(g|mol|molecules|formula units)$/uD',trim($keys[$i]),$m)) return null;
+        $power=(int)strtr($m[3],['⁺'=>'+','⁻'=>'-','⁰'=>'0','¹'=>'1','²'=>'2','³'=>'3','⁴'=>'4',
+            '⁵'=>'5','⁶'=>'6','⁷'=>'7','⁸'=>'8','⁹'=>'9']);
+        if (abs($power)>30 || (float)$m[1]<=0 || mb_strlen($part['prompt'])>1950) return null;
+        $part['type']='number';
+        $part['number']=$m[1].($power?'e'.$power:'');
+        $part['tolerance']=(string)(0.5*10**($power-strlen($m[2])));
+        $part['prompt'].=' ' . sprintf(_('Enter the number in %s.'),$m[4]);
+    }
+    return $parts;
 }

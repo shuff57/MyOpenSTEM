@@ -58,3 +58,42 @@ $science+=checkFigureEdits('pathway-process',['entities'=>"A\nB"],['entities'=>"
 $science+=checkFigureEdits('feynman-diagram',['labels'=>true],['labels'=>false]);
 $science+=checkFigureEdits('molecular-structure',['source'=>'CC(C)O','theme'=>'Light'],['theme'=>'Dark']);
 echo "$science science figure changes and reloads passed\n";
+
+// A preview should render the same pixels as Apply without writing an image.
+$trial = ['id'=>'cell-diagram','params'=>['cell'=>'Plant cell','show_answers'=>false]];
+$before = glob(__DIR__.'/../assessment/qimages/studio-*.png');
+$preview = stemStudioRenderPng($trial);
+if ($before !== glob(__DIR__.'/../assessment/qimages/studio-*.png')) {
+    throw new RuntimeException('A preview unexpectedly saved a question image');
+}
+$saved = stemStudioRenderFigure($trial);
+$path = __DIR__.'/../assessment/qimages/'.$saved.'.png';
+if (imagecomparepixels($preview, file_get_contents($path)) === false) {
+    throw new RuntimeException('Student copy differs from the image the teacher previewed');
+}
+function imagecomparepixels($left, $right) {
+    $a = imagecreatefromstring($left);
+    $b = imagecreatefromstring($right);
+    if (imagesx($a)!==imagesx($b) || imagesy($a)!==imagesy($b)) return false;
+    for ($y=0; $y<imagesy($a); $y++) {
+        for ($x=0; $x<imagesx($a); $x++) {
+            if (imagecolorat($a,$x,$y)!==imagecolorat($b,$x,$y)) return false;
+        }
+    }
+    return true;
+}
+echo "Transient preview and applied student image match\n";
+
+// A renderer diagnostic is an editor message, never a student-facing image.
+foreach ([
+    ['id'=>'molecular-structure','params'=>['source'=>'N','drawing'=>'']],
+    ['id'=>'geometry-diagram','params'=>['diagram'=>'{bad json']],
+] as $bad) {
+    try {
+        stemStudioRenderFigure($bad);
+    } catch (RuntimeException | InvalidArgumentException $error) {
+        continue;
+    }
+    throw new RuntimeException('Invalid drawing accepted for '.$bad['id']);
+}
+echo "Invalid molecules and geometry rejected before saving\n";

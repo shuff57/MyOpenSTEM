@@ -323,3 +323,12 @@ $actual=['prompt'=>$directions.'Draw and label a picture of telophase.', 'refere
 checkApproval(stemStudioMissingSketch($actual),'Keep drawing requirement after page instructions');
 $actual['referenceKey']="Telophase I\n[ (X) ]   [ (x) ]\nX and x are homologs.";
 checkApproval(!stemStudioMissingSketch($actual),'Allow bracketed schematic');
+$objective=['worksheetImport'=>true,'type'=>'essay','prompt'=>'Objective: Identify stages of cell respiration.',
+    'referenceKey'=>'Review the diagram.'];
+stemStudioRecordCheck($objective,'blind');
+stemStudioUpdateVerification($objective);
+stemStudioUpdateVerification($objective);
+checkApproval(!$objective['verified'] && substr_count($objective['sourceWarning'],'lesson objective')===1,'Objective needs one review notice');
+foreach (['Objective: ___','Objective: [blank]',"Objective: Read the text.\nWrite two sentences.",'Objective: What did you learn?'] as $prompt)
+    checkApproval(!stemStudioObjectiveOnly(['prompt'=>$prompt]+$objective),'Do not treat an explicit task as a heading');
+checkApproval(!stemStudioObjectiveOnly(['worksheetImport'=>false]+$objective),'Keep authored prompts intact');

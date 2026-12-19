@@ -24,13 +24,13 @@ $pdfUploadReady = stemStudioPdfAvailable() && ini_get('file_uploads');
 $worksheetSourceReady = StemStudioWorksheetModels::ready() && is_executable(STEM_STUDIO_ENGINE);
 $rubricDraftLabel = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude'
     ? _('Draft rubrics with Claude') : _('Draft rubrics with AI');
-$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=21">';
+$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=23">';
 if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/katex/katex.min.css">';
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=36"></script>';
+$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=39"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -59,6 +59,8 @@ require_once '../header.php';
         <div class="studio-start studio-actions">
             <button type="button" id="studio-new" class="studio-primary">Write a question</button>
             <button type="button" id="studio-browse">Templates &amp; figures</button>
+            <button type="button" id="studio-activity">Import figure activity</button>
+            <input hidden type="file" id="studio-activity-file" accept=".json,application/json">
             <button type="button" id="studio-upload">Import worksheet</button>
             <button type="button" id="studio-ask">Create with AI</button>
             <a href="addquestions2.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>" target="_blank" rel="noopener">Question library ↗</a>

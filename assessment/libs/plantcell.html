@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head>
+<title>Plant cell library</title>
+<link rel="stylesheet" href="help.css?v=112325" type="text/css">
+</head><body>
+<p id="libhelpback"><a href="libhelp.php">&laquo; Back to Macro Library list</a></p>
+<h1>Macro Library plantcell</h1>
+<p>Students rotate a cutaway of a photosynthetic plant cell, then choose numbered structures with the mouse,
+touch, keyboard or answer box. The drawing is schematic. Several copies of one structure share a number.</p>
+<h2>Partial credit in Assessment Studio</h2>
+<p>With two or more targets, choose whether a correct subset earns partial credit. By default each structure has an equal share. Select <strong>Set a different share for each structure</strong> to change the weights. For example, 3 shares for the chloroplast and 1 for the nucleus give 75% for the chloroplast alone and 25% for the nucleus alone. Selecting both earns full credit. Any extra incorrect part earns zero.</p>
+<h2>Example for a String question</h2>
+<p>Paste these lines into Common Control.</p>
+<pre id="control">loadlibrary("plantcell")
+$targets = array("nucleus","chloroplast")
+$stua = $stuanswers[$thisq]
+$sim = plantcellsetup($stua,$thisq,count($targets))
+$answer = plantcellscore($stua,$targets)
+$partialcredit = plantcellpartial($stua,$targets)
+$showanswer = plantcellkey($targets)</pre>
+<p>Paste this into Question Text.</p>
+<pre id="qtext">&lt;p&gt;Choose the structure that contains most of this cell's DNA and the structure where photosynthesis takes place.&lt;/p&gt;
+$sim
+&lt;p&gt;Selected part numbers $answerbox&lt;/p&gt;</pre>
+<h2>Choosing how to grade</h2>
+<p>Change the prompt and <code>$targets</code> together. Use any combination of these names, once each.</p>
+<ul>
+<li>vacuole (1)</li><li>chloroplast (2)</li><li>nucleus (3)</li>
+<li>mitochondrion (4)</li><li>cytoplasm (5)</li><li>membrane (6)</li><li>wall (7)</li>
+</ul>
+<p>For one part, use <code>$targets = array("wall")</code>. Leave the default String comparison flags in place.</p>
+<h3 id="plantcellsetup">plantcellsetup(response, question, count [, part])</h3>
+<p>The count selects one or multiple answers. With zero, the figure shows names and explanations.
+For a reading activity use <code>$sim = plantcellsetup(null,$thisq,0)</code> with <code>$sim</code> in the text of an
+ungraded resource. Keep exploration separate from a quiz because it reveals the names.</p>
+<h3 id="plantcellscore">plantcellscore(response, targets [, part])</h3>
+<p>The server grades the final set of numbers in any order. Answers with duplicates, extra choices, blank
+entries or invalid numbers earn zero. Rotating the model and changing selections cost nothing.
+Set attempts and feedback timing in the assessment settings.</p>
+<h3 id="plantcellpartial">plantcellpartial(response, targets [, part])</h3>
+<p>Keep the partial credit line to award equal credit per correct choice when no incorrect part is selected.
+For example, either part alone earns half credit here. Remove this line for all-or-nothing grading.</p>
+<h3 id="plantcellkey">plantcellkey(targets)</h3>
+<p>Formats the numbers and names for the solution. Use the same zero-based part index on the three
+functions accepting a part when working in a multipart question.</p>
+</body></html>
