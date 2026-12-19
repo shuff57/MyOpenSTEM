@@ -68,7 +68,8 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 # gates, before anything is written
-[ "$(dbsql "SELECT COUNT(*) FROM imas_questionset WHERE uniqueid>=9000000000000000")" = "8" ] || { echo "The site does not have the 8 pack questions: import docs/sim-starter-pack.imas first." >&2; status=2; exit 2; }
+want=$(grep -c '^START QUESTION$' "$root/docs/sim-starter-pack.imas")
+[ "$(dbsql "SELECT COUNT(*) FROM imas_questionset WHERE uniqueid>=9000000000000000")" = "$want" ] || { echo "The site does not have the $want questions of this tree's pack: deploy the libraries and import docs/sim-starter-pack.imas first." >&2; status=2; exit 2; }
 [ "$(dbsql "SELECT COUNT(*) FROM imas_users WHERE SID IN ('projteach','projstu')")" = "0" ] || { echo "Accounts projteach or projstu already exist on the site; not touching them." >&2; status=2; exit 2; }
 rolepw="Pv$(head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 18)"
 python3 -I "$here/pilot_roles_db.py" snapshot "$work/before.txt" || { status=2; exit 2; }

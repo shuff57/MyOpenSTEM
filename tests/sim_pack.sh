@@ -8,7 +8,7 @@
 #   APP_IMAGE=localhost/my-app:latest sh tests/sim_pack.sh
 #
 # Steps: the pack is up to date with the docs (util/makesimpack.php --check); upload and import it (4 libraries,
-# 8 questions, 8 library items); import it again and expect no new and no updated rows; then compare every imported
+# one question and one library item per sample question and per predict-first variant); import it again and expect no new and no updated rows; then compare every imported
 # question with its doc and render each one from the database row through the real question engine.
 set -eu
 
