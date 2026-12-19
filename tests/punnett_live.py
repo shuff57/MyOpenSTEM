@@ -302,4 +302,5 @@ def scenario_layout(browser):
     s.close()
 
 
-run([scenario_render, scenario_alternatives, scenario_junk, scenario_control_only, scenario_layout])
+if __name__ == "__main__":  # the predict-first test imports this module's helpers
+    run([scenario_render, scenario_alternatives, scenario_junk, scenario_control_only, scenario_layout])
