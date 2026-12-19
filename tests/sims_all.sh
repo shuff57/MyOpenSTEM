@@ -1,5 +1,5 @@
 #!/bin/sh
-# Run every sim's tests: unit, engine, and (unless LIVE=0) the live test in the real app, plus the all-libraries-together
+# Run every sim's tests: unit, engine, and (unless LIVE=0) the live test in the real app and the phone-width layout check, plus the all-libraries-together
 # check and the starter pack file check (tests/sim_pack.sh imports it through the real importer). Sims are discovered from docs/<name>-sim.md.
 #
 #   sh tests/sims_all.sh                     everything, 3 live stacks at a time
@@ -20,7 +20,7 @@ live=${LIVE:-1}
 jobs=${JOBS:-3}
 
 if [ "${1:-}" = "--one" ]; then
-    # one sim: unit, engine, live. Writes $LOGS/<sim>.{unit,engine,live}.log and a one-line $LOGS/<sim>.result
+    # one sim: unit, engine, live, phone. Writes $LOGS/<sim>.{unit,engine,live,phone}.log and a one-line $LOGS/<sim>.result
     sim=$2
     cd "$root"
     res=""
@@ -36,6 +36,8 @@ if [ "${1:-}" = "--one" ]; then
     run engine env SIM="$sim" $ctr run --rm -e SIM -v "$root":/app:z -w /app --entrypoint php "$app_image" "tests/${sim}_question.php"
     if [ "$live" = "1" ]; then
         run live env SIM="$sim" APP_IMAGE="$app_image" sh "$here/sim_live.sh"
+        # the sim at a phone-sized window: it fits, and the Submit button stays where it is (see tests/sim_phone_layout.py)
+        run phone env SIM="$sim" APP_IMAGE="$app_image" SIM_LIVE_SCRIPT=tests/sim_phone_layout.py PROJV_VIEWPORT=390x844 sh "$here/sim_live.sh"
     fi
     echo "$sim$res" > "$LOGS/$sim.result"
     exit 0
@@ -78,7 +80,7 @@ else
     echo "pack: FAIL"; grep -E '^FAIL|makesimpack' "$LOGS/pack.log" | head -5; status=1
 fi
 
-echo "== per sim (unit, engine$( [ "$live" = "1" ] && echo ', live' ), $jobs at a time)"
+echo "== per sim (unit, engine$( [ "$live" = "1" ] && echo ', live, phone' ), $jobs at a time)"
 printf '%s\n' $sims | xargs -P "$jobs" -I{} sh "$0" --one {}
 for s in $sims; do
     r=$(cat "$LOGS/$s.result" 2>/dev/null || echo "$s: NO RESULT")
