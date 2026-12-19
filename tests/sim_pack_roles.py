@@ -7,12 +7,12 @@ student. Started by sim_pack_roles.sh, which builds the stack and sets the PROJV
        - opens the question library picker and sees the pack, with the right counts per subject
        - for each sim: creates a hidden draft assessment in the browser, opens the picker, browses the subject library,
          finds the question by its title, checks it, presses Add selected questions, and sees it listed in the assessment
-       - makes one more assessment from the whole pack (all 8 questions in one go)
+       - makes one more assessment from the whole pack (every question of the pack in one go)
        - previews every question with the teacher's own Preview page
   3. student (rights 10, enrolled in the teacher's course):
        - plays each sim's assessment with that sim's own live test (tests/<sim>_live.py), unchanged, against the question
          the teacher added from the imported library, not the doc's sample copy
-       - opens the all-in-one assessment and visits all 8 questions
+       - opens the all-in-one assessment and visits every question
 The assessments are made available with one SQL update (the date window); everything else is what the teacher's browser
 session produced.
 """
@@ -97,8 +97,8 @@ def import_pack(browser):
     page.locator("input[name=process]").click()
     page.wait_for_load_state("networkidle")
     body = page.locator("body").inner_text()
-    check("Import Successful" in body and "New Libraries: 4" in body and "New Questions: 8" in body,
-          "administrator: imported 4 libraries and 8 questions")
+    check("Import Successful" in body and "New Libraries: 4" in body and ("New Questions: %d" % len(KEYS)) in body,
+          "administrator: imported 4 libraries and %d questions" % len(KEYS))
     check(not errs, "administrator: no browser errors %s" % errs)
     page.close()
 
