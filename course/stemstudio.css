@@ -529,10 +529,9 @@
     border:2px dashed #713790;background:#8c3eb02e;pointer-events:none
 }
 .studio-target .target-zone.target-current {border:3px solid #006552;background:#00ae8a36;z-index:1}
-.studio-target .target-zone span {
-    position:absolute;bottom:100%;left:50%;transform:translateX(-50%);
-    font:600 13px/1.45 system-ui;background:#24292c;color:white;white-space:nowrap;padding:1px 5px;border-radius:4px
-}
+.studio-target .target-navigation {display:flex;justify-content:center;align-items:center;gap:.4rem;margin:.45rem 0;padding:.25rem}
+.studio-target .target-navigation span {flex:1;text-align:center;font-size:.93rem;font-weight:600}
+.studio-target .target-navigation button {width:44px;height:44px;padding:0;font-size:1.5rem}
 .studio-target .target-fields {display:grid;grid-template-columns:1fr 1fr;gap:0 .6rem}
 .studio-target .target-fields input {min-width:0;width:100%}
 .studio-target button[aria-pressed=true] {background:#005c68;color:#fff}

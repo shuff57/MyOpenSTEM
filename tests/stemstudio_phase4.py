@@ -54,13 +54,21 @@ def export(root, destination):
         if not draft.exists():
             continue
         questions = json.loads(draft.read_text())['questions']
-        fields = 'title prompt type parts referenceKey number expression equation blankanswer correct correct2 correct3 wrong1 wrong2 wrong3 rubric options'.split()
-        fields += 'variables tolerance blankalt1 blankalt2 casesensitive points'.split()
+        fields = 'title prompt type referenceKey number expression equation blankanswer correct correct2 correct3 wrong1 wrong2 wrong3 rubric options'.split()
+        fields += 'variables tolerance units sigfigs domainmin domainmax blankalt1 blankalt2 casesensitive points bestOf tableCells'.split()
+        fields += 'wave amplitude midline gradeaxes gradebounds'.split()
         fields += [f'{name}{i}' for name in ('item','match') for i in range(1,5)]
         def student(q):
             data = {k:q[k] for k in fields if k in q}
-            if 'parts' in q:
+            if q.get('parts') is not None:
                 data['parts'] = [student(p) for p in q['parts']]
+            if q.get('table') is not None:
+                # Reviewers need the givens and private keys but no approval metadata.
+                def blind_cell(cell):
+                    if not isinstance(cell,dict):
+                        return cell
+                    return {k:cell[k] for k in ('answer','accept','options','label') if k in cell}
+                data['table'] = dict(rows=[[blind_cell(c) for c in r] for r in q['table']['rows']])
             if q.get('diagram'):
                 key = q['diagram']['id']
                 require(len(key)==71 and key.startswith('studio-') and key[7:].isalnum(), 'Unsafe figure name')
@@ -72,6 +80,69 @@ def export(root, destination):
         (destination/f'{page}.pdf').write_bytes((root/f'{page}.pdf').read_bytes())
         pack = dict(draft=digest(draft), questions=[student(q) for q in questions])
         (destination/f'{page}.json').write_text(json.dumps(pack, indent=2, ensure_ascii=False))
+
+
+def table_cells(q):
+    """Return one-based keyed positions, excluding headers and printed givens."""
+    table = q.get('table')
+    rows = table.get('rows') if isinstance(table,dict) else None
+    require(isinstance(rows,list) and 2<=len(rows)<=41 and isinstance(rows[0],list)
+            and 1<=len(rows[0])<=12, 'Invalid graded table')
+    keyed = set()
+    for r, row in enumerate(rows):
+        require(isinstance(row,list) and len(row)==len(rows[0]), 'Invalid table width')
+        for c, cell in enumerate(row,1):
+            if isinstance(cell,str):
+                continue
+            require(r>0 and isinstance(cell,dict) and isinstance(cell.get('answer'),str)
+                    and 0<len(cell['answer'].strip())<=120, 'Invalid table answer')
+            keyed.add((r,c))
+    require(1<=len(keyed)<=80, 'Invalid graded cell count')
+    return keyed
+
+
+def claim_output(task, indices, questions, used, remaining):
+    """A reviewer can claim a whole output or disjoint native responses within it.
+
+    For one output use parts:[part,...], cells:[row,...] for all keys in
+    a data row, or cells:[[row,column],...] for individual keys. All indices
+    start at one. Columns include printed givens. The header is row zero.
+    """
+    if 'cells' not in task and 'parts' not in task:
+        require(not used.intersection(indices), 'Invalid output mapping')
+        used.update(indices)
+        return
+    require(len(indices)==1 and not ('cells' in task and 'parts' in task), 'Invalid split mapping')
+    j = indices[0]
+    require(j not in used or j in remaining, 'Cannot split a whole output')
+    q = questions[j-1]
+    if 'parts' in task:
+        parts, claim = q.get('parts'), task['parts']
+        require(q.get('type')=='multipart' and isinstance(parts,list) and parts
+                and all(isinstance(p,dict) and p for p in parts), 'Invalid multipart output')
+        require(isinstance(claim,list) and claim and all(type(p) is int for p in claim),
+                'Invalid part mapping')
+        available = remaining.setdefault(j,set(range(1,len(parts)+1)))
+        requested = claim
+    else:
+        cells = task['cells']
+        require(q.get('type')=='table' and isinstance(cells,list) and cells, 'Invalid table mapping')
+        keyed = table_cells(q)
+        available = remaining.setdefault(j,keyed.copy())
+        requested = []
+        for cell in cells:
+            if type(cell) is int:
+                row = [pos for pos in keyed if pos[0]==cell]
+                require(row, 'Table row has no answers')
+                requested.extend(row)
+            else:
+                require(isinstance(cell,list) and len(cell)==2 and all(type(k) is int for k in cell),
+                        'Invalid cell coordinates')
+                requested.append(tuple(cell))
+    require(len(set(requested))==len(requested) and available.issuperset(requested),
+            'Missing or repeated response')
+    available.difference_update(requested)
+    used.add(j)
 
 
 def score_page(root, row):
@@ -118,30 +189,28 @@ def score_page(root, row):
         tasks = grades['tasks']
         require(len(tasks)==count, 'Incomplete task review')
     used = set()
-    table_rows = set()
+    remaining = {}
     ambiguous = set(row.get('ambiguous_tasks',[]))
     require(all(type(i) is int and 1<=i<=count for i in ambiguous), 'Invalid ambiguous task list')
     correct = ready = false_ready = editable = preserved = justified = 0
+    raw_correct = prompt_correct = answer_correct = 0
     misses = []
     for i, task in enumerate(tasks,1):
         indices = task['outputs']
         require(isinstance(indices,list) and all(type(j) is int and 1<=j<=len(questions) for j in indices)
                 and len(set(indices))==len(indices), 'Invalid output mapping')
-        # Rows of one graded table question may share that output, each row once.
-        cells = task.get('cells')
-        if cells is not None:
-            require(len(indices)==1 and questions[indices[0]-1].get('type')=='table' and isinstance(cells,list) and cells
-                    and all(type(r) is int and r>=1 for r in cells)
-                    and not table_rows.intersection((indices[0],r) for r in cells), 'Invalid table cell mapping')
-            table_rows.update((indices[0],r) for r in cells)
-        else:
-            require(not used.intersection(indices), 'Invalid output mapping')
-        require(cells is not None or not any((j,r) in table_rows for j in indices for r in range(1,42)), 'Invalid output mapping')
-        used.update(indices)
+        claim_output(task,indices,questions,used,remaining)
         require(type(task['correct']) is bool and task['notes'].strip(), 'Missing verdict or evidence')
         selected = [questions[j-1] for j in indices]
-        ok = task['correct']
-        require(not ok or selected, 'Missing output cannot pass')
+        prompt = task.get('prompt_correct',task['correct'])
+        answer = task.get('answer_correct',task['correct'])
+        require(type(prompt) is bool and type(answer) is bool, 'Invalid review verdict')
+        require(not task['correct'] or selected, 'Missing output cannot pass')
+        ok = task['correct'] and prompt and answer
+        if ok and 'cells' not in task:
+            for q in selected:
+                if q.get('type')=='table':
+                    table_cells(q)
         if i in row['figure_tasks']:
             diagrams = [q['diagram'] for q in selected if q.get('diagram')]
             require(type(task['figure']) is bool and (not task['figure'] or diagrams), 'Missing figure evidence')
@@ -150,20 +219,30 @@ def score_page(root, row):
                 require(len(key)==71 and key.startswith('studio-') and key[7:].isalnum()
                         and digest(run/'0'/(key+'.png'))==key[7:], 'Figure hash mismatch')
             preserved += task['figure']
-            editable += task['figure'] and all(bool(d.get('source')) and 'params' in d for d in diagrams)
+            editable += task['figure'] and all(d.get('source') and isinstance(d.get('params'),dict)
+                                               and d['params'] for d in diagrams)
             ok = ok and task['figure']
+        raw_correct += ok
+        if i in ambiguous and selected and not any(q.get('verified') or q.get('approved') for q in selected):
+            # Only an actual held output can be excused. Missing tasks still count.
+            justified += 1
+            continue
         correct += ok
+        prompt_correct += bool(selected) and prompt
+        answer_correct += bool(selected) and answer
         accepted = ok and all(q.get('verified') is True and not q.get('approved') for q in selected)
         ready += accepted
         wrong_ready = not ok and any(q.get('verified') for q in selected)
-        if not accepted and i in ambiguous and not wrong_ready and not any(q.get('verified') for q in selected):
-            # A hold declared before upload as genuinely ambiguous leaves the denominator.
-            justified += 1
-        elif not accepted:
+        if not accepted:
             misses.append(i)
         if wrong_ready:
             false_ready += 1
     extras = [q for j,q in enumerate(questions,1) if j not in used] if graded else []
+    # Split outputs cannot hide unreviewed parts or rows containing unused keys.
+    for j, unclaimed in remaining.items():
+        q = questions[j-1]
+        n = len(unclaimed) if q['type']=='multipart' else len({r for r,c in unclaimed})
+        extras.extend([q]*n)
     false_ready += sum(bool(q.get('verified')) for q in extras)
     settled = sum(r.get('settled_pico',0) for r in receipts)
     estimated = sum(r.get('estimate_pico',0) for r in receipts if 'settled_pico' not in r)
@@ -172,6 +251,7 @@ def score_page(root, row):
     reserved = sum(r['reserved_pico'] for r in receipts+pending)
     reconciled = route_ok and not pending and all('settled_pico' in r or 'estimate_pico' in r for r in receipts)
     return dict(page=page, tasks=count, completed=completed, reviewed=graded, correct=correct, ready=ready,
+                raw_correct=raw_correct, prompt_correct=prompt_correct, answer_correct=answer_correct,
                 justified_holds=justified if graded else 0,
                 extras=len(extras), false_ready=false_ready, misses=misses if graded else list(range(1,count+1)),
                 figures=len(row['figure_tasks']), preserved=preserved, editable=editable,
@@ -182,13 +262,21 @@ def score_page(root, row):
 
 def report(root):
     pages = [score_page(root,r) for r in manifest(root)]
-    totals = {k:sum(p[k] for p in pages) for k in ('tasks','correct','ready','extras','false_ready','justified_holds',
+    totals = {k:sum(p[k] for p in pages) for k in ('tasks','correct','raw_correct','prompt_correct','answer_correct',
+              'ready','extras','false_ready','justified_holds',
               'figures','preserved','editable','priced_pico','reserved_pico','held_pico','settled_pico','estimated_pico','completed','reviewed')}
-    denominator = totals['tasks']-totals['justified_holds']+totals['extras']
+    task_count = totals['tasks']-totals['justified_holds']
+    denominator = task_count+totals['extras']
     times = [p['seconds'] for p in pages if p['seconds'] is not None]
-    return dict(totals, pages=pages, perfect=sum(not p['misses'] and not p['extras'] for p in pages),
-                correct_percent=100*totals['correct']/denominator,
-                ready_percent=100*totals['ready']/denominator, median_seconds=median(times) if times else None,
+    def percent(n,d):
+        return 100*n/d if d else None
+    perfect = sum(p['tasks']>p['justified_holds'] and not p['misses'] and not p['extras'] for p in pages)
+    return dict(totals, pages=pages, perfect=perfect,
+                task_denominator=task_count, gate_denominator=denominator,
+                task_correct_percent=percent(totals['correct'],task_count),
+                task_ready_percent=percent(totals['ready'],task_count),
+                correct_percent=percent(totals['correct'],denominator),
+                ready_percent=percent(totals['ready'],denominator), median_seconds=median(times) if times else None,
                 passes=totals['ready']*100 > 98*denominator and not totals['false_ready'] and
                 all(p['reviewed'] and p['reconciled'] for p in pages))
 

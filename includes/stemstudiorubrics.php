@@ -107,19 +107,31 @@ function stemStudioIsNumericBestOf(array $variant): bool {
     if (!preg_match('/^\$anstypes = "number(?:,number){1,5}"$/D', $types) || array_shift($lines) !== '$hits = 0') return false;
     $count = 1 + substr_count($types, ',');
     $keys = [];
+    $loaded = false;
     for ($i = 0; $i < $count; $i++) {
         if (($lines[0] ?? '') === '$answerboxsize['.$i.'] = 5') array_shift($lines);
-        if (array_shift($lines) !== 'if (stuansready($stuanswers,$thisq,'.$i.',$anstypes,"checknumeric")) {') return false;
-        $prefix = '    if (abs(getstuans($stuanswers,$thisq,'.$i.') - (';
-        $comparison = array_shift($lines) ?? '';
-        if (!str_starts_with($comparison, $prefix) || !str_ends_with($comparison, ') {')) return false;
-        $values = explode(')) < ', substr($comparison, strlen($prefix), -3));
+        $load = !$loaded && ($lines[0]??'') === 'loadlibrary("stemstudioquantity")';
+        if ($load) {
+            array_shift($lines);
+            $loaded = true;
+        }
+        $macro = '$hits = $hits + stemstudioquantityscore(getstuans($stuanswers,$thisq,'.$i.'),';
+        if ($loaded && str_starts_with($lines[0]??'', $macro) && str_ends_with($lines[0], ')')) {
+            $values = explode(',', substr(array_shift($lines), strlen($macro), -1));
+        } else {
+            if ($load || array_shift($lines) !== 'if (stuansready($stuanswers,$thisq,'.$i.',$anstypes,"checknumeric")) {') return false;
+            $prefix = '    if (abs(getstuans($stuanswers,$thisq,'.$i.') - (';
+            $comparison = array_shift($lines) ?? '';
+            if (!str_starts_with($comparison, $prefix) || !str_ends_with($comparison, ') {')) return false;
+            $values = explode(')) < ', substr($comparison, strlen($prefix), -3));
+            if (array_shift($lines) !== '        $hits = $hits + 1' ||
+                array_shift($lines) !== '    }' || array_shift($lines) !== '}') return false;
+        }
         if (count($values) !== 2) return false;
         foreach ($values as $number) {
             if (!is_numeric($number) || !is_finite((float)$number)) return false;
         }
-        if ((float)$values[1] <= 0 || array_shift($lines) !== '        $hits = $hits + 1' ||
-            array_shift($lines) !== '    }' || array_shift($lines) !== '}') return false;
+        if ((float)$values[1] <= 0) return false;
         $keys[] = ($i+1).'. '.$values[0];
     }
     return count($lines) === 2 && preg_match('~^\$answer = min\(1,\$hits/([1-5])\)$~D', $lines[0], $match) &&

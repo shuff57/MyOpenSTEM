@@ -756,15 +756,22 @@ function stemStudioConvertDocument(array $attachment, string $title, ?string $us
     }
 }
 
-// Every route ends with graded tables. Verified word cells then gain the
-// equivalent wordings both models confirm, inside the same usage meter.
-function stemStudioFinishTables(array $draft): array {
+// A cached import may predate the current field recovery rules. Keep this
+// pass local so reopening it never runs a model or changes the saved job.
+function stemStudioRecoverWorksheetFields(array $draft): array {
     foreach ($draft['questions'] as &$question) {
         stemStudioRecoverMergedParts($question);
         stemStudioRecoverResponseKeys($question);
     }
     unset($question);
     stemStudioApplyTableKeys($draft);
+    return $draft;
+}
+
+// Only live conversions can ask both models to confirm equivalent wordings
+// for verified word cells, inside the existing usage meter.
+function stemStudioFinishTables(array $draft): array {
+    $draft=stemStudioRecoverWorksheetFields($draft);
     if (StemStudioWorksheetModels::$active && stemStudioModelReady(StemStudioWorksheetModels::writer()) &&
         stemStudioModelReady(StemStudioWorksheetModels::blindSolver())) stemStudioExpandTableAccepts($draft);
     return $draft;

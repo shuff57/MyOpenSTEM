@@ -1,11 +1,11 @@
 'use strict';
 
 import {optionalScoring} from './stemstudio-optional.js?v=1';
-import {activityTools,isActivity} from './stemstudio-activities.js?v=2';
+import {activityTools,isActivity} from './stemstudio-activities.js?v=4';
 import {progressText,reviewMessage} from './stemstudio-review.js?v=2';
 import {costLabels, importCounter} from './stemstudio-cost.js?v=4';
 import {draftSession} from './stemstudio-session.js?v=2';
-import {builder} from './stemstudio-builder.js?v=36';
+import {builder} from './stemstudio-builder.js?v=38';
 
 (() => {
     const root = document.getElementById('stem-studio');

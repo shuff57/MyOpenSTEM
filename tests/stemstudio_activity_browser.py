@@ -127,7 +127,10 @@ def exercise(browser, width, html, exports):
             '[...document.querySelectorAll("body *")].filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,8).map(el=>[el.tagName,el.id,el.className,el.getBoundingClientRect().right])')
 
     assert not errors, errors
-    upload(plant)
+    # Keep the legacy equal-credit path when the external fixture is weighted.
+    legacy = {**plant, 'format': 'figure-activity-1'}
+    legacy.pop('partWeights', None)
+    upload(legacy)
     expect(cards).to_have_count(1)
     cell = cards.nth(0)
     expect(cell.get_by_label('Chloroplast', exact=True)).to_be_checked()
@@ -315,6 +318,59 @@ def exercise(browser, width, html, exports):
         button(practice, f'Choose figure {i}').click()
         expect(score).to_have_text(f"Figure {i} · practice score {entry['credit']}%")
     button(practice, 'Close').click()
+    layout()
+    # Exercise the imported map independently from weights entered in the editor.
+    upload({**plant, 'format':'figure-activity-2', 'partWeights': {'nucleus': 3}})
+    expect(page.get_by_text('For weighted plant cells', exact=False)).to_be_visible()
+    expect(cards).to_have_count(3)
+    shares = plant.get('partWeights', {'nucleus': 1, 'chloroplast': 3})
+    upload(plant if 'partWeights' in plant else {**plant, 'format':'figure-activity-2', 'partWeights': shares})
+    expect(cards).to_have_count(4)
+    source = cards.nth(3)
+    expect(source.get_by_label('Set a different share')).to_be_checked()
+    assert saved()[3]['partWeights'] == shares
+    page.reload()
+    chl = source.get_by_label('Chloroplast shares')
+    expect(chl).to_have_value(str(shares['chloroplast']))
+    expect(source.get_by_label('Nucleus shares')).to_have_value(str(shares['nucleus']))
+    button(source, 'Try as student').click()
+    practice.locator('.fl-plant-parts button').nth(numbers.index('chloroplast')).click()
+    check.click()
+    fraction = shares['chloroplast'] / sum(shares.values())
+    expect(score).to_have_text(f'Practice score · {int(fraction * 1000 + .5) / 10:g}%')
+    button(practice, 'Close').click()
+    source.get_by_label('Points', exact=True).fill('7')
+    assert saved()[3]['partWeights'] == shares
+    source.get_by_label('Cell wall', exact=True).check()
+    assert saved()[3]['partWeights'] == {**shares, 'wall': 1}
+    source.get_by_label('Cell wall', exact=True).uncheck()
+    assert saved()[3]['partWeights'] == shares
+    chl.fill('')
+    assert saved()[3]['partWeights']['chloroplast'] is None
+    page.reload()
+    expect(chl).to_have_value('')
+    expect(button(source, 'Try as student')).to_be_disabled()
+    chl.fill('7')
+    assert saved()[3]['partWeights'] == {**shares, 'chloroplast': 7}
+    # The PHP scorer rounds 201/400 to .503. Avoid losing the half step in JS.
+    tie = {'chloroplast': 100, 'nucleus': 100, 'wall': 1, 'membrane': 99, 'vacuole': 100}
+    upload({**plant, 'format':'figure-activity-2', 'targets':list(tie), 'partWeights':tie})
+    expect(cards).to_have_count(5)
+    assert saved()[4]['partWeights'] == tie
+    button(cards.nth(4), 'Try as student').click()
+    for key in ['chloroplast','wall','nucleus']:
+        practice.locator('.fl-plant-parts button').nth(numbers.index(key)).click()
+    check.click()
+    expect(score).to_have_text('Practice score · 50.3%')
+    button(practice, 'Close').click()
+    # A saved map missing an entry must not be silently repaired on reload.
+    del saves[-1]['questions'][3]['partWeights']['nucleus']
+    page.reload()
+    expect(button(source, 'Reset grading shares')).to_be_visible()
+    expect(button(source, 'Try as student')).to_have_count(0)
+    button(source, 'Reset grading shares').click()
+    assert 'partWeights' not in saved()[3]
+    expect(button(source, 'Try as student')).to_be_enabled()
     layout()
     assert not errors, errors
     page.close()

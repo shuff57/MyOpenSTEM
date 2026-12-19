@@ -1,5 +1,5 @@
 """Offline import through Studio, editor rehearsal, and the actual PHP scorer.
-Optional argument is Figure Studio's coordinate-grid.activity.json fixture.
+Optional argument is Figure Studio's coordinate-grid or periodic-table activity file.
 """
 import base64
 import hashlib
@@ -98,10 +98,19 @@ def exercise(browser, width, html, activity):
     page.reload()
     card.get_by_role('button',name='Edit target areas').click()
     dialog = page.locator('dialog.studio-target')
-    expect(dialog.locator('.target-zone')).to_have_count(2)
+    rectangular=activity['format']=='figure-activity-2'
+    expect(dialog.locator('.target-zone')).to_have_count(6 if rectangular else 2)
+    if rectangular:
+        expect(dialog.get_by_label('Area shape')).to_have_value('rectangle')
+        expect(dialog.locator('.target-zone span')).to_have_count(0)
+        dialog.get_by_role('button',name='Next scoring area').click()
+        expect(dialog.get_by_label('Credit (%)')).to_have_value('50')
+        dialog.get_by_role('button',name='Previous scoring area').click()
+        expect(dialog.get_by_label('Credit (%)')).to_have_value('100')
     dialog.get_by_role('button',name='Try as student').click()
     answer = dialog.locator('[id^=qntarget_trial_]')
-    cases = {'29,38':1, '32,38':0.5, '35,38':0}
+    cases = ({'81,27':1, '76,24':1, '81,35':0.5, '86,61':0.5, '70,27':0, '86.1,27':0}
+             if rectangular else {'29,38':1, '32,38':0.5, '35,38':0})
     for coords, score in cases.items():
         answer.fill(coords)
         dialog.get_by_role('button',name='Check location').click()

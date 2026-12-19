@@ -63,6 +63,7 @@ try {
         }
         $usage = stemStudioImportStatus($last,$usageDir);
         if (($last['state']??'')==='running') unset($last['draft']);
+        elseif (!empty($last['draft']['questions'])) $last['draft']=stemStudioRecoverWorksheetFields($last['draft']);
         unset($last['usageFile'],$last['fingerprint'],$last['previousNano'],$last['previousPartial']);
         stemStudioJson(['conversion'=>$last,'usage'=>$usage,'progress'=>stemStudioImportProgress($last)]);
         exit;
@@ -125,7 +126,7 @@ try {
         $prior = stemStudioImportStatus($previous['document'],$usageDir);
         $plan = ($_POST['reuse']??'')==='1' ? stemStudioImportRetryPlan($previous['document'],$fingerprint) : null;
         if ($plan===[]) {
-            $draft = $previous['document']['draft'];
+            $draft = stemStudioRecoverWorksheetFields($previous['document']['draft']);
             $draft['title'] = $draft['sourceLabel'] = $title;
             stemStudioJson(['draft'=>$draft,'reused'=>true,'usage'=>$prior,
                 'previewPdf'=>$word ? base64_encode(stemStudioWordPdf($file['tmp_name'])) : null]);

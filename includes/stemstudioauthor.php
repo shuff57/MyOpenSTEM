@@ -158,7 +158,25 @@ function stemStudioCompileQuestion(array $item, bool $canGradeAxes): array {
     }
     if (!empty($item['variants'])) $q = stemStudioVariants($item, $q);
     if (array_key_exists('bestOf',$item)) return stemStudioBestOfQuestion($item,$q);
-    return stemStudioNumberRules($item,$q);
+    $q=stemStudioNumberRules($item,$q);
+    if ($item['type']==='multipart' && !empty($item['worksheetImport'])) {
+        $loaded=false;
+        foreach ($item['parts'] as $i=>$part) {
+            if (!stemStudioScientificInput($item,$part)) continue;
+            $key=(float)$part['number'];
+            $limit=stemStudioQuantityLimit($key,$part['tolerance']??'');
+            if (!is_finite($limit) || $limit<=0) {
+                throw new InvalidArgumentException(sprintf(_('Check the number and tolerance for part %d.'),$i+1));
+            }
+            if (!$loaded) {
+                $q['control'].="\n".'loadlibrary("stemstudioquantity")';
+                $loaded=true;
+            }
+            $q['control'].="\n".'$overridescore['.$i.'] = stemstudioquantityscore(getstuans($stuanswers,$thisq,'.$i.'),$answer['.$i.'],'.json_encode($limit).')';
+            stemStudioQuantityHint($q,$i);
+        }
+    }
+    return $q;
 }
 
 function stemStudioDraftItems($draft): array {

@@ -8,20 +8,10 @@ from stemstudio_editable_score import evaluate
 
 def acceptance(root):
     result = report(root)
-    tasks = result['tasks'] - result['justified_holds'] + result['extras']
+    tasks = result['gate_denominator']
     replay = evaluate(root)
-    prompt = answer = 0
-    for page in result['pages']:
-        if not page['reviewed']:
-            continue
-        key = str(page['page'])
-        review = json.loads((root / 'reviews' / (key + '.json')).read_text())
-        for row in review['tasks']:
-            if not row['outputs']:
-                continue
-            prompt += row.get('prompt_correct', row['correct']) is True
-            answer += row.get('answer_correct', row['correct']) is True
-    criteria = {'transcription': (prompt, tasks), 'answers': (answer, tasks),
+    # Keep the same excluded holds and extra penalties for all task metrics.
+    criteria = {'transcription': (result['prompt_correct'], tasks), 'answers': (result['answer_correct'], tasks),
                 'automatic': (result['ready'], tasks), 'editable': (replay['passed'], replay['expected']+replay['extras'])}
     passes = result['passes'] and all(100*n > 98*d for n, d in criteria.values())
     return dict(metrics=criteria, false_approvals=result['false_ready'], justified_holds=result['justified_holds'], passes=passes)

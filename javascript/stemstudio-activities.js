@@ -7,9 +7,16 @@ export const isActivity = item => ['plantcell','figureviews','figuretarget'].inc
 const hasFields = (value, fields) => value && typeof value === 'object' && !Array.isArray(value) &&
     Object.keys(value).length === fields.length && fields.every(field=>Object.hasOwn(value, field));
 
+const validTargets = targets => Array.isArray(targets) && targets.length > 0 && targets.length <= 7 &&
+    new Set(targets).size === targets.length && targets.every(id=>typeof id==='string' && Object.hasOwn(parts,id));
+const shareTargets = ({targets,partial,partWeights}) => partial === true && validTargets(targets) &&
+    targets.length >= 2 && hasFields(partWeights,targets);
+const validShare = n => Number.isInteger(n) && n >= 1 && n <= 100;
+
 function validZone(zone) {
-    return hasFields(zone,['x','y','rx','ry','credit']) &&
-        Object.values(zone).every(Number.isInteger) &&
+    const keys=['x','y','rx','ry','credit'];
+    return hasFields(zone,zone?.shape==='rectangle' ? [...keys,'shape'] : keys) &&
+        keys.every(key=>Number.isInteger(zone[key])) &&
         zone.x>=0 && zone.x<=100 && zone.y>=0 && zone.y<=100 &&
         zone.rx>=1 && zone.rx<=50 && zone.ry>=1 && zone.ry<=50 &&
         zone.credit>=1 && zone.credit<=100;
@@ -74,16 +81,23 @@ export async function readActivity(file, api) {
     if (file.size > 44000000) throw Error('Choose an activity smaller than 44 MB.');
     let input;
     try { input = JSON.parse(await file.text()); } catch { throw Error('Choose a Figure Studio activity JSON file.'); }
-    if (!isActivity(input) || input.format !== 'figure-activity-1' || !text(input.prompt,2000)
+    // Older importers must reject custom scoring rules they cannot preserve.
+    const v2 = input?.format === 'figure-activity-2';
+    const extended = v2 && ((input.type==='plantcell' && Object.hasOwn(input,'partWeights')) ||
+        (input.type==='figuretarget' && Array.isArray(input.zones) && input.zones.some(z=>z?.shape==='rectangle')));
+    if (!isActivity(input) || (!extended && input.format !== 'figure-activity-1') || !text(input.prompt,2000)
         || !text(input.title,254)) throw Error('Choose a graded activity from Figure Studio’s Export menu.');
     if (Object.hasOwn(input,'slider') && (input.type !== 'figureviews' || typeof input.slider !== 'boolean'))
         throw Error('The slider option must be true or false and only applies to figure choices.');
+    if (Object.hasOwn(input,'partWeights') && (input.type !== 'plantcell' || !shareTargets(input) ||
+        !Object.values(input.partWeights).every(validShare)))
+        throw Error('For weighted plant cells, enable partial credit and give each of at least two selected structures 1–100 whole shares.');
     const item = {type:input.type,title:input.title,prompt:input.prompt,points:1};
     if (item.type === 'plantcell') {
         const {targets,partial} = input;
-        if (!Array.isArray(targets) || !targets.length || targets.length > 7 || new Set(targets).size !== targets.length ||
-            targets.some(t => typeof t !== 'string' || !Object.hasOwn(parts,t)) || typeof partial !== 'boolean')
+        if (!validTargets(targets) || typeof partial !== 'boolean')
             throw Error('Check the plant structures selected for grading.');
+        if (Object.hasOwn(input,'partWeights')) item.partWeights = input.partWeights;
         return {...item,targets,partial};
     }
     if (item.type === 'figuretarget') {
@@ -92,8 +106,9 @@ export async function readActivity(file, api) {
             !hasFields(targetImage,['png','alt']) || !text(targetImage.alt,500))
             throw Error('Choose a location activity with one embedded image and a description.');
         if (!Array.isArray(zones) || zones.length<1 || zones.length>8 || !zones.every(validZone) ||
+            (!v2 && zones.some(z=>z.shape==='rectangle')) ||
             !zones.some(zone=>zone.credit===100))
-            throw Error('Check the location, size and credit of 1–8 areas. Give at least one area 100% credit.');
+            throw Error('Check the shape, location, size and credit of 1–8 areas. Give at least one area 100% credit.');
         const id = await uploadPng(await activityPng(targetImage.png), api);
         return {...item,targetImage:{id,alt:targetImage.alt},zones};
     }
@@ -128,8 +143,20 @@ export function activityTools({byId, node, button, field, api, run, editor, stat
             return 'Activity added to your draft. Check the question, answer choices and credit before assigning.';
         });
     };
-    return (item, card) => {
+    return function editActivity(item, card) {
         if (item.type==='figuretarget') return editor.editTarget(item,card);
+        // Opening a malformed saved draft must not silently change its answer key.
+        if (item.type==='plantcell' && Object.hasOwn(item,'partWeights') && !shareTargets(item)) {
+            const warning=node('div',null,card);
+            node('p','The saved shares do not match the selected structures. Reset the shares to edit and preview this question.',warning);
+            button('Reset grading shares',warning,()=>{
+                delete item.partWeights;
+                warning.remove();
+                editActivity(item,card);
+                invalidateDraft();
+            });
+            return;
+        }
         const practice = button('Try as student',card,()=>tryActivity(item,node,button));
         const group = node('div',null,card);
         group.className = 'studio-fields';
@@ -137,6 +164,7 @@ export function activityTools({byId, node, button, field, api, run, editor, stat
             const partial = field(card,'Allow partial credit for a correct subset with no extra selections',item.partial,
                 value=>{item.partial=value; update(); invalidateDraft();},{type:'checkbox'});
             const shares={...item.partWeights};
+            const share = id => Object.hasOwn(shares,id) ? shares[id] : 1;
             const custom = field(card,'Set a different share for each structure',!!item.partWeights,
                 ()=>{update();invalidateDraft();},{type:'checkbox'});
             const panel=node('div',null,card);
@@ -156,16 +184,16 @@ export function activityTools({byId, node, button, field, api, run, editor, stat
                 const summary=node('p',null,panel);
                 summary.setAttribute('role','status');
                 const score=()=>{
-                    item.partWeights=Object.fromEntries(item.targets.map(id=>[id,shares[id]??1]));
+                    item.partWeights=Object.fromEntries(item.targets.map(id=>[id,share(id)]));
                     const weights=Object.values(item.partWeights);
-                    practice.disabled=weights.some(w=>!Number.isInteger(w) || w<1 || w>100);
-                    const sum=weights.reduce((a,b)=>a+b,0);
+                    practice.disabled=!weights.every(validShare);
+                    const sum=practice.disabled ? 0 : weights.reduce((a,b)=>a+b,0);
                     summary.textContent=practice.disabled?'Use whole numbers from 1 to 100.':
                         item.targets.map(id=>parts[id]+' '+Math.round(1000*item.partWeights[id]/sum)/10+'%').join(' · ');
                 };
                 for (const id of item.targets) {
-                    field(fields,parts[id]+' shares',shares[id]??1,value=>{
-                        shares[id]=Number(value);score();invalidateDraft();
+                    field(fields,parts[id]+' shares',share(id),value=>{
+                        shares[id]=value==='' ? null : Number(value);score();invalidateDraft();
                     },{type:'number',min:1,max:100,step:1});
                 }
                 score();
@@ -268,9 +296,9 @@ async function tryActivity(item, node, button) {
             const check=button('Check selection',body,()=>{
                 if (!ids.length) { result.textContent='Select a part first.'; return; }
                 const correct=ids.every(id=>item.targets.includes(id));
-                const shares=list=>list.reduce((sum,id)=>sum+(item.partWeights?.[id]??1),0);
-                const fraction=correct && (item.partial || ids.length===item.targets.length) ? shares(ids)/shares(item.targets) : 0;
-                result.textContent='Practice score · '+Math.round(1000*fraction)/10+'%';
+                const shares=list=>item.partWeights ? list.reduce((sum,id)=>sum+item.partWeights[id],0) : list.length;
+                const earned=correct && (item.partial || ids.length===item.targets.length) ? shares(ids) : 0;
+                result.textContent='Practice score · '+Math.round(1000*earned/shares(item.targets))/10+'%';
             });
             check.style.minHeight='44px';
         } catch { result.textContent='The model could not load. Close and retry.'; }

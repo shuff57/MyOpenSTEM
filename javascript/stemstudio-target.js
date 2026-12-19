@@ -9,6 +9,13 @@ const config={
     rx:['Horizontal radius (%)',1,50],ry:['Vertical radius (%)',1,50],
     credit:['Credit (%)',1,100]
 };
+const shapes={oval:'Oval',rectangle:'Rectangle'};
+
+function containsPoint(zone,[x,y]) {
+    const dx=Math.abs(x-zone.x),dy=Math.abs(y-zone.y);
+    if (zone.shape==='rectangle') return dx<=zone.rx && dy<=zone.ry;
+    return (dx/zone.rx)**2+(dy/zone.ry)**2<=1+1e-10;
+}
 
 export function targetEditor({item,src,create,apply,root,node,field,button,saveLabel,saveDraft}) {
     const modal=node('dialog',null,root);
@@ -37,11 +44,26 @@ export function targetEditor({item,src,create,apply,root,node,field,button,saveL
         sizing=resize;
         center.setAttribute('aria-pressed',String(!resize));
         size.setAttribute('aria-pressed',String(resize));
-        hint.textContent=resize?'Tap or drag the corner of the box to fit the oval. Arrow keys adjust the size.':
+        hint.textContent=resize?'Tap the image or drag the corner to resize the '+shape.value+'. Arrow keys adjust the size.':
             'Tap the image or drag the center. Arrow keys move 1%. Shift moves 5%.';
         handle.setAttribute('aria-label',resize?'Resize target area':'Move target center');
         board.classList.toggle('target-resize',resize);
         paint();
+    }
+    // Keep credit labels outside the drawing. A badge on every area
+    // can cover an entire row of small cells at phone widths.
+    const nav=node('div',null,left);
+    nav.className='target-navigation';
+    const previous=button('‹',nav,()=>step(-1));
+    previous.setAttribute('aria-label','Previous scoring area');
+    const summary=node('span',null,nav);
+    summary.setAttribute('aria-live','polite');
+    const next=button('›',nav,()=>step(1));
+    next.setAttribute('aria-label','Next scoring area');
+    function step(by) {
+        current=(current+by+zones.length)%zones.length;
+        refresh();
+        if (viewport.classList.contains('mark-zoom')) handle.scrollIntoView({block:'nearest',inline:'nearest'});
     }
     const viewport=node('div',null,left);
     viewport.className='mark-viewport';
@@ -55,6 +77,11 @@ export function targetEditor({item,src,create,apply,root,node,field,button,saveL
     img.src=src;
     const right=node('div',null,grid);
     const choose=field(right,'Target area','',v=>{current=Number(v);refresh();},{choices:{}});
+    const shape=field(right,'Area shape','oval',value=>{
+        if (value==='rectangle') zones[current].shape=value;
+        else delete zones[current].shape;
+        showShape();
+    },{choices:shapes});
     const fields=node('div',null,right);
     fields.className='target-fields';
     let current=0;
@@ -121,8 +148,7 @@ export function targetEditor({item,src,create,apply,root,node,field,button,saveL
             const pos=answer.value.split(',').map(Number);
             const valid=/^\s*\d{1,3}(?:\.\d)?\s*,\s*\d{1,3}(?:\.\d)?\s*$/.test(answer.value) &&
                 pos.every(n=>n<=100);
-            const score=Math.max(0,...zones.filter(z=>
-                ((pos[0]-z.x)/z.rx)**2+((pos[1]-z.y)/z.ry)**2<=1+1e-10).map(z=>z.credit));
+            const score=Math.max(0,...zones.filter(z=>containsPoint(z,pos)).map(z=>z.credit));
             status.textContent=valid?'Practice score · '+score+'%':'Place a marker first.';
             status.scrollIntoView({block:'nearest'});
         });
@@ -154,18 +180,30 @@ export function targetEditor({item,src,create,apply,root,node,field,button,saveL
             const area=node('div',null,board);
             area.className='target-zone';
             if (i===current) area.classList.add('target-current');
+            if (z.shape==='rectangle') area.style.borderRadius='0';
             Object.assign(area.style,{left:z.x+'%',top:z.y+'%',width:2*z.rx+'%',height:2*z.ry+'%'});
-            node('span',(i+1)+' · '+z.credit+'%',area);
-            choose.options[i].textContent='Area '+(i+1)+' · '+z.credit+'%';
+            choose.options[i].textContent='Area '+(i+1)+' · '+shapes[z.shape??'oval']+' · '+z.credit+'%';
         });
         const z=zones[current];
-        // Use the corner with space for the full radius, even near an edge.
+        previous.hidden=next.hidden=zones.length===1;
+        const label='Area '+(current+1)+' of '+zones.length+' · '+z.credit+'% credit';
+        if (summary.textContent!==label) summary.textContent=label;
+        // Use the corner with space for the full handle travel near an edge.
         handle.style.left=(z.x+(sizing?direction(z.x)*z.rx:0))+'%';
         handle.style.top=(z.y+(sizing?direction(z.y)*z.ry:0))+'%';
-        handle.setAttribute('aria-description',sizing?
-            'Horizontal radius '+z.rx+'%, vertical radius '+z.ry+'%. Use arrow keys to resize.':
-            z.x+'% across, '+z.y+'% down. Use arrow keys to move.');
+        const dimensions=z.shape==='rectangle' ? 'Half-width '+z.rx+'%, half-height '+z.ry+'%' :
+            'Horizontal radius '+z.rx+'%, vertical radius '+z.ry+'%';
+        handle.setAttribute('aria-description',shapes[z.shape??'oval']+'. '+(sizing ?
+            dimensions+'. Use arrow keys to resize.' : z.x+'% across, '+z.y+'% down. Use arrow keys to move.'));
         status.textContent='';
+    }
+    function showShape() {
+        shape.value=zones[current].shape??'oval';
+        const rectangle=shape.value==='rectangle';
+        // The two hosts use either a text node or a span before the input.
+        inputs.rx.labels[0].firstChild.textContent=rectangle?'Half-width (%)':config.rx[0];
+        inputs.ry.labels[0].firstChild.textContent=rectangle?'Half-height (%)':config.ry[0];
+        mode(sizing);
     }
     function refresh() {
         choose.replaceChildren(...zones.map((z,i)=>new Option('Area '+(i+1),i)));
@@ -173,7 +211,7 @@ export function targetEditor({item,src,create,apply,root,node,field,button,saveL
         for (const [key,input] of Object.entries(inputs)) input.value=zones[current][key];
         add.disabled=zones.length>=8;
         remove.disabled=zones.length===1;
-        paint();
+        showShape();
     }
     function direction(n) { return n>50 ? -1 : 1; }
     function position() {
@@ -220,6 +258,5 @@ export function targetEditor({item,src,create,apply,root,node,field,button,saveL
         };
     };
     refresh();
-    mode(false);
     modal.showModal();
 }
