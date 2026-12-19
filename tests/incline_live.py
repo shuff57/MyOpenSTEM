@@ -262,4 +262,50 @@ def scenario_slider_only(browser):
     s.close()
 
 
-run([scenario_wrong_then_low_edge, scenario_high_edge, scenario_extremes, scenario_slider_only])
+def scenario_phone_submit(browser):
+    """scenario 5: on a phone-width window the sentence written when the block stops does not move the Submit button"""
+    for width in (390, 320):
+        fresh_attempt()
+        s = Student(browser)
+        s.open(READY)
+        p = s.page
+        p.set_viewport_size({"width": width, "height": 700})
+        p.wait_for_timeout(1200)
+        _, mu, g, target, tol, amax = problem(s)
+        btn = p.get_by_role("button", name="Submit Question")
+
+        def top():
+            return btn.bounding_box()["y"] + p.evaluate("window.scrollY")
+
+        slid = 0
+        # the sentence is written when the slide ends; its text is longest for a long slide time, i.e. a shallow slope
+        for angle in (grid(amax), grid(amax * 0.6), grid(amax * 0.35)):
+            p.locator(".inclinesim [data-role=status]").evaluate("e => e.textContent = ''")
+            p.locator(BOX).fill(str(angle))
+            p.locator(".inclinesim [data-role=release]").click()
+            p.wait_for_timeout(150)
+            early = top()
+            had = p.locator(".inclinesim [data-role=status]").inner_text()
+            p.wait_for_function("(function(){var t=document.querySelector('.inclinesim [data-role=status]').textContent;"
+                                "return t.indexOf('Measured acceleration')>=0||t.indexOf('does not move')>=0;})()", timeout=15000)
+            p.wait_for_timeout(300)
+            text = p.locator(".inclinesim [data-role=status]").inner_text()
+            if "Measured acceleration" not in text:
+                continue  # the block did not move at this angle: the sentence came at once, with the click, not later
+            slid += 1
+            rows = p.evaluate("""e => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map(q => Math.round(q.top))).size; }""",
+                              p.locator(".inclinesim [data-role=status]").element_handle())
+            check(had == "", "%d px wide, %s deg: the sentence is not written yet 150 ms after Release (%r)" % (width, angle, had[:40]))
+            check(abs(top() - early) <= 1, "%d px wide, %s deg: the Submit button did not move when the sentence was written (%.1f -> %.1f px; the sentence takes %d rows)" % (width, angle, early, top(), rows))
+            p.wait_for_timeout(1500)
+        check(slid >= 1, "%d px wide: the block slid at one angle at least, so the late sentence was exercised (%d)" % (width, slid))
+        p.locator(BOX).fill(str(grid(amax * 0.6)))
+        p.locator(BOX).evaluate("e => e.blur()")  # the app's entry-tips dropdown, shown while the box has focus, can cover Submit at 320 px
+        p.wait_for_timeout(500)
+        posted, fb = s.submit()
+        check(any("scorequestion" in u for u in posted) and fb is not None, "%d px wide: one press on Submit posted the answer to the scorer (%s, score %s)" % (width, posted, fb))
+        check(not s.errs, "%d px wide: no browser errors: %s" % (width, s.errs))
+        s.close()
+
+
+run([scenario_wrong_then_low_edge, scenario_high_edge, scenario_extremes, scenario_slider_only, scenario_phone_submit])
