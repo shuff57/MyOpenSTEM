@@ -2,6 +2,7 @@
 for a sim, in any browser and window size the harness can drive (see tests/sim_live_lib.py):
 
   SIM_LIVE_SCRIPT=tests/sim_phone_layout.py PROJV_VIEWPORT=390x844 SIM=circuit sh tests/sim_live.sh
+  SIM_VARIANT=predict SIM_LIVE_SCRIPT=tests/sim_phone_layout.py PROJV_VIEWPORT=390x844 SIM=circuit sh tests/sim_live.sh   (the predict-first variant)
   PROJV_BROWSER=firefox PROJV_BROWSER_PATH=... PROJV_VIEWPORT=320x640 SIM_LIVE_SCRIPT=... SIM=titration sh tests/sim_live.sh
 
 What it asserts, from the rendered page (not from the sim's source):
@@ -23,6 +24,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sim_live_lib import BROWSER, VIEWPORT, Student, check, fresh_attempt, run, shot  # noqa: E402
 
 SIM = os.environ.get("SIM", "")
+# SIM_VARIANT=predict checks the predict-first variant (docs/sim-authoring.md): part 1's box is #qn1000, the sim's is #qn1001
+SIMBOX = "#qn1001" if os.environ.get("SIM_VARIANT") == "predict" else "#qn0"
 ROOTS = {"projectile": ".projsim", "freefall": ".freefallsim", "incline": ".inclinesim", "spring": ".springsim",
          "pendulum": ".pendsim", "circuit": ".circsim", "titration": ".titsim", "punnett": ".punnettsim"}
 READY = {"punnett": ".punnettsim [data-role=square]"}
@@ -64,7 +67,7 @@ def scenario_layout(browser):
     m = s.page.evaluate(PROBE, root)
     print("   %s at %dx%d (window %d wide): sim box %d..%d (%d wide), %d visible controls, page overflow %dpx" % (
         BROWSER, VIEWPORT["width"], VIEWPORT["height"], m["vw"], m["root"]["l"], m["root"]["r"], m["root"]["w"], m["controls"], m["docOverflow"]))
-    check(s.page.locator("#qn0").count() == 1, "the answer box is on the page")
+    check(s.page.locator(SIMBOX).count() == 1, "the sim's answer box is on the page (%s)" % SIMBOX)
     check(m["root"]["r"] <= m["vw"] + 1 and m["root"]["l"] >= -1, "the sim's box fits inside the window (%d..%d of %d)" % (m["root"]["l"], m["root"]["r"], m["vw"]))
     check(m["controls"] >= 1, "the sim has visible controls (%d)" % m["controls"])
     check(not m["outside"], "no control sticks out past a window edge: %s" % m["outside"])
@@ -131,7 +134,7 @@ def scenario_stable_after_blur(browser):
     """The Submit button does not move when the answer box loses focus. Pressing Submit first takes the focus from the box, which
     fires 'change', and a sim that answers with a sentence then must not move the button under the finger."""
     s, p, top = _fresh_attempt(browser)
-    box = p.locator("#qn0")
+    box = p.locator(SIMBOX)
     if box.count() and box.is_visible():
         # A few values of different lengths, because a sentence that quotes the value wraps to a second row only for the longer
         # ones; each value differs from the one before, so that leaving the box fires 'change'.

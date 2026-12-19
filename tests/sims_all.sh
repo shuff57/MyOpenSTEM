@@ -20,7 +20,7 @@ live=${LIVE:-1}
 jobs=${JOBS:-3}
 
 if [ "${1:-}" = "--one" ]; then
-    # one sim: unit, engine, live, predict (if it has a variant), phone. Writes $LOGS/<sim>.{unit,engine,live,predict,phone}.log and a one-line $LOGS/<sim>.result
+    # one sim: unit, engine, live, predict (if it has a variant), phone, phonepredict. Writes $LOGS/<sim>.{unit,engine,live,predict,phone,phonepredict}.log and a one-line $LOGS/<sim>.result
     sim=$2
     cd "$root"
     res=""
@@ -42,6 +42,9 @@ if [ "${1:-}" = "--one" ]; then
         fi
         # the sim at a phone-sized window: it fits, and the Submit button stays where it is (see tests/sim_phone_layout.py)
         run phone env SIM="$sim" APP_IMAGE="$app_image" SIM_LIVE_SCRIPT=tests/sim_phone_layout.py PROJV_VIEWPORT=390x844 sh "$here/sim_live.sh"
+        if [ -f "$here/${sim}_predict_live.py" ]; then
+            run phonepredict env SIM="$sim" SIM_VARIANT=predict APP_IMAGE="$app_image" SIM_LIVE_SCRIPT=tests/sim_phone_layout.py PROJV_VIEWPORT=390x844 sh "$here/sim_live.sh"
+        fi
     fi
     echo "$sim$res" > "$LOGS/$sim.result"
     exit 0
@@ -84,7 +87,7 @@ else
     echo "pack: FAIL"; grep -E '^FAIL|makesimpack' "$LOGS/pack.log" | head -5; status=1
 fi
 
-echo "== per sim (unit, engine$( [ "$live" = "1" ] && echo ', live, phone' ), $jobs at a time)"
+echo "== per sim (unit, engine$( [ "$live" = "1" ] && echo ', live, predict, phone' ), $jobs at a time)"
 printf '%s\n' $sims | xargs -P "$jobs" -I{} sh "$0" --one {}
 for s in $sims; do
     r=$(cat "$LOGS/$s.result" 2>/dev/null || echo "$s: NO RESULT")
