@@ -1,7 +1,8 @@
 """Checks the starter pack the way people meet it: imported by an administrator, found and used by a teacher, and played by a
 student. Started by sim_pack_roles.sh, which builds the stack and sets the PROJV_* environment.
 
-  1. administrator: imports docs/sim-starter-pack.imas through admin/importlib.php (what the pilot did)
+  1. administrator: imports docs/sim-starter-pack.imas through admin/importlib.php (what the pilot did); skipped when
+     PROJV_ADMINPW is not set, for a site that already has the pack (tests/pilot_roles.sh)
   2. teacher (rights 40, a different account, never given the pack directly):
        - opens the question library picker and sees the pack, with the right counts per subject
        - for each sim: creates a hidden draft assessment in the browser, opens the picker, browses the subject library,
@@ -25,11 +26,11 @@ import zlib
 from playwright.sync_api import sync_playwright
 
 BASE = os.environ["PROJV_BASE"]
-ADMINPW = os.environ["PROJV_ADMINPW"]
+ADMINPW = os.environ.get("PROJV_ADMINPW", "")  # empty: the pack is already on the site, so step 1 is skipped (pilot_roles.sh)
 ROLEPW = os.environ["PROJV_ROLEPW"]
 DB = os.environ["PROJV_DB"]
 APP = os.environ["PROJV_APP"]
-PACK = os.environ["PROJV_PACK"]
+PACK = os.environ.get("PROJV_PACK", "")
 ROOT = os.environ["PROJV_ROOT"]
 IDS = json.loads(os.environ["PROJV_IDS"])
 CTR = os.environ.get("DOCKER", "podman")
@@ -265,8 +266,11 @@ if __name__ == "__main__":
     sims = [s for s in sorted(SUBJECT) if not ONLY or s in ONLY]
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
-        print("== administrator: import the pack")
-        import_pack(browser)
+        if ADMINPW:
+            print("== administrator: import the pack")
+            import_pack(browser)
+        else:
+            print("== administrator: import skipped (no PROJV_ADMINPW; the pack is already on this site)")
         for s in SUBJECT:
             uid = 9000000000000000 + zlib.crc32(("q:" + s).encode())
             QSID[s] = sql("SELECT id FROM imas_questionset WHERE uniqueid=%d" % uid)
