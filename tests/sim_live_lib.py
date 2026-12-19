@@ -33,11 +33,16 @@ APP = os.environ["PROJV_APP"]
 IDS = json.loads(os.environ["PROJV_IDS"])
 SHOTS = os.environ.get("PROJV_SHOTS")
 CID, AID, STUID = IDS["cid"], IDS["aid"], IDS["stuid"]
-# Which browser and window size the student uses. PROJV_BROWSER=chromium (default) or firefox; PROJV_BROWSER_PATH points at
+# Which browser and window size the student uses. PROJV_BROWSER=chromium (default), firefox or webkit; PROJV_BROWSER_WS=ws://... connects
+# to a Playwright server instead of launching (see docs/sim-authoring.md for WebKit); PROJV_BROWSER_PATH points at
 # a browser build the installed Playwright can drive when its own download is a different revision.
 # PROJV_VIEWPORT=390x844 sets the student's window (default 1000x1300). Scenarios that set their own size keep it.
 BROWSER = os.environ.get("PROJV_BROWSER", "chromium")
 VIEWPORT = dict(zip(("width", "height"), (int(v) for v in os.environ.get("PROJV_VIEWPORT", "1000x1300").split("x"))))
+# PROJV_DEVICE="iPhone 13" (any name in Playwright's device list) emulates that phone: its window, pixel ratio, user agent and touch, and
+# the app's Submit button is pressed with a tap. It is an emulation in the chosen browser, not a real device.
+DEVICE = os.environ.get("PROJV_DEVICE")
+DEVICES = {}  # Playwright's device descriptors, filled in by run()
 ASSESS = "%s/assess2/?cid=%d&aid=%d" % (BASE, CID, AID)
 failures = 0
 
@@ -87,7 +92,8 @@ class Student:
     """One signed-in student with a browser page. Collects browser errors and assess2 POSTs."""
 
     def __init__(self, browser):
-        self.page = browser.new_page(viewport=VIEWPORT)
+        self.ctx = browser.new_context(**DEVICES[DEVICE]) if DEVICE else None
+        self.page = self.ctx.new_page() if DEVICE else browser.new_page(viewport=VIEWPORT)
         self.errs, self.calls = [], []
         self.page.on("pageerror", lambda e: self.errs.append("pageerror: " + str(e)))
         self.page.on("console", lambda m: self.errs.append("console: " + m.text[:200]) if m.type == "error" else None)
@@ -137,7 +143,8 @@ class Student:
         # Wait for the scorer's response, not just for the text: "Score on last try" is already on the page after the
         # first submit of an attempt, so a second submit could otherwise return the previous score.
         with self.page.expect_response(lambda r: "scorequestion" in r.url, timeout=15000):
-            self.page.get_by_role("button", name=button).click()
+            btn = self.page.get_by_role("button", name=button)
+            btn.tap() if (DEVICE and DEVICES[DEVICE].get("has_touch")) else btn.click()
         self.page.wait_for_function("document.body.innerText.indexOf('Score on last try') >= 0", timeout=15000)
         self.page.wait_for_timeout(500)
         text = self.page.locator("body").inner_text().replace("\u2068", "").replace("\u2069", "")  # the app isolates numbers
@@ -146,11 +153,16 @@ class Student:
 
     def close(self):
         self.page.close()
+        if self.ctx:
+            self.ctx.close()
 
 
 def launch(pw):
     """The browser the run is for (see BROWSER)."""
     kind = getattr(pw, BROWSER)
+    ws = os.environ.get("PROJV_BROWSER_WS")
+    if ws:  # a Playwright server (`playwright run-server`) that already runs the browser, for example WebKit in a container
+        return kind.connect(ws)
     path = os.environ.get("PROJV_BROWSER_PATH")
     return kind.launch(executable_path=path) if path else kind.launch()
 
@@ -158,8 +170,13 @@ def launch(pw):
 def run(scenarios):
     """Run each scenario(browser), then print the summary and exit non-zero if anything failed."""
     with sync_playwright() as pw:
+        if DEVICE:
+            DEVICES.update(pw.devices)
+            if DEVICE not in DEVICES:
+                raise SystemExit("PROJV_DEVICE %r is not a Playwright device name" % DEVICE)
         browser = launch(pw)
-        print("browser: %s %s, window %dx%d" % (BROWSER, browser.version, VIEWPORT["width"], VIEWPORT["height"]), flush=True)
+        v = DEVICES[DEVICE]["viewport"] if DEVICE else VIEWPORT
+        print("browser: %s %s, window %dx%d%s" % (BROWSER, browser.version, v["width"], v["height"], ", emulating " + DEVICE if DEVICE else ""), flush=True)
         for sc in scenarios:
             print("\n== " + (sc.__doc__ or sc.__name__).strip().splitlines()[0], flush=True)
             sc(browser)
