@@ -9,6 +9,10 @@ What it asserts, from the rendered page (not from the sim's source):
   - the sim's own box does not stick out past either edge of the window
   - no control in the sim (button, slider, select, field) sticks out past an edge, unless a scrolling container holds it
   - the page as a whole does not scroll sideways, and if it does, whether the sim is what causes it
+Two more scenarios, each on a fresh attempt (the status line is still empty, which is when a box that reserved too little grows),
+check that the Submit button does not move by itself. One uses each control of the sim (up to 14) and requires the button to be
+where it was 150 ms after, 2 s later. The other types three values into the answer box and requires the button not to move
+when the box loses focus, which is what the first press on Submit does to it.
 It also reports, without failing, controls smaller than 24 by 24 CSS pixels (WCAG 2.2 target size, minimum), because a slider's
 box can be short while its thumb is bigger; read those notes, they are not a verdict.
 """
@@ -76,4 +80,75 @@ def scenario_layout(browser):
     s.close()
 
 
-run([scenario_layout])
+def _fresh_attempt(browser):
+    """A student's new attempt, with the sim drawn and nothing touched yet: the status line is still empty, which is when a box
+    that reserved too little grows. Returns the student, the page and a function giving the Submit button's top in the page."""
+    root = ROOTS[SIM]
+    fresh_attempt()
+    s = Student(browser)
+    s.open(READY.get(SIM, root + " canvas"))
+    p = s.page
+    p.wait_for_timeout(1500)
+    btn = p.get_by_role("button", name="Submit Question")
+    return s, p, lambda: btn.bounding_box()["y"] + p.evaluate("window.scrollY")
+
+
+def scenario_stable_after_controls(browser):
+    """The Submit button does not move by itself after the student uses a control. A button that moves between the press and
+    the release lands the click on the page behind it and submits nothing. This is the case of a sim that writes its sentence a
+    moment after the control is used (a timer or an animation ending); the button may move with the control itself, so it
+    is read 150 ms after and again 2 s after, and the two must agree."""
+    root = ROOTS[SIM]
+    s, p, top = _fresh_attempt(browser)
+    sel = ", ".join(root + " " + t for t in ("button:not([disabled])", "input[type=range]", "select", "input[type=number]"))
+    n = min(p.locator(sel).count(), 14)
+    check(n >= 1, "the sim has controls to use (%d)" % n)
+    for i in range(n):
+        c = p.locator(sel).nth(i)
+        if not c.is_visible():
+            continue
+        name = (c.get_attribute("aria-label") or c.get_attribute("data-role") or c.get_attribute("data-add") or c.inner_text() or c.get_attribute("type") or "control").strip()[:24]
+        kind = c.evaluate("e => e.tagName.toLowerCase() + (e.type ? ':' + e.type : '')")
+        if kind == "input:range":
+            c.evaluate("e => { e.value = String((Number(e.min || 0) + Number(e.max || 100)) / 2); "
+                       "e.dispatchEvent(new Event('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true})); }")
+        elif kind == "select:select-one":
+            c.select_option(index=1 if c.locator("option").count() > 1 else 0)
+        elif kind == "input:number":
+            c.fill("1")
+        else:
+            c.click()
+        p.wait_for_timeout(150)
+        early = top()
+        p.wait_for_timeout(2000)  # past the longest animation any sim has (the spring's bounce is 1.4 s)
+        late = top()
+        check(abs(late - early) <= 1, "%s '%s': the Submit button did not move after the control was used (%.1f -> %.1f px)" % (kind, name, early, late))
+    check(not s.errs, "no browser errors: %s" % s.errs[:2])
+    s.close()
+
+
+def scenario_stable_after_blur(browser):
+    """The Submit button does not move when the answer box loses focus. Pressing Submit first takes the focus from the box, which
+    fires 'change', and a sim that answers with a sentence then must not move the button under the finger."""
+    s, p, top = _fresh_attempt(browser)
+    box = p.locator("#qn0")
+    if box.count() and box.is_visible():
+        # A few values of different lengths, because a sentence that quotes the value wraps to a second row only for the longer
+        # ones; each value differs from the one before, so that leaving the box fires 'change'.
+        for val in ("1", "12.5", "37.25"):
+            box.click()
+            box.fill(val)
+            box.dispatch_event("input")
+            p.wait_for_timeout(300)
+            before = top()
+            box.evaluate("e => e.blur()")
+            p.wait_for_timeout(1500)
+            check(abs(top() - before) <= 1, "typed %s: the Submit button did not move when the answer box lost focus (%.1f -> %.1f px)" % (val, before, top()))
+            p.wait_for_timeout(1500)  # a sim that answers after an animation has finished it before the next value
+    else:
+        print("note: the answer box is not visible in this sim, so the blur case was not run")
+    check(not s.errs, "no browser errors: %s" % s.errs[:2])
+    s.close()
+
+
+run([scenario_layout, scenario_stable_after_controls, scenario_stable_after_blur])
