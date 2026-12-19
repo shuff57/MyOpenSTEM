@@ -1,7 +1,8 @@
 <?php
 if (PHP_SAPI !== 'cli') exit(2);
 //Runs inside the app container (see sim_live.sh). Seeds a throwaway database with one student, one course and
-//one assessment holding the sim's sample question from docs/<SIM>-sim.md (copied to /tmp/sim.md), verbatim.
+//one assessment holding the sim's sample question from docs/<SIM>-sim.md (copied to /tmp/sim.md), verbatim
+//(or its predict-first variant when SIM_VARIANT=predict).
 //Prints the new ids as JSON.
 chdir('/var/www/html');
 require '/var/www/html/config.php';
@@ -9,12 +10,14 @@ $DBH->exec("SET SESSION sql_mode=''");
 $stupw = getenv('STUPW');
 if (strlen((string) $stupw) < 12) { fwrite(STDERR, "STUPW must be set (12+ characters)\n"); exit(1); }
 
+//SIM_VARIANT=predict seeds the doc's predict-first variant (```predict-control, ```predict-qtext, ```predict-qtype) instead
+$variant = getenv('SIM_VARIANT') === 'predict' ? 'predict-' : '';
 $doc = file_get_contents('/tmp/sim.md');
-preg_match('/```control\n(.*?)```/s', $doc, $c);
-preg_match('/```qtext\n(.*?)```/s', $doc, $q);
-preg_match('/```qtype\n(.*?)```/s', $doc, $t);
-if (empty($c[1]) || empty($q[1])) { fwrite(STDERR, "sample question not found (needs ```control and ```qtext blocks)\n"); exit(1); }
-$qtype = trim($t[1] ?? 'string');
+preg_match('/```' . $variant . 'control\n(.*?)```/s', $doc, $c);
+preg_match('/```' . $variant . 'qtext\n(.*?)```/s', $doc, $q);
+preg_match('/```' . $variant . 'qtype\n(.*?)```/s', $doc, $t);
+if (empty($c[1]) || empty($q[1])) { fwrite(STDERR, "sample question not found (needs ```{$variant}control and ```{$variant}qtext blocks)\n"); exit(1); }
+$qtype = trim($t[1] ?? ($variant === '' ? 'string' : 'multipart'));
 
 function ins($table, $row) {
 	global $DBH;

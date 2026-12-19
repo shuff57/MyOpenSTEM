@@ -1,6 +1,7 @@
 <?php
 //Builds docs/sim-starter-pack.imas, an importable question library holding the sample question of every sim,
-//straight from the ```control / ```qtext / ```qtype blocks in docs/<name>-sim.md.
+//straight from the ```control / ```qtext / ```qtype blocks in docs/<name>-sim.md, and the predict-first variant of each sim
+//that has one (```predict-control / ```predict-qtext / ```predict-qtype / ```predict-title).
 //
 //  php util/makesimpack.php            write the pack
 //  php util/makesimpack.php --check    exit 1 if the committed pack is not what the docs would produce
@@ -85,15 +86,21 @@ function parsepack($file) {
 	return array('head' => $head, 'libs' => $libs, 'items' => $items, 'questions' => $qs);
 }
 
-//the sample question blocks of a doc
-function sampleblocks($file) {
+//the question blocks of a doc: the sample question ($prefix ''), or its predict-first variant ($prefix 'predict-'), whose fences
+//are ```predict-control, ```predict-qtext, ```predict-qtype and ```predict-title (a one-line description for the question list)
+function sampleblocks($file, $prefix = '') {
 	$doc = file_get_contents($file);
-	preg_match('/```control\n(.*?)```/s', $doc, $c);
-	preg_match('/```qtext\n(.*?)```/s', $doc, $q);
-	preg_match('/```qtype\n(.*?)```/s', $doc, $t);
-	if (empty($c[1]) || empty($q[1])) { fail("$file has no ```control and ```qtext blocks"); }
-	return array(norm($c[1]), norm($q[1]), trim($t[1] ?? 'string'));
+	preg_match('/```' . $prefix . 'control\n(.*?)```/s', $doc, $c);
+	preg_match('/```' . $prefix . 'qtext\n(.*?)```/s', $doc, $q);
+	preg_match('/```' . $prefix . 'qtype\n(.*?)```/s', $doc, $t);
+	preg_match('/```' . $prefix . 'title\n(.*?)```/s', $doc, $d);
+	if (empty($c[1]) || empty($q[1])) { fail("$file has no ```{$prefix}control and ```{$prefix}qtext blocks"); }
+	if ($prefix !== '' && empty(trim($d[1] ?? ''))) { fail("$file has a predict-first variant but no ```{$prefix}title block"); }
+	return array(norm($c[1]), norm($q[1]), trim($t[1] ?? ($prefix === '' ? 'string' : 'multipart')), trim($d[1] ?? ''));
 }
+
+//does the doc have a predict-first variant?
+function haspredict($file) { return strpos(file_get_contents($file), "```predict-control\n") !== false; }
 
 //1. gather
 $sims = array();
@@ -123,11 +130,13 @@ foreach ($libs as $id => $l) {
 	$libs[$id]['lastmoddate'] = $same ? $old['lastmoddate'] : $now;
 }
 
-//3. questions
+//3. questions: every sim's sample first, so their numbers do not change when a variant is added, then the predict-first variants
 $questions = array(); $libitems = array();
-foreach ($sims as $n => $s) {
-	list($control, $qtext, $qtype) = sampleblocks($root . "/docs/$s-sim.md");
-	$q = array('qid' => $n, 'uqid' => uid('q:' . $s), 'description' => $meta[$s][1], 'author' => $installname, 'ownerid' => $ownerid, 'userights' => 2,
+function addquestion($s, $name, $description, $blocks) {
+	global $questions, $libitems, $meta, $subjects, $installname, $ownerid, $oldByUid, $now, $reserved;
+	list($control, $qtext, $qtype) = $blocks;
+	$n = count($questions);
+	$q = array('qid' => $n, 'uqid' => uid('q:' . $name), 'description' => $description, 'author' => $installname, 'ownerid' => $ownerid, 'userights' => 2,
 		'control' => $control, 'qcontrol' => '', 'qtype' => $qtype, 'qtext' => $qtext, 'answer' => '', 'solution' => '', 'solutionopts' => 0,
 		'extref' => '', 'license' => 1, 'ancestorauthors' => '', 'otherattribution' => '');
 	//keep LASTMOD unless this question's content changed
@@ -138,13 +147,22 @@ foreach ($sims as $n => $s) {
 	//refuse anything the importer would mangle
 	foreach (array('description', 'control', 'qtext') as $f) {
 		foreach (explode("\n", $q[$f]) as $ln => $line) {
-			if (in_array($line, $reserved, true)) { fail("$s $f line " . ($ln + 1) . " is exactly '$line', which the importer would take as a section header"); }
-			if (strlen($line) > 4000) { fail("$s $f line " . ($ln + 1) . ' is ' . strlen($line) . ' bytes; the importer reads 4096 at a time and would split it'); }
+			if (in_array($line, $reserved, true)) { fail("$name $f line " . ($ln + 1) . " is exactly '$line', which the importer would take as a section header"); }
+			if (strlen($line) > 4000) { fail("$name $f line " . ($ln + 1) . ' is ' . strlen($line) . ' bytes; the importer reads 4096 at a time and would split it'); }
 		}
 	}
 	$questions[] = $q;
 	$lib = array_search($meta[$s][0], $subjects, true) + 2;
 	$libitems[$lib][] = $n;
+}
+foreach ($sims as $s) {
+	$b = sampleblocks($root . "/docs/$s-sim.md");
+	addquestion($s, $s, $meta[$s][1], $b);
+}
+foreach ($sims as $s) {
+	if (!haspredict($root . "/docs/$s-sim.md")) { continue; }
+	$b = sampleblocks($root . "/docs/$s-sim.md", 'predict-');
+	addquestion($s, $s . ':predict', $b[3], $b);
 }
 
 //4. write, in the same layout as admin/exportlib.php

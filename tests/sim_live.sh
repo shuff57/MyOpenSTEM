@@ -10,6 +10,7 @@
 #
 #   APP_IMAGE=localhost/my-app:latest PROJV_SHOTS=/tmp/shots SIM=freefall sh tests/sim_live.sh
 #   PROJV_LIB=/path/to/other/freefall.php SIM=freefall sh tests/sim_live.sh   (test a different copy of the library)
+#   SIM_VARIANT=predict SIM=spring sh tests/sim_live.sh     (the predict-first variant of the question; runs tests/spring_predict_live.py)
 #
 # The test script gets PROJV_BASE, PROJV_STUPW, PROJV_DB, PROJV_APP, PROJV_IDS (and PROJV_SHOTS if set);
 # tests/sim_live_lib.py wraps them.
@@ -25,7 +26,10 @@ db_image=${DB_IMAGE:-docker.io/library/mysql:8.4}
 lib=${PROJV_LIB:-$root/assessment/libs/$sim.php}
 helppage=$root/assessment/libs/$sim.html
 doc=$root/docs/$sim-sim.md
-script=${SIM_LIVE_SCRIPT:-$here/${sim}_live.py}
+variant=${SIM_VARIANT:-}
+case "$variant" in ""|predict) ;; *) echo "SIM_VARIANT must be empty or predict." >&2; exit 2 ;; esac
+if [ "$variant" = predict ]; then default_script=$here/${sim}_predict_live.py; else default_script=$here/${sim}_live.py; fi
+script=${SIM_LIVE_SCRIPT:-$default_script}
 tag=simv$$
 work=$(mktemp -d)
 chmod 700 "$work"
@@ -92,7 +96,7 @@ grep -q "Database setup complete" "$work/bootstrap.log" || { echo "Bootstrap fai
 
 echo "Seeding the sample question from docs/$sim-sim.md ..."
 $ctr cp "$doc" "$tag-app":/tmp/sim.md
-ids=$($ctr exec -i -e STUPW="$stupw" --user www-data "$tag-app" php < "$here/sim_live_seed.php")
+ids=$($ctr exec -i -e STUPW="$stupw" -e SIM_VARIANT="$variant" --user www-data "$tag-app" php < "$here/sim_live_seed.php")
 echo "  $ids"
 
 echo "Running live checks against $base ..."

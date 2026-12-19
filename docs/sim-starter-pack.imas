@@ -71,7 +71,7 @@ START LIBRARY ITEMS
 LIBID
 2
 QSETIDS
-0,1,2,3,4,6
+0,1,2,3,4,6,8
 
 START LIBRARY ITEMS
 LIBID
@@ -626,6 +626,79 @@ QTEXT
 <p>Add as much base as you like and watch the pH meter, the indicator and the curve. The volume in the box is the one that is graded.</p>
 $sim
 <p>Volume of NaOH added (mL): $answerbox</p>
+
+ANSWER
+
+
+SOLUTION
+
+
+SOLUTIONOPTS
+0
+
+EXTREF
+
+
+LICENSE
+1
+
+ANCESTORAUTHORS
+
+
+OTHERATTRIBUTION
+
+
+START QUESTION
+QID
+8
+
+UQID
+9000000193259179
+
+LASTMOD
+1797701344
+
+DESCRIPTION
+Hooke law, predict first: calculate the mass, then hang it to stretch the spring to the marked line
+
+AUTHOR
+MyOpenSTEM
+
+OWNERID
+1
+
+USERIGHTS
+2
+
+CONTROL
+loadlibrary("spring")
+$k = randfrom("10,20,25,40,50")
+$g = 9.8
+$hidden = 50*rand(1,16)
+$target = round(springstretch($hidden,$k,$g),1)
+$tol = 0.2
+$band = springmassrange($target,$tol,$k,$g)
+$m = springmass($target,$k,$g)
+$anstypes = array("number","string")
+$abstolerance = array($tol*10*$k/$g)
+$stua = $stuanswers[$thisq]
+$sim = springsetup($stua,$thisq,1,array("k"=>$k,"g"=>$g,"target"=>$target,"tol"=>$tol))
+$answer = array($m, springscore($stua,$k,$target,$tol,$g,1))
+$showanswer = array("m = k x / g = ".$k." N/m times ".($target/100)." m divided by ".$g." m/s^2 = ".round($m,1)." g (any total within ".round($tol*10*$k/$g,1)." g scores)", "Hang ".$hidden." g (".springbreakdown($hidden)."), or any total from ".$band[0]." to ".$band[1]." g")
+
+QCONTROL
+
+
+QTYPE
+multipart
+
+QTEXT
+<p>A spring with spring constant k = $k N/m hangs from a support beside a ruler marked in centimeters. Use g = 9.8 m/s<sup>2</sup>. The green target line is at a stretch of $target cm.</p>
+<p><strong>Part 1.</strong> Calculate the mass, in grams, that stretches this spring to the target line. Use x = m g / k.</p>
+<p>Mass (grams): $answerbox[0]</p>
+<p><strong>Part 2.</strong> Now hang masses on the spring so that it stretches to the target line. Add and remove tokens as often as you like. The total mass in the box is the one that is graded.</p>
+$sim
+<p>Total mass (grams): $answerbox[1]</p>
 
 ANSWER
 
