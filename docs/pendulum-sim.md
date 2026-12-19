@@ -84,6 +84,59 @@ So `pendulumslider($g,$target,$tol)` picks the step from the problem: the larges
 
 Proven, not assumed: `tests/pendulum.php` sweeps every problem the sample question can make (4 planets × 171 hidden lengths) and scans every slider position through the real scorer; the tightest problem still has 3 scoring positions. `tests/pendulum_question.php` repeats the scan through the real question engine for seeds spread over 1 to 9999.
 
+## Predict-first variant
+
+The sample question rewards reaching the target period, and a student can reach it by moving the slider until the stopwatch matches, without calculating. This variant asks for the calculation first, as part 1 of a two-part question, and then the same sim as part 2. Each part is graded by the server on its own and is worth half the points. Nothing locks part 2 until part 1 is answered: the point is that the calculation is graded, not that the sim is hidden.
+
+Question type: **Multipart**. The sim sits in part 2, so `pendulumsetup` gets the part number as its third argument and the answer box is `#qn1001` (part 1 is `#qn1000`). `pendulumscore` takes the part number as its **sixth** argument (`$lmax` is the fifth, so pass `null` there; passing `1` fifth would silently cap the length at 1 m).
+
+**What part 1 asks.** The string length, in meters, whose period is the target, from L = g T<sup>2</sup> / (4 &pi;<sup>2</sup>). The length is unique (the period only grows with length) and the physics is exact for what the sim grades: the library does not integrate the true large-angle period. It grades with the same small-angle formula the picture uses (`pendulumhit`: |2&pi;&radic;(L/g) - T| is at most `$tol`), and the question text states that assumption, so there is no approximation gap between the closed form and the grader.
+
+**Part 1's tolerance.** The sim accepts every length whose period is within `$tol` of the target, a window in length from `$lo` = g((T - tol)/2&pi;)<sup>2</sup> to `$hi` = g((T + tol)/2&pi;)<sup>2</sup>. That window is not symmetric about the exact length L = g T<sup>2</sup> / (4 &pi;<sup>2</sup>) (it sits nearer `$lo` by g tol<sup>2</sup> / (4 &pi;<sup>2</sup>), under a millimeter here), but the number type's tolerance is symmetric. So part 1's `$answer[0]` is the **middle of the window**, (`$lo` + `$hi`) / 2, and `$abstolerance[0]` is its half-width, (`$hi` - `$lo`) / 2. Part 1's band is then exactly the sim's band, and a student who calculates L, rounds it to three decimals and hangs that length on the sim scores both parts. The half-width is g T tol / (2 &pi;<sup>2</sup>), about 0.0045 m on the Moon at T = 1.1 s, so the question text asks for at least three decimal places (two can miss on the Moon).
+
+```predict-title
+Pendulum, predict first: calculate the string length for a period, then set it in the sim
+```
+
+```predict-qtype
+multipart
+```
+
+Common Control:
+
+```predict-control
+loadlibrary("pendulum")
+$names = array("Earth","the Moon","Mars","Jupiter")
+$gs = array(9.8,1.6,3.7,24.8)
+$k = rand(0,3)
+$planet = $names[$k]
+$g = $gs[$k]
+$L0 = round(rand(30,200)*$g/980,3)
+$target = round(round(pendulumperiod($L0,$g)*20,0)/20,2)
+$tol = 0.05
+$lo = pendulumlength($target-$tol,$g)
+$hi = pendulumlength($target+$tol,$g)
+$mid = ($lo+$hi)/2
+$anstypes = array("number","string")
+$abstolerance = array(($hi-$lo)/2)
+$stua = $stuanswers[$thisq]
+$sim = pendulumsetup($stua,$thisq,1,array("g"=>$g,"target"=>$target,"tol"=>$tol,"planet"=>$planet))
+$answer = array($mid, pendulumscore($stua,$g,$target,$tol,null,1))
+$showanswer = array("L = g T^2 / (4 pi^2) = ".$g." times ".$target."^2 / (4 pi^2) = ".round(pendulumlength($target,$g),4)." m (anything from ".round($lo,4)." m to ".round($hi,4)." m scores)", "A string length of about ".round(pendulumlength($target,$g),3)." m (anything from ".round($lo,3)." m to ".round($hi,3)." m works)")
+```
+
+```predict-qtext
+<p>A simple pendulum, a small bob on a light string, swings on $planet, where g = $g m/s<sup>2</sup>. Its period is to be $target seconds, give or take $tol seconds.</p>
+<p>Use the small-angle formula T = 2&pi;&radic;(<i>L</i>/<i>g</i>), with <i>T</i> in seconds, <i>L</i> in meters and <i>g</i> in m/s<sup>2</sup>. The pendulum in the picture swings through only about 8&deg; each side, so the formula applies.</p>
+<p><strong>Part 1.</strong> Calculate the string length, in meters, that gives a period of $target seconds. Give at least three decimal places.</p>
+<p>String length (meters): $answerbox[0]</p>
+<p><strong>Part 2.</strong> Now set that length in the simulation. Press Swing to time 10 swings as often as you like. The length in the box is the one that is graded.</p>
+$sim
+<p>String length (meters): $answerbox[1]</p>
+```
+
+`$L0` is only used to pick a target that is always reachable, exactly as in the sample question. Part 1 is graded as a plain number against the window above. The sim part is graded as in the sample question, by outcome, so any slider position or typed length inside the window scores.
+
 ## Functions
 
 | Function | Returns |
