@@ -20,7 +20,7 @@ live=${LIVE:-1}
 jobs=${JOBS:-3}
 
 if [ "${1:-}" = "--one" ]; then
-    # one sim: unit, engine, live, phone. Writes $LOGS/<sim>.{unit,engine,live,phone}.log and a one-line $LOGS/<sim>.result
+    # one sim: unit, engine, live, predict (if it has a variant), phone. Writes $LOGS/<sim>.{unit,engine,live,predict,phone}.log and a one-line $LOGS/<sim>.result
     sim=$2
     cd "$root"
     res=""
@@ -36,6 +36,10 @@ if [ "${1:-}" = "--one" ]; then
     run engine env SIM="$sim" $ctr run --rm -e SIM -v "$root":/app:z -w /app --entrypoint php "$app_image" "tests/${sim}_question.php"
     if [ "$live" = "1" ]; then
         run live env SIM="$sim" APP_IMAGE="$app_image" sh "$here/sim_live.sh"
+        # the predict-first variant of the sim's question, when its doc has one
+        if [ -f "$here/${sim}_predict_live.py" ]; then
+            run predict env SIM="$sim" SIM_VARIANT=predict APP_IMAGE="$app_image" sh "$here/sim_live.sh"
+        fi
         # the sim at a phone-sized window: it fits, and the Submit button stays where it is (see tests/sim_phone_layout.py)
         run phone env SIM="$sim" APP_IMAGE="$app_image" SIM_LIVE_SCRIPT=tests/sim_phone_layout.py PROJV_VIEWPORT=390x844 sh "$here/sim_live.sh"
     fi

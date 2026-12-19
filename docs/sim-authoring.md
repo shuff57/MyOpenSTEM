@@ -43,6 +43,19 @@ The live test is the one that matters most. It must cover: the sim renders in th
 
 **Mutation check (required):** run the live test against a copy of the library whose grading is broken (`PROJV_LIB=/tmp/<copy>.php SIM=<name> sh tests/sim_live.sh`) and confirm it fails on the grading checks. Do the same with a copy that stops firing the answer-box events and confirm the autosave checks fail. Report both results. A test that cannot fail proves nothing.
 
+## The predict-first variant of a sim's question
+
+Besides the sample question, a sim can have a **predict-first variant**: a two-part question whose part 1 asks for the calculation (a number, graded by the server) and whose part 2 is the sim. Without it a student can reach the target by adjusting until the readout matches, without calculating. The variant grades the calculation. It does not lock the sim; the two parts are graded independently and are worth half each.
+
+`docs/spring-sim.md` ("Predict-first variant") and `tests/spring_predict_live.py` are the worked example. A variant is:
+
+- **Four fenced blocks in `docs/<name>-sim.md`**, in a section headed "Predict-first variant": ` ```predict-title ` (one line, the description teachers see in the question list), ` ```predict-qtype ` (`multipart`), ` ```predict-control ` and ` ```predict-qtext `. The pack builder, the live seed and the tests read these by name. The first four blocks of the doc (` ```control `, ` ```qtext `, ` ```qtype `) stay the single-part sample, untouched.
+- **Part 1 is a unique, checkable number.** Ask for the quantity the student would otherwise tune, only when it is determined (a mass from x = m g / k, a length from the period, a height from the fall time). If the quantity is not unique (two launch angles land on the same spot), ask for a different one that is (the time of flight at the angle, a range, a pH). Use `$anstypes = array("number","string")`, `$answer[0]` the exact value and `$abstolerance[0]` (or `$reltolerance`) set so that the part-1 band equals the band the sim accepts, so a student who calculates correctly and then reproduces it in the sim scores both parts.
+- **Part 2 is the sim with the part number**: `<name>setup($stua,$thisq,1,array(...))` with `$stua = $stuanswers[$thisq]`, and `<name>score($stua, ..., 1)` as `$answer[1]`. The sim's box is then `#qn1001` and part 1's is `#qn1000`.
+- **`$showanswer` is an array**, one entry per part.
+- **A test, `tests/<name>_predict_live.py`**, run as `SIM_VARIANT=predict SIM=<name> sh tests/sim_live.sh`. Import the problem parser and the independent formulas from `<name>_live.py` (guard that file's final `run([...])` with `if __name__ == "__main__":` so the import does not run its suite). Cover: both boxes exist and no `#qn0`; the sim's controls write to part 2's box only, and typing in part 1's box does not move the sim; both right scores 100%, calculation only 50%, sim only 50%, neither 0%, through the real Submit; part 1 accepts values inside the band and rejects values just outside it; part 1 junk (`abc`, `12abc`) scores 0 for that part; a tampered part 2 earns nothing; both answers survive Submit and a reload; no browser errors. Show the test fails with a broken `$answer` and with grading on the wrong part (mutation check, as for the sample).
+- **The pack and the tests pick it up from the doc.** Run `php util/makesimpack.php` after adding the blocks. `tests/sim_pack.sh`, `tests/sim_pack_roles.sh` and `tests/sims_all.sh` expect one extra question per variant and run `<name>_predict_live.py` when it exists.
+
 ## Housekeeping
 
 - **Trust the physics over the brief.** If a number in your brief disagrees with a hand calculation, do the calculation, follow it, say so in your report, and assert the correct values in the tests. (A brief once gave wrong pH values; the delegate caught it.)
