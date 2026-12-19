@@ -63,6 +63,8 @@ The live test is the one that matters most. It must cover: the sim renders in th
 
 The live tests run in Chromium at 1000 by 1300 by default. To run any of them in another browser or window size, set `PROJV_BROWSER=firefox` (or `chromium`), `PROJV_VIEWPORT=390x844`, and, when the installed Playwright expects a different Firefox revision than the one on disk, `PROJV_BROWSER_PATH=/path/to/firefox`. For example `PROJV_BROWSER=firefox PROJV_VIEWPORT=390x844 SIM=circuit sh tests/sim_live.sh`. Each run prints the browser and window it used on its first line. Scenarios that set their own window size (freefall, pendulum, spring, punnett) keep it.
 
+`tests/sim_phone_layout.py` checks any sim's layout at the window size you give it: the sim's box fits, no control sticks out past an edge, and the sim does not make the page scroll sideways. Run it through the harness, for example `SIM_LIVE_SCRIPT=tests/sim_phone_layout.py PROJV_VIEWPORT=390x844 SIM=circuit sh tests/sim_live.sh`. It also lists controls under 24 by 24 px as notes, which are not failures.
+
 When running containers in parallel on one directory, mount it with `:z` (shared SELinux label), not `:Z`. With `:Z` each container takes the label from the others and loses access to the files.
 
 ## What not to do
