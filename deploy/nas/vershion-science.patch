@@ -1965,3 +1965,11 @@ diff --git a/src/main.rs b/src/main.rs
          std::fs::write(vershion::env_var("VERSHION_OUT").expect("VERSHION_OUT"), png).expect("write");
          return Ok(());
      }
+diff --git a/src/figures/chemistry/periodic.rs b/src/figures/chemistry/periodic.rs
+--- a/src/figures/chemistry/periodic.rs
++++ b/src/figures/chemistry/periodic.rs
+@@ -485,3 +485,3 @@
+     let Some(z) = st.highlight else {
+-        return vec![("Highlighted element: none - type a symbol or an atomic number in the Highlight box.".into(), "panel")];
++        return vec![("Read groups across the top and periods down the left side of the table.".into(), "panel")];
+     };

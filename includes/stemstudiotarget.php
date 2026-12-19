@@ -12,14 +12,21 @@ function stemStudioTargetQuestion(array $item): array {
     }
     $rows=[];
     $max=0;
+    $fields=['x'=>0,'y'=>0,'rx'=>1,'ry'=>1,'credit'=>1];
     foreach ($zones as $zone) {
+        if (!is_array($zone) || array_diff_key($zone,$fields,['shape'=>true]) ||
+            (array_key_exists('shape',$zone) && $zone['shape']!=='rectangle')) {
+            throw new InvalidArgumentException(_('Check the target region shape and fields.'));
+        }
         $values=[];
-        foreach (['x'=>0,'y'=>0,'rx'=>1,'ry'=>1,'credit'=>1] as $key=>$min) {
+        foreach ($fields as $key=>$min) {
             $v=$zone[$key]??null;
             $limit=($key==='rx' || $key==='ry')?50:100;
             if (!is_int($v) || $v<$min || $v>$limit) throw new InvalidArgumentException(_('Check the target location, size and credit.'));
             $values[]=$v;
         }
+        // Existing questions use five fields. Only rectangles add a flag.
+        if (isset($zone['shape'])) $values[]=1;
         $max=max($max,$zone['credit']);
         $rows[]='array('.implode(',',$values).')';
     }

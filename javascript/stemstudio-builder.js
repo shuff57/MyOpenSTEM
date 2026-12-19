@@ -3,7 +3,7 @@ import {reviewFilter,suggestFigures} from './stemstudio-review.js';
 import {figureControlVisible,prepareFigureControls,prepareFigureCatalog} from './stemstudio-figure-controls.js?v=4';
 import {templates} from './stemstudio-templates.js';
 import {openCrop} from './stemstudio-crop.js?v=1';
-import {targetEditor} from './stemstudio-target.js?v=1';
+import {targetEditor} from './stemstudio-target.js?v=3';
 import {markImage} from './stemstudio-markup.js?v=1';
 import {matchesFigure, studentEdits, figurePreview, readFigureSpec, saveFigureSpec, zoomControl} from './stemstudio-figure-preview.js?v=1';
 
@@ -647,7 +647,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
 
     function editTarget(item,card) {
         const summary=node('p','One marker · '+item.zones.length+' scoring '+(item.zones.length===1?'area':'areas')+
-            ' · '+item.zones.map(z=>z.credit+'%').join(', '),card);
+            ' · '+item.zones.map(z=>(z.shape==='rectangle'?'Rectangle ':'Oval ')+z.credit+'%').join(', '),card);
         const src=imageUrl(item.targetImage.id);
         const image=node('img',null,card);
         image.src=src;

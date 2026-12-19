@@ -59,10 +59,20 @@ function ftpublic(array $disp): string {
 }
 $reversed=ftquestion(['zones'=>array_reverse($item['zones'])]+$item);
 $weighted=ftquestion(['zones'=>[$full,['credit'=>1]+$partial,['credit'=>99]+$other]]+$item);
+$box=['shape'=>'rectangle']+$full;
+$boxItem=['zones'=>[$box,$partial,$other,$corner]]+$item;
+$boxed=ftquestion($boxItem);
+$mixed=ftquestion(['zones'=>[['shape'=>'rectangle']+$partial,$full]]+$item);
+ftassert(str_contains($row['control'],'array(50,20,8,10,100)') &&
+    str_contains($boxed['control'],'array(50,20,8,10,100,1)'),'Preserve five-field ellipses and flag only rectangles');
+ftassert(stemStudioNormalizeDraft(['questions'=>[$boxItem]])['questions'][0]['zones']===$boxItem['zones'],
+    'Draft normalization changed the region shape');
 foreach (engineSeeds(3) as $seed) {
     foreach ([null,'23.1,47.8'] as $saved) {
         ftassert(ftpublic(engineShow($row,$seed,$saved))===ftpublic(engineShow($alternate,$seed,$saved)),
             'Changing only hidden regions changed the learner payload');
+        ftassert(ftpublic(engineShow($row,$seed,$saved))===ftpublic(engineShow($boxed,$seed,$saved)),
+            'Region shape changed the learner payload');
     }
     $cases=['50,20'=>1,'50.0,20.0'=>1,' 50 , 20 '=>1,'42,20'=>1,'41.9,20'=>0,'58,20'=>1,
         '58.1,20'=>.37,'54.8,28'=>1,'50,30'=>1,'50,30.1'=>0,'66,20'=>.37,'66.1,20'=>0,
@@ -81,6 +91,15 @@ foreach (engineSeeds(3) as $seed) {
         'Teacher changes must affect grading');
     ftassert(engineScore($weighted,$seed,'66,20')==.01 && engineScore($weighted,$seed,'87,79')==.99,
         'Allow teacher-configured credit at both ends of the partial range');
+    foreach (['42,10','42,30','58,10','58,30','42,20','50,10','50,30','58,20','57.9,29.9'] as $point) {
+        ftassert(engineScore($boxed,$seed,$point)==1,'Rectangle missed '.$point);
+    }
+    foreach (['41.9,20','42,9.9','50,30.1','58.1,30'] as $point) {
+        ftassert(engineScore($boxed,$seed,$point)==0,'Rectangle overflow at '.$point);
+    }
+    ftassert(engineScore($row,$seed,'42,10')==0 && engineScore($mixed,$seed,'66,30')==.37 &&
+        engineScore($mixed,$seed,'66.1,30')==0 && engineScore($mixed,$seed,'50,20')==1 &&
+        engineScore($boxed,$seed,'58.1,20')==.37,'Mixed shapes must preserve the highest matching credit');
     $revealed=engineShow($row,$seed,null,true)['jsparams']['ans'][0]??'';
     ftassert(str_contains($revealed,'50% across, 20% down') && str_contains($revealed,'87% across, 79% down') &&
         !str_contains($revealed,'58% across'),'Show only fully correct locations when solutions are enabled');
@@ -88,6 +107,14 @@ foreach (engineSeeds(3) as $seed) {
 $edge=ftquestion(['zones'=>[['x'=>100,'y'=>100,'rx'=>50,'ry'=>50]+$full]]+$item);
 ftassert(engineScore($edge,7,'100,100')==1 && engineScore($edge,7,'100.1,100')==0 &&
     engineScore($edge,7,'100,100.1')==0,'Keep both axes in bounds');
+$canvas=ftquestion(['zones'=>[['x'=>50,'y'=>50,'rx'=>50,'ry'=>50]+$box]]+$item);
+foreach (['0,0','0,100','100,0','100,100'] as $point) ftassert(engineScore($canvas,7,$point)==1,'Canvas corner '.$point);
+ftassert(engineScore($canvas,7,'100,100.1')==0 && engineScore($canvas,7,'-0.1,0')==0,'Bound rectangle responses');
+foreach (['ellipse','circle','Rectangle','',1,true,null,[]] as $shape) ftblocked(['zones'=>[['shape'=>$shape]+$full]]);
+foreach ([null,42,'wrong',['angle'=>0]+$box,['extra'=>null]+$full,[0=>1]+$full] as $bad)
+    ftblocked(['zones'=>[$full,$bad]]);
+foreach ([[0],[2],['1'],[1,1],[null],[true]] as $flag)
+    ftassert(figuretargetpoints('50,20',[array_merge([50,20,8,10,100],$flag)])===0,'Invalid macro shape accepted');
 foreach ([['x'=>-1],['y'=>101],['x'=>1.5],['x'=>null],['rx'=>0],['ry'=>51],['rx'=>'8'],
     ['credit'=>0],['credit'=>101],['credit'=>true],['credit'=>37.5],['credit'=>'100']] as $bad) {
     ftblocked(['zones'=>[$full,$bad+$partial]]);
@@ -102,5 +129,7 @@ $compiled=stemStudioCompileQuestion($item,true);
 ftassert(stemStudioCheckScoring($DBH,$item,$compiled)===1,'Studio full credit and blank checks');
 $preview=stemStudioCheckDraft($DBH,['questions'=>[$item]],true)[0];
 ftassert(($preview['scoredParts']??null)===1,'Studio preview failed '.($preview['error']??''));
+$boxPreview=stemStudioCheckDraft($DBH,['questions'=>[$boxItem]],true)[0];
+ftassert(($boxPreview['scoredParts']??null)===1,'Rectangle preview failed '.($boxPreview['error']??''));
 ftassert(!preg_match('/Caught error|Warning|Notice|Deprecated/',$engineNoise),substr($engineNoise,0,500));
 echo "$checks figure target compiler, privacy and grading checks passed\n";

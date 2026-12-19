@@ -1,4 +1,31 @@
 <?php
+// Older saved conversions have the generated unit instruction but no marker.
+// Leave teacher-authored formats and ordinary numeric fields on native grading.
+function stemStudioScientificInput(array $item,array $part): bool {
+    if (empty($item['worksheetImport']) || ($part['type']??'')!=='number' ||
+        ($part['units']??'')!=='' || ($part['sigfigs']??'')!=='' ||
+        !preg_match('/[eE][+-]?\d+$/D',(string)($part['number']??''))) return false;
+    $prompt=($item['prompt']??'')."\n".$part['prompt'];
+    if (stemStudioNumberNeedsNotation($prompt) || preg_match('/\b(?:scientific notation|standard form|decimal (?:places?|notation|form))\b/iu',$prompt)) return false;
+    return ($part['scientificInput']??false)===true ||
+        preg_match('~^\h*[a-h][.)]\h+.+ Enter the number in (?:g|mol|moles?|molecules?|formula units?|atoms?|g/mol|amu)\.$~iuD',$part['prompt']);
+}
+
+function stemStudioQuantityHint(array &$question,int $i): void {
+    $box='$answerbox['.$i.']';
+    $hint=_('Enter a number without units. For example, 0.0024, 2.4e-3 or 2.4 × 10^-3.');
+    $question['text']=str_replace($box,'<small>'.encodeQuickQuestionText($hint).'</small><br>'.$box,$question['text']);
+}
+
+// Preserve NumberScorePart's absolute and relative limits. Only best-of
+// scoring already allows a floating-point margin at rounding boundaries.
+function stemStudioQuantityLimit(float $key,$rawTolerance,bool $bestOf=false): float {
+    $epsilon=$key==0 ? 1E-12 : min(1,abs($key))*1E-12;
+    if ($rawTolerance==='') return $key==0 ? .0015/1000+$epsilon : (abs($key)+$epsilon)*(.0015+1E-12);
+    $tol=(float)$rawTolerance;
+    return $tol+max($epsilon,$bestOf && $tol>0 ? abs($key)*PHP_FLOAT_EPSILON : 0);
+}
+
 // A native conditional question has one score across all submitted answer boxes.
 // The normal multipart builder has already validated and escaped the prompts.
 function stemStudioBestOfQuestion(array $item, array $question): array {
@@ -10,6 +37,7 @@ function stemStudioBestOfQuestion(array $item, array $question): array {
     }
     $control = ['$anstypes = "' . implode(',', array_fill(0, $count, 'number')) . '"', '$hits = 0'];
     $keys = [];
+    $loaded = false;
     foreach ($parts as $i => $part) {
         if ($part['type'] !== 'number' || ($part['units'] ?? '') !== '' || ($part['sigfigs'] ?? '') !== '') {
             throw new InvalidArgumentException(_('Best-of grading supports numeric answers with absolute tolerances. Put units in the prompt or restore individual point weights.'));
@@ -22,18 +50,20 @@ function stemStudioBestOfQuestion(array $item, array $question): array {
         }
         $value = json_encode($key);
         $keys[] = ($i + 1) . '. ' . $value;
-        // Follow NumberScorePart's default relative tolerance and its special case at zero.
-        $epsilon = $key == 0 ? 1E-12 : min(1,abs($key))*1E-12;
-        if ($rawTolerance === '') {
-            $limit = $key == 0 ? .0015/1000 + $epsilon : (abs($key)+$epsilon)*(.0015+1E-12);
-        } else {
-            // A subtraction at a rounding boundary can lose precision for large quantities.
-            $limit = $tol + max($epsilon, $tol > 0 ? abs($key)*PHP_FLOAT_EPSILON : 0);
-        }
+        $limit = stemStudioQuantityLimit($key,$rawTolerance,true);
         if (!is_finite($limit) || $limit <= 0) {
             throw new InvalidArgumentException(sprintf(_('Check the number and tolerance for part %d.'), $i + 1));
         }
         if (isset($part['pin'])) $control[] = '$answerboxsize['.$i.'] = 5';
+        if (stemStudioScientificInput($item,$part)) {
+            if (!$loaded) {
+                $control[]='loadlibrary("stemstudioquantity")';
+                $loaded=true;
+            }
+            $control[]='$hits = $hits + stemstudioquantityscore(getstuans($stuanswers,$thisq,'.$i.'),'.$value.','.json_encode($limit).')';
+            stemStudioQuantityHint($question,$i);
+            continue;
+        }
         // An untouched field must never count as zero.
         $control[] = 'if (stuansready($stuanswers,$thisq,'.$i.',$anstypes,"checknumeric")) {';
         $control[] = '    if (abs(getstuans($stuanswers,$thisq,'.$i.') - ('.$value.')) < '.json_encode($limit).') {';

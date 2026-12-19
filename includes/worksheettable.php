@@ -359,7 +359,9 @@ function stemStudioTableQuestion(array $item): array {
             // reference masses have a further 0.1% allowance for different tables.
             $types[]='number';
             $value=(float)$kind['value'];
-            $d=$kind['decimals'];
+            // Metric conversions move the decimal point exactly. Keep the
+            // supplied value but disable both rounded alternatives below.
+            $d=($item['table']['exact']??false)===true ? 0 : $kind['decimals'];
             $accepted=str_replace('−','-',$kind['value']);
             $coarse=round($value,max(0,$d-1));
             if ($d>=2 && $coarse!=$value && $coarse!=0.0 && abs($coarse-$value)<=abs($value)*0.01) $accepted.=' or '.rtrim(rtrim(sprintf('%.'.($d-1).'F',$coarse),'0'),'.');
@@ -876,6 +878,24 @@ function stemStudioApplyTableKeys(array &$draft): void {
     foreach ($draft['questions'] as &$item) {
         if (($item['type']??'')!=='essay' || !empty($item['approved'])) continue;
         if (!is_array($item['tableCells']??null)) {
+            require_once __DIR__.'/worksheetmetric.php';
+            $metric=stemStudioMetricRows($item);
+            if ($metric!==null) {
+                unset($item['answerSeal'],$item['answerCheck'],$item['sourceCheck']);
+                if ($metric) {
+                    $item['type']='table';
+                    $item['table']=['rows'=>$metric['rows'],'exact'=>true];
+                    $item['prompt']=$metric['directions'];
+                    unset($item['referenceKey'],$item['tableCells']);
+                }
+                $warning=$metric ? _('Check each measurement, unit and conversion against the worksheet before assigning.') :
+                    _('Check the row numbers, units and answers. The metric chart could not be matched exactly.');
+                if (!empty($metric['usesD'])) $warning.=' '._('The key uses D for deka (10). Confirm this convention with the worksheet.');
+                if (!str_contains($item['sourceWarning']??'',$warning))
+                    $item['sourceWarning']=trim(($item['sourceWarning']??'').' '.$warning);
+                stemStudioUpdateVerification($item);
+                continue;
+            }
             $rows=stemStudioMolarMassRows($item);
             if ($rows===null) continue;
             $checked=stemStudioVerification($item)!==null ? ($item['answerCheck']??null) : null;

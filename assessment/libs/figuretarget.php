@@ -1,5 +1,6 @@
 <?php
-// Single student location, one or more ellipses with independent credit.
+// A region is [x, y, rx, ry, credit]. Append 1 for an axis-aligned rectangle
+// with half-width rx and half-height ry instead of an ellipse.
 // The correct regions exist only on the server. Coordinates use percent from top left.
 global $allowedmacros;
 array_push($allowedmacros,'figuretargetsetup','figuretargetscore','figuretargetpartial','figuretargetkey');
@@ -10,11 +11,15 @@ function figuretargetpoints($text,$zones) {
         $p[1]>100 || $p[2]>100) return 0;
     $credit=0;
     foreach ($zones as $zone) {
-        if (!is_array($zone) || count($zone)!==5 || !array_is_list($zone) ||
-            count(array_filter($zone,'is_numeric'))!==5) return 0;
+        if (!is_array($zone) || !array_is_list($zone) ||
+            !(count($zone)===5 || (count($zone)===6 && $zone[5]===1)) ||
+            count(array_filter($zone,'is_numeric'))!==count($zone)) return 0;
         [$x,$y,$rx,$ry,$value]=$zone;
         if ($rx<=0 || $ry<=0 || $value<1 || $value>100) return 0;
-        if ((($p[1]-$x)/$rx)**2+(($p[2]-$y)/$ry)**2 <= 1+1e-10) $credit=max($credit,(int)$value);
+        $dx=abs($p[1]-$x);
+        $dy=abs($p[2]-$y);
+        $inside=isset($zone[5]) ? $dx<=$rx && $dy<=$ry : ($dx/$rx)**2+($dy/$ry)**2 <= 1+1e-10;
+        if ($inside) $credit=max($credit,(int)$value);
     }
     return $credit;
 }
