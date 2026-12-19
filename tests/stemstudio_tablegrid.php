@@ -183,4 +183,23 @@ gridAssert(empty($dr['errors']) && substr_count($dr['html'], '<table') === 2 && 
 gridAssert(str_contains($dq['control'], '$anstypes = "essay,number,string"'), 'shown arithmetic is a written part');
 $ds = gridScore($dq, [1 => '11.4', 2 => 'Lead']);
 gridAssert($ds[1] === 1.0 && $ds[2] === 1.0 && gridScore($dq, [1 => '11.0', 2 => 'iron'])[2] === 0.0, 'density and substance cells score');
+// Negative controls for number and charge cells (PC2 grading review).
+$neg = ['type' => 'table', 'points' => 6, 'prompt' => 'Fill in.', 'table' => ['rows' => [['Quantity', 'Value'],
+    ['a', ['answer' => '10000']], ['b', ['answer' => '0.01']], ['c', ['answer' => '-1']], ['d', ['answer' => '1.59']], ['e', ['answer' => '4.003']], ['f', ['answer' => '0.33 m/s²']]]]];
+$nq = stemStudioCompileQuestion($neg, true);
+gridAssert(stemStudioCheckScoring($DBH, $neg, $nq) === 6, 'negative-control keys score full');
+foreach ([[0, '10000', 1.0], [0, '10001', 0.0], [0, '9990', 0.0], [1, '0.01', 1.0], [1, '0.010', 1.0], [1, '0', 0.0], [1, '0.02', 0.0],
+    [2, '-1', 1.0], [2, '−1', 1.0], [2, '-', 0.0], [2, '1', 0.0], [3, '1.59', 1.0], [3, '1.587', 1.0], [3, '1.6', 1.0], [3, '1.58', 0.0], [3, '1.5', 0.0],
+    [4, '4.003', 1.0], [4, '4.00', 1.0], [4, '4.1', 0.0], [5, '0.33', 1.0], [5, '0.3', 0.0], [5, '0.34', 0.0]] as [$p, $v, $want]) {
+    gridAssert(gridScore($nq, [$p => $v])[$p] === $want, "number cell $p scores $v as $want");
+}
+$chg = ['type' => 'table', 'points' => 2, 'prompt' => 'Charges.', 'table' => ['rows' => [['Ion', 'Charge'], ['Cl', ['answer' => '-1']], ['Mg', ['answer' => '2+']]]]];
+$cq = stemStudioCompileQuestion($chg, true);
+gridAssert(gridScore($cq, [0 => '1-'])[0] === 1.0 && gridScore($cq, [0 => '-'])[0] === 1.0 && gridScore($cq, [1 => '+2'])[1] === 1.0 && gridScore($cq, [1 => '2-'])[1] === 0.0,
+    'charge columns keep charge notation');
+$dna = ['type' => 'table', 'points' => 3, 'prompt' => 'Fill in the complementary bases.', 'table' => ['rows' => [['C', 'T', 'A', 'G', 'C', 'A', 'T', 'G', 'C', 'A'],
+    [['answer' => 'G'], ['answer' => 'A'], ['answer' => 'T'], 'C', 'G', 'T', 'A', 'C', 'G', 'T']]]];
+$dq = stemStudioCompileQuestion($dna, true);
+gridAssert(gridScore($dq, [0 => 'G', 1 => 'a', 2 => 'C'])[0] === 1.0 && gridScore($dq, [1 => 'a'])[1] === 1.0 && gridScore($dq, [2 => 'C'])[2] === 0.0 && gridScore($dq, [0 => 'Gg'])[0] === 0.0,
+    'ten-column base table accepts either case and rejects wrong bases');
 echo "Table grid compile, render, per-cell acceptance and validation passed\n";

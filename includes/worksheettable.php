@@ -89,6 +89,8 @@ function stemStudioWorksheetTableText(string $text,bool $imported=true): string 
 // in each blank cell. Row 0 is the header. A cell is given text, or an answer
 // cell: {answer, accept?: [variants], options?: [dropdown choices]}.
 const STEM_STUDIO_TABLE_MAX_CELLS = 80;
+// Printed charts such as a periodic-table worksheet run to ten columns or more.
+const STEM_STUDIO_TABLE_MAX_COLUMNS = 12;
 
 function stemStudioTableAnswerCells(array $item): array {
     $rows=$item['table']['rows']??null;
@@ -96,7 +98,7 @@ function stemStudioTableAnswerCells(array $item): array {
         throw new InvalidArgumentException(_('A table question needs a header row and up to 40 rows.'));
     }
     $width=is_array($rows[0])?count($rows[0]):0;
-    if ($width<1 || $width>8) throw new InvalidArgumentException(_('Use one to eight table columns.'));
+    if ($width<1 || $width>STEM_STUDIO_TABLE_MAX_COLUMNS) throw new InvalidArgumentException(sprintf(_('Use one to %d table columns.'),STEM_STUDIO_TABLE_MAX_COLUMNS));
     $cells=[];
     foreach ($rows as $r=>$row) {
         if (!is_array($row) || !array_is_list($row) || count($row)!==$width) {
@@ -120,7 +122,7 @@ function stemStudioTableAnswerCells(array $item): array {
             if (!is_string($label) || mb_strlen($label)>8) throw new InvalidArgumentException(_('Keep a cell label under eight characters.'));
             $accept=$cell['accept']??[];
             if (!is_array($accept) || count($accept)>8) throw new InvalidArgumentException(_('Give up to eight accepted variants per cell.'));
-            $cells[]=['row'=>$r,'col'=>$c,'answer'=>$answer,'options'=>$options,'label'=>trim($label),
+            $cells[]=['row'=>$r,'col'=>$c,'answer'=>$answer,'options'=>$options,'label'=>trim($label),'header'=>is_string($rows[0][$c])?$rows[0][$c]:'',
                 'accept'=>array_values(array_filter(array_map(fn($v)=>is_string($v)?trim($v):'',$accept),fn($v)=>$v!==''&&mb_strlen($v)<=120))];
         }
     }
@@ -305,7 +307,10 @@ function stemStudioChargeOnlyVariants(string $answer): ?array {
 function stemStudioTableCellKind(array $cell): array {
     $answer=trim($cell['answer']);
     if ($cell['options']??null) return ['kind'=>'choice'];
-    if (stemStudioChargeOnlyVariants($answer)!==null) return ['kind'=>'charge'];
+    // "2+" is charge notation. A leading sign ("-1") is a charge only in a
+    // charge or oxidation column; elsewhere it is a number, so "-" is not -1.
+    if (stemStudioChargeOnlyVariants($answer)!==null &&
+        (preg_match('/\d\s*[+\-−⁺⁻]$/u',$answer) || preg_match('/\b(?:charges?|oxidation)\b/iu',(string)($cell['header']??'')))) return ['kind'=>'charge'];
     if (preg_match('/^([-+−]?\d+(?:\.(\d+))?)(?:\s*([^\d\s][^\d]{0,11}))?$/uD',$answer,$m) &&
         (($m[3]??'')==='' || preg_match('/^[a-zA-Z°%µ\/·³²^ .]+$/uD',$m[3]))) {
         return ['kind'=>'number','value'=>str_replace('−','-',$m[1]),'decimals'=>strlen($m[2]??''),'unit'=>trim($m[3]??'')];
@@ -337,13 +342,18 @@ function stemStudioTableQuestion(array $item): array {
         }
         $kind=stemStudioTableCellKind($cell);
         if ($kind['kind']==='number') {
-            // Tolerance follows the printed precision: 1.59 accepts 1.587 and 1.6.
+            // Whole numbers are exact (10001 is not 10000). A decimal accepts
+            // half a unit in its last printed place (1.587 for 1.59, never 0
+            // for 0.01), a reference value within 0.1% (9.01 for 9.0122), and
+            // one coarser rounding within 1% (1.6 for 1.59).
             $types[]='number';
-            $control[]='$answer['.$i.'] = '.json_encode((float)$kind['value']);
-            // Tolerance follows the printed precision, but a key copied from a
-            // detailed reference (9.0122) also accepts a periodic-table value
-            // within 0.1% (9.01). Whole numbers stay exact.
-            if ($kind['decimals']>0) $control[]='$abstolerance['.$i.'] = '.json_encode(max(10**-$kind['decimals'],abs((float)$kind['value'])*0.001));
+            $value=(float)$kind['value'];
+            $d=$kind['decimals'];
+            $accepted=str_replace('−','-',$kind['value']);
+            $coarse=round($value,max(0,$d-1));
+            if ($d>=2 && $coarse!=0.0 && abs($coarse-$value)<=abs($value)*0.01) $accepted.=' or '.rtrim(rtrim(sprintf('%.'.($d-1).'F',$coarse),'0'),'.');
+            $control[]='$answer['.$i.'] = '.json_encode($accepted);
+            $control[]='$abstolerance['.$i.'] = '.json_encode($d>0 ? max(0.5*10**-$d,abs($value)*0.001) : 1e-9);
             if ($kind['unit']!=='') $boxes[$cell['row']][$cell['col']].=' '.encodeQuickQuestionText($kind['unit']);
             continue;
         }
@@ -360,6 +370,8 @@ function stemStudioTableQuestion(array $item): array {
             $accepted=stemStudioChargeVariants($cell['answer']);
             $sub=strtr(preg_replace('/\^.*$/','',$cell['answer']),['0'=>'₀','1'=>'₁','2'=>'₂','3'=>'₃','4'=>'₄','5'=>'₅','6'=>'₆','7'=>'₇','8'=>'₈','9'=>'₉']);
             if (!stemStudioFormulaComposition($cell['answer'])['charge']) $accepted[]=$sub;
+            // A single letter (a DNA base, or a symbol such as C) has no other reading in lowercase.
+            if (preg_match('/^[A-Z]$/D',$cell['answer'])) $accepted[]=strtolower($cell['answer']);
             // Acetate is written C2H3O2 or CH3COO (also CH3CO2).
             $aliases=[['C2H3O2','CH3COO','CH3CO2'],['C₂H₃O₂','CH₃COO','CH₃CO₂']];
             foreach ($accepted as $v) {
@@ -414,7 +426,7 @@ function stemStudioPromptTable(string $prompt,int $minBlanks=2): ?array {
         if (count(array_unique(array_map('count',$rows)))!==1) return null;
         if ($rows[0][0]==='' && end($rows[0])==='') $rows=array_map(fn($row)=>array_slice($row,1,-1),$rows);
         $width=count($rows[0]);
-        if ($width<1 || $width>8 || count($rows)>41) return null;
+        if ($width<1 || $width>STEM_STUDIO_TABLE_MAX_COLUMNS || count($rows)>41) return null;
         $blanks=[];
         foreach ($rows as $r=>$row) foreach ($row as $c=>$cell) {
             // A bare row label such as "1." is not a blank; "j. ___" is.
@@ -457,11 +469,41 @@ function stemStudioPromptList(string $prompt): ?array {
             $labels[]=trim($m[1],' :');
             $i++;
         }
-        if (count($labels)<3) continue;
+        $lettered=false;
+        if (count($labels)<3) {
+            // Sequentially lettered entries with no blanks ("a. NaCl", "b. Fe₂O₃")
+            // under a direction that works through each of them.
+            $i=$start;
+            $labels=[];
+            $expect=null;
+            while ($i<$n && preg_match('/^\h*([a-z]|\d{1,2})[.)]\h+([^_|\s][^_|]{0,80}?)\h*$/u',$lines[$i],$m)) {
+                $next=$expect ?? (ctype_digit($m[1]) ? '1' : 'a');
+                if ($m[1]!==$next) break;
+                $labels[]=$m[1].'. '.trim($m[2]);
+                $expect=ctype_digit($m[1]) ? (string)((int)$m[1]+1) : chr(ord($m[1])+1);
+                $i++;
+            }
+            if (count($labels)<3) {
+                $i=$start;
+                continue;
+            }
+            $lettered=true;
+        }
         $directions=trim(implode("\n",array_merge(array_slice($lines,0,$start),array_slice($lines,$i))));
         if ($directions==='' || preg_match('/_{3,}|\[blank\]/iu',$directions) || count(array_unique(array_map('mb_strtolower',$labels)))!==count($labels)) return null;
-        foreach ($labels as $label) if (!preg_match('/\p{L}{2}/u',$label) || preg_match($scaffold,$label)) return null;
+        if ($lettered) {
+            if (str_contains($directions,'?') || !preg_match('/\beach (?:of )?(?:the )?(?:following|compound|element|term|item|substance|word|mass|amount|quantit)/iu',$directions)) return null;
+            // Algebra answers ("x = 2", "10g − 40") are written many ways; keep those as one written answer.
+            if (preg_match('/\b(?:solve|simplify|expand|factor|evaluate|graph|sketch|draw|prove|explain|describe)\b/iu',$directions)) return null;
+            foreach ($labels as $label) if (preg_match('/[=<>≤≥]|\\\\\(|\p{L}\h*[-+−×*\/]\h*\p{L}/u',mb_substr($label,3))) return null;
+        } else {
+            foreach ($labels as $label) if (!preg_match('/\p{L}{2}/u',$label) || preg_match($scaffold,$label)) return null;
+        }
         $header=['','Answer'];
+        // "Calculate the molar mass for each of the following" names the column.
+        if (preg_match('/\b(?:calculate|find|give|write|determine|state|identify)\s+(?:the\s+)?(\p{L}[\p{L}\h]{1,30}?)\s+(?:for|of|in)\s+each\b/iu',$directions,$m)) {
+            $header=['',mb_strtoupper(mb_substr(trim($m[1]),0,1)).mb_substr(trim($m[1]),1)];
+        }
         if (preg_match('/\b(?:give|write|list|find|state|provide|identify|determine)\s+(?:the\s+)?(\p{L}[\p{L}#\h]{1,30}?)\s+(?:of\s+)?and\s+(?:the\s+)?(\p{L}[\p{L}#\h]{1,40}?)\s*(?:\b(?:in|for|per)\b|:)/iu',$directions,$m)) {
             $header=['',mb_convert_case(trim($m[1]),MB_CASE_TITLE),mb_strtoupper(mb_substr(trim($m[2]),0,1)).mb_substr(trim($m[2]),1)];
         }
