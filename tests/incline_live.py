@@ -308,4 +308,5 @@ def scenario_phone_submit(browser):
         s.close()
 
 
-run([scenario_wrong_then_low_edge, scenario_high_edge, scenario_extremes, scenario_slider_only, scenario_phone_submit])
+if __name__ == "__main__":  # the predict-first test imports this module's helpers
+    run([scenario_wrong_then_low_edge, scenario_high_edge, scenario_extremes, scenario_slider_only, scenario_phone_submit])
