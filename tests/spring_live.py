@@ -425,4 +425,43 @@ def scenario_extremes(browser):
     ctx.close()
 
 
-run([scenario_wrong_then_right, scenario_tokens_of_50, scenario_typed, scenario_control_only, scenario_controls, scenario_extremes])
+def scenario_phone_submit(browser):
+    """scenario 7: on a phone-width window the sentence the spring writes when it comes to rest does not move the Submit button"""
+    for width in (390, 320):
+        fresh_attempt()
+        s = Student(browser)
+        s.open(READY)
+        p = s.page
+        p.set_viewport_size({"width": width, "height": 700})
+        p.wait_for_timeout(1200)
+        btn = p.get_by_role("button", name="Submit Question")
+
+        def top():
+            return btn.bounding_box()["y"] + p.evaluate("window.scrollY")
+
+        # the sentence is written about 1.4 s after the total changes, when the bounce ends; the longest ones are a full hook
+        # and a full hook with a remainder (the longest breakdown). "before" is taken once the breakdown is on the page and the
+        # sentence is not: that is when a student is reaching for Submit.
+        for text in ("50", "1000", "949.9"):
+            type_total(p, text)
+            p.wait_for_timeout(150)
+            before = top()
+            check("stretches" not in p.locator(".springsim [data-role=status]").inner_text(), "%d px wide, %s g: the sentence is not written yet (the bounce is still on)" % (width, text))
+            settled(p)
+            p.wait_for_timeout(300)
+            sent = p.locator(".springsim [data-role=status]")
+            rows = p.evaluate("""e => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map(q => Math.round(q.top))).size; }""",
+                              sent.element_handle())
+            check(abs(top() - before) <= 1, "%d px wide, %s g: the Submit button did not move when the sentence was written (%.1f -> %.1f px; the sentence takes %d rows)" % (width, text, before, top(), rows))
+            p.wait_for_timeout(1300)
+        # what the student does: type, wait for the spring, press Submit once
+        type_total(p, "250")
+        settled(p)
+        p.wait_for_timeout(300)
+        posted, fb = s.submit()
+        check(any("scorequestion" in u for u in posted) and fb is not None, "%d px wide: one press on Submit posted the answer to the scorer (%s, score %s)" % (width, posted, fb))
+        check(not s.errs, "%d px wide: no browser errors: %s" % (width, s.errs))
+        s.close()
+
+
+run([scenario_wrong_then_right, scenario_tokens_of_50, scenario_typed, scenario_control_only, scenario_controls, scenario_extremes, scenario_phone_submit])

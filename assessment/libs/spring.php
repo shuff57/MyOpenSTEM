@@ -152,7 +152,10 @@ function springsetup($stua, $qn, $part = null, $ops = array()) {
 	$out .= '<div style="margin:.25em 0">' . $e(_('Total mass:')) . ' <output data-role="mass" style="font-variant-numeric:tabular-nums">0 g</output>';
 	$out .= ' <span data-role="breakdown" style="color:#444"></span></div>';
 	$out .= '<div style="margin:.25em 0">' . $e(_('Ruler reading:')) . ' <output data-role="reading" style="font-variant-numeric:tabular-nums">0.00 cm</output></div>';
-	$out .= '<div data-role="status" role="status" aria-live="polite" style="min-height:1.4em"></div>';
+	//Reserve three lines, with a fixed line height: the sentence is written when the bounce ends, and on a phone-width window
+	//a full hook (or a full hook with a remainder) wraps to three lines. A one-line box grew by two rows then, moving the
+	//Submit button under a student who was reaching for it.
+	$out .= '<div data-role="status" role="status" aria-live="polite" style="min-height:4.2em;line-height:1.4"></div>';
 	$out .= '</div>';
 	$out .= '<script type="text/javascript">initstack.push(function(){' . springsimjs($json) . '});</script>';
 	return $out;
