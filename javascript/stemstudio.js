@@ -191,7 +191,7 @@ import {builder} from './stemstudio-builder.js?v=34';
         });
         const actions = node('div', null, wrap);
         button('Add row', actions, () => { rows.push(rows[0].map(() => ({answer: ''}))); changed(); }).disabled = rows.length > 40;
-        button('Add column', actions, () => { rows.forEach((row, r) => row.push(r ? {answer: ''} : 'Column')); changed(); }).disabled = rows[0].length >= 8;
+        button('Add column', actions, () => { rows.forEach((row, r) => row.push(r ? {answer: ''} : 'Column')); changed(); }).disabled = rows[0].length >= 12;
         button('Remove last column', actions, () => { rows.forEach(row => row.pop()); changed(); }).disabled = rows[0].length <= 1;
     }
 
