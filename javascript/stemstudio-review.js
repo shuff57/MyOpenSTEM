@@ -1,3 +1,12 @@
+// The source check signs the original warning. Correct its presentation only.
+export function reviewMessage(item) {
+    const warning=item.sourceWarning || '';
+    if (!item.answerVerified) return warning;
+    return warning.replace('No answer was supplied. Verify the prompt and add a key or use manual grading.',
+        item.verified ? 'This key was generated and checked.' :
+        'This key was generated and checked. Check the original prompt.');
+}
+
 export const needsReview = q => Boolean(q.worksheetImport && !q.verified && !q.approved);
 
 export function reviewFilter(items, only, cards) {

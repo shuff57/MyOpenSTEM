@@ -314,8 +314,11 @@ try {
             $result=['diagram'=>$diagram,'usage'=>stemStudioImportStatus($job,$usageDir)];
             break;
         case 'renderFigure':
+            $preview = ($body['preview'] ?? false) === true;
+            // Leave some of the shared rendering budget for applying edits.
+            if ($preview) stemStudioUseModelBudget('render-preview', 90);
             stemStudioUseModelBudget('render', 120);
-            $result = ['id'=>stemStudioRenderFigure($body)];
+            $result = $preview ? ['png'=>base64_encode(stemStudioRenderPng($body))] : ['id'=>stemStudioRenderFigure($body)];
             break;
         case 'convertWorksheet':
             stemStudioUseModelBudget('worksheet',12);

@@ -12,7 +12,7 @@ function stemStudioTableDrawing(string $prompt,?array &$matrix=null): ?array {
         }
         if (!array_filter($cells,fn($cell)=>!preg_match('/^:?-{3,}:?$/D',$cell))) continue;
         if (!$rows) $cells[0]=preg_replace('/^Columns:\s*/i','',$cells[0]??'');
-        if (count($cells)<2 || count($cells)>8 || ($rows && count($cells)!==count($rows[0]))) return null;
+        if (count($cells)<2 || count($cells)>STEM_STUDIO_TABLE_MAX_COLUMNS || ($rows && count($cells)!==count($rows[0]))) return null;
         $rows[]=$cells;
     }
     if ((count($rows)<3 && !stemStudioBlankResponseRow($rows)) || count($rows)>24) return null;
@@ -28,7 +28,7 @@ function stemStudioTableDrawing(string $prompt,?array &$matrix=null): ?array {
         $rows[$i][$j]=$s;
         $widths[$j]=max($widths[$j],min(22,mb_strlen($s)));
     }
-    $width=count($rows)>14?1520:1160;
+    $width=count($rows)>14 || count($widths)>8?1520:1160;
     $xs=[20];
     $total=0;
     foreach ($widths as $n) {
@@ -177,7 +177,7 @@ function stemStudioMatrix(array $rows): ?array {
     if (!array_is_list($rows) || count($rows)<2 || count($rows)>24) return null;
     $width=null;
     foreach ($rows as &$row) {
-        if (!is_array($row) || !array_is_list($row) || count($row)<2 || count($row)>8) return null;
+        if (!is_array($row) || !array_is_list($row) || count($row)<2 || count($row)>STEM_STUDIO_TABLE_MAX_COLUMNS) return null;
         $width??=count($row);
         if (count($row)!==$width) return null;
         foreach ($row as &$cell) {

@@ -1,9 +1,11 @@
 'use strict';
 
-import {progressText} from './stemstudio-review.js';
+import {optionalScoring} from './stemstudio-optional.js?v=1';
+import {activityTools,isActivity} from './stemstudio-activities.js?v=2';
+import {progressText,reviewMessage} from './stemstudio-review.js?v=2';
 import {costLabels, importCounter} from './stemstudio-cost.js?v=4';
 import {draftSession} from './stemstudio-session.js?v=2';
-import {builder} from './stemstudio-builder.js?v=34';
+import {builder} from './stemstudio-builder.js?v=36';
 
 (() => {
     const root = document.getElementById('stem-studio');
@@ -30,6 +32,7 @@ import {builder} from './stemstudio-builder.js?v=34';
     // Source files belong to this tab only. A draft may combine several uploads.
     const cropSources = new WeakMap();
     const editor = builder({root, byId, node, field, button, state, run, api, message, invalidateDraft, renderDraft, cropSources, importMeter:()=>counter});
+    const editActivity = activityTools({byId,node,button,field,api,run,editor,state,invalidateDraft});
     const session=draftSession({state,cropSources,byId,api,renderDraft,invalidateDraft,renderEngineCheck});
     const fields = {
         number: {number: 'Correct number'},
@@ -152,18 +155,33 @@ import {builder} from './stemstudio-builder.js?v=34';
 
     // A table keeps its layout. Given cells are text. An answer cell holds the
     // key, optional dropdown choices and accepted spellings, each graded alone.
-    function editTable(item, card) {
+    function editTable(item, card, wrap = node('div', null, card)) {
         if (!item.table || !Array.isArray(item.table.rows)) item.table = {rows: [['Item', 'Answer'], ['', {answer: ''}]]};
         const rows = item.table.rows;
-        const wrap = node('div', null, card);
+        const answerCount = rows.slice(1).flat().filter(cell => typeof cell !== 'string').length;
+        const maxAnswers = 80;
+        wrap.replaceChildren();
         wrap.className = 'studio-table-editor';
-        const grid = node('table', null, wrap);
+        node('p', answerCount + ' of ' + maxAnswers + ' answer cells. Scroll across to edit more columns.', wrap);
+        const viewport = node('div', null, wrap);
+        viewport.tabIndex = 0;
+        viewport.setAttribute('role', 'region');
+        viewport.setAttribute('aria-label', 'Edit table cells');
+        const grid = node('table', null, viewport);
         grid.className = 'gridded';
-        const changed = () => { invalidateDraft(); renderDraft(); };
+        const changed = (r, c) => {
+            const left = viewport.scrollLeft;
+            invalidateDraft();
+            editTable(item, card, wrap);
+            const next = wrap.querySelector('table');
+            next.parentElement.scrollLeft = left;
+            next.rows[r].cells[c].querySelector('input').focus();
+        };
         rows.forEach((row, r) => {
             const tr = node('tr', null, grid);
             row.forEach((cell, c) => {
-                const td = node(r ? 'td' : 'th', null, tr);
+                const td = node(!r || (!c && typeof cell === 'string') ? 'th' : 'td', null, tr);
+                if (td.tagName === 'TH') td.scope = r ? 'row' : 'col';
                 if (!r || typeof cell === 'string') {
                     const input = node('input', null, td);
                     input.value = cell;
@@ -172,6 +190,7 @@ import {builder} from './stemstudio-builder.js?v=34';
                 } else {
                     for (const [key, label] of [['answer', 'Answer'], ['options', 'Dropdown choices, comma separated'], ['accept', 'Also accept, comma separated']]) {
                         const input = node('input', null, node('label', label, td));
+                        input.setAttribute('aria-label', label + ', row ' + r + ', column ' + (c+1));
                         input.value = key === 'answer' ? (cell.answer || '') : (cell[key] || []).join(', ');
                         input.addEventListener('input', () => {
                             const list = input.value.split(',').map(v => v.trim()).filter(Boolean);
@@ -184,25 +203,39 @@ import {builder} from './stemstudio-builder.js?v=34';
                 }
                 if (r) button(typeof cell === 'string' ? 'Make answer cell' : 'Make given text', td, () => {
                     row[c] = typeof cell === 'string' ? {answer: cell} : (cell.answer || '');
-                    changed();
-                });
+                    changed(r,c);
+                }).disabled = typeof cell === 'string' && answerCount >= maxAnswers;
             });
-            if (r) button('Remove row', node('td', null, tr), () => { rows.splice(r, 1); changed(); }).disabled = rows.length <= 2;
+            if (r) button('Remove row', node('td', null, tr), () => { rows.splice(r, 1); changed(Math.min(r,rows.length-1),row.length-1); }).disabled = rows.length <= 2;
         });
         const actions = node('div', null, wrap);
-        button('Add row', actions, () => { rows.push(rows[0].map(() => ({answer: ''}))); changed(); }).disabled = rows.length > 40;
-        button('Add column', actions, () => { rows.forEach((row, r) => row.push(r ? {answer: ''} : 'Column')); changed(); }).disabled = rows[0].length >= 12;
-        button('Remove last column', actions, () => { rows.forEach(row => row.pop()); changed(); }).disabled = rows[0].length <= 1;
+        actions.className = 'studio-actions';
+        // At the grading limit teachers can still add given data and headings.
+        button('Add row', actions, () => {
+            rows.push(rows[0].map(() => answerCount + rows[0].length <= maxAnswers ? {answer: ''} : ''));
+            changed(rows.length-1,0);
+        }).disabled = rows.length > 40;
+        button('Add column', actions, () => {
+            rows.forEach((row, r) => row.push(!r ? 'Column' : answerCount + rows.length-1 <= maxAnswers ? {answer: ''} : ''));
+            changed(0,rows[0].length-1);
+        }).disabled = rows[0].length >= 12;
+        button('Remove last column', actions, () => {
+            rows.forEach(row => row.pop());
+            changed(0,rows[0].length-1);
+        }).disabled = rows[0].length <= 1;
     }
 
-    function editQuestion(item, parent, index, siblings, part = false) {
+    function editQuestion(item, parent, index, siblings, part = false, pooled = 0) {
         const card = node('fieldset', null, parent);
         const legend=node('legend', (part ? 'Part ' : 'Question ') + (index + 1), card);
         if (!part && item.worksheetImport) node('span','',legend).className='studio-review-badge';
         if (!part && item.sourceLabel) node('p', 'Reference · ' + item.sourceLabel, card);
         const controls = node('div', null, card);
         controls.className = 'studio-fields';
-        field(controls, 'Type', item.type, type => {
+        if (isActivity(item)) node('strong',item.type === 'plantcell' ? 'Identify plant structures' : item.type === 'figuretarget' ? 'Mark a location' : 'Compare figures',controls);
+        else if (pooled && item.type==='number') node('strong','Numeric answer',controls);
+        else field(controls, 'Type', item.type, type => {
+            delete item.bestOf;
             item.type = type;
             delete item.variants;
             delete item.pin;
@@ -217,10 +250,12 @@ import {builder} from './stemstudio-builder.js?v=34';
             if (item.figure && !item.diagram) field(controls, 'Shared figure', item.figure || '', value => { item.figure = value; invalidateDraft(); },
                 {choices: {'': 'None', wave: 'Wave graph', heating: 'Heating curve', punnett: 'Punnett square'}});
         }
-        field(controls, 'Points', item.points, value => { item.points = Number(value); invalidateDraft(); }, {type: 'number', min: part ? 0.01 : 1});
+        if (!pooled) field(controls, 'Points', item.points, value => { item.points = Number(value); invalidateDraft(); }, {type: 'number', min: part ? 0.01 : 1});
         field(card, item.type === 'string' ? 'Prompt with ___ for the blank' : 'Prompt', item.prompt,
             value => { item.prompt = value; invalidateDraft(); }, {rows: 2});
-        const warning=item.sourceWarning ? node('p',item.sourceWarning,card) : null;
+        const reviewText=()=>item.bestOf ? reviewMessage(item).replace('The current point weights count every part.',
+            'Check that the number of required answers agrees with the prompt.') : reviewMessage(item);
+        const warning=item.sourceWarning ? node('p',reviewText(),card) : null;
         if (warning) {
             warning.className='studio-error';
             warning.hidden=Boolean(item.verified && item.sourceCheck);
@@ -248,10 +283,11 @@ import {builder} from './stemstudio-builder.js?v=34';
         }
         if (item.type==='number') {
             const rules=node('details',null,card);
-            node('summary','Units and precision',rules);
+            node('summary',pooled?'Precision':'Units and precision',rules);
             const inputs=node('div',null,rules);
             inputs.className='studio-fields';
             for (const [name,label] of [['units','Required units'],['tolerance','Absolute tolerance'],['sigfigs','Significant figures']]) {
+                if (pooled && name!=='tolerance' && !item[name]) continue;
                 field(inputs,label,item[name],value=>{item[name]=value;invalidateDraft();});
             }
         }
@@ -262,7 +298,11 @@ import {builder} from './stemstudio-builder.js?v=34';
             node('p','Use {{value}} in the prompt and list value,answer pairs below. Leave empty for one fixed version.',details);
             field(details,'One pair per line',item.variants,v=>{item.variants=v;invalidateDraft();},{rows:4});
         }
-        if (!part) editor.figureEditor(item,card);
+        if (isActivity(item)) editActivity(item,card);
+        else if (!part) editor.figureEditor(item,card);
+        if (item.type==='multipart' && (item.bestOf || (item.parts?.length>=2 && item.parts.length<=6 && item.parts.every(p=>p.type==='number')))) {
+            optionalScoring(item, card, {node,field,invalidateDraft,renderDraft});
+        }
         if (!part && item.worksheetImport) {
             const review=node('div',null,card);
             review.className='studio-review';
@@ -275,7 +315,10 @@ import {builder} from './stemstudio-builder.js?v=34';
                 item.verified=item.answerVerified=false;
                 delete item.answerSeal;
                 delete item.sourceCheck;
-                if (warning) warning.hidden=false;
+                if (warning) {
+                    warning.textContent=reviewText();
+                    warning.hidden=false;
+                }
                 delete item.answerCheck;
                 status.hidden=true;
                 approval.parentElement.hidden=false;
@@ -293,14 +336,16 @@ import {builder} from './stemstudio-builder.js?v=34';
         }
         if (item.type === 'multipart') {
             if (!Array.isArray(item.parts)) item.parts = [];
+            const overview = node('div',null,card);
             const parts = node('div', null, card);
-            item.parts.forEach((p, n) => editQuestion(p, parts, n, item.parts, true));
+            item.parts.forEach((p, n) => editQuestion(p, parts, n, item.parts, true, item.bestOf));
+            if (item.parts.length>=2 && !item.bestOf) partOverview(item,card,parts,overview);
             button('Add part', card, () => {
                 card.dispatchEvent(new Event('studio-edit'));
                 item.parts.push(blankQuestion());
                 invalidateDraft();
                 renderDraft();
-            }).disabled = item.parts.length >= 6;
+            }).disabled = item.parts.length >= (item.bestOf ? 6 : 8);
         }
         const actions = node('div', null, card);
         actions.className = 'studio-actions';
@@ -319,11 +364,65 @@ import {builder} from './stemstudio-builder.js?v=34';
             invalidateDraft();
             renderDraft();
         }).disabled=siblings.length>=100;
-        button(part ? 'Remove part' : 'Remove question', actions, () => {
+        const remove = button(part ? 'Remove part' : 'Remove question', actions, () => {
             siblings.splice(index, 1);
             invalidateDraft();
             renderDraft();
         });
+        if (pooled && siblings.length<=pooled+1) {
+            remove.disabled=true;
+            remove.title='Lower the number of required answers or select all parts before removing a part.';
+        }
+    }
+
+    // Retain printed labels, including gaps. Navigating among fields never
+    // invalidates a reviewed key. Redistribution is an explicit teacher edit.
+    function partOverview(item,card,parts,box) {
+        box.className='studio-part-overview';
+        const nav=node('div',null,box);
+        nav.setAttribute('role','group');
+        nav.setAttribute('aria-label','Go to a part');
+        const targets=item.parts.map((part,i)=>button('',nav,()=>{
+            const field=parts.children[i].querySelector('textarea');
+            field?.focus({preventScroll:true});
+            field?.scrollIntoView({block:'center'});
+        }));
+        const status=node('p',null,box);
+        status.setAttribute('role','status');
+        const split=button('Split points evenly',box,()=>{
+            const n=item.parts.length, cents=item.points*100;
+            const values=item.parts.map((_,i)=>(Math.floor(cents/n)+(i<cents%n?1:0))/100);
+            if (values.every((value,i)=>value===item.parts[i].points)) return;
+            if (!window.confirm('Replace the current part weights with '+values.join(' + ')+' points?')) return;
+            item.parts.forEach((part,i)=>{
+                part.points=values[i];
+                parts.children[i].querySelector('input[type=number]').value=part.points;
+            });
+            card.dispatchEvent(new Event('studio-edit'));
+            refresh();
+            invalidateDraft();
+        });
+        function refresh() {
+            let total=0, invalid=false;
+            item.parts.forEach((part,i)=>{
+                const prompt=(part.prompt||'').trim();
+                const label=prompt.match(/^(?:\(([a-z])\)|([a-z])[.)])(?:\s|$)/i);
+                const id=label?(label[1]||label[2]).toUpperCase():i+1;
+                targets[i].textContent=id+' · '+(types[part.type]||part.type);
+                targets[i].title=prompt;
+                const value=Number(part.points);
+                if (!Number.isFinite(value) || value<=0 || Math.round(value*100)/100!==value) invalid=true;
+                total+=Math.round(value*100);
+            });
+            split.disabled=!Number.isInteger(item.points) || item.points<1 || item.points>9998;
+            const mismatch=total!==item.points*100;
+            status.classList.toggle('studio-error',invalid || mismatch || split.disabled);
+            status.textContent=split.disabled?'Enter a whole-number total from 1 to 9998.':
+                invalid?'Each part needs positive points with up to two decimal places.':
+                total/100+' of '+item.points+' points assigned.'+(mismatch?' Adjust the parts or split the total evenly.':'');
+        }
+        card.addEventListener('input',refresh);
+        refresh();
     }
 
     function renderDraft() {
@@ -372,7 +471,7 @@ import {builder} from './stemstudio-builder.js?v=34';
         const hasErrors = checks.some(item => item.error);
         const manualReview = checks.some(check => {
             const item = state.draft.questions[check.index];
-            return check.error && item && (item.worksheetImport || item.diagram || item.variants || item.type === 'plot');
+            return check.error && item && (isActivity(item) || item.worksheetImport || item.diagram || item.variants || item.type === 'plot');
         });
         byId('repair').disabled = !draftReady || !hasErrors || manualReview || state.draft.questions.length > 10;
         byId('publish').disabled = hasErrors || Boolean(state.draft.published);
@@ -1311,7 +1410,7 @@ import {builder} from './stemstudio-builder.js?v=34';
         if (!request) return;
         if (!composer.turns.length && target.value !== '') {
             const item = state.draft.questions[Number(target.value)];
-            if (item.diagram || item.worksheetImport || item.variants || item.type==='plot') {
+            if (isActivity(item) || item.diagram || item.worksheetImport || item.variants || item.type==='plot') {
                 message('Edit this question directly to preserve its figure, review state and versions.',true,'compose-message');
                 return;
             }

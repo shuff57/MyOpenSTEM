@@ -1,8 +1,41 @@
 import {nativeIllustration,nativeSettings} from './stemstudio-native.js';
 import {reviewFilter,suggestFigures} from './stemstudio-review.js';
-import {figureControlVisible,prepareFigureControls} from './stemstudio-figure-controls.js?v=3';
+import {figureControlVisible,prepareFigureControls,prepareFigureCatalog} from './stemstudio-figure-controls.js?v=4';
 import {templates} from './stemstudio-templates.js';
 import {openCrop} from './stemstudio-crop.js?v=1';
+import {targetEditor} from './stemstudio-target.js?v=1';
+import {markImage} from './stemstudio-markup.js?v=1';
+import {matchesFigure, studentEdits, figurePreview, readFigureSpec, saveFigureSpec, zoomControl} from './stemstudio-figure-preview.js?v=1';
+
+// A teacher reference can contain prose, worked solutions or diagrams. Only split a complete
+// list of spatial labels, with a unique position on each line and one short answer per label.
+function diagramLabels(item) {
+    if (item.type!=='essay' || !item.diagram || typeof item.referenceKey!=='string' ||
+        item.parts?.length || !Number.isInteger(item.points) || item.points<1 || item.points>9998) return;
+    const lines=item.referenceKey.trim().split(/\r\n?|\n/);
+    if (lines.length<2 || lines.length>6) return;
+    const used=new Set();
+    const parts=[];
+    const total=item.points*100;
+    for (const [i,line] of lines.entries()) {
+        const pair=line.split(':');
+        if (pair.length!==2) return;
+        const [position,answer]=pair.map(s=>s.trim());
+        const words=position.toLowerCase().replace(/\bupper\b/g,'top').replace(/\blower\b/g,'bottom')
+            .replace(/\b(?:middle|centre)\b/g,'center').split(/[ -]+/);
+        if (words.length>2 || words.some(word=>!['top','bottom','left','right','center'].includes(word)) ||
+            words.length===2 && (words[0]===words[1] || words.every(w=>['top','bottom'].includes(w)) ||
+                words.every(w=>['left','right'].includes(w)))) return;
+        // Treat aliases like "upper left" and "left-top" as the same position.
+        const key=words.filter(w=>w!=='center').sort().join(' ');
+        if (used.has(key) || answer.length>120 || !/^[\p{L}\p{N}][\p{L}\p{M}\p{N} ’'()‐‑–-]*$/u.test(answer) ||
+            /\bor\b/i.test(answer)) return;
+        used.add(key);
+        const points=(Math.floor(total/lines.length)+(i<total%lines.length?1:0))/100;
+        parts.push({type:'string',prompt:position+' ___',blankanswer:answer,points});
+    }
+    return parts;
+}
 
 export function builder({root, byId, node, field, button, state, run, api, message, invalidateDraft, renderDraft, cropSources, importMeter}) {
     const picker = byId('picker');
@@ -13,6 +46,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         loading ??= fetch(root.dataset.root + '/img/studio/catalog.json?v=4').then(async response => {
             if (!response.ok) throw new Error('Could not open the catalog.');
             catalog = await response.json();
+            prepareFigureCatalog(catalog.figures);
             for (const [id, name, subject] of [['wave','Wave graph','Physics'],['punnett','Blank Punnett square','Biology'],['heating','Heating curve','Chemistry']]) {
                 catalog.figures['native-'+id]=[name,subject,'MyOpenSTEM',{}];
             }
@@ -59,10 +93,10 @@ export function builder({root, byId, node, field, button, state, run, api, messa
     byId('browse').onclick = () => browse();
     byId('close-picker').onclick = () => picker.close();
 
-    function select(entry) {
+    function select(entry, edited) {
         picker.close();
         if (entry.question) return append(structuredClone(entry.question));
-        const diagram = entry.id ? {id:entry.id,alt:entry.title} : null;
+        const diagram = edited || (entry.id ? {id:entry.id,alt:entry.title} : null);
         if (target) {
             delete target.pin;
             for (const part of target.parts || []) delete part.pin;
@@ -89,6 +123,11 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         }
         append(question);
     }
+    async function previewImage(id,params) {
+        const {png}=await api('renderFigure',{id,params,preview:true});
+        if (!png) throw new Error('Try again after refreshing the page.');
+        return 'data:image/png;base64,'+png;
+    }
     async function browse(item = null) {
         target = item;
         try { await load(); } catch (error) { return message(error.message,true); }
@@ -107,11 +146,79 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         }
         let matches, limit, query='', mode=item?'figures':'questions';
         const selected = {};
+        // Keep the filtered tiles (and the teacher's place) behind a close-up.
+        // A tap on a tile must never replace an existing diagram or its pins.
+        function inspect(entry, tile) {
+            const scroll=picker.scrollTop;
+            const elements=[form,byId('matches'),results,byId('more')].filter(el=>!el.hidden);
+            elements.forEach(el=>{el.hidden=true;});
+            const view=node('div',null,picker);
+            view.className='studio-figure-inspect';
+            const back=button('Back to results',view,restore);
+            function restore() {
+                picker.removeEventListener('close',restore);
+                view.remove();
+                elements.forEach(el=>{el.hidden=false;});
+                if (picker.open) {
+                    tile.focus({preventScroll:true});
+                    picker.scrollTop=scroll;
+                }
+            }
+            picker.addEventListener('close',restore);
+            node('h3',entry.title,view);
+            const image=node('img');
+            zoomControl(view,image,node,button);
+            image.alt=entry.title;
+            image.src=imageUrl(entry.id);
+            const caption=node('p',entry.description || entry.section,view);
+            const params=catalog.figures[entry.id][3];
+            const hiddenParams=studentEdits(entry.id,params);
+            const keys=Object.keys(hiddenParams);
+            const canHide=keys.length && root.dataset.engine==='1';
+            const note=node('p','',view);
+            note.setAttribute('role','status');
+            const actions=node('div',null,view);
+            actions.className='studio-actions';
+            let choice, use;
+            if (canHide) {
+                choice=field(view,'Hide answer labels for students',false,async checked=>{
+                    note.textContent='';
+                    image.src=imageUrl(entry.id);
+                    if (!checked) return;
+                    use.disabled=choice.disabled=true;
+                    note.textContent='Preparing a student copy…';
+                    try {
+                        image.src=await previewImage(entry.id,hiddenParams);
+                        note.textContent='Check the picture and its description before assigning.';
+                    } catch (error) {
+                        choice.checked=false;
+                        note.textContent='Student copy unavailable. '+error.message+' Showing the original.';
+                    } finally { use.disabled=choice.disabled=false; }
+                },{type:'checkbox'});
+                caption.after(choice.parentElement);
+            }
+            if (keys.length) note.textContent='The default figure may include answers. Check what students will see.';
+            if (item?.pin || item?.parts?.some(p=>p.pin)) node('p','Replacing the figure clears answer positions. You can place them again.',view);
+            use=button(item?.diagram?'Replace figure':item?'Insert figure':'Start a question',actions,async()=>{
+                if (!choice?.checked) return select(entry);
+                back.disabled=use.disabled=choice.disabled=true;
+                note.textContent='Saving student copy…';
+                try {
+                    const {id}=await api('renderFigure',{id:entry.id,params:hiddenParams});
+                    if (picker.open && view.isConnected) select(entry,{id,source:entry.id,params:hiddenParams,alt:entry.title});
+                } catch (error) {
+                    note.textContent='Figure not added. '+error.message+' Try again or choose another figure.';
+                } finally { back.disabled=use.disabled=choice.disabled=false; }
+            });
+            use.className='studio-primary';
+            picker.scrollTop=0;
+            back.focus();
+        }
         function paint() {
             results.replaceChildren();
             byId('matches').textContent = matches.length ? matches.length+' results'+(item && mode==='figures'?' · Best matches for this question first':'') : 'No matches. Try another topic or clear a filter.';
             for (const entry of matches.slice(0,limit)) {
-                const tile = button('',results,()=>select(entry));
+                const tile = button('',results,()=>entry.id && !entry.question ? inspect(entry,tile) : select(entry));
                 const id = entry.id || entry.question?.diagram?.id;
                 if (id) {
                     const img = node('img',null,tile);
@@ -121,6 +228,12 @@ export function builder({root, byId, node, field, button, state, run, api, messa
                 }
                 node('small',[entry.subject,entry.unit,entry.level,entry.source,entry.section].filter(Boolean).join(' · '),tile);
                 node('strong',entry.title,tile);
+                if (entry.id && !entry.question) {
+                    const settings=catalog.figures[entry.id][3];
+                    const editable=Object.keys(settings).length;
+                    node('small',editable ? (root.dataset.engine==='1'?'Edit parameters':'Image only') :
+                        'Edit labels and colors',tile).className='studio-figure-type';
+                }
                 if (entry.question) {
                     const q=entry.question;
                     node('span',q.prompt.replace('{{value}}',q.variants?.split(',')[0]??''),tile);
@@ -129,9 +242,8 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             byId('more').hidden = matches.length<=limit;
         }
         function filter() {
-            const terms = query.toLowerCase().trim().split(/\s+/);
-            matches = candidates.filter(e=>terms.every(term=>[e.title,e.subject,e.unit,e.topic,e.level,e.objective,e.section,e.chapter,e.description,e.question?.prompt]
-                .join(' ').toLowerCase().includes(term)));
+            matches = candidates.map(entry=>({entry,score:matchesFigure(entry,catalog.figures[entry.id]?.[3],query)}))
+                .filter(hit=>hit.score).sort((a,b)=>b.score-a.score).map(hit=>hit.entry);
             limit=18;
             paint();
         }
@@ -158,7 +270,8 @@ export function builder({root, byId, node, field, button, state, run, api, messa
                 },{choices:{'':'All',...Object.fromEntries(choices.map(label=>[label,label]))}});
                 if (selected[key]) candidates=candidates.filter(e=>e[key]===selected[key]);
             });
-            field(form,'Search topics and objectives',query,value=>{query=value;filter();},{type:'search'});
+            field(form,mode==='figures'?'Search figures and settings':'Search topics and objectives',
+                query,value=>{query=value;filter();},{type:'search'});
             filter();
         }
         byId('more').onclick = () => { limit+=18; paint(); };
@@ -183,32 +296,56 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             .filter(n=>n.nodeType===Node.TEXT_NODE && n.textContent.trim());
         details.hidden=false;
         node('summary','Edit illustration',details);
-        const controls=node('div',null,details);
+        const reset=()=>{
+            for (const k of Object.keys(values)) delete values[k];
+            Object.assign(values,figure.params);
+            for (const [input,key,initial] of fields) input.value=values[key]??initial;
+        };
+        const fields=[];
+        const preview=figurePreview({details,node,button,img,reset,render:draw,local:true});
+        const controls=node('div',null,preview.body);
         controls.className='studio-fields studio-params';
         if (native) for (const [key,title,initial,min,max] of nativeSettings[source]) {
-            field(controls,title,values[key]??initial,v=>{values[key]=Number(v);},{type:'number',min,max,step:'any'});
+            const input=field(controls,title,values[key]??initial,v=>{
+                values[key]=Number(v);
+                preview.changed(values);
+            },{type:'number',min,max,step:'any'});
+            input.required=true;
+            fields.push([input,key,initial]);
         }
         labels.forEach((label,index)=>{
             if (native && /^-?\d+$/.test(label.textContent)) return;
             const original=label.textContent;
-            field(controls,'Label '+(index+1),values[index]??original,value=>{
+            const input=field(controls,'Label '+(index+1),values[index]??original,value=>{
                 if (value===original) delete values[index];
                 else values[index]=value;
-            }).maxLength=300;
+                preview.changed(values);
+            });
+            input.maxLength=300;
+            fields.push([input,index,original]);
         });
         const colors=[...new Set((svg.outerHTML.match(/#[a-f0-9]{6}\b/ig)||[]))];
-        colors.forEach(color=>field(controls,'Replace '+color,values[color]||color,value=>{values[color]=value;},{type:'color'}));
+        colors.forEach(color=>{
+            const input=field(controls,'Replace '+color,values[color]||color,value=>{
+                values[color]=value;
+                preview.changed(values);
+            },{type:'color'});
+            fields.push([input,color,color]);
+        });
         node('p','Clear a label to leave a blank. Place an answer field over it after applying changes.',details);
-        button('Apply illustration changes',details,()=>run('Updating illustration…',async()=>{
-            const edited=native?parse(nativeIllustration(source,values)):svg.cloneNode(true);
+        function draw(params) {
+            const edited=native?parse(nativeIllustration(source,params)):svg.cloneNode(true);
             const texts=[...edited.querySelectorAll('text,tspan')].flatMap(el=>[...el.childNodes])
                 .filter(n=>n.nodeType===Node.TEXT_NODE && n.textContent.trim());
-            texts.forEach((t,i)=>{ if (Object.hasOwn(values,i)) t.textContent=values[i]; });
+            texts.forEach((t,i)=>{ if (Object.hasOwn(params,i)) t.textContent=params[i]; });
             // Only decode the drawing as an image. Never mount source markup in the editor.
             const data=new XMLSerializer().serializeToString(edited).replace(/#[a-f0-9]{6}\b/ig,
-                color=>/^#[a-f0-9]{6}$/i.test(values[color])?values[color]:color);
+                color=>/^#[a-f0-9]{6}$/i.test(params[color])?params[color]:color);
+            return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(data);
+        }
+        async function save() {
             const image=new Image();
-            image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(data);
+            image.src=draw(values);
             await image.decode();
             const canvas=document.createElement('canvas');
             canvas.width=image.naturalWidth;
@@ -220,10 +357,309 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             if (item.diagram!==figure || !state.draft.questions.includes(item)) return 'Question changed. Illustration was not replaced.';
             Object.assign(figure,{id,source,params:{...values}});
             img.src=imageUrl(id);
+            preview.clear();
             details.open=false;
             review();
             invalidateDraft();
             return 'Illustration updated. Check the image description and answers.';
+        }
+        button('Apply illustration changes',preview.actions,()=>preview.validate() && run('Updating illustration…',async()=>{
+            try { return await save(); }
+            catch (error) { preview.failure(error);throw error; }
+        })).className='studio-primary';
+    }
+
+    function parameterEditor(source,figure,details,img,commit,dialog=null) {
+        const params=catalog.figures[source][3];
+        const values=Object.fromEntries(Object.entries(figure.params || {}).filter(([key])=>Object.hasOwn(params,key)));
+        prepareFigureControls(source,values);
+        const inputs=new Map();
+        let apply;
+        const preview=figurePreview({details,node,button,img,reset,render:v=>previewImage(source,v),
+            onReady:ready=>{if (dialog && apply) apply.disabled=!ready;},
+            initial:dialog?'File preview · not applied':'Current figure'});
+        const answerNote=node('div',null,preview.body);
+        answerNote.className='studio-answer-notice';
+        node('span','Answer labels are enabled. Check what students will see.',answerNote);
+        button('Hide answers',answerNote,()=>{
+            for (const [key,value] of Object.entries(studentEdits(source,params,values))) {
+                values[key]=value;
+                const input=inputs.get(key);
+                if (input.type==='checkbox') input.checked=value;
+                else input.value=value;
+            }
+            updateVisibility();
+            preview.changed(values);
+        });
+        if (source==='molecular-structure') {
+            node('p','After changing a molecule, supply the matching RDKit drawing. Check the bonds and charges before assigning.',preview.body);
+        }
+        const search=Object.keys(params).length>10 ?
+            field(preview.body,'Find a setting','',()=>updateVisibility(),{type:'search'}):null;
+        const empty=node('p','No matching settings. Try a shorter search or clear the filter.',preview.body);
+        const updateVisibility=()=>{
+            const terms=(search?.value || '').toLowerCase().trim().split(/\s+/);
+            let count=0;
+            for (const [key,input] of inputs) {
+                const [title,kind,range]=params[key];
+                const keywords=(key.replaceAll('_',' ')+' '+title+' '+(kind==='choice'?range:'')).toLowerCase();
+                // An invalid value must remain reachable after a filter or mode change.
+                input.parentElement.hidden=input.validity?.valid!==false &&
+                    (!figureControlVisible(source,key,values) || !terms.every(t=>keywords.includes(t)));
+                if (!input.parentElement.hidden) count++;
+            }
+            empty.hidden=count>0;
+            answerNote.hidden=!Object.keys(studentEdits(source,params,values)).length;
+        };
+        function reset() {
+            for (const key of Object.keys(values)) delete values[key];
+            for (const key of inputs.keys()) {
+                if (Object.hasOwn(figure.params || {},key)) values[key]=figure.params[key];
+            }
+            prepareFigureControls(source,values);
+            for (const [key,input] of inputs) {
+                const value=values[key]??params[key][3];
+                if (input.type==='checkbox') input.checked=value;
+                else input.value=value;
+            }
+            if (search) search.value='';
+            syncDrawing();
+            updateVisibility();
+        }
+        // Surface common edits without making teachers rewrite the
+        // drawing. Always rebuild from the current JSON after a raw edit.
+        const quick=source==='geometry-diagram'?node('div',null,preview.body):null;
+        function syncDrawing() {
+            if (!quick) return;
+            quick.textContent='';
+            quick.className='studio-fields studio-params';
+            const raw=inputs.get('diagram');
+            if (!raw) return;
+            let drawing;
+            try {
+                drawing=JSON.parse(raw.value);
+                if (!drawing || typeof drawing!=='object' || Array.isArray(drawing)) throw Error();
+                raw.setCustomValidity?.('');
+            } catch {
+                raw.setCustomValidity?.('Enter a valid diagram JSON object.');
+                return;
+            }
+            const write=()=>{
+                values.diagram=JSON.stringify(drawing);
+                raw.value=values.diagram;
+                preview.changed(values);
+            };
+            if (Array.isArray(drawing?.scales)) drawing.scales.forEach((scale,index)=>{
+                if (!Number.isFinite(scale?.level)) return;
+                field(quick,'Liquid level '+(index+1),scale.level,v=>{
+                    if (v==='' || !Number.isFinite(Number(v))) return preview.changed(values);
+                    scale.level=Number(v);
+                    write();
+                },{type:'number',step:'any',min:Math.min(scale.start,scale.end),max:Math.max(scale.start,scale.end)}).required=true;
+            });
+            if (Array.isArray(drawing?.labels)) drawing.labels.slice(0,48).forEach((label,index)=>{
+                if (typeof label?.text!=='string') return;
+                field(quick,'Diagram label '+(index+1),label.text,v=>{
+                    label.text=v;
+                    write();
+                });
+            });
+        }
+        const controls=node('div',null,preview.body);
+        controls.className='studio-fields studio-params';
+        for (const [key,[label,kind,range,initial]] of Object.entries(params)) {
+            const numeric=['integer','number'].includes(kind);
+            const [min,max]=range.split('..');
+            const options=numeric?{type:'number',min,max,step:kind==='integer'?1:'any'}:
+                kind==='choice'?{choices:Object.fromEntries(range.split(' | ').map(s=>[s,s]))}:
+                kind==='bool'?{type:'checkbox'}:kind==='color'?{type:'color'}:kind==='multiline'?{rows:5}:{};
+            const input=field(controls,label,values[key]??initial,v=>{
+                values[key]=numeric?Number(v):v;
+                if (key==='diagram') syncDrawing();
+                if (kind==='choice' || kind==='bool' || ['xmin','ymin','x_from','y_from'].includes(key)) {
+                    if (key==='axes_mode') {
+                        prepareFigureControls(source,values);
+                        for (const [name,control] of inputs) {
+                            if (/^[xy](min|max|step)$/.test(name) && Object.hasOwn(values,name)) control.value=values[name];
+                        }
+                    }
+                    updateVisibility();
+                }
+                preview.changed(values);
+            },options);
+            if (numeric) input.required=true;
+            inputs.set(key,input);
+        }
+        syncDrawing();
+        updateVisibility();
+        const regenerate=()=>{
+            if (search) { search.value='';updateVisibility(); }
+            if (!preview.validate()) return;
+            if (dialog) {
+                const alt=dialog.querySelector('input[required]');
+                if (!alt.reportValidity()) return;
+            }
+            return run('Rendering figure…',save);
+        };
+        async function save() {
+            if (dialog && !dialog.open) return '';
+            if (dialog) details.inert=true;
+            const params={...values};
+            let result;
+            try { result=await api('renderFigure',{id:source,params}); }
+            catch (error) { preview.failure(error);throw error; }
+            finally { if (dialog) details.inert=false; }
+            return commit(result.id,params,preview);
+        }
+        apply=button('Apply figure changes',preview.actions,regenerate);
+        apply.className='studio-primary';
+        const download=button('Download figure JSON',preview.actions,()=>{
+            if (search) { search.value='';updateVisibility(); }
+            if (preview.validate(false)) saveFigureSpec(source,values);
+        });
+        download.title='Teacher file. The settings can contain answers even when the image hides them.';
+        return regenerate;
+    }
+
+    function fileButton(actions,item,card) {
+        const input=node('input',null,actions);
+        input.type='file';
+        input.accept='.json,application/json';
+        input.hidden=true;
+        // Selecting or declining a file cannot invalidate the existing answer.
+        input.addEventListener('input',event=>event.stopPropagation());
+        button('Open figure JSON',actions,()=>input.click());
+        input.onchange=async()=>{
+            const file=input.files[0];
+            input.value='';
+            if (!file) return;
+            const original=item.diagram;
+            const active=()=>state.draft.questions.includes(item) && item.diagram===original && card.isConnected;
+            let dialog;
+            try {
+                if (file.size>1000000) throw new Error('Choose a file up to 1 MB or export just the editable figure.');
+                dialog=node('dialog',null,root);
+                dialog.className='studio-figure-file studio-art';
+                dialog.setAttribute('aria-label','Import a figure');
+                dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+                const heading=node('div',null,dialog);
+                heading.className='studio-section-heading';
+                const title=node('h2','Opening figure…',heading);
+                button('Cancel',heading,()=>dialog.close());
+                const note=node('p','Checking settings and preparing a preview.',dialog);
+                note.setAttribute('role','status');
+                dialog.showModal();
+                const {id,params,hasViews}=readFigureSpec(await file.text(),(await load()).figures);
+                if (!dialog.open) return;
+                prepareFigureControls(id,params);
+                const img=node('img');
+                img.src=await previewImage(id,params);
+                if (!dialog.open) return;
+                if (!active()) throw new Error('The question changed. Reopen the file on the current question.');
+                img.alt=title.textContent=catalog.figures[id][0];
+                note.textContent='Check the student view and answer key before assigning.'+
+                    (item.pin || item.parts?.some(p=>p.pin)?' Applying clears answer positions.':'')+
+                    (hasViews?' Only the current figure is imported. Book views stay in the draft file.':'');
+                const alt=field(dialog,'Image description for students',img.alt,null);
+                alt.maxLength=500;
+                alt.required=true;
+                alt.pattern='.*\\S.*';
+                const details=node('details',null,dialog);
+                node('summary','Edit figure parameters',details);
+                details.open=true;
+                parameterEditor(id,{params},details,img,(rendered,values)=>{
+                    if (!dialog.open) return 'Import cancelled.';
+                    if (!active()) {
+                        dialog.close();
+                        return 'Question changed. Figure was not replaced.';
+                    }
+                    card.dispatchEvent(new Event('studio-edit'));
+                    delete item.pin;
+                    for (const part of item.parts || []) delete part.pin;
+                    delete item.figure;
+                    item.diagram={id:rendered,source:id,params:values,alt:alt.value.trim()};
+                    dialog.close();
+                    changed();
+                    return 'Figure imported. Check the answer key and any answer positions.';
+                },dialog);
+            } catch (error) {
+                if (!dialog) return message(error.message,true);
+                if (dialog.open) {
+                    const note=dialog.querySelector('p');
+                    note.className='studio-error';
+                    note.textContent='Nothing was imported. '+error.message;
+                }
+            }
+        };
+    }
+
+    function offerLabelFields(item,card,panel) {
+        const open=button('Create label fields',panel,()=>{
+            const parts=diagramLabels(item);
+            if (!parts) return;
+            const {diagram,referenceKey,prompt,points}=item;
+            const dialog=node('dialog',null,root);
+            dialog.className='studio-figure-file';
+            dialog.setAttribute('aria-label','Review label fields');
+            dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+            const heading=node('div',null,dialog);
+            heading.className='studio-section-heading';
+            node('h2','Review label fields',heading);
+            button('Cancel',heading,()=>dialog.close());
+            node('strong','Student prompt',dialog);
+            node('p',prompt,dialog).style.whiteSpace='pre-wrap';
+            const image=node('img',null,dialog);
+            image.src=imageUrl(diagram.id);
+            image.alt=diagram.alt || '';
+            image.style.cssText='display:block;max-width:100%;max-height:26vh;margin:0 auto 1rem';
+            node('strong','Teacher answer key · '+points+(points===1?' point':' points')+' total',dialog);
+            const list=node('ol',null,dialog);
+            for (const part of parts) {
+                const row=node('li',part.prompt+' · ',list);
+                node('strong',part.blankanswer,row);
+                row.append(' · '+part.points+(part.points===1?' point':' points'));
+            }
+            node('p','Replace the essay and its reference key with '+parts.length+
+                ' graded text fields. They start below the image. You can move them onto the image and adjust points and accepted answers. Review the new fields before assigning.',dialog);
+            const apply=button('Apply label fields',dialog,()=>{
+                const index=state.draft.questions.indexOf(item);
+                dialog.close();
+                if (!card.isConnected || index<0 || diagram!==item.diagram || item.type!=='essay' ||
+                    item.referenceKey!==referenceKey || item.prompt!==prompt || item.points!==points || item.parts?.length) {
+                    return message('Question changed. Review the current reference before creating labels.',true);
+                }
+                card.dispatchEvent(new Event('studio-edit'));
+                item.type='multipart';
+                item.parts=parts;
+                delete item.verification;
+                delete item.referenceKey;
+                delete item.pin;
+                changed();
+                byId('draft-questions').children[index]?.querySelector('.studio-art > .studio-fields select')?.focus();
+            });
+            apply.className='studio-primary';
+            dialog.showModal();
+        });
+        const refresh=()=>{open.hidden=!diagramLabels(item);};
+        card.addEventListener('input',refresh);
+        refresh();
+    }
+
+    function editTarget(item,card) {
+        const summary=node('p','One marker · '+item.zones.length+' scoring '+(item.zones.length===1?'area':'areas')+
+            ' · '+item.zones.map(z=>z.credit+'%').join(', '),card);
+        const src=imageUrl(item.targetImage.id);
+        const image=node('img',null,card);
+        image.src=src;
+        image.alt=item.targetImage.alt;
+        image.style.cssText='display:block;width:min(100%,32rem);height:auto;margin-bottom:1rem';
+        button('Edit target areas',card,()=>targetEditor({root,node,field,button,item,src,create:false,
+            apply:next=>{
+                if (!summary.isConnected || !state.draft.questions.includes(item))
+                    return message('Question changed. Reopen the question to edit it.',true);
+                Object.assign(item,next);
+                changed();
+            }
         }));
     }
 
@@ -232,6 +668,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         const actions = node('div',null,card);
         actions.className='studio-actions';
         button(figure?'Replace figure':'Insert figure',actions,()=>browse(item));
+        if (root.dataset.engine==='1') fileButton(actions,item,card);
         button('Crop from worksheet',actions,()=>openCrop({
             root, node, field, button, api, item, source:cropSources.get(item),
             active:()=>state.draft.questions.includes(item) && item.diagram===figure,
@@ -265,7 +702,18 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         const parts = item.type==='multipart' ? item.parts : [item];
         const review = () => card.dispatchEvent(new Event('studio-edit'));
         const clear = () => { review(); parts.forEach(part=>delete part.pin); };
-        if (root.dataset.redraw==='1' && item.worksheetImport && !figure.source && figure.id.startsWith('studio-')) {
+        if (!figure.source && /^studio-[a-f0-9]{64}$/.test(figure.id)) {
+            button('Edit image',actions,()=>markImage({root,node,field,button,api,imageUrl,item,
+                active:()=>card.isConnected && item.diagram===figure && state.draft.questions.includes(item),
+                apply:next=>{
+                    // The original canvas dimensions do not change, so answer pins stay in place.
+                    review();
+                    item.diagram=next;
+                    changed();
+                }
+            }));
+        }
+        if (root.dataset.redraw==='1' && item.worksheetImport && !figure.source && !figure.markup && figure.id.startsWith('studio-')) {
             const redraw=button('Redraw crop with AI',actions,()=>run('Rebuilding and checking the figure…',async()=>{
                 const meter=importMeter();
                 meter.begin();
@@ -282,9 +730,67 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             }));
             redraw.title='Uses your configured worksheet models and adds to import costs. Available for the latest upload.';
         }
+        button('Grade a location…',actions,async()=>{
+            if (state.draft.questions.length>=100) return message('Start another draft after 100 questions.',true);
+            const original=figure.id;
+            const active=()=>card.isConnected && state.draft.questions.includes(item) && item.diagram===figure &&
+                original===figure.id && !state.draft.published;
+            const stale=()=>message('Question changed. Reopen the draft to add a location question.',true);
+            function begin(id) {
+                if (!active()) return stale();
+                const draft={type:'figuretarget',title:'Mark a location',points:1,prompt:'',
+                    targetImage:{id,alt:figure.alt||''},zones:[{x:50,y:50,rx:10,ry:10,credit:100}]};
+                targetEditor({root,node,field,button,item:draft,src:imageUrl(id),create:true,
+                    apply:next=>active()?append(next):stale()});
+            }
+            // A catalog illustration can show a complete solution. Choose the
+            // student rendering before setting positions, since its layout can change.
+            if (source.startsWith('studio-') || source.startsWith('native-') || source.startsWith('shelf-'))
+                return begin(original);
+            const library=await load().catch(()=>null);
+            if (!active()) return stale();
+            const params=library?.figures[source]?.[3];
+            const hide=params && studentEdits(source,params,figure.params);
+            if (library && !Object.keys(hide||{}).length) return begin(original);
+            const dialog=node('dialog',null,root);
+            dialog.className='studio-figure-file';
+            dialog.setAttribute('aria-label','Check answer labels');
+            dialog.onclose=()=>dialog.remove();
+            node('h2','Check answer labels',dialog);
+            node('p',library?'This figure may show answers. Choose the student drawing before placing your targets. The original question stays unchanged.':
+                'The catalog could not load. Check the image for answers before continuing.',dialog);
+            const options=node('div',null,dialog);
+            options.className='studio-actions';
+            const note=node('p',null,dialog);
+            note.setAttribute('role','status');
+            if (hide && root.dataset.engine==='1') {
+                button('Hide answers on a copy',options,async()=>{
+                    options.inert=true;
+                    note.textContent='Preparing a student drawing…';
+                    try {
+                        const {id}=await api('renderFigure',{id:source,params:{...figure.params,...hide}});
+                        if (!dialog.open) return;
+                        if (!/^studio-[0-9a-f]{64}$/.test(id)) throw Error('Check the figure and try again.');
+                        dialog.close();
+                        begin(id);
+                    } catch (err) {
+                        options.inert=false;
+                        note.textContent='Could not prepare the student drawing. '+err.message;
+                    }
+                }).className='studio-primary';
+            } else {
+                node('p','Automatic answer hiding is unavailable. Review the current labels before using them.',dialog);
+            }
+            button('Use current labels',options,()=>{dialog.close();begin(original);});
+            button('Cancel',options,()=>dialog.close());
+            dialog.showModal();
+        }).disabled=!!state.draft.published;
         button('Remove figure',actions,()=>{clear();delete item.diagram;changed();});
         const panel = node('div',null,card);
         panel.className='studio-art';
+        const identity=node('strong',figure.source?'Editable figure':figure.markup?'Image with editable marks':
+            item.worksheetImport && figure.id.startsWith('studio-')?'Worksheet image · edit labels or add marks':'Image',panel);
+        identity.className='studio-figure-type';
         const board = node('div',null,panel);
         board.className='studio-board';
         const img=node('img',null,board);
@@ -295,95 +801,35 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         details.hidden=true;
         const source = figure.source || figure.id;
         load().then(()=>{
-            if (Object.hasOwn(nativeSettings,source) || /^shelf-[0-9a-f]{20}$/.test(source)) return illustrationEditor(source,figure,details,img,review,item);
+            if (Object.hasOwn(nativeSettings,source) || /^shelf-[0-9a-f]{20}$/.test(source)) {
+                identity.textContent='Editable illustration · labels and colors';
+                return illustrationEditor(source,figure,details,img,review,item);
+            }
             const params=catalog.figures[source]?.[3];
             if (!params || !Object.keys(params).length) return;
+            identity.textContent=catalog.figures[source][0]+' · '+(root.dataset.engine==='1'?'Editable figure':'Image only');
             details.hidden=false;
             node('summary','Edit figure parameters',details);
             if (root.dataset.engine!=='1') {
                 node('p','The verSHion renderer is unavailable. You can still position answer fields.',details);
                 return;
             }
-            const values=Object.fromEntries(Object.entries(figure.params || {}).filter(([key])=>Object.hasOwn(params,key)));
-            prepareFigureControls(source,values);
-            const inputs=new Map();
-            const updateVisibility=()=>{
-                for (const [key,input] of inputs) {
-                    input.parentElement.hidden=!figureControlVisible(source,key,values);
-                }
-            };
-            // Surface common edits without making teachers rewrite the
-            // drawing. Always rebuild from the current JSON after a raw edit.
-            const quick=source==='geometry-diagram'?node('div',null,details):null;
-            function syncDrawing() {
-                if (!quick) return;
-                quick.textContent='';
-                quick.className='studio-fields studio-params';
-                const raw=inputs.get('diagram');
-                if (!raw) return;
-                let drawing;
-                try { drawing=JSON.parse(raw.value); } catch { return; }
-                const write=()=>{
-                    values.diagram=JSON.stringify(drawing);
-                    raw.value=values.diagram;
-                };
-                if (Array.isArray(drawing?.scales)) drawing.scales.forEach((scale,index)=>{
-                    if (!Number.isFinite(scale?.level)) return;
-                    field(quick,'Liquid level '+(index+1),scale.level,v=>{
-                        if (v==='' || !Number.isFinite(Number(v))) return;
-                        scale.level=Number(v);
-                        write();
-                    },{type:'number',step:'any',min:Math.min(scale.start,scale.end),max:Math.max(scale.start,scale.end)});
-                });
-                if (Array.isArray(drawing?.labels)) drawing.labels.slice(0,48).forEach((label,index)=>{
-                    if (typeof label?.text!=='string') return;
-                    field(quick,'Diagram label '+(index+1),label.text,v=>{
-                        label.text=v;
-                        write();
-                    });
-                });
-            }
-            const controls=node('div',null,details);
-            controls.className='studio-fields studio-params';
-            for (const [key,[label,kind,range,initial]] of Object.entries(params)) {
-                const numeric=['integer','number'].includes(kind);
-                const [min,max]=range.split('..');
-                const options=numeric?{type:'number',min,max,step:kind==='integer'?1:'any'}:
-                    kind==='choice'?{choices:Object.fromEntries(range.split(' | ').map(s=>[s,s]))}:
-                    kind==='bool'?{type:'checkbox'}:kind==='color'?{type:'color'}:kind==='multiline'?{rows:5}:{};
-                const input=field(controls,label,values[key]??initial,v=>{
-                    values[key]=numeric?Number(v):v;
-                    if (key==='diagram') syncDrawing();
-                    if (['instrument','model','axes_mode','picture','shape_shade','axis_style','xmin','ymin','x_from','y_from'].includes(key)) {
-                        if (key==='axes_mode') {
-                            prepareFigureControls(source,values);
-                            for (const [name,control] of inputs) {
-                                if (/^[xy](min|max|step)$/.test(name) && Object.hasOwn(values,name)) control.value=values[name];
-                            }
-                        }
-                        updateVisibility();
-                    }
-                },options);
-                inputs.set(key,input);
-            }
-            syncDrawing();
-            updateVisibility();
-            const regenerate=()=>run('Rendering figure…',async()=>{
-                const {id}=await api('renderFigure',{id:source,params:values});
+            const regenerate=parameterEditor(source,figure,details,img,(id,params,preview)=>{
                 if (item.diagram!==figure || !state.draft.questions.includes(item)) return 'Question changed. Figure was not replaced.';
-                Object.assign(figure,{id,source,params:{...values}});
+                Object.assign(figure,{id,source,params});
                 img.src=imageUrl(id);
+                preview.clear();
                 details.open=false;
                 review();
                 invalidateDraft();
                 return 'Figure updated. Check the answer positions and key.';
             });
-            button('Apply figure changes',details,regenerate);
             button('Regenerate figure',actions,regenerate);
         }).catch(()=>message('The figure controls could not load.',true));
         if (!parts.length || parts.some(p=>!['number','string','numfunc'].includes(p.type))) {
             node('p','Choose number, text or expression for each field you want on this image.',panel);
             if (item.type==='essay') {
+                offerLabelFields(item,card,panel);
                 button('Make this a number answer',panel,()=>{
                     item.type='number';
                     item.number ||= '';
@@ -401,60 +847,137 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             }
             return;
         }
-        let current=0;
-        const selectors=node('div',null,panel);
+        answerPositions(board,img,parts,review,clear);
+        field(panel,'Optional draggable labels, separated by commas',figure.labels,v=>{figure.labels=v;invalidateDraft();}).maxLength=400;
+    }
+    function answerPositions(board,img,parts,review,clear) {
+        const missing=()=>parts.findIndex(part=>!part.pin);
+        let current=Math.max(0,missing());
+        const status=node('p');
+        status.className='studio-pin-status';
+        status.setAttribute('role','status');
+        const hint=node('p','Tap the image or enter percentages to place an answer. Drag a marker or use its arrow keys to move 1%. Hold Shift to move 5%.');
+        const selectors=node('div');
         selectors.className='studio-fields';
-        const partChoice=field(selectors,'Place answer','0',v=>{current=Number(v);positions();},
+        const partChoice=field(selectors,'Place answer',String(current),v=>select(Number(v)),
             {choices:Object.fromEntries(parts.map((p,i)=>[i,'Part '+(i+1)]))});
-        const move=(x,y)=>{
-            review();
-            parts[current].pin={x:Math.min(100,Math.max(0,x)),y:Math.min(100,Math.max(0,y))};
-            positions();
+        // Choosing which part to edit does not change the worksheet or its verified key.
+        partChoice.addEventListener('input',event=>event.stopPropagation());
+        const pos=['x','y'].map((axis,i)=>{
+            const input=field(selectors,i?'Top (%)':'Left (%)','',v=>{
+                if (v==='') return;
+                const pin=parts[current].pin || {x:50,y:50};
+                move({...pin,[axis]:Number(v)});
+            },{type:'number',max:100,step:0.01});
+            input.addEventListener('input',event=>event.stopPropagation());
+            input.addEventListener('blur',()=>{input.value=parts[current].pin?.[axis]??'';});
+            return input;
+        });
+        const actions=node('div');
+        actions.className='studio-actions';
+        board.after(status,hint,selectors,actions);
+        const center=button('Place at center',actions,()=>{
+            move({x:50,y:50});
+            markers[current].focus();
+        });
+        const next=button('',actions,()=>{
+            select(missing());
+            partChoice.focus();
+        });
+        const below=button('Move all answers below the image',actions,()=>{
+            clear();
+            select(0);
+            partChoice.focus();
             invalidateDraft();
-        };
-        const pos=['x','y'].map((axis,i)=>field(selectors,i?'Top (%)':'Left (%)','',v=>{
-            const pin=parts[current].pin || {x:50,y:50};
-            move(i?pin.x:Number(v),i?Number(v):pin.y);
-        },{type:'number',max:100}));
-        function positions() {
-            board.querySelectorAll('span').forEach(n=>n.remove());
-            parts.forEach((part,i)=>{
-                if (!part.pin) return;
-                const mark=node('span',String(i+1),board);
-                mark.onpointerdown=e=>{
-                    e.stopPropagation();
-                    mark.setPointerCapture(e.pointerId);
-                    const rect=board.getBoundingClientRect();
-                    current=i;
-                    partChoice.value=String(i);
-                    const coords=event=>[Math.round(100*(event.clientX-rect.left)/rect.width),Math.round(100*(event.clientY-rect.top)/rect.height)];
-                    mark.onpointermove=event=>{
-                        const [x,y]=coords(event);
-                        mark.style.left=x+'%';
-                        mark.style.top=y+'%';
-                    };
-                    mark.onpointercancel=positions;
-                    mark.onpointerup=event=>{ move(...coords(event)); };
-                };
-                mark.style.left=part.pin.x+'%';
-                mark.style.top=part.pin.y+'%';
-                if (i===current) mark.className='active';
-            });
-            pos[0].value=parts[current].pin?.x??'';
-            pos[1].value=parts[current].pin?.y??'';
+        });
+        const clamp=n=>Math.min(100,Math.max(0,Math.round(n*100)/100));
+        function move({x,y},advance=false) {
+            const pin=parts[current].pin;
+            x=clamp(x);
+            y=clamp(y);
+            if (pin?.x===x && pin?.y===y) return;
+            parts[current].pin={x,y};
+            review();
+            const unplaced=missing();
+            select(advance && unplaced!==-1 ? unplaced : current);
+            invalidateDraft();
         }
+        function select(index) {
+            current=index;
+            partChoice.value=String(index);
+            const pin=parts[index].pin;
+            const remaining=parts.filter(part=>!part.pin).length;
+            const placed=parts.length-remaining;
+            const label=parts.length===1?'Answer':'Part '+(index+1);
+            const progress=parts.length===1?'':placed+' of '+parts.length+' placed · ';
+            let guidance=pin?label+' selected at '+pin.x+'% left, '+pin.y+'% top.':
+                parts.length===1?'Place the answer on the image.':'Place part '+(index+1)+' on the image.';
+            if (!placed) guidance+=' Answers currently appear below the image.';
+            else if (remaining) guidance+=' '+remaining+' remaining. Place all parts or move all below.';
+            status.textContent=progress+guidance;
+            center.hidden=!!pin;
+            next.hidden=!pin || !remaining;
+            if (!next.hidden) next.textContent='Select unplaced part '+(missing()+1);
+            below.disabled=!placed;
+            for (const [i,mark] of markers.entries()) {
+                const at=parts[i].pin;
+                mark.hidden=!at;
+                if (!at) continue;
+                mark.style.left=at.x+'%';
+                mark.style.top=at.y+'%';
+                mark.setAttribute('aria-pressed',String(index===i));
+                mark.setAttribute('aria-description',at.x+'% left, '+at.y+'% top. Arrow keys move 1%. Shift and arrow keys move 5%.');
+            }
+            if (document.activeElement!==pos[0]) pos[0].value=pin?.x??'';
+            if (document.activeElement!==pos[1]) pos[1].value=pin?.y??'';
+        }
+        const arrows={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+        const markers=parts.map((part,i)=>{
+            const mark=button(String(i+1),board,()=>select(i));
+            mark.setAttribute('aria-label','Answer '+(i+1));
+            mark.addEventListener('keydown',e=>{
+                if (e.ctrlKey || e.altKey || e.metaKey || !Object.hasOwn(arrows,e.key)) return;
+                e.preventDefault();
+                const [dx,dy]=arrows[e.key];
+                const step=e.shiftKey?5:1;
+                select(i);
+                move({x:part.pin.x+dx*step,y:part.pin.y+dy*step});
+            });
+            mark.onpointerdown=e=>{
+                if (!e.isPrimary || e.button!==0) return;
+                e.preventDefault();
+                mark.setPointerCapture(e.pointerId);
+                mark.focus({preventScroll:true});
+                select(i);
+                const rect=board.getBoundingClientRect();
+                const origin=part.pin;
+                const preview=event=>{
+                    const dx=event.clientX-e.clientX, dy=event.clientY-e.clientY;
+                    if (Math.hypot(dx,dy)<(e.pointerType==='touch'?6:3)) return origin;
+                    return {x:clamp(origin.x+100*dx/rect.width),y:clamp(origin.y+100*dy/rect.height)};
+                };
+                mark.onpointermove=event=>{
+                    if (event.pointerId!==e.pointerId) return;
+                    const point=preview(event);
+                    mark.style.left=point.x+'%';
+                    mark.style.top=point.y+'%';
+                };
+                mark.onpointercancel=mark.onlostpointercapture=mark.onpointerup=event=>{
+                    if (event.pointerId!==e.pointerId) return;
+                    mark.onpointermove=mark.onpointercancel=mark.onlostpointercapture=mark.onpointerup=null;
+                    select(i);
+                    const point=event.type==='pointerup'?preview(event):origin;
+                    if (point!==origin) move(point);
+                };
+            };
+            return mark;
+        });
         board.onclick=event=>{
             if (event.target!==img && event.target!==board) return;
             const rect=board.getBoundingClientRect();
-            move(Math.round(100*(event.clientX-rect.left)/rect.width),Math.round(100*(event.clientY-rect.top)/rect.height));
-            current=(current+1)%parts.length;
-            partChoice.value=String(current);
-            positions();
+            move({x:100*(event.clientX-rect.left)/rect.width,y:100*(event.clientY-rect.top)/rect.height},true);
         };
-        positions();
-        node('p','Click the image or set both percentages. For multiple parts, place each answer in order.',panel);
-        button('Move all answers below the image',panel,()=>{clear();positions();invalidateDraft();});
-        field(panel,'Optional draggable labels, separated by commas',figure.labels,v=>{figure.labels=v;invalidateDraft();}).maxLength=400;
+        select(current);
     }
     let lastReview=-1,onlyFlagged=false;
     const toggle=byId('filter-review');
@@ -522,5 +1045,5 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         byId('finish').hidden=!state.draft.published;
         byId('new').disabled=items.length>=100 && !state.draft.published;
     }
-    return {figureEditor,summary,append};
+    return {figureEditor,editTarget,summary,append};
 }

@@ -198,6 +198,9 @@ tableImport(stemStudioPromptTable("Select all of the following that are metals:\
 tableImport(stemStudioPromptTable("Solve each of the following equations.\na. 2x + 3 = 7\nb. 5x = 20\nc. x - 4 = 1")===null,'algebra stays one written answer');
 tableImport(stemStudioPromptTable("Simplify each of the following:\na. 5(2g - 8)\nb. 7(y + 3)\nc. -3(4w - 3)")===null,'simplify stays one written answer');
 tableImport(stemStudioPromptTable("Name each of the following compounds:\na. NaCl\nc. KBr\nd. MgO")===null,'letters must run in order from a');
+tableImport(stemStudioPromptTable("Name each of the following compounds:\na. NaCl\nb. KBr\nc. MgO\ne. CaO")===null,'a late gap must not drop an entry');
+tableImport(count(stemStudioPromptTable("12. Name each of the following compounds:\na. NaCl\nb. KBr\nc. MgO")['blanks'])===3,'a question number before the list is preserved');
+tableImport(stemStudioPromptTable("Name each of the following compounds. Choose any two.\na. NaCl\nb. KBr\nc. MgO")===null,'optional entries must not all become required answers');
 tableImport(stemStudioPromptTable("Find the value for each of the following:\na. \\(x^2\\) at 3\nb. \\(2^5\\)\nc. \\(10^2\\)")===null,'typeset math entries stay one written answer');
 tableImport(stemStudioPromptTable("Name each of the following:\na. x + y\nb. NaCl\nc. KBr")===null,'expression entries stay one written answer');
 tableImport(stemStudioPromptTable("Name each of the following compounds:\n1) NaCl\n2) KBr\n3) MgO")['rows'][3]===['3. MgO','___'],'numbered entries work too');
@@ -225,7 +228,18 @@ $d=['questions'=>[$organelles]]; stemStudioExpandTableAccepts($d,$fake); $w=$d['
 tableImport(count($calls)===2 && count($calls[0][1]['cells'])===2 && !isset($calls[1][1]['pairs'][0]['cell']),'one proposal and one confirmation call, word cells only');
 tableImport(!in_array('ER or Golgi',array_column($calls[1][1]['pairs'],'candidate'),true),'alternatives are never proposed for confirmation');
 tableImport($w['table']['rows'][1][1]['accept']===['dictyosome'],'confirmed new wording added; built-in, rejected and other-cell keys dropped');
-tableImport($w['table']['rows'][2][1]['accept']===[],'mitochondrion is already a built-in variant; powerhouse rejected');
+tableImport(!isset($w['table']['rows'][2][1]['accept']),'mitochondrion is already a built-in variant; powerhouse rejected');
+// Confirming only built-in spelling variants must not change the signed item.
+$duplicateOnly=$organelles;
+$duplicateOnly['table']['rows']=[$organelles['table']['rows'][0],$organelles['table']['rows'][2]];
+$duplicateOnly['points']=1;
+stemStudioRecordCheck($duplicateOnly,'blind');
+$d=['questions'=>[$duplicateOnly]]; stemStudioExpandTableAccepts($d,$fake);
+tableImport($d['questions'][0]===$duplicateOnly && stemStudioVerifiedArithmetic($d['questions'][0]),'duplicate-only spellings preserve the seal');
+$calls=[];
+$approved=['approved'=>true]+$organelles;
+$d=['questions'=>[$approved]]; stemStudioExpandTableAccepts($d,$fake);
+tableImport(!$calls && $d['questions'][0]===$approved,'do not widen a teacher-approved rubric');
 tableImport(!isset($w['table']['rows'][3][1]['accept']) && ($w['answerCheck']??'')==='blind' && stemStudioVerification($w)!==null,'formula untouched and seal renewed');
 $calls=[]; $held=$organelles; unset($held['answerCheck'],$held['answerSeal']);
 $d=['questions'=>[$held]]; stemStudioExpandTableAccepts($d,$fake);

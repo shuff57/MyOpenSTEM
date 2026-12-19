@@ -96,6 +96,36 @@ function stemStudioWrittenParts(array $render): array {
     return $parts;
 }
 
+// Conditional questions can switch response types between seeds. Only the
+// complete, fixed numeric control emitted by stemStudioBestOfQuestion is exempt.
+// A heading, an initial list of numeric fields or a sample render is insufficient.
+function stemStudioIsNumericBestOf(array $variant): bool {
+    if (($variant['qtype'] ?? '') !== 'conditional' || ($variant['qcontrol'] ?? null) !== '' ||
+        ($variant['answer'] ?? null) !== '' || !is_string($variant['control'] ?? null)) return false;
+    $lines = explode("\n", $variant['control'], 41); // Six pinned answers plus four fixed lines.
+    $types = array_shift($lines);
+    if (!preg_match('/^\$anstypes = "number(?:,number){1,5}"$/D', $types) || array_shift($lines) !== '$hits = 0') return false;
+    $count = 1 + substr_count($types, ',');
+    $keys = [];
+    for ($i = 0; $i < $count; $i++) {
+        if (($lines[0] ?? '') === '$answerboxsize['.$i.'] = 5') array_shift($lines);
+        if (array_shift($lines) !== 'if (stuansready($stuanswers,$thisq,'.$i.',$anstypes,"checknumeric")) {') return false;
+        $prefix = '    if (abs(getstuans($stuanswers,$thisq,'.$i.') - (';
+        $comparison = array_shift($lines) ?? '';
+        if (!str_starts_with($comparison, $prefix) || !str_ends_with($comparison, ') {')) return false;
+        $values = explode(')) < ', substr($comparison, strlen($prefix), -3));
+        if (count($values) !== 2) return false;
+        foreach ($values as $number) {
+            if (!is_numeric($number) || !is_finite((float)$number)) return false;
+        }
+        if ((float)$values[1] <= 0 || array_shift($lines) !== '        $hits = $hits + 1' ||
+            array_shift($lines) !== '    }' || array_shift($lines) !== '}') return false;
+        $keys[] = ($i+1).'. '.$values[0];
+    }
+    return count($lines) === 2 && preg_match('~^\$answer = min\(1,\$hits/([1-5])\)$~D', $lines[0], $match) &&
+        (int)$match[1] < $count && $lines[1] === '$showanswer = '.quoteQuickQuestionString(implode(' · ', $keys));
+}
+
 function stemStudioRubricQuestions(PDO $db, AssessInfo $info, ?int $draftQid = null): array {
     $questions = [];
     $slot = 1;
@@ -129,6 +159,7 @@ function stemStudioRubricQuestions(PDO $db, AssessInfo $info, ?int $draftQid = n
             foreach ($variants as $variant) {
                 // Use the stored variant directly, independently of the viewing teacher's display preferences.
                 $variant['a11yalttype'] = 0;
+                if (stemStudioIsNumericBestOf($variant)) continue;
                 $single = in_array($variant['qtype'], ['essay', 'conditional'], true);
                 if ($single) {
                     $written[] = 0;

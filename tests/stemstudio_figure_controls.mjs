@@ -36,13 +36,13 @@ globalThis.fetch=async()=>({ok:true,json:async()=>({figures:catalog})});
 const editor=builder({
     renderDraft:()=>{},importMeter:()=>({begin(){},update(){charges++;}}),
     root:{dataset:{engine:'1',redraw:'1',root:''},querySelector:()=>({})},
-    byId:()=>({}),node:()=>({}),state:{draft:{questions}},
+    byId:()=>({}),node:()=>({appendChild(){},addEventListener(){},setAttribute(){},querySelector(){return null;}}),state:{draft:{questions}},
     field:(_parent,label,value,change)=>{
         const input={value,change,parentElement:{}};
         controls.set(label,input);
         return input;
     },
-    button:(label,_parent,click)=>actions.set(label,click),
+    button:(label,_parent,click)=>{actions.set(label,click);return {setAttribute(){}};},
     run:(_title,fn)=>fn(),api:async (name,payload)=>{
         if (name==='redrawCrop') {
             assert.deepEqual(payload,{id:'studio-test'});
@@ -56,7 +56,7 @@ const editor=builder({
 });
 const figure={id:'studio-before',source:'spring',params:{picture:'Before and after',unloaded_length:'12 cm',loaded_length:'15 cm'}};
 questions.push({type:'essay',diagram:figure});
-editor.figureEditor(questions.at(-1),{dispatchEvent:()=>{}});
+editor.figureEditor(questions.at(-1),{dispatchEvent:()=>{},addEventListener(){}});
 await new Promise(resolve=>setImmediate(resolve));
 const loaded=controls.get(catalog.spring[3].loaded_length[0]);
 assert.equal(loaded.value,'15 cm');
@@ -78,7 +78,7 @@ assert.equal(shapes.polygons[1],'multiline');
 assert.equal(shapes.shape_fill[1],'bool');
 const grid={id:'studio-original',source:'coordinate-grid',params:{equations:'',polygons:'A: 0,0 1,1 2,0',show_answers:false}};
 questions.push({type:'essay',diagram:grid});
-editor.figureEditor(questions.at(-1),{dispatchEvent:()=>{}});
+editor.figureEditor(questions.at(-1),{dispatchEvent:()=>{},addEventListener(){}});
 await new Promise(resolve=>setImmediate(resolve));
 const polygon=controls.get(shapes.polygons[0]);
 assert.equal(polygon.value,grid.params.polygons);
@@ -109,7 +109,7 @@ const original={id:'studio-test',alt:'Question'};
 const imported={type:'essay',worksheetImport:true,diagram:original,pin:{x:5,y:50}};
 questions.push(imported);
 let resets=0;
-editor.figureEditor(imported,{dispatchEvent:()=>{resets++;}});
+editor.figureEditor(imported,{dispatchEvent:()=>{resets++;},addEventListener(){}});
 const redraw=actions.get('Redraw crop with AI');
 assert.match(await redraw(),/Original retained/);
 assert.equal(imported.diagram,original);
@@ -135,7 +135,7 @@ const editable={id:'studio-geometry',source:'geometry-diagram',params:{diagram:J
     nodes:{A:[1,2]},labels:[{text:'17 mm',at:[50,60]}],scales:[{start:1,end:50,level:15}]
 })}};
 questions.push({type:'essay',diagram:editable});
-editor.figureEditor(questions.at(-1),{dispatchEvent:()=>{}});
+editor.figureEditor(questions.at(-1),{dispatchEvent:()=>{},addEventListener(){}});
 await new Promise(resolve=>setImmediate(resolve));
 controls.get('Liquid level 1').change('25');
 controls.get('Diagram label 1').change('18 mm');
