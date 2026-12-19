@@ -16,6 +16,7 @@ BASE = os.environ["PROJV_BASE"]
 PW = os.environ["PROJV_STUPW"]
 DB = os.environ["PROJV_DB"]
 APP = os.environ["PROJV_APP"]
+CTR = os.environ.get("DOCKER", "podman")  # the same switch the shell scripts honor; sim_live_lib.py reads it too
 IDS = json.loads(os.environ["PROJV_IDS"])
 SHOTS = os.environ.get("PROJV_SHOTS")
 # Same switches as sim_live_lib.py: PROJV_BROWSER, PROJV_BROWSER_PATH, PROJV_VIEWPORT (WxH)
@@ -34,7 +35,7 @@ def check(cond, msg):
 
 
 def sql(q):
-    return subprocess.run(["podman", "exec", DB, "sh", "-c",
+    return subprocess.run([CTR, "exec", DB, "sh", "-c",
                            'MYSQL_PWD="$MYSQL_PASSWORD" mysql --protocol=tcp -h 127.0.0.1 -u imathas -D imathas -Nse "%s"' % q],
                           capture_output=True, text=True, check=True).stdout.strip()
 
@@ -46,7 +47,7 @@ def server_record():
            "$d=gzuncompress($r['scoreddata']);"
            "echo json_encode(['score'=>(float)$r['score'],'autosave'=>strpos($d,'autosave')!==false,"
            "'has40'=>(bool)preg_match('/[\\\\\\\\\"]40[\\\\\\\\\"]/',$d)]);") % (AID, STUID)
-    out = subprocess.run(["podman", "exec", APP, "php", "-r", php], capture_output=True, text=True).stdout
+    out = subprocess.run([CTR, "exec", APP, "php", "-r", php], capture_output=True, text=True).stdout
     return json.loads(out)
 
 
