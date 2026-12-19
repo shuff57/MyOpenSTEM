@@ -142,7 +142,9 @@ function inclinesetup($stua, $qn, $part = null, $ops = array()) {
 	$out .= '<button type="button" data-role="release">' . $e(_('Release')) . '</button>';
 	$out .= '<output data-role="clock" aria-live="off" style="min-width:5.5em;font-variant-numeric:tabular-nums">t = 0.00 s</output>';
 	$out .= '</div>';
-	$out .= '<div data-role="status" role="status" aria-live="polite" style="min-height:1.4em"></div>';
+	//Reserve three lines, with a fixed line height: the result sentence is written when the block stops, and on a phone-width
+	//window it takes two or three lines. A one-line box grew then, moving the Submit button under a student who was reaching for it.
+	$out .= '<div data-role="status" role="status" aria-live="polite" style="min-height:4.2em;line-height:1.4"></div>';
 	$out .= '</div>';
 	$out .= '<script type="text/javascript">initstack.push(function(){' . inclinesimjs($json) . '});</script>';
 	return $out;
