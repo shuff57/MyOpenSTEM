@@ -149,7 +149,10 @@ function titrationsetup($stua, $qn, $part = null, $ops = array()) {
 	$out .= '<span>' . $e(_('pH')) . ': <span data-role="ph">1.00</span></span>';
 	$out .= '<span>' . $e(_('Indicator')) . ': <span data-role="indicator">colorless</span></span>';
 	$out .= '</div>';
-	$out .= '<div data-role="status" role="status" aria-live="polite" style="min-height:1.4em"></div>';
+	//Reserve two lines, with a fixed line height: the sentence is written when the volume changes (and so when the answer
+	//box loses focus), and on a phone-width window it wraps to two lines. A one-line box grew by a line then, moving the
+	//Submit button just as the student pressed it, so the first press did not submit.
+	$out .= '<div data-role="status" role="status" aria-live="polite" style="min-height:2.8em;line-height:1.4"></div>';
 	$out .= '</div>';
 	$out .= '<script type="text/javascript">initstack.push(function(){' . titrationsimjs($json) . '});</script>';
 	return $out;

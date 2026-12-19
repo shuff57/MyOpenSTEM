@@ -286,4 +286,52 @@ def scenario_autosave(browser):
     s.close()
 
 
-run([scenario_wrong_then_right, scenario_neighbor_step, scenario_band, scenario_display, scenario_autosave])
+def scenario_phone_submit(browser):
+    """scenario 6: on a phone-width window, typing a volume and pressing Submit once submits; the status line does not move the button"""
+    for width in (390, 320):
+        # (a) the layout: when the box loses focus the sim writes its sentence into the status line, and nothing below may move
+        for vol in ("12.5", "45"):
+            fresh_attempt()
+            s = Student(browser)
+            s.open(READY)
+            s.page.set_viewport_size({"width": width, "height": 700})
+            s.page.wait_for_timeout(1200)
+            p = s.page
+            btn = p.get_by_role("button", name="Submit Question")
+
+            def top():
+                return btn.bounding_box()["y"] + p.evaluate("window.scrollY")
+
+            box(s).click()
+            box(s).fill(vol)
+            box(s).dispatch_event("input")
+            p.wait_for_timeout(500)
+            before = top()
+            box(s).evaluate("e => e.blur()")  # what the first press on Submit does to the box; it fires 'change'
+            p.wait_for_timeout(800)
+            say = p.locator(".titsim [data-role=status]").inner_text()
+            check(say.startswith("Added "), "%d px wide, %s mL: the status sentence is there after the box loses focus (%r)" % (width, vol, say))
+            check(abs(top() - before) <= 1, "%d px wide, %s mL: the Submit button did not move when the box lost focus (%.1f -> %.1f px)" % (width, vol, before, top()))
+            s.close()
+        # (b) what the student does: type, then press Submit once
+        fresh_attempt()
+        s = Student(browser)
+        s.open(READY)
+        s.page.set_viewport_size({"width": width, "height": 700})
+        s.page.wait_for_timeout(1200)
+        box(s).click()
+        box(s).fill("12.5")
+        box(s).dispatch_event("input")
+        s.page.wait_for_timeout(500)
+        try:
+            posted, fb = s.submit()
+        except Exception as e:  # the failure being tested for is a press that submits nothing
+            posted, fb = [], None
+            print("      (no score came back: %s)" % str(e).splitlines()[0][:90])
+        check(any("scorequestion" in u for u in posted) and fb is not None,
+              "%d px wide: one press on Submit after typing posted the answer to the scorer (%s, score %s)" % (width, posted, fb))
+        check(not s.errs, "%d px wide: no browser errors: %s" % (width, s.errs))
+        s.close()
+
+
+run([scenario_wrong_then_right, scenario_neighbor_step, scenario_band, scenario_display, scenario_autosave, scenario_phone_submit])
