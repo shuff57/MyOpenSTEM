@@ -13,7 +13,7 @@ import sys
 from decimal import Decimal
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from sim_live_lib import APP, check, fresh_attempt, run, server_record, shot, Student  # noqa: E402
+from sim_live_lib import APP, CTR, check, fresh_attempt, run, server_record, shot, Student  # noqa: E402
 
 READY = ".titsim canvas"
 KW = 1e-14
@@ -53,7 +53,7 @@ def ph_php(ca, va, cb, vbs):
     """titrationph from the library under test (the copy the app serves), run inside the app container."""
     calls = ",".join("titrationph(%s,%s,%s,%s)" % (ca, va, cb, v) for v in vbs)
     code = '$allowedmacros=array();require "/var/www/html/assessment/libs/titration.php";echo json_encode(array(%s));' % calls
-    out = subprocess.run(["podman", "exec", APP, "php", "-r", code], capture_output=True, text=True).stdout
+    out = subprocess.run([CTR, "exec", APP, "php", "-r", code], capture_output=True, text=True).stdout
     return json.loads(out)
 
 
