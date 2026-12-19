@@ -52,6 +52,59 @@ $sim
 
 **The step trap.** `da/dθ = g(cos θ + μ sin θ)` per radian, at most about 0.19 m/s² per degree. The slider moves 0.1° at a time, so one step changes a by at most 0.02 and the tolerance of 0.1 gives a continuous passing band of at least 1° (so at least nine slider positions once rounded to the 0.1° grid; the tests see 10 to 17) on every seed. A coarser step with this tolerance would risk a band that falls between two slider positions. `tests/incline_question.php` scans every slider position through the real scorer on every test seed.
 
+## Predict-first variant
+
+The sample question rewards reaching the target, and a student can reach it by releasing the block at different angles until the measured acceleration matches, without calculating. This variant asks for the calculation first, as part 1 of a two-part question, and then the same sim as part 2. Each part is graded by the server on its own and is worth half the points. Nothing locks part 2 until part 1 is answered: the point is that the calculation is graded, not that the sim is hidden.
+
+Question type: **Multipart**. The sim sits in part 2, so `inclinesetup` gets the part number as its third argument and the answer box is `#qn1001` (part 1 is `#qn1000`).
+
+**What part 1 asks, and why.** Part 1 asks for the ramp angle, in degrees, at which the block accelerates down the ramp at the target. That is the quantity the student would otherwise tune, and it is determined here: the acceleration a = g (sin θ − μ cos θ) rises steadily with θ from the sliding threshold atan μ to 90°, and the sim only accepts 0° to 60°, so exactly one angle in the range gives any target a student is asked for. The target is at least 1 m/s² (the hidden angle is never below the angle that gives 1), so it is never the "does not move" 0 where every angle below the threshold would tie. The calculation is θ = atan(μ) + asin(a / (g sqrt(1 + μ²))), which follows from a = g sqrt(1 + μ²) sin(θ − atan μ). No other quantity needed to be chosen instead.
+
+**Tolerance.** The sim accepts every angle whose acceleration is within `$tol` of the target. Between the two angles where a = target − tol and a = target + tol the passing band is 1.07 to 1.63 degrees wide on every seed. Part 1 is a plain number with a symmetric tolerance, so it is centred on the middle of that band (`$mid`) with half the band's width as its absolute tolerance (`$half`). Its band then equals the band the sim accepts: a student who calculates the angle (to the nearest tenth of a degree is fine) and sets it in the sim scores both parts, and an angle that scores in the sim scores in part 1. The middle of the band differs from the exact angle for the target by less than 0.01 degree. The edges are the real-valued ones the grader uses, not the 0.1 degree rounded `inclineband` values, which are only for `$showanswer`.
+
+```predict-title
+Inclined plane, predict first: calculate the ramp angle, then set it to make the block accelerate at the target
+```
+
+```predict-qtype
+multipart
+```
+
+Common Control:
+
+```predict-control
+loadlibrary("incline")
+$mu = round(rand(2,9)/20,2)
+$g = 9.8
+$lo = max(15,ceil(inclineangle(1,$mu,$g)))
+$th = rand($lo,50)
+$target = round(inclineaccel($th,$mu,$g),1)
+$tol = 0.1
+$band = inclineband($target,$tol,$mu,$g)
+$low = inclineangle($target-$tol,$mu,$g)
+$high = inclineangle($target+$tol,$mu,$g)
+$mid = ($low+$high)/2
+$half = ($high-$low)/2
+$exact = inclineangle($target,$mu,$g)
+$anstypes = array("number","string")
+$abstolerance = array($half)
+$stua = $stuanswers[$thisq]
+$sim = inclinesetup($stua,$thisq,1,array("mu"=>$mu,"g"=>$g,"target"=>$target,"tol"=>$tol))
+$answer = array($mid, inclinescore($stua,$mu,$target,$tol,$g,1))
+$showanswer = array("theta = atan(mu) + asin(a / (g sqrt(1 + mu^2))) = atan(".$mu.") + asin(".$target." / (".$g." times sqrt(1 + ".$mu."^2))) = ".round($exact,2)." degrees (any angle from ".$band[0]." to ".$band[1]." degrees scores)", "Any ramp angle from ".$band[0]." to ".$band[1]." degrees")
+```
+
+```predict-qtext
+<p>A block rests on a ramp whose surface has a coefficient of kinetic friction of $mu. Use g = $g m/s<sup>2</sup>. The block should accelerate down the ramp at $target m/s<sup>2</sup> (give or take $tol m/s<sup>2</sup>).</p>
+<p><strong>Part 1.</strong> Calculate the ramp angle, in degrees, at which the block accelerates down the ramp at $target m/s<sup>2</sup>. Use a = g (sin &theta; &minus; &mu; cos &theta;). To the nearest tenth of a degree is fine.</p>
+<p>Ramp angle (degrees): $answerbox[0]</p>
+<p><strong>Part 2.</strong> Now set the ramp to that angle in the simulation, so that the block accelerates down the ramp at $target m/s<sup>2</sup>. Release the block as many times as you like. The angle in the box is the one that is graded.</p>
+$sim
+<p>Ramp angle (degrees): $answerbox[1]</p>
+```
+
+`$showanswer` has one entry per part. Part 1 is graded as a plain number, so the typed value `abc` or `12abc` scores nothing for that part. Part 2 is graded by `inclinescore` with the part number 1, so it reads the second box and nothing else.
+
 ## Functions
 
 | Function | Returns |

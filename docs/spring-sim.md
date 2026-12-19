@@ -60,6 +60,50 @@ $sim
 
 `$hidden` is only used to pick a target that is always reachable.
 
+## Predict-first variant
+
+The sample question above rewards reaching the target, and a student can reach it by hanging masses until the ruler matches, without calculating. This variant asks for the calculation first, as part 1 of a two-part question, and then the same sim as part 2. Each part is graded by the server on its own and is worth half the points. Nothing locks part 2 until part 1 is answered: the point is that the calculation is graded, not that the sim is hidden.
+
+Question type: **Multipart**. The sim sits in part 2, so `springsetup` gets the part number as its third argument and the answer box is `#qn1001` (part 1 is `#qn1000`).
+
+```predict-title
+Hooke law, predict first: calculate the mass, then hang it to stretch the spring to the marked line
+```
+
+```predict-qtype
+multipart
+```
+
+Common Control:
+
+```predict-control
+loadlibrary("spring")
+$k = randfrom("10,20,25,40,50")
+$g = 9.8
+$hidden = 50*rand(1,16)
+$target = round(springstretch($hidden,$k,$g),1)
+$tol = 0.2
+$band = springmassrange($target,$tol,$k,$g)
+$m = springmass($target,$k,$g)
+$anstypes = array("number","string")
+$abstolerance = array($tol*10*$k/$g)
+$stua = $stuanswers[$thisq]
+$sim = springsetup($stua,$thisq,1,array("k"=>$k,"g"=>$g,"target"=>$target,"tol"=>$tol))
+$answer = array($m, springscore($stua,$k,$target,$tol,$g,1))
+$showanswer = array("m = k x / g = ".$k." N/m times ".($target/100)." m divided by ".$g." m/s^2 = ".round($m,1)." g (any total within ".round($tol*10*$k/$g,1)." g scores)", "Hang ".$hidden." g (".springbreakdown($hidden)."), or any total from ".$band[0]." to ".$band[1]." g")
+```
+
+```predict-qtext
+<p>A spring with spring constant k = $k N/m hangs from a support beside a ruler marked in centimeters. Use g = 9.8 m/s<sup>2</sup>. The green target line is at a stretch of $target cm.</p>
+<p><strong>Part 1.</strong> Calculate the mass, in grams, that stretches this spring to the target line. Use x = m g / k.</p>
+<p>Mass (grams): $answerbox[0]</p>
+<p><strong>Part 2.</strong> Now hang masses on the spring so that it stretches to the target line. Add and remove tokens as often as you like. The total mass in the box is the one that is graded.</p>
+$sim
+<p>Total mass (grams): $answerbox[1]</p>
+```
+
+Part 1 accepts any mass within the same band the sim accepts, so a student who calculates correctly and hangs that mass scores both parts. Part 1 is graded as a plain number: rounding the mass to the nearest gram is fine, and so is a value that is not a multiple of 50 g (the tokens only make multiples of 50 g and a typed total, so the sim part is satisfied by the nearest total inside the band).
+
 ## Functions
 
 | Function | Returns |

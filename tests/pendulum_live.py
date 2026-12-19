@@ -505,4 +505,5 @@ def scenario_restore_order(browser):
     page.close()
 
 
-run([scenario_render_and_grade, scenario_alternatives, scenario_sim_inputs, scenario_real_time, scenario_autosave, scenario_canvas_extremes, scenario_restore_order])
+if __name__ == "__main__":  # the predict-first test imports this module's helpers
+    run([scenario_render_and_grade, scenario_alternatives, scenario_sim_inputs, scenario_real_time, scenario_autosave, scenario_canvas_extremes, scenario_restore_order])

@@ -334,4 +334,5 @@ def scenario_phone_submit(browser):
         s.close()
 
 
-run([scenario_wrong_then_right, scenario_neighbor_step, scenario_band, scenario_display, scenario_autosave, scenario_phone_submit])
+if __name__ == "__main__":  # the predict-first test imports this module's helpers
+    run([scenario_wrong_then_right, scenario_neighbor_step, scenario_band, scenario_display, scenario_autosave, scenario_phone_submit])

@@ -7,12 +7,12 @@ student. Started by sim_pack_roles.sh, which builds the stack and sets the PROJV
        - opens the question library picker and sees the pack, with the right counts per subject
        - for each sim: creates a hidden draft assessment in the browser, opens the picker, browses the subject library,
          finds the question by its title, checks it, presses Add selected questions, and sees it listed in the assessment
-       - makes one more assessment from the whole pack (all 8 questions in one go)
+       - makes one more assessment from the whole pack (every question of the pack in one go)
        - previews every question with the teacher's own Preview page
   3. student (rights 10, enrolled in the teacher's course):
        - plays each sim's assessment with that sim's own live test (tests/<sim>_live.py), unchanged, against the question
          the teacher added from the imported library, not the doc's sample copy
-       - opens the all-in-one assessment and visits all 8 questions
+       - opens the all-in-one assessment and visits every question
 The assessments are made available with one SQL update (the date window); everything else is what the teacher's browser
 session produced.
 """
@@ -43,7 +43,10 @@ failures = 0
 SUBJECT = {"projectile": "Physics", "freefall": "Physics", "incline": "Physics", "spring": "Physics", "pendulum": "Physics",
            "circuit": "Physics", "titration": "Chemistry", "punnett": "Biology"}
 PARENT = "Interactive sims starter pack"
-COUNTS = {"Physics": 6, "Chemistry": 1, "Biology": 1}
+# the pack's questions: each sim's sample question, then the predict-first variant of each sim whose doc has one (<sim>:predict)
+KEYS = sorted(SUBJECT) + [x + ":predict" for x in sorted(SUBJECT)
+                          if "```predict-control\n" in open(os.path.join(ROOT, "docs", x + "-sim.md")).read()]
+COUNTS = {sub: sum(1 for k in KEYS if SUBJECT[k.split(":")[0]] == sub) for sub in ("Physics", "Chemistry", "Biology")}
 
 
 def check(cond, msg):
@@ -94,8 +97,8 @@ def import_pack(browser):
     page.locator("input[name=process]").click()
     page.wait_for_load_state("networkidle")
     body = page.locator("body").inner_text()
-    check("Import Successful" in body and "New Libraries: 4" in body and "New Questions: 8" in body,
-          "administrator: imported 4 libraries and 8 questions")
+    check("Import Successful" in body and "New Libraries: 4" in body and ("New Questions: %d" % len(KEYS)) in body,
+          "administrator: imported 4 libraries and %d questions" % len(KEYS))
     check(not errs, "administrator: no browser errors %s" % errs)
     page.close()
 
@@ -151,8 +154,8 @@ def teacher_part(browser, sims):
 
     print("\n== teacher: one assessment per sim, built from the imported library")
     made = {}
-    for sim in sims:
-        subject = SUBJECT[sim]
+    for sim in sims:  # sim is a question key here: a sim name, or <sim>:predict
+        subject = SUBJECT[sim.split(":")[0]]
         title = QTITLE[sim]
         aid = new_draft(page, "Sim check: " + sim)
         fr = open_picker(page, aid)
@@ -178,14 +181,14 @@ def teacher_part(browser, sims):
     fr = open_picker(page, aid_all)
     choose_libs(page, fr, ["Physics", "Chemistry", "Biology"])
     boxes = page.locator("input[name='nchecked[]']")
-    check(boxes.count() == len(SUBJECT), "all %d questions are listed (%d)" % (len(SUBJECT), boxes.count()))
+    check(boxes.count() == len(KEYS), "all %d questions are listed (%d)" % (len(KEYS), boxes.count()))
     for i in range(boxes.count()):
         boxes.nth(i).check()
     page.get_by_role("button", name="Add selected questions").click()
     page.wait_for_timeout(3000)
     page.wait_for_load_state("networkidle")
     n_all = int(sql("SELECT COUNT(*) FROM imas_questions WHERE assessmentid=%d" % aid_all))
-    check(n_all == len(SUBJECT), "the whole-pack assessment holds %d questions (%d)" % (len(SUBJECT), n_all))
+    check(n_all == len(KEYS), "the whole-pack assessment holds %d questions (%d)" % (len(KEYS), n_all))
     shot(page, "teacher-whole-pack.png")
 
     print("\n== teacher: Preview of every question")
@@ -219,7 +222,8 @@ def publish(aids):
 def student_sim(sim, aid):
     ids = json.dumps({"cid": CID, "aid": aid, "stuid": IDS["stuid"]})
     env = dict(os.environ, PROJV_BASE=BASE, PROJV_STUPW=ROLEPW, PROJV_DB=DB, PROJV_APP=APP, PROJV_IDS=ids)
-    script = os.path.join(ROOT, "tests", sim + "_live.py")
+    name, _, variant = sim.partition(":")
+    script = os.path.join(ROOT, "tests", name + ("_predict_live.py" if variant else "_live.py"))
     res = subprocess.run([sys.executable, script], env=env, capture_output=True, text=True)
     out = res.stdout.splitlines()
     ok = sum(1 for l in out if l.startswith("ok:"))
@@ -241,7 +245,7 @@ def student_all(browser, aid):
     page.wait_for_selector("input[name^=qn], input[id^=qn]", state="attached", timeout=30000)
     page.wait_for_timeout(1500)
     seen, texts = set(), set()
-    for n in range(1, len(SUBJECT) + 1):
+    for n in range(1, len(KEYS) + 1):
         # a student moves between questions with the Next button; the questions are numbered from 1
         page.wait_for_url(re.compile(r"#/skip/%d$" % n), timeout=15000)
         page.wait_for_selector("input[name^=qn], input[id^=qn]", state="attached", timeout=15000)
@@ -250,10 +254,10 @@ def student_all(browser, aid):
         if page.locator("input[name^=qn], input[id^=qn]").count() >= 1 and "Caught error" not in body:
             seen.add(n)
             texts.add(body)
-        if n < len(SUBJECT):
+        if n < len(KEYS):
             page.locator("button, a", has_text=re.compile(r"^\s*Next\s*$")).first.click()
-    check(len(seen) == len(SUBJECT), "the student steps through all %d questions of the whole-pack assessment with Next, each with its answer box (%d)" % (len(SUBJECT), len(seen)))
-    check(len(texts) == len(SUBJECT), "each step showed a different question (%d distinct pages of %d)" % (len(texts), len(SUBJECT)))
+    check(len(seen) == len(KEYS), "the student steps through all %d questions of the whole-pack assessment with Next, each with its answer box (%d)" % (len(KEYS), len(seen)))
+    check(len(texts) == len(KEYS), "each step showed a different question (%d distinct pages of %d)" % (len(texts), len(KEYS)))
     check(not errs, "student: no browser errors across the whole-pack assessment %s" % errs[:3])
     shot(page, "student-whole-pack.png")
     page.close()
@@ -263,7 +267,7 @@ QTITLE = {}
 QSID = {}
 
 if __name__ == "__main__":
-    sims = [s for s in sorted(SUBJECT) if not ONLY or s in ONLY]
+    sims = [k for k in KEYS if not ONLY or k.split(":")[0] in ONLY]
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         if ADMINPW:
@@ -271,7 +275,7 @@ if __name__ == "__main__":
             import_pack(browser)
         else:
             print("== administrator: import skipped (no PROJV_ADMINPW; the pack is already on this site)")
-        for s in SUBJECT:
+        for s in KEYS:
             uid = 9000000000000000 + zlib.crc32(("q:" + s).encode())
             QSID[s] = sql("SELECT id FROM imas_questionset WHERE uniqueid=%d" % uid)
             QTITLE[s] = sql("SELECT description FROM imas_questionset WHERE uniqueid=%d" % uid)

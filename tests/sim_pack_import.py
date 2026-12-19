@@ -1,7 +1,8 @@
 """Imports docs/sim-starter-pack.imas through the app's own importer, as the administrator, and checks what it stored.
 Started by sim_pack.sh, which builds the stack and sets the PROJV_* environment.
 
-  1. import it: 4 new libraries, 8 new questions, 8 new library items, nothing updated
+  1. import it: 4 new libraries, one new question and library item per sample question and per predict-first variant
+     (docs/<sim>-sim.md), nothing updated
   2. import it again with the default "update if not edited locally": nothing new, nothing updated
   3. every stored question equals its doc (control, qtext, type), is public (use rights 2) and sits in its subject library
   4. each stored question renders from its database row through the real question engine, with its sim script deferred
@@ -41,12 +42,20 @@ def norm(s):
     return "\n".join(l.rstrip() for l in re.split(r"\r\n|\r|\n", s)).rstrip()
 
 
-def doc_blocks(sim):
+def doc_blocks(key):
+    """The control, text and type of a question in its doc. A key is a sim name (its sample question) or <sim>:predict (its
+    predict-first variant, whose fences are ```predict-control and so on)."""
+    sim, _, variant = key.partition(":")
+    pre = "predict-" if variant == "predict" else ""
     doc = open(os.path.join(ROOT, "docs", sim + "-sim.md")).read()
-    c = re.search(r"```control\n(.*?)```", doc, re.S).group(1)
-    q = re.search(r"```qtext\n(.*?)```", doc, re.S).group(1)
-    t = re.search(r"```qtype\n(.*?)```", doc, re.S)
-    return norm(c), norm(q), (t.group(1).strip() if t else "string")
+    c = re.search(r"```" + pre + r"control\n(.*?)```", doc, re.S).group(1)
+    q = re.search(r"```" + pre + r"qtext\n(.*?)```", doc, re.S).group(1)
+    t = re.search(r"```" + pre + r"qtype\n(.*?)```", doc, re.S)
+    return norm(c), norm(q), (t.group(1).strip() if t else ("multipart" if pre else "string"))
+
+
+def has_predict(sim):
+    return "```predict-control\n" in open(os.path.join(ROOT, "docs", sim + "-sim.md")).read()
 
 
 def do_import(page, label, pack=None):
@@ -73,6 +82,8 @@ def do_import(page, label, pack=None):
 
 sims = sorted(f[:-len("-sim.md")] for f in os.listdir(os.path.join(ROOT, "docs")) if f.endswith("-sim.md"))
 check(sorted(SUBJECTS) == sims, "the test knows every sim that has a doc: %s" % ", ".join(sims))
+keys = sims + [x + ":predict" for x in sims if has_predict(x)]  # the questions the pack should hold: samples, then predict-first variants
+check(True, "the pack should hold %d questions: %d samples and %d predict-first variants" % (len(keys), len(sims), len(keys) - len(sims)))
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
@@ -92,8 +103,8 @@ with sync_playwright() as pw:
     print("\n== import 1: into an empty question set")
     c1 = do_import(page, "first import")
     if c1:
-        check(c1["New Libraries"] == 4 and c1["New Questions"] == len(sims) and c1["New Library items"] == len(sims),
-              "first import: 4 new libraries, %d new questions, %d new library items" % (len(sims), len(sims)))
+        check(c1["New Libraries"] == 4 and c1["New Questions"] == len(keys) and c1["New Library items"] == len(keys),
+              "first import: 4 new libraries, %d new questions, %d new library items" % (len(keys), len(keys)))
         check(c1["Updated Libraries"] == 0 and c1["Updated Questions"] == 0, "first import: nothing updated")
 
     print("\n== import 2: the same file again (update if not edited locally)")
@@ -122,7 +133,7 @@ with sync_playwright() as pw:
 print("\n== what the importer stored, and a render of each question from its database row")
 subprocess.run([CTR, "cp", os.path.join(ROOT, "tests", "sim_engine.php"), APP + ":/var/www/html/tests/sim_engine.php"], check=True)
 subprocess.run([CTR, "cp", os.path.join(ROOT, "tests", "sim_pack_check.php"), APP + ":/var/www/html/tests/sim_pack_check.php"], check=True)
-res = subprocess.run([CTR, "exec", "--user", "www-data", APP, "php", "tests/sim_pack_check.php"] + sims, capture_output=True, text=True)
+res = subprocess.run([CTR, "exec", "--user", "www-data", APP, "php", "tests/sim_pack_check.php"] + keys, capture_output=True, text=True)
 if res.returncode != 0:
     print(res.stdout[-800:], res.stderr[-800:])
 rows = [json.loads(l) for l in res.stdout.splitlines() if l.startswith("{")]
@@ -139,7 +150,7 @@ proj = next((r for r in rows if r.get("sim") == "projectile" and "row" in r), No
 check(proj is not None and proj["row"]["description"] == "Projectile launcher (edited by the test)",
       "the update changed the existing projectile question in place (description now %r)" % (proj and proj["row"]["description"]))
 
-for s in sims:
+for s in keys:
     stored = next((r for r in rows if r.get("sim") == s and "row" in r), None)
     if not check(stored is not None, "%s: the question was stored" % s):
         continue
@@ -150,7 +161,8 @@ for s in sims:
     check(row["qtype"] == qtype, "%s: the stored type is %s" % (s, qtype))
     check(str(row["userights"]) == "2" and str(row["deleted"]) == "0" and row["author"] == "MyOpenSTEM",
           "%s: public to use, not deleted, author MyOpenSTEM (%s, %s)" % (s, row["userights"], row["author"]))
-    check(stored["libs"] == [SUBJECTS[s]], "%s: filed in the %s library (%s)" % (s, SUBJECTS[s], stored["libs"]))
+    sub = SUBJECTS[s.split(":")[0]]
+    check(stored["libs"] == [sub], "%s: filed in the %s library (%s)" % (s, sub, stored["libs"]))
     renders = [r for r in rows if r.get("sim") == s and "seed" in r]
     check(len(renders) == 3 and all(not r["errors"] and r["scripts"] == 1 and r["deferred"] and r["box"] for r in renders),
           "%s: renders from the database row on 3 seeds with no errors, one deferred script and an answer box" % s)

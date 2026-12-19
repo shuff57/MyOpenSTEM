@@ -384,5 +384,6 @@ def scenario_contract(browser):
     page.close()
 
 
-run([scenario_right_and_wrong, scenario_low_edge, scenario_high_edge, scenario_junk, scenario_control_only, scenario_drop_only,
-     scenario_extremes, scenario_contract])
+if __name__ == "__main__":  # the predict-first test imports this module's helpers
+    run([scenario_right_and_wrong, scenario_low_edge, scenario_high_edge, scenario_junk, scenario_control_only, scenario_drop_only,
+         scenario_extremes, scenario_contract])
