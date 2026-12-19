@@ -68,6 +68,61 @@ $sim
 
 `$p1` and `$p2` only pick a target that is always reachable. They are never sent to the browser.
 
+## Predict-first variant
+
+The sample question rewards finding a cross whose square shows the target, and a student can find one by clicking through the nine ordered pairs until the percentage bar matches, without reasoning about the square. This variant asks for a calculation first, as part 1 of a two-part question, and then the same sim as part 2. Each part is graded by the server on its own and is worth half the points. Nothing locks part 2 until part 1 is answered: the point is that the calculation is graded, not that the sim is hidden.
+
+Question type: **Multipart**. The sim sits in part 2, so `punnettsetup` gets the part number as its third argument and the answer box is `#qn1001` (part 1 is `#qn1000`).
+
+**What part 1 asks, and why.** The choice of parents is not a number and is not unique (100 percent dominant is any cross with a homozygous dominant parent), so part 1 cannot ask for the cross. It asks for the number the student needs before choosing: *how many of the 4 squares of the Punnett square must show the asked phenotype for exactly the target percent of the offspring to show it?* Each of the 4 squares is one equally likely offspring, so the answer is `target / 100 * 4`, which is `target / 25`, a whole number from 0 to 4. It is unique, it is the same for every cross that scores (a hidden cross with the target gives the same count as every other cross that does), and it is exactly the quantity the student reads off the square when tuning in the sim. The count is graded as a plain number with `$abstolerance = 0`, because a number of squares is a whole number and 2.5 squares is not an answer. The sim part keeps its own grading: any cross whose count of squares is that number scores, in either parent order. A student who calculates the count and then picks a cross that shows that many squares scores both parts. The target is always 0, 25, 50, 75 or 100 by the way the sample draws it from a hidden cross, so the count is always one of 0, 1, 2, 3 or 4.
+
+```predict-title
+Punnett square, predict first: work out how many of the 4 squares must show the trait, then choose the parents
+```
+
+```predict-qtype
+multipart
+```
+
+Common Control:
+
+```predict-control
+loadlibrary("punnett")
+$tr = punnetttrait(rand(0,5))
+$trait = $tr[0]
+$dom = $tr[1]
+$rec = $tr[2]
+$L = $tr[3]
+$l = strtolower($L)
+$p1 = rand(0,2)
+$p2 = rand(0,2)
+$asks = array("dominant","recessive")
+$ask = $asks[rand(0,1)]
+$names = array("dominant"=>$dom,"recessive"=>$rec)
+$askname = $names[$ask]
+$target = punnettpercent($p1,$p2,$ask)
+$squares = round($target/25)
+$anstypes = array("number","string")
+$abstolerance = array(0)
+$stua = $stuanswers[$thisq]
+$sim = punnettsetup($stua,$thisq,1,array("letter"=>$L,"dom"=>$dom,"rec"=>$rec,"trait"=>$trait,"ask"=>$ask,"target"=>$target))
+$answer = array($squares, punnettscore($stua,$L,$ask,$target,1))
+$showanswer = array("4 squares times ".$target." percent = ".$squares." of the 4 squares show ".$askname, "Any of: ".joinarray(punnettcrosses($L,$ask,$target)," or "))
+```
+
+```predict-qtext
+<p>For the gene that controls $trait, the allele $L ($dom) is dominant over the allele $l ($rec). The Punnett square of a cross has 4 squares. Each square is one equally likely kind of offspring.</p>
+<p><strong>Part 1.</strong> For exactly $target percent of the offspring to show $askname, how many of the 4 squares must show $askname?</p>
+<p>Number of squares: $answerbox[0]</p>
+<p><strong>Part 2.</strong> Now choose the genotype of each parent so that exactly $target percent of their offspring show $askname.</p>
+$sim
+<p>Write the cross as two genotypes with an x between them, parent 1 first. Cross: $answerbox[1]</p>
+```
+
+Part 1 takes the one whole number and nothing else (`2.0` is the same number and scores; `2.5`, `3`, the percentage `50` instead of the count `2`, `abc` and `2abc` do not). Part 2 is graded exactly like the sample question: `punnettscore` is called with part number 1 and reads `$stuanswers[$thisq][1]`, so what the student types in part 1 never reaches it, and a cross typed into the wrong box earns nothing. The answer to part 2 is a string such as `Tt x tt`; a student picks it with the genotype buttons (which write `#qn1001`) or types it there.
+
+This variant does not remove the trial-and-error route in part 2: with only nine ordered pairs, a student can still click until the bar shows the target. What it adds is a graded step that cannot be reached by clicking, so a student who only clicks scores half.
+
 ## Functions
 
 | Function | Returns |
