@@ -1330,3 +1330,9 @@ body:has(#app.assess-player) {
   display: block;
   margin-top: 6px;
 }
+
+/* names the switch that turns the math keypad on */
+#app.assess-player .mq-switch-label {
+  font-size: 0.85rem;
+  margin-inline-end: 0.35rem;
+}

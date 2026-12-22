@@ -143,6 +143,9 @@ def check_todo_list(browser):
         for path in ("/index.php", "/course/course.php?cid=1"):
             go(page, path)
             assert page.locator(".stem-todo-name").all_inner_texts() == names, "%s %s: wrong To do" % (user, path)
+            # past due and never started is listed apart, so it is not mistaken for work that can be done
+            missed = ["Explain your reasoning"] if user == "jprice" else []
+            assert page.locator(".stem-missed-name").all_inner_texts() == missed, "%s %s: wrong past due" % (user, path)
             assert overflow(page) <= 0, "%s %s: wider than the screen" % (user, path)
         page.locator(".stem-todo li a").first.click()
         page.locator("button", has_text=re.compile(r"^\s*(Start|Resume|Continue)\s*$")).first.wait_for()
@@ -222,7 +225,7 @@ def check_may_need_help(browser):
         go(page, path)
         rows = page.locator(".stem-help li").all_inner_texts()
         assert len(rows) == 2 and "Sam Whitfield" in rows[0] and "Devon Brooks" in rows[1], (path, rows)
-        assert "2 past-due assignments not finished" in rows[0] and "11% of the points" in rows[1], (path, rows)
+        assert "2 past-due assignments not finished" in rows[0] and "10 of 90 points" in rows[1], (path, rows)
         assert overflow(page) <= 0, path + ": wider than the screen"
     page.locator(".stem-help li a").first.click()
     page.wait_for_url("**/course/gradebook.php?cid=1&stu=*")

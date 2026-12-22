@@ -446,7 +446,8 @@ function stemNeedsHelp($cid, $ungraded = null)
         $scored = $t['scored'] ?? 0;
         $avg = $scored > 0 ? 100 * $t['got'] / $t['poss'] : null; // by points, as a points gradebook totals
         if ($missing >= 2 || ($missing == 1 && $scored == 0) || ($avg !== null && $avg < 60)) {
-            $help[$uid] = ['uid' => $uid, 'missing' => $missing, 'scored' => $scored, 'avg' => $avg];
+            $help[$uid] = ['uid' => $uid, 'missing' => $missing, 'scored' => $scored, 'avg' => $avg,
+                'got' => $t['got'] ?? 0, 'poss' => $t['poss'] ?? 0];
         }
     }
     if (count($help) == 0) {
@@ -473,9 +474,9 @@ function stemHelpWhy($row)
             $row['missing']), $row['missing']);
     }
     if ($row['avg'] !== null && $row['avg'] < 60) {
-        $why[] = sprintf(ngettext('has %1$d%% of the points on %2$d graded assignment',
-            'has %1$d%% of the points on %2$d graded assignments', $row['scored']), round($row['avg']),
-            $row['scored']);
+        $why[] = sprintf(ngettext('scored %1$s of %2$s points on %3$d graded assignment',
+            'scored %1$s of %2$s points on %3$d graded assignments', $row['scored']), round($row['got'], 1),
+            round($row['poss'], 1), $row['scored']);
     }
     if ($row['scored'] == 0) {
         $why[] = _('no graded work yet');

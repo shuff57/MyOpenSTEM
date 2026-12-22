@@ -882,6 +882,19 @@ body.stem-guide {
     text-decoration: none;
 }
 
+/* past due and never started: the same rows, not tappable */
+.stem-missed li {
+    display: grid;
+    padding: .65rem .9rem;
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-panel-radius);
+}
+
+.stem-missed-name {
+    font: 700 1.05rem/1.35 var(--stem-ui-font);
+    overflow-wrap: anywhere;
+}
+
 .stem-todo li a:hover {
     border-color: var(--stem-action);
     background: var(--stem-tint);

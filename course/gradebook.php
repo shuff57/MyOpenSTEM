@@ -370,6 +370,9 @@ if (isset($studentid) || $stu!=0) { //show student view
 			display: block;
 			text-align: left;
 		}
+		table.gbstu thead th.fbhdr button {
+			margin-inline-start: 1em;
+		}
 		table.gbstu thead th.fbhdr br {
 			display: none;
 		}
@@ -436,7 +439,6 @@ if (isset($studentid) || $stu!=0) { //show student view
 	} else {
 		$stemHeading = ($isteacher || $istutor) ? _('Student grades') : _('Your grades');
 		$stemWhy = '';
-		$stemWhyHasAverage = false;
 		if ($isteacher || $istutor) {
 			$stm = $DBH->prepare('SELECT u.FirstName, u.LastName FROM imas_users AS u JOIN imas_students AS s ON s.userid = u.id WHERE u.id = ? AND s.courseid = ?');
 			$stm->execute([$stu, $cid]);
@@ -447,7 +449,6 @@ if (isset($studentid) || $stu!=0) { //show student view
 			foreach ($isteacher ? stemNeedsHelp($cid) : [] as $row) {
 				if ($row['uid'] == $stu) {
 					$stemWhy = implode(' · ', stemHelpWhy($row));
-					$stemWhyHasAverage = $row['avg'] !== null && $row['avg'] < 60;
 				}
 			}
 		}
@@ -814,7 +815,7 @@ function stemLegend($html, $staff) {
 
 function gbstudisp($stu) {
 	global $DBH,$CFG,$hidenc,$cid,$gbmode,$availshow,$isteacher,$istutor,$catfilter,$imasroot,$canviewall,$urlmode;
-	global $includeduedate, $includelastchange,$latepasshrs,$latepasses,$hidelocked,$exceptionfuncs,$stemWhyHasAverage,$stemPrinting;
+	global $includeduedate, $includelastchange,$latepasshrs,$latepasses,$hidelocked,$exceptionfuncs,$stemPrinting;
 	global $assessGbUrl, $assessUrl,$staticroot;
 
 	if ($availshow==4) {
@@ -1007,8 +1008,8 @@ function gbstudisp($stu) {
 		if (!$isteacher && !$istutor) {
 			echo Sanitize::encodeStringForDisplay($lpmsg);
 		}
-		// not beside a reason that already gives a percentage, nor on a report that may be handed out
-		if (!$hidepast && empty($stemWhyHasAverage) && empty($stemPrinting)) {
+		// not on a report that may be handed out
+		if (!$hidepast && empty($stemPrinting)) {
 			stemGradeSoFar($gbt, $stemWaiting, $canviewall);
 		}
 
@@ -1021,7 +1022,10 @@ function gbstudisp($stu) {
 	if ($stu>0 && $isteacher) {
 		echo '<th class="nolabel"><span class="sr-only">'._('Pictures'). '</span></th>';
 	}
-	echo '<th>', _('Item'), '</th><th>', _('Percent'), '</th><th>', _('Grade'), '</th><th>', _('Possible'), '</th>';
+	// a student reads "your points out of", not the gradebook's "grade" and "possible"
+	$stemOwn = !$isteacher && !$istutor;
+	echo '<th>', _('Item'), '</th><th>', _('Percent'), '</th><th>', $stemOwn ? _('Your points') : _('Grade'), '</th><th>',
+		$stemOwn ? _('Out of') : _('Possible'), '</th>';
 	if ($stu>0 && $isteacher) {
 		echo '<th>', _('Time on questions'), '</th>';
 		$sarr = "false,'S','N','N','N','N'";
@@ -1032,7 +1036,7 @@ function gbstudisp($stu) {
 		$sarr = "'S','N','N','N'";
 	}
 	if ($stu>0) {
-		if ($includelastchange) {
+		if ($includelastchange && ($isteacher || $istutor)) {
 			echo '<th>'._('Last Changed').'</th>';
 			$sarr .= ",'D'";
 		}
@@ -1040,9 +1044,9 @@ function gbstudisp($stu) {
 			echo '<th>'._('Due Date').'</th>';
 			$sarr .= ",'D'";
 		}
-		echo '<th class="fbhdr nolabel">', _('Feedback');
+		echo '<th class="fbhdr nolabel">', _('Feedback'), ' ';
 		echo '<br/>';
-		echo '<button type="button" class="linkbutton small feedbacksh pointer" onclick="return showfb('.Sanitize::onlyInt($stu).',\'all\')">', _('View All'), '</button>';
+		echo '<button type="button" class="linkbutton small feedbacksh pointer" onclick="return showfb('.Sanitize::onlyInt($stu).',\'all\')">', _('Read all comments'), '</button>';
 		echo '</th>';
 		$sarr .= ",'N'";
 	}
@@ -1385,7 +1389,7 @@ function gbstudisp($stu) {
 				}
 			}
 			if ($stu>0) {
-				if ($includelastchange) {
+				if ($includelastchange && ($isteacher || $istutor)) {
 					if (!empty($gbt[1][1][$i][9]) && $gbt[1][1][$i][9]>0) {
 						echo '<td>'.tzdate('n/j/y g:ia', $gbt[1][1][$i][9]);
 					} else {

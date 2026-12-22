@@ -347,7 +347,7 @@
 		}
 		foreach ($lines as $line) {
 			if (in_array($line['userid'], $groups['finished']) && $totalpossible > 0 && !isset($stemNeedsGrading[$line['userid']])) {
-				$detail[$line['userid']] = round(100 * $line['score'] / $totalpossible, 1) . '%';
+				$detail[$line['userid']] = sprintf(_('scored %s%%'), round(100 * $line['score'] / $totalpossible, 1));
 			}
 		}
 		echo stemGroupList($groups, $names, $detail, "../assess2/gbviewassess.php?cid=$cid&aid=$aid&from=isolate");

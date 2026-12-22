@@ -327,7 +327,7 @@ export const actions = {
     if (typeof window.tinyMCE !== 'undefined') { window.tinyMCE.triggerSave(); }
   },
   submitAssessment () {
-    let warnMsg = 'header-confirm_assess_submit';
+    let warnMsg;
     if (store.assessInfo.submitby === 'by_assessment') {
       const missing = [];
       const changedQuestions = this.getChangedQuestions();
@@ -345,7 +345,6 @@ export const actions = {
         }
         missing.push(parseInt(i) + 1);
       }
-      const nQuestions = store.assessInfo.questions.length;
       if (missing.length > 0) {
         warnMsg = 'header-confirm_assess_unattempted_submit';
       } else if ((store.assessInfo.singleshowwork & 8) &&  // single showwork, during only
@@ -353,10 +352,19 @@ export const actions = {
           (!store.work.hasOwnProperty('gen') || store.work['gen'] == '' || store.work['gen'] == '<p></p>')
       ) {
         warnMsg = 'header-confirm_assess_nowork_submit';
+      } else if (store.assessInfo.questions.every(q => q.withdrawn > 0 || q.try > 0 ||
+          (q.hasOwnProperty('parts_entered') && q.hasOwnProperty('answeights') &&
+          q.parts_entered.length >= q.answeights.length))
+      ) {
+        // only claim it when every part of every question is in
+        warnMsg = 'header-confirm_assess_all_answered';
+      } else {
+        warnMsg = 'header-confirm_assess_submit';
       }
       store.confirmObj = {
         body: warnMsg,
-        params: { name: store.assessInfo.name, tot: nQuestions, n: missing.length, list: missing.join(', ') },
+        params: { name: store.assessInfo.name, n: missing.length, list: missing.join(', '),
+          tot: store.assessInfo.questions.filter(q => !(q.withdrawn > 0)).length },
         ok: 'header-assess_submit',
         cancel: 'header-keep_working',
         action: () => {

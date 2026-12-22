@@ -580,10 +580,11 @@ foreach ($page_studentCourseData as $course) {
 if ($stemTodoClasses) {
 	require_once __DIR__ . '/includes/stemstatus.php';
 	$stemTodo = [];
+	$stemMissed = [];
 	foreach (array_keys($stemTodoClasses) as $todoCid) {
-		$stemTodo = array_merge($stemTodo, stemOpenWork($todoCid, $userid));
+		$stemTodo = array_merge($stemTodo, stemOpenWork($todoCid, $userid, false, $stemMissed));
 	}
-	echo stemTodoList($stemTodo, '', count($stemTodoClasses) > 1 ? $stemTodoClasses : []);
+	echo stemTodoList($stemTodo, '', count($stemTodoClasses) > 1 ? $stemTodoClasses : [], $stemMissed);
 }
 
 for ($i=0; $i<3; $i++) {

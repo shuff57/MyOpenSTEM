@@ -378,9 +378,9 @@
         </div>
         <div v-else-if="viewFull">
           <button @click="hidetexts = !hidetexts; loadTexts()">
-            {{ $t(hidetexts ? 'print-show_text' : 'print-hide_text') }}
+            {{ $t(textsLabel) }}
           </button>
-          <p class="subdued">
+          <p v-if="!ownWork" class="subdued">
             {{ $t('gradebook-no_edit') }}
           </p>
         </div>
@@ -566,12 +566,12 @@
             {{ $t('gradebook-release_on_save') }}
           </label>
         </p>
-        <div :class="{'gb-savebar': canEdit}">
+        <div :class="{'gb-savebar': canEdit, 'gb-savebar-dirty': hasChanges || justSaved}">
           <button
             v-if = "canEdit"
             type = "button"
             :disabled = "!canSave"
-            :class = "nextWaiting && justSaved ? 'secondary' : 'primary'"
+            :class = "justSaved && (nextWaiting || (aData.nextstu && !fromWaiting)) ? 'secondary' : 'primary'"
             @click = "submitChanges(false)"
           >
             {{ $t('gradebook-save') }}
@@ -589,7 +589,7 @@
             v-else-if = "canEdit && aData.nextstu && !fromWaiting"
             type = "button"
             :disabled = "!canSave"
-            class = "secondary"
+            :class = "justSaved ? 'primary' : 'secondary'"
             @click = "submitChanges(false,true)"
           >
             {{ $t('gradebook-savenext') }}
@@ -604,7 +604,7 @@
             :disabled = "!canSubmit"
             @click = "exit"
           >
-            {{ $t(fromWaiting ? 'gradebook-back_waiting' : 'gradebook-return') }}
+            {{ $t(fromWaiting ? 'gradebook-back_waiting' : (ownWork ? 'gradebook-back_grades' : 'gradebook-return')) }}
           </button>
           <a
             v-if="canEdit && aData?.can_message"
@@ -719,6 +719,15 @@ export default {
     },
     canSave () {
       return this.canSubmit && Object.keys(store.badScores).length === 0;
+    },
+    textsLabel () {
+      if (this.ownWork) {
+        return this.hidetexts ? 'gradebook-show_instructions' : 'gradebook-hide_instructions';
+      }
+      return this.hidetexts ? 'print-show_text' : 'print-hide_text';
+    },
+    hasChanges () {
+      return Object.keys(store.scoreOverrides).length > 0 || Object.keys(store.feedbacks).length > 0;
     },
     useEditor () {
       return (typeof window.tinyMCE !== 'undefined');
@@ -1294,10 +1303,12 @@ export default {
   cursor: pointer;
   padding: 6px 0;
 }
-.gb-savebar {
+.gb-savebar-dirty {
   position: sticky;
   bottom: 0;
   z-index: 20;
+}
+.gb-savebar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

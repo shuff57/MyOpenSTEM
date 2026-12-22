@@ -247,12 +247,14 @@ header-use_mq = Formeleditor verwenden
 header-enable_mq = Formeleditor einschalten
 header-disable_mq = Formeleditor ausschalten
 header-work_save = Arbeit speichern
+header-math_keys = Mathetasten
 header-work_saved = Arbeit gespeichert
 header-work_unsaved = Noch nicht gespeichert
 # checkme
 header-work_save_avail = Schaltfläche zum Speichern des Fortschritts verfügbar
 header-work_saving = Speichere...
 header-confirm_assess_submit = Nach dem Einreichen können Sie Ihre Antworten in dieser Version des Tests nicht mehr ändern. Wollen Sie einreichen?
+header-confirm_assess_all_answered = Alle Fragen sind beantwortet. Nach dem Einreichen können Sie Ihre Antworten in dieser Version des Tests nicht mehr ändern. Wollen Sie einreichen?
 header-confirm_assess_unattempted_submit = Es scheint, Sie haben noch nicht alle Fragen versucht. Nach Abgabe des Tests können Sie Ihre Antworten in dieser Version des Tests nicht mehr ändern. Wollen Sie jetzt wirklich einreichen?
 header-preview_all = Vorschau aller Fragen für Dozenten
 
@@ -580,6 +582,9 @@ gradebook-save = Änderungen speichern
 #checkme
 gradebook-savenext = Speichern und zum nächsten Schüler wechseln
 gradebook-return = Zurück zur Notenübersicht
+gradebook-back_grades = Zurück zu deinen Noten
+gradebook-show_instructions = Anweisungen einblenden
+gradebook-hide_instructions = Anweisungen ausblenden
 gradebook-gb_score = Punkte in der Notenübersicht
 gradebook-override = Punkte korrigieren
 gradebook-overridden = Vom Dozenten korrigiert
