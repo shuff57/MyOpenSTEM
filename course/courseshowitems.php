@@ -1142,8 +1142,13 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 } else if ($line['date_by_lti'] == 1) {
                     $show = _('Waiting for date to be set via LTI');
                 } else {
-                    $show = sprintf(_('Available %1$s until %2$s'), $startdate, $enddate);
-                    if ($line['reviewdate'] > 0 && $line['enddate'] != 2000000000) {
+                    if ($now < $line['startdate']) {
+                        $show = $line['enddate'] == 2000000000 ? sprintf(_('Scheduled: opens %s, no due date'), $startdate) :
+                            sprintf(_('Scheduled: opens %1$s, due %2$s'), $startdate, $enddate);
+                    } else {
+                        $show = sprintf(_('Available %1$s until %2$s'), $startdate, $enddate);
+                    }
+                    if ($line['reviewdate'] > 0 && $line['enddate'] != 2000000000 && $now >= $line['startdate']) {
                         if ($line['ver'] > 1) {
                             $show .= sprintf(_(', Practice until %s'), $reviewdate);
                         } else {

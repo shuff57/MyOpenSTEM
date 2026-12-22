@@ -1363,6 +1363,9 @@ div.multiselitem {
 	top: 0px;
 	cursor: pointer;
 }
+.delx.stem-delx {
+	width: auto;
+}
 .delx a:hover, .delx a, .delx a:focus {
 	font-family: sans-serif;
 	color: #6d6d6d;

@@ -167,8 +167,67 @@ body:has(.stem-home) {
     place-items: center;
 }
 
-.stem-home .courselist > li[data-cid] > a {
-    margin-inline-end: 2.875rem;
+.stem-home .courselist > li[data-cid],
+.stem-home .courselist > li:has(> .delx) {
+    padding-inline-end: 7rem;
+}
+
+.stem-home .coursedd .stem-course-options {
+    display: inline-flex;
+    gap: .35rem;
+    align-items: center;
+    white-space: nowrap;
+    padding-inline: .75rem;
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+    color: var(--stem-action);
+    cursor: pointer;
+}
+
+.stem-home .courselist .delx button.stem-hide-class {
+    min-block-size: 2.75rem;
+    margin: 0;
+    padding-inline: .75rem;
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+    color: var(--stem-action);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.stem-home .courselist .stem-class-status {
+    display: block;
+    /* sits under the Options button, so it may use the room beside it */
+    margin-block-start: .75rem;
+    margin-inline-end: -6rem;
+}
+
+.stem-home .stem-class-status a {
+    display: inline-block;
+    min-block-size: 1.75rem;
+}
+
+.stem-home .stem-class-status .stem-todo {
+    font-weight: 700;
+}
+
+.stem-home .stem-course-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1.25rem;
+    padding-block: .5rem 0;
+}
+
+.stem-home .stem-course-links a {
+    display: inline-flex;
+    min-block-size: 2.25rem;
+    align-items: center;
+}
+
+.stem-home .stem-course-links span[style*="none"] {
+    display: none;
 }
 
 @media (max-width: 805px) {
