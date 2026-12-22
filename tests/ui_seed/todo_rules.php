@@ -1,0 +1,145 @@
+<?php
+// Which assignments reach a student's "To do" list, and which status words they get (includes/stemstatus.php).
+// Run by check.py inside the app container, on the seeded data. Every change is made inside a transaction and
+// rolled back, so the data is left as it was.
+require_once '/var/www/html/config.php';
+require_once '/var/www/html/includes/stemstatus.php';
+
+$one = function ($sql, $args) use ($DBH) {
+    $stm = $DBH->prepare($sql);
+    $stm->execute($args);
+    return $stm->fetchColumn(0);
+};
+$run = function ($sql, $args) use ($DBH) {
+    $DBH->prepare($sql)->execute($args);
+};
+$cid = 1;
+$uid = (int) $one('SELECT id FROM imas_users WHERE SID=?', ['jprice']);
+$userid = $uid; // the prerequisite check reads this global
+$aid = [];
+$item = [];
+foreach (['linear' => 'Linear equations practice', 'explain' => 'Explain your reasoning',
+          'slope' => 'Slope and intercept quiz', 'ineq' => 'Inequalities homework'] as $key => $name) {
+    $aid[$key] = (int) $one('SELECT id FROM imas_assessments WHERE courseid=? AND name=?', [$cid, $name]);
+    $item[$key] = (int) $one("SELECT id FROM imas_items WHERE itemtype='Assessment' AND typeid=?", [$aid[$key]]);
+}
+$order = unserialize($one('SELECT itemorder FROM imas_courses WHERE id=?', [$cid]));
+$inBlock = function ($key, $block) use ($order, $item, $cid, $run) {
+    $items = [];
+    foreach ($order as $it) {
+        $items[] = $it === $item[$key]
+            ? $block + ['name' => 'Unit', 'id' => 9, 'startdate' => 0, 'enddate' => 2000000000, 'avail' => 2,
+                        'SH' => 'HO', 'colors' => '', 'public' => 0, 'fixedheight' => 0, 'grouplimit' => [],
+                        'items' => [$it]]
+            : $it;
+    }
+    $run('UPDATE imas_courses SET itemorder=? WHERE id=?', [serialize($items), $cid]);
+};
+$except = function ($key, $islate, $waive) use ($run, $uid, $aid) {
+    $run("INSERT INTO imas_exceptions (userid,assessmentid,itemtype,startdate,enddate,islatepass,waivereqscore)
+          VALUES (?,?,'A',0,?,?,?)", [$uid, $aid[$key], time() + 86400, $islate, $waive]);
+};
+$prereq = function ($need, $of) use ($run, $aid) {
+    $run('UPDATE imas_assessments SET reqscorejson=?,reqscoretype=1 WHERE id=?',
+        [json_encode([$aid[$of], 100, 1]), $aid[$need]]);
+};
+
+$failed = 0;
+$expect = function ($case, $want, $got) use (&$failed) {
+    if ($want === $got) {
+        echo "ok   $case\n";
+    } else {
+        $failed++;
+        echo "FAIL $case: wanted ", json_encode($want), " got ", json_encode($got), "\n";
+    }
+};
+$todo = function ($who = null, $preview = false) use ($cid, $uid) {
+    $work = stemOpenWork($cid, $who ?? $uid, $preview);
+    usort($work, function ($a, $b) {
+        return $a['enddate'] <=> $b['enddate'];
+    });
+    return array_column($work, 'name');
+};
+$case = function ($name, $want, $change) use ($DBH, $expect, $todo) {
+    $DBH->beginTransaction();
+    $change();
+    $expect($name, $want, $todo());
+    $DBH->rollBack();
+};
+
+$quiz = 'Slope and intercept quiz';
+$homework = 'Inequalities homework';
+$essay = 'Explain your reasoning';
+$case('open and unfinished, due next first', [$quiz, $homework], function () {
+});
+$case('block for another section', [$quiz], function () use ($inBlock) {
+    $inBlock('ineq', ['grouplimit' => ['s-9']]);
+});
+$case('block that has not opened', [$quiz], function () use ($inBlock) {
+    $inBlock('ineq', ['avail' => 1, 'startdate' => time() + 86400]);
+});
+$case('open block', [$quiz, $homework], function () use ($inBlock) {
+    $inBlock('ineq', ['avail' => 1]);
+});
+$case('assignment that has not opened', [$quiz], function () use ($run, $aid) {
+    $run('UPDATE imas_assessments SET startdate=? WHERE id=?', [time() + 86400, $aid['ineq']]);
+});
+$case('hidden assignment', [$quiz], function () use ($run, $aid) {
+    $run('UPDATE imas_assessments SET avail=0 WHERE id=?', [$aid['ineq']]);
+});
+$case('prerequisite not met', [$quiz], function () use ($prereq) {
+    $prereq('ineq', 'slope');
+});
+$case('prerequisite waived', [$essay, $quiz, $homework], function () use ($prereq, $except) {
+    $prereq('explain', 'slope');
+    $except('explain', 0, 1);
+});
+$case('excused', [$quiz], function () use ($run, $uid, $cid, $aid) {
+    $run("INSERT INTO imas_excused (userid,courseid,type,typeid,dateset) VALUES (?,?,'A',?,?)",
+        [$uid, $cid, $aid['ineq'], time()]);
+});
+$case('extension reopens past work', [$essay, $quiz, $homework], function () use ($except) {
+    $except('explain', 0, 0);
+});
+$case('LatePass reopens past work', [$essay, $quiz, $homework], function () use ($except) {
+    $except('explain', 1, 0);
+});
+$case('extended, inside a closed block', [$essay, $quiz, $homework], function () use ($inBlock, $except) {
+    $inBlock('explain', ['avail' => 1, 'enddate' => time() - 86400]);
+    $except('explain', 0, 0);
+});
+$case('finished work drops off, even with an extension', [$quiz, $homework], function () use ($except) {
+    $except('linear', 0, 0);
+});
+
+$teacher = (int) $one('SELECT id FROM imas_users WHERE SID=?', ['rrivera']);
+$expect('someone not in the class', [], $todo($teacher));
+$expect('a teacher previewing Student view', [$quiz, $homework], $todo($teacher, true));
+
+$rec = ['status' => 0, 'lastchange' => 0, 'timelimitexp' => 0, 'scoreddata' => ''];
+$now = time();
+$state = function ($over) use ($rec, $now) {
+    return stemRecordState($over + $rec, $now)['state'];
+};
+$expect('no record', 'none', stemRecordState(null, $now)['state']);
+$expect('practice only', 'none', $state(['status' => 16]));
+$expect('open attempt', 'started', $state(['status' => 1]));
+$expect('a second try after turning in', 'retake', $state(['status' => 65]));
+$expect('time limit ran out', 'timeup', $state(['status' => 1, 'timelimitexp' => $now - 60]));
+$expect('turned in', 'done', $state(['status' => 64, 'lastchange' => $now]));
+$expect('time ran out, extra time given', 'started',
+    $state(['status' => 1, 'timelimitexp' => $now - 60, 'extratime' => 1]));
+$expect('turned in, extra time given', 'started',
+    $state(['status' => 64, 'lastchange' => $now, 'extratime' => 1]));
+
+$DBH->beginTransaction();
+$run('UPDATE imas_assessments SET timelimit=600 WHERE id=?', [$aid['slope']]);
+$run('INSERT INTO imas_assessment_records (assessmentid,userid,status,lastchange,starttime,timelimitexp,scoreddata)
+      VALUES (?,?,1,?,?,?,?)', [$aid['slope'], $uid, $now, $now - 900, $now - 60, '']);
+$expect('a quiz whose time ran out is off the list', [$homework], $todo());
+$run("INSERT INTO imas_exceptions (userid,assessmentid,itemtype,startdate,enddate,timeext) VALUES (?,?,'A',0,?,15)",
+    [$uid, $aid['slope'], $now + 2 * 86400]);
+$expect('extra time puts it back', [$quiz, $homework], $todo());
+$DBH->rollBack();
+
+exit($failed ? 1 : 0);

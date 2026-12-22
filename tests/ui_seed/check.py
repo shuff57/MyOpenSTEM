@@ -4,6 +4,9 @@
 
 Each check is a function named check_*. Exit status 1 if any fails. Restore the data afterwards: a check may write.
 """
+import os
+import re
+import subprocess
 import sys
 import traceback
 
@@ -127,6 +130,49 @@ def check_no_header_where_none_belongs(browser):
         go(page, path)
         assert page.locator(".stem-workspace-bar").count() == 0, path + ": a pop-up has the header"
     context.close()
+
+
+def check_todo_list(browser):
+    """A student sees what is open and unfinished, due next first, on the home page and the class page."""
+    expected = {"jprice": ["Slope and intercept quiz", "Inequalities homework"], "nkim": ["Inequalities homework"],
+                "pnair": ["Slope and intercept quiz", "Inequalities homework"]}
+    for user, names in expected.items():
+        context, page = open_page(browser, "phone", user)
+        for path in ("/index.php", "/course/course.php?cid=1"):
+            go(page, path)
+            assert page.locator(".stem-todo-name").all_inner_texts() == names, "%s %s: wrong To do" % (user, path)
+            assert overflow(page) <= 0, "%s %s: wider than the screen" % (user, path)
+        page.locator(".stem-todo li a").first.click()
+        page.locator("button", has_text=re.compile(r"^\s*(Start|Resume|Continue)\s*$")).first.wait_for()
+        context.close()
+
+
+def check_status_words(browser):
+    """The class page says in words where each assignment stands."""
+    expected = {"jprice": ["All questions answered \u00b7 Score 80%", "Not started"],
+                "nkim": ["Started: 3 of 5 answered", "Waiting for your teacher to grade it"],
+                "pnair": ["Started: 2 of 4 answered"]}
+    for user, words in expected.items():
+        context, page = open_page(browser, "laptop", user)
+        go(page, "/course/course.php?cid=1")
+        shown = " | ".join(page.locator(".stem-status").all_inner_texts())
+        for word in words:
+            assert word in shown, "%s: no %r in %r" % (user, word, shown)
+        context.close()
+    context, page = open_page(browser, "laptop", "rrivera")
+    go(page, "/course/course.php?cid=1")
+    assert page.locator(".stem-todo, .stem-status").count() == 0, "a teacher sees student status"
+    context.close()
+
+
+def check_todo_rules(browser):
+    """Hidden, locked, excused and future work stays off the list; extensions bring work back."""
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    command = ["docker", "compose", "-p", "moui", "--env-file", os.path.expanduser("~/.cache/moui/pilot.env"),
+               "-f", root + "/deploy/nas/compose.yaml", "exec", "-T", "--user", "www-data", "app", "php"]
+    with open(os.path.join(root, "tests/ui_seed/todo_rules.php")) as script:
+        result = subprocess.run(command, stdin=script, capture_output=True, text=True, timeout=600)
+    assert result.returncode == 0 and "ok   extra time puts it back" in result.stdout, "todo_rules.php: " + result.stdout[-2000:]
 
 
 def main():

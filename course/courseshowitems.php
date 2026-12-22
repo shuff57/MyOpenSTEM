@@ -4,6 +4,7 @@
 require_once '../includes/loaditemshowdata.php';
 require_once "../includes/exceptionfuncs.php";
 require_once '../includes/reqscorefuncs.php';
+require_once __DIR__ . '/../includes/stemstatus.php';
 
 if (!isset($courseUIver) || $courseUIver > 1) {
     $addassess = 'addassessment2.php';
@@ -242,6 +243,16 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
 
     if ($itemshowdata === null) {
         $itemshowdata = loadItemShowData($items, true, $viewall, $inpublic, $ispublic);
+    }
+    global $stemStates;
+    if ($stemStates === null && isset($studentid)) {
+        $aids = [];
+        foreach ($itemshowdata as $data) {
+            if (($data['itemtype'] ?? '') === 'Assessment') {
+                $aids[] = $data['id'];
+            }
+        }
+        $stemStates = stemRecordStates($aids, $userid);
     }
 
     // sanitize to prevent XSS
@@ -796,6 +807,14 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
             } else {
                 $reviewdate = formatdate($line['reviewdate']);
             }
+            if (isset($studentid)) { //students read the same short dates as on their To do list
+                if ($line['enddate'] != 2000000000) {
+                    $enddate = tzdate('D n/j, g:i a', $line['enddate']);
+                }
+                if ($line['reviewdate'] != 2000000000) {
+                    $reviewdate = tzdate('D n/j, g:i a', $line['reviewdate']);
+                }
+            }
             $nothidden = true;
             $showgreyedout = false;
             $preReqNote = '';
@@ -879,6 +898,17 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 $iconstatus = -1;
                 $scoremsg = '';
             }
+            //plain status line for the student
+            $stemStatusLine = '';
+            if (!$canedit && isset($studentid) && empty($excused['A' . $typeid])) {
+                $stemState = stemItemState($line, $stemStates);
+                $words = stemStatusWords($stemState);
+                if ($showScoreInIcon && $line['ptsposs'] > 0 && isset($line['ptsearned']) && $stemState['state'] === 'done') {
+                    $words .= ' · ' . sprintf(_('Score %s%%'), round(100 * $line['ptsearned'] / $line['ptsposs'], 1));
+                }
+                $stemStatusLine = '<br><span class="stem-status stem-status-' . $stemState['state'] . '">'
+                    . Sanitize::encodeStringForDisplay($words) . '</span>';
+            }
 
             if ($line['avail'] == 1 && $line['date_by_lti'] != 1 && $line['startdate'] < $now && $line['enddate'] > $now && $nothidden) { //regular show
                 beginitem($canedit, $items[$i]); //echo "<div class=item>\n";
@@ -934,6 +964,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 }
 
                 echo $excusedNote;
+                echo $stemStatusLine;
 
                 if ($line['enddate'] != 2000000000) {
                     echo "<BR> $endname $enddate \n";
@@ -974,12 +1005,15 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
 
                 echo "<div class=title><b><a href=\"$assessUrl\"";
 
-                if ($line['ver'] > 1) {
-                    echo ">" . Sanitize::encodeStringForDisplay($line['name']) . "</a></b><BR> ", sprintf(_('Past Due Date of %s.  Showing as Practice'), $enddate) . '.';
+                echo ">" . Sanitize::encodeStringForDisplay($line['name']) . "</a></b>", $stemStatusLine, "<BR> ";
+                if (isset($studentid)) {
+                    echo sprintf(_('Was due %s.'), $enddate);
+                } else if ($line['ver'] > 1) {
+                    echo sprintf(_('Past Due Date of %s.  Showing as Practice'), $enddate) . '.';
                 } else {
-                    echo ">" . Sanitize::encodeStringForDisplay($line['name']) . "</a></b><BR> ", sprintf(_('Past Due Date of %s.  Showing as Review'), $enddate) . '.';
+                    echo sprintf(_('Past Due Date of %s.  Showing as Review'), $enddate) . '.';
                 }
-                if ($line['reviewdate'] != 2000000000) {
+                if (!isset($studentid) && $line['reviewdate'] != 2000000000) {
                     echo " ", _('until'), " $reviewdate \n";
                 }
                 if ($canuselatepass) {
@@ -996,7 +1030,13 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 } else if (isset($_SESSION['stuview']) && $line['allowlate'] > 10 && ($now - $line['enddate']) < $latepasshrs * 3600) {
                     echo _(' LatePass Allowed');
                 }
-                if ($line['ver'] > 1) {
+                if (isset($studentid)) {
+                    echo '<br/><i>', _('You can still practice. Practice does not change your grade.');
+                    if ($line['reviewdate'] != 2000000000) {
+                        echo ' ', sprintf(_('Practice closes %s.'), $reviewdate);
+                    }
+                    echo '</i>';
+                } else if ($line['ver'] > 1) {
                     echo filter("<br/><i>" . _('This assessment is in practice mode - no scores will be saved') . "</i>");
                 } else {
                     echo filter("<br/><i>" . _('This assessment is in review mode - no scores will be saved') . "</i>");
