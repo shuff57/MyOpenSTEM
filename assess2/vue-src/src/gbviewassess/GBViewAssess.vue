@@ -352,7 +352,7 @@
           <button @click="hidetexts = !hidetexts; loadTexts()">
             {{ $t(hidetexts ? 'print-show_text' : 'print-hide_text') }}
           </button>
-          <p class="noticetext">
+          <p class="subdued">
             {{ $t('gradebook-no_edit') }}
           </p>
         </div>

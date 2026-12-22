@@ -352,6 +352,9 @@ export const actions = {
       }
       store.confirmObj = {
         body: warnMsg,
+        params: { name: store.assessInfo.name },
+        ok: 'header-assess_submit',
+        cancel: 'header-keep_working',
         action: () => {
           /*
           // TODO: Check if we should always submit all

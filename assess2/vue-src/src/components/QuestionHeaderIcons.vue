@@ -9,7 +9,7 @@
       {{ scoreDisplay }}
     </tooltip-span>
     <tooltip-span
-      v-if="qn >= 0 && curQData.canretry && showretry !== false"
+      v-if="qn >= 0 && curQData.canretry && showretry !== false && !inPractice"
       :tip="retryInfo.msg"
       tabindex="0"
     >
@@ -44,6 +44,7 @@ import QuestionDetailsPane from '@/components/QuestionDetailsPane.vue';
 import Dropdown from '@/components/widgets/Dropdown.vue';
 import TooltipSpan from '@/components/widgets/TooltipSpan.vue';
 import Icons from '@/components/widgets/Icons.vue';
+import { store } from '@/basicstore';
 
 export default {
   name: 'QuestionHeaderIcons',
@@ -55,6 +56,9 @@ export default {
     TooltipSpan
   },
   computed: {
+    inPractice () {
+      return store.assessInfo.in_practice;
+    },
     dispqn () {
       return parseInt(this.qn) + 1;
     },
@@ -86,10 +90,10 @@ export default {
           min: range[0],
           max: range[1]
         });
-        trycnt = range[0] + '-' + range[1];
+        trycnt = this.$t('header-tries_left_range', { min: range[0], max: range[1] });
       } else {
         trymsg = this.$t('qinfo-tries_remaining', {n: this.curQData.tries_remaining});
-        trycnt = this.curQData.tries_remaining;
+        trycnt = this.$t('header-tries_left', { n: this.curQData.tries_remaining });
       }
       return {
         msg: trymsg,

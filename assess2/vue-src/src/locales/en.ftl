@@ -86,7 +86,7 @@ closed-unsubmitted_pastdue = You have an unsubmitted assessment attempt.
 closed-unsubmitted_overtime = You have an unsubmitted assessment attempt whose time limit has expired.
 closed-submit_now = Submit it now
 closed-exit = Exit
-assessment-back_to_course = Back to course
+assessment-back_to_course = Back to class
 closed-teacher_preview = This assessment is closed to students, but you can preview it.
 closed-teacher_preview_button = Student Preview
 closed-teacher_previewall_button = Teacher Preview
@@ -281,7 +281,14 @@ header-possible =
     }
 header-answered = Answered: {$n}/{$tot}
 header-drills_completed = Drills completed: {$n}/{$tot}
-header-assess_submit = Submit assessment
+header-assess_submit = Turn in
+header-keep_working = Keep working
+header-tries_left =
+    { $n ->
+        [one] 1 try left
+        *[other] {$n} tries left
+    }
+header-tries_left_range = {$min} to {$max} tries left
 header-review_progress = Review progress
 header-resources_header = Resources
 header-pts = 
@@ -299,9 +306,9 @@ header-work_save = Save progress
 header-work_saved = Progress saved
 header-work_save_avail = Save progress button available
 header-work_saving = Saving...
-header-confirm_assess_submit = After submitting, you will not be able to change your answers on this version of the assessment. Are you ready to submit?
-header-confirm_assess_unattempted_submit = There appears to be unattempted questions. After submitting, you will not be able to change your answers on this version of the assessment. Are you ready to submit?
-header-confirm_assess_nowork_submit = You have not added any work. After submitting, you will not be able to add work on this version of the assessment. Are you ready to submit?
+header-confirm_assess_submit = Turn in {$name}? You can't change your answers after you turn it in.
+header-confirm_assess_unattempted_submit = Some questions look unanswered. Turn in {$name} anyway? You can't change your answers after you turn it in.
+header-confirm_assess_nowork_submit = You have not added your work. Turn in {$name} anyway? You can't add work after you turn it in.
 header-preview_all = Instructor Preview of All Questions
 
 # Resource
@@ -359,11 +366,11 @@ confirm-confirm = Confirm
 
 # Score result
 scoreresult-correct = Correct
-scoreresult-incorrect = Incorrect
+scoreresult-incorrect = Not correct
 scoreresult-partial = Partially correct
 scoreresult-retry = Retry this question
 scoreresult-next = Next question
-scoreresult-retryq = You can retry this question below
+scoreresult-retryq = You can try again below.
 scoreresult-trysimilar = Get a similar question
 scoreresult-scorepts = 
     { $poss ->
@@ -388,8 +395,8 @@ seqresult-next = Continue to the next part
 
 # Summary
 summary-progress_title = Progress for {$name}
-summary-results_title = Results for {$name}
-summary-no_total = Your assessment has been submitted.
+summary-results_title = Turned in: {$name}
+summary-no_total = Your work is turned in.
 summary-viewwork_work = You can view your work in the gradebook.
 summary-viewwork_work_after = You can view your work in the gradebook after the due date.
 summary-viewwork_immediately = You can view your work and scores in the gradebook.
@@ -725,7 +732,7 @@ gradebook-preview_files = Preview All Files
 gradebook-introtexts = Intro and between-question text
 gradebook-floating_scoreboxes = Floating Scoreboxes
 gradebook-sidebyside = Side-by-Side
-gradebook-no_edit = You are in the gradebook. You cannot edit answers or submit questions from here.
+gradebook-no_edit = This page is view only. You can't change answers here.
 gradebook-activitylog = Activity Log
 gradebook-nextq = Next Question
 gradebook-prevq = Previous Question

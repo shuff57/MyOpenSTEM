@@ -49,7 +49,7 @@ export default {
   },
   computed: {
     confirmBody () {
-      return this.$t(this.data.body);
+      return this.$t(this.data.body, this.data.params || {});
     },
     okMessage () {
       return this.$t(this.data.ok ? this.data.ok : 'confirm-ok');

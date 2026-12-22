@@ -14,7 +14,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from capture import BASE, go, sign_in
+from capture import BASE, go, question_wrong, quiz_answered, sign_in
 
 SIZES = {"phone": (390, 844), "tablet": (768, 1024), "laptop": (1280, 800)}
 SIGNED_IN_PAGES = {
@@ -457,6 +457,34 @@ def check_join_class(browser):
         page.get_by_label("Class key").fill("river42")
         page.get_by_role("button", name="Join class").click()
         page.get_by_text("You are already in Algebra 1 - Period 3.").wait_for()
+        context.close()
+    finally:
+        subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
+
+
+def check_player(browser):
+    """A student reads plain results, turns a quiz in from the last question and is told it is in."""
+    try:
+        context, page = open_page(browser, "laptop", "jprice")
+        question_wrong(page)
+        result = page.locator(".scoreresult")
+        result.wait_for()
+        said = result.inner_text().replace(chr(0x2068), "").replace(chr(0x2069), "")  # Fluent wraps numbers in these
+        assert "Not correct" in said and "2 tries left" in said and "Details" not in said, said
+        context.close()
+
+        context, page = open_page(browser, "phone", "jprice")
+        quiz_answered(page)
+        bottom = page.locator(".completion-bar").get_by_role("button", name="Turn in")
+        bottom.click()
+        dialog = page.get_by_role("alertdialog")
+        assert "Slope and intercept quiz" in dialog.inner_text(), dialog.inner_text()
+        dialog.get_by_role("button", name="Keep working").click()
+        dialog.wait_for(state="detached")
+        bottom.click()
+        page.get_by_role("alertdialog").get_by_role("button", name="Turn in").click()
+        page.get_by_role("heading", name=re.compile("^Turned in:")).wait_for()
+        assert overflow(page) <= 0
         context.close()
     finally:
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
