@@ -57,6 +57,7 @@ if ($isltilimited || $inTreeReader) {
   $placeinhead .= '<script>var exiturl = "' . $exitUrl . '";</script>';
 }
 $nologo = true;
+$stemBrandShell = true;
 $useeditor = "noinit";
 $pagetitle = _('Assessment Detail');
 require_once '../header.php';

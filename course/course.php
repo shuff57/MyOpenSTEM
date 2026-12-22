@@ -469,7 +469,18 @@ if (isset($tutorid) && isset($_SESSION['ltiitemtype']) && $_SESSION['ltiitemtype
 }
 
 /******* begin html output ********/
+// unread counts shown on the header tabs
+$stemNavBadges = [
+	'msg' => empty($newmsgs) ? '' : sprintf(_('New (%d)'), $msgcnt),
+	'forum' => empty($newpostscnt) ? '' : sprintf(_('New (%d)'), array_sum($newpostcnts)),
+	'gb' => (($coursenewflag ?? 0) & 1) == 1 ? _('New') : '',
+];
 require_once "../header.php";
+// the header tabs replace the student's side column
+$stemFullWidth = $useleftnav && $stemHeaderBrand !== null && !isset($teacherid) && empty($stuLeftNavBlocks);
+if ($stemFullWidth) {
+	$useleftnav = false;
+}
 
 /**** post-html data manipulation ******/
 // this page has no post-html data manipulation
@@ -574,6 +585,7 @@ if ($overwriteBody==1) {
 		</p>
 		<?php } ?>
 
+		<?php if ($stemHeaderBrand === null) { ?>
 		<p>
 		<b><?php echo _('Communication'); ?></b><br/>
 			<a href="<?php echo $imasroot ?>/msgs/msglist.php?cid=<?php echo $cid ?>&folder=<?php echo Sanitize::encodeUrlParam($_GET['folder']); ?>" class="essen">
@@ -582,6 +594,7 @@ if ($overwriteBody==1) {
 			<?php echo _('Forums'); ?></a> <?php echo $newpostscnt; ?>
 		</p>
 	<?php
+	}
 	if (isset($CFG['CPS']['leftnavtools']) && $CFG['CPS']['leftnavtools']=='limited') {
 	?>
 		<p><b><?php echo _('Tools'); ?></b><br/>
@@ -592,11 +605,13 @@ if ($overwriteBody==1) {
 	} else if (!isset($CFG['CPS']['leftnavtools']) || $CFG['CPS']['leftnavtools']!==false) {
 
 		echo '<p><b>' . _('Tools') . '</b><br/>';
-		echo '<a href="listusers.php?cid=' . $cid . '" class="essen">' . _('Roster') . '</a><br/>';
-		echo '<a href="gradebook.php?cid=' . $cid . '" class="essen">' . _('Gradebook') . '</a>';
-		if (($coursenewflag&1)==1) {echo '<span class="noticetext">', _('New'), '</span>';}
-		echo '<br/>';
-		echo '<a href="showcalendar.php?cid=' . $cid . '">' . _('Calendar') . '</a><br/>';
+		if ($stemHeaderBrand === null) { // otherwise these are the header tabs
+			echo '<a href="listusers.php?cid=' . $cid . '" class="essen">' . _('Roster') . '</a><br/>';
+			echo '<a href="gradebook.php?cid=' . $cid . '" class="essen">' . _('Gradebook') . '</a>';
+			if (($coursenewflag&1)==1) {echo '<span class="noticetext">', _('New'), '</span>';}
+			echo '<br/>';
+			echo '<a href="showcalendar.php?cid=' . $cid . '">' . _('Calendar') . '</a><br/>';
+		}
 		echo '<a href="coursemap.php?cid=' . $cid . '">' . _('Course Map') . '</a><br/>';
 		echo '<a href="#" class="togglecontrol" aria-controls="navtoolmore">' . _('More...') . '</a>';
 	  	echo '<span id="navtoolmore" style="display:none">';
@@ -650,8 +665,8 @@ if ($overwriteBody==1) {
         </details>
 		<p>
 			<a href="../admin/forms.php?action=modify&id=<?php echo $cid ?>&cid=<?php echo $cid ?>"><?php echo _('Course Settings'); ?></a><br/>
-			<a href="<?php echo $imasroot ?>/help.php?section=coursemanagement"><?php echo _('Help'); ?></a><br/>
-			<a href="../actions.php?action=logout"><?php echo _('Log Out'); ?></a>
+			<a href="<?php echo $imasroot ?>/help.php?section=coursemanagement"><?php echo _('Class help'); ?></a>
+			<?php if ($stemHeaderBrand === null) { ?><br/><a href="../actions.php?action=logout"><?php echo _('Log Out'); ?></a><?php } ?>
 		</p>
 	</div>
 	<div id="centercontent">
@@ -724,6 +739,8 @@ if ($overwriteBody==1) {
 		</div>
 		<div id="centercontent">
 <?php
+	} else if ($stemFullWidth) {
+		echo '<div id="centercontent">';
 	}
    if ($stemHeaderBrand === null) {
        makeTopMenu();
@@ -848,7 +865,9 @@ if ($overwriteBody==1) {
 	   echo $backlink;
    }
 
-   echo "</div>"; //centercontent
+   if ($useleftnav || $stemFullWidth) {
+	   echo "</div>"; //centercontent
+   }
 
    if ($firstload) {
 		echo "<script>setCookie('openblocks-$cid', oblist);</script>\n";
