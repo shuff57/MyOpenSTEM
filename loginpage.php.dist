@@ -78,7 +78,7 @@ require 'header.php';
             <form method="post" action="<?= $loginFormAction ?>">
                 <div class="stem-login-field">
                     <label for="username"><?= Sanitize::encodeStringForDisplay($loginprompt) ?></label>
-                    <input type="text" id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+                    <input type="text" id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required<?= $loginError !== '' && !empty($_POST['username']) && is_string($_POST['username']) ? ' value="' . Sanitize::encodeStringForDisplay($_POST['username']) . '"' : '' ?>>
                 </div>
                 <div class="stem-login-field">
                     <label for="password"><?= _('Password') ?></label>

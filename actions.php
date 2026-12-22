@@ -840,113 +840,78 @@ require_once "includes/sanitize.php";
 			$_POST['cid'] = $_POST['courseselect'];
 			$_POST['ekey'] = '';
 		}
-        $pagetitle = _('Enroll in a New Class');
+        $pagetitle = _('Join a class');
         $pagetopper = '';
         if ($gb === '') {
-            $pagetopper = '<div class="breadcrumb"><a href="index.php">' . _('My courses') . '</a></div>';
+            $pagetopper = '<div class="breadcrumb"><a href="index.php">' . _('My classes') . '</a></div>';
         }
         $pagetopper .= '<div id="headerforms" class="pagetitle"><h1>' . $pagetitle . '</h1></div>';
         $pagetopper .= '<div class="enrollment-card">';
+        // A mistake goes back to the form, with the class ID still filled in.
+        $joinBack = function ($why) use ($gb) {
+            $cid = is_numeric($_POST['cid'] ?? '') ? (int) $_POST['cid'] : 0;
+            header('Location: ' . $GLOBALS['basesiteurl'] . "/forms.php?action=enroll&why=$why&joinid=$cid$gb&r=" . Sanitize::randomQueryStringParam());
+            exit;
+        };
 		if (empty($_POST['cid']) || !is_numeric($_POST['cid'])) {
-			require_once "header.php";
-			echo $pagetopper;
-			echo _("Please include Course ID."),"  <a href=\"forms.php?action=enroll$gb\">",_("Try Again"),"</a>\n";
-			echo '</div>';
-			require_once "footer.php";
-			exit;
+			$joinBack('nocid');
 		}
 
 		$_POST['ekey'] = Sanitize::onlyString($_POST['ekey'] ?? '');
-		$stm = $DBH->prepare("SELECT enrollkey,allowunenroll,deflatepass,msgset FROM imas_courses WHERE id = :cid AND (available=0 OR available=2)");
+		$stm = $DBH->prepare("SELECT name,enrollkey,allowunenroll,deflatepass,msgset FROM imas_courses WHERE id = :cid AND (available=0 OR available=2)");
 		$stm->execute(array(':cid'=>$_POST['cid']));
 		$line = $stm->fetch(PDO::FETCH_ASSOC);
 
 		if ($line === false) {
-			require_once "header.php";
-			echo $pagetopper;
-			echo _("Course not found."),"  <a href=\"forms.php?action=enroll$gb\">",_("Try Again"),"</a>\n";
-			echo '</div>';
-			require_once "footer.php";
-			exit;
+			$joinBack('notfound');
 		} else if (($line['allowunenroll']&2)==2) {
-			require_once "header.php";
-			echo $pagetopper;
-			echo _("Course is closed for self enrollment.  Contact your instructor for access."),"  <a href=\"index.php\">",_("Return to home page."),"</a>\n";
-			echo '</div>';
-			require_once "footer.php";
-			exit;
-		} else if ($_POST['ekey']=="" && $line['enrollkey'] != '') {
-			require_once "header.php";
-			echo $pagetopper;
-			echo _("Please include Enrollment Key."),"  <a href=\"forms.php?action=enroll$gb\">",_("Try Again"),"</a>\n";
-			echo '</div>';
-			require_once "footer.php";
-			exit;
-		}  else {
-			$stm = $DBH->prepare("SELECT id FROM imas_teachers WHERE userid=:uid AND courseid=:cid");
-			$stm->execute(array(':uid'=>$userid, ':cid'=>$_POST['cid']));
-			if ($stm->fetchColumn(0) !== false) {
-				require_once "header.php";
-				echo $pagetopper;
-				echo _("You are a teacher for this course, and can't enroll as a student.  Use Student View to see the class from a student's perspective, or create a dummy student account.  ");
-				echo _("Click on the course name on the <a href=\"index.php\">main page</a> to access the course"),"\n";
-				echo '</div>';
-				require_once "footer.php";
-				exit;
-			}
-			$stm = $DBH->prepare("SELECT id FROM imas_tutors WHERE userid=:uid AND courseid=:cid");
-			$stm->execute(array(':uid'=>$userid, ':cid'=>$_POST['cid']));
-			if ($stm->fetchColumn(0) !== false) {
-				require_once "header.php";
-				echo $pagetopper;
-				echo _("You are a tutor for this course, and can't enroll as a student. ");
-				echo _("Click on the course name on the <a href=\"index.php\">main page</a> to access the course"),"\n";
-				echo '</div>';
-				require_once "footer.php";
-				exit;
-			}
-			$stm = $DBH->prepare("SELECT id FROM imas_students WHERE userid=:uid AND courseid=:cid");
-			$stm->execute(array(':uid'=>$userid, ':cid'=>$_POST['cid']));
-			if ($stm->fetchColumn(0) !== false) {
-				require_once "header.php";
-				echo $pagetopper;
-				echo _("You are already enrolled in the course.  Click on the course name on the <a href=\"index.php\">main page</a> to access the course"),"\n";
-				echo '</div>';
-				require_once "footer.php";
-				exit;
-			} else {
-                $keylist = array_map('trim',explode(';',$line['enrollkey']));
-                if (($p = array_search(strtolower(trim($_POST['ekey'])), array_map('strtolower', $keylist))) === false) {
-					require_once "header.php";
-					echo $pagetopper;
-					echo _("Incorrect Enrollment Key."),"  <a href=\"forms.php?action=enroll$gb\">",_("Try Again"),"</a>\n";
-					echo '</div>';
-					require_once "footer.php";
-					exit;
-				} else {
-                    $_POST['ekey'] = $keylist[$p];
-                    require_once './includes/setSectionGroups.php';
-                    enrollStudentInCourse((int)$userid, (int)$_POST['cid'], $line, count($keylist) > 1 ? $_POST['ekey'] : '');
-
-					//call hook, if defined
-					if (function_exists('onEnroll')) {
-						onEnroll($_POST['cid']);
-					}
-
-					require_once "header.php";
-					echo $pagetopper;
-					echo '<p>',_('You have been enrolled in course ID ').Sanitize::courseId($_POST['cid']).'</p>';
-					echo "<p>",_("Return to the <a href=\"index.php\">main page</a> and click on the course name to access the course"),"</p>";
-					echo '</div>';
-					require_once "footer.php";
-					exit;
-				}
-
-
-				//$query = "INSERT INTO imas_students (userid,courseid) VALUES ('$userid','{$_POST['cid']}');";
-				//mysql_query($query) or die("Query failed : " . mysql_error());
-			}
+			$joinBack('closed');
 		}
+		$classname = Sanitize::encodeStringForDisplay($line['name']);
+		$stm = $DBH->prepare("SELECT id FROM imas_teachers WHERE userid=:uid AND courseid=:cid");
+		$stm->execute(array(':uid'=>$userid, ':cid'=>$_POST['cid']));
+		$isteacher = $stm->fetchColumn(0) !== false;
+		$stm = $DBH->prepare("SELECT id FROM imas_tutors WHERE userid=:uid AND courseid=:cid");
+		$stm->execute(array(':uid'=>$userid, ':cid'=>$_POST['cid']));
+		$istutor = $stm->fetchColumn(0) !== false;
+		$stm = $DBH->prepare("SELECT id FROM imas_students WHERE userid=:uid AND courseid=:cid");
+		$stm->execute(array(':uid'=>$userid, ':cid'=>$_POST['cid']));
+		$isstudent = $stm->fetchColumn(0) !== false;
+
+		if ($isteacher) {
+			$joinSaid = sprintf(_('You teach %s, so you can\'t join it as a student. Open it and use Student view to see what students see.'), $classname);
+		} else if ($istutor) {
+			$joinSaid = sprintf(_('You are a tutor for %s, so you can\'t join it as a student.'), $classname);
+		} else if ($isstudent) {
+			$joinSaid = sprintf(_('You are already in %s.'), $classname);
+		} else {
+			if ($_POST['ekey']=="" && $line['enrollkey'] != '') {
+				$joinBack('nokey');
+			}
+			$keylist = array_map('trim',explode(';',$line['enrollkey']));
+			if (($p = array_search(strtolower(trim($_POST['ekey'])), array_map('strtolower', $keylist))) === false) {
+				$joinBack('badkey');
+			}
+			$_POST['ekey'] = $keylist[$p];
+			require_once './includes/setSectionGroups.php';
+			enrollStudentInCourse((int)$userid, (int)$_POST['cid'], $line, count($keylist) > 1 ? $_POST['ekey'] : '');
+
+			//call hook, if defined
+			if (function_exists('onEnroll')) {
+				onEnroll($_POST['cid']);
+			}
+			$joinSaid = sprintf(_('You joined %s.'), $classname);
+		}
+
+		require_once "header.php";
+		echo $pagetopper;
+		echo '<p role="status">', $joinSaid, '</p>';
+		echo '<p><a class="abutton primary" href="course/course.php?cid=', Sanitize::courseId($_POST['cid']), '&folder=0">',
+			sprintf(_('Open %s'), $classname), '</a></p>';
+		echo '</div>';
+		require_once "footer.php";
+		exit;
+
 	} else if (isset($_POST['action']) && $_POST['action']=="unenroll") {
 		if ($myrights < 6) {
 			echoSimplePage(_("Error: Guests can't unenroll from courses"), _('Error'));

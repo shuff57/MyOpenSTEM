@@ -63,7 +63,7 @@ switch($_GET['action']) {
 		$pagetitle = _('Add Passkey');
 		break;
 	case "enroll":
-		$pagetitle = _('Join a course');
+		$pagetitle = _('Join a class');
 		break;
 	case "unenroll":
 		$pagetitle = _('Unenroll');
@@ -162,7 +162,7 @@ switch($_GET['action']) {
                 }
 				echo '<label for="courseselect">',_('Select the course you\'d like to enroll in'),'</label><br/>';
 				echo '<select id="courseselect" name="courseselect" onchange="courseselectupdate(this);">';
-				echo '<option value="0" selected="selected">',_('My teacher gave me a course ID (enter below)'),'</option>';
+				echo '<option value="0" selected="selected">',_('My teacher gave me a class ID (enter below)'),'</option>';
 				echo '<optgroup label="Self-study courses">';
 				do {
 					echo '<option value="'.Sanitize::encodeStringForDisplay($row[0]).'">'.Sanitize::encodeStringForDisplay($row[1]).'</option>';
@@ -170,7 +170,7 @@ switch($_GET['action']) {
 				echo '</optgroup>';
                 echo '</select></p>';
                 if (isset($CFG['GEN']['COPPA'])) {
-                    echo '<p class="limitedopt">'._('Enter the course ID and Key provided by your teacher below').'</p>';
+                    echo '<p class="limitedopt">'._('Enter the class ID and class key from your teacher below').'</p>';
                 }
 				echo '<div id="courseinfo">';
 				echo '<script type="text/javascript"> function courseselectupdate(el) { var c = document.getElementById("courseinfo"); var c2 = document.getElementById("selfenrollwarn"); ';
@@ -181,9 +181,9 @@ switch($_GET['action']) {
                 } else {
                     echo '<p>';
                 }
-                echo _('If you already know your course ID, you can enter it now.  Otherwise, leave this blank and you can enroll later.'),'</p>';
+                echo _('If you already know your class ID, you can enter it now.  Otherwise, leave this blank and you can join later.'),'</p>';
                 if (isset($CFG['GEN']['COPPA'])) {
-                    echo '<p class="limitedopt">'._('Enter the course ID and Key provided by your teacher below').'</p>';
+                    echo '<p class="limitedopt">'._('Enter the class ID and class key from your teacher below').'</p>';
                 }
             }
             if (isset($CFG['GEN']['COPPA'])) {
@@ -195,8 +195,8 @@ switch($_GET['action']) {
                 }</script>';
             }
 
-			echo '<span class="form"><label for="courseid">',_('Course ID'),':</label></span><input class="form" type="text" size="20" name="courseid" id="courseid"/><br class="form"/>';
-			echo '<span class="form"><label for="ekey">',_('Enrollment Key'),':</label></span><input class="form" type="text" size="20" name="ekey" id="ekey"/><br class="form"/>';
+			echo '<span class="form"><label for="courseid">',_('Class ID'),':</label></span><input class="form" type="text" size="20" name="courseid" id="courseid"/><br class="form"/>';
+			echo '<span class="form"><label for="ekey">',_('Class key'),':</label></span><input class="form" type="text" size="20" name="ekey" id="ekey"/><br class="form"/>';
 			if ($doselfenroll) {
 				echo '</div>';
 				echo '<div id="selfenrollwarn" class="noticetext" role="status" data-msg="',Sanitize::encodeStringForDisplay(_('Warning: You have selected a non-credit self-study course. '));
@@ -856,9 +856,23 @@ switch($_GET['action']) {
         }
         ?>
         <?php if ($gb === '') { ?>
-            <div class="breadcrumb"><a href="index.php"><?= _('My courses') ?></a></div>
+            <div class="breadcrumb"><a href="index.php"><?= _('My classes') ?></a></div>
         <?php } ?>
-        <div id="headerforms" class="pagetitle"><h1><?= _('Join a course') ?></h1></div>
+        <div id="headerforms" class="pagetitle"><h1><?= _('Join a class') ?></h1></div>
+        <?php
+        $joinProblems = [
+            'nocid' => _('The class ID is a number. Check it with your teacher and enter it again.'),
+            'notfound' => _('No class has that ID. Check the number with your teacher.'),
+            'closed' => _('That class is not taking new students. Ask your teacher to add you.'),
+            'nokey' => _('That class needs a class key. Ask your teacher for it.'),
+            'badkey' => _('That class key is not right. Check it with your teacher and try again.'),
+        ];
+        $why = is_string($_GET['why'] ?? null) ? $_GET['why'] : '';
+        $joinWhy = $joinProblems[$why] ?? '';
+        // Not named cid: that would draw the class's tabs for someone who has not joined it.
+        $joinCid = is_numeric($_GET['joinid'] ?? '') && $_GET['joinid'] > 0 ? (int) $_GET['joinid'] : '';
+        $keyWrong = in_array($why, ['nokey', 'badkey'], true);
+        ?>
         <div class="enrollment-card">
             <form id="pageform" class="limitaftervalidate" method="post"
                 action="<?= Sanitize::encodeStringForDisplay('actions.php?action=enroll'.$gb) ?>"
@@ -867,7 +881,7 @@ switch($_GET['action']) {
                     <div class="enrollment-field">
                         <label for="courseselect"><?= _('Choose a class') ?></label>
                         <select id="courseselect" name="courseselect">
-                            <option value="0"><?= _('Join with a course ID') ?></option>
+                            <option value="0"><?= _('Join with a class ID') ?></option>
                             <optgroup label="<?= Sanitize::encodeStringForDisplay(_('Self-study courses')) ?>">
                                 <?php do { ?>
                                     <option value="<?= Sanitize::onlyInt($row[0]) ?>"><?= Sanitize::encodeStringForDisplay($row[1]) ?></option>
@@ -879,21 +893,22 @@ switch($_GET['action']) {
                     <input type="hidden" name="courseselect" id="courseselect" value="0">
                 <?php } ?>
                 <div id="courseinfo">
-                    <p class="enrollment-help" id="enrollment-help"><?= _('Use the course ID from your teacher. Enter the enrollment key if they gave you one.') ?></p>
+                    <?php if ($joinWhy !== '') { ?><p class="enrollment-problem" id="join-problem" role="alert"><?= $joinWhy ?></p><?php } ?>
+                    <p class="enrollment-help" id="enrollment-help"><?= _('Your teacher gives you the class ID. Add the class key if they gave you one.') ?></p>
                     <div class="enrollment-field">
-                        <label for="cid"><?= _('Course ID') ?></label>
-                        <input type="text" name="cid" id="cid" inputmode="numeric" aria-describedby="enrollment-help">
+                        <label for="cid"><?= _('Class ID') ?></label>
+                        <input type="text" name="cid" id="cid" inputmode="numeric" aria-describedby="enrollment-help" value="<?= $joinCid ?>">
                     </div>
                     <div class="enrollment-field">
-                        <label for="ekey"><?= _('Enrollment key') ?></label>
-                        <input type="text" name="ekey" id="ekey">
+                        <label for="ekey"><?= _('Class key') ?></label>
+                        <input type="text" name="ekey" id="ekey"<?= $keyWrong ? ' autofocus aria-invalid="true" aria-describedby="join-problem"' : '' ?>>
                     </div>
                 </div>
                 <?php if ($doselfenroll) { ?>
                     <div id="selfenrollwarn" class="enrollment-note" role="status"
-                        data-message="<?= Sanitize::encodeStringForDisplay(_('Self-study courses are for independent practice. For class credit, join using the course ID and key from your teacher.')) ?>"></div>
+                        data-message="<?= Sanitize::encodeStringForDisplay(_('Self-study courses are for independent practice. For class credit, join using the class ID and key from your teacher.')) ?>"></div>
                 <?php } ?>
-                <button class="enrollment-submit" type="submit"><?= _('Join course') ?></button>
+                <button class="enrollment-submit" type="submit"><?= _('Join class') ?></button>
             </form>
         </div>
         <script>
