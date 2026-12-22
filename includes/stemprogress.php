@@ -378,9 +378,12 @@ function stemHelpList($help, $cid)
                 'has %1$d%% of the points on %2$d graded assignments', $row['scored']), round($row['avg']),
                 $row['scored']);
         }
+        if ($row['scored'] == 0) {
+            $why[] = _('no graded work yet');
+        }
         $out .= '<li><a href="gradebook.php?cid=' . intval($cid) . '&amp;stu=' . intval($row['uid']) . '">'
             . Sanitize::encodeStringForDisplay($row['name']) . '</a> <span>'
             . Sanitize::encodeStringForDisplay(implode(' · ', $why)) . '</span></li>';
     }
-    return $out . '</ul><p>' . _('Listed: two or more past-due assignments not finished, or under 60% of the points on graded work.') . '</p></section>';
+    return $out . '</ul><p>' . _('Most urgent first. Listed: two or more past-due assignments not finished, or under 60% of the points on graded work.') . '</p></section>';
 }

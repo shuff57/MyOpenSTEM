@@ -326,7 +326,7 @@
 	}
 
 	//names by how far they've got, above the score table
-	$stemNeedsGrading = [];
+	$stemNeedsGrading = $stemStarted = [];
 	if ($aver > 1) {
 		require_once "../includes/stemprogress.php";
 		$roster = $names = [];
@@ -337,6 +337,7 @@
 		}
 		$groups = stemGroups($cid, [$aid], $roster)[$aid];
 		$stemNeedsGrading = array_flip($groups['grade']);
+		$stemStarted = array_flip($groups['started']);
 		$detail = [];
 		foreach ($groups['started'] as $uid) {
 			$state = stemRecordStates([$aid], $uid)[$aid] ?? null;
@@ -350,7 +351,10 @@
 			}
 		}
 		echo stemGroupList($groups, $names, $detail, "../assess2/gbviewassess.php?cid=$cid&aid=$aid&from=isolate");
-		echo '<h2 class="stem-who-scores">' . _('Scores') . '</h2>';
+		//opened already when the teacher has just changed what the table shows, or there's work to submit
+		$stemTableOpen = $hasUA > 0 || isset($_GET['secfilter']) || isset($_GET['scoretype']);
+		echo '<details class="stem-scores"' . ($stemTableOpen ? ' open' : '') . '><summary>'
+			. _('All scores, times and actions') . '</summary>';
 	}
 
 	echo '<form method="post" id="sform" action="isolateassessgrade.php?cid='.$cid.'&aid='.$aid.'">';
@@ -398,7 +402,7 @@
 	if ($includeduedate) {
 		echo '<th>' . _('Due Date') . '</th>';
 	}
-	echo '<th>' . _('Time Spent (In Questions)') . '</th><th>' . _('Feedback') . '</th></tr></thead><tbody>';
+	echo '<th>' . _('Time on questions') . '</th><th>' . _('Feedback') . '</th></tr></thead><tbody>';
 
 	if (!empty($CFG['assess2-use-vue-dev'])) {
 		$assessGbUrl = sprintf("%s/gbviewassess.html?", $CFG['assess2-use-vue-dev-address']);
@@ -411,7 +415,6 @@
 	$ntime = 0;
 	$tot = 0;
 	$tottime = 0;
-	$tottimeontask = 0;
 	foreach ($lines as $line) {
 		if ($aver==1) {
 			$line['lastchange'] = $line['endtime'];
@@ -559,14 +562,17 @@
 			if (($minscore<10000 && $total<$minscore) || ($minscore>10000 && $total<($minscore-10000)/100*$totalpossible)) {
 				echo "&nbsp;(NC)";
 			} else 	if ($IP==1) {
-				echo "&nbsp;(IP)";
+				echo '&nbsp;(' . ($aver > 1 && ($line['status']&64) ? _('new try not finished') : _('not finished')) . ')';
 			} else 	if ($UA==1) {
-				echo "&nbsp;(UA)";
+				echo '&nbsp;(' . _('not turned in') . ')';
 			} else	if (!empty($isOvertime)) {
 				echo "&nbsp;(OT)";
 			} else if ($assessmenttype=="Practice") {
 				echo "&nbsp;(PT)";
 			} else if (!isset($stemNeedsGrading[$line['userid']]) || $total > 0) { //unscored work isn't a zero
+				if (isset($stemStarted[$line['userid']])) {
+					echo '&nbsp;(' . _('not finished') . ')';
+				}
 				$tot += $total;
 				$n++;
 			}
@@ -613,13 +619,10 @@
 			if ($line['lastchange']==0 || $line['starttime']==0) {
 				echo '<td>&nbsp;</td>';
 			} else {
-				echo '<td>'.round($timeused/60).' min';
-				if ($timeontask>0) {
-					echo ' ('.$timeontask.' min)';
-					$tottimeontask += $timeontask;
-				}
-				echo '</td>';
-				$tottime += $timeused;
+				//one number: the time the questions were on screen, or start to finish when that wasn't recorded
+				$minutes = $timeontask>0 ? $timeontask : $timeused/60;
+				echo '<td>' . ($minutes < 1 ? _('under 1 min') : round($minutes) . ' min') . '</td>';
+				$tottime += $minutes;
 				$ntime++;
 			}
 			if ($aver > 1 ) {
@@ -675,10 +678,8 @@
 		$pct = '-';
 	}
 	if ($ntime>0) {
-		$timeavg = round(($tottime/$ntime)/60) . ' min';
-		if ($tottimeontask >0 ) {
-			$timeavg .= ' ('.round($tottimeontask/$ntime) . ' min)';
-		}
+		$minutes = $tottime/$ntime;
+		$timeavg = $minutes < 1 ? _('under 1 min') : round($minutes) . ' min';
 	} else {
 		$timeavg = '-';
 	}
@@ -701,7 +702,7 @@
 	} else {
 		echo "<script> initSortTable('myTable',Array('S','N','P','D'$duedatesort,'N','S'),true,false);</script>";
 	}
-	echo "<p>Meanings:  <i>italics</i>-available to student, IP-In Progress (some questions unattempted), UA-Unsubmitted attempt, OT-overtime, PT-practice test, EC-extra credit, NC-no credit, NR-not manually released<br/>";
+	echo "<p>Meanings:  <i>italics</i>-available to student, OT-overtime, PT-practice test, EC-extra credit, NC-no credit, NR-not manually released<br/>";
 	echo "<sup>e</sup> Has exception, <sup>x</sup> Excused grade, <sup>LP</sup> Used latepass ";
 	if (count($multiIP) > 0) {
 		echo '<br/><sup>MA</sup></span> ';
@@ -709,6 +710,9 @@
 	}
 	echo "</p>\n";
 	echo '</form>';
+	if ($aver > 1) {
+		echo '</details>';
+	}
 	require_once "../footer.php";
 
 
