@@ -1143,7 +1143,8 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                     $show = _('Waiting for date to be set via LTI');
                 } else {
                     if ($now < $line['startdate']) {
-                        $show = sprintf(_('Scheduled: opens %1$s, due %2$s'), $startdate, $enddate);
+                        $show = $line['enddate'] == 2000000000 ? sprintf(_('Scheduled: opens %s, no due date'), $startdate) :
+                            sprintf(_('Scheduled: opens %1$s, due %2$s'), $startdate, $enddate);
                     } else {
                         $show = sprintf(_('Available %1$s until %2$s'), $startdate, $enddate);
                     }

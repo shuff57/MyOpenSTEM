@@ -70,7 +70,7 @@ $placeinhead = '
    #homefullwidth { clear: both;}
   </style>';
 if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=122222\">\n";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=122222c\">\n";
 }
 $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/onboarding/tour.css?v=2\">\n";
 $placeinhead .= "<script defer src=\"$staticroot/javascript/onboarding.js?v=3\"></script>\n";
@@ -681,7 +681,7 @@ function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 	}
     echo '<div class="stem-course-links">';
     if (count($data)>1) {
-        echo '<a href="admin/modcourseorder.php?type='.$type.'">',_('Change Class Order'),'</a>';
+        echo '<a href="admin/modcourseorder.php?type='.$type.'">',_('Change Class Order'),'</a> ';
     }
     //echo '</div><div class="center">';
     echo '<span id="unhidelink'.$type.'" '.($hashiddencourses?'':'style="display:none"').'><a href="admin/unhidefromcourselist.php?type='.$type.'">',_('View hidden classes'),'</a></span> ';
@@ -766,7 +766,7 @@ function printCourseLine($data, $type=null) {
 		// echo ' <a class="noticetext" href="forums/newthreads.php?from=home&cid='.Sanitize::encodeUrlParam($data['id']).'">', sprintf(_('Posts (%d)'), $newpostcnt[$data['id']]), '</a>';
 	}
 	if ($type != 'teach' || ($data['ownerid']==$userid && $myrights<40) || $myrights<20) {
-		echo '<div class="delx"><button type="button" class="stem-hide-class" onclick="hidefromcourselist(this,'.$data['id'].',\''.$type.'\');" title="'._("Hide from course list").'">'._('Hide').'</button></div>';
+		echo '<div class="delx stem-delx"><button type="button" class="stem-hide-class" onclick="hidefromcourselist(this,'.$data['id'].',\''.$type.'\');" title="'._("Hide from course list").'">'._('Hide').'</button></div>';
 	}
 	echo '</li>';
 
@@ -776,23 +776,25 @@ function printCourseLine($data, $type=null) {
 function stemPrintClassStatus($data, $now) {
 	static $checked = 0;
 	// a few queries per class, so only for the classes a teacher is likely to be running now
-	if ($checked >= 12 || (isset($data['enddate']) && $now > $data['enddate'])) {
+	if ($checked >= 12 || (isset($data['enddate']) && $now > $data['enddate']) ||
+		(isset($data['startdate']) && $now < $data['startdate'])) {
 		return;
 	}
 	$checked++;
 	require_once __DIR__ . '/includes/stemprogress.php';
 	$cid = Sanitize::onlyInt($data['id']);
 	$parts = [];
-	$toGrade = count(stemWaitingList($cid));
+	$ungraded = stemWaiting($cid); // decoded once, used for both counts
+	$toGrade = count(stemWaitingList($cid, $ungraded));
 	if ($toGrade > 0) {
 		$parts[] = '<a class="stem-todo" href="course/report-ungraded.php?cid='.$cid.'">'.sprintf(_('%d to grade'), $toGrade).'</a>';
 	}
-	$help = count(stemNeedsHelp($cid));
+	$help = count(stemNeedsHelp($cid, $ungraded));
 	if ($help > 0) {
 		$parts[] = '<a href="course/course.php?folder=0&cid='.$cid.'">'.sprintf(_('%d may need help'), $help).'</a>';
 	}
 	if ($parts) {
-		echo '<span class="stem-class-status">'.implode(' &middot; ', $parts).'</span>';
+		echo '<br><span class="stem-class-status">'.implode(' &middot; ', $parts).'</span>';
 	}
 }
 

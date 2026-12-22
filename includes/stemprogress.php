@@ -182,11 +182,10 @@ function stemGroups($cid, $aids, $roster, $ungraded = null)
  * @return array list of ['aid','uid','assignment','student','turnedin','questions'=>1-based numbers,
  *                    'attempt'=>0-based first attempt with work waiting,'attempts'=>how many the student has]
  */
-function stemWaitingList($cid)
+function stemWaitingList($cid, $ungraded = null)
 {
     global $DBH;
-    $aids = stemHandGradedAids($cid);
-    $ungraded = stemUngraded($cid, $aids);
+    $ungraded = $ungraded ?? stemWaiting($cid);
     if (count($ungraded) == 0) {
         return [];
     }
@@ -359,7 +358,7 @@ function stemUncountedCategories($cid)
  * prerequisite isn't called missing.
  * @return array list of ['uid'=>int, 'name'=>string, 'missing'=>int, 'scored'=>int, 'avg'=>?float]
  */
-function stemNeedsHelp($cid)
+function stemNeedsHelp($cid, $ungraded = null)
 {
     global $DBH;
     $now = time();
@@ -401,7 +400,7 @@ function stemNeedsHelp($cid)
     }
     $roster = stemRoster($cid);
     $aids = array_keys($assessments);
-    $groups = stemGroups($cid, $aids, $roster);
+    $groups = stemGroups($cid, $aids, $roster, $ungraded);
     $ph = Sanitize::generateQueryPlaceholders($aids);
     $scores = [];
     $stm = $DBH->prepare("SELECT assessmentid,userid,score FROM imas_assessment_records WHERE assessmentid IN ($ph)");

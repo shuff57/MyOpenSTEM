@@ -167,8 +167,9 @@ body:has(.stem-home) {
     place-items: center;
 }
 
-.stem-home .courselist > li[data-cid] > a {
-    margin-inline-end: 7rem;
+.stem-home .courselist > li[data-cid],
+.stem-home .courselist > li:has(> .delx) {
+    padding-inline-end: 7rem;
 }
 
 .stem-home .coursedd .stem-course-options {
@@ -182,11 +183,6 @@ body:has(.stem-home) {
     background: var(--stem-surface);
     color: var(--stem-action);
     cursor: pointer;
-}
-
-.stem-home .courselist .delx {
-    width: auto;
-    height: auto;
 }
 
 .stem-home .courselist .delx button.stem-hide-class {
@@ -203,7 +199,9 @@ body:has(.stem-home) {
 
 .stem-home .courselist .stem-class-status {
     display: block;
-    margin-block-start: .25rem;
+    /* sits under the Options button, so it may use the room beside it */
+    margin-block-start: .75rem;
+    margin-inline-end: -6rem;
 }
 
 .stem-home .stem-class-status a {
