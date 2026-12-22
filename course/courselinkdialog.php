@@ -152,7 +152,7 @@ $treedata = buildCourseLinkTree($items, $cid);
 <head>
 <meta charset="utf-8">
 <title><?php echo _('Insert Course Link'); ?></title>
-<script src="<?php echo $staticroot; ?>/javascript/accessibletree.js?v=112926"></script>
+<script src="<?php echo $staticroot; ?>/javascript/accessibletree.js?v=122222"></script>
 <link rel="stylesheet" href="<?php echo $staticroot; ?>/javascript/accessibletree.css?v=112926" type="text/css" />
 <style>
     /* body fills the dialog's iframe exactly (no outer scrollbar); only
@@ -204,8 +204,7 @@ var clTreeWidget = new AccessibleTreeWidget(document.getElementById('clRoot'), c
     }
 });
 if (clPreselectedId && courseLinkItems[clPreselectedId]) {
-    // re-selecting expands the tree down to the item but doesn't fire
-    // onSelectionChange, so track it directly too
+    // re-selecting expands the tree down to the item
     clTreeWidget.setSelectedItems([clPreselectedId]);
     clSelectedId = clPreselectedId;
 }
