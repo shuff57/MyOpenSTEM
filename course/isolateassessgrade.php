@@ -415,7 +415,6 @@
 	$ntime = 0;
 	$tot = 0;
 	$tottime = 0;
-	$tottimeontask = 0;
 	foreach ($lines as $line) {
 		if ($aver==1) {
 			$line['lastchange'] = $line['endtime'];
