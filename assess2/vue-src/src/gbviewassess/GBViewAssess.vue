@@ -526,9 +526,7 @@
             {{ $t('gradebook-attempt_score') }}: {{ curAttemptScore }}.
           </strong>
           <span v-if="ungradedCount > 0"> {{ $t('gradebook-not_graded_count', { n: ungradedCount }) }}</span>
-          <span v-if="scoreDirty">
-            {{ $t('gradebook-scoredirty' )}}.
-          </span>
+          <span v-if="scoreDirty"> {{ $t('gradebook-scoredirty') }}.</span>
         </div>
         <p v-if="canEdit && viewFull && !showGeneral && assessFeedback === '' && (!op_oneatatime || nextVisible === -1)">
           <button type="button" class="slim" @click="showGeneral = true">{{ $t('gradebook-add_general') }}</button>

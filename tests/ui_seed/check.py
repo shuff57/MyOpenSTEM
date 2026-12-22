@@ -492,6 +492,8 @@ def check_player(browser):
         dialog.get_by_role("button", name="Keep working").click()
         dialog.wait_for(state="detached")
         bottom.click()
+        said = page.get_by_role("alertdialog").inner_text().replace(chr(0x2068), "").replace(chr(0x2069), "")
+        assert "You answered all 4 questions" in said, said
         page.get_by_role("alertdialog").get_by_role("button", name="Turn in").click()
         page.get_by_role("heading", name=re.compile("^Turned in:")).wait_for()
         assert overflow(page) <= 0
