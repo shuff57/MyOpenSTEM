@@ -307,7 +307,7 @@ header-work_saved = Progress saved
 header-work_save_avail = Save progress button available
 header-work_saving = Saving...
 header-confirm_assess_submit = Turn in {$name}? You can't change your answers after you turn it in.
-header-confirm_assess_unattempted_submit = You answered {$n} of {$tot} questions. Turn in {$name} anyway? You can't change your answers after you turn it in.
+header-confirm_assess_unattempted_submit = Some questions look unanswered. Turn in {$name} anyway? You can't change your answers after you turn it in.
 header-confirm_assess_nowork_submit = You have not added your work. Turn in {$name} anyway? You can't add work after you turn it in.
 header-preview_all = Instructor Preview of All Questions
 
@@ -370,7 +370,7 @@ scoreresult-incorrect = Not correct
 scoreresult-partial = Partially correct
 scoreresult-retry = Retry this question
 scoreresult-next = Next question
-scoreresult-retryq = Try again below.
+scoreresult-retryq = You can try again below.
 scoreresult-trysimilar = Get a similar question
 scoreresult-scorepts = 
     { $poss ->
@@ -732,7 +732,7 @@ gradebook-preview_files = Preview All Files
 gradebook-introtexts = Intro and between-question text
 gradebook-floating_scoreboxes = Floating Scoreboxes
 gradebook-sidebyside = Side-by-Side
-gradebook-no_edit = This page shows your work. You can't change answers here.
+gradebook-no_edit = This page is view only. You can't change answers here.
 gradebook-activitylog = Activity Log
 gradebook-nextq = Next Question
 gradebook-prevq = Previous Question

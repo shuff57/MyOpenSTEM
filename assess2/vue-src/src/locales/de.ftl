@@ -220,6 +220,13 @@ header-practicescore = Punkte (Übung): {$pts}/{$poss}
 header-possible = {$poss} mögliche Punkte
 header-answered = {$n}/{$tot} beantwortet
 header-assess_submit = Test einreichen
+header-keep_working = Weiterarbeiten
+header-tries_left =
+    { $n ->
+        [one] noch 1 Versuch
+        *[other] noch {$n} Versuche
+    }
+header-tries_left_range = noch {$min} bis {$max} Versuche
 header-review_progress = Fortschritt ansehen
 header-resources_header = Resourcen
 header-pts = 

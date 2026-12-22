@@ -193,10 +193,13 @@ export default {
       if (this.hasManualScore || this.status.general === 'neutral') {
         return '';
       }
-      return this.$t('scoreresult-' + this.status.general);
+      // a part not tried yet must not turn a score of nothing into "partially"
+      const word = this.status.general === 'partial' && !(this.qdata.score > 0) ? 'incorrect' : this.status.general;
+      return this.$t('scoreresult-' + word);
     },
     triesLeft () {
-      if (!this.qdata.canretry || !this.showRetryButtons) {
+      // practice allows any number of tries
+      if (!this.qdata.canretry_primary || !this.showRetryButtons || store.assessInfo.in_practice) {
         return '';
       }
       if (this.qdata.hasOwnProperty('tries_remaining_range')) {

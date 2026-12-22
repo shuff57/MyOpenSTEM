@@ -309,7 +309,7 @@ header-work_saved = Progress saved\r
 header-work_save_avail = Save progress button available\r
 header-work_saving = Saving...\r
 header-confirm_assess_submit = Turn in {$name}? You can't change your answers after you turn it in.\r
-header-confirm_assess_unattempted_submit = You answered {$n} of {$tot} questions. Turn in {$name} anyway? You can't change your answers after you turn it in.\r
+header-confirm_assess_unattempted_submit = Some questions look unanswered. Turn in {$name} anyway? You can't change your answers after you turn it in.\r
 header-confirm_assess_nowork_submit = You have not added your work. Turn in {$name} anyway? You can't add work after you turn it in.\r
 header-preview_all = Instructor Preview of All Questions\r
 \r
@@ -372,7 +372,7 @@ scoreresult-incorrect = Not correct\r
 scoreresult-partial = Partially correct\r
 scoreresult-retry = Retry this question\r
 scoreresult-next = Next question\r
-scoreresult-retryq = Try again below.\r
+scoreresult-retryq = You can try again below.\r
 scoreresult-trysimilar = Get a similar question\r
 scoreresult-scorepts = \r
     { $poss ->\r
@@ -734,7 +734,7 @@ gradebook-preview_files = Preview All Files\r
 gradebook-introtexts = Intro and between-question text\r
 gradebook-floating_scoreboxes = Floating Scoreboxes\r
 gradebook-sidebyside = Side-by-Side\r
-gradebook-no_edit = This page shows your work. You can't change answers here.\r
+gradebook-no_edit = This page is view only. You can't change answers here.\r
 gradebook-activitylog = Activity Log\r
 gradebook-nextq = Next Question\r
 gradebook-prevq = Previous Question\r
@@ -784,4 +784,4 @@ latepass-reason6 = LatePasses cannot be used because you do not have enough Late
 latepass-reason7 = LatePasses cannot be used because you have opened this assessment in Practice Mode, and that blocks use of LatePasses.\r
 latepass-reason8 = LatePasses cannot be used because you have reviewed this assessment in the Gradebook, and that blocks use of LatePasses.\r
 latepass-reason9 = LatePasses cannot be used because you are out of attempts.\r
-latepass-reason10 = LatePasses cannot be used because the late penalty is already 100% or more.`,cd=new cu(`en`);cd.addResource(new Nu(sd));var ld=ad({bundles:[cd]});async function ud(e){let t=await Il(Object.assign({"./locales/de.ftl":()=>ol(()=>import(`./de.js?v=BY76FJtH`),[],import.meta.url),"./locales/en.ftl":()=>ol(()=>Promise.resolve().then(()=>od),void 0,import.meta.url)}),`./locales/${e}.ftl?raw`,3),n=new cu(e);n.addResource(new Nu(t.default)),ld.bundles=[n,cd]}var dd=document.getElementsByTagName(`html`)[0].getAttribute(`lang`).substring(0,2);dd!==`en`&&ud(dd);export{en as $,ao as A,Tn as B,ws as C,js as D,Ns as E,ja as F,Yr as G,Vn as H,Y as I,Rn as J,Zr as K,wr as L,Ca as M,X as N,U as O,q as P,Gt as Q,oo as R,Cs as S,Bo as T,ei as U,K as V,ti as W,Wt as X,zn as Y,$t as Z,ac as _,cl as a,Ls as b,$c as c,zc as d,rn as et,Pc as f,oc as g,uc as h,fl as i,J as j,sr as k,Yc as l,hc as m,Fl as n,me as nt,sl as o,Nc as p,Kn as q,Dl as r,A as rt,ol as s,ld as t,k as tt,Gc as u,Bs as v,bs as w,xs as x,So as y,Hn as z};
+latepass-reason10 = LatePasses cannot be used because the late penalty is already 100% or more.`,cd=new cu(`en`);cd.addResource(new Nu(sd));var ld=ad({bundles:[cd]});async function ud(e){let t=await Il(Object.assign({"./locales/de.ftl":()=>ol(()=>import(`./de.js?v=CBUKBb9O`),[],import.meta.url),"./locales/en.ftl":()=>ol(()=>Promise.resolve().then(()=>od),void 0,import.meta.url)}),`./locales/${e}.ftl?raw`,3),n=new cu(e);n.addResource(new Nu(t.default)),ld.bundles=[n,cd]}var dd=document.getElementsByTagName(`html`)[0].getAttribute(`lang`).substring(0,2);dd!==`en`&&ud(dd);export{en as $,ao as A,Tn as B,ws as C,js as D,Ns as E,ja as F,Yr as G,Vn as H,Y as I,Rn as J,Zr as K,wr as L,Ca as M,X as N,U as O,q as P,Gt as Q,oo as R,Cs as S,Bo as T,ei as U,K as V,ti as W,Wt as X,zn as Y,$t as Z,ac as _,cl as a,Ls as b,$c as c,zc as d,rn as et,Pc as f,oc as g,uc as h,fl as i,J as j,sr as k,Yc as l,hc as m,Fl as n,me as nt,sl as o,Nc as p,Kn as q,Dl as r,A as rt,ol as s,ld as t,k as tt,Gc as u,Bs as v,bs as w,xs as x,So as y,Hn as z};

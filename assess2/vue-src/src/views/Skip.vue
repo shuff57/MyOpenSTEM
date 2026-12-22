@@ -128,12 +128,19 @@ export default {
               (store.assessInfo.singleshowwork & 1));   // during
     },
     showTurnIn () {
-      // a quiz can be turned in from under its last question; when scores show
-      // during the quiz, the result box there already has the button
-      return (store.assessInfo.submitby === 'by_assessment' &&
-        this.qn === store.assessInfo.questions.length - 1 &&
-        store.assessInfo.showscores !== 'during' &&
-        !this.showSingleShowwork);
+      // a quiz can be turned in from under its last question, unless the result
+      // box there is already showing the button
+      if (store.assessInfo.submitby !== 'by_assessment' ||
+        this.qn !== store.assessInfo.questions.length - 1 ||
+        this.showSingleShowwork
+      ) {
+        return false;
+      }
+      const q = store.assessInfo.questions[this.qn];
+      return !(store.assessInfo.show_results &&
+        (q.hasOwnProperty('score') || q.status === 'attempted') &&
+        (q.try > 0 || q.hasOwnProperty('tries_remaining_range')) &&
+        q.withdrawn === 0);
     }
   },
   methods: {
