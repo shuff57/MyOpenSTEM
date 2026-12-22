@@ -759,7 +759,11 @@ if ($overwriteBody==1) {
        Sanitize::encodeStringForDisplay($curname).'</h1>';
    if (isset($teacherid) && $quickview !== 'on') {
        echo '<div class="stem-course-actions">';
-       echo '<a class="abutton primary" href="'.Sanitize::encodeStringForDisplay($addAssessmentUrl).'">'._('New assignment').'</a>';
+       // one filled button per state: an empty class wants students, then waiting work wants grading
+       $stemFolderHome = $_GET['folder'] == '0';
+       $stemNoStudents = $stemFolderHome && !empty($CFG['GEN']['stem_add_students_by_name']) && count(stemRoster($cid)) == 0;
+       $stemToGrade = $stemFolderHome ? count(stemWaitingList($cid)) : 0;
+       echo '<a class="abutton'.($stemNoStudents || $stemToGrade > 0 ? '' : ' primary').'" href="'.Sanitize::encodeStringForDisplay($addAssessmentUrl).'">'._('New assignment').'</a>';
        if (!isset($CFG['CPS']['leftnavtools']) || !in_array($CFG['CPS']['leftnavtools'], [false, 'limited'], true)) {
            echo '<a class="abutton" href="gradebook.php?cid='.$cid.'">'._('Open gradebook').'</a>';
        }
@@ -779,11 +783,10 @@ if ($overwriteBody==1) {
        if (!empty($_GET['stemassigned'])) {
            echo stemAssignedNotice($cid, Sanitize::onlyInt($_GET['stemassigned']), $items);
        }
-       if (!empty($CFG['GEN']['stem_add_students_by_name']) && count(stemRoster($cid)) == 0) {
+       if ($stemNoStudents) {
            echo '<div class="stem-no-students"><p>' . _('Your class has no students yet.') . '</p>'
                . '<p><a class="abutton primary" href="addstudents.php?cid=' . $cid . '">' . _('Add students') . '</a></p></div>';
        }
-       $stemToGrade = count(stemWaitingList($cid));
        if ($stemToGrade > 0) {
            echo '<p class="stem-grade-now"><a class="abutton primary" href="report-ungraded.php?cid=' . $cid . '">'
                . sprintf(_('Grade work (%d waiting)'), $stemToGrade) . '</a></p>';

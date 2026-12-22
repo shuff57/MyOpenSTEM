@@ -70,7 +70,7 @@ $placeinhead = '
    #homefullwidth { clear: both;}
   </style>';
 if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=121615a\">\n";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=122222\">\n";
 }
 $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/onboarding/tour.css?v=2\">\n";
 $placeinhead .= "<script defer src=\"$staticroot/javascript/onboarding.js?v=3\"></script>\n";
@@ -80,7 +80,7 @@ if ($showpostsgadget) {
 }
 if ($myrights>15) {
 	$placeinhead .= '<script type="text/javascript">$(function() {
-  var html = \'<div class="coursedd dropdown"><a role="button" tabindex=0 class="dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><img src="'.$staticroot.'/img/gears.svg" alt="Options"/></a>\';
+  var html = \'<div class="coursedd dropdown"><a role="button" tabindex=0 class="dropdown-toggle stem-course-options" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">'._('Options').' <span aria-hidden="true">&#9662;</span></a>\';
   html += \'<ul role="menu" class="dropdown-menu dropdown-menu-right">\';
   $(".courselist-teach li[data-cid]:not(.coursegroup)").css("clear","both").each(function (i,el) {
   	var cid = $(el).attr("data-cid");
@@ -679,18 +679,17 @@ function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 			echo _('class is scheduled for cleanup').'</p>';
 		}
 	}
-    echo '<div class="center">';
-    if (count($data)>0) {
-        echo '<a class="small" href="admin/modcourseorder.php?type='.$type.'">',_('Change Class Order'),'</a>';
+    echo '<div class="stem-course-links">';
+    if (count($data)>1) {
+        echo '<a href="admin/modcourseorder.php?type='.$type.'">',_('Change Class Order'),'</a>';
     }
     //echo '</div><div class="center">';
-    echo '<span id="unhidelink'.$type.'" '.($hashiddencourses?'':'style="display:none"').'><br><a class="small" href="admin/unhidefromcourselist.php?type='.$type.'">',_('View hidden classes'),'</a></span> ';
+    echo '<span id="unhidelink'.$type.'" '.($hashiddencourses?'':'style="display:none"').'><a href="admin/unhidefromcourselist.php?type='.$type.'">',_('View hidden classes'),'</a></span> ';
     if ($type=='teach') {
-		echo '<br>';
 		if (count($data)>0) {
-        	echo '<a class="small" href="admin/forms.php?action=findstudent&from=home">',_('Find Student'),'</a> | ';
+        	echo '<a href="admin/forms.php?action=findstudent&from=home">',_('Find Student'),'</a> ';
 		}
-		echo '<a class="small" href="admin/userlti.php">',_('LTI Connections'),'</a>';
+		echo '<a href="admin/userlti.php">',_('LTI Connections'),'</a>';
     }
     echo '</div>';
     if ($type=='teach' && ($myrights>=75 || ($myspecialrights&4)==4)) {
@@ -748,6 +747,9 @@ function printCourseLine($data, $type=null) {
 		echo '</em>';
 	}
 
+	if ($type=='teach') {
+		stemPrintClassStatus($data, $now);
+	}
 	if (isset($data['lockaid']) && $data['lockaid']>0) {
 		echo ' <em style="color:green;">', _('Lockdown'), '</em>';
 	}
@@ -764,10 +766,34 @@ function printCourseLine($data, $type=null) {
 		// echo ' <a class="noticetext" href="forums/newthreads.php?from=home&cid='.Sanitize::encodeUrlParam($data['id']).'">', sprintf(_('Posts (%d)'), $newpostcnt[$data['id']]), '</a>';
 	}
 	if ($type != 'teach' || ($data['ownerid']==$userid && $myrights<40) || $myrights<20) {
-		echo '<div class="delx"><button type="button" class="closebtn" onclick="hidefromcourselist(this,'.$data['id'].',\''.$type.'\');" title="'._("Hide from course list").'" aria-label="'._("Hide from course list").'"></button></div>';
+		echo '<div class="delx"><button type="button" class="stem-hide-class" onclick="hidefromcourselist(this,'.$data['id'].',\''.$type.'\');" title="'._("Hide from course list").'">'._('Hide').'</button></div>';
 	}
 	echo '</li>';
 
+}
+
+// what is waiting in a class, under its name on the teacher's home page
+function stemPrintClassStatus($data, $now) {
+	static $checked = 0;
+	// a few queries per class, so only for the classes a teacher is likely to be running now
+	if ($checked >= 12 || (isset($data['enddate']) && $now > $data['enddate'])) {
+		return;
+	}
+	$checked++;
+	require_once __DIR__ . '/includes/stemprogress.php';
+	$cid = Sanitize::onlyInt($data['id']);
+	$parts = [];
+	$toGrade = count(stemWaitingList($cid));
+	if ($toGrade > 0) {
+		$parts[] = '<a class="stem-todo" href="course/report-ungraded.php?cid='.$cid.'">'.sprintf(_('%d to grade'), $toGrade).'</a>';
+	}
+	$help = count(stemNeedsHelp($cid));
+	if ($help > 0) {
+		$parts[] = '<a href="course/course.php?folder=0&cid='.$cid.'">'.sprintf(_('%d may need help'), $help).'</a>';
+	}
+	if ($parts) {
+		echo '<span class="stem-class-status">'.implode(' &middot; ', $parts).'</span>';
+	}
 }
 
 function printMessagesGadget() {
