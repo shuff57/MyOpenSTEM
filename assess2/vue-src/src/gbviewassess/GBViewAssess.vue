@@ -4,9 +4,35 @@
       {{ $t('loading') }}
     </div>
     <div v-else class="gbmainview">
-      <h1>{{ $t(canEdit ? 'gradebook-grade_title' : 'gradebook-detail_title') }}</h1>
-      <h2><span class="pii-full-name">{{ aData.userfullname }}</span></h2>
-      <h3>{{ aData.name }}</h3>
+      <template v-if="canEdit">
+        <h1>{{ $t('gradebook-grade_title') }}</h1>
+        <h2><span class="pii-full-name">{{ aData.userfullname }}</span></h2>
+        <h3>{{ aData.name }}</h3>
+        <p v-if="fromWaiting && nextWaiting" class="gb-left">
+          {{ $t('gradebook-more_waiting', { n: nextWaiting.left }) }}
+        </p>
+      </template>
+      <template v-else>
+        <!-- a student reading their own work: what it was, how they did, what the teacher said -->
+        <h1>{{ aData.name }}</h1>
+        <p class="gb-summary gb-yourscore">
+          <strong v-if="aData.gbscore === 'N/A'">{{ $t('gradebook-avail_' + aData.scoresingb) }}</strong>
+          <strong v-else-if="ungradedCount === 0 || Number(aData.gbscore) > 0">
+            {{ $t(ungradedCount > 0 ? 'gradebook-score_so_far' : 'gradebook-your_score',
+              { score: aData.gbscore + '/' + aData.points_possible }) }}
+          </strong>
+          <strong v-if="ungradedCount > 0" class="gb-todo">{{ $t('gradebook-not_graded') }}</strong>
+        </p>
+        <gb-feedback
+          v-if="assessFeedback !== ''"
+          class="gb-teachersaid"
+          qn="top"
+          :label="$t('gradebook-teacher_said')"
+          :show="true"
+          :canedit="false"
+          :value="assessFeedback"
+        />
+      </template>
 
       <p v-if="canEdit" class="gb-summary">
         <strong v-if="ungradedCount > 0" class="gb-todo">{{ $t('gradebook-not_graded') }}</strong>
@@ -15,13 +41,12 @@
         <span>{{ $t('gradebook-gb_score') }}: <strong>{{ aData.gbscore }}/{{ aData.points_possible }}</strong></span>
       </p>
 
-      <component
-        :is="canEdit ? 'details' : 'div'"
+      <details
         class="gb-more"
         :open="openExtras || null"
         @toggle="showExtras = $event.target.open"
       >
-      <summary v-if="canEdit">{{ $t('gradebook-more') }}</summary>
+      <summary>{{ $t(canEdit ? 'gradebook-more' : 'gradebook-details') }}</summary>
       <div>
         {{ $t('gradebook-started') }}: {{ startedString }}<br/>
         {{ $t('gradebook-lastchange') }}: {{ lastchangeString }}
@@ -173,18 +198,18 @@
           {{ $t('gradebook-activitylog') }}
         </a>
       </div>
-      </component>
+      </details>
 
       <div v-if="aData.assess_versions.length == 0">
         {{ $t('gradebook-no_versions') }}
       </div>
       <div v-else class="gbmainview">
         <div>
-          <span v-if="!canEdit || aData.assess_versions.length > 1">{{ scoreCalc }}</span>
+          <span v-if="aData.assess_versions.length > 1">{{ scoreCalc }}</span>
           <div>
             <gb-assess-select
               style = "display: inline-block"
-              v-if = "(viewFull || aData.submitby === 'by_assessment') && (!canEdit || aData.assess_versions.length > 1)"
+              v-if = "(viewFull || aData.submitby === 'by_assessment') && aData.assess_versions.length > 1"
               :versions = "aData.assess_versions"
               :submitby = "aData.submitby"
               :haspractice = "aData.has_practice"
@@ -417,7 +442,7 @@
                 </em>
 
                 <gb-question-select
-                  v-if = "aData.submitby === 'by_question' && (qdata.length > 1 || !canEdit)"
+                  v-if = "aData.submitby === 'by_question' && qdata.length > 1"
                   :versions="qdata"
                   :selected="curQver[qn]"
                   :qn="qn"
@@ -508,7 +533,7 @@
         <gb-feedback
           qn="gen"
           :username="aData.userfullname"
-          :show="viewFull && ((canEdit && showGeneral) || assessFeedback !== '') && (!op_oneatatime || nextVisible === -1)"
+          :show="viewFull && canEdit && (showGeneral || assessFeedback !== '') && (!op_oneatatime || nextVisible === -1)"
           :canedit = "canEdit"
           :useeditor = "useEditor"
           :value = "assessFeedback"
@@ -543,7 +568,7 @@
             v-if = "canEdit"
             type = "button"
             :disabled = "!canSave"
-            class = "primary"
+            :class = "nextWaiting && savedMsg !== '' ? 'secondary' : 'primary'"
             @click = "submitChanges(false)"
           >
             {{ $t('gradebook-save') }}
@@ -552,7 +577,7 @@
             v-if = "canEdit && nextWaiting"
             type = "button"
             :disabled = "!canSave"
-            class = "secondary"
+            :class = "savedMsg !== '' ? 'primary' : 'secondary'"
             @click = "submitChanges(false, nextWaiting.url)"
           >
             {{ $t('gradebook-save_grade_next', { name: nextWaiting.name }) }}
@@ -860,7 +885,8 @@ export default {
       if (store.saving === '') {
         return '';
       } else if (store.saving === 'saved' && this.canEdit && this.aData.gbscore !== 'N/A') {
-        return this.$t('gradebook-saved_score', { score: this.aData.gbscore + '/' + this.aData.points_possible });
+        const saved = this.$t('gradebook-saved_score', { score: this.aData.gbscore + '/' + this.aData.points_possible });
+        return this.fromWaiting && !this.nextWaiting ? saved + ' ' + this.$t('gradebook-all_graded') : saved;
       } else {
         return this.$t('gradebook-' + store.saving);
       }
@@ -1245,6 +1271,17 @@ export default {
 }
 .gb-summary .gb-todo {
   margin-left: 0;
+}
+.gb-yourscore strong:first-child {
+  font-size: 1.3em;
+}
+.gb-teachersaid {
+  border-left: 4px solid var(--stem-action, #274c73);
+  padding: 4px 12px;
+  max-width: 45em;
+}
+.gb-teachersaid > span {
+  font-weight: bold;
 }
 .gb-more > summary {
   cursor: pointer;

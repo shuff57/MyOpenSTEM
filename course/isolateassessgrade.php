@@ -191,7 +191,7 @@
 
 	echo '<div class="cpmid stem-tool-group" role="group" aria-label="'._('Assessment grade tools').'">';
 	if ($aver > 1 && isset($teacherid) && !isset($_SESSION['stuview'])) {
-	    echo '<a class="abutton primary stem-grade-review-link" href="stemstudio.php?cid='.$cid.'&amp;aid='.$aid.'&amp;tab=ai#studio-grade-review">'
+	    echo '<a class="abutton stem-grade-review-link" href="stemstudio.php?cid='.$cid.'&amp;aid='.$aid.'&amp;tab=ai#studio-grade-review">'
 	        ._('AI grade review').'</a>';
 	}
 	$itemAnalysisPage = $aver > 1 ? 'gb-itemanalysis2.php' : 'gb-itemanalysis.php';

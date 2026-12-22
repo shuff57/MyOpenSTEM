@@ -106,11 +106,11 @@
     />
 
     <div v-if="showfull">
-      <span v-if="qdata.timeactive.total > 0">
+      <span v-if="canedit && qdata.timeactive.total > 0">
         {{ $t('gradebook-time_on_version') }}:
         {{ timeSpent }}.
       </span>
-      <span v-if="qdata.lastchange">
+      <span v-if="canedit && qdata.lastchange">
         {{ $t('gradebook-lastchange') }}
         {{ qdata.lastchange }}.
       </span>

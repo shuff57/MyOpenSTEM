@@ -1,8 +1,8 @@
 <template>
   <div v-show="show">
-    <span :id="'fblbl'+qn">{{ !username ?
+    <span :id="'fblbl'+qn">{{ label || (!username ?
       $t('gradebook-feedback') :
-      $t('gradebook-feedback_for', {name: username})
+      $t('gradebook-feedback_for', {name: username}))
     }}</span>:<br/>
     <textarea
       v-if="canedit && !useeditor"
@@ -37,7 +37,7 @@ import TinymceInput from '@/components/TinymceInput.vue';
 
 export default {
   name: 'GbFeedback',
-  props: ['show', 'canedit', 'useeditor', 'value', 'qn', 'username'],
+  props: ['show', 'canedit', 'useeditor', 'value', 'qn', 'username', 'label'],
   components: {
     TinymceInput
   },

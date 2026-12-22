@@ -655,6 +655,16 @@ gradebook-save = Save Changes
 gradebook-savenext = Save and Next Student
 gradebook-return = Return to Gradebook
 gradebook-grade_title = Grade work
+gradebook-more_waiting = 
+    { $n ->
+        [one] 1 more answer is waiting after this one.
+        *[other] {$n} more answers are waiting after this one.
+    }
+gradebook-all_graded = That was the last one waiting.
+gradebook-your_score = Your score: {$score}
+gradebook-score_so_far = Your score so far: {$score}
+gradebook-teacher_said = From your teacher
+gradebook-details = Dates and details
 gradebook-enter_number = Enter a number
 gradebook-not_graded = Not graded yet
 gradebook-not_graded_count = { $n ->

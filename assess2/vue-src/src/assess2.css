@@ -63,8 +63,9 @@
    display: inline-block;
  }
  .keybtn, .mq-math-mode .keybtn {
-   height: 28px;
-   padding: 4px;
+   min-height: 28px;
+   padding: 2px 8px;
+   font-size: .85rem;
    margin: -1px;
    border: 1px solid #ccc;
    vertical-align: middle;
@@ -76,7 +77,7 @@
    vertical-align: top;
  }
  .mq-math-mode .keybtn {
-  height: 22px;
+  min-height: 22px;
  }
  .mq-math-mode .keywrap svg {
   position: relative;

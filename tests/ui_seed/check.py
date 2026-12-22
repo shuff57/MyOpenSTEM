@@ -287,7 +287,13 @@ def check_grading_screen(browser):
         go(page, "/assess2/gbviewassess.php?cid=1&aid=2&uid=5")
         view = page.locator(".gbmainview").first
         view.get_by_text("Not graded yet").first.wait_for()
-        assert page.locator(".gb-more > summary").count() == 0, "a student gets the teacher's controls"
+        # students have a closed "Dates and details", with nothing in it or around it that changes a score
+        controls = ".scoredetails input, .gb-savebar button, .gb-more button, #assessoverride"
+        assert page.locator(controls).count() == 0, "a student gets the teacher's controls"
+        assert page.locator(".gb-more > summary", has_text="other actions").count() == 0, \
+            "a student gets the teacher's controls"
+        assert page.locator(".gb-more[open]").count() == 0, "dates and details start open for a student"
+        assert "0/10" not in page.locator(".gb-yourscore").inner_text(), "a student is shown a zero before grading"
         context.close()
 
         context, page = open_page(browser, "phone", "rrivera")
