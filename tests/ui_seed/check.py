@@ -149,7 +149,7 @@ def check_todo_list(browser):
 
 def check_status_words(browser):
     """The class page says in words where each assignment stands."""
-    expected = {"jprice": ["Finished \u00b7 Score 80%", "Not started"],
+    expected = {"jprice": ["All questions answered \u00b7 Score 80%", "Not started"],
                 "nkim": ["Started: 3 of 5 answered", "Waiting for your teacher to grade it"],
                 "pnair": ["Started: 2 of 4 answered"]}
     for user, words in expected.items():
@@ -172,7 +172,7 @@ def check_todo_rules(browser):
                "-f", root + "/deploy/nas/compose.yaml", "exec", "-T", "--user", "www-data", "app", "php"]
     with open(os.path.join(root, "tests/ui_seed/todo_rules.php")) as script:
         result = subprocess.run(command, stdin=script, capture_output=True, text=True, timeout=600)
-    assert result.returncode == 0 and "ok   turned in" in result.stdout, "todo_rules.php: " + result.stdout[-2000:]
+    assert result.returncode == 0 and "ok   extra time puts it back" in result.stdout, "todo_rules.php: " + result.stdout[-2000:]
 
 
 def main():

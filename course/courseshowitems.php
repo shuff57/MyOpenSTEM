@@ -807,7 +807,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
             } else {
                 $reviewdate = formatdate($line['reviewdate']);
             }
-            if (!$canedit) { //students read the same short dates as on their To do list
+            if (isset($studentid)) { //students read the same short dates as on their To do list
                 if ($line['enddate'] != 2000000000) {
                     $enddate = tzdate('D n/j, g:i a', $line['enddate']);
                 }
@@ -900,7 +900,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
             }
             //plain status line for the student
             $stemStatusLine = '';
-            if (!$canedit && isset($studentid)) {
+            if (!$canedit && isset($studentid) && empty($excused['A' . $typeid])) {
                 $stemState = stemItemState($line, $stemStates);
                 $words = stemStatusWords($stemState);
                 if ($showScoreInIcon && $line['ptsposs'] > 0 && isset($line['ptsearned']) && $stemState['state'] === 'done') {
@@ -1006,14 +1006,14 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 echo "<div class=title><b><a href=\"$assessUrl\"";
 
                 echo ">" . Sanitize::encodeStringForDisplay($line['name']) . "</a></b>", $stemStatusLine, "<BR> ";
-                if (!$canedit) {
+                if (isset($studentid)) {
                     echo sprintf(_('Was due %s.'), $enddate);
                 } else if ($line['ver'] > 1) {
                     echo sprintf(_('Past Due Date of %s.  Showing as Practice'), $enddate) . '.';
                 } else {
                     echo sprintf(_('Past Due Date of %s.  Showing as Review'), $enddate) . '.';
                 }
-                if ($canedit && $line['reviewdate'] != 2000000000) {
+                if (!isset($studentid) && $line['reviewdate'] != 2000000000) {
                     echo " ", _('until'), " $reviewdate \n";
                 }
                 if ($canuselatepass) {
@@ -1030,7 +1030,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 } else if (isset($_SESSION['stuview']) && $line['allowlate'] > 10 && ($now - $line['enddate']) < $latepasshrs * 3600) {
                     echo _(' LatePass Allowed');
                 }
-                if (!$canedit) {
+                if (isset($studentid)) {
                     echo '<br/><i>', _('You can still practice. Practice does not change your grade.');
                     if ($line['reviewdate'] != 2000000000) {
                         echo ' ', sprintf(_('Practice closes %s.'), $reviewdate);

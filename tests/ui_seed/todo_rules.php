@@ -127,5 +127,19 @@ $expect('open attempt', 'started', $state(['status' => 1]));
 $expect('a second try after turning in', 'retake', $state(['status' => 65]));
 $expect('time limit ran out', 'timeup', $state(['status' => 1, 'timelimitexp' => $now - 60]));
 $expect('turned in', 'done', $state(['status' => 64, 'lastchange' => $now]));
+$expect('time ran out, extra time given', 'started',
+    $state(['status' => 1, 'timelimitexp' => $now - 60, 'extratime' => 1]));
+$expect('turned in, extra time given', 'started',
+    $state(['status' => 64, 'lastchange' => $now, 'extratime' => 1]));
+
+$DBH->beginTransaction();
+$run('UPDATE imas_assessments SET timelimit=600 WHERE id=?', [$aid['slope']]);
+$run('INSERT INTO imas_assessment_records (assessmentid,userid,status,lastchange,starttime,timelimitexp,scoreddata)
+      VALUES (?,?,1,?,?,?,?)', [$aid['slope'], $uid, $now, $now - 900, $now - 60, '']);
+$expect('a quiz whose time ran out is off the list', [$homework], $todo());
+$run("INSERT INTO imas_exceptions (userid,assessmentid,itemtype,startdate,enddate,timeext) VALUES (?,?,'A',0,?,15)",
+    [$uid, $aid['slope'], $now + 2 * 86400]);
+$expect('extra time puts it back', [$quiz, $homework], $todo());
+$DBH->rollBack();
 
 exit($failed ? 1 : 0);

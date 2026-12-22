@@ -12,7 +12,8 @@ require_once __DIR__ . '/loaditemshowdata.php';
 
 /**
  * Where one assessment record stands.
- * @param array|null $rec  imas_assessment_records row (status, lastchange, timelimitexp, scoreddata) or null
+ * @param array|null $rec  imas_assessment_records row (status, lastchange, timelimitexp, scoreddata) or null;
+ *                        'extratime' is true when the teacher has given more time that isn't used yet
  * @return array ['state'=>none|started|retake|timeup|done|grading, 'answered'=>?int, 'total'=>?int]
  */
 function stemRecordState($rec, $now)
@@ -27,12 +28,15 @@ function stemRecordState($rec, $now)
     }
     $versions = $data['assess_versions'] ?? [];
 
-    if (($rec['status'] & 3) > 0) { // an attempt is open (by assessment), or questions remain (by question)
-        if ($rec['timelimitexp'] > 0 && $now > $rec['timelimitexp']) {
+    // unused extra time reopens a quiz that was turned in (assess2/startassess.php does this on the next start)
+    $extratime = !empty($rec['extratime']);
+    if (($rec['status'] & 3) > 0 || ($extratime && ($rec['status'] & 64) > 0)) {
+        // an attempt is open (by assessment), or questions remain (by question)
+        if (!$extratime && $rec['timelimitexp'] > 0 && $now > $rec['timelimitexp']) {
             $out['state'] = 'timeup';
             return $out;
         }
-        $out['state'] = (($rec['status'] & 64) > 0) ? 'retake' : 'started';
+        $out['state'] = (($rec['status'] & 64) > 0 && !$extratime) ? 'retake' : 'started';
         if ($versions) {
             $last = $versions[count($versions) - 1];
             $autosaves = (($rec['status'] & 1) > 0) ? ($data['autosaves'] ?? []) : [];
@@ -75,7 +79,9 @@ function stemRecordStates($aids, $userid)
         return $states;
     }
     $ph = Sanitize::generateQueryPlaceholders($aids);
-    $stm = $DBH->prepare("SELECT r.assessmentid,r.status,r.lastchange,r.timelimitexp,r.scoreddata,a.submitby
+    $stm = $DBH->prepare("SELECT r.assessmentid,r.status,r.lastchange,r.timelimitexp,r.scoreddata,a.submitby,
+        (a.timelimit<>0 AND EXISTS(SELECT 1 FROM imas_exceptions AS e WHERE e.userid=r.userid
+            AND e.assessmentid=r.assessmentid AND e.itemtype='A' AND e.timeext>0)) AS extratime
         FROM imas_assessment_records AS r JOIN imas_assessments AS a ON a.id=r.assessmentid
         WHERE r.userid=? AND r.assessmentid IN ($ph)");
     $stm->execute(array_merge([$userid], array_values($aids)));
@@ -104,7 +110,8 @@ function stemStatusWords($st)
         case 'timeup':
             return _('Time is up');
         case 'done':
-            return ($st['submitby'] ?? '') === 'by_question' ? _('Finished') : _('Turned in');
+            // by question, this state means every question has an answer, not that each is right
+            return ($st['submitby'] ?? '') === 'by_question' ? _('All questions answered') : _('Turned in');
         case 'grading':
             return _('Turned in. Waiting for your teacher to grade it');
     }
@@ -225,6 +232,8 @@ function stemOpenWorkFor($courseid, $uid, $preview)
         $work[] = [
             'aid' => $line['id'], 'cid' => $courseid, 'name' => $line['name'], 'enddate' => $line['enddate'],
             'status' => $st,
+            // an older timed assessment starts its clock as soon as it loads, so ask first
+            'timed' => $line['ver'] == 1 && $line['timelimit'] != 0,
             'url' => $line['ver'] > 1 ? "assess2/?cid=$courseid&aid={$line['id']}"
                 : "assessment/showtest.php?id={$line['id']}&cid=$courseid",
         ];
@@ -267,7 +276,9 @@ function stemTodoList($work, $root, $classes = [])
         if (isset($classes[$w['cid']])) {
             array_unshift($meta, $classes[$w['cid']]);
         }
-        $out .= '<li><a href="' . Sanitize::encodeStringForDisplay($root . $w['url']) . '">'
+        $ask = !empty($w['timed']) ? ' onclick="return confirm(\'' . Sanitize::encodeStringForJavascript(
+            _('This assignment has a time limit. Choose OK to start or continue.')) . '\')"' : '';
+        $out .= '<li><a href="' . Sanitize::encodeStringForDisplay($root . $w['url']) . '"' . $ask . '>'
             . '<span class="stem-todo-name">' . Sanitize::encodeStringForDisplay($w['name']) . '</span>'
             . ' <span class="stem-todo-meta">' . Sanitize::encodeStringForDisplay(implode(' · ', $meta)) . '</span>'
             . ' <span class="stem-todo-go">' . ($w['status']['state'] === 'none' ? _('Start') : _('Continue')) . '</span>'
