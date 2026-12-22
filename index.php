@@ -86,16 +86,16 @@ if ($myrights>15) {
   	var cid = $(el).attr("data-cid");
   	if ($(el).attr("data-isowner")=="true" && '.($myrights>39?'true':'false').') {
   		var thishtml = html + \' <li><a href="admin/forms.php?from=home&action=modify&id=\'+cid+\'">'._('Settings').'</a></li>\';
-  		thishtml += \' <li><a href="#" onclick="hidefromcourselist(this,\'+cid+\',\\\'teach\\\');return false;">'._('Hide from course list').'</a></li>\';
+  		thishtml += \' <li><a href="#" onclick="hidefromcourselist(this,\'+cid+\',\\\'teach\\\');return false;">'._('Hide from class list').'</a></li>\';
   		thishtml += \' <li><a href="admin/addremoveteachers.php?from=home&id=\'+cid+\'">'._('Add/remove teachers').'</a></li>\';
   		thishtml += \' <li><a href="admin/transfercourse.php?from=home&id=\'+cid+\'">'._('Transfer ownership').'</a></li>\';
   		thishtml += \' <li><a href="admin/teacherauditlog.php?from=home&cid=\'+cid+\'">'._('Teacher Activity Log').'</a></li>\';	
-		thishtml += \' <li><a href="admin/forms.php?from=home&action=addcourse&ctc=\'+cid+\'">'._('Copy Course').'</a></li>\';	
+		thishtml += \' <li><a href="admin/forms.php?from=home&action=addcourse&ctc=\'+cid+\'">'._('Copy Class').'</a></li>\';	
   		thishtml += \' <li><a href="admin/forms.php?from=home&action=delete&id=\'+cid+\'">'._('Delete').'</a></li>\';
   		thishtml += \'</ul></div>\';
   		$(el).append(thishtml);
   	} else if ($(el).attr("data-isowner")!="true") {
-  		var thishtml = html + \' <li><a href="#" onclick="hidefromcourselist(this,\'+cid+\',\\\'teach\\\');return false;">'._('Hide from course list').'</a></li>\';
+  		var thishtml = html + \' <li><a href="#" onclick="hidefromcourselist(this,\'+cid+\',\\\'teach\\\');return false;">'._('Hide from class list').'</a></li>\';
   		thishtml += \' <li><a href="#" onclick="removeSelfAsCoteacher(this,\'+cid+\');return false;">'._('Remove yourself as a co-teacher').'</a></li>\';
   		thishtml += \'</ul></div>\';
   		$(el).append(thishtml);
@@ -456,56 +456,56 @@ $homeSteps = [];
 if ($pendingEducator) {
 	$homeSteps[] = [
 		'title' => _('Check your educator request'),
-		'body' => _('Open Messages to check for a decision. Once your access is approved, your teaching courses will appear here.'),
+		'body' => _('Open Messages to check for a decision. Once your access is approved, your teaching classes will appear here.'),
 		'action' => [_('Open Messages'), 'msgs/msglist.php?cid=0'],
 	];
 } else if ($myrights > 10) {
 	if (count($page_teacherCourseData) > 0) {
 		$homeSteps[] = [
-			'title' => _('Open your teaching course'),
-			'body' => _('Choose a course under Courses you’re teaching. Open Course tour there to see how to add an assessment or find work to grade.'),
+			'title' => _('Open your teaching class'),
+			'body' => _('Choose a class under Classes you’re teaching. Open Class tour there to see how to add an assessment or find work to grade.'),
 		];
 		if (count($page_teacherCourseData) === 1) {
 			$courseId = (int) reset($page_teacherCourseData)['id'];
-			$homeSteps[0]['action'] = [_('Open course'), "course/course.php?cid=$courseId"];
+			$homeSteps[0]['action'] = [_('Open class'), "course/course.php?cid=$courseId"];
 		}
 	} else if (!empty($teachhashiddencourses)) {
 		$homeSteps[] = [
-			'title' => _('Find a hidden course'),
-			'body' => _('Choose View hidden courses to find or restore a course you teach.'),
-			'action' => [_('View hidden courses'), 'admin/unhidefromcourselist.php?type=teach'],
+			'title' => _('Find a hidden class'),
+			'body' => _('Choose View hidden classes to find or restore a class you teach.'),
+			'action' => [_('View hidden classes'), 'admin/unhidefromcourselist.php?type=teach'],
 		];
 	} else if ($myrights > 39) {
 		$homeSteps[] = [
-			'title' => _('Set up your first course'),
-			'body' => _('Choose Add course to create a class. Your course will appear under Courses you’re teaching.'),
-			'action' => [_('Add course'), 'admin/addcourse.php'],
+			'title' => _('Set up your first class'),
+			'body' => _('Choose Add class to create a class. Your class will appear under Classes you’re teaching.'),
+			'action' => [_('Add class'), 'admin/addcourse.php'],
 		];
 	} else {
 		$homeSteps[] = [
-			'title' => _('Find your teaching course'),
-			'body' => _('Ask your course organizer to add you as a teacher. Your class will appear under Courses you’re teaching.'),
+			'title' => _('Find your teaching class'),
+			'body' => _('Ask your class organizer to add you as a teacher. Your class will appear under Classes you’re teaching.'),
 		];
 	}
 }
 if (!$pendingEducator && ($myrights <= 10 || count($page_studentCourseData) > 0)) {
 	if (count($page_studentCourseData) > 0) {
 		$homeSteps[] = [
-			'title' => _('Find your course'),
-			'body' => _('Choose your class under Courses you’re taking. If it starts later, check the start date beside the name. Open Course tour inside the class to find assignments and grades.'),
+			'title' => _('Find your class'),
+			'body' => _('Choose your class under Classes you’re taking. If it starts later, check the start date beside the name. Open Class tour inside the class to find assignments and grades.'),
 		];
 		if (count($page_studentCourseData) === 1) {
 			$course = reset($page_studentCourseData);
 			if (empty($course['locked']) && time() > $course['startdate']) {
 				$courseId = (int)$course['id'];
-				$homeSteps[array_key_last($homeSteps)]['action'] = [_('Open course'), "course/course.php?cid=$courseId"];
+				$homeSteps[array_key_last($homeSteps)]['action'] = [_('Open class'), "course/course.php?cid=$courseId"];
 			}
 		}
 	} else if ($stuhashiddencourses) {
 		$homeSteps[] = [
-			'title' => _('Find a hidden course'),
-			'body' => _('Choose View hidden courses to find or restore a course you’re taking.'),
-			'action' => [_('View hidden courses'), 'admin/unhidefromcourselist.php?type=take'],
+			'title' => _('Find a hidden class'),
+			'body' => _('Choose View hidden classes to find or restore a class you’re taking.'),
+			'action' => [_('View hidden classes'), 'admin/unhidefromcourselist.php?type=take'],
 		];
 	} else if ($myrights > 5 && !str_starts_with($username, 'lti-')) {
 		$homeSteps[] = [
@@ -515,7 +515,7 @@ if (!$pendingEducator && ($myrights <= 10 || count($page_studentCourseData) > 0)
 			'media' => 'student-join-course',
 		];
 	} else if (str_starts_with($username, 'lti-')) {
-		$homeSteps[] = ['title' => _('Find your course'), 'body' => _('Open your class from your school’s course site.')];
+		$homeSteps[] = ['title' => _('Find your class'), 'body' => _('Open your class from your school’s learning site.')];
 	}
 }
 if ($homeSteps) {
@@ -601,14 +601,14 @@ for ($i=0; $i<3; $i++) {
 		switch ($pagelayout[$i][$j]) {
 			case 0:
 				if ($myrights>10) {
-					printCourses($page_teacherCourseData,_('Courses you\'re teaching'),'teach',$teachhashiddencourses);
+					printCourses($page_teacherCourseData,_('Classes you\'re teaching'),'teach',$teachhashiddencourses);
 				}
 				break;
 			case 1:
-				printCourses($page_tutorCourseData,_('Courses you\'re tutoring'),'tutor',$tutorhashiddencourses);
+				printCourses($page_tutorCourseData,_('Classes you\'re tutoring'),'tutor',$tutorhashiddencourses);
 				break;
 			case 2:
-				printCourses($page_studentCourseData,_('Courses you\'re taking'),'take',$stuhashiddencourses);
+				printCourses($page_studentCourseData,_('Classes you\'re taking'),'take',$stuhashiddencourses);
 				break;
 			case 10:
 				printMessagesGadget();
@@ -635,7 +635,7 @@ function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 	$canJoin = $type === 'take' && $myrights > 5 && substr($username, 0, 4) !== 'lti-';
 	echo '<div class="block stem-course-list-heading"><h2>'.$title.'</h2>';
 	if ($type === 'teach' && $myrights > 39) {
-		echo '<a class="abutton" href="admin/addcourse.php">', _('Add course'), '</a>';
+		echo '<a class="abutton" href="admin/addcourse.php">', _('Add class'), '</a>';
 	} else if ($canJoin) {
 		echo '<a class="abutton" href="', Sanitize::encodeStringForDisplay($joinCoursePath), '">', _('Join a class'), '</a>';
 	}
@@ -656,13 +656,13 @@ function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 		}
 	}
 	if ($type=='teach' && $myrights>39 && count($data)==0) {
-		echo '<li>', _('Add a course to start creating assessments.'), '</li>';
+		echo '<li>', _('Add a class to start creating assessments.'), '</li>';
 	} else if ($type=='teach' && $myrights<13 && $myrights>10 && count($data)==0) {
 		echo '<li>', _('Your educator account is pending review. Check Messages for a decision.'), '</li>';
 	} else if ($type === 'take' && count($data) === 0) {
 		echo '<li>', $canJoin && $myrights <= 10
-			? _('Use the course ID or enrollment link from your teacher to join a course.')
-			: _('You are not enrolled in any student courses.'), '</li>';
+			? _('Use the class ID or enrollment link from your teacher to join a class.')
+			: _('You are not enrolled in any student classes.'), '</li>';
 	}
 	echo '</ul>';
 
@@ -676,15 +676,15 @@ function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 		}
 		if ($hasCleanup) {
 			echo '<p class="small info"><span class="warn">**</span> ';
-			echo _('course is scheduled for cleanup').'</p>';
+			echo _('class is scheduled for cleanup').'</p>';
 		}
 	}
     echo '<div class="center">';
     if (count($data)>0) {
-        echo '<a class="small" href="admin/modcourseorder.php?type='.$type.'">',_('Change Course Order'),'</a>';
+        echo '<a class="small" href="admin/modcourseorder.php?type='.$type.'">',_('Change Class Order'),'</a>';
     }
     //echo '</div><div class="center">';
-    echo '<span id="unhidelink'.$type.'" '.($hashiddencourses?'':'style="display:none"').'><br><a class="small" href="admin/unhidefromcourselist.php?type='.$type.'">',_('View hidden courses'),'</a></span> ';
+    echo '<span id="unhidelink'.$type.'" '.($hashiddencourses?'':'style="display:none"').'><br><a class="small" href="admin/unhidefromcourselist.php?type='.$type.'">',_('View hidden classes'),'</a></span> ';
     if ($type=='teach') {
 		echo '<br>';
 		if (count($data)>0) {
@@ -733,7 +733,7 @@ function printCourseLine($data, $type=null) {
 		echo Sanitize::encodeStringForDisplay($data['name']);
 	}
 	if ($type=='teach' && $data['cleanupdate']>1) {
-		echo ' <span style="color:orange;" title="'._('course is scheduled for cleanup').'">**</span>';
+		echo ' <span style="color:orange;" title="'._('class is scheduled for cleanup').'">**</span>';
 	}
 	if (isset($data['available']) && (($data['available']&1)==1)) {
 		echo ' <em style="color:green;" class=small>', _('Unavailable'), '</em>';
@@ -780,7 +780,7 @@ function printMessagesGadget() {
 		echo '</div></div>';
 		return;
 	}
-	echo '<table class="gb narrowcards" id="newmsglist"><thead><tr><th class="cardtitle">', _('Message'), '</th><th>', _('From'), '</th><th>', _('Course'), '</th><th>' ,_('Sent'), '</th></tr></thead>';
+	echo '<table class="gb narrowcards" id="newmsglist"><thead><tr><th class="cardtitle">', _('Message'), '</th><th>', _('From'), '</th><th>', _('Class'), '</th><th>' ,_('Sent'), '</th></tr></thead>';
 	echo '<tbody>';
 	foreach ($page_newmessagelist as $line) {
 		echo '<tr>';
@@ -843,7 +843,7 @@ function printPostsGadget() {
 		$threaddata[$tline['id']] = $tline;
 	}
 
-	echo '<table class="gb narrowcards" id="newpostlist"><thead><tr><th class="cardtitle">', _('Thread'), '</th><th>', _('Started By'), '</th><th>', _('Course'), '</th><th>', _('Last Post'), '</th></tr></thead>';
+	echo '<table class="gb narrowcards" id="newpostlist"><thead><tr><th class="cardtitle">', _('Thread'), '</th><th>', _('Started By'), '</th><th>', _('Class'), '</th><th>', _('Last Post'), '</th></tr></thead>';
 	echo '<tbody>';
 	foreach ($page_newpostlist as $line) {
 		if (!isset($threaddata[$line['threadid']])) { 

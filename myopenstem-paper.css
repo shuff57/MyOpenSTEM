@@ -1075,3 +1075,6 @@ body.stem-guide {
 .stem-assign button:disabled { opacity: .5; cursor: not-allowed; }
 .stem-assign label { display: flex; flex-direction: column; gap: .2em; font-weight: 700; }
 .stem-done { padding: .8em 1em; background: var(--stem-tint); border-left: 4px solid var(--stem-action); font-weight: 700; }
+/* one frame per disclosure: the themed summary is the box, so drop the legacy border around it */
+body.stem-paper-shell details:is(.stem-onboarding, .stem-course-more-tools, .stem-assessment-advanced, .stem-assessment-description, .stem-assessment-option, .assignment-timing) { border: 0; padding: 0; }
+body.stem-paper-shell details:is(.stem-onboarding, .stem-course-more-tools, .stem-assessment-advanced, .stem-assessment-description, .stem-assessment-option, .assignment-timing)[open] > summary { border-bottom: 0; }

@@ -91,7 +91,7 @@ def check_no_repeated_links(browser):
     side = page.locator("#leftcontent").inner_text()
     for word in ("Roster", "Gradebook", "Messages", "Forums", "Calendar", "Log Out"):
         assert word not in side, "side column still lists " + word
-    assert "Course Settings" in side
+    assert "Class Settings" in side
     context.close()
     context, page = open_page(browser, "laptop", "jprice")
     go(page, "/course/course.php?cid=1")
@@ -105,7 +105,7 @@ def check_student_keeps_course_map(browser):
     context, page = open_page(browser, "phone", "jprice")
     go(page, "/course/course.php?cid=1")
     page.locator("details.stem-menu > summary").click()
-    assert page.locator("details.stem-menu a", has_text="Course Map").is_visible(), "no Course Map in the Menu"
+    assert page.locator("details.stem-menu a", has_text="Class Map").is_visible(), "no Class Map in the Menu"
     context.close()
 
 

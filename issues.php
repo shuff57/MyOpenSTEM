@@ -165,7 +165,7 @@ require __DIR__ . '/header.php';
 ?>
 <div class="stem-issues-page">
     <nav class="breadcrumb" aria-label="<?= _('Breadcrumb') ?>">
-        <a href="index.php"><?= _('My courses') ?></a>
+        <a href="index.php"><?= _('My classes') ?></a>
         <?php if ($issueId || !$stemIssueDialog) { ?>
             <span aria-hidden="true"> › </span><a href="issues.php"><?= _('Issues') ?></a>
         <?php } ?>

@@ -952,7 +952,7 @@ switch($_GET['action']) {
 		break;
 	case "resetpw":
 		if ($gb == '') {
-			echo '<div class="breadcrumb"><a href="index.php">', isset($userid) ? _('My courses') : _('Back to sign in'), '</a></div>';
+			echo '<div class="breadcrumb"><a href="index.php">', isset($userid) ? _('My classes') : _('Back to sign in'), '</a></div>';
 		}
 		echo '<div id="headerforms" class="pagetitle"><h1>',_('Reset password'),'</h1></div>';
         if (isset($_GET['code']) && is_string($_GET['code'])) {
@@ -1006,7 +1006,7 @@ switch($_GET['action']) {
 		break;
 	case "lookupusername":
 		if ($gb == '') {
-			echo '<div class="breadcrumb"><a href="index.php">', isset($userid) ? _('My courses') : _('Back to sign in'), '</a></div>';
+			echo '<div class="breadcrumb"><a href="index.php">', isset($userid) ? _('My classes') : _('Back to sign in'), '</a></div>';
 		}
 		echo '<div id="headerforms" class="pagetitle"><h1>',_('Find your username'),'</h1></div>';
 		echo "<form id=\"pageform\" method=post action=\"actions.php?action=lookupusername$gb\">\n";

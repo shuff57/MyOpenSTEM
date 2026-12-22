@@ -178,15 +178,15 @@ function showitemtree($items,$parent,$greyitems=0) {
 echo '<div class="breadcrumb">';
 echo $breadcrumbbase;
 echo "<a href=\"course.php?cid=$cid&folder=0\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
-echo _('Course Map');
+echo _('Class Map');
 echo '</div>';
 
-echo '<div id="headercoursemap" class="pagetitle"><h1>'._('Course Map').'</h1></div>';
+echo '<div id="headercoursemap" class="pagetitle"><h1>'._('Class Map').'</h1></div>';
 ob_start();
 showitemtree($items,'0');
 $tree = ob_get_clean();
 if ($tree === '') {
-	echo '<p>'._('There are no course items to show.').'</p>';
+	echo '<p>'._('There are no class items to show.').'</p>';
 } else {
 	echo '<ul class="qview coursemap">'.$tree.'</ul>';
 }

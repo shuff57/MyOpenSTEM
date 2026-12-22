@@ -466,7 +466,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 	}
 	gbstudisp($stu);
 	echo "<div>", _('Meanings:'), ' <ul class="inlineul">';
-	echo '<li>'._('IP-In Progress (some unattempted questions)').'</li>';
+	echo '<li>'._('In progress: some questions not tried yet').'</li>';
 	echo '<li>'._('UA-Unsubmitted attempt').'</li>';
 	echo '<li>'._('OT-overtime').'</li>';
 	echo '<li>'._('PT-practice test').'</li>';
@@ -963,10 +963,10 @@ function gbstudisp($stu) {
 	}
 	echo '<th>', _('Item'), '</th><th>', _('Percent'), '</th><th>', _('Grade'), '</th><th>', _('Possible'), '</th>';
 	if ($stu>0 && $isteacher) {
-		echo '<th>', _('Time Spent (In Questions)'), '</th>';
+		echo '<th>', _('Time on questions'), '</th>';
 		$sarr = "false,'S','N','N','N','N'";
 	} else if ($stu==-1) {
-		echo '<th>', _('Time Spent (In Questions)'), '</th>';
+		echo '<th>', _('Time on questions'), '</th>';
 		$sarr = "'S','N','N','N','N'";
 	} else {
 		$sarr = "'S','N','N','N'";
@@ -1247,7 +1247,7 @@ function gbstudisp($stu) {
                     if ($gbt[1][1][$i][3]==1 && $gbt[1][1][$i][0] !== 'NC') {
                         echo ' (NC)';
                     } else if ($gbt[1][1][$i][3]==2) {
-                        echo ' (IP)';
+                        echo ' (' . _('in progress') . ')';
                     } else if ($gbt[1][1][$i][3]==5) {
                         echo ' (UA)';
                     } else if ($gbt[1][1][$i][3]==3) {
@@ -1861,10 +1861,10 @@ function gbinstrdisp() {
 			}
 			$d2 .= "</select>";
 		} else if ($gbt[0][0][$i]=='Name') {
-			$d2 .= '<span class="small">N='.(count($gbt)-2).'</span><br/>';
+			$d2 .= '<span class="small">'.sprintf(ngettext('%d student', '%d students', count($gbt)-2), count($gbt)-2).'</span><br/>';
 			$d2 .= "<select id=\"lockedtoggle\" onchange=\"chglockedtoggle()\" aria-label=\"". _('Display locked students') ."\">";
-			$d2 .= "<option value=0 ". ($hidelocked==0?'selected':'') .">". _('Show Locked'). "</option>";
-			$d2 .= "<option value=1 ". ($hidelocked==1?'selected':'') .">". _('Hide Locked'). "</option>";
+			$d2 .= "<option value=0 ". ($hidelocked==0?'selected':'') .">". _('Include locked-out students'). "</option>";
+			$d2 .= "<option value=1 ". ($hidelocked==1?'selected':'') .">". _('Hide locked-out students'). "</option>";
 			$d2 .= "</select>";
 		}
 		$row2 .= str_replace(array('<th'),array('<td'),$th) . $d2 . '</div></td>';
@@ -2100,7 +2100,7 @@ function gbinstrdisp() {
                             if ($gbt[$i][1][$j][3]==1) {
                                 echo ' (NC)';
                             } else if ($gbt[$i][1][$j][3]==2) {
-                                echo ' (IP)';
+                                echo ' (' . _('in progress') . ')';
                             } else if ($gbt[$i][1][$j][3]==5) {
                                 echo ' (UA)';
                             } else if ($gbt[$i][1][$j][3]==3) {

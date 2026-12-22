@@ -198,6 +198,8 @@
 }
 
 .stem-issue-primary,
+.stem-issue-primary:link,
+.stem-issue-primary:visited,
 .stem-issue-actions .stem-issue-primary {
     background: var(--stem-action);
     color: white;
