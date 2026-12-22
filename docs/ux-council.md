@@ -131,6 +131,14 @@ the capture skipped key events; typed with real keys, the warning appears.
 
 The first Sonnet grading of the 81 pictures was voided: that seat had consulted an advisor model, so its numbers were not its own. It graded again, alone. Every panel, tester and critic brief now forbids outside help, and the session log is checked for it. Eight of the eleven baseline testers had also consulted one; their runs stand as failures, since help could only have made a pass more likely.
 
+## Void grading, 2026-12-22 (merged build 0a2a8e101, after the task-first pass)
+
+Both members graded the full 81-picture set. The phone picture of a score being saved showed "Saved": closing the
+laptop page had released the held save, which reached the server before the phone picture was taken. The scores are
+therefore void and are not in the scorecard. Their gaps were used as a worklist for a second structural pass. The
+capture script now restores the data before each picture of that scene. The baseline picture of the same scene was
+checked and shows "Saving...".
+
 ## Phase A: locked
 
 ## Phase B: locked
