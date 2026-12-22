@@ -39,7 +39,7 @@ if (isset($_POST['cat'])) {
     $foundlist = [];
     function addtolist($d, $addtxt = '') {
         global $cid, $foundlist;
-        $out = '<li><a href="../assess2/gbviewassess.php?cid='.$cid.'&amp;aid='.$d['id'].'&amp;uid='.$d['userid'].'" target="_blank" rel="noopener">';
+        $out = '<li><a href="../assess2/gbviewassess.php?cid='.$cid.'&amp;aid='.$d['id'].'&amp;uid='.$d['userid'].'&amp;from=waiting">';
         $out .= Sanitize::encodeStringForDisplay(sprintf(_('%s for %s, %s'), $d['name'], $d['LastName'], $d['FirstName']));
         $out .= '</a> '.Sanitize::encodeStringForDisplay($addtxt).'</li>';
         $foundlist[] = $out;
@@ -122,11 +122,13 @@ $stm = $DBH->prepare('SELECT id,name FROM imas_gbcats WHERE courseid=? ORDER BY 
 $stm->execute([$cid]);
 $gbcats = $stm->fetchAll(PDO::FETCH_KEY_PAIR);
 
-$pagetitle = _('Find work to grade');
+require_once "../includes/stemprogress.php";
+
+$pagetitle = _('Work to grade');
 
 $curBreadcrumb = $breadcrumbbase;
 $curBreadcrumb .= "<a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-$curBreadcrumb .= "&gt; <a href=\"coursereports.php?cid=$cid\">" . _('Course Reports') . "</a> ";
+$curBreadcrumb .= "&gt; <a href=\"gradebook.php?cid=$cid\">" . _('Gradebook') . "</a> ";
 
 
 require_once "../header.php";
@@ -163,6 +165,9 @@ require_once "../header.php";
 echo '<div class="breadcrumb">'. $curBreadcrumb . '&gt; '.$pagetitle.'</div>';
 echo '<div class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
 
+echo stemWaitingHtml(stemWaitingList($cid), $cid);
+
+echo '<details class="stem-grade-more"><summary>'._('Search for other work').'</summary>';
 echo '<form id="grade-search" class="cpmid stem-grade-search" method="post">';
 echo '<div class="stem-gradebook-filters">';
 echo '<label>'._('Gradebook category');
@@ -188,5 +193,6 @@ echo '</fieldset>';
 echo '<button class="primary" type="submit">'._('Search submissions').'</button></form>';
 echo '<div id="grade-search-status" role="status"></div>';
 echo '<div id="grade-search-results"></div>';
+echo '</details>';
 
 require_once '../footer.php';

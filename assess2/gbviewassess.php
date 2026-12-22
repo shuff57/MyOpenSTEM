@@ -17,7 +17,9 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid)) {
 $stu = Sanitize::onlyInt($_GET['stu'] ?? 0);
 
 $from = $_GET['from'] ?? '';
-if ($from=='isolate') {
+if ($from=='waiting') {
+  $exitUrl = $GLOBALS['basesiteurl'] . "/course/report-ungraded.php?cid=$cid";
+} else if ($from=='isolate') {
   $exitUrl =  $GLOBALS['basesiteurl'] . "/course/isolateassessgrade.php?stu=$stu&cid=$cid&aid=$aid";
 } else if ($from=='gisolate') {
   $exitUrl = $GLOBALS['basesiteurl'] . "/course/isolateassessbygroup.php?stu=$stu&cid=$cid&aid=$aid";
@@ -71,7 +73,10 @@ if ((!$isltilimited || $_SESSION['ltirole']!='learner') && !$inTreeReader && !$i
     echo Sanitize::encodeStringForDisplay($coursename);
     echo '</a> &gt; ';
   }
-  if ($stu>0) {
+  if ($from=='waiting') {
+    echo "<a href=\"$imasroot/course/gradebook.php?stu=0&cid=$cid\">"._('Gradebook')."</a> ";
+    echo "&gt; <a href=\"$imasroot/course/report-ungraded.php?cid=$cid\">"._('Work to grade')."</a> &gt; ";
+  } else if ($stu>0) {
     echo "<a href=\"$imasroot/course/gradebook.php?stu=0&cid=$cid\">"._('Gradebook')."</a> ";
     echo "&gt; <a href=\"$imasroot/course/gradebook.php?stu=$stu&cid=$cid\">"._('Student Detail')."</a> &gt; ";
   } else if ($from=="isolate") {

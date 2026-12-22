@@ -604,7 +604,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 
 	if ($isteacher) {
         echo '<div class="stem-gradebook-actions" role="group" aria-label="'._('Gradebook actions').'">';
-        echo '<a class="abutton primary" href="report-ungraded.php?cid='.$cid.'">'._('Find work to grade').'</a>';
+        echo '<a class="abutton primary" href="report-ungraded.php?cid='.$cid.'">'._('Work to grade').'</a>';
 		echo '<span class="dropdown">';
 		echo ' <button type="button" class="dropdown-toggle arrow-down" id="dropdownMenu'.$i.'" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
 		echo _('Offline grades').'</button>';

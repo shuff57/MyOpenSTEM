@@ -776,6 +776,11 @@ if ($overwriteBody==1) {
        echo stemTodoList(stemOpenWork($cid, $userid, isset($_SESSION['stuview'])), '../');
    }
    if (isset($teacherid) && $quickview !== 'on' && $_GET['folder'] == '0') {
+       $stemToGrade = count(stemWaitingList($cid));
+       if ($stemToGrade > 0) {
+           echo '<p class="stem-grade-now"><a class="abutton primary" href="report-ungraded.php?cid=' . $cid . '">'
+               . sprintf(_('Grade work (%d waiting)'), $stemToGrade) . '</a></p>';
+       }
        echo stemHelpList(stemNeedsHelp($cid), $cid);
    }
    if ($quickview !== 'on' && empty($ispublic) && !isset($_SESSION['ltiitemtype']) && !isset($instrPreviewId) &&
