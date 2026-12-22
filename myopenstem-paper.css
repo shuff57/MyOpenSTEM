@@ -1104,3 +1104,13 @@ body.stem-paper-shell details:is(.stem-course-more-tools, .assignment-timing)[op
 
 .stem-paper-shell .stem-roster-table > table { inline-size: 100%; }
 .stem-paper-shell.stem-course-page #viewbuttoncont.stem-course-views { margin-block-start: 1rem; }
+
+/* Gradebook: the answer first, the controls folded away */
+.stem-paper-shell .stem-gb-options { margin: 0 0 1rem; }
+.stem-paper-shell .stem-gb-options > summary { cursor: pointer; color: var(--stem-action); padding: .4rem 0; font-family: var(--stem-ui-font); }
+.stem-paper-shell .stem-gb-options > summary ~ * { margin-block-start: .5rem; }
+.stem-sofar { font-size: 1.2rem; margin: .5rem 0 1rem; padding: .8rem 1rem; background: var(--stem-surface); border: 1px solid var(--stem-border); border-inline-start: 4px solid var(--stem-action); border-radius: var(--stem-radius); }
+.stem-sofar strong { font-size: 1.35rem; }
+.stem-sofar span { display: block; font-size: 1rem; color: var(--stem-quiet); }
+.stem-why { border-inline-start: 4px solid var(--stem-warm); padding: .5rem .8rem; background: var(--stem-surface); }
+.stem-missing { color: var(--stem-warm); font-weight: 700; }

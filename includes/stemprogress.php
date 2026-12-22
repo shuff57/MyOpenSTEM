@@ -465,6 +465,25 @@ function stemNeedsHelp($cid)
     return $help;
 }
 
+/** In words, why a student is on the "May need help" list */
+function stemHelpWhy($row)
+{
+    $why = [];
+    if ($row['missing'] > 0) {
+        $why[] = sprintf(ngettext('%d past-due assignment not finished', '%d past-due assignments not finished',
+            $row['missing']), $row['missing']);
+    }
+    if ($row['avg'] !== null && $row['avg'] < 60) {
+        $why[] = sprintf(ngettext('has %1$d%% of the points on %2$d graded assignment',
+            'has %1$d%% of the points on %2$d graded assignments', $row['scored']), round($row['avg']),
+            $row['scored']);
+    }
+    if ($row['scored'] == 0) {
+        $why[] = _('no graded work yet');
+    }
+    return $why;
+}
+
 /** The "May need help" list, or nothing when nobody is listed */
 function stemHelpList($help, $cid)
 {
@@ -474,19 +493,7 @@ function stemHelpList($help, $cid)
     $out = '<section class="stem-help" aria-labelledby="stem-help-heading"><h2 id="stem-help-heading">'
         . sprintf(_('May need help (%d)'), count($help)) . '</h2><ul>';
     foreach ($help as $row) {
-        $why = [];
-        if ($row['missing'] > 0) {
-            $why[] = sprintf(ngettext('%d past-due assignment not finished', '%d past-due assignments not finished',
-                $row['missing']), $row['missing']);
-        }
-        if ($row['avg'] !== null && $row['avg'] < 60) {
-            $why[] = sprintf(ngettext('has %1$d%% of the points on %2$d graded assignment',
-                'has %1$d%% of the points on %2$d graded assignments', $row['scored']), round($row['avg']),
-                $row['scored']);
-        }
-        if ($row['scored'] == 0) {
-            $why[] = _('no graded work yet');
-        }
+        $why = stemHelpWhy($row);
         $out .= '<li><a href="gradebook.php?cid=' . intval($cid) . '&amp;stu=' . intval($row['uid']) . '">'
             . Sanitize::encodeStringForDisplay($row['name']) . '</a> <span>'
             . Sanitize::encodeStringForDisplay(implode(' · ', $why)) . '</span></li>';
