@@ -137,9 +137,9 @@ sections higher up:
 | Grading 1, 2026-12-22 | B, decisions and memory | Cognitive Load, Hick, Miller, Serial Position, Tesler | 4.0 | 6.4 | 6.7 | 6.6 | 0fb5503e5 |
 | Grading 1, 2026-12-22 | C, familiar patterns and forgiving input | Jakob, Postel | 4.5 | 6.8 | 7.0 | 6.9 | 0fb5503e5 |
 | Grading 1, 2026-12-22 | D, time, progress and the end | Doherty, Goal-Gradient, Zeigarnik, Peak-End | 4.7 | 7.0 | 7.4 | 7.2 | 0fb5503e5 |
-| Grading 2, 2026-12-22 | A, perception and layout | Aesthetic-Usability, Proximity, Von Restorff, Fitts | 6.2 | 6.6 | 6.3 | 6.4 | eb2aec146 |
+| Grading 2, 2026-12-22 | A, perception and layout | Aesthetic-Usability, Proximity, Von Restorff, Fitts | 6.2 | 6.6 | 6.3 | 6.45 | eb2aec146 |
 | Grading 2, 2026-12-22 | B, decisions and memory | Cognitive Load, Hick, Miller, Serial Position, Tesler | 6.6 | 6.6 | 6.4 | 6.5 | eb2aec146 |
-| Grading 2, 2026-12-22 | C, familiar patterns and forgiving input | Jakob, Postel | 6.9 | 6.9 | 7.2 | 7.1 | eb2aec146 |
+| Grading 2, 2026-12-22 | C, familiar patterns and forgiving input | Jakob, Postel | 6.9 | 6.9 | 7.2 | 7.05 | eb2aec146 |
 | Grading 2, 2026-12-22 | D, time, progress and the end | Doherty, Goal-Gradient, Zeigarnik, Peak-End | 7.2 | 7.4 | 7.4 | 7.4 | eb2aec146 |
 
 These four rows use the full 81-picture set, and later runs compare with them. A first grading of the same commit on
@@ -218,7 +218,7 @@ No phase is locked: both gradings judged all four phases at once. The kept choic
 
 Named by both members in grading 2, not fixed (no fix round follows the last grading):
 
-- S: phone grades view has dark-outlined cards with lilac title bars and a stray "Feedback" header (s5-grades-p).
+- S: phone grades view has a stray "Feedback" header above its cards (s5-grades-p).
 - S: phone question list of a started assignment shows stray cell backgrounds and underlines (t3-questions-p).
 - M: on a phone, "Add selected questions" scrolls far out of reach in the library (t3-library-p).
 - S: a new student's only action, "Join a class", is a plain button in the corner (s1-home-new-d).
@@ -232,8 +232,11 @@ Named by both members in grading 2, not fixed (no fix round follows the last gra
 - S: the join form says nothing about an enrollment link (s1-join-d).
 - S: the same page is "My classes" in the header and "Home" in the trail (t3-course-d).
 - S: grading shows how many are left, not how many are done (t6-grade-written-d).
-- S: the finish screen offers three ways to look back and does not point to Grades (s3-done-d).
-- S: after a save while grading, the bar still reads like unfinished work (t6-saved-d).
+- S: the finish screen offers three ways to look back (s3-done-d).
+- S: after a wrong answer "Try again" and "Check answer" compete (s4-wrong-d).
+- S: a new assignment offers many buttons, "Browse question library" among them, above the open library
+  (t3-new-draft-d).
+- S: the print icon and the unexplained math-keys switch sit in front of the question (s3-question-p).
 
 From the final fresh users:
 
