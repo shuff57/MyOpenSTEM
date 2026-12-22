@@ -195,6 +195,7 @@ question-checkans = Check answer
 question-saveans = Save answer
 question-send = Submit answer
 question-checking = Checking...
+question-sending = Sending...
 question-next = Next Question
 question-submit_seqnext = Check part
 question-send_seqnext = Submit part
@@ -311,11 +312,7 @@ header-work_unsaved = Not saved yet
 header-work_saved = Progress saved
 header-work_save_avail = Save progress button available
 header-work_saving = Saving...
-header-confirm_assess_submit = 
-    { $tot ->
-        [one] You answered the question.
-        *[other] You answered all {$tot} questions.
-    } Turn in {$name}? You can't change your answers after you turn it in.
+header-confirm_assess_submit = Turn in {$name}? You can't change your answers after you turn it in.
 header-confirm_assess_unattempted_submit = 
     { $n ->
         [one] No answer yet for question {$list}.

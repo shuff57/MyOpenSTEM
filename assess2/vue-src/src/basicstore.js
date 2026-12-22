@@ -332,7 +332,8 @@ export const actions = {
       const missing = [];
       const changedQuestions = this.getChangedQuestions();
       for (const i in store.assessInfo.questions) {
-        if (store.assessInfo.questions[i].try > 0 ||
+        if (store.assessInfo.questions[i].withdrawn > 0 ||
+          store.assessInfo.questions[i].try > 0 ||
           (store.assessInfo.questions[i].hasOwnProperty('parts_entered') &&
           store.assessInfo.questions[i].hasOwnProperty('answeights') &&
           store.assessInfo.questions[i].parts_entered.length >=
@@ -467,15 +468,16 @@ export const actions = {
   submitQuestion (qns, endattempt, force) {
     store.somethingDirty = false;
     this.clearAutosaveTimer();
+    if (typeof qns !== 'object') {
+      qns = [qns];
+    }
+    // set before waiting on an autosave, so the button cannot be pressed twice
+    store.submittingQns = qns.map((qn) => parseInt(qn));
     if (store.inTransit) {
       window.setTimeout(() => this.submitQuestion(qns, endattempt, force), 20);
       return;
     }
     store.inTransit = true;
-    if (typeof qns !== 'object') {
-      qns = [qns];
-    }
-    store.submittingQns = qns.map((qn) => parseInt(qn));
 
     this.prepForSave(qns);
 
@@ -497,6 +499,7 @@ export const actions = {
       store.errorMsg = 'nochange';
       store.inTransit = false;
       store.submittingQns = [];
+      this.ensureAutosave();
       return;
     }
 
@@ -672,6 +675,8 @@ export const actions = {
       .always(response => {
         store.inTransit = false;
         store.submittingQns = [];
+        // the 100ms timer has cleared what was just sent; send anything still waiting
+        this.ensureAutosave();
       });
   },
   gotoSummary () {
@@ -701,8 +706,11 @@ export const actions = {
       store.autosaveQueue[qn].push(partnum);
     }
     store.autosaveTimeactive[qn] = timeactive;
-    if (autosaveTimer === null) {
-      // save soon after a change, so nothing typed or picked sits unsaved
+    this.ensureAutosave();
+  },
+  ensureAutosave () {
+    // save soon after a change, so nothing typed or picked sits unsaved
+    if (autosaveTimer === null && Object.keys(store.autosaveQueue).length > 0) {
       autosaveTimer = window.setTimeout(() => { this.submitAutosave(true); }, 3000);
     }
   },
@@ -852,6 +860,7 @@ export const actions = {
       crossDomain: true
     })
       .done(response => {
+        store.saveFailed = response.hasOwnProperty('error');
         if (response.hasOwnProperty('error')) {
           this.handleError(response.error);
           if (response.error === 'already_submitted') {
@@ -862,7 +871,6 @@ export const actions = {
         } else if (response.hasOwnProperty('warning')) {
           this.handleError(response.warning);
         }
-        store.saveFailed = false;
         if (response.autosave === 'done') {
           this.markAutosavesDone();
           delete response.autosave;

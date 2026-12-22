@@ -1741,11 +1741,11 @@ function roundForDisp(val) {
              }
          } else if (format.indexOf('integer')!=-1) {
              if (!str.match(/^\s*\-?\d+\s*$/)) {
-                 err += _("We can't read that. Type one whole number, like 4.");
+                 err += _("We can't read that. Use a whole number, like 4.");
              }
          } else {
              if (!str.match(/^\s*(\+|\-)?(\d+\.?\d*|\.\d+|\d*\.?\d*\s*E\s*[\-\+]?\d+)\s*$/)) {
-                 err += _("We can't read that. Type one number, like 4 or 2.5.");
+                 err += _("We can't read that. Use a number, like 4 or 2.5.");
              }
          }
      }

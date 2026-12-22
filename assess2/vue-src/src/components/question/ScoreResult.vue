@@ -282,7 +282,27 @@ export default {
       }
     },
     tryAgain () {
-      this.focusOnPart(Math.max(0, this.status.firstincorrect), 'onel');
+      if (this.status.partcount > 1) {
+        this.focusOnPart(Math.max(0, this.status.firstincorrect), 'onel');
+        return;
+      }
+      // a single-part answer box is named qnN, not by part number
+      const wrap = document.getElementById('questionwrap' + this.qn);
+      if (!wrap) {
+        return;
+      }
+      const mq = wrap.querySelector('[id^=mqinput-qn]');
+      if (mq && window.MQ) {
+        window.MQ(mq).focus();
+        return;
+      }
+      const el = wrap.querySelector('input:checked, input:not([type=hidden]), select, textarea');
+      if (el) {
+        el.focus();
+        if (el.type === 'text') {
+          el.select();
+        }
+      }
     },
     focusOnPart (pn, type) {
       //type: "onel", "afterel", or "afterprevel"

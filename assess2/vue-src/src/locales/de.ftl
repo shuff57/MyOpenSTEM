@@ -199,6 +199,7 @@ question-send = Antwort einreichen
 question-send_seqnext = Teil einreichen
 question-send_submitall = Alle Teile einreichen
 question-checking = Wird geprüft...
+question-sending = Wird gesendet...
 question-saveans = Antwort speichern
 question-next = Nächste Frage
 question-submit_seqnext = Teil einreichen

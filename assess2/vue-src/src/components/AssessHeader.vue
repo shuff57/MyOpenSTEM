@@ -162,7 +162,7 @@ export default {
       return store.assessInfo;
     },
     canSubmit () {
-      return (!store.inTransit);
+      return (!store.inTransit || store.autoSaving) && store.submittingQns.length === 0;
     },
     primarySubmit () {
       // primary if by_assessment and all questions loaded
@@ -290,7 +290,11 @@ export default {
         // Removed for now. This has the potential to be really annoying
         // and I don't think it's technically required
         // return this.$t('header-work_save_avail');
-        return this.$t(store.saveFailed ? 'header-work_unsaved' : 'header-work_saving');
+        // waiting a few seconds for the autosave; still typing says nothing yet
+        if (store.saveFailed) {
+          return this.$t('header-work_unsaved');
+        }
+        return Object.keys(store.autosaveQueue).length > 0 ? this.$t('header-work_saving') : '';
       } else {
         return '';
       }

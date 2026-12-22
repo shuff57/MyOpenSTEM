@@ -128,7 +128,9 @@ export default {
     },
     // with one try there is one score, already shown; a table of attempts repeats it
     manyAttempts () {
+      // an override is shown with the recorded score, so keep that panel for it
       return this.ainfo.submitby !== 'by_assessment' || this.ainfo.allowed_attempts > 1 ||
+        (this.ainfo.scored_attempt && this.ainfo.scored_attempt.kept === 'override') ||
         (this.hasAttempts && this.ainfo.prev_attempts.length > 1);
     },
     showReviewQ () {
