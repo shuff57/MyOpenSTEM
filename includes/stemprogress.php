@@ -54,7 +54,7 @@ function stemRoster($cid)
  * of the latest version of a question is marked -2 and has no score override or comment.
  * @return array aid => uid => list of ['qn'=>0-based question, 'attempt'=>0-based attempt]
  */
-function stemUngraded($cid, $aids)
+function stemUngraded($cid, $aids, $uid = null)
 {
     global $DBH;
     $out = [];
@@ -66,10 +66,13 @@ function stemUngraded($cid, $aids)
         JOIN imas_assessment_records AS iar ON iar.assessmentid=ia.id
         JOIN imas_students AS istu ON istu.userid=iar.userid AND istu.courseid=ia.courseid
         WHERE ia.courseid=? AND (ia.submitby='by_question' OR (iar.status&64)=64) AND iar.lastchange>0
-            AND ia.id IN ($ph)");
-    $stm->execute(array_merge([$cid], array_values($aids)));
+            AND ia.id IN ($ph)" . ($uid === null ? '' : ' AND iar.userid=?'));
+    $stm->execute(array_merge([$cid], array_values($aids), $uid === null ? [] : [$uid]));
     while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
         $data = json_decode(Sanitize::gzexpand($row['scoreddata']), true);
+        if (isset($data['scoreoverride'])) {
+            continue; // the teacher has set the score for the whole assignment
+        }
         foreach (($data['assess_versions'] ?? []) as $attempt => $aver) {
             foreach ($aver['questions'] as $qn => $q) {
                 $qver = end($q['question_versions']);
@@ -103,10 +106,10 @@ function stemHandGradedAids($cid)
     return $stm->fetchAll(PDO::FETCH_COLUMN, 0);
 }
 
-/** Everything in the class that waits to be graded, keyed as stemUngraded returns it */
-function stemWaiting($cid)
+/** Everything in the class that waits to be graded, or one student's share, keyed as stemUngraded returns it */
+function stemWaiting($cid, $uid = null)
 {
-    return stemUngraded($cid, stemHandGradedAids($cid));
+    return stemUngraded($cid, stemHandGradedAids($cid), $uid);
 }
 
 /**

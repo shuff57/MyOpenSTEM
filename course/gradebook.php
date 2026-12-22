@@ -801,7 +801,7 @@ function gbstudisp($stu) {
 	$stemWaiting = [];
 	if ($stu > 0) {
 		require_once "../includes/stemprogress.php";
-		$stemWaiting = stemWaiting($cid);
+		$stemWaiting = stemWaiting($cid, $stu);
 	}
 
     if ($GLOBALS['myrights'] === 100 && !empty($_GET['showgbt'])) {
@@ -1099,7 +1099,8 @@ function gbstudisp($stu) {
 			echo '</th>';
 
 			//an answer nobody has scored yet would otherwise read as a zero
-			$stemUnscored = $gbt[0][1][$i][6] == 0 && isset($stemWaiting[$gbt[0][1][$i][7]][$gbt[1][4][0]]);
+			$stemUnscored = $gbt[0][1][$i][6] == 0 && empty($gbt[1][1][$i][14]) // 14: excused
+				&& isset($stemWaiting[$gbt[0][1][$i][7]][$gbt[1][4][0]]);
 			echo '<td>';
 			if ($stemUnscored && empty($gbt[1][1][$i][0])) {
 				echo '-';
@@ -1109,6 +1110,8 @@ function gbstudisp($stu) {
 				}
 			} else if (isset($gbt[1][1][$i][0]) && $gbt[1][1][$i][0] === 'N/A') {
 				echo 'N/A';
+			} else if (isset($gbt[1][1][$i][0]) && $gbt[1][1][$i][0] === 'NC') {
+				echo '0%';
 			} else {
 				echo '-';
 			}
@@ -1232,8 +1235,8 @@ function gbstudisp($stu) {
 				}
 			}
 			if (isset($gbt[1][1][$i][0])) {
-                if ($stemUnscored) {
-                    echo empty($gbt[1][1][$i][0]) ? _('Not graded yet') : $gbt[1][1][$i][0] . ' (' . _('more to grade') . ')';
+                if ($stemUnscored && is_numeric($gbt[1][1][$i][0]) && $gbt[1][1][$i][0] == 0) {
+                    echo _('Not graded yet');
                 } else {
                     echo $gbt[1][1][$i][0];
                 }
@@ -1262,6 +1265,9 @@ function gbstudisp($stu) {
 			}
 			if ($haslink) { //show link
 				echo '</a>';
+			}
+			if ($stemUnscored && isset($gbt[1][1][$i][0]) && is_numeric($gbt[1][1][$i][0]) && $gbt[1][1][$i][0] > 0) {
+				echo ' (' . _('more to grade') . ')';
 			}
 			$exceptionnote = '';
 			if (isset($gbt[1][1][$i][6]) ) {  //($isteacher || $istutor) &&
@@ -1300,7 +1306,8 @@ function gbstudisp($stu) {
 
 			if ($stu>0 && $isteacher) {
 				if (isset($gbt[1][1][$i][7]) && $gbt[1][1][$i][7] > -1) {
-					$minutes = $gbt[1][1][$i][8] > 0 ? $gbt[1][1][$i][8] : $gbt[1][1][$i][7];
+					$onScreen = $gbt[1][1][$i][8] ?? null; // "N/A" when not recorded
+					$minutes = is_numeric($onScreen) && $onScreen > 0 ? $onScreen : $gbt[1][1][$i][7];
 					echo '<td>' . ($minutes < 1 ? _('under 1 min') : round($minutes) . ' min') . '</td>';
 				} else {
 					echo '<td></td>';
@@ -1308,7 +1315,8 @@ function gbstudisp($stu) {
 				
 			} else if ($stu==-1) {
 				if (isset($gbt[1][1][$i][7]) && $gbt[1][1][$i][7]>-1) {
-					$minutes = $gbt[1][1][$i][8] > 0 ? $gbt[1][1][$i][8] : $gbt[1][1][$i][7];
+					$onScreen = $gbt[1][1][$i][8] ?? null; // "N/A" when not recorded
+					$minutes = is_numeric($onScreen) && $onScreen > 0 ? $onScreen : $gbt[1][1][$i][7];
 					echo '<td>' . ($minutes < 1 ? _('under 1 min') : round($minutes) . ' min') . '</td>';
 				} else {
 					echo '<td></td>';
@@ -2070,13 +2078,19 @@ function gbinstrdisp() {
 							}
 						}
                         
-						if ($gbt[$i][1][$j][4] !== 'average' && isset($stemWaiting[$gbt[0][1][$j][7]][$gbt[$i][4][0]])) {
-							echo empty($gbt[$i][1][$j][0]) ? _('to grade') : $gbt[$i][1][$j][0] . ' (' . _('to grade') . ')';
+						$stemUnscored = $gbt[$i][1][$j][4] !== 'average' && empty($gbt[$i][1][$j][14]) // 14: excused
+							&& isset($stemWaiting[$gbt[0][1][$j][7]][$gbt[$i][4][0]]) && is_numeric($gbt[$i][1][$j][0]);
+						if ($stemUnscored && $gbt[$i][1][$j][0] == 0) {
+							echo _('to grade');
 						} else {
 							echo $gbt[$i][1][$j][0];
 						}
 
 						echo '</a>';
+						//outside the link, so the points/percent switch still finds the number
+						if ($stemUnscored && $gbt[$i][1][$j][0] > 0) {
+							echo ' (' . _('to grade') . ')';
+						}
 
 						
                         if (isset($gbt[$i][1][$j][3])) {
