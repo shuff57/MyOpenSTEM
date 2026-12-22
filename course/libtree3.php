@@ -32,7 +32,7 @@ if (isset($_GET['libtree']) && $_GET['libtree']=="popup") {
     } else if ($myrights<20) {
         exit;
     }
-    $placeinhead = '<script src="'.$staticroot.'/javascript/accessibletree.js?v=112926"></script>';
+    $placeinhead = '<script src="'.$staticroot.'/javascript/accessibletree.js?v=122222"></script>';
     $placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css?v=112926" type="text/css" />';
     $noskipnavlink = true;
     $hideAllHeaderNav = true;
@@ -411,6 +411,10 @@ $(function() {
             alert(`Failed to load children for "${item.label}": ${error.message}`);
         }
     });
+    // the callback only runs on a change, so read what was already ticked
+    selectedLibs = treeWidget.getSelectedItems();
+    selectedNames = treeWidget.getSelectedNames();
+    document.getElementById("selected").value = selectedLibs.join(",").replace(/lib/g,"");
 });
 function setlib() {
     if (opener) {

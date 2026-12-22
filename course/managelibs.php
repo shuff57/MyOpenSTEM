@@ -572,7 +572,7 @@ if ($myrights<20) {
 	}
 }
 
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/accessibletree.js?v=112926\"></script>\n";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/accessibletree.js?v=122222\"></script>\n";
 $placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css?v=112926" type="text/css" />';
 
 /******* begin html output ********/

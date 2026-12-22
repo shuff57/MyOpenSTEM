@@ -765,5 +765,6 @@ class AccessibleTreeWidget {
     unselectAll() {
         this.selectedItems.clear();
         this.updateSelectionUI();
+        this.options.onSelectionChange(this.getSelectedItems(), this.getSelectedNames());
     }
 }

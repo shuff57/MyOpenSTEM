@@ -374,10 +374,10 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
             $libquery = "ili.libid IN ($llist) AND ";
             $lib2query = "ili2.libid IN ($llist) AND ";
         } else if (!$libsIncludesUnassigned) {
-            return 'No accessible libraries selected';
+            return 'No question library is picked. Press Choose libraries and tick one.';
         }
     } else if ($searchtype == 'libs') {
-        return 'No accessible libraries selected';
+        return 'No question library is picked. Press Choose libraries and tick one.';
     } else if ($searchtype == 'assess' && count($libs) == 0) {
         return 'No assessments selected';
     } else if ($searchtype == 'assess') {

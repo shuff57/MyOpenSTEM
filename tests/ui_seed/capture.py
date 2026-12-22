@@ -201,7 +201,11 @@ def library_chosen(page):
     create_empty(page)
     page.get_by_role("button", name="Choose libraries").click()
     frame = page.frame_locator("iframe")
-    frame.get_by_text("Algebra 1 - Starter Questions").first.click()
+    name = frame.get_by_text("Algebra 1 - Starter Questions").first
+    name.wait_for()
+    # the starter library may already be picked, and a click would unpick it
+    if name.locator("xpath=ancestor::li[@role='treeitem'][1]").get_attribute("aria-checked") != "true":
+        name.click()
     frame.get_by_role("button", name="Use Libraries").click()
     page.wait_for_load_state("networkidle")
     page.wait_for_timeout(2500)
