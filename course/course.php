@@ -777,7 +777,9 @@ if ($overwriteBody==1) {
    $stemShowTodo = isset($studentid) && !isset($teacherid) && !isset($tutorid) && empty($ispublic) && $quickview !== 'on' &&
        !isset($_SESSION['ltiitemtype']) && !isset($instrPreviewId) && $_GET['folder'] == '0' && count($items) > 0;
    if ($stemShowTodo) {
-       echo stemTodoList(stemOpenWork($cid, $userid, isset($_SESSION['stuview'])), '../');
+       $stemMissed = [];
+       $stemTodo = stemOpenWork($cid, $userid, isset($_SESSION['stuview']), $stemMissed);
+       echo stemTodoList($stemTodo, '../', [], $stemMissed);
    }
    if (isset($teacherid) && $quickview !== 'on' && $_GET['folder'] == '0') {
        if (!empty($_GET['stemassigned'])) {

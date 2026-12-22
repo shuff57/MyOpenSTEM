@@ -310,9 +310,15 @@ header-disable_mq = Disable equation editor
 header-work_save = Save progress
 header-work_unsaved = Not saved yet
 header-work_saved = Progress saved
+header-math_keys = Math keys
 header-work_save_avail = Save progress button available
 header-work_saving = Saving...
 header-confirm_assess_submit = Turn in {$name}? You can't change your answers after you turn it in.
+header-confirm_assess_all_answered =
+    { $tot ->
+        [one] You answered the question.
+        *[other] You answered all {$tot} questions.
+    } Turn in {$name}? You can't change your answers after you turn it in.
 header-confirm_assess_unattempted_submit = 
     { $n ->
         [one] No answer yet for question {$list}.
@@ -654,6 +660,7 @@ gradebook-had_help = Had help available
 gradebook-save = Save Changes
 gradebook-savenext = Save and Next Student
 gradebook-return = Return to Gradebook
+gradebook-back_grades = Back to your grades
 gradebook-grade_title = Grade work
 gradebook-more_waiting = {$n} more to grade after this one.
 gradebook-all_graded = That was the last one waiting.

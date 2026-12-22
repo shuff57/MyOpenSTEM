@@ -199,7 +199,7 @@ function stemDueWords($end, $now)
  * Assignments in one class that this student can work on now and has not finished.
  * The class page globals it needs are set for the call and put back afterwards.
  */
-function stemOpenWork($courseid, $uid, $preview = false)
+function stemOpenWork($courseid, $uid, $preview = false, &$missed = null)
 {
     global $DBH;
     $names = ['cid', 'studentid', 'studentinfo', 'exceptions', 'excused', 'courseenddate'];
@@ -209,7 +209,7 @@ function stemOpenWork($courseid, $uid, $preview = false)
             $saved[$n] = $GLOBALS[$n];
         }
     }
-    $work = stemOpenWorkFor($courseid, $uid, $preview);
+    $work = stemOpenWorkFor($courseid, $uid, $preview, $missed);
     foreach ($names as $n) {
         if (array_key_exists($n, $saved)) {
             $GLOBALS[$n] = $saved[$n];
@@ -220,7 +220,7 @@ function stemOpenWork($courseid, $uid, $preview = false)
     return $work;
 }
 
-function stemOpenWorkFor($courseid, $uid, $preview)
+function stemOpenWorkFor($courseid, $uid, $preview, &$missed = null)
 {
     global $DBH;
     // here, not at the top: it declares getpts, which some pages that only need status words declare themselves
@@ -255,6 +255,7 @@ function stemOpenWorkFor($courseid, $uid, $preview)
 
     $now = time();
     $open = [];
+    $past = []; // due in the last two weeks, to find what was never turned in
     foreach (loadItemShowData($items, false, false) as $itemid => $line) {
         if (($line['itemtype'] ?? '') !== 'Assessment' || $line['avail'] != 1 || $line['date_by_lti'] == 1) {
             continue;
@@ -273,7 +274,7 @@ function stemOpenWorkFor($courseid, $uid, $preview)
         if ($line['enddate'] == 2000000000 && $stu['enddate'] < 2000000000) {
             $line['enddate'] = $stu['enddate'];
         }
-        if ($line['startdate'] >= $now || $line['enddate'] <= $now) {
+        if ($line['startdate'] >= $now || $line['enddate'] <= $now - 14 * 86400) {
             continue;
         }
         if ($line['reqscorejson'] !== '' && ($exception === null || ($exception['waivereqscore'] & 1) == 0)) {
@@ -282,10 +283,19 @@ function stemOpenWorkFor($courseid, $uid, $preview)
             }
         }
         $line['cid'] = $courseid;
-        $open[] = $line;
+        if ($line['enddate'] <= $now) {
+            $past[] = $line;
+        } else {
+            $open[] = $line;
+        }
     }
 
-    $states = stemRecordStates(array_column($open, 'id'), $uid);
+    $states = stemRecordStates(array_column(array_merge($open, $past), 'id'), $uid);
+    foreach ($past as $line) {
+        if (stemItemState($line, $states)['state'] === 'none') {
+            $missed[] = ['aid' => $line['id'], 'cid' => $courseid, 'name' => $line['name'], 'enddate' => $line['enddate']];
+        }
+    }
     $work = [];
     foreach ($open as $line) {
         $st = stemItemState($line, $states);
@@ -327,8 +337,9 @@ function stemItemState($line, $states)
  * @param array  $work      rows from stemOpenWork, any order
  * @param string $root      path from the current page to the site root, e.g. "../"
  * @param array  $classes   cid => class name, to name the class on the home page; empty on a class page
+ * @param array  $missed    past due and never started, listed apart: it is not something to do
  */
-function stemTodoList($work, $root, $classes = [])
+function stemTodoList($work, $root, $classes = [], $missed = [])
 {
     $now = time();
     usort($work, function ($a, $b) {
@@ -336,7 +347,8 @@ function stemTodoList($work, $root, $classes = [])
     });
     $out = '<section class="stem-todo" aria-labelledby="stem-todo-heading"><h2 id="stem-todo-heading">' . _('To do') . '</h2>';
     if (count($work) == 0) {
-        return $out . '<p class="stem-todo-none">' . _('Nothing due right now.') . '</p></section>';
+        return $out . '<p class="stem-todo-none">' . _('Nothing due right now.') . '</p></section>'
+            . stemMissedList($missed, $classes);
     }
     $out .= '<ul>';
     foreach ($work as $w) {
@@ -351,6 +363,29 @@ function stemTodoList($work, $root, $classes = [])
             . ' <span class="stem-todo-meta">' . Sanitize::encodeStringForDisplay(implode(' · ', $meta)) . '</span>'
             . ' <span class="stem-todo-go">' . ($w['status']['state'] === 'none' ? _('Start') : _('Continue')) . '</span>'
             . '</a></li>';
+    }
+    return $out . '</ul></section>' . stemMissedList($missed, $classes);
+}
+
+/** Said in words, with no link: opening a past-due assignment only starts a practice copy. */
+function stemMissedList($missed, $classes = [])
+{
+    if (!$missed) {
+        return '';
+    }
+    usort($missed, function ($a, $b) {
+        return [$b['enddate'], $a['name']] <=> [$a['enddate'], $b['name']];
+    });
+    $out = '<section class="stem-todo stem-missed" aria-labelledby="stem-missed-heading"><h2 id="stem-missed-heading">'
+        . _('Past due, not turned in') . '</h2><p class="stem-todo-none">'
+        . _('Ask your teacher if you can still do these.') . '</p><ul>';
+    foreach ($missed as $m) {
+        $meta = [sprintf(_('Was due %s'), tzdate('D n/j, g:i a', $m['enddate']))];
+        if (isset($classes[$m['cid']])) {
+            array_unshift($meta, $classes[$m['cid']]);
+        }
+        $out .= '<li><span class="stem-missed-name">' . Sanitize::encodeStringForDisplay($m['name']) . '</span>'
+            . ' <span class="stem-todo-meta">' . Sanitize::encodeStringForDisplay(implode(' · ', $meta)) . '</span></li>';
     }
     return $out . '</ul></section>';
 }

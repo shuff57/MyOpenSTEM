@@ -327,7 +327,7 @@ export const actions = {
     if (typeof window.tinyMCE !== 'undefined') { window.tinyMCE.triggerSave(); }
   },
   submitAssessment () {
-    let warnMsg = 'header-confirm_assess_submit';
+    let warnMsg;
     if (store.assessInfo.submitby === 'by_assessment') {
       const missing = [];
       const changedQuestions = this.getChangedQuestions();
@@ -353,6 +353,8 @@ export const actions = {
           (!store.work.hasOwnProperty('gen') || store.work['gen'] == '' || store.work['gen'] == '<p></p>')
       ) {
         warnMsg = 'header-confirm_assess_nowork_submit';
+      } else {
+        warnMsg = 'header-confirm_assess_all_answered';
       }
       store.confirmObj = {
         body: warnMsg,

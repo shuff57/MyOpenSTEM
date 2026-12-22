@@ -92,6 +92,7 @@
         style="display: inline-block"
         :hasbutton="true"
       >
+        <span class="mq-switch-label" aria-hidden="true">{{ $t('header-math_keys') }}</span>
         <button
           @click="toggleMQuse"
           role="switch"
