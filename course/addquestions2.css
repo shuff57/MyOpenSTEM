@@ -325,3 +325,33 @@ div.tox-tinymce {
 	}
 }
 
+/* question numbers in the database mean nothing to a teacher */
+.teacher-authoring .questions-in-assessment .stem-qid {
+    display: none !important;
+}
+
+@media (max-width: 640px) {
+    /* "Q1" says it is the order; the label only wraps */
+    .teacher-authoring .questions-in-assessment > tbody > tr > td.cardlead::before {
+        content: none;
+    }
+    .teacher-authoring .questions-in-assessment > tbody > tr > td.cardlead {
+        flex-basis: auto;
+        min-width: 2.6rem;
+        white-space: nowrap;
+    }
+}
+
+@media (max-width: 640px) {
+    /* the button and the menu name themselves; who wrote a question and how often it was used can wait */
+    .teacher-authoring.addquestions-page table.narrowcards td[data-label="Info"]::before,
+    .teacher-authoring.addquestions-page table.narrowcards td[data-label="Preview"]::before,
+    .teacher-authoring.addquestions-page table.narrowcards td[data-label="Actions"]::before {
+        content: none;
+    }
+    .teacher-authoring .potential-question-list td[data-label="Owner"],
+    .teacher-authoring .potential-question-list td[data-label="Times Used"],
+    .teacher-authoring .potential-question-list td[data-label="Avg Time"] {
+        display: none;
+    }
+}

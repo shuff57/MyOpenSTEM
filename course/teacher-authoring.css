@@ -829,7 +829,7 @@ body.teacher-authoring-body {
 .teacher-authoring .question-bank-card {
     scroll-margin-top: 16px;
 }
-.teacher-authoring .question-bank-card:has(#addbar.footerbar:not(.sr-only)) {
+.teacher-authoring.addquestions-page:has(#addbar.footerbar:not(.sr-only)) {
     padding-block-end: 9rem;
 }
 .teacher-authoring #fullqsearchwrap,

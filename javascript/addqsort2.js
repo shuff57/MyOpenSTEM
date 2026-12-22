@@ -1236,7 +1236,7 @@ function generateTable() {
     var ln = 0;
     var pttotal = 0;
     var html = "";
-    var totalcols = 10;
+    var totalcols = 9; // the ID column is hidden
     var tottime = 0;
     var totstdev = 0;
     var totcnt = 0;
@@ -1252,7 +1252,7 @@ function generateTable() {
     html +=
         "</th><th><span class=\"sr-only\">" +
         _("Features") +
-        "</span></th><th>ID</th><th>" +
+        "</span></th><th class='stem-qid'>ID</th><th>" +
         _("Preview") +
         "</th><th>" +
         _("Type") +
@@ -1803,7 +1803,7 @@ function generateTable() {
                         '"/>';
                 }
                 html += "</td>";
-                html += "<td>" + curitems[j][1] + "</td>";
+                html += "<td class='stem-qid'>" + curitems[j][1] + "</td>";
                 if (beentaken) {
                     html +=
                         "<td><button type='button' onClick=\"previewq('curqform','qc" +
@@ -2290,7 +2290,7 @@ function doneadding(newq,addedqs) {
     if (stemHint && itemarray.length > 0) {
         stemHint.textContent = _("Questions added. Check the due date, then assign.");
         stemHint.hidden = false;
-        stemHint.closest(".stem-assign").scrollIntoView({ block: "start" });
+        stemHint.closest(".stem-assign").scrollIntoView({ block: "end" });
     }
 }
 

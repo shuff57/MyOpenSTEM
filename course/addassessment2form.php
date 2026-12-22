@@ -118,7 +118,7 @@ $vueData = array(
 // Vue template
 ?>
 <div id="app" class="skipmathrender" v-cloak>
-	<label for=name class=form><?php echo $isNewAssessment ? _('Assignment name') : _('Assessment Name'); ?>:</label>
+	<label for=name class=form><?php echo _('Assignment name'); ?>:</label>
 	<span class=formright>
 		<input type=text size=30 name=name id=name v-model="name" required>
 	</span><br class=form />
@@ -271,7 +271,7 @@ $vueData = array(
 			<button type="button" class="linkbutton" onclick="setAssessmentSections(true)"><?php echo _('Expand All');?></button>&nbsp;
 			<button type="button" class="linkbutton" onclick="setAssessmentSections(false)"><?php echo _('Collapse All');?></button>
 		</div>
-		<details class="stem-assessment-option" open>
+		<details class="stem-assessment-option"<?= $isNewAssessment ? ' open' : '' ?>>
 			<summary><?= _('Display and attempts') ?></summary>
 			<div class="stem-assessment-option-fields">
 			<div v-show="subtype != 'drill'">
