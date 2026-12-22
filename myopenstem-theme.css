@@ -46,6 +46,16 @@
     letter-spacing: normal;
 }
 
+/* a printed page keeps the logo, not the header's controls */
+@media print {
+    details.stem-menu,
+    .stem-unread,
+    .stem-switch-course,
+    .stem-workspace-brand > span:last-child {
+        display: none;
+    }
+}
+
 .stem-course-shell #navlist {
     box-sizing: border-box;
     display: flex;

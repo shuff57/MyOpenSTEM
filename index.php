@@ -367,6 +367,48 @@ if (!empty($CFG['logquestionerrors']) && $myrights >= 20) {
     $qerrcnt = $stm->fetchColumn(0);
 }
 /*** done pulling stuff.  Time to display something ***/
+// The account and site links, shown in the header's Menu (or on the page, where the header has no Menu).
+require_once __DIR__ . '/includes/issuereports.php';
+require_once __DIR__ . '/includes/stemstudio.php';
+$msgtotal = array_sum($newmsgcnt);
+$homeTools = [['msgs/msglist.php?cid=0', _('Messages')]];
+if (stemIssuesAvailable($installname, (int)$myrights)) {
+	$homeTools[] = ['issues.php', _('Issues')];
+}
+if ($lhdAccess && $myrights <= 19) {
+	$homeTools[] = ['requestteacher.php', _('Teacher access request')];
+}
+if (!isset($CFG['GEN']['hidedefindexmenu']) && $myrights>5) {
+	$homeTools[] = ['forms.php?action=chguserinfo', _('Account settings')];
+	$homeTools[] = ['forms.php?action=chgpwd', _('Change password')];
+}
+if ($myrights > 9) {
+	$homeTools[] = ['help.php?section=usingimas', _('Help')];
+}
+if ($myrights >=75) {
+	$homeTools[] = ['admin/admin2.php', _('Admin Page')];
+} else if (($myspecialrights&4)==4) {
+	$homeTools[] = ['admin/listdiag.php', _('Diagnostics')];
+} else if (!empty($userHasAdminMFA)) {
+	$homeTools[] = ['admin/forms.php?action=entermfa', _('Enable Admin Features')];
+}
+if (stemStudioCanManageModels($userid ?? 0, $myrights ?? 0)) {
+	$homeTools[] = ['admin/stemmodels.php', _('AI model settings')];
+}
+if ($canReviewEducatorRequests) {
+	$homeTools[] = ['admin/approvepending2.php?from=home', _('Educator requests')];
+}
+if ((($myspecialrights&32)==32) || $myrights == 100) {
+	$homeTools[] = ['admin/userreports.php', _('User Reports')];
+}
+if (!isset($CFG['GEN']['hidedefindexmenu'])) {
+	$homeTools[] = ['actions.php?action=logout', _('Sign out')];
+}
+if (!isset($CFG['GEN']['homelinkbox'])) {
+	$stemMenuItems = $homeTools;
+	$stemUnread = $msgtotal;
+}
+$stemBrandShell = true;
 require_once "header.php";
 echo '<div class="stem-home">';
 $leftHandDevMessage = $_SESSION['lefthanddev_message'] ?? '';
@@ -377,54 +419,20 @@ if ($leftHandDevMessage === 'linked') {
 }
 unset($_SESSION['lefthanddev_message']);
 echo '<div class="stem-home-top">';
-$msgtotal = array_sum($newmsgcnt);
-if (!isset($CFG['GEN']['homelinkbox'])) {
+if ($stemHeaderBrand === null && !isset($CFG['GEN']['homelinkbox'])) {
 	echo '<nav id="homelinkbox" aria-label="'._('Account and site tools').'"><ul class="stem-home-tools">';
-	echo '<li><a href="msgs/msglist.php?cid=0">', _('Messages'), '</a></li>';
-	if ($stemIssuesEnabled) {
-		echo '<li><a href="issues.php">', _('Issues'), '</a></li>';
-	}
-	if ($lhdAccess && $myrights <= 19) {
-		echo '<li><a href="requestteacher.php">', _('Teacher access request'), '</a></li>';
-	}
 	if ($msgtotal>0) {
 		echo '<li><a href="msgs/newmsglist.php?cid=0" class="noticetext">', sprintf(_('%d unread messages'), Sanitize::onlyFloat($msgtotal)), '</a></li>';
 	}
-	if (!isset($CFG['GEN']['hidedefindexmenu'])) {
-		if ($myrights>5) {
-			echo '<li><a href="forms.php?action=chguserinfo">', _('Account settings'), '</a></li>';
-			echo '<li><a href="forms.php?action=chgpwd">', _('Change password'), '</a></li>';
-		}
-	}
-	if ($myrights > 9) {
-		echo '<li><a href="help.php?section=usingimas">', _('Help'), '</a></li>';
-	}
-	if ($myrights >=75) {
-		echo '<li><a href="admin/admin2.php">'._('Admin Page').'</a></li>';
-	} else if (($myspecialrights&4)==4) {
-		echo '<li><a href="admin/listdiag.php">'._('Diagnostics').'</a></li>';
-	} else if (!empty($userHasAdminMFA)) {
-		echo '<li><a href="admin/forms.php?action=entermfa">'._('Enable Admin Features').'</a></li>';
-	}
-	require_once __DIR__ . '/includes/stemstudio.php';
-	if (stemStudioCanManageModels($userid ?? 0, $myrights ?? 0)) {
-		echo '<li><a href="admin/stemmodels.php">' . _('AI model settings') . '</a></li>';
-	}
-	if ($canReviewEducatorRequests) {
-		echo '<li><a href="admin/approvepending2.php?from=home">' . _('Educator requests') . '</a></li>';
-	}
-	if ((($myspecialrights&32)==32) || $myrights == 100) {
-		echo '<li><a href="admin/userreports.php">'._('User Reports').'</a></li>';
-	}
-	if (!isset($CFG['GEN']['hidedefindexmenu'])) {
-		echo '<li><a href="actions.php?action=logout">', _('Log out'), '</a></li>';
+	foreach ($homeTools as [$href, $label]) {
+		echo '<li><a href="', Sanitize::encodeStringForDisplay($href), '">', $label, '</a></li>';
 	}
 	echo '</ul></nav>';
 }
 
 echo '<div class="pagetitle" id="headerhome" role="banner">';
 $homeLogo = isset($CFG['GEN']['hometitle']) ? null : myOpenStemLogo($installname, $imasroot, 260, $coursetheme ?? '');
-if ($homeLogo !== null) {
+if ($homeLogo !== null && $stemHeaderBrand === null) {
 	echo $homeLogo;
 }
 echo '<h1>';

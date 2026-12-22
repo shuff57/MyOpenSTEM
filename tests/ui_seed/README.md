@@ -83,4 +83,5 @@ Gradebook > Find work to grade > "Questions that still need manual grading".
 - `seed.py`: the students' attempts and the teacher's grading, through the real app in a headless browser
 - `dates.php`: keeps assignment dates and record times relative to today
 - `capture.py`: screenshots every scene of the UX ledger (needs Playwright and Pillow)
+- `check.py`: browser checks of the interface (`reset.sh`, then `python3 tests/ui_seed/check.py`)
 - `reset.sh`: build and restore

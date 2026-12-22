@@ -126,6 +126,128 @@ body.stem-workspace {
     box-shadow: inset 0 -2px var(--stem-action);
 }
 
+/* one Menu for account actions, "Report an issue" and, on phones, the class tabs that don't fit */
+.stem-workspace .stem-unread {
+    margin-inline-start: auto;
+}
+
+.stem-workspace .stem-badge {
+    margin-inline-start: .35rem;
+    padding: .05rem .4rem;
+    border-radius: 999px;
+    background: var(--stem-warm);
+    color: var(--stem-surface);
+    font-size: .75rem;
+}
+
+.stem-workspace details.stem-menu,
+.stem-workspace details.stem-menu[open] > summary {
+    padding-block: 0;
+    border-bottom-color: var(--stem-border);
+}
+
+.stem-workspace details.stem-menu {
+    padding: 0;
+    border: 0;
+}
+
+.stem-workspace .stem-menu {
+    position: relative;
+    margin-inline-start: auto;
+    font: 600 .875rem/1.25 var(--stem-ui-font);
+}
+
+.stem-workspace .stem-unread + .stem-menu {
+    margin-inline-start: 0;
+}
+
+.stem-workspace .stem-menu > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    box-sizing: border-box;
+    min-block-size: 2.75rem;
+    padding-inline: .9rem;
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+    color: var(--stem-action);
+    cursor: pointer;
+    list-style: none;
+}
+
+.stem-workspace .stem-menu > summary::-webkit-details-marker {
+    display: none;
+}
+
+.stem-workspace .stem-menu > summary::after {
+    content: "\25BE";
+}
+
+.stem-workspace .stem-menu[open] > summary {
+    background: var(--stem-tint);
+}
+
+.stem-workspace .stem-menu > ul {
+    position: absolute;
+    inset-block-start: calc(100% + .25rem);
+    inset-inline-end: 0;
+    z-index: 1000;
+    box-sizing: border-box;
+    inline-size: 15rem;
+    max-block-size: 75vh;
+    overflow-y: auto;
+    margin: 0;
+    padding: .35rem;
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+    box-shadow: 0 10px 28px rgb(24 36 56 / .16);
+    list-style: none;
+}
+
+.stem-workspace .stem-menu li a {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-block-size: 2.75rem;
+    margin: 0;
+    padding-inline: .65rem;
+    border: 0;
+    border-radius: var(--stem-radius);
+    background: transparent;
+    color: var(--stem-action);
+    text-decoration: none;
+}
+
+.stem-workspace .stem-menu li a:is(:hover, .activetab) {
+    background: var(--stem-tint);
+}
+
+.stem-workspace .stem-menu-phone {
+    display: none;
+}
+
+@media (max-width: 640px) {
+    .stem-workspace #navlist li.stem-nav-more {
+        display: none;
+    }
+
+    .stem-workspace .stem-menu-phone {
+        display: list-item;
+    }
+
+    /* logo and Menu on the first row, the class tabs across the second */
+    .stem-workspace .stem-workspace-bar > #navlistcont {
+        order: 3;
+        flex-basis: 100%;
+    }
+
+    .stem-workspace .stem-switch-course {
+        display: none;
+    }
+}
+
 .stem-workspace #pageskipnav:focus {
     top: .5rem;
     left: var(--stem-gutter);

@@ -73,7 +73,7 @@ if ($isltilimited || $inTreeReader) {
   $placeinhead .= '<script>var exiturl = "'.$GLOBALS['basesiteurl'].'/course/course.php?cid='.$cid.'";</script>';
 }
 $nologo = true;
-$stemAssessmentShell = true;
+$stemBrandShell = true;
 $useeditor = "noinit";
 $editorassessctx = $aid; // assessment id; editor uploads go to a locked folder, see header.php
 $pagetitle = _('Assessment');
