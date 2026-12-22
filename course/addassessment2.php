@@ -188,7 +188,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		}
 
 		// the due date chosen on the short new-assignment form
-		if ($quickDraft && $dates_by_lti == 0 && preg_match('/^\d{4}-\d\d-\d\d$/', (string) ($_POST['duedate'] ?? ''))) {
+		if (!isset($_GET['id']) && $dates_by_lti == 0 && preg_match('/^\d{4}-\d\d-\d\d$/', (string) ($_POST['duedate'] ?? ''))) {
 			$duetime = preg_match('/^\d\d:\d\d$/', (string) ($_POST['duetime'] ?? '')) ? $_POST['duetime'] : '23:59';
 			$toset['enddate'] = parsedatetime($_POST['duedate'], $duetime, $toset['enddate']);
 		}

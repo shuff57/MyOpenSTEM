@@ -777,12 +777,7 @@ if ($overwriteBody==1) {
    }
    if (isset($teacherid) && $quickview !== 'on' && $_GET['folder'] == '0') {
        if (!empty($_GET['stemassigned'])) {
-           $stm = $DBH->prepare('SELECT name,enddate FROM imas_assessments WHERE id=? AND courseid=? AND avail=1');
-           $stm->execute([Sanitize::onlyInt($_GET['stemassigned']), $cid]);
-           if ($assigned = $stm->fetch(PDO::FETCH_ASSOC)) {
-               echo '<p class="stem-done" role="status">' . sprintf(_('“%1$s” is assigned to your class. It is due %2$s.'),
-                   Sanitize::encodeStringForDisplay($assigned['name']), tzdate('D n/j, g:i a', $assigned['enddate'])) . '</p>';
-           }
+           echo stemAssignedNotice($cid, Sanitize::onlyInt($_GET['stemassigned']), $items);
        }
        if (!empty($CFG['GEN']['stem_add_students_by_name']) && count(stemRoster($cid)) == 0) {
            echo '<div class="stem-no-students"><p>' . _('Your class has no students yet.') . '</p>'

@@ -19,7 +19,7 @@ $vueData = array(
 	'summary' => $line['summary'],
 	'intro' => $line['intro'],
 	'avail' => $line['avail'],
-	'sdatetype' => ($startdate==0?'0':'sdate'),
+	'sdatetype' => ($startdate==0 || $isNewAssessment?'0':'sdate'),
 	'startdate' => $startdate,
 	'sdate' => $sdate,
 	'stime' => $stime,
@@ -149,6 +149,7 @@ $vueData = array(
         <p><button type="submit" name="quickdraft" value="studio" onclick="showinvalid(event)"><?php echo _('Create in assignment studio'); ?></button></p>
 	<?php } ?>
 
+	<div<?= $isNewAssessment ? ' hidden' : '' ?>>
 	<span class=form id=showlabel><?php echo _('Availability');?>:</span>
 	<span class=formright role=radiogroup aria-labelledby=showlabel>
 		<label>
@@ -160,6 +161,7 @@ $vueData = array(
 			<?php echo _('Show by Dates');?>
 		</label>
 	</span><br class="form"/>
+	</div>
 
 	<div v-show="avail==1 && datesbylti==0">
 		<span class=form id=afterlabel><?php echo _('Available After');?>:</span>
@@ -177,6 +179,7 @@ $vueData = array(
 			at <input type=text class=timeinput name=stime v-model="stime" aria-label="<?php echo _('show after time');?>">
 		</span><br class="form"/>
 
+		<div<?= $isNewAssessment ? ' hidden' : '' ?>>
 		<span class=form id=untillabel><?php echo _('Available Until');?>:</span>
 		<span class=formright role=radiogroup aria-labelledby=untillabel>
 			<label>
@@ -191,6 +194,7 @@ $vueData = array(
 			<button type="button" class="linkbutton" onClick="displayDatePicker('edate', this, 'sdate', '<?php echo _('Start date');?>'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
 			<?php echo _('at') ?> <input type=text class=timeinput name=etime v-model="etime" aria-label="<?php echo _('show until time');?>">
 		</span><br class="form"/>
+		</div>
 	</div>
 	<div v-show="avail==1 && datesbylti>0">
 		<span class=form><?php echo _('Due date');?></span>
@@ -889,7 +893,7 @@ $vueData = array(
 	</fieldset>
 	<?php if ($isNewAssessment) { ?>
         <div class="submit">
-            <button type="submit" onclick="showinvalid(event)"><?= _('Create assessment with these settings') ?></button>
+            <button type="submit" name="quickdraft" value="1" class="primary" onclick="showinvalid(event)"><?= _('Next: add questions') ?></button>
         </div>
     </details>
     <?php } ?>
