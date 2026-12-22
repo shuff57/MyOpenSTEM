@@ -108,13 +108,29 @@ $case('extended, inside a closed block', [$essay, $quiz, $homework], function ()
     $inBlock('explain', ['avail' => 1, 'enddate' => time() - 86400]);
     $except('explain', 0, 0);
 });
-$case('finished work drops off, even with an extension', [$quiz, $homework], function () use ($except) {
+// jprice answered all of linear and got one question wrong with tries left
+$case('reopened homework with a wrong answer comes back', ['Linear equations practice', $quiz, $homework], function () use ($except) {
+    $except('linear', 0, 0);
+});
+$case('finished work with no tries left drops off, even with an extension', [$quiz, $homework], function () use ($except, $run, $aid) {
+    $run('UPDATE imas_assessments SET defattempts=1 WHERE id=?', [$aid['linear']]);
     $except('linear', 0, 0);
 });
 
 $teacher = (int) $one('SELECT id FROM imas_users WHERE SID=?', ['rrivera']);
 $expect('someone not in the class', [], $todo($teacher));
 $expect('a teacher previewing Student view', [$quiz, $homework], $todo($teacher, true));
+
+// homework answered in full but partly wrong: still to do while tries are left
+$answers = function ($tries, $raw) {
+    return ['rawscore' => $raw, 'question_versions' => [['qid' => 7, 'tries' => [array_fill(0, $tries, ['raw' => $raw])]]]];
+};
+$expect('a wrong answer with tries left', 1, stemRetryCount([$answers(1, 0)], [7 => 3]));
+$expect('a wrong answer with no tries left', 0, stemRetryCount([$answers(3, 0)], [7 => 3]));
+$expect('a wrong answer, unlimited tries', 1, stemRetryCount([$answers(9, 0)], [7 => 0]));
+$expect('a right answer', 0, stemRetryCount([$answers(1, 1)], [7 => 3]));
+$expect('a withdrawn question', 0, stemRetryCount([$answers(1, 0)], []));
+$expect('waiting for the teacher', 0, stemRetryCount([$answers(1, -2)], [7 => 3]));
 
 $rec = ['status' => 0, 'lastchange' => 0, 'timelimitexp' => 0, 'scoreddata' => ''];
 $now = time();
