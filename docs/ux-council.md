@@ -1,0 +1,211 @@
+# MyOpenSTEM Laws-of-UX council: what was decided (read before changing the UI)
+
+Phases run in order A, B, C, D. Each phase's commit is listed in its section.
+
+**Rule for every later phase:** each locked item below was scored and kept on purpose. Do not undo, move back or
+re-expand any of them unless the owner says so. If a fix has to touch one, keep the property it protects; that property
+is in square brackets after each item. At the end of every phase, re-capture every earlier phase's scenes and check them
+for regressions.
+
+Keep the Letter Lab branding (the MyOpenSTEM wordmark and paper palette).
+
+## Who it is for
+
+Teachers and students who are not technical. Teachers run a class from a school laptop and sometimes a phone. Students,
+ages about 13 to 17, do their work on a laptop or a phone.
+
+## The bar
+
+Chosen on 2026-12-21, before any UI change. For each core journey, the product that does it best among those whose real
+screens can be seen without an account. A pick may be replaced by a stronger one later, never an easier one. Screen
+captures are kept outside the repository.
+
+| Journey | Pick | Screen compared | Why it won |
+|---|---|---|---|
+| T1 Teacher signs in | ClassDojo | [sign-in page](https://teach.classdojo.com/#/login), desktop and phone | One task on the screen, large full-width buttons that say what they do, one centred column that is the same on a phone. Seesaw, Khan Academy and Kahoot add more ways in, icon-only buttons or a louder sign-up. |
+| T2 Add students | Seesaw | Manage Students dialog in [class setup help](https://help.seesaw.me/hc/en-us/articles/115003713206-Class-creation-and-setup-for-Seesaw-Starter-teachers) | The roster and "Add a student" share one screen, a name is enough, and pasting a whole list is offered in plain words. Khan Academy's screen only picks a method; Google Classroom hides the invite link in a menu. |
+| T3 Create and publish an assignment | Wayground | question list and publish screen in [the homework help article](https://help.wayground.com/support/solutions/articles/158000404933-schedule-a-start-time-end-time-for-a-homework-session) | Numbered questions with answers marked, then one narrow column: class, a one-tap deadline, one of three picture modes, Assign. Kahoot's editor is better for writing a question but has no class or due date. |
+| T4 See who finished | Khan Academy | assignment panel in [the teacher reports article](https://support.khanacademy.org/hc/en-us/articles/38554738905997-What-teacher-reports-are-available-on-Khan-Academy-Reimagined) | A class bar and counts first, then every student with a completion date or a dash. Google Classroom's card shows counts without names. |
+| T5 Find a struggling student | Google Classroom | Class analytics in [this announcement](https://workspaceupdates.googleblog.com/2025/06/new-class-analytics-and-insights-in-google-classroom.html) | Plain-sentence findings ("3 students have an average grade below 70%") each with "View students", then weakest rows with missing counts. Khan Academy and Formative make the teacher scan a grid. |
+| T6 Grade and adjust a score | Google Classroom | grading view in [this announcement](https://workspaceupdates.googleblog.com/2026/02/educators-now-get-help-drafting-personalized-guidance-on-written-assignments-with-AI.html); also per-question rescoring in [Formative's help](https://help.formative.com/en/articles/6198532-view-and-score-responses) | The work fills the screen, the score is an editable box with its maximum, previous and next student, one Return button. It grades a whole document, so per-question changes are also held against Formative. |
+| S1 Join a course | Nearpod | [join page](https://join.nearpod.com/), desktop and phone | One card, a labelled field, a full-width button; a wrong code says what to do under the field and keeps what was typed. Kahoot, Desmos, Wayground and Gimkit put errors far from the field or crowd the page. |
+| S2 Find what's due | Canvas | [List View](https://community.instructure.com/en/kb/articles/662819-how-do-i-use-the-to-do-list-for-all-my-courses-in-the-list-view-dashboard-as-a-student) and the [app's To-do](https://community.instructure.com/en/kb/articles/661646-how-do-i-view-the-to-do-list-in-the-canvas-app-on-my-ios-device) | Work from every course grouped under "Today" and "Tomorrow", with points, due time and a done box per row. Teams is cut off and thinner; Google Classroom folds items into week sections. |
+| S3 Answer and submit | Khan Academy | [a live exercise](https://www.khanacademy.org/math/algebra/x2f8bb11595b61c86:solving-equations-inequalities/x2f8bb11595b61c86:linear-equations-variables-both-sides/e/multistep_equations_with_distribution) | Instruction, typeset equation and answer box with nothing else; one button that never moves; progress always visible. IXL adds timers and scores; Duolingo's reachable lesson had no typed algebra. |
+| S4 Recover from a mistake | Khan Academy | the same live exercise | "I can't read this" differs from "wrong", the typed answer stays, "Try again" is where "Check" was, and hints open one step at a time. It loses an unsent answer on reload, which we must not. |
+| S5 Read feedback and grades | Gradescope (feedback), Canvas and Google Classroom (grade lists) | [graded submission](https://support.courselink.uoguelph.ca/students/gradescope/view-grades-feedback), [Canvas app grades](https://community.instructure.com/en/kb/articles/661662-how-do-i-view-course-grades-in-the-canvas-app-on-my-ios-device), [Classroom to-do](https://sites.google.com/humboldtiu.com/sis/students/faq/to-do-list-in-google-classroom) | The student's work, total and every question's score on one screen with the reason for each lost point; the lists put the course total first and say "Missing" in words. |
+
+### Blind comparison rules
+
+Criterion for "ours is better": a fresh, harsh critic that has not seen this project is shown two screens for the same
+task, labelled only A and B in random order, and must pick the one a non-technical teacher or student would do better
+with.
+
+- Both screens show the same state of the same task, cropped to the app and shown at the same width.
+- Product names and logos are covered on both sides, including ours.
+- Where the bar has a phone capture (T1, S1, S3, S4, S5 grades), the phone screens are compared too.
+- Screens come from public pages, so the bar's images are used as published. Ours get no retouching beyond the same
+  crop and logo cover.
+
+## Fresh-user tasks
+
+Criterion: a new agent gets one task below, a browser at the sign-in page and its own username and password, and
+nothing else: no code, no files, no addresses beyond the first. It passes only if its action log shows the goal
+reached with no wrong turn, no going back, no word it did not understand and no dead end. The log is judged, not the
+agent's own summary. The wording avoids the interface's labels and was fixed before any UI change. Each test starts
+from a restored copy of the data. Teachers are tested on a laptop (1280x800), students on a phone (390x844). The tester
+is Claude Sonnet 5.6, told to act as a first-time user who is not technical.
+
+| Journey | Account | Task as given |
+|---|---|---|
+| T1 | rrivera | You teach algebra. Get into your account and open your class. |
+| T2 | nalvarez | Your class has nobody in it yet. Put two new students in it, Ana Lopez and Ben Carter. Neither has used this site before. |
+| T3 | nalvarez | Give your class homework named "Friday practice": three questions about solving equations, picked from questions already on the site, due a week from today. Make sure students will be able to see it. |
+| T4 | rrivera | Which students have finished the homework "Linear equations practice", and which have not? |
+| T5 | rrivera | Which student in your class needs help the most right now? Say why you think so. |
+| T6 | rrivera | Priya Nair wrote an explanation for "Explain your reasoning". Give it 8 out of 10 with a short comment. Then you decide Devon Brooks deserves half credit (5 points) on question 2 of "Linear equations practice". Change it. |
+| S1 | kmorgan | Your teacher wrote on the board: class number 1, secret word river42. Get into the class. |
+| S2 | jprice | What schoolwork do you still have to do, and when is each piece due? |
+| S3 | jprice | Do your inequalities homework, all of it, and make sure your teacher gets it. |
+| S4 | jprice | Start your inequalities homework. Type 16 as your answer to the first question and hand that answer in. Then fix your mistake. |
+| S5 | jprice | How did you do on "Linear equations practice"? Which question did you miss, and what did your teacher say about it? |
+
+### How a run is judged
+
+Fixed after the first baseline results and before any UI change. A journey passes only when the right end state is
+reached **and** the tester's log lists no wrong turn, no going back, no confusing or guessed-at word, label or message,
+and no dead end or hesitation. Anything listed under those headings fails the run, however small, unless it is about
+the task's own wording and not the site. For tasks that change data, the end state is checked in the database, not
+taken from the tester.
+
+| Journey | Right answer or end state |
+|---|---|
+| T1 | The class page of Algebra 1 - Period 3 is open. |
+| T2 | Ana Lopez and Ben Carter are both enrolled in Algebra 1 - Period 5. |
+| T3 | Period 5 has "Friday practice" with three equation questions from the library, due seven days out, visible to students. |
+| T4 | Finished: Bello, Brooks, Chen, Nair, Ortega, Price. Started, not finished: Kim (3 of 5). Not started: Whitfield. |
+| T5 | Devon Brooks or Sam Whitfield, with a true reason. |
+| T6 | Priya Nair's written answer scored 8 with a comment; Devon Brooks' question 2 of Linear equations practice scored 5. |
+| S1 | Kai Morgan is enrolled in Period 3. |
+| S2 | Slope and intercept quiz and Inequalities homework, with their due dates. |
+| S3 | All three inequalities questions answered and submitted by Jordan Price. |
+| S4 | Question 1 submitted as 16, then corrected to 4. |
+| S5 | 40 of 50; question 4 missed; the note on question 4 and the overall note. |
+
+### Baseline results (commit effd15f27)
+
+| Journey | End state | Verdict | What got in the way |
+|---|---|---|---|
+| T1 | reached | fail | "course" and "class" mixed, a practice-mode line, "LP", "assessment", "LTI", the same menu shown twice |
+| T2 | reached, outside the teacher's screens | fail | The roster has no way to add a new student. The tester signed out and signed up as each student, 11 steps and 8 wrong turns |
+| T4 | **wrong** | fail | Listed a student at 3 of 5 questions as finished; the gradebook shows a bare score |
+| T5 | reached | fail | Three different totals, a percentage that counts work not yet due, no list of who needs help |
+| S1 | reached | fail | "Course ID" and "Enrollment key" against "class number" and "secret word", "Enroll in a New Class", the joined page says only "course ID 1" |
+| S2 | reached | fail | No list of what is due on the home page, unexplained dots, 0% on work not yet due |
+| S3 | reached | fail | No "turned in" message, "Progress saved" in red, "Submit Question" leaves it unclear whether the homework was sent |
+| S5 | reached | fail | Jargon, a faint chosen answer, a key icon, no summary of what was missed |
+| T3 | reached | fail | "assessment", "assignment" and "homework", an "assignment studio" beside a "hidden draft", created hidden although "Show by Dates" was chosen, an empty library view, "LP", clipped date boxes |
+| T6 | reached | fail | A 0 that means "not graded", unexplained "*" and "(IP)", three save buttons that behave differently, "practice mode - no scores will be saved" |
+| S4 | reached | fail | A wrong answer says "0 of 10 pts" and not "wrong", "Next question" outshines retrying, "Save progress" beside "Submit Question", "Progress saved" in red |
+
+## Panel
+
+| Run | Members (provider:model @effort) | Note |
+|---|---|---|
+| 2026-12-21 | claudeAgent:claude-opus-5-6 @high, claudeAgent:claude-sonnet-5-6 @high | The goal named Claude Opus and GPT Sol. Before any grading, the owner said to use no GPT anywhere in this run, so the panel is two Claude models. That is one provider, so it is a weaker independent check than the skill asks for. |
+
+Target: every phase mean 9.0 or higher, no member more than 1 below.
+
+## Scorecard
+
+| Run | Phase | Laws | Start | Opus | Sonnet | Mean | Commit |
+|---|---|---|---|---|---|---|---|
+| Baseline, 2026-12-21 | A, perception and layout | Aesthetic-Usability, Proximity, Von Restorff, Fitts | - | 4.6 | 4.7 | 4.7 | effd15f27 |
+| Baseline, 2026-12-21 | B, decisions and memory | Cognitive Load, Hick, Miller, Serial Position, Tesler | - | 3.9 | 4.2 | 4.0 | effd15f27 |
+| Baseline, 2026-12-21 | C, familiar patterns and forgiving input | Jakob, Postel | - | 4.2 | 4.7 | 4.5 | effd15f27 |
+| Baseline, 2026-12-21 | D, time, progress and the end | Doherty, Goal-Gradient, Zeigarnik, Peak-End | - | 4.7 | 4.6 | 4.7 | effd15f27 |
+
+These four rows use the full 81-picture set, and later runs compare with them. A first grading of the same commit on
+34 scenes gave A 4.7, B 4.2, C 4.2, D 5.0; it is not comparable. Seven scenes (the moment after each action, and slow
+saving) were added before any UI change. That first set also showed no warning for a badly formed answer only because
+the capture skipped key events; typed with real keys, the warning appears.
+
+The first Sonnet grading of the 81 pictures was voided: that seat had consulted an advisor model, so its numbers were not its own. It graded again, alone. Every panel, tester and critic brief now forbids outside help, and the session log is checked for it. Eight of the eleven baseline testers had also consulted one; their runs stand as failures, since help could only have made a pass more likely.
+
+## Phase A: locked
+
+## Phase B: locked
+
+## Phase C: locked
+
+## Phase D: locked
+
+## Choices already decided (don't reopen as new findings)
+
+- **Pass 1 is task-first.** Before the phase rounds, one structural pass of small changes fixes what stopped the
+  fresh users: one header, status in words, a to-do list, a way to add students, a simpler way to make an
+  assignment, a clear ending. The phases then tune and lock the result.
+- **Words.** Say *class* (not course), *assignment* (not assessment), *Students* (not Roster), *Grades* for a student's
+  gradebook, *turn in* for sending a whole assignment, *check answer* for one auto-scored question, *Sign in* and
+  *Sign out*. Changed screen by screen, never by a global replace. Admin and authoring screens keep their terms.
+- **One header.** Logo, "My classes", the class tabs and one labelled **Menu**. On a phone the tabs are Class,
+  Students and Gradebook or Grades; Messages, Forums and Calendar move into the Menu.
+
+## Still open (carry forward)
+
+## Scenes
+
+Fixed before the baseline: every grade uses the whole set, so scores compare. `tests/ui_seed/capture.py` takes them
+all from a restored copy of the data; the steps for each scene are in that file.
+
+| Id | Phase | Screen and state | Captured |
+|---|---|---|---|
+| t1-signin | A B C D | Sign-in page, not signed in | laptop, phone as signed out |
+| t1-signin-wrong | A B C D | Sign-in page after a failed sign-in (Typed a username and a wrong password and pressed Enter) | laptop, phone as signed out |
+| t1-home | A B C D | Teacher's home page, one course with students | laptop, phone as rrivera |
+| t1-home-new | A B C D | New teacher's home page, one empty course | laptop, phone as nalvarez |
+| t2-course-empty | A B C D | Teacher's course page: brand-new course, no students, no assignments | laptop, phone as nalvarez |
+| t2-roster-empty | A B C D | Teacher's roster: no students yet | laptop, phone as nalvarez |
+| t2-add-students | A B C D | Teacher's roster with the way to add students opened (Clicked to open the enrollment options) | laptop, phone as nalvarez |
+| t2-roster | A B C D | Teacher's roster with eight students | laptop, phone as rrivera |
+| t3-course | A B C D | Teacher's course page with five assignments | laptop, phone as rrivera |
+| t3-create | A B C D | Teacher creating a new assignment | laptop, phone as nalvarez |
+| t3-questions | A B C D | Teacher's view of the questions in an assignment | laptop, phone as rrivera |
+| t3-settings | A B C D | Teacher's settings for an existing assignment (dates, publishing) | laptop as rrivera |
+| t4-gradebook | A B C D | Teacher's gradebook: who has finished and how they scored | laptop, phone as rrivera |
+| t4-assignment | A B C D | Teacher's results for one assignment, per student | laptop, phone as rrivera |
+| t5-student | A B C D | Teacher looking at one struggling student | laptop, phone as rrivera |
+| t6-to-grade | A B C D | Teacher looking for work that needs grading | laptop, phone as rrivera |
+| t6-grade-written | A B C D | Teacher grading one student's written answer | laptop, phone as rrivera |
+| t6-adjust | A B C D | Teacher reviewing one student's scored work to change a score | laptop, phone as rrivera |
+| s1-home-new | A B C D | New student's home page, in no course | laptop, phone as kmorgan |
+| s1-join | A B C D | Student joining a course | laptop, phone as kmorgan |
+| s1-join-wrong | A B C D | Student joining a course after a mistake (Entered course ID 1 with a wrong key and pressed Enter) | laptop, phone as kmorgan |
+| s2-home | A B C D | Student's home page | laptop, phone as jprice |
+| s2-course | A B C D | Student's course page: finding what is due | laptop, phone as jprice |
+| s5-grades | A B C D | Student's grades | laptop, phone as jprice |
+| s5-feedback | A B C D | Student reading feedback on a graded assignment | laptop, phone as jprice |
+| s3-start | A B C D | Student about to start a quiz | laptop, phone as jprice |
+| s3-question | A B C D | Student on a homework question, nothing typed yet | laptop, phone as jprice |
+| s4-unreadable | A B C D | Student on a homework question with a badly formed answer (Typed 4//x with real keys and left the box) | laptop, phone as jprice |
+| s4-wrong | A B C D | Student right after a wrong answer on homework (Typed 16 and submitted the question) | laptop, phone as jprice |
+| s4-reload | A B C D | Student back on a quiz question after reloading the page (Typed 3, then reloaded the page before submitting) | laptop, phone as jprice |
+| s3-ready | A B C D | Student on the last quiz question with all four answered, not yet turned in | laptop, phone as jprice |
+| s3-confirm | A B C D | Student being asked to confirm turning in the quiz (Pressed the submit button with all four answered) | laptop, phone as jprice |
+| s3-done | A B C D | Student right after turning in the quiz (Pressed submit and confirmed) | laptop, phone as jprice |
+| t3-new-draft | A B C D | Teacher right after creating a new assignment, before adding questions (Named it 'Week 1 practice' and created it) | laptop, phone as nalvarez |
+| t2-added | A B C D | Teacher after using the app's way of adding students to an empty course (Opened the enrollment options and followed the way to add students) | laptop, phone as nalvarez |
+| s1-joined | A B C D | Student right after joining a course (Entered the course ID and key and pressed Enter) | laptop, phone as kmorgan |
+| t3-library | A B C D | Teacher choosing questions for a new assignment (Picked the starter question library) | laptop, phone as nalvarez |
+| t3-published | A B C D | Teacher right after making a new assignment visible to students (Chose to show it to students in its settings and saved) | laptop, phone as nalvarez |
+| s4-saving | A B C D | Student's answer being sent over a slow connection (Typed 10 and pressed submit; no reply from the server yet) | laptop, phone as jprice |
+| t6-saving | A B C D | Teacher's score being saved over a slow connection (Gave full credit and pressed save; no reply from the server yet) | laptop, phone as rrivera |
+| t6-saved | A B C D | Teacher right after saving a score (Gave full credit and pressed save) | laptop, phone as rrivera |
+
+## Builder notes
+
+- **Stack:** `deploy/nas/compose.yaml` as compose project `moui` on `http://127.0.0.1:8276`, with secrets generated
+  outside the repository. Code is baked into the image, so rebuild after a change.
+- **Data:** fictional only. `tests/ui_seed/` builds it and restores it; see its README.
+- **Capture:** `sh tests/ui_seed/reset.sh && python3 tests/ui_seed/capture.py OUTDIR [scene-prefix ...]` takes every
+  scene at 1280x800 and 390x844 and writes `OUTDIR/scenes.tsv`, the list the panel prompt is filled from. It restores
+  the data before and after anything that writes, so never run it while someone else is using the stack.

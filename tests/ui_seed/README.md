@@ -1,0 +1,86 @@
+# UI test data
+
+Fictional data for UI work on the local `moui` stack (http://127.0.0.1:8276). Everyone here is invented.
+
+```sh
+sh tests/ui_seed/reset.sh build   # wipe the moui database, seed it, save a snapshot (several minutes)
+sh tests/ui_seed/reset.sh         # restore the snapshot and bring its dates up to today (seconds)
+```
+
+The stack must already be running on port 8276 (`IMATHAS_PORT` and `IMATHAS_URL` in `pilot.env`), and `python3`
+needs Playwright for `build`. The scripts act on compose project
+`moui` only. They read `pilot.env`, `adminpw` and `seedpw` from `~/.cache/moui/`, and keep the snapshot there
+(`seed.sql`, `seed.anchor`). A restore throws away everything done since the build, sign-ins included.
+
+Run `build` again after changing the database schema or these scripts, or after rebuilding the app image with a new
+migration. The dates are right for the day of the last restore, so restore again if the stack has sat overnight.
+
+## Accounts
+
+All passwords are the one in `~/.cache/moui/seedpw`. The site admin is `pilotadmin` (`~/.cache/moui/adminpw`).
+
+| Username | Name | Role |
+| --- | --- | --- |
+| `rrivera` | Rosa Rivera | Teacher of Algebra 1 - Period 3 (populated) |
+| `nalvarez` | Nico Alvarez | Teacher of Algebra 1 - Period 5 (empty: no students, no assignments) |
+| `jprice` `mchen` `dbrooks` `pnair` `swhitfield` `lortega` `abello` `nkim` | see below | Students in Period 3 |
+| `kmorgan` | Kai Morgan | Student in no course |
+
+| Course | ID | Enrollment key |
+| --- | --- | --- |
+| Algebra 1 - Period 3 | 1 | `river42` |
+| Algebra 1 - Period 5 | 2 | `maple57` |
+
+Question library: **Algebra 1 - Starter Questions** (library ID 1, owned by Rosa, open to all teachers), 15
+questions: 8 numeric, 6 multiple choice, 1 written.
+
+## Assignments in Period 3
+
+Times are America/Los_Angeles, counted from the day of the last restore.
+
+| ID | Name | Due | Points | How it is taken |
+| --- | --- | --- | --- | --- |
+| 1 | Linear equations practice | 4 days ago | 50 | Homework, 5 questions, 3 tries each, scored as you go |
+| 2 | Explain your reasoning | yesterday | 10 | One written answer, turned in once, teacher scores it |
+| 3 | Slope and intercept quiz | in 2 days | 40 | 4 questions, turned in once, scores shown at the end |
+| 4 | Inequalities homework | in 5 days | 30 | Homework, 3 questions, 3 tries each; nobody has started it |
+| 5 | Graphing lines | opens in 7 days | 20 | Homework, 2 questions; students cannot see it yet |
+
+The review date is "Always", so students still see past-due assignments on the course page, marked "Past Due Date
+of ... Showing as Practice ... no scores will be saved". The course page link opens practice mode. Graded work and
+teacher feedback are under Gradebook > View Feedback. Nobody has LatePasses.
+
+## Where each student is
+
+| Student | Linear (50) | Explain (10) | Slope quiz (40) | What they show |
+| --- | --- | --- | --- | --- |
+| Maya Chen `mchen` | 50 | 10, graded with feedback | 40 | Finished everything |
+| Jordan Price `jprice` | 40, with feedback | missed (overdue) | not started (due soon) | Graded + overdue + due soon |
+| Devon Brooks `dbrooks` | 10 | missed (overdue) | 0 | Struggling |
+| Priya Nair `pnair` | 40 | **waiting to be graded** | in progress: 2 of 4 saved | Assignment in progress |
+| Sam Whitfield `swhitfield` | - | missed | - | Signed in once, started nothing |
+| Lucas Ortega `lortega` | 30 | **waiting to be graded** | 30 | Mixed |
+| Aisha Bello `abello` | 40 | **waiting to be graded** | not started | Mixed |
+| Noah Kim `nkim` | 20 (3 of 5 answered) | **waiting to be graded** | 30 | Left homework unfinished |
+
+Jordan's feedback on Linear equations practice is a note on question 4 (the one missed) and one on the whole
+assignment. An ungraded written answer counts as 0 until it is scored; it is listed under
+Gradebook > Find work to grade > "Questions that still need manual grading".
+
+## URLs
+
+- Sign in: http://127.0.0.1:8276/index.php
+- Period 3: `/course/course.php?cid=1`, gradebook `/course/gradebook.php?cid=1`
+- Period 5: `/course/course.php?cid=2`, gradebook `/course/gradebook.php?cid=2`
+- An assignment (student): `/assess2/?cid=1&aid=1` (aid 1 to 5)
+- A student's work (teacher): `/assess2/gbviewassess.php?cid=1&aid=1&uid=4`
+- User IDs: rrivera 2, nalvarez 3, jprice 4, mchen 5, dbrooks 6, pnair 7, swhitfield 8, lortega 9, abello 10,
+  nkim 11, kmorgan 12
+
+## Files
+
+- `seed.php`: users, courses, library, questions, assignments (runs in the app container)
+- `seed.py`: the students' attempts and the teacher's grading, through the real app in a headless browser
+- `dates.php`: keeps assignment dates and record times relative to today
+- `capture.py`: screenshots every scene of the UX ledger (needs Playwright and Pillow)
+- `reset.sh`: build and restore
