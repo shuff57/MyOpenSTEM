@@ -76,6 +76,9 @@ function stemUngraded($cid, $aids, $uid = null)
         foreach (($data['assess_versions'] ?? []) as $attempt => $aver) {
             foreach ($aver['questions'] as $qn => $q) {
                 $qver = end($q['question_versions']);
+                if (isset($qver['scoreoverride']) && !is_array($qver['scoreoverride'])) {
+                    continue; // a single-score question the teacher has scored
+                }
                 foreach (($qver['tries'] ?? []) as $pn => $part) {
                     $lasttry = end($part);
                     if (($lasttry['raw'] ?? 0) == -2 && !isset($qver['scoreoverride'][$pn]) && empty($qver['feedback'])) {

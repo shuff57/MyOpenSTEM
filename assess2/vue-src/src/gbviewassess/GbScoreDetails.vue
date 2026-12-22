@@ -15,7 +15,10 @@
     </menu-button>
     <div v-if="canedit || (qdata.hasOwnProperty('score') && qdata.score !== 'N/A')">
       {{ $t('gradebook-score') }}:
-      <span v-if="!canedit">
+      <span v-if="!canedit && ungraded">
+        {{ $t('gradebook-not_graded') }}
+      </span>
+      <span v-else-if="!canedit">
         {{ qdata.score }}/{{ qdata.points_possible }}
       </span>
       <span v-if="canedit || partPoss.length > 1">
@@ -54,6 +57,7 @@
         </span>
         <span v-if="!canedit">)</span>
       </span>
+      <strong v-if="hasBadScore" class="noticetext" role="alert">{{ $t('gradebook-enter_number') }}</strong>
       <button
         v-if="canedit && !isPractice"
         type="button"
@@ -187,6 +191,7 @@
 
 <script>
 import { store, actions } from './gbstore';
+import { needsGrade } from './needsGrade';
 import GbAllTries from '@/gbviewassess/GbAllTries.vue';
 import GbPenalties from '@/gbviewassess/GbPenalties.vue';
 import Icons from '@/components/widgets/Icons.vue';
@@ -216,6 +221,12 @@ export default {
     };
   },
   computed: {
+    hasBadScore () {
+      return Object.keys(store.badScores).some(key => key.startsWith(this.qn + '-'));
+    },
+    ungraded () {
+      return !store.assessInfo.hasOwnProperty('scoreoverride') && needsGrade(this.qdata);
+    },
     aiGradebook () {
       return this.canedit && !this.isPractice && store.curAver === store.assessInfo.scored_version ?
         store.assessInfo.stem_gradebook : null;
@@ -446,11 +457,21 @@ export default {
       }
     },
     updateScore (pn, evt) {
-      if (this.curScores[pn].trim() === '') {
+      const typed = this.curScores[pn].trim();
+      const number = typed.replace(',', '.');
+      const bad = typed !== '' && typed !== 'N/A' && !/^(\d+\.?\d*|\.\d+)$/.test(number);
+      if (bad) {
+        store.badScores[this.qn + '-' + pn] = true;
+      } else {
+        delete store.badScores[this.qn + '-' + pn];
+      }
+      if (bad || typed === 'N/A') {
+        actions.dropScoreOverride(this.qn, pn);
+      } else if (typed === '') {
         actions.setScoreOverride(this.qn, pn, '');
       } else {
         const partposs = this.qdata.points_possible * this.answeights[pn];
-        actions.setScoreOverride(this.qn, pn, this.curScores[pn] / partposs);
+        actions.setScoreOverride(this.qn, pn, number / partposs);
       }
     },
     revealFeedback () {
@@ -485,10 +506,15 @@ export default {
       store.clearAttempts.show = true;
     },
     initCurScores () {
+      for (const key in store.badScores) {
+        if (key.startsWith(this.qn + '-')) {
+          delete store.badScores[key];
+        }
+      }
       var out = [];
       for (let i = 0; i < this.answeights.length; i++) {
         if (this.qdata.singlescore) {
-          out.push(this.qdata.score);
+          out.push(this.ungraded ? (this.canedit ? '' : '-') : this.qdata.score);
         } else if (this.qdata.scoreoverride && typeof this.qdata.scoreoverride !== 'object') {
           // handle the case of a single override
           let partscore = this.qdata.scoreoverride * this.answeights[i] * this.qdata.points_possible;
@@ -502,12 +528,15 @@ export default {
           }
         } else if (this.maxTry === 0 || !this.qdata.parts[i].hasOwnProperty('score')) { // not attempted or not showing
           out.push('N/A');
+        } else if (this.ungraded && this.qdata.parts[i].req_manual) {
+          out.push(this.canedit ? '' : '-');
         } else {
           out.push(this.qdata.parts[i].score);
         }
       }
       this.curScores = out;
-      this.showfeedback = (this.qdata.hasOwnProperty('feedback') && this.qdata.feedback.length > 0);
+      this.showfeedback = (this.qdata.hasOwnProperty('feedback') && this.qdata.feedback.length > 0) ||
+        (this.canedit && this.ungraded);
     },
     showRubric (pn) {
       if (!window.imasrubrics) {
