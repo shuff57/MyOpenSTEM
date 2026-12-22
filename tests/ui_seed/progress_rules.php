@@ -1,0 +1,87 @@
+<?php
+// Who counts as finished, started, not started or waiting to be graded (includes/stemprogress.php).
+// Run by check.py inside the app container, on the seeded data. Every change is made inside a transaction and
+// rolled back, so the data is left as it was.
+require_once '/var/www/html/config.php';
+require_once '/var/www/html/includes/stemprogress.php';
+
+$one = function ($sql, $args) use ($DBH) {
+    $stm = $DBH->prepare($sql);
+    $stm->execute($args);
+    return $stm->fetchColumn(0);
+};
+$run = function ($sql, $args) use ($DBH) {
+    $DBH->prepare($sql)->execute($args);
+};
+$cid = 1;
+$uid = [];
+foreach (['nkim', 'swhitfield', 'pnair', 'mchen', 'dbrooks'] as $name) {
+    $uid[$name] = (int) $one('SELECT id FROM imas_users WHERE SID=?', [$name]);
+}
+$aid = [];
+foreach (['linear' => 'Linear equations practice', 'explain' => 'Explain your reasoning',
+          'slope' => 'Slope and intercept quiz'] as $key => $name) {
+    $aid[$key] = (int) $one('SELECT id FROM imas_assessments WHERE courseid=? AND name=?', [$cid, $name]);
+}
+
+$failed = 0;
+$expect = function ($case, $want, $got) use (&$failed) {
+    if ($want === $got) {
+        echo "ok   $case\n";
+    } else {
+        $failed++;
+        echo "FAIL $case: wanted ", json_encode($want), " got ", json_encode($got), "\n";
+    }
+};
+$counts = function ($key) use ($cid, $aid) {
+    $g = stemGroups($cid, [$aid[$key]], stemRoster($cid))[$aid[$key]];
+    return [count($g['finished']), count($g['started']), count($g['none']), count($g['grade'])];
+};
+$case = function ($name, $key, $want, $change) use ($DBH, $expect, $counts) {
+    $DBH->beginTransaction();
+    $change();
+    $expect($name, $want, $counts($key));
+    $DBH->rollBack();
+};
+$nothing = function () {
+};
+// finished, started, not started, to grade
+$case('by-question homework', 'linear', [6, 1, 1, 0], $nothing);
+$case('written answers wait for grading', 'explain', [5, 0, 3, 4], $nothing);
+$case('quiz with one unsubmitted attempt', 'slope', [4, 1, 3, 0], $nothing);
+$case('an excused student is not counted', 'linear', [6, 1, 0, 0], function () use ($run, $uid, $cid, $aid) {
+    $run("INSERT INTO imas_excused (userid,courseid,type,typeid,dateset) VALUES (?,?,'A',?,?)",
+        [$uid['swhitfield'], $cid, $aid['linear'], time()]);
+});
+$case('a locked student is not counted', 'linear', [6, 0, 1, 0], function () use ($run, $uid, $cid) {
+    $run('UPDATE imas_students SET locked=1 WHERE userid=? AND courseid=?', [$uid['nkim'], $cid]);
+});
+$case('a written answer in unfinished work still needs grading', 'explain', [4, 1, 3, 4],
+    function () use ($run, $uid, $aid) {
+        $run("UPDATE imas_assessments SET submitby='by_question' WHERE id=?", [$aid['explain']]);
+        $run('UPDATE imas_assessment_records SET status=2 WHERE userid=? AND assessmentid=?',
+            [$uid['nkim'], $aid['explain']]);
+    });
+$case('a second try after turning in still counts as finished', 'slope', [4, 1, 3, 0],
+    function () use ($run, $uid, $aid) {
+        $run('UPDATE imas_assessment_records SET status=65 WHERE userid=? AND assessmentid=?',
+            [$uid['mchen'], $aid['slope']]);
+    });
+
+$DBH->beginTransaction();
+$run("UPDATE imas_students SET section='9' WHERE userid=? AND courseid=?", [$uid['dbrooks'], $cid]);
+$item = (int) $one("SELECT id FROM imas_items WHERE itemtype='Assessment' AND typeid=?", [$aid['slope']]);
+$order = unserialize($one('SELECT itemorder FROM imas_courses WHERE id=?', [$cid]));
+$items = [];
+foreach ($order as $it) {
+    $items[] = $it === $item ? ['name' => 'Unit', 'id' => 9, 'startdate' => 0, 'enddate' => 2000000000, 'avail' => 2,
+        'SH' => 'HO', 'colors' => '', 'public' => 0, 'fixedheight' => 0, 'grouplimit' => ['s-9'], 'items' => [$it]] : $it;
+}
+$run('UPDATE imas_courses SET itemorder=? WHERE id=?', [serialize($items), $cid]);
+$expect('a section-limited assignment counts only that section', [1, 0, 0, 0], $counts('slope'));
+$DBH->rollBack();
+
+$expect('the words', '5 of 8 finished · 4 to grade',
+    stemCountWords(stemGroups($cid, [$aid['explain']], stemRoster($cid))[$aid['explain']]));
+
+exit($failed ? 1 : 0);

@@ -325,6 +325,34 @@
 		$multiIP = AssessClaim::getMultiIPUsers($cid, $aid);
 	}
 
+	//names by how far they've got, above the score table
+	$stemNeedsGrading = [];
+	if ($aver > 1) {
+		require_once "../includes/stemprogress.php";
+		$roster = $names = [];
+		foreach ($lines as $line) {
+			if ($line['locked'] > 0) { continue; }
+			$roster[$line['userid']] = ['section' => $line['section']];
+			$names[$line['userid']] = $line['FirstName'] . ' ' . $line['LastName'];
+		}
+		$groups = stemGroups($cid, [$aid], $roster)[$aid];
+		$stemNeedsGrading = array_flip($groups['grade']);
+		$detail = [];
+		foreach ($groups['started'] as $uid) {
+			$state = stemRecordStates([$aid], $uid)[$aid] ?? null;
+			if ($state !== null && $state['total'] !== null) {
+				$detail[$uid] = sprintf(_('%1$d of %2$d answered'), $state['answered'], $state['total']);
+			}
+		}
+		foreach ($lines as $line) {
+			if (in_array($line['userid'], $groups['finished']) && $totalpossible > 0 && !isset($stemNeedsGrading[$line['userid']])) {
+				$detail[$line['userid']] = round(100 * $line['score'] / $totalpossible, 1) . '%';
+			}
+		}
+		echo stemGroupList($groups, $names, $detail, "../assess2/gbviewassess.php?cid=$cid&aid=$aid&from=isolate");
+		echo '<h2 class="stem-who-scores">' . _('Scores') . '</h2>';
+	}
+
 	echo '<form method="post" id="sform" action="isolateassessgrade.php?cid='.$cid.'&aid='.$aid.'">';
 
 	if ($hasUA > 0) {
@@ -519,7 +547,11 @@
 				echo '<td><a href="gb-viewasid.php?' . Sanitize::encodeStringForDisplay(Sanitize::generateQueryStringFromMap($querymap)) . '">';
 			}
 			if ($line['thisenddate'] > $now) {
-				echo '<i>'.Sanitize::onlyFloat($total);
+				echo '<i>';
+			}
+			if (isset($stemNeedsGrading[$line['userid']])) {
+				//a zero here would read as a grade the student earned
+				echo $total > 0 ? Sanitize::onlyFloat($total) . ' (' . _('needs grading') . ')' : _('Needs grading');
 			} else {
 				echo Sanitize::onlyFloat($total);
 			}
@@ -559,7 +591,9 @@
 				echo '<sup>MA</sup>';
 			}
 			echo '</td>';
-			if ($totalpossible>0) {
+			if (isset($stemNeedsGrading[$line['userid']]) && $total == 0) {
+				echo '<td>-</td>';
+			} else if ($totalpossible>0) {
 				echo '<td>'.round(100*($total)/$totalpossible,1).'%</td>';
 			} else {
 				echo '<td>&nbsp;</td>';

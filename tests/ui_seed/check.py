@@ -165,14 +165,46 @@ def check_status_words(browser):
     context.close()
 
 
-def check_todo_rules(browser):
-    """Hidden, locked, excused and future work stays off the list; extensions bring work back."""
+def run_in_app(name, last_case):
+    """Runs one of the PHP rule scripts inside the app container."""
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     command = ["docker", "compose", "-p", "moui", "--env-file", os.path.expanduser("~/.cache/moui/pilot.env"),
                "-f", root + "/deploy/nas/compose.yaml", "exec", "-T", "--user", "www-data", "app", "php"]
-    with open(os.path.join(root, "tests/ui_seed/todo_rules.php")) as script:
+    with open(os.path.join(root, "tests/ui_seed", name)) as script:
         result = subprocess.run(command, stdin=script, capture_output=True, text=True, timeout=600)
-    assert result.returncode == 0 and "ok   extra time puts it back" in result.stdout, "todo_rules.php: " + result.stdout[-2000:]
+    assert result.returncode == 0 and "ok   " + last_case in result.stdout, name + ": " + result.stdout[-2000:]
+
+
+def check_todo_rules(browser):
+    """Hidden, locked, excused and future work stays off the list; extensions bring work back."""
+    run_in_app("todo_rules.php", "extra time puts it back")
+
+
+def check_progress_rules(browser):
+    """Who the teacher's counts include, and what waits for grading."""
+    run_in_app("progress_rules.php", "the words")
+
+
+def check_teacher_results(browser):
+    """Each assignment says how far the class is, and opens to the names."""
+    context, page = open_page(browser, "phone", "rrivera")
+    go(page, "/course/course.php?cid=1")
+    assert page.locator(".stem-counts").all_inner_texts() == [
+        "6 of 8 finished", "5 of 8 finished \u00b7 4 to grade", "4 of 8 finished", "0 of 8 finished"], "wrong counts"
+    page.locator(".stem-counts").nth(2).click()
+    page.locator(".stem-who").wait_for()
+    assert overflow(page) <= 0, "results page wider than the screen"
+    groups = {key: page.locator(".stem-who-%s dd" % key).inner_text() for key in ("finished", "started", "none")}
+    assert "Maya Chen" in groups["finished"], groups
+    assert "Priya Nair" in groups["started"] and "2 of 4" in groups["started"], groups
+    assert "Sam Whitfield" in groups["none"], groups
+    page.locator(".stem-who-finished a").first.click()
+    page.wait_for_url("**/assess2/gbviewassess.php**")
+    page.wait_for_function("() => document.body.innerText.includes('Brooks, Devon')")
+    go(page, "/course/course.php?cid=1")
+    page.locator(".stem-counts").nth(1).click()
+    assert page.locator("#myTable td", has_text="Needs grading").count() == 4, "ungraded work shown as a score"
+    context.close()
 
 
 def main():

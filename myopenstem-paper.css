@@ -930,3 +930,56 @@ body.stem-guide {
 .stem-status-timeup {
     color: var(--stem-warm);
 }
+
+/* Teacher: how far the class has got */
+.stem-counts {
+    display: inline-block;
+    padding-block: .25rem;
+    font: 600 .9rem/1.4 var(--stem-ui-font);
+}
+
+.stem-who dl {
+    display: grid;
+    gap: .5rem;
+    margin: 0 0 1.5rem;
+}
+
+.stem-who dl > div {
+    padding: .65rem .9rem;
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-panel-radius);
+    background: var(--stem-surface);
+}
+
+.stem-who dt {
+    font: 700 1rem/1.4 var(--stem-ui-font);
+}
+
+.stem-who dd {
+    margin: 0;
+    font: .95rem/1.5 var(--stem-ui-font);
+}
+
+.stem-who ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.stem-who li a {
+    display: inline-block;
+    padding-block: .35rem;
+}
+
+.stem-who li span,
+.stem-who-empty,
+.stem-who-sum {
+    color: var(--stem-quiet);
+}
+
+.stem-who dl > .stem-who-grade {
+    border-color: var(--stem-warm);
+}

@@ -4,7 +4,7 @@
 require_once '../includes/loaditemshowdata.php';
 require_once "../includes/exceptionfuncs.php";
 require_once '../includes/reqscorefuncs.php';
-require_once __DIR__ . '/../includes/stemstatus.php';
+require_once __DIR__ . '/../includes/stemprogress.php';
 
 if (!isset($courseUIver) || $courseUIver > 1) {
     $addassess = 'addassessment2.php';
@@ -253,6 +253,16 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
             }
         }
         $stemStates = stemRecordStates($aids, $userid);
+    }
+    global $stemGroups;
+    if ($stemGroups === null && isset($teacherid)) {
+        $aids = [];
+        foreach ($itemshowdata as $data) {
+            if (($data['itemtype'] ?? '') === 'Assessment' && $data['ver'] > 1) {
+                $aids[] = $data['id'];
+            }
+        }
+        $stemGroups = stemGroups($cid, $aids, stemRoster($cid));
     }
 
     // sanitize to prevent XSS
@@ -908,6 +918,10 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 }
                 $stemStatusLine = '<br><span class="stem-status stem-status-' . $stemState['state'] . '">'
                     . Sanitize::encodeStringForDisplay($words) . '</span>';
+            } else if (isset($teacherid) && isset($stemGroups[$typeid]) && $line['avail'] == 1) {
+                //how far the class has got, linking to the names
+                $stemStatusLine = '<br><a class="stem-counts" href="isolateassessgrade.php?cid=' . $cid . '&amp;aid=' . $typeid
+                    . '">' . Sanitize::encodeStringForDisplay(stemCountWords($stemGroups[$typeid])) . '</a>';
             }
 
             if ($line['avail'] == 1 && $line['date_by_lti'] != 1 && $line['startdate'] < $now && $line['enddate'] > $now && $nothidden) { //regular show
@@ -973,7 +987,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
 
                     echo '<span class="instronly">';
                     if ($line['allowlate'] > 0) {
-                        echo ' <span data-tip="', _('LatePasses Allowed'), '">', _('LP'), '</span> ';
+                        echo ' · ', _('Late passes allowed');
                     }
                     echo '</span>';
 
@@ -1009,7 +1023,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 if (isset($studentid)) {
                     echo sprintf(_('Was due %s.'), $enddate);
                 } else if ($line['ver'] > 1) {
-                    echo sprintf(_('Past Due Date of %s.  Showing as Practice'), $enddate) . '.';
+                    echo sprintf(_('Was due %s. Students can still practice.'), $enddate);
                 } else {
                     echo sprintf(_('Past Due Date of %s.  Showing as Review'), $enddate) . '.';
                 }
@@ -1023,7 +1037,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 if ($canedit) {
                     echo '<span class="instronly">';
                     if ($line['allowlate'] > 0) {
-                        echo ' <span data-tip="', _('LatePasses Allowed'), '">LP</span> ';
+                        echo ' · ', _('Late passes allowed');
                     }
                     echo '</span>';
 
@@ -1036,9 +1050,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                         echo ' ', sprintf(_('Practice closes %s.'), $reviewdate);
                     }
                     echo '</i>';
-                } else if ($line['ver'] > 1) {
-                    echo filter("<br/><i>" . _('This assessment is in practice mode - no scores will be saved') . "</i>");
-                } else {
+                } else if ($line['ver'] <= 1) {
                     echo filter("<br/><i>" . _('This assessment is in review mode - no scores will be saved') . "</i>");
                 }
                 echo '</div>'; //title
