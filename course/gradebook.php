@@ -505,6 +505,10 @@ if (isset($studentid) || $stu!=0) { //show student view
 		echo _('New');
 	}
 	echo '</span></h1></div>';
+	if ($isteacher) {
+		require_once "../includes/stemprogress.php";
+		echo stemHelpList(stemNeedsHelp($cid), $cid);
+	}
 	if ($isdiag) {
 		echo "<a href=\"gb-testing.php?cid=$cid\">", _('View diagnostic gradebook'), "</a>";
 	}

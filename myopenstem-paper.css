@@ -983,3 +983,42 @@ body.stem-guide {
 .stem-who dl > .stem-who-grade {
     border-color: var(--stem-warm);
 }
+
+/* Teacher: students who may need help */
+.stem-help {
+    max-inline-size: 48rem;
+    margin-block: .5rem 1.25rem;
+    padding: .65rem .9rem;
+    border: 1px solid var(--stem-border);
+    border-inline-start: 4px solid var(--stem-warm);
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+    font: .95rem/1.5 var(--stem-ui-font);
+}
+
+.stem-help h2 {
+    margin-block: 0 .25rem;
+}
+
+.stem-help ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.stem-help li a {
+    display: inline-block;
+    padding-block: .35rem;
+    margin-inline-end: .5rem;
+    font-weight: 700;
+}
+
+.stem-help li span,
+.stem-help p {
+    color: var(--stem-quiet);
+}
+
+.stem-help p {
+    margin-block: .25rem 0;
+    font-size: .85rem;
+}

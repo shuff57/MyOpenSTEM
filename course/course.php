@@ -775,6 +775,9 @@ if ($overwriteBody==1) {
    if ($stemShowTodo) {
        echo stemTodoList(stemOpenWork($cid, $userid, isset($_SESSION['stuview'])), '../');
    }
+   if (isset($teacherid) && $quickview !== 'on' && $_GET['folder'] == '0') {
+       echo stemHelpList(stemNeedsHelp($cid), $cid);
+   }
    if ($quickview !== 'on' && empty($ispublic) && !isset($_SESSION['ltiitemtype']) && !isset($instrPreviewId) &&
        (isset($teacherid) || isset($studentid))) {
        require_once __DIR__ . '/../includes/onboarding.php';
