@@ -921,7 +921,8 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
             } else if (isset($teacherid) && isset($stemGroups[$typeid]) && $line['avail'] == 1) {
                 //how far the class has got, linking to the names
                 $stemStatusLine = '<br><a class="stem-counts" href="isolateassessgrade.php?cid=' . $cid . '&amp;aid=' . $typeid
-                    . '">' . Sanitize::encodeStringForDisplay(stemCountWords($stemGroups[$typeid]) . ' · ' . _('See names'))
+                    . '">' . Sanitize::encodeStringForDisplay(stemCountWords($stemGroups[$typeid])
+                        . (stemCountWords($stemGroups[$typeid]) === _('No students yet') ? '' : ' · ' . _('See names')))
                     . '</a>';
             }
 

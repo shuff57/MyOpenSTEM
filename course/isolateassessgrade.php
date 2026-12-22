@@ -351,8 +351,8 @@
 			}
 		}
 		echo stemGroupList($groups, $names, $detail, "../assess2/gbviewassess.php?cid=$cid&aid=$aid&from=isolate");
-		//opened already when the teacher has just changed what the table shows
-		$stemTableOpen = isset($_GET['secfilter']) || isset($_GET['scoretype']);
+		//opened already when the teacher has just changed what the table shows, or there's work to submit
+		$stemTableOpen = $hasUA > 0 || isset($_GET['secfilter']) || isset($_GET['scoretype']);
 		echo '<details class="stem-scores"' . ($stemTableOpen ? ' open' : '') . '><summary>'
 			. _('All scores, times and actions') . '</summary>';
 	}
@@ -563,7 +563,7 @@
 			if (($minscore<10000 && $total<$minscore) || ($minscore>10000 && $total<($minscore-10000)/100*$totalpossible)) {
 				echo "&nbsp;(NC)";
 			} else 	if ($IP==1) {
-				echo '&nbsp;(' . _('not finished') . ')';
+				echo '&nbsp;(' . ($aver > 1 && ($line['status']&64) ? _('new try not finished') : _('not finished')) . ')';
 			} else 	if ($UA==1) {
 				echo '&nbsp;(' . _('not turned in') . ')';
 			} else	if (!empty($isOvertime)) {
@@ -621,12 +621,9 @@
 				echo '<td>&nbsp;</td>';
 			} else {
 				//one number: the time the questions were on screen, or start to finish when that wasn't recorded
-				if ($timeontask>0) {
-					$tottimeontask += $timeontask;
-				}
 				$minutes = $timeontask>0 ? $timeontask : $timeused/60;
 				echo '<td>' . ($minutes < 1 ? _('under 1 min') : round($minutes) . ' min') . '</td>';
-				$tottime += $timeused;
+				$tottime += $minutes;
 				$ntime++;
 			}
 			if ($aver > 1 ) {
@@ -682,7 +679,7 @@
 		$pct = '-';
 	}
 	if ($ntime>0) {
-		$minutes = $tottimeontask > 0 ? $tottimeontask/$ntime : ($tottime/$ntime)/60;
+		$minutes = $tottime/$ntime;
 		$timeavg = $minutes < 1 ? _('under 1 min') : round($minutes) . ' min';
 	} else {
 		$timeavg = '-';
