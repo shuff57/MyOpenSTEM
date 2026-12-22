@@ -115,6 +115,16 @@ taken from the tester.
 
 Target: every phase mean 9.0 or higher, no member more than 1 below.
 
+**Changed by the owner, 2026-12-22, to save usage.** It replaces the target above and the pass rules in the two
+sections higher up:
+
+- The mean of the four phase means is at least 8.0, graded on merged work.
+- At most two more gradings, each one grade-all by both panelists, with no separate per-phase rounds. The second
+  runs only if the first is below 8.0. Meeting the second ends the run whatever it scores.
+- One final fresh-user pass: every journey finishes with no dead end or serious wrong turn. Only failures are
+  fixed and checked again.
+- The blind comparison against the bar is dropped.
+
 ## Scorecard
 
 | Run | Phase | Laws | Start | Opus | Sonnet | Mean | Commit |
@@ -123,6 +133,14 @@ Target: every phase mean 9.0 or higher, no member more than 1 below.
 | Baseline, 2026-12-21 | B, decisions and memory | Cognitive Load, Hick, Miller, Serial Position, Tesler | - | 3.9 | 4.2 | 4.0 | effd15f27 |
 | Baseline, 2026-12-21 | C, familiar patterns and forgiving input | Jakob, Postel | - | 4.2 | 4.7 | 4.5 | effd15f27 |
 | Baseline, 2026-12-21 | D, time, progress and the end | Doherty, Goal-Gradient, Zeigarnik, Peak-End | - | 4.7 | 4.6 | 4.7 | effd15f27 |
+| Grading 1, 2026-12-22 | A, perception and layout | Aesthetic-Usability, Proximity, Von Restorff, Fitts | 4.7 | 6.1 | 6.3 | 6.2 | 0fb5503e5 |
+| Grading 1, 2026-12-22 | B, decisions and memory | Cognitive Load, Hick, Miller, Serial Position, Tesler | 4.0 | 6.4 | 6.7 | 6.6 | 0fb5503e5 |
+| Grading 1, 2026-12-22 | C, familiar patterns and forgiving input | Jakob, Postel | 4.5 | 6.8 | 7.0 | 6.9 | 0fb5503e5 |
+| Grading 1, 2026-12-22 | D, time, progress and the end | Doherty, Goal-Gradient, Zeigarnik, Peak-End | 4.7 | 7.0 | 7.4 | 7.2 | 0fb5503e5 |
+| Grading 2, 2026-12-22 | A, perception and layout | Aesthetic-Usability, Proximity, Von Restorff, Fitts | 6.2 | 6.6 | 6.3 | 6.45 | eb2aec146 |
+| Grading 2, 2026-12-22 | B, decisions and memory | Cognitive Load, Hick, Miller, Serial Position, Tesler | 6.6 | 6.6 | 6.4 | 6.5 | eb2aec146 |
+| Grading 2, 2026-12-22 | C, familiar patterns and forgiving input | Jakob, Postel | 6.9 | 6.9 | 7.2 | 7.05 | eb2aec146 |
+| Grading 2, 2026-12-22 | D, time, progress and the end | Doherty, Goal-Gradient, Zeigarnik, Peak-End | 7.2 | 7.4 | 7.4 | 7.4 | eb2aec146 |
 
 These four rows use the full 81-picture set, and later runs compare with them. A first grading of the same commit on
 34 scenes gave A 4.7, B 4.2, C 4.2, D 5.0; it is not comparable. Seven scenes (the moment after each action, and slow
@@ -131,6 +149,20 @@ the capture skipped key events; typed with real keys, the warning appears.
 
 The first Sonnet grading of the 81 pictures was voided: that seat had consulted an advisor model, so its numbers were not its own. It graded again, alone. Every panel, tester and critic brief now forbids outside help, and the session log is checked for it. Eight of the eleven baseline testers had also consulted one; their runs stand as failures, since help could only have made a pass more likely.
 
+## Result, 2026-12-22
+
+The mean of the four phase means is **6.85** (baseline 4.45, grading 1 6.71). The target of 8.0 was **not reached**.
+Grading 2 was the last allowed, so the run ends here. Grading 2 had the same panel, effort, rubric and 81 scenes; its
+list of decided choices had three more entries. Both session logs were checked: each member opened the 81 pictures
+and its own prompt, and used nothing else.
+
+Final fresh-user pass on the same build: all 11 journeys reached the right end state with no dead end and no serious
+wrong turn (tasks that change data were checked in the database). Small confusions they reported are under Still open.
+
+All `tests/ui_seed/check.py` groups passed (19 of 19). The role test of the interactive simulations found two
+save-on-close checks that the three-second autosave had overtaken; their timing was fixed and they now require the
+request the page sends as it closes.
+
 ## Void grading, 2026-12-22 (merged build 0a2a8e101, after the task-first pass)
 
 Both members graded the full 81-picture set. The phone picture of a score being saved showed "Saved": closing the
@@ -138,6 +170,8 @@ laptop page had released the held save, which reached the server before the phon
 therefore void and are not in the scorecard. Their gaps were used as a worklist for a second structural pass. The
 capture script now restores the data before each picture of that scene. The baseline picture of the same scene was
 checked and shows "Saving...".
+
+No phase is locked: both gradings judged all four phases at once. The kept choices are under Choices already decided.
 
 ## Phase A: locked
 
@@ -157,8 +191,60 @@ checked and shows "Saving...".
   *Sign out*. Changed screen by screen, never by a global replace. Admin and authoring screens keep their terms.
 - **One header.** Logo, "My classes", the class tabs and one labelled **Menu**. On a phone the tabs are Class,
   Students and Gradebook or Grades; Messages, Forums and Calendar move into the Menu.
+- **Adding students.** A teacher types or pastes names and gets temporary passwords to hand out. It has its own
+  switch, `stem_add_students_by_name`. `allowinstraddstus` stays off: it would let a teacher take over an account.
+- **To do and past due.** To do holds only work that can still be done. Work past due and never turned in is
+  listed under it, without a link, as "Past due, not turned in". An earlier choice to leave it out was reversed
+  after it was missed twice.
+- **One percentage.** The gradebook gives percentages. "May need help" gives points, so the two cannot disagree.
+- **Saving an answer.** A typed answer is saved by itself after three seconds; "Check answer" checks one question,
+  "Turn in" sends the assignment.
+- **Rare tools fold away** behind "More tools", "Class management tools", "Options" and "Dates and details".
+  Do not re-expand them.
+- **Grading.** The save bar follows the screen only once something has changed.
+- **Grade columns** for a student read "Your points" and "Out of"; a teacher keeps the gradebook's words.
+- **Question picker.** While building an assignment it shows the question type only; other columns are a profile
+  setting.
+- **Translations.** New titles on the server pages have no German strings yet; the player's have.
+- **Question library and lists.** The add buttons sit above the question list and stay disabled until something is
+  ticked. The list has one filled button.
+- **Same numbers.** A question that gives every student the same numbers says so in words.
+- **Due time.** A new assignment keeps the class's own stored due time.
+- **Grading queue.** A directly opened answer joins the queue only when it is single-attempt work that is waiting.
 
 ## Still open (carry forward)
+
+- S: the site admin's question picker can load an empty library list until a library is chosen again.
+
+Named by both members in grading 2, not fixed (no fix round follows the last grading):
+
+- S: phone grades view has a stray "Feedback" header above its cards (s5-grades-p).
+- S: phone question list of a started assignment shows stray cell backgrounds and underlines (t3-questions-p).
+- M: on a phone, "Add selected questions" scrolls far out of reach in the library (t3-library-p).
+- S: a new student's only action, "Join a class", is a plain button in the corner (s1-home-new-d).
+- S: on a new assignment the disabled assign panel sits above the library that unlocks it (t3-new-draft-d).
+- M: changing a due date means reading the whole settings page and its "Available" labels (t3-settings-d).
+- S: "Time spent on this version" repeats under every question while grading (t6-adjust-d).
+- S: the progress bar counts a wrong answer with tries left as done (s4-wrong-d).
+- S: "Saving..." is still showing behind the turn-in question (s3-confirm-d).
+- S: which questions are answered is hidden inside a closed list (s3-ready, s4-reload).
+- S: student names on the roster are not links (t2-roster-d).
+- S: the join form says nothing about an enrollment link (s1-join-d).
+- S: the same page is "My classes" in the header and "Home" in the trail (t3-course-d).
+- S: grading shows how many are left, not how many are done (t6-grade-written-d).
+- S: the finish screen offers three ways to look back (s3-done-d).
+- S: after a wrong answer "Try again" and "Check answer" compete (s4-wrong-d).
+- S: a new assignment offers many buttons, "Browse question library" among them, above the open library
+  (t3-new-draft-d).
+- S: the print icon and the unexplained math-keys switch sit in front of the question (s3-question-p).
+
+From the final fresh users:
+
+- S: homework has no "nothing to turn in" line after the last question; "Progress saved" can read as not handed in.
+- S: after assigning to an empty class it is unclear whether the job is done.
+- S: the temporary password page does not say passwords can be reset later.
+- S: the comment box toolbar covers the score box; ungraded work reads 0/10.
+- S: the sample quiz's own description says "submit" while the buttons say "Turn in" (seed text).
 
 ## Scenes
 
@@ -213,6 +299,7 @@ all from a restored copy of the data; the steps for each scene are in that file.
 
 - **Stack:** `deploy/nas/compose.yaml` as compose project `moui` on `http://127.0.0.1:8276`, with secrets generated
   outside the repository. Code is baked into the image, so rebuild after a change.
+- **Checks:** `tests/ui_seed/check.py` groups; run the ones a change can reach, all of them before the last grade.
 - **Data:** fictional only. `tests/ui_seed/` builds it and restores it; see its README.
 - **Capture:** `sh tests/ui_seed/reset.sh && python3 tests/ui_seed/capture.py OUTDIR [scene-prefix ...]` takes every
   scene at 1280x800 and 390x844 and writes `OUTDIR/scenes.tsv`, the list the panel prompt is filled from. It restores
