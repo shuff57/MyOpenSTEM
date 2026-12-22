@@ -22,6 +22,7 @@ var MQeditor = (function($) {
   var MQconfig = {};
   var initialized = false;
   var curMQfield = null;
+  var keyboardFieldHeight = 0;
   var blurTimer = null;
   var keyRepeatInterval = null;
   var MQ = MathQuill.getInterface(MathQuill.getInterface.MAX);
@@ -320,6 +321,11 @@ var MQeditor = (function($) {
       }));
       // prevent clicks in editor from triggering blur in MQ field
       $("#mqeditor").on("mousedown touchstart", function(evt) {evt.preventDefault();});
+      window.addEventListener('resize', function () {
+        if (!curMQfield || inIframe() || config.curlayoutstyle !== 'under') return;
+        var field = curMQfield.el();
+        if (field.isConnected && field.closest('.questionwrap')) positionEditor(field);
+      });
       initialized = true;
     }
     // update layoutStyle if needed
@@ -384,6 +390,8 @@ var MQeditor = (function($) {
     // now show and position the editor
     if (config.curlayoutstyle === 'OSK' && !inIframe()) {
       $("#mqeditor").slideDown(50, function () {
+        keyboardFieldHeight = mqel[0].offsetHeight;
+        if (revealKeyboardSubmit(mqel[0], this)) return;
         var mqedheight = $("#mqeditor").height() + 5;
         var mqedDistBottom = $(window).height() - (mqel.offset().top + mqel.outerHeight() - $(window).scrollTop());
         if (mqedDistBottom < mqedheight) {
@@ -428,6 +436,48 @@ var MQeditor = (function($) {
     curMQfield = null;
   }
 
+  // For a short V2 question, reveal its own Submit above the fixed keyboard
+  // only if the whole field will still fit. On later edits, compensate only
+  // for overlap caused by the field growing (e.g. a fraction), not user scroll.
+  function revealKeyboardSubmit(field, editor, growth) {
+    var question = field.closest('.questionwrap.questionpane');
+    var submit = question && question.querySelector(':scope > .submitbtnwrap > button');
+    if (!submit) return false;
+    var box = field.getBoundingClientRect();
+    var action = submit.getBoundingClientRect();
+    var gap = action.top - box.bottom;
+    var overlap = action.bottom - (document.documentElement.clientHeight - editor.offsetHeight);
+    if (!action.height || gap < 0 || gap > editor.offsetHeight || overlap <= 0 ||
+        box.top < overlap + 8 || (growth !== undefined && overlap > growth + 1)) return false;
+    window.scrollBy(0, Math.ceil(overlap) + 5);
+    return true;
+  }
+
+
+  // A short question can put Submit directly beneath the math field.
+  // Keep the button usable while the field still has focus, including
+  // when Tab moves between the numerator and denominator of a fraction.
+  function clearQuestionSubmit(field, editor, left, top) {
+    var question = field.closest('.questionwrap');
+    var submit = question && question.querySelector('.submitbtnwrap > button');
+    if (!submit) return [left, top];
+    var rect = submit.getBoundingClientRect();
+    var x = left - window.scrollX;
+    var y = top - window.scrollY;
+    var width = editor.offsetWidth;
+    if (!rect.width || !rect.height || x >= rect.right || x + width <= rect.left ||
+        y >= rect.bottom || y + editor.offsetHeight <= rect.top) return [left, top];
+    var bounds = question.getBoundingClientRect();
+    var right = Math.min(bounds.right, document.documentElement.clientWidth);
+    if (rect.right + 8 + width <= right) {
+      left = window.scrollX + rect.right + 8;
+    } else if (rect.left - 8 - width >= Math.max(0, bounds.left)) {
+      left = window.scrollX + rect.left - 8 - width;
+    } else {
+      top = window.scrollY + rect.bottom + 8;
+    }
+    return [left, top];
+  }
 
   /*
     Positions the editor below the MQ field, if layoutstyle dictates
@@ -438,19 +488,31 @@ var MQeditor = (function($) {
     	var offset = mqfield.offset();
     	var height = mqfield.outerHeight();
       var editorLeft = offset.left;
-      if (document.getElementById("mqeditor")) {
-        var editorWidth = document.getElementById("mqeditor").offsetWidth;
+      var editorTop = offset.top + height + 3;
+      var editor = document.getElementById("mqeditor");
+      if (editor) {
+        // An already focused field can keep its floating layout while
+        // the viewport narrows. Constrain that layout until focus moves.
+        editor.style.maxWidth = !inIframe() && mqfield[0].closest('.questionwrap') ?
+          Math.max(0, document.documentElement.clientWidth - 12) + 'px' : '';
+        var editorWidth = editor.offsetWidth;
         if (editorLeft + editorWidth > document.documentElement.clientWidth) {
           editorLeft = document.documentElement.clientWidth - editorWidth-5;
+        }
+        if (!inIframe() && config.curlayoutstyle === 'under') {
+          var position = clearQuestionSubmit(mqfield[0], editor, editorLeft, editorTop);
+          editorLeft = position[0];
+          editorTop = position[1];
         }
       }
       // OSK not visible in tall iframes, so position under
       if (inIframe() && config.curlayoutstyle == 'OSK') {
         $("#mqeditor").css("top", offset.top + height + 3).css("left", 0);
       } else {
-        $("#mqeditor").css("top", offset.top + height + 3).css("left", editorLeft);
+        $("#mqeditor").css("top", editorTop).css("left", editorLeft);
       }
     } else {
+      $("#mqeditor").css("max-width", "");
       $("#mqeditor").css("top", "auto").css("left", 0);
     }
   }
@@ -460,6 +522,13 @@ var MQeditor = (function($) {
   function onMQedit(mf) {
   	var el = mf.el();
     positionEditor(el);
+    if (config.curlayoutstyle === 'OSK' && curMQfield && curMQfield.el() === el && !inIframe()) {
+      var height = el.offsetHeight;
+      if (height > keyboardFieldHeight) {
+        revealKeyboardSubmit(el, document.getElementById('mqeditor'), height - keyboardFieldHeight);
+      }
+      keyboardFieldHeight = height;
+    }
     if (config.hasOwnProperty('onResize')) {
         config.onResize(el, config.curlayoutstyle);
     }

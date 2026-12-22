@@ -44,4 +44,14 @@ if (array_column($saved['questions'],'verified')!==array_column($draft['question
 foreach ($saved['questions'] as $q) {
     if ($q['verified']) stemStudioCompileQuestion($q,true);
 }
+require_once __DIR__.'/stemstudio_first_native.php';
+$DBH=new PDO('sqlite::memory:');
+$myrights=40;
+$_SESSION=['graphdisp'=>1,'mathdisp'=>9,'userprefs'=>['graphdisp'=>1,'drawentry'=>1]];
+$_SERVER['HTTP_HOST']='localhost';
+$_SERVER['REMOTE_ADDR']='127.0.0.1';
+$report=stemStudioFirstNative($DBH,$saved,hash_file('sha256',$argv[2].'/draft.json'));
+$json=json_encode($report,JSON_THROW_ON_ERROR);
+if (file_put_contents($argv[2].'/native.json',$json)!==strlen($json))
+    throw new RuntimeException('Missing first-pass engine report');
 echo count($draft['questions'])." questions, ".count(array_filter(array_column($draft['questions'],'verified')))." locally verified\n";

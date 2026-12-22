@@ -5,7 +5,7 @@
       :tip="scoreTip"
       tabindex="0"
     >
-      <icons name="square-check" alt="qdetails-gbscore"/>
+      <icons name="square-check" :alt="hasRecordedScore ? 'qdetails-gbscore' : ''"/>
       {{ scoreDisplay }}
     </tooltip-span>
     <tooltip-span
@@ -58,17 +58,20 @@ export default {
     dispqn () {
       return parseInt(this.qn) + 1;
     },
+    hasRecordedScore () {
+      return this.showscore && this.curQData.gbscore != null && this.curQData.tries_max > 1;
+    },
     scoreDisplay () {
       if (this.dispqn === 0) {
         return '';
-      } else if (this.showscore && this.curQData.hasOwnProperty('gbscore') && this.curQData.tries_max > 1) {
+      } else if (this.hasRecordedScore) {
         return this.curQData.gbscore + '/' + this.$t('header-pts', {n: this.curQData.points_possible});
       } else {
         return this.$t('header-pts', {n: this.curQData.points_possible});
       }
     },
     scoreTip () {
-      if (this.showscore && this.curQData.hasOwnProperty('gbscore') && this.curQData.tries_max > 1) {
+      if (this.hasRecordedScore) {
         return this.$t('qdetails-gbscore');
       } else {
         return this.$t('header-possible', {n: this.curQData.points_possible});

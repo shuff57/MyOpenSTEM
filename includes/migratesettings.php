@@ -55,7 +55,7 @@ function migrateAssessSettings1to2($settings) {
       $settings['submitby'] = 'by_question';
       $settings['defregens'] = 1;
     }
-    $settings['showscores'] = 'never';
+    $settings['showscores'] = 'none';
     $settings['showans'] = 'never';
   } else if ($testtype == "EndScore") {
     $settings['submitby'] = 'by_assessment';

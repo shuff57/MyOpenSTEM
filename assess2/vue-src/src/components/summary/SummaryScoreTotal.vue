@@ -37,7 +37,7 @@ export default {
       return store.assessInfo;
     },
     showTotal () {
-      return (this.ainfo.showscores !== 'none');
+      return this.ainfo.showscores !== 'none' && this.scoreTotal != null && this.ainfo.points_possible > 0;
     },
     scoreTotal () {
       if (this.ainfo.hasOwnProperty('score')) {
@@ -45,7 +45,9 @@ export default {
       } else {
         let score = 0;
         for (const i in this.ainfo.questions) {
-          score += this.ainfo.questions[i].score;
+          const value = this.ainfo.questions[i].score;
+          if (value == null || !Number.isFinite(Number(value))) return null;
+          score += Number(value);
         }
         return score;
       }

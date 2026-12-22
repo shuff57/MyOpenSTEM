@@ -325,6 +325,7 @@ export const actions = {
     if (typeof window.tinyMCE !== 'undefined') { window.tinyMCE.triggerSave(); }
   },
   submitAssessment () {
+    if (window.imathasDraw?.reportIncompleteSketch?.()) return;
     let warnMsg = 'header-confirm_assess_submit';
     if (store.assessInfo.submitby === 'by_assessment') {
       let qAttempted = 0;
@@ -459,8 +460,10 @@ export const actions = {
       });
   },
   submitQuestion (qns, endattempt, force) {
+    // Manual submissions can return to an unfinished drawing. A timer
+    // always submits the last complete marks and closes the attempt.
+    if (!endattempt && !force && window.imathasDraw?.reportIncompleteSketch?.(qns)) return false;
     store.somethingDirty = false;
-    this.clearAutosaveTimer();
     if (store.inTransit) {
       window.setTimeout(() => this.submitQuestion(qns, endattempt, force), 20);
       return;
@@ -494,8 +497,6 @@ export const actions = {
 
     window.MQeditor.resetEditor();
     window.imathasAssess.clearTips();
-
-    window.setTimeout(() => this.clearAutosave(qns), 100);
 
     const data = new FormData();
 
@@ -593,6 +594,10 @@ export const actions = {
         } else {
           store.errorMsg = null;
         }
+        // Retire the scored edits in the same update that shows the result.
+        // A delayed clear can discard an immediate retry, or report a failed
+        // submission as saved. New changes wait in doAutosave until transit ends.
+        this.clearAutosave(Object.keys(changedQuestions));
         if (response.saved_autosaves) {
           this.markAutosavesDone();
         }

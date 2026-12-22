@@ -194,6 +194,148 @@ class EndpointTest(unittest.TestCase):
         self.assertNotIn('settled_pico',uncertain)
         self.assertEqual(relay.server.spent,525000010)
 
+    def test_late_delivery_is_charged_once_and_attributed(self):
+        import io, json
+        from contextlib import redirect_stderr
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+        from stemstudio_endpoint import Relay, TERRA
+        for failure in [BrokenPipeError, ConnectionResetError]:
+            relay=object.__new__(Relay)
+            relay.path='/v1/chat/completions'
+            relay.server=SimpleNamespace(token='test',key='test',vision=TERRA,spent=0,limit=5*LIMIT,
+                                         worksheet='sample',ledger=io.StringIO())
+            relay.send_response=relay.send_header=relay.end_headers=Mock()
+            relay.wfile=Mock()
+            relay.wfile.write.side_effect=failure()
+            body=json.dumps(dict(model=TERRA,reasoning_effort='high')).encode()
+            relay.headers={'Authorization':'Bearer test','Content-Length':str(len(body)),'X-vershion-step':'drawing'}
+            relay.rfile=io.BytesIO(body)
+            diagnostic=io.StringIO()
+            with patch('stemstudio_endpoint.request.build_opener') as upstream, redirect_stderr(diagnostic):
+                usage=dict(prompt_tokens=100,completion_tokens=50,cost=.00015)
+                reply=dict(usage=usage,choices=['sensitive response'])
+                upstream.return_value.open.return_value.__enter__.return_value.read.return_value=json.dumps(reply).encode()
+                relay.do_POST()
+                self.assertEqual(upstream.return_value.open.call_count,1)
+            charge=json.loads(relay.server.ledger.getvalue())
+            self.assertEqual(relay.server.spent,150000000)
+            self.assertEqual(json.loads(diagnostic.getvalue()),dict(event='late_response',worksheet='sample',
+                step='drawing',model=TERRA,elapsed_ms=charge['elapsed_ms'],reserved_pico=150000000,settled_pico=150000000))
+
+class BudgetStopTest(unittest.TestCase):
+    def setUp(self):
+        import io
+        from contextlib import ExitStack, redirect_stderr
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+        from stemstudio_endpoint import Relay, TERRA
+        self.relay = object.__new__(Relay)
+        self.relay.path = '/v1/chat/completions'
+        self.relay.send_error = Mock()
+        self.server = self.relay.server = SimpleNamespace(
+            token='test', key='test', spent=10, limit=LIMIT, vision=TERRA,
+            worksheet='sample', ledger=io.StringIO(), pending=Mock())
+        self.log = io.StringIO()
+        contexts = ExitStack()
+        self.addCleanup(contexts.close)
+        contexts.enter_context(redirect_stderr(self.log))
+        self.upstream = contexts.enter_context(patch('stemstudio_endpoint.request.build_opener'))
+
+    def post(self, model, **kwargs):
+        import io, json
+        data = json.dumps(dict(model=model, **kwargs)).encode()
+        self.relay.headers = {'Authorization':'Bearer test','Content-Length':str(len(data))}
+        self.relay.rfile = io.BytesIO(data)
+        self.relay.do_POST()
+
+    def test_timeout_retains_only_the_first_reservation(self):
+        import json
+        from stemstudio_endpoint import MODEL, TERRA, direct
+        self.server.openai_key, self.server.all_terra = 'test', False
+        self.server.pending = None
+        self.server.limit = self.server.spent + direct.RESERVE + RESERVE
+        send = self.upstream.return_value.open
+        send.side_effect = TimeoutError()
+        self.post(TERRA, messages=[])
+        self.post(TERRA, messages=[])
+        self.post(MODEL)  # Would still fit by itself.
+        send.assert_called_once()
+        receipt = json.loads(self.server.ledger.getvalue())
+        self.assertEqual((receipt['status'], receipt['reserved_pico']), (502, direct.RESERVE))
+        self.assertEqual(self.server.spent, 10 + direct.RESERVE)
+        self.assertEqual(json.loads(self.log.getvalue())['available_pico'], RESERVE)
+
+    def test_refusal_latches_before_smaller_calls_or_further_counts(self):
+        import json
+        from unittest.mock import patch
+        from stemstudio_endpoint import MODEL, TERRA
+        self.server.openai_key, self.server.all_terra, self.server.count_inputs = 'test', False, True
+        with patch('stemstudio_endpoint.counted_reserve', return_value=LIMIT) as count:
+            self.post(TERRA, messages=[])
+            self.post(MODEL)
+            self.post(TERRA, messages=[])
+            count.assert_called_once()
+        self.assertEqual([c.args for c in self.relay.send_error.call_args_list], [(403,)]*3)
+        self.assertEqual(json.loads(self.log.getvalue()), dict(event='local_budget_stop', worksheet='sample',
+                         model=TERRA, required_pico=LIMIT, available_pico=LIMIT-10))
+        self.upstream.assert_not_called()
+        self.server.pending.open.assert_not_called()
+        self.assertEqual((self.server.spent, self.server.ledger.getvalue()), (10, ''))
+
+    def test_policy_and_disconnected_client_do_not_latch(self):
+        from unittest.mock import Mock, patch
+        from stemstudio_endpoint import TERRA
+        self.post(TERRA, stream=True)
+        self.post(TERRA, reasoning_effort='low')
+        self.relay.connection = Mock()
+        self.relay.connection.recv.return_value = b''
+        with patch('stemstudio_endpoint.select.select', return_value=([self.relay.connection], [], [])):
+            self.post(TERRA, reasoning_effort='high')
+        self.assertFalse(getattr(self.server, 'budget_stop', False))
+        self.assertEqual(self.log.getvalue(), '')
+        self.upstream.assert_not_called()
+
+    def test_provider_denial_keeps_one_real_reservation(self):
+        import io, json
+        from urllib.error import HTTPError
+        from stemstudio_endpoint import MODEL, URL
+        self.server.pending = None
+        send = self.upstream.return_value.open
+        send.side_effect = HTTPError(URL, 403, 'Forbidden', {}, io.BytesIO(b'{}'))
+        self.post(MODEL)
+        self.post(MODEL)
+        send.assert_called_once()
+        receipt = json.loads(self.server.ledger.getvalue())
+        self.assertEqual((receipt['status'], receipt['reserved_pico']), (403, RESERVE))
+        self.assertEqual(self.log.getvalue(), '')
+
+    def test_local_stop_ends_batch_even_if_worker_fails(self):
+        import os, subprocess
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from stemstudio_endpoint import benchmark
+        for failed, stopped in [(False, True), (True, True), (True, False)]:
+            with self.subTest(failed=failed, stopped=stopped), TemporaryDirectory() as tmp, \
+                    patch.dict(os.environ, {}, clear=True), patch('stemstudio_endpoint.preflight'), \
+                    patch('stemstudio_endpoint.HTTPServer') as http, patch('stemstudio_endpoint.threading.Thread'), \
+                    patch('stemstudio_endpoint.subprocess.run') as worker:
+                server = http.return_value.__enter__.return_value
+                server.budget_stop = False
+                def run(*args, **kwargs):
+                    server.budget_stop = stopped
+                    if failed:
+                        raise subprocess.CalledProcessError(1, 'mock')
+                worker.side_effect = run
+                with self.assertRaises(RuntimeError if stopped else subprocess.CalledProcessError) as exc:
+                    benchmark(tmp, Path(tmp)/'out', __file__, __file__, cheaper_key='test')
+                if stopped:
+                    self.assertIn('Local budget stop', str(exc.exception))
+                worker.assert_called_once()
+                server.shutdown.assert_called_once()
+
+
 class PreflightTest(unittest.TestCase):
     def test_page_limits_and_encryption(self):
         from stemstudio_endpoint import preflight

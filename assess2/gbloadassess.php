@@ -154,6 +154,9 @@ if (!$assess_record->hasRecord()) {
     echo '{"error": "invalid_record"}';
     exit;
   }
+} else if (!$assess_record->hasScoreInputs()) {
+  echo '{"error": "invalid_record"}';
+  exit;
 } else {
     // retotal assess to make sure nothing's changed
     $orig_gb_score = $assess_record->getGbScore()['gbscore'];

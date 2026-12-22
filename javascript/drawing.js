@@ -129,6 +129,13 @@ var epHover = null; // preview of endpoint placement in endpoint tool modes
 
 function reset() {
 	clearAllDrawListners();
+	// A new plot may be ready before the last tap's delayed mouse
+	// listeners are restored. Do not carry that gesture into the new plot.
+	window.clearTimeout(hasTouchTimer);
+	hasTouchTimer = null;
+	hasTouch = didMultiTouch = mouseisdown = clickmightbenewcurve = false;
+	lastdrawmouseup = null;
+    mouseintarget = -1;
 	targets.length = 0;
 	imgs.length = 0;
 	targetOuts.length = 0;
@@ -149,8 +156,18 @@ function reset() {
 }
 
 function clearcanvas(tarnum, overridedis) {
+    var sketchInput = document.getElementById('qn' + tarnum);
+    var board = sketchInput && sketchBoards && sketchBoards.get(sketchInput);
+    if (board && board.clear) {
+        if (!sketchInput.disabled || overridedis) board.clear(!!overridedis);
+        return;
+    }
     if (targetOuts[tarnum] && targetOuts[tarnum].disabled && !overridedis) { return; }
     if (!lines.hasOwnProperty(tarnum)) { return; }
+    // A cleared endpoint must not be used on the next click. Clearing a
+    // different board should leave the active two-point tool intact.
+    var resumePlot = curTarget != null && curTarget != tarnum && pendingPlot(curTarget) ? curTarget : null;
+    if (pendingPlot(tarnum)) curTPcurve = null;
 	lines[tarnum].length = 0;
 	dots[tarnum].length = 0;
 	odots[tarnum].length = 0;
@@ -162,7 +179,7 @@ function clearcanvas(tarnum, overridedis) {
     if (targets[tarnum].type == 'canvas') {
         drawTarget();
     }
-	curTarget = null;
+	curTarget = resumePlot;
 	curLine = null;
 	dragObj = null;
 }
@@ -228,6 +245,7 @@ function addA11yTarget(canvdata, thisdrawla, imgpath) {
 	targets[tarnum].pixpery = (ymin==ymax)?1:((imgheight - 2*imgborder)/(ymax-ymin));
 	var afgroup;
 	targets[tarnum].isnumberline = (ansformats[0]=="numberline");
+    targets[tarnum].studioPlot = !!canvdata.studioPlot;
 	//massae ansformats array to account for default behaviors
 	if (ansformats[0]=="inequality") {
 		afgroup = ansformats.shift();
@@ -391,12 +409,13 @@ function addA11yTarget(canvdata, thisdrawla, imgpath) {
             for (var i=0;i<thisdrawla.length;i++) {
                 //format:  mode, "entered answer"[, "piecewise bounds"]
                 //but somehow have to preserve parens in the entered answer??
-                adda11ydraw(tarnum, thisdrawla[i][0], thisdrawla[i][1].replace(/\[/g,"(").replace(/\]/g,")"),
+                adda11ydraw(tarnum, thisdrawla[i][0], targets[tarnum].studioPlot ? thisdrawla[i][1] : thisdrawla[i][1].replace(/\[/g,"(").replace(/\]/g,")"),
                     (thisdrawla[i].length > 2) ? String(thisdrawla[i][2]).replace(/\[/g,"(").replace(/\]/g,")") : '');
             }
         }
     }
     if (vispreview) {
+        if (typeof canvdata.studioPlot === 'string') rememberPlotPairs(tarnum, thisdrawla);
         initBackground(targets[tarnum].canv, tarnum, imgpath, imgwidth, imgheight, true);
     }
 
@@ -414,7 +433,7 @@ function adda11ydraw(tarnum,initmode,defval,defbounds) {
     html = numname;
     html += thistarg.moderef[mode].descr + '.<br/>';
 	html += '<label><span class="a11ydrawinstr"></span><br/>';
-    html += '<input type="text" class="a11ydrawpts" value="'+val+'" data-n="'+thistarg.moderef[mode].inN+'" ' + disabled;
+    html += '<input type="text" class="a11ydrawpts" value="'+(thistarg.studioPlot ? '' : val)+'" data-n="'+thistarg.moderef[mode].inN+'" ' + disabled;
     html += 'onblur="imathasDraw.updatea11ydraw(this)" ';
     html += 'onkeydown="if(event.key===\'Enter\'){event.preventDefault();imathasDraw.updatea11ydraw(this,true);}"/></label>';
 	html += '<button type="button" class="imgbutton" onclick="imathasDraw.removea11ydraw(this)"' + disabled + '>';
@@ -422,6 +441,12 @@ function adda11ydraw(tarnum,initmode,defval,defbounds) {
 	var li = $("<li>", {class:"a11ydrawrow", "data-mode":mode}).html(html);
 	$(thistarg.el).append(li);
 	li.find(".a11ydrawinstr").text(thistarg.moderef[mode].input);
+    if (thistarg.studioPlot) {
+        var field = li.find('.a11ydrawpts')[0];
+        field.value = val;
+        field.addEventListener('input', function() { encodea11ydraw(tarnum, field); });
+        if (val) studioPlotNotice(field, !studioPlotPoints(val, Number(field.dataset.n)));
+    }
 	if (thistarg.piecewise && tpPiecewiseTypes.hasOwnProperty(mode)) {
 		var addbtn = $("<button>", {type: "button", class: "a11yaddbound", text: _("Add bound")})
 			.prop('disabled', targetOuts[tarnum].disabled)
@@ -439,7 +464,7 @@ function adda11ydraw(tarnum,initmode,defval,defbounds) {
 			}
 		}
 	}
-	if (!defval) {
+	if (!defval && !thistarg.el.inert) {
 		li.find("input").first().focus();
 	}
 }
@@ -629,8 +654,87 @@ function changea11ydraw(tarel, tarnum) {
 	$(tarel).closest("li").find(".a11ydrawinstr").text(modedata.input);
 	encodea11ydraw();
 }
+// A compact numeric e requires a whole exponent. Keep exp(...) and e^... as functions of e.
+function studioPlotBadExponent(text) {
+    return /[0-9]\.?e(?!xp|\s*\^|[+-]?[0-9]+(?![0-9.]))/i.test(text);
+}
+
+// Remove only the delimiters of each pair. Grouping and function
+// parentheses inside either coordinate belong to the math expression.
+function studioPlotPoints(input, count) {
+    var text = input.trim();
+    if (!text) return [];
+    // A pair can itself contain two grouped expressions, e.g. ((1),(2)).
+    var pattern = count === 1 ? /^\(([^,]+),([^,]+)\)$/ :
+        /^\(([^,]+),([^,]+)\)\s*,\s*\(([^,]+),([^,]+)\)$/;
+    var coords = pattern.exec(text);
+    if (!coords) return null;
+    var values = [];
+    for (const part of coords.slice(1)) {
+        var expr = part.trim().replace(/\u2212/g,'-').replace(/\s/g,' ').replace(/\bMath\.(?=[a-z])/g,'');
+        if (!expr || expr.length > 512 || /[^A-Za-z0-9._ +*/^!|()\[\]-]|[0-9.] +[0-9.]|[+*/^-]$|\( *\)|\[ *\]|\|\|/.test(expr)) return null;
+        // Treat a compact numeric exponent as scientific notation. Keep e and 2*e as Euler's number.
+        if (studioPlotBadExponent(expr)) return null;
+        expr = expr.replace(/([0-9.])e(?=[+-]?[0-9])/g, '$1E');
+        // The general math parser tolerates unmatched delimiters and
+        // can interpret adjacent decimal literals as a product.
+        var stack = [];
+        for (const ch of expr) {
+            if (ch === '(' || ch === '[') stack.push(ch);
+            else if ((ch === ')' && stack.pop() !== '(') ||
+                     (ch === ']' && stack.pop() !== '[')) return null;
+        }
+        if (stack.length || ((expr.match(/\|/g) || []).length % 2)) return null;
+        var numbers = expr.match(/[0-9.]+/g) || [];
+        if (numbers.some(n=>n === '.' || n.indexOf('.') !== n.lastIndexOf('.'))) return null;
+        try {
+            var parser = new MathParser('', [], '', false);
+            parser.parse(expr);
+            var value = parser.evaluate();
+            if (!Number.isFinite(value)) return null;
+            values.push(value);
+        } catch (_) { return null; }
+    }
+    if (count === 2 && values[0] === values[2] && values[1] === values[3]) return null;
+    return values;
+}
+
+function studioPlotNotice(field, invalid) {
+    var row = field.closest('.a11ydrawrow');
+    var note = row.querySelector('.studio-plot-error');
+    if (!invalid) {
+        field.removeAttribute('aria-invalid');
+        field.removeAttribute('aria-describedby');
+        if (note) note.remove();
+    } else {
+        var message = studioPlotBadExponent(field.value.replace(/\u2212/g, '-'))
+            ? _('Use an integer exponent without spaces, like 2e3 or 2e-3. To multiply by Euler’s number, type 2*e.')
+            : field.dataset.n === '1'
+                ? _('Enter one point like (1,2). Check the numbers and parentheses.')
+                : _('Enter two different points like (1,2),(3,4). Check the numbers and parentheses.');
+        if (note) {
+            if (note.textContent !== message) note.textContent = message;
+            return;
+        }
+        note = document.createElement('span');
+        note.id = uniqid('a11ydrawerr');
+        note.className = 'noticetext studio-plot-error';
+        note.style.display = 'block';
+        note.setAttribute('role','alert');
+        note.textContent = message;
+        row.appendChild(note);
+        field.setAttribute('aria-invalid','true');
+        field.setAttribute('aria-describedby',note.id);
+    }
+}
+
 function updatea11ydraw(el, fromEnter) {
 	var qn = parseInt($(el).closest('.a11ydraw').attr("id").substring(8));
+    if (targets[qn].studioPlot) {
+        encodea11ydraw(qn);
+        if (fromEnter && !el.hasAttribute('aria-invalid')) setariastatus(_('Graph Updated'));
+        return;
+    }
     var err = 0;
     var elval = el.value.trim();
 	var pts;
@@ -699,7 +803,7 @@ function pixxtocoord(xp, tarnum) {
 	var thistarg = targets[tarnum];
 	return Math.round(((xp - thistarg.imgborder)/thistarg.pixperx + thistarg.xmin)*100)/100;
 }
-function encodea11ydraw(qn) {
+function encodea11ydraw(qn, editing) {
     if (typeof qn == 'undefined') {
         qn = -1;
     }
@@ -708,6 +812,8 @@ function encodea11ydraw(qn) {
         if (qn > -1 && qn != tarnum) { continue; }
         var thistarg = targets[tarnum];
         if (thistarg.type != 'a11y') { continue; }
+        if (thistarg.studioPlot && (!targetOuts[tarnum].isConnected || targetOuts[tarnum].readOnly ||
+            targetOuts[tarnum].matches(':disabled') || targetOuts[tarnum].closest('[data-readonly-question]'))) continue;
         if (qn > -1 && qn == tarnum) {
             curTarget = tarnum;
         }
@@ -735,10 +841,31 @@ function encodea11ydraw(qn) {
 			}
 			$(el).find(".a11yboundrow").data('bres', null);
 			var boundstr = getA11yBoundStr(el);
-			saveinput.push("["+mode+',"'+input+'"' + (boundstr !== '' ? ',"'+boundstr+'"' : '') + "]");
+            if (thistarg.studioPlot) {
+                // Preserve unfinished text, but do not reuse an earlier
+                // mark when one coordinate no longer parses.
+                saveinput.push(JSON.stringify([Number(mode),input]).replace(/;/g,'\\u003b'));
+            } else {
+                saveinput.push("["+mode+',"'+input+'"' + (boundstr !== '' ? ',"'+boundstr+'"' : '') + "]");
+            }
 			var outpts = [];
 			var outptsraw = [];
-			if (targets[tarnum].isnumberline && !input.match(/\(/)) {
+            if (thistarg.studioPlot) {
+                var field = el.querySelector('.a11ydrawpts');
+                var values = studioPlotPoints(input, Number(expectedn));
+                if (field !== editing || values) studioPlotNotice(field, !values);
+                if (!values || !values.length) return;
+                for (var k=0; k<values.length; k+=2) {
+                    var px = (values[k] - thistarg.xmin) * thistarg.pixperx + thistarg.imgborder;
+                    var py = thistarg.imgheight - (values[k+1] - thistarg.ymin) * thistarg.pixpery - thistarg.imgborder;
+                    if (!Number.isFinite(px) || !Number.isFinite(py)) {
+                        studioPlotNotice(field, true);
+                        return;
+                    }
+                    outpts.push(Math.round(px)+','+Math.round(py));
+                    outptsraw.push([px,py]);
+                }
+            } else if (targets[tarnum].isnumberline && !input.match(/\(/)) {
 				// numberline list of values
 				var yorig = thistarg.imgheight - (0 - thistarg.ymin)*thistarg.pixpery - thistarg.imgborder;
 				input = input.split(/\s*,\s*/);
@@ -798,7 +925,7 @@ function encodea11ydraw(qn) {
             }
 			if (mode==1) {
 				encdots.push('('+outpts.join('),(')+')');
-                dots[tarnum].push(outptsraw);
+                dots[tarnum].push(thistarg.studioPlot ? outptsraw[0] : outptsraw);
 			} else if (mode==2) {
 				encodots.push('('+outpts.join('),(')+')');
                 odots[tarnum].push(outptsraw);
@@ -826,8 +953,17 @@ function encodea11ydraw(qn) {
 		if (thistarg.piecewise) {
 			showA11yBoundErrors(tarnum);
 		}
-		targetOuts[tarnum].value = enclines.join(';')+';;'+encdots.join(',')+';;'+encodots.join(',')+';;'+enctplines.join(',')+';;'+enctpineq.join(',')+';;'+saveinput.join(',');
-		$(targetOuts[tarnum]).trigger("input").trigger("change");
+        var next = enclines.join(';')+';;'+encdots.join(',')+';;'+encodots.join(',')+';;'+enctplines.join(',')+';;'+enctpineq.join(',')+';;'+saveinput.join(',');
+        if (thistarg.studioPlot && !editing) {
+            // Opening the coordinate list for an existing pointer answer
+            // must not trigger a save just because its rows are now visible.
+            var before = targetOuts[tarnum].value || ';;;;;;;;';
+            if (next.split(';;',5).join(';;') === before) continue;
+        }
+        if (!thistarg.studioPlot || next !== targetOuts[tarnum].value) {
+            targetOuts[tarnum].value = next;
+            $(targetOuts[tarnum]).trigger("input").trigger("change");
+        }
 	}
     if (qn > -1 && targets[qn].vispreview) {
         drawTarget(null,null,true);
@@ -837,8 +973,9 @@ function encodea11ydraw(qn) {
 
 function addTarget(tarnum,target,imgpath,formel,xmin,xmax,ymin,ymax,imgborder,imgwidth,imgheight,defmode,dotline,locky,snaptogrid) {
 	var tarel = document.getElementById(target);
+    var studentPlot = typeof canvases[tarnum]?.studioPlot === "string";
 
-	if ($(tarel).is(":hidden")) {
+	if ($(tarel).is(":hidden") && !studentPlot) {
 		$(tarel).on("mouseover.imathasdrawwait touchstart.imathasdrawwait", function() {
 				$(tarel).off("mouseover.imathasdrawwait touchstart.imathasdrawwait");
 				initCanvases(tarnum);
@@ -877,7 +1014,15 @@ function addTarget(tarnum,target,imgpath,formel,xmin,xmax,ymin,ymax,imgborder,im
 		drawstyle[tarnum] = 0;
 	}
     drawlocky[tarnum] = locky;
-	initBackground(tarel, tarnum, imgpath, imgwidth, imgheight, false);
+    if (studentPlot) {
+        targets[tarnum].responsivePlot = true;
+        rememberPlotPairs(tarnum, drawla[tarnum]?.[5]);
+        // A collapsed question has zero layout width. Coordinates always
+        // belong to the native bitmap, even before the question is opened.
+        targets[tarnum].width = imgwidth;
+        targets[tarnum].height = imgheight;
+    }
+    initBackground(tarel, tarnum, imgpath, imgwidth, imgheight, studentPlot);
 }
 
 function initBackground(tarel, tarnum, imgpath, imgwidth, imgheight, skipencode) {
@@ -951,6 +1096,11 @@ function setDotLine(tarnum,onoff) {
 }
 
 function drawTarget(x,y,skipencode) {
+    var target = targets[curTarget];
+    if (target && target.pendingNotice && !pendingPlot(curTarget)) {
+        target.pendingNotice.remove();
+        target.pendingNotice = null;
+    }
 	try {
         if (targets[curTarget].canv) {
             var ctx = targets[curTarget].canv.getContext('2d');
@@ -1318,7 +1468,7 @@ function drawTarget(x,y,skipencode) {
 			ctx.fillStyle = "rgb(0,0,255)";
 		}
 	}
-    if (skipencode !== true) {
+    if (skipencode !== true && !(target.type === 'a11y' && target.studioPlot)) {
 	    encodeDraw();
     }
 	//targetOuts[curTarget].value =  php_serialize(lines[curTarget]) + ';;'+php_serialize(dots[curTarget])+ ';;'+php_serialize(odots[curTarget]);
@@ -1369,6 +1519,22 @@ function drawTPCurvePath(ctx, i, x, y) {
 					 }
 				}
 			} else {
+                if (tptypes[curTarget][i]==5 && (targets[curTarget].studioPlot || targets[curTarget].responsivePlot)) {
+                    // Use the longer component, even for subpixel spans.
+                    // A nearly vertical line can cross several grid points.
+                    var [ax,ay]=tplines[curTarget][i][0];
+                    var dx=x2-ax, dy=y2-ay;
+                    if (Math.abs(dx) >= Math.abs(dy) && dx !== 0) {
+                        var width=targets[curTarget].imgwidth;
+                        ctx.moveTo(0,ay-ax*(dy/dx));
+                        ctx.lineTo(width,ay+(width-ax)*(dy/dx));
+                    } else if (dy !== 0) {
+                        var height=targets[curTarget].imgheight;
+                        ctx.moveTo(ax-ay*(dx/dy),0);
+                        ctx.lineTo(ax+(height-ay)*(dx/dy),height);
+                    }
+                    return;
+                }
 				if (x2!=tplines[curTarget][i][0][0]) {
 					var slope = (y2 - tplines[curTarget][i][0][1])/(x2-tplines[curTarget][i][0][0]);
 				}
@@ -2689,6 +2855,61 @@ function roundToDec(val, dec) {
     return Math.round(val);
     //return Math.round(val*Math.pow(10,dec))/Math.pow(10,dec);
 }
+// Keep exact expressions with the native point objects, including when
+// another mark is removed, reordered or dragged. Replacing a point during
+// a drag naturally detaches its expression. Rounded pixels alone do not
+// distinguish nearby values when the teacher asks for an exact match.
+function rememberPlotPairs(qn, rows) {
+    if (!rows || !rows.length) return;
+    var dot = canvases[qn].studioPlot === 'dot';
+    var marks = dot ? dots[qn] : tplines[qn];
+    var pairs = new WeakMap(), index = 0;
+    for (const row of rows) {
+        if (!Array.isArray(row) || typeof row[1] !== 'string') return;
+        if (!row[1].trim()) continue;
+        var mark = marks[index++];
+        if (!mark) return;
+        var values = studioPlotPoints(row[1],dot ? 1 : 2);
+        if (!values || !values.length) return;
+        // Restore the exact anchors on the canvas too. Two points can
+        // determine a diagonal even if their rounded pixels coincide.
+        var points = dot ? [mark] : mark;
+        if (points.length !== values.length/2) return;
+        for (var j=0; j<values.length; j++) {
+            var point = points[Math.floor(j/2)];
+            var position = 225 + (j%2 ? -22 : 22)*values[j];
+            if (!Number.isFinite(position) || Math.abs(position-point[j%2])>.5000001) return;
+            point[j%2] = position;
+        }
+        if (dot) pairs.set(mark, row[1]);
+        else {
+            var parts = /^(\s*\([^,]+,[^,]+\)\s*),(\s*\([^,]+,[^,]+\)\s*)$/.exec(row[1]);
+            if (!parts || mark.length !== 2) return;
+            pairs.set(mark[0], parts[1]);
+            pairs.set(mark[1], parts[2]);
+        }
+    }
+    if (index === marks.length) targets[qn].typedPairs = pairs;
+}
+
+function withPlotPairs(qn, out) {
+    var pairs = targets[qn].typedPairs;
+    if (!pairs) return out;
+    var dot = canvases[qn].studioPlot === 'dot';
+    var marks = dot ? dots[qn] : tplines[qn];
+    var rows = [], retained = false;
+    function pair(point) {
+        if (!pairs.has(point)) return pixcoordstopointlist(point, qn);
+        retained = true;
+        return pairs.get(point);
+    }
+    for (var i=0; i<marks.length; i++) {
+        if (!dot && marks[i].length !== 2) continue;
+        var text = dot ? pair(marks[i]) : marks[i].map(pair).join(',');
+        rows.push(JSON.stringify([dot ? 1 : tptypes[qn][i],text]).replace(/;/g,'\\u003b'));
+    }
+    return retained ? out + ';;' + rows.join(',') : out;
+}
 function encodeDraw() {
 	var out = '';
 	var outline = [];
@@ -2751,6 +2972,10 @@ function encodeDraw() {
 		}
 	}
 	out += tpineqout.join(",");
+    if (targets[curTarget].responsivePlot) {
+        if (out === (targetOuts[curTarget].value || ';;;;;;;;').split(';;',5).join(';;')) return;
+        out = withPlotPairs(curTarget, out);
+    }
 	if (targetOuts[curTarget].value != out) {
 		var dochange = (targetOuts[curTarget].value != '' || out != ';;;;;;;;');
 		targetOuts[curTarget].value = out;
@@ -2759,12 +2984,28 @@ function encodeDraw() {
 		}
 	}
 }
+function plotLocked(qn) {
+    var box = targetOuts[qn];
+    return targets[qn]?.responsivePlot && (!box || !box.isConnected || box.readOnly ||
+        box.matches(':disabled') || box.closest('[data-readonly-question]'));
+}
+
+function leaveActivePlot() {
+    curTarget = curLine = curTPcurve = curIneqcurve = dragObj = null;
+    clickmightbenewcurve = mouseisdown = false;
+}
+
 var clickcnt=0;
 function drawMouseDown(ev) {
+    // A press on Submit, another question or the toolbar belongs there.
+    // Keep a first endpoint on its own board until resumed or undone.
+    if (curTarget != null && targets[curTarget]?.responsivePlot &&
+        (ev.target !== targets[curTarget].el || plotLocked(curTarget))) leaveActivePlot();
 	clickcnt++;
 	clearAllDrawListners();
+	window.clearTimeout(hasTouchTimer);
+	hasTouch = !!(ev.originalEvent && ev.originalEvent.touches);
 	if (hasTouch && ev.originalEvent.touches.length>1) {
-		//hasTouch = false;
 		didMultiTouch = true;
 		//$(".tips").html("multi mousedown");
 		//$(document).on("mousemove.imathasdraw", drawMouseMove);
@@ -2774,7 +3015,6 @@ function drawMouseDown(ev) {
 		//$(".tips").html("other mousedown");
 	}
 	if (hasTouch) {
-		window.clearTimeout(hasTouchTimer);
 		$(document).off("mousemove.imathasdraw");
 		$(".drawcanvas").on("touchstart.imathasdraw", function(ev) { hasTouch=true; drawMouseDown(ev);});
 		$(".drawcanvas").on("touchmove.imathasdraw", drawMouseMove);
@@ -2801,12 +3041,16 @@ function drawMouseDown(ev) {
 	}
 
     if (curTarget!=null) { //is a target currectly in action?
+        if (plotLocked(curTarget)) return leaveActivePlot();
         if (targetOuts[curTarget].disabled) { return; }
+        if (targets[curTarget].responsivePlot && curTPcurve == null && pendingPlot(curTarget)) {
+            curTPcurve = tplines[curTarget].findIndex(points=>points.length === 1);
+        }
 		ev.preventDefault();  //prevent scrolling
 		mouseisdown = true;
 		var tarelpos = getPosition(targets[curTarget].el);
 		//$(".tips").html(curTPcurve+","+clickcnt);
-		var mouseOff = {x:(mousePos.x - tarelpos.x), y: (mousePos.y-tarelpos.y)};
+		var mouseOff = drawingOffset(targets[curTarget], mousePos, tarelpos);
 
 		//are we inside target region?
 		if (mouseOff.x>-1 && mouseOff.x<targets[curTarget].width && mouseOff.y>-1 && mouseOff.y<targets[curTarget].height) {
@@ -3114,10 +3358,11 @@ function drawMouseUp(ev) {
 	//$(".tips").html("mouseup" + curTarget + dragObj);
 	var mousePos = mouseCoords(ev);
 	mouseisdown = false;
+    if (curTarget != null && plotLocked(curTarget)) leaveActivePlot();
 	if (curTarget!=null) {
         if (targetOuts[curTarget].disabled) { return; }
 		var tarelpos = getPosition(targets[curTarget].el);
-		var mouseOff = {x:(mousePos.x - tarelpos.x), y: (mousePos.y-tarelpos.y)};
+		var mouseOff = drawingOffset(targets[curTarget], mousePos, tarelpos);
 		if (targets[curTarget].snaptogridx > 0) {mouseOff = snaptogrid(mouseOff,curTarget);}
 		var releaseInTarget = (mouseOff.x>-1 && mouseOff.x<targets[curTarget].width && mouseOff.y>-1 && mouseOff.y<targets[curTarget].height);
 		if (clickmightbenewcurve==true) {
@@ -3245,6 +3490,13 @@ function drawMouseUp(ev) {
 	}
 	didMultiTouch = false;
 	if (hasTouch) {
+        // End the gesture immediately. Keep suppressing synthetic mouse
+        // events, but don't consume a tap on Undo or another control.
+        if (!ev.originalEvent.touches || !ev.originalEvent.touches.length) {
+            $(document).off("touchend.imathasdraw touchcancel.imathasdraw");
+            $(".drawcanvas").off("touchmove.imathasdraw");
+        }
+		window.clearTimeout(hasTouchTimer);
 		hasTouchTimer = window.setTimeout(function () {
 			hasTouch = false;
 			clearAllDrawListners();
@@ -3262,6 +3514,7 @@ function drawMouseUp(ev) {
 
 var mouseintarget = -1;
 function drawMouseMove(ev) {
+    if (curTarget != null && plotLocked(curTarget)) leaveActivePlot();
 	var tempTarget = null;
 	clickmightbenewcurve = false;
 	var mousePos = mouseCoords(ev);
@@ -3283,10 +3536,10 @@ function drawMouseMove(ev) {
 	//}
 
 	if (tempTarget!=null) {
-        if (targetOuts[tempTarget].disabled) { return; }
+        if (targetOuts[tempTarget].disabled || plotLocked(tempTarget)) { return; }
 		mouseintarget = tempTarget;
 		var tarelpos = getPosition(targets[tempTarget].el);
-		var mouseOff = {x:(mousePos.x - tarelpos.x), y: (mousePos.y-tarelpos.y)};
+		var mouseOff = drawingOffset(targets[tempTarget], mousePos, tarelpos);
 		var rawOff = {x: mouseOff.x, y: mouseOff.y};
 		if (targets[tempTarget].snaptogridx > 0) {mouseOff = snaptogrid(mouseOff,tempTarget);}
 		if (drawlocky[tempTarget]==1) {
@@ -3336,7 +3589,7 @@ function drawMouseMove(ev) {
 			ev.preventDefault();
 		}
 		var tarelpos = getPosition(targets[curTarget].el);
-		var mouseOff = {x:(mousePos.x - tarelpos.x), y: (mousePos.y-tarelpos.y)};
+		var mouseOff = drawingOffset(targets[curTarget], mousePos, tarelpos);
 		var rawOff = {x: mouseOff.x, y: mouseOff.y};
 		if (targets[curTarget].snaptogridx > 0) {mouseOff = snaptogrid(mouseOff,curTarget);}
 		if (drawlocky[curTarget]==1) {
@@ -3479,8 +3732,11 @@ function mouseCoords(ev){
 
 	ev = ev || window.event;
 
-	if (hasTouch) {
-		var touch = ev.originalEvent.changedTouches[0] || ev.originalEvent.touches[0];
+	// A mouse move can arrive during the touch cooldown on hybrid devices.
+	var nativeEvent = ev.originalEvent || ev;
+	var touch = (nativeEvent.changedTouches && nativeEvent.changedTouches[0]) ||
+		(nativeEvent.touches && nativeEvent.touches[0]);
+	if (touch) {
 		return {x:touch.pageX, y:touch.pageY};
 	}
 
@@ -3521,6 +3777,18 @@ function getMouseOffset(target, ev){
 	return {x:mousePos.x - docPos.x, y:mousePos.y - docPos.y};
 }
 
+// The drawing packet uses native canvas pixels. Only the view is scaled.
+function drawingOffset(target, mouse, origin) {
+    var x = mouse.x - origin.x, y = mouse.y - origin.y;
+    if (target.responsivePlot) {
+        var bounds = target.el.getBoundingClientRect();
+        if (bounds.width && bounds.height) {
+            x *= target.imgwidth / bounds.width;
+            y *= target.imgheight / bounds.height;
+        }
+    }
+    return {x:x,y:y};
+}
 function getPosition(e){
 	if (e.className.match(/hidden/)) {
 		return {x:-10000, y:-10000};
@@ -3534,6 +3802,133 @@ function clearAllDrawListners() {
 	$(document).off("mousedown.imathasdraw").off("mousemove.imathasdraw").off("mouseup.imathasdraw");
 	$(document).off("touchstart.imathasdraw").off("touchmove.imathasdraw").off("touchend.imathasdraw").off("touchcancel.imathasdraw");
 	$(".drawcanvas").off("touchstart.imathasdraw").off("touchmove.imathasdraw").off("touchend.imathasdraw").off("touchcancel.imathasdraw");
+}
+// Only Studio's teacher-graded sketches opt in. The board keeps the
+// native hidden input and drawing format used for resume and grading.
+var sketchBoards = new WeakMap();
+var sketchModule, sketchRetry = 0;
+function loadStudioSketch(retry) {
+    if (typeof imathasStudioSketch !== 'undefined') return Promise.resolve(imathasStudioSketch);
+    // Browsers remember failed imports by URL for the whole document. Share
+    // a pending or restored module across questions, and give each fresh
+    // retry its own URL even when a different drawing requested it.
+    if (!sketchModule) {
+        var suffix = retry ? '&retry=' + (++sketchRetry) : '';
+        sketchModule = import('./stemstudio-sketch-board.js?v=2' + suffix).then(function(module) {
+            if (typeof module.mountSketch !== 'function') throw Error('Missing drawing module');
+            return module;
+        }).catch(function(error) {
+            // Only forget a broken import. A malformed saved response or
+            // scale on one board must not discard a working module for all.
+            sketchModule = null;
+            throw error;
+        });
+    }
+    return sketchModule;
+}
+// A two-point mark is deliberately absent from the serialized answer
+// until it has both endpoints. Trial callers can still detect that edit.
+function pendingPlot(qn) {
+    return !!(window.canvases && window.canvases[qn] && window.canvases[qn].studioPlot &&
+        targets[qn] && targets[qn].type === 'canvas' && targetOuts[qn] && targetOuts[qn].isConnected &&
+        tplines[qn] && tplines[qn].some(points=>points.length === 1));
+}
+function reportIncompleteSketch(qns) {
+    var roots = typeof qns === 'undefined' ? [document] :
+        [].concat(qns).map(function(qn) { return document.getElementById('questionwrap' + qn); });
+    for (var root of roots) {
+        if (!root) continue;
+        for (var box of root.querySelectorAll('input[data-studio-sketch]')) {
+            var controls = sketchBoards.get(box);
+            if (controls && controls.reviewPending && controls.reviewPending()) return true;
+        }
+        for (const qn of Object.keys(targets)) {
+            var plot = targets[qn], input = targetOuts[qn];
+            if (!plot || !input || !root.contains(input) || input.readOnly || input.matches(':disabled') ||
+                input.closest('[data-readonly-question]')) continue;
+            if (plot.studioPlot && plot.type === 'a11y') {
+                for (const field of plot.el.querySelectorAll('.a11ydrawpts')) {
+                    if (studioPlotPoints(field.value, Number(field.dataset.n))) continue;
+                    studioPlotNotice(field, true);
+                    field.focus();
+                    return true;
+                }
+            } else if (pendingPlot(qn)) {
+                if (!plot.pendingNotice) {
+                    var note = document.createElement('p');
+                    note.className = 'noticetext studio-plot-error';
+                    note.setAttribute('role','alert');
+                    note.textContent = _('Choose the second point to finish your mark, or clear the drawing.');
+                    input.parentElement.appendChild(note);
+                    plot.pendingNotice = note;
+                }
+                plot.pendingNotice.scrollIntoView({block:'nearest'});
+                return true;
+            }
+        }
+    }
+    return false;
+}
+function setupStudioSketch(number, keyboard, retrying) {
+    var box = document.getElementById('qn' + number);
+    if (!box || !box.dataset.studioSketch || !box.closest('[data-studio-sketch-root]')) return false;
+    var instance = sketchBoards.get(box);
+    if (instance) {
+        if (instance.restore) instance.restore();
+        return true;
+    }
+    var root = box.closest('[data-studio-sketch-root]');
+    var busy = {loading:true};
+    sketchBoards.set(box, busy);
+    root.setAttribute('aria-busy','true');
+    // Never let the generic canvas round a teacher-graded line or rewrite
+    // its exact keyboard points while the board is loading.
+    Array.from(root.children).forEach(function(el) {
+        if (el !== box && !el.matches('p.sr-only')) el.remove();
+    });
+    var status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    status.textContent = _('Loading drawing…');
+    root.insertBefore(status, box);
+    var current = function() {
+        return box.isConnected && box === document.getElementById('qn' + number) && sketchBoards.get(box) === busy;
+    };
+    loadStudioSketch(retrying).then(function(module) {
+        if (!current()) return;
+        var controls = module.mountSketch(box, {keyboard:keyboard});
+        if (!controls) throw Error('No drawing area');
+        sketchBoards.set(box, controls);
+        if (retrying) controls.focus();
+    }).catch(function() {
+        if (!current()) return;
+        sketchBoards.set(box, {unavailable:true});
+        status.setAttribute('role','alert');
+        status.textContent = _('The drawing tool could not open. Your saved response is unchanged.');
+        var retry = document.createElement('button');
+        retry.type = 'button';
+        retry.textContent = _('Retry drawing');
+        retry.addEventListener('click', function() {
+            if (!retry.isConnected || box !== document.getElementById('qn' + number)) return;
+            sketchBoards.delete(box);
+            setupStudioSketch(number, keyboard, true);
+        });
+        root.insertBefore(retry, box);
+        if (retrying) retry.focus();
+    }).finally(function() {
+        // A question can be switched out during a module fetch and reused later.
+        if (sketchBoards.get(box) === busy) sketchBoards.delete(box);
+        root.removeAttribute('aria-busy');
+    });
+    return true;
+}
+// Replace only this plot's marks. Other questions can have edits in progress.
+function refreshPlot(qn) {
+    if (mouseintarget == qn) mouseintarget = -1;
+    if (curTarget == qn) leaveActivePlot();
+    if (targets[qn] && targets[qn].pendingNotice) targets[qn].pendingNotice.remove();
+    lines[qn]=[]; dots[qn]=[]; odots[qn]=[]; tplines[qn]=[];
+    tptypes[qn]=[]; ineqlines[qn]=[]; ineqtypes[qn]=[];
+    initCanvases(qn);
 }
 function initCanvases(k) {
 	clearAllDrawListners();
@@ -3577,6 +3972,7 @@ function initCanvases(k) {
 	} catch(e) { }
 	for (var i in canvases) {
 		if (typeof(k)=='undefined' || k==i) {
+			if (setupStudioSketch(canvases[i][0], canvases[i][13] !== '')) continue;
 			var thisdrawla = null;
 			if (drawla[i]!=null && drawla[i].length>2) {
 				lines[canvases[i][0]] = drawla[i][0];
@@ -3928,6 +4324,10 @@ function shadeParabola(ctx,Vx,Vy,x,y,shX,shY,sw,sh){
 var drawexport = {
 	reset:reset,
 	initCanvases:initCanvases,
+    reportIncompleteSketch:reportIncompleteSketch,
+    pendingPlot:pendingPlot,
+    refreshPlot:refreshPlot,
+    setPlotTool:setDrawMode,
 	clearcanvas:clearcanvas,
 	clearlastline:clearlastline,
 	settool:settool,

@@ -91,8 +91,7 @@ $assessInfoOut = $assess_info->extractSettings($include_from_assess_info);
 $showscores = $assess_info->showScoresAtEnd();
 $reshowQs = $assess_info->reshowQuestionsAtEnd();
 $assessInfoOut['questions'] = $assess_record->getAllQuestionObjects($showscores, true, $reshowQs, 'last', $showscores ? 'scored' : 'last');
-$assessInfoOut['score'] = $assess_record->getAttemptScore();
-$totalScore = $assessInfoOut['score'];
+$totalScore = $assess_record->setSummaryScore($assessInfoOut);
 $assessInfoOut['has_active_attempt'] = false;
 $assessInfoOut['has_unsubmitted_scored'] = false;
 
@@ -128,7 +127,7 @@ $assessInfoOut['endmsg'] = AssessUtils::getEndMsg(
 
 if (isset($_SESSION['isdiag']) && $assessInfoOut['submitby'] == 'by_assessment' && !$canViewAll) {
   AssessUtils::sendDiagResultsEmail(
-    Sanitize::onlyInt($_SESSION['isdiag']), $uid, $aid, $totalScore,
+    Sanitize::onlyInt($_SESSION['isdiag']), $uid, $aid, $assess_record->getAttemptScore(),
     $assess_info->getSetting('points_possible'), $assessInfoOut['endmsg']
   );
 }

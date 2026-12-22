@@ -8,11 +8,11 @@ require_once __DIR__.'/../includes/sanitize.php';
 require_once __DIR__.'/../includes/quickassessmentquestions.php';
 require_once __DIR__.'/../includes/stemstudioconversion.php';
 
-function convertWithMedia(string $png, array $figure): array {
-    $draft = stemStudioWorkspace(function($workspace) use($png,$figure) {
+function convertWithMedia(string $png, array $figure, string $stem='Find the radius and area of the circle.'): array {
+    $draft = stemStudioWorkspace(function($workspace) use($png,$figure,$stem) {
         mkdir("$workspace/media");
         file_put_contents("$workspace/media/art.png",$png);
-        $question = ['stem'=>'Find the radius and area of the circle.','kind'=>['Short'=>['sample'=>'']],
+        $question = ['stem'=>$stem,'kind'=>['Short'=>['sample'=>'']],
             'image'=>['file'=>'media/art.png'],'figure'=>$figure];
         return stemStudioConvertTrace($workspace,['pages'=>[['page'=>1,'warnings'=>[],'questions'=>[$question]]]],'Offline test');
     });
@@ -52,4 +52,70 @@ $item = convertWithMedia($scaled,$bad);
 check(!isset($item['diagram']['source']) && !isset($item['diagram']['params']),'unrenderable settings fall back to a crop');
 check(is_file(__DIR__.'/..'.stemStudioFigurePath($item['diagram']['id'])),'the crop image is saved');
 check(str_contains($item['sourceWarning']??'','source crop'),'the crop fallback warns the teacher');
+
+// Some archived traces include both disabled coordinate-grid tick switches.
+// Compare the renderer's actual PNGs before and after migrating those switches,
+// including a blank grid whose empty equation must survive reopening.
+$disabled=['x_tick_marks'=>false,'y_tick_marks'=>false];
+foreach (['','y = x + 2'] as $equation) {
+    $params=['xmin'=>-6,'xmax'=>8,'xstep'=>2,'ymin'=>-3,'ymax'=>5,'ystep'=>1,
+        'equations'=>$equation,'points'=>'','show_answers'=>false];
+    $grid=['id'=>'coordinate-grid','params'=>$params+$disabled];
+    $original=stemStudioWorkspace(function($dir) use($grid) {
+        stemStudioEngine($dir,['VERSHION_RENDER_FIG'=>$grid['id'],'VERSHION_FIG_PARAMS'=>json_encode($grid['params']),
+            'VERSHION_OUT'=>"$dir/grid.png"],15);
+        return file_get_contents("$dir/grid.png");
+    });
+    $item=convertWithMedia($original,$grid,'Read the coordinate grid.');
+    $diagram=$item['diagram'];
+    check(($diagram['source']??null)==='coordinate-grid' && $diagram['params']===$params &&
+        !str_contains($item['sourceWarning']??'','source crop'),'only the disabled coordinate-grid switches are removed');
+    $reopen=['id'=>$diagram['source'],'params'=>$diagram['params']];
+    check(stemStudioRenderPng($reopen)===$original && $diagram['id']===stemStudioSaveImage($original),
+        'reopening the migrated grid preserves every rendered pixel');
+    $reopen['params']['xstep']=1;
+    check(stemStudioRenderFigure($reopen)!==$diagram['id'],'the migrated horizontal scale remains editable');
+}
+$rejected=false;
+try { stemStudioRenderPng($grid); } catch (InvalidArgumentException) { $rejected=true; }
+check($rejected,'the public drawing editor still rejects unsupported parameters');
+foreach ([
+    ['x_tick_marks'=>true]+$grid['params'], ['y_tick_marks'=>true]+$grid['params'],
+    ['x_tick_marks'=>0]+$grid['params'], ['y_tick_marks'=>'false']+$grid['params'],
+    ['unknown_option'=>false]+$grid['params'], ['x_tick_marks'=>false]+$params,
+    $disabled, ['xstep'=>0]+$grid['params'],
+] as $unsupported) {
+    $item=convertWithMedia($original,['id'=>'coordinate-grid','params'=>$unsupported],'Read the grid.');
+    check(!isset($item['diagram']['source']) && !isset($item['diagram']['params']) &&
+        str_contains($item['sourceWarning']??'','source crop') && $item['diagram']['id']===stemStudioSaveImage($original),
+        'unsupported grid settings keep the original image for review');
+}
+$item=convertWithMedia($scaled,['id'=>'geometry-diagram','params'=>$spec['params']+$disabled]);
+check(!isset($item['diagram']['source']) && str_contains($item['sourceWarning']??'','source crop'),
+    'the tick-switch migration only applies to coordinate grids');
+
+// An imported response grid and the separate editable reference must both
+// survive conversion. Changing the reference must invalidate its signed key.
+$GLOBALS['CFG']['GEN']['filesigsecret']=[str_repeat('s',32)];
+$leaf=['id'=>'leaf-cross-section','params'=>['stomata'=>'Open','show_answers'=>false]];
+$leafId=stemStudioRenderFigure($leaf);
+$given=file_get_contents(__DIR__.'/..'.stemStudioFigurePath($leafId));
+$stem="Use the diagram to complete the table.\nStructure | Function\nStomata | ___\nXylem | ___";
+$question=convertWithMedia($given,$leaf,$stem);
+$question['tableCells']=['Gas exchange','Water transport'];
+$question['referenceKey']=stemStudioTableReference(stemStudioPromptTable($question['prompt']),$question['tableCells']);
+stemStudioRecordCheck($question,'blind');
+$draft=['questions'=>[$question]];
+stemStudioApplyTableKeys($draft);
+$reopened=json_decode(json_encode($draft['questions'][0],JSON_THROW_ON_ERROR),true,80,JSON_THROW_ON_ERROR);
+check($reopened['type']==='table' && $reopened['diagram']===$question['diagram'] && $reopened['answerVerified'],
+    'a converted table retains its separately rendered leaf and checked answer key');
+$diagram=$reopened['diagram'];
+check(stemStudioRenderFigure(['id'=>$diagram['source'],'params'=>$diagram['params']])===$leafId,
+    'reopening the table reproduces the original leaf');
+$diagram['params']['stomata']='Closed';
+$diagram['id']=stemStudioRenderFigure(['id'=>$diagram['source'],'params'=>$diagram['params']]);
+$reopened['diagram']=$diagram;
+check($diagram['id']!==$leafId && stemStudioVerification($reopened)===null,
+    'closing the stomata changes the image and invalidates the answer check');
 echo "all converter render checks passed\n";

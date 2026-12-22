@@ -40,7 +40,7 @@ class DrawingAnswerBox implements AnswerBox
         $preview = '';
         $params = [];
 
-        $optionkeys = ['grid', 'snaptogrid', 'answerformat', 'readerlabel'];
+        $optionkeys = ['grid', 'snaptogrid', 'answerformat', 'readerlabel', 'scoremethod'];
         foreach ($optionkeys as $optionkey) {
             ${$optionkey} = getOptionVal($options, $optionkey, $multi, $partnum);
         }
@@ -61,6 +61,28 @@ class DrawingAnswerBox implements AnswerBox
             $snaptogrid = implode(':', $snapparts);
         }
         if ($multi) {$qn = ($qn + 1) * 1000 + $partnum;}
+        $sketch = null;
+        if ($scoremethod === 'studiosketch') {
+            require_once __DIR__ . '/../../../includes/stemstudiosketch.php';
+            $sketch = stemStudioNativeSketch($answerformat, $grid);
+            $params['studioSketch'] = $sketch['mode'];
+            if (($GLOBALS['stemStudioPaperGraph'] ?? null) instanceof \StemStudioPaperGraph) {
+                $this->answerBox = $GLOBALS['stemStudioPaperGraph']->sketch($sketch);
+                $this->jsParams = $params;
+                $this->entryTip = '';
+                $this->correctAnswerForPart = '';
+                $this->previewLocation = '';
+                return;
+            }
+            try {
+                $la = stemStudioSketchAnswer($la ?? '', $sketch);
+            } catch (\InvalidArgumentException $error) {
+                $la = '';
+                $out .= '<p role="alert">' . Sanitize::encodeStringForDisplay(
+                    _('The previous drawing could not be restored.') . ' ' . $error->getMessage()
+                ) . '</p>';
+            }
+        }
         $imgborder = 5;
 
         if (empty($answerformat)) {
@@ -248,7 +270,8 @@ class DrawingAnswerBox implements AnswerBox
 
         $dotline = 0;
         $a11yinfo = '';
-        $out .= '<div class="' . $colorbox . '" id="qnwrap' . $qn . '">';
+        $out .= '<div class="' . $colorbox . '" id="qnwrap' . $qn . '"' .
+            ($sketch !== null ? ' data-studio-sketch-root="' . $sketch['mode'] . '"' : '') . '>';
         //$bg = getgraphfilename($plot);
         $bg = preg_replace('/.*script=\'(.*?[^\\\\])\'.*/', '$1', $plot);
         if (isset($GLOBALS['hidedrawcontrols'])) {
@@ -609,9 +632,12 @@ class DrawingAnswerBox implements AnswerBox
                 }
                 $out .= '</span></div>';
             }
-            //fix la's that were encoded incorrectly
-            $la = str_replace(',,', ',', $la);
-            $la = str_replace(';,', ';', $la);
+            // The legacy repair can turn a mistyped keyboard entry such as
+            // (1,,2) into a correct point when the student reopens the plot.
+            if (!isset($this->answerBoxParams->getVarsForAnswerBoxGenerator()['studioPlot'])) {
+                $la = str_replace(',,', ',', $la);
+                $la = str_replace(';,', ';', $la);
+            }
 
             $attributes = [
                 'type' => 'hidden',
@@ -623,12 +649,23 @@ class DrawingAnswerBox implements AnswerBox
                 (!empty($readerlabel) ? ' ' . Sanitize::encodeStringForDisplay($readerlabel) : ''),
             ];
 
+            if ($sketch !== null) {
+                $attributes['data-studio-sketch'] = $sketch['mode'];
+                foreach (['xmin','xmax','ymin','ymax'] as $axis) $attributes['data-sketch-' . $axis] = $sketch[$axis];
+                $attributes['data-sketch-bytes'] = STEM_STUDIO_SKETCH_BYTES;
+                $attributes['data-sketch-strokes'] = STEM_STUDIO_SKETCH_STROKES;
+                $attributes['data-sketch-points'] = STEM_STUDIO_SKETCH_POINTS;
+                $attributes['aria-describedby'] = "studio-sketch-help$qn studio-sketch-status$qn";
+                $out .= '<p id="studio-sketch-help' . $qn . '">' . Sanitize::encodeStringForDisplay(
+                    _('Your teacher grades this drawing. Use up to 128 strokes and 1,500 points.')
+                ) . '</p><p id="studio-sketch-status' . $qn . '" role="status"></p>';
+            }
             $settings = array_map('floatval', $settings);
             $params['canvas'] = [$qn, $bg, $settings[0], $settings[1], $settings[2], $settings[3], 5, $settings[6], $settings[7], $def, $dotline, $locky, $snaptogrid, $a11yinfo];
 
             $out .= '<input ' .
             Sanitize::generateAttributeString($attributes) .
-                '" />';
+                ($sketch !== null ? ' />' : '" />');
 
             if (isset($GLOBALS['capturedrawinit'])) {
                 $GLOBALS['drawinitdata'][$qn] = [$bg, $settings[0], $settings[1], $settings[2], $settings[3], 5, $settings[6], $settings[7], $def, $dotline, $locky, $snaptogrid, $a11yinfo];
@@ -642,6 +679,11 @@ class DrawingAnswerBox implements AnswerBox
             $_SESSION['graphdisp'] = 0;
         }
         $tip = _('Enter your answer by drawing on the graph.');
+        if ($sketch !== null) {
+            $tip = $sketch['mode'] === 'freehand'
+                ? _('Sketch a path, or enter a list of coordinate pairs in keyboard drawing mode. Both axes run from 0 to 10.')
+                : _('Choose two distinct points on each line, or enter two coordinate pairs in keyboard drawing mode.');
+        }
         if (is_array($answers) && !$isConditional && (count($answers)>1 || $answers[0] !== '')) {
             $saarr = array();
             $rectcmds = array();

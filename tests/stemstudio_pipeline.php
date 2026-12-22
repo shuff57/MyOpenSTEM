@@ -14,6 +14,29 @@ $partial=stemStudioCheckpoint($job,'answers',$draft);
 pipelineCheck(stemStudioImportProgress($partial)['keys']===1 && $draft['questions'][0]===$q,'Key count or draft mutation');
 pipelineCheck(!$partial['draft']['questions'][0]['verified'] && !isset($partial['draft']['questions'][0]['answerSeal']),'Unsafe checkpoint');
 pipelineCheck(stemStudioImportRetryPlan($partial,'test')===null && stemStudioImportProgress(['started'=>1]+$job)===null,'Cache or expiration');
+$range=['first'=>5,'last'=>7,'through'=>6];
+$prefix=['questions'=>[['sourcePage'=>5]+$q,['sourcePage'=>6]+$q]];
+$pages=stemStudioPageCheckpoint($job,$range+['extra'=>'private'],$prefix);
+pipelineCheck(str_contains($pages['draft']['reviewNotes'],'5–6') && str_contains($pages['draft']['reviewNotes'],'5–7'),
+    'The saved draft did not identify which pages it covered');
+pipelineCheck(stemStudioImportProgress($pages)['partialPages']===$range &&
+    !isset(stemStudioLatestImport($pages,null)['conversion']['draft']),'Recovery metadata');
+$fallback=stemStudioPageCheckpoint($pages,null,[]);
+pipelineCheck($fallback['stage']==='conversion' && $fallback['draft']===$pages['draft'] &&
+    $fallback['partialPages']===$range && !isset(stemStudioCheckpoint($fallback,'answers',$draft)['partialPages']),
+    'Full conversion displaced or inherited the recovery range');
+foreach ([['first'=>0],['through'=>7],['last'=>25],['through'=>'6'],['through'=>5],['first'=>4]] as $invalid) {
+    try {
+        stemStudioPageCheckpoint($job,$invalid+$range,$prefix);
+        throw new Exception('Invalid page progress accepted');
+    } catch (InvalidArgumentException $expected) {}
+}
+foreach ([[6,5],[5,7],[4,5],[5,6,5]] as $wrong) {
+    try {
+        stemStudioPageCheckpoint($job,$range,['questions'=>array_map(fn($n)=>['sourcePage'=>$n]+$q,$wrong)]);
+        throw new Exception('Wrong page accepted');
+    } catch (InvalidArgumentException $expected) {}
+}
 $events=[];
 $work=function ($n) use (&$events) {
     $events[]=$n;

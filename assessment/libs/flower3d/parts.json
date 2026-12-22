@@ -1,0 +1,72 @@
+[
+  {
+    "id": "petal",
+    "name": "Petal",
+    "color": "#cf5279",
+    "clue": "Broad pink sheet flaring out from the base",
+    "description": "This broad part helps attract and guide pollinators. All the petals together form the corolla."
+  },
+  {
+    "id": "sepal",
+    "name": "Sepal",
+    "color": "#438750",
+    "clue": "Pointed green blade beneath a pink sheet",
+    "description": "These outer parts protect the unopened bud. Together they form the calyx."
+  },
+  {
+    "id": "anther",
+    "name": "Anther",
+    "color": "#d28216",
+    "clue": "Golden paired lobes at the tip of a slender support",
+    "description": "Pollen develops inside these lobes. This part and its supporting filament form one stamen."
+  },
+  {
+    "id": "filament",
+    "name": "Filament",
+    "color": "#dba75e",
+    "clue": "Slender, curved cream support beneath paired gold lobes",
+    "description": "This slender support positions the anther so pollen can be released."
+  },
+  {
+    "id": "stigma",
+    "name": "Stigma",
+    "color": "#9f417f",
+    "clue": "Small purple cluster at the top of the center column",
+    "description": "This is the surface that receives pollen. A compatible pollen grain can germinate here."
+  },
+  {
+    "id": "style",
+    "name": "Style",
+    "color": "#a4b243",
+    "clue": "Light green column below the purple tip",
+    "description": "This part connects the stigma and ovary. A pollen tube can grow through it toward an ovule."
+  },
+  {
+    "id": "ovary",
+    "name": "Ovary",
+    "color": "#669237",
+    "clue": "Enlarged green chamber at the foot of the center column",
+    "description": "This chamber encloses the ovules. Its wall can develop into the fruit wall."
+  },
+  {
+    "id": "ovule",
+    "name": "Ovule",
+    "color": "#e38957",
+    "clue": "Small peach oval inside the green chamber in cutaway view",
+    "description": "An egg cell lies within the female gametophyte inside this structure. After fertilization the ovule can become a seed."
+  },
+  {
+    "id": "receptacle",
+    "name": "Receptacle",
+    "color": "#367767",
+    "clue": "Wide dark green base where the flower parts meet",
+    "description": "The flower parts attach to this expanded end of the stalk."
+  },
+  {
+    "id": "stalk",
+    "name": "Flower stalk",
+    "color": "#81a64e",
+    "clue": "Narrow green support below the widened base",
+    "description": "This stalk supports the flower and contains tissues that carry water and sugars."
+  }
+]

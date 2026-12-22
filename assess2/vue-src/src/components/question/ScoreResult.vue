@@ -11,6 +11,9 @@
           {{ $t('scoreresult-scorepts',
             {pts: qdata.score, poss: qdata.points_possible }) }}.
         </strong>
+        <span v-if="roundedFigurePercent">
+          {{ $t('scoreresult-figure_fraction', { percent: roundedFigurePercent }) }}
+        </span>
         {{ $t('scoreresult-see_details') }}
       </p>
       <p v-else>
@@ -77,6 +80,7 @@
 
 <script>
 import { store, actions } from '@/basicstore';
+import { roundedFigurePercent, scoreStatus } from '@/scoreStatus';
 import Icons from '@/components/widgets/Icons.vue';
 
 export default {
@@ -96,6 +100,9 @@ export default {
     Icons
   },
   computed: {
+    roundedFigurePercent () {
+      return roundedFigurePercent(this.qdata);
+    },
     showScores () {
       // don't show score on single manual-scored part
       if (this.qdata.hasOwnProperty('parts') &&
@@ -131,13 +138,15 @@ export default {
           } else if (this.qdata.parts[i].req_manual) {
             lasttried = i;
             pending++;
-          } else if (this.qdata.parts[i].rawscore > 0.99) {
-            lasttried = i;
-            correct++;
           } else {
             lasttried = i;
-            if (this.qdata.parts[i].rawscore < 0.01) {
-              incorrect++; // only count as totally incorrect if 0
+            const status = scoreStatus(this.qdata, this.qdata.parts[i].rawscore);
+            if (status === 'correct') {
+              correct++;
+              continue;
+            }
+            if (status === 'incorrect') {
+              incorrect++;
             }
             if (firstincorrect < 0) {
               firstincorrect = -1;
@@ -151,13 +160,7 @@ export default {
         if (pending > 0 && correct + pending === partcount - zeroweight) {
           statusgeneral = 'neutral';
         } else if (this.qdata.singlescore && pending === 0) {
-          if (this.qdata.rawscore > 0.99) {
-            statusgeneral = 'correct';
-          } else if (this.qdata.rawscore < 0.01) {
-            statusgeneral = 'incorrect';
-          } else {
-            statusgeneral = 'partial';
-          }
+          statusgeneral = scoreStatus(this.qdata, this.qdata.rawscore);
         } else {
           statusgeneral = 'partial';
           if (correct === this.qdata.parts.length - zeroweight) {

@@ -43,8 +43,11 @@ function stemStudioReactionMatrix(string $prompt): ?array {
     return $labels?[$species,$split,array_values($matrix),$labels]:[$species,$split,array_values($matrix)];
 }
 
-function stemStudioReactionKey(array $parsed): ?string {
-    [$species,$split,$matrix]=$parsed;
+// Return the primitive positive integer ratio in the printed species order.
+// Both the written reference and the individual score fields use this same
+// list. Neither needs to extract numbers from a formatted equation.
+function stemStudioReactionCoefficients(array $parsed): ?array {
+    [$species,,$matrix]=$parsed;
     $n=count($species);
     $rows=$matrix;
     foreach ($rows as $i=>$row) $rows[$i]=$row+array_fill(0,$n,0);
@@ -84,22 +87,37 @@ function stemStudioReactionKey(array $parsed): ?string {
         $c=$i===$n-1?$denominator:intdiv(-$denominator*$rows[$i][$n-1],$rows[$i][$i]);
         if ($c<1 || $c>999) return null;
         $coefficients[]=$c;
-        $species[$i]=($c===1?'':$c).$name;
     }
     // Independently tally every element on the two sides, including any
     // non-pivot rows, before issuing the reference.
-    $counts=[];
-    foreach ($matrix as $row=>$atoms) {
+    foreach ($matrix as $atoms) {
         $sum=0;
         foreach ($atoms as $i=>$qty) $sum+=$qty*$coefficients[$i];
         if ($sum!==0) return null;
-        if (isset($parsed[3])) {
-            $total=0;
-            foreach ($atoms as $i=>$qty) if ($i<$split) $total+=$qty*$coefficients[$i];
-            $counts[]=$parsed[3][$row].' = '.$total;
-        }
     }
-    $key=implode(' + ',array_slice($species,0,$split)).' -> '.implode(' + ',array_slice($species,$split));
+    return $coefficients;
+}
+
+function stemStudioReactionEquation(array $parsed,array $coefficients,bool $explicitOnes): string {
+    [$species,$split]=$parsed;
+    foreach ($species as $i=>$name) {
+        $c=$coefficients[$i];
+        $species[$i]=($c===1 && !$explicitOnes?'':$c).$name;
+    }
+    return implode(' + ',array_slice($species,0,$split)).' -> '.implode(' + ',array_slice($species,$split));
+}
+
+function stemStudioReactionKey(array $parsed,bool $explicitOnes=false): ?string {
+    $coefficients=stemStudioReactionCoefficients($parsed);
+    if (!$coefficients) return null;
+    $key=stemStudioReactionEquation($parsed,$coefficients,$explicitOnes);
+    if (!isset($parsed[3])) return $key;
+    $counts=[];
+    foreach ($parsed[2] as $row=>$atoms) {
+        $total=0;
+        foreach ($atoms as $i=>$qty) if ($i<$parsed[1]) $total+=$qty*$coefficients[$i];
+        $counts[]=$parsed[3][$row].' = '.$total;
+    }
     if (!$counts) return $key;
     $tally=implode(', ',$counts);
     return "$key\nBefore: $tally\nAfter: $tally";

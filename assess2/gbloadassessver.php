@@ -71,7 +71,10 @@ $assess_record->setInGb(true);
 if ($isActualTeacher || $istutor) {
   $assess_record->setTeacherInGb(true);
 }
-$assess_record->parseData();
+if (!$assess_record->hasScoreInputs()) {
+  echo '{"error": "invalid_record"}';
+  exit;
+}
 
 // get requested assessment version
 $assessInfoOut = $assess_record->getGbAssessVerData($ver, true);

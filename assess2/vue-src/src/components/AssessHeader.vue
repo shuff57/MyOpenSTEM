@@ -37,22 +37,20 @@
     </timer>
 
     <div class="flexgroup assess-header-actions">
-      <span
-        v-if = "saveStatus > 0"
-        :class = "['noticetext', saveStatus === 3 ? 'sr-only' : '']"
-        aria-live = "polite"
-        aria-atomic = "true"
-      >
-        {{ saveStatusMsg }}
+      <span class="assess-save">
+        <span class="noticetext" aria-live="polite" aria-atomic="true">
+          {{ saveStatusMsg }}
+        </span>
+        <button
+          type="button"
+          class="secondary"
+          @click="handleSaveWork"
+          :class="{ 'save-placeholder': saveStatus !== 3 }"
+          :disabled="saveStatus !== 3 || !canSubmit"
+        >
+          {{ $t('header-work_save') }}
+        </button>
       </span>
-      <button
-        v-if = "saveStatus === 3"
-        class = "secondary"
-        @click = "handleSaveWork"
-        :disabled = "!canSubmit"
-      >
-        {{ $t('header-work_save') }}
-      </button>
       <button
         v-if = "assessSubmitLabel !== ''"
         :class="{ primary: primarySubmit, secondary: !primarySubmit }"
@@ -372,6 +370,22 @@ export default {
 }
 .assess-header h1 {
   margin: .4em 0 .2em;
+}
+
+/* A save acknowledgement can arrive between pointer down and up. Reserve
+   the button's space so the question and its controls stay under the pointer. */
+.assess-header-actions .assess-save {
+  display: grid;
+  align-items: center;
+  min-width: 0;
+}
+.assess-save > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.assess-save .save-placeholder {
+  visibility: hidden;
 }
 
 .practicenotice {

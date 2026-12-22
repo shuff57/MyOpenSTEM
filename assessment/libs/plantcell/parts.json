@@ -1,0 +1,51 @@
+[
+  {
+    "id": "vacuole",
+    "name": "Central vacuole",
+    "color": "#2784ab",
+    "clue": "Large blue compartment in the center",
+    "description": "Water inside this compartment helps press the cell contents against the wall. When many cells lose water, the leaf can wilt."
+  },
+  {
+    "id": "chloroplast",
+    "name": "Chloroplast",
+    "color": "#44822a",
+    "clue": "Green oval with stacks of discs",
+    "description": "Chlorophyll in the stacked membranes absorbs light. The cell uses energy from light to make sugars from carbon dioxide and water."
+  },
+  {
+    "id": "nucleus",
+    "name": "Nucleus",
+    "color": "#8663bc",
+    "clue": "Purple sphere with a darker center",
+    "description": "The nucleus contains most of the cell’s DNA. The darker body inside is the nucleolus, where ribosome assembly begins."
+  },
+  {
+    "id": "mitochondrion",
+    "name": "Mitochondrion",
+    "color": "#cb5c27",
+    "clue": "Orange oval with folds inside",
+    "description": "Even in the dark, this organelle can use energy from food to make ATP. The folds give its inner membrane more surface area."
+  },
+  {
+    "id": "cytoplasm",
+    "name": "Cytoplasm",
+    "color": "#bd9138",
+    "clue": "Pale yellow region around the compartments",
+    "description": "The cytoplasm includes the fluid and organelles outside the nucleus. The pale background represents the fluid, called cytosol."
+  },
+  {
+    "id": "membrane",
+    "name": "Cell membrane",
+    "color": "#116e69",
+    "clue": "Thin dark teal line just inside the thick outer layer",
+    "description": "This thin, flexible boundary controls which substances move into or out of the cell. Follow the dark line just inside the wall."
+  },
+  {
+    "id": "wall",
+    "name": "Cell wall",
+    "color": "#809946",
+    "clue": "Thick green outer layer",
+    "description": "Strong cellulose fibers help the cell keep its shape. The wall resists the outward pressure that builds as water enters the cell."
+  }
+]

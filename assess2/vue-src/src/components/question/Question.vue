@@ -304,7 +304,7 @@ export default {
       }
     },
     submitQuestion () {
-      actions.submitQuestion(this.qn, false);
+      if (actions.submitQuestion(this.qn, false) === false) return;
       // reset timeactive counter
       store.timeActive[this.qn] = 0;
       store.timeActivated[this.qn] = new Date();
@@ -325,30 +325,30 @@ export default {
       }
     },
     addDirtyTrackers () {
-      window.$(this.$refs.thisqwrap).find('input[name],select[name],textarea[name]')
-        .off('focus.dirtytrack').off('change.dirtytrack').off('input.dirtytrack')
-        .on('focus.dirtytrack', function () {
-          if (this.type === 'radio' || this.type === 'checkbox') {
-            // focus doesn't make sense here
-          } else {
-            window.$(this).attr('data-lastval', window.$(this).val());
-          }
-          // actions.clearAutosaveTimer();
+      // Figure controls can change the answer repeatedly without ever
+      // focusing it. Compare with the last change, including clears and undo.
+      const root = this.$refs.thisqwrap;
+      const previous = new WeakMap();
+      const locked = el => root.hasAttribute('data-readonly-question') || el.readOnly || el.matches(':disabled');
+      const value = el => {
+        const raw = window.$(el).val();
+        return Array.isArray(raw) ? JSON.stringify(raw) : (raw ?? '').trim();
+      };
+      window.$(root).find('input[name],select[name],textarea[name]')
+        .off('.dirtytrack')
+        .each(function () {
+          previous.set(this, value(this));
         })
         .on('input.dirtytrack', function () {
-          store.somethingDirty = true;
+          if (!locked(this)) store.somethingDirty = true;
         })
         .on('change.dirtytrack', function () {
-          const val = window.$(this).val().trim();
-          let changed = false;
-          if (this.type === 'radio' || this.type === 'checkbox') {
-            changed = true;
-          } else if (val !== window.$(this).attr('data-lastval') &&
-            (val !== '' || window.$(this).attr('data-lastval').trim() !== '')
-          ) {
-            changed = true;
-          }
-          if (changed) {
+          if (locked(this)) return;
+          // The value of a checkbox or radio does not describe its checked
+          // state, and different files can have the same name.
+          const val = value(this);
+          if (['radio', 'checkbox', 'file'].includes(this.type) || val !== previous.get(this)) {
+            previous.set(this, val);
             store.somethingDirty = true;
             const name = window.$(this).attr('name');
             const m = name.match(/^(qs|qn|tc)(\d+)/);

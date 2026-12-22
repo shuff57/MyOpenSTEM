@@ -3,6 +3,7 @@
 namespace IMathAS\assess2\questions;
 
 require_once __DIR__ . '/../../includes/questionpartpoints.php';
+require_once __DIR__ . '/../AssessUtils.php';
 
 require_once __DIR__ . '/answerboxes/AnswerBoxParams.php';
 require_once __DIR__ . '/answerboxes/AnswerBoxFactory.php';
@@ -465,7 +466,7 @@ class QuestionHtmlGenerator
 
         // $answerbox must not be renamed, it is expected in eval'd code.
         $answerbox = $previewloc = null;
-        $entryTips = $displayedAnswersForParts = $jsParams = [];
+        $entryTips = $displayedAnswersForParts = $jsParams = $partPointLabels = [];
 
         if ($quesData['qtype'] == "multipart" || $quesData['qtype'] == 'conditional') {
             // $anstypes is question writer defined.
@@ -655,7 +656,15 @@ class QuestionHtmlGenerator
                 if ($totalPartWeight > 0) {
                     $partPoints = round($questionPoints * $answeights[$atIdx] / $totalPartWeight + 1e-8, 3);
                     $label = sprintf($partPoints === 1.0 ? _('%s point') : _('%s points'), $partPoints);
-                    $answerbox[$atIdx] .= ' <small class="question-part-points">(' . Sanitize::encodeStringForDisplay($label) . ')</small>';
+                    $pointsHtml = ' <small class="question-part-points">(' . Sanitize::encodeStringForDisplay($label) . ')</small>';
+                    // An inline answer must stay next to its unit. A narrow
+                    // diagram pin has room only for the input and its number.
+                    $location = questionPartPointsMarker($atIdx);
+                    if (str_contains($quesData['qtext'], $location)) {
+                        $partPointLabels[$location] = $pointsHtml;
+                    } else {
+                        $answerbox[$atIdx] .= $pointsHtml;
+                    }
                 }
                 $answerbox[$atIdx] .= '<span class="afterquestion"></span>';
                 $entryTips[$atIdx] = $answerBoxGenerator->getEntryTip();
@@ -720,6 +729,15 @@ class QuestionHtmlGenerator
               $questionColor = '';
             }
 
+            // A single-line input silently removes line breaks. On restore,
+            // don't let that turn a split number or segment into a valid one.
+            $gradedFigure = \AssessUtils::isGradedFigure($quesData);
+            $studioPlot = \AssessUtils::studioPlotMode($quesData);
+            $varsForAnswerBoxGenerator['studioPlot'] = $studioPlot;
+            if (is_string($lastAnswer) && $gradedFigure) {
+                $lastAnswer = str_replace(["\r", "\n"], ' ', $lastAnswer);
+            }
+
             $answerBoxParams = new AnswerBoxParams();
             $answerBoxParams
                 ->setQuestionWriterVars($questionWriterVars)
@@ -743,6 +761,8 @@ class QuestionHtmlGenerator
                 $qnRef = $this->questionParams->getDisplayQuestionNumber();
                 $jsParams[$qnRef] = $answerBoxGenerator->getJsParams();
                 $jsParams[$qnRef]['qtype'] = $quesData['qtype'];
+                if ($gradedFigure) $jsParams[$qnRef]['gradedFigure'] = true;
+                if ($studioPlot !== null) $jsParams[$qnRef]['studioPlot'] = $studioPlot;
                 $displayedAnswersForParts[0] = $answerBoxGenerator->getCorrectAnswerForPart();
                 $previewloc = $answerBoxGenerator->getPreviewLocation();
             } catch (\Throwable $t) {
@@ -828,6 +848,9 @@ class QuestionHtmlGenerator
               throw new \RuntimeException($evalerr);
           }
           eval($evalcode); // This creates $evaledqtext.
+          if (!empty($partPointLabels)) {
+              $evaledqtext = strtr($evaledqtext, $partPointLabels);
+          }
 
         /*
          * Eval the solution code.
@@ -1622,7 +1645,8 @@ class QuestionHtmlGenerator
         if ($allScores[$partNumber] == 0) {
             return 'ansred';
         }
-        if ($allScores[$partNumber] > .98) {
+        if (\AssessUtils::isCompleteScore($allScores[$partNumber],
+                \AssessUtils::isGradedFigure($this->questionParams->getQuestionData()))) {
             return 'ansgrn';
         }
 

@@ -82,6 +82,11 @@ function stemStudioImportCost(string $path): array {
             $issues[] = 'invalid event';
         } elseif (isset($e['scaleAudit']) && is_array($e['scaleAudit'])) {
             continue;
+        } elseif (is_string($e['inventory_decline']??null) &&
+            !array_intersect(array_keys($e),['start','end','usage','route','started','finished','pages'])) {
+            // A reason for using a fallback is not a provider response.
+            // Preserve and account for the calls on either side of it.
+            continue;
         } elseif (isset($e['started'])) {
             if ($started || ($e['version']??null)!==1 || !in_array($e['provider']??null,['claude','cheaper'],true)) {
                 $issues[] = 'unsupported meter';
@@ -93,6 +98,15 @@ function stemStudioImportCost(string $path): array {
             $route = 'missing-keys';
         } elseif (($e['route']??null)==='verified-text' && !$engine && $stages['conversion']>0) {
             $route = 'verified-text';
+        } elseif (in_array($e['route']??null,['inventory','inventory-document'],true) &&
+            $route==='vershion' && !$engine && $pages>0 && ($sourceModels['gpt-6.1-terra']??0)>=$pages &&
+            ($e['route']==='inventory-document'
+                ? ($sourceModels['deepseek-v4.1-flash-1214']??0)>=$pages
+                : ($pages===1 && (isset($sourceModels['claude-sonnet-5.5']) || isset($sourceModels['gpt-6.2-sol']))))) {
+            $route=$e['route'];
+        } elseif (($e['route']??null)==='verified-template' && $route==='inventory' && !$engine && $pages===1) {
+            // An earlier build emitted both route markers for the same PDF.
+            continue;
         } elseif (($e['route']??null)==='verified-template' && $pages===1 && !$engine &&
             $route==='vershion' && (
                 (isset($sourceModels['deepseek-v4.1-flash-1214']) &&
@@ -140,7 +154,7 @@ function stemStudioImportCost(string $path): array {
                 $issues[] = $error->getMessage();
                 continue;
             }
-            if ($stage==='source' && $status===200) $sourceModels[$model]=true;
+            if ($stage==='source' && $status===200) $sourceModels[$model]=($sourceModels[$model]??0)+1;
             $calls++;
             if (is_int($e['end'])) $engine = true;
             $stages[$stage] += $cost['nano'];

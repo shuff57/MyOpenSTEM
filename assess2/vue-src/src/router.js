@@ -184,16 +184,9 @@ const router = createRouter({
     }
   ],
   scrollBehavior (to, from, savedPosition) {
-    if (savedPosition) {
-      return savedPosition;
-    } else {
-      // return { x: 0, y: 0 };
-      return new Promise((resolve, reject) => {
-        setTimeout(() => {
-          resolve({ left: 0, top: 0 });
-        }, 50);
-      });
-    }
+    // Vue Router runs this after the view update. A second, delayed scroll
+    // can move a drawing out from under the first pointer or keyboard action.
+    return savedPosition || { left: 0, top: 0 };
   }
 });
 

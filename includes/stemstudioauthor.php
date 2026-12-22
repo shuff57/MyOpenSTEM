@@ -2,6 +2,20 @@
 
 require_once __DIR__ . '/quickassessmentquestions.php';
 require_once __DIR__ . '/stemstudiofigures.php';
+require_once __DIR__ . '/stemstudioactivities.php';
+require_once __DIR__ . '/stemstudiotarget.php';
+require_once __DIR__ . '/stemstudioangle.php';
+require_once __DIR__ . '/stemstudiomolecule.php';
+require_once __DIR__ . '/stemstudiotriangle.php';
+require_once __DIR__ . '/stemstudiogrid.php';
+require_once __DIR__ . '/stemstudiopoints.php';
+require_once __DIR__ . '/stemstudiooptional.php';
+require_once __DIR__ . '/stemstudiobalancefields.php';
+require_once __DIR__ . '/worksheetlabelcontext.php';
+require_once __DIR__ . '/worksheetfigurecontext.php';
+require_once __DIR__ . '/worksheetcredit.php';
+require_once __DIR__ . '/worksheetparts.php';
+require_once __DIR__ . '/worksheetproofdisplay.php';
 
 function stemStudioFigures(): array {
     return [
@@ -46,20 +60,44 @@ function stemStudioComposerSetup($setup): array {
 }
 
 // Model output is interpreted as form fields. The existing compiler supplies the question code.
-function stemStudioCompilePart(array $part): array {
+function stemStudioCompilePart(array $part, bool $worksheetImport = false): array {
+    if (array_key_exists('plotGrading',$part)) {
+        throw new InvalidArgumentException(_('Use a standalone plot for the drawing grading rules.'));
+    }
     $type = $part['type'] ?? '';
     if (!in_array($type, ['number', 'numfunc', 'chemeqn', 'string', 'choices', 'multans', 'matching', 'essay', 'trig'], true)) {
         throw new InvalidArgumentException(_('Choose a supported question type.'));
     }
     $fields = stemStudioDraftModelItem(array_diff_key($part, ['rubric' => true]));
-    return array_map(fn($value) => stemStudioText((string)$value, 2000), array_filter($fields, 'is_scalar'));
+    $fields = array_map(fn($value) => stemStudioText((string)$value, 2000), array_filter($fields, 'is_scalar'));
+    if ($worksheetImport && in_array($type,['number','numfunc'],true) && isset($fields['prompt'])) {
+        $fields['prompt']=stemStudioProofDisplay($fields['prompt']);
+    }
+    if (array_key_exists('sketch',$part)) {
+        if ($type!=='essay' || array_key_exists('pin',$part) || !empty($part['variants'])) {
+            throw new InvalidArgumentException(_('Choose an unpinned free response to add a teacher-graded drawing.'));
+        }
+        $fields['studioSketch']=$part['sketch'];
+    }
+    if ($type==='number' && ($part['sigfigs']??'')==='' && empty($part['variants'])) {
+        $fields['preserveNumber']=true;
+        $fields['numberHasUnits']=trim((string)($part['units']??''))!=='';
+    }
+    // The parent owns the import flag. Keep this hint out of saved prompts and keys.
+    if ($worksheetImport && $type==='string') $fields['worksheetTextBlank']=true;
+    if ($worksheetImport && $type === 'number' && !isset($part['pin']) && empty($part['units']) &&
+        quickWorksheetNumberPieces($fields['prompt'] ?? '') !== null) {
+        $fields['worksheetNumberBlank'] = true;
+    }
+    return $fields;
 }
 
 function stemStudioDraftModelItem(array $item): array {
     $fields = [];
     foreach (['type', 'title', 'figure', 'points', 'prompt', 'number', 'expression', 'variables', 'domainmin', 'domainmax', 'equation', 'blankanswer',
-        'blankalt1', 'blankalt2', 'casesensitive', 'correct', 'correct2', 'correct3', 'wrong1', 'wrong2',
-        'wrong3', 'item1', 'match1', 'item2', 'match2', 'item3', 'match3', 'item4', 'match4',
+        'blankalt1', 'blankalt2', 'casesensitive', 'correct', 'correct2', 'correct3', 'correct4', 'correct5', 'correct6',
+        'wrong1', 'wrong2', 'wrong3', 'wrong4', 'wrong5', 'wrong6',
+        'item1', 'match1', 'item2', 'match2', 'item3', 'match3', 'item4', 'match4',
         'wave', 'amplitude', 'midline', 'gradeaxes', 'gradebounds'] as $key) {
         if (isset($item[$key]) && is_scalar($item[$key])) {
             $fields[$key] = is_string($item[$key]) ? mb_substr($item[$key], 0, 2001) : $item[$key];
@@ -70,26 +108,286 @@ function stemStudioDraftModelItem(array $item): array {
     }
     if (is_array($item['parts'] ?? null)) {
         $fields['parts'] = [];
-        foreach (array_slice($item['parts'], 0, 6) as $part) {
+        foreach (array_slice($item['parts'], 0, studioMultipartPartLimit($item)) as $part) {
             $fields['parts'][] = is_array($part) ? stemStudioDraftModelItem(array_diff_key($part, ['parts' => true])) : [];
         }
     }
     return $fields;
 }
 
+// Printed mathematics and pasted spreadsheet cells often use U+2212.
+// Normalize only numeric inputs on the compiler's copy. Keep the original
+// prompt, text keys, review record and saved document intact.
+function stemStudioNumericSigns(array $part): array {
+    if (($part['type']??'')==='number') {
+        foreach (['number','variants'] as $field) {
+            if (is_string($part[$field]??null)) $part[$field]=str_replace('−','-',$part[$field]);
+        }
+    }
+    return $part;
+}
+
+// Changing a converted question's units must not make the response requested
+// by the prompt ungradable. Keep the draft editable and block assignment only.
+// As in stemstudio-precision.js, a shared direction applies to all numeric
+// parts only when it occupies its own line, without a part-specific qualifier.
+function stemStudioCheckUnitInstruction(array $part, string $shared = '', int $partNumber = 0): void {
+    if (($part['type'] ?? '') !== 'number') return;
+    $units = stemStudioText($part['units'] ?? '', 60) !== '';
+    $equivalent='Include units with your answer. Equivalent measurements are accepted.';
+    $instruction = $units ? 'Give the angle in degrees as a number without the degree sign.' : $equivalent;
+    $plain = static fn(string $text) => trim(preg_replace('/\s+/u', ' ', $text) ?? '');
+    $prompt = $plain(stemStudioText($part['prompt'] ?? '', 2000));
+    $acceptsEquivalents = str_contains(' ' . $prompt . ' ', ' ' . $equivalent . ' ');
+    $applies = str_contains(' ' . $prompt . ' ', ' ' . $instruction . ' ');
+    $previous = '';
+    foreach (preg_split('/\r\n?|\n/', $shared) as $line) {
+        $line = $plain($line);
+        if ($line === '') continue;
+        if (!preg_match('/\b(?:part|question)\s+\(?(?:[a-z]|\d+)\b|\bonly\W*$/i', $previous)) {
+            if ($line === $instruction) $applies = true;
+            if ($line === $equivalent) $acceptsEquivalents = true;
+        }
+        $previous = $line;
+    }
+    if (!empty($part['exactUnit']) && $acceptsEquivalents) {
+        $message = _('The prompt accepts equivalent measurements. Clear the exact unit requirement or revise the directions.');
+        throw new InvalidArgumentException($partNumber ? sprintf(_('Part %d · %s'), $partNumber, $message) : $message);
+    }
+    if (!empty($part['exactUnit']) &&
+        preg_match_all('~\bnumber (?:immediately )?followed by (?:the (?:unit )?symbol )?([a-z]{1,3})(?=[.!?,;]| in |$)~iu',$prompt,$matches) &&
+        array_diff($matches[1],[stemStudioText($part['units']??'',60)])) {
+        $message = _('The unit symbol in the prompt differs from Required units. Make both spellings match.');
+        throw new InvalidArgumentException($partNumber ? sprintf(_('Part %d · %s'), $partNumber, $message) : $message);
+    }
+    if (!$applies) return;
+    $message = $units ? _('The prompt asks for a number without the degree sign. Clear Required units or edit the prompt.') :
+        _('The prompt requires units. Set Required units or edit the prompt.');
+    throw new InvalidArgumentException($partNumber ? sprintf(_('Part %d · %s'), $partNumber, $message) : $message);
+}
+
+function stemStudioHasSketch(array $item): bool {
+    if (array_key_exists('sketch',$item)) return true;
+    if (($item['type']??null)==='multipart' && is_array($item['parts']??null)) {
+        foreach ($item['parts'] as $part) {
+            if (is_array($part) && array_key_exists('sketch',$part)) return true;
+        }
+    }
+    return false;
+}
+
+// A guided flower can survive ordinary question edits. Do not let a stale
+// number or contradictory key turn back into an approved exercise. The
+// editing group ID is never evidence of the student's answer or the upload.
+function stemStudioFlowerIssue(array $item): string {
+    $image=$item['diagram']??null;
+    if (!is_array($image) || !array_key_exists('flowerSet',$image)) return '';
+    $problem=_('Restore the original flower or check each printed number before assigning.');
+    $params=$image['params']??null;
+    $raw=$params['diagram']??null;
+    $original=$image['originalCrop']??null;
+    $crop=$original['id']??null;
+    if (!is_array($original) || array_diff(array_keys($original),['id','alt','kind']) ||
+        ($original['kind']??'static-image')!=='static-image' || !is_string($original['alt']??'') ||
+        !is_string($image['id']??null) || !preg_match('/^studio-[0-9a-f]{64}$/D',$image['id']) ||
+        !is_string($image['flowerSet']) || !preg_match('/^[0-9a-f]{32}$/D',$image['flowerSet']) ||
+        !is_string($crop) || !preg_match('/^studio-[0-9a-f]{64}$/D',$crop) ||
+        ($image['source']??null)!=='geometry-diagram' || ($params['width']??null)!==820 ||
+        ($params['height']??null)!==780 || !is_string($raw) || strlen($raw)>24000) return $problem;
+    $g=json_decode($raw,true,40);
+    $marks=$g['labels']??null;
+    if (!is_array($marks) || !array_is_list($marks) || !$marks || count($marks)>12) return $problem;
+    // These are the displayed circle centers in stemstudio-flower-drawing.
+    // Read the printed digits at those positions, never the row order.
+    $parts=['50,62'=>'stigma','50,166'=>'style','50,316'=>'stamen','50,459'=>'ovary',
+        '50,550'=>'ovule','50,685'=>'receptacle','770,86'=>'anther','770,222'=>'petal',
+        '770,335'=>'filament','770,452'=>'pistil','770,606'=>'sepal','770,721'=>'stem'];
+    $printed=[];
+    foreach ($marks as $mark) {
+        $n=$mark['text']??null;
+        $node=$mark['node']??null;
+        $xy=is_string($node)?($g['nodes'][$node]??null):null;
+        if (!is_string($n) || !preg_match('/^[1-9]\d?$/D',$n) || isset($printed[$n]) ||
+            !is_array($xy) || count($xy)!==2 || !is_int($xy[0]??null) || !is_int($xy[1]??null)) return $problem;
+        $name=$parts[implode(',',$xy)]??null;
+        if (!$name || in_array($name,$printed,true)) return $problem;
+        $printed[$n]=$name;
+    }
+    $group=($item['type']??'')==='multipart';
+    $fields=$group?($item['parts']??[]):[$item];
+    if (!is_array($fields) || ($group && count($fields)!==count($printed))) return $problem;
+    $seen=[];
+    foreach ($fields as $field) {
+        $prompt=$field['prompt']??null;
+        if (!is_string($prompt) || !preg_match('/(?:^|\n)(?:Label +)?([1-9]\d?)\s*[:.)]?\s*(?:_{2,}|\[blank\])\s*$/iD',$prompt,$m))
+            return _('Match each flower question to a printed number, for example “Label 2: ___”.');
+        $n=$m[1];
+        if (!isset($printed[$n]) || isset($seen[$n])) return $problem;
+        $seen[$n]=true;
+        // A teacher may use a synonym or another language. Only hold a key
+        // that explicitly names a different part on this illustration.
+        $keys=($field['type']??'')==='string'?['blankanswer','blankalt1','blankalt2']:['referenceKey'];
+        foreach ($keys as $key) {
+            if (!is_string($field[$key]??null)) continue;
+            $answer=strtolower(rtrim(trim($field[$key]),'.'));
+            $answer=preg_replace('/[ \t]+/',' ',$answer);
+            if ($key==='referenceKey') $answer=preg_replace('/^(?:\('.$n.'\)|'.$n.'[.):])\s*/','',$answer);
+            $answer=match ($answer) {
+                'carpel','pistil (carpel)','carpel (pistil)'=>'pistil',
+                'pedicel','flower stalk','stalk'=>'stem',default=>$answer,
+            };
+            if (in_array($answer,$parts,true) && $answer!==$printed[$n])
+                return sprintf(_('Check the answer for flower label %d. It names a different part.'),$n);
+        }
+    }
+    return '';
+}
+
+// Only for a teacher's read-only preview and trial score. The teacher
+// needs to try the current answer key before confirming the new picture.
+// Never save this copy or use it for a draft check or publication.
+function stemStudioPrivatePreviewItem(array $item): array {
+    $item['approved']=true;
+    unset($item['removedBookFigure'],$item['figureAnswerReview']);
+    if (is_array($item['diagram']??null)) unset($item['diagram']['bookReview']);
+    return $item;
+}
+
+/**
+ * A hidden-answer setting describes a render. It cannot hide text already
+ * printed on an image. Keep ordinary labelled references and crops valid.
+ * Check bytes only at compilation, never on every autosave keystroke.
+ */
+function stemStudioHiddenFigureIssue(array $item, bool $checkBytes = true): string {
+    static $defaults = null, $starters = null;
+    foreach (['diagram','targetImage'] as $field) {
+        $drawing = $item[$field] ?? null;
+        $params = $drawing['params'] ?? null;
+        $id = $drawing['id'] ?? null;
+        $source = $drawing['source'] ?? $id;
+        if (!is_array($params) || !stemStudioStudentSettings(is_string($source)?$source:'',$params)) continue;
+        $issue = _('The saved picture does not match the hidden-answer settings. Reapply the figure changes to save a student copy, or replace the picture with a reference you checked.');
+        if ((array_key_exists('show_answers',$params) && !is_bool($params['show_answers'])) || !is_string($source) || !is_string($id) ||
+            !preg_match('/^[a-z0-9-]{1,90}$/D', $source)) return $issue;
+        if ($defaults === null) {
+            $defaults = [];
+            $catalog = json_decode(file_get_contents(__DIR__.'/../img/studio/catalog.json'), true);
+            foreach ($catalog['figures'] ?? [] as $key=>$row) {
+                if (!empty($row[3])) $defaults[$key] = array_map(static fn($rule)=>$rule[3]??null,$row[3]);
+            }
+        }
+        if (!isset($defaults[$source])) return $issue;
+        if ($id === 'starter-'.$source) {
+            // These are pre-rendered with the exact settings supplied by
+            // the classroom starter, not the labelled catalog master.
+            $path = __DIR__.'/../img/studio/';
+            $starters ??= json_decode(@file_get_contents($path.'hidden-starters.json') ?: '{}',true) ?: [];
+            $expected = $starters[$id]['params'] ?? null;
+            if (!is_array($expected) || ($expected['show_answers'] ?? null) !== false) return $issue;
+            ksort($expected);
+            ksort($params);
+            if ($expected !== $params) return $issue;
+            if ($checkBytes && (!is_file($path.$id.'.png') ||
+                hash_file('sha256',$path.$id.'.png') !== ($starters[$id]['sha256'] ?? null))) return $issue;
+            continue;
+        }
+        if (!preg_match('/^studio-([a-f0-9]{64})$/D', $id, $m)) {
+            if ($id !== $source) return $issue;
+            foreach ($params as $name=>$value) {
+                if (!array_key_exists($name,$defaults[$source]) || $defaults[$source][$name] !== $value) return $issue;
+            }
+            continue;
+        }
+        if (!$checkBytes) continue;
+        $saved = __DIR__.'/../assessment/qimages/'.$id.'.png';
+        if (!is_file($saved) || hash_file('sha256', $saved) !== $m[1]) return $issue;
+        // A labelled image can differ from its master because the renderer
+        // found another font. Prove the actual student render instead.
+        if (!stemStudioMatchesStudentRender($source,$params,$id)) return $issue;
+    }
+    return '';
+}
+
 function stemStudioCompileQuestion(array $item, bool $canGradeAxes): array {
+    if (($issue=stemStudioHiddenFigureIssue($item))!=='') throw new InvalidArgumentException($issue);
+    if (($issue=stemStudioFlowerIssue($item))!=='') throw new InvalidArgumentException($issue);
+    if (!empty($item['removedBookFigure'])) {
+        throw new InvalidArgumentException(_('Replace the missing textbook figure or confirm students can answer without it.'));
+    }
+    if (array_key_exists('figureAnswerReview',$item)) {
+        throw new InvalidArgumentException(_('Check the changed figure and confirm its answers in the question editor before assigning.'));
+    }
+    if (!empty($item['diagram']['bookReview'])) {
+        throw new InvalidArgumentException(_('Check the new textbook readings and confirm the question and its answers below the figure controls.'));
+    }
+    if (array_key_exists('plotGrading',$item) && ($item['type']??'')!=='plot') {
+        throw new InvalidArgumentException(_('Use a standalone plot for the drawing grading rules.'));
+    }
+    if (array_key_exists('sketch',$item) && ($item['type']??'')!=='essay') {
+        throw new InvalidArgumentException(_('Choose free response for the drawing, or add it to a single written part.'));
+    }
+    $sketch=stemStudioHasSketch($item);
+    if ($sketch && array_key_exists('bestOf',$item)) {
+        throw new InvalidArgumentException(_('Grade each part separately to include a teacher-graded drawing.'));
+    }
+    if (stemStudioDecayElementConflict($item)) {
+        throw new InvalidArgumentException(_('An atomic number and element symbol disagree in the decay answer. Check the reference before assigning.'));
+    }
+    // A changed equation can keep the same slots but need different values.
+    // Check it even on a previously approved or privately previewed copy.
+    if (($issue=stemStudioCoefficientIssue($item))!=='') throw new InvalidArgumentException($issue);
+    if (($issue=stemStudioAtomicAnswerIssue($item))!=='') throw new InvalidArgumentException($issue);
     $points = filter_var($item['points'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 9998]]);
-    if ($points === false) {
+    if ($points === false || is_bool($item['points'])) {
         throw new InvalidArgumentException(_('Each question needs a positive whole-number point total.'));
     }
-    if (!empty($item['worksheetImport']) && ($item['approved'] ?? false) !== true && !stemStudioVerifiedArithmetic($item)) {
+    if (stemStudioDependsOnProblem($item)) {
+        throw new InvalidArgumentException(_('Questions may appear in a different order. Replace the reference to another question with the information students need here.'));
+    }
+    if (stemStudioRequiresSourceFigure($item)) {
+        throw new InvalidArgumentException(_('This question still needs the missing figure. Attach it or rewrite the prompt with all the information students need.'));
+    }
+    if (!empty($item['worksheetImport']) && ($item['approved'] ?? false) !== true && ($sketch || !stemStudioVerifiedArithmetic($item))) {
         throw new InvalidArgumentException(_('Review this imported answer and approve it before assigning.'));
     }
-    if (!empty($item['variants']) && is_string($item['variants'])) {
-        $first = explode(',',explode("\n", $item['variants'])[0]);
-        $item['number'] = trim($first[1] ?? '');
+    // Approval can certify an answer, but cannot add a missing answer box.
+    if (stemStudioMergedTypedPrompt($item)) {
+        throw new InvalidArgumentException(_('Several printed blanks share one graded field. Split them into separate parts, choose a written response, or ask for one value.'));
     }
-    if (($item['type'] ?? '') === 'plot') {
+    if (stemStudioUnassignedPrompt($item)) {
+        throw new InvalidArgumentException(_('The shared prompt has a blank without an answer field. Link it to a part, add a response, or mark it as workspace.'));
+    }
+    if (array_key_exists('bestOf',$item) && ($item['type'] ?? '') !== 'multipart') {
+        throw new InvalidArgumentException(_('Optional responses need a multipart question.'));
+    }
+    $item=stemStudioNumericSigns($item);
+    $variants = $item['variants'] ?? '';
+    if ($variants !== '') {
+        if (!is_string($variants)) throw new InvalidArgumentException(_('Use one value,answer pair per line.'));
+        $first = explode(',', preg_split('/\R/', trim($variants), 2)[0]);
+        $item['number'] = trim($first[1] ?? '');
+        // FILTER_VALIDATE_FLOAT can reject a zero with an exponent. The
+        // ordinary number builder only needs its value. The variant compiler
+        // validates every original decimal and uses those strings as keys.
+        if (preg_match('/^[+-]?(?:0+\.?0*|\.0+)[eE][+-]?\d+$/D', $item['number'])) $item['number'] = '0';
+    } elseif (($item['type'] ?? '') === 'number' && is_string($item['prompt'] ?? null) && str_contains($item['prompt'], '{{value}}')) {
+        throw new InvalidArgumentException(_('Replace {{value}} with a fixed value or enter value and answer pairs.'));
+    }
+    if (($item['type'] ?? '')==='figureangle') {
+        $q=stemStudioAngleQuestion($item);
+    } elseif (($item['type'] ?? '')==='figuremolecule') {
+        $q=stemStudioMoleculeQuestion($item);
+    } elseif (($item['type'] ?? '')==='figuretarget') {
+        $q=stemStudioTargetQuestion($item);
+    } elseif (($item['type'] ?? '') === 'figurepoints') {
+        $q=stemStudioPointsQuestion($item);
+    } elseif (($item['type'] ?? '') === 'figuregrid') {
+        $q=stemStudioGridQuestion($item);
+    } elseif (($item['type'] ?? '')==='figuretriangle') {
+        $q=stemStudioTriangleQuestion($item);
+    } elseif (in_array($item['type'] ?? '', ['figureviews','plantcell','flower3d'], true)) {
+        $q = stemStudioActivityQuestion($item);
+    } elseif (($item['type'] ?? '') === 'plot') {
         $q = stemStudioPlot($item);
     } elseif (($item['type'] ?? '') === 'table') {
         $q = stemStudioTableQuestion($item);
@@ -98,29 +396,56 @@ function stemStudioCompileQuestion(array $item, bool $canGradeAxes): array {
         if (!is_array($rawParts) || !array_is_list($rawParts)) {
             throw new InvalidArgumentException(_('A multipart question needs a list of parts.'));
         }
+        $intro = stemStudioText($item['prompt'] ?? '', 2000);
         $parts = [];
-        foreach ($rawParts as $part) {
+        foreach ($rawParts as $i=>$part) {
             if (!is_array($part)) {
                 throw new InvalidArgumentException(_('Each part needs a question type and prompt.'));
             }
-            $fields = stemStudioCompilePart($part);
+            $item['parts'][$i]=$part=stemStudioNumericSigns($part);
+            if (($part['type'] ?? '') === 'number' && (($part['variants'] ?? '') !== '' ||
+                (is_string($part['prompt'] ?? null) && str_contains($part['prompt'], '{{value}}')))) {
+                throw new InvalidArgumentException(sprintf(_('Use a fixed value in part %d. Randomized values need a separate question.'), count($parts)+1));
+            }
+            $fields = stemStudioCompilePart($part,!empty($item['worksheetImport']) && !isset($item['bestOf']) && empty($item['variants']));
+            // Moving a label below the image must not change how its symbols
+            // are submitted. Pins control placement only, including on reload.
+            if ($fields['type']==='string' && isset($item['diagram'])) $fields['studioLabel']=true;
+            stemStudioCheckUnitInstruction($part, $intro, $i + 1);
+            // Older editors left both autogenerated degree spellings on the old key.
+            // Stop assignment for that exact conflict. Never rewrite teacher alternatives.
+            if (!empty($item['worksheetImport']) && $fields['type']==='string' &&
+                preg_match('/^Angle [1-9][0-9]{0,2} \(degrees\) ___$/D',$fields['prompt']??'') &&
+                preg_match('/^([1-9][0-9]{0,2})°$/uD',$fields['blankalt1']??'',$old) &&
+                ($fields['blankalt2']??'')===$old[1].' °' && ($fields['blankanswer']??'')!==$old[1])
+                throw new InvalidArgumentException(_('The angle answer and its degree-sign alternatives disagree. Update the alternatives before assigning.'));
             if ($fields['type'] === 'trig') {
                 throw new InvalidArgumentException(_('Use a separate question for a graded trig graph.'));
             }
             $fields['points'] = is_numeric($part['points'] ?? null) ? (string)$part['points'] : '';
             $parts[] = $fields;
         }
-        $fields = ['type' => 'multipart', 'multipartintro' => stemStudioText($item['prompt'] ?? '', 2000),
-            'custompartpoints' => '1', 'parts' => $parts];
+        $fields = ['type' => 'multipart', 'multipartintro' => $intro,
+            'custompartpoints' => array_key_exists('bestOf',$item) ? '' : '1', 'parts' => $parts]
+            + array_intersect_key($item, ['diagram' => true, 'bestOf' => true]);
     } else {
-        $fields = stemStudioCompilePart($item);
+        $fields = stemStudioCompilePart($item,!empty($item['worksheetImport']) && empty($item['variants']));
+        // The checker already compared every coefficient in the saved key.
+        // Use the same canonical expression for native entry and scoring.
+        if ($proof=stemStudioProvenSubstitution($item)) $fields['expression']=$proof['expression'];
+        if ($fields['type']==='string' && isset($item['diagram'])) $fields['studioLabel']=true;
+        stemStudioCheckUnitInstruction($item);
     }
     if (!isset($q) && !empty($item['worksheetImport'])) $fields['worksheetTable']=true;
-    $q ??= buildQuickAssessmentQuestion($fields, $canGradeAxes);
+    // Only Studio can compile longer lists and diagram label exercises.
+    $diagramParts = isset($item['diagram']) ? [] : null;
+    $q ??= $fields['type']==='multipart' ? buildQuickMultipartQuestion($fields,true,$diagramParts)
+        : ($sketch ? buildQuickQuestionPart($fields,null,true) : buildQuickAssessmentQuestion($fields, $canGradeAxes));
     if (isset($q['points']) && $points !== $q['points']) {
         throw new InvalidArgumentException(_('The part points must add up to the question total.'));
     }
     $q['points'] = $points;
+    stemStudioInlineBalance($item,$q);
     if (isset($item['title']) && trim(is_string($item['title']) ? $item['title'] : '') !== '') {
         $q['description'] = stemStudioText($item['title'], 254, true);
     }
@@ -136,15 +461,40 @@ function stemStudioCompileQuestion(array $item, bool $canGradeAxes): array {
             Sanitize::encodeStringForDisplay($alt) . '">' . "\n\n" . $q['text'];
     }
     if (isset($item['diagram'])) {
-        $q['text'] = stemStudioFigureHtml($item, $q);
+        $q['text'] = stemStudioFigureHtml($item, $q, $diagramParts);
         foreach ($item['type'] === 'multipart' ? $item['parts'] : [$item] as $i => $part) {
             if (isset($part['pin'])) {
                 $q['control'] .= "\n" . '$answerboxsize' . ($item['type']==='multipart' ? "[$i]" : '') . ' = 5';
             }
         }
     }
-    if (!empty($item['variants'])) $q = stemStudioVariants($item, $q);
-    return stemStudioNumberRules($item,$q);
+    if ($variants !== '') $q = stemStudioVariants($item, $q);
+    if (array_key_exists('bestOf',$item)) return stemStudioBestOfQuestion($item,$q);
+    $q=stemStudioNumberRules($item,$q);
+    if ($variants !== '' && ($item['sigfigs'] ?? '') === '') {
+        // The ordinary small-number formatter can round an exact scientific
+        // key. Retain its text, including any unit appended by the rules.
+        $q['control'] .= "\n".'$showanswer = $answer';
+    }
+    if ($item['type']==='multipart' && !empty($item['worksheetImport'])) {
+        $loaded=false;
+        foreach ($item['parts'] as $i=>$part) {
+            if (!stemStudioScientificInput($item,$part)) continue;
+            $key=(float)$part['number'];
+            $limit=stemStudioRelativeLimit($key);
+            if (!is_finite($limit) || $limit<=0) {
+                throw new InvalidArgumentException(sprintf(_('Check the number and tolerance for part %d.'),$i+1));
+            }
+            if (!$loaded) {
+                $q['control'].="\n".'loadlibrary("stemstudioquantity")';
+                $loaded=true;
+            }
+            $args=($part['tolerance']??'')==='' ? '$answer['.$i.'],'.json_encode($limit) : stemStudioQuantityArguments($part,true);
+            $q['control'].="\n".'$overridescore['.$i.'] = stemstudioquantityscore(getstuans($stuanswers,$thisq,'.$i.'),'.$args.')';
+            stemStudioQuantityHint($q,$i);
+        }
+    }
+    return $q;
 }
 
 function stemStudioDraftItems($draft): array {
@@ -160,10 +510,38 @@ function stemStudioDraftItems($draft): array {
     return $items;
 }
 
+// Save incomplete edits for repair, but never retain approval for a plot
+// whose grading settings would fail the native question compiler.
+function stemStudioValidDraftPlot(array $item): bool {
+    if (!array_key_exists('plotGrading',$item)) return true;
+    if (($item['type']??'')!=='plot') return false;
+    try {
+        stemStudioPlot($item);
+        return true;
+    } catch (InvalidArgumentException $e) {
+        return false;
+    }
+}
+
 function stemStudioNormalizeDraft($draft): array {
     $questions = stemStudioDraftItems($draft);
     foreach ($questions as &$question) {
-        if (isset($question['worksheetImport'])) stemStudioUpdateVerification($question);
+        if (isset($question['worksheetImport'])) {
+            stemStudioUpdateVerification($question);
+            $missing=stemStudioRequiresSourceFigure($question);
+            // A checked answer on a source-only hold is still useful to the
+            // teacher. It cannot stand in for a picture or approve the card.
+            if ($missing) $question['approved']=false;
+            $answerOnly=$missing && !empty($question['answerVerified']) && empty($question['verified']) &&
+                ($question['sourceCheck']['panelReview']??null)==='missing';
+            if (stemStudioFlowerIssue($question)!=='' || stemStudioHiddenFigureIssue($question,false)!=='' ||
+                ($missing && !$answerOnly) || stemStudioSpecimenStarterConflict($question) ||
+                (!empty($question['worksheetImport']) && (!stemStudioValidDraftCredit($question) ||
+                    !stemStudioValidDraftPlot($question)))) {
+                $question['approved']=$question['verified']=$question['answerVerified']=false;
+                unset($question['answerSeal'],$question['sourceCheck'],$question['answerCheck'],$question['verification']);
+            }
+        }
         if (isset($question['sourceLabel'])) {
             $question['sourceLabel'] = stemStudioText($question['sourceLabel'], 254);
         }
@@ -184,6 +562,33 @@ function stemStudioNormalizeDraft($draft): array {
         }
     }
     return $normalized;
+}
+
+// Normalization preserves question order. Let an open editor retract a
+// rejected check without sending back a second copy of the entire draft.
+function stemStudioApprovalIssues(array $submitted, array $normalized): array {
+    $issues=[];
+    foreach ($normalized['questions'] as $index=>$item) {
+        if (($submitted['questions'][$index]['approved']??null)!==true ||
+            empty($item['worksheetImport']) || ($item['approved']??null)!==false) continue;
+        $reason=stemStudioAtomicAnswerIssue($item);
+        if ($reason==='') $reason=stemStudioCoefficientIssue($item);
+        if ($reason==='') {
+            if (stemStudioRequiresSourceFigure($item)) {
+                $reason=_('Attach the missing figure or include the information students need before approving.');
+            } elseif (stemStudioUnresolvedTableKeys($item)) {
+                $reason=_('Review the missing or uncertain answers in the table before approving.');
+            } elseif (stemStudioDependsOnProblem($item)) {
+                $reason=_('Include the information needed from the other problem before approving.');
+            } elseif (stemStudioMergedTypedPrompt($item)) {
+                $reason=_('Give each requested answer its own field before approving.');
+            } else {
+                $reason=_('Choose Check and preview to see what needs attention before approving this question.');
+            }
+        }
+        $issues[]=['index'=>$index,'reason'=>$reason];
+    }
+    return $issues;
 }
 
 function stemStudioStandalone(PDO $db, array $question, int $seed, bool $fromDraft): AssessStandalone {
@@ -216,60 +621,291 @@ function stemStudioPlain(string $html): string {
     return trim(preg_replace('/\s+/u', ' ', $plain) ?? '');
 }
 
-function stemStudioCheckScoring(PDO $db, array $item, array $question): int {
-    if (!empty($item['variants'])) {
-        $render = stemStudioRender($db, $question, 7, true);
-        $item['number'] = explode(' ', stemStudioPlain((string)($render['jsparams']['ans'][0] ?? '')))[0];
+const STEM_STUDIO_CHECK_SEEDS = [7, 99, 4242];
+
+// Standalone previews reuse assessment 0. A check must neither consume a
+// previous question's shuffle nor leave keys in another request's capture.
+function stemStudioIsolatedCheck(callable $check): array|int {
+    require_once __DIR__ . '/../assess2/AssessStandalone.php';
+    $keys = ['_POST', '_SESSION', 'inline_choicemap', 'capturechoices', 'capturechoiceslivepoll', 'choicesdata',
+        'RND', 'assessver', 'assess2-curq-iscorrect', 'curqsetid', 'questionmanualgrade', 'stemStudioLiveScoring'];
+    $saved = [];
+    foreach ($keys as $key) if (array_key_exists($key, $GLOBALS)) $saved[$key] = $GLOBALS[$key];
+    try {
+        $_POST = [];
+        $_SESSION['choicemap'][0] = [];
+        $GLOBALS['RND'] = clone $GLOBALS['RND'];
+        $GLOBALS['stemStudioLiveScoring'] = false;
+        unset($GLOBALS['inline_choicemap'], $GLOBALS['capturechoices'], $GLOBALS['capturechoiceslivepoll'], $GLOBALS['questionmanualgrade']);
+        return $check();
+    } finally {
+        foreach ($keys as $key) {
+            if (array_key_exists($key, $saved)) $GLOBALS[$key] = $saved[$key];
+            else unset($GLOBALS[$key]);
+        }
     }
+}
+
+function stemStudioCheckPreviewMaps(PDO $db, array $question, ?string &$preview = null): array {
+    return stemStudioIsolatedCheck(static function () use ($db, $question, &$preview) {
+        $maps = [];
+        foreach (STEM_STUDIO_CHECK_SEEDS as $seed) {
+            $result = stemStudioRender($db, $question, $seed, true, false);
+            if (!empty($result['errors']) || trim(strip_tags($result['html'] ?? '')) === '') {
+                throw new InvalidArgumentException(sprintf(_('The engine reported a problem at seed %d.'), $seed));
+            }
+            if ($preview === '') $preview = Sanitize::incomingHtml($result['html']);
+            $maps[$seed] = $_SESSION['choicemap'][0] ?? [];
+        }
+        return $maps;
+    });
+}
+
+// The compiler packs nonempty slots with the correct choices first. Map
+// those original indices back to the actual radio, checkbox and select
+// names a browser submits. An unchecked radio or checkbox sends no field.
+function stemStudioChoiceAttempts(array $part, int $box, $map): array {
+    $name = 'qn'.$box;
+    $error = _('Check the available options and answers for this question.');
+    $count = static function (string $prefix, int $limit) use ($part): int {
+        $n = 0;
+        for ($i = 1; $i <= $limit; ++$i) {
+            $key = $prefix === 'correct' && $i === 1 ? $prefix : $prefix.$i;
+            if (is_scalar($part[$key] ?? null) && trim((string)$part[$key]) !== '') ++$n;
+        }
+        return $n;
+    };
+    $reverse = static function ($keys, int $n) use ($error): array {
+        if (!is_array($keys) || !array_is_list($keys) || count($keys) !== $n || $n < 2)
+            throw new InvalidArgumentException($error);
+        $sorted = $keys;
+        sort($sorted);
+        if ($sorted !== range(0, $n - 1)) throw new InvalidArgumentException($error);
+        return array_flip($keys);
+    };
+    if ($part['type'] === 'matching') {
+        $n = $count('item', 4);
+        $rows = $reverse($map[0] ?? null, $n);
+        $options = $reverse($map[1] ?? null, $n);
+        $right = $blank = $wrong = [];
+        foreach ($rows as $pair => $row) {
+            $right["$name-$row"] = (string)$options[$pair];
+            $blank["$name-$row"] = '-';
+            $wrong["$name-$row"] = (string)(($options[$pair] + 1) % $n);
+        }
+        $tests = [[$right, 1], [$blank, 0], [$wrong, 0]];
+        // The native engine rounds multipart raw credit to two places.
+        foreach ($wrong as $field => $value) {
+            $tests[] = [[$field => $value] + $right, round(1 - 1 / $n, $box ? 2 : 3)];
+        }
+        return $tests;
+    }
+    $multi = $part['type'] === 'multans';
+    $correct = $count('correct', $multi ? 6 : 1);
+    $n = $correct + $count('wrong', $multi ? 6 : 3);
+    $positions = $reverse($map, $n);
+    if (!$multi) {
+        $tests = [[[$name => (string)$positions[0]], 1], [[], 0]];
+        for ($i = 1; $i < $n; ++$i) $tests[] = [[$name => (string)$positions[$i]], 0];
+        return $tests;
+    }
+    $selected = [];
+    for ($i = 0; $i < $correct; ++$i) $selected[$positions[$i]] = (string)$positions[$i];
+    $tests = [[[$name => $selected], 1], [[], 0]];
+    // Changing any single checkbox must lose all-or-nothing credit.
+    foreach ($positions as $position) {
+        $changed = $selected;
+        if (isset($changed[$position])) unset($changed[$position]);
+        else $changed[$position] = (string)$position;
+        $tests[] = [[$name => $changed], 0];
+    }
+    return $tests;
+}
+
+// Probe the actual answer that would be submitted. Each additional trial
+// covers all fields at once, including the largest set of alternatives.
+// No request is sent to a model and written responses stay unscored.
+function stemStudioTypedAttempts(array $part, string $name, string $key, array $aliases=[]): array {
+    $type=$part['type'];
+    $units=$type==='number' && !empty($part['units'])?' '.trim($part['units']):'';
+    $tests=[[[$name=>$key.$units],1],[[$name=>''],0]];
+    if ($type==='widget') return $tests;
+    if ($type==='tablechoice') {
+        foreach ($part['options'] as $i=>$unused) {
+            if ((string)$i!==$key) $tests[]=[[$name=>(string)$i],0];
+        }
+        return $tests;
+    }
+    if ($type==='string') $aliases=[...$aliases,$part['blankalt1']??'', $part['blankalt2']??''];
+    $values=[$key];
+    foreach ($aliases as $alias) {
+        $alias=trim((string)$alias);
+        if ($alias==='' || in_array($alias,$values,true)) continue;
+        $values[]=$alias;
+        $tests[]=[[$name=>$alias.$units],1,'alternative'];
+    }
+    if ($type==='number') {
+        if (!empty($part['exactUnit']) && $units!=='') {
+            $tests[]=[[$name=>$key],0];
+            $changed=strtolower($units)===$units ? strtoupper($units) : strtolower($units);
+            $tests[]=[[$name=>$key.$changed],0];
+        }
+        // Move well outside every key and the stated tolerance. A unit is
+        // still required so a rejection cannot be caused by its absence.
+        $max=0;
+        foreach ($values as $v) $max=max($max,abs((float)str_replace('−','-',$v)));
+        $candidate=$max+max(1,$max/2,2*abs((float)($part['tolerance']??0)));
+        $wrong=is_finite($candidate)?json_encode($candidate):'invalid';
+    } elseif ($type==='numfunc') {
+        // f² + 1 differs from any real f by at least 3/4.
+        $wrong='('.$key.')^2+1';
+    } elseif ($type==='chemeqn') {
+        $wrong=str_contains($key,'H')?'2Na + Cl2 -> 2NaCl':'2H2 + O2 -> 2H2O';
+    } else {
+        // A teacher can use any short spelling as a correct label. Avoid
+        // ordinary words that could also be accepted by a synonym rule.
+        $wrong='UnrelatedLabel'.substr(hash('sha256',implode("\n",$values)),0,12);
+    }
+    $tests[]=[[$name=>$wrong.$units],0,'wrong'];
+    return $tests;
+}
+
+function stemStudioCheckScoring(PDO $db, array $item, array $question, ?array $previewMaps = null): int {
+    if ($question['type'] === 'conditional' && isset($item['bestOf'])) {
+        return stemStudioIsolatedCheck(static fn() => stemStudioCheckBestOf($db, $item, $question));
+    }
+    if (!empty($item['variants'])) {
+        // A random preview may never select a broken pair. Check each row
+        // with the authored decimal, including rows omitted by the preview.
+        [, $keys] = stemStudioVariantPairs(stemStudioNumericSigns($item)['variants']);
+        unset($item['variants']);
+        $selector = '$pick = rand(0,'.(count($keys) - 1).')';
+        foreach ($keys as $row => $key) {
+            $version = $question;
+            $version['control'] = str_replace($selector, '$pick = '.$row, $question['control'], $count);
+            if ($count !== 1) throw new InvalidArgumentException(_('Check the randomized number pairs.'));
+            if (($item['sigfigs'] ?? '') !== '') {
+                // Only an explicit significant-figure rule requests rounding.
+                $render = stemStudioIsolatedCheck(static fn() => stemStudioRender($db, $version, 7, true));
+                $key = explode(' ', stemStudioPlain((string)($render['jsparams']['ans'][0] ?? '')))[0];
+            }
+            $item['number'] = $key;
+            stemStudioCheckScoring($db, $item, $version);
+        }
+        return 1;
+    }
+    $cells = [];
     if (($item['type'] ?? '') === 'table') {
-        // Each answer cell is a native part. Its key and an empty attempt must
-        // score full and zero credit respectively.
+        // Preserve the teacher's accepted spellings and dropdown options so
+        // a lost alias or a second correct choice cannot pass a key check.
         $cells = stemStudioTableAnswerCells($item);
         $item = ['type' => 'multipart', 'parts' => array_map(static function ($cell) {
             $kind = stemStudioTableCellKind($cell);
             return match ($kind['kind']) {
-                'choice' => ['type' => 'tablechoice', 'answer' => (string)array_search($cell['answer'], $cell['options'], true)],
-                'number' => ['type' => 'number', 'number' => $kind['value']],
+                'choice' => ['type' => 'tablechoice', 'answer' => (string)array_search($cell['answer'], $cell['options'], true),
+                    'options'=>$cell['options']],
+                'number' => ['type' => 'number', 'number' => $kind['value'],
+                    'tolerance'=>$cell['tolerance']??''],
                 'prose' => ['type' => 'essay'],
                 default => ['type' => 'string', 'blankanswer' => $cell['answer']],
             };
         }, $cells)];
     }
-    $answerFields = ['number' => 'number', 'numfunc' => 'expression', 'string' => 'blankanswer', 'chemeqn' => 'equation', 'tablechoice' => 'answer'];
+    if (($item['type'] ?? '')==='plot' && array_key_exists('plotGrading',$item)) {
+        $rule=StudioPlotGrading::fromControl($question['control']);
+        if (!$rule) throw new InvalidArgumentException(_('Check the plot and its grading rules.'));
+        $item=['type'=>'widget','blankanswer'=>$rule->checkPacket()];
+    } elseif (($item['type'] ?? '') === 'figureangle') {
+        $item=['type'=>'widget','blankanswer'=>(string)$item['target']];
+    } elseif (($item['type'] ?? '') === 'figuremolecule') {
+        $item=['type'=>'widget','blankanswer'=>stemStudioMoleculeAnswer($item)];
+    } elseif (($item['type'] ?? '') === 'figuretarget') {
+        foreach ($item['zones'] as $zone) if ($zone['credit']===100) {
+            $item=['type'=>'widget','blankanswer'=>$zone['x'].','.$zone['y']];
+            break;
+        }
+    } elseif (($item['type'] ?? '') === 'figurepoints' && ($item['graph']['mode']??null)==='segments') {
+        $item=['type'=>'widget','blankanswer'=>stemStudioSegmentAnswer($item)];
+    } elseif (($item['type'] ?? '') === 'figurepoints') {
+        $item=['type'=>'widget','blankanswer'=>implode(';',array_map(
+            static fn($pair)=>$pair[0].','.$pair[1],$item['targets']))];
+    } elseif (($item['type'] ?? '') === 'figuregrid') {
+        $item=['type'=>'widget','blankanswer'=>implode(',',$item['solution'])];
+    } elseif (($item['type'] ?? '') === 'figuretriangle') {
+        $item=['type'=>'widget','blankanswer'=>$item['solution']['offset'].','.$item['solution']['height']];
+    } elseif (in_array($item['type'] ?? '', ['plantcell','flower3d'],true)) {
+        $item = ['type'=>'widget','blankanswer'=>implode(',',stemStudioPlantTargets($item))];
+    } elseif (($item['type'] ?? '') === 'figureviews') {
+        $item = ['type'=>'widget','blankanswer'=>(string)(1+array_search(100,array_column($item['views'],'credit'),true))];
+    }
+    $answerFields = ['widget'=>'blankanswer','number' => 'number', 'numfunc' => 'expression', 'string' => 'blankanswer', 'chemeqn' => 'equation', 'tablechoice' => 'answer'];
     $multipart = $question['type'] === 'multipart';
     // Native composite widgets can compile to multipart without authored parts.
     $parts = $multipart ? ($item['parts'] ?? []) : [$item];
-    $answers = [];
+    $typed = [];
     $partIndices = [];
+    $shuffled = [];
     foreach ($parts as $index => $part) {
         if (isset($answerFields[$part['type']])) {
-            $answers['qn' . ($multipart ? 1000 + $index : 0)] = (string)$part[$answerFields[$part['type']]];
-            if ($part['type'] === 'number' && !empty($part['units'])) {
-                $answers['qn' . ($multipart ? 1000 + $index : 0)] .= ' ' . trim($part['units']);
-            }
+            $name='qn'.($multipart?1000+$index:0);
+            $typed[$index]=stemStudioTypedAttempts($part,$name,(string)$part[$answerFields[$part['type']]],
+                $cells[$index]['accept']??[]);
+            $partIndices[$index] = true;
+        } elseif (in_array($part['type'], ['choices', 'multans', 'matching'], true)) {
+            $shuffled[$index] = $part;
             $partIndices[$index] = true;
         }
     }
-    if (!$answers) {
-        return 0;
-    }
-    $post = $_POST;
-    try {
-        foreach ([$answers, array_fill_keys(array_keys($answers), '')] as $expected => $inputs) {
-            $_POST = $inputs;
-            $engine = stemStudioStandalone($db, $question, 7, true);
-            $score = $engine->scoreQuestion(0, $partIndices);
-            foreach ($partIndices as $index => $included) {
-                if (!empty($score['errors']) || (float)($score['raw'][$index] ?? -1) !== (float)(1 - $expected)) {
-                    throw new InvalidArgumentException(sprintf(
-                        _('The native scorer did not give the expected result for part %d. Check its answer and format.'), $index + 1));
+    if (!$partIndices) return 0;
+    $maps = $shuffled ? ($previewMaps ?? stemStudioCheckPreviewMaps($db, $question)) : [];
+    return stemStudioIsolatedCheck(static function () use ($db, $question, $multipart, $typed, $partIndices, $shuffled, $maps, $cells) {
+        foreach ($shuffled ? STEM_STUDIO_CHECK_SEEDS : [7] as $seed) {
+            $map = $maps[$seed] ?? [];
+            $_SESSION['choicemap'][0] = $map;
+            $probes = $typed;
+            $attempts = max([2,...array_map('count',$typed)]);
+            foreach ($shuffled as $index => $part) {
+                $box = $multipart ? 1000 + $index : 0;
+                $probes[$index] = stemStudioChoiceAttempts($part, $box, $map[$box] ?? null);
+                $attempts = max($attempts, count($probes[$index]));
+            }
+            // Check all groups in the same submission. A matching group
+            // has several selects but contributes one native part weight.
+            for ($i = 0; $i < $attempts; ++$i) {
+                $_POST = $expected = [];
+                foreach ($probes as $index => $tests) {
+                    [$fields, $expected[$index]] = $tests[$i] ?? $tests[0];
+                    $_POST += $fields;
+                }
+                $score = stemStudioStandalone($db, $question, $seed, true)->scoreQuestion(0, $partIndices);
+                if (!empty($score['errors'])) {
+                    // Engine errors can span several fields. Do not attribute
+                    // one to the first response or echo private diagnostics.
+                    throw new InvalidArgumentException(_('The scorer could not check this question. Check the answers and grading rules.'));
+                }
+                foreach ($expected as $index => $credit) {
+                    if ((float)($score['raw'][$index] ?? -1) !== (float)$credit) {
+                        $issue=$probes[$index][$i][2]??'';
+                        if (isset($cells[$index])) {
+                            $message=match ($issue) {
+                                'alternative'=>_('Check the alternative answers in data row %1$d, column %2$d. The scorer did not accept one.'),
+                                'wrong'=>_('Check the answer and tolerance in data row %1$d, column %2$d. An incorrect response earned credit.'),
+                                default=>_('Check the answer and grading rule in data row %1$d, column %2$d.')
+                            };
+                            throw new InvalidArgumentException(sprintf($message,$cells[$index]['row'],$cells[$index]['col']+1));
+                        }
+                        if ($issue==='alternative') throw new InvalidArgumentException(sprintf(
+                            _('Check the alternative answers for part %d. The scorer did not accept one.'),$index+1));
+                        if ($issue==='wrong') throw new InvalidArgumentException(sprintf(
+                            _('Check the answer and tolerance for part %d. An incorrect response earned credit.'),$index+1));
+                        throw new InvalidArgumentException(sprintf(
+                            _('The native scorer did not give the expected result for part %d. Check its answer and format.'), $index + 1));
+                    }
                 }
             }
         }
-    } finally {
-        $_POST = $post;
-    }
-    return count($partIndices);
+        return count($partIndices);
+    });
 }
 
 function stemStudioDraftRubricOverrides(array $item, bool $requireWritten = false): array {
@@ -328,22 +964,17 @@ function stemStudioPreserveDraftRubrics(array $original, array $revised): array 
 
 function stemStudioCheckDraft(PDO $db, array $draft, bool $canGradeAxes, bool $requireWrittenRubrics = false): array {
     $checks = [];
-    foreach (stemStudioDraftItems($draft) as $index => $item) {
+    $items=stemStudioDraftItems($draft);
+    $context=stemStudioLabelContextProblems($items);
+    foreach ($items as $index => $item) {
         try {
+            if (isset($context[$index])) throw new InvalidArgumentException($context[$index]);
             $question = stemStudioCompileQuestion($item, $canGradeAxes);
             stemStudioDraftRubricOverrides($item, $requireWrittenRubrics);
             $preview = '';
-            foreach ([7, 99, 4242] as $seed) {
-                $result = stemStudioRender($db, $question, $seed, true);
-                if (!empty($result['errors']) || trim(strip_tags($result['html'] ?? '')) === '') {
-                    throw new InvalidArgumentException(sprintf(_('The engine reported a problem at seed %d.'), $seed));
-                }
-                if ($preview === '') {
-                    $preview = Sanitize::incomingHtml($result['html']);
-                }
-            }
-            $checks[] = ['index' => $index, 'points' => $question['points'], 'html' => $preview, 'seeds' => [7, 99, 4242],
-                'scoredParts' => stemStudioCheckScoring($db, $item, $question)];
+            $maps = stemStudioCheckPreviewMaps($db, $question, $preview);
+            $checks[] = ['index' => $index, 'points' => $question['points'], 'html' => $preview, 'seeds' => array_keys($maps),
+                'scoredParts' => stemStudioCheckScoring($db, $item, $question, $maps)];
         } catch (InvalidArgumentException $error) {
             $checks[] = ['index' => $index, 'error' => $error->getMessage()];
         }
@@ -502,6 +1133,7 @@ function stemStudioEditableItemOrder(string $order): string {
 function stemStudioPublishDraft(PDO $db, int $cid, int $aid, int $uid, int $revision, ?array $currentDraft = null): array {
     require_once __DIR__ . '/updateptsposs.php';
     require_once __DIR__ . '/viddatautil.php';
+    require_once __DIR__ . '/stemstudiopublished.php';
     $db->beginTransaction();
     try {
         $stmt = $db->prepare('SELECT itemorder,viddata,defpoints,submitby,displaymethod,ver FROM imas_assessments WHERE id=? AND courseid=? FOR UPDATE');
@@ -535,6 +1167,7 @@ function stemStudioPublishDraft(PDO $db, int $cid, int $aid, int $uid, int $revi
         }
         $insert = $db->prepare('INSERT INTO imas_questions (assessmentid,questionsetid,points,showhints) VALUES (?,?,?,-1)');
         $ids = [];
+        $sources = [];
         $rubrics = [];
         foreach ($items as $item) {
             $question = stemStudioCompileQuestion($item, $canGradeAxes);
@@ -542,11 +1175,13 @@ function stemStudioPublishDraft(PDO $db, int $cid, int $aid, int $uid, int $revi
             $insert->execute([$aid, $qset, $question['points']]);
             $qid = (int)$db->lastInsertId();
             $ids[] = $qid;
+            $sources[] = [$qid, $qset, $item];
             $override = stemStudioDraftRubricOverrides($item);
             if ($override) {
                 $rubrics[$qid] = ['questionSetId' => $qset] + $override;
             }
         }
+        stemStudioSavePublished($db, $aid, $uid, $sources);
         $previous = stemStudioEditableItemOrder((string)$assessment['itemorder']);
         $order = ($previous === '' ? '' : $previous . ',') . implode(',', $ids);
         $stmt = $db->prepare('UPDATE imas_assessments SET itemorder=?,viddata=? WHERE id=?');

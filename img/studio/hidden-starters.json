@@ -1,0 +1,39 @@
+{
+  "starter-coordinate-grid": {
+    "params": {
+      "xmin": -6,
+      "xmax": 6,
+      "ymin": -6,
+      "ymax": 6,
+      "equations": "y = 2x + 1",
+      "eq_labels": false,
+      "show_answers": false,
+      "grid": "Light",
+      "line_width": "Thick"
+    },
+    "sha256": "17fc676e06f5af378e9d17d8d6483e5c24eede98914d73c1d9460a33a04dbf36"
+  },
+  "starter-limits-discontinuities": {
+    "params": {
+      "ask_at": "",
+      "ask_left": false,
+      "ask_right": false,
+      "ask_two": false,
+      "ask_value": false,
+      "show_answers": false
+    },
+    "sha256": "8038b6eae18c878f4325580d172b7eca753d181c681ccca620280a25af948e61"
+  },
+  "starter-osmosis": {
+    "params": {
+      "show": "Three-up",
+      "tri_each": "Starts",
+      "lab_tonic": "None",
+      "lab_result": "None",
+      "arr_water": "None",
+      "answer_key": false,
+      "show_answers": false
+    },
+    "sha256": "879264284029c88c0f07deaeb8ae734a9d1e9a566b0a5c9e78cf0fb6bbdbe0ab"
+  }
+}

@@ -83,6 +83,26 @@ div.itemsum, .usercontent, .questionpane>.question {
 	overflow: auto;
 }
 
+/* Preserve the requested columns where they fit, including in contrast themes. */
+:where(body:not(.stem-paper-shell)) .questionpane>.question>.question>input.text[name^="qn"] {
+	/* Allow for both borders and up to 6px + 17px padding with the score icon. */
+	max-inline-size: calc(100% - 25px);
+	min-block-size: 1.2em;
+}
+.questionpane>.question textarea[name^="qn"],
+.questionpane>.question .introtext[id^="qnwrap"] {
+	box-sizing: border-box;
+	max-inline-size: 100%;
+}
+.questionpane>.question .introtext[id^="qnwrap"],
+#app div.fbbox:not([role="textbox"]) {
+	overflow-wrap: anywhere;
+}
+#app textarea.fbbox[id^="fb"] {
+	box-sizing: border-box;
+	max-inline-size: calc(100% - 10px); /* .fbbox has 5px margins */
+}
+
 span.iteminfo {
 	margin-left: 30px;
 }

@@ -350,8 +350,7 @@ if ($end_attempt) {
     $reshowQs = $assess_info->reshowQuestionsInGb();
   }
   $assessInfoOut['questions'] = $assess_record->getAllQuestionObjects($showscores, true, $reshowQs, 'last');
-  $assessInfoOut['score'] = $assess_record->getAttemptScore();
-  $totalScore = $assessInfoOut['score'];
+  $totalScore = $assess_record->setSummaryScore($assessInfoOut);
   $assessInfoOut['has_active_attempt'] = false;
 
   //get prev attempt info
@@ -381,7 +380,7 @@ if ($end_attempt) {
 
   if (isset($_SESSION['isdiag']) && $assessInfoOut['submitby'] == 'by_assessment' && !$canViewAll) {
     AssessUtils::sendDiagResultsEmail(
-      Sanitize::onlyInt($_SESSION['isdiag']), $uid, $aid, $totalScore,
+      Sanitize::onlyInt($_SESSION['isdiag']), $uid, $aid, $assess_record->getAttemptScore(),
       $assess_info->getSetting('points_possible'), $assessInfoOut['endmsg']
     );
   }
@@ -420,9 +419,8 @@ if ($end_attempt) {
         'sig' => $livepollsig
       ));
       $port = $CFG['GEN']['livepollserverport'] ?? '3000';
-      $r = file_get_contents('https://'.$CFG['GEN']['livepollserver'].':'.$port.'/qscored?'.$qs);
-      $assessInfoOut['lpres'] = $r;
-      $assessInfoOut['lpq'] = 'https://'.$CFG['GEN']['livepollserver'].':'.$port.'/qscored?'.$qs;
+      // Keep the signed raw results and the poll server reply server-side.
+      file_get_contents('https://'.$CFG['GEN']['livepollserver'].':'.$port.'/qscored?'.$qs);
     }
   } else {
     // grab question settings data with HTML

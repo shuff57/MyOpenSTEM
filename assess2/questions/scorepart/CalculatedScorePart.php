@@ -51,6 +51,17 @@ class CalculatedScorePart implements ScorePart
         if ($multi) { $qn = ($qn+1)*1000+$partnum; }
         $hasNumVal = !empty($_POST["qn$qn-val"]);
 
+        // Only a standalone imported decimal key opts in. The raw input
+        // still has its commas and separators here. The browser's numeric
+        // approximation is unsuitable for exact grading or regrading.
+        if (!$multi && $answerformat === 'fracordec,studioexact') {
+            require_once __DIR__ . '/../../../assessment/DecimalComparison.php';
+            $raw = is_string($givenans) ? $givenans : '';
+            $scorePartResult->setLastAnswerAsGiven($raw);
+            $scorePartResult->setRawScore(\IMathAS\assessment\DecimalComparison::fractionOrDecimal($raw, $answer) ? 1 : 0);
+            return $scorePartResult;
+        }
+
         $givenans = normalizemathunicode($givenans);
         $answer = normalizemathunicode($answer);
         if (is_array($answerformat)) {

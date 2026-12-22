@@ -1,0 +1,137 @@
+{
+  "shapes": [
+    {
+      "id": "integers", "prompt": "Take u = 11 and v = 3.",
+      "fields": [["a. Find u − v.","value","8"], ["b. Find u + v.","value","14"], ["c. Find uv.","value","33"]],
+      "restore": true
+    },
+    {
+      "id": "reactants", "prompt": "Read the reaction 2 CO + O₂ → 2 CO₂. Consider only the reactants.",
+      "fields": [["(i) How many carbon atoms are there?","value","2"], ["(ii) How many oxygen atoms are there?","value","4"]],
+      "restore": true
+    },
+    {
+      "id": "colors", "prompt": "Blue paint and yellow paint are mixed in the ratio 3 to 2. The batch contains 25 mL.",
+      "fields": [["1) Blue paint: ___ mL","value","15"], ["2) Yellow paint: ___ mL","value","10"]]
+    },
+    {
+      "id": "quantities", "prompt": "A cart carries 7 boxes over 24 m in 6 s.",
+      "fields": [["Find its average speed (m/s)","value","4"], ["and state how many boxes it carries.","value","7"]],
+      "separator": " "
+    },
+    {
+      "id": "graph", "prompt": "Read point C on the displayed grid.",
+      "fields": [["01) State its x-coordinate. ___","value","2"], ["02) State its y-coordinate. ___","value","5"]],
+      "figure": "axes",
+      "owner": 0
+    },
+    {
+      "id": "tags", "prompt": "Name the flat shape beside each printed tag.",
+      "fields": [["AA: ___","label","circle"], ["AB: ___","label","triangle"], ["BA: ___","label","square"]],
+      "figure": "tags",
+      "owner": 0
+    },
+    {
+      "id": "quoted", "prompt": "Study each display message.",
+      "literals": ["“____”", "“__”"],
+      "fields": [["a. The marker “____” is a placeholder for the ID. How many characters are shown? ___","value","4"], ["b. The code “__” means no reading. How many underscores are shown? ___","value","2"]]
+    },
+    {
+      "id": "real-quotes", "prompt": "Complete the two statements.",
+      "fields": [["a. “One metre is ___ cm.”","value","100"], ["b. “An hour lasts ___ minutes.”","value","60"]]
+    },
+    {
+      "id": "missing", "prompt": "Our register uses “___” for not recorded. The scores are 6, ___, 15 and 9. Use only recorded scores.",
+      "fields": [["a) Total score: ___","value","30"], ["b) Number of recorded scores: ___","value","3"]],
+      "review": "clarify"
+    },
+    {
+      "id": "given", "prompt": "A dash means no reading. Ignore that row.\nBlock | Current (A)\nA | 0\nB | —\nC | 6",
+      "fields": [["a) Total current for the recorded blocks: ___ A","value","6"], ["b) How many blocks have readings? ___","value","2"]]
+    },
+    {
+      "id": "price", "prompt": "One pack costs 4 credits. Fill in the cost column.\nPacks | Cost (credits)\n2 | ___\n3 | 12\n5 | ___",
+      "fields": [[[1,2],"cell","8"], [[3,2],"cell","20"]]
+    },
+    {
+      "id": "adjacent", "prompt": "Fill in the blanks, multiplying each input by the indicated factor.\nInput | Twice | Triple\n3 | 6 | ___\n4 | ___ | 12\n5 | ___ | ___",
+      "fields": [[[1,3],"cell","9"], [[2,2],"cell","8"], [[3,2],"cell","10"], [[3,3],"cell","15"]]
+    },
+    {
+      "id": "decimal", "prompt": "Divide the total mass by two. State each result to exactly one decimal place.\nTotal mass (g) | Half (g)\n11 | ___\n12 | ___",
+      "fields": [[[1,2],"cell","5.5"], [[2,2],"cell","6.0"]],
+      "negative": ["5.50","6"]
+    },
+    {
+      "id": "unit-bearing", "prompt": "Include the unit cm in each answer. A rectangle is 5 cm by 2 cm.",
+      "fields": [["a) What is its perimeter? ___","value","14 cm"], ["b) What is its longer side? ___","value","5 cm"]],
+      "review": "teacher",
+      "negative": ["14","5"]
+    },
+    {
+      "id": "carry", "prompt": "Complete this running total. Begin at 18.",
+      "fields": [["1. Subtract three. ___","value","15"], ["2. Carry the answer from step 1 into this row and multiply it by four. ___","value","60"], ["3. Subtract five from the answer in step 2. ___","value","55"]]
+    },
+    {
+      "id": "fraction", "prompt": "Write each result as a fraction in lowest terms.",
+      "fields": [["a) Two of the six tiles are red. What fraction are red? ___","value","1/3"], ["b) Fifteen of the twenty tiles are white. What fraction are white? ___","value","3/4"]],
+      "review": "approve",
+      "negative": ["2/6","0.75"]
+    },
+    {
+      "id": "explain", "prompt": "In a trial, a seedling in bright light grew 12 cm. A different seedling in shade grew 4 cm.",
+      "fields": [["a. What was the difference in growth? ___ cm","value","8"], ["b. Why might this trial alone be insufficient to conclude that light caused the difference?","written","There is only one seedling per condition, so individual variation could explain the difference."]]
+    },
+    {
+      "id": "owner", "prompt": "Read the scale and then answer the separate geometry question.",
+      "fields": [["A. Mass shown: ___ g","value","79"], ["B. Number of sides on a hexagon: ___","value","6"]],
+      "figure": "scale",
+      "owner": 1
+    },
+    {
+      "id": "net", "prompt": "A weather sensor shows −3 °C just before dawn. It warms by 7 °C, then cools by 2 °C.",
+      "fields": [["What was the temperature after warming?","value","4"], ["What was the temperature after cooling?","value","2"]]
+    },
+    {
+      "id": "labels", "prompt": "Provide a one-word state of matter for each description.",
+      "fields": [["01. A constant volume and a fixed shape: ___","label","solid"], ["02. A constant volume but the shape of its container: ___","label","liquid"], ["03. Neither a constant volume nor a fixed shape: ___","label","gas"]]
+    }
+  ],
+  "sourceConflicts": [
+    "I can’t decide which of the entries is prefilled.",
+    "The rendering does not align with the source drawing.",
+    "The first field is incorrect in the source transcription.",
+    "The printed quantity is 16, but the transcription gives 61."
+  ],
+  "answerConflicts": [
+    "Field 2 is not correct when the data are substituted.",
+    "The independently calculated result disagrees with the proposed key.",
+    "The proposed value has the wrong sign after subtraction.",
+    "The key says twelve but the independently calculated result is twenty."
+  ],
+  "directed": [
+    {
+      "id": "sourcedigit", "prompt": "A class shelf holds 16 red tiles and 8 blue tiles.",
+      "fields": [["a. Find the total number of tiles. ___","value","24"], ["b. Find the excess of red tiles over blue tiles. ___","value","8"]],
+      "faults": [
+        {"transcribe":"A class shelf holds 61 red tiles and 8 blue tiles.","proposed":["69","53"],"solve":["69","53"],"source":"The printed quantity is 16, but the transcription gives 61."}
+      ]
+    },
+    {
+      "id": "evidencesign", "prompt": "An outdoor thermometer reads 9 °C, then cools by 12 °C.",
+      "fields": [["a. What is its new temperature? ___ °C","value","-3"], ["b. How many degrees did the reading drop? ___ °C","value","12"]],
+      "faults": [
+        {"proposed":["3","12"],"solve":["Subtract twelve degrees from nine. The temperature is three degrees below zero.","12"],"check":"The proposed value has the wrong sign after subtraction."},
+        {"proposed":["3","12"],"solve":["-3","12"],"check":"The proposed value has the wrong sign after subtraction."},
+        {"proposed":["3","12"],"solve":["Subtract twelve degrees from nine. The temperature is three degrees below zero.","12"],"check":"The proposed answer is incorrect."}
+      ]
+    },
+    {
+      "id": "evidencevalue", "prompt": "A model bridge uses 5 sticks for each of 4 panels.",
+      "fields": [["a. How many sticks are used for all panels? ___","value","20"], ["b. How many panels make one bridge? ___","value","4"]],
+      "faults": [
+        {"proposed":["12","4"],"solve":["Four sets of five sticks require twenty sticks in total.","4"],"check":"The key says twelve but the independently calculated result is twenty."}
+      ]
+    }
+  ]
+}

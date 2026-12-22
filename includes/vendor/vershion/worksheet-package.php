@@ -57,7 +57,9 @@ function vershionWorksheet(array $package): array {
                     }
                 }
             }
-            $questions[$bankId][$id] = $question;
+            // V2 uses explicit math nodes. Ordinary text (including dollar
+            // amounts) must survive import literally, even in a mixed bank.
+            $questions[$bankId][$id] = [$question, !$titleInHeading];
         }
     }
     $exam = $exams[0] ?? null;
@@ -88,9 +90,9 @@ function vershionWorksheet(array $package): array {
     $name = stemStudioText($exam['name'] ?? $name, 254);
     $sheet = ['title' => $name === '' ? _('Imported worksheet') : $name,
         'directions' => stemStudioText($exam['directions'] ?? '', 5000), 'questions' => []];
-    foreach ($ordered as [$question, $position]) {
+    foreach ($ordered as [[$question, $legacyMath], $position]) {
         $partPoints = [];
-        $render = vershionWorksheetQuestion($question, $figures, $sheet['figures'], $partPoints);
+        $render = vershionWorksheetQuestion($question, $figures, $sheet['figures'], $partPoints, $legacyMath);
         $sheet['questions'][] = [
             'id' => bin2hex(random_bytes(8)),
             'title' => stemStudioText($question['title'] ?? _('Imported question'), 254),
@@ -102,31 +104,46 @@ function vershionWorksheet(array $package): array {
     return stemStudioValidateWorksheet($sheet);
 }
 
-function vershionWorksheetQuestion(array $question, array $media, ?array &$figures, array &$partPoints): array {
+function vershionWorksheetQuestion(array $question, array $media, ?array &$figures, array &$partPoints, bool $legacyMath=true): array {
     $blanks = [];
-    $html = vershionWorksheetDocument($question['stem'] ?? null, $media, $figures, $blanks);
+    $html = vershionWorksheetDocument($question['stem'] ?? null, $media, $figures, $blanks, $legacyMath);
     $key = '';
     $type = $question['type'] ?? (isset($question['parts']) ? 'multipart' :
         (isset($question['choices']) ? 'multiple-choice' : 'short-answer'));
     switch ($type) {
         case 'multipart':
             $parts = $question['parts'] ?? [];
-            if (!is_array($parts) || !array_is_list($parts) || !$parts || count($parts) > 30) {
+            if (!is_array($parts) || !array_is_list($parts) || !$parts || count($parts) > STEM_STUDIO_TABLE_MAX_CELLS) {
                 throw new InvalidArgumentException(_('The verSHion question has an unsupported set of parts.'));
             }
             $showPoints = true;
             $unused = [];
+            $partText = '';
+            $numbered = substr_count($html, 'class="studio-paper-part"') === count($parts);
             foreach ($parts as $index => $part) {
                 if (!is_array($part) || isset($part['subparts']) || isset($part['parts']) || ($part['type'] ?? '') === 'multipart') {
                     throw new InvalidArgumentException(_('Open a verSHion worksheet with a single level of question parts.'));
                 }
-                $render = vershionWorksheetQuestion($part, $media, $figures, $unused);
+                $render = vershionWorksheetQuestion($part, $media, $figures, $unused, $legacyMath);
                 $label = sprintf(_('Part %d'), $index + 1);
-                $html .= '<p><strong>' . htmlspecialchars($label) . '</strong></p>' . $render['html'];
+                $partText .= '<p class="studio-paper-heading"><strong>' . htmlspecialchars($label) . '</strong></p>' . $render['html'];
+                // A standard short-answer part names the matching cell for
+                // verSHion. Avoid duplicating the whole grid as a second
+                // answer list on paper. Keep any edits made to those prompts.
+                $number = $index + 1;
+                $cellLabel = 'Cell ' . $number;
+                if (isset($part['points']) && is_numeric($part['points'])) {
+                    $value = (float)$part['points'];
+                    $cellLabel .= ' (' . $value . ($value == 1 ? ' point)' : ' points)');
+                }
+                $numbered = $numbered && ($part['id'] ?? '') === ($question['id'] ?? '') . '-cell-' . $number &&
+                    $render['html'] === '<p>' . $cellLabel . '</p>' &&
+                    str_contains($html, '<small class="studio-paper-part">' . $number . '. </small>');
                 $key .= ($key === '' ? '' : "\n") . $label . '. ' . $render['key'];
                 $showPoints = $showPoints && isset($part['points']);
                 $partPoints[] = $part['points'] ?? 1;
             }
+            if (!$numbered) $html .= $partText;
             if (!$showPoints) {
                 $partPoints = [];
             }
@@ -140,30 +157,30 @@ function vershionWorksheetQuestion(array $question, array $media, ?array &$figur
             $options = [];
             $answers = [];
             foreach ($choices as $index => $choice) {
-                $option = vershionWorksheetDocument($choice['content'] ?? null, $media, $figures, $unusedBlanks);
+                $option = vershionWorksheetDocument($choice['content'] ?? null, $media, $figures, $unusedBlanks, $legacyMath);
                 $options[] = '<li>' . $option . '</li>';
                 if (($choice['correct'] ?? false) === true) {
                     $answers[] = chr(65 + $index) . ': ' . vershionWorksheetPlain($option);
                 }
             }
-            $html .= '<ol type="A">' . implode('', $options) . '</ol>';
+            $html .= '<ol class="studio-paper-choices" type="A">' . implode('', $options) . '</ol>';
             $key = implode("\n", $answers);
             break;
         case 'fill-in-the-blank':
             $key = implode(' / ', $blanks);
             break;
         case 'short-answer':
-            $key = vershionWorksheetPlain(vershionWorksheetDocument($question['suggestedAnswer'] ?? null, $media, $figures, $unusedBlanks));
+            $key = vershionWorksheetPlain(vershionWorksheetDocument($question['suggestedAnswer'] ?? null, $media, $figures, $unusedBlanks, $legacyMath));
             break;
         case 'matching':
             $matches = [];
             $options = [];
             foreach ($question['wordBank'] ?? [] as $option) {
                 $id = stemStudioText($option['id'] ?? '', 254, true);
-                $options[$id] = vershionWorksheetDocument($option['content'] ?? null, $media, $figures, $unusedBlanks);
+                $options[$id] = vershionWorksheetDocument($option['content'] ?? null, $media, $figures, $unusedBlanks, $legacyMath);
             }
             foreach ($question['prompts'] ?? [] as $prompt) {
-                $left = vershionWorksheetDocument($prompt['content'] ?? null, $media, $figures, $unusedBlanks);
+                $left = vershionWorksheetDocument($prompt['content'] ?? null, $media, $figures, $unusedBlanks, $legacyMath);
                 $html .= '<div>' . $left . ' __________ </div>';
                 $answer = stemStudioText($prompt['answer'] ?? '', 254);
                 if (isset($options[$answer])) {
@@ -179,7 +196,7 @@ function vershionWorksheetQuestion(array $question, array $media, ?array &$figur
     return ['html' => $html === '' ? '<p>__________</p>' : $html, 'key' => $key === '' ? _('Teacher review') : $key];
 }
 
-function vershionWorksheetDocument($node, array $media, ?array &$figures, ?array &$blanks): string {
+function vershionWorksheetDocument($node, array $media, ?array &$figures, ?array &$blanks, bool $legacyMath=true): string {
     if ($node === null) {
         return '';
     }
@@ -189,8 +206,8 @@ function vershionWorksheetDocument($node, array $media, ?array &$figures, ?array
     $type = $node['type'] ?? '';
     if ($type === 'text') {
         $raw = $node['text'] ?? '';
-        $text = htmlspecialchars(vershionWorksheetLegacyMath(stemStudioText($raw, 60000)),
-            ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $value = stemStudioText($raw, 60000);
+        $text = htmlspecialchars($legacyMath ? vershionWorksheetLegacyMath($value) : $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         foreach ($node['marks'] ?? [] as $mark) {
             $tag = match (is_string($mark) ? $mark : ($mark['type'] ?? '')) {
                 'bold', 'strong' => 'strong', 'italic', 'em' => 'em', 'subscript' => 'sub', 'superscript' => 'sup', default => '',
@@ -213,26 +230,54 @@ function vershionWorksheetDocument($node, array $media, ?array &$figures, ?array
     }
     if ($type === 'block-image' || $type === 'inline-image') {
         $asset = $node['asset'] ?? '';
-        $alt = htmlspecialchars(stemStudioText($node['alt'] ?? $node['caption'] ?? '', 254), ENT_QUOTES);
+        // A plotting starter can describe both axes and up to 20 vertices.
+        $alt = htmlspecialchars(stemStudioText($node['alt'] ?? $node['caption'] ?? '', 3000), ENT_QUOTES);
         if (is_string($asset) && preg_match('/^sha256:([a-f0-9]{64})$/D', $asset, $match) && isset($media[$match[1]])) {
             $id = $match[1];
             $figures[$id] ??= stemStudioWorksheetFigure($id, $media[$id]);
-            return '<img src="#stem-worksheet-figure-' . $id . '" alt="' . $alt . '">';
+            $img = '<img src="#stem-worksheet-figure-' . $id . '" alt="' . $alt . '"';
+            $width = $node['widthPx'] ?? null;
+            if ($type === 'block-image' && is_int($width) && $width >= 96 && $width <= 960) {
+                return '<div class="studio-diagram">' . $img .
+                    ' style="width:' . $width . 'px;max-width:100%;height:auto"></div>';
+            }
+            return $img . '>';
         }
         throw new InvalidArgumentException(_('A figure is missing from the verSHion file. Export it with its images embedded.'));
     }
-    $html = '';
+    $html = $head = '';
     foreach ($node['content'] ?? [] as $child) {
-        $html .= vershionWorksheetDocument($child, $media, $figures, $blanks);
+        $block = vershionWorksheetDocument($child, $media, $figures, $blanks, $legacyMath);
+        if ($type === 'table' && $html === '' && ($child['header'] ?? false) === true) {
+            $head .= $block;
+        } else {
+            $html .= $block;
+        }
     }
     if ($type === 'blank') {
         $blanks[] = vershionWorksheetPlain($html);
         return ' __________ ';
     }
+    if ($type === 'table') {
+        return '<div class="studio-paper-grid" style="overflow-x:auto;max-width:100%"><table class="gridded studio-paper-table">' .
+            ($head === '' ? '' : '<thead>' . $head . '</thead>') . '<tbody>' . $html . '</tbody></table></div>';
+    }
+    if ($type === 'table-cell' || $type === 'table-header') {
+        $tag = $type === 'table-header' || ($node['header'] ?? false) === true ? 'th' : 'td';
+        // The first paragraph is the cell number. A second contains the
+        // response line or the printed choices. Restore the compact print CSS.
+        if (preg_match('~^<p>([1-9]\d?)\.</p><p>((?:(?!</?p>).)*)</p>$~sD', $html, $match)) {
+            $value = preg_replace('~^__________(?=\s|$)~u', '<span class="studio-paper-line">__________</span>', $match[2]);
+            $html = '<small class="studio-paper-part">' . $match[1] . '. </small>' . $value;
+        } elseif (preg_match('~^<p>((?:(?!</?p>).)*)</p>$~sD', $html, $match)) {
+            $html = $match[1];
+        }
+        return "<$tag>$html</$tag>";
+    }
     $tag = match ($type) {
         'paragraph', 'heading' => 'p', 'blockquote' => 'blockquote', 'code-block' => 'pre',
         'bullet-list', 'task-list' => 'ul', 'ordered-list' => 'ol', 'list-item', 'task-item' => 'li',
-        'table' => 'table', 'table-row' => 'tr', 'table-cell' => 'td', 'table-header' => 'th', default => '',
+        'table-row' => 'tr', default => '',
     };
     return $tag === '' ? $html : "<$tag>$html</$tag>";
 }

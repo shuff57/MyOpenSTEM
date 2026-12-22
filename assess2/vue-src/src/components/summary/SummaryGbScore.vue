@@ -37,8 +37,7 @@ export default {
       }
     },
     showGBScore () {
-      return (this.ainfo.hasOwnProperty('scored_attempt') &&
-        this.ainfo.scored_attempt.hasOwnProperty('score') &&
+      return (this.ainfo.scored_attempt?.score != null && this.ainfo.points_possible > 0 &&
         this.ainfo.showscores !== 'none'
       );
     },

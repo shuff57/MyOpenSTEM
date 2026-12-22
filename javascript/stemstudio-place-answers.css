@@ -1,0 +1,115 @@
+/* Keep the grading key beside the drawing on large screens. The student
+   surface uses the existing assessment layout, including its list option. */
+.stem-studio .studio-image-question { width: min(94vw, 32rem); }
+.studio-image-question h2 { margin-top: 0; font-size: 1.25rem; }
+.studio-image-question input { width: 100%; min-width: 0; box-sizing: border-box; }
+.studio-image-question p { line-height: 1.5; }
+.studio-image-question [role=status]:empty { display: none; }
+.studio-image-question .studio-actions { justify-content: end; }
+.stem-studio .studio-place {
+    width: min(96vw, 68rem);
+    max-height: 94dvh;
+    padding: clamp(.75rem, 1.5vw, 1.25rem);
+    scroll-padding-block: 1rem;
+}
+.stem-studio .studio-place[open] { display: flex; flex-direction: column; }
+.studio-place-content {
+    min-height: 0;
+    overflow: auto;
+    padding: .4rem;
+    margin-inline: -.4rem;
+    scroll-padding-block: .5rem;
+    overscroll-behavior: contain;
+}
+.studio-place-content > label:first-of-type { margin-top: .25rem; }
+.stem-studio .studio-place label:not(:where(.fl-plant *)) :is(input:not([type=checkbox]),select,textarea) {
+    border: 1px solid var(--stem-control-border, #8b877e);
+    border-radius: var(--stem-radius, 6px);
+    font: 400 1rem/1.35 var(--stem-ui-font, system-ui, sans-serif);
+    color: var(--stem-ink, #28251f);
+    background: var(--stem-paper, white);
+}
+.studio-place :is(input,textarea)::placeholder { color: var(--stem-muted, #5f5c55); opacity: 1; }
+.studio-place input[aria-invalid=true] { outline: 2px solid #9a3024; outline-offset: 1px; }
+.studio-place h2 { margin: 0; }
+.studio-place .studio-section-heading { align-items: center; }
+.studio-place :is(div, label) { min-width: 0; }
+.studio-place :is(input:not([type=checkbox]),select,textarea) {
+    min-height: 44px;
+    font-size: max(1rem, 16px);
+    max-width: 100%;
+}
+.studio-place button { white-space: normal; }
+.studio-place-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(18.5rem, 1fr);
+    align-items: start;
+    gap: 1.25rem;
+}
+.studio-place-grid .studio-actions {
+    justify-content: space-between;
+    gap: .5rem;
+    margin: .25rem 0 .65rem;
+}
+.stem-studio .studio-place .studio-actions :is(label,button) { margin: 0; }
+.studio-place-grid .studio-actions > :first-child:not(button) { flex: 1 1 8rem; }
+.studio-place-figure .studio-actions { font-weight: 600; }
+.studio-place-viewport {
+    box-sizing: border-box;
+    max-height: 48dvh;
+    padding: 1.5rem;
+    overflow: auto;
+    border: 1px solid var(--stem-border, #d6cbbb);
+    border-radius: var(--stem-radius, 6px);
+    background: white;
+    overscroll-behavior: contain;
+}
+.studio-place-viewport .studio-board {
+    width: min(100%, calc(var(--place-ratio, 1) * clamp(12rem, 33dvh, 30rem)));
+    max-width: none;
+    margin: 0 auto;
+}
+.studio-place-viewport .studio-board img { height: auto; max-height: none; max-width: none; }
+.studio-place-large .studio-board { width: max(200%, 54rem); }
+.studio-place-figure p, .studio-place-answers small {
+    display: block;
+    margin: .5rem 0;
+    font-size: .9rem;
+    line-height: 1.45;
+    color: var(--stem-muted, #514c43);
+}
+.studio-place-answers .studio-actions { align-items: end; }
+.studio-place-fields, .studio-place-coords {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: .75rem;
+}
+.studio-place-fields > label:last-child { grid-column: 1 / -1; }
+.stem-studio .studio-place-fields label,
+.stem-studio .studio-place-coords label { margin: 0; }
+.studio-place-position { margin-top: .85rem; }
+.studio-place-position .studio-actions { justify-content: flex-start; }
+.studio-place-coords { grid-template-columns: repeat(3, minmax(0,1fr)); gap: .5rem; }
+.studio-place .studio-error { margin: .6rem 0 0; max-height: 15dvh; overflow: auto; }
+.studio-place :is(.studio-error, small, .studio-actions):empty { display: none; }
+.studio-place > .studio-actions {
+    border-top: 1px solid var(--stem-border, #d6cbbb);
+    padding-top: .7rem;
+    margin: .4rem 0 0;
+}
+.studio-place > .studio-actions strong { flex: 1 1 11rem; }
+@media (max-width: 780px) {
+    .studio-place-grid { grid-template-columns: minmax(0, 1fr); gap: .35rem; }
+    .studio-place-viewport { max-height: 44dvh; }
+}
+@media (max-width: 460px) {
+    .studio-place h2 { flex: 1 1 7rem; font-size: 1.15rem; line-height: 1.25; }
+    .studio-place-fields { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+    .studio-place-coords { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr)); }
+    .studio-place > .studio-actions { gap: .4rem; }
+    .studio-place > .studio-actions > button { flex: 1 1 7rem; padding: .4rem; }
+}
+@media (max-height: 500px) {
+    .stem-studio .studio-place[open] { display: block; }
+    .studio-place-content { overflow: visible; }
+}

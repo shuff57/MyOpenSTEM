@@ -58,3 +58,128 @@ $science+=checkFigureEdits('pathway-process',['entities'=>"A\nB"],['entities'=>"
 $science+=checkFigureEdits('feynman-diagram',['labels'=>true],['labels'=>false]);
 $science+=checkFigureEdits('molecular-structure',['source'=>'CC(C)O','theme'=>'Light'],['theme'=>'Dark']);
 echo "$science science figure changes and reloads passed\n";
+
+// A preview should render the same pixels as Apply without writing an image.
+$trial = ['id'=>'cell-diagram','params'=>['cell'=>'Plant cell','show_answers'=>false]];
+$before = glob(__DIR__.'/../assessment/qimages/studio-*.png');
+$preview = stemStudioRenderPng($trial);
+if ($before !== glob(__DIR__.'/../assessment/qimages/studio-*.png')) {
+    throw new RuntimeException('A preview unexpectedly saved a question image');
+}
+$saved = stemStudioRenderFigure($trial);
+$path = __DIR__.'/../assessment/qimages/'.$saved.'.png';
+if (imagecomparepixels($preview, file_get_contents($path)) === false) {
+    throw new RuntimeException('Student copy differs from the image the teacher previewed');
+}
+function imagecomparepixels($left, $right) {
+    $a = imagecreatefromstring($left);
+    $b = imagecreatefromstring($right);
+    if (imagesx($a)!==imagesx($b) || imagesy($a)!==imagesy($b)) return false;
+    for ($y=0; $y<imagesy($a); $y++) {
+        for ($x=0; $x<imagesx($a); $x++) {
+            if (imagecolorat($a,$x,$y)!==imagecolorat($b,$x,$y)) return false;
+        }
+    }
+    return true;
+}
+echo "Transient preview and applied student image match\n";
+
+// A graded reference uses actual saved pixels. Claiming hidden answers
+// cannot turn the named master or a re-upload of it into a student copy.
+require_once __DIR__.'/../includes/sanitize.php';
+require_once __DIR__.'/../includes/stemstudioauthor.php';
+$imasroot='';
+function checkHiddenDrawing(array $drawing, bool $allow): void {
+    $target=['type'=>'figuretarget','points'=>1,'title'=>'Locate the tissue','prompt'=>'Choose a tissue.',
+        'targetImage'=>$drawing,'zones'=>[['x'=>30,'y'=>50,'rx'=>6,'ry'=>7,'credit'=>100]]];
+    $question=['type'=>'string','points'=>1,'title'=>'Read the figure','prompt'=>'Name a tissue. ___',
+        'blankanswer'=>'Epidermis','diagram'=>$drawing];
+    foreach ([$target,$question] as $item) {
+        try {
+            $result=stemStudioCompileQuestion(json_decode(json_encode($item),true),true);
+            if (!$allow) throw new RuntimeException('Accepted a conflicting image for '.$item['type']);
+            $path=stemStudioFigurePath($drawing['id']);
+            if ($item['type']==='figuretarget') {
+                if (!str_contains($result['control'],strtr(base64_encode($path),'+/','-_')))
+                    throw new RuntimeException('The target image changed');
+            } elseif (!str_contains($result['text'],$path)) throw new RuntimeException('The diagram changed');
+        } catch (InvalidArgumentException $error) {
+            if ($allow || !str_contains($error->getMessage(),'student copy')) throw $error;
+        }
+    }
+}
+$leaf='leaf-cross-section';
+$base=['alt'=>'Leaf section','source'=>$leaf,'params'=>['show_answers'=>false]];
+$hidden=stemStudioRenderFigure(['id'=>$leaf,'params'=>$base['params']]);
+$key=stemStudioRenderFigure(['id'=>$leaf,'params'=>['show_answers'=>true]]);
+$raw=file_get_contents(__DIR__.'/../img/studio/'.$leaf.'.png');
+$copy=stemStudioSaveImage($raw);
+// The catalog and the current runtime may have different fonts. Both
+// labelled copies must be rejected, even when their pixels differ.
+if ($key===$hidden || $copy===$hidden) throw new RuntimeException('Check the labelled reference fixture');
+checkHiddenDrawing(['id'=>$leaf]+$base,false);
+checkHiddenDrawing(['id'=>$copy]+$base,false);
+checkHiddenDrawing(['id'=>$key]+$base,false);
+checkHiddenDrawing(['id'=>$key,'alt'=>'Labelled leaf for a different task'],true);
+checkHiddenDrawing(['id'=>'cell-diagram']+$base,false);
+checkHiddenDrawing(['id'=>$hidden,'params'=>['show_answers'=>'false']]+$base,false);
+checkHiddenDrawing(['id'=>$hidden,'source'=>'missing-figure']+$base,false);
+checkHiddenDrawing(['id'=>$hidden]+$base,true);
+checkHiddenDrawing(['id'=>$saved,'source'=>'cell-diagram','alt'=>'Cell section','params'=>$trial['params']],true);
+checkHiddenDrawing(['id'=>$saved]+$base,false);
+checkHiddenDrawing(['id'=>$hidden,'params'=>['show_answers'=>false,'stomata'=>'Closed']]+$base,false);
+unset($_SESSION['stem_student_renders']);
+$before=glob(__DIR__.'/../assessment/qimages/studio-*.png');
+checkHiddenDrawing(['id'=>$hidden]+$base,true);
+checkHiddenDrawing(['id'=>$saved,'source'=>'cell-diagram','alt'=>'Cell section','params'=>array_reverse($trial['params'],true)],true);
+if (count($_SESSION['stem_student_renders']??[])!==2 || $before!==glob(__DIR__.'/../assessment/qimages/studio-*.png')) {
+    throw new RuntimeException('Reopening must validate two student copies without publishing another image.');
+}
+checkHiddenDrawing(['id'=>$key]+$base,false);
+checkHiddenDrawing(['id'=>stemStudioSaveImage(file_get_contents(__DIR__.'/../img/studio/rectangle.png'))]+$base,false);
+checkHiddenDrawing(['id'=>$leaf,'params'=>['show_answers'=>true]]+$base,true);
+checkHiddenDrawing(['id'=>$leaf,'alt'=>'Reviewed leaf reference'],true);
+checkHiddenDrawing(['id'=>'lab-apparatus','source'=>'lab-apparatus','alt'=>'Apparatus','params'=>['show_answers'=>false]],true);
+checkHiddenDrawing(['id'=>'lab-apparatus','source'=>'lab-apparatus','alt'=>'Apparatus','params'=>['show_answers'=>false,'volume'=>7]],false);
+checkHiddenDrawing(['id'=>$copy,'alt'=>'Reviewed reference'],true);
+// The pre-rendered starter has its own verified student pixels. An arbitrary
+// drawing with a starter prefix, stale parameters or a different source does not.
+$starters=json_decode(file_get_contents(__DIR__.'/../img/studio/hidden-starters.json'),true,16,JSON_THROW_ON_ERROR);
+if (count($starters)<3) throw new RuntimeException('Missing hidden classroom images');
+foreach ($starters as $name=>$proof) {
+    $starter=['id'=>$name,'source'=>substr($name,8),'alt'=>'Student picture',
+        'params'=>array_reverse($proof['params'],true)];
+    checkHiddenDrawing($starter,true);
+    checkHiddenDrawing(['source'=>'leaf-cross-section']+$starter,false);
+    checkHiddenDrawing(['params'=>['show_answers'=>false,'extra'=>true]]+$starter,false);
+    checkHiddenDrawing(['id'=>$starter['source']]+$starter,false);
+}
+checkHiddenDrawing(['id'=>'starter-map-scale','source'=>'map-scale','params'=>['show_answers'=>false],
+    'alt'=>'Worked example'],false);
+foreach ([hash('sha256',$raw),bin2hex(random_bytes(32))] as $digest) {
+    $id='studio-'.$digest;
+    $path=__DIR__.'/../assessment/qimages/'.$id.'.png';
+    $handle=fopen($path,'xb');
+    if (!$handle) throw new RuntimeException('Use a clean disposable image directory');
+    try {
+        fwrite($handle,$raw);
+        fclose($handle);
+        checkHiddenDrawing(['id'=>$id]+$base,false);
+    } finally { unlink($path); }
+}
+echo "Hidden drawing settings, native render identities and deliberate references passed\n";
+
+
+// A renderer diagnostic is an editor message, never a student-facing image.
+foreach ([
+    ['id'=>'molecular-structure','params'=>['source'=>'N','drawing'=>'']],
+    ['id'=>'geometry-diagram','params'=>['diagram'=>'{bad json']],
+] as $bad) {
+    try {
+        stemStudioRenderFigure($bad);
+    } catch (RuntimeException | InvalidArgumentException $error) {
+        continue;
+    }
+    throw new RuntimeException('Invalid drawing accepted for '.$bad['id']);
+}
+echo "Invalid molecules and geometry rejected before saving\n";

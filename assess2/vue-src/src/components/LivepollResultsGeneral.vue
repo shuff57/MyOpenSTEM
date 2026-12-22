@@ -7,9 +7,7 @@
     <div
       v-for = "(ans,i) in sortedKeys"
       :key = "ans"
-      :class = "[showans ? (results.scoredata[ans] > 0 ? (
-          results.scoredata[ans] < .99 ? 'LPshowpartial' : 'LPshowcorrect'
-        ) : 'LPshowwrong') : '']"
+      :class = "answerClass(ans)"
     >
       <canvas
         class="drawcanvas"
@@ -32,9 +30,7 @@
       <tr
         v-for = "(ans,i) in sortedKeys"
         :key = "ans"
-        :class = "[showans ? (results.scoredata[ans] > 0 ? (
-            results.scoredata[ans] < .99 ? 'LPshowpartial' : 'LPshowcorrect'
-          ) : 'LPshowwrong') : '']"
+        :class = "answerClass(ans)"
       >
         <td v-if="results.qtype === 'draw'">
           <canvas
@@ -72,6 +68,13 @@ export default {
     }
   },
   methods: {
+    answerClass (answer) {
+      if (!this.showans) return '';
+      const score = this.results.scoredata[answer];
+      if (!(score > 0)) return 'LPshowwrong';
+      return score < (this.results.exact_completion === true ? 1 : 0.99)
+        ? 'LPshowpartial' : 'LPshowcorrect';
+    },
     onUpdate () {
       if (this.results.qtype === 'draw') {
         for (let i = 0; i < this.sortedKeys.length; i++) {

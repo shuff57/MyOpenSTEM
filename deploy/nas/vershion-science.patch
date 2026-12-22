@@ -1944,3 +1944,32 @@ index 00000000..3825dd7d
 +        print(prepare(sys.stdin.read(65537)))
 +    except Exception as exc:
 +        sys.exit(str(exc))
+diff --git a/src/main.rs b/src/main.rs
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -88,7 +88,16 @@
+         if id == "coordinate-grid" && figures::math::validate_grid_shapes(&p).is_err() {
+             std::process::exit(2);
+         }
+-        let png = figures::to_png(&(def.render)(&p), 1.5).expect("render");
++        // Diagnostic SVGs are for the interactive editor only. They must
++        // never be saved as the illustration on a student's worksheet.
++        if id == "geometry-diagram" && figures::geometry_diagram::validate(&p).is_err() {
++            std::process::exit(2);
++        }
++        let svg = (def.render)(&p);
++        if figures::science::validate_output(&id, &p, &svg).is_err() {
++            std::process::exit(2);
++        }
++        let png = figures::to_png(&svg, 1.5).expect("render");
+         std::fs::write(vershion::env_var("VERSHION_OUT").expect("VERSHION_OUT"), png).expect("write");
+         return Ok(());
+     }
+diff --git a/src/figures/chemistry/periodic.rs b/src/figures/chemistry/periodic.rs
+--- a/src/figures/chemistry/periodic.rs
++++ b/src/figures/chemistry/periodic.rs
+@@ -485,3 +485,3 @@
+     let Some(z) = st.highlight else {
+-        return vec![("Highlighted element: none - type a symbol or an atomic number in the Highlight box.".into(), "panel")];
++        return vec![("Read groups across the top and periods down the left side of the table.".into(), "panel")];
+     };

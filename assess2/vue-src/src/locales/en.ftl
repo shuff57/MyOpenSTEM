@@ -322,6 +322,7 @@ claim-offline-body = Your connection to the server has been interrupted. The que
 error-error = Error
 error-invalid_password = The password you entered was invalid
 error-invalid_aid = Invalid assessment ID
+error-invalid_record = This assessment record is incomplete or unavailable. Please contact your instructor or site administrator before trying again.
 error-no_access = You must be a student, teacher, or tutor to access this assessment
 error-teacher_only = You must be a teacher to access this feature
 error-missing_param = Missing required parameter on API call
@@ -370,6 +371,7 @@ scoreresult-scorepts =
         [one] {$pts} of {$poss} pt
         *[other] {$pts} of {$poss} pts
     }
+scoreresult-figure_fraction = Partial credit ({ $percent }% correct). Points are rounded.
 scoreresult-scorelast = Score on last try:
 scoreresult-score_so_far = Score so far:
 scoreresult-submitted = Question submitted.
@@ -621,6 +623,11 @@ gradebook-full_manual_parts = Full credit all manually-graded parts
 gradebook-full_credit = Full credit
 gradebook-add_feedback = Add feedback
 gradebook-feedback = Feedback
+gradebook-try_copy = Try a copy
+gradebook-copy_title = Drawing copy · {$label}
+gradebook-copy_note = Experiment here without changing the submitted drawing or grade. Closing discards your edits.
+gradebook-copy_reset = Restore submitted drawing
+gradebook-copy_error = This drawing could not be copied. The submitted work is unchanged.
 gradebook-feedback_for = Feedback for {$name}
 gradebook-general_feedback = General feedback
 gradebook-use_in_msg = Use in Message
@@ -634,6 +641,7 @@ gradebook-seed = Seed
 gradebook-msg_owner = Message owner to report problems
 gradebook-had_help = Had help available
 gradebook-save = Save Changes
+gradebook-save_return = Save and return
 gradebook-savenext = Save and Next Student
 gradebook-return = Return to Gradebook
 gradebook-gb_score = Score in Gradebook

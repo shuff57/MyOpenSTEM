@@ -1225,7 +1225,8 @@ body:has(#app.assess-player) {
   #app.assess-player .assess-header-actions {
     justify-content: flex-start;
   }
-  #app.assess-player .assess-header-actions button {
+  #app.assess-player .assess-header-actions > button,
+  #app.assess-player .assess-header-actions > .assess-save {
     flex: 1 1 auto;
   }
   #app.assess-player .assess-header-tools {

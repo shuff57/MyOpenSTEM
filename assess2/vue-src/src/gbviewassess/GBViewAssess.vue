@@ -67,6 +67,7 @@
           {{ $t('gradebook-gb_score') }}:
           <span v-if="aData.hasOwnProperty('scoreoverride') && canEdit">
             <input id="assessoverride" size=4
+              :aria-label="$t('gradebook-override')"
               :value = "aData.scoreoverride"
               @input = "setScoreOverride"
               @keyup.enter="submitForm"
@@ -414,6 +415,9 @@
                     {{ qdata[curQver[qn]].gbscore }}/{{ qdata[curQver[qn]].points_possible }}
                   </strong>
                 </span>
+                <span v-if="roundedFigurePercent(qdata[curQver[qn]]) && qdata[curQver[qn]].gbscore !== 'N/A'">
+                  {{ $t('scoreresult-figure_fraction', { percent: roundedFigurePercent(qdata[curQver[qn]]) }) }}
+                </span>
                 <span v-if="qdata[curQver[qn]].useda11yalt"> ({{ $t('gradebook-a11yalt') }})</span>
               </div>
               <div
@@ -516,7 +520,7 @@
             class = "primary"
             @click = "submitChanges(true)"
           >
-            {{ $t('gradebook-save') }}
+            {{ $t(hasExit ? 'gradebook-save_return' : 'gradebook-save') }}
           </button>
           <button
             v-if = "canEdit && aData.nextstu"
@@ -615,6 +619,7 @@
 
 <script>
 import { store, actions } from './gbstore';
+import { roundedFigurePercent } from '@/scoreStatus';
 import GbQuestion from '@/gbviewassess/GbQuestion.vue';
 import GbShowwork from '@/gbviewassess/GbShowwork.vue';
 import GbAssessSelect from '@/gbviewassess/GbAssessSelect.vue';
@@ -807,16 +812,21 @@ export default {
       const out = {};
       for (let i = 0; i < this.curQuestions.length; i++) {
         const qdata = this.curQuestions[i][this.curQver[i]];
+        const exact = qdata.exact_completion === true;
+        const raw = Math.abs(qdata.rawscore);
+        // Display points can round up to 100% even with a missing criterion.
+        const full = exact ? raw >= 1 && Number(qdata.score) >= Number(qdata.points_possible)
+          : qdata.score > qdata.points_possible - 0.002;
         let showit = true;
-        if (this.hide100 && qdata.score > qdata.points_possible - 0.002) {
+        if (this.hide100 && full) {
           showit = false;
-        } else if (this.hidePerfect && Math.abs(qdata.rawscore) > 0.998) {
+        } else if (this.hidePerfect && (exact ? raw >= 1 : raw > 0.998)) {
           showit = false;
         } else if (this.hideUnanswered && qdata.parts.reduce((a, c) => Math.max(a, c.try), 0) === 0) {
           showit = false;
-        } else if (this.hideZero && Math.abs(qdata.rawscore) < 0.002) {
+        } else if (this.hideZero && (exact ? raw === 0 : raw < 0.002)) {
           showit = false;
-        } else if (this.hideNonzero && Math.abs(qdata.rawscore) > 0.002 && Math.abs(qdata.rawscore) < 0.998) {
+        } else if (this.hideNonzero && (exact ? raw > 0 && raw < 1 : raw > 0.002 && raw < 0.998)) {
           showit = false;
         } else if (this.hideFeedback && qdata.feedback !== null && qdata.feedback !== '') {
           showit = false;
@@ -923,6 +933,7 @@ export default {
     }
   },
   methods: {
+    roundedFigurePercent,
     changeAssessVersion (val) {
       if (val === store.curAver) {
         return; // not a change - abort
@@ -992,7 +1003,7 @@ export default {
         }
         this.showOverride = false;
       }
-      var doexit = (exit === true);
+      var doexit = (exit === true && Boolean(this.hasExit));
       var donextstu = (nextstu === true);
       actions.saveChanges(doexit, donextstu, this.releaseOnSave);
     },

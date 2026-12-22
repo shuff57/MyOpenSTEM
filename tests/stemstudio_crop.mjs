@@ -11,6 +11,11 @@ assert.ok(validCrop([1192,1792,8,8],canvas));
 const plain={prompt:'test',figure:'wave',pin:{x:5}};
 applyCrop(plain,'id','label',2);
 assert.deepEqual(plain,{prompt:'test',diagram:{id:'id',alt:'label'}});
+for (const before of [{diagram:{id:'book-chem-11-molecular-prefixes'}},{diagram:{bookReview:true}},
+    {diagram:{bookRecipe:{slug:'molecular-prefixes'}}},{removedBookFigure:true}]) {
+    applyCrop(before,'crop','Replacement drawing',2);
+    assert.deepEqual(before,{diagram:{id:'crop',alt:'Replacement drawing',bookReview:true}});
+}
 
 // Exercise the dialog handlers with deterministic image decode and upload responses.
 const tick=()=>new Promise(resolve=>setImmediate(resolve));

@@ -1,5 +1,7 @@
 <?php
+require_once __DIR__.'/stemstudioworksheetmodels.php';
 require_once __DIR__.'/worksheettable.php';
+require_once __DIR__.'/worksheetpagefigures.php';
 // Convert rectangular transcriptions to editable geometry. Only the source
 // audit may replace a crop, even if the transcription is well formed.
 function stemStudioTableDrawing(string $prompt,?array &$matrix=null): ?array {
@@ -12,7 +14,7 @@ function stemStudioTableDrawing(string $prompt,?array &$matrix=null): ?array {
         }
         if (!array_filter($cells,fn($cell)=>!preg_match('/^:?-{3,}:?$/D',$cell))) continue;
         if (!$rows) $cells[0]=preg_replace('/^Columns:\s*/i','',$cells[0]??'');
-        if (count($cells)<2 || count($cells)>8 || ($rows && count($cells)!==count($rows[0]))) return null;
+        if (count($cells)<2 || count($cells)>STEM_STUDIO_TABLE_MAX_COLUMNS || ($rows && count($cells)!==count($rows[0]))) return null;
         $rows[]=$cells;
     }
     if ((count($rows)<3 && !stemStudioBlankResponseRow($rows)) || count($rows)>24) return null;
@@ -28,7 +30,7 @@ function stemStudioTableDrawing(string $prompt,?array &$matrix=null): ?array {
         $rows[$i][$j]=$s;
         $widths[$j]=max($widths[$j],min(22,mb_strlen($s)));
     }
-    $width=count($rows)>14?1520:1160;
+    $width=count($rows)>14 || count($widths)>8?1520:1160;
     $xs=[20];
     $total=0;
     foreach ($widths as $n) {
@@ -109,10 +111,21 @@ TASK,[],'hint',$schema,['type'=>'image','source'=>['type'=>'base64','media_type'
     return is_array($rows) && count($rows)===1 && ($rows[0]['index']??null)===0 ? stemStudioSchematic($rows[0]) : null;
 }
 
+// A bare redraw of the response grid is temporary. Do not save a second
+// image for it. The table compiler replaces it with native cells and must
+// keep rejecting any added metadata.
+function stemStudioTemporaryResponseGrid(array $q): bool {
+    require_once __DIR__.'/worksheettableblocks.php';
+    $table=stemStudioSourceResponseTable($q['prompt']);
+    return $table && stemStudioRedundantTableGrid($q,$table['directions']);
+}
+
 // Keep the already audited crop unless the rendered replacement independently
 // passes the same page, landmark, distinction and scale checks as a redraw.
 function stemStudioUpgradeCrops(array &$questions,array $pieces,string $png): void {
+    if (StemStudioWorksheetModels::$importBudget?->stopped) return;
     $candidates=$group=$tables=$expected=[];
+    $figures=new StemStudioPageFigures();
     $remaining=4;
     foreach ($pieces as $i=>$crop) {
         $q=$questions[$i];
@@ -121,11 +134,18 @@ function stemStudioUpgradeCrops(array &$questions,array $pieces,string $png): vo
             $spec=stemStudioTableDrawing($q['prompt'],$matrix);
             if (!$spec && $remaining>0 && stemStudioSchematicPrompt($q['prompt'])) {
                 $remaining--;
-                $spec=stemStudioReadSchematic($crop);
+                $spec=$figures->schematic($crop);
             }
             if (!$spec) continue;
-            $q['diagram']=['id'=>stemStudioRenderFigure($spec),'source'=>$spec['id'],
-                'params'=>$spec['params'],'alt'=>$q['diagram']['alt']];
+            $original=$q['diagram']??[];
+            $q['diagram']=$figures->diagram($spec,$crop,$original['alt']??'');
+            // Retain the audited region without any extra markup, nested
+            // drawings or keys. Never save the full input page here.
+            if (!isset($original['source']) && is_string($original['id']??null) &&
+                preg_match('/^studio-[0-9a-f]{64}$/D',$original['id']) && $original['id']!==$q['diagram']['id'] &&
+                ($matrix===null || !empty($q['parts']) || !stemStudioTemporaryResponseGrid($q))) {
+                $q['diagram']['originalCrop']=['id'=>$original['id'],'alt'=>$original['alt']??''];
+            }
             if ($matrix!==null) {
                 $tables[$i]=$q;
                 $expected[$i]=$matrix;
@@ -134,14 +154,14 @@ function stemStudioUpgradeCrops(array &$questions,array $pieces,string $png): vo
             $candidates[$i]=$q;
             $group[]=['index'=>$i,'prompt'=>$q['prompt'],'label'=>$q['title'],'hasFigure'=>true];
         } catch (RuntimeException | InvalidArgumentException | JsonException $e) {
-            if ($e instanceof StemStudioModelRetry && $e->throttled) break;
+            if (StemStudioWorksheetModels::stopOnThrottle($e)) return;
         }
     }
     foreach (array_chunk($tables,4,true) as $batch) {
         try {
             foreach (stemStudioTableAudit($batch,$pieces,$expected) as $i) $questions[$i]=$batch[$i];
         } catch (RuntimeException | InvalidArgumentException | JsonException $e) {
-            if ($e instanceof StemStudioModelRetry && $e->throttled) break;
+            if (StemStudioWorksheetModels::stopOnThrottle($e)) return;
         }
     }
     // Use the independent draft reader for pixel comparisons. Specialist
@@ -165,7 +185,7 @@ function stemStudioUpgradeCrops(array &$questions,array $pieces,string $png): vo
                 $questions[$i]=$item;
             }
         } catch (RuntimeException | InvalidArgumentException | JsonException $e) {
-            if ($e instanceof StemStudioModelRetry && $e->throttled) break;
+            if (StemStudioWorksheetModels::stopOnThrottle($e)) return;
         }
     }
 }
@@ -177,7 +197,7 @@ function stemStudioMatrix(array $rows): ?array {
     if (!array_is_list($rows) || count($rows)<2 || count($rows)>24) return null;
     $width=null;
     foreach ($rows as &$row) {
-        if (!is_array($row) || !array_is_list($row) || count($row)<2 || count($row)>8) return null;
+        if (!is_array($row) || !array_is_list($row) || count($row)<2 || count($row)>STEM_STUDIO_TABLE_MAX_COLUMNS) return null;
         $width??=count($row);
         if (count($row)!==$width) return null;
         foreach ($row as &$cell) {
@@ -221,7 +241,7 @@ TASK,['indices'=>array_keys($candidates)]+($fullPage?['exercise'=>array_values($
 // The full-document converter can transcribe a table without returning a
 // crop. Compare the reconstructed table to the original page, before keys.
 function stemStudioRecoverTables(array &$draft,array $scans): void {
-    if (!StemStudioWorksheetModels::terraPrimary()) return;
+    if (StemStudioWorksheetModels::$importBudget?->stopped || !StemStudioWorksheetModels::terraPrimary()) return;
     $remaining=4;
     foreach ($draft['questions'] as $i=>$q) {
         $png=$scans[$q['sourcePage']??0]??null;
@@ -244,7 +264,7 @@ function stemStudioRecoverTables(array &$draft,array $scans): void {
             unset($q['sourceCheck']);
             $draft['questions'][$i]=$q;
         } catch (RuntimeException | InvalidArgumentException | JsonException $e) {
-            if ($e instanceof StemStudioModelRetry && $e->throttled) break;
+            if (StemStudioWorksheetModels::stopOnThrottle($e)) return;
         }
     }
 }
@@ -257,7 +277,7 @@ function stemStudioSchematicPrompt(string $prompt): bool {
 // still need the same independent page comparison. Only consider images
 // created by this import and never change an existing editable specification.
 function stemStudioUpgradeDocumentCrops(array &$draft,array $scans,callable $checkpoint): void {
-    if (!StemStudioWorksheetModels::terraPrimary()) return;
+    if (StemStudioWorksheetModels::$importBudget?->stopped || !StemStudioWorksheetModels::terraPrimary()) return;
     $pieces=[];
     $left=4;
     foreach ($draft['questions'] as $i=>$q) {

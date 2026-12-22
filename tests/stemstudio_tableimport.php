@@ -186,6 +186,30 @@ $grid="**Substance** | **Density (g/cm³)**\nGold | 19.3\nLead | 11.4\n\n**Probl
 tableImport(!stemStudioMissingTable($grid),'work grid is not a missing table');
 tableImport(stemStudioMissingTable("Mass | Volume\n171 | ___\n148 | ___"),'a data table with blanks still needs its visual');
 tableImport(stemStudioPromptTable($grid,1)===null,'a work grid stays a written answer');
+// confirm-21 page 1505: lettered entries under "for each of the following" become rows.
+$molar="Calculate the molar mass for each of the following compounds:\na. NaCl\nb. Fe₂O₃\nc. MgCO₃\nd. Ba(OH)₂\ne. (NH₄)₃PO₄";
+$t=stemStudioPromptTable($molar);
+tableImport($t!==null && $t['rows'][0]===['','Molar mass'] && $t['rows'][1]===['a. NaCl','___'] && $t['rows'][5]===['e. (NH₄)₃PO₄','___'] &&
+    count($t['blanks'])===5 && $t['directions']==='Calculate the molar mass for each of the following compounds:' && stemStudioTableIsTask($t),'lettered list becomes a table');
+$rows=stemStudioTableFromAnswers($t,['58.44 g/mol','159.69 g/mol','84.31 g/mol','171.34 g/mol','149.09 g/mol']);
+tableImport($rows[2]===['b. Fe₂O₃',['answer'=>'159.69 g/mol']] && stemStudioTableCellKind($rows[2][1])===['kind'=>'number','value'=>'159.69','decimals'=>2,'unit'=>'g/mol'],'molar masses are number cells with units');
+tableImport(stemStudioPromptTable("Which of the following is an element?\na. Calcium carbonate\nb. Sodium chloride\nc. Calcium\nd. Water")===null,'multiple choice options are not a list');
+tableImport(stemStudioPromptTable("Select all of the following that are metals:\na. Iron\nb. Sulfur\nc. Copper")===null,'select-all options are not a list');
+tableImport(stemStudioPromptTable("Solve each of the following equations.\na. 2x + 3 = 7\nb. 5x = 20\nc. x - 4 = 1")===null,'algebra stays one written answer');
+tableImport(stemStudioPromptTable("Simplify each of the following:\na. 5(2g - 8)\nb. 7(y + 3)\nc. -3(4w - 3)")===null,'simplify stays one written answer');
+tableImport(stemStudioPromptTable("Name each of the following compounds:\na. NaCl\nc. KBr\nd. MgO")===null,'letters must run in order from a');
+tableImport(stemStudioPromptTable("Name each of the following compounds:\na. NaCl\nb. KBr\nc. MgO\ne. CaO")===null,'a late gap must not drop an entry');
+tableImport(count(stemStudioPromptTable("12. Name each of the following compounds:\na. NaCl\nb. KBr\nc. MgO")['blanks'])===3,'a question number before the list is preserved');
+tableImport(stemStudioPromptTable("Name each of the following compounds. Choose any two.\na. NaCl\nb. KBr\nc. MgO")===null,'optional entries must not all become required answers');
+tableImport(stemStudioPromptTable("Find the value for each of the following:\na. \\(x^2\\) at 3\nb. \\(2^5\\)\nc. \\(10^2\\)")===null,'typeset math entries stay one written answer');
+tableImport(stemStudioPromptTable("Name each of the following:\na. x + y\nb. NaCl\nc. KBr")===null,'expression entries stay one written answer');
+tableImport(stemStudioPromptTable("Name each of the following compounds:\n1) NaCl\n2) KBr\n3) MgO")['rows'][3]===['3. MgO','___'],'numbered entries work too');
+// confirm-21 page 1402: a ten-column chart is a native table.
+$chart="Use the periodic table to fill in the below chart.\n___ | Element | Symbol | Atomic Number | # of protons | # of electrons | Atomic Mass | Rounded Atomic Mass | (show work) # of Neutrons | Period\n1 | Oxygen | O | 8 | 8 | 8 | 15.999 | 16 | 16 - 8 = 8 | 2\n2 | Helium | ___ | ___ | ___ | ___ | ___ | ___ | ___ | ___\n3 | Carbon | ___ | ___ | ___ | ___ | ___ | ___ | ___ | ___";
+$t=stemStudioPromptTable($chart);
+tableImport($t!==null && count($t['rows'][0])===10 && count($t['blanks'])===16 && stemStudioTableIsTask($t),'ten-column chart is detected');
+$rows=stemStudioTableFromAnswers($t,['He','2','2','2','4.003','4','4 − 2 = 2','1','C','6','6','6','12.011','12','12 − 6 = 6','2']);
+tableImport(count(stemStudioTableAnswerCells(['table'=>['rows'=>$rows]]))===16 && stemStudioTableCellKind($rows[2][8])['kind']==='prose','ten-column table compiles; shown subtraction is written work');
 // Word cells gain only the equivalent wordings both models confirm.
 $organelles=['type'=>'table','worksheetImport'=>true,'prompt'=>'Name the organelle for each function.','points'=>3,'title'=>'Page 2 · A',
     'table'=>['rows'=>[['Function','Organelle'],['packages proteins',['answer'=>'Golgi apparatus']],['makes ATP',['answer'=>'mitochondria']],['formula of water',['answer'=>'H2O']]]]];
@@ -204,7 +228,18 @@ $d=['questions'=>[$organelles]]; stemStudioExpandTableAccepts($d,$fake); $w=$d['
 tableImport(count($calls)===2 && count($calls[0][1]['cells'])===2 && !isset($calls[1][1]['pairs'][0]['cell']),'one proposal and one confirmation call, word cells only');
 tableImport(!in_array('ER or Golgi',array_column($calls[1][1]['pairs'],'candidate'),true),'alternatives are never proposed for confirmation');
 tableImport($w['table']['rows'][1][1]['accept']===['dictyosome'],'confirmed new wording added; built-in, rejected and other-cell keys dropped');
-tableImport($w['table']['rows'][2][1]['accept']===[],'mitochondrion is already a built-in variant; powerhouse rejected');
+tableImport(!isset($w['table']['rows'][2][1]['accept']),'mitochondrion is already a built-in variant; powerhouse rejected');
+// Confirming only built-in spelling variants must not change the signed item.
+$duplicateOnly=$organelles;
+$duplicateOnly['table']['rows']=[$organelles['table']['rows'][0],$organelles['table']['rows'][2]];
+$duplicateOnly['points']=1;
+stemStudioRecordCheck($duplicateOnly,'blind');
+$d=['questions'=>[$duplicateOnly]]; stemStudioExpandTableAccepts($d,$fake);
+tableImport($d['questions'][0]===$duplicateOnly && stemStudioVerifiedArithmetic($d['questions'][0]),'duplicate-only spellings preserve the seal');
+$calls=[];
+$approved=['approved'=>true]+$organelles;
+$d=['questions'=>[$approved]]; stemStudioExpandTableAccepts($d,$fake);
+tableImport(!$calls && $d['questions'][0]===$approved,'do not widen a teacher-approved rubric');
 tableImport(!isset($w['table']['rows'][3][1]['accept']) && ($w['answerCheck']??'')==='blind' && stemStudioVerification($w)!==null,'formula untouched and seal renewed');
 $calls=[]; $held=$organelles; unset($held['answerCheck'],$held['answerSeal']);
 $d=['questions'=>[$held]]; stemStudioExpandTableAccepts($d,$fake);

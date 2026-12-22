@@ -1,7 +1,7 @@
 FROM php:8.4-apache-bookworm
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libfreetype6-dev libjpeg62-turbo-dev libpng-dev libwebp-dev libzip-dev poppler-utils \
+    && apt-get install -y --no-install-recommends fonts-dejavu-core libfreetype6-dev libjpeg62-turbo-dev libpng-dev libwebp-dev libzip-dev poppler-utils \
     && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
     && docker-php-ext-install -j4 pdo_mysql gettext gd zip \
     && php -m | grep -qx mbstring \
