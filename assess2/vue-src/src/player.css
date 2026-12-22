@@ -161,7 +161,7 @@ body:has(#app.assess-player) {
 #app.assess-player .mqinnerboxed {
   color: var(--ap-ink);
   background-color: var(--ap-surface);
-  border: 1px solid var(--ap-border-strong);
+  border: 1px solid var(--stem-field-border, var(--ap-border-strong));
   border-radius: var(--ap-radius);
 }
 #app.assess-player input,

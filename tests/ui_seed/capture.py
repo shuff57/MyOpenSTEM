@@ -329,8 +329,10 @@ def write_scene_list(out):
 
 # these leave the data changed, so each of their pictures starts from a restored snapshot
 # Opening a question starts an attempt and may save an answer, so those count too.
+# t6-saving counts as well: closing the page releases the held save, which then reaches the server.
 DIRTY = ("s3-question", "s4-unreadable", "s4-wrong", "s4-reload", "s3-ready", "s3-confirm", "s3-done", "s4-saving",
-         "t3-new-draft", "t2-added", "s1-joined", "t3-library", "t3-published", "t6-saved")
+         "t3-new-draft", "t2-added", "s1-joined", "t3-library", "t3-published", "t6-saving",
+         "t6-saved")
 
 
 def restore():
