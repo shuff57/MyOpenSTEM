@@ -5,7 +5,7 @@ require_once "../init.php";
 require_once "../includes/newstudents.php";
 
 $cid = Sanitize::courseId($_GET['cid'] ?? 0);
-if (!isset($teacherid) || empty($CFG['GEN']['allowinstraddstus'])) {
+if (!isset($teacherid) || empty($CFG['GEN']['stem_add_students_by_name'])) {
     require_once "../header.php";
     echo '<p>' . _('You can\'t add students to this class here.') . '</p>';
     require_once "../footer.php";
@@ -22,9 +22,16 @@ if (isset($_POST['names']) && is_string($_POST['names'])
     && hash_equals($_SESSION['stemaddtoken'], (string) ($_POST['token'] ?? ''))) {
     $typed = $_POST['names'];
     $parsed = stemParseNames($typed);
-    $result = stemCreateStudents($cid, $parsed['people']);
-    $result['unread'] = $parsed['unread'];
-    $typed = implode("\n", $parsed['unread']);
+    if (count($parsed['unread']) > 0 || count($parsed['people']) > STEM_MAX_NEW_STUDENTS) {
+        // add everyone or no one: a second try would replace a page of passwords
+        $result = ['added' => [], 'here' => [], 'failed' => [], 'unread' => $parsed['unread'],
+            'toomany' => count($parsed['people']) > STEM_MAX_NEW_STUDENTS];
+    } else {
+        $result = stemCreateStudents($cid, $parsed['people']);
+        $result['unread'] = [];
+        $result['toomany'] = false;
+        $typed = '';
+    }
     header('Cache-Control: no-store'); // the page shows passwords
 }
 
@@ -43,7 +50,7 @@ if ($result !== null) {
     echo stemNewStudentsHtml($result, $GLOBALS['basesiteurl'], $cid);
 }
 
-if ($result === null || count($result['unread']) > 0) {
+if ($result === null || count($result['unread']) > 0 || $result['toomany']) {
     echo '<form method="post" action="addstudents.php?cid=' . $cid . '" class="stem-add-students">';
     echo '<input type="hidden" name="token" value="' . $_SESSION['stemaddtoken'] . '">';
     echo '<label for="names">' . _('Type or paste your students\' names, one on each line') . '</label>';

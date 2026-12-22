@@ -341,12 +341,16 @@ def check_add_students(browser):
         page.locator(".stem-no-students").get_by_role("link", name="Add students").click()
         page.get_by_label("Type or paste").fill("Ana Lopez\nCarter, Ben\nCher")
         page.get_by_role("button", name="Add students").click()
+        page.get_by_text("Nobody was added yet").wait_for()
+        assert "Ana Lopez" in page.get_by_label("Type or paste").input_value(), "the typed list is lost"
+        page.get_by_label("Type or paste").fill("Ana Lopez\nCarter, Ben")
+        page.get_by_role("button", name="Add students").click()
         page.locator(".stem-added-count", has_text="Added 2 students").wait_for()
         rows = [row.split() for row in page.locator(".stem-added tbody tr").all_inner_texts()]
         assert len(rows) == 2 and overflow(page) <= 0, rows
-        assert page.get_by_label("Type or paste").input_value() == "Cher", "the unread line is lost"
         username = page.locator(".stem-added td.pii-username").first.inner_text()
         password = page.locator(".stem-added td.pii-security").first.inner_text()
+        go(page, "/course/addstudents.php?cid=2")
         page.get_by_label("Type or paste").fill("Ana Lopez")
         page.get_by_role("button", name="Add students").click()
         page.get_by_text("Already in this class").wait_for()
@@ -359,6 +363,11 @@ def check_add_students(browser):
         sign_in(page, username, password)
         page.wait_for_url("**action=forcechgpwd*")
         page.get_by_label("The password you just used").wait_for()
+        context.close()
+
+        context, page = open_page(browser, "laptop", "nalvarez")
+        go(page, "/admin/importstu.php?cid=2")
+        assert page.locator("input[type=file]").count() == 0, "a teacher can enroll other people's accounts by file"
         context.close()
 
         context, page = open_page(browser, "laptop", "jprice")

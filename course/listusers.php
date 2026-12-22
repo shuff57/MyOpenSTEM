@@ -821,11 +821,11 @@ if ($overwriteBody==1) {
 			<?php } ?>
 		</div>
 		<?php if (empty($_COOKIE['fromltimenu'])) { ?>
-			<?php if (!empty($CFG['GEN']['allowinstraddstus'])) { ?>
+			<?php if (!empty($CFG['GEN']['stem_add_students_by_name'])) { ?>
 				<p class="stem-add-first"><a class="abutton primary" href="addstudents.php?cid=<?= $cid ?>"><?= _('Add students') ?></a></p>
 			<?php } ?>
 			<details class="stem-roster-enrollment">
-				<summary><?= !empty($CFG['GEN']['allowinstraddstus']) ? _('Other ways to add students') : _('Enrollment options') ?></summary>
+				<summary><?= !empty($CFG['GEN']['stem_add_students_by_name']) ? _('Other ways to add students') : _('Enrollment options') ?></summary>
 				<div class="stem-tool-group">
 					<?php if ($myrights == 100 || !empty($CFG['GEN']['allowinstraddbyusername'])) { ?>
 						<a href="listusers.php?cid=<?= $cid ?>&amp;enroll=student"><?= _('Enroll by username') ?></a>

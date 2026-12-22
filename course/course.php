@@ -776,7 +776,7 @@ if ($overwriteBody==1) {
        echo stemTodoList(stemOpenWork($cid, $userid, isset($_SESSION['stuview'])), '../');
    }
    if (isset($teacherid) && $quickview !== 'on' && $_GET['folder'] == '0') {
-       if (!empty($CFG['GEN']['allowinstraddstus']) && count(stemRoster($cid)) == 0) {
+       if (!empty($CFG['GEN']['stem_add_students_by_name']) && count(stemRoster($cid)) == 0) {
            echo '<div class="stem-no-students"><p>' . _('Your class has no students yet.') . '</p>'
                . '<p><a class="abutton primary" href="addstudents.php?cid=' . $cid . '">' . _('Add students') . '</a></p></div>';
        }

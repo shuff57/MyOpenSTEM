@@ -18,6 +18,10 @@ function stemParseNames($text)
         if ($line === '') {
             continue;
         }
+        $suffix = '';
+        if (preg_match('/^(.*?),?\s+(Jr\.?|Sr\.?|II|III|IV)$/i', $line, $m)) {
+            list(, $line, $suffix) = $m;
+        }
         if (strpos($line, ',') !== false) {
             list($last, $first) = array_map('trim', explode(',', $line, 2));
         } else {
@@ -25,8 +29,11 @@ function stemParseNames($text)
             $last = count($words) > 1 ? array_pop($words) : '';
             $first = implode(' ', $words);
         }
-        if ($first === '' || $last === '' || mb_strlen($first) > 50 || mb_strlen($last) > 50
-            || count($people) >= STEM_MAX_NEW_STUDENTS) {
+        if ($suffix !== '') {
+            $line .= ' ' . $suffix;
+            $last = $last === '' ? '' : $last . ' ' . $suffix;
+        }
+        if ($first === '' || $last === '' || mb_strlen($first) > 50 || mb_strlen($last) > 50) {
             $unread[] = $line;
         } else {
             $people[] = [$first, $last];
@@ -43,7 +50,7 @@ function stemNewUsername($first, $last)
         $ascii = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $s);
         return preg_replace('/[^a-z0-9]/', '', strtolower($ascii === false ? $s : $ascii));
     };
-    $base = substr($plain($first), 0, 1) . substr($plain($last), 0, 20);
+    $base = substr($plain($first), 0, 1) . substr($plain(preg_replace('/\s+(Jr\.?|Sr\.?|II|III|IV)$/i', '', $last)), 0, 20);
     if (strlen($base) < 2) {
         $base = 'student';
     }
@@ -79,7 +86,8 @@ function stemTempPassword()
 
 /**
  * Creates and enrolls the people not already in the class.
- * @return array ['added'=>list of [first,last,username,password], 'here'=>names already in the class]
+ * @return array ['added'=>list of [first,last,username,password], 'here'=>names already in the class,
+ *               'failed'=>names that couldn't be saved]
  */
 function stemCreateStudents($cid, $people)
 {
@@ -98,7 +106,7 @@ function stemCreateStudents($cid, $people)
     $newUser = $DBH->prepare('INSERT INTO imas_users (SID,password,rights,FirstName,LastName,email,msgnotify,forcepwreset)
         VALUES (?,?,10,?,?,?,0,1)');
     $enroll = $DBH->prepare('INSERT INTO imas_students (userid,courseid,latepass) VALUES (?,?,?)');
-    $out = ['added' => [], 'here' => []];
+    $out = ['added' => [], 'here' => [], 'failed' => []];
     foreach ($people as list($first, $last)) {
         $key = mb_strtolower($first . '|' . $last);
         if (isset($enrolled[$key])) {
@@ -108,9 +116,17 @@ function stemCreateStudents($cid, $people)
         $enrolled[$key] = true;
         $username = stemNewUsername($first, $last);
         $password = stemTempPassword();
-        $newUser->execute([$username, password_hash($password, PASSWORD_DEFAULT), $first, $last, '']);
+        // the database only warns on failure, so check each step
+        if (!$newUser->execute([$username, password_hash($password, PASSWORD_DEFAULT), $first, $last, ''])) {
+            $out['failed'][] = $first . ' ' . $last;
+            continue;
+        }
         $uid = $DBH->lastInsertId();
-        $enroll->execute([$uid, $cid, $latepass]);
+        if (!$enroll->execute([$uid, $cid, $latepass])) {
+            $DBH->prepare('DELETE FROM imas_users WHERE id=?')->execute([$uid]);
+            $out['failed'][] = $first . ' ' . $last;
+            continue;
+        }
         setSectionGroups($uid, $cid, '');
         $out['added'][] = ['first' => $first, 'last' => $last, 'username' => $username, 'password' => $password];
     }
@@ -139,12 +155,21 @@ function stemNewStudentsHtml($result, $site, $cid)
     }
     if (count($result['here']) > 0) {
         $out .= '<p>' . sprintf(_('Already in this class, so not added again: %s'),
-            Sanitize::encodeStringForDisplay(implode(', ', $result['here']))) . '</p>';
+            Sanitize::encodeStringForDisplay(implode(', ', $result['here']))) . ' '
+            . _('For a different student with the same name, add a middle initial.') . '</p>';
+    }
+    if (count($result['failed']) > 0) {
+        $out .= '<p class="noticetext" role="alert">' . sprintf(_('Could not be added, try again: %s'),
+            Sanitize::encodeStringForDisplay(implode(', ', $result['failed']))) . '</p>';
     }
     if (count($result['unread']) > 0) {
         $out .= '<p class="noticetext" role="alert">'
-            . _('These lines were not added. Each needs a first name and a last name. Fix them below and add them again.')
-            . '</p>';
+            . sprintf(_('Nobody was added yet. These need a first name and a last name: %s. Fix them below, then add the list again.'),
+                Sanitize::encodeStringForDisplay(implode(', ', $result['unread']))) . '</p>';
+    }
+    if ($result['toomany']) {
+        $out .= '<p class="noticetext" role="alert">'
+            . sprintf(_('Nobody was added yet. Add at most %d students at a time.'), STEM_MAX_NEW_STUDENTS) . '</p>';
     }
     $out .= '<p class="stem-added-actions">';
     if ($count > 0) {
