@@ -95,6 +95,16 @@ if ($canviewall) {
 	$hidenc = gbmodeGet($gbmode, 'hidenc'); //0: show all, 1 stu visisble (cntingb not 0), 2 hide all (cntingb 1 or 2)
 	$includelastchange = true;
 	$availshow = gbmodeGet($gbmode, 'availshow'); //0: past, 1 past&cur, 2 all, 3 past and attempted, 4=current only
+	if (isset($_GET['gbmode']) && $_GET['gbmode'] !== '') {
+		$_SESSION[$cid.'gbchosen'] = true;
+	}
+	// Until the teacher picks a filter, the total leaves out work that is not due and not started.
+	// It goes into the mode itself, so the other filters and the export use the same total.
+	if ($availshow == 1 && empty($_SESSION[$cid.'gbchosen'])) {
+		$availshow = 3;
+		$gbmode = gbmodeSet($gbmode, 'availshow', $availshow);
+		$_SESSION[$cid.'gbmode2'] = $gbmode;
+	}
 
 	$usefullwidth = false;
 	$headerslocked = false;
@@ -223,6 +233,7 @@ if ($isteacher) {
 		if( isset($_POST['checked']) ) {
 			echo "<div id=\"tbl-container\">";
 			echo '<div id="bigcontmyTable"><div id="tblcontmyTable">';
+			$stemPrinting = true;
 			$value = $_POST['checked'];
 			$last = count($value)-1;
 			for($i = 0; $i < $last; $i++){
@@ -423,10 +434,30 @@ if (isset($studentid) || $stu!=0) { //show student view
 	if ($stu==-1) {
 		echo '<div id="headergradebook" class="pagetitle"><h1>', _('Grade Book Averages'), ' </h1></div>';
 	} else {
-		echo '<div id="headergradebook" class="pagetitle"><h1>', ($isteacher || $istutor) ? _('Student grades') : _('Your grades'), '</h1></div>';
+		$stemHeading = ($isteacher || $istutor) ? _('Student grades') : _('Your grades');
+		$stemWhy = '';
+		$stemWhyHasAverage = false;
+		if ($isteacher || $istutor) {
+			$stm = $DBH->prepare('SELECT u.FirstName, u.LastName FROM imas_users AS u JOIN imas_students AS s ON s.userid = u.id WHERE u.id = ? AND s.courseid = ?');
+			$stm->execute([$stu, $cid]);
+			if ($row = $stm->fetch(PDO::FETCH_NUM)) {
+				$stemHeading = $row[0] . ' ' . $row[1];
+			}
+			require_once "../includes/stemprogress.php";
+			foreach ($isteacher ? stemNeedsHelp($cid) : [] as $row) {
+				if ($row['uid'] == $stu) {
+					$stemWhy = implode(' · ', stemHelpWhy($row));
+					$stemWhyHasAverage = $row['avg'] !== null && $row['avg'] < 60;
+				}
+			}
+		}
+		echo '<div id="headergradebook" class="pagetitle"><h1>', Sanitize::encodeStringForDisplay($stemHeading), '</h1></div>';
+		if ($stemWhy !== '') {
+			echo '<p class="stem-why"><strong>', _('May need help:'), '</strong> ', Sanitize::encodeStringForDisplay($stemWhy), '</p>';
+		}
 	}
 	if ($canviewall) {
-		echo "<div class=cpmid>";
+		echo '<details class="stem-gb-options"><summary>', _('Filters'), '</summary><div class=cpmid>';
 		echo '<span class="sr-only">Note changing these filters will reload the page</span>';
 		echo '<label>',_('Category'), ': <select id="filtersel" onchange="chgfilter()">';
 		echo '<option value="-1" ';
@@ -462,28 +493,13 @@ if (isset($studentid) || $stu!=0) { //show student view
 		echo "<option value=1 "; writeHtmlSelected($links,1); echo ">", _('Scores'), "</option></select></label>";
 		echo '<input type="hidden" id="toggle4" value="'.$showpics.'" />';
 		echo '<input type="hidden" id="toggle5" value="'.$hidelocked.'" />';
-		echo "</div>";
+		echo "</div></details>";
 	}
+	ob_start();
 	gbstudisp($stu);
-	echo "<div>", _('Meanings:'), ' <ul class="inlineul">';
-	echo '<li>'._('In progress: some questions not tried yet').'</li>';
-	echo '<li>'._('UA-Unsubmitted attempt').'</li>';
-	echo '<li>'._('OT-overtime').'</li>';
-	echo '<li>'._('PT-practice test').'</li>';
-	echo '<li>'._('EC-extra credit').'</li>';
-	echo '<li>'._('NC-no credit').'</li>';
-    echo '<li>'._('NS-no submission').'</li>';
-	if ($canviewall) {
-		echo '<li>'._('NR-not manually released to student').'</li>';
-	}
-    echo '<li>'._('N/A-Not Available').'</li>';
-	echo '<li>'._('<sub>d</sub> Dropped score').'</li>';
-	echo '<li>'._('<sup>x</sup> Excused score').'</li>';
-	echo '<li>'._('<sup>e</sup> Has exception').'</li>';
-	echo '<li>'._('<sup>LP</sup> Used latepass').'</li>';
-    echo '<li>'._('<sup>AP</sup> Total is calculated using averaged percents').'</li>';
-	echo '</ul></div>';
-
+	$stemTables = ob_get_clean();
+	echo $stemTables;
+	stemLegend($stemTables, $canviewall);
 	require_once "../footer.php";
 
 } else { //show instructor view
@@ -512,7 +528,6 @@ if (isset($studentid) || $stu!=0) { //show student view
 	if ($isdiag) {
 		echo "<a href=\"gb-testing.php?cid=$cid\">", _('View diagnostic gradebook'), "</a>";
 	}
-	echo '<div class="cpmid gradebook-toolbar">';
 	$i = 0;
 
 	$togglehtml = '<span class="dropdown">';
@@ -603,8 +618,12 @@ if (isset($studentid) || $stu!=0) { //show student view
 	$i++;
 
 	if ($isteacher) {
-        echo '<div class="stem-gradebook-actions" role="group" aria-label="'._('Gradebook actions').'">';
-        echo '<a class="abutton primary" href="report-ungraded.php?cid='.$cid.'">'._('Work to grade').'</a>';
+        echo '<p class="stem-grade-now"><a class="abutton primary" href="report-ungraded.php?cid='.$cid.'">'._('Work to grade').'</a></p>';
+    }
+    echo '<details class="stem-gb-options" id="stem-gb-options"><summary>', _('Options: filters, export, settings'), '</summary>';
+    echo '<div class="cpmid gradebook-toolbar">';
+    if ($isteacher) {
+        echo '<div class="stem-gradebook-actions" role="group" aria-label="'._('Gradebook options').'">';
 		echo '<span class="dropdown">';
 		echo ' <button type="button" class="dropdown-toggle arrow-down" id="dropdownMenu'.$i.'" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
 		echo _('Offline grades').'</button>';
@@ -670,7 +689,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 	echo "<option value=1 "; writeHtmlSelected($hidenc,1); echo ">", _('Show student-visible items'), "</option>";
 	echo "<option value=2 "; writeHtmlSelected($hidenc,2); echo ">", _('Hide all'), "</option>";
 	echo "</select></label>";
-	echo '<label>', _('Assessment availability'), " <select id=\"availshow\" onchange=\"chggbfilters()\">";
+	echo '<label>', _('Which assignments'), " <select id=\"availshow\" onchange=\"chggbfilters()\">";
 	echo "<option value=0 "; writeHtmlSelected($availshow,0); echo ">", _('Past due'), "</option>";
 	echo "<option value=3 "; writeHtmlSelected($availshow,3); echo ">", _('Past &amp; Attempted'), "</option>";
 	echo "<option value=4 "; writeHtmlSelected($availshow,4); echo ">", _('Available Only'), "</option>";
@@ -700,8 +719,14 @@ if (isset($studentid) || $stu!=0) { //show student view
 	});
 	</script>';
 
+	echo '</details>';
+	$includelastchange = false;  //don't need it for instructor view
+	ob_start();
+	gbinstrdisp();
+	$stemTables = ob_get_clean();
+	echo $stemTables;
 	if ($isteacher) {
-		echo '<div class="cpmid gradebook-toolbar">';
+		echo '<div class="cpmid gradebook-toolbar stem-gb-bulk" id="stem-gb-bulk" hidden>';
 		echo '<span>', _('Select students'), '</span> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">', _('Select all'), '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',false)">', _('Clear selection'), '</button> ';
 		echo '<span class="dropdown">';
 		echo ' <button type="button" class="dropdown-toggle arrow-down" id="dropdownMenuWithsel" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
@@ -722,6 +747,10 @@ if (isset($studentid) || $stu!=0) { //show student view
 		}
 
 		echo '</ul></span></div>';
+		// ticking a student shows the actions for the ticked ones
+		echo '<script>$(document).on("change click", "#qform input[type=checkbox], #stem-gb-bulk button", function() {
+			setTimeout(function() { $("#stem-gb-bulk").prop("hidden", $("#qform input[name=\'checked[]\']:checked").length == 0); }, 0);
+		});</script>';
 
 		/*echo _('With Selected:'), '  <button type="submit" name="posted" value="Print Report" title="',_("Generate printable grade reports"),'">',_('Print Report'),'</button> ';
 		if (!isset($CFG['GEN']['noEmailButton'])) {
@@ -737,11 +766,9 @@ if (isset($studentid) || $stu!=0) { //show student view
 		echo '<button type="submit" name="posted" value="Make Exception" title="',_("Make due date exceptions for selected students"),'">',_('Make Exception'),'</button> ';
 		*/
 	}
-	$includelastchange = false;  //don't need it for instructor view
-	gbinstrdisp();
 	echo "</form>";
 	echo "</div>";
-	echo _('Meanings:  In progress: some questions not tried yet, UA-Unsubmitted attempt, OT-overtime, PT-practice test, EC-extra credit, NC-no credit, NS-no submission, NR-not manually released<br/><sup>*</sup> Has feedback, <sub>d</sub> Dropped score, <sup>x</sup> Excused score, <sup>e</sup> Has exception <sup>LP</sup> Used latepass'), "\n";
+	stemLegend($stemTables, true);
 	require_once "../footer.php";
 
 	/*if ($isteacher) {
@@ -755,9 +782,39 @@ if (isset($studentid) || $stu!=0) { //show student view
 	*/
 }
 
+// Explains the short marks that appear in the tables just printed, and no others
+function stemLegend($html, $staff) {
+	$marks = [
+		'(' . _('in progress') . ')' => _('In progress: some questions not tried yet'),
+		'(UA)' => _('UA-Unsubmitted attempt'),
+		'(PT)' => _('PT-practice test'),
+		'(EC)' => _('EC-extra credit'),
+		'(NC)' => _('NC-no credit'),
+		'>NC<' => _('NC-no credit'),
+		'(NS)' => _('NS-no submission'),
+		'(NR)' => _('NR-not manually released to student'),
+		'>N/A<' => _('N/A-Not Available'),
+		'<sup>*</sup>' => _('<sup>*</sup> Has feedback'),
+		'<sub>d</sub>' => _('<sub>d</sub> Dropped score'),
+		'<sup>x</sup>' => _('<sup>x</sup> Excused score'),
+		'<sup>e</sup>' => _('<sup>e</sup> Has exception'),
+		'<sup>LP' => _('<sup>LP</sup> Used latepass'),
+		'<sup>AP</sup>' => _('<sup>AP</sup> Total is calculated using averaged percents'),
+	];
+	$used = [];
+	foreach ($marks as $mark => $meaning) {
+		if (strpos($html, $mark) !== false && ($staff || $mark !== '(NR)')) {
+			$used[] = '<li>' . $meaning . '</li>';
+		}
+	}
+	if (count($used) > 0) {
+		echo '<div>', _('Meanings:'), ' <ul class="inlineul">', implode('', array_unique($used)), '</ul></div>';
+	}
+}
+
 function gbstudisp($stu) {
 	global $DBH,$CFG,$hidenc,$cid,$gbmode,$availshow,$isteacher,$istutor,$catfilter,$imasroot,$canviewall,$urlmode;
-	global $includeduedate, $includelastchange,$latepasshrs,$latepasses,$hidelocked,$exceptionfuncs;
+	global $includeduedate, $includelastchange,$latepasshrs,$latepasses,$hidelocked,$exceptionfuncs,$stemWhyHasAverage,$stemPrinting;
 	global $assessGbUrl, $assessUrl,$staticroot;
 
 	if ($availshow==4) {
@@ -871,17 +928,21 @@ function gbstudisp($stu) {
 			echo '<img id="updatingicon" style="display:none" src="'.$staticroot.'/img/updating.gif" alt="Updating..."/>';
 			echo ' <span class="small">('.Sanitize::encodeStringForDisplay($gbt[1][0][1]).')</span>';
 		} else {
-			echo Sanitize::encodeStringForDisplay($gbt[1][0][0]) . ' <span class="small">('.Sanitize::encodeStringForDisplay($gbt[1][0][1]).')</span>';
-
 			$now = time();
 		}
 
 		if ($stusection!='') {
 			echo ' <span class="small">Section: '.Sanitize::encodeStringForDisplay($stusection).'.</span>';
 		}
-		$logindate = ($lastaccess>0)?tzdate('D n/j/y g:ia', $lastaccess):_('Never');
-		echo ' <span class="small">'._('Last Login: ').$logindate.'.</span>';
+		if ($isteacher || $istutor) {
+			$logindate = ($lastaccess>0)?tzdate('D n/j/y g:ia', $lastaccess):_('Never');
+			echo ' <span class="small">'._('Last Login: ').$logindate.'.</span>';
+		}
 		echo '</div>';
+		if ($isteacher || $istutor) {
+			echo '<details class="stem-gb-options"', (trim($gbcomment) != '' ? ' open' : ''), '><summary>',
+				_('Messages, notes and logs'), '</summary>';
+		}
 		if ($isteacher) {
 			echo '<div style="clear:both;display:inline-block" class="cpmid secondary">';
 			//echo '<a href="mailto:'.$stuemail.'">', _('Email'), '</a> | ';
@@ -940,21 +1001,20 @@ function gbstudisp($stu) {
 			}
 			if ($isteacher || $istutor) {echo '<br/>';}
 		}
+		if ($isteacher || $istutor) {
+			echo '</details>';
+		}
 		if (!$isteacher && !$istutor) {
 			echo Sanitize::encodeStringForDisplay($lpmsg);
+		}
+		// not beside a reason that already gives a percentage, nor on a report that may be handed out
+		if (!$hidepast && empty($stemWhyHasAverage) && empty($stemPrinting)) {
+			stemGradeSoFar($gbt, $stemWaiting, $canviewall);
 		}
 
 	}
 	echo "<form method=\"post\" id=\"qform\" action=\"gradebook.php?".Sanitize::fullQueryString($_SERVER['QUERY_STRING'])."&uid=" . Sanitize::onlyInt($stu) . "\">";
 	//echo "<input type='button' onclick='conditionalColor(\"myTable\",1,50,80);' value='Color'/>";
-	if ($isteacher && $stu>0) {
-		echo '<button type="submit" value="Save Changes" style="display:none"; id="savechgbtn">', _('Save Changes'), '</button> ';
-		echo _('Check:'), ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'assesschk[]\',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'assesschk[]\',false)">', _('None'), '</button> ';
-		echo _('With selected:');
-		echo ' <button type="submit" value="Make Exception" name="posted">',_('Make Exception'),'</button> ';
-		echo ' <button type="submit" value="Excuse Grade" name="posted" onclick="return confirm(\'Are you sure you want to excuse these grades?\')">',_('Excuse Grade'),'</button> ';
-		echo ' <button type="submit" value="Un-excuse Grade" name="posted" onclick="return confirm(\'Are you sure you want to un-excuse these grades?\')">',_('Un-excuse Grade'),'</button> '.Sanitize::encodeStringForDisplay($lpmsg).'';
-	}
 	echo '<table id="myTable" class="gb gbstu" style="position:relative;">';
 	echo '<thead><tr>';
 	$sarr = array();
@@ -1260,6 +1320,8 @@ function gbstudisp($stu) {
                         echo ' (NR)';
                     }
                 }
+			} else if ($stu > 0 && $gbt[0][1][$i][6] == 0 && $gbt[0][1][$i][3] == 0 && empty($gbt[1][1][$i][14])) {
+				echo '<span class="stem-missing">', _('Missing'), '</span>';
 			} else {
 				echo '-';
 			}
@@ -1360,12 +1422,23 @@ function gbstudisp($stu) {
 		}
 	}
 	echo '</tbody></table><br/>';
+	if ($isteacher && $stu>0) {
+		echo '<button type="submit" value="Save Changes" style="display:none"; id="savechgbtn">', _('Save Changes'), '</button> ';
+		echo _('Check:'), ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'assesschk[]\',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'assesschk[]\',false)">', _('None'), '</button> ';
+		echo _('With selected:');
+		echo ' <button type="submit" value="Make Exception" name="posted">',_('Make Exception'),'</button> ';
+		echo ' <button type="submit" value="Excuse Grade" name="posted" onclick="return confirm(\'Are you sure you want to excuse these grades?\')">',_('Excuse Grade'),'</button> ';
+		echo ' <button type="submit" value="Un-excuse Grade" name="posted" onclick="return confirm(\'Are you sure you want to un-excuse these grades?\')">',_('Un-excuse Grade'),'</button> '.Sanitize::encodeStringForDisplay($lpmsg).'';
+	}
 	if (!$hidepast) {
 		$stm = $DBH->prepare("SELECT stugbmode FROM imas_gbscheme WHERE courseid=:courseid");
 		$stm->execute(array(':courseid'=>Sanitize::courseId($cid)));
 		$show = $stm->fetchColumn(0);
 		//echo '</tbody></table><br/>';
 		if (($show&15)>0 || $canviewall) { // at least one
+		if (empty($stemPrinting)) {
+			echo '<details class="stem-gb-options"><summary>', _('How the grade adds up'), '</summary>';
+		}
 		echo '<table class="gb gbstu gbtot"><thead>';
 		echo '<tr>';
 		echo '<th class="nolabel">', _('Totals'), '</th>';
@@ -1562,7 +1635,7 @@ function gbstudisp($stu) {
 		if (($show&8)==8) {
 			echo _('<dt>All:</dt> <dd> total includes all items: past, current, and future to-be-done items.'), '<br/></dd>';
 		}
-		echo '</dl>';
+		echo '</dl>', empty($stemPrinting) ? '</details>' : '';
 		}
 		if ($hasoutcomes) {
 			echo '<p>';
@@ -1583,6 +1656,48 @@ function gbstudisp($stu) {
 
 	echo "<script>initSortTable('myTable',Array($sarr),false);</script>\n";
 
+}
+
+// The one number a student or teacher is looking for, above the detail it comes from
+function stemGradeSoFar($gbt, $waiting, $canviewall) {
+	global $DBH, $cid, $catfilter;
+	if ($catfilter >= 0) { // the totals are for one category only
+		return;
+	}
+	$stm = $DBH->prepare("SELECT stugbmode FROM imas_gbscheme WHERE courseid=:courseid");
+	$stm->execute([':courseid' => $cid]);
+	$show = (int) $stm->fetchColumn(0);
+	if (!isset($gbt[1][3]) || (($show & 16) != 0 && !$canviewall)) {
+		return;
+	}
+	if (($show & 2) || $canviewall) {
+		list($got, $poss) = [$gbt[1][3][3], $gbt[1][3][7]];
+		$of = _('work that is due or that you have started');
+	} else if ($show & 1) {
+		list($got, $poss) = [$gbt[1][3][0], $gbt[1][3][4]];
+		$of = _('work that is past due');
+	} else if ($show & 4) {
+		list($got, $poss) = [$gbt[1][3][1], $gbt[1][3][5]];
+		$of = _('work that is open or past due');
+	} else {
+		return;
+	}
+	if ($canviewall) {
+		$of = _('work that is due or started');
+	}
+	if ($poss <= 0) {
+		return;
+	}
+	echo '<p class="stem-sofar"><strong>', _('Grade so far'), ': ', round(100 * $got / $poss, 1), '%</strong> <span>';
+	if ($gbt[0][4][0] == 0) { // points based
+		echo Sanitize::encodeStringForDisplay(sprintf(_('%1$s of %2$s points on %3$s'), 0 + $got, 0 + $poss, $of));
+	} else {
+		echo Sanitize::encodeStringForDisplay(sprintf(_('weighted, on %s'), $of));
+	}
+	if (!empty($waiting)) {
+		echo '. ', _('Some work is still waiting to be graded.');
+	}
+	echo '</span></p>';
 }
 
 function gbInstrCatHdrs(&$gbt, &$collapsegbcat, &$row1, &$row2) {
@@ -1935,9 +2050,9 @@ function gbinstrdisp() {
 			//links
 			if ($gbt[0][1][$i][6]==0 ) { //online
                 $assessmentLabel = Sanitize::encodeStringForDisplay(sprintf(
-                    _('Assessment grades for %s'), $gbt[0][1][$i][0]
+                    _('Grades for %s'), $gbt[0][1][$i][0]
                 ));
-                $assessmentGrades = '<br/><a class="small stem-assessment-grades" aria-label="'.$assessmentLabel.'" href="isolateassessgrade.php?cid='.$cid.'&amp;aid='.$gbt[0][1][$i][7].'">'._('Assessment grades').'</a>';
+                $assessmentGrades = '<br/><a class="small stem-assessment-grades" aria-label="'.$assessmentLabel.'" href="isolateassessgrade.php?cid='.$cid.'&amp;aid='.$gbt[0][1][$i][7].'">'._('All grades').'</a>';
 				if ($isteacher) {
 					if (!empty($gbt[0][1][$i][15]) && $gbt[0][1][$i][15]>1) {
 						$addassess = 'addassessment2.php';
@@ -1945,7 +2060,7 @@ function gbinstrdisp() {
 						$addassess = 'addassessment.php';
 					}
 					$d2 .= $assessmentGrades;
-					$d2 .= "<br/><a class=small href=\"$addassess?id={$gbt[0][1][$i][7]}&amp;cid=$cid&amp;from=gb\">". _('Assessment settings'). "</a>";
+					$d2 .= "<br/><a class=small href=\"$addassess?id={$gbt[0][1][$i][7]}&amp;cid=$cid&amp;from=gb\">". _('Settings'). "</a>";
 					if ($gbt[0][1][$i][10]==true) {
 						$d2 .= "<br/><a class=small href=\"isolateassessbygroup.php?cid=$cid&amp;aid={$gbt[0][1][$i][7]}\">". _('Group grades'). "</a>";
 					}
