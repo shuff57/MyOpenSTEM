@@ -12,8 +12,10 @@ require_once __DIR__ . '/reqscorefuncs.php';
 /**
  * Where one assessment record stands.
  * @param array|null $rec  imas_assessment_records row (status, lastchange, timelimitexp, scoreddata) or null;
- *                        'extratime' is true when the teacher has given more time that isn't used yet
- * @return array ['state'=>none|started|retake|timeup|done|grading, 'answered'=>?int, 'total'=>?int]
+ *                        'extratime' is true when the teacher has given more time that isn't used yet;
+ *                        'maxtries' (by question) is question id => tries allowed, 0 for no limit
+ * @return array ['state'=>none|started|retake|timeup|done|grading, 'answered'=>?int, 'total'=>?int],
+ *               plus 'retry' => how many answered questions lack full credit and still have tries
  */
 function stemRecordState($rec, $now)
 {
@@ -53,6 +55,14 @@ function stemRecordState($rec, $now)
     }
 
     $out['state'] = 'done';
+    // a teacher's score for the whole assignment stands, and nothing more can be tried after time runs out
+    $expired = !$extratime && $rec['timelimitexp'] > 0 && $now > $rec['timelimitexp'];
+    if (!empty($rec['maxtries']) && $versions && !isset($data['scoreoverride']) && !$expired) {
+        $retry = stemRetryCount($versions[count($versions) - 1]['questions'], $rec['maxtries']);
+        if ($retry > 0) {
+            $out['retry'] = $retry;
+        }
+    }
     // same test as the teacher's "needs grading" report: a latest try marked -2 with no score or comment
     foreach ($versions as $aver) {
         foreach ($aver['questions'] as $q) {
@@ -69,6 +79,43 @@ function stemRecordState($rec, $now)
     return $out;
 }
 
+/** Answered questions short of full credit that the student can still try again */
+function stemRetryCount($questions, $maxtries)
+{
+    $n = 0;
+    foreach ($questions as $q) {
+        $qver = end($q['question_versions']);
+        $max = $maxtries[$qver['qid'] ?? 0] ?? null;
+        // withdrawn, already full credit, or the answer was shown
+        if ($max === null || ($q['rawscore'] ?? 1) > 0.99 || !empty($qver['jumptoans'])) {
+            continue;
+        }
+        $override = $qver['scoreoverride'] ?? [];
+        if (!is_array($override)) {
+            continue; // the teacher set this question's score
+        }
+        // a new version asked for and not answered yet
+        if (empty($qver['tries']) && count($q['question_versions']) > 1) {
+            $n++;
+            continue;
+        }
+        foreach (($qver['answeights'] ?? [1]) as $pn => $weight) {
+            if ($weight == 0 || isset($override[$pn])) {
+                continue;
+            }
+            $part = $qver['tries'][$pn] ?? [];
+            $last = $part ? end($part) : [];
+            $raw = $last['raw'] ?? 0;
+            // -2 waits for the teacher
+            if ($raw >= 0 && $raw < .99 && ($max == 0 || count($part) < $max)) {
+                $n++;
+                break;
+            }
+        }
+    }
+    return $n;
+}
+
 /** @return array aid => state (see stemRecordState) for the assessments this user has a record on */
 function stemRecordStates($aids, $userid)
 {
@@ -78,6 +125,14 @@ function stemRecordStates($aids, $userid)
         return $states;
     }
     $ph = Sanitize::generateQueryPlaceholders($aids);
+    $maxtries = [];
+    $stm = $DBH->prepare("SELECT q.id,q.assessmentid,q.attempts,a.defattempts FROM imas_questions AS q
+        JOIN imas_assessments AS a ON a.id=q.assessmentid
+        WHERE a.submitby='by_question' AND q.withdrawn=0 AND q.assessmentid IN ($ph)");
+    $stm->execute(array_values($aids));
+    while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+        $maxtries[$row['assessmentid']][$row['id']] = $row['attempts'] == 9999 ? (int) $row['defattempts'] : (int) $row['attempts'];
+    }
     $stm = $DBH->prepare("SELECT r.assessmentid,r.status,r.lastchange,r.timelimitexp,r.scoreddata,a.submitby,
         (a.timelimit<>0 AND EXISTS(SELECT 1 FROM imas_exceptions AS e WHERE e.userid=r.userid
             AND e.assessmentid=r.assessmentid AND e.itemtype='A' AND e.timeext>0)) AS extratime
@@ -85,6 +140,7 @@ function stemRecordStates($aids, $userid)
         WHERE r.userid=? AND r.assessmentid IN ($ph)");
     $stm->execute(array_merge([$userid], array_values($aids)));
     while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+        $row['maxtries'] = $maxtries[$row['assessmentid']] ?? [];
         $states[$row['assessmentid']] = stemRecordState($row, time()) + ['submitby' => $row['submitby']];
     }
     return $states;
@@ -110,8 +166,14 @@ function stemStatusWords($st)
             return _('Time is up');
         case 'done':
             // by question, this state means every question has an answer, not that each is right
+            if (!empty($st['retry'])) {
+                return sprintf(ngettext('All answered: %d question to try again', 'All answered: %d questions to try again', $st['retry']), $st['retry']);
+            }
             return ($st['submitby'] ?? '') === 'by_question' ? _('All questions answered') : _('Turned in');
         case 'grading':
+            if (!empty($st['retry'])) {
+                return sprintf(ngettext('Waiting for your teacher to grade it: %d question to try again', 'Waiting for your teacher to grade it: %d questions to try again', $st['retry']), $st['retry']);
+            }
             return _('Turned in. Waiting for your teacher to grade it');
     }
     return _('Not started');
@@ -227,7 +289,8 @@ function stemOpenWorkFor($courseid, $uid, $preview)
     $work = [];
     foreach ($open as $line) {
         $st = stemItemState($line, $states);
-        if (in_array($st['state'], ['done', 'grading', 'timeup'], true)) {
+        // homework with a wrong answer and tries left is still to do
+        if (in_array($st['state'], ['done', 'grading', 'timeup'], true) && empty($st['retry'])) {
             continue;
         }
         $work[] = [
@@ -249,7 +312,11 @@ function stemOpenWorkFor($courseid, $uid, $preview)
 function stemItemState($line, $states)
 {
     if ($line['ver'] > 1) {
-        return $states[$line['id']] ?? stemRecordState(null, time());
+        $st = $states[$line['id']] ?? stemRecordState(null, time());
+        if (isset($line['enddate']) && $line['enddate'] <= time()) {
+            unset($st['retry']); // past due, another try earns nothing
+        }
+        return $st;
     }
     // older assessments keep only "some unanswered" (1) or "all attempted" (2)
     $map = [1 => 'started', 2 => 'done'];
