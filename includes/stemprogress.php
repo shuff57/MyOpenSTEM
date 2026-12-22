@@ -493,3 +493,42 @@ function stemHelpList($help, $cid)
     }
     return $out . '</ul><p>' . _('Most urgent first. Listed: two or more past-due assignments not finished, or under 60% of the points on graded work.') . '</p></section>';
 }
+
+// The class page's confirmation after "Assign to students": what was assigned and when students get it.
+function stemAssignedNotice($cid, $aid, $items)
+{
+    global $DBH;
+    $stm = $DBH->prepare('SELECT a.name,a.startdate,a.enddate,a.date_by_lti,i.id AS itemid FROM imas_assessments AS a
+        JOIN imas_items AS i ON i.typeid=a.id AND i.itemtype=\'Assessment\' WHERE a.id=? AND a.courseid=? AND a.avail=1');
+    $stm->execute([$aid, $cid]);
+    $row = $stm->fetch(PDO::FETCH_ASSOC);
+    if ($row === false) {
+        return '';
+    }
+    $said = [sprintf(_('“%s” is assigned to your class.'), Sanitize::encodeStringForDisplay($row['name']))];
+    if ($row['date_by_lti'] == 0 && $row['startdate'] > time()) {
+        $said[] = sprintf(_('Students will first see it %s.'), tzdate('D n/j, g:i a', $row['startdate']));
+    }
+    if ($row['date_by_lti'] == 0 && $row['enddate'] > 0 && $row['enddate'] < 2000000000) {
+        $said[] = sprintf(_('It is due %s.'), tzdate('D n/j, g:i a', $row['enddate']));
+    }
+    if (stemInClosedFolder($items, (int) $row['itemid'])) {
+        $said[] = _('It is in a folder your students can\'t open right now.');
+    }
+    return '<p class="stem-done" role="status">' . implode(' ', $said) . '</p>';
+}
+
+function stemInClosedFolder($items, $itemid, $closed = false)
+{
+    foreach ((array) $items as $item) {
+        if (is_array($item)) {
+            $shut = $item['avail'] == 0 || ($item['avail'] == 1 && ($item['startdate'] > time() || $item['enddate'] < time()));
+            if (stemInClosedFolder($item['items'], $itemid, $closed || $shut)) {
+                return true;
+            }
+        } elseif ($closed && (int) $item === $itemid) {
+            return true;
+        }
+    }
+    return false;
+}

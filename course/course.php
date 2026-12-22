@@ -759,7 +759,7 @@ if ($overwriteBody==1) {
        Sanitize::encodeStringForDisplay($curname).'</h1>';
    if (isset($teacherid) && $quickview !== 'on') {
        echo '<div class="stem-course-actions">';
-       echo '<a class="abutton primary" href="'.Sanitize::encodeStringForDisplay($addAssessmentUrl).'">'._('Add assessment').'</a>';
+       echo '<a class="abutton primary" href="'.Sanitize::encodeStringForDisplay($addAssessmentUrl).'">'._('New assignment').'</a>';
        if (!isset($CFG['CPS']['leftnavtools']) || !in_array($CFG['CPS']['leftnavtools'], [false, 'limited'], true)) {
            echo '<a class="abutton" href="gradebook.php?cid='.$cid.'">'._('Open gradebook').'</a>';
        }
@@ -776,6 +776,9 @@ if ($overwriteBody==1) {
        echo stemTodoList(stemOpenWork($cid, $userid, isset($_SESSION['stuview'])), '../');
    }
    if (isset($teacherid) && $quickview !== 'on' && $_GET['folder'] == '0') {
+       if (!empty($_GET['stemassigned'])) {
+           echo stemAssignedNotice($cid, Sanitize::onlyInt($_GET['stemassigned']), $items);
+       }
        if (!empty($CFG['GEN']['stem_add_students_by_name']) && count(stemRoster($cid)) == 0) {
            echo '<div class="stem-no-students"><p>' . _('Your class has no students yet.') . '</p>'
                . '<p><a class="abutton primary" href="addstudents.php?cid=' . $cid . '">' . _('Add students') . '</a></p></div>';
@@ -795,14 +798,14 @@ if ($overwriteBody==1) {
            $courseTour[] = [
                'title' => _('Create an assessment'),
                'body' => $courseUIver > 1
-                   ? _('Choose Add assessment. Enter a name and choose Create hidden draft. Add questions before making the assessment available.')
+                   ? _('Choose New assignment, name it and pick a due date. Add questions, then choose Assign to students.')
                    : _('Choose Add assessment and set when students can open it. Add questions from the assessment’s question editor.'),
            ];
            if ($courseUIver > 1) {
                $courseTour[0]['media'] = 'teacher-hidden-draft';
            }
            if (isset($teacherid)) {
-               $courseTour[0]['action'] = [_('Add assessment'), $addAssessmentUrl];
+               $courseTour[0]['action'] = [_('New assignment'), $addAssessmentUrl];
            }
            $courseTour[] = [
                'title' => _('See what students see'),

@@ -19,7 +19,7 @@ $vueData = array(
 	'summary' => $line['summary'],
 	'intro' => $line['intro'],
 	'avail' => $line['avail'],
-	'sdatetype' => ($startdate==0?'0':'sdate'),
+	'sdatetype' => ($startdate==0 || $isNewAssessment?'0':'sdate'),
 	'startdate' => $startdate,
 	'sdate' => $sdate,
 	'stime' => $stime,
@@ -118,13 +118,13 @@ $vueData = array(
 // Vue template
 ?>
 <div id="app" class="skipmathrender" v-cloak>
-	<label for=name class=form><?php echo _('Assessment Name');?>:</label>
+	<label for=name class=form><?php echo $isNewAssessment ? _('Assignment name') : _('Assessment Name'); ?>:</label>
 	<span class=formright>
 		<input type=text size=30 name=name id=name v-model="name" required>
 	</span><br class=form />
 
 	<?php if ($isNewAssessment) { ?>
-	<label for="quick-assessment-type" class="form"><?php echo _('Assignment type'); ?></label>
+	<label for="quick-assessment-type" class="form"><?php echo _('Type'); ?></label>
 	<span class="formright">
 		<select id="quick-assessment-type" v-model="subtype">
 			<option value="by_question"><?php echo _('Homework'); ?></option>
@@ -132,15 +132,24 @@ $vueData = array(
 			<option value="drill"><?php echo _('Drill'); ?></option>
 		</select>
 	</span><br class="form">
+	<?php if (!$vueData['datesbylti']) { ?>
+	<label for="duedate" class="form"><?php echo _('Due'); ?></label>
+	<span class="formright">
+		<input type="date" id="duedate" name="duedate" value="<?php echo date('Y-m-d', strtotime($edate)); ?>">
+		<label for="duetime" class="sr-only"><?php echo _('Due time'); ?></label>
+		<input type="time" id="duetime" name="duetime" value="<?php echo date('H:i', strtotime($etime)); ?>">
+	</span><br class="form">
+	<?php } ?>
     <div class="stem-assessment-start">
-        <button type="submit" name="quickdraft" value="studio" class="primary" onclick="showinvalid(event)"><?php echo _('Create in assignment studio'); ?></button>
-        <button type="submit" name="quickdraft" value="1" onclick="showinvalid(event)"><?php echo _('Create hidden draft'); ?></button>
-        <p><?php echo _('Add questions now and set availability when you are ready.'); ?></p>
+        <button type="submit" name="quickdraft" value="1" class="primary" onclick="showinvalid(event)"><?php echo _('Next: add questions'); ?></button>
+        <p><?php echo _('Students see it after you assign it.'); ?></p>
     </div>
     <details class="stem-assessment-advanced">
-        <summary><?= _('Customize availability and settings') ?></summary>
+        <summary><?= _('More settings') ?></summary>
+        <p><button type="submit" name="quickdraft" value="studio" onclick="showinvalid(event)"><?php echo _('Create in assignment studio'); ?></button></p>
 	<?php } ?>
 
+	<div<?= $isNewAssessment ? ' hidden' : '' ?>>
 	<span class=form id=showlabel><?php echo _('Availability');?>:</span>
 	<span class=formright role=radiogroup aria-labelledby=showlabel>
 		<label>
@@ -152,6 +161,7 @@ $vueData = array(
 			<?php echo _('Show by Dates');?>
 		</label>
 	</span><br class="form"/>
+	</div>
 
 	<div v-show="avail==1 && datesbylti==0">
 		<span class=form id=afterlabel><?php echo _('Available After');?>:</span>
@@ -169,6 +179,7 @@ $vueData = array(
 			at <input type=text class=timeinput name=stime v-model="stime" aria-label="<?php echo _('show after time');?>">
 		</span><br class="form"/>
 
+		<div<?= $isNewAssessment ? ' hidden' : '' ?>>
 		<span class=form id=untillabel><?php echo _('Available Until');?>:</span>
 		<span class=formright role=radiogroup aria-labelledby=untillabel>
 			<label>
@@ -183,6 +194,7 @@ $vueData = array(
 			<button type="button" class="linkbutton" onClick="displayDatePicker('edate', this, 'sdate', '<?php echo _('Start date');?>'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
 			<?php echo _('at') ?> <input type=text class=timeinput name=etime v-model="etime" aria-label="<?php echo _('show until time');?>">
 		</span><br class="form"/>
+		</div>
 	</div>
 	<div v-show="avail==1 && datesbylti>0">
 		<span class=form><?php echo _('Due date');?></span>
@@ -881,7 +893,7 @@ $vueData = array(
 	</fieldset>
 	<?php if ($isNewAssessment) { ?>
         <div class="submit">
-            <button type="submit" onclick="showinvalid(event)"><?= _('Create assessment with these settings') ?></button>
+            <button type="submit" name="quickdraft" value="1" class="primary" onclick="showinvalid(event)"><?= _('Next: add questions') ?></button>
         </div>
     </details>
     <?php } ?>

@@ -34,7 +34,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 
 	$cid = Sanitize::courseId($_GET['cid']);
 	$aid = Sanitize::onlyInt($_GET['aid']);
-	$stm = $DBH->prepare("SELECT courseid,ver,submitby,defpoints,name,intro,showhints,showwork,itemorder,displaymethod,defregens,defattempts,drilljson,avail FROM imas_assessments WHERE id=?");
+	$stm = $DBH->prepare("SELECT courseid,ver,submitby,defpoints,name,intro,showhints,showwork,itemorder,displaymethod,defregens,defattempts,drilljson,avail,startdate,enddate,date_by_lti FROM imas_assessments WHERE id=?");
 	$stm->execute(array($aid));
 	$row = $stm->fetch(PDO::FETCH_ASSOC);
 	if ($row === false || $row['courseid'] != $cid) {
@@ -51,6 +51,12 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
     $defpoints = $row['defpoints'];
     $assessmentname = $row['name'];
     $hiddenFromStudents = (int) $row['avail'] === 0;
+    $stemDue = (int) $row['enddate'];
+    $stemStart = (int) $row['startdate'];
+    $stemLtiDates = $row['date_by_lti'] > 0;
+    if (empty($_SESSION['stemaddtoken'])) {
+        $_SESSION['stemaddtoken'] = bin2hex(random_bytes(16));
+    }
     $displaymethod = $row['displaymethod'];
     $itemorder = $row['itemorder'];
 	$rawintro = $row['intro'];
@@ -402,7 +408,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         var assessver = '$aver';
         var qscolmask = $qscolmask;
 		</script>";
-    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=121326\"></script>";
+    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122222\"></script>";
     if (!$beentaken && $aver > 1) {
         $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=6\"></script>";
     }
@@ -476,6 +482,16 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         } else {
             $searchin = [$userdeflib];
         }
+        if ($searchin == [0] || $searchin == ['0']) {
+            $stm = $DBH->query('SELECT id FROM imas_libraries WHERE deleted=0 AND userights>2 ORDER BY name LIMIT 11');
+            $shared = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
+            if (count($shared) > 0 && count($shared) <= 10) {
+                $stm = $DBH->prepare('SELECT 1 FROM imas_library_items AS li JOIN imas_questionset AS iq ON iq.id=li.qsetid
+                    WHERE li.libid=0 AND li.deleted=0 AND iq.deleted=0 AND iq.ownerid=? LIMIT 1');
+                $stm->execute([$userid]);
+                $searchin = $stm->fetchColumn() === false ? $shared : array_merge([0], $shared);
+            }
+        }
         $_SESSION['searchin'.$aid] = $searchin;
         $_SESSION['lastsearchlibs'.$aid] = implode(',', $searchin);
     } else {
@@ -546,8 +562,8 @@ if ($overwriteBody==1) {
             <?php } ?>
             <a class="authoring-button" target="_blank" rel="noopener" href="<?php
                 echo $aver > 1 ? "$imasroot/assess2/?cid=$cid&amp;aid=$aid" : "$imasroot/assessment/showtest.php?cid=$cid&amp;id=$aid";
-            ?>"><?php echo _('Preview assessment'); ?></a>
-            <a class="authoring-button" href="<?= $addassess ?>?id=<?= $aid ?>&amp;cid=<?= $cid ?>" onclick="return prePageChange()"><?= _('Assessment settings') ?></a>
+            ?>"><?php echo _('Preview'); ?></a>
+            <a class="authoring-button" href="<?= $addassess ?>?id=<?= $aid ?>&amp;cid=<?= $cid ?>" onclick="return prePageChange()"><?= _('Assignment settings') ?></a>
         </div>
         <details class="assignment-timing">
             <summary><?php echo _('Time estimates'); ?></summary>
@@ -567,6 +583,27 @@ if ($overwriteBody==1) {
 		}?>
         </details>
 	</section>
+
+    <?php if ($hiddenFromStudents && $aver > 1) {
+        $due = ($stemDue > time() && $stemDue < 2000000000) ? $stemDue : strtotime('+7 days 23:59');
+        $why = $_GET['stemassign'] ?? ''; ?>
+    <form class="authoring-card stem-assign" method="post" action="stemassign.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>" onsubmit="return prePageChange()">
+        <h2><?= _('Students can\'t see this yet') ?></h2>
+        <?php if ($why === 'noquestions') { ?><p class="noticetext" role="alert"><?= _('Add at least one question first.') ?></p><?php } ?>
+        <?php if ($why === 'date') { ?><p class="noticetext" role="alert"><?= _('Pick a due date and time that is still ahead.') ?></p><?php } ?>
+        <input type="hidden" name="token" value="<?= $_SESSION['stemaddtoken'] ?>">
+        <?php if ($stemLtiDates) { ?>
+        <p><?= _('Your school\'s learning system sets the due date.') ?></p>
+        <?php } else { ?>
+        <?php if ($why === '' && $stemDue > 0 && $stemDue <= time()) { ?><p class="noticetext"><?= _('The old due date has passed. Check the new one.') ?></p><?php } ?>
+        <?php if ($stemStart > time() && $stemStart < $due) { ?><p><?= sprintf(_('Students will first see it %s.'), tzdate('D n/j, g:i a', $stemStart)) ?></p><?php } ?>
+        <label><?= _('Due date') ?> <input type="date" name="duedate" required value="<?= tzdate('Y-m-d', $due) ?>"></label>
+        <label><?= _('Due time') ?> <input type="time" name="duetime" required value="<?= tzdate('H:i', $due) ?>"></label>
+        <?php } ?>
+        <button type="submit" class="authoring-button primary"<?= count($jsarr) == 0 ? ' disabled' : '' ?>><?= _('Assign to students') ?></button>
+        <p id="stem-assign-hint"<?= count($jsarr) == 0 ? '' : ' hidden' ?>><?= _('Add at least one question first.') ?></p>
+    </form>
+    <?php } ?>
 
     <details class="authoring-card assignment-options">
         <summary><?php echo _('More assessment tools'); ?></summary>
@@ -607,10 +644,10 @@ if ($overwriteBody==1) {
 	}
 ?>
 	<section class="authoring-card current-questions" id="questions-in-assessment" aria-labelledby="questions-heading">
-	<div class="section-heading"><h2 id="questions-heading"><?php echo _('Questions in this assessment'); ?></h2></div>
+	<div class="section-heading"><h2 id="questions-heading"><?php echo _('Questions in this assignment'); ?></h2></div>
 <?php
     echo '<p id="noqs" class="no-questions"'. (count($jsarr)==0?'':' style="display:none;"') . '>';
-    echo _('This assessment has no questions yet.');
+    echo _('This assignment has no questions yet.');
     echo !$beentaken ? ' ' . _('Browse the question library or write a question to get started.') : '';
     echo '</p>';
         

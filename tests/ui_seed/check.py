@@ -9,11 +9,12 @@ import re
 import subprocess
 import sys
 import traceback
+from datetime import date, timedelta
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from capture import go, sign_in
+from capture import BASE, go, sign_in
 
 SIZES = {"phone": (390, 844), "tablet": (768, 1024), "laptop": (1280, 800)}
 SIGNED_IN_PAGES = {
@@ -374,6 +375,54 @@ def check_add_students(browser):
         go(page, "/course/addstudents.php?cid=1")
         assert page.locator("textarea#names").count() == 0, "a student can add students"
         context.close()
+    finally:
+        subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
+
+
+def check_create_assignment(browser):
+    """A teacher goes from the class page to an assigned homework; nobody else can assign it."""
+    try:
+        for size in SIZES:
+            context, page = open_page(browser, size, "nalvarez")
+            go(page, "/course/course.php?cid=2&folder=0")
+            page.get_by_role("link", name="New assignment").first.click()
+            page.get_by_label("Assignment name").fill("Friday practice")
+            page.get_by_text("More settings").click()
+            assert page.locator("input[type=date]:visible, input[name=edate]:visible").count() == 1, "two due dates"
+            assert not page.locator("input[name=avail]").first.is_visible()
+            later = size == "laptop"
+            if later:  # a teacher who picks a later opening day keeps it
+                page.locator("input[name=sdatetype][value=sdate]").check()
+                page.locator("input[name=sdate]").fill((date.today() + timedelta(days=2)).strftime("%m/%d/%Y"))
+            page.get_by_role("button", name="Next: add questions").first.click()
+            assign = page.get_by_role("button", name="Assign to students")
+            assert assign.is_disabled(), "an empty assignment can be assigned"
+            for index in range(3):
+                page.locator("#selq tbody input[type=checkbox]").nth(index).check()
+            page.get_by_role("button", name="Add selected questions").click()
+            page.get_by_text("Questions added.").wait_for()
+            assert assign.is_enabled() and assign.is_visible()
+            page.get_by_label("Due date").fill("2020-01-01")
+            assign.click()
+            page.get_by_text("still ahead").wait_for()
+            question_page = page.url
+            aid = question_page.split("aid=")[1].split("&")[0]
+            due = page.get_by_label("Due date")
+            assert overflow(page) <= 0, size
+            page.context.request.post(BASE + "/course/stemassign.php?cid=2&aid=" + aid,
+                                      form={"duedate": "2099-01-01", "duetime": "10:00", "token": "wrong"})
+            go(page, "/course/addquestions2.php?cid=2&aid=" + aid)
+            assert page.get_by_text("Students can't see this yet").is_visible(), "assigned without the token"
+            wanted = date.today() + timedelta(days=30)
+            due.fill(wanted.isoformat())
+            page.get_by_role("button", name="Assign to students").click()
+            done = page.locator(".stem-done")
+            done.wait_for()
+            said = done.inner_text()
+            assert "Friday practice" in said and "%d/%d," % (wanted.month, wanted.day) in said, said
+            assert ("first see it" in said) == later, said
+            assert overflow(page) <= 0, size
+            context.close()
     finally:
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
 

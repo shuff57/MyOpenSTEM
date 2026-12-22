@@ -143,8 +143,8 @@ def create_form(page):
 def create_empty(page):
     """Creates an assignment in the empty course and stops where the teacher adds questions."""
     create_form(page)
-    page.locator("input[name=name]").fill("Week 1 practice")
-    page.get_by_role("button", name=re.compile("Create (hidden )?draft|Create assignment", re.I)).first.click()
+    page.get_by_label("Assignment name").fill("Week 1 practice")
+    page.get_by_role("button", name="Next: add questions").click()
     page.wait_for_load_state("networkidle")
     page.wait_for_timeout(1500)
 
@@ -210,15 +210,13 @@ def library_chosen(page):
 
 
 def published(page):
-    """New assignment, then make it visible to students from its settings."""
+    """New assignment with three questions, then assign it to the class."""
     create_empty(page)
-    aid = re.search(r"aid=(\d+)", page.url).group(1)
-    go(page, "/course/addassessment.php?cid=2&id=" + aid)
-    summary = page.locator("summary", has_text="Customize availability")
-    if summary.count():
-        summary.click()
-    page.locator("input[name=avail][value='1']").check()
-    page.get_by_role("button", name=re.compile("^Save")).first.click()
+    for index in range(3):
+        page.locator("#selq tbody input[type=checkbox]").nth(index).check()
+    page.get_by_role("button", name="Add selected questions").click()
+    page.wait_for_timeout(2500)
+    page.get_by_role("button", name="Assign to students").click()
     page.wait_for_load_state("networkidle")
     page.wait_for_timeout(1500)
 
@@ -309,7 +307,7 @@ NOTES = {
     "s1-joined": ("Student right after joining a course", "Entered the course ID and key and pressed Enter"),
     "t3-library": ("Teacher choosing questions for a new assignment", "Picked the starter question library"),
     "t3-published": ("Teacher right after making a new assignment visible to students",
-                     "Chose to show it to students in its settings and saved"),
+                     "Added three questions and pressed Assign to students"),
     "s4-saving": ("Student's answer being sent over a slow connection",
                   "Typed 10 and pressed submit; no reply from the server yet"),
     "t6-saving": ("Teacher's score being saved over a slow connection",

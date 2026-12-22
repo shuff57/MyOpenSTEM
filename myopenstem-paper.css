@@ -1067,3 +1067,11 @@ body.stem-guide {
   .stem-added th, .stem-added td { padding: .15em .8em; }
   .stem-added td::before { content: attr(data-label) ": "; font-family: var(--stem-ui-font); color: var(--stem-quiet); }
 }
+
+/* Assigning */
+.stem-assign { scroll-margin-top: 6em; display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6em 1.2em; border-top: 4px solid var(--stem-warm); }
+.stem-assign h2, .stem-assign p { flex-basis: 100%; margin: 0; }
+.stem-assign h2 { font-size: 1.1em; }
+.stem-assign button:disabled { opacity: .5; cursor: not-allowed; }
+.stem-assign label { display: flex; flex-direction: column; gap: .2em; font-weight: 700; }
+.stem-done { padding: .8em 1em; background: var(--stem-tint); border-left: 4px solid var(--stem-action); font-weight: 700; }

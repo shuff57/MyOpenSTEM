@@ -114,22 +114,29 @@ def open_picker(page, aid):
 
 
 def new_draft(page, name):
-    """Press Create hidden draft on the Add Assessment page. Returns the new assessment's id."""
+    """Name a new assignment and go on to its questions; it stays hidden until assigned. Returns the new assessment's id."""
     page.goto("%s/course/addassessment2.php?cid=%d" % (BASE, CID))
     page.wait_for_load_state("networkidle")
     page.fill("input[name=name]", name)
-    page.get_by_role("button", name="Create hidden draft").click()
+    page.get_by_role("button", name="Next: add questions").click()
     page.wait_for_url(re.compile(r"addquestions2\.php\?cid=\d+&aid=\d+"), timeout=30000)
     page.wait_for_load_state("networkidle")
     return int(re.search(r"aid=(\d+)", page.url).group(1))
 
 
 def choose_libs(page, fr, names):
-    """In the picker: open the pack, tick the named subject libraries, untick Unassigned, press Use Libraries."""
-    fr.locator("li[data-id=lib0] .tree-label").click()  # Unassigned is ticked by default
-    fr.locator(".tree-label", has_text=PARENT).first.locator("xpath=ancestor::li[1]").locator(".tree-expander").first.click()
-    for n in names:
-        fr.locator(".tree-label", has_text=re.compile("^" + n + "$")).click()
+    """In the picker: tick exactly the named subject libraries, whatever was ticked on opening, press Use Libraries."""
+    pack = fr.locator(".tree-label", has_text=PARENT).first.locator("xpath=ancestor::li[1]")
+    if pack.get_attribute("aria-expanded") != "true":
+        pack.locator(".tree-expander").first.click()
+    wanted = {fr.locator("li[data-id=lib0]"): False, pack: False}
+    for n in COUNTS:
+        label = fr.locator(".tree-label", has_text=re.compile("^" + n + "$"))
+        wanted[label.locator("xpath=ancestor::li[1]")] = n in names
+    for item, want in wanted.items():
+        own = item.locator("xpath=./div//input[@type='checkbox']")  # not a child library's box
+        if own.count() and own.is_checked() != want:
+            item.locator("xpath=./div//span[contains(@class,'tree-label')]").click()
     page.locator("#GB_footer").get_by_role("button", name="Use Libraries").click()
     page.wait_for_selector("input[name='nchecked[]']", timeout=15000)
     page.wait_for_timeout(1000)

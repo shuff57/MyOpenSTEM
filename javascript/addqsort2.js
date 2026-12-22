@@ -113,6 +113,18 @@ function handleClickTextSegmentButton(e) {
 var curqlastfocus = [];
 function refreshTable() {
     tinymce.remove();
+    // Nothing to assign until the assignment has a question.
+    var stemAssignButton = document.querySelector(".stem-assign button");
+    if (stemAssignButton) {
+        stemAssignButton.disabled = itemarray.length === 0;
+        var stemHint = document.getElementById("stem-assign-hint");
+        if (itemarray.length === 0) {
+            stemHint.textContent = _("Add at least one question first.");
+            stemHint.hidden = false;
+        } else {
+            stemHint.hidden = true;
+        }
+    }
     document.getElementById("curqtbl").innerHTML = generateTable();
     var curqTable = document.querySelector("#curqtbl table");
     if (curqTable && typeof labelTableCells === "function") {
@@ -2273,6 +2285,13 @@ function doneadding(newq,addedqs) {
     updateInAssessMarkers();
     $("#selq input[type=checkbox]:checked").prop("checked", false);
     $("#addbar.footerbar").addClass("sr-only");
+    // Bring the teacher back to the next step instead of leaving them in the library.
+    var stemHint = document.getElementById("stem-assign-hint");
+    if (stemHint && itemarray.length > 0) {
+        stemHint.textContent = _("Questions added. Check the due date, then assign.");
+        stemHint.hidden = false;
+        stemHint.closest(".stem-assign").scrollIntoView({ block: "start" });
+    }
 }
 
 function addwithsettings() {
