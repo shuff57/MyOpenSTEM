@@ -204,8 +204,7 @@ var clTreeWidget = new AccessibleTreeWidget(document.getElementById('clRoot'), c
     }
 });
 if (clPreselectedId && courseLinkItems[clPreselectedId]) {
-    // re-selecting expands the tree down to the item but doesn't fire
-    // onSelectionChange, so track it directly too
+    // re-selecting expands the tree down to the item
     clTreeWidget.setSelectedItems([clPreselectedId]);
     clSelectedId = clPreselectedId;
 }
