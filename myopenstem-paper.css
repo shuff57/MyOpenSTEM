@@ -1090,16 +1090,17 @@ body.stem-paper-shell details:is(.stem-course-more-tools, .assignment-timing)[op
 .stem-paper-shell input[type="date"] + input[type="time"] { margin-inline-start: .6em; }
 
 /* Buttons line up with the text above them */
-.stem-paper-shell :is(.midwrapper, #app) :is(button, input[type="submit"], input[type="button"], a.abutton) { margin-inline: 0 6px; }
+.stem-paper-shell .midwrapper :where(button:not(.linkbutton), input[type="submit"], input[type="button"], a.abutton):where(:not(.tox *)) { margin-inline: 0 6px; }
 
 /* Things to press are big enough to press */
-.stem-paper-shell :is(.bigquestionwrap, .gb-savebar) button { min-height: 32px; }
+.stem-paper-shell :is(.bigquestionwrap, .gb-savebar) button:where(:not(.linkbutton, .tox *)) { min-height: 32px; }
 @media (max-width: 640px) {
-  .stem-paper-shell :is(.midwrapper, #app) :is(button, input[type="submit"], input[type="button"], a.abutton, select):not(.linkbutton) { min-height: 44px; }
+  .stem-paper-shell :is(.midwrapper, #app) :is(button, input[type="submit"], input[type="button"], a.abutton, select):where(:not(.linkbutton, .tox *)) { min-height: 44px; }
+  .stem-paper-shell #app .question-jumper-list button { min-inline-size: 44px; }
   .stem-paper-shell :is(.midwrapper, #app) a.abutton { display: inline-flex; align-items: center; justify-content: center; }
   /* a bar stuck to the bottom of a phone hid the score it saves */
   .stem-paper-shell .gb-savebar { position: static; }
 }
 
 .stem-paper-shell .stem-roster-table > table { inline-size: 100%; }
-.stem-paper-shell .stem-course-views { margin-block-start: 1rem; }
+.stem-paper-shell.stem-course-page #viewbuttoncont.stem-course-views { margin-block-start: 1rem; }
