@@ -51,19 +51,19 @@ $pagetitle = _('Join a class as a student');
 $escape = [Sanitize::class, 'encodeStringForDisplay'];
 require __DIR__ . '/header.php';
 ?>
-<div class="breadcrumb"><a href="index.php"><?= _('My courses') ?></a></div>
+<div class="breadcrumb"><a href="index.php"><?= _('My classes') ?></a></div>
 <div class="pagetitle"><h1><?= $pagetitle ?></h1></div>
 
 <?php if (!$eligible) { ?>
-    <p><?= _('Link your LeftHandDev sign-in to this MyOpenSTEM account to join a course through this form.') ?></p>
+    <p><?= _('Link your LeftHandDev sign-in to this MyOpenSTEM account to join a class through this form.') ?></p>
     <p><a href="actions.php?action=logout"><?= _('Sign out to link your account') ?></a></p>
 <?php } else { ?>
     <?php if ($joinCourse) { ?>
         <p role="status"><?= sprintf(_('You’re enrolled in %s.'), $escape($joinCourse['name'])) ?></p>
         <?php if ((int)$joinCourse['startdate'] <= time()) { ?>
-            <p><a class="abutton primary" href="course/course.php?cid=<?= (int)$joinCourse['id'] ?>"><?= _('Open course') ?></a></p>
+            <p><a class="abutton primary" href="course/course.php?cid=<?= (int)$joinCourse['id'] ?>"><?= _('Open class') ?></a></p>
         <?php } else { ?>
-            <p><?= _('You can open the course from My courses when it starts.') ?></p>
+            <p><?= _('You can open the class from My classes when it starts.') ?></p>
         <?php } ?>
     <?php } else if (($notice['result'] ?? null) === 'pending') { ?>
         <p role="status"><?= _('Your request is waiting for teacher approval. Check this page or Messages for a decision.') ?></p>
@@ -88,7 +88,7 @@ require __DIR__ . '/header.php';
         </p>
     </form>
     <?php if ($requests) { ?>
-        <h2><?= _('Your course requests') ?></h2>
+        <h2><?= _('Your class requests') ?></h2>
         <ul>
         <?php foreach ($requests as $request) { ?>
             <li>
@@ -97,7 +97,7 @@ require __DIR__ . '/header.php';
                     1 => _('Approved'), 2 => _('Declined'), default => _('Waiting for teacher approval'),
                 } ?></span>
                 <?php if ($request['studentid'] !== null && (int)$request['startdate'] <= time() && in_array((int)$request['available'], [0,2], true)) { ?>
-                    <a href="course/course.php?cid=<?= (int)$request['id'] ?>"><?= _('Open course') ?></a>
+                    <a href="course/course.php?cid=<?= (int)$request['id'] ?>"><?= _('Open class') ?></a>
                 <?php } ?>
             </li>
         <?php } ?>

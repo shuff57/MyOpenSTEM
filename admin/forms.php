@@ -557,10 +557,10 @@ switch($action) {
                 if (empty($_COOKIE['fromltimenu'])) {
                     echo " <a href=\"../course/course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
                 }
-                echo _('Course Settings') , '</div>';
+                echo _('Class Settings') , '</div>';
 			}
 			echo '<div id="headerforms" class="pagetitle"><h1>';
-			echo _('Course Settings');
+			echo _('Class Settings');
 			echo '</h1></div>';
 			if ($line['ownerid']!=$userid) {
 				echo '<p>'.sprintf(_('You are a teacher in this course, but <b>%s</b> is the course owner, and the only one who can modify the course settings'),
@@ -799,13 +799,13 @@ switch($action) {
             if (empty($_COOKIE['fromltimenu'])) {
                 echo " <a href=\"../course/course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
             }
-            echo _('Course Settings') , '</div>';
+            echo _('Class Settings') , '</div>';
         }
 		echo '<div id="headerforms" class="pagetitle"><h1>';
 		if ($action=='modify') {
-			echo _('Course Settings');
+			echo _('Class Settings');
 		} else {
-			echo _('Add New Course');
+			echo _('Add New Class');
 		}
 		echo '</h1></div>';
 

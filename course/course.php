@@ -477,7 +477,7 @@ $stemNavBadges = [
 ];
 // what only the student's side column offered, for the header's Menu
 if (!isset($teacherid)) {
-	$stemClassMenu = [['coursemap.php?cid=' . $cid, _('Course Map')]];
+	$stemClassMenu = [['coursemap.php?cid=' . $cid, _('Class Map')]];
 	if ($myrights > 5 && $allowunenroll == 1 && !isset($_SESSION['ltiitemtype'])) {
 		$stemClassMenu[] = ['../forms.php?action=unenroll&cid=' . $cid, _('Leave this class')];
 	}
@@ -619,7 +619,7 @@ if ($overwriteBody==1) {
 			echo '<br/>';
 			echo '<a href="showcalendar.php?cid=' . $cid . '">' . _('Calendar') . '</a><br/>';
 		}
-		echo '<a href="coursemap.php?cid=' . $cid . '">' . _('Course Map') . '</a><br/>';
+		echo '<a href="coursemap.php?cid=' . $cid . '">' . _('Class Map') . '</a><br/>';
 		echo '<a href="#" class="togglecontrol" aria-controls="navtoolmore">' . _('More...') . '</a>';
 	  	echo '<span id="navtoolmore" style="display:none">';
 		echo '<br/>&nbsp;<a href="coursereports.php?cid=' . $cid . '">' . _('Reports') . '</a><br/>';
@@ -637,7 +637,7 @@ if ($overwriteBody==1) {
 			<a href="managelibs.php?cid=<?php echo $cid ?>"><?php echo _('Libraries'); ?></a>
 		</p>
         <details class="stem-course-more-tools">
-            <summary><?= _('Course management tools') ?></summary>
+            <summary><?= _('Class management tools') ?></summary>
 <?php
 		if ($allowcourseimport) {
 ?>
@@ -648,7 +648,7 @@ if ($overwriteBody==1) {
 <?php
 		}
 ?>
-		<p><b><?php echo _('Course Items'); ?></b><br/>
+		<p><b><?php echo _('Class Items'); ?></b><br/>
 			<a href="copyitems.php?cid=<?php echo $cid ?>"><?php echo _('Copy From...'); ?></a><br/>
 			<a href="../admin/ccexport.php?cid=<?php echo $cid ?>"><?php echo _('Export'); ?></a>
 		<?php if (!isset($CFG['GEN']['noimathasimportfornonadmins']) || $myrights>=100) { ?>
@@ -671,7 +671,7 @@ if ($overwriteBody==1) {
 		</p>
         </details>
 		<p>
-			<a href="../admin/forms.php?action=modify&id=<?php echo $cid ?>&cid=<?php echo $cid ?>"><?php echo _('Course Settings'); ?></a><br/>
+			<a href="../admin/forms.php?action=modify&id=<?php echo $cid ?>&cid=<?php echo $cid ?>"><?php echo _('Class Settings'); ?></a><br/>
 			<a href="<?php echo $imasroot ?>/help.php?section=coursemanagement"><?php echo _('Class help'); ?></a>
 			<?php if ($stemHeaderBrand === null) { ?><br/><a href="../actions.php?action=logout"><?php echo _('Log Out'); ?></a><?php } ?>
 		</p>
@@ -705,7 +705,7 @@ if ($overwriteBody==1) {
 		if (($toolset&1)==0) {
 			echo '<a href="showcalendar.php?cid='.$cid.'" class="essen">'._('Calendar').'</a><br/>';
 		}
-		echo '<a href="coursemap.php?cid='.$cid.'">'._('Course Map').'</a>';
+		echo '<a href="coursemap.php?cid='.$cid.'">'._('Class Map').'</a>';
 		echo '</p>';
         if (($toolset&4)==0) {
             echo '<p><a href="gradebook.php?cid='. $cid .'" class="essen">' . _('Gradebook') . '</a> ';
@@ -741,7 +741,7 @@ if ($overwriteBody==1) {
 			</p>
 			<?php
 			if ($myrights > 5 && $allowunenroll==1) {
-				echo "<p><a href=\"../forms.php?action=unenroll&cid=$cid\">", _('Unenroll From Course'), "</a></p>\n";
+				echo "<p><a href=\"../forms.php?action=unenroll&cid=$cid\">", _('Unenroll From Class'), "</a></p>\n";
 			}
 		}
 			?>
@@ -810,8 +810,8 @@ if ($overwriteBody==1) {
            $courseTour[] = [
                'title' => _('See what students see'),
                'body' => $stemHeaderBrand !== null
-                   ? _('Choose Student view to see the course from a student’s perspective. Choose Teacher view to return.')
-                   : _('Choose Student in the course view controls. Choose Instructor to return.'),
+                   ? _('Choose Student view to see the class from a student’s perspective. Choose Teacher view to return.')
+                   : _('Choose Student in the class view controls. Choose Instructor to return.'),
                'action' => $inInstrStuView
                    ? [_('Return to teacher view'), "course.php?cid=$cid&quickview=off&teachview=1"]
                    : [_('Open Student view'), "course.php?cid=$cid&quickview=off&stuview=on"],
@@ -828,7 +828,7 @@ if ($overwriteBody==1) {
                    $courseTour[2]['action'] = [_('Open gradebook'), "gradebook.php?cid=$cid"];
                }
            }
-           $tourTitle = _('Teaching in this course');
+           $tourTitle = _('Teaching in this class');
        } else {
            $courseTour[] = [
                'title' => _('Open an assignment'),
@@ -851,9 +851,9 @@ if ($overwriteBody==1) {
                    'action' => [_('Open Gradebook'), "gradebook.php?cid=$cid"],
                ];
            }
-           $tourTitle = _('Getting around this course');
+           $tourTitle = _('Getting around this class');
        }
-       stemOnboarding(_('Course tour'), $tourTitle, $courseTour, $staticroot);
+       stemOnboarding(_('Class tour'), $tourTitle, $courseTour, $staticroot);
    }
 
    if (count($items)>0) {
@@ -886,9 +886,8 @@ if ($overwriteBody==1) {
    } else {
 	   if (isset($teacherid) && $quickview!='on') {
 	   	   if ($_GET['folder']=='0') {
-			echo '<p><b>',_('Welcome to your course'),'!</b></p>';
-			echo '<p>',sprintf(_('To start by copying from another course, use the %s Course Items: Copy %s link along the left side of the screen.'),'<a href="copyitems.php?cid='.$cid.'">','</a>'),'</p>';
-			echo '<p>',_('If you want to build from scratch, use the "Add An Item" pulldown below to get started.'),'</p><p>&nbsp;</p>';
+			echo '<p><b>',_('Your class is ready for its first assignment.'),'</b></p>';
+			echo '<p>',sprintf(_('Press New assignment to make one, or %scopy from another class%s.'),'<a href="copyitems.php?cid='.$cid.'">','</a>'),'</p>';
 	   	   }
 	   	// $_GET['folder'] is sanitized in generateadditem()
 	   	echo generateadditem($_GET['folder'],'t');
@@ -927,9 +926,9 @@ function makeTopMenu() {
 			$views = [
 				'teacher' => [_('Teacher view'), 'quickview=off&teachview=1'],
 				'student' => [_('Student view'), 'quickview=off&stuview=on'],
-				'reorder' => [_('Reorder course items'), 'quickview=on&teachview=1'],
+				'reorder' => [_('Reorder class items'), 'quickview=on&teachview=1'],
 			];
-			echo '<nav id="viewbuttoncont" class="stem-course-views" aria-label="' . _('Course views') . '">';
+			echo '<nav id="viewbuttoncont" class="stem-course-views" aria-label="' . _('Class views') . '">';
 			foreach ($views as $key => [$label, $query]) {
 				$current = $key === $view ? ' class="buttonactive" aria-current="page"' : ' class="buttoninactive"';
 				echo '<a' . $current . ' href="course.php?cid=' . $cid . '&amp;' . str_replace('&', '&amp;', $query) . '">' .
@@ -937,7 +936,7 @@ function makeTopMenu() {
 			}
 			echo '</nav>';
 			if ($inInstrStuView) {
-				echo '<p class="stem-course-preview-note">' . _('You are previewing this course as a student.') . '</p>';
+				echo '<p class="stem-course-preview-note">' . _('You are previewing this class as a student.') . '</p>';
 			}
 		} else {
 			echo '<div id="viewbuttoncont" class="hideinmobile">';
