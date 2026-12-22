@@ -574,7 +574,7 @@ if ($overwriteBody==1) {
 			} else {
 				$incclass = '';
 			}
-			echo '<button type="button" id="leftcontenttoggle" '.$incclass.' aria-controls="leftcontent" aria-expanded="false" aria-label="'._('Navigation menu').'"><img alt="" src="'.$staticroot.'/img/menu.svg"></button> ';
+			echo '<button type="button" id="leftcontenttoggle" '.$incclass.' aria-controls="leftcontent" aria-expanded="false"'.(isset($teacherid) ? '' : ' aria-label="'._('Navigation menu').'"').'><img alt="" src="'.$staticroot.'/img/menu.svg">'.(isset($teacherid) ? ' <span>'._('Class tools').'</span>' : '').'</button> ';
 		}
 		echo $curBreadcrumb;
 		?>
@@ -790,10 +790,11 @@ if ($overwriteBody==1) {
    }
    if (isset($teacherid) && $quickview !== 'on' && $_GET['folder'] == '0') {
        if (!empty($_GET['stemassigned'])) {
-           echo stemAssignedNotice($cid, Sanitize::onlyInt($_GET['stemassigned']), $items);
+           $stemSaid = stemAssignedNotice($cid, Sanitize::onlyInt($_GET['stemassigned']), $items, $stemNoStudents);
+           echo $stemSaid;
        }
        if ($stemNoStudents) {
-           echo '<div class="stem-no-students"><p>' . _('Your class has no students yet.') . '</p>'
+           echo '<div class="stem-no-students">' . (empty($stemSaid) ? '<p>' . _('Your class has no students yet.') . '</p>' : '')
                . '<p><a class="abutton primary" href="addstudents.php?cid=' . $cid . '">' . _('Add students') . '</a></p></div>';
        }
        if ($stemToGrade > 0) {

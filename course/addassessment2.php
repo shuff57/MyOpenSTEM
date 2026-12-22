@@ -1087,7 +1087,7 @@ if ($overwriteBody==1) {
 	?>
 
     <?php if (isset($_GET['id'])) { ?>
-        <div class="submit">
+        <div class="submit stem-save">
             <input type="submit" onclick="showinvalid(event)" value="<?= Sanitize::encodeStringForDisplay($savetitle) ?>">
         </div>
     <?php } ?>

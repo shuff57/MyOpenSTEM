@@ -360,3 +360,17 @@ div.tox-tinymce {
         display: none;
     }
 }
+
+/* the add buttons stay with the question list while it scrolls */
+#addbar[data-always] {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 10px 0 0;
+    padding: 8px 0;
+    background: var(--stem-surface, #fff);
+}

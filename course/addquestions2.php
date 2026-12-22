@@ -408,24 +408,33 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         var assessver = '$aver';
         var qscolmask = $qscolmask;
 		</script>";
-    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122222e\"></script>";
+    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122222g\"></script>";
     if (!$beentaken && $aver > 1) {
         $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=6\"></script>";
     }
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>";
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=121526\"></script>";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=122222q\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=080818\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122222c\" type=\"text/css\" />";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122222f\" type=\"text/css\" />";
     if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122222\" type=\"text/css\" />";
+        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122222f\" type=\"text/css\" />";
     }
     $placeinhead .= '<script>
         $(function() {
             if (window.top != window.self) {
                $("#addbar").removeClass("footerbar").removeClass("sr-only"); 
             } 
+        });
+        // the add buttons stay in view above the list, and wake up once something is ticked
+        function stemAddbarState() {
+            var none = $("#selq input[type=checkbox]:checked").length == 0;
+            $("#addbar").find("button.primary, button.secondary, button[data-needs-tick]").prop("disabled", none);
+        }
+        $(function() {
+            stemAddbarState();
+            $(document).on("click change", "#selq, #addbar", function() { setTimeout(stemAddbarState, 0); });
         });
         </script>';
 	$loadiconfont = true;
@@ -552,7 +561,7 @@ if ($overwriteBody==1) {
 		</div>
         <div class="assignment-overview-actions">
             <?php if (!$beentaken) { ?>
-                <a class="authoring-button primary" href="#potential-questions"><?php echo _('Browse question library'); ?></a>
+                <a class="authoring-button" href="#potential-questions"><?php echo _('Browse question library'); ?></a>
             <?php } ?>
             <?php if (!$beentaken && $aver > 1) { ?>
                 <a class="authoring-button" href="#quick-question"><?php echo _('Write a question'); ?></a>
@@ -586,7 +595,7 @@ if ($overwriteBody==1) {
 ?>
 	<div class="authoring-alert" role="alert">
 	<h2><?php echo _("Warning") ?></h2>
-	<p><?php echo _('Students have started this assignment. If you change points, their scores are worked out again.'); ?>
+	<p><?php echo _('Students have started this assignment, so questions can\'t be added or removed. If you change points, their scores are worked out again.'); ?>
 	</p>
 	<p><input type=button value="Clear all student attempts" onclick="window.location='addquestions2.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>&clearattempts=ask'">
 	<a href="isolateassessgrade.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>" target="_blank">
@@ -654,7 +663,7 @@ if ($overwriteBody==1) {
 	if ($displaymethod=='VideoCue' || $displaymethod == 'video_cued') {
 		echo '<p class="assignment-stat-note"><input type=button value="'._('Define Video Cues').'" onClick="window.location=\'addvideotimes.php?cid='.$cid.'&from=addq2&aid='.$aid.'\'"/></p>';
 	} else if ($displaymethod == 'full') {
-		echo '<p class="assignment-stat-note">'._('You can break your assignment into pages with the +Text button and the New Page option.').'</p>';
+		echo '<p class="assignment-stat-note">'._('You can break your assignment into pages with the Add instructions button and the New Page option.').'</p>';
 	}
 ?>
 	</section>
@@ -697,11 +706,11 @@ if ($overwriteBody==1) {
 	outputSearchUI($searchtype, $searchterms, $search_results, 'addquestions');
 ?>
 
-<div id="addbar" class="sr-only">
-    <div class="dropup inlinediv splitbtn">
+<div id="addbar" data-always="1">
+    <div class="dropdown inlinediv splitbtn">
         <button type="button" class="primary" onclick="addusingdefaults(false)">
             <?php echo _('Add selected questions'); ?>
-        </button><button type="button" class="primary dropdown-toggle arrow-up" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+        </button><button type="button" class="primary dropdown-toggle arrow-down" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
             <span class="sr-only"><?php echo _('Options for adding'); ?></span>
         </button>
         <ul class="dropdown-menu">
@@ -719,14 +728,14 @@ if ($overwriteBody==1) {
     <button type="button" class="secondary" onclick="previewsel('selq')">
         <?php echo _('Preview Selected'); ?>
     </button>
-    <button type="button" class="plain" onclick="chkAllNone('selq','nchecked[]',false);$('#addbar.footerbar').addClass('sr-only');">
+    <button type="button" class="plain" onclick="chkAllNone('selq','nchecked[]',false);$('#addbar.footerbar').addClass('sr-only');" data-needs-tick="1">
         <?php echo _('Clear Selection'); ?>
     </button>
     <button type="button" class="plain" onclick="return chkAllNone('selq','nchecked[]',true)">
         <?php echo _('Select All'); ?>
     </button>
-    <div class="dropup inlinediv">
-        <button type="button" class="plain dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="<?= _('More selection actions') ?>">
+    <div class="dropdown inlinediv">
+        <button type="button" class="plain dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="<?= _('More selection actions') ?>" data-needs-tick="1">
         ⋮
         </button>
         <ul class="dropdown-menu">

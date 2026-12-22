@@ -907,7 +907,7 @@ function gbstudisp($stu) {
 				echo '<span class="pii-full-name">'.Sanitize::encodeStringForDisplay($gbt[1][0][0]).'</span>';
 			} else {
 			$stuidx = array_search($stu, array_column($stulist, 0));
-			echo '<button type="button" class="plain prevnext" id="prevstu"'.($stuidx===0?' disabled':'').' onclick="stepstu(-1)" title="'._('Previous student').'" aria-label="'._('Previous student').'">&lt;</button> ';
+			echo '<button type="button" class="plain prevnext" id="prevstu"'.($stuidx===0?' disabled':'').' onclick="stepstu(-1)" title="'._('Previous student').'">&lt; '._('Previous').'</button> ';
 			echo '<select id="userselect" class="pii-full-name" style="border:0;font-size:1.1em;font-weight:bold" onchange="chgstu(this)" aria-label="'._('Student to display. Will reload the page.') .'">';
 			$lastsec = '';
 			foreach ($stulist as $row) {
@@ -924,7 +924,7 @@ function gbstudisp($stu) {
 			}
 			if ($lastsec!='') {echo '</optgroup>';}
 			echo '</select>';
-			echo ' <button type="button" class="plain prevnext" id="nextstu"'.($stuidx===count($stulist)-1?' disabled':'').' onclick="stepstu(1)" title="'._('Next student').'" aria-label="'._('Next student').'">&gt;</button>';
+			echo ' <button type="button" class="plain prevnext" id="nextstu"'.($stuidx===count($stulist)-1?' disabled':'').' onclick="stepstu(1)" title="'._('Next student').'">'._('Next').' &gt;</button>';
 			}
 			echo '<img id="updatingicon" style="display:none" src="'.$staticroot.'/img/updating.gif" alt="Updating..."/>';
 			echo ' <span class="small">('.Sanitize::encodeStringForDisplay($gbt[1][0][1]).')</span>';
@@ -1937,6 +1937,8 @@ function gbinstrdisp() {
 	//print_r($gbt);
 	//echo "<script type=\"text/javascript\" src=\"$imasroot/javascript/tablesorter.js?v=120326\"></script>\n"; in placeinhead
 	echo "<div id=\"tbl-container\">";
+	echo '<p class="stem-scroll-hint" hidden>'._('Swipe the table sideways to see more.').'</p>';
+	echo '<script>$(function(){var t=document.getElementById("myTable"),w=document.documentElement.clientWidth;if(t&&w<=640&&t.offsetWidth>w-20){$(".stem-scroll-hint").removeAttr("hidden");}});</script>';
 	echo '<div id="bigcontmyTable">';
 	if ($headerslocked) {
 		echo '<div id="tblcontmyTable" class="sticky-table" role="region" tabindex="0" aria-label="'._('Gradebook scores').'">';

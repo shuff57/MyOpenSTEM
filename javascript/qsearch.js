@@ -512,7 +512,10 @@ function displayQuestionList(results) {
         labelTableCells(questionTable);
     }
     $(".dropdown-toggle").dropdown();
-    if (window.top == window.self && document.getElementById("addbar")) {
+    var addbar = document.getElementById("addbar");
+    if (addbar && addbar.hasAttribute("data-always")) {
+        if (typeof stemAddbarState === "function") { stemAddbarState(); }
+    } else if (window.top == window.self && addbar) {
          $("#addbar.footerbar").addClass("sr-only");
          $("#selq input[type=checkbox]").on("change", function () {
              if (!$("#addbar").hasClass("nofooterbar")) {
