@@ -67,8 +67,8 @@ if ($result === null) {
         echo '<p>' . _('Students make their own account and join. Give them these:') . '</p><dl>';
         echo '<dt>' . _('Web address') . '</dt><dd>' . Sanitize::encodeStringForDisplay($GLOBALS['basesiteurl'])
             . '/forms.php?action=newuser</dd>';
-        echo '<dt>' . _('Course ID') . '</dt><dd>' . $cid . '</dd>';
-        echo '<dt>' . _('Enrollment Key') . '</dt><dd>'
+        echo '<dt>' . _('Class ID') . '</dt><dd>' . $cid . '</dd>';
+        echo '<dt>' . _('Class key') . '</dt><dd>'
             . ($key === '' ? _('None needed') : Sanitize::encodeStringForDisplay($key)) . '</dd></dl>';
     } else {
         echo '<p>' . _('This class is closed to new students. You can open it in Course Settings.') . '</p>';

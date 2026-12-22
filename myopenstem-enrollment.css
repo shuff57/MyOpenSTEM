@@ -81,6 +81,14 @@ body.stem-enrollment {
     font: inherit;
 }
 
+.stem-enrollment .enrollment-problem {
+    padding: .7em .9em;
+    border: 1px solid #e3a3a3;
+    border-radius: var(--stem-radius, 8px);
+    background: #fdf0f0;
+    color: #8f1d1d;
+}
+
 .stem-enrollment .enrollment-help {
     margin: 0 0 1rem;
     color: var(--stem-quiet);

@@ -509,9 +509,9 @@ if (!$pendingEducator && ($myrights <= 10 || count($page_studentCourseData) > 0)
 		];
 	} else if ($myrights > 5 && !str_starts_with($username, 'lti-')) {
 		$homeSteps[] = [
-			'title' => _('Join your course'),
-			'body' => _('Use the enrollment link from your teacher, or choose Join a course. Enter the Course ID and the enrollment key if your teacher gave you one.'),
-			'action' => [_('Join a course'), $joinCoursePath],
+			'title' => _('Join your class'),
+			'body' => _('Use the link from your teacher, or choose Join a class and enter the class ID and class key they gave you.'),
+			'action' => [_('Join a class'), $joinCoursePath],
 			'media' => 'student-join-course',
 		];
 	} else if (str_starts_with($username, 'lti-')) {
@@ -637,7 +637,7 @@ function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 	if ($type === 'teach' && $myrights > 39) {
 		echo '<a class="abutton" href="admin/addcourse.php">', _('Add course'), '</a>';
 	} else if ($canJoin) {
-		echo '<a class="abutton" href="', Sanitize::encodeStringForDisplay($joinCoursePath), '">', _('Join a course'), '</a>';
+		echo '<a class="abutton" href="', Sanitize::encodeStringForDisplay($joinCoursePath), '">', _('Join a class'), '</a>';
 	}
 	echo '</div>';
 	echo '<div class="blockitems"><ul class="courselist courselist-'.$type.'">';

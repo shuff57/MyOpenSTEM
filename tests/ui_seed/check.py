@@ -427,6 +427,41 @@ def check_create_assignment(browser):
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
 
 
+def check_join_class(browser):
+    """Joining and signing in: a mistake stays on the form, and success names the class."""
+    try:
+        for size in SIZES:
+            context = browser.new_context(viewport={"width": SIZES[size][0], "height": SIZES[size][1]})
+            page = context.new_page()
+            sign_in(page, "kmorgan", "not-the-password")
+            assert page.locator("#username").input_value() == "kmorgan", "the username was thrown away"
+            context.close()
+
+        context, page = open_page(browser, "phone", "kmorgan")
+        for cid, key, said in (("999", "x", "No class has that ID"), ("1", "", "needs a class key"),
+                               ("1", "river24", "class key is not right")):
+            go(page, "/forms.php?action=enroll")
+            page.get_by_label("Class ID").fill(cid)
+            page.get_by_label("Class key").fill(key)
+            page.get_by_role("button", name="Join class").click()
+            page.get_by_role("alert").filter(has_text=said).wait_for()
+            assert page.get_by_label("Class ID").input_value() == cid and overflow(page) <= 0, said
+            assert page.get_by_role("link", name="Grades").count() == 0, "class tabs before joining"
+        page.get_by_label("Class key").fill("river42")
+        page.get_by_role("button", name="Join class").click()
+        page.get_by_text("You joined Algebra 1 - Period 3.").wait_for()
+        page.get_by_role("link", name="Open Algebra 1 - Period 3").click()
+        page.wait_for_url("**/course/course.php?cid=1*")
+        go(page, "/forms.php?action=enroll")
+        page.get_by_label("Class ID").fill("1")
+        page.get_by_label("Class key").fill("river42")
+        page.get_by_role("button", name="Join class").click()
+        page.get_by_text("You are already in Algebra 1 - Period 3.").wait_for()
+        context.close()
+    finally:
+        subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
+
+
 def main():
     wanted = sys.argv[1:]
     checks = [(name, run) for name, run in globals().items() if name.startswith("check_")

@@ -20,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['course_action'] ?? null;
     $key = $_POST['enrollment_key'] ?? '';
     if (!$eligible || !$courseId || !in_array($action, ['join','request'], true) || !is_string($key) || strlen($key) > 255) {
-        $error = _('Enter the course ID your teacher gave you.');
+        $error = _('Enter the class ID your teacher gave you.');
     } else {
         $DBH->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         try {
@@ -47,7 +47,7 @@ if (isset($notice['result']) && in_array($notice['result'], ['joined','already']
     $joinCourse = $stmt->fetch(PDO::FETCH_ASSOC);
 }
 $requests = $eligible ? studentUserRequests($DBH, $uid) : [];
-$pagetitle = _('Join a course as a student');
+$pagetitle = _('Join a class as a student');
 $escape = [Sanitize::class, 'encodeStringForDisplay'];
 require __DIR__ . '/header.php';
 ?>
@@ -72,18 +72,18 @@ require __DIR__ . '/header.php';
     <?php } ?>
     <?php if ($error !== '') { ?><p class="noticetext" role="alert"><?= $escape($error) ?></p><?php } ?>
     <form id="pageform" method="post">
-        <p><?= _('Use the course ID and enrollment key from your teacher. If you don’t have a key, request teacher approval.') ?></p>
+        <p><?= _('Use the class ID and class key from your teacher. If you don’t have a key, request teacher approval.') ?></p>
         <input type="hidden" name="access_token" value="<?= $escape(accessRequestToken()) ?>">
         <div class="stem-request-fields">
-            <label class="stem-request-field"><?= _('Course ID') ?>
+            <label class="stem-request-field"><?= _('Class ID') ?>
                 <input name="courseid" inputmode="numeric" pattern="[0-9]+" required value="<?= $courseId ?: '' ?>">
             </label>
-            <label class="stem-request-field"><?= _('Enrollment key') ?>
+            <label class="stem-request-field"><?= _('Class key') ?>
                 <input name="enrollment_key" maxlength="255" autocomplete="off">
             </label>
         </div>
         <p>
-            <button class="primary" type="submit" name="course_action" value="join"><?= _('Join course') ?></button>
+            <button class="primary" type="submit" name="course_action" value="join"><?= _('Join class') ?></button>
             <button type="submit" name="course_action" value="request"><?= _('Request teacher approval') ?></button>
         </p>
     </form>
