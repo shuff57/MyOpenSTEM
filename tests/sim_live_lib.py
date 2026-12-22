@@ -94,11 +94,14 @@ class Student:
     def __init__(self, browser):
         self.ctx = browser.new_context(**DEVICES[DEVICE]) if DEVICE else None
         self.page = self.ctx.new_page() if DEVICE else browser.new_page(viewport=VIEWPORT)
-        self.errs, self.calls = [], []
+        self.errs, self.calls, self.beacons = [], [], []
         self.page.on("pageerror", lambda e: self.errs.append("pageerror: " + str(e)))
         self.page.on("console", lambda m: self.errs.append("console: " + m.text[:200]) if m.type == "error" else None)
         self.page.on("request", lambda r: self.calls.append(r.url.replace(BASE, "").split("?")[0])
                      if "/assess2/" in r.url and "/vue/" not in r.url and r.method == "POST" else None)
+        # sendBeacon requests only: what the page sends as it closes, not the timed autosave
+        self.page.on("request", lambda r: self.beacons.append(r.url.replace(BASE, "").split("?")[0])
+                     if r.resource_type == "ping" else None)
         self.page.goto(BASE + "/index.php")
         self.page.fill("input[name=username]", "projstu")
         self.page.fill("input[name=password]", PW)
