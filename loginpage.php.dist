@@ -136,7 +136,6 @@ require 'header.php';
         <nav class="stem-login-resources" aria-label="<?= _('Help and resources') ?>">
             <a href="<?= $imasroot ?>/info/enteringanswers.php"><?= _('Answer entry help') ?></a>
             <a href="<?= $imasroot ?>/docs/docs.php"><?= _('Instructor documentation') ?></a>
-            <a href="<?= $imasroot ?>/diag/index.php"><?= _('Diagnostics') ?></a>
         </nav>
     </div>
 

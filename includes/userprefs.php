@@ -216,7 +216,8 @@ function getQsearchColDefs() {
 }
 
 function getQsearchColDefault($context) {
-	return $context == 'manageq' ? (1|2|4|8|32|64) : (1|2|4|8|16);
+	// while picking questions for an assignment, the type is enough; the rest can be turned on in the profile
+	return $context == 'manageq' ? (1|2|4|8|32|64) : 4;
 }
 
 function getQsearchColMask($context) {

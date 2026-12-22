@@ -611,6 +611,11 @@ if ($overwriteBody==1) {
 	<?php
 	} else if (!isset($CFG['CPS']['leftnavtools']) || $CFG['CPS']['leftnavtools']!==false) {
 
+		// with the header tabs there is nothing everyday left here, so it all folds away
+		if ($stemHeaderBrand !== null) {
+			echo '<details class="stem-course-more-tools"><summary>' . _('Class management tools') . '</summary>';
+			$stemToolsOpen = true;
+		}
 		echo '<p><b>' . _('Tools') . '</b><br/>';
 		if ($stemHeaderBrand === null) { // otherwise these are the header tabs
 			echo '<a href="listusers.php?cid=' . $cid . '" class="essen">' . _('Roster') . '</a><br/>';
@@ -636,8 +641,10 @@ if ($overwriteBody==1) {
 			<a href="manageqset.php?cid=<?php echo $cid ?>"><?php echo _('Manage questions'); ?></a><br/>
 			<a href="managelibs.php?cid=<?php echo $cid ?>"><?php echo _('Libraries'); ?></a>
 		</p>
+<?php if (empty($stemToolsOpen)) { ?>
         <details class="stem-course-more-tools">
             <summary><?= _('Class management tools') ?></summary>
+<?php } ?>
 <?php
 		if ($allowcourseimport) {
 ?>

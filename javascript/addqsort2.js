@@ -1236,7 +1236,7 @@ function generateTable() {
     var ln = 0;
     var pttotal = 0;
     var html = "";
-    var totalcols = 9; // the ID column is hidden
+    var totalcols = 8; // the ID and Avg Time columns are hidden
     var tottime = 0;
     var totstdev = 0;
     var totcnt = 0;
@@ -1256,7 +1256,7 @@ function generateTable() {
         _("Preview") +
         "</th><th>" +
         _("Type") +
-        "</th><th>" +
+        "</th><th class='stem-qid'>" +
         _("Avg Time") +
         "</th>";
     html += "<th>" + _("Points");
@@ -1824,7 +1824,7 @@ function generateTable() {
                         "</button></td>"; //Preview
                 }
                 html += "<td>" + curitems[j][3] + "</td>"; //question type
-                html += "<td class=c>";
+                html += "<td class='c stem-qid'>";
                 if (curitems[j][8][3] > 4) {   
                     html +=
                         "<span data-tip=\""+_('Avg score on first try: ') +

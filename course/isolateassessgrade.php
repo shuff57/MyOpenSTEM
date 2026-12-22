@@ -189,6 +189,7 @@
 	echo '<div id="headerisolateassessgrade" class="pagetitle"><h1>';
 	echo Sanitize::encodeStringForDisplay(sprintf(_('Grades for %s'), $name)).'</h1></div>';
 
+	ob_start(); // shown under the scores: who has finished comes first
 	echo '<div class="cpmid stem-tool-group" role="group" aria-label="'._('Assessment grade tools').'">';
 	if ($aver > 1 && isset($teacherid) && !isset($_SESSION['stuview'])) {
 	    echo '<a class="abutton stem-grade-review-link" href="stemstudio.php?cid='.$cid.'&amp;aid='.$aid.'&amp;tab=ai#studio-grade-review">'
@@ -196,6 +197,7 @@
 	}
 	$itemAnalysisPage = $aver > 1 ? 'gb-itemanalysis2.php' : 'gb-itemanalysis.php';
 	echo '<a class="abutton" href="'.$itemAnalysisPage.'?cid='.$cid.'&amp;aid='.$aid.'">'._('Item analysis').'</a></div>';
+	$stemGradeTools = ob_get_clean();
 
 	echo "<p>$totalpossible "._('points possible').'. ';
     if ($hassection && empty($tutorsection)) {
@@ -713,6 +715,7 @@
 	if ($aver > 1) {
 		echo '</details>';
 	}
+	echo $stemGradeTools;
 	require_once "../footer.php";
 
 

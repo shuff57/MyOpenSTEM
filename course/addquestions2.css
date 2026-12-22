@@ -118,8 +118,13 @@ tr.textsegmentrow td {
 	padding: 0px 5px;
 }
 
+/* the site theme paints odd rows green, which reads as a status */
+.teacher-authoring .questions-in-assessment tr.odd,
+.teacher-authoring .questions-in-assessment tr.odd > * {
+    background-color: var(--stem-tint, #f4f6f8);
+}
 .zebra tbody tr:nth-of-type(even) {
-    background-color: #dfd;
+    background-color: var(--stem-tint, #f4f6f8); /* green read as a status */
 }
 .searchbar {
     align-items: stretch;
@@ -325,7 +330,7 @@ div.tox-tinymce {
 	}
 }
 
-/* question numbers in the database mean nothing to a teacher */
+/* database question numbers and a mostly empty average time: columns a teacher does not need here */
 .teacher-authoring .questions-in-assessment .stem-qid {
     display: none !important;
 }
