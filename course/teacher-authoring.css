@@ -1145,3 +1145,10 @@ body.teacher-authoring-body {
         text-align: center;
     }
 }
+
+/* one filled button in the library: the one that adds what was ticked */
+.teacher-authoring.addquestions-page #searchbtngrp button.primary {
+    border-color: var(--ta-border-strong);
+    background: var(--ta-surface);
+    color: var(--ta-ink);
+}

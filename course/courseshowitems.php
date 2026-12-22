@@ -276,7 +276,6 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
             $blocklist[] = $i + 1;
         }
     }
-    if ($canedit) {echo generateadditem($parent, 't');}
     for ($i = 0; $i < count($items); $i++) {
         if (is_array($items[$i])) { //if is a block
             if (!isset($items[$i]['items'])) {
@@ -1172,7 +1171,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
 
                     echo '<span class="instronly">';
                     if ($line['allowlate'] > 0) {
-                        echo ' <span data-tip="', _('LatePasses Allowed'), '">', _('LP'), '</span> ';
+                        echo ' · ', _('Late passes allowed'), ' ';
                     }
                     echo '</span>';
                 }
@@ -1687,7 +1686,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 if ($canedit) {
                     echo '<span class="instronly">';
                     if ($line['allowlate'] > 0) {
-                        echo ' <span data-tip="', _('LatePasses Allowed'), '">', _('LP'), '</span> ';
+                        echo ' · ', _('Late passes allowed'), ' ';
                     }
                     echo '</span>';
                 }
@@ -1799,7 +1798,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 if ($canedit) {
                     echo '<span class="instronly">';
                     if ($line['allowlate'] > 0) {
-                        echo ' <span data-tip="', _('LatePasses Allowed'), '">', _('LP'), '</span> ';
+                        echo ' · ', _('Late passes allowed'), ' ';
                     }
                     echo '</span>';
                 }
@@ -2020,18 +2019,18 @@ function generateadditem($blk, $tb)
 
     } else {
         $html = sprintf("<select aria-label=\"%s\" name=addtype id=\"addtype%s-%s\" onchange=\"additem('%s','%s')\" ",
-            _('Add An Item'),
+            _('Add something else'),
             Sanitize::encodeStringForDisplay($blk), Sanitize::encodeStringForDisplay($tb),
             Sanitize::encodeStringForJavascript($blk), Sanitize::encodeStringForJavascript($tb));
         if ($tb == 't') {
             $html .= 'style="margin-bottom:5px;"';
         }
         $html .= ">\n";
-        $html .= "<option value=\"\">" . _('Add An Item...') . "</option>\n";
+        $html .= "<option value=\"\">" . _('Add something else...') . "</option>\n";
         if ($addassess == 'addassessment2.php') {
-            $html .= "<option value=\"assessment2\">" . _('Add Assessment') . "</option>\n";
+            $html .= "<option value=\"assessment2\">" . _('Add assignment') . "</option>\n";
         } else {
-            $html .= "<option value=\"assessment\">" . _('Add Assessment') . "</option>\n";
+            $html .= "<option value=\"assessment\">" . _('Add assignment') . "</option>\n";
         }
         //$html .= "<option value=\"drillassess\">Add Drill</option>\n";
         $html .= "<option value=\"inlinetext\">" . _('Add Inline Text') . "</option>\n";

@@ -812,13 +812,13 @@ if ($overwriteBody==1) {
 		<?php if (empty($_COOKIE['fromltimenu']) && !empty($CFG['GEN']['stem_add_students_by_name'])) { ?>
 			<p class="stem-add-first"><a class="abutton primary" href="addstudents.php?cid=<?= $cid ?>"><?= _('Add students') ?></a></p>
 		<?php } ?>
-		<details class="stem-roster-enrollment"<?= !$defaultUserList && $secfilter == -1 ? ' open' : '' ?>>
+		<details class="stem-roster-enrollment">
 			<summary><?= _('More tools') ?></summary>
 			<div class="stem-tool-group" role="group" aria-label="<?= _('Roster tools') ?>">
 				<?php if (LeftHandDevAuth::accessRequestsEnabled($CFG)) { ?>
 					<a href="studentaccess.php?cid=<?= $cid ?>"><?= _('Student access requests') ?></a>
 				<?php } ?>
-				<a href="logingrid.php?cid=<?= $cid ?>"><?= _('Login grid') ?></a>
+				<a href="logingrid.php?cid=<?= $cid ?>"><?= _('Sign-in grid') ?></a>
 				<a href="listusers.php?cid=<?= $cid ?>&amp;assigncode=1"><?= _('Assign sections and codes') ?></a>
 				<a href="latepasses.php?cid=<?= $cid ?>"><?= _('Manage LatePasses') ?></a>
 				<?php if (!empty($CFG['GEN']['allowinstraddtutors'])) { ?>
@@ -831,7 +831,7 @@ if ($overwriteBody==1) {
 					<?php if ($myrights == 100 || !empty($CFG['GEN']['allowinstraddbyusername'])) { ?>
 						<a href="listusers.php?cid=<?= $cid ?>&amp;enroll=student"><?= _('Enroll by username') ?></a>
 					<?php } ?>
-					<a href="enrollfromothercourse.php?cid=<?= $cid ?>"><?= _('Enroll from another course') ?></a>
+					<a href="enrollfromothercourse.php?cid=<?= $cid ?>"><?= _('Add students from another class') ?></a>
 					<?php if (!empty($CFG['GEN']['allowinstraddstus'])) { ?>
 						<a href="<?= $imasroot ?>/admin/importstu.php?cid=<?= $cid ?>"><?= _('Import students from a file') ?></a>
 						<a href="listusers.php?cid=<?= $cid ?>&amp;newstu=new"><?= _('Create and enroll a student') ?></a>
@@ -888,9 +888,11 @@ if ($overwriteBody==1) {
 
 	echo '</ul></span></div>';
 	if (!$defaultUserList) {
-	    echo '<p>'.($secfilter == -1 ? _('No students are enrolled yet.') : _('No students match this section.')).'</p>';
+	    echo '<p>'.($secfilter == -1 ? _('No students yet.') : _('No students match this section.')).'</p>';
 	}
 	?>
+	<p class="stem-scroll-hint" data-for="myTable"<?= !$defaultUserList && $secfilter == -1 ? ' hidden' : '' ?>><?= _('Swipe the table sideways to see more.') ?></p>
+	<script>$(function(){var t=document.getElementById("myTable");if(t&&t.offsetWidth<=document.documentElement.clientWidth-20){$(".stem-scroll-hint").attr("hidden","hidden");}});</script>
 	<div class="report-scroll stem-roster-table" role="region" tabindex="0" aria-label="<?= _('Roster table') ?>"<?= !$defaultUserList && $secfilter == -1 ? ' hidden' : '' ?>>
 	<table class=gb id=myTable>
     <caption class="sr-only"><?php echo _('Roster'); ?></caption>

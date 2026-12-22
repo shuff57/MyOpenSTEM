@@ -1744,11 +1744,6 @@ function generateTable() {
                     '<svg role="img" viewBox="0 0 24 24" width="14" height="14" stroke="black" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><title>' + _('Has Rubric') + '</title><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>'
                     + '</span>';
                 }
-                if ((curitems[j][7] & 256) == 256) {
-                    html += '<span title="' + _('Not Randomized') + '">' + 
-                    '<svg role="img" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" class="css-i6dzq1"><title>' + _('Not Randomized') + '</title><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path><line stroke="#f00" x1="5" y1="1" x2="19" y2="23"></line></svg>' +
-                    '</span>';
-                }
                 if ((curitems[j][7] & 1) == 1) {
                     var showicons = "";
                     var altadd = "";
@@ -2034,7 +2029,7 @@ function generateTable() {
                         "</a></li>"; //add link and checkbox
                 }
                 if (j == 0) {
-                    html += '<li><a href="#" onclick="addtextsegment(' + i + '); return false;">' + _('Add Text Before') + '</a></li>';
+                    html += '<li><a href="#" onclick="addtextsegment(' + i + '); return false;">' + _('Add instructions before') + '</a></li>';
                 }
                 html += '</ul>';
                 if (curitems[j][11] != '') {
@@ -2063,7 +2058,7 @@ function generateTable() {
     html +=
         '<td colspan=' + (totalcols - 4) + '><button type="button" onclick="addtextsegment()" title="' +
         _("Insert Instructions or Video for Question") +
-        '" id="add-text-button"><span class="icon-plus" style="font-size:0.8em"></span> Text</button>';
+        '" id="add-text-button"><span class="icon-plus" style="font-size:0.8em"></span> ' + _('Add instructions') + '</button>';
     if (text_segment_count > 1) {
         html +=
             ' <div class="text-segment-icon text-segment-iconglobal"><button id="edit-buttonglobal" type="button" title="' +
@@ -2285,6 +2280,7 @@ function doneadding(newq,addedqs) {
     updateInAssessMarkers();
     $("#selq input[type=checkbox]:checked").prop("checked", false);
     $("#addbar.footerbar").addClass("sr-only");
+    if (typeof stemAddbarState === "function") { stemAddbarState(); }
     // Bring the teacher back to the next step instead of leaving them in the library.
     var stemHint = document.getElementById("stem-assign-hint");
     if (stemHint && itemarray.length > 0) {

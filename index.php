@@ -790,7 +790,9 @@ function printCourseLine($data, $type=null) {
 
 // what is waiting in a class, under its name on the teacher's home page
 function stemPrintClassStatus($data, $now) {
+	global $CFG;
 	static $checked = 0;
+	static $askedForStudents = false;
 	// a few queries per class, so only for the classes a teacher is likely to be running now
 	if ($checked >= 12 || (isset($data['enddate']) && $now > $data['enddate']) ||
 		(isset($data['startdate']) && $now < $data['startdate'])) {
@@ -799,6 +801,13 @@ function stemPrintClassStatus($data, $now) {
 	$checked++;
 	require_once __DIR__ . '/includes/stemprogress.php';
 	$cid = Sanitize::onlyInt($data['id']);
+	if (!empty($CFG['GEN']['stem_add_students_by_name']) && count(stemRoster($cid)) == 0) {
+		// one filled button on the page, on the first empty class
+		echo '<br><span class="stem-class-status">'._('No students yet').' &middot; <a'.($askedForStudents ? '' : ' class="abutton primary"')
+			.' href="course/addstudents.php?cid='.$cid.'">'._('Add students').'</a></span>';
+		$askedForStudents = true;
+		return;
+	}
 	$parts = [];
 	$ungraded = stemWaiting($cid); // decoded once, used for both counts
 	$toGrade = count(stemWaitingList($cid, $ungraded));

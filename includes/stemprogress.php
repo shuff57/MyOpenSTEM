@@ -502,7 +502,7 @@ function stemHelpList($help, $cid)
 }
 
 // The class page's confirmation after "Assign to students": what was assigned and when students get it.
-function stemAssignedNotice($cid, $aid, $items)
+function stemAssignedNotice($cid, $aid, $items, $noStudents = false)
 {
     global $DBH;
     $stm = $DBH->prepare('SELECT a.name,a.startdate,a.enddate,a.date_by_lti,i.id AS itemid FROM imas_assessments AS a
@@ -512,7 +512,8 @@ function stemAssignedNotice($cid, $aid, $items)
     if ($row === false) {
         return '';
     }
-    $said = [sprintf(_('“%s” is assigned to your class.'), Sanitize::encodeStringForDisplay($row['name']))];
+    $said = [sprintf($noStudents ? _('“%s” is ready. Add students so they can see it.') : _('“%s” is assigned to your class.'),
+        Sanitize::encodeStringForDisplay($row['name']))];
     if ($row['date_by_lti'] == 0 && $row['startdate'] > time()) {
         $said[] = sprintf(_('Students will first see it %s.'), tzdate('D n/j, g:i a', $row['startdate']));
     }
