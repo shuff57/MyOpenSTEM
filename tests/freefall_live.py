@@ -255,13 +255,14 @@ def scenario_drop_only(browser):
     p = problem(pg)
     check(box(pg).input_value() == "", "the box starts empty")
     start = height_attr(pg)
-    drop(pg)
+    # not drop(), which waits out the fall: the box is written on the press, and the page has to
+    # close within the 3 seconds before the app's own autosave sends it
+    pg.locator(SIM + " [data-role=drop]").click()
     check(box(pg).input_value() == start, "Drop wrote the height dropped from (%s) into the box" % start)
-    pg.wait_for_timeout(1500)
-    n = len(s.calls)
+    n = len(s.beacons)
     pg.reload()
     pg.wait_for_load_state("networkidle")
-    check(any("autosave" in c for c in s.calls[n:]), "the Drop-only answer was flushed by autosave on unload")
+    check(any("autosave" in c for c in s.beacons[n:]), "the Drop-only answer was flushed by autosave on unload")
     s.reopen(READY)
     check(box(pg).input_value() == start and height_attr(pg) == start, "and it came back after reopening (%s)" % box(pg).input_value())
     s.close()

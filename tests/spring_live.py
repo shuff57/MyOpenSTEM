@@ -264,18 +264,18 @@ def scenario_control_only(browser):
     k, g, target, tol = prob
     p.wait_for_timeout(2500)
     check(not [c for c in s.calls if "autosave" in c], "opening the question autosaves nothing (restoring is not a false change)")
+    # no settled() or pause here: the box is written on each press, and the page has to close
+    # within the 3 seconds before the app's own autosave sends the change
     for w in (50, 200, 100):  # deliberately not greedy order
         add(p, w)
-    settled(p)
     check(boxval(p) == "350", "the buttons wrote 350 into the answer box (%r)" % boxval(p))
     check(breakdown(p) == "50 g + 200 g + 100 g", "the sim shows the tokens in the order they were hung (%r)" % breakdown(p))
-    p.wait_for_timeout(1700)
-    shot(p, "spring_4_tokens.png")
-    n = len(s.calls)
+    n = len(s.beacons)
     p.reload()  # the app flushes queued answers with sendBeacon as the page unloads
     p.wait_for_load_state("networkidle")
-    check(any("autosave" in c for c in s.calls[n:]), "the app flushed the button-only change to assess2/autosave.php on unload (%s)" % s.calls[n:])
+    check(any("autosave" in c for c in s.beacons[n:]), "the app flushed the button-only change to assess2/autosave.php on unload (%s)" % s.beacons[n:])
     s.reopen(READY)
+    shot(p, "spring_4_tokens.png")
     check(boxval(p) == "350", "the unsubmitted total came back after a reload (%r)" % boxval(p))
     check(mass(p) == "350 g" and breakdown(p) == greedy(350), "and the sim reopened at 350 g with the breakdown %r (page %r, %r)" % (greedy(350), mass(p), breakdown(p)))
     check(abs((reading(p) or -1) - stretch(350, k, g)) < 0.006, "and the ruler reading is back (%.2f cm)" % (reading(p) or -1))
