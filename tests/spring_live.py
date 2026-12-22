@@ -264,12 +264,12 @@ def scenario_control_only(browser):
     k, g, target, tol = prob
     p.wait_for_timeout(2500)
     check(not [c for c in s.calls if "autosave" in c], "opening the question autosaves nothing (restoring is not a false change)")
+    # no settled() or pause here: the box is written on each press, and the page has to close
+    # within the 3 seconds before the app's own autosave sends the change
     for w in (50, 200, 100):  # deliberately not greedy order
         add(p, w)
-    settled(p)
     check(boxval(p) == "350", "the buttons wrote 350 into the answer box (%r)" % boxval(p))
     check(breakdown(p) == "50 g + 200 g + 100 g", "the sim shows the tokens in the order they were hung (%r)" % breakdown(p))
-    p.wait_for_timeout(1700)
     shot(p, "spring_4_tokens.png")
     n = len(s.calls)
     p.reload()  # the app flushes queued answers with sendBeacon as the page unloads
