@@ -119,15 +119,17 @@ Target: every phase mean 9.0 or higher, no member more than 1 below.
 
 | Run | Phase | Laws | Start | Opus | Sonnet | Mean | Commit |
 |---|---|---|---|---|---|---|---|
-| Baseline, 2026-12-21 | A, perception and layout | Aesthetic-Usability, Proximity, Von Restorff, Fitts | - | 4.6 | 4.9 | 4.8 | effd15f27 |
+| Baseline, 2026-12-21 | A, perception and layout | Aesthetic-Usability, Proximity, Von Restorff, Fitts | - | 4.6 | 4.7 | 4.7 | effd15f27 |
 | Baseline, 2026-12-21 | B, decisions and memory | Cognitive Load, Hick, Miller, Serial Position, Tesler | - | 3.9 | 4.2 | 4.0 | effd15f27 |
 | Baseline, 2026-12-21 | C, familiar patterns and forgiving input | Jakob, Postel | - | 4.2 | 4.7 | 4.5 | effd15f27 |
-| Baseline, 2026-12-21 | D, time, progress and the end | Doherty, Goal-Gradient, Zeigarnik, Peak-End | - | 4.7 | 4.9 | 4.8 | effd15f27 |
+| Baseline, 2026-12-21 | D, time, progress and the end | Doherty, Goal-Gradient, Zeigarnik, Peak-End | - | 4.7 | 4.6 | 4.7 | effd15f27 |
 
 These four rows use the full 81-picture set, and later runs compare with them. A first grading of the same commit on
 34 scenes gave A 4.7, B 4.2, C 4.2, D 5.0; it is not comparable. Seven scenes (the moment after each action, and slow
 saving) were added before any UI change. That first set also showed no warning for a badly formed answer only because
 the capture skipped key events; typed with real keys, the warning appears.
+
+The first Sonnet grading of the 81 pictures was voided: that seat had consulted an advisor model, so its numbers were not its own. It graded again, alone. Every panel, tester and critic brief now forbids outside help, and the session log is checked for it. Eight of the eleven baseline testers had also consulted one; their runs stand as failures, since help could only have made a pass more likely.
 
 ## Phase A: locked
 

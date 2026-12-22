@@ -7,7 +7,8 @@ sh tests/ui_seed/reset.sh build   # wipe the moui database, seed it, save a snap
 sh tests/ui_seed/reset.sh         # restore the snapshot and bring its dates up to today (seconds)
 ```
 
-The stack must already be running, and `python3` needs Playwright for `build`. The scripts act on compose project
+The stack must already be running on port 8276 (`IMATHAS_PORT` and `IMATHAS_URL` in `pilot.env`), and `python3`
+needs Playwright for `build`. The scripts act on compose project
 `moui` only. They read `pilot.env`, `adminpw` and `seedpw` from `~/.cache/moui/`, and keep the snapshot there
 (`seed.sql`, `seed.anchor`). A restore throws away everything done since the build, sign-ins included.
 
@@ -31,7 +32,7 @@ All passwords are the one in `~/.cache/moui/seedpw`. The site admin is `pilotadm
 | Algebra 1 - Period 5 | 2 | `maple57` |
 
 Question library: **Algebra 1 - Starter Questions** (library ID 1, owned by Rosa, open to all teachers), 15
-questions: 9 numeric, 5 multiple choice, 1 written.
+questions: 8 numeric, 6 multiple choice, 1 written.
 
 ## Assignments in Period 3
 
@@ -81,4 +82,5 @@ Gradebook > Find work to grade > "Questions that still need manual grading".
 - `seed.php`: users, courses, library, questions, assignments (runs in the app container)
 - `seed.py`: the students' attempts and the teacher's grading, through the real app in a headless browser
 - `dates.php`: keeps assignment dates and record times relative to today
+- `capture.py`: screenshots every scene of the UX ledger (needs Playwright and Pillow)
 - `reset.sh`: build and restore

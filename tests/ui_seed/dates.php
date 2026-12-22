@@ -26,6 +26,11 @@ function at($days, $time) {
 
 $mode = getenv('SEED_MODE');
 if ($mode !== 'finalize' && $mode !== 'restore') { fwrite(STDERR, "SEED_MODE must be finalize or restore\n"); exit(1); }
+// This rewrites record times and clears logs, so refuse any database that isn't the seeded one.
+if (!$DBH->query("SELECT 1 FROM imas_users WHERE SID='rrivera' AND email LIKE '%@example.invalid'")->fetchColumn()) {
+	fwrite(STDERR, "not the UI seed data; nothing changed\n");
+	exit(1);
+}
 
 $set = $DBH->prepare('UPDATE imas_assessments SET startdate=?, enddate=?, reviewdate=2000000000 WHERE name=?');
 foreach ($PLAN as $name => $p) {

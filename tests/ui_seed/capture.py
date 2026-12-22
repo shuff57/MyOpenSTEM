@@ -22,7 +22,9 @@ BUTTON = re.compile(r"^\s*(Start|Resume|Continue)( assignment)?\s*$")
 
 
 def go(page, path):
-    page.goto(BASE + path)
+    response = page.goto(BASE + path)
+    if response is not None and response.status >= 400:
+        raise RuntimeError("%s answered %d" % (path, response.status))
     page.wait_for_load_state("networkidle")
 
 
@@ -31,6 +33,8 @@ def sign_in(page, user, password=PW):
     page.fill("input[name=username]", user)
     page.fill("input[name=password]", password)
     page.locator("input[name=password]").press("Enter")
+    if password == PW:  # a picture of the sign-in page must not pass for a signed-in one
+        page.wait_for_selector("input[name=password]", state="detached")
     page.wait_for_load_state("networkidle")
 
 
@@ -62,11 +66,6 @@ def signin_error(page):
 def enrollment_options(page):
     go(page, "/course/listusers.php?cid=2")
     page.locator("summary", has_text="Enrollment options").click()
-
-
-def library_picker(page):
-    go(page, "/course/addquestions2.php?cid=1&aid=3")
-    page.locator("summary", has_text=re.compile("Add questions|More assessment tools|library", re.I)).first.click()
 
 
 def join_error(page):
@@ -222,7 +221,7 @@ def published(page):
     page.wait_for_timeout(1500)
 
 
-# (scene, signed-in user or None, phone too, steps). Order matters: the scenes that write come last.
+# (scene, signed-in user or None, phone too, steps)
 SCENES = [
     ("t1-signin", None, True, url("/index.php")),
     ("t1-signin-wrong", None, True, signin_error),
@@ -331,8 +330,9 @@ def write_scene_list(out):
 
 
 # these leave the data changed, so each of their pictures starts from a restored snapshot
-DIRTY = ("s4-wrong", "s3-done", "t3-new-draft", "t2-added", "s1-joined", "t3-library", "t3-published",
-         "t6-saved")
+# Opening a question starts an attempt and may save an answer, so those count too.
+DIRTY = ("s3-question", "s4-unreadable", "s4-wrong", "s4-reload", "s3-ready", "s3-confirm", "s3-done", "s4-saving",
+         "t3-new-draft", "t2-added", "s1-joined", "t3-library", "t3-published", "t6-saved")
 
 
 def restore():
