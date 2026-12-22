@@ -8,7 +8,6 @@
 require_once __DIR__ . '/sanitize.php';
 require_once __DIR__ . '/exceptionfuncs.php';
 require_once __DIR__ . '/reqscorefuncs.php';
-require_once __DIR__ . '/loaditemshowdata.php';
 
 /**
  * Where one assessment record stands.
@@ -162,6 +161,8 @@ function stemOpenWork($courseid, $uid, $preview = false)
 function stemOpenWorkFor($courseid, $uid, $preview)
 {
     global $DBH;
+    // here, not at the top: it declares getpts, which some pages that only need status words declare themselves
+    require_once __DIR__ . '/loaditemshowdata.php';
     $stm = $DBH->prepare('SELECT s.id,s.section,s.latepass,s.latepassmult,c.itemorder,c.latepasshrs,c.enddate
         FROM imas_students AS s JOIN imas_courses AS c ON c.id=s.courseid WHERE s.userid=? AND s.courseid=?');
     $stm->execute([$uid, $courseid]);

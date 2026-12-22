@@ -1,0 +1,225 @@
+<?php
+// Who has finished an assignment, who has started, who hasn't, and which answers wait for the teacher to grade.
+// Used by the class page (one line per assignment) and by course/isolateassessgrade.php (names).
+
+require_once __DIR__ . '/stemstatus.php';
+
+/** @return array aid => list of section names the assignment is limited to, for assignments inside such a block */
+function stemSectionLimits($cid)
+{
+    global $DBH;
+    $stm = $DBH->prepare('SELECT itemorder FROM imas_courses WHERE id=?');
+    $stm->execute([$cid]);
+    $items = unserialize($stm->fetchColumn(0));
+    $byItem = [];
+    $walk = function ($items, $limit) use (&$walk, &$byItem) {
+        foreach ($items as $item) {
+            if (is_array($item)) {
+                $own = empty($item['grouplimit']) ? $limit : array_map('strtolower', $item['grouplimit']);
+                $walk($item['items'] ?? [], $own);
+            } else if ($limit !== null) {
+                $byItem[$item] = $limit;
+            }
+        }
+    };
+    $walk($items ?: [], null);
+    if (count($byItem) == 0) {
+        return [];
+    }
+    $ph = Sanitize::generateQueryPlaceholders($byItem);
+    $stm = $DBH->prepare("SELECT id,typeid FROM imas_items WHERE itemtype='Assessment' AND id IN ($ph)");
+    $stm->execute(array_keys($byItem));
+    $limits = [];
+    while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+        $limits[$row['typeid']] = $byItem[$row['id']];
+    }
+    return $limits;
+}
+
+/** @return array uid => ['section'=>string] for the class's students who aren't locked out */
+function stemRoster($cid)
+{
+    global $DBH;
+    $stm = $DBH->prepare('SELECT userid,section FROM imas_students WHERE courseid=? AND locked=0');
+    $stm->execute([$cid]);
+    $roster = [];
+    while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+        $roster[$row['userid']] = ['section' => $row['section']];
+    }
+    return $roster;
+}
+
+/**
+ * Answers waiting for a person to grade them, by the same test as course/report-ungraded.php: the latest try
+ * of the latest version of a question is marked -2 and has no score override or comment.
+ * @return array aid => uid => list of ['qn'=>0-based question, 'attempt'=>0-based attempt]
+ */
+function stemUngraded($cid, $aids)
+{
+    global $DBH;
+    $out = [];
+    if (count($aids) == 0) {
+        return $out;
+    }
+    $ph = Sanitize::generateQueryPlaceholders($aids);
+    $stm = $DBH->prepare("SELECT iar.assessmentid,iar.userid,iar.scoreddata FROM imas_assessments AS ia
+        JOIN imas_assessment_records AS iar ON iar.assessmentid=ia.id
+        JOIN imas_students AS istu ON istu.userid=iar.userid AND istu.courseid=ia.courseid
+        WHERE ia.courseid=? AND (ia.submitby='by_question' OR (iar.status&64)=64) AND iar.lastchange>0
+            AND ia.id IN ($ph)");
+    $stm->execute(array_merge([$cid], array_values($aids)));
+    while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+        $data = json_decode(Sanitize::gzexpand($row['scoreddata']), true);
+        foreach (($data['assess_versions'] ?? []) as $attempt => $aver) {
+            foreach ($aver['questions'] as $qn => $q) {
+                $qver = end($q['question_versions']);
+                foreach (($qver['tries'] ?? []) as $pn => $part) {
+                    $lasttry = end($part);
+                    if (($lasttry['raw'] ?? 0) == -2 && !isset($qver['scoreoverride'][$pn]) && empty($qver['feedback'])) {
+                        $out[$row['assessmentid']][$row['userid']][] = ['qn' => $qn, 'attempt' => $attempt];
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    return $out;
+}
+
+/**
+ * The class's assessments that may hold a question a person has to grade: essay or file upload, or a
+ * multipart or conditional question with such a part, a manual answer, or code borrowed from another question.
+ * Only these are worth decoding on the class page.
+ */
+function stemHandGradedAids($cid)
+{
+    global $DBH;
+    $stm = $DBH->prepare("SELECT DISTINCT q.assessmentid FROM imas_assessments AS a
+        JOIN imas_questions AS q ON q.assessmentid=a.id JOIN imas_questionset AS qs ON qs.id=q.questionsetid
+        WHERE a.courseid=? AND (qs.qtype IN ('essay','file') OR
+            (qs.qtype IN ('multipart','conditional') AND (qs.control LIKE '%essay%' OR qs.control LIKE '%file%'
+                OR qs.control LIKE '%manual%' OR qs.control LIKE '%codefrom%')))");
+    $stm->execute([$cid]);
+    return $stm->fetchAll(PDO::FETCH_COLUMN, 0);
+}
+
+/**
+ * Sorts a class into groups for each assignment. Excused students and students outside a section-limited
+ * block are left out of the other groups. A student who turned work in and has another try open has finished.
+ * @param array $roster  uid => ['section'=>string]
+ * @return array aid => ['finished'=>uid[], 'started'=>uid[], 'none'=>uid[], 'excused'=>uid[], 'grade'=>uid[]]
+ */
+function stemGroups($cid, $aids, $roster)
+{
+    global $DBH;
+    $out = [];
+    if (count($aids) == 0) {
+        return $out;
+    }
+    $ph = Sanitize::generateQueryPlaceholders($aids);
+    $records = [];
+    $stm = $DBH->prepare("SELECT assessmentid,userid,status,lastchange FROM imas_assessment_records
+        WHERE assessmentid IN ($ph)");
+    $stm->execute(array_values($aids));
+    while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+        $records[$row['assessmentid']][$row['userid']] = $row;
+    }
+    $excused = [];
+    $stm = $DBH->prepare("SELECT typeid,userid FROM imas_excused WHERE type='A' AND typeid IN ($ph)");
+    $stm->execute(array_values($aids));
+    while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+        $excused[$row['typeid']][$row['userid']] = true;
+    }
+    $limits = stemSectionLimits($cid);
+    $ungraded = stemUngraded($cid, array_intersect($aids, stemHandGradedAids($cid)));
+
+    foreach ($aids as $aid) {
+        $groups = ['finished' => [], 'started' => [], 'none' => [], 'excused' => [], 'grade' => []];
+        foreach ($roster as $uid => $stu) {
+            // work already handed in waits for grading even if the student has since changed section
+            if (isset($ungraded[$aid][$uid]) && !isset($excused[$aid][$uid])) {
+                $groups['grade'][] = $uid;
+            }
+            if (isset($limits[$aid]) && !in_array(strtolower('s-' . $stu['section']), $limits[$aid])) {
+                continue;
+            }
+            if (isset($excused[$aid][$uid])) {
+                $groups['excused'][] = $uid;
+                continue;
+            }
+            $rec = $records[$aid][$uid] ?? null;
+            if ($rec !== null && (($rec['status'] & 64) > 0 || (($rec['status'] & 3) == 0 && $rec['lastchange'] > 0))) {
+                $groups['finished'][] = $uid;
+            } else if ($rec !== null && ($rec['status'] & 3) > 0) {
+                $groups['started'][] = $uid;
+            } else {
+                $groups['none'][] = $uid;
+            }
+        }
+        $out[$aid] = $groups;
+    }
+    return $out;
+}
+
+/** "6 of 8 finished · 2 to grade" */
+function stemCountWords($groups)
+{
+    $total = count($groups['finished']) + count($groups['started']) + count($groups['none']);
+    if ($total == 0) {
+        return _('No students yet');
+    }
+    $words = sprintf(_('%1$d of %2$d finished'), count($groups['finished']), $total);
+    if (count($groups['grade']) > 0) {
+        $words .= ' · ' . sprintf(_('%d to grade'), count($groups['grade']));
+    }
+    return $words;
+}
+
+/**
+ * The named groups shown above the score table of one assignment.
+ * @param array  $groups  one entry of stemGroups
+ * @param array  $names   uid => "First Last"
+ * @param array  $detail  uid => extra words after a name ("3 of 5", "80%")
+ * @param string $viewUrl link to a student's work, without the uid
+ */
+function stemGroupList($groups, $names, $detail, $viewUrl)
+{
+    $sections = [
+        'grade' => _('Needs grading'),
+        'finished' => _('Finished'),
+        'started' => _('Started, not finished'),
+        'none' => _('Not started'),
+        'excused' => _('Excused'),
+    ];
+    $out = '<section class="stem-who" aria-labelledby="stem-who-heading"><h2 id="stem-who-heading">'
+        . _('Who has finished') . '</h2><p class="stem-who-sum">' . Sanitize::encodeStringForDisplay(stemCountWords($groups))
+        . '</p><dl>';
+    foreach ($sections as $key => $label) {
+        if (($key === 'grade' || $key === 'excused') && count($groups[$key]) == 0) {
+            continue;
+        }
+        $out .= '<div class="stem-who-' . $key . '"><dt>' . $label . ' (' . count($groups[$key]) . ')</dt><dd>';
+        $uids = $groups[$key];
+        usort($uids, function ($a, $b) use ($names) {
+            return strcasecmp($names[$a] ?? '', $names[$b] ?? '');
+        });
+        if (count($uids) == 0) {
+            $out .= '<span class="stem-who-empty">' . _('Nobody') . '</span>';
+        } else {
+            $out .= '<ul>';
+            foreach ($uids as $uid) {
+                $name = Sanitize::encodeStringForDisplay($names[$uid] ?? '');
+                if ($key !== 'none' && $key !== 'excused') {
+                    $name = '<a href="' . Sanitize::encodeStringForDisplay($viewUrl . '&uid=' . intval($uid))
+                        . '">' . $name . '</a>';
+                }
+                $more = ($key !== 'grade' && isset($detail[$uid]))
+                    ? ' <span>' . Sanitize::encodeStringForDisplay($detail[$uid]) . '</span>' : '';
+                $out .= '<li>' . $name . $more . '</li>';
+            }
+            $out .= '</ul>';
+        }
+        $out .= '</dd></div>';
+    }
+    return $out . '</dl></section>';
+}
