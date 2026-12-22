@@ -100,8 +100,9 @@ class Student:
         self.page.on("request", lambda r: self.calls.append(r.url.replace(BASE, "").split("?")[0])
                      if "/assess2/" in r.url and "/vue/" not in r.url and r.method == "POST" else None)
         # sendBeacon requests only: what the page sends as it closes, not the timed autosave
+        # (Chromium calls that resource type "ping", other browsers "beacon")
         self.page.on("request", lambda r: self.beacons.append(r.url.replace(BASE, "").split("?")[0])
-                     if r.resource_type == "ping" else None)
+                     if r.resource_type in ("ping", "beacon") else None)
         self.page.goto(BASE + "/index.php")
         self.page.fill("input[name=username]", "projstu")
         self.page.fill("input[name=password]", PW)
