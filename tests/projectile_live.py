@@ -130,7 +130,7 @@ class Student:
 
     def submit(self):
         n = len(self.calls)
-        btn = self.page.get_by_role("button", name="Submit Question")
+        btn = self.page.get_by_role("button", name="Check answer")
         btn.tap() if (DEVICE and DEVICES[DEVICE].get("has_touch")) else btn.click()
         self.page.wait_for_function("document.body.innerText.indexOf('Score on last try') >= 0", timeout=15000)
         self.page.wait_for_timeout(500)

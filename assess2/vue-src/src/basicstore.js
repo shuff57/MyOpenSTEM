@@ -12,6 +12,8 @@ export const store = reactive({
   inAssess: false,
   inTransit: false,
   autoSaving: false,
+  saveFailed: false,
+  submittingQns: [],
   errorMsg: null,
   confirmObj: null,
   inProgress: false,
@@ -327,10 +329,11 @@ export const actions = {
   submitAssessment () {
     let warnMsg = 'header-confirm_assess_submit';
     if (store.assessInfo.submitby === 'by_assessment') {
-      let qAttempted = 0;
+      const missing = [];
       const changedQuestions = this.getChangedQuestions();
       for (const i in store.assessInfo.questions) {
-        if (store.assessInfo.questions[i].try > 0 ||
+        if (store.assessInfo.questions[i].withdrawn > 0 ||
+          store.assessInfo.questions[i].try > 0 ||
           (store.assessInfo.questions[i].hasOwnProperty('parts_entered') &&
           store.assessInfo.questions[i].hasOwnProperty('answeights') &&
           store.assessInfo.questions[i].parts_entered.length >=
@@ -338,11 +341,12 @@ export const actions = {
           ) ||
           changedQuestions.hasOwnProperty(i)
         ) {
-          qAttempted++;
+          continue;
         }
+        missing.push(parseInt(i) + 1);
       }
       const nQuestions = store.assessInfo.questions.length;
-      if (qAttempted !== nQuestions) {
+      if (missing.length > 0) {
         warnMsg = 'header-confirm_assess_unattempted_submit';
       } else if ((store.assessInfo.singleshowwork & 8) &&  // single showwork, during only
           (store.assessInfo.singleshowwork & 3)==1 &&
@@ -352,7 +356,7 @@ export const actions = {
       }
       store.confirmObj = {
         body: warnMsg,
-        params: { name: store.assessInfo.name },
+        params: { name: store.assessInfo.name, tot: nQuestions, n: missing.length, list: missing.join(', ') },
         ok: 'header-assess_submit',
         cancel: 'header-keep_working',
         action: () => {
@@ -464,14 +468,16 @@ export const actions = {
   submitQuestion (qns, endattempt, force) {
     store.somethingDirty = false;
     this.clearAutosaveTimer();
+    if (typeof qns !== 'object') {
+      qns = [qns];
+    }
+    // set before waiting on an autosave, so the button cannot be pressed twice
+    store.submittingQns = qns.map((qn) => parseInt(qn));
     if (store.inTransit) {
       window.setTimeout(() => this.submitQuestion(qns, endattempt, force), 20);
       return;
     }
     store.inTransit = true;
-    if (typeof qns !== 'object') {
-      qns = [qns];
-    }
 
     this.prepForSave(qns);
 
@@ -492,6 +498,8 @@ export const actions = {
     if (Object.keys(changedQuestions).length === 0 && !changedWork && !endattempt && !force) {
       store.errorMsg = 'nochange';
       store.inTransit = false;
+      store.submittingQns = [];
+      this.ensureAutosave();
       return;
     }
 
@@ -666,6 +674,9 @@ export const actions = {
       })
       .always(response => {
         store.inTransit = false;
+        store.submittingQns = [];
+        // the 100ms timer has cleared what was just sent; send anything still waiting
+        this.ensureAutosave();
       });
   },
   gotoSummary () {
@@ -695,8 +706,12 @@ export const actions = {
       store.autosaveQueue[qn].push(partnum);
     }
     store.autosaveTimeactive[qn] = timeactive;
-    if (autosaveTimer === null) {
-      autosaveTimer = window.setTimeout(() => { this.submitAutosave(true); }, 60 * 1000);
+    this.ensureAutosave();
+  },
+  ensureAutosave () {
+    // save soon after a change, so nothing typed or picked sits unsaved
+    if (autosaveTimer === null && Object.keys(store.autosaveQueue).length > 0) {
+      autosaveTimer = window.setTimeout(() => { this.submitAutosave(true); }, 3000);
     }
   },
   clearAutosave (qns) {
@@ -845,6 +860,7 @@ export const actions = {
       crossDomain: true
     })
       .done(response => {
+        store.saveFailed = response.hasOwnProperty('error');
         if (response.hasOwnProperty('error')) {
           this.handleError(response.error);
           if (response.error === 'already_submitted') {
@@ -863,6 +879,7 @@ export const actions = {
         this.copySettings(response);
       })
       .fail((xhr, textStatus, errorThrown) => {
+        store.saveFailed = true;
         this.handleError(textStatus === 'parsererror' ? 'parseerror' : 'noserver');
       })
       .always(response => {

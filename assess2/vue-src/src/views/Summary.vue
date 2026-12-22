@@ -9,6 +9,7 @@
 
         <div class="summary-card summary-score-total">
           <summary-score-total />
+          <previous-attempts v-if="!manyAttempts && hasAttempts" :links-only="true" />
         </div>
 
         <div
@@ -49,7 +50,7 @@
 
         </div>
       </div>
-      <div v-if="ainfo.hasOwnProperty('prev_attempts') && ainfo.prev_attempts.length > 0"
+      <div v-if="manyAttempts && hasAttempts"
         class="summary-sidebar"
       >
         <summary-gb-score />
@@ -121,6 +122,16 @@ export default {
     },
     showScores () {
       return (this.ainfo.showscores === 'during' || this.ainfo.showscores === 'at_end');
+    },
+    hasAttempts () {
+      return this.ainfo.hasOwnProperty('prev_attempts') && this.ainfo.prev_attempts.length > 0;
+    },
+    // with one try there is one score, already shown; a table of attempts repeats it
+    manyAttempts () {
+      // an override is shown with the recorded score, so keep that panel for it
+      return this.ainfo.submitby !== 'by_assessment' || this.ainfo.allowed_attempts > 1 ||
+        (this.ainfo.scored_attempt && this.ainfo.scored_attempt.kept === 'override') ||
+        (this.hasAttempts && this.ainfo.prev_attempts.length > 1);
     },
     showReviewQ () {
       if (this.ainfo.questions) {

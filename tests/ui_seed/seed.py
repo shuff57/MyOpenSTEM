@@ -102,7 +102,7 @@ def by_question(page, spec, marks):
             break
         fill(page, i, q, marks[i])
         with page.expect_response(lambda r: "scorequestion" in r.url) as resp:
-            page.get_by_role("button", name="Submit Question").filter(visible=True).click()
+            page.get_by_role("button", name="Check answer").filter(visible=True).click()
         check_json(resp.value)
         page.wait_for_load_state("networkidle")
         if i + 1 < len(spec["questions"]):

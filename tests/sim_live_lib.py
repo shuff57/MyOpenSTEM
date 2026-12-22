@@ -137,7 +137,7 @@ class Student:
         """True if the app has posted to assess2/autosave.php (it does this when the page unloads)."""
         return any("autosave" in c for c in self.calls)
 
-    def submit(self, button="Submit Question"):
+    def submit(self, button="Check answer"):
         """Press the app's Submit button. Returns (the assess2 POSTs it made, (score, possible) or None)."""
         n = len(self.calls)
         # Wait for the scorer's response, not just for the text: "Score on last try" is already on the page after the

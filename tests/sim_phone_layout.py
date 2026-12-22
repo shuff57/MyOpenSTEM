@@ -92,7 +92,7 @@ def _fresh_attempt(browser):
     s.open(READY.get(SIM, root + " canvas"))
     p = s.page
     p.wait_for_timeout(1500)
-    btn = p.get_by_role("button", name="Submit Question")
+    btn = p.get_by_role("button", name="Check answer")
     return s, p, lambda: btn.bounding_box()["y"] + p.evaluate("window.scrollY")
 
 

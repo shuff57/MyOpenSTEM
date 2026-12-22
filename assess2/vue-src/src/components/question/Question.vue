@@ -166,7 +166,8 @@ export default {
       return store.assessInfo.questions[this.qn];
     },
     canSubmit () {
-      return (!store.inTransit);
+      // an autosave runs every few seconds and must not swallow a press; submits wait for it
+      return (!store.inTransit || store.autoSaving) && store.submittingQns.length === 0;
     },
     canJumpToAnswer () {
       return (this.questionData.jump_to_answer);
@@ -244,14 +245,20 @@ export default {
     submitLabel () {
       let label = 'question-';
       if (store.assessInfo.submitby === 'by_question') {
-        // by question submission
-        label += 'submit';
+        // "Check" only when a result comes back at once; a written answer is sent to the teacher
+        const manual = Object.values(this.questionData.parts || {}).some((part) => part.req_manual) ||
+          /<textarea|type=["']?file/.test(this.questionData.html || '');
+        label += (store.assessInfo.showscores === 'during' && !manual &&
+          store.assessInfo.displaymethod !== 'livepoll') ? 'submit' : 'send';
       } else if (store.assessInfo.showscores === 'during') {
         // by assessment, show scores
         label += 'checkans';
       } else {
         // by assessment, with one try
         label += 'saveans';
+      }
+      if (store.submittingQns.includes(this.qn)) {
+        return this.$t(/submit$|checkans$/.test(label) ? 'question-checking' : 'question-sending');
       }
       if (this.hasSeqNext) {
         label += '_seqnext';
