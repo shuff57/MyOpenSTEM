@@ -376,11 +376,11 @@
             </p>
           </div>
         </div>
-        <div v-else-if="viewFull && !ownWork">
+        <div v-else-if="viewFull">
           <button @click="hidetexts = !hidetexts; loadTexts()">
-            {{ $t(hidetexts ? 'print-show_text' : 'print-hide_text') }}
+            {{ $t(textsLabel) }}
           </button>
-          <p class="subdued">
+          <p v-if="!ownWork" class="subdued">
             {{ $t('gradebook-no_edit') }}
           </p>
         </div>
@@ -566,7 +566,7 @@
             {{ $t('gradebook-release_on_save') }}
           </label>
         </p>
-        <div :class="{'gb-savebar': canEdit, 'gb-savebar-dirty': hasChanges}">
+        <div :class="{'gb-savebar': canEdit, 'gb-savebar-dirty': hasChanges || justSaved}">
           <button
             v-if = "canEdit"
             type = "button"
@@ -719,6 +719,12 @@ export default {
     },
     canSave () {
       return this.canSubmit && Object.keys(store.badScores).length === 0;
+    },
+    textsLabel () {
+      if (this.ownWork) {
+        return this.hidetexts ? 'gradebook-show_instructions' : 'gradebook-hide_instructions';
+      }
+      return this.hidetexts ? 'print-show_text' : 'print-hide_text';
     },
     hasChanges () {
       return Object.keys(store.scoreOverrides).length > 0 || Object.keys(store.feedbacks).length > 0;

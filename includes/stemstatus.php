@@ -291,8 +291,21 @@ function stemOpenWorkFor($courseid, $uid, $preview, &$missed = null)
     }
 
     $states = stemRecordStates(array_column(array_merge($open, $past), 'id'), $uid);
+    // a score on work never opened was typed in by the teacher, for work done on paper
+    $scored = [];
+    if ($past) {
+        $ph = Sanitize::generateQueryPlaceholders($past);
+        $stm = $DBH->prepare("SELECT assessmentid FROM imas_assessment_records
+            WHERE userid=? AND score>0 AND assessmentid IN ($ph)");
+        $stm->execute(array_merge([$uid], array_column($past, 'id')));
+        $scored = array_flip($stm->fetchAll(PDO::FETCH_COLUMN));
+    }
     foreach ($past as $line) {
-        if (stemItemState($line, $states)['state'] === 'none') {
+        $st = stemItemState($line, $states);
+        // never opened, or a quiz with answers saved and never turned in
+        if (($st['state'] === 'none' && !isset($scored[$line['id']]))
+            || ($st['state'] === 'started' && ($st['submitby'] ?? '') === 'by_assessment')
+        ) {
             $missed[] = ['aid' => $line['id'], 'cid' => $courseid, 'name' => $line['name'], 'enddate' => $line['enddate']];
         }
     }
@@ -337,7 +350,7 @@ function stemItemState($line, $states)
  * @param array  $work      rows from stemOpenWork, any order
  * @param string $root      path from the current page to the site root, e.g. "../"
  * @param array  $classes   cid => class name, to name the class on the home page; empty on a class page
- * @param array  $missed    past due and never started, listed apart: it is not something to do
+ * @param array  $missed    past due and never turned in, listed apart: it is not something to do
  */
 function stemTodoList($work, $root, $classes = [], $missed = [])
 {
