@@ -118,13 +118,13 @@ $vueData = array(
 // Vue template
 ?>
 <div id="app" class="skipmathrender" v-cloak>
-	<label for=name class=form><?php echo _('Assessment Name');?>:</label>
+	<label for=name class=form><?php echo $isNewAssessment ? _('Assignment name') : _('Assessment Name'); ?>:</label>
 	<span class=formright>
 		<input type=text size=30 name=name id=name v-model="name" required>
 	</span><br class=form />
 
 	<?php if ($isNewAssessment) { ?>
-	<label for="quick-assessment-type" class="form"><?php echo _('Assignment type'); ?></label>
+	<label for="quick-assessment-type" class="form"><?php echo _('Type'); ?></label>
 	<span class="formright">
 		<select id="quick-assessment-type" v-model="subtype">
 			<option value="by_question"><?php echo _('Homework'); ?></option>
@@ -132,13 +132,21 @@ $vueData = array(
 			<option value="drill"><?php echo _('Drill'); ?></option>
 		</select>
 	</span><br class="form">
+	<?php if (!$vueData['datesbylti']) { ?>
+	<label for="duedate" class="form"><?php echo _('Due'); ?></label>
+	<span class="formright">
+		<input type="date" id="duedate" name="duedate" value="<?php echo date('Y-m-d', strtotime($edate)); ?>">
+		<label for="duetime" class="sr-only"><?php echo _('Due time'); ?></label>
+		<input type="time" id="duetime" name="duetime" value="<?php echo date('H:i', strtotime($etime)); ?>">
+	</span><br class="form">
+	<?php } ?>
     <div class="stem-assessment-start">
-        <button type="submit" name="quickdraft" value="studio" class="primary" onclick="showinvalid(event)"><?php echo _('Create in assignment studio'); ?></button>
-        <button type="submit" name="quickdraft" value="1" onclick="showinvalid(event)"><?php echo _('Create hidden draft'); ?></button>
-        <p><?php echo _('Add questions now and set availability when you are ready.'); ?></p>
+        <button type="submit" name="quickdraft" value="1" class="primary" onclick="showinvalid(event)"><?php echo _('Next: add questions'); ?></button>
+        <p><?php echo _('Students see it after you assign it.'); ?></p>
     </div>
     <details class="stem-assessment-advanced">
-        <summary><?= _('Customize availability and settings') ?></summary>
+        <summary><?= _('More settings') ?></summary>
+        <p><button type="submit" name="quickdraft" value="studio" onclick="showinvalid(event)"><?php echo _('Create in assignment studio'); ?></button></p>
 	<?php } ?>
 
 	<span class=form id=showlabel><?php echo _('Availability');?>:</span>

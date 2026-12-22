@@ -51,7 +51,7 @@ if ($from=='gb') {
 if (isset($_GET['id'])) {
 	$curBreadcrumb .= "Modify Assessment\n";
 } else {
-	$curBreadcrumb .= "Add Assessment\n";
+	$curBreadcrumb .= "New assignment\n";
 }
 
 if (isset($_GET['id'])) {
@@ -185,6 +185,12 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			// set some default values which won't matter to prevent undefined errors
 			$toset['startdate'] = 0;
 			$toset['enddate'] = time();
+		}
+
+		// the due date chosen on the short new-assignment form
+		if ($quickDraft && $dates_by_lti == 0 && preg_match('/^\d{4}-\d\d-\d\d$/', (string) ($_POST['duedate'] ?? ''))) {
+			$duetime = preg_match('/^\d\d:\d\d$/', (string) ($_POST['duetime'] ?? '')) ? $_POST['duetime'] : '23:59';
+			$toset['enddate'] = parsedatetime($_POST['duedate'], $duetime, $toset['enddate']);
 		}
 
 		if (empty($_POST['allowpractice']) || $toset['enddate'] == 2000000000) {
@@ -905,7 +911,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
       if (isset($_GET['id'])) {
 				$pageh1 = _('Modify Assessment');
 			} else {
-				$pageh1 = _('Add Assessment');
+				$pageh1 = _('New assignment');
 			}
 
       $page_formActionTag = sprintf("addassessment2.php?block=%s&cid=%s", Sanitize::encodeUrlParam($block), $cid);

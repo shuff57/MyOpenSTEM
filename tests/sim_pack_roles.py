@@ -114,11 +114,11 @@ def open_picker(page, aid):
 
 
 def new_draft(page, name):
-    """Press Create hidden draft on the Add Assessment page. Returns the new assessment's id."""
+    """Name a new assignment and go on to its questions; it stays hidden until assigned. Returns the new assessment's id."""
     page.goto("%s/course/addassessment2.php?cid=%d" % (BASE, CID))
     page.wait_for_load_state("networkidle")
     page.fill("input[name=name]", name)
-    page.get_by_role("button", name="Create hidden draft").click()
+    page.get_by_role("button", name="Next: add questions").click()
     page.wait_for_url(re.compile(r"addquestions2\.php\?cid=\d+&aid=\d+"), timeout=30000)
     page.wait_for_load_state("networkidle")
     return int(re.search(r"aid=(\d+)", page.url).group(1))
