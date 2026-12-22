@@ -55,6 +55,14 @@ function stemRecordState($rec, $now)
     }
 
     $out['state'] = 'done';
+    // a teacher's score for the whole assignment stands, and nothing more can be tried after time runs out
+    $expired = !$extratime && $rec['timelimitexp'] > 0 && $now > $rec['timelimitexp'];
+    if (!empty($rec['maxtries']) && $versions && !isset($data['scoreoverride']) && !$expired) {
+        $retry = stemRetryCount($versions[count($versions) - 1]['questions'], $rec['maxtries']);
+        if ($retry > 0) {
+            $out['retry'] = $retry;
+        }
+    }
     // same test as the teacher's "needs grading" report: a latest try marked -2 with no score or comment
     foreach ($versions as $aver) {
         foreach ($aver['questions'] as $q) {
@@ -68,12 +76,6 @@ function stemRecordState($rec, $now)
             }
         }
     }
-    if (!empty($rec['maxtries']) && $versions) {
-        $retry = stemRetryCount($versions[count($versions) - 1]['questions'], $rec['maxtries']);
-        if ($retry > 0) {
-            $out['retry'] = $retry;
-        }
-    }
     return $out;
 }
 
@@ -84,11 +86,25 @@ function stemRetryCount($questions, $maxtries)
     foreach ($questions as $q) {
         $qver = end($q['question_versions']);
         $max = $maxtries[$qver['qid'] ?? 0] ?? null;
-        if ($max === null || ($q['rawscore'] ?? 1) > 0.99) {
-            continue; // withdrawn, or already full credit
+        // withdrawn, already full credit, or the answer was shown
+        if ($max === null || ($q['rawscore'] ?? 1) > 0.99 || !empty($qver['jumptoans'])) {
+            continue;
         }
-        foreach (($qver['tries'] ?? []) as $part) {
-            $last = end($part);
+        $override = $qver['scoreoverride'] ?? [];
+        if (!is_array($override)) {
+            continue; // the teacher set this question's score
+        }
+        // a new version asked for and not answered yet
+        if (empty($qver['tries']) && count($q['question_versions']) > 1) {
+            $n++;
+            continue;
+        }
+        foreach (($qver['answeights'] ?? [1]) as $pn => $weight) {
+            if ($weight == 0 || isset($override[$pn])) {
+                continue;
+            }
+            $part = $qver['tries'][$pn] ?? [];
+            $last = $part ? end($part) : [];
             $raw = $last['raw'] ?? 0;
             // -2 waits for the teacher
             if ($raw >= 0 && $raw < .99 && ($max == 0 || count($part) < $max)) {
@@ -155,6 +171,9 @@ function stemStatusWords($st)
             }
             return ($st['submitby'] ?? '') === 'by_question' ? _('All questions answered') : _('Turned in');
         case 'grading':
+            if (!empty($st['retry'])) {
+                return sprintf(ngettext('Waiting for your teacher to grade it: %d question to try again', 'Waiting for your teacher to grade it: %d questions to try again', $st['retry']), $st['retry']);
+            }
             return _('Turned in. Waiting for your teacher to grade it');
     }
     return _('Not started');

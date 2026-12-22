@@ -131,6 +131,29 @@ $expect('a wrong answer, unlimited tries', 1, stemRetryCount([$answers(9, 0)], [
 $expect('a right answer', 0, stemRetryCount([$answers(1, 1)], [7 => 3]));
 $expect('a withdrawn question', 0, stemRetryCount([$answers(1, 0)], []));
 $expect('waiting for the teacher', 0, stemRetryCount([$answers(1, -2)], [7 => 3]));
+$with = function ($more, $q = null) use ($answers) {
+    $q = $q ?? $answers(1, 0);
+    $q['question_versions'][0] = $more + $q['question_versions'][0];
+    return $q;
+};
+$right = $answers(1, 1);
+$right['rawscore'] = 0.5;
+$expect('a part never answered', 1, stemRetryCount([$with(['answeights' => [0.5, 0.5]], $right)], [7 => 3]));
+$expect('the answer was shown', 0, stemRetryCount([$with(['jumptoans' => true])], [7 => 3]));
+$expect('the teacher set the score', 0, stemRetryCount([$with(['scoreoverride' => 0.8])], [7 => 3]));
+$expect('the teacher set the only part', 0, stemRetryCount([$with(['scoreoverride' => [0 => 1]])], [7 => 3]));
+$similar = $answers(3, 0);
+$similar['question_versions'][] = ['qid' => 7, 'tries' => []];
+$expect('a similar question not answered yet', 1, stemRetryCount([$similar], [7 => 3]));
+$stored = function ($data, $over = []) {
+    return stemRecordState($over + ['status' => 0, 'lastchange' => 1, 'timelimitexp' => 0,
+        'scoreddata' => gzencode(json_encode($data)), 'maxtries' => [7 => 3]], time());
+};
+$essay_and_wrong = ['assess_versions' => [['questions' => [$answers(1, -2), $answers(1, 0)]]]];
+$expect('an essay beside a wrong answer', ['grading', 1],
+    [$stored($essay_and_wrong)['state'], $stored($essay_and_wrong)['retry'] ?? 0]);
+$expect('score set for the whole assignment', 0, $stored(['scoreoverride' => 5] + $essay_and_wrong)['retry'] ?? 0);
+$expect('time limit ran out on homework', 0, $stored($essay_and_wrong, ['timelimitexp' => time() - 60])['retry'] ?? 0);
 
 $rec = ['status' => 0, 'lastchange' => 0, 'timelimitexp' => 0, 'scoreddata' => ''];
 $now = time();
