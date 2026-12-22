@@ -4,13 +4,17 @@
     if (!menu) {
         return;
     }
+    // While a dialog opened from the Menu is up, leave the Menu open so closing the dialog returns focus into it.
+    function dialogUp() {
+        return document.querySelector('dialog[open]') !== null;
+    }
     document.addEventListener('click', function (event) {
-        if (menu.open && !menu.contains(event.target)) {
+        if (menu.open && !menu.contains(event.target) && !dialogUp() && !event.target.closest('dialog')) {
             menu.open = false;
         }
     });
     document.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape' && menu.open) {
+        if (event.key === 'Escape' && menu.open && !dialogUp()) {
             menu.open = false;
             menu.querySelector('summary').focus();
         }

@@ -15,7 +15,8 @@ SIZES = {"phone": (390, 844), "tablet": (768, 1024), "laptop": (1280, 800)}
 SIGNED_IN_PAGES = {
     "rrivera": ["/index.php", "/course/course.php?cid=1", "/course/listusers.php?cid=1", "/course/gradebook.php?cid=1",
                 "/assess2/gbviewassess.php?cid=1&aid=1&uid=4", "/msgs/msglist.php?cid=1", "/msgs/msglist.php?cid=0",
-                "/forums/forums.php?cid=1", "/course/showcalendar.php?cid=1", "/forms.php?action=chguserinfo"],
+                "/forums/forums.php?cid=1", "/course/showcalendar.php?cid=1", "/forms.php?action=chguserinfo",
+                "/issues.php"],
     "jprice": ["/index.php", "/course/course.php?cid=1", "/course/gradebook.php?cid=1", "/assess2/?cid=1&aid=4",
                "/assess2/gbviewassess.php?cid=1&aid=1&uid=4", "/forms.php?action=enroll"],
 }
@@ -91,6 +92,27 @@ def check_no_repeated_links(browser):
     go(page, "/course/course.php?cid=1")
     assert page.locator("#leftcontent").count() == 0, "a student still has a side column"
     assert page.locator("#centercontent .item").count() >= 4, "assignments are missing"
+    context.close()
+
+
+def check_student_keeps_course_map(browser):
+    """What only the student's old side column offered is in the Menu."""
+    context, page = open_page(browser, "phone", "jprice")
+    go(page, "/course/course.php?cid=1")
+    page.locator("details.stem-menu > summary").click()
+    assert page.locator("details.stem-menu a", has_text="Course Map").is_visible(), "no Course Map in the Menu"
+    context.close()
+
+
+def check_menu_stays_for_a_dialog(browser):
+    """Closing "Report an issue" returns to the link it was opened from."""
+    context, page = open_page(browser, "phone", "jprice")
+    go(page, "/course/course.php?cid=1")
+    page.locator("details.stem-menu > summary").click()
+    page.locator("details.stem-menu [data-stem-issue-open]").click()
+    page.locator("#stem-issue-dialog[open]").wait_for()
+    page.keyboard.press("Escape")
+    assert page.evaluate("document.activeElement.hasAttribute('data-stem-issue-open')"), "focus was lost"
     context.close()
 
 

@@ -34,7 +34,7 @@ if (empty($_SESSION['tzoffset']) && !empty($CFG['static_server'])) {
 }
 ?>
 <link rel="stylesheet" href="<?php echo $staticroot . "/imascore.css?ver=121126";?>" type="text/css">
-<link rel="stylesheet" href="<?php echo $staticroot . "/myopenstem-theme.css?v=121526a";?>">
+<link rel="stylesheet" href="<?php echo $staticroot . "/myopenstem-theme.css?v=122126a";?>">
 <script src="<?= $staticroot ?>/javascript/stemstudio-labels.js?v=2" defer></script>
 <?php if ($stemIssuesEnabled) { ?>
 <link rel="stylesheet" href="<?= $staticroot ?>/myopenstem-issues.css?v=1">
@@ -358,16 +358,17 @@ if (!empty($cid) && !isset($flexwidth) && !isset($hideAllHeaderNav) && !isset($n
 	if (isset($teacherid)) {
 		echo "<li><a {$a['roster']} href=\"$imasroot/course/listusers.php?cid=$cid\">",_('Students'),"</a></li>\n";
 	}
-    if (isset($coursetoolset) && ($coursetoolset&4)==0) {
+    if (isset($teacherid) || (isset($coursetoolset) && ($coursetoolset&4)==0)) {
 	    echo "<li><a {$a['gb']} href=\"$imasroot/course/gradebook.php?cid=$cid\">",isset($teacherid) || isset($tutorid) ? _('Gradebook') : _('Grades'),$stemBadge('gb'),"</a></li>";
     }
-	if (isset($coursemsgset) && $coursemsgset<4) {
+	// teachers keep every tool, whatever the course hides from students
+	if (isset($teacherid) || (isset($coursemsgset) && $coursemsgset<4)) {
 		$stemMoreLinks[] = [$a['msg'], "$imasroot/msgs/msglist.php?cid=$cid", _('Messages') . $stemBadge('msg')];
 	}
-	if (isset($coursetoolset) && ($coursetoolset&2)==0) {
+	if (isset($teacherid) || (isset($coursetoolset) && ($coursetoolset&2)==0)) {
 		$stemMoreLinks[] = [$a['forum'], "$imasroot/forums/forums.php?cid=$cid", _('Forums') . $stemBadge('forum')];
 	}
-	if (isset($coursetoolset) && ($coursetoolset&1)==0) {
+	if (isset($teacherid) || (isset($coursetoolset) && ($coursetoolset&1)==0)) {
 		$stemMoreLinks[] = [$a['cal'], "$imasroot/course/showcalendar.php?cid=$cid", _('Calendar')];
 	}
 	foreach ($stemMoreLinks as [$stemActive, $stemHref, $stemLabel]) {

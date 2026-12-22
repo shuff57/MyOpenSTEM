@@ -159,6 +159,7 @@ $notice = $_SESSION['stem_issue_notice'] ?? '';
 unset($_SESSION['stem_issue_notice']);
 $pagetitle = _('Issues');
 $nologo = true;
+$stemBrandShell = true;
 $esc = [Sanitize::class, 'encodeStringForDisplay'];
 require __DIR__ . '/header.php';
 ?>

@@ -7,7 +7,7 @@ if (!isset($imasroot)) {exit;}
 if (!isset($stemMenuItems)) {
 	$stemMenuItems = [];
 	if (!empty($userid) && !isset($_SESSION['ltiitemtype'])) {
-		if ($myrights > 5) {
+		if ($myrights > 5 && !isset($CFG['GEN']['hidedefindexmenu'])) {
 			$stemMenuItems[] = [$imasroot . '/forms.php?action=chguserinfo', _('Account settings')];
 			$stemMenuItems[] = [$imasroot . '/forms.php?action=chgpwd', _('Change password')];
 		}
@@ -30,6 +30,10 @@ echo '<details class="stem-menu"><summary>' . _('Menu') . '</summary><ul>';
 foreach ($stemMoreLinks ?? [] as [$stemActive, $stemHref, $stemLabel]) {
 	echo '<li class="stem-menu-phone"><a ' . $stemActive . ' href="' . $stemHref . '">' . $stemLabel . '</a></li>';
 }
+// class pages add their own entries, above the account ones
+foreach ($stemClassMenu ?? [] as [$stemHref, $stemLabel]) {
+	echo '<li><a href="' . Sanitize::encodeStringForDisplay($stemHref) . '">' . $stemLabel . '</a></li>';
+}
 foreach ($stemMenuItems as $stemIndex => [$stemHref, $stemLabel]) {
 	if ($stemIndex === $stemMenuLast && $stemIssueLink !== '') {
 		echo '<li>' . $stemIssueLink . '</li>';
@@ -41,4 +45,4 @@ if ($stemIssueLink !== '') {
 	echo '<li>' . $stemIssueLink . '</li>';
 }
 echo '</ul></details>';
-echo '<script src="' . $staticroot . '/javascript/stem-menu.js?v=1" defer></script>';
+echo '<script src="' . $staticroot . '/javascript/stem-menu.js?v=2" defer></script>';

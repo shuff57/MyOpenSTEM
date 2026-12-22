@@ -475,9 +475,16 @@ $stemNavBadges = [
 	'forum' => empty($newpostscnt) ? '' : sprintf(_('New (%d)'), array_sum($newpostcnts)),
 	'gb' => (($coursenewflag ?? 0) & 1) == 1 ? _('New') : '',
 ];
+// what only the student's side column offered, for the header's Menu
+if (!isset($teacherid)) {
+	$stemClassMenu = [['coursemap.php?cid=' . $cid, _('Course Map')]];
+	if ($myrights > 5 && $allowunenroll == 1 && !isset($_SESSION['ltiitemtype'])) {
+		$stemClassMenu[] = ['../forms.php?action=unenroll&cid=' . $cid, _('Leave this class')];
+	}
+}
 require_once "../header.php";
 // the header tabs replace the student's side column
-$stemFullWidth = $useleftnav && $stemHeaderBrand !== null && !isset($teacherid) && empty($stuLeftNavBlocks);
+$stemFullWidth = !empty($useleftnav) && $stemHeaderBrand !== null && !isset($teacherid) && empty($stuLeftNavBlocks);
 if ($stemFullWidth) {
 	$useleftnav = false;
 }
@@ -685,6 +692,7 @@ if ($overwriteBody==1) {
 <?php
 		}
 
+		if ($stemHeaderBrand === null) { // otherwise the header has these
 		echo '<p>';
 		if ($msgset<4) {
 				echo '<a href="'.$imasroot.'/msgs/msglist.php?cid='.$cid.'&amp;folder=' . Sanitize::encodeUrlParam($_GET['folder']) . '" class="essen"> ';
@@ -710,6 +718,7 @@ if ($overwriteBody==1) {
 
 			
 	<?php
+		} // end of what the header already has
 		if (count($stuLeftNavBlocks)>0) {
 			echo '<p class=leftnavp><b>'._('Quick Links').'</b>';
 			foreach ($stuLeftNavBlocks as $bi) {
@@ -724,7 +733,7 @@ if ($overwriteBody==1) {
 			echo '</p>';
 		}
 
-		if (!isset($_SESSION['ltiitemtype'])) { //don't show in LTI embed
+		if ($stemHeaderBrand === null && !isset($_SESSION['ltiitemtype'])) { //don't show in LTI embed
 	?>
 			<p>
 			<a href="../actions.php?action=logout"><?php echo _('Log Out'); ?></a><br/>
