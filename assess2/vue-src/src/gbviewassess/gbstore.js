@@ -243,7 +243,9 @@ export const actions = {
       return;
     }
     let nextstuurl = '';
-    if (nextstu) {
+    if (typeof nextstu === 'string') {
+      nextstuurl = nextstu;
+    } else if (nextstu) {
       nextstuurl = 'gbviewassess.php?cid=' + store.cid + '&aid=' + store.aid + '&uid=' + store.assessInfo.nextstu;
       if (window.location.search.match(/from=/)) {
         nextstuurl += '&from=' + window.location.search.replace(/^.*from=(\w+).*$/, '$1');
@@ -344,6 +346,11 @@ export const actions = {
           const pts = key.split(/-/);
           store.assessInfo.assess_versions[pts[0]].questions[pts[1]][pts[2]].score =
             response.newscores[key][0];
+          // the question heading shows gbscore
+          const saved = store.assessInfo.assess_versions[pts[0]].questions[pts[1]][pts[2]];
+          if (saved.hasOwnProperty('gbscore') && saved.gbscore !== 'N/A') {
+            saved.gbscore = response.newscores[key][0];
+          }
           // update part info
           for (let i = 0; i < response.newscores[key][1].length; i++) {
             store.assessInfo.assess_versions[pts[0]].questions[pts[1]][pts[2]].parts[i] =
@@ -680,7 +687,8 @@ export const actions = {
       } else if (qdata.parts[pn]) {
         scoreChanged = (Math.abs(score - qdata.parts[pn].score / qdata.parts[pn].points_possible) > 0.001);
       }
-      if (qdata.parts[pn] && qdata.parts[pn].try > 0 &&
+      // an answer waiting for a grade shows as empty, so typing 0 is a new score
+      if (qdata.parts[pn] && qdata.parts[pn].try > 0 && !qdata.parts[pn].req_manual &&
         (score === '' || !scoreChanged)
       ) {
         // same as existing - don't submit as an override

@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 import traceback
+from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
@@ -274,6 +275,56 @@ def check_grading_list(browser):
     go(page, "/course/course.php?cid=1")
     assert page.locator(".stem-grade-now").count() == 0, "a student sees the grading link"
     context.close()
+
+
+def check_grading_screen(browser):
+    """An answer waiting for a grade looks empty, one save records it and says so, and students aren't shown zeros.
+
+    Changes scores, so it restores the seed data when it's done."""
+    try:
+        context, page = open_page(browser, "phone", "nkim")
+        go(page, "/assess2/gbviewassess.php?cid=1&aid=2&uid=5")
+        view = page.locator(".gbmainview").first
+        view.get_by_text("Not graded yet").first.wait_for()
+        assert page.locator(".gb-more > summary").count() == 0, "a student gets the teacher's controls"
+        context.close()
+
+        context, page = open_page(browser, "phone", "rrivera")
+        go(page, "/course/report-ungraded.php?cid=1")
+        page.locator(".stem-waiting a", has_text="Noah Kim").click()
+        box = page.locator("#scorebox0")
+        box.wait_for()
+        assert box.input_value() == "", "an ungraded answer shows a score"
+        assert page.locator(".gb-todo").count() == 2, "nothing says it is ungraded"
+        assert overflow(page) <= 0, "the grading screen is wider than the screen"
+        box.fill("0")
+        page.get_by_role("button", name="Save and grade next").click()
+        page.wait_for_url("**uid=7&from=waiting")
+        box.wait_for()
+        box.fill("8")
+        page.locator(".scoredetails .fbbox").first.click()
+        page.keyboard.type("Good reasoning.")
+        page.get_by_role("button", name="Save Changes").click()
+        page.locator(".gb-saved", has_text="8/10").wait_for()
+        assert page.locator(".gb-todo").count() == 0, "still marked ungraded after saving"
+        assert "Score: 8/10" in page.locator(".bigquestionwrap .headerpane").inner_text()
+        page.reload()
+        box.wait_for()
+        assert box.input_value() == "8"
+        assert "Good reasoning." in page.locator(".scoredetails").inner_text() + page.locator(".scoredetails .fbbox").first.inner_text()
+        go(page, "/course/report-ungraded.php?cid=1")
+        left = " ".join(page.locator(".stem-waiting li").all_inner_texts())
+        assert "Noah Kim" not in left and "Priya Nair" not in left and "Lucas Ortega" in left, left
+
+        go(page, "/assess2/gbviewassess.php?cid=1&aid=1&uid=6")
+        second = page.locator("#scorebox1")
+        second.wait_for()
+        second.fill("5")
+        page.get_by_role("button", name="Save Changes").click()
+        page.locator(".gb-saved", has_text="15/50").wait_for()
+        context.close()
+    finally:
+        subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
 
 
 def main():

@@ -4,10 +4,24 @@
       {{ $t('loading') }}
     </div>
     <div v-else class="gbmainview">
-      <h1>{{ $t('gradebook-detail_title')}}</h1>
+      <h1>{{ $t(canEdit ? 'gradebook-grade_title' : 'gradebook-detail_title') }}</h1>
       <h2><span class="pii-full-name">{{ aData.userfullname }}</span></h2>
       <h3>{{ aData.name }}</h3>
 
+      <p v-if="canEdit" class="gb-summary">
+        <strong v-if="ungradedCount > 0" class="gb-todo">{{ $t('gradebook-not_graded') }}</strong>
+        <span>{{ $t('gradebook-lastchange') }}: {{ lastchangeString }}</span>
+        <span>{{ $t('gradebook-due') }}: {{ aData.enddate_disp }}</span>
+        <span>{{ $t('gradebook-gb_score') }}: <strong>{{ aData.gbscore }}/{{ aData.points_possible }}</strong></span>
+      </p>
+
+      <component
+        :is="canEdit ? 'details' : 'div'"
+        class="gb-more"
+        :open="openExtras || null"
+        @toggle="showExtras = $event.target.open"
+      >
+      <summary v-if="canEdit">{{ $t('gradebook-more') }}</summary>
       <div>
         {{ $t('gradebook-started') }}: {{ startedString }}<br/>
         {{ $t('gradebook-lastchange') }}: {{ lastchangeString }}
@@ -81,6 +95,7 @@
             </span>
           </span>
         </strong>
+        <strong v-if="!canEdit && ungradedCount > 0" class="gb-todo">{{ $t('gradebook-not_graded') }}</strong>
         <span v-if="aData.hasOwnProperty('scoreoverride')">
           ({{ $t('gradebook-overridden') }})
         </span>
@@ -158,17 +173,18 @@
           {{ $t('gradebook-activitylog') }}
         </a>
       </div>
+      </component>
 
       <div v-if="aData.assess_versions.length == 0">
         {{ $t('gradebook-no_versions') }}
       </div>
       <div v-else class="gbmainview">
         <div>
-          {{ scoreCalc }}
+          <span v-if="!canEdit || aData.assess_versions.length > 1">{{ scoreCalc }}</span>
           <div>
             <gb-assess-select
               style = "display: inline-block"
-              v-if = "viewFull || aData.submitby === 'by_assessment'"
+              v-if = "(viewFull || aData.submitby === 'by_assessment') && (!canEdit || aData.assess_versions.length > 1)"
               :versions = "aData.assess_versions"
               :submitby = "aData.submitby"
               :haspractice = "aData.has_practice"
@@ -176,7 +192,7 @@
               @setversion = "changeAssessVersion"
             />
             <button
-              v-if = "!isByQuestion && canEdit && aData.assess_versions[curAver].status != -1"
+              v-if = "!isByQuestion && canEdit && showExtras && aData.assess_versions[curAver].status != -1"
               type="button"
               @click="clearAttempts('attempt')"
             >
@@ -232,7 +248,7 @@
           />
         </div>
 
-        <div v-if="canEdit && viewFull">
+        <div v-if="canEdit && viewFull" v-show="showExtras">
           <button @click = "showFilters = !showFilters">
             {{ $t('gradebook-filters') }}
           </button>
@@ -401,19 +417,20 @@
                 </em>
 
                 <gb-question-select
-                  v-if = "aData.submitby === 'by_question'"
+                  v-if = "aData.submitby === 'by_question' && (qdata.length > 1 || !canEdit)"
                   :versions="qdata"
                   :selected="curQver[qn]"
                   :qn="qn"
                   @setversion = "changeQuestionVersion"
                   class = "med-left"
                 />
-                <span v-else-if = "qdata[curQver[qn]].hasOwnProperty('gbscore') && qdata[curQver[qn]].gbscore !== 'N/A'">
+                <span v-else-if = "!isUngraded(qdata[curQver[qn]]) && qdata[curQver[qn]].hasOwnProperty('gbscore') && qdata[curQver[qn]].gbscore !== 'N/A'">
                   {{ $t('gradebook-score') }}:
                   <strong>
                     {{ qdata[curQver[qn]].gbscore }}/{{ qdata[curQver[qn]].points_possible }}
                   </strong>
                 </span>
+                <strong v-if="isUngraded(qdata[curQver[qn]])" class="gb-todo">{{ $t('gradebook-not_graded') }}</strong>
                 <span v-if="qdata[curQver[qn]].useda11yalt"> ({{ $t('gradebook-a11yalt') }})</span>
               </div>
               <div
@@ -480,75 +497,24 @@
           <strong>
             {{ $t('gradebook-attempt_score') }}: {{ curAttemptScore }}.
           </strong>
+          <span v-if="ungradedCount > 0"> {{ $t('gradebook-not_graded_count', { n: ungradedCount }) }}</span>
           <span v-if="scoreDirty">
             {{ $t('gradebook-scoredirty' )}}.
           </span>
         </div>
+        <p v-if="canEdit && viewFull && !showGeneral && assessFeedback === ''">
+          <button type="button" class="slim" @click="showGeneral = true">{{ $t('gradebook-add_general') }}</button>
+        </p>
         <gb-feedback
           qn="gen"
           :username="aData.userfullname"
-          :show="viewFull && (canEdit || assessFeedback !== '') && (!op_oneatatime || nextVisible === -1)"
+          :show="viewFull && ((canEdit && showGeneral) || assessFeedback !== '') && (!op_oneatatime || nextVisible === -1)"
           :canedit = "canEdit"
           :useeditor = "useEditor"
           :value = "assessFeedback"
           @update = "updateFeedback"
         />
-        <div v-if = "!op_oneatatime || nextVisible === -1">
-          <p v-if = "canEdit && aData.scoresingb === 'manual' && aData.manual_released == 0">
-            <label>
-              <input type="checkbox" v-model="releaseOnSave" />
-              {{ $t('gradebook-release_on_save') }}
-            </label>
-          </p>
-          <button
-            v-if = "op_oneatatime"
-            :disabled = "prevVisible === -1"
-            type = "button"
-            class = "secondary"
-            @click = "setCurqn(prevVisible)"
-          >
-            {{ $t('gradebook-prevq') }}
-          </button>
-          <button
-            v-if = "canEdit"
-            type = "button"
-            :disabled = "!canSubmit"
-            class = "primary"
-            @click = "submitChanges(true)"
-          >
-            {{ $t('gradebook-save') }}
-          </button>
-          <button
-            v-if = "canEdit && aData.nextstu"
-            type = "button"
-            :disabled = "!canSubmit"
-            class = "primary"
-            @click = "submitChanges(false,true)"
-          >
-            {{ $t('gradebook-savenext') }}
-          </button>
-          <span v-if="savedMsg !== ''" class="noticetext">
-            {{ savedMsg }}&nbsp;
-          </span>
-          <button
-            v-if="hasExit"
-            type = "button"
-            class = "secondary"
-            :disabled = "!canSubmit"
-            @click = "exit"
-          >
-            {{ $t('gradebook-return') }}
-          </button>
-          <a 
-            v-if="canEdit && aData?.can_message"
-            href="#"
-            @click.prevent="msgStu"
-            target="_blank"
-          >
-            {{  $t('gradebook-msg_student') }}
-          </a>
-        </div>
-        <div v-else>
+        <div v-if="op_oneatatime">
           <button
             :disabled = "prevVisible === -1"
             type = "button"
@@ -560,14 +526,49 @@
           <button
             :disabled = "nextVisible === -1"
             type = "button"
-            class = "primary"
+            class = "secondary"
             @click = "setCurqn(nextVisible)"
           >
             {{ $t('gradebook-nextq') }}
           </button>
-          <span v-if="savedMsg !== ''" class="noticetext">
-            {{ savedMsg }}
-          </span>
+        </div>
+        <p v-if = "canEdit && aData.scoresingb === 'manual' && aData.manual_released == 0">
+          <label>
+            <input type="checkbox" v-model="releaseOnSave" />
+            {{ $t('gradebook-release_on_save') }}
+          </label>
+        </p>
+        <div :class="{'gb-savebar': canEdit}">
+          <button
+            v-if = "canEdit"
+            type = "button"
+            :disabled = "!canSubmit"
+            class = "primary"
+            @click = "submitChanges(false)"
+          >
+            {{ $t('gradebook-save') }}
+          </button>
+          <button
+            v-if = "canEdit && nextWaiting"
+            type = "button"
+            :disabled = "!canSubmit"
+            class = "secondary"
+            @click = "submitChanges(false, nextWaiting.url)"
+          >
+            {{ $t('gradebook-save_grade_next', { name: nextWaiting.name }) }}
+          </button>
+          <button
+            v-else-if = "canEdit && aData.nextstu && !fromWaiting"
+            type = "button"
+            :disabled = "!canSubmit"
+            class = "secondary"
+            @click = "submitChanges(false,true)"
+          >
+            {{ $t('gradebook-savenext') }}
+          </button>
+          <span role="status" class="gb-saved">{{ savedMsg }}</span>
+        </div>
+        <div class="gb-after">
           <button
             v-if="hasExit"
             type = "button"
@@ -575,22 +576,16 @@
             :disabled = "!canSubmit"
             @click = "exit"
           >
-            {{ $t('gradebook-return') }}
+            {{ $t(fromWaiting ? 'gradebook-back_waiting' : 'gradebook-return') }}
           </button>
-        </div>
-        <div class="floatrightbutton">
-          <div v-if="savedMsg !== ''" class="noticetext">
-            {{ savedMsg }}
-          </div>
-          <button
-            v-if = "canEdit"
-            type = "button"
-            :disabled = "!canSubmit"
-            class = "primary"
-            @click = "submitChanges"
+          <a
+            v-if="canEdit && aData?.can_message"
+            href="#"
+            @click.prevent="msgStu"
+            target="_blank"
           >
-            {{ $t('gradebook-save') }}
-          </button>
+            {{  $t('gradebook-msg_student') }}
+          </a>
         </div>
         <summary-categories
           v-if = "showCategories"
@@ -615,6 +610,7 @@
 
 <script>
 import { store, actions } from './gbstore';
+import { needsGrade } from './needsGrade';
 import GbQuestion from '@/gbviewassess/GbQuestion.vue';
 import GbShowwork from '@/gbviewassess/GbShowwork.vue';
 import GbAssessSelect from '@/gbviewassess/GbAssessSelect.vue';
@@ -669,7 +665,10 @@ export default {
       sidebysideon: false,
       op_oneatatime: false,
       releaseOnSave: false,
-      curqn: 0
+      curqn: 0,
+      showExtras: false,
+      showGeneral: false,
+      nextWaiting: window.stemNextWaiting || null
     };
   },
   computed: {
@@ -856,9 +855,25 @@ export default {
     savedMsg () {
       if (store.saving === '') {
         return '';
+      } else if (store.saving === 'saved' && this.canEdit && this.aData.gbscore !== 'N/A') {
+        return this.$t('gradebook-saved_score', { score: this.aData.gbscore + '/' + this.aData.points_possible });
       } else {
         return this.$t('gradebook-' + store.saving);
       }
+    },
+    fromWaiting () {
+      return /[?&]from=waiting/.test(window.location.search);
+    },
+    openExtras () {
+      // controls that change what the question scores mean stay in view
+      return this.canEdit && (this.aData.hasOwnProperty('scoreoverride') || Boolean(this.aData.assess_excused) ||
+        this.aData.scoresingb === 'manual');
+    },
+    ungradedCount () {
+      if (!this.viewFull || this.aData.hasOwnProperty('scoreoverride') || !this.aData.assess_versions[store.curAver]) {
+        return 0;
+      }
+      return this.curQuestions.filter((q, qn) => needsGrade(q[this.curQver[qn]])).length;
     },
     latepassBlockMsg () {
       var m;
@@ -993,11 +1008,14 @@ export default {
         this.showOverride = false;
       }
       var doexit = (exit === true);
-      var donextstu = (nextstu === true);
+      var donextstu = typeof nextstu === 'string' ? nextstu : (nextstu === true);
       actions.saveChanges(doexit, donextstu, this.releaseOnSave);
     },
     submitForm () {
-      this.submitChanges(true);
+      this.submitChanges(false);
+    },
+    isUngraded (qdata) {
+      return !this.aData.hasOwnProperty('scoreoverride') && needsGrade(qdata);
     },
     exit () {
       window.location = window.exiturl;
@@ -1140,7 +1158,13 @@ export default {
         }
       }
 
-      actions.loadGbAssessData(this.hidetexts === false);
+      const queryav = window.location.search.match(/[?&]av=(\d+)/);
+      actions.loadGbAssessData(this.hidetexts === false, queryav === null ? undefined : () => {
+        const av = Number(queryav[1]);
+        if (av < store.assessInfo.assess_versions.length) {
+          this.$nextTick(() => this.doChangeAssessVersion(av));
+        }
+      });
     }
   },
   mounted () {
@@ -1179,6 +1203,53 @@ export default {
 }
 .gbmainview > div {
   margin-bottom: 16px;
+}
+.gb-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 20px;
+}
+.gb-todo {
+  display: inline-block;
+  padding: 1px 8px;
+  margin-left: 8px;
+  border: 1px solid var(--stem-warm, #9a4a20);
+  border-radius: 10px;
+  color: var(--stem-warm, #9a4a20);
+  font-size: .9em;
+}
+.gb-summary .gb-todo {
+  margin-left: 0;
+}
+.gb-more > summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+.gb-savebar {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 0;
+  background: var(--stem-paper, #fff);
+  border-top: 1px solid var(--stem-border, #ccc);
+}
+.gb-savebar button {
+  margin: 0;
+}
+.gb-after {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 8px;
+}
+.gb-saved {
+  font-weight: bold;
 }
 .floatrightbutton {
   position: fixed;

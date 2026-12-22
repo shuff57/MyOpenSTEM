@@ -636,6 +636,17 @@ gradebook-had_help = Had help available
 gradebook-save = Save Changes
 gradebook-savenext = Save and Next Student
 gradebook-return = Return to Gradebook
+gradebook-grade_title = Grade work
+gradebook-not_graded = Not graded yet
+gradebook-not_graded_count = { $n ->
+    [one] 1 question not graded yet.
+   *[other] { $n } questions not graded yet.
+}
+gradebook-more = Dates, attempts and other actions
+gradebook-add_general = Comment on the whole assignment
+gradebook-back_waiting = Back to work to grade
+gradebook-save_grade_next = Save and grade next: { $name }
+gradebook-saved_score = Saved. Score in gradebook: { $score }
 gradebook-gb_score = Score in Gradebook
 gradebook-override = Override score
 gradebook-overridden = Overridden by teacher

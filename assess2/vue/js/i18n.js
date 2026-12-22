@@ -638,6 +638,17 @@ gradebook-had_help = Had help available\r
 gradebook-save = Save Changes\r
 gradebook-savenext = Save and Next Student\r
 gradebook-return = Return to Gradebook\r
+gradebook-grade_title = Grade work\r
+gradebook-not_graded = Not graded yet\r
+gradebook-not_graded_count = { $n ->\r
+    [one] 1 question not graded yet.\r
+   *[other] { $n } questions not graded yet.\r
+}\r
+gradebook-more = Dates, attempts and other actions\r
+gradebook-add_general = Comment on the whole assignment\r
+gradebook-back_waiting = Back to work to grade\r
+gradebook-save_grade_next = Save and grade next: { $name }\r
+gradebook-saved_score = Saved. Score in gradebook: { $score }\r
 gradebook-gb_score = Score in Gradebook\r
 gradebook-override = Override score\r
 gradebook-overridden = Overridden by teacher\r
@@ -765,4 +776,4 @@ latepass-reason6 = LatePasses cannot be used because you do not have enough Late
 latepass-reason7 = LatePasses cannot be used because you have opened this assessment in Practice Mode, and that blocks use of LatePasses.\r
 latepass-reason8 = LatePasses cannot be used because you have reviewed this assessment in the Gradebook, and that blocks use of LatePasses.\r
 latepass-reason9 = LatePasses cannot be used because you are out of attempts.\r
-latepass-reason10 = LatePasses cannot be used because the late penalty is already 100% or more.`,cd=new cu(`en`);cd.addResource(new Nu(sd));var ld=ad({bundles:[cd]});async function ud(e){let t=await Il(Object.assign({"./locales/de.ftl":()=>ol(()=>import(`./de.js?v=BY76FJtH`),[],import.meta.url),"./locales/en.ftl":()=>ol(()=>Promise.resolve().then(()=>od),void 0,import.meta.url)}),`./locales/${e}.ftl?raw`,3),n=new cu(e);n.addResource(new Nu(t.default)),ld.bundles=[n,cd]}var dd=document.getElementsByTagName(`html`)[0].getAttribute(`lang`).substring(0,2);dd!==`en`&&ud(dd);export{rn as $,ao as A,Tn as B,ws as C,js as D,Ns as E,ja as F,Yr as G,Vn as H,Y as I,zn as J,Kn as K,wr as L,Ca as M,X as N,U as O,q as P,en as Q,oo as R,Cs as S,Bo as T,ei as U,K as V,ti as W,$t as X,Wt as Y,Gt as Z,ac as _,cl as a,Ls as b,$c as c,zc as d,k as et,Pc as f,oc as g,uc as h,fl as i,J as j,sr as k,Yc as l,hc as m,Fl as n,A as nt,sl as o,Nc as p,Rn as q,Dl as r,ol as s,ld as t,me as tt,Gc as u,Bs as v,bs as w,xs as x,So as y,Hn as z};
+latepass-reason10 = LatePasses cannot be used because the late penalty is already 100% or more.`,cd=new cu(`en`);cd.addResource(new Nu(sd));var ld=ad({bundles:[cd]});async function ud(e){let t=await Il(Object.assign({"./locales/de.ftl":()=>ol(()=>import(`./de.js?v=BY76FJtH`),[],import.meta.url),"./locales/en.ftl":()=>ol(()=>Promise.resolve().then(()=>od),void 0,import.meta.url)}),`./locales/${e}.ftl?raw`,3),n=new cu(e);n.addResource(new Nu(t.default)),ld.bundles=[n,cd]}var dd=document.getElementsByTagName(`html`)[0].getAttribute(`lang`).substring(0,2);dd!==`en`&&ud(dd);export{en as $,ao as A,Tn as B,ws as C,js as D,Ns as E,ja as F,Yr as G,Vn as H,Y as I,Rn as J,Zr as K,wr as L,Ca as M,X as N,U as O,q as P,Gt as Q,oo as R,Cs as S,Bo as T,ei as U,K as V,ti as W,Wt as X,zn as Y,$t as Z,ac as _,cl as a,Ls as b,$c as c,zc as d,rn as et,Pc as f,oc as g,uc as h,fl as i,J as j,sr as k,Yc as l,hc as m,Fl as n,me as nt,sl as o,Nc as p,Kn as q,Dl as r,A as rt,ol as s,ld as t,k as tt,Gc as u,Bs as v,bs as w,xs as x,So as y,Hn as z};
