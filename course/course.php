@@ -776,6 +776,10 @@ if ($overwriteBody==1) {
        echo stemTodoList(stemOpenWork($cid, $userid, isset($_SESSION['stuview'])), '../');
    }
    if (isset($teacherid) && $quickview !== 'on' && $_GET['folder'] == '0') {
+       if (!empty($CFG['GEN']['allowinstraddstus']) && count(stemRoster($cid)) == 0) {
+           echo '<div class="stem-no-students"><p>' . _('Your class has no students yet.') . '</p>'
+               . '<p><a class="abutton primary" href="addstudents.php?cid=' . $cid . '">' . _('Add students') . '</a></p></div>';
+       }
        $stemToGrade = count(stemWaitingList($cid));
        if ($stemToGrade > 0) {
            echo '<p class="stem-grade-now"><a class="abutton primary" href="report-ungraded.php?cid=' . $cid . '">'

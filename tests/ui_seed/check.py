@@ -331,6 +331,44 @@ def check_grading_screen(browser):
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
 
 
+def check_add_students(browser):
+    """A teacher adds students by name and can hand each a sign-in that works; nobody else can.
+
+    Creates accounts, so it restores the seed data when it's done."""
+    try:
+        context, page = open_page(browser, "phone", "nalvarez")
+        go(page, "/course/course.php?cid=2")
+        page.locator(".stem-no-students").get_by_role("link", name="Add students").click()
+        page.get_by_label("Type or paste").fill("Ana Lopez\nCarter, Ben\nCher")
+        page.get_by_role("button", name="Add students").click()
+        page.locator(".stem-added-count", has_text="Added 2 students").wait_for()
+        rows = [row.split() for row in page.locator(".stem-added tbody tr").all_inner_texts()]
+        assert len(rows) == 2 and overflow(page) <= 0, rows
+        assert page.get_by_label("Type or paste").input_value() == "Cher", "the unread line is lost"
+        username = page.locator(".stem-added td.pii-username").first.inner_text()
+        password = page.locator(".stem-added td.pii-security").first.inner_text()
+        page.get_by_label("Type or paste").fill("Ana Lopez")
+        page.get_by_role("button", name="Add students").click()
+        page.get_by_text("Already in this class").wait_for()
+        go(page, "/course/listusers.php?cid=2")
+        assert page.locator("#myTable tbody tr").count() == 2
+        context.close()
+
+        context = browser.new_context(viewport={"width": 390, "height": 844})
+        page = context.new_page()
+        sign_in(page, username, password)
+        page.wait_for_url("**action=forcechgpwd*")
+        page.get_by_label("The password you just used").wait_for()
+        context.close()
+
+        context, page = open_page(browser, "laptop", "jprice")
+        go(page, "/course/addstudents.php?cid=1")
+        assert page.locator("textarea#names").count() == 0, "a student can add students"
+        context.close()
+    finally:
+        subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
+
+
 def main():
     wanted = sys.argv[1:]
     checks = [(name, run) for name, run in globals().items() if name.startswith("check_")

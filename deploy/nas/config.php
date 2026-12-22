@@ -18,7 +18,10 @@ $enablebasiclti = false;
 
 $CFG['MySQL_ver'] = 8.4;
 $CFG['acct']['passwordMinlength'] = 12;
+$CFG['acct']['passwordreqs'] = 'At least 12 characters. A few words together works well.';
 $CFG['GEN']['domainlevel'] = 0;
+// teachers can make accounts for their own students (course/addstudents.php, roster tools)
+$CFG['GEN']['allowinstraddstus'] = true;
 $CFG['GEN']['filepresecret'] = getenv('IMATHAS_FILE_PRESECRET');
 $CFG['GEN']['filesigsecret'] = [getenv('IMATHAS_FILE_SIGSECRET')];
 $CFG['GEN']['instructor_request_reviewer_id'] = (int) getenv('IMATHAS_INSTRUCTOR_REVIEWER_ID');

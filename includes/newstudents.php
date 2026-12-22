@@ -1,0 +1,155 @@
+<?php
+// Making student accounts from a list of names, for course/addstudents.php.
+
+require_once __DIR__ . '/setSectionGroups.php';
+
+const STEM_MAX_NEW_STUDENTS = 60;
+
+/**
+ * Reads "First Last" or "Last, First", one person per line.
+ * @return array ['people'=>list of [first,last], 'unread'=>lines that don't name a first and a last name]
+ */
+function stemParseNames($text)
+{
+    $people = [];
+    $unread = [];
+    foreach (preg_split('/\R/u', $text) as $line) {
+        $line = trim(preg_replace('/\s+/u', ' ', Sanitize::stripHtmlTags($line)));
+        if ($line === '') {
+            continue;
+        }
+        if (strpos($line, ',') !== false) {
+            list($last, $first) = array_map('trim', explode(',', $line, 2));
+        } else {
+            $words = explode(' ', $line);
+            $last = count($words) > 1 ? array_pop($words) : '';
+            $first = implode(' ', $words);
+        }
+        if ($first === '' || $last === '' || mb_strlen($first) > 50 || mb_strlen($last) > 50
+            || count($people) >= STEM_MAX_NEW_STUDENTS) {
+            $unread[] = $line;
+        } else {
+            $people[] = [$first, $last];
+        }
+    }
+    return ['people' => $people, 'unread' => $unread];
+}
+
+/** First initial and last name, with a number when someone already has it */
+function stemNewUsername($first, $last)
+{
+    global $DBH;
+    $plain = function ($s) {
+        $ascii = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $s);
+        return preg_replace('/[^a-z0-9]/', '', strtolower($ascii === false ? $s : $ascii));
+    };
+    $base = substr($plain($first), 0, 1) . substr($plain($last), 0, 20);
+    if (strlen($base) < 2) {
+        $base = 'student';
+    }
+    $stm = $DBH->prepare('SELECT id FROM imas_users WHERE SID=?');
+    for ($n = 1; ; $n++) {
+        $name = $n == 1 ? $base : $base . $n;
+        $stm->execute([$name]);
+        if ($stm->fetchColumn(0) === false) {
+            return $name;
+        }
+    }
+}
+
+/** A temporary password a student can copy by hand; they choose their own at first sign-in */
+function stemTempPassword()
+{
+    $words = explode(' ', 'apple autumn beach bridge bright brook cabin candle canyon cedar cherry cloud clover '
+        . 'comet copper coral cricket daisy delta desert dragon eagle ember falcon feather fern field forest '
+        . 'fossil garden glacier granite harbor hazel heron honey island jasper juniper kettle lantern lemon '
+        . 'lily maple marble meadow mango mint mirror mosaic mountain nectar night ocean olive orange orchard '
+        . 'otter paper pebble pepper pine planet plum pocket prairie puzzle quartz rabbit rain raven ridge '
+        . 'river robin rocket saddle sailor shadow silver sketch sky snow spruce star stone summer sunset '
+        . 'swan thunder tiger timber trail tulip turtle valley velvet violet walnut water willow window winter');
+    $pick = function () use ($words) {
+        return $words[random_int(0, count($words) - 1)];
+    };
+    $first = $pick();
+    do {
+        $second = $pick();
+    } while ($second === $first);
+    return $first . '-' . $second . '-' . random_int(1000, 9999);
+}
+
+/**
+ * Creates and enrolls the people not already in the class.
+ * @return array ['added'=>list of [first,last,username,password], 'here'=>names already in the class]
+ */
+function stemCreateStudents($cid, $people)
+{
+    global $DBH;
+    $stm = $DBH->prepare('SELECT u.FirstName,u.LastName FROM imas_students AS s JOIN imas_users AS u ON u.id=s.userid
+        WHERE s.courseid=?');
+    $stm->execute([$cid]);
+    $enrolled = [];
+    while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+        $enrolled[mb_strtolower($row['FirstName'] . '|' . $row['LastName'])] = true;
+    }
+    $stm = $DBH->prepare('SELECT deflatepass FROM imas_courses WHERE id=?');
+    $stm->execute([$cid]);
+    $latepass = $stm->fetchColumn(0);
+
+    $newUser = $DBH->prepare('INSERT INTO imas_users (SID,password,rights,FirstName,LastName,email,msgnotify,forcepwreset)
+        VALUES (?,?,10,?,?,?,0,1)');
+    $enroll = $DBH->prepare('INSERT INTO imas_students (userid,courseid,latepass) VALUES (?,?,?)');
+    $out = ['added' => [], 'here' => []];
+    foreach ($people as list($first, $last)) {
+        $key = mb_strtolower($first . '|' . $last);
+        if (isset($enrolled[$key])) {
+            $out['here'][] = $first . ' ' . $last;
+            continue;
+        }
+        $enrolled[$key] = true;
+        $username = stemNewUsername($first, $last);
+        $password = stemTempPassword();
+        $newUser->execute([$username, password_hash($password, PASSWORD_DEFAULT), $first, $last, '']);
+        $uid = $DBH->lastInsertId();
+        $enroll->execute([$uid, $cid, $latepass]);
+        setSectionGroups($uid, $cid, '');
+        $out['added'][] = ['first' => $first, 'last' => $last, 'username' => $username, 'password' => $password];
+    }
+    return $out;
+}
+
+/** What happened, with the sign-ins to hand out */
+function stemNewStudentsHtml($result, $site, $cid)
+{
+    $out = '<div class="stem-added">';
+    $count = count($result['added']);
+    if ($count > 0) {
+        $out .= '<p class="stem-added-count" role="status">'
+            . ($count == 1 ? _('Added 1 student to your class.') : sprintf(_('Added %d students to your class.'), $count))
+            . '</p><p><strong>' . _('Print or copy this now. The passwords are not shown again.') . '</strong> '
+            . sprintf(_('Students sign in at %s and then choose their own password.'), Sanitize::encodeStringForDisplay($site))
+            . '</p><table><thead><tr><th scope="col">' . _('Name') . '</th><th scope="col">' . _('Username')
+            . '</th><th scope="col">' . _('Temporary password') . '</th></tr></thead><tbody>';
+        foreach ($result['added'] as $s) {
+            $out .= '<tr><th scope="row" class="pii-full-name">' . Sanitize::encodeStringForDisplay($s['first'] . ' ' . $s['last'])
+                . '</th><td class="pii-username" data-label="' . _('Username') . '">' . Sanitize::encodeStringForDisplay($s['username'])
+                . '</td><td class="pii-security" data-label="' . _('Temporary password') . '">'
+                . Sanitize::encodeStringForDisplay($s['password']) . '</td></tr>';
+        }
+        $out .= '</tbody></table>';
+    }
+    if (count($result['here']) > 0) {
+        $out .= '<p>' . sprintf(_('Already in this class, so not added again: %s'),
+            Sanitize::encodeStringForDisplay(implode(', ', $result['here']))) . '</p>';
+    }
+    if (count($result['unread']) > 0) {
+        $out .= '<p class="noticetext" role="alert">'
+            . _('These lines were not added. Each needs a first name and a last name. Fix them below and add them again.')
+            . '</p>';
+    }
+    $out .= '<p class="stem-added-actions">';
+    if ($count > 0) {
+        $out .= '<button type="button" class="primary" onclick="window.print()">' . _('Print this list') . '</button> ';
+    }
+    $out .= '<a class="abutton" href="listusers.php?cid=' . intval($cid) . '">' . _('Go to your students') . '</a></p></div>';
+    return $out;
+}

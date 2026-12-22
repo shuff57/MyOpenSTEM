@@ -67,7 +67,7 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 
 	if (isset($_GET['assigncode'])) {
 
-		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Roster')."</a> &gt; "._('Assign Codes')."\n";
+		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Students')."</a> &gt; "._('Assign Codes')."\n";
 		$pagetitle = _('Assign Section/Code Numbers');
 
 		if (isset($_POST['submit'])) {
@@ -100,7 +100,7 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 		}
 	} elseif (isset($_GET['enroll']) && ($myrights==100 || (isset($CFG['GEN']['allowinstraddbyusername']) && $CFG['GEN']['allowinstraddbyusername']==true))) {
 
-		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Roster')."</a> &gt; "._('Enroll Students')."\n";
+		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Students')."</a> &gt; "._('Enroll Students')."\n";
 		$pagetitle = _('Enroll an Existing User');
 
 		if (isset($_POST['username'])) {
@@ -152,7 +152,7 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 
 		}
 	} elseif (isset($_GET['newstu']) && $CFG['GEN']['allowinstraddstus']) {
-		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Roster')."</a> &gt; "._('Enroll Students')."\n";
+		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Students')."</a> &gt; "._('Enroll Students')."\n";
 		$pagetitle = _('Enroll a New Student');
 		$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=122917"></script><script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.a11y.js?v=1"></script>';
 
@@ -194,7 +194,7 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 			}
 		}
 	} elseif (isset($_POST['posted']) && $_POST['posted']=="Copy Emails") {
-		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Roster')."</a> &gt; "._('Copy Emails')."\n";
+		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Students')."</a> &gt; "._('Copy Emails')."\n";
 		$pagetitle = _('Copy Student Emails');
 		if (!empty($_POST['checked'])) {
 			$ulist = implode(',', array_map('intval', $_POST['checked']));
@@ -213,7 +213,7 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 		}
 
 	} elseif (isset($_GET['chgstuinfo'])) {
-		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Roster')."</a> &gt; "._('Change User Info')."\n";
+		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Students')."</a> &gt; "._('Change User Info')."\n";
 		$pagetitle = _('Change Student Info');
 		$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=122917"></script><script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.a11y.js?v=1"></script>';
 		require_once "../includes/newusercommon.php";
@@ -398,14 +398,14 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 		$overwriteBody = 1;
 		$fileToInclude = "massexception.php";
 	} elseif (isset($_GET['action']) && $_GET['action']=="unenroll" && !isset($CFG['GEN']['noInstrUnenroll'])){
-		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Roster')."</a> &gt; "._('Confirm Change')."\n";
+		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Students')."</a> &gt; "._('Confirm Change')."\n";
 		$pagetitle = _('Unenroll Students');
 		$calledfrom='lu';
 		$overwriteBody = 1;
 		$fileToInclude = "unenroll.php";
 
 	} elseif (isset($_GET['action']) && $_GET['action']=="lock") {
-		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Roster')."</a> &gt; "._('Confirm Change')."\n";
+		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Students')."</a> &gt; "._('Confirm Change')."\n";
 		$pagetitle = _('Lock Students');
 		$calledfrom='lu';
 		$overwriteBody = 1;
@@ -429,7 +429,7 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 		header('Location: ' . $GLOBALS['basesiteurl'] . "/course/listusers.php?cid=$cid&r=" . Sanitize::randomQueryStringParam());
 		exit;
 	} else if (isset($_POST['posted']) && $_POST['posted']=='maketutor' && !empty($_POST['checked'])) {
-		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Roster')."</a> &gt; "._('Add Tutors')."\n";
+		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Students')."</a> &gt; "._('Add Tutors')."\n";
 		$pagetitle = _('Add Tutors');
 
 		// get stu info
@@ -469,8 +469,8 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 		sort($sections);
 	} else { //DEFAULT DATA MANIPULATION HERE
 
-		$curBreadcrumb .= " "._('Roster')."\n";
-		$pagetitle = _('Student Roster');
+		$curBreadcrumb .= " "._('Students')."\n";
+		$pagetitle = _('Students');
 		$stm = $DBH->prepare("SELECT DISTINCT section FROM imas_students WHERE imas_students.courseid=:courseid AND imas_students.section IS NOT NULL ORDER BY section");
 		$stm->execute(array(':courseid'=>$cid));
 		$sectionrows = $stm->fetchAll(PDO::FETCH_NUM);
@@ -821,8 +821,11 @@ if ($overwriteBody==1) {
 			<?php } ?>
 		</div>
 		<?php if (empty($_COOKIE['fromltimenu'])) { ?>
+			<?php if (!empty($CFG['GEN']['allowinstraddstus'])) { ?>
+				<p class="stem-add-first"><a class="abutton primary" href="addstudents.php?cid=<?= $cid ?>"><?= _('Add students') ?></a></p>
+			<?php } ?>
 			<details class="stem-roster-enrollment">
-				<summary><?= _('Enrollment options') ?></summary>
+				<summary><?= !empty($CFG['GEN']['allowinstraddstus']) ? _('Other ways to add students') : _('Enrollment options') ?></summary>
 				<div class="stem-tool-group">
 					<?php if ($myrights == 100 || !empty($CFG['GEN']['allowinstraddbyusername'])) { ?>
 						<a href="listusers.php?cid=<?= $cid ?>&amp;enroll=student"><?= _('Enroll by username') ?></a>

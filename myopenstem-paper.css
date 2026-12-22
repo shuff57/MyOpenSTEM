@@ -1043,3 +1043,27 @@ body.stem-guide {
 .stem-grade-more { margin-top: 2em; }
 .stem-grade-more > summary { cursor: pointer; color: var(--stem-action); padding: .4em 0; }
 .stem-grade-now { margin: 0 0 1em; }
+
+/* Adding students */
+.stem-add-students label { display: block; font-weight: 700; }
+.stem-add-students p { color: var(--stem-quiet); margin: .2em 0 .5em; }
+.stem-add-students textarea { width: 100%; max-width: 32em; font: inherit; padding: .6em; }
+.stem-join-own { margin-top: 2em; padding: 1em 1.2em; background: var(--stem-surface);
+  border: 1px solid var(--stem-border); border-radius: var(--stem-panel-radius); max-width: 40em; }
+.stem-join-own h2 { font-size: 1.1em; margin-top: 0; }
+.stem-join-own dt { color: var(--stem-quiet); }
+.stem-join-own dd { margin: 0 0 .6em; font-size: 1.15em; font-weight: 700; overflow-wrap: anywhere; }
+.stem-added table { border-collapse: collapse; margin: .5em 0 1em; background: var(--stem-surface); max-width: 100%; }
+.stem-added th, .stem-added td { border: 1px solid var(--stem-border); padding: .5em .8em; text-align: left; }
+.stem-added td { font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+.stem-added-count { font-size: 1.2em; font-weight: 700; }
+.stem-added-actions .abutton, .stem-added-actions button { margin-right: .5em; }
+.stem-no-students { margin: 0 0 1em; }
+@media (max-width: 500px) {
+  .stem-added table, .stem-added tbody, .stem-added tr, .stem-added th, .stem-added td { display: block; border: 0; }
+  .stem-added thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .stem-added tr { border: 1px solid var(--stem-border); border-radius: var(--stem-radius); margin-bottom: .6em;
+    padding: .5em 0; }
+  .stem-added th, .stem-added td { padding: .15em .8em; }
+  .stem-added td::before { content: attr(data-label) ": "; font-family: var(--stem-ui-font); color: var(--stem-quiet); }
+}
