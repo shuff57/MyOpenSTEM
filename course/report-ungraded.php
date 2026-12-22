@@ -39,7 +39,7 @@ if (isset($_POST['cat'])) {
     $foundlist = [];
     function addtolist($d, $addtxt = '') {
         global $cid, $foundlist;
-        $out = '<li><a href="../assess2/gbviewassess.php?cid='.$cid.'&amp;aid='.$d['id'].'&amp;uid='.$d['userid'].'&amp;from=waiting">';
+        $out = '<li><a href="../assess2/gbviewassess.php?cid='.$cid.'&amp;aid='.$d['id'].'&amp;uid='.$d['userid'].'&amp;from=waiting" target="_blank" rel="noopener">';
         $out .= Sanitize::encodeStringForDisplay(sprintf(_('%s for %s, %s'), $d['name'], $d['LastName'], $d['FirstName']));
         $out .= '</a> '.Sanitize::encodeStringForDisplay($addtxt).'</li>';
         $foundlist[] = $out;

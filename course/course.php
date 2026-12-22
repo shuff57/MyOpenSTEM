@@ -814,8 +814,8 @@ if ($overwriteBody==1) {
            }
            if (($toolset & 4) === 0) {
                $courseTour[] = [
-                   'title' => _('Find work to grade'),
-                   'body' => _('Open Gradebook, then choose Find work to grade and Search submissions to see responses that need review.'),
+                   'title' => _('Work to grade'),
+                   'body' => _('Open Gradebook, then choose Work to grade to see the answers waiting for you.'),
                ];
                if (isset($teacherid)) {
                    $courseTour[2]['action'] = [_('Open gradebook'), "gradebook.php?cid=$cid"];
