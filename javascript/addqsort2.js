@@ -2061,7 +2061,7 @@ function generateTable() {
         html += "<tr><td></td><td></td>";
     }
     html +=
-        '<td colspan=8><button type="button" onclick="addtextsegment()" title="' +
+        '<td colspan=' + (totalcols - 4) + '><button type="button" onclick="addtextsegment()" title="' +
         _("Insert Instructions or Video for Question") +
         '" id="add-text-button"><span class="icon-plus" style="font-size:0.8em"></span> Text</button>';
     if (text_segment_count > 1) {

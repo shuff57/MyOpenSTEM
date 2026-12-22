@@ -693,12 +693,13 @@ function printCourses($data,$title,$type=null,$hashiddencourses=false) {
     echo '<span id="unhidelink'.$type.'" '.($hashiddencourses?'':'style="display:none"').'><a href="admin/unhidefromcourselist.php?type='.$type.'">',_('View hidden classes'),'</a></span> ';
     if ($type=='teach') {
 		// one class has its own Students tab, and a teacher with no linked LMS account has nothing to manage
-		if (count($data)>1) {
+		if (count($data)>1 || (count($data)>0 && $hashiddencourses)) { // the search covers hidden classes too
         	echo '<a href="admin/forms.php?action=findstudent&from=home">',_('Find Student'),'</a> ';
 		}
 		global $DBH;
-		$stm = $DBH->prepare('SELECT 1 FROM imas_ltiusers WHERE userid=? LIMIT 1');
-		$stm->execute(array($userid));
+		$stm = $DBH->prepare('SELECT 1 FROM imas_ltiusers WHERE userid=?
+			UNION SELECT 1 FROM imas_lti_courses AS c JOIN imas_teachers AS t ON t.courseid=c.courseid WHERE t.userid=? LIMIT 1');
+		$stm->execute(array($userid, $userid));
 		if ($myrights>=75 || $stm->fetchColumn()) {
 			echo '<a href="admin/userlti.php">',_('LTI Connections'),'</a> ';
 		}
