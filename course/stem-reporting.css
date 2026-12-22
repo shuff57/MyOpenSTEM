@@ -94,6 +94,10 @@ body.stem-reporting {
     gap: .35rem 1rem;
 }
 
+.stem-reporting .stem-roster-selection[hidden] {
+    display: none;
+}
+
 .stem-reporting .stem-roster-selection {
     margin-block: .75rem .5rem;
 }

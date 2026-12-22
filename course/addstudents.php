@@ -54,7 +54,7 @@ if ($result === null || count($result['unread']) > 0 || $result['toomany']) {
     echo '<form method="post" action="addstudents.php?cid=' . $cid . '" class="stem-add-students">';
     echo '<input type="hidden" name="token" value="' . $_SESSION['stemaddtoken'] . '">';
     echo '<label for="names">' . _('Type or paste your students\' names, one on each line') . '</label>';
-    echo '<p id="nameshelp">' . _('First name, then last name.') . '</p>';
+    echo '<p id="nameshelp">' . _('First name, then last name. You can also type Lopez, Ana, or paste first and last name columns from a spreadsheet.') . '</p>';
     echo '<textarea id="names" name="names" rows="8" aria-describedby="nameshelp" placeholder="Ana Lopez&#10;Ben Carter" required>'
         . Sanitize::encodeStringForDisplay($typed) . '</textarea>';
     echo '<p><button type="submit" class="primary">' . _('Add students') . '</button></p></form>';

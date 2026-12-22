@@ -872,6 +872,9 @@ switch($_GET['action']) {
         // Not named cid: that would draw the class's tabs for someone who has not joined it.
         $joinCid = is_numeric($_GET['joinid'] ?? '') && $_GET['joinid'] > 0 ? (int) $_GET['joinid'] : '';
         $keyWrong = in_array($why, ['nokey', 'badkey'], true);
+        // what they typed, so a small slip is fixed rather than retyped
+        $joinKey = $joinWhy !== '' ? Sanitize::encodeStringForDisplay($_SESSION['stemjoinkey'] ?? '') : '';
+        unset($_SESSION['stemjoinkey']);
         ?>
         <div class="enrollment-card">
             <form id="pageform" class="limitaftervalidate" method="post"
@@ -901,7 +904,7 @@ switch($_GET['action']) {
                     </div>
                     <div class="enrollment-field">
                         <label for="ekey"><?= _('Class key') ?></label>
-                        <input type="text" name="ekey" id="ekey"<?= $keyWrong ? ' autofocus aria-invalid="true" aria-describedby="join-problem"' : '' ?>>
+                        <input type="text" name="ekey" id="ekey" value="<?= $joinKey ?>"<?= $keyWrong ? ' autofocus aria-invalid="true" aria-describedby="join-problem"' : '' ?>>
                     </div>
                 </div>
                 <?php if ($doselfenroll) { ?>

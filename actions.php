@@ -849,6 +849,7 @@ require_once "includes/sanitize.php";
         $pagetopper .= '<div class="enrollment-card">';
         // A mistake goes back to the form, with the class ID still filled in.
         $joinBack = function ($why) use ($gb) {
+            $_SESSION['stemjoinkey'] = substr(Sanitize::onlyString($_POST['ekey'] ?? ''), 0, 100);
             $cid = is_numeric($_POST['cid'] ?? '') ? (int) $_POST['cid'] : 0;
             header('Location: ' . $GLOBALS['basesiteurl'] . "/forms.php?action=enroll&why=$why&joinid=$cid$gb&r=" . Sanitize::randomQueryStringParam());
             exit;
