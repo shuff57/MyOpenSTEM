@@ -98,9 +98,12 @@ if ($canviewall) {
 	if (isset($_GET['gbmode']) && $_GET['gbmode'] !== '') {
 		$_SESSION[$cid.'gbchosen'] = true;
 	}
-	// Until the teacher picks a filter, the total leaves out work that is not due and not started
+	// Until the teacher picks a filter, the total leaves out work that is not due and not started.
+	// It goes into the mode itself, so the other filters and the export use the same total.
 	if ($availshow == 1 && empty($_SESSION[$cid.'gbchosen'])) {
 		$availshow = 3;
+		$gbmode = gbmodeSet($gbmode, 'availshow', $availshow);
+		$_SESSION[$cid.'gbmode2'] = $gbmode;
 	}
 
 	$usefullwidth = false;
@@ -230,6 +233,7 @@ if ($isteacher) {
 		if( isset($_POST['checked']) ) {
 			echo "<div id=\"tbl-container\">";
 			echo '<div id="bigcontmyTable"><div id="tblcontmyTable">';
+			$stemPrinting = true;
 			$value = $_POST['checked'];
 			$last = count($value)-1;
 			for($i = 0; $i < $last; $i++){
@@ -432,6 +436,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 	} else {
 		$stemHeading = ($isteacher || $istutor) ? _('Student grades') : _('Your grades');
 		$stemWhy = '';
+		$stemWhyHasAverage = false;
 		if ($isteacher || $istutor) {
 			$stm = $DBH->prepare('SELECT u.FirstName, u.LastName FROM imas_users AS u JOIN imas_students AS s ON s.userid = u.id WHERE u.id = ? AND s.courseid = ?');
 			$stm->execute([$stu, $cid]);
@@ -439,9 +444,10 @@ if (isset($studentid) || $stu!=0) { //show student view
 				$stemHeading = $row[0] . ' ' . $row[1];
 			}
 			require_once "../includes/stemprogress.php";
-			foreach (stemNeedsHelp($cid) as $row) {
+			foreach ($isteacher ? stemNeedsHelp($cid) : [] as $row) {
 				if ($row['uid'] == $stu) {
 					$stemWhy = implode(' · ', stemHelpWhy($row));
+					$stemWhyHasAverage = $row['avg'] !== null && $row['avg'] < 60;
 				}
 			}
 		}
@@ -713,8 +719,14 @@ if (isset($studentid) || $stu!=0) { //show student view
 	});
 	</script>';
 
+	echo '</details>';
+	$includelastchange = false;  //don't need it for instructor view
+	ob_start();
+	gbinstrdisp();
+	$stemTables = ob_get_clean();
+	echo $stemTables;
 	if ($isteacher) {
-		echo '<div class="cpmid gradebook-toolbar">';
+		echo '<div class="cpmid gradebook-toolbar stem-gb-bulk" id="stem-gb-bulk" hidden>';
 		echo '<span>', _('Select students'), '</span> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">', _('Select all'), '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',false)">', _('Clear selection'), '</button> ';
 		echo '<span class="dropdown">';
 		echo ' <button type="button" class="dropdown-toggle arrow-down" id="dropdownMenuWithsel" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
@@ -736,7 +748,9 @@ if (isset($studentid) || $stu!=0) { //show student view
 
 		echo '</ul></span></div>';
 		// ticking a student shows the actions for the ticked ones
-		echo '<script>$(document).on("change", "#qform input[type=checkbox]", function() { $("#stem-gb-options").prop("open", true); });</script>';
+		echo '<script>$(document).on("change click", "#qform input[type=checkbox], #stem-gb-bulk button", function() {
+			setTimeout(function() { $("#stem-gb-bulk").prop("hidden", $("#qform input[name=\'checked[]\']:checked").length == 0); }, 0);
+		});</script>';
 
 		/*echo _('With Selected:'), '  <button type="submit" name="posted" value="Print Report" title="',_("Generate printable grade reports"),'">',_('Print Report'),'</button> ';
 		if (!isset($CFG['GEN']['noEmailButton'])) {
@@ -752,12 +766,6 @@ if (isset($studentid) || $stu!=0) { //show student view
 		echo '<button type="submit" name="posted" value="Make Exception" title="',_("Make due date exceptions for selected students"),'">',_('Make Exception'),'</button> ';
 		*/
 	}
-	echo '</details>';
-	$includelastchange = false;  //don't need it for instructor view
-	ob_start();
-	gbinstrdisp();
-	$stemTables = ob_get_clean();
-	echo $stemTables;
 	echo "</form>";
 	echo "</div>";
 	stemLegend($stemTables, true);
@@ -782,6 +790,7 @@ function stemLegend($html, $staff) {
 		'(PT)' => _('PT-practice test'),
 		'(EC)' => _('EC-extra credit'),
 		'(NC)' => _('NC-no credit'),
+		'>NC<' => _('NC-no credit'),
 		'(NS)' => _('NS-no submission'),
 		'(NR)' => _('NR-not manually released to student'),
 		'>N/A<' => _('N/A-Not Available'),
@@ -799,13 +808,13 @@ function stemLegend($html, $staff) {
 		}
 	}
 	if (count($used) > 0) {
-		echo '<div>', _('Meanings:'), ' <ul class="inlineul">', implode('', $used), '</ul></div>';
+		echo '<div>', _('Meanings:'), ' <ul class="inlineul">', implode('', array_unique($used)), '</ul></div>';
 	}
 }
 
 function gbstudisp($stu) {
 	global $DBH,$CFG,$hidenc,$cid,$gbmode,$availshow,$isteacher,$istutor,$catfilter,$imasroot,$canviewall,$urlmode;
-	global $includeduedate, $includelastchange,$latepasshrs,$latepasses,$hidelocked,$exceptionfuncs,$stemWhy;
+	global $includeduedate, $includelastchange,$latepasshrs,$latepasses,$hidelocked,$exceptionfuncs,$stemWhyHasAverage,$stemPrinting;
 	global $assessGbUrl, $assessUrl,$staticroot;
 
 	if ($availshow==4) {
@@ -998,7 +1007,8 @@ function gbstudisp($stu) {
 		if (!$isteacher && !$istutor) {
 			echo Sanitize::encodeStringForDisplay($lpmsg);
 		}
-		if (!$hidepast && empty($stemWhy)) {
+		// not beside a reason that already gives a percentage, nor on a report that may be handed out
+		if (!$hidepast && empty($stemWhyHasAverage) && empty($stemPrinting)) {
 			stemGradeSoFar($gbt, $stemWaiting, $canviewall);
 		}
 
@@ -1310,7 +1320,7 @@ function gbstudisp($stu) {
                         echo ' (NR)';
                     }
                 }
-			} else if ($gbt[0][1][$i][6] == 0 && $gbt[0][1][$i][3] == 0 && empty($gbt[1][1][$i][14])) {
+			} else if ($stu > 0 && $gbt[0][1][$i][6] == 0 && $gbt[0][1][$i][3] == 0 && empty($gbt[1][1][$i][14])) {
 				echo '<span class="stem-missing">', _('Missing'), '</span>';
 			} else {
 				echo '-';
@@ -1426,7 +1436,9 @@ function gbstudisp($stu) {
 		$show = $stm->fetchColumn(0);
 		//echo '</tbody></table><br/>';
 		if (($show&15)>0 || $canviewall) { // at least one
-		echo '<details class="stem-gb-options"><summary>', _('How the grade adds up'), '</summary>';
+		if (empty($stemPrinting)) {
+			echo '<details class="stem-gb-options"><summary>', _('How the grade adds up'), '</summary>';
+		}
 		echo '<table class="gb gbstu gbtot"><thead>';
 		echo '<tr>';
 		echo '<th class="nolabel">', _('Totals'), '</th>';
@@ -1623,7 +1635,7 @@ function gbstudisp($stu) {
 		if (($show&8)==8) {
 			echo _('<dt>All:</dt> <dd> total includes all items: past, current, and future to-be-done items.'), '<br/></dd>';
 		}
-		echo '</dl></details>';
+		echo '</dl>', empty($stemPrinting) ? '</details>' : '';
 		}
 		if ($hasoutcomes) {
 			echo '<p>';
@@ -1648,7 +1660,10 @@ function gbstudisp($stu) {
 
 // The one number a student or teacher is looking for, above the detail it comes from
 function stemGradeSoFar($gbt, $waiting, $canviewall) {
-	global $DBH, $cid;
+	global $DBH, $cid, $catfilter;
+	if ($catfilter >= 0) { // the totals are for one category only
+		return;
+	}
 	$stm = $DBH->prepare("SELECT stugbmode FROM imas_gbscheme WHERE courseid=:courseid");
 	$stm->execute([':courseid' => $cid]);
 	$show = (int) $stm->fetchColumn(0);

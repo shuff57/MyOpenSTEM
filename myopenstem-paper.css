@@ -1114,3 +1114,6 @@ body.stem-paper-shell details:is(.stem-course-more-tools, .assignment-timing)[op
 .stem-sofar span { display: block; font-size: 1rem; color: var(--stem-quiet); }
 .stem-why { border-inline-start: 4px solid var(--stem-warm); padding: .5rem .8rem; background: var(--stem-surface); }
 .stem-missing { color: var(--stem-warm); font-weight: 700; }
+.stem-paper-shell .stem-gb-bulk { position: sticky; bottom: 0; z-index: 30; background: var(--stem-surface); border-block-start: 2px solid var(--stem-action); padding: .5rem; }
+.stem-paper-shell .stem-gb-bulk[hidden] { display: none; }
+.stem-paper-shell .stem-gb-bulk .dropdown-menu { bottom: 100%; top: auto; }
