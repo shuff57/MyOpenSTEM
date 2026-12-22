@@ -232,6 +232,46 @@ body.stem-reporting {
     overflow-wrap: normal;
 }
 
+/* the gradebook: whole words in headings; on a narrow screen it scrolls sideways instead of squeezing */
+.stem-reporting #tblcontmyTable > table.gb {
+    overflow-wrap: normal;
+}
+
+@media (max-width: 760px) {
+    .stem-reporting #tblcontmyTable > table.gb {
+        inline-size: max-content;
+        min-inline-size: 100%;
+    }
+
+    .stem-reporting #tblcontmyTable > table.gb thead th > div {
+        inline-size: 6.5rem;
+        margin-inline: auto;
+    }
+
+    .stem-reporting #tblcontmyTable > table.gb thead th:first-child > div {
+        inline-size: 8rem;
+    }
+
+    /* the second column only holds student pictures, which are off unless the teacher asks for them */
+    .stem-reporting #tblcontmyTable > table.gb thead th:nth-child(2) > div {
+        inline-size: auto;
+    }
+
+    .stem-reporting #tblcontmyTable > table.gb thead :is(th, td):nth-child(2),
+    .stem-reporting #tblcontmyTable > table.gb tbody td:has(> .trld:empty) {
+        padding-inline: 0;
+    }
+
+    .stem-reporting #tblcontmyTable > table.gb tbody th {
+        max-inline-size: 9rem;
+        white-space: normal;
+    }
+
+    .stem-reporting #tblcontmyTable > table.gb tbody td {
+        white-space: nowrap;
+    }
+}
+
 @media (max-width: 760px) {
     .stem-reporting .report-scroll > table.gb {
         min-inline-size: 44rem;
