@@ -182,7 +182,7 @@ def check_todo_rules(browser):
 
 def check_progress_rules(browser):
     """Who the teacher's counts include, and what waits for grading."""
-    run_in_app("progress_rules.php", "work not yet due is not missing")
+    run_in_app("progress_rules.php", "a score typed in for work done on paper is not missing")
 
 
 def check_teacher_results(browser):
@@ -216,7 +216,7 @@ def check_may_need_help(browser):
         go(page, path)
         rows = page.locator(".stem-help li").all_inner_texts()
         assert len(rows) == 2 and "Sam Whitfield" in rows[0] and "Devon Brooks" in rows[1], (path, rows)
-        assert "2 past-due assignments not finished" in rows[0] and "averages 10%" in rows[1], (path, rows)
+        assert "2 past-due assignments not finished" in rows[0] and "11% of the points" in rows[1], (path, rows)
         assert overflow(page) <= 0, path + ": wider than the screen"
     page.locator(".stem-help li a").first.click()
     page.wait_for_url("**/course/gradebook.php?cid=1&stu=*")

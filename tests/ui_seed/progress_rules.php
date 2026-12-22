@@ -134,5 +134,24 @@ $helpCase('work not yet due is not missing', [$devon], function () use ($run, $a
         $run('UPDATE imas_assessments SET enddate=? WHERE id=?', [time() + 86400, $aid[$key]]);
     }
 });
+$helpCase('work that does not count lists nobody', [], function () use ($run, $cid) {
+    $run('UPDATE imas_assessments SET cntingb=3 WHERE courseid=?', [$cid]);
+});
+$helpCase('work in a hidden gradebook category lists nobody', [], function () use ($run, $cid) {
+    $run("UPDATE imas_gbscheme SET defaultcat='0,0,0,0,0,1,0' WHERE courseid=?", [$cid]);
+});
+$DBH->beginTransaction();
+$run('UPDATE imas_assessments SET reqscorejson=? WHERE id=?', [json_encode([$aid['linear'], 1, 1]), $aid['slope']]);
+$devonRow = array_values(array_filter(stemNeedsHelp($cid), function ($row) use ($devon) {
+    return $row['name'] === $devon;
+}));
+$expect('finished work behind a prerequisite still counts', 2, $devonRow[0]['scored'] ?? 0);
+$DBH->rollBack();
+$helpCase('a score typed in for work done on paper is not missing', [$devon], function () use ($run, $uid, $aid) {
+    foreach (['linear', 'explain'] as $key) {
+        $run("INSERT INTO imas_assessment_records (assessmentid,userid,status,lastchange,score,scoreddata)
+              SELECT id,?,0,0,ptsposs,'' FROM imas_assessments WHERE id=?", [$uid['swhitfield'], $aid[$key]]);
+    }
+});
 
 exit($failed ? 1 : 0);

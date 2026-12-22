@@ -224,10 +224,33 @@ function stemGroupList($groups, $names, $detail, $viewUrl)
     return $out . '</dl></section>';
 }
 
+/** @return array gradebook category id => true for categories that add nothing to a grade */
+function stemUncountedCategories($cid)
+{
+    global $DBH;
+    $stm = $DBH->prepare('SELECT useweights,defaultcat FROM imas_gbscheme WHERE courseid=?');
+    $stm->execute([$cid]);
+    list($useweights, $default) = $stm->fetch(PDO::FETCH_NUM) ?: [0, ''];
+    $default = explode(',', $default); // scale,scaletype,chop,dropn,weight,hidden,calctype
+    $off = [];
+    if (($default[5] ?? 0) == 1 || ($useweights == 1 && ($default[4] ?? 1) == 0)) {
+        $off[0] = true;
+    }
+    $stm = $DBH->prepare('SELECT id,weight,hidden FROM imas_gbcats WHERE courseid=?');
+    $stm->execute([$cid]);
+    while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+        if ($row['hidden'] == 1 || ($useweights == 1 && $row['weight'] == 0)) {
+            $off[$row['id']] = true;
+        }
+    }
+    return $off;
+}
+
 /**
  * Students who may need help, worst first: two or more past-due assignments not finished (or one and nothing
- * graded yet), or an average under 60% on graded work. Unscored, excused and not-yet-due work counts for nothing,
- * and neither does work behind a prerequisite.
+ * graded yet), or under 60% of the points on graded work. Only assignments that count in the gradebook are
+ * looked at. Unscored, excused and not-yet-due work counts for nothing, and unfinished work behind a
+ * prerequisite isn't called missing.
  * @return array list of ['uid'=>int, 'name'=>string, 'missing'=>int, 'scored'=>int, 'avg'=>?float]
  */
 function stemNeedsHelp($cid)
@@ -238,11 +261,15 @@ function stemNeedsHelp($cid)
     $stm->execute([$cid]);
     list($order, $courseEnd) = $stm->fetch(PDO::FETCH_NUM);
     $shown = [];
-    $walk = function ($items) use (&$walk, &$shown) {
+    $walk = function ($items) use (&$walk, &$shown, $now) {
         foreach ($items as $item) {
             if (!is_array($item)) {
                 $shown[] = $item;
-            } else if (!isset($item['avail']) || $item['avail'] > 0) {
+                continue;
+            }
+            $avail = $item['avail'] ?? 1;
+            $notYet = $avail == 1 && ($item['startdate'] ?? 0) > $now && ($item['SH'][0] ?? '') !== 'S';
+            if ($avail > 0 && !$notYet) {
                 $walk($item['items'] ?? []);
             }
         }
@@ -252,13 +279,16 @@ function stemNeedsHelp($cid)
         return [];
     }
     $ph = Sanitize::generateQueryPlaceholders($shown);
-    $stm = $DBH->prepare("SELECT a.id,a.startdate,a.enddate,a.ptsposs,a.reqscorejson FROM imas_assessments AS a
-        JOIN imas_items AS i ON i.typeid=a.id AND i.itemtype='Assessment'
-        WHERE a.courseid=? AND a.avail=1 AND a.date_by_lti<>1 AND a.ver>1 AND i.id IN ($ph)");
+    $stm = $DBH->prepare("SELECT a.id,a.startdate,a.enddate,a.ptsposs,a.reqscorejson,a.gbcategory
+        FROM imas_assessments AS a JOIN imas_items AS i ON i.typeid=a.id AND i.itemtype='Assessment'
+        WHERE a.courseid=? AND a.avail=1 AND a.cntingb=1 AND a.date_by_lti<>1 AND a.ver>1 AND i.id IN ($ph)");
     $stm->execute(array_merge([$cid], $shown));
+    $off = stemUncountedCategories($cid);
     $assessments = [];
     while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
-        $assessments[$row['id']] = $row;
+        if (!isset($off[$row['gbcategory']])) {
+            $assessments[$row['id']] = $row;
+        }
     }
     if (count($assessments) == 0) {
         return [];
@@ -284,17 +314,23 @@ function stemNeedsHelp($cid)
     $tally = [];
     foreach ($assessments as $aid => $a) {
         $end = ($a['enddate'] == 2000000000) ? $courseEnd : $a['enddate'];
-        if ($a['startdate'] > $now || $a['reqscorejson'] !== '') {
+        if ($a['startdate'] > $now) {
             continue;
         }
+        $graded = array_diff($groups[$aid]['finished'], $groups[$aid]['grade']);
         foreach (array_merge($groups[$aid]['started'], $groups[$aid]['none']) as $uid) {
-            if (max($end, $extended[$aid][$uid] ?? 0) < $now) {
+            // a score on work never opened was typed in by the teacher, for work done on paper
+            if (in_array($uid, $groups[$aid]['none']) && ($scores[$aid][$uid] ?? 0) > 0) {
+                $graded[] = $uid;
+            } else if ($a['reqscorejson'] === '' && max($end, $extended[$aid][$uid] ?? 0) < $now) {
                 $tally[$uid]['missing'] = ($tally[$uid]['missing'] ?? 0) + 1;
             }
         }
         if ($a['ptsposs'] > 0) {
-            foreach (array_diff($groups[$aid]['finished'], $groups[$aid]['grade']) as $uid) {
-                $tally[$uid]['pct'][] = 100 * ($scores[$aid][$uid] ?? 0) / $a['ptsposs'];
+            foreach ($graded as $uid) {
+                $tally[$uid]['got'] = ($tally[$uid]['got'] ?? 0) + ($scores[$aid][$uid] ?? 0);
+                $tally[$uid]['poss'] = ($tally[$uid]['poss'] ?? 0) + $a['ptsposs'];
+                $tally[$uid]['scored'] = ($tally[$uid]['scored'] ?? 0) + 1;
             }
         }
     }
@@ -302,8 +338,8 @@ function stemNeedsHelp($cid)
     $help = [];
     foreach ($tally as $uid => $t) {
         $missing = $t['missing'] ?? 0;
-        $scored = count($t['pct'] ?? []);
-        $avg = $scored > 0 ? array_sum($t['pct']) / $scored : null;
+        $scored = $t['scored'] ?? 0;
+        $avg = $scored > 0 ? 100 * $t['got'] / $t['poss'] : null; // by points, as a points gradebook totals
         if ($missing >= 2 || ($missing == 1 && $scored == 0) || ($avg !== null && $avg < 60)) {
             $help[$uid] = ['uid' => $uid, 'missing' => $missing, 'scored' => $scored, 'avg' => $avg];
         }
@@ -338,12 +374,13 @@ function stemHelpList($help, $cid)
                 $row['missing']), $row['missing']);
         }
         if ($row['avg'] !== null && $row['avg'] < 60) {
-            $why[] = sprintf(ngettext('averages %1$d%% on %2$d graded assignment',
-                'averages %1$d%% on %2$d graded assignments', $row['scored']), round($row['avg']), $row['scored']);
+            $why[] = sprintf(ngettext('has %1$d%% of the points on %2$d graded assignment',
+                'has %1$d%% of the points on %2$d graded assignments', $row['scored']), round($row['avg']),
+                $row['scored']);
         }
         $out .= '<li><a href="gradebook.php?cid=' . intval($cid) . '&amp;stu=' . intval($row['uid']) . '">'
             . Sanitize::encodeStringForDisplay($row['name']) . '</a> <span>'
             . Sanitize::encodeStringForDisplay(implode(' · ', $why)) . '</span></li>';
     }
-    return $out . '</ul><p>' . _('Listed: two or more past-due assignments not finished, or an average under 60%.') . '</p></section>';
+    return $out . '</ul><p>' . _('Listed: two or more past-due assignments not finished, or under 60% of the points on graded work.') . '</p></section>';
 }
