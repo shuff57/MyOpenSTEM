@@ -204,6 +204,8 @@ def check_teacher_results(browser):
     go(page, "/course/course.php?cid=1")
     page.locator(".stem-counts").nth(1).click()
     assert page.locator("#myTable td", has_text="Needs grading").count() == 4, "ungraded work shown as a score"
+    average = page.locator("#myTable tr", has_text="Average").inner_text()
+    assert "100%" in average, "unscored answers counted as zeros in the average: " + average
     context.close()
 
 

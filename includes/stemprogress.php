@@ -86,14 +86,19 @@ function stemUngraded($cid, $aids)
     return $out;
 }
 
-/** The class's assessments that hold a question a person has to grade (essay or file upload, alone or in parts) */
+/**
+ * The class's assessments that may hold a question a person has to grade: essay or file upload, or a
+ * multipart or conditional question with such a part, a manual answer, or code borrowed from another question.
+ * Only these are worth decoding on the class page.
+ */
 function stemHandGradedAids($cid)
 {
     global $DBH;
     $stm = $DBH->prepare("SELECT DISTINCT q.assessmentid FROM imas_assessments AS a
         JOIN imas_questions AS q ON q.assessmentid=a.id JOIN imas_questionset AS qs ON qs.id=q.questionsetid
         WHERE a.courseid=? AND (qs.qtype IN ('essay','file') OR
-            (qs.qtype IN ('multipart','conditional') AND (qs.control LIKE '%essay%' OR qs.control LIKE '%file%')))");
+            (qs.qtype IN ('multipart','conditional') AND (qs.control LIKE '%essay%' OR qs.control LIKE '%file%'
+                OR qs.control LIKE '%manual%' OR qs.control LIKE '%codefrom%')))");
     $stm->execute([$cid]);
     return $stm->fetchAll(PDO::FETCH_COLUMN, 0);
 }
@@ -131,6 +136,10 @@ function stemGroups($cid, $aids, $roster)
     foreach ($aids as $aid) {
         $groups = ['finished' => [], 'started' => [], 'none' => [], 'excused' => [], 'grade' => []];
         foreach ($roster as $uid => $stu) {
+            // work already handed in waits for grading even if the student has since changed section
+            if (isset($ungraded[$aid][$uid]) && !isset($excused[$aid][$uid])) {
+                $groups['grade'][] = $uid;
+            }
             if (isset($limits[$aid]) && !in_array(strtolower('s-' . $stu['section']), $limits[$aid])) {
                 continue;
             }
@@ -145,9 +154,6 @@ function stemGroups($cid, $aids, $roster)
                 $groups['started'][] = $uid;
             } else {
                 $groups['none'][] = $uid;
-            }
-            if (isset($ungraded[$aid][$uid])) {
-                $groups['grade'][] = $uid;
             }
         }
         $out[$aid] = $groups;

@@ -566,7 +566,7 @@
 				echo "&nbsp;(OT)";
 			} else if ($assessmenttype=="Practice") {
 				echo "&nbsp;(PT)";
-			} else {
+			} else if (!isset($stemNeedsGrading[$line['userid']]) || $total > 0) { //unscored work isn't a zero
 				$tot += $total;
 				$n++;
 			}

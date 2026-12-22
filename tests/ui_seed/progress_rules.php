@@ -81,6 +81,23 @@ $run('UPDATE imas_courses SET itemorder=? WHERE id=?', [serialize($items), $cid]
 $expect('a section-limited assignment counts only that section', [1, 0, 0, 0], $counts('slope'));
 $DBH->rollBack();
 
+$DBH->beginTransaction();
+$run("UPDATE imas_questionset SET qtype='conditional',control=? WHERE qtype='essay'", ['$answer = "manual"']);
+$expect('a manual conditional question waits for grading', [5, 0, 3, 4], $counts('explain'));
+$DBH->rollBack();
+
+$DBH->beginTransaction();
+$run("UPDATE imas_students SET section='9' WHERE userid=? AND courseid=?", [$uid['dbrooks'], $cid]);
+$item = (int) $one("SELECT id FROM imas_items WHERE itemtype='Assessment' AND typeid=?", [$aid['explain']]);
+$items = [];
+foreach (unserialize($one('SELECT itemorder FROM imas_courses WHERE id=?', [$cid])) as $it) {
+    $items[] = $it === $item ? ['name' => 'Unit', 'id' => 9, 'startdate' => 0, 'enddate' => 2000000000, 'avail' => 2,
+        'SH' => 'HO', 'colors' => '', 'public' => 0, 'fixedheight' => 0, 'grouplimit' => ['s-9'], 'items' => [$it]] : $it;
+}
+$run('UPDATE imas_courses SET itemorder=? WHERE id=?', [serialize($items), $cid]);
+$expect('handed-in work still waits after a section change', [0, 0, 1, 4], $counts('explain'));
+$DBH->rollBack();
+
 $expect('the words', '5 of 8 finished · 4 to grade',
     stemCountWords(stemGroups($cid, [$aid['explain']], stemRoster($cid))[$aid['explain']]));
 
