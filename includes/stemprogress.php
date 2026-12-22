@@ -223,3 +223,127 @@ function stemGroupList($groups, $names, $detail, $viewUrl)
     }
     return $out . '</dl></section>';
 }
+
+/**
+ * Students who may need help, worst first: two or more past-due assignments not finished (or one and nothing
+ * graded yet), or an average under 60% on graded work. Unscored, excused and not-yet-due work counts for nothing,
+ * and neither does work behind a prerequisite.
+ * @return array list of ['uid'=>int, 'name'=>string, 'missing'=>int, 'scored'=>int, 'avg'=>?float]
+ */
+function stemNeedsHelp($cid)
+{
+    global $DBH;
+    $now = time();
+    $stm = $DBH->prepare('SELECT itemorder,enddate FROM imas_courses WHERE id=?');
+    $stm->execute([$cid]);
+    list($order, $courseEnd) = $stm->fetch(PDO::FETCH_NUM);
+    $shown = [];
+    $walk = function ($items) use (&$walk, &$shown) {
+        foreach ($items as $item) {
+            if (!is_array($item)) {
+                $shown[] = $item;
+            } else if (!isset($item['avail']) || $item['avail'] > 0) {
+                $walk($item['items'] ?? []);
+            }
+        }
+    };
+    $walk(unserialize($order) ?: []);
+    if (count($shown) == 0) {
+        return [];
+    }
+    $ph = Sanitize::generateQueryPlaceholders($shown);
+    $stm = $DBH->prepare("SELECT a.id,a.startdate,a.enddate,a.ptsposs,a.reqscorejson FROM imas_assessments AS a
+        JOIN imas_items AS i ON i.typeid=a.id AND i.itemtype='Assessment'
+        WHERE a.courseid=? AND a.avail=1 AND a.date_by_lti<>1 AND a.ver>1 AND i.id IN ($ph)");
+    $stm->execute(array_merge([$cid], $shown));
+    $assessments = [];
+    while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+        $assessments[$row['id']] = $row;
+    }
+    if (count($assessments) == 0) {
+        return [];
+    }
+    $roster = stemRoster($cid);
+    $aids = array_keys($assessments);
+    $groups = stemGroups($cid, $aids, $roster);
+    $ph = Sanitize::generateQueryPlaceholders($aids);
+    $scores = [];
+    $stm = $DBH->prepare("SELECT assessmentid,userid,score FROM imas_assessment_records WHERE assessmentid IN ($ph)");
+    $stm->execute($aids);
+    while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+        $scores[$row['assessmentid']][$row['userid']] = $row['score'];
+    }
+    $extended = [];
+    $stm = $DBH->prepare("SELECT assessmentid,userid,enddate FROM imas_exceptions
+        WHERE itemtype='A' AND assessmentid IN ($ph)");
+    $stm->execute($aids);
+    while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+        $extended[$row['assessmentid']][$row['userid']] = $row['enddate'];
+    }
+
+    $tally = [];
+    foreach ($assessments as $aid => $a) {
+        $end = ($a['enddate'] == 2000000000) ? $courseEnd : $a['enddate'];
+        if ($a['startdate'] > $now || $a['reqscorejson'] !== '') {
+            continue;
+        }
+        foreach (array_merge($groups[$aid]['started'], $groups[$aid]['none']) as $uid) {
+            if (max($end, $extended[$aid][$uid] ?? 0) < $now) {
+                $tally[$uid]['missing'] = ($tally[$uid]['missing'] ?? 0) + 1;
+            }
+        }
+        if ($a['ptsposs'] > 0) {
+            foreach (array_diff($groups[$aid]['finished'], $groups[$aid]['grade']) as $uid) {
+                $tally[$uid]['pct'][] = 100 * ($scores[$aid][$uid] ?? 0) / $a['ptsposs'];
+            }
+        }
+    }
+
+    $help = [];
+    foreach ($tally as $uid => $t) {
+        $missing = $t['missing'] ?? 0;
+        $scored = count($t['pct'] ?? []);
+        $avg = $scored > 0 ? array_sum($t['pct']) / $scored : null;
+        if ($missing >= 2 || ($missing == 1 && $scored == 0) || ($avg !== null && $avg < 60)) {
+            $help[$uid] = ['uid' => $uid, 'missing' => $missing, 'scored' => $scored, 'avg' => $avg];
+        }
+    }
+    if (count($help) == 0) {
+        return [];
+    }
+    $ph = Sanitize::generateQueryPlaceholders($help);
+    $stm = $DBH->prepare("SELECT id,FirstName,LastName FROM imas_users WHERE id IN ($ph)");
+    $stm->execute(array_keys($help));
+    while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+        $help[$row['id']]['name'] = $row['FirstName'] . ' ' . $row['LastName'];
+    }
+    usort($help, function ($a, $b) {
+        return [-$a['missing'], $a['avg'] ?? 101, $a['name']] <=> [-$b['missing'], $b['avg'] ?? 101, $b['name']];
+    });
+    return $help;
+}
+
+/** The "May need help" list, or nothing when nobody is listed */
+function stemHelpList($help, $cid)
+{
+    if (count($help) == 0) {
+        return '';
+    }
+    $out = '<section class="stem-help" aria-labelledby="stem-help-heading"><h2 id="stem-help-heading">'
+        . sprintf(_('May need help (%d)'), count($help)) . '</h2><ul>';
+    foreach ($help as $row) {
+        $why = [];
+        if ($row['missing'] > 0) {
+            $why[] = sprintf(ngettext('%d past-due assignment not finished', '%d past-due assignments not finished',
+                $row['missing']), $row['missing']);
+        }
+        if ($row['avg'] !== null && $row['avg'] < 60) {
+            $why[] = sprintf(ngettext('averages %1$d%% on %2$d graded assignment',
+                'averages %1$d%% on %2$d graded assignments', $row['scored']), round($row['avg']), $row['scored']);
+        }
+        $out .= '<li><a href="gradebook.php?cid=' . intval($cid) . '&amp;stu=' . intval($row['uid']) . '">'
+            . Sanitize::encodeStringForDisplay($row['name']) . '</a> <span>'
+            . Sanitize::encodeStringForDisplay(implode(' · ', $why)) . '</span></li>';
+    }
+    return $out . '</ul><p>' . _('Listed: two or more past-due assignments not finished, or an average under 60%.') . '</p></section>';
+}
