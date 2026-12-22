@@ -1142,3 +1142,6 @@ body.stem-paper-shell details:is(.stem-course-more-tools, .assignment-timing)[op
   .stem-paper-shell #lockedtoggle { max-inline-size: 9.5em; }
   .stem-paper-shell button.prevnext { padding-inline: .3rem; }
 }
+
+/* one outline around "Show answer", not two */
+.stem-paper-shell .keywrap { border: 0; }

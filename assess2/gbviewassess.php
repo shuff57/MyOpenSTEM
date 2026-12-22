@@ -45,7 +45,7 @@ if ($isltilimited || $inTreeReader) {
 }
 
 $placeinhead = '<script type="text/javascript">var APIbase = "'.$GLOBALS['basesiteurl'].'/assess2/";</script>';
-$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=DOpex7Js" />';
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=BZBpCWvH" />';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
 $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
 $placeinhead .= '<script src="'.$staticroot.'/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
@@ -58,7 +58,7 @@ if ($isltilimited || $inTreeReader) {
 } else {
   $placeinhead .= '<script>var exiturl = "' . $exitUrl . '";</script>';
 }
-if ($from=='waiting' && isset($teacherid)) {
+if (($from=='waiting' || $from=='') && isset($teacherid)) {
   // where "Save and grade next" goes: the entry after this one on the list, wrapping to the start
   require_once '../includes/stemprogress.php';
   $list = stemWaitingList($cid);
@@ -68,6 +68,11 @@ if ($from=='waiting' && isset($teacherid)) {
     if ($item['aid'] == $aid && $item['uid'] == $here) {
       $at = $i;
     }
+  }
+  // opened from somewhere else, the queue only takes over if the work on screen is itself waiting:
+  // with several attempts the one that waits may not be the one shown
+  if ($from=='' && ($at < 0 || $list[$at]['attempts'] > 1)) {
+    $list = [];
   }
   foreach (array_merge(array_slice($list, $at + 1), array_slice($list, 0, max($at, 0))) as $item) {
     $placeinhead .= '<script>var stemNextWaiting = ' . json_encode([
@@ -115,7 +120,7 @@ if ((!$isltilimited || $_SESSION['ltirole']!='learner') && !$inTreeReader && !$i
   } else if ($from=='gbtesting') {
     echo "<a href=\"$imasroot/course/gb-testing.php?stu=0&cid=$cid\">"._('Diagnostic Gradebook')."</a> &gt; ";
   } else {
-    echo "<a href=\"$imasroot/course/gradebook.php?stu=0&cid=$cid\">"._('Gradebook')."</a> &gt; ";
+    echo "<a href=\"$imasroot/course/gradebook.php?stu=0&cid=$cid\">".($ownWork ? _('Grades') : _('Gradebook'))."</a> &gt; ";
   }
   echo $pagetitle;
   echo '</div>';
@@ -134,11 +139,11 @@ if (preg_match('/Chrome\/(\d+)/', $_SERVER['HTTP_USER_AGENT'] ?? '', $matches)) 
     $isOldChrome = $chromeVersion < 105;
 }
 if ($isOldChrome) {
-  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/gbviewassess-legacy.js?v=BgUXIIKc"></script>';
+  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/gbviewassess-legacy.js?v=Becu7gFJ"></script>';
 } else {
 ?>
-<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess.js?v=MJp1FLQG"></script>
-<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess-legacy.js?v=BgUXIIKc"></script>
+<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess.js?v=p3EJBOP6"></script>
+<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess-legacy.js?v=Becu7gFJ"></script>
 <?php
 }
 $placeinfooter = '<div id="ehdd" class="ehdd" style="display:none;">

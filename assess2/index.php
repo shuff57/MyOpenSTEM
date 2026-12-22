@@ -59,7 +59,7 @@ if (!$isdiag && ($studioOwnPreview || (isset($studentid) && !isset($_SESSION['st
     }
   }
 }
-$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=DOpex7Js" />';
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=BZBpCWvH" />';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
 $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
 $placeinhead .= '<script src="'.$staticroot.'/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
@@ -76,7 +76,7 @@ $nologo = true;
 $stemBrandShell = true;
 $useeditor = "noinit";
 $editorassessctx = $aid; // assessment id; editor uploads go to a locked folder, see header.php
-$pagetitle = _('Assessment');
+$pagetitle = _('Assignment');
 require_once '../header.php';
 
 if ((!$isltilimited || $_SESSION['ltirole']!='learner') && !$inTreeReader && !$isdiag) {
@@ -96,11 +96,11 @@ if ((!$isltilimited || $_SESSION['ltirole']!='learner') && !$inTreeReader && !$i
     echo '</span>';
   }
   if ($isltilimited) {
-    echo "$breadcrumbbase ", _('Assessment'),"</div>";
+    echo "$breadcrumbbase ", _('Assignment'),"</div>";
   } else {
     echo $breadcrumbbase . ' <a href="../course/course.php?cid='.$cid.'">';
     echo Sanitize::encodeStringForDisplay($coursename);
-    echo '</a> &gt; ', _('Assessment'), '</div>';
+    echo '</a> &gt; ', _('Assignment'), '</div>';
   }
 }
 ?>
@@ -117,11 +117,11 @@ if (preg_match('/Chrome\/(\d+)/', $_SERVER['HTTP_USER_AGENT'] ?? '', $matches)) 
     $isOldChrome = $chromeVersion < 105;
 }
 if ($isOldChrome) {
-  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/index-legacy.js?v=nmuVgywo"></script>';
+  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/index-legacy.js?v=DouyGeEc"></script>';
 } else {
 ?>
-<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/index.js?v=-iBOgHbl"></script>
-<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/index-legacy.js?v=nmuVgywo"></script>
+<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/index.js?v=9sgXBDxc"></script>
+<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/index-legacy.js?v=DouyGeEc"></script>
 <?php
 }
 $placeinfooter = '<div id="ehdd" class="ehdd" style="display:none;">

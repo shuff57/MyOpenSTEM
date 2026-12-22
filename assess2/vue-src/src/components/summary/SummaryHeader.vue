@@ -12,6 +12,7 @@
       </button>
       <button
         v-if="hasExit"
+        class="primary"
         @click = "exit"
       >
         {{ $t(ainfo.is_diag ? 'closed-exit' : 'assessment-back_to_course') }}

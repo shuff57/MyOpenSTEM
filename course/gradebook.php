@@ -424,7 +424,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 	if (isset($_GET['from']) && $_GET['from']=="listusers") {
         echo "<div class=breadcrumb>";
         echo $curBreadcrumb;
-		echo " <a href=\"listusers.php?cid=$cid\">Roster</a> &gt ", _('Student Grade Detail'), "</div>\n";
+		echo " <a href=\"listusers.php?cid=$cid\">Students</a> &gt; ", _('Student Grade Detail'), "</div>\n";
 	} else if ($isteacher || $istutor) {
         echo "<div class=breadcrumb>";
         echo $curBreadcrumb;
@@ -432,7 +432,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 	} else {
         echo "<div class=breadcrumb>";
         echo $curBreadcrumb;
-		echo _('Gradebook'), "</div>";
+		echo _('Grades'), "</div>";
 	}
 	if ($stu==-1) {
 		echo '<div id="headergradebook" class="pagetitle"><h1>', _('Grade Book Averages'), ' </h1></div>';

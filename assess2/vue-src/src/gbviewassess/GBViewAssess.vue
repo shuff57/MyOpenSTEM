@@ -8,7 +8,7 @@
         <h1>{{ $t(canEdit ? 'gradebook-grade_title' : 'gradebook-detail_title') }}</h1>
         <h2><span class="pii-full-name">{{ aData.userfullname }}</span></h2>
         <h3>{{ aData.name }}</h3>
-        <p v-if="fromWaiting && nextWaiting" class="gb-left">
+        <p v-if="nextWaiting" class="gb-left">
           {{ $t('gradebook-more_waiting', { n: nextWaiting.left }) }}
         </p>
       </template>
@@ -526,7 +526,7 @@
             {{ $t('gradebook-attempt_score') }}: {{ curAttemptScore }}.
           </strong>
           <span v-if="ungradedCount > 0"> {{ $t('gradebook-not_graded_count', { n: ungradedCount }) }}</span>
-          <span v-if="scoreDirty"> {{ $t('gradebook-scoredirty') }}.</span>
+          <span v-if="scoreDirty">{{ ' ' + $t('gradebook-scoredirty') }}.</span>
         </div>
         <p v-if="canEdit && viewFull && !showGeneral && assessFeedback === '' && (!op_oneatatime || nextVisible === -1)">
           <button type="button" class="slim" @click="showGeneral = true">{{ $t('gradebook-add_general') }}</button>
@@ -569,7 +569,7 @@
             v-if = "canEdit"
             type = "button"
             :disabled = "!canSave"
-            :class = "justSaved && (nextWaiting || (aData.nextstu && !fromWaiting)) ? 'secondary' : 'primary'"
+            :class = "nextWaiting || (justSaved && aData.nextstu && !fromWaiting) ? 'secondary' : 'primary'"
             @click = "submitChanges(false)"
           >
             {{ $t('gradebook-save') }}
@@ -578,7 +578,7 @@
             v-if = "canEdit && nextWaiting"
             type = "button"
             :disabled = "!canSave"
-            :class = "justSaved ? 'primary' : 'secondary'"
+            class = "primary"
             @click = "submitChanges(false, nextWaiting.url)"
           >
             {{ $t('gradebook-save_grade_next', { name: nextWaiting.name }) }}
@@ -897,7 +897,10 @@ export default {
         return '';
       } else if (store.saving === 'saved' && this.canEdit && this.aData.gbscore !== 'N/A') {
         const saved = this.$t('gradebook-saved_score', { score: this.aData.gbscore + '/' + this.aData.points_possible });
-        return this.fromWaiting && !this.nextWaiting && this.ungradedCount === 0 ? saved + ' ' + this.$t('gradebook-all_graded') : saved;
+        if (this.nextWaiting) {
+          return saved + '. ' + this.$t('gradebook-more_waiting', { n: this.nextWaiting.left });
+        }
+        return this.fromWaiting && this.ungradedCount === 0 ? saved + '. ' + this.$t('gradebook-all_graded') : saved;
       } else {
         return this.$t('gradebook-' + store.saving);
       }
@@ -1305,6 +1308,8 @@ export default {
   position: sticky;
   bottom: 0;
   z-index: 20;
+  /* reads as a bar floating over the page, not as part of what is under it */
+  box-shadow: 0 -6px 10px -6px rgba(0, 0, 0, .35);
 }
 .gb-savebar {
   display: flex;

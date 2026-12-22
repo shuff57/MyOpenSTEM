@@ -8,6 +8,10 @@
       <br/>
       {{ $t("summary-scorepts", 
         {pts: scoreTotal, poss: ainfo.points_possible}) }}
+      <span v-if="ainfo.submitby === 'by_assessment' && !ainfo.can_view_all && !ainfo.is_diag">
+        <br/>
+        {{ $t("summary-teacher_has_it") }}
+      </span>
       <span v-if="retakePenalty > 0">
         <br/>
         {{ $t("summary-retake_penalty", {n: retakePenalty}) }}
