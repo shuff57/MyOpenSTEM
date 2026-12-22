@@ -6,12 +6,14 @@
       v-if="expanded"
     >
       <p v-if="showScores">
+        <strong v-if="verdict">{{ verdict }}.</strong>
         {{ $t(hasManualScore ? 'scoreresult-score_so_far' : 'scoreresult-scorelast') }}
         <strong>
           {{ $t('scoreresult-scorepts',
             {pts: qdata.score, poss: qdata.points_possible }) }}.
         </strong>
-        {{ $t('scoreresult-see_details') }}
+        <span v-if="verdict && status.general !== 'correct' && triesLeft !== ''">{{ triesLeft }}.</span>
+        <span v-if="!verdict">{{ $t('scoreresult-see_details') }}</span>
       </p>
       <p v-else>
         {{ $t('scoreresult-submitted') }}
@@ -185,6 +187,23 @@ export default {
         }
       }
       return '';
+    },
+    verdict () {
+      // right or wrong in words, when the whole question has been machine scored
+      if (this.hasManualScore || this.status.general === 'neutral') {
+        return '';
+      }
+      return this.$t('scoreresult-' + this.status.general);
+    },
+    triesLeft () {
+      if (!this.qdata.canretry || !this.showRetryButtons) {
+        return '';
+      }
+      if (this.qdata.hasOwnProperty('tries_remaining_range')) {
+        const range = this.qdata.tries_remaining_range;
+        return this.$t('header-tries_left_range', { min: range[0], max: range[1] });
+      }
+      return this.$t('header-tries_left', { n: this.qdata.tries_remaining });
     },
     hasManualScore () {
       if (store.assessInfo.showscores !== 'during' ||

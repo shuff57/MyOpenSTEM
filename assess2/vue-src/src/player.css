@@ -278,7 +278,8 @@ body:has(#app.assess-player) {
 #app.assess-player .assess-header-actions button {
   margin: 0;
 }
-#app.assess-player .assess-header-actions .noticetext {
+#app.assess-player .assess-header-actions .noticetext,
+#app.assess-player .save-status {
   color: var(--ap-muted);
   font-size: 0.86rem;
 }
@@ -835,6 +836,9 @@ body:has(#app.assess-player) {
   box-shadow: var(--ap-shadow);
   padding: 16px 18px;
   margin: 22px 0 0;
+}
+#app.assess-player .turn-in-bar {
+  justify-content: flex-end;
 }
 #app.assess-player .completion-summary {
   color: var(--ap-muted);

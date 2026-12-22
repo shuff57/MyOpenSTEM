@@ -86,10 +86,10 @@ export default {
           min: range[0],
           max: range[1]
         });
-        trycnt = range[0] + '-' + range[1];
+        trycnt = this.$t('header-tries_left_range', { min: range[0], max: range[1] });
       } else {
         trymsg = this.$t('qinfo-tries_remaining', {n: this.curQData.tries_remaining});
-        trycnt = this.curQData.tries_remaining;
+        trycnt = this.$t('header-tries_left', { n: this.curQData.tries_remaining });
       }
       return {
         msg: trymsg,

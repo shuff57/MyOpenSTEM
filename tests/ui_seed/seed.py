@@ -83,9 +83,9 @@ def fill(page, i, q, mark):
 
 
 def submit_assessment(page):
-    page.get_by_role("button", name="Submit assessment").first.click()
+    page.get_by_role("button", name="Turn in").first.click()
     with page.expect_response(lambda r: "scorequestion" in r.url) as resp:
-        page.get_by_role("button", name="OK").click()
+        page.get_by_role("alertdialog").get_by_role("button", name="Turn in").click()
     check_json(resp.value)
     page.wait_for_url("**#/summary")
 

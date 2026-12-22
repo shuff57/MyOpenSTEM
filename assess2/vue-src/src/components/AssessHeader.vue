@@ -39,7 +39,7 @@
     <div class="flexgroup assess-header-actions">
       <span
         v-if = "saveStatus > 0"
-        :class = "['noticetext', saveStatus === 3 ? 'sr-only' : '']"
+        :class = "['save-status', saveStatus === 3 ? 'sr-only' : '']"
         aria-live = "polite"
         aria-atomic = "true"
       >

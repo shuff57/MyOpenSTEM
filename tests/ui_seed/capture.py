@@ -129,9 +129,7 @@ def quiz_confirm(page):
 
 def quiz_submitted(page):
     quiz_confirm(page)
-    confirm = page.get_by_role("dialog").get_by_role("button", name=re.compile("^(OK|Submit|Turn in|Yes)", re.I))
-    if not confirm.count():
-        confirm = page.get_by_role("button", name=re.compile("^(OK|Yes, turn it in)$", re.I))
+    confirm = page.get_by_role("alertdialog").get_by_role("button", name=re.compile("^Turn in$"))
     confirm.first.click()
     page.wait_for_timeout(3000)
 
@@ -300,8 +298,8 @@ NOTES = {
     "s4-wrong": ("Student right after a wrong answer on homework", "Typed 16 and submitted the question"),
     "s4-reload": ("Student back on a quiz question after reloading the page", "Typed 3, then reloaded the page before submitting"),
     "s3-ready": ("Student on the last quiz question with all four answered, not yet turned in", ""),
-    "s3-confirm": ("Student being asked to confirm turning in the quiz", "Pressed the submit button with all four answered"),
-    "s3-done": ("Student right after turning in the quiz", "Pressed submit and confirmed"),
+    "s3-confirm": ("Student being asked to confirm turning in the quiz", "Pressed Turn in with all four answered"),
+    "s3-done": ("Student right after turning in the quiz", "Pressed Turn in and confirmed"),
     "t2-added": ("Teacher after using the app's way of adding students to an empty course",
                  "Typed two names and pressed Add students"),
     "s1-joined": ("Student right after joining a course", "Entered the class ID and key and pressed Enter"),

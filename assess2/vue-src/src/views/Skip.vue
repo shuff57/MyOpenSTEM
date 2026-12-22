@@ -70,6 +70,15 @@
       />
       </div>
     </div>
+    <div v-if = "showTurnIn" class="completion-bar turn-in-bar">
+      <button
+        type = "button"
+        class = "primary"
+        @click = "submitAssess"
+      >
+        {{ $t('header-assess_submit') }}
+      </button>
+    </div>
   </div>
 </template>
 
@@ -83,7 +92,7 @@ import Feedback from '@/components/Feedback.vue';
 import ShowworkSingle from '@/components/ShowworkSingle.vue';
 import Icons from '@/components/widgets/Icons.vue';
 
-import { store } from '@/basicstore';
+import { store, actions } from '@/basicstore';
 
 export default {
   name: 'skip',
@@ -117,9 +126,20 @@ export default {
     showSingleShowwork () {
       return ((store.assessInfo.singleshowwork & 8) &&  // single showwork
               (store.assessInfo.singleshowwork & 1));   // during
+    },
+    showTurnIn () {
+      // a quiz can be turned in from under its last question; when scores show
+      // during the quiz, the result box there already has the button
+      return (store.assessInfo.submitby === 'by_assessment' &&
+        this.qn === store.assessInfo.questions.length - 1 &&
+        store.assessInfo.showscores !== 'during' &&
+        !this.showSingleShowwork);
     }
   },
   methods: {
+    submitAssess () {
+      actions.submitAssessment();
+    },
     jumpFocus () {
       this.$refs.scrollpane.setAttribute("tabindex","-1");
       this.$refs.scrollpane.focus();
