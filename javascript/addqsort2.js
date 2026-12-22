@@ -1236,7 +1236,7 @@ function generateTable() {
     var ln = 0;
     var pttotal = 0;
     var html = "";
-    var totalcols = 10;
+    var totalcols = 9; // the ID column is hidden
     var tottime = 0;
     var totstdev = 0;
     var totcnt = 0;
@@ -2290,7 +2290,7 @@ function doneadding(newq,addedqs) {
     if (stemHint && itemarray.length > 0) {
         stemHint.textContent = _("Questions added. Check the due date, then assign.");
         stemHint.hidden = false;
-        stemHint.closest(".stem-assign").scrollIntoView({ block: "start" });
+        stemHint.closest(".stem-assign").scrollIntoView({ block: "end" });
     }
 }
 
