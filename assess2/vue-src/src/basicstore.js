@@ -331,6 +331,8 @@ export const actions = {
     if (store.assessInfo.submitby === 'by_assessment') {
       const missing = [];
       const changedQuestions = this.getChangedQuestions();
+      // only what was really typed or picked, not the blanks that are submitted anyway
+      const typed = this.getChangedQuestions(undefined, { forSubmission: false });
       for (const i in store.assessInfo.questions) {
         if (store.assessInfo.questions[i].withdrawn > 0 ||
           store.assessInfo.questions[i].try > 0 ||
@@ -356,7 +358,7 @@ export const actions = {
           (q.hasOwnProperty('parts_entered') && q.hasOwnProperty('answeights') &&
           q.parts_entered.length >= q.answeights.length) ||
           // a one-part answer that is still on its way to the server counts
-          (changedQuestions.hasOwnProperty(i) && (!q.answeights || q.answeights.length === 1)))
+          (typed[i] && typed[i].length > 0 && (!q.answeights || q.answeights.length === 1)))
       ) {
         // only claim it when every part of every question is in
         warnMsg = 'header-confirm_assess_all_answered';
