@@ -103,6 +103,12 @@ function stemHandGradedAids($cid)
     return $stm->fetchAll(PDO::FETCH_COLUMN, 0);
 }
 
+/** Everything in the class that waits to be graded, keyed as stemUngraded returns it */
+function stemWaiting($cid)
+{
+    return stemUngraded($cid, stemHandGradedAids($cid));
+}
+
 /**
  * Sorts a class into groups for each assignment. Excused students and students outside a section-limited
  * block are left out of the other groups. A student who turned work in and has another try open has finished.

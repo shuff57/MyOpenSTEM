@@ -64,7 +64,7 @@ $stemReporting = !in_array($coursetheme ?? '', ['highcontrast.css', 'highcontras
         'listusers.php', 'managetutors.php', 'managestugrps.php', 'managecalitems.php',
     ], true);
 if ($stemReporting) {
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/course/stem-reporting.css?v=121615b">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/course/stem-reporting.css?v=122222a">';
 }
 $stemEnrollment = ($_GET['action'] ?? null) === 'enroll' &&
     in_array($_SERVER['SCRIPT_NAME'] ?? '', [$imasroot . '/forms.php', $imasroot . '/actions.php'], true) &&

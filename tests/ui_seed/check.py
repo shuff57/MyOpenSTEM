@@ -233,6 +233,25 @@ def check_may_need_help(browser):
     context.close()
 
 
+def check_gradebook_readable(browser):
+    """On a phone the gradebook columns stay readable, and unscored answers aren't shown as zeros."""
+    context, page = open_page(browser, "phone", "rrivera")
+    go(page, "/course/gradebook.php?cid=1")
+    heading = page.locator("#myTable thead th", has_text="Linear equations practice")
+    heading.wait_for()
+    assert heading.bounding_box()["width"] >= 80, "column headings squeezed"
+    assert page.locator("#myTable tbody td", has_text="to grade").count() == 4, "unscored answers look like zeros"
+    assert overflow(page) <= 0, "the page itself scrolls sideways"
+    context.close()
+    context, page = open_page(browser, "phone", "nkim")
+    go(page, "/course/gradebook.php?cid=1")
+    table = page.locator("#myTable")
+    table.wait_for()
+    assert "Not graded yet" in table.inner_text(), "a student sees zero for an answer not yet graded"
+    assert page.locator("h1", has_text="Your grades").count() == 1
+    context.close()
+
+
 def main():
     wanted = sys.argv[1:]
     checks = [(name, run) for name, run in globals().items() if name.startswith("check_")
