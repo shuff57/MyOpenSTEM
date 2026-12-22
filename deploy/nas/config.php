@@ -18,7 +18,11 @@ $enablebasiclti = false;
 
 $CFG['MySQL_ver'] = 8.4;
 $CFG['acct']['passwordMinlength'] = 12;
+$CFG['acct']['passwordreqs'] = 'At least 12 characters. A few words together works well.';
 $CFG['GEN']['domainlevel'] = 0;
+// teachers can make new accounts for their own students by name (course/addstudents.php).
+// Leave allowinstraddstus off: it also lets a teacher enroll any existing account and then reset its password.
+$CFG['GEN']['stem_add_students_by_name'] = true;
 $CFG['GEN']['filepresecret'] = getenv('IMATHAS_FILE_PRESECRET');
 $CFG['GEN']['filesigsecret'] = [getenv('IMATHAS_FILE_SIGSECRET')];
 $CFG['GEN']['instructor_request_reviewer_id'] = (int) getenv('IMATHAS_INSTRUCTOR_REVIEWER_ID');

@@ -63,9 +63,10 @@ def signin_error(page):
     sign_in(page, "rrivera", "not-the-password")
 
 
-def enrollment_options(page):
+def add_students_form(page):
     go(page, "/course/listusers.php?cid=2")
-    page.locator("summary", has_text="Enrollment options").click()
+    page.get_by_role("link", name="Add students").first.click()
+    page.wait_for_load_state("networkidle")
 
 
 def join_error(page):
@@ -183,8 +184,9 @@ def score_saved(page):
 
 def students_added(page):
     """Follow the app's way of adding students from an empty roster."""
-    enrollment_options(page)
-    page.get_by_role("link", name=re.compile("Enroll from another course|Add students", re.I)).first.click()
+    add_students_form(page)
+    page.get_by_label("Type or paste").fill("Ana Lopez\nBen Carter")
+    page.get_by_role("button", name="Add students").click()
     page.wait_for_load_state("networkidle")
 
 
@@ -229,7 +231,7 @@ SCENES = [
     ("t1-home-new", "nalvarez", True, url("/index.php")),
     ("t2-course-empty", "nalvarez", True, url("/course/course.php?cid=2&folder=0")),
     ("t2-roster-empty", "nalvarez", True, url("/course/listusers.php?cid=2")),
-    ("t2-add-students", "nalvarez", True, enrollment_options),
+    ("t2-add-students", "nalvarez", True, add_students_form),
     ("t2-roster", "rrivera", True, url("/course/listusers.php?cid=1")),
     ("t3-course", "rrivera", True, url("/course/course.php?cid=1&folder=0")),
     ("t3-create", "nalvarez", True, create_form),
@@ -274,7 +276,7 @@ NOTES = {
     "t1-home-new": ("New teacher's home page, one empty course", ""),
     "t2-course-empty": ("Teacher's course page: brand-new course, no students, no assignments", ""),
     "t2-roster-empty": ("Teacher's roster: no students yet", ""),
-    "t2-add-students": ("Teacher's roster with the way to add students opened", "Clicked to open the enrollment options"),
+    "t2-add-students": ("Teacher's way to add students, opened from the roster", "Clicked Add students"),
     "t2-roster": ("Teacher's roster with eight students", ""),
     "t3-course": ("Teacher's course page with five assignments", ""),
     "t3-create": ("Teacher creating a new assignment", ""),
@@ -303,7 +305,7 @@ NOTES = {
     "s3-confirm": ("Student being asked to confirm turning in the quiz", "Pressed the submit button with all four answered"),
     "s3-done": ("Student right after turning in the quiz", "Pressed submit and confirmed"),
     "t2-added": ("Teacher after using the app's way of adding students to an empty course",
-                 "Opened the enrollment options and followed the way to add students"),
+                 "Typed two names and pressed Add students"),
     "s1-joined": ("Student right after joining a course", "Entered the course ID and key and pressed Enter"),
     "t3-library": ("Teacher choosing questions for a new assignment", "Picked the starter question library"),
     "t3-published": ("Teacher right after making a new assignment visible to students",
