@@ -812,7 +812,7 @@ if ($overwriteBody==1) {
 		<?php if (empty($_COOKIE['fromltimenu']) && !empty($CFG['GEN']['stem_add_students_by_name'])) { ?>
 			<p class="stem-add-first"><a class="abutton primary" href="addstudents.php?cid=<?= $cid ?>"><?= _('Add students') ?></a></p>
 		<?php } ?>
-		<details class="stem-roster-enrollment">
+		<details class="stem-roster-enrollment"<?= !$defaultUserList && $secfilter == -1 ? ' open' : '' ?>>
 			<summary><?= _('More tools') ?></summary>
 			<div class="stem-tool-group" role="group" aria-label="<?= _('Roster tools') ?>">
 				<?php if (LeftHandDevAuth::accessRequestsEnabled($CFG)) { ?>

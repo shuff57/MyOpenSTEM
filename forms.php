@@ -904,7 +904,7 @@ switch($_GET['action']) {
                     </div>
                     <div class="enrollment-field">
                         <label for="ekey"><?= _('Class key') ?></label>
-                        <input type="text" name="ekey" id="ekey" value="<?= $joinKey ?>"<?= $keyWrong ? ' autofocus aria-invalid="true" aria-describedby="join-problem"' : '' ?>>
+                        <input type="text" name="ekey" id="ekey" value="<?= $joinKey ?>"<?= $keyWrong ? ' autofocus onfocus="this.select()" aria-invalid="true" aria-describedby="join-problem"' : '' ?>>
                     </div>
                 </div>
                 <?php if ($doselfenroll) { ?>
