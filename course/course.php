@@ -769,6 +769,12 @@ if ($overwriteBody==1) {
    if ($stemHeaderBrand !== null) {
        makeTopMenu();
    }
+   //a student's own list of what is open and unfinished, due next first
+   $stemShowTodo = isset($studentid) && !isset($teacherid) && !isset($tutorid) && empty($ispublic) && $quickview !== 'on' &&
+       !isset($_SESSION['ltiitemtype']) && !isset($instrPreviewId) && $_GET['folder'] == '0' && count($items) > 0;
+   if ($stemShowTodo) {
+       echo stemTodoList(stemOpenWork($cid, $userid, isset($_SESSION['stuview'])), '../');
+   }
    if ($quickview !== 'on' && empty($ispublic) && !isset($_SESSION['ltiitemtype']) && !isset($instrPreviewId) &&
        (isset($teacherid) || isset($studentid))) {
        require_once __DIR__ . '/../includes/onboarding.php';
@@ -856,6 +862,9 @@ if ($overwriteBody==1) {
 		   echo '</ul>';
 		   echo '<p>&nbsp;</p>';
 	   } else {
+		   if ($stemShowTodo) {
+			   echo '<h2 class="stem-all-work">'._('All class work').'</h2>';
+		   }
 		   showitems($items,$_GET['folder'],false,$contentbehavior);
 	   }
 

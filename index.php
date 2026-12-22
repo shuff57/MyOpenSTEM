@@ -570,6 +570,22 @@ if (substr($myemail,0,7)==='BOUNCED') {
 	echo '</div>';
 }
 
+//one "To do" list across the classes this person takes, due next first
+$stemTodoClasses = [];
+foreach ($page_studentCourseData as $course) {
+	if (empty($course['locked']) && $course['active'] == 1) {
+		$stemTodoClasses[$course['id']] = $course['name'];
+	}
+}
+if ($stemTodoClasses) {
+	require_once __DIR__ . '/includes/stemstatus.php';
+	$stemTodo = [];
+	foreach (array_keys($stemTodoClasses) as $todoCid) {
+		$stemTodo = array_merge($stemTodo, stemOpenWork($todoCid, $userid));
+	}
+	echo stemTodoList($stemTodo, '', count($stemTodoClasses) > 1 ? $stemTodoClasses : []);
+}
+
 for ($i=0; $i<3; $i++) {
 	if ($i==0) {
 		echo '<div id="homefullwidth">';
