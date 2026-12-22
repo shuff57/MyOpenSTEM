@@ -408,7 +408,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         var assessver = '$aver';
         var qscolmask = $qscolmask;
 		</script>";
-    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122222f\"></script>";
+    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122222g\"></script>";
     if (!$beentaken && $aver > 1) {
         $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=6\"></script>";
     }
@@ -707,10 +707,10 @@ if ($overwriteBody==1) {
 ?>
 
 <div id="addbar" data-always="1">
-    <div class="dropup inlinediv splitbtn">
+    <div class="dropdown inlinediv splitbtn">
         <button type="button" class="primary" onclick="addusingdefaults(false)">
             <?php echo _('Add selected questions'); ?>
-        </button><button type="button" class="primary dropdown-toggle arrow-up" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+        </button><button type="button" class="primary dropdown-toggle arrow-down" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
             <span class="sr-only"><?php echo _('Options for adding'); ?></span>
         </button>
         <ul class="dropdown-menu">
@@ -734,7 +734,7 @@ if ($overwriteBody==1) {
     <button type="button" class="plain" onclick="return chkAllNone('selq','nchecked[]',true)">
         <?php echo _('Select All'); ?>
     </button>
-    <div class="dropup inlinediv">
+    <div class="dropdown inlinediv">
         <button type="button" class="plain dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="<?= _('More selection actions') ?>" data-needs-tick="1">
         ⋮
         </button>

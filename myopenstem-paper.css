@@ -1137,8 +1137,8 @@ body.stem-paper-shell details:is(.stem-course-more-tools, .assignment-timing)[op
 .stem-paper-shell div.submit.stem-save { inline-size: auto; text-align: start; }
 .stem-paper-shell .stem-gb-options { margin-block: 1rem; }
 .stem-paper-shell button.prevnext { min-block-size: 44px; padding-inline: .6rem; }
-.stem-scroll-hint { display: none; margin: 0 0 .4rem; font-size: .9rem; }
+.stem-scroll-hint { margin: 0 0 .4rem; font-size: .9rem; }
 @media (max-width: 640px) {
-  .stem-scroll-hint:not([hidden]) { display: block; }
   .stem-paper-shell #lockedtoggle { max-inline-size: 9.5em; }
+  .stem-paper-shell button.prevnext { padding-inline: .3rem; }
 }

@@ -1937,8 +1937,8 @@ function gbinstrdisp() {
 	//print_r($gbt);
 	//echo "<script type=\"text/javascript\" src=\"$imasroot/javascript/tablesorter.js?v=120326\"></script>\n"; in placeinhead
 	echo "<div id=\"tbl-container\">";
-	echo '<p class="stem-scroll-hint" data-for="myTable">'._('Swipe the table sideways to see more.').'</p>';
-	echo '<script>$(function(){var t=document.getElementById("myTable");if(t&&t.offsetWidth<=document.documentElement.clientWidth-20){$(".stem-scroll-hint").attr("hidden","hidden");}});</script>';
+	echo '<p class="stem-scroll-hint" hidden>'._('Swipe the table sideways to see more.').'</p>';
+	echo '<script>$(function(){var t=document.getElementById("myTable"),w=document.documentElement.clientWidth;if(t&&w<=640&&t.offsetWidth>w-20){$(".stem-scroll-hint").removeAttr("hidden");}});</script>';
 	echo '<div id="bigcontmyTable">';
 	if ($headerslocked) {
 		echo '<div id="tblcontmyTable" class="sticky-table" role="region" tabindex="0" aria-label="'._('Gradebook scores').'">';

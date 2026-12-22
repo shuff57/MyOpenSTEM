@@ -809,10 +809,11 @@ if ($overwriteBody==1) {
 	</script>
 	<script type="text/javascript" src="<?php echo $staticroot ?>/javascript/tablesorter.js?v=120326"></script>
 	<div class="cpmid">
-		<?php if (empty($_COOKIE['fromltimenu']) && !empty($CFG['GEN']['stem_add_students_by_name'])) { ?>
+		<?php $stemAddByName = empty($_COOKIE['fromltimenu']) && !empty($CFG['GEN']['stem_add_students_by_name']); ?>
+		<?php if ($stemAddByName) { ?>
 			<p class="stem-add-first"><a class="abutton primary" href="addstudents.php?cid=<?= $cid ?>"><?= _('Add students') ?></a></p>
 		<?php } ?>
-		<details class="stem-roster-enrollment">
+		<details class="stem-roster-enrollment"<?= !$stemAddByName && !$defaultUserList && $secfilter == -1 ? ' open' : '' ?>>
 			<summary><?= _('More tools') ?></summary>
 			<div class="stem-tool-group" role="group" aria-label="<?= _('Roster tools') ?>">
 				<?php if (LeftHandDevAuth::accessRequestsEnabled($CFG)) { ?>
@@ -891,8 +892,8 @@ if ($overwriteBody==1) {
 	    echo '<p>'.($secfilter == -1 ? _('No students yet.') : _('No students match this section.')).'</p>';
 	}
 	?>
-	<p class="stem-scroll-hint" data-for="myTable"<?= !$defaultUserList && $secfilter == -1 ? ' hidden' : '' ?>><?= _('Swipe the table sideways to see more.') ?></p>
-	<script>$(function(){var t=document.getElementById("myTable");if(t&&t.offsetWidth<=document.documentElement.clientWidth-20){$(".stem-scroll-hint").attr("hidden","hidden");}});</script>
+	<p class="stem-scroll-hint" hidden><?= _('Swipe the table sideways to see more.') ?></p>
+	<script>$(function(){var t=document.getElementById("myTable"),w=document.documentElement.clientWidth;if(t&&w<=640&&t.offsetWidth>w-20){$(".stem-scroll-hint").removeAttr("hidden");}});</script>
 	<div class="report-scroll stem-roster-table" role="region" tabindex="0" aria-label="<?= _('Roster table') ?>"<?= !$defaultUserList && $secfilter == -1 ? ' hidden' : '' ?>>
 	<table class=gb id=myTable>
     <caption class="sr-only"><?php echo _('Roster'); ?></caption>

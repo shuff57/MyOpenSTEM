@@ -1938,9 +1938,8 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
             }
         }
     }
-    if (count($items) > 0) {
-        if ($canedit) {echo generateadditem($parent, 'b');}
-    }
+    // also under an empty block, so it can be given its first item
+    if ($canedit) {echo generateadditem($parent, 'b');}
 }
 
 function generateadditem($blk, $tb)
