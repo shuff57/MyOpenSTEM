@@ -1030,3 +1030,16 @@ body.stem-guide {
     margin-block: .25rem 0;
     font-size: .85rem;
 }
+
+/* Work to grade */
+.stem-waiting h2 { font-size: 1.1em; margin: 1.2em 0 .3em; }
+.stem-waiting h2 span { font-weight: 400; color: var(--stem-quiet); font-size: .9em; margin-left: .4em; }
+.stem-waiting ul { list-style: none; margin: 0; padding: 0; background: var(--stem-surface);
+  border: 1px solid var(--stem-border); border-radius: var(--stem-radius); }
+.stem-waiting li { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2em 1em; padding: .7em 1em; }
+.stem-waiting li + li { border-top: 1px solid var(--stem-border); }
+.stem-waiting li a { font-weight: 600; min-width: 11em; text-decoration: underline; }
+.stem-waiting li span { color: var(--stem-quiet); }
+.stem-grade-more { margin-top: 2em; }
+.stem-grade-more > summary { cursor: pointer; color: var(--stem-action); padding: .4em 0; }
+.stem-grade-now { margin: 0 0 1em; }

@@ -79,7 +79,8 @@ function stemUngraded($cid, $aids, $uid = null)
                 foreach (($qver['tries'] ?? []) as $pn => $part) {
                     $lasttry = end($part);
                     if (($lasttry['raw'] ?? 0) == -2 && !isset($qver['scoreoverride'][$pn]) && empty($qver['feedback'])) {
-                        $out[$row['assessmentid']][$row['userid']][] = ['qn' => $qn, 'attempt' => $attempt];
+                        $out[$row['assessmentid']][$row['userid']][] = ['qn' => $qn, 'attempt' => $attempt,
+                            'attempts' => count($data['assess_versions'])];
                         break;
                     }
                 }
@@ -118,7 +119,7 @@ function stemWaiting($cid, $uid = null)
  * @param array $roster  uid => ['section'=>string]
  * @return array aid => ['finished'=>uid[], 'started'=>uid[], 'none'=>uid[], 'excused'=>uid[], 'grade'=>uid[]]
  */
-function stemGroups($cid, $aids, $roster)
+function stemGroups($cid, $aids, $roster, $ungraded = null)
 {
     global $DBH;
     $out = [];
@@ -140,7 +141,9 @@ function stemGroups($cid, $aids, $roster)
         $excused[$row['typeid']][$row['userid']] = true;
     }
     $limits = stemSectionLimits($cid);
-    $ungraded = stemUngraded($cid, array_intersect($aids, stemHandGradedAids($cid)));
+    if ($ungraded === null) {
+        $ungraded = stemUngraded($cid, array_intersect($aids, stemHandGradedAids($cid)));
+    }
 
     foreach ($aids as $aid) {
         $groups = ['finished' => [], 'started' => [], 'none' => [], 'excused' => [], 'grade' => []];
@@ -168,6 +171,97 @@ function stemGroups($cid, $aids, $roster)
         $out[$aid] = $groups;
     }
     return $out;
+}
+
+/**
+ * Work waiting for the teacher to grade, in grading order: assignment by due date, then student last name.
+ * Covers the same students as the "to grade" counts.
+ * @return array list of ['aid','uid','assignment','student','turnedin','questions'=>1-based numbers,
+ *                    'attempt'=>0-based first attempt with work waiting,'attempts'=>how many the student has]
+ */
+function stemWaitingList($cid)
+{
+    global $DBH;
+    $aids = stemHandGradedAids($cid);
+    $ungraded = stemUngraded($cid, $aids);
+    if (count($ungraded) == 0) {
+        return [];
+    }
+    $aids = array_keys($ungraded);
+    $groups = stemGroups($cid, $aids, stemRoster($cid), $ungraded);
+    $ph = Sanitize::generateQueryPlaceholders($aids);
+    $times = [];
+    $names = [];
+    $stm = $DBH->prepare("SELECT iar.assessmentid,iar.userid,iar.lastchange,iu.FirstName,iu.LastName
+        FROM imas_assessment_records AS iar JOIN imas_users AS iu ON iu.id=iar.userid
+        WHERE iar.assessmentid IN ($ph) ORDER BY iu.LastName,iu.FirstName");
+    $stm->execute($aids);
+    while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+        $times[$row['assessmentid']][$row['userid']] = $row['lastchange'];
+        $names[$row['assessmentid']][$row['userid']] = $row['FirstName'] . ' ' . $row['LastName'];
+    }
+    $out = [];
+    $stm = $DBH->prepare("SELECT id,name FROM imas_assessments WHERE id IN ($ph) ORDER BY enddate,name");
+    $stm->execute($aids);
+    while ($a = $stm->fetch(PDO::FETCH_ASSOC)) {
+        $aid = $a['id'];
+        foreach ($names[$aid] as $uid => $student) {
+            if (!in_array($uid, $groups[$aid]['grade'])) {
+                continue;
+            }
+            $first = $ungraded[$aid][$uid][0];
+            $questions = [];
+            foreach ($ungraded[$aid][$uid] as $item) {
+                if ($item['attempt'] == $first['attempt']) {
+                    $questions[$item['qn'] + 1] = true;
+                }
+            }
+            ksort($questions);
+            $out[] = ['aid' => (int) $aid, 'uid' => (int) $uid, 'assignment' => $a['name'], 'student' => $student,
+                'turnedin' => (int) $times[$aid][$uid], 'questions' => array_keys($questions),
+                'attempt' => $first['attempt'], 'attempts' => $first['attempts']];
+        }
+    }
+    return $out;
+}
+
+/** The address of the grading screen for one entry of stemWaitingList, relative to the site root */
+function stemWaitingUrl($cid, $item)
+{
+    return 'assess2/gbviewassess.php?cid=' . intval($cid) . '&aid=' . $item['aid'] . '&uid=' . $item['uid']
+        . '&from=waiting' . ($item['attempts'] > 1 ? '&av=' . $item['attempt'] : '');
+}
+
+/** The list on the "Work to grade" page */
+function stemWaitingHtml($list, $cid)
+{
+    if (count($list) == 0) {
+        return '<p class="stem-waiting-none">' . _('Nothing is waiting for you to grade.') . '</p>';
+    }
+    $byAid = [];
+    foreach ($list as $item) {
+        $byAid[$item['aid']][] = $item;
+    }
+    $out = '<section class="stem-waiting" aria-label="' . _('Waiting to be graded') . '">';
+    $out .= '<p><a class="abutton primary" href="../' . Sanitize::encodeStringForDisplay(stemWaitingUrl($cid, $list[0]))
+        . '">' . _('Start grading') . '</a></p>';
+    foreach ($byAid as $items) {
+        $out .= '<h2>' . Sanitize::encodeStringForDisplay($items[0]['assignment']) . ' <span>'
+            . sprintf(_('%d to grade'), count($items)) . '</span></h2><ul>';
+        foreach ($items as $item) {
+            $what = count($item['questions']) == 1 ? sprintf(_('Question %d'), $item['questions'][0])
+                : sprintf(_('Questions %s'), implode(', ', $item['questions']));
+            if ($item['attempts'] > 1) {
+                $what = sprintf(_('Attempt %d'), $item['attempt'] + 1) . ', ' . $what;
+            }
+            $out .= '<li><a href="../' . Sanitize::encodeStringForDisplay(stemWaitingUrl($cid, $item)) . '">'
+                . Sanitize::encodeStringForDisplay($item['student']) . '</a> <span>'
+                . Sanitize::encodeStringForDisplay($what . ' · ' . sprintf(_('turned in %s'), tzdate('D n/j, g:i a', $item['turnedin'])))
+                . '</span></li>';
+        }
+        $out .= '</ul>';
+    }
+    return $out . '</section>';
 }
 
 /** "6 of 8 finished · 2 to grade" */

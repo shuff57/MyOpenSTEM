@@ -252,6 +252,30 @@ def check_gradebook_readable(browser):
     context.close()
 
 
+def check_grading_list(browser):
+    """The teacher gets a ready list of answers to grade, and each opens with a way back to it."""
+    context, page = open_page(browser, "phone", "rrivera")
+    go(page, "/course/course.php?cid=1")
+    page.get_by_role("link", name="Grade work (4 waiting)").click()
+    rows = page.locator(".stem-waiting li")
+    rows.first.wait_for()
+    assert rows.count() == 4 and "Priya Nair" in " ".join(rows.all_inner_texts()), rows.all_inner_texts()
+    assert overflow(page) <= 0, "the list is wider than the screen"
+    page.get_by_role("link", name="Start grading").click()
+    page.wait_for_url("**/gbviewassess.php?*from=waiting")
+    page.locator(".breadcrumb a", has_text="Work to grade").click()
+    page.wait_for_url("**/course/report-ungraded.php?cid=1")
+    page.get_by_text("Search for other work").click()
+    page.get_by_label("An assessment score of zero").check()
+    page.get_by_role("button", name="Search submissions").click()
+    page.locator("#grade-search-results li").first.wait_for()
+    context.close()
+    context, page = open_page(browser, "laptop", "jprice")
+    go(page, "/course/course.php?cid=1")
+    assert page.locator(".stem-grade-now").count() == 0, "a student sees the grading link"
+    context.close()
+
+
 def main():
     wanted = sys.argv[1:]
     checks = [(name, run) for name, run in globals().items() if name.startswith("check_")
