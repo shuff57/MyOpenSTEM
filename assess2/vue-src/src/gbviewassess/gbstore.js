@@ -1,3 +1,4 @@
+import { needsGrade } from './needsGrade';
 import { reactive, nextTick } from 'vue';
 import { mapInterquestionTexts } from '@/mixins/maptexts';
 
@@ -12,6 +13,7 @@ export const store = reactive({
   exitUrl: '',
   inTransit: false,
   saving: '',
+  badScores: {},
   scoreDirty: false,
   errorMsg: null,
   confirmObj: null,
@@ -58,6 +60,7 @@ export const actions = {
           }
           // reset store
           store.assessInfo = response;
+          store.badScores = {};
           // set current versions to scored versions
           store.curAver = response.scored_version;
           this.setQverAsScored(response.scored_version);
@@ -334,7 +337,11 @@ export const actions = {
             }
           }
           if (store.scoreOverrides.hasOwnProperty(key) && store.scoreOverrides[key] !== '') { // set or re-set scoreoverride on question part
-            if (!qdata.hasOwnProperty('scoreoverride')) {
+            if (qdata.singlescore) {
+              qdata.scoreoverride = store.scoreOverrides[key];
+              continue;
+            }
+            if (!qdata.hasOwnProperty('scoreoverride') || typeof qdata.scoreoverride !== 'object') {
               store.assessInfo.assess_versions[pts[0]].questions[pts[1]][pts[2]].scoreoverride = {};
             }
             store.assessInfo.assess_versions[pts[0]].questions[pts[1]][pts[2]].scoreoverride[pts[3]] =
@@ -688,7 +695,8 @@ export const actions = {
         scoreChanged = (Math.abs(score - qdata.parts[pn].score / qdata.parts[pn].points_possible) > 0.001);
       }
       // an answer waiting for a grade shows as empty, so typing 0 is a new score
-      if (qdata.parts[pn] && qdata.parts[pn].try > 0 && !qdata.parts[pn].req_manual &&
+      const waiting = qdata.singlescore ? needsGrade(qdata) : qdata.parts[pn]?.req_manual;
+      if (qdata.parts[pn] && qdata.parts[pn].try > 0 && !waiting &&
         (score === '' || !scoreChanged)
       ) {
         // same as existing - don't submit as an override
@@ -700,6 +708,11 @@ export const actions = {
     }
     store.saving = '';
     store.scoreDirty = true;
+  },
+  // forget a typed score that isn't a number, so it is never saved
+  dropScoreOverride (qn, pn) {
+    delete store.scoreOverrides[store.curAver + '-' + qn + '-' + store.curQver[qn] + '-' + pn];
+    store.saving = '';
   },
   setFeedback (qn, feedback) {
     // get current assess and question versions

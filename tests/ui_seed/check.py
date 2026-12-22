@@ -297,6 +297,10 @@ def check_grading_screen(browser):
         assert box.input_value() == "", "an ungraded answer shows a score"
         assert page.locator(".gb-todo").count() == 2, "nothing says it is ungraded"
         assert overflow(page) <= 0, "the grading screen is wider than the screen"
+        for typo in ("8/10", "eight"):
+            box.fill(typo)
+            page.get_by_text("Enter a number").wait_for()
+            assert page.get_by_role("button", name="Save Changes").is_disabled(), "a typo can be saved as 0"
         box.fill("0")
         page.get_by_role("button", name="Save and grade next").click()
         page.wait_for_url("**uid=7&from=waiting")

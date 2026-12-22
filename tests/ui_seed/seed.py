@@ -149,7 +149,11 @@ def type_in(page, box, text):
 
 def review(page, key, user):
     page.goto("%s/assess2/gbviewassess.php?cid=%d&aid=%d&uid=%d" % (BASE, CID, A[key]["aid"], IDS["users"][user]))
-    page.wait_for_selector("#fbgen.mce-content-body")
+    button = page.get_by_role("button", name="Comment on the whole assignment")
+    page.locator("#fbgen.mce-content-body:visible").or_(button).first.wait_for()
+    if button.count():
+        button.click()
+        page.wait_for_selector("#fbgen.mce-content-body")
 
 
 def save_review(page):

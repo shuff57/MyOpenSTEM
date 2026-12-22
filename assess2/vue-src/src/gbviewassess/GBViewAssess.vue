@@ -502,7 +502,7 @@
             {{ $t('gradebook-scoredirty' )}}.
           </span>
         </div>
-        <p v-if="canEdit && viewFull && !showGeneral && assessFeedback === ''">
+        <p v-if="canEdit && viewFull && !showGeneral && assessFeedback === '' && (!op_oneatatime || nextVisible === -1)">
           <button type="button" class="slim" @click="showGeneral = true">{{ $t('gradebook-add_general') }}</button>
         </p>
         <gb-feedback
@@ -542,7 +542,7 @@
           <button
             v-if = "canEdit"
             type = "button"
-            :disabled = "!canSubmit"
+            :disabled = "!canSave"
             class = "primary"
             @click = "submitChanges(false)"
           >
@@ -551,7 +551,7 @@
           <button
             v-if = "canEdit && nextWaiting"
             type = "button"
-            :disabled = "!canSubmit"
+            :disabled = "!canSave"
             class = "secondary"
             @click = "submitChanges(false, nextWaiting.url)"
           >
@@ -560,7 +560,7 @@
           <button
             v-else-if = "canEdit && aData.nextstu && !fromWaiting"
             type = "button"
-            :disabled = "!canSubmit"
+            :disabled = "!canSave"
             class = "secondary"
             @click = "submitChanges(false,true)"
           >
@@ -668,6 +668,7 @@ export default {
       curqn: 0,
       showExtras: false,
       showGeneral: false,
+      savedFilters: false,
       nextWaiting: window.stemNextWaiting || null
     };
   },
@@ -686,6 +687,9 @@ export default {
     },
     canSubmit () {
       return (!store.inTransit);
+    },
+    canSave () {
+      return this.canSubmit && Object.keys(store.badScores).length === 0;
     },
     useEditor () {
       return (typeof window.tinyMCE !== 'undefined');
@@ -867,7 +871,7 @@ export default {
     openExtras () {
       // controls that change what the question scores mean stay in view
       return this.canEdit && (this.aData.hasOwnProperty('scoreoverride') || Boolean(this.aData.assess_excused) ||
-        this.aData.scoresingb === 'manual');
+        this.aData.scoresingb === 'manual' || this.savedFilters);
     },
     ungradedCount () {
       if (!this.viewFull || this.aData.hasOwnProperty('scoreoverride') || !this.aData.assess_versions[store.curAver]) {
@@ -1012,7 +1016,22 @@ export default {
       actions.saveChanges(doexit, donextstu, this.releaseOnSave);
     },
     submitForm () {
+      if (!this.canSave) {
+        return;
+      }
       this.submitChanges(false);
+    },
+    // homework is scored on the best version, but a later one may be waiting for a grade
+    showWaitingVersions () {
+      if (!this.canEdit || !this.isByQuestion) {
+        return;
+      }
+      this.curQuestions.forEach((versions, qn) => {
+        const last = versions.length - 1;
+        if (store.curQver[qn] !== last && this.isUngraded(versions[last])) {
+          actions.loadGbQuestionVersion(qn, last);
+        }
+      });
     },
     isUngraded (qdata) {
       return !this.aData.hasOwnProperty('scoreoverride') && needsGrade(qdata);
@@ -1148,6 +1167,8 @@ export default {
       const filtercookie = window.readCookie('gvaf' + store.aid);
       if (filtercookie !== null && filtercookie.length > 0) {
         this.showFilters = true;
+        // a saved filter can hide questions, so show where it is set
+        this.savedFilters = true;
         const cookieparts = filtercookie.split(',');
         for (const v of cookieparts) {
           if (v === 'hidetexts') {
@@ -1159,11 +1180,14 @@ export default {
       }
 
       const queryav = window.location.search.match(/[?&]av=(\d+)/);
-      actions.loadGbAssessData(this.hidetexts === false, queryav === null ? undefined : () => {
-        const av = Number(queryav[1]);
-        if (av < store.assessInfo.assess_versions.length) {
-          this.$nextTick(() => this.doChangeAssessVersion(av));
-        }
+      actions.loadGbAssessData(this.hidetexts === false, () => {
+        const av = queryav === null ? null : Number(queryav[1]);
+        this.$nextTick(() => {
+          if (av !== null && av < store.assessInfo.assess_versions.length) {
+            this.doChangeAssessVersion(av);
+          }
+          this.showWaitingVersions();
+        });
       });
     }
   },

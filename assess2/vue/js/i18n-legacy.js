@@ -639,6 +639,7 @@ gradebook-save = Save Changes\r
 gradebook-savenext = Save and Next Student\r
 gradebook-return = Return to Gradebook\r
 gradebook-grade_title = Grade work\r
+gradebook-enter_number = Enter a number\r
 gradebook-not_graded = Not graded yet\r
 gradebook-not_graded_count = { $n ->\r
     [one] 1 question not graded yet.\r
