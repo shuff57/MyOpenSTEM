@@ -65,8 +65,15 @@ if ($result === null) {
     if ($course['available'] == 0 || $course['available'] == 2) {
         $key = trim(explode(';', $course['enrollkey'])[0]);
         echo '<p>' . _('Students make their own account and join. Give them these:') . '</p><dl>';
-        echo '<dt>' . _('Web address') . '</dt><dd>' . Sanitize::encodeStringForDisplay($GLOBALS['basesiteurl'])
-            . '/forms.php?action=newuser</dd>';
+        echo '<dt>' . _('Web address') . '</dt><dd>' . Sanitize::encodeStringForDisplay($GLOBALS['basesiteurl']);
+        require_once __DIR__ . '/../includes/lefthanddevauth.php';
+        // the same test as the sign-in page: does it offer "Create a student account" or another way in
+        $lhd = !empty($CFG['LEFTHANDDEV']) && LeftHandDevAuth::enabled($CFG) && LeftHandDevAuth::accessRequestsEnabled($CFG);
+        if (!$lhd) { // a short address and the link to press is easier to copy down
+            echo '</dd><dt>' . _('Then press') . '</dt><dd>' . _('Create a student account') . '</dd>';
+        } else {
+            echo '/forms.php?action=newuser</dd>';
+        }
         echo '<dt>' . _('Class ID') . '</dt><dd>' . $cid . '</dd>';
         echo '<dt>' . _('Class key') . '</dt><dd>'
             . ($key === '' ? _('None needed') : Sanitize::encodeStringForDisplay($key)) . '</dd></dl>';

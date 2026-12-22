@@ -598,6 +598,8 @@ for ($i=0; $i<3; $i++) {
 			echo '<div id="rightcolumn">';
 		}
 	}
+	$hidTakeList = $myrights > 10 && count($page_studentCourseData) == 0 && !$stuhashiddencourses
+		&& count($page_teacherCourseData) > 0 && substr($username, 0, 4) !== 'lti-';
 	for ($j=0; $j<count($pagelayout[$i]); $j++) {
 		switch ($pagelayout[$i][$j]) {
 			case 0:
@@ -609,7 +611,10 @@ for ($i=0; $i<3; $i++) {
 				printCourses($page_tutorCourseData,_('Classes you\'re tutoring'),'tutor',$tutorhashiddencourses);
 				break;
 			case 2:
-				printCourses($page_studentCourseData,_('Classes you\'re taking'),'take',$stuhashiddencourses);
+				// a teacher who takes no class gets a link with their classes, not an empty card
+				if (!$hidTakeList) {
+					printCourses($page_studentCourseData,_('Classes you\'re taking'),'take',$stuhashiddencourses);
+				}
 				break;
 			case 10:
 				printMessagesGadget();
@@ -629,7 +634,7 @@ require_once 'footer.php';
 
 function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 	global $myrights, $shownewmsgnote, $shownewpostnote, $imasroot, $userid, $username, $courseListOrder, $myspecialrights;
-	global $joinCoursePath;
+	global $joinCoursePath, $hidTakeList;
 	if (count($data)==0 && $type=='tutor' && !$hashiddencourses) {return;}
 
 	echo '<div role="navigation" aria-label="'.$title.'">';
@@ -687,10 +692,20 @@ function printCourses($data,$title,$type=null,$hashiddencourses=false) {
     //echo '</div><div class="center">';
     echo '<span id="unhidelink'.$type.'" '.($hashiddencourses?'':'style="display:none"').'><a href="admin/unhidefromcourselist.php?type='.$type.'">',_('View hidden classes'),'</a></span> ';
     if ($type=='teach') {
-		if (count($data)>0) {
+		// one class has its own Students tab, and a teacher with no linked LMS account has nothing to manage
+		if (count($data)>1 || (count($data)>0 && $hashiddencourses)) { // the search covers hidden classes too
         	echo '<a href="admin/forms.php?action=findstudent&from=home">',_('Find Student'),'</a> ';
 		}
-		echo '<a href="admin/userlti.php">',_('LTI Connections'),'</a>';
+		global $DBH;
+		$stm = $DBH->prepare('SELECT 1 FROM imas_ltiusers WHERE userid=?
+			UNION SELECT 1 FROM imas_lti_courses AS c JOIN imas_teachers AS t ON t.courseid=c.courseid WHERE t.userid=? LIMIT 1');
+		$stm->execute(array($userid, $userid));
+		if ($myrights>=75 || $stm->fetchColumn()) {
+			echo '<a href="admin/userlti.php">',_('LTI Connections'),'</a> ';
+		}
+		if ($hidTakeList) {
+			echo '<a href="', Sanitize::encodeStringForDisplay($joinCoursePath), '">', _('Join a class'), '</a>';
+		}
     }
     echo '</div>';
     if ($type=='teach' && ($myrights>=75 || ($myspecialrights&4)==4)) {

@@ -238,7 +238,7 @@ $vueData = array(
     </details>
 
 	<fieldset>
-		<legend><?php echo _('Assessment Options');?></legend>
+		<legend><?php echo _('Assignment options');?></legend>
 		<div v-if="reqscoreOptions.length > 0">
 			<label class=form for="copyfrom">
 				<?php echo _('Copy Options from');?>:
