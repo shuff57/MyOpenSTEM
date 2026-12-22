@@ -106,11 +106,11 @@
     />
 
     <div v-if="showfull">
-      <span v-if="qdata.timeactive.total > 0">
+      <span v-if="!ownWork && qdata.timeactive.total > 0">
         {{ $t('gradebook-time_on_version') }}:
         {{ timeSpent }}.
       </span>
-      <span v-if="qdata.lastchange">
+      <span v-if="!ownWork && qdata.lastchange">
         {{ $t('gradebook-lastchange') }}
         {{ qdata.lastchange }}.
       </span>
@@ -221,6 +221,9 @@ export default {
     };
   },
   computed: {
+    ownWork () {
+      return Boolean(window.stemOwnWork);
+    },
     hasBadScore () {
       return Object.keys(store.badScores).some(key => key.startsWith(this.qn + '-'));
     },
