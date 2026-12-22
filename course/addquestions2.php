@@ -13,14 +13,14 @@ require_once "../includes/viddatautil.php";
 //set some page specific variables and counters
 $overwriteBody = 0;
 $body = "";
-$pagetitle = _("Add/Remove Questions");
+$pagetitle = _("Questions");
 
 $curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=" . Sanitize::courseId($_GET['cid'] ?? 0) . "\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> ";
 if (isset($_GET['clearattempts']) || isset($_GET['clearqattempts']) || isset($_GET['withdraw'])) {
-	$curBreadcrumb .= "&gt; <a href=\"addquestions2.php?cid=" . Sanitize::courseId($_GET['cid'] ?? 0) . "&aid=" . Sanitize::onlyInt($_GET['aid'] ?? 0) . "\">"._("Add/Remove Questions")."</a> &gt; Confirm\n";
+	$curBreadcrumb .= "&gt; <a href=\"addquestions2.php?cid=" . Sanitize::courseId($_GET['cid'] ?? 0) . "&aid=" . Sanitize::onlyInt($_GET['aid'] ?? 0) . "\">"._("Questions")."</a> &gt; Confirm\n";
 	//$pagetitle = "Modify Inline Text";
 } else {
-	$curBreadcrumb .= "&gt; "._("Add/Remove Questions")."\n";
+	$curBreadcrumb .= "&gt; "._("Questions")."\n";
 	//$pagetitle = "Add Inline Text";
 }
 
@@ -408,7 +408,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         var assessver = '$aver';
         var qscolmask = $qscolmask;
 		</script>";
-    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122222\"></script>";
+    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122222b\"></script>";
     if (!$beentaken && $aver > 1) {
         $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=6\"></script>";
     }
@@ -417,7 +417,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=080818\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=090226\" type=\"text/css\" />";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122222\" type=\"text/css\" />";
     if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
         $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=121526\" type=\"text/css\" />";
     }
@@ -554,9 +554,6 @@ if ($overwriteBody==1) {
             <?php if (!$beentaken) { ?>
                 <a class="authoring-button primary" href="#potential-questions"><?php echo _('Browse question library'); ?></a>
             <?php } ?>
-            <?php if ($aver > 1) { ?>
-                <a class="authoring-button" href="stemstudio.php?cid=<?php echo $cid ?>&amp;aid=<?php echo $aid ?>" onclick="return prePageChange()"><?php echo _('Assignment studio'); ?></a>
-            <?php } ?>
             <?php if (!$beentaken && $aver > 1) { ?>
                 <a class="authoring-button" href="#quick-question"><?php echo _('Write a question'); ?></a>
             <?php } ?>
@@ -579,62 +576,19 @@ if ($overwriteBody==1) {
 		</dl>
 		<p id="avgtimemissing" class="assignment-stat-note" style="display:none;"><em><?php echo _('Not all questions have time data yet, so this estimate will be inaccurate.');?></em></p>
 		<?php if ($showtimewarning) {
-			echo '<p class="assignment-stat-note">'._('Your assessment allows multiple attempts or tries on questions, so keep in mind the estimate is for a single try at each question.').'</p>';
+			echo '<p class="assignment-stat-note">'._('Students get more than one try, and this estimate is for a single try at each question.').'</p>';
 		}?>
         </details>
 	</section>
 
-    <?php if ($hiddenFromStudents && $aver > 1) {
-        $due = ($stemDue > time() && $stemDue < 2000000000) ? $stemDue : strtotime('+7 days 23:59');
-        $why = $_GET['stemassign'] ?? ''; ?>
-    <form class="authoring-card stem-assign" method="post" action="stemassign.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>" onsubmit="return prePageChange()">
-        <h2><?= _('Students can\'t see this yet') ?></h2>
-        <?php if ($why === 'noquestions') { ?><p class="noticetext" role="alert"><?= _('Add at least one question first.') ?></p><?php } ?>
-        <?php if ($why === 'date') { ?><p class="noticetext" role="alert"><?= _('Pick a due date and time that is still ahead.') ?></p><?php } ?>
-        <input type="hidden" name="token" value="<?= $_SESSION['stemaddtoken'] ?>">
-        <?php if ($stemLtiDates) { ?>
-        <p><?= _('Your school\'s learning system sets the due date.') ?></p>
-        <?php } else { ?>
-        <?php if ($why === '' && $stemDue > 0 && $stemDue <= time()) { ?><p class="noticetext"><?= _('The old due date has passed. Check the new one.') ?></p><?php } ?>
-        <?php if ($stemStart > time() && $stemStart < $due) { ?><p><?= sprintf(_('Students will first see it %s.'), tzdate('D n/j, g:i a', $stemStart)) ?></p><?php } ?>
-        <label><?= _('Due date') ?> <input type="date" name="duedate" required value="<?= tzdate('Y-m-d', $due) ?>"></label>
-        <label><?= _('Due time') ?> <input type="time" name="duetime" required value="<?= tzdate('H:i', $due) ?>"></label>
-        <?php } ?>
-        <button type="submit" class="authoring-button primary"<?= count($jsarr) == 0 ? ' disabled' : '' ?>><?= _('Assign to students') ?></button>
-        <p id="stem-assign-hint"<?= count($jsarr) == 0 ? '' : ' hidden' ?>><?= _('Add at least one question first.') ?></p>
-    </form>
-    <?php } ?>
-
-    <details class="authoring-card assignment-options">
-        <summary><?php echo _('More assessment tools'); ?></summary>
-        <div class="assignment-tools">
 <?php
-    echo '<a href="categorize.php?aid='.$aid.'&amp;cid='.$cid.'&from=addq2">'._('Categorize Questions').'</a>';
-    echo '<a href="';
-    if (isset($CFG['GEN']['pandocserver']) || ($CFG['GEN']['pandocwasm'] ?? true) !== false) {
-        echo 'printlayoutword.php?cid='.$cid.'&aid='.$aid;
-    } else {
-        echo 'printlayoutbare.php?cid='.$cid.'&aid='.$aid;
-    }
-    echo '&from=addq2">'._('Classic print layout').'</a>';
-    echo '<a href="assessendmsg.php?aid='.$aid.'&amp;cid='.$cid.'&from=addq2">'._('Define End Messages').'</a>';
-    if ($aver > 1 && $submitby == 'by_assessment') {
-        echo '<a href="autoexcuse.php?aid='.$aid.'&amp;cid='.$cid.'&from=addq2">'._('Define Auto-Excuse').'</a>';
-    }
-    echo '<a href="findquestion.php?aid='.$aid.'&amp;cid='.$cid.'&amp;from=addq2">'._('Find Question in Course').'</a>';
-    echo '<a href="addquestions.php?aid='.$aid.'&amp;cid='.$cid.'">'._('Use Classic Add/Remove').'</a>';
-    if (!$beentaken) {
-        echo '<a href="moddataset.php?aid='.$aid.'&amp;cid='.$cid.'&amp;from=addq2">'._('Open advanced question editor').'</a>';
-    }
-    echo '<a href="course.php?cid='.$cid.'" onclick="return prePageChange()">'._('Back to course').'</a>';
-    echo '</div></details>';
 	if ($beentaken) {
 ?>
 	<div class="authoring-alert" role="alert">
 	<h2><?php echo _("Warning") ?></h2>
-	<p><?php echo _('Students have started this assessment. Changes to part points recalculate existing scores.'); ?>
+	<p><?php echo _('Students have started this assignment. If you change points, their scores are worked out again.'); ?>
 	</p>
-	<p><input type=button value="Clear Assessment Attempts" onclick="window.location='addquestions2.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>&clearattempts=ask'">
+	<p><input type=button value="Clear all student attempts" onclick="window.location='addquestions2.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>&clearattempts=ask'">
 	<a href="isolateassessgrade.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>" target="_blank">
 		<?php echo _('View Scores');?>
 	</a>
@@ -700,16 +654,35 @@ if ($overwriteBody==1) {
 	if ($displaymethod=='VideoCue' || $displaymethod == 'video_cued') {
 		echo '<p class="assignment-stat-note"><input type=button value="'._('Define Video Cues').'" onClick="window.location=\'addvideotimes.php?cid='.$cid.'&from=addq2&aid='.$aid.'\'"/></p>';
 	} else if ($displaymethod == 'full') {
-		echo '<p class="assignment-stat-note">'._('You can break your assessment into pages by using the +Text button and selecting the New Page option.').'</p>';
+		echo '<p class="assignment-stat-note">'._('You can break your assignment into pages with the +Text button and the New Page option.').'</p>';
 	}
 ?>
 	</section>
 
+    <?php if ($hiddenFromStudents && $aver > 1) {
+        $due = ($stemDue > time() && $stemDue < 2000000000) ? $stemDue : strtotime('+7 days 23:59');
+        $why = $_GET['stemassign'] ?? ''; ?>
+    <form class="authoring-card stem-assign" method="post" action="stemassign.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>" onsubmit="return prePageChange()">
+        <h2><?= _('Students can\'t see this yet') ?></h2>
+        <?php if ($why === 'noquestions') { ?><p class="noticetext" role="alert"><?= _('Add at least one question first.') ?></p><?php } ?>
+        <?php if ($why === 'date') { ?><p class="noticetext" role="alert"><?= _('Pick a due date and time that is still ahead.') ?></p><?php } ?>
+        <input type="hidden" name="token" value="<?= $_SESSION['stemaddtoken'] ?>">
+        <?php if ($stemLtiDates) { ?>
+        <p><?= _('Your school\'s learning system sets the due date.') ?></p>
+        <?php } else { ?>
+        <?php if ($why === '' && $stemDue > 0 && $stemDue <= time()) { ?><p class="noticetext"><?= _('The old due date has passed. Check the new one.') ?></p><?php } ?>
+        <?php if ($stemStart > time() && $stemStart < $due) { ?><p><?= sprintf(_('Students will first see it %s.'), tzdate('D n/j, g:i a', $stemStart)) ?></p><?php } ?>
+        <label><?= _('Due date') ?> <input type="date" name="duedate" required value="<?= tzdate('Y-m-d', $due) ?>"></label>
+        <label><?= _('Due time') ?> <input type="time" name="duetime" required value="<?= tzdate('H:i', $due) ?>"></label>
+        <?php } ?>
+        <button type="submit" class="authoring-button primary"<?= count($jsarr) == 0 ? ' disabled' : '' ?>><?= _('Assign to students') ?></button>
+        <p id="stem-assign-hint"<?= count($jsarr) == 0 ? '' : ' hidden' ?>><?= _('Add at least one question first.') ?></p>
+    </form>
+    <?php } ?>
+
 <?php
-    if (!$beentaken && $aver > 1) {
-        require 'quickassessmentquestionform.php';
-    }
-	if (!$beentaken) {
+    // the two ways to add a question sit under the list they add to
+    if (!$beentaken) {
 ?>
 
 	<section class="authoring-card question-bank-card" id="potential-questions" aria-labelledby="potential-questions-heading">
@@ -717,7 +690,7 @@ if ($overwriteBody==1) {
         <h2 id="potential-questions-heading"><?php echo _('Question library') ?></h2>
         <button type="button" class="authoring-button" onclick="libselect()"><?= _('Choose libraries') ?></button>
     </div>
-    <p class="authoring-subtitle"><?= _('Choose a library to browse, or switch the search to All Libraries. Check questions to add them to this assessment.') ?></p>
+    <p class="authoring-subtitle"><?= _('Tick the questions you want, then press Add selected questions. Choose libraries shows other collections.') ?></p>
 
 <?php
 	require_once('../includes/questionsearch.php');
@@ -785,7 +758,38 @@ if ($overwriteBody==1) {
 	</section>
 <?php
     }
+    if (!$beentaken && $aver > 1) {
+        require 'quickassessmentquestionform.php';
+    }
 ?>
+    <details class="authoring-card assignment-options">
+        <summary><?php echo _('More tools'); ?></summary>
+        <div class="assignment-tools">
+<?php
+    if ($aver > 1) {
+        echo '<a href="stemstudio.php?cid='.$cid.'&amp;aid='.$aid.'" onclick="return prePageChange()">'._('Assignment studio').'</a>';
+    }
+    echo '<a href="categorize.php?aid='.$aid.'&amp;cid='.$cid.'&from=addq2">'._('Categorize Questions').'</a>';
+    echo '<a href="';
+    if (isset($CFG['GEN']['pandocserver']) || ($CFG['GEN']['pandocwasm'] ?? true) !== false) {
+        echo 'printlayoutword.php?cid='.$cid.'&aid='.$aid;
+    } else {
+        echo 'printlayoutbare.php?cid='.$cid.'&aid='.$aid;
+    }
+    echo '&from=addq2">'._('Classic print layout').'</a>';
+    echo '<a href="assessendmsg.php?aid='.$aid.'&amp;cid='.$cid.'&from=addq2">'._('Define End Messages').'</a>';
+    if ($aver > 1 && $submitby == 'by_assessment') {
+        echo '<a href="autoexcuse.php?aid='.$aid.'&amp;cid='.$cid.'&from=addq2">'._('Define Auto-Excuse').'</a>';
+    }
+    echo '<a href="findquestion.php?aid='.$aid.'&amp;cid='.$cid.'&amp;from=addq2">'._('Find Question in Course').'</a>';
+    echo '<a href="addquestions.php?aid='.$aid.'&amp;cid='.$cid.'">'._('Use Classic Add/Remove').'</a>';
+    if (!$beentaken) {
+        echo '<a href="moddataset.php?aid='.$aid.'&amp;cid='.$cid.'&amp;from=addq2">'._('Open advanced question editor').'</a>';
+    }
+    echo '<a href="course.php?cid='.$cid.'" onclick="return prePageChange()">'._('Back to course').'</a>';
+    echo '</div></details>';
+?>
+
 	</div>
 <?php
 }

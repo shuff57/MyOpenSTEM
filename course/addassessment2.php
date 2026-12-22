@@ -49,7 +49,7 @@ if ($from=='gb') {
 }
 
 if (isset($_GET['id'])) {
-	$curBreadcrumb .= "Modify Assessment\n";
+	$curBreadcrumb .= "Assignment settings\n";
 } else {
 	$curBreadcrumb .= "New assignment\n";
 }
@@ -136,7 +136,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
             $body .= sprintf(" <a href=\"course.php?cid=%s\">%s</a> &gt; ",
                 $cid, Sanitize::encodeStringForDisplay($coursename));
           }
-          $body .= sprintf(" <a href=\"addassessment2.php?cid=%s&id=%d\">Modify Assessment</a> &gt; Clear Attempts</div>\n",
+          $body .= sprintf(" <a href=\"addassessment2.php?cid=%s&id=%d\">Assignment settings</a> &gt; Clear Attempts</div>\n",
               $cid, $assessmentId);
 		  $body .= sprintf("<h2>%s</h2>", Sanitize::encodeStringForDisplay($assessmentname));
           $body .= "<p>Are you SURE you want to delete all attempts (grades) for this assessment?</p>";
@@ -900,16 +900,16 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	  	$line['drilljson'] = json_decode($line['drilljson'], true);
 	  }
       if ($taken) {
-          $page_isTakenMsg = "<p>This assessment has already been taken.  Modifying some settings will mess up those assessment attempts, and those inputs ";
-          $page_isTakenMsg .=  "have been disabled.  If you want to change these settings, you should clear all existing assessment attempts</p>\n";
-          $page_isTakenMsg .= "<p><input type=button value=\"Clear Assessment Attempts\" onclick=\"window.location='addassessment2.php?cid=$cid&id=".Sanitize::onlyInt($_GET['id'])."&clearattempts=ask'\">";
+          $page_isTakenMsg = "<p>Students have already started this assignment, so the settings that would spoil their work are turned off. ";
+          $page_isTakenMsg .=  "To change those, first clear all student attempts.</p>\n";
+          $page_isTakenMsg .= "<p><input type=button value=\"Clear all student attempts\" onclick=\"window.location='addassessment2.php?cid=$cid&id=".Sanitize::onlyInt($_GET['id'])."&clearattempts=ask'\">";
 		  $page_isTakenMsg .= " <a href=\"isolateassessgrade.php?cid=$cid&aid=".Sanitize::onlyInt($_GET['id'])."\" target=\"_blank\">"._('View Scores')."</a></p>\n";
       } else {
           $page_isTakenMsg = "<p>&nbsp;</p>";
       }
 
       if (isset($_GET['id'])) {
-				$pageh1 = _('Modify Assessment');
+				$pageh1 = _('Assignment settings');
 			} else {
 				$pageh1 = _('New assignment');
 			}
@@ -1066,7 +1066,7 @@ if ($overwriteBody==1) {
 		echo '<div class="cp"><span class="column">';
 		printf('<a href="addquestions2.php?aid=%d&amp;cid=%s" onclick="return confirm(\''
             . _('This will discard any changes you have made on this page').'\');">'
-            . _('Add/Remove Questions').'</a>', Sanitize::onlyInt($_GET['id']), $cid);
+            . _('Questions').'</a>', Sanitize::onlyInt($_GET['id']), $cid);
 		echo '</span>';
 		if ($line['password'] !== '') {
 			echo '<span class="column">';

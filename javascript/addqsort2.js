@@ -1252,7 +1252,7 @@ function generateTable() {
     html +=
         "</th><th><span class=\"sr-only\">" +
         _("Features") +
-        "</span></th><th>ID</th><th>" +
+        "</span></th><th class='stem-qid'>ID</th><th>" +
         _("Preview") +
         "</th><th>" +
         _("Type") +
@@ -1803,7 +1803,7 @@ function generateTable() {
                         '"/>';
                 }
                 html += "</td>";
-                html += "<td>" + curitems[j][1] + "</td>";
+                html += "<td class='stem-qid'>" + curitems[j][1] + "</td>";
                 if (beentaken) {
                     html +=
                         "<td><button type='button' onClick=\"previewq('curqform','qc" +
