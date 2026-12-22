@@ -4,8 +4,8 @@
       {{ $t('loading') }}
     </div>
     <div v-else class="gbmainview">
-      <template v-if="canEdit">
-        <h1>{{ $t('gradebook-grade_title') }}</h1>
+      <template v-if="!ownWork">
+        <h1>{{ $t(canEdit ? 'gradebook-grade_title' : 'gradebook-detail_title') }}</h1>
         <h2><span class="pii-full-name">{{ aData.userfullname }}</span></h2>
         <h3>{{ aData.name }}</h3>
         <p v-if="fromWaiting && nextWaiting" class="gb-left">
@@ -23,6 +23,9 @@
           </strong>
           <strong v-if="ungradedCount > 0" class="gb-todo">{{ $t('gradebook-not_graded') }}</strong>
         </p>
+        <p v-if="aData.assess_excused" class="gb-summary">
+          <strong>{{ $t('gradebook-assess_excused') }}</strong>
+        </p>
         <gb-feedback
           v-if="assessFeedback !== ''"
           class="gb-teachersaid"
@@ -34,7 +37,7 @@
         />
       </template>
 
-      <p v-if="canEdit" class="gb-summary">
+      <p v-if="!ownWork" class="gb-summary">
         <strong v-if="ungradedCount > 0" class="gb-todo">{{ $t('gradebook-not_graded') }}</strong>
         <span>{{ $t('gradebook-lastchange') }}: {{ lastchangeString }}</span>
         <span>{{ $t('gradebook-due') }}: {{ aData.enddate_disp }}</span>
@@ -533,7 +536,7 @@
         <gb-feedback
           qn="gen"
           :username="aData.userfullname"
-          :show="viewFull && canEdit && (showGeneral || assessFeedback !== '') && (!op_oneatatime || nextVisible === -1)"
+          :show="viewFull && !ownWork && ((canEdit && showGeneral) || assessFeedback !== '') && (!op_oneatatime || nextVisible === -1)"
           :canedit = "canEdit"
           :useeditor = "useEditor"
           :value = "assessFeedback"
@@ -568,7 +571,7 @@
             v-if = "canEdit"
             type = "button"
             :disabled = "!canSave"
-            :class = "nextWaiting && savedMsg !== '' ? 'secondary' : 'primary'"
+            :class = "nextWaiting && justSaved ? 'secondary' : 'primary'"
             @click = "submitChanges(false)"
           >
             {{ $t('gradebook-save') }}
@@ -577,7 +580,7 @@
             v-if = "canEdit && nextWaiting"
             type = "button"
             :disabled = "!canSave"
-            :class = "savedMsg !== '' ? 'primary' : 'secondary'"
+            :class = "justSaved ? 'primary' : 'secondary'"
             @click = "submitChanges(false, nextWaiting.url)"
           >
             {{ $t('gradebook-save_grade_next', { name: nextWaiting.name }) }}
@@ -694,7 +697,8 @@ export default {
       showExtras: false,
       showGeneral: false,
       savedFilters: false,
-      nextWaiting: window.stemNextWaiting || null
+      nextWaiting: window.stemNextWaiting || null,
+      ownWork: Boolean(window.stemOwnWork)
     };
   },
   computed: {
@@ -879,17 +883,20 @@ export default {
       }
     },
     assessFeedback () {
-      return this.aData.assess_versions[store.curAver].feedback || '';
+      return this.aData.assess_versions[store.curAver]?.feedback || '';
     },
     savedMsg () {
       if (store.saving === '') {
         return '';
       } else if (store.saving === 'saved' && this.canEdit && this.aData.gbscore !== 'N/A') {
         const saved = this.$t('gradebook-saved_score', { score: this.aData.gbscore + '/' + this.aData.points_possible });
-        return this.fromWaiting && !this.nextWaiting ? saved + ' ' + this.$t('gradebook-all_graded') : saved;
+        return this.fromWaiting && !this.nextWaiting && this.ungradedCount === 0 ? saved + ' ' + this.$t('gradebook-all_graded') : saved;
       } else {
         return this.$t('gradebook-' + store.saving);
       }
+    },
+    justSaved () {
+      return store.saving === 'saved';
     },
     fromWaiting () {
       return /[?&]from=waiting/.test(window.location.search);

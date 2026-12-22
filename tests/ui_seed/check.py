@@ -293,6 +293,7 @@ def check_grading_screen(browser):
         assert page.locator(".gb-more > summary", has_text="other actions").count() == 0, \
             "a student gets the teacher's controls"
         assert page.locator(".gb-more[open]").count() == 0, "dates and details start open for a student"
+        assert page.locator(".gb-yourscore").count() == 1, "a student is not given the view of their own work"
         assert "0/10" not in page.locator(".gb-yourscore").inner_text(), "a student is shown a zero before grading"
         context.close()
 

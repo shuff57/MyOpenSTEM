@@ -82,7 +82,11 @@ if ($from=='waiting' && isset($teacherid)) {
 $nologo = true;
 $stemBrandShell = true;
 $useeditor = "noinit";
-$pagetitle = isset($teacherid) ? _('Student work') : _('Your work');
+$ownWork = !isset($teacherid) && !isset($tutorid);
+if ($ownWork) {
+  $placeinhead .= '<script>var stemOwnWork = true;</script>';
+}
+$pagetitle = $ownWork ? _('Your work') : _('Student work');
 require_once '../header.php';
 
 if ((!$isltilimited || $_SESSION['ltirole']!='learner') && !$inTreeReader && !$isdiag) {
@@ -130,11 +134,11 @@ if (preg_match('/Chrome\/(\d+)/', $_SERVER['HTTP_USER_AGENT'] ?? '', $matches)) 
     $isOldChrome = $chromeVersion < 105;
 }
 if ($isOldChrome) {
-  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/gbviewassess-legacy.js?v=DU6xlbRu"></script>';
+  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/gbviewassess-legacy.js?v=D1TTiKbx"></script>';
 } else {
 ?>
-<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess.js?v=DGJh1mry"></script>
-<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess-legacy.js?v=DU6xlbRu"></script>
+<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess.js?v=qzGIy8Dw"></script>
+<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess-legacy.js?v=D1TTiKbx"></script>
 <?php
 }
 $placeinfooter = '<div id="ehdd" class="ehdd" style="display:none;">

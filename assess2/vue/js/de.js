@@ -707,7 +707,8 @@ latepass-reason5 = LatePasses können nicht verwendet werden, da der Abgabetermi
 latepass-reason6 = LatePasses können nicht verwendet werden, da Sie nicht genügend LatePasses besitzen, um diese Bewertung erneut zu öffnen.\r
 latepass-reason7 = LatePässe können nicht verwendet werden, da Sie diese Bewertung im Übungsmodus geöffnet haben, und dies die Verwendung von LatePässen blockiert.\r
 latepass-reason8 = LatePässe können nicht verwendet werden, da Sie diese Bewertung im Notenbuch bereits eingesehen haben, und dies die Verwendung von LatePässen blockiert.\r
-latepass-reason9 = LatePässe können nicht verwendet werden, da Sie keine Versuche mehr übrig haben.gradebook-more_waiting = Noch {$n} warten.\r
+latepass-reason9 = LatePässe können nicht verwendet werden, da Sie keine Versuche mehr übrig haben.\r
+gradebook-more_waiting = Danach noch {$n} zu bewerten.\r
 gradebook-all_graded = Das war die letzte.\r
 gradebook-your_score = Ihre Punktzahl: {$score}\r
 gradebook-score_so_far = Ihre bisherige Punktzahl: {$score}\r
