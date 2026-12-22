@@ -414,6 +414,7 @@ seqresult-next = Continue to the next part
 summary-progress_title = Progress for {$name}
 summary-results_title = Turned in: {$name}
 summary-no_total = Your work is turned in.
+summary-teacher_has_it = Your teacher can see it now.
 summary-viewwork_work = You can view your work in the gradebook.
 summary-viewwork_work_after = You can view your work in the gradebook after the due date.
 summary-viewwork_immediately = You can view your work and scores in the gradebook.
@@ -461,7 +462,7 @@ prev-scored_attempts = Scored Attempts
 prev-all_attempts = All Attempts
 prev-date = Date
 prev-score = Score
-prev-viewingb = Review work in gradebook
+prev-viewingb = Review your work
 
 # Penalties
 penalties-applied = Penalties/bonus applied
@@ -485,6 +486,7 @@ qdetails-bestpractice = Best practice score
 qdetails-lastscore = Score on last try
 qdetails-score_so_far = Score so far
 qdetails-awaiting_grade = Awaiting instructor grading
+qdetails-answered = Answered
 qdetails-license = License
 qdetails-extracredit = This question is extra credit
 

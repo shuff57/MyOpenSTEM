@@ -11,6 +11,9 @@
           {{ $t('extracredit') }}
         </em>
       </span>
+      <span v-if="statusIcon === 'attempted' && !option.withdrawn && !option.did_jump_to_ans" class="question-answered subdued">
+        {{ $t('qdetails-answered') }}
+      </span>
       <span v-if="awaitingGrade" class="question-awaiting-grade subdued">
         {{ $t('qdetails-awaiting_grade') }}
       </span>
@@ -113,6 +116,10 @@ export default {
   min-width: 8em;
 }
 
+.question-answered,
+.question-awaiting-grade {
+  margin-left: 8px;
+}
 .qstatusicon {
   margin-right: 4px;
 }

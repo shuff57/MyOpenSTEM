@@ -336,6 +336,7 @@ seqresult-next = Continue to the next part\r
 summary-progress_title = Fortschritt für {$name}\r
 summary-results_title = Ergebnisse für {$name}\r
 summary-no_total = Ihr Test wurde eingereicht.\r
+summary-teacher_has_it = Deine Lehrkraft kann sie jetzt sehen.\r
 #checkme 2\r
 summary-viewwork_work = Sie können Ihre Arbeit in der Notenübersicht ansehen.\r
 summary-viewwork_work_after = Sie können Ihre Arbeit nach der Fälligkeit des Tests in der Notenübersicht ansehen.\r
@@ -381,7 +382,7 @@ prev-scored_attempts = Bewertete Versuche\r
 prev-all_attempts = Alle Versuche\r
 prev-date = Datum\r
 prev-score = Punkte\r
-prev-viewingb = Arbeit in der Notenübersicht ansehen\r
+prev-viewingb = Deine Arbeit ansehen\r
 \r
 # Penalties\r
 penalties-applied = Abzüge angewendet\r
@@ -406,6 +407,7 @@ qdetails-bestpractice = Höchste erreichte Punktzahl\r
 qdetails-lastscore = Punkte im letzten Versuch\r
 qdetails-score_so_far = Bisherige Punkte\r
 qdetails-awaiting_grade = Bewertung durch die Lehrkraft steht noch aus\r
+qdetails-answered = Beantwortet\r
 qdetails-license = Lizenz\r
 #checkme\r
 qdetails-extracredit = Diese Frage ist eine Zusatzaufgabe.\r
