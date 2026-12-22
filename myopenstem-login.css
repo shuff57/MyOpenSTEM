@@ -21,6 +21,8 @@ body:has(.stem-login) {
 .stem-login-layout {
     display: grid;
     grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    grid-template-areas: "brand panel" "help panel";
     margin-block-start: clamp(0rem, 3vh, 2.5rem);
     overflow: hidden;
     border: 1px solid var(--stem-border);
@@ -28,7 +30,16 @@ body:has(.stem-login) {
     background: var(--stem-surface);
 }
 
+.stem-login-layout > .stem-login-resources {
+    grid-area: help;
+    align-content: end;
+    padding: 0 clamp(1.5rem, 5vw, 3.5rem) clamp(1.5rem, 5vw, 3.5rem);
+    border-inline-end: 1px solid var(--stem-border);
+    background: var(--stem-tint);
+}
+
 .stem-login-brand {
+    grid-area: brand;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -69,6 +80,7 @@ body:has(.stem-login) {
 }
 
 .stem-login-panel {
+    grid-area: panel;
     min-width: 0;
     padding: clamp(1.25rem, 4.5vw, 3.25rem);
 }
@@ -202,6 +214,14 @@ body:has(.stem-login) {
 @media (max-width: 700px) {
     .stem-login-layout {
         grid-template-columns: 1fr;
+        grid-template-rows: auto;
+        grid-template-areas: "brand" "panel" "help";
+    }
+
+    .stem-login-layout > .stem-login-resources {
+        padding-block: .75rem;
+        border-inline-end: 0;
+        border-block-start: 1px solid var(--stem-border);
     }
 
     .stem-login-brand {

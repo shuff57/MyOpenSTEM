@@ -64,7 +64,7 @@ $stemReporting = !in_array($coursetheme ?? '', ['highcontrast.css', 'highcontras
         'listusers.php', 'managetutors.php', 'managestugrps.php', 'managecalitems.php',
     ], true);
 if ($stemReporting) {
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/course/stem-reporting.css?v=122222a">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/course/stem-reporting.css?v=122222b">';
 }
 $stemEnrollment = ($_GET['action'] ?? null) === 'enroll' &&
     in_array($_SERVER['SCRIPT_NAME'] ?? '', [$imasroot . '/forms.php', $imasroot . '/actions.php'], true) &&
@@ -334,7 +334,8 @@ function getactivetab() {
 		$a = 'cal';
 	} else if (strpos($path,'grade')!==false || strpos($path,'/gb')!==false) {
 		$a = 'gb';
-	} else if (strpos($path,'listusers')!==false || strpos($path,'/latepass')!==false) {
+	} else if (strpos($path,'listusers')!==false || strpos($path,'/latepass')!==false || strpos($path,'addstudents')!==false ||
+		strpos($path,'logingrid')!==false || strpos($path,'managetutors')!==false) {
 		$a = 'roster';
 	}
 	return $a;

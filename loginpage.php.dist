@@ -14,7 +14,7 @@ if ($leftHandDevEnabled && isset($_GET['lefthanddevlink'])) {
 if ($linkToken !== null) {
     header('Cache-Control: no-store');
 }
-$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-login.css?v=121327a\">\n";
+$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-login.css?v=122222\">\n";
 $placeinhead .= "<script src=\"$imasroot/javascript/jstz_min.js?v=102226\"></script>";
 if ($linkToken === null && !empty($CFG['allow_passkeys'])) {
     $placeinhead .= "<script src=\"$imasroot/javascript/passkey-login.js?v=121126\"></script>";
@@ -58,11 +58,6 @@ require 'header.php';
             <div class="stem-login-name"><?= myOpenStemLogo($installname, $imasroot, 340, $coursetheme ?? '')
                 ?? Sanitize::encodeStringForDisplay($installname) ?></div>
             <p class="stem-login-heading"><?= _('Math and science assignments') ?></p>
-            <nav class="stem-login-resources" aria-label="<?= _('Help and resources') ?>">
-                <a href="<?= $imasroot ?>/info/enteringanswers.php"><?= _('Answer entry help') ?></a>
-                <a href="<?= $imasroot ?>/docs/docs.php"><?= _('Instructor documentation') ?></a>
-                <a href="<?= $imasroot ?>/diag/index.php"><?= _('Diagnostics') ?></a>
-            </nav>
         </div>
 
         <section id="loginbox" class="stem-login-panel" aria-labelledby="stem-sign-in">
@@ -138,6 +133,11 @@ require 'header.php';
                 <?php } ?>
             </div>
         </section>
+        <nav class="stem-login-resources" aria-label="<?= _('Help and resources') ?>">
+            <a href="<?= $imasroot ?>/info/enteringanswers.php"><?= _('Answer entry help') ?></a>
+            <a href="<?= $imasroot ?>/docs/docs.php"><?= _('Instructor documentation') ?></a>
+            <a href="<?= $imasroot ?>/diag/index.php"><?= _('Diagnostics') ?></a>
+        </nav>
     </div>
 
     <p class="stem-login-credit">

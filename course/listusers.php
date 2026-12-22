@@ -809,23 +809,24 @@ if ($overwriteBody==1) {
 	</script>
 	<script type="text/javascript" src="<?php echo $staticroot ?>/javascript/tablesorter.js?v=120326"></script>
 	<div class="cpmid">
-		<div class="stem-tool-group" role="group" aria-label="<?= _('Roster tools') ?>">
-			<?php if (LeftHandDevAuth::accessRequestsEnabled($CFG)) { ?>
-				<a href="studentaccess.php?cid=<?= $cid ?>"><?= _('Student access requests') ?></a>
-			<?php } ?>
-			<a href="logingrid.php?cid=<?= $cid ?>"><?= _('Login grid') ?></a>
-			<a href="listusers.php?cid=<?= $cid ?>&amp;assigncode=1"><?= _('Assign sections and codes') ?></a>
-			<a href="latepasses.php?cid=<?= $cid ?>"><?= _('Manage LatePasses') ?></a>
-			<?php if (!empty($CFG['GEN']['allowinstraddtutors'])) { ?>
-				<a href="managetutors.php?cid=<?= $cid ?>"><?= _('Manage tutors') ?></a>
-			<?php } ?>
-		</div>
-		<?php if (empty($_COOKIE['fromltimenu'])) { ?>
-			<?php if (!empty($CFG['GEN']['stem_add_students_by_name'])) { ?>
-				<p class="stem-add-first"><a class="abutton primary" href="addstudents.php?cid=<?= $cid ?>"><?= _('Add students') ?></a></p>
-			<?php } ?>
-			<details class="stem-roster-enrollment">
-				<summary><?= !empty($CFG['GEN']['stem_add_students_by_name']) ? _('Other ways to add students') : _('Enrollment options') ?></summary>
+		<?php if (empty($_COOKIE['fromltimenu']) && !empty($CFG['GEN']['stem_add_students_by_name'])) { ?>
+			<p class="stem-add-first"><a class="abutton primary" href="addstudents.php?cid=<?= $cid ?>"><?= _('Add students') ?></a></p>
+		<?php } ?>
+		<details class="stem-roster-enrollment"<?= !$defaultUserList && $secfilter == -1 ? ' open' : '' ?>>
+			<summary><?= _('More tools') ?></summary>
+			<div class="stem-tool-group" role="group" aria-label="<?= _('Roster tools') ?>">
+				<?php if (LeftHandDevAuth::accessRequestsEnabled($CFG)) { ?>
+					<a href="studentaccess.php?cid=<?= $cid ?>"><?= _('Student access requests') ?></a>
+				<?php } ?>
+				<a href="logingrid.php?cid=<?= $cid ?>"><?= _('Login grid') ?></a>
+				<a href="listusers.php?cid=<?= $cid ?>&amp;assigncode=1"><?= _('Assign sections and codes') ?></a>
+				<a href="latepasses.php?cid=<?= $cid ?>"><?= _('Manage LatePasses') ?></a>
+				<?php if (!empty($CFG['GEN']['allowinstraddtutors'])) { ?>
+					<a href="managetutors.php?cid=<?= $cid ?>"><?= _('Manage tutors') ?></a>
+				<?php } ?>
+			</div>
+			<?php if (empty($_COOKIE['fromltimenu'])) { ?>
+				<p><strong><?= !empty($CFG['GEN']['stem_add_students_by_name']) ? _('Other ways to add students') : _('Enrollment options') ?></strong></p>
 				<div class="stem-tool-group">
 					<?php if ($myrights == 100 || !empty($CFG['GEN']['allowinstraddbyusername'])) { ?>
 						<a href="listusers.php?cid=<?= $cid ?>&amp;enroll=student"><?= _('Enroll by username') ?></a>
@@ -836,14 +837,9 @@ if ($overwriteBody==1) {
 						<a href="listusers.php?cid=<?= $cid ?>&amp;newstu=new"><?= _('Create and enroll a student') ?></a>
 					<?php } ?>
 				</div>
-			</details>
-		<?php } ?>
-	</div>
-	<?php
+			<?php } ?>
+			<?php
 	echo '<div class="stem-gradebook-filters" role="group" aria-label="'._('Roster display options').'">';
-	if ($hassection) {
-	    echo '<label>'._('Section').' '.$sectionselect.'</label>';
-	}
 	echo '<label>'._('Pictures').': <select id="picsize" onchange="chgpicsize()">';
 	echo "<option value=0 selected>", _('None'), "</option>";
 	echo "<option value=1>", _('Small'), "</option>";
@@ -857,9 +853,16 @@ if ($overwriteBody==1) {
 	echo '<option value=0 '.($showSID==true?'':'selected').'>'._('Hide').'</option>';
 	echo '</select></label> ';
 	echo '</div>';
+			?>
+		</details>
+	</div>
+	<?php
+	if ($hassection) {
+		echo '<div class="stem-gradebook-filters"><label>'._('Section').' '.$sectionselect.'</label></div>';
+	}
 	?>
 	<form id="qform" method=post action="listusers.php?cid=<?php echo $cid ?>">
-		<div class="stem-tool-group stem-roster-selection" role="group" aria-label="<?= _('Student selection') ?>">
+		<div class="stem-tool-group stem-roster-selection" role="group" aria-label="<?= _('Student selection') ?>"<?= !$defaultUserList && $secfilter == -1 ? ' hidden' : '' ?>>
 	<?php
 	echo _('Select students'), ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">', _('Select all'), '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true,\'locked\')">', _('Select unlocked'), '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',false)">', _('Clear selection'), '</button> ';
 	echo '<span class="dropdown">';
@@ -888,7 +891,7 @@ if ($overwriteBody==1) {
 	    echo '<p>'.($secfilter == -1 ? _('No students are enrolled yet.') : _('No students match this section.')).'</p>';
 	}
 	?>
-	<div class="report-scroll stem-roster-table" role="region" tabindex="0" aria-label="<?= _('Roster table') ?>">
+	<div class="report-scroll stem-roster-table" role="region" tabindex="0" aria-label="<?= _('Roster table') ?>"<?= !$defaultUserList && $secfilter == -1 ? ' hidden' : '' ?>>
 	<table class=gb id=myTable>
     <caption class="sr-only"><?php echo _('Roster'); ?></caption>
 		<thead>
@@ -1021,7 +1024,7 @@ if ($overwriteBody==1) {
 		</table>
 	</div>
 <?php
-		echo "<p>"._('Number of students:')." <b>$numunlocked</b>";
+		echo '<p'.(!$defaultUserList && $secfilter == -1 ? ' hidden' : '').">"._('Number of students:')." <b>$numunlocked</b>";
 		if ($numstu != $numunlocked) {
 			echo " (" . sprintf(_('%d including locked students'), $numstu) . ")";
 		}

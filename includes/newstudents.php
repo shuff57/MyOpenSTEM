@@ -6,7 +6,7 @@ require_once __DIR__ . '/setSectionGroups.php';
 const STEM_MAX_NEW_STUDENTS = 60;
 
 /**
- * Reads "First Last" or "Last, First", one person per line.
+ * Reads "First Last", "Last, First" or a spreadsheet's two columns (first, then last), one person per line.
  * @return array ['people'=>list of [first,last], 'unread'=>lines that don't name a first and a last name]
  */
 function stemParseNames($text)
@@ -14,7 +14,23 @@ function stemParseNames($text)
     $people = [];
     $unread = [];
     foreach (preg_split('/\R/u', $text) as $line) {
-        $line = trim(preg_replace('/\s+/u', ' ', Sanitize::stripHtmlTags($line)));
+        $line = Sanitize::stripHtmlTags($line);
+        // columns copied from a spreadsheet say where the last name starts, even "De La Cruz"
+        $columns = array_values(array_filter(array_map(function ($c) {
+            return trim(preg_replace('/\s+/u', ' ', $c));
+        }, explode("\t", $line)), 'strlen'));
+        if (count($columns) == 2) {
+            $first = rtrim($columns[0], ',');
+            $last = rtrim($columns[1], ',');
+            if (preg_match('/^first( name)?$/i', $first) && preg_match('/^last( name)?$/i', $last)) {
+                continue; // the column headings
+            }
+            if (strpos($first, ',') === false && strpos($last, ',') === false && mb_strlen($first) <= 50 && mb_strlen($last) <= 50) {
+                $people[] = [$first, $last];
+                continue;
+            }
+        }
+        $line = trim(preg_replace('/\s+/u', ' ', $line));
         if ($line === '') {
             continue;
         }
