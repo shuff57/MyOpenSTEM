@@ -37,6 +37,13 @@
         </a>
       </p>
       <p v-if="showRetryButtons">
+        <button
+          v-if = "qdata.canretry_primary && status.general !== 'correct'"
+          type = "button"
+          @click = "tryAgain"
+        >
+          {{ $t('scoreresult-tryagain') }}
+        </button>
         <router-link
           v-if = "showNext"
           :to="'/skip/' + (this.qn + 2)"
@@ -48,6 +55,7 @@
             @click="navigate"
             @keypress.enter="navigate"
             role="link"
+            :class="{ linkbutton: qdata.canretry_primary && status.general !== 'correct' }"
           >
             <icons name="right" alt="" />
             {{ $t('scoreresult-next') }}
@@ -69,9 +77,6 @@
           <icons name="retake" alt="" />
           {{ $t('scoreresult-trysimilar') }}
         </button>
-        <span v-if = "qdata.canretry_primary">
-          {{ $t('scoreresult-retryq') }}
-        </span>
       </p>
     </div>
   </transition>
@@ -275,6 +280,9 @@ export default {
       if (reg.length > 0) {
         return [reg[0], false];
       }
+    },
+    tryAgain () {
+      this.focusOnPart(Math.max(0, this.status.firstincorrect), 'onel');
     },
     focusOnPart (pn, type) {
       //type: "onel", "afterel", or "afterprevel"

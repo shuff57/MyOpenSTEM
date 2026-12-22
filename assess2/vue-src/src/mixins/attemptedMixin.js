@@ -11,9 +11,16 @@ export const attemptedMixin = {
           store.assessInfo.questions[i].hasOwnProperty('parts_entered') &&
           store.assessInfo.questions[i].hasOwnProperty('answeights')
         ) {
-          if (store.assessInfo.questions[i].parts_entered.length >= store.assessInfo.questions[i].answeights.length) {
+          // a choice counts as soon as it is picked, before the save comes back
+          const entered = new Set(store.assessInfo.questions[i].parts_entered);
+          for (const pn of store.autosaveQueue[i] || []) {
+            if (pn !== 'sw') {
+              entered.add(pn);
+            }
+          }
+          if (entered.size >= store.assessInfo.questions[i].answeights.length) {
             qAttempted[i] = 1;
-          } else if (store.assessInfo.questions[i].parts_entered.length > 0) {
+          } else if (entered.size > 0) {
             qAttempted[i] = 0.5;
           }
         } else if (store.assessInfo.questions[i].try > 0) {

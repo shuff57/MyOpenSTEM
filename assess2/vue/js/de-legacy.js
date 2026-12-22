@@ -195,6 +195,10 @@ qinfo-regens_remaining = \r
 # Question\r
 question-submit = Frage einreichen\r
 question-checkans = Antwort prüfen\r
+question-send = Antwort einreichen\r
+question-send_seqnext = Teil einreichen\r
+question-send_submitall = Alle Teile einreichen\r
+question-checking = Wird geprüft...\r
 question-saveans = Antwort speichern\r
 question-next = Nächste Frage\r
 question-submit_seqnext = Teil einreichen\r
@@ -243,6 +247,7 @@ header-enable_mq = Formeleditor einschalten\r
 header-disable_mq = Formeleditor ausschalten\r
 header-work_save = Arbeit speichern\r
 header-work_saved = Arbeit gespeichert\r
+header-work_unsaved = Noch nicht gespeichert\r
 # checkme\r
 header-work_save_avail = Schaltfläche zum Speichern des Fortschritts verfügbar\r
 header-work_saving = Speichere...\r
@@ -302,6 +307,7 @@ scoreresult-correct = Richtig\r
 scoreresult-incorrect = Falsch\r
 scoreresult-partial = Teilweise richtig\r
 scoreresult-retry = Frage noch einmal versuchen\r
+scoreresult-tryagain = Noch einmal versuchen\r
 scoreresult-next = Nächste Frage\r
 scoreresult-retryq = Sie können diese Frage unten noch einmal versuchen\r
 scoreresult-trysimilar = Eine ähnliche Frage versuchen\r

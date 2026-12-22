@@ -190,14 +190,18 @@ qinfo-regens_remaining =
     }
 
 # Question
-question-submit = Submit Question
-question-checkans = Check Answer
-question-saveans = Save Answer
+question-submit = Check answer
+question-checkans = Check answer
+question-saveans = Save answer
+question-send = Submit answer
+question-checking = Checking...
 question-next = Next Question
-question-submit_seqnext = Submit Part
+question-submit_seqnext = Check part
+question-send_seqnext = Submit part
 question-checkans_seqnext = Check Part Answer
 question-saveans_seqnext = Next Part
-question-submit_submitall = Submit All Parts
+question-submit_submitall = Check all parts
+question-send_submitall = Submit all parts
 question-checkans_submitall = Check All Parts
 question-saveans_submitall = Save All Parts
 question-withdrawn = This question was withdrawn by the instructor. You do not need to complete this question.
@@ -303,11 +307,20 @@ header-use_mq = Use equation editor
 header-enable_mq = Enable equation editor
 header-disable_mq = Disable equation editor
 header-work_save = Save progress
+header-work_unsaved = Not saved yet
 header-work_saved = Progress saved
 header-work_save_avail = Save progress button available
 header-work_saving = Saving...
-header-confirm_assess_submit = Turn in {$name}? You can't change your answers after you turn it in.
-header-confirm_assess_unattempted_submit = Some questions look unanswered. Turn in {$name} anyway? You can't change your answers after you turn it in.
+header-confirm_assess_submit = 
+    { $tot ->
+        [one] You answered the question.
+        *[other] You answered all {$tot} questions.
+    } Turn in {$name}? You can't change your answers after you turn it in.
+header-confirm_assess_unattempted_submit = 
+    { $n ->
+        [one] No answer yet for question {$list}.
+        *[other] No answer yet for questions {$list}.
+    } Turn in {$name} anyway? You can't change your answers after you turn it in.
 header-confirm_assess_nowork_submit = You have not added your work. Turn in {$name} anyway? You can't add work after you turn it in.
 header-preview_all = Instructor Preview of All Questions
 
@@ -369,6 +382,7 @@ scoreresult-correct = Correct
 scoreresult-incorrect = Not correct
 scoreresult-partial = Partially correct
 scoreresult-retry = Retry this question
+scoreresult-tryagain = Try again
 scoreresult-next = Next question
 scoreresult-retryq = You can try again below.
 scoreresult-trysimilar = Get a similar question

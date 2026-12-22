@@ -243,9 +243,14 @@ export default {
     },
     submitLabel () {
       let label = 'question-';
+      if (store.inTransit && store.submittingQns.includes(this.qn)) {
+        return this.$t('question-checking');
+      }
       if (store.assessInfo.submitby === 'by_question') {
-        // by question submission
-        label += 'submit';
+        // "Check" only when a result comes back at once; a written answer is sent to the teacher
+        const manual = Object.values(this.questionData.parts || {}).some((part) => part.req_manual) ||
+          /<textarea|type=["']?file/.test(this.questionData.html || '');
+        label += (store.assessInfo.showscores === 'during' && !manual) ? 'submit' : 'send';
       } else if (store.assessInfo.showscores === 'during') {
         // by assessment, show scores
         label += 'checkans';

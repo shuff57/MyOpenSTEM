@@ -76,10 +76,10 @@ def slide(s, v):
 
 
 def submit(s):
-    """Press Submit Question and wait for the app's own scorequestion round trip to finish, so a second submit in the
+    """Press Check answer and wait for the app's own scorequestion round trip to finish, so a second submit in the
     same attempt cannot read the first one's score. Returns ((score, possible) or None)."""
     n = len(s.calls)
-    s.page.get_by_role("button", name="Submit Question").click()
+    s.page.get_by_role("button", name="Check answer").click()
     for _ in range(150):
         if any("scorequestion" in c for c in s.calls[n:]):
             break

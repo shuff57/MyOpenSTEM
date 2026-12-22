@@ -1324,3 +1324,9 @@ body:has(#app.assess-player) {
     box-shadow: none;
   }
 }
+
+/* What was wrong with the typed answer sits on its own line under the box */
+#app.assess-player [id^="p"] > .noticetext {
+  display: block;
+  margin-top: 6px;
+}

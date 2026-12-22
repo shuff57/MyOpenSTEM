@@ -1,6 +1,6 @@
 <template>
   <div class="pane-body">
-    <table class="scorelist med-below">
+    <table v-if="!linksOnly" class="scorelist med-below">
       <caption>{{ caption }}</caption>
       <thead>
         <tr>
@@ -37,7 +37,7 @@ import { store } from '@/basicstore';
 
 export default {
   name: 'PreviousAttempts',
-  props: ['caption'],
+  props: ['caption', 'linksOnly'],
   computed: {
     prevAttempts () {
       return store.assessInfo.prev_attempts;

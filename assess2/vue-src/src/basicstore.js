@@ -12,6 +12,8 @@ export const store = reactive({
   inAssess: false,
   inTransit: false,
   autoSaving: false,
+  saveFailed: false,
+  submittingQns: [],
   errorMsg: null,
   confirmObj: null,
   inProgress: false,
@@ -327,7 +329,7 @@ export const actions = {
   submitAssessment () {
     let warnMsg = 'header-confirm_assess_submit';
     if (store.assessInfo.submitby === 'by_assessment') {
-      let qAttempted = 0;
+      const missing = [];
       const changedQuestions = this.getChangedQuestions();
       for (const i in store.assessInfo.questions) {
         if (store.assessInfo.questions[i].try > 0 ||
@@ -338,11 +340,12 @@ export const actions = {
           ) ||
           changedQuestions.hasOwnProperty(i)
         ) {
-          qAttempted++;
+          continue;
         }
+        missing.push(parseInt(i) + 1);
       }
       const nQuestions = store.assessInfo.questions.length;
-      if (qAttempted !== nQuestions) {
+      if (missing.length > 0) {
         warnMsg = 'header-confirm_assess_unattempted_submit';
       } else if ((store.assessInfo.singleshowwork & 8) &&  // single showwork, during only
           (store.assessInfo.singleshowwork & 3)==1 &&
@@ -352,7 +355,7 @@ export const actions = {
       }
       store.confirmObj = {
         body: warnMsg,
-        params: { name: store.assessInfo.name },
+        params: { name: store.assessInfo.name, tot: nQuestions, n: missing.length, list: missing.join(', ') },
         ok: 'header-assess_submit',
         cancel: 'header-keep_working',
         action: () => {
@@ -472,6 +475,7 @@ export const actions = {
     if (typeof qns !== 'object') {
       qns = [qns];
     }
+    store.submittingQns = qns.map((qn) => parseInt(qn));
 
     this.prepForSave(qns);
 
@@ -492,6 +496,7 @@ export const actions = {
     if (Object.keys(changedQuestions).length === 0 && !changedWork && !endattempt && !force) {
       store.errorMsg = 'nochange';
       store.inTransit = false;
+      store.submittingQns = [];
       return;
     }
 
@@ -666,6 +671,7 @@ export const actions = {
       })
       .always(response => {
         store.inTransit = false;
+        store.submittingQns = [];
       });
   },
   gotoSummary () {
@@ -696,7 +702,8 @@ export const actions = {
     }
     store.autosaveTimeactive[qn] = timeactive;
     if (autosaveTimer === null) {
-      autosaveTimer = window.setTimeout(() => { this.submitAutosave(true); }, 60 * 1000);
+      // save soon after a change, so nothing typed or picked sits unsaved
+      autosaveTimer = window.setTimeout(() => { this.submitAutosave(true); }, 3000);
     }
   },
   clearAutosave (qns) {
@@ -855,6 +862,7 @@ export const actions = {
         } else if (response.hasOwnProperty('warning')) {
           this.handleError(response.warning);
         }
+        store.saveFailed = false;
         if (response.autosave === 'done') {
           this.markAutosavesDone();
           delete response.autosave;
@@ -863,6 +871,7 @@ export const actions = {
         this.copySettings(response);
       })
       .fail((xhr, textStatus, errorThrown) => {
+        store.saveFailed = true;
         this.handleError(textStatus === 'parsererror' ? 'parseerror' : 'noserver');
       })
       .always(response => {

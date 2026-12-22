@@ -434,7 +434,7 @@ def scenario_phone_submit(browser):
         p = s.page
         p.set_viewport_size({"width": width, "height": 700})
         p.wait_for_timeout(1200)
-        btn = p.get_by_role("button", name="Submit Question")
+        btn = p.get_by_role("button", name="Check answer")
 
         def top():
             return btn.bounding_box()["y"] + p.evaluate("window.scrollY")
