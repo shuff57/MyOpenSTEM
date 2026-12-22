@@ -3,6 +3,7 @@ require_once __DIR__.'/worksheetresponseplan.php';
 require_once __DIR__.'/worksheetplotmarks.php';
 require_once __DIR__.'/worksheetflowlabels.php';
 require_once __DIR__.'/worksheetflowovals.php';
+require_once __DIR__.'/worksheetflowline.php';
 
 // Consider only literal, single-name answers with an explicit convention.
 // "Is eaten by" and "eats" use opposite arrows in different books. Never
@@ -37,7 +38,7 @@ function stemStudioFlowClaims(array $q): array {
                 '(?:plant|organism|food|species) (?:eaten|consumed) directly by) ([a-z]{3,18})$~iD',$prompt,$m))
                 $claims[]=['relation'=>'next','word'=>$m[1],'origin'=>$answer];
         } elseif ($trace && preg_match('~^(?:(?:name|identify|give|write) (?:the )?)?'.
-            '(first|starting|initial|last|final|ending|receiving) (?:station|node|stop|chamber|tank|compartment|box|location)$~iD',$prompt,$m)) {
+            '(first|starting|initial|last|final(?: receiving)?|ending|receiving) (?:station|node|stop|chamber|tank|compartment|box|location)$~iD',$prompt,$m)) {
             $claims[]=['relation'=>in_array(strtolower($m[1]),['first','starting','initial'],true)?'start':'end','word'=>$answer];
         } elseif ($single && preg_match('~^(?:chamber|compartment|station|tank|container|box|node) where '.
             '(?:it|(?:the )?(?:solution|fluid|water|liquid|gas|air|material)) (enters|leaves|exits) (?:the )?(?:system|chain|line)$~iD',$prompt,$m)) {
@@ -148,11 +149,14 @@ function stemStudioFlowConnections(GdImage $page,array $bounds,array $geometry):
 function stemStudioReviewFlowAnswers(array &$q,GdImage $page,array $bounds,array $claims): void {
     if (!$claims) return;
     $endpoint=(bool)array_diff(array_column($claims,'relation'),['next']);
-    $geometry=stemStudioArrowGeometry($page,$bounds);
-    if (!$geometry && $endpoint) $geometry=stemStudioOvalGeometry($page,$bounds);
+    // A direct food-source question also relies on arrow direction.
+    // Reader agreement cannot supply a missing or unreadable arrowhead.
+    $geometry=stemStudioArrowGeometry($page,$bounds)??stemStudioOvalGeometry($page,$bounds)??
+        stemStudioOvalLineGeometry($page,$bounds);
     if (!$geometry) {
-        if ($endpoint) stemStudioHoldResponseLayout($q,
-            _('Check the arrows on the original worksheet. The printed path from start to finish could not be confirmed.'));
+        stemStudioHoldResponseLayout($q,$endpoint?
+            _('Check the arrows on the original worksheet. The printed path from start to finish could not be confirmed.'):
+            _('Compare the feeding links with the original diagram. The direction of the arrows could not be confirmed.'));
         return;
     }
     $terms=array_unique(array_merge(array_column($claims,'origin'),array_column($claims,'word')));

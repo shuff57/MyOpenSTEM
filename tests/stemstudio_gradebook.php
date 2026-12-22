@@ -111,7 +111,7 @@ mkdir("$dir/includes");
 symlink("$root/img","$dir/img");
 foreach (['stemstudioauthor','stemstudiofigures','stemstudiorubrics'] as $name)
     copy("$root/includes/$name.php","$dir/includes/$name.php");
-foreach (['quickassessmentquestions','stemstudioactivities','stemstudiotarget','stemstudioangle','stemstudiomolecule','stemstudiotriangle','stemstudiogrid','stemstudiopoints','stemstudioplot','stemstudiooptional','stemstudiobalancefields','worksheetparts','worksheetlabelcontext','worksheetfigurecontext','worksheetcredit','worksheetresponseplan','stemstudioverify',
+foreach (['quickassessmentquestions','stemstudioactivities','stemstudiotarget','stemstudioangle','stemstudiomolecule','stemstudiotriangle','stemstudiogrid','stemstudiopoints','stemstudioplot','stemstudiooptional','stemstudiobalancefields','worksheetparts','worksheetlabelcontext','worksheetfigurecontext','worksheetprintednames','worksheetcredit','worksheetresponseplan','stemstudioverify',
     'worksheetproofdisplay','stemstudioangleredraw','stemstudiosketch','TeacherAuditLog','stemstudio','stemstudiopublished','updateptsposs','viddatautil'] as $name)
     symlink("$root/includes/$name.php","$dir/includes/$name.php");
 require_once "$dir/includes/stemstudioauthor.php";

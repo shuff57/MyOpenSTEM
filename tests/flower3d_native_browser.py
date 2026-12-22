@@ -153,10 +153,16 @@ def check_both(page, cases, reverse):
     expect(cell_box).to_have_accessible_description(
         MULTIPLE + ' Use different part numbers from 1 to 7, separated by commas.')
     expect(flower_box).to_have_accessible_description(MULTIPLE)
-    for invalid in ('010', '1e1', '10,10', '10,11', '10,', '10' + ' ' * 511, '2,'+'\u2009'*170+'10',
+    for invalid in ('010', '1e1', '10,10', '10,11', '10,,', ',10', '10' + ' ' * 511, '2,'+'\u2009'*170+'10',
                     '2\u00a010', '1\u200b0,2', '2,\u202f,10', '2，10', '2;10', '2,\u20092'):
         flower_box.fill(invalid)
         assert selected.count() == 0 and 'from 1 to 10' in flower.inner_text()
+    # One trailing comma starts the next choice: show the earlier part for
+    # editing only, keep the typed text, and leave native grading to reject it.
+    flower_box.fill('10,')
+    assert selected.all_text_contents() == ['Part 10']
+    assert 'Incomplete list' in flower.locator('.fl-plant-info').inner_text()
+    assert flower_box.input_value() == '10,'
     for space in ('\u00a0', '\u2009', '\u202f', '\u200b', '\ufeff', '\u3000'):
         pasted = '2'+space+','+space+'10'
         flower_box.fill(pasted)

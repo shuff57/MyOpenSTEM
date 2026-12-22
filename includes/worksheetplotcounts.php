@@ -2,6 +2,7 @@
 require_once __DIR__.'/worksheetplotmarks.php';
 require_once __DIR__.'/worksheetresponseplan.php';
 require_once __DIR__.'/worksheetscalenumber.php';
+require_once __DIR__.'/worksheetpaneltag.php';
 require_once __DIR__.'/stemstudiostructured.php';
 
 // Reading one signed digit, a subset, an interval or a non-unit pictogram is
@@ -91,7 +92,8 @@ function stemStudioPlotAxis(array $rows): ?array {
 // Heights ascend from the axis. At a cross the two separated arms meet
 // at its centre. At a dot the circular boundary must close on both sides.
 // A gap, stray ink, an unaligned symbol or a broken outline stops the audit.
-function stemStudioPlotSymbols(array $rows,array $axis,string $shape): ?array {
+function stemStudioPlotSymbols(array $rows,array $axis,string $shape,
+        ?GdImage $page=null,array $bounds=[],?string $tag=null): ?array {
     ['ticks'=>$ticks,'top'=>$top,'depth'=>$depth,'lane'=>$lane,'thick'=>$stroke,'pitch'=>$pitch]=$axis;
     $span=$axis['b']-$axis['a'];
     $limit=min($top-1,(int)floor(.30*$span));
@@ -106,7 +108,22 @@ function stemStudioPlotSymbols(array $rows,array $axis,string $shape): ?array {
         foreach ($extent as $j) for ($x=0;$x<strlen($columns);++$x) {
             if ($rows[$j][$x]==='#') $columns[$x]='#';
         }
-        if (preg_match_all('/#+/',$columns,$words)<4 || strrpos($columns,'#')-strpos($columns,'#')<$pitch) return null;
+        if (preg_match_all('/#+/',$columns,$words)<4 || strrpos($columns,'#')-strpos($columns,'#')<$pitch) {
+            // Admit a short code only when all its ink is clear of the
+            // stack lanes and it matches the single printed reference.
+            if (!$page || !$tag || !preg_match('/^[A-Z][0-9]{1,3}$/D',$tag)) return null;
+            $first=strlen($columns);
+            $last=0;
+            foreach ($extent as $j) {
+                $first=min($first,strspn($rows[$j],'.'));
+                $last=max($last,strlen(rtrim($rows[$j],'.'))-1);
+            }
+            if ($first<4 || min($extent)<4 || $last+4>=strlen($columns) ||
+                ($last+8>=$axis['a'] && $first-8<=$axis['b'])) return null;
+            $box=['x'=>$bounds['x']+$first-3,'y'=>$bounds['y']+min($extent)-3,
+                'width'=>$last-$first+7,'height'=>max($extent)-min($extent)+7];
+            if (stemStudioPrintedTag($page,$box)!==$tag) return null;
+        }
     }
     $stripes=[];
     $diameter=0;
@@ -171,11 +188,21 @@ function stemStudioPlotSymbols(array $rows,array $axis,string $shape): ?array {
                 }
             } else {
                 if ($size<.38*$diameter || $size>.84*$diameter) return null;
-                for ($y=(int)ceil($center-.38*$diameter);$y<=$center+.38*$diameter;++$y) {
-                    $expected=sqrt($diameter**2-4*($y-$center)**2);
-                    if (abs(($width[$y]??0)-$expected)>max(2.5,.15*$diameter) ||
-                        !preg_match('/^#+[^#]*#*$/D',$lines[$y])) return null;
+                // Rasterization can round the widest row and a stack's
+                // vertical centre independently. One circle must fit the
+                // whole core, including each shoulder and the filled rim.
+                $fits=false;
+                $tolerance=max(2.5,.15*$diameter);
+                foreach ([$center,$center-.5,$center+.5] as $mid) {
+                    for ($y=(int)ceil($center-.38*$diameter);$y<=$center+.38*$diameter;++$y) {
+                        if (!isset($width[$y]) || !preg_match('/^#+[^#]*#*$/D',$lines[$y])) return null;
+                        $expected=sqrt($diameter**2-4*($y-$mid)**2);
+                        if (abs($width[$y]-$expected)>$tolerance) continue 2;
+                    }
+                    $fits=true;
+                    break;
                 }
+                if (!$fits) return null;
             }
         }
         if ($shape==='dot') {
@@ -386,7 +413,11 @@ function stemStudioReviewPlotCounts(array &$q,GdImage $page,array $bounds): ?boo
     if (!function_exists('stemStudioImagePng') || !($raw=stemStudioTaskCrop($page,$box)) ||
         stemStudioResponseCropId($q)!=='studio-'.hash('sha256',stemStudioImagePng($raw))) return null;
     $rows=stemStudioMarkRows($page,$bounds);
-    if (!$rows || !($axis=stemStudioPlotAxis($rows)) || !($counts=stemStudioPlotSymbols($rows,$axis,$shape))) return false;
+    $reference=stemStudioInventoryGraphicDemand($q);
+    $tag=$reference && !$reference['shared'] && in_array($reference['kind'],['plot','graph','chart'],true)?
+        $reference['tag']:null;
+    if (!$rows || !($axis=stemStudioPlotAxis($rows)) ||
+        !($counts=stemStudioPlotSymbols($rows,$axis,$shape,$page,$bounds,$tag))) return false;
     // Check totals before attempting to read a printed scale.
     foreach (['total','mode'] as $kind) {
         if (!in_array($kind,$readings,true)) continue;

@@ -98,6 +98,34 @@ if (!stemStudioFlowFonts()) {
     echo "$checks unavailable chart controls passed.\n";
     exit;
 }
+// Uneven corner at the baseline, with the inward end of each
+// graduation protruding past the y-axis. The other end must stay put.
+foreach ([42,56,73] as $pitch) {
+    $chart=traceChart('signedX',150,$pitch);
+    $bottom=6*$pitch+96;
+    $ink=0x152c48;
+    for ($i=1;$i<=6;++$i) {
+        $y=$bottom-$i*$pitch;
+        imagefilledrectangle($chart,126,$y-1,146,$y+1,$ink);
+    }
+    imagefilledrectangle($chart,140,$bottom+2,856,$bottom+2,$ink);
+    traceProof(stemStudioTraceValues($chart,traceBounds($chart))===
+        [-6=>0,-3=>12,0=>-4,3=>8,6=>4],'Aligned side graduations and asymmetric join');
+    foreach (['detached','branch','spike','step','ragged','split'] as $fault) {
+        $im=imagecreatetruecolor(imagesx($chart),imagesy($chart));
+        imagecopy($im,$chart,0,0,0,0,imagesx($chart),imagesy($chart));
+        $y=$bottom-3*$pitch;
+        switch ($fault) {
+        case 'detached': imagefilledrectangle($im,142,$y-1,143,$y+1,0xffffff); break;
+        case 'branch': imagefilledrectangle($im,130,$y-1,164,$y+1,$ink); break;
+        case 'spike': imagesetpixel($im,145,$y+3,$ink); break;
+        case 'step': imagefilledrectangle($im,133,$bottom+2,139,$bottom+2,$ink); break;
+        case 'ragged': imagefilledrectangle($im,847,$bottom+2,856,$bottom+2,0xffffff); break;
+        case 'split': imagefilledrectangle($im,142,$y-1,146,$y+1,0xffffff); break;
+        }
+        traceProof(stemStudioTraceValues($im,traceBounds($im))===null,'Misread an axis with '.$fault);
+    }
+}
 $im=traceChart();
 $good=traceCard($im,['8','-4']);
 $wrong=traceCard($im,['-4','8']);

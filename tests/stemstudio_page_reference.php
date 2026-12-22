@@ -124,6 +124,19 @@ foreach (['Use the same graph as in Question 2.','Read the same diagram from pro
 }
 $attached['prompt']='Use the graph above.';
 pageCheck(!stemStudioExternalPageReference($attached),'The question has its own graph.');
+$editable=['type'=>'table','worksheetImport'=>true,'sourcePage'=>3,
+    'table'=>['rows'=>[['Day','Length'],['1',['answer'=>'4']],['2',['answer'=>'6']]]]];
+foreach (['Fill in the table.',"4. Fill in the missing entries in\nthe table.",'Enter each value in the table:',
+    'Fill every blank cell in the table.','Write one sum in each empty box in the table.'] as $direction) {
+    pageCheck(!stemStudioExternalPageReference(['prompt'=>$direction]+$editable),'The native answer grid was mistaken for a missing attachment');
+    pageCheck(stemStudioExternalPageReference(['prompt'=>$direction,'type'=>'essay']+$editable),'A missing grid was excused');
+    pageCheck(stemStudioExternalPageReference(['prompt'=>$direction,'table'=>['rows'=>[['Day','Length'],['1','4']]]]+$editable),
+        'A filled reference became an answer grid');
+    foreach (['Use the graph above.'=>'local','Use the table on page 4.'=>'external','Look at the figure.'=>'local'] as $extra=>$kind)
+        pageCheck(stemStudioPageReferenceKind(['prompt'=>$direction.' '.$extra]+$editable)===$kind,'A second reference was hidden');
+}
+foreach (['Read the table.','Fill in the table above.','Write the answer in the table on the previous page.'] as $citation)
+    pageCheck(stemStudioExternalPageReference(['prompt'=>$citation]+$editable),'A citation was taken as a fill-in direction');
 $scope=['worksheetImport'=>true,'sourcePage'=>2,'type'=>'multipart','diagram'=>['id'=>'local'],
     'prompt'=>'Complete the two parts.','parts'=>[['prompt'=>'Double 24.'],
         ['prompt'=>'From the triangle diagram, what is the measure of angle C in degrees?']]];

@@ -4,7 +4,7 @@ require_once __DIR__.'/worksheetflowlabels.php';
 // Read a small isolated run of ink, not a text transcript. The caller must
 // establish its position relative to the tick, and verify the entire scale.
 // Keep each character's aspect ratio, spacing and baseline as evidence.
-function stemStudioScaleRun(GdImage $image,array $bounds): ?array {
+function stemStudioScaleRun(GdImage $image,array $bounds,bool $vetoStencil=false): ?array {
     foreach (['x','y','width','height'] as $key) if (!is_int($bounds[$key]??null)) return null;
     ['x'=>$x,'y'=>$y,'width'=>$w,'height'=>$h]=$bounds;
     if (!imageistruecolor($image) || $w<6 || $h<12 || $w>320 || $h>140 ||
@@ -51,7 +51,9 @@ function stemStudioScaleRun(GdImage $image,array $bounds): ?array {
     $glyphs=[];
     foreach ($runs as [$l,$t,$r,$b]) {
         $w0=$r-$l+1; $h0=$b-$t+1;
-        if ($h0>64 || $w0>76) return null;
+        // A descender can put a reference letter beyond the observed glyph
+        // cap. These extra shapes can only veto a match, never supply a digit.
+        if ($h0>($vetoStencil?80:64) || $w0>76) return null;
         $stamp=imagecreatetruecolor(14,20);
         imagecopyresampled($stamp,$mask,0,0,$l,$t,14,20,$w0,$h0);
         $v=[]; $energy=0;
@@ -83,11 +85,13 @@ function stemStudioScaleSamples(int $height): array {
         if (!$box || $box[1]-$box[7]<16) continue;
         $points=32*$size/($box[1]-$box[7]);
         foreach (str_split('0123456789OolIZSBTGg') as $char) {
-            $w=$size+24; $h=$size+25;
+            // Keep room below the baseline for veto letters with a descender.
+            $w=$size+24; $baseline=$size+15;
+            $h=$baseline+max(10,(int)ceil(.4*$size));
             $im=imagecreatetruecolor($w,$h);
             imagefill($im,0,0,0xffffff);
-            if (!imagettftext($im,$points,0,10,$h-10,0,$font,$char)) continue;
-            $run=stemStudioScaleRun($im,['x'=>0,'y'=>0,'width'=>$w,'height'=>$h]);
+            if (!imagettftext($im,$points,0,10,$baseline,0,$font,$char)) continue;
+            $run=stemStudioScaleRun($im,['x'=>0,'y'=>0,'width'=>$w,'height'=>$h],$char==='g');
             if ($run && count($run)===1) $samples[$char][]=$run[0];
             // A small raster may be a resampled print, not a glyph hinted
             // at its final size. Challenge both digits and veto letters with
@@ -95,7 +99,7 @@ function stemStudioScaleSamples(int $height): array {
             if ($size>18) continue;
             $large=imagecreatetruecolor(3*$w,3*$h);
             imagefill($large,0,0,0xffffff);
-            if (!imagettftext($large,3*$points,0,30,3*($h-10),0,$font,$char)) continue;
+            if (!imagettftext($large,3*$points,0,30,3*$baseline,0,$font,$char)) continue;
             for ($dx=0;$dx<=2;++$dx) {
                 imagecopyresampled($im,$large,0,0,$dx,0,$w-1,$h,3*($w-1),3*$h);
                 $run=stemStudioScaleRun($im,['x'=>0,'y'=>0,'width'=>$w,'height'=>$h]);

@@ -1,4 +1,5 @@
 import {suggestedTableMarker,tableModes} from './stemstudio-cell-grading.js?v=10';
+import {missingPrintedNames} from './stemstudio-printed-names.js?v=1';
 import {holdApproval} from './stemstudio-approval-holds.js?v=1';
 import {labelContextProblems} from './stemstudio-label-context.js?v=10';
 import {elementSymbols,decayConflict} from './stemstudio-elements.js?v=1';
@@ -323,6 +324,12 @@ function directedVisual(text,earlier,context,native,value) {
     for (const m of text.matchAll(pattern)) {
         if (['chart','table'].includes(m[7]?.toLowerCase())) {
             const tail=text.slice(m.index+m[0].length);
+            // Only the opening instruction can refer to this editable
+            // response table. Continue checking any other citations.
+            if (!earlier && /^in\s+the\s+table$/iu.test(m[0]) && /^(?:[.:]|$)/u.test(tail) &&
+                /^(?:(?:[0-9]{1,4}|[a-z])[.)] )?(?:please )?(?:fill |(?:fill(?: in)?|write|record|enter) (?:(?:one|the) (?:sum|product|number|value|answer) in )?(?:the |each |every |all )?(?:(?:missing|blank|empty) )?(?:entries|entry|values?|cells?|blanks?|box|boxes) )$/iu
+                    .test(text.slice(0,m.index).replace(/\s+/gu,' ')) &&
+                native.slice(1).some(row=>Array.isArray(row) && row.some(cell=>cell && typeof cell==='object'))) continue;
             if (visualTableLookup(context,tail,native)) continue;
             if (/^[.?!]?$/u.test(tail.trim())) {
                 const line=context.trim().split(/\r?\n/).at(-1).trim().replace(/\s+/gu,' ');
@@ -508,6 +515,10 @@ export function tableApproval({item,approval,review,node,status}) {
 // The source check signs the original warning. Correct its presentation only.
 export function reviewMessage(item) {
     let warning=item.sourceWarning || '';
+    // The live name review names only the fields that still need work.
+    // Keep the worksheet audit in the draft without repeating its old list.
+    if (item.worksheetImport && ['multipart','string'].includes(item.type))
+        warning=warning.replace(/The worksheet allows more than one name\. Check the accepted answers for part\(s\) [\d, ]+ and add each allowed name before approving\./g,'').trim();
     if (item.worksheetImport && !item.approved && !item.verified && !item.answerVerified) {
         const deviation=/\b(?:standard[\s\p{Pd}]+deviation|std\.?[\s\p{Pd}]*dev(?:iation)?|s\.?d)\b(?!\s+cards?\b)/iu;
         const prompts=[item,...(Array.isArray(item.parts)?item.parts:[])];
@@ -583,7 +594,7 @@ export function reviewMessage(item) {
 
 export const needsReview = q => Boolean(Object.hasOwn(q,'figureAnswerReview') || q.diagram?.bookReview || q.removedBookFigure || q.worksheetImport && ((!q.approved && (!q.verified || pageReference(q))) ||
     checkSourcePoints(q) || pointProblem(q) || plotProblem(q) || sharedBlank(q) ||
-    questionReference(q) || figureScope(q)?.conflict || sourceFigureIssue(q)==='required' || decayConflict(q) || unresolvedTableKeys(q)));
+    questionReference(q) || figureScope(q)?.conflict || sourceFigureIssue(q)==='required' || missingPrintedNames(q).length || decayConflict(q) || unresolvedTableKeys(q)));
 
 export function reviewFilter(items, only, cards) {
     const labels=labelContextProblems(items);

@@ -96,6 +96,24 @@ test('only local artwork belonging to the question or part can travel with it',(
     assert.ok(pageReference({...table,prompt:'Read the graph on page 8.'}));
 });
 
+test('An instruction to fill the local table still leaves other references addressable',()=>{
+    const grid={type:'table',worksheetImport:true,sourcePage:3,
+        table:{rows:[['Day','Length'],['1',{answer:'4'}],['2',{answer:'6'}]]}};
+    for (const prompt of ['Fill in the table.','4. Fill in the missing entries in\nthe table.','Enter each value in the table:',
+        'Fill every blank cell in the table.','Write one sum in each empty box in the table.']) {
+        assert.equal(pageReference({...grid,prompt}),undefined);
+        assert.ok(pageReference({...grid,prompt,type:'essay'}));
+        assert.ok(pageReference({...grid,prompt,table:{rows:[['Day','Length'],['1','4']]}}));
+        for (const extra of ['Use the graph above.','Use the table on page 4.','Look at the figure.']) {
+            const notice=pageReference({...grid,prompt:prompt+' '+extra});
+            assert.equal(!!notice.local,!extra.includes('page'));
+            assert.ok(notice.start>prompt.length);
+        }
+    }
+    for (const prompt of ['Read the table.','Fill in the table above.','Write the answer in the table on the previous page.'])
+        assert.ok(pageReference({...grid,prompt}));
+});
+
 test('Directed citations need a shared or correctly assigned figure, including wrapped lines',()=>{
     const q={worksheetImport:true,type:'multipart',responseLayout:{owner:1},diagram:{id:'source'},
         parts:[{prompt:'Find the time.'},{prompt:'First read.\r\nUse the graph\u2028above. Find the slope.'}]};

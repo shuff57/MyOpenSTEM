@@ -61,15 +61,18 @@ function stemStudioTraceFrame(array $rows): ?array {
     $span=max(125,(int)ceil(.44*$w));
     $left=$right=$top=$base=null;
     $a=$b=$end=null;
+    $starts=[];
     for ($y=(int)floor(.54*$h);$y<$h;++$y) {
         if (!preg_match('/#{'.$span.',}/',$rows[$y],$m,PREG_OFFSET_CAPTURE)) continue;
         [$bar,$x]=$m[0];
         if ($x<32 || $x>.32*$w) continue;
-        if ($base!==null && ($y!==$b+1 || abs($x-$left)>3)) return null;
+        $last=$x+strlen($bar)-1;
+        if ($base!==null && ($y!==$b+1 || $y-$base>9 || abs($last-$right)>3)) return null;
         $base??=$y;
         $b=$y;
-        $left??=$x;
-        $right=$x+strlen($bar)-1;
+        $starts[]=$x;
+        $left=min($left??$x,$x);
+        $right??=$last;
     }
     if ($base===null || $b-$base>9 || $b>$h-22) return null;
     $span=max(96,(int)ceil(.36*$h));
@@ -83,6 +86,19 @@ function stemStudioTraceFrame(array $rows): ?array {
         $top=$y+1;
     }
     if ($a===null || $end-$a>9 || $top<8) return null;
+    // A lower graduation sometimes extends past the axis, one scanline
+    // thinner than the baseline. Its two starts must both belong to the
+    // same corner. Reject extra spurs, detached segments and stepped bars.
+    if (max($starts)-$left>3) {
+        if ($a-$left>min(24,.04*$w) || abs(max($starts)-$a)>max(2,$end-$a)) return null;
+        $stub=[];
+        foreach ($starts as $x) {
+            if ($x-$left<=2) $stub[]='t';
+            elseif ($x>=$a-2 && $x<=$end+1) $stub[]='a';
+            else return null;
+        }
+        if (!preg_match('/^a*t+a*$/D',implode('',$stub))) return null;
+    }
     return [(int)floor(($a+$end)/2),$top,$right,(int)floor(($base+$b)/2),max($end-$a,$b-$base)+2];
 }
 
@@ -227,11 +243,29 @@ function stemStudioTraceMarkers(array $rows,array $frame,array $xs,array $ys): ?
     $vertical=$horizontal=[];
     foreach ($xs as $x) for ($d=-2;$d<=2;++$d) $vertical[$x+$d]=true;
     foreach ($ys as $y) for ($d=-2;$d<=2;++$d) $horizontal[$y+$d]=true;
+    // Narrow inward tips are part of the y-axis ticks only if the
+    // same short rule crosses the axis on *every* visible grid line.
+    $tips=[];
+    $length=null;
+    foreach (array_slice($ys,0,-1) as $mark) {
+        $n=0;
+        for ($y=max($top,$mark-2);$y<=min($end,$mark+2);++$y) {
+            if ($rows[$y][$start]!=='#') continue;
+            $x=$left-min(8,$pad+1);
+            $width=strspn($rows[$y],'#',$x);
+            if ($x+$width<=$start || $x+$width>$start+min($pad,5)) return null;
+            $tips[$y]=$x+$width;
+            $n=max($n,$x+$width-$start);
+        }
+        if ($length!==null && $n!==$length) return null;
+        $length=$n;
+    }
     for ($y=$top;$y<=$end;++$y) {
         $i=0;
         for ($x=$start;$x<=$right;++$x) {
             $v=$rows[$y][$x];
-            if ($v==='.' || $v==='+' && (isset($vertical[$x]) || isset($horizontal[$y]))) continue;
+            if ($v==='.' || $x<($tips[$y]??0) ||
+                $v==='+' && (isset($vertical[$x]) || isset($horizontal[$y]))) continue;
             while (isset($xs[$i+1]) && $x>$xs[$i+1]) ++$i;
             if (($x-$xs[$i])**2+($y-$ys[$markers[$i]])**2<=$r2) continue;
             if (!isset($segments[$i]) || $x<$xs[$i]) return null;

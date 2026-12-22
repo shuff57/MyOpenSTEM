@@ -557,14 +557,24 @@ def exercise(browser, html, width=1200):
     expect(page.locator('#studio-undo-draft')).to_be_disabled()
     expect(live.get_by_role('region',name='Frage 1')).to_be_visible()
     expect(sync).to_have_text('Saved')
-    assert saved['document']=={'title':'','questions':[published['document']['questions'][1]]}
+    # A copy is a new draft, so the teacher approves it again.
+    copied={k:v for k,v in published['document']['questions'][1].items() if k!='approved'}
+    assert saved['document']=={'title':'','questions':[copied]}
+    expect(approved(first)).not_to_be_checked()
+    approved(first).check()
+    expect(sync).to_have_text('Saved')
     expect(first.get_by_role('button',name='Duplicate',exact=True)).to_be_enabled()
     first.get_by_label('Alternate answer',exact=True).first.fill('New alternate')
     expect(approved(first)).not_to_be_checked()
     page.locator('#studio-undo-draft').click()
     expect(approved(first)).to_be_checked()
     expect(first.get_by_label('Alternate answer',exact=True).first).to_have_value(ORIGINAL[0][1])
+    # Undo steps back through the new approval too, and no further.
+    page.locator('#studio-undo-draft').click()
+    expect(approved(first)).not_to_be_checked()
     expect(page.locator('#studio-undo-draft')).to_be_disabled()
+    approved(first).check()
+    expect(sync).to_have_text('Saved')
     first.get_by_role('button',name='Crop from worksheet').click()
     crop=page.get_by_role('dialog',name='Crop from worksheet')
     expect(crop.get_by_role('status')).to_contain_text('local-map.png')

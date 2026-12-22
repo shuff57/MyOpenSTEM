@@ -34,6 +34,8 @@ final class StemStudioPdfDrawing {
     private ?GdImage $raster = null;
     private float $scaleX;
     private float $scaleY;
+    private float $svgLeft=0;
+    private float $svgTop=0;
     private int $x;
     private int $y;
     private int $width;
@@ -136,8 +138,8 @@ final class StemStudioPdfDrawing {
                 if (!preg_match($pattern,$raw,$m,0,$at)) self::unsupported();
                 $v=self::num($m[1]);
                 $at+=strlen($m[0]);
-                $x=round(($a*$u+$c*$v+$tx)*$this->scaleX-$this->x,2);
-                $y=round(($b*$u+$d*$v+$ty)*$this->scaleY-$this->y,2);
+                $x=round(($a*$u+$c*$v+$tx-$this->svgLeft)*$this->scaleX-$this->x,2);
+                $y=round(($b*$u+$d*$v+$ty-$this->svgTop)*$this->scaleY-$this->y,2);
                 $minX=min($minX,$x);
                 $maxX=max($maxX,$x);
                 $minY=min($minY,$y);
@@ -898,8 +900,8 @@ final class StemStudioPdfDrawing {
                     foreach ($node->attributes as $attr) {
                         if (!in_array($attr->name,['x','y','href','id'],true)) self::unsupported();
                     }
-                    $x=self::num($node->getAttribute('x'))*$this->scaleX-$this->x;
-                    $y=self::num($node->getAttribute('y'))*$this->scaleY-$this->y;
+                    $x=(self::num($node->getAttribute('x'))-$this->svgLeft)*$this->scaleX-$this->x;
+                    $y=(self::num($node->getAttribute('y'))-$this->svgTop)*$this->scaleY-$this->y;
                     if ($this->outside([$x,$y,$x,$y])) {
                         $this->checkOmittedGlyph(substr($ref,1),$x,$y);
                         break;
@@ -1521,7 +1523,7 @@ final class StemStudioPdfDrawing {
         return $matches;
     }
 
-    private function words(DOMElement $sheet,array $printed,bool $fitDigits): void {
+    private function words(DOMElement $sheet,array $printed,bool $fitDigits,bool $responseGrid): void {
         $dots=$this->printedDots($sheet,$printed);
         foreach ($sheet->getElementsByTagName('word') as $index=>$word) {
             $x1=self::num($word->getAttribute('xMin'))*$this->scaleX-$this->x;
@@ -1557,6 +1559,8 @@ final class StemStudioPdfDrawing {
             // layer. Match the printed glyph origins in the painted page.
             $colors=$origins=[];
             $mathAxis=null;
+            $number=$responseGrid && preg_match('/\d/u',$text);
+            $lastInk=null;
             $inkTop=INF;
             $outlined=true;
             foreach ($this->glyphs as $i=>[$gx,$gy,$ink,$layer,$ref,$region]) {
@@ -1567,6 +1571,15 @@ final class StemStudioPdfDrawing {
                 // text in front of a later stroke, fill or whiteout.
                 if ($region || $this->raster || $layer<count($this->paths)) {
                     $inkBox=$this->glyphBox($ref,$gx,$gy,$bounds);
+                    if ($number) {
+                        // A negative text advance can paint the next digit
+                        // on top of a decimal point while all text readers
+                        // still agree. Compare the actual outlines, without
+                        // the one-pixel anti-alias margins on either side.
+                        if (!isset($this->inkBounds[$ref]) ||
+                            ($lastInk!==null && $inkBox[0]+1<=$lastInk)) self::unsupported();
+                        $lastInk=$inkBox[2]-1;
+                    }
                     if (!isset($this->inkBounds[$ref])) $outlined=false;
                     $inkTop=min($inkTop,$inkBox[1]+1);
                     // The editable word will no longer be clipped. Require
@@ -1641,12 +1654,12 @@ final class StemStudioPdfDrawing {
                 $label[$key]=$mathAxis;
             }
             $this->labels[]=$label;
-            if (count($this->labels)>64) self::limit();
+            if (count($this->labels)>($responseGrid?512:64)) self::limit();
         }
     }
 
     public function read(string $svg,string $text,array $box,array $canvas,?GdImage $raster=null,int $scale=2000,
-            array $printed=[]): array {
+            array $printed=[],bool $responseGrid=false): array {
         $this->raster=$raster;
         if (!in_array($scale,[1800,2000],true) || ($scale===1800 && !$raster) ||
             ($raster && (!imageistruecolor($raster) || $canvas!==[imagesx($raster),imagesy($raster)]))) self::unsupported();
@@ -1654,6 +1667,9 @@ final class StemStudioPdfDrawing {
             count(array_filter([...$box,...$canvas],static fn($n)=>is_int($n) && $n>=0 && $n<=2000))!==6 ||
             max($canvas)!==$scale || min($box[2],$box[3])<8 || $box[0]+$box[2]>$canvas[0] || $box[1]+$box[3]>$canvas[1])
             throw new InvalidArgumentException(_('Select a drawing within the displayed page.'));
+        // Only the complete 1800-pixel import render can supply a printed
+        // response grid. All editable drawings retain their 64-label cap.
+        if ($responseGrid && ($scale!==1800 || !$raster || $box!==[0,0,...$canvas])) self::unsupported();
         [$this->x,$this->y,$this->width,$this->height]=$box;
         $root=self::xml($svg);
         $pages=self::xml($text)->getElementsByTagName('page');
@@ -1688,7 +1704,28 @@ final class StemStudioPdfDrawing {
             if (isset($this->marginRefs[$ref])) self::unsupported();
             $this->marginRefs[$ref]=$element;
         }
+        // Cairo fits a whole-point surface into fractional PDF dimensions
+        // (e.g. A4). Undo that fit only for page coordinates and only when
+        // a ruling actually carries the expected transform. Word boxes
+        // from pdftotext are already in the original coordinate system.
+        if ($responseGrid && ($fit=min($w/ceil($w),$h/ceil($h)))<1 && $fit>.995) {
+            $dx=($w-ceil($w)*$fit)/2;
+            $dy=($h-ceil($h)*$fit)/2;
+            foreach ($root->getElementsByTagName('path') as $path) {
+                if (!$path->hasAttribute('transform')) continue;
+                [$a,$b,$c,$d,$tx,$ty]=self::matrix($path);
+                if ($b==0 && $c==0 && abs($a-$fit)<.000001 && abs($d+$fit)<.000001 &&
+                    abs($tx-$dx)<.001 && abs($ty-($h*$fit+$dy))<.001) {
+                    $this->svgLeft=$dx;
+                    $this->svgTop=$dy;
+                    $this->scaleX=$this->scaleY=$this->scaleX/$fit;
+                    break;
+                }
+            }
+        }
         $this->walk($root);
+        $this->svgLeft=$this->svgTop=0;
+        $this->scaleX=$this->scaleY=$scale/max($w,$h);
         if ($this->backing!==null) $this->checkBacking();
         if ($this->hasMarginRules && !array_column($this->paths,'tableRule')) self::unsupported();
         if (!$this->paths) throw new InvalidArgumentException(_('No editable lines were found here. For a scan, use the image crop and add marks or answer boxes.'));
@@ -1703,8 +1740,11 @@ final class StemStudioPdfDrawing {
         foreach ($this->glyphs as $i=>[,,,,$ref]) {
             if ($spaces[$ref]) unset($this->glyphs[$i]);
         }
+        // A card crop can repair a trailing space. An answer grid
+        // requires an unambiguous match for every printed word.
+        if ($responseGrid && ($recovered || $this->backing!==null || $this->hasMarginRules)) self::unsupported();
         if ($recovered) $this->separateLetters();
-        $this->words($sheet,$printed,$recovered && array_column($this->paths,'tableRule'));
+        $this->words($sheet,$printed,$recovered && array_column($this->paths,'tableRule'),$responseGrid);
         if ($this->glyphs || ($this->backing!==null && !$this->labels)) self::unsupported();
         if ($this->paperLines) $this->verifyPaper();
         if (array_column($this->paths,'tableRule')) $this->verifyTable();

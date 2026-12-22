@@ -38,11 +38,19 @@ if (!$fonts) {
 }
 scaleCheck(!in_array('--disabled',$argv,true),'disable imagettftext for fallback test');
 $font=$fonts[0];
+scaleCheck(!empty(stemStudioScaleSamples(40)['g']),'clipped descender in veto stencils');
+$tall=imagecreatetruecolor(240,100);
+imagefill($tall,0,0,0xffffff);
+imagefilledrectangle($tall,25,15,35,79,0);
+scaleCheck(stemStudioScaleRun($tall,$bounds)===null,'oversized source glyph admitted');
 foreach (['0','1','258','-7','-320','94761'] as $label) {
-    $im=scalePrint($font,$label);
+    $im=scalePrint($font,$label,24);
     $hash=scalePixels($im);
     scaleCheck(stemStudioScaleNumber($im,$bounds)===(int)$label,'positive '.$label);
     scaleCheck(scalePixels($im)===$hash,'mutated');
+    // A hinted zero can be too close to an O at 25pt. Never guess.
+    $actual=stemStudioScaleNumber(scalePrint($font,$label),$bounds);
+    scaleCheck($actual===(int)$label || ($actual===null && str_contains($label,'0')),'25pt '.$label);
 }
 foreach (['0','1','3','4','8','9','10','-5','17'] as $label) {
     foreach (range(0,2) as $dx) {
@@ -66,6 +74,11 @@ foreach ($fonts as $f) foreach ([15,25,38] as $size) {
 foreach ($fonts as $regular) {
     $bold=preg_replace('/(?:-Regular)?\.ttf$/D','-Bold.ttf',$regular);
     if (!is_readable($bold)) continue;
+    foreach ([38,55,56,57,59] as $size) {
+        $sample=scalePrint($bold,'g',$size);
+        scaleCheck(stemStudioScaleNumber($sample,['x'=>8,'y'=>2,'width'=>200,'height'=>96])===null,
+            'bold g read as a digit at '.$size.'pt');
+    }
     $recognized=0;
     foreach (['1','5','6','10','21','54','97'] as $number) {
         $actual=stemStudioScaleNumber(scalePrint($bold,$number),$bounds);

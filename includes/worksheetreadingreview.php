@@ -4,38 +4,7 @@ require_once __DIR__.'/worksheetplotcounts.php';
 require_once __DIR__.'/worksheettrace.php';
 require_once __DIR__.'/worksheetinstrument.php';
 require_once __DIR__.'/stemstudiostructured.php';
-
-// A worksheet can promise a choice of names even though both readers
-// reported just one. Warn about the grading policy. Never infer a synonym
-// from a nearby word or expand a teacher's key automatically.
-function stemStudioMissingPrintedNames(array $q): array {
-    $parts=($q['type']??null)==='multipart'?($q['parts']??[]):[$q];
-    if (!is_array($parts) || !array_is_list($parts) || count($parts)>40) return [];
-    $offers=static function(string $text): bool {
-        $names='(?:name|label|term|spelling|word)';
-        if (preg_match('~\b(?:do not|don\'t|not|never|unacceptable|incorrect|neither|instead of)\b~iu',$text)) return false;
-        return (bool)preg_match('~\b(?:'.
-            '(?:either (?:printed |listed |shown )?'.$names.'|both (?:printed |listed |shown )?'.$names.'s) '.
-            '(?:(?:is|are|will be) (?:acceptable|accepted|correct|allowed|valid)|(?:may|can) be used)|'.
-            '(?:where|if|when) (?:two|both) '.$names.'s (?:are )?(?:shown|printed|given|listed|appear),? '.
-            'either(?: one)? (?:is (?:acceptable|accepted|correct|allowed|valid)|(?:may|can) be used)|'.
-            '(?:you (?:may|can) (?:give|enter|write|use)|accept) either (?:of the two )?(?:printed )?'.$names.'s?'.
-            ')\b~iu',$text);
-    };
-    $global=$offers(stemStudioEvidenceText($q['prompt']??null));
-    $missing=[];
-    foreach ($parts as $i=>$part) {
-        if (($part['type']??null)!=='string' || !stemStudioAuditedField($q,$i,'label') ||
-            (!$global && !$offers(stemStudioEvidenceText($part['prompt']??null)))) continue;
-        $names=[];
-        foreach (['blankanswer','blankalt1','blankalt2'] as $key) {
-            $name=stemStudioEvidenceText($part[$key]??null);
-            if ($name!=='') $names[mb_strtolower($name)]=true;
-        }
-        if (count($names)<2) $missing[]=$i+1;
-    }
-    return $missing;
-}
+require_once __DIR__.'/worksheetprintednames.php';
 
 // Independent readers can agree on the same wrong visual interpretation.
 // Challenge only new inventory work with the exact page and crop that were

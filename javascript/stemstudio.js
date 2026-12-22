@@ -16,6 +16,7 @@ import {progressText,reviewMessage,pageReference,importSummary,pageRecovery,tabl
 import {reorderLayout,sharedBlankTool} from './stemstudio-shared-blank.js?v=32';
 import {referenceTool} from './stemstudio-question-reference.js?v=29';
 import {decayReview} from './stemstudio-elements.js?v=1';
+import {printedNameControls} from './stemstudio-printed-names.js?v=1';
 import {labelApproval} from './stemstudio-label-context.js?v=10';
 import {flowerQuestionIssue} from './stemstudio-flower-sheet.js?v=1';
 import {costLabels, importCounter} from './stemstudio-cost.js?v=6';
@@ -653,6 +654,7 @@ import {atomicReview} from './stemstudio-atomic-review.js?v=1';
                 rule.setAttribute('aria-invalid','true');
             }
         }
+        let refreshNames;
         if (!part && item.worksheetImport) {
             const review=node('div',null,card);
             review.className='studio-review';
@@ -818,6 +820,9 @@ import {atomicReview} from './stemstudio-atomic-review.js?v=1';
                 cropSources,clearReview,sameSavedSource:items=>reconnect.together(items),confirmedSource:editor.confirmedSource});
             const refreshDecay=['essay','multipart'].includes(item.type) ?
                 decayReview({item,review,approval,node,clearReview}) : null;
+            if (['multipart','string'].includes(item.type)) refreshNames=printedNameControls({
+                item,card,approval,node,button,field,change:invalidateDraft,clearReview
+            });
             let issueNotice;
             reviewChanges.set(item,reason=>{
                 if (reason) {
@@ -837,12 +842,14 @@ import {atomicReview} from './stemstudio-atomic-review.js?v=1';
                 refreshTableApproval?.();
                 refreshReference();
                 refreshDecay?.();
-                if (refreshDecay && warning && item.sourceWarning?.includes('decay answer')) {
+                if (warning && (refreshDecay && item.sourceWarning?.includes('decay answer') ||
+                    refreshNames && item.sourceWarning?.includes('worksheet allows more than one name'))) {
                     const text=reviewText();
                     if (warning.textContent!==text) warning.textContent=text;
                     warning.hidden=!text || Boolean(item.verified && item.sourceCheck);
                 }
                 showSourceCheck();
+                refreshNames?.();
                 if ((item.approved || item.verified || item.answerVerified || item.answerSeal ||
                     item.sourceCheck || item.answerCheck || item.verification) && content()!==checkedContent)
                     card.dispatchEvent(new Event('studio-edit'));
@@ -917,6 +924,7 @@ import {atomicReview} from './stemstudio-atomic-review.js?v=1';
             add.dataset.reviewField='parts';
             add.disabled=item.parts.length>=limit;
         }
+        refreshNames?.();
         const actions = node('div', null, card);
         actions.className = 'studio-actions';
         for (const [label, offset] of [['Move up', -1], ['Move down', 1]]) {
@@ -1186,7 +1194,7 @@ import {atomicReview} from './stemstudio-atomic-review.js?v=1';
         preview.dataset.previewQuestion = '';
         button('Copy to new draft', actions, () => {
             if (!state.draft.published || state.draft.questions[index] !== item) return;
-            const fresh=clearPublishedReview(copy(item));
+            const fresh=clearPublishedReview(copyQuestion(item));
             resetImportApproval(fresh);
             editor.append(fresh);
             parent.firstElementChild?.querySelector('textarea,select')?.focus({preventScroll:true});

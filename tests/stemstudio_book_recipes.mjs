@@ -10,7 +10,9 @@ import {bookFile,bookRenderer,readBookFile,savedTextbook,studentDrawing,textbook
 import {needsReview} from '../javascript/stemstudio-review.js';
 import {clearPublishedReview} from '../javascript/stemstudio-published.js';
 
-wasm.initSync({module:readFileSync(new URL('../javascript/bookshelf/c4f4890232/wasm/vershion_figures_wasm_bg.wasm',import.meta.url))});
+const runtime=readFileSync(new URL('../javascript/bookshelf/c4f4890232/wasm/vershion_figures_wasm_bg.wasm',import.meta.url));
+assert.ok(!runtime.includes('/home/') && !runtime.includes('/Users/'), 'private build path in figure runtime');
+wasm.initSync({module:runtime});
 const digest=svg=>createHash('sha256').update(svg).digest('hex');
 const changes={
     'density-by-displacement':{before:14.5,after:20},

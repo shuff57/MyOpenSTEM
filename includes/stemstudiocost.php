@@ -64,6 +64,48 @@ function stemStudioPriceCall(string $model, array $usage): array {
     return compact('input','out','read','short','long','nano');
 }
 
+// Only this one-page local route has exactly these phases. The legacy
+// engine and template meters keep their own event order and ID formats.
+// Validate independently of billing so malformed receipts still account
+// for every known charge. A failed job can stop at its first checkpoint.
+function stemStudioGridCostOrder(array $lines): bool {
+    $last=count($lines)-1;
+    if ($last<3) return false;
+    $begin=json_decode($lines[0],true);
+    $proof=json_decode($lines[2],true);
+    $finish=json_decode($lines[$last],true);
+    if (!is_int($begin['started']??null) || $begin['started']<1 || count($begin)!==3 ||
+        json_decode($lines[1],true)!==['pages'=>1] ||
+        ($proof['route']??null)!=='response-table' || !is_int($proof['grid']['blanks']??null) ||
+        !is_int($finish['finished']??null) || $finish['finished']<$begin['started'] ||
+        !is_bool($finish['success']??null) || array_diff(array_keys($finish),['finished','success','questions','dispatches']) ||
+        (array_key_exists('questions',$finish) && (!is_int($finish['questions']) || $finish['questions']<0)) ||
+        ($finish['success'] && (empty($finish['questions']) || $finish['questions']>$proof['grid']['blanks']))) return false;
+    $count=0;
+    $pending=[];
+    $checking=false;
+    for ($i=3;$i<$last;$i++) {
+        $e=json_decode($lines[$i],true);
+        if (isset($e['start'])) {
+            $id=$e['start'];
+            // Every actual dispatch gets the next local sequence number.
+            // Completion order is independent for concurrent same-stage calls.
+            if ($id!=='php-'.($count+1) || count($e)!==3 ||
+                !is_string($e['model']??null) || $e['model']==='') return false;
+            if (($e['stage']??null)==='verification') {
+                if (!$count || (!$checking && $pending)) return false;
+                $checking=true;
+            } elseif (($e['stage']??null)!=='answers' || $checking) return false;
+            $pending[$id]=true;
+            $count++;
+        } elseif (is_string($e['end']??null) && isset($pending[$e['end']]) &&
+            is_int($e['status']??null) && !array_diff(array_keys($e),['end','status','model','id','usage'])) {
+            unset($pending[$e['end']]);
+        } else return false;
+    }
+    return !$pending && ($finish['dispatches']??null)===$count && (!$finish['success'] || $count>0);
+}
+
 // Preserve known charges even on failed imports. Never label a partial total
 // complete when a process was interrupted or the provider omitted usage.
 function stemStudioImportCost(string $path): array {
@@ -75,8 +117,11 @@ function stemStudioImportCost(string $path): array {
     $route = 'vershion';
     $engine = $success = false;
     $sourceModels=[];
-    foreach (file($path, FILE_IGNORE_NEW_LINES) ?: [] as $line) {
+    $gridReceipt=false;
+    $lines=file($path, FILE_IGNORE_NEW_LINES) ?: [];
+    foreach ($lines as $line) {
         $e = json_decode($line,true);
+        if (($e['route']??null)==='response-table') $gridReceipt=true;
         $key = $e['start']??$e['end']??0;
         if (!is_array($e) || $finished || (!is_int($key) && !is_string($key))) {
             $issues[] = 'invalid event';
@@ -96,6 +141,14 @@ function stemStudioImportCost(string $path): array {
             $route='redraw';
         } elseif (($e['route']??null)==='missing-keys' && !$attempts && $pages) {
             $route = 'missing-keys';
+        } elseif (($e['route']??null)==='response-table' && $route==='vershion' && $started && $pages===1 &&
+            !$attempts && count($e)===2 && is_array($grid=$e['grid']??null) && count($grid)===3 &&
+            is_int($grid['rows']??null) && $grid['rows']>=3 && $grid['rows']<=41 &&
+            is_int($grid['columns']??null) && $grid['columns']>=2 && $grid['columns']<=12 &&
+            is_int($grid['blanks']??null) && $grid['blanks']>=2 && $grid['blanks']<=($grid['rows']-1)*($grid['columns']-1)) {
+            // Only the page read was local. Every writer, independent check
+            // and optional alternate is still a normal metered dispatch.
+            $route='response-table';
         } elseif (($e['route']??null)==='verified-text' && !$engine && $stages['conversion']>0) {
             $route = 'verified-text';
         } elseif (in_array($e['route']??null,['inventory','inventory-document'],true) &&
@@ -117,7 +170,7 @@ function stemStudioImportCost(string $path): array {
                      isset($sourceModels['qwen3.8-omni-flash']))))) {
             $route='verified-template';
         } elseif (isset($e['pages'])) {
-            $pages = (int)$e['pages'];
+            if ($route!=='response-table') $pages = (int)$e['pages'];
         } elseif (isset($e['finished'])) {
             $finished = (int)$e['finished'];
             $questions = (int)($e['questions']??0);
@@ -168,6 +221,7 @@ function stemStudioImportCost(string $path): array {
             $issues[] = 'unmatched event';
         }
     }
+    if ($gridReceipt && ($route!=='response-table' || !stemStudioGridCostOrder($lines))) $issues[]='invalid grid receipt';
     if (!$started || !$finished || $pending) $issues[] = 'unfinished';
     if (($pages || $success) && !$engine && $route==='vershion') {
         $issues[] = 'missing conversion usage';

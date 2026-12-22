@@ -2,6 +2,7 @@
 require_once __DIR__."/worksheetinventory.php";
 require_once __DIR__."/worksheetfieldkeys.php";
 require_once __DIR__."/worksheettableblocks.php";
+require_once __DIR__.'/worksheetgrid.php';
 require_once __DIR__.'/worksheetresponses.php';
 require_once __DIR__."/worksheetlegacyfields.php";
 require_once __DIR__.'/worksheetparts.php';
@@ -1807,7 +1808,8 @@ function stemStudioRunConversion(array $attachment, string $title, array $select
             $CFG['GEN']['stem_redraw_cache_dir']??'', $CFG['GEN']['filesigsecret'][0]??'', dirname(STEM_STUDIO_ENGINE).'/engine');
         if ($cache) $env['VERSHION_WORKSHEET_CACHE'] = $cache;
     }
-    return stemStudioWorkspace(function ($dir) use ($attachment,$settings,$env,$title,$selection) {
+    $gridReview=null;
+    $draft=stemStudioWorkspace(function ($dir) use ($attachment,$settings,$env,$title,$selection,&$gridReview) {
         file_put_contents("$dir/settings.json",json_encode($settings,JSON_THROW_ON_ERROR));
         $bytes = $attachment['bytes'] ?? base64_decode($attachment['source']['data'],true);
         $pages = [];
@@ -1883,32 +1885,54 @@ function stemStudioRunConversion(array $attachment, string $title, array $select
                 } catch (RuntimeException | InvalidArgumentException $e) {
                     $text='';
                 }
-                $route='verified-template';
-                try {
-                    $draft=stemStudioInventoryPage($pages[0],$first,$title);
-                    if ($draft) $route='inventory';
-                    $draft ??= stemStudioStructuredPage($text,$pages[0],$first,$title,[],$checkpoint,"$dir/source.pdf");
-                } catch (RuntimeException | InvalidArgumentException | JsonException | TypeError | ValueError $error) {
-                    // The structured reader checkpoints audited crops before
-                    // redraw. A stale slot or failed save must end this job.
-                    if ($error instanceof StemStudioConflict || $error instanceof PDOException) throw $error;
-                    if ($error instanceof StemStudioModelRetry && $error->throttled) throw $error;
-                    $draft=null;
+                $local=stemStudioReadPrintedGrid("$dir/source.pdf",$pages[0],$first,$title,$text,$gridReview,$pendingGrid);
+                $draft=$local['draft']??null;
+                $route='response-table';
+                if (!$local) {
+                    // Annotate checkpoint copies, not the working question.
+                    // Changing a sealed inventory before table recovery can
+                    // prevent an unsolved grid from becoming editable.
+                    $save=$checkpoint;
+                    if ($gridReview) $checkpoint=static fn($stage,$copy)=>$save($stage,stemStudioGridReview($copy,$gridReview));
+                    $route='verified-template';
+                    try {
+                        $draft=stemStudioInventoryPage($pages[0],$first,$title);
+                        if ($draft) {
+                            $route='inventory';
+                            if ($pendingGrid && stemStudioGridInventoryAgrees($pendingGrid,$draft)) {
+                                $local=$pendingGrid;
+                                $draft=$local['draft'];
+                                $gridReview=null;
+                                $checkpoint=$save;
+                            }
+                        }
+                        $draft ??= stemStudioStructuredPage($text,$pages[0],$first,$title,[],$checkpoint,"$dir/source.pdf");
+                    } catch (RuntimeException | InvalidArgumentException | JsonException | TypeError | ValueError $error) {
+                        // A stale slot or failed save must end this job.
+                        if ($error instanceof StemStudioConflict || $error instanceof PDOException) throw $error;
+                        if ($error instanceof StemStudioModelRetry && $error->throttled) throw $error;
+                        $draft=null;
+                    }
                 }
                 $draft ??= stemStudioTemplatePage($text,$pages[0],$first,$title);
                 if ($draft===null && StemStudioWorksheetModels::canReview()) {
                     $draft=stemStudioTemplatePage($text,$pages[0],$first,$title,'review');
                 }
                 if ($draft!==null) {
-                    $meter?->write(['route'=>$route]);
+                    $meter?->write(['route'=>$route]+($route==='response-table'?['grid'=>$local['grid']]:[]));
+                    if ($local) $checkpoint=static fn($stage,$copy)=>$checkpoint($stage,stemStudioGridRecovery($copy,$local['table']));
                     if ($meter) $meter->stage='answers';
                     $checkpoint('answers',$draft);
                     stemStudioMergeTableRows($draft);
-                    if ($route==='inventory') stemStudioPreparePdfDrawings($draft,"$dir/source.pdf",[$first=>$pages[0]]);
+                    if ($route==='inventory' && !$local) stemStudioPreparePdfDrawings($draft,"$dir/source.pdf",[$first=>$pages[0]]);
                     stemStudioCompleteKeys($draft,false,$checkpoint);
                     $checkpoint('verification',$draft);
                     if ($meter) $meter->stage='verification';
-                    stemStudioCheckImportedAnswers($draft,['pages'=>[]],[$first=>$pages[0]]);
+                    // Only an addressed writer reply can be checked. A
+                    // private note must never become a whole-question key.
+                    if (!$local || isset($draft['questions'][0]['tableCells']))
+                        stemStudioCheckImportedAnswers($draft,['pages'=>[]],[$first=>$pages[0]]);
+                    if ($local) $draft=stemStudioGridRecovery($draft,$local['table']);
                     stemStudioApplyTableKeys($draft);
                     return $draft;
                 }
@@ -1967,6 +1991,7 @@ function stemStudioRunConversion(array $attachment, string $title, array $select
         stemStudioApplyTableKeys($draft);
         return $draft;
     });
+    return $gridReview ? stemStudioGridReview($draft,$gridReview) : $draft;
 }
 
 // A bank can contain a mixture of supplied and empty keys. Keep supplied

@@ -1,5 +1,6 @@
 import {needsReview,sharedBlank,questionReference,pageReference,tableCellNeedsKey,promptBlanks,worksheetQuestionText} from './stemstudio-review.js?v=37';
 import {suggestedTableMarker,worksheetRow,tableModes,cellSuggestion} from './stemstudio-cell-grading.js?v=10';
+import {missingPrintedNames} from './stemstudio-printed-names.js?v=1';
 import {labelContextProblems} from './stemstudio-label-context.js?v=10';
 import {decayConflict} from './stemstudio-elements.js?v=1';
 import {pinHundredths} from './stemstudio-pins.js?v=8';
@@ -109,6 +110,10 @@ export function worksheetQuestion(item,index,{editable=false,unavailable=false,l
     const fields=[],issues=[];
     const issue=(kind,label,target)=>issues.push({kind,label,...target});
     const parts=item.type==='multipart' ? (item.parts || []) : [item];
+    for (const {i,field} of missingPrintedNames(item)) {
+        issue('key','Check accepted names',{field,approvalHold:true,
+            ...(item.type==='multipart'?{part:i,name:'Part '+(i+1)}:{})});
+    }
     const credit=pointProblem(item);
     if (credit) issue('structure',credit.label,{...credit,approvalHold:true});
     else if (checkSourcePoints(item)) issue('structure','Check printed points',{field:'points'});

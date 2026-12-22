@@ -22,7 +22,7 @@ symlink("$root/assess2","$tmp/assess2");
 foreach (['stemstudiotrial','stemstudioauthor','stemstudiofigures','stemstudiorubrics'] as $name)
     copy("$root/includes/$name.php","$tmp/includes/$name.php");
 foreach (['quickassessmentquestions','stemstudioactivities','stemstudiotarget','stemstudioangle','stemstudiomolecule','stemstudiotriangle','stemstudiogrid',
-    'stemstudiopoints','stemstudioplot','stemstudiooptional','stemstudioverify','stemstudiobalancefields','worksheetparts','worksheetlabelcontext','worksheetfigurecontext','worksheetcredit','worksheetresponseplan','worksheetproofdisplay','stemstudioangleredraw','stemstudiosketch','stemstudio'] as $name)
+    'stemstudiopoints','stemstudioplot','stemstudiooptional','stemstudioverify','stemstudiobalancefields','worksheetparts','worksheetlabelcontext','worksheetfigurecontext','worksheetprintednames','worksheetcredit','worksheetresponseplan','worksheetproofdisplay','stemstudioangleredraw','stemstudiosketch','stemstudio'] as $name)
     symlink("$root/includes/$name.php","$tmp/includes/$name.php");
 require_once "$root/includes/sanitize.php";
 require_once "$tmp/includes/stemstudiotrial.php";

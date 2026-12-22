@@ -201,12 +201,21 @@ stemStudioWorkspace(function ($dir) {
         $meter=stemStudioImportCost("$dir/$file");
         $q=$draft['questions'];
         $expected=match ($scenario) {'whole'=>[1,1,2],'range'=>[2],default=>[1,1]};
-        $route=$scenario==='whole' || $attachment['type']==='image'?'inventory-document':'inventory';
+        $route=match(true) {
+            $scenario==='range'=>'response-table',
+            $scenario==='whole' || $attachment['type']==='image'=>'inventory-document',
+            default=>'inventory'
+        };
         pipelineAssert(array_column($q,'sourcePage')===$expected,'Page selection or order');
         pipelineAssert($meter['success'] && !$meter['issues'] && $meter['route']===$route &&
             $meter['calls']===count($calls) && $meter['questions']===count($expected) &&
             $meter['pages']===count(array_unique($expected)) && $meter['nano']===0,'Incomplete or duplicate usage events');
-        pipelineAssert(!array_diff(['page','cards','questions','problems','pairs'],$calls),'Stage missing');
+        if ($scenario==='range') {
+            pipelineAssert($calls===['questions','problems','pairs'] && !empty($q[0]['verified']) &&
+                ($q[0]['sourceCheck']['pageHash']??'')===hash('sha256',$scans[2]),'Local grid skipped checking or repeated transcription');
+        } else {
+            pipelineAssert(!array_diff(['page','cards','questions','problems','pairs'],$calls),'Stage missing');
+        }
         pipelineAssert(!StemStudioWorksheetModels::$active && !StemStudioUsage::$active,'Leaked request state');
         pipelineAssert($jobs[0]['stage']==='answers' && end($jobs)['stage']==='verification','Missing checkpoint');
         if ($scenario==='whole') {

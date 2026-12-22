@@ -201,6 +201,11 @@ function stemStudioRecoverKeyedTable(array &$q): bool {
     };
     if (preg_match(STEM_STUDIO_BLANK,$table['directions'])) return $hold();
     $lines=array_map('trim',preg_split('/\R/u',rtrim($q['referenceKey'])));
+    // Never take a pipe-delimited header or even a single row as
+    // one literal key. Keep clear single-answer mathematical notation.
+    foreach ($lines as $line) {
+        if (str_contains($line,'|') && !preg_match('/^(?:\|(?=\h*[^|\s])[^|]+\|(?:\h*[+−*-]\h*\d+(?:\.\d+)?)?|P\([^()|]+\|[^()|]+\))$/uD',$line)) return $hold();
+    }
     // A trailing unmarked box loses its empty line when the key is trimmed.
     // Restore empties only within the last row; the mark check below decides.
     $last=end($table['blanks'])[0];

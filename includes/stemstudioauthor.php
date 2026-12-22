@@ -13,6 +13,7 @@ require_once __DIR__ . '/stemstudiooptional.php';
 require_once __DIR__ . '/stemstudiobalancefields.php';
 require_once __DIR__ . '/worksheetlabelcontext.php';
 require_once __DIR__ . '/worksheetfigurecontext.php';
+require_once __DIR__ . '/worksheetprintednames.php';
 require_once __DIR__ . '/worksheetcredit.php';
 require_once __DIR__ . '/worksheetparts.php';
 require_once __DIR__ . '/worksheetproofdisplay.php';
@@ -337,6 +338,7 @@ function stemStudioCompileQuestion(array $item, bool $canGradeAxes): array {
     // Check it even on a previously approved or privately previewed copy.
     if (($issue=stemStudioCoefficientIssue($item))!=='') throw new InvalidArgumentException($issue);
     if (($issue=stemStudioAtomicAnswerIssue($item))!=='') throw new InvalidArgumentException($issue);
+    if (($issue=stemStudioPrintedNameNotice($item))!=='') throw new InvalidArgumentException($issue);
     $points = filter_var($item['points'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 9998]]);
     if ($points === false || is_bool($item['points'])) {
         throw new InvalidArgumentException(_('Each question needs a positive whole-number point total.'));
@@ -535,7 +537,7 @@ function stemStudioNormalizeDraft($draft): array {
             $answerOnly=$missing && !empty($question['answerVerified']) && empty($question['verified']) &&
                 ($question['sourceCheck']['panelReview']??null)==='missing';
             if (stemStudioFlowerIssue($question)!=='' || stemStudioHiddenFigureIssue($question,false)!=='' ||
-                ($missing && !$answerOnly) || stemStudioSpecimenStarterConflict($question) ||
+                ($missing && !$answerOnly) || stemStudioMissingPrintedNames($question) || stemStudioSpecimenStarterConflict($question) ||
                 (!empty($question['worksheetImport']) && (!stemStudioValidDraftCredit($question) ||
                     !stemStudioValidDraftPlot($question)))) {
                 $question['approved']=$question['verified']=$question['answerVerified']=false;
@@ -573,6 +575,7 @@ function stemStudioApprovalIssues(array $submitted, array $normalized): array {
             empty($item['worksheetImport']) || ($item['approved']??null)!==false) continue;
         $reason=stemStudioAtomicAnswerIssue($item);
         if ($reason==='') $reason=stemStudioCoefficientIssue($item);
+        if ($reason==='') $reason=stemStudioPrintedNameNotice($item);
         if ($reason==='') {
             if (stemStudioRequiresSourceFigure($item)) {
                 $reason=_('Attach the missing figure or include the information students need before approving.');

@@ -223,6 +223,135 @@ export function answerPositions({root,node,field,button,board,img,item,parts,rev
         select(missing());
         partChoice.focus();
     });
+    // A writing space includes its width. Keep prompts, answers, variants
+    // and grading rules attached to their original part numbers.
+    function swapTargets(first) {
+        const location=i=>{
+            const pin=parts[i].pin;
+            const x=pinHundredths(pin?.x),y=pinHundredths(pin?.y);
+            return x===null || y===null ? null : x+','+y;
+        };
+        const at=location(first);
+        return at===null?[]:indices.filter(i=>{
+            const other=location(i);
+            return other!==null && other!==at;
+        });
+    }
+    const swap=button('Swap positions…',actions,()=>{
+        const first=current, others=swapTargets(first);
+        if (!active() || !others.length) return;
+        const snapshot=JSON.stringify(item);
+        const dialog=node('dialog',null,root);
+        dialog.className='studio-figure-file studio-redraw';
+        dialog.setAttribute('aria-label','Swap answer positions');
+        dialog.onclose=()=>{
+            dialog.remove();
+            if (swap.isConnected) swap.focus({preventScroll:true});
+        };
+        const heading=node('h2','Swap answer positions',dialog);
+        heading.tabIndex=-1;
+        heading.autofocus=true;
+        node('p','Swap the location and width of two blanks. Each part keeps its question, answers and points.',dialog);
+        const grid=node('div',null,dialog);
+        grid.className='studio-redraw-grid';
+        const choicesPanel=node('div',null,grid);
+        choicesPanel.style.minWidth='0';
+        node('strong','Part '+partName(first)+' · '+parts[first].prompt,choicesPanel);
+        const choices=others.length===1?{}:{'':'Choose another part'};
+        for (const i of others) choices['p'+i]='Part '+partName(i)+' · '+parts[i].prompt;
+        const target=field(choicesPanel,'Swap with',others.length===1?'p'+others[0]:'',null,{choices});
+        const after=field(choicesPanel,'Preview swapped positions',true,null,{type:'checkbox'});
+        const answers=field(choicesPanel,'Show teacher answers',false,null,{type:'checkbox'});
+        const picture=node('div',null,grid);
+        picture.style.minWidth='0';
+        const zoom=button('Zoom in',picture,()=>{
+            const enlarged=map.classList.toggle('enlarged');
+            zoom.textContent=enlarged?'Fit image':'Zoom in';
+            fit();
+            region.focus();
+            if (enlarged) map.querySelector('span')?.scrollIntoView({block:'nearest',inline:'center'});
+        });
+        const region=node('div',null,picture);
+        region.className='studio-number-map';
+        region.setAttribute('role','region');
+        region.setAttribute('aria-label','Answer positions');
+        region.tabIndex=0;
+        region.style.padding='2.3rem 1rem 1rem';
+        const map=node('div',null,region);
+        const image=img.cloneNode(false);
+        image.removeAttribute('id');
+        image.loading='eager';
+        map.append(image);
+        function fit() {
+            const height=34*image.naturalWidth/image.naturalHeight;
+            map.style.maxWidth=map.classList.contains('enlarged')?'':height+'dvh';
+            map.style.marginInline='auto';
+        }
+        const summary=node('div',null,choicesPanel);
+        summary.setAttribute('role','status');
+        summary.setAttribute('aria-atomic','true');
+        const footer=node('div',null,dialog);
+        footer.className='studio-actions';
+        button('Cancel',footer,()=>dialog.close());
+        const apply=button('Apply swap',footer,()=>{
+            const second=choice();
+            if (!dialog.open || second===undefined || apply.disabled) return;
+            if (!valid()) return changed();
+            review();
+            const a=parts[first],b=parts[second];
+            [a.pin,b.pin]=[b.pin,a.pin];
+            select(first);
+            status.textContent='Swapped positions of parts '+partName(first)+' and '+partName(second)+'. '+status.textContent;
+            invalidateDraft();
+            dialog.close();
+        });
+        apply.className='studio-primary';
+        function choice() { return others.find(i=>'p'+i===target.value); }
+        function valid() {
+            return active() && board.isConnected && snapshot===JSON.stringify(item) &&
+                img.src===image.src && img.complete && img.naturalWidth && image.complete && image.naturalWidth;
+        }
+        function changed() {
+            summary.textContent='Check the question and image, then reopen the comparison.';
+            apply.disabled=true;
+        }
+        function key(part) {
+            if (item.variants || part.variants) return 'Review the saved value and answer pairs';
+            const values=part.type==='string'?[part.blankanswer,part.blankalt1,part.blankalt2]:
+                [part.type==='number'?part.number:part.expression];
+            return values.filter(v=>v!=null && String(v).trim()).join(' or ') || 'No answer set';
+        }
+        function refresh() {
+            apply.disabled=true;
+            if (!image.complete) return;
+            if (!valid()) return changed();
+            fit();
+            const second=choice(),swapped=second!==undefined && after.checked;
+            after.disabled=second===undefined;
+            apply.disabled=!swapped;
+            summary.replaceChildren();
+            map.querySelectorAll('span').forEach(ring=>ring.remove());
+            node('strong',swapped?'After swap':'Current positions',summary);
+            for (const i of [first,second]) {
+                if (i===undefined) continue;
+                const destination=i===first?second:first;
+                const pin=parts[swapped?destination:i].pin;
+                const ring=node('span',null,map);
+                ring.setAttribute('aria-hidden','true');
+                ring.dataset.marker=String(i+1);
+                ring.style.left=pin.x+'%';
+                ring.style.top=pin.y+'%';
+                node('div','Part '+partName(i)+' · '+pin.x+'% left, '+pin.y+'% top'+
+                    (answers.checked?' · '+key(parts[i]):''),summary);
+            }
+        }
+        for (const control of [target,after,answers]) control.onchange=refresh;
+        image.onload=refresh;
+        image.onerror=changed;
+        refresh();
+        dialog.showModal();
+    });
+    swap.setAttribute('aria-haspopup','dialog');
     const leave=button('Leave unplaced answers below',actions,()=>{
         item.diagram.allowPartialPins=true;
         review();
@@ -316,6 +445,7 @@ export function answerPositions({root,node,field,button,board,img,item,parts,rev
         suggest.hidden=!!placed || !canMatchNumbers(ids());
         scanned.hidden=!!placed || !worksheetPins(item);
         center.hidden=!!pin;
+        swap.hidden=!pin || !swapTargets(index).length;
         leave.hidden=!incomplete;
         remove.hidden=!pin || parts.length===1;
         next.hidden=!pin || !remaining;

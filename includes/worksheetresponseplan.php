@@ -187,6 +187,14 @@ function stemStudioDirectedVisual(string $text,string $earlier,string $context='
         $bare=strtolower($m[7][0]??'');
         if (in_array($bare,['chart','table'],true)) {
             $tail=substr($text,$m[0][1]+strlen($m[0][0]));
+            // A completion directive can point at the actual editable
+            // cells. Keep checking any other figure or page it names.
+            if ($bare==='table' && !$earlier && preg_match('/^in the table$/iuD',$m[0][0]) &&
+                preg_match('/^(?:(?:[0-9]{1,4}|[a-z])[.)] )?(?:please )?(?:fill |(?:fill(?: in)?|write|record|enter) '.
+                    '(?:(?:one|the) (?:sum|product|number|value|answer) in )?(?:the |each |every |all )?'.
+                    '(?:(?:missing|blank|empty) )?(?:entries|entry|values?|cells?|blanks?|box|boxes) )$/iuD',substr($text,0,$m[0][1])) &&
+                preg_match('/^(?:[.:]|$)/u',$tail) &&
+                array_filter(array_slice($native,1),static fn($row)=>is_array($row) && array_filter($row,'is_array'))) continue;
             if (stemStudioVisualTableLookup($context,$tail,$native)) continue;
             if (preg_match('/^[.?!]?$/D',trim($tail)) && preg_match('/[^\r\n]+$/uD',trim($context),$end) &&
                 ($request=stemStudioTrailingTableRequest(trim(preg_replace('/\h+/u',' ',$end[0])))) &&

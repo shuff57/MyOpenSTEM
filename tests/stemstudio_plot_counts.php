@@ -150,19 +150,42 @@ $onlyTotal['parts'][0]['prompt']='Which feature matters most?';
 countProof(!empty(countFromPage($sheet,$onlyTotal)['verified']),'Required a scale for an independent total');
 $font=stemStudioFlowFonts()[0]??null;
 countProof($font!==null,'A supported local font must be present');
-$print=static function(array $values,int $offset=0)use($font,$sheet) {
+$print=static function(array $values,int $offset=0,?string $font=null,int $size=14)use($sheet) {
+    // The bundled face gives a portable, unambiguous small-print control.
+    $font??=__DIR__.'/../katex/fonts/KaTeX_SansSerif-Regular.ttf';
     $copy=imagecreatetruecolor(460,280);
     imagecopy($copy,$sheet,0,0,0,0,460,280);
     imagefilledrectangle($copy,0,217,459,279,0xffffff);
     foreach ($values as $i=>$n) {
         if ($n===null) continue;
-        $bb=imagettfbbox(13,0,$font,(string)$n);
+        $bb=imagettfbbox($size,0,$font,(string)$n);
         $x=50+72*$i-(int)round(($bb[0]+$bb[2])/2)+$offset;
-        imagettftext($copy,13,0,$x,231,0x132533,$font,(string)$n);
+        imagettftext($copy,$size,0,$x,231,0x132533,$font,(string)$n);
     }
     return $copy;
 };
 $values=[-8,-5,-2,1,4,7];
+// With some fonts a 13pt hyphen is only twice as wide as high. Keep
+// this case explicit: a doubtful scale must hold *both* proposed modes.
+$tiny=$print($values,0,$font,13);
+$bounds=['x'=>0,'y'=>0,'width'=>imagesx($tiny),'height'=>imagesy($tiny)];
+$rows=stemStudioMarkRows($tiny,$bounds);
+$axis=stemStudioPlotAxis($rows);
+countProof($axis && stemStudioPlotSymbols($rows,$axis,'dot')===$truth,'13pt plot changed');
+$read=stemStudioSmallPlotScale($tiny,$bounds,$rows,$axis);
+$correct=countFromPage($tiny,countCard($tiny,'8','4'));
+$wrong=countFromPage($tiny,countCard($tiny,'8','1'));
+countProof(empty($wrong['verified']) && empty($wrong['answerVerified']) && !isset($wrong['sourceCheck']) && !isset($wrong['answerSeal']) &&
+    $wrong['parts'][0]['number']==='1' && $wrong['points']===5,'13pt mismatch retained approval or changed evidence');
+if ($read===null) {
+    foreach ([$correct,$wrong] as $out) countProof(empty($out['verified']) && empty($out['answerVerified']) &&
+        !isset($out['sourceCheck']) && !isset($out['answerSeal']) &&
+        str_contains($out['sourceWarning']??'','could not be confirmed from the printed plot'),
+        'An uncertain 13pt scale did not request an explicit review');
+} else {
+    countProof($read===$values && !empty($correct['verified']) &&
+        str_contains($wrong['sourceWarning']??'','Part 1'),'13pt scale did not distinguish the two modes');
+}
 $small=$print($values);
 $right=countCard($small,'8','4');
 $held=countFromPage($small,countCard($small,'8','1'));

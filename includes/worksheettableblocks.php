@@ -260,7 +260,7 @@ function stemStudioUnkeyedInventoryGrid(array $q,array $table): bool {
 // Split only at row boundaries, after all trace-indexed checks. The public
 // table compiler retains its original per-question limit. Repeat the header
 // and worked examples, never duplicate an answer, never truncate the draft.
-function stemStudioTableBlocks(array $q,bool $manual=false): ?array {
+function stemStudioTableBlocks(array $q,bool $manual=false,?array $printedGrid=null): ?array {
     if (($q['worksheetImport']??null)!==true || ($q['type']??null)!=='essay' || !empty($q['approved']) ||
         !is_string($q['prompt']??null) || !str_contains($q['prompt'],'|') ||
         !is_int($q['points']??null) || $q['points']<1 || $q['points']>9998 || !is_string($q['referenceKey']??'') ||
@@ -272,7 +272,10 @@ function stemStudioTableBlocks(array $q,bool $manual=false): ?array {
         mb_strlen($table['directions'])>1900 || stemStudioCompoundGrid($table['directions'],$table['rows'])) return null;
     $large=count($table['blanks'])>STEM_STUDIO_TABLE_MAX_CELLS;
     $answers=$q['tableCells']??null;
-    if (!$manual && !$large && $answers===null && !str_contains($q['referenceKey']??'','|') &&
+    // Only a just-read PDF can supply this independent physical layout.
+    // Never look it up on the draft or use it to vouch for a proposed key.
+    $unkeyed=$printedGrid===$table && $answers===null && !isset($q['diagram']) && ($q['referenceKey']??'')==='';
+    if (!$manual && !$large && !$unkeyed && $answers===null && !str_contains($q['referenceKey']??'','|') &&
         !stemStudioUnkeyedInventoryGrid($q,$table)) return null;
     if ($answers===null) {
         $answers=trim($q['referenceKey']??'')==='' ? array_fill(0,count($table['blanks']),'') :
@@ -307,7 +310,7 @@ function stemStudioTableBlocks(array $q,bool $manual=false): ?array {
     // answer. These cards still go through the usual teacher review.
     $recovered=[];
     $instructions=$table['directions']."\n".implode("\n",$rows[0]);
-    if ($missing && !$manual && !stemStudioRequestsWork($instructions) &&
+    if ($missing && !$manual && !$unkeyed && !stemStudioRequestsWork($instructions) &&
         !preg_match('/\b(?:sig(?:nificant)?\s*(?:figs?|figures?|digits?)|units?|explain|justify)\b/iu',$instructions)) {
         $fill=stemStudioAtomicTableCheck($table['directions'],$rows)['fill'];
         foreach ($missing as $i=>$_) {
@@ -333,8 +336,10 @@ function stemStudioTableBlocks(array $q,bool $manual=false): ?array {
             // A page break may repeat the complete header. Keep that row
             // in the printed range so subsequent addresses do not shift.
             // A different heading could change the task or its units.
-            if ($row!==$rows[0] || in_array('',$row,true) || count(array_unique($row))!==count($row) ||
-                !array_filter($rows[$r+1]??[],'is_array')) return null;
+            // A proven physical grid may contain a fully printed example
+            // among the tasks. Leave this row in place, with no new field.
+            if ($printedGrid!==$table && ($row!==$rows[0] || in_array('',$row,true) || count(array_unique($row))!==count($row) ||
+                !array_filter($rows[$r+1]??[],'is_array'))) return null;
         }
         if (!$blocks || $used+$slots>STEM_STUDIO_TABLE_MAX_CELLS) {
             $blocks[]=['rows'=>$base,'first'=>$r,'points'=>0];

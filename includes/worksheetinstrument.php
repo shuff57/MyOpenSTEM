@@ -150,7 +150,7 @@ final class StemStudioInstrument {
         $lo=$left+strlen($a); $hi=$right-1;
         $span=$hi-$lo+1;
         if ($wall>.04*$this->h || abs(strlen($a)-strlen($b))>2 || $span<max(14,4*$wall) ||
-            ($kind==='thermometer'?($span>.34*$this->h):($span<.30*$this->h))) return null;
+            ($kind==='thermometer'?($span>.34*$this->h):($span<.22*$this->h))) return null;
         $pair='';
         foreach ($this->rows as $row) $pair.=($row[$lo-1-intdiv(strlen($a),2)]==='#' && $row[$right+intdiv(strlen($b),2)]==='#')?'#':'.';
         if (preg_match_all('/#{'.(int)ceil(.4*$this->h).',}/',$pair,$m,PREG_OFFSET_CAPTURE)!==1) return null;
@@ -217,20 +217,38 @@ final class StemStudioInstrument {
     private function column(int $lo,int $hi,int $top,int $end): ?float {
         $span=$hi-$lo+1;
         $center=intdiv($lo+$hi,2);
-        $first=null;
+        $first=$stemWidth=$seam=null;
+        $joined=false;
         for ($y=$top;$y<$end;++$y) {
             $row=substr($this->rows[$y],$lo,$span);
             $red=substr_count($row,'R');
             if (!$red && $first===null) continue;
             if ($first===null) $first=$y;
-            if ($y>=$end-.35*$span) {
-                if (!in_array($this->rows[$y][$center],['#','R'],true)) return null;
+            // An outlined bulb can meet a slender stem just above the
+            // foot of the parallel walls. Only a single short, dark rim
+            // can interrupt the red centre, followed by a widening fill.
+            if ($this->rows[$y][$center]==='#' && $y>=$end-.50*$span) {
+                $seam??=$y;
+                if ($joined || $y-$seam+1>max(2,.12*$span) ||
+                    strspn($row,'#',intdiv($span,2)-2,5)!==5) return null;
                 continue;
             }
-            $run=strspn($row,'R',strpos($row,'R')?:0);
-            if ($red<.50*$span || $run!==$red || abs(strpos($row,'R')+.5*$run-.5*$span)>.08*$span) return null;
+            if ($this->rows[$y][$center]!=='R') return null;
+            $start=strpos($row,'R');
+            if (strspn($row,'R',$start)!==$red || abs($start+.5*$red-.5*$span)>.08*$span) return null;
+            if ($seam!==null) {
+                if ($joined && $red<$previous-1 || $red<.16*$span) return null;
+                $joined=true;
+                $previous=$red;
+                continue;
+            }
+            if ($red<.40*$span) return null;
+            $stemWidth??=$red;
+            if (min($stemWidth,$red)<.50*$span && abs($red-$stemWidth)>2 &&
+                ($y<$end-.35*$span || $red<$stemWidth)) return null;
         }
-        if ($first===null || $end-$first<.55*$span) return null;
+        if ($first===null || $end-$first<.55*$span ||
+            $seam!==null && (!$joined || $previous<.70*$span || $seam-$first<.30*$span)) return null;
         // Require a wider, centred bulb immediately below the column.
         $wide=0;
         for ($y=$end;$y<min($this->h,$end+2*$span);++$y) {

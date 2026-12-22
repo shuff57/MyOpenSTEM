@@ -26,11 +26,11 @@ function instrumentArtwork(GdImage $im): array {
     return [$page,['x'=>37,'y'=>89,'width'=>$w,'height'=>$h]];
 }
 
-function instrumentTube(bool $water,bool $left=false,string $fault=''): array {
+function instrumentTube(bool $water,bool $left=false,string $fault='',bool $slim=false): array {
     $page=imagecreatetruecolor(710,646);
     imagefill($page,0,0,0xffffff);
     $x=$water?247:300;
-    $r=$water?479:350;
+    $r=$water?($slim?411:479):350;
     $major=$water?3:4;
     $pitch=$water?22:24;
     $n=$water?18:16;
@@ -53,8 +53,20 @@ function instrumentTube(bool $water,bool $left=false,string $fault=''): array {
         }
         imagefilledrectangle($page,$x-2,538,$r+2,540,$ink);
     } else {
-        imagefilledrectangle($page,$x+8,$level,$r-8,558,$red);
-        if ($fault!=='bulb') imagefilledellipse($page,325,571,76,76,$red);
+        $inset=$slim?16:8;
+        if ($fault==='hairline') $inset=19;
+        if ($fault==='offCenter') $inset=21;
+        imagefilledrectangle($page,$x+$inset,$level,$r-($fault==='offCenter'?11:$inset),558,$red);
+        if ($fault!=='bulb') {
+            if ($slim) {
+                imagefilledellipse($page,325,553,68,68,$ink);
+                imagefilledellipse($page,325,553,60,60,$red);
+            } else imagefilledellipse($page,325,571,76,76,$red);
+        }
+        if ($fault==='ragged') imagefilledrectangle($page,$x+7,488,$r-7,490,$red);
+        if ($fault==='slice') imagefilledrectangle($page,318,523,332,523,0xffffff);
+        if ($fault==='secondRim') imagefilledrectangle($page,317,530,332,532,$ink);
+        if ($fault==='blocked') imagefilledrectangle($page,309,522,337,532,$ink);
         if ($fault==='break') imagefilledrectangle($page,$x+6,458,$r-6,462,0xffffff);
         if ($fault==='detached') imagefilledrectangle($page,$x+6,532,$r-6,536,0xffffff);
     }
@@ -162,6 +174,16 @@ $dial=instrumentQuestion('pressure gauge','5','1');
 foreach ([false,true] as $left) {
     instrumentProbe($hot,instrumentTube(false,$left),'Half degree with negative sign');
     instrumentProbe($wet,instrumentTube(true,$left),'Read bottom of meniscus');
+}
+foreach ([false,true] as $left) {
+    instrumentProbe($hot,instrumentTube(false,$left,'',true),'Fine column over an outlined bulb');
+    instrumentProbe($wet,instrumentTube(true,$left,'',true),'Slender graduated cylinder');
+    foreach (['between','missing','shift','lost','reverse','wrong'] as $fault) foreach ([false,true] as $water)
+        instrumentProbe($water?$wet:$hot,instrumentTube($water,$left,$fault,true),'Slender scale '.$fault,1);
+    foreach (['break','hairline','offCenter','slice','ragged','secondRim','blocked','bulb'] as $fault)
+        instrumentProbe($hot,instrumentTube(false,$left,$fault,true),'Slender column '.$fault,1);
+    foreach (['flat','tilted','nick','second','extra'] as $fault)
+        instrumentProbe($wet,instrumentTube(true,$left,$fault,true),'Slender vessel '.$fault,1);
 }
 instrumentProbe($dial,instrumentDial(),'Angular marks');
 instrumentProbe($dial,instrumentDial(394),'Larger angular marks');

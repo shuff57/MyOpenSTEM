@@ -47,7 +47,7 @@ def fixture(directory):
     for name in ('stemstudioauthor','stemstudiofigures','stemstudiorubrics'):
         shutil.copy(ROOT/'includes'/f'{name}.php',directory/'includes')
     for name in ('quickassessmentquestions','stemstudioactivities','stemstudiotarget','stemstudioangle','stemstudiomolecule',
-                 'stemstudiotriangle','stemstudiogrid','stemstudiopoints','stemstudioplot','stemstudiooptional','stemstudiobalancefields','worksheetlabelcontext','worksheetfigurecontext','worksheetcredit','worksheetresponseplan','worksheetproofdisplay','stemstudioverify',
+                 'stemstudiotriangle','stemstudiogrid','stemstudiopoints','stemstudioplot','stemstudiooptional','stemstudiobalancefields','worksheetlabelcontext','worksheetfigurecontext','worksheetprintednames','worksheetcredit','worksheetresponseplan','worksheetproofdisplay','stemstudioverify',
                  'stemstudioangleredraw','stemstudiosketch','worksheetparts'):
         (directory/'includes'/f'{name}.php').symlink_to(ROOT/'includes'/f'{name}.php')
     return json.loads(subprocess.check_output([os.environ.get('PHP_BIN','php'),'-r',PHP,str(directory)],cwd=ROOT))
