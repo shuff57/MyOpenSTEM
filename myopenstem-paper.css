@@ -935,6 +935,7 @@ body.stem-guide {
 .stem-counts {
     display: inline-block;
     padding-block: .25rem;
+    text-decoration: underline;
     font: 600 .9rem/1.4 var(--stem-ui-font);
 }
 
@@ -982,6 +983,13 @@ body.stem-guide {
 
 .stem-who dl > .stem-who-grade {
     border-color: var(--stem-warm);
+}
+
+.stem-scores > summary {
+    cursor: pointer;
+    padding-block: .65rem;
+    font: 700 1rem/1.4 var(--stem-ui-font);
+    color: var(--stem-action);
 }
 
 /* Teacher: students who may need help */

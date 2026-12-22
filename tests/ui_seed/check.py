@@ -189,8 +189,9 @@ def check_teacher_results(browser):
     """Each assignment says how far the class is, and opens to the names."""
     context, page = open_page(browser, "phone", "rrivera")
     go(page, "/course/course.php?cid=1")
-    assert page.locator(".stem-counts").all_inner_texts() == [
-        "6 of 8 finished", "5 of 8 finished \u00b7 4 to grade", "4 of 8 finished", "0 of 8 finished"], "wrong counts"
+    counts = [text.replace(" \u00b7 See names", "") for text in page.locator(".stem-counts").all_inner_texts()]
+    assert counts == ["6 of 8 finished", "5 of 8 finished \u00b7 4 to grade", "4 of 8 finished",
+                      "0 of 8 finished"], counts
     page.locator(".stem-counts").nth(2).click()
     page.locator(".stem-who").wait_for()
     assert overflow(page) <= 0, "results page wider than the screen"
@@ -203,6 +204,9 @@ def check_teacher_results(browser):
     page.wait_for_function("() => document.body.innerText.includes('Brooks, Devon')")
     go(page, "/course/course.php?cid=1")
     page.locator(".stem-counts").nth(1).click()
+    assert not page.locator("#myTable").is_visible(), "the full table is open before anyone asks"
+    page.locator(".stem-scores > summary").click()
+    assert page.locator("#myTable").is_visible(), "the full table does not open"
     assert page.locator("#myTable td", has_text="Needs grading").count() == 4, "ungraded work shown as a score"
     average = page.locator("#myTable tr", has_text="Average").inner_text()
     assert "100%" in average, "unscored answers counted as zeros in the average: " + average
