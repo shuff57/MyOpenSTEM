@@ -421,6 +421,14 @@ if (isset($studentid) || $stu!=0) { //show student view
 	</script>';
 
 	require_once "../header.php";
+	$stemStuName = '';
+	if ($isteacher || $istutor) {
+		$stm = $DBH->prepare('SELECT u.FirstName, u.LastName FROM imas_users AS u JOIN imas_students AS s ON s.userid = u.id WHERE u.id = ? AND s.courseid = ?');
+		$stm->execute([$stu, $cid]);
+		if ($row = $stm->fetch(PDO::FETCH_NUM)) {
+			$stemStuName = $row[0] . ' ' . $row[1];
+		}
+	}
 	if (isset($_GET['from']) && $_GET['from']=="listusers") {
         echo "<div class=breadcrumb>";
         echo $curBreadcrumb;
@@ -428,7 +436,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 	} else if ($isteacher || $istutor) {
         echo "<div class=breadcrumb>";
         echo $curBreadcrumb;
-		echo " <a href=\"gradebook.php?stu=0&cid=$cid\">Gradebook</a> &gt; ", _('Student Detail'), "</div>";
+		echo " <a href=\"gradebook.php?stu=0&cid=$cid\">Gradebook</a> &gt; ", Sanitize::encodeStringForDisplay($stemStuName !== '' ? $stemStuName : _('Student Detail')), "</div>";
 	} else {
         echo "<div class=breadcrumb>";
         echo $curBreadcrumb;
@@ -440,10 +448,8 @@ if (isset($studentid) || $stu!=0) { //show student view
 		$stemHeading = ($isteacher || $istutor) ? _('Student grades') : _('Your grades');
 		$stemWhy = '';
 		if ($isteacher || $istutor) {
-			$stm = $DBH->prepare('SELECT u.FirstName, u.LastName FROM imas_users AS u JOIN imas_students AS s ON s.userid = u.id WHERE u.id = ? AND s.courseid = ?');
-			$stm->execute([$stu, $cid]);
-			if ($row = $stm->fetch(PDO::FETCH_NUM)) {
-				$stemHeading = $row[0] . ' ' . $row[1];
+			if ($stemStuName !== '') {
+				$stemHeading = $stemStuName;
 			}
 			require_once "../includes/stemprogress.php";
 			foreach ($isteacher ? stemNeedsHelp($cid) : [] as $row) {
