@@ -408,7 +408,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         var assessver = '$aver';
         var qscolmask = $qscolmask;
 		</script>";
-    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122222g\"></script>";
+    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122223a\"></script>";
     if (!$beentaken && $aver > 1) {
         $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=6\"></script>";
     }
@@ -419,7 +419,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
     $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122222f\" type=\"text/css\" />";
     if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122222t\" type=\"text/css\" />";
+        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122223a\" type=\"text/css\" />";
     }
     $placeinhead .= '<script>
         $(function() {
@@ -427,6 +427,17 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
                $("#addbar").removeClass("footerbar").removeClass("sr-only"); 
             } 
         });
+        // with no questions yet the library comes first; once there is one, assigning comes first
+        function stemArrange(count) {
+            var form = document.querySelector("form.stem-assign"), library = document.getElementById("potential-questions");
+            if (form && library) {
+                var formIsFirst = form.compareDocumentPosition(library) & Node.DOCUMENT_POSITION_FOLLOWING;
+                if (count && !formIsFirst) { library.before(form); }
+                if (!count && formIsFirst) { library.after(form); }
+            }
+            document.querySelectorAll(".stem-when-filled").forEach(function (el) { el.hidden = !count; });
+        }
+        $(function() { stemArrange(typeof itemarray === "undefined" ? 0 : itemarray.length); });
         // the add buttons stay in view above the list, and wake up once something is ticked
         function stemAddbarState() {
             var none = $("#selq input[type=checkbox]:checked").length == 0;
@@ -560,13 +571,13 @@ if ($overwriteBody==1) {
 			</div>
 		</div>
         <div class="assignment-overview-actions">
-            <?php if (!$beentaken) { ?>
-                <a class="authoring-button" href="#potential-questions"><?php echo _('Browse question library'); ?></a>
+            <?php if (!$beentaken) { // while the assignment is empty the library is right below ?>
+                <a class="authoring-button stem-when-filled" href="#potential-questions"<?= count($jsarr) == 0 ? ' hidden' : '' ?>><?php echo _('Browse question library'); ?></a>
             <?php } ?>
             <?php if (!$beentaken && $aver > 1) { ?>
                 <a class="authoring-button" href="#quick-question"><?php echo _('Write a question'); ?></a>
             <?php } ?>
-            <a class="authoring-button" target="_blank" rel="noopener" href="<?php
+            <a class="authoring-button stem-when-filled"<?= count($jsarr) == 0 ? ' hidden' : '' ?> target="_blank" rel="noopener" href="<?php
                 echo $aver > 1 ? "$imasroot/assess2/?cid=$cid&amp;aid=$aid" : "$imasroot/assessment/showtest.php?cid=$cid&amp;id=$aid";
             ?>"><?php echo _('Preview'); ?></a>
             <a class="authoring-button" href="<?= $addassess ?>?id=<?= $aid ?>&amp;cid=<?= $cid ?>" onclick="return prePageChange()"><?= _('Assignment settings') ?></a>
@@ -597,10 +608,10 @@ if ($overwriteBody==1) {
 	<h2><?php echo _("Warning") ?></h2>
 	<p><?php echo _('Students have started this assignment, so questions can\'t be added or removed. If you change points, their scores are worked out again.'); ?>
 	</p>
-	<p><input type=button value="Clear all student attempts" onclick="window.location='addquestions2.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>&clearattempts=ask'">
-	<a href="isolateassessgrade.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>" target="_blank">
+	<p><a href="isolateassessgrade.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>" target="_blank">
 		<?php echo _('View Scores');?>
 	</a>
+	<input type=button class="stem-danger" value="<?= _('Clear all student attempts') ?>" onclick="window.location='addquestions2.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>&clearattempts=ask'">
 	</p>
 	</div>
 <?php
@@ -611,7 +622,7 @@ if ($overwriteBody==1) {
 <?php
     echo '<p id="noqs" class="no-questions"'. (count($jsarr)==0?'':' style="display:none;"') . '>';
     echo _('This assignment has no questions yet.');
-    echo !$beentaken ? ' ' . _('Browse the question library or write a question to get started.') : '';
+    echo !$beentaken ? ' ' . _('Tick questions in the library below, or write your own.') : '';
     echo '</p>';
         
 ?>
