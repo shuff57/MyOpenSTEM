@@ -146,6 +146,12 @@ def check_todo_list(browser):
             # past due and never started is listed apart, so it is not mistaken for work that can be done
             missed = ["Explain your reasoning"] if user == "jprice" else []
             assert page.locator(".stem-missed-name").all_inner_texts() == missed, "%s %s: wrong past due" % (user, path)
+            listed = page.locator("#centercontent .item .title").all_inner_texts()
+            for name in names + missed:
+                assert not any(name in row for row in listed), "%s %s: %s is listed twice" % (user, path, name)
+            if user == "jprice":
+                said = page.locator(".stem-comments a").all_inner_texts()
+                assert said == ["Linear equations practice"], "%s: %s" % (path, said)
             assert overflow(page) <= 0, "%s %s: wider than the screen" % (user, path)
         page.locator(".stem-todo li a").first.click()
         page.locator("button", has_text=re.compile(r"^\s*(Start|Resume|Continue)\s*$")).first.wait_for()
@@ -160,7 +166,8 @@ def check_status_words(browser):
     for user, words in expected.items():
         context, page = open_page(browser, "laptop", user)
         go(page, "/course/course.php?cid=1")
-        shown = " | ".join(page.locator(".stem-status").all_inner_texts())
+        # work still to do says where it stands on its To do card, the rest on its row below
+        shown = " | ".join(page.locator(".stem-status, .stem-todo-meta").all_inner_texts())
         for word in words:
             assert word in shown, "%s: no %r in %r" % (user, word, shown)
         context.close()

@@ -797,9 +797,11 @@ if ($overwriteBody==1) {
        !isset($_SESSION['ltiitemtype']) && !isset($instrPreviewId) && $_GET['folder'] == '0' && count($items) > 0;
    if ($stemShowTodo) {
        $stemMissed = [];
-       $stemTodo = stemOpenWork($cid, $userid, isset($_SESSION['stuview']), $stemMissed);
-       // said once: what is listed above does not repeat its instructions under All class work
-       echo stemTodoList($stemTodo, '../', [], $stemMissed);
+       $stemComments = [];
+       $stemTodo = stemOpenWork($cid, $userid, isset($_SESSION['stuview']), $stemMissed, $stemComments);
+       echo stemTodoList($stemTodo, '../', [], $stemMissed, $stemComments);
+       // said once: what is listed above is not listed again below
+       $GLOBALS['stemListed'] = array_flip(array_merge(array_column($stemTodo, 'aid'), array_column($stemMissed, 'aid')));
    }
    if (isset($teacherid) && $quickview !== 'on' && $_GET['folder'] == '0') {
        if (!empty($_GET['stemassigned'])) {
@@ -899,9 +901,16 @@ if ($overwriteBody==1) {
 		   echo '<p>&nbsp;</p>';
 	   } else {
 		   if ($stemShowTodo) {
-			   echo '<h2 class="stem-all-work">'._('All class work').'</h2>';
+			   ob_start();
+			   showitems($items,$_GET['folder'],false,$contentbehavior);
+			   $stemRest = ob_get_clean();
+			   if (preg_match('/class="?[^">]*\b(item|block)\b/', $stemRest)) {
+				   echo '<h2 class="stem-all-work">', _('Other class work'), '</h2>';
+			   }
+			   echo $stemRest;
+		   } else {
+			   showitems($items,$_GET['folder'],false,$contentbehavior);
 		   }
-		   showitems($items,$_GET['folder'],false,$contentbehavior);
 	   }
 
    } else {

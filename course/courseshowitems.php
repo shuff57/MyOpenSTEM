@@ -2261,6 +2261,10 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
         } else if ($itemtypes[$items[$i]][0] == 'Assessment') {
             $typeid = Sanitize::onlyInt($itemtypes[$items[$i]][1]);
             $line = $iteminfo['Assessment'][$typeid];
+            // on the class page's first level, not what To do or Past due already lists
+            if ($parent === '0' && isset($GLOBALS['stemListed'][$typeid])) {
+                continue;
+            }
             if ($line['startdate'] == 0) {
                 $startdate = _('Always');
             } else {
