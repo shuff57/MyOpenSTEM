@@ -1336,6 +1336,14 @@ export default {
 .gbmainview :is(button.slim, .gb-savebar button, .gb-after button, .scoredetails input[type=text]) {
   min-height: 2.5rem;
 }
+/* the editor's toolbar opens under the box, two rows tall: keep that room free, or it covers the button below */
+.gbmainview .gb-fbedit {
+  margin-bottom: 4.5rem;
+}
+/* a long comment grows down the screen, so the save bar waits in its place while one is being typed */
+.gbmainview:has(.gb-fbedit.mce-edit-focus) .gb-savebar-dirty {
+  position: static;
+}
 .gbmainview .scoredetails .fbbox {
   min-height: 2.75rem;
   border-color: #767b85;

@@ -353,6 +353,36 @@ def check_grading_screen(browser):
         page.get_by_role("button", name="Save Changes").click()
         page.locator(".gb-saved", has_text="15/50").wait_for()
         context.close()
+
+        # the comment editor's toolbar opens under the box, and must not land on any part of the button that saves it
+        long_comment = ["Line %d of a long comment." % n for n in range(1, 9)]
+        for size in ("laptop", "phone"):
+            for editor, lines in (("#fbgen", [" See you Monday."]), ("#fbgen", long_comment), ("#fb3", long_comment)):
+                context, page = open_page(browser, size, "rrivera")
+                go(page, "/assess2/gbviewassess.php?cid=1&aid=1&uid=4")
+                comment = page.locator(editor + ".mce-content-body")
+                comment.wait_for()
+                comment.click()
+                page.keyboard.press("Control+End")
+                for line in lines:
+                    page.keyboard.type(line)
+                    page.keyboard.press("Enter")
+                save = page.get_by_role("button", name="Save Changes").first
+                save.scroll_into_view_if_needed()
+                page.wait_for_timeout(500)
+                # the top, middle and bottom of the button each answer to the button, so nothing lies on it
+                clear = save.evaluate("""button => {
+                    const box = button.getBoundingClientRect();
+                    return [box.top + 2, box.top + box.height / 2, box.bottom - 2].map(y => {
+                        const hit = document.elementFromPoint(box.left + box.width / 2, y);
+                        return hit === button || button.contains(hit);
+                    });
+                }""")
+                assert clear == [True, True, True], \
+                    "something lies on Save Changes (%s %s %d lines): %s" % (size, editor, len(lines), clear)
+                save.click(timeout=10000)
+                page.locator(".gb-saved").wait_for()
+                context.close()
     finally:
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
 

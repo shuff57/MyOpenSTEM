@@ -17,6 +17,7 @@
     ></textarea>
     <tinymce-input
       v-else-if="canedit"
+      class="gb-fbedit"
       ref = "fbbox"
       :id="'fb' + qn"
       toolbar-location="bottom"
