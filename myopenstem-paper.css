@@ -1458,3 +1458,6 @@ body.stem-paper-shell:has(#stem-gb-options:not([open])) table#myTable.stem-gb-al
 /* settings: the way to the questions is a button, and the folded panels share one width */
 .stem-paper-shell .stem-settings-links { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-end: .75rem; }
 .stem-paper-shell #addform details { box-sizing: border-box; max-inline-size: 40rem; }
+
+/* where an assignment says its state in words, the tiny dot on its icon adds nothing */
+.stem-paper-shell .item:has(.stem-status) .circoverlay { display: none; }
