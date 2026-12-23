@@ -901,9 +901,9 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	  }
       if ($taken) {
           $page_isTakenMsg = "<p>Students have already started this assignment, so the settings that would spoil their work are turned off. ";
-          $page_isTakenMsg .=  "To change those, first clear all student attempts.</p>\n";
+          $page_isTakenMsg .=  "To change those, first clear all student attempts, under More options.</p>\n";
           $page_isTakenMsg .= "<p><a href=\"isolateassessgrade.php?cid=$cid&aid=".Sanitize::onlyInt($_GET['id'])."\" target=\"_blank\">"._('View Scores')."</a>";
-		  $page_isTakenMsg .= " <input type=button class=\"stem-danger\" value=\"Clear all student attempts\" onclick=\"window.location='addassessment2.php?cid=$cid&id=".Sanitize::onlyInt($_GET['id'])."&clearattempts=ask'\"></p>\n";
+		  $page_isTakenMsg .= "</p>\n";
       } else {
           $page_isTakenMsg = "<p>&nbsp;</p>";
       }

@@ -46,7 +46,7 @@ if ($haslogin) {
     } else if (isset($line['password']) && substr($line['password'], 0, 8) === 'cleared_') {
         $loginError = _('Your password has expired. Use the password reset link below to choose a new one.');
     } else {
-        $loginError = _('Sign-in failed. Check your username and password and try again.');
+        $loginError = _('Sign-in failed. Check your username and password and try again. Make sure Caps Lock is off, or ask your teacher for a new password.');
     }
 }
 

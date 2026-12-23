@@ -291,9 +291,9 @@ function stemGroupList($groups, $names, $detail, $viewUrl, $scores = [], $openNo
 {
     $sections = [
         'grade' => _('Needs grading'),
-        'finished' => _('Finished'),
+        'none' => _('Not started'), // who to chase comes first
         'started' => _('Started, not finished'),
-        'none' => _('Not started'),
+        'finished' => _('Finished'),
         'excused' => _('Excused'),
     ];
     $out = '<section class="stem-who" aria-labelledby="stem-who-heading"><h2 id="stem-who-heading">'
@@ -558,7 +558,8 @@ function stemSetupList($cid, $students, $newAssignmentUrl)
         $out .= '<li class="' . ($done ? 'stem-step-done' : 'stem-step-todo') . '"><span class="stem-step-mark" aria-hidden="true">'
             . ($done ? '&#10003;' : '') . '</span><span class="stem-step-name">' . $name . '</span>';
         if ($done) {
-            $out .= ' <span class="stem-step-said">' . _('Done') . '</span>';
+            // an assignment nobody can receive yet is not the end of the job
+            $out .= ' <span class="stem-step-said">' . ($url === '' && $students == 0 ? _('Done, waiting for students') : _('Done')) . '</span>';
         } else {
             if ($url !== '') {
                 $out .= ' <a class="abutton' . ($current ? ' primary' : '') . '" href="'

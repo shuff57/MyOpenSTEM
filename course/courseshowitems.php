@@ -1014,7 +1014,9 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 }
                 echo '</div>'; //itemhdr
 
-                echo filter("<div class=itemsum>{$line['summary']}</div>\n");
+                if (empty($GLOBALS['stemListed'][$typeid])) {
+                    echo filter("<div class=itemsum>{$line['summary']}</div>\n");
+                }
                 enditem($canedit); //echo "</div>\n";
 
             } else if ($line['avail'] == 1 && $line['date_by_lti'] != 1 && $line['enddate'] < $now && $line['reviewdate'] > $now) { //review show // && $nothidden
@@ -1064,7 +1066,9 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                     echo getAssessDD($i, $typeid, $parent, $items[$i], $thisaddassess, $line['ver'], $line['name']);
                 }
                 echo '</div>'; //itemhdr
-                echo filter("<div class=itemsum>{$line['summary']}</div>\n");
+                if (empty($GLOBALS['stemListed'][$typeid])) {
+                    echo filter("<div class=itemsum>{$line['summary']}</div>\n");
+                }
                 enditem($canedit); //echo "</div>\n";
             } else if ($line['avail'] == 1 && $line['date_by_lti'] != 1 && $line['enddate'] < $now && $canuselatepass) {
                 //not available but can use latepass - show greyed w latepass link

@@ -1334,3 +1334,26 @@ body.stem-paper-shell .stem-assign button:disabled {
     opacity: 1;
 }
 body.stem-paper-shell .splitbtn > button:first-child:disabled { border-right: 0 !important; }
+
+/* button and link-button edges are dark enough to see */
+.stem-paper-shell { --stem-control-border: #8a857a; }
+.stem-paper-shell :where(.midwrapper) :where(button:not([role="tab"], .primary, .primarybtn, .stem-issue-primary, .enrollment-submit, .tsortbtn, .linkbutton), input[type="button"], input[type="reset"], a.abutton:not(.primary)) {
+    border: 1px solid var(--stem-control-border);
+}
+.stem-paper-shell .stem-added-actions :is(button, a.abutton),
+.stem-paper-shell .midwrapper .itemhdr :is(a.abutton, summary) { min-block-size: 2.75rem; box-sizing: border-box; }
+.stem-paper-shell .stem-help { max-inline-size: none; }
+.stem-paper-shell .block .itemsum, .stem-paper-shell .item .itemsum { margin-inline-start: 0; padding-inline-start: 0; }
+.stem-paper-shell .stem-done { margin-block-start: .75rem; }
+
+@media (max-width: 600px) {
+    .stem-paper-shell table.stem-roster-cards > tbody > tr { align-items: center; padding: .25rem .5rem .5rem; border-color: var(--stem-border); border-radius: var(--stem-radius); background: var(--stem-surface); }
+    .stem-paper-shell .report-scroll > table.gb.stem-roster-cards { min-inline-size: 0; }
+    .stem-paper-shell table.gb.stem-roster-cards > tbody > tr > :is(th, td) { border: 0; }
+    .stem-paper-shell table.stem-roster-cards > tbody > tr > td.stem-userimg { display: none; }
+    .stem-paper-shell table.stem-roster-cards > tbody > tr > .cardtitle { flex: 1 1 8rem; background: none; }
+    .stem-paper-shell table.stem-roster-cards > tbody > tr > .cardlead { background: none; }
+    .stem-paper-shell table.stem-roster-cards > tbody > tr > td.stem-roster-actcell { order: 1; margin-inline-start: auto; }
+    .stem-paper-shell table.stem-roster-cards > tbody > tr > td:not(.cardlead, .cardtitle, .stem-roster-actcell) { order: 3; }
+    .stem-paper-shell table.stem-roster-cards > tbody > tr::after { content: ""; order: 2; flex-basis: 100%; }
+}

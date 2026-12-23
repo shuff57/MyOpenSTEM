@@ -595,6 +595,11 @@ def check_phone_layout(browser):
         context.close()
 
         context, page = open_page(browser, "phone", "rrivera")
+        go(page, "/course/listusers.php?cid=1")
+        actions = page.locator("#myTable tbody tr").first.locator(".stem-roster-row-actions > summary")
+        box = actions.bounding_box()
+        assert box and box["x"] + box["width"] <= 390, "a student's actions are off the screen: %s" % box
+
         go(page, "/course/addquestions2.php?cid=1&aid=3")
         page.locator(".questions-in-assessment tbody tr").first.wait_for()
         drawn = page.evaluate("""[...document.querySelectorAll('.questions-in-assessment tbody td')].filter(cell => {
