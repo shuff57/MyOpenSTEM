@@ -1213,3 +1213,26 @@ body.teacher-authoring-body {
 @media (max-width: 640px) {
     .teacher-authoring .authoring-alert input.stem-danger { display: block; margin: .5rem 0 0; }
 }
+
+.teacher-authoring #addbar [hidden] {
+    display: none !important;
+}
+.teacher-authoring .stem-qmenu button.dropdown-toggle {
+    min-height: 2.25rem;
+    padding: 0.25rem 0.7rem;
+    border: 1px solid var(--ta-border-strong);
+    border-radius: var(--ta-radius-small);
+    white-space: nowrap;
+}
+.teacher-authoring .assignment-tools a.stem-danger-link {
+    color: #a12b2b;
+}
+@media (max-width: 640px) {
+    .teacher-authoring .stem-qmenu button.dropdown-toggle {
+        min-height: 2.75rem;
+    }
+}
+.teacher-authoring #addbar button.plain:hover,
+.teacher-authoring #addbar button.plain:focus-visible {
+    background: var(--ta-surface-muted);
+}

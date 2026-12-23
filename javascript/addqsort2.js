@@ -1385,7 +1385,7 @@ function generateTable() {
                         html += (curitems[0][9] > 0 ? ECmark : '');
                         html +=
                             '</td><td class="stem-qmenu"><div class="dropdown"><button tabindex=0 class="dropdown-toggle plain" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
-                        html += '⋮</button><ul role="menu" class="dropdown-menu dropdown-menu-right">';
+                        html += _("Options") + ' ▾</button><ul role="menu" class="dropdown-menu dropdown-menu-right">';
                         html += '<li><a href="#" onclick="return togglegroupEC(' + i + ');">' +
                             _("Toggle Extra Credit") +
                             "</a></li>";
@@ -1512,7 +1512,7 @@ function generateTable() {
 
                         html +=
                             '</td><td class="stem-qmenu"><div class="dropdown"><button tabindex=0 class="dropdown-toggle plain" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
-                        html += '⋮</button><ul role="menu" class="dropdown-menu dropdown-menu-right">';
+                        html += _("Options") + ' ▾</button><ul role="menu" class="dropdown-menu dropdown-menu-right">';
 
                         html +=
                             '<li><a href="#" onclick="return removegrp(\'' +
@@ -1902,7 +1902,7 @@ function generateTable() {
 
                 html +=
                     '<td class="stem-qmenu"><div class="dropdown"><button tabindex=0 class="dropdown-toggle plain" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
-                html += '⋮</button><ul role="menu" class="dropdown-menu dropdown-menu-right">';
+                html += _("Options") + ' ▾</button><ul role="menu" class="dropdown-menu dropdown-menu-right">';
                 html +=
                     ' <li><a href="modquestion' +
                     (assessver > 1 ? "2" : "") +
