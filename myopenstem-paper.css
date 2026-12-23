@@ -1181,6 +1181,7 @@ body.stem-paper-shell details:is(.stem-course-more-tools, .assignment-timing)[op
 .stem-paper-shell #addform details.stem-assessment-rest { margin-block: 1rem; }
 .stem-paper-shell details.stem-assessment-rest > summary { cursor: pointer; font: 700 1.05rem/1.4 var(--stem-ui-font); padding-block: .5rem; }
 .stem-paper-shell input.stem-danger { margin-inline-start: 1.5rem; border-color: #a12b2b; color: #a12b2b; }
+.stem-paper-shell a.abutton.stem-danger { border-color: #a12b2b; color: #a12b2b; }
 @media (max-width: 640px) {
   .stem-paper-shell input.stem-danger { display: block; margin: .5rem 0 0; }
 }

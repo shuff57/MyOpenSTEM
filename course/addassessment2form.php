@@ -239,6 +239,9 @@ $vueData = array(
 
 	<details class="stem-assessment-rest"<?= $isNewAssessment ? ' open' : '' ?>>
 	<summary><?= _('More options') ?></summary>
+	<?php if (!empty($taken)) { ?>
+	<p><a class="abutton stem-danger" href="addassessment2.php?cid=<?= $cid ?>&amp;id=<?= Sanitize::onlyInt($_GET['id']) ?>&amp;clearattempts=ask"><?= _('Clear all student attempts') ?></a></p>
+	<?php } ?>
 	<fieldset>
 		<legend class="sr-only"><?php echo _('Assignment options');?></legend>
 		<div v-if="reqscoreOptions.length > 0">
