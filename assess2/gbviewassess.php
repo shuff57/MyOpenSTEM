@@ -111,7 +111,11 @@ if ((!$isltilimited || $_SESSION['ltirole']!='learner') && !$inTreeReader && !$i
     echo "&gt; <a href=\"$imasroot/course/gradebook.php?stu=$stu&cid=$cid\">"._('Student Detail')."</a> &gt; ";
   } else if ($from=="isolate") {
     echo " <a href=\"$imasroot/course/gradebook.php?stu=0&cid=$cid\">"._('Gradebook')."</a> ";
-    echo "&gt; <a href=\"$imasroot/course/isolateassessgrade.php?cid=$cid&aid=$aid\">"._('View Scores')."</a> &gt; ";
+    // the link reads as the title of the page it goes back to
+    $stm = $DBH->prepare("SELECT name FROM imas_assessments WHERE id=? AND courseid=?");
+    $stm->execute(array(Sanitize::onlyInt($aid), $cid));
+    echo "&gt; <a href=\"$imasroot/course/isolateassessgrade.php?cid=$cid&aid=$aid\">"
+      .Sanitize::encodeStringForDisplay(sprintf(_('Grades for %s'), $stm->fetchColumn(0)))."</a> &gt; ";
   } else if ($from=="gisolate") {
     echo "<a href=\"$imasroot/course/gradebook.php?stu=0&cid=$cid\">"._('Gradebook')."</a> ";
     echo "&gt; <a href=\"$imasroot/course/isolateassessbygroup.php?cid=$cid&aid=$aid\">"._('View Group Scores')."</a> &gt; ";

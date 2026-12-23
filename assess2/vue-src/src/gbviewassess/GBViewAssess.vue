@@ -9,8 +9,8 @@
         <h2><span class="pii-full-name">{{ aData.userfullname }}</span></h2>
         <h3>{{ aData.name }}</h3>
         <p v-if="canEdit && waitingTotal > 1" class="gb-left">
-          {{ $t('gradebook-position', { pos: waitingPos, total: waitingTotal }) }}
-          <progress :value="waitingPos - 1" :max="waitingTotal" aria-hidden="true"></progress>
+          {{ $t('gradebook-position', { done: waitingDone, total: waitingTotal }) }}
+          <progress :value="waitingDone" :max="waitingTotal" aria-hidden="true"></progress>
         </p>
       </template>
       <template v-else>
@@ -39,7 +39,8 @@
       </template>
 
       <p v-if="!ownWork" class="gb-summary">
-        <strong v-if="ungradedCount > 0" class="gb-todo">{{ $t('gradebook-not_graded') }}</strong>
+        <!-- with one question, its own heading already says so -->
+        <strong v-if="ungradedCount > 0 && curQuestions.length > 1" class="gb-todo">{{ $t('gradebook-not_graded') }}</strong>
         <span>{{ $t('gradebook-lastchange') }}: {{ lastchangeString }}</span>
         <span>{{ $t('gradebook-due') }}: {{ aData.enddate_disp }}</span>
         <span v-if="ungradedCount === 0 || Number(aData.gbscore) > 0">
@@ -534,7 +535,7 @@
           </strong>
           <span v-if="ungradedCount > 0"> {{ $t('gradebook-graded_of',
             { done: curQuestions.length - ungradedCount, total: curQuestions.length }) }}</span>
-          <span v-if="scoreDirty">{{ ' ' + $t('gradebook-scoredirty') }}.</span>
+          <span v-if="scoreDirty && !isSaving">{{ ' ' + $t('gradebook-scoredirty') }}.</span>
         </div>
         <p v-if="canEdit && viewFull && !showGeneral && assessFeedback === '' && (!op_oneatatime || nextVisible === -1)">
           <button type="button" class="slim" @click="showGeneral = true">{{ $t('gradebook-add_general') }}</button>
@@ -923,9 +924,10 @@ export default {
       const started = parseInt(new URLSearchParams(window.location.search).get('of') || '0', 10) || 0;
       return Math.max(started, 1 + (this.nextWaiting ? this.nextWaiting.left : 0));
     },
-    waitingPos () {
-      // skipped work stays in the list, so the position only moves when something was graded
-      return this.waitingTotal - (this.nextWaiting ? this.nextWaiting.left : 0);
+    waitingDone () {
+      // skipped work stays in the list, so the count only moves when something was graded
+      const before = this.waitingTotal - (this.nextWaiting ? this.nextWaiting.left : 0) - 1;
+      return before + (this.justSaved && this.ungradedCount === 0 ? 1 : 0);
     },
     isSaving () {
       return store.saving === 'saving';
