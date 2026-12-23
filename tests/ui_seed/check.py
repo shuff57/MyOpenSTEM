@@ -456,17 +456,19 @@ def check_create_assignment(browser):
             page.get_by_role("link", name="New assignment").first.click()
             page.get_by_label("Assignment name").fill("Friday practice")
             page.get_by_text("More settings").click()
-            assert page.locator("input[type=date]:visible, input[name=edate]:visible").count() == 1, "two due dates"
+            assert page.locator("input[name=duedate]:visible, input[name=edate]:visible").count() == 1, "two due dates"
             assert not page.locator("input[name=avail]").first.is_visible()
             later = size == "laptop"
             if later:  # a teacher who picks a later opening day keeps it
                 page.locator("input[name=sdatetype][value=sdate]").check()
-                page.locator("input[name=sdate]").fill((date.today() + timedelta(days=2)).strftime("%m/%d/%Y"))
+                page.locator("input[name=sdate]").fill((date.today() + timedelta(days=2)).isoformat())
             page.get_by_role("button", name="Next: add questions").first.click()
-            assign = page.get_by_role("button", name="Assign to students")
+            assign = page.locator("form.stem-assign button[type=submit]")
             assert assign.is_disabled(), "an empty assignment can be assigned"
             library = page.locator("#potential-questions")
-            assert assign.bounding_box()["y"] > library.bounding_box()["y"], "assigning comes before there are questions"
+            assert not assign.is_visible(), "assigning is offered before there are questions"
+            step = page.locator(".stem-steps li[aria-current=step] strong")
+            assert step.inner_text() == "Pick questions", step.inner_text()
             assert not page.get_by_role("link", name="Browse question library").is_visible()
             for index in range(3):
                 page.locator("#selq tbody input[type=checkbox]").nth(index).check()
@@ -474,6 +476,7 @@ def check_create_assignment(browser):
             page.get_by_text("Questions added.").wait_for()
             assert assign.is_enabled() and assign.is_visible()
             assert assign.bounding_box()["y"] < library.bounding_box()["y"], "assigning is left under the library"
+            assert step.inner_text() == "Check the due date", step.inner_text()
             assert page.get_by_role("link", name="Browse question library").is_visible()
             page.get_by_label("Due date").fill("2020-01-01")
             assign.click()
@@ -673,14 +676,14 @@ def check_assignment_settings(browser):
             go(page, "/course/addassessment.php?cid=1&id=3")
             due.wait_for()
             wanted = date.today() + timedelta(days=9)
-            due.fill(wanted.strftime("%m/%d/%Y"))
+            due.fill(wanted.isoformat())
             due.press("Tab")
             box = page.get_by_role("button", name="Save Changes").bounding_box()
             assert box["y"] + box["height"] <= SIZES[size][1], "%s: save is off the screen %s" % (size, box)
             page.get_by_role("button", name="Save Changes").click()
             page.wait_for_load_state("networkidle")
             go(page, "/course/addassessment.php?cid=1&id=3")
-            assert page.locator("input[name=edate]").input_value() == wanted.strftime("%m/%d/%Y"), "not saved"
+            assert page.locator("input[name=edate]").input_value() == wanted.isoformat(), "not saved"
             context.close()
     finally:
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
