@@ -303,6 +303,15 @@ export default {
     }
   },
   methods: {
+    noteUnreadable () {
+      const bad = this.active && this.$refs.main &&
+        this.$refs.main.querySelector('[id^=p] .noticetext, .mqfillin-err .noticetext');
+      if (bad) {
+        store.unreadable[this.qn] = true;
+      } else {
+        delete store.unreadable[this.qn];
+      }
+    },
     noteWrongAnswer (event) {
       // only the click that arrives there; a second one places the cursor
       const el = event.target.closest('input[type=text], [id^=mqinput-]');
@@ -598,6 +607,9 @@ export default {
     }
   },
   mounted () {
+    // the answer preview, outside this app, says when an answer can't be read
+    this.readWatcher = new MutationObserver(() => this.noteUnreadable());
+    this.readWatcher.observe(this.$refs.main, { childList: true, subtree: true });
     if (this.questionContentLoaded) {
       this.disableOutOfTries();
       this.renderAndTrack();
@@ -605,6 +617,8 @@ export default {
     }
   },
   beforeUnmount () {
+    this.readWatcher.disconnect();
+    delete store.unreadable[this.qn];
     actions.setRendered(this.qn, false);
   },
   watch: {
@@ -618,6 +632,7 @@ export default {
     active: function (newVal, oldVal) {
       this.loadQuestionIfNeeded();
       this.updateTime(newVal);
+      this.noteUnreadable();
       if (newVal === false) {
         pauseVideos(this.$refs.main);
       }

@@ -43,7 +43,7 @@
         <strong v-if="ungradedCount > 0 && curQuestions.length > 1" class="gb-todo">{{ $t('gradebook-not_graded') }}</strong>
         <span>{{ $t('gradebook-lastchange') }}: {{ lastchangeString }}</span>
         <span>{{ $t('gradebook-due') }}: {{ aData.enddate_disp }}</span>
-        <span v-if="ungradedCount === 0 || Number(aData.gbscore) > 0">
+        <span v-if="!oneScore && (ungradedCount === 0 || Number(aData.gbscore) > 0)">
           {{ $t('gradebook-gb_score') }}: <strong>{{ aData.gbscore }}/{{ aData.points_possible }}</strong>
         </span>
       </p>
@@ -459,7 +459,7 @@
                   @setversion = "changeQuestionVersion"
                   class = "med-left"
                 />
-                <span v-else-if = "!isUngraded(qdata[curQver[qn]]) && qdata[curQver[qn]].hasOwnProperty('gbscore') && qdata[curQver[qn]].gbscore !== 'N/A'">
+                <span v-else-if = "!oneScore && !isUngraded(qdata[curQver[qn]]) && qdata[curQver[qn]].hasOwnProperty('gbscore') && qdata[curQver[qn]].gbscore !== 'N/A'">
                   {{ $t('gradebook-score') }}:
                   <strong>
                     {{ qdata[curQver[qn]].gbscore }}/{{ qdata[curQver[qn]].points_possible }}
@@ -530,25 +530,13 @@
           />
         </div>
         <div v-if="canEdit">
-          <strong v-if="ungradedCount === 0 || Number(aData.assess_versions[curAver].score) > 0">
+          <strong v-if="!oneScore && (ungradedCount === 0 || Number(aData.assess_versions[curAver].score) > 0)">
             {{ $t('gradebook-attempt_score') }}: {{ curAttemptScore }}.
           </strong>
           <span v-if="ungradedCount > 0 && curQuestions.length > 1"> {{ $t('gradebook-graded_of',
             { done: curQuestions.length - ungradedCount, total: curQuestions.length }) }}</span>
           <span v-if="scoreDirty && !isSaving">{{ ' ' + $t('gradebook-scoredirty') }}.</span>
         </div>
-        <p v-if="canEdit && viewFull && !showGeneral && assessFeedback === '' && (!op_oneatatime || nextVisible === -1)">
-          <button type="button" class="slim" @click="showGeneral = true">{{ $t('gradebook-add_general') }}</button>
-        </p>
-        <gb-feedback
-          qn="gen"
-          :username="aData.userfullname"
-          :show="viewFull && !ownWork && ((canEdit && showGeneral) || assessFeedback !== '') && (!op_oneatatime || nextVisible === -1)"
-          :canedit = "canEdit"
-          :useeditor = "useEditor"
-          :value = "assessFeedback"
-          @update = "updateFeedback"
-        />
         <div v-if="op_oneatatime">
           <button
             :disabled = "prevVisible === -1"
@@ -603,6 +591,18 @@
           </button>
           <span role="status" :class="['gb-saved', { 'stem-busy': isSaving }]">{{ savedMsg }}</span>
         </div>
+        <p v-if="canEdit && viewFull && !showGeneral && assessFeedback === '' && (!op_oneatatime || nextVisible === -1)">
+          <button type="button" class="slim" @click="showGeneral = true">{{ $t('gradebook-add_general') }}</button>
+        </p>
+        <gb-feedback
+          qn="gen"
+          :username="aData.userfullname"
+          :show="viewFull && !ownWork && ((canEdit && showGeneral) || assessFeedback !== '') && (!op_oneatatime || nextVisible === -1)"
+          :canedit = "canEdit"
+          :useeditor = "useEditor"
+          :value = "assessFeedback"
+          @update = "updateFeedback"
+        />
         <div class="gb-after">
           <button
             v-if="hasExit"
@@ -704,6 +704,7 @@ export default {
       showExtras: false,
       showGeneral: false,
       savedFilters: false,
+      slowSave: false,
       nextWaiting: window.stemNextWaiting || null,
       ownWork: Boolean(window.stemOwnWork)
     };
@@ -904,17 +905,29 @@ export default {
     savedMsg () {
       if (store.saving === '') {
         return '';
+      } else if (store.saving === 'saving' && this.slowSave) {
+        return this.$t('gradebook-still_saving');
+      } else if (store.saving === 'saved' && this.canEdit && this.nextWaiting) {
+        // the same count as at the top of the page
+        return this.$t('gradebook-saved_position',
+          { done: this.waitingDone, total: this.waitingTotal, left: this.waitingTotal - this.waitingDone });
       } else if (store.saving === 'saved' && this.canEdit && this.aData.gbscore !== 'N/A' &&
         (this.ungradedCount === 0 || Number(this.aData.gbscore) > 0)
       ) {
         const saved = this.$t('gradebook-saved_score', { score: this.aData.gbscore + '/' + this.aData.points_possible });
-        if (this.nextWaiting) {
-          return saved + '. ' + this.$t('gradebook-more_waiting', { n: this.nextWaiting.left });
-        }
         return this.fromWaiting && this.ungradedCount === 0 ? saved + '. ' + this.$t('gradebook-all_graded') : saved;
       } else {
         return this.$t('gradebook-' + store.saving);
       }
+    },
+    oneScore () {
+      // one question whose score is the whole score: its score box says it, so nothing else needs to
+      if (!this.canEdit || this.curQuestions.length !== 1 || this.aData.assess_versions.length > 1 ||
+        this.curQuestions[0].length > 1 || this.aData.hasOwnProperty('scoreoverride')
+      ) {
+        return false;
+      }
+      return this.ungradedCount > 0 || Number(this.aData.gbscore) === Number(this.curQuestions[0][0].gbscore);
     },
     justSaved () {
       return store.saving === 'saved';
@@ -1276,6 +1289,21 @@ export default {
     this.$nextTick(window.sendLTIresizemsg);
   },
   watch: {
+    isSaving (saving) {
+      window.clearTimeout(this.slowTimer);
+      this.slowSave = false;
+      if (saving) {
+        this.slowTimer = window.setTimeout(() => { this.slowSave = true; }, 4000);
+      }
+    },
+    assessInfoLoaded (loaded) {
+      // the breadcrumb ends with what this page is about, once the server has said this viewer may see it
+      const crumb = document.getElementById('stem-crumb');
+      const name = loaded && (this.ownWork ? this.aData.name : this.aData.userfullname);
+      if (crumb && name) {
+        crumb.textContent = name;
+      }
+    },
     justSaved (saved) {
       // the release went out with that save, and its checkbox is gone
       if (saved) {
@@ -1304,6 +1332,9 @@ export default {
 }
 .gbmainview > div {
   margin-bottom: 16px;
+}
+.gbmainview > div:empty {
+  margin: 0;
 }
 .gb-summary {
   display: flex;
@@ -1340,6 +1371,7 @@ export default {
 }
 .gb-savebar-dirty {
   position: sticky;
+  top: 0;
   bottom: 0;
   z-index: 20;
   /* reads as a bar floating over the page, not as part of what is under it */
@@ -1351,9 +1383,13 @@ export default {
 .gbmainview :is(button.slim, .gb-savebar button, .gb-after button, .scoredetails input[type=text]) {
   min-height: 2.5rem;
 }
-/* the editor's toolbar opens under the box, two rows tall: keep that room free, or it covers the button below */
-.gbmainview .gb-fbedit {
+/* The editor's toolbar opens under the box, two rows tall: once a box has been used its room stays free, or the
+   toolbar would cover the button below. It stays after the box is left, so that button never moves under a click. */
+.gbmainview .gb-fbopen .gb-fbedit {
   margin-bottom: 4.5rem;
+}
+.gbmainview .scoredetails input[type=text] {
+  margin-inline-end: .4rem;
 }
 /* a long comment grows down the screen, so the save bar waits in its place while one is being typed */
 .gbmainview:has(.gb-fbedit.mce-edit-focus) .gb-savebar-dirty {

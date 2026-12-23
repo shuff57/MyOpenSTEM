@@ -12,7 +12,11 @@
         >
           {{ curScorePoints }}
         </span> <span v-if="!isDrill" class="med-left subdued">
-          {{ curAnswered }}
+          <template v-if="dotKey">
+            <span aria-hidden="true">{{ $t('header-answered_key', { n: qAttempted, tot: ainfo.questions.length }) }}</span>
+            <span class="sr-only">{{ curAnswered }}</span>
+          </template>
+          <template v-else>{{ curAnswered }}</template>
         </span>
       </div>
       <span
@@ -179,6 +183,12 @@ export default {
         ? answered + ', ' + this.$t('header-to_retry', { n: this.toRetry })
         : answered;
     },
+    dotKey () {
+      // the numbered steps mark an answered question with a dot; the count says what the dot means
+      return this.ainfo.displaymethod === 'skip' && this.toRetry === 0 &&
+        this.ainfo.questions.some((q, i) => q.status === 'attempted' ||
+          (q.status === 'unattempted' && this.qsAttempted[i] === 1));
+    },
     toRetry () {
       // answered, marked not right, and still open
       if (!this.ainfo.show_scores_during || this.ainfo.submitby !== 'by_question') {
@@ -272,7 +282,10 @@ export default {
       return store.saveFailed;
     },
     saveStatusMsg () {
-      if (this.saveStatus === 1) {
+      if (Object.keys(store.unreadable).length > 0 && this.saveStatus !== 3 && store.submittingQns.length === 0) {
+        // the answer on screen cannot be read yet, so neither "Saving" nor "Progress saved" would be fair
+        return '';
+      } else if (this.saveStatus === 1) {
         return this.$t('header-work_saving');
       } else if (this.saveStatus === 2) {
         return this.$t('header-work_saved');
