@@ -2598,7 +2598,7 @@ document.addEventListener('click', function (e) {
 		return;
 	}
 	var boxes = cell.querySelectorAll('input[type=checkbox]');
-	if (boxes.length === 1 && !cell.querySelector('a, button, select')) {
+	if (boxes.length === 1 && !cell.querySelector('a, button, select, textarea, input:not([type=checkbox])')) {
 		boxes[0].click();
 	}
 });

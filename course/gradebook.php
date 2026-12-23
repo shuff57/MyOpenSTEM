@@ -1019,7 +1019,8 @@ function gbstudisp($stu) {
 	}
 	echo "<form method=\"post\" id=\"qform\" action=\"gradebook.php?".Sanitize::fullQueryString($_SERVER['QUERY_STRING'])."&uid=" . Sanitize::onlyInt($stu) . "\">";
 	//echo "<input type='button' onclick='conditionalColor(\"myTable\",1,50,80);' value='Color'/>";
-	echo '<table id="myTable" class="gb gbstu" style="position:relative;">';
+	// a student reading their own grades gets the narrower student column
+	echo '<table id="myTable" class="gb gbstu', (!$isteacher && !$istutor) ? ' stem-own' : '', '" style="position:relative;">';
 	echo '<thead><tr>';
 	$sarr = array();
 	if ($stu>0 && $isteacher) {

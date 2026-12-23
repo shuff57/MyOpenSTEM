@@ -1191,19 +1191,19 @@ body.stem-paper-shell details:is(.stem-course-more-tools, .assignment-timing)[op
 }
 
 /* One button everywhere. The baseline sits in :where(), so primary, plain and link buttons keep their own look. */
-.stem-paper-shell :where(.midwrapper) :where(button:not([role="tab"]), input[type="button"], input[type="reset"]) {
+.stem-paper-shell :where(.midwrapper) :where(button:not([role="tab"], .primary, .primarybtn, .stem-issue-primary, .enrollment-submit), input[type="button"], input[type="reset"]) {
     border: 1px solid var(--stem-border);
     border-radius: var(--stem-radius);
     background-color: var(--stem-surface);
     color: var(--stem-action);
 }
 
-.stem-paper-shell :where(.midwrapper) :where(button:not([role="tab"]), input[type="button"], input[type="reset"]):is(:hover, :focus) {
+.stem-paper-shell :where(.midwrapper) :where(button:not([role="tab"], .primary, .primarybtn, .stem-issue-primary, .enrollment-submit), input[type="button"], input[type="reset"]):is(:hover, :focus) {
     background-color: var(--stem-tint);
 }
 
 /* the legacy sheet tints a disabled button lavender under the pointer */
-.stem-paper-shell :where(.midwrapper) :where(button:not([role="tab"]), input[type="button"], input[type="reset"]):disabled {
+.stem-paper-shell :where(.midwrapper) :where(button:not([role="tab"], .primary, .primarybtn, .stem-issue-primary, .enrollment-submit), input[type="button"], input[type="reset"]):disabled {
     background-color: var(--stem-surface);
 }
 
@@ -1285,7 +1285,7 @@ body.stem-paper-shell .midwrapper input:is([type="checkbox"], [type="radio"]):no
 /* A student's home, class and grades pages share one centred column */
 .stem-home.stem-home-student > :is(.stem-home-top, .stem-todo, #homefullwidth, details, p),
 .stem-course-page #centercontent:has(> .stem-todo),
-.stem-paper-shell .midwrapper:has(table.gbstu):not(:has(table.gbstu input[type="checkbox"])) > :not(.breadcrumb, .clear) {
+.stem-paper-shell .midwrapper:has(table.stem-own) > :not(.breadcrumb, .clear) {
     box-sizing: border-box;
     max-inline-size: 52rem;
     margin-inline: auto;
