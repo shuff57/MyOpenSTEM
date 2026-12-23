@@ -1743,7 +1743,7 @@ function roundForDisp(val) {
              }
          } else {
              if (!str.match(/^\s*(\+|\-)?(\d+\.?\d*|\.\d+|\d*\.?\d*\s*E\s*[\-\+]?\d+)\s*$/)) {
-                 err += _("We can't read that. Use a number, like 4 or 2.5.");
+                 err += _("We can't read that. Type one number, like 4 or 2.5. Letters and fractions don't work here.");
              }
          }
      }

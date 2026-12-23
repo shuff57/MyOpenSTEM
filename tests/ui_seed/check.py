@@ -336,7 +336,9 @@ def check_grading_screen(browser):
         assert page.locator(".gb-todo").count() == 1, "it must say once that it is ungraded"
         shown = re.sub("[" + chr(0x2068) + chr(0x2069) + "]", "", page.locator(".gbmainview").first.inner_text())
         assert "0/10" not in shown, "work waiting for a grade is shown as a zero"
-        assert "0 of 1 question graded." in shown, "no count of what is graded"
+        assert "0 of " in page.locator(".gb-left").inner_text().replace(chr(0x2068), "").replace(chr(0x2069), ""), \
+            "no count of what is graded"
+        assert "question graded" not in shown, "one question is counted twice"
         assert "Time spent" not in shown, "timing sits under the question before anyone asks"
         first = page.locator(".gb-savebar button").first.inner_text()
         assert first.startswith("Save and grade next"), "saving and moving on is not the first button: " + first

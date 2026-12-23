@@ -533,7 +533,7 @@
           <strong v-if="ungradedCount === 0 || Number(aData.assess_versions[curAver].score) > 0">
             {{ $t('gradebook-attempt_score') }}: {{ curAttemptScore }}.
           </strong>
-          <span v-if="ungradedCount > 0"> {{ $t('gradebook-graded_of',
+          <span v-if="ungradedCount > 0 && curQuestions.length > 1"> {{ $t('gradebook-graded_of',
             { done: curQuestions.length - ungradedCount, total: curQuestions.length }) }}</span>
           <span v-if="scoreDirty && !isSaving">{{ ' ' + $t('gradebook-scoredirty') }}.</span>
         </div>
@@ -926,8 +926,8 @@ export default {
     },
     waitingDone () {
       // skipped work stays in the list, so the count only moves when something was graded
-      const before = this.waitingTotal - (this.nextWaiting ? this.nextWaiting.left : 0) - 1;
-      return before + (this.justSaved && this.ungradedCount === 0 ? 1 : 0);
+      const left = this.nextWaiting ? this.nextWaiting.left : 0;
+      return this.waitingTotal - left - (this.ungradedCount > 0 ? 1 : 0);
     },
     isSaving () {
       return store.saving === 'saving';

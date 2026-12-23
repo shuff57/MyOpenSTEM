@@ -252,7 +252,10 @@ export default {
     saveStatus () {
       // returns 0 if nothing to display, 1 if saving, 2 if saved, 3 if ready to save
       // if (this.ainfo.submitby === 'by_assessment') {
-      if (store.autoSaving || store.submittingQns.length > 0) {
+      // a change waiting its few seconds to be saved is already being saved, to whoever reads this
+      if (store.autoSaving || store.submittingQns.length > 0 ||
+        (Object.keys(store.autosaveQueue).length > 0 && !store.saveFailed)
+      ) {
         return 1;
       } else if (Object.keys(store.autosaveQueue).length === 0 &&
         !store.somethingDirty

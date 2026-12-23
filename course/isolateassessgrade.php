@@ -198,7 +198,7 @@
 	$itemAnalysisPage = $aver > 1 ? 'gb-itemanalysis2.php' : 'gb-itemanalysis.php';
 	echo '<a class="abutton" href="'.$itemAnalysisPage.'?cid='.$cid.'&amp;aid='.$aid.'">'._('Results by question').'</a></div>';
 	if ($aver > 1 && isset($teacherid) && !isset($_SESSION['stuview'])) {
-	    echo '<p class="small">'._('AI grade review suggests scores for written answers. You choose which to apply.').'</p>';
+	    echo '<p>'._('AI grade review suggests scores for written answers. You choose which to apply.').'</p>';
 	}
 	$stemGradeTools = ob_get_clean();
 

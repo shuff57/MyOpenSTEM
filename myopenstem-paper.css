@@ -1468,3 +1468,13 @@ body.stem-paper-shell:has(#stem-gb-options:not([open])) table#myTable.stem-gb-al
   .stem-paper-shell .stem-waiting li a::after { content: ""; position: absolute; inset: 0; }
   .stem-paper-shell #qform button.linkbutton[onclick*="chkAllNone"] { min-block-size: 2.75rem; min-inline-size: 2.75rem; }
 }
+
+/* new assignment: name, type and due date make one column, date and time apart */
+.stem-paper-shell #addform #app input[type="date"] + label + input[type="time"] { margin-inline-start: .5rem; }
+.stem-paper-shell #addform:has(.stem-assessment-start) :is(#name, #quick-assessment-type) { box-sizing: border-box; inline-size: min(20rem, 100%); }
+.stem-paper-shell #addform:has(.stem-assessment-start) :is(#duedate, #duetime) { box-sizing: border-box; inline-size: min(9.75rem, 48%); }
+/* the class list's Practice button is the same size and line as Start */
+.stem-paper-shell .stem-practice { box-sizing: border-box; justify-content: center; padding-inline: 1rem; border: 1px solid var(--stem-action); border-radius: var(--stem-radius); font: 600 .9rem/1 var(--stem-ui-font); text-decoration: none; }
+/* long names wrap in the phone gradebook instead of running into the scores */
+@media (max-width: 640px) { .stem-paper-shell table#myTable.stem-gb-all div.trld { white-space: normal; } }
+.stem-paper-shell a.abutton.stem-grade-review-link { font-weight: 400; }
