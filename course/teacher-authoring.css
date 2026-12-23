@@ -896,6 +896,24 @@ body.teacher-authoring-body {
     width: 1px;
     padding: 0;
 }
+@media (max-width: 640px) {
+    /* only the add button follows the list: the whole group covered a fifth of a phone screen */
+    .teacher-authoring #addbar[data-always]:not(.sr-only) {
+        display: contents;
+    }
+    .teacher-authoring #addbar[data-always] > .splitbtn {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        display: flex;
+        margin: 0;
+        padding: 8px 0;
+        background: var(--ta-surface);
+    }
+    .teacher-authoring #addbar[data-always] > :not(.splitbtn) {
+        margin-bottom: 6px;
+    }
+}
 
 /* Part points editor */
 .teacher-authoring .part-points-card {
@@ -1061,6 +1079,14 @@ body.teacher-authoring-body {
         color: var(--ta-muted);
         font-size: 0.82rem;
         font-weight: 600;
+    }
+    /* the card is the box: its cells keep no fill or line of their own */
+    .stem-paper-shell .teacher-authoring table.narrowcards > tbody > tr > :is(th, td) {
+        border: 0;
+        background: transparent;
+    }
+    .teacher-authoring .questions-in-assessment > tbody > tr {
+        align-items: center;
     }
     .teacher-authoring .questions-in-assessment > tbody > tr > td.cardtitle {
         flex-basis: calc(100% - 5.5rem);
