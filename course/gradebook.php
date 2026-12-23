@@ -1433,7 +1433,7 @@ function gbstudisp($stu) {
 		echo '<button type="submit" value="Save Changes" style="display:none"; id="savechgbtn">', _('Save Changes'), '</button> ';
 		echo _('Check:'), ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'assesschk[]\',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'assesschk[]\',false)">', _('None'), '</button> ';
 		echo _('With selected:');
-		echo '<script>$(function(){var f=$("#savechgbtn").closest("form");function upd(){var none=!f.find(\'input[name="assesschk[]"]:checked\').length;f.find(\'button[name="posted"]\').prop("disabled",none).attr("title",none?', json_encode(_('Tick assignments first'), JSON_HEX_APOS), ':"");}f.on("change click","input[type=checkbox], .linkbutton",function(){setTimeout(upd,0);});setTimeout(upd,0);});</script>';
+		echo '<script>$(function(){var f=$("#savechgbtn").closest("form");function upd(){var none=!f.find(\'input[name$="chk[]"]:checked\').length;f.find(\'button[name="posted"]\').prop("disabled",none).attr("title",none?', json_encode(_('Tick assignments first'), JSON_HEX_APOS), ':"");}f.on("change click","input[type=checkbox], .linkbutton",function(){setTimeout(upd,0);});setTimeout(upd,0);});</script>';
 		echo ' <button type="submit" value="Make Exception" name="posted">',_('Make Exception'),'</button> ';
 		echo ' <button type="submit" value="Excuse Grade" name="posted" onclick="return confirm(\'Are you sure you want to excuse these grades?\')">',_('Excuse Grade'),'</button> ';
 		echo ' <button type="submit" value="Un-excuse Grade" name="posted" onclick="return confirm(\'Are you sure you want to un-excuse these grades?\')">',_('Un-excuse Grade'),'</button> '.Sanitize::encodeStringForDisplay($lpmsg).'';
@@ -2123,11 +2123,8 @@ function gbinstrdisp() {
 		echo '<span class="pii-full-name">'.Sanitize::encodeStringForDisplay($gbt[$i][0][0]).'</span>';
 		echo '</a></label>';
 		if ($gbt[$i][0][0]!="Averages" && $catfilter<0 && !$hidepast) {
-			$stemPoints = $availshow==3 || $gbt[0][4][0]==0;
-			if (!$stemPoints && isset($gbt[$i][3][$availshow])) {
-				echo ' <span class="stem-row-total">', round($gbt[$i][3][$availshow], 1), '%</span>';
-			} else if ($stemPoints && !empty($gbt[$i][3][4+$availshow])) {
-				echo ' <span class="stem-row-total">', round(100*$gbt[$i][3][$availshow]/$gbt[$i][3][4+$availshow], 1), '%</span>';
+			if (!empty($gbt[$i][3][4+$availshow])) {
+				echo ' <span class="stem-row-total" hidden>', round(100*$gbt[$i][3][$availshow]/$gbt[$i][3][4+$availshow], 1), '%</span>';
 			}
 		}
 		if (!empty($gbt[$i][4][3]) &&  $gbt[$i][4][3]==1) {

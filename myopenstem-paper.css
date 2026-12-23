@@ -1186,7 +1186,6 @@ body.stem-paper-shell details:is(.stem-course-more-tools, .assignment-timing)[op
 }
 
 /* the total beside a name, where the total column is a long swipe away */
-.stem-row-total { display: none; font-size: .85em; color: var(--stem-quiet); }
 @media (max-width: 640px) {
-    .stem-row-total { display: inline; }
+    .stem-row-total[hidden] { display: inline; font-size: .85em; color: var(--stem-quiet); }
 }

@@ -287,7 +287,7 @@ function stemCountWords($groups)
  * @param array  $detail  uid => extra words after a name ("3 of 5", "80%")
  * @param string $viewUrl link to a student's work, without the uid
  */
-function stemGroupList($groups, $names, $detail, $viewUrl, $scores = [])
+function stemGroupList($groups, $names, $detail, $viewUrl, $scores = [], $openNotStarted = false)
 {
     $sections = [
         'grade' => _('Needs grading'),
@@ -320,7 +320,7 @@ function stemGroupList($groups, $names, $detail, $viewUrl, $scores = [])
             $out .= '<ul>';
             foreach ($uids as $uid) {
                 $name = Sanitize::encodeStringForDisplay($names[$uid] ?? '');
-                if ($key !== 'excused') {
+                if ($key !== 'excused' && ($key !== 'none' || $openNotStarted)) {
                     $name = '<a href="' . Sanitize::encodeStringForDisplay($viewUrl . '&uid=' . intval($uid))
                         . '">' . $name . '</a>';
                 }
