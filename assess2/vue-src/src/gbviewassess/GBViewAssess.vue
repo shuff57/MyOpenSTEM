@@ -8,9 +8,9 @@
         <h1>{{ $t(canEdit ? 'gradebook-grade_title' : 'gradebook-detail_title') }}</h1>
         <h2><span class="pii-full-name">{{ aData.userfullname }}</span></h2>
         <h3>{{ aData.name }}</h3>
-        <p v-if="canEdit && (nextWaiting || gradeDone > 0)" class="gb-left">
-          {{ $t('gradebook-position', { pos: gradeDone + 1, total: waitingTotal }) }}
-          <progress :value="gradeDone" :max="waitingTotal" aria-hidden="true"></progress>
+        <p v-if="canEdit && waitingTotal > 1" class="gb-left">
+          {{ $t('gradebook-position', { pos: waitingPos, total: waitingTotal }) }}
+          <progress :value="waitingPos - 1" :max="waitingTotal" aria-hidden="true"></progress>
         </p>
       </template>
       <template v-else>
@@ -578,7 +578,7 @@
             type = "button"
             :disabled = "!canSave"
             class = "primary"
-            @click = "submitChanges(false, nextWaiting.url + '&done=' + (gradeDone + 1))"
+            @click = "submitChanges(false, nextWaiting.url + '&of=' + waitingTotal)"
           >
             {{ $t(nothingToSave ? 'gradebook-grade_next' : 'gradebook-save_grade_next', { name: nextWaiting.name }) }}
           </button>
@@ -918,11 +918,14 @@ export default {
     justSaved () {
       return store.saving === 'saved';
     },
-    gradeDone () {
-      return parseInt(new URLSearchParams(window.location.search).get('done') || '0', 10) || 0;
-    },
     waitingTotal () {
-      return this.gradeDone + 1 + (this.nextWaiting ? this.nextWaiting.left : 0);
+      // how many were waiting when this round started, carried along in the address
+      const started = parseInt(new URLSearchParams(window.location.search).get('of') || '0', 10) || 0;
+      return Math.max(started, 1 + (this.nextWaiting ? this.nextWaiting.left : 0));
+    },
+    waitingPos () {
+      // skipped work stays in the list, so the position only moves when something was graded
+      return this.waitingTotal - (this.nextWaiting ? this.nextWaiting.left : 0);
     },
     isSaving () {
       return store.saving === 'saving';

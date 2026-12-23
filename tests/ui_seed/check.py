@@ -338,7 +338,7 @@ def check_grading_screen(browser):
             assert page.get_by_role("button", name="Save Changes").is_disabled(), "a typo can be saved as 0"
         box.fill("0")
         page.get_by_role("button", name="Save and grade next").click()
-        page.wait_for_url("**uid=7&from=waiting&done=1")
+        page.wait_for_url("**uid=7&from=waiting&of=*")
         box.wait_for()
         left = re.sub("[" + chr(0x2068) + chr(0x2069) + "]", "", page.locator(".gb-left").inner_text())
         assert re.match("Grading 2 of [3-9]", left), "no count of how far along grading is: " + left

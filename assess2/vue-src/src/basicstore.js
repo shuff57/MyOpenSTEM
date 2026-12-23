@@ -611,6 +611,8 @@ export const actions = {
     })
       .done(response => {
         if (response.hasOwnProperty('error')) {
+          // nothing below was stored: do not let the page call it saved
+          store.saveFailed = response.error !== 'already_submitted';
           this.handleError(response.error);
           if (response.error === 'already_submitted') {
             response = this.processSettings(response);
@@ -619,6 +621,7 @@ export const actions = {
           return;
         } else {
           store.errorMsg = null;
+          store.saveFailed = false;
         }
         if (response.saved_autosaves) {
           this.markAutosavesDone();
@@ -686,6 +689,7 @@ export const actions = {
         }
       })
       .fail((xhr, textStatus, errorThrown) => {
+        store.saveFailed = true;
         this.handleError(textStatus === 'parsererror' ? 'parseerror' : 'noserver');
       })
       .always(response => {

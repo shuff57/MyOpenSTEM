@@ -1378,4 +1378,4 @@ body.stem-paper-shell .splitbtn > button:first-child:disabled { border-right: 0 
 .stem-paper-shell :is(.ansred, .ansgrn) li:has(input[type="radio"]:checked) label { font-weight: 700; }
 .stem-paper-shell .ansred li:has(input[type="radio"]:checked) label::after { content: " \2717"; color: #a12b2b; }
 .stem-paper-shell .ansgrn li:has(input[type="radio"]:checked) label::after { content: " \2713"; color: #17702b; }
-.stem-paper-shell :is(.ansred, .ansgrn):has(input[type="radio"]:checked) > svg.scoremarker { display: none; }
+.stem-paper-shell :is(.ansred, .ansgrn):has(li input[type="radio"]:checked) > svg.scoremarker { display: none; }

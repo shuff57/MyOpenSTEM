@@ -132,7 +132,7 @@ export default {
       if (store.autoSaving || store.submittingQns.length > 0) {
         return this.$t('header-work_saving');
       }
-      if (Object.keys(store.autosaveQueue).length === 0 && !store.somethingDirty) {
+      if (Object.keys(store.autosaveQueue).length === 0 && !store.somethingDirty && !store.saveFailed) {
         return this.$t('summary-saved_not_turned_in');
       }
       return this.$t(store.saveFailed ? 'header-work_unsaved' : 'summary-not_turned_in');

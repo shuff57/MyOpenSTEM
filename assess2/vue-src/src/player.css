@@ -1338,7 +1338,8 @@ body:has(#app.assess-player) {
 }
 
 /* an answer that could not be read is marked on the box itself */
-#app.assess-player input[type="text"]:has(+ span > .noticetext) {
+#app.assess-player input[type="text"]:has(+ span > .noticetext),
+#app.assess-player .mathquill-math-field:has(+ span > .noticetext) {
   border: 2px solid var(--ap-danger);
 }
 #app.assess-player .assess-progress {

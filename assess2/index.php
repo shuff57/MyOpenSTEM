@@ -59,7 +59,8 @@ if (!$isdiag && ($studioOwnPreview || (isset($studentid) && !isset($_SESSION['st
     }
   }
 }
-if (!$isdiag && isset($studentid) && !isset($_SESSION['stuview'])) { // the finish screen names what is due next
+// the finish screen names what is due next, unless this session or course keeps the student on this assignment
+if (!$isdiag && isset($studentid) && !isset($_SESSION['stuview']) && !isset($_SESSION['ltiitemtype']) && empty($lockaid)) {
   require_once '../includes/stemstatus.php';
   $next = array_values(array_filter(stemOpenWork($cid, $userid), function ($w) use ($aid) {
     return $w['aid'] != $aid;
@@ -67,7 +68,7 @@ if (!$isdiag && isset($studentid) && !isset($_SESSION['stuview'])) { // the fini
   usort($next, function ($a, $b) {
     return [$a['enddate'], $a['name']] <=> [$b['enddate'], $b['name']];
   });
-  if ($next) {
+  if ($next && empty($next[0]['timed'])) { // an older timed one starts its clock on load, so it is not one click away
     $placeinhead .= '<script>window.stemNextDue=' . json_encode([
       'name' => $next[0]['name'],
       'due' => stemDueWords($next[0]['enddate'], time()),
@@ -75,7 +76,7 @@ if (!$isdiag && isset($studentid) && !isset($_SESSION['stuview'])) { // the fini
     ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) . ';</script>';
   }
 }
-$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=D-swc4gU" />';
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=BJ4L2cVG" />';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
 $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
 $placeinhead .= '<script src="'.$staticroot.'/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
@@ -133,11 +134,11 @@ if (preg_match('/Chrome\/(\d+)/', $_SERVER['HTTP_USER_AGENT'] ?? '', $matches)) 
     $isOldChrome = $chromeVersion < 105;
 }
 if ($isOldChrome) {
-  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/index-legacy.js?v=PqBAAf2p"></script>';
+  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/index-legacy.js?v=CFWrqlIa"></script>';
 } else {
 ?>
-<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/index.js?v=BhVEMXxL"></script>
-<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/index-legacy.js?v=PqBAAf2p"></script>
+<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/index.js?v=Bjclu6x_"></script>
+<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/index-legacy.js?v=CFWrqlIa"></script>
 <?php
 }
 $placeinfooter = '<div id="ehdd" class="ehdd" style="display:none;">
