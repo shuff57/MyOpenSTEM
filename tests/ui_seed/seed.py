@@ -105,6 +105,9 @@ def by_question(page, spec, marks):
             page.get_by_role("button", name="Check answer").filter(visible=True).click()
         check_json(resp.value)
         page.wait_for_load_state("networkidle")
+        # the player drops a checked answer from its auto-save queue 100ms after the press; moving on sooner than
+        # any person could would auto-save it again, and the teacher would be told it was never scored
+        page.wait_for_timeout(300)
         if i + 1 < len(spec["questions"]):
             go_next(page, i)
 
