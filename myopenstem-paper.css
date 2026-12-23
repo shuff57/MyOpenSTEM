@@ -1379,3 +1379,8 @@ body.stem-paper-shell .splitbtn > button:first-child:disabled { border-right: 0 
 .stem-paper-shell .ansred li:has(input[type="radio"]:checked) label::after { content: " \2717"; color: #a12b2b; }
 .stem-paper-shell .ansgrn li:has(input[type="radio"]:checked) label::after { content: " \2713"; color: #17702b; }
 .stem-paper-shell :is(.ansred, .ansgrn):has(li input[type="radio"]:checked) > svg.scoremarker { display: none; }
+
+/* neighbours get air: the notice under the buttons, a date above its time once they wrap */
+.stem-paper-shell .stem-done { margin-block: .9rem; }
+.stem-paper-shell :where(input[type="date"], input[type="time"]) { margin-block: .2rem; }
+.stem-paper-shell .stem-assessment-row-actions :is(a.stem-edit-questions, button.stem-assessment-more) { box-sizing: border-box; block-size: 2.75rem; display: inline-flex; align-items: center; }
