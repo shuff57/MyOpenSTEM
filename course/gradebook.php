@@ -930,7 +930,6 @@ function gbstudisp($stu) {
 			echo ' <button type="button" class="plain prevnext" id="nextstu"'.($stuidx===count($stulist)-1?' disabled':'').' onclick="stepstu(1)" title="'._('Next student').'">'._('Next').' &gt;</button>';
 			}
 			echo '<img id="updatingicon" style="display:none" src="'.$staticroot.'/img/updating.gif" alt="Updating..."/>';
-			echo ' <span class="small">('.Sanitize::encodeStringForDisplay($gbt[1][0][1]).')</span>';
 		} else {
 			$now = time();
 		}
@@ -938,14 +937,12 @@ function gbstudisp($stu) {
 		if ($stusection!='') {
 			echo ' <span class="small">Section: '.Sanitize::encodeStringForDisplay($stusection).'.</span>';
 		}
-		if ($isteacher || $istutor) {
-			$logindate = ($lastaccess>0)?tzdate('D n/j/y g:ia', $lastaccess):_('Never');
-			echo ' <span class="small">'._('Last Login: ').$logindate.'.</span>';
-		}
 		echo '</div>';
 		if ($isteacher || $istutor) {
 			echo '<details class="stem-gb-options"', (trim($gbcomment) != '' ? ' open' : ''), '><summary>',
 				_('Messages, notes and logs'), '</summary>';
+			echo '<p class="small">', _('Username: '), Sanitize::encodeStringForDisplay($gbt[1][0][1]), '. ', _('Last Login: '),
+				($lastaccess>0) ? tzdate('D n/j/y g:ia', $lastaccess) : _('Never'), '.</p>';
 		}
 		if ($isteacher) {
 			echo '<div style="clear:both;display:inline-block" class="cpmid secondary">';
@@ -1079,7 +1076,7 @@ function gbstudisp($stu) {
 			echo '<tr class="grid">';
 			if ($stu>0 && $isteacher) {
 				if ($gbt[0][1][$i][6]==0) {
-					echo '<td><input type="checkbox" name="assesschk[]" value="'.$gbt[0][1][$i][7] .'" id="chkbx'.$i.'" /></td>';
+					echo '<td><input type="checkbox" name="assesschk[]" value="'.$gbt[0][1][$i][7] .'" id="chkbx'.$i.'" aria-label="'.Sanitize::encodeStringForDisplay($gbt[0][1][$i][0]).'" /></td>';
 				} else if ($gbt[0][1][$i][6]==1) {
 					echo '<td><input type="checkbox" name="offlinechk[]" value="'.$gbt[0][1][$i][7] .'" id="chkbx'.$i.'" /></td>';
 				} else if ($gbt[0][1][$i][6]==2) {
@@ -1091,7 +1088,11 @@ function gbstudisp($stu) {
 				}
 			}
 			echo '<th class="cat'.Sanitize::onlyInt(($gbt[0][1][$i][1]%10)).'" scope="row">';
-			if ($stu>0 && $isteacher && $gbt[0][1][$i][6] >= 0 && $gbt[0][1][$i][6] < 4) {
+			// the name opens the same work the score does; a student who could still use a LatePass gets no shortcut past its warning
+			$stemWork = $stu>0 && $gbt[0][1][$i][6]==0 && $gbt[0][1][$i][15]>1 && ($isteacher ||
+				(($istutor || !empty($gbt[1][1][$i][2])) && isset($gbt[1][1][$i][0]) && ($istutor || $latepasses==0 || time()<$gbt[0][1][$i][11])));
+			$stemLabel = !$stemWork && $stu>0 && $isteacher && $gbt[0][1][$i][6] >= 0 && $gbt[0][1][$i][6] < 4;
+			if ($stemLabel) {
 				echo '<label for="chkbx'.$i.'">';
 			}
 
@@ -1134,12 +1135,15 @@ function gbstudisp($stu) {
 					}
 				}
 				echo '>';
+			} else if ($stemWork) {
+				echo '<a href="'.$assessGbUrl.'?'.Sanitize::generateQueryStringFromMap(array('stu'=>$stu, 'cid'=>$cid,
+					'aid'=>$gbt[0][1][$i][7], 'uid'=>$gbt[1][4][0])).'">';
 			}
 			echo Sanitize::encodeStringForDisplay($gbt[0][1][$i][0]);
-			if ($showlink) {
+			if ($showlink || $stemWork) {
 				echo '</a>';
 			}
-			if ($stu>0 && $isteacher && $gbt[0][1][$i][6] >= 0 && $gbt[0][1][$i][6] < 4) {
+			if ($stemLabel) {
 				echo '</label>';
 			}
 			$afterduelatepass = false;
@@ -1434,10 +1438,11 @@ function gbstudisp($stu) {
 		echo '<button type="submit" value="Save Changes" style="display:none"; id="savechgbtn">', _('Save Changes'), '</button> ';
 		echo _('Check:'), ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'assesschk[]\',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'assesschk[]\',false)">', _('None'), '</button> ';
 		echo _('With selected:');
-		echo '<script>$(function(){var f=$("#savechgbtn").closest("form");function upd(){var none=!f.find(\'input[name$="chk[]"]:checked\').length;f.find(\'button[name="posted"]\').prop("disabled",none).attr("title",none?', json_encode(_('Tick assignments first'), JSON_HEX_APOS), ':"");}f.on("change click","input[type=checkbox], .linkbutton",function(){setTimeout(upd,0);});setTimeout(upd,0);});</script>';
+		echo '<script>$(function(){var f=$("#savechgbtn").closest("form");function upd(){var none=!f.find(\'input[name$="chk[]"]:checked\').length;f.find(".stem-tick-hint").prop("hidden",!none);f.find(\'button[name="posted"]\').prop("disabled",none).attr("title",none?', json_encode(_('Tick assignments first'), JSON_HEX_APOS), ':"");}f.on("change click","input[type=checkbox], .linkbutton",function(){setTimeout(upd,0);});setTimeout(upd,0);});</script>';
 		echo ' <button type="submit" value="Make Exception" name="posted">',_('Give more time'),'</button> ';
 		echo ' <button type="submit" value="Excuse Grade" name="posted" onclick="return confirm(\'Are you sure you want to excuse these grades?\')">',_('Excuse Grade'),'</button> ';
 		echo ' <button type="submit" value="Un-excuse Grade" name="posted" onclick="return confirm(\'Are you sure you want to un-excuse these grades?\')">',_('Un-excuse Grade'),'</button> '.Sanitize::encodeStringForDisplay($lpmsg).'';
+		echo ' <span class="stem-tick-hint small">', _('Tick an assignment first'), '</span>';
 	}
 	if (!$hidepast) {
 		$stm = $DBH->prepare("SELECT stugbmode FROM imas_gbscheme WHERE courseid=:courseid");
@@ -2041,7 +2046,11 @@ function gbinstrdisp() {
 			//name
 			$thc = 'cat'.($gbt[0][1][$i][1]%10);
 			$row1 .= '<th class="'.$thc.'" data-pts="'.$gbt[0][1][$i][2].'">';
-			$row1 .= '<div>'.formatHeaderText($gbt[0][1][$i][0]).'</div></th>';
+			$stemTitle = formatHeaderText($gbt[0][1][$i][0]);
+			if ($gbt[0][1][$i][6]==0) { // the title opens everyone's grades
+				$stemTitle = '<a class="stem-gb-title" aria-label="'.Sanitize::encodeStringForDisplay(sprintf(_('Grades for %s'), $gbt[0][1][$i][0])).'" href="isolateassessgrade.php?cid='.$cid.'&amp;aid='.$gbt[0][1][$i][7].'">'.$stemTitle.'</a>';
+			}
+			$row1 .= '<div>'.$stemTitle.'</div></th>';
 			//points, due date, links
 			$d2 = '';
 			if ($gbt[0][1][$i][4]==0 || $gbt[0][1][$i][4]==3) {
@@ -2060,23 +2069,16 @@ function gbinstrdisp() {
 			}
 			//links
 			if ($gbt[0][1][$i][6]==0 ) { //online
-                $assessmentLabel = Sanitize::encodeStringForDisplay(sprintf(
-                    _('Grades for %s'), $gbt[0][1][$i][0]
-                ));
-                $assessmentGrades = '<br/><a class="small stem-assessment-grades" aria-label="'.$assessmentLabel.'" href="isolateassessgrade.php?cid='.$cid.'&amp;aid='.$gbt[0][1][$i][7].'">'._('All grades').'</a>';
 				if ($isteacher) {
 					if (!empty($gbt[0][1][$i][15]) && $gbt[0][1][$i][15]>1) {
 						$addassess = 'addassessment2.php';
 					} else {
 						$addassess = 'addassessment.php';
 					}
-					$d2 .= $assessmentGrades;
 					$d2 .= "<br/><a class=small href=\"$addassess?id={$gbt[0][1][$i][7]}&amp;cid=$cid&amp;from=gb\">". _('Settings'). "</a>";
 					if ($gbt[0][1][$i][10]==true) {
 						$d2 .= "<br/><a class=small href=\"isolateassessbygroup.php?cid=$cid&amp;aid={$gbt[0][1][$i][7]}\">". _('Group grades'). "</a>";
 					}
-				} else {
-					$d2 .= $assessmentGrades;
 				}
 			} else if ($gbt[0][1][$i][6]==1  && ($isteacher || ($istutor && $gbt[0][1][$i][8]==1))) { //offline
 				if ($isteacher) {
@@ -2253,10 +2255,13 @@ function gbinstrdisp() {
 						if ($gbt[$i][0][0]=='Averages') {
 							echo '-';
 						} else {
+							// past due and nothing turned in (not excused, extended or for another section)
+							$stemNone = ($gbt[0][1][$j][3]==0 && empty($gbt[$i][1][$j][14]) && empty($gbt[$i][1][$j][6]) && !isset($gbt[0][1][$j][17]))
+								? '<span class="stem-missing">'._('Missing').'</span>' : '-';
 							if ($gbt[0][1][$j][15] > 1) { // assess2
-								echo "<a href=\"$assessGbUrl?stu=$stu&amp;cid=$cid&amp;aid={$gbt[0][1][$j][7]}&amp;uid={$gbt[$i][4][0]}\">-</a>";
+								echo "<a href=\"$assessGbUrl?stu=$stu&amp;cid=$cid&amp;aid={$gbt[0][1][$j][7]}&amp;uid={$gbt[$i][4][0]}\">$stemNone</a>";
 							} else {
-								echo "<a href=\"gb-viewasid.php?stu=$stu&amp;cid=$cid&amp;asid=new&amp;aid={$gbt[0][1][$j][7]}&amp;uid={$gbt[$i][4][0]}\">-</a>";
+								echo "<a href=\"gb-viewasid.php?stu=$stu&amp;cid=$cid&amp;asid=new&amp;aid={$gbt[0][1][$j][7]}&amp;uid={$gbt[$i][4][0]}\">$stemNone</a>";
 							}
 						}
 					}

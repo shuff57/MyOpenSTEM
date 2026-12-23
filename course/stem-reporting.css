@@ -80,13 +80,6 @@ body.stem-reporting {
     align-items: center;
 }
 
-.stem-reporting .stem-assessment-grades {
-    display: inline-block;
-    padding-block: .2rem;
-    font-size: .8125rem;
-    font-weight: 650;
-}
-
 .stem-reporting .stem-tool-group {
     display: flex;
     flex-wrap: wrap;
