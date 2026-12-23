@@ -248,6 +248,18 @@ question list. A third point, that "Add selected questions" scrolls out of reach
 still picture: the button already stayed on screen. Its pinned block was 172px tall, so on a phone only the button
 is pinned now.
 
+## Second run, started 2026-12-22
+
+The owner asked to fix the open gaps first and then work to 8.0, with at most two more gradings. All gap fixes land
+before the next grading. Same panel, effort, rubric and 81 scenes.
+
+Choices made while fixing:
+
+- **All class work stays open** under To do, although it repeats what is due: it is where each assignment's status
+  is said.
+- **Class order is the teacher's.** The class page is not regrouped by date.
+- **New class.** Three steps (students, assignment, assigned) show until all are done, with one filled button.
+
 ## Scenes
 
 Fixed before the baseline: every grade uses the whole set, so scores compare. `tests/ui_seed/capture.py` takes them

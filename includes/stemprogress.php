@@ -526,6 +526,46 @@ function stemAssignedNotice($cid, $aid, $items, $noStudents = false)
     return '<p class="stem-done" role="status">' . implode(' ', $said) . '</p>';
 }
 
+/**
+ * The three things that make a class ready, shown until all are done. Only the first one still to do has a
+ * filled button.
+ * @return string HTML, or '' when the class has students and an assignment they can see
+ */
+function stemSetupList($cid, $students, $newAssignmentUrl)
+{
+    global $DBH;
+    $stm = $DBH->prepare('SELECT COUNT(*),SUM(avail>0) FROM imas_assessments WHERE courseid=?');
+    $stm->execute([$cid]);
+    [$made, $shown] = $stm->fetch(PDO::FETCH_NUM);
+    $steps = [
+        [_('Add your students'), $students > 0, 'addstudents.php?cid=' . (int) $cid, _('Add students'), ''],
+        [_('Make an assignment'), $made > 0, $newAssignmentUrl, _('New assignment'), ''],
+        [_('Assign it to your class'), $shown > 0, '', '', _('Add questions to the assignment, then choose Assign to students.')],
+    ];
+    if (!in_array(false, array_column($steps, 1), true)) {
+        return '';
+    }
+    $current = true;
+    $out = '<div class="stem-setup' . ($students > 0 ? '' : ' stem-no-students') . '"><h2>' . _('Get your class ready') . '</h2><ol>';
+    foreach ($steps as [$name, $done, $url, $button, $how]) {
+        $out .= '<li class="' . ($done ? 'stem-step-done' : 'stem-step-todo') . '"><span class="stem-step-mark" aria-hidden="true">'
+            . ($done ? '&#10003;' : '') . '</span><span class="stem-step-name">' . $name . '</span>';
+        if ($done) {
+            $out .= ' <span class="stem-step-said">' . _('Done') . '</span>';
+        } else {
+            if ($url !== '') {
+                $out .= ' <a class="abutton' . ($current ? ' primary' : '') . '" href="'
+                    . Sanitize::encodeStringForDisplay($url) . '">' . $button . '</a>';
+            } else {
+                $out .= ' <span class="stem-step-said">' . $how . '</span>';
+            }
+            $current = false;
+        }
+        $out .= '</li>';
+    }
+    return $out . '</ol></div>';
+}
+
 function stemInClosedFolder($items, $itemid, $closed = false)
 {
     foreach ((array) $items as $item) {

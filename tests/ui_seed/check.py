@@ -467,6 +467,10 @@ def check_join_class(browser):
         page.get_by_label("Class key").fill("river42")
         page.get_by_role("button", name="Join class").click()
         page.get_by_text("You are already in Algebra 1 - Period 3.").wait_for()
+        go(page, "/forms.php?action=enroll")
+        page.get_by_label("Class ID").fill(" " + BASE + "/directaccess.php?cid=1&ekey=river42 ")
+        page.get_by_role("button", name="Join class").click()
+        page.get_by_text("You are already in Algebra 1 - Period 3.").wait_for()
         context.close()
     finally:
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)

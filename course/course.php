@@ -768,11 +768,21 @@ if ($overwriteBody==1) {
        echo '<div class="stem-course-actions">';
        // one filled button per state: an empty class wants students, then waiting work wants grading
        $stemFolderHome = $_GET['folder'] == '0';
-       $stemNoStudents = $stemFolderHome && !empty($CFG['GEN']['stem_add_students_by_name']) && count(stemRoster($cid)) == 0;
+       $stemByName = $stemFolderHome && !empty($CFG['GEN']['stem_add_students_by_name']);
+       $stemStudents = $stemByName ? count(stemRoster($cid)) : 0;
+       $stemNoStudents = $stemByName && $stemStudents == 0;
        $stemToGrade = $stemFolderHome ? count(stemWaitingList($cid)) : 0;
-       echo '<a class="abutton'.($stemNoStudents || $stemToGrade > 0 ? '' : ' primary').'" href="'.Sanitize::encodeStringForDisplay($addAssessmentUrl).'">'._('New assignment').'</a>';
-       if (!isset($CFG['CPS']['leftnavtools']) || !in_array($CFG['CPS']['leftnavtools'], [false, 'limited'], true)) {
-           echo '<a class="abutton" href="gradebook.php?cid='.$cid.'">'._('Open gradebook').'</a>';
+       $stemSetup = $stemByName ? stemSetupList($cid, $stemStudents, $addAssessmentUrl) : '';
+       // waiting work comes first; a brand-new class has its buttons in the setup steps instead
+       if ($stemToGrade > 0) {
+           echo '<a class="abutton primary stem-grade-now" href="report-ungraded.php?cid='.$cid.'">'
+               . sprintf(_('Grade work (%d waiting)'), $stemToGrade) . '</a>';
+       }
+       if ($stemSetup === '' || count($items) > 0) {
+           echo '<a class="abutton'.($stemSetup !== '' || $stemToGrade > 0 ? '' : ' primary').'" href="'.Sanitize::encodeStringForDisplay($addAssessmentUrl).'">'._('New assignment').'</a>';
+           if (!isset($CFG['CPS']['leftnavtools']) || !in_array($CFG['CPS']['leftnavtools'], [false, 'limited'], true)) {
+               echo '<a class="abutton" href="gradebook.php?cid='.$cid.'">'._('Open gradebook').'</a>';
+           }
        }
        echo '</div>';
    }
@@ -793,14 +803,7 @@ if ($overwriteBody==1) {
            $stemSaid = stemAssignedNotice($cid, Sanitize::onlyInt($_GET['stemassigned']), $items, $stemNoStudents);
            echo $stemSaid;
        }
-       if ($stemNoStudents) {
-           echo '<div class="stem-no-students">' . (empty($stemSaid) ? '<p>' . _('Your class has no students yet.') . '</p>' : '')
-               . '<p><a class="abutton primary" href="addstudents.php?cid=' . $cid . '">' . _('Add students') . '</a></p></div>';
-       }
-       if ($stemToGrade > 0) {
-           echo '<p class="stem-grade-now"><a class="abutton primary" href="report-ungraded.php?cid=' . $cid . '">'
-               . sprintf(_('Grade work (%d waiting)'), $stemToGrade) . '</a></p>';
-       }
+       echo $stemSetup;
        echo stemHelpList(stemNeedsHelp($cid), $cid);
    }
    if ($quickview !== 'on' && empty($ispublic) && !isset($_SESSION['ltiitemtype']) && !isset($instrPreviewId) &&
@@ -866,7 +869,9 @@ if ($overwriteBody==1) {
            }
            $tourTitle = _('Getting around this class');
        }
+       ob_start();
        stemOnboarding(_('Class tour'), $tourTitle, $courseTour, $staticroot);
+       $stemTour = ob_get_clean();
    }
 
    if (count($items)>0) {
@@ -899,13 +904,18 @@ if ($overwriteBody==1) {
    } else {
 	   if (isset($teacherid) && $quickview!='on') {
 	   	   if ($_GET['folder']=='0') {
-			echo '<p><b>',_('Your class is ready for its first assignment.'),'</b></p>';
-			echo '<p>',sprintf(_('Press New assignment to make one, or %scopy from another class%s.'),'<a href="copyitems.php?cid='.$cid.'">','</a>'),'</p>';
+			if (!empty($stemSetup)) {
+				echo '<p>',sprintf(_('You can also %scopy assignments from another class%s.'),'<a href="copyitems.php?cid='.$cid.'">','</a>'),'</p>';
+			} else {
+				echo '<p><b>',_('Your class is ready for its first assignment.'),'</b></p>';
+				echo '<p>',sprintf(_('Press New assignment to make one, or %scopy from another class%s.'),'<a href="copyitems.php?cid='.$cid.'">','</a>'),'</p>';
+			}
 	   	   }
 	   	// $_GET['folder'] is sanitized in generateadditem()
 	   	echo generateadditem($_GET['folder'],'t');
 	   }
    }
+   echo $stemTour ?? '';
    if (isset($backlink)) {
 	   echo $backlink;
    }
@@ -932,6 +942,7 @@ function makeTopMenu() {
 	global $inInstrStuView;
 	global $useleftnav;
 	global $stemHeaderBrand;
+	global $DBH;
 
 	if (isset($teacherid) || $inInstrStuView) {
 		if ($stemHeaderBrand !== null) {
@@ -941,6 +952,12 @@ function makeTopMenu() {
 				'student' => [_('Student view'), 'quickview=off&stuview=on'],
 				'reorder' => [_('Reorder class items'), 'quickview=on&teachview=1'],
 			];
+			// counted over the whole class: this page's $items is only the folder being shown
+			$stm = $DBH->prepare('SELECT COUNT(*) FROM imas_items WHERE courseid=?');
+			$stm->execute([$cid]);
+			if ($stm->fetchColumn() < 2 && $view !== 'reorder') {
+				unset($views['reorder']); // nothing to put in order yet
+			}
 			echo '<nav id="viewbuttoncont" class="stem-course-views" aria-label="' . _('Class views') . '">';
 			foreach ($views as $key => [$label, $query]) {
 				$current = $key === $view ? ' class="buttonactive" aria-current="page"' : ' class="buttoninactive"';
