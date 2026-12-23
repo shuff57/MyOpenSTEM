@@ -1187,8 +1187,16 @@ body.stem-paper-shell details:is(.stem-course-more-tools, .assignment-timing)[op
 
 /* the total beside a name, where the total column is a long swipe away */
 @media (max-width: 640px) {
-    .stem-row-total[hidden] { display: inline; font-size: .85em; color: var(--stem-quiet); }
+    .stem-row-total[hidden] { display: block; padding-inline-start: 2rem; font-size: .85em; color: var(--stem-quiet); }
 }
+
+/* a button for screen readers only stays unseen, whatever size and border other buttons get */
+.stem-paper-shell .midwrapper button.sr-only { min-block-size: 0; min-inline-size: 0; border: 0; }
+
+/* the gradebook's small links are still things to press */
+.stem-paper-shell table.gb thead a.stem-gb-title { display: inline-block; padding-block: .35rem; text-decoration: underline; }
+.stem-paper-shell table.gb tr.hdr2 a.small { display: inline-block; min-inline-size: 4rem; padding-block: .4rem; font-size: .8125rem; }
+.stem-paper-shell table.gbstu td .linkbutton { min-block-size: 2.25rem; }
 
 /* One button everywhere. The baseline sits in :where(), so primary, plain and link buttons keep their own look. */
 .stem-paper-shell :where(.midwrapper) :where(button:not([role="tab"], .primary, .primarybtn, .stem-issue-primary, .enrollment-submit), input[type="button"], input[type="reset"]) {

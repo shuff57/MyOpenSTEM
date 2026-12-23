@@ -254,6 +254,17 @@ def check_gradebook_readable(browser):
     assert page.locator(".stem-row-total").first.is_visible(), "the total is only at the far right"
     assert page.get_by_role("link", name="Grade work (4 waiting)").count() == 1, "the gradebook does not say what waits"
     assert overflow(page) <= 0, "the page itself scrolls sideways"
+    name = page.locator("#myTable tbody th", has_text="Whitfield")
+    total = name.locator(".stem-row-total").bounding_box()
+    edge = name.bounding_box()
+    assert total["x"] + total["width"] <= edge["x"] + edge["width"] + 1, "the total spills into the next column"
+    sam = page.locator("#myTable tbody tr", has_text="Whitfield")
+    assert sam.locator(".stem-missing").count() == 2, "past-due work not turned in does not say Missing"
+    assert page.get_by_role("button", name="Sort Linear equations practice").count() == 1, "sorting lost the column's name"
+    page.locator("#myTable tbody tr", has_text="Brooks").get_by_role("link", name="Brooks, Devon").click()
+    page.wait_for_url("**&stu=*")
+    page.locator("#myTable tbody th").get_by_role("link", name="Linear equations practice").click()
+    page.wait_for_url("**/gbviewassess.php?*")
     context.close()
     context, page = open_page(browser, "phone", "nkim")
     go(page, "/course/gradebook.php?cid=1")

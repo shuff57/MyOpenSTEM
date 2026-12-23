@@ -149,7 +149,9 @@ Alf Magne Kalleland
 			var line = lines[k].replace(/\s+/g,' ').trim();
 			if (line) { out.push(line); }
 		}
-		return out[0] || '';
+		// a heading that is only a link (an assignment's title) still names its column
+		var title = th.querySelector('a.stem-gb-title');
+		return out[0] || (title ? title.textContent.trim() : '');
 	}
 
 	// One shared, hidden description element that all sort buttons point to.
@@ -204,7 +206,7 @@ Alf Magne Kalleland
 			for (var i = 0; i < nodes.length; i++) { btn.appendChild(nodes[i]); }
 		} else {
 			btn.classList.add("sr-only");
-			btn.textContent = _('Sort');
+			btn.textContent = (_('Sort') + ' ' + getHeaderText(th)).trim();
 			th.appendChild(btn);
 		}
 	}

@@ -482,7 +482,8 @@ function stemHelpWhy($row)
     if ($row['avg'] !== null && $row['avg'] < 60) {
         $why[] = sprintf(ngettext('scored %1$s of %2$s points on %3$d graded assignment',
             'scored %1$s of %2$s points on %3$d graded assignments', $row['scored']), round($row['got'], 1),
-            round($row['poss'], 1), $row['scored']);
+            round($row['poss'], 1), $row['scored'])
+            . ($row['missing'] > 0 ? _(', not counting missing work') : '');
     }
     if ($row['scored'] == 0) {
         $why[] = _('no graded work yet');
