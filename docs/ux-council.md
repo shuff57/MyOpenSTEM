@@ -259,6 +259,17 @@ Choices made while fixing:
   is said.
 - **Class order is the teacher's.** The class page is not regrouped by date.
 - **New class.** Three steps (students, assignment, assigned) show until all are done, with one filled button.
+- **Unreadable answers** keep their message: pressing "Check answer" still uses a try, so it must not promise otherwise.
+- **Temporary passwords** are not made reprintable.
+- **Teacher's class page** lists the items first and the view switches after them.
+- **Grading 3 locks** add one fact a still picture cannot show: on a phone "Add selected questions" stays on screen
+  while the list scrolls.
+
+Still open from the gap fixes:
+
+- S: the player drops a checked answer from its auto-save queue 100ms after the press. A move to the next question
+  inside that window (only a script is that fast) saves it again, and the teacher is told it was never scored. The
+  seed script now waits. A fix would clear the queue in `submitQuestion` before the request is marked done.
 
 ## Scenes
 
