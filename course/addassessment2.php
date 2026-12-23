@@ -721,7 +721,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
               $usedeffb = true;
               $deffb = $line['deffeedbacktext'];
           }
-          $savetitle = _("Save Changes");
+          $savetitle = _("Save changes");
           $extrefs = json_decode($line['extrefs'], true);
           if ($extrefs === null) {
           	$extrefs = array();
