@@ -42,6 +42,8 @@
       :data-readonly-question="disabled ? '' : null"
       :key="questionData.seed"
       ref = "thisqwrap"
+      @mousedown = "noteWrongAnswer"
+      @click = "selectWrongAnswer"
     />
     <question-helps
       v-if = "showHelps"
@@ -291,6 +293,24 @@ export default {
     }
   },
   methods: {
+    noteWrongAnswer (event) {
+      // only the click that arrives there; a second one places the cursor
+      const el = event.target.closest('input[type=text], [id^=mqinput-]');
+      this.enteringWrong = el && /ans(red|yel)/.test(el.className) &&
+        !el.contains(document.activeElement) ? el : null;
+    },
+    selectWrongAnswer () {
+      const el = this.enteringWrong;
+      this.enteringWrong = null;
+      if (!el) {
+        return;
+      }
+      if (el.tagName === 'INPUT') {
+        el.select();
+      } else if (window.MQ && window.MQ(el)) {
+        window.MQ(el).select();
+      }
+    },
     refreshPreviewScore (seed) {
       this.previewGradeAppliedSeed = seed;
       actions.loadQuestion(this.qn, false, false);

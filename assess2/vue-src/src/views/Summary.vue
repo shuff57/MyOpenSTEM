@@ -9,6 +9,9 @@
 
         <div class="summary-card summary-score-total">
           <summary-score-total />
+          <p v-if="ainfo.submitby === 'by_question' && !ainfo.is_lti">
+            {{ $t('summary-nothing_to_turn_in') }}
+          </p>
           <previous-attempts v-if="!manyAttempts && hasAttempts" :links-only="true" />
         </div>
 
@@ -29,7 +32,14 @@
           </ul>
         </div>
         <div v-if = "showScores">
-          <vue-tabs id="scoretabs">
+          <template v-if="!showReviewQ">
+            <summary-score-list />
+            <summary-categories
+              v-if="hasCategories"
+              :data = "ainfo.questions"
+            />
+          </template>
+          <vue-tabs id="scoretabs" v-else>
             <vue-tab :name="$t('summary-scorelist')">
               <summary-score-list />
               <p>&nbsp;</p>
@@ -40,7 +50,6 @@
             </vue-tab>
             <vue-tab
               :name="$t('summary-reshowquestions')"
-              v-if="showReviewQ"
             >
               <template v-slot = "{ active }">
                 <summary-reshow-questions :active="active"/>
@@ -134,6 +143,13 @@ export default {
         (this.hasAttempts && this.ainfo.prev_attempts.length > 1);
     },
     showReviewQ () {
+      // the "Review your work" link above already leads to every question
+      const viewingb = this.ainfo.viewingb;
+      if (!this.manyAttempts && this.hasAttempts && !this.ainfo.can_view_all &&
+        (viewingb === 'immediately' || viewingb === 'after_take')
+      ) {
+        return false;
+      }
       if (this.ainfo.questions) {
         for (const i in this.ainfo.questions) {
           if (this.ainfo.questions[i].html === null) {

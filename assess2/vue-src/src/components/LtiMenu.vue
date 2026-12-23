@@ -43,6 +43,13 @@ export default {
   computed: {
     LtiOptions () {
       const out = [];
+      if (store.assessInfo.noprint !== 1) {
+        out.push({
+          label: this.$t('print-print_version'),
+          link: window.location.pathname + window.location.search + '#/print',
+          target: '_blank'
+        });
+      }
       out.push({
         label: this.$t('lti-userprefs'),
         onclick: () => {

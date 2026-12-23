@@ -37,13 +37,6 @@
         </a>
       </p>
       <p v-if="showRetryButtons">
-        <button
-          v-if = "qdata.canretry_primary && status.general !== 'correct'"
-          type = "button"
-          @click = "tryAgain"
-        >
-          {{ $t('scoreresult-tryagain') }}
-        </button>
         <router-link
           v-if = "showNext"
           :to="'/skip/' + (this.qn + 2)"
@@ -279,29 +272,6 @@ export default {
       const reg = window.$('input[name^=qn' + qref + '],select[name^=qn' + qref + '],textarea[name^=qn' + qref + ']');
       if (reg.length > 0) {
         return [reg[0], false];
-      }
-    },
-    tryAgain () {
-      if (this.status.partcount > 1) {
-        this.focusOnPart(Math.max(0, this.status.firstincorrect), 'onel');
-        return;
-      }
-      // a single-part answer box is named qnN, not by part number
-      const wrap = document.getElementById('questionwrap' + this.qn);
-      if (!wrap) {
-        return;
-      }
-      const mq = wrap.querySelector('[id^=mqinput-qn]');
-      if (mq && window.MQ) {
-        window.MQ(mq).focus();
-        return;
-      }
-      const el = wrap.querySelector('input:checked, input:not([type=hidden]), select, textarea');
-      if (el) {
-        el.focus();
-        if (el.type === 'text') {
-          el.select();
-        }
       }
     },
     focusOnPart (pn, type) {

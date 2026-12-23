@@ -54,7 +54,7 @@
         {{ $t('header-work_save') }}
       </button>
       <button
-        v-if = "assessSubmitLabel !== ''"
+        v-if = "assessSubmitLabel !== '' && !store.turnInBelow"
         :class="{ primary: primarySubmit, secondary: !primarySubmit }"
         @click="handleSubmit"
         :disabled = "!canSubmit"
@@ -76,17 +76,6 @@
         <resource-pane />
       </dropdown>
 
-      <tooltip-span v-if = "showPrint" :tip="$t('print-print_version')" :hasbutton="true">
-        <a
-          :href="printLink"
-          class = "noextlink"
-          target = "_blank"
-          :aria-label = "$t('print-print_version')"
-        >
-          <icons name="print" size="medium"/>
-        </a>
-      </tooltip-span>
-
       <tooltip-span
         :tip="$t('header-use_mq')"
         style="display: inline-block"
@@ -102,7 +91,7 @@
         >
           <icons
             :name="MQenabled ? 'eqned' : 'eqnedoff'"
-            :color="MQenabled ? '#060' : '#600'"
+            :color="MQenabled ? '#274c73' : '#555555'"
             size="medium"
           />
           <span class="switch-toggle__ui"></span>
@@ -154,6 +143,7 @@ export default {
   },
   data: function () {
     return {
+      store: store,
       resourceMenuShowing: false
     };
   },
@@ -206,14 +196,27 @@ export default {
     },
     curAnswered () {
       const nQuestions = this.ainfo.questions.length;
-      return this.$t('header-answered', { n: this.qAttempted, tot: nQuestions });
+      const answered = this.$t('header-answered', { n: this.qAttempted, tot: nQuestions });
+      return this.toRetry > 0
+        ? answered + ', ' + this.$t('header-to_retry', { n: this.toRetry })
+        : answered;
+    },
+    toRetry () {
+      // answered, marked not right, and still open
+      if (!this.ainfo.show_scores_during || this.ainfo.submitby !== 'by_question') {
+        return 0;
+      }
+      return this.ainfo.questions.filter((q, i) => this.qsAttempted[i] === 1 && q.canretry_primary &&
+        q.hasOwnProperty('rawscore') && q.rawscore < 0.999 &&
+        !(q.parts && Object.values(q.parts).some(part => part.req_manual))
+      ).length;
     },
     showProgress () {
       return (this.ainfo.displaymethod !== 'livepoll' &&
         this.ainfo.questions.length > 0);
     },
     progressValue () {
-      return this.isDrill ? this.drillsCompleted : this.qAttempted;
+      return this.isDrill ? this.drillsCompleted : this.qAttempted - this.toRetry;
     },
     progressMax () {
       return this.ainfo.questions.length;
@@ -295,16 +298,10 @@ export default {
         if (store.saveFailed) {
           return this.$t('header-work_unsaved');
         }
-        return Object.keys(store.autosaveQueue).length > 0 ? this.$t('header-work_saving') : '';
+        return '';
       } else {
         return '';
       }
-    },
-    showPrint () {
-      return (this.ainfo.noprint !== 1);
-    },
-    printLink () {
-      return window.location.pathname + window.location.search + '#/print';
     },
     MQenabled () {
       return store.enableMQ;
@@ -483,10 +480,10 @@ export default {
 
 /* update the color of the "container" to further visually indicate state */
 .switch-toggle[aria-checked="true"] .switch-toggle__ui:before {
-  background: #0c0;
+  background: var(--stem-action, #274c73);
 }
 .switch-toggle[aria-checked="true"] .switch-toggle__ui:after {
-  background: #090;
+  background: var(--stem-action, #274c73);
 }
 
 /* On narrow screens the title, progress, timer, submit controls, and tool

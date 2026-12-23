@@ -498,10 +498,23 @@ def check_player(browser):
         result.wait_for()
         said = result.inner_text().replace(chr(0x2068), "").replace(chr(0x2069), "")  # Fluent wraps numbers in these
         assert "Not correct" in said and "2 tries left" in said and "Details" not in said, said
+        assert page.get_by_role("button", name="Try again").count() == 0, "two buttons lead to the same retry"
+        head = re.sub("[" + chr(0x2068) + chr(0x2069) + "]", "", page.locator("#assess-header").inner_text())
+        assert "1 to try again" in head, "a wrong answer reads as finished: " + head
+        page.locator("#assess-header h1").click()
+        page.locator("#qn0").click()
+        picked = page.locator("#qn0").evaluate("e => [e.selectionStart, e.selectionEnd, e.value.length]")
+        assert picked[0] == 0 and picked[1] == picked[2] > 0, "the wrong answer is not selected: %s" % picked
+        page.get_by_role("button", name="Review progress").click()
+        page.get_by_text("There is nothing to turn in.").wait_for()
         context.close()
 
         context, page = open_page(browser, "phone", "jprice")
         quiz_answered(page)
+        assert page.locator(".qsteps .qstep").count() == 4, "no numbered steps"
+        assert page.locator(".qsteps .qstep-mark").count() == 4, "answered questions are not marked"
+        assert page.get_by_role("button", name="Turn in", exact=True).count() == 1, "two Turn in buttons"
+        assert overflow(page) <= 0
         bottom = page.locator(".completion-bar").get_by_role("button", name="Turn in")
         bottom.click()
         dialog = page.get_by_role("alertdialog")
@@ -513,6 +526,9 @@ def check_player(browser):
         assert "You answered all 4 questions" in said, said
         page.get_by_role("alertdialog").get_by_role("button", name="Turn in").click()
         page.get_by_role("heading", name=re.compile("^Turned in:")).wait_for()
+        page.get_by_text(re.compile("You got .+ of .+ questions right")).wait_for()
+        assert page.get_by_role("tab").count() == 0, "two ways to review"
+        assert page.locator("table.scorelist tbody tr").count() == 4, "the question list is missing"
         assert overflow(page) <= 0
         context.close()
     finally:

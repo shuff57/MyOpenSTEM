@@ -125,7 +125,7 @@ $assessments = array(
 	'explain' => array('Explain your reasoning', 'by_assessment', array('why1'),
 		'Write your answer in complete sentences. Your teacher will read and score it.'),
 	'slope' => array('Slope and intercept quiz', 'by_assessment', array('slp1', 'slp2', 'slp3', 'slp4'),
-		'Answer all four questions, then submit the quiz. You can submit it once.'),
+		'Answer all four questions, then turn in the quiz. You can turn it in once.'),
 	'ineq' => array('Inequalities homework', 'by_question', array('ineq1', 'ineq2', 'ineq3'),
 		'Answer each question. You have three tries on each one.'),
 	'graphing' => array('Graphing lines', 'by_question', array('gr1', 'gr2'),

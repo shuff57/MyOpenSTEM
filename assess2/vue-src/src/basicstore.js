@@ -25,6 +25,7 @@ export const store = reactive({
   initTimes: {},
   work: {},
   somethingDirty: false,
+  turnInBelow: false,
   noUnload: false,
   timelimit_expired: false,
   timelimit_grace_expired: false,
@@ -364,6 +365,9 @@ export const actions = {
         warnMsg = 'header-confirm_assess_all_answered';
       } else {
         warnMsg = 'header-confirm_assess_submit';
+      }
+      if (Object.keys(store.autosaveQueue).length > 0) {
+        this.submitAutosave(true);
       }
       store.confirmObj = {
         body: warnMsg,

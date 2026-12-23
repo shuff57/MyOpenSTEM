@@ -285,6 +285,7 @@ header-possible =
         *[other] {$n} points possible
     }
 header-answered = Answered: {$n}/{$tot}
+header-to_retry = {$n} to try again
 header-drills_completed = Drills completed: {$n}/{$tot}
 header-assess_submit = Turn in
 header-keep_working = Keep working
@@ -310,7 +311,7 @@ header-disable_mq = Disable equation editor
 header-work_save = Save progress
 header-work_unsaved = Not saved yet
 header-work_saved = Progress saved
-header-math_keys = Math keys
+header-math_keys = Math keyboard
 header-work_save_avail = Save progress button available
 header-work_saving = Saving...
 header-confirm_assess_submit = Turn in {$name}? You can't change your answers after you turn it in.
@@ -385,7 +386,6 @@ scoreresult-correct = Correct
 scoreresult-incorrect = Not correct
 scoreresult-partial = Partially correct
 scoreresult-retry = Retry this question
-scoreresult-tryagain = Try again
 scoreresult-next = Next question
 scoreresult-retryq = You can try again below.
 scoreresult-trysimilar = Get a similar question
@@ -413,6 +413,14 @@ seqresult-next = Continue to the next part
 # Summary
 summary-progress_title = Progress for {$name}
 summary-results_title = Turned in: {$name}
+summary-nothing_to_turn_in = Each answer is saved and scored when you check it. There is nothing to turn in.
+summary-right_count = { $tot ->
+    [one] { $n ->
+        [one] You got it right.
+       *[other] You did not get it right this time.
+    }
+   *[other] You got { $n } of { $tot } questions right.
+}
 summary-no_total = Your work is turned in.
 summary-teacher_has_it = Your teacher can see it now.
 summary-viewwork_work = You can view your work in the gradebook.
