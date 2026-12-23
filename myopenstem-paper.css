@@ -1167,7 +1167,8 @@ body.stem-paper-shell details:is(.stem-course-more-tools, .assignment-timing)[op
 .stem-step-done .stem-step-name { color: var(--stem-quiet); }
 .stem-paper-shell .delx.stem-delx.stem-class-options { border: 0; padding: 0; background: transparent; }
 .stem-class-options > summary { cursor: pointer; min-block-size: 2.75rem; display: inline-flex; align-items: center; padding-inline: .75rem; border: 1px solid var(--stem-border); border-radius: var(--stem-radius); }
-.stem-class-options[open] { text-align: end; }
+.stem-class-options[open] { text-align: end; z-index: 2; } /* over the next class's row */
+.stem-paper-shell .stem-onboarding { clear: both; }
 .stem-class-options > button { display: block; margin-block-start: .25rem; }
 .stem-todo-name { color: var(--stem-action); }
 .courselist-teach .stem-class-status a.abutton { margin-block: .35rem; }

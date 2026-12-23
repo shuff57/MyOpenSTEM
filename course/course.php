@@ -942,7 +942,7 @@ function makeTopMenu() {
 	global $inInstrStuView;
 	global $useleftnav;
 	global $stemHeaderBrand;
-	global $items;
+	global $DBH;
 
 	if (isset($teacherid) || $inInstrStuView) {
 		if ($stemHeaderBrand !== null) {
@@ -952,7 +952,10 @@ function makeTopMenu() {
 				'student' => [_('Student view'), 'quickview=off&stuview=on'],
 				'reorder' => [_('Reorder class items'), 'quickview=on&teachview=1'],
 			];
-			if (count((array) $items) < 2 && $view !== 'reorder') {
+			// counted over the whole class: this page's $items is only the folder being shown
+			$stm = $DBH->prepare('SELECT COUNT(*) FROM imas_items WHERE courseid=?');
+			$stm->execute([$cid]);
+			if ($stm->fetchColumn() < 2 && $view !== 'reorder') {
 				unset($views['reorder']); // nothing to put in order yet
 			}
 			echo '<nav id="viewbuttoncont" class="stem-course-views" aria-label="' . _('Class views') . '">';
