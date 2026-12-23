@@ -872,6 +872,10 @@ switch($_GET['action']) {
         // Not named cid: that would draw the class's tabs for someone who has not joined it.
         $joinCid = is_numeric($_GET['joinid'] ?? '') && $_GET['joinid'] > 0 ? (int) $_GET['joinid'] : '';
         $keyWrong = in_array($why, ['nokey', 'badkey'], true);
+        if ($why === 'badkey' && $joinCid !== '') {
+            // the ID can be the slip, so name the one that was tried
+            $joinWhy = sprintf(_('That class key is not right for class ID %d. Check both with your teacher.'), $joinCid);
+        }
         // what they typed, so a small slip is fixed rather than retyped
         $joinKey = $joinWhy !== '' ? Sanitize::encodeStringForDisplay($_SESSION['stemjoinkey'] ?? '') : '';
         unset($_SESSION['stemjoinkey']);
@@ -897,9 +901,9 @@ switch($_GET['action']) {
                 <?php } ?>
                 <div id="courseinfo">
                     <?php if ($joinWhy !== '') { ?><p class="enrollment-problem" id="join-problem" role="alert"><?= $joinWhy ?></p><?php } ?>
-                    <p class="enrollment-help" id="enrollment-help"><?= _('Your teacher gives you the class ID. Add the class key if they gave you one.') ?></p>
+                    <p class="enrollment-help" id="enrollment-help"><?= _('Type the class ID your teacher gave you, or paste the class link. Add the class key if they gave you one.') ?></p>
                     <div class="enrollment-field">
-                        <label for="cid"><?= _('Class ID') ?></label>
+                        <label for="cid"><?= _('Class ID or class link') ?></label>
                         <input type="text" name="cid" id="cid" inputmode="numeric" aria-describedby="enrollment-help" value="<?= $joinCid ?>">
                     </div>
                     <div class="enrollment-field">

@@ -518,9 +518,6 @@ if (!$pendingEducator && ($myrights <= 10 || count($page_studentCourseData) > 0)
 		$homeSteps[] = ['title' => _('Find your class'), 'body' => _('Open your class from your school’s learning site.')];
 	}
 }
-if ($homeSteps) {
-	stemOnboarding(_('Getting started'), _('Welcome to MyOpenSTEM'), $homeSteps, $staticroot);
-}
 if (isset($_SESSION['emulateuseroriginaluser'])) {
 	echo '<form method="post" action="util/utils.php"><p>Currenting emulating this user. ';
 	echo '<button type="submit" class="linkbutton" name="unemulateuser" value="1">Stop emulating user</button></p></form>';
@@ -629,6 +626,11 @@ for ($i=0; $i<3; $i++) {
 	}
 }
 
+// after the classes: what is waiting comes before how to use the site
+if ($homeSteps) {
+	stemOnboarding(_('Getting started'), _('Welcome to MyOpenSTEM'), $homeSteps, $staticroot);
+}
+
 echo '</div>';
 require_once 'footer.php';
 
@@ -639,10 +641,12 @@ function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 
 	echo '<div role="navigation" aria-label="'.$title.'">';
 	$canJoin = $type === 'take' && $myrights > 5 && substr($username, 0, 4) !== 'lti-';
+	// a student in no class has one thing to do, so it is the filled button under the sentence
+	$firstClass = $canJoin && $myrights <= 10 && count($data) === 0;
 	echo '<div class="block stem-course-list-heading"><h2>'.$title.'</h2>';
 	if ($type === 'teach' && $myrights > 39) {
 		echo '<a class="abutton" href="admin/addcourse.php">', _('Add class'), '</a>';
-	} else if ($canJoin) {
+	} else if ($canJoin && !$firstClass) {
 		echo '<a class="abutton" href="', Sanitize::encodeStringForDisplay($joinCoursePath), '">', _('Join a class'), '</a>';
 	}
 	echo '</div>';
@@ -667,8 +671,12 @@ function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 		echo '<li>', _('Your educator account is pending review. Check Messages for a decision.'), '</li>';
 	} else if ($type === 'take' && count($data) === 0) {
 		echo '<li>', $canJoin && $myrights <= 10
-			? _('Use the class ID or enrollment link from your teacher to join a class.')
-			: _('You are not enrolled in any student classes.'), '</li>';
+			? _('Use the class ID or class link from your teacher to join a class.')
+			: _('You are not enrolled in any student classes.');
+		if ($firstClass) {
+			echo '<p><a class="abutton primary" href="', Sanitize::encodeStringForDisplay($joinCoursePath), '">', _('Join a class'), '</a></p>';
+		}
+		echo '</li>';
 	}
 	echo '</ul>';
 
@@ -782,7 +790,7 @@ function printCourseLine($data, $type=null) {
 		// echo ' <a class="noticetext" href="forums/newthreads.php?from=home&cid='.Sanitize::encodeUrlParam($data['id']).'">', sprintf(_('Posts (%d)'), $newpostcnt[$data['id']]), '</a>';
 	}
 	if ($type != 'teach' || ($data['ownerid']==$userid && $myrights<40) || $myrights<20) {
-		echo '<div class="delx stem-delx"><button type="button" class="stem-hide-class" onclick="hidefromcourselist(this,'.$data['id'].',\''.$type.'\');" title="'._("Hide from course list").'">'._('Hide').'</button></div>';
+		echo '<details class="delx stem-delx stem-class-options"><summary>'._('Options').'</summary><button type="button" class="stem-hide-class" onclick="hidefromcourselist(this,'.$data['id'].',\''.$type.'\');">'._('Hide from class list').'</button></details>';
 	}
 	echo '</li>';
 

@@ -854,6 +854,15 @@ require_once "includes/sanitize.php";
             header('Location: ' . $GLOBALS['basesiteurl'] . "/forms.php?action=enroll&why=$why&joinid=$cid$gb&r=" . Sanitize::randomQueryStringParam());
             exit;
         };
+		// a pasted class link carries the ID, and sometimes the key
+		$pasted = trim(Sanitize::onlyString($_POST['cid'] ?? ''), " \t\r\n\"'");
+		if (!is_numeric($pasted) && preg_match('/[?&]cid=(\d+)/', $pasted, $found)) {
+			$pasted = $found[1];
+			if (trim(Sanitize::onlyString($_POST['ekey'] ?? '')) === '' && preg_match('/[?&]ekey=([^&#\s]+)/', $_POST['cid'], $found)) {
+				$_POST['ekey'] = urldecode($found[1]);
+			}
+		}
+		$_POST['cid'] = $pasted;
 		if (empty($_POST['cid']) || !is_numeric($_POST['cid'])) {
 			$joinBack('nocid');
 		}

@@ -1155,3 +1155,22 @@ body.stem-paper-shell details:is(.stem-course-more-tools, .assignment-timing)[op
   .stem-paper-shell table.gbstu tbody tr { margin-block-start: .5rem; overflow: hidden; border-color: var(--stem-border); border-radius: var(--stem-radius); background: var(--stem-surface); }
   .stem-paper-shell table.gbstu tbody th.cat0 { background: var(--stem-tint); }
 }
+
+/* A class page: the steps that make it ready, and a student's class menu */
+.stem-setup { max-inline-size: 48rem; margin-block: 1rem 1.5rem; }
+.stem-setup h2 { margin-block: 0 .5rem; }
+.stem-setup ol { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.stem-setup li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; min-block-size: 3rem; padding: .5rem .9rem; border: 1px solid var(--stem-border); border-radius: var(--stem-panel-radius); background: var(--stem-surface); }
+.stem-step-mark { display: inline-grid; place-items: center; inline-size: 1.4rem; block-size: 1.4rem; border: 2px solid var(--stem-action); border-radius: 50%; color: var(--stem-action); font-weight: 700; }
+.stem-step-name { flex: 1 1 10rem; font: 700 1.05rem/1.35 var(--stem-ui-font); }
+.stem-step-said { color: var(--stem-quiet); }
+.stem-step-done .stem-step-name { color: var(--stem-quiet); }
+.stem-paper-shell .delx.stem-delx.stem-class-options { border: 0; padding: 0; background: transparent; }
+.stem-class-options > summary { cursor: pointer; min-block-size: 2.75rem; display: inline-flex; align-items: center; padding-inline: .75rem; border: 1px solid var(--stem-border); border-radius: var(--stem-radius); }
+.stem-class-options[open] { text-align: end; }
+.stem-class-options > button { display: block; margin-block-start: .25rem; }
+.stem-todo-name { color: var(--stem-action); }
+.courselist-teach .stem-class-status a.abutton { margin-block: .35rem; }
+@media (max-width: 480px) {
+  .stem-paper-shell .breadcrumb { font-size: .9rem; }
+}

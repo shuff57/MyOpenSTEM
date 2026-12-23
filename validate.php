@@ -833,7 +833,7 @@ if ($hasusername) {
             $breadcrumbbase = '';
         }
     } else {
-        $breadcrumbbase = "<a href=\"$imasroot/index.php\">Home</a> &gt; ";
+        $breadcrumbbase = "<a href=\"$imasroot/index.php\">" . _('My classes') . "</a> &gt; ";
     }
 
     if ((isset($_GET['cid']) && $_GET['cid'] != "admin" && intval($_GET['cid']) > 0) || (isset($_SESSION['courseid']) && strpos(basename($_SERVER['PHP_SELF']), 'showtest.php') !== false)) {
