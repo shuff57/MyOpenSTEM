@@ -196,7 +196,7 @@ function refreshTable() {
     }
     $("#noqs").toggle(itemarray.length == 0);
     $("#curqform").toggle(itemarray.length != 0);
-    if (typeof stemArrange === "function") { stemArrange(itemarray.length); }
+    if (typeof stemArrange === "function") { stemArrange(itemarray); }
     if (usingASCIIMath) {
         rendermathnode(document.getElementById("curqtbl"));
     }

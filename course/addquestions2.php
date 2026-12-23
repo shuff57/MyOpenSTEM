@@ -408,7 +408,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         var assessver = '$aver';
         var qscolmask = $qscolmask;
 		</script>";
-    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122223a\"></script>";
+    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122223b\"></script>";
     if (!$beentaken && $aver > 1) {
         $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=6\"></script>";
     }
@@ -428,7 +428,9 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
             } 
         });
         // with no questions yet the library comes first; once there is one, assigning comes first
-        function stemArrange(count) {
+        function stemArrange(items) {
+            // instructions alone are not questions
+            var count = items.filter(function (item) { return item[0] !== "text"; }).length;
             var form = document.querySelector("form.stem-assign"), library = document.getElementById("potential-questions");
             if (form && library) {
                 var formIsFirst = form.compareDocumentPosition(library) & Node.DOCUMENT_POSITION_FOLLOWING;
@@ -437,7 +439,12 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
             }
             document.querySelectorAll(".stem-when-filled").forEach(function (el) { el.hidden = !count; });
         }
-        $(function() { stemArrange(typeof itemarray === "undefined" ? 0 : itemarray.length); });
+        $(function() {
+            stemArrange(typeof itemarray === "undefined" ? [] : itemarray);
+            // a refused assignment says why in the panel, which may now be far down
+            var refused = document.querySelector("form.stem-assign [role=alert]");
+            if (refused) { refused.scrollIntoView({ block: "center" }); }
+        });
         // the add buttons stay in view above the list, and wake up once something is ticked
         function stemAddbarState() {
             var none = $("#selq input[type=checkbox]:checked").length == 0;
@@ -572,12 +579,12 @@ if ($overwriteBody==1) {
 		</div>
         <div class="assignment-overview-actions">
             <?php if (!$beentaken) { // while the assignment is empty the library is right below ?>
-                <a class="authoring-button stem-when-filled" href="#potential-questions"<?= count($jsarr) == 0 ? ' hidden' : '' ?>><?php echo _('Browse question library'); ?></a>
+                <a class="authoring-button stem-when-filled" href="#potential-questions"<?= count($existingq) == 0 ? ' hidden' : '' ?>><?php echo _('Browse question library'); ?></a>
             <?php } ?>
             <?php if (!$beentaken && $aver > 1) { ?>
                 <a class="authoring-button" href="#quick-question"><?php echo _('Write a question'); ?></a>
             <?php } ?>
-            <a class="authoring-button stem-when-filled"<?= count($jsarr) == 0 ? ' hidden' : '' ?> target="_blank" rel="noopener" href="<?php
+            <a class="authoring-button stem-when-filled"<?= count($existingq) == 0 ? ' hidden' : '' ?> target="_blank" rel="noopener" href="<?php
                 echo $aver > 1 ? "$imasroot/assess2/?cid=$cid&amp;aid=$aid" : "$imasroot/assessment/showtest.php?cid=$cid&amp;id=$aid";
             ?>"><?php echo _('Preview'); ?></a>
             <a class="authoring-button" href="<?= $addassess ?>?id=<?= $aid ?>&amp;cid=<?= $cid ?>" onclick="return prePageChange()"><?= _('Assignment settings') ?></a>
