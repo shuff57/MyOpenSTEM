@@ -237,7 +237,7 @@ $vueData = array(
 	</div><br class=form />
     </details>
 
-	<details class="stem-assessment-more"<?= $isNewAssessment ? ' open' : '' ?>>
+	<details class="stem-assessment-rest"<?= $isNewAssessment ? ' open' : '' ?>>
 	<summary><?= _('More options') ?></summary>
 	<fieldset>
 		<legend class="sr-only"><?php echo _('Assignment options');?></legend>

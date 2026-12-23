@@ -576,6 +576,17 @@ def check_assignment_settings(browser):
             assert "stem-unsaved" not in bar.get_attribute("class"), "the save bar shows before anything changed"
             assert not page.get_by_text("Copy Options from").is_visible(), "rare options are on the first screen"
             assert due.is_visible() and overflow(page) <= 0, size
+            more = page.locator(".stem-assessment-rest > summary")
+            more.click()
+            below = page.locator(".stem-assessment-rest fieldset").first.bounding_box()
+            assert below["y"] >= more.bounding_box()["y"] + more.bounding_box()["height"] - 1, \
+                "%s: the other options sit beside their heading" % size
+            more.click()
+            page.locator("iframe.tox-edit-area__iframe, .mce-edit-area iframe").first.content_frame \
+                .locator("body").press_sequentially("x")
+            assert "stem-unsaved" in bar.get_attribute("class"), "%s: typing in the editor does not count" % size
+            go(page, "/course/addassessment.php?cid=1&id=3")
+            due.wait_for()
             wanted = date.today() + timedelta(days=9)
             due.fill(wanted.strftime("%m/%d/%Y"))
             due.press("Tab")

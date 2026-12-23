@@ -1057,6 +1057,12 @@ document.addEventListener("DOMContentLoaded", function () {
 	// input and change are events a person causes: filling the form on load fires neither
 	form.addEventListener("input", changed);
 	form.addEventListener("change", changed);
+	// typing in the summary or intro editor happens in a frame the form never hears from
+	if (window.tinymce) {
+		var watch = function (editor) { editor.on("input change", changed); };
+		tinymce.get().forEach(watch);
+		tinymce.on("AddEditor", function (e) { watch(e.editor); });
+	}
 });
 </script>';
 
