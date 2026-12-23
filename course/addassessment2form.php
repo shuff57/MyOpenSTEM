@@ -150,29 +150,29 @@ $vueData = array(
 	<?php } ?>
 
 	<div<?= $isNewAssessment ? ' hidden' : '' ?>>
-	<span class=form id=showlabel><?php echo _('Availability');?>:</span>
+	<span class=form id=showlabel><?php echo _('Students see it');?>:</span>
 	<span class=formright role=radiogroup aria-labelledby=showlabel>
 		<label>
 			<input type=radio name="avail" value="0" v-model="avail" />
-			<?php echo _('Hidden from students');?>
+			<?php echo _('No, it is hidden');?>
 		</label><br/>
 		<label>
 			<input type=radio name="avail" value="1" v-model="avail"/>
-			<?php echo _('Show by Dates');?>
+			<?php echo _('Yes, on the dates below');?>
 		</label>
 	</span><br class="form"/>
 	</div>
 
 	<div v-show="avail==1 && datesbylti==0">
-		<span class=form id=afterlabel><?php echo _('Available After');?>:</span>
+		<span class=form id=afterlabel><?php echo _('Opens');?>:</span>
 		<span class=formright role=radiogroup aria-labelledby=afterlabel>
 			<label>
 				<input type=radio name="sdatetype" value="0" v-model="sdatetype" />
-				<?php echo _('Available always until end date');?>
+				<?php echo _('Right away');?>
 			</label><br/>
 			<label>
 				<input type=radio name="sdatetype" value="sdate" v-model="sdatetype"/>
-				<?php echo _('Available after');?>
+				<?php echo _('On');?>
 			</label>
 			<input type=text class=dateinput name="sdate" v-model="sdate" aria-label="<?php echo _('show after date');?>">
 			<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
@@ -180,15 +180,15 @@ $vueData = array(
 		</span><br class="form"/>
 
 		<div<?= $isNewAssessment ? ' hidden' : '' ?>>
-		<span class=form id=untillabel><?php echo _('Available Until');?>:</span>
+		<span class=form id=untillabel><?php echo _('Due');?>:</span>
 		<span class=formright role=radiogroup aria-labelledby=untillabel>
 			<label>
 				<input type=radio name="edatetype" value="2000000000" v-model="edatetype" />
-				<?php echo _('Available always after start date');?>
+				<?php echo _('No due date');?>
 			</label><br/>
 			<label>
 				<input type=radio name="edatetype" value="edate" v-model="edatetype"/>
-				<?php echo _('Due');?>
+				<?php echo _('On');?>
 			</label>
 			<input type=text class=dateinput name="edate" v-model="edate" aria-label="<?php echo _('show until date');?>">
 			<button type="button" class="linkbutton" onClick="displayDatePicker('edate', this, 'sdate', '<?php echo _('Start date');?>'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
@@ -214,11 +214,11 @@ $vueData = array(
 	</div>
 
 	<div v-show="avail==1 && (edatetype=='edate' || datesbylti>0)">
-		<span class=form><?php echo _('Practice mode');?>:</span>
+		<span class=form><?php echo _('After the due date');?>:</span>
 		<span class=formright>
 			<label>
 				<input type=checkbox name="allowpractice" value="true" v-model="allowpractice"/>
-				<?php echo _('Keep open for un-graded practice after the due date');?>
+				<?php echo _('Keep open for practice that does not change grades');?>
 			</label>
 		</span><br class=form />
 	</div>
@@ -237,8 +237,10 @@ $vueData = array(
 	</div><br class=form />
     </details>
 
+	<details class="stem-assessment-rest"<?= $isNewAssessment ? ' open' : '' ?>>
+	<summary><?= _('More options') ?></summary>
 	<fieldset>
-		<legend><?php echo _('Assignment options');?></legend>
+		<legend class="sr-only"><?php echo _('Assignment options');?></legend>
 		<div v-if="reqscoreOptions.length > 0">
 			<label class=form for="copyfrom">
 				<?php echo _('Copy Options from');?>:
@@ -891,6 +893,7 @@ $vueData = array(
 		</details>
 		</div>
 	</fieldset>
+	</details>
 	<?php if ($isNewAssessment) { ?>
         <div class="submit">
             <button type="submit" name="quickdraft" value="1" class="primary" onclick="showinvalid(event)"><?= _('Next: add questions') ?></button>
