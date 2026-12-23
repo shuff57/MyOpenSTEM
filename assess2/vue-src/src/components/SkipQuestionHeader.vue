@@ -4,7 +4,29 @@
       <div id="skip-question-select"
         role="navigation" :aria-label="$t('regions-qnav')"
       >
+          <ol v-if="useSteps" class="qsteps">
+            <li v-for="option in navOptions" :key="option.dispqn">
+              <router-link
+                :to="option.internallink"
+                class="qstep"
+                :aria-current="option.dispqn === dispqn ? 'step' : null"
+              >
+                <span class="sr-only">{{ stepName(option) }}</span>
+                <span aria-hidden="true">{{ option.dispqn === 0 ? 'i' : option.dispqn }}</span>
+                <icons v-if="stepIcon(option)" :name="stepIcon(option)" class="qstep-mark" />
+                <template v-else-if="stepWaiting(option)">
+                  <icons name="timer" alt="" class="qstep-mark" />
+                  <span class="sr-only">{{ $t('qdetails-awaiting_grade') }}</span>
+                </template>
+                <template v-else-if="stepAnswered(option)">
+                  <span class="qstep-mark" aria-hidden="true">✓</span>
+                  <span class="sr-only">{{ $t('qdetails-answered') }}</span>
+                </template>
+              </router-link>
+            </li>
+          </ol>
           <menu-button id="qnav"
+            v-else
             :options = "navOptions"
             :selected = "curOption"
             @change = "changeQuestion"
@@ -182,6 +204,10 @@ export default {
         return this.dispqn - 1;
       }
     },
+    useSteps () {
+      return !this.showSingleShowwork && this.navOptions.length <= 12 && !this.anyHaveRetake &&
+        !this.navOptions.some(option => option.withdrawn > 0 || option.extracredit);
+    },
     showNextPrev () {
       return (Object.keys(this.navOptions).length > 1);
     },
@@ -197,6 +223,26 @@ export default {
     }
   },
   methods: {
+    stepWaiting (option) {
+      // handed in for the teacher to score, with no part still to be tried
+      return Boolean(option.parts?.some(part => part.req_manual)) &&
+        option.status !== 'unattempted' && option.status !== 'partattempted';
+    },
+    stepAnswered (option) {
+      // answered with no right or wrong to show
+      return option.status === 'attempted';
+    },
+    stepIcon (option) {
+      // the same marks as the list, and none on a question not yet touched
+      if (this.stepWaiting(option) || this.stepAnswered(option) ||
+        !option.status || option.status === 'unattempted') {
+        return '';
+      }
+      return option.status;
+    },
+    stepName (option) {
+      return option.dispqn === 0 ? this.$t('intro') : this.$t('question_n', { n: option.dispqn });
+    },
     changeQuestion (newqn) {
       // this.$router.push({ path: '/skip/' + newqn});
     }
@@ -220,6 +266,36 @@ export default {
   display: flex;
   flex-flow: row nowrap;
   align-items: stretch;
+}
+.qsteps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+#app .qsteps .qstep {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  box-sizing: border-box;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 6px;
+  border: 1px solid var(--stem-border, #ccc);
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+#app .qsteps .qstep[aria-current="step"] {
+  border: 2px solid var(--stem-action, #274c73);
+  font-weight: bold;
+}
+.qstep .qstep-mark {
+  width: 14px;
+  height: 14px;
 }
 .bigicon {
   font-size: 130%;

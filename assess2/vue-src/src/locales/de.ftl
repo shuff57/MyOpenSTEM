@@ -247,7 +247,7 @@ header-use_mq = Formeleditor verwenden
 header-enable_mq = Formeleditor einschalten
 header-disable_mq = Formeleditor ausschalten
 header-work_save = Arbeit speichern
-header-math_keys = Mathetasten
+header-math_keys = Mathetastatur
 header-work_saved = Arbeit gespeichert
 header-work_unsaved = Noch nicht gespeichert
 # checkme
@@ -310,7 +310,6 @@ scoreresult-correct = Richtig
 scoreresult-incorrect = Falsch
 scoreresult-partial = Teilweise richtig
 scoreresult-retry = Frage noch einmal versuchen
-scoreresult-tryagain = Noch einmal versuchen
 scoreresult-next = Nächste Frage
 scoreresult-retryq = Sie können diese Frage unten noch einmal versuchen
 scoreresult-trysimilar = Eine ähnliche Frage versuchen
@@ -721,3 +720,7 @@ gradebook-your_score = Ihre Punktzahl: {$score}
 gradebook-score_so_far = Ihre bisherige Punktzahl: {$score}
 gradebook-teacher_said = Von Ihrer Lehrkraft
 gradebook-details = Daten und Einzelheiten
+
+header-to_retry = {$n} erneut versuchen
+summary-nothing_to_turn_in = Deine Antworten werden laufend gespeichert. Du musst nichts abgeben.
+summary-right_count = Du hast {$n} von {$tot} Fragen richtig beantwortet.

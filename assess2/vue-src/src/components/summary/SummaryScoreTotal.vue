@@ -8,6 +8,10 @@
       <br/>
       {{ $t("summary-scorepts", 
         {pts: scoreTotal, poss: ainfo.points_possible}) }}
+      <span v-if="rightCount !== null">
+        <br/>
+        {{ $t('summary-right_count', { n: rightCount, tot: ainfo.questions.length }) }}
+      </span>
       <span v-if="ainfo.submitby === 'by_assessment' && !ainfo.can_view_all && !ainfo.is_diag">
         <br/>
         {{ $t("summary-teacher_has_it") }}
@@ -81,6 +85,17 @@ export default {
         }
       }
       return hasLate;
+    },
+    rightCount () {
+      // only when every question was scored by the computer and its score is shown
+      const questions = this.ainfo.questions;
+      if (this.ainfo.submitby !== 'by_assessment' || !questions || questions.length === 0 ||
+        !questions.every(q => q.hasOwnProperty('rawscore') && q.points_possible > 0 &&
+          !(q.withdrawn > 0) && !(q.parts && Object.values(q.parts).some(part => part.req_manual)))
+      ) {
+        return null;
+      }
+      return questions.filter(q => q.rawscore * 1 >= 0.999).length;
     },
     scoreTotalPercent () {
       return Math.round(1000 * this.scoreTotal / this.ainfo.points_possible) / 10;

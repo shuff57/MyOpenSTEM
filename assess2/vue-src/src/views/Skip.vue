@@ -143,6 +143,17 @@ export default {
         q.withdrawn === 0);
     }
   },
+  watch: {
+    showTurnIn: {
+      handler (shown) {
+        store.turnInBelow = shown;
+      },
+      immediate: true
+    }
+  },
+  unmounted () {
+    store.turnInBelow = false;
+  },
   methods: {
     submitAssess () {
       actions.submitAssessment();
