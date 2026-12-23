@@ -718,7 +718,7 @@ if ($overwriteBody==1) {
     <?php if ($hiddenFromStudents && $aver > 1) {
         $due = ($stemDue > time() && $stemDue < 2000000000) ? $stemDue : strtotime('+7 days 23:59');
         $why = $_GET['stemassign'] ?? ''; ?>
-    <form class="authoring-card stem-assign" method="post" action="stemassign.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>" onsubmit="return prePageChange()">
+    <form class="authoring-card stem-assign" method="post" action="stemassign.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>" onsubmit="return prePageChange()"<?= count($jsarr) == 0 && $why === '' ? ' hidden' : '' ?>>
         <h2><?= _('Students can\'t see this yet') ?></h2>
         <?php if ($why === 'noquestions') { ?><p class="noticetext" role="alert"><?= _('Add at least one question first.') ?></p><?php } ?>
         <?php if ($why === 'date') { ?><p class="noticetext" role="alert"><?= _('Pick a due date and time that is still ahead.') ?></p><?php } ?>
