@@ -14,7 +14,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from capture import BASE, go, question_wrong, quiz_answered, sign_in
+from capture import BASE, go, library_chosen, question_wrong, quiz_answered, sign_in
 
 SIZES = {"phone": (390, 844), "tablet": (768, 1024), "laptop": (1280, 800)}
 SIGNED_IN_PAGES = {
@@ -497,6 +497,59 @@ def check_player(browser):
         page.get_by_role("alertdialog").get_by_role("button", name="Turn in").click()
         page.get_by_role("heading", name=re.compile("^Turned in:")).wait_for()
         assert overflow(page) <= 0
+        context.close()
+    finally:
+        subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
+
+
+def check_phone_layout(browser):
+    """On a phone: no stray column header on grades, question cards without cell fills, and the add button follows."""
+    try:
+        context, page = open_page(browser, "phone", "jprice")
+        go(page, "/course/gradebook.php?cid=1")
+        page.locator("#myTable tbody th").first.wait_for()
+        said = page.locator("#myTable thead th.fbhdr").inner_text().strip()
+        assert said == "Read all comments", "stray column header: %r" % said
+        assert overflow(page) <= 0
+        context.close()
+
+        context, page = open_page(browser, "phone", "rrivera")
+        go(page, "/course/addquestions2.php?cid=1&aid=3")
+        page.locator(".questions-in-assessment tbody tr").first.wait_for()
+        drawn = page.evaluate("""[...document.querySelectorAll('.questions-in-assessment tbody td')].filter(cell => {
+            const style = getComputedStyle(cell);
+            return cell.offsetParent && (style.backgroundColor !== 'rgba(0, 0, 0, 0)'
+                || parseFloat(style.borderBottomWidth) > 0);
+        }).length""")
+        assert drawn == 0, "%d cells still paint a fill or a line inside their card" % drawn
+        for state in ("highlight", "textsegmentrow"):
+            fills = page.locator(".questions-in-assessment tbody tr").first.evaluate("""(row, state) => {
+                const before = getComputedStyle(row).backgroundColor;
+                row.classList.add(state);
+                const after = getComputedStyle(row).backgroundColor;
+                row.classList.remove(state);
+                return [before, after];
+            }""", state)
+            assert fills[0] != fills[1], "a %s card looks like any other: %s" % (state, fills)
+        context.close()
+
+        context, page = open_page(browser, "phone", "nalvarez")
+        library_chosen(page)
+        page.locator("#selq tbody input[type=checkbox]").last.check()
+        page.wait_for_timeout(500)
+        add = page.get_by_role("button", name="Add selected questions")
+        box = add.bounding_box()
+        assert 0 <= box["y"] <= 20, "the add button does not stay at the top: %s" % box
+        assert add.evaluate("""b => { const r = b.getBoundingClientRect();
+            return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }"""), "covered"
+        rest = page.get_by_role("button", name="Preview Selected").bounding_box()
+        assert rest["y"] + rest["height"] < 0, "the other actions still cover the list"
+        page.get_by_role("button", name="Options for adding").click()
+        menu = page.locator("#addbar .splitbtn .dropdown-menu").bounding_box()
+        assert menu["x"] >= 0 and menu["x"] + menu["width"] <= 390 and menu["y"] + menu["height"] <= 844, menu
+        page.keyboard.press("Escape")
+        add.click()
+        page.get_by_text("Questions added.").wait_for()
         context.close()
     finally:
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)

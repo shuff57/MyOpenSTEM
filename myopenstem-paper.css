@@ -1145,3 +1145,13 @@ body.stem-paper-shell details:is(.stem-course-more-tools, .assignment-timing)[op
 
 /* one outline around "Show answer", not two */
 .stem-paper-shell .keywrap { border: 0; }
+
+/* A student's grades on a phone: one quiet card per assignment, and the comments link on its own line */
+@media screen and (max-width: 600px) {
+  .stem-paper-shell table.gbstu:not(.gbtot), .stem-paper-shell table.gbstu:not(.gbtot) thead tr { border: 0; background: transparent; }
+  .stem-paper-shell table.gbstu thead th.fbhdr { padding: 0; border: 0; background: transparent; }
+  .stem-paper-shell table.gbstu thead th.fbhdr > .tsortbtn { display: none; }
+  .stem-paper-shell table.gbstu thead th.fbhdr .feedbacksh { min-block-size: 44px; margin: 0; font-size: 1rem; }
+  .stem-paper-shell table.gbstu tbody tr { margin-block-start: .5rem; overflow: hidden; border-color: var(--stem-border); border-radius: var(--stem-radius); background: var(--stem-surface); }
+  .stem-paper-shell table.gbstu tbody th.cat0 { background: var(--stem-tint); }
+}

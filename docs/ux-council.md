@@ -218,9 +218,6 @@ No phase is locked: both gradings judged all four phases at once. The kept choic
 
 Named by both members in grading 2, not fixed (no fix round follows the last grading):
 
-- S: phone grades view has a stray "Feedback" header above its cards (s5-grades-p).
-- S: phone question list of a started assignment shows stray cell backgrounds and underlines (t3-questions-p).
-- M: on a phone, "Add selected questions" scrolls far out of reach in the library (t3-library-p).
 - S: a new student's only action, "Join a class", is a plain button in the corner (s1-home-new-d).
 - S: on a new assignment the disabled assign panel sits above the library that unlocks it (t3-new-draft-d).
 - M: changing a due date means reading the whole settings page and its "Available" labels (t3-settings-d).
@@ -245,6 +242,11 @@ From the final fresh users:
 - S: the temporary password page does not say passwords can be reset later.
 - S: the comment box toolbar covers the score box; ungraded work reads 0/10.
 - S: the sample quiz's own description says "submit" while the buttons say "Turn in" (seed text).
+
+Fixed after the run, not regraded: the stray "Feedback" header on phone grades and the cell fills on the phone
+question list. A third point, that "Add selected questions" scrolls out of reach on a phone, was a misreading of a
+still picture: the button already stayed on screen. Its pinned block was 172px tall, so on a phone only the button
+is pinned now.
 
 ## Scenes
 
