@@ -900,10 +900,8 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	  	$line['drilljson'] = json_decode($line['drilljson'], true);
 	  }
       if ($taken) {
-          $page_isTakenMsg = "<p>Students have already started this assignment, so the settings that would spoil their work are turned off. ";
-          $page_isTakenMsg .=  "To change those, first clear all student attempts, under More options.</p>\n";
-          $page_isTakenMsg .= "<p><a href=\"isolateassessgrade.php?cid=$cid&aid=".Sanitize::onlyInt($_GET['id'])."\" target=\"_blank\">"._('View Scores')."</a>";
-		  $page_isTakenMsg .= "</p>\n";
+          // the reason sits under More options, beside the settings it concerns
+          $page_isTakenMsg = "<p>"._('Students have started this assignment.')." <a href=\"isolateassessgrade.php?cid=$cid&aid=".Sanitize::onlyInt($_GET['id'])."\" target=\"_blank\">"._('See their scores')."</a></p>\n";
       } else {
           $page_isTakenMsg = "<p>&nbsp;</p>";
       }
@@ -1081,8 +1079,8 @@ if ($overwriteBody==1) {
 
 	<?php
 	if (isset($_GET['id'])) {
-		echo '<div class="cp"><span class="column">';
-		printf('<a href="addquestions2.php?aid=%d&amp;cid=%s" onclick="return confirm(\''
+		echo '<div class="stem-settings-links"><span class="column">';
+		printf('<a class="abutton" href="addquestions2.php?aid=%d&amp;cid=%s" onclick="return confirm(\''
             . _('This will discard any changes you have made on this page').'\');">'
             . _('Questions').'</a>', Sanitize::onlyInt($_GET['id']), $cid);
 		echo '</span>';

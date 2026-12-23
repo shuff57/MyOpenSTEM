@@ -239,6 +239,7 @@ $vueData = array(
 	<details class="stem-assessment-rest"<?= $isNewAssessment ? ' open' : '' ?>>
 	<summary><?= _('More options') ?></summary>
 	<?php if (!empty($taken)) { ?>
+	<p><?= _('Because students have started, the choices here that would spoil their work are turned off. Clearing all student attempts turns them back on, and deletes what students have done.') ?></p>
 	<p><a class="abutton stem-danger" href="addassessment2.php?cid=<?= $cid ?>&amp;id=<?= Sanitize::onlyInt($_GET['id']) ?>&amp;clearattempts=ask"><?= _('Clear all student attempts') ?></a></p>
 	<?php } ?>
 	<fieldset>

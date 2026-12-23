@@ -1454,3 +1454,7 @@ body.stem-paper-shell:has(#stem-gb-options:not([open])) table#myTable.stem-gb-al
 .stem-paper-shell .stem-name-preview table { border-collapse: collapse; background: var(--stem-surface); margin-block-end: 1rem; }
 .stem-paper-shell .stem-name-preview :is(th, td) { border: 1px solid var(--stem-border); padding: .35rem .8rem; text-align: left; }
 .stem-paper-shell .stem-setup-count { margin: -.25rem 0 .5rem; color: var(--stem-muted); }
+
+/* settings: the way to the questions is a button, and the folded panels share one width */
+.stem-paper-shell .stem-settings-links { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-end: .75rem; }
+.stem-paper-shell #addform details { box-sizing: border-box; max-inline-size: 40rem; }
