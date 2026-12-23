@@ -463,6 +463,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 			echo '<p class="stem-why"><strong>', _('May need help:'), '</strong> ', Sanitize::encodeStringForDisplay($stemWhy), '</p>';
 		}
 	}
+	ob_start(); // the grade and the work come first; these follow the tables
 	if ($canviewall) {
 		echo '<details class="stem-gb-options"><summary>', _('Filters'), '</summary><div class=cpmid>';
 		echo '<span class="sr-only">Note changing these filters will reload the page</span>';
@@ -502,11 +503,13 @@ if (isset($studentid) || $stu!=0) { //show student view
 		echo '<input type="hidden" id="toggle5" value="'.$hidelocked.'" />';
 		echo "</div></details>";
 	}
+	$stemFilters = ob_get_clean();
 	ob_start();
 	gbstudisp($stu);
 	$stemTables = ob_get_clean();
 	echo $stemTables;
 	stemLegend($stemTables, $canviewall);
+	echo $stemStuTools ?? '', $stemFilters;
 	require_once "../footer.php";
 
 } else { //show instructor view
@@ -945,6 +948,9 @@ function gbstudisp($stu) {
 			echo ' <span class="small">Section: '.Sanitize::encodeStringForDisplay($stusection).'.</span>';
 		}
 		echo '</div>';
+		if (empty($stemPrinting) && ($isteacher || $istutor)) {
+			ob_start(); // shown after the tables
+		}
 		if ($isteacher || $istutor) {
 			echo '<details class="stem-gb-options"', (trim($gbcomment) != '' ? ' open' : ''), '><summary>',
 				_('Messages, notes and logs'), '</summary>';
@@ -1011,6 +1017,9 @@ function gbstudisp($stu) {
 		}
 		if ($isteacher || $istutor) {
 			echo '</details>';
+		}
+		if (empty($stemPrinting) && ($isteacher || $istutor)) {
+			$GLOBALS['stemStuTools'] = ob_get_clean();
 		}
 		if (!$isteacher && !$istutor) {
 			echo Sanitize::encodeStringForDisplay($lpmsg);
