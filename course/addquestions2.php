@@ -419,7 +419,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
     $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122222f\" type=\"text/css\" />";
     if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122323b\" type=\"text/css\" />";
+        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122323c\" type=\"text/css\" />";
     }
     $placeinhead .= '<script>
         $(function() {
@@ -448,6 +448,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
                 if (!count && formIsFirst) { library.after(form); }
             }
             document.querySelectorAll(".stem-when-filled").forEach(function (el) { el.hidden = !count; });
+            document.querySelectorAll(".stem-when-empty").forEach(function (el) { el.hidden = !!count; });
         }
         $(function() {
             stemArrange(typeof itemarray === "undefined" ? [] : itemarray);
@@ -633,8 +634,8 @@ if ($overwriteBody==1) {
     <ol class="stem-steps" aria-label="<?= _('Steps') ?>">
         <li><strong><?= _('Pick questions') ?></strong>
             <span><?= _('Tick them in the library below, or') ?> <a href="#quick-question"><?= _('write your own') ?></a>.</span></li>
-        <li><strong><?= _('Check the due date') ?></strong></li>
-        <li><strong><?= _('Assign to students') ?></strong></li>
+        <li><strong><?= _('Check the due date') ?></strong><span class="stem-when-empty"<?= count($jsarr) ? ' hidden' : '' ?>><?= _('Opens once you have added a question.') ?></span></li>
+        <li><strong><?= _('Assign to students') ?></strong><span class="stem-when-empty"<?= count($jsarr) ? ' hidden' : '' ?>><?= _('Students see nothing until you do this.') ?></span></li>
     </ol>
 <?php } ?>
 

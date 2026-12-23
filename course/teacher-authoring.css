@@ -1255,3 +1255,9 @@ body.teacher-authoring-body {
 
 /* the search box stands as tall and as clearly edged as the button beside it */
 .teacher-authoring.addquestions-page #searchwrap input#search { box-sizing: border-box; height: 44px; border-color: var(--stem-field-border, #888e93); padding-inline: .7rem; }
+
+/* library rows: the preview button sits level with the words */
+.teacher-authoring table#myTable.potential-question-list tbody td { vertical-align: middle; }
+/* the question list: its Actions heading sits over its buttons, and an empty toolbar takes no room */
+.teacher-authoring #curqtbl th:last-child { text-align: right; }
+.teacher-authoring #curqform .stickyonscroll:not(:has(button, a)):has(#submitnotice:empty) { display: none; }
