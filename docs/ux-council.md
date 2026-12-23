@@ -249,12 +249,12 @@ From grading 4, not fixed (no grading follows it). "Both" means both members nam
 - S, both: "Review your work" sits indented under a paler "Next" button on the finish screen (s3-done).
 - S, both: teacher class cards repeat the instructions and the late-pass line on every assignment (t3-course).
 - M: the content column's left edge and width differ between student screens (s2-course, s3-start, s5-feedback).
-- M: on a new assignment the steps run past the whole library before "Assign to students" (t3-new-draft).
+- M, both: on a new assignment the steps run past the whole library before "Assign to students" (t3-new-draft).
 - S: the gradebook shows unfinished past-due work as a plain score (t4-gradebook).
-- S: roster rules are broken across columns and the Actions menus are very wide (t2-roster).
+- S, both: roster rules are broken across columns and the Actions menus are very wide (t2-roster).
 - S: names on the phone results page are small touch targets; the phone gradebook cuts its second column.
 - S: disabled buttons look close to live ones (t3-library).
-- S: after a wrong answer "Next question" sits inside the result box, away from "Check answer" (s4-wrong).
+- S, both: after a wrong answer "Next question" sits inside the result box, away from "Check answer" (s4-wrong).
 - S: the grading count does not match the student's place in the waiting list (t6-grade-written).
 
 From the final fresh users:
