@@ -407,11 +407,16 @@ def check_create_assignment(browser):
             page.get_by_role("button", name="Next: add questions").first.click()
             assign = page.get_by_role("button", name="Assign to students")
             assert assign.is_disabled(), "an empty assignment can be assigned"
+            library = page.locator("#potential-questions")
+            assert assign.bounding_box()["y"] > library.bounding_box()["y"], "assigning comes before there are questions"
+            assert not page.get_by_role("link", name="Browse question library").is_visible()
             for index in range(3):
                 page.locator("#selq tbody input[type=checkbox]").nth(index).check()
             page.get_by_role("button", name="Add selected questions").click()
             page.get_by_text("Questions added.").wait_for()
             assert assign.is_enabled() and assign.is_visible()
+            assert assign.bounding_box()["y"] < library.bounding_box()["y"], "assigning is left under the library"
+            assert page.get_by_role("link", name="Browse question library").is_visible()
             page.get_by_label("Due date").fill("2020-01-01")
             assign.click()
             page.get_by_text("still ahead").wait_for()
