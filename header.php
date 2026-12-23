@@ -101,7 +101,7 @@ var usertype = <?php if (isset($teacherid)) { echo 2; } else if (isset($tutorid)
 <?php if (!empty($CFG['nocommathousandsseparator'])) { echo 'var commasep = false;'; } ?>
 <?php if (isset($CFG['S3']['altendpoint'])) { echo 'var altfilesendpoint = "'.Sanitize::encodeStringForDisplay($CFG['S3']['altendpoint']).'";';} ?>
 </script>
-<script src="<?php echo $staticroot;?>/javascript/general.js?v=121026"></script>
+<script src="<?php echo $staticroot;?>/javascript/general.js?v=122223"></script>
 <?php
 // override allowedImgDomains if set in config
 if (isset($CFG['GEN']['allowedImgDomains'])) {
@@ -262,7 +262,7 @@ $stemAccountPage = in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), [
         'chguserinfo', 'addpasskey', 'unenroll', 'adminmfanotice',
     ], true));
 if ($stemPaperShell) {
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=122223h">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=122223i">';
 }
 if (isset($CFG['GEN']['translatewidgetID'])) {
 	echo '<meta name="google-translate-customization" content="'.$CFG['GEN']['translatewidgetID'].'">';

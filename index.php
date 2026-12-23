@@ -70,7 +70,7 @@ $placeinhead = '
    #homefullwidth { clear: both;}
   </style>';
 if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=122222c\">\n";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=122223\">\n";
 }
 $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/onboarding/tour.css?v=2\">\n";
 $placeinhead .= "<script defer src=\"$staticroot/javascript/onboarding.js?v=3\"></script>\n";
@@ -410,7 +410,7 @@ if (!isset($CFG['GEN']['homelinkbox'])) {
 }
 $stemBrandShell = true;
 require_once "header.php";
-echo '<div class="stem-home">';
+echo '<div class="stem-home' . ($myrights <= 10 ? ' stem-home-student' : '') . '">';
 $leftHandDevMessage = $_SESSION['lefthanddev_message'] ?? '';
 if ($leftHandDevMessage === 'linked') {
     echo '<p role="status">' . _('Your LeftHandDev account is connected.') . '</p>';
@@ -711,9 +711,6 @@ function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 		if ($myrights>=75 || $stm->fetchColumn()) {
 			echo '<a href="admin/userlti.php">',_('LTI Connections'),'</a> ';
 		}
-		if ($hidTakeList) {
-			echo '<a href="', Sanitize::encodeStringForDisplay($joinCoursePath), '">', _('Join a class'), '</a>';
-		}
     }
     echo '</div>';
     if ($type=='teach' && ($myrights>=75 || ($myspecialrights&4)==4)) {
@@ -722,6 +719,10 @@ function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 
     echo '</div>';
     echo '</div>';
+    // taking a class is a student's job, so it sits under the teaching list, not in it
+    if ($type=='teach' && $hidTakeList) {
+        echo '<p class="stem-join-other"><a href="', Sanitize::encodeStringForDisplay($joinCoursePath), '">', _('Join a class'), '</a></p>';
+    }
 }
 
 function printCourseOrder($order, $data, $type, &$printed) {

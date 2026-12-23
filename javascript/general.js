@@ -2591,3 +2591,14 @@ function labelTableCells(tbl) {
 document.addEventListener("DOMContentLoaded", function() {
 	document.querySelectorAll("table.narrowcards").forEach(labelTableCells);
 });
+// the whole table cell around a tick box ticks it, so the target is not only the small box
+document.addEventListener('click', function (e) {
+	var cell = e.target;
+	if (!cell.matches || !cell.matches('body.stem-paper-shell table.gb :is(td, th)')) {
+		return;
+	}
+	var boxes = cell.querySelectorAll('input[type=checkbox]');
+	if (boxes.length === 1 && !cell.querySelector('a, button, select')) {
+		boxes[0].click();
+	}
+});

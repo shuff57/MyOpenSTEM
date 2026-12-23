@@ -108,13 +108,18 @@ function getItemIcon($type, $alt, $faded = false, $status = -1, $scoremsg = '')
     $out .= '</div>';
     return $out;
 }
+// a word and a caret say what the menu is; a pale gear did not
+function stemItemOptions()
+{
+    return '<span class="stem-item-options">' . _('Options') . ' <span aria-hidden="true">&#9662;</span></span>';
+}
 function getBlockDD($blocktype, $i, $parent, $bnum, $blockid, $name)
 {
     global $cid, $staticroot;
     $blockid = intval($blockid);
     $out = '<div class="itemhdrdd dropdown">';
     $out .= '<a tabindex=0 class="dropdown-toggle" role="button" id="dropdownMenuCtrl' . $i . '" aria-controls="dropdownMenu' . $i . '" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
-    $out .= ' <img src="' . $staticroot . '/img/gearsdd.svg" alt="' . _('Options for') . ' ' . Sanitize::encodeStringForDisplay($name) . '" class="mida"/>';
+    $out .= stemItemOptions() . '<span class="sr-only"> ' . _('for') . ' ' . Sanitize::encodeStringForDisplay($name) . '</span>';
     $out .= '</a>';
     $out .= '<ul class="dropdown-menu dropdown-menu-right" role="menu" id="dropdownMenu' . $i . '" aria-labelledby="dropdownMenuCtrl' . $i . '">';
     if ($blocktype == 'T') {
@@ -141,7 +146,7 @@ function getAssessDD($i, $typeid, $parent, $itemid, $thisaddassess, $ver, $name)
     $out .= '<div class="itemhdrdd dropdown">';
     $out .= '<button type="button" class="dropdown-toggle stem-assessment-more" id="dropdownMenuCtrl' . $i . '" aria-controls="dropdownMenu' . $i . '" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="' .
         Sanitize::encodeStringForDisplay(sprintf(_('More options for %s'), $name)) . '">';
-    $out .= '<img src="' . $staticroot . '/img/gearsdd.svg" alt="" class="mida">';
+    $out .= stemItemOptions();
     $out .= '</button>';
     $out .= '<ul class="dropdown-menu dropdown-menu-right" role="menu" id="dropdownMenu' . $i . '" aria-labelledby="dropdownMenuCtrl' . $i . '">';
     $out .= " <li><a href=\"$thisaddassess?id=$typeid&block=$parent&cid=$cid\">" . _('Settings') . "</a></li>";
@@ -164,7 +169,7 @@ function getDrillDD($i, $typeid, $parent, $itemid, $name)
     global $cid, $staticroot;
     $out = '<div class="itemhdrdd dropdown">';
     $out .= '<a tabindex=0 class="dropdown-toggle" role="button" id="dropdownMenuCtrl' . $i . '" aria-controls="dropdownMenu' . $i . '" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
-    $out .= ' <img src="' . $staticroot . '/img/gearsdd.svg" alt="' . _('Options for') . ' ' . Sanitize::encodeStringForDisplay($name) . '" class="mida"/>';
+    $out .= stemItemOptions() . '<span class="sr-only"> ' . _('for') . ' ' . Sanitize::encodeStringForDisplay($name) . '</span>';
     $out .= '</a>';
     $out .= '<ul class="dropdown-menu dropdown-menu-right" role="menu" id="dropdownMenu' . $i . '" aria-labelledby="dropdownMenuCtrl' . $i . '">';
     $out .= " <li><a href=\"adddrillassess.php?daid=$typeid&block=$parent&cid=$cid\">" . _('Modify') . "</a></li>";
@@ -183,7 +188,7 @@ function getBasicDD($i, $typeid, $parent, $itemid, $typename, $statsletter, $sho
     global $cid, $staticroot;
     $out = '<div class="itemhdrdd dropdown">';
     $out .= '<a tabindex=0 class="dropdown-toggle" role="button" id="dropdownMenuCtrl' . $i . '" aria-controls="dropdownMenu' . $i . '" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
-    $out .= ' <img src="' . $staticroot . '/img/gearsdd.svg" alt="' . _('Options for') . ' ' . Sanitize::encodeStringForDisplay($name) . '" class="mida"/>';
+    $out .= stemItemOptions() . '<span class="sr-only"> ' . _('for') . ' ' . Sanitize::encodeStringForDisplay($name) . '</span>';
     $out .= '</a>';
     $out .= '<ul class="dropdown-menu dropdown-menu-right" role="menu" id="dropdownMenu' . $i . '" aria-labelledby="dropdownMenuCtrl' . $i . '">';
     $out .= " <li><a href=\"add$typename.php?id=$typeid&block=$parent&cid=$cid\">" . _('Modify') . "</a></li>";
@@ -747,7 +752,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                  */
                 $calmenu .= '<div class="dropdown">';            
                 $calmenu .= '<a tabindex=0 class="dropdown-toggle" role="button" id="dropdownMenuCtrl' . $i . '" aria-controls="dropdownMenu' . $i . '" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
-                $calmenu .= ' <img src="' . $staticroot . '/img/gearsdd.svg" alt="Options" class="mida"/>';
+                $calmenu .= stemItemOptions();
                 $calmenu .= '</a>';
                 $calmenu .= '<ul class="dropdown-menu dropdown-menu-right" role="menu" id="dropdownMenu' . $i . '" aria-labelledby="dropdownMenuCtrl' . $i . '">';
                 $calmenu .= " <li><a href=\"addcalendar.php?id={$items[$i]}&block=$parent&cid=$cid&remove=true\">". _('Delete'). "</a></li>";

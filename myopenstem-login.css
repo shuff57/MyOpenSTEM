@@ -116,6 +116,34 @@ body:has(.stem-login) {
     font: inherit;
 }
 
+.stem-login-secret {
+    display: flex;
+    gap: .5rem;
+}
+
+.stem-login-secret input {
+    min-inline-size: 0;
+}
+
+.stem-login button.stem-login-show {
+    flex: none;
+    min-inline-size: 4.5rem;
+    min-block-size: 2.875rem;
+    margin: 0;
+    padding: .5rem .75rem;
+    border: 1px solid var(--stem-field-border);
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+    color: var(--stem-action);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.stem-login button.stem-login-show[hidden] {
+    display: none;
+}
+
 .stem-login button.stem-login-submit,
 .stem-login .stem-login-alt {
     display: flex;
