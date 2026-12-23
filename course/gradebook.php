@@ -332,7 +332,7 @@ $placeinhead .= '<style>
  button.prevnext { margin: 0; padding: 2px 6px;}
  </style>';	
 if ($canviewall) {
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gradebook.js?v=122323"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gradebook.js?v=122323b"></script>';
 }
 
 if (isset($studentid) || $stu!=0) { //show student view

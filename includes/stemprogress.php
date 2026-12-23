@@ -57,9 +57,12 @@ function stemUnfinished($cid, $uid = null)
 {
     global $DBH;
     require_once __DIR__ . '/stemstatus.php';
-    $query = 'SELECT iar.assessmentid,iar.userid FROM imas_assessment_records AS iar
-        JOIN imas_assessments AS ia ON ia.id=iar.assessmentid
-        WHERE ia.courseid=? AND (iar.status&3)>0 AND (iar.status&64)=0';
+    // one query for the whole class; stemRecordStates would add two per student
+    $query = "SELECT iar.assessmentid,iar.userid,iar.status,iar.lastchange,iar.timelimitexp,iar.scoreddata,
+        (ia.timelimit<>0 AND EXISTS(SELECT 1 FROM imas_exceptions AS e WHERE e.userid=iar.userid
+            AND e.assessmentid=iar.assessmentid AND e.itemtype='A' AND e.timeext>0)) AS extratime
+        FROM imas_assessment_records AS iar JOIN imas_assessments AS ia ON ia.id=iar.assessmentid
+        WHERE ia.courseid=? AND (iar.status&3)>0 AND (iar.status&64)=0";
     $args = [$cid];
     if ($uid !== null) {
         $query .= ' AND iar.userid=?';
@@ -67,16 +70,11 @@ function stemUnfinished($cid, $uid = null)
     }
     $stm = $DBH->prepare($query);
     $stm->execute($args);
-    $started = [];
-    while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
-        $started[$row['userid']][] = $row['assessmentid'];
-    }
     $out = [];
-    foreach ($started as $who => $aids) {
-        foreach (stemRecordStates($aids, $who) as $aid => $state) {
-            if ($state['total'] !== null && $state['answered'] < $state['total']) {
-                $out[$aid][$who] = sprintf(_('%1$d of %2$d answered'), $state['answered'], $state['total']);
-            }
+    while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+        $state = stemRecordState($row, time());
+        if ($state['total'] !== null && $state['answered'] < $state['total']) {
+            $out[$row['assessmentid']][$row['userid']] = sprintf(_('%1$d of %2$d answered'), $state['answered'], $state['total']);
         }
     }
     return $out;

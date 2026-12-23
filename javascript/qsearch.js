@@ -777,20 +777,23 @@ function previewq(formn,loc,qn,docheck,onlychk) {
         setCookie("recentlibs", JSON.stringify(recentlibs));
     }
     if (recentlibs.ids.length > 1) {
-        if (curcid === 'admin' || curcid == 0) {
-            $('#searchtypemenu').children(":nth-child(n+3)").remove();
+        // the question editor shows the other choices in its own list, which stays visible
+        var list = $('.stem-search-elsewhere');
+        if (list.length) {
+            list.children('.stem-recent').remove();
         } else {
-            $('#searchtypemenu').children(":nth-child(n+4)").remove();
+            list = $('#searchtypemenu');
+            list.children(curcid === 'admin' || curcid == 0 ? ":nth-child(n+3)" : ":nth-child(n+4)").remove();
         }
-        $('#searchtypemenu').append($("<li>", {
+        list.append($("<li>", {
             text: _("Recent Libraries"),
-            class: "dropdown-header"
+            class: "dropdown-header stem-recent"
         }));
         for (var i=1; i<recentlibs.ids.length; i++) {
             const curi = i;
             let libname = recentlibs.names[curi];
         
-            $('#searchtypemenu').append($("<li>").append($("<a>", {
+            list.append($("<li>", { class: "stem-recent" }).append($("<a>", {
                 click: function (e) {
                     setlib(recentlibs.ids[curi]);
                     setlibnames(recentlibs.names[curi]);

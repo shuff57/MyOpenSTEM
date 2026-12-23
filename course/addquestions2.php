@@ -413,7 +413,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=6\"></script>";
     }
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>";
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=122222q\"></script>";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=122323\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=080818\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
@@ -434,7 +434,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
             var form = document.querySelector("form.stem-assign"), library = document.getElementById("potential-questions");
             var current = document.getElementById("questions-in-assessment");
             if (library) {
-                if (current) { current.hidden = !count; }
+                if (current) { current.hidden = !items.length; }
                 // a refusal is said in the panel, so it stays up to say it
                 if (form) { form.hidden = !count && !form.querySelector("[role=alert]"); }
             }

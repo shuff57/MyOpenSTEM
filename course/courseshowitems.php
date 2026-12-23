@@ -765,11 +765,6 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
             enditem($canedit); // echo "</div>";
         } else if ($line['itemtype'] == "Assessment") {
             if ($ispublic) {continue;}
-            // on the class page's first level, not what To do or Past due already lists
-            if ($parent === '0' && isset($GLOBALS['stemListed'][$typeid])) {
-                continue;
-            }
-
             //do time limit mult
             if (isset($studentinfo['timelimitmult'])) {
                 $line['timelimit'] *= $studentinfo['timelimitmult'];
@@ -809,6 +804,13 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
             }
             if ($line['enddate'] == 2000000000 && $courseenddate < 2000000000) {
                 $line['enddate'] = $courseenddate;
+            }
+            // on the class page's first level, not what To do or Past due already lists,
+            // unless this card holds the only LatePass link
+            if ($parent === '0' && isset($GLOBALS['stemListed'][$typeid])
+                && !$canundolatepass && !($canuselatepass && $line['enddate'] < $now)
+            ) {
+                continue;
             }
             if ($line['startdate'] == 0) {
                 $startdate = _('Always');

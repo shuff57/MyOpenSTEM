@@ -192,10 +192,10 @@ function stemNewStudentsHtml($result, $site, $cid)
     $out .= '<p class="stem-added-actions">';
     if ($count > 0) {
         $out .= '<button type="button" class="primary" onclick="this.closest(\'.stem-added\').dataset.kept=1;window.print()">' . _('Print this list') . '</button> '
-            . '<button type="button" data-done="' . _('Copied') . '" onclick="this.closest(\'.stem-added\').dataset.kept=1;var b=this,t=Array.prototype.map.call('
+            . '<button type="button" data-done="' . _('Copied') . '" onclick="var b=this,t=Array.prototype.map.call('
             . 'document.querySelectorAll(\'.stem-added tbody tr\'),function(r){return Array.prototype.map.call(r.cells,'
             . 'function(c){return c.textContent}).join(String.fromCharCode(9))}).join(String.fromCharCode(10));'
-            . 'navigator.clipboard.writeText(t).then(function(){b.textContent=b.dataset.done})">'
+            . 'navigator.clipboard.writeText(t).then(function(){b.closest(\'.stem-added\').dataset.kept=1;b.textContent=b.dataset.done})">'
             . _('Copy this list') . '</button> ';
     }
     // the passwords cannot be shown again, so leaving without them asks first
