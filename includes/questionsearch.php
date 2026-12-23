@@ -797,7 +797,7 @@ function outputSearchUI($searchtype = 'libs', $searchterms = '', $search_results
             <button type="button" class="primary" onclick="startQuestionSearch()">
                 <?php echo _('Search');?>
             </button><button type="button" id="advsearchbtn" class="primary dropdown-toggle arrow-down" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                <span class="sr-only"><?php echo _('Advanced Search'); ?></span>
+                <?php echo _('Filters'); ?>
             </button>
 
             <div class="dropdown-menu dropdown-menu-right advsearch">

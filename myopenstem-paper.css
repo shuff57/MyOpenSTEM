@@ -65,17 +65,7 @@ body.stem-workspace {
     text-decoration: none;
 }
 
-.stem-workspace .stem-switch-course {
-    min-block-size: 2.75rem;
-    padding: .35rem .65rem;
-    border: 1px solid var(--stem-border);
-    border-radius: var(--stem-radius);
-    background: var(--stem-surface);
-    color: var(--stem-action);
-    font: 600 .875rem/1.25 var(--stem-ui-font);
-}
-
-.stem-workspace :is(.stem-workspace-brand, .stem-switch-course):hover {
+.stem-workspace .stem-workspace-brand:hover {
     background: var(--stem-tint);
 }
 
@@ -241,10 +231,6 @@ body.stem-workspace {
     .stem-workspace .stem-workspace-bar > #navlistcont {
         order: 3;
         flex-basis: 100%;
-    }
-
-    .stem-workspace .stem-switch-course {
-        display: none;
     }
 }
 
@@ -1067,7 +1053,7 @@ body.stem-guide {
 .stem-added th, .stem-added td { border: 1px solid var(--stem-border); padding: .5em .8em; text-align: left; }
 .stem-added td { font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
 .stem-added-count { font-size: 1.2em; font-weight: 700; }
-.stem-added-actions .abutton, .stem-added-actions button { margin-right: .5em; }
+.stem-added-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
 .stem-no-students { margin: 0 0 1em; }
 @media (max-width: 500px) {
   .stem-added table, .stem-added tbody, .stem-added tr, .stem-added th, .stem-added td { display: block; border: 0; }
@@ -1086,9 +1072,9 @@ body.stem-guide {
 .stem-assign label { display: flex; flex-direction: column; gap: .2em; font-weight: 700; }
 .stem-done { padding: .8em 1em; background: var(--stem-tint); border-left: 4px solid var(--stem-action); font-weight: 700; }
 /* one frame per disclosure: the themed summary is the box, so drop the legacy border around it */
-body.stem-paper-shell details:is(.stem-onboarding, .stem-course-more-tools, .stem-assessment-advanced, .stem-assessment-description, .stem-assessment-option, .assignment-timing) { border: 0; padding: 0; }
-body.stem-paper-shell details:is(.stem-onboarding, .stem-assessment-advanced, .stem-assessment-description, .stem-assessment-option)[open] > summary { border-bottom: 1px solid var(--stem-border); }
-body.stem-paper-shell details:is(.stem-course-more-tools, .assignment-timing)[open] > summary { border-bottom: 0; }
+body.stem-paper-shell details:is(.stem-onboarding, .assignment-timing) { border: 0; padding: 0; }
+body.stem-paper-shell details.stem-onboarding[open] > summary { border-bottom: 1px solid var(--stem-border); }
+body.stem-paper-shell details.assignment-timing[open] > summary { border-bottom: 0; }
 
 /* The graded question sits on the same colour as the covers that hide its scroll shadows */
 .stem-paper-shell .bigquestionwrap { background: var(--stem-surface); }
@@ -1117,7 +1103,6 @@ body.stem-paper-shell details:is(.stem-course-more-tools, .assignment-timing)[op
 
 /* Gradebook: the answer first, the controls folded away */
 .stem-paper-shell .stem-gb-options { margin: 0 0 1rem; }
-.stem-paper-shell .stem-gb-options > summary { cursor: pointer; color: var(--stem-action); padding: .4rem 0; font-family: var(--stem-ui-font); }
 .stem-paper-shell .stem-gb-options > summary ~ * { margin-block-start: .5rem; }
 .stem-sofar { font-size: 1.2rem; margin: .5rem 0 1rem; padding: .8rem 1rem; background: var(--stem-surface); border: 1px solid var(--stem-border); border-inline-start: 4px solid var(--stem-action); border-radius: var(--stem-radius); }
 .stem-sofar strong { font-size: 1.35rem; }
@@ -1146,9 +1131,6 @@ body.stem-paper-shell details:is(.stem-course-more-tools, .assignment-timing)[op
 /* A student's grades on a phone: one quiet card per assignment, and the comments link on its own line */
 @media screen and (max-width: 600px) {
   .stem-paper-shell table.gbstu:not(.gbtot), .stem-paper-shell table.gbstu:not(.gbtot) thead tr { border: 0; background: transparent; }
-  .stem-paper-shell table.gbstu thead th.fbhdr { padding: 0; border: 0; background: transparent; }
-  .stem-paper-shell table.gbstu thead th.fbhdr > .tsortbtn { display: none; }
-  .stem-paper-shell table.gbstu thead th.fbhdr .feedbacksh { min-block-size: 44px; margin: 0; font-size: 1rem; }
   .stem-paper-shell table.gbstu tbody tr { margin-block-start: .5rem; overflow: hidden; border-color: var(--stem-border); border-radius: var(--stem-radius); background: var(--stem-surface); }
   .stem-paper-shell table.gbstu tbody th.cat0 { background: var(--stem-tint); }
 }
@@ -1291,19 +1273,20 @@ body.stem-paper-shell .midwrapper input:is([type="checkbox"], [type="radio"]):no
     }
 }
 
-/* A student's home, class and grades pages share one centred column */
-.stem-home.stem-home-student > :is(.stem-home-top, .stem-todo, #homefullwidth, details, p),
-.stem-course-page #centercontent:has(> .stem-todo),
-.stem-paper-shell .midwrapper:has(table.stem-own) > :not(.breadcrumb, .clear) {
-    box-sizing: border-box;
-    max-inline-size: 52rem;
+/* One column for a student, breadcrumb and all: home, joining, class, grades, the player and their own marked work
+   start and end at the same edges. A teacher's pages all use the full workspace width. */
+.stem-workspace > .mainbody > .midwrapper:has(.stem-home-student, .stem-joined, .enrollment-card, table.stem-own,
+    #centercontent > .stem-todo, #app.assess-player, #app[data-paper-theme], #app[data-own]) {
+    max-inline-size: calc(52rem + 2 * var(--stem-gutter));
     margin-inline: auto;
 }
-
-.stem-home.stem-home-student > .stem-todo,
-.stem-course-page #centercontent > .stem-todo {
-    max-inline-size: 52rem;
-}
+.stem-workspace > .mainbody > .midwrapper .breadcrumb { padding-inline: 0; }
+.stem-workspace > .mainbody > .midwrapper > .stem-home { max-width: none; padding-inline: 0; padding-block-start: .5rem; }
+body.stem-workspace > .mainbody > .midwrapper #app.assess-player { padding-inline: 0; }
+.stem-workspace > .mainbody > .midwrapper > .teacher-authoring { max-width: none; padding-inline: 0; }
+.stem-workspace > .mainbody > .midwrapper .stem-todo { max-inline-size: none; }
+/* with no tools column beside it, a class's work starts where the breadcrumb does */
+.stem-course-page .midwrapper:not(:has(> #leftcontent)) > #centercontent { margin-inline: 0; }
 
 .stem-paper-shell .midwrapper table#myTable.gbstu {
     inline-size: 100%;
@@ -1377,9 +1360,7 @@ body.stem-paper-shell .splitbtn > button:first-child:disabled { border-right: 0 
 .stem-paper-shell :where(input[type="date"], input[type="time"]) { margin-block: .2rem; }
 .stem-paper-shell .stem-assessment-row-actions :is(a.stem-edit-questions, button.stem-assessment-more) { box-sizing: border-box; block-size: 2.75rem; display: inline-flex; align-items: center; }
 
-/* one column for a student: class, grades, the player and their own marked work all start at the same edge */
-body.stem-paper-shell #app.assess-player .home,
-.stem-paper-shell .midwrapper div.gbmainview:has(> .gb-yourscore) { box-sizing: border-box; max-inline-size: 52rem; margin-inline: auto; }
+body.stem-paper-shell #app.assess-player .home { box-sizing: border-box; max-width: none; margin-inline: 0; }
 
 /* a ring round a button at the edge of the question is not cut off */
 .stem-paper-shell #app.assess-player .scrollpane { padding: 4px; margin: -4px; }
@@ -1474,7 +1455,6 @@ body.stem-paper-shell:has(#stem-gb-options:not([open])) table#myTable.stem-gb-al
 body.stem-paper-shell progress { accent-color: var(--stem-action, #274c73); }
 body.stem-paper-shell #app.assess-player button.primary .svgicon { stroke: currentColor; }
 .stem-paper-shell a.stem-practice { color: var(--stem-action, #274c73); }
-.stem-paper-shell #addform details:is(.stem-assessment-rest, .stem-assessment-description) { background: var(--stem-surface); }
 /* the sort buttons are for keyboards and screen readers; their edges showed as specks */
 .stem-paper-shell table#myTable.stem-gb-all thead .tsortbtn.sr-only:not(:focus) { opacity: 0; }
 .stem-paper-shell table#myTable.stem-gb-all thead th:not(:first-child) { text-align: center; }
@@ -1482,4 +1462,96 @@ body.stem-paper-shell #app.assess-player button.primary .svgicon { stroke: curre
 @media screen and (max-width: 600px) {
   .stem-paper-shell table.gbstu tbody tr > td:has(> input[name="assesschk[]"]) { background: var(--stem-tint); align-self: stretch; margin-inline-end: -12px; padding-inline-end: 12px; }
 }
-body.stem-paper-shell .midwrapper:has(.stem-joined) { max-inline-size: 52rem; margin-inline: auto; }
+
+/* a link inside a table looks like one: underlined, whatever it opens */
+body.stem-paper-shell .midwrapper table:is(.gb, .gbstu) :is(tbody, thead) :is(a:not(.abutton, .dropdown-toggle), button.linkbutton:not(.dropdown-toggle)) { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em; }
+body.stem-paper-shell .midwrapper table.gb :is(.dropdown-menu, .stem-roster-row-actions) :is(a, button.linkbutton) { text-decoration: none; }
+/* when someone was last here is a fact first; it still opens the login log */
+body.stem-paper-shell .midwrapper table.gb a.lal:not(:hover, :focus-visible) { color: inherit; text-decoration-color: var(--stem-border); }
+
+/* One fold-out: the same box, the same room around its words, the arrow at the same edge */
+body.stem-paper-shell .midwrapper details:is(.stem-gb-options, .gb-more, .stem-scores, .stem-grade-more, .stem-assessment-rest, .stem-assessment-advanced, .stem-assessment-description, .stem-assessment-option, .stem-course-more-tools, .stem-roster-enrollment) {
+    box-sizing: border-box;
+    padding: 0;
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+}
+body.stem-paper-shell .midwrapper details:is(.stem-gb-options, .gb-more, .stem-scores, .stem-grade-more, .stem-assessment-rest, .stem-assessment-advanced, .stem-assessment-description, .stem-assessment-option, .stem-course-more-tools, .stem-roster-enrollment) > summary {
+    margin: 0;
+    padding: .6rem .75rem;
+    border: 0;
+    background: none;
+    color: var(--stem-action);
+    font: 600 1rem/1.5 var(--stem-ui-font);
+    cursor: pointer;
+}
+body.stem-paper-shell .midwrapper details:is(.stem-gb-options, .gb-more, .stem-scores, .stem-grade-more, .stem-assessment-rest, .stem-assessment-advanced, .stem-assessment-description, .stem-assessment-option, .stem-course-more-tools, .stem-roster-enrollment)[open] {
+    padding: 0 .75rem .75rem;
+}
+body.stem-paper-shell .midwrapper details:is(.stem-gb-options, .gb-more, .stem-scores, .stem-grade-more, .stem-assessment-rest, .stem-assessment-advanced, .stem-assessment-description, .stem-assessment-option, .stem-course-more-tools, .stem-roster-enrollment)[open] > summary {
+    margin: 0 -.75rem .5rem;
+    border-block-end: 1px solid var(--stem-border);
+}
+
+/* a tick box or round button sits in the middle of the first line of its words */
+body.stem-paper-shell .midwrapper :is(label, .formright, .form, li, p, span, div) > input:is([type="checkbox"], [type="radio"]):not(.sr-only, .tox *) { vertical-align: middle; margin-block: 0; position: relative; inset-block-start: -.1em; }
+
+/* the two buttons of an assignment row are a pair */
+.stem-paper-shell .stem-assessment-row-actions :is(a.stem-edit-questions, button.stem-assessment-more) {
+    padding: .3rem .8rem;
+    border: 1px solid var(--stem-control-border);
+    background: var(--stem-surface);
+    color: var(--stem-action);
+    font: 600 .9375rem/1.2 var(--stem-ui-font);
+    text-decoration: none;
+}
+.stem-course-page .stem-assessment-row-actions .stem-item-options { font: inherit; }
+
+/* how far the class has got: a whole line to press */
+.stem-paper-shell a.stem-counts { display: inline-flex; align-items: center; min-block-size: 2.75rem; padding-block: 0; padding-inline-end: 1rem; }
+/* the student page's switcher stays on one line on a phone */
+@media (max-width: 640px) { .stem-paper-shell .midwrapper :has(> select#userselect) button.prevnext { padding-inline: .2rem; } .stem-paper-shell select#userselect { max-inline-size: 9.5rem; padding-inline: .3rem; } }
+.stem-date-state { font-weight: 700; color: var(--stem-quiet); }
+.stem-date-open { color: var(--stem-action); }
+.stem-date-past { color: var(--stem-warm); }
+
+/* results: names in one column, what is said of them in the next */
+.stem-paper-shell .stem-who ul { display: grid; grid-template-columns: fit-content(16rem) minmax(0, 1fr); column-gap: 1.5rem; }
+.stem-paper-shell .stem-who li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+
+/* May need help: the name, why, and a way to write to them */
+.stem-paper-shell .stem-help li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .5rem; }
+@media (min-width: 641px) {
+    /* the reason wraps in its own column, so Message stays on the first line */
+    .stem-paper-shell .stem-help li:has(.stem-help-message) { display: grid; grid-template-columns: auto minmax(0, max-content) auto; justify-content: start; }
+}
+.stem-paper-shell .stem-help li a.stem-help-message { font-weight: 400; text-decoration: underline; margin: 0; }
+.stem-paper-shell .stem-help p { font-size: .9rem; }
+
+/* the grades table is as wide as the boxes above it, and wider ones scroll inside that width */
+@media (min-width: 641px) { .stem-paper-shell div#tbl-container:has(table.stem-gb-all), .stem-paper-shell div#tbl-container table.stem-gb-all { box-sizing: border-box; float: none; inline-size: auto; max-inline-size: none; margin-inline: 0; min-inline-size: 100%; } }
+
+.stem-meanings { margin-block: 1rem; font: .95rem/1.5 var(--stem-ui-font); }
+.stem-meanings p { margin: 0 0 .25rem; font-weight: 700; }
+.stem-meanings ul { margin: 0; padding: 0; list-style: none; }
+
+/* one student's grades: the notice, the way to the next student and the table each get their own room */
+.stem-paper-shell .stem-why { margin-block: 0 1.25rem; }
+.stem-paper-shell select#userselect { min-block-size: 2.75rem; padding: .35rem .6rem; border: 1px solid var(--stem-control-border); border-radius: var(--stem-radius); background: var(--stem-surface); font: 600 1rem/1.3 var(--stem-ui-font); }
+.stem-paper-shell .midwrapper :has(> select#userselect) { margin-block-end: .75rem; }
+.stem-read-comments { margin: 0 0 .5rem; }
+.stem-paper-shell .stem-read-comments button.linkbutton { min-block-size: 2.25rem; font-size: 1rem; text-decoration: underline; }
+.stem-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.stem-bulk-only[hidden] { display: none; }
+.stem-paper-shell .stem-bulk > span:first-child button.linkbutton { padding-inline: 0; margin-inline: 0; min-inline-size: 0; }
+.stem-tick-hint { font-size: 1rem; color: var(--stem-quiet); }
+
+/* just joined */
+.stem-join-work { font-size: 1.1rem; }
+
+/* just assigned */
+.stem-paper-shell .stem-done { font-weight: 400; }
+.stem-done p { margin: 0; }
+.stem-done-mark { display: inline-grid; place-items: center; inline-size: 1.5rem; block-size: 1.5rem; margin-inline-end: .25rem; border-radius: 50%; background: #17702b; color: #fff; font-weight: 700; }
+.stem-course-page #centercontent > .stem-course-actions { margin-block: 0 1rem; }

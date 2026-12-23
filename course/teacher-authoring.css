@@ -244,6 +244,7 @@ body.teacher-authoring-body {
 }
 .teacher-authoring :is(.assignment-timing, .assignment-options) > summary {
     cursor: pointer;
+    color: var(--stem-action);
     font-weight: 600;
     padding-block: .4rem;
 }
@@ -1249,9 +1250,17 @@ body.teacher-authoring-body {
 .teacher-authoring [hidden] { display: none !important; }
 .teacher-authoring .stem-search-elsewhere { margin: .5rem 0 0; padding: .5rem 0 0; border-top: 1px solid var(--ta-border); list-style: none; }
 .teacher-authoring .stem-search-elsewhere a { display: inline-block; padding-block: .4rem; }
-/* each row's preview is quiet: the list is for ticking */
-.stem-paper-shell .teacher-authoring .potential-question-list .splitbtn > button { border-color: transparent !important; background: transparent !important; }
-.stem-paper-shell .teacher-authoring .potential-question-list .splitbtn > button:is(:hover, :focus-visible) { border-color: var(--ta-border-strong) !important; }
+/* each row: one bordered Preview, and a plain More for what is rarely needed */
+.teacher-authoring .stem-row-actions { display: inline-flex; align-items: center; gap: .25rem; }
+.teacher-authoring .stem-row-actions > button { min-height: 2.25rem; margin: 0; padding: .25rem .7rem; }
+.stem-paper-shell .teacher-authoring .stem-row-actions > button.stem-row-more { border-color: transparent; background: transparent; }
+.stem-paper-shell .teacher-authoring .stem-row-actions > button.stem-row-more:is(:hover, :focus-visible) { border-color: var(--ta-border-strong); }
+/* the library's name: its View all is a button of its own */
+.teacher-authoring .selectedlibs { align-items: center; font-size: .9rem; }
+.teacher-authoring .selectedlibs .viewall { flex: none; height: auto; min-height: 2.25rem; padding: .25rem .75rem; border: 1px solid var(--stem-control-border, #8a857a); border-radius: var(--ta-radius-small); background: var(--ta-surface); font-size: .9rem; }
+.stem-paper-shell .teacher-authoring .stem-qmenu button.dropdown-toggle { border-color: var(--stem-control-border, #8a857a); }
+/* why the add button is asleep */
+.teacher-authoring .stem-tick-first { color: var(--ta-muted); font-size: 1rem; }
 
 /* the search box stands as tall and as clearly edged as the button beside it */
 .teacher-authoring.addquestions-page #searchwrap input#search { box-sizing: border-box; height: 44px; border-color: var(--stem-field-border, #888e93); padding-inline: .7rem; }

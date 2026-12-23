@@ -109,7 +109,6 @@ body:has(.stem-home) {
 }
 
 .stem-home .courselist > li {
-    min-block-size: 2.5rem;
     padding-block: .65rem;
     border-color: var(--stem-border);
 }
@@ -198,7 +197,10 @@ body:has(.stem-home) {
 }
 
 .stem-home .courselist .stem-class-status {
-    display: block;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem 1rem;
     /* sits under the Options button, so it may use the room beside it */
     margin-block-start: .75rem;
     margin-inline-end: -6rem;
@@ -207,10 +209,6 @@ body:has(.stem-home) {
 .stem-home .stem-class-status a {
     display: inline-block;
     min-block-size: 1.75rem;
-}
-
-.stem-home .stem-class-status .stem-todo {
-    font-weight: 700;
 }
 
 .stem-home .stem-course-links {
@@ -256,7 +254,24 @@ body:has(.stem-home) {
 }
 
 .stem-home .stem-class-status a.abutton {
-    margin-block: .25rem;
+    margin-block: 0;
+}
+
+/* nothing under the last class: the card ends as it begins */
+.stem-home .blockitems > ul.courselist {
+    margin-block: 0;
+}
+
+.stem-home .courselist > li:last-child {
+    border-block-end: 0;
+}
+
+.stem-home .courselist > li:last-child:has(.stem-class-status) {
+    padding-block-end: 0;
+}
+
+.stem-home .stem-course-links:not(:has(a[href]:not([style*="none"] a))) {
+    display: none;
 }
 
 /* a button under the class name keeps clear of the Options button above it */

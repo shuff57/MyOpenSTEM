@@ -42,9 +42,10 @@ body:has(.stem-login) {
     grid-area: brand;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
+    /* from the top, so a message beside it does not move the headline */
+    justify-content: flex-start;
     align-items: start;
-    gap: 2.5rem;
+    gap: clamp(2.5rem, 9vh, 6rem);
     min-width: 0;
     padding: clamp(1.5rem, 5vw, 3.5rem);
     border-inline-end: 1px solid var(--stem-border);

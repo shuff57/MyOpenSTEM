@@ -150,13 +150,14 @@ function stemCreateStudents($cid, $people)
 }
 
 /** What happened, with the sign-ins to hand out */
-function stemNewStudentsHtml($result, $site, $cid)
+function stemNewStudentsHtml($result, $site, $cid, $className)
 {
     $out = '<div class="stem-added" data-ask="' . Sanitize::encodeStringForDisplay(_('You have not printed or copied the passwords, and they are not shown again. Leave anyway?')) . '">';
     $count = count($result['added']);
     if ($count > 0) {
         $out .= '<p class="stem-added-count" role="status">'
-            . ($count == 1 ? _('Added 1 student to your class.') : sprintf(_('Added %d students to your class.'), $count))
+            . sprintf(ngettext('Added %1$d student to %2$s', 'Added %1$d students to %2$s', $count), $count,
+                Sanitize::encodeStringForDisplay($className))
             . '</p><p><strong>' . _('Print or copy this now. The passwords are not shown again.') . '</strong> '
             . sprintf(_('Students sign in at %s and then choose their own password.'), Sanitize::encodeStringForDisplay($site))
             . '</p><table><thead><tr><th scope="col">' . _('Name') . '</th><th scope="col">' . _('Username')
@@ -191,19 +192,26 @@ function stemNewStudentsHtml($result, $site, $cid)
     }
     $out .= '<p class="stem-added-actions">';
     if ($count > 0) {
-        $out .= '<button type="button" class="primary" onclick="this.closest(\'.stem-added\').dataset.kept=1;window.print()">' . _('Print this list') . '</button> '
+        $out .= '<button type="button" class="primary stem-added-print" onclick="window.print();stemListKept()">' . _('Print this list') . '</button> '
             . '<button type="button" data-done="' . _('Copied') . '" onclick="var b=this,t=Array.prototype.map.call('
             . 'document.querySelectorAll(\'.stem-added tbody tr\'),function(r){return Array.prototype.map.call(r.cells,'
             . 'function(c){return c.textContent}).join(String.fromCharCode(9))}).join(String.fromCharCode(10));'
-            . 'navigator.clipboard.writeText(t).then(function(){b.closest(\'.stem-added\').dataset.kept=1;b.textContent=b.dataset.done})">'
+            . 'navigator.clipboard.writeText(t).then(function(){b.textContent=b.dataset.done;stemListKept()})">'
             . _('Copy this list') . '</button> ';
     }
-    // the passwords cannot be shown again, so leaving without them asks first
-    $ask = $count > 0 ? ' onclick="return !!this.closest(\'.stem-added\').dataset.kept || confirm(this.closest(\'.stem-added\').dataset.ask)"' : '';
-    $out .= '<a class="abutton" href="listusers.php?cid=' . intval($cid) . '"' . $ask . '>' . _('Go to your students') . '</a></p>';
     if ($count > 0) {
-        $out .= '<p><a href="course.php?cid=' . intval($cid) . '"' . $ask . '>' . _('Next: make an assignment') . '</a></p>';
+        $out .= '<a class="abutton stem-added-next" href="course.php?cid=' . intval($cid) . '">' . _('Next: make an assignment') . '</a> '
+            . '<a href="listusers.php?cid=' . intval($cid) . '">' . _('Go to your students') . '</a></p></div>'
+            // The passwords cannot be shown again, so leaving without them asks first: a link here asks in our words,
+            // anything else (Back, reload, closing the tab) gets the browser's own question.
+            . '<script>(function(){var box=document.querySelector(".stem-added"),kept=false;'
+            . 'window.stemListKept=function(){kept=true;box.querySelector(".stem-added-print").classList.remove("primary");'
+            . 'box.querySelector(".stem-added-next").classList.add("primary")};'
+            . 'document.addEventListener("click",function(e){var a=e.target.closest("a[href]");'
+            . 'if(kept||!a||a.target==="_blank"||e.ctrlKey||e.metaKey||e.shiftKey||/^(#|javascript:)/.test(a.getAttribute("href"))){return}'
+            . 'if(confirm(box.dataset.ask)){kept=true}else{e.preventDefault();e.stopPropagation()}},true);'
+            . 'window.addEventListener("beforeunload",function(e){if(!kept){e.preventDefault();e.returnValue=""}})})()</script>';
+        return $out;
     }
-    $out .= '</div>';
-    return $out;
+    return $out . '<a class="abutton" href="listusers.php?cid=' . intval($cid) . '">' . _('Go to your students') . '</a></p></div>';
 }

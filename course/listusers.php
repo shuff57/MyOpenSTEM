@@ -895,7 +895,7 @@ if ($overwriteBody==1) {
 	    echo '<p>'.($secfilter == -1 ? _('No students yet.') : _('No students match this section.')).'</p>';
 	}
 	?>
-	<script>$(function(){var f=$("#myTable").closest("form");function upd(){var any=f.find('input[name="checked[]"]:checked').length>0;f.find(".stem-bulk-only").prop("hidden",!any);f.find(".stem-select-unlocked").prop("hidden",!f.find("input.locked").length);}f.on("change click","input[type=checkbox], .linkbutton",function(){setTimeout(upd,0);});upd();});</script>
+	<script>$(function(){var f=$("#myTable").closest("form");function upd(){var all=f.find('input[name="checked[]"]').length,n=f.find('input[name="checked[]"]:checked').length,any=n>0;$("#stemtickall").prop({checked:any&&n===all,indeterminate:any&&n<all});f.find(".stem-bulk-only").prop("hidden",!any);f.find(".stem-select-unlocked").prop("hidden",!f.find("input.locked").length);}f.on("change click","input[type=checkbox], .linkbutton",function(){setTimeout(upd,0);});upd();});</script>
 	<p class="stem-scroll-hint" hidden><?= _('Swipe the table sideways to see more.') ?></p>
 	<script>$(function(){var t=document.getElementById("myTable"),w=document.documentElement.clientWidth;if(t&&w<=640&&t.offsetWidth>w-20){$(".stem-scroll-hint").removeAttr("hidden");}});</script>
 	<div class="report-scroll stem-roster-table" role="region" tabindex="0" aria-label="<?= _('Roster table') ?>"<?= !$defaultUserList && $secfilter == -1 ? ' hidden' : '' ?>>
@@ -903,7 +903,7 @@ if ($overwriteBody==1) {
     <caption class="sr-only"><?php echo _('Roster'); ?></caption>
 		<thead>
 		<tr>
-			<th><span class="sr-only"><?php echo _('Checkboxes'); ?></span></th>
+			<th class="nolabel stem-tick-all"><input type="checkbox" id="stemtickall" aria-label="<?= _('Select all students') ?>" onclick="chkAllNone('qform','checked[]',this.checked)"></th>
 			<th><span class="sr-only"><?php echo _('Images'); ?></span></th>
 			<?php echo $hasSectionRowHeader; ?>
 			<?php echo $hasCodeRowHeader; ?>

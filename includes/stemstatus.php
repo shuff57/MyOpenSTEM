@@ -200,7 +200,7 @@ function stemDueWords($end, $now)
  * Assignments in one class that this student can work on now and has not finished.
  * The class page globals it needs are set for the call and put back afterwards.
  */
-function stemOpenWork($courseid, $uid, $preview = false, &$missed = null, &$comments = null)
+function stemOpenWork($courseid, $uid, $preview = false, &$missed = null, &$comments = null, $pastDays = 14)
 {
     global $DBH;
     $names = ['cid', 'studentid', 'studentinfo', 'exceptions', 'excused', 'courseenddate'];
@@ -210,7 +210,7 @@ function stemOpenWork($courseid, $uid, $preview = false, &$missed = null, &$comm
             $saved[$n] = $GLOBALS[$n];
         }
     }
-    $work = stemOpenWorkFor($courseid, $uid, $preview, $missed, $comments);
+    $work = stemOpenWorkFor($courseid, $uid, $preview, $missed, $comments, $pastDays);
     foreach ($names as $n) {
         if (array_key_exists($n, $saved)) {
             $GLOBALS[$n] = $saved[$n];
@@ -221,7 +221,7 @@ function stemOpenWork($courseid, $uid, $preview = false, &$missed = null, &$comm
     return $work;
 }
 
-function stemOpenWorkFor($courseid, $uid, $preview, &$missed = null, &$comments = null)
+function stemOpenWorkFor($courseid, $uid, $preview, &$missed, &$comments, $pastDays)
 {
     global $DBH;
     // here, not at the top: it declares getpts, which some pages that only need status words declare themselves
@@ -256,7 +256,7 @@ function stemOpenWorkFor($courseid, $uid, $preview, &$missed = null, &$comments 
 
     $now = time();
     $open = [];
-    $past = []; // due in the last two weeks, to find what was never turned in
+    $past = []; // due in the last $pastDays days, to find what was never turned in
     foreach (loadItemShowData($items, false, false) as $itemid => $line) {
         if (($line['itemtype'] ?? '') !== 'Assessment' || $line['avail'] != 1 || $line['date_by_lti'] == 1) {
             continue;
@@ -275,7 +275,7 @@ function stemOpenWorkFor($courseid, $uid, $preview, &$missed = null, &$comments 
         if ($line['enddate'] == 2000000000 && $stu['enddate'] < 2000000000) {
             $line['enddate'] = $stu['enddate'];
         }
-        if ($line['startdate'] >= $now || $line['enddate'] <= $now - 14 * 86400) {
+        if ($line['startdate'] >= $now || $line['enddate'] <= $now - $pastDays * 86400) {
             continue;
         }
         if ($line['reqscorejson'] !== '' && ($exception === null || ($exception['waivereqscore'] & 1) == 0)) {
@@ -414,6 +414,15 @@ function stemCommentList($comments, $root)
     return '<p class="stem-comments"><strong>' . _('Comments from your teacher:') . '</strong> ' . implode(' · ', $links) . '</p>';
 }
 
+/** The class's message setting: 0 everyone, 1 students to teacher only, 2 teacher to students, 3 students only, 4 off */
+function stemMessageSetting($cid)
+{
+    global $DBH;
+    $stm = $DBH->prepare('SELECT msgset FROM imas_courses WHERE id=?');
+    $stm->execute([$cid]);
+    return (int) $stm->fetchColumn(0) % 5;
+}
+
 /** Not something to do: opening a past-due assignment only starts a practice copy, and the link says so. */
 function stemMissedList($missed, $root, $classes = [])
 {
@@ -423,9 +432,19 @@ function stemMissedList($missed, $root, $classes = [])
     usort($missed, function ($a, $b) {
         return [$b['enddate'], $a['name']] <=> [$a['enddate'], $b['name']];
     });
+    // a link to ask with, for each class here whose students may write to the teacher
+    $write = [];
+    foreach (array_unique(array_column($missed, 'cid')) as $cid) {
+        if (stemMessageSetting($cid) < 2) {
+            $write[] = '<a href="' . Sanitize::encodeStringForDisplay($root . 'msgs/msglist.php?cid=' . intval($cid) . '&add=new') . '">'
+                . (isset($classes[$cid]) ? sprintf(_('Message your %s teacher'), Sanitize::encodeStringForDisplay($classes[$cid]))
+                    : _('Message your teacher')) . '</a>';
+        }
+    }
     $out = '<section class="stem-todo stem-missed" aria-labelledby="stem-missed-heading"><h2 id="stem-missed-heading">'
         . _('Past due, not turned in') . '</h2><p class="stem-todo-none">'
-        . _('Ask your teacher if you can still turn these in for a grade. Practice does not change your grade.') . '</p><ul>';
+        . _('Ask your teacher if you can still turn these in for a grade. Practice does not change your grade.')
+        . ($write ? ' <span class="stem-ask-teacher">' . implode(' · ', $write) . '</span>' : '') . '</p><ul>';
     foreach ($missed as $m) {
         $meta = [sprintf(_('Was due %s'), tzdate('D n/j, g:i a', $m['enddate']))];
         if (isset($classes[$m['cid']])) {

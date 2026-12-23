@@ -191,15 +191,16 @@
 
 	ob_start(); // shown under the scores: who has finished comes first
 	echo '<div class="cpmid stem-tool-group" role="group" aria-label="'._('Assessment grade tools').'">';
-	if ($aver > 1 && isset($teacherid) && !isset($_SESSION['stuview'])) {
+	$itemAnalysisPage = $aver > 1 ? 'gb-itemanalysis2.php' : 'gb-itemanalysis.php';
+	echo '<a class="abutton" href="'.$itemAnalysisPage.'?cid='.$cid.'&amp;aid='.$aid.'">'._('Results by question').'</a>';
+	require_once '../includes/stemprogress.php';
+	// suggests scores for written answers, so only where there can be some
+	if ($aver > 1 && isset($teacherid) && !isset($_SESSION['stuview']) && in_array($aid, stemHandGradedAids($cid))) {
 	    echo '<a class="abutton stem-grade-review-link" href="stemstudio.php?cid='.$cid.'&amp;aid='.$aid.'&amp;tab=ai#studio-grade-review">'
 	        ._('AI grade review').'</a>';
-	}
-	$itemAnalysisPage = $aver > 1 ? 'gb-itemanalysis2.php' : 'gb-itemanalysis.php';
-	echo '<a class="abutton" href="'.$itemAnalysisPage.'?cid='.$cid.'&amp;aid='.$aid.'">'._('Results by question').'</a></div>';
-	if ($aver > 1 && isset($teacherid) && !isset($_SESSION['stuview'])) {
 	    echo '<p>'._('AI grade review suggests scores for written answers. You choose which to apply.').'</p>';
 	}
+	echo '</div>';
 	$stemGradeTools = ob_get_clean();
 
 	echo "<p>$totalpossible "._('points possible').'. ';

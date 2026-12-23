@@ -70,7 +70,7 @@ $placeinhead = '
    #homefullwidth { clear: both;}
   </style>';
 if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=122223\">\n";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=122323r6\">\n";
 }
 $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/onboarding/tour.css?v=2\">\n";
 $placeinhead .= "<script defer src=\"$staticroot/javascript/onboarding.js?v=3\"></script>\n";
@@ -811,10 +811,20 @@ function stemPrintClassStatus($data, $now) {
 	$checked++;
 	require_once __DIR__ . '/includes/stemprogress.php';
 	$cid = Sanitize::onlyInt($data['id']);
-	if (!empty($CFG['GEN']['stem_add_students_by_name']) && count(stemRoster($cid)) == 0) {
+	$setup = '';
+	$students = 0;
+	if (!empty($CFG['GEN']['stem_add_students_by_name'])) {
+		$students = count(stemRoster($cid));
+		$steps = stemSetupDone($cid, $students);
+		if (in_array(false, $steps, true)) {
+			$setup = '<a href="course/course.php?folder=0&cid='.$cid.'#class-setup">'
+				.sprintf(_('Class setup: %1$d of %2$d done'), count(array_filter($steps)), count($steps)).'</a>';
+		}
+	}
+	if (!empty($CFG['GEN']['stem_add_students_by_name']) && $students == 0) {
 		// one filled button on the page, on the first empty class
-		echo '<br><span class="stem-class-status">'._('No students yet').' &middot; <a'.($askedForStudents ? '' : ' class="abutton primary"')
-			.' href="course/addstudents.php?cid='.$cid.'">'._('Add students').'</a></span>';
+		echo '<br><span class="stem-class-status"><span>'._('No students yet').'</span> <a'.($askedForStudents ? '' : ' class="abutton primary"')
+			.' href="course/addstudents.php?cid='.$cid.'">'._('Add students').'</a>'.($setup === '' ? '' : ' '.$setup).'</span>';
 		$askedForStudents = true;
 		return;
 	}
@@ -822,14 +832,17 @@ function stemPrintClassStatus($data, $now) {
 	$ungraded = stemWaiting($cid); // decoded once, used for both counts
 	$toGrade = count(stemWaitingList($cid, $ungraded));
 	if ($toGrade > 0) {
-		$parts[] = '<a class="stem-todo" href="course/report-ungraded.php?cid='.$cid.'">'.sprintf(_('%d to grade'), $toGrade).'</a>';
+		$parts[] = '<a class="abutton primary" href="course/report-ungraded.php?cid='.$cid.'">'.sprintf(_('Grade work (%d waiting)'), $toGrade).'</a>';
 	}
 	$help = count(stemNeedsHelp($cid, $ungraded));
 	if ($help > 0) {
 		$parts[] = '<a href="course/course.php?folder=0&cid='.$cid.'">'.sprintf(_('%d may need help'), $help).'</a>';
 	}
+	if ($setup !== '') {
+		$parts[] = $setup;
+	}
 	if ($parts) {
-		echo '<br><span class="stem-class-status">'.implode(' &middot; ', $parts).'</span>';
+		echo '<br><span class="stem-class-status">'.implode(' ', $parts).'</span>';
 	}
 }
 

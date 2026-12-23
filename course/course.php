@@ -764,7 +764,9 @@ if ($overwriteBody==1) {
    $addAssessmentUrl = $addassess . '?cid=' . $cid . '&block=' . Sanitize::encodeUrlParam($_GET['folder']) . '&tb=t';
    echo '<div id="headercourse" class="pagetitle'.(isset($teacherid) && $quickview !== 'on' ? ' stem-course-heading' : '').'"><h1>'.
        Sanitize::encodeStringForDisplay($curname).'</h1>';
+   $stemActions = '';
    if (isset($teacherid) && $quickview !== 'on') {
+       ob_start();
        echo '<div class="stem-course-actions">';
        // one filled button per state: an empty class wants students, then waiting work wants grading
        $stemFolderHome = $_GET['folder'] == '0';
@@ -785,6 +787,12 @@ if ($overwriteBody==1) {
            }
        }
        echo '</div>';
+       $stemActions = ob_get_clean();
+       // a class still being set up reads its next step first; the buttons follow the steps
+       $stemActionsLast = $stemSetup !== '' && $stemToGrade == 0;
+       if (!$stemActionsLast) {
+           echo $stemActions;
+       }
    }
    echo "</div>\n";
    // a teacher meets the class's work first; the view switches follow the list
@@ -805,10 +813,13 @@ if ($overwriteBody==1) {
    }
    if (isset($teacherid) && $quickview !== 'on' && $_GET['folder'] == '0') {
        if (!empty($_GET['stemassigned'])) {
-           $stemSaid = stemAssignedNotice($cid, Sanitize::onlyInt($_GET['stemassigned']), $items, $stemNoStudents);
+           $stemSaid = stemAssignedNotice($cid, Sanitize::onlyInt($_GET['stemassigned']), $items, $curname, $stemNoStudents);
            echo $stemSaid;
        }
        echo $stemSetup;
+       if ($stemActionsLast) {
+           echo $stemActions;
+       }
        echo stemHelpList(stemNeedsHelp($cid), $cid);
    }
    if ($quickview !== 'on' && empty($ispublic) && !isset($_SESSION['ltiitemtype']) && !isset($instrPreviewId) &&
