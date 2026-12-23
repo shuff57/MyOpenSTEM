@@ -1333,3 +1333,4 @@ body.stem-paper-shell .stem-assign button:disabled {
     color: var(--stem-quiet) !important;
     opacity: 1;
 }
+body.stem-paper-shell .splitbtn > button:first-child:disabled { border-right: 0 !important; }
