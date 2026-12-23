@@ -1471,13 +1471,6 @@ body.stem-paper-shell:has(#stem-gb-options:not([open])) table#myTable.stem-gb-al
 @media (max-width: 640px) { .stem-paper-shell table#myTable.stem-gb-all div.trld { white-space: normal; } }
 .stem-paper-shell a.abutton.stem-grade-review-link { font-weight: 400; }
 
-/* a disabled filled button is as muted as any other; the rule below the list outranks by naming .primary */
-body.stem-paper-shell :is(button, input[type="submit"], input[type="button"]):is(.primary, .primarybtn):disabled {
-    border: 1px solid var(--stem-border) !important;
-    background: #ebe8e1 !important;
-    color: #6f6b63 !important;
-    opacity: 1;
-}
 body.stem-paper-shell progress { accent-color: var(--stem-action, #274c73); }
 body.stem-paper-shell #app.assess-player button.primary .svgicon { stroke: currentColor; }
 .stem-paper-shell a.stem-practice { color: var(--stem-action, #274c73); }

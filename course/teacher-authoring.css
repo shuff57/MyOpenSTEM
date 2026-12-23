@@ -1261,4 +1261,3 @@ body.teacher-authoring-body {
 /* the question list: its Actions heading sits over its buttons, and an empty toolbar takes no room */
 .teacher-authoring #curqtbl th:last-child { text-align: right; }
 .teacher-authoring #curqform .stickyonscroll:not(:has(button, a)):has(#submitnotice:empty) { display: none; }
-.teacher-authoring .stem-steps span[hidden] { display: none; }

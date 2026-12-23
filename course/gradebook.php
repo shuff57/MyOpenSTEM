@@ -799,8 +799,10 @@ if (isset($studentid) || $stu!=0) { //show student view
 function stemLegend($html, $staff) {
 	$marks = [
 		'(' . _('in progress') . ')' => _('In progress: some questions not tried yet'),
-		'(' . _('to grade') . ')' => _('Work still to grade counts as 0 until it is graded'),
-		_('to grade') . '</a>' => _('Work still to grade counts as 0 until it is graded'),
+		'(' . _('to grade') . ')' => _('Work still to grade adds no points until it is graded'),
+		_('to grade') . '</a>' => _('Work still to grade adds no points until it is graded'),
+		_('Not graded yet') => _('Work still to grade adds no points until it is graded'),
+		'(' . _('more to grade') . ')' => _('Work still to grade adds no points until it is graded'),
 		'(UA)' => _('UA-Unsubmitted attempt'),
 		'(PT)' => _('PT-practice test'),
 		'(EC)' => _('EC-extra credit'),

@@ -634,8 +634,8 @@ if ($overwriteBody==1) {
     <ol class="stem-steps" aria-label="<?= _('Steps') ?>">
         <li><strong><?= _('Pick questions') ?></strong>
             <span><?= _('Tick them in the library below, or') ?> <a href="#quick-question"><?= _('write your own') ?></a>.</span></li>
-        <li><strong><?= _('Check the due date') ?></strong><span class="stem-when-empty"><?= _('Opens once you have added a question.') ?></span></li>
-        <li><strong><?= _('Assign to students') ?></strong><span class="stem-when-empty"><?= _('Students see nothing until you do this.') ?></span></li>
+        <li><strong><?= _('Check the due date') ?></strong><span class="stem-when-empty"<?= count($jsarr) ? ' hidden' : '' ?>><?= _('Opens once you have added a question.') ?></span></li>
+        <li><strong><?= _('Assign to students') ?></strong><span class="stem-when-empty"<?= count($jsarr) ? ' hidden' : '' ?>><?= _('Students see nothing until you do this.') ?></span></li>
     </ol>
 <?php } ?>
 
