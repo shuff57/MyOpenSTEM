@@ -563,7 +563,7 @@ def check_player(browser):
         assert page.get_by_role("button", name="Try again").count() == 0, "two buttons lead to the same retry"
         head = re.sub("[" + chr(0x2068) + chr(0x2069) + "]", "", page.locator("#assess-header").inner_text())
         assert "1 to try again" in head, "a wrong answer reads as finished: " + head
-        assert "try again below" in said, "a wrong answer does not point back to the question: " + said
+        assert "check again" in said, "a wrong answer does not point back to the question: " + said
         page.locator("#assess-header h1").click()
         page.locator("#qn0").click()
         picked = page.locator("#qn0").evaluate("e => [e.selectionStart, e.selectionEnd, e.value.length]")
