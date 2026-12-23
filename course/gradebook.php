@@ -1963,7 +1963,7 @@ function gbinstrdisp() {
 	}
 
 	//echo '<div id="gbloading">'._('Loading...').'</div>';
-	echo '<table class="gb" id="myTable"><thead>';
+	echo '<table class="gb stem-gb-all" id="myTable"><thead>';
 
 	$row1 = '';
 	$row2 = '';

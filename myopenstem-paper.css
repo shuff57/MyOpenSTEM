@@ -1422,7 +1422,7 @@ body.stem-paper-shell .breadcrumb a:visited { color: var(--stem-action, #274c73)
     .stem-paper-shell table.stem-roster-cards .stem-roster-row-actions { display: inline-block; }
 }
 /* the gradebook's picture column takes no room until pictures are shown */
-.stem-paper-shell table#myTable.gb:not(.gbstu, .narrowcards):not(:has(tbody td img)) tr > :nth-child(2) { inline-size: 0; padding-inline: 0; }
+.stem-paper-shell table#myTable.stem-gb-all:not(:has(tbody td img)) tr > :nth-child(2) { inline-size: 0; padding-inline: 0; }
 
 @media (max-width: 640px) {
     /* the whole line opens the student */
