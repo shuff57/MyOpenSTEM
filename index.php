@@ -578,10 +578,11 @@ if ($stemTodoClasses) {
 	require_once __DIR__ . '/includes/stemstatus.php';
 	$stemTodo = [];
 	$stemMissed = [];
+	$stemComments = [];
 	foreach (array_keys($stemTodoClasses) as $todoCid) {
-		$stemTodo = array_merge($stemTodo, stemOpenWork($todoCid, $userid, false, $stemMissed));
+		$stemTodo = array_merge($stemTodo, stemOpenWork($todoCid, $userid, false, $stemMissed, $stemComments));
 	}
-	echo stemTodoList($stemTodo, '', count($stemTodoClasses) > 1 ? $stemTodoClasses : [], $stemMissed);
+	echo stemTodoList($stemTodo, '', count($stemTodoClasses) > 1 ? $stemTodoClasses : [], $stemMissed, $stemComments);
 }
 
 for ($i=0; $i<3; $i++) {

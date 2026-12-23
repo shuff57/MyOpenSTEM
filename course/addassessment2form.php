@@ -21,12 +21,13 @@ $vueData = array(
 	'avail' => $line['avail'],
 	'sdatetype' => ($startdate==0 || $isNewAssessment?'0':'sdate'),
 	'startdate' => $startdate,
-	'sdate' => $sdate,
-	'stime' => $stime,
+	'sdate' => date('Y-m-d', strtotime($sdate)),
+	'stime' => date('H:i', strtotime($stime)),
 	'edatetype' => ($enddate==2000000000?'2000000000':'edate'),
 	'enddate' => $enddate,
-	'edate' => $edate,
-	'etime' => $etime,
+	'edate' => date('Y-m-d', strtotime($edate)),
+	'etime' => date('H:i', strtotime($etime)),
+	'duetext' => $edate . ' ' . $etime,
 	'datesbylti' => intval($line['date_by_lti']),
 	'allowpractice' => $line['reviewdate']>0,
 	'displaymethod' => ($line['displaymethod'] === 'drill') ? 'skip' : $line['displaymethod'],
@@ -174,9 +175,8 @@ $vueData = array(
 				<input type=radio name="sdatetype" value="sdate" v-model="sdatetype"/>
 				<?php echo _('On');?>
 			</label>
-			<input type=text class=dateinput name="sdate" v-model="sdate" aria-label="<?php echo _('show after date');?>">
-			<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
-			at <input type=text class=timeinput name=stime v-model="stime" aria-label="<?php echo _('show after time');?>">
+			<input type=date name="sdate" v-model="sdate" aria-label="<?php echo _('show after date');?>">
+			<?php echo _('at') ?> <input type=time name=stime v-model="stime" aria-label="<?php echo _('show after time');?>">
 		</span><br class="form"/>
 
 		<div<?= $isNewAssessment ? ' hidden' : '' ?>>
@@ -190,9 +190,8 @@ $vueData = array(
 				<input type=radio name="edatetype" value="edate" v-model="edatetype"/>
 				<?php echo _('On');?>
 			</label>
-			<input type=text class=dateinput name="edate" v-model="edate" aria-label="<?php echo _('show until date');?>">
-			<button type="button" class="linkbutton" onClick="displayDatePicker('edate', this, 'sdate', '<?php echo _('Start date');?>'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
-			<?php echo _('at') ?> <input type=text class=timeinput name=etime v-model="etime" aria-label="<?php echo _('show until time');?>">
+			<input type=date name="edate" v-model="edate" aria-label="<?php echo _('show until date');?>">
+			<?php echo _('at') ?> <input type=time name=etime v-model="etime" aria-label="<?php echo _('show until time');?>">
 		</span><br class="form"/>
 		</div>
 	</div>
@@ -207,7 +206,7 @@ $vueData = array(
 				<?php echo _('Default due date set by LMS: No due date (individual student due dates may vary)');?>
 			</span>
 			<span v-else>
-				<?php echo _('Default due date set by LMS');?>: {{ edate + ' ' + etime}}
+				<?php echo _('Default due date set by LMS');?>: {{ duetext }}
 				<?php echo _('(individual student due dates may vary)');?>
 			</span>
 		</span><br class=form />

@@ -419,7 +419,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
     $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122222f\" type=\"text/css\" />";
     if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122223d\" type=\"text/css\" />";
+        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122323a\" type=\"text/css\" />";
     }
     $placeinhead .= '<script>
         $(function() {
@@ -432,6 +432,16 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
             // instructions alone are not questions
             var count = items.filter(function (item) { return item[0] !== "text"; }).length;
             var form = document.querySelector("form.stem-assign"), library = document.getElementById("potential-questions");
+            var current = document.getElementById("questions-in-assessment");
+            if (library) {
+                if (current) { current.hidden = !count; }
+                // a refusal is said in the panel, so it stays up to say it
+                if (form) { form.hidden = !count && !form.querySelector("[role=alert]"); }
+            }
+            document.querySelectorAll(".stem-steps li").forEach(function (li, i) {
+                li.classList.toggle("done", i === 0 && count > 0);
+                if ((count ? 1 : 0) === i) { li.setAttribute("aria-current", "step"); } else { li.removeAttribute("aria-current"); }
+            });
             if (form && library) {
                 var formIsFirst = form.compareDocumentPosition(library) & Node.DOCUMENT_POSITION_FOLLOWING;
                 if (count && !formIsFirst) { library.before(form); }
@@ -446,6 +456,17 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
             if (refused) { refused.scrollIntoView({ block: "center" }); }
         });
         // the add buttons stay in view above the list, and wake up once something is ticked
+        $(function() {
+            var menu = document.getElementById("searchtypemenu"), options = document.querySelector("#searchbtngrp .advsearch");
+            if (!menu || !options) { return; }
+            var more = document.createElement("ul");
+            more.className = "stem-search-elsewhere";
+            menu.querySelectorAll("li").forEach(function (li) {
+                if (!/libselect/.test(li.innerHTML)) { more.appendChild(li); }
+            });
+            options.appendChild(more);
+            menu.parentElement.hidden = true;
+        });
         function stemAddbarState() {
             var none = $("#selq input[type=checkbox]:checked").length == 0;
             $("#addbar").find("button.primary, button.secondary, button[data-needs-tick]").prop("disabled", none);
@@ -584,15 +605,12 @@ if ($overwriteBody==1) {
             <?php if (!$beentaken) { // while the assignment is empty the library is right below ?>
                 <a class="authoring-button stem-when-filled" href="#potential-questions"<?= count($existingq) == 0 ? ' hidden' : '' ?>><?php echo _('Browse question library'); ?></a>
             <?php } ?>
-            <?php if (!$beentaken && $aver > 1) { ?>
-                <a class="authoring-button" href="#quick-question"><?php echo _('Write a question'); ?></a>
-            <?php } ?>
             <a class="authoring-button stem-when-filled"<?= count($existingq) == 0 ? ' hidden' : '' ?> target="_blank" rel="noopener" href="<?php
                 echo $aver > 1 ? "$imasroot/assess2/?cid=$cid&amp;aid=$aid" : "$imasroot/assessment/showtest.php?cid=$cid&amp;id=$aid";
             ?>"><?php echo _('Preview'); ?></a>
             <a class="authoring-button" href="<?= $addassess ?>?id=<?= $aid ?>&amp;cid=<?= $cid ?>" onclick="return prePageChange()"><?= _('Assignment settings') ?></a>
         </div>
-        <details class="assignment-timing">
+        <details class="assignment-timing stem-when-filled"<?= count($existingq) == 0 ? ' hidden' : '' ?>>
             <summary><?php echo _('Time estimates'); ?></summary>
 		<dl class="assignment-stats">
 			<div>
@@ -610,6 +628,15 @@ if ($overwriteBody==1) {
 		}?>
         </details>
 	</section>
+
+<?php if ($hiddenFromStudents && $aver > 1 && !$beentaken) { ?>
+    <ol class="stem-steps" aria-label="<?= _('Steps') ?>">
+        <li><strong><?= _('Pick questions') ?></strong>
+            <span><?= _('Tick them in the library below, or') ?> <a href="#quick-question"><?= _('write your own') ?></a>.</span></li>
+        <li><strong><?= _('Check the due date') ?></strong></li>
+        <li><strong><?= _('Assign to students') ?></strong></li>
+    </ol>
+<?php } ?>
 
 <?php
 	if ($beentaken) {
@@ -691,7 +718,7 @@ if ($overwriteBody==1) {
     <?php if ($hiddenFromStudents && $aver > 1) {
         $due = ($stemDue > time() && $stemDue < 2000000000) ? $stemDue : strtotime('+7 days 23:59');
         $why = $_GET['stemassign'] ?? ''; ?>
-    <form class="authoring-card stem-assign" method="post" action="stemassign.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>" onsubmit="return prePageChange()">
+    <form class="authoring-card stem-assign" method="post" action="stemassign.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>" onsubmit="return prePageChange()"<?= count($jsarr) == 0 && $why === '' ? ' hidden' : '' ?>>
         <h2><?= _('Students can\'t see this yet') ?></h2>
         <?php if ($why === 'noquestions') { ?><p class="noticetext" role="alert"><?= _('Add at least one question first.') ?></p><?php } ?>
         <?php if ($why === 'date') { ?><p class="noticetext" role="alert"><?= _('Pick a due date and time that is still ahead.') ?></p><?php } ?>
@@ -719,7 +746,6 @@ if ($overwriteBody==1) {
         <h2 id="potential-questions-heading"><?php echo _('Question library') ?></h2>
         <button type="button" class="authoring-button" onclick="libselect()"><?= _('Choose libraries') ?></button>
     </div>
-    <p class="authoring-subtitle"><?= _('Tick the questions you want, then press Add selected questions. Choose libraries shows other collections.') ?></p>
 
 <?php
 	require_once('../includes/questionsearch.php');

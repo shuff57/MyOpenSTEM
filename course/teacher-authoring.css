@@ -1236,3 +1236,19 @@ body.teacher-authoring-body {
 .teacher-authoring #addbar button.plain:focus-visible {
     background: var(--ta-surface-muted);
 }
+
+/* the three steps of a new assignment */
+.teacher-authoring .stem-steps { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 16px; padding: 0; list-style: none; counter-reset: stem-step; }
+.teacher-authoring .stem-steps li { flex: 1 1 12rem; counter-increment: stem-step; position: relative; padding: .6rem .75rem .6rem 3rem; border: 1px solid var(--ta-border); border-radius: var(--ta-radius-small); background: var(--ta-surface); color: var(--ta-muted); }
+.teacher-authoring .stem-steps li::before { content: counter(stem-step); position: absolute; inset-inline-start: .75rem; inset-block-start: .6rem; inline-size: 1.6rem; block-size: 1.6rem; border: 2px solid var(--ta-border-strong); border-radius: 50%; text-align: center; font-weight: 700; line-height: calc(1.6rem - 4px); box-sizing: border-box; }
+.teacher-authoring .stem-steps strong, .teacher-authoring .stem-steps span { display: block; }
+.teacher-authoring .stem-steps li[aria-current] { border-color: var(--stem-action, #274c73); border-width: 2px; color: var(--ta-ink); }
+.teacher-authoring .stem-steps li[aria-current]::before { border-color: var(--stem-action, #274c73); background: var(--stem-action, #274c73); color: #fff; }
+.teacher-authoring .stem-steps li.done { color: var(--ta-ink); }
+.teacher-authoring .stem-steps li.done::before { content: "\2713"; border-color: #17702b; color: #17702b; }
+.teacher-authoring [hidden] { display: none !important; }
+.teacher-authoring .stem-search-elsewhere { margin: .5rem 0 0; padding: .5rem 0 0; border-top: 1px solid var(--ta-border); list-style: none; }
+.teacher-authoring .stem-search-elsewhere a { display: inline-block; padding-block: .4rem; }
+/* each row's preview is quiet: the list is for ticking */
+.stem-paper-shell .teacher-authoring .potential-question-list .splitbtn > button { border-color: transparent !important; background: transparent !important; }
+.stem-paper-shell .teacher-authoring .potential-question-list .splitbtn > button:is(:hover, :focus-visible) { border-color: var(--ta-border-strong) !important; }

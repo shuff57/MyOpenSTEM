@@ -765,6 +765,10 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
             enditem($canedit); // echo "</div>";
         } else if ($line['itemtype'] == "Assessment") {
             if ($ispublic) {continue;}
+            // on the class page's first level, not what To do or Past due already lists
+            if ($parent === '0' && isset($GLOBALS['stemListed'][$typeid])) {
+                continue;
+            }
 
             //do time limit mult
             if (isset($studentinfo['timelimitmult'])) {
@@ -990,13 +994,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                     echo "<BR> $endname $enddate \n";
                 }
                 if ($canedit) {
-
-                    echo '<span class="instronly">';
-                    if ($line['allowlate'] > 0) {
-                        echo ' · ', _('Late passes allowed');
-                    }
-                    echo '</span>';
-
+                    // late passes are set in the assignment's settings
                 } else if ($canuselatepass) {
                     echo " <a href=\"redeemlatepass.php?cid=$cid&aid=$typeid\">", _('Use LatePass'), "</a>";
                     if ($canundolatepass) {
@@ -1014,7 +1012,9 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 }
                 echo '</div>'; //itemhdr
 
-                echo filter("<div class=itemsum>{$line['summary']}</div>\n");
+                if (!$canedit) { // a teacher's card stays short: name, counts, due date
+                    echo filter("<div class=itemsum>{$line['summary']}</div>\n");
+                }
                 enditem($canedit); //echo "</div>\n";
 
             } else if ($line['avail'] == 1 && $line['date_by_lti'] != 1 && $line['enddate'] < $now && $line['reviewdate'] > $now) { //review show // && $nothidden
@@ -1041,12 +1041,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                     echo $excusedNote;
                 }
                 if ($canedit) {
-                    echo '<span class="instronly">';
-                    if ($line['allowlate'] > 0) {
-                        echo ' · ', _('Late passes allowed');
-                    }
-                    echo '</span>';
-
+                    // late passes are set in the assignment's settings
                 } else if (isset($_SESSION['stuview']) && $line['allowlate'] > 10 && ($now - $line['enddate']) < $latepasshrs * 3600) {
                     echo _(' LatePass Allowed');
                 }
@@ -1064,7 +1059,9 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                     echo getAssessDD($i, $typeid, $parent, $items[$i], $thisaddassess, $line['ver'], $line['name']);
                 }
                 echo '</div>'; //itemhdr
-                echo filter("<div class=itemsum>{$line['summary']}</div>\n");
+                if (!$canedit) { // a teacher's card stays short: name, counts, due date
+                    echo filter("<div class=itemsum>{$line['summary']}</div>\n");
+                }
                 enditem($canedit); //echo "</div>\n";
             } else if ($line['avail'] == 1 && $line['date_by_lti'] != 1 && $line['enddate'] < $now && $canuselatepass) {
                 //not available but can use latepass - show greyed w latepass link
@@ -1172,20 +1169,14 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 echo '<span class="instrdates">';
                 echo "<br/><i>$show</i>\n";
                 echo '</span>';
-                if ($canedit) {
-
-                    echo '<span class="instronly">';
-                    if ($line['allowlate'] > 0) {
-                        echo ' · ', _('Late passes allowed'), ' ';
-                    }
-                    echo '</span>';
-                }
                 echo '</div>'; //title
                 if ($canedit) {
                     echo getAssessDD($i, $typeid, $parent, $items[$i], $thisaddassess, $line['ver'], $line['name']);
                 }
                 echo '</div>'; //itemhdr
-                echo filter("<div class=itemsum>{$line['summary']}</div>\n");
+                if (!$canedit) { // a teacher's card stays short: name, counts, due date
+                    echo filter("<div class=itemsum>{$line['summary']}</div>\n");
+                }
                 enditem($canedit); // echo "</div>\n";
             }
 

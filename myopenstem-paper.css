@@ -1429,3 +1429,9 @@ body.stem-paper-shell .breadcrumb a:visited { color: var(--stem-action, #274c73)
     .stem-paper-shell .stem-who li { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 0 .5rem; min-block-size: 2.75rem; }
     .stem-paper-shell .stem-who li a::after { content: ""; position: absolute; inset: 0; }
 }
+
+.stem-paper-shell .stem-missed li { display: flex; flex-wrap: wrap; align-items: center; column-gap: .75rem; }
+.stem-paper-shell .stem-missed .stem-todo-meta { flex: 1 1 10rem; }
+.stem-paper-shell .stem-practice { display: inline-flex; align-items: center; min-block-size: 2.75rem; font-weight: 600; }
+.stem-paper-shell .stem-comments { box-sizing: border-box; max-inline-size: 52rem; margin-inline: auto; }
+.stem-paper-shell .stem-comments a { display: inline-block; padding-block: .5rem; margin-inline-end: .25rem; }
