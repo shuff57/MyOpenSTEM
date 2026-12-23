@@ -274,7 +274,7 @@ function conditionalColor(table,type,low,high) {
 						continue;
 					} else if (k = v.match(/([\d\.]+)\/(\d+)/)) {
 						if (k[2]==0) { perc = 0;} else { perc= Math.round(1000*parseFloat(k[1])/parseFloat(k[2]))/10;}
-					} else if (v.replace(/[^\d\.\-]/g,"")=="-") {
+					} else if (v.replace(/[^\d\.\-]/g,"")=="-" || tds[i].querySelector(".stem-missing")) {
 						perc = 0;
 					} else {
 						v = v.replace(/[^\d\.]/g,"");

@@ -332,7 +332,7 @@ $placeinhead .= '<style>
  button.prevnext { margin: 0; padding: 2px 6px;}
  </style>';	
 if ($canviewall) {
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gradebook.js?v=120326"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gradebook.js?v=122323"></script>';
 }
 
 if (isset($studentid) || $stu!=0) { //show student view
@@ -342,7 +342,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 		$includeduedate = true;
 	}
 	$pagetitle = _('Gradebook');
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=122323\"></script>\n";
 	$placeinhead .= '<script type="text/javascript">
 		function showfb(id,type,uid,link) {
 			if (type=="all") {
@@ -504,7 +504,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 	require_once "../footer.php";
 
 } else { //show instructor view
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=122323\"></script>\n";
 	
 	$showwidthtoggle = (strpos($coursetheme, '_fw')!==false);
 
@@ -1089,8 +1089,8 @@ function gbstudisp($stu) {
 			}
 			echo '<th class="cat'.Sanitize::onlyInt(($gbt[0][1][$i][1]%10)).'" scope="row">';
 			// the name opens the same work the score does; a student who could still use a LatePass gets no shortcut past its warning
-			$stemWork = $stu>0 && $gbt[0][1][$i][6]==0 && $gbt[0][1][$i][15]>1 && ($isteacher ||
-				(($istutor || !empty($gbt[1][1][$i][2])) && isset($gbt[1][1][$i][0]) && ($istutor || $latepasses==0 || time()<$gbt[0][1][$i][11])));
+			$stemWork = $stu>0 && $gbt[0][1][$i][6]==0 && $gbt[0][1][$i][15]>1 && isset($gbt[1][1][$i][0]) && ($isteacher || $istutor ||
+				(!empty($gbt[1][1][$i][2]) && ($latepasses==0 || time()<$gbt[0][1][$i][11])));
 			$stemLabel = !$stemWork && $stu>0 && $isteacher && $gbt[0][1][$i][6] >= 0 && $gbt[0][1][$i][6] < 4;
 			if ($stemLabel) {
 				echo '<label for="chkbx'.$i.'">';
@@ -1945,7 +1945,7 @@ function gbinstrdisp() {
 		array_splice($gbt,1,0,array($avgrow));
 	}
 	//print_r($gbt);
-	//echo "<script type=\"text/javascript\" src=\"$imasroot/javascript/tablesorter.js?v=120326\"></script>\n"; in placeinhead
+	//echo "<script type=\"text/javascript\" src=\"$imasroot/javascript/tablesorter.js?v=122323\"></script>\n"; in placeinhead
 	echo "<div id=\"tbl-container\">";
 	echo '<p class="stem-scroll-hint" hidden>'._('Swipe the table sideways to see more.').'</p>';
 	echo '<script>$(function(){var t=document.getElementById("myTable"),w=document.documentElement.clientWidth;if(t&&w<=640&&t.offsetWidth>w-20){$(".stem-scroll-hint").removeAttr("hidden");}});</script>';
@@ -2255,8 +2255,9 @@ function gbinstrdisp() {
 						if ($gbt[$i][0][0]=='Averages') {
 							echo '-';
 						} else {
-							// past due and nothing turned in (not excused, extended or for another section)
-							$stemNone = ($gbt[0][1][$j][3]==0 && empty($gbt[$i][1][$j][14]) && empty($gbt[$i][1][$j][6]) && !isset($gbt[0][1][$j][17]))
+							// past due and nothing turned in. Stays a dash whenever that is not certain here: hidden from the
+							// gradebook, excused, a date of the student's own, or an assignment limited to some sections
+							$stemNone = ($gbt[0][1][$j][3]==0 && $gbt[0][1][$j][4]!=0 && empty($gbt[$i][1][$j][14]) && empty($gbt[$i][1][$j][6]) && !isset($gbt[0][1][$j][17]))
 								? '<span class="stem-missing">'._('Missing').'</span>' : '-';
 							if ($gbt[0][1][$j][15] > 1) { // assess2
 								echo "<a href=\"$assessGbUrl?stu=$stu&amp;cid=$cid&amp;aid={$gbt[0][1][$j][7]}&amp;uid={$gbt[$i][4][0]}\">$stemNone</a>";
