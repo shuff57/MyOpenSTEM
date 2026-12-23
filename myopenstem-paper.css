@@ -975,9 +975,6 @@ body.stem-guide {
 }
 
 .stem-who ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .25rem 1.5rem;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -1186,4 +1183,9 @@ body.stem-paper-shell details:is(.stem-course-more-tools, .assignment-timing)[op
 .stem-paper-shell input.stem-danger { margin-inline-start: 1.5rem; border-color: #a12b2b; color: #a12b2b; }
 @media (max-width: 640px) {
   .stem-paper-shell input.stem-danger { display: block; margin: .5rem 0 0; }
+}
+
+/* the total beside a name, where the total column is a long swipe away */
+@media (max-width: 640px) {
+    .stem-row-total[hidden] { display: inline; font-size: .85em; color: var(--stem-quiet); }
 }

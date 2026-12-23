@@ -619,7 +619,10 @@ if (isset($studentid) || $stu!=0) { //show student view
 	$i++;
 
 	if ($isteacher) {
-        echo '<p class="stem-grade-now"><a class="abutton primary" href="report-ungraded.php?cid='.$cid.'">'._('Work to grade').'</a></p>';
+        require_once "../includes/stemprogress.php";
+        $stemToGrade = count(stemWaitingList($cid));
+        echo '<p class="stem-grade-now"><a class="abutton primary" href="report-ungraded.php?cid='.$cid.'">'
+            . ($stemToGrade > 0 ? sprintf(_('Grade work (%d waiting)'), $stemToGrade) : _('Work to grade')) . '</a></p>';
     }
     echo '<details class="stem-gb-options" id="stem-gb-options"><summary>', _('Options: filters, export, settings'), '</summary>';
     echo '<div class="cpmid gradebook-toolbar">';
@@ -1430,6 +1433,7 @@ function gbstudisp($stu) {
 		echo '<button type="submit" value="Save Changes" style="display:none"; id="savechgbtn">', _('Save Changes'), '</button> ';
 		echo _('Check:'), ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'assesschk[]\',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'assesschk[]\',false)">', _('None'), '</button> ';
 		echo _('With selected:');
+		echo '<script>$(function(){var f=$("#savechgbtn").closest("form");function upd(){var none=!f.find(\'input[name$="chk[]"]:checked\').length;f.find(\'button[name="posted"]\').prop("disabled",none).attr("title",none?', json_encode(_('Tick assignments first'), JSON_HEX_APOS), ':"");}f.on("change click","input[type=checkbox], .linkbutton",function(){setTimeout(upd,0);});setTimeout(upd,0);});</script>';
 		echo ' <button type="submit" value="Make Exception" name="posted">',_('Make Exception'),'</button> ';
 		echo ' <button type="submit" value="Excuse Grade" name="posted" onclick="return confirm(\'Are you sure you want to excuse these grades?\')">',_('Excuse Grade'),'</button> ';
 		echo ' <button type="submit" value="Un-excuse Grade" name="posted" onclick="return confirm(\'Are you sure you want to un-excuse these grades?\')">',_('Un-excuse Grade'),'</button> '.Sanitize::encodeStringForDisplay($lpmsg).'';
@@ -1687,7 +1691,7 @@ function stemGradeSoFar($gbt, $waiting, $canviewall) {
 		return;
 	}
 	if ($canviewall) {
-		$of = _('work that is due or started');
+		$of = _('work that is due or started. Missing work counts as 0');
 	}
 	if ($poss <= 0) {
 		return;
@@ -2118,6 +2122,11 @@ function gbinstrdisp() {
 		echo '>'."<a href=\"gradebook.php?cid=$cid&amp;stu={$gbt[$i][4][0]}\">";
 		echo '<span class="pii-full-name">'.Sanitize::encodeStringForDisplay($gbt[$i][0][0]).'</span>';
 		echo '</a></label>';
+		if ($gbt[$i][0][0]!="Averages" && $catfilter<0 && !$hidepast) {
+			if (!empty($gbt[$i][3][4+$availshow])) {
+				echo ' <span class="stem-row-total" hidden>', round(100*$gbt[$i][3][$availshow]/$gbt[$i][3][4+$availshow], 1), '%</span>';
+			}
+		}
 		if (!empty($gbt[$i][4][3]) &&  $gbt[$i][4][3]==1) {
 			echo '<sup>*</sup>';
 		}

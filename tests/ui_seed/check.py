@@ -204,6 +204,11 @@ def check_teacher_results(browser):
     assert "Maya Chen" in groups["finished"], groups
     assert "Priya Nair" in groups["started"] and "2 of 4" in groups["started"], groups
     assert "Sam Whitfield" in groups["none"], groups
+    scores = [int(n) for n in re.findall(r"scored (\d+)%", groups["finished"])]
+    assert scores == sorted(scores) and len(scores) > 1, "finished students are not listed lowest first: %s" % scores
+    assert page.locator(".stem-who-none a").count() > 0, "a student who has not started cannot be opened"
+    rows = page.locator(".stem-who-finished li")
+    assert rows.nth(1).bounding_box()["y"] > rows.nth(0).bounding_box()["y"], "names run together on one line"
     page.locator(".stem-who-finished a").first.click()
     page.wait_for_url("**/assess2/gbviewassess.php**")
     page.wait_for_function("() => document.body.innerText.includes('Brooks, Devon')")
@@ -246,6 +251,8 @@ def check_gradebook_readable(browser):
     heading.wait_for()
     assert heading.bounding_box()["width"] >= 80, "column headings squeezed"
     assert page.locator("#myTable tbody td", has_text="to grade").count() == 4, "unscored answers look like zeros"
+    assert page.locator(".stem-row-total").first.is_visible(), "the total is only at the far right"
+    assert page.get_by_role("link", name="Grade work (4 waiting)").count() == 1, "the gradebook does not say what waits"
     assert overflow(page) <= 0, "the page itself scrolls sideways"
     context.close()
     context, page = open_page(browser, "phone", "nkim")

@@ -167,7 +167,9 @@ function stemNewStudentsHtml($result, $site, $cid)
                 . '</td><td class="pii-security" data-label="' . _('Temporary password') . '">'
                 . Sanitize::encodeStringForDisplay($s['password']) . '</td></tr>';
         }
-        $out .= '</tbody></table>';
+        $out .= '</tbody></table><p>'
+            . _('If a student loses a password, set a new one under Students, then Actions, Edit student details.')
+            . '</p>';
     }
     if (count($result['here']) > 0) {
         $out .= '<p>' . sprintf(_('Already in this class, so not added again: %s'),
@@ -189,7 +191,12 @@ function stemNewStudentsHtml($result, $site, $cid)
     }
     $out .= '<p class="stem-added-actions">';
     if ($count > 0) {
-        $out .= '<button type="button" class="primary" onclick="window.print()">' . _('Print this list') . '</button> ';
+        $out .= '<button type="button" class="primary" onclick="window.print()">' . _('Print this list') . '</button> '
+            . '<button type="button" data-done="' . _('Copied') . '" onclick="var b=this,t=Array.prototype.map.call('
+            . 'document.querySelectorAll(\'.stem-added tbody tr\'),function(r){return Array.prototype.map.call(r.cells,'
+            . 'function(c){return c.textContent}).join(String.fromCharCode(9))}).join(String.fromCharCode(10));'
+            . 'navigator.clipboard.writeText(t).then(function(){b.textContent=b.dataset.done})">'
+            . _('Copy this list') . '</button> ';
     }
     $out .= '<a class="abutton" href="listusers.php?cid=' . intval($cid) . '">' . _('Go to your students') . '</a></p></div>';
     return $out;
