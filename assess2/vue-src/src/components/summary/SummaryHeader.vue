@@ -12,7 +12,7 @@
       </button>
       <button
         v-if="hasExit"
-        class="primary"
+        :class="{ primary: !nextDue }"
         @click = "exit"
       >
         {{ $t(ainfo.is_diag ? 'closed-exit' : 'assessment-back_to_course') }}
@@ -43,6 +43,9 @@ export default {
       } else {
         return '';
       }
+    },
+    nextDue () {
+      return this.ainfo.submitby === 'by_assessment' && Boolean(window.stemNextDue);
     },
     hasExit () {
       return (window.exiturl && window.exiturl !== '' && !this.ainfo.is_lti);

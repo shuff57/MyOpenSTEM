@@ -12,7 +12,8 @@
           {{ $t('scoreresult-scorepts',
             {pts: qdata.score, poss: qdata.points_possible }) }}.
         </strong>
-        <span v-if="verdict && status.general !== 'correct' && triesLeft !== ''">{{ triesLeft }}.</span>
+        <span v-if="verdict && status.general !== 'correct' && triesLeft !== ''">{{ triesLeft }}.
+          {{ $t('scoreresult-retryq') }}</span>
         <span v-if="!verdict">{{ $t('scoreresult-see_details') }}</span>
       </p>
       <p v-else>

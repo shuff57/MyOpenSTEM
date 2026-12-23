@@ -8,8 +8,9 @@
         <h1>{{ $t(canEdit ? 'gradebook-grade_title' : 'gradebook-detail_title') }}</h1>
         <h2><span class="pii-full-name">{{ aData.userfullname }}</span></h2>
         <h3>{{ aData.name }}</h3>
-        <p v-if="nextWaiting" class="gb-left">
-          {{ $t('gradebook-more_waiting', { n: nextWaiting.left }) }}
+        <p v-if="canEdit && waitingTotal > 1" class="gb-left">
+          {{ $t('gradebook-position', { pos: waitingPos, total: waitingTotal }) }}
+          <progress :value="waitingPos - 1" :max="waitingTotal" aria-hidden="true"></progress>
         </p>
       </template>
       <template v-else>
@@ -577,18 +578,18 @@
             type = "button"
             :disabled = "!canSave"
             class = "primary"
-            @click = "submitChanges(false, nextWaiting.url)"
+            @click = "submitChanges(false, nextWaiting.url + '&of=' + waitingTotal)"
           >
             {{ $t(nothingToSave ? 'gradebook-grade_next' : 'gradebook-save_grade_next', { name: nextWaiting.name }) }}
           </button>
           <button
             v-if = "canEdit"
             type = "button"
-            :disabled = "!canSave"
+            :disabled = "!canSave || nothingToSave"
             :class = "nextWaiting || (justSaved && aData.nextstu && !fromWaiting) ? 'secondary' : 'primary'"
             @click = "submitChanges(false)"
           >
-            {{ $t('gradebook-save') }}
+            {{ $t(nothingToSave ? 'gradebook-saved' : 'gradebook-save') }}
           </button>
           <button
             v-if = "canEdit && !nextWaiting && aData.nextstu && !fromWaiting"
@@ -599,7 +600,7 @@
           >
             {{ $t(nothingToSave ? 'gradebook-next_student' : 'gradebook-savenext') }}
           </button>
-          <span role="status" class="gb-saved">{{ savedMsg }}</span>
+          <span role="status" :class="['gb-saved', { 'stem-busy': isSaving }]">{{ savedMsg }}</span>
         </div>
         <div class="gb-after">
           <button
@@ -916,6 +917,18 @@ export default {
     },
     justSaved () {
       return store.saving === 'saved';
+    },
+    waitingTotal () {
+      // how many were waiting when this round started, carried along in the address
+      const started = parseInt(new URLSearchParams(window.location.search).get('of') || '0', 10) || 0;
+      return Math.max(started, 1 + (this.nextWaiting ? this.nextWaiting.left : 0));
+    },
+    waitingPos () {
+      // skipped work stays in the list, so the position only moves when something was graded
+      return this.waitingTotal - (this.nextWaiting ? this.nextWaiting.left : 0);
+    },
+    isSaving () {
+      return store.saving === 'saving';
     },
     nothingToSave () {
       return this.justSaved && !this.hasChanges && !this.releaseOnSave &&
@@ -1347,6 +1360,28 @@ export default {
 .gbmainview .scoredetails .fbbox {
   min-height: 2.75rem;
   border-color: #767b85;
+}
+/* a comment being read is a note, not a box to type in */
+.gbmainview div.fbbox:not([contenteditable]):not(.mce-content-body) {
+  min-height: 0;
+  border: 0;
+  background: #eaf0f6;
+  padding: 8px 12px;
+}
+/* the whole-assignment comment already sits beside a bar */
+.gbmainview .scoredetails div.fbbox:not([contenteditable]):not(.mce-content-body) {
+  border-inline-start: 4px solid var(--stem-action, #274c73);
+}
+.gbmainview div.fbbox:not([contenteditable]) > p:last-child {
+  margin-bottom: 0;
+}
+/* a focused field scrolls clear of the floating save bar */
+html:has(.gb-savebar-dirty) {
+  scroll-padding-block-end: 7rem;
+}
+.gb-left progress {
+  display: block;
+  width: min(100%, 240px);
 }
 .gb-savebar {
   display: flex;

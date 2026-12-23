@@ -1,5 +1,5 @@
 <template>
-  <div class="scoredetails">
+  <div class="scoredetails" v-show="!emptyForStudent">
     <menu-button
       v-if="canedit"
       class = "floatright"
@@ -88,6 +88,7 @@
       :show="showfeedback"
       :canedit = "canedit"
       :useeditor = "useEditor"
+      :label = "ownWork ? $t('gradebook-teacher_comment') : null"
       ref = "fbbox"
       :qn = "qn"
       :value = "qdata.feedback"
@@ -224,6 +225,19 @@ export default {
   computed: {
     ownWork () {
       return Boolean(window.stemOwnWork);
+    },
+    emptyForStudent () {
+      // a student's view of an unremarked question has nothing under it: draw no empty strip
+      if (this.canedit || this.showfeedback || this.aiGradeStatus || this.showMessage ||
+        this.postToForum > 0 || this.qdata.category
+      ) {
+        return false;
+      }
+      const scoreRow = this.qdata.hasOwnProperty('score') && this.qdata.score !== 'N/A' &&
+        (!this.ownWork || this.partPoss.length > 1);
+      const more = this.showfull && (this.qdata.showwork > 0 || this.maxTry > 1 || this.hasPenalties ||
+        this.hasAutoSaves || this.qHelps.length > 0 || (!this.ownWork && this.showtimes));
+      return !scoreRow && !more;
     },
     hasBadScore () {
       return Object.keys(store.badScores).some(key => key.startsWith(this.qn + '-'));

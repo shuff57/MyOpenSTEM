@@ -1336,3 +1336,49 @@ body:has(#app.assess-player) {
   font-size: 0.85rem;
   margin-inline-end: 0.35rem;
 }
+
+/* an answer that could not be read is marked on the box itself */
+#app.assess-player input[type="text"]:has(+ span > .noticetext),
+#app.assess-player .mathquill-math-field:has(+ span > .noticetext) {
+  border: 2px solid var(--ap-danger);
+}
+#app.assess-player .assess-progress {
+  display: flex;
+}
+#app.assess-player .assess-progress > span {
+  flex: none;
+  border-radius: 0;
+}
+#app.assess-player .assess-progress > .assess-progress-retry {
+  opacity: 0.4;
+}
+#app.assess-player a.stem-next-due,
+#app.assess-player a.stem-next-due:visited,
+#app.assess-player a.stem-next-due:hover {
+  display: inline-block;
+  padding: 11px 16px;
+  border-radius: var(--ap-radius);
+  background: var(--ap-accent);
+  color: #fff !important;
+  font-weight: 600;
+  text-decoration: none;
+}
+@media only screen and (max-width: 640px) {
+  #app.assess-player .assess-mq-tool {
+    display: none !important;
+  }
+  #app.assess-player #assess-header {
+    position: relative;
+  }
+  /* with only the menu left, it sits beside the title instead of taking a row */
+  #app.assess-player .assess-header-tools:not(:has(> :nth-child(3))) {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    padding: 0;
+    border: 0;
+  }
+  #app.assess-player #assess-header h1 {
+    padding-right: 46px;
+  }
+}

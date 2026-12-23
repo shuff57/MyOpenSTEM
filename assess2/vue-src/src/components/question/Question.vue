@@ -81,7 +81,7 @@
       <button
         type = "button"
         @click = "submitQuestion"
-        :class = "submitClass"
+        :class = "[submitClass, { 'stem-busy': submitting }]"
         :disabled = "!canSubmit"
       >
         {{ submitLabel }}
@@ -110,7 +110,7 @@
           @click="navigate"
           @keypress.enter="navigate"
           role="link"
-          class="secondarybtn"
+          :class="quiz ? 'primary' : 'secondarybtn'"
           :disabled = "!canSubmit"
         >
           <icons name="right" />
@@ -243,6 +243,12 @@ export default {
     },
     showResults () {
       return store.assessInfo.show_results;
+    },
+    quiz () {
+      return store.assessInfo.submitby === 'by_assessment';
+    },
+    submitting () {
+      return store.submittingQns.includes(this.qn);
     },
     submitLabel () {
       let label = 'question-';
