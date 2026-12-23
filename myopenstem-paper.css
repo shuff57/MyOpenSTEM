@@ -1326,14 +1326,6 @@ body.stem-paper-shell .stem-roster-row-actions > summary::after {
     content: " ▾";
 }
 
-/* a button that cannot be used yet is an outline, so only what can be done is filled */
-body.stem-paper-shell :is(button, input[type="submit"], input[type="button"]):is(.primary, .primarybtn):disabled,
-body.stem-paper-shell .stem-assign button:disabled {
-    border: 1px solid var(--stem-border) !important;
-    background: var(--stem-surface) !important;
-    color: var(--stem-quiet) !important;
-    opacity: 1;
-}
 body.stem-paper-shell .splitbtn > button:first-child:disabled { border-right: 0 !important; }
 
 /* button and link-button edges are dark enough to see */
@@ -1478,3 +1470,23 @@ body.stem-paper-shell:has(#stem-gb-options:not([open])) table#myTable.stem-gb-al
 /* long names wrap in the phone gradebook instead of running into the scores */
 @media (max-width: 640px) { .stem-paper-shell table#myTable.stem-gb-all div.trld { white-space: normal; } }
 .stem-paper-shell a.abutton.stem-grade-review-link { font-weight: 400; }
+
+/* a disabled filled button is as muted as any other; the rule below the list outranks by naming .primary */
+body.stem-paper-shell :is(button, input[type="submit"], input[type="button"]):is(.primary, .primarybtn):disabled {
+    border: 1px solid var(--stem-border) !important;
+    background: #ebe8e1 !important;
+    color: #6f6b63 !important;
+    opacity: 1;
+}
+body.stem-paper-shell progress { accent-color: var(--stem-action, #274c73); }
+body.stem-paper-shell #app.assess-player button.primary .svgicon { stroke: currentColor; }
+.stem-paper-shell a.stem-practice { color: var(--stem-action, #274c73); }
+.stem-paper-shell #addform details:is(.stem-assessment-rest, .stem-assessment-description) { background: var(--stem-surface); }
+/* the sort buttons are for keyboards and screen readers; their edges showed as specks */
+.stem-paper-shell table#myTable.stem-gb-all thead .tsortbtn.sr-only:not(:focus) { opacity: 0; }
+.stem-paper-shell table#myTable.stem-gb-all thead th:not(:first-child) { text-align: center; }
+.stem-paper-shell table#myTable.stem-gb-all thead .cattothdr { font-variant: normal; }
+@media screen and (max-width: 600px) {
+  .stem-paper-shell table.gbstu tbody tr > td:has(> input[name="assesschk[]"]) { background: var(--stem-tint); align-self: stretch; margin-inline-end: -12px; padding-inline-end: 12px; }
+}
+body.stem-paper-shell .midwrapper:has(.stem-joined) { max-inline-size: 52rem; margin-inline: auto; }

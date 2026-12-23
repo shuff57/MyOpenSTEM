@@ -921,7 +921,7 @@ require_once "includes/sanitize.php";
 			echo $pagetopper;
 			echo '<p role="status">', $joinSaid, '</p>';
 		}
-		echo '<p><a class="abutton primary" href="course/course.php?cid=', Sanitize::courseId($_POST['cid']), '&folder=0">',
+		echo '<p class="stem-joined"><a class="abutton primary" href="course/course.php?cid=', Sanitize::courseId($_POST['cid']), '&folder=0">',
 			sprintf(_('Open %s'), $classname), '</a></p>';
 		echo '</div>';
 		require_once "footer.php";

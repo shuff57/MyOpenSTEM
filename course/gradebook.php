@@ -799,6 +799,8 @@ if (isset($studentid) || $stu!=0) { //show student view
 function stemLegend($html, $staff) {
 	$marks = [
 		'(' . _('in progress') . ')' => _('In progress: some questions not tried yet'),
+		'(' . _('to grade') . ')' => _('Work still to grade counts as 0 until it is graded'),
+		_('to grade') . '</a>' => _('Work still to grade counts as 0 until it is graded'),
 		'(UA)' => _('UA-Unsubmitted attempt'),
 		'(PT)' => _('PT-practice test'),
 		'(EC)' => _('EC-extra credit'),
@@ -2087,7 +2089,7 @@ function gbinstrdisp() {
 				$d2 .= ' (PT)';
 			}
 			if ($includeduedate && $gbt[0][1][$i][11]<2000000000 && $gbt[0][1][$i][11]>0) {
-				$d2 .= '<br/><span class="small">'.tzdate('n/j/y&\n\b\s\p;g:ia', $gbt[0][1][$i][11]).'</span>';
+				$d2 .= '<br/><span class="small">'.tzdate('n/j/y g:ia', $gbt[0][1][$i][11]).'</span>';
 			}
 			//links
 			if ($gbt[0][1][$i][6]==0 ) { //online
