@@ -216,8 +216,8 @@ No phase is locked: both gradings judged all four phases at once. The kept choic
 - **Adding students.** A teacher types or pastes names and gets temporary passwords to hand out. It has its own
   switch, `stem_add_students_by_name`. `allowinstraddstus` stays off: it would let a teacher take over an account.
 - **To do and past due.** To do holds only work that can still be done. Work past due and never turned in is
-  listed under it, without a link, as "Past due, not turned in". An earlier choice to leave it out was reversed
-  after it was missed twice.
+  listed under it as "Past due, not turned in", with a Practice link and no Start button (run 3, 2026-12-23: it
+  had no link before). An earlier choice to leave it out was reversed after it was missed twice.
 - **One percentage.** The gradebook gives percentages. "May need help" gives points, so the two cannot disagree.
 - **Saving an answer.** A typed answer is saved by itself after three seconds; "Check answer" checks one question,
   "Turn in" sends the assignment.
@@ -274,8 +274,11 @@ before the next grading. Same panel, effort, rubric and 81 scenes.
 
 Choices made while fixing:
 
-- **All class work stays open** under To do, although it repeats what is due: it is where each assignment's status
-  is said.
+- **Each assignment is listed once** on the class page: what is in To do or past due is left out of the list under
+  it, now headed "Other class work" (run 3; before, all class work stayed open and repeated what was due).
+- **The result of a check sits under the answer**, beside the button that was pressed (run 3).
+- **Numbered steps are the question switcher**: no separate arrows, and the math keyboard switch is in the three-dot
+  menu (run 3).
 - **Class order is the teacher's.** The class page is not regrouped by date.
 - **New class.** Three steps (students, assignment, assigned) show until all are done, with one filled button.
 - **Unreadable answers** keep their message: pressing "Check answer" still uses a try, so it must not promise otherwise.
