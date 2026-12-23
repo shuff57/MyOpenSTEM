@@ -307,6 +307,12 @@ def check_grading_screen(browser):
         box.wait_for()
         assert box.input_value() == "", "an ungraded answer shows a score"
         assert page.locator(".gb-todo").count() == 2, "nothing says it is ungraded"
+        shown = re.sub("[" + chr(0x2068) + chr(0x2069) + "]", "", page.locator(".gbmainview").first.inner_text())
+        assert "0/10" not in shown, "work waiting for a grade is shown as a zero"
+        assert "0 of 1 question graded." in shown, "no count of what is graded"
+        assert "Time spent" not in shown, "timing sits under the question before anyone asks"
+        first = page.locator(".gb-savebar button").first.inner_text()
+        assert first.startswith("Save and grade next"), "saving and moving on is not the first button: " + first
         assert overflow(page) <= 0, "the grading screen is wider than the screen"
         for typo in ("8/10", "eight"):
             box.fill(typo)
@@ -322,6 +328,8 @@ def check_grading_screen(browser):
         page.get_by_role("button", name="Save Changes").click()
         page.locator(".gb-saved", has_text="8/10").wait_for()
         assert page.locator(".gb-todo").count() == 0, "still marked ungraded after saving"
+        assert page.get_by_role("button", name=re.compile("^Grade next:")).count() == 1, "nothing left to save, but asked to"
+        assert overflow(page) <= 0, "the saved bar is wider than the screen"
         assert "Score: 8/10" in page.locator(".bigquestionwrap .headerpane").inner_text()
         page.reload()
         box.wait_for()

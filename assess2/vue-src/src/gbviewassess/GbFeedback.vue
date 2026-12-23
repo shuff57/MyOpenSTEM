@@ -19,6 +19,7 @@
       v-else-if="canedit"
       ref = "fbbox"
       :id="'fb' + qn"
+      toolbar-location="bottom"
       :value = "value"
       @input = "updateFeedback"
       :aria-labelledby="'fblbl'+qn"

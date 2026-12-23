@@ -19,7 +19,8 @@ export default {
   props: {
     id: { default: null },
     value: { default: '' },
-    rows: { default: 2 }
+    rows: { default: 2 },
+    toolbarLocation: { default: null }
   },
   emits: ['input', 'blur', 'focus'],
   data: function () {
@@ -60,9 +61,18 @@ export default {
           component.$emit('blur', true);
         }).on('focus', function (e) {
           component.$emit('focus', true);
+          if (component.toolbarLocation === 'bottom') {
+            // a toolbar under the box needs room, or it lands on what is being typed
+            setTimeout(() => {
+              const box = ed.getElement();
+              if (box.getBoundingClientRect().bottom > window.innerHeight - 180) {
+                box.scrollIntoView({ block: 'center' });
+              }
+            }, 200);
+          }
         });
         component.objTinymce = ed;
-      });
+      }, component.toolbarLocation ? { toolbar_location: component.toolbarLocation } : null);
     },
     updateValue: function (value) {
       if (value === this.lastEmitted) { return; }
