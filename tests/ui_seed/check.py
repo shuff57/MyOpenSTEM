@@ -564,6 +564,32 @@ def check_phone_layout(browser):
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
 
 
+def check_assignment_settings(browser):
+    """A due date is changed from the first screen of the settings, and the save button comes to the teacher."""
+    try:
+        for size in SIZES:
+            context, page = open_page(browser, size, "rrivera")
+            go(page, "/course/addassessment.php?cid=1&id=3")
+            due = page.locator("input[name=edate]")
+            due.wait_for()
+            bar = page.locator("#addform .stem-save")
+            assert "stem-unsaved" not in bar.get_attribute("class"), "the save bar shows before anything changed"
+            assert not page.get_by_text("Copy Options from").is_visible(), "rare options are on the first screen"
+            assert due.is_visible() and overflow(page) <= 0, size
+            wanted = date.today() + timedelta(days=9)
+            due.fill(wanted.strftime("%m/%d/%Y"))
+            due.press("Tab")
+            box = page.get_by_role("button", name="Save Changes").bounding_box()
+            assert box["y"] + box["height"] <= SIZES[size][1], "%s: save is off the screen %s" % (size, box)
+            page.get_by_role("button", name="Save Changes").click()
+            page.wait_for_load_state("networkidle")
+            go(page, "/course/addassessment.php?cid=1&id=3")
+            assert page.locator("input[name=edate]").input_value() == wanted.strftime("%m/%d/%Y"), "not saved"
+            context.close()
+    finally:
+        subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
+
+
 def main():
     wanted = sys.argv[1:]
     checks = [(name, run) for name, run in globals().items() if name.startswith("check_")

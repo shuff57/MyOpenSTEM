@@ -1175,3 +1175,15 @@ body.stem-paper-shell details:is(.stem-course-more-tools, .assignment-timing)[op
 @media (max-width: 480px) {
   .stem-paper-shell .breadcrumb { font-size: .9rem; }
 }
+
+/* Assignment settings and new assignment: one left edge, and a save bar once something changes */
+.stem-paper-shell #addform #app .form { float: none; display: block; width: auto; text-align: start; margin: .75rem 0 .25rem; font-weight: 600; }
+.stem-paper-shell #addform #app .formright { float: none; display: block; width: auto; margin-inline-start: 0; }
+.stem-paper-shell #addform #app br.form { display: none; }
+.stem-paper-shell #addform .stem-save.stem-unsaved { position: sticky; bottom: 0; z-index: 30; margin-block-start: 1rem; padding: .6rem .75rem; border-block-start: 2px solid var(--stem-action); background: var(--stem-surface); }
+.stem-paper-shell #addform details.stem-assessment-more { margin-block: 1rem; }
+.stem-paper-shell details.stem-assessment-more > summary { cursor: pointer; font: 700 1.05rem/1.4 var(--stem-ui-font); padding-block: .5rem; }
+.stem-paper-shell input.stem-danger { margin-inline-start: 1.5rem; border-color: #a12b2b; color: #a12b2b; }
+@media (max-width: 640px) {
+  .stem-paper-shell input.stem-danger { display: block; margin: .5rem 0 0; }
+}
