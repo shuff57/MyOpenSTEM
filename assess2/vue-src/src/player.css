@@ -1390,3 +1390,10 @@ body:has(#app.assess-player) {
 #app.assess-player :is(h1, h2, h3) {
   font-family: var(--stem-font, Georgia, serif);
 }
+
+/* after turning in, the next assignment is the one button; the other ways out read as links */
+#app.assess-player .summary-header-actions button.linkbutton,
+#app.assess-player .summary-score-total p a:not(.stem-next-due) {
+  display: inline-flex; align-items: center; min-height: 44px; border: 0; background: none; padding: 0;
+  color: var(--stem-action); text-decoration: underline; font-weight: 400;
+}

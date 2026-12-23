@@ -54,10 +54,16 @@ if ($result === null || count($result['unread']) > 0 || $result['toomany']) {
     echo '<form method="post" action="addstudents.php?cid=' . $cid . '" class="stem-add-students">';
     echo '<input type="hidden" name="token" value="' . $_SESSION['stemaddtoken'] . '">';
     echo '<label for="names">' . _('Type or paste your students\' names, one on each line') . '</label>';
-    echo '<p id="nameshelp">' . _('First name, then last name. You can also type Lopez, Ana, or paste first and last name columns from a spreadsheet.') . '</p>';
+    echo '<p id="nameshelp">' . _('First name, then last name. You can also type Lopez, Ana, or paste first and last name columns from a spreadsheet. As you type, you see how each name will be read, before any account is made.') . '</p>';
     echo '<textarea id="names" name="names" rows="8" aria-describedby="nameshelp" placeholder="Ana Lopez&#10;Ben Carter" required>'
         . Sanitize::encodeStringForDisplay($typed) . '</textarea>';
+    // shows how each line will be split, the way stemParseNames reads it, before any account exists
+    echo '<div class="stem-name-preview" hidden><p role="status" data-one="' . _('1 name, read as') . '" data-many="' . _('%d names, read as')
+        . '" data-bad="' . _('needs a first and a last name') . '" data-first="' . _('First name') . '" data-last="' . _('Last name')
+        . '"></p><table><thead><tr><th scope="col">' . _('First name') . '</th><th scope="col">' . _('Last name')
+        . '</th></tr></thead><tbody></tbody></table></div>';
     echo '<p><button type="submit" class="primary">' . _('Add students') . '</button></p></form>';
+    echo '<script src="' . $staticroot . '/javascript/stem-name-preview.js?v=122323"></script>';
 }
 
 if ($result === null) {

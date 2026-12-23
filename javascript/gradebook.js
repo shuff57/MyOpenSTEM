@@ -217,6 +217,12 @@ function makeofflineeditable(el) {
 	document.getElementById("savechgbtn").style.display = "";
 	el.onclick = null;
 }
+// a cell's score without its "(3 of 5 answered)" note
+function stemScoreText(td) {
+	var v = td.innerText || td.textContent;
+	var part = td.querySelector(".stem-part");
+	return part ? v.replace(part.textContent, '') : v;
+}
 function conditionalColor(table,type,low,high) {
 	var tbl = document.getElementById(table);
 	if (type==0) {  //instr gb view
@@ -250,11 +256,7 @@ function conditionalColor(table,type,low,high) {
 						tds[i].style.backgroundColor = "#ffffff";
 					}
 				} else {
-					if (tds[i].innerText) {
-						v = tds[i].innerText;
-					} else {
-						v = tds[i].textContent;
-					}
+					v = stemScoreText(tds[i]);
 
                     if (low==-2) {
                         if (v.match(/\d/) && !v.match(/NC/)) {
@@ -300,13 +302,8 @@ function conditionalColor(table,type,low,high) {
 		var trs = tbl.getElementsByTagName("tbody")[0].getElementsByTagName("tr");
 		for (var j=0;j<trs.length;j++) {
 			var tds = trs[j].getElementsByTagName("td");
-			if (tds[1].innerText) {
-				var poss = tds[1].innerText.replace(/[^\d\.]/g,"");
-				var v = tds[2].innerText.replace(/[^\d\.]/g,"");
-			} else {
-				var poss = tds[1].textContent.replace(/[^\d\.]/g,"");
-				var v = tds[2].textContent.replace(/[^\d\.]/g,"");
-			}
+			var poss = stemScoreText(tds[1]).replace(/[^\d\.]/g,"");
+			var v = stemScoreText(tds[2]).replace(/[^\d\.]/g,"");
 			if (v/poss<low/100) {
 				tds[2].style.backgroundColor = "#ff6666";
 

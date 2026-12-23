@@ -1252,3 +1252,6 @@ body.teacher-authoring-body {
 /* each row's preview is quiet: the list is for ticking */
 .stem-paper-shell .teacher-authoring .potential-question-list .splitbtn > button { border-color: transparent !important; background: transparent !important; }
 .stem-paper-shell .teacher-authoring .potential-question-list .splitbtn > button:is(:hover, :focus-visible) { border-color: var(--ta-border-strong) !important; }
+
+/* the search box stands as tall and as clearly edged as the button beside it */
+.teacher-authoring.addquestions-page #searchwrap input#search { box-sizing: border-box; height: 44px; border-color: var(--stem-field-border, #888e93); padding-inline: .7rem; }

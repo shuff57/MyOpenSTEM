@@ -50,6 +50,37 @@ function stemRoster($cid)
 }
 
 /**
+ * Scores that stand for only part of an assignment: started, never finished, and not every question answered.
+ * @return array aid => uid => "3 of 5 answered"
+ */
+function stemUnfinished($cid, $uid = null)
+{
+    global $DBH;
+    require_once __DIR__ . '/stemstatus.php';
+    // one query for the whole class; stemRecordStates would add two per student
+    $query = "SELECT iar.assessmentid,iar.userid,iar.status,iar.lastchange,iar.timelimitexp,iar.scoreddata,
+        (ia.timelimit<>0 AND EXISTS(SELECT 1 FROM imas_exceptions AS e WHERE e.userid=iar.userid
+            AND e.assessmentid=iar.assessmentid AND e.itemtype='A' AND e.timeext>0)) AS extratime
+        FROM imas_assessment_records AS iar JOIN imas_assessments AS ia ON ia.id=iar.assessmentid
+        WHERE ia.courseid=? AND (iar.status&3)>0 AND (iar.status&64)=0";
+    $args = [$cid];
+    if ($uid !== null) {
+        $query .= ' AND iar.userid=?';
+        $args[] = $uid;
+    }
+    $stm = $DBH->prepare($query);
+    $stm->execute($args);
+    $out = [];
+    while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+        $state = stemRecordState($row, time());
+        if ($state['total'] !== null && $state['answered'] < $state['total']) {
+            $out[$row['assessmentid']][$row['userid']] = sprintf(_('%1$d of %2$d answered'), $state['answered'], $state['total']);
+        }
+    }
+    return $out;
+}
+
+/**
  * Answers waiting for a person to grade them, by the same test as course/report-ungraded.php: the latest try
  * of the latest version of a question is marked -2 and has no score override or comment.
  * @return array aid => uid => list of ['qn'=>0-based question, 'attempt'=>0-based attempt]
@@ -553,7 +584,9 @@ function stemSetupList($cid, $students, $newAssignmentUrl)
         return '';
     }
     $current = true;
-    $out = '<div class="stem-setup' . ($students > 0 ? '' : ' stem-no-students') . '"><h2>' . _('Get your class ready') . '</h2><ol>';
+    $out = '<div class="stem-setup' . ($students > 0 ? '' : ' stem-no-students') . '"><h2>' . _('Get your class ready') . '</h2>'
+        . '<p class="stem-setup-count">' . sprintf(_('%1$d of %2$d done'), count(array_filter(array_column($steps, 1))), count($steps))
+        . '</p><ol>';
     foreach ($steps as [$name, $done, $url, $button, $how]) {
         $out .= '<li class="' . ($done ? 'stem-step-done' : 'stem-step-todo') . '"><span class="stem-step-mark" aria-hidden="true">'
             . ($done ? '&#10003;' : '') . '</span><span class="stem-step-name">' . $name . '</span>';

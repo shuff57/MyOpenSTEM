@@ -865,7 +865,10 @@ if ($overwriteBody==1) {
 	<form id="qform" method=post action="listusers.php?cid=<?php echo $cid ?>">
 		<div class="stem-tool-group stem-roster-selection" role="group" aria-label="<?= _('Student selection') ?>"<?= !$defaultUserList && $secfilter == -1 ? ' hidden' : '' ?>>
 	<?php
-	echo _('Select students'), ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">', _('Select all'), '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true,\'locked\')">', _('Select unlocked'), '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',false)">', _('Clear selection'), '</button> ';
+	echo '<button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">', _('Select all students'), '</button> ';
+	// the rest comes once someone is ticked
+	echo '<span class="stem-bulk-only" hidden>';
+	echo '<button type="button" class="linkbutton stem-select-unlocked" onclick="return chkAllNone(\'qform\',\'checked[]\',true,\'locked\')">', _('Select all but locked-out'), '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',false)">', _('Clear selection'), '</button> ';
 	echo '<span class="dropdown">';
 	echo ' <button type="button" class="dropdown-toggle arrow-down" id="dropdownMenuWithsel" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
 	echo _('Selected student actions').'</button>';
@@ -887,12 +890,12 @@ if ($overwriteBody==1) {
 		echo ' <li><a href="#" onclick="postWithSelform(\'Unenroll\');return false;" title="',_("Unenroll the selected students"),'">', _('Unenroll'), "</a></li>";
 	}
 
-	echo '</ul></span></div>';
+	echo '</ul></span></span></div>';
 	if (!$defaultUserList) {
 	    echo '<p>'.($secfilter == -1 ? _('No students yet.') : _('No students match this section.')).'</p>';
 	}
 	?>
-	<script>$(function(){var f=$("#myTable").closest("form");function upd(){$("#dropdownMenuWithsel").prop("disabled",!f.find('input[name="checked[]"]:checked').length).attr("title",f.find('input[name="checked[]"]:checked').length?"":<?= json_encode(_('Tick students first')) ?>);}f.on("change click","input[type=checkbox], .linkbutton",function(){setTimeout(upd,0);});upd();});</script>
+	<script>$(function(){var f=$("#myTable").closest("form");function upd(){var any=f.find('input[name="checked[]"]:checked').length>0;f.find(".stem-bulk-only").prop("hidden",!any);f.find(".stem-select-unlocked").prop("hidden",!f.find("input.locked").length);}f.on("change click","input[type=checkbox], .linkbutton",function(){setTimeout(upd,0);});upd();});</script>
 	<p class="stem-scroll-hint" hidden><?= _('Swipe the table sideways to see more.') ?></p>
 	<script>$(function(){var t=document.getElementById("myTable"),w=document.documentElement.clientWidth;if(t&&w<=640&&t.offsetWidth>w-20){$(".stem-scroll-hint").removeAttr("hidden");}});</script>
 	<div class="report-scroll stem-roster-table" role="region" tabindex="0" aria-label="<?= _('Roster table') ?>"<?= !$defaultUserList && $secfilter == -1 ? ' hidden' : '' ?>>
@@ -988,7 +991,7 @@ if ($overwriteBody==1) {
 				<details class="stem-roster-row-actions">
 					<summary aria-label="<?= Sanitize::encodeStringForDisplay(sprintf(_('Actions for %s'), $line['FirstName'].' '.$line['LastName'])) ?>"><?= _('Actions') ?></summary>
 					<ul>
-						<li><a href="listusers.php?cid=<?= $cid ?>&amp;chgstuinfo=true&amp;uid=<?= $studentUserId ?>"><?= _('Edit student details') ?></a></li>
+						<li><a href="listusers.php?cid=<?= $cid ?>&amp;chgstuinfo=true&amp;uid=<?= $studentUserId ?>"><?= _('Reset password or edit details') ?></a></li>
 						<li><a href="viewloginlog.php?cid=<?= $cid ?>&amp;uid=<?= $studentUserId ?>"><?= _('View login log') ?></a></li>
 						<li><a href="viewactionlog.php?cid=<?= $cid ?>&amp;uid=<?= $studentUserId ?>"><?= _('View activity log') ?></a></li>
 						<?php if ($line['locked'] > 0) { ?>

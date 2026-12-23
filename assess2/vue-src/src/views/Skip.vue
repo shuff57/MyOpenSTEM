@@ -129,7 +129,9 @@ export default {
               (store.assessInfo.singleshowwork & 1));   // during
     },
     turnInNote () {
-      if (store.autoSaving || store.submittingQns.length > 0) {
+      if (store.autoSaving || store.submittingQns.length > 0 ||
+        (Object.keys(store.autosaveQueue).length > 0 && !store.saveFailed)
+      ) {
         return this.$t('header-work_saving');
       }
       if (Object.keys(store.autosaveQueue).length === 0 && !store.somethingDirty && !store.saveFailed) {

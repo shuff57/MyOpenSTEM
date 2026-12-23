@@ -332,7 +332,7 @@ $placeinhead .= '<style>
  button.prevnext { margin: 0; padding: 2px 6px;}
  </style>';	
 if ($canviewall) {
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gradebook.js?v=122323"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gradebook.js?v=122323b"></script>';
 }
 
 if (isset($studentid) || $stu!=0) { //show student view
@@ -463,6 +463,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 			echo '<p class="stem-why"><strong>', _('May need help:'), '</strong> ', Sanitize::encodeStringForDisplay($stemWhy), '</p>';
 		}
 	}
+	ob_start(); // the grade and the work come first; these follow the tables
 	if ($canviewall) {
 		echo '<details class="stem-gb-options"><summary>', _('Filters'), '</summary><div class=cpmid>';
 		echo '<span class="sr-only">Note changing these filters will reload the page</span>';
@@ -502,11 +503,13 @@ if (isset($studentid) || $stu!=0) { //show student view
 		echo '<input type="hidden" id="toggle5" value="'.$hidelocked.'" />';
 		echo "</div></details>";
 	}
+	$stemFilters = ob_get_clean();
 	ob_start();
 	gbstudisp($stu);
 	$stemTables = ob_get_clean();
 	echo $stemTables;
 	stemLegend($stemTables, $canviewall);
+	echo $stemStuTools ?? '', $stemFilters;
 	require_once "../footer.php";
 
 } else { //show instructor view
@@ -630,7 +633,7 @@ if (isset($studentid) || $stu!=0) { //show student view
         echo '<p class="stem-grade-now"><a class="abutton primary" href="report-ungraded.php?cid='.$cid.'">'
             . ($stemToGrade > 0 ? sprintf(_('Grade work (%d waiting)'), $stemToGrade) : _('Work to grade')) . '</a></p>';
     }
-    echo '<details class="stem-gb-options" id="stem-gb-options"><summary>', _('Options: filters, export, settings'), '</summary>';
+    echo '<details class="stem-gb-options" id="stem-gb-options"><summary>', _('Options: filters, export, settings, select students'), '</summary>';
     echo '<div class="cpmid gradebook-toolbar">';
     if ($isteacher) {
         echo '<div class="stem-gradebook-actions" role="group" aria-label="'._('Gradebook options').'">';
@@ -865,10 +868,11 @@ function gbstudisp($stu) {
 	$curdir = rtrim(dirname(__FILE__), '/\\');
 
 	$gbt = gbtable($stu);
-	$stemWaiting = [];
+	$stemWaiting = $stemUnfinished = [];
 	if ($stu > 0) {
 		require_once "../includes/stemprogress.php";
 		$stemWaiting = stemWaiting($cid, $stu);
+		$stemUnfinished = stemUnfinished($cid, $stu);
 	}
 
     if ($GLOBALS['myrights'] === 100 && !empty($_GET['showgbt'])) {
@@ -944,6 +948,9 @@ function gbstudisp($stu) {
 			echo ' <span class="small">Section: '.Sanitize::encodeStringForDisplay($stusection).'.</span>';
 		}
 		echo '</div>';
+		if (empty($stemPrinting) && ($isteacher || $istutor)) {
+			ob_start(); // shown after the tables
+		}
 		if ($isteacher || $istutor) {
 			echo '<details class="stem-gb-options"', (trim($gbcomment) != '' ? ' open' : ''), '><summary>',
 				_('Messages, notes and logs'), '</summary>';
@@ -1010,6 +1017,9 @@ function gbstudisp($stu) {
 		}
 		if ($isteacher || $istutor) {
 			echo '</details>';
+		}
+		if (empty($stemPrinting) && ($isteacher || $istutor)) {
+			$GLOBALS['stemStuTools'] = ob_get_clean();
 		}
 		if (!$isteacher && !$istutor) {
 			echo Sanitize::encodeStringForDisplay($lpmsg);
@@ -1337,6 +1347,11 @@ function gbstudisp($stu) {
                     } else if ($gbt[1][1][$i][3]==7) {
                         echo ' (NR)';
                     }
+                }
+                $stemPart = $stu > 0 && $gbt[0][1][$i][6] == 0 && empty($gbt[1][1][$i][14])
+                    ? ($stemUnfinished[$gbt[0][1][$i][7]][$gbt[1][4][0]] ?? '') : '';
+                if ($stemPart !== '' && ($gbt[1][1][$i][3] ?? 0) != 2) {
+                    echo ' <span class="stem-part">(' . $stemPart . ')</span>';
                 }
 			} else if ($stu > 0 && $gbt[0][1][$i][6] == 0 && $gbt[0][1][$i][3] == 0 && empty($gbt[1][1][$i][14])) {
 				echo '<span class="stem-missing">', _('Missing'), '</span>';
@@ -1945,6 +1960,7 @@ function gbinstrdisp() {
 	$gbt = gbtable();
 	require_once "../includes/stemprogress.php";
 	$stemWaiting = stemWaiting($cid);
+	$stemUnfinished = stemUnfinished($cid);
 
 	if ($avgontop) {
 		$avgrow = array_pop($gbt);
@@ -2226,6 +2242,9 @@ function gbinstrdisp() {
 						}
 
 						echo '</a>';
+						//a score for part of the work says how much of it that is
+						$stemPart = $gbt[0][1][$j][6] == 0 && $gbt[$i][1][$j][4] !== 'average' && empty($gbt[$i][1][$j][14])
+							? ($stemUnfinished[$gbt[0][1][$j][7]][$gbt[$i][4][0]] ?? '') : '';
 						//outside the link, so the points/percent switch still finds the number
 						if ($stemUnscored && $gbt[$i][1][$j][0] > 0) {
 							echo ' (' . _('to grade') . ')';
@@ -2252,6 +2271,9 @@ function gbinstrdisp() {
                                 echo ' (NR)';
                             }
                         }
+						if ($stemPart !== '' && ($gbt[$i][1][$j][3] ?? 0) != 2) {
+							echo ' <span class="stem-part">(' . $stemPart . ')</span>';
+						}
 
 						if (!empty($gbt[$i][1][$j][1])) {
 							echo '<sup>*</sup>';
