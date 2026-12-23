@@ -116,6 +116,9 @@
               @keyup.enter="submitForm"
             />/{{ aData.points_possible }}
           </span>
+          <span v-else-if="canEdit && ungradedCount > 0 && !(Number(aData.gbscore) > 0)">
+            {{ $t('gradebook-not_graded') }}
+          </span>
           <span v-else>
             <span v-if="!canEdit && aData.gbscore === 'N/A'">
               {{ $t('gradebook-avail_' + aData.scoresingb) }}
@@ -899,7 +902,9 @@ export default {
     savedMsg () {
       if (store.saving === '') {
         return '';
-      } else if (store.saving === 'saved' && this.canEdit && this.aData.gbscore !== 'N/A') {
+      } else if (store.saving === 'saved' && this.canEdit && this.aData.gbscore !== 'N/A' &&
+        (this.ungradedCount === 0 || Number(this.aData.gbscore) > 0)
+      ) {
         const saved = this.$t('gradebook-saved_score', { score: this.aData.gbscore + '/' + this.aData.points_possible });
         if (this.nextWaiting) {
           return saved + '. ' + this.$t('gradebook-more_waiting', { n: this.nextWaiting.left });
@@ -913,7 +918,8 @@ export default {
       return store.saving === 'saved';
     },
     nothingToSave () {
-      return this.justSaved && !this.hasChanges && !this.releaseOnSave;
+      return this.justSaved && !this.hasChanges && !this.releaseOnSave &&
+        !(this.showOverride && this.assessOverride !== '');
     },
     fromWaiting () {
       return /[?&]from=waiting/.test(window.location.search);
@@ -1255,6 +1261,12 @@ export default {
     this.$nextTick(window.sendLTIresizemsg);
   },
   watch: {
+    justSaved (saved) {
+      // the release went out with that save, and its checkbox is gone
+      if (saved) {
+        this.releaseOnSave = false;
+      }
+    },
     showQuestion: {
       handler (newVal) {
         if (this.op_oneatatime && !newVal[this.curqn]) {
@@ -1327,7 +1339,6 @@ export default {
 .gbmainview .scoredetails .fbbox {
   min-height: 2.75rem;
   border-color: #767b85;
-  background: #fff;
 }
 .gb-savebar {
   display: flex;

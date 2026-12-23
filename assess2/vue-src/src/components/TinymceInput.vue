@@ -65,7 +65,9 @@ export default {
             // a toolbar under the box needs room, or it lands on what is being typed
             setTimeout(() => {
               const box = ed.getElement();
-              if (box.getBoundingClientRect().bottom > window.innerHeight - 180) {
+              const rect = box.getBoundingClientRect();
+              // a comment too tall to fit is left where the teacher clicked it
+              if (rect.bottom > window.innerHeight - 180 && rect.height < window.innerHeight - 180) {
                 box.scrollIntoView({ block: 'center' });
               }
             }, 200);
