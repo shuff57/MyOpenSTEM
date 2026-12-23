@@ -3,23 +3,6 @@
     <div v-if = "!questionContentLoaded">
       {{ $t('loading') }}
     </div>
-    <score-result
-      v-if = "showScore && showResults"
-      :qdata = "questionData"
-      :qn = "qn"
-    />
-    <div v-else-if = "showScore && questionData.canregen"
-      class="scoreresult neutral"
-      tabindex = "-1"
-    >
-      <button
-        type = "button"
-        @click = "trySimilar"
-      >
-        <icons name="retake" alt="" />
-        {{ $t('scoreresult-trysimilar') }}
-      </button>
-    </div>
     <p
       v-if="questionData.withdrawn !== 0"
       class="noticetext"
@@ -118,6 +101,26 @@
         </button>
       </router-link>
     </div>
+    <p v-if="slow && submitting" class="stem-slow" role="status">
+      {{ $t('question-slow') }}
+    </p>
+    <score-result
+      v-if = "showScore && showResults"
+      :qdata = "questionData"
+      :qn = "qn"
+    />
+    <div v-else-if = "showScore && questionData.canregen"
+      class="scoreresult neutral"
+      tabindex = "-1"
+    >
+      <button
+        type = "button"
+        @click = "trySimilar"
+      >
+        <icons name="retake" alt="" />
+        {{ $t('scoreresult-trysimilar') }}
+      </button>
+    </div>
     <p v-if="previewGradeAppliedSeed !== null && previewGradeAppliedSeed === questionData.seed" role="status">
       Preview grade applied.
     </p>
@@ -159,6 +162,7 @@ export default {
       lastWorkVal: '',
       showWorkInput: false,
       loadingAttempted: false,
+      slow: false,
       previewGradeAppliedSeed: null,
       mathrendered: false
     };
@@ -604,6 +608,13 @@ export default {
     actions.setRendered(this.qn, false);
   },
   watch: {
+    submitting: function (now) {
+      window.clearTimeout(this.slowTimer);
+      this.slow = false;
+      if (now) {
+        this.slowTimer = window.setTimeout(() => { this.slow = true; }, 5000);
+      }
+    },
     active: function (newVal, oldVal) {
       this.loadQuestionIfNeeded();
       this.updateTime(newVal);

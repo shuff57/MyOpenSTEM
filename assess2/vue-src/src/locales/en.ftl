@@ -195,6 +195,7 @@ question-checkans = Check answer
 question-saveans = Save answer
 question-send = Submit answer
 question-checking = Checking...
+question-slow = This is taking longer than usual. Keep this page open; your answer stays in the box.
 question-sending = Sending...
 question-next = Next question
 question-submit_seqnext = Check part
@@ -306,8 +307,8 @@ header-details = Details
 header-warn_unattempted = There appears to be unattempted questions. Are you sure you want to submit now?
 header-withdrawn = Question withdrawn
 header-use_mq = Use equation editor
-header-enable_mq = Enable equation editor
-header-disable_mq = Disable equation editor
+header-enable_mq = Turn on math keyboard
+header-disable_mq = Turn off math keyboard
 header-work_save = Save progress
 header-work_unsaved = Not saved yet
 header-work_saved = Progress saved
@@ -387,7 +388,7 @@ scoreresult-incorrect = Not correct
 scoreresult-partial = Partially correct
 scoreresult-retry = Retry this question
 scoreresult-next = Next question
-scoreresult-retryq = You can try again below.
+scoreresult-retryq = Change your answer and check again.
 scoreresult-trysimilar = Get a similar question
 scoreresult-scorepts = 
     { $poss ->
@@ -414,6 +415,7 @@ seqresult-next = Continue to the next part
 summary-progress_title = Progress for {$name}
 summary-results_title = Turned in: {$name}
 summary-nothing_to_turn_in = Your answers are saved as you go. There is nothing to turn in.
+summary-all_answered = You answered every question. Your teacher can see your work, and there is nothing to turn in.
 summary-right_count = { $tot ->
     [one] { $n ->
         [one] You got it right.

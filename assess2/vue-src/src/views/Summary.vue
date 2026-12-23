@@ -13,7 +13,7 @@
             <a class="stem-next-due" :href="nextDue.url">{{ $t('summary-next_due', { name: nextDue.name, due: nextDue.due }) }}</a>
           </p>
           <p v-if="ainfo.submitby === 'by_question' && !ainfo.is_lti">
-            {{ $t('summary-nothing_to_turn_in') }}
+            {{ $t(allAnswered ? 'summary-all_answered' : 'summary-nothing_to_turn_in') }}
           </p>
           <previous-attempts v-if="!manyAttempts && hasAttempts" :links-only="true" />
         </div>
@@ -123,6 +123,10 @@ export default {
     }
   },
   computed: {
+    allAnswered () {
+      const questions = store.assessInfo.questions || [];
+      return questions.length > 0 && questions.every(q => q.try > 0 || q.status === 'attempted');
+    },
     nextDue () {
       return store.assessInfo.submitby === 'by_assessment' ? (window.stemNextDue || null) : null;
     },

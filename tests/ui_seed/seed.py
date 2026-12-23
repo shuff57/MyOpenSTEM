@@ -62,7 +62,7 @@ def open_assessment(page, aid):
 
 
 def go_next(page, i):
-    page.click("#qnext")
+    page.click("a.qstep[href$='/skip/%d']" % (i + 2))
     page.wait_for_selector("#qn%d, #qn%d-0" % (i + 1, i + 1))
 
 
