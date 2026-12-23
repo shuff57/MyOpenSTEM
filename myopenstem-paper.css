@@ -1461,3 +1461,10 @@ body.stem-paper-shell:has(#stem-gb-options:not([open])) table#myTable.stem-gb-al
 
 /* where an assignment says its state in words, the tiny dot on its icon adds nothing */
 .stem-paper-shell .item:has(.stem-status) .circoverlay { display: none; }
+
+/* on touch, a whole waiting row opens the work, and the tick-all links are tall enough to press */
+@media (max-width: 640px) {
+  .stem-paper-shell .stem-waiting li { position: relative; }
+  .stem-paper-shell .stem-waiting li a::after { content: ""; position: absolute; inset: 0; }
+  .stem-paper-shell #qform button.linkbutton[onclick*="chkAllNone"] { min-block-size: 2.75rem; min-inline-size: 2.75rem; }
+}

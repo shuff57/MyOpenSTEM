@@ -903,7 +903,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
           // the reason sits under More options, beside the settings it concerns
           $page_isTakenMsg = "<p>"._('Students have started this assignment.')." <a href=\"isolateassessgrade.php?cid=$cid&aid=".Sanitize::onlyInt($_GET['id'])."\" target=\"_blank\">"._('See their scores')."</a></p>\n";
       } else {
-          $page_isTakenMsg = "<p>&nbsp;</p>";
+          $page_isTakenMsg = "";
       }
 
       if (isset($_GET['id'])) {
