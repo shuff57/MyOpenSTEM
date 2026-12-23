@@ -896,7 +896,7 @@ if ($overwriteBody==1) {
 	<p class="stem-scroll-hint" hidden><?= _('Swipe the table sideways to see more.') ?></p>
 	<script>$(function(){var t=document.getElementById("myTable"),w=document.documentElement.clientWidth;if(t&&w<=640&&t.offsetWidth>w-20){$(".stem-scroll-hint").removeAttr("hidden");}});</script>
 	<div class="report-scroll stem-roster-table" role="region" tabindex="0" aria-label="<?= _('Roster table') ?>"<?= !$defaultUserList && $secfilter == -1 ? ' hidden' : '' ?>>
-	<table class=gb id=myTable>
+	<table class="gb narrowcards stem-roster-cards" id=myTable>
     <caption class="sr-only"><?php echo _('Roster'); ?></caption>
 		<thead>
 		<tr>
@@ -904,8 +904,8 @@ if ($overwriteBody==1) {
 			<th><span class="sr-only"><?php echo _('Images'); ?></span></th>
 			<?php echo $hasSectionRowHeader; ?>
 			<?php echo $hasCodeRowHeader; ?>
-			<th><?php echo _('Name'); ?></th>
-			<th><?= _('Student actions') ?></th>
+			<th class="cardtitle"><?php echo _('Name'); ?></th>
+			<th class="nolabel"><?= _('Student actions') ?></th>
 			<?php
 			if ($showSID) {
 				echo '<th>'.Sanitize::encodeStringForDisplay($loginprompt).'</th>';
@@ -915,7 +915,7 @@ if ($overwriteBody==1) {
 			}
 			?>
 			<th><?php echo _('Last Access'); ?> <span id="llt" class="sr-only"><?php echo _('View login log'); ?></span></th>
-			<th id="gt"><?php echo _('Grades'); ?></th>
+			<th id="gt" class="nolabel"><?php echo _('Grades'); ?></th>
 			<?php echo $hasLatePassHeader; ?>
 		</tr>
 		</thead>
@@ -956,7 +956,7 @@ if ($overwriteBody==1) {
 					value="<?php echo Sanitize::onlyInt($line['userid']); ?>"
 					aria-label="<?= Sanitize::encodeStringForDisplay(sprintf(_('Select %s'), $line['FirstName'].' '.$line['LastName'])) ?>"
 					<?php if ($line['locked']>0) echo 'class="locked"'?>></td>
-				<td>
+				<td class="stem-userimg">
 <?php
 
 	if ($line['hasuserimg']==1) {
@@ -974,7 +974,7 @@ if ($overwriteBody==1) {
 		
 				$nameline = Sanitize::encodeStringForDisplay($line['LastName']).', '.Sanitize::encodeStringForDisplay($line['FirstName']);
 				//echo '<td><img data-uid="'. Sanitize::onlyInt($line['userid']) .'" src="'.$staticroot.'/img/gears.svg"/> ';
-				echo '<th scope=row>';
+				echo '<th scope=row class="cardtitle">';
 				
 				if ($line['locked']>0) {
 					$lineclass = 'greystrike ';
@@ -983,7 +983,7 @@ if ($overwriteBody==1) {
 				}
 				$studentUserId = (int)$line['userid'];
 				echo '<a href="gradebook.php?cid='.$cid.'&amp;stu='.$studentUserId.'"><span class="' . $lineclass . 'pii-full-name" id="u'.$ln.'">'.$nameline.'</span></a></th>';
-				echo '<td>'.$icons;
+				echo '<td class="stem-roster-actcell">'.$icons;
 				?>
 				<details class="stem-roster-row-actions">
 					<summary aria-label="<?= Sanitize::encodeStringForDisplay(sprintf(_('Actions for %s'), $line['FirstName'].' '.$line['LastName'])) ?>"><?= _('Actions') ?></summary>

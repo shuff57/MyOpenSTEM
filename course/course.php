@@ -574,7 +574,7 @@ if ($overwriteBody==1) {
 			} else {
 				$incclass = '';
 			}
-			echo '<button type="button" id="leftcontenttoggle" '.$incclass.' aria-controls="leftcontent" aria-expanded="false"'.(isset($teacherid) ? '' : ' aria-label="'._('Navigation menu').'"').'><img alt="" src="'.$staticroot.'/img/menu.svg">'.(isset($teacherid) ? ' <span>'._('Class tools').'</span>' : '').'</button> ';
+			echo '<button type="button" id="leftcontenttoggle" '.$incclass.' aria-controls="leftcontent" aria-expanded="false"'.(isset($teacherid) ? '' : ' aria-label="'._('Navigation menu').'"').'>'.(isset($teacherid) ? '<span>'._('Class tools').' &#9662;</span>' : '<img alt="" src="'.$staticroot.'/img/menu.svg">').'</button> ';
 		}
 		echo $curBreadcrumb;
 		?>
@@ -798,6 +798,7 @@ if ($overwriteBody==1) {
    if ($stemShowTodo) {
        $stemMissed = [];
        $stemTodo = stemOpenWork($cid, $userid, isset($_SESSION['stuview']), $stemMissed);
+       // said once: what is listed above does not repeat its instructions under All class work
        echo stemTodoList($stemTodo, '../', [], $stemMissed);
    }
    if (isset($teacherid) && $quickview !== 'on' && $_GET['folder'] == '0') {
