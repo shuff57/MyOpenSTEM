@@ -630,7 +630,7 @@ if (isset($studentid) || $stu!=0) { //show student view
         echo '<p class="stem-grade-now"><a class="abutton primary" href="report-ungraded.php?cid='.$cid.'">'
             . ($stemToGrade > 0 ? sprintf(_('Grade work (%d waiting)'), $stemToGrade) : _('Work to grade')) . '</a></p>';
     }
-    echo '<details class="stem-gb-options" id="stem-gb-options"><summary>', _('Options: filters, export, settings'), '</summary>';
+    echo '<details class="stem-gb-options" id="stem-gb-options"><summary>', _('Options: filters, export, settings, select students'), '</summary>';
     echo '<div class="cpmid gradebook-toolbar">';
     if ($isteacher) {
         echo '<div class="stem-gradebook-actions" role="group" aria-label="'._('Gradebook options').'">';
@@ -865,10 +865,11 @@ function gbstudisp($stu) {
 	$curdir = rtrim(dirname(__FILE__), '/\\');
 
 	$gbt = gbtable($stu);
-	$stemWaiting = [];
+	$stemWaiting = $stemUnfinished = [];
 	if ($stu > 0) {
 		require_once "../includes/stemprogress.php";
 		$stemWaiting = stemWaiting($cid, $stu);
+		$stemUnfinished = stemUnfinished($cid, $stu);
 	}
 
     if ($GLOBALS['myrights'] === 100 && !empty($_GET['showgbt'])) {
@@ -1337,6 +1338,11 @@ function gbstudisp($stu) {
                     } else if ($gbt[1][1][$i][3]==7) {
                         echo ' (NR)';
                     }
+                }
+                $stemPart = $stu > 0 && $gbt[0][1][$i][6] == 0 && empty($gbt[1][1][$i][14])
+                    ? ($stemUnfinished[$gbt[0][1][$i][7]][$gbt[1][4][0]] ?? '') : '';
+                if ($stemPart !== '' && ($gbt[1][1][$i][3] ?? 0) != 2) {
+                    echo ' <span class="stem-part">(' . $stemPart . ')</span>';
                 }
 			} else if ($stu > 0 && $gbt[0][1][$i][6] == 0 && $gbt[0][1][$i][3] == 0 && empty($gbt[1][1][$i][14])) {
 				echo '<span class="stem-missing">', _('Missing'), '</span>';
@@ -1945,6 +1951,7 @@ function gbinstrdisp() {
 	$gbt = gbtable();
 	require_once "../includes/stemprogress.php";
 	$stemWaiting = stemWaiting($cid);
+	$stemUnfinished = stemUnfinished($cid);
 
 	if ($avgontop) {
 		$avgrow = array_pop($gbt);
@@ -2226,6 +2233,9 @@ function gbinstrdisp() {
 						}
 
 						echo '</a>';
+						//a score for part of the work says how much of it that is
+						$stemPart = $gbt[0][1][$j][6] == 0 && $gbt[$i][1][$j][4] !== 'average' && empty($gbt[$i][1][$j][14])
+							? ($stemUnfinished[$gbt[0][1][$j][7]][$gbt[$i][4][0]] ?? '') : '';
 						//outside the link, so the points/percent switch still finds the number
 						if ($stemUnscored && $gbt[$i][1][$j][0] > 0) {
 							echo ' (' . _('to grade') . ')';
@@ -2252,6 +2262,9 @@ function gbinstrdisp() {
                                 echo ' (NR)';
                             }
                         }
+						if ($stemPart !== '' && ($gbt[$i][1][$j][3] ?? 0) != 2) {
+							echo ' <span class="stem-part">(' . $stemPart . ')</span>';
+						}
 
 						if (!empty($gbt[$i][1][$j][1])) {
 							echo '<sup>*</sup>';

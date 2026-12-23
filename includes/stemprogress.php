@@ -50,6 +50,39 @@ function stemRoster($cid)
 }
 
 /**
+ * Scores that stand for only part of an assignment: started, never finished, and not every question answered.
+ * @return array aid => uid => "3 of 5 answered"
+ */
+function stemUnfinished($cid, $uid = null)
+{
+    global $DBH;
+    require_once __DIR__ . '/stemstatus.php';
+    $query = 'SELECT iar.assessmentid,iar.userid FROM imas_assessment_records AS iar
+        JOIN imas_assessments AS ia ON ia.id=iar.assessmentid
+        WHERE ia.courseid=? AND (iar.status&3)>0 AND (iar.status&64)=0';
+    $args = [$cid];
+    if ($uid !== null) {
+        $query .= ' AND iar.userid=?';
+        $args[] = $uid;
+    }
+    $stm = $DBH->prepare($query);
+    $stm->execute($args);
+    $started = [];
+    while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+        $started[$row['userid']][] = $row['assessmentid'];
+    }
+    $out = [];
+    foreach ($started as $who => $aids) {
+        foreach (stemRecordStates($aids, $who) as $aid => $state) {
+            if ($state['total'] !== null && $state['answered'] < $state['total']) {
+                $out[$aid][$who] = sprintf(_('%1$d of %2$d answered'), $state['answered'], $state['total']);
+            }
+        }
+    }
+    return $out;
+}
+
+/**
  * Answers waiting for a person to grade them, by the same test as course/report-ungraded.php: the latest try
  * of the latest version of a question is marked -2 and has no score override or comment.
  * @return array aid => uid => list of ['qn'=>0-based question, 'attempt'=>0-based attempt]
