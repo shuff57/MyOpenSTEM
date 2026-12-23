@@ -14,7 +14,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from capture import BASE, go, library_chosen, question_wrong, quiz_answered, sign_in
+from capture import BASE, go, library_chosen, question_wrong, quiz_answered, sign_in, start
 
 SIZES = {"phone": (390, 844), "tablet": (768, 1024), "laptop": (1280, 800)}
 SIGNED_IN_PAGES = {
@@ -357,13 +357,18 @@ def check_grading_screen(browser):
         page.locator(".scoredetails .fbbox").first.click()
         page.keyboard.type("Good reasoning.")
         page.get_by_role("button", name="Save Changes").click()
-        page.locator(".gb-saved", has_text="8/10").wait_for()
+        page.locator(".gb-saved", has_text="left.").wait_for()
+        said = page.locator(".gb-saved").inner_text().replace(chr(0x2068), "").replace(chr(0x2069), "")
+        assert re.match("Saved. 2 of [4-9] graded, [2-7] left.", said), "saving does not say how far along: " + said
         assert page.locator(".gb-todo").count() == 0, "still marked ungraded after saving"
         assert "2 of " in page.locator(".gb-left").inner_text().replace(chr(0x2068), "").replace(chr(0x2069), ""), \
             "the count does not move when the score is saved"
         assert page.get_by_role("button", name=re.compile("^Grade next:")).count() == 1, "nothing left to save, but asked to"
         assert overflow(page) <= 0, "the saved bar is wider than the screen"
-        assert "Score: 8/10" in page.locator(".bigquestionwrap .headerpane").inner_text()
+        assert "8/10" not in page.locator(".bigquestionwrap .headerpane").inner_text(), \
+            "the only question's score is written twice"
+        assert "Lucas" not in page.locator("#stem-crumb").inner_text() and page.locator("#stem-crumb").inner_text() == \
+            "Priya Nair", "the way back does not end with the student"
         page.reload()
         box.wait_for()
         assert box.input_value() == "8"
@@ -428,6 +433,10 @@ def check_add_students(browser):
         page.get_by_label("Type or paste").fill("Ana Lopez\nCarter, Ben")
         page.get_by_role("button", name="Add students").click()
         page.locator(".stem-added-count", has_text="Added 2 students").wait_for()
+        asked = []
+        page.once("dialog", lambda dialog: (asked.append(dialog.message), dialog.dismiss()))
+        page.locator(".stem-workspace-bar").get_by_role("link", name="Class", exact=True).click()
+        assert asked and page.locator(".stem-added").count() == 1, "leaving loses the passwords without asking"
         rows = [row.split() for row in page.locator(".stem-added tbody tr").all_inner_texts()]
         assert len(rows) == 2 and overflow(page) <= 0, rows
         username = page.locator(".stem-added td.pii-username").first.inner_text()
@@ -510,6 +519,7 @@ def check_create_assignment(browser):
             said = done.inner_text()
             assert "Friday practice" in said and "%d/%d," % (wanted.month, wanted.day) in said, said
             assert ("first see it" in said) == later, said
+            assert "Assigned" in said and "Add students so they can see it." in said, said
             assert overflow(page) <= 0, size
             context.close()
     finally:
@@ -577,6 +587,19 @@ def check_player(browser):
         context.close()
 
         context, page = open_page(browser, "phone", "jprice")
+        start(page, 4)
+        page.locator("#qn0").press_sequentially("4//x", delay=60)
+        page.locator("#qn0").press("Tab")
+        page.get_by_text("We can't read that.").wait_for()
+        page.wait_for_timeout(4000)  # past the self-save
+        assert "Saving" not in page.locator("#assess-header").inner_text(), "says it is saving what it cannot read"
+        page.locator("#qn0").fill("4")
+        page.locator("#qn0").press("Tab")
+        page.locator("#assess-header", has_text="Progress saved").wait_for()
+        assert page.locator("#stem-crumb").inner_text() == "Inequalities homework", "the way back has no name at its end"
+        context.close()
+
+        context, page = open_page(browser, "phone", "jprice")
         quiz_answered(page)
         assert page.locator(".qsteps .qstep").count() == 4, "no numbered steps"
         assert page.locator(".qsteps .qstep-mark").count() == 4, "answered questions are not marked"
@@ -613,8 +636,13 @@ def check_phone_layout(browser):
         context, page = open_page(browser, "phone", "jprice")
         go(page, "/course/gradebook.php?cid=1")
         page.locator("#myTable tbody th").first.wait_for()
-        said = page.locator("#myTable thead th.fbhdr").inner_text().strip()
-        assert said == "Read all comments", "stray column header: %r" % said
+        assert not page.locator("#myTable thead").inner_text().strip(), "stray column header"
+        comments = page.get_by_role("button", name="Read all comments")
+        box = comments.bounding_box()
+        assert box and box["height"] >= 32, "the comments are not a link of their own: %s" % box
+        assert page.locator("#myTable tbody tr").count() >= 3, "a student's grades are missing"
+        practice = page.get_by_role("link", name="Explain your reasoning (practice)")
+        assert "aid=2" in practice.get_attribute("href"), "missing work does not lead to its practice"
         assert overflow(page) <= 0
         context.close()
 

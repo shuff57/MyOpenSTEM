@@ -174,6 +174,7 @@ def score_written(page):
 def score_saving(page):
     hold(page, "**/gbsave.php*")
     score_written(page)
+    page.wait_for_timeout(4500)  # long enough for the slow-connection message
 
 
 def score_saved(page):
@@ -316,7 +317,7 @@ NOTES = {
     "s4-saving": ("Student's answer being sent over a slow connection",
                   "Typed 10 and pressed submit; about six seconds later, no reply from the server yet"),
     "t6-saving": ("Teacher's score being saved over a slow connection",
-                  "Gave full credit and pressed save; no reply from the server yet"),
+                  "Gave full credit and pressed save; about six seconds later, no reply from the server yet"),
     "t6-saved": ("Teacher right after saving a score", "Gave full credit and pressed save"),
 }
 
