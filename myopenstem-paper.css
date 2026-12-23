@@ -1351,7 +1351,17 @@ body.stem-paper-shell .splitbtn > button:first-child:disabled { border-right: 0 
     .stem-paper-shell table.stem-roster-cards > tbody > tr { align-items: center; padding: .25rem .5rem .5rem; border-color: var(--stem-border); border-radius: var(--stem-radius); background: var(--stem-surface); }
     .stem-paper-shell .report-scroll > table.gb.stem-roster-cards { min-inline-size: 0; }
     .stem-paper-shell table.gb.stem-roster-cards > tbody > tr > :is(th, td) { border: 0; }
-    .stem-paper-shell table.stem-roster-cards > tbody > tr > td.stem-userimg { display: none; }
+    /* a picture shows once Pictures is turned on; section and code follow the name */
+    .stem-paper-shell table.stem-roster-cards > tbody > tr > td.stem-userimg:not(:has(img)),
+    .stem-paper-shell table.stem-roster-cards > tbody > tr > td.stem-userimg:has(img[style*="display: none"]) { display: none; }
+    .stem-paper-shell table.stem-roster-cards > tbody > tr > .cardlead:not(:has(input[type="checkbox"])) { order: 3; flex: 0 1 auto; margin-inline-end: 0; }
+    /* the column names stay, as the way to sort */
+    .stem-paper-shell table.stem-roster-cards > thead { display: block; }
+    .stem-paper-shell table.stem-roster-cards > thead > tr { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; padding: .25rem .75rem; background: none; }
+    .stem-paper-shell table.stem-roster-cards > thead > tr::before { content: "Sort by"; color: var(--stem-quiet); font-size: .9rem; }
+    .stem-paper-shell table.gb.stem-roster-cards > thead > tr > th { display: block; border: 0; background: none; padding: 0; min-block-size: 2.75rem; align-content: center; }
+    .stem-paper-shell table.stem-roster-cards > thead > tr > th:not(:has(button)),
+    .stem-paper-shell table.stem-roster-cards > thead > tr > th.nolabel { display: none; }
     .stem-paper-shell table.stem-roster-cards > tbody > tr > .cardtitle { flex: 1 1 8rem; background: none; }
     .stem-paper-shell table.stem-roster-cards > tbody > tr > .cardlead { background: none; }
     .stem-paper-shell table.stem-roster-cards > tbody > tr > td.stem-roster-actcell { order: 1; margin-inline-start: auto; }

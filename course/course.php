@@ -799,7 +799,6 @@ if ($overwriteBody==1) {
        $stemMissed = [];
        $stemTodo = stemOpenWork($cid, $userid, isset($_SESSION['stuview']), $stemMissed);
        // said once: what is listed above does not repeat its instructions under All class work
-       $stemListed = array_fill_keys(array_column(array_merge($stemTodo, $stemMissed), 'aid'), true);
        echo stemTodoList($stemTodo, '../', [], $stemMissed);
    }
    if (isset($teacherid) && $quickview !== 'on' && $_GET['folder'] == '0') {
