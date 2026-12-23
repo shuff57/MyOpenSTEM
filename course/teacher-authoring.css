@@ -1085,6 +1085,13 @@ body.teacher-authoring-body {
         border: 0;
         background: transparent;
     }
+    /* so a row that says something by its fill says it on the card */
+    .stem-paper-shell .teacher-authoring table.narrowcards > tbody > tr.textsegmentrow {
+        background: var(--ta-surface-muted);
+    }
+    .stem-paper-shell .teacher-authoring table.narrowcards > tbody > tr.highlight {
+        background: #ddf;
+    }
     .teacher-authoring .questions-in-assessment > tbody > tr {
         align-items: center;
     }

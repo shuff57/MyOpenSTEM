@@ -508,8 +508,8 @@ def check_phone_layout(browser):
         context, page = open_page(browser, "phone", "jprice")
         go(page, "/course/gradebook.php?cid=1")
         page.locator("#myTable tbody th").first.wait_for()
-        assert not page.locator("#myTable thead .tsortbtn", has_text="Feedback").is_visible(), "stray column header"
-        assert page.get_by_role("button", name="Read all comments").is_visible()
+        said = page.locator("#myTable thead th.fbhdr").inner_text().strip()
+        assert said == "Read all comments", "stray column header: %r" % said
         assert overflow(page) <= 0
         context.close()
 
@@ -522,6 +522,15 @@ def check_phone_layout(browser):
                 || parseFloat(style.borderBottomWidth) > 0);
         }).length""")
         assert drawn == 0, "%d cells still paint a fill or a line inside their card" % drawn
+        for state in ("highlight", "textsegmentrow"):
+            fills = page.locator(".questions-in-assessment tbody tr").first.evaluate("""(row, state) => {
+                const before = getComputedStyle(row).backgroundColor;
+                row.classList.add(state);
+                const after = getComputedStyle(row).backgroundColor;
+                row.classList.remove(state);
+                return [before, after];
+            }""", state)
+            assert fills[0] != fills[1], "a %s card looks like any other: %s" % (state, fills)
         context.close()
 
         context, page = open_page(browser, "phone", "nalvarez")
