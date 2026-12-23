@@ -152,7 +152,7 @@ function stemCreateStudents($cid, $people)
 /** What happened, with the sign-ins to hand out */
 function stemNewStudentsHtml($result, $site, $cid)
 {
-    $out = '<div class="stem-added">';
+    $out = '<div class="stem-added" data-ask="' . Sanitize::encodeStringForDisplay(_('You have not printed or copied the passwords, and they are not shown again. Leave anyway?')) . '">';
     $count = count($result['added']);
     if ($count > 0) {
         $out .= '<p class="stem-added-count" role="status">'
@@ -168,7 +168,7 @@ function stemNewStudentsHtml($result, $site, $cid)
                 . Sanitize::encodeStringForDisplay($s['password']) . '</td></tr>';
         }
         $out .= '</tbody></table><p>'
-            . _('If a student loses a password, set a new one under Students, then Actions, Edit student details.')
+            . _('If a student loses a password, open Students and choose Reset password under Actions beside their name.')
             . '</p>';
     }
     if (count($result['here']) > 0) {
@@ -191,13 +191,19 @@ function stemNewStudentsHtml($result, $site, $cid)
     }
     $out .= '<p class="stem-added-actions">';
     if ($count > 0) {
-        $out .= '<button type="button" class="primary" onclick="window.print()">' . _('Print this list') . '</button> '
-            . '<button type="button" data-done="' . _('Copied') . '" onclick="var b=this,t=Array.prototype.map.call('
+        $out .= '<button type="button" class="primary" onclick="this.closest(\'.stem-added\').dataset.kept=1;window.print()">' . _('Print this list') . '</button> '
+            . '<button type="button" data-done="' . _('Copied') . '" onclick="this.closest(\'.stem-added\').dataset.kept=1;var b=this,t=Array.prototype.map.call('
             . 'document.querySelectorAll(\'.stem-added tbody tr\'),function(r){return Array.prototype.map.call(r.cells,'
             . 'function(c){return c.textContent}).join(String.fromCharCode(9))}).join(String.fromCharCode(10));'
             . 'navigator.clipboard.writeText(t).then(function(){b.textContent=b.dataset.done})">'
             . _('Copy this list') . '</button> ';
     }
-    $out .= '<a class="abutton" href="listusers.php?cid=' . intval($cid) . '">' . _('Go to your students') . '</a></p></div>';
+    // the passwords cannot be shown again, so leaving without them asks first
+    $ask = $count > 0 ? ' onclick="return !!this.closest(\'.stem-added\').dataset.kept || confirm(this.closest(\'.stem-added\').dataset.ask)"' : '';
+    $out .= '<a class="abutton" href="listusers.php?cid=' . intval($cid) . '"' . $ask . '>' . _('Go to your students') . '</a></p>';
+    if ($count > 0) {
+        $out .= '<p><a href="course.php?cid=' . intval($cid) . '"' . $ask . '>' . _('Next: make an assignment') . '</a></p>';
+    }
+    $out .= '</div>';
     return $out;
 }

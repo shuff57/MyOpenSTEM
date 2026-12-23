@@ -1449,3 +1449,8 @@ body.stem-paper-shell:has(#stem-gb-options:not([open])) table#myTable.stem-gb-al
   .stem-paper-shell table#myTable.stem-gb-all tr > :first-child { inline-size: 128px; min-inline-size: 128px; max-inline-size: 128px; }
   .stem-paper-shell table#myTable.stem-gb-all:not(:has(tbody td img)) tr > :nth-child(2) { inline-size: 0; min-inline-size: 0; max-inline-size: 0; padding: 0; }
 }
+
+/* names typed for new accounts, as they will be read */
+.stem-paper-shell .stem-name-preview table { border-collapse: collapse; background: var(--stem-surface); margin-block-end: 1rem; }
+.stem-paper-shell .stem-name-preview :is(th, td) { border: 1px solid var(--stem-border); padding: .35rem .8rem; text-align: left; }
+.stem-paper-shell .stem-setup-count { margin: -.25rem 0 .5rem; color: var(--stem-muted); }

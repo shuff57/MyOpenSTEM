@@ -911,11 +911,16 @@ require_once "includes/sanitize.php";
 				onEnroll($_POST['cid']);
 			}
 			$joinSaid = sprintf(_('You joined %s.'), $classname);
+			$joinDone = true;
 		}
 
 		require_once "header.php";
-		echo $pagetopper;
-		echo '<p role="status">', $joinSaid, '</p>';
+		if (!empty($joinDone)) { // done is the title, so it does not read as one more step
+			echo str_replace('>' . $pagetitle . '</h1>', ' role="status"><span aria-hidden="true">&#10003; </span>' . $joinSaid . '</h1>', $pagetopper);
+		} else {
+			echo $pagetopper;
+			echo '<p role="status">', $joinSaid, '</p>';
+		}
 		echo '<p><a class="abutton primary" href="course/course.php?cid=', Sanitize::courseId($_POST['cid']), '&folder=0">',
 			sprintf(_('Open %s'), $classname), '</a></p>';
 		echo '</div>';

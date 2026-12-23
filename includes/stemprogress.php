@@ -586,7 +586,9 @@ function stemSetupList($cid, $students, $newAssignmentUrl)
         return '';
     }
     $current = true;
-    $out = '<div class="stem-setup' . ($students > 0 ? '' : ' stem-no-students') . '"><h2>' . _('Get your class ready') . '</h2><ol>';
+    $out = '<div class="stem-setup' . ($students > 0 ? '' : ' stem-no-students') . '"><h2>' . _('Get your class ready') . '</h2>'
+        . '<p class="stem-setup-count">' . sprintf(_('%1$d of %2$d done'), count(array_filter(array_column($steps, 1))), count($steps))
+        . '</p><ol>';
     foreach ($steps as [$name, $done, $url, $button, $how]) {
         $out .= '<li class="' . ($done ? 'stem-step-done' : 'stem-step-todo') . '"><span class="stem-step-mark" aria-hidden="true">'
             . ($done ? '&#10003;' : '') . '</span><span class="stem-step-name">' . $name . '</span>';
