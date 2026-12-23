@@ -1324,3 +1324,13 @@ body.stem-paper-shell .stem-roster-row-actions > summary::-webkit-details-marker
 body.stem-paper-shell .stem-roster-row-actions > summary::after {
     content: " ▾";
 }
+
+/* a button that cannot be used yet is an outline, so only what can be done is filled */
+body.stem-paper-shell :is(button, input[type="submit"], input[type="button"]):is(.primary, .primarybtn):disabled,
+body.stem-paper-shell .stem-assign button:disabled {
+    border: 1px solid var(--stem-border) !important;
+    background: var(--stem-surface) !important;
+    color: var(--stem-quiet) !important;
+    opacity: 1;
+}
+body.stem-paper-shell .splitbtn > button:first-child:disabled { border-right: 0 !important; }

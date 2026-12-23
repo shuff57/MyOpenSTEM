@@ -408,7 +408,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         var assessver = '$aver';
         var qscolmask = $qscolmask;
 		</script>";
-    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122223c\"></script>";
+    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122223d\"></script>";
     if (!$beentaken && $aver > 1) {
         $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=6\"></script>";
     }
@@ -419,7 +419,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
     $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122222f\" type=\"text/css\" />";
     if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122223c\" type=\"text/css\" />";
+        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122223d\" type=\"text/css\" />";
     }
     $placeinhead .= '<script>
         $(function() {
@@ -449,6 +449,9 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         function stemAddbarState() {
             var none = $("#selq input[type=checkbox]:checked").length == 0;
             $("#addbar").find("button.primary, button.secondary, button[data-needs-tick]").prop("disabled", none);
+            // what only acts on ticked questions stays out of the way until there is one
+            $("#addbar").find("button.secondary, button[data-needs-tick]").prop("hidden", none);
+            $("#addbar > .dropdown:not(.splitbtn)").prop("hidden", none);
         }
         $(function() {
             stemAddbarState();
@@ -618,7 +621,6 @@ if ($overwriteBody==1) {
 	<p><a href="isolateassessgrade.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>" target="_blank">
 		<?php echo _('View Scores');?>
 	</a>
-	<input type=button class="stem-danger" value="<?= _('Clear all student attempts') ?>" onclick="window.location='addquestions2.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>&clearattempts=ask'">
 	</p>
 	</div>
 <?php
@@ -814,6 +816,9 @@ if ($overwriteBody==1) {
         echo '<a href="moddataset.php?aid='.$aid.'&amp;cid='.$cid.'&amp;from=addq2">'._('Open advanced question editor').'</a>';
     }
     echo '<a href="course.php?cid='.$cid.'" onclick="return prePageChange()">'._('Back to course').'</a>';
+    if ($beentaken) { // wipes students' work, so it sits with the rare tools
+        echo '<a class="stem-danger-link" href="addquestions2.php?cid='.$cid.'&amp;aid='.$aid.'&amp;clearattempts=ask">'._('Clear all student attempts').'</a>';
+    }
     echo '</div></details>';
 ?>
 

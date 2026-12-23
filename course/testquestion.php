@@ -223,6 +223,9 @@ if ($overwriteBody==1) {
 				}
 				document.getElementById(\"numchked\").innerHTML = numchked;
 			  }
+			  if (parentcbox && opener.$) { // the list behind shows its actions for what is ticked
+				opener.$(parentcbox).trigger('change');
+			  }
 		  }
 		  </script>";
 	}

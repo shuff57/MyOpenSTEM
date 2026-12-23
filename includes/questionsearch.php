@@ -788,7 +788,8 @@ function outputSearchUI($searchtype = 'libs', $searchterms = '', $search_results
     <div style="flex-grow:1" class="flexrow">
         <div id="searchwrap" <?php if ($searchterms !== '') { echo 'class="hastext"';} ?>>
             <input type=text name=search id=search  
-                value="<?php echo Sanitize::encodeStringForDisplay($searchterms); ?>" aria-label="<?php echo _('Search terms') ?>">
+                value="<?php echo Sanitize::encodeStringForDisplay($searchterms); ?>" aria-label="<?php echo _('Search terms') ?>"
+                placeholder="<?php echo _('A topic or words, such as slope') ?>">
             <button type=button onclick="clearSearch()" 
                 id="searchclear" aria-label="Clear Search">&times;</button>
         </div>
