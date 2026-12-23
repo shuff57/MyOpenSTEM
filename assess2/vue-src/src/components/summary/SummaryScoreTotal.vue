@@ -90,12 +90,12 @@ export default {
       // only when every question was scored by the computer and its score is shown
       const questions = this.ainfo.questions;
       if (this.ainfo.submitby !== 'by_assessment' || !questions || questions.length === 0 ||
-        !questions.every(q => q.hasOwnProperty('score') && q.points_possible > 0 &&
+        !questions.every(q => q.hasOwnProperty('rawscore') && q.points_possible > 0 &&
           !(q.withdrawn > 0) && !(q.parts && Object.values(q.parts).some(part => part.req_manual)))
       ) {
         return null;
       }
-      return questions.filter(q => q.score * 1 >= q.points_possible * 1 - 0.001).length;
+      return questions.filter(q => q.rawscore * 1 >= 0.999).length;
     },
     scoreTotalPercent () {
       return Math.round(1000 * this.scoreTotal / this.ainfo.points_possible) / 10;

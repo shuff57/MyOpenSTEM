@@ -413,7 +413,7 @@ seqresult-next = Continue to the next part
 # Summary
 summary-progress_title = Progress for {$name}
 summary-results_title = Turned in: {$name}
-summary-nothing_to_turn_in = Each answer is saved and scored when you check it. There is nothing to turn in.
+summary-nothing_to_turn_in = Your answers are saved as you go. There is nothing to turn in.
 summary-right_count = { $tot ->
     [one] { $n ->
         [one] You got it right.

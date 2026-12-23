@@ -207,7 +207,8 @@ export default {
         return 0;
       }
       return this.ainfo.questions.filter((q, i) => this.qsAttempted[i] === 1 && q.canretry_primary &&
-        q.hasOwnProperty('rawscore') && q.rawscore < 0.999 &&
+        !(q.withdrawn > 0) && q.hasOwnProperty('rawscore') && q.rawscore < 0.999 &&
+        !(q.gbscore * 1 >= q.points_possible * 1 - 0.001) &&
         !(q.parts && Object.values(q.parts).some(part => part.req_manual))
       ).length;
     },

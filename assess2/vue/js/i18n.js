@@ -415,7 +415,7 @@ seqresult-next = Continue to the next part\r
 # Summary\r
 summary-progress_title = Progress for {$name}\r
 summary-results_title = Turned in: {$name}\r
-summary-nothing_to_turn_in = Each answer is saved and scored when you check it. There is nothing to turn in.\r
+summary-nothing_to_turn_in = Your answers are saved as you go. There is nothing to turn in.\r
 summary-right_count = { $tot ->\r
     [one] { $n ->\r
         [one] You got it right.\r
@@ -822,4 +822,4 @@ latepass-reason6 = LatePasses cannot be used because you do not have enough Late
 latepass-reason7 = LatePasses cannot be used because you have opened this assessment in Practice Mode, and that blocks use of LatePasses.\r
 latepass-reason8 = LatePasses cannot be used because you have reviewed this assessment in the Gradebook, and that blocks use of LatePasses.\r
 latepass-reason9 = LatePasses cannot be used because you are out of attempts.\r
-latepass-reason10 = LatePasses cannot be used because the late penalty is already 100% or more.`,cd=new cu(`en`);cd.addResource(new Nu(sd));var ld=ad({bundles:[cd]});async function ud(e){let t=await Il(Object.assign({"./locales/de.ftl":()=>ol(()=>import(`./de.js?v=BeZv9L_x`),[],import.meta.url),"./locales/en.ftl":()=>ol(()=>Promise.resolve().then(()=>od),void 0,import.meta.url)}),`./locales/${e}.ftl?raw`,3),n=new cu(e);n.addResource(new Nu(t.default)),ld.bundles=[n,cd]}var dd=document.getElementsByTagName(`html`)[0].getAttribute(`lang`).substring(0,2);dd!==`en`&&ud(dd);export{rn as $,ao as A,Tn as B,ws as C,js as D,Ns as E,ja as F,Yr as G,Vn as H,Y as I,zn as J,Kn as K,wr as L,Ca as M,X as N,U as O,q as P,en as Q,oo as R,Cs as S,Bo as T,ei as U,K as V,ti as W,$t as X,Wt as Y,Gt as Z,ac as _,cl as a,Ls as b,$c as c,zc as d,k as et,Pc as f,oc as g,uc as h,fl as i,J as j,sr as k,Yc as l,hc as m,Fl as n,A as nt,sl as o,Nc as p,Rn as q,Dl as r,ol as s,ld as t,me as tt,Gc as u,Bs as v,bs as w,xs as x,So as y,Hn as z};
+latepass-reason10 = LatePasses cannot be used because the late penalty is already 100% or more.`,cd=new cu(`en`);cd.addResource(new Nu(sd));var ld=ad({bundles:[cd]});async function ud(e){let t=await Il(Object.assign({"./locales/de.ftl":()=>ol(()=>import(`./de.js?v=eS44UyoA`),[],import.meta.url),"./locales/en.ftl":()=>ol(()=>Promise.resolve().then(()=>od),void 0,import.meta.url)}),`./locales/${e}.ftl?raw`,3),n=new cu(e);n.addResource(new Nu(t.default)),ld.bundles=[n,cd]}var dd=document.getElementsByTagName(`html`)[0].getAttribute(`lang`).substring(0,2);dd!==`en`&&ud(dd);export{rn as $,ao as A,Tn as B,ws as C,js as D,Ns as E,ja as F,Yr as G,Vn as H,Y as I,zn as J,Kn as K,wr as L,Ca as M,X as N,U as O,q as P,en as Q,oo as R,Cs as S,Bo as T,ei as U,K as V,ti as W,$t as X,Wt as Y,Gt as Z,ac as _,cl as a,Ls as b,$c as c,zc as d,k as et,Pc as f,oc as g,uc as h,fl as i,J as j,sr as k,Yc as l,hc as m,Fl as n,A as nt,sl as o,Nc as p,Rn as q,Dl as r,ol as s,ld as t,me as tt,Gc as u,Bs as v,bs as w,xs as x,So as y,Hn as z};

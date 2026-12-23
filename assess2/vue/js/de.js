@@ -720,4 +720,8 @@ gradebook-your_score = Ihre Punktzahl: {$score}\r
 gradebook-score_so_far = Ihre bisherige Punktzahl: {$score}\r
 gradebook-teacher_said = Von Ihrer Lehrkraft\r
 gradebook-details = Daten und Einzelheiten\r
+
+header-to_retry = {$n} erneut versuchen
+summary-nothing_to_turn_in = Deine Antworten werden laufend gespeichert. Du musst nichts abgeben.
+summary-right_count = Du hast {$n} von {$tot} Fragen richtig beantwortet.
 `;export{e as default};

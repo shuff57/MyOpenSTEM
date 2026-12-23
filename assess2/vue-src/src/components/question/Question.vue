@@ -42,7 +42,7 @@
       :data-readonly-question="disabled ? '' : null"
       :key="questionData.seed"
       ref = "thisqwrap"
-      @mousedown = "noteWrongAnswer"
+      @mousedown.capture = "noteWrongAnswer"
       @click = "selectWrongAnswer"
     />
     <question-helps
@@ -296,7 +296,7 @@ export default {
     noteWrongAnswer (event) {
       // only the click that arrives there; a second one places the cursor
       const el = event.target.closest('input[type=text], [id^=mqinput-]');
-      this.enteringWrong = el && /ans(red|yel)/.test(el.className) &&
+      this.enteringWrong = el && /ans(red|yel|org)/.test(el.className) &&
         !el.contains(document.activeElement) ? el : null;
     },
     selectWrongAnswer () {

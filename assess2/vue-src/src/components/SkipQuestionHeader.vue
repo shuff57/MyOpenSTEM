@@ -14,6 +14,10 @@
                 <span class="sr-only">{{ stepName(option) }}</span>
                 <span aria-hidden="true">{{ option.dispqn === 0 ? 'i' : option.dispqn }}</span>
                 <icons v-if="stepIcon(option)" :name="stepIcon(option)" class="qstep-mark" />
+                <template v-else-if="stepWaiting(option)">
+                  <icons name="timer" alt="" class="qstep-mark" />
+                  <span class="sr-only">{{ $t('qdetails-awaiting_grade') }}</span>
+                </template>
                 <template v-else-if="stepAnswered(option)">
                   <span class="qstep-mark" aria-hidden="true">✓</span>
                   <span class="sr-only">{{ $t('qdetails-answered') }}</span>
@@ -201,7 +205,7 @@ export default {
       }
     },
     useSteps () {
-      return !this.showSingleShowwork && this.navOptions.length <= 12 &&
+      return !this.showSingleShowwork && this.navOptions.length <= 12 && !this.anyHaveRetake &&
         !this.navOptions.some(option => option.withdrawn > 0 || option.extracredit);
     },
     showNextPrev () {
@@ -219,14 +223,19 @@ export default {
     }
   },
   methods: {
+    stepWaiting (option) {
+      // handed in for the teacher to score, with no part still to be tried
+      return Boolean(option.parts?.some(part => part.req_manual)) &&
+        option.status !== 'unattempted' && option.status !== 'partattempted';
+    },
     stepAnswered (option) {
       // answered with no right or wrong to show
-      return option.status === 'attempted' ||
-        Boolean(option.parts?.some(part => part.req_manual));
+      return option.status === 'attempted';
     },
     stepIcon (option) {
       // the same marks as the list, and none on a question not yet touched
-      if (this.stepAnswered(option) || !option.status || option.status === 'unattempted') {
+      if (this.stepWaiting(option) || this.stepAnswered(option) ||
+        !option.status || option.status === 'unattempted') {
         return '';
       }
       return option.status;
