@@ -593,7 +593,8 @@ def check_player(browser):
         page.get_by_text("We can't read that.").wait_for()
         page.wait_for_timeout(4000)  # past the self-save
         assert "Saving" not in page.locator("#assess-header").inner_text(), "says it is saving what it cannot read"
-        page.locator("#qn0").fill("4")
+        page.locator("#qn0").press("Control+a")
+        page.locator("#qn0").press_sequentially("4", delay=60)  # the answer preview listens for real keys
         page.locator("#qn0").press("Tab")
         page.locator("#assess-header", has_text="Progress saved").wait_for()
         assert page.locator("#stem-crumb").inner_text() == "Inequalities homework", "the way back has no name at its end"
