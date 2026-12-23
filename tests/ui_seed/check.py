@@ -353,6 +353,20 @@ def check_grading_screen(browser):
         page.get_by_role("button", name="Save Changes").click()
         page.locator(".gb-saved", has_text="15/50").wait_for()
         context.close()
+
+        # the comment editor's toolbar opens under the box, and must not land on the button that saves it
+        for size in ("laptop", "phone"):
+            context, page = open_page(browser, size, "rrivera")
+            go(page, "/assess2/gbviewassess.php?cid=1&aid=1&uid=4")
+            comment = page.locator("#fbgen.mce-content-body")
+            comment.wait_for()
+            comment.click()
+            page.keyboard.type(" See you Monday.")
+            page.get_by_role("button", name="Save Changes").first.click(timeout=10000)
+            page.locator(".gb-saved").wait_for()
+            context.close()
+        context, page = open_page(browser, "laptop", "rrivera")
+        context.close()
     finally:
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
 

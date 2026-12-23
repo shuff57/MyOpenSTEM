@@ -1336,6 +1336,10 @@ export default {
 .gbmainview :is(button.slim, .gb-savebar button, .gb-after button, .scoredetails input[type=text]) {
   min-height: 2.5rem;
 }
+/* the editor's toolbar opens under the box: keep that room free, or it covers the button below */
+.gbmainview .gb-fbedit {
+  margin-bottom: 3.25rem;
+}
 .gbmainview .scoredetails .fbbox {
   min-height: 2.75rem;
   border-color: #767b85;
