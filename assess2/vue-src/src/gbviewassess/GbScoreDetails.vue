@@ -107,11 +107,11 @@
     />
 
     <div v-if="showfull">
-      <span v-if="!ownWork && qdata.timeactive.total > 0">
+      <span v-if="showtimes && !ownWork && qdata.timeactive.total > 0">
         {{ $t('gradebook-time_on_version') }}:
         {{ timeSpent }}.
       </span>
-      <span v-if="!ownWork && qdata.lastchange">
+      <span v-if="showtimes && !ownWork && qdata.lastchange">
         {{ $t('gradebook-lastchange') }}
         {{ qdata.lastchange }}.
       </span>
@@ -202,7 +202,7 @@ import StemGradePreview from '@/components/question/StemGradePreview.vue';
 
 export default {
   name: 'GbScoreDetails',
-  props: ['qdata', 'qn', 'canedit', 'showfull'],
+  props: ['qdata', 'qn', 'canedit', 'showfull', 'showtimes'],
   components: {
     GbAllTries,
     GbPenalties,

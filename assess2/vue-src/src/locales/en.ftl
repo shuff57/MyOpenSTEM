@@ -674,14 +674,16 @@ gradebook-teacher_said = From your teacher
 gradebook-details = Dates and details
 gradebook-enter_number = Enter a number
 gradebook-not_graded = Not graded yet
-gradebook-not_graded_count = { $n ->
-    [one] 1 question not graded yet.
-   *[other] { $n } questions not graded yet.
+gradebook-graded_of = { $total ->
+    [one] { $done } of 1 question graded.
+   *[other] { $done } of { $total } questions graded.
 }
 gradebook-more = Dates, attempts and other actions
 gradebook-add_general = Comment on the whole assignment
 gradebook-back_waiting = Back to work to grade
 gradebook-save_grade_next = Save and grade next: { $name }
+gradebook-grade_next = Grade next: { $name }
+gradebook-next_student = Next Student
 gradebook-saved_score = Saved. Score in gradebook: { $score }
 gradebook-gb_score = Score in Gradebook
 gradebook-override = Override score
