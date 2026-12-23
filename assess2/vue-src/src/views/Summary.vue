@@ -9,6 +9,9 @@
 
         <div class="summary-card summary-score-total">
           <summary-score-total />
+          <p v-if="nextDue">
+            <a class="stem-next-due" :href="nextDue.url">{{ $t('summary-next_due', { name: nextDue.name, due: nextDue.due }) }}</a>
+          </p>
           <p v-if="ainfo.submitby === 'by_question' && !ainfo.is_lti">
             {{ $t('summary-nothing_to_turn_in') }}
           </p>
@@ -120,6 +123,9 @@ export default {
     }
   },
   computed: {
+    nextDue () {
+      return store.assessInfo.submitby === 'by_assessment' ? (window.stemNextDue || null) : null;
+    },
     ainfo () {
       return store.assessInfo;
     },

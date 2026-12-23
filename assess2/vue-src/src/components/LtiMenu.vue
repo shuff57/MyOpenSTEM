@@ -17,7 +17,9 @@
 <script>
 import Icons from '@/components/widgets/Icons.vue';
 import MenuButton from '@/components/widgets/MenuButton.vue';
-import { store } from '@/basicstore';
+import { store, actions } from '@/basicstore';
+
+const narrow = window.matchMedia('(max-width: 640px)');
 
 /*
  Dropdown menu for LTI users
@@ -40,9 +42,29 @@ export default {
     MenuButton,
     Icons
   },
+  data: function () {
+    return { narrow: narrow.matches };
+  },
+  mounted () {
+    narrow.addEventListener('change', this.onNarrow);
+  },
+  unmounted () {
+    narrow.removeEventListener('change', this.onNarrow);
+  },
+  methods: {
+    onNarrow (evt) {
+      this.narrow = evt.matches;
+    }
+  },
   computed: {
     LtiOptions () {
       const out = [];
+      if (this.narrow) { // the header has no room for the switch on a phone
+        out.push({
+          label: this.$t(store.enableMQ ? 'header-disable_mq' : 'header-enable_mq'),
+          onclick: () => (store.enableMQ ? actions.disableMQ() : actions.enableMQ())
+        });
+      }
       if (store.assessInfo.noprint !== 1) {
         out.push({
           label: this.$t('print-print_version'),

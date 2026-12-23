@@ -280,7 +280,7 @@ if ($assessInfoOut['available'] !== 'yes') {
   $assessInfoOut['has_unsubmitted_scored'] = $assess_record->hasUnsubmittedScored();
 }
 
-$assessInfoOut['userfullname'] = $studata['LastName'].', '.$studata['FirstName'];
+$assessInfoOut['userfullname'] = $studata['FirstName'].' '.$studata['LastName'];
 
 // get records of all previous attempts, as well as HTML for the scored versions
 $assessInfoOut['assess_versions'] = $assess_record->getGbAssessData();

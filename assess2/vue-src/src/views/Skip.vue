@@ -71,6 +71,7 @@
       </div>
     </div>
     <div v-if = "showTurnIn" class="completion-bar turn-in-bar">
+      <span role="status" class="completion-summary">{{ turnInNote }}</span>
       <button
         type = "button"
         class = "primary"
@@ -126,6 +127,15 @@ export default {
     showSingleShowwork () {
       return ((store.assessInfo.singleshowwork & 8) &&  // single showwork
               (store.assessInfo.singleshowwork & 1));   // during
+    },
+    turnInNote () {
+      if (store.autoSaving || store.submittingQns.length > 0) {
+        return this.$t('header-work_saving');
+      }
+      if (Object.keys(store.autosaveQueue).length === 0 && !store.somethingDirty) {
+        return this.$t('summary-saved_not_turned_in');
+      }
+      return this.$t(store.saveFailed ? 'header-work_unsaved' : 'summary-not_turned_in');
     },
     showTurnIn () {
       // a quiz can be turned in from under its last question, unless the result

@@ -211,7 +211,7 @@ def check_teacher_results(browser):
     assert rows.nth(1).bounding_box()["y"] > rows.nth(0).bounding_box()["y"], "names run together on one line"
     page.locator(".stem-who-finished a").first.click()
     page.wait_for_url("**/assess2/gbviewassess.php**")
-    page.wait_for_function("() => document.body.innerText.includes('Brooks, Devon')")
+    page.wait_for_function("() => document.body.innerText.includes('Devon Brooks')")
     go(page, "/course/course.php?cid=1")
     page.locator(".stem-counts").nth(1).click()
     assert not page.locator("#myTable").is_visible(), "the full table is open before anyone asks"
@@ -338,8 +338,10 @@ def check_grading_screen(browser):
             assert page.get_by_role("button", name="Save Changes").is_disabled(), "a typo can be saved as 0"
         box.fill("0")
         page.get_by_role("button", name="Save and grade next").click()
-        page.wait_for_url("**uid=7&from=waiting")
+        page.wait_for_url("**uid=7&from=waiting&done=1")
         box.wait_for()
+        left = re.sub("[" + chr(0x2068) + chr(0x2069) + "]", "", page.locator(".gb-left").inner_text())
+        assert re.match("Grading 2 of [3-9]", left), "no count of how far along grading is: " + left
         box.fill("8")
         page.locator(".scoredetails .fbbox").first.click()
         page.keyboard.type("Good reasoning.")
@@ -549,6 +551,7 @@ def check_player(browser):
         assert page.get_by_role("button", name="Try again").count() == 0, "two buttons lead to the same retry"
         head = re.sub("[" + chr(0x2068) + chr(0x2069) + "]", "", page.locator("#assess-header").inner_text())
         assert "1 to try again" in head, "a wrong answer reads as finished: " + head
+        assert "try again below" in said, "a wrong answer does not point back to the question: " + said
         page.locator("#assess-header h1").click()
         page.locator("#qn0").click()
         picked = page.locator("#qn0").evaluate("e => [e.selectionStart, e.selectionEnd, e.value.length]")
@@ -563,6 +566,7 @@ def check_player(browser):
         assert page.locator(".qsteps .qstep-mark").count() == 4, "answered questions are not marked"
         assert page.get_by_role("button", name="Turn in", exact=True).count() == 1, "two Turn in buttons"
         assert overflow(page) <= 0
+        page.get_by_text("Saved. Not turned in yet.").wait_for()
         bottom = page.locator(".completion-bar").get_by_role("button", name="Turn in")
         bottom.click()
         dialog = page.get_by_role("alertdialog")
@@ -577,6 +581,10 @@ def check_player(browser):
         page.get_by_text(re.compile("You got .+ of .+ questions right")).wait_for()
         assert page.get_by_role("tab").count() == 0, "two ways to review"
         assert page.locator("table.scorelist tbody tr").count() == 4, "the question list is missing"
+        onward = page.get_by_role("link", name=re.compile("^Next:"))
+        assert "Inequalities homework" in onward.inner_text(), "the finish screen does not name what is due next"
+        colors = onward.evaluate("e => [getComputedStyle(e).color, getComputedStyle(e).backgroundColor]")
+        assert colors[0] == "rgb(255, 255, 255)" and colors[1] != colors[0], "the next link cannot be read: %s" % colors
         assert overflow(page) <= 0
         context.close()
     finally:

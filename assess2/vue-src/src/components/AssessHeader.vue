@@ -26,6 +26,7 @@
         :aria-label="progressLabel"
       >
         <span :style="{ width: progressPercent + '%' }"></span>
+        <span class="assess-progress-retry" :style="{ width: retryPercent + '%' }"></span>
       </span>
     </div>
 
@@ -78,6 +79,7 @@
 
       <tooltip-span
         :tip="$t('header-use_mq')"
+        class="assess-mq-tool"
         style="display: inline-block"
         :hasbutton="true"
       >
@@ -227,6 +229,10 @@ export default {
         return 0;
       }
       return Math.min(100, Math.round(100 * this.progressValue / this.progressMax));
+    },
+    retryPercent () {
+      // answered but to be tried again: drawn lighter, not counted as done
+      return this.isDrill || this.progressMax <= 0 ? 0 : 100 * this.toRetry / this.progressMax;
     },
     progressLabel () {
       return this.isDrill ? this.drillsCompletedLabel : this.curAnswered;
