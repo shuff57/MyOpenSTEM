@@ -244,3 +244,22 @@ body:has(.stem-home) {
         justify-content: flex-start;
     }
 }
+
+.stem-home .stem-join-other {
+    margin-block: .5rem 0;
+}
+
+.stem-home .stem-join-other a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+}
+
+.stem-home .stem-class-status a.abutton {
+    margin-block: .25rem;
+}
+
+/* a button under the class name keeps clear of the Options button above it */
+.stem-home .courselist .stem-class-status:has(a.abutton) {
+    padding-block-start: .5rem;
+}

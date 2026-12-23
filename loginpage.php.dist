@@ -14,7 +14,7 @@ if ($leftHandDevEnabled && isset($_GET['lefthanddevlink'])) {
 if ($linkToken !== null) {
     header('Cache-Control: no-store');
 }
-$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-login.css?v=122222\">\n";
+$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-login.css?v=122223\">\n";
 $placeinhead .= "<script src=\"$imasroot/javascript/jstz_min.js?v=102226\"></script>";
 if ($linkToken === null && !empty($CFG['allow_passkeys'])) {
     $placeinhead .= "<script src=\"$imasroot/javascript/passkey-login.js?v=121126\"></script>";
@@ -77,7 +77,10 @@ require 'header.php';
                 </div>
                 <div class="stem-login-field">
                     <label for="password"><?= _('Password') ?></label>
-                    <input type="password" id="password" name="password" autocomplete="current-password" required>
+                    <div class="stem-login-secret">
+                        <input type="password" id="password" name="password" autocomplete="current-password" required>
+                        <button type="button" class="stem-login-show" aria-controls="password" aria-label="<?= _('Show password') ?>" data-show="<?= _('Show') ?>" data-hide="<?= _('Hide') ?>" data-show-label="<?= _('Show password') ?>" data-hide-label="<?= _('Hide password') ?>" hidden><?= _('Show') ?></button>
+                    </div>
                 </div>
                 <button class="stem-login-submit" type="submit"><?= $linkToken !== null ? _('Sign in and connect') : _('Sign in') ?></button>
 
@@ -147,5 +150,18 @@ require 'header.php';
 <script>
     document.getElementById('tzoffset').value = new Date().getTimezoneOffset();
     document.getElementById('tzname').value = jstz.determine().name();
+    (function () {
+        var field = document.getElementById('password');
+        var button = document.querySelector('.stem-login-show');
+        function show(on) {
+            field.type = on ? 'text' : 'password';
+            button.textContent = on ? button.dataset.hide : button.dataset.show;
+            button.setAttribute('aria-label', on ? button.dataset.hideLabel : button.dataset.showLabel);
+        }
+        button.hidden = false;
+        button.addEventListener('click', function () { show(field.type === 'password'); });
+        // never submit a visible password: browsers would remember it as plain text
+        field.form.addEventListener('submit', function () { show(false); });
+    })();
 </script>
 <?php require 'footer.php'; ?>

@@ -787,7 +787,9 @@ if ($overwriteBody==1) {
        echo '</div>';
    }
    echo "</div>\n";
-   if ($stemHeaderBrand !== null) {
+   // a teacher meets the class's work first; the view switches follow the list
+   $stemViewsLast = $stemHeaderBrand !== null && isset($teacherid) && !$inInstrStuView && $quickview !== 'on';
+   if ($stemHeaderBrand !== null && !$stemViewsLast) {
        makeTopMenu();
    }
    //a student's own list of what is open and unfinished, due next first
@@ -914,6 +916,9 @@ if ($overwriteBody==1) {
 	   	// $_GET['folder'] is sanitized in generateadditem()
 	   	echo generateadditem($_GET['folder'],'t');
 	   }
+   }
+   if ($stemViewsLast) {
+       makeTopMenu();
    }
    echo $stemTour ?? '';
    if (isset($backlink)) {

@@ -1384,7 +1384,7 @@ function generateTable() {
                         }
                         html += (curitems[0][9] > 0 ? ECmark : '');
                         html +=
-                            '</td><td><div class="dropdown"><button tabindex=0 class="dropdown-toggle plain" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
+                            '</td><td class="stem-qmenu"><div class="dropdown"><button tabindex=0 class="dropdown-toggle plain" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
                         html += '⋮</button><ul role="menu" class="dropdown-menu dropdown-menu-right">';
                         html += '<li><a href="#" onclick="return togglegroupEC(' + i + ');">' +
                             _("Toggle Extra Credit") +
@@ -1511,7 +1511,7 @@ function generateTable() {
                         html += (curitems[0][9] > 0 ? ECmark : '');
 
                         html +=
-                            '</td><td><div class="dropdown"><button tabindex=0 class="dropdown-toggle plain" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
+                            '</td><td class="stem-qmenu"><div class="dropdown"><button tabindex=0 class="dropdown-toggle plain" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
                         html += '⋮</button><ul role="menu" class="dropdown-menu dropdown-menu-right">';
 
                         html +=
@@ -1805,7 +1805,7 @@ function generateTable() {
                 html += "<td class='stem-qid'>" + curitems[j][1] + "</td>";
                 if (beentaken) {
                     html +=
-                        "<td><button type='button' onClick=\"previewq('curqform','qc" +
+                        "<td class='stem-qpreview'><button type='button' onClick=\"previewq('curqform','qc" +
                         ln +
                         "'," +
                         curitems[j][1] +
@@ -1814,7 +1814,7 @@ function generateTable() {
                         "</button></td>"; //Preview
                 } else {
                     html +=
-                        "<td><button type='button' onClick=\"previewq('curqform','qc" +
+                        "<td class='stem-qpreview'><button type='button' onClick=\"previewq('curqform','qc" +
                         ln +
                         "'," +
                         curitems[j][1] +
@@ -1901,7 +1901,7 @@ function generateTable() {
                 }
 
                 html +=
-                    '<td><div class="dropdown"><button tabindex=0 class="dropdown-toggle plain" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
+                    '<td class="stem-qmenu"><div class="dropdown"><button tabindex=0 class="dropdown-toggle plain" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
                 html += '⋮</button><ul role="menu" class="dropdown-menu dropdown-menu-right">';
                 html +=
                     ' <li><a href="modquestion' +

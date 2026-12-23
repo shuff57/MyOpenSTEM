@@ -133,6 +133,12 @@ div.itemhdr {
 div.itemhdr div.title {
 	margin-right: 30px;
 }
+/* the menu button says Options, so leave it room beside the title */
+@media only screen and (max-width: 1004px) {
+	div.itemhdr:has(> .itemhdrdd) > div.title {
+		margin-right: 6rem;
+	}
+}
 div.itemhdrdd, div.itemhdrright {
 	position: absolute;
 	right: 0px;

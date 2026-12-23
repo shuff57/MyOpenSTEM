@@ -863,6 +863,10 @@ body.teacher-authoring-body {
 .teacher-authoring table.zebra tbody tr:nth-of-type(even) {
     background-color: transparent;
 }
+/* a striped row is one colour from end to end */
+.stem-paper-shell .teacher-authoring .questions-in-assessment > tbody > tr:not(.textsegmentrow) > td {
+    background: transparent;
+}
 .teacher-authoring .potential-question-list {
     margin-top: 12px;
 }
@@ -1090,7 +1094,24 @@ body.teacher-authoring-body {
         background: var(--ta-surface-muted);
     }
     .stem-paper-shell .teacher-authoring table.narrowcards > tbody > tr.highlight {
-        background: #ddf;
+        background: var(--stem-tint);
+    }
+    /* striping means nothing between cards that stand apart */
+    .stem-paper-shell .teacher-authoring table.narrowcards > tbody > tr:not(.highlight, .textsegmentrow) {
+        background: var(--ta-surface);
+    }
+    /* title, then details, then what can be done with the question */
+    .teacher-authoring .questions-in-assessment > tbody > tr:not(.textsegmentrow)::after {
+        content: '';
+        order: 1;
+        flex-basis: 100%;
+    }
+    .teacher-authoring .questions-in-assessment > tbody > tr > td.stem-qpreview {
+        order: 2;
+    }
+    .teacher-authoring .questions-in-assessment > tbody > tr > td.stem-qmenu {
+        order: 3;
+        margin-inline-start: auto;
     }
     .teacher-authoring .questions-in-assessment > tbody > tr {
         align-items: center;

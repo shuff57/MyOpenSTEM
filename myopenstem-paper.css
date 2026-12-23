@@ -1189,3 +1189,130 @@ body.stem-paper-shell details:is(.stem-course-more-tools, .assignment-timing)[op
 @media (max-width: 640px) {
     .stem-row-total[hidden] { display: inline; font-size: .85em; color: var(--stem-quiet); }
 }
+
+/* One button everywhere. The baseline sits in :where(), so primary, plain and link buttons keep their own look. */
+.stem-paper-shell :where(.midwrapper) :where(button:not([role="tab"], .primary, .primarybtn, .stem-issue-primary, .enrollment-submit), input[type="button"], input[type="reset"]) {
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-radius);
+    background-color: var(--stem-surface);
+    color: var(--stem-action);
+}
+
+.stem-paper-shell :where(.midwrapper) :where(button:not([role="tab"], .primary, .primarybtn, .stem-issue-primary, .enrollment-submit), input[type="button"], input[type="reset"]):is(:hover, :focus) {
+    background-color: var(--stem-tint);
+}
+
+/* the legacy sheet tints a disabled button lavender under the pointer */
+.stem-paper-shell :where(.midwrapper) :where(button:not([role="tab"], .primary, .primarybtn, .stem-issue-primary, .enrollment-submit), input[type="button"], input[type="reset"]):disabled {
+    background-color: var(--stem-surface);
+}
+
+.stem-paper-shell :where(.midwrapper) :is(a.abutton, button, input[type="button"], input[type="submit"]):not(.tox *) {
+    font-family: var(--stem-ui-font);
+}
+
+/* the player's own sheet makes buttons inherit the question's serif */
+body.stem-paper-shell #app.assess-player :is(button, input[type="button"], input[type="submit"], a.abutton):not(.tox *) {
+    font-family: var(--stem-ui-font);
+}
+
+body.stem-paper-shell #app.assess-player button:is(.secondary, .secondarybtn) {
+    color: var(--stem-action);
+}
+
+/* "Review your work" is the next step on a finished assignment, so it looks like one */
+body.stem-paper-shell #app.assess-player .summary-score-total .pane-body a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    padding-inline: 1rem;
+    border: 1px solid var(--stem-action);
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+    color: var(--stem-action);
+    font: 600 1rem/1.3 var(--stem-ui-font);
+    text-decoration: none;
+}
+
+/* One table: plain cells, headings over the start of their column */
+body.stem-paper-shell table.gb thead th {
+    text-align: start;
+}
+
+body.stem-paper-shell table.gb :is(.cat0, .catdf) {
+    background-color: var(--stem-surface);
+}
+
+body.stem-paper-shell tr.highlight,
+body.stem-paper-shell tr.highlight > * {
+    background-color: var(--stem-tint);
+}
+
+/* One fold box */
+body.stem-paper-shell .midwrapper details:not(.noborder):not(.stem-menu):not(.tox *) {
+    border-color: var(--stem-border);
+    border-radius: var(--stem-radius);
+}
+
+body.stem-paper-shell .midwrapper details:not(.noborder):not(.stem-menu)[open] > summary {
+    border-color: var(--stem-border);
+}
+
+/* Tick boxes big enough to hit */
+body.stem-paper-shell .midwrapper input:is([type="checkbox"], [type="radio"]):not(.sr-only):not(.tox *) {
+    inline-size: 1.15rem;
+    block-size: 1.15rem;
+}
+
+@media (max-width: 640px) {
+    body.stem-paper-shell .midwrapper input:is([type="checkbox"], [type="radio"]):not(.sr-only):not(.tox *) {
+        inline-size: 1.5rem;
+        block-size: 1.5rem;
+    }
+
+    body.stem-paper-shell .midwrapper button.dropdown-toggle.plain {
+        min-inline-size: 2.75rem;
+        min-block-size: 2.75rem;
+    }
+
+    /* the links stacked in a gradebook column heading */
+    body.stem-paper-shell table.gb thead th a {
+        display: inline-block;
+        padding-block: .6rem;
+    }
+}
+
+/* A student's home, class and grades pages share one centred column */
+.stem-home.stem-home-student > :is(.stem-home-top, .stem-todo, #homefullwidth, details, p),
+.stem-course-page #centercontent:has(> .stem-todo),
+.stem-paper-shell .midwrapper:has(table.stem-own) > :not(.breadcrumb, .clear) {
+    box-sizing: border-box;
+    max-inline-size: 52rem;
+    margin-inline: auto;
+}
+
+.stem-home.stem-home-student > .stem-todo,
+.stem-course-page #centercontent > .stem-todo {
+    max-inline-size: 52rem;
+}
+
+.stem-paper-shell .midwrapper table#myTable.gbstu {
+    inline-size: 100%;
+}
+
+.stem-course-page .stem-item-options {
+    font: 600 .9rem/1.2 var(--stem-ui-font);
+}
+
+/* a row's menu reads as a menu button, not as a fold in the page */
+body.stem-paper-shell .stem-roster-row-actions > summary {
+    list-style: none;
+}
+
+body.stem-paper-shell .stem-roster-row-actions > summary::-webkit-details-marker {
+    display: none;
+}
+
+body.stem-paper-shell .stem-roster-row-actions > summary::after {
+    content: " ▾";
+}

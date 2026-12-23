@@ -741,7 +741,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 			echo ' <li><a href="#" onclick="postGBform(\'E-mail\');return false;" title="',_("Send e-mail to the selected students"),'">', _('E-mail'), "</a></li>";
 		}
 		echo ' <li><a href="#" onclick="copyemails();return false;" title="',_("Copy e-mail addresses of the selected students"),'">', _('Copy E-mails'), "</a></li>";
-		echo ' <li><a href="#" onclick="postGBform(\'Make Exception\');return false;" title="',_("Make due date exceptions for selected students"),'">',_('Make Exception'), "</a></li>";
+		echo ' <li><a href="#" onclick="postGBform(\'Make Exception\');return false;" title="',_("Make due date exceptions for selected students"),'">',_('Give more time'), "</a></li>";
 		echo ' <li><a href="#" onclick="postGBform(\'Print Report\');return false;" title="',_("Generate printable grade reports"),'">', _('Print Report'), "</a></li>";
 		echo ' <li><a href="#" onclick="postGBform(\'Lock\');return false;" title="',_("Lock selected students out of the course"),'">', _('Lock'), "</a></li>";
 		echo ' <li><a href="#" onclick="postGBform(\'Unlock\');return false;" title="',_("Un-Lock selected students from the course"),'">', _('Un-Lock'), "</a></li>";
@@ -767,7 +767,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 			echo '<button type="submit" name="posted" value="Unenroll" title="',_("Unenroll the selected students"),'">',_('Unenroll'),'</button> ';
 		}
 		echo '<button type="submit" name="posted" value="Lock" title="',_("Lock selected students out of the course"),'">',_('Lock'),'</button> ';
-		echo '<button type="submit" name="posted" value="Make Exception" title="',_("Make due date exceptions for selected students"),'">',_('Make Exception'),'</button> ';
+		echo '<button type="submit" name="posted" value="Make Exception" title="',_("Make due date exceptions for selected students"),'">',_('Give more time'),'</button> ';
 		*/
 	}
 	echo "</form>";
@@ -961,7 +961,7 @@ function gbstudisp($stu) {
 			//echo "<a href=\"$imasroot/msgs/msglist.php?cid={$_GET['cid']}&add=new&to=$stu\">", _('Message'), "</a> | ";
 			echo "<button type=\"button\" class=\"linkbutton\" onclick=\"GB_show('Send Message','$imasroot/course/sendmsgmodal.php?to=" . Sanitize::onlyInt($stu) . "&sendtype=msg&cid=" . Sanitize::courseId($cid) . "',800,'auto',true,'',null,{label:'"._('Send Message')."',func:'sendmsg'})\" title=\"Send Message\">", _('Message'), "</button> | ";
 			//remove since redundant with Make Exception button "with selected"
-			//echo "<a href=\"gradebook.php?cid={$_GET['cid']}&uid=$stu&massexception=1\">", _('Make Exception'), "</a> | ";
+			//echo "<a href=\"gradebook.php?cid={$_GET['cid']}&uid=$stu&massexception=1\">", _('Give more time'), "</a> | ";
 			echo "<a href=\"listusers.php?cid=" . Sanitize::courseId($cid) . "&chgstuinfo=true&uid=" . Sanitize::onlyInt($stu) . "\">", _('Change Info'), "</a> | ";
 			echo "<a href=\"viewloginlog.php?cid=" . Sanitize::courseId($cid) . "&uid=" . Sanitize::onlyInt($stu) . "&from=gb\">", _('Login Log'), "</a> | ";
 			echo "<a href=\"viewactionlog.php?cid=" . Sanitize::courseId($cid) . "&uid=" . Sanitize::onlyInt($stu) . "&from=gb\">", _('Activity Log'), "</a> | ";
@@ -1019,7 +1019,8 @@ function gbstudisp($stu) {
 	}
 	echo "<form method=\"post\" id=\"qform\" action=\"gradebook.php?".Sanitize::fullQueryString($_SERVER['QUERY_STRING'])."&uid=" . Sanitize::onlyInt($stu) . "\">";
 	//echo "<input type='button' onclick='conditionalColor(\"myTable\",1,50,80);' value='Color'/>";
-	echo '<table id="myTable" class="gb gbstu" style="position:relative;">';
+	// a student reading their own grades gets the narrower student column
+	echo '<table id="myTable" class="gb gbstu', (!$isteacher && !$istutor) ? ' stem-own' : '', '" style="position:relative;">';
 	echo '<thead><tr>';
 	$sarr = array();
 	if ($stu>0 && $isteacher) {
@@ -1434,7 +1435,7 @@ function gbstudisp($stu) {
 		echo _('Check:'), ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'assesschk[]\',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'assesschk[]\',false)">', _('None'), '</button> ';
 		echo _('With selected:');
 		echo '<script>$(function(){var f=$("#savechgbtn").closest("form");function upd(){var none=!f.find(\'input[name$="chk[]"]:checked\').length;f.find(\'button[name="posted"]\').prop("disabled",none).attr("title",none?', json_encode(_('Tick assignments first'), JSON_HEX_APOS), ':"");}f.on("change click","input[type=checkbox], .linkbutton",function(){setTimeout(upd,0);});setTimeout(upd,0);});</script>';
-		echo ' <button type="submit" value="Make Exception" name="posted">',_('Make Exception'),'</button> ';
+		echo ' <button type="submit" value="Make Exception" name="posted">',_('Give more time'),'</button> ';
 		echo ' <button type="submit" value="Excuse Grade" name="posted" onclick="return confirm(\'Are you sure you want to excuse these grades?\')">',_('Excuse Grade'),'</button> ';
 		echo ' <button type="submit" value="Un-excuse Grade" name="posted" onclick="return confirm(\'Are you sure you want to un-excuse these grades?\')">',_('Un-excuse Grade'),'</button> '.Sanitize::encodeStringForDisplay($lpmsg).'';
 	}
@@ -1657,7 +1658,7 @@ function gbstudisp($stu) {
 
 	if ($hidepast && $isteacher && $stu>0) {
 		echo '<p><button type="submit" value="Save Changes" style="display:none"; id="savechgbtn">', _('Save Changes'), '</button>';
-		echo '<button type="submit" value="Make Exception" name="massexception" >', _('Make Exception'), '</button> ', _('for selected assessments'), '</p>';
+		echo '<button type="submit" value="Make Exception" name="massexception" >', _('Give more time'), '</button> ', _('for selected assessments'), '</p>';
 	}
 
 	echo "</form>";
