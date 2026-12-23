@@ -1440,3 +1440,12 @@ body.stem-paper-shell .breadcrumb a:visited { color: var(--stem-action, #274c73)
 .stem-paper-shell .stem-part { display: block; font-size: .8rem; color: var(--stem-muted); white-space: nowrap; }
 /* tick boxes and the locked-out filter come with the other options; a ticked box stays in view */
 body.stem-paper-shell:has(#stem-gb-options:not([open])) table#myTable.stem-gb-all :is(input[name="checked[]"]:not(:checked), #lockedtoggle) { display: none; }
+
+/* due dates at a readable size; on a phone, whole score columns beside the name */
+.stem-paper-shell table#myTable.stem-gb-all thead .small { font-size: .8rem; }
+@media (max-width: 640px) {
+  .stem-paper-shell table#myTable.stem-gb-all { table-layout: fixed; inline-size: max-content; }
+  .stem-paper-shell table#myTable.stem-gb-all tr > * { box-sizing: border-box; inline-size: calc((100vw - 156px) / 2); min-inline-size: calc((100vw - 156px) / 2); max-inline-size: calc((100vw - 156px) / 2); white-space: normal; overflow-wrap: break-word; padding-inline: .4rem; }
+  .stem-paper-shell table#myTable.stem-gb-all tr > :first-child { inline-size: 128px; min-inline-size: 128px; max-inline-size: 128px; }
+  .stem-paper-shell table#myTable.stem-gb-all tr > :nth-child(2) { inline-size: 0; min-inline-size: 0; max-inline-size: 0; padding: 0; }
+}
