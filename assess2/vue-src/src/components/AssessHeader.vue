@@ -77,28 +77,6 @@
         <resource-pane />
       </dropdown>
 
-      <tooltip-span
-        :tip="$t('header-use_mq')"
-        class="assess-mq-tool"
-        style="display: inline-block"
-        :hasbutton="true"
-      >
-        <span class="mq-switch-label" aria-hidden="true">{{ $t('header-math_keys') }}</span>
-        <button
-          @click="toggleMQuse"
-          role="switch"
-          :class="{plain:true, 'switch-toggle':true}"
-          :aria-label="$t('header-use_mq')"
-          :aria-checked="MQenabled"
-        >
-          <icons
-            :name="MQenabled ? 'eqned' : 'eqnedoff'"
-            :color="MQenabled ? '#274c73' : '#555555'"
-            size="medium"
-          />
-          <span class="switch-toggle__ui"></span>
-        </button>
-      </tooltip-span>
       <badged-icon
         v-if="ainfo.is_lti && ainfo.lti_showmsg"
         :link="msglink"
@@ -126,7 +104,6 @@ import Dropdown from '@/components/widgets/Dropdown.vue';
 import ResourcePane from '@/components/ResourcePane.vue';
 import Icons from '@/components/widgets/Icons.vue';
 import LtiMenu from '@/components/LtiMenu.vue';
-import TooltipSpan from '@/components/widgets/TooltipSpan.vue';
 import BadgedIcon from '@/components/BadgedIcon.vue';
 
 import { attemptedMixin } from '@/mixins/attemptedMixin';
@@ -140,7 +117,6 @@ export default {
     Dropdown,
     ResourcePane,
     Timer,
-    TooltipSpan,
     BadgedIcon
   },
   data: function () {
@@ -310,9 +286,6 @@ export default {
         return '';
       }
     },
-    MQenabled () {
-      return store.enableMQ;
-    },
     hasShowWorkAfter () {
       let hasShowWorkAfter = false;
       if (store.assessInfo.hasOwnProperty('showwork_cutoff_in') && store.assessInfo.showwork_cutoff_in < 0) {
@@ -352,13 +325,6 @@ export default {
         setTimeout(() => { store.autoSaving = false; store.somethingDirty = false; }, 300);
       } else {
         actions.submitAutosave();
-      }
-    },
-    toggleMQuse () {
-      if (store.enableMQ) {
-        actions.disableMQ();
-      } else {
-        actions.enableMQ();
       }
     }
   }

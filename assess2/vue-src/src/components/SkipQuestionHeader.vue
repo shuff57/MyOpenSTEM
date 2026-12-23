@@ -19,7 +19,7 @@
                   <span class="sr-only">{{ $t('qdetails-awaiting_grade') }}</span>
                 </template>
                 <template v-else-if="stepAnswered(option)">
-                  <span class="qstep-mark" aria-hidden="true">✓</span>
+                  <span class="qstep-mark" aria-hidden="true">●</span>
                   <span class="sr-only">{{ $t('qdetails-answered') }}</span>
                 </template>
               </router-link>
@@ -44,7 +44,7 @@
 
           <router-link
             :to="'/skip/'+ (dispqn-1)"
-            v-if = "showNextPrev"
+            v-if = "showNextPrev && !useSteps"
             custom
             v-slot="{ navigate }"
           >
@@ -64,7 +64,7 @@
           </router-link>
           <router-link
             :to="'/skip/' + (dispqn+1)"
-            v-if = "showNextPrev"
+            v-if = "showNextPrev && !useSteps"
             custom
             v-slot="{ navigate }"
           >

@@ -736,11 +736,23 @@ body:has(#app.assess-player) {
   border-top-width: 3px;
   border-radius: var(--ap-radius);
   padding: 12px 14px;
-  margin: 0 0 16px;
+  margin: 16px 0 0;
   background: var(--ap-soft);
 }
 #app.assess-player .scoreresult p {
   padding: 3px 0;
+}
+#app.assess-player .scoreresult button.linkbutton {
+  border: 0;
+  background: none;
+  padding: 0;
+  min-height: 44px;
+  color: var(--stem-action);
+  text-decoration: underline;
+}
+#app.assess-player .stem-slow {
+  margin: 8px 0 0;
+  color: var(--ap-muted);
 }
 #app.assess-player .scoreresult.correct {
   background: #f1faf4;
@@ -1331,12 +1343,6 @@ body:has(#app.assess-player) {
   margin-top: 6px;
 }
 
-/* names the switch that turns the math keypad on */
-#app.assess-player .mq-switch-label {
-  font-size: 0.85rem;
-  margin-inline-end: 0.35rem;
-}
-
 /* an answer that could not be read is marked on the box itself */
 #app.assess-player input[type="text"]:has(+ span > .noticetext),
 #app.assess-player .mathquill-math-field:has(+ span > .noticetext) {
@@ -1364,14 +1370,11 @@ body:has(#app.assess-player) {
   text-decoration: none;
 }
 @media only screen and (max-width: 640px) {
-  #app.assess-player .assess-mq-tool {
-    display: none !important;
-  }
   #app.assess-player #assess-header {
     position: relative;
   }
   /* with only the menu left, it sits beside the title instead of taking a row */
-  #app.assess-player .assess-header-tools:not(:has(> :nth-child(3))) {
+  #app.assess-player .assess-header-tools:not(:has(> :nth-child(2))) {
     position: absolute;
     top: 8px;
     right: 8px;

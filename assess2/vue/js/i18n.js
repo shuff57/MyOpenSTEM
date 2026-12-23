@@ -197,6 +197,7 @@ question-checkans = Check answer
 question-saveans = Save answer
 question-send = Submit answer
 question-checking = Checking...
+question-slow = This is taking longer than usual. Keep this page open; your answer stays in the box.
 question-sending = Sending...
 question-next = Next question
 question-submit_seqnext = Check part
@@ -308,8 +309,8 @@ header-details = Details
 header-warn_unattempted = There appears to be unattempted questions. Are you sure you want to submit now?
 header-withdrawn = Question withdrawn
 header-use_mq = Use equation editor
-header-enable_mq = Enable equation editor
-header-disable_mq = Disable equation editor
+header-enable_mq = Turn on math keyboard
+header-disable_mq = Turn off math keyboard
 header-work_save = Save progress
 header-work_unsaved = Not saved yet
 header-work_saved = Progress saved
@@ -389,7 +390,7 @@ scoreresult-incorrect = Not correct
 scoreresult-partial = Partially correct
 scoreresult-retry = Retry this question
 scoreresult-next = Next question
-scoreresult-retryq = You can try again below.
+scoreresult-retryq = Change your answer and check again.
 scoreresult-trysimilar = Get a similar question
 scoreresult-scorepts = 
     { $poss ->
@@ -416,6 +417,7 @@ seqresult-next = Continue to the next part
 summary-progress_title = Progress for {$name}
 summary-results_title = Turned in: {$name}
 summary-nothing_to_turn_in = Your answers are saved as you go. There is nothing to turn in.
+summary-all_answered = You answered every question. Your teacher can see your work, and there is nothing to turn in.
 summary-right_count = { $tot ->
     [one] { $n ->
         [one] You got it right.
@@ -680,7 +682,7 @@ gradebook-show_instructions = Show instructions
 gradebook-hide_instructions = Hide instructions
 gradebook-grade_title = Grade work
 gradebook-more_waiting = {$n} more to grade after this one.
-gradebook-position = Grading {$pos} of {$total}
+gradebook-position = {$done} of {$total} graded
 gradebook-teacher_comment = Your teacher's comment
 gradebook-all_graded = That was the last one waiting.
 gradebook-your_score = Your score: {$score}
@@ -827,4 +829,4 @@ latepass-reason6 = LatePasses cannot be used because you do not have enough Late
 latepass-reason7 = LatePasses cannot be used because you have opened this assessment in Practice Mode, and that blocks use of LatePasses.
 latepass-reason8 = LatePasses cannot be used because you have reviewed this assessment in the Gradebook, and that blocks use of LatePasses.
 latepass-reason9 = LatePasses cannot be used because you are out of attempts.
-latepass-reason10 = LatePasses cannot be used because the late penalty is already 100% or more.`,cd=new cu(`en`);cd.addResource(new Nu(sd));var ld=ad({bundles:[cd]});async function ud(e){let t=await Il(Object.assign({"./locales/de.ftl":()=>ol(()=>import(`./de.js?v=eS44UyoA`),[],import.meta.url),"./locales/en.ftl":()=>ol(()=>Promise.resolve().then(()=>od),void 0,import.meta.url)}),`./locales/${e}.ftl?raw`,3),n=new cu(e);n.addResource(new Nu(t.default)),ld.bundles=[n,cd]}var dd=document.getElementsByTagName(`html`)[0].getAttribute(`lang`).substring(0,2);dd!==`en`&&ud(dd);export{rn as $,ao as A,Tn as B,ws as C,js as D,Ns as E,ja as F,Yr as G,Vn as H,Y as I,zn as J,Kn as K,wr as L,Ca as M,X as N,U as O,q as P,en as Q,oo as R,Cs as S,Bo as T,ei as U,K as V,ti as W,$t as X,Wt as Y,Gt as Z,ac as _,cl as a,Ls as b,$c as c,zc as d,k as et,Pc as f,oc as g,uc as h,fl as i,J as j,sr as k,Yc as l,hc as m,Fl as n,A as nt,sl as o,Nc as p,Rn as q,Dl as r,ol as s,ld as t,me as tt,Gc as u,Bs as v,bs as w,xs as x,So as y,Hn as z};
+latepass-reason10 = LatePasses cannot be used because the late penalty is already 100% or more.`,cd=new cu(`en`);cd.addResource(new Nu(sd));var ld=ad({bundles:[cd]});async function ud(e){let t=await Il(Object.assign({"./locales/de.ftl":()=>ol(()=>import(`./de.js?v=C_utPGjA`),[],import.meta.url),"./locales/en.ftl":()=>ol(()=>Promise.resolve().then(()=>od),void 0,import.meta.url)}),`./locales/${e}.ftl?raw`,3),n=new cu(e);n.addResource(new Nu(t.default)),ld.bundles=[n,cd]}var dd=document.getElementsByTagName(`html`)[0].getAttribute(`lang`).substring(0,2);dd!==`en`&&ud(dd);export{rn as $,ao as A,Tn as B,ws as C,js as D,Ns as E,ja as F,Yr as G,Vn as H,Y as I,zn as J,Kn as K,wr as L,Ca as M,X as N,U as O,q as P,en as Q,oo as R,Cs as S,Bo as T,ei as U,K as V,ti as W,$t as X,Wt as Y,Gt as Z,ac as _,cl as a,Ls as b,$c as c,zc as d,k as et,Pc as f,oc as g,uc as h,fl as i,J as j,sr as k,Yc as l,hc as m,Fl as n,A as nt,sl as o,Nc as p,Rn as q,Dl as r,ol as s,ld as t,me as tt,Gc as u,Bs as v,bs as w,xs as x,So as y,Hn as z};

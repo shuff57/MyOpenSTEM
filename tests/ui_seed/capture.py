@@ -111,13 +111,15 @@ def quiz_answered(page):
     start(page, 3)
     for i, value in enumerate(("3", "7", "0", "1")):
         if i:
-            page.click("#qnext")
+            page.click("a.qstep[href$='/skip/%d']" % (i + 1))
             page.wait_for_selector("#qn%d, #qn%d-0" % (i, i))
         if page.locator("#qn%d" % i).count():
             page.fill("#qn%d" % i, value)
         else:
             page.locator("input[name=qn%d][value='%s']" % (i, value)).check()
         settle(page)
+    # the answers are saved a few seconds after the last one is picked
+    page.wait_for_selector(".completion-summary:has-text('Saved.')")
 
 
 def quiz_confirm(page):
@@ -158,7 +160,7 @@ def question_saving(page):
     settle(page)
     hold(page, "**/scorequestion.php*")
     page.get_by_role("button", name=re.compile("^(Submit Question|Check answer|Check)")).first.click()
-    page.wait_for_timeout(1500)
+    page.wait_for_timeout(6000)  # long enough for the slow-connection message
 
 
 def score_written(page):

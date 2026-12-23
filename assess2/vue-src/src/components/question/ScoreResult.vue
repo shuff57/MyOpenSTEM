@@ -49,7 +49,7 @@
             @click="navigate"
             @keypress.enter="navigate"
             role="link"
-            :class="{ linkbutton: qdata.canretry_primary && status.general !== 'correct' }"
+            :class="qdata.canretry_primary && status.general !== 'correct' ? 'linkbutton' : { primary: !showSubmit }"
           >
             <icons name="right" alt="" />
             {{ $t('scoreresult-next') }}
