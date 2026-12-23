@@ -1189,3 +1189,6 @@ body.teacher-authoring-body {
 .teacher-authoring .assignment-overview-actions > [hidden] { display: none; }
 /* the button that wipes students' work looks like it */
 .teacher-authoring .authoring-alert input.stem-danger { margin-inline-start: 1.5rem; border-color: #a12b2b; color: #a12b2b; }
+@media (max-width: 640px) {
+    .teacher-authoring .authoring-alert input.stem-danger { display: block; margin: .5rem 0 0; }
+}
