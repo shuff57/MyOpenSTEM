@@ -196,7 +196,7 @@
 	        ._('AI grade review').'</a>';
 	}
 	$itemAnalysisPage = $aver > 1 ? 'gb-itemanalysis2.php' : 'gb-itemanalysis.php';
-	echo '<a class="abutton" href="'.$itemAnalysisPage.'?cid='.$cid.'&amp;aid='.$aid.'">'._('Item analysis').'</a></div>';
+	echo '<a class="abutton" href="'.$itemAnalysisPage.'?cid='.$cid.'&amp;aid='.$aid.'">'._('Results by question').'</a></div>';
 	$stemGradeTools = ob_get_clean();
 
 	echo "<p>$totalpossible "._('points possible').'. ';
@@ -341,6 +341,7 @@
 		$stemNeedsGrading = array_flip($groups['grade']);
 		$stemStarted = array_flip($groups['started']);
 		$detail = [];
+		$stemScores = [];
 		foreach ($groups['started'] as $uid) {
 			$state = stemRecordStates([$aid], $uid)[$aid] ?? null;
 			if ($state !== null && $state['total'] !== null) {
@@ -349,10 +350,11 @@
 		}
 		foreach ($lines as $line) {
 			if (in_array($line['userid'], $groups['finished']) && $totalpossible > 0 && !isset($stemNeedsGrading[$line['userid']])) {
-				$detail[$line['userid']] = sprintf(_('scored %s%%'), round(100 * $line['score'] / $totalpossible, 1));
+				$stemScores[$line['userid']] = round(100 * $line['score'] / $totalpossible, 1);
+				$detail[$line['userid']] = sprintf(_('scored %s%%'), $stemScores[$line['userid']]);
 			}
 		}
-		echo stemGroupList($groups, $names, $detail, "../assess2/gbviewassess.php?cid=$cid&aid=$aid&from=isolate");
+		echo stemGroupList($groups, $names, $detail, "../assess2/gbviewassess.php?cid=$cid&aid=$aid&from=isolate", $stemScores);
 		//opened already when the teacher has just changed what the table shows, or there's work to submit
 		$stemTableOpen = $hasUA > 0 || isset($_GET['secfilter']) || isset($_GET['scoretype']);
 		echo '<details class="stem-scores"' . ($stemTableOpen ? ' open' : '') . '><summary>'

@@ -84,7 +84,7 @@
 	} else if ($from=='gisolate') {
 		echo "<a href=\"isolateassessbygroup.php?cid=$cid&aid=$aid\">View Group Scores</a> &gt; ";
 	}
-	echo "Item Analysis</div>";
+	echo _('Results by question'), "</div>";
 
 	echo '<div class="cpmid"><a href="isolateassessgrade.php?cid='.$cid.'&amp;aid='.$aid.'">View Score List</a> | ';
     if ($showpartdets) {
@@ -97,7 +97,7 @@
 
     echo '</div>';
 
-	echo '<div id="headergb-itemanalysis" class="pagetitle"><h1>Item Analysis: ';
+	echo '<div id="headergb-itemanalysis" class="pagetitle"><h1>'._('Results by question').': ';
 
 	$qtotal = array();
 	$qcnt = array();

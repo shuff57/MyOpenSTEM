@@ -287,7 +287,7 @@ function stemCountWords($groups)
  * @param array  $detail  uid => extra words after a name ("3 of 5", "80%")
  * @param string $viewUrl link to a student's work, without the uid
  */
-function stemGroupList($groups, $names, $detail, $viewUrl)
+function stemGroupList($groups, $names, $detail, $viewUrl, $scores = [])
 {
     $sections = [
         'grade' => _('Needs grading'),
@@ -305,7 +305,13 @@ function stemGroupList($groups, $names, $detail, $viewUrl)
         }
         $out .= '<div class="stem-who-' . $key . '"><dt>' . $label . ' (' . count($groups[$key]) . ')</dt><dd>';
         $uids = $groups[$key];
-        usort($uids, function ($a, $b) use ($names) {
+        usort($uids, function ($a, $b) use ($names, $scores, $key) {
+            if ($key === 'finished') { // lowest first: the ones to look at
+                $by = ($scores[$a] ?? INF) <=> ($scores[$b] ?? INF);
+                if ($by !== 0) {
+                    return $by;
+                }
+            }
             return strcasecmp($names[$a] ?? '', $names[$b] ?? '');
         });
         if (count($uids) == 0) {
@@ -314,7 +320,7 @@ function stemGroupList($groups, $names, $detail, $viewUrl)
             $out .= '<ul>';
             foreach ($uids as $uid) {
                 $name = Sanitize::encodeStringForDisplay($names[$uid] ?? '');
-                if ($key !== 'none' && $key !== 'excused') {
+                if ($key !== 'excused') {
                     $name = '<a href="' . Sanitize::encodeStringForDisplay($viewUrl . '&uid=' . intval($uid))
                         . '">' . $name . '</a>';
                 }
