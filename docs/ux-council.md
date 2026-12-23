@@ -141,6 +141,14 @@ sections higher up:
 | Grading 2, 2026-12-22 | B, decisions and memory | Cognitive Load, Hick, Miller, Serial Position, Tesler | 6.6 | 6.6 | 6.4 | 6.5 | eb2aec146 |
 | Grading 2, 2026-12-22 | C, familiar patterns and forgiving input | Jakob, Postel | 6.9 | 6.9 | 7.2 | 7.05 | eb2aec146 |
 | Grading 2, 2026-12-22 | D, time, progress and the end | Doherty, Goal-Gradient, Zeigarnik, Peak-End | 7.2 | 7.4 | 7.4 | 7.4 | eb2aec146 |
+| Grading 3, 2026-12-23 | A, perception and layout | Aesthetic-Usability, Proximity, Von Restorff, Fitts | 6.45 | 6.7 | 6.7 | 6.7 | e443849b6 |
+| Grading 3, 2026-12-23 | B, decisions and memory | Cognitive Load, Hick, Miller, Serial Position, Tesler | 6.5 | 7.1 | 7.0 | 7.05 | e443849b6 |
+| Grading 3, 2026-12-23 | C, familiar patterns and forgiving input | Jakob, Postel | 7.05 | 7.4 | 7.6 | 7.5 | e443849b6 |
+| Grading 3, 2026-12-23 | D, time, progress and the end | Doherty, Goal-Gradient, Zeigarnik, Peak-End | 7.4 | 7.4 | 8.0 | 7.7 | e443849b6 |
+| Grading 4, 2026-12-23 | A, perception and layout | Aesthetic-Usability, Proximity, Von Restorff, Fitts | 6.7 | 7.2 | 6.6 | 6.9 | 331f8f95c |
+| Grading 4, 2026-12-23 | B, decisions and memory | Cognitive Load, Hick, Miller, Serial Position, Tesler | 7.05 | 7.3 | 6.9 | 7.1 | 331f8f95c |
+| Grading 4, 2026-12-23 | C, familiar patterns and forgiving input | Jakob, Postel | 7.5 | 7.6 | 7.7 | 7.65 | 331f8f95c |
+| Grading 4, 2026-12-23 | D, time, progress and the end | Doherty, Goal-Gradient, Zeigarnik, Peak-End | 7.7 | 7.9 | 7.8 | 7.85 | 331f8f95c |
 
 These four rows use the full 81-picture set, and later runs compare with them. A first grading of the same commit on
 34 scenes gave A 4.7, B 4.2, C 4.2, D 5.0; it is not comparable. Seven scenes (the moment after each action, and slow
@@ -148,6 +156,20 @@ saving) were added before any UI change. That first set also showed no warning f
 the capture skipped key events; typed with real keys, the warning appears.
 
 The first Sonnet grading of the 81 pictures was voided: that seat had consulted an advisor model, so its numbers were not its own. It graded again, alone. Every panel, tester and critic brief now forbids outside help, and the session log is checked for it. Eight of the eleven baseline testers had also consulted one; their runs stand as failures, since help could only have made a pass more likely.
+
+## Result, 2026-12-23 (second run)
+
+The mean of the four phase means is **7.38** (6.85 before this run, 7.24 at grading 3). The target of 8.0 was **not
+reached**. Grading 4 was the last allowed. Both gradings had the same panel, effort, rubric and 81 scenes, and each
+member's session log shows the 81 pictures and its own prompt and nothing else.
+
+Fresh-user pass on the graded build (331f8f95c): all 11 journeys reached the right end state with no dead end and no
+serious wrong turn. Sessions ran side by side on one restored database, in two batches so that no two changed the
+same work. This is the owner's pass rule of 2026-12-22; under the stricter rule higher up (no hesitation, no unknown
+word, no going back) several would fail, mostly on words.
+
+On the same build: `tests/ui_seed/check.py` 21 of 21 and a Vue build that leaves the committed files unchanged. The
+interactive-simulation role tests passed on the commit before the last one-string revert.
 
 ## Result, 2026-12-22
 
@@ -216,37 +238,34 @@ No phase is locked: both gradings judged all four phases at once. The kept choic
 
 - S: the site admin's question picker can load an empty library list until a library is chosen again.
 
-Named by both members in grading 2, not fixed (no fix round follows the last grading):
+From grading 4, not fixed (no grading follows it). "Both" means both members named it.
 
-- S: a new student's only action, "Join a class", is a plain button in the corner (s1-home-new-d).
-- S: on a new assignment the disabled assign panel sits above the library that unlocks it (t3-new-draft-d).
-- M: changing a due date means reading the whole settings page and its "Available" labels (t3-settings-d).
-- S: "Time spent on this version" repeats under every question while grading (t6-adjust-d).
-- S: the progress bar counts a wrong answer with tries left as done (s4-wrong-d).
-- S: "Saving..." is still showing behind the turn-in question (s3-confirm-d).
-- S: which questions are answered is hidden inside a closed list (s3-ready, s4-reload).
-- S: student names on the roster are not links (t2-roster-d).
-- S: the join form says nothing about an enrollment link (s1-join-d).
-- S: the same page is "My classes" in the header and "Home" in the trail (t3-course-d).
-- S: grading shows how many are left, not how many are done (t6-grade-written-d).
-- S: the finish screen offers three ways to look back (s3-done-d).
-- S: after a wrong answer "Try again" and "Check answer" compete (s4-wrong-d).
-- S: a new assignment offers many buttons, "Browse question library" among them, above the open library
-  (t3-new-draft-d).
-- S: the print icon and the unexplained math-keys switch sit in front of the question (s3-question-p).
+- S, both: after saving a score, "Grading 1 of 4" and its empty bar do not move (t6-saved).
+- M, both: assignment settings use typed date boxes while the new-assignment page uses date pickers (t3-settings).
+- M, both: the student class page lists unfinished work twice, under To do or Past due and again under All class
+  work, which was kept open on purpose (s2-course).
+- M, both: the question library has several overlapping ways to search and add (t3-library).
+- S, both: a slow check or save shows a spinner with no word on whether the answer is safe (s4-saving, t6-saving).
+- S, both: "Review your work" sits indented under a paler "Next" button on the finish screen (s3-done).
+- S, both: teacher class cards repeat the instructions and the late-pass line on every assignment (t3-course).
+- M: the content column's left edge and width differ between student screens (s2-course, s3-start, s5-feedback).
+- M: on a new assignment the steps run past the whole library before "Assign to students" (t3-new-draft).
+- S: the gradebook shows unfinished past-due work as a plain score (t4-gradebook).
+- S: roster rules are broken across columns and the Actions menus are very wide (t2-roster).
+- S: names on the phone results page are small touch targets; the phone gradebook cuts its second column.
+- S: disabled buttons look close to live ones (t3-library).
+- S: after a wrong answer "Next question" sits inside the result box, away from "Check answer" (s4-wrong).
+- S: the grading count does not match the student's place in the waiting list (t6-grade-written).
 
 From the final fresh users:
 
-- S: homework has no "nothing to turn in" line after the last question; "Progress saved" can read as not handed in.
+- S: homework has no closing message after the last question; "Progress saved" does not say the teacher can see it.
+- S: the two late-work messages differ: "ask your teacher" on one, "you can still practice" on the other.
+- S: the join form says "Class ID" and "Class key", not the words a teacher would write on a board.
+- S: "Check answer" does not say that it counts as a try and as handing the answer in.
 - S: after assigning to an empty class it is unclear whether the job is done.
-- S: the temporary password page does not say passwords can be reset later.
-- S: the comment box toolbar covers the score box; ungraded work reads 0/10.
-- S: the sample quiz's own description says "submit" while the buttons say "Turn in" (seed text).
-
-Fixed after the run, not regraded: the stray "Feedback" header on phone grades and the cell fills on the phone
-question list. A third point, that "Add selected questions" scrolls out of reach on a phone, was a misreading of a
-still picture: the button already stayed on screen. Its pinned block was 172px tall, so on a phone only the button
-is pinned now.
+- S: the sticky save bar can cover the score box just typed in (grading, laptop).
+- S: the student's home page does not point to new feedback.
 
 ## Second run, started 2026-12-22
 

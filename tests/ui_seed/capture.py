@@ -165,7 +165,7 @@ def score_written(page):
     """Give the waiting essay full marks and press save."""
     go(page, "/assess2/gbviewassess.php?cid=1&aid=2&uid=7")
     page.get_by_role("button", name=re.compile("^Full credit")).first.click()
-    page.get_by_role("button", name=re.compile("^Save( Changes)?$")).first.click()
+    page.get_by_role("button", name=re.compile("^Save( changes)?$", re.I)).first.click()
     page.wait_for_timeout(1500)
 
 
