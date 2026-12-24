@@ -1753,6 +1753,8 @@ body.stem-paper-shell .stem-standing p { margin: .35rem 0 0; }
 .stem-paper-shell .midwrapper table.stem-stu { inline-size: 100%; }
 table:is(.stem-stu, .stem-own) tbody tr { position: relative; }
 table:is(.stem-stu, .stem-own) tbody th > a::after { content: ""; position: absolute; inset: 0; }
+/* not on a row with a second link, such as Use LatePass: opening the work for practice would end the chance to use one */
+table.stem-own tbody th:has(> .small > a) > a::after { content: none; }
 table:is(.stem-stu, .stem-own) tbody td > * { position: relative; z-index: 1; }
 table:is(.stem-stu, .stem-own) tbody td > :is(span, br) { pointer-events: none; }
 table.stem-stu .stem-row-act { inline-size: 3.5rem; }
@@ -1782,7 +1784,9 @@ table.stem-stu .stem-row-act { inline-size: 3.5rem; }
     table.gbstu:is(.stem-stu, .stem-own) td[data-label]::before { content: none; }
     .stem-paper-shell .midwrapper table.gbstu:is(.stem-stu, .stem-own) tbody tr > td:not([data-label], .stem-tick, .stem-row-act) { grid-area: 3 / 1 / auto / span 2; } /* its feedback */
     .stem-paper-shell .midwrapper table.gbstu:is(.stem-stu, .stem-own) tbody tr > td:empty { display: none; }
-    /* a student's own: what to do about a row stands under its score */
+    /* a student's own: what to do about a row stands under its score; Use LatePass is a finger's height from the link above it */
+    .stem-paper-shell .midwrapper table.gbstu.stem-own tbody th > .small > a { display: inline-flex; align-items: center; min-block-size: 2.75rem; font-size: .9375rem; }
+    .stem-paper-shell .midwrapper table.gbstu.stem-own tbody th > .small { display: block; }
     .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr > td[data-label="Score"] { grid-area: 1 / 2; font-weight: 600; }
     .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr > td:last-child { grid-area: 2 / 2; text-align: end; }
     .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr { padding-inline-end: .75rem; }

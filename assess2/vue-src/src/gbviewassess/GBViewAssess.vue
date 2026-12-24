@@ -260,6 +260,7 @@
 
       <div v-if="aData.assess_versions.length == 0">
         {{ $t('gradebook-no_versions') }}
+        <div v-if="ownWork" id="gb-more-last"></div><!-- Details goes here too when there is nothing to show -->
       </div>
       <div v-else class="gbmainview">
         <div>
@@ -1568,11 +1569,16 @@ export default {
   font-weight: bold;
 }
 /* a right answer folds to its heading; it is drawn all the same, so opening it, and paper, show it whole */
+.gb-questions .bigquestionwrap > .headerpane:has(> .gb-unfold) {
+  position: relative;
+  padding-inline-end: 4.5rem; /* the button's own room, however far the words before it wrap */
+}
 .bigquestionwrap > .headerpane > .gb-unfold {
-  float: inline-end;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 1rem;
   min-block-size: 2.75rem;
   min-inline-size: 2.75rem;
-  margin-block: -.6rem;
   padding-inline: 0;
   text-align: end;
 }

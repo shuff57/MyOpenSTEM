@@ -526,8 +526,102 @@ def check_grading_screen(browser):
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
 
 
+COVERED = """root => [...root.querySelectorAll('a[href], button, summary')].filter(e => e.checkVisibility()).flatMap(e => {
+    e.scrollIntoView({block: 'center', inline: 'center'});
+    const words = document.createRange(), seen = [], texts = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+        if (texts.currentNode.parentElement.getBoundingClientRect().width > 2) { // not words for a screen reader only
+            words.selectNodeContents(texts.currentNode);
+            seen.push(...words.getClientRects());
+        }
+    }
+    return seen.filter(r => r.width > 6 && r.height > 6).flatMap(r =>
+        [r.left + 3, (r.left + r.right) / 2, r.right - 3].map(x => document.elementFromPoint(x, (r.top + r.bottom) / 2))
+            .filter(hit => !e.contains(hit)).map(hit => e.innerText + ' is under ' + (hit ? hit.outerHTML.slice(0, 90) : 'nothing')));
+})"""
+
+
+def check_row_links_reachable(browser):
+    """Where a whole row opens the work, every other link and button in it still takes its own press, Use LatePass first.
+
+    Gives LatePasses and moves due dates, so it restores the seed data when it's done."""
+    hour = "UNIX_TIMESTAMP()-3600"
+    try:
+        restore()
+        database("UPDATE imas_students SET latepass=3 WHERE courseid=1 AND userid IN (4,7)",
+                 "UPDATE imas_assessments SET allowlate=11,enddate=%s WHERE id IN (1,2)" % hour,
+                 "UPDATE imas_assessments SET allowlate=0 WHERE id=3",
+                 "UPDATE imas_assessment_records SET status=status|128 WHERE assessmentid=1 AND userid=4",  # work can be added
+                 "INSERT INTO imas_gbitems (courseid,name,points,showdate,gbcategory,cntingb,rubric,tutoredit,outcomes) VALUES "
+                 "(1,'Notebook check',20,1766000000,0,1,0,0,'')",
+                 "INSERT INTO imas_grades (gradetype,gradetypeid,userid,score,feedback) "
+                 "SELECT 'offline',id,4,15,'<p>Neat notes.</p>' FROM imas_gbitems WHERE name='Notebook check'")
+        for size in SIZES:
+            context, page = open_page(browser, size, "jprice")
+            for width in (360, 390) if size == "phone" else (SIZES[size][0],):
+                page.set_viewport_size({"width": width, "height": SIZES[size][1]})
+                go(page, "/course/gradebook.php?cid=1")
+                rows = page.locator("table.stem-own tbody")
+                words = rows.inner_text()
+                for name in ("Use LatePass", "Attach Work", "Read feedback", "Ask your teacher", "Practice only"):
+                    assert name in words, "%s is not on the page, so it is not checked: %s" % (name, words)
+                assert rows.evaluate(COVERED) == [], (width, rows.evaluate(COVERED))
+                if size == "phone":
+                    for link in rows.get_by_role("link", name=re.compile("Use LatePass|Attach Work")).all():
+                        assert link.bounding_box()["height"] >= 44, "%d: %s is a small target" % (width, link.inner_text())
+                # a slip beside Use LatePass opens nothing; elsewhere the row still opens its work
+                for name, opens in (("Explain your reasoning", False), ("Slope and intercept quiz", True)):
+                    row = rows.locator("tr", has_text=name)
+                    row.scroll_into_view_if_needed()
+                    hit = row.evaluate("""row => { const r = row.querySelector('td[data-label=Due], td:nth-of-type(2)').getBoundingClientRect();
+                        return !!document.elementFromPoint(r.right - 4, r.top + r.height / 2).closest('a') }""")
+                    assert hit == opens, "%d %s: the rest of the row %s" % (width, name, "opens work" if hit else "is dead")
+                assert overflow(page) <= 0, width
+            for path in ("/index.php", "/course/course.php?cid=1"):
+                go(page, path)
+                assert page.locator("#centercontent, .midwrapper").first.evaluate(COVERED) == [], (size, path)
+            go(page, "/course/gradebook.php?cid=1")
+            use = page.locator("table.stem-own tr", has_text="Explain your reasoning").get_by_role("link", name="Use LatePass")
+            use.tap() if size == "phone" else use.click()
+            page.wait_for_url("**/redeemlatepass.php?*aid=2*")
+            context.close()
+            context, page = open_page(browser, size, "rrivera")
+            for path in ("/index.php", "/course/course.php?cid=1", "/course/gradebook.php?cid=1", "/course/gradebook.php?cid=1&stu=4"):
+                go(page, path)
+                under = page.locator("#centercontent, .midwrapper").first.evaluate(COVERED)
+                assert under == [], (size, path, under)
+            context.close()
+    finally:
+        restore()
+
+
 def check_own_feedback(browser):
-    """A student's own work: the wrong question stands open, right ones take a line, and the way on is practice."""
+    """A student's own work: the wrong question stands open, right ones take a line, and the way on is practice.
+
+    Changes when one quiz can be read, so it restores the seed data when it's done."""
+    try:
+        restore()
+        database("UPDATE imas_assessments SET viewingb='after_take' WHERE id=3")
+        for size in SIZES:  # a quiz not turned in shows no attempt, and its dates can still be read
+            context, page = open_page(browser, size, "pnair")
+            go(page, "/assess2/gbviewassess.php?cid=1&aid=3&uid=7")
+            page.locator(".gb-more > summary").click()
+            page.locator(".gb-more").get_by_text("Due:").wait_for()
+            assert page.locator(".gb-questions").count() == 0, "this quiz shows an attempt, so the case is not checked"
+            context.close()
+    finally:
+        restore()
+    context, page = open_page(browser, "phone", "jprice")
+    page.set_viewport_size({"width": 360, "height": 800})
+    go(page, "/assess2/gbviewassess.php?cid=1&aid=1&uid=4")
+    page.locator(".gb-unfold").first.wait_for()
+    for heading in page.locator(".gb-right > .headerpane").all():
+        box, show = heading.bounding_box(), heading.locator(".gb-unfold").bounding_box()
+        assert box["y"] - 1 <= show["y"] and show["y"] + show["height"] <= box["y"] + box["height"] + 1 \
+            and show["x"] + show["width"] <= box["x"] + box["width"], "360: Show leaves its box: %s %s" % (box, show)
+        ends = heading.locator("strong").last.bounding_box()
+        assert ends["x"] + ends["width"] <= show["x"], "360: Show stands on the score"
+    context.close()
     for size in SIZES:
         context, page = open_page(browser, size, "jprice")
         go(page, "/assess2/gbviewassess.php?cid=1&aid=1&uid=4")
