@@ -193,7 +193,7 @@ $(function() {
 function makeofflineeditable(el) {
 	var anchors = document.getElementsByTagName("a");
 	for (var i=0;i<anchors.length;i++) {
-		if (!anchors[i].closest("th") && (bits=anchors[i].href.match(/addgrades.*gbitem=(\d+)/))) {
+		if (anchors[i].closest("#myTable td") && (bits=anchors[i].href.match(/addgrades.*gbitem=(\d+)/))) {
 			if (!anchors[i].textContent.match(/\d/)) { // "No score yet"
 			    type = "newscore";
 			} else {
@@ -213,6 +213,10 @@ function makeofflineeditable(el) {
 	}
 	document.getElementById("savechgbtn").style.display = "";
 	el.onclick = null;
+	// the menu would cover the first box
+	el.closest("details").open = false;
+	var first = document.querySelector('#myTable td input[name*="score["]');
+	if (first) { first.focus(); }
 }
 // a cell's score without the words that go with it, such as "3 of 5 answered"
 function stemScoreText(td) {
@@ -402,15 +406,13 @@ function stemStudentGrades() {
 	if (!form) { return; }
 	stemSelecting(form, 'input[name$="chk[]"]');
 	form.querySelectorAll("button[data-confirm]").forEach(function (button) {
-		button.addEventListener("click", function (event) {
-			if (!confirm(button.dataset.confirm)) {
-				event.preventDefault();
-				return;
-			}
+		button.addEventListener("click", function () {
+			if (!confirm(button.dataset.confirm)) { return; }
 			// this row alone, whatever else is ticked
 			form.querySelectorAll('input[name$="chk[]"]').forEach(function (box) {
 				box.checked = box.closest("tr") === button.closest("tr");
 			});
+			postGBform(button.value);
 		});
 	});
 }
@@ -428,6 +430,7 @@ function stemGradebook() {
 	function show() {
 		var col = pick.value;
 		table.classList.toggle("stem-gb-one", col !== "");
+		document.querySelectorAll(".stem-gb-ways").forEach(function (ways) { ways.hidden = ways.dataset.col !== col; });
 		Array.from(table.tBodies[0].rows).forEach(function (row) {
 			Array.from(row.cells).forEach(function (cell) {
 				cell.classList.toggle("stem-picked", col !== "" && cell.cellIndex === Number(col));

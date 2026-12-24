@@ -152,11 +152,14 @@ def type_in(page, box, text):
 
 def review(page, key, user):
     page.goto("%s/assess2/gbviewassess.php?cid=%d&aid=%d&uid=%d" % (BASE, CID, A[key]["aid"], IDS["users"][user]))
-    button = page.get_by_role("button", name="Feedback on the whole assignment")
-    page.locator("#fbgen.mce-content-body:visible").or_(button).first.wait_for()
-    if button.count():
-        button.click()
-        page.wait_for_selector("#fbgen.mce-content-body")
+    box = page.locator("#fbgen.mce-content-body:visible")
+    more = page.locator(".gb-more-top > summary")
+    more.wait_for()
+    page.wait_for_load_state("networkidle")
+    if not box.count():  # there is no such feedback yet: the box is opened from the More menu
+        more.click()
+        page.get_by_role("button", name="Feedback on the whole assignment").click()
+        box.wait_for()
 
 
 def save_review(page):

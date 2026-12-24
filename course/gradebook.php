@@ -333,7 +333,7 @@ $placeinhead .= '<style>
  </style>';	
 if ($canviewall) {
 	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/stemwords.js?v=20261224"></script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gradebook.js?v=20261225"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gradebook.js?v=20261226"></script>';
 }
 
 if (isset($studentid) || $stu!=0) { //show student view
@@ -1624,7 +1624,8 @@ function stemStudentRowMenu($gbt, $i, $stu) {
 		$out .= '<li><a href="gradebook.php?cid=' . $cid . '&amp;massexception=1&amp;uid=' . (int) $stu . '&amp;late=' . (int) $col[7] . '">' . _('Give more time') . '</a></li>';
 	}
 	$excused = !empty($cell[14]);
-	return $out . '<li><button type="submit" class="linkbutton" name="posted" value="' . ($excused ? 'Un-excuse Grade' : 'Excuse Grade') . '" data-confirm="'
+	// sent by script: as a submit button the first row's would be what Enter in a score box presses
+	return $out . '<li><button type="button" class="linkbutton" value="' . ($excused ? 'Un-excuse Grade' : 'Excuse Grade') . '" data-confirm="'
 		. sprintf($excused ? _('Count %s in the grade again?') : _('Excuse %s? It will not count in the grade.'), $name) . '">'
 		. ($excused ? _('Un-excuse') : _('Excuse')) . '</button></li></ul></div></details>';
 }
@@ -1907,19 +1908,30 @@ function formatHeaderText($text) {
 /**
  * What stands over the scores: which section, where a class has them, and on a phone which assignment to list.
  * @param string $section the select for the section, or ''
- * @param array  $picks   column number => name of the assignment
+ * @param array  $picks   column number => ['name' => of the assignment, 'links' => what its heading leads to, word => address]
  */
 function stemGradebookPicks($section, $picks) {
 	echo '<div class="stem-gb-picks">';
 	if ($section !== '') {
-		echo '<label>', _('Section'), ' ', $section, '</label>';
+		echo '<label class="stem-gb-section">', _('Section'), ' ', $section, '</label>';
 	}
 	echo '<label class="stem-gb-phone"><span>', _('Show'), '</span> <select id="stem-gb-pick"><option value="">', _('All work'), '</option>';
-	foreach ($picks as $col => $name) {
-		echo '<option value="', (int) $col, '">', Sanitize::encodeStringForDisplay($name), '</option>';
+	foreach ($picks as $col => $pick) {
+		echo '<option value="', (int) $col, '">', Sanitize::encodeStringForDisplay($pick['name']), '</option>';
 	}
 	echo '</select></label><label class="stem-gb-phone"><span>', _('Sort'), '</span> <select id="stem-gb-sort"><option value="name">', _('By name'),
-		'</option><option value="low">', _('Lowest first'), '</option></select></label></div>';
+		'</option><option value="low">', _('Lowest first'), '</option></select></label>';
+	// a phone does not show the headings, so the chosen one's links stand under the choice
+	foreach ($picks as $col => $pick) {
+		if ($pick['links']) {
+			echo '<p class="stem-gb-ways" data-col="', (int) $col, '" hidden>';
+			foreach ($pick['links'] as $word => $url) {
+				echo '<a class="abutton" href="', $url, '">', $word, '</a> ';
+			}
+			echo '</p>';
+		}
+	}
+	echo '</div>';
 }
 
 function gbinstrdisp() {
@@ -2039,7 +2051,7 @@ function gbinstrdisp() {
 			}
 			//name
 			$thc = 'cat'.($gbt[0][1][$i][1]%10);
-			$stemPicks[substr_count($row1, '<th')] = $gbt[0][1][$i][0];
+			$stemPicks[substr_count($row1, '<th')] = ['name' => $gbt[0][1][$i][0]];
 			$row1 .= '<th class="'.$thc.'" data-pts="'.$gbt[0][1][$i][2].'">';
 			$stemTitle = formatHeaderText($gbt[0][1][$i][0]);
 			// the title opens everyone's grades; the settings are one press further on
@@ -2055,23 +2067,29 @@ function gbinstrdisp() {
 				$stemTitle = '<a class="stem-gb-title" aria-label="'.Sanitize::encodeStringForDisplay(sprintf(_('Results for %s'), $gbt[0][1][$i][0])).'" href="'.$stemAll.'">'.$stemTitle.'</a>';
 			}
 			$row1 .= '<div>'.$stemTitle.'</div></th>';
+			$stemWays = $stemAll === '' ? [] : [$gbt[0][1][$i][6]==0 ? _('Everyone\'s results') : _('Everyone\'s scores') => $stemAll];
 			//points, due date, links
 			$d2 = stemPossible($gbt[0][1][$i]) . stemColumnNote($gbt[0][1][$i]);
 			if ($includeduedate && $gbt[0][1][$i][11]<2000000000 && $gbt[0][1][$i][11]>0) {
 				$d2 .= '<br/><span class="small">'.stemDate($gbt[0][1][$i][11]).'</span>';
 			}
 			//links
+			$stemMore = [];
 			if ($gbt[0][1][$i][6]==0 ) { //online
 				if ($isteacher && $gbt[0][1][$i][10]==true) {
-					$d2 .= "<br/><a class=small href=\"isolateassessbygroup.php?cid=$cid&amp;aid={$gbt[0][1][$i][7]}\">". _('Results by group'). "</a>";
+					$stemMore = [_('Results by group') => "isolateassessbygroup.php?cid=$cid&amp;aid={$gbt[0][1][$i][7]}"];
 				}
 			} else if ($gbt[0][1][$i][6]==1 && $isteacher) { //offline
-				$d2 .= "<br/><a class=small href=\"addgrades.php?stu=$stu&amp;cid=$cid&amp;grades=all&amp;gbitem={$gbt[0][1][$i][7]}\">". _('Settings'). "</a>";
+				$stemMore = [_('Settings') => "addgrades.php?stu=$stu&amp;cid=$cid&amp;grades=all&amp;gbitem={$gbt[0][1][$i][7]}"];
 			} else if ($gbt[0][1][$i][6]==2  && $isteacher) { //discussion
-				$d2 .= "<br/><a class=small href=\"addforum.php?id={$gbt[0][1][$i][7]}&amp;cid=$cid&amp;from=gb\">". _('Settings'). "</a>";
+				$stemMore = [_('Settings') => "addforum.php?id={$gbt[0][1][$i][7]}&amp;cid=$cid&amp;from=gb"];
 			} else if ($gbt[0][1][$i][6]==3  && $isteacher) { //exttool
-				$d2 .= "<br/><a class=small href=\"addlinkedtext.php?id={$gbt[0][1][$i][7]}&amp;cid=$cid&amp;from=gb\">". _('Settings'). "</a>";
+				$stemMore = [_('Settings') => "addlinkedtext.php?id={$gbt[0][1][$i][7]}&amp;cid=$cid&amp;from=gb"];
 			}
+			foreach ($stemMore as $word => $url) {
+				$d2 .= '<br/><a class="small" href="'.$url.'">'.$word.'</a>';
+			}
+			$stemPicks[array_key_last($stemPicks)]['links'] = $stemWays + $stemMore;
 			$row2 .= '<td class="'.$thc.'"><div>'.$d2.'</div></td>';
 			$n++;
 		}

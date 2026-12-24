@@ -1596,7 +1596,8 @@ body.stem-paper-shell #app.assess-player button.primary .svgicon { stroke: curre
 .stem-paper-shell .midwrapper .stem-help > .stem-tool-panel li > p > a { display: inline-block; min-block-size: 0; padding: 0; }
 .stem-gb-picks { display: flex; flex-wrap: wrap; gap: .5rem; }
 .stem-gb-picks > label { display: inline-flex; align-items: center; gap: .5rem; margin-block-end: .75rem; font-weight: 600; }
-.stem-gb-picks > .stem-gb-phone { display: none; }
+.stem-gb-picks > .stem-gb-section { white-space: nowrap; }
+.stem-gb-picks > :is(.stem-gb-phone, .stem-gb-ways) { display: none; }
 
 /* every score ends at the same edge, under a heading that ends there too; the feedback sign stands before it */
 .stem-paper-shell table#myTable.stem-gb-all tr > :is(th, td) { vertical-align: middle; }
@@ -1615,13 +1616,15 @@ body.stem-paper-shell #app.assess-player button.primary .svgicon { stroke: curre
 .stem-help-mark { margin-inline-start: .5rem; padding: .1rem .45rem; border: 1px solid var(--stem-care-edge); border-radius: 1rem; background: var(--stem-care-fill); font-size: .8rem; font-weight: 400; white-space: nowrap; }
 
 @media (max-width: 640px) {
-    .stem-gb-picks { flex-wrap: nowrap; }
     .stem-gb-picks > .stem-gb-phone { display: inline-flex; min-inline-size: 0; }
     .stem-gb-picks > .stem-gb-phone > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); } /* the choice itself says it */
     .stem-paper-shell .stem-gb-picks > label > select { inline-size: 100%; min-inline-size: 0; }
-    .stem-gb-picks > label:has(#stem-gb-pick) { flex: 1 1 58%; }
-    .stem-gb-picks > label:has(#stem-gb-sort) { flex: 1 1 42%; }
-    .stem-gb-picks:has(> :nth-child(3)) { flex-wrap: wrap; }
+    .stem-gb-picks > .stem-gb-section { flex: 1 1 100%; margin-block-end: 0; }
+    .stem-gb-picks > label:has(#stem-gb-pick) { flex: 1 1 calc(58% - .5rem); }
+    .stem-gb-picks > label:has(#stem-gb-sort) { flex: 1 1 calc(42% - .5rem); }
+    /* where the chosen assignment's heading would lead */
+    .stem-paper-shell .midwrapper .stem-gb-picks > .stem-gb-ways:not([hidden]) { display: flex; flex-wrap: wrap; gap: .5rem; flex: 1 1 100%; margin: -.75rem 0 .75rem; }
+    .stem-paper-shell .midwrapper .stem-gb-ways > a { box-sizing: border-box; flex: 1 1 auto; min-block-size: var(--stem-control-height); margin: 0; justify-content: center; text-align: center; }
 
     /* the title keeps Filter and More beside it; what waits and who may need help come under it */
     .stem-paper-shell .midwrapper #headergradebook .stem-title-actions { display: contents; }

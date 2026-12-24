@@ -670,6 +670,165 @@ def check_student_page(browser):
         restore()
 
 
+def check_enter_saves_scores(browser):
+    """Enter in a typed-in score saves that score and nothing else, and no form acts on ticked students by itself.
+
+    Changes scores, so it restores the seed data when it's done."""
+    kept = "SELECT gi.name,g.score FROM imas_grades AS g JOIN imas_gbitems AS gi ON gi.id=g.gradetypeid " \
+        "WHERE g.gradetype='offline' AND g.userid=6 ORDER BY gi.name"
+    try:
+        database("INSERT INTO imas_gbitems (courseid,name,points,showdate,gbcategory,cntingb,rubric,tutoredit,outcomes) VALUES "
+                 "(1,'Notebook check',20,1766000000,0,1,0,0,''),(1,'Poster',10,1766000000,0,1,0,0,'')",
+                 "INSERT INTO imas_grades (gradetype,gradetypeid,userid,score,feedback) SELECT 'offline',id,6,8,'' FROM imas_gbitems "
+                 "WHERE name='Notebook check'")
+        for size in ("laptop", "phone"):
+            context, page = open_page(browser, size, "rrivera")
+            asked = []
+            page.on("dialog", lambda dialog: (asked.append(dialog.message), dialog.accept()))
+            for name, box, score in (("Notebook check", "score[", 12 if size == "laptop" else 15), ("Poster", "score[", 9)):
+                go(page, "/course/gradebook.php?cid=1&stu=6")
+                page.locator(".stem-class-tools > summary").click()
+                page.get_by_role("button", name="Edit offline scores").click()
+                typed = page.locator("#myTable tbody tr", has_text=name).locator("input[name*='%s']" % box)
+                typed.click()  # nothing lies over it
+                typed.fill(str(score))
+                with page.expect_navigation():
+                    typed.press("Enter")
+                assert [float(s) for n, s in database(ask=kept) if n == name] == [score], (size, name, database(ask=kept))
+            assert asked == [] and database(ask="SELECT * FROM imas_excused") == [], "Enter excused something: %s" % asked
+            # whatever has the focus, Enter in these forms never presses a button that acts on students
+            for path in ("gradebook.php?cid=1", "gradebook.php?cid=1&stu=6", "isolateassessgrade.php?cid=1&aid=1"):
+                go(page, "/course/" + path)
+                first = page.evaluate("""() => [...document.querySelectorAll('#qform, #sform')].map(form => {
+                    const button = [...form.elements].find(el => el.type === 'submit');
+                    return button ? button.name + button.id : '';
+                })""")
+                assert len(first) == 1 and first[0] in ("", "savechgbtn"), "Enter on %s presses %s" % (path, first)
+            context.close()
+    finally:
+        restore()
+
+
+def check_override_kept(browser):
+    """A score for the whole assignment cannot be typed while a save is on its way, and nothing typed is left without a warning.
+
+    Changes scores, so it restores the seed data when it's done."""
+    screen = "/assess2/gbviewassess.php?cid=1&aid=1&uid=6"
+    try:
+        context, page = open_page(browser, "laptop", "rrivera")
+        asked = []
+        page.on("dialog", lambda dialog: (asked.append(dialog.type), dialog.dismiss()))
+
+        def leave(what):
+            del asked[:]
+            page.evaluate("setTimeout(() => { location.href = '../course/gradebook.php?cid=1'; }, 0)")
+            page.wait_for_timeout(700)
+            assert asked == ["beforeunload"] and "gbviewassess.php" in page.url, "no warning about " + what
+
+        held = []
+        page.route("**/gbsave.php*", lambda route: held.append(route) if page.hold else route.continue_())
+        page.hold = False
+        go(page, screen)
+        more, override = page.locator(".gb-more-top > summary"), page.locator("#assessoverride")
+        more.click()
+        page.get_by_role("button", name="Override").click()
+        override.fill("30")
+        leave("an override that is not saved")
+        page.get_by_role("button", name="Save Changes").click()
+        page.locator(".gb-saved", has_text="Saved").wait_for()
+        assert float(record(1, 6)[0]) == 30, record(1, 6)[0]
+
+        # another save, a slow one: the override waits like the scores do
+        page.hold = True
+        page.locator("#scorebox1").fill("4")
+        page.get_by_role("button", name="Save Changes").click()
+        page.wait_for_function("document.querySelector('.gb-savebar').textContent.includes('Saving')")
+        override.evaluate("box => box.focus()")
+        page.keyboard.type("5")
+        assert override.input_value() == "30" and override.evaluate("box => box.closest('[inert]') !== null"), \
+            "an override can be typed into a save on its way"
+        assert "Saving" in page.locator(".gb-savebar").inner_text(), "the save is forgotten"
+        page.hold = False
+        held.pop().continue_()
+        page.locator(".gb-saved", has_text="Saved").wait_for()
+        override.fill("35")
+        assert "Not saved yet" in page.locator(".gb-saved").inner_text() or "changed" in page.locator(".gb-saved").inner_text(), \
+            "a typed override looks saved"
+        leave("a changed override")
+        override.press("Enter")
+        page.locator(".gb-saved", has_text="Saved").wait_for()
+        assert float(record(1, 6)[0]) == 35, record(1, 6)[0]
+
+        page.locator("#scorebox0").fill("ten")
+        leave("a score that is not a number")
+        page.locator("#scorebox0").fill("10")
+        del asked[:]
+        page.evaluate("setTimeout(() => { location.href = '../course/gradebook.php?cid=1'; }, 0)")
+        page.wait_for_url("**/course/gradebook.php?cid=1")
+        assert asked == [], "a warning with nothing to lose"
+
+        # Enter once more after a save changes nothing, on the screen or in the record
+        go(page, "/assess2/gbviewassess.php?cid=1&aid=2&uid=7")
+        page.locator("#scorebox0").fill("7")
+        page.locator("#scorebox0").press("Enter")
+        page.locator(".gb-saved", has_text="left.").wait_for()
+        before = record(2, 7)
+        page.locator("#scorebox0").press("Enter")
+        page.wait_for_timeout(500)
+        said = page.locator(".gb-saved").inner_text()
+        assert "Saved." in said and "left." in said and record(2, 7) == before, said
+        # a save number that is no number is no error
+        answer = page.context.request.post(BASE + "/assess2/gbsave.php?cid=1&aid=2&uid=7", form={
+            "scores": "{}", "feedback": "{}", "practice": "0", "save[]": "abcdefgh12-1"})
+        assert answer.ok and float(answer.json()["gbscore"]) == 7, answer.status
+        context.close()
+    finally:
+        restore()
+
+
+def check_gradebook_phone_links(browser):
+    """On a phone the chosen assignment leads where its heading does, and a class with sections keeps its choices in line."""
+    try:
+        database("INSERT INTO imas_gbitems (courseid,name,points,showdate,gbcategory,cntingb,rubric,tutoredit,outcomes) VALUES "
+                 "(1,'Notebook check',20,1766000000,0,1,0,0,'')",
+                 "INSERT INTO imas_forums (courseid,name,description,startdate,enddate,replyby,postby,points,cntingb,gbcategory,"
+                 "avail,settings,defdisplay,sortby,postinstr,replyinstr,taglist,outcomes,forumtype,caltag,rubric,tutoredit,groupsetid,allowlate) "
+                 "VALUES (1,'Class talk','',0,2000000000,1766000000,1766000000,5,1,0,1,0,0,0,'','','','',0,'',0,0,0,0)",
+                 "INSERT INTO imas_items (courseid,itemtype,typeid) SELECT 1,'Forum',id FROM imas_forums WHERE name='Class talk'")
+        # the gradebook lists only discussions that stand on the class page
+        order, item = database(ask="SELECT itemorder,(SELECT MAX(id) FROM imas_items) FROM imas_courses WHERE id=1")[0]
+        count = int(re.match(r"a:(\d+):", order).group(1))
+        database("UPDATE imas_courses SET itemorder='a:%d:%si:%d;i:%d;}' WHERE id=1" % (count + 1, order.split(":", 2)[2][:-1], count, item))
+        context, page = open_page(browser, "phone", "rrivera")
+        for sections in (False, True):
+            if sections:
+                database("UPDATE imas_students SET section=IF(userid<8,'Period 3','Period 4') WHERE courseid=1")
+            for width in (360, 390):
+                page.set_viewport_size({"width": width, "height": 800})
+                go(page, "/course/gradebook.php?cid=1")
+                picks = page.locator(".stem-gb-picks > label:visible")
+                boxes = [box.bounding_box() for box in picks.all()]
+                assert len(boxes) == 2 + sections and overflow(page) <= 0, (width, sections, boxes)
+                assert abs(boxes[-1]["y"] - boxes[-2]["y"]) < 2, "%d: the order drops to its own line" % width
+                assert all(box["height"] <= 60 for box in boxes), "%d: a label breaks: %s" % (width, boxes)
+                links = page.locator(".stem-gb-ways a:visible")
+                assert links.count() == 0, "links before an assignment is chosen"
+                for name, words, lead in (("Linear equations practice", ["Everyone's results"], "isolateassessgrade.php"),
+                                          ("Notebook check", ["Everyone's scores", "Settings"], "addgrades.php"),
+                                          ("Class talk", ["Settings"], "addforum.php")):
+                    page.locator("#stem-gb-pick").select_option(label=name)
+                    assert links.all_inner_texts() == words, (name, links.all_inner_texts())
+                    assert all(a.bounding_box()["height"] >= 44 for a in links.all()) and overflow(page) <= 0, (name, width)
+                    assert all(lead in a.get_attribute("href") for a in links.all()), name
+        page.locator("#stem-gb-pick").select_option(label="Linear equations practice")
+        links.first.click()
+        page.wait_for_url("**/isolateassessgrade.php*")
+        assert page.locator("h1").inner_text() == "Linear equations practice"
+        context.close()
+    finally:
+        restore()
+
+
 def check_add_students(browser):
     """A teacher adds students by name and can hand each a sign-in that works; nobody else can.
 

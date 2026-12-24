@@ -90,7 +90,8 @@ if (!$assess_record->hasRecord()) {
 }
 
 // the record is locked from here on, so of two copies of one save the second always sees the first
-$saveid = preg_match('/^([a-z0-9]{8,40})-(\d{1,9})$/', $_POST['save'] ?? '', $m) ? [$m[1], (int) $m[2]] : null;
+$saveid = $_POST['save'] ?? '';
+$saveid = is_string($saveid) && preg_match('/^([a-z0-9]{8,40})-(\d{1,9})$/', $saveid, $m) ? [$m[1], (int) $m[2]] : null;
 if ($saveid !== null && $assess_record->hasGbSave(...$saveid)) {
   $assess_record->saveRecordIfNeeded(); // nothing to save: lets go of the lock
   $out = $assess_record->getGbScore();

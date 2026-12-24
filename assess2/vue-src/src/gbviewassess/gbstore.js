@@ -269,7 +269,7 @@ export const actions = {
       if (exit || nextstu) {
         store.leaving = true;
         window.location = exit ? window.exiturl : nextstuurl;
-      } else {
+      } else if (store.saving !== 'saved') { // Enter once more after a save: what it said is still true
         store.saving = 'nothing';
       }
       return;

@@ -135,7 +135,8 @@
           {{ $t('gradebook-clear_latepass_block' )}}
         </button>
       </div>
-      <div>
+      <!-- these change the score too, so they wait for a save on its way like the questions do -->
+      <div :inert="isSaving || null">
         <strong>
           {{ $t('gradebook-gb_score') }}:
           <span v-if="aData.hasOwnProperty('scoreoverride') && canEdit">
@@ -191,7 +192,7 @@
           {{ $t('gradebook-' + (showExcused ? 'hide' : 'show') + '_excused') }}
         </button>
       </div>
-      <div v-if="aData.assess_excused">
+      <div v-if="aData.assess_excused" :inert="isSaving || null">
         {{ $t('gradebook-assess_excused') }}
         <button
           v-if="canEdit"
@@ -202,7 +203,7 @@
           {{ $t('gradebook-unexcuse') }}
         </button>
       </div>
-      <div v-if="canEdit && aData.scoresingb === 'manual'">
+      <div v-if="canEdit && aData.scoresingb === 'manual'" :inert="isSaving || null">
         {{ $t('gradebook-manualstatus' + aData.manual_released) }}
         <button
           type="button"
@@ -584,7 +585,7 @@
             {{ $t('gradebook-nextq') }}
           </button>
         </div>
-        <p v-if = "canEdit && aData.scoresingb === 'manual' && aData.manual_released == 0">
+        <p v-if = "canEdit && aData.scoresingb === 'manual' && aData.manual_released == 0" :inert="isSaving || null">
           <label>
             <input type="checkbox" v-model="releaseOnSave" />
             {{ $t('gradebook-release_on_save') }}
@@ -1128,9 +1129,7 @@ export default {
       if (val === store.curAver) {
         return; // not a change - abort
       }
-      if (Object.keys(store.scoreOverrides).length > 0 ||
-        Object.keys(store.feedbacks).length > 0
-      ) {
+      if (this.dirty) {
         store.confirmObj = {
           body: 'gradebook-unsaved_warn',
           action: () => this.doChangeAssessVersion(val)
@@ -1165,6 +1164,9 @@ export default {
         if (regex.test(k)) {
           hasUnsaved = true;
         }
+      }
+      if (Object.keys(store.badScores).some(key => key.startsWith(qn + '-'))) {
+        hasUnsaved = true;
       }
       if (hasUnsaved) {
         store.confirmObj = {
@@ -1276,9 +1278,8 @@ export default {
       window.location = url;
     },
     beforeUnload (evt) {
-      if (Object.keys(store.scoreOverrides).length > 0 ||
-        Object.keys(store.feedbacks).length > 0
-      ) {
+      // on the way to the next student everything is saved
+      if (this.dirty && !store.leaving) {
         evt.preventDefault();
         evt.returnValue = 'You have unsaved changes';
         return 'You have unsaved changes';
@@ -1593,6 +1594,10 @@ export default {
 }
 .gbmainview .gb-scorerow {
   gap: .5rem;
+}
+/* one part's score box keeps clear of the part before it */
+.gbmainview .gb-scorerow > span:not(.gb-quick) {
+  gap: .4rem 1.25rem;
 }
 .gbmainview .gb-scorerow button {
   margin: 0;

@@ -404,14 +404,14 @@
 			. _('Time spent, feedback and actions for several students') . '</summary>';
 	}
 
-	echo '<form method="post" id="sform" action="isolateassessgrade.php?cid='.$cid.'&aid='.$aid.'">';
-
 	if ($hasUA > 0) {
-		echo '<p>',_('One or more students have work that is not turned in.');
+		// a form of its own, or Enter on a tick box would press this
+		echo '<form method="post" action="isolateassessgrade.php?cid='.$cid.'&aid='.$aid.'"><p>',_('One or more students have work that is not turned in.');
 		echo ' <button type="submit" name="submitua" value="submitua">',_('Turn it in now'),'</button>';
 		echo '<br/><span class=small>',_('This only turns in work that is past due or out of time.');
-		echo '</span></p>';
+		echo '</span></p></form>';
 	}
+	echo '<form method="post" id="sform" action="isolateassessgrade.php?cid='.$cid.'&aid='.$aid.'">';
 
     echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261223\"></script>\n";
     
