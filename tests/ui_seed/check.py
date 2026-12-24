@@ -270,6 +270,8 @@ def check_gradebook_readable(browser):
     sam = page.locator("#myTable tbody tr", has_text="Whitfield")
     assert sam.locator(".stem-missing").count() == 2, "past-due work not turned in does not say Missing"
     assert page.get_by_role("button", name="Sort Linear equations practice").count() == 1, "sorting lost the column's name"
+    averages = page.locator("#myTable tr", has_text="Averages")
+    assert averages.locator("td", has_text="after grading").count() == 1, "an average counts ungraded answers as 0"
     page.locator("#myTable tbody tr", has_text="Brooks").get_by_role("link", name="Brooks, Devon").click()
     page.wait_for_url("**&stu=*")
     page.locator("#myTable tbody th").get_by_role("link", name="Linear equations practice").click()
@@ -282,6 +284,15 @@ def check_gradebook_readable(browser):
     assert "Not graded yet" in table.inner_text(), "a student sees zero for an answer not yet graded"
     assert page.locator("h1", has_text="Your grades").count() == 1
     context.close()
+    for size in SIZES:
+        context, page = open_page(browser, size, "rrivera")
+        go(page, "/course/listusers.php?cid=1")
+        tick_all = page.get_by_role("button", name="Select all students")
+        assert tick_all.is_visible() == (size == "phone"), "%s: select all is missing or shown twice" % size
+        go(page, "/course/addquestions2.php?cid=1&aid=3")
+        assert page.locator(".breadcrumb").inner_text().endswith("> Slope and intercept quiz"), \
+            "the trail does not name the assignment"
+        context.close()
 
 
 def check_grading_list(browser):
@@ -540,6 +551,7 @@ def check_join_class(browser):
         for cid, key, said in (("999", "x", "No class has that ID"), ("1", "", "needs a class key"),
                                ("1", "river24", "class key is not right")):
             go(page, "/forms.php?action=enroll")
+            assert page.locator(".breadcrumb").inner_text() == "My classes > Join a class", "the trail does not name the page"
             page.get_by_label("Class ID").fill(cid)
             page.get_by_label("Class key").fill(key)
             page.get_by_role("button", name="Join class").click()
