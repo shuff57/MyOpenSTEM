@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="<?php echo $staticroot;?>/iconfonts/style.css?v=081316" type="text/css" />
 <link rel="stylesheet" href="<?php echo $staticroot;?>/tinymce4/skins/lightgray/skin.min.css?v=061416" type="text/css" />
 <link rel="stylesheet" media="screen" href="<?php echo $staticroot;?>/myopenstem-theme.css?v=122323r6">
-<link rel="stylesheet" media="screen" href="<?php echo $staticroot;?>/myopenstem-paper.css?v=122323r6">
+<link rel="stylesheet" media="screen" href="<?php echo $staticroot;?>/myopenstem-paper.css?v=122323r7">
 <?php
 	}
 //IMathAS:  Reads sections of the help.html file

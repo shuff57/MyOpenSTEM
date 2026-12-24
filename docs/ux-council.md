@@ -262,6 +262,12 @@ Declined after grading 5, with the reason:
   counts, but on a question's first load the page can hold a count for part 1 only, and the server skips parts it was
   sent no count for. Sending a question again when only a later part was answered could use a second try. A second send
   after a success is answered "Submission rejected", not with the score. The page says to keep it open.
+- **"(3 of 5 answered)" beside a score and "(in progress)" beside another** are two states, and each says what it means.
+- **Fewer columns on the student page:** a teacher uses the time and last-changed columns.
+- **Reordering or grouping the class page by date:** the class order is the teacher's; each card says Open, Not open yet
+  or Past due.
+- **Accepting fractions or "8/2" where a number is asked for:** that changes how answers are graded, which is set by
+  the question. The message says what the question takes.
 - Declined earlier and still so: removing the **Details** button in the question header (it holds the licence and the
   try history), **uploading a class list file**, and saying that **an unreadable answer "did not use a try"**.
 

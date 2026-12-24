@@ -1746,7 +1746,7 @@ function generateTable() {
                     + '</span>';
                 }
                 if ((curitems[j][7] & 256) == 256) {
-                    html += ' <span class="small">' + _('Same numbers for all') + '</span>';
+                    html += ' <span class="stem-same-numbers">' + _('Same numbers for all') + '</span>';
                 }
                 if ((curitems[j][7] & 1) == 1) {
                     var showicons = "";

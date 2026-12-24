@@ -47,7 +47,7 @@ if ($haslogin) {
         $loginError = _('Your password has expired. Use the password reset link below to choose a new one.');
     } else {
         $loginError = _('Sign-in failed. Check your username, password and Caps Lock.');
-        $loginHelp = _('Students: ask your teacher for a new password. Teachers: use Forgot password.');
+        $loginHelp = _('Still stuck? Use Forgot password, or ask your teacher for a new one.');
     }
 }
 

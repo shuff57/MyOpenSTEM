@@ -96,7 +96,7 @@ export default {
     getPointsObj () {
       var settings = store.assessInfo;
       var pointsobj = {
-        icon: 'square-check',
+        icon: 'info',
         str: this.$t('setlist-points_possible', { pts: settings.points_possible })
       };
       if (store.assessInfo.hasOwnProperty('excused')) {

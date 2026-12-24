@@ -1377,9 +1377,8 @@ export default {
   z-index: 20;
   /* reads as a bar floating over the page, not as part of what is under it */
   box-shadow: 0 -6px 10px -6px rgba(0, 0, 0, .35);
-}
-.gbmainview .gb-savebar-dirty {
-  padding-inline: 12px;
+  /* only the shadow above it shows, so its sides have no loose ends */
+  clip-path: inset(-12px -6px -6px);
 }
 .gbmainview :is(button.slim, .gb-savebar button, .gb-after button, .scoredetails input[type=text]) {
   min-height: 2.5rem;

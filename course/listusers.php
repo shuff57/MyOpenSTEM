@@ -865,7 +865,8 @@ if ($overwriteBody==1) {
 	<form id="qform" method=post action="listusers.php?cid=<?php echo $cid ?>">
 		<div class="stem-tool-group stem-roster-selection" role="group" aria-label="<?= _('Student selection') ?>"<?= !$defaultUserList && $secfilter == -1 ? ' hidden' : '' ?>>
 	<?php
-	echo '<button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">', _('Select all students'), '</button> ';
+	// on a wide screen the box in the table's header does this
+	echo '<button type="button" class="linkbutton stem-select-all" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">', _('Select all students'), '</button> ';
 	// the rest comes once someone is ticked
 	echo '<span class="stem-bulk-only" hidden>';
 	echo '<button type="button" class="linkbutton stem-select-unlocked" onclick="return chkAllNone(\'qform\',\'checked[]\',true,\'locked\')">', _('Select all but locked-out'), '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',false)">', _('Clear selection'), '</button> ';

@@ -50,6 +50,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
     $modquestion = ($aver > 1) ? 'modquestion2' : 'modquestion';
     $defpoints = $row['defpoints'];
     $assessmentname = $row['name'];
+    $curBreadcrumb = str_replace('&gt; ' . _('Questions') . "\n", '&gt; ' . Sanitize::encodeStringForDisplay($assessmentname) . "\n", $curBreadcrumb);
     $hiddenFromStudents = (int) $row['avail'] === 0;
     $stemDue = (int) $row['enddate'];
     $stemStart = (int) $row['startdate'];
@@ -408,7 +409,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         var assessver = '$aver';
         var qscolmask = $qscolmask;
 		</script>";
-    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122223d\"></script>";
+    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122323r7\"></script>";
     if (!$beentaken && $aver > 1) {
         $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=6\"></script>";
     }
@@ -419,7 +420,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
     $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122323r6b\" type=\"text/css\" />";
     if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122323r6\" type=\"text/css\" />";
+        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122323r7\" type=\"text/css\" />";
     }
     $placeinhead .= '<script>
         $(function() {

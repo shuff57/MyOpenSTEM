@@ -12,7 +12,7 @@
     --ta-surface: var(--stem-surface, #faf9f5);
     --ta-surface-muted: var(--stem-paper, #f5f4ed);
     --ta-border: var(--stem-border, #d1cfc5);
-    --ta-border-strong: var(--stem-border, #d1cfc5);
+    --ta-border-strong: var(--stem-control-border, #8a857a);
     --ta-muted: var(--stem-quiet, #3d3d3a);
     --ta-radius: var(--stem-radius, 4px);
     --ta-radius-small: calc(var(--stem-radius, 4px) - 1px);
@@ -419,28 +419,11 @@ body.teacher-authoring-body {
 .teacher-authoring .quick-question-card {
     scroll-margin-top: 16px;
 }
-.teacher-authoring .quick-question-card > summary {
-    position: relative;
-    padding-right: 2rem;
-    cursor: pointer;
-}
-.teacher-authoring .quick-question-card > summary::after {
-    content: "";
-    position: absolute;
-    top: 0.45rem;
-    right: 0.45rem;
-    width: 0.55rem;
-    height: 0.55rem;
-    border-right: 2px solid var(--ta-accent);
-    border-bottom: 2px solid var(--ta-accent);
-    transform: rotate(45deg);
-}
-.teacher-authoring .quick-question-card:not([open]) > summary::after {
-    top: 0.3rem;
-    transform: rotate(-45deg);
-}
 .teacher-authoring .quick-question-card > summary h2 {
     display: inline;
+    margin: 0;
+    color: inherit;
+    font: inherit;
 }
 .teacher-authoring .quick-question-form {
     margin: 0;
@@ -1149,6 +1132,7 @@ body.teacher-authoring-body {
     }
     .teacher-authoring .searchbar > .flexrow {
         flex: 1 1 100%;
+        row-gap: 8px;
         min-width: 0;
     }
     .teacher-authoring .advsearch {
@@ -1253,12 +1237,14 @@ body.teacher-authoring-body {
 /* each row: one bordered Preview, and a plain More for what is rarely needed */
 .teacher-authoring .stem-row-actions { display: inline-flex; align-items: center; gap: .25rem; }
 .teacher-authoring .stem-row-actions > button { min-height: 2.25rem; margin: 0; padding: .25rem .7rem; }
-.stem-paper-shell .teacher-authoring .stem-row-actions > button.stem-row-more { border-color: transparent; background: transparent; }
-.stem-paper-shell .teacher-authoring .stem-row-actions > button.stem-row-more:is(:hover, :focus-visible) { border-color: var(--ta-border-strong); }
+.stem-paper-shell .teacher-authoring .stem-row-actions > button.stem-row-more { border: 1px solid var(--ta-border-strong); background: var(--ta-surface); }
 /* the library's name: its View all is a button of its own */
 .teacher-authoring .selectedlibs { align-items: center; font-size: .9rem; }
 .teacher-authoring .selectedlibs .viewall { flex: none; height: auto; min-height: 2.25rem; padding: .25rem .75rem; border: 1px solid var(--stem-control-border, #8a857a); border-radius: var(--ta-radius-small); background: var(--ta-surface); font-size: .9rem; }
 .stem-paper-shell .teacher-authoring .stem-qmenu button.dropdown-toggle { border-color: var(--stem-control-border, #8a857a); }
+/* a joined button's second half has the same room on both sides of its words */
+.teacher-authoring .splitbtn > button:first-child + button { padding-inline: .7rem; }
+.teacher-authoring .stem-same-numbers { font-size: .875rem; color: var(--ta-muted); }
 /* why the add button is asleep */
 .teacher-authoring .stem-tick-first { color: var(--ta-muted); font-size: 1rem; }
 

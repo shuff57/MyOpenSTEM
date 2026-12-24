@@ -1479,7 +1479,7 @@ function gbstudisp($stu) {
 	echo '</tbody></table><br/>';
 	if ($isteacher && $stu>0) {
 		echo '<button type="submit" value="Save Changes" style="display:none"; id="savechgbtn">', _('Save Changes'), '</button> ';
-		echo '<div class="stem-bulk"><span>', _('Select'), ' <button type="button" class="linkbutton" aria-label="', _('Select all'), '" onclick="return chkAllNone(\'qform\',\'assesschk[]\',true)">', _('all'), '</button> / <button type="button" class="linkbutton" aria-label="', _('Select none'), '" onclick="return chkAllNone(\'qform\',\'assesschk[]\',false)">', _('none'), '</button></span> ';
+		echo '<div class="stem-bulk"><span>', '<button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'assesschk[]\',true)">', _('Select all'), '</button> / <button type="button" class="linkbutton" aria-label="', _('Select none'), '" onclick="return chkAllNone(\'qform\',\'assesschk[]\',false)">', _('none'), '</button></span> ';
 		// what acts on ticked rows comes once there is one
 		echo '<script>$(function(){var f=$("#savechgbtn").closest("form");function upd(){var none=!f.find(\'input[name$="chk[]"]:checked\').length;f.find(".stem-tick-hint").prop("hidden",!none);f.find(".stem-bulk-only").prop("hidden",none);}f.on("change click","input[type=checkbox], .linkbutton",function(){setTimeout(upd,0);});setTimeout(upd,0);});</script>';
 		echo '<span class="stem-bulk-only" hidden>', _('With selected:');
@@ -1730,13 +1730,13 @@ function stemGradeSoFar($gbt, $waiting, $canviewall) {
 	}
 	if (($show & 2) || $canviewall) {
 		list($got, $poss) = [$gbt[1][3][3], $gbt[1][3][7]];
-		$of = _('work that is due or that you have started');
+		$of = _('work that is due or that you have started. Missing work counts as 0');
 	} else if ($show & 1) {
 		list($got, $poss) = [$gbt[1][3][0], $gbt[1][3][4]];
-		$of = _('work that is past due');
+		$of = _('work that is past due. Missing work counts as 0');
 	} else if ($show & 4) {
 		list($got, $poss) = [$gbt[1][3][1], $gbt[1][3][5]];
-		$of = _('work that is open or past due');
+		$of = _('work that is open or past due. Work not turned in counts as 0');
 	} else {
 		return;
 	}
@@ -1984,6 +1984,7 @@ function gbinstrdisp() {
 	require_once "../includes/stemprogress.php";
 	$stemWaiting = stemWaiting($cid);
 	$stemUnfinished = stemUnfinished($cid);
+	$stemCounted = stemRoster($cid);
 
 	if ($avgontop) {
 		$avgrow = array_pop($gbt);
@@ -2234,13 +2235,27 @@ function gbinstrdisp() {
 				}
 				if ($gbt[0][1][$j][6]==0) {//online
 					if (isset($gbt[$i][1][$j][0])) {
+						// an average that would count answers still to grade as 0 waits until they are graded
+						// only for answers of students the average counts: in this view, not locked, not excused
+						$stemAvgWaits = false;
+						if ($gbt[$i][1][$j][4]=='average' && !empty($stemWaiting[$gbt[0][1][$j][7]])) {
+							foreach ($gbt as $stemRow) {
+								$stemUid = $stemRow[4][0] ?? 0;
+								if (isset($stemWaiting[$gbt[0][1][$j][7]][$stemUid], $stemCounted[$stemUid]) && empty($stemRow[1][$j][14])) {
+									$stemAvgWaits = true;
+									break;
+								}
+							}
+						}
 						if ($gbt[$i][1][$j][4]=='average') {
-							if ($gbt[0][1][$j][2]>0) {
+							if ($stemAvgWaits) {
+								$avgtip = '';
+							} else if ($gbt[0][1][$j][2]>0) {
 								$avgtip = _('Mean:').' '.round(100*$gbt[$i][1][$j][0]/$gbt[0][1][$j][2],1)."%\n";
 							} else {
 								$avgtip = '';
 							}
-							$avgtip .= _('5-number summary:').' '.$gbt[0][1][$j][9];
+							$avgtip .= $stemAvgWaits ? _('Some answers are still to grade') : _('5-number summary:').' '.$gbt[0][1][$j][9];
 							if ($gbt[0][1][$j][15] > 1) {
 								echo "<a href=\"gb-itemanalysis2.php?stu=$stu&amp;cid=$cid&amp;asid={$gbt[$i][1][$j][4]}&amp;aid={$gbt[0][1][$j][7]}\" ";
 							} else {
@@ -2260,6 +2275,8 @@ function gbinstrdisp() {
 							&& isset($stemWaiting[$gbt[0][1][$j][7]][$gbt[$i][4][0]]) && is_numeric($gbt[$i][1][$j][0]);
 						if ($stemUnscored && $gbt[$i][1][$j][0] == 0) {
 							echo _('to grade');
+						} else if ($stemAvgWaits) {
+							echo _('after grading');
 						} else {
 							echo $gbt[$i][1][$j][0];
 						}

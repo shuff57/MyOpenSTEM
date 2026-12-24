@@ -288,7 +288,6 @@ header-possible =
         *[other] {$n} points possible
     }
 header-answered = Answered: {$n}/{$tot}
-header-answered_key = Answered ●: {$n}/{$tot}
 header-to_retry = {$n} to try again
 header-drills_completed = Drills completed: {$n}/{$tot}
 header-assess_submit = Turn in

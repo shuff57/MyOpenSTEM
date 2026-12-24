@@ -843,7 +843,7 @@ require_once "includes/sanitize.php";
         $pagetitle = _('Join a class');
         $pagetopper = '';
         if ($gb === '') {
-            $pagetopper = '<div class="breadcrumb"><a href="index.php">' . _('My classes') . '</a></div>';
+            $pagetopper = '<div class="breadcrumb"><a href="index.php">' . _('My classes') . '</a> &gt; ' . $pagetitle . '</div>';
         }
         $pagetopper .= '<div id="headerforms" class="pagetitle"><h1>' . $pagetitle . '</h1></div>';
         $pagetopper .= '<div class="enrollment-card">';
