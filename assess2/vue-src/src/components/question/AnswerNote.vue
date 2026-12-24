@@ -2,7 +2,7 @@
   <div class="answer-note" :class="{ reserve, warn }">
     <span role="status" :class="{ 'sr-only': slow }">{{ slow ? $t(slowText) : text }}</span>
     <!-- the seconds are to be seen, not read out one by one -->
-    <span v-if="slow" aria-hidden="true">{{ $t('answer-sending', { n: seconds }) }} {{ $t(slowText) }}</span>
+    <span v-if="slow" aria-hidden="true">{{ $t(saving ? 'answer-waiting' : 'answer-sending', { n: seconds }) }} {{ $t(slowText) }}</span>
     <button v-if="canResend" type="button" class="secondary" @click="resend">
       {{ $t('answer-send_again') }}
     </button>
@@ -34,7 +34,7 @@ export default {
   },
   computed: {
     sending () {
-      return store.submittingQns.includes(this.qn);
+      return store.submittingQns.includes(this.qn) || store.turningIn;
     },
     slow () {
       return this.sending && this.seconds >= SLOW_AFTER;
@@ -42,11 +42,21 @@ export default {
     turningIn () {
       return store.turningIn;
     },
+    saving () {
+      // it has not left yet. It never goes past a save: the save could arrive last and put back older text
+      return store.autoSaving;
+    },
     slowText () {
+      if (this.saving) {
+        return this.turningIn ? 'answer-slow_save_turn_in' : 'answer-slow_save';
+      }
       return this.turningIn ? 'answer-slow_turn_in' : 'answer-slow';
     },
+    onItsWay () {
+      return this.sending && store.canResend;
+    },
     canResend () {
-      return this.slow && !this.turningIn && this.seconds - this.sentAt >= RESEND_AFTER;
+      return this.slow && this.onItsWay && this.seconds - this.sentAt >= RESEND_AFTER;
     },
     waiting () {
       return store.autosaveQueue.hasOwnProperty(this.qn);
@@ -107,6 +117,9 @@ export default {
         this.savedHere = false;
         this.clock = window.setInterval(() => { this.seconds++; }, 1000);
       }
+    },
+    onItsWay () {
+      this.sentAt = this.seconds;
     },
     waiting (now) {
       // it left the queue because the server has it, not because it was sent to be checked

@@ -23,7 +23,7 @@
       class = "question"
       :id="'questionwrap' + qn"
       :data-readonly-question="disabled ? '' : null"
-      :key="questionData.seed"
+      :key="questionData.seed + '-' + copy"
       ref = "thisqwrap"
       @mousedown.capture = "noteWrongAnswer"
       @click = "selectWrongAnswer"
@@ -155,6 +155,9 @@ export default {
     },
     note () {
       return store.answerNotes[this.qn];
+    },
+    copy () {
+      return store.copies[this.qn] || 0;
     },
     canSubmit () {
       // an autosave runs every few seconds and must not swallow a press; submits wait for it

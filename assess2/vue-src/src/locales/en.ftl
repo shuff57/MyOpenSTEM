@@ -347,6 +347,9 @@ answer-notsent = We couldn't reach the site. Your answer is still in the box. Tr
 answer-sending = Still sending ({$n} s).
 answer-slow = Your answer stays in the box.
 answer-slow_turn_in = Keep this page open.
+answer-waiting = Still waiting ({$n} s).
+answer-slow_save = Your earlier answer is still being saved. Nothing was lost. This one goes out as soon as that is done.
+answer-slow_save_turn_in = Your earlier answer is still being saved. Nothing was lost. Keep this page open.
 answer-send_again = Try again
 
 header-resources_header = Resources

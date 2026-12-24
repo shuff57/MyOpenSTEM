@@ -2011,6 +2011,31 @@ def check_newer_answer_kept(browser):
         assert page.locator("#qn0").input_value() == "4" and tries() == [1], (page.locator("#qn0").input_value(), tries())
         context.close()
 
+        # scores never shown, and the answer was saved before a reload: the new copy reads the same as the one on the page
+        restore()
+        database("UPDATE imas_assessments SET showscores='none' WHERE id=4")
+        context, page = open_page(browser, "laptop", "jprice")
+        start(page, 4)
+        page.locator("#qn0").fill("16")
+        page.locator("#qn0").press("Tab")
+        page.locator(".answer-note", has_text="Progress saved").wait_for()
+        page.reload()
+        start(page, 4)
+        held = hold(page, "scorequestion")
+        page.get_by_role("button", name=re.compile("^Submit answer")).click()
+        page.wait_for_timeout(500)
+        page.locator("#qn0").fill("4")
+        deliver(held)
+        page.locator(".answer-note", has_text="Your earlier answer, ").wait_for()
+        assert said(page) == "Your earlier answer, 16, was checked. The new one in the box has not been sent yet.", said(page)
+        assert page.locator("#qn0").input_value() == "4" and stored(4)[0] == ["16"], (page.locator("#qn0").input_value(), stored(4))
+        assert warns_on_leaving(page), "leaving drops the newer answer without a word"
+        page.get_by_role("button", name=re.compile("^Submit answer")).click()
+        page.locator(".answer-note", has_text="Your earlier answer").wait_for(state="detached")
+        page.wait_for_function("!document.querySelector('.stem-busy')")
+        assert stored(4)[0] == ["16", "4"], stored(4)
+        context.close()
+
         # typed while a slow check is still on its way
         restore()
         context, page = open_page(browser, "laptop", "jprice")
@@ -2029,73 +2054,133 @@ def check_newer_answer_kept(browser):
         restore()
 
 
-def check_try_again_behind_a_save(browser):
-    """A save that gets no reply does not hold an answer back: "Try again" sends the answer, once."""
+def hold(page, path, reaches=False):
+    """The next request to that page of the server is kept back. With reaches, the server has it and only the reply waits."""
+    held = []
+
+    def keep(route):
+        if held:
+            route.continue_()
+            return
+        held.append((route, route.fetch() if reaches else None))
+    page.route("**/%s.php*" % path, keep)
+    return held
+
+
+def deliver(held):
+    route, reply = held[0]
+    route.fulfill(response=reply or route.fetch())  # the server gets it even if the page has stopped listening
+
+
+def wait_until(page, ready, message):
+    """With the page's clock run ahead, as a save waits three seconds."""
+    for _ in range(60):
+        if ready():
+            return
+        page.clock.run_for(500)
+        page.wait_for_timeout(50)
+    raise AssertionError(message)
+
+
+def stored(aid, uid=4):
+    """What the server has for the first question: the answers it scored, one for each try, and the one it only saved."""
+    data = record(aid, uid)[2]
+    first = lambda found: (found[0] if isinstance(found, list) else found.get("0")) if found else None
+    question = first(data["assess_versions"][-1]["questions"])
+    scored = [one.get("stuans") for one in first(question["question_versions"][-1]["tries"]) or []]
+    return scored, first((first(data.get("autosaves")) or {}).get("stuans"))
+
+
+def check_press_waits_for_a_save(browser):
+    """A press never goes past a save that is still out: the newest answer stays, and one press is one try."""
     try:
-        for reaches in (False, True):  # whether the server got the save that hangs
-            restore()
-            context, page = open_page(browser, "phone", "jprice")
-            start(page, 4)
-            page.clock.install()
-            hanging, sent = [], []
+        # homework: the save is slow, the student presses and then types something else
+        for reaches in (False, True):  # whether the server has the save, or gets it only at the end
+            for typed in ("4", None):
+                restore()
+                context, page = open_page(browser, "phone", "jprice")
+                start(page, 4)
+                page.clock.install()
+                sent, dropped = [], []
+                page.on("request", lambda request: sent.append(request.url) if "scorequestion" in request.url else None)
+                page.on("requestfailed", lambda request: dropped.append(request.url))
+                held = hold(page, "autosave", reaches)
+                page.locator("#qn0").fill("16")
+                page.locator("#qn0").press("Tab")
+                wait_until(page, lambda: held, "the save did not start")
+                check_button(page).click()
+                page.clock.run_for(20000)
+                assert "earlier answer is still being saved. Nothing was lost" in said(page), said(page)
+                assert page.locator(".answer-note button").count() == 0, "a button that can't do anything safely"
+                if typed:
+                    page.locator("#qn0").fill(typed)
+                    page.locator("#qn0").press("Tab")
+                    page.clock.run_for(5000)
+                assert not sent and not dropped, "the press went past the save, or gave it up: %s %s" % (sent, dropped)
+                check_held = hold(page, "scorequestion")
+                deliver(held)
+                wait_until(page, lambda: check_held, "the answer did not go out after the save")
+                # the 15 seconds start when the answer leaves, not at the press
+                assert page.get_by_role("button", name="Try again").count() == 0, "asked to send it again at once"
+                deliver(check_held)
+                if typed:
+                    page.locator(".answer-note", has_text="Your earlier answer").wait_for()
+                    assert said(page) == "Your earlier answer, 16, was checked and is not correct. " \
+                        "The new one in the box has not been sent yet.", said(page)
+                    assert page.locator("#qn0").input_value() == "4", "the newer answer is gone"
+                    wait_until(page, lambda: stored(4)[1] == "4", "the newest answer is not saved: %s" % (stored(4),))
+                else:
+                    page.locator(".scoreresult", has_text="Not correct").wait_for()
+                page.clock.run_for(10000)
+                page.wait_for_timeout(500)
+                assert stored(4)[0] == ["16"], "one press on 16 left %s" % (stored(4),)
+                assert len(sent) == 1 and not dropped, (sent, dropped)
+                page.locator("#qn0").fill("4")
+                check_button(page).click()
+                page.locator(".scoreresult", has_text="Correct").wait_for()
+                assert stored(4)[0] == ["16", "4"] and record(4, 4)[0] == 10, (stored(4), record(4, 4)[0])
+                context.close()
 
-            def save(route):
-                if hanging:
-                    route.continue_()
-                    return
-                hanging.append(route)
-                if reaches:
-                    route.fetch()
-            page.route("**/autosave.php*", save)
-            page.on("request", lambda request: sent.append(request.url) if "scorequestion" in request.url else None)
-            page.locator("#qn0").fill("16")
-            page.locator("#qn0").press("Tab")
-            for _ in range(20):
-                page.clock.run_for(500)
-                page.wait_for_timeout(50)
-                if hanging:
-                    break
-            assert hanging, "the save did not start"
-            assert not sent
-            check_button(page).click()
-            page.clock.run_for(17000)
-            assert not sent, "the answer did not wait for the save"
-            page.get_by_role("button", name="Try again").click()
-            page.clock.run_for(200)
-            page.locator(".scoreresult", has_text="Not correct").wait_for()
-            assert len(sent) == 1 and tries() == [1], (sent, tries())
-            assert page.locator("#qn0").input_value() == "16", "the typed answer is gone"
-            assert page.get_by_role("alertdialog").count() == 0, "an error covers the result"
-            page.get_by_role("link", name="Skip for now").click()
-            page.wait_for_url("**/skip/2")
-            hanging[0].abort()  # the page gave this one up
-            context.close()
-
-        # turning in does not wait for ever either, and has the answer
+    finally:
         restore()
-        context, page = open_page(browser, "laptop", "jprice")
-        start(page, 3)
-        page.clock.install()
-        hanging = []
-        page.route("**/autosave.php*", lambda route: hanging.append(route))
-        page.locator("#qn0").fill("3")
-        page.locator("#qn0").press("Tab")
-        for _ in range(20):
-            page.clock.run_for(500)
-            page.wait_for_timeout(50)
-            if hanging:
-                break
-        page.locator("#assess-header .assess-header-tools button").last.click()
-        page.get_by_text("Turn in early").click()
-        page.get_by_role("alertdialog").get_by_role("button", name="Turn in").click()
-        for _ in range(40):
-            page.clock.run_for(500)
-            page.wait_for_timeout(50)
-        page.get_by_text("Turned in").first.wait_for()
-        assert record(3, 4)[0] == 10, record(3, 4)[0]
-        for route in hanging:
-            route.abort()
-        context.close()
+
+
+def check_turn_in_waits_for_a_save(browser):
+    """On a quiz, older text that is saved late never comes back over what the student corrected or emptied."""
+    try:
+        for old, new, turned_in, score in (("5", "3", "at once", 10), ("5", "3", "later", 10), ("3", "", "later", 0),
+                                          *[("3", "", "at once", 0)] * 3):  # two waits that raced, so more than once
+            restore()
+            context, page = open_page(browser, "laptop", "jprice")
+            start(page, 3)
+            page.clock.install()
+            sent, dropped = [], []
+            page.on("request", lambda request: sent.append(request.url) if "scorequestion" in request.url else None)
+            page.on("requestfailed", lambda request: dropped.append(request.url))
+            held = hold(page, "autosave")
+            page.locator("#qn0").fill(old)
+            page.locator("#qn0").press("Tab")
+            wait_until(page, lambda: held, "the save did not start")
+            page.locator("#qn0").fill(new)
+            page.locator("#qn0").press("Tab")
+            page.clock.run_for(5000)
+            if turned_in == "later":
+                deliver(held)
+                wait_until(page, lambda: (stored(3)[1] or "") == new and "saved" in said(page),
+                           "the older answer stayed: %s, not %r" % (stored(3), new))
+            page.locator("#assess-header .assess-header-tools button").last.click()
+            page.get_by_text("Turn in early").click()
+            page.get_by_role("alertdialog").get_by_role("button", name="Turn in").click()
+            if turned_in == "at once":
+                page.clock.run_for(20000)
+                assert not sent and not dropped, "turned in past the save, or gave it up: %s %s" % (sent, dropped)
+                assert "Nothing was lost. Keep this page open" in said(page), said(page)
+                deliver(held)
+            page.get_by_text("Turned in").first.wait_for()
+            assert record(3, 4)[0] == score, "%r then %r, turned in %s: %s" % (old, new, turned_in, record(3, 4)[0])
+            assert (stored(3)[0] or [""])[-1] == new and len(stored(3)[0]) <= 1, stored(3)
+            assert len(sent) == 1 and not dropped, (sent, dropped)
+            context.close()
     finally:
         restore()
 

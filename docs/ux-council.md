@@ -273,7 +273,8 @@ No phase is locked: both gradings judged all four phases at once. The kept choic
 - **Saving an answer.** A typed answer is saved by itself after three seconds; "Check answer" checks one question,
   "Turn in" sends the assignment.
 - **Typed after an answer was sent.** When the result of an earlier answer arrives, newer text stays in the box and the
-  page names the answer that was checked and says the new one has not been sent. Only a press sends it. A part that is
+  page names the answer that was checked and says the new one has not been sent. Only a press sends it, and it sends what
+  was in the box at the press, also when it has to wait for a save. A part that is
   already right, or out of tries, shows the checked answer, and the page says the later text was not sent. Added work is
   kept and saved the usual way, which uses no try (`check_newer_answer_kept`, `check_work_kept_after_lost_reply`).
 - **Rare tools fold away** behind "More tools", "Class tools", "Options" and "Dates and details".
@@ -308,10 +309,13 @@ Declined after grading 5, with the reason:
 - **A progress bar part for a retry:** a retry already has its own part and its own words.
 - **A "New" tag on feedback:** the app does not record which comments were read.
 - **"Try again" on a slow check** is there after 15 seconds. The page now sends a try count for every part, so the
-  server scores one copy of an answer and answers the others with that result; `check_send_once` holds this. If a
-  background save is what hangs, "Try again" drops it and sends the answer. Turning in a whole assignment has no "Try
-  again": it says to keep the page open, and drops a hanging save by itself after 15 seconds. Unsent answers are not kept in the browser,
-  because school computers are shared.
+  server scores one copy of an answer and answers the others with that result; `check_send_once` holds this. The 15
+  seconds start when the answer itself leaves. Turning in a whole assignment has no "Try again": it says to keep the
+  page open. Unsent answers are not kept in the browser, because school computers are shared.
+- **A press never goes past a save that is still out.** Dropping a save only stops the browser listening: the server
+  can still get it, after the answer, and put back older text. So the press waits, the page says that the earlier answer
+  is still being saved and nothing was lost, and there is no button (`check_press_waits_for_a_save`,
+  `check_turn_in_waits_for_a_save`).
 - **"(3 of 5 answered)" beside a score and "(in progress)" beside another** are two states, and each says what it means.
 - **Fewer columns on the student page:** a teacher uses the time and last-changed columns.
 - **Reordering or grouping the class page by date:** the class order is the teacher's; each card says Open, Not open yet

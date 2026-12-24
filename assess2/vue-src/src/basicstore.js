@@ -15,6 +15,8 @@ export const store = reactive({
   saveFailed: false,
   submittingQns: [],
   turningIn: false, // what is being submitted is the whole assignment
+  canResend: false, // an answer is on its way, and a second copy of it could never count twice
+  copies: {}, // by question: grows when its new copy reads the same as the one on the page
   unreadable: {}, // questions on screen whose answer box says it can't be read
   answerNotes: {}, // by question: why a press on its button sent nothing, or what came of it
   errorMsg: null,
@@ -61,7 +63,7 @@ let enddateTimer = null;
 let showworkTimer = null;
 const lastLoadedTimes = [];
 let pendingCheck = null; // the answer on its way to be checked
-let pendingAutosave = null; // the save on its way
+let unqueued = 0; // changes that wait for a request to end before they join the queue
 const unsureSends = {}; // by question, what was sent with no reply, so any one of them may have arrived
 const landings = {}; // by question, what was in its boxes when the reply to an answer came
 
@@ -490,8 +492,10 @@ export const actions = {
         store.inTransit = false;
       });
   },
-  submitQuestion (qns, endattempt, force, waitingSince = Date.now()) {
-    store.somethingDirty = false;
+  submitQuestion (qns, endattempt, force, pressed = null) {
+    if (pressed === null) {
+      store.somethingDirty = false;
+    }
     this.clearAutosaveTimer();
     if (typeof qns !== 'object') {
       qns = [qns];
@@ -499,44 +503,35 @@ export const actions = {
     // set before waiting on an autosave, so the button cannot be pressed twice
     store.submittingQns = qns.map((qn) => parseInt(qn));
     store.turningIn = !!endattempt;
-    if (store.inTransit) {
-      if (endattempt && Date.now() - waitingSince > 15000) {
-        this.giveUpAutosave(); // what it was saving is turned in with the rest
+    // one answer is taken as it was at the press: what is typed while it waits is a newer one, not sent yet
+    const takeNow = qns.length === 1 && !endattempt &&
+      !['drill', 'livepoll'].includes(store.assessInfo.displaymethod);
+    // a box emptied during a save is told to the server only by the queue, so turning in lets that fill first
+    const wait = store.inTransit || (!!endattempt && unqueued > 0);
+    if (!wait) {
+      store.inTransit = true;
+    }
+    if (pressed === null && (takeNow || !wait)) {
+      pressed = this.takeAnswers(qns, endattempt, force);
+      if (pressed === null) {
+        // nothing to send
+        store.submittingQns = [];
+        if (!wait) {
+          store.inTransit = false;
+          this.ensureAutosave();
+        }
+        return;
       }
-      window.setTimeout(() => this.submitQuestion(qns, endattempt, force, waitingSince), 20);
+    }
+    if (wait) {
+      // never past a save that is still out: it could arrive after the answer and put back older text
+      window.setTimeout(() => this.submitQuestion(qns, endattempt, force, pressed), 20);
       return;
     }
-    store.inTransit = true;
-
-    this.prepForSave(qns);
-
-    // figure out non-blank questions to submit
-    const lastLoaded = [];
-    const changedQuestions = this.getChangedQuestions(qns);
-    let changedWork = false;
-    for (let k = 0; k < qns.length; k++) {
-      const qn = parseInt(qns[k]);
-      // get work again, in case triggers didn't work
-      if (document.getElementById('sw' + qn)) {
-        store.work[qn] = document.getElementById('sw' + qn).value;
-      }
-      if (store.work[qn] && store.work[qn] !== actions.getInitValue(qn, 'sw' + qn)) {
-        changedWork = true;
-      }
-    }
-    if (Object.keys(changedQuestions).length === 0 && !changedWork && !endattempt && !force) {
-      if (qns.length === 1) {
-        this.noteAnswer(qns[0], store.assessInfo.questions[qns[0]].try > 0 ? 'nochange' : 'noanswer');
-      } else {
-        store.errorMsg = 'nochange';
-      }
-      store.inTransit = false;
-      store.submittingQns = [];
-      this.ensureAutosave();
-      return;
-    }
-
-    if (qns.length === 1 && !endattempt && !force && this.holdUnreadable(qns[0], changedQuestions[qns[0]])) {
+    const { data, changedQuestions, sent } = pressed;
+    const verification = JSON.stringify(this.getVerificationData(changedQuestions));
+    if (verification !== pressed.verification) {
+      // that save brought the result of an earlier answer. The page says so, and that this one is not sent
       store.inTransit = false;
       store.submittingQns = [];
       this.ensureAutosave();
@@ -546,84 +541,10 @@ export const actions = {
       delete store.answerNotes[qns[0]];
     }
 
-    window.MQeditor.resetEditor();
-    window.imathasAssess.clearTips();
-
     const sentTimer = window.setTimeout(() => this.clearAutosave(qns), 100);
 
-    const data = new FormData();
-
-    let valstr;
-    const timeactive = [];
-    for (const qn in changedQuestions) {
-      // get timeactive values
-      if (store.assessInfo.displaymethod !== 'full') { // don't store time active when full-test
-        if (store.timeActivated.hasOwnProperty(qn)) {
-          const now = new Date();
-          store.timeActive[qn] += (now - store.timeActivated[qn]);
-        }
-        timeactive.push(store.timeActive[qn]);
-      }
-      // run any pre-submit routines.  The question type wants to return a value,
-      // it will get returned here.
-      if (changedQuestions[qn].length === 1 && changedQuestions[qn][0] === 0) {
-        // one part, might be single part
-        valstr = window.imathasAssess.preSubmit(qn);
-        if (valstr !== false) {
-          data.append('qn' + qn + '-val', valstr);
-        }
-      }
-      // get presubmit for multipart parts
-      let subqn;
-      for (let k = 0; k < changedQuestions[qn].length; k++) {
-        subqn = (parseInt(qn) + 1) * 1000 + changedQuestions[qn][k];
-        valstr = window.imathasAssess.preSubmit(subqn);
-        if (valstr !== false) {
-          data.append('qn' + subqn + '-val', valstr);
-        }
-      }
-    }
-
-    for (let k = 0; k < qns.length; k++) {
-      const qn = parseInt(qns[k]);
-
-      // add in regular input fields.
-      var regex = new RegExp('^(qn|tc|qs)(' + qn + '\\b|' + (qn + 1) + '\\d{3})');
-      window.$('#questionwrap' + qn).find('input,select,textarea').each(function (i, el) {
-        if (el.name.match(regex)) {
-          if ((el.type !== 'radio' && el.type !== 'checkbox') || el.checked) {
-            if (el.type === 'file' && el.files.length > 0) {
-              data.append(el.name, el.files[0]);
-            } else if (el.type === 'file') {
-              if (document.getElementById(el.name + '-autosave')) {
-                data.append(el.name, 'file-autosave');
-              }
-            } else {
-              data.append(el.name, window.imathasAssess.preSubmitString(el.name, el.value));
-            }
-          }
-        }
-      });
-      if (store.work[qn] && store.work[qn] !== actions.getInitValue(qn, 'sw' + qn)) {
-        data.append('sw' + qn, store.work[qn]);
-      }
-      lastLoaded[k] = lastLoadedTimes[qn].getTime();
-    }
-    data.append('toscoreqn', JSON.stringify(changedQuestions));
-    data.append('timeactive', timeactive.join(','));
-    data.append('lastloaded', lastLoaded.join(','));
-    data.append('verification', JSON.stringify(this.getVerificationData(changedQuestions)));
-    if (endattempt) {
-      data.append('endattempt', endattempt);
-    }
-    if (store.assessInfo.in_practice) {
-      data.append('practice', true);
-    }
-    if (store.assessInfo.preview_all) {
-      data.append('preview_all', true);
-    }
+    data.append('verification', verification);
     this.addAutosaveData(data, Object.keys(changedQuestions));
-    const sent = endattempt ? null : this.typedNow(qns[0]);
 
     const done = (response) => {
       window.clearTimeout(sentTimer);
@@ -737,6 +658,8 @@ export const actions = {
     };
     const always = () => {
       pendingCheck = null;
+      store.canResend = false;
+      store.turningIn = false;
       store.inTransit = false;
       store.submittingQns = [];
       // the 100ms timer has cleared what was just sent; send anything still waiting
@@ -744,7 +667,7 @@ export const actions = {
         this.ensureAutosave();
       }
     };
-    const check = { resent: false, endattempt: endattempt };
+    const check = { resent: false };
     check.send = () => {
       const xhr = window.$.ajax({
         url: store.APIbase + 'scorequestion.php' + store.queryString,
@@ -769,31 +692,133 @@ export const actions = {
     };
     pendingCheck = check;
     check.send();
+    // the server tells a second copy by the try count, so there has to be a part that uses a try
+    const qdata = store.assessInfo.questions[qns[0]];
+    store.canResend = !endattempt && (changedQuestions[qns[0]] || []).some(pn =>
+      (qdata.parts?.[pn]?.try || 0) < qdata.tries_max);
+  },
+  takeAnswers (qns, endattempt, force) {
+    // what is in the boxes, ready to be sent. Null when there is nothing to send
+    this.prepForSave(qns);
+
+    // figure out non-blank questions to submit
+    const lastLoaded = [];
+    const changedQuestions = this.getChangedQuestions(qns);
+    let changedWork = false;
+    for (let k = 0; k < qns.length; k++) {
+      const qn = parseInt(qns[k]);
+      // get work again, in case triggers didn't work
+      if (document.getElementById('sw' + qn)) {
+        store.work[qn] = document.getElementById('sw' + qn).value;
+      }
+      if (store.work[qn] && store.work[qn] !== actions.getInitValue(qn, 'sw' + qn)) {
+        changedWork = true;
+      }
+    }
+    if (Object.keys(changedQuestions).length === 0 && !changedWork && !endattempt && !force) {
+      if (qns.length === 1) {
+        this.noteAnswer(qns[0], store.assessInfo.questions[qns[0]].try > 0 ? 'nochange' : 'noanswer');
+      } else {
+        store.errorMsg = 'nochange';
+      }
+      return null;
+    }
+
+    if (qns.length === 1 && !endattempt && !force && this.holdUnreadable(qns[0], changedQuestions[qns[0]])) {
+      return null;
+    }
+
+    window.MQeditor.resetEditor();
+    window.imathasAssess.clearTips();
+
+    const data = new FormData();
+
+    let valstr;
+    const timeactive = [];
+    for (const qn in changedQuestions) {
+      // get timeactive values
+      if (store.assessInfo.displaymethod !== 'full') { // don't store time active when full-test
+        if (store.timeActivated.hasOwnProperty(qn)) {
+          const now = new Date();
+          store.timeActive[qn] += (now - store.timeActivated[qn]);
+        }
+        timeactive.push(store.timeActive[qn]);
+      }
+      // run any pre-submit routines.  The question type wants to return a value,
+      // it will get returned here.
+      if (changedQuestions[qn].length === 1 && changedQuestions[qn][0] === 0) {
+        // one part, might be single part
+        valstr = window.imathasAssess.preSubmit(qn);
+        if (valstr !== false) {
+          data.append('qn' + qn + '-val', valstr);
+        }
+      }
+      // get presubmit for multipart parts
+      let subqn;
+      for (let k = 0; k < changedQuestions[qn].length; k++) {
+        subqn = (parseInt(qn) + 1) * 1000 + changedQuestions[qn][k];
+        valstr = window.imathasAssess.preSubmit(subqn);
+        if (valstr !== false) {
+          data.append('qn' + subqn + '-val', valstr);
+        }
+      }
+    }
+
+    for (let k = 0; k < qns.length; k++) {
+      const qn = parseInt(qns[k]);
+
+      // add in regular input fields.
+      var regex = new RegExp('^(qn|tc|qs)(' + qn + '\\b|' + (qn + 1) + '\\d{3})');
+      window.$('#questionwrap' + qn).find('input,select,textarea').each(function (i, el) {
+        if (el.name.match(regex)) {
+          if ((el.type !== 'radio' && el.type !== 'checkbox') || el.checked) {
+            if (el.type === 'file' && el.files.length > 0) {
+              data.append(el.name, el.files[0]);
+            } else if (el.type === 'file') {
+              if (document.getElementById(el.name + '-autosave')) {
+                data.append(el.name, 'file-autosave');
+              }
+            } else {
+              data.append(el.name, window.imathasAssess.preSubmitString(el.name, el.value));
+            }
+          }
+        }
+      });
+      if (store.work[qn] && store.work[qn] !== actions.getInitValue(qn, 'sw' + qn)) {
+        data.append('sw' + qn, store.work[qn]);
+      }
+      lastLoaded[k] = lastLoadedTimes[qn].getTime();
+    }
+    data.append('toscoreqn', JSON.stringify(changedQuestions));
+    data.append('timeactive', timeactive.join(','));
+    data.append('lastloaded', lastLoaded.join(','));
+    if (endattempt) {
+      data.append('endattempt', endattempt);
+    }
+    if (store.assessInfo.in_practice) {
+      data.append('practice', true);
+    }
+    if (store.assessInfo.preview_all) {
+      data.append('preview_all', true);
+    }
+    return {
+      data: data,
+      changedQuestions: changedQuestions,
+      verification: JSON.stringify(this.getVerificationData(changedQuestions)),
+      sent: endattempt ? null : this.typedNow(qns[0])
+    };
   },
   resendCheck () {
     // the same answer with the same try count: if the first one arrives too, the server scores one of them and
     // answers the other with that result
     const check = pendingCheck;
-    if (check === null) {
-      // it has not left yet: it waits for a save that gets no reply
-      this.giveUpAutosave();
-      return;
-    }
-    if (check.endattempt) {
+    if (check === null || !store.canResend) {
       return;
     }
     const first = check.xhr;
     check.resent = true;
     check.send();
     first.abort();
-  },
-  giveUpAutosave () {
-    // a save uses no try, and what it was saving stays in the queue, so it goes out again with the next one
-    if (pendingAutosave !== null) {
-      const save = pendingAutosave;
-      save.givenUp = true;
-      save.xhr.abort();
-    }
   },
   typedNow (qn, fresh) {
     // what the boxes of a question hold: by name, the values that would be sent
@@ -987,7 +1012,11 @@ export const actions = {
     if (store.inTransit) {
       // wait until not in transit; don't want to add to autosavequeue then
       // have queue cleared when intransit returns
-      window.setTimeout(() => this.doAutosave(qn, partnum, timeactive), 20);
+      unqueued++;
+      window.setTimeout(() => {
+        unqueued--;
+        this.doAutosave(qn, partnum, timeactive);
+      }, 20);
       return;
     }
     store.somethingDirty = false;
@@ -1139,8 +1168,7 @@ export const actions = {
       store.autosaveQueue = {};
       return;
     }
-    const save = pendingAutosave = { givenUp: false };
-    save.xhr = window.$.ajax({
+    window.$.ajax({
       url: store.APIbase + 'autosave.php' + store.queryString,
       type: 'POST',
       dataType: 'json',
@@ -1191,14 +1219,10 @@ export const actions = {
         this.copySettings(response);
       })
       .fail((xhr, textStatus, errorThrown) => {
-        if (save.givenUp) {
-          return;
-        }
         store.saveFailed = true;
         this.handleError(textStatus === 'parsererror' ? 'parseerror' : 'noserver');
       })
       .always(response => {
-        pendingAutosave = null;
         store.inTransit = false;
         store.autoSaving = false;
         if (!store.saveFailed) {
@@ -1763,6 +1787,10 @@ export const actions = {
           store.assessInfo.questions[iint].hasOwnProperty('category')
         ) {
           response.questions[i].category = store.assessInfo.questions[iint].category;
+        }
+        if (this.hasLanding(iint) && response.questions[i].html === store.assessInfo.questions[iint].html) {
+          // Vue would leave the boxes as they are, and what is typed there now would pass for the checked answer
+          store.copies[iint] = (store.copies[iint] || 0) + 1;
         }
         store.assessInfo.questions[iint] = response.questions[i];
       }
