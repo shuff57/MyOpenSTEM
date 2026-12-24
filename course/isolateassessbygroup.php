@@ -243,7 +243,7 @@
 			}
 			echo "</a></td>";
 			if ($totalpossible>0) {
-				echo '<td>'.stemPercent($total, $totalpossible).'</td>';
+				echo '<td data-sort="'.(100*$total/$totalpossible).'">'.stemPercent($total, $totalpossible).'</td>';
 			} else {
 				echo '<td></td>';
 			}

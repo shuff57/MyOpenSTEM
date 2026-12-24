@@ -138,6 +138,7 @@ if ($myrights < 100 && (($myspecialrights&32)!=32)) {
 	$groupdata = array();
     while ($line = $stm->fetch(PDO::FETCH_ASSOC)) {
       $line['role'] = getRoleNameByRights($line['rights']);
+      $line['lastaccesstime'] = $line['lastaccess'];
       $line['lastaccess'] = ($line['lastaccess']>0) ? stemDay($line['lastaccess']) : _("Never");
       $thisstucnt = 0;
       $thisownerstucnt = 0;
@@ -239,7 +240,7 @@ if ($overwriteBody==1) {
     	echo '<td><span class="pii-username">'.Sanitize::encodeStringForDisplay($r['SID']).'</span></td>';
     	echo '<td><span class="pii-email">'.Sanitize::encodeStringForDisplay($r['email']).'</span></td>';
     	echo '<td>'.Sanitize::encodeStringForDisplay($r['role']).'</td>';
-    	echo '<td>'.Sanitize::encodeStringForDisplay($r['lastaccess']).'</td>';
+    	echo '<td data-sort="'.Sanitize::onlyInt($r['lastaccesstime']).'">'.Sanitize::encodeStringForDisplay($r['lastaccess']).'</td>';
     	echo '<td>'.Sanitize::onlyInt($r['coursecnt']);
     	if ($r['coursecnt'] != $r['ownercoursecnt']) {
     		echo ' ('.Sanitize::onlyInt($r['ownercoursecnt']).'<sup>*</sup>)';

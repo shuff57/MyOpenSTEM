@@ -5,7 +5,6 @@
 header('P3P: CP="ALL CUR ADM OUR"');
 
 $curdir = rtrim(dirname(__FILE__), '/\\');
-require_once __DIR__ . '/includes/stemwords.php'; // how dates and scores are written
 
 //Look to see if a hook file is defined, and include if it is
 if (isset($CFG['hooks']['validate'])) {
@@ -1062,21 +1061,6 @@ if (!$verified) {
 
 if (!isset($cid)) {
     $cid = 0;
-}
-
-function tzdate($string, $time)
-{
-    global $tzoffset, $tzname;
-    //$dstoffset = date('I',time()) - date('I',$time);
-    //return gmdate($string, $time-60*($tzoffset+60*$dstoffset));
-    $time = intval($time);
-    if ($tzname != '') {
-        return date($string, $time);
-    } else {
-        $serveroffset = date('Z') + intval(floor($tzoffset * 60));
-        return date($string, intval($time - $serveroffset));
-    }
-    //return gmdate($string, $time-60*$tzoffset);
 }
 
 function checkeditorok()

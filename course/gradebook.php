@@ -332,8 +332,8 @@ $placeinhead .= '<style>
  button.prevnext { margin: 0; padding: 2px 6px;}
  </style>';	
 if ($canviewall) {
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/stemwords.js?v=20261223"></script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gradebook.js?v=20261223"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/stemwords.js?v=20261224"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gradebook.js?v=20261224"></script>';
 }
 
 if (isset($studentid) || $stu!=0) { //show student view
@@ -1797,7 +1797,7 @@ function gbInstrCatCols(&$gbt, $i, $insdiv, $enddiv) {
 			}
 			$pct = stemPercent((float) $stemPct);
 			$stemByPoints = $gbt[$i][2][$j][4+$availshow]>0 && ($catfilter!=-1 || $availshow==3 || ($gbt[0][4][0]==0 && $gbt[0][2][$j][13]==0));
-			echo '<td class="c"'.($stemByPoints ? '' : ' data-sort="'.(float) $stemPct.'"').'>'.$insdiv;
+			echo '<td class="c"'.($stemByPoints && $catfilter==-1 ? '' : ' data-sort="'.(float) $stemPct.'"').'>'.$insdiv;
 			if ($gbt[$i][0][0]=='Averages' && $gbt[0][2][$j][6+$availshow]!='') {
 				echo "<span data-tip=\"", _('5-number summary:'), " {$gbt[0][2][$j][6+$availshow]}\">";
 			}
@@ -2120,10 +2120,18 @@ function gbinstrdisp() {
                     ((isset($gbt[$i][1][$j][3]) && $gbt[$i][1][$j][3]>9) || 
                     (!isset($gbt[$i][1][$j][3]) && $gbt[0][1][$j][3]==1))
                 ) {
-					echo '<td class="c isact">'.$insdiv;
+					$stemActive = ' isact';
 				} else {
-					echo '<td class="c">'.$insdiv;
+					$stemActive = '';
 				}
+				// sorted by the score, not by words such as "4 of 5 answered" that stand for a 0 so far
+				$stemSortBy = '';
+				if ($gbt[0][1][$j][6]==0 && is_numeric($gbt[$i][1][$j][0] ?? null)
+					&& ($gbt[$i][1][$j][0] != 0 || !isset($stemWaiting[$gbt[0][1][$j][7]][$gbt[$i][4][0] ?? 0]))
+				) {
+					$stemSortBy = ' data-sort="'.(float) $gbt[$i][1][$j][0].'"';
+				}
+				echo '<td class="c'.$stemActive.'"'.$stemSortBy.'>'.$insdiv;
 				if (isset($gbt[$i][1][$j][5]) && ($gbt[$i][1][$j][5]&(1<<$availshow)) && !$hidepast) {
 					echo '<span style="font-style:italic">';
 				}

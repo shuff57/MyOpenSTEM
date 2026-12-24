@@ -157,7 +157,7 @@ if ($report=='overview') {
 					list($subhtml,$subtots) = printOutcomeRow($oi['outcomes'],$isheader,$level.'-'.$k,$stu);
 					$tots = array_merge($tots, $subtots);
 					if (count($subtots)>0) {
-						$html .= '<td><div>'.stemPercent(array_sum($subtots)/count($subtots)).'</div></td>';
+						$html .= '<td data-sort="'.(array_sum($subtots)/count($subtots)).'"><div>'.stemPercent(array_sum($subtots)/count($subtots)).'</div></td>';
 					} else {
 						$html .= '<td><div>-</div></td>';
 					}
@@ -169,7 +169,7 @@ if ($report=='overview') {
 					$sarr .= ',"N"';
 				} else {
 					if (isset($ot[$stu][3][$type]) && isset($ot[$stu][3][$type][$oi])) {
-						$html .= '<td><div>'.stemPercent(100*$ot[$stu][3][$type][$oi]).'</div></td>';
+						$html .= '<td data-sort="'.(100*$ot[$stu][3][$type][$oi]).'"><div>'.stemPercent(100*$ot[$stu][3][$type][$oi]).'</div></td>';
 						$tots[] = round(100*$ot[$stu][3][$type][$oi],1);
 					} else {
 						$html .= '<td><div>-</div></td>';
@@ -225,7 +225,7 @@ if ($report=='overview') {
 			//echo '<td><div></div></td>';
 			/*foreach ($outc as $oc) {
 				if (isset($ot[$i][3][$type]) && isset($ot[$i][3][$type][$oc])) {
-					echo '<td>'.stemPercent(100*$ot[$i][3][$type][$oc]).'</td>';
+					echo '<td data-sort="'.(100*$ot[$i][3][$type][$oc]).'">'.stemPercent(100*$ot[$i][3][$type][$oc]).'</td>';
 				} else {
 					echo '<td>-</td>';
 				}
@@ -291,21 +291,21 @@ if ($report=='overview') {
 		$addclass = ($ot[$i][0][2])?' greystrike':'';
 		echo '<th scope=row><span class="pii-full-name'.$addclass.'">'.Sanitize::encodeStringForDisplay($ot[$i][0][0]).'</span></th>';
 		if (isset($ot[$i][3][$type]) && isset($ot[$i][3][$type][$outcome])) {
-			echo '<td>'.stemPercent(100*$ot[$i][3][$type][$outcome]).'</td>';
+			echo '<td data-sort="'.(100*$ot[$i][3][$type][$outcome]).'">'.stemPercent(100*$ot[$i][3][$type][$outcome]).'</td>';
 		} else {
 			echo '<td>-</td>';
 		}
 
 		foreach ($catstolist as $col) {
 			if (isset($ot[$i][2][$col]) && isset($ot[$i][2][$col][2*$type][$outcome]) && $ot[$i][2][$col][2*$type+1][$outcome]>0) {
-				echo '<td>'.stemPercent(100*$ot[$i][2][$col][2*$type][$outcome]/$ot[$i][2][$col][2*$type+1][$outcome]).'</td>';
+				echo '<td data-sort="'.(100*$ot[$i][2][$col][2*$type][$outcome]/$ot[$i][2][$col][2*$type+1][$outcome]).'">'.stemPercent(100*$ot[$i][2][$col][2*$type][$outcome]/$ot[$i][2][$col][2*$type+1][$outcome]).'</td>';
 			} else {
 				echo '<td>-</td>';
 			}
 		}
 		foreach ($itemstolist as $col) {
 			if (isset($ot[$i][1][$col]) && isset($ot[$i][1][$col][0][$outcome]) && $ot[$i][1][$col][1][$outcome] > 0) {
-				echo '<td>'.stemPercent(100*$ot[$i][1][$col][0][$outcome]/$ot[$i][1][$col][1][$outcome]).'</td>';
+				echo '<td data-sort="'.(100*$ot[$i][1][$col][0][$outcome]/$ot[$i][1][$col][1][$outcome]).'">'.stemPercent(100*$ot[$i][1][$col][0][$outcome]/$ot[$i][1][$col][1][$outcome]).'</td>';
 			} else {
 				echo '<td>-</td>';
 			}
@@ -372,7 +372,7 @@ if ($report=='overview') {
 				$html .= '<tr class="'.$class.'">';
 				$html .= '<th><span class="ind'.Sanitize::onlyInt($ind).'">'.Sanitize::encodeStringForDisplay($outcomeinfo[$oi]).'</span></th>';
 				if (isset($ot[1][3][$type]) && isset($ot[1][3][$type][$oi])) {
-					$html .= '<td>'.stemPercent(100*$ot[1][3][$type][$oi]).'</td>';
+					$html .= '<td data-sort="'.(100*$ot[1][3][$type][$oi]).'">'.stemPercent(100*$ot[1][3][$type][$oi]).'</td>';
 					$tots[0][] = round(100*$ot[1][3][$type][$oi],1);
 				} else {
 					$html .= '<td>-</td>';
@@ -382,7 +382,7 @@ if ($report=='overview') {
 					if (!isset($tots[$i+1])) { $tots[$i+1] = []; }
 					if (isset($ot[1][2][$i]) && isset($ot[1][2][$i][2*$type+1][$oi])) {
 						if ($ot[1][2][$i][2*$type+1][$oi]>0) {
-							$html .= '<td>'.stemPercent(100*$ot[1][2][$i][2*$type][$oi]/$ot[1][2][$i][2*$type+1][$oi]).'</td>';
+							$html .= '<td data-sort="'.(100*$ot[1][2][$i][2*$type][$oi]/$ot[1][2][$i][2*$type+1][$oi]).'">'.stemPercent(100*$ot[1][2][$i][2*$type][$oi]/$ot[1][2][$i][2*$type+1][$oi]).'</td>';
 							$tots[$i+1][] = round(100*$ot[1][2][$i][2*$type][$oi]/$ot[1][2][$i][2*$type+1][$oi],1);
 						} else {
 							$html .= '<td>0%</td>';

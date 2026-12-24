@@ -291,6 +291,23 @@ def check_gradebook_readable(browser):
     assert page.get_by_role("button", name="Sort Linear equations practice").count() == 1, "sorting lost the column's name"
     averages = page.locator("#myTable tr", has_text="Averages")
     assert averages.locator("td", has_text="after grading").count() == 1, "an average counts ungraded answers as 0"
+    # Score colors: red under 60%, green from 80%. The averages have decimals: 32.9 of 50 is 66%, 25 of 40 is 63%
+    page.evaluate("conditionalColor('myTable', 0, 60, 80)")
+    color = lambda who, title: page.evaluate("""([who, title]) => {
+        const col = [...document.querySelectorAll('#myTable thead tr:first-child th')].findIndex(th => th.textContent.includes(title));
+        const row = [...document.querySelectorAll('#myTable tbody tr')].find(tr => tr.textContent.includes(who));
+        return getComputedStyle(row.cells[col]).backgroundColor; }""", [who, title])
+    red, green, plain = "rgb(255, 153, 153)", "rgb(153, 255, 153)", "rgb(255, 255, 255)"
+    for who, title, want in (("Averages", "Linear equations", plain), ("Averages", "Slope and intercept", plain),
+                             ("Chen", "Linear equations", green), ("Brooks", "Linear equations", red),
+                             ("Bello", "Total", plain), ("Chen", "Total", green), ("Brooks", "Total", red)):
+        assert color(who, title) == want, "score color of %s, %s: %s" % (who, title, color(who, title))
+    # "2 of 4 answered" is a 0 so far, so it sorts with the zeros and not as a 2
+    for click in range(2):  # highest first: Nair's 0 so far ties with Brooks's 0 and stays below it
+        page.get_by_role("button", name="Sort Slope and intercept quiz").click()
+    names = page.locator("#myTable tbody tr").evaluate_all("rows => rows.map(row => row.cells[0].textContent.trim())")
+    place = {who: next(i for i, name in enumerate(names) if who in name) for who in ("Bello", "Brooks", "Nair", "Kim")}
+    assert place["Kim"] < place["Brooks"] < place["Nair"] < place["Bello"], names
     page.locator("#myTable tbody tr", has_text="Brooks").get_by_role("link", name="Brooks, Devon").click()
     page.wait_for_url("**&stu=*")
     page.locator("#myTable tbody th").get_by_role("link", name="Linear equations practice").click()
@@ -554,6 +571,22 @@ def check_create_assignment(browser):
             assert "Assigned" in said and "Add students so they can see it." in said, said
             assert overflow(page) <= 0, size
             context.close()
+    finally:
+        subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
+
+
+def check_forgot_username(browser):
+    """Someone who has signed in before can have their username emailed to them."""
+    try:
+        page = browser.new_page()
+        go(page, "/forms.php?action=lookupusername")
+        page.locator("input[name=email]").fill("rrivera@example.invalid")
+        page.wait_for_timeout(3500)  # sent sooner than a person could, it is refused
+        with page.expect_navigation() as sent:
+            page.locator("input[name=email]").press("Enter")
+        assert sent.value.status == 200, sent.value.status
+        assert "1 usernames match" in page.locator("body").inner_text(), page.locator("body").inner_text()
+        page.close()
     finally:
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
 

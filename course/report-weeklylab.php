@@ -383,7 +383,7 @@ foreach ($st as $uid=>$stu) {
 	echo '</td>';
 
 	if ($stu['totalPointsPossibleOnAttempted']>0) {
-		echo '<td>'.stemScore($stu['totalPointsOnAttempted'], $stu['totalPointsPossibleOnAttempted']).'</td>';
+		echo '<td data-sort="'.(100*$stu['totalPointsOnAttempted']/$stu['totalPointsPossibleOnAttempted']).'">'.stemScore($stu['totalPointsOnAttempted'], $stu['totalPointsPossibleOnAttempted']).'</td>';
 	} else {
 		echo '<td>N/A</td>';
 	}
@@ -464,7 +464,7 @@ foreach ($assessmentInfo as $aid=>$ainfo) {
 	echo '<td>'.$ainfo['name'].'</td>';
 	echo '<td class="c">'. $ainfo['attempts'] .'</td>';
 
-	echo '<td class="c">'. stemPercent($ainfo['totalPointsEarned']/$ainfo['attempts'], $ainfo['possible']) .'</td>';
+	echo '<td class="c" data-sort="'. ($ainfo['possible'] > 0 ? 100*$ainfo['totalPointsEarned']/$ainfo['attempts']/$ainfo['possible'] : 0) .'">'. stemPercent($ainfo['totalPointsEarned']/$ainfo['attempts'], $ainfo['possible']) .'</td>';
 
 	echo '<td class="c">';
 	if (count($ainfo['nocreditstulist']) > 0) {

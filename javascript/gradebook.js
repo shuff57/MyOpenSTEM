@@ -206,7 +206,7 @@ function makeofflineeditable(el) {
 			    newinp.name = "newscore["+bits[1]+"]";
 			} else {
 			    newinp.name = "score["+bits[1]+"]";
-			    newinp.value = anchors[i].textContent.match(/[\d.]+/)[0]; // from "8 of 10 (80%)"
+			    newinp.value = anchors[i].textContent.match(/-?[\d.]+/)[0]; // from "8 of 10 (80%)"
 			}
 			anchors[i].parentNode.appendChild(newinp);
 		}
@@ -269,7 +269,7 @@ function conditionalColor(table,type,low,high) {
 						perc = parseFloat(tds[i].querySelector("[data-pct]").getAttribute("data-pct"));
 					} else if (k = v.match(/([\d\.]+)%/)) {
 						perc = parseFloat(k[1]);
-					} else if (k = v.match(/([\d\.]+)\D+?([\d\.]+)/)) {
+					} else if (k = v.match(/(\d+\.?\d*)\s+[^\d\s.][^\d.]*\s(\d+\.?\d*)/)) {
 						if (k[2]==0) { perc = 0;} else { perc = Math.round(1e8*parseFloat(k[1])/parseFloat(k[2]))/1e6;}
 					} else if (tds[i].querySelector(".stem-missing, .stem-none, .stem-zero")) {
 						perc = 0;

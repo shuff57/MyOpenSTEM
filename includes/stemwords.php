@@ -1,6 +1,18 @@
 <?php
-// How this site writes a date, a percent and a score, the same on every page. validate.php loads it.
-// javascript/stemwords.js writes scores the same way in the browser.
+// How this site writes a date, a percent and a score, the same on every page. init.php loads it, so pages for
+// people who are not signed in have it too. javascript/stemwords.js writes scores the same way in the browser.
+
+/** date() in the user's time zone. Where nobody is signed in there is none to know, so it is the server's. */
+function tzdate($string, $time)
+{
+    global $tzoffset, $tzname;
+    $time = intval($time);
+    if ($tzname != '' || $tzoffset === null) {
+        return date($string, $time);
+    }
+    $serveroffset = date('Z') + intval(floor($tzoffset * 60));
+    return date($string, intval($time - $serveroffset));
+}
 
 /**
  * "Fri, Dec 25", "Fri, Dec 25, 10:00 am", "Fri, Dec 25, 2026". The time is left out when it is 11:59 pm, the
@@ -61,13 +73,13 @@ function stemPercent($got, $possible = 100, $marks = [])
     return $whole . '%';
 }
 
-/** "40 of 50 (80%)" */
+/** "40 of 50 (80%)", with at most 3 decimals in the points */
 function stemScore($got, $possible, $marks = [])
 {
     if ($possible <= 0) {
-        return sprintf(_('%s points'), (float) $got);
+        return sprintf(_('%s points'), round((float) $got, 3));
     }
-    return sprintf(_('%1$s of %2$s (%3$s)'), (float) $got, (float) $possible, stemPercent($got, $possible, $marks));
+    return sprintf(_('%1$s of %2$s (%3$s)'), round((float) $got, 3), round((float) $possible, 3), stemPercent($got, $possible, $marks));
 }
 
 /** A few quiet words beside or under a score that say how it stands. $words is HTML-safe. */

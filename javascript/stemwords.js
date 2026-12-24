@@ -16,9 +16,13 @@ window.stemWords = (function () {
 		});
 		return whole + '%';
 	}
+	// at most 3 decimals: a sum of tenths is 9.9, not 9.899999999999999. Words ("10 points") pass through.
+	function tidy(number) {
+		return isNaN(number) || number === '' || number === null ? number : Math.round(number * 1000) / 1000;
+	}
 	// "40 of 50". A score that is not a number ("N/A") stands alone.
 	function points(got, possible) {
-		return isNaN(got) ? String(got) : translate('%1 of %2').replace('%1', got).replace('%2', possible);
+		return isNaN(got) ? String(got) : translate('%1 of %2').replace('%1', tidy(got)).replace('%2', tidy(possible));
 	}
 	// "40 of 50 (80%)"
 	function score(got, possible, marks) {

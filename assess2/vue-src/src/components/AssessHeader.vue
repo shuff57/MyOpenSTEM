@@ -167,6 +167,7 @@ export default {
         }
       }
       pointsEarned = Math.round(pointsEarned * 1000) / 1000;
+      pointsPossible = Math.round(pointsPossible * 1000) / 1000;
       const score = this.$score(pointsEarned, pointsPossible);
       if (this.ainfo.in_practice) {
         return this.$t('header-practicescore', { pts: pointsEarned, poss: pointsPossible, score });

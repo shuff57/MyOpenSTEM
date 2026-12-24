@@ -1,14 +1,9 @@
 <?php
 // How a date, a percent and a score are written (includes/stemwords.php). Run by check.py inside the app
-// container. It reads and changes no data.
-require_once '/var/www/html/config.php';
-if (!function_exists('tzdate')) {
-    function tzdate($format, $time)
-    {
-        return date($format, $time);
-    }
-}
-require_once '/var/www/html/includes/stemwords.php';
+// container. It reads and changes no data. The site is loaded as it is for someone who is not signed in, so this
+// fails if those pages (a forgotten username, a public class) lose the words a date needs.
+$_SERVER['HTTP_HOST'] = $_SERVER['HTTP_HOST'] ?? '127.0.0.1';
+require_once '/var/www/html/init_without_validate.php';
 date_default_timezone_set('America/Los_Angeles');
 
 $failed = 0;
@@ -41,6 +36,10 @@ $cases = [
     [28, 40, [70], '28 of 40 (70%)'],
     [0, 10, [], '0 of 10 (0%)'],
     [12, 10, [], '12 of 10 (120%)'],
+    [9.899999999999999, 10, [], '9.9 of 10 (99%)'], // what 3.3 three times adds up to
+    [10 / 3, 10, [], '3.333 of 10 (33%)'],
+    [19.8, 29.700000000000003, [], '19.8 of 29.7 (67%)'],
+    [59.9999, 100, [], '60 of 100 (59%)'],
 ];
 foreach ($cases as list($got, $possible, $marks, $want)) {
     $expect("$got of $possible", $want, stemScore($got, $possible, $marks));

@@ -76,14 +76,6 @@
    if ($firstload) {
 	   echo "<script>setCookie('openblocks-$cid', oblist);</script>\n";
    }
-   function tzdate($string,$time) {
-	  global $tzoffset;
-	  //$dstoffset = date('I',time()) - date('I',$time);
-	  //return gmdate($string, $time-60*($tzoffset+60*$dstoffset));
-	  $serveroffset = date('Z') + $tzoffset*60;
-	  return date($string, $time-$serveroffset);
-	  //return gmdate($string, $time-60*$tzoffset);
-  }
 
 
 ?>
