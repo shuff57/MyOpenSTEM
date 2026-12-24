@@ -70,18 +70,20 @@ $placeinhead = '
    #homefullwidth { clear: both;}
   </style>';
 if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=122323r10\">\n";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=122323r11\">\n";
 }
 $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/onboarding/tour.css?v=3\">\n";
 $placeinhead .= "<script defer src=\"$staticroot/javascript/onboarding.js?v=3\"></script>\n";
-$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
+$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261223\"></script>\n";
 if ($showpostsgadget) {
 	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/forumthreadcache.js?v=090226\"></script>\n";
 }
 if ($myrights>15) {
 	$placeinhead .= '<script type="text/javascript">$(function() {
-  var html = \'<div class="coursedd dropdown"><a role="button" tabindex=0 class="dropdown-toggle stem-button stem-course-options" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">'._('Options').' <span aria-hidden="true">&#9662;</span></a>\';
+  var html = \'<div class="coursedd dropdown"><a role="button" tabindex=0 class="dropdown-toggle stem-button stem-course-options" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><span class="stem-item-options" aria-hidden="true">&#8943;</span><span class="sr-only">'._('More for').' STEMNAME</span></a>\';
   html += \'<ul role="menu" class="dropdown-menu dropdown-menu-right">\';
+  // the dots say in words which class they are for
+  function named(menu, el) { return $(menu).find(".sr-only").text(function(n, words) { return words.replace("STEMNAME", function() { return $(el).children("a").first().text(); }); }).end(); }
   $(".courselist-teach li[data-cid]:not(.coursegroup)").css("clear","both").each(function (i,el) {
   	var cid = $(el).attr("data-cid");
   	if ($(el).attr("data-isowner")=="true" && '.($myrights>39?'true':'false').') {
@@ -93,12 +95,12 @@ if ($myrights>15) {
 		thishtml += \' <li><a href="admin/forms.php?from=home&action=addcourse&ctc=\'+cid+\'">'._('Copy Class').'</a></li>\';	
   		thishtml += \' <li><a href="admin/forms.php?from=home&action=delete&id=\'+cid+\'">'._('Delete').'</a></li>\';
   		thishtml += \'</ul></div>\';
-  		$(el).append(thishtml);
+  		$(el).append(named(thishtml, el));
   	} else if ($(el).attr("data-isowner")!="true") {
   		var thishtml = html + \' <li><a href="#" onclick="hidefromcourselist(this,\'+cid+\',\\\'teach\\\');return false;">'._('Hide from class list').'</a></li>\';
   		thishtml += \' <li><a href="#" onclick="removeSelfAsCoteacher(this,\'+cid+\');return false;">'._('Remove yourself as a co-teacher').'</a></li>\';
   		thishtml += \'</ul></div>\';
-  		$(el).append(thishtml);
+  		$(el).append(named(thishtml, el));
   	}
   });
   $(".dropdown-toggle").dropdown();
@@ -396,7 +398,7 @@ if (stemStudioCanManageModels($userid ?? 0, $myrights ?? 0)) {
 	$homeTools[] = ['admin/stemmodels.php', _('AI model settings')];
 }
 if ($canReviewEducatorRequests) {
-	$homeTools[] = ['admin/approvepending2.php?from=home', _('Educator requests')];
+	$homeTools[] = ['admin/approvepending2.php?from=home', _('Teacher requests')];
 }
 if ((($myspecialrights&32)==32) || $myrights == 100) {
 	$homeTools[] = ['admin/userreports.php', _('User Reports')];
@@ -455,7 +457,7 @@ if ((int)$myrights === 5) {
 $homeSteps = [];
 if ($pendingEducator) {
 	$homeSteps[] = [
-		'title' => _('Check your educator request'),
+		'title' => _('Check your teacher request'),
 		'body' => _('Open Messages to check for a decision. Once your access is approved, your teaching classes will appear here.'),
 		'action' => [_('Open Messages'), 'msgs/msglist.php?cid=0'],
 	];
@@ -463,7 +465,7 @@ if ($pendingEducator) {
 	if (count($page_teacherCourseData) > 0) {
 		$homeSteps[] = [
 			'title' => _('Open your teaching class'),
-			'body' => _('Choose a class under Classes you’re teaching. Open Class tour there to see how to add an assessment or find work to grade.'),
+			'body' => _('Choose a class under Classes you’re teaching. Open Class tour there to see how to add an assignment or find work to grade.'),
 		];
 		if (count($page_teacherCourseData) === 1) {
 			$courseId = (int) reset($page_teacherCourseData)['id'];
@@ -549,7 +551,7 @@ if ($canReviewEducatorRequests) {
         if (count($newreqs)>0) {
 			echo ' and <span class=noticetext>'.array_sum($newreqs).'</span> pending requests';
 		}
-		echo '. <a href="admin/approvepending2.php?from=home">'._('Approve Pending Instructor Accounts').'</a>';
+		echo '. <a href="admin/approvepending2.php?from=home">'._('Approve pending teacher accounts').'</a>';
 	}
 }
 if ($myrights == 100 && !empty($_SESSION['usebackupserver'])) {
@@ -667,9 +669,9 @@ function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 		}
 	}
 	if ($type=='teach' && $myrights>39 && count($data)==0) {
-		echo '<li>', _('Add a class to start creating assessments.'), '</li>';
+		echo '<li>', _('Add a class to start creating assignments.'), '</li>';
 	} else if ($type=='teach' && $myrights<13 && $myrights>10 && count($data)==0) {
-		echo '<li>', _('Your educator account is pending review. Check Messages for a decision.'), '</li>';
+		echo '<li>', _('Your teacher account is pending review. Check Messages for a decision.'), '</li>';
 	} else if ($type === 'take' && count($data) === 0) {
 		echo '<li>', $canJoin && $myrights <= 10
 			? _('Use the class ID or class link from your teacher to join a class.')
@@ -765,11 +767,11 @@ function printCourseLine($data, $type=null) {
 	}
 	if (isset($data['startdate']) && $now<$data['startdate']) {
 		echo ' <em style="color:green;" class=small>';
-		echo _('Starts ').tzdate('m/d/Y', $data['startdate']);
+		echo _('Starts ').stemDay($data['startdate']);
 		echo '</em>';
 	} else if (isset($data['enddate']) && $now>$data['enddate']) {
 		echo ' <em style="color:green;" class=small>';
-		echo _('Ended ').tzdate('m/d/Y', $data['enddate']);
+		echo _('Ended ').stemDay($data['enddate']);
 		echo '</em>';
 	}
 
@@ -792,7 +794,7 @@ function printCourseLine($data, $type=null) {
 		// echo ' <a class="noticetext" href="forums/newthreads.php?from=home&cid='.Sanitize::encodeUrlParam($data['id']).'">', sprintf(_('Posts (%d)'), $newpostcnt[$data['id']]), '</a>';
 	}
 	if ($type != 'teach' || ($data['ownerid']==$userid && $myrights<40) || $myrights<20) {
-		echo '<details class="delx stem-delx stem-menu-button noborder stem-class-options"><summary>'._('Options').'</summary><button type="button" class="stem-hide-class" onclick="hidefromcourselist(this,'.$data['id'].',\''.$type.'\');">'._('Hide from class list').'</button></details>';
+		echo '<details class="delx stem-delx stem-menu-button noborder stem-class-options"><summary><span class="stem-item-options" aria-hidden="true">&#8943;</span><span class="sr-only">'.Sanitize::encodeStringForDisplay(sprintf(_('More for %s'), $data['name'])).'</span></summary><button type="button" class="stem-hide-class" onclick="hidefromcourselist(this,'.$data['id'].',\''.$type.'\');">'._('Hide from class list').'</button></details>';
 	}
 	echo '</li>';
 
@@ -887,7 +889,7 @@ function printMessagesGadget() {
 		}
 		echo '<td><span class="pii-full-name">'.Sanitize::encodeStringForDisplay($line['fullname']).'</span></td>';
 		echo '<td>'.Sanitize::encodeStringForDisplay($page_coursenames[$line['courseid']] ?? '').'</td>';
-		echo '<td>'.tzdate("D n/j/y, g:i a",$line['senddate']).'</td>';
+		echo '<td data-sort="'.Sanitize::onlyInt($line['senddate']).'">'.stemDate($line['senddate']).'</td>';
 		echo '</tr>';
 	}
 	echo '</tbody></table>';
@@ -950,7 +952,7 @@ function printPostsGadget() {
 			echo '<td><span class="pii-full-name">'.Sanitize::encodeStringForDisplay($threaddata[$line['threadid']]['LastName']).', '.Sanitize::encodeStringForDisplay($threaddata[$line['threadid']]['FirstName']).'</span></td>';
 		}
 		echo '<td>'.Sanitize::encodeStringForDisplay($page_coursenames[$line['courseid']]).'</td>';
-		echo '<td>'.tzdate("D n/j/y, g:i a",$line['lastposttime']).'</td>';
+		echo '<td data-sort="'.Sanitize::onlyInt($line['lastposttime']).'">'.stemDate($line['lastposttime']).'</td>';
 		echo '</tr>';
 	}
 	echo '</tbody></table>';

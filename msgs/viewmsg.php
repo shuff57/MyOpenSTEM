@@ -116,7 +116,7 @@
 
 	$isteacher = isset($teacherof[$line['courseid']]);
 
-	$senddate = tzdate("F j, Y, g:i a",$line['senddate']);
+	$senddate = stemDate($line['senddate']);
 	$curdir = rtrim(dirname(__FILE__), '/\\');
 	if ($line['hasuserimg']==1) {
 		if(isset($GLOBALS['CFG']['GEN']['AWSforcoursefiles']) && $GLOBALS['CFG']['GEN']['AWSforcoursefiles'] == true) {
@@ -168,7 +168,7 @@
 						$due = $exception['enddate'];
 					}
 				}
-				$duedate = tzdate('D m/d/Y g:i a',$due);
+				$duedate = stemDate($due);
 				if ($adata['ver'] > 1) {
 					$stm = $DBH->prepare("SELECT userid FROM imas_assessment_records WHERE assessmentid=:assessmentid AND userid=:userid");
 					$stm->execute(array(':assessmentid'=>$adata['id'], ':userid'=>$line['msgfrom']));

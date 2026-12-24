@@ -64,7 +64,7 @@ require __DIR__ . '/../header.php';
             <li>
                 <form class="userdata" method="post">
                     <p><strong class="pii-full-name"><?= $escape(trim($request['FirstName'] . ' ' . $request['LastName'])) ?></strong>
-                        · <?= $escape(tzdate('D n/j/y, g:i a', $request['requested_at'])) ?></p>
+                        · <?= $escape(stemDate($request['requested_at'])) ?></p>
                     <input type="hidden" name="access_token" value="<?= $escape(accessRequestToken()) ?>">
                     <input type="hidden" name="applicant" value="<?= (int)$request['id'] ?>">
                     <p class="educator-review-actions">

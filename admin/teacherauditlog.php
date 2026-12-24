@@ -232,7 +232,7 @@ if (!(isset($_GET['cid']))) {
 	$body = "You need to select the course";
 }
 function formatdate($date) {
-    return tzdate("M j, Y, g:i a", $date);
+    return stemDate($date);
 }
 
 

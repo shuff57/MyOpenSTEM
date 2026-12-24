@@ -189,7 +189,7 @@ require __DIR__ . '/header.php';
                 <span class="stem-issue-chip" data-kind="<?= $esc($issue['kind']) ?>"><?= $kinds[$issue['kind']] ?></span>
                 <span class="stem-issue-chip" data-status="<?= $esc($issue['status']) ?>"><?= $statuses[$issue['status']] ?></span>
                 <?php if ($canReview) { ?><span class="pii-full-name"><?= $esc(trim($issue['FirstName'] . ' ' . $issue['LastName'])) ?></span><?php } ?>
-                <time datetime="<?= gmdate('c', (int)$issue['created_at']) ?>"><?= $esc(tzdate('M j, Y', $issue['created_at'])) ?></time>
+                <time datetime="<?= gmdate('c', (int)$issue['created_at']) ?>"><?= $esc(stemDate($issue['created_at'])) ?></time>
             </div>
             <p class="stem-issue-description"><?= $esc($issue['description']) ?></p>
             <?php if ($issue['page_path'] || $issue['courseid']) { ?>
@@ -231,7 +231,7 @@ require __DIR__ . '/header.php';
                             <span class="stem-issue-chip" data-kind="<?= $esc($report['kind']) ?>"><?= $kinds[$report['kind']] ?></span>
                             <span class="stem-issue-chip" data-status="<?= $esc($report['status']) ?>"><?= $statuses[$report['status']] ?></span>
                             <?php if ($canReview) { ?><span class="pii-full-name"><?= $esc(trim($report['FirstName'] . ' ' . $report['LastName'])) ?></span><?php } ?>
-                            <time datetime="<?= gmdate('c', (int)$report['created_at']) ?>"><?= $esc(tzdate('M j, Y', $report['created_at'])) ?></time>
+                            <time datetime="<?= gmdate('c', (int)$report['created_at']) ?>"><?= $esc(stemDate($report['created_at'])) ?></time>
                         </div>
                     </li>
                 <?php } ?>

@@ -176,14 +176,14 @@ if ($myrights < 75) {
     $groupdata = array();
     while ($line = $stm->fetch(PDO::FETCH_ASSOC)) {
       $line['role'] = getRoleNameByRights($line['rights']);
-      $line['lastaccess'] = ($line['lastaccess']>0) ? date("n/j/y g:i a",$line['lastaccess']) : "never";
+      $line['lastaccess'] = ($line['lastaccess']>0) ? stemDate($line['lastaccess']) : "never";
       $groupdata[] = $line;
     }
   }
 }
 
 /******* begin html output ********/
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261223\"></script>\n";
 require_once "../header.php";
 
 if ($overwriteBody==1) {

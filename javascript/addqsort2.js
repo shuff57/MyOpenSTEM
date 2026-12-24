@@ -1046,6 +1046,12 @@ function updateGrpLabel(num) {
     }
 }
 
+// the three dots of a question's menu, and in words what they open
+function questionMenuDots(num) {
+    return '<span class="stem-item-options" aria-hidden="true">⋯</span><span class="sr-only">' +
+        _("More for question") + " " + num + "</span>";
+}
+
 function confirmclearattempts() {
     return confirm(
         _("Are you sure you want to clear all attempts on this question?")
@@ -1385,7 +1391,7 @@ function generateTable() {
                         html += (curitems[0][9] > 0 ? ECmark : '');
                         html +=
                             '</td><td class="stem-qmenu"><div class="dropdown"><button tabindex=0 class="dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
-                        html += _("Options") + ' ▾</button><ul role="menu" class="dropdown-menu dropdown-menu-right">';
+                        html += questionMenuDots(curqnum + 1) + '</button><ul role="menu" class="dropdown-menu dropdown-menu-right">';
                         html += '<li><a href="#" onclick="return togglegroupEC(' + i + ');">' +
                             _("Toggle Extra Credit") +
                             "</a></li>";
@@ -1512,7 +1518,7 @@ function generateTable() {
 
                         html +=
                             '</td><td class="stem-qmenu"><div class="dropdown"><button tabindex=0 class="dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
-                        html += _("Options") + ' ▾</button><ul role="menu" class="dropdown-menu dropdown-menu-right">';
+                        html += questionMenuDots(curqnum + 1) + '</button><ul role="menu" class="dropdown-menu dropdown-menu-right">';
 
                         html +=
                             '<li><a href="#" onclick="return removegrp(\'' +
@@ -1902,7 +1908,7 @@ function generateTable() {
 
                 html +=
                     '<td class="stem-qmenu"><div class="dropdown"><button tabindex=0 class="dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
-                html += _("Options") + ' ▾</button><ul role="menu" class="dropdown-menu dropdown-menu-right">';
+                html += questionMenuDots(curisgroup ? curqnum + 1 + "-" + (j + 1) : curqnum + 1) + '</button><ul role="menu" class="dropdown-menu dropdown-menu-right">';
                 html +=
                     ' <li><a href="modquestion' +
                     (assessver > 1 ? "2" : "") +

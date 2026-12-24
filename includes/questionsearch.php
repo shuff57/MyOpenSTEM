@@ -677,7 +677,7 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
             ($row['userights'] == 3 && $groupid == $row['groupid'])
         ) ? 1 : 0;
         if (!empty($options['includelastmod'])) {
-            $row['lastmod'] = tzdate("m/d/y", $row['lastmoddate']);
+            $row['lastmod'] = stemDay($row['lastmoddate']);
         }
         $res[] = $row;
         $qsids[] = intval($row['id']);

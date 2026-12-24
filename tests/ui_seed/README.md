@@ -65,7 +65,7 @@ teacher feedback are under Gradebook > View Feedback. Nobody has LatePasses.
 
 Jordan's feedback on Linear equations practice is a note on question 4 (the one missed) and one on the whole
 assignment. An ungraded written answer counts as 0 until it is scored; it is listed under
-Gradebook > Work to grade.
+Gradebook > To grade.
 
 ## URLs
 

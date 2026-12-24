@@ -13,10 +13,7 @@
         {{ cat.name }}
       </td>
       <td>
-        {{ cat.pct }}%
-        <span class="subdued med-left">
-          {{ $t('catlist-pts', {pts: cat.tot, poss: cat.poss}) }}
-        </span>
+        {{ $score(cat.tot, cat.poss) }}
       </td>
     </tr>
     </tbody>
@@ -53,9 +50,6 @@ export default {
             poss: questions[i].points_possible
           });
         }
-      }
-      for (let k = 0; k < cats.length; k++) {
-        cats[k].pct = Math.round(1000 * cats[k].tot / cats[k].poss) / 10;
       }
       cats.sort(function (a, b) { return a.name < b.name; });
       return cats;

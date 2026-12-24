@@ -45,7 +45,7 @@
         echo " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
         echo "<a href=\"gradebook.php?gbmode=" . Sanitize::encodeUrlParam($gbmode) . "&cid=$cid\">Gradebook</a> &gt; ";
     }
-    echo _('View Group Scores').'</div>';
+    echo _('Results by group').'</div>';
 
 	$aitems = explode(',',$itemorder);
 	foreach ($aitems as $k=>$v) {
@@ -79,8 +79,8 @@
 
 
 	echo '<div id="headerisolateassessgrade" class="pagetitle"><h1>';
-	echo "Group grades for " . Sanitize::encodeStringForDisplay($name) . "</h1></div>";
-	echo "<p>$totalpossible points possible</p>";
+	echo Sanitize::encodeStringForDisplay(sprintf(_('Results by group for %s'), $name)) . "</h1></div>";
+	echo '<p>', $totalpossible, ' ', $totalpossible == 1 ? _('point') : _('points'), '</p>';
 
 //	$query = "SELECT iu.LastName,iu.FirstName,istu.section,istu.timelimitmult,";
 //	$query .= "ias.id,ias.userid,ias.bestscores,ias.starttime,ias.endtime,ias.feedback FROM imas_assessment_sessions AS ias,imas_users AS iu,imas_students AS istu ";
@@ -108,11 +108,11 @@
 		}
 	}
 
-	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
+	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261223\"></script>\n";
 
 	echo '<div class="report-scroll" role="region" tabindex="0" aria-label="'._('Group scores').'">';
 	echo "<table id=myTable class=gb><thead><tr><th>Group</th>";
-	echo "<th>Grade</th><th>%</th><th>Feedback</th></tr></thead><tbody>";
+	echo "<th>Score</th><th>%</th><th>Feedback</th></tr></thead><tbody>";
 	$now = time();
 	$lc = 1;
 	$n = 0;
@@ -224,26 +224,26 @@
 			}
 			//if ($total<$minscore) {
 			if (($minscore<10000 && $total<$minscore) || ($minscore>10000 && $total<($minscore-10000)/100*$totalpossible)) {
-				echo Sanitize::onlyFloat($total) . "&nbsp;(NC)";
+				echo Sanitize::onlyFloat($total) . stemScoreNote(1);
 			} else if ($IP==1 && $enddate>$now) {
-				echo Sanitize::onlyFloat($total) . "&nbsp;(IP)";
+				echo Sanitize::onlyFloat($total) . stemScoreNote(2);
 			} else if ($UA==1 && $enddate<$now) {
-				echo Sanitize::onlyFloat($total) . "&nbsp;(UA)";
+				echo Sanitize::onlyFloat($total) . stemScoreNote(5);
 			} else if ($isOvertime) {
-				echo Sanitize::onlyFloat($total) . "&nbsp;(OT)";
+				echo Sanitize::onlyFloat($total) . stemNote(_('over the time limit'));
 			} else if ($assessmenttype=="Practice") {
-				echo Sanitize::onlyFloat($total) . "&nbsp;(PT)";
+				echo Sanitize::onlyFloat($total) . stemScoreNote(4);
 			} else {
 				echo Sanitize::onlyFloat($total);
 				$tot += $total;
 				$n++;
 			}
 			if ($scoresingb == 'manual' && !$manuallyreleased) {
-				echo ' (NR)';
+				echo stemScoreNote(7);
 			}
 			echo "</a></td>";
 			if ($totalpossible>0) {
-				echo '<td>'.round(100*($total)/$totalpossible,1).'%</td>';
+				echo '<td>'.stemPercent($total, $totalpossible).'</td>';
 			} else {
 				echo '<td></td>';
 			}
@@ -267,11 +267,11 @@
 				if ($aver > 1 ) {
 					echo '<td><button type="button" class="linkbutton small feedbacksh pointer" ';
 					echo 'onclick="return showfb2('.$aid.','.Sanitize::onlyInt($line['userid']).',\'A2\')">';
-					echo _('[Show Feedback]'), '</button></td>';
+					echo _('Read feedback'), '</button></td>';
 				} else {
 					echo '<td><button type="button" class="linkbutton small feedbacksh pointer" ';
 					echo 'onclick="return showfb('.Sanitize::onlyInt($line['id']).',\'A\')">';
-					echo _('[Show Feedback]'), '</button></td>';
+					echo _('Read feedback'), '</button></td>';
 				}
 			} else {
 				echo '<td></td>';

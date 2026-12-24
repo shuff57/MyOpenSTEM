@@ -409,12 +409,12 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         var assessver = '$aver';
         var qscolmask = $qscolmask;
 		</script>";
-    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122323r10\"></script>";
+    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122323r11\"></script>";
     if (!$beentaken && $aver > 1) {
         $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=6\"></script>";
     }
-    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>";
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=122323r10\"></script>";
+    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261223\"></script>";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=122323r11\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=080818\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
@@ -655,7 +655,7 @@ if ($overwriteBody==1) {
 			'&amp;hidden=1&amp;backref=', $copyid, '">', _('Make a copy to edit'), '</a> ';
 	}
 	?><a href="isolateassessgrade.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>" target="_blank">
-		<?php echo _('View scores');?>
+		<?php echo _('Results');?>
 	</a>
 	</p>
 	</div>
@@ -736,7 +736,7 @@ if ($overwriteBody==1) {
         <p><?= _('Your school\'s learning system sets the due date.') ?></p>
         <?php } else { ?>
         <?php if ($why === '' && $stemDue > 0 && $stemDue <= time()) { ?><p class="noticetext"><?= _('The old due date has passed. Check the new one.') ?></p><?php } ?>
-        <?php if ($stemStart > time() && $stemStart < $due) { ?><p><?= sprintf(_('Students will first see it %s.'), tzdate('D n/j, g:i a', $stemStart)) ?></p><?php } ?>
+        <?php if ($stemStart > time() && $stemStart < $due) { ?><p><?= sprintf(_('Students will first see it %s.'), stemDate($stemStart)) ?></p><?php } ?>
         <label><?= _('Due date') ?> <input type="date" name="duedate" required value="<?= tzdate('Y-m-d', $due) ?>"></label>
         <label><?= _('Due time') ?> <input type="time" name="duetime" required value="<?= tzdate('H:i', $due) ?>"></label>
         <?php } ?>
@@ -828,7 +828,7 @@ if ($overwriteBody==1) {
     }
 ?>
     <details class="authoring-card assignment-options">
-        <summary><?php echo _('More tools'); ?></summary>
+        <summary><?php echo _('More'); ?></summary>
         <div class="assignment-tools">
 <?php
     if ($aver > 1) {

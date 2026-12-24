@@ -109,7 +109,7 @@ if ($cid==0) {
 				}
 				if ($revisionid != Sanitize::onlyInt($_POST['baserevision'] ?? 0)) { //someone else has updated this wiki since we retrieved it
 					$inconflict = true;
-					$lastedittime = tzdate("F j, Y, g:i a",$row['time']);
+					$lastedittime = stemDate($row['time']);
 					$lasteditedby = $row['LastName'].', '.$row['FirstName'];
 
 				} else { //we're all good for a diff calculation
@@ -184,7 +184,7 @@ if ($cid==0) {
 			$stm->execute(array(':wikiid'=>$id, ':stugroupid'=>$groupid));
 			if ($stm->rowCount()>0) {
 				$row = $stm->fetch(PDO::FETCH_ASSOC);
-				$lastedittime = tzdate("F j, Y, g:i a",$row['time']);
+				$lastedittime = stemDate($row['time']);
 				$lasteditedby = $row['LastName'].', '.$row['FirstName'];
 				$revisionid = $row['id'];
 				$revisiontext = str_replace('</span></p>','</span> </p>',$row['revision']);

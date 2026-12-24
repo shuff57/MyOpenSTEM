@@ -43,7 +43,7 @@ if ($myrights < 100 && (($myspecialrights&32)!=32)) {
 
   $userinfo = $stm->fetch(PDO::FETCH_ASSOC);
   $userinfo['role'] = getRoleNameByRights($userinfo['rights']);
-  $userinfo['lastaccess'] = ($userinfo['lastaccess']>0) ? date("n/j/y g:i a",$userinfo['lastaccess']) : "never";
+  $userinfo['lastaccess'] = ($userinfo['lastaccess']>0) ? stemDate($userinfo['lastaccess']) : "never";
   if ($userinfo['parent']>0) {
     $group_stm = $DBH->prepare('SELECT name FROM imas_groups WHERE id=:id');
     $group_stm->execute(array(':id'=>$userinfo['parent']));
@@ -234,7 +234,7 @@ if ($myrights < 100 && (($myspecialrights&32)!=32)) {
 }
 
 /******* begin html output ********/
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261223\"></script>\n";
 $placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=122917"></script><script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.a11y.js?v=1"></script>';
 $placeinhead .= '<style type="text/css">
 li.unhide {
@@ -359,7 +359,7 @@ if ($overwriteBody==1) {
       	  echo '<td>-</td>';
       }
       if ($course['lastactivity']>0) {
-      	  echo '<td>'.date("n/j/y",$course['lastactivity']).'</td>';
+      	  echo '<td data-sort="'.Sanitize::onlyInt($course['lastactivity']).'">'.stemDay($course['lastactivity']).'</td>';
       } else {
       	  echo '<td>-</td>';
       }

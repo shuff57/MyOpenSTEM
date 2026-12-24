@@ -6,6 +6,7 @@
 // (loadItemShowData), the student's exceptions, availability, dates, prerequisites and excusals.
 
 require_once __DIR__ . '/sanitize.php';
+require_once __DIR__ . '/stemwords.php';
 require_once __DIR__ . '/exceptionfuncs.php';
 require_once __DIR__ . '/reqscorefuncs.php';
 
@@ -180,20 +181,13 @@ function stemStatusWords($st)
     return _('Not started');
 }
 
-/** "Due today, 11:59 pm", "Due tomorrow, 8:00 am", "Due Thu 12/24, 11:59 pm" */
+/** "Due Fri, Dec 25 (in 2 days)" */
 function stemDueWords($end, $now)
 {
     if ($end >= 2000000000) {
         return _('No due date');
     }
-    $day = tzdate('Y-m-d', $end);
-    if ($day === tzdate('Y-m-d', $now)) {
-        return sprintf(_('Due today, %s'), tzdate('g:i a', $end));
-    }
-    if ($day === tzdate('Y-m-d', strtotime('+1 day', $now))) {
-        return sprintf(_('Due tomorrow, %s'), tzdate('g:i a', $end));
-    }
-    return sprintf(_('Due %s'), tzdate('D n/j, g:i a', $end));
+    return sprintf(_('Due %s'), stemDateSoon($end, $now));
 }
 
 /**
@@ -393,7 +387,7 @@ function stemTodoList($work, $root, $classes = [], $missed = [], $comments = [])
             _('This assignment has a time limit. Choose OK to start or continue.')) . '\')"' : '';
         $out .= '<li><a href="' . Sanitize::encodeStringForDisplay($root . $w['url']) . '"' . $ask . '>'
             . '<span class="stem-todo-name">' . Sanitize::encodeStringForDisplay($w['name']) . '</span>'
-            . ' <span class="stem-todo-meta">' . Sanitize::encodeStringForDisplay(implode(' · ', $meta)) . '</span>'
+            . ' <span class="stem-todo-meta">' . stemBits($meta) . '</span>'
             . ' <span class="stem-todo-go">' . ($w['status']['state'] === 'none' ? _('Start') : _('Continue')) . '</span>'
             . '</a></li>';
     }
@@ -411,7 +405,7 @@ function stemCommentList($comments, $root)
         $links[] = '<a href="' . Sanitize::encodeStringForDisplay($root . $c['url']) . '">'
             . Sanitize::encodeStringForDisplay($c['name']) . '</a>';
     }
-    return '<p class="stem-comments"><strong>' . _('Comments from your teacher:') . '</strong> ' . implode(' · ', $links) . '</p>';
+    return '<p class="stem-comments"><strong>' . _('Feedback from your teacher:') . '</strong> ' . implode(' · ', $links) . '</p>';
 }
 
 /** The class's message setting: 0 everyone, 1 students to teacher only, 2 teacher to students, 3 students only, 4 off */
@@ -457,12 +451,12 @@ function stemMissedList($missed, $root, $classes = [])
         . _('Ask your teacher if you can still turn these in for a grade. Practice does not change your grade.')
         . ($write ? ' <span class="stem-ask-teacher">' . implode(' ', $write) . '</span>' : '') . '</p><ul>';
     foreach ($missed as $m) {
-        $meta = [sprintf(_('Was due %s'), tzdate('D n/j, g:i a', $m['enddate']))];
+        $meta = [sprintf(_('Was due %s'), stemDate($m['enddate']))];
         if (isset($classes[$m['cid']])) {
             array_unshift($meta, $classes[$m['cid']]);
         }
         $out .= '<li><span class="stem-missed-name">' . Sanitize::encodeStringForDisplay($m['name']) . '</span>'
-            . ' <span class="stem-todo-meta">' . Sanitize::encodeStringForDisplay(implode(' · ', $meta)) . '</span>'
+            . ' <span class="stem-todo-meta">' . stemBits($meta) . '</span>'
             . (empty($m['url']) ? '' : ' <a class="stem-practice" href="' . Sanitize::encodeStringForDisplay($root . $m['url']) . '">'
                 . _('Practice') . '<span class="sr-only"> ' . Sanitize::encodeStringForDisplay($m['name']) . '</span></a>')
             . '</li>';

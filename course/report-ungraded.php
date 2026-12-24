@@ -124,7 +124,7 @@ $gbcats = $stm->fetchAll(PDO::FETCH_KEY_PAIR);
 
 require_once "../includes/stemprogress.php";
 
-$pagetitle = _('Work to grade');
+$pagetitle = _('To grade');
 
 $curBreadcrumb = $breadcrumbbase;
 $curBreadcrumb .= "<a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";

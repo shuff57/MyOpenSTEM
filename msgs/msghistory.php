@@ -274,7 +274,7 @@
 				echo "</a>";
 			}
 			echo ', ';
-			echo tzdate("F j, Y, g:i a",$date[$child]);
+			echo stemDate($date[$child]);
 			if ($date[$child]>$lastview) {
 				echo " <span class=noticetext>New</span>\n";
 			}

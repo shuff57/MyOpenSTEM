@@ -1010,7 +1010,7 @@ if ($overwriteBody==1) {
 			<input type=radio name="edatetype" value="2000000000" <?php writeHtmlChecked($enddate,"2000000000",0); ?>/>
 			 Always after start date
 			 <?php if ($courseenddate<2000000000) {
-			 	 echo 'until the course end date, '.tzdate("n/j/Y", $courseenddate);
+			 	 echo 'until the course end date, '.stemDay($courseenddate);
 			 }?><br/>
 			<input type=radio name="edatetype" value="edate"  <?php writeHtmlChecked($enddate,"2000000000",1); ?>/>
 			<input type=text class=dateinput name="edate" value="<?php echo $edate;?>">

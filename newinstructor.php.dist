@@ -9,7 +9,7 @@
         exit;
     }
     $reviewerId = (int) ($CFG['GEN']['instructor_request_reviewer_id'] ?? 0);
-	$pagetitle = _('Request an educator account');
+	$pagetitle = _('Request a teacher account');
 	$placeinhead = "<link rel=\"stylesheet\" href=\"$imasroot/infopages.css?v=121326b\" type=\"text/css\">\n";
 	$placeinhead .= '<script type="text/javascript" src="'.$imasroot.'/javascript/jquery.validate.min.js"></script>';
 	if (isset($CFG['locale'])) {
@@ -89,9 +89,9 @@
                         $reviewLink = Sanitize::encodeStringForDisplay($GLOBALS['basesiteurl'] . '/admin/approvepending2.php?from=home');
                         sendInstructorRequestMessage(
                             $reviewerId,
-                            _('New educator account request'),
-                            '<p>' . _('An educator account request is waiting for your review.') . '</p><p><a href="' .
-                                $reviewLink . '">' . _('Review educator requests') . '</a></p>'
+                            _('New teacher account request'),
+                            '<p>' . _('A teacher account request is waiting for your review.') . '</p><p><a href="' .
+                                $reviewLink . '">' . _('Review teacher requests') . '</a></p>'
                         );
                     }
                 }
@@ -102,7 +102,7 @@
                     $DBH->rollBack();
                 }
                 error_log('Unable to create a pending MyOpenSTEM instructor request');
-                echo '<p class="noticetext">' . _('Your educator request could not be saved. Please try again.') . '</p>';
+                echo '<p class="noticetext">' . _('Your teacher request could not be saved. Please try again.') . '</p>';
             } finally {
                 $DBH->setAttribute(PDO::ATTR_ERRMODE, $originalErrorMode);
             }
@@ -110,10 +110,10 @@
             if ($created) {
                 if ($reviewerId > 0) {
                     emailInstructorRequestReviewer($newuserid);
-                    echo '<p>' . _('Your educator request is pending review. Sign in and check Messages for a decision.') . '</p>';
+                    echo '<p>' . _('Your teacher request is pending review. Sign in and check Messages for a decision.') . '</p>';
                 } else {
                     require_once './includes/email.php';
-                    $subject = _('New Instructor Account Request');
+                    $subject = _('New teacher account request');
                     $message = '';
                     foreach (['firstname' => 'First name', 'lastname' => 'Last name', 'email' => 'Email',
                         'school' => 'School', 'phone' => 'Phone', 'SID' => 'Username'] as $field => $label
@@ -121,7 +121,7 @@
                         $message .= $label . ': ' . Sanitize::encodeStringForDisplay($_POST[$field]) . '<br>';
                     }
                     send_email($sendfrom, $sendfrom, $subject, $message);
-                    $message = '<p>' . _('Your educator request is pending review.') . '</p>';
+                    $message = '<p>' . _('Your teacher request is pending review.') . '</p>';
                     send_email($_POST['email'], $sendfrom, $subject, $message);
                     echo $message;
                 }

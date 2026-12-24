@@ -82,7 +82,7 @@ if ($cid==0) {
 		} else {
 			$wikiver = 1;
 		}
-		$lastedittime = tzdate("F j, Y, g:i a",$row['time']);
+		$lastedittime = stemDate($row['time']);
 		$lasteditedby = $row['LastName'].', '.$row['FirstName'];
 		$revisionusers = array();
 		$revisionusers[$row['userid']] =  $lasteditedby;
@@ -94,7 +94,7 @@ if ($cid==0) {
 			while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
 				$revisionusers[$row['userid']] =  $row['LastName'].', '.$row['FirstName'];
 				$row['revision']=  json_decode($row['revision']);
-				$revisionhistory[] = array('u'=>$row['userid'],'c'=>$row['revision'],'t'=>tzdate("F j, Y, g:i a",$row['time']),'id'=>$row['id']);
+				$revisionhistory[] = array('u'=>$row['userid'],'c'=>$row['revision'],'t'=>stemDate($row['time']),'id'=>$row['id']);
 				$i++;
 			}
 			//$revisionhistory .= ']';

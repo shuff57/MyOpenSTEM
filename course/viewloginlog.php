@@ -51,7 +51,7 @@ echo '<ul class="nomark">';
 $stm = $DBH->prepare("SELECT logintime,lastaction FROM imas_login_log WHERE userid=:userid AND courseid=:courseid ORDER BY logintime DESC");
 $stm->execute(array(':userid'=>$uid, ':courseid'=>$cid));
 while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-	echo '<li>'.tzdate("l, F j, Y, g:i a",$row[0]);
+	echo '<li>'.stemDate($row[0]);
 	if ($row[1]>0) {
 		echo '.  On for about '.round(($row[1]-$row[0])/60).' minutes.';
 	}

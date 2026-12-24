@@ -649,7 +649,7 @@ $qscolmask = getQsearchColMask('manageq');
 
 /******* begin html output ********/
 $placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
-$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=122323r10\"></script>";
+$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=122323r11\"></script>";
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=080818\"></script>";
 $placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '" . $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
 $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122323r10\" type=\"text/css\" />";
@@ -937,7 +937,7 @@ if (isset($searchtype)) {
 		require_once('../includes/questionsearch.php');
 		outputSearchUI($searchtype, $searchterms, $search_results);
 
-		echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
+		echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261223\"></script>\n";
 		echo "<form id=\"selq\" method=post action=\"manageqset.php?cid=$cid\">\n";
 		//echo "Check/Uncheck All: <input type=\"checkbox\" name=\"ca2\" value=\"1\" onClick=\"chkAll(this.form, 'nchecked[]', this.checked)\">\n";
 		echo '<div class="stickyonscroll">Check: <button type="button" class="linkbutton" onclick="return chkAllNone(\'selq\',\'nchecked[]\',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'selq\',\'nchecked[]\',false)">None</button> ';

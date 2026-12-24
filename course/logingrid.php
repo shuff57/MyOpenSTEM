@@ -46,8 +46,8 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 		$end = $now;
 		$start = 86400*ceil(($now-$tzoffset*60)/86400)+$tzoffset*60-7*24*60*60;
 	}
-	$starttime = tzdate("M j, Y, g:i a", $start);
-	$endtime = tzdate("M j, Y, g:i a", $end);
+	$starttime = stemDate($start);
+	$endtime = stemDate($end);
 	$sdate = tzdate("m/d/Y",$start);
     $edate = tzdate("m/d/Y",$end);
     $downloadqs = "&download=true&daterange=go&sdate=".Sanitize::encodeUrlParam($sdate)."&edate=".Sanitize::encodeUrlParam($edate);

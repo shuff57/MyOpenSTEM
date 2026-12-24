@@ -812,9 +812,9 @@ if ($overwriteBody==1) {
 		window.location = "listusers.php?cid="+cid+"&rmode="+rmode;
 	}
 	</script>
-	<script type="text/javascript" src="<?php echo $staticroot ?>/javascript/tablesorter.js?v=120326"></script>
+	<script type="text/javascript" src="<?php echo $staticroot ?>/javascript/tablesorter.js?v=20261223"></script>
 		<details class="stem-roster-enrollment"<?= !$stemAddByName && !$defaultUserList && $secfilter == -1 ? ' open' : '' ?>>
-			<summary><?= _('More tools') ?></summary>
+			<summary><?= _('More') ?></summary>
 			<div class="stem-tool-group" role="group" aria-label="<?= _('Roster tools') ?>">
 				<?php if (LeftHandDevAuth::accessRequestsEnabled($CFG)) { ?>
 					<a href="studentaccess.php?cid=<?= $cid ?>"><?= _('Student access requests') ?></a>
@@ -917,7 +917,7 @@ if ($overwriteBody==1) {
 				echo '<th>'._('Email').'</th>';
 			}
 			?>
-			<th><?php echo _('Last Access'); ?> <span id="llt" class="sr-only"><?php echo _('View login log'); ?></span></th>
+			<th><?php echo _('Last visit'); ?> <span id="llt" class="sr-only"><?php echo _('View login log'); ?></span></th>
 			<th id="gt" class="nolabel"><?php echo _('Grades'); ?></th>
 			<?php echo $hasLatePassHeader; ?>
 		</tr>
@@ -949,7 +949,11 @@ if ($overwriteBody==1) {
 				$icons = '<a href="listusers.php?cid='.$cid.'&chgstuinfo=true&uid='.Sanitize::onlyInt($line['userid']).'">'.$icons.'</a>';
 			}
 
-			$lastaccess = ($line['lastaccess']>0) ? tzdate("n/j/y g:ia",$line['lastaccess']) : _('never');
+			$lastaccess = _('never');
+			if ($line['lastaccess'] > 0) { // away for a week or more: say how long, for the students to ask about
+				$daysago = intval((time() - $line['lastaccess'])/86400);
+				$lastaccess = stemDay($line['lastaccess']) . ($daysago < 7 ? '' : stemNote(sprintf(_('%d days ago'), $daysago)));
+			}
 
 			$hasSectionData = ($hassection) ? "<td>".Sanitize::encodeStringForDisplay($line['section'])."</td>" : "";
 			$hasCodeData = ($hascode) ? "<td>".Sanitize::encodeStringForDisplay($line['code'])."</td>" : "";
@@ -989,7 +993,7 @@ if ($overwriteBody==1) {
 				echo '<td class="stem-roster-actcell">'.$icons;
 				?>
 				<details class="stem-roster-row-actions stem-menu-button noborder">
-					<summary aria-label="<?= Sanitize::encodeStringForDisplay(sprintf(_('Actions for %s'), $line['FirstName'].' '.$line['LastName'])) ?>"><?= _('Actions') ?></summary>
+					<summary aria-label="<?= Sanitize::encodeStringForDisplay(sprintf(_('More for %s'), $line['FirstName'].' '.$line['LastName'])) ?>"><span class="stem-item-options" aria-hidden="true">&#8943;</span></summary>
 					<ul>
 						<li><a href="listusers.php?cid=<?= $cid ?>&amp;chgstuinfo=true&amp;uid=<?= $studentUserId ?>"><?= _('Reset password or edit details') ?></a></li>
 						<li><a href="viewloginlog.php?cid=<?= $cid ?>&amp;uid=<?= $studentUserId ?>"><?= _('View login log') ?></a></li>
@@ -1012,7 +1016,7 @@ if ($overwriteBody==1) {
 				if ($showemail) {
 					echo '<td><span class="' . $lineclass . '">'.Sanitize::emailAddress($line['email']).'</span></td>';
 				}
-				echo '<td><span class="' . $lineclass . '"><a href="viewloginlog.php?cid='.$cid.'&uid='.Sanitize::onlyInt($line['userid']).'" class="lal" id="la'.$ln.'" aria-labelledby="la'.$ln.' llt u'.$ln.'">'.$lastaccess.'</a></span></td>';
+				echo '<td data-sort="'.Sanitize::onlyInt($line['lastaccess']).'"><span class="' . $lineclass . '"><a href="viewloginlog.php?cid='.$cid.'&uid='.Sanitize::onlyInt($line['userid']).'" class="lal" id="la'.$ln.'" aria-labelledby="la'.$ln.' llt u'.$ln.'">'.$lastaccess.'</a></span></td>';
 
 				?>
 

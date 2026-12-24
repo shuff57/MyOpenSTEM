@@ -1504,7 +1504,7 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 		if ($exceptionduedate > 0) {
 			$timebeforedue = $exceptionduedate - time();
 			if ($timebeforedue>0 && ($testsettings['enddate'] - time()) < 0 && !$ltiexception) { //past original due date
-				$duetimenote .= sprintf(_('This assignment is past the original due date of %s.'), tzdate('D m/d/Y g:i a',$testsettings['enddate'])).' ';
+				$duetimenote .= sprintf(_('This assignment is past the original due date of %s.'), stemDate($testsettings['enddate'])).' ';
 				if ($exceptiontype>0) {
 					$duetimenote .= _('You have used a LatePass');
 				} else {
@@ -1533,19 +1533,19 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 			$duetimenote .= ceil(($timebeforedue%3600)/60). " " . _('minutes');
 			$duetimenote .= '. ';
 			if ($exceptionduedate > 0) {
-				$duetimenote .= _('Due') . " " . tzdate('D m/d/Y g:i a',$exceptionduedate);
+				$duetimenote .= _('Due') . " " . stemDate($exceptionduedate);
 			} else {
-				$duetimenote .= _('Due') . " " . tzdate('D m/d/Y g:i a',$testsettings['enddate']);
+				$duetimenote .= _('Due') . " " . stemDate($testsettings['enddate']);
 			}
 		} else {
 			if ($exceptionduedate > 0) {
 				if ($exceptionduedate < 2000000000) {
-					$duetimenote .= _('Due') . " " . tzdate('D m/d/Y g:i a',$exceptionduedate);
+					$duetimenote .= _('Due') . " " . stemDate($exceptionduedate);
 				}
 			} else if ($testsettings['enddate']==2000000000) {
 				$duetimenote .= '';
 			} else {
-				$duetimenote .= _('Due') . " " . tzdate('D m/d/Y g:i a',$testsettings['enddate']);
+				$duetimenote .= _('Due') . " " . stemDate($testsettings['enddate']);
 			}
 		}
 	} else if ($testsettings['displaymethod']=="LivePoll") {
@@ -3626,7 +3626,7 @@ if (!isset($_REQUEST['embedpostback']) && empty($_POST['backgroundsaveforlater']
 				Sanitize::encodeStringForDisplay($userinfo['FirstName']));
 			echo Sanitize::encodeStringForDisplay(substr($userinfo['SID'],0,strpos($userinfo['SID'],'~')));
 			echo "</h2>\n";
-			echo '<p>'._('Date: ').tzdate("F j, Y, g:i a", time()).'</p>';
+			echo '<p>'._('Date: ').stemDate(time()).'</p>';
 		}
 
 		echo "<h2>", _('Scores:'), "</h2>\n";

@@ -15,10 +15,10 @@ export default {
   computed: {
     attemptNum () {
       return this.$t('gradebook-version_n', {n: this.option.ver + 1}) +
-        (this.option.scored ? '*' : '') + '/' + this.total;
+        ' ' + this.$t('gradebook-out_of', { n: this.total }) + (this.option.scored ? '*' : '');
     },
     score () {
-      return this.option.score + '/' + this.option.ptsposs;
+      return this.$score(this.option.score, this.option.ptsposs);
     }
   }
 };

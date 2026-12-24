@@ -66,19 +66,18 @@ function setupGBpercents() {
   			el = a[0];
   		}
   	}
-    if (p = el.textContent.match(/^\s*(\d+\.?\d*)\s*\/\s*(\d+\.?\d*)\s*$/)) {
-      var pct = p[2]>0?Math.round( 1000*p[1]/p[2] )/10:0;
+    // "40 of 50", in any language, or "40" in a column whose points are known. data-pct is not rounded.
+    if (p = el.textContent.match(/^\s*(\d+\.?\d*)\s*[^\d\s.][^\d.]*\s(\d+\.?\d*)\s*$/)) {
+      var pct = p[2]>0?Math.round(1e8*p[1]/p[2])/1e6:0;
 			$(el).attr("data-ptv", p[0]).attr("data-pct", pct);
-				//.attr("title", gbmod.pts==1?p[0]+"pts":pct+"%");
 			if (gbmod.pts!=0) {
-				$(el).text(pct+"%");
+				$(el).text(stemWords.percent(pct, 100));
 			}
     } else if (p = el.textContent.match(/^\s*(\d+(\.\d*)?)\s*$/)) {
-      var pct = colpts[col]>0?Math.round( 1000*p[1]/colpts[col] )/10:0;
+      var pct = colpts[col]>0?Math.round(1e8*p[1]/colpts[col])/1e6:0;
 			$(el).attr("data-ptv", p[0]).attr("data-pct", pct);
-				//.attr("title", gbmod.pts==1?p[0]+"pts":pct+"%");
 			if (gbmod.pts!=0) {
-				$(el).text(pct+"%");
+				$(el).text(stemWords.percent(pct, 100));
 			}
     }
  });
@@ -102,12 +101,10 @@ $(function() {
 			if (val == 0) { //show points
 				$("*[data-ptv]").each(function() {
 					$(this).text($(this).attr("data-ptv"));
-					// .attr("title", $(this).attr("data-pct")+"%");
 				});
 			} else { //show percents
 				$("*[data-pct]").each(function() {
-					$(this).text($(this).attr("data-pct")+"%");
-					// .attr("title", $(this).attr("data-ptv")+"pts");
+					$(this).text(stemWords.percent($(this).attr("data-pct"), 100));
 				});
 			}
 			$.ajax({
@@ -197,7 +194,7 @@ function makeofflineeditable(el) {
 	var anchors = document.getElementsByTagName("a");
 	for (var i=0;i<anchors.length;i++) {
 		if (bits=anchors[i].href.match(/addgrades.*gbitem=(\d+)/)) {
-			if (anchors[i].innerHTML.match("-")) {
+			if (!anchors[i].textContent.match(/\d/)) { // "No score yet"
 			    type = "newscore";
 			} else {
 			    type = "score";
@@ -209,7 +206,7 @@ function makeofflineeditable(el) {
 			    newinp.name = "newscore["+bits[1]+"]";
 			} else {
 			    newinp.name = "score["+bits[1]+"]";
-			    newinp.value = anchors[i].innerHTML;
+			    newinp.value = anchors[i].textContent.match(/[\d.]+/)[0]; // from "8 of 10 (80%)"
 			}
 			anchors[i].parentNode.appendChild(newinp);
 		}
@@ -217,11 +214,11 @@ function makeofflineeditable(el) {
 	document.getElementById("savechgbtn").style.display = "";
 	el.onclick = null;
 }
-// a cell's score without its "(3 of 5 answered)" note
+// a cell's score without the words that go with it, such as "3 of 5 answered"
 function stemScoreText(td) {
-	var v = td.innerText || td.textContent;
-	var part = td.querySelector(".stem-part");
-	return part ? v.replace(part.textContent, '') : v;
+	var copy = td.cloneNode(true);
+	copy.querySelectorAll(".stem-note, .stem-feedback-sign, .stem-zero, .sr-only").forEach(function (el) { el.remove(); });
+	return copy.textContent;
 }
 function conditionalColor(table,type,low,high) {
 	var tbl = document.getElementById(table);
@@ -231,8 +228,8 @@ function conditionalColor(table,type,low,high) {
 		var ths = tbl.getElementsByTagName("thead")[0].getElementsByTagName("th");
 		for (var i=0;i<ths.length;i++) {
 			let idx = ths[i].cellIndex;
-			if (k = ths[i].innerHTML.match(/(\d+)(&nbsp;|\u00a0)pts/)) {
-				poss[idx] = parseFloat(k[1]);
+			if (ths[i].hasAttribute("data-pts")) {
+				poss[idx] = parseFloat(ths[i].getAttribute("data-pts"));
 				if (poss[idx]==0) {poss[idx]=.0000001;}
 			} else {
 				poss[i] = 100;
@@ -259,7 +256,7 @@ function conditionalColor(table,type,low,high) {
 					v = stemScoreText(tds[i]);
 
                     if (low==-2) {
-                        if (v.match(/\d/) && !v.match(/NC/)) {
+                        if (v.match(/\d/) && !tds[i].querySelector(".stem-nc")) {
                             tds[i].style.backgroundColor = "#99ff99";
                         } else if (v.match(/\d/)) {
                             tds[i].style.backgroundColor = "#ff9999";
@@ -272,18 +269,16 @@ function conditionalColor(table,type,low,high) {
 						perc = parseFloat(tds[i].querySelector("[data-pct]").getAttribute("data-pct"));
 					} else if (k = v.match(/([\d\.]+)%/)) {
 						perc = parseFloat(k[1]);
-					} else if (v.match(/\d+\/\d+\/\d+/)) {
-						continue;
-					} else if (k = v.match(/([\d\.]+)\/(\d+)/)) {
-						if (k[2]==0) { perc = 0;} else { perc= Math.round(1000*parseFloat(k[1])/parseFloat(k[2]))/10;}
-					} else if (v.replace(/[^\d\.\-]/g,"")=="-" || tds[i].querySelector(".stem-missing")) {
+					} else if (k = v.match(/([\d\.]+)\D+?([\d\.]+)/)) {
+						if (k[2]==0) { perc = 0;} else { perc = Math.round(1e8*parseFloat(k[1])/parseFloat(k[2]))/1e6;}
+					} else if (tds[i].querySelector(".stem-missing, .stem-none, .stem-zero")) {
 						perc = 0;
 					} else {
 						v = v.replace(/[^\d\.]/g,"");
 						if (v=="") {
 							continue;
 						} else {
-							perc = Math.round(1000*parseFloat(v)/poss[idx])/10;
+							perc = Math.round(1e8*parseFloat(v)/poss[idx])/1e6;
 						}
 					}
 

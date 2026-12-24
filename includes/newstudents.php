@@ -169,7 +169,7 @@ function stemNewStudentsHtml($result, $site, $cid, $className)
                 . Sanitize::encodeStringForDisplay($s['password']) . '</td></tr>';
         }
         $out .= '</tbody></table><p>'
-            . _('If a student loses a password, open Students and choose Reset password under Actions beside their name.')
+            . _('If a student loses a password, open Students and choose Reset password in the ⋯ menu beside their name.')
             . '</p>';
     }
     if (count($result['here']) > 0) {

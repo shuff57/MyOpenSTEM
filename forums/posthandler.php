@@ -758,7 +758,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 					}
 					echo "<div class=block>";
 					echo "<b>{$subject[$id]}</b><br/>Posted by: {$poster[$id]}, ";
-					echo tzdate("F j, Y, g:i a",$date[$id]);
+					echo stemDate($date[$id]);
 					echo "</div><div class=blockitems>";
 					echo filter($message[$id]);
 					echo "</div>\n";

@@ -236,8 +236,8 @@ $vueData = array(
 	</div><br class=form />
     </details>
 
-	<details class="stem-assessment-rest"<?= $isNewAssessment ? ' open' : '' ?>>
-	<summary><?= _('More options') ?></summary>
+	<?= $isNewAssessment ? '<div class="stem-assessment-rest">' : '<details class="stem-assessment-rest"><summary>' . _('More settings') . '</summary>' ?>
+
 	<?php if (!empty($taken)) { ?>
 	<p><?= _('Because students have started, the choices here that would spoil their work are turned off. Clearing all student attempts turns them back on, and deletes what students have done.') ?></p>
 	<p><a class="abutton stem-danger" href="addassessment2.php?cid=<?= $cid ?>&amp;id=<?= Sanitize::onlyInt($_GET['id']) ?>&amp;clearattempts=ask"><?= _('Clear all student attempts') ?></a></p>
@@ -708,7 +708,7 @@ $vueData = array(
 			<span class=formright>
 				<label>
 					<input type="checkbox" name="msgtoinstr" v-model="msgtoinstr"/>
-					<?php echo _('Show "Message instructor about this question" links');?>
+					<?php echo _('Show "Message teacher about this question" links');?>
 				</label>
 				<br/>
 				<label>
@@ -863,7 +863,7 @@ $vueData = array(
 					<option value="0"><?php echo _('Not a group assessment');?></option>
 					<option value="2"><?php echo _('Students create their own groups');?></option>
 					<option value="4"><?php echo _('Students create their own groups, same section');?></option>
-					<option value="3"><?php echo _('Instructor created groups');?></option>
+					<option value="3"><?php echo _('Teacher created groups');?></option>
 				</select>
 			</span><br class="form" />
 
@@ -896,7 +896,8 @@ $vueData = array(
 		</details>
 		</div>
 	</fieldset>
-	</details>
+	<?= $isNewAssessment ? '</div>' : '</details>' ?>
+
 	<?php if ($isNewAssessment) { ?>
         <div class="submit">
             <button type="submit" name="quickdraft" value="1" class="primary" onclick="showinvalid(event)"><?= _('Next: add questions') ?></button>

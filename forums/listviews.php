@@ -37,7 +37,7 @@ if ($stm->rowCount()==0) {
 	echo '<tbody>';
 	while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
 		echo '<tr><td><span class="pii-full-name">'.Sanitize::encodeStringForDisplay($row['LastName']).', '.Sanitize::encodeStringForDisplay($row['FirstName']).'</span></td>';
-		echo '<td>'.tzdate("F j, Y, g:i a", $row['lastview']).'</td></tr>';
+		echo '<td>'.stemDate($row['lastview']).'</td></tr>';
 	}
 	echo '</tbody></table>';
 }

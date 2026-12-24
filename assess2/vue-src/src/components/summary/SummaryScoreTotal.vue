@@ -3,11 +3,8 @@
     <p v-if="showTotal">
       <strong class="larger">
         {{ $t("summary-score") }}:
-        {{ scoreTotalPercent }}%
+        {{ $score(scoreTotal, ainfo.points_possible) }}
       </strong>
-      <br/>
-      {{ $t("summary-scorepts", 
-        {pts: scoreTotal, poss: ainfo.points_possible}) }}
       <span v-if="rightCount !== null">
         <br/>
         {{ $t('summary-right_count', { n: rightCount, tot: ainfo.questions.length }) }}
@@ -96,9 +93,6 @@ export default {
         return null;
       }
       return questions.filter(q => q.rawscore * 1 >= 0.999).length;
-    },
-    scoreTotalPercent () {
-      return Math.round(1000 * this.scoreTotal / this.ainfo.points_possible) / 10;
     },
     viewWorkType () {
       if (this.ainfo.viewingb === 'never') {

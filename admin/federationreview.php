@@ -198,9 +198,9 @@ if (isset($_GET['id'])) {
 
 	echo '<h2>' . Sanitize::encodeStringForDisplay($typenames[$type] . ': ' . fed_row_label($type, $rec)) . '</h2>';
 	echo '<p>' . Sanitize::encodeStringForDisplay(_(FED_KIND_NAMES[$row['kind']])) . ' &middot; '
-		. sprintf(_('Peer modified %s'), tzdate('n/j/y g:i a', $row['remote_lastmod']));
+		. sprintf(_('Peer modified %s'), stemDate($row['remote_lastmod']));
 	if ($mine !== null) {
-		echo ' &middot; ' . sprintf(_('Local modified %s'), tzdate('n/j/y g:i a', $mine['lastmoddate']));
+		echo ' &middot; ' . sprintf(_('Local modified %s'), stemDate($mine['lastmoddate']));
 	}
 	echo '</p>';
 	if (!$pending) {
@@ -342,7 +342,7 @@ if (count($rows) == 0) {
 		echo '<td>' . Sanitize::encodeStringForDisplay($typenames[$row['type']]) . '</td>';
 		echo '<td>' . Sanitize::encodeStringForDisplay(_(FED_KIND_NAMES[$row['kind']])) . '</td>';
 		echo '<td>' . Sanitize::encodeStringForDisplay(fed_row_label($row['type'], $rec)) . ' <span class="small">(' . Sanitize::encodeStringForDisplay($row['uid']) . ')</span></td>';
-		echo '<td>' . tzdate('n/j/y g:i a', $row['remote_lastmod']) . '</td>';
+		echo '<td>' . stemDate($row['remote_lastmod']) . '</td>';
 		echo '<td>' . ($row['parentstageid'] > 0 ? '#' . Sanitize::onlyInt($row['parentstageid']) : '') . '</td>';
 		printf('<td><a href="federationreview.php?peer=%d&id=%d%s">%s</a></td></tr>', $peerid, $row['id'], $keepq, $isconf ? _('Resolve') : _('View'));
 	}

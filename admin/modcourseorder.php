@@ -208,11 +208,11 @@ function listCourse($course) {
 	}
 	if (isset($course['startdate']) && $now<$course['startdate']) {
 		echo ' <em style="color:green;">';
-		echo _('Starts ').tzdate('m/d/Y', $course['startdate']);
+		echo _('Starts ').stemDay($course['startdate']);
 		echo '</em>';
 	} else if (isset($course['enddate']) && $now>$course['enddate']) {
 		echo ' <em style="color:green;">';
-		echo _('Ended ').tzdate('m/d/Y', $course['enddate']);
+		echo _('Ended ').stemDay($course['enddate']);
 		echo '</em>';
 	}
 	echo '</li>';

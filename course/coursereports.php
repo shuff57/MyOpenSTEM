@@ -39,7 +39,7 @@ if ($overwriteBody==1) {
 	    [
 	        _('Grading'),
 	        [
-	            ['report-ungraded.php', _('Work to grade')],
+	            ['report-ungraded.php', _('To grade')],
 	            ['report-missingwork.php', _('Missing assignments')],
 	            ['report-recentchg.php', _('Recent submissions')],
 	            ['outcomereport.php', _('Learning outcomes')],
@@ -50,8 +50,8 @@ if ($overwriteBody==1) {
 	        [
 	            ['report-commonstu.php', _('Student activity')],
 	            ['report-weeklylab.php', _('Lab activity by week')],
-	            ['logingrid.php', _('Login grid')],
-	            ['report-engagement.php', _('Instructor engagement')],
+	            ['logingrid.php', _('Sign-in grid')],
+	            ['report-engagement.php', _('Teacher engagement')],
 	        ],
 	    ],
 	    [

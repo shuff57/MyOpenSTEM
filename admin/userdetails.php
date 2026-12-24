@@ -49,7 +49,7 @@ if ($myrights < 75) {
   $userinfo = $stm->fetch(PDO::FETCH_ASSOC);
   if ($userinfo !== false) {
 	  $userinfo['role'] = getRoleNameByRights($userinfo['rights']);
-	  $userinfo['lastaccess'] = ($userinfo['lastaccess']>0) ? date("n/j/y g:i a",$userinfo['lastaccess']) : "never";
+	  $userinfo['lastaccess'] = ($userinfo['lastaccess']>0) ? stemDate($userinfo['lastaccess']) : "never";
 	  if ($userinfo['parent']>0) {
 		$group_stm = $DBH->prepare('SELECT name FROM imas_groups WHERE id=:id');
 		$group_stm->execute(array(':id'=>$userinfo['parent']));
@@ -147,7 +147,7 @@ if ($myrights < 75) {
 }
 
 /******* begin html output ********/
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261223\"></script>\n";
 $placeinhead .= '<style type="text/css">
 li.unhide {
   display: none;

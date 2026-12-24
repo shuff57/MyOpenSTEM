@@ -289,7 +289,7 @@ foreach ($actions as $r) {
 	}
 	if ($actionmsg != '') {
 		echo '<tr>';
-		echo '<td>'.tzdate("l, F j, Y, g:i a",$r[2]).'</td>';
+		echo '<td>'.stemDate($r[2]).'</td>';
 		echo '<td>', $actionmsg, '</td>';
 		echo '</tr>';
 	}

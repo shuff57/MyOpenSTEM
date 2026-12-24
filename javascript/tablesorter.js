@@ -61,8 +61,8 @@ Alf Magne Kalleland
 	}
 	function sortPercent(a,b){
 		try {
-			a = parseFloat(a.match(/[\d\.]+\s*%/));
-			b = parseFloat(b.match(/[\d\.]+\s*%/));
+			a = parseFloat(isNaN(a) || a==='' ? a.match(/[\d\.]+\s*%/) : a);
+			b = parseFloat(isNaN(b) || b==='' ? b.match(/[\d\.]+\s*%/) : b);
 
 			if (isNaN(a)) { a=-1; }
 			if (isNaN(b)) { b=-1; }
@@ -72,7 +72,11 @@ Alf Magne Kalleland
 			return 0;
 		}
 	}
+	// dates are written without a year, so a cell keeps its time in data-sort; the rest are read from their words
 	function sortDate(a,b) {
+		if (/^\d+$/.test(a) || /^\d+$/.test(b)) {
+			return (/^\d+$/.test(a) ? a/1 : -1) - (/^\d+$/.test(b) ? b/1 : -1);
+		}
 		var months = {"jan":1,"feb":2,"mar":3,"apr":4,"may":5,"jun":6,"jul":7,"aug":8,"sep":9,"oct":10,"nov":11,"dec":12};
 		var ar;
 		if (ar = a.match(/(\d+)\/(\d+)\/(\d+),?\s+(\d+):(\d+)\s*(am|pm)/)) {
@@ -211,6 +215,11 @@ Alf Magne Kalleland
 		}
 	}
 
+	// what a cell is sorted by: its data-sort when what it shows is shortened, else its content
+	function sortValue(cell) {
+		return cell.hasAttribute('data-sort') ? cell.getAttribute('data-sort') : cell.innerHTML+'';
+	}
+
 	function sortTable(e)
 	{
 		// Delegated from document, so the th itself has no click handler
@@ -273,7 +282,7 @@ Alf Magne Kalleland
 		}
 		for(var no=hdrRows+tableSkipFirst;no<tableObj.rows.length-tableSkipLast;no++){
 			if (indexThis>=tableObj.rows[no].cells.length) {continue;}
-			var content= tableObj.rows[no].cells[indexThis].innerHTML+'';
+			var content= sortValue(tableObj.rows[no].cells[indexThis]);
 			cellArray.push(content);
 			cellObjArray.push(tableObj.rows[no].cells[indexThis]);
 		}
@@ -301,7 +310,7 @@ Alf Magne Kalleland
 		if(direction=='descending'){
 			for(var no=cellArray.length;no>=0;no--){
 				for(var no2=0;no2<cellObjArray.length;no2++){
-					if(cellObjArray[no2].innerHTML == cellArray[no] && !cellObjArray[no2].getAttribute('allreadySorted')){
+					if(sortValue(cellObjArray[no2]) == cellArray[no] && !cellObjArray[no2].getAttribute('allreadySorted')){
 						cellObjArray[no2].setAttribute('allreadySorted','1');
 						tBody.appendChild(cellObjArray[no2].parentNode);
 					}
@@ -310,7 +319,7 @@ Alf Magne Kalleland
 		}else{
 			for(var no=0;no<cellArray.length;no++){
 				for(var no2=0;no2<cellObjArray.length;no2++){
-					if(cellObjArray[no2].innerHTML == cellArray[no] && !cellObjArray[no2].getAttribute('allreadySorted')){
+					if(sortValue(cellObjArray[no2]) == cellArray[no] && !cellObjArray[no2].getAttribute('allreadySorted')){
 						cellObjArray[no2].setAttribute('allreadySorted','1');
 						tBody.appendChild(cellObjArray[no2].parentNode);
 					}

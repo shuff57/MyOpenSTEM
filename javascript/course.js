@@ -194,6 +194,11 @@ function changecallength(el) {
 	updatecal(null,null,el.value);
 }
 
+// the day is the heading; the time is said only when it is not the end of that day
+function stemDueAt(time) {
+	return time === '11:59 pm' ? '' : ' ' + time;
+}
+
 function showcalcontentsid(elid) {
 	var html = '';
 	if (caleventsarr[elid].data!=null) {
@@ -227,7 +232,7 @@ function showcalcontentsid(elid) {
 				} else {
 					html += caleventsarr[elid].data[i].name;
 				}
-				html += ' Due '+caleventsarr[elid].data[i].time;
+				html += ' Due'+stemDueAt(caleventsarr[elid].data[i].time);
 				if (caleventsarr[elid].data[i].allowlate==1) {
 					html += ' <a href="redeemlatepass.php?cid='+cid+'&aid='+caleventsarr[elid].data[i].id+'">Use LatePass</a>';
 				}
@@ -241,11 +246,11 @@ function showcalcontentsid(elid) {
           if (caleventsarr[elid].data[i].ver > 1) {
             html += ' <a href="addassessment2.php?cid='+cid+'&id='+caleventsarr[elid].data[i].id+'">Settings</a>';
             html += ' <a href="addquestions2.php?cid='+cid+'&aid='+caleventsarr[elid].data[i].id+'">Questions</a>';
-            html += ' <a href="gb-itemanalysis2.php?cid='+cid+'&aid='+caleventsarr[elid].data[i].id+'">Grades</a>';
+            html += ' <a href="gb-itemanalysis2.php?cid='+cid+'&aid='+caleventsarr[elid].data[i].id+'">Results</a>';
           } else {
   					html += ' <a href="addassessment.php?cid='+cid+'&id='+caleventsarr[elid].data[i].id+'">Settings</a>';
   					html += ' <a href="addquestions.php?cid='+cid+'&aid='+caleventsarr[elid].data[i].id+'">Questions</a>';
-  					html += ' <a href="gb-itemanalysis.php?asid=average&cid='+cid+'&aid='+caleventsarr[elid].data[i].id+'">Grades</a>';
+  					html += ' <a href="gb-itemanalysis.php?asid=average&cid='+cid+'&aid='+caleventsarr[elid].data[i].id+'">Results</a>';
           }
 				}
 				html += '</li>';
@@ -261,14 +266,14 @@ function showcalcontentsid(elid) {
 				} else {
 					html += caleventsarr[elid].data[i].name;
 				}
-				html += ' Review until '+caleventsarr[elid].data[i].time;
+				html += ' Review until'+(stemDueAt(caleventsarr[elid].data[i].time) || ' the end of the day');
 				if (caleventsarr[elid].data[i].editlink!=null) {
           if (caleventsarr[elid].data[i].ver > 1) {
             html += ' <a href="addassessment2.php?cid='+cid+'&id='+caleventsarr[elid].data[i].id+'">Settings</a>';
           } else {
   					html += ' <a href="addassessment.php?cid='+cid+'&id='+caleventsarr[elid].data[i].id+'">Settings</a>';
           }
-          html += ' <a href="isolateassessgrade.php?cid='+cid+'&aid='+caleventsarr[elid].data[i].id+'">Grades</a>';
+          html += ' <a href="isolateassessgrade.php?cid='+cid+'&aid='+caleventsarr[elid].data[i].id+'">Results</a>';
 				}
 				html += '</li>';
 			} else if (caleventsarr[elid].data[i].type.charAt(0)=='I') {
@@ -315,7 +320,7 @@ function showcalcontentsid(elid) {
 				} else {
 					html += caleventsarr[elid].data[i].name;
 				}
-				html += ' New Threads Due '+caleventsarr[elid].data[i].time;
+				html += ' New Threads Due'+stemDueAt(caleventsarr[elid].data[i].time);
 				if (caleventsarr[elid].data[i].allowlate==1) {
 					html += ' <a href="redeemlatepassforum.php?cid='+cid+'&fid='+caleventsarr[elid].data[i].id+'">Use LatePass</a>';
 				}
@@ -334,7 +339,7 @@ function showcalcontentsid(elid) {
 				} else {
 					html += caleventsarr[elid].data[i].name;
 				}
-				html += ' Replies Due '+caleventsarr[elid].data[i].time;
+				html += ' Replies Due'+stemDueAt(caleventsarr[elid].data[i].time);
 				if (caleventsarr[elid].data[i].allowlate==1) {
 					html += ' <a href="redeemlatepassforum.php?cid='+cid+'&fid='+caleventsarr[elid].data[i].id+'">Use LatePass</a>';
 				}

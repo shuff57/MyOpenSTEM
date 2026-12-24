@@ -263,9 +263,9 @@
 			}
 			if ($now <= $enddate) {
 				if ($activeInterval > 0) {
-					$penaltyNotice = sprintf(_('A penalty of %d%% every %d hours will apply to work done after the due date, %s.'), $activePenalty, $activeInterval, tzdate("D n/j/y, g:i a", $enddate));
+					$penaltyNotice = sprintf(_('A penalty of %d%% every %d hours will apply to work done after the due date, %s.'), $activePenalty, $activeInterval, stemDate($enddate));
 				} else {
-					$penaltyNotice = sprintf(_('A penalty of %d%% will apply to work done after the due date, %s.'), $activePenalty, tzdate("D n/j/y, g:i a", $enddate));
+					$penaltyNotice = sprintf(_('A penalty of %d%% will apply to work done after the due date, %s.'), $activePenalty, stemDate($enddate));
 				}
 			} else {
 				$currentPenaltyPct = ExceptionFuncs::calcEffectiveLatePenaltyPct($now, $enddate, $exceptionpenalty, $exceptionpenaltyinterval, $overridepenalty, $overrideinterval, $overridescope, $manualexceptionend);
@@ -290,9 +290,9 @@
 			if ($LPneeded==1) {
 				echo '<p>';
 				if ($limitedByCourseEnd) {
-					echo sprintf("You can redeem one LatePass for an extension up to the course end date, %s. ", tzdate("D n/j/y, g:i a", $courseenddate));
+					echo sprintf("You can redeem one LatePass for an extension up to the course end date, %s. ", stemDate($courseenddate));
 				} else if ($limitedByLPcutoff) {
-					echo sprintf("You can redeem one LatePass for an extension up to the cutoff date, %s. ", tzdate("D n/j/y, g:i a", $LPcutoff));
+					echo sprintf("You can redeem one LatePass for an extension up to the cutoff date, %s. ", stemDate($LPcutoff));
 				} else {
 					echo "You can redeem one LatePass for a ".Sanitize::encodeStringForDisplay($latepasshrs)." hour extension on this assessment. ";
 				}
@@ -304,9 +304,9 @@
 			} else {
 				echo "<p>Each LatePass gives a ".Sanitize::encodeStringForDisplay($latepasshrs)." hour extension on this assessment. ";
 				if ($limitedByCourseEnd) {
-					echo sprintf("You would need %d LatePasses to reopen this assignment up to the course end date, %s. ", $LPneeded, tzdate("D n/j/y, g:i a", $courseenddate));
+					echo sprintf("You would need %d LatePasses to reopen this assignment up to the course end date, %s. ", $LPneeded, stemDate($courseenddate));
 				} else if ($limitedByLPcutoff) {
-					echo sprintf("You would need %d LatePasses to reopen this assignment up to the cutoff date, %s. ", $LPneeded, tzdate("D n/j/y, g:i a", $LPcutoff));
+					echo sprintf("You would need %d LatePasses to reopen this assignment up to the cutoff date, %s. ", $LPneeded, stemDate($LPcutoff));
 				} else {
 					echo "You would need $LPneeded LatePasses to reopen this assignment. ";
 				}

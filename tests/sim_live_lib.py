@@ -152,7 +152,7 @@ class Student:
         self.page.wait_for_function("document.body.innerText.indexOf('Score on last try') >= 0", timeout=15000)
         self.page.wait_for_timeout(500)
         text = self.page.locator("body").inner_text().replace("\u2068", "").replace("\u2069", "")  # the app isolates numbers
-        m = re.search(r"Score on last try: (\S+) of (\S+) pts", text)
+        m = re.search(r"Score on last try: (\S+) of (\S+) \(", text)
         return self.calls[n:], ((float(m.group(1)), float(m.group(2))) if m else None)
 
     def close(self):

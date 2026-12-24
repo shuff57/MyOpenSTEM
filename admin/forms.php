@@ -507,7 +507,7 @@ switch($action) {
 					if (!empty($entry['clearmfa'])) { $desc[] = _('2-factor authentication disabled'); }
 					if (!empty($entry['anonymized'])) { $desc[] = _('User anonymized'); }
 					if (count($desc) == 0) { $desc[] = _('Account changed'); }
-					echo '<tr><td>'.Sanitize::encodeStringForDisplay(date('n/j/y g:i a', (int) $when)).'</td><td>';
+					echo '<tr><td>'.Sanitize::encodeStringForDisplay(stemDate((int) $when)).'</td><td>';
 					echo implode('<br>', array_map('Sanitize::encodeStringForDisplay', $desc)).'</td><td>';
 					if (!empty($entry['by'])) {
 						echo Sanitize::encodeStringForDisplay($bynames[$entry['by']] ?? $entry['by']);
@@ -917,7 +917,7 @@ switch($action) {
 		if ($action=="modify" && $line['cleanupdate']>1) {
 			$courseid = $id;
 			echo '<p>'._('This class has been scheduled for data cleanup, on ');
-			echo tzdate('F j, Y', $line['cleanupdate']).'. ';
+			echo stemDay($line['cleanupdate']).'. ';
 			echo _('On that date, all student data in this course will be deleted as part of our data management policies, but the course itself will be untouched.');
 			echo _('If you need a long-term copy of student grades, it is recommended you ');
 			echo '<a href="../course/gb-export.php?cid='.$courseid.'&export=true">'._('export the gradebook').'</a>. ';
@@ -1637,8 +1637,8 @@ switch($action) {
 		$query .= "WHERE ifps.peerid=ifp.id ORDER BY ifps.starttime DESC, ifps.id DESC LIMIT 1)";
 		$stm = $DBH->query($query);
 		while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
-			$lastpull = $row['lastpull'] > 0 ? tzdate("n/j/y", $row['lastpull']) : _('Never');
-			$uspull = $row['uspull'] === null ? _('Never') : tzdate("n/j/y", $row['uspull']);
+			$lastpull = $row['lastpull'] > 0 ? stemDay($row['lastpull']) : _('Never');
+			$uspull = $row['uspull'] === null ? _('Never') : stemDay($row['uspull']);
 
 			printf("<tr><td>%s</td><td>%s</td>", Sanitize::encodeStringForDisplay($row['peername']),
 				Sanitize::encodeStringForDisplay($row['peerdescription']));

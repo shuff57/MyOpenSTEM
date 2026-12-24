@@ -3,6 +3,16 @@ import { FluentBundle, FluentResource } from '@fluent/bundle';
 import { createFluentVue } from 'fluent-vue';
 
 import enMessages from './locales/en.ftl?raw';
+import '../../../javascript/stemwords.js';
+
+// the site's one way to write a score, for every template: $score, $points, $percent
+export const stemWords = {
+  install (app) {
+    const { score, points, percent } = window.stemWords;
+    Object.assign(app.config.globalProperties, { $score: score, $points: points, $percent: percent });
+  }
+};
+
 const enBundle = new FluentBundle('en');
 enBundle.addResource(new FluentResource(enMessages));
 export const fluent = createFluentVue({

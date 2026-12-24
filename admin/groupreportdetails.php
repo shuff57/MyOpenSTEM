@@ -138,7 +138,7 @@ if ($myrights < 100 && (($myspecialrights&32)!=32)) {
 	$groupdata = array();
     while ($line = $stm->fetch(PDO::FETCH_ASSOC)) {
       $line['role'] = getRoleNameByRights($line['rights']);
-      $line['lastaccess'] = ($line['lastaccess']>0) ? date("n/j/y",$line['lastaccess']) : _("Never");
+      $line['lastaccess'] = ($line['lastaccess']>0) ? stemDay($line['lastaccess']) : _("Never");
       $thisstucnt = 0;
       $thisownerstucnt = 0;
       $thiscoursecnt = 0;
@@ -173,7 +173,7 @@ if ($myrights < 100 && (($myspecialrights&32)!=32)) {
 }
 
 /******* begin html output ********/
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261223\"></script>\n";
 require_once "../header.php";
 
 if ($overwriteBody==1) {

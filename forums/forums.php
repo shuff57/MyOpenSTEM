@@ -265,7 +265,7 @@ if ($searchtype == 'thread') {
 			$line = $threaddata[$tid];
 			if (isset($postcount[$line['id']])) {
 				$posts = $postcount[$line['id']];
-				$lastpost = tzdate("F j, Y, g:i a",$maxdate[$line['id']]);
+				$lastpost = stemDate($maxdate[$line['id']]);
 			} else {
 				$posts = 0;
 				$lastpost = '';
@@ -393,7 +393,7 @@ if ($searchtype == 'thread') {
 			$name = "{$line['LastName']}, {$line['FirstName']}";
 		}
 		echo "<br/>Posted by: <span class='pii-full-name'>" . Sanitize::encodeStringForDisplay($name) . "</span>, ";
-		echo tzdate("F j, Y, g:i a",$line['postdate']);
+		echo stemDate($line['postdate']);
 
 		echo "</div><div class=blockitems>";
 		if($line['files']!='') {
@@ -532,7 +532,7 @@ if ($searchtype == 'thread') {
 		if (isset($threadcount[$line['id']]) && $threadcount[$line['id']] > 0) {
 			$threads = $threadcount[$line['id']];
 			//$posts = $postcount[$line['id']];
-			$lastpost = tzdate("F j, Y, g:i a",$maxdate[$line['id']]);
+			$lastpost = stemDate($maxdate[$line['id']]);
 		} else {
 			$threads = 0;
 			//$posts = 0;

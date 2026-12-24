@@ -900,8 +900,8 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	  	$line['drilljson'] = json_decode($line['drilljson'], true);
 	  }
       if ($taken) {
-          // the reason sits under More options, beside the settings it concerns
-          $page_isTakenMsg = "<p>"._('Students have started this assignment.')." <a href=\"isolateassessgrade.php?cid=$cid&aid=".Sanitize::onlyInt($_GET['id'])."\" target=\"_blank\">"._('See their scores')."</a></p>\n";
+          // the reason sits under More settings, beside the settings it concerns
+          $page_isTakenMsg = "<p>"._('Students have started this assignment.')." <a href=\"isolateassessgrade.php?cid=$cid&aid=".Sanitize::onlyInt($_GET['id'])."\" target=\"_blank\">"._('Results')."</a></p>\n";
       } else {
           $page_isTakenMsg = "";
       }

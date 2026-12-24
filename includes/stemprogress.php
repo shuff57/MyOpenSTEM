@@ -265,7 +265,7 @@ function stemWaitingUrl($cid, $item)
         . '&from=waiting' . ($item['attempts'] > 1 ? '&av=' . $item['attempt'] : '');
 }
 
-/** The list on the "Work to grade" page */
+/** The list on the "To grade" page */
 function stemWaitingHtml($list, $cid)
 {
     if (count($list) == 0) {
@@ -275,7 +275,7 @@ function stemWaitingHtml($list, $cid)
     foreach ($list as $item) {
         $byAid[$item['aid']][] = $item;
     }
-    $out = '<section class="stem-waiting" aria-label="' . _('Waiting to be graded') . '">';
+    $out = '<section class="stem-waiting" aria-label="' . _('To grade') . '">';
     $out .= '<p><a class="abutton primary" href="../' . Sanitize::encodeStringForDisplay(stemWaitingUrl($cid, $list[0]))
         . '">' . _('Start grading') . '</a></p>';
     foreach ($byAid as $items) {
@@ -289,7 +289,7 @@ function stemWaitingHtml($list, $cid)
             }
             $out .= '<li><a href="../' . Sanitize::encodeStringForDisplay(stemWaitingUrl($cid, $item)) . '">'
                 . Sanitize::encodeStringForDisplay($item['student']) . '</a> <span>'
-                . Sanitize::encodeStringForDisplay($what . ' · ' . sprintf(_('turned in %s'), tzdate('D n/j, g:i a', $item['turnedin'])))
+                . Sanitize::encodeStringForDisplay($what . ' · ' . sprintf(_('turned in %s'), stemDate($item['turnedin'])))
                 . '</span></li>';
         }
         $out .= '</ul>';
@@ -317,19 +317,20 @@ function stemCountWords($groups)
  * @param array  $names   uid => "First Last"
  * @param array  $detail  uid => extra words after a name ("3 of 5", "80%")
  * @param string $viewUrl link to a student's work, without the uid
+ * @param array  $facts   what else to say in the line above the names ("50 points")
  */
-function stemGroupList($groups, $names, $detail, $viewUrl, $scores = [], $openNotStarted = false)
+function stemGroupList($groups, $names, $detail, $viewUrl, $scores = [], $openNotStarted = false, $facts = [])
 {
     $sections = [
-        'grade' => _('Needs grading'),
+        'grade' => _('To grade'),
         'none' => _('Not started'), // who to chase comes first
         'started' => _('Started, not finished'),
         'finished' => _('Finished'),
         'excused' => _('Excused'),
     ];
-    $out = '<section class="stem-who" aria-labelledby="stem-who-heading"><h2 id="stem-who-heading">'
-        . _('Who has finished') . '</h2><p class="stem-who-sum">' . Sanitize::encodeStringForDisplay(stemCountWords($groups))
-        . '</p><dl>';
+    $out = '<section class="stem-who" aria-labelledby="stem-who-heading"><h2 id="stem-who-heading" class="sr-only">'
+        . _('Who has finished') . '</h2><p class="stem-who-sum">'
+        . stemBits(array_merge([stemCountWords($groups)], $facts)) . '</p><dl>';
     foreach ($sections as $key => $label) {
         if (($key === 'grade' || $key === 'excused') && count($groups[$key]) == 0) {
             continue;
@@ -393,7 +394,7 @@ function stemUncountedCategories($cid)
  * graded yet), or under 60% of the points on graded work. Only assignments that count in the gradebook are
  * looked at. Unscored, excused and not-yet-due work counts for nothing, and unfinished work behind a
  * prerequisite isn't called missing.
- * @return array list of ['uid'=>int, 'name'=>string, 'missing'=>int, 'scored'=>int, 'avg'=>?float]
+ * @return array list of ['uid'=>int, 'name'=>string, 'missing'=>int (of these, 'begun'=>int were started), 'scored'=>int, 'avg'=>?float]
  */
 function stemNeedsHelp($cid, $ungraded = null)
 {
@@ -466,6 +467,9 @@ function stemNeedsHelp($cid, $ungraded = null)
                 $graded[] = $uid;
             } else if ($a['reqscorejson'] === '' && max($end, $extended[$aid][$uid] ?? 0) < $now) {
                 $tally[$uid]['missing'] = ($tally[$uid]['missing'] ?? 0) + 1;
+                if (in_array($uid, $groups[$aid]['started'])) {
+                    $tally[$uid]['begun'] = ($tally[$uid]['begun'] ?? 0) + 1;
+                }
             }
         }
         if ($a['ptsposs'] > 0) {
@@ -483,8 +487,8 @@ function stemNeedsHelp($cid, $ungraded = null)
         $scored = $t['scored'] ?? 0;
         $avg = $scored > 0 ? 100 * $t['got'] / $t['poss'] : null; // by points, as a points gradebook totals
         if ($missing >= 2 || ($missing == 1 && $scored == 0) || ($avg !== null && $avg < 60)) {
-            $help[$uid] = ['uid' => $uid, 'missing' => $missing, 'scored' => $scored, 'avg' => $avg,
-                'got' => $t['got'] ?? 0, 'poss' => $t['poss'] ?? 0];
+            $help[$uid] = ['uid' => $uid, 'missing' => $missing, 'begun' => $t['begun'] ?? 0,
+                'scored' => $scored, 'avg' => $avg];
         }
     }
     if (count($help) == 0) {
@@ -502,16 +506,18 @@ function stemNeedsHelp($cid, $ungraded = null)
     return $help;
 }
 
-/** In words, why a student is on the "May need help" list */
+/** In words, why a student is on the "May need help" list. No points: the gradebook's own total counts other work. */
 function stemHelpWhy($row)
 {
     $why = [];
     if ($row['avg'] !== null && $row['avg'] < 60) {
-        $why[] = sprintf(_('On graded work only: %1$s of %2$s points'), round($row['got'], 1), round($row['poss'], 1));
+        $why[] = _('low scores on graded work');
     }
-    if ($row['missing'] > 0) {
-        $why[] = sprintf(ngettext('%d past-due assignment not finished', '%d past-due assignments not finished',
-            $row['missing']), $row['missing']);
+    if ($row['missing'] > $row['begun']) {
+        $why[] = sprintf(_('%d missing'), $row['missing'] - $row['begun']);
+    }
+    if ($row['begun'] > 0) {
+        $why[] = sprintf(_('%d past due and not finished'), $row['begun']);
     }
     if ($row['scored'] == 0) {
         $why[] = _('no graded work yet');
@@ -532,7 +538,7 @@ function stemHelpList($help, $cid)
         $why = stemHelpWhy($row);
         $out .= '<li><a href="gradebook.php?cid=' . intval($cid) . '&amp;stu=' . intval($row['uid']) . '">'
             . Sanitize::encodeStringForDisplay($row['name']) . '</a> <span>'
-            . Sanitize::encodeStringForDisplay(implode(' · ', $why)) . '</span>';
+            . stemBits($why) . '</span>';
         if ($canMessage) {
             $out .= ' <a class="stem-help-message" href="../msgs/msglist.php?cid=' . intval($cid) . '&amp;add=new&amp;to='
                 . intval($row['uid']) . '">' . _('Message') . '<span class="sr-only"> '
@@ -542,8 +548,8 @@ function stemHelpList($help, $cid)
     }
     return $out . '</ul><div class="stem-help-rule"><p>' . _('Most urgent first.') . '</p><details class="noborder"><summary>'
         . _('Why are they listed?') . '</summary><p>'
-        . _('Two or more past-due assignments not finished (one, if nothing is graded yet), or under 60% of the points on finished, graded work.')
-        . ' ' . _('The gradebook % also counts unfinished and ungraded work, so it can be lower.') . '</p></details></div></section>';
+        . _('Two or more past-due assignments missing or not finished (one, if nothing is graded yet), or under 60% of the points on finished, graded work.')
+        . ' ' . _('The percent in the gradebook also counts work that is not finished or graded, so it can be lower.') . '</p></details></div></section>';
 }
 
 // The class page's confirmation after "Assign to students": what was assigned and when students get it.
@@ -563,10 +569,10 @@ function stemAssignedNotice($cid, $aid, $items, $className, $noStudents = false)
         $said[] = _('Add students so they can see it.');
     }
     if ($row['date_by_lti'] == 0 && $row['startdate'] > time()) {
-        $said[] = sprintf(_('Students will first see it %s.'), tzdate('D n/j, g:i a', $row['startdate']));
+        $said[] = sprintf(_('Students will first see it %s.'), stemDate($row['startdate']));
     }
     if ($row['date_by_lti'] == 0 && $row['enddate'] > 0 && $row['enddate'] < 2000000000) {
-        $said[] = sprintf(_('It is due %s.'), tzdate('D n/j, g:i a', $row['enddate']));
+        $said[] = sprintf(_('It is due %s.'), stemDate($row['enddate']));
     }
     if (stemInClosedFolder($items, (int) $row['itemid'])) {
         $said[] = _('It is in a folder your students can\'t open right now.');

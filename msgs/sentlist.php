@@ -258,7 +258,7 @@
 		} else {
 			echo "<td>No</td>";
 		}
-		$senddate = tzdate("F j, Y, g:i a",$line['senddate']);
+		$senddate = stemDate($line['senddate']);
 		echo "<td>$senddate</td></tr>";
 	}
 ?>

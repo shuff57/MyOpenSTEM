@@ -1,6 +1,6 @@
 <template>
   <div v-if="showGBScore" class="pane-header">
-    <strong>{{ $t('summary-recordedscore') }}: {{ gbScore }}%</strong>
+    <strong>{{ $t('summary-recordedscore') }}: {{ gbScore }}</strong>
     <br/>
     <span class="small subdued">
       {{ scoreUsed }}
@@ -43,7 +43,7 @@ export default {
       );
     },
     gbScore () {
-      return Math.round(1000 * this.ainfo.scored_attempt.score / this.ainfo.points_possible) / 10;
+      return this.$score(this.ainfo.scored_attempt.score, this.ainfo.points_possible);
     }
   }
 };

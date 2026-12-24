@@ -5,6 +5,7 @@
 header('P3P: CP="ALL CUR ADM OUR"');
 
 $curdir = rtrim(dirname(__FILE__), '/\\');
+require_once __DIR__ . '/includes/stemwords.php'; // how dates and scores are written
 
 //Look to see if a hook file is defined, and include if it is
 if (isset($CFG['hooks']['validate'])) {

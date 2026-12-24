@@ -351,7 +351,7 @@ require_once "includes/sanitize.php";
 			require_once "header.php";
 			echo "<div class=breadcrumb><a href=\"index.php\">Home</a> &gt; ",_("New User Signup"),"</div>\n";
 			echo '<div id="headerforms" class="pagetitle"><h1>',_('New User Signup'),'</h1></div>';
-			echo "<p>",sprintf(_("Your account with username %s has been created.  If you forget your password, you can ask your instructor to reset your password or use the forgotten password link on the login page."),"<b>" . Sanitize::encodeStringForDisplay($_POST['SID']) . "</b>"),"</p>\n";
+			echo "<p>",sprintf(_("Your account with username %s has been created.  If you forget your password, you can ask your teacher to reset your password or use the forgotten password link on the login page."),"<b>" . Sanitize::encodeStringForDisplay($_POST['SID']) . "</b>"),"</p>\n";
 			if (trim($_POST['courseid'])!='') {
 				$error = '';
 
@@ -507,7 +507,7 @@ require_once "includes/sanitize.php";
 				echo '<p>',_('An email with a password reset link has been sent your email address on record'),': <b>'.Sanitize::emailAddress(obfuscateEmail($email)).'.</b><br/> ';
 				echo _('If you do not see it in a few minutes, check your spam or junk box to see if the email ended up there.'),'<br/>';
 				echo sprintf(_('It may help to add %s to your contacts list.'),'<b>'.Sanitize::encodeStringForDisplay($sendfrom).'</b>'),'</p>';
-				echo '<p>',_('If you still have trouble or the wrong email address is on file, contact your instructor - they can reset your password for you.'),'</p>';
+				echo '<p>',_('If you still have trouble or the wrong email address is on file, contact your teacher - they can reset your password for you.'),'</p>';
 				if (function_exists('getInstructorSupport')) {
 					getInstructorSupport($rights);
 				}
@@ -642,7 +642,7 @@ require_once "includes/sanitize.php";
 				if ($row['lastaccess']==0) {
 					$lastlogin = _("Never");
 				} else {
-					$lastlogin = date("n/j/y g:ia",$row['lastaccess']);
+					$lastlogin = stemDate($row['lastaccess']);
 				}
 				$message .= _("Username").": <b>".Sanitize::encodeStringForDisplay($row['SID'])."</b>.  "._("Last logged in").": " . Sanitize::encodeStringForDisplay($lastlogin). "<br/>";
 
@@ -928,7 +928,7 @@ require_once "includes/sanitize.php";
 			if ($joinWork) {
 				echo '<p class="stem-join-work">', sprintf(ngettext('%d assignment to do', '%d assignments to do', count($joinWork)), count($joinWork));
 				if ($joinDue) {
-					echo ', ', sprintf(count($joinWork) > 1 ? _('first due %s') : _('due %s'), tzdate('D n/j', min($joinDue)));
+					echo ', ', sprintf(count($joinWork) > 1 ? _('first due %s') : _('due %s'), stemDate(min($joinDue)));
 				}
 				echo '.</p>';
 			}

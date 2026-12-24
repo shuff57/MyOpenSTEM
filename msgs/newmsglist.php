@@ -119,7 +119,7 @@
 				$line['name'] = "[Deleted]";
 			}
 			printf("<td>%s</td>", Sanitize::encodeStringForDisplay($line['name']));
-			$senddate = tzdate("F j, Y, g:i a",$line['senddate']);
+			$senddate = stemDate($line['senddate']);
 			echo "<td>$senddate</td></tr>";
 		}
 		echo '</tbody></table>';

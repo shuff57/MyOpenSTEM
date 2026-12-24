@@ -61,7 +61,7 @@ function prepDateDisp(&$out) {
       if ($out[$key] == 2000000000) {
         $out[$key . '_disp'] = _('None');
       } else {
-        $out[$key . '_disp'] = tzdate("D n/j/y, g:i a", $out[$key]);
+        $out[$key . '_disp'] = stemDate($out[$key]);
       }
     }
   }

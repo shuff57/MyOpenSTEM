@@ -4,6 +4,7 @@
 
 Each check is a function named check_*. Exit status 1 if any fails. Restore the data afterwards: a check may write.
 """
+import json
 import os
 import re
 import subprocess
@@ -188,6 +189,21 @@ def run_in_app(name, last_case):
     with open(os.path.join(root, "tests/ui_seed", name)) as script:
         result = subprocess.run(command, stdin=script, capture_output=True, text=True, timeout=600)
     assert result.returncode == 0 and "ok   " + last_case in result.stdout, name + ": " + result.stdout[-2000:]
+    return result.stdout
+
+
+def check_words_rules(browser):
+    """Dates, percents and scores are written one way, never rounded up to a pass, on the server and in the browser."""
+    told = run_in_app("words_rules.php", "every score is written")
+    cases = json.loads(re.search(r"^cases (.*)$", told, re.M).group(1))
+    assert len(cases) > 5, cases
+    page = browser.new_page()
+    page.add_script_tag(path=str(Path(__file__).parents[2] / "javascript/stemwords.js"))
+    for got, possible, marks, want in cases:
+        said = page.evaluate("([got, possible, marks]) => window.stemWords.score(got, possible, marks)",
+                             [got, possible, marks])
+        assert said == want, (got, possible, marks, said, want)
+    page.close()
 
 
 def check_todo_rules(browser):
@@ -204,7 +220,7 @@ def check_teacher_results(browser):
     """Each assignment says how far the class is, and opens to the names."""
     context, page = open_page(browser, "phone", "rrivera")
     go(page, "/course/course.php?cid=1")
-    counts = [text.replace(" \u00b7 See names", "") for text in page.locator(".stem-counts").all_inner_texts()]
+    counts = [text.replace(" \u00b7 Results", "") for text in page.locator(".stem-counts").all_inner_texts()]
     assert counts == ["6 of 8 finished", "5 of 8 finished \u00b7 4 to grade", "4 of 8 finished",
                       "0 of 8 finished"], counts
     page.locator(".stem-counts").nth(2).click()
@@ -214,7 +230,7 @@ def check_teacher_results(browser):
     assert "Maya Chen" in groups["finished"], groups
     assert "Priya Nair" in groups["started"] and "2 of 4" in groups["started"], groups
     assert "Sam Whitfield" in groups["none"], groups
-    scores = [int(n) for n in re.findall(r"scored (\d+)%", groups["finished"])]
+    scores = [int(n) for n in re.findall(r"\((\d+)%\)", groups["finished"])]
     assert scores == sorted(scores) and len(scores) > 1, "finished students are not listed lowest first: %s" % scores
     assert page.locator(".stem-who-none a").count() > 0, "a student who has not started cannot be opened"
     rows = page.locator(".stem-who-finished li")
@@ -227,7 +243,7 @@ def check_teacher_results(browser):
     assert not page.locator("#myTable").is_visible(), "the full table is open before anyone asks"
     page.locator(".stem-scores > summary").click()
     assert page.locator("#myTable").is_visible(), "the full table does not open"
-    assert page.locator("#myTable td", has_text="Needs grading").count() == 4, "ungraded work shown as a score"
+    assert page.locator("#myTable td", has_text="To grade").count() == 4, "ungraded work shown as a score"
     average = page.locator("#myTable tr", has_text="Average").inner_text()
     assert "100%" in average, "unscored answers counted as zeros in the average: " + average
     context.close()
@@ -242,7 +258,7 @@ def check_may_need_help(browser):
         assert len(rows) == 2 and "Sam Whitfield" in rows[0] and "Devon Brooks" in rows[1], (path, rows)
         rule = page.locator(".stem-help-rule details")
         assert not rule.locator("p").is_visible(), "the listing rule is open before anyone asks: " + path
-        assert "2 past-due assignments not finished" in rows[0] and "10 of 90 points" in rows[1], (path, rows)
+        assert "2 missing" in rows[0] and "low scores on graded work" in rows[1], (path, rows)
         assert overflow(page) <= 0, path + ": wider than the screen"
     page.locator(".stem-help li a").first.click()
     page.wait_for_url("**/course/gradebook.php?cid=1&stu=*")
@@ -262,7 +278,7 @@ def check_gradebook_readable(browser):
     heading = page.locator("#myTable thead th", has_text="Linear equations practice")
     heading.wait_for()
     assert heading.bounding_box()["width"] >= 80, "column headings squeezed"
-    assert page.locator("#myTable tbody td", has_text="to grade").count() == 4, "unscored answers look like zeros"
+    assert page.locator("#myTable tbody td", has_text="To grade").count() == 4, "unscored answers look like zeros"
     assert page.locator(".stem-row-total").first.is_visible(), "the total is only at the far right"
     assert page.get_by_role("link", name="Grade work (4 waiting)").count() == 1, "the gradebook does not say what waits"
     assert overflow(page) <= 0, "the page itself scrolls sideways"
@@ -310,7 +326,7 @@ def check_grading_list(browser):
     assert overflow(page) <= 0, "the list is wider than the screen"
     page.get_by_role("link", name="Start grading").click()
     page.wait_for_url("**/gbviewassess.php?*from=waiting")
-    page.locator(".breadcrumb a", has_text="Work to grade").click()
+    page.locator(".breadcrumb a", has_text="To grade").click()
     page.wait_for_url("**/course/report-ungraded.php?cid=1")
     page.get_by_text("Search for other work").click()
     page.get_by_label("An assessment score of zero").check()
@@ -339,7 +355,7 @@ def check_grading_screen(browser):
             "a student gets the teacher's controls"
         assert page.locator(".gb-more[open]").count() == 0, "dates and details start open for a student"
         assert page.locator(".gb-yourscore").count() == 1, "a student is not given the view of their own work"
-        assert "0/10" not in page.locator(".gb-yourscore").inner_text(), "a student is shown a zero before grading"
+        assert not re.search(r"\b0(/| of )", page.locator(".gb-yourscore").inner_text()), "a student is shown a zero before grading"
         context.close()
 
         context, page = open_page(browser, "phone", "rrivera")
@@ -350,7 +366,7 @@ def check_grading_screen(browser):
         assert box.input_value() == "", "an ungraded answer shows a score"
         assert page.locator(".gb-todo").count() == 1, "it must say once that it is ungraded"
         shown = re.sub("[" + chr(0x2068) + chr(0x2069) + "]", "", page.locator(".gbmainview").first.inner_text())
-        assert "0/10" not in shown, "work waiting for a grade is shown as a zero"
+        assert "0/10" not in shown and "0 of 10" not in shown, "work waiting for a grade is shown as a zero"
         assert "0 of " in page.locator(".gb-left").inner_text().replace(chr(0x2068), "").replace(chr(0x2069), ""), \
             "no count of what is graded"
         assert "question graded" not in shown, "one question is counted twice"
@@ -380,9 +396,9 @@ def check_grading_screen(browser):
             "the count does not move when the score is saved"
         assert page.get_by_role("button", name=re.compile("^Grade next:")).count() == 1, "nothing left to save, but asked to"
         assert overflow(page) <= 0, "the saved bar is wider than the screen"
-        assert "8/10" in page.locator(".bigquestionwrap .headerpane").inner_text(), \
+        assert "8 of 10" in page.locator(".bigquestionwrap .headerpane").inner_text(), \
             "the question just graded does not show its score"
-        assert page.locator("body").inner_text().count("8/10") == 1, "the only question's score is repeated outside its heading"
+        assert page.locator("body").inner_text().count("8 of 10") == 1, "the only question's score is repeated outside its heading"
         assert "Lucas" not in page.locator("#stem-crumb").inner_text() and page.locator("#stem-crumb").inner_text() == \
             "Priya Nair", "the way back does not end with the student"
         page.reload()
@@ -398,7 +414,7 @@ def check_grading_screen(browser):
         second.wait_for()
         second.fill("5")
         page.get_by_role("button", name="Save Changes").click()
-        page.locator(".gb-saved", has_text="15/50").wait_for()
+        page.locator(".gb-saved", has_text="15 of 50").wait_for()
         context.close()
 
         # the comment editor's toolbar opens under the box, and must not land on any part of the button that saves it
@@ -532,8 +548,8 @@ def check_create_assignment(browser):
             page.get_by_role("button", name="Assign to students").click()
             done = page.locator(".stem-done")
             done.wait_for()
-            said = done.inner_text()
-            assert "Friday practice" in said and "%d/%d," % (wanted.month, wanted.day) in said, said
+            said = done.inner_text().replace(chr(0xa0), " ")  # a date keeps to one line
+            assert "Friday practice" in said and wanted.strftime("%a, %b ") + str(wanted.day) in said, said
             assert ("first see it" in said) == later, said
             assert "Assigned" in said and "Add students so they can see it." in said, said
             assert overflow(page) <= 0, size
@@ -655,11 +671,11 @@ def check_phone_layout(browser):
         go(page, "/course/gradebook.php?cid=1")
         page.locator("#myTable tbody th").first.wait_for()
         assert not page.locator("#myTable thead").inner_text().strip(), "stray column header"
-        comments = page.get_by_role("button", name="Read all comments")
+        comments = page.get_by_role("button", name="Read all feedback")
         box = comments.bounding_box()
         assert box and box["height"] >= 32, "the comments are not a link of their own: %s" % box
         assert page.locator("#myTable tbody tr").count() >= 3, "a student's grades are missing"
-        practice = page.get_by_role("link", name="Explain your reasoning (practice)")
+        practice = page.get_by_role("link", name="Explain your reasoning Practice only")
         assert "aid=2" in practice.get_attribute("href"), "missing work does not lead to its practice"
         assert overflow(page) <= 0
         context.close()
