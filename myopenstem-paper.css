@@ -1566,3 +1566,5 @@ body.stem-paper-shell .midwrapper :is(label, .formright, .form, li, p, span, div
 .stem-done p { margin: 0; }
 .stem-done-mark { display: inline-grid; place-items: center; inline-size: 1.5rem; block-size: 1.5rem; margin-inline-end: .25rem; border-radius: 50%; background: #17702b; color: #fff; font-weight: 700; }
 .stem-course-page #centercontent > .stem-course-actions { margin-block: 0 1rem; }
+/* gradebook scores are a grid of links: an underlined "-" reads as "=", so they underline on hover and focus */
+body.stem-paper-shell .midwrapper table#myTable.stem-gb-all tbody td:not(:first-child) a:not(:hover, :focus-visible) { text-decoration: none; }
