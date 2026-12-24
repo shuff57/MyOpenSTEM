@@ -193,7 +193,7 @@ $(function() {
 function makeofflineeditable(el) {
 	var anchors = document.getElementsByTagName("a");
 	for (var i=0;i<anchors.length;i++) {
-		if (bits=anchors[i].href.match(/addgrades.*gbitem=(\d+)/)) {
+		if (anchors[i].closest("#myTable td") && (bits=anchors[i].href.match(/addgrades.*gbitem=(\d+)/))) {
 			if (!anchors[i].textContent.match(/\d/)) { // "No score yet"
 			    type = "newscore";
 			} else {
@@ -213,6 +213,10 @@ function makeofflineeditable(el) {
 	}
 	document.getElementById("savechgbtn").style.display = "";
 	el.onclick = null;
+	// the menu would cover the first box
+	el.closest("details").open = false;
+	var first = document.querySelector('#myTable td input[name*="score["]');
+	if (first) { first.focus(); }
 }
 // a cell's score without the words that go with it, such as "3 of 5 answered"
 function stemScoreText(td) {
@@ -359,4 +363,99 @@ function gbSetHdrOffset() {
 	set();
 	window.addEventListener("resize", set);
 	if (window.ResizeObserver) { new ResizeObserver(set).observe(t.tHead.rows[0]); }
+}
+
+// "Select ..." in a page's More menu: tick boxes by the rows and a bar with what can be done for the ticked ones
+function stemSelecting(form, selector) {
+	var bar = document.getElementById("stem-gb-bulk");
+	var start = form.ownerDocument.querySelector('a[href="#stem-gb-bulk"]');
+	if (!bar || !start) { return; } // teachers only
+	function boxes() { return Array.from(form.querySelectorAll(selector)); }
+	function selecting(on) {
+		form.classList.toggle("stem-selecting", on);
+		form.querySelectorAll(".stem-tick").forEach(function (cell) { cell.hidden = !on; });
+		bar.hidden = !on;
+		if (!on) { boxes().forEach(function (box) { box.checked = false; }); }
+		count();
+	}
+	function count() {
+		var ticked = boxes().filter(function (box) { return box.checked; }).length;
+		bar.querySelector(".stem-ticked").textContent = ticked;
+		bar.querySelectorAll(".stem-needs-tick").forEach(function (button) { button.disabled = ticked === 0; });
+		if (ticked > 0 && bar.hidden) { selecting(true); }
+	}
+	// "Select all" and "Clear" tick the boxes in their own click handlers, so count after those have run
+	form.addEventListener("click", function () { setTimeout(count, 0); });
+	form.addEventListener("change", count);
+	start.addEventListener("click", function (event) {
+		event.preventDefault();
+		start.closest("details").open = false;
+		selecting(true);
+		(boxes()[0] || bar).focus();
+	});
+	bar.querySelector(".stem-gb-done").addEventListener("click", function () {
+		selecting(false);
+		start.closest("details").querySelector("summary").focus();
+	});
+	count(); // coming back with Back: the browser keeps the ticks
+}
+
+// One student's grades: the row menus and choosing several assignments
+function stemStudentGrades() {
+	var form = document.getElementById("qform");
+	if (!form) { return; }
+	stemSelecting(form, 'input[name$="chk[]"]');
+	form.querySelectorAll("button[data-confirm]").forEach(function (button) {
+		button.addEventListener("click", function () {
+			if (!confirm(button.dataset.confirm)) { return; }
+			// this row alone, whatever else is ticked
+			form.querySelectorAll('input[name$="chk[]"]').forEach(function (box) {
+				box.checked = box.closest("tr") === button.closest("tr");
+			});
+			postGBform(button.value);
+		});
+	});
+}
+
+// The class gradebook: choosing students, and the list of students a phone gets in place of the wide table.
+function stemGradebook() {
+	var form = document.getElementById("qform");
+	var table = document.getElementById("myTable");
+	var pick = document.getElementById("stem-gb-pick");
+	var sort = document.getElementById("stem-gb-sort");
+	if (!form || !table) { return; }
+	stemSelecting(form, 'input[name="checked[]"]');
+
+	// one assignment at a time: its scores stand where the percent stood
+	function show() {
+		var col = pick.value;
+		table.classList.toggle("stem-gb-one", col !== "");
+		document.querySelectorAll(".stem-gb-ways").forEach(function (ways) { ways.hidden = ways.dataset.col !== col; });
+		Array.from(table.tBodies[0].rows).forEach(function (row) {
+			Array.from(row.cells).forEach(function (cell) {
+				cell.classList.toggle("stem-picked", col !== "" && cell.cellIndex === Number(col));
+			});
+		});
+	}
+	// the Sort list presses the column's own button, in the heading a phone does not show
+	function order() {
+		var cells = Array.from(table.tHead.rows[0].cells);
+		var cell = cells[0];
+		if (sort.value === "low") {
+			cell = pick.value !== "" ? cells[pick.value]
+				: cells.find(function (c) { return /%\s*$/.test(c.textContent); }) || cell;
+		}
+		var button = cell.querySelector("button.tsortbtn");
+		if (!button) { return; }
+		cell.removeAttribute("aria-sort");
+		cell.direction = "descending"; // turned round by the press
+		button.click();
+	}
+	pick.addEventListener("change", function () {
+		show();
+		if (sort.value === "low") { order(); }
+	});
+	sort.addEventListener("change", order);
+	show();
+	if (sort.value !== "name") { order(); }
 }

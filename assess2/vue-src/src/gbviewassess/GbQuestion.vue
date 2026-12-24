@@ -12,7 +12,7 @@
 <script>
 export default {
   name: 'GbQuestion',
-  props: ['qdata', 'qn', 'disabled'],
+  props: ['qdata', 'qn', 'disabled', 'showanswer'],
   data: function () {
     return {
       rendered: false
@@ -35,8 +35,22 @@ export default {
       window.initSageCell(this.$refs.thisqwrap);
       window.initlinkmarkup(this.$refs.thisqwrap);
       window.imathasAssess.init(this.qdata.jsparams, true, this.$refs.thisqwrap);
+      if (this.showanswer) {
+        this.showAnswers();
+      }
       this.rendered = true;
       this.$emit('qloaded', this.$refs.thisqwrap);
+    },
+    // a teacher reads the right answer beside a wrong one, with no button to press first
+    showAnswers () {
+      this.$refs.thisqwrap.querySelectorAll('.keywrap').forEach(key => {
+        const answer = key.querySelector('span[id^=ans]');
+        if (answer !== null && answer.childNodes.length > 0) {
+          answer.classList.remove('hidden');
+          key.querySelector('button')?.setAttribute('aria-expanded', 'true');
+          key.dataset.label = this.$t('gradebook-correct_answer');
+        }
+      });
     }
   },
   mounted () {

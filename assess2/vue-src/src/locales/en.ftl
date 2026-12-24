@@ -613,7 +613,6 @@ icons-rubric = Rubric
 icons-none = 
 
 # Gradebook
-gradebook-detail_title = Student work
 gradebook-started = Started
 gradebook-lastchange = Last change
 gradebook-time_onscreen = 
@@ -662,9 +661,26 @@ gradebook-return = Back to Gradebook
 gradebook-back_grades = Back to your grades
 gradebook-show_instructions = Show instructions
 gradebook-hide_instructions = Hide instructions
-gradebook-grade_title = Grade work
 gradebook-saved_position = Saved. {$done} of {$total} graded, {$left} left.
 gradebook-still_saving = Still saving. Keep this page open.
+gradebook-still_saving_n = Still saving ({ $n } s). Keep this page open.
+gradebook-try_again = Try again
+gradebook-nothing = Nothing to save yet. Give a score or feedback first.
+gradebook-scores_changed = { $n ->
+    [one] 1 score changed
+   *[other] { $n } scores changed
+}
+gradebook-not_saved_yet = Not saved yet
+gradebook-opening_next = Saved. Opening the next one.
+gradebook-still_waiting = Waiting for a grade
+gradebook-now = on screen
+gradebook-next = next
+gradebook-turned_in = Turned in { $date }, on time
+gradebook-turned_in_late = Turned in { $date }, late
+gradebook-correct_answer = Correct answer:
+gradebook-no_credit = No credit
+gradebook-half_credit = Half credit
+gradebook-enter_saves = Enter saves
 gradebook-position = {$done} of {$total} graded
 gradebook-all_graded = That was the last one waiting.
 gradebook-your_score = Your score: {$score}
@@ -679,12 +695,12 @@ gradebook-graded_of = { $total ->
     [one] { $done } of 1 question graded.
    *[other] { $done } of { $total } questions graded.
 }
-gradebook-more = Dates, attempts and other actions
+gradebook-more = More
 gradebook-add_general = Feedback on the whole assignment
 gradebook-back_waiting = Back to the To grade list
 gradebook-save_grade_next = Save and grade next: { $name }
 gradebook-grade_next = Grade next: { $name }
-gradebook-next_student = Next Student
+gradebook-next_student = Next student
 gradebook-saved_score = Saved. Score in gradebook: { $score }
 gradebook-out_of = of { $n }
 gradebook-gb_score = Score in Gradebook
@@ -706,9 +722,9 @@ gradebook-hide_fb = Questions with Feedback
 gradebook-hide_nowork = Questions without Work
 gradebook-hide_unans = Unanswered questions
 gradebook-quick_grade = Quick grade
-gradebook-saving = Saving...
+gradebook-saving = Saving…
 gradebook-saved = Saved
-gradebook-save_fail = Error saving
+gradebook-save_fail = Not saved. Check your connection, then try again.
 gradebook-clear_completely_msg = Delete all student attempts, as if the student never started the assignment. If the student takes the assignment, they will get new versions of all questions.
 gradebook-clear_all_work_msg = Delete all student work, but retain the most recent question versions.
 gradebook-clear_attempt_regen_msg = Delete this assignment attempt completely. If the student retakes the assignment, they will get new versions of all questions.

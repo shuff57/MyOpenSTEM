@@ -13,6 +13,9 @@
  *  scores    JSON string with keys of form av-qn-qv-pn, or gen
  *  feedback  JSON string with keys of the form av-g, or av-qn-qv
  *  unexcuse  (optional) if set, remove the excused status for this assessment
+ *  save      (optional) which save this is: a name for the open page, "-", and a number that goes up. The same
+ *            save sent again, or one that arrives after a later one from its page, changes nothing and gets
+ *            the scores as they now stand
  *  A scores value of "x" for gen excuses the assessment rather than overriding
  *
  * Returns: success or error message
@@ -86,6 +89,23 @@ if (!$assess_record->hasRecord()) {
   exit;
 }
 
+// the record is locked from here on, so of two copies of one save the second always sees the first
+$saveid = $_POST['save'] ?? '';
+$saveid = is_string($saveid) && preg_match('/^([a-z0-9]{8,40})-(\d{1,9})$/', $saveid, $m) ? [$m[1], (int) $m[2]] : null;
+if ($saveid !== null && $assess_record->hasGbSave(...$saveid)) {
+  $assess_record->saveRecordIfNeeded(); // nothing to save: lets go of the lock
+  $out = $assess_record->getGbScore();
+  $out['assess_info'] = $assess_record->getGbAssessScoresAndQVersions();
+  $out['newscores'] = $assess_record->getScoresAfterOverrides($scores);
+  if (isset($scores['gen']) || !empty($_POST['unexcuse'])) {
+    $stm = $DBH->prepare("SELECT 1 FROM imas_excused WHERE userid=? AND type='A' AND typeid=?");
+    $stm->execute(array($uid, $aid));
+    $out['assess_excused'] = $stm->fetchColumn() ? 1 : 0;
+  }
+  echo json_encode($out, JSON_INVALID_UTF8_IGNORE);
+  exit;
+}
+
 // an assessment override of "x" means excuse the assessment, not an override
 $excuseChange = null;
 if (isset($scores['gen']) && is_string($scores['gen']) && strtolower(trim($scores['gen'])) === 'x') {
@@ -108,6 +128,9 @@ if (isset($_POST['releasescore'])) {
   if ($assess_record->setManuallyReleased($_POST['releasescore']==1)) {
     $changes['manually_released'] = ($_POST['releasescore']==1)?1:0;
   }
+}
+if ($saveid !== null) {
+  $assess_record->addGbSave(...$saveid);
 }
 $assess_record->saveRecord();
 

@@ -189,7 +189,11 @@
 	$itemAnalysisPage = $aver > 1 ? 'gb-itemanalysis2.php' : 'gb-itemanalysis.php';
 	echo '<div id="headerisolateassessgrade" class="pagetitle stem-title-row"><h1>';
 	echo Sanitize::encodeStringForDisplay($name).'</h1>';
-	echo '<div class="stem-title-actions"><a class="abutton" href="'.$itemAnalysisPage.'?cid='.$cid.'&amp;aid='.$aid.'">'._('Results by question').'</a></div></div>';
+	$stemByQuestion = '<a class="abutton" href="'.$itemAnalysisPage.'?cid='.$cid.'&amp;aid='.$aid.'">'._('Results by question').'</a>';
+	if ($aver <= 1) { // the old player has no line of its own to put it on
+		echo '<div class="stem-title-actions">', $stemByQuestion, '</div>';
+	}
+	echo '</div>';
 	if ($isteacher) {
 		require_once '../includes/stemassignment.php';
 		echo stemAssignmentTabs($cid, $aid, $aver > 1, 'results');
@@ -366,7 +370,7 @@
 		$stemNeedsGrading = array_flip($groups['grade']);
 		$stemStarted = array_flip($groups['started']);
 		$detail = [];
-		$stemScores = [];
+		$stemScores = $stemWhen = [];
 		foreach ($groups['started'] as $uid) {
 			$state = stemRecordStates([$aid], $uid)[$aid] ?? null;
 			if ($state !== null && $state['total'] !== null) {
@@ -374,26 +378,40 @@
 			}
 		}
 		foreach ($lines as $line) {
+			$stemWhen[$line['userid']] = (int) $line['lastchange'];
 			if (in_array($line['userid'], $groups['finished']) && $totalpossible > 0 && !isset($stemNeedsGrading[$line['userid']])) {
 				$stemScores[$line['userid']] = 100 * $line['score'] / $totalpossible;
 				$detail[$line['userid']] = stemScore($line['score'], $totalpossible, $stemMarks);
 			}
 		}
-		echo stemGroupList($groups, $names, $detail, "../assess2/gbviewassess.php?cid=$cid&aid=$aid&from=isolate", $stemScores, isset($teacherid), $stemFacts);
+		$stemMay = ['open' => $isteacher, 'link' => $stemByQuestion];
+		if ($isteacher) {
+			$here = "isolateassessgrade.php?cid=$cid&aid=$aid";
+			$stemMay['message'] = stemMessageSetting($cid) < 4;
+			$stemMay['messageAll'] = $stemMay['message'] ? $here . '&masssend=Message&nolimit=true' : '';
+			$stemMay['time'] = $here . '&massexception=1';
+			foreach (count($groups['grade']) > 0 ? stemWaitingList($cid) : [] as $item) {
+				if ($item['aid'] == $aid && isset($names[$item['uid']])) {
+					$stemMay['grade'] = '../' . stemWaitingUrl($cid, $item);
+					break;
+				}
+			}
+		}
+		echo stemGroupList($groups, $names, $detail, $stemWhen, "../assess2/gbviewassess.php?cid=$cid&aid=$aid&from=isolate", $stemScores, $stemFacts, $stemMay);
 		//opened already when the teacher has just changed what the table shows, or there's work to submit
 		$stemTableOpen = $hasUA > 0 || isset($_GET['secfilter']) || isset($_GET['scoretype']);
 		echo '<details class="stem-scores"' . ($stemTableOpen ? ' open' : '') . '><summary>'
-			. _('All scores, times and actions') . '</summary>';
+			. _('Time spent, feedback and actions for several students') . '</summary>';
 	}
-
-	echo '<form method="post" id="sform" action="isolateassessgrade.php?cid='.$cid.'&aid='.$aid.'">';
 
 	if ($hasUA > 0) {
-		echo '<p>',_('One or more students have work that is not turned in.');
+		// a form of its own, or Enter on a tick box would press this
+		echo '<form method="post" action="isolateassessgrade.php?cid='.$cid.'&aid='.$aid.'"><p>',_('One or more students have work that is not turned in.');
 		echo ' <button type="submit" name="submitua" value="submitua">',_('Turn it in now'),'</button>';
 		echo '<br/><span class=small>',_('This only turns in work that is past due or out of time.');
-		echo '</span></p>';
+		echo '</span></p></form>';
 	}
+	echo '<form method="post" id="sform" action="isolateassessgrade.php?cid='.$cid.'&aid='.$aid.'">';
 
     echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261223\"></script>\n";
     

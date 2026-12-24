@@ -167,7 +167,7 @@ echo '<div class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
 
 echo stemWaitingHtml(stemWaitingList($cid), $cid);
 
-echo '<details class="stem-grade-more"><summary>'._('Search for other work').'</summary>';
+echo '<details class="stem-grade-more"><summary>'._('Find other work or change a score').'</summary>';
 echo '<form id="grade-search" class="cpmid stem-grade-search" method="post">';
 echo '<div class="stem-gradebook-filters">';
 echo '<label>'._('Gradebook category');

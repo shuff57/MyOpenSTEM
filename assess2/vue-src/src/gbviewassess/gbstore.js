@@ -13,6 +13,7 @@ export const store = reactive({
   exitUrl: '',
   inTransit: false,
   saving: '',
+  leaving: false, // saved, and on the way to the next student
   badScores: {},
   scoreDirty: false,
   errorMsg: null,
@@ -29,6 +30,12 @@ export const store = reactive({
     qn: 0
   }
 });
+
+// Each save from this page has a number, so the server records it once however often it is sent.
+const page = Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+let lastSave = null; // the last one sent: { number, body, release, go }
+let request = null; // the one now on its way
+let unsure = {}; // keys sent in a save that got no answer: they may be on the server, so later saves repeat them
 
 export const actions = {
   loadGbAssessData (loadtexts, callback, keepversion) {
@@ -258,28 +265,56 @@ export const actions = {
       Object.keys(store.feedbacks).length === 0 &&
       !releaseonsave
     ) {
-      store.saving = 'saved';
       store.scoreDirty = false;
-      if (exit) {
-        window.location = window.exiturl;
-      } else if (nextstu) {
-        window.location = nextstuurl;
+      if (exit || nextstu) {
+        store.leaving = true;
+        window.location = exit ? window.exiturl : nextstuurl;
+      } else if (store.saving !== 'saved') { // Enter once more after a save: what it said is still true
+        store.saving = 'nothing';
       }
       return;
     }
-    const qs = store.queryString;
+    const body = {
+      scores: JSON.stringify(store.scoreOverrides),
+      feedback: JSON.stringify(store.feedbacks),
+      practice: store.ispractice ? 1 : 0
+    };
+    if (releaseonsave) {
+      body.releasescore = 1;
+    }
+    // the same scores after a failed save are that save again; anything else is a new one
+    const again = store.saving === 'save_fail' && lastSave !== null &&
+      Object.keys(body).length === Object.keys(lastSave.body).length &&
+      Object.keys(body).every(key => body[key] === lastSave.body[key]);
+    lastSave = {
+      number: lastSave === null ? 1 : lastSave.number + (again ? 0 : 1),
+      body: body,
+      release: releaseonsave,
+      go: exit ? window.exiturl : nextstuurl
+    };
+    this.sendSave();
+  },
+  // Stop waiting for the save on its way and send the same one again
+  resendSave () {
+    if (request !== null) {
+      const waiting = request;
+      request = null; // its answer no longer matters
+      waiting.abort();
+      this.sendSave();
+    }
+  },
+  sendSave () {
+    const releaseonsave = lastSave.release;
     store.inTransit = true;
     store.saving = 'saving';
     store.errorMsg = null;
     const data = new FormData();
-    data.append('scores', JSON.stringify(store.scoreOverrides));
-    data.append('feedback', JSON.stringify(store.feedbacks));
-    data.append('practice', store.ispractice ? 1 : 0);
-    if (releaseonsave) {
-      data.append('releasescore', 1);
+    for (const key in lastSave.body) {
+      data.append(key, lastSave.body[key]);
     }
-    window.$.ajax({
-      url: store.APIbase + 'gbsave.php' + qs,
+    data.append('save', page + '-' + lastSave.number);
+    const sent = window.$.ajax({
+      url: store.APIbase + 'gbsave.php' + store.queryString,
       type: 'POST',
       dataType: 'json',
       data: data,
@@ -289,26 +324,29 @@ export const actions = {
         withCredentials: true
       },
       crossDomain: true
-    })
+    });
+    request = sent;
+    sent
       .done(response => {
+        if (request !== sent) {
+          return;
+        }
         if (response.hasOwnProperty('error')) {
+          store.saving = 'save_fail';
           this.handleError(response.error);
           return;
         }
-        store.saving = 'saved';
         store.scoreDirty = false;
+        unsure = {};
 
-        if (exit || nextstu) {
+        if (lastSave.go) {
           store.scoreOverrides = {};
           store.feedbacks = {};
-        }
-        if (exit) {
-          window.location = window.exiturl;
-          return;
-        } else if (nextstu) {
-          window.location = nextstuurl;
+          store.leaving = true;
+          window.location = lastSave.go;
           return;
         }
+        store.saving = 'saved';
 
         // update store.assessInfo with the new scores so it
         // can tell if we change anything
@@ -406,10 +444,18 @@ export const actions = {
         }
       })
       .fail(response => {
-        store.saving = 'save_fail';
+        if (request === sent) {
+          store.saving = 'save_fail';
+          for (const key of Object.keys(store.scoreOverrides).concat(Object.keys(store.feedbacks))) {
+            unsure[key] = true;
+          }
+        }
       })
       .always(response => {
-        store.inTransit = false;
+        if (request === sent) {
+          request = null;
+          store.inTransit = false;
+        }
       });
   },
   clearLPblock () {
@@ -696,7 +742,7 @@ export const actions = {
       }
       // an answer waiting for a grade shows as empty, so typing 0 is a new score
       const waiting = qdata.singlescore ? needsGrade(qdata) : qdata.parts[pn]?.req_manual;
-      if (qdata.parts[pn] && qdata.parts[pn].try > 0 && !waiting &&
+      if (qdata.parts[pn] && qdata.parts[pn].try > 0 && !waiting && !unsure[key] &&
         (score === '' || !scoreChanged)
       ) {
         // same as existing - don't submit as an override
@@ -732,7 +778,7 @@ export const actions = {
         isNew = false;
       }
     }
-    if (isNew) {
+    if (isNew || unsure[key]) {
       store.feedbacks[key] = feedback;
     } else {
       delete store.feedbacks[key];

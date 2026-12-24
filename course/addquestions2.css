@@ -480,8 +480,28 @@ td.qinassess .stem-added {
     .teacher-authoring :is(.stem-pick, .questions-in-assessment) > tbody {
         display: block;
     }
-    .teacher-authoring .questions-in-assessment > thead,
+    .teacher-authoring .questions-in-assessment > thead:not(:has(#defpts)),
+    .teacher-authoring .questions-in-assessment > thead th:not(:has(#defpts)),
     .teacher-authoring .stem-pick > thead th:not(:first-child) {
+        display: none;
+    }
+    /* of the headings a phone keeps the one with a box in it: the points a question gets unless it says otherwise */
+    .teacher-authoring .questions-in-assessment > thead:has(#defpts),
+    .teacher-authoring .questions-in-assessment > thead:has(#defpts) > tr {
+        display: block;
+    }
+    .teacher-authoring .questions-in-assessment > thead th:has(#defpts) {
+        display: flex;
+        align-items: center;
+        gap: .4rem;
+        inline-size: auto;
+        padding: .25rem .5rem;
+    }
+    .teacher-authoring .questions-in-assessment > thead th:has(#defpts),
+    .teacher-authoring .questions-in-assessment > thead th:has(#defpts) :is(label, .small) {
+        font-size: 1rem;
+    }
+    .teacher-authoring .questions-in-assessment > thead th:has(#defpts) > br {
         display: none;
     }
     .teacher-authoring .stem-pick > thead :is(th, label, tr),

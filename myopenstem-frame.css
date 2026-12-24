@@ -351,6 +351,7 @@ body.stem-paper-shell .mainbody :is(.dropdown-toggle, summary):has(> .stem-item-
 }
 
 .stem-tool-panel:not(:has(h2)) {
+    grid-template-columns: 1fr;
     inline-size: 16rem;
 }
 
@@ -367,7 +368,7 @@ body.stem-paper-shell .mainbody :is(.dropdown-toggle, summary):has(> .stem-item-
     list-style: none;
 }
 
-.stem-paper-shell .stem-tool-panel li a {
+.stem-paper-shell .midwrapper .stem-tool-panel li > :is(a, button.linkbutton) {
     display: flex;
     align-items: center;
     min-block-size: var(--stem-control-row-height);
@@ -377,7 +378,7 @@ body.stem-paper-shell .mainbody :is(.dropdown-toggle, summary):has(> .stem-item-
 
 /* a tint under the pointer, only where there is one: on a touch screen it would stay after the tap */
 @media (hover: hover) {
-    .stem-tool-panel li a:hover {
+    .stem-paper-shell .midwrapper .stem-tool-panel li > :is(a, button.linkbutton):hover {
         background: var(--stem-tint);
     }
 
@@ -490,7 +491,7 @@ body.stem-paper-shell :is(a, button, input, select, textarea, summary, [tabindex
 }
 
 /* ---- One notice, in four tints: done, take care, wrong, information ---- */
-body.stem-paper-shell :is(.stem-help, .stem-why, .stem-done, .stem-sofar, .stem-course-preview-note, .authoring-alert, .authoring-status, .enrollment-problem, .enrollment-note, .stem-login-error, .stem-issue-notice, .assessment-availability, .scoreresult, .seqscoreresult, .gb-teachersaid, p.noticetext):where(:not(:empty)) {
+body.stem-paper-shell :is(.stem-help:not(.stem-menu-button), .stem-why, .stem-done, .stem-sofar:not(.stem-standing *), .stem-standing, .stem-course-preview-note, .authoring-alert, .authoring-status, .enrollment-problem, .enrollment-note, .stem-login-error, .stem-issue-notice, .assessment-availability, .scoreresult, .seqscoreresult, .gb-teachersaid, p.noticetext):where(:not(:empty)) {
     box-sizing: border-box;
     max-inline-size: none;
     margin-block: 0 1.25rem;
@@ -507,7 +508,7 @@ body.stem-paper-shell :is(.stem-done, .authoring-status, .scoreresult.correct, .
     background: var(--stem-done-fill);
 }
 
-body.stem-paper-shell :is(.stem-help, .stem-why, .authoring-alert, .scoreresult.partial, .seqscoreresult.partial, p.noticetext):where(:not(:empty)) {
+body.stem-paper-shell :is(.stem-help:not(.stem-menu-button), .stem-why, .authoring-alert, .scoreresult.partial, .seqscoreresult.partial, p.noticetext):where(:not(:empty)) {
     border-color: var(--stem-care-edge);
     background: var(--stem-care-fill);
 }
@@ -526,7 +527,7 @@ body.stem-paper-shell :is(.enrollment-problem, .stem-login-error, .scoreresult.i
 }
 
 /* the name of a card, a tab, a column heading and a cell full of scores are not links in a sentence */
-.stem-paper-shell .midwrapper :is(.courselist > li > a, .itemhdr .title a, .stem-todo li a, #viewbuttoncont a, .stem-tool-panel a, .stem-roster-row-actions li > *, .menubutton a, .vuetablist a, table#myTable.stem-gb-all tbody td:not(:first-child) a:not(:has(.stem-to-grade)), table.gb td a.lal):not(:hover, :focus-visible) {
+.stem-paper-shell .midwrapper :is(.courselist > li > a, .itemhdr .title a, .stem-todo li a, #viewbuttoncont a, .stem-tool-panel a, .stem-tool-panel li > button, .stem-roster-row-actions li > *, .menubutton a, .vuetablist a, table#myTable.stem-gb-all tbody td:not(:first-child) a:not(:has(.stem-to-grade)), table.gb td a.lal):not(:hover, :focus-visible) {
     text-decoration: none;
 }
 
@@ -561,11 +562,11 @@ body.stem-paper-shell :is(.enrollment-problem, .stem-login-error, .scoreresult.i
     }
 
     /* one with words beside it keeps its line and takes the room above and below */
-    .stem-paper-shell .midwrapper :is(.stem-comments a, .stem-ask-teacher a, .stem-class-status > a, .stem-help li > p a, .itemhdr:not(.stem-work) .title a, .stem-added-actions > a, .gb-after > a, .stem-waiting li a, dd li a):where(:not(.abutton, .stem-counts)) {
+    .stem-paper-shell .midwrapper :is(.stem-comments a, .stem-ask-teacher a, .stem-class-status > a, .stem-help li > p a, .itemhdr:not(.stem-work) .title a, .stem-added-actions > a, .gb-after > a):where(:not(.abutton, .stem-counts)) {
         padding-block: .7rem;
     }
 
-    .stem-paper-shell .midwrapper :is(.stem-class-status > a, .stem-waiting li a):where(:not(.abutton)) {
+    .stem-paper-shell .midwrapper .stem-class-status > a:where(:not(.abutton)) {
         margin-block: -.7rem;
     }
 
@@ -642,7 +643,8 @@ body.stem-paper-shell :is(.enrollment-problem, .stem-login-error, .scoreresult.i
         padding: .75rem;
     }
 
-    .stem-paper-shell .stem-tool-panel li a {
+    .stem-paper-shell .midwrapper .stem-tool-panel li > :is(a, button.linkbutton) {
         min-block-size: var(--stem-control-height);
+        margin: 0;
     }
 }

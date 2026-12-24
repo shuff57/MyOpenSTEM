@@ -83,7 +83,7 @@ function stemUnfinished($cid, $uid = null)
 /**
  * Answers waiting for a person to grade them, by the same test as course/report-ungraded.php: the latest try
  * of the latest version of a question is marked -2 and has no score override or comment.
- * @return array aid => uid => list of ['qn'=>0-based question, 'attempt'=>0-based attempt]
+ * @return array aid => uid => list of ['qn'=>0-based question, 'attempt'=>0-based attempt, 'answer'=>its first words]
  */
 function stemUngraded($cid, $aids, $uid = null)
 {
@@ -114,7 +114,7 @@ function stemUngraded($cid, $aids, $uid = null)
                     $lasttry = end($part);
                     if (($lasttry['raw'] ?? 0) == -2 && !isset($qver['scoreoverride'][$pn]) && empty($qver['feedback'])) {
                         $out[$row['assessmentid']][$row['userid']][] = ['qn' => $qn, 'attempt' => $attempt,
-                            'attempts' => count($data['assess_versions'])];
+                            'attempts' => count($data['assess_versions']), 'answer' => stemAnswerStart($lasttry['stuans'] ?? '')];
                         break;
                     }
                 }
@@ -122,6 +122,23 @@ function stemUngraded($cid, $aids, $uid = null)
         }
     }
     return $out;
+}
+
+/** The first words of a written answer, for a list; the name of the file when one was turned in */
+function stemAnswerStart($answer, $length = 70)
+{
+    if (!is_string($answer)) {
+        return '';
+    }
+    if (preg_match('/@FILE:([^@]*)@/', $answer, $file)) {
+        return sprintf(_('File: %s'), basename($file[1]));
+    }
+    $words = html_entity_decode(strip_tags(str_replace(['<br', '</p>', '</li>', '</div>'], [' <br', ' </p>', ' </li>', ' </div>'], $answer)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $words = trim(preg_replace('/[\s\x{A0}]+/u', ' ', $words) ?? '');
+    if (mb_strlen($words) <= $length) {
+        return $words;
+    }
+    return rtrim(preg_replace('/\s+\S*$/u', '', mb_substr($words, 0, $length)), ' ,.;:') . '…';
 }
 
 /**
@@ -208,10 +225,10 @@ function stemGroups($cid, $aids, $roster, $ungraded = null)
 }
 
 /**
- * Work waiting for the teacher to grade, in grading order: assignment by due date, then student last name.
+ * Work waiting for the teacher to grade, in grading order: assignment by due date, then who turned it in first.
  * Covers the same students as the "to grade" counts.
  * @return array list of ['aid','uid','assignment','student','turnedin','questions'=>1-based numbers,
- *                    'attempt'=>0-based first attempt with work waiting,'attempts'=>how many the student has]
+ *                    'answer'=>the first words of the first answer waiting, 'attempt'=>0-based first attempt with work waiting,'attempts'=>how many the student has]
  */
 function stemWaitingList($cid, $ungraded = null)
 {
@@ -227,7 +244,7 @@ function stemWaitingList($cid, $ungraded = null)
     $names = [];
     $stm = $DBH->prepare("SELECT iar.assessmentid,iar.userid,iar.lastchange,iu.FirstName,iu.LastName
         FROM imas_assessment_records AS iar JOIN imas_users AS iu ON iu.id=iar.userid
-        WHERE iar.assessmentid IN ($ph) ORDER BY iu.LastName,iu.FirstName");
+        WHERE iar.assessmentid IN ($ph) ORDER BY iar.lastchange,iu.LastName,iu.FirstName");
     $stm->execute($aids);
     while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
         $times[$row['assessmentid']][$row['userid']] = $row['lastchange'];
@@ -251,7 +268,7 @@ function stemWaitingList($cid, $ungraded = null)
             }
             ksort($questions);
             $out[] = ['aid' => (int) $aid, 'uid' => (int) $uid, 'assignment' => $a['name'], 'student' => $student,
-                'turnedin' => (int) $times[$aid][$uid], 'questions' => array_keys($questions),
+                'turnedin' => (int) $times[$aid][$uid], 'questions' => array_keys($questions), 'answer' => $first['answer'],
                 'attempt' => $first['attempt'], 'attempts' => $first['attempts']];
         }
     }
@@ -265,7 +282,15 @@ function stemWaitingUrl($cid, $item)
         . '&from=waiting' . ($item['attempts'] > 1 ? '&av=' . $item['attempt'] : '');
 }
 
-/** The list on the "To grade" page */
+/** "Question 1", or "Attempt 2, Questions 1, 3" when a student has more than one */
+function stemWaitingWhat($item)
+{
+    $what = count($item['questions']) == 1 ? sprintf(_('Question %d'), $item['questions'][0])
+        : sprintf(_('Questions %s'), implode(', ', $item['questions']));
+    return $item['attempts'] > 1 ? sprintf(_('Attempt %d'), $item['attempt'] + 1) . ', ' . $what : $what;
+}
+
+/** The list on the "To grade" page: per assignment one button and one row per student, whoever turned it in first on top */
 function stemWaitingHtml($list, $cid)
 {
     if (count($list) == 0) {
@@ -275,26 +300,29 @@ function stemWaitingHtml($list, $cid)
     foreach ($list as $item) {
         $byAid[$item['aid']][] = $item;
     }
-    $out = '<section class="stem-waiting" aria-label="' . _('To grade') . '">';
-    $out .= '<p><a class="abutton primary" href="../' . Sanitize::encodeStringForDisplay(stemWaitingUrl($cid, $list[0]))
-        . '">' . _('Start grading') . '</a></p>';
-    foreach ($byAid as $items) {
-        $out .= '<h2 id="waiting-' . $items[0]['aid'] . '">' . Sanitize::encodeStringForDisplay($items[0]['assignment']) . ' <span>'
-            . sprintf(_('%d to grade'), count($items)) . '</span></h2><ul>';
-        foreach ($items as $item) {
-            $what = count($item['questions']) == 1 ? sprintf(_('Question %d'), $item['questions'][0])
-                : sprintf(_('Questions %s'), implode(', ', $item['questions']));
-            if ($item['attempts'] > 1) {
-                $what = sprintf(_('Attempt %d'), $item['attempt'] + 1) . ', ' . $what;
-            }
-            $out .= '<li><a href="../' . Sanitize::encodeStringForDisplay(stemWaitingUrl($cid, $item)) . '">'
-                . Sanitize::encodeStringForDisplay($item['student']) . '</a> <span>'
-                . Sanitize::encodeStringForDisplay($what . ' · ' . sprintf(_('turned in %s'), stemDate($item['turnedin'])))
-                . '</span></li>';
+    $out = '';
+    foreach ($byAid as $aid => $items) {
+        // what every row would repeat is said once, over them
+        $whats = array_unique(array_map('stemWaitingWhat', $items));
+        $facts = [count($items) == 1 ? _('1 to grade') : sprintf(_('%d to grade, oldest first'), count($items))];
+        if (count($whats) == 1) {
+            array_unshift($facts, $whats[0]);
         }
-        $out .= '</ul>';
+        $out .= '<section class="stem-waiting" aria-labelledby="waiting-' . $aid . '"><div class="stem-waiting-head"><div><h2 id="waiting-' . $aid . '">'
+            . Sanitize::encodeStringForDisplay($items[0]['assignment']) . '</h2><p>' . stemBits($facts) . '</p></div>'
+            . '<a class="abutton' . ($out === '' ? ' primary' : '') . '" href="../' . Sanitize::encodeStringForDisplay(stemWaitingUrl($cid, $items[0])) . '">'
+            . (count($items) == 1 ? _('Grade 1 answer') : sprintf(_('Grade %d answers'), count($items)))
+            . (count($byAid) > 1 ? '<span class="sr-only"> ' . Sanitize::encodeStringForDisplay($items[0]['assignment']) . '</span>' : '') . '</a></div><ul>';
+        foreach ($items as $item) {
+            $out .= '<li><a href="../' . Sanitize::encodeStringForDisplay(stemWaitingUrl($cid, $item)) . '">'
+                . Sanitize::encodeStringForDisplay($item['student']) . '</a> <span class="stem-waiting-answer">'
+                . (count($whats) == 1 ? '' : Sanitize::encodeStringForDisplay(stemWaitingWhat($item) . ($item['answer'] === '' ? '' : ': ')))
+                . Sanitize::encodeStringForDisplay($item['answer']) . '</span> <span class="stem-waiting-time"><span class="sr-only">'
+                . _('turned in') . ' </span>' . stemDate($item['turnedin']) . '</span></li>';
+        }
+        $out .= '</ul></section>';
     }
-    return $out . '</section>';
+    return $out;
 }
 
 /** @return int how many students an assignment is for */
@@ -323,39 +351,60 @@ function stemCountWords($groups)
 }
 
 /**
- * The named groups shown above the score table of one assignment.
+ * Who has finished one assignment: a line that says how far the class is, then every student by name in groups,
+ * the ones to do something about first.
  * @param array  $groups  one entry of stemGroups
  * @param array  $names   uid => "First Last"
- * @param array  $detail  uid => extra words after a name ("3 of 5", "80%")
+ * @param array  $detail  uid => how far or how well ("3 of 5 answered", "40 of 50 (80%)")
+ * @param array  $when    uid => time the work was turned in
  * @param string $viewUrl link to a student's work, without the uid
- * @param array  $facts   what else to say in the line above the names ("50 points")
+ * @param array  $scores  uid => percent, for the order of the finished ones
+ * @param array  $facts   what else to say in the first line ("50 points")
+ * @param array  $may     what this teacher or tutor can do: 'open' (work not started), 'message', 'time' => address of
+ *                        "Give more time" without the uid, 'grade' => address of the first answer to grade,
+ *                        'messageAll' => address that takes a list of students, 'link' => HTML at the end of the first line
  */
-function stemGroupList($groups, $names, $detail, $viewUrl, $scores = [], $openNotStarted = false, $facts = [])
+function stemGroupList($groups, $names, $detail, $when, $viewUrl, $scores = [], $facts = [], $may = [])
 {
-    $sections = [
-        'grade' => _('To grade'),
-        'none' => _('Not started'), // who to chase comes first
-        'started' => _('Started, not finished'),
-        'finished' => _('Finished'),
-        'excused' => _('Excused'),
-    ];
+    $size = stemGroupSize($groups);
     $out = '<section class="stem-who" aria-labelledby="stem-who-heading"><h2 id="stem-who-heading" class="sr-only">'
-        . _('Who has finished') . '</h2><p class="stem-who-sum">'
-        . stemBits(array_merge([stemCountWords($groups)], $facts)) . '</p><dl>';
-    foreach ($sections as $key => $label) {
-        if (($key === 'grade' || $key === 'excused') && count($groups[$key]) == 0) {
+        . _('Who has finished') . '</h2><div class="stem-who-sum"><div><p>' . stemBits(array_merge([stemCountWords($groups)], $facts)) . '</p>'
+        . ($size == 0 ? '' : '<div class="stem-bar" aria-hidden="true"><span style="inline-size:'
+            . round(100 * count($groups['finished']) / $size) . '%"></span></div>') . '</div>' . ($may['link'] ?? '') . '</div><dl>';
+    $graded = array_diff($groups['finished'], $groups['grade']); // the others are named once, under "To grade"
+    $sections = [
+        'grade' => [_('To grade'), $groups['grade']],
+        'none' => [_('Not started'), $groups['none']],
+        'started' => [_('Started, not finished'), $groups['started']],
+        'finished' => [count($graded) < count($groups['finished']) ? _('Finished and graded') : _('Finished'), $graded],
+        'excused' => [_('Excused'), $groups['excused']],
+    ];
+    foreach ($sections as $key => [$label, $uids]) {
+        if ($key !== 'finished' && count($uids) == 0) {
             continue;
         }
-        $out .= '<div class="stem-who-' . $key . '"><dt>' . $label . ' (' . count($groups[$key]) . ')</dt><dd>';
-        $uids = $groups[$key];
-        usort($uids, function ($a, $b) use ($names, $scores, $key) {
-            if ($key === 'finished') { // lowest first: the ones to look at
-                $by = ($scores[$a] ?? INF) <=> ($scores[$b] ?? INF);
-                if ($by !== 0) {
-                    return $by;
-                }
+        $behind = $key === 'none' || $key === 'started';
+        $label .= ' (' . count($uids) . ')';
+        if ($key === 'finished' && count($uids) > 1 && $scores) {
+            $label .= _(', lowest score first');
+        }
+        $do = '';
+        if ($key === 'grade' && !empty($may['grade'])) {
+            $do = '<a class="abutton primary" href="' . Sanitize::encodeStringForDisplay($may['grade']) . '">'
+                . (count($uids) == 1 ? _('Grade 1 answer') : sprintf(_('Grade %d answers'), count($uids))) . '</a>';
+        } else if ($behind && count($uids) > 1 && !empty($may['messageAll'])) {
+            $do = '<form method="post" action="' . Sanitize::encodeStringForDisplay($may['messageAll']) . '">';
+            foreach ($uids as $uid) {
+                $do .= '<input type="hidden" name="checked[]" value="' . intval($uid) . '">';
             }
-            return strcasecmp($names[$a] ?? '', $names[$b] ?? '');
+            $do .= '<button type="submit">' . sprintf(_('Message all %d'), count($uids)) . '</button></form>';
+        }
+        $out .= '<div class="stem-who-' . $key . '"><dt><span>' . $label . '</span>' . $do . '</dt><dd>';
+        usort($uids, function ($a, $b) use ($names, $scores, $when, $key) {
+            // lowest first, the ones to look at; and the answers in the order they are graded in
+            $by = $key === 'finished' ? ($scores[$a] ?? INF) <=> ($scores[$b] ?? INF)
+                : ($key === 'grade' ? ($when[$a] ?? 0) <=> ($when[$b] ?? 0) : 0);
+            return $by ?: strcasecmp($names[$a] ?? '', $names[$b] ?? '');
         });
         if (count($uids) == 0) {
             $out .= '<span class="stem-who-empty">' . _('Nobody') . '</span>';
@@ -363,13 +412,19 @@ function stemGroupList($groups, $names, $detail, $viewUrl, $scores = [], $openNo
             $out .= '<ul>';
             foreach ($uids as $uid) {
                 $name = Sanitize::encodeStringForDisplay($names[$uid] ?? '');
-                if ($key !== 'excused' && ($key !== 'none' || $openNotStarted)) {
+                if ($key !== 'excused' && ($key !== 'none' || !empty($may['open']))) {
                     $name = '<a href="' . Sanitize::encodeStringForDisplay($viewUrl . '&uid=' . intval($uid))
                         . '">' . $name . '</a>';
                 }
-                $more = ($key !== 'grade' && isset($detail[$uid]))
-                    ? ' <span>' . Sanitize::encodeStringForDisplay($detail[$uid]) . '</span>' : '';
-                $out .= '<li>' . $name . $more . '</li>';
+                $out .= '<li>' . $name . ' <span class="stem-who-how">'
+                    . ($key === 'grade' ? '' : Sanitize::encodeStringForDisplay($detail[$uid] ?? '')) . '</span>';
+                if ($behind) {
+                    $out .= '<span class="stem-help-do">' . stemHelpActions($GLOBALS['cid'], ['uid' => $uid, 'name' => $names[$uid] ?? '',
+                        'late' => []], !empty($may['message']), empty($may['time']) ? '' : $may['time'] . '&uid=' . intval($uid)) . '</span>';
+                } else if (!empty($when[$uid])) {
+                    $out .= ' <span class="stem-who-when"><span class="sr-only">' . _('turned in') . ' </span>' . stemDate($when[$uid]) . '</span>';
+                }
+                $out .= '</li>';
             }
             $out .= '</ul>';
         }
@@ -584,8 +639,11 @@ function stemHelpWhy($row)
     return $why;
 }
 
-/** "Message" and "Give more time", the two things to do for a student who is behind */
-function stemHelpActions($cid, $row, $canMessage)
+/**
+ * "Message" and "Give more time", the two things to do for a student who is behind
+ * @param string $moreTime where "Give more time" goes, when not to the student's late work in the whole class
+ */
+function stemHelpActions($cid, $row, $canMessage, $moreTime = '')
 {
     $name = '<span class="sr-only"> ' . Sanitize::encodeStringForDisplay($row['name']) . '</span>';
     $out = '';
@@ -593,10 +651,12 @@ function stemHelpActions($cid, $row, $canMessage)
         $out .= '<a class="abutton" href="../msgs/msglist.php?cid=' . intval($cid) . '&amp;add=new&amp;to='
             . intval($row['uid']) . '">' . _('Message') . $name . '</a>';
     }
-    if (count($row['late']) > 0) { // more time does nothing for work that is finished
-        $out .= '<a class="abutton" href="gradebook.php?cid=' . intval($cid) . '&amp;massexception=1&amp;uid='
-            . intval($row['uid']) . '&amp;late=' . implode('-', array_map('intval', $row['late'])) . '">'
-            . _('Give more time') . $name . '</a>';
+    if ($moreTime === '' && count($row['late']) > 0) { // more time does nothing for work that is finished
+        $moreTime = 'gradebook.php?cid=' . intval($cid) . '&massexception=1&uid=' . intval($row['uid'])
+            . '&late=' . implode('-', array_map('intval', $row['late']));
+    }
+    if ($moreTime !== '') {
+        $out .= '<a class="abutton" href="' . Sanitize::encodeStringForDisplay($moreTime) . '">' . _('Give more time') . $name . '</a>';
     }
     return $out;
 }
@@ -604,14 +664,17 @@ function stemHelpActions($cid, $row, $canMessage)
 /**
  * The students who may need help, one line each, or nothing when nobody is listed. On a phone it starts
  * folded, so the class's work stays in sight.
+ * @param bool $menu a button that opens the list, for a line of tools
  */
-function stemHelpList($help, $cid)
+function stemHelpList($help, $cid, $menu = false)
 {
     if (count($help) == 0) {
         return '';
     }
     $canMessage = stemMessageSetting($cid) < 4;
-    $out = '<details id="need-help" class="stem-help noborder" open><summary><h2>'
+    $out = $menu ? '<details id="need-help" class="stem-help stem-menu-button noborder"><summary>' . sprintf(_('%d may need help'), count($help))
+        . '</summary><div class="stem-tool-panel"><ul>'
+        : '<details id="need-help" class="stem-help noborder" open><summary><h2>'
         . (count($help) == 1 ? _('1 student may need help') : sprintf(_('%d students may need help'), count($help)))
         . '</h2></summary><ul>';
     foreach ($help as $row) {
@@ -622,9 +685,9 @@ function stemHelpList($help, $cid)
     return $out . '</ul><details class="stem-help-rule noborder"><summary>' . _('Why are they listed?') . '</summary><p>'
         . _('Two or more past-due assignments missing or not finished (one, if nothing is graded yet), or under 60% of the points on finished, graded work.')
         . ' ' . _('Most urgent first.')
-        . ' ' . _('The percent in the gradebook also counts work that is not finished or graded, so it can be lower.') . '</p></details></details>'
-        . '<script>if (matchMedia("(max-width: 480px)").matches && location.hash !== "#need-help") {'
-        . ' document.getElementById("need-help").open = false; }</script>';
+        . ' ' . _('The percent in the gradebook also counts work that is not finished or graded, so it can be lower.') . '</p></details>'
+        . ($menu ? '</div></details>' : '</details><script>if (matchMedia("(max-width: 480px)").matches && location.hash !== "#need-help") {'
+        . ' document.getElementById("need-help").open = false; }</script>');
 }
 
 /**

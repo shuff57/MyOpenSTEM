@@ -4155,6 +4155,28 @@ class AssessRecord
   }
 
   /**
+   * Whether a save from the grading screen, or a later one from the same open page, is already in this record
+   * @param string $page   names the open page
+   * @param int    $number goes up with each new save from that page
+   * @return bool
+   */
+  public function hasGbSave($page, $number) {
+    $this->parseData();
+    return $number <= ($this->data['gbsaves'][$page] ?? 0);
+  }
+
+  /**
+   * Note a save from the grading screen in the record, with the scores it brings. The last few pages are kept.
+   */
+  public function addGbSave($page, $number) {
+    $this->parseData();
+    $saves = $this->data['gbsaves'] ?? array();
+    unset($saves[$page]);
+    $saves[$page] = $number;
+    $this->data['gbsaves'] = array_slice($saves, -5, null, true);
+  }
+
+  /**
    * Save score overrides
    * @param array $scores array with keys av-qn-qv-pn, or gen, or scored-qn-pn
    * @return array $changes array with av-qn-qv-pn, with old and new values
