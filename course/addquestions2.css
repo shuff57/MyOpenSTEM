@@ -117,12 +117,6 @@ tr.textsegmentrow td {
 	background-color: #ffaaaa;
 	padding: 0px 5px;
 }
-
-/* the site theme paints odd rows green, which reads as a status */
-.teacher-authoring .questions-in-assessment tr.odd,
-.teacher-authoring .questions-in-assessment tr.odd > * {
-    background-color: var(--stem-tint, #f4f6f8);
-}
 .zebra tbody tr:nth-of-type(even) {
     background-color: var(--stem-tint, #f4f6f8); /* green read as a status */
 }
@@ -333,45 +327,327 @@ div.tox-tinymce {
     display: none !important;
 }
 
-@media (max-width: 640px) {
-    /* "Q1" says it is the order; the label only wraps */
-    .teacher-authoring .questions-in-assessment > tbody > tr > td.cardlead::before {
-        content: none;
-    }
-    .teacher-authoring .questions-in-assessment > tbody > tr > td.cardlead {
-        flex-basis: auto;
-        min-width: 2.6rem;
-        white-space: nowrap;
-    }
-}
+/* Preview and More on a search result (javascript/qsearch.js) */
+.stem-row-actions { display: inline-flex; align-items: center; gap: .25rem; }
 
-@media (max-width: 640px) {
-    /* the button and the menu name themselves; who wrote a question and how often it was used can wait */
-    .teacher-authoring.addquestions-page table.narrowcards td[data-label="Info"]::before,
-    .teacher-authoring.addquestions-page table.narrowcards td[data-label="Preview"]::before,
-    .teacher-authoring.addquestions-page table.narrowcards td[data-label="Actions"]::before {
-        content: none;
-    }
-    .teacher-authoring .potential-question-list td[data-label="Owner"],
-    .teacher-authoring .potential-question-list td[data-label="Times Used"],
-    .teacher-authoring .potential-question-list td[data-label="Avg Time"] {
-        display: none;
-    }
+/* ---- The question page's two lists: the assignment's own questions, and the library to pick from.
+   The name opens the question, one menu holds the rest, and on a phone a row is two lines. ---- */
+.stem-qname {
+    text-align: start;
 }
-
-/* the add buttons stay with the question list while it scrolls */
+.stem-qtext {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    margin-block-start: .1rem;
+    color: var(--stem-quiet, #3d3d3a);
+    font-size: .9375rem;
+    line-height: 1.4;
+}
+/* no stripes: the theme's are green, which reads as a status */
+.stem-paper-shell .teacher-authoring .questions-in-assessment > tbody > tr:is(.odd, .even):not(.textsegmentrow, .highlight),
+.stem-paper-shell .teacher-authoring .questions-in-assessment > tbody > tr:is(.odd, .even) > td {
+    background: transparent;
+}
+.questions-in-assessment > tbody > tr.textsegmentrow {
+    background: var(--stem-paper, #f5f4ed);
+}
+.splitbtn > button:first-child:has(+ button[hidden]) {
+    border-radius: var(--stem-radius, 4px) !important;
+    border-right: 1px solid var(--stem-border, #d1cfc5);
+}
+.stem-qtype {
+    color: var(--stem-quiet, #3d3d3a);
+}
+.stem-added,
+.stem-qtype-first,
+.stem-pts-word {
+    display: none;
+}
+td.qinassess .stem-added {
+    display: inline;
+    padding: 0 .4rem;
+    border-radius: var(--stem-radius, 4px);
+    background: var(--stem-done-fill, #e6f3e8);
+    color: #17602b;
+    font-size: .875rem;
+    font-weight: 600;
+}
+.stem-pick {
+    width: 100%;
+    border-collapse: collapse;
+}
+.stem-pick > tbody > tr {
+    cursor: pointer;
+}
+.teacher-authoring .stem-pick > tbody > tr.stem-ticked,
+.questions-in-assessment > tbody > tr.highlight,
+.stem-pick > tbody > tr.highlight {
+    background: var(--stem-tint, #e6edf4);
+}
+.stem-pick :is(td, th) {
+    padding: .6rem .5rem;
+    vertical-align: middle;
+}
+.stem-pick :is(td, th):first-child {
+    width: 1.25rem;
+    padding-inline: .5rem;
+}
+:is(.stem-pick, .questions-in-assessment) .stem-qmenu {
+    width: 2.75rem;
+    text-align: end;
+}
+/* a library's name over its questions */
+.stem-pick td[colspan] {
+    width: auto;
+}
 #addbar[data-always] {
-    position: sticky;
-    top: 0;
-    z-index: 30;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
-    margin: 10px 0 0;
-    padding: 8px 0;
+    gap: .25rem .75rem;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    margin: .75rem 0 0;
+    padding: .5rem 0;
     background: var(--stem-surface, #fff);
 }
+.stem-addbar-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .75rem;
+}
+#addbar[data-always]:not(:has(> [data-needs-tick]:not([hidden]))) .stem-addbar-main {
+    flex: 1;
+}
+.stem-so-far {
+    margin-inline-start: auto;
+    color: var(--stem-quiet, #3d3d3a);
+}
+.stem-list-note {
+    margin: 0 0 .5rem;
+    color: var(--stem-quiet, #3d3d3a);
+}
+.stem-list-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    margin-block-start: 1rem;
+}
 
-/* Preview and More on a search result (javascript/qsearch.js) */
-.stem-row-actions { display: inline-flex; align-items: center; gap: .25rem; }
+@media (max-width: 640px) {
+    /* only the add button and its count follow the list: the whole group covered a fifth of a phone screen */
+    .teacher-authoring #addbar[data-always]:not(.sr-only) {
+        display: contents;
+    }
+    #addbar[data-always] > .stem-addbar-main {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        margin-block-start: .25rem;
+        padding: .5rem 0;
+        background: var(--stem-surface, #fff);
+    }
+    /* what can be done with the ticked ones, on one line */
+    .stem-paper-shell .teacher-authoring #addbar > [data-needs-tick]:not([hidden]) {
+        display: inline-block;
+        margin: 0 .25rem .5rem 0;
+    }
+    .stem-paper-shell .midwrapper .teacher-authoring #addbar > button[data-needs-tick],
+    .stem-paper-shell .midwrapper .teacher-authoring #addbar > [data-needs-tick] > button {
+        margin-inline: 0;
+        padding-inline: .3rem;
+    }
+    /* taller to the finger than they look */
+    .stem-paper-shell .teacher-authoring .stem-qname {
+        margin-block: -.6rem -.2rem;
+        padding-block: .6rem .2rem;
+    }
+    .stem-state .stem-change {
+        padding-block: .7rem;
+    }
+    .stem-so-far {
+        margin-inline-start: 0;
+        flex-basis: 100%;
+        font-size: .9375rem;
+    }
+
+    .teacher-authoring :is(.stem-pick, .questions-in-assessment),
+    .teacher-authoring :is(.stem-pick, .questions-in-assessment) > tbody {
+        display: block;
+    }
+    .teacher-authoring .questions-in-assessment > thead,
+    .teacher-authoring .stem-pick > thead th:not(:first-child) {
+        display: none;
+    }
+    .teacher-authoring .stem-pick > thead :is(th, label, tr),
+    .teacher-authoring .stem-pick > thead {
+        display: block;
+    }
+    .teacher-authoring .stem-pick > thead > tr > th:first-child {
+        width: auto;
+        padding: 0;
+    }
+    .teacher-authoring .stem-pick > thead label {
+        display: flex;
+        gap: 1rem;
+        align-items: center;
+        min-height: 2.5rem;
+        padding-inline-start: .25rem;
+    }
+    .teacher-authoring .stem-pick > thead .sr-only {
+        position: static;
+        width: auto;
+        height: auto;
+        margin: 0;
+        clip: auto;
+        clip-path: none;
+        color: inherit;
+        overflow: visible;
+    }
+    .teacher-authoring :is(.stem-pick, .questions-in-assessment) > tbody > tr {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        column-gap: .6rem;
+        align-items: center;
+        padding-block: .5rem;
+        border-block-end: 1px solid var(--stem-border, #d1cfc5);
+    }
+    .stem-paper-shell .teacher-authoring :is(.stem-pick, .questions-in-assessment) > tbody > tr > td {
+        width: auto;
+        max-width: 100%;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        text-align: start;
+    }
+    /* the library: tick, name over question over type, menu; who wrote it and how often it was used can wait */
+    .teacher-authoring .stem-pick > tbody > tr > td {
+        display: none;
+    }
+    .teacher-authoring .stem-pick > tbody > tr > td:nth-child(2) {
+        display: block;
+    }
+    .teacher-authoring .stem-pick > tbody > tr > td:first-child {
+        display: grid;
+        place-items: center;
+        align-self: stretch;
+        min-inline-size: 1.75rem;
+    }
+    .teacher-authoring .stem-pick > tbody > tr > td.stem-qmenu {
+        display: block;
+    }
+    .teacher-authoring .stem-pick > tbody > tr > td[colspan] {
+        display: block;
+        grid-column: 1 / -1;
+    }
+    .stem-pick .stem-qtype-first {
+        display: inline;
+    }
+
+    /* the assignment: number, name over "Number · 10 points", menu */
+    .teacher-authoring .questions-in-assessment > tbody > tr {
+        grid-template-columns: auto auto minmax(0, 1fr) 2.75rem;
+    }
+    .teacher-authoring .questions-in-assessment > tbody > tr > td:first-child {
+        grid-row: 1 / 3;
+    }
+    .teacher-authoring .questions-in-assessment > tbody > tr > .stem-qdesc {
+        grid-column: 2 / 4;
+    }
+    .teacher-authoring .questions-in-assessment > tbody > tr > .stem-qtype {
+        grid-column: 2;
+        grid-row: 2;
+        font-size: .9375rem;
+    }
+    .teacher-authoring .questions-in-assessment > tbody > tr > .stem-qpts {
+        grid-column: 3;
+        grid-row: 2;
+        color: var(--stem-quiet, #3d3d3a);
+        font-size: .9375rem;
+    }
+    .questions-in-assessment .stem-qpts::before {
+        margin-inline-end: .4rem;
+        content: "\00B7";
+    }
+    .questions-in-assessment .stem-pts-word {
+        display: inline;
+    }
+    .teacher-authoring .questions-in-assessment > tbody > tr > .stem-qmenu {
+        grid-column: 4;
+        grid-row: 1 / 3;
+        text-align: end;
+    }
+    .teacher-authoring .questions-in-assessment > tbody > tr > .stem-qfeat {
+        grid-column: 2 / 4;
+        grid-row: 3;
+    }
+    .teacher-authoring .questions-in-assessment > tbody > tr > .stem-qfeat:empty {
+        display: none;
+    }
+    /* still being put together: its tick box and its place in the order come first */
+    .teacher-authoring .questions-in-assessment:not(.stem-started) > tbody > tr {
+        row-gap: .25rem;
+    }
+    .teacher-authoring .questions-in-assessment:not(.stem-started) > tbody > tr > td:first-child {
+        grid-row: 1;
+        justify-self: center;
+    }
+    .teacher-authoring .questions-in-assessment:not(.stem-started) > tbody > tr > td:nth-child(2) {
+        grid-column: 1;
+        grid-row: 2;
+    }
+    .teacher-authoring .questions-in-assessment:not(.stem-started) > tbody > tr > .stem-qmenu {
+        grid-row: 1;
+    }
+    .teacher-authoring .questions-in-assessment:not(.stem-started) > tbody > tr > .stem-qpts {
+        grid-column: 3 / 5;
+    }
+    .teacher-authoring .questions-in-assessment:not(.stem-started) > tbody > tr > .stem-qtype {
+        font-size: .875rem;
+    }
+    .stem-paper-shell .teacher-authoring .questions-in-assessment:not(.stem-started) > tbody > tr > .stem-qpts {
+        font-size: .875rem;
+        white-space: nowrap;
+    }
+    .stem-paper-shell .teacher-authoring .questions-in-assessment .stem-qpts > input[type=number] {
+        width: 3.25rem;
+        padding-inline: .25rem;
+    }
+    /* instructions, and the line over a group, are words and controls rather than a question */
+    .teacher-authoring .questions-in-assessment > tbody > tr:is(.textsegmentrow, :has(> td[colspan])) {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .5rem .6rem;
+    }
+    .teacher-authoring .questions-in-assessment > tbody > tr > td[colspan] {
+        flex: 1 1 calc(100% - 7rem);
+        min-width: 0;
+    }
+    .teacher-authoring .questions-in-assessment > tbody > tr:not(.textsegmentrow) > td[colspan] {
+        flex-basis: 8rem;
+    }
+    /* a group's own boxes take the whole width, and none is wider than that */
+    .teacher-authoring .questions-in-assessment > tbody > tr:not(.textsegmentrow) > td[colspan]:has(input) {
+        flex-basis: 100%;
+    }
+    .questions-in-assessment td[colspan] label {
+        white-space: normal;
+    }
+    .questions-in-assessment td[colspan] :is(input, select) {
+        max-width: 100%;
+    }
+    .teacher-authoring .questions-in-assessment > tbody > tr:has(> td[colspan]) > .stem-qmenu {
+        margin-inline-start: auto;
+    }
+    .teacher-authoring .questions-in-assessment > tbody > tr.textsegmentrow {
+        background: var(--stem-paper, #f5f4ed);
+    }
+    .teacher-authoring .questions-in-assessment > tbody > tr.highlight {
+        background: var(--stem-tint, #e6edf4);
+    }
+}

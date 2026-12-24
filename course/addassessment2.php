@@ -6,6 +6,7 @@
 require_once "../init.php";
 require_once "../includes/htmlutil.php";
 require_once "../includes/TeacherAuditLog.php";
+require_once "../includes/stemassignment.php";
 
 if (isset($courseUIver) && $courseUIver == 1) {
 	if (isset($_GET['id'])) {
@@ -49,7 +50,7 @@ if ($from=='gb') {
 }
 
 if (isset($_GET['id'])) {
-	// ends with the assignment's name, once that has been read
+	// ends with "Settings", once the assignment has been read
 } else {
 	$curBreadcrumb .= "New assignment\n";
 }
@@ -170,7 +171,9 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
     require_once "../includes/parsedatetime.php";
         $quickDraft = !isset($_GET['id']) && isset($_POST['quickdraft']);
         $toset['avail'] = $quickDraft ? 0 : Sanitize::onlyInt($_POST['avail']);
-		if (($toset['avail'] == 1 || $quickDraft) && $dates_by_lti == 0) {
+		// a hidden assignment keeps the dates it is given, ready for the day it is shown
+		$datesGiven = isset($_POST['sdatetype'], $_POST['edatetype']);
+		if (($toset['avail'] == 1 || ($toset['avail'] == 0 && $datesGiven)) && $dates_by_lti == 0) {
 			if ($_POST['sdatetype']=='0') {
 				$toset['startdate'] = 0;
 			} else {
@@ -535,7 +538,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			if (!$updategroupset) { // don't change group
 				unset($toset['groupsetid']);
 			}
-			if ($dates_by_lti>0 || $toset['avail'] == 0) { // don't change dates
+			if ($dates_by_lti>0 || ($toset['avail'] == 0 && !$datesGiven)) { // don't change dates
 				unset($toset['startdate']);
 				unset($toset['enddate']);
 			}
@@ -553,8 +556,10 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
       $qarr[':cid'] = $cid;
 			$stm = $DBH->prepare($query);
 			$stm->execute($qarr);
+			$rowschanged = $stm->rowCount();
+			stemNoteDueTime($cid, $curassess['enddate'], $toset['enddate'] ?? 0);
 
-			if ($taken && $stm->rowCount()>0) {
+			if ($taken && $rowschanged>0) {
 				$metadata = array();
 				foreach ($curassess as $k=>$v) {
 					if (isset($toset[$k]) && $toset[$k] != $v) {
@@ -642,6 +647,8 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
                 } else {
 				    header(sprintf('Location: %s/ltihome.php?showhome=true', $GLOBALS['basesiteurl']));
                 }
+			} else if ($from=='addq2') {
+				header(sprintf('Location: %s/course/addquestions2.php?cid=%s&aid=%d&r=%s', $GLOBALS['basesiteurl'], $cid, $assessmentId, $rqp));
 			} else {
 				$btf = isset($_GET['btf']) ? '&folder=' . Sanitize::encodeUrlParam($_GET['btf']) : '';
 				header(sprintf('Location: %s/course/course.php?cid=%s&r=%s', $GLOBALS['basesiteurl'], $cid.$btf, $rqp));
@@ -669,6 +676,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$stm = $DBH->prepare($query);
 			$stm->execute($qarr);
 			$newaid = $DBH->lastInsertId();
+			stemNoteDueTime($cid, null, $toset['date_by_lti'] ? 0 : $toset['enddate']);
       $query = "INSERT INTO imas_items (courseid,itemtype,typeid) VALUES ";
       $query .= "(:courseid, :itemtype, :typeid);";
       $stm = $DBH->prepare($query);
@@ -734,7 +742,11 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
           $line['intro'] = "";
 					$line['avail'] = 1;
           $startdate = time()+60*60;
-          $enddate = time() + 7*24*60*60;
+          // a week out, and on a school day
+          $enddate = strtotime('+7 days');
+          while (tzdate('N', $enddate) > 5) {
+              $enddate = strtotime('+1 day', $enddate);
+          }
           $line['startdate'] = $startdate;
           $line['enddate'] = $enddate;
 					$line['date_by_lti'] = ($dates_by_lti==0)?0:1;
@@ -805,6 +817,9 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
           $minscoretype = 0; //points;
       }
 
+      if (!isset($_GET['id'])) {
+          $coursedeftime = stemLastDueTime($cid) ?? $coursedeftime;
+      }
       $hr = floor($coursedeftime/60)%12;
       $min = $coursedeftime%60;
       $am = ($coursedeftime<12*60)?'am':'pm';
@@ -899,17 +914,9 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	  } else {
 	  	$line['drilljson'] = json_decode($line['drilljson'], true);
 	  }
-      if ($taken) {
-          // the reason sits under More settings, beside the settings it concerns
-          $page_isTakenMsg = "<p>"._('Students have started this assignment.')." <a href=\"isolateassessgrade.php?cid=$cid&aid=".Sanitize::onlyInt($_GET['id'])."\" target=\"_blank\">"._('Results')."</a></p>\n";
-      } else {
-          $page_isTakenMsg = "";
-      }
-
       if (isset($_GET['id'])) {
-				$pageh1 = sprintf(_('Settings: %s'), Sanitize::encodeStringForDisplay($line['name']));
-				$curBreadcrumb .= '<a href="addquestions2.php?cid=' . $cid . '&amp;aid=' . Sanitize::onlyInt($_GET['id']) . '">'
-					. Sanitize::encodeStringForDisplay($line['name']) . '</a> &gt; ' . _('Settings');
+				$pageh1 = Sanitize::encodeStringForDisplay($line['name']);
+				$curBreadcrumb .= _('Settings');
 			} else {
 				$pageh1 = _('New assignment');
 			}
@@ -1024,11 +1031,8 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 
  /******* begin html output ********/
 $placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=080818\"></script>";
-if (!empty($CFG['GEN']['uselocaljs'])) {
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/vue3-4-31.min.js"></script>';
-} else {
-    $placeinhead .= '<script src="https://cdnjs.cloudflare.com/ajax/libs/vue/3.4.31/vue.global.prod.min.js" integrity="sha512-Dg9zup8nHc50WBBvFpkEyU0H8QRVZTkiJa/U1a5Pdwf9XdbJj+hZjshorMtLKIg642bh/kb0+EvznGUwq9lQqQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>';
-}
+// always our own copy: without Vue the whole form stays hidden, and a school may block the outside one
+$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/vue3-4-31.min.js"></script>';
 $placeinhead .= '<script>
 function setAssessmentSections(open) {
     document.querySelectorAll(".stem-assessment-option").forEach(section => { section.open = open; });
@@ -1054,6 +1058,12 @@ document.addEventListener("DOMContentLoaded", function () {
 		var bar = form.querySelector(".stem-save");
 		if (bar) { bar.classList.add("stem-unsaved"); }
 	};
+	// leaving by a tab is quiet until there is something to lose
+	document.querySelectorAll("a[data-stem-leave]").forEach(function (link) {
+		link.addEventListener("click", function (e) {
+			if (form.querySelector(".stem-unsaved") && !confirm(link.dataset.stemLeave)) { e.preventDefault(); }
+		});
+	});
 	// input and change are events a person causes: filling the form on load fires neither
 	form.addEventListener("input", changed);
 	form.addEventListener("change", changed);
@@ -1078,21 +1088,20 @@ if ($overwriteBody==1) {
 	<div id="headeraddassessment" class="pagetitle stem-title-row">
 		<h1><?php echo $pageh1; ?></h1>
 	<?php
-	if (isset($_GET['id'])) {
-		echo '<div class="stem-title-actions">';
-		printf('<a class="abutton" href="addquestions2.php?aid=%d&amp;cid=%s" onclick="return confirm(\''
-            . _('This will discard any changes you have made on this page').'\');">'
-            . _('Questions').'</a>', Sanitize::onlyInt($_GET['id']), $cid);
-		if ($line['password'] !== '') {
-			printf('<a class="abutton" href="assessonetime.php?aid=%d&amp;cid=%s" onclick="return confirm(\''
-				. _('This will discard any changes you have made on this page').'\');">'
-				. _('One-time Passwords').'</a>', Sanitize::onlyInt($_GET['id']), $cid);
-		}
-		echo '</div>';
+	$leave = ' data-stem-leave="' . _('Leave without saving your changes?') . '"';
+	if (isset($_GET['id']) && $line['password'] !== '') {
+		printf('<div class="stem-title-actions"><a class="abutton" href="assessonetime.php?aid=%d&amp;cid=%s"%s>%s</a></div>',
+			Sanitize::onlyInt($_GET['id']), $cid, $leave, _('One-time passwords'));
 	}
 	?>
 	</div>
-	<?php echo $page_isTakenMsg ?>
+	<?php
+	if (isset($_GET['id'])) {
+		echo stemAssignmentTabs($cid, $assessmentId, true, 'settings', $taken || $line['avail'] > 0, $leave);
+	} else {
+		echo stemAssignmentSteps(0);
+	}
+	?>
 
 	<form method=post id="addform" action="<?php echo $page_formActionTag ?>">
 

@@ -932,12 +932,7 @@ if ($hasusername) {
             $coursenewflag = $crow['newflag']; //mysql_result($result,0,6);
             $coursemsgset = $crow['msgset'] % 5;
             $coursetoolset = $crow['toolset'];
-            $coursedeftime = $crow['deftime'] % 10000;
-            if ($crow['deftime'] > 10000) {
-                $coursedefstime = floor($crow['deftime'] / 10000) % 10000;
-            } else {
-                $coursedefstime = $coursedeftime;
-            }
+            [$coursedefstime, $coursedeftime] = stemCourseTimes($crow['deftime']);
             $courseenddate = $crow['enddate'];
             $latepasshrs = max(1,$crow['latepasshrs']) * ($studentinfo['latepassmult'] ?? 1);
             $courseUIver = $crow['UIver'];

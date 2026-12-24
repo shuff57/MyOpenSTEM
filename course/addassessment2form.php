@@ -119,7 +119,7 @@ $vueData = array(
 // Vue template
 ?>
 <div id="app" class="skipmathrender" v-cloak>
-	<label for=name class=form><?php echo _('Assignment name'); ?>:</label>
+	<label for=name class=form><?php echo _('Assignment name'); ?></label>
 	<span class=formright>
 		<input type=text size=30 name=name id=name v-model="name" required>
 	</span><br class=form />
@@ -127,75 +127,57 @@ $vueData = array(
 	<?php if ($isNewAssessment) { ?>
 	<label for="quick-assessment-type" class="form"><?php echo _('Type'); ?></label>
 	<span class="formright">
-		<select id="quick-assessment-type" v-model="subtype">
+		<select id="quick-assessment-type" v-model="subtype" aria-describedby="quick-type-note">
 			<option value="by_question"><?php echo _('Homework'); ?></option>
 			<option value="by_assessment"><?php echo _('Quiz'); ?></option>
 			<option value="drill"><?php echo _('Drill'); ?></option>
 		</select>
+		<span id="quick-type-note" class="stem-field-note" aria-live="polite">{{ typeNote }}</span>
 	</span><br class="form">
 	<?php if (!$vueData['datesbylti']) { ?>
 	<label for="duedate" class="form"><?php echo _('Due'); ?></label>
-	<span class="formright">
+	<span class="formright stem-date-time">
 		<input type="date" id="duedate" name="duedate" value="<?php echo date('Y-m-d', strtotime($edate)); ?>">
 		<label for="duetime" class="sr-only"><?php echo _('Due time'); ?></label>
 		<input type="time" id="duetime" name="duetime" value="<?php echo date('H:i', strtotime($etime)); ?>">
 	</span><br class="form">
 	<?php } ?>
-    <div class="stem-assessment-start">
-        <button type="submit" name="quickdraft" value="1" class="primary" onclick="showinvalid(event)"><?php echo _('Next: add questions'); ?></button>
-        <p><?php echo _('Students see it after you assign it.'); ?></p>
-    </div>
     <details class="stem-assessment-advanced">
         <summary><?= _('More settings') ?></summary>
         <p><button type="submit" name="quickdraft" value="studio" onclick="showinvalid(event)"><?php echo _('Create in assignment studio'); ?></button></p>
 	<?php } ?>
 
 	<div<?= $isNewAssessment ? ' hidden' : '' ?>>
-	<span class=form id=showlabel><?php echo _('Students see it');?>:</span>
-	<span class=formright role=radiogroup aria-labelledby=showlabel>
-		<label>
-			<input type=radio name="avail" value="0" v-model="avail" />
-			<?php echo _('No, it is hidden');?>
-		</label><br/>
-		<label>
-			<input type=radio name="avail" value="1" v-model="avail"/>
-			<?php echo _('Yes, on the dates below');?>
-		</label>
-	</span><br class="form"/>
+	<span class=form id=showlabel><?php echo _('Visible to students');?></span>
+	<div class="formright stem-choices" role=radiogroup aria-labelledby=showlabel>
+		<label><input type=radio name="avail" value="0" v-model="avail" /> <?php echo _('Hidden');?></label>
+		<label><input type=radio name="avail" value="1" v-model="avail"/> <?php echo _('Visible on the dates below');?></label>
+	</div>
 	</div>
 
-	<div v-show="avail==1 && datesbylti==0">
-		<span class=form id=afterlabel><?php echo _('Opens');?>:</span>
-		<span class=formright role=radiogroup aria-labelledby=afterlabel>
-			<label>
-				<input type=radio name="sdatetype" value="0" v-model="sdatetype" />
-				<?php echo _('Right away');?>
-			</label><br/>
-			<label>
-				<input type=radio name="sdatetype" value="sdate" v-model="sdatetype"/>
-				<?php echo _('On');?>
-			</label>
-			<input type=date name="sdate" v-model="sdate" aria-label="<?php echo _('show after date');?>">
-			<?php echo _('at') ?> <input type=time name=stime v-model="stime" aria-label="<?php echo _('show after time');?>">
-		</span><br class="form"/>
+	<?php // each date with one tick box for having none: the boxes are blank while it is ticked, and filling one in unticks it ?>
+	<div class="stem-dates" v-show="datesbylti==0">
+		<div role="group" aria-labelledby="afterlabel">
+			<span class=form id=afterlabel><?php echo _('Opens');?></span>
+			<input type=hidden name="sdatetype" :value="sdatetype">
+			<div class="stem-date-time">
+				<input type=date name="sdate" :value="sdatetype=='0' ? '' : sdate" @input="pickDate('s', 'date', $event)" :required="sdatetype!='0' && datesbylti==0" aria-label="<?php echo _('Opening date');?>">
+				<input type=time name=stime :value="sdatetype=='0' ? '' : stime" @input="pickDate('s', 'time', $event)" :required="sdatetype!='0' && datesbylti==0" aria-label="<?php echo _('Opening time');?>">
+			</div>
+			<label class="stem-choice"><input type=checkbox v-model="sdatetype" true-value="0" false-value="sdate" /> <?php echo _('Right away');?></label>
+		</div>
 
-		<div<?= $isNewAssessment ? ' hidden' : '' ?>>
-		<span class=form id=untillabel><?php echo _('Due');?>:</span>
-		<span class=formright role=radiogroup aria-labelledby=untillabel>
-			<label>
-				<input type=radio name="edatetype" value="2000000000" v-model="edatetype" />
-				<?php echo _('No due date');?>
-			</label><br/>
-			<label>
-				<input type=radio name="edatetype" value="edate" v-model="edatetype"/>
-				<?php echo _('On');?>
-			</label>
-			<input type=date name="edate" v-model="edate" aria-label="<?php echo _('show until date');?>">
-			<?php echo _('at') ?> <input type=time name=etime v-model="etime" aria-label="<?php echo _('show until time');?>">
-		</span><br class="form"/>
+		<div role="group" aria-labelledby="untillabel"<?= $isNewAssessment ? ' hidden' : '' ?>>
+			<span class=form id=untillabel><?php echo _('Due');?></span>
+			<input type=hidden name="edatetype" :value="edatetype">
+			<div class="stem-date-time">
+				<input type=date name="edate" :value="edatetype=='edate' ? edate : ''" @input="pickDate('e', 'date', $event)" :required="edatetype=='edate' && datesbylti==0" aria-label="<?php echo _('Due date');?>">
+				<input type=time name=etime :value="edatetype=='edate' ? etime : ''" @input="pickDate('e', 'time', $event)" :required="edatetype=='edate' && datesbylti==0" aria-label="<?php echo _('Due time');?>">
+			</div>
+			<label class="stem-choice"><input type=checkbox v-model="edatetype" true-value="2000000000" false-value="edate" /> <?php echo _('No due date');?></label>
 		</div>
 	</div>
-	<div v-show="avail==1 && datesbylti>0">
+	<div v-show="datesbylti>0">
 		<span class=form><?php echo _('Due date');?></span>
 		<span class=formright>
 			<?php echo _('The course setting is enabled for dates to be set via LTI');?>.<br/>
@@ -212,24 +194,19 @@ $vueData = array(
 		</span><br class=form />
 	</div>
 
-	<div v-show="avail==1 && (edatetype=='edate' || datesbylti>0)">
-		<span class=form><?php echo _('After the due date');?>:</span>
-		<span class=formright>
-			<label>
-				<input type=checkbox name="allowpractice" value="true" v-model="allowpractice"/>
-				<?php echo _('Keep open for practice that does not change grades');?>
-			</label>
-		</span><br class=form />
-	</div>
+	<label class="stem-choice" v-show="edatetype=='edate' || datesbylti>0">
+		<input type=checkbox name="allowpractice" value="true" v-model="allowpractice"/>
+		<?php echo _('After it is due, keep it open for practice that does not change grades');?>
+	</label>
 
     <details class="stem-assessment-description">
         <summary><?= _('Summary and student instructions') ?></summary>
-	<label for=summary><?php echo _('Summary');?></label>:<br/>
+	<label for=summary><?php echo _('Summary');?></label><br/>
 	<div class=editor>
 		<textarea cols=50 rows=15 id=summary name=summary v-model="summary" style="width: 100%"></textarea>
 	</div><br class=form />
 
-	<label for=intro><?php echo _('Intro/Instructions');?></label>:<br/>
+	<label for=intro><?php echo _('Intro/Instructions');?></label><br/>
 	<?php if (isset($introconvertmsg)) {echo $introconvertmsg;} ?>
 	<div class=editor>
 		<textarea cols=50 rows=20 id=intro name=intro v-model="intro" style="width: 100%"></textarea>
@@ -246,7 +223,7 @@ $vueData = array(
 		<legend class="sr-only"><?php echo _('Assignment options');?></legend>
 		<div v-if="reqscoreOptions.length > 0">
 			<label class=form for="copyfrom">
-				<?php echo _('Copy Options from');?>:
+				<?php echo _('Copy Options from');?>
 			</label>
 			<span class=formright>
 				<select name="copyfrom" id="copyfrom" v-model="copyfrom">
@@ -262,7 +239,7 @@ $vueData = array(
 			</span><br class=form />
 		</div>
 		<div v-show="copyfrom > 0">
-			<span class=form id=alsocopylabel>Also copy:</span>
+			<span class=form id=alsocopylabel>Also copy</span>
 			<span class=formright role=group aria-labelledby=alsocopylabel>
 				<label><input type=checkbox name="copysummary" value=1 /> <?php echo _('Summary');?></label><br/>
 				<label><input type=checkbox name="copyinstr" value=1 /> <?php echo _('Intro/Instructions');?></label><br/>
@@ -280,7 +257,7 @@ $vueData = array(
 			<summary><?= _('Display and attempts') ?></summary>
 			<div class="stem-assessment-option-fields">
 			<div v-show="subtype != 'drill'">
-				<label class=form for="displaymethod"><?php echo _('Display style');?>:</label>
+				<label class=form for="displaymethod"><?php echo _('Display style');?></label>
 				<span class=formright>
 					<select name="displaymethod" id=displaymethod v-model="displaymethod">
 						<option value="skip"><?php echo _('One question at a time');?></option>
@@ -294,7 +271,7 @@ $vueData = array(
 				</span><br class=form />
 			</div>
 
-			<label class="form" for="subtype"><?php echo _('Submission type');?>:</label>
+			<label class="form" for="subtype"><?php echo _('Submission type');?></label>
 			<span class="formright">
 				<select name="subtype" id="subtype" v-model="subtype">
 					<option value="by_question"><?php echo _('Homework-style: new versions of individual questions');?></option>
@@ -308,7 +285,7 @@ $vueData = array(
 			</span><br class=form />
 
 			<div v-if="subtype == 'drill'">
-				<label class=form for="drillstyle"><?php echo _('Drill style');?>:</label>
+				<label class=form for="drillstyle"><?php echo _('Drill style');?></label>
 				<span class=formright>
 					<select name="drillstyle" id="drillstyle" v-model="drillstyle">
 						<option value="time_maxcorrect"><?php echo _('Do as many correct as possible in N seconds');?></option>
@@ -328,11 +305,11 @@ $vueData = array(
 			</div>
 
 			<div v-show="subtype != 'drill'">
-				<span class=form><?php echo _('Versions');?>:</span>
+				<span class=form><?php echo _('Versions');?></span>
 				<span class=formright>
 
 					<label for="defregens" v-show="subtype == 'by_question'">
-						<?php echo _('Number of versions for each question');?>:
+						<?php echo _('Number of versions for each question');?>
 					</label>
 					<label for="defregens" v-show="subtype == 'by_assessment'">
 						<?php echo _('Number of times assessment can be taken');?>:
@@ -373,10 +350,10 @@ $vueData = array(
 			</div>
 
 
-			<span class=form><?php echo _('Tries');?>:</span>
+			<span class=form><?php echo _('Tries');?></span>
 			<span class=formright>
 				<label for="defattempts">
-					<?php echo _('Number of tries on each version of a question');?>:
+					<?php echo _('Number of tries on each version of a question');?>
 				</label>
 				<input type=number min=1 max=100 size=3 id="defattempts"
 					name="defattempts" v-model.number="defattempts" />
@@ -396,7 +373,7 @@ $vueData = array(
 			</span><br class=form />
 
 			<label class="form" for="showscores">
-				<?php echo _('During assessment, show scores');?>:
+				<?php echo _('During assessment, show scores');?>
 			</label>
 			<span class="formright">
 				<select name="showscores" id="showscores" v-model="showscores">
@@ -408,7 +385,7 @@ $vueData = array(
 
 			<div v-show="showansOptions.length > 0">
 				<label class="form" for="showans">
-					<?php echo _('During assessment, show answers');?>:
+					<?php echo _('During assessment, show answers');?>
 				</label>
 				<span class="formright">
 					<select name="showans" id="showans" v-model="showans">
@@ -420,7 +397,7 @@ $vueData = array(
 			</div>
 
 			<label class="form" for="viewingb">
-				<?php echo _('Students can view their work in the gradebook');?>:
+				<?php echo _('Students can view their work in the gradebook');?>
 			</label>
 			<span class="formright">
 				<select name="viewingb" id="viewingb" v-model="viewingb">
@@ -432,7 +409,7 @@ $vueData = array(
 
 			<div v-show="scoresInGbOptions.length > 0">
 				<label class="form" for="scoresingb">
-					<?php echo _('Students can view their scores in the gradebook');?>:
+					<?php echo _('Students can view their scores in the gradebook');?>
 				</label>
 				<span class="formright">
 					<select name="scoresingb" id="scoresingb" v-model="scoresingb">
@@ -445,7 +422,7 @@ $vueData = array(
 
 			<div v-show="ansInGbOptions.length > 0">
 				<label class="form" for="ansingb">
-					<?php echo _('Students can view correct answers in the gradebook');?>:
+					<?php echo _('Students can view correct answers in the gradebook');?>
 				</label>
 				<span class="formright">
 					<select name="ansingb" id="ansingb" v-model="ansingb">
@@ -457,7 +434,7 @@ $vueData = array(
 			</div>
 
 			<label class="form" for="gbcategory">
-				<?php echo _('Gradebook Category');?>:
+				<?php echo _('Gradebook Category');?>
 			</label>
 			<span class="formright">
 				<select name="gbcategory" id="gbcategory" v-model="gbcategory">
@@ -473,14 +450,14 @@ $vueData = array(
 		<details class="stem-assessment-option">
 			<summary><?= _('Calendar, question order and printing') ?></summary>
 			<div class="stem-assessment-option-fields">
-			<label class="form" for="caltag"><?php echo _('Calendar icon');?>:</label>
+			<label class="form" for="caltag"><?php echo _('Calendar icon');?></label>
 			<span class="formright">
-                <label><input name="caltagradio" type="radio" value="usetext" v-model="caltagradio"><?php echo _('Use Text');?>:</label>
+                <label><input name="caltagradio" type="radio" value="usetext" v-model="caltagradio"><?php echo _('Use Text');?></label>
                  <input aria-label="<?php echo _('Calendar icon text');?>" v-show="caltagradio=='usetext'" name="caltag" id="caltag" v-model="caltag" type=text size=8  /> <br />
 				<label><input name="caltagradio" type="radio" value="usename" v-model="caltagradio"><?php echo _('Use Assessment Name');?></label>
 			</span><br class="form" />
 
-			<label class=form for="shuffle"><?php echo _('Shuffle item order');?>:</label>
+			<label class=form for="shuffle"><?php echo _('Shuffle item order');?></label>
 			<span class=formright>
 				<select name="shuffle" id="shuffle" v-model="shuffle">
 					<option value="0"><?php echo _('No');?></option>
@@ -491,7 +468,7 @@ $vueData = array(
 				</select>
 			</span><br class=form />
 
-			<label class=form for="showwork"><?php echo _('Provide "Show Work" boxes');?>:</label>
+			<label class=form for="showwork"><?php echo _('Provide "Show Work" boxes');?></label>
 			<span class=formright>
 				<select name="showwork" id="showwork" v-model="showwork">
 					<option value="0"><?php echo _('No');?></option>
@@ -501,7 +478,7 @@ $vueData = array(
                 </select>
 				<span>
                     <br>
-                    <label for="showworktype"><?php echo _('Work entry type');?>:</label>
+                    <label for="showworktype"><?php echo _('Work entry type');?></label>
                     <select name="showworktype" id="showworktype" v-model="showworktype">
                         <option value="0"><?php echo _('Essay');?></option>
                         <option value="4"><?php echo _('File upload');?></option>
@@ -509,7 +486,7 @@ $vueData = array(
                 </span>
 				<span v-if="showwork > 0">
                     <br>
-                    <label for="showworktype"><?php echo _('Work entry format');?>:</label>
+                    <label for="showworktype"><?php echo _('Work entry format');?></label>
                     <select name="showworkonebox" id="showworkonebox" v-model="showworkonebox">
                         <option value="0"><?php echo _('Separate entry for each question');?></option>
                         <option value="8"><?php echo _('One entry for the whole assessment');?></option>
@@ -577,7 +554,7 @@ $vueData = array(
 		<details class="stem-assessment-option">
 			<summary><?= _('Time limits and access') ?></summary>
 			<div class="stem-assessment-option-fields">
-			<label for="allowlate" class=form><?php echo _('Allow use of LatePasses?');?>:</label>
+			<label for="allowlate" class=form><?php echo _('Allow use of LatePasses?');?></label>
 			<span class=formright>
 				<select name="allowlate" id="allowlate" v-model="allowlate">
 					<option value="0"><?php echo _('None');?></option>
@@ -610,7 +587,7 @@ $vueData = array(
 				</span>
 			</span><br class=form />
 
-			<label for=timelimit class=form><?php echo _('Time Limit');?>:</label>
+			<label for=timelimit class=form><?php echo _('Time Limit');?></label>
 			<span class=formright>
 				<input type=text size=4 name=timelimit id=timelimit v-model="timelimit">
 				<?php echo _('minutes (blank or 0 for none)');?>
@@ -629,7 +606,7 @@ $vueData = array(
 				</span>
 			</span><br class=form />
 
-			<label class=form for=assmpassword><?php echo _('Require Password (blank for none)');?>:</label>
+			<label class=form for=assmpassword><?php echo _('Require Password (blank for none)');?></label>
 			<span class=formright>
 				<input :type="revealpw?'text':'password'" name="assmpassword"
 					id="assmpassword" v-model="assmpassword" autocomplete="new-password">
@@ -638,7 +615,7 @@ $vueData = array(
 				</a>
 			</span><br class=form />
 
-			<label for="reqscoreshowtype" class=form><?php echo _('Show based on another assessment');?>: </label>
+			<label for="reqscoreshowtype" class=form><?php echo _('Show based on another assessment');?></label>
 			<span class=formright>
 				<select id="reqscoreshowtype" name="reqscoreshowtype" v-model="reqscoreshowtype">
 					<option value="-1"><?php echo _('No prerequisite');?></option>
@@ -764,7 +741,7 @@ $vueData = array(
 		<details class="stem-assessment-option">
 			<summary><?= _('Grading and feedback') ?></summary>
 			<div class="stem-assessment-option-fields">
-			<label for="cntingb" class=form><?php echo _('Count');?>:</label>
+			<label for="cntingb" class=form><?php echo _('Count');?></label>
 			<span class=formright>
 				<select name="cntingb" id="cntingb" v-model="cntingb">
 					<option value="1"><?php echo _('Count in Gradebook');?></option>
@@ -774,7 +751,7 @@ $vueData = array(
 				</select>
 			</span><br class=form />
 
-			<label for="minscore" class=form><?php echo _('Minimum score to receive credit');?>:</label>
+			<label for="minscore" class=form><?php echo _('Minimum score to receive credit');?></label>
 			<span class=formright>
 				<input type=text size=4 name=minscore id=minscore v-model="minscore">
 				<select name="minscoretype" v-model="minscoretype" aria-label="<?php echo _('Minimum score type');?>">
@@ -783,7 +760,7 @@ $vueData = array(
 				</select>
 			</span><br class=form />
 
-			<span class="form"><?php echo _('Default Feedback Text');?>:</span>
+			<span class="form"><?php echo _('Default Feedback Text');?></span>
 			<span class="formright">
 				<label>
 					<input type="checkbox" name="usedeffb" v-model="usedeffb">
@@ -797,7 +774,7 @@ $vueData = array(
 			</span><br class="form" />
 
 			<div v-if="allowinstraddtutors">
-				<label for="tutoredit" class="form"><?php echo _('Tutor Access');?>:</label>
+				<label for="tutoredit" class="form"><?php echo _('Tutor Access');?></label>
 				<span class="formright">
 					<select name="tutoredit" id="tutoredit" v-model="tutoredit">
 						<option value="2"><?php echo _('No Access');?></option>
@@ -809,7 +786,7 @@ $vueData = array(
 			</div>
 
 			<label for="exceptionpenaltytype" class=form>
-				<?php echo _('Penalty for questions done while in exception/LatePass');?>:
+				<?php echo _('Penalty for questions done while in exception/LatePass');?>
 			</label>
 			<span class=formright>
 				<select name="exceptionpenaltytype" id="exceptionpenaltytype" v-model="exceptionpenaltytype">
@@ -828,7 +805,7 @@ $vueData = array(
 			</span><br class=form />
 
 			<label for="earlybonus" class=form>
-				<?php echo _('Bonus for questions done early');?>:
+				<?php echo _('Bonus for questions done early');?>
 			</label>
 			<span class=formright>
 				<input type=number size=3 name="earlybonus" id="earlybonus" min=0 max=99
@@ -837,7 +814,7 @@ $vueData = array(
 					v-model="earlybonushrs"> <?php echo _('hours before the due date'); ?></label>
 			</span><br class=form />
 
-			<label for="defoutcome" class="form"><?php echo _('Default Outcome');?>:</label>
+			<label for="defoutcome" class="form"><?php echo _('Default Outcome');?></label>
 			<span class="formright">
 				<select name="defoutcome" id="defoutcome" v-model="defoutcome">
 					<option value="0"><?php echo _('No default outcome selected');?></option>
@@ -857,7 +834,7 @@ $vueData = array(
 			<summary><?= _('Group work') ?></summary>
 			<div class="stem-assessment-option-fields">
 
-			<label for="isgroup" class=form><?php echo _('Group assessment');?>: </label>
+			<label for="isgroup" class=form><?php echo _('Group assessment');?></label>
 			<span class=formright>
 				<select id="isgroup" name="isgroup" v-model="isgroup">
 					<option value="0"><?php echo _('Not a group assessment');?></option>
@@ -868,13 +845,13 @@ $vueData = array(
 			</span><br class="form" />
 
 			<div v-show="isgroup>0">
-				<label for="groupmax" class=form><?php echo _('Max group members');?>:</label>
+				<label for="groupmax" class=form><?php echo _('Max group members');?></label>
 				<span class=formright>
 					<input type="number" size=3 min=2 max=999
 					 	name="groupmax" id="groupmax" v-model="groupmax"/>
 				</span><br class="form" />
 
-				<label for="groupsetid" class="form"><?php echo _('Use group set');?>:</label>
+				<label for="groupsetid" class="form"><?php echo _('Use group set');?></label>
 				<span class=formright>
 					<span v-if="!canchangegroup">
 						<?php echo _('Cannot change group set after the assessment has started');?>
@@ -899,10 +876,12 @@ $vueData = array(
 	<?= $isNewAssessment ? '</div>' : '</details>' ?>
 
 	<?php if ($isNewAssessment) { ?>
-        <div class="submit">
-            <button type="submit" name="quickdraft" value="1" class="primary" onclick="showinvalid(event)"><?= _('Next: add questions') ?></button>
-        </div>
     </details>
+    <div class="stem-assessment-start">
+        <button type="submit" name="quickdraft" value="1" class="primary" onclick="showinvalid(event)"><?= _('Next: add questions') ?></button>
+        <a class="abutton" href="course.php?cid=<?= $cid ?>&amp;folder=0"><?= _('Cancel') ?></a>
+        <p><?= _('Only you can see this until you assign it.') ?></p>
+    </div>
     <?php } ?>
 	<div v-if="showDisplayDialog" class="fullwrap">
 		<div class="dialog-overlay">
@@ -939,6 +918,22 @@ const { createApp } = Vue;
 createApp({
   data: function() { return <?php echo json_encode($vueData, JSON_INVALID_UTF8_IGNORE); ?>;},
   computed: {
+		// what the chosen type means, read from the settings it would be saved with
+		typeNote: function() {
+			var tries = this.defattempts == 1 ? '<?php echo _('one try at each question'); ?>' :
+				'<?php echo _('%d tries at each question'); ?>'.replace('%d', this.defattempts);
+			if (this.subtype == 'drill') {
+				return '<?php echo _('Quick practice: questions keep coming until the student reaches the goal.'); ?>';
+			}
+			var score = this.showscores == 'during' ? '<?php echo _('Students see how they did right after each one.'); ?>' :
+				(this.showscores == 'none' ? '' : '<?php echo _('Students see their score at the end.'); ?>');
+			if (this.subtype == 'by_assessment') {
+				return ('<?php echo _('Turned in as a whole, with %s. '); ?>'.replace('%s', tries) + (this.defregens > 1 ?
+					'<?php echo _('Students can take it %d times. '); ?>'.replace('%d', this.defregens) : '') + score).trim();
+			}
+			return ((this.defregens > 1 ? '<?php echo _('Done one question at a time, with %s, then a similar one to try again. '); ?>' :
+				'<?php echo _('Done one question at a time, with %s. '); ?>').replace('%s', tries) + score).trim();
+		},
 		showscoresOptions: function() {
 			var during = {
 				'value': 'during',
@@ -1182,6 +1177,13 @@ createApp({
 		},
 	},
 	methods: {
+		// filling in a date or time means there is one, whatever the tick box said
+		pickDate: function(which, part, e) {
+			var blank = this[which + 'datetype'] != which + 'date';
+			if (blank && e.target.value === '') { return; }
+			this[which + 'datetype'] = which + 'date';
+			this[which + part] = e.target.value;
+		},
 		valueInOptions: function(optArr, value) {
 			var i;
 			for (i in optArr) {

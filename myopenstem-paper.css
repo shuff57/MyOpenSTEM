@@ -1152,9 +1152,8 @@ body.stem-paper-shell .midwrapper details.stem-join-own { margin-block-start: 2.
 .stem-assign h2 { font-size: 1.1em; }
 .stem-assign label { display: flex; flex-direction: column; gap: .2em; font-weight: 700; }
 /* one frame per disclosure: the themed summary is the box, so drop the legacy border around it */
-body.stem-paper-shell details:is(.stem-onboarding, .assignment-timing) { border: 0; padding: 0; }
+body.stem-paper-shell details.stem-onboarding { border: 0; padding: 0; }
 body.stem-paper-shell details.stem-onboarding[open] > summary { border-bottom: 1px solid var(--stem-border); }
-body.stem-paper-shell details.assignment-timing[open] > summary { border-bottom: 0; }
 
 /* The graded question sits on the same colour as the covers that hide its scroll shadows */
 .stem-paper-shell .bigquestionwrap { background: var(--stem-surface); }
@@ -1229,7 +1228,14 @@ body.stem-paper-shell details.assignment-timing[open] > summary { border-bottom:
 .stem-todo-name { color: var(--stem-action); }
 
 /* Assignment settings and new assignment: one left edge, and a save bar once something changes */
-.stem-paper-shell #addform #app .form { float: none; display: block; width: auto; text-align: start; margin: .75rem 0 .25rem; font-weight: 600; }
+.stem-paper-shell #addform #app .form { float: none; display: block; width: auto; text-align: start; margin: 1.5rem 0 .35rem; font-weight: 600; }
+.stem-paper-shell #addform #app > .form:first-child { margin-block-start: 0; }
+.stem-field-note { display: block; margin-block-start: .35rem; color: var(--stem-quiet); }
+.stem-paper-shell #addform #app .formright.stem-choices { display: flex; flex-wrap: wrap; column-gap: 1.75rem; }
+.stem-paper-shell #addform :is(.stem-choice, .stem-choices > label) { display: flex; align-items: center; gap: .5rem; inline-size: fit-content; min-block-size: 2.25rem; }
+.stem-dates { display: flex; flex-wrap: wrap; column-gap: 3rem; }
+.stem-paper-shell #addform #app .formright.stem-date-time, .stem-dates .stem-date-time { display: flex; gap: .5rem; }
+.stem-dates + .stem-choice, .stem-dates ~ .stem-choice { margin-block-start: .5rem; }
 .stem-paper-shell #addform #app .formright { float: none; display: block; width: auto; margin-inline-start: 0; }
 .stem-paper-shell #addform #app br.form { display: none; }
 .stem-paper-shell #addform .stem-save.stem-unsaved { position: sticky; bottom: 0; z-index: 30; margin-block-start: 1rem; padding: .6rem .75rem; border-block-start: 2px solid var(--stem-action); background: var(--stem-surface); }
@@ -1470,10 +1476,14 @@ body.stem-paper-shell:has(#stem-gb-options:not([open])) table#myTable.stem-gb-al
 }
 
 /* new assignment: name, type and due date make one column, date and time apart */
-.stem-paper-shell #addform #app input[type="date"] + label + input[type="time"] { margin-inline-start: .5rem; }
 .stem-paper-shell #addform:has(.stem-assessment-start) { max-inline-size: 40rem; }
 .stem-paper-shell #addform:has(.stem-assessment-start) :is(#name, #quick-assessment-type) { inline-size: 100%; }
-.stem-paper-shell #addform:has(.stem-assessment-start) :is(#duedate, #duetime) { inline-size: calc(50% - .4rem); }
+.stem-paper-shell #addform .stem-date-time input { flex: 0 1 9.5rem; min-inline-size: 0; margin: 0; }
+@media (max-width: 640px) {
+  .stem-paper-shell #addform :is(.stem-choice, .stem-choices > label) { min-block-size: 2.75rem; }
+  .stem-dates > div { flex: 1 1 100%; }
+  .stem-paper-shell #addform .stem-date-time input { flex-grow: 1; }
+}
 /* the class list's Practice button is the same size and line as Start */
 .stem-paper-shell .stem-practice { box-sizing: border-box; justify-content: center; padding-inline: 1rem; border: 1px solid var(--stem-control-border); border-radius: var(--stem-radius); font: 600 1rem/1.25 var(--stem-ui-font); text-decoration: none;
  display: inline-flex; align-items: center; min-block-size: var(--stem-control-height); 
@@ -1497,14 +1507,14 @@ body.stem-paper-shell div:is(.ansred, .ansgrn, .ansyel, .ansorg):has(> ul) { box
 .stem-ask-teacher > a { display: block; inline-size: fit-content; }
 
 /* One fold-out: the same box, the same room around its words, the arrow at the same edge */
-body.stem-paper-shell .midwrapper details:is(.stem-gb-options, .gb-more, .stem-scores, .stem-grade-more, .stem-assessment-rest, .stem-assessment-advanced, .stem-assessment-description, .stem-assessment-option, .stem-course-more-tools, .assignment-options, .quick-question-card) {
+body.stem-paper-shell .midwrapper details:is(.stem-gb-options, .gb-more, .stem-scores, .stem-grade-more, .stem-assessment-rest, .stem-assessment-advanced, .stem-assessment-description, .stem-assessment-option, .stem-course-more-tools, .quick-question-card) {
     box-sizing: border-box;
     padding: 0;
     border: 1px solid var(--stem-border);
     border-radius: var(--stem-radius);
     background: var(--stem-surface);
 }
-body.stem-paper-shell .midwrapper details:is(.stem-gb-options, .gb-more, .stem-scores, .stem-grade-more, .stem-assessment-rest, .stem-assessment-advanced, .stem-assessment-description, .stem-assessment-option, .stem-course-more-tools, .assignment-options, .quick-question-card) > summary {
+body.stem-paper-shell .midwrapper details:is(.stem-gb-options, .gb-more, .stem-scores, .stem-grade-more, .stem-assessment-rest, .stem-assessment-advanced, .stem-assessment-description, .stem-assessment-option, .stem-course-more-tools, .quick-question-card) > summary {
     margin: 0;
     box-sizing: border-box;
     min-block-size: var(--stem-control-height);
@@ -1515,10 +1525,10 @@ body.stem-paper-shell .midwrapper details:is(.stem-gb-options, .gb-more, .stem-s
     font: 600 1rem/1.5 var(--stem-ui-font);
     cursor: pointer;
 }
-body.stem-paper-shell .midwrapper details:is(.stem-gb-options, .gb-more, .stem-scores, .stem-grade-more, .stem-assessment-rest, .stem-assessment-advanced, .stem-assessment-description, .stem-assessment-option, .stem-course-more-tools, .assignment-options, .quick-question-card)[open] {
+body.stem-paper-shell .midwrapper details:is(.stem-gb-options, .gb-more, .stem-scores, .stem-grade-more, .stem-assessment-rest, .stem-assessment-advanced, .stem-assessment-description, .stem-assessment-option, .stem-course-more-tools, .quick-question-card)[open] {
     padding: 0 .75rem .75rem;
 }
-body.stem-paper-shell .midwrapper details:is(.stem-gb-options, .gb-more, .stem-scores, .stem-grade-more, .stem-assessment-rest, .stem-assessment-advanced, .stem-assessment-description, .stem-assessment-option, .stem-course-more-tools, .assignment-options, .quick-question-card)[open] > summary {
+body.stem-paper-shell .midwrapper details:is(.stem-gb-options, .gb-more, .stem-scores, .stem-grade-more, .stem-assessment-rest, .stem-assessment-advanced, .stem-assessment-description, .stem-assessment-option, .stem-course-more-tools, .quick-question-card)[open] > summary {
     margin: 0 -.75rem .5rem;
     border-block-end: 1px solid var(--stem-border);
 }

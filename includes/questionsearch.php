@@ -78,6 +78,29 @@ function parseSearchString($str)
  * @param int  max   maximum number of rows to return
  * @return PDOStatement executed PDOStatement
  */
+/**
+ * What a question asks, in one plain line for a list, or '' when its text only makes sense once its code has run.
+ * @param string $text the question's stored text, where \$ is a dollar sign and `...` is math
+ */
+function questionTextLine($text, $max = 200)
+{
+    $text = preg_replace('/<(br|\/p|\/div|\/li|\/tr|hr)\b[^>]*>/i', ' ', $text);
+    $text = preg_replace('/\[(AB|SAB|QUESTION)[^\]]*\]|\$(answerbox|previewloc|showanswerloc)(\[[^\]]*\])?/i', '___', strip_tags($text));
+    if (preg_match('/(?<!\\\\)\$\{?[a-z_]/i', $text)) {
+        return '';
+    }
+    $text = html_entity_decode(str_replace('\\$', '$', $text), ENT_QUOTES, 'UTF-8');
+    $text = trim(preg_replace('/[\s\x{A0}]+/u', ' ', $text) ?? '', ' _');
+    if (mb_strlen($text) > $max) {
+        $text = mb_substr($text, 0, $max);
+        if (substr_count($text, '`') % 2 === 1) { // never half a formula
+            $text = mb_substr($text, 0, mb_strrpos($text, '`'));
+        }
+        $text = rtrim(preg_match('/ [^ `]*$/u', $text) ? mb_substr($text, 0, mb_strrpos($text, ' ')) : $text) . '…';
+    }
+    return $text;
+}
+
 function searchQuestions($search, $userid, $searchtype, $libs = array(), $options = array(), $offset = 0, $max = 200)
 {
     global $DBH, $groupid, $cid;
@@ -691,6 +714,13 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
         while ($row = $stm->fetch(PDO::FETCH_NUM)) {
             $timesused[$row[0]] = $row[1];
         }
+        if (!empty($options['includetext'])) {
+            $stm = $DBH->query("SELECT id,qtext FROM imas_questionset WHERE id IN ($allusedqids)");
+            $texts = array_map('questionTextLine', $stm->fetchAll(PDO::FETCH_KEY_PAIR));
+            foreach ($res as $k=>$v) {
+                $res[$k]['text'] = $texts[$v['id']] ?? '';
+            }
+        }
         foreach ($res as $k=>$v) {
             $res[$k]['times'] = !empty($timesused[$v['id']]) ? $timesused[$v['id']] : 0;
         }
@@ -750,7 +780,7 @@ function searchQuestions($search, $userid, $searchtype, $libs = array(), $option
     return $out;
 }
 
-function outputSearchUI($searchtype = 'libs', $searchterms = '', $search_results = ['names' => ''], $page = '') {
+function outputSearchUI($searchtype = 'libs', $searchterms = '', $search_results = ['names' => ''], $page = '', $namelibs = true) {
     global $staticroot, $cid;
 ?>
 <div id="fullqsearchwrap">
@@ -820,15 +850,15 @@ function outputSearchUI($searchtype = 'libs', $searchterms = '', $search_results
                                 <option value="calccomplex">Calculated Complex</option>
                             </optgroup>
                             <optgroup label="Selecting from Options">
-                                <option value="choices">Multiple-Choice</option>
-                                <option value="multans">Multiple-Answer</option>
+                                <option value="choices">Multiple choice</option>
+                                <option value="multans">Select all that apply</option>
                                 <option value="matching">Matching</option>
                             </optgroup>
-                            <option value="numfunc">Algebraic Expression (Function)</option>
+                            <option value="numfunc">Algebraic expression</option>
                             <optgroup label="Text Entry / Upload">
-                                <option value="string">String</option>
-                                <option value="essay">Essay</option>
-                                <option value="file">File Upload</option>
+                                <option value="string">Fill in the blank</option>
+                                <option value="essay">Written answer</option>
+                                <option value="file">File upload</option>
                             </optgroup>
                             <option value="draw">Drawing</option>
                             <optgroup label="N-Tuple">
@@ -853,7 +883,7 @@ function outputSearchUI($searchtype = 'libs', $searchterms = '', $search_results
 							    <option value="chemeqn">Chemical Equation</option>
                                 <option value="molecule">Molecule</option>
                             </optgroup>
-                            <option value="multipart">Multipart</option>
+                            <option value="multipart">Several parts</option>
                             <option value="conditional">Conditional</option>
                         </select></div>
                     <div><?php echo _('Avg Time');?>: <div>
@@ -913,6 +943,7 @@ function outputSearchUI($searchtype = 'libs', $searchterms = '', $search_results
         </div>
     </div>
 </div>
+<?php if ($namelibs) { // unless the page names the libraries itself ?>
 <div class="selectedlibs short" <?php if ($searchtype=='all') { echo 'style="display:none;"';}?>>
     <span id="libnames" tabindex="-1">
         <?php  
@@ -923,6 +954,7 @@ function outputSearchUI($searchtype = 'libs', $searchterms = '', $search_results
         <?php echo _('View all');?>
     </button>
 </div>
+<?php } ?>
 </div>
 
 <?php

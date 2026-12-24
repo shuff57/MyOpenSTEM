@@ -100,6 +100,10 @@ if (getQsearchColMask($searchcontext=='c' ? 'manageq' : 'addq') & 32) {
     $options['includelastmod'] = 1;
 }
 
+if ($searchcontext === '') { // the question picker shows what each question asks
+    $options['includetext'] = 1;
+}
+
 if (($_GET['cid'] ?? '') === 'admin') {
     if ($myrights == 100) {
         $options['isadmin'] = true;

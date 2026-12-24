@@ -227,7 +227,7 @@ function doQuestionSearch(offset) {
     }).done(function(msg) {
         displayQuestionList(msg);
         document.getElementById("myTable").focus();
-        document.getElementById("fullqsearchwrap").scrollIntoView();
+        (document.querySelector(".stem-library-head") || document.getElementById("fullqsearchwrap")).scrollIntoView();
         $("#searchspinner").hide();
         $("#statusmsg").text(_('Done'));
         qsearchintransit = false;
@@ -256,6 +256,21 @@ function getExistingQuestions(qlist,flattened) {
         }
     }
 }
+/** A question's type in the words the rest of the site uses */
+function questionTypeWords(type) {
+    var words = {
+        number: _('Number'), calculated: _('Number'), complex: _('Complex number'), calccomplex: _('Complex number'),
+        choices: _('Multiple choice'), multans: _('Select all that apply'), matching: _('Matching'),
+        numfunc: _('Algebraic expression'), string: _('Fill in the blank'),
+        essay: _('Written answer (you grade it)'), file: _('File upload (you grade it)'), draw: _('Drawing'),
+        chemeqn: _('Chemical equation'), molecule: _('Molecule'), multipart: _('Several parts'), conditional: _('Several parts')
+    };
+    if (/ntuple$/.test(type)) { return _('Ordered pair'); }
+    if (/matrix$/.test(type)) { return _('Matrix'); }
+    if (/interval$/.test(type)) { return _('Interval'); }
+    return words[type] || type;
+}
+
 var wronglibicon = '<span class="wronglibicon" title="' + _('Marked as in wrong library') + '">' + 
     '<svg role=img viewBox="0 0 24 24" width="16" height="16" stroke="#f66" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><title>' + _('Marked as in wrong library') + '</title><path d="M18.1 12.1C19.7 9.1 19 5.3 16.4 3.2 13.8 1 10 1 7.5 3.2 4.9 5.4 4.2 9.1 5.7 12.1l6.2 10.6z M9.5 11.5 14.5 6.5 M9.5 6.5 14.5 11.5"></path></svg>' +
     '</span> ';
@@ -290,13 +305,16 @@ function displayQuestionList(results) {
         {bit: 32, label: _('Last Mod'), sort: 'D'},
         {bit: 64, label: _('ID'), sort: 'N'}
     ];
+    // picking questions for an assignment: the name opens the preview and the row's one menu comes last
+    var picking = searchcontext == 'addq' && document.getElementById('myTable').classList.contains('stem-pick');
     var showcols = {};
     var $theadRow = $('<tr>').append(
-        $('<th>').append($('<span class="sr-only">').text(_('Select'))),
-        $('<th>').addClass('cardtitle').text(_('Description')),
-        $('<th>').text(_('Actions'))
+        $('<th>').append(picking ? $('<label>').append('<input type="checkbox" id="stem-tick-all">', $('<span class="sr-only">').text(_('Select all')))
+            : $('<span class="sr-only">').text(_('Select'))),
+        $('<th>').addClass('cardtitle').text(picking ? _('Question') : _('Description')),
+        picking ? null : $('<th>').text(_('Actions'))
     );
-    var sortinit = [false,'S',false];
+    var sortinit = picking ? [false,'S'] : [false,'S',false];
     for (var ci = 0; ci < coldefs.length; ci++) {
         var cd = coldefs[ci];
         if (colmask & cd.bit) {
@@ -305,7 +323,15 @@ function displayQuestionList(results) {
             sortinit.push(cd.sort);
         }
     }
+    if (picking) {
+        $theadRow.append($('<th>').append($('<span class="sr-only">').text(_('Actions'))));
+        sortinit.push(false);
+    }
     var colcnt = sortinit.length;
+    // a heading per library or assignment only when it says more than the page's own heading: there are several,
+    // or the library sits inside another
+    var names = Object.values(results.names || {});
+    var headings = !picking || names.length > 1 || / (>|&gt;) /.test(names[0]);
     var $thead = $('<thead>').append($theadRow);
     var $tbody = $('<tbody>');
     var lastlib = -1;
@@ -318,10 +344,10 @@ function displayQuestionList(results) {
         // show lib/assess titles
         var q = results['qs'][i];
         wrongLibState[i] = [q['junkflag'], q['libitemid']];
-        if (results.type=='libs' && q['libid'] != lastlib) {
+        if (headings && results.type=='libs' && q['libid'] != lastlib) {
             $tbody.append($('<tr>').append($('<td>').attr('colspan', colcnt).append($('<b>').append(results.names[q['libid']]))));
             lastlib = q['libid'];
-        } else if (results.type=='assess' && q['grp'] != lastlib) {
+        } else if (headings && results.type=='assess' && q['grp'] != lastlib) {
             $tbody.append($('<tr>').append($('<td>').attr('colspan', colcnt).append($('<b>').append(results.names[q['grp']]))));
             lastlib = q['grp'];
         }
@@ -395,7 +421,16 @@ function displayQuestionList(results) {
             "&cid=" + curcid +
             (curaid > 0 ? ('&from=addq2&frompot=1') : "");
 
+        var openPreview = (function(rowid, qid) {
+            return function(e) {
+                e.preventDefault();
+                previewq('selq', 'qo'+rowid, qid, true, false);
+            };
+        })(i, q['id']);
         var $actionsMenu = $('<ul role="menu" class="dropdown-menu dropdown-menu-right">');
+        if (picking) {
+            $actionsMenu.append($('<li>').append($('<a href="#">').text(_('Preview')).on('click', openPreview)));
+        }
         if (curaid > 0) {
             $actionsMenu.append($('<li>').append($('<a>').attr('href', addqaddr).text(_('Add'))));
         }
@@ -427,13 +462,7 @@ function displayQuestionList(results) {
             $actionsMenu.append($('<li>').append($('<a>').attr('href', 'manageqset.php?cid=' + curcid + '&remove=' + q['id']).text(_('Delete'))));
         }
 
-        var $previewBtn = $('<button type="button" class="secondary">')
-            .text(_('Preview'))
-            .on('click', (function(rowid, qid) {
-                return function() {
-                    previewq('selq', 'qo'+rowid, qid, true, false);
-                };
-            })(i, q['id']));
+        var $previewBtn = picking ? null : $('<button type="button" class="secondary">').text(_('Preview')).on('click', openPreview);
 
         var $dropdownToggle = $('<button type="button" class="dropdown-toggle stem-row-more" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">')
             .append('<span class="stem-item-options" aria-hidden="true">⋯</span>', $('<span class="sr-only">').text(_('More for question ID') + ' ' + q['id']));
@@ -450,18 +479,28 @@ function displayQuestionList(results) {
         if (descrclass) {
             $descrTd.addClass(descrclass);
         }
-        var $label = $('<label>').attr({'for': 'qo'+i, id: 'qd'+i});
-        if ($descricon) {
-            $label.append($descricon);
+        if (picking) {
+            // the row ticks its box, so the name is free to show the question
+            $checkboxTd.children().attr('aria-labelledby', 'qd'+i);
+            $descrTd.append($descricon, $('<button type="button" class="linkbutton stem-qname">').attr({id: 'qd'+i, title: _('Preview this question')})
+                .html(q['description']).on('click', openPreview), ' <span class="stem-added">' + _('Added') + '</span>');
+            // on a phone the type leads the question's words instead of having a column
+            $descrTd.append($('<span class="stem-qtext">').text(q['text'] || '').prepend(
+                $('<span class="stem-qtype-first">').text(questionTypeWords(q['qtype']) + (q['text'] ? ' · ' : ''))));
+        } else {
+            var $label = $('<label>').attr({'for': 'qo'+i, id: 'qd'+i});
+            if ($descricon) {
+                $label.append($descricon);
+            }
+            $label.append(q['description']);
+            $descrTd.append($label);
         }
-        $label.append(q['description']);
-        $descrTd.append($label);
 
         // build row
         var $row = $('<tr>').append(
             $checkboxTd,
             $descrTd,
-            $actionsTd
+            picking ? null : $actionsTd
         );
         if (showcols[1]) {
             $row.append($features);
@@ -470,7 +509,7 @@ function displayQuestionList(results) {
             $row.append($('<td>').append($('<span>', {text: q['ownershort'], "data-tip": _('Question ID') + ' ' + q['id']})));
         }
         if (showcols[4]) {
-            $row.append($('<td>').text(q['qtype']));
+            $row.append($('<td class="stem-qtype">').text(questionTypeWords(q['qtype'])));
         }
         if (showcols[8]) {
             $row.append($('<td class="c">').text(q['times']));
@@ -494,6 +533,9 @@ function displayQuestionList(results) {
         if (showcols[64]) {
             $row.append($('<td>').append(q['id']));
         }
+        if (picking) {
+            $row.append($actionsTd.addClass('stem-qmenu'));
+        }
         $tbody.append($row);
     }
     if (!$tbody.children().length) {
@@ -503,6 +545,10 @@ function displayQuestionList(results) {
         })));
     }
     $("#myTable").empty().append($thead, $tbody);
+    $("#stem-library-count").text(!results.qs ? '' : (results.hasOwnProperty('next') || results.hasOwnProperty('prev')
+        ? _('Questions %s').replace('%s', (results.offset + 1) + '–' + (results.offset + results.qs.length))
+        : (results.qs.length === 1 ? _('1 question') : _('%d questions').replace('%d', results.qs.length))));
+    showLibraryNames();
     rendermathnode(document.getElementById("myTable"));
     setupTooltips("#myTable");
 
@@ -517,11 +563,11 @@ function displayQuestionList(results) {
         if (typeof stemAddbarState === "function") { stemAddbarState(); }
     } else if (window.top == window.self && addbar) {
          $("#addbar.footerbar").addClass("sr-only");
-         $("#selq input[type=checkbox]").on("change", function () {
+         $("#selq tbody input[type=checkbox]").on("change", function () {
              if (!$("#addbar").hasClass("nofooterbar")) {
                 $("#addbar").addClass("footerbar");
              }
-             $("#addbar.footerbar").toggleClass("sr-only", $("#selq input[type=checkbox]:checked").length == 0);
+             $("#addbar.footerbar").toggleClass("sr-only", $("#selq tbody input[type=checkbox]:checked").length == 0);
          });
     }
     if (results.hasOwnProperty('next') || results.hasOwnProperty('prev')) {
@@ -549,6 +595,28 @@ function displayQuestionList(results) {
         $("#searchprev").hide();
     }
 }
+// the picker: a press anywhere on a row ticks it, and the box in the heading ticks them all
+$(function() {
+    $(document).on('click', '#myTable.stem-pick > tbody > tr', function(e) {
+        // a press on the box's own cell is taken care of for every table (general.js)
+        if ($(e.target).closest('a, button, input, label, .dropdown, td:first-child').length || String(window.getSelection())) {
+            return;
+        }
+        $(this).find('td:first-child input[type=checkbox]').trigger('click');
+    }).on('change', '#stem-tick-all', function() {
+        $('#myTable tbody input[type=checkbox]').prop('checked', this.checked);
+    });
+});
+
+/** The picker's heading names the libraries; "View all" is there only when the names do not fit */
+function showLibraryNames() {
+    var names = document.getElementById('libnames'), all = document.getElementById('stem-library-all');
+    if (names && all) {
+        names.parentNode.classList.remove('stem-library-open');
+        all.hidden = names.scrollWidth <= names.clientWidth;
+    }
+}
+
 function updateInAssessMarkers() {
     var existingq = [];
     if (itemarray) {
@@ -567,7 +635,7 @@ function toggleWrongLibFlag(row) {
 }
 function toggleWrongLibFlags(newstate) {
     var checked = [];
-    $("#selq input[type=checkbox]:checked").each(function() {
+    $("#selq tbody input[type=checkbox]:checked").each(function() {
         var row = this.id.substring(2);
         if (newstate != wrongLibState[row][0]) { 
             // change it
@@ -711,7 +779,11 @@ function previewq(formn,loc,qn,docheck,onlychk) {
      cursearchtype = 'all';
      curlibs = '';
      $("#cursearchtype").text(_('All Libraries'));
-     $("#libnames").parent().hide();
+     if (document.getElementById("stem-library-all")) {
+         $("#libnames").text(_('All libraries'));
+     } else {
+         $("#libnames").parent().hide();
+     }
      var cursearch = document.getElementById("search").value;
      if (cursearch.trim() != '') {
          doQuestionSearch();
@@ -737,7 +809,8 @@ function previewq(formn,loc,qn,docheck,onlychk) {
  }
  function setlibnames(libn) {
      document.getElementById("libnames").textContent = libn.replace(/\s*<span.*?<\/span.*?>/g,'').replace(/\s+/g,' ').trim();
-     $("#libnames").parent().show();
+     $("#libnames").parent().show().addClass("stem-just-chosen");
+     showLibraryNames();
 
     // this gets called after setlib, so we'll check for and update history here
     setlibhistory();
@@ -822,11 +895,12 @@ function previewq(formn,loc,qn,docheck,onlychk) {
  }
  function setassessnames(aidn) {
      document.getElementById("libnames").textContent = aidn.replace(/<span.*?<\/span.*?>/g,'');
-     $("#libnames").parent().show();
+     $("#libnames").parent().show().addClass("stem-just-chosen");
+     showLibraryNames();
  }
  
  function prePageChange() {
-     if ($("#selq input[type=checkbox]:checked").length > 0) {
+     if ($("#selq tbody input[type=checkbox]:checked").length > 0) {
          return confirm(_('You have questions selected which will get lost if you continue.  Continue anyway?'));
      } else {
          return true;

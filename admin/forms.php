@@ -778,20 +778,15 @@ switch($action) {
 		$msgmonitor = (floor($msgset/5))&1;
 		$msgOnEnroll = (floor($msgset/5))&2;
 		$msgset = $msgset%5;
-		$defetime = $deftime%10000;
+		[$defstime, $defetime] = stemCourseTimes($deftime);
 		$hr = floor($defetime/60)%12;
 		$min = $defetime%60;
 		$am = ($defetime<12*60)?'am':'pm';
 		$deftimedisp = (($hr==0)?12:$hr).':'.(($min<10)?'0':'').$min.' '.$am;
-		if ($deftime>10000) {
-			$defstime = floor($deftime/10000)%10000;
-			$hr = floor($defstime/60)%12;
-			$min = $defstime%60;
-			$am = ($defstime<12*60)?'am':'pm';
-			$defstimedisp = (($hr==0)?12:$hr).':'.(($min<10)?'0':'').$min.' '.$am;
-		} else {
-			$defstimedisp = $deftimedisp;
-		}
+		$hr = floor($defstime/60)%12;
+		$min = $defstime%60;
+		$am = ($defstime<12*60)?'am':'pm';
+		$defstimedisp = (($hr==0)?12:$hr).':'.(($min<10)?'0':'').$min.' '.$am;
 
         if (isset($_GET['cid'])) {
             $cid = Sanitize::courseId($_GET['cid']);

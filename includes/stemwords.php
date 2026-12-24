@@ -24,6 +24,73 @@ function stemDate($time, $now = null)
     return stemDay($time, $now) . ($clock === '11:59 pm' ? '' : stemOneLine(', ' . $clock));
 }
 
+/**
+ * When things in a class open and are due unless someone says otherwise, in minutes after midnight.
+ * imas_courses.deftime holds both. 600, or the 106000600 that class settings used to save for it, is the value
+ * a class is created with, which nobody chose: those are due at the end of the day.
+ * @return array [opens, due]
+ */
+function stemCourseTimes($stored)
+{
+    $stored = (int) $stored;
+    if (in_array($stored, [600, 106000600], true) && !isset($GLOBALS['CFG']['CPS']['deftime'])) {
+        return [600, 1439];
+    }
+    $due = $stored % 10000;
+    return [$stored > 10000 ? intdiv($stored, 10000) % 10000 : $due, $due];
+}
+
+/**
+ * The time of day this class's newest assignment is due, so a teacher sets it once. A class with a time of its own in
+ * its settings keeps that. An end date stamped to the second says nothing, and neither does 10:00 am unless a teacher
+ * picked it (stemNoteDueTime): every assignment used to start with it.
+ * @return int|null minutes after midnight
+ */
+function stemLastDueTime($cid)
+{
+    global $DBH;
+    $stm = $DBH->prepare('SELECT deftime,jsondata FROM imas_courses WHERE id=?');
+    $stm->execute([$cid]);
+    [$stored, $notes] = $stm->fetch(PDO::FETCH_NUM) ?: [0, ''];
+    if (stemCourseTimes($stored) !== [600, 1439]) {
+        return null;
+    }
+    $stm = $DBH->prepare('SELECT enddate FROM imas_assessments WHERE courseid=? AND date_by_lti=0
+        AND enddate>0 AND enddate<2000000000 ORDER BY id DESC LIMIT 1');
+    $stm->execute([$cid]);
+    $end = (int) $stm->fetchColumn(0);
+    if ($end === 0 || $end % 60 !== 0) {
+        return null;
+    }
+    $minutes = stemMinutes($end);
+    return $minutes === 600 && empty(json_decode((string) $notes, true)['dueAtTen']) ? null : $minutes;
+}
+
+/** The time of day, in minutes after midnight */
+function stemMinutes($time)
+{
+    return 60 * (int) tzdate('G', $time) + (int) tzdate('i', $time);
+}
+
+/**
+ * A teacher saved a due date: remembers for the class that 10:00 am is a time someone picked, if this one was.
+ * @param int|null $before the due date it replaces, null for a new assignment
+ */
+function stemNoteDueTime($cid, $before, $due)
+{
+    global $DBH;
+    if ($due <= 0 || $due >= 2000000000 || stemMinutes($due) !== 600 || ($before !== null && stemMinutes($before) === 600)) {
+        return;
+    }
+    $stm = $DBH->prepare('SELECT jsondata FROM imas_courses WHERE id=?');
+    $stm->execute([$cid]);
+    $notes = json_decode((string) $stm->fetchColumn(0), true) ?: [];
+    if (empty($notes['dueAtTen'])) {
+        $notes['dueAtTen'] = 1;
+        $DBH->prepare('UPDATE imas_courses SET jsondata=? WHERE id=?')->execute([json_encode($notes), $cid]);
+    }
+}
+
 /** The day alone, for something that has no time worth reading: "Fri, Dec 25" */
 function stemDay($time, $now = null)
 {

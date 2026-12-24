@@ -188,8 +188,12 @@
 	
 	$itemAnalysisPage = $aver > 1 ? 'gb-itemanalysis2.php' : 'gb-itemanalysis.php';
 	echo '<div id="headerisolateassessgrade" class="pagetitle stem-title-row"><h1>';
-	echo Sanitize::encodeStringForDisplay(sprintf(_('Results for %s'), $name)).'</h1>';
+	echo Sanitize::encodeStringForDisplay($name).'</h1>';
 	echo '<div class="stem-title-actions"><a class="abutton" href="'.$itemAnalysisPage.'?cid='.$cid.'&amp;aid='.$aid.'">'._('Results by question').'</a></div></div>';
+	if ($isteacher) {
+		require_once '../includes/stemassignment.php';
+		echo stemAssignmentTabs($cid, $aid, $aver > 1, 'results');
+	}
 
 	ob_start(); // shown under the scores: who has finished comes first
 	require_once '../includes/stemprogress.php';

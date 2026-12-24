@@ -52,6 +52,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
     $assessmentname = $row['name'];
     $curBreadcrumb = str_replace('&gt; ' . _('Questions') . "\n", '&gt; ' . Sanitize::encodeStringForDisplay($assessmentname) . "\n", $curBreadcrumb);
     $hiddenFromStudents = (int) $row['avail'] === 0;
+    $stemAssignment = $row;
     $stemDue = (int) $row['enddate'];
     $stemStart = (int) $row['startdate'];
     $stemLtiDates = $row['date_by_lti'] > 0;
@@ -396,6 +397,24 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 
 	}
 
+	if ($aver > 1) {
+		$query = "SELECT iar.userid FROM imas_assessment_records AS iar,imas_students WHERE ";
+		$query .= "iar.assessmentid=:assessmentid AND iar.userid=imas_students.userid AND imas_students.courseid=:courseid LIMIT 1";
+	} else {
+		$query = "SELECT ias.id FROM imas_assessment_sessions AS ias,imas_students WHERE ";
+		$query .= "ias.assessmentid=:assessmentid AND ias.userid=imas_students.userid AND imas_students.courseid=:courseid LIMIT 1";
+	}
+	$stm = $DBH->prepare($query);
+	$stm->execute(array(':assessmentid'=>$aid, ':courseid'=>$cid));
+	if ($stm->rowCount() > 0) {
+		$beentaken = true;
+	} else {
+		$beentaken = false;
+	}
+	// a new assignment being put together: it shows its steps, and once it is assigned the tabs take their place
+	$isDraft = $hiddenFromStudents && $aver > 1 && !$beentaken;
+	$settingsUrl = "$addassess?id=$aid&amp;cid=$cid&amp;from=addq2";
+	require_once "../includes/stemassignment.php";
 	$address = $GLOBALS['basesiteurl'] . "/course/$addassess?cid=$cid&aid=$aid";
 	$testqpage = ($courseUIver>1) ? 'testquestion2.php' : 'testquestion.php';
 	require_once "../includes/userprefs.php";
@@ -409,18 +428,18 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         var assessver = '$aver';
         var qscolmask = $qscolmask;
 		</script>";
-    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122323r11\"></script>";
+    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122427\"></script>";
     if (!$beentaken && $aver > 1) {
-        $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=6\"></script>";
+        $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=7\"></script>";
     }
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261223\"></script>";
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=122323r11\"></script>";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=122426\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=080818\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122323r10\" type=\"text/css\" />";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122427\" type=\"text/css\" />";
     if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122323r10\" type=\"text/css\" />";
+        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122426\" type=\"text/css\" />";
     }
     $placeinhead .= '<script>
         $(function() {
@@ -440,8 +459,8 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
                 if (form) { form.hidden = !count && !form.querySelector("[role=alert]"); }
             }
             document.querySelectorAll(".stem-steps li").forEach(function (li, i) {
-                li.classList.toggle("done", i === 0 && count > 0);
-                if ((count ? 1 : 0) === i) { li.setAttribute("aria-current", "step"); } else { li.removeAttribute("aria-current"); }
+                li.classList.toggle("done", i < (count ? 2 : 1));
+                if ((count ? 2 : 1) === i) { li.setAttribute("aria-current", "step"); } else { li.removeAttribute("aria-current"); }
             });
             if (form && library) {
                 var formIsFirst = form.compareDocumentPosition(library) & Node.DOCUMENT_POSITION_FOLLOWING;
@@ -449,8 +468,13 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
                 if (!count && formIsFirst) { library.after(form); }
             }
             document.querySelectorAll(".stem-when-filled").forEach(function (el) { el.hidden = !count; });
-            document.querySelectorAll(".stem-when-empty").forEach(function (el) { el.hidden = !!count; });
         }
+        // Change, beside the due date: on a page that already has the date box, it goes there
+        $(document).on("click", ".stem-change", function (e) {
+            var due = document.querySelector("form.stem-assign:not([hidden]) input[name=duedate]");
+            if (due) { e.preventDefault(); due.focus(); due.scrollIntoView({ block: "center" }); }
+            else if (!prePageChange()) { e.preventDefault(); }
+        });
         $(function() {
             stemArrange(typeof itemarray === "undefined" ? [] : itemarray);
             // a refused assignment says why in the panel, which may now be far down
@@ -470,12 +494,14 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
             menu.parentElement.hidden = true;
         });
         function stemAddbarState() {
-            var none = $("#selq input[type=checkbox]:checked").length == 0;
-            $("#addbar").find("button.primary, button.secondary, button[data-needs-tick]").prop("disabled", none);
+            var boxes = $("#selq tbody input[type=checkbox]"), ticked = boxes.filter(":checked").length;
+            $("#addbar .splitbtn > button:first-child").prop("disabled", !ticked);
             // what only acts on ticked questions stays out of the way until there is one
-            $("#addbar").find("button.secondary, button[data-needs-tick]").prop("hidden", none);
-            $("#addbar > .dropdown:not(.splitbtn)").prop("hidden", none);
-            $("#addbar > .stem-tick-first").prop("hidden", !none);
+            $("#addbar [data-needs-tick]").prop("hidden", !ticked);
+            var said = ticked ? _("%d ticked").replace("%d", ticked) : _("Tick some first");
+            if ($("#stem-ticked").text() !== said) { $("#stem-ticked").text(said); }
+            $("#stem-tick-all").prop({ checked: ticked > 0 && ticked === boxes.length, indeterminate: ticked > 0 && ticked < boxes.length });
+            boxes.each(function () { this.closest("tr").classList.toggle("stem-ticked", this.checked); });
         }
         $(function() {
             stemAddbarState();
@@ -489,20 +515,6 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	//load filter.  Need earlier than usual header.php load
 	$curdir = rtrim(dirname(__FILE__), '/\\');
 	require_once "$curdir/../filter/filter.php";
-	if ($aver > 1) {
-		$query = "SELECT iar.userid FROM imas_assessment_records AS iar,imas_students WHERE ";
-		$query .= "iar.assessmentid=:assessmentid AND iar.userid=imas_students.userid AND imas_students.courseid=:courseid LIMIT 1";
-	} else {
-		$query = "SELECT ias.id FROM imas_assessment_sessions AS ias,imas_students WHERE ";
-		$query .= "ias.assessmentid=:assessmentid AND ias.userid=imas_students.userid AND imas_students.courseid=:courseid LIMIT 1";
-	}
-	$stm = $DBH->prepare($query);
-	$stm->execute(array(':assessmentid'=>$aid, ':courseid'=>$cid));
-	if ($stm->rowCount() > 0) {
-		$beentaken = true;
-	} else {
-		$beentaken = false;
-	}
     
     require_once '../includes/addquestions2util.php';
     list($jsarr, $existingq, $introconvertmsg) = getQuestionsAsJSON($cid, $aid, $row);
@@ -563,7 +575,8 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
     $search_parsed = parseSearchString($searchterms);
     $search_results = searchQuestions($search_parsed, $userid, $searchtype, $searchin, [
         'existing' => $existingq,
-        'includelastmod' => ($qscolmask & 32) ? 1 : 0
+        'includelastmod' => ($qscolmask & 32) ? 1 : 0,
+        'includetext' => 1
     ]);
 }
 
@@ -592,78 +605,102 @@ if ($overwriteBody==1) {
 	<div class="teacher-authoring addquestions-page">
 	<div class="breadcrumb"><?php echo $curBreadcrumb ?></div>
 
-	<section class="assignment-overview" aria-labelledby="assignment-title">
-		<div class="assignment-overview-main">
-			<div class="assignment-heading">
-				<h1 id="assignment-title"><?php echo Sanitize::encodeStringForDisplay($assessmentname); ?></h1>
-				<p class="authoring-subtitle">
-                    <span id="pttotal">0</span> <?php echo _('points'); ?>
-                    <?php if ($hiddenFromStudents && $aver > 1) { ?>
-                        <span class="assignment-visibility"><?php echo _('Saved, hidden from students'); ?></span>
-                    <?php } ?>
-                </p>
-			</div>
-        <div class="stem-title-actions">
-            <?php if (!$beentaken) { // while the assignment is empty the library is right below ?>
-                <a class="authoring-button stem-when-filled" href="#potential-questions"<?= count($existingq) == 0 ? ' hidden' : '' ?>><?php echo _('Browse question library'); ?></a>
-            <?php } ?>
-            <a class="authoring-button stem-when-filled"<?= count($existingq) == 0 ? ' hidden' : '' ?> target="_blank" rel="noopener" href="<?php
-                echo $aver > 1 ? "$imasroot/assess2/?cid=$cid&amp;aid=$aid" : "$imasroot/assessment/showtest.php?cid=$cid&amp;id=$aid";
-            ?>"><?php echo _('Preview'); ?></a>
-            <a class="authoring-button" href="<?= $addassess ?>?id=<?= $aid ?>&amp;cid=<?= $cid ?>" onclick="return prePageChange()"><?= _('Assignment settings') ?></a>
-        </div>
+	<div class="pagetitle stem-title-row">
+		<h1 id="assignment-title"><?php echo Sanitize::encodeStringForDisplay($assessmentname); ?></h1>
+		<div class="stem-title-actions stem-one-line">
+			<a class="authoring-button stem-when-filled"<?= count($existingq) == 0 ? ' hidden' : '' ?> onclick="return prePageChange()" href="<?php
+				echo $aver > 1 ? "$imasroot/assess2/?cid=$cid&amp;aid=$aid" : "$imasroot/assessment/showtest.php?cid=$cid&amp;id=$aid";
+			?>"><?php echo _('Preview'); ?><span class="stem-long">&nbsp;<?php echo _('as a student'); ?></span></a>
+			<?php if ($isDraft) { ?>
+			<a class="authoring-button" href="<?= $settingsUrl ?>" onclick="return prePageChange()"><?= _('Settings') ?></a>
+			<?php } ?>
+			<details class="stem-menu-button noborder"><summary><?= _('More') ?><span class="sr-only"> <?= _('tools for this assignment') ?></span></summary>
+			<div class="stem-tool-panel">
+				<nav aria-label="<?= _('More tools') ?>"><h2><?= _('Tools') ?></h2><ul>
+<?php
+	$at = 'aid=' . $aid . '&amp;cid=' . $cid;
+	$tools = [
+		[isset($CFG['GEN']['pandocserver']) || ($CFG['GEN']['pandocwasm'] ?? true) !== false ? 'printlayoutword.php' : 'printlayoutbare.php', _('Classic print layout')],
+		['assessendmsg.php', _('Define End Messages')],
+		['categorize.php', _('Categorize Questions')],
+		['findquestion.php', _('Find Question in Course')],
+	];
+	if ($aver > 1) {
+		array_unshift($tools, ['stemstudio.php', _('Assignment studio')]);
+		if ($submitby == 'by_assessment') {
+			$tools[] = ['autoexcuse.php', _('Define Auto-Excuse')];
+		}
+	}
+	if (!$beentaken) {
+		$tools[] = ['moddataset.php', _('Open advanced question editor')];
+	}
+	$tools[] = ['addquestions.php', _('Use Classic Add/Remove')];
+	foreach ($tools as [$page, $words]) {
+		echo '<li><a href="', $page, '?', $at, '&amp;from=addq2" onclick="return prePageChange()">', $words, '</a></li>';
+	}
+	if ($beentaken) { // wipes students' work, so it sits with the rare tools
+		echo '<li><a class="stem-danger-link" href="addquestions2.php?', $at, '&amp;clearattempts=ask">', _('Clear all student attempts'), '</a></li>';
+	}
+?>
+				</ul></nav>
+				<div class="stem-when-filled"<?= count($existingq) == 0 ? ' hidden' : '' ?>><h2><?= _('Time estimates') ?></h2>
+					<p><?= _('Average') ?> <strong><span id="avgtimetotal">0</span> <?= _('min') ?></strong></p>
+					<p><?= _('95 of 100 students finish within') ?> <strong><span id="p95timetotal">0</span> <?= _('min') ?></strong></p>
+					<p id="avgtimemissing" style="display:none;"><?= _('Not all questions have time data yet, so this estimate will be inaccurate.') ?></p>
+					<?php if ($showtimewarning) { ?>
+					<p><?= _('Students get more than one try, and this estimate is for a single try at each question.') ?></p>
+					<?php } ?>
+				</div>
+			</div></details>
 		</div>
-        <details class="assignment-timing stem-when-filled"<?= count($existingq) == 0 ? ' hidden' : '' ?>>
-            <summary><?php echo _('Time estimates'); ?></summary>
-		<dl class="assignment-stats">
-			<div>
-				<dt><?php echo _('Estimated average time:'); ?></dt>
-				<dd><span id="avgtimetotal">0</span> <?php echo _('min'); ?></dd>
-			</div>
-			<div>
-				<dt><span data-tip="<?php echo Sanitize::encodeStringForDisplay(_('95th percentile: 95% of past students would take this long or less to complete 1 try at each question')) ?>">P<sub>95</sub></span></dt>
-				<dd><span id="p95timetotal">0</span> <?php echo _('min'); ?></dd>
-			</div>
-		</dl>
-		<p id="avgtimemissing" class="assignment-stat-note" style="display:none;"><em><?php echo _('Not all questions have time data yet, so this estimate will be inaccurate.');?></em></p>
-		<?php if ($showtimewarning) {
-			echo '<p class="assignment-stat-note">'._('Students get more than one try, and this estimate is for a single try at each question.').'</p>';
-		}?>
-        </details>
-	</section>
-
-<?php if ($hiddenFromStudents && $aver > 1 && !$beentaken) { ?>
-    <ol class="stem-steps" aria-label="<?= _('Steps') ?>">
-        <li><strong><?= _('Pick questions') ?></strong>
-            <span><?= _('Tick them in the library below, or') ?> <a href="#quick-question"><?= _('write your own') ?></a>.</span></li>
-        <li><strong><?= _('Check the due date') ?></strong><span class="stem-when-empty"<?= count($jsarr) ? ' hidden' : '' ?>><?= _('Opens once you have added a question.') ?></span></li>
-        <li><strong><?= _('Assign to students') ?></strong><span class="stem-when-empty"<?= count($jsarr) ? ' hidden' : '' ?>><?= _('Students see nothing until you do this.') ?></span></li>
-    </ol>
-<?php } ?>
+	</div>
+	<p class="stem-state"><?php
+		echo stemAssignmentState($cid, $aid, $stemAssignment, $settingsUrl, $isDraft);
+	?><span class="stem-when-filled"<?= count($existingq) == 0 ? ' hidden' : '' ?>><?php
+		if ($isDraft) { ?>&nbsp;· <span class="stem-bit" data-stem-questions></span><?php }
+		?>&nbsp;· <span class="stem-bit"><span id="pttotal">0</span> <?= _('points') ?></span></span></p>
+<?php
+	echo $isDraft ? stemAssignmentSteps(1) : stemAssignmentTabs($cid, $aid, $aver > 1, 'questions', true, ' onclick="return prePageChange()"');
+	if (($_GET['stempoints'] ?? '') === 'saved') {
+		echo '<p class="stem-done" role="status">', _('Points saved, and every score is updated.'), '</p>';
+	} elseif (isset($_GET['stempoints'])) {
+		echo '<p class="noticetext" role="alert">', $_GET['stempoints'] === 'wrong'
+			? _('Points not saved. Each one is a whole number, 0 or more.') : _('Points not saved. Please try again.'), '</p>';
+	}
+?>
 
 <?php
 	if ($beentaken) {
 ?>
-	<div class="authoring-alert" role="alert">
-	<p><?php echo _('Students have started, so only points can change, and that re-scores their work.'); ?></p>
+	<div class="authoring-alert stem-locked">
+	<p><?php echo $aver > 1 ? _('Students have started. You can still change points; their scores will update.')
+		: _('Students have started, so questions can\'t be added or removed.'); ?></p>
 	<p class="stem-locked-actions"><?php
+	if ($aver > 1) {
+		echo '<button type="button" id="stem-points-edit" onclick="stemEditPoints(true)">', _('Change points'), '</button> ';
+		echo '<button type="button" class="primary" data-stem-points hidden onclick="stemSavePoints()">', _('Save points'), '</button> ';
+		echo '<button type="button" data-stem-points hidden onclick="stemEditPoints(false)">', _('Cancel'), '</button> ';
+	}
 	$stm = $DBH->prepare("SELECT id FROM imas_items WHERE courseid=? AND itemtype='Assessment' AND typeid=?");
 	$stm->execute([$cid, $aid]);
 	if ($copyid = intval($stm->fetchColumn())) {
 		// the same copy as Options > Copy on the class page, but hidden until the teacher assigns it
-		echo '<a class="authoring-button" onclick="return prePageChange()" href="copyoneitem.php?cid=', $cid, '&amp;copyid=', $copyid,
-			'&amp;hidden=1&amp;backref=', $copyid, '">', _('Make a copy to edit'), '</a> ';
+		echo '<a class="authoring-button primary" id="stem-copy" onclick="return prePageChange()" href="copyoneitem.php?cid=', $cid, '&amp;copyid=', $copyid,
+			'&amp;hidden=1&amp;backref=', $copyid, '">', _('Make a copy to edit'), '</a>';
 	}
-	?><a href="isolateassessgrade.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>" target="_blank">
-		<?php echo _('Results');?>
-	</a>
+	?>
 	</p>
 	</div>
+	<?php if ($aver > 1) { ?>
+	<form id="stem-points" method="post" action="stempoints.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>" hidden>
+		<input type="hidden" name="token" value="<?= $_SESSION['stemaddtoken'] ?>">
+	</form>
+	<?php } ?>
 <?php
 	}
 ?>
 	<section class="authoring-card current-questions" id="questions-in-assessment" aria-labelledby="questions-heading">
-	<div class="section-heading"><h2 id="questions-heading"><?php echo _('Questions in this assignment'); ?></h2></div>
+	<h2 id="questions-heading" class="sr-only"><?php echo _('Questions in this assignment'); ?></h2>
 <?php
     echo '<p id="noqs" class="no-questions"'. (count($jsarr)==0?'':' style="display:none;"') . '>';
     echo _('This assignment has no questions yet.');
@@ -751,47 +788,61 @@ if ($overwriteBody==1) {
 ?>
 
 	<section class="authoring-card question-bank-card" id="potential-questions" aria-labelledby="potential-questions-heading">
-	<div class="section-heading">
-        <h2 id="potential-questions-heading"><?php echo _('Question library') ?></h2>
-        <button type="button" class="authoring-button" onclick="libselect()"><?= _('Choose libraries') ?></button>
+	<div class="stem-library-head">
+        <div>
+            <h2 id="potential-questions-heading"><?php echo _('Question library') ?></h2>
+            <p class="stem-library-name"><span id="libnames" tabindex="-1"><?= $searchtype == 'all' ? _('All libraries')
+                : Sanitize::encodeStringForDisplay(implode(', ', is_array($search_results) ? ($search_results['shortnames'] ?? $search_results['names'] ?? []) : [])) ?></span>
+                <button type="button" class="linkbutton" id="stem-library-all" hidden onclick="this.closest('p').classList.add('stem-library-open'); this.hidden = true; document.getElementById('libnames').focus();"><?= _('View all') ?></button>
+                <span id="stem-library-count"></span></p>
+        </div>
+        <div class="stem-library-actions">
+            <button type="button" class="authoring-button" onclick="libselect()"><?= _('Choose libraries') ?></button>
+            <?php if ($aver > 1) { ?><a class="authoring-button" href="#quick-question"><?= _('Write your own') ?><span class="stem-long">&nbsp;<?= _('question') ?></span></a><?php } ?>
+        </div>
     </div>
 
 <?php
+    if ($aver > 1) {
+        require 'quickassessmentquestionform.php';
+    }
+?>
+<?php
 	require_once('../includes/questionsearch.php');
-	outputSearchUI($searchtype, $searchterms, $search_results, 'addquestions');
+	outputSearchUI($searchtype, $searchterms, $search_results, 'addquestions', false);
 ?>
 
 <div id="addbar" data-always="1">
-    <div class="dropdown inlinediv splitbtn">
-        <button type="button" class="primary" onclick="addusingdefaults(false)">
-            <?php echo _('Add selected questions'); ?>
-        </button><button type="button" class="primary dropdown-toggle arrow-down" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-            <?php echo _('Options'); ?><span class="sr-only"> <?php echo _('for adding'); ?></span>
-        </button>
-        <ul class="dropdown-menu">
-            <li><a href="#" role="button" onclick="addusingdefaults(false); return false;">
-                <?php echo _('Add using defaults'); ?>
-            </a></li>
-            <li><a href="#" role="button" onclick="addusingdefaults(true); return false;">
-                <?php echo _('Add as group using defaults'); ?>
-            </a></li>
-            <li><a href="#" role="button" onclick="addwithsettings(); return false;">
-                <?php echo _('Add and set options'); ?>
-            </a></li>
-        </ul>
+    <div class="stem-addbar-main">
+        <div class="dropdown inlinediv splitbtn">
+            <button type="button" class="primary" onclick="addusingdefaults(false)">
+                <?php echo _('Add selected questions'); ?>
+            </button><button type="button" class="primary dropdown-toggle arrow-down" data-needs-tick="1" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                <span class="sr-only"><?php echo _('Options for adding'); ?></span>
+            </button>
+            <ul class="dropdown-menu">
+                <li><a href="#" role="button" onclick="addusingdefaults(false); return false;">
+                    <?php echo _('Add using defaults'); ?>
+                </a></li>
+                <li><a href="#" role="button" onclick="addusingdefaults(true); return false;">
+                    <?php echo _('Add as group using defaults'); ?>
+                </a></li>
+                <li><a href="#" role="button" onclick="addwithsettings(); return false;">
+                    <?php echo _('Add and set options'); ?>
+                </a></li>
+            </ul>
+        </div>
+        <span id="stem-ticked" aria-live="polite"></span>
+        <span class="stem-so-far stem-when-filled"<?= count($existingq) == 0 ? ' hidden' : '' ?>><?= _('So far:') ?> <span data-stem-questions></span>, <span data-stem-points-total></span> <?= _('points') ?></span>
     </div>
-    <span class="stem-tick-first"><?php echo _('Tick a question first'); ?></span>
-    <button type="button" class="secondary" onclick="previewsel('selq')">
+    <button type="button" class="secondary" data-needs-tick="1" onclick="previewsel('selq')">
         <?php echo _('Preview Selected'); ?>
     </button>
     <button type="button" class="plain" onclick="chkAllNone('selq','nchecked[]',false);$('#addbar.footerbar').addClass('sr-only');" data-needs-tick="1">
         <?php echo _('Clear Selection'); ?>
     </button>
-    <button type="button" class="plain" onclick="return chkAllNone('selq','nchecked[]',true)">
-        <?php echo _('Select all'); ?>
-    </button>
-    <div class="dropdown inlinediv">
-        <button type="button" class="plain dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="<?= _('More selection actions') ?>" data-needs-tick="1">
+    <div class="dropdown inlinediv" data-needs-tick="1">
+        <button type="button" class="plain dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="<?= _('More selection actions') ?>">
         <?php echo _('More'); ?>
         </button>
         <ul class="dropdown-menu">
@@ -804,9 +855,9 @@ if ($overwriteBody==1) {
         </ul>
     </div>
 </div>
-        
+
 <form id="selq">
-	<table cellpadding="5" id="myTable" class="gb zebra potential-question-list narrowcards" style="clear:both; position:relative;" tabindex="-1">
+	<table cellpadding="5" id="myTable" class="gb potential-question-list stem-pick" style="clear:both; position:relative;" tabindex="-1">
     </table>
     <p><span id="searchnums"><?php echo _('Showing');?> <span id="searchnumvals"></span></span>
       <a href="#" id="searchprev" style="display:none"><?php echo _('Previous Results');?></a>
@@ -815,47 +866,14 @@ if ($overwriteBody==1) {
 </form>
 <script type="text/javascript">
     $(function() {
-        displayQuestionList(<?php echo json_encode($search_results, JSON_INVALID_UTF8_IGNORE); ?>);
-        setlibhistory();
+        displayQuestionList(<?php echo json_encode($search_results, JSON_HEX_TAG|JSON_INVALID_UTF8_IGNORE); ?>);
+        if (cursearchtype == 'libs') { setlibhistory(); }
     });
 </script>
 	</div>
 	</section>
 <?php
     }
-    if (!$beentaken && $aver > 1) {
-        require 'quickassessmentquestionform.php';
-    }
-?>
-    <details class="authoring-card assignment-options">
-        <summary><?php echo _('More'); ?></summary>
-        <div class="assignment-tools">
-<?php
-    if ($aver > 1) {
-        echo '<a href="stemstudio.php?cid='.$cid.'&amp;aid='.$aid.'" onclick="return prePageChange()">'._('Assignment studio').'</a>';
-    }
-    echo '<a href="categorize.php?aid='.$aid.'&amp;cid='.$cid.'&from=addq2">'._('Categorize Questions').'</a>';
-    echo '<a href="';
-    if (isset($CFG['GEN']['pandocserver']) || ($CFG['GEN']['pandocwasm'] ?? true) !== false) {
-        echo 'printlayoutword.php?cid='.$cid.'&aid='.$aid;
-    } else {
-        echo 'printlayoutbare.php?cid='.$cid.'&aid='.$aid;
-    }
-    echo '&from=addq2">'._('Classic print layout').'</a>';
-    echo '<a href="assessendmsg.php?aid='.$aid.'&amp;cid='.$cid.'&from=addq2">'._('Define End Messages').'</a>';
-    if ($aver > 1 && $submitby == 'by_assessment') {
-        echo '<a href="autoexcuse.php?aid='.$aid.'&amp;cid='.$cid.'&from=addq2">'._('Define Auto-Excuse').'</a>';
-    }
-    echo '<a href="findquestion.php?aid='.$aid.'&amp;cid='.$cid.'&amp;from=addq2">'._('Find Question in Course').'</a>';
-    echo '<a href="addquestions.php?aid='.$aid.'&amp;cid='.$cid.'">'._('Use Classic Add/Remove').'</a>';
-    if (!$beentaken) {
-        echo '<a href="moddataset.php?aid='.$aid.'&amp;cid='.$cid.'&amp;from=addq2">'._('Open advanced question editor').'</a>';
-    }
-    echo '<a href="course.php?cid='.$cid.'" onclick="return prePageChange()">'._('Back to course').'</a>';
-    if ($beentaken) { // wipes students' work, so it sits with the rare tools
-        echo '<a class="stem-danger-link" href="addquestions2.php?cid='.$cid.'&amp;aid='.$aid.'&amp;clearattempts=ask">'._('Clear all student attempts').'</a>';
-    }
-    echo '</div></details>';
 ?>
 
 	</div>

@@ -626,12 +626,13 @@ switch($_POST['action']) {
 		if (isset($CFG['CPS']['deftime']) && $CFG['CPS']['deftime'][1]==0) {
 			$deftime = $CFG['CPS']['deftime'][0];
 		} else {
-			$backuptime = isset($CFG['CPS']['deftime']) ? $CFG['CPS']['deftime'][0] : 600;
+			[$backupstart, $backuptime] = stemCourseTimes($CFG['CPS']['deftime'][0] ?? 600);
 
 			$deftime = parsetime($_POST['deftime'], $backuptime);
-			$defstime = parsetime($_POST['defstime'], $deftime);
-			// the extra 100000000 is to ensure the value is >10000 when defstime = 0
-			$deftime += 10000*$defstime + 100000000;
+			$defstime = parsetime($_POST['defstime'], $backupstart);
+			// the extra 200000000 is to ensure the value is >10000 when defstime = 0. It used to be 100000000:
+			// the difference tells a 10:00 am someone chose from the one every class starts with
+			$deftime += 10000*$defstime + 200000000;
 		}
 
 		if (isset($CFG['CPS']['deflatepass']) && $CFG['CPS']['deflatepass'][1]==0) {
