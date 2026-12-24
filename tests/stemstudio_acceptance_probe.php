@@ -13,6 +13,7 @@ $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
 require_once 'init_without_validate.php';
 require_once 'includes/stemstudio.php';
 require_once 'includes/stemstudioauthor.php';
+require_once __DIR__.'/stemstudio_symbol_probe.php';
 $myrights = 40;
 $_SESSION['userprefs'] = ['graphdisp' => 1, 'drawentry' => 1];
 
@@ -81,9 +82,12 @@ function probeScore(array $compiled, int $part, bool $multipart, string $value):
     $_POST = ['qn' . ($multipart ? 1000 + $part : 0) => $value];
     $raw = stemStudioStandalone($GLOBALS['DBH'], $compiled, 7, true)->scoreQuestion(0)['raw'];
     $_POST = [];
-    return (float)($raw[$part] ?? $raw[0] ?? 0);
+    if (!isset($raw[$part])) throw new RuntimeException('No grade returned for the requested part.');
+    return (float)$raw[$part];
 }
 
+$symbolChecks = $symbolErrors = $symbolCells = $symbolFailures = $compileErrors = 0;
+$symbolCounts = $symbolMisses = [0,0];
 $checked = $rejections = $crossChecked = $crossAccepted = 0;
 foreach (array_slice($argv, 1) as $path) {
     $draft = json_decode(file_get_contents($path), true, 128, JSON_THROW_ON_ERROR);
@@ -96,12 +100,30 @@ foreach (array_slice($argv, 1) as $path) {
         try {
             $compiled = stemStudioCompileQuestion($item, true);
         } catch (Throwable $e) {
+            $compileErrors++;
             echo "$path #" . ($n + 1) . " compile error: " . $e->getMessage() . "\n";
             continue;
         }
         $targets = [];
         if ($item['type'] === 'table') {
             foreach (stemStudioTableAnswerCells($item) as $i => $cell) {
+                if (empty($cell['options']) && ($examples=stemSymbolExamples($cell['answer'],$cell['header'],$item['prompt']??'',
+                    $cell['headers'],$item['table']['rows'][$cell['row']]))) {
+                    $symbolCells++;
+                    $before=$symbolErrors;
+                    foreach ($examples as $which=>$variants) foreach ($variants as $value) {
+                        $symbolChecks++;
+                        $symbolCounts[$which]++;
+                        if (probeScore($compiled,$i,true,$value)!==(float)(1-$which)) {
+                            $symbolErrors++;
+                            $symbolMisses[$which]++;
+                        }
+                    }
+                    if ($symbolErrors>$before) {
+                        $symbolFailures++;
+                        echo basename($path).' #'.($n+1)." part $i failed keyboard or incorrect-symbol controls\n";
+                    }
+                }
                 $kind = stemStudioTableCellKind($cell)['kind'];
                 if (in_array($kind, ['choice', 'prose'], true)) continue;
                 $key = $kind === 'number' ? stemStudioTableCellKind($cell)['value'] : $cell['answer'];
@@ -145,4 +167,6 @@ foreach (array_slice($argv, 1) as $path) {
 }
 echo "$checked correct spellings scored, $rejections rejected\n";
 echo "$crossChecked other-cell keys scored, $crossAccepted accepted\n";
-exit($rejections || $crossAccepted ? 1 : 0);
+echo "$symbolChecks additional symbol checks across $symbolCells cells, $symbolErrors errors in $symbolFailures cells\n";
+echo "$symbolCounts[0] keyboard forms, $symbolMisses[0] rejected. $symbolCounts[1] incorrect forms, $symbolMisses[1] accepted.\n";
+exit($rejections || $crossAccepted || $symbolErrors || $compileErrors ? 1 : 0);

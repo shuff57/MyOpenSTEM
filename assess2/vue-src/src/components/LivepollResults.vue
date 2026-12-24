@@ -122,6 +122,7 @@ export default {
         out[pn] = {
           datatots: datatots,
           scoredata: scoredata,
+          exact_completion: this.qinfo.exact_completion === true,
           maxfreq: maxfreq,
           qtype: parttype
         };

@@ -118,3 +118,33 @@ mod studio_boxes_cache {
         fs::remove_dir_all(root).unwrap();
     }
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn studio_redraw_retries_fit_the_active_page() {
+    use std::time::{Duration, Instant};
+    let jobs = [0, 1].map(|question| RedrawJob {
+        question,
+        choice: None,
+        crop: Vec::new(),
+        context: String::new(),
+        printed_label: None,
+        label: question.to_string(),
+    });
+    let results = [
+        ((None, crashed_redraw(&jobs[0])), 160.0),
+        ((None, crashed_redraw(&jobs[1])), 45.0),
+    ];
+    let eligible = || failed_retries(&jobs, &results, 210.0, RETRY_PAGE_BUDGET_SECS);
+    assert_eq!(eligible(), [0, 1]);
+    {
+        // A short document page has 120 seconds left. Its slow redraw should
+        // keep the first attempt's crop, while the faster one can still retry.
+        let end = Instant::now() + Duration::from_secs(120);
+        let _guard = CallDeadline(CALL_DEADLINE.with(|d| d.replace(Some(end))));
+        assert_eq!(eligible(), [1]);
+        assert!(failed_retries(&jobs, &results, 210.0, 240.0).is_empty());
+        assert!(call_timeout().unwrap() > Duration::from_secs(100));
+    }
+    assert_eq!(eligible(), [0, 1]);
+}

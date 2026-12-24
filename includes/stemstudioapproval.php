@@ -1,5 +1,7 @@
 <?php
 require_once __DIR__.'/stemstudioworksheetmodels.php';
+require_once __DIR__.'/stemstudioindependent.php';
+require_once __DIR__.'/worksheetanglesource.php';
 // A positive visual judgment cannot override a different scale reading.
 // Values are given in the same order and units, at the precision of the printed marks.
 function stemStudioScaleReadingsMatch(array $row): bool {
@@ -117,6 +119,12 @@ SCALES;
         }
         $instructions.="Independent pixel measurements from the source and rendered PNG agree on these scale inventories, in reading order: ".json_encode($intervals).". Verify against both images. Count all ticks above the floor including the top. A relocated numeric label or a scale on the outer side of the same wall is acceptable only if the readings, units and graduation hierarchy match. Do not count a long mark as a medium mark. For each exercise list sourceReadings and studentReadings in mL in left to right order before any transfers or arithmetic. Reject discrepancies. If the original question itself is flawed, mark supported false and evaluate the reproduction separately.\n";
     }
+    foreach ($group as $exercise) {
+        if (!isset($exercise['printedLabel'])) continue;
+        $fields['angleSource']=stemStudioAngleSourceSchema();
+        $instructions.="\n".STEM_STUDIO_ANGLE_AUDIT."\n";
+        break;
+    }
     $schema=stemStudioCheckSchema($fields);
     if ($blind) {
         foreach ($group as &$exercise) unset($exercise['teacherReference']);
@@ -164,7 +172,7 @@ function stemStudioCompareLabels(array $questions,array $labels): array {
     $pairs=[];
     foreach ($labels as $i=>$row) {
         if (($row['distinct']??false)!==true || !is_string($row['solution']??null) ||
-            mb_strlen(trim($row['solution']))<20 || !($key=stemStudioProposedKey($questions[$i]))) continue;
+            mb_strlen(trim($row['solution']))<20 || ($key=stemStudioProposedKey($questions[$i]))===null) continue;
         $pairs[]=['index'=>$i,'observed'=>$row['solution'],'proposed'=>$key];
     }
     if (!$pairs) return [];
@@ -198,9 +206,10 @@ function stemStudioReviewableCrop(array $source,array $review,array $q): bool {
 }
 
 function stemStudioSourcePass(array $row): bool {
+    $evidence=stemStudioEvidenceText($row['evidence']??null);
     return ($row['matches']??false)===true && ($row['clean']??false)===true &&
-        ($row['supported']??false)===true && is_string($row['evidence']??null) &&
-        mb_strlen(trim($row['evidence']))>=20;
+        ($row['supported']??false)===true && mb_strlen($evidence)>=20 &&
+        !stemStudioWithheldEvidence($evidence) && !stemStudioPictureConflict($evidence);
 }
 
 // Only the converter calls this with a freshly built draft and its original
@@ -244,22 +253,26 @@ function stemStudioSourceGroups(array $questions,array $trace): array {
                     !isset($printed[$d['from_page']??0][$d['text']]) || $d['from_page']>=$page['page']) continue;
             } elseif (!$recheck && $s['status']!=='saved') continue;
             $problem=['index'=>$i,'label'=>$q['title'],'prompt'=>$q['prompt'],'hasFigure'=>isset($q['diagram'])];
+            if (stemStudioRequestAngleAudit($q)) $problem['printedLabel']=(string)$s['label'];
             $allowed=[_('Check the section directions against the original page.'),_('No answer was supplied. Verify the prompt and add a key or use manual grading.')];
             if ($q['type']==='multipart' || !empty($q['parts'])) {
-                // Only simple written subparts. Nested figures and option lists
-                // need their own evidence, which this comparison cannot supply.
+                // New checks bind every native field. Preserve the narrower
+                // written-only allowlist for historic whole-item comparisons.
                 $parts=$q['parts']??null;
+                $perField=in_array($q['answerCheck']??null,['fields','arithmetic-fields'],true) && stemStudioCheckableFields($q);
                 if ($q['type']!=='multipart' || !is_array($parts) || !array_is_list($parts) ||
-                    count($parts)<2 || count($parts)>6 || empty($q['answerVerified'])) continue;
-                foreach ($parts as $part) {
+                    count($parts)<2 || count($parts)>($perField?12:6) || empty($q['answerVerified'])) continue;
+                if (!$perField) foreach ($parts as $part) {
                     if (!is_array($part) || ($part['type']??null)!=='essay' ||
                         !is_string($part['prompt']??null) || !trim($part['prompt']) ||
-                        array_diff(array_keys($part),['type','prompt','points'])) continue 2;
+                        !is_string($part['referenceKey']??null) ||
+                        array_diff(array_keys($part),['type','prompt','points','referenceKey'])) continue 2;
                 }
                 $problem['parts']=array_column($parts,'prompt');
                 if ($problem['hasFigure']) $problem['checkCropScope']=true;
             }
-            if ($q['type']==='choices') $problem['options']=stemStudioChoiceOptions($q);
+            if (in_array($q['type'],['choices','multans'],true)) $problem['options']=stemStudioChoiceOptions($q);
+            if ($q['type']==='multans') $problem['selectAll']=true;
             if ($recheck) $problem['checkCropScope']=true;
             if ($figureOnly || $recheck) $allowed[]=_('Check the figure and instructions against the source.');
             if (isset($q['diagram'])) {
@@ -297,8 +310,9 @@ function stemStudioSourceGroups(array $questions,array $trace): array {
     return $groups;
 }
 
-function stemStudioCheckSources(array &$draft,array $trace,array $pages): void {
-    if (stemStudioAnswerSeal([])===null || !stemStudioModelReady('hint') || !stemStudioModelReady('draft')) return;
+function stemStudioCheckSources(array &$draft,array $trace,array $pages,array $solved=[]): void {
+    if (StemStudioWorksheetModels::$importBudget?->stopped ||
+        stemStudioAnswerSeal([])===null || !stemStudioModelReady('hint') || !stemStudioModelReady('draft')) return;
     $models=stemStudioModelSettings()['document'];
     if (!StemStudioWorksheetModels::independent($models)) return;
     $questions=&$draft['questions'];
@@ -354,11 +368,26 @@ function stemStudioCheckSources(array &$draft,array $trace,array $pages): void {
                         $method='reconciled';
                     } elseif (stemStudioVerification($questions[$i])===null) continue;
                     $questions[$i]['sourceCheck']=['version'=>1,'pageHash'=>$hash];
+                    if (isset($p['printedLabel'])) {
+                        $row=['label'=>$p['printedLabel']];
+                        if (!stemStudioApplyAngleAudit($questions[$i],$row,$result[$i]) ||
+                            (isset($second[$i]) && !stemStudioApplyAngleAudit($questions[$i],$row,$second[$i]))) continue;
+                    }
+                    // The page is now confirmed, so the equation can move to
+                    // the chemistry scorer and keep the same answer check.
+                    if (stemStudioUpgradeEquation($questions[$i],$solved[$i]??null)) {
+                        // This comparison is what the notice asked for.
+                        $rest=trim(str_replace(_('Check the section directions against the original page.'),'',
+                            $questions[$i]['sourceWarning']??''));
+                        if ($rest==='') unset($questions[$i]['sourceWarning']);
+                        else $questions[$i]['sourceWarning']=$rest;
+                    }
                     stemStudioRecordCheck($questions[$i],$method);
                 }
             }
         }
     } catch (RuntimeException | InvalidArgumentException | JsonException | ValueError | TypeError $e) {
+        StemStudioWorksheetModels::stopOnThrottle($e);
         // The original warnings and teacher review remain in force.
     }
 }

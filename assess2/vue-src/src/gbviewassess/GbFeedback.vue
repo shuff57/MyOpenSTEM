@@ -3,7 +3,7 @@
     <span :id="'fblbl'+qn">{{ label || (!username ?
       $t('gradebook-feedback') :
       $t('gradebook-feedback_for', {name: username}))
-    }}</span>:<br/>
+    }}<span v-if="canedit && qn !== 'gen'" class="sr-only">{{ $t('question_n', { n: Number(qn) + 1 }) }}</span></span>:<br/>
     <textarea
       v-if="canedit && !useeditor"
       class="fbbox"
@@ -17,6 +17,7 @@
     ></textarea>
     <tinymce-input
       v-else-if="canedit"
+      aria-multiline="true"
       class="gb-fbedit"
       ref = "fbbox"
       :id="'fb' + qn"

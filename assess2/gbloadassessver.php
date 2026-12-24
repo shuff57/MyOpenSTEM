@@ -53,6 +53,14 @@ if ($practicever) {
   $assess_info->overridePracticeSettings();
   $ver = 0;
 }
+// The same due date and late penalty as gbloadassess, so the points offered for
+// approving an AI suggestion don't depend on which endpoint loaded them.
+$stm = $DBH->prepare('SELECT latepass,timelimitmult FROM imas_students WHERE userid=? AND courseid=?');
+$stm->execute(array($uid, $cid));
+if ($studata = $stm->fetch(PDO::FETCH_ASSOC)) {
+  $assess_info->loadException($uid, true, $studata['latepass'], $latepasshrs, $courseenddate);
+  $assess_info->applyTimelimitMultiplier($studata['timelimitmult']);
+}
 // load question settings and code
 $assess_info->loadQuestionSettings('all', true);
 
@@ -71,7 +79,10 @@ $assess_record->setInGb(true);
 if ($isActualTeacher || $istutor) {
   $assess_record->setTeacherInGb(true);
 }
-$assess_record->parseData();
+if (!$assess_record->hasScoreInputs()) {
+  echo '{"error": "invalid_record"}';
+  exit;
+}
 
 // get requested assessment version
 $assessInfoOut = $assess_record->getGbAssessVerData($ver, true);

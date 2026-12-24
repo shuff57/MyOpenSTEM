@@ -40,7 +40,8 @@ function stemStudioCollapseResponseLines(array &$draft, array $emptyRows): void 
         $lines=$end-$i-1;
         if ($lines<2) continue;
         $note=sprintf(_('Page %d · Grouped %d repeated writing lines with the first part of the figure question.'),$parent['sourcePage'],$lines);
-        $draft['reviewNotes']=mb_substr(trim(($draft['reviewNotes']??'')."\n".$note),0,2000);
+        require_once __DIR__.'/stemstudioreviewnotes.php';
+        $draft['reviewNotes']=stemStudioAddReviewNote($draft['reviewNotes']??'',$note);
         $i=$end-1;
     }
     $draft['questions']=$kept;

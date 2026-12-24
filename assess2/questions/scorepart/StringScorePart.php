@@ -41,12 +41,50 @@ class StringScorePart implements ScorePart
             ${$optionkey} = getOptionVal($options, $optionkey, $multi, $partnum, 2);
         }
         if ($multi) { $qn = ($qn+1)*1000+$partnum; }
-        $givenans = normalizemathunicode($givenans);
+        if (!$multi && !empty($options['gradedFigure'])) {
+            // Figure macros return the validated literal for full or partial
+            // credit. Their text rejection keys are never possible responses.
+            // Generic math/word normalization could turn malformed text into
+            // a rejection key, or join digits in a saved coordinate.
+            $literal = is_string($givenans) ? $givenans : '';
+            $plain = trim($literal, " \t\n\r\v");
+            if ($answerformat === 'figuretriangle') {
+                $plain = figuretrianglecanonical($plain);
+            }
+            $score = 0;
+            if ($plain !== '' && $plain !== 'wrong' && $plain !== 'incorrect') {
+                if ($plain === $answer) {
+                    $score = 1;
+                } elseif (is_array($partialcredit) && $plain === ($partialcredit[0] ?? null)
+                    && is_numeric($partialcredit[1] ?? null) && $partialcredit[1] > 0 && $partialcredit[1] < 1) {
+                    $score = $partialcredit[1];
+                }
+            }
+            $scorePartResult->setLastAnswerAsGiven($literal);
+            $scorePartResult->setRawScore($score);
+            return $scorePartResult;
+        }
+        // A superscript mass is a single number. The generic math conversion
+        // collapses ³⁶ and ^3^6 into the same string and changes a pasted
+        // answer on redisplay. Only new literal keys opt out of that conversion.
+        if (in_array('isotope_literal=1', explode(',', (string)$strflags), true)) {
+            $givenans = strtr($givenans, ['−'=>'-', '–'=>'-', '‐'=>'-', '‑'=>'-']);
+        } else if ($answerformat === 'figurelabel') {
+            // Compare with the compiler's spelling, but restore the student's
+            // own symbols on the diagram after an autosave or attempt.
+            $label = figureLabelInput($givenans);
+            // Regrade older assignments with the normalization that wrote their keys.
+            $givenans = normalizemathunicode($label, in_array('figurelabelwords=1', explode(',', (string)$strflags), true));
+        } else if ($answerformat !== 'figuremolecule' && $answerformat !== 'figureangle' && $answerformat !== 'figurepoints') {
+            // Angle and coordinate players parse the literal response.
+            // Removing a tab between digits could change a point on resume.
+            $givenans = normalizemathunicode($givenans);
+        }
         
         if ($answerformat=='list') {
             $givenans = trim($givenans, " ,");
         }
-        $scorePartResult->setLastAnswerAsGiven($givenans);
+        $scorePartResult->setLastAnswerAsGiven($label ?? $givenans);
         if (isset($overridescore) && is_numeric($overridescore)) {
             return $scorePartResult;
         }

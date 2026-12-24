@@ -12,8 +12,9 @@
         >
           {{ curScorePoints }}
         </span> <span v-if="!isDrill" class="med-left subdued">
-          <template v-if="dotKey">
-            <span class="qstep-mark" aria-hidden="true">●</span>
+          <!-- its room is kept while unused: it must not wrap the line, and move the question, when it appears -->
+          <template v-if="ainfo.displaymethod === 'skip'">
+            <span class="qstep-mark" :style="dotKey ? null : 'visibility: hidden'" aria-hidden="true">●</span>
           </template>
           {{ curAnswered }}
         </span>
@@ -52,7 +53,7 @@
       </span>
       <button
         v-if = "saveStatus === 3 && saveFailed"
-        class = "secondary"
+        class = "secondary save-retry"
         @click = "handleSaveWork"
         :disabled = "!canSubmit"
       >
@@ -170,6 +171,10 @@ export default {
       if (this.ainfo.in_practice) {
         return this.$t('header-practicescore', { pts: pointsEarned, poss: pointsPossible });
       } else if (this.ainfo.show_scores_during) {
+        // work waiting for the teacher is not a zero
+        if (pointsEarned === 0 && Object.values(this.ainfo.questions).some(q => q.parts?.some(part => part.req_manual))) {
+          return this.$t('qdetails-awaiting_grade');
+        }
         return this.$t('header-score', { pts: pointsEarned, poss: pointsPossible });
       } else {
         return this.$t('header-possible', {n: pointsPossible});
@@ -377,6 +382,43 @@ export default {
   margin: .4em 0 .2em;
 }
 
+/* The save message and the Save button come and go while a student works, so
+   they have a row of their own and a fixed width: the question below must not
+   move when they change. */
+#assess-header .assess-header-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  /* room for two lines of the message at this font size */
+  grid-template-rows: minmax(2.3em, auto);
+  align-content: center;
+  align-items: center;
+  gap: 4px 8px;
+  flex: none;
+  width: 18em;
+  max-width: 100%;
+}
+#assess-header .assess-header-actions > * {
+  margin: 0;
+}
+#assess-header .assess-header-actions .save-status {
+  grid-area: 1 / 1;
+  /* two lines of a long translation fit in the row */
+  line-height: 1.15;
+  text-align: right;
+}
+#assess-header .assess-header-actions button {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  justify-self: end;
+}
+#assess-header .assess-header-actions button.save-retry {
+  grid-area: 1 / 2;
+  min-height: 2rem;
+  padding-top: 0;
+  padding-bottom: 0;
+  white-space: nowrap;
+}
+
 .practicenotice {
   color: #C00;
   font-style: italic;
@@ -526,7 +568,6 @@ export default {
   #assess-header .assess-header-actions {
     grid-column: 2;
     grid-row: 2;
-    justify-content: flex-end;
     min-width: 0;
   }
   #assess-header .assess-header-tools {
@@ -535,6 +576,25 @@ export default {
     justify-content: flex-start;
     padding-top: 4px;
     border-top: 1px solid #eee;
+  }
+}
+@media only screen and (max-width: 640px) {
+  #assess-header .assess-header-actions {
+    /* buttons are at least 44px tall on phones, so the Save button's row is too */
+    grid-template-rows: minmax(2.75rem, auto);
+    width: auto;
+    /* beside a timer there is too little width, so take a whole row */
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+  #assess-header .assess-header-tools {
+    grid-row: auto;
+  }
+  #assess-header .assess-header-actions .save-status {
+    text-align: left;
+  }
+  #assess-header .assess-header-actions button:not(.save-retry) {
+    justify-self: stretch;
   }
 }
 </style>

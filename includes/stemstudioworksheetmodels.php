@@ -1,10 +1,28 @@
 <?php
+// The model answered, but not with the JSON object asked for.
+class StemStudioBadReply extends RuntimeException {}
+
+// Shared by parallel groups only for the lifetime of one conversion.
+final class StemStudioImportBudget {
+    public int $writers=12;
+    public int $checks=32;
+    public ?float $deadline=null;
+    public bool $stopped=false;
+}
+
 // Worksheet-only override. Never apply this route to grading or student hints.
 final class StemStudioWorksheetModels {
     const DRAFT='deepseek-v4.1-flash-1214';
     const VISION='gpt-6.1-terra';
     const SONNET='claude-sonnet-5.5';
     public static int $reviewsLeft=0;
+    public static ?StemStudioImportBudget $importBudget=null;
+
+    public static function stopOnThrottle(Throwable $error): bool {
+        if (!$error instanceof StemStudioModelRetry || !$error->throttled) return false;
+        if (self::$importBudget) self::$importBudget->stopped=true;
+        return true;
+    }
 
     public static function canReview(): bool {
         return self::$active && self::$reviewsLeft>0 && !empty(self::models()['review']);

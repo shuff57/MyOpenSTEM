@@ -715,6 +715,12 @@ class AssessInfo
     return ($showscores == 'during' || $showscores == 'at_end');
   }
 
+  // Old migrations wrote 'never' into an enum that only accepts 'none'.
+  // A permissive database may have stored an empty string instead.
+  public static function normalizeScoreVisibility($setting) {
+    return in_array($setting, ['during', 'at_end', 'total'], true) ? $setting : 'none';
+  }
+
   /**
    * Determine whether we are reshowing questions in gb / addwork
    * @return boolean  true if showing question at end
@@ -1249,6 +1255,7 @@ class AssessInfo
   * @return array             Normalized $settings.
   */
   public static function normalizeSettings($settings) {
+    $settings['showscores'] = self::normalizeScoreVisibility($settings['showscores'] ?? null);
     // set global assessUIver
     $GLOBALS['assessUIver'] = $settings['ver'];
     $GLOBALS['useeqnhelper'] = ($settings['eqnhelper'] > 0);

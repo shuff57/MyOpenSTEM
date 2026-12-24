@@ -1,7 +1,8 @@
 <?php
 // Run from a configured MyOpenSTEM install: php tests/stemstudio_meaning.php
 // Word cells in imported tables: a non-matching answer is judged by meaning
-// once, cached, and reused for every rescore. Failures keep the exact score.
+// once, cached, and reused for every rescore. A verdict is only a suggestion
+// (1 below means "offered to the teacher", never automatic credit).
 if (PHP_SAPI !== 'cli') exit;
 chdir(dirname(__DIR__));
 $_SERVER['HTTP_HOST'] = 'localhost';
@@ -11,6 +12,7 @@ require_once 'includes/stemstudio.php';
 require_once 'includes/stemstudioauthor.php';
 require_once 'includes/worksheetmeaning.php';
 $myrights = 40;
+$CFG['hooks']['assess2/questions/score_engine'] = __DIR__ . '/fixtures/stemstudio/ai-checks-hook.php';
 $_SESSION['graphdisp'] = 1;
 $_SESSION['mathdisp'] = 9;
 $_SESSION['userprefs'] = ['graphdisp' => 1, 'drawentry' => 1];
@@ -29,7 +31,7 @@ function meaningScore(array $question, array $inputs, bool $live): array {
     $raw = stemStudioStandalone($GLOBALS['DBH'], $question, 7, true)->scoreQuestion(0)['raw'];
     $_POST = [];
     unset($GLOBALS['stemStudioLiveScoring']);
-    return array_map('floatval', $raw);
+    return stemTestOffered(array_map('floatval', $raw));
 }
 $item = ['type' => 'table', 'points' => 4, 'prompt' => 'Name the organelle for each function.', 'table' => ['rows' => [
     ['Function', 'Organelle'],
@@ -50,7 +52,7 @@ $GLOBALS['stemCellMeaningTestJudge'] = function (array $cells) use (&$calls) {
 };
 meaningAssert(meaningScore($q, [0 => 'dictyosome'], false)[0] === 0.0 && !$calls, 'previews and rescores never call the model');
 $s = meaningScore($q, [0 => 'dictyosome', 1 => 'chloroplast', 2 => 'h2o', 3 => '7'], true);
-meaningAssert($s === [1.0, 0.0, 0.0, 0.0], 'equivalent word earns its cell; others stay wrong');
+meaningAssert($s === [1.0, 0.0, 0.0, 0.0], 'equivalent word is suggested; others stay wrong');
 meaningAssert(count($calls) === 1 && array_keys($calls[0]) === [0, 1], 'one call per question, word cells only');
 meaningAssert($calls[0][0]['shown'] === 'Golgi apparatus' && $calls[0][0]['context'] === 'Organelle — row: packages proteins', 'judge sees key and context');
 meaningAssert((int)$DBH->query('SELECT COUNT(*) FROM imas_stem_cell_meaning')->fetchColumn() === 2, 'both verdicts cached');
@@ -73,4 +75,4 @@ unset($GLOBALS['stemCellMeaningTestJudge']);
 $GLOBALS['CFG']['GEN']['stem_cell_meaning'] = false;
 meaningAssert(stemCellMeaningJudge([0 => ['context' => 'x', 'shown' => 'y', 'response' => 'z']]) === [], 'site switch disables the judge');
 $DBH->exec('DELETE FROM imas_stem_cell_meaning');
-echo "Word cells judged by meaning once, cached and fail closed\n";
+echo "Word cells judged by meaning once, cached and only suggested\n";

@@ -1,7 +1,8 @@
 <template>
   <div class="full-question-header">
     <div style="flex-grow: 1">
-      <icons :name="statusIcon" class="qstatusicon" />
+      <icons :name="awaitingGrade ? 'timer' : statusIcon"
+        :alt="awaitingGrade ? 'qdetails-awaiting_grade' : undefined" class="qstatusicon" />
       <h2
         tabindex="-1"
         :class="{inlineheader: true, greystrike: curQData.withdrawn !==0}"
@@ -49,6 +50,9 @@ export default {
     },
     dispqn () {
       return parseInt(this.qn) + 1;
+    },
+    awaitingGrade () {
+      return Object.values(this.curQData.parts || {}).some(part => part.req_manual);
     },
     statusIcon () {
       if (this.dispqn === 0) {

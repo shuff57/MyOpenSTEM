@@ -24,10 +24,11 @@ function illustratedBlocked(array $question): bool {
     }
 }
 
+// This exercise intentionally gives the names and asks for their functions.
 $leaf=['type'=>'essay','worksheetImport'=>true,'points'=>1,'title'=>'Reading a leaf',
     'prompt'=>"Use the diagram to complete the table.\nStructure | Function\nStomata | ___\nXylem | ___",
     'tableCells'=>['Gas exchange','Water transport'],
-    'diagram'=>['id'=>'leaf-cross-section','alt'=>'Cross section of a leaf','source'=>'leaf-cross-section','params'=>['show_answers'=>false]]];
+    'diagram'=>['id'=>'leaf-cross-section','alt'=>'Cross section of a leaf','source'=>'leaf-cross-section','params'=>['show_answers'=>true]]];
 $leaf['referenceKey']=stemStudioTableReference(stemStudioPromptTable($leaf['prompt']),$leaf['tableCells']);
 stemStudioRecordCheck($leaf,'blind');
 $table=illustratedTable($leaf);
@@ -38,7 +39,23 @@ illustratedCheck(substr_count($student['text'],'<img ')===1 && str_contains($stu
     str_contains($student['text'],'alt="Cross section of a leaf"') && substr_count($student['text'],'$answerbox[')===2,
     'Student question must include the original image, description and both graded boxes');
 illustratedCheck(!str_contains($student['text'],'Gas exchange') && !str_contains($student['text'],'Water transport'),'Teacher keys appeared in student content');
-foreach (['id'=>'volume-reading','alt'=>'Another description','params'=>['show_answers'=>true]] as $field=>$value) {
+// The named library PNG is labelled. Turning off a JSON flag must never
+// make that same PNG an approved student copy, even with a fresh check.
+$hidden=$leaf;
+$hidden['diagram']['params']['show_answers']=false;
+stemStudioRecordCheck($hidden,'blind');
+$conflict=illustratedTable($hidden);
+$conflict['approved']=true;
+$review=stemStudioNormalizeDraft(['questions'=>[$conflict]])['questions'][0];
+illustratedCheck(!$review['approved'] && !$review['verified'] && !isset($review['answerSeal']),
+    'A labelled reference cannot remain approved as a student copy');
+try {
+    stemStudioCompileQuestion($conflict,true);
+    throw new RuntimeException('Hidden-answer settings printed the labelled master');
+} catch (InvalidArgumentException $e) {
+    illustratedCheck(str_contains($e->getMessage(),'student copy'),'Explain how to repair the mismatched drawing');
+}
+foreach (['id'=>'volume-reading','alt'=>'Another description','params'=>['show_answers'=>true,'label_size'=>'Large']] as $field=>$value) {
     $edited=$table;
     $edited['diagram'][$field]=$value;
     illustratedCheck(illustratedBlocked($edited),"Changing $field must invalidate approval");
@@ -50,6 +67,14 @@ $spec=stemStudioTableDrawing($drawn['prompt']);
 $drawn['diagram']=['id'=>'leaf-cross-section','source'=>$spec['id'],'params'=>$spec['params'],'alt'=>'Grid'];
 stemStudioRecordCheck($drawn,'blind');
 illustratedCheck(!isset(illustratedTable($drawn)['diagram']),'Exact response grid was duplicated');
+foreach (['markup'=>['items'=>[]],'labels'=>['words'=>['A','B']],
+          'originalCrop'=>['id'=>'studio-'.str_repeat('5',64),'alt'=>'Original reference']] as $field=>$data) {
+    $annotated=$drawn;
+    $annotated['diagram'][$field]=$data;
+    $kept=illustratedTable($annotated);
+    illustratedCheck(($kept['diagram']??null)===$annotated['diagram'] && !$kept['verified'],
+        "Converting a checked table removed or approved extra $field data");
+}
 $geometry=json_decode($drawn['diagram']['params']['diagram'],true);
 $geometry['labels'][]=['text'=>'A','at'=>[150,60],'size'=>24];
 $drawn['diagram']['params']['diagram']=json_encode($geometry);
@@ -86,9 +111,10 @@ illustratedCheck($split['table']['rows'][0]===['Ion','Chloride','Oxide'] &&
 $student=stemStudioCompileQuestion($split,true);
 illustratedCheck(substr_count($student['text'],'<table')===1 && substr_count($student['text'],'$answerbox[')===8 &&
     !str_contains($student['text'],'calcium chloride') && !str_contains($student['text'],'FeCl3'),'Visible table should contain blanks, no answer key');
+// Chemical names and formulas are exact, so neither reaches the grading model.
 illustratedCheck(str_contains($student['control'],'CaCl2') && str_contains($student['control'],'CaCl_2') &&
     substr_count($student['control'],'ignore_case=0')===4 && substr_count($student['control'],'ignore_case=1')===4 &&
-    substr_count($student['control'],'$stemmeaning[')===4,'Typed or subscript formula answers are case-sensitive, only names get semantic scoring');
+    !str_contains($student['control'],'$stemmeaning['),'Typed or subscript formula answers are case-sensitive, chemical names are exact');
 $split['table']['rows'][1][1]['answer']='CaCl';
 illustratedCheck(illustratedBlocked($split),'Changing a formula invalidates the imported seal');
 $partial=$grid;
@@ -210,7 +236,7 @@ foreach (['b. 159.69 g/mol'=>'d. 159.69 g/mol','159.69'=>'195.69','58.44 g/mol'=
 $edit=$molar;
 $edit['referenceKey']=str_replace('58.44','59.44',$edit['referenceKey']);
 illustratedCheck(illustratedBlocked(illustratedTable($edit)),'Do not renew a changed key');
-$optional=['type'=>'multipart','worksheetImport'=>true,'points'=>1,'parts'=>array_fill(0,4,['type'=>'essay','prompt'=>'Compute a mass.','points'=>0.25]),
+$optional=['type'=>'multipart','worksheetImport'=>true,'points'=>1,'parts'=>array_fill(0,4,['type'=>'essay','prompt'=>'Compute a mass.','points'=>0.25,'referenceKey'=>'2 g']),
     'prompt'=>'Choose a minimum of 2 of the 4 parts to complete for credit.','referenceKey'=>'One answer per part.'];
 stemStudioRecordCheck($optional,'blind');
 illustratedCheck(!$optional['verified'] && str_contains($optional['sourceWarning'],'every part') &&

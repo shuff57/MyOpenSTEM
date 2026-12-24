@@ -6,6 +6,7 @@ final class StemStudioUsage {
     public string $stage = 'conversion';
     public readonly string $path;
     private int $sequence = 0;
+    private bool $responseTable = false;
 
     public static function filename(): string {
         return gmdate('Ymd-His').'-'.bin2hex(random_bytes(12)).'.jsonl';
@@ -24,6 +25,10 @@ final class StemStudioUsage {
     }
 
     public function write(array $event): void {
+        if (($event['route']??null)==='response-table') $this->responseTable=true;
+        // This route has only PHP calls. Store the count independently of
+        // the event lines so even a lost last request and reply are visible.
+        if ($this->responseTable && isset($event['finished'])) $event['dispatches']=$this->sequence;
         $line = json_encode($event, JSON_THROW_ON_ERROR)."\n";
         if (file_put_contents($this->path, $line, FILE_APPEND | LOCK_EX) !== strlen($line)) {
             throw new RuntimeException(_('Cannot record worksheet usage.'));

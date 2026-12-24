@@ -1,0 +1,22 @@
+[
+  {
+    "title": "Bonds around xenon",
+    "prompt": "Rotate xenon tetrafluoride (XeF₄). Choose two fluorine atoms whose bonds form a 180° angle at xenon. Give the molecular shape, the electron geometry and the number of lone pairs on xenon.",
+    "molecule": "XeF4",
+    "criteria": [
+      {
+        "check": "shape"
+      },
+      {
+        "check": "geometry"
+      },
+      {
+        "check": "lone"
+      },
+      {
+        "check": "pair",
+        "target": 180
+      }
+    ]
+  }
+]

@@ -1,5 +1,5 @@
-"""Run the real filtered question and extracted JS in Chromium, with no app or network.
-PHP_BIN=php python3 tests/plantcell_browser.py
+"""Run the real filtered question and extracted JS, with no app or network.
+PHP_BIN=php BROWSER=chromium python3 tests/plantcell_browser.py
 """
 import json
 import os
@@ -36,7 +36,7 @@ def mount(page, case, prefill=None):
 def run():
     cases = json.loads(check_output([os.environ.get('PHP_BIN', 'php'), str(EXAMPLE), '--browser']))
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        browser = getattr(p, os.getenv('BROWSER', 'chromium')).launch()
         errors = []
         for width, scheme in ((320,'dark'), (920,'light')):
             page = browser.new_page(viewport={'width': width, 'height': 850}, has_touch=True,
@@ -55,11 +55,32 @@ def run():
             selected = page.locator('.fl-plant-parts [aria-pressed=true]')
             assert box.input_value() == '3, 2'
             assert selected.all_text_contents() == ['Part 2', 'Part 3']
+            # The inspection picker must not trigger delegated answer/autosave events.
+            jump = page.get_by_role('combobox', name='Inspect without answering')
+            jump.select_option('6')
+            assert 'Thin dark teal' in page.locator('.fl-plant-preview').inner_text()
+            select_part = page.get_by_role('button', name='Select Part 6')
+            assert select_part.is_visible()
+            select_part.press('Escape')
+            assert jump.evaluate('el => el === document.activeElement')
+            assert not select_part.is_visible()
+            assert page.locator('.fl-plant-level').inner_text() == '100%'
+            assert box.input_value() == '3, 2'
+            assert selected.all_text_contents() == ['Part 2', 'Part 3']
+            assert page.evaluate('window.events') == []
             page.get_by_role('button', name='Part 2, Green').tap()
             assert box.input_value() == '3'
             assert page.evaluate('window.events') == [['input','3'],['change','3']]
             page.get_by_role('button', name='Part 2, Green').press('Enter')
             assert box.input_value() == '2, 3'
+            for gap in ('\u00a0', '\u2009', '\u202f', '\u200b', '\ufeff', '\u3000'):
+                pasted = '2'+gap+','+gap+'3'
+                box.fill(pasted)
+                assert selected.all_text_contents() == ['Part 2', 'Part 3']
+                assert box.input_value() == pasted
+            for bad in ('2\u00a03', '2,\u202f,3', '2，3', '2;3', '2,\u20092'):
+                box.fill(bad)
+                assert selected.count() == 0
             box.fill('1, 7')
             assert selected.all_text_contents() == ['Part 1', 'Part 7']
             box.fill('2,2')
@@ -77,22 +98,43 @@ def run():
 
             mount(page, cases['one'])
             assert selected.count() == 0
+            jump.select_option('7')
+            assert box.input_value() == '' and page.evaluate('window.events') == []
+            page.get_by_role('button', name='Select Part 7').tap()
+            page.get_by_role('button', name='Back to view').tap()
+            assert page.locator('.fl-plant-level').inner_text() == '100%'
+            assert page.evaluate('window.events') == [['input','7'],['change','7']]
             page.get_by_role('button', name='Part 7, Thick').tap()
             assert box.input_value() == '7'
             page.get_by_role('button', name='Part 3, Purple').press('Space')
             assert box.input_value() == '3'
             assert selected.all_text_contents() == ['Part 3']
-            box.evaluate('el => el.readOnly = true')
-            page.get_by_role('button', name='Part 7, Thick').tap()
-            assert box.input_value() == '3'
-            assert selected.all_text_contents() == ['Part 3']
-            box.evaluate('el => el.readOnly = false')
+            thick = page.get_by_role('button', name='Part 7, Thick')
+            page.evaluate('events=[]')
+            for flag in ('readOnly', 'disabled'):
+                box.evaluate('(el,flag)=>el[flag]=true', flag)
+                assert thick.get_attribute('aria-disabled') == 'true'
+                assert 'Answer locked · Part 3' in page.locator('.fl-plant-info').inner_text()
+                thick.tap(force=True)
+                thick.press('Space')
+                jump.select_option('7')
+                assert page.locator('.fl-plant-choose').is_hidden()
+                assert box.input_value() == '3'
+                assert selected.all_text_contents() == ['Part 3']
+                assert page.evaluate('events') == []
+                box.evaluate('(el,flag)=>el[flag]=false', flag)
+                assert thick.is_enabled() and page.locator('.fl-plant-choose').is_visible()
+                page.get_by_role('button', name='Back to view').tap()
             box.fill('3,7')
             assert selected.count() == 0
             page.get_by_role('button', name='Rotate left').click()
             assert box.input_value() == '3,7'
             mount(page, cases['explore'])
             page.get_by_role('button', name='Nucleus').click()
+            assert 'DNA' in page.get_by_role('status').inner_text()
+            page.get_by_role('combobox', name='Inspect a part').select_option(label='Cell wall')
+            assert 'DNA' not in page.get_by_role('status').inner_text()
+            page.get_by_role('button', name='Back to view').tap()
             assert 'DNA' in page.get_by_role('status').inner_text()
             assert page.evaluate('window.events') == []
             assert not errors, errors

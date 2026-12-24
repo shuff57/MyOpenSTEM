@@ -100,6 +100,8 @@ class Relay(BaseHTTPRequestHandler):
             return self.send_error(403)
         if getattr(run, 'network_stop', False):
             return self.send_error(503)
+        if getattr(run, 'budget_stop', False) or getattr(run, 'provider_stop', False):
+            return self.send_error(403)
         size = int(self.headers.get('Content-Length', 0))
         if not 0 < size <= 24000000:
             return self.send_error(413)
@@ -123,14 +125,13 @@ class Relay(BaseHTTPRequestHandler):
             reserve = (fallback_reserve(target_model, body) if fallback and not via_openai
                        else direct.RESERVE * direct.multiplier(target_model))
         limit = getattr(run, 'limit', LIMIT)
-        if (via_openai and getattr(run,'count_inputs',False)
-                and role in allowed and not body.get('stream') and run.spent + 143360000000 < limit):
+        if role not in allowed or body.get('stream'):
+            return self.send_error(403)
+        if via_openai and getattr(run,'count_inputs',False) and run.spent + 143360000000 < limit:
             try:
                 reserve = counted_reserve(dict(body,model=target_model),run.openai_key)
             except (OSError,ValueError,KeyError,TypeError):
                 return self.send_error(503)
-        if body.get('model') not in allowed or body.get('stream') or run.spent + reserve > limit:
-            return self.send_error(403)
         if via_openai or (fallback and (sol or role == TERRA)):
             body['model'] = target_model
             body['reasoning_effort'] = 'high'
@@ -140,6 +141,14 @@ class Relay(BaseHTTPRequestHandler):
                 return
         if body["model"] == TERRA and body.get("reasoning_effort") != "high":
             return self.send_error(400)
+        if run.spent + reserve > limit:
+            # Stop even smaller queued requests. No generation was dispatched,
+            # so keep this diagnostic separate from usage and pending charges.
+            run.budget_stop = True
+            print(json.dumps(dict(event='local_budget_stop', worksheet=getattr(run,'worksheet',None),
+                                  model=body['model'], required_pico=reserve, available_pico=limit-run.spent)),
+                  file=sys.stderr, flush=True)
+            return self.send_error(403)
         body['min_discount_percent'] = 0
         body['zdr'] = False  # Public benchmark only. Do not opt into ZDR routing.
         body['max_tokens'] = min(body.get('max_tokens', 8192), 16384)
@@ -221,6 +230,7 @@ class Relay(BaseHTTPRequestHandler):
                 run.network_stop = True
             # Unpriced responses keep the full reservation. Stop on authentication errors.
             if record['status'] in (401, 403, 402, 429):
+                run.provider_stop = True
                 run.spent = limit
             try:
                 return self.send_error(record['status'])
@@ -240,7 +250,11 @@ class Relay(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(data)
         except (BrokenPipeError, ConnectionResetError):
-            print('Page deadline passed. Late response counted in usage.', file=sys.stderr)
+            # A closed client can also be a per-request timeout. Do not
+            # infer which deadline fired, retry, or append a second charge.
+            fields = ('worksheet', 'model', 'step', 'elapsed_ms', 'reserved_pico', 'settled_pico')
+            summary = {key:record[key] for key in fields if key in record}
+            print(json.dumps(dict(event='late_response', **summary)), file=sys.stderr, flush=True)
 
 
 def preflight(pdfs):
@@ -286,14 +300,17 @@ def benchmark(runtime, output, *pdfs, openai_key=None, all_terra=False, cheaper_
             raise ValueError('Invalid prior spending')
         env = dict(os.environ, STUDIO_VISION=server.vision, STUDIO_RELAY_TOKEN=server.token, STUDIO_RELAY_PORT=str(server.server_port))
         threading.Thread(target=server.serve_forever, daemon=True).start()
+        worker_error = None
         try:
             for n, pdf in enumerate(pdfs):
+                if getattr(server, 'budget_stop', False):
+                    break
                 if server.spent + RESERVE > server.limit:
                     raise RuntimeError('Budget or provider stop')
                 server.worksheet = hashlib.sha256(Path(pdf).read_bytes()).hexdigest()
                 started = time.monotonic()
                 subprocess.run(['podman','run','--rm','--network','host','--security-opt','label=disable',
-                    '-e','STUDIO_PRIMARY_TERRA','-e','STUDIO_HYBRID','-e','STUDIO_VISION','-e','STUDIO_RELAY_TOKEN','-e','STUDIO_RELAY_PORT','--tmpfs','/work/assessment/qimages',
+                    '-e','STUDIO_RASTER_INPUT','-e','STUDIO_PRIMARY_TERRA','-e','STUDIO_HYBRID','-e','STUDIO_VISION','-e','STUDIO_RELAY_TOKEN','-e','STUDIO_RELAY_PORT','--tmpfs','/work/assessment/qimages',
                     '-v',f'{Path.cwd()}:/work:ro','-v',f'{Path(runtime).resolve()}:/opt/vershion:ro',
                     '-v',f'{Path(pdf).resolve()}:/student.pdf:ro','-v',f'{root}:/out',
                     '-w','/work','--entrypoint','php','localhost/stem-test-webp',
@@ -301,8 +318,16 @@ def benchmark(runtime, output, *pdfs, openai_key=None, all_terra=False, cheaper_
                 with (root/"timings.jsonl").open("a") as result:
                     print(json.dumps(dict(worksheet=server.worksheet, model=server.vision,
                                           elapsed_ms=round(1000*(time.monotonic()-started)))), file=result)
+        except subprocess.CalledProcessError as exc:
+            worker_error = exc
         finally:
             server.shutdown()
+        # The paired runner can recover from worker errors and start a new
+        # relay. A refused reservation must stop the entire batch instead.
+        if getattr(server, 'budget_stop', False):
+            raise RuntimeError('Local budget stop. No more worksheets will be sent.') from worker_error
+        if worker_error:
+            raise worker_error
 
 
 if __name__ == '__main__':

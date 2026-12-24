@@ -1,7 +1,8 @@
-// Optional argument: the directory produced by bookSHelf's figure_lab/check_editor.py.
+// Optional arguments: check_editor.py output and check_construction.py output.
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
+import {plottingCopy} from '../javascript/stemstudio-plot-copy.js';
 import {readActivity} from '../javascript/stemstudio-activities.js';
 import {join} from 'node:path';
 
@@ -9,6 +10,58 @@ const file = data => new Blob([JSON.stringify(data)]);
 const base = {title:'Leaf cell',prompt:'Choose a part',format:'figure-activity-1',type:'plantcell',
     targets:['nucleus'],partial:false};
 const unexpected = () => assert.fail('No upload expected');
+const triangle={title:'Triangle',prompt:'Move B',points:1,format:'figure-activity-3',type:'figuretriangle',
+    triangle:{base:10,offset:5,height:7},solution:{offset:3,height:4},criteria:[{measure:'area',weight:1,tolerance:.1}],
+    partial:true,showMeasurements:false};
+const {format:version,...details}=triangle;
+assert.deepEqual(await readActivity(file(triangle),unexpected),details);
+for (const patch of [{format:base.format},{criteria:[]},{criteria:[...triangle.criteria,...triangle.criteria]},
+    {control:'bad'},{solution:{offset:-11,height:2}},{triangle:{...triangle.triangle,height:0.001}},
+    {partial:1},{showMeasurements:'false'},{points:0},{points:2},{verified:true},{prompt:' '}])
+    await assert.rejects(readActivity(file({...triangle,...patch}),unexpected),/starting triangle/);
+if (process.argv[3]) {
+    const spec=JSON.parse(readFileSync(join(process.argv[3],'geometry-diagram-construction.activity.json'),'utf8'));
+    const item=await readActivity(file(spec),unexpected);
+    const result=spawnSync(process.env.PHP_BIN || 'php',['tests/stemstudio_activity_roundtrip.php'],
+        {input:JSON.stringify({item,uploads:[]}),encoding:'utf8'});
+    assert.equal(result.status,0,result.stderr+result.stdout);
+    console.log(result.stdout.trim());
+}
+const plot={format:'figure-activity-5',type:'figurepoints',title:'Sample sites',points:1,
+    prompt:'Plot P and Q.',labels:'PQ',targets:[[0,0,1],[-4,3,2]],min:-5,max:5,scoring:'axis'};
+const {format:plotFormat,...plotItem}=plot;
+assert.deepEqual(await readActivity(file(plot),unexpected),plotItem);
+for (const patch of [{format:'figure-activity-4'},{labels:'PP'},{labels:'Q'},{labels:'pQ'},{scoring:'partial'},
+    {targets:[[1,2,1],[1,2,0]]},{min:0},{min:-4},{max:11},{points:2},{verified:true},{prompt:''}])
+    await assert.rejects(readActivity(file({...plot,...patch}),unexpected),/Check each point/);
+const printed={type:'essay',worksheetImport:true,referenceKey:'P(3,3)',prompt:'Workout\nPlot the points:\n(a) P $(0,0)$\n(b) Q (−4,3)'};
+assert.deepEqual(plottingCopy(printed).targets,[[0,0,1],[-4,3,1]]);
+for (const bad of ['(a) P (1,2)\n(c) R (2,3)','P (3,2)\nP (1,1)','P (11,0)','P (3.5,2)',
+    'P (1,2)\nJoin P to Q.','P (1,2)$','(a) P (2,3)\nQ (3,3)\nNow find the slope.'])
+    assert.equal(plottingCopy({...printed,prompt:'Plot the points:\n'+bad}),undefined);
+if (process.argv[5]) {
+    const item=await readActivity(new Blob([readFileSync(join(process.argv[5],'coordinate-grid-points.activity.json'))]),unexpected);
+    const result=spawnSync(process.env.PHP_BIN || 'php',['tests/stemstudio_activity_roundtrip.php'],
+        {input:JSON.stringify({item,uploads:[]}),encoding:'utf8'});
+    assert.equal(result.status,0,result.stderr+result.stdout);
+    console.log(result.stdout.trim());
+}
+const grid={type:'figuregrid',format:'figure-activity-4',title:'Garden',prompt:'Reshape the bed',points:1,
+    grid:[3,7,8,13,13,3],solution:[3,8,8,13,13,3],partial:true,showMeasurements:false,
+    criteria:[{measure:'area',weight:3,tolerance:0},{measure:'perimeter',weight:1,tolerance:0}]};
+const {format:gridFormat,...gridItem}=grid;
+assert.deepEqual(await readActivity(file(grid),unexpected),gridItem);
+for (const patch of [{grid:[1,2,3,2]},{solution:[3,8,8,13,13,9]},{solution:[2,8,8,4,0,1]},
+    {format:version},{criteria:[grid.criteria[0],grid.criteria[0]]},{criteria:[{...grid.criteria[0],weight:0}]},
+    {criteria:[{...grid.criteria[0],tolerance:0.5}]},{showMeasurements:null},{points:2},{answerSeal:'bad'}])
+    await assert.rejects(readActivity(file({...grid,...patch}),unexpected),/grid outlines/);
+if (process.argv[4]) {
+    const item=await readActivity(new Blob([readFileSync(join(process.argv[4],'geometry-diagram-grid.activity.json'))]),unexpected);
+    const result=spawnSync(process.env.PHP_BIN || 'php',['tests/stemstudio_activity_roundtrip.php'],
+        {input:JSON.stringify({item,uploads:[]}),encoding:'utf8'});
+    assert.equal(result.status,0,result.stderr+result.stdout);
+    console.log(result.stdout.trim());
+}
 const cell=await readActivity(file({...base,verified:true,control:'not allowed'}),unexpected);
 assert.deepEqual(cell,{title:base.title,prompt:base.prompt,points:1,type:'plantcell',targets:base.targets,partial:false});
 const weighted={...base,targets:['nucleus','chloroplast'],partial:true,partWeights:{chloroplast:3,nucleus:1}};
@@ -83,6 +136,12 @@ for (const badId of ['cell-diagram',[id],id+'.png',null]) {
     await assert.rejects(readActivity(file(target),()=>({id:badId})),/upload/);
 }
 const question={...base,type:'figureviews',views:[{credit:0,alt:'cell',png},{credit:100,alt:'leaf',png}]};
+for (const field of [{id:'leaf-cross-section'},{source:'cell-diagram'},{params:{show_answers:false}},
+    {show_answers:false},{answer_key:false},{mode:'student'},{targetImage:{png}},{diagram:{png}}]) {
+    await assert.rejects(readActivity(file({...question,...field}),unexpected),/student drawings/);
+    const views=[{...question.views[0],...field},question.views[1]];
+    await assert.rejects(readActivity(file({...question,views}),unexpected),/student drawings/);
+}
 for (const activity of [question,target]) {
     await assert.rejects(readActivity(file({...activity,partWeights:weighted.partWeights}),unexpected),/shares/);
     await assert.rejects(readActivity(file({...activity,format:v2}),unexpected),/graded activity/);
@@ -110,6 +169,7 @@ await assert.rejects(readActivity(file(question),()=>({id:'studio-'+'a'.repeat(6
 if (process.argv[2]) {
     const examples = ['plant-cell-3d','slope-triangle'];
     if (existsSync(join(process.argv[2],'volume-reading.activity.json'))) examples.push('volume-reading');
+    if (existsSync(join(process.argv[2],'Winter morning.activity.json'))) examples.push('Winter morning');
     for (const name of examples) {
         const input = readFileSync(join(process.argv[2],name+'.activity.json'));
         const uploads = [];

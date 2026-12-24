@@ -270,6 +270,7 @@ text-show = Fragentext anzeigen
 error-error = Fehler
 error-invalid_password = Das eingegebene Passwort ist ungültig
 error-invalid_aid = Ungültige Test-ID
+error-invalid_record = Dieser Testdatensatz ist unvollständig oder nicht verfügbar. Wenden Sie sich vor einem erneuten Versuch an die Lehrkraft oder die Systemverwaltung.
 error-no_access = Sie müssen Studierender,Dozent oder Tutor sein um auf diesen Test zuzugreifen
 error-teacher_only = Sie müssen Dozent sein um dies zu nutzen
 error-missing_param = Beim API-Zugriff fehlt ein notwendiger Parameter
@@ -348,6 +349,8 @@ summary-viewwork_after_lp = Sie können Ihre Arbeiten und Noten nach Ablauf der 
 summary-viewwork_never = 
 summary-score = Punkte
 summary-recordedscore = Gespeicherter Punktestand
+summary-not_graded = Noch nicht bewertet
+summary-still_waiting = Die Lehrkraft muss noch einige deiner Antworten bewerten.
 summary-use_override = Note durch Dozent korrigiert
 summary-scorepts = {$pts} von {$poss} Punkten
 summary-retake_penalty = {$n}% Abzug wegen Wiederholung
@@ -381,6 +384,7 @@ prev-scored_attempts = Bewertete Versuche
 prev-all_attempts = Alle Versuche
 prev-date = Datum
 prev-score = Punkte
+prev-so_far = Bisher {$pct}%
 prev-viewingb = Deine Arbeit ansehen
 
 # Penalties
@@ -565,6 +569,11 @@ gradebook-full_manual_parts = Volle Punktzahl für alle manuell bewerteten Teile
 gradebook-full_credit = Volle Punktzahl
 gradebook-add_feedback = Rückmeldung hinzufügen
 gradebook-feedback = Rückmeldung
+gradebook-try_copy = Kopie ausprobieren
+gradebook-copy_title = Zeichnungskopie · {$label}
+gradebook-copy_note = Die abgegebene Zeichnung und die Note bleiben unverändert. Beim Schließen werden Ihre Änderungen verworfen.
+gradebook-copy_reset = Abgegebene Zeichnung wiederherstellen
+gradebook-copy_error = Die Zeichnung konnte nicht kopiert werden. Die abgegebene Arbeit bleibt unverändert.
 #checkme
 gradebook-feedback_for = Rückmeldung für {$name}
 gradebook-general_feedback = Allgemeine Rückmeldung
@@ -580,6 +589,7 @@ gradebook-seed = Initialwert
 gradebook-msg_owner = Den Eigentümer über Probleme informieren
 gradebook-had_help = Hilfe verfügbar
 gradebook-save = Änderungen speichern
+gradebook-save_return = Speichern und zurück
 #checkme
 gradebook-savenext = Speichern und zum nächsten Schüler wechseln
 gradebook-return = Zurück zur Notenübersicht

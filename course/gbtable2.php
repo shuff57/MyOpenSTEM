@@ -128,6 +128,8 @@ row[1][1][0][10] = allow latepass use on this item
 row[1][1][0][11] = endmsg if requested through $includeendmsg
 row[1][1][0][13] = 1 if no reqscore or has been met, 0 if unmet reqscore; only in single stu view ($limuser>0)
 row[1][1][0][14] = 1 if excused
+row[1][1][0][18] = AI checks waiting for the teacher (assess2 status2 bits: 2 suggestion, 4 could not check);
+					only set for teachers and tutors
 
 row[1][1][1] = offline
 row[1][1][1][0] = score
@@ -1361,6 +1363,9 @@ function gbtable() {
 		//if (isset($gb[$row][1][$col][4]) && $gb[$row][1][$col][4]<$l['id']) { continue;}
 
 		$gb[$row][1][$col][4] = $l['userid'];; //assessment session userid
+		if ($canviewall && ($l['status2'] & 6) > 0) {
+			$gb[$row][1][$col][18] = $l['status2'] & 6;
+		}
 
 		$pts = (float) $l['score'];
 		$timeused = $l['lastchange']-$l['starttime'];

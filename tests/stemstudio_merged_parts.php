@@ -82,13 +82,19 @@ unset($boundary['worksheetImport'],$boundary['approved']);
 $boundary=stemStudioNormalizeDraft(['questions'=>[$boundary]])['questions'][0];
 mergedCheck(count($boundary['parts'])===8 && stemStudioCompileQuestion($boundary,true)['type']==='multipart',
     'An ordinary eight-part draft compiles');
-$boundary['parts'][]=['type'=>'essay','prompt'=>'(I) Another?','points'=>1];
+// Written parts allow one field per printed blank, up to 12.
+foreach (['I','J','K','L'] as $n) {
+    $boundary['parts'][]=['type'=>'essay','prompt'=>"($n) Another?",'points'=>1];
+    $boundary['points']++;
+}
+mergedCheck(stemStudioCompileQuestion($boundary,true)['type']==='multipart','Twelve written parts compile');
+$boundary['parts'][]=['type'=>'essay','prompt'=>'(M) Another?','points'=>1];
 $boundary['points']++;
 try {
     stemStudioCompileQuestion($boundary,true);
-    throw new RuntimeException('Nine parts must not compile');
+    throw new RuntimeException('Thirteen parts must not compile');
 } catch (InvalidArgumentException $error) {
-    mergedCheck(str_contains($error->getMessage(),'eight parts'),'Reject a ninth field even with a valid point sum');
+    mergedCheck(str_contains($error->getMessage(),'12 parts'),'Reject a thirteenth field even with a valid point sum');
 }
 foreach ([
     ['approved'=>true],['worksheetImport'=>false],['type'=>'choices'],['correct'=>'A'],['wrong1'=>'B'],
@@ -123,5 +129,35 @@ foreach ([
     $copy=$original;
     stemStudioRecoverMergedParts($copy);
     mergedCheck($copy===$original,'Do not split ambiguous responses '.json_encode($patch));
+}
+// Lettered items need no question mark when the directions cover each one
+// and the key has a distinct label for every row.
+$figures=['type'=>'essay','points'=>3,'worksheetImport'=>true,'sourcePage'=>1,'title'=>'Figures',
+    'prompt'=>"How many significant figures are in each of the following:\na) \\(921\\)\nb) \\(92100\\)\nc) \\(0.00021\\)",
+    'referenceKey'=>"a) 3\nb) 3\nc) 2"];
+$copy=$figures;
+stemStudioRecoverMergedParts($copy);
+mergedCheck($copy['type']==='multipart' && array_column($copy['parts'],'referenceKey')===['a) 3','b) 3','c) 2'] &&
+    array_column($copy['parts'],'type')===['essay','essay','essay'] && empty($copy['verified']) &&
+    array_sum(array_column($copy['parts'],'points'))==3,'Split each lettered item');
+$copy['approved']=true;
+$compiled=stemStudioCompileQuestion($copy,true);
+foreach ([['9','9','9'],['','',''],['c) 2','a) 3','b) 3']] as $responses) {
+    foreach ($responses as $i=>$response) $_POST['qn'.(1000+$i)]=$response;
+    $score=stemStudioStandalone($DBH,$compiled,7,true)->scoreQuestion(0);
+    $_POST=[];
+    mergedCheck(empty($score['errors']) && !array_filter($score['raw'],fn($v)=>$v>0),'No automatic credit');
+}
+foreach ([
+    ['referenceKey'=>"a) 3\nc) 3\nb) 2"],['referenceKey'=>"a) 3\nb) 3"],
+    ['prompt'=>str_replace('How many significant figures are in each of the following:','Which of the following has three significant figures:',$figures['prompt'])],
+    ['prompt'=>str_replace('How many significant figures are in each of the following:','Rank each of the following from least to greatest precision:',$figures['prompt'])],
+    ['prompt'=>str_replace('How many significant figures are in each of the following:','Circle each of the following that is exact:',$figures['prompt'])],
+    ['prompt'=>str_replace('How many significant figures are in each of the following:','The following values were measured.',$figures['prompt'])],
+    ['prompt'=>str_replace('c)','d)',$figures['prompt']),'referenceKey'=>"a) 3\nb) 3\nd) 2"],
+] as $patch) {
+    $original=$patch+$figures; $copy=$original;
+    stemStudioRecoverMergedParts($copy);
+    mergedCheck($copy===$original,'Do not split ambiguous items '.json_encode($patch));
 }
 echo "$checks merged lettered response checks passed\n";

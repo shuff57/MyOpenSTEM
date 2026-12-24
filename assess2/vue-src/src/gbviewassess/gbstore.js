@@ -1,4 +1,4 @@
-import { needsGrade } from './needsGrade';
+import { needsGrade, partWaiting } from './needsGrade';
 import { reactive, nextTick } from 'vue';
 import { mapInterquestionTexts } from '@/mixins/maptexts';
 
@@ -310,60 +310,7 @@ export const actions = {
           return;
         }
 
-        // update store.assessInfo with the new scores so it
-        // can tell if we change anything
-        for (const key in store.scoreOverrides) {
-          if (key === 'gen') {
-            if (String(store.scoreOverrides.gen).trim().toLowerCase() === 'x') {
-              // "x" excuses the assessment rather than setting an override
-              continue;
-            }
-            if (store.scoreOverrides.gen === '') {
-              delete store.assessInfo.scoreoverride;
-            } else {
-              store.assessInfo.gbscore = store.scoreOverrides.gen;
-              store.assessInfo.scoreoverride = store.scoreOverrides.gen;
-            }
-            continue;
-          }
-          // Update part score
-          const pts = key.split(/-/);
-          const qdata = store.assessInfo.assess_versions[pts[0]].questions[pts[1]][pts[2]];
-          if (qdata.hasOwnProperty('scoreoverride') && store.scoreOverrides[key] === '') {
-            if (typeof qdata.scoreoverride === 'number') {
-              delete qdata.scoreoverride;
-            } else {
-              delete qdata.scoreoverride[pts[3]];
-            }
-          }
-          if (store.scoreOverrides.hasOwnProperty(key) && store.scoreOverrides[key] !== '') { // set or re-set scoreoverride on question part
-            if (qdata.singlescore) {
-              qdata.scoreoverride = store.scoreOverrides[key];
-              continue;
-            }
-            if (!qdata.hasOwnProperty('scoreoverride') || typeof qdata.scoreoverride !== 'object') {
-              store.assessInfo.assess_versions[pts[0]].questions[pts[1]][pts[2]].scoreoverride = {};
-            }
-            store.assessInfo.assess_versions[pts[0]].questions[pts[1]][pts[2]].scoreoverride[pts[3]] =
-              store.scoreOverrides[key];
-          }
-        }
-        // update question scores
-        for (const key in response.newscores) {
-          const pts = key.split(/-/);
-          store.assessInfo.assess_versions[pts[0]].questions[pts[1]][pts[2]].score =
-            response.newscores[key][0];
-          // the question heading shows gbscore
-          const saved = store.assessInfo.assess_versions[pts[0]].questions[pts[1]][pts[2]];
-          if (saved.hasOwnProperty('gbscore') && saved.gbscore !== 'N/A') {
-            saved.gbscore = response.newscores[key][0];
-          }
-          // update part info
-          for (let i = 0; i < response.newscores[key][1].length; i++) {
-            store.assessInfo.assess_versions[pts[0]].questions[pts[1]][pts[2]].parts[i] =
-              response.newscores[key][1][i];
-          }
-        }
+        this.applyScores(store.scoreOverrides, response);
         // update feedbacks in store
         for (const key in store.feedbacks) {
           const pts = key.split(/-/);
@@ -379,25 +326,6 @@ export const actions = {
         if (response.hasOwnProperty('assess_excused')) {
           store.assessInfo.assess_excused = response.assess_excused;
         }
-        store.assessInfo.gbscore = response.gbscore;
-        store.assessInfo.scored_version = response.scored_version;
-        // Update question scored version
-        for (let an = 0; an < response.assess_info.length; an++) {
-          store.assessInfo.assess_versions[an].score = response.assess_info[an].score;
-          for (let qn = 0; qn < response.assess_info[an].scoredvers.length; qn++) {
-            if (!store.assessInfo.assess_versions[an].hasOwnProperty('questions')) {
-              continue; // questions not loaded for this version
-            }
-            const qvers = store.assessInfo.assess_versions[an].questions[qn];
-            for (let qv = 0; qv < qvers.length; qv++) {
-              if (qv === response.assess_info[an].scoredvers[qn]) {
-                qvers[qv].scored = true;
-              } else if (qvers[qv].scored) {
-                delete qvers[qv].scored;
-              }
-            }
-          }
-        }
         // Update assessment scores
         store.scoreOverrides = {};
         store.feedbacks = {};
@@ -411,6 +339,224 @@ export const actions = {
       .always(response => {
         store.inTransit = false;
       });
+  },
+  // update store.assessInfo from a gbsave response, for the scores that were posted
+  applyScores (posted, response) {
+    // so it can tell if we change anything
+    for (const key in posted) {
+      if (key === 'gen') {
+        if (String(posted.gen).trim().toLowerCase() === 'x') {
+          // "x" excuses the assessment rather than setting an override
+          continue;
+        }
+        if (posted.gen === '') {
+          delete store.assessInfo.scoreoverride;
+        } else {
+          store.assessInfo.gbscore = posted.gen;
+          store.assessInfo.scoreoverride = posted.gen;
+        }
+        continue;
+      }
+      // Update part score
+      const pts = key.split(/-/);
+      const qdata = store.assessInfo.assess_versions[pts[0]].questions[pts[1]][pts[2]];
+      if (qdata.hasOwnProperty('scoreoverride') && posted[key] === '') {
+        if (typeof qdata.scoreoverride === 'number') {
+          delete qdata.scoreoverride;
+        } else {
+          delete qdata.scoreoverride[pts[3]];
+        }
+      }
+      // a saved score settles the AI check of that part; clearing it reopens it
+      const check = (qdata.ai_checks || []).find(c => c.part === Number(pts[3]));
+      if (check) {
+        check.override = posted[key] === '' ? null : Number(posted[key]);
+        check.pending = check.override === null && !store.assessInfo.hasOwnProperty('scoreoverride');
+        this.syncPending(Number(pts[0]), Number(pts[1]), Number(pts[2]));
+      }
+      if (posted.hasOwnProperty(key) && posted[key] !== '') { // set or re-set scoreoverride on question part
+        if (qdata.singlescore) {
+          qdata.scoreoverride = posted[key];
+          continue;
+        }
+        if (!qdata.hasOwnProperty('scoreoverride') || typeof qdata.scoreoverride !== 'object') {
+          store.assessInfo.assess_versions[pts[0]].questions[pts[1]][pts[2]].scoreoverride = {};
+        }
+        store.assessInfo.assess_versions[pts[0]].questions[pts[1]][pts[2]].scoreoverride[pts[3]] =
+          posted[key];
+      }
+    }
+    // update question scores
+    for (const key in response.newscores) {
+      const pts = key.split(/-/);
+      store.assessInfo.assess_versions[pts[0]].questions[pts[1]][pts[2]].score =
+        response.newscores[key][0];
+      // the question heading shows gbscore
+      const saved = store.assessInfo.assess_versions[pts[0]].questions[pts[1]][pts[2]];
+      if (saved.hasOwnProperty('gbscore') && saved.gbscore !== 'N/A') {
+        saved.gbscore = response.newscores[key][0];
+      }
+      // update part info
+      for (let i = 0; i < response.newscores[key][1].length; i++) {
+        store.assessInfo.assess_versions[pts[0]].questions[pts[1]][pts[2]].parts[i] =
+          response.newscores[key][1][i];
+      }
+    }
+    store.assessInfo.gbscore = response.gbscore;
+    store.assessInfo.scored_version = response.scored_version;
+    // Update question scored version
+    for (let an = 0; an < response.assess_info.length; an++) {
+      store.assessInfo.assess_versions[an].score = response.assess_info[an].score;
+      for (let qn = 0; qn < response.assess_info[an].scoredvers.length; qn++) {
+        if (!store.assessInfo.assess_versions[an].hasOwnProperty('questions')) {
+          continue; // questions not loaded for this version
+        }
+        const qvers = store.assessInfo.assess_versions[an].questions[qn];
+        for (let qv = 0; qv < qvers.length; qv++) {
+          if (qv === response.assess_info[an].scoredvers[qn]) {
+            qvers[qv].scored = true;
+          } else if (qvers[qv].scored) {
+            delete qvers[qv].scored;
+          }
+        }
+      }
+    }
+    // a score for the whole assignment settles, or reopens, every AI check
+    if (posted.hasOwnProperty('gen')) {
+      this.refreshPending();
+    }
+  },
+  // replace one question version's entries in the list of undecided AI checks
+  syncPending (av, qn, qv) {
+    const qdata = store.assessInfo.assess_versions[av]?.questions?.[qn]?.[qv];
+    const items = (store.assessInfo.ai_pending?.items || [])
+      .filter(item => !(item.av === av && item.qn === qn && item.qv === qv));
+    const here = (qdata?.ai_checks || []).filter(c => c.pending).map(c => ({ ...c, av, qn, qv }));
+    store.assessInfo.ai_pending = { items: items.concat(here) };
+  },
+  // ask the server which AI checks are still undecided, across all attempts
+  refreshPending () {
+    // the server leaves ai_pending out when nothing waits, so also look at the loaded versions
+    const hasAi = store.assessInfo?.ai_pending || (store.assessInfo?.assess_versions || []).some(
+      aver => (aver.questions || []).some(versions => versions.some(qdata => qdata.ai_checks?.length)));
+    if (!hasAi) {
+      return;
+    }
+    window.$.ajax({
+      url: store.APIbase + 'gbloadassess.php' + store.queryString,
+      dataType: 'json',
+      data: { loadtexts: 0 },
+      xhrFields: {
+        withCredentials: true
+      },
+      crossDomain: true
+    })
+      .done(response => {
+        if (response.hasOwnProperty('error')) {
+          this.handleError(response.error);
+          return;
+        }
+        const items = response.ai_pending?.items || [];
+        store.assessInfo.ai_pending = { items };
+        store.assessInfo.assess_versions.forEach((aver, av) => {
+          (aver.questions || []).forEach((versions, qn) => {
+            versions.forEach((qdata, qv) => {
+              for (const check of (qdata.ai_checks || [])) {
+                check.pending = items.some(item => item.av === av && item.qn === qn &&
+                  item.qv === qv && item.part === check.part);
+                if (check.pending) {
+                  check.override = null;
+                }
+              }
+            });
+          });
+        });
+      })
+      .fail(() => this.handleError('noserver'));
+  },
+  // Approve or decline one AI suggestion. Only that part is posted, so other
+  // unsaved scores and comments stay on the page, then the question is reloaded.
+  decideSuggestion (qn, pn, score, done) {
+    if (store.inTransit) {
+      window.setTimeout(() => this.decideSuggestion(qn, pn, score, done), 20);
+      return;
+    }
+    const av = store.curAver;
+    const qv = store.curQver[qn];
+    const key = av + '-' + qn + '-' + qv + '-' + pn;
+    store.inTransit = true;
+    store.errorMsg = null;
+    const data = new FormData();
+    data.append('scores', JSON.stringify({ [key]: score }));
+    data.append('feedback', '{}');
+    data.append('practice', 0);
+    const failed = () => {
+      store.inTransit = false;
+      done(false);
+    };
+    window.$.ajax({
+      url: store.APIbase + 'gbsave.php' + store.queryString,
+      type: 'POST',
+      dataType: 'json',
+      data: data,
+      processData: false,
+      contentType: false,
+      xhrFields: {
+        withCredentials: true
+      },
+      crossDomain: true
+    })
+      .done(response => {
+        if (response.hasOwnProperty('error')) {
+          this.handleError(response.error);
+          failed();
+          return;
+        }
+        delete store.scoreOverrides[key];
+        delete store.badScores[qn + '-' + pn];
+        this.applyScores({ [key]: score }, response);
+        if (Object.keys(store.scoreOverrides).length === 0 && Object.keys(store.feedbacks).length === 0) {
+          store.scoreDirty = false;
+          store.saving = 'saved';
+        } else {
+          store.saving = '';
+        }
+        this.reloadQuestionScores(av, qn, qv, () => {
+          store.inTransit = false;
+          done(true);
+        });
+      })
+      .fail(failed);
+  },
+  // read the saved scores and AI checks back, leaving the question on screen as it is
+  reloadQuestionScores (av, qn, qv, callback) {
+    const ver = store.assessInfo.submitby === 'by_question' ? qv : av;
+    window.$.ajax({
+      url: store.APIbase + 'gbloadquestionver.php' + store.queryString + '&ver=' + ver + '&qn=' + qn + '&practice=0',
+      dataType: 'json',
+      xhrFields: {
+        withCredentials: true
+      },
+      crossDomain: true
+    })
+      .done(response => {
+        if (response.hasOwnProperty('error')) {
+          this.handleError(response.error);
+          return;
+        }
+        const qdata = store.assessInfo.assess_versions[av].questions[qn][qv];
+        for (const field of ['score', 'rawscore', 'gbscore', 'gbrawscore', 'status', 'parts',
+          'scoreoverride', 'ai_checks']) {
+          if (response.hasOwnProperty(field)) {
+            qdata[field] = response[field];
+          } else {
+            delete qdata[field];
+          }
+        }
+        this.syncPending(av, qn, qv);
+      })
+      .fail(() => this.handleError('noserver'))
+      .always(callback);
   },
   clearLPblock () {
     store.clearAttempts.type = 'practiceview';
@@ -527,6 +673,7 @@ export const actions = {
         // update score details
         store.assessInfo.gbscore = response.gbscore;
         store.assessInfo.scored_version = response.scored_version;
+        this.refreshPending();
       })
       .fail(response => {
         this.handleError('send_fail');
@@ -623,6 +770,9 @@ export const actions = {
           }
         }
         // clear out any affected score overrides
+        if (store.clearAttempts.type === 'attempt' || store.clearAttempts.type === 'qver') {
+          this.refreshPending();
+        }
       })
       .fail(response => {
         this.handleError('send_fail');
@@ -695,7 +845,7 @@ export const actions = {
         scoreChanged = (Math.abs(score - qdata.parts[pn].score / qdata.parts[pn].points_possible) > 0.001);
       }
       // an answer waiting for a grade shows as empty, so typing 0 is a new score
-      const waiting = qdata.singlescore ? needsGrade(qdata) : qdata.parts[pn]?.req_manual;
+      const waiting = qdata.singlescore ? needsGrade(qdata) : partWaiting(qdata, pn);
       if (qdata.parts[pn] && qdata.parts[pn].try > 0 && !waiting &&
         (score === '' || !scoreChanged)
       ) {

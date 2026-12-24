@@ -8,13 +8,19 @@ function stemStudioModelSettings() {
     return ['document'=>['hint'=>['provider'=>'claude','model'=>'a'],'draft'=>['provider'=>'claude','model'=>'b']]];
 }
 function stemStudioModel($prompt,$input,$task,$schema,$images) {
-    global $mode;
+    global $mode,$approvalStatement;
+    if ($mode==='zeroLabel') {
+        checkApproval($task==='hint' && $images===null && count($input['pairs'])===1 &&
+            $input['pairs'][0]['proposed']==='0','Wrong key reached the source comparison');
+        return ['results'=>[['index'=>0,'verdict'=>'agree']]];
+    }
     if ($task==='hint') {
         checkApproval(count($input['exercises'])===1 && !isset($input['exercises'][0]['teacherReference']),'Recheck saw teacher evidence');
         if ($mode==='missingSecond') return [];
     }
     if ($mode==='timeout') throw new RuntimeException();
     $row=['index'=>0,'matches'=>true,'supported'=>true,'clean'=>true,'evidence'=>'The exact prompt appears above a blank answer line.'];
+    if (isset($approvalStatement)) $row['evidence']=$approvalStatement;
     if (isset($schema['properties']['results']['items']['properties']['detailsMatch'])) {
         $row+=['sourceDetails'=>'The rider is near the left end.','studentDetails'=>'The rider is near the left end.',
             'detailsMatch'=>true,'scaleStatus'=>'measured','sourceReadings'=>[3.5,22],'studentReadings'=>[3.5,22.0]];
@@ -58,6 +64,13 @@ function checkApproval($ok,$why) {
     $checks++;
 }
 $checks=0;
+$mode='zeroLabel';
+$zeroLabel=['type'=>'essay','prompt'=>'Read the value indicated on the dial.','referenceKey'=>'0'];
+$observation=[['distinct'=>true,'solution'=>'The pointer lies exactly on the zero mark.']];
+checkApproval((stemStudioCompareLabels([$zeroLabel],$observation)[0]['verdict']??null)==='agree',
+    'A zero reference disappeared when comparing the observed label');
+$zeroLabel['referenceKey']='';
+checkApproval(stemStudioCompareLabels([$zeroLabel],$observation)===[],'Do not submit a blank key for comparison');
 $base=['type'=>'essay','prompt'=>'Identify this element.','worksheetImport'=>true,'sourcePage'=>1,
     'title'=>'Page 1 · 1','referenceKey'=>'Gold','sourceWarning'=>'No answer was supplied. Verify the prompt and add a key or use manual grading.'];
 $source=['label'=>'1','index'=>0,'question_index'=>0,'status'=>'saved','figure'=>'none'];
@@ -74,6 +87,35 @@ foreach (['timeout','duplicate','foreign','empty','malformed','matches','support
     checkApproval(!stemStudioVerifiedArithmetic(checkImport($base,$page)),$mode);
 }
 $mode='pass';
+// Start with a real independent answer seal and positive source flags. A
+// contradictory comparison must not release the outstanding source hold.
+foreach (['I could not match this graph to the source image.',
+    'I cannot decide which point the arrow names.',
+    'The render does not match the worksheet.',
+    'The proposed answer is not correct for mean.',
+    'My independent solution differs from the proposed answer.',
+    'The second field is wrong in the answer key.',
+    'The labels are wrong, although the points look fine.',
+    'We couldn’t reliably compare the curves on the graph.',
+    "The rendering doesn’t\nmatch the image on page 1.",
+    'The proposed result isn’t consistent with the given mass.',
+    'The corrected page has the right heading but field 2 is still incorrect.',
+    'The earlier diagram was fixed. The current graph does not match the source.'] as $approvalStatement) {
+    $blocked=checkImport($base,$page);
+    checkApproval(empty($blocked['verified']) && !isset($blocked['sourceCheck']) &&
+        stemStudioNeedsDetail(['verdict'=>'agree','check'=>$approvalStatement]),'Accepted contradiction: '.$approvalStatement);
+}
+foreach (['The previous graph was wrong. The corrected graph now matches the source.',
+    'The page asks which field is wrong. The revised prompt matches.',
+    'The question says “Explain why the labels are wrong.” Both printed labels are preserved.',
+    'The student’s proposed solution is incorrect; the key correctly explains the sign error.',
+    'The measurement uncertainty is 0.2 g and the scale marks agree.',
+    'The two measured means differ from one another by 3 minutes.',
+    'Cannot determine a unique slope because two distinct lines pass through the point.'] as $approvalStatement) {
+    checkApproval(stemStudioVerifiedArithmetic(checkImport($base,$page)) &&
+        !stemStudioNeedsDetail(['verdict'=>'agree','check'=>$approvalStatement]),'Held valid explanation: '.$approvalStatement);
+}
+unset($approvalStatement);
 $ok=checkImport($base,$page);
 checkApproval($ok['verified'] && stemStudioVerifiedArithmetic($ok) && $ok['sourceWarning']===$base['sourceWarning'],'Signed source');
 checkApproval(!stemStudioVerifiedArithmetic(checkImport($base,$page,[])),'Missing scan');
@@ -300,6 +342,10 @@ $multi=['type'=>'multipart','worksheetImport'=>true,'sourcePage'=>1,'title'=>'Pa
     'parts'=>[$written,['prompt'=>'b. Give the atomic number']+$written]];
 $plainTrace=['pages'=>[['page'=>1,'items'=>[['label'=>'1','index'=>0,'question_index'=>0,'status'=>'saved','figure'=>'none']],'questions'=>[[]]]]];
 checkApproval(!stemStudioSourceGroups([$multi],$plainTrace),'Unverified multipart');
+stemStudioRecordCheck($multi,'blind');
+checkApproval(!stemStudioSourceGroups([$multi],$plainTrace),'A shared key cannot verify unkeyed written parts');
+$multi['parts'][0]['referenceKey']='Gold';
+$multi['parts'][1]['referenceKey']='79';
 stemStudioRecordCheck($multi,'blind');
 checkApproval((stemStudioSourceGroups([$multi],$plainTrace)[1][0]['parts']??[])===array_column($multi['parts'],'prompt'),'Compare all written parts');
 foreach (['parts','diagram','choices','variants'] as $extra) {

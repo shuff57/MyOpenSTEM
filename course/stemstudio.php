@@ -24,13 +24,13 @@ $pdfUploadReady = stemStudioPdfAvailable() && ini_get('file_uploads');
 $worksheetSourceReady = StemStudioWorksheetModels::ready() && is_executable(STEM_STUDIO_ENGINE);
 $rubricDraftLabel = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude'
     ? _('Draft rubrics with Claude') : _('Draft rubrics with AI');
-$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=24">';
+$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=51">';
 if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/katex/katex.min.css">';
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=42"></script>';
+$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=128"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -83,7 +83,7 @@ require_once '../header.php';
             <button type="button" id="studio-close-compare">Back to outline</button>
             <h3>Original worksheet</h3>
             <div id="studio-original"></div>
-            <label>Reopen a PDF or image for comparison
+            <label>Compare this question only with a PDF or image
                 <input type="file" accept=".pdf,.png,.webp,.jpg,.jpeg" id="studio-compare-file">
             </label>
         </aside>
@@ -269,8 +269,11 @@ require_once '../header.php';
             <button type="button" id="studio-undo-draft" disabled>Undo</button>
             <button type="button" id="studio-redo-draft" disabled>Redo</button>
             <button type="button" id="studio-add-draft">Write a question</button>
+            <button type="button" id="studio-reuse" aria-haspopup="dialog" disabled><?= _('Reuse assigned questions') ?></button>
         </div>
         <p id="studio-draft-empty">Start with a template, write your own question or import an existing worksheet.</p>
+        <p id="studio-published-note" class="studio-review" hidden>These questions are already in the assessment. To make a variant, copy one question, or all of them, to a new draft. Changes to a copy leave the original intact.</p>
+        <button type="button" id="studio-copy-all" hidden><?= _('Copy all to a new draft') ?></button>
         <div id="studio-draft-content" hidden>
         <div class="studio-actions" id="studio-review-tools">
             <button type="button" id="studio-filter-review" aria-pressed="false" hidden>Needs review only</button>
@@ -285,7 +288,8 @@ require_once '../header.php';
             <button type="button" id="studio-check">Check and preview</button>
             <button type="button" id="studio-repair" disabled>Repair flagged questions with AI</button>
             <button type="button" id="studio-save-draft">Save draft</button>
-            <button type="button" class="studio-primary" id="studio-publish" disabled>Add checked draft to assessment</button>
+            <button type="button" class="studio-primary" id="studio-publish" aria-describedby="studio-publish-note" disabled>Add checked draft to assessment</button>
+            <p id="studio-publish-note" role="status" hidden></p>
         </div>
         <div id="studio-preview"></div>
         <div class="studio-actions" id="studio-finish" hidden>
@@ -319,6 +323,7 @@ require_once '../header.php';
             <p id="studio-import-help">Choose a MyOpenSTEM or verSHion JSON file.</p>
         </div>
         <p id="studio-sheet-empty">Load the assessment questions to start a worksheet, or open a saved worksheet file.</p>
+        <p>Printed headings appear on student copies. Review them when opening an older worksheet. Editable files and verSHion packages include the answer key.</p>
         <div id="studio-worksheet-tools" class="studio-actions studio-worksheet-tools" hidden>
             <button type="button" id="studio-save-sheet" class="studio-primary">Save editable worksheet</button>
             <button type="button" id="studio-undo" disabled>Undo layout change</button>
@@ -329,8 +334,9 @@ require_once '../header.php';
                     <button type="button" id="studio-print" disabled>Print student sheet</button>
                     <button type="button" id="studio-key" disabled>Print answer key</button>
                     <button type="button" id="studio-download" disabled>Download editable worksheet</button>
-                    <button type="button" id="studio-vershion" disabled>Download verSHion package</button>
+                    <button type="button" id="studio-vershion" aria-describedby="studio-vershion-help" disabled>Download verSHion package</button>
                 </div>
+                <p id="studio-vershion-help">The verSHion package includes a printable worksheet and a private answer key. Assign the worksheet in MyOpenSTEM to keep interactive figures and automatic grading.</p>
             </details>
         </div>
         <div id="studio-desk" class="studio-desk" hidden>

@@ -81,7 +81,7 @@ $assess_info->loadQuestionSettings('all', false, false);
 $assess_record = new AssessRecord($DBH, $assess_info, false);
 $assess_record->loadRecord($uid);
 $assess_record->setInGb(true);
-if (!$assess_record->hasRecord()) {
+if (!$assess_record->hasRecord() || !$assess_record->hasScoreInputs()) {
   echo '{"error": "invalid_record"}';
   exit;
 }

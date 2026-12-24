@@ -1,0 +1,94 @@
+#studio-worksheet-review {
+    margin-block: .5rem .8rem;
+    border: 1px solid var(--stem-border, #d6cbbb);
+    border-radius: var(--stem-radius, .45rem);
+    background: var(--stem-surface, #fffcf4);
+    overflow-wrap: anywhere;
+    font-size: .93rem;
+    line-height: 1.45;
+}
+#studio-worksheet-review summary {
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: .65rem .8rem;
+}
+#studio-worksheet-review summary span {
+    display: block;
+    font-weight: 400;
+    margin-top: .15rem;
+}
+#studio-worksheet-review :is(summary:hover, details[open] > summary) {
+    background: var(--stem-tint, #f0f6fa);
+}
+#studio-worksheet-review > p {
+    margin: .45rem .8rem;
+    font-size: .88rem;
+}
+#studio-worksheet-review .worksheet-review-list {
+    max-block-size: min(52vh, 27rem);
+    overflow: auto;
+    scroll-padding-block: .6rem;
+    border-block-start: 1px solid var(--stem-border, #d6cbbb);
+}
+#studio-worksheet-review .worksheet-review-list details + details {
+    border-block-start: 1px solid var(--stem-border, #d6cbbb);
+}
+#studio-worksheet-review > div:first-of-type,
+#studio-worksheet-review .worksheet-review-list details > div,
+#studio-worksheet-navigation:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem;
+    padding: .45rem .8rem;
+}
+#studio-worksheet-review select,
+#studio-worksheet-review button,
+#studio-worksheet-navigation button {
+    min-block-size: 44px;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    margin: 0;
+    padding-inline: .55rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+#studio-worksheet-review select {
+    flex: 1 1 11rem;
+    font: inherit;
+}
+#studio-worksheet-review > div:first-of-type button { flex: 1 1 auto; }
+#studio-worksheet-navigation:not([hidden]) {
+    position: sticky;
+    z-index: 4;
+    top: 0;
+    padding-inline: .45rem;
+    background: var(--stem-surface, #fffcf4);
+    border-block: 1px solid var(--stem-border, #d6cbbb);
+}
+#studio-worksheet-navigation span {
+    flex: 1 1 14rem;
+    font-size: .87rem;
+    overflow-wrap: anywhere;
+}
+#studio-worksheet-navigation button { flex: 1 1 auto; }
+#studio-worksheet-navigation small { display: block; }
+/* In the single-column editor the source and toolbar share a sticky edge.
+   Keep both reachable and leave room for the field being reviewed. */
+@media (max-width: 930px) and (min-height: 461px) {
+    .studio-authoring-layout { --studio-source-height: 37vh; }
+    #studio-source-panel:not([hidden]) {
+        box-sizing: border-box;
+        height: var(--studio-source-height);
+    }
+    #studio-source-panel:not([hidden]) ~ .studio-draft-column #studio-worksheet-navigation:not([hidden]) {
+        top: var(--studio-source-height);
+    }
+    #studio-source-panel:not([hidden]) ~ .studio-draft-column #studio-draft-questions :focus {
+        scroll-margin-block-start: var(--studio-source-height);
+    }
+}
+@media (max-height: 460px) {
+    #studio-worksheet-navigation:not([hidden]) { position: static; }
+}

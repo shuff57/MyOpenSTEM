@@ -24,8 +24,14 @@ def exercise(browser, width, html, worker):
         assert result, f'PHP stopped during {action}'
         return json.loads(result)
 
+    # The worker can have its own writable qimages volume. Serve the bytes
+    # it actually stored, even when the host checkout is read-only.
+    assets = {}
+
     def save_image(png):
-        return php('image', upload=base64.b64encode(png).decode())
+        stored = php('image', upload=base64.b64encode(png).decode(), returnSaved=True)
+        assets['/assessment/qimages/' + stored['id'] + '.png'] = base64.b64decode(stored['png'])
+        return stored['id']
 
     def click(scope, name):
         button = scope.get_by_role('button', name=name, exact=True)
@@ -46,12 +52,26 @@ def exercise(browser, width, html, worker):
                 referenceKey='Teacher only reference', pin=dict(x=20, y=25),
                 diagram=dict(id=original, alt='Cell diagram'))
 
+    # WebKit exposes the multipart headers but can omit the binary payload
+    # from the intercepted request. Retain the file that fetch received.
+    if browser.browser_type.name == 'webkit':
+        page.add_init_script("""{
+            const send = window.fetch.bind(window);
+            window.fetch = (url, options) => {
+                if (options?.body instanceof FormData) window.submittedFile = options.body.get('file');
+                return send(url, options);
+            };
+        }""")
+
     def respond(route):
         url = urlsplit(route.request.url)
         if url.path == '/course/stemstudio.php':
             return route.fulfill(content_type='text/html', body=html)
+        if url.path in assets:
+            return route.fulfill(content_type='image/png', body=assets[url.path])
         if url.path == '/course/stemstudio-api.php':
             action = parse_qs(url.query)['action'][0]
+            if action == 'acceptance': return route.fulfill(json={'fields': [], 'notes': []})
             if action == 'load':
                 draft = saves[-1] if saves else {'title': 'Cells', 'questions': [item]}
                 return route.fulfill(json={'draft': {'document': draft, 'revision': len(saves)},
@@ -61,6 +81,15 @@ def exercise(browser, width, html, worker):
             if action == 'saveIllustration':
                 body = route.request.post_data_buffer
                 upload = body.split(b'\r\n\r\n', 1)[1].rsplit(b'\r\n--', 1)[0]
+                if not upload and browser.browser_type.name == 'webkit':
+                    assert b'name="file"' in body
+                    data = page.evaluate("""() => new Promise((resolve,reject) => {
+                        const reader = new FileReader();
+                        reader.onload = () => resolve(reader.result);
+                        reader.onerror = reject;
+                        reader.readAsDataURL(window.submittedFile);
+                    })""")
+                    upload = base64.b64decode(data.split(',')[1])
                 uploads.append(upload)
                 return route.fulfill(json={'id': save_image(upload)})
             if action == 'autosave':
@@ -95,7 +124,31 @@ def exercise(browser, width, html, worker):
             expect(editor).to_have_count(0)
             expect(review).to_be_checked()
             assert not saves and not uploads
-    alt = 'Cell diagram with a label B'
+    # Hide the printed Nucleolus caption on the real cell drawing. The
+    # numbered pointer and the neighboring Nucleus row must survive.
+    def crop(x, y, w, h):
+        return canvas.evaluate("""(c,box)=>Array.from(c.getContext('2d')
+            .getImageData(...box).data)""", [x,y,w,h])
+
+    def printed():
+        return crop(93, 76, 94, 23)
+
+    before, pointer, neighbor = printed(), crop(192, 70, 50, 36), crop(110, 120, 80, 30)
+    assert min(before[::4]) < 20
+    click(editor, 'Edit print')
+    pick = editor.locator('.print-overlay')
+    expect(pick).to_be_visible()
+    bounds = pick.bounding_box()
+    pos = dict(x=135*bounds['width']/dimensions[0], y=88*bounds['height']/dimensions[1])
+    pick.tap(position=pos) if mobile else pick.click(position=pos)
+    click(editor, 'Hide print')
+    assert min(printed()[::4]) >= 230
+    assert pointer == crop(192, 70, 50, 36) and neighbor == crop(110, 120, 80, 30)
+    click(editor, 'Undo')
+    assert before == printed()
+    click(editor, 'Redo')
+    assert min(printed()[::4]) >= 230
+    alt = 'Cell diagram with a label B and an unnamed structure at 1.'
     editor.get_by_label('Image description for students').fill(alt)
     click(editor, 'Student preview')
     preview = canvas.evaluate('c=>c.toDataURL()')
@@ -112,11 +165,17 @@ def exercise(browser, width, html, worker):
                                            'answerSeal', 'sourceCheck', 'verification'))
     drawing = edited['diagram']
     assert drawing['id'] != original and drawing['markup']['original'] == original
-    label, = drawing['markup']['layers']
+    label, hidden = drawing['markup']['layers']
+    assert hidden['tool'] == 'detail' and hidden['action'] == 'hide'
+    assert not hidden['text'] and len(hidden['source']) == 4
     assert (label['text'], label['x'], label['y']) == ('B', .55, .35)
 
     page.reload()
     click(cards.first, 'Edit image')
+    expect(editor.get_by_label('Printed detail')).to_have_value('hide')
+    click(editor, 'Delete mark')
+    assert before == printed()
+    click(editor, 'Undo')
     click(editor, 'Student preview')
     assert canvas.evaluate('c=>c.toDataURL()') == preview
     click(editor, 'Cancel')
@@ -163,7 +222,8 @@ def exercise(browser, width, html, worker):
     student.set_default_timeout(5000)
     student.on('pageerror', lambda error: errors.append(str(error)))
     path = '/assessment/qimages/' + drawing['id'] + '.png'
-    student.route('**/*', lambda r: r.fulfill(path=ROOT / path[1:]) if urlsplit(r.request.url).path == path else r.abort())
+    student.route('**/*', lambda r: r.fulfill(body=assets[path], content_type='image/png')
+                  if urlsplit(r.request.url).path == path else r.abort())
     mount(student, case)
     img = student.locator('img')
     expect(img).to_have_attribute('alt', alt)
@@ -191,7 +251,7 @@ def exercise(browser, width, html, worker):
 
 if __name__ == '__main__':
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
+        browser = getattr(pw, os.environ.get('BROWSER', 'chromium')).launch()
         html = page_html()
         for width in (320, 1180):
             with subprocess.Popen([os.environ.get('PHP_BIN', 'php'), 'tests/stemstudio_image_handoff.php'],

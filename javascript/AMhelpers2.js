@@ -99,6 +99,14 @@ function toMQwVars(str, elid) {
     return conv;
 }
 function fromMQwText(str, elid) {
+    // MQtoAM normally writes \times as "xx". In an expression that could
+    // mean x times x. Convert the command while it is still unambiguous.
+    var field = /^(?:mqinput-)?qn(\d+)$/.exec(elid);
+    if (field && allParams[field[1]]?.qtype === 'numfunc') {
+        str = str.replace(/\\\\|\\times(?![a-zA-Z])/g, function(command) {
+            return command === '\\times' ? '\\cdot' : command;
+        });
+    }
     str = MQtoAM(str);
     str = str.replace(/\(text\((.*?)\)\)/g,'($1)')
             .replace(/text\((.*?)\)/g,' $1 ');
@@ -686,7 +694,7 @@ function toggleMQfillins(enableMQ, baseel) {
               for (var i=0;i<map.length;i++) { 
                 if (mqinp.innerFields[i].__controller.container == target) {
                   var qnref = map[i];
-                  $('#qn'+qnref).val(fromMQwText(mqinp.innerFields[i].latex())).trigger('input');
+                  $('#qn'+qnref).val(fromMQwText(mqinp.innerFields[i].latex(), 'qn'+qnref)).trigger('input');
                   imathasAssess.syntaxCheckMQ('qn'+qnref);
                 }
               }
@@ -777,9 +785,8 @@ function toggleMQfillins(enableMQ, baseel) {
   }
 }
 
-function setupDraw(qn) {
-  var la = document.getElementById("qn"+qn).value;
-  var laarr, i;
+function drawPacket(la) {
+  var i;
   var laarr = la.split(';;');
   var todraw = [];
   for (i=0; i<laarr.length; i++) {
@@ -801,8 +808,16 @@ function setupDraw(qn) {
       }
     }
   }
-  window.drawla[qn] = todraw;
+  return todraw;
+}
+
+function setupDraw(qn) {
+  var box = document.getElementById("qn"+qn);
+  window.drawla[qn] = drawPacket(box.value);
   window.canvases[qn] = allParams[qn].canvas;
+  if (allParams[qn].studioPlot) {
+    window.canvases[qn] = Object.assign(window.canvases[qn].slice(), {studioPlot:allParams[qn].studioPlot});
+  }
   imathasDraw.initCanvases(qn);
   var drawtools = document.getElementById('drawtools'+qn);
   if (drawtools) {
@@ -819,13 +834,31 @@ function setupDraw(qn) {
         }
       }
     });
-    $("#qnwrap"+qn+" .drawcanvas").before($('<span>', {class: 'sr-only', text: _('If you are using a screenreader, you should enable the keyboard drawing entry alternative in user preferences')}));
+    if (!allParams[qn].studioPlot) {
+      $("#qnwrap"+qn+" .drawcanvas").before($('<span>', {class: 'sr-only', text: _('If you are using a screenreader, you should enable the keyboard drawing entry alternative in user preferences')}));
+    }
   }
   $("#qn"+qn).parent().find(".a11ydrawadd:not(.inited)").off("click.adda11ydraw").on("click.adda11ydraw", function(event) {
     var qn = event.target.getAttribute('data-qn');
     $(event.target).addClass("inited");
     imathasDraw.adda11ydraw(qn);
   });
+  if (allParams[qn].studioPlot && document.getElementById("canvas"+qn)) {
+    var config = window.canvases[qn];
+    function connect(board) {
+      if (!box.isConnected || config !== window.canvases[qn]) return;
+      board.mountPlot(box, config.studioPlot, config[13] !== "", function (tool, input) {
+        config[9] = input ? 0 : tool;
+        config[13] = input ? 'twopoint,'+config.studioPlot : '';
+        window.drawla[qn] = drawPacket(box.value || ';;;;;;;;');
+        imathasDraw.refreshPlot(qn);
+      });
+    }
+    // The production bundle includes the controls. Standalone scripts
+    // retain the original drawing tools if the enhancement is unavailable.
+    if (typeof imathasStudioPlot !== 'undefined') connect(imathasStudioPlot);
+    else import('./stemstudio-plot-board.js?v=2').then(connect, function () {});
+  }
 }
 
 function initMultAns(qn) {
@@ -1123,8 +1156,14 @@ function clearLivePreviewTimeouts() {
   }
 }
 
-function normalizemathunicode(str) {
-	str = str.replace(/[\x00-\x09\x0B\x0C\x0E-\x1F\x7F]/g, "");
+function normalizemathunicode(str, answerParams) {
+	// Let the numeric scorer distinguish a pasted separator from joined
+	// digits, and a micro prefix from the word "mu". Keep the usual math
+	// conversions for calculations, unit products and exponents.
+	var numberAnswer = answerParams && answerParams.qtype === 'number';
+	if (!numberAnswer) {
+		str = str.replace(/[\x00-\x09\x0B\x0C\x0E-\x1F\x7F]/g, "");
+	}
 	str = str.replace(/\u2013|\u2014|\u2015|\u2212/g, "-");
 	str = str.replace(/\u2044|\u2215/g, "/");
 	str = str.replace(/∞/g,"oo").replace(/≤/g,"<=").replace(/≥/g,">=").replace(/∪/g,"U");
@@ -1134,7 +1173,10 @@ function normalizemathunicode(str) {
 	str = str.replace(/\u2329/g, "<").replace(/\u232a/g, ">");
 	str = str.replace(/₀/g,"_0").replace(/₁/g,"_1").replace(/₂/g,"_2").replace(/₃/g,"_3");
 	str = str.replace(/\b(OO|infty)\b/gi,"oo").replace(/°/g,'degree');
-	str = str.replace(/θ/g,"theta").replace(/ϕ/g,"phi").replace(/φ/g,"phi").replace(/π/g,"pi").replace(/σ/g,"sigma").replace(/μ/g,"mu")
+	str = str.replace(/θ/g,"theta").replace(/ϕ/g,"phi").replace(/φ/g,"phi").replace(/π/g,"pi").replace(/σ/g,"sigma");
+	if (!numberAnswer || !/(?:^|,)\s*units\s*(?:,|$)/.test(answerParams.calcformat)) {
+		str = str.replace(/μ/g,"mu");
+	}
 	str = str.replace(/α/g,"alpha").replace(/β/g,"beta").replace(/γ/g,"gamma").replace(/δ/g,"delta").replace(/ε/g,"epsilon").replace(/κ/g,"kappa");
 	str = str.replace(/λ/g,"lambda").replace(/ρ/g,"rho").replace(/τ/g,"tau").replace(/χ/g,"chi").replace(/ω/g,"omega");
 	str = str.replace(/Ω/g,"Omega").replace(/Γ/g,"Gamma").replace(/Φ/g,"Phi").replace(/Δ/g,"Delta").replace(/Σ/g,"Sigma");
@@ -1290,7 +1332,38 @@ function preSubmitString(name, str) {
     return str;
   }
   var params = allParams[qn];
-  str = normalizemathunicode(str);
+  // The exact fraction/decimal field validates its own separators. Keep
+  // the original text so an embedded tab cannot join adjacent digits.
+  if (params.qtype === 'calculated' && params.calcformat === 'fracordec,studioexact') {
+    return str.slice(0, 30000);
+  }
+  // A sketch can also include the exact coordinates from keyboard entry.
+  // Never cut that data mid-stroke. The native scorer validates the payload.
+  if (params.qtype === 'draw' && (params.studioSketch === 'line' || params.studioSketch === 'freehand')) {
+    return str;
+  }
+  // Figure responses and plotting expressions have already been read
+  // literally. Stripping tabs can join digits in an invalid part number.
+  if ((params.qtype === 'string' && params.gradedFigure) ||
+      (params.qtype === 'draw' && params.studioPlot)) {
+    return str.slice(0, 30000);
+  }
+  // The diagram label scorer normalizes both spellings on the server.
+  // Preparing these as math can change the key, for example × to * or
+  // ± to +-, and also changes what appears on the student's saved work.
+  if (params.qtype === 'string' && params.calcformat === 'figurelabel') {
+    return str.slice(0, 30000);
+  }
+  // Coordinate and segment responses share the player's literal grammar.
+  // Removing a tab can join two digits or two endpoint letters. Expanding
+  // Greek letters can even turn a single symbol into a valid segment.
+  if (params.qtype === 'string' && (params.calcformat === 'figurepoints' || params.calcformat === 'figuremolecule')) {
+    return str.slice(0, 30000);
+  }
+  // Keep a literal degree sign and internal spacing in protractor answers.
+  if (params.qtype !== 'string' || params.calcformat !== 'figureangle') {
+    str = normalizemathunicode(str, params);
+  }
   str = str.replace(/^\s+/,'').replace(/\s+$/,'');
   if (params.qtype == 'numfunc' && name.substr(0,2) != 'qs') {
     str = AMnumfuncPrepVar(qn, str)[3];
@@ -1312,6 +1385,12 @@ function processByType(qn) {
     return false;
   }
   var params = allParams[qn];
+  // Even with Preview hidden, MathQuill requests a calculated value on
+  // keyup. The generic syntax check rejects valid signed fractions and
+  // its rounded result is not an input to this field's score.
+  if (params.qtype === 'calculated' && params.calcformat === 'fracordec,studioexact') {
+    return {str: '', dispvalstr: '', submitstr: ''};
+  }
   var res = {};
   if (params.qtype == 'draw') {
     imathasDraw.encodea11ydraw();
@@ -1330,7 +1409,7 @@ function processByType(qn) {
     }
     var str = el.value;
 
-    str = normalizemathunicode(str);
+    str = normalizemathunicode(str, params);
     str = str.replace(/^\s+/,'').replace(/\s+$/,'');
     if (str.match(/^\s*$/)) {
       return {str: '', displvalstr: '', submitstr: ''};
@@ -1615,9 +1694,55 @@ function roundForDisp(val) {
  *   .submitstr: the evaluated answer, formatted for submission
  */
 
+ function isWorksheetNumberForm(str, forms) {
+     var has = function (form) { return forms.indexOf(form) !== -1; };
+    // A field that also takes its unit. The server decides which unit.
+    if (has('unit') && /^[$€£]? ?[+-]?(?:\d[\d,]*(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)? ?(?:%|[a-zA-Zµμ°][a-zA-Z0-9µμ°^*\/. ²³·-]{0,30})?$/.test(str)) { return true; }
+    if (has('ratio') && /^(?:\d+(?:\.\d*)?|\.\d+) ?(?::|to) ?1$/.test(str)) { return true; }
+    // A spelled-out small count, or the noun the question counts.
+    var count = str.replace(/\.+$/, ''), bare = count;
+    forms.forEach(function (form) {
+        var hex = /^noun:((?:[0-9a-f]{2})+)$/.exec(form);
+        if (!hex || count !== bare) { return; }
+        var noun = decodeURIComponent(hex[1].replace(/../g, '%$&'));
+        var at = count.length - noun.length;
+        if (at > 0 && /\s/.test(count.charAt(at - 1)) && count.slice(at).toLowerCase() === noun) {
+            count = count.slice(0, at).replace(/\s+$/, '');
+        }
+    });
+    if (has('words') && /^(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)$/i.test(count)) { return true; }
+    if (count !== bare && /^(?:\d{1,3}(?:,\d{3})+|\d+)$/.test(count)) { return true; }
+     var num = '(?:[+-] ?)?(?:\\d+(?:\\.\\d*)?|\\.\\d+)';
+     var names = [];
+     if (has('yint')) { names.push('[yYbB]', '[yY][- ]?[iI]nt(?:ercept)?'); }
+     if (has('xint')) { names.push('[xX]', '[xX][- ]?[iI]nt(?:ercept)?'); }
+     if (has('slope')) { names.push('[mM]', '[sS]lope'); }
+     forms.forEach(function (form) {
+         if (/^name:[a-zA-Z]$/.test(form)) { names.push(form.slice(5)); }
+     });
+     if ((has('yint') || has('xint')) && new RegExp('^\\( ?' + num + ' ?, ?' + num + ' ?\\)$').test(str)) {
+         return true;
+     }
+     var value = names.length ? str.replace(new RegExp('^(?:' + names.join('|') + ') ?= ?'), '') : str;
+     var stripped = value !== str;
+     if (has('angle') && /(?: ?(?:degrees?|deg\.?|º|˚))$/.test(value)) {
+         value = value.replace(/ ?(?:degrees?|deg\.?|º|˚)$/, '');
+         stripped = true;
+     }
+     if (has('frac') && /^[+-]? ?\d+ ?\/ ?\d+$/.test(value)) { return true; }
+     return stripped && new RegExp('^' + num + '$').test(value);
+ }
+
  function processNumber(origstr, format) {
      var err = '';
      origstr = origstr.replace(/^\s+|\s+$/g, '');
+     // An imported worksheet field may take "(0, 4)", "x = 4" or "53°". The
+     // server decides whether it matches, so only the format warning is skipped
+     // for these shapes, without saying which of them this field accepts.
+     var forms = /(?:^|,)\s*studioform=([^,]*)/.exec(format);
+     if (forms && isWorksheetNumberForm(origstr, forms[1].split(';'))) {
+         return {err: '', dispvalstr: origstr};
+     }
      if (format.indexOf('set') !== -1) {
         if (origstr.charAt(0) !== '{' || origstr.substr(-1) !== '}') {
             err += _('Invalid set notation');
@@ -1636,7 +1761,7 @@ function roundForDisp(val) {
      var str;
      var isPercent = (format.match(/(^|,)\s*percent\s*(,|$)/) !== null && format.indexOf('units') === -1);
      for (var j=0;j<strs.length;j++) {
-         str = strs[j];
+         str = strs[j].replace(/[\x00-\x1f\x7f]/g, ' ');
          if (isPercent) {
              if (str.match(/%\s*$/)) {
                  // strip the percent sign so the remainder can be checked as a number
@@ -1645,10 +1770,24 @@ function roundForDisp(val) {
                  err += _('Missing percent sign. ');
              }
          }
+         // As in NumberScorePart, allow grouped thousands in plain numbers
+         // but never collapse a gap between two arbitrary digits.
+         if (format.indexOf('units') === -1 && /^[+-]?\d{1,3}(?:\s\d{3})+(?:\.\d*)?(?:[eE][+-]?\d+)?$/.test(str)) {
+             str = str.replace(/\s/g, '');
+         }
          if (format.indexOf('units')!=-1) {
-             var unitformat = _('Units must be given as [decimal number]*[unit]^[power]*[unit]^[power].../[unit]^[power]*[unit]^[power]...');
-             if (!str.match(/^\s*(-?\s*\d+\.?\d*|-?\s*\.\d+|-?\s*\d\.?\d*\s*(E|\*\s*10\s*\^)\s*[\-\+]?\d+)/)) {
+             // Check a local copy. Keep eV intact and require digits after
+             // an exponent. The original unit spelling is still submitted.
+             str = str.replace(/(^|[^a-zA-Z])[µμ](?=[a-zA-Z])/g, '$1u');
+             var numberPrefix = /^\s*(?:-\s*|\+)?(?:\d+\.?\d*|\.\d+)(?:(?:e|\s*(?:E|\*\s*10\s*\^)\s*)[+-]?\d+)?/;
+             if (!numberPrefix.test(str)) {
                  err += _('Answer must start with a number. ');
+                 continue;
+             }
+             str = str.replace(numberPrefix, '');
+             if (/^\s+[\d.]/.test(str)) {
+                 err += _('Check the spacing within the number. ');
+                 continue;
              }
              // disallow (sq|cu|square|cubic|squared|cubed)^power
              if (str.match(/\b(sq|square|cu|cubic|squared|cubed)\s*\^\s*[\-\+]?\s*\d+/)) {
@@ -1672,15 +1811,14 @@ function roundForDisp(val) {
              str = str.replace(/([a-zA-Z]\w*)\s+(?:squared|cubed)/g,'$1');
              // "this per that" => this/that
              str = str.replace(/\sper\s/g,'/');
-             // strip number
-             str = str.replace(/^\s*(-?\s*\d\.?\d*\s*(E|\*\s*10\s*\^)\s*[\-\+]?\d+|-?\s*\d+\.?\d*|-?\s*\.\d+)\s*[\-\*]?\s*/,'');
+             str = str.replace(/^\s*[-*]?\s*/,'');
              str = str.replace(/\s*\-\s*([a-zA-Z])/g,'*$1');
              str = str.replace(/\*\*/g,'^');
              str = str.replace(/\s*(\/|\^|\-)\s*/g,'$1');
              str = str.replace(/\(\s*(.*?)\s*\)\s*\//, '$1/').replace(/\/\s*\(\s*(.*?)\s*\)/,'/$1');
              str = str.replace(/\s*[\*\s]\s*/g,'*');
              // strip word^power since those are valid
-             str = str.replace(/([a-zA-Z]\w*)\^[\-\+]?\d+/g, '$1');
+             str = str.replace(/([a-zA-Z]\w*)\^[+-]?\d+(?:\.0+)?/g, '$1');
              if (str.match(/\^/)) {
                  err += _('Invalid exponents. ');
                  str = str.replace(/\^/g,'');
@@ -1738,11 +1876,11 @@ function roundForDisp(val) {
                  err += _("Missing units");
              }
          } else if (format.indexOf('integer')!=-1) {
-             if (!str.match(/^\s*\-?\d+\s*$/)) {
+             if (!str.match(/^\s*[+-]?\d+(?:\.0*)?\s*$/)) {
                  err += _("We can't read that. Use a whole number, like 4.");
              }
          } else {
-             if (!str.match(/^\s*(\+|\-)?(\d+\.?\d*|\.\d+|\d*\.?\d*\s*E\s*[\-\+]?\d+)\s*$/)) {
+             if (!str.match(/^\s*[+-]?(?:\d+\.?\d*|\.\d+)(?:\s*[Ee]\s*[+-]?\d+)?\s*$/)) {
                  err += _("We can't read that. This one needs a whole number or decimal, like 4 or 2.5.");
              }
          }

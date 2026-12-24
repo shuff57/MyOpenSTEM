@@ -34,13 +34,13 @@
       </div>
       <div v-for="(question,curqn) in questions" :key="curqn">
         <full-question-header
-          :qn = "curqn"
+          :qn = "Number(curqn)"
           :showretry="false"
           v-if = "question.html !== null || question.showwork&2"
         />
         <question
           v-if = "question.html !== null"
-          :qn = "curqn"
+          :qn = "Number(curqn)"
           :key="'sq'+curqn"
           :active = "true"
           :disabled = "true"
@@ -50,7 +50,7 @@
         <div v-else-if="question.showwork&2">
           <showwork-input
             :id="'sw' + curqn"
-            :qn="curqn"
+            :qn="Number(curqn)"
             :value = "question.work"
             rows = "16"
             @input = "(val) => workChanged(curqn, val)"

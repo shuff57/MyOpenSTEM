@@ -1,7 +1,10 @@
+import {matchTemplate} from './stemstudio-template-match.js?v=1';
+
 // Treat changes as a local proposal until Apply. The draft's review status,
 // answer positions and saved image must survive searches, previews and resets.
 const words = text => text.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 export function matchesFigure(entry, params, query) {
+    if (entry.templateIndex) return matchTemplate(entry.templateIndex,query);
     const search = words(query);
     if (!search) return 1;
     const name = words([entry.title,entry.id].join(' '));
@@ -27,14 +30,38 @@ const studentRules = {
     'bond-energy-curve': [["answer", [], false], ["hide_names", [], true], ["guide_labels", ["Values"], "Blank lines"]],
     'heating-cooling-curve': [["seg_labels", ["States"], "Blank lines"], ["temp_labels", ["Temperatures", "m.p. and b.p."], "Blank lines"]],
     'orbital-diagram': [["answer", [], false], ["blank", [], true], ["config_blank", [], true]],
+    // The key switch hides the explanation only. Result shapes, movement
+    // arrows and tonicity text also disclose the outcome of the experiment.
+    'osmosis': [['show',['Both','Result'],'Start'],['tri_each',['Results'],'Starts'],
+        ['lab_tonic',['Text'],'None'],['lab_result',['Text'],'None'],
+        ['arr_water',['Arrows'],'None'],['arr_solute',['Arrows'],'None']],
     'pedigree': [["answer", [], false], ["genotypes", ["Answers"], "Blanks"]],
     'population-growth': [["blank", [], true]],
-    'punnett-square': [["filled", [], false], ["geno_ratio_style", ["Shown"], "Blank line"], ["pheno_ratio_style", ["Shown"], "Blank line"]],
+    'punnett-square': [["geno_ratio_style", ["Shown"], "Blank line"], ["pheno_ratio_style", ["Shown"], "Blank line"]],
 };
+
+// Turning off "filled" overrides "Some blank" and removes the teacher's
+// example cells. An empty or out-of-range list, however, prints every answer.
+function squareHasBlanks(current) {
+    if (current('cells')==='Blank') return true;
+    if (current('cells')!=='Some blank') return false;
+    const last=current('cross')==='Dihybrid'?16:4;
+    const cells=String(current('blank_cells')??'').split(/[ ,;]+/).filter(Boolean);
+    return cells.length>0 && cells.every(n=>/^[1-9]\d?$/.test(n) && Number(n)<=last);
+}
 
 export function studentEdits(id, params, values={}) {
     const edits = {};
     const current = key => values[key] ?? params[key]?.[3];
+    if (id==='punnett-square' && current('filled') && !squareHasBlanks(current)) edits.filled=false;
+    // The student prompt asks for the phase changes along the path. The
+    // answer switch alone leaves their names and any crossing values visible.
+    if (id==='phase-diagram' && (current('isobar') || current('isotherm'))) {
+        if (current('lab_curves')==='Labelled') edits.lab_curves='Off';
+        if (current('isobar') && ['Names','Temperatures'].includes(current('isobar_labels'))) {
+            edits.isobar_labels='Blank lines';
+        }
+    }
     for (const [key,from,to] of studentRules[id] || []) {
         if (params[key] && current(key)!==to && (!from.length || from.includes(current(key)))) edits[key]=to;
     }
@@ -130,6 +157,7 @@ export function figurePreview({details, node, button, img, render, reset, local=
         reset();
         clear();
     });
+    discard.setAttribute('data-figure-reset','');
     function show(text,error=false) {
         status.className=error?'studio-error':'';
         status.textContent=text;
@@ -190,6 +218,28 @@ export function figurePreview({details, node, button, img, render, reset, local=
     };
 }
 
+// verSHion stores typed dot-plot axis notation separately from its numeric
+// controls. Accept only notation for the same value (dot_b10::read_cell).
+// A decimal and the equivalent fraction can give different tick labels.
+const dotAxisNotes=['axis_min_text','axis_max_text','axis_step_text'];
+export function savedDotPlotOption(id,key,params) {
+    if (id!=='dot-plot') return false;
+    if (key==='dot_fraction_list') return params[key]===true;
+    if (!dotAxisNotes.includes(key)) return false;
+    const value=params[key], axis=params[key.slice(0,-5)];
+    if (typeof value!=='string' || !Number.isFinite(axis) || value.length>500 ||
+        new TextEncoder().encode(value).length>500 || /[^0-9eE+"%./−–\-\t\p{Zs}]/u.test(value)) return false;
+    const text=value.replace(/[\t\p{Zs}]/gu,' ').trim().replace(/^"+|"+$/g,'').trim().replace(/[−–]/g,'-');
+    if (!text.includes('/')) {
+        return /^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?%*$/.test(text) &&
+            Number(text.replace(/%+$/,''))===axis;
+    }
+    const match=/^(-)? *(?:([0-9]{1,9}) +)?([0-9]{1,9}) *\/ *([0-9]{1,9})$/.exec(text);
+    if (!match || !Number(match[4])) return false;
+    const [,minus,whole='0',top,bottom]=match;
+    return (minus?-1:1)*(Number(whole)*Number(bottom)+Number(top))/Number(bottom)===axis;
+}
+
 // Only editable data crosses the boundary. Never consume an embedded drawing,
 // a key, a verification status or the saved views from a textbook draft.
 export function readFigureSpec(text, figures) {
@@ -208,6 +258,14 @@ export function readFigureSpec(text, figures) {
         // The renderer always enables new dot-plot layout. Old plots and
         // unsupported private fields must be rejected instead of guessed.
         if (id==='dot-plot' && key==='dot_layout' && value===true) continue;
+        if (id==='dot-plot' && (dotAxisNotes.includes(key) || key==='dot_fraction_list')) {
+            if (!savedDotPlotOption(id,key,raw.params)) {
+                throw new Error(key==='dot_fraction_list'?'Check the saved dot-plot list format.':
+                    'Check that the saved notation agrees with '+(settings[key.slice(0,-5)]?.[0] || 'the number line').toLowerCase()+'.');
+            }
+            params[key]=value;
+            continue;
+        }
         if (!Object.hasOwn(settings,key)) throw new Error('Unsupported figure setting: '+key.slice(0,80));
         const [label,kind,range]=settings[key];
         const [min,max]=range.split('..').map(Number);
@@ -231,6 +289,9 @@ export function readFigureSpec(text, figures) {
 export function saveFigureSpec(id, params) {
     const link=document.createElement('a');
     link.download=id+'.figure.json';
+    // The headless renderer always starts with this layout enabled. Retain
+    // the marker so a native verSHion file never reopens with legacy axes.
+    if (id==='dot-plot') params={...params,dot_layout:true};
     const data=new Blob([JSON.stringify({id,params},null,2)],{type:'application/json'});
     link.href=URL.createObjectURL(data);
     link.click();

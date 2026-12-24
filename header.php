@@ -33,9 +33,9 @@ if (empty($_SESSION['tzoffset']) && !empty($CFG['static_server'])) {
     echo '<script src="'.$CFG['static_server'].'/javascript/staticcheck.js"></script>';
 }
 ?>
-<link rel="stylesheet" href="<?php echo $staticroot . "/imascore.css?ver=122223";?>" type="text/css">
+<link rel="stylesheet" href="<?php echo $staticroot . "/imascore.css?ver=122326";?>" type="text/css">
 <link rel="stylesheet" href="<?php echo $staticroot . "/myopenstem-theme.css?v=122323r6";?>">
-<script src="<?= $staticroot ?>/javascript/stemstudio-labels.js?v=2" defer></script>
+<script src="<?= $staticroot ?>/javascript/stemstudio-labels.js?v=11" defer></script>
 <?php if ($stemIssuesEnabled) { ?>
 <link rel="stylesheet" href="<?= $staticroot ?>/myopenstem-issues.css?v=122222">
 <script src="<?= $staticroot ?>/javascript/stem-issues.js?v=1" defer></script>

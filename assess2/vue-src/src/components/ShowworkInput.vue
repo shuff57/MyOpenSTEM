@@ -8,7 +8,7 @@
         class="fbbox swbox"
         :rows="rows"
         :style="{height: edheight + 'px'}"
-        :aria-label="$t('question-showwork_n', {n: qn+1})"
+        :aria-label="workLabel"
       ></textarea>
     </div>
     <div v-else class="feedbackwrap">
@@ -21,7 +21,7 @@
           </button>
         </li>
         <li>
-          <input type="file" ref="fileinput" @change="uploadFile" />
+          <input type="file" ref="fileinput" :aria-label="workLabel" @change="uploadFile" />
           <span class="noticetext" v-if="uploading === 2">
             {{ $t('question-prep-upload') }}
           </span>
@@ -62,6 +62,14 @@ export default {
     };
   },
   computed: {
+    workLabel () {
+      // The after-assessment page iterates object keys. An assessment-wide
+      // editor uses "gen" or no index at all.
+      if (/^\d+$/.test(this.qn)) {
+        return this.$t('question-showwork_n', { n: Number(this.qn) + 1 });
+      }
+      return this.$t(this.worktype === 1 ? 'question-uploadwork' : 'question-showwork');
+    },
     computedId: function () {
       if (this.id === 'editor' || this.id === '' || this.id === null) {
         return 'editor-' + this.guidGenerator(); // put default value on computedId
@@ -106,6 +114,16 @@ export default {
         this.objTinymce = { value: this.value };
       } else if (window.tinymce) {
         window.initeditor('exact', this.computedId, null, false, function (ed) {
+          // TinyMCE's iframe_aria_text names different elements across browsers.
+          ed.once('init', function () {
+            const label = component.workLabel;
+            const body = ed.getBody();
+            ed.iframeElement.title = label;
+            ed.iframeElement.setAttribute('aria-label', label);
+            body.setAttribute('role', 'textbox');
+            body.setAttribute('aria-multiline', 'true');
+            body.setAttribute('aria-label', label);
+          });
           ed.on('input change keyup undo redo', function (e) {
             component.updateValue(ed.getContent());
           }).on('blur', function (e) {

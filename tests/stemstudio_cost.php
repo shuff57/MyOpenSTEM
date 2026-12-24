@@ -114,6 +114,30 @@ try {
         file_put_contents($file,implode("\n",array_map('json_encode',$events)));
         costCheck((bool)stemStudioImportCost($file)['issues'],'Unpriced template call');
     }
+    foreach (['inventory','legacy','inventory-document','missing','unpriced','wrong-stage','fallback','diagnostic-only'] as $scenario) {
+        $pages=in_array($scenario,['inventory-document','missing'],true)?2:1;
+        $events=[['started'=>1,'version'=>1,'provider'=>'cheaper'],['pages'=>$pages]];
+        $i=0;
+        foreach (range(1,$pages) as $page) {
+            foreach (['gpt-6.1-terra',$pages===2?'deepseek-v4.1-flash-1214':'claude-sonnet-5.5'] as $model) {
+                if ($scenario==='diagnostic-only' || ($scenario==='missing' && $i===3)) continue;
+                $stage=$scenario==='wrong-stage'?'answers':'source';
+                $events[]=['start'=>"php-$i",'stage'=>$stage,'model'=>$model];
+                $events[]=['end'=>"php-$i",'status'=>200,'usage'=>$scenario==='unpriced' && $i===0?null:$chat+['cost'=>0.0]];
+                $i++;
+            }
+        }
+        if ($scenario==='fallback' || $scenario==='diagnostic-only') $events[]=['inventory_decline'=>'card rejected','index'=>0];
+        $route=$scenario==='fallback'?'verified-template':($pages===2?'inventory-document':'inventory');
+        $events[]=['route'=>$route];
+        if ($scenario==='legacy') $events[]=['route'=>'verified-template'];
+        $events[]=['finished'=>2,'success'=>true,'questions'=>5];
+        file_put_contents($file,implode("\n",array_map('json_encode',$events)));
+        $r=stemStudioImportCost($file);
+        $complete=in_array($scenario,['inventory','inventory-document','legacy','fallback'],true);
+        costCheck($complete?(!$r['issues'] && $r['route']===$route && $r['calls']===$pages*2):
+            !empty($r['issues']),'Inventory metering '.$scenario);
+    }
     $events=[['started'=>1,'version'=>1,'provider'=>'cheaper'],['route'=>'redraw'],
         ['start'=>'php-1','stage'=>'source','model'=>'gpt-6.1-terra'],
         ['start'=>'php-2','stage'=>'source','model'=>'deepseek-v4.1-flash-1214'],

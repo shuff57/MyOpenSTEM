@@ -54,9 +54,11 @@ export default {
         return 'neutral';
       }
       for (let i = 0; i < this.qdata.parts.length; i++) {
-        if (this.qdata.parts[i].try === 0 ||
-            this.qdata.parts[i].rawscore < 0.98
-        ) {
+        const part = this.qdata.parts[i];
+        const incomplete = this.qdata.exact_completion === true
+          ? !(part.rawscore >= 1)
+          : part.rawscore < 0.98;
+        if (part.try === 0 || incomplete) {
           return 'neutral';
         }
       }

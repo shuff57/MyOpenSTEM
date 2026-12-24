@@ -1209,8 +1209,10 @@ function gbstudisp($stu) {
 			echo '</th>';
 
 			//an answer nobody has scored yet would otherwise read as a zero
+			// 18: AI checks waiting, set for teachers and tutors only; bit 2 is a suggestion to approve
+			$stemToApprove = (($gbt[1][1][$i][18] ?? 0) & 2) != 0;
 			$stemUnscored = $gbt[0][1][$i][6] == 0 && empty($gbt[1][1][$i][14]) // 14: excused
-				&& isset($stemWaiting[$gbt[0][1][$i][7]][$gbt[1][4][0]]);
+				&& (isset($stemWaiting[$gbt[0][1][$i][7]][$gbt[1][4][0]]) || !empty($gbt[1][1][$i][18]));
 			echo '<td>';
 			if ($stemUnscored && empty($gbt[1][1][$i][0])) {
 				echo '-';
@@ -1346,7 +1348,7 @@ function gbstudisp($stu) {
 			}
 			if (isset($gbt[1][1][$i][0])) {
                 if ($stemUnscored && is_numeric($gbt[1][1][$i][0]) && $gbt[1][1][$i][0] == 0) {
-                    echo _('Not graded yet');
+                    echo $stemToApprove ? _('To approve') : _('Not graded yet');
                 } else {
                     echo $gbt[1][1][$i][0];
                 }
@@ -1384,7 +1386,7 @@ function gbstudisp($stu) {
 				echo '</a>';
 			}
 			if ($stemUnscored && isset($gbt[1][1][$i][0]) && is_numeric($gbt[1][1][$i][0]) && $gbt[1][1][$i][0] > 0) {
-				echo ' (' . _('more to grade') . ')';
+				echo ' (' . ($stemToApprove ? _('more to approve') : _('more to grade')) . ')';
 			}
 			$exceptionnote = '';
 			if (isset($gbt[1][1][$i][6]) ) {  //($isteacher || $istutor) &&
@@ -2238,10 +2240,11 @@ function gbinstrdisp() {
 						// an average that would count answers still to grade as 0 waits until they are graded
 						// only for answers of students the average counts: in this view, not locked, not excused
 						$stemAvgWaits = false;
-						if ($gbt[$i][1][$j][4]=='average' && !empty($stemWaiting[$gbt[0][1][$j][7]])) {
+						if ($gbt[$i][1][$j][4]=='average') {
 							foreach ($gbt as $stemRow) {
 								$stemUid = $stemRow[4][0] ?? 0;
-								if (isset($stemWaiting[$gbt[0][1][$j][7]][$stemUid], $stemCounted[$stemUid]) && empty($stemRow[1][$j][14])) {
+								if (isset($stemCounted[$stemUid]) && empty($stemRow[1][$j][14])
+									&& (isset($stemWaiting[$gbt[0][1][$j][7]][$stemUid]) || !empty($stemRow[1][$j][18]))) {
 									$stemAvgWaits = true;
 									break;
 								}
@@ -2271,10 +2274,13 @@ function gbinstrdisp() {
 							}
 						}
                         
+						// 18: AI checks waiting; bit 2 is a suggestion to approve
 						$stemUnscored = $gbt[$i][1][$j][4] !== 'average' && empty($gbt[$i][1][$j][14]) // 14: excused
-							&& isset($stemWaiting[$gbt[0][1][$j][7]][$gbt[$i][4][0]]) && is_numeric($gbt[$i][1][$j][0]);
+							&& (isset($stemWaiting[$gbt[0][1][$j][7]][$gbt[$i][4][0]]) || !empty($gbt[$i][1][$j][18]))
+							&& is_numeric($gbt[$i][1][$j][0]);
+						$stemLabel = (($gbt[$i][1][$j][18] ?? 0) & 2) ? _('to approve') : _('to grade');
 						if ($stemUnscored && $gbt[$i][1][$j][0] == 0) {
-							echo '<span class="stem-to-grade">', _('to grade'), '</span>';
+							echo '<span class="stem-to-grade">', $stemLabel, '</span>';
 						} else if ($stemAvgWaits) {
 							echo _('after grading');
 						} else {
@@ -2287,7 +2293,7 @@ function gbinstrdisp() {
 							? ($stemUnfinished[$gbt[0][1][$j][7]][$gbt[$i][4][0]] ?? '') : '';
 						//outside the link, so the points/percent switch still finds the number
 						if ($stemUnscored && $gbt[$i][1][$j][0] > 0) {
-							echo ' (' . _('to grade') . ')';
+							echo ' (' . $stemLabel . ')';
 						}
 
 						

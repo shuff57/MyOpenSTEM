@@ -45,12 +45,16 @@ quantityCheck(empty($view['errors']) && function_exists('stemstudioquantityscore
 quantityCheck($view['jsparams'][1000]['qtype']==='number' && $view['jsparams'][1001]['qtype']==='number' &&
     stemStudioCheckScoring($DBH,$q,$compiled)===2,'Recovered boxes are still numeric');
 foreach (['1.14e24','1.14E+24','1.14 × 10^24','1.14 * 10^24','1.14 x 10^24','1.14×10²⁴',
-    '1140000000000000000000000','1,140,000,000,000,000,000,000,000','1.136 × 10^24','1.145E24'] as $answer)
+    '1140000000000000000000000','1,140,000,000,000,000,000,000,000'] as $answer)
     quantityScore($compiled,[$answer,'6.022 × 10^23'],[1,1]);
-foreach (['','0','1.134 × 10^24','1.146E24','1.1450000000000001E24','-1.14E24','1.14 × 10^−24','1.14 × 10^23','1.14 × 10^25',
+// No tolerance was stated, so half a printed place is not accepted.
+foreach (['','0','1.136 × 10^24','1.145E24','1.134 × 10^24','1.146E24','1.1450000000000001E24','-1.14E24','1.14 × 10^−24','1.14 × 10^23','1.14 × 10^25',
     '1.14E24 kg','1.14 × 10^24 g','1.14 × 10^24 + 0','1.14E24/1','1.14 * 100^12','1.14e24*1',
     '1.14 × 10^24^1','1.14 × 10^^24','1.14 × 10^','1.14E999','1.14E-999','1.14e24e0','1.14 10^24'] as $answer)
     quantityScore($compiled,[$answer,'6.022E23'],[0,1]);
+$wide=$q;
+$wide['parts'][0]['tolerance']='5e21';
+quantityScore(stemStudioCompileQuestion($wide,true),['1.136 × 10^24','6.022e23'],[1,1]);
 $legacy=$q;
 foreach ($legacy['parts'] as $i=>$part) unset($legacy['parts'][$i]['scientificInput']);
 quantityScore(stemStudioCompileQuestion($legacy,true),['1.14 × 10^24','6.022e23'],[1,1]);
@@ -62,13 +66,26 @@ $mixed=stemStudioCompileQuestion($signed,true);
 quantityScore($mixed,['−1.13 × 10^−5','2'],[1,1]);
 quantityScore($mixed,['-1.13×10⁻⁵','2 × 10^0'],[1,0]);
 quantityScore($mixed,['-0.0000113','2.1'],[1,0]);
+quantityScore($mixed,['-1.1300000000000000001e-5','2'],[0,1]);
+$exact=$signed;
+$exact['parts'][0]['number']='3e0';
+$exact['parts'][1]['number']='0';
+foreach ([false,true] as $optional) {
+    $compiledExact=stemStudioCompileQuestion(($optional?['bestOf'=>1]:[])+$exact,true);
+    foreach ([
+        ['3 × 10^0','1e-13',1,0], ['3.0000000000005','1e-13',0,0],
+        ['3.00000000000000000001e0','0.0',0,1], ['3e-1','1e-999',0,0],
+        ['3 × 10⁰','0',1,1], ['3.000000000000000001 × 10⁰','',0,0],
+        ['3e0 m','0 × 10^2',0,0], ['','',0,0]
+    ] as [$a,$b,$c,$d]) quantityScore($compiledExact,[$a,$b],$optional?[max($c,$d)]:[$c,$d]);
+}
 foreach (['1.13 × 10^-5','-1.13 × 10^5','-1.13001 × 10^-5','-1.13 × 10^-6'] as $answer)
     quantityScore($mixed,[$answer,'2'],[0,1]);
 foreach ([['sigfigs'=>'3'],['units'=>'mol'],['prompt'=>'Report in scientific notation.'],
     ['prompt'=>'Use two decimal places.'],['prompt'=>'Report to three significant figures.']] as $change) {
     $custom=$signed;
     $custom['parts'][0]=$change+$custom['parts'][0];
-    quantityCheck(!str_contains(stemStudioCompileQuestion($custom,true)['control'],'stemstudioquantity'),
+    quantityCheck(!str_contains(stemStudioCompileQuestion($custom,true)['control'],'stemstudioquantityscore'),
         'Teacher format was overridden');
 }
 $ordinary=$signed;

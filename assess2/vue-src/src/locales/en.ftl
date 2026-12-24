@@ -347,6 +347,7 @@ claim-offline-body = Your connection to the server has been interrupted. The que
 error-error = Error
 error-invalid_password = The password you entered was invalid
 error-invalid_aid = Invalid assessment ID
+error-invalid_record = This assessment record is incomplete or unavailable. Please contact your instructor or site administrator before trying again.
 error-no_access = You must be a student, teacher, or tutor to access this assessment
 error-teacher_only = You must be a teacher to access this feature
 error-missing_param = Missing required parameter on API call
@@ -395,6 +396,7 @@ scoreresult-scorepts =
         [one] {$pts} of {$poss} pt
         *[other] {$pts} of {$poss} pts
     }
+scoreresult-figure_fraction = Partial credit ({ $percent }% correct). Points are rounded.
 scoreresult-scorelast = Score on last try:
 scoreresult-score_so_far = Score so far:
 scoreresult-submitted = Question submitted.
@@ -440,6 +442,8 @@ summary-viewwork_after_lp = You can view your work and scores in the gradebook a
 summary-viewwork_never = { " " }
 summary-score = Score
 summary-recordedscore = Recorded Score
+summary-not_graded = Not graded yet
+summary-still_waiting = Your teacher still needs to grade some of your answers.
 summary-use_override = Instructor grade override is recorded
 summary-scorepts = 
     { $poss ->
@@ -477,6 +481,7 @@ prev-scored_attempts = Scored Attempts
 prev-all_attempts = All Attempts
 prev-date = Date
 prev-score = Score
+prev-so_far = {$pct}% so far
 prev-viewingb = Review your work
 
 # Penalties
@@ -662,6 +667,11 @@ gradebook-full_manual_parts = Full credit all manually-graded parts
 gradebook-full_credit = Full credit
 gradebook-add_feedback = Add feedback
 gradebook-feedback = Feedback
+gradebook-try_copy = Try a copy
+gradebook-copy_title = Drawing copy · {$label}
+gradebook-copy_note = Experiment here without changing the submitted drawing or grade. Closing discards your edits.
+gradebook-copy_reset = Restore submitted drawing
+gradebook-copy_error = This drawing could not be copied. The submitted work is unchanged.
 gradebook-feedback_for = Feedback for {$name}
 gradebook-general_feedback = General feedback
 gradebook-use_in_msg = Use in Message
@@ -675,6 +685,7 @@ gradebook-seed = Seed
 gradebook-msg_owner = Message owner to report problems
 gradebook-had_help = Had help available
 gradebook-save = Save changes
+gradebook-save_return = Save and return
 gradebook-savenext = Save and next student
 gradebook-return = Return to Gradebook
 gradebook-back_grades = Back to your grades
@@ -692,6 +703,44 @@ gradebook-teacher_said = From your teacher
 gradebook-details = Dates and details
 gradebook-enter_number = Enter a number
 gradebook-not_graded = Not graded yet
+gradebook-ai_heading = AI grading suggestions
+gradebook-ai_suggests = AI suggests counting this as correct
+gradebook-ai_needs_you = Needs your grading
+gradebook-ai_needs_teacher = Needs the teacher's grading
+gradebook-ai_view_only = No credit until a teacher who can change scores decides.
+gradebook-ai_answered = Student answered:
+gradebook-ai_suggest_note = No credit until you approve. Approving gives { $points } of { $possible } points.
+gradebook-ai_failed_note = The AI could not check this answer. It has no credit yet; type a score out of { $possible } in the score box.
+gradebook-ai_approve = Approve ({ $points ->
+    [one] 1 point
+   *[other] { $points } points
+})
+gradebook-ai_decline = Decline ({ $points } points)
+gradebook-ai_type = Type a score
+gradebook-ai_approve_label = Approve ({ $points ->
+    [one] 1 point
+   *[other] { $points } points
+}), question { $question } part { $part }
+gradebook-ai_decline_label = Decline ({ $points } points), question { $question } part { $part }
+gradebook-ai_type_label = Type a score, question { $question } part { $part }
+gradebook-ai_approved = Approved: { $points } of { $possible } points.
+gradebook-ai_declined = Declined: { $points } of { $possible } points.
+gradebook-ai_scored = Graded: { $points } of { $possible } points.
+gradebook-ai_still_unsaved = Your other changes are not saved yet.
+gradebook-ai_save_fail = Not saved. Check your connection and try again.
+gradebook-ai_list_label = Answers waiting for you
+gradebook-ai_waiting = { $n ->
+    [one] 1 AI suggestion is waiting for your approval.
+   *[other] { $n } AI suggestions are waiting for your approval.
+}
+gradebook-ai_failed_count = { $n ->
+    [one] 1 answer the AI could not check needs your grading.
+   *[other] { $n } answers the AI could not check need your grading.
+}
+gradebook-not_graded_count = { $n ->
+    [one] 1 question not graded yet.
+   *[other] { $n } questions not graded yet.
+}
 gradebook-graded_of = { $total ->
     [one] { $done } of 1 question graded.
    *[other] { $done } of { $total } questions graded.
@@ -830,4 +879,4 @@ latepass-reason6 = LatePasses cannot be used because you do not have enough Late
 latepass-reason7 = LatePasses cannot be used because you have opened this assessment in Practice Mode, and that blocks use of LatePasses.
 latepass-reason8 = LatePasses cannot be used because you have reviewed this assessment in the Gradebook, and that blocks use of LatePasses.
 latepass-reason9 = LatePasses cannot be used because you are out of attempts.
-latepass-reason10 = LatePasses cannot be used because the late penalty is already 100% or more.
+latepass-reason10 = LatePasses cannot be used because the late penalty is already 100% or more.

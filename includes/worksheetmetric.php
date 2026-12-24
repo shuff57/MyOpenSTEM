@@ -15,6 +15,37 @@ function stemStudioMetricValue(string $text,bool $deka): ?array {
     return ['base'=>[$m[4],$mantissa,$scale],'unit'=>$m[2],'answer'=>$number.' '.$m[2]];
 }
 
+// A final duplicated letter is safe to keep only when both lists repeat it
+// in place and the exact quantities and destination units distinguish the rows.
+function stemStudioVolumeConversions(array $parts,array $keys): ?array {
+    $out=$seen=[];
+    $repeated=false;
+    $unit='(?:mL|cL|dL|L|daL|hL|kL|cm³)';
+    foreach ($parts as $i=>$part) {
+        $plain=preg_replace('/\\\\\(([\d,.]+)\\\\\)/u','$1',trim($part['prompt']));
+        if (!preg_match('/^([a-h])([.)])\h+([\d,.]+)\h+('.$unit.')\h*=\h*(?:_{2,}|\[blank\])\h*('.$unit.')$/uD',$plain,$row) ||
+            !preg_match('/^([a-h])([.)])\h+([\d,.]+)\h+('.$unit.')$/uD',trim($keys[$i]),$key)) return null;
+        if ($i===0) $punctuation=$row[2];
+        if ($key[1]!==$row[1] || $key[2]!==$punctuation || $row[2]!==$punctuation ||
+            $key[4]!==$row[5] || $row[4]===$row[5]) return null;
+        if ($row[1]!==chr(97+$i)) {
+            if ($i<2 || $i!==count($parts)-1 || $row[1]!==chr(96+$i)) return null;
+            $repeated=true;
+        }
+        // One cubic centimetre is exactly one millilitre. Normalize only for
+        // comparison, after checking the unit as printed in the private key.
+        $source=stemStudioMetricValue($row[3].' '.($row[4]==='cm³'?'mL':$row[4]),false);
+        $target=stemStudioMetricValue($key[3].' '.($key[4]==='cm³'?'mL':$key[4]),false);
+        if (!$source || !$target || $source['base']!==$target['base']) return null;
+        $identity=implode(':',$source['base']).':'.$row[5];
+        if (isset($seen[$identity])) return null;
+        $seen[$identity]=true;
+        $out[]=['type'=>'number','prompt'=>$part['prompt'],'points'=>$part['points'],
+            'number'=>str_replace(',','',$key[3]),'tolerance'=>'0'];
+    }
+    return ['parts'=>$out,'repeated'=>$repeated];
+}
+
 // null means unrelated. An empty result leaves a questionable chart in
 // writing, with its original private reference and a teacher review warning.
 function stemStudioMetricRows(array $item): ?array {

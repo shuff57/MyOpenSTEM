@@ -1,4 +1,4 @@
-import { store } from '@/basicstore';
+import { store, actions } from '@/basicstore';
 
 export const attemptedMixin = {
   computed: {
@@ -12,11 +12,7 @@ export const attemptedMixin = {
           store.assessInfo.questions[i].hasOwnProperty('answeights')
         ) {
           // a choice counts as soon as it is picked, before the save comes back
-          const entered = new Set(store.assessInfo.questions[i].parts_entered);
-          for (const pn of store.autosaveQueue[i] || []) {
-            entered.add(pn);
-          }
-          entered.delete('sw'); // shown work is not an answer
+          const entered = actions.enteredParts(i);
           if (entered.size >= store.assessInfo.questions[i].answeights.length) {
             qAttempted[i] = 1;
           } else if (entered.size > 0) {

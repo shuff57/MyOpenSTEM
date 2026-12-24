@@ -8,6 +8,55 @@ require_once __DIR__ . '/../filter/filter.php';
 
 class AssessUtils
 {
+  // Studio's graded figure widgets compile to native string questions.
+  // A library import alone does not tell us how a custom question is scored.
+  public static function isGradedFigure(?array $question): bool {
+    if (($question['qtype'] ?? '') === 'draw') return self::studioPlotRules($question)!==null;
+    if (($question['qtype'] ?? '') !== 'string') return false;
+    $control = $question['control'] ?? '';
+    return preg_match('/^\s*loadlibrary\(\s*"(figurepoints|figuregrid|figuretriangle|figuretarget|figureangle|figuremolecule|figureviews|plantcell|flower3d)"\s*\)/', $control, $match)
+      && preg_match('/^\s*\$answer\s*=\s*'.$match[1].'score\s*\(/m', $control);
+  }
+
+  // A partial copy of a Studio control is not a legacy draw question.
+  // Detect either reserved line even if the other one was lost on import.
+  public static function hasStudioPlotPolicy(array $question): bool {
+    if (($question['qtype'] ?? '') !== 'draw') return false;
+    $control=$question['control'] ?? '';
+    return preg_match('/^\h*\$scoremethod\h*=\h*["\x27]studioplot[0-9]+["\x27]/mi',$control) ||
+      (str_contains($control,'$grid = "-10,10,-10,10,1,1,440,440"') &&
+       preg_match('/^\h*\$plotgrading\h*=\h*["\x27](?:mark|all):/mi',$control));
+  }
+
+  public static function studioPlotRules(array $question): ?StudioPlotGrading {
+    if (($question['qtype'] ?? '') !== 'draw' || !str_contains($question['control'] ?? '', 'studioplot1')) return null;
+    require_once __DIR__.'/../includes/stemstudioplot.php';
+    return StudioPlotGrading::fromControl($question['control']);
+  }
+
+  // Only Studio's four fixed-grid plotting templates use this packet
+  // contract. Other native drawings can combine tools and domains.
+  public static function studioPlotMode(array $question): ?string {
+    if (($question['qtype'] ?? '') !== 'draw') return null;
+    if (str_contains($question['control'] ?? '', 'studioplot1')) return self::studioPlotRules($question)?->mode();
+    return preg_match('/^\$grid = "-10,10,-10,10,1,1,440,440"\R\$snaptogrid = "1:1"\R'.
+      '\$answerformat = "twopoint,(dot|line|lineseg|vector)"\R\$answers = \[[^\r\n]+\]\s*$/D',
+      $question['control'] ?? '', $plot) ? $plot[1] : null;
+  }
+
+  // A teacher may assign one share out of hundreds. Keep the existing
+  // rounding and tolerance for other questions, including multipart work.
+  public static function isCompleteScore(float $score, bool $exact, float $threshold = .98): bool {
+    return $exact ? $score == 1 : $score > $threshold;
+  }
+
+  // Keep the native scoring precision for figures. A two-decimal summary
+  // can turn .995 into 1 even though the learner still has a retry.
+  public static function embeddedScore(array $scores, array $question): float {
+    $score = array_sum($scores);
+    return self::isGradedFigure($question) ? $score : round($score, 2);
+  }
+
   /**
    * Email diagnostic results to the address set in the diagnostic setup, if any.
    * Call after the attempt has been submitted and totaled.
@@ -211,13 +260,18 @@ class AssessUtils
     if ($endmsg === '') {
       return '';
     }
-    if ($possible > 0) {
+    if ($score !== null && $possible > 0) {
         $average = round(100*$score/$possible,1);
     } else {
         $average = 0;
     }
 
     $endmsg = unserialize($endmsg);
+    // A missing automatic total must not select a failing-grade message
+    // or redirect. Keep only instructions addressed to every learner.
+    if ($score === null && !empty($endmsg['msgs'])) {
+      return empty($endmsg['commonmsg']) ? '' : filter($endmsg['commonmsg']);
+    }
     $redirecturl = '';
     $outmsg = '';
     if (isset($endmsg['msgs'])) {

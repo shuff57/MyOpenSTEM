@@ -36,10 +36,36 @@ function encodeQuickQuestionText(string $text): string {
     ]);
 }
 
-function buildQuickMultipartQuestion(array $fields, bool $studio = false): array {
+// Studio can give each label on a single diagram its own graded field.
+// The diagram itself is validated and rendered by stemStudioFigureHtml.
+// A worksheet task can print up to 12 labelled text blanks (Formula, Molar
+// mass, Mass of N, %N ...). Allow 12 written parts; other mixes keep 8.
+function studioMultipartPartLimit(array $fields): int {
+    if (($fields['type'] ?? '') !== 'multipart' || array_key_exists('bestOf', $fields) ||
+        !is_array($fields['parts'] ?? null)) {
+        return 8;
+    }
+    $text = true;
+    foreach ($fields['parts'] as $part) {
+        if (!in_array($part['type'] ?? '', ['essay', 'string'], true)) $text = false;
+    }
+    if (!isset($fields['diagram']['id'])) return $text ? 12 : 8;
+    foreach ($fields['parts'] as $part) {
+        if (($part['type'] ?? '') === 'string') continue;
+        // One label of a long set may lack a key and be graded by the
+        // teacher. It stays a plain one-blank slot listed under the picture.
+        if (($part['type'] ?? '') !== 'essay' || isset($part['pin']) || !is_string($part['prompt'] ?? null) ||
+            preg_match_all('/_{2,}|\[blank\]/iu', $part['prompt']) !== 1) return $text ? 12 : 8;
+    }
+    return 26;
+}
+
+function buildQuickMultipartQuestion(array $fields, bool $studio = false, ?array &$partText = null): array {
     $parts = $fields['parts'] ?? null;
-    if (!is_array($parts) || count($parts) < 2 || count($parts) > ($studio ? 8 : 6)) {
-        throw new InvalidArgumentException($studio ? _('Add two to eight parts to the question.') : _('Add two to six parts to the question.'));
+    $limit = $studio ? studioMultipartPartLimit($fields) : 6;
+    if (!is_array($parts) || count($parts) < 2 || count($parts) > $limit) {
+        if ($limit === 26) throw new InvalidArgumentException(_('Add two to 26 labels to the diagram.'));
+        throw new InvalidArgumentException(!$studio ? _('Add two to six parts to the question.') : ($limit === 12 ? _('Add two to 12 parts to the question.') : _('Add two to eight parts to the question.')));
     }
     $intro = is_string($fields['multipartintro'] ?? null) ? trim($fields['multipartintro']) : '';
     if (mb_strlen($intro) > 2000) {
@@ -57,7 +83,8 @@ function buildQuickMultipartQuestion(array $fields, bool $studio = false): array
             throw new InvalidArgumentException(_('Enter a prompt and answer for each part.'));
         }
         try {
-            $question = buildQuickQuestionPart($part, $index);
+            if ($studio && ($fields['worksheetTable'] ?? false) === true) $part['worksheetTable'] = true;
+            $question = buildQuickQuestionPart($part, $index, $studio);
         } catch (InvalidArgumentException $e) {
             throw new InvalidArgumentException($label . '. ' . $e->getMessage());
         }
@@ -69,7 +96,11 @@ function buildQuickMultipartQuestion(array $fields, bool $studio = false): array
         }
         $types[] = $question['type'];
         $control[] = $question['control'];
-        $text[] = '<strong>' . Sanitize::encodeStringForDisplay($label) . '</strong><br>' . $question['text'];
+        // Studio can position a subset of fields on a drawing. Preserve the
+        // compiled prompts, native placeholders and directions without parsing HTML.
+        if ($partText !== null) $partText[$index] = $question['text'];
+        $location = $studio && !empty($part['worksheetNumberBlank']) ? questionPartPointsMarker($index) : '';
+        $text[] = '<strong>' . Sanitize::encodeStringForDisplay($label) . '</strong>' . $location . '<br>' . $question['text'];
     }
     $question = [
         'description' => $description,
@@ -84,7 +115,24 @@ function buildQuickMultipartQuestion(array $fields, bool $studio = false): array
     return $question;
 }
 
-function buildQuickQuestionPart(array $fields, ?int $partNumber = null): array {
+// Only replace one ordinary writing space. A table needs cell addresses and
+// an input inside a math expression can disappear when the math is rendered.
+function quickWorksheetNumberPieces(string $prompt): ?array {
+    require_once __DIR__ . '/worksheetblanks.php';
+    [$prompt,$active]=stemStudioWorksheetSlotText($prompt);
+    if (str_contains($active,'|') || preg_match_all(STEM_STUDIO_BLANK,$active,$matches,PREG_OFFSET_CAPTURE)!==1) return null;
+    [$marker,$offset]=$matches[0][0];
+    $left=substr($prompt,0,$offset);
+    $right=substr($prompt,$offset+strlen($marker));
+    if (str_ends_with($left, '\\') || substr_count($left, '`') % 2 ||
+        substr_count($left, '\(') !== substr_count($left, '\)') ||
+        substr_count($left, '\[') !== substr_count($left, '\]') ||
+        (substr_count($left, '$') % 2 && str_contains($right, '$')) ||
+        (preg_match('/[\pL\pN]$/uD', $left) && preg_match('/^[\pL\pN]/u', $right))) return null;
+    return [$left, $right];
+}
+
+function buildQuickQuestionPart(array $fields, ?int $partNumber = null, bool $studio = false): array {
     $get = static function (string $key) use ($fields): string {
         return is_string($fields[$key] ?? null) ? trim($fields[$key]) : '';
     };
@@ -96,31 +144,49 @@ function buildQuickQuestionPart(array $fields, ?int $partNumber = null): array {
     $description = mb_substr(Sanitize::stripHtmlTags($prompt), 0, 254);
     $partIndex = $partNumber === null ? '' : '[' . $partNumber . ']';
     $text = stemStudioWorksheetTableText($prompt,($fields['worksheetTable']??false)===true) . "\n\n" . '$answerbox' . $partIndex;
-    if ($type === 'essay') {
+    if ($studio && $type==='essay' && array_key_exists('studioSketch',$fields)) {
+        require_once __DIR__.'/stemstudiosketch.php';
+        $type='draw';
+        $options=stemStudioSketchOptions($fields['studioSketch']);
+    } else if ($type === 'essay') {
         $options = [];
     } else if ($type === 'number') {
-        $answer = filter_var($get('number'), FILTER_VALIDATE_FLOAT);
-        if ($answer === false || !is_finite($answer)) {
+        if (($fields['preserveNumber']??false)===true) {
+            require_once __DIR__.'/../assessment/DecimalComparison.php';
+            $answer = \IMathAS\assessment\DecimalComparison::authored($get('number'));
+            if (is_string($answer)) {
+                // Keep the exponent in the form understood by each formatter.
+                $answer = !empty($fields['numberHasUnits']) ?
+                    str_replace(['e','E+'],'E',ltrim($answer,'+')) : strtolower($answer);
+            }
+        } else {
+            $answer = filter_var($get('number'), FILTER_VALIDATE_FLOAT);
+        }
+        if ($answer === false || $answer === null || !is_finite((float)$answer)) {
             throw new InvalidArgumentException(_('Enter a valid number for the answer.'));
         }
         $options = ['answer' => json_encode($answer)];
-    } else if ($type === 'numfunc') {
-        $options = buildQuickExpressionOptions($get('expression'), $get('variables'), $get('domainmin'), $get('domainmax'));
-        // The grader accepts only the listed variable. When the prompt never
-        // names it, say so beside the box, or a correct n - 8 scores zero.
-        $variables = array_filter(array_map('trim', explode(',', $get('variables'))));
-        $unnamed = array_filter($variables, static fn($v) => !preg_match('/(?<![A-Za-z\\\\])' . preg_quote($v, '/') . '(?![A-Za-z])/u', $prompt));
-        if ($unnamed) {
-            $text .= ' ' . encodeQuickQuestionText(sprintf(_('Write your answer using %s.'), implode(', ', $unnamed)));
+        if (($fields['worksheetNumberBlank'] ?? false) === true && ($pieces = quickWorksheetNumberPieces($prompt))) {
+            // The wrapper keeps an adjacent unit out of the native variable name.
+            $text = stemStudioWorksheetTableText($pieces[0]) . '<span>$answerbox' . $partIndex . '</span>' .
+                stemStudioWorksheetTableText($pieces[1]);
         }
+    } else if ($type === 'numfunc') {
+        $options = buildQuickExpressionOptions($get('expression'), $get('variables'), $get('domainmin'), $get('domainmax'), $tree);
+        $variables = array_map('trim', explode(',', $get('variables') ?: 'x'));
+        $hint = quickExpressionVariableHint($tree, $variables, $prompt);
+        if ($hint !== '') $text .= ' ' . encodeQuickQuestionText($hint);
     } else if ($type === 'chemeqn') {
         $options = buildQuickChemicalEquationOptions($get('equation'));
     } else if ($type === 'string') {
         $blankMarker = '/(?<!_)___(?!_)/';
-        if (preg_match_all($blankMarker, $prompt) !== 1) {
+        $worksheet=($fields['worksheetTextBlank']??false)===true;
+        [$prompt,$active]=$worksheet ? stemStudioWorksheetSlotText($prompt) : [$prompt,$prompt];
+        if (preg_match_all($blankMarker,$active,$slots,PREG_OFFSET_CAPTURE)!==1) {
             throw new InvalidArgumentException(_('Use exactly one ___ in the question text to mark the blank.'));
         }
         require_once __DIR__ . '/../assess2/questions/answerboxhelpers.php';
+        $label = ($fields['studioLabel'] ?? false) === true;
         $accepted = [];
         $displayed = [];
         foreach (['blankanswer', 'blankalt1', 'blankalt2'] as $field) {
@@ -128,7 +194,8 @@ function buildQuickQuestionPart(array $fields, ?int $partNumber = null): array {
             if ($answer === '' && $field !== 'blankanswer') {
                 continue;
             }
-            $normalized = trim(preg_replace('/\s+/u', ' ', normalizemathunicode($answer)) ?? '');
+            $spelling = $label ? figureLabelInput($answer) : $answer;
+            $normalized = trim(preg_replace('/\s+/u', ' ', normalizemathunicode($spelling, $label)) ?? '');
             if ($normalized === '' || mb_strlen($answer) > 120 || preg_match('/ \*or\* /i', $normalized)) {
                 throw new InvalidArgumentException(_('Enter each accepted answer separately, up to 120 characters.'));
             }
@@ -137,10 +204,18 @@ function buildQuickQuestionPart(array $fields, ?int $partNumber = null): array {
         }
         $options = [
             'answer' => quoteQuickQuestionString(implode(' *or* ', $accepted)),
-            'strflags' => '"special_or' . ($get('casesensitive') === '1' ? ',ignore_case=0' : '') . '"',
+            'strflags' => '"special_or' . ($label ? ',figurelabelwords=1' : '') . ($get('casesensitive') === '1' ? ',ignore_case=0' : '') . '"',
             'showanswer' => quoteQuickQuestionString(implode(', ', $displayed)),
         ];
-        $text = preg_replace($blankMarker, '[AB' . ($partNumber ?? '') . ']', stemStudioWorksheetTableText($prompt,($fields['worksheetTable']??false)===true));
+        if ($label) $options['answerformat'] = '"figurelabel"';
+        // The table formatter preserves the printed markers in order. Skip
+        // the inactive ones while retaining table structure around the box.
+        $skip=preg_match_all($blankMarker,substr($prompt,0,$slots[0][0][1]));
+        $formatted=stemStudioWorksheetTableText($prompt,$worksheet || ($fields['worksheetTable']??false)===true);
+        $text=preg_replace_callback($blankMarker,static function ($match) use (&$skip,$partNumber) {
+            return $skip--===0 ? '[AB' . ($partNumber ?? '') . ']' : $match[0];
+        },$formatted);
+        if ($skip>=0) throw new InvalidArgumentException(_('Check the answer position in the question text.'));
     } else if ($type === 'choices' || $type === 'multans') {
         $correctFields = $type === 'multans' ? ['correct', 'correct2', 'correct3', 'correct4', 'correct5', 'correct6'] : ['correct'];
         $nonempty = static function ($choice) { return $choice !== ''; };
@@ -226,7 +301,31 @@ function buildQuickChemicalEquationOptions(string $equation): array {
     return ['answer' => quoteQuickQuestionString($equation), 'answerformat' => '"reaction"'];
 }
 
-function buildQuickExpressionOptions(string $expression, string $variables, string $min, string $max): array {
+// The native grader needs a variable list even for a constant such as sqrt(2).
+// Read the existing parse tree, so the t in sqrt and the i in pi cannot be
+// mistaken for variables. Never derive instructions from sampled scores.
+function quickExpressionVariableHint(array $tree, array $variables, string $prompt): string {
+    $unnamed = array_filter($variables, static fn($v) => !preg_match('/(?<![A-Za-z\\\\])' . preg_quote($v, '/') . '(?![A-Za-z])/u', $prompt));
+    if (!$unnamed) return '';
+    $uses = 0;
+    $simple = count($variables) === 1;
+    $nodes = [$tree];
+    while ($nodes) {
+        $node = array_pop($nodes);
+        if ($node['type'] === 'variable' && in_array($node['symbol'], $variables, true)) ++$uses;
+        if ($node['type'] === 'function' || ($node['type'] === 'operator' && !in_array($node['symbol'], ['+', '-', '~'], true))) {
+            $simple = false;
+        }
+        foreach ($node as $child) if (is_array($child)) $nodes[] = $child;
+    }
+    if (!$uses) return '';
+    // A single additive term like x-8 needs the specified name. More complex
+    // expressions can cancel or use only some of the allowed variables.
+    $hint = $simple && $uses === 1 ? _('Write your answer using %s.') : _('If your answer contains variables, use %s.');
+    return sprintf($hint, implode(', ', $variables));
+}
+
+function buildQuickExpressionOptions(string $expression, string $variables, string $min, string $max, ?array &$tree = null): array {
     require_once __DIR__ . '/../assess2/questions/QuestionGenerator.php';
     $variables = array_map('trim', explode(',', $variables === '' ? 'x' : $variables));
     if (count($variables) > 3 || count(array_unique($variables)) !== count($variables) || in_array('e', $variables, true) ||
@@ -256,6 +355,7 @@ function buildQuickExpressionOptions(string $expression, string $variables, stri
     if ($parsed === false) {
         throw new InvalidArgumentException(_('Enter a valid expression using the listed variables.'));
     }
+    $tree = $parsed->AST;
     foreach ($testPoints as $point) {
         if (!isNaN($parsed->evaluateQuiet(array_combine($vars, $point)))) {
             $options = ['answer' => quoteQuickQuestionString($expression), 'variables' => '"' . $varList . '"'];

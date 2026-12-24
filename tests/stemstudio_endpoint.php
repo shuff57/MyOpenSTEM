@@ -29,11 +29,24 @@ $checkpoint=static function (string $stage,array $draft) use ($argv) {
         throw new RuntimeException('Checkpoint write failed');
     }
 };
-$draft=stemStudioConvertDocument(['checkpoint'=>$checkpoint,'type'=>'document','bytes'=>file_get_contents($argv[1])],'Benchmark');
+// Exercise the image-only intake with the same preflighted, one-page
+// student PDF. No PDF text, vector paths or metadata reach the converter.
+if (getenv('STUDIO_RASTER_INPUT')==='1') {
+    if (stemStudioPdfPageCount($argv[1])!==1) throw new RuntimeException('One student page required');
+    $bytes=stemStudioPdfProcess(['/usr/bin/pdftoppm','-scale-to','1800','-singlefile','-png',$argv[1]],13000000);
+    file_put_contents($argv[2].'/raster.sha256',hash('sha256',$bytes));
+    $input=['type'=>'image','bytes'=>$bytes];
+} else $input=['type'=>'document','bytes'=>file_get_contents($argv[1])];
+$draft=stemStudioConvertDocument(['checkpoint'=>$checkpoint]+$input,'Benchmark');
 foreach ($draft['questions'] as $q) {
     if (isset($q['diagram'])) {
-        $path=stemStudioFigurePath($q['diagram']['id']);
-        if (!copy(dirname(__DIR__).$path,$argv[2].'/'.basename($path))) throw new RuntimeException('Missing figure');
+        // Preserve the original image as well as the student redraw. The
+        // isolated image store disappears at the end of this first attempt.
+        foreach ([$q['diagram'], $q['diagram']['originalCrop']??null] as $figure) {
+            if ($figure===null) continue;
+            $path=stemStudioFigurePath($figure['id']);
+            if (!copy(dirname(__DIR__).$path,$argv[2].'/'.basename($path))) throw new RuntimeException('Missing figure');
+        }
     }
 }
 file_put_contents($argv[2].'/draft.json',json_encode($draft,JSON_THROW_ON_ERROR));
@@ -44,4 +57,14 @@ if (array_column($saved['questions'],'verified')!==array_column($draft['question
 foreach ($saved['questions'] as $q) {
     if ($q['verified']) stemStudioCompileQuestion($q,true);
 }
+require_once __DIR__.'/stemstudio_first_native.php';
+$DBH=new PDO('sqlite::memory:');
+$myrights=40;
+$_SESSION=['graphdisp'=>1,'mathdisp'=>9,'userprefs'=>['graphdisp'=>1,'drawentry'=>1]];
+$_SERVER['HTTP_HOST']='localhost';
+$_SERVER['REMOTE_ADDR']='127.0.0.1';
+$report=stemStudioFirstNative($DBH,$saved,hash_file('sha256',$argv[2].'/draft.json'));
+$json=json_encode($report,JSON_THROW_ON_ERROR);
+if (file_put_contents($argv[2].'/native.json',$json)!==strlen($json))
+    throw new RuntimeException('Missing first-pass engine report');
 echo count($draft['questions'])." questions, ".count(array_filter(array_column($draft['questions'],'verified')))." locally verified\n";

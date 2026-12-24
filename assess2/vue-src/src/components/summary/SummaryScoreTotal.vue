@@ -1,16 +1,25 @@
 <template>
   <div>
     <p v-if="showTotal">
-      <strong class="larger">
-        {{ $t("summary-score") }}:
-        {{ scoreTotalPercent }}%
+      <strong v-if="notGradedYet" class="larger">
+        {{ $t("summary-score") }}: {{ $t("summary-not_graded") }}
       </strong>
-      <br/>
-      {{ $t("summary-scorepts", 
-        {pts: scoreTotal, poss: ainfo.points_possible}) }}
-      <span v-if="rightCount !== null">
+      <template v-else>
+        <strong class="larger">
+          {{ $t(waiting ? "qdetails-score_so_far" : "summary-score") }}:
+          {{ scoreTotalPercent }}%
+        </strong>
         <br/>
-        {{ $t('summary-right_count', { n: rightCount, tot: ainfo.questions.length }) }}
+        {{ $t("summary-scorepts",
+          {pts: scoreTotal, poss: ainfo.points_possible}) }}
+        <span v-if="rightCount !== null">
+          <br/>
+          {{ $t('summary-right_count', { n: rightCount, tot: ainfo.questions.length }) }}
+        </span>
+      </template>
+      <span v-if="waiting">
+        <br/>
+        {{ $t("summary-still_waiting") }}
       </span>
       <span v-if="ainfo.submitby === 'by_assessment' && !ainfo.can_view_all && !ainfo.is_diag">
         <br/>
@@ -45,7 +54,7 @@ export default {
       return store.assessInfo;
     },
     showTotal () {
-      return (this.ainfo.showscores !== 'none');
+      return this.ainfo.showscores !== 'none' && this.scoreTotal != null && this.ainfo.points_possible > 0;
     },
     scoreTotal () {
       if (this.ainfo.hasOwnProperty('score')) {
@@ -53,10 +62,26 @@ export default {
       } else {
         let score = 0;
         for (const i in this.ainfo.questions) {
-          score += this.ainfo.questions[i].score;
+          const value = this.ainfo.questions[i].score;
+          if (value == null || !Number.isFinite(Number(value))) return null;
+          score += Number(value);
         }
         return score;
       }
+    },
+    // answers only the teacher can score are not zeroes
+    waiting () {
+      if (this.ainfo.scored_attempt?.kept === 'override') {
+        return false;
+      }
+      const questions = Object.values(this.ainfo.questions || {});
+      if (questions.length && questions.every(q => q.parts)) {
+        return questions.some(q => q.parts.some(part => part.req_manual));
+      }
+      return this.ainfo.scored_attempt?.waiting === true;
+    },
+    notGradedYet () {
+      return this.waiting && !(this.scoreTotal > 0);
     },
     retakePenalty () {
       if (this.ainfo.submitby === 'by_question') {

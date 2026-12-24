@@ -381,11 +381,11 @@
 	$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
     if (!empty($CFG['assess2-use-vue-dev'])) {
         $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.js?v=112124" type="text/javascript"></script>';
-        $placeinhead .= '<script src="'.$staticroot.'/javascript/drawing.js?v=041920" type="text/javascript"></script>';
-        $placeinhead .= '<script src="'.$staticroot.'/javascript/AMhelpers2.js?v=122323r6" type="text/javascript"></script>';
+        $placeinhead .= '<script src="'.$staticroot.'/javascript/drawing.js?v=122026e" type="text/javascript"></script>';
+        $placeinhead .= '<script src="'.$staticroot.'/javascript/AMhelpers2.js?v=122326a" type="text/javascript"></script>';
         $placeinhead .= '<script src="'.$staticroot.'/javascript/eqntips.js?v=041920" type="text/javascript"></script>';
         $placeinhead .= '<script src="'.$staticroot.'/mathquill/AMtoMQ.js?v=052120" type="text/javascript"></script>';
-        $placeinhead .= '<script src="'.$staticroot.'/mathquill/mqeditor.js?v=041920" type="text/javascript"></script>';
+        $placeinhead .= '<script src="'.$staticroot.'/mathquill/mqeditor.js?v=122026b" type="text/javascript"></script>';
         $placeinhead .= '<script src="'.$staticroot.'/mathquill/mqedlayout.js?v=041920" type="text/javascript"></script>';
     } else {
         $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
@@ -442,10 +442,49 @@
         .fixedbottomright {position: fixed; right: 10px; bottom: 10px; z-index:10;}
         .hoverbox { background-color: #fff; z-index: 9; box-shadow: 0px -3px 5px 0px rgb(0 0 0 / 75%);}
         #filtersdiv label { margin-right: 5px; user-select:none;}
+        .stem-ai-part, .stem-ai-notice { border-left: 4px solid #9a4a20; padding: 4px 12px; margin-bottom: 8px; overflow-wrap: anywhere;}
+        .stem-ai-part p, .stem-ai-notice p { margin: 4px 0;}
+        .stem-ai-part button { min-height: 44px;}
 		</style>';
 	require_once "../includes/rubric.php";
 	$_SESSION['coursetheme'] = $coursetheme;
 	require_once "../header.php";
+	// Approve or decline one AI suggestion. Only that part is posted; the box and its saved copy
+	// are updated so a later "Save Changes" doesn't post it again.
+	echo '<script type="text/javascript">
+	function stemDecideAI(btn) {
+		const part = $(btn).closest(".stem-ai-part");
+		const status = part.find(".stem-ai-status");
+		const buttons = part.find("button");
+		const failed = function () {
+			buttons.prop("disabled", false);
+			status.text(' . json_encode(_('Not saved. Check your connection and try again.'), JSON_HEX_TAG) . ').trigger("focus");
+		};
+		buttons.prop("disabled", true);
+		status.text(' . json_encode(_('Saving...'), JSON_HEX_TAG) . ');
+		$.ajax({url: btn.dataset.url, type: "POST", dataType: "json", data: {
+			scores: JSON.stringify({[btn.dataset.key]: Number(btn.dataset.value)}), feedback: "{}", practice: 0
+		}}).done(function (response) {
+			if (response.error) { failed(); return; }
+			const box = document.getElementById(btn.dataset.box);
+			if (box) {
+				box.value = btn.dataset.points;
+				$("#mainform input[name=\'" + box.name.replace(/^ud-/, "os-") + "\']").val(btn.dataset.points);
+			}
+			buttons.remove();
+			// The offer no longer applies, and one answer fewer is waiting.
+			part.find(".stem-ai-offer").remove();
+			const count = document.getElementById("stem-ai-count");
+			if (count) {
+				const left = Number(count.dataset.count) - 1;
+				count.dataset.count = left;
+				count.textContent = left === 0 ? count.dataset.none :
+					(left === 1 ? count.dataset.one : count.dataset.many).replace("%d", left);
+			}
+			status.text(btn.dataset.done).trigger("focus");
+		}).fail(failed);
+	}
+	</script>';
 	echo "<style type=\"text/css\">p.tips {	display: none;} .hideongradeall { display: none;} .pseudohidden {visibility:hidden;position:absolute;}</style>\n";
 	echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=".Sanitize::courseId($_GET['cid'])."\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
 	echo "&gt; <a href=\"gradebook.php?stu=0&cid=$cid\">Gradebook</a> ";
@@ -650,6 +689,10 @@
 	require_once "../includes/filehandler.php";
     echo '<div id="qlistwrap">';
 	if ($stm->rowCount()>0) {
+	// AI checks waiting for the teacher, counted for a notice above the list
+	$aiShown = 0;
+	$aiElsewhere = 0;
+	ob_start();
 	while($line=$stm->fetch(PDO::FETCH_ASSOC)) {
 		if (isset($exceptionarr[$line['userid']])) {
 			$assess_info->setException($line['userid'], $exceptionarr[$line['userid']], true);
@@ -684,6 +727,16 @@
 		}
 
         $locdata = $assess_record->getQuestionLocs($qid,$ver);
+
+		if (($line['status2'] & 6) > 0 && $ver !== 'all') {
+			$allLocs = $assess_record->getQuestionLocs($qid, 'all');
+			foreach ($assess_record->getPendingAiChecks() as $item) {
+				$itemver = $submitby == 'by_assessment' ? $item['av'] : $item['qv'];
+				if (in_array($item['qn'], $allLocs[$itemver] ?? []) && !in_array($item['qn'], $locdata[$itemver] ?? [])) {
+					$aiElsewhere++;
+				}
+			}
+		}
 
 		if ($submitby != 'by_assessment') {
 			$singlework = $assess_record->getGenShowwork('last'); // there's only one aver for by_question
@@ -788,6 +841,51 @@
 				}
                 echo '</div>';
                 echo "<div class=scoredetails>";
+                // AI checks not yet decided: no credit until a score is saved
+                $aiPending = [];
+                foreach ($qdata['ai_checks'] ?? [] as $check) {
+                    if ($check['pending']) {
+                        $aiPending[$check['part']] = $check;
+                    }
+                }
+                $aiShown += count($aiPending);
+                foreach ($aiPending as $pn => $check) {
+                    $multi = count($qdata['answeights']) > 1 && empty($qdata['singlescore']);
+                    $ptposs = $qdata['parts'][$pn]['points_possible'] ?? round($qdata['points_possible'] * $qdata['answeights'][$pn], 3);
+                    $points = round($check['value'] * $ptposs, 3);
+                    $answer = $qdata['other_tries'][$pn][$check['try']] ?? null;
+                    echo '<div class="stem-ai-part"><p><strong>';
+                    if ($multi) {
+                        echo sprintf(_('Part %d'), $pn+1) . ': ';
+                    }
+                    echo ($check['state'] === 'suggested' ? _('AI suggests counting this as correct') : _('Needs your grading'));
+                    echo '</strong></p>';
+                    if (is_string($answer)) { // already encoded for display
+                        echo '<p>' . _('Student answered:') . ' <strong>' . $answer . '</strong></p>';
+                    }
+                    if (!$canedit) {
+                        echo '<p>' . _('No credit until a teacher who can change scores decides.') . '</p></div>';
+                        continue;
+                    }
+                    if ($check['state'] !== 'suggested') {
+                        echo '<p>' . _('The AI could not check this answer. It has no credit yet; type a score in the score box.') . '</p></div>';
+                        continue;
+                    }
+                    echo '<p class="stem-ai-offer">' . sprintf(_('No credit until you approve. Approving gives %1$s of %2$s points.'), $points, $ptposs) . '</p><p>';
+                    $who = $line['FirstName'] . ' ' . $line['LastName'];
+                    foreach ([[_('Approve (%s points)'), $check['value'], $points], [_('Decline (%s points)'), 0, 0]] as $i => [$words, $value, $gives]) {
+                        $text = sprintf($words, $gives);
+                        echo '<button type="button" class="' . ($i == 0 ? 'primary' : 'secondary') . '" onclick="stemDecideAI(this)"'
+                            . ' data-url="' . Sanitize::encodeStringForDisplay("$imasroot/assess2/gbsave.php?cid=$cid&aid=$aid&uid=" . intval($line['userid'])) . '"'
+                            . ' data-key="' . Sanitize::encodeStringForDisplay($check['key']) . '"'
+                            . ' data-value="' . floatval($value) . '" data-points="' . floatval($gives) . '"'
+                            . ' data-box="scorebox' . ($multi ? "$cnt-$pn" : $cnt) . '"'
+                            . ' data-done="' . Sanitize::encodeStringForDisplay(sprintf($i == 0 ? _('Approved and saved: %1$s of %2$s points.') : _('Declined and saved: %1$s of %2$s points.'), $gives, $ptposs)) . '"'
+                            . ' aria-label="' . Sanitize::encodeStringForDisplay($text . ', ' . ($multi ? sprintf(_('part %d'), $pn+1) . ', ' : '') . $who) . '">'
+                            . Sanitize::encodeStringForDisplay($text) . '</button> ';
+                    }
+                    echo '</p><p class="stem-ai-status" role="status" tabindex="-1"></p></div>';
+                }
                 echo '<span class="person">'.Sanitize::encodeStringForDisplay($line['LastName']).', '.Sanitize::encodeStringForDisplay($line['FirstName']).': </span>';
                 if ($isgroup > 0 && !$groupdup) {
                     echo '<span class="group" style="display:none">' . Sanitize::encodeStringForDisplay($groupnames[$line['agroupid']]) . ': </span>';
@@ -824,6 +922,11 @@
 
                     // get possible on this part
                     $ptposs = round($qdata['points_possible'] * $qdata['answeights'][$pn], 3);
+
+                    // a waiting answer shows as empty, so that typing 0 is a new score
+                    if ($canedit && isset($aiPending[$pn]) && $pts == 0) {
+                        $pts = '';
+                    }
 
                     if ($canedit) {
                         $boxid = ($multiEntry) ? "$cnt-$pn" : $cnt;
@@ -953,6 +1056,28 @@
         }
 		$assess_record->saveRecordIfNeeded();
 	}
+	$qlist = ob_get_clean();
+	if ($aiShown > 0 || $aiElsewhere > 0) {
+		echo '<div class="stem-ai-notice">';
+		if ($aiShown > 0) {
+			$waitingText = static fn($n) => ngettext('%d answer here is waiting for your approval or grading.',
+				'%d answers here are waiting for your approval or grading.', $n);
+			echo '<p><strong id="stem-ai-count" data-count="' . intval($aiShown) . '"'
+				. ' data-one="' . Sanitize::encodeStringForDisplay($waitingText(1)) . '"'
+				. ' data-many="' . Sanitize::encodeStringForDisplay($waitingText(2)) . '"'
+				. ' data-none="' . Sanitize::encodeStringForDisplay(_('Nothing here is waiting for your approval now.')) . '">'
+				. sprintf($waitingText($aiShown), $aiShown) . '</strong></p>';
+		}
+		if ($aiElsewhere > 0) {
+			$allmap = ['ver'=>'all', 'page'=>-1] + $qsmap;
+			echo '<p><strong>' . sprintf(ngettext('%d more is in an attempt not shown here.',
+				'%d more are in attempts not shown here.', $aiElsewhere), $aiElsewhere) . '</strong> <a href="gradeallq2.php?'
+				. Sanitize::encodeStringForDisplay(Sanitize::generateQueryStringFromMap($allmap)) . '">'
+				. _('Show all attempts') . '</a></p>';
+		}
+		echo '</div>';
+	}
+	echo $qlist;
     echo '</div>'; //qlistwrap
 	if ($canedit) {
         echo '<p>'.sprintf(_('Grading Question %s in %s'), $curqloc, Sanitize::encodeStringForDisplay($aname)).'</p>';

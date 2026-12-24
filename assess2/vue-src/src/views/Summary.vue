@@ -1,7 +1,8 @@
 <template>
   <div class="home">
     <summary-header class="headerpane" ref="header" />
-    <div class="flexpanes" v-show="ready">
+    <p v-if="!ready" role="status">{{ $t('loading') }}</p>
+    <div class="flexpanes" v-else>
       <div class="summary-main" style="flex-grow: 1">
         <div v-if="ainfo.is_diag" class="summary-card">
           <summary-diag-info />
@@ -139,12 +140,6 @@ export default {
     ainfo () {
       return store.assessInfo;
     },
-    hasScore () {
-      return store.assessInfo.hasOwnProperty('score');
-    },
-    showTotal () {
-      return (this.ainfo.showscores !== 'none');
-    },
     showScores () {
       return (this.ainfo.showscores === 'during' || this.ainfo.showscores === 'at_end');
     },
@@ -195,22 +190,20 @@ export default {
       return hascat;
     },
     hasQInfo () {
-      for (const i in this.ainfo.questions) {
-        if (!this.ainfo.questions[i].hasOwnProperty('parts')) {
-          return false;
-        }
+      // A direct visit starts with assessment settings and previous attempts.
+      // Neither supplies the current attempt's score or question details.
+      const { questions, submitby } = this.ainfo;
+      if (!Array.isArray(questions) || !questions.length) return false;
+      for (const question of questions) {
+        if (!Array.isArray(question?.parts)) return false;
       }
-      return true;
+      // A withheld total (null) is a completed response. Only the progress
+      // view can use a complete set of local scores in place of a total.
+      return this.ainfo.hasOwnProperty('score') || (submitby === 'by_question' &&
+        (this.ainfo.showscores === 'none' || questions.every(q => q.score != null)));
     }
   },
   methods: {
-    loadScoresIfNeeded () {
-      if (!this.hasQInfo) {
-        actions.getScores(() => this.ready = true);
-      } else {
-        this.ready = true;
-      }
-    },
     focusHeadingIfReady () {
       if (!this.focusPending || !this.ready) {
         return;
@@ -225,10 +218,10 @@ export default {
     }
   },
   created () {
-    this.loadScoresIfNeeded();
-  },
-  updated () {
-    this.loadScoresIfNeeded();
+    // One request per visit. Loading and focus changes can both cause Vue
+    // updates while getScores is waiting for the previous request to finish.
+    if (this.hasQInfo) this.ready = true;
+    else actions.getScores(() => { this.ready = true; });
   }
 };
 </script>

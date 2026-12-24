@@ -289,6 +289,97 @@ class Phase4(unittest.TestCase):
         self.save()
         with self.assertRaises(ValueError): report(self.root)
 
+    def test_supplementary_multipart_keys(self):
+        from stemstudio_acceptance import acceptance
+        self.build(2)
+        parts=[dict(type='essay',prompt='a. Name the process.'),dict(type='essay',prompt='b. Explain.')]
+        q=dict(type='multipart',referenceKey='a. Growth\nb. New cells.',parts=parts,verified=True)
+        for i,t in enumerate(self.grade['tasks'],1):
+            t.update(outputs=[1],parts=[i])
+        self.questions(q)
+        frozen=acceptance(self.root)
+        self.assertEqual(frozen['metrics']['automatic'],(2,2))
+        audited=acceptance(self.root,include_supplementary=True)
+        strict=audited.pop('supplementary')
+        self.assertEqual(audited,frozen)
+        self.assertEqual(strict['answers_after_multipart_check'],(0,2))
+        self.assertEqual(strict['ready_after_multipart_check'],(0,2))
+        self.assertEqual(len(strict['multipart_flags']),2)
+        self.assertIsNone(strict['draft_bound_editable'])
+        parts[0]['referenceKey']='Growth'
+        parts[1]['referenceKey']=q['referenceKey']
+        self.questions(q)
+        strict=acceptance(self.root,include_supplementary=True)['supplementary']
+        self.assertEqual(strict['ready_after_multipart_check'],(1,2))
+        self.assertEqual(strict['multipart_flags'][0]['missing_part_keys'],{1:[2]})
+        parts[1]=dict(type='number',number=0)
+        self.questions(q)
+        self.assertFalse(acceptance(self.root,include_supplementary=True)['supplementary']['multipart_flags'])
+        q['type']='essay'
+        self.questions(q)
+        with self.assertRaises(ValueError): acceptance(self.root,include_supplementary=True)
+
+    def test_supplementary_whole_and_held_multipart(self):
+        from stemstudio_acceptance import acceptance
+        parts=[dict(type='essay',prompt='a.'),dict(type='essay',prompt='b.')]
+        q=dict(type='multipart',parts=parts,verified=True)
+        self.questions(q)
+        strict=acceptance(self.root,include_supplementary=True)['supplementary']
+        self.assertEqual(strict['ready_after_multipart_check'],(0,1))
+        self.assertEqual(strict['answers_after_multipart_check'],(0,1))
+        self.table_draft(1,ambiguous=[1],verified=False)
+        self.grade['tasks'][0].pop('cells')
+        self.questions(dict(q,verified=False))
+        strict=acceptance(self.root,include_supplementary=True)['supplementary']
+        self.assertEqual(strict['answers_after_multipart_check'],(0,0))
+        self.assertFalse(strict['multipart_flags'])
+
+    def test_supplementary_edits_require_visible_draft_bound_change(self):
+        from PIL import Image, PngImagePlugin
+        from stemstudio_acceptance import acceptance
+        self.build(figures=[1])
+        audit=self.root/'separate'
+        audit.mkdir()
+        def png(folder,color,comment=''):
+            file=folder/'test.png'
+            metadata=PngImagePlugin.PngInfo()
+            metadata.add_text('comment',comment)
+            Image.new('RGBA',(4,4),color).save(file,pnginfo=metadata)
+            key='studio-'+digest(file)
+            file.rename(folder/(key+'.png'))
+            return key
+        original=png(self.run/'0','blue')
+        edited=png(audit,'red')
+        diagram=dict(id=original)
+        q=dict(type='essay',verified=True,diagram=diagram,referenceKey='Blue.')
+        self.grade['tasks'][0]['figure']=True
+        self.questions(q)
+        self.assertEqual(report(self.root)['preserved'],1)
+        self.assertEqual(acceptance(self.root)['metrics']['editable'],(0,1))
+        def count(**changes):
+            ev=dict(page='1-primary',output=1,id=original,source=diagram.get('source'),
+                    draft=digest(self.draft),edited=edited)
+            (audit/'edit-1.jsonl').write_text(json.dumps(ev | changes))
+            result=acceptance(self.root,audit_dir=audit)
+            return result['supplementary']['draft_bound_editable']['passed']
+        self.assertEqual(count(),0)
+        diagram.update(source='crop',params={'width':500})
+        self.questions(q)
+        self.assertEqual(count(),0)
+        diagram['source']='geometry-diagram'
+        self.questions(q)
+        self.assertEqual(count(),0)
+        diagram.update(source='triangle',params={'flip':False})
+        self.questions(q)
+        self.assertEqual(count(),1)
+        self.assertEqual(count(draft='0'*64),0)
+        self.assertEqual(count(edited='studio-'+'b'*64),0)
+        self.assertEqual(count(edited=png(audit,'blue','new metadata')),0)
+        self.assertEqual(count(error='unstable'),0)
+        (audit/(edited+'.png')).write_bytes(b'edited file was replaced')
+        self.assertEqual(count(),0)
+        self.assertFalse((self.root/'edit-1.jsonl').exists())
+
     def test_pending(self):
         (self.run/'pending.json').write_text(json.dumps(dict(worksheet=self.student,reserved_pico=5)))
         self.assertFalse(report(self.root)['passes'])

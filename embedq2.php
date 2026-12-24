@@ -288,7 +288,7 @@ if (isset($_POST['toscoreqn'])) {
     $res = $a2->scoreQuestion($qn, $parts_to_score);
     $jwtcontents = array(
         'id' => $qsid,
-        'score' => round(array_sum($res['scores']),2),
+        'score' => AssessUtils::embeddedScore($res['scores'], $line),
         'raw' => $res['raw'],
         'allans' => $res['allans'],
         'errors' => $res['errors'],
@@ -353,11 +353,11 @@ $placeinhead = '<link rel="stylesheet" type="text/css" href="' . $staticroot . '
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="' . $staticroot . '/assess2/print.css?v=' . $lastvueupdate . '" media="print">';
 $placeinhead .= '<script src="' . $staticroot . '/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
 if (!empty($CFG['assess2-use-vue-dev'])) {
-    $placeinhead .= '<script src="' . $staticroot . '/javascript/drawing.js?v=041920" type="text/javascript"></script>';
-    $placeinhead .= '<script src="' . $staticroot . '/javascript/AMhelpers2.js?v=122323r6" type="text/javascript"></script>';
+    $placeinhead .= '<script src="' . $staticroot . '/javascript/drawing.js?v=122026e" type="text/javascript"></script>';
+    $placeinhead .= '<script src="' . $staticroot . '/javascript/AMhelpers2.js?v=122326a" type="text/javascript"></script>';
     $placeinhead .= '<script src="' . $staticroot . '/javascript/eqntips.js?v=041920" type="text/javascript"></script>';
     $placeinhead .= '<script src="' . $staticroot . '/mathquill/AMtoMQ.js?v=052120" type="text/javascript"></script>';
-    $placeinhead .= '<script src="' . $staticroot . '/mathquill/mqeditor.js?v=041920" type="text/javascript"></script>';
+    $placeinhead .= '<script src="' . $staticroot . '/mathquill/mqeditor.js?v=122026b" type="text/javascript"></script>';
     $placeinhead .= '<script src="' . $staticroot . '/mathquill/mqedlayout.js?v=041920" type="text/javascript"></script>';
 } else {
     $placeinhead .= '<script src="' . $staticroot . '/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';

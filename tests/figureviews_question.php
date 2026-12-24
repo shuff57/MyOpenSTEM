@@ -25,9 +25,14 @@ function fvblocked($item) {
 }
 
 $checks=0;
+// The same hashed image names are used by each browser. Hold the lock
+// until the last temporary symlink has been removed, even on an error.
+$fixtureLock=fopen(__FILE__,'r');
+if (!$fixtureLock || !flock($fixtureLock,LOCK_EX)) throw new RuntimeException('Cannot lock the figure fixture');
 $created=[];
-register_shutdown_function(function () use (&$created) {
+register_shutdown_function(function () use (&$created,$fixtureLock) {
     foreach ($created as $path) unlink($path);
+    fclose($fixtureLock);
 });
 $views=[];
 $images=[];

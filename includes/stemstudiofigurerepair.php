@@ -19,7 +19,7 @@ function stemStudioRepairAxes(array $spec): ?array {
 // Limit the extra work to one bounded correction per document. Neither the
 // original question nor the original asset is overwritten on a rejected repair.
 function stemStudioRepairFigure(array &$draft,array &$trace,array $scans): void {
-    if (!StemStudioWorksheetModels::terraPrimary()) return;
+    if (StemStudioWorksheetModels::$importBudget?->stopped || !StemStudioWorksheetModels::terraPrimary()) return;
     $offset=0;
     foreach ($trace['pages'] as $pageIndex=>$page) {
         $path=$scans[$page['page']]??null;
@@ -75,6 +75,7 @@ function stemStudioRepairFigure(array &$draft,array &$trace,array $scans): void 
                 unset($trace['pages'][$pageIndex]['questions'][$index]['recoveredCrop']);
             } catch (RuntimeException | InvalidArgumentException | TypeError | ValueError | JsonException $error) {
                 // Retain source and review warning when rendering or checking fails.
+                StemStudioWorksheetModels::stopOnThrottle($error);
             }
             return;
         }

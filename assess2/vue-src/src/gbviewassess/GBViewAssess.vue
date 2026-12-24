@@ -39,14 +39,31 @@
       </template>
 
       <p v-if="!ownWork" class="gb-summary">
-        <!-- with one question, its own heading already says so -->
-        <strong v-if="ungradedCount > 0 && curQuestions.length > 1" class="gb-todo">{{ $t('gradebook-not_graded') }}</strong>
+        <!-- with one question, its own heading already says so; it can't say what waits in another attempt -->
+        <strong v-if="curQuestions.length > 1 ? ungradedCount > 0 || pendingItems.length > 0
+          : pendingItems.length > 0 && ungradedCount === 0" class="gb-todo">{{ $t('gradebook-not_graded') }}</strong>
         <span>{{ $t('gradebook-lastchange') }}: {{ lastchangeString }}</span>
         <span>{{ $t('gradebook-due') }}: {{ aData.enddate_disp }}</span>
         <span v-if="!oneScore && (ungradedCount === 0 || Number(aData.gbscore) > 0)">
           {{ $t('gradebook-gb_score') }}: <strong>{{ aData.gbscore }}/{{ aData.points_possible }}</strong>
         </span>
       </p>
+
+      <nav v-if="pendingItems.length > 0" class="gb-ai-list" :aria-label="$t('gradebook-ai_list_label')">
+        <p v-if="suggestedCount > 0"><strong>{{ $t('gradebook-ai_waiting', { n: suggestedCount }) }}</strong></p>
+        <p v-if="failedCount > 0"><strong>{{ $t('gradebook-ai_failed_count', { n: failedCount }) }}</strong></p>
+        <p class="gb-ai-places">
+          <button
+            v-for="place in pendingPlaces"
+            :key="place.av + '-' + place.qn + '-' + place.qv"
+            type="button"
+            class="slim"
+            @click="goToPending(place)"
+          >
+            {{ placeLabel(place) }}
+          </button>
+        </p>
+      </nav>
 
       <details
         class="gb-more"
@@ -113,6 +130,7 @@
           {{ $t('gradebook-gb_score') }}:
           <span v-if="aData.hasOwnProperty('scoreoverride') && canEdit">
             <input id="assessoverride" size=4
+              :aria-label="$t('gradebook-override')"
               :value = "aData.scoreoverride"
               @input = "setScoreOverride"
               @keyup.enter="submitForm"
@@ -465,6 +483,9 @@
                     {{ qdata[curQver[qn]].gbscore }}/{{ qdata[curQver[qn]].points_possible }}
                   </strong>
                 </span>
+                <span v-if="roundedFigurePercent(qdata[curQver[qn]]) && qdata[curQver[qn]].gbscore !== 'N/A'">
+                  {{ $t('scoreresult-figure_fraction', { percent: roundedFigurePercent(qdata[curQver[qn]]) }) }}
+                </span>
                 <strong v-if="isUngraded(qdata[curQver[qn]])" class="gb-todo">{{ $t('gradebook-not_graded') }}</strong>
                 <span v-if="qdata[curQver[qn]].useda11yalt"> ({{ $t('gradebook-a11yalt') }})</span>
               </div>
@@ -645,6 +666,7 @@
 
 <script>
 import { store, actions } from './gbstore';
+import { roundedFigurePercent } from '@/scoreStatus';
 import { needsGrade } from './needsGrade';
 import GbQuestion from '@/gbviewassess/GbQuestion.vue';
 import GbShowwork from '@/gbviewassess/GbShowwork.vue';
@@ -704,6 +726,8 @@ export default {
       showExtras: false,
       showGeneral: false,
       savedFilters: false,
+      jumpTo: null,
+      jumpedQn: null,
       slowSave: false,
       nextWaiting: window.stemNextWaiting || null,
       ownWork: Boolean(window.stemOwnWork)
@@ -721,6 +745,27 @@ export default {
     },
     canEdit () {
       return store.assessInfo.can_edit_scores && this.viewFull;
+    },
+    // undecided AI checks in any attempt or question version
+    pendingItems () {
+      return (this.canEdit && !store.ispractice && this.aData.ai_pending?.items) || [];
+    },
+    suggestedCount () {
+      return this.pendingItems.filter(item => item.state === 'suggested').length;
+    },
+    failedCount () {
+      return this.pendingItems.length - this.suggestedCount;
+    },
+    pendingPlaces () {
+      const places = {};
+      for (const { av, qn, qv } of this.pendingItems) {
+        places[av + '-' + qn + '-' + qv] = { av, qn, qv };
+      }
+      return Object.values(places).sort((a, b) => a.qn - b.qn || a.av - b.av || a.qv - b.qv);
+    },
+    shownPlace () {
+      const place = this.jumpTo;
+      return place !== null && place.av === store.curAver && store.curQver[place.qn] === place.qv;
     },
     canSubmit () {
       return (!store.inTransit);
@@ -856,23 +901,29 @@ export default {
       const out = {};
       for (let i = 0; i < this.curQuestions.length; i++) {
         const qdata = this.curQuestions[i][this.curQver[i]];
+        const exact = qdata.exact_completion === true;
+        const raw = Math.abs(qdata.rawscore);
+        // Display points can round up to 100% even with a missing criterion.
+        const full = exact ? raw >= 1 && Number(qdata.score) >= Number(qdata.points_possible)
+          : qdata.score > qdata.points_possible - 0.002;
         let showit = true;
-        if (this.hide100 && qdata.score > qdata.points_possible - 0.002) {
+        if (this.hide100 && full) {
           showit = false;
-        } else if (this.hidePerfect && Math.abs(qdata.rawscore) > 0.998) {
+        } else if (this.hidePerfect && (exact ? raw >= 1 : raw > 0.998)) {
           showit = false;
         } else if (this.hideUnanswered && qdata.parts.reduce((a, c) => Math.max(a, c.try), 0) === 0) {
           showit = false;
-        } else if (this.hideZero && Math.abs(qdata.rawscore) < 0.002) {
+        } else if (this.hideZero && (exact ? raw === 0 : raw < 0.002)) {
           showit = false;
-        } else if (this.hideNonzero && Math.abs(qdata.rawscore) > 0.002 && Math.abs(qdata.rawscore) < 0.998) {
+        } else if (this.hideNonzero && (exact ? raw > 0 && raw < 1 : raw > 0.002 && raw < 0.998)) {
           showit = false;
         } else if (this.hideFeedback && qdata.feedback !== null && qdata.feedback !== '') {
           showit = false;
         } else if (this.hideNowork && (!qdata.hasOwnProperty('work') || qdata.work === null || qdata.work === '')) {
           showit = false;
         }
-        out[i] = showit;
+        // a question jumped to from the waiting list shows despite the filters
+        out[i] = showit || this.jumpedQn === i;
       }
       return out;
     },
@@ -915,7 +966,7 @@ export default {
         (this.ungradedCount === 0 || Number(this.aData.gbscore) > 0)
       ) {
         const saved = this.$t('gradebook-saved_score', { score: this.aData.gbscore + '/' + this.aData.points_possible });
-        return this.fromWaiting && this.ungradedCount === 0 ? saved + '. ' + this.$t('gradebook-all_graded') : saved;
+        return this.fromWaiting && this.ungradedCount === 0 && this.pendingItems.length === 0 ? saved + '. ' + this.$t('gradebook-all_graded') : saved;
       } else {
         return this.$t('gradebook-' + store.saving);
       }
@@ -941,7 +992,7 @@ export default {
     waitingDone () {
       // skipped work stays in the list, so the count only moves when something was graded
       const left = this.nextWaiting ? this.nextWaiting.left : 0;
-      return this.waitingTotal - left - (this.ungradedCount > 0 ? 1 : 0);
+      return this.waitingTotal - left - (this.ungradedCount > 0 || this.pendingItems.length > 0 ? 1 : 0);
     },
     isSaving () {
       return store.saving === 'saving';
@@ -1027,6 +1078,7 @@ export default {
     }
   },
   methods: {
+    roundedFigurePercent,
     changeAssessVersion (val) {
       if (val === store.curAver) {
         return; // not a change - abort
@@ -1096,7 +1148,7 @@ export default {
         }
         this.showOverride = false;
       }
-      var doexit = (exit === true);
+      var doexit = (exit === true && Boolean(this.hasExit));
       var donextstu = typeof nextstu === 'string' ? nextstu : (nextstu === true);
       actions.saveChanges(doexit, donextstu, this.releaseOnSave);
     },
@@ -1105,6 +1157,39 @@ export default {
         return;
       }
       this.submitChanges(false);
+    },
+    placeLabel ({ av, qn, qv }) {
+      let label = this.$t('question_n', { n: qn + 1 });
+      if (this.isByQuestion && this.curQuestions[qn]?.length > 1) {
+        label += ', ' + this.$t('gradebook-version_n', { n: qv + 1 });
+      } else if (!this.isByQuestion && this.aData.assess_versions.length > 1) {
+        label += ', ' + this.$t('gradebook-attempt_n', { n: av + 1 });
+      }
+      return label;
+    },
+    // show the attempt or version with an undecided AI check, then scroll to it
+    goToPending (place) {
+      this.jumpTo = place;
+      this.jumpedQn = place.qn;
+      if (place.av !== store.curAver) {
+        this.changeAssessVersion(place.av);
+      } else if (place.qv !== store.curQver[place.qn]) {
+        this.changeQuestionVersion(place.qn, place.qv);
+      } else {
+        this.scrollToPending();
+      }
+    },
+    scrollToPending () {
+      const qn = this.jumpTo.qn;
+      this.jumpTo = null;
+      this.curqn = qn;
+      this.$nextTick(() => {
+        const wrap = document.getElementById('qwrap' + (qn + 1));
+        if (wrap) {
+          (wrap.querySelector('.gb-ai-pending') || wrap).scrollIntoView({ block: 'center' });
+          wrap.querySelector('.gb-ai-pending button')?.focus({ preventScroll: true });
+        }
+      });
     },
     // homework is scored on the best version, but a later one may be waiting for a grade
     showWaitingVersions () {
@@ -1290,6 +1375,11 @@ export default {
     this.$nextTick(window.sendLTIresizemsg);
   },
   watch: {
+    shownPlace (shown) {
+      if (shown) {
+        this.scrollToPending();
+      }
+    },
     isSaving (saving) {
       window.clearTimeout(this.slowTimer);
       this.slowSave = false;
@@ -1357,6 +1447,22 @@ export default {
 }
 .gb-yourscore strong:first-child {
   font-size: 1.3em;
+}
+.gb-ai-list {
+  border-left: 4px solid var(--stem-warm, #9a4a20);
+  padding: 4px 12px;
+}
+.gb-ai-list p {
+  margin: 4px 0;
+}
+.gb-ai-places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gb-ai-places button {
+  margin: 0;
+  min-height: 44px;
 }
 .gb-teachersaid {
   border-left: 4px solid var(--stem-action, #274c73);

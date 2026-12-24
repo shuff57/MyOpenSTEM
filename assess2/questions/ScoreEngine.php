@@ -328,14 +328,22 @@ class ScoreEngine
          *
          * FIXME: Need to handle conditional questions.
          */
+        // Use the resolved control, including questions loaded from the DB.
+        $varsForScorepart['gradedFigure'] = \AssessUtils::isGradedFigure($quesData);
+        $varsForScorepart['studioPlot'] = \AssessUtils::studioPlotMode($quesData);
+        $varsForScorepart['studioPlotRules'] = \AssessUtils::studioPlotRules($quesData);
         $scoreQuestionParams->setVarsForScorePart($varsForScorepart);
 
         if ($quesData['qtype'] == "multipart") {
             $scoreResult = $this->scorePartMultiPart($scoreQuestionParams,
                 $additionalVarsForScoring,
                 $stuanswers, $quesData['qtype']);
+            if (isset($stemblankone) && is_array($stemblankone)) {
+                $scoreResult['blankOneParts'] = $stemblankone;
+            }
         } else {
-            $scoreResult = $this->scorePartNonMultiPart($scoreQuestionParams, $quesData);
+            $scoreResult = $this->scorePartNonMultiPart($scoreQuestionParams, $quesData,
+                $additionalVarsForScoring);
             if ($quesData['qtype'] == "conditional" && isset($anstypes)) {
               // Store just-build $stuanswers as lastanswer for conditional
               // in case there was no POST (like multans checkbox), null out
@@ -749,9 +757,15 @@ class ScoreEngine
 
             $liveParts[$partnum] = !$scoreQuestionParams->getIsRescore();
             $raw[$partnum] = 0;
+            // A failing scorer must never inherit credit, the answer or
+            // format feedback from the preceding part.
+            $scorePartResult = null;
             try {
               $scorePart = ScorePartFactory::getScorePart($scoreQuestionParams);
               $scorePartResult = $scorePart->getResult();
+              if ($anstype === 'draw' && ($scoremethod[$partnum] ?? '') === 'studiosketch' && $scorePartResult->getScoreMessages()) {
+                  $this->addError(sprintf(_('Part %d'), $partnum + 1) . ' — ' . $scorePartResult->getScoreMessages());
+              }
             } catch (\Throwable $t) {
                 $this->addError(
                     _('Caught error while scoring parts in this question: ')
@@ -802,17 +816,15 @@ class ScoreEngine
             }
         }
 
-        // Word cells in imported tables: a non-matching answer that means the
-        // same as the verified key earns the cell (see worksheetmeaning.php).
+        // Word cells in imported tables: a non-matching answer may get an AI
+        // suggestion for the teacher. It never changes a score (see
+        // worksheetmeaning.php).
+        $aiChecks = [];
         if (isset($stemmeaning) && is_array($stemmeaning) && $scoremethodwhole === '' && isset($answer) && is_array($answer)) {
             try {
                 require_once __DIR__ . '/../../includes/worksheetmeaning.php';
-                $meaning = stemCellMeaningRescore($this->dbh, (int)$scoreQuestionParams->getDbQuestionSetId(), $stemmeaning,
+                $aiChecks = stemCellMeaningChecks($this->dbh, (int)$scoreQuestionParams->getDbQuestionSetId(), $stemmeaning,
                     $anstypes, $answer, $partLastAnswerAsGiven, $raw, $liveParts);
-                foreach ($meaning as $partnum) {
-                    $raw[$partnum] = 1;
-                    $scores[$partnum] = round($answeights[$partnum]/$answeightTot, 4);
-                }
             } catch (\Throwable $t) {
                 // The exact result stands.
             }
@@ -825,6 +837,9 @@ class ScoreEngine
             'correctAnswerWrongFormat' => $partCorrectAnswerWrongFormat,
             'answeights' => $answeights,
         ];
+        if ($aiChecks) {
+            $returnData['aiChecks'] = $aiChecks;
+        }
 
         if (isset($GLOBALS['CFG']['hooks']['assess2/questions/score_engine'])) {
             require_once $GLOBALS['CFG']['hooks']['assess2/questions/score_engine'];
@@ -872,12 +887,13 @@ class ScoreEngine
      * @return array An array of scores.
      */
     private function scorePartNonMultiPart(ScoreQuestionParams $scoreQuestionParams,
-                                           array $qdata): array
+                                           array $qdata,
+                                           array $additionalVars = []): array
     {
         $qnidx = $scoreQuestionParams->getQuestionNumber();
         $optionsPack = $scoreQuestionParams->getVarsForScorePart();
         // We need to "unpack" these into locally scoped variables.
-        foreach (['overridescore','scoremethod'] as $v) {
+        foreach (['overridescore','scoremethod','answer'] as $v) {
             if (isset($optionsPack[$v])) {
                 ${$v} = $optionsPack[$v];
             } 
@@ -887,20 +903,30 @@ class ScoreEngine
             ->setAnswerType($qdata['qtype'])
             ->setIsMultiPartQuestion(false);
 
-        $scorePartResults = false;
-        try {
-            $scorePart = ScorePartFactory::getScorePart($scoreQuestionParams);
-            $scorePartResult = $scorePart->getResult();
-            $score = $scorePartResult->getRawScore();
-        } catch (\Throwable $t) {
-            $this->addError(
-                _('Caught error while scoring parts in this question: ')
-                . $t->getMessage()
-                . ' on line '
-                . $t->getLine()
-                . ' of '
-                . basename($t->getFile())
-                );
+        $scorePartResult = null;
+        $score = 0;
+        if (!isset($optionsPack['studioPlotRules']) && \AssessUtils::hasStudioPlotPolicy($qdata)) {
+            unset($overridescore);
+            $this->addError(_('This plot’s grading settings need review.'));
+        } else {
+            try {
+                $scorePart = ScorePartFactory::getScorePart($scoreQuestionParams);
+                $scorePartResult = $scorePart->getResult();
+                if ($qdata['qtype'] === 'draw' && (($scoremethod ?? '') === 'studiosketch' || isset($optionsPack['studioPlot']))
+                    && $scorePartResult->getScoreMessages()) {
+                    $this->addError($scorePartResult->getScoreMessages());
+                }
+                $score = $scorePartResult->getRawScore();
+            } catch (\Throwable $t) {
+                $this->addError(
+                    _('Caught error while scoring parts in this question: ')
+                    . $t->getMessage()
+                    . ' on line '
+                    . $t->getLine()
+                    . ' of '
+                    . basename($t->getFile())
+                    );
+            }
         }
 
         if (isset($scoremethod) && $scoremethod == "allornothing") {
@@ -912,9 +938,14 @@ class ScoreEngine
             $overridescore >= 0 && $overridescore<=1) {
             $score = $overridescore;
         } 
+        // Weighted figure fractions are multiplied by the assigned points
+        // downstream. Rounding 2/6 here would turn 10 out of 30 into 9.99.
+        // Keep the original precision for custom and legacy questions.
+        $precision = $qdata['qtype'] === 'string' && ($optionsPack['answerformat'] ?? '') === 'figurepoints' ? 4 : 3;
+        $credit = $optionsPack['gradedFigure'] ? (float)$score : round($score, $precision);
         $returnData = array(
-            'scores' => array(round($score, 3)),
-            'rawScores' => array(round($score, 3)),
+            'scores' => array($credit),
+            'rawScores' => array($credit),
             'lastAnswerAsGiven' => array(
                 $scorePartResult !== null ? $scorePartResult->getLastAnswerAsGiven() : ''
             ),
@@ -926,6 +957,24 @@ class ScoreEngine
             ),
             'answeights' => array(1)
         );
+
+        // An imported word blank or number box of its own: the same suggestion for the
+        // teacher as a blank among several. It never changes the score.
+        $stemmeaning = $additionalVars['stemmeaning'] ?? null;
+        if (isset($stemmeaning[0]) && in_array($qdata['qtype'], array('string', 'number'), true) &&
+            $scorePartResult !== null && isset($answer) && is_scalar($answer)) {
+            try {
+                require_once __DIR__ . '/../../includes/worksheetmeaning.php';
+                $aiChecks = stemCellMeaningChecks($this->dbh, (int)$scoreQuestionParams->getDbQuestionSetId(),
+                    array($stemmeaning[0]), array($qdata['qtype']), array($answer), $returnData['lastAnswerAsGiven'],
+                    $returnData['rawScores'], array(!$scoreQuestionParams->getIsRescore()));
+                if ($aiChecks) {
+                    $returnData['aiChecks'] = $aiChecks;
+                }
+            } catch (\Throwable $t) {
+                // The exact result stands.
+            }
+        }
 
         if (isset($GLOBALS['CFG']['hooks']['assess2/questions/score_engine'])) {
             require_once $GLOBALS['CFG']['hooks']['assess2/questions/score_engine'];

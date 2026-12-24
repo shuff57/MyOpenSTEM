@@ -22,10 +22,42 @@ assert.deepEqual(changes('cell-diagram'),{show_answers:false});
 assert.deepEqual(changes('cell-diagram',{show_answers:false}),{});
 assert.deepEqual(changes('volume-reading',{answer:true}),{answer:false});
 assert.deepEqual(changes('micropipette-reading',{answer:true}),{answer:false});
+assert.deepEqual(changes('osmosis'),{tri_each:'Starts',lab_tonic:'None',lab_result:'None',
+    arr_water:'None',arr_solute:'None',answer_key:false,show_answers:false});
+for (const show of ['Result','Both']) {
+    const edits=changes('osmosis',{show,lab_tonic:'Blank',arr_water:'Blank boxes',key:true,lab_conc:'Text',s1_in:2.1});
+    assert.equal(edits.show,'Start');
+    for (const field of ['lab_tonic','arr_water','key','lab_conc','s1_in']) assert.ok(!Object.hasOwn(edits,field));
+}
 assert.deepEqual(changes('bohr-model',{nucleus:'Balls',empty:false}),{nucleus:'Blank',empty:true});
 assert.deepEqual(changes('pedigree',{genotypes:'Answers',answer:true}),{genotypes:'Blanks',answer:false});
 assert.deepEqual(changes('punnett-square',{filled:true,geno_ratio_style:'Shown',pheno_ratio_style:'Hidden'}),
     {filled:false,geno_ratio_style:'Blank line'});
+const hiddenRatios={geno_ratio_style:'Blank line',pheno_ratio_style:'Blank line'};
+const guidedSquare={cells:'Some blank',blank_cells:'1, 4',filled:true,cell_phenotype:true,
+    shading:'Each phenotype, with a key'};
+for (const values of [guidedSquare,{cells:'Some blank'},{cells:'Blank'},
+    {cells:'Some blank',blank_cells:'2;3'},{cross:'Dihybrid',cells:'Some blank',blank_cells:'5 16'}]) {
+    assert.deepEqual(changes('punnett-square',values),hiddenRatios,'Keep the teacher’s given cells');
+    assert.deepEqual(changes('punnett-square',{...values,...hiddenRatios}),{});
+}
+for (const blank_cells of ['', '0', '1\n4', '5', '23', 'invalid']) {
+    assert.deepEqual(changes('punnett-square',{cells:'Some blank',blank_cells}),{filled:false,...hiddenRatios},
+        'The drawing would otherwise show every answer');
+}
+assert.deepEqual(changes('phase-diagram'),{lab_curves:'Off',show_answers:false});
+for (const isobar_labels of ['Names','Temperatures']) {
+    const values={isobar_labels,show_answers:false,p_line:1,chart_title:'Reading a phase diagram'};
+    const edits=changes('phase-diagram',values);
+    assert.deepEqual(edits,{lab_curves:'Off',isobar_labels:'Blank lines'});
+    assert.deepEqual(changes('phase-diagram',{...values,...edits}),{});
+}
+for (const lab_curves of ['Letters','Blank for students','Off']) {
+    assert.deepEqual(changes('phase-diagram',{lab_curves,isobar_labels:'Letters'}),{show_answers:false});
+}
+assert.deepEqual(changes('phase-diagram',{isobar:false,isobar_labels:'Names'}),{show_answers:false});
+assert.deepEqual(changes('phase-diagram',{isobar:false,isotherm:true,isobar_labels:'Names'}),
+    {lab_curves:'Off',show_answers:false});
 for (const id of ['periodic-table','pedigree','stem-and-leaf','music-staff']) {
     assert.ok(!('key' in changes(id,{key:true})),id+' legend is not an answer key');
 }
@@ -107,7 +139,14 @@ if (process.env.FIGURE_LAB_WEB) {
     const catalog=JSON.parse(engine.catalog());
     assert.equal(catalog.length,count);
     const visible=svg=>svg.replace(/<svg[^>]*>/g,'').replace(/<(title|desc)>.*?<\/\1>/gs,'');
-    let pairs=0;
+    // These Studio controls suppress labels left by the bundled student mode.
+    // Keep the reference independent of studentEdits, including if a future
+    // renderer incorporates these changes itself.
+    const extraControls={
+        osmosis:{tri_each:'Starts',lab_tonic:'None',lab_result:'None',arr_water:'None',arr_solute:'None'},
+        'phase-diagram':{lab_curves:'Off'},
+    };
+    let pairs=0,adjusted=0;
     for (const {id,paired} of catalog) {
         const draw=(params,mode)=>JSON.parse(engine.draw(id,params?JSON.stringify(params):'',mode,''));
         const {params}=parse({id,params:draw(null,'edit').params});
@@ -115,10 +154,22 @@ if (process.env.FIGURE_LAB_WEB) {
         const controls=Object.fromEntries(Object.entries(settings).map(([k,d])=>[k,d[3]]));
         assert.deepEqual(controls,params,id+' opening state differs from the renderer');
         if (paired) {
-            const edited={...params,...changes(id,params)};
-            assert.equal(visible(draw(edited,'edit').svg),visible(draw(params,'student').svg),id+' student drawing differs');
+            function compare(values,override,mode='student') {
+                const actual=visible(draw({...values,...changes(id,values)},'edit').svg);
+                const reference=visible(draw(values,'student').svg);
+                if (actual===reference) return;
+                assert.ok(override,id+' student drawing differs');
+                assert.equal(actual,visible(draw({...values,...override},mode).svg),id+' student adjustment differs');
+                adjusted++;
+            }
+            compare(params,extraControls[id]);
+            if (id==='punnett-square') {
+                // The original student mode always blanks every cell. Verify
+                // the given cells against a drawing with only its ratios blank.
+                compare({...params,...guidedSquare},hiddenRatios,'edit');
+            }
             pairs++;
         }
     }
-    console.log(count+' opening states and '+pairs+' student drawings agree with Figure Studio');
+    console.log(count+' opening states and '+pairs+' student pairs checked with Figure Studio ('+adjusted+' Studio adjustments)');
 }

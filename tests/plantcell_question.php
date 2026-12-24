@@ -83,7 +83,7 @@ for ($mask = 1; $mask < 128; ++$mask) {
     if ($outside) checkPlant(engineScore($variant, 771, "$full,$outside") == 0, "Extra choice on mask $mask");
     $subset = implode(',', array_slice($chosen, 1));
     $expected = (count($chosen)-1) / count($chosen);
-    checkPlant(engineScore($variant, 771, $subset) == round($expected, 3), "Partial score on mask $mask");
+    checkPlant(engineScore($variant, 771, $subset) == $expected, "Partial score on mask $mask");
 }
 checkPlant(plantcellscore(array('6','3'), array('nucleus'), 1) === '3', 'Read multipart choice');
 checkPlant(plantcellscore(array('6','3'), array('membrane')) !== '6', 'Require part index');

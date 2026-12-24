@@ -21,6 +21,7 @@ function stemStudioLibraryEntries(PDO $db, array $draft, bool $canGradeAxes, ?in
             throw new InvalidArgumentException($check['error']);
         }
     }
+    stemStudioRequireTeacherApproval(stemStudioDraftItems($draft));
     $entries = [];
     foreach (stemStudioDraftItems($draft) as $item) {
         $section = stemStudioText($item['librarySection'] ?? '', 160);

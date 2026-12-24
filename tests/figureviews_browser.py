@@ -1,4 +1,4 @@
-"""Run the actual student question and its extracted script, offline in Chromium."""
+"""Run the actual student question and its extracted script offline."""
 import json
 import os
 from pathlib import Path
@@ -27,11 +27,65 @@ def mount(page, case, prefill=None):
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
 
 
+def inspect_locked(page, data, with_slider):
+    # The last three real drawings share a frame. The leaf has another shape.
+    mount(page, data['sliderMax' if with_slider else 'many'])
+    page.evaluate("()=>Promise.all([...document.querySelectorAll('.fv-panel img')].map(im=>im.decode()))")
+    button = lambda name: page.get_by_role('button', name=name, exact=True)
+    response = page.locator('#qn0')
+    response.evaluate('e => {e.readOnly=true}')
+    pane = page.locator('.fv-panel:visible .fv-window')
+    position = lambda: pane.evaluate('p=>[p.scrollLeft,p.scrollTop]')
+
+    def view(number):
+        if with_slider:
+            page.get_by_role('slider').press({1:'Home', 7:'ArrowLeft', 8:'End'}[number])
+        else:
+            button('Figure '+str(number)).tap()
+        assert pane.get_attribute('aria-label') == 'Enlarged figure '+str(number)
+        if number != 8:
+            assert button('Choose figure '+str(number)).is_disabled()
+
+    button('Zoom in').press('Enter')
+    assert min(position()) > 0
+    pane.evaluate('e => e.scrollTo(175,135)')
+    view(7)
+    assert position() == [175,135]
+    view(1)
+    assert position() != [175,135]
+    pane.evaluate('e => e.scrollTo(80,100)')
+    summary = page.locator('.fv-description summary')
+    summary.press('Enter')
+    description = page.locator('.fv-description p')
+    assert description.text_content() == pane.locator('img').get_attribute('alt')
+    assert '<script>' in description.inner_text() and not description.locator('*').count()
+    view(8)
+    assert position() == [175,135]
+    assert description.text_content() == pane.locator('img').get_attribute('alt')
+    view(1)
+    assert position() == [80,100]
+    # Reflow and text magnification must keep the reader inside the question.
+    page.evaluate("document.documentElement.style.fontSize='24px'")
+    page.set_viewport_size(dict(width=480,height=350))
+    page.evaluate('()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))')
+    assert pane.evaluate("""p=>p.scrollWidth>p.clientWidth && p.clientHeight>=90 &&
+        p.clientHeight<innerHeight && document.documentElement.scrollWidth<=innerWidth""")
+    pane.press('Escape')
+    assert button('Zoom in').evaluate('e=>e===document.activeElement')
+    assert position() == [0,0]
+    button('Zoom in').tap()
+    page.emulate_media(media='print')
+    assert not summary.is_visible()
+    assert page.locator('.fv-window:visible').count() == 8
+    assert page.locator('.fv-window').evaluate_all('areas=>areas.every(p=>p.scrollWidth<=p.clientWidth+1 && p.scrollHeight<=p.clientHeight+1)')
+    assert response.input_value() == '8' and page.evaluate('window.events') == []
+
+
 def run():
     example = Path(__file__).with_name('figureviews_question.php')
     data = json.loads(check_output([os.environ.get('PHP_BIN', 'php'), str(example), '--browser']))
     with sync_playwright() as p:
-        b = p.chromium.launch()
+        b = getattr(p,os.environ.get('BROWSER','chromium')).launch()
         errors = []
         for width in (320, 960):
             page = b.new_page(viewport={'width': width, 'height': 840}, has_touch=True)
@@ -79,8 +133,11 @@ def run():
             button('Figure 8').press('ArrowRight')
             assert visible.inner_text() == 'Figure 1 of 8' and answer.input_value() == '8'
             answer.evaluate('box => {box.readOnly=true}')
-            button('Choose figure 1').tap()
+            assert button('Choose figure 1').is_disabled()
+            button('Choose figure 1').dispatch_event('click')
             assert answer.input_value() == '8'
+            answer.evaluate('box => {box.readOnly=false}')
+            assert button('Choose figure 1').is_enabled()
             page.emulate_media(media='print')
             assert page.locator('.fv-panel:visible').count() == 8
             assert page.locator('.fv-root button:visible').count() == 0
@@ -132,6 +189,8 @@ def run():
             assert page.locator('.fv-panel:visible').count() == 8
             assert page.locator('.fv-root button:visible').count() == 0
             assert page.locator('.fv-bar:visible').count() == 0
+            page.emulate_media(media='screen',reduced_motion='reduce')
+            inspect_locked(page, data, width == 960)
             assert not errors, errors
             page.close()
             print('Figure views browser checks passed at', width, 'px')

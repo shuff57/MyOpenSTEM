@@ -785,27 +785,21 @@ function getsnapwidthheight($xmin, $xmax, $ymin, $ymax, $width, $height, $snapto
 }
 
 function getsigfigs($val, $targetsigfigs = 0) {
-    $val = trim(ltrim($val, " \n\r\t\v\x00-"));
-    if (!is_numeric($val) || $val == 0) {
+    $val = trim((string)$val);
+    if (!is_numeric($val) || !is_finite((float)$val) || $val == 0) {
         return 0;
     }
-    if (strpos($val, 'E') !== false) {
-        preg_match('/^(\d*)\.?(\d*)E/', $val, $matches);
-        if (!isset($matches[1])) {
-            return 0;
-        } // invalid
-        $sigfigs = strlen($matches[1]) + strlen($matches[2]);
-    } else {
-        $gadploc = strpos($val, '.');
-        if ($gadploc === false) { // no decimal place
-            $sigfigs = max(min(strlen($val), $targetsigfigs), strlen(rtrim($val, '0')));
-        } else if (abs($val) < 1) {
-            $sigfigs = strlen(ltrim(substr($val, $gadploc + 1), '0'));
-        } else {
-            $sigfigs = strlen(ltrim($val, '0')) - 1;
-        }
+    // The exponent sets the scale, never the precision. Keep the original
+    // digits so that 0.200e4, +2.00E3 and 200E1 all have three figures.
+    $exponent = stripos($val, 'e');
+    if ($exponent !== false || strpos($val, '.') !== false) {
+        $mantissa = $exponent === false ? $val : substr($val, 0, $exponent);
+        return strlen(ltrim(str_replace('.', '', $mantissa), '+-0'));
     }
-    return $sigfigs;
+    // Only plain integers have ambiguous trailing zeros. A sign or
+    // leading zero cannot satisfy a request for more significant figures.
+    $digits = ltrim($val, '+-0');
+    return max(min(strlen($digits), $targetsigfigs), strlen(rtrim($digits, '0')));
 }
 
 function checksigfigs($givenans, $anans, $reqsigfigs, $exactsigfig, $reqsigfigoffset, $sigfigscoretype) {
@@ -827,6 +821,12 @@ function checksigfigs($givenans, $anans, $reqsigfigs, $exactsigfig, $reqsigfigof
             }
         }
     } else {
+        // For an exact zero key the floating-point epsilon must not admit
+        // a tiny nonzero value, including an exponent that underflows.
+        if ($sigfigscoretype !== false && $sigfigscoretype[1] == 0) {
+            $zero = '/^[+-]?(?:0+\.?0*|\.0+)(?:[Ee][+-]?\d+)?$/D';
+            return preg_match($zero, trim((string)$givenans)) && preg_match($zero, trim((string)$anans));
+        }
         $gasigfig = 0;
     }
     if ($sigfigscoretype === false) {
@@ -836,6 +836,24 @@ function checksigfigs($givenans, $anans, $reqsigfigs, $exactsigfig, $reqsigfigof
     // We've confirmed the sigfigs on givenans are acceptable, so
     // now round anans to givenans's sigfigs for numeric comparison
     $anans = roundsigfig($anans, $gasigfig);
+    if ($sigfigscoretype[1] == 0) {
+        // The expected value is already rounded to the response precision.
+        // An extra epsilon can admit the next 12-digit value or underflow
+        // and reject an exact match at very small scales.
+        if ((float)$anans !== (float)$givenans) {
+            return false;
+        }
+        if (abs($anans) < PHP_FLOAT_MIN) {
+            // Subnormal numbers can share a float even at ten digits.
+            // Check that the entered digits survive the native conversion.
+            $digits = static function ($value) {
+                $mantissa = preg_split('/[Ee]/', trim((string)$value), 2)[0];
+                return trim(str_replace('.', '', $mantissa), '+-0');
+            };
+            return $digits($givenans) === $digits(json_encode($anans));
+        }
+        return true;
+    }
 
     //checked format, now check value
     if ($sigfigscoretype[0] == 'abs') {

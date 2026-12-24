@@ -268,11 +268,6 @@ body:has(#app.assess-player) {
   transition: width 0.2s ease;
 }
 #app.assess-player .assess-header-actions {
-  display: flex;
-  flex-flow: row wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 7px;
   min-width: 0;
 }
 #app.assess-player .assess-header-actions button {
@@ -1118,6 +1113,11 @@ body:has(#app.assess-player) {
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 }
+/* the Details button drops to its own line whole, not over the text above */
+#app.assess-player .scorelist .dropdown-button {
+  display: inline-block;
+  white-space: nowrap;
+}
 #app.assess-player .scorelist caption {
   text-align: left;
   font-weight: 700;
@@ -1239,10 +1239,8 @@ body:has(#app.assess-player) {
     justify-self: start;
   }
   #app.assess-player .assess-header-actions {
-    justify-content: flex-start;
-  }
-  #app.assess-player .assess-header-actions button {
-    flex: 1 1 auto;
+    /* the reserved save row already leaves space above its text */
+    margin-top: -6px;
   }
   #app.assess-player .assess-header-tools {
     padding-top: 9px;

@@ -1,17 +1,19 @@
 <template>
-  <button type="button" class="plain" id="timerbox" @click="toggleShow">
-    <icons name="timer" size="small" />
-    <span
-      v-if="open"
-      :class = "{noticetext: hours === 0 && 60*minutes+seconds < warningTime}"
-    >
-      {{ timeString }}
-    </span>
-    <icons v-if="open" name="close" size="small" color="subdued" />
-    <span v-else class="sronly">
-      {{ $t('timer-show') }}
-    </span>
-  </button>
+  <span class="timer-slot" :style="reservedSize">
+    <button type="button" class="plain" id="timerbox" :class="{sticky: !!reservedSize}" @click="toggleShow">
+      <icons name="timer" size="small" />
+      <span
+        v-if="open"
+        :class = "{noticetext: hours === 0 && 60*minutes+seconds < warningTime}"
+      >
+        {{ timeString }}
+      </span>
+      <icons v-if="open" name="close" size="small" color="subdued" />
+      <span v-else class="sronly">
+        {{ $t('timer-show') }}
+      </span>
+    </button>
+  </span>
 </template>
 
 <script>
@@ -31,6 +33,7 @@ export default {
       timeString: '',
       interval: null,
       open: true,
+      reservedSize: null,
       gaveWarning: false,
       lastAnnounceMark: null,
       inOvertime: false,
@@ -54,18 +57,13 @@ export default {
     }, 1000);
   },
   mounted () {
-    var s = window.$('#timerbox');
-    var pos = s.offset();
-    window.$(window).scroll(function () {
-      var windowpos = window.$(window).scrollTop();
-      if (windowpos >= pos.top) {
-        s.addClass('sticky');
-      } else {
-        s.removeClass('sticky');
-      }
-    });
+    window.addEventListener('scroll', this.positionTimer, { passive: true });
+    window.addEventListener('resize', this.resizeTimer);
+    this.positionTimer();
   },
   beforeUnmount () {
+    window.removeEventListener('scroll', this.positionTimer);
+    window.removeEventListener('resize', this.resizeTimer);
     clearInterval(this.interval);
     clearTimeout(this.initAnnounceTimeout);
   },
@@ -75,6 +73,21 @@ export default {
     }
   },
   methods: {
+    positionTimer () {
+      const slot = this.$el.getBoundingClientRect();
+      if (slot.top > 0 || window.scrollY <= 0) {
+        this.reservedSize = null;
+      } else if (!this.reservedSize && slot.height > 0) {
+        // Keep the same row, wrap and gap when the button becomes fixed.
+        // Otherwise a scroll can move a question under a pending touch.
+        this.reservedSize = { width: slot.width + 'px', height: slot.height + 'px' };
+      }
+    },
+    resizeTimer () {
+      // Let the header lay out at the new width before measuring again.
+      this.reservedSize = null;
+      this.$nextTick(this.positionTimer);
+    },
     updateTimer: function () {
       const now = new Date().getTime();
       this.timeString = '';
@@ -157,6 +170,13 @@ export default {
 </script>
 
 <style>
+.timer-slot {
+  display: inline-grid;
+}
+/* Match the player button's margin in Show Work and live poll headers. */
+#app.assess-player .timer-slot {
+  margin: 0;
+}
 #timerbox span {
   margin-left: 4px;
 }

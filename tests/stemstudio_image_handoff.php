@@ -42,6 +42,21 @@ while (($line=fgets(STDIN))!==false) {
     switch ($data['action']) {
         case 'image':
             $result=saveDrawing($data['upload']);
+            if (!empty($data['returnSaved'])) {
+                $result=['id'=>$result,'png'=>base64_encode(file_get_contents(__DIR__ . '/..' . stemStudioFigurePath($result)))];
+            }
+            break;
+        case 'render':
+            require_once __DIR__.'/../includes/stemstudioconversion.php';
+            $spec=$data['spec'];
+            if (!preg_match('/^[a-z0-9-]+$/D',$spec['id'])) throw new Exception('Bad fixture name');
+            $real=is_executable(STEM_STUDIO_ENGINE);
+            $png=$real ? stemStudioRenderPng($spec) : file_get_contents(__DIR__.'/../img/studio/'.$spec['id'].'.png');
+            $result=['image'=>base64_encode($png),'real'=>$real];
+            break;
+        case 'drawing':
+            $row=handoffRow($data['item']);
+            $result=learnerView($row);
             break;
         case 'normalize':
             $result=stemStudioNormalizeDraft($data['draft']);

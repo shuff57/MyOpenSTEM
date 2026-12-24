@@ -85,10 +85,13 @@ export default {
       );
     },
     showScore () {
-      return this.qinfo.hasOwnProperty('score');
+      return !this.notGradedYet && this.qinfo.hasOwnProperty('score');
     },
     showGBScore () {
-      return this.qinfo.hasOwnProperty('gbscore');
+      return !this.notGradedYet && this.qinfo.hasOwnProperty('gbscore');
+    },
+    notGradedYet () {
+      return this.awaitingGrade && !(this.qinfo.score > 0 || this.qinfo.gbscore > 0);
     },
     awaitingGrade () {
       return this.qinfo.parts?.some(part => part.req_manual);

@@ -1,5 +1,6 @@
 <?php
 
+require_once __DIR__.'/../assess2/AssessInfo.php';
 $isNewAssessment = !isset($_GET['id']);
 if ($line['workcutoff'] == 0) {
     $workcutofftype = 'hr';
@@ -42,7 +43,7 @@ $vueData = array(
 	'defattempts' => $line['defattempts'],
 	'defattemptpenalty' => $defattemptpenalty,
 	'defattemptpenaltyaftern' => $defattemptpenalty_aftern,
-	'showscores' => $line['showscores'],
+	'showscores' => AssessInfo::normalizeScoreVisibility($line['showscores'] ?? null),
 	'showans' => $line['showans'],
 	'viewingb' => $line['viewingb'],
 	'scoresingb' => $line['scoresingb'],
@@ -509,7 +510,7 @@ $vueData = array(
                 </span>
 				<span v-if="showwork > 0">
                     <br>
-                    <label for="showworktype"><?php echo _('Work entry format');?>:</label>
+                    <label for="showworkonebox"><?php echo _('Work entry format');?>:</label>
                     <select name="showworkonebox" id="showworkonebox" v-model="showworkonebox">
                         <option value="0"><?php echo _('Separate entry for each question');?></option>
                         <option value="8"><?php echo _('One entry for the whole assessment');?></option>

@@ -21,7 +21,15 @@
           {{ prev.date }}
         </td>
         <td v-if="prev.hasOwnProperty('score')" class="med-left">
-          {{ Math.round(1000*prev.score/totPoss)/ 10 }}%
+          <template v-if="prev.waiting && !(prev.score > 0)">
+            {{ $t('summary-not_graded') }}
+          </template>
+          <template v-else-if="prev.waiting">
+            {{ $t('prev-so_far', { pct: Math.round(1000*prev.score/totPoss)/ 10 }) }}
+          </template>
+          <template v-else>
+            {{ Math.round(1000*prev.score/totPoss)/ 10 }}%
+          </template>
         </td>
       </tr>
       </tbody>

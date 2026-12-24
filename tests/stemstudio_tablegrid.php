@@ -162,7 +162,7 @@ $sel = ['type' => 'multans', 'points' => 1, 'prompt' => 'Circle the homozygous d
     'correct' => 'AA', 'correct2' => 'KK', 'correct3' => 'TT', 'correct4' => 'RR', 'wrong1' => 'Gg', 'wrong2' => 'mm', 'wrong3' => 'uu', 'wrong4' => 'Rr'];
 $sq = stemStudioCompileQuestion($sel, true);
 gridAssert(substr_count($sq['control'], '"AA"') + substr_count($sq['control'], 'AA') > 0 && str_contains($sq['control'], 'allornothing'), 'select-all compiles with eight options');
-gridAssert(stemStudioCheckScoring($DBH, ['type' => 'essay', 'prompt' => 'x'], $sq) === 0, 'select-all is not a typed-answer part');
+gridAssert(stemStudioCheckScoring($DBH, $sel, $sq) === 1, 'select-all checks one native group with all eight options');
 // An expression answer in x needs the variable named when the prompt does not.
 $expr = ['type' => 'numfunc', 'points' => 1, 'prompt' => 'Write an algebraic expression. a number decreased by 8', 'expression' => 'x-8', 'variables' => 'x'];
 $compiledExpr = stemStudioCompileQuestion($expr, true);

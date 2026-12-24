@@ -49,7 +49,7 @@ $public=static function($disp) {
 if ($public($disp)!==$public(engineShow($revised,7))) throw new Exception('Learner output changed with grading shares');
 $tie=['chloroplast'=>100,'nucleus'=>100,'wall'=>1,'membrane'=>99,'vacuole'=>100];
 $q=stemStudioCompileQuestion(['targets'=>array_keys($tie),'partWeights'=>$tie]+$item,true);
-if (engineScore(['control'=>$q['control'],'qtext'=>$q['text']]+$row,7,'2,7,3')!=.503) throw new Exception('Weighted rounding mismatch');
+if (engineScore(['control'=>$q['control'],'qtext'=>$q['text']]+$row,7,'2,7,3')!=201/400) throw new Exception('Weighted fraction rounded before multiplication');
 foreach ([['partial'=>false],['partial'=>1],['partial'=>null],
           ['targets'=>['wall'],'partWeights'=>['wall'=>1]],['targets'=>['wall','wall'],'partWeights'=>['wall'=>1,'nucleus'=>3]]] as $bad) {
     try {stemStudioCompileQuestion($bad+$item,true);}

@@ -30,33 +30,36 @@ console.log('Figure controls passed');
 // Exercise the actual editor's asynchronous catalog, change handlers and save payload.
 const {builder}=await import('../javascript/stemstudio-builder.js');
 const controls=new Map(),actions=new Map();
-let replacement,charges=0,saved,invalidated=false;
+let replacement,charges=0,saved,invalidated=false,notice;
 const questions=[];
-globalThis.fetch=async()=>({ok:true,json:async()=>({figures:catalog})});
+const liveCard=()=>({isConnected:true,dispatchEvent(){},addEventListener(){}});
+globalThis.fetch=async()=>({ok:true,json:async()=>({figures:{...catalog},sections:[]})});
 const editor=builder({
     renderDraft:()=>{},importMeter:()=>({begin(){},update(){charges++;}}),
-    root:{dataset:{engine:'1',redraw:'1',root:''},querySelector:()=>({})},
-    byId:()=>({}),node:()=>({appendChild(){},addEventListener(){},setAttribute(){},querySelector(){return null;}}),state:{draft:{questions}},
+    root:Object.assign(new EventTarget(),{dataset:{engine:'1',redraw:'1',root:''},querySelector:()=>({})}),
+    byId:()=>new EventTarget(),node:()=>({appendChild(){},addEventListener(){},setAttribute(){},querySelector(){return null;},
+        decode:async()=>{},showModal(){this.open=true;},close(){this.open=false;}}),state:{draft:{questions}},
     field:(_parent,label,value,change)=>{
         const input={value,change,parentElement:{}};
         controls.set(label,input);
         return input;
     },
-    button:(label,_parent,click)=>{actions.set(label,click);return {setAttribute(){}};},
+    button:(label,_parent,click)=>{actions.set(label,click);return {dataset:{},focus(){},setAttribute(){}};},
     run:(_title,fn)=>fn(),api:async (name,payload)=>{
         if (name==='redrawCrop') {
-            assert.deepEqual(payload,{id:'studio-test'});
+            assert.deepEqual(payload,{id:original.id});
             return {usage:{},diagram:replacement};
         }
         assert.equal(name,'renderFigure');
         saved=structuredClone(payload);
         return {id:'studio-edited'};
     },
-    message:msg=>assert.fail(msg),invalidateDraft:()=>{invalidated=true;}
+    message:(msg,error)=>{notice=msg;if (error && !msg.includes('not replaced')) assert.fail(msg);},
+    invalidateDraft:()=>{invalidated=true;}
 });
 const figure={id:'studio-before',source:'spring',params:{picture:'Before and after',unloaded_length:'12 cm',loaded_length:'15 cm'}};
 questions.push({type:'essay',diagram:figure});
-editor.figureEditor(questions.at(-1),{dispatchEvent:()=>{},addEventListener(){}});
+editor.figureEditor(questions.at(-1),liveCard());
 await new Promise(resolve=>setImmediate(resolve));
 const loaded=controls.get(catalog.spring[3].loaded_length[0]);
 assert.equal(loaded.value,'15 cm');
@@ -78,7 +81,8 @@ assert.equal(shapes.polygons[1],'multiline');
 assert.equal(shapes.shape_fill[1],'bool');
 const grid={id:'studio-original',source:'coordinate-grid',params:{equations:'',polygons:'A: 0,0 1,1 2,0',show_answers:false}};
 questions.push({type:'essay',diagram:grid});
-editor.figureEditor(questions.at(-1),{dispatchEvent:()=>{},addEventListener(){}});
+const gridCard=liveCard();
+editor.figureEditor(questions.at(-1),gridCard);
 await new Promise(resolve=>setImmediate(resolve));
 const polygon=controls.get(shapes.polygons[0]);
 assert.equal(polygon.value,grid.params.polygons);
@@ -102,25 +106,38 @@ assert.equal(grid.params.polygons,edited);
 console.log('Closed shapes retained in student-mode editor');
 
 assert.ok(actions.has('Regenerate figure'));
+// A draft redraw can detach just the card while keeping the same question.
+polygon.change('C: 0,0 1,1 2,0');
+const updating=actions.get('Apply figure changes')();
+gridCard.isConnected=false;
+assert.match(await updating,/not replaced/);
+assert.equal(grid.params.polygons,edited);
 questions.pop();
 assert.match(await actions.get('Regenerate figure')(),/not replaced/);
 
-const original={id:'studio-test',alt:'Question'};
+const original={id:'studio-'+'a'.repeat(64),alt:'Question'};
 const imported={type:'essay',worksheetImport:true,diagram:original,pin:{x:5,y:50}};
 questions.push(imported);
 let resets=0;
-editor.figureEditor(imported,{dispatchEvent:()=>{resets++;},addEventListener(){}});
+editor.figureEditor(imported,{isConnected:true,dispatchEvent:()=>{resets++;},addEventListener(){}});
 const redraw=actions.get('Redraw crop with AI');
 assert.match(await redraw(),/Original retained/);
 assert.equal(imported.diagram,original);
 assert.equal(resets,0);
-replacement={id:'studio-rebuilt',source:'spring',params:{},alt:'Question'};
-assert.match(await redraw(),/Undo/);
-assert.equal(imported.diagram,replacement);
+replacement={id:'studio-'+'b'.repeat(64),source:'spring',params:{},alt:'Question'};
+await redraw();
+assert.equal(imported.diagram,original);
+assert.equal(resets,0);
+actions.get('Keep worksheet image')();
+await redraw();
+await new Promise(resolve=>setImmediate(resolve));
+actions.get('Use redraw')();
+assert.deepEqual(imported.diagram,{...replacement,originalCrop:original});
 assert.equal(imported.pin,undefined);
 assert.equal(resets,1);
-assert.match(await redraw(),/not replaced/);
-assert.equal(charges,3);
+await redraw();
+assert.match(notice,/not replaced/);
+assert.equal(charges,2,'Reopening and stale controls must not issue another request');
 
 for (const instrument of ['Cylinder','Beaker','Burette','Balance','Thermometer']) {
     const active = ['mass','temperature','volume'].filter(k=>figureControlVisible('lab-apparatus',k,{instrument}));
@@ -135,7 +152,7 @@ const editable={id:'studio-geometry',source:'geometry-diagram',params:{diagram:J
     nodes:{A:[1,2]},labels:[{text:'17 mm',at:[50,60]}],scales:[{start:1,end:50,level:15}]
 })}};
 questions.push({type:'essay',diagram:editable});
-editor.figureEditor(questions.at(-1),{dispatchEvent:()=>{},addEventListener(){}});
+editor.figureEditor(questions.at(-1),liveCard());
 await new Promise(resolve=>setImmediate(resolve));
 controls.get('Liquid level 1').change('25');
 controls.get('Diagram label 1').change('18 mm');
@@ -146,6 +163,8 @@ assert.equal(parsed.labels[0].text,'18 mm');
 parsed.nodes.A=[18,42];
 jsonInput.value=JSON.stringify(parsed);
 jsonInput.change(jsonInput.value);
+assert.equal(controls.get('Point X').value,18);
+assert.equal(controls.get('Point Y').value,42);
 controls.get('Diagram label 1').change('20 mm');
 await actions.get('Apply figure changes')();
 assert.deepEqual(JSON.parse(saved.params.diagram).nodes.A,[18,42]);

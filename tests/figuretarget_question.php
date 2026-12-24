@@ -57,6 +57,11 @@ function ftpublic(array $disp): string {
     ftassert(!preg_match('/figuretarget(?:key|partial|score)|regions|87,79|37%/i',$public),'Private region in learner view');
     return preg_replace('/figuretarget_[a-f0-9]+/','figuretarget_ID',$public);
 }
+$band=[[50,35,50,3,100,1],[50,35,50,6,50,1]];
+ftassert(figuretargetkey($band)==='35% down, any horizontal position','Full-width band answer');
+ftassert(figuretargetkey([[50,35,50,3,100]])==='50% across, 35% down','An oval still depends on both axes');
+foreach (['0,32'=>100,'100,38'=>100,'55,39'=>50,'50,43'=>0] as $answer=>$score)
+    ftassert(figuretargetpoints($answer,$band)===$score,'Height must determine the score');
 $reversed=ftquestion(['zones'=>array_reverse($item['zones'])]+$item);
 $weighted=ftquestion(['zones'=>[$full,['credit'=>1]+$partial,['credit'=>99]+$other]]+$item);
 $box=['shape'=>'rectangle']+$full;

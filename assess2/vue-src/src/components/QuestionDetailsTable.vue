@@ -35,6 +35,7 @@
 
 <script>
 import Icons from '@/components/widgets/Icons.vue';
+import { scoreStatus } from '@/scoreStatus';
 import PenaltiesApplied from '@/components/PenaltiesApplied.vue';
 
 export default {
@@ -91,12 +92,8 @@ export default {
           out[i] = 'timer';
         } else if (!this.parts[i].hasOwnProperty('rawscore')) {
           out[i] = 'attempted';
-        } else if (this.parts[i].rawscore > 0.99) {
-          out[i] = 'correct';
-        } else if (this.parts[i].rawscore < 0.01) {
-          out[i] = 'incorrect';
         } else {
-          out[i] = 'partial';
+          out[i] = scoreStatus(this.qinfo, this.parts[i].rawscore);
         }
       }
       return out;

@@ -13,6 +13,13 @@
         <icons name="more" size="medium"/>
       </template>
     </menu-button>
+    <gb-ai-suggestions
+      v-if="!isPractice"
+      :qdata="qdata"
+      :qn="qn"
+      :canedit="canedit"
+      :possible="partPoss"
+    />
     <!-- the question's heading already gives a student this score -->
     <div :class="{ 'gb-scorerow': canedit }" v-if="canedit || (qdata.hasOwnProperty('score') && qdata.score !== 'N/A' && (!ownWork || partPoss.length > 1))">
       {{ $t('gradebook-score') }}:
@@ -35,7 +42,8 @@
             :id="'scorebox' + qn + (partPoss.length > 1 ? '-' + i : '')"
             pattern="N\/A|\d*\.?\d*"
             v-model="curScores[i]"
-            :aria-label="$t('gradebook-score') + (partPoss.length > 1 ? ' ' + $t('gradebook-part_n', {n:i+1}) : '')"
+            :aria-label="$t('gradebook-score') + ' ' + $t('question_n', {n:Number(qn)+1}) +
+              (partPoss.length > 1 ? ' ' + $t('gradebook-part_n', {n:i+1}) : '')"
             @input="updateScore(i, $event)"
             @keyup.enter="$emit('submitform')"
           /><span v-else>{{ curScores[i] }}</span>/{{ poss }}
@@ -193,7 +201,8 @@
 
 <script>
 import { store, actions } from './gbstore';
-import { needsGrade } from './needsGrade';
+import { needsGrade, partWaiting, pendingCheck } from './needsGrade';
+import GbAiSuggestions from '@/gbviewassess/GbAiSuggestions.vue';
 import GbAllTries from '@/gbviewassess/GbAllTries.vue';
 import GbPenalties from '@/gbviewassess/GbPenalties.vue';
 import Icons from '@/components/widgets/Icons.vue';
@@ -210,7 +219,8 @@ export default {
     MenuButton,
     Icons,
     GbFeedback,
-    StemGradePreview
+    StemGradePreview,
+    GbAiSuggestions
   },
   data: function () {
     return {
@@ -524,9 +534,16 @@ export default {
       store.clearAttempts.show = true;
     },
     initCurScores () {
-      for (const key in store.badScores) {
-        if (key.startsWith(this.qn + '-')) {
-          delete store.badScores[key];
+      // a reload of the same version, as after approving an AI suggestion,
+      // must not wipe what the teacher has typed but not saved
+      const shown = store.curAver + '-' + this.qn + '-' + store.curQver[this.qn];
+      const reload = shown === this.shownVersion;
+      this.shownVersion = shown;
+      if (!reload) {
+        for (const key in store.badScores) {
+          if (key.startsWith(this.qn + '-')) {
+            delete store.badScores[key];
+          }
         }
       }
       var out = [];
@@ -546,14 +563,25 @@ export default {
           }
         } else if (this.maxTry === 0 || !this.qdata.parts[i].hasOwnProperty('score')) { // not attempted or not showing
           out.push('N/A');
-        } else if (this.ungraded && this.qdata.parts[i].req_manual) {
+        } else if (this.ungraded && partWaiting(this.qdata, i) &&
+          !(pendingCheck(this.qdata, i) && this.qdata.parts[i].score > 0)
+        ) {
           out.push(this.canedit ? '' : '-');
         } else {
           out.push(this.qdata.parts[i].score);
         }
       }
+      for (let i = 0; i < out.length; i++) {
+        const unsaved = store.scoreOverrides[shown + '-' + i];
+        if (reload && (unsaved !== undefined || store.badScores[this.qn + '-' + i])) {
+          out[i] = this.curScores[i];
+        } else if (unsaved !== undefined) {
+          out[i] = unsaved === '' ? '' : Math.round(1000 * unsaved * this.partPoss[i]) / 1000;
+        }
+      }
       this.curScores = out;
-      this.showfeedback = (this.qdata.hasOwnProperty('feedback') && this.qdata.feedback.length > 0) ||
+      this.showfeedback = (reload && this.showfeedback) || store.feedbacks[shown] !== undefined ||
+        (this.qdata.hasOwnProperty('feedback') && this.qdata.feedback.length > 0) ||
         (this.canedit && this.ungraded);
     },
     showRubric (pn) {

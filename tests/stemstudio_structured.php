@@ -19,12 +19,13 @@ function stemStudioModel($prompt,$data,$role,$schema,$images) {
     global $mode,$auditCount,$hasFeedback;
     if ($role==='hint') {
         $hasFeedback=!empty($data['auditNotes']);
-        return ['results'=>[['index'=>0,'label'=>'1','prompt'=>'Complete the table','box'=>[50,50,500,500]]]];
+        return ['results'=>[['index'=>0,'label'=>'1','prompt'=>'Complete the table','box'=>[50,50,500,500],
+            'credit'=>['total'=>'3','parts'=>[]]]]];
     }
-    structuredAssert($role==='review' && count($images)===3);
+    structuredAssert($role==='review' && count($images)===3 && !isset($data['questions'][0]['credit']));
     $auditCount++;
     $entry=['index'=>0,'clean'=>true,'matches'=>$mode!=='clipped' && ($mode!=='repair' || $hasFeedback),'supported'=>$mode!=='missing',
-        'evidence'=>'Table headings and all handwritten spaces checked.'];
+        'evidence'=>'Table headings and all handwritten spaces checked.','credit'=>['total'=>'3','parts'=>[]]];
     return ['results'=>$mode==='duplicate'?[$entry,$entry]:[$entry]];
 }
 $CFG['GEN']=['stem_worksheet_cheaper_key_file'=>'unused','stem_worksheet_sonnet'=>true];
@@ -38,6 +39,7 @@ try {
         $snapshots=[];
         $result=stemStudioStructuredPage('Isotope notation',$png,1,'Synthetic',[],static function ($stage,$draft) use (&$snapshots) {
             structuredAssert($stage==='answers' && isset($draft['questions'][0]['diagram']['id']));
+            structuredAssert($draft['questions'][0]['points']===3 && empty($draft['questions'][0]['sourcePointsReview']));
             $snapshots[]=$draft;
         });
         structuredAssert(count($snapshots)===($result===null?0:1));

@@ -1,6 +1,8 @@
 <template>
   <div v-if="showGBScore" class="pane-header">
-    <strong>{{ $t('summary-recordedscore') }}: {{ gbScore }}%</strong>
+    <strong v-if="!waiting">{{ $t('summary-recordedscore') }}: {{ gbScore }}%</strong>
+    <strong v-else-if="ainfo.scored_attempt.score > 0">{{ $t('qdetails-score_so_far') }}: {{ gbScore }}%</strong>
+    <strong v-else>{{ $t('summary-recordedscore') }}: {{ $t('summary-not_graded') }}</strong>
     <br/>
     <span class="small subdued">
       {{ scoreUsed }}
@@ -37,10 +39,12 @@ export default {
       }
     },
     showGBScore () {
-      return (this.ainfo.hasOwnProperty('scored_attempt') &&
-        this.ainfo.scored_attempt.hasOwnProperty('score') &&
+      return (this.ainfo.scored_attempt?.score != null && this.ainfo.points_possible > 0 &&
         this.ainfo.showscores !== 'none'
       );
+    },
+    waiting () {
+      return this.ainfo.scored_attempt.waiting === true;
     },
     gbScore () {
       return Math.round(1000 * this.ainfo.scored_attempt.score / this.ainfo.points_possible) / 10;

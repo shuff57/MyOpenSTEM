@@ -38,6 +38,20 @@
          CallDeadline(CALL_DEADLINE.with(|d| d.replace(Some(end))))
      }
  }
+@@ -1850,6 +1854,13 @@
+ /// redrawn go first: their figure type is known to be drawable (holdout v11, v15).
+ #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+ fn failed_retries(jobs: &[RedrawJob], results: &[(RedrawOutcome, f64)], page_secs: f64, budget: f64) -> Vec<usize> {
++    // A document can have a shorter page deadline than the standalone importer.
++    // Only repeat a failed redraw if its measured duration still fits both.
++    #[cfg(not(target_arch = "wasm32"))]
++    let budget = CALL_DEADLINE.with(|d| match d.get() {
++        Some(end) => budget.min(page_secs + end.saturating_duration_since(std::time::Instant::now()).as_secs_f64()),
++        None => budget,
++    });
+     let drawn: std::collections::HashSet<String> = jobs.iter().zip(results).filter(|(_, r)| r.0.0.is_some()).map(|(j, _)| sibling_key(j)).collect();
+     let mut failed: Vec<usize> = (0..jobs.len())
+         .filter(|&i| results[i].0.0.is_none() && page_secs + results[i].1 <= budget)
 --- a/src/ai.rs
 +++ b/src/ai.rs
 @@ -85,6 +85,33 @@

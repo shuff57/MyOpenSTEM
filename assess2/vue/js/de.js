@@ -270,6 +270,7 @@ text-show = Fragentext anzeigen\r
 error-error = Fehler\r
 error-invalid_password = Das eingegebene Passwort ist ungültig\r
 error-invalid_aid = Ungültige Test-ID\r
+error-invalid_record = Dieser Testdatensatz ist unvollständig oder nicht verfügbar. Wenden Sie sich vor einem erneuten Versuch an die Lehrkraft oder die Systemverwaltung.\r
 error-no_access = Sie müssen Studierender,Dozent oder Tutor sein um auf diesen Test zuzugreifen\r
 error-teacher_only = Sie müssen Dozent sein um dies zu nutzen\r
 error-missing_param = Beim API-Zugriff fehlt ein notwendiger Parameter\r
@@ -348,6 +349,8 @@ summary-viewwork_after_lp = Sie können Ihre Arbeiten und Noten nach Ablauf der 
 summary-viewwork_never = \r
 summary-score = Punkte\r
 summary-recordedscore = Gespeicherter Punktestand\r
+summary-not_graded = Noch nicht bewertet\r
+summary-still_waiting = Die Lehrkraft muss noch einige deiner Antworten bewerten.\r
 summary-use_override = Note durch Dozent korrigiert\r
 summary-scorepts = {$pts} von {$poss} Punkten\r
 summary-retake_penalty = {$n}% Abzug wegen Wiederholung\r
@@ -381,6 +384,7 @@ prev-scored_attempts = Bewertete Versuche\r
 prev-all_attempts = Alle Versuche\r
 prev-date = Datum\r
 prev-score = Punkte\r
+prev-so_far = Bisher {$pct}%\r
 prev-viewingb = Deine Arbeit ansehen\r
 \r
 # Penalties\r
@@ -565,6 +569,11 @@ gradebook-full_manual_parts = Volle Punktzahl für alle manuell bewerteten Teile
 gradebook-full_credit = Volle Punktzahl\r
 gradebook-add_feedback = Rückmeldung hinzufügen\r
 gradebook-feedback = Rückmeldung\r
+gradebook-try_copy = Kopie ausprobieren\r
+gradebook-copy_title = Zeichnungskopie · {$label}\r
+gradebook-copy_note = Die abgegebene Zeichnung und die Note bleiben unverändert. Beim Schließen werden Ihre Änderungen verworfen.\r
+gradebook-copy_reset = Abgegebene Zeichnung wiederherstellen\r
+gradebook-copy_error = Die Zeichnung konnte nicht kopiert werden. Die abgegebene Arbeit bleibt unverändert.\r
 #checkme\r
 gradebook-feedback_for = Rückmeldung für {$name}\r
 gradebook-general_feedback = Allgemeine Rückmeldung\r
@@ -580,6 +589,7 @@ gradebook-seed = Initialwert\r
 gradebook-msg_owner = Den Eigentümer über Probleme informieren\r
 gradebook-had_help = Hilfe verfügbar\r
 gradebook-save = Änderungen speichern\r
+gradebook-save_return = Speichern und zurück\r
 #checkme\r
 gradebook-savenext = Speichern und zum nächsten Schüler wechseln\r
 gradebook-return = Zurück zur Notenübersicht\r

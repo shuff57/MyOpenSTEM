@@ -19,6 +19,7 @@ export const store = reactive({
   confirmObj: null,
   inProgress: false,
   autosaveQueue: {},
+  autosaveBlank: {},
   autosaveTimeactive: {},
   timeActive: {},
   timeActivated: {},
@@ -329,6 +330,7 @@ export const actions = {
     if (typeof window.tinyMCE !== 'undefined') { window.tinyMCE.triggerSave(); }
   },
   submitAssessment () {
+    if (window.imathasDraw?.reportIncompleteSketch?.()) return;
     let warnMsg;
     if (store.assessInfo.submitby === 'by_assessment') {
       const missing = [];
@@ -339,11 +341,9 @@ export const actions = {
         if (store.assessInfo.questions[i].withdrawn > 0 ||
           store.assessInfo.questions[i].try > 0 ||
           (store.assessInfo.questions[i].hasOwnProperty('parts_entered') &&
-          store.assessInfo.questions[i].hasOwnProperty('answeights') &&
-          store.assessInfo.questions[i].parts_entered.length >=
-          store.assessInfo.questions[i].answeights.length
-          ) ||
-          changedQuestions.hasOwnProperty(i)
+          this.enteredParts(i).size > 0) ||
+          (changedQuestions.hasOwnProperty(i) &&
+          changedQuestions[i].some(pn => !this.isPartBlank(i, pn)))
         ) {
           continue;
         }
@@ -358,9 +358,9 @@ export const actions = {
         warnMsg = 'header-confirm_assess_nowork_submit';
       } else if (store.assessInfo.questions.every((q, i) => q.withdrawn > 0 || q.try > 0 ||
           (q.hasOwnProperty('parts_entered') && q.hasOwnProperty('answeights') &&
-          q.parts_entered.length >= q.answeights.length) ||
+          this.enteredParts(i).size >= q.answeights.length) ||
           // a one-part answer that is still on its way to the server counts
-          (typed[i] && typed[i].length > 0 && (!q.answeights || q.answeights.length === 1)))
+          (typed[i] && typed[i].length > 0 && (!q.answeights || q.answeights.length === 1) && !this.isPartBlank(i, 0)))
       ) {
         // only claim it when every part of every question is in
         warnMsg = 'header-confirm_assess_all_answered';
@@ -483,6 +483,9 @@ export const actions = {
       });
   },
   submitQuestion (qns, endattempt, force) {
+    // Manual submissions can return to an unfinished drawing. A timer
+    // always submits the last complete marks and closes the attempt.
+    if (!endattempt && !force && window.imathasDraw?.reportIncompleteSketch?.(qns)) return false;
     store.somethingDirty = false;
     this.clearAutosaveTimer();
     if (typeof qns !== 'object') {
@@ -522,8 +525,6 @@ export const actions = {
 
     window.MQeditor.resetEditor();
     window.imathasAssess.clearTips();
-
-    window.setTimeout(() => this.clearAutosave(qns), 100);
 
     const data = new FormData();
 
@@ -624,6 +625,10 @@ export const actions = {
           store.errorMsg = null;
           store.saveFailed = false;
         }
+        // Retire the scored edits in the same update that shows the result.
+        // A delayed clear can discard an immediate retry, or report a failed
+        // submission as saved. New changes wait in doAutosave until transit ends.
+        this.clearAutosave(Object.keys(changedQuestions));
         if (response.saved_autosaves) {
           this.markAutosavesDone();
         }
@@ -696,7 +701,7 @@ export const actions = {
       .always(response => {
         store.inTransit = false;
         store.submittingQns = [];
-        // the 100ms timer has cleared what was just sent; send anything still waiting
+        // what was just sent is cleared above; send anything still waiting
         this.ensureAutosave();
       });
   },
@@ -710,6 +715,42 @@ export const actions = {
         Router.push('/summary');
       }
     }
+  },
+  // True when every field of this part on the page is empty. A part that is not
+  // on the page is not called blank, since there is nothing to read.
+  isPartBlank (qn, pn) {
+    const names = (pn === 0 ? qn + '|' : '') + ((qn * 1 + 1) * 1000 + pn * 1);
+    const regex = new RegExp('^qn(' + names + ')(?!\\d)');
+    const fields = window.$('#questionwrap' + qn).find('input,select,textarea')
+      .toArray().filter(el => regex.test(el.name));
+    return fields.length > 0 && fields.every(el => {
+      if (el.type === 'radio' || el.type === 'checkbox') {
+        return !el.checked;
+      }
+      if (el.type === 'file' && document.getElementById(el.name + '-autosave') !== null) {
+        return false;
+      }
+      return /^[|;\s]*$/.test(el.value);
+    });
+  },
+  noteBlank (qn, pn) {
+    if (qn !== 'gen' && pn !== 'sw') {
+      store.autosaveBlank[qn + '-' + pn] = this.isPartBlank(qn, pn);
+    }
+  },
+  // Parts of a question that have an answer, counting changes not saved yet.
+  enteredParts (qn) {
+    const question = store.assessInfo.questions[qn];
+    const entered = new Set(question.parts_entered);
+    for (const pn of store.autosaveQueue[qn] || []) {
+      if (store.autosaveBlank[qn + '-' + pn] && !(question.parts?.[pn]?.try > 0)) {
+        entered.delete(pn);
+      } else {
+        entered.add(pn);
+      }
+    }
+    entered.delete('sw'); // shown work is not an answer
+    return entered;
   },
   doAutosave (qn, partnum, timeactive) {
     if (store.inTransit) {
@@ -727,6 +768,7 @@ export const actions = {
       store.autosaveQueue[qn].push(partnum);
     }
     store.autosaveTimeactive[qn] = timeactive;
+    this.noteBlank(qn, partnum);
     this.ensureAutosave();
   },
   ensureAutosave () {
@@ -821,12 +863,9 @@ export const actions = {
         store.assessInfo.swgen = store.work['gen'];
         continue;
       }
-      for (const k in store.autosaveQueue[qn]) {
-        if (store.assessInfo.questions[parseInt(qn)].hasOwnProperty('parts_entered')) {
-          if (store.assessInfo.questions[parseInt(qn)].parts_entered.indexOf(store.autosaveQueue[qn][k]) === -1) {
-            store.assessInfo.questions[parseInt(qn)].parts_entered.push(store.autosaveQueue[qn][k]);
-          }
-        }
+      const question = store.assessInfo.questions[parseInt(qn)];
+      if (question.hasOwnProperty('parts_entered')) {
+        question.parts_entered = [...this.enteredParts(parseInt(qn))];
       }
     }
 
@@ -847,6 +886,9 @@ export const actions = {
     store.autoSaving = true;
 
     this.prepForSave(Object.keys(store.autosaveQueue));
+    for (const qn in store.autosaveQueue) {
+      store.autosaveQueue[qn].forEach(pn => this.noteBlank(qn, pn));
+    }
 
     const data = new FormData();
     this.addAutosaveData(data);

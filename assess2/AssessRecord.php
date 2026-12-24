@@ -203,6 +203,14 @@ class AssessRecord
       return false;
     }
 
+    if (!$this->is_practice && !empty($this->data)) {
+      $states = array_column($this->getPendingAiChecks(), 'state');
+      $this->assessRecord['status2'] = ($this->assessRecord['status2'] ?? 0)
+        & ~(self::STATUS2_AI_SUGGESTED | self::STATUS2_AI_FAILED)
+        | (in_array('suggested', $states, true) ? self::STATUS2_AI_SUGGESTED : 0)
+        | (in_array('failed', $states, true) ? self::STATUS2_AI_FAILED : 0);
+    }
+
     $qarr = array();
     $fields = array('lti_sourcedid', 'timeontask', 'starttime', 'lastchange',
                     'score', 'status', 'status2', 'timelimitexp');
@@ -1220,8 +1228,7 @@ class AssessRecord
       $this->saveWork([$qn => $_POST['sw' . $qn]], true);
       return;
     }
-    $tosave = array();
-
+    $hasAnswer = false;
     $qref = intval(($qn+1)*1000 + $pn);
     foreach ($_POST as $key=>$val) {
       if ($pn == 0) {
@@ -1239,6 +1246,7 @@ class AssessRecord
       } else {
         continue;
       }
+      $hasAnswer = true;
       if (isset($data[$qn]['post'][$key]) && ($subref == '' || $subref == '-0')) {
         if ($subref == '-0') { // matrix or matching
           $tmp = array();
@@ -1293,6 +1301,8 @@ class AssessRecord
         $filestr = '';
       }
       $data[$qn]['post']["qn$qn"] = $filestr;
+    } else if (!$hasAnswer) {
+      $this->clearUncheckedAnswers($data[$qn], $qn, $pn, $qref);
     }
     if ($filestr !== '') {
       $data[$qn]['stuans'][$pn] = $filestr;
@@ -1300,6 +1310,32 @@ class AssessRecord
 
     $this->need_to_record = true;
     return $err;
+  }
+
+  // Unchecking the last box sends a dirty part with no answer field. Only
+  // replace a saved multans response for this part, including records made
+  // before this fix. Other missing fields must leave their answers intact.
+  private function clearUncheckedAnswers(&$saved, $qn, $pn, $qref) {
+    if (!is_array($saved['post'] ?? null)) { return; }
+    if ($pn == 0 && array_key_exists("qn$qn", $saved['post'])) {
+      // Part zero is either a standalone question or the first subquestion.
+      if (array_key_exists("qn$qref", $saved['post'])) { return; }
+      $qref = $qn;
+    }
+    $checked = $saved['post']["qn$qref"] ?? null;
+    $map = $_SESSION['choicemap'][$this->curAid][$qref] ?? null;
+    if (!is_array($checked) || !$checked || !is_array($map)) { return; }
+    $answers = [];
+    foreach ($checked as $index => $value) {
+      // The checkbox name and value encode the same displayed index.
+      // Matching questions have nested maps and radios post a scalar.
+      if (!is_int($index) || $index < 0 || !in_array($value, [$index, (string)$index], true) ||
+          !is_scalar($map[$index] ?? null)) { return; }
+      $answers[] = $map[$index];
+    }
+    if (($saved['stuans'][$pn] ?? null) !== implode('|', $answers)) { return; }
+    $saved['post']["qn$qref"] = [];
+    $saved['stuans'][$pn] = '';
   }
 
   /**
@@ -1624,10 +1660,16 @@ class AssessRecord
         if ($force_scores ||
           (!$by_assessment && !$is_available && $showscores === 'during') ||
           ($by_assessment && $ver['status'] == 1 && $showscores !== 'none' &&
-            ($scoresInGb !== 'manual' || ($this->assessRecord['status2']&1) === 1)
+            ($scoresInGb !== 'manual' || $this->canViewGradebookScore($ver['status']))
           )
         ) {
-          $out[$k]['score'] = $ver['score'];
+          $score = $this->getSummaryScore($k);
+          if ($score !== null) {
+            $out[$k]['score'] = $score;
+            if ($this->attemptWaiting($k)) {
+              $out[$k]['waiting'] = true;
+            }
+          }
         }
       }
     }
@@ -1663,7 +1705,8 @@ class AssessRecord
     }
 
     $showscores = $this->assess_info->getSetting('showscores');
-    if ($showscores === 'none') {
+    if ($showscores === 'none' ||
+        ($showscores === 'total' && !$this->canViewRecordedGrade())) {
       $out = array();
     } else {
       $out = array('score' => $this->assessRecord['score']*1);
@@ -1671,6 +1714,15 @@ class AssessRecord
         $out['kept'] = 'override';
       } else if (isset($this->data['scored_version'])) {
         $out['kept'] = $this->data['scored_version'];
+      }
+      // Any attempt still to be graded may change the recorded score.
+      $by_question = ($this->assess_info->getSetting('submitby') === 'by_question');
+      $closed = ($this->assess_info->getSetting('available') !== 'yes');
+      foreach ($this->data['assess_versions'] ?? [] as $k => $ver) {
+        if (($by_question || $closed || $ver['status'] === 1) && $this->attemptWaiting($k)) {
+          $out['waiting'] = true;
+          break;
+        }
       }
     }
 
@@ -1680,6 +1732,41 @@ class AssessRecord
     }
 
     return $out;
+  }
+
+  // True while part of an attempt waits for the teacher: an answer only a
+  // person can score, or an AI check nobody has decided. Students are told
+  // that it waits, never which of the two it is.
+  private function attemptWaiting(int $av): bool {
+    $attempt = $this->data['assess_versions'][$av] ?? [];
+    if (isset($this->data['scoreoverride']) || isset($attempt['scoreoverride'])) {
+      return false;
+    }
+    $byQuestion = ($this->assess_info->getSetting('submitby') === 'by_question');
+    foreach ($attempt['questions'] ?? [] as $qn => $question) {
+      $versions = $question['question_versions'] ?? [];
+      if (!$versions || !empty($question['withdrawn'])) {
+        continue;
+      }
+      $qv = $byQuestion ? ($question['scored_version'] ?? count($versions) - 1) : count($versions) - 1;
+      $overrides = $versions[$qv]['scoreoverride'] ?? [];
+      // one number for the whole question means the teacher has scored it
+      if (!is_array($overrides)) {
+        continue;
+      }
+      // a comment is not a score, as in stemUngraded in includes/stemprogress.php
+      foreach ($versions[$qv]['tries'] ?? [] as $pn => $tries) {
+        $raws = array_column($tries, 'raw');
+        // the same rule as req_manual: -2 marks a teacher-graded answer
+        if (!isset($overrides[$pn]) && in_array(-2, $raws) && max($raws) <= 0) {
+          return true;
+        }
+      }
+      if (array_filter(array_column($this->getAiChecks($av, $qn, $byQuestion ? $qv : 0), 'pending'))) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -1693,6 +1780,194 @@ class AssessRecord
       $ver = count($this->data['assess_versions']) - 1;
     }
     return $this->data['assess_versions'][$ver]['score'];
+  }
+
+  // Use the same release rule for gradebook details, history and summaries.
+  private function canViewGradebookScore($status) {
+    $policy = $this->assess_info->getSetting('scoresingb');
+    return $this->teacherInGb ||
+      $policy === 'immediately' ||
+      ($policy === 'after_take' && $status == 1) ||
+      ($policy === 'after_due' && time() > $this->assess_info->getSetting('enddate')) ||
+      ($policy === 'after_lp' && time() > $this->assess_info->getSetting('latepass_enddate')) ||
+      ($policy === 'manual' && (($this->assessRecord['status2'] ?? 0) & 1) === 1);
+  }
+
+  private function canViewRecordedGrade() {
+    $this->parseData();
+    $kept = $this->data['scored_version'] ?? 0;
+    // A whole-assessment override counts as a submitted grade in the
+    // gradebook, even if no student attempt exists (setGbScoreOverrides).
+    $status = isset($this->data['scoreoverride']) ? 1 : ($this->data['assess_versions'][$kept]['status'] ?? 0);
+    return $this->canViewGradebookScore($status);
+  }
+
+  private static function scoreIndex($index): bool {
+    return (is_int($index) && $index >= 0) || (is_string($index) && ctype_digit($index));
+  }
+
+  // Call after loading question settings and before rendering or retotalling.
+  // The gradebook can recalculate and *save* every attempt on a read. A
+  // damaged previous attempt must not block the latest end-of-attempt page.
+  public function hasScoreInputs(bool $allAttempts = true): bool {
+    $this->parseData();
+    $attempts = $this->data['assess_versions'] ?? null;
+    $kept = $this->data['scored_version'] ?? null;
+    if (!is_array($attempts) || !array_is_list($attempts) || !$attempts ||
+        !is_array($this->data['submissions'] ?? null) ||
+        ($allAttempts && (!self::scoreIndex($kept) || !isset($attempts[$kept])))) {
+      return false;
+    }
+    foreach ($allAttempts ? $attempts : [$attempts[array_key_last($attempts)]] as $attempt) {
+      $questions = $attempt['questions'] ?? null;
+      if (!is_numeric($attempt['status'] ?? null) || !is_array($questions) || !array_is_list($questions)) {
+        return false;
+      }
+      foreach ($questions as $question) {
+        $versions = $question['question_versions'] ?? null;
+        if (!is_array($versions) || !array_is_list($versions) || !$versions) {
+          return false;
+        }
+        foreach ($allAttempts ? $versions : [end($versions)] as $version) {
+          if (!$this->hasQuestionScoreInputs($version, true) ||
+              !$this->assess_info->getQuestionSetting($version['qid'], 'questionsetid')) {
+            return false;
+          }
+        }
+      }
+    }
+    return true;
+  }
+
+  // Historical summaries only use the last try. Rendering and retotalling
+  // also need submission references and time for earlier and unscored tries.
+  private function hasQuestionScoreInputs($version, bool $render = false): bool {
+    $weights = $version['answeights'] ?? [1];
+    if (!self::scoreIndex($version['qid'] ?? null) || !is_array($weights) || !array_is_list($weights) ||
+        !$weights || !is_array($version['tries'] ?? null)) {
+      return false;
+    }
+    foreach ($weights as $weight) {
+      if (!is_numeric($weight)) {
+        return false;
+      }
+    }
+    if ($render && isset($version['scored_try'])) {
+      if (!is_array($version['scored_try'])) {
+        return false;
+      }
+      foreach ($version['scored_try'] as $part => $index) {
+        if (!isset($weights[$part]) || ($index !== -1 &&
+            (!self::scoreIndex($index) || !isset($version['tries'][$part][$index])))) {
+          return false;
+        }
+      }
+    }
+    foreach ($version['tries'] as $part => $tries) {
+      if (!is_int($part) || $part < 0 || !is_array($tries) || !array_is_list($tries)) {
+        return false;
+      }
+      if (!$tries) {
+        continue;
+      }
+      // Conditional questions store several answers under one raw score.
+      $answerOnly = !isset($weights[$part]);
+      if ($answerOnly && (!$render || !isset($version['answeights']) || count($weights) !== 1 ||
+          ($this->versionQuestionData($version)['qtype'] ?? '') !== 'conditional')) {
+        return false;
+      }
+      foreach ($render ? $tries : [end($tries)] as $try) {
+        if (!is_array($try) || ($answerOnly ? array_key_exists('raw', $try) : !is_numeric($try['raw'] ?? null))) {
+          return false;
+        }
+        if ($render && (!is_numeric($try['time'] ?? null) || !array_key_exists('stuans', $try))) {
+          return false;
+        }
+        if ($render || $try['raw'] > 0) {
+          $sub = $try['sub'] ?? null;
+          if (!self::scoreIndex($sub) ||
+              !is_numeric($this->data['submissions'][$sub] ?? null)) {
+            return false;
+          }
+        }
+      }
+    }
+    return true;
+  }
+
+  // Questions already store points to hundredths, as does the gradebook.
+  // A one-hundredth label must not disappear when totaling the assessment.
+  // Keep the existing tenths convention on attempts that never scored a
+  // figure under this policy, including older stored attempts.
+  private static function totalDecimals(array $attempt): int {
+    foreach ($attempt['questions'] ?? [] as $question) {
+      foreach ($question['question_versions'] ?? [] as $version) {
+        if (!empty($version['figure_hundredths'])) return 2;
+      }
+    }
+    return 1;
+  }
+
+  /**
+   * Hold gradebook edits back from both "Total only" and the teacher's
+   * score-dependent end message, even when the score itself is hidden.
+   * Reconstruct only the changed questions from the existing raw tries.
+   * Never resubmit work, mutate the grade or infer points from hidden marks.
+   */
+  private function getSummaryScore($ver = 'last') {
+    $this->parseData();
+    if ($ver === 'last') {
+      $ver = count($this->data['assess_versions']) - 1;
+    }
+    $attempt = $this->data['assess_versions'][$ver] ?? [];
+    if ($this->assess_info->showScoresAtEnd() || $this->is_practice ||
+        $this->canViewGradebookScore($attempt['status'] ?? 0)) {
+      return $attempt['score'] ?? null;
+    }
+    if (isset($attempt['scoreoverride']) || !is_array($attempt['questions'] ?? null)) {
+      return null;
+    }
+    $byQuestion = $this->assess_info->getSetting('submitby') === 'by_question';
+    $sum = 0;
+    $changed = false;
+    foreach ($attempt['questions'] as $qn => $question) {
+      if (!is_numeric($question['score'] ?? null) || !is_array($question['question_versions'] ?? null)) {
+        return null;
+      }
+      // Withdrawal assigns a course-wide credit, even on attempts made
+      // before the question was withdrawn. Match reTotalAssess().
+      if (!empty($question['withdrawn']) || !array_column($question['question_versions'], 'scoreoverride')) {
+        $sum += $question['score'];
+        continue;
+      }
+      $version = $question['question_versions'][0] ?? [];
+      if (count($question['question_versions']) !== 1 || !$this->hasQuestionScoreInputs($version) ||
+          ($byQuestion && count($this->data['assess_versions']) !== 1)) {
+        return null;
+      }
+      if (!$this->assess_info->getQuestionSettings($version['qid'])) {
+        // On the launch screen the question settings have not yet loaded.
+        $this->assess_info->loadQuestionSettings('all', false, false);
+        if (!$this->assess_info->getQuestionSettings($version['qid'])) {
+          return null;
+        }
+      }
+      $points = $this->getQuestionPartScores($qn, $byQuestion ? 0 : $ver, 'last')[0];
+      $sum += round(max(0, $points) + 1e-8, 2);
+      $changed = true;
+    }
+    return $changed ? round($sum + 1e-8, self::totalDecimals($attempt)) : ($attempt['score'] ?? null);
+  }
+
+  // Return the total used to select the teacher's end message. Show Work
+  // checks for the "score" key even when its value is intentionally hidden.
+  public function setSummaryScore(&$summary) {
+    $total = $this->getSummaryScore();
+    if ($total === null) {
+      $summary['showscores'] = 'none';
+    }
+    $summary['score'] = $summary['showscores'] === 'none' ? null : $total;
+    return $total;
   }
 
   /**
@@ -1844,6 +2119,173 @@ class AssessRecord
   }
 
 
+  // A score-only request can include earlier questions whose code is not
+  // loaded. Keep just the policy with a scored figure, never the answer key.
+  private function exactCompletion(array $version): bool {
+    return !empty($version['exact_completion']) || AssessUtils::isGradedFigure($this->versionQuestionData($version));
+  }
+
+  private function versionQuestionData(array $version): ?array {
+    $id = $this->assess_info->getQuestionSetting($version['qid'], 'questionsetid');
+    if (!$id) return null;
+    $row = $this->assess_info->getQuestionSetData($id);
+    if (!empty($version['useda11yalt']) && !empty($row['a11yalt'])) {
+      $row = $this->assess_info->getQuestionSetData($row['a11yalt']) ?? $row;
+    }
+    return $row;
+  }
+
+  // Use the same presentation on submission and explicit regrade. A
+  // corrected question can require a different policy from its old key.
+  private function scoringQuestionData(array &$version): ?array {
+    $row = $this->versionQuestionData($version);
+    if (AssessUtils::isGradedFigure($row)) {
+      $version['exact_completion'] = true;
+    } else {
+      unset($version['exact_completion']);
+    }
+    // Pins use ordinary string, expression and number scorers. Their
+    // point shares need the same total precision as interactive figures,
+    // independently of the policy for retries on a single figure.
+    if (!empty($version['exact_completion']) ||
+        (str_contains($row['qtext'] ?? '', '<div class="studio-diagram"') &&
+         str_contains($row['qtext'], '<span class="studio-answer-pin'))) {
+      $version['figure_hundredths'] = true;
+    } else {
+      unset($version['figure_hundredths']);
+    }
+    return $row;
+  }
+
+  private function setTryRawScore(array &$try, $raw, bool $figure): void {
+    $try['raw'] = $raw;
+    // Preserve the rounding policy with this try only. Even a terminating
+    // fraction can fall just below a half-cent once a penalty is applied.
+    if ($figure && $raw > 0 && $raw < 1) {
+      $try['figure_fraction'] = true;
+    } else {
+      unset($try['figure_fraction']);
+    }
+  }
+
+  // imas_assessment_records.status2 bits: an AI suggestion or a failed AI
+  // check is waiting for the teacher. Bit 1 is the manual score release.
+  const STATUS2_AI_SUGGESTED = 2;
+  const STATUS2_AI_FAILED = 4;
+
+  // Keep the AI check of one try beside its score. It is a note for the
+  // teacher, never a score. 'unchecked' (no recorded verdict, no call) keeps
+  // the earlier note only while the judged key and response are unchanged.
+  private function setTryAiCheck(array &$try, ?array $check): void {
+    $state = $check['state'] ?? '';
+    if ($state === 'suggested' || $state === 'failed') {
+      $try['aicheck'] = $check;
+    } else if ($state !== 'unchecked' || ($try['aicheck']['hash'] ?? '') !== $check['hash']) {
+      unset($try['aicheck']);
+    }
+  }
+
+  // AI notes on one question version. A note is pending until the teacher sets
+  // an override. 'value' is the override to post to approve it: the raw score
+  // an exact match would have earned on that try, penalties included.
+  private function getAiChecks(int $av, int $qn, int $qv): array {
+    // Overrides do nothing to drill scores, so there is nothing to approve.
+    if ($this->is_practice || $this->assess_info->getSetting('displaymethod') === 'drill') {
+      return [];
+    }
+    $attempt = $this->data['assess_versions'][$av] ?? [];
+    $question = $attempt['questions'][$qn] ?? [];
+    $version = $question['question_versions'][$qv] ?? [];
+    if (!empty($question['withdrawn']) || !empty($version['singlescore']) ||
+        !array_filter($version['tries'] ?? [], fn($tries) => array_column($tries, 'aicheck'))) {
+      return [];
+    }
+    if (!$this->assess_info->getQuestionSettings($version['qid'])) {
+      $this->assess_info->loadQuestionSettings([$version['qid']], false);
+    }
+    $qsettings = $this->assess_info->getQuestionSettings($version['qid']);
+    $answeights = $version['answeights'] ?? [1];
+    if (!$qsettings || !empty($qsettings['withdrawn']) || !array_sum($answeights)) {
+      return [];
+    }
+    $byQuestion = $this->assess_info->getSetting('submitby') === 'by_question';
+    $retake = $this->assess_info->getSetting('retake_penalty');
+    $overall = $this->data['scoreoverride'] ?? $attempt['scoreoverride'] ?? null;
+    $overrides = $version['scoreoverride'] ?? [];
+    $out = [];
+    foreach ($version['tries'] as $pn => $tries) {
+      $points = $qsettings['points_possible'] * ($answeights[$pn] ?? 0) / array_sum($answeights);
+      if ($points <= 0 || !$tries) {
+        continue;
+      }
+      // The same tries getQuestionPartScores counts toward the score.
+      $first = $this->assess_info->getSetting('showscores') === 'during' ? 0 : count($tries) - 1;
+      $afterPenalty = function ($raw, int $tn) use ($tries, $points, $qsettings, $retake, $byQuestion, $av, $qv, $attempt) {
+        return $this->scoreAfterPenalty($raw, $points, $tn,
+          $qsettings['retry_penalty'], $qsettings['retry_penalty_after'],
+          $byQuestion ? $qv : $av, $retake['penalty'], $retake['n'],
+          $this->assess_info->getSetting('original_enddate'),
+          $this->assessRecord['starttime'] + ($this->data['submissions'][$tries[$tn]['sub']] ?? 0),
+          $this->assess_info->getLatePenaltyParams(),
+          $this->assess_info->getSetting('earlybonus'),
+          $attempt['timelimit_end'] ?? 0,
+          $this->assess_info->getSetting('overtime_penalty'),
+          false, !empty($tries[$tn]['figure_fraction']));
+      };
+      $found = [];
+      $earned = 0;
+      for ($tn = $first; $tn < count($tries); $tn++) {
+        if (($tries[$tn]['raw'] ?? 0) > 0) {
+          $earned = max($earned, $afterPenalty($tries[$tn]['raw'], $tn));
+        }
+        if (isset($tries[$tn]['aicheck'])) {
+          $found[$tries[$tn]['aicheck']['state']] = $tn;
+        }
+      }
+      $state = isset($found['suggested']) ? 'suggested' : (isset($found['failed']) ? 'failed' : null);
+      if ($state === null) {
+        continue;
+      }
+      $override = is_array($overrides) ? ($overrides[$pn] ?? null) : $overrides;
+      $value = $afterPenalty(1, $found[$state]) / $points;
+      // Already credited in full, such as by an exact answer on another try.
+      if ($override === null && $value * $points <= $earned + 1e-6) {
+        continue;
+      }
+      $out[] = [
+        'key' => "$av-$qn-$qv-$pn",
+        'part' => (int) $pn,
+        'try' => $found[$state],
+        'state' => $state,
+        'value' => round($value, 6),
+        'override' => $override === null ? null : (float) $override,
+        'pending' => $override === null && $overall === null
+      ];
+    }
+    return $out;
+  }
+
+  /**
+   * Every pending AI note in the record, across attempts and versions.
+   * @return array [['key','part','try','state','value','override','pending','av','qn','qv'], ...]
+   */
+  public function getPendingAiChecks(): array {
+    $this->parseData();
+    $out = [];
+    foreach ($this->data['assess_versions'] ?? [] as $av => $attempt) {
+      foreach ($attempt['questions'] ?? [] as $qn => $question) {
+        foreach (array_keys($question['question_versions']) as $qv) {
+          foreach ($this->getAiChecks($av, $qn, $qv) as $item) {
+            if ($item['pending']) {
+              $out[] = $item + ['av' => $av, 'qn' => $qn, 'qv' => $qv];
+            }
+          }
+        }
+      }
+    }
+    return $out;
+  }
+
   /**
    * Generate the question API object
    * @param  int  $qn            Question number (0 indexed)
@@ -1876,6 +2318,7 @@ class AssessRecord
 
     // get basic settings
     $out = $this->assess_info->getQuestionSettings($curq['qid']);
+    $exact = !empty($curq['exact_completion']) || ($generate_html && $this->exactCompletion($curq));
     if ($this->teacherInGb) {
       $out['rubric'] = $this->assess_info->getQuestionSetting($curq['qid'], 'rubric');
     }
@@ -1997,9 +2440,16 @@ class AssessRecord
         }
         if ($include_scores && $answeights[$pn] > 0) {
           if ($status != 'unattempted' && isset($parts[$pn]['rawscore'])) {  // TODO: not sure why this isset check is needed; investigate
-            if ($parts[$pn]['rawscore'] > .99) {
+            $partRaw = $parts[$pn]['rawscore'];
+            // Older score-only records have no policy flag. Only load their
+            // question data when a partial result needs classifying.
+            if (!$generate_html && !$exact && count($answeights) === 1 &&
+              (($partRaw > 0 && $partRaw < .01) || ($partRaw >= .98 && $partRaw < 1))) {
+              $exact = $this->exactCompletion($curq);
+            }
+            if (AssessUtils::isCompleteScore($partRaw, $exact, .99)) {
               $status = ($status === 'incorrect' || $status === 'partial') ? 'partial': 'correct';
-            } else if ($parts[$pn]['rawscore'] < .01) {
+            } else if ($exact ? $partRaw <= 0 : $partRaw < .01) {
               $status = ($status === 'correct' || $status === 'partial') ? 'partial': 'incorrect';
             } else {
               $status = 'partial';
@@ -2014,8 +2464,30 @@ class AssessRecord
       }
     }
     $out['try'] = $try;
+    if ($exact) $out['exact_completion'] = true;
     if ($include_parts) {
       $out['parts'] = $parts;
+    }
+    // To the student, a near miss that waits for the teacher reads like any
+    // hand-graded part instead of a plain zero. The flag is the same whether the
+    // AI suggested credit or could not judge, so it says nothing about which.
+    $awaiting = [];
+    if ($include_scores && !$this->teacherInGb) {
+      $av = $by_question ? 0 : ($ver === 'scored' ? $this->data['scored_version'] :
+        (is_numeric($ver) ? (int) $ver : count($this->data['assess_versions']) - 1));
+      foreach ($this->getAiChecks($av, $qn, $by_question ? (int) $regen : 0) as $item) {
+        if ($item['pending'] && isset($parts[$item['part']])) {
+          $parts[$item['part']]['req_manual'] = true;
+          if ($include_parts) {
+            $out['parts'][$item['part']]['req_manual'] = true;
+          }
+          $awaiting[] = $item['part'];
+        }
+      }
+      // Work a person still has to grade gets no right or wrong mark.
+      if ($status !== 'unattempted' && in_array(true, array_column($parts, 'req_manual'))) {
+        $status = 'attempted';
+      }
     }
     $out['status'] = $status;
     if ($out['withdrawn'] !== 0) {
@@ -2078,7 +2550,7 @@ class AssessRecord
         $this->teacherInGb;
         
       $out['info'] = $generate_html;
-      $out += $this->getQuestionHtml($qn, $ver, false, $force_scores, $force_answers, $tryToShow, $generate_html === 2);
+      $out += $this->getQuestionHtml($qn, $ver, false, $force_scores, $force_answers, $tryToShow, $generate_html === 2, $awaiting);
       if ($out['usedautosave']) {
         $autosave = $this->getAutoSaves($qn);
         $out['autosave_timeactive'] = $autosave['timeactive'];
@@ -2326,7 +2798,7 @@ class AssessRecord
     $earlyBonus = $this->assess_info->getSetting('earlybonus');
     $overtimePenalty = $this->assess_info->getSetting('overtime_penalty');
 
-    if (empty($qsettings['points_possible']) && $qsettings['points_possible'] !== 0) {
+    if (!is_numeric($qsettings['points_possible'] ?? null)) {
       error_log("empty points possible. QID ".$qver['qid'].
         ". qn $qn in ver $ver try $try of aid ".
         $this->curAid." by userid ".$this->curUid
@@ -2404,7 +2876,8 @@ class AssessRecord
             $earlyBonus,
             isset($assessver['timelimit_end']) ? $assessver['timelimit_end'] : 0,
             $overtimePenalty,
-            true
+            true,
+            !empty($parttry['figure_fraction'])
           );
           if ($scoreAfterPenalty >= $partscores[$pn]) {
             $partscores[$pn] = $scoreAfterPenalty;
@@ -2461,9 +2934,10 @@ class AssessRecord
    * @param  boolean $force_answers force display of answers (def: false)
    * @param  string  $tryToShow     Try to show answers for: 'last' (def) or 'scored'
    * @param  boolean $includeCorrect  True to include 'ans' array in jsparams (def false)
+   * @param  int[]   $awaiting      Parts waiting for the teacher, shown without a right or wrong mark
    * @return array (html, jsparams, answeights, usedautosaves, work, errors)
    */
-  public function getQuestionHtml($qn, $ver = 'last', $clearans = false, $force_scores = false, $force_answers = false, $tryToShow = 'last', $includeCorrect = false) {
+  public function getQuestionHtml($qn, $ver = 'last', $clearans = false, $force_scores = false, $force_answers = false, $tryToShow = 'last', $includeCorrect = false, $awaiting = []) {
     // get assessment attempt data for given version
     $qver = $this->getQuestionVer($qn, $ver);
     $work = isset($qver['work']) ? signfileurls($qver['work']) : '';
@@ -2517,6 +2991,7 @@ class AssessRecord
       (!empty($qsettings['jump_to_answer']) && !empty($qver['jumptoans'])));
 
     $trylimit = $qsettings['tries_max'];
+    $exact = $numParts === 1 && $this->exactCompletion($qver);
     $usedAutosave = array();
 
     if (isset($autosave['work'])) {
@@ -2624,7 +3099,7 @@ class AssessRecord
       } else if ($showscores) {
         // move on if correct or out of tries or manually graded
         $seqPartDone[$pn] = (!empty($partattemptn[$pn]) && ($partattemptn[$pn] === $trylimit ||
-          $qver['tries'][$pn][$partattemptn[$pn] - 1]['raw'] > .98 ||
+          AssessUtils::isCompleteScore($qver['tries'][$pn][$partattemptn[$pn] - 1]['raw'], $exact) ||
           $qver['tries'][$pn][$partattemptn[$pn] - 1]['raw'] == -2
         ));
       } else {
@@ -2674,7 +3149,8 @@ class AssessRecord
         ->setAllQuestionAutosaves($autosaves)
         ->setScoreNonZero($scorenonzero)
         ->setScoreIsCorrect($scoreiscorrect)
-        ->setLastRawScores($qcolors)
+        ->setLastRawScores(array_replace($qcolors,
+          array_intersect_key(array_fill_keys($awaiting, -2), $qcolors)))
         ->setSeqPartDone($seqPartDone)
         ->setCorrectAnswerWrongFormat($correctAnswerWrongFormat)
         ->setTeacherInGb($this->teacherInGb)
@@ -2809,21 +3285,15 @@ class AssessRecord
 
     $scoreEngine = new ScoreEngine($this->DBH, $GLOBALS['RND']);
 
-    if (!empty($qver['useda11yalt'])) {
-      $qsdata = $this->assess_info->getQuestionSetData($qsettings['questionsetid']);
-      if (!empty($qsdata['a11yalt']) && $this->assess_info->getQuestionSetData($qsdata['a11yalt']) !== null) {
-        $qsettings['questionsetid'] = $qsdata['a11yalt'];
-      }
-    }
-
     $scoreQuestionParams = new ScoreQuestionParams();
+    $questionData = $this->scoringQuestionData($qver);
     $scoreQuestionParams
         ->setUserRights($GLOBALS['myrights'])
         ->setRandWrapper($GLOBALS['RND'])
         ->setQuestionNumber($qn)
-        ->setQuestionData($this->assess_info->getQuestionSetData($qsettings['questionsetid']))
+        ->setQuestionData($questionData)
         ->setAssessmentId($this->assess_info->getSetting('id'))
-        ->setDbQuestionSetId($qsettings['questionsetid'])
+        ->setDbQuestionSetId($questionData['id'] ?? $qsettings['questionsetid'])
         ->setQuestionSeed($qver['seed'])
         ->setGivenAnswer($_POST['qn'.$qn] ?? '')
         ->setProcessedStuans($processed_stuans)
@@ -2852,6 +3322,21 @@ class AssessRecord
       $parts_to_score = true;
     }
 
+    // An imported balancing equation counts an unsent coefficient of 1. Save
+    // it only when that raises its score, so it never spends a try for nothing.
+    if (!empty($scoreResult['blankOneParts'])) {
+      require_once __DIR__ . '/../includes/stemstudiobalancefields.php';
+      $triesMax = $this->assess_info->getQuestionSetting($qver['qid'], 'tries_max');
+      foreach (stemStudioBlankOneParts($scoreResult, $parts_to_score) as $pn) {
+        $tries = $qver['tries'][$pn] ?? [];
+        if (count($tries) < $triesMax &&
+            (empty($tries) || $rawparts[$pn] > max(array_column($tries, 'raw') ?: [0]))
+        ) {
+          $parts_to_score[$pn] = true;
+        }
+      }
+    }
+
     //foreach ($rawparts as $k=>$v) {
     foreach ($partla as $k=>$v) {
       if ($parts_to_score === true || !empty($parts_to_score[$k])) {
@@ -2864,11 +3349,12 @@ class AssessRecord
           $data[$k]['stuansval'] = $partlaNum[$k];
         }
         if (isset($rawparts[$k])) {
-          $data[$k]['raw'] = $rawparts[$k];
+          $this->setTryRawScore($data[$k], $rawparts[$k], !empty($qver['exact_completion']));
         }
         if (!empty($scoreResult['correctAnswerWrongFormat'][$k])) {
           $data[$k]['wrongfmt'] = 1;
         }
+        $this->setTryAiCheck($data[$k], $scoreResult['aiChecks'][$k] ?? null);
         $this->clearAutoSave($qn, $k);
       } else if (isset($rawparts[$k]) && $v!=='' && $v!==null && !empty($qver['tries'][$k])) {
         // check to see if score on an unsubmitted part has changed
@@ -2877,8 +3363,12 @@ class AssessRecord
         $lasttry = $qver['tries'][$k][count($qver['tries'][$k])-1];
         if (isset($lasttry['raw']) && abs($lasttry['raw'] - $rawparts[$k]) > .001) {
           // score has changed
-          $qver['tries'][$k][count($qver['tries'][$k])-1]['raw'] = $rawparts[$k];
+          $this->setTryRawScore($qver['tries'][$k][count($qver['tries'][$k])-1],
+              $rawparts[$k], !empty($qver['exact_completion']));
         }
+        // Credit an earlier AI verdict gave is now only a suggestion.
+        $this->setTryAiCheck($qver['tries'][$k][count($qver['tries'][$k])-1],
+            $scoreResult['aiChecks'][$k] ?? null);
       }
     }
 
@@ -3003,7 +3493,8 @@ class AssessRecord
         } else {
           $lasttry = $curq['tries'][$pn][count($curq['tries'][$pn]) - 1];
           $scorenonzeroparts[$pn] = ($lasttry['raw'] > 0) ? 1 : 0;
-          $scoreiscorrectparts[$pn] = ($lasttry['raw'] > .99) ? 1 : 0;
+          $exact = $lasttry['raw'] > .99 && $lasttry['raw'] < 1 && $this->exactCompletion($curq);
+          $scoreiscorrectparts[$pn] = (int) AssessUtils::isCompleteScore($lasttry['raw'], $exact, .99);
         }
       }
       if (count($scorenonzeroparts) > 1) {
@@ -3168,6 +3659,7 @@ class AssessRecord
     $maxAscore = 0;
     $aScoredVer = 0;
     $allAssessVerScores = array();
+    $averageDecimals = 1;
     $totalTime = 0;
     if (!isset($this->data['assess_versions'])) {
         return 0;
@@ -3261,7 +3753,8 @@ class AssessRecord
         $aVerScore += $curAver['questions'][$qn]['score'];
         $verTime += $totalQtime;
       } // end loop over questions
-      $curAver['score'] = round($aVerScore + 1e-8, 1);
+      $decimals = self::totalDecimals($curAver);
+      $curAver['score'] = round($aVerScore + 1e-8, $decimals);
       if ($aVerScore >= $maxAscore && ($by_question || $curAver['status'] == 1)) {
         $maxAscore = $aVerScore;
         $aScoredVer = $av;
@@ -3274,6 +3767,7 @@ class AssessRecord
       // only consider for final score if by_question or submitted
       if ($by_question || $curAver['status'] == 1) {
         $allAssessVerScores[$av] = $aVerScore;
+        $averageDecimals = max($averageDecimals, $decimals);
       }
     } // end loop over assessment versions
     if (!$by_question && count($allAssessVerScores) > 0) {
@@ -3291,9 +3785,9 @@ class AssessRecord
       if (isset($this->data['scoreoverride'])) {
         $this->assessRecord['score'] = $this->data['scoreoverride'];
       } else if ($keepscore === 'average' && count($allAssessVerScores) > 0) {
-        $this->assessRecord['score'] = round(array_sum($allAssessVerScores)/count($allAssessVerScores) + 1e-8,1);
+        $this->assessRecord['score'] = round(array_sum($allAssessVerScores)/count($allAssessVerScores) + 1e-8, $averageDecimals);
       } else if (count($allAssessVerScores) > 0) { // best, last, or by_question
-        $this->assessRecord['score'] = round($allAssessVerScores[$this->data['scored_version']] + 1e-8, 1);
+        $this->assessRecord['score'] = $this->data['assess_versions'][$this->data['scored_version']]['score'];
       }
       $this->assessRecord['timeontask'] = $totalTime;
     }
@@ -3456,14 +3950,15 @@ class AssessRecord
           $scoreEngine = new ScoreEngine($this->DBH, $GLOBALS['RND']);
 
           $scoreQuestionParams = new ScoreQuestionParams();
+          $questionData = $this->scoringQuestionData($curQver);
           $scoreQuestionParams
               ->setIsRescore(true)
               ->setUserRights($GLOBALS['myrights'])
               ->setRandWrapper($GLOBALS['RND'])
               ->setQuestionNumber($qn)
-              ->setQuestionData($this->assess_info->getQuestionSetData($qsettings['questionsetid']))
+              ->setQuestionData($questionData)
               ->setAssessmentId($this->assess_info->getSetting('id'))
-              ->setDbQuestionSetId($qsettings['questionsetid'])
+              ->setDbQuestionSetId($questionData['id'] ?? $qsettings['questionsetid'])
               ->setQuestionSeed($curQver['seed'])
               ->setGivenAnswer($_POST['qn'.$qn] ?? '')
               ->setAttemptNumber($attemptn)
@@ -3494,7 +3989,8 @@ class AssessRecord
               } else {
                 $tryToUse = $curQver['tries'][$pn][count($curQver['tries'][$pn]) - 1];
               }
-              $tryToUse['raw'] = $rawparts[$pn];
+              $this->setTryRawScore($tryToUse, $rawparts[$pn], !empty($curQver['exact_completion']));
+              $this->setTryAiCheck($tryToUse, $scoreResult['aiChecks'][$pn] ?? null);
               $curQver['tries'][$pn] = array($tryToUse);
             }
           }
@@ -3713,6 +4209,13 @@ class AssessRecord
    */
   public function getGbAssessMeta() {
     $this->parseData();
+    $out = [];
+    // Teachers and tutors only: students load the same gradebook endpoints.
+    if ($this->teacherInGb && ($items = $this->getPendingAiChecks())) {
+      $states = array_count_values(array_column($items, 'state'));
+      $out['ai_pending'] = ['suggested' => $states['suggested'] ?? 0,
+        'failed' => $states['failed'] ?? 0, 'items' => $items];
+    }
     $scoresInGb = $this->assess_info->getSetting('scoresingb');
     // TODO: get latepass status
     $out['starttime'] = intval($this->assessRecord['starttime']);
@@ -3721,25 +4224,13 @@ class AssessRecord
     $out['lastchange_disp'] = tzdate("n/j/y, g:i a", intval($this->assessRecord['lastchange']));
     $out['timeontask'] = intval($this->assessRecord['timeontask']);
 
-    if (!$this->teacherInGb && (
-      $scoresInGb == 'never' ||
-      ($scoresInGb == 'after_due' && time() < $this->assess_info->getSetting('enddate')) ||
-      ($scoresInGb == 'after_lp' && time() < $this->assess_info->getSetting('latepass_enddate')) ||
-      ($scoresInGb == 'manual' && ($this->assessRecord['status2']&1) === 0))
-    ) {
+    if (!$this->canViewRecordedGrade()) {
       // don't show overall score;
       $out['gbscore'] = "N/A";
       $out['scored_version'] = 0;
     } else {
-      $out['scored_version'] = $this->data['scored_version'];
-      if ($scoresInGb =='after_take' &&
-        $this->data['assess_versions'][$out['scored_version']]['status'] < 1 &&
-        !isset($this->data['scoreoverride'])
-      ) {
-        $out['gbscore'] = 'N/A';
-      } else {
-        $out['gbscore'] = floatval($this->assessRecord['score']);
-      }
+      $out['scored_version'] = $this->data['scored_version'] ?? 0;
+      $out['gbscore'] = floatval($this->assessRecord['score']);
       if (isset($this->data['scoreoverride'])) {
         $out['scoreoverride'] = $this->data['scoreoverride'];
       }
@@ -3766,16 +4257,10 @@ class AssessRecord
     $by_question = ($this->assess_info->getSetting('submitby') == 'by_question');
     $out = array();
 
-    $scored_aver = $by_question ? 0 : $this->data['scored_version'];
+    $scored_aver = $by_question ? 0 : ($this->data['scored_version'] ?? 0);
 
-    // if not showing scores, show last submitted ver
-    $scoresInGb = $this->assess_info->getSetting('scoresingb');
-    if (!$this->teacherInGb && (
-      $scoresInGb == 'never' ||
-      ($scoresInGb == 'after_due' && time() < $this->assess_info->getSetting('enddate')) ||
-      ($scoresInGb == 'after_lp' && time() < $this->assess_info->getSetting('latepass_enddate')) ||
-      ($scoresInGb == 'manual' && ($this->assessRecord['status2']&1) === 0))
-    ) {
+    // Avoid identifying the highest-scored attempt while grades are held.
+    if (!$this->canViewRecordedGrade()) {
       $scored_aver = 0;
     }
 
@@ -3805,7 +4290,6 @@ class AssessRecord
       $aver = $this->data['assess_versions'][$av];
     }
     $by_question = ($this->assess_info->getSetting('submitby') == 'by_question');
-    $scoresInGb = $this->assess_info->getSetting('scoresingb');
     $out = array(
       'score' => "N/A",  //default
       'lastchange' => $aver['lastchange'],
@@ -3814,13 +4298,7 @@ class AssessRecord
     );
     $qVerToGet = $by_question ? 'scored' : $av;
 
-    if ($this->teacherInGb ||
-      $scoresInGb == 'immediately' ||
-      ($scoresInGb == 'after_take' && $aver['status'] == 1) ||
-      ($scoresInGb == 'after_due' && time() > $this->assess_info->getSetting('enddate')) ||
-      ($scoresInGb == 'after_lp' && time() > $this->assess_info->getSetting('latepass_enddate')) ||
-      ($scoresInGb == 'manual' && ($this->assessRecord['status2']&1) === 1)
-    ) {
+    if ($this->canViewGradebookScore($aver['status'])) {
       $out['score'] = $aver['score'];
       $showScores = true;
     } else {
@@ -3845,7 +4323,7 @@ class AssessRecord
       }
       $out['endmsg'] = AssessUtils::getEndMsg(
         $this->assess_info->getSetting('endmsg'),
-        $aver['score'],
+        $this->getSummaryScore($av),
         $this->assess_info->getSetting('points_possible')
       );
       if ($this->assess_info->getSetting('singleshowwork') & 8) {
@@ -3992,17 +4470,7 @@ class AssessRecord
     $qdata = $this->data['assess_versions'][$aver]['questions'][$qn]['question_versions'][$qver];
 
     $scoresInGb = $this->assess_info->getSetting('scoresingb');
-    if ($this->teacherInGb ||
-      $scoresInGb == 'immediately' ||
-      ($scoresInGb == 'after_take' && $this->data['assess_versions'][$aver]['status'] == 1) ||
-      ($scoresInGb == 'after_due' && time() > $this->assess_info->getSetting('enddate')) ||
-      ($scoresInGb == 'after_lp' && time() > $this->assess_info->getSetting('latepass_enddate')) ||
-      ($scoresInGb == 'manual' && ($this->assessRecord['status2']&1) === 1)
-    ) {
-      $showScores = true;
-    } else {
-      $showScores = false;
-    }
+    $showScores = $this->canViewGradebookScore($this->data['assess_versions'][$aver]['status']);
 
     $GLOBALS['useeditor'] = 'review'; //hacky
     if ($dispqn !== null) {
@@ -4014,6 +4482,9 @@ class AssessRecord
     $GLOBALS['capturedrawinit'] = true;
 
     $out = $this->getQuestionObject($qn, $showScores, true, $generate_html, $by_question ? $qver : $aver, $showScores ? 'scored' : 'last', true);
+    if ($this->teacherInGb && ($items = $this->getAiChecks($aver, $qn, $qver))) {
+      $out['ai_checks'] = $items;
+    }
 
     $out['showscores'] = $scoresInGb;
     $this->dispqn = null;
@@ -4026,7 +4497,7 @@ class AssessRecord
       }
       $out['qowner'] = $this->assess_info->getQuestionSetData($out['qsetid'])['ownerid'];
       $out['seed'] = $qdata['seed'];
-      if (isset($qdata['scoreoverride'])) {
+      if ($showScores && isset($qdata['scoreoverride'])) {
         $out['scoreoverride'] = $qdata['scoreoverride'];
       }
       $out['timeactive'] = $this->calcTimeActive($qdata);
@@ -4170,6 +4641,9 @@ class AssessRecord
         if (isset($this->data['scoreoverride'])) {
           $changes['gen'] = ['old'=>$this->data['scoreoverride'], 'new'=>''];
           unset($this->data['scoreoverride']);
+          // Retotalling replaces this with any eligible score. There may
+          // be no submitted attempt to replace a cleared grade.
+          $this->assessRecord['score'] = 0;
         }
         $doRetotal = true;
       } else {
@@ -4500,6 +4974,12 @@ class AssessRecord
         $stm = $this->DBH->prepare("UPDATE imas_exceptions SET timeext=0 WHERE timeext<>0 AND assessmentid=? AND itemtype='A' AND userid=?");
         $stm->execute(array($this->curAid, $this->curUid));
     }
+    // A replacement version is unstarted. Do not keep a deleted grade
+    // if there is no remaining submission and no whole-assessment override.
+    if ($type === 'attempt' && !isset($this->data['scoreoverride']) &&
+        !in_array(1, array_column($this->data['assess_versions'], 'status'))) {
+      $this->assessRecord['score'] = 0;
+    }
     $this->updateStatus();
     return $replacedDeleted;
   }
@@ -4691,10 +5171,11 @@ class AssessRecord
    * @param  int $subtime    Timestamp question was submitted
    *
    * @param boolean $returnPenalties  Set true to return array of penalties applied (def: false)
+   * @param boolean $figureFraction  Defer rounding a weighted figure result to the final point total
    * @return float  score after penalties if $returnPenalties = false
    *         array(score, array of penalties) if $returnPenalties = true
    */
-  private function scoreAfterPenalty($score, $points, $try, $retry_penalty, $retry_penalty_after, $regen, $regen_penalty, $regen_penalty_after, $duedate, $subtime, $latePenaltyParams, $earlybonus, $timelimitEnd, $overtimePenalty, $returnPenalties = false) {
+  private function scoreAfterPenalty($score, $points, $try, $retry_penalty, $retry_penalty_after, $regen, $regen_penalty, $regen_penalty_after, $duedate, $subtime, $latePenaltyParams, $earlybonus, $timelimitEnd, $overtimePenalty, $returnPenalties = false, $figureFraction = false) {
     $base = $score * $points;
     $penalties = array();
     if ($retry_penalty > 0) {
@@ -4730,7 +5211,11 @@ class AssessRecord
       if ($base < 0) { $base = 0; }
       $penalties[] = array('type'=>'overtime', 'pct'=>$overtimePenalty);
     }
-    $base = round($base + 1e-8, 5); // cut off weird computer arithmetic issues
+    // 9998 × 83/1001 is just below 829.005. Rounding to five decimals
+    // first would give a cent of extra credit at the question level.
+    if (!$figureFraction) {
+      $base = round($base + 1e-8, 5);
+    }
     if ($returnPenalties) {
       return array($base, $penalties);
     } else {
@@ -4841,7 +5326,12 @@ class AssessRecord
 
      if (isset($this->data['autosaves'][$qn])) {
        foreach ($this->data['autosaves'][$qn]['stuans'] as $pn=>$ans) {
-         $out[] = $pn;
+         // A cleared box is saved blank so the old answer stays gone, but it
+         // is not an answer.
+         $text = is_array($ans) ? implode('', $ans) : (string) $ans;
+         if (!preg_match('/^[|;\s]*$/', $text)) {
+           $out[] = $pn;
+         }
        }
      }
      foreach ($tries as $pn=>$try) {
@@ -4849,7 +5339,7 @@ class AssessRecord
          $out[] = $pn;
        }
      }
-     return array_unique($out);
+     return array_values(array_unique($out));
    }
 
   /**

@@ -5,6 +5,7 @@
       :tip="scoreTip"
       tabindex="0"
     >
+      <span v-if="hasRecordedScore" class="sronly">{{ $t('qdetails-gbscore') }}</span>
       {{ scoreDisplay }}
     </tooltip-span>
     <tooltip-span
@@ -61,17 +62,24 @@ export default {
     dispqn () {
       return parseInt(this.qn) + 1;
     },
+    hasRecordedScore () {
+      // a waiting answer has no score to record yet
+      if (this.curQData.parts?.some(part => part.req_manual) && !(this.curQData.gbscore > 0)) {
+        return false;
+      }
+      return this.showscore && this.curQData.gbscore != null && this.curQData.tries_max > 1;
+    },
     scoreDisplay () {
       if (this.dispqn === 0) {
         return '';
-      } else if (this.showscore && this.curQData.hasOwnProperty('gbscore') && this.curQData.tries_max > 1) {
+      } else if (this.hasRecordedScore) {
         return this.curQData.gbscore + '/' + this.$t('header-pts', {n: this.curQData.points_possible});
       } else {
         return this.$t('header-pts', {n: this.curQData.points_possible});
       }
     },
     scoreTip () {
-      if (this.showscore && this.curQData.hasOwnProperty('gbscore') && this.curQData.tries_max > 1) {
+      if (this.hasRecordedScore) {
         return this.$t('qdetails-gbscore');
       } else {
         return this.$t('header-possible', {n: this.curQData.points_possible});

@@ -82,7 +82,9 @@ function stemUnfinished($cid, $uid = null)
 
 /**
  * Answers waiting for a person to grade them, by the same test as course/report-ungraded.php: the latest try
- * of the latest version of a question is marked -2 and has no score override or comment.
+ * of the latest version of a question is marked -2 and has no score override. A comment is not a score.
+ * Also answers with an AI suggestion, or a failed AI check, that the teacher has not decided (stemAiWaiting).
+ * Scored work is only decoded for hand-graded assessments and for records flagged as having an AI check waiting.
  * @return array aid => uid => list of ['qn'=>0-based question, 'attempt'=>0-based attempt]
  */
 function stemUngraded($cid, $aids, $uid = null)
@@ -93,35 +95,90 @@ function stemUngraded($cid, $aids, $uid = null)
         return $out;
     }
     $ph = Sanitize::generateQueryPlaceholders($aids);
-    $stm = $DBH->prepare("SELECT iar.assessmentid,iar.userid,iar.scoreddata FROM imas_assessments AS ia
+    $hand = array_values(array_intersect(stemHandGradedAids($cid), $aids));
+    $handSql = count($hand) == 0 ? '' : 'ia.id IN (' . Sanitize::generateQueryPlaceholders($hand) . ') OR ';
+    // status2 bits 2 and 4: an AI suggestion or a failed AI check waits (assess2/AssessRecord.php)
+    $stm = $DBH->prepare("SELECT iar.assessmentid,iar.userid,iar.scoreddata,iar.status2,ia.showscores
+        FROM imas_assessments AS ia
         JOIN imas_assessment_records AS iar ON iar.assessmentid=ia.id
         JOIN imas_students AS istu ON istu.userid=iar.userid AND istu.courseid=ia.courseid
         WHERE ia.courseid=? AND (ia.submitby='by_question' OR (iar.status&64)=64) AND iar.lastchange>0
-            AND ia.id IN ($ph)" . ($uid === null ? '' : ' AND iar.userid=?'));
-    $stm->execute(array_merge([$cid], array_values($aids), $uid === null ? [] : [$uid]));
+            AND ia.id IN ($ph) AND ($handSql(iar.status2&6)>0)" . ($uid === null ? '' : ' AND iar.userid=?'));
+    $stm->execute(array_merge([$cid], array_values($aids), $hand, $uid === null ? [] : [$uid]));
     while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
         $data = json_decode(Sanitize::gzexpand($row['scoreddata']), true);
         if (isset($data['scoreoverride'])) {
             continue; // the teacher has set the score for the whole assignment
         }
+        $ai = ($row['status2'] & 6) > 0;
+        $found = [];
+        $credited = []; // AI checks on parts that another try already answered exactly
         foreach (($data['assess_versions'] ?? []) as $attempt => $aver) {
             foreach ($aver['questions'] as $qn => $q) {
+                $item = ['qn' => $qn, 'attempt' => $attempt, 'attempts' => count($data['assess_versions'])];
+                $state = $ai ? stemAiWaiting($q, $row['showscores'] === 'during') : null;
+                if ($state === 'waiting') {
+                    $found[] = $item;
+                    continue;
+                }
                 $qver = end($q['question_versions']);
                 if (isset($qver['scoreoverride']) && !is_array($qver['scoreoverride'])) {
                     continue; // a single-score question the teacher has scored
                 }
                 foreach (($qver['tries'] ?? []) as $pn => $part) {
                     $lasttry = end($part);
-                    if (($lasttry['raw'] ?? 0) == -2 && !isset($qver['scoreoverride'][$pn]) && empty($qver['feedback'])) {
-                        $out[$row['assessmentid']][$row['userid']][] = ['qn' => $qn, 'attempt' => $attempt,
-                            'attempts' => count($data['assess_versions'])];
-                        break;
+                    if (($lasttry['raw'] ?? 0) == -2 && !isset($qver['scoreoverride'][$pn])) {
+                        $found[] = $item;
+                        continue 2;
                     }
+                }
+                if ($state === 'credited') {
+                    $credited[] = $item;
                 }
             }
         }
+        // The record's flag says something is undecided (a retry penalty can leave a suggestion worth more
+        // than the later exact answer), so never drop a flagged student from the list.
+        $found = $found ?: $credited;
+        if ($found) {
+            $out[$row['assessmentid']][$row['userid']] = $found;
+        }
     }
     return $out;
+}
+
+/**
+ * Whether any version of one stored question has an AI check the teacher has not decided with a score.
+ * A comment alone does not decide it.
+ * @param bool $allTries true when every try counts toward the score, else only the last one does
+ * @return string|null 'waiting', or 'credited' when the only such parts were also answered exactly
+ */
+function stemAiWaiting($question, $allTries)
+{
+    if (!empty($question['withdrawn'])) {
+        return null;
+    }
+    $result = null;
+    foreach ($question['question_versions'] as $qver) {
+        if (!empty($qver['singlescore']) ||
+            (isset($qver['scoreoverride']) && !is_array($qver['scoreoverride']))) {
+            continue;
+        }
+        foreach (($qver['tries'] ?? []) as $pn => $tries) {
+            if (isset($qver['scoreoverride'][$pn])) {
+                continue;
+            }
+            $counted = $allTries ? $tries : array_slice($tries, -1);
+            if (!array_filter($counted, function ($try) { return isset($try['aicheck']); })) {
+                continue;
+            }
+            if (!array_filter($counted, function ($try) { return ($try['raw'] ?? 0) >= 1; })) {
+                return 'waiting';
+            }
+            $result = 'credited';
+        }
+    }
+    return $result;
 }
 
 /**
@@ -144,7 +201,10 @@ function stemHandGradedAids($cid)
 /** Everything in the class that waits to be graded, or one student's share, keyed as stemUngraded returns it */
 function stemWaiting($cid, $uid = null)
 {
-    return stemUngraded($cid, stemHandGradedAids($cid), $uid);
+    global $DBH;
+    $stm = $DBH->prepare('SELECT id FROM imas_assessments WHERE courseid=?');
+    $stm->execute([$cid]);
+    return stemUngraded($cid, $stm->fetchAll(PDO::FETCH_COLUMN, 0), $uid);
 }
 
 /**
@@ -176,7 +236,7 @@ function stemGroups($cid, $aids, $roster, $ungraded = null)
     }
     $limits = stemSectionLimits($cid);
     if ($ungraded === null) {
-        $ungraded = stemUngraded($cid, array_intersect($aids, stemHandGradedAids($cid)));
+        $ungraded = stemUngraded($cid, $aids);
     }
 
     foreach ($aids as $aid) {
