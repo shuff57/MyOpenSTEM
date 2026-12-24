@@ -157,6 +157,13 @@ export default {
     }
   },
   watch: {
+    assessInfoLoaded (loaded) {
+      // the breadcrumb ends with the assignment's name, once the server has said this student may see it
+      const crumb = document.getElementById('stem-crumb');
+      if (loaded && crumb && store.assessInfo.name) {
+        crumb.textContent = store.assessInfo.name;
+      }
+    },
     claimBlocked (blocked) {
       this.setClaimBlocked(blocked);
     }

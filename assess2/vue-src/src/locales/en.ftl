@@ -286,6 +286,7 @@ header-possible =
         *[other] {$n} points possible
     }
 header-answered = Answered: {$n}/{$tot}
+header-answered_key = Answered ●: {$n}/{$tot}
 header-to_retry = {$n} to try again
 header-drills_completed = Drills completed: {$n}/{$tot}
 header-assess_submit = Turn in
@@ -427,6 +428,8 @@ summary-no_total = Your work is turned in.
 summary-teacher_has_it = Your teacher can see it now.
 summary-not_turned_in = Not turned in yet.
 summary-saved_not_turned_in = Saved. Not turned in yet.
+summary-find_in = You can find this any time in
+summary-grades = Grades
 summary-next_due = Next: {$name} · {$due}
 summary-viewwork_work = You can view your work in the gradebook.
 summary-viewwork_work_after = You can view your work in the gradebook after the due date.
@@ -679,7 +682,8 @@ gradebook-back_grades = Back to your grades
 gradebook-show_instructions = Show instructions
 gradebook-hide_instructions = Hide instructions
 gradebook-grade_title = Grade work
-gradebook-more_waiting = {$n} more to grade after this one.
+gradebook-saved_position = Saved. {$done} of {$total} graded, {$left} left.
+gradebook-still_saving = Still saving. Keep this page open.
 gradebook-position = {$done} of {$total} graded
 gradebook-teacher_comment = Your teacher's comment
 gradebook-all_graded = That was the last one waiting.

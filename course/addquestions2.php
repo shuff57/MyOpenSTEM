@@ -413,13 +413,13 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=6\"></script>";
     }
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>";
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=122323\"></script>";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=122323r6\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=080818\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122222f\" type=\"text/css\" />";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122323r6b\" type=\"text/css\" />";
     if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122323c\" type=\"text/css\" />";
+        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122323r6\" type=\"text/css\" />";
     }
     $placeinhead .= '<script>
         $(function() {
@@ -474,6 +474,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
             // what only acts on ticked questions stays out of the way until there is one
             $("#addbar").find("button.secondary, button[data-needs-tick]").prop("hidden", none);
             $("#addbar > .dropdown:not(.splitbtn)").prop("hidden", none);
+            $("#addbar > .stem-tick-first").prop("hidden", !none);
         }
         $(function() {
             stemAddbarState();
@@ -597,7 +598,7 @@ if ($overwriteBody==1) {
 				<p class="authoring-subtitle">
                     <span id="pttotal">0</span> <?php echo _('points'); ?>
                     <?php if ($hiddenFromStudents && $aver > 1) { ?>
-                        <span class="assignment-visibility"><?php echo _('Hidden from students'); ?></span>
+                        <span class="assignment-visibility"><?php echo _('Saved, hidden from students'); ?></span>
                     <?php } ?>
                 </p>
 			</div>
@@ -646,6 +647,8 @@ if ($overwriteBody==1) {
 	<h2><?php echo _("Warning") ?></h2>
 	<p><?php echo _('Students have started this assignment, so questions can\'t be added or removed. If you change points, their scores are worked out again.'); ?>
 	</p>
+	<p><?php printf(_('To change the questions, make a copy: on the %s, press Options beside this assignment and choose Copy. No student work comes with the copy, so its questions can be changed.'),
+		'<a href="course.php?cid='.$cid.'&amp;folder=0">'._('class page').'</a>'); ?></p>
 	<p><a href="isolateassessgrade.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>" target="_blank">
 		<?php echo _('View Scores');?>
 	</a>
@@ -758,7 +761,7 @@ if ($overwriteBody==1) {
         <button type="button" class="primary" onclick="addusingdefaults(false)">
             <?php echo _('Add selected questions'); ?>
         </button><button type="button" class="primary dropdown-toggle arrow-down" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-            <span class="sr-only"><?php echo _('Options for adding'); ?></span>
+            <?php echo _('Options'); ?><span class="sr-only"> <?php echo _('for adding'); ?></span>
         </button>
         <ul class="dropdown-menu">
             <li><a href="#" role="button" onclick="addusingdefaults(false); return false;">
@@ -772,6 +775,7 @@ if ($overwriteBody==1) {
             </a></li>
         </ul>
     </div>
+    <span class="stem-tick-first"><?php echo _('Tick a question first'); ?></span>
     <button type="button" class="secondary" onclick="previewsel('selq')">
         <?php echo _('Preview Selected'); ?>
     </button>
@@ -783,7 +787,7 @@ if ($overwriteBody==1) {
     </button>
     <div class="dropdown inlinediv">
         <button type="button" class="plain dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="<?= _('More selection actions') ?>" data-needs-tick="1">
-        ⋮
+        <?php echo _('More'); ?>
         </button>
         <ul class="dropdown-menu">
             <li><a href="#" role="button" onclick="toggleWrongLibFlags(1); return false;">

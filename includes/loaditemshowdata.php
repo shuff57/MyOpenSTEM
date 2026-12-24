@@ -134,7 +134,7 @@ function loadItemShowData($items,$onlyopen,$viewall,$inpublic=false,$ispublic=fa
 					if (preg_match('/(^|,|~)\.?\d/', $scores[0])) {
 						//ptsstatus: 1: some questions unattempted, 2: all questions attempted
 						$itemshowdata[$typelookups['Assessment'][$line['assessmentid']]]['ptsstatus'] = (strpos($scores[0],"-1")===false)?2:1;
-						$itemshowdata[$typelookups['Assessment'][$line['assessmentid']]]['ptsearned'] = getpts($scores[0]);
+						$itemshowdata[$typelookups['Assessment'][$line['assessmentid']]]['ptsearned'] = itemShowPts($scores[0]);
 					}
 				}
 			}
@@ -318,7 +318,8 @@ function upsendexceptions(&$items) {
 	   }
 }
 
-function getpts($scs) {
+// not "getpts": the gradebook and score pages that load this file declare their own
+function itemShowPts($scs) {
 	$tot = 0;
   	foreach(explode(',',$scs) as $sc) {
 		$qtot = 0;

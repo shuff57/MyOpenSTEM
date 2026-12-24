@@ -5,7 +5,6 @@
       :tip="scoreTip"
       tabindex="0"
     >
-      <icons name="square-check" alt="qdetails-gbscore"/>
       {{ scoreDisplay }}
     </tooltip-span>
     <tooltip-span

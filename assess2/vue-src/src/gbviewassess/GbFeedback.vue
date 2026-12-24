@@ -1,5 +1,5 @@
 <template>
-  <div v-show="show">
+  <div v-show="show" :class="{ 'gb-fbopen': opened }" @focusin="opened = canedit">
     <span :id="'fblbl'+qn">{{ label || (!username ?
       $t('gradebook-feedback') :
       $t('gradebook-feedback_for', {name: username}))
@@ -45,7 +45,8 @@ export default {
   },
   data: function () {
     return {
-      rendered: false
+      rendered: false,
+      opened: false
     };
   },
   methods: {

@@ -15,6 +15,9 @@
           <p v-if="ainfo.submitby === 'by_question' && !ainfo.is_lti">
             {{ $t(allAnswered ? 'summary-all_answered' : 'summary-nothing_to_turn_in') }}
           </p>
+          <p v-if="!ainfo.is_lti && !ainfo.is_diag && !ainfo.in_practice && ainfo.showscores !== 'none' && Number(ainfo.cntingb) !== 0">
+            {{ $t('summary-find_in') }} <a :href="gradesUrl">{{ $t('summary-grades') }}</a>.
+          </p>
           <previous-attempts v-if="!manyAttempts && hasAttempts" :links-only="true" />
         </div>
 
@@ -126,6 +129,9 @@ export default {
     allAnswered () {
       const questions = store.assessInfo.questions || [];
       return questions.length > 0 && questions.every(q => q.try > 0 || q.status === 'attempted');
+    },
+    gradesUrl () {
+      return store.APIbase + '../course/gradebook.php?cid=' + store.cid;
     },
     nextDue () {
       return store.assessInfo.submitby === 'by_assessment' ? (window.stemNextDue || null) : null;

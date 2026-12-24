@@ -47,7 +47,7 @@ echo '<div class="breadcrumb">' . $curBreadcrumb . '&gt; ' . $pagetitle . '</div
 echo '<div class="pagetitle"><h1>' . $pagetitle . '</h1></div>';
 
 if ($result !== null) {
-    echo stemNewStudentsHtml($result, $GLOBALS['basesiteurl'], $cid);
+    echo stemNewStudentsHtml($result, $GLOBALS['basesiteurl'], $cid, $coursename);
 }
 
 if ($result === null || count($result['unread']) > 0 || $result['toomany']) {

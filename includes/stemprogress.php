@@ -528,19 +528,27 @@ function stemHelpList($help, $cid)
     if (count($help) == 0) {
         return '';
     }
+    $canMessage = stemMessageSetting($cid) < 4;
     $out = '<section class="stem-help" aria-labelledby="stem-help-heading"><h2 id="stem-help-heading">'
         . sprintf(_('May need help (%d)'), count($help)) . '</h2><ul>';
     foreach ($help as $row) {
         $why = stemHelpWhy($row);
         $out .= '<li><a href="gradebook.php?cid=' . intval($cid) . '&amp;stu=' . intval($row['uid']) . '">'
             . Sanitize::encodeStringForDisplay($row['name']) . '</a> <span>'
-            . Sanitize::encodeStringForDisplay(implode(' · ', $why)) . '</span></li>';
+            . Sanitize::encodeStringForDisplay(implode(' · ', $why)) . '</span>';
+        if ($canMessage) {
+            $out .= ' <a class="stem-help-message" href="../msgs/msglist.php?cid=' . intval($cid) . '&amp;add=new&amp;to='
+                . intval($row['uid']) . '">' . _('Message') . '<span class="sr-only"> '
+                . Sanitize::encodeStringForDisplay($row['name']) . '</span></a>';
+        }
+        $out .= '</li>';
     }
-    return $out . '</ul><p>' . _('Most urgent first. Listed: two or more past-due assignments not finished, or under 60% of the points on graded work.') . '</p></section>';
+    return $out . '</ul><p>' . _('Most urgent first. Listed: two or more past-due assignments not finished, or under 60% of the points on graded work.')
+        . ' ' . _('The % in the gradebook can be lower: there, missing work and work not graded yet count as 0.') . '</p></section>';
 }
 
 // The class page's confirmation after "Assign to students": what was assigned and when students get it.
-function stemAssignedNotice($cid, $aid, $items, $noStudents = false)
+function stemAssignedNotice($cid, $aid, $items, $className, $noStudents = false)
 {
     global $DBH;
     $stm = $DBH->prepare('SELECT a.name,a.startdate,a.enddate,a.date_by_lti,i.id AS itemid FROM imas_assessments AS a
@@ -550,8 +558,11 @@ function stemAssignedNotice($cid, $aid, $items, $noStudents = false)
     if ($row === false) {
         return '';
     }
-    $said = [sprintf($noStudents ? _('“%s” is ready. Add students so they can see it.') : _('“%s” is assigned to your class.'),
-        Sanitize::encodeStringForDisplay($row['name']))];
+    $name = Sanitize::encodeStringForDisplay($row['name']);
+    $said = [sprintf(_('Assigned “%1$s” to %2$s.'), $name, Sanitize::encodeStringForDisplay($className))];
+    if ($noStudents) {
+        $said[] = _('Add students so they can see it.');
+    }
     if ($row['date_by_lti'] == 0 && $row['startdate'] > time()) {
         $said[] = sprintf(_('Students will first see it %s.'), tzdate('D n/j, g:i a', $row['startdate']));
     }
@@ -561,7 +572,19 @@ function stemAssignedNotice($cid, $aid, $items, $noStudents = false)
     if (stemInClosedFolder($items, (int) $row['itemid'])) {
         $said[] = _('It is in a folder your students can\'t open right now.');
     }
-    return '<p class="stem-done" role="status">' . implode(' ', $said) . '</p>';
+    $first = array_shift($said);
+    return '<div class="stem-done" role="status"><p><span class="stem-done-mark" aria-hidden="true">&#10003;</span> <strong>'
+        . $first . '</strong></p>' . ($said ? '<p>' . implode(' ', $said) . '</p>' : '') . '</div>';
+}
+
+/** @return bool[] which of the three setup steps are done: students added, an assignment made, one assigned */
+function stemSetupDone($cid, $students)
+{
+    global $DBH;
+    $stm = $DBH->prepare('SELECT COUNT(*),SUM(avail>0) FROM imas_assessments WHERE courseid=?');
+    $stm->execute([$cid]);
+    [$made, $shown] = $stm->fetch(PDO::FETCH_NUM);
+    return [$students > 0, $made > 0, $shown > 0];
 }
 
 /**
@@ -571,20 +594,17 @@ function stemAssignedNotice($cid, $aid, $items, $noStudents = false)
  */
 function stemSetupList($cid, $students, $newAssignmentUrl)
 {
-    global $DBH;
-    $stm = $DBH->prepare('SELECT COUNT(*),SUM(avail>0) FROM imas_assessments WHERE courseid=?');
-    $stm->execute([$cid]);
-    [$made, $shown] = $stm->fetch(PDO::FETCH_NUM);
+    [$added, $made, $shown] = stemSetupDone($cid, $students);
     $steps = [
-        [_('Add your students'), $students > 0, 'addstudents.php?cid=' . (int) $cid, _('Add students'), ''],
-        [_('Make an assignment'), $made > 0, $newAssignmentUrl, _('New assignment'), ''],
-        [_('Assign it to your class'), $shown > 0, '', '', _('Add questions to the assignment, then choose Assign to students.')],
+        [_('Add your students'), $added, 'addstudents.php?cid=' . (int) $cid, _('Add students'), ''],
+        [_('Make an assignment'), $made, $newAssignmentUrl, _('New assignment'), ''],
+        [_('Assign it to your class'), $shown, '', '', _('Add questions to the assignment, then choose Assign to students.')],
     ];
     if (!in_array(false, array_column($steps, 1), true)) {
         return '';
     }
     $current = true;
-    $out = '<div class="stem-setup' . ($students > 0 ? '' : ' stem-no-students') . '"><h2>' . _('Get your class ready') . '</h2>'
+    $out = '<div id="class-setup" class="stem-setup' . ($students > 0 ? '' : ' stem-no-students') . '"><h2>' . _('Get your class ready') . '</h2>'
         . '<p class="stem-setup-count">' . sprintf(_('%1$d of %2$d done'), count(array_filter(array_column($steps, 1))), count($steps))
         . '</p><ol>';
     foreach ($steps as [$name, $done, $url, $button, $how]) {

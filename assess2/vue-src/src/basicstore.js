@@ -14,6 +14,7 @@ export const store = reactive({
   autoSaving: false,
   saveFailed: false,
   submittingQns: [],
+  unreadable: {}, // questions on screen whose answer box says it can't be read
   errorMsg: null,
   confirmObj: null,
   inProgress: false,

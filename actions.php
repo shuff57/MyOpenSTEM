@@ -921,6 +921,18 @@ require_once "includes/sanitize.php";
 			echo $pagetopper;
 			echo '<p role="status">', $joinSaid, '</p>';
 		}
+		if (!empty($joinDone)) { // what is waiting, so opening the class has a reason
+			require_once 'includes/stemstatus.php';
+			$joinWork = stemOpenWork((int)$_POST['cid'], $userid);
+			$joinDue = array_filter(array_column($joinWork, 'enddate'), function ($end) { return $end < 2000000000; });
+			if ($joinWork) {
+				echo '<p class="stem-join-work">', sprintf(ngettext('%d assignment to do', '%d assignments to do', count($joinWork)), count($joinWork));
+				if ($joinDue) {
+					echo ', ', sprintf(count($joinWork) > 1 ? _('first due %s') : _('due %s'), tzdate('D n/j', min($joinDue)));
+				}
+				echo '.</p>';
+			}
+		}
 		echo '<p class="stem-joined"><a class="abutton primary" href="course/course.php?cid=', Sanitize::courseId($_POST['cid']), '&folder=0">',
 			sprintf(_('Open %s'), $classname), '</a></p>';
 		echo '</div>';

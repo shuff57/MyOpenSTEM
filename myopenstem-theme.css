@@ -50,7 +50,6 @@
 @media print {
     details.stem-menu,
     .stem-unread,
-    .stem-switch-course,
     .stem-workspace-brand > span:last-child {
         display: none;
     }
@@ -138,11 +137,6 @@
 }
 .stem-course-more-tools {
     margin-block: .55rem 1rem;
-}
-.stem-course-more-tools > summary {
-    padding-block: .45rem;
-    font-weight: 600;
-    cursor: pointer;
 }
 .itemhdr:has(> .stem-assessment-row-actions) {
     display: grid;

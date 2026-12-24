@@ -129,8 +129,7 @@ body.stem-reporting {
 }
 
 .stem-reporting .stem-roster-enrollment {
-    margin-block-start: .45rem;
-    border-block-start: 1px solid var(--stem-border);
+    margin-block-start: .75rem;
 }
 
 .stem-reporting .stem-roster-row-actions ul {

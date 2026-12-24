@@ -81,6 +81,11 @@ body.stem-enrollment {
     font: inherit;
 }
 
+/* an ID and a key are short, so their boxes are too */
+.stem-enrollment .enrollment-field input {
+    max-inline-size: 20rem;
+}
+
 .stem-enrollment .enrollment-problem {
     padding: .7em .9em;
     border: 1px solid #e3a3a3;

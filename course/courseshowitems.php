@@ -137,6 +137,11 @@ function getBlockDD($blocktype, $i, $parent, $bnum, $blockid, $name)
     $out .= '</div>';
     return $out;
 }
+// the word a teacher scans for, ahead of the dates
+function stemDateState($key, $word)
+{
+    return '<span class="stem-date-state stem-date-' . $key . '">' . $word . '</span> &middot; ';
+}
 function getAssessDD($i, $typeid, $parent, $itemid, $thisaddassess, $ver, $name)
 {
     global $cid, $staticroot;
@@ -993,7 +998,9 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 echo $stemStatusLine;
 
                 if ($line['enddate'] != 2000000000) {
-                    echo "<BR> $endname $enddate \n";
+                    echo '<BR> ', $canedit ? stemDateState('open', _('Open')) : '', "$endname $enddate \n";
+                } else if ($canedit) {
+                    echo '<BR> ', stemDateState('open', _('Open')), _('no due date'), "\n";
                 }
                 if ($canedit) {
                     // late passes are set in the assignment's settings
@@ -1031,6 +1038,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 if (isset($studentid)) {
                     echo sprintf(_('Was due %s.'), $enddate);
                 } else if ($line['ver'] > 1) {
+                    echo $canedit ? stemDateState('past', _('Past due')) : '';
                     echo sprintf(_('Was due %s. Students can still practice.'), $enddate);
                 } else {
                     echo sprintf(_('Past Due Date of %s.  Showing as Review'), $enddate) . '.';
@@ -1146,10 +1154,12 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                     $show = _('Waiting for date to be set via LTI');
                 } else {
                     if ($now < $line['startdate']) {
-                        $show = $line['enddate'] == 2000000000 ? sprintf(_('Scheduled: opens %s, no due date'), $startdate) :
-                            sprintf(_('Scheduled: opens %1$s, due %2$s'), $startdate, $enddate);
+                        $show = stemDateState('later', _('Not open yet')) . ($line['enddate'] == 2000000000 ?
+                            sprintf(_('Opens %s, no due date'), $startdate) :
+                            sprintf(_('Opens %1$s, due %2$s'), $startdate, $enddate));
                     } else {
-                        $show = sprintf(_('Available %1$s until %2$s'), $startdate, $enddate);
+                        $show = ($line['enddate'] < $now ? stemDateState('past', _('Past due')) : '')
+                            . sprintf(_('Available %1$s until %2$s'), $startdate, $enddate);
                     }
                     if ($line['reviewdate'] > 0 && $line['enddate'] != 2000000000 && $now >= $line['startdate']) {
                         if ($line['ver'] > 1) {

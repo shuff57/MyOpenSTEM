@@ -149,6 +149,10 @@ sections higher up:
 | Grading 4, 2026-12-23 | B, decisions and memory | Cognitive Load, Hick, Miller, Serial Position, Tesler | 7.05 | 7.3 | 6.9 | 7.1 | 331f8f95c |
 | Grading 4, 2026-12-23 | C, familiar patterns and forgiving input | Jakob, Postel | 7.5 | 7.6 | 7.7 | 7.65 | 331f8f95c |
 | Grading 4, 2026-12-23 | D, time, progress and the end | Doherty, Goal-Gradient, Zeigarnik, Peak-End | 7.7 | 7.9 | 7.8 | 7.85 | 331f8f95c |
+| Grading 5, 2026-12-23 | A, perception and layout | Aesthetic-Usability, Proximity, Von Restorff, Fitts | 6.9 | 7.4 | 7.3 | 7.35 | 8f326cab0 |
+| Grading 5, 2026-12-23 | B, decisions and memory | Cognitive Load, Hick, Miller, Serial Position, Tesler | 7.1 | 7.5 | 7.6 | 7.55 | 8f326cab0 |
+| Grading 5, 2026-12-23 | C, familiar patterns and forgiving input | Jakob, Postel | 7.65 | 7.5 | 8.0 | 7.75 | 8f326cab0 |
+| Grading 5, 2026-12-23 | D, time, progress and the end | Doherty, Goal-Gradient, Zeigarnik, Peak-End | 7.85 | 8.0 | 8.4 | 8.2 | 8f326cab0 |
 
 These four rows use the full 81-picture set, and later runs compare with them. A first grading of the same commit on
 34 scenes gave A 4.7, B 4.2, C 4.2, D 5.0; it is not comparable. Seven scenes (the moment after each action, and slow
@@ -156,6 +160,11 @@ saving) were added before any UI change. That first set also showed no warning f
 the capture skipped key events; typed with real keys, the warning appears.
 
 The first Sonnet grading of the 81 pictures was voided: that seat had consulted an advisor model, so its numbers were not its own. It graded again, alone. Every panel, tester and critic brief now forbids outside help, and the session log is checked for it. Eight of the eleven baseline testers had also consulted one; their runs stand as failures, since help could only have made a pass more likely.
+
+## Grading 5, 2026-12-23
+
+The mean of the four phase means is **7.71** (7.38 at grading 4). Phase D is over 8.0; A, B and C are not. Every gap it
+named was either fixed in the round after it or declined, with the reason, under Choices already decided.
 
 ## Result, 2026-12-23 (second run)
 
@@ -233,6 +242,28 @@ No phase is locked: both gradings judged all four phases at once. The kept choic
 - **Same numbers.** A question that gives every student the same numbers says so in words.
 - **Due time.** A new assignment keeps the class's own stored due time.
 - **Grading queue.** A directly opened answer joins the queue only when it is single-attempt work that is waiting.
+- **One column for students.** Home, joining, class, grades, the player and marked work share one centred column, and
+  the breadcrumb starts at its edge. Teacher pages use the full width.
+- **Leaving new passwords.** Until the list of new students is printed or copied, leaving the page asks first.
+
+Declined after grading 5, with the reason:
+
+- **The rust rule under titles** stays: it is the brand accent.
+- **Topic headings in the question library:** the library has no topic data, and splitting the seed library would
+  change the test data, not the product.
+- **Folding the tools on an empty class page** would hide copy and import from a new teacher.
+- **An answer key while grading:** the written question has no key, so this is a new feature.
+- **One date format everywhere:** the formats are app-wide. Name order already follows whether a list is sorted.
+- **"Add something else"** is the app's own add menu; changing it is a separate job.
+- **A tick box in the header of the student page's table:** "Select all / none" under it does this.
+- **A progress bar part for a retry:** a retry already has its own part and its own words.
+- **A "New" tag on feedback:** the app does not record which comments were read.
+- **"Try again" on a slow check:** a second send is not always safe. The server locks the record and compares try
+  counts, but on a question's first load the page can hold a count for part 1 only, and the server skips parts it was
+  sent no count for. Sending a question again when only a later part was answered could use a second try. A second send
+  after a success is answered "Submission rejected", not with the score. The page says to keep it open.
+- Declined earlier and still so: removing the **Details** button in the question header (it holds the licence and the
+  try history), **uploading a class list file**, and saying that **an unreadable answer "did not use a try"**.
 
 ## Still open (carry forward)
 
