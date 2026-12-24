@@ -87,9 +87,10 @@ $scienceTemplates['punnett-multipart'] = [
     ],
 ];
 ?>
-<details id="quick-question" class="authoring-card quick-question-card" aria-labelledby="quick-question-heading">
+<?php // out of the way until "Write your own question" is pressed ?>
+<details id="quick-question" class="authoring-card quick-question-card" aria-labelledby="quick-question-heading" hidden>
     <summary>
-        <h2 id="quick-question-heading"><?php echo _('Write a question'); ?></h2>
+        <h2 id="quick-question-heading"><?php echo _('Write your own question'); ?></h2>
     </summary>
     <form id="quick-question-form" class="quick-question-form" method="post" enctype="multipart/form-data" action="addquestionssave.php?cid=<?php echo $cid ?>&amp;aid=<?php echo $aid ?>">
         <input type="hidden" name="quicktoken" value="<?php echo $quickToken ?>">
@@ -197,7 +198,7 @@ $scienceTemplates['punnett-multipart'] = [
             <p><img id="quick-figure-preview" alt="" style="max-width: min(100%, 28rem); max-height: 16rem" hidden></p>
         </details>
         <div class="quick-submit-row">
-            <button type="submit" class="primary"><?php echo _('Add to assessment'); ?></button>
+            <button type="submit" class="primary"><?php echo _('Add to assignment'); ?></button>
             <p id="quick-question-status" role="status" aria-live="polite"></p>
         </div>
     </form>

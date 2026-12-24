@@ -26,9 +26,16 @@ $(function() {
         link.addEventListener('click', function() {
             var builder = document.getElementById('quick-question');
             if (builder && builder.tagName === 'DETAILS') {
+                builder.hidden = false;
                 builder.open = true;
             }
         });
+    });
+    // folded up again, it goes back behind its button
+    $('#quick-question').on('toggle', function() {
+        if (!this.open) {
+            this.hidden = true;
+        }
     });
 
     function updateTypedFields(container, answerType) {

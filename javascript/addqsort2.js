@@ -126,10 +126,6 @@ function refreshTable() {
         }
     }
     document.getElementById("curqtbl").innerHTML = generateTable();
-    var curqTable = document.querySelector("#curqtbl table");
-    if (curqTable && typeof labelTableCells === "function") {
-        labelTableCells(curqTable);
-    }
     setupTooltips("#curqtbl");
     updateqgrpcookie();
     initeditor("selector", "div.textsegment", null, true /*inline*/, editorSetup);
@@ -1236,6 +1232,44 @@ function updateqgrpcookie() {
     setCookie("closeqgrp-" + curaid, closegrp.join(","));
 }
 
+// how many questions and points so far, wherever the page says it: some of it comes after the list's own script
+var assignmentTotals = [0, 0];
+function showTotals() {
+    $("#pttotal, [data-stem-points-total]").text(assignmentTotals[1]);
+    $("[data-stem-questions]").text(assignmentTotals[0] === 1 ? _("1 question") : _("%d questions").replace("%d", assignmentTotals[0]));
+}
+$(showTotals);
+
+// Students have started: points show as words until "Change points" is pressed, then as boxes. Saving them
+// goes through stempoints.php, which also updates every score.
+var changingPoints = false;
+function lockedPoints(qid, points, namedBy) {
+    return !changingPoints ? points : '<input type="number" min="0" max="9998" step="1" required name="pts[' + qid + ']" value="' + points + '" ' +
+        (namedBy ? 'aria-labelledby="' + namedBy + '"' : 'aria-label="' + _('Points for questions in group') + '"') + '/>';
+}
+function stemEditPoints(on) {
+    changingPoints = on;
+    refreshTable();
+    document.querySelectorAll("[data-stem-points]").forEach(function (button) { button.hidden = !on; });
+    $("#stem-points-edit, #stem-copy").prop("hidden", on);
+    var first = document.querySelector("#curqtbl input[name^=pts]");
+    if (on && first) {
+        first.focus();
+        first.select();
+        $("#curqtbl input[name^=pts]").on("keydown", function (e) {
+            if (e.key === "Enter") { e.preventDefault(); stemSavePoints(); }
+        });
+    } else {
+        document.getElementById("stem-points-edit").focus();
+    }
+}
+function stemSavePoints() {
+    var form = document.getElementById("stem-points"), boxes = [].slice.call(document.querySelectorAll("#curqtbl input[name^=pts]"));
+    if (!boxes.every(function (box) { return box.reportValidity(); }) || !confirm_textseg_dirty()) { return; }
+    boxes.forEach(function (box) { form.appendChild(box.cloneNode()).type = "hidden"; });
+    form.submit();
+}
+
 function generateTable() {
     olditemarray = itemarray.slice();
     itemcount = itemarray.length;
@@ -1243,25 +1277,32 @@ function generateTable() {
     var ln = 0;
     var pttotal = 0;
     var html = "";
-    var totalcols = 8; // the ID and Avg Time columns are hidden
+    var totalcols = 7; // the ID and Avg Time columns are hidden
     var tottime = 0;
     var totstdev = 0;
     var totcnt = 0;
     var totmissing = false;
 
-    html += "<table cellpadding=5 class='gb questions-in-assessment narrowcards'><thead><tr>";
+    // said once when it is true of every question
+    var samefor = itemarray.reduce(function (all, item) {
+        return item[0] == "text" ? all : all.concat(item.length < 6 ? item[2] : [item]);
+    }, []);
+    var allsame = samefor.length > 1 && samefor.every(function (q) { return (q[7] & 256) == 256; });
+    if (allsame) {
+        html += '<p class="stem-list-note">' + _("Every student gets the same numbers in these questions.") + '</p>';
+    }
+
+    html += "<table cellpadding=5 class='gb questions-in-assessment" + (beentaken ? " stem-started" : "") + "'><thead><tr>";
     if (!beentaken) {
         html += "<th><span class='sr-only'>Select</span></th>";
     }
     html += "<th>" + _("Order") + "</th>";
     //return "<span onclick=\"toggleCollapseTextSegments();//refreshTable();\" style=\"color: grey; font-weight: normal;\" >[<span id=\"collapseexpandsymbol\">"+this.getCollapseExpandSymbol()+"</span>]</span>";
-    html += "<th class='cardtitle'>" + _("Description");
+    html += "<th>" + _("Question");
     html +=
         "</th><th><span class=\"sr-only\">" +
         _("Features") +
         "</span></th><th class='stem-qid'>ID</th><th>" +
-        _("Preview") +
-        "</th><th>" +
         _("Type") +
         "</th><th class='stem-qid'>" +
         _("Avg Time") +
@@ -1278,7 +1319,7 @@ function generateTable() {
             '"/></label></span>';
     }
     html += "</th>";
-    html += "<th>" + _("Actions") + "</th>";
+    html += "<th><span class='sr-only'>" + _("Actions") + "</span></th>";
     html += "</thead><tbody>";
     var text_segment_count = 0;
     var curqnum = 0;
@@ -1384,7 +1425,7 @@ function generateTable() {
                         }
                         html += "</td>";
                         //html += "<td class=\"c nowrap\"><input size=2 class=c id=\"grppts-"+i+"\" value=\""+curgrppoints+"\" data-lastval=\""+curgrppoints+"\"/>";
-                        html += '<td class="c nowrap">' + curgrppoints;
+                        html += '<td class="c nowrap">' + lockedPoints(curitems[0][0], curgrppoints, '');
                         if (itemarray[i][0] > 1) {
                             html += "ea";
                         }
@@ -1428,7 +1469,7 @@ function generateTable() {
                             ":" +
                             curqnum +
                             '" ' + 
-                            (curitems[j][0]=="text" ? 'aria-label="' + _('Text segment') + '"' : '') +
+                            (curitems[j][0]=="text" ? 'aria-label="' + _('Text segment') + '"' : 'aria-labelledby="qsd' + ln + '"') +
                             '/></td><td>';
                     } else {
                         if (itemarray[i][3] == 1) {
@@ -1568,7 +1609,7 @@ function generateTable() {
                         ":" +
                         (curqnum + "-" + j) +
                         '" ' +
-                        (curitems[j][0]=="text" ? 'aria-label="' + _('Text segment') + '"' : '') +
+                        (curitems[j][0]=="text" ? 'aria-label="' + _('Text segment') + '"' : 'aria-labelledby="qsd' + ln + '"') +
                         '/></td><td>';
                     html +=
                         '<button type="button" class="linkbutton" onclick="return ungroupitem(\'' +
@@ -1712,10 +1753,7 @@ function generateTable() {
                     '<svg role="img" viewBox="0 0 24 24" width="16" height="16" stroke="#f66" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><title>' + _('Marked as broken') + '</title><path d="M19.7 1.3 19.6 9 16.2 6.3 13.8 11.3 10.5 8.3 7 11.7 3.6 9.2l0-7.9z" class="a"></path><path d="m19.7 22.9 0-7.8-2-1.4-3.1 4-3.3-3-3.8 3.8-4-3.9v8.4z" class="a"></path></svg>' + 
                     '</span> ';
                 }
-                html += '<td';
-                if (tdclass !== '') {
-                    html += ' class="' + tdclass + '"';
-                }
+                html += '<td class="stem-qdesc ' + tdclass + '"';
                 if (tdtitle !== '') {
                     html += ' title="' + tdtitle + '"';
                 }
@@ -1727,7 +1765,10 @@ function generateTable() {
                     curitems[j][1] +
                     '"/>';
                 
-                html += '<label for="qc'+ln+'" id="qsd'+ln+'">' + curitems[j][2] + "</label>"; //description
+                // the name opens the question; ticking it off is the box's job
+                var openq = "previewq('curqform','qc" + ln + "'," + curitems[j][1] + (beentaken ? ",false" : ",true") + ",false); return false;";
+                html += '<button type="button" class="linkbutton stem-qname" id="qsd' + ln + '" title="' + _("Preview this question") +
+                    '" onclick="' + openq + '">' + curitems[j][2] + "</button>"; //description
                 if (displaymethod == 'drill' && !curisgroup) {
                     // grouped (pool) questions use the group's display name
                     // (see the group header row) instead of an individual one
@@ -1740,7 +1781,7 @@ function generateTable() {
                         'value="' + dispnameval + '" data-lastval="' + dispnameval + '"/></label>';
                 }
                 html += "</td>";
-                html += '<td class="nowrap">';
+                html += '<td class="nowrap stem-qfeat">';
                 if ((curitems[j][7] & 32) == 32) {
                     html += '<span title="' + _('Show Work') + '">' + 
                     '<svg role="img" viewBox="0 0 24 24" width="14" height="14" stroke="black" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><title>' + _('Show Work') + '</title><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>'
@@ -1751,7 +1792,7 @@ function generateTable() {
                     '<svg role="img" viewBox="0 0 24 24" width="14" height="14" stroke="black" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><title>' + _('Has Rubric') + '</title><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>'
                     + '</span>';
                 }
-                if ((curitems[j][7] & 256) == 256) {
+                if (!allsame && (curitems[j][7] & 256) == 256) {
                     html += ' <span class="stem-same-numbers">' + _('Same numbers for all') + '</span>';
                 }
                 if ((curitems[j][7] & 1) == 1) {
@@ -1809,26 +1850,7 @@ function generateTable() {
                 }
                 html += "</td>";
                 html += "<td class='stem-qid'>" + curitems[j][1] + "</td>";
-                if (beentaken) {
-                    html +=
-                        "<td class='stem-qpreview'><button type='button' onClick=\"previewq('curqform','qc" +
-                        ln +
-                        "'," +
-                        curitems[j][1] +
-                        ',false,false)">' +
-                        _("Preview") +
-                        "</button></td>"; //Preview
-                } else {
-                    html +=
-                        "<td class='stem-qpreview'><button type='button' onClick=\"previewq('curqform','qc" +
-                        ln +
-                        "'," +
-                        curitems[j][1] +
-                        ',true,false)">' +
-                        _("Preview") +
-                        "</button></td>"; //Preview
-                }
-                html += "<td>" + curitems[j][3] + "</td>"; //question type
+                html += "<td class='stem-qtype'>" + questionTypeWords(curitems[j][3]) + "</td>";
                 html += "<td class='c stem-qid'>";
                 if (curitems[j][8][3] > 4) {   
                     html +=
@@ -1885,13 +1907,14 @@ function generateTable() {
                             _("Edit part points") + '</a>';
                     }
                     if (beentaken) {
-                        html += "<td>" + curpt + 
+                        html += '<td class="stem-qpts">' + (curitems[j][6] == 1 ? curpt : lockedPoints(curitems[j][0], curpt, 'qsd' + ln)) +
+                            '<span class="stem-pts-word"> ' + _('points') + '</span>' +
                             (curitems[j][9] > 0 ? ECmark : '') +
                             partPointsLink +
                             "</td>";
                     } else {
                         html +=
-                            '<td><input size=2 type=number min=0 step=1 id="pts-' +
+                            '<td class="stem-qpts"><input size=2 type=number min=0 step=1 id="pts-' +
                             i +
                             '" value="' +
                             curpt +
@@ -1899,7 +1922,7 @@ function generateTable() {
                             curpt +
                             '" ' + 
                             'aria-labelledby="qsd' + ln + '"' +
-                            '/>' +
+                            '/><span class="stem-pts-word">&nbsp;' + _('points') + '</span>' +
                             (curitems[j][9] > 0 ? ECmark : '') +
                             partPointsLink +
                             '</td>'; //points
@@ -1909,6 +1932,7 @@ function generateTable() {
                 html +=
                     '<td class="stem-qmenu"><div class="dropdown"><button tabindex=0 class="dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
                 html += questionMenuDots(curisgroup ? curqnum + 1 + "-" + (j + 1) : curqnum + 1) + '</button><ul role="menu" class="dropdown-menu dropdown-menu-right">';
+                html += '<li><a href="#" onclick="' + openq + '">' + _("Preview") + '</a></li>';
                 html +=
                     ' <li><a href="modquestion' +
                     (assessver > 1 ? "2" : "") +
@@ -2060,9 +2084,9 @@ function generateTable() {
         }
         alt = 1 - alt;
     }
-    // starts at the table's edge: it belongs to the list, not to one question's description
+    html += "</tbody></table>";
     html +=
-        '<tr><td colspan=' + (totalcols - (beentaken ? 3 : 2)) + '><button type="button" onclick="addtextsegment()" title="' +
+        '<div class="stem-list-actions"><button type="button" onclick="addtextsegment()" title="' +
         _("Insert Instructions or Video for Question") +
         '" id="add-text-button"><span class="icon-plus" style="font-size:0.8em"></span> ' + _('Add instructions') + '</button>';
     if (text_segment_count > 1) {
@@ -2083,9 +2107,10 @@ function generateTable() {
         "/help.php?section=addingquestionstoanassessment','help','top=0,width=400,height=500,scrollbars=1,left=" +
         (screen.width - 420) +
         "')\"/></div>";*/
-    html += "</td><td></td><td></td></tr>";
-
-    html += "</tbody></table>";
+    if (!beentaken) {
+        html += '<a class="authoring-button" href="#potential-questions">' + _("Browse question library") + '</a>';
+    }
+    html += "</div>";
     if (badgrppoints) {
         submitChanges();
         html +=
@@ -2098,7 +2123,8 @@ function generateTable() {
     $("#avgtimemissing").toggle(totmissing);
     $("#avgtimetotal").text(Math.round(10*tottime)/10);
     $("#p95timetotal").text(Math.round(tottime + 1.645*totstdev));
-    document.getElementById("pttotal").textContent = pttotal;
+    assignmentTotals = [curqnum, pttotal];
+    showTotals();
 
     return html;
 }
@@ -2253,7 +2279,7 @@ function addusingdefaults(asgroup) {
     if (beentaken) { return; }
     curqlastfocus = [];
     var checked = [];
-    $("#selq input[type=checkbox]:checked").each(function() {
+    $("#selq tbody input[type=checkbox]:checked").each(function() {
         checked.push(this.value);
     });
     if (checked.length == 0) { return; }
@@ -2284,7 +2310,7 @@ function doneadding(newq,addedqs) {
     lastitemhash = newq.lastitemhash;
     refreshTable();
     updateInAssessMarkers();
-    $("#selq input[type=checkbox]:checked").prop("checked", false);
+    $("#selq tbody input[type=checkbox]:checked").prop("checked", false);
     $("#addbar.footerbar").addClass("sr-only");
     if (typeof stemAddbarState === "function") { stemAddbarState(); }
     // Bring the teacher back to the next step instead of leaving them in the library.
@@ -2298,7 +2324,7 @@ function doneadding(newq,addedqs) {
 
 function addwithsettings() {
     var checked = [];
-    $("#selq input[type=checkbox]:checked").each(function() {
+    $("#selq tbody input[type=checkbox]:checked").each(function() {
         checked.push(this.value);
     });
     if (checked.length == 0) { return; }

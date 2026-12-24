@@ -64,21 +64,6 @@ body.teacher-authoring-body {
 .teacher-authoring .authoring-card > :last-child {
     margin-bottom: 0;
 }
-.teacher-authoring .section-heading {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 8px 16px;
-    margin-bottom: 16px;
-    padding-bottom: 12px;
-    border-bottom: 1px solid var(--ta-border);
-}
-.teacher-authoring .section-heading p {
-    margin: 0;
-    color: var(--ta-muted);
-    font-size: 0.93rem;
-}
 .teacher-authoring .authoring-kicker {
     margin: 0 0 4px;
     color: var(--ta-accent);
@@ -87,79 +72,10 @@ body.teacher-authoring-body {
     letter-spacing: 0.09em;
     text-transform: uppercase;
 }
-.teacher-authoring .authoring-subtitle {
-    margin: 0;
-    color: var(--ta-muted);
-    font-size: 1rem;
-}
-
-/* Assignment overview */
-.teacher-authoring .assignment-stats {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
-    margin: 20px 0 0;
-    padding: 16px 0 0;
-    border-top: 1px solid var(--ta-border);
-}
-.teacher-authoring .assignment-stats > div {
-    min-width: 0;
-    padding: 0 16px;
-    border-left: 1px solid var(--ta-border);
-}
-.teacher-authoring .assignment-stats > div:first-child {
-    padding-left: 0;
-    border-left: 0;
-}
-.teacher-authoring .assignment-stats dt {
-    color: var(--ta-muted);
-    font-size: 0.84rem;
-    font-weight: 600;
-}
-.teacher-authoring .assignment-stats dd {
-    margin: 3px 0 0;
-    color: var(--ta-ink);
-    font-size: 1.25rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-}
-.teacher-authoring .assignment-stats dd .small {
-    font-size: 0.85rem;
-    font-weight: 500;
-}
 .teacher-authoring .assignment-stat-note {
     margin: 12px 0 0;
     color: var(--ta-muted);
     font-size: 0.88rem;
-}
-.teacher-authoring .assignment-tools {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 20px;
-    margin-top: 0;
-    padding: .25rem 0 0;
-}
-.teacher-authoring :is(.assignment-timing, .assignment-options) > summary {
-    cursor: pointer;
-    color: var(--stem-action);
-    font-weight: 600;
-    padding-block: .4rem;
-}
-.teacher-authoring .assignment-timing {
-    margin-block: .5rem .75rem;
-}
-.teacher-authoring .assignment-timing .assignment-stats {
-    grid-template-columns: repeat(2, minmax(0, 12rem));
-    margin-top: .25rem;
-    padding-top: .75rem;
-}
-.teacher-authoring .assignment-visibility {
-    display: inline-block;
-    margin-inline-start: .45rem;
-    padding-inline: .5rem;
-    border-radius: var(--ta-radius);
-    background: var(--ta-accent-soft);
-    font-size: .88rem;
 }
 .teacher-authoring.question-writer #headermoddataset,
 .teacher-authoring .writer-toolbar {
@@ -243,25 +159,6 @@ body.teacher-authoring-body {
 .teacher-authoring :is(#potential-questions, #quick-question) {
     scroll-margin-top: 1rem;
 }
-.teacher-authoring .assignment-tools a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 36px;
-    padding-bottom: 2px;
-    border-bottom: 2px solid transparent;
-    font-size: 0.93rem;
-    font-weight: 600;
-}
-.teacher-authoring .assignment-tools a:hover,
-.teacher-authoring .assignment-tools a:focus-visible {
-    border-bottom-color: var(--ta-warm);
-    text-decoration: none;
-}
-.teacher-authoring .authoring-alert h2 {
-    margin-bottom: 6px;
-    font-size: 1.05rem;
-}
-.teacher-authoring .authoring-alert p { margin: 6px 0; }
 
 /* Quick question builder */
 .teacher-authoring .quick-question-card {
@@ -519,13 +416,12 @@ body.teacher-authoring-body {
     gap: 4px 10px;
     padding: 10px 0;
 }
-.teacher-authoring #curqform > .stickyonscroll[data-fixed=true] {
-    padding: 8px 12px;
-    border-bottom: 1px solid var(--ta-border);
-}
 .teacher-authoring #submitnotice {
     flex: 1 1 12rem;
     min-height: 1.2em;
+}
+.teacher-authoring #submitnotice:empty {
+    flex-basis: 0;
 }
 .teacher-authoring .authoring-table-wrap {
     width: 100%;
@@ -588,44 +484,11 @@ body.teacher-authoring-body {
 .teacher-authoring .questions-in-assessment .textsegment {
     max-width: 100%;
 }
-.teacher-authoring #add-text-button {
-    margin-top: 8px;
-}
-.teacher-authoring .question-totals {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 24px;
-    margin: 14px 0 0;
-    padding: 12px 14px;
-    background: var(--ta-surface-muted);
-    border: 1px solid var(--ta-border);
-    border-radius: var(--ta-radius-small);
-}
-.teacher-authoring .question-totals p { margin: 0; }
 .teacher-authoring .no-questions {
     padding: 16px;
     background: var(--ta-surface-muted);
     border: 1px dashed var(--ta-border-strong);
     border-radius: var(--ta-radius-small);
-}
-
-/* Page-level actions */
-.teacher-authoring .authoring-actions-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-    margin: 0 0 18px;
-    padding: 14px 16px;
-    background: var(--ta-surface);
-    border: 1px solid var(--ta-border);
-    border-radius: var(--ta-radius);
-}
-.teacher-authoring .authoring-actions-bar > * {
-    margin: 0;
-}
-.teacher-authoring .authoring-actions-bar .spacer {
-    flex: 1 1 auto;
 }
 
 /* Question bank search */
@@ -648,27 +511,13 @@ body.teacher-authoring-body {
     align-items: stretch;
     gap: 6px;
 }
-.teacher-authoring .selectedlibs {
-    margin-top: 10px;
-    border: 1px solid var(--ta-border);
-    border-radius: var(--ta-radius-small);
-    color: var(--ta-ink);
-    background: var(--ta-surface-muted);
-}
 .teacher-authoring table.zebra tbody tr:nth-of-type(even) {
     background-color: transparent;
-}
-/* a striped row is one colour from end to end */
-.stem-paper-shell .teacher-authoring .questions-in-assessment > tbody > tr:not(.textsegmentrow) > td {
-    background: transparent;
 }
 .teacher-authoring .potential-question-list {
     margin-top: 12px;
 }
-.teacher-authoring .potential-question-list td label {
-    cursor: pointer;
-}
-.teacher-authoring .potential-question-list tbody tr:hover {
+.teacher-authoring .potential-question-list tbody tr:not(.stem-ticked, .highlight):hover {
     background: var(--ta-surface-muted);
 }
 .teacher-authoring #selq {
@@ -696,34 +545,6 @@ body.teacher-authoring-body {
     padding: 0;
 }
 @media (max-width: 640px) {
-    /* only the add button follows the list: the whole group covered a fifth of a phone screen */
-    .teacher-authoring #addbar[data-always]:not(.sr-only) {
-        display: contents;
-    }
-    .teacher-authoring #addbar[data-always] > .splitbtn {
-        position: sticky;
-        top: 0;
-        z-index: 30;
-        display: flex;
-        margin: 0;
-        padding: 8px 0;
-        background: var(--ta-surface);
-    }
-    .teacher-authoring #addbar[data-always] > :not(.splitbtn) {
-        margin-bottom: 6px;
-    }
-    /* search, filters and the add button end where the search box does */
-    .teacher-authoring .searchbar > div,
-    .teacher-authoring #searchwrap,
-    .teacher-authoring #searchbtngrp {
-        flex: 1 1 100%;
-    }
-    .teacher-authoring #searchbtngrp {
-        display: flex;
-    }
-    .teacher-authoring .splitbtn > button:first-child {
-        flex: 1;
-    }
 }
 
 /* Part points editor */
@@ -784,7 +605,6 @@ body.teacher-authoring-body {
     align-items: center;
     gap: 10px;
 }
-
 /* Narrow screens: stack the dense authoring tables into labelled cards. The
    labelTableCells() helper in general.js supplies data-label/cardtitle. */
 @media (max-width: 760px) {
@@ -795,123 +615,10 @@ body.teacher-authoring-body {
     .teacher-authoring .quick-start-grid {
         grid-template-columns: minmax(0, 1fr);
     }
-    .teacher-authoring .assignment-stats {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 0;
-    }
-    .teacher-authoring .assignment-stats > div,
-    .teacher-authoring .assignment-stats > div:first-child {
-        padding: 10px 0;
-        border-top: 1px solid var(--ta-border);
-        border-left: 0;
-    }
-    .teacher-authoring .assignment-stats > div:first-child {
-        padding-top: 0;
-        border-top: 0;
-    }
-    .teacher-authoring .assignment-tools {
-        gap: 0 14px;
-        padding-inline: 15px;
-    }
     .teacher-authoring .quick-science-controls select,
     .teacher-authoring .quick-science-controls button {
         flex: 1 1 100%;
         width: 100%;
-    }
-    .teacher-authoring table.narrowcards > thead {
-        display: none;
-    }
-    .teacher-authoring table.narrowcards,
-    .teacher-authoring table.narrowcards > tbody {
-        display: block;
-        width: 100%;
-    }
-    .teacher-authoring table.narrowcards > tbody > tr {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: flex-start;
-        gap: 4px 10px;
-        margin: 0 0 12px;
-        padding: 12px;
-        background: var(--ta-surface);
-        border: 1px solid var(--ta-border);
-        border-radius: var(--ta-radius);
-    }
-    .teacher-authoring table.narrowcards > tbody > tr > * {
-        max-width: 100%;
-        padding: 3px 0;
-        border: 0;
-        text-align: left;
-    }
-    .teacher-authoring table.narrowcards > tbody > tr > :empty {
-        display: none;
-    }
-    .teacher-authoring table.narrowcards > tbody > tr > .cardlead {
-        flex: 0 0 2.25rem;
-        box-sizing: border-box;
-        margin: 0;
-        padding-top: 5px;
-        background: transparent;
-        text-align: center;
-    }
-    .teacher-authoring table.narrowcards > tbody > tr > .cardtitle {
-        flex: 1 1 calc(100% - 3.25rem);
-        min-width: 0;
-        background: transparent;
-        font-weight: 600;
-        overflow-wrap: anywhere;
-    }
-    .teacher-authoring table.narrowcards > tbody > tr > .cardtitle:first-child,
-    .teacher-authoring table.narrowcards > tbody > tr > [colspan] {
-        flex-basis: 100%;
-    }
-    .teacher-authoring table.narrowcards td[data-label]::before {
-        content: attr(data-label) ": ";
-        display: inline-block;
-        margin-right: 4px;
-        color: var(--ta-muted);
-        font-size: 0.82rem;
-        font-weight: 600;
-    }
-    /* the card is the box: its cells keep no fill or line of their own */
-    .stem-paper-shell .teacher-authoring table.narrowcards > tbody > tr > :is(th, td) {
-        border: 0;
-        background: transparent;
-    }
-    /* so a row that says something by its fill says it on the card */
-    .stem-paper-shell .teacher-authoring table.narrowcards > tbody > tr.textsegmentrow {
-        background: var(--ta-surface-muted);
-    }
-    .stem-paper-shell .teacher-authoring table.narrowcards > tbody > tr.highlight {
-        background: var(--stem-tint);
-    }
-    /* striping means nothing between cards that stand apart */
-    .stem-paper-shell .teacher-authoring table.narrowcards > tbody > tr:not(.highlight, .textsegmentrow) {
-        background: var(--ta-surface);
-    }
-    /* title, then details, then what can be done with the question */
-    .teacher-authoring .questions-in-assessment > tbody > tr:not(.textsegmentrow)::after {
-        content: '';
-        order: 1;
-        flex-basis: 100%;
-    }
-    .teacher-authoring .questions-in-assessment > tbody > tr > td.stem-qpreview {
-        order: 2;
-    }
-    .teacher-authoring .questions-in-assessment > tbody > tr > td.stem-qmenu {
-        order: 3;
-        margin-inline-start: auto;
-    }
-    .teacher-authoring .questions-in-assessment > tbody > tr {
-        align-items: center;
-    }
-    .teacher-authoring .questions-in-assessment > tbody > tr > td.cardtitle {
-        flex-basis: calc(100% - 5.5rem);
-    }
-    .teacher-authoring .questions-in-assessment > tbody > tr > td:nth-child(2).cardlead {
-        flex-basis: auto;
-        min-width: 2.6rem;
-        white-space: nowrap;
     }
     .teacher-authoring .questions-in-assessment td:last-child {
         text-align: left;
@@ -919,13 +626,6 @@ body.teacher-authoring-body {
     }
     .teacher-authoring .questions-in-assessment input[type=number] {
         width: 5rem;
-    }
-    .teacher-authoring .potential-question-list td.cardtitle {
-        flex-basis: calc(100% - 3.25rem);
-    }
-    .teacher-authoring .potential-question-list td[data-label] {
-        flex: 1 1 100%;
-        overflow-wrap: anywhere;
     }
     .teacher-authoring .potential-question-list .splitbtn {
         display: inline-flex;
@@ -967,76 +667,117 @@ body.teacher-authoring-body {
     .teacher-authoring .authoring-card {
         padding: 13px;
     }
-    .teacher-authoring .assignment-tools {
-        flex-direction: column;
-        align-items: stretch;
-    }
     .teacher-authoring .part-point-row {
         grid-template-columns: minmax(0, 1fr);
         gap: 5px;
     }
     .teacher-authoring .quick-submit-row,
-    .teacher-authoring .authoring-actions-bar,
     .teacher-authoring .part-points-actions {
         align-items: stretch;
         flex-direction: column;
     }
     .teacher-authoring .quick-submit-row > *,
-    .teacher-authoring .authoring-actions-bar > *,
     .teacher-authoring .part-points-actions > * {
         width: 100%;
         margin: 0;
         text-align: center;
     }
 }
-
-/* one filled button in the library: the one that adds what was ticked */
-
-/* the button that wipes students' work looks like it */
-.teacher-authoring .authoring-alert input.stem-danger { margin-inline-start: 1.5rem; }
-@media (max-width: 640px) {
-    .teacher-authoring .authoring-alert input.stem-danger { display: block; margin: .5rem 0 0; }
-}
-
-.teacher-authoring #add-text-button {
-    min-block-size: var(--stem-control-height);
-}
 .teacher-authoring #addbar [hidden] {
     display: none !important;
-}
-.teacher-authoring .authoring-alert > p:first-child { margin-top: 0; }
-.teacher-authoring .stem-locked-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
-.teacher-authoring .assignment-tools a.stem-danger-link {
-    color: #a12b2b;
 }
 .teacher-authoring #addbar button.plain:hover,
 .teacher-authoring #addbar button.plain:focus-visible {
     background: var(--ta-surface-muted);
 }
 
-/* the three steps of a new assignment */
-.teacher-authoring .stem-steps { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 16px; padding: 0; list-style: none; counter-reset: stem-step; }
-.teacher-authoring .stem-steps li { flex: 1 1 12rem; counter-increment: stem-step; position: relative; padding: .6rem .75rem .6rem 3rem; border: 1px solid var(--ta-border); border-radius: var(--ta-radius-small); background: var(--ta-surface); color: var(--ta-muted); }
-.teacher-authoring .stem-steps li::before { content: counter(stem-step); position: absolute; inset-inline-start: .75rem; inset-block-start: .6rem; inline-size: 1.6rem; block-size: 1.6rem; border: 2px solid var(--ta-border-strong); border-radius: 50%; text-align: center; font-weight: 700; line-height: calc(1.6rem - 4px); box-sizing: border-box; }
-.teacher-authoring .stem-steps strong, .teacher-authoring .stem-steps span { display: block; }
-.teacher-authoring .stem-steps li[aria-current] { border-color: var(--stem-action, #274c73); border-width: 2px; color: var(--ta-ink); }
-.teacher-authoring .stem-steps li[aria-current]::before { border-color: var(--stem-action, #274c73); background: var(--stem-action, #274c73); color: #fff; }
-.teacher-authoring .stem-steps li.done { color: var(--ta-ink); }
-.teacher-authoring .stem-steps li.done::before { content: "\2713"; border-color: #17702b; color: #17702b; }
 .teacher-authoring [hidden] { display: none !important; }
 .teacher-authoring .stem-search-elsewhere { margin: .5rem 0 0; padding: .5rem 0 0; border-top: 1px solid var(--ta-border); list-style: none; }
 .teacher-authoring .stem-search-elsewhere a { display: inline-block; padding-block: .4rem; }
-/* each row: one bordered Preview, and a plain More for what is rarely needed */
-.teacher-authoring .stem-row-actions { display: inline-flex; align-items: center; gap: .25rem; }
-/* the library's name: its View all is a button of its own */
-.teacher-authoring .selectedlibs { align-items: center; font-size: .9rem; }
-.teacher-authoring .selectedlibs .viewall { flex: none; }
 .teacher-authoring .stem-same-numbers { font-size: .875rem; color: var(--ta-muted); }
-/* why the add button is asleep */
-.teacher-authoring .stem-tick-first { color: var(--ta-muted); font-size: 1rem; }
-
-/* library rows: the preview button sits level with the words */
-.teacher-authoring table#myTable.potential-question-list tbody td { vertical-align: middle; }
 /* the question list: its Actions heading sits over its buttons, and an empty toolbar takes no room */
 .teacher-authoring #curqtbl th:last-child { text-align: right; }
 .teacher-authoring #curqform .stickyonscroll:not(:has(button, a)):has(#submitnotice:empty) { display: none; }
+
+/* the state of the assignment, in one line under its name */
+.stem-paper-shell .stem-state {
+    max-width: none;
+    margin: -.5rem 0 1rem;
+    color: var(--ta-muted);
+}
+.stem-paper-shell .stem-state .stem-bit { white-space: nowrap; }
+/* students have started: what can still be done, on one line */
+.teacher-authoring .stem-locked {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+}
+.teacher-authoring .stem-locked p { margin: 0; }
+.teacher-authoring .stem-locked-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.stem-paper-shell .midwrapper .stem-locked-actions > * { margin: 0; }
+
+/* the library's heading: its name and how many questions, then the two ways to get others */
+.teacher-authoring .stem-library-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+    margin-block-end: .75rem;
+    scroll-margin-top: .5rem;
+}
+.teacher-authoring .stem-library-head > div:first-child { flex: 1 1 14rem; min-width: 0; }
+.teacher-authoring .stem-library-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 .6rem;
+    max-width: none;
+    margin: .1rem 0 0;
+}
+.teacher-authoring #libnames { overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
+.teacher-authoring .stem-library-open #libnames { white-space: normal; }
+.teacher-authoring #stem-library-count { color: var(--ta-muted); }
+/* a library just chosen says so where it is named */
+.teacher-authoring .stem-just-chosen {
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    padding: .15rem .6rem;
+    border: 1px solid var(--stem-done-edge);
+    border-radius: var(--ta-radius);
+    background: var(--stem-done-fill);
+}
+.teacher-authoring .stem-just-chosen #libnames { font-weight: 600; }
+.teacher-authoring .stem-library-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.stem-paper-shell .midwrapper :is(.stem-library-actions, .stem-list-actions) > * { margin: 0; }
+.teacher-authoring .question-bank-card .quick-question-card { margin-block-end: .75rem; }
+.stem-paper-shell .teacher-authoring a.stem-danger-link { color: var(--stem-danger); }
+.teacher-authoring .stem-list-note { max-width: none; margin: 0 0 .5rem; }
+.stem-paper-shell .mainbody .teacher-authoring a.authoring-button:has(> .stem-long) { gap: 0; }
+.teacher-authoring .stem-tool-panel p { margin: 0 .5rem .25rem; }
+
+@media (max-width: 640px) {
+    /* the page's two or three buttons share one row */
+    .stem-paper-shell .midwrapper .stem-title-actions.stem-one-line {
+        flex-direction: row;
+        flex-wrap: nowrap;
+        inline-size: 100%;
+        margin-block: 0 .75rem;
+        gap: .5rem;
+    }
+    .stem-paper-shell .midwrapper .stem-title-actions.stem-one-line > * { flex: 1 1 0; inline-size: auto; }
+    .teacher-authoring .stem-long { display: none; }
+    .stem-paper-shell .midwrapper .stem-title-actions.stem-one-line > .stem-menu-button > summary { inline-size: 100%; }
+    .stem-paper-shell .teacher-authoring .stem-state { margin: 0 0 .75rem; }
+    .teacher-authoring .stem-library-actions { flex: 1 1 100%; }
+    .teacher-authoring .stem-library-actions > * { flex: 1 1 auto; padding-inline: .6rem !important; }
+    .teacher-authoring .stem-locked-actions { flex: 1 1 100%; }
+    .stem-paper-shell .midwrapper .stem-locked-actions > * { flex: 1 1 auto; inline-size: auto !important; padding-inline: .6rem !important; }
+    /* the search box, Search and Filters share one row */
+    .teacher-authoring .searchbar > div:not([hidden]) { flex: 1 1 100%; flex-wrap: nowrap; }
+    .teacher-authoring #searchwrap { flex: 1 1 0; min-width: 0; }
+    .stem-paper-shell .teacher-authoring #searchbtngrp { flex: none; }
+    .stem-paper-shell .midwrapper .teacher-authoring #searchbtngrp > button { padding-inline: .6rem; }
+}

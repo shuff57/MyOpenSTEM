@@ -83,7 +83,7 @@
 }
 
 /* ---- One title block: the page's name, a rust rule, and the page's buttons at the right end ---- */
-body.stem-paper-shell :is(.pagetitle, .gbmainview, .assess-header-title, .launch-main, .closed-main, .summary-header, .assignment-heading, .stem-issues-heading) > h1,
+body.stem-paper-shell :is(.pagetitle, .gbmainview, .assess-header-title, .launch-main, .closed-main, .summary-header, .stem-issues-heading) > h1,
 body.stem-paper-shell .pagetitle > h2:first-child {
     min-inline-size: 0;
     margin: 1rem 0 1.25rem;
@@ -94,7 +94,7 @@ body.stem-paper-shell .pagetitle > h2:first-child {
     overflow-wrap: anywhere;
 }
 
-body.stem-paper-shell :is(.pagetitle, .gbmainview, .assess-header-title, .launch-main, .closed-main, .summary-header, .assignment-heading, .stem-issues-heading) > h1::after,
+body.stem-paper-shell :is(.pagetitle, .gbmainview, .assess-header-title, .launch-main, .closed-main, .summary-header, .stem-issues-heading) > h1::after,
 body.stem-paper-shell .pagetitle > h2:first-child::after {
     display: block;
     inline-size: 3.5rem;
@@ -112,7 +112,7 @@ body.stem-paper-shell .pagetitle > h2:first-child::after {
     color: var(--stem-ink);
 }
 
-.stem-paper-shell :is(.stem-title-row, .summary-header, .assignment-overview-main, .stem-issues-heading) {
+.stem-paper-shell :is(.stem-title-row, .summary-header, .stem-issues-heading) {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
@@ -120,8 +120,7 @@ body.stem-paper-shell .pagetitle > h2:first-child::after {
     gap: 0 1.25rem;
 }
 
-.stem-paper-shell :is(.stem-title-row, .summary-header, .stem-issues-heading) > h1,
-.stem-paper-shell .assignment-overview-main > .assignment-heading {
+.stem-paper-shell :is(.stem-title-row, .summary-header, .stem-issues-heading) > h1 {
     flex: 1 1 13rem;
 }
 
@@ -135,6 +134,124 @@ body.stem-paper-shell .pagetitle > h2:first-child::after {
 
 .stem-paper-shell .midwrapper .stem-title-actions > * {
     margin: 0;
+}
+
+/* ---- Tabs between the pages about one thing: Questions, Settings, Results ---- */
+.stem-paper-shell .stem-tabs {
+    margin-block: 0 1rem;
+    border-block-end: 1px solid var(--stem-border);
+}
+
+.stem-paper-shell .stem-tabs ul {
+    display: flex;
+    gap: .25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.stem-paper-shell .midwrapper .stem-tabs a:any-link {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-block-size: var(--stem-control-height);
+    margin-block-end: -1px;
+    padding-inline: .9rem;
+    border-block-end: 3px solid transparent;
+    color: var(--stem-action);
+    font: 600 1rem/1.25 var(--stem-ui-font);
+    text-decoration: none;
+}
+
+.stem-paper-shell .midwrapper .stem-tabs a[aria-current] {
+    border-block-end-color: var(--stem-action);
+    color: var(--stem-ink);
+}
+
+/* ---- The steps of a job that takes more than one page: one strip; on a phone, only the step you are on ---- */
+.stem-paper-shell .stem-steps {
+    display: flex;
+    margin: 0 0 1.25rem;
+    padding: 0;
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+    color: var(--stem-quiet);
+    font: 1rem/1.25 var(--stem-ui-font);
+    list-style: none;
+    counter-reset: stem-step;
+}
+
+.stem-paper-shell .stem-steps li {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    min-block-size: 2.75rem;
+    padding-inline: .5rem;
+    counter-increment: stem-step;
+}
+
+.stem-paper-shell .stem-steps li::before {
+    display: grid;
+    flex: none;
+    place-items: center;
+    box-sizing: border-box;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    border: 1px solid var(--stem-control-border);
+    border-radius: 50%;
+    font-size: .875rem;
+    font-weight: 700;
+    content: counter(stem-step);
+}
+
+.stem-paper-shell .stem-steps strong {
+    font-weight: 400;
+}
+
+.stem-paper-shell .stem-steps li[aria-current] strong {
+    color: var(--stem-ink);
+    font-weight: 700;
+}
+
+.stem-paper-shell .stem-steps li[aria-current]::before {
+    border-color: var(--stem-action);
+    background: var(--stem-action);
+    color: #fff;
+}
+
+.stem-paper-shell .stem-steps li.done::before {
+    border-color: #17702b;
+    color: #17702b;
+    content: "\2713";
+}
+
+.stem-step-count {
+    display: none;
+}
+
+@media (max-width: 640px) {
+    .stem-paper-shell .stem-steps {
+        border: 0;
+        background: none;
+    }
+
+    .stem-paper-shell .stem-steps li {
+        justify-content: start;
+        min-block-size: 0;
+        padding: 0;
+    }
+
+    .stem-paper-shell .stem-steps li:not([aria-current]),
+    .stem-paper-shell .stem-steps li::before {
+        display: none;
+    }
+
+    .stem-step-count {
+        display: inline;
+    }
 }
 
 /* ---- One button ---- */
@@ -444,7 +561,7 @@ body.stem-paper-shell :is(.enrollment-problem, .stem-login-error, .scoreresult.i
     }
 
     /* one with words beside it keeps its line and takes the room above and below */
-    .stem-paper-shell .midwrapper :is(.stem-comments a, .stem-ask-teacher a, .stem-class-status > a, .stem-help li > p a, .itemhdr:not(.stem-work) .title a, .stem-locked-actions > a, .stem-added-actions > a, .gb-after > a, .stem-waiting li a, dd li a):where(:not(.abutton, .stem-counts)) {
+    .stem-paper-shell .midwrapper :is(.stem-comments a, .stem-ask-teacher a, .stem-class-status > a, .stem-help li > p a, .itemhdr:not(.stem-work) .title a, .stem-added-actions > a, .gb-after > a, .stem-waiting li a, dd li a):where(:not(.abutton, .stem-counts)) {
         padding-block: .7rem;
     }
 
@@ -452,12 +569,12 @@ body.stem-paper-shell :is(.enrollment-problem, .stem-login-error, .scoreresult.i
         margin-block: -.7rem;
     }
 
-    .stem-paper-shell .midwrapper :is(.stem-help-rule > summary, .assignment-timing > summary, .prevnext, #addbar button.plain) {
+    .stem-paper-shell .midwrapper :is(.stem-help-rule > summary, .prevnext, #addbar button.plain) {
         min-block-size: var(--stem-control-height);
         min-inline-size: var(--stem-control-height);
     }
 
-    .stem-paper-shell .midwrapper :is(.stem-help-rule, .assignment-timing) summary {
+    .stem-paper-shell .midwrapper .stem-help-rule summary {
         align-content: center;
     }
 }

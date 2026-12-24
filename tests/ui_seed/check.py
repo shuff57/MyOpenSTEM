@@ -547,12 +547,14 @@ def check_create_assignment(browser):
             go(page, "/course/course.php?cid=2&folder=0")
             page.get_by_role("link", name="New assignment").first.click()
             page.get_by_label("Assignment name").fill("Friday practice")
+            box = page.get_by_role("button", name="Next: add questions").first.bounding_box()
+            assert box["y"] + box["height"] <= SIZES[size][1], "%s: the next step is off the screen %s" % (size, box)
             page.get_by_text("More settings").click()
             assert page.locator("input[name=duedate]:visible, input[name=edate]:visible").count() == 1, "two due dates"
             assert not page.locator("input[name=avail]").first.is_visible()
             later = size == "laptop"
             if later:  # a teacher who picks a later opening day keeps it
-                page.locator("input[name=sdatetype][value=sdate]").check()
+                page.get_by_label("Right away").uncheck()
                 page.locator("input[name=sdate]").fill((date.today() + timedelta(days=2)).isoformat())
             page.get_by_role("button", name="Next: add questions").first.click()
             assign = page.locator("form.stem-assign button[type=submit]")
@@ -566,6 +568,7 @@ def check_create_assignment(browser):
                 page.locator("#selq tbody input[type=checkbox]").nth(index).check()
             page.get_by_role("button", name="Add selected questions").click()
             page.get_by_text("Questions added.").wait_for()
+            assert page.get_by_label("Due time").input_value() == "23:59", "not due at the end of the day"
             assert assign.is_enabled() and assign.is_visible()
             assert assign.bounding_box()["y"] < library.bounding_box()["y"], "assigning is left under the library"
             assert step.inner_text() == "Check the due date", step.inner_text()
@@ -594,6 +597,126 @@ def check_create_assignment(browser):
             context.close()
     finally:
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
+
+
+def check_question_picker(browser):
+    """The first question to tick is on the first screen; a click on its row ticks it; every way in still works."""
+    try:
+        for size in SIZES:
+            context, page = open_page(browser, size, "nalvarez")
+            page.context.route(re.compile(r"cdnjs|jsdelivr|unpkg|googleapis"), lambda route: route.abort())
+            go(page, "/course/addassessment2.php?cid=2&block=0")
+            page.get_by_label("Assignment name").fill("Friday practice")
+            page.get_by_role("button", name="Next: add questions").first.click()
+            rows = page.locator("#selq tbody tr")
+            rows.first.wait_for()
+            boxes = page.locator("#selq tbody input[type=checkbox]")
+            assert boxes.first.bounding_box()["y"] < min(SIZES[size][1], 800), "%s: %s" % (size, boxes.first.bounding_box())
+            add = page.get_by_role("button", name="Add selected questions")
+            page.get_by_text("Tick some first").wait_for()
+            assert add.is_disabled()
+            rows.nth(1).locator(".stem-qtext").click()
+            page.get_by_text("1 ticked").wait_for()
+            assert boxes.nth(1).is_checked() and add.is_enabled()
+            boxes.nth(1).uncheck()
+            page.get_by_text("Tick some first").wait_for()
+            assert add.is_disabled(), "nothing is ticked, yet it can be added"
+            page.get_by_label("Select all").check()
+            assert boxes.count() == page.locator("#selq tbody input:checked").count() > 10
+            page.get_by_label("Select all").uncheck()
+
+            rows.first.locator(".dropdown-toggle").click()
+            menu = rows.first.locator(".dropdown-menu").bounding_box()
+            assert menu["x"] >= 0 and menu["x"] + menu["width"] <= SIZES[size][0], "%s: menu %s" % (size, menu)
+            page.keyboard.press("Escape")
+            page.get_by_role("link", name="Write your own").click()
+            page.locator("#quick-question :is(textarea, select, input):visible").first.wait_for()
+            assert overflow(page) <= 0, size
+            page.locator("#search").fill("tickets")
+            page.get_by_role("button", name="Search", exact=True).click()
+            page.wait_for_function("document.querySelectorAll('#selq tbody tr').length < 5")
+            assert "movie tickets" in rows.first.inner_text(), rows.first.inner_text()
+            context.close()
+    finally:
+        restore()
+
+
+def check_assignment_pages(browser):
+    """An assignment's three pages carry its name and lead to each other; a hidden one keeps the dates it is given."""
+    try:
+        for size in SIZES:
+            context, page = open_page(browser, size, "rrivera")
+            go(page, "/course/addquestions2.php?cid=1&aid=4")
+            state = page.locator(".stem-state")
+            assert "Due" in state.inner_text() and "points" in state.inner_text(), state.inner_text()
+            for tab in ("Settings", "Results", "Questions"):
+                page.locator(".stem-tabs").get_by_role("link", name=tab).click()
+                page.wait_for_load_state("networkidle")
+                assert page.locator(".stem-tabs [aria-current]").inner_text() == tab
+                assert "Inequalities homework" in page.locator("h1:visible").first.inner_text(), tab
+                assert overflow(page) <= 0, "%s %s" % (size, tab)
+            page.locator(".stem-title-actions .stem-menu-button > summary").click()
+            panel = page.locator(".stem-title-actions .stem-tool-panel").bounding_box()
+            assert panel["x"] >= 0 and panel["x"] + panel["width"] <= SIZES[size][0], "%s: %s" % (size, panel)
+            page.keyboard.press("Escape")
+
+            state.get_by_role("link", name="Change").click()
+            due = page.locator("input[name=edate]")
+            due.wait_for()
+            wanted = date.today() + timedelta(days=11)
+            page.get_by_label("Hidden").check()
+            due.fill(wanted.isoformat())
+            page.get_by_role("button", name="Save Changes").click()
+            page.wait_for_url("**/addquestions2.php**")
+            shown = state.inner_text().replace(chr(0xa0), " ")
+            assert wanted.strftime("%b ") + str(wanted.day) in shown, "%s: the new due date is lost: %s" % (size, shown)
+            restore()
+            context.close()
+    finally:
+        restore()
+
+
+def check_change_points(browser):
+    """Points can change after students start: their scores follow, a wrong number or a stranger changes nothing."""
+    worth = "SELECT points FROM imas_questions WHERE assessmentid=3 ORDER BY id"
+    scores = "SELECT userid,score FROM imas_assessment_records WHERE assessmentid=3 ORDER BY userid"
+    try:
+        for size in ("phone", "laptop"):
+            before = dict(database(ask=scores))
+            context, page = open_page(browser, size, "rrivera")
+            go(page, "/course/addquestions2.php?cid=1&aid=3")
+            change = page.get_by_role("button", name="Change points")
+            change.click()
+            box = page.get_by_label("Slope between two points")
+            box.fill("30")
+            page.get_by_role("button", name="Cancel").click()
+            assert box.count() == 0 and change.is_visible(), "cancel leaves the boxes"
+            change.click()
+            assert box.input_value() == "10", "cancel kept the number"
+            box.fill("-4")
+            page.get_by_role("button", name="Save points").click()
+            assert box.is_visible() and database(ask=worth)[0][0] == 9999, "a wrong number was sent"
+            box.fill("30")
+            assert overflow(page) <= 0, size
+            page.get_by_role("button", name="Save points").click()
+            page.wait_for_url("**stempoints=saved**")
+            assert "60 points" in page.locator(".stem-state").inner_text().replace(chr(0xa0), " ")
+            assert [row[0] for row in database(ask=worth)] == [30, 9999, 9999, 9999]
+            after = dict(database(ask=scores))
+            assert float(after[5]) == 60 and before.keys() == after.keys(), "scores did not follow: %s" % after
+            assert all(float(after[who]) - float(before[who]) in (0, 20) for who in before), (before, after)
+            assert database(ask="SELECT ptsposs FROM imas_assessments WHERE id=3") == [[60]]
+            assert database(ask="SELECT COUNT(*) FROM imas_teacher_audit_log WHERE action='Question Settings Change'") == [[1]]
+            page.context.request.post(BASE + "/course/stempoints.php?cid=1&aid=3", form={"pts[7]": "5", "token": "wrong"})
+            assert database(ask=worth)[0][0] == 30, "changed without the token"
+            restore()
+            context.close()
+        context, page = open_page(browser, "laptop", "jprice")
+        page.context.request.post(BASE + "/course/stempoints.php?cid=1&aid=3", form={"pts[7]": "5", "token": ""})
+        assert database(ask=worth)[0][0] == 9999, "a student changed the points"
+        context.close()
+    finally:
+        restore()
 
 
 def check_forgot_username(browser):
