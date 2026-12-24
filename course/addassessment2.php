@@ -556,8 +556,10 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
       $qarr[':cid'] = $cid;
 			$stm = $DBH->prepare($query);
 			$stm->execute($qarr);
+			$rowschanged = $stm->rowCount();
+			stemNoteDueTime($cid, $curassess['enddate'], $toset['enddate'] ?? 0);
 
-			if ($taken && $stm->rowCount()>0) {
+			if ($taken && $rowschanged>0) {
 				$metadata = array();
 				foreach ($curassess as $k=>$v) {
 					if (isset($toset[$k]) && $toset[$k] != $v) {
@@ -674,6 +676,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$stm = $DBH->prepare($query);
 			$stm->execute($qarr);
 			$newaid = $DBH->lastInsertId();
+			stemNoteDueTime($cid, null, $toset['date_by_lti'] ? 0 : $toset['enddate']);
       $query = "INSERT INTO imas_items (courseid,itemtype,typeid) VALUES ";
       $query .= "(:courseid, :itemtype, :typeid);";
       $stm = $DBH->prepare($query);
@@ -741,7 +744,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
           $startdate = time()+60*60;
           // a week out, and on a school day
           $enddate = strtotime('+7 days');
-          while (date('N', $enddate) > 5) {
+          while (tzdate('N', $enddate) > 5) {
               $enddate = strtotime('+1 day', $enddate);
           }
           $line['startdate'] = $startdate;

@@ -10,9 +10,10 @@ import re
 import subprocess
 import sys
 import traceback
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from urllib.parse import urlencode
+from zoneinfo import ZoneInfo
 
 from playwright.sync_api import sync_playwright
 
@@ -41,7 +42,8 @@ def open_page(browser, size, user=None):
 
 
 def overflow(page):
-    return page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+    """How much wider the page is than the screen. A phone's own innerWidth grows with a page that is too wide."""
+    return page.evaluate("document.documentElement.scrollWidth") - page.viewport_size["width"]
 
 
 def database(*statements, ask=None):
@@ -714,6 +716,114 @@ def check_change_points(browser):
         context, page = open_page(browser, "laptop", "jprice")
         page.context.request.post(BASE + "/course/stempoints.php?cid=1&aid=3", form={"pts[7]": "5", "token": ""})
         assert database(ask=worth)[0][0] == 9999, "a student changed the points"
+        context.close()
+    finally:
+        restore()
+
+
+def check_group_points(browser):
+    """In a group that uses all its questions each keeps its own points; opening the page or saving another changes none."""
+    worth = "SELECT points FROM imas_questions WHERE assessmentid=%d ORDER BY id"
+    points = lambda aid: [row[0] for row in database(ask=worth % aid)]
+    try:
+        for size in ("phone", "laptop"):
+            database("UPDATE imas_assessments SET itemorder='2|0|~7~8,1|0|~9~10' WHERE id=3",
+                     "UPDATE imas_assessments SET itemorder='3|0|~11~12~13' WHERE id=4",
+                     "UPDATE imas_questions SET points=20 WHERE id IN (7,12)")
+            context, page = open_page(browser, size, "rrivera")
+            total = page.locator("#pttotal")
+            go(page, "/course/addquestions2.php?cid=1&aid=3")
+            assert total.inner_text() == "40" and page.locator(".stem-qname").count() == 4, "the list is not there"
+            page.get_by_role("button", name="Change points").click()
+            first, second = page.get_by_label("Slope between two points"), page.get_by_label("Find the y-intercept")
+            assert (first.input_value(), second.input_value()) == ("20", "10")
+            page.get_by_role("button", name="Save points").click()
+            page.get_by_role("button", name="Change points").click()  # nothing had changed, so nothing was sent
+            second.fill("15")
+            assert overflow(page) <= 0, size
+            page.get_by_role("button", name="Save points").click()
+            page.wait_for_url("**stempoints=saved**")
+            assert points(3) == [20, 15, 9999, 9999], "a question that was left alone changed: %s" % points(3)
+            assert total.inner_text() == "45"
+            assert float(database(ask="SELECT score FROM imas_assessment_records WHERE assessmentid=3 AND userid=5")[0][0]) == 55
+            page.get_by_role("button", name="Change points").click()
+            page.get_by_label("Points for questions in group").fill("30")
+            page.get_by_role("button", name="Save points").click()
+            page.wait_for_url("**stempoints=saved**")
+            page.get_by_text("Points saved").wait_for()
+            assert points(3) == [20, 15, 30, 30], "one box speaks for a group that uses one of two: %s" % points(3)
+
+            go(page, "/course/addquestions2.php?cid=1&aid=4")  # nobody has started this one
+            assert total.inner_text() == "40" and page.locator(".questions-in-assessment .stem-qname").count() == 3
+            page.wait_for_timeout(500)
+            assert points(4) == [9999, 20, 9999], "opening the page changed the points: %s" % points(4)
+            assert overflow(page) <= 0, size
+            if size == "laptop":  # a phone shows no table heading, where the default is
+                with page.expect_response("**/addquestionssave.php**"):
+                    page.get_by_label("Default").fill("5")
+                    page.get_by_label("Default").press("Tab")
+                page.wait_for_function("document.getElementById('pttotal').textContent === '30'")
+                assert points(4) == [9999, 20, 9999], points(4)
+            with page.expect_response("**/addquestionssave.php**"):
+                page.get_by_label("Points for questions in group").fill("7")
+                page.get_by_label("Points for questions in group").press("Tab")
+            assert points(4) == [7, 7, 7], "the group's own box sets them all: %s" % points(4)
+
+            database("UPDATE imas_assessments SET itemorder='1|0~11~12~13' WHERE id=4",
+                     "UPDATE imas_questions SET points=20 WHERE id=12")
+            with page.expect_response("**/addquestionssave.php**"):  # a student may get any one, so these are made even
+                go(page, "/course/addquestions2.php?cid=1&aid=4")
+            assert total.inner_text() == "7" and page.locator(".questions-in-assessment .stem-qname").count() == 3
+            assert overflow(page) <= 0, "%s: a group is wider than the screen" % size
+            assert points(4) == [7, 7, 7], points(4)
+            restore()
+            context.close()
+    finally:
+        restore()
+
+
+def check_hidden_after_start(browser):
+    """An assignment hidden after students started is not a new draft: it keeps its tabs, its results and its lock."""
+    try:
+        database("UPDATE imas_assessments SET avail=0 WHERE id=3")
+        for size in ("phone", "laptop"):
+            context, page = open_page(browser, size, "rrivera")
+            go(page, "/course/addquestions2.php?cid=1&aid=3")
+            assert "Hidden from students" in page.locator(".stem-state").inner_text(), page.locator(".stem-state").inner_text()
+            assert page.locator(".stem-steps").count() == 0, "it shows the steps of a new assignment"
+            assert page.get_by_role("button", name="Change points").is_visible() and overflow(page) <= 0, size
+            assert "quickassessmentquestion.js" not in page.content(), "loads the script for writing questions"
+            page.locator(".stem-tabs").get_by_role("link", name="Results").click()
+            page.get_by_text("4 of 8 finished").wait_for()
+            context.close()
+    finally:
+        restore()
+
+
+def check_due_time(browser):
+    """New work is due at the end of a school day, or at the time the class last chose; the old 10:00 am is no choice."""
+    def due(page, cid):
+        go(page, "/course/addassessment2.php?cid=%d&block=0" % cid)
+        day = date.fromisoformat(page.locator("#duedate").input_value())
+        assert day.weekday() < 5 and day >= date.today() + timedelta(days=6), day
+        return page.locator("#duetime").input_value()
+
+    ten = int(datetime.combine(date.today() + timedelta(days=8), time(10), ZoneInfo("America/Los_Angeles")).timestamp())
+    try:
+        database("UPDATE imas_assessments SET enddate=%d WHERE courseid=1" % ten)
+        context, page = open_page(browser, "laptop", "rrivera")
+        assert due(page, 1) == "23:59", "nobody picked the 10:00 am of old assignments"
+        go(page, "/course/addassessment2.php?cid=1&id=5")
+        page.locator("input[name=edate]").fill((date.today() + timedelta(days=9)).isoformat())
+        page.get_by_role("button", name="Save Changes").click()
+        page.wait_for_load_state("networkidle")
+        assert due(page, 1) == "23:59", "moving the day is not picking the time"
+        for wanted in ("10:00", "15:30", "10:00"):
+            page.get_by_label("Assignment name").fill("Friday practice")
+            page.locator("#duetime").fill(wanted)
+            page.get_by_role("button", name="Next: add questions").first.click()
+            page.locator(".stem-steps").wait_for()
+            assert due(page, 1) == wanted, "the class's last time is forgotten"
         context.close()
     finally:
         restore()

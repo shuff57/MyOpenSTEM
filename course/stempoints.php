@@ -37,27 +37,31 @@ try {
     $changed = false;
     $save = $DBH->prepare('UPDATE imas_questions SET points=? WHERE id=?');
     foreach (explode(',', (string) $assignment['itemorder']) as $item) {
-        // the questions of a group are all worth the same, so one box speaks for the group
-        $members = array_values(array_filter(explode('~', $item), 'ctype_digit'));
-        $said = array_values(array_intersect($members, array_map('strval', array_keys($given))));
-        if (count($said) === 0) {
-            continue;
-        }
-        $points = $given[$said[0]];
-        if (!is_string($points) || !preg_match('/^\d{1,4}$/', $points) || (int) $points > 9998) {
-            $DBH->rollBack();
-            header('Location: ' . $back . '&stempoints=wrong');
-            exit;
-        }
-        $stored = (int) $points === $default ? 9999 : (int) $points;
-        foreach ($members as $qid) {
-            if (!isset($old[$qid]) || ((int) $old[$qid] === 9999 ? $default : (int) $old[$qid]) === (int) $points) {
-                continue;
+        $members = explode('~', $item);
+        $uses = strpos($members[0], '|') === false ? 1 : (int) array_shift($members);
+        // the questions of a group that uses only some of them are all worth the same, so one box speaks for them;
+        // in a group that uses them all, each has its own (modquestion2.php does the same)
+        $shared = $uses < count($members);
+        foreach (array_intersect($members, array_map('strval', array_keys($given))) as $said) {
+            $points = $given[$said];
+            if (!is_string($points) || !preg_match('/^\d{1,4}$/', $points) || (int) $points > 9998) {
+                $DBH->rollBack();
+                header('Location: ' . $back . '&stempoints=wrong');
+                exit;
             }
-            $save->execute([$stored, $qid]);
-            TeacherAuditLog::addTracking($cid, "Question Settings Change", $qid,
-                ['aid' => $aid, 'points' => ['old' => $old[$qid], 'new' => $stored]]);
-            $changed = true;
+            $stored = (int) $points === $default ? 9999 : (int) $points;
+            foreach ($shared ? $members : [$said] as $qid) {
+                if (!isset($old[$qid]) || ((int) $old[$qid] === 9999 ? $default : (int) $old[$qid]) === (int) $points) {
+                    continue;
+                }
+                $save->execute([$stored, $qid]);
+                TeacherAuditLog::addTracking($cid, "Question Settings Change", $qid,
+                    ['aid' => $aid, 'points' => ['old' => $old[$qid], 'new' => $stored]]);
+                $changed = true;
+            }
+            if ($shared) {
+                break;
+            }
         }
     }
     if ($changed) {

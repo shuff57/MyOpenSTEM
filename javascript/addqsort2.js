@@ -967,6 +967,10 @@ function updatePts() {
             if (curval == "" || !curval.match(/^\d+$/) || 1.0 * curval < 0) {
                 curval = $(this).attr("data-lastval");
             }
+            if (curval === "") { // the questions differ, and still do; those on the default follow it
+                haschg = haschg || newdefpts != olddefpts;
+                return;
+            }
             if (newdefpts != olddefpts && curval == olddefpts) {
                 //update pts to match new default
                 curval = newdefpts;
@@ -1247,6 +1251,14 @@ function lockedPoints(qid, points, namedBy) {
     return !changingPoints ? points : '<input type="number" min="0" max="9998" step="1" required name="pts[' + qid + ']" value="' + points + '" ' +
         (namedBy ? 'aria-labelledby="' + namedBy + '"' : 'aria-label="' + _('Points for questions in group') + '"') + '/>';
 }
+// A group that uses only some of its questions gives each the same points, since a student may get any of them.
+// One that uses them all may give each its own (as modquestion2.php and updateptsposs.php have it).
+function sharesPoints(item) {
+    return item[0] < item[2].length;
+}
+function pointsOf(q) {
+    return q[4] == 9999 ? defpoints : q[4];
+}
 function stemEditPoints(on) {
     changingPoints = on;
     refreshTable();
@@ -1266,6 +1278,9 @@ function stemEditPoints(on) {
 function stemSavePoints() {
     var form = document.getElementById("stem-points"), boxes = [].slice.call(document.querySelectorAll("#curqtbl input[name^=pts]"));
     if (!boxes.every(function (box) { return box.reportValidity(); }) || !confirm_textseg_dirty()) { return; }
+    // only what was changed: a box may stand for more than one question
+    boxes = boxes.filter(function (box) { return Number(box.value) !== Number(box.defaultValue); });
+    if (boxes.length === 0) { stemEditPoints(false); return; }
     boxes.forEach(function (box) { form.appendChild(box.cloneNode()).type = "hidden"; });
     form.submit();
 }
@@ -1387,13 +1402,9 @@ function generateTable() {
             }
             html += "<tr class='" + curclass + "'>";
             if (curisgroup) {
-                if (curitems[0][4] == 9999) {
-                    //points
-                    curgrppoints = defpoints;
-                } else {
-                    curgrppoints = curitems[0][4];
-                }
-                
+                curgrppoints = pointsOf(curitems[0]);
+                var ownpoints = !sharesPoints(itemarray[i]);
+                var mixedpoints = ownpoints && curitems.some(function (q) { return pointsOf(q) != curgrppoints; });
             }
             if (beentaken) {
                 if (curisgroup) {
@@ -1425,11 +1436,14 @@ function generateTable() {
                         }
                         html += "</td>";
                         //html += "<td class=\"c nowrap\"><input size=2 class=c id=\"grppts-"+i+"\" value=\""+curgrppoints+"\" data-lastval=\""+curgrppoints+"\"/>";
-                        html += '<td class="c nowrap">' + lockedPoints(curitems[0][0], curgrppoints, '');
-                        if (itemarray[i][0] > 1) {
-                            html += "ea";
+                        html += '<td class="nowrap">';
+                        if (!ownpoints) { // otherwise each question says its own
+                            html += lockedPoints(curitems[0][0], curgrppoints, '');
+                            if (itemarray[i][0] > 1) {
+                                html += "ea";
+                            }
+                            html += (curitems[0][9] > 0 ? ECmark : '');
                         }
-                        html += (curitems[0][9] > 0 ? ECmark : '');
                         html +=
                             '</td><td class="stem-qmenu"><div class="dropdown"><button tabindex=0 class="dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
                         html += questionMenuDots(curqnum + 1) + '</button><ul role="menu" class="dropdown-menu dropdown-menu-right">';
@@ -1548,11 +1562,13 @@ function generateTable() {
                             '<td class="nowrap c"><input size=2 type=number min=0 step=1 id="grppts-' +
                             i +
                             '" value="' +
-                            curgrppoints +
+                            (mixedpoints ? '' : curgrppoints) +
                             '" data-lastval="' +
-                            curgrppoints +
+                            (mixedpoints ? '' : curgrppoints) +
                             '" aria-label="' + _('Points for questions in group') + '"/>';
-                        if (itemarray[i][0] > 1) {
+                        if (mixedpoints) {
+                            html += '<span class="small">' + _('sets all') + '</span>';
+                        } else if (itemarray[i][0] > 1) {
                             html += "ea";
                         }
                         html += (curitems[0][9] > 0 ? ECmark : '');
@@ -1876,7 +1892,7 @@ function generateTable() {
                 } else {
                     curpt = curitems[j][4];
                 }
-                if (curisgroup) {
+                if (curisgroup && !ownpoints && !beentaken) {
                     if (grppoints == -1) {
                         grppoints = curpt;
                     } else if (curpt != grppoints) {
@@ -1895,8 +1911,11 @@ function generateTable() {
                         itemarray[i][2][j][9] = grpextracredit;
                     }
                 }
-                if (curisgroup) {
+                if (curisgroup && !(ownpoints && (beentaken || mixedpoints))) {
                     html += "<td></td>";
+                } else if (curisgroup && !beentaken) {
+                    html += '<td class="stem-qpts">' + curpt + '<span class="stem-pts-word"> ' + _('points') + '</span>' +
+                        (curitems[j][9] > 0 ? ECmark : '') + '</td>';
                     //} else if (badthisgrppoints) {
                     //	html += "<td class=c><span class=noticehighlight>"+curpt+"</span></td>"; //points
                 } else {
@@ -2075,10 +2094,11 @@ function generateTable() {
             ln++;
         }
         if (curistext == 0) {
-            if ((curisgroup && itemarray[i][2][0][9] == 0) || 
-                (!curisgroup && itemarray[i][9] == 0)
-            ) {
-                pttotal += curpt * (curisgroup ? itemarray[i][0] : 1);
+            // the same sum as calcPointsPossible() in updateptsposs.php
+            if (curisgroup && itemarray[i][0] == curitems.length) {
+                curitems.forEach(function (q) { pttotal += q[9] == 0 ? 1 * pointsOf(q) : 0; });
+            } else if (curitems[0][9] == 0) {
+                pttotal += pointsOf(curitems[0]) * (curisgroup ? itemarray[i][0] : 1);
             }
             curqnum += curisgroup ? itemarray[i][0] : 1;
         }
@@ -2112,7 +2132,7 @@ function generateTable() {
     }
     html += "</div>";
     if (badgrppoints) {
-        submitChanges();
+        $(submitChanges); // once the page is there: this also runs while it is still loading
         html +=
             "<p class=noticetext>" +
             _(

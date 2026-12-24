@@ -12,7 +12,7 @@ if (!isset($teacherid) || empty($_SESSION['stemaddtoken'])
     echo _('You can\'t assign this.');
     exit;
 }
-$stm = $DBH->prepare('SELECT itemorder,date_by_lti,startdate FROM imas_assessments WHERE id=? AND courseid=?');
+$stm = $DBH->prepare('SELECT itemorder,date_by_lti,startdate,enddate FROM imas_assessments WHERE id=? AND courseid=?');
 $stm->execute([$aid, $cid]);
 $row = $stm->fetch(PDO::FETCH_ASSOC);
 if ($row === false) {
@@ -41,6 +41,7 @@ if ($row['date_by_lti'] > 0) {
     $open = ($row['startdate'] > time() && $row['startdate'] < $due) ? (int) $row['startdate'] : 0;
     $changes = ['avail' => 1, 'startdate' => $open, 'enddate' => $due];
     $DBH->prepare('UPDATE imas_assessments SET avail=1,startdate=?,enddate=? WHERE id=?')->execute([$open, $due, $aid]);
+    stemNoteDueTime($cid, $row['enddate'], $due);
 }
 TeacherAuditLog::addTracking($cid, "Assessment Settings Change", $aid, $changes);
 header('Location: ' . $GLOBALS['basesiteurl'] . "/course/course.php?cid=$cid&folder=0&stemassigned=$aid");

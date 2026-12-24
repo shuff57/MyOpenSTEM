@@ -42,23 +42,53 @@ function stemCourseTimes($stored)
 
 /**
  * The time of day this class's newest assignment is due, so a teacher sets it once. A class with a time of its own in
- * its settings keeps that; the old 10:00 am nobody chose, and an end date stamped to the second, say nothing.
+ * its settings keeps that. An end date stamped to the second says nothing, and neither does 10:00 am unless a teacher
+ * picked it (stemNoteDueTime): every assignment used to start with it.
  * @return int|null minutes after midnight
  */
 function stemLastDueTime($cid)
 {
     global $DBH;
-    $stm = $DBH->prepare('SELECT deftime FROM imas_courses WHERE id=?');
+    $stm = $DBH->prepare('SELECT deftime,jsondata FROM imas_courses WHERE id=?');
     $stm->execute([$cid]);
-    if (stemCourseTimes($stm->fetchColumn(0)) !== [600, 1439]) {
+    [$stored, $notes] = $stm->fetch(PDO::FETCH_NUM) ?: [0, ''];
+    if (stemCourseTimes($stored) !== [600, 1439]) {
         return null;
     }
     $stm = $DBH->prepare('SELECT enddate FROM imas_assessments WHERE courseid=? AND date_by_lti=0
         AND enddate>0 AND enddate<2000000000 ORDER BY id DESC LIMIT 1');
     $stm->execute([$cid]);
     $end = (int) $stm->fetchColumn(0);
-    $minutes = 60 * (int) tzdate('G', $end) + (int) tzdate('i', $end);
-    return $end === 0 || $end % 60 !== 0 || $minutes === 600 ? null : $minutes;
+    if ($end === 0 || $end % 60 !== 0) {
+        return null;
+    }
+    $minutes = stemMinutes($end);
+    return $minutes === 600 && empty(json_decode((string) $notes, true)['dueAtTen']) ? null : $minutes;
+}
+
+/** The time of day, in minutes after midnight */
+function stemMinutes($time)
+{
+    return 60 * (int) tzdate('G', $time) + (int) tzdate('i', $time);
+}
+
+/**
+ * A teacher saved a due date: remembers for the class that 10:00 am is a time someone picked, if this one was.
+ * @param int|null $before the due date it replaces, null for a new assignment
+ */
+function stemNoteDueTime($cid, $before, $due)
+{
+    global $DBH;
+    if ($due <= 0 || $due >= 2000000000 || stemMinutes($due) !== 600 || ($before !== null && stemMinutes($before) === 600)) {
+        return;
+    }
+    $stm = $DBH->prepare('SELECT jsondata FROM imas_courses WHERE id=?');
+    $stm->execute([$cid]);
+    $notes = json_decode((string) $stm->fetchColumn(0), true) ?: [];
+    if (empty($notes['dueAtTen'])) {
+        $notes['dueAtTen'] = 1;
+        $DBH->prepare('UPDATE imas_courses SET jsondata=? WHERE id=?')->execute([json_encode($notes), $cid]);
+    }
 }
 
 /** The day alone, for something that has no time worth reading: "Fri, Dec 25" */

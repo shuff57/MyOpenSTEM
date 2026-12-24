@@ -628,6 +628,19 @@ td.qinassess .stem-added {
         flex: 1 1 calc(100% - 7rem);
         min-width: 0;
     }
+    .teacher-authoring .questions-in-assessment > tbody > tr:not(.textsegmentrow) > td[colspan] {
+        flex-basis: 8rem;
+    }
+    /* a group's own boxes take the whole width, and none is wider than that */
+    .teacher-authoring .questions-in-assessment > tbody > tr:not(.textsegmentrow) > td[colspan]:has(input) {
+        flex-basis: 100%;
+    }
+    .questions-in-assessment td[colspan] label {
+        white-space: normal;
+    }
+    .questions-in-assessment td[colspan] :is(input, select) {
+        max-width: 100%;
+    }
     .teacher-authoring .questions-in-assessment > tbody > tr:has(> td[colspan]) > .stem-qmenu {
         margin-inline-start: auto;
     }
