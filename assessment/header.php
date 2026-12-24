@@ -89,9 +89,9 @@ if (isset($_SESSION['coursetheme'])) {
 $stemReporting = !empty($showReportingTheme) &&
     !in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true);
 if ($stemReporting) {
-    echo '<link rel="stylesheet" media="screen" href="'.$staticroot.'/myopenstem-theme.css?v=122323r9">';
-    echo '<link rel="stylesheet" media="screen" href="'.$staticroot.'/course/stem-reporting.css?v=122323r9">';
-    echo '<link rel="stylesheet" media="screen" href="'.$staticroot.'/myopenstem-frame.css?v=122323r9">';
+    echo '<link rel="stylesheet" media="screen" href="'.$staticroot.'/myopenstem-theme.css?v=122323r10">';
+    echo '<link rel="stylesheet" media="screen" href="'.$staticroot.'/course/stem-reporting.css?v=122323r10">';
+    echo '<link rel="stylesheet" media="screen" href="'.$staticroot.'/myopenstem-frame.css?v=122323r10">';
 }
 echo '<link rel="stylesheet" href="'.$staticroot.'/handheld.css?v=101817" media="handheld,only screen and (max-width:480px)"/>';
 if (!empty($isdiag)) {
@@ -108,7 +108,7 @@ echo '<script src="' . $staticroot . '/javascript/assessment_min.js?v=120926" ty
 
 //assessment_min.js bundles: general.js, mathparser.js, AMhelpers.js, confirmsubmit.js, drawing.js, and eqntips.js
 /*
-echo '<script src="' . $imasroot . '/javascript/general.js?v=120426b" type="text/javascript"></script>';
+echo '<script src="' . $imasroot . '/javascript/general.js?v=122323r10" type="text/javascript"></script>';
 echo '<script src="' . $imasroot . '/javascript/mathparser.js?v=081925" type="text/javascript"></script>';
 echo '<script src="' . $imasroot . '/javascript/AMhelpers.js?v=060920" type="text/javascript"></script>';
 echo '<script src="' . $imasroot . '/javascript/confirmsubmit.js?v=031018" type="text/javascript"></script>';

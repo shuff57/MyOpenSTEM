@@ -15,16 +15,16 @@
     padding-block: 0 3rem;
 }
 
-/* Only a wide table of data may be wider than the column. It takes the room it needs and stays centred. */
+/* Only a wide table of data may be wider than the column. It takes the room it needs, no more, and stays centred. */
 @media (min-width: 641px) {
-    .stem-workspace .midwrapper .stem-wide-table {
+    .stem-workspace .midwrapper :is(.stem-wide-table, .report-scroll, .stem-table-scroll):not(.stem-wide-table *) {
         position: relative;
         box-sizing: border-box;
         float: none;
         inset-inline-start: 50%;
-        inline-size: max-content;
+        inline-size: min-content;
         min-inline-size: 100%;
-        max-inline-size: calc(100vw - 2 * var(--stem-gutter) - 1rem);
+        max-inline-size: calc(100vw - var(--stem-gutter) - 1rem);
         margin-inline: 0;
         translate: -50%;
     }
@@ -188,14 +188,14 @@ body.stem-paper-shell .mainbody .stem-menu-button > summary::after {
     content: "\25BE";
 }
 
-/* the panel "Class tools" opens: every rare link at once, under its heading */
-.stem-class-tools {
+/* the panel "Class tools" opens: every rare link at once, under its heading. It hangs from its button but is
+   measured from the title row, so wherever the button lands the panel stays inside the page. */
+.stem-title-row {
     position: relative;
 }
 
 .stem-tool-panel {
     position: absolute;
-    inset-block-start: calc(100% + .25rem);
     inset-inline-end: 0;
     z-index: 900;
     box-sizing: border-box;
@@ -204,6 +204,7 @@ body.stem-paper-shell .mainbody .stem-menu-button > summary::after {
     gap: .75rem 1rem;
     inline-size: min(38rem, 100vw - 2 * var(--stem-gutter));
     max-block-size: 75vh;
+    margin-block-start: .25rem;
     padding: 1rem;
     overflow-y: auto;
     border: 1px solid var(--stem-border);
@@ -287,7 +288,15 @@ body.stem-paper-shell .mainbody button.prevnext {
     margin: 0 0 0 .5rem;
 }
 
-/* two joined buttons */
+/* two joined buttons, on one line */
+.stem-paper-shell .mainbody .splitbtn {
+    display: inline-flex;
+}
+
+.stem-paper-shell .mainbody .splitbtn > button {
+    white-space: nowrap;
+}
+
 body.stem-paper-shell .mainbody .splitbtn > button:first-child {
     margin-inline-end: 0;
     border-start-end-radius: 0;
@@ -330,6 +339,14 @@ body.stem-paper-shell .mainbody :is(input:not([type]), input:is([type="text"], [
     }
 }
 
+/* a tablet has less room for a table of controls */
+@media (min-width: 641px) and (max-width: 900px) {
+    body.stem-paper-shell .mainbody table:is(.gb, .gbstu, .gridded, .zebra) :is(button, input:is([type="submit"], [type="button"], [type="text"], [type="number"], [type="date"], [type="time"]), a.abutton, select, .stem-menu-button > summary):where(:not(.linkbutton, .tsortbtn, .sr-only, .textsegment, .text-segment-button)) {
+        padding-inline: .4rem;
+        font-size: .9375rem;
+    }
+}
+
 /* ---- One focus ring ---- */
 body.stem-paper-shell :is(a, button, input, select, textarea, summary, [tabindex]):where(:not(.tox *, .stem-studio *)):focus-visible {
     outline: var(--stem-focus-ring);
@@ -364,8 +381,8 @@ body.stem-paper-shell :is(.enrollment-problem, .stem-login-error, .scoreresult.i
     background: var(--stem-wrong-fill);
 }
 
-/* ---- One link: underlined wherever it stands among words or in a table ---- */
-.stem-paper-shell :is(.midwrapper, .footerwrapper) :is(a:any-link, button.linkbutton, span.link):where(:not(.abutton, .authoring-button, .stem-button, .breadcrumb *, .stem-menu *, .dropdown-menu *, .tox *, .mce-content-body *, .stem-studio *)) {
+/* ---- One link: underlined wherever it stands among words or in a table; a tab and a filled button are neither ---- */
+.stem-paper-shell :is(.midwrapper, .footerwrapper) :is(a:any-link, button.linkbutton, span.link):where(:not(.abutton, .authoring-button, .stem-button, .stem-issue-primary, [role="tab"], .stem-issues-filters *, .message-folders *, .breadcrumb *, .stem-menu *, .dropdown-menu *, .tox *, .mce-content-body *, .stem-studio *)) {
     color: var(--stem-action);
     text-decoration: underline;
     text-decoration-thickness: 1px;
@@ -373,7 +390,7 @@ body.stem-paper-shell :is(.enrollment-problem, .stem-login-error, .scoreresult.i
 }
 
 /* the name of a card, a tab, a column heading and a cell full of scores are not links in a sentence */
-.stem-paper-shell .midwrapper :is(.courselist > li > a, .itemhdr .title a:not(.stem-counts), .stem-todo li a, #viewbuttoncont a, .stem-tool-panel a, .stem-roster-row-actions li > *, .menubutton a, .vuetablist a, table#myTable.stem-gb-all tbody td:not(:first-child) a:not(.stem-to-grade), table.gb td a.lal):not(:hover, :focus-visible) {
+.stem-paper-shell .midwrapper :is(.courselist > li > a, .itemhdr .title a:not(.stem-counts), .stem-todo li a, #viewbuttoncont a, .stem-tool-panel a, .stem-roster-row-actions li > *, .menubutton a, .vuetablist a, table#myTable.stem-gb-all tbody td:not(:first-child) a:not(:has(.stem-to-grade)), table.gb td a.lal):not(:hover, :focus-visible) {
     text-decoration: none;
 }
 

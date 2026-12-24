@@ -70,7 +70,7 @@ $placeinhead = '
    #homefullwidth { clear: both;}
   </style>';
 if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=122323r9\">\n";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=122323r10\">\n";
 }
 $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/onboarding/tour.css?v=3\">\n";
 $placeinhead .= "<script defer src=\"$staticroot/javascript/onboarding.js?v=3\"></script>\n";

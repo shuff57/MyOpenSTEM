@@ -264,6 +264,7 @@ body.stem-paper-shell fieldset {
 body.stem-paper-shell .stem-table-scroll {
     max-inline-size: 100%;
     overflow-x: auto;
+    overflow-wrap: break-word;
 }
 
 .stem-paper-shell table.stem-end-message-table {
@@ -436,6 +437,11 @@ body.stem-paper-shell #app.assess-player .launch-summary {
 
 .stem-account-page :where(input.form, span.formright, span.wideformright) {
     max-inline-size: 100%;
+}
+
+/* a whole e-mail address shows */
+@media (min-width: 641px) {
+    .stem-account-page input.form { inline-size: 18rem; }
 }
 
 .stem-account-page fieldset {

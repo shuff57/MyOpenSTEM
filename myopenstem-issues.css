@@ -185,6 +185,7 @@
 .stem-issue-actions button {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     justify-self: start;
     box-sizing: border-box;
     min-block-size: 2.75rem;

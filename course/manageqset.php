@@ -649,10 +649,10 @@ $qscolmask = getQsearchColMask('manageq');
 
 /******* begin html output ********/
 $placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
-$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=122323r9\"></script>";
+$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=122323r10\"></script>";
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=080818\"></script>";
 $placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '" . $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
-$placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122323r9\" type=\"text/css\" />";
+$placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122323r10\" type=\"text/css\" />";
 $placeinhead .= "<script type=\"text/javascript\">
         var previewqaddr = '$imasroot/course/$testqpage?cid=$cid';
         var qsearchaddr = '$imasroot/course/qsearch.php?cid=$cid';
@@ -959,7 +959,7 @@ if (isset($searchtype)) {
 		echo '</ul></span>';
 
         echo '</div>';
-		echo '<table cellpadding="5" id="myTable" class="gb zebra potential-question-list" style="clear:both; position:relative;" tabindex="-1"></table>';
+		echo '<table cellpadding="5" id="myTable" class="gb zebra potential-question-list narrowcards" style="clear:both; position:relative;" tabindex="-1"></table>';
         echo '<p><span id="searchnums">' . _('Showing') . ' <span id="searchnumvals"></span></span>
                 <a href="#" id="searchprev" style="display:none">' . _('Previous Results'). ' </a>
                 <a href="#" id="searchnext" style="display:none">' . _('More Results'). ' </a>

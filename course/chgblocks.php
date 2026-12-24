@@ -232,7 +232,7 @@ $placeinhead .= "<style type=\"text/css\">img {	behavior:	 url(\"$imasroot/javas
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/colorpicker.js?v=111825\"></script>";
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/contrastcheck.js\"></script>";
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js\"></script>";
-$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/multiselect-dropdown.js\"></script>";
+$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/multiselect-dropdown.js?v=122323r10\"></script>";
 
 /******* begin html output ********/
 require_once "../header.php";
@@ -262,11 +262,12 @@ foreach ($existblocks as $pos=>$name) {
 }
 ?>
 </ul>
+<p><?= _('Tick each setting you want to change.') ?></p>
 <div class="stem-table-scroll" role="region" aria-label="<?= _('Block settings') ?>" tabindex="0">
-<table class="gb" id="opttable">
+<table class="gb narrowcards" id="opttable">
 <caption class="sr-only">Settings</caption>
 <thead>
-<tr><th>Change?</th><th>Option</th><th>Setting</th></tr>
+<tr><th class="nolabel">Change?</th><th class="cardtitle">Option</th><th class="nolabel">Setting</th></tr>
 </thead>
 <tbody>
 	<tr>
@@ -354,19 +355,19 @@ foreach ($existblocks as $pos=>$name) {
 			<table style=" margin-left: 30px;" role="presentation">
 				<tr>
 					<td><label for="titlebg">Title Background:</label> </td>
-					<td><input type=text id="titlebg" name="titlebg" value="#DDDDFF" />
+					<td><input type=text id="titlebg" name="titlebg" value="#DDDDFF" size="8" />
 					<span id=titlebgerr class=noticetext></span>
 					</td>
 				</tr>
 				<tr>
 					<td><label for="titletxt">Title Text:</label> </td>
-					<td><input type=text id="titletxt" name="titletxt" value="#000000" />
+					<td><input type=text id="titletxt" name="titletxt" value="#000000" size="8" />
 					<span id=titletxterr class=noticetext></span> <span id=titlecolorerr class=noticetext></span>
 					</td>
 				</tr>
 				<tr>
 					<td><label for="bi">Items Background:</label> </td>
-					<td><input type=text id="bi" name="bi" value="#EEEEFF" />
+					<td><input type=text id="bi" name="bi" value="#EEEEFF" size="8" />
 					<span id=bierr class=noticetext></span>
 					</td>
 				</tr>

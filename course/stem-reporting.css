@@ -62,6 +62,7 @@ body.stem-reporting {
     display: inline-flex;
     min-block-size: 2.75rem;
     align-items: center;
+    justify-content: center;
 }
 
 .stem-reporting .stem-gradebook-filters label {
@@ -138,7 +139,7 @@ body.stem-reporting {
     background: var(--stem-surface);
 }
 
-.stem-reporting :is(.report-scroll, #tblcontmyTable) {
+.stem-reporting :is(.report-scroll, [id="tblcontmyTable"]) {
     box-sizing: border-box;
     max-inline-size: 100%;
     overflow-x: auto;
@@ -153,6 +154,15 @@ body.stem-reporting {
 
 .stem-reporting .report-scroll > table.gb {
     overflow-wrap: normal;
+}
+
+/* what an event says takes the room the other columns leave */
+@media (min-width: 681px) {
+    .stem-reporting .stem-calendar-event-fields > table.gb,
+    .stem-calendar-event-fields .stem-event-details-cell,
+    .stem-calendar-event-fields .stem-event-details-cell > input[type="text"] {
+        inline-size: 100%;
+    }
 }
 
 /* the gradebook: whole words in headings; on a narrow screen it scrolls sideways instead of squeezing */

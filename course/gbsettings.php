@@ -280,6 +280,7 @@
 		tr.appendChild(td);
 
 		document.getElementById("cattbody").appendChild(tr);
+		labelTableCells(tr.closest("table"));
 		$(tr).find("input").first().focus();
 	}
 	function removeexistcat(id) {
@@ -507,8 +508,8 @@
 	}
 
 	echo '<div class="stem-table-scroll" role="region" aria-label="' . _('Gradebook categories') . '" tabindex="0">';
-	echo "<table class=gb><thead>";
-	echo "<tr><th>" . _('Category Name') . "</th><th>" . _('Display') . "<sup>*</sup></th><th>" . _('Scale (optional)') . "</th><th>" . _('Drops & Category total') . "</th>";
+	echo "<table class=\"gb narrowcards\"><thead>";
+	echo "<tr><th class=\"cardtitle\">" . _('Category Name') . "</th><th>" . _('Display') . "<sup>*</sup></th><th>" . _('Scale (optional)') . "</th><th>" . _('Drops & Category total') . "</th>";
 	if ($useweights==0) {
 		echo '<th class=fixedtotcell>';
 	} else {

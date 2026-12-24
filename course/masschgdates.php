@@ -392,8 +392,14 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		.hide {display:none;} 
 		td.dis {opacity:0.6;}
 		td.dis label { font-style: italic; }
-		.dateinp { width: 10ch;}
-		.timeinp { width: 8ch;}
+		.dateinp { width: calc(10ch + 1.75rem);}
+		.timeinp { width: calc(8ch + 1.75rem);}
+		@media (min-width: 601px) { td.cardtitle { min-width: 6rem;} }
+		@media (min-width: 601px) and (max-width: 900px) {
+			.dateinp { width: calc(10ch + 1.1rem);}
+			.timeinp { width: calc(8ch + 1.1rem);}
+			table.narrowcards :is(th, td) { padding-inline: 2px;}
+		}
 		</style>";
 	}
 }
@@ -549,7 +555,7 @@ if ($overwriteBody==1) {
 	echo ' <input type="button" value="Go" onclick="MCDtoggleselected(this.form)" /> &nbsp;';
 	echo ' <button type="button" onclick="submittheform()">'._("Save Changes").'</button></p>';
 
-	echo '<table class=gb><thead><tr><th><span class="sr-only">Select</span></th><th>Name</th><th>Show</th><th>Start Date</th><th>End Date</th><th class=mca>Review</th><th class=mca>LatePass Cutoff</th><th class="mcf">Post By Date</th><th class="mcf">Reply By Date</th><th>Send Changes</th></thead><tbody>';
+	echo '<div class="stem-wide-table"><table class="gb narrowcards"><thead><tr><th><span class="sr-only">Select</span></th><th class="cardtitle">Name</th><th>Show</th><th>Start Date</th><th>End Date</th><th class=mca>Review</th><th class=mca>LatePass Cutoff</th><th class="mcf">Post By Date</th><th class="mcf">Reply By Date</th><th>Send Changes</th></thead><tbody>';
 	$prefix = array();
 	if ($orderby==3) {  //course page order
 		$itemsassoc = array();
@@ -952,7 +958,7 @@ if ($overwriteBody==1) {
 		echo "</tr>";
 		$cnt++;
 	}
-	echo '</tbody></table>';
+	echo '</tbody></table></div>';
 	echo '</form>';
 	echo "<form id=\"realform\" method=post action=\"masschgdates.php?cid=$cid\" onsubmit=\"prepforsubmit(this)\">";
 	echo "<input type=hidden id=\"chgcnt\" name=\"chgcnt\" value=\"$cnt\" />";

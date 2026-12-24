@@ -324,9 +324,6 @@ div#tbl-container {
 	position: relative;
 	margin-top: 10px;
 	margin-bottom: 10px;
-	width:99.5%;
-	height:auto;
-
 }
 table.gb {
 	border-collapse: collapse;
@@ -388,6 +385,12 @@ th[aria-sort="descending"]::after {
 	table.narrowcards > tbody > tr > * {
 		border: 0;
 		text-align: left;
+	}
+	/* a wide control shrinks to its card */
+	table.narrowcards > tbody > tr > :not(.cardlead) {
+		box-sizing: border-box;
+		min-width: 0;
+		max-width: 100%;
 	}
 	table.narrowcards > tbody > tr > :empty {
 		display: none;
@@ -1561,6 +1564,8 @@ a.dropdown-toggle.arrow-down:hover {
   border-radius: 4px;
   -webkit-box-shadow: 0 6px 12px rgba(0, 0, 0, .175);
           box-shadow: 0 6px 12px rgba(0, 0, 0, .175);
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px); /* keepMenuInWindow in general.js does the rest */
 }
 .dropdown-ul {
   padding: 5px 0;

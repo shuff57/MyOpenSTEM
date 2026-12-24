@@ -1,7 +1,7 @@
 /*Styles for addquestions.php but initially for addqsort.js */
 
 input[id^=pts],input[id^=grppts],input[id^=grpn],#defpts {
-	width:2em;
+	width: calc(2em + 1.75rem);
 	text-align: center;
 }
 .textsegment {
