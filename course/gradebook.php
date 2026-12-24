@@ -516,13 +516,19 @@ if (isset($studentid) || $stu!=0) { //show student view
     echo _('Gradebook'), "</div>";
 	echo "<form id=\"qform\" method=post action=\"gradebook.php?cid=$cid\">";
 
-	echo '<div id="headergradebook" class="pagetitle"><h1>', _('Gradebook'), ' <span class="noticetext" id="newflag" style="font-size: 70%" >';
+	echo '<div id="headergradebook" class="pagetitle stem-title-row"><h1>', _('Gradebook'), ' <span class="noticetext" id="newflag" style="font-size: 70%" >';
 	if (($coursenewflag&1)==1) {
 		echo _('New');
 	}
-	echo '</span></h1></div>';
+	echo '</span></h1>';
 	if ($isteacher) {
 		require_once "../includes/stemprogress.php";
+		$stemToGrade = count(stemWaitingList($cid));
+		echo '<div class="stem-title-actions"><a class="abutton primary stem-grade-now" href="report-ungraded.php?cid='.$cid.'">'
+			. ($stemToGrade > 0 ? sprintf(_('Grade work (%d waiting)'), $stemToGrade) : _('Work to grade')) . '</a></div>';
+	}
+	echo '</div>';
+	if ($isteacher) {
 		echo stemHelpList(stemNeedsHelp($cid), $cid);
 	}
 	if ($isdiag) {
@@ -617,12 +623,6 @@ if (isset($studentid) || $stu!=0) { //show student view
 	*/
 	$i++;
 
-	if ($isteacher) {
-        require_once "../includes/stemprogress.php";
-        $stemToGrade = count(stemWaitingList($cid));
-        echo '<p class="stem-grade-now"><a class="abutton primary" href="report-ungraded.php?cid='.$cid.'">'
-            . ($stemToGrade > 0 ? sprintf(_('Grade work (%d waiting)'), $stemToGrade) : _('Work to grade')) . '</a></p>';
-    }
     echo '<details class="stem-gb-options" id="stem-gb-options"><summary>', _('Options: filters, export, settings, select students'), '</summary>';
     echo '<div class="cpmid gradebook-toolbar">';
     if ($isteacher) {
@@ -1992,7 +1992,7 @@ function gbinstrdisp() {
 	}
 	//print_r($gbt);
 	//echo "<script type=\"text/javascript\" src=\"$imasroot/javascript/tablesorter.js?v=122323\"></script>\n"; in placeinhead
-	echo "<div id=\"tbl-container\">";
+	echo "<div id=\"tbl-container\" class=\"stem-wide-table\">";
 	echo '<p class="stem-scroll-hint" hidden>'._('Swipe the table sideways to see more.').'</p>';
 	echo '<script>$(function(){var t=document.getElementById("myTable"),w=document.documentElement.clientWidth;if(t&&w<=640&&t.offsetWidth>w-20){$(".stem-scroll-hint").removeAttr("hidden");}});</script>';
 	echo '<div id="bigcontmyTable">';

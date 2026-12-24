@@ -324,9 +324,6 @@ div#tbl-container {
 	position: relative;
 	margin-top: 10px;
 	margin-bottom: 10px;
-	width:99.5%;
-	height:auto;
-
 }
 table.gb {
 	border-collapse: collapse;
@@ -388,6 +385,12 @@ th[aria-sort="descending"]::after {
 	table.narrowcards > tbody > tr > * {
 		border: 0;
 		text-align: left;
+	}
+	/* a wide control shrinks to its card */
+	table.narrowcards > tbody > tr > :not(.cardlead) {
+		box-sizing: border-box;
+		min-width: 0;
+		max-width: 100%;
 	}
 	table.narrowcards > tbody > tr > :empty {
 		display: none;
@@ -1042,9 +1045,14 @@ input[type=submit],input[type=button], button, a.abutton, span.fakebutton {
 button[aria-selected=true], button[aria-selected=true]:hover, button[aria-selected=true]:focus {
 	background-color: #ddd;
 }
-input[type=submit]:hover, button:hover,input[type=button]:hover, a.abutton:hover,
 input[type=submit]:focus, button:focus,input[type=button]:focus, a.abutton:focus {
 	background-color: #e3e3ff;
+}
+/* on a touch screen a hover colour would stay after the tap */
+@media (hover: hover) {
+	input[type=submit]:hover, button:hover,input[type=button]:hover, a.abutton:hover {
+		background-color: #e3e3ff;
+	}
 }
 input[type=submit]:disabled,input[type=button]:disabled, button:disabled {
   opacity: .5;
@@ -1056,18 +1064,26 @@ input[type=submit].primary,input[type=button].primary, button.primary, a.abutton
   color: #fff;
   background-color: #1E74D1;
 }
-input[type=submit].primary:enabled:hover, button.primary:enabled:hover,input[type=button].primary:enabled:hover, a.abutton.primary:hover,
 input[type=submit].primary:focus, button.primary:focus,input[type=button].primary:focus, a.abutton.primary:focus {
   background-color: #175aa2;
 }
 
+@media (hover: hover) {
+	input[type=submit].primary:enabled:hover, button.primary:enabled:hover,input[type=button].primary:enabled:hover, a.abutton.primary:hover {
+		background-color: #175aa2;
+	}
+}
 input[type=submit].secondarybtn,input[type=button].secondarybtn, button.secondarybtn {
 	color: #000;
 	background-color: #f9f9f9;
 }
-input[type=submit].secondarybtn:enabled:hover,input[type=button].secondarybtn:enabled:hover, button.secondarybtn:enabled:hover,
 input[type=submit].secondarybtn:focus,input[type=button].secondarybtn:focus, button.secondarybtn:focus {
   background-color: #ddd;
+}
+@media (hover: hover) {
+	input[type=submit].secondarybtn:enabled:hover,input[type=button].secondarybtn:enabled:hover, button.secondarybtn:enabled:hover {
+		background-color: #ddd;
+	}
 }
 
 button.slim {
@@ -1548,6 +1564,8 @@ a.dropdown-toggle.arrow-down:hover {
   border-radius: 4px;
   -webkit-box-shadow: 0 6px 12px rgba(0, 0, 0, .175);
           box-shadow: 0 6px 12px rgba(0, 0, 0, .175);
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px); /* keepMenuInWindow in general.js does the rest */
 }
 .dropdown-ul {
   padding: 5px 0;

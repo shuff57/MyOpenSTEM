@@ -2307,6 +2307,14 @@ function setCookie(name, value, expires) {
     })
   }
 
+  // a menu hangs from one edge of its button; near the side of a narrow window, slide it back into view
+  function keepMenuInWindow(menu) {
+    menu.style.translate = ''
+    var box = menu.getBoundingClientRect(), room = document.documentElement.clientWidth - 8
+    var shift = Math.max(Math.min(0, room - box.right), 8 - box.left)
+    if (shift) menu.style.translate = Math.round(shift) + 'px'
+  }
+
   Dropdown.prototype.toggle = function (e) {
     var $this = $(this)
     if ($this.is('.disabled, :disabled')) return
@@ -2339,6 +2347,7 @@ function setCookie(name, value, expires) {
       $parent
         .toggleClass('open')
           .trigger($.Event('shown.bs.dropdown', relatedTarget))
+      $parent.children('.dropdown-menu').each(function () { keepMenuInWindow(this) })
     }
 
     return false
@@ -2570,6 +2579,7 @@ function labelTableCells(tbl) {
 		}
 	});
 	tbl.querySelectorAll("tbody tr").forEach(function(tr) {
+		if (tr.closest("table") !== tbl) { return; } // a table inside a cell keeps its own layout
 		col = 0;
 		Array.prototype.forEach.call(tr.cells, function(cell) {
 			if (cell.tagName === "TD" && cell.colSpan === 1) {

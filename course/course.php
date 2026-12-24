@@ -462,7 +462,7 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($inst
 }
 
 $placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/course.js?v=121515a\"></script>";
-$placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/onboarding/tour.css?v=2\">\n";
+$placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/onboarding/tour.css?v=3\">\n";
 $placeinhead .= "<script defer src=\"$staticroot/javascript/onboarding.js?v=3\"></script>\n";
 if (isset($tutorid) && isset($_SESSION['ltiitemtype']) && $_SESSION['ltiitemtype']==3) {
 	$placeinhead .= '<script type="text/javascript">$(function(){$(".instrdates").hide();});</script>';
@@ -483,8 +483,22 @@ if (!isset($teacherid)) {
 	}
 }
 require_once "../header.php";
-// the header tabs replace the student's side column
-$stemFullWidth = !empty($useleftnav) && $stemHeaderBrand !== null && !isset($teacherid) && empty($stuLeftNavBlocks);
+// the header's tabs and one control on the title row replace the side column
+$stemClassTools = '';
+$stemFullWidth = !empty($useleftnav) && $stemHeaderBrand !== null;
+if ($stemFullWidth && $overwriteBody != 1) {
+	require_once __DIR__ . '/../includes/stemclasstools.php';
+	if (isset($teacherid)) {
+		$stemClassTools = stemToolPanel(_('Class tools'), stemClassTools((int)$cid, !empty($allowcourseimport), $courseUIver > 1));
+	} else if (!empty($stuLeftNavBlocks)) {
+		$stemQuickLinks = [];
+		foreach ($stuLeftNavBlocks as $bi) {
+			$stemQuickLinks[] = [($bi[2] == 'T' ? 'treereader.php' : 'course.php') . '?cid=' . $cid . '&folder=' . $bi[1],
+				Sanitize::encodeStringForDisplay($bi[0])];
+		}
+		$stemClassTools = stemToolPanel(_('Quick Links'), [$stemQuickLinks]);
+	}
+}
 if ($stemFullWidth) {
 	$useleftnav = false;
 }
@@ -547,26 +561,27 @@ if ($overwriteBody==1) {
 ?>
 	<div class=breadcrumb>
 		<?php
-		if (empty($smallheaderlogo)) {
-			echo '<span class="floatright hideinmobile">';
-		} else if (isset($CFG['GEN']['logopad'])) {
-			echo '<span class="padright hideinmobile" style="padding-right:'.$CFG['GEN']['logopad'].'">';
-		} else {
-			echo '<span class="padright hideinmobile">';
+		// the header's Menu holds the account, so only what is special about this visit is said here
+		if ($stemHeaderBrand === null || isset($instrPreviewId)) {
+			if (empty($smallheaderlogo)) {
+				echo '<span class="floatright hideinmobile">';
+			} else if (isset($CFG['GEN']['logopad'])) {
+				echo '<span class="padright hideinmobile" style="padding-right:'.$CFG['GEN']['logopad'].'">';
+			} else {
+				echo '<span class="padright hideinmobile">';
+			}
+			if (isset($instrPreviewId)) {
+				echo '<span class="noticetext">', _('Instructor Preview'), '</span> ';
+			}
+			if (isset($_SESSION['ltiitemtype'])) {
+				echo "<a href=\"#\" onclick=\"GB_show('"._('User Preferences')."','$imasroot/admin/ltiuserprefs.php?cid=$cid&greybox=true',800,'auto');return false;\" title=\""._('User Preferences')."\">";
+				echo "<span id=\"myname\" class=\"pii-full-name\">".Sanitize::encodeStringForDisplay($userfullname)."</span>";
+				echo "<img style=\"vertical-align:top\" src=\"$staticroot/img/gears.svg\" alt=\""._('User Preferences')."\"/></a>";
+			} else if ($stemHeaderBrand === null) {
+				echo '<span class="pii-full-name">'.Sanitize::encodeStringForDisplay($userfullname).'</span>';
+			}
+			echo '</span>';
 		}
-		if (isset($instrPreviewId)) {
-			echo '<span class="noticetext">', _('Instructor Preview'), '</span> ';
-		}
-		if (isset($_SESSION['ltiitemtype'])) {
-			echo "<a href=\"#\" onclick=\"GB_show('"._('User Preferences')."','$imasroot/admin/ltiuserprefs.php?cid=$cid&greybox=true',800,'auto');return false;\" title=\""._('User Preferences')."\">";
-			echo "<span id=\"myname\" class=\"pii-full-name\">".Sanitize::encodeStringForDisplay($userfullname)."</span>";
-			echo "<img style=\"vertical-align:top\" src=\"$staticroot/img/gears.svg\" alt=\""._('User Preferences')."\"/></a>";
-		} else {
-			echo '<span class="pii-full-name">'.Sanitize::encodeStringForDisplay($userfullname).'</span>';
-		}
-		?>
-		</span>
-		<?php
 
 		if ($useleftnav) {
 			if ($didnavlist && !isset($teacherid) && !$inInstrStuView) {
@@ -585,14 +600,11 @@ if ($overwriteBody==1) {
 	if ($useleftnav && isset($teacherid)) {
 ?>
 	<div id="leftcontent" class="hiddenmobile" role="navigation" aria-label="<?php echo _('Instructor tool navigation');?>">
-		<?php if ($stemHeaderBrand === null) { ?>
 		<p class="showinmobile"><b><?php echo _('Views'); ?></b><br/>
 			<a href="course.php?cid=<?php echo $cid ?>&stuview=on"><?php echo _('Student View'); ?></a><br/>
 			<a href="course.php?cid=<?php echo $cid ?>&quickview=on"><?php echo _('Quick Rearrange'); ?></a>
 		</p>
-		<?php } ?>
 
-		<?php if ($stemHeaderBrand === null) { ?>
 		<p>
 		<b><?php echo _('Communication'); ?></b><br/>
 			<a href="<?php echo $imasroot ?>/msgs/msglist.php?cid=<?php echo $cid ?>&folder=<?php echo Sanitize::encodeUrlParam($_GET['folder']); ?>" class="essen">
@@ -601,7 +613,6 @@ if ($overwriteBody==1) {
 			<?php echo _('Forums'); ?></a> <?php echo $newpostscnt; ?>
 		</p>
 	<?php
-	}
 	if (isset($CFG['CPS']['leftnavtools']) && $CFG['CPS']['leftnavtools']=='limited') {
 	?>
 		<p><b><?php echo _('Tools'); ?></b><br/>
@@ -611,19 +622,12 @@ if ($overwriteBody==1) {
 	<?php
 	} else if (!isset($CFG['CPS']['leftnavtools']) || $CFG['CPS']['leftnavtools']!==false) {
 
-		// with the header tabs there is nothing everyday left here, so it all folds away
-		if ($stemHeaderBrand !== null) {
-			echo '<details class="stem-course-more-tools"><summary>' . _('Class management tools') . '</summary>';
-			$stemToolsOpen = true;
-		}
 		echo '<p><b>' . _('Tools') . '</b><br/>';
-		if ($stemHeaderBrand === null) { // otherwise these are the header tabs
 			echo '<a href="listusers.php?cid=' . $cid . '" class="essen">' . _('Roster') . '</a><br/>';
 			echo '<a href="gradebook.php?cid=' . $cid . '" class="essen">' . _('Gradebook') . '</a>';
 			if (($coursenewflag&1)==1) {echo '<span class="noticetext">', _('New'), '</span>';}
 			echo '<br/>';
 			echo '<a href="showcalendar.php?cid=' . $cid . '">' . _('Calendar') . '</a><br/>';
-		}
 		echo '<a href="coursemap.php?cid=' . $cid . '">' . _('Class Map') . '</a><br/>';
 		echo '<a href="#" class="togglecontrol" aria-controls="navtoolmore">' . _('More...') . '</a>';
 	  	echo '<span id="navtoolmore" style="display:none">';
@@ -641,10 +645,8 @@ if ($overwriteBody==1) {
 			<a href="manageqset.php?cid=<?php echo $cid ?>"><?php echo _('Manage questions'); ?></a><br/>
 			<a href="managelibs.php?cid=<?php echo $cid ?>"><?php echo _('Libraries'); ?></a>
 		</p>
-<?php if (empty($stemToolsOpen)) { ?>
         <details class="stem-course-more-tools">
             <summary><?= _('Class management tools') ?></summary>
-<?php } ?>
 <?php
 		if ($allowcourseimport) {
 ?>
@@ -680,7 +682,7 @@ if ($overwriteBody==1) {
 		<p>
 			<a href="../admin/forms.php?action=modify&id=<?php echo $cid ?>&cid=<?php echo $cid ?>"><?php echo _('Class settings'); ?></a><br/>
 			<a href="<?php echo $imasroot ?>/help.php?section=coursemanagement"><?php echo _('Class help'); ?></a>
-			<?php if ($stemHeaderBrand === null) { ?><br/><a href="../actions.php?action=logout"><?php echo _('Log Out'); ?></a><?php } ?>
+			<br/><a href="../actions.php?action=logout"><?php echo _('Log Out'); ?></a>
 		</p>
 	</div>
 	<div id="centercontent">
@@ -690,7 +692,7 @@ if ($overwriteBody==1) {
 		<div id="leftcontent" class="hiddenmobile"  role="navigation" aria-label="<?php echo _('Tools navigation');?>">
 
 <?php
-		if ($inInstrStuView && $stemHeaderBrand === null) { //instructor in student view
+		if ($inInstrStuView) { //instructor in student view
 ?>
 		  <p class="showinmobile"><b><?php echo _('Views'); ?></b><br/>
 			<a href="course.php?cid=<?php echo $cid ?>&quickview=off&teachview=1"><?php echo _('Instructor View'); ?></a><br/>
@@ -699,7 +701,6 @@ if ($overwriteBody==1) {
 <?php
 		}
 
-		if ($stemHeaderBrand === null) { // otherwise the header has these
 		echo '<p>';
 		if ($msgset<4) {
 				echo '<a href="'.$imasroot.'/msgs/msglist.php?cid='.$cid.'&amp;folder=' . Sanitize::encodeUrlParam($_GET['folder']) . '" class="essen"> ';
@@ -725,7 +726,6 @@ if ($overwriteBody==1) {
 
 			
 	<?php
-		} // end of what the header already has
 		if (count($stuLeftNavBlocks)>0) {
 			echo '<p class=leftnavp><b>'._('Quick Links').'</b>';
 			foreach ($stuLeftNavBlocks as $bi) {
@@ -740,7 +740,7 @@ if ($overwriteBody==1) {
 			echo '</p>';
 		}
 
-		if ($stemHeaderBrand === null && !isset($_SESSION['ltiitemtype'])) { //don't show in LTI embed
+		if (!isset($_SESSION['ltiitemtype'])) { //don't show in LTI embed
 	?>
 			<p>
 			<a href="../actions.php?action=logout"><?php echo _('Log Out'); ?></a><br/>
@@ -762,12 +762,11 @@ if ($overwriteBody==1) {
        makeTopMenu();
    }
    $addAssessmentUrl = $addassess . '?cid=' . $cid . '&block=' . Sanitize::encodeUrlParam($_GET['folder']) . '&tb=t';
-   echo '<div id="headercourse" class="pagetitle'.(isset($teacherid) && $quickview !== 'on' ? ' stem-course-heading' : '').'"><h1>'.
+   echo '<div id="headercourse" class="pagetitle stem-title-row"><h1>'.
        Sanitize::encodeStringForDisplay($curname).'</h1>';
    $stemActions = '';
    if (isset($teacherid) && $quickview !== 'on') {
        ob_start();
-       echo '<div class="stem-course-actions">';
        // one filled button per state: an empty class wants students, then waiting work wants grading
        $stemFolderHome = $_GET['folder'] == '0';
        $stemByName = $stemFolderHome && !empty($CFG['GEN']['stem_add_students_by_name']);
@@ -782,17 +781,14 @@ if ($overwriteBody==1) {
        }
        if ($stemSetup === '' || count($items) > 0) {
            echo '<a class="abutton'.($stemSetup !== '' || $stemToGrade > 0 ? '' : ' primary').'" href="'.Sanitize::encodeStringForDisplay($addAssessmentUrl).'">'._('New assignment').'</a>';
-           if (!isset($CFG['CPS']['leftnavtools']) || !in_array($CFG['CPS']['leftnavtools'], [false, 'limited'], true)) {
-               echo '<a class="abutton" href="gradebook.php?cid='.$cid.'">'._('Open gradebook').'</a>';
-           }
        }
-       echo '</div>';
        $stemActions = ob_get_clean();
        // a class still being set up reads its next step first; the buttons follow the steps
        $stemActionsLast = $stemSetup !== '' && $stemToGrade == 0;
-       if (!$stemActionsLast) {
-           echo $stemActions;
-       }
+   }
+   $stemTitleActions = (empty($stemActionsLast) ? $stemActions : '') . $stemClassTools;
+   if ($stemTitleActions !== '') {
+       echo '<div class="stem-title-actions">' . $stemTitleActions . '</div>';
    }
    echo "</div>\n";
    // a teacher meets the class's work first; the view switches follow the list
@@ -817,8 +813,8 @@ if ($overwriteBody==1) {
            echo $stemSaid;
        }
        echo $stemSetup;
-       if ($stemActionsLast) {
-           echo $stemActions;
+       if ($stemActionsLast && $stemActions !== '') {
+           echo '<div class="stem-course-actions">' . $stemActions . '</div>';
        }
        echo stemHelpList(stemNeedsHelp($cid), $cid);
    }

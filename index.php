@@ -70,9 +70,9 @@ $placeinhead = '
    #homefullwidth { clear: both;}
   </style>';
 if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=122323r8\">\n";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=122323r10\">\n";
 }
-$placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/onboarding/tour.css?v=2\">\n";
+$placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/onboarding/tour.css?v=3\">\n";
 $placeinhead .= "<script defer src=\"$staticroot/javascript/onboarding.js?v=3\"></script>\n";
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
 if ($showpostsgadget) {
@@ -80,7 +80,7 @@ if ($showpostsgadget) {
 }
 if ($myrights>15) {
 	$placeinhead .= '<script type="text/javascript">$(function() {
-  var html = \'<div class="coursedd dropdown"><a role="button" tabindex=0 class="dropdown-toggle stem-course-options" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">'._('Options').' <span aria-hidden="true">&#9662;</span></a>\';
+  var html = \'<div class="coursedd dropdown"><a role="button" tabindex=0 class="dropdown-toggle stem-button stem-course-options" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">'._('Options').' <span aria-hidden="true">&#9662;</span></a>\';
   html += \'<ul role="menu" class="dropdown-menu dropdown-menu-right">\';
   $(".courselist-teach li[data-cid]:not(.coursegroup)").css("clear","both").each(function (i,el) {
   	var cid = $(el).attr("data-cid");
@@ -792,7 +792,7 @@ function printCourseLine($data, $type=null) {
 		// echo ' <a class="noticetext" href="forums/newthreads.php?from=home&cid='.Sanitize::encodeUrlParam($data['id']).'">', sprintf(_('Posts (%d)'), $newpostcnt[$data['id']]), '</a>';
 	}
 	if ($type != 'teach' || ($data['ownerid']==$userid && $myrights<40) || $myrights<20) {
-		echo '<details class="delx stem-delx stem-class-options"><summary>'._('Options').'</summary><button type="button" class="stem-hide-class" onclick="hidefromcourselist(this,'.$data['id'].',\''.$type.'\');">'._('Hide from class list').'</button></details>';
+		echo '<details class="delx stem-delx stem-menu-button noborder stem-class-options"><summary>'._('Options').'</summary><button type="button" class="stem-hide-class" onclick="hidefromcourselist(this,'.$data['id'].',\''.$type.'\');">'._('Hide from class list').'</button></details>';
 	}
 	echo '</li>';
 
@@ -836,7 +836,7 @@ function stemPrintClassStatus($data, $now) {
 	}
 	$help = count(stemNeedsHelp($cid, $ungraded));
 	if ($help > 0) {
-		$parts[] = '<a href="course/course.php?folder=0&cid='.$cid.'">'.sprintf(_('%d may need help'), $help).'</a>';
+		$parts[] = '<a class="abutton" href="course/course.php?folder=0&cid='.$cid.'">'.sprintf(_('%d may need help'), $help).'</a>';
 	}
 	if ($setup !== '') {
 		$parts[] = $setup;

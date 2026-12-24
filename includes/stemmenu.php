@@ -26,7 +26,7 @@ if (!empty($stemUnread)) {
 	echo '<a class="stem-unread noticetext" href="' . $imasroot . '/msgs/newmsglist.php?cid=0">'
 		. sprintf(_('%d unread messages'), (int)$stemUnread) . '</a>';
 }
-echo '<details class="stem-menu"><summary>' . _('Menu') . '</summary><ul>';
+echo '<details class="stem-menu stem-menu-button"><summary>' . _('Menu') . '</summary><ul>';
 foreach ($stemMoreLinks ?? [] as [$stemActive, $stemHref, $stemLabel]) {
 	echo '<li class="stem-menu-phone"><a ' . $stemActive . ' href="' . $stemHref . '">' . $stemLabel . '</a></li>';
 }
@@ -45,4 +45,4 @@ if ($stemIssueLink !== '') {
 	echo '<li>' . $stemIssueLink . '</li>';
 }
 echo '</ul></details>';
-echo '<script src="' . $staticroot . '/javascript/stem-menu.js?v=2" defer></script>';
+echo '<script src="' . $staticroot . '/javascript/stem-menu.js?v=3" defer></script>';

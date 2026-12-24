@@ -1384,7 +1384,7 @@ function generateTable() {
                         }
                         html += (curitems[0][9] > 0 ? ECmark : '');
                         html +=
-                            '</td><td class="stem-qmenu"><div class="dropdown"><button tabindex=0 class="dropdown-toggle plain" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
+                            '</td><td class="stem-qmenu"><div class="dropdown"><button tabindex=0 class="dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
                         html += _("Options") + ' ▾</button><ul role="menu" class="dropdown-menu dropdown-menu-right">';
                         html += '<li><a href="#" onclick="return togglegroupEC(' + i + ');">' +
                             _("Toggle Extra Credit") +
@@ -1511,7 +1511,7 @@ function generateTable() {
                         html += (curitems[0][9] > 0 ? ECmark : '');
 
                         html +=
-                            '</td><td class="stem-qmenu"><div class="dropdown"><button tabindex=0 class="dropdown-toggle plain" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
+                            '</td><td class="stem-qmenu"><div class="dropdown"><button tabindex=0 class="dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
                         html += _("Options") + ' ▾</button><ul role="menu" class="dropdown-menu dropdown-menu-right">';
 
                         html +=
@@ -1901,7 +1901,7 @@ function generateTable() {
                 }
 
                 html +=
-                    '<td class="stem-qmenu"><div class="dropdown"><button tabindex=0 class="dropdown-toggle plain" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
+                    '<td class="stem-qmenu"><div class="dropdown"><button tabindex=0 class="dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
                 html += _("Options") + ' ▾</button><ul role="menu" class="dropdown-menu dropdown-menu-right">';
                 html +=
                     ' <li><a href="modquestion' +
@@ -2054,13 +2054,9 @@ function generateTable() {
         }
         alt = 1 - alt;
     }
-    if (beentaken) {
-        html += "<tr><td></td>";
-    } else {
-        html += "<tr><td></td><td></td>";
-    }
+    // starts at the table's edge: it belongs to the list, not to one question's description
     html +=
-        '<td colspan=' + (totalcols - 4) + '><button type="button" onclick="addtextsegment()" title="' +
+        '<tr><td colspan=' + (totalcols - (beentaken ? 3 : 2)) + '><button type="button" onclick="addtextsegment()" title="' +
         _("Insert Instructions or Video for Question") +
         '" id="add-text-button"><span class="icon-plus" style="font-size:0.8em"></span> ' + _('Add instructions') + '</button>';
     if (text_segment_count > 1) {

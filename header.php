@@ -33,11 +33,11 @@ if (empty($_SESSION['tzoffset']) && !empty($CFG['static_server'])) {
     echo '<script src="'.$CFG['static_server'].'/javascript/staticcheck.js"></script>';
 }
 ?>
-<link rel="stylesheet" href="<?php echo $staticroot . "/imascore.css?ver=122223";?>" type="text/css">
-<link rel="stylesheet" href="<?php echo $staticroot . "/myopenstem-theme.css?v=122323r6";?>">
+<link rel="stylesheet" href="<?php echo $staticroot . "/imascore.css?ver=122323r10";?>" type="text/css">
+<link rel="stylesheet" href="<?php echo $staticroot . "/myopenstem-theme.css?v=122323r10";?>">
 <script src="<?= $staticroot ?>/javascript/stemstudio-labels.js?v=2" defer></script>
 <?php if ($stemIssuesEnabled) { ?>
-<link rel="stylesheet" href="<?= $staticroot ?>/myopenstem-issues.css?v=122222">
+<link rel="stylesheet" href="<?= $staticroot ?>/myopenstem-issues.css?v=122323r10">
 <script src="<?= $staticroot ?>/javascript/stem-issues.js?v=1" defer></script>
 <?php } ?>
 <?php
@@ -64,13 +64,13 @@ $stemReporting = !in_array($coursetheme ?? '', ['highcontrast.css', 'highcontras
         'listusers.php', 'managetutors.php', 'managestugrps.php', 'managecalitems.php',
     ], true);
 if ($stemReporting) {
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/course/stem-reporting.css?v=122323r6">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/course/stem-reporting.css?v=122323r10">';
 }
 $stemEnrollment = ($_GET['action'] ?? null) === 'enroll' &&
     in_array($_SERVER['SCRIPT_NAME'] ?? '', [$imasroot . '/forms.php', $imasroot . '/actions.php'], true) &&
     !in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true);
 if ($stemEnrollment) {
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-enrollment.css?v=122323r7">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-enrollment.css?v=122323r10">';
 }
 
 echo siteFaviconLinks($installname, $imasroot, $CFG['GEN'] ?? []);
@@ -101,7 +101,7 @@ var usertype = <?php if (isset($teacherid)) { echo 2; } else if (isset($tutorid)
 <?php if (!empty($CFG['nocommathousandsseparator'])) { echo 'var commasep = false;'; } ?>
 <?php if (isset($CFG['S3']['altendpoint'])) { echo 'var altfilesendpoint = "'.Sanitize::encodeStringForDisplay($CFG['S3']['altendpoint']).'";';} ?>
 </script>
-<script src="<?php echo $staticroot;?>/javascript/general.js?v=122223b"></script>
+<script src="<?php echo $staticroot;?>/javascript/general.js?v=122323r10"></script>
 <?php
 // override allowedImgDomains if set in config
 if (isset($CFG['GEN']['allowedImgDomains'])) {
@@ -262,7 +262,8 @@ $stemAccountPage = in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), [
         'chguserinfo', 'addpasskey', 'unenroll', 'adminmfanotice',
     ], true));
 if ($stemPaperShell) {
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=122323r8">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=122323r10">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-frame.css?v=122323r10">';
 }
 if (isset($CFG['GEN']['translatewidgetID'])) {
 	echo '<meta name="google-translate-customization" content="'.$CFG['GEN']['translatewidgetID'].'">';
@@ -307,7 +308,8 @@ if (!isset($flexwidth) && !isset($hideAllHeaderNav)) {
 	echo '<div class="headerwrapper' . ($stemHeaderBrand !== null ? ' stem-workspace-bar' : '') . '">';
 	if ($stemHeaderBrand !== null) {
 		echo '<div class="stem-workspace-home">';
-		echo '<a class="stem-workspace-brand" href="' . $imasroot . '/index.php">' .
+		$stemAtHome = ($_SERVER['SCRIPT_NAME'] ?? '') === $imasroot . '/index.php';
+		echo '<a class="stem-workspace-brand" href="' . $imasroot . '/index.php"' . ($stemAtHome ? ' aria-current="page"' : '') . '>' .
 			$stemHeaderBrand . '<span>' . _('My classes') . '</span></a>';
 		echo '</div>';
 	}

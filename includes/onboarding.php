@@ -4,7 +4,7 @@
 function stemOnboarding(string $label, string $title, array $steps, string $staticRoot): void {
     $escape = [Sanitize::class, 'encodeStringForDisplay'];
     ?>
-    <details class="stem-onboarding">
+    <details class="stem-onboarding stem-menu-button noborder">
         <summary><?= $escape($label) ?></summary>
         <section class="stem-onboarding-content">
             <h2 class="stem-onboarding-title" tabindex="-1"><?= $escape($title) ?></h2>

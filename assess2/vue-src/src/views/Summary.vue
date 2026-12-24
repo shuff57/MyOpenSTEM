@@ -10,7 +10,7 @@
         <div class="summary-card summary-score-total">
           <summary-score-total />
           <p v-if="nextDue">
-            <a class="stem-next-due" :href="nextDue.url">{{ $t('summary-next_due', { name: nextDue.name, due: nextDue.due }) }}</a>
+            <a class="abutton primary stem-next-due" :href="nextDue.url">{{ $t('summary-next_due', { name: nextDue.name, due: nextDue.due }) }}</a>
           </p>
           <p v-if="ainfo.submitby === 'by_question' && !ainfo.is_lti">
             {{ $t(allAnswered ? 'summary-all_answered' : 'summary-nothing_to_turn_in') }}

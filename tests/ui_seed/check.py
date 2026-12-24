@@ -85,17 +85,18 @@ def check_menu(browser):
 
 
 def check_no_repeated_links(browser):
-    """The class page's side column does not repeat the header."""
+    """The class page's "Class tools" do not repeat the header."""
     context, page = open_page(browser, "laptop", "rrivera")
     go(page, "/course/course.php?cid=1")
-    side = page.locator("#leftcontent").inner_text()
+    page.locator(".stem-class-tools > summary").click()
+    side = page.locator(".stem-tool-panel").inner_text()
     for word in ("Roster", "Gradebook", "Messages", "Forums", "Calendar", "Log Out"):
-        assert word not in side, "side column still lists " + word
+        assert word not in side, "Class tools still list " + word
     assert "Class settings" in side
     context.close()
     context, page = open_page(browser, "laptop", "jprice")
     go(page, "/course/course.php?cid=1")
-    assert page.locator("#leftcontent").count() == 0, "a student still has a side column"
+    assert page.locator("#leftcontent, .stem-tool-panel").count() == 0, "a student still has a side column"
     center = page.locator("#centercontent").inner_text()  # each one is listed once, in To do, past due or below
     for name in ("Linear equations practice", "Explain your reasoning", "Slope and intercept quiz", "Inequalities homework"):
         assert name in center, "assignments are missing: " + name

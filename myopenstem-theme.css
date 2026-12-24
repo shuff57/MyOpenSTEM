@@ -27,7 +27,29 @@
     --stem-radius: 6px;
     --stem-panel-radius: 12px;
     --stem-gutter: clamp(.75rem, 3vw, 2rem);
-    --stem-workspace-width: 90rem;
+
+    /* The frame every signed-in screen shares; myopenstem-frame.css puts these to work. */
+    --stem-column: 60rem;
+    --stem-title-size: 2rem;
+    --stem-control-height: 2.75rem;
+    --stem-control-row-height: 2.25rem;
+    --stem-control-border: #8a857a;
+    --stem-action-pressed: #1f3e60;
+    --stem-tint-pressed: #cfdce8;
+    --stem-danger: #a12b2b;
+    --stem-focus-ring: 3px solid var(--stem-accent);
+    --stem-done-fill: #edf5ee;
+    --stem-done-edge: #9dc3a6;
+    --stem-care-fill: #fcf4e2;
+    --stem-care-edge: #dcbd77;
+    --stem-wrong-fill: #fdf0ef;
+    --stem-wrong-edge: #dfa29d;
+    --stem-info-fill: #edf2f7;
+    --stem-info-edge: #b3c5d6;
+}
+
+@media (max-width: 640px) {
+    :root { --stem-title-size: 1.5rem; }
 }
 
 .stem-wordmark {
@@ -36,6 +58,11 @@
     align-items: flex-start;
     max-inline-size: 100%;
     vertical-align: middle;
+}
+
+/* the drawing has a little air at its left: in the header its first letter stands on the column's edge */
+.stem-workspace .stem-wordmark {
+    margin-inline-start: -.25rem;
 }
 
 .stem-wordmark-attribution {
@@ -93,47 +120,10 @@
     color: var(--stem-ink);
 }
 
-.stem-course-shell #navlist a:focus-visible,
-.stem-course-shell .breadcrumb a:focus-visible {
-    outline: 2px solid var(--stem-accent);
-    outline-offset: 1px;
-}
-
-.stem-course-shell .breadcrumb {
-    margin: 0 0 .5rem;
-    padding: .5rem 1rem;
-    border: 0;
-    border-bottom: 1px solid var(--stem-border);
-    border-radius: 0;
-    background: var(--stem-surface);
-    color: var(--stem-quiet);
-    font: .9375rem/1.45 var(--stem-font);
-    overflow-wrap: anywhere;
-}
-
-.stem-course-shell .breadcrumb a {
-    color: var(--stem-action);
-}
-.stem-course-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: .75rem 1rem;
-}
-.stem-course-heading h1 {
-    min-inline-size: 0;
-}
 .stem-course-actions {
     display: flex;
     flex-wrap: wrap;
     gap: .5rem;
-}
-.stem-course-actions > a.abutton {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 2.75rem;
-    margin: 0;
 }
 .stem-course-more-tools {
     margin-block: .55rem 1rem;
@@ -155,26 +145,8 @@
     gap: .3rem;
 }
 .stem-assessment-row-actions > .itemhdrdd { position: relative; }
-.stem-edit-questions,
-.stem-assessment-more {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    margin: 0;
-    padding: .3rem .6rem;
-    border: 1px solid var(--stem-border);
-    border-radius: var(--stem-radius);
-    background: var(--stem-surface);
-    color: var(--stem-action);
-    font-weight: 600;
-}
 .stem-assessment-more { min-width: 44px; justify-content: center; }
 .stem-assessment-more img { margin: 0; }
-.stem-edit-questions:hover,
-.stem-assessment-more:hover {
-    background: var(--stem-tint);
-    color: var(--stem-ink);
-}
 @media (max-width: 540px) {
     .itemhdr:has(> .stem-assessment-row-actions) { grid-template-columns: minmax(0, 1fr); }
     .stem-assessment-row-actions { margin-inline-start: 30px; }
@@ -187,7 +159,6 @@
     margin-block: .75rem 1.2rem;
 }
 .stem-assessment-start p { margin: 0; }
-.stem-assessment-start button { min-block-size: 2.75rem; }
 .stem-assessment-description,
 .stem-assessment-advanced {
     margin-block: .75rem;

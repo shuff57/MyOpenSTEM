@@ -1,7 +1,7 @@
 /*Styles for addquestions.php but initially for addqsort.js */
 
 input[id^=pts],input[id^=grppts],input[id^=grpn],#defpts {
-	width:2em;
+	width: calc(2em + 1.75rem);
 	text-align: center;
 }
 .textsegment {
@@ -140,14 +140,12 @@ tr.textsegmentrow td {
     position: relative;
 }
 #searchwrap > #search {
-    width: calc(100% - 8px);
-    padding: 1px 2px;
+    box-sizing: border-box;
+    width: 100%;
     margin: 0;
-    height: calc(100% - 6px);
 }
 #searchwrap.hastext > #search {
-    padding-right: 20px;
-    width: calc(100% - 26px);
+    padding-right: 2.5rem;
 }
 #searchclear {
     display:none;

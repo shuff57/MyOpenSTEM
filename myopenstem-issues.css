@@ -13,6 +13,11 @@
     text-decoration: none;
 }
 
+/* in the Menu it is one more entry */
+.stem-menu .stem-issues-launcher {
+    font-size: inherit;
+}
+
 .stem-workspace-bar > .stem-issues-launcher {
     margin: 0;
     margin-inline-start: auto;
@@ -25,9 +30,6 @@
 
 .stem-issues-page {
     box-sizing: border-box;
-    max-inline-size: 64rem;
-    margin-inline: auto;
-    padding: var(--stem-gutter);
     color: var(--stem-ink);
     font: 1rem/1.5 var(--stem-ui-font);
 }
@@ -44,7 +46,6 @@
 
 .stem-issues-heading {
     justify-content: space-between;
-    margin-block-end: 1rem;
 }
 
 .stem-issues-heading :is(h1, h2, p),
@@ -184,6 +185,7 @@
 .stem-issue-actions button {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     justify-self: start;
     box-sizing: border-box;
     min-block-size: 2.75rem;

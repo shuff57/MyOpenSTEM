@@ -284,7 +284,7 @@ export default {
   min-width: 44px;
   height: 44px;
   padding: 0 6px;
-  border: 1px solid var(--stem-border, #ccc);
+  border: 1px solid var(--stem-control-border, #8a857a);
   border-radius: 6px;
   color: inherit;
   text-decoration: none;

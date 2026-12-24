@@ -409,18 +409,18 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         var assessver = '$aver';
         var qscolmask = $qscolmask;
 		</script>";
-    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122323r7\"></script>";
+    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122323r10\"></script>";
     if (!$beentaken && $aver > 1) {
         $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=6\"></script>";
     }
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>";
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=122323r6\"></script>";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=122323r10\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=080818\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122323r6b\" type=\"text/css\" />";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122323r10\" type=\"text/css\" />";
     if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122323r8\" type=\"text/css\" />";
+        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122323r10\" type=\"text/css\" />";
     }
     $placeinhead .= '<script>
         $(function() {
@@ -592,7 +592,7 @@ if ($overwriteBody==1) {
 	<div class="teacher-authoring addquestions-page">
 	<div class="breadcrumb"><?php echo $curBreadcrumb ?></div>
 
-	<section class="authoring-card assignment-overview" aria-labelledby="assignment-title">
+	<section class="assignment-overview" aria-labelledby="assignment-title">
 		<div class="assignment-overview-main">
 			<div class="assignment-heading">
 				<h1 id="assignment-title"><?php echo Sanitize::encodeStringForDisplay($assessmentname); ?></h1>
@@ -603,8 +603,7 @@ if ($overwriteBody==1) {
                     <?php } ?>
                 </p>
 			</div>
-		</div>
-        <div class="assignment-overview-actions">
+        <div class="stem-title-actions">
             <?php if (!$beentaken) { // while the assignment is empty the library is right below ?>
                 <a class="authoring-button stem-when-filled" href="#potential-questions"<?= count($existingq) == 0 ? ' hidden' : '' ?>><?php echo _('Browse question library'); ?></a>
             <?php } ?>
@@ -613,6 +612,7 @@ if ($overwriteBody==1) {
             ?>"><?php echo _('Preview'); ?></a>
             <a class="authoring-button" href="<?= $addassess ?>?id=<?= $aid ?>&amp;cid=<?= $cid ?>" onclick="return prePageChange()"><?= _('Assignment settings') ?></a>
         </div>
+		</div>
         <details class="assignment-timing stem-when-filled"<?= count($existingq) == 0 ? ' hidden' : '' ?>>
             <summary><?php echo _('Time estimates'); ?></summary>
 		<dl class="assignment-stats">

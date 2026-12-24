@@ -794,9 +794,9 @@ function outputSearchUI($searchtype = 'libs', $searchterms = '', $search_results
                 id="searchclear" aria-label="Clear Search">&times;</button>
         </div>
         <div class="dropdown splitbtn" id="searchbtngrp" >
-            <button type="button" class="primary" onclick="startQuestionSearch()">
+            <button type="button" onclick="startQuestionSearch()">
                 <?php echo _('Search');?>
-            </button><button type="button" id="advsearchbtn" class="primary dropdown-toggle arrow-down" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+            </button><button type="button" id="advsearchbtn" class="dropdown-toggle arrow-down" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                 <?php echo _('Filters'); ?>
             </button>
 

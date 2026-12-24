@@ -1,0 +1,521 @@
+/* The frame under every screen of the paper theme: one column, one title block, one button, one notice, one link.
+   Its values are the tokens in myopenstem-theme.css. It loads last, so a page's own sheet says only what is special
+   about that page. A new page needs no rules of its own for any of the below. */
+
+/* ---- One column: header, breadcrumb and content share both edges ---- */
+.stem-workspace > .mainbody > :is(.headerwrapper, .midwrapper, .footerwrapper) {
+    box-sizing: border-box;
+    inline-size: 100%;
+    max-inline-size: none;
+    margin-inline: auto;
+    padding-inline: max(var(--stem-gutter), (100% - var(--stem-column)) / 2);
+}
+
+.stem-workspace > .mainbody > .midwrapper {
+    padding-block: 0 3rem;
+}
+
+/* Only a wide table of data may be wider than the column. It takes the room it needs, no more, and stays centred. */
+@media (min-width: 641px) {
+    .stem-workspace .midwrapper :is(.stem-wide-table, .report-scroll, .stem-table-scroll):not(.stem-wide-table *) {
+        position: relative;
+        box-sizing: border-box;
+        float: none;
+        inset-inline-start: 50%;
+        inline-size: min-content;
+        min-inline-size: 100%;
+        max-inline-size: calc(100vw - var(--stem-gutter) - 1rem);
+        margin-inline: 0;
+        translate: -50%;
+    }
+}
+
+/* ---- Breadcrumb: one quiet line; on a phone, just the way back ---- */
+.stem-paper-shell .breadcrumb {
+    box-sizing: border-box;
+    min-block-size: var(--stem-control-height);
+    margin: 0;
+    padding: .7rem 0;
+    border: 0;
+    background: none;
+    color: var(--stem-quiet);
+    font: .9375rem/1.4 var(--stem-ui-font);
+    overflow-wrap: anywhere;
+}
+
+.stem-paper-shell .breadcrumb a:any-link {
+    color: var(--stem-action);
+    text-decoration: none;
+}
+
+.stem-paper-shell .breadcrumb a:hover {
+    text-decoration: underline;
+}
+
+@media (max-width: 640px) {
+    .stem-workspace .breadcrumb:has(> a) {
+        block-size: var(--stem-control-height);
+        padding: 0;
+        overflow: hidden;
+        font-size: 0;
+        white-space: nowrap;
+    }
+
+    .stem-workspace .breadcrumb > a:not(:last-of-type) {
+        display: none;
+    }
+
+    .stem-workspace .breadcrumb > a:last-of-type {
+        display: inline-block;
+        box-sizing: border-box;
+        max-inline-size: 100%;
+        padding-inline-end: 1rem;
+        overflow: hidden;
+        font-size: 1rem;
+        line-height: var(--stem-control-height);
+        text-overflow: ellipsis;
+        vertical-align: top;
+    }
+
+    .stem-workspace .breadcrumb > a:last-of-type::before {
+        content: "\2039\00a0";
+    }
+}
+
+/* ---- One title block: the page's name, a rust rule, and the page's buttons at the right end ---- */
+body.stem-paper-shell :is(.pagetitle, .gbmainview, .assess-header-title, .launch-main, .closed-main, .summary-header, .assignment-heading, .stem-issues-heading) > h1,
+body.stem-paper-shell .pagetitle > h2:first-child {
+    min-inline-size: 0;
+    margin: 1rem 0 1.25rem;
+    padding: 0;
+    color: var(--stem-ink);
+    font: 600 var(--stem-title-size)/1.2 var(--stem-font);
+    letter-spacing: -.02em;
+    overflow-wrap: anywhere;
+}
+
+body.stem-paper-shell :is(.pagetitle, .gbmainview, .assess-header-title, .launch-main, .closed-main, .summary-header, .assignment-heading, .stem-issues-heading) > h1::after,
+body.stem-paper-shell .pagetitle > h2:first-child::after {
+    display: block;
+    inline-size: 3.5rem;
+    block-size: 2px;
+    margin-block-start: .6rem;
+    background: var(--stem-warm);
+    content: "";
+}
+
+.stem-paper-shell .pagetitle {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--stem-ink);
+}
+
+.stem-paper-shell :is(.stem-title-row, .summary-header, .assignment-overview-main, .stem-issues-heading) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0 1.25rem;
+}
+
+.stem-paper-shell :is(.stem-title-row, .summary-header, .stem-issues-heading) > h1,
+.stem-paper-shell .assignment-overview-main > .assignment-heading {
+    flex: 1 1 13rem;
+}
+
+/* level with the title's first line */
+.stem-paper-shell .stem-title-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-block: .825rem 1rem;
+}
+
+.stem-paper-shell .midwrapper .stem-title-actions > * {
+    margin: 0;
+}
+
+/* ---- One button ---- */
+body.stem-paper-shell .mainbody :is(button, input:is([type="submit"], [type="button"], [type="reset"]), a:is(.abutton, .authoring-button, .stem-button), .stem-menu-button > summary):where(:not([hidden], .linkbutton, .plain, .nopad, .nobutton, .tsortbtn, .sr-only, .text-segment-button, .educator-request-toggle, [role="tab"], .searchclear, .tox *, .mce-content-body *, .stem-studio *, .drawtools *, .mq-math-mode *)) {
+    box-sizing: border-box;
+    min-block-size: var(--stem-control-height);
+    padding: .5rem 1rem;
+    border: 1px solid var(--stem-control-border);
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+    color: var(--stem-action);
+    font: 600 1rem/1.25 var(--stem-ui-font);
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+body.stem-paper-shell .mainbody :is(a:is(.abutton, .authoring-button, .stem-button), .stem-menu-button > summary):where(:not([hidden], .sr-only, .tox *, .mce-content-body *, .stem-studio *)) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .4em;
+}
+
+.stem-paper-shell .midwrapper :where(button:not(.linkbutton), input:is([type="submit"], [type="button"], [type="reset"]), a.abutton):where(:not(.tox *, .mce-content-body *, .stem-studio *)) {
+    margin: 2px 6px 2px 0;
+}
+
+/* the one filled button: what this page is for */
+body.stem-paper-shell .mainbody :is(button, input, a):is(.primary, .primarybtn, .enrollment-submit, .stem-issue-primary, .stem-login-submit, .stem-next-due, [type="submit"]:not(button, .secondarybtn, .stem-danger)):where(:not([hidden], .linkbutton, .sr-only, .tox *, .mce-content-body *, .stem-studio *)) {
+    border-color: var(--stem-action);
+    background: var(--stem-action);
+    color: #fff;
+}
+
+body.stem-paper-shell .mainbody :is(button, input, a).stem-danger {
+    border-color: var(--stem-danger);
+    color: var(--stem-danger);
+}
+
+body.stem-paper-shell .mainbody .stem-menu-button > summary {
+    list-style: none;
+    white-space: nowrap;
+}
+
+body.stem-paper-shell .mainbody .stem-menu-button > summary::-webkit-details-marker {
+    display: none;
+}
+
+body.stem-paper-shell .mainbody .stem-menu-button > summary::after {
+    content: "\25BE";
+}
+
+/* the panel "Class tools" opens: every rare link at once, under its heading. It hangs from its button but is
+   measured from the title row, so wherever the button lands the panel stays inside the page. */
+.stem-title-row {
+    position: relative;
+}
+
+.stem-tool-panel {
+    position: absolute;
+    inset-inline-end: 0;
+    z-index: 900;
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+    gap: .75rem 1rem;
+    inline-size: min(38rem, 100vw - 2 * var(--stem-gutter));
+    max-block-size: 75vh;
+    margin-block-start: .25rem;
+    padding: 1rem;
+    overflow-y: auto;
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-panel-radius);
+    background: var(--stem-surface);
+    box-shadow: 0 10px 28px rgb(24 36 56 / .16);
+    font: 1rem/1.25 var(--stem-ui-font);
+}
+
+.stem-tool-panel:not(:has(h2)) {
+    inline-size: 16rem;
+}
+
+.stem-paper-shell .midwrapper .stem-tool-panel h2 {
+    margin: 0 0 .25rem;
+    padding-inline: .5rem;
+    color: var(--stem-muted);
+    font: 600 .875rem/1.4 var(--stem-ui-font);
+}
+
+.stem-tool-panel ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.stem-paper-shell .stem-tool-panel li a {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--stem-control-row-height);
+    padding-inline: .5rem;
+    border-radius: var(--stem-radius);
+}
+
+/* a tint under the pointer, only where there is one: on a touch screen it would stay after the tap */
+@media (hover: hover) {
+    .stem-tool-panel li a:hover {
+        background: var(--stem-tint);
+    }
+
+    body.stem-paper-shell .mainbody :is(button, input:is([type="submit"], [type="button"], [type="reset"]), a:is(.abutton, .authoring-button, .stem-button), .stem-menu-button > summary):where(:not(.linkbutton, .tsortbtn, .sr-only, [role="tab"], .tox *, .mce-content-body *, .stem-studio *, .drawtools *, .mq-math-mode *)):hover {
+        background: var(--stem-tint);
+    }
+
+    body.stem-paper-shell .mainbody :is(button, input, a):is(.primary, .primarybtn, .enrollment-submit, .stem-issue-primary, .stem-login-submit, .stem-next-due, [type="submit"]:not(button, .secondarybtn, .stem-danger)):where(:not(.linkbutton, .tox *, .mce-content-body *, .stem-studio *)):hover {
+        background: var(--stem-action);
+    }
+}
+
+/* pressed is one shade darker */
+body.stem-paper-shell .mainbody :is(button, input:is([type="submit"], [type="button"], [type="reset"]), a:is(.abutton, .authoring-button, .stem-button), .stem-menu-button > summary):where(:not(.linkbutton, .tsortbtn, .sr-only, [role="tab"], .tox *, .mce-content-body *, .stem-studio *, .drawtools *, .mq-math-mode *)):active {
+    background: var(--stem-tint-pressed);
+}
+
+body.stem-paper-shell .mainbody :is(button, input, a):is(.primary, .primarybtn, .enrollment-submit, .stem-issue-primary, .stem-login-submit, .stem-next-due, [type="submit"]:not(button, .secondarybtn, .stem-danger)):where(:not(.linkbutton, .tox *, .mce-content-body *, .stem-studio *)):active {
+    border-color: var(--stem-action-pressed);
+    background: var(--stem-action-pressed);
+}
+
+/* one that cannot be used yet is muted */
+body.stem-paper-shell .mainbody :is(button, input:is([type="submit"], [type="button"], [type="reset"])):where(:not(.linkbutton, .tsortbtn, .tox *, .stem-studio *)):is(:disabled, :disabled:hover) {
+    border-color: var(--stem-border);
+    background: #ebe8e1;
+    color: #6f6b63;
+    opacity: 1;
+    cursor: not-allowed;
+}
+
+/* a button that looks like plain words is still coloured like something to press */
+body.stem-paper-shell .mainbody button.plain:where(:enabled, :enabled:hover):where(:not(.tox *, .mce-content-body *, .stem-studio *)) {
+    color: var(--stem-action);
+    font-family: var(--stem-ui-font);
+}
+
+body.stem-paper-shell .mainbody button.prevnext {
+    font: 600 1rem/1.25 var(--stem-ui-font);
+}
+
+/* "Show answer" beside its answer box */
+.stem-paper-shell .midwrapper .keywrap:not(.mq-math-mode *) {
+    margin: 0 0 0 .5rem;
+}
+
+/* two joined buttons, on one line */
+.stem-paper-shell .mainbody .splitbtn {
+    display: inline-flex;
+}
+
+.stem-paper-shell .mainbody .splitbtn > button {
+    white-space: nowrap;
+}
+
+body.stem-paper-shell .mainbody .splitbtn > button:first-child {
+    margin-inline-end: 0;
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+}
+
+body.stem-paper-shell .mainbody .splitbtn > button:first-child + button {
+    margin-inline: -1px 0;
+    padding-inline: .7rem;
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+}
+
+/* ---- One field ---- */
+body.stem-paper-shell :where(input:not([type]), input:is([type="text"], [type="email"], [type="password"], [type="url"], [type="search"], [type="tel"], [type="number"], [type="date"], [type="time"]), select, textarea):where(:not(.tox *, .mq-textarea *, .stem-studio *)) {
+    max-inline-size: 100%;
+    border: 1px solid var(--stem-field-border);
+    border-radius: var(--stem-radius);
+    background-color: var(--stem-surface);
+    color: var(--stem-ink);
+}
+
+body.stem-paper-shell .mainbody :is(input:not([type]), input:is([type="text"], [type="email"], [type="password"], [type="url"], [type="search"], [type="tel"], [type="number"], [type="date"], [type="time"]), select, textarea):where(:not(.sr-only, .textsegment, .tox *, .mq-textarea *, .mce-content-body *, .stem-studio *)) {
+    box-sizing: border-box;
+    min-block-size: var(--stem-control-height);
+    padding: .5rem .65rem;
+    font: 400 1rem/1.4 var(--stem-ui-font);
+}
+
+body.stem-paper-shell .mainbody :is(input:not([type]), input:is([type="text"], [type="email"], [type="password"], [type="number"], [type="search"])):where(:not(.sr-only, .textsegment, .tox *, .mq-textarea *, .mce-content-body *, .stem-studio *)) {
+    block-size: auto;
+}
+
+/* in a table row on a laptop, a little lower */
+@media (min-width: 641px) {
+    body.stem-paper-shell .mainbody table:is(.gb, .gbstu, .gridded, .zebra) :is(button, input:is([type="submit"], [type="button"], [type="text"], [type="number"], [type="date"], [type="time"]), a.abutton, select, .stem-menu-button > summary):where(:not(.linkbutton, .tsortbtn, .sr-only, .textsegment, .text-segment-button)) {
+        min-block-size: var(--stem-control-row-height);
+        padding-block: .25rem;
+        padding-inline: .7rem;
+    }
+}
+
+/* a tablet has less room for a table of controls */
+@media (min-width: 641px) and (max-width: 900px) {
+    body.stem-paper-shell .mainbody table:is(.gb, .gbstu, .gridded, .zebra) :is(button, input:is([type="submit"], [type="button"], [type="text"], [type="number"], [type="date"], [type="time"]), a.abutton, select, .stem-menu-button > summary):where(:not(.linkbutton, .tsortbtn, .sr-only, .textsegment, .text-segment-button)) {
+        padding-inline: .4rem;
+        font-size: .9375rem;
+    }
+}
+
+/* ---- One focus ring ---- */
+body.stem-paper-shell :is(a, button, input, select, textarea, summary, [tabindex]):where(:not(.tox *, .stem-studio *)):focus-visible {
+    outline: var(--stem-focus-ring);
+    outline-offset: 2px;
+}
+
+/* ---- One notice, in four tints: done, take care, wrong, information ---- */
+body.stem-paper-shell :is(.stem-help, .stem-why, .stem-done, .stem-sofar, .stem-course-preview-note, .stem-added-count, .authoring-alert, .authoring-status, .enrollment-problem, .enrollment-note, .stem-login-error, .stem-issue-notice, .assessment-availability, .scoreresult, .seqscoreresult, .gb-teachersaid, p.noticetext):where(:not(:empty)) {
+    box-sizing: border-box;
+    max-inline-size: none;
+    margin-block: 0 1.25rem;
+    padding: .7rem 1rem;
+    border: 1px solid var(--stem-info-edge);
+    border-radius: var(--stem-panel-radius);
+    background: var(--stem-info-fill);
+    color: var(--stem-ink);
+    font-family: var(--stem-ui-font);
+}
+
+body.stem-paper-shell :is(.stem-done, .stem-added-count, .authoring-status, .scoreresult.correct, .seqscoreresult.correct):where(:not(:empty)) {
+    border-color: var(--stem-done-edge);
+    background: var(--stem-done-fill);
+}
+
+body.stem-paper-shell :is(.stem-help, .stem-why, .authoring-alert, .scoreresult.partial, .seqscoreresult.partial, p.noticetext):where(:not(:empty)) {
+    border-color: var(--stem-care-edge);
+    background: var(--stem-care-fill);
+}
+
+body.stem-paper-shell :is(.enrollment-problem, .stem-login-error, .scoreresult.incorrect, .seqscoreresult.incorrect, p.noticetext[role="alert"]):where(:not(:empty)) {
+    border-color: var(--stem-wrong-edge);
+    background: var(--stem-wrong-fill);
+}
+
+/* ---- One link: underlined wherever it stands among words or in a table; a tab and a filled button are neither ---- */
+.stem-paper-shell :is(.midwrapper, .footerwrapper) :is(a:any-link, button.linkbutton, span.link):where(:not(.abutton, .authoring-button, .stem-button, .stem-issue-primary, [role="tab"], .stem-issues-filters *, .message-folders *, .breadcrumb *, .stem-menu *, .dropdown-menu *, .tox *, .mce-content-body *, .stem-studio *)) {
+    color: var(--stem-action);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: .18em;
+}
+
+/* the name of a card, a tab, a column heading and a cell full of scores are not links in a sentence */
+.stem-paper-shell .midwrapper :is(.courselist > li > a, .itemhdr .title a:not(.stem-counts), .stem-todo li a, #viewbuttoncont a, .stem-tool-panel a, .stem-roster-row-actions li > *, .menubutton a, .vuetablist a, table#myTable.stem-gb-all tbody td:not(:first-child) a:not(:has(.stem-to-grade)), table.gb td a.lal):not(:hover, :focus-visible) {
+    text-decoration: none;
+}
+
+/* a word in a column heading or a grade is never cut in two */
+.stem-paper-shell .midwrapper :is(table th, table.gbstu td) {
+    overflow-wrap: break-word;
+}
+
+/* ---- Phones ---- */
+@media (max-width: 640px) {
+    /* the wordmark, "My classes" and Menu share the first row down to a 360 px screen */
+    .stem-workspace > .mainbody > .stem-workspace-bar,
+    .stem-workspace .stem-workspace-brand {
+        column-gap: .25rem;
+    }
+
+    .stem-workspace .stem-workspace-brand > span:last-child {
+        padding-inline: .35rem;
+    }
+
+    body.stem-workspace .mainbody .stem-menu > summary {
+        padding-inline: .7rem;
+    }
+
+    /* a link that stands alone, in a list or in a row, is as tall as a button */
+    .stem-paper-shell .midwrapper :is(li, td, th, dd, .stem-read-comments, .stem-tool-group, .stem-course-links, .stem-title-actions, .stem-settings-links) > :is(a, button.linkbutton):where(:not(.abutton, .breadcrumb *, .stem-menu *, .dropdown-menu *, .stem-todo *, .question *, .introtext *, .tox *, .mce-content-body *)):only-child,
+    .stem-paper-shell .midwrapper :is(.stem-tool-group, .stem-course-links, .stem-gradebook-actions) a {
+        display: inline-flex;
+        align-items: center;
+        min-block-size: var(--stem-control-height);
+        min-inline-size: var(--stem-control-height);
+    }
+
+    /* one with words beside it keeps its line and takes the room above and below */
+    .stem-paper-shell .midwrapper :is(.stem-comments a, .stem-ask-teacher a, .courselist > li > a, .stem-class-status > a, .stem-help li a, .itemhdr .title a, .stem-locked-actions > a, .stem-added-actions > a, .gb-after > a, .stem-waiting li a, dd li a):where(:not(.abutton, .stem-counts)) {
+        padding-block: .7rem;
+    }
+
+    .stem-paper-shell .midwrapper :is(.courselist > li > a, .stem-class-status > a, .stem-waiting li a):where(:not(.abutton)) {
+        margin-block: -.7rem;
+    }
+
+    .stem-paper-shell .midwrapper .stem-help li a {
+        margin-block: -.35rem;
+    }
+
+    .stem-paper-shell .midwrapper :is(.stem-help-rule summary, .assignment-timing > summary, .prevnext, #addbar button.plain, .scoredetails .menubutton button) {
+        min-block-size: var(--stem-control-height);
+        min-inline-size: var(--stem-control-height);
+    }
+
+    .stem-paper-shell .midwrapper .scoredetails .menubutton button {
+        margin-inline: -.75rem;
+        background: none;
+    }
+
+    .stem-paper-shell .midwrapper :is(.stem-help-rule, .assignment-timing) summary {
+        align-content: center;
+    }
+}
+
+@media (max-width: 480px) {
+    /* the main button and every text box are as wide as what holds them */
+    body.stem-paper-shell .midwrapper :is(button, input, a):is(.primary, .primarybtn, .enrollment-submit, .stem-login-submit, .stem-issue-primary, .stem-next-due, [type="submit"]:not(button, .secondarybtn)):where(:not([hidden], .linkbutton, .sr-only, table *, .splitbtn *, .question *, .stem-studio *, .tox *)) {
+        inline-size: 100%;
+        margin-inline: 0;
+    }
+
+    body.stem-paper-shell .midwrapper :is(input:not([type]), input:is([type="text"], [type="email"], [type="password"], [type="url"], [type="search"], [type="tel"]), select, textarea):where(:not([size="1"], [size="2"], [size="3"], [size="4"], [size="5"], [size="6"], [size="8"], [size="10"], .dateinput, .timeinput, #userselect, .sr-only, .textsegment, table *, .question *, .scoredetails *, .stem-studio *, .tox *)) {
+        inline-size: 100%;
+    }
+
+    /* an answer box that stands on its own line; the box carries a width of its own */
+    .stem-paper-shell .midwrapper .question .toppad > input[type="text"]:first-child {
+        inline-size: 100% !important;
+    }
+
+    .stem-paper-shell .midwrapper .keywrap:not(.mq-math-mode *) {
+        display: block;
+        margin: .5rem 0 0;
+    }
+
+    /* buttons that belong together stack, the main one first */
+    .stem-paper-shell .midwrapper :is(.stem-title-actions, .stem-course-actions, .launch-actions, .closed-actions, .submitbtnwrap, .summary-header-actions, .stem-added-actions, .stem-stack) {
+        flex-direction: column;
+        align-items: stretch;
+        gap: .75rem;
+        inline-size: 100%;
+    }
+
+    .stem-paper-shell .midwrapper :is(.stem-title-actions, .stem-course-actions, .launch-actions, .closed-actions, .submitbtnwrap, .summary-header-actions, .stem-added-actions, .stem-stack, .summary-score-total p) > :is(button:not(.linkbutton), a.abutton, a.authoring-button, .stem-menu-button) {
+        inline-size: 100%;
+        margin: 0;
+    }
+
+    .stem-paper-shell .midwrapper :is(.stem-title-actions, .stem-course-actions, .launch-actions, .closed-actions, .submitbtnwrap, .summary-header-actions, .stem-added-actions, .stem-stack) > .primary {
+        order: -1;
+    }
+
+    .stem-paper-shell .midwrapper :is(.stem-title-actions, .stem-stack) > .stem-menu-button > summary {
+        inline-size: 100%;
+    }
+
+    .stem-paper-shell .midwrapper :is(.stem-setup li, .stem-class-status) > a.abutton {
+        inline-size: 100%;
+        margin-inline: 0;
+    }
+
+    .stem-paper-shell .stem-title-actions {
+        margin-block: 0 1.5rem;
+    }
+
+    /* "Class tools" alone fits beside the name of the class */
+    .stem-paper-shell .midwrapper .stem-title-actions:has(> .stem-class-tools:only-child) {
+        inline-size: auto;
+        margin-block: .5rem 0;
+    }
+
+    .stem-tool-panel {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        inline-size: calc(100vw - 2 * var(--stem-gutter));
+        padding: .75rem;
+    }
+
+    .stem-paper-shell .stem-tool-panel li a {
+        min-block-size: var(--stem-control-height);
+    }
+}

@@ -634,6 +634,7 @@
 				renderQuestionRow($entry['qid']);
 			}
 		}
+		echo "</tbody></table></div>\n";
 		echo "<script type=\"text/javascript\">\n";
 		if ($showhints) {
 			echo "initSortTable('myTable',Array('N','S',false,'N','N','N','N','N','N','N',false),true);\n";

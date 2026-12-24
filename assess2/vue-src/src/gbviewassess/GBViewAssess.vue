@@ -1358,17 +1358,8 @@ export default {
 .gb-yourscore strong:first-child {
   font-size: 1.3em;
 }
-.gb-teachersaid {
-  border-left: 4px solid var(--stem-action, #274c73);
-  padding: 4px 12px;
-  max-width: 45em;
-}
 .gb-teachersaid > span {
   font-weight: bold;
-}
-.gb-more > summary {
-  cursor: pointer;
-  padding: 6px 0;
 }
 .gb-savebar-dirty {
   position: sticky;
@@ -1379,9 +1370,6 @@ export default {
   box-shadow: 0 -6px 10px -6px rgba(0, 0, 0, .35);
   /* only the shadow above it shows, so its sides have no loose ends */
   clip-path: inset(-12px -6px -6px);
-}
-.gbmainview :is(button.slim, .gb-savebar button, .gb-after button, .scoredetails input[type=text]) {
-  min-height: 2.5rem;
 }
 /* The editor's toolbar opens under the box, two rows tall: once a box has been used its room stays free, or the
    toolbar would cover the button below. It stays after the box is left, so that button never moves under a click. */
@@ -1412,16 +1400,21 @@ export default {
   margin-inline: 0;
   border-color: #767b85;
 }
-/* a comment being read is a note, not a box to type in */
+/* a comment being read is a notice, not a box to type in */
 .gbmainview div.fbbox:not([contenteditable]):not(.mce-content-body) {
   min-height: 0;
-  border: 0;
-  background: #eaf0f6;
-  padding: 8px 12px;
+  margin-block: .25rem 0;
+  border: 1px solid var(--stem-info-edge, #b3c5d6);
+  border-radius: var(--stem-panel-radius, 12px);
+  background: var(--stem-info-fill, #edf2f7);
+  padding: .7rem 1rem;
 }
-/* the whole-assignment comment already sits beside a bar */
-.gbmainview .scoredetails div.fbbox:not([contenteditable]):not(.mce-content-body) {
-  border-inline-start: 4px solid var(--stem-action, #274c73);
+/* the whole-assignment comment already stands in one */
+.gbmainview .gb-teachersaid div.fbbox:not([contenteditable]):not(.mce-content-body) {
+  margin-inline: 0;
+  border: 0;
+  background: none;
+  padding: 0;
 }
 .gbmainview div.fbbox:not([contenteditable]) > p:last-child {
   margin-bottom: 0;

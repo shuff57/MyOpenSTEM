@@ -88,7 +88,7 @@ body:has(.stem-login) {
 
 .stem-login-panel h1 {
     margin: 0 0 1.5rem;
-    font-size: clamp(1.65rem, 4vw, 2.25rem);
+    font-size: var(--stem-title-size);
     letter-spacing: -.025em;
     line-height: 1.15;
     font-family: var(--stem-font);
@@ -107,14 +107,7 @@ body:has(.stem-login) {
 
 .stem-login-field input {
     inline-size: 100%;
-    min-block-size: 2.875rem;
     margin: 0;
-    padding: .65rem .75rem;
-    border: 1px solid var(--stem-field-border);
-    border-radius: var(--stem-radius);
-    background: var(--stem-surface);
-    color: var(--stem-ink);
-    font: inherit;
 }
 
 .stem-login-secret {
@@ -129,16 +122,7 @@ body:has(.stem-login) {
 .stem-login button.stem-login-show {
     flex: none;
     min-inline-size: 4.5rem;
-    min-block-size: 2.875rem;
     margin: 0;
-    padding: .5rem .75rem;
-    border: 1px solid var(--stem-field-border);
-    border-radius: var(--stem-radius);
-    background: var(--stem-surface);
-    color: var(--stem-action);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
 }
 
 .stem-login button.stem-login-show[hidden] {
@@ -151,50 +135,11 @@ body:has(.stem-login) {
     align-items: center;
     justify-content: center;
     inline-size: 100%;
-    min-block-size: 2.875rem;
     margin: .25rem 0 0;
-    padding: .65rem 1rem;
-    border: 1px solid var(--stem-action);
-    border-radius: var(--stem-radius);
-    background: var(--stem-action);
-    color: var(--stem-surface);
-    font: inherit;
-    font-weight: 600;
-    text-align: center;
-    text-decoration: none;
-    cursor: pointer;
-}
-
-.stem-login button.stem-login-submit:hover {
-    border-color: var(--stem-ink);
-    background: var(--stem-ink);
 }
 
 .stem-login .stem-login-alt {
     margin-block-start: .75rem;
-    border-color: var(--stem-action);
-    background: var(--stem-surface);
-    color: var(--stem-action);
-}
-
-.stem-login .stem-login-alt:hover {
-    background: var(--stem-action);
-    color: var(--stem-surface);
-    text-decoration: none;
-}
-
-.stem-login :focus-visible {
-    outline: 3px solid var(--stem-accent);
-    outline-offset: 3px;
-}
-
-.stem-login-error {
-    margin: 0 0 1rem;
-    padding: .75rem;
-    border: 1px solid #fca5a5;
-    border-radius: var(--stem-radius);
-    background: #fef2f2;
-    color: #991b1b;
 }
 
 .stem-login-resources,
@@ -223,14 +168,6 @@ body:has(.stem-login) {
     align-items: center;
     min-block-size: 2.75rem;
     text-underline-offset: .19em;
-}
-
-.stem-login a {
-    color: var(--stem-action);
-}
-
-.stem-login a:hover {
-    text-decoration: underline;
 }
 
 .stem-login-credit {

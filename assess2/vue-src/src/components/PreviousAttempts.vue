@@ -27,7 +27,7 @@
       </tbody>
     </table>
     <p v-if="showGbLink">
-      <a :href="gbUrl">{{ $t('prev-viewingb') }}</a>
+      <a class="abutton" :href="gbUrl">{{ $t('prev-viewingb') }}</a>
     </p>
   </div>
 </template>

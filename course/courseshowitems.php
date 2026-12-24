@@ -146,7 +146,7 @@ function getAssessDD($i, $typeid, $parent, $itemid, $thisaddassess, $ver, $name)
 {
     global $cid, $staticroot;
     $out = '<div class="stem-assessment-row-actions">';
-    $out .= '<a class="stem-edit-questions" href="addquestions2.php?aid='.$typeid.'&amp;cid='.$cid.'" aria-label="' .
+    $out .= '<a class="abutton stem-edit-questions" href="addquestions2.php?aid='.$typeid.'&amp;cid='.$cid.'" aria-label="' .
         Sanitize::encodeStringForDisplay(sprintf(_('Edit questions for %s'), $name)) . '">' . _('Edit questions') . '</a>';
     $out .= '<div class="itemhdrdd dropdown">';
     $out .= '<button type="button" class="dropdown-toggle stem-assessment-more" id="dropdownMenuCtrl' . $i . '" aria-controls="dropdownMenu' . $i . '" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="' .

@@ -686,7 +686,6 @@ gradebook-grade_title = Grade work
 gradebook-saved_position = Saved. {$done} of {$total} graded, {$left} left.
 gradebook-still_saving = Still saving. Keep this page open.
 gradebook-position = {$done} of {$total} graded
-gradebook-teacher_comment = Your teacher's comment
 gradebook-all_graded = That was the last one waiting.
 gradebook-your_score = Your score: {$score}
 gradebook-score_so_far = Your score so far: {$score}

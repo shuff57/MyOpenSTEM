@@ -199,7 +199,7 @@ if ($report=='overview') {
 		echo "\"/>";
 		echo ' <a href="outcomereport.php?cid='.$cid.'&amp;export=true&amp;type='.$type.'">Export to CSV</a> ';
 		echo '</div>';
-		echo "<div id=\"tbl-container\">";
+		echo "<div id=\"tbl-container\" class=\"stem-wide-table\">";
 		echo '<div id="bigcontmyTable">';
 		echo '<div id="tblcontmyTable"' . ($headerslocked ? ' class="sticky-table"' : '') .
 			' role="region" tabindex="0" aria-label="' . Sanitize::encodeStringForDisplay(_('Outcome scores')) . '">';
