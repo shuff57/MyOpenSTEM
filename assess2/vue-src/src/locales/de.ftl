@@ -751,6 +751,25 @@ answer-noanswer = Beantworte zuerst die Frage.
 answer-nochange = Ändere zuerst deine Antwort. Es wurde kein Versuch verbraucht.
 answer-held = Kein Versuch verbraucht. Drücke noch einmal, um sie so zu senden.
 answer-arrived = Deine letzte Antwort war doch angekommen. Das ist ihr Ergebnis.
+answer-arrived_work = Deine letzte Antwort war doch angekommen. Das ist ihr Ergebnis.
+answer-work_saving = Dein neuer Lösungsweg wird gespeichert.
+answer-work_saved = Dein neuer Lösungsweg ist gespeichert.
+answer-work_unsaved = Dein neuer Lösungsweg ist noch nicht gespeichert.
+answer-newer =
+    { $named ->
+        [yes] Deine frühere Antwort {$answer} wurde geprüft. Die neue im Feld ist noch nicht gesendet.
+        *[other] Deine frühere Antwort wurde geprüft. Die neue ist noch nicht gesendet.
+    }
+answer-newer_wrong =
+    { $named ->
+        [yes] Deine frühere Antwort {$answer} wurde geprüft und ist nicht richtig. Die neue im Feld ist noch nicht gesendet.
+        *[other] Deine frühere Antwort wurde geprüft und ist nicht richtig. Die neue ist noch nicht gesendet.
+    }
+answer-late =
+    { $named ->
+        [yes] Deine frühere Antwort {$answer} wurde geprüft. Das ist ihr Ergebnis. Was du danach eingegeben hast, wurde nicht gesendet.
+        *[other] Deine frühere Antwort wurde geprüft. Das ist ihr Ergebnis. Deine Änderung danach wurde nicht gesendet.
+    }
 answer-notsent = Die Seite ist nicht erreichbar. Deine Antwort steht noch im Feld. Versuche es gleich noch einmal.
 answer-sending = Wird noch gesendet ({$n} s).
 answer-slow = Deine Antwort bleibt im Feld.

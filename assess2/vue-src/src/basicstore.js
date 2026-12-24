@@ -61,7 +61,9 @@ let enddateTimer = null;
 let showworkTimer = null;
 const lastLoadedTimes = [];
 let pendingCheck = null; // the answer on its way to be checked
-const unsureSends = {}; // questions sent with no reply, so the answer may have arrived
+let pendingAutosave = null; // the save on its way
+const unsureSends = {}; // by question, what was sent with no reply, so any one of them may have arrived
+const landings = {}; // by question, what was in its boxes when the reply to an answer came
 
 // single-session heartbeat state
 let heartbeatTimer = null;
@@ -488,7 +490,7 @@ export const actions = {
         store.inTransit = false;
       });
   },
-  submitQuestion (qns, endattempt, force) {
+  submitQuestion (qns, endattempt, force, waitingSince = Date.now()) {
     store.somethingDirty = false;
     this.clearAutosaveTimer();
     if (typeof qns !== 'object') {
@@ -498,7 +500,10 @@ export const actions = {
     store.submittingQns = qns.map((qn) => parseInt(qn));
     store.turningIn = !!endattempt;
     if (store.inTransit) {
-      window.setTimeout(() => this.submitQuestion(qns, endattempt, force), 20);
+      if (endattempt && Date.now() - waitingSince > 15000) {
+        this.giveUpAutosave(); // what it was saving is turned in with the rest
+      }
+      window.setTimeout(() => this.submitQuestion(qns, endattempt, force, waitingSince), 20);
       return;
     }
     store.inTransit = true;
@@ -618,16 +623,23 @@ export const actions = {
       data.append('preview_all', true);
     }
     this.addAutosaveData(data, Object.keys(changedQuestions));
+    const sent = endattempt ? null : this.typedNow(qns[0]);
 
     const done = (response) => {
+      window.clearTimeout(sentTimer);
+      this.clearAutosave(qns);
+      const unsure = unsureSends[qns[0]] || [];
       const arrived = !endattempt && response.error === 'already_submitted' &&
-        (check.resent || unsureSends[qns[0]]);
+        (check.resent || unsure.length > 0);
       if (arrived) {
         // the server scored an earlier send of this same try, and has answered with its result
         if (!check.resent) {
           this.noteAnswer(qns[0], 'arrived');
         }
         delete response.error;
+      }
+      if (!endattempt && !response.hasOwnProperty('error')) {
+        this.noteLanding(qns[0], arrived ? [...unsure, ...(check.resent ? [sent] : [])] : [sent]);
       }
       if (response.hasOwnProperty('error')) {
         // nothing below was stored: do not let the page call it saved
@@ -714,7 +726,7 @@ export const actions = {
         store.autosaveQueue[qn] = [...new Set([...(store.autosaveQueue[qn] || []), ...typed[qn], ...work])];
       }
       if (!endattempt) {
-        unsureSends[qns[0]] = true;
+        unsureSends[qns[0]] = [...(unsureSends[qns[0]] || []), sent];
       }
       store.saveFailed = true;
       if (qns.length === 1 && !endattempt && textStatus !== 'parsererror') {
@@ -762,13 +774,144 @@ export const actions = {
     // the same answer with the same try count: if the first one arrives too, the server scores one of them and
     // answers the other with that result
     const check = pendingCheck;
-    if (check === null || check.endattempt) {
+    if (check === null) {
+      // it has not left yet: it waits for a save that gets no reply
+      this.giveUpAutosave();
+      return;
+    }
+    if (check.endattempt) {
       return;
     }
     const first = check.xhr;
     check.resent = true;
     check.send();
     first.abort();
+  },
+  giveUpAutosave () {
+    // a save uses no try, and what it was saving stays in the queue, so it goes out again with the next one
+    if (pendingAutosave !== null) {
+      const save = pendingAutosave;
+      save.givenUp = true;
+      save.xhr.abort();
+    }
+  },
+  typedNow (qn, fresh) {
+    // what the boxes of a question hold: by name, the values that would be sent
+    if (!fresh) { // a fresh copy is not set up yet; the drawing tools still hold the old one
+      this.prepForSave([parseInt(qn)]);
+    }
+    const typed = { fields: {}, seed: store.assessInfo.questions[qn].seed, named: '' };
+    const names = [];
+    let plain = true;
+    window.$('#questionwrap' + qn).find('input,select,textarea').each((i, el) => {
+      if (!/^(qn|tc|qs)\d/.test(el.name)) {
+        return;
+      }
+      const vals = typed.fields[el.name] = typed.fields[el.name] || [];
+      if (el.type === 'radio' || el.type === 'checkbox') {
+        if (el.checked) {
+          vals.push(el.value);
+          plain = false;
+        }
+      } else if (el.type === 'file') {
+        vals.push(...el.files);
+        plain = plain && el.files.length === 0;
+      } else if (el.value.trim() !== '') {
+        vals.push(el.value.trim());
+        names.push(el.value.trim());
+        plain = plain && el.tagName === 'INPUT' && (el.type === 'text' || el.hasAttribute('data-mq'));
+      } else {
+        vals.push('');
+      }
+    });
+    // how to name this answer to the student, when it is short enough to be said in words
+    if (plain && names.length > 0 && names.join(', ').length <= 40) {
+      typed.named = names.join(', ');
+    }
+    const workbox = document.getElementById('sw' + qn);
+    typed.work = workbox ? workbox.value : (store.work[qn] ?? this.getInitValue(qn, 'sw' + qn));
+    return typed;
+  },
+  noteLanding (qn, sends) {
+    // the reply brings a new copy of the question, holding the answer that was checked. What was typed after that
+    // answer left goes back into the boxes once the copy is there
+    if (['drill', 'livepoll'].includes(store.assessInfo.displaymethod)) {
+      return;
+    }
+    landings[qn] = { sends: sends, typed: this.typedNow(qn), focus: document.activeElement?.closest('[id^=mqinput-], [id^=qn]')?.id };
+  },
+  hasLanding (qn) {
+    return landings.hasOwnProperty(qn);
+  },
+  keepNewer (qn) {
+    // called when the new copy is on the page. Returns what was put back, or null
+    const landing = landings[qn];
+    delete landings[qn];
+    const qdata = store.assessInfo.questions[qn];
+    if (!landing || landing.typed.seed !== qdata.seed) {
+      return null;
+    }
+    const same = (a = [], b = []) => a.length === b.length && a.every((val, i) => val === b[i] ||
+      (val instanceof File && b[i] instanceof File && val.name === b[i].name && val.size === b[i].size &&
+        val.lastModified === b[i].lastModified));
+    const blank = (vals) => vals.every(val => val === '');
+    const checkedNow = this.typedNow(qn, true);
+    const { sends, typed } = landing;
+    // which of the answers sent is the one the server checked
+    const checked = sends.find(send => Object.keys(send.fields).every(name =>
+      blank(send.fields[name]) || same(send.fields[name], checkedNow.fields[name]))) || sends[0];
+
+    const kept = { names: [], parts: [], focus: landing.focus, work: null };
+    let dropped = false;
+    for (const name in typed.fields) {
+      const vals = typed.fields[name];
+      if (!checkedNow.fields.hasOwnProperty(name) || blank(vals) ||
+        same(vals, checked.fields[name]) || same(vals, checkedNow.fields[name])
+      ) {
+        continue;
+      }
+      const ref = parseInt(name.match(/\d+/)[0]);
+      const pn = ref >= 1000 ? ref % 1000 : 0;
+      const part = (qdata.parts || [])[pn];
+      if (!qdata.canretry_primary || (part && (part.try >= qdata.tries_max || part.rawscore > 0.99))) {
+        dropped = true; // that part takes no more answers
+        continue;
+      }
+      let k = 0;
+      window.$('#questionwrap' + qn).find('input,select,textarea').each((i, el) => {
+        if (el.name !== name) {
+          return;
+        }
+        if (el.type === 'radio' || el.type === 'checkbox') {
+          el.checked = vals.includes(el.value);
+        } else if (el.type === 'file') {
+          const files = new DataTransfer();
+          vals.forEach(file => files.items.add(file));
+          el.files = files.files;
+        } else {
+          el.value = vals[k++];
+        }
+      });
+      kept.names.push(name);
+      if (!kept.parts.includes(pn)) {
+        kept.parts.push(pn);
+      }
+    }
+    if (typed.work !== checked.work && typed.work !== qdata.work && !this.htmlEquivalent(typed.work, qdata.work)) {
+      // the server never got this work. It is saved the way work always is, which uses no try
+      kept.work = store.work[qn] = typed.work;
+      kept.parts.push('sw');
+    }
+    const arrived = store.answerNotes[qn]?.kind === 'arrived';
+    if (kept.names.length > 0) {
+      const wrong = (qdata.parts || []).length === 1 && qdata.parts[0].rawscore < 0.01 && !qdata.parts[0].req_manual;
+      this.noteAnswer(qn, wrong ? 'newer_wrong' : 'newer', checked.named);
+    } else if (dropped) {
+      this.noteAnswer(qn, 'late', checked.named);
+    } else if (arrived && kept.work !== null) {
+      this.noteAnswer(qn, 'arrived_work');
+    }
+    return kept.parts.length > 0 ? kept : null;
   },
   forgetInitValues (questions) {
     // so that what the server now holds becomes the answer to compare with
@@ -777,8 +920,8 @@ export const actions = {
       delete unsureSends[qn];
     }
   },
-  noteAnswer (qn, kind) {
-    store.answerNotes[qn] = { kind: kind, at: Date.now() };
+  noteAnswer (qn, kind, answer = '') {
+    store.answerNotes[qn] = { kind: kind, at: Date.now(), answer: answer };
   },
   holdUnreadable (qn, parts) {
     // the first press on an answer the page can't read is not sent, so it uses no try. The reader may be wrong,
@@ -996,7 +1139,8 @@ export const actions = {
       store.autosaveQueue = {};
       return;
     }
-    window.$.ajax({
+    const save = pendingAutosave = { givenUp: false };
+    save.xhr = window.$.ajax({
       url: store.APIbase + 'autosave.php' + store.queryString,
       type: 'POST',
       dataType: 'json',
@@ -1016,7 +1160,10 @@ export const actions = {
           if (response.error === 'already_submitted' && arrived.length > 0) {
             // an answer that seemed not to have been sent was scored; show that result, and save the others next
             store.saveFailed = false;
-            arrived.forEach((qn) => this.noteAnswer(qn, 'arrived'));
+            arrived.forEach((qn) => {
+              this.noteAnswer(qn, 'arrived');
+              this.noteLanding(qn, unsureSends[qn]);
+            });
             this.clearAutosave(arrived);
             for (const qn in response.questions) {
               if (!arrived.includes(qn)) {
@@ -1044,10 +1191,14 @@ export const actions = {
         this.copySettings(response);
       })
       .fail((xhr, textStatus, errorThrown) => {
+        if (save.givenUp) {
+          return;
+        }
         store.saveFailed = true;
         this.handleError(textStatus === 'parsererror' ? 'parseerror' : 'noserver');
       })
       .always(response => {
+        pendingAutosave = null;
         store.inTransit = false;
         store.autoSaving = false;
         if (!store.saveFailed) {

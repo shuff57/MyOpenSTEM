@@ -68,7 +68,13 @@ export default {
         return ''; // its button says so
       }
       if (this.note !== undefined) {
-        return this.$t('answer-' + this.note.kind);
+        const said = this.$t('answer-' + this.note.kind, {
+          answer: this.note.answer, named: this.note.answer ? 'yes' : 'no'
+        });
+        if (this.note.kind !== 'arrived_work') {
+          return said;
+        }
+        return said + ' ' + this.$t(this.unsaved ? 'answer-work_unsaved' : (this.waiting ? 'answer-work_saving' : 'answer-work_saved'));
       }
       if (this.unsaved) {
         return this.$t('header-work_unsaved');

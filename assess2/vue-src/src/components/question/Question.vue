@@ -153,6 +153,9 @@ export default {
     questionData () {
       return store.assessInfo.questions[this.qn];
     },
+    note () {
+      return store.answerNotes[this.qn];
+    },
     canSubmit () {
       // an autosave runs every few seconds and must not swallow a press; submits wait for it
       return (!store.inTransit || store.autoSaving) && store.submittingQns.length === 0;
@@ -336,7 +339,7 @@ export default {
       if (plain && !box.calcformat) {
         return this.$t('answer-hint_number');
       }
-      return plain && box.calcformat === 'integer' ? this.$t('answer-hint_whole') : box.tip + '.';
+      return plain && box.calcformat === 'integer' ? this.$t('answer-hint_whole') : box.tip.replace(/\.*\s*$/, '.');
     },
     showScore () {
       return (store.inProgress &&
@@ -417,6 +420,9 @@ export default {
       return Array.from(this.$refs.thisqwrap.querySelectorAll('input,select,textarea'),
         el => el.type === 'radio' || el.type === 'checkbox' ? el.checked : el.value).join('|');
     },
+    answerChanged () {
+      return (actions.getChangedQuestions([this.qn])[this.qn] || []).length > 0; // added work is not an answer
+    },
     noteChange () {
       // after the answer box has had its own say
       window.setTimeout(() => {
@@ -428,7 +434,7 @@ export default {
         if (now !== this.lastAnswer) {
           this.lastAnswer = now;
           delete store.answerNotes[this.qn];
-          this.changed = Object.keys(actions.getChangedQuestions([this.qn])).length > 0;
+          this.changed = this.answerChanged();
         }
       }, 0);
     },
@@ -457,6 +463,55 @@ export default {
         el.select();
       } else if (window.MQ && window.MQ(el)) {
         window.MQ(el).select();
+      }
+    },
+    keepNewer () {
+      // a new copy of the question came with the result of an answer; what was typed after that answer stays
+      if (!this.questionContentLoaded || !this.$refs.thisqwrap || !actions.hasLanding(this.qn)) {
+        return;
+      }
+      this.setInitValues(); // the checked answer is the one to compare with
+      const kept = actions.keepNewer(this.qn);
+      if (kept === null) {
+        return;
+      }
+      this.kept = kept;
+      if (kept.work !== null) {
+        this.work = kept.work;
+      }
+      for (const pn of kept.parts) {
+        actions.doAutosave(this.qn, pn, store.timeActive[this.qn]);
+      }
+    },
+    showKept () {
+      // the boxes were marked for the checked answer, not for what is in them now
+      const kept = this.kept;
+      this.kept = null;
+      if (!kept) {
+        return;
+      }
+      if (kept.work !== null) {
+        this.work = kept.work;
+      }
+      window.$(this.$refs.thisqwrap).find('input,select,textarea')
+        .filter((i, el) => kept.names.includes(el.name))
+        .each((i, el) => {
+          window.$(el).triggerHandler(el.tagName === 'SELECT' ? 'change.clearmarkers' : 'input.clearmarkers');
+        });
+      this.changed = this.answerChanged();
+      const box = kept.focus && document.getElementById(kept.focus);
+      if (box) {
+        // still typing there
+        window.setTimeout(() => {
+          if (box.id.startsWith('mqinput-')) {
+            window.MQ(box).focus();
+            return;
+          }
+          box.focus();
+          if (typeof box.value === 'string' && /^(text|textarea)$/.test(box.type)) {
+            box.setSelectionRange(box.value.length, box.value.length);
+          }
+        }, 0);
       }
     },
     refreshPreviewScore (seed) {
@@ -586,7 +641,9 @@ export default {
       window.initSageCell(this.$refs.thisqwrap);
       window.setupSeqPartToggles(this.$refs.thisqwrap);
       this.updateTime(true);
-      this.setInitValues();
+      if (!this.kept) {
+        this.setInitValues(); // otherwise done, before the newer answer went back in
+      }
       // add in timeactive from autosave, if exists
       store.timeActive[this.qn] += actions.getInitTimeactive(this.qn);
       this.addDirtyTrackers();
@@ -607,6 +664,7 @@ export default {
       }
       window.imathasAssess.init(this.questionData.jsparams, store.enableMQ, this.$refs.thisqwrap);
       setTimeout(window.sendLTIresizemsg, 100);
+      this.showKept();
       this.lastAnswer = this.answerNow();
       actions.setRendered(this.qn, true);
       if (store.assessInfo.displaymethod === 'drill' && !store.assessInfo.drawalt) {
@@ -729,6 +787,7 @@ export default {
   updated () {
     if (this.inTransit) { return; } // avoid update triggered by intransit
     if (this.questionContentLoaded) {
+      this.keepNewer();
       this.disableOutOfTries();
       this.renderAndTrack();
       this.setSeqNextResult();
@@ -749,6 +808,8 @@ export default {
     for (const type of ['input', 'change', 'keyup', 'click', 'focusout']) {
       this.$refs.main.addEventListener(type, this.noteChange, true);
     }
+    // the math keypad is outside the question, and tells only jQuery what it typed
+    window.$(this.$refs.main).on('input.notechange change.notechange', this.noteChange);
     if (this.questionContentLoaded) {
       this.disableOutOfTries();
       this.renderAndTrack();
@@ -757,6 +818,7 @@ export default {
   },
   beforeUnmount () {
     this.readWatcher.disconnect();
+    window.$(this.$refs.main).off('.notechange');
     delete store.unreadable[this.qn];
     actions.setRendered(this.qn, false);
   },
@@ -764,6 +826,12 @@ export default {
     'questionData.html': function () {
       // a new copy of the question, holding the answer the server has
       this.changed = false;
+    },
+    note: function (note) {
+      // it is about the answer as it is now, also when a box took its last change only as it was sent
+      if (note && this.$refs.thisqwrap) {
+        this.lastAnswer = this.answerNow();
+      }
     },
     active: function (newVal, oldVal) {
       this.loadQuestionIfNeeded();

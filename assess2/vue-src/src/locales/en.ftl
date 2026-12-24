@@ -324,6 +324,25 @@ answer-noanswer = Answer the question first.
 answer-nochange = Change your answer first. No try was used.
 answer-held = No try was used. Press again to send it as it is.
 answer-arrived = Your last answer had arrived after all. This is its result.
+answer-arrived_work = Your last answer had arrived after all. This is its result.
+answer-work_saving = Saving the work you added since.
+answer-work_saved = The work you added since is saved.
+answer-work_unsaved = The work you added since is not saved yet.
+answer-newer =
+    { $named ->
+        [yes] Your earlier answer, {$answer}, was checked. The new one in the box has not been sent yet.
+        *[other] Your earlier answer was checked. The new one has not been sent yet.
+    }
+answer-newer_wrong =
+    { $named ->
+        [yes] Your earlier answer, {$answer}, was checked and is not correct. The new one in the box has not been sent yet.
+        *[other] Your earlier answer was checked and is not correct. The new one has not been sent yet.
+    }
+answer-late =
+    { $named ->
+        [yes] Your earlier answer, {$answer}, was checked. This is its result. What you typed after it was not sent.
+        *[other] Your earlier answer was checked. This is its result. The change you made after it was not sent.
+    }
 answer-notsent = We couldn't reach the site. Your answer is still in the box. Try again in a moment.
 answer-sending = Still sending ({$n} s).
 answer-slow = Your answer stays in the box.
