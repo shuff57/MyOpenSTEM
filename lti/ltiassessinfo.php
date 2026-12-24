@@ -225,7 +225,7 @@ function formatdate($date) {
 	if ($date==0 || $date==2000000000) {
 		return 'Always';
 	} else {
-		return tzdate("D n/j/y, g:i a",$date);
+		return stemDate($date);
 	}
 }
 

@@ -328,7 +328,7 @@
 	</script>';
 
 	$placeinhead = $sc;
-	$pagetitle = _('Grade Book Settings');
+	$pagetitle = _('Gradebook settings');
 	require_once "../header.php";
     echo "<div class=breadcrumb>$breadcrumbbase ";
     if (empty($_COOKIE['fromltimenu'])) {

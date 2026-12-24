@@ -642,11 +642,11 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 				$backurl = "gradebook.php?stu=$stu&cid=$cid";
 			} else if ($_GET['from']=="isolate") {
 				echo " <a href=\"gradebook.php?stu=0&cid=$cid\">Gradebook</a> ";
-				echo "&gt; <a href=\"isolateassessgrade.php?cid=$cid&aid={$line['assessmentid']}\">View Scores</a> &gt; ";
+				echo "&gt; <a href=\"isolateassessgrade.php?cid=$cid&aid={$line['assessmentid']}\">Results</a> &gt; ";
 				$backurl = "isolateassessgrade.php?cid=$cid&aid={$line['assessmentid']}";
 			} else if ($_GET['from']=="gisolate") {
 				echo "<a href=\"gradebook.php?stu=0&cid=$cid\">Gradebook</a> ";
-				echo "&gt; <a href=\"isolateassessbygroup.php?cid=$cid&aid={$line['assessmentid']}\">View Group Scores</a> &gt; ";
+				echo "&gt; <a href=\"isolateassessbygroup.php?cid=$cid&aid={$line['assessmentid']}\">Results by group</a> &gt; ";
 				$backurl = "isolateassessbygroup.php?cid=$cid&aid={$line['assessmentid']}";
 			} else if ($_GET['from']=='stugrp') {
 				echo "<a href=\"managestugrps.php?cid=$cid&aid={$line['assessmentid']}\">Student Groups</a> &gt; ";
@@ -675,7 +675,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			echo '</a>';
 			echo '</div>';
 		}
-		echo '<div id="headergb-viewasid" class="pagetitle"><h1>Grade Book Detail</h1></div>';
+		echo '<div id="headergb-viewasid" class="pagetitle"><h1>Student work</h1></div>';
 		$stm = $DBH->prepare("SELECT imas_users.FirstName,imas_users.LastName,imas_students.timelimitmult,imas_students.latepass FROM imas_users JOIN imas_students ON imas_users.id=imas_students.userid WHERE imas_users.id=:id AND imas_students.courseid=:courseid");
 		$stm->execute(array(':id'=>$get_uid, ':courseid'=>$cid));
 		$row = $stm->fetch(PDO::FETCH_NUM);
@@ -744,12 +744,12 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 		if ($line['starttime']==0) {
 			echo '<p>Started: Not yet started<br/>';
 		} else {
-			echo "<p>Started: " . tzdate("F j, Y, g:i a",$line['starttime']) ."<br/>\n";
+			echo "<p>Started: " . stemDate($line['starttime']) ."<br/>\n";
 		}
 		if ($line['endtime']==0) {
 			echo "Not Submitted</p>\n";
 		} else {
-			echo "Last change: " . tzdate("F j, Y, g:i a",$line['endtime']) . "<br/>";
+			echo "Last change: " . stemDate($line['endtime']) . "<br/>";
 			$timespent = round(($line['endtime']-$line['starttime'])/60);
 			if ($timespent<250) {
 				echo "Time spent: ". $timespent . " minutes<br/>\n";
@@ -792,17 +792,17 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 				$padata = array('id'=>$line['id'], 'allowlate'=>$line['allowlate'], 'enddate'=>$exped);
 				$lpnote = ($exception['islatepass']>0)?" (LatePass)":"";
 				if ($useexception) {
-					echo "<p>Has exception$lpnote, with due date: ".tzdate("F j, Y, g:i a",$exped);
+					echo "<p>Has exception$lpnote, with due date: ".stemDate($exped);
 					echo "  <button type=\"button\" onclick=\"window.location.href='exception.php?cid=$cid&aid={$line['assessmentid']}&uid=$get_uid&asid=$asid&from=$from&stu=$stu'\">Edit Exception</button>";
-					echo "<br/>Original Due Date: ". ($line['enddate']==2000000000?"None":tzdate("F j, Y, g:i a",$line['enddate']));
+					echo "<br/>Original Due Date: ". ($line['enddate']==2000000000?"None":stemDate($line['enddate']));
 				} else {
-					echo "<p>Had exception$lpnote, with due date: ".tzdate("F j, Y, g:i a",$exped);
+					echo "<p>Had exception$lpnote, with due date: ".stemDate($exped);
 					echo "  <button type=\"button\" onclick=\"window.location.href='exception.php?cid=$cid&aid={$line['assessmentid']}&uid=$get_uid&asid=$asid&from=$from&stu=$stu'\">Edit Exception</button>";
-					echo "<br/>Assessment Due Date is being used instead: ". ($line['enddate']==2000000000?"None":tzdate("F j, Y, g:i a",$line['enddate']));
+					echo "<br/>Assessment Due Date is being used instead: ". ($line['enddate']==2000000000?"None":stemDate($line['enddate']));
 
 				}
 			} else {
-				echo "<p>Due Date: ". ($line['enddate']==2000000000?"None":tzdate("F j, Y, g:i a",$line['enddate']));
+				echo "<p>Due Date: ". ($line['enddate']==2000000000?"None":stemDate($line['enddate']));
 				echo "  <button type=\"button\" onclick=\"window.location.href='exception.php?cid=$cid&aid={$line['assessmentid']}&uid=$get_uid&asid={$asid}&from=$from&stu=$stu'\">Make Exception</button>";
 			}
 			echo "</p>";
@@ -1210,7 +1210,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			*/
 
 		} else if (trim($line['feedback'])!='') {
-			echo "<p>"._('General Instructor Feedback').":<div class=\"fbbox\">";
+			echo "<p>"._('Overall feedback').":<div class=\"fbbox\">";
 			if (!empty($feedback["Z"])) {
 				echo Sanitize::outgoingHtml($feedback["Z"]);
 			}
@@ -1269,7 +1269,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			echo "<h1>Score Report</h1>\n";
 			echo "<h2><span class='pii-full-name'>{$row[1]}, {$row[0]}</span><br/>(<span class='pii-username'>$ID</span>)</h2>\n";
 		} else {
-			echo "<h1>Grade Book Summary</h1>\n";
+			echo "<h1>Summary</h1>\n";
 			echo "<h2><span class='pii-full-name'>{$row[1]}, {$row[0]}</span></h2>\n";
 		}
 		$query = "SELECT imas_assessments.name,imas_assessments.defpoints,imas_assessments.defoutcome,imas_assessments.endmsg,imas_assessment_sessions.* ";
@@ -1341,12 +1341,12 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 		if ($line['starttime']==0) {
 			echo '<p>Started: Not yet started<br/>';
 		} else {
-			echo "<p>Started: " . tzdate("F j, Y, g:i a",$line['starttime']) ."<BR>\n";
+			echo "<p>Started: " . stemDate($line['starttime']) ."<BR>\n";
 		}
 		if ($line['endtime']==0) {
 			echo "Not Submitted</p>\n";
 		} else {
-			echo "Last change: " . tzdate("F j, Y, g:i a",$line['endtime']) . "</p>\n";
+			echo "Last change: " . stemDate($line['endtime']) . "</p>\n";
 		}
 
 		if ($outmsg!='') {
@@ -1364,7 +1364,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 
 		if (!($istutor && $isdiag)) {
 			echo "<h3>Question Breakdown</h3>\n";
-			echo "<table cellpadding=5 class=gb><thead><tr><th>Q#</th><th>Question</th><th>Points / Possible</th><th>Preview</th></tr></thead><tbody>\n";
+			echo "<table cellpadding=5 class=gb><thead><tr><th>Q#</th><th>Question</th><th>Score</th><th>Preview</th></tr></thead><tbody>\n";
 			foreach ($qs as $i=>$qid) {
 				if ($i%2!=0) {echo "<tr class=even>"; } else {echo "<tr class=odd>";}
 				echo '<td>'.($i+1).'</td>';
@@ -1374,7 +1374,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 				}
 				echo Sanitize::encodeStringForDisplay($qdata[$qid]['description']);
 				echo "</td><td>";
-				echo $scores[$qid] , ' / ' , $qdata[$qid]['points'];
+				echo stemScore($scores[$qid], $qdata[$qid]['points']);
 				echo "</td>";
 				echo "<td><input type=button value=\"Preview\" onClick=\"previewq(".Sanitize::onlyInt($qdata[$qid]['questionsetid']).")\"/></td>";
 				echo "</tr>\n";
@@ -1382,7 +1382,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			echo "</table>\n";
 		}
 
-		echo "<p>Total:  $totpt / $totposs  ($pc %)</p>\n";
+		echo "<p>Total: ", stemScore($totpt, $totposs), "</p>\n";
 
 		echo "<p><a href=\"gradebook.php?stu=$stu&cid=$cid\">Return to GradeBook</a></p>\n";
 		require_once "../footer.php";

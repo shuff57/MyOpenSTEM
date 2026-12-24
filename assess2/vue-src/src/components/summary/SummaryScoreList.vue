@@ -21,7 +21,7 @@
       </td>
       <td v-else>
         <span v-if="!awaitingGrade[index] || question.parts.length > 1">
-          {{ $t('scorelist-pts', { pts: question.gbscore, poss: question.points_possible }) }}
+          {{ $t('scorelist-pts', { pts: question.gbscore, poss: question.points_possible, score: $score(question.gbscore, question.points_possible) }) }}
         </span>
         <span v-if="awaitingGrade[index]" class="question-awaiting-grade subdued">
           {{ $t('qdetails-awaiting_grade') }}

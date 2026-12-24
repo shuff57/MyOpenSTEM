@@ -274,7 +274,7 @@
 			if ($LPneeded==1) {
 				echo '<p>';
 				if ($limitedByCourseEnd) {
-					echo sprintf("You can redeem one LatePass for an extension on $extendwhat up to the course end date, %s. ", tzdate("D n/j/y, g:i a", $courseenddate));
+					echo sprintf("You can redeem one LatePass for an extension on $extendwhat up to the course end date, %s. ", stemDate($courseenddate));
 				} else {
 					echo "You can redeem one LatePass for a ".Sanitize::encodeStringForDisplay($latepasshrs)." hour extension on ";
 					echo "$extendwhat for this forum assignment.";
@@ -285,7 +285,7 @@
 				echo "<p>Each LatePass gives a ".Sanitize::encodeStringForDisplay($latepasshrs)." hour extension.</p><p> ";
 				if (!$canuselatepasspost || !$canuselatepassreply || $LPneededP==$LPneededR) { //only one option
 					if ($limitedByCourseEnd) {
-						echo sprintf("You would need %d LatePasses to extend $extendwhat up to the course end date, %s. ", $LPneeded, tzdate("D n/j/y, g:i a", $courseenddate));
+						echo sprintf("You would need %d LatePasses to extend $extendwhat up to the course end date, %s. ", $LPneeded, stemDate($courseenddate));
 					} else {
 						echo "You would need $LPneeded LatePasses to extend $extendwhat for this forum assignment. ";
 					}
@@ -294,7 +294,7 @@
 				} else {
 					if ($canuselatepasspost) {
 						if ($limitedByCourseEnd) {
-							echo sprintf("You would need %d LatePasses to extend the <b>New Threads</b> due date up to the course end date, %s. ", $LPneededP, tzdate("D n/j/y, g:i a", $courseenddate));
+							echo sprintf("You would need %d LatePasses to extend the <b>New Threads</b> due date up to the course end date, %s. ", $LPneededP, stemDate($courseenddate));
 						} else {
 							echo "You would need $LPneededP LatePasses to extend the <b>New Threads</b> due date for this forum assignment. ";
 						}
@@ -302,7 +302,7 @@
 					}
 					if ($canuselatepassreply) {
 						if ($limitedByCourseEnd) {
-							echo sprintf("You would need %d LatePasses to extend the <b>Replies</b> due date up to the course end date, %s. ", $LPneededR, tzdate("D n/j/y, g:i a", $courseenddate));
+							echo sprintf("You would need %d LatePasses to extend the <b>Replies</b> due date up to the course end date, %s. ", $LPneededR, stemDate($courseenddate));
 						} else {
 							echo "You would need $LPneededR LatePasses to extend the <b>Replies</b> due date for this forum assignment. ";
 						}

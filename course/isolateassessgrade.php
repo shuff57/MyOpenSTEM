@@ -130,7 +130,7 @@
         echo " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
         echo "<a href=\"gradebook.php?gbmode=" . Sanitize::encodeUrlParam($gbmode) . "&cid=$cid\">Gradebook</a> &gt; ";
     }
-    echo Sanitize::encodeStringForDisplay(sprintf(_('Grades for %s'), $name)).'</div>';
+    echo Sanitize::encodeStringForDisplay(sprintf(_('Results for %s'), $name)).'</div>';
 
 	/*$query = "SELECT COUNT(imas_users.id) FROM imas_users,imas_students WHERE imas_users.id=imas_students.userid ";
 	$query .= "AND imas_students.courseid=:courseid AND imas_students.section IS NOT NULL";
@@ -188,7 +188,7 @@
 	
 	$itemAnalysisPage = $aver > 1 ? 'gb-itemanalysis2.php' : 'gb-itemanalysis.php';
 	echo '<div id="headerisolateassessgrade" class="pagetitle stem-title-row"><h1>';
-	echo Sanitize::encodeStringForDisplay(sprintf(_('Grades for %s'), $name)).'</h1>';
+	echo Sanitize::encodeStringForDisplay(sprintf(_('Results for %s'), $name)).'</h1>';
 	echo '<div class="stem-title-actions"><a class="abutton" href="'.$itemAnalysisPage.'?cid='.$cid.'&amp;aid='.$aid.'">'._('Results by question').'</a></div></div>';
 
 	ob_start(); // shown under the scores: who has finished comes first
@@ -203,7 +203,22 @@
 	}
 	$stemGradeTools = ob_get_clean();
 
-	echo "<p>$totalpossible "._('points possible').'. ';
+	$stemFacts = [$totalpossible . ' ' . ($totalpossible == 1 ? _('point') : _('points'))];
+	if ($enddate > 0 && $enddate < 2000000000) {
+		$stemFacts[] = sprintf($enddate > $now ? _('Due %s') : _('Was due %s'), stemDate($enddate));
+	}
+	// one line: who has finished, then these. The old player has no list of names to say it over
+	$stemPicks = $canShowInProgress || ($hassection && empty($tutorsection));
+	if ($stemPicks || $aver <= 1) {
+		echo '<p>', $aver > 1 ? '' : stemBits($stemFacts) . ' ';
+	}
+	// the pass mark in percent, which a rounded percent must not seem to reach
+	$stemMarks = [];
+	if ($minscore > 10000) {
+		$stemMarks[] = $minscore - 10000;
+	} else if ($minscore > 0 && $totalpossible > 0) {
+		$stemMarks[] = 100 * $minscore / $totalpossible;
+	}
     if ($hassection && empty($tutorsection)) {
         echo '<label for="secfiltersel">'._('Section').'</label> ';
         echo '<select id="secfiltersel" onchange="chgsecfilter(this)">';
@@ -219,7 +234,7 @@
         echo '</select> ';
     }
     if ($canShowInProgress) {
-        echo '<label for="scoretypesel">' . _('Grade to show') . ':</label> ';
+        echo '<label for="scoretypesel">' . _('Score to show') . ':</label> ';
         echo '<select id="scoretypesel" onchange="chgscoretype()">';
         echo '<option value="gb"' . ($showInProgress ? '' : ' selected') . '>' . _('Gradebook score') . '</option>';
         echo '<option value="inprogress"' . ($showInProgress ? ' selected' : '') . '>' . _('In-progress score') . '</option>';
@@ -244,7 +259,9 @@
         }
         </script>';
     }
-    echo '</p>';
+	if ($stemPicks || $aver <= 1) {
+		echo '</p>';
+	}
 
 	
 
@@ -354,11 +371,11 @@
 		}
 		foreach ($lines as $line) {
 			if (in_array($line['userid'], $groups['finished']) && $totalpossible > 0 && !isset($stemNeedsGrading[$line['userid']])) {
-				$stemScores[$line['userid']] = round(100 * $line['score'] / $totalpossible, 1);
-				$detail[$line['userid']] = sprintf(_('scored %s%%'), $stemScores[$line['userid']]);
+				$stemScores[$line['userid']] = 100 * $line['score'] / $totalpossible;
+				$detail[$line['userid']] = stemScore($line['score'], $totalpossible, $stemMarks);
 			}
 		}
-		echo stemGroupList($groups, $names, $detail, "../assess2/gbviewassess.php?cid=$cid&aid=$aid&from=isolate", $stemScores, isset($teacherid));
+		echo stemGroupList($groups, $names, $detail, "../assess2/gbviewassess.php?cid=$cid&aid=$aid&from=isolate", $stemScores, isset($teacherid), $stemFacts);
 		//opened already when the teacher has just changed what the table shows, or there's work to submit
 		$stemTableOpen = $hasUA > 0 || isset($_GET['secfilter']) || isset($_GET['scoretype']);
 		echo '<details class="stem-scores"' . ($stemTableOpen ? ' open' : '') . '><summary>'
@@ -368,13 +385,13 @@
 	echo '<form method="post" id="sform" action="isolateassessgrade.php?cid='.$cid.'&aid='.$aid.'">';
 
 	if ($hasUA > 0) {
-		echo '<p>',_('One or more students has unsubmitted assessment attempts.');
-		echo ' <button type="submit" name="submitua" value="submitua">',_('Submit Now'),'</button>';
-		echo '<br/><span class=small>',_('This will only submit the assignment if it is past due or the time limit has expired.');
+		echo '<p>',_('One or more students have work that is not turned in.');
+		echo ' <button type="submit" name="submitua" value="submitua">',_('Turn it in now'),'</button>';
+		echo '<br/><span class=small>',_('This only turns in work that is past due or out of time.');
 		echo '</span></p>';
 	}
 
-    echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
+    echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261223\"></script>\n";
     
     
     if ($isteacher || ($istutor && ($tutoredit&1) == 1)) {
@@ -405,10 +422,10 @@
 	if ($hascodes && !$hidecode) {
 		echo '<th>' . _('Code') . '</th>';
 	}
-	echo '<th>' . _('Grade') . '</th>';
-	echo '<th>%</th><th>' . _('Last Change') . '</th>';
+	echo '<th>' . _('Points') . '</th>';
+	echo '<th>' . _('Percent') . '</th><th>' . _('Last change') . '</th>';
 	if ($includeduedate) {
-		echo '<th>' . _('Due Date') . '</th>';
+		echo '<th>' . _('Due') . '</th>';
 	}
 	echo '<th>' . _('Time on questions') . '</th><th>' . _('Feedback') . '</th></tr></thead><tbody>';
 
@@ -418,6 +435,8 @@
 		$assessGbUrl = "../assess2/gbviewassess.php?";
 	}
 
+	require_once '../includes/stemprogress.php';
+	$stemLimited = isset(stemSectionLimits($cid)[$aid]); // only for some sections, so not missing for everyone
 	$lc = 1;
 	$n = 0;
 	$ntime = 0;
@@ -497,6 +516,13 @@
 		}
 
 		if ($line['starttime']===null) {
+			if (!empty($excused[$line['userid']])) {
+				$stemNone = _('Excused');
+			} else if ($line['thisenddate'] < $now && !$stemLimited) {
+				$stemNone = '<span class="stem-missing">' . _('Missing') . '</span>';
+			} else {
+				$stemNone = _('Not started');
+			}
 			if ($aver > 1) {
 				$querymap = array(
 					'gbmode' => $gbmode,
@@ -506,7 +532,7 @@
 					'aid' => $aid
 				);
 
-				echo '<td><a href="' . $assessGbUrl . Sanitize::encodeStringForDisplay(Sanitize::generateQueryStringFromMap($querymap)) . '">-</a>';
+				echo '<td><a href="' . $assessGbUrl . Sanitize::encodeStringForDisplay(Sanitize::generateQueryStringFromMap($querymap)) . '">', $stemNone, '</a>';
 			} else {
 				$querymap = array(
 					'gbmode' => $gbmode,
@@ -517,21 +543,14 @@
 					'aid' => $aid
 				);
 
-				echo '<td><a href="gb-viewasid.php?' . Sanitize::encodeStringForDisplay(Sanitize::generateQueryStringFromMap($querymap)) . '">-</a>';
+				echo '<td><a href="gb-viewasid.php?' . Sanitize::encodeStringForDisplay(Sanitize::generateQueryStringFromMap($querymap)) . '">', $stemNone, '</a>';
 			}
 			if ($line['useexception']) {
-				if ($exceptions[$line['userid']]['islatepass']>0) {
-					echo '<sup>LP</sup>';
-				} else {
-					echo '<sup>e</sup>';
-				}
+				echo stemExceptionNote($exceptions[$line['userid']]['islatepass'] + 1);
 			}
-			if (!empty($excused[$line['userid']])) {
-				echo '<sup>x</sup>';
-			}
-			echo "</td><td>-</td><td></td>";
+			echo "</td><td></td><td></td>";
 			if ($includeduedate) {
-				echo '<td>'.tzdate("n/j/y g:ia", $line['thisenddate']).'</td>';
+				echo '<td data-sort="'.Sanitize::onlyInt($line['thisenddate']).'">'.stemDate($line['thisenddate']).'</td>';
 			}
 			echo "<td></td><td></td>";
 		} else {
@@ -557,72 +576,62 @@
 
 				echo '<td><a href="gb-viewasid.php?' . Sanitize::encodeStringForDisplay(Sanitize::generateQueryStringFromMap($querymap)) . '">';
 			}
-			if ($line['thisenddate'] > $now) {
-				echo '<i>';
-			}
 			if (isset($stemNeedsGrading[$line['userid']])) {
 				//a zero here would read as a grade the student earned
-				echo $total > 0 ? Sanitize::onlyFloat($total) . ' (' . _('needs grading') . ')' : _('Needs grading');
+				echo $total > 0 ? Sanitize::onlyFloat($total) . stemNote(_('some to grade')) : _('To grade');
 			} else {
 				echo Sanitize::onlyFloat($total);
 			}
 			//if ($total<$minscore) {
 			if (($minscore<10000 && $total<$minscore) || ($minscore>10000 && $total<($minscore-10000)/100*$totalpossible)) {
-				echo "&nbsp;(NC)";
+				echo stemScoreNote(1);
 			} else 	if ($IP==1) {
-				echo '&nbsp;(' . ($aver > 1 && ($line['status']&64) ? _('new try not finished') : _('not finished')) . ')';
+				echo stemNote($aver > 1 && ($line['status']&64) ? _('new try not finished') : _('not finished'));
 			} else 	if ($UA==1) {
-				echo '&nbsp;(' . _('not turned in') . ')';
+				echo stemScoreNote(5);
 			} else	if (!empty($isOvertime)) {
-				echo "&nbsp;(OT)";
+				echo stemNote(_('over the time limit'));
 			} else if ($assessmenttype=="Practice") {
-				echo "&nbsp;(PT)";
+				echo stemScoreNote(4);
 			} else if (!isset($stemNeedsGrading[$line['userid']]) || $total > 0) { //unscored work isn't a zero
 				if (isset($stemStarted[$line['userid']])) {
-					echo '&nbsp;(' . _('not finished') . ')';
+					echo stemNote(_('not finished'));
 				}
 				$tot += $total;
 				$n++;
 			}
 			if ($scoresingb == 'manual' && !$manuallyreleased) {
-				echo ' (NR)';
-			}
-			if ($line['thisenddate'] > $now) {
-				echo '</i>';
+				echo stemScoreNote(7);
 			}
 			echo '</a>';
 			if ($line['useexception']) {
-				if ($exceptions[$line['userid']]['islatepass']>0) {
-					echo '<sup>LP</sup>';
-				} else {
-					echo '<sup>e</sup>';
-				}
+				echo stemExceptionNote($exceptions[$line['userid']]['islatepass'] + 1);
 			}
 			if (!empty($excused[$line['userid']])) {
-				echo '<sup>x</sup>';
+				echo stemNote(_('excused'));
 			}
 			if (isset($multiIP[$line['userid']])) {
-				echo '<sup>MA</sup>';
+				echo stemNote(_('more than one network'));
 			}
 			echo '</td>';
 			if (isset($stemNeedsGrading[$line['userid']]) && $total == 0) {
-				echo '<td>-</td>';
+				echo '<td></td>';
 			} else if ($totalpossible>0) {
-				echo '<td>'.round(100*($total)/$totalpossible,1).'%</td>';
+				echo '<td data-sort="'.(100*$total/$totalpossible).'">'.stemPercent($total, $totalpossible, $stemMarks).'</td>';
 			} else {
 				echo '<td>&nbsp;</td>';
 			}
 			if ($line['lastchange']==0) {
 				if ($line['starttime']==0) {
-					echo '<td>Never started</td>';
+					echo '<td>', _('Never started'), '</td>';
 				} else {
-					echo '<td>Never submitted</td>';
+					echo '<td>', _('Never turned in'), '</td>';
 				}
 			} else {
-				echo '<td>'.tzdate("n/j/y g:ia",$line['lastchange']).'</td>';
+				echo '<td data-sort="'.Sanitize::onlyInt($line['lastchange']).'">'.stemDate($line['lastchange']).'</td>';
 			}
 			if ($includeduedate) {
-				echo '<td>'.tzdate("n/j/y g:ia", $line['thisenddate']).'</td>';
+				echo '<td data-sort="'.Sanitize::onlyInt($line['thisenddate']).'">'.stemDate($line['thisenddate']).'</td>';
 			}
 			if ($line['lastchange']==0 || $line['starttime']==0) {
 				echo '<td>&nbsp;</td>';
@@ -654,11 +663,11 @@
 				if ($aver > 1 ) {
 					echo '<td><button type="button" class="linkbutton small feedbacksh pointer" ';
 					echo 'onclick="return showfb2('.$aid.','.Sanitize::onlyInt($line['userid']).',\'A2\')">';
-					echo _('[Show Feedback]'), '</button></td>';
+					echo stemFeedbackSign(''), _('Read feedback'), '</button></td>';
 				} else {
 					echo '<td><button type="button" class="linkbutton small feedbacksh pointer" ';
 					echo 'onclick="return showfb('.Sanitize::onlyInt($line['id']).',\'A\')">';
-					echo _('[Show Feedback]'), '</button></td>';
+					echo stemFeedbackSign(''), _('Read feedback'), '</button></td>';
 				}
 			} else {
 				echo '<td></td>';
@@ -678,18 +687,18 @@
 	if ($n>0) {
 		echo round($tot/$n,1);
 	} else {
-		echo '-';
+		echo _('No scores yet');
 	}
 	if ($totalpossible > 0 && $n>0) {
-		$pct = round(100*($tot/$n)/$totalpossible,1).'%';
+		$pct = stemPercent($tot/$n, $totalpossible, $stemMarks);
 	} else {
-		$pct = '-';
+		$pct = '';
 	}
 	if ($ntime>0) {
 		$minutes = $tottime/$ntime;
 		$timeavg = $minutes < 1 ? _('under 1 min') : round($minutes) . ' min';
 	} else {
-		$timeavg = '-';
+		$timeavg = '';
 	}
 	echo "</a></td><td>$pct</td><td></td>";
     if ($includeduedate) {
@@ -710,13 +719,9 @@
 	} else {
 		echo "<script> initSortTable('myTable',Array('S','N','P','D'$duedatesort,'N','S'),true,false);</script>";
 	}
-	echo "<p>Meanings:  <i>italics</i>-available to student, OT-overtime, PT-practice test, EC-extra credit, NC-no credit, NR-not manually released<br/>";
-	echo "<sup>e</sup> Has exception, <sup>x</sup> Excused grade, <sup>LP</sup> Used latepass ";
 	if (count($multiIP) > 0) {
-		echo '<br/><sup>MA</sup></span> ';
-		echo _('indicates the student accessed this assessment from more than one IP address, which could be a sign of the assessment being shared. It can also happen innocently, such as when switching between wifi and mobile data.');
+		echo '<p>', _('“More than one network” means the student opened this assignment from more than one internet address, which could be a sign of the assignment being shared. It can also happen innocently, such as when switching between wifi and mobile data.'), "</p>\n";
 	}
-	echo "</p>\n";
 	echo '</form>';
 	if ($aver > 1) {
 		echo '</details>';

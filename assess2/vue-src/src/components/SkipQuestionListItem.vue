@@ -75,7 +75,7 @@ export default {
       if (!this.option.hasOwnProperty('points_possible')) {
         return '';
       } else if (this.option.hasOwnProperty('gbscore') && this.option.tries_max > 1) {
-        return this.option.gbscore + '/' + this.$t('header-pts', {n: this.option.points_possible});
+        return this.$points(this.option.gbscore, this.$t('header-pts', {n: this.option.points_possible}));
       } else {
         return '(' + this.$t('header-pts', {n: this.option.points_possible}) + ')';
       }

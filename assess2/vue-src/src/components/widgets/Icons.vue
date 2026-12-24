@@ -122,8 +122,8 @@
       </template>
       <template v-else-if="name=='more'">
         <circle :fill="stroke" cx="12" cy="12" r="1" />
-        <circle :fill="stroke" cx="12" cy="4" r="1" />
-        <circle :fill="stroke" cx="12" cy="20" r="1" />
+        <circle :fill="stroke" cx="4" cy="12" r="1" />
+        <circle :fill="stroke" cx="20" cy="12" r="1" />
       </template>
       <template v-else-if="name=='clipboard'">
         <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>

@@ -155,8 +155,8 @@ function updatesec(el) {
 		$stm = $DBH->prepare("SELECT latepasshrs FROM imas_courses WHERE id=:id");
 		$stm->execute(array(':id'=>$cid));
 		$hours = $stm->fetchColumn(0);
-		echo '<p>Students can redeem LatePasses for automatic extensions to assessments where allowed by the instructor. ';
-		echo 'In each assessment\'s settings, an instructor can specify whether LatePasses are allowed, ';
+		echo '<p>Students can redeem LatePasses for automatic extensions to assessments where allowed by the teacher. ';
+		echo 'In each assessment\'s settings, a teacher can say whether LatePasses are allowed, ';
 		echo 'limit the number of passes allowed, limit whether they can be used after the due date, ';
 		echo 'or specify a hard date after which LatePasses are not allowed.</p>';
 		echo "<p><label>Late Passes extend the due date by <input type=text size=3 name=\"hours\" id=\"hours\" value=\"" . Sanitize::encodeStringForDisplay($hours) . "\"/> hours</label></p>";

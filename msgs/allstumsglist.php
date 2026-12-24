@@ -206,7 +206,7 @@ function chgfilter() {
             echo '</span>';
         }
         echo "</td>";
-		$senddate = tzdate("F j, Y, g:i a",$line['senddate']);
+		$senddate = stemDate($line['senddate']);
 		echo "<td>$senddate</td></tr>";
 	}
 ?>

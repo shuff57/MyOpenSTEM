@@ -206,11 +206,11 @@ if (!empty($_POST['newstatus'])) {
         }
         if (($notifyInApp || $linkedRequest) && in_array($newStatus, [4, 10, 11], true)) {
             if ($newStatus === 4) {
-                $title = _('More information needed for your educator request');
-                $message = '<p>' . _('Please reply with your school or college and a staff directory link or school contact we can use to verify your educator role.') . '</p>';
+                $title = _('More information needed for your teacher request');
+                $message = '<p>' . _('Please reply with your school or college and a staff directory link or school contact we can use to verify your teacher role.') . '</p>';
                 $senderId = $userid;
             } else if ($newStatus === 11) {
-                $title = _('Educator request approved');
+                $title = _('Teacher request approved');
                 $message = '<p>' . _('Your request was approved. You can now create courses in MyOpenSTEM.') . '</p>';
                 if ($teacherCourse > 0) {
                     $message .= '<p><a href="' . Sanitize::encodeStringForDisplay($GLOBALS['basesiteurl'] .
@@ -218,8 +218,8 @@ if (!empty($_POST['newstatus'])) {
                 }
                 $senderId = 0;
             } else {
-                $title = _('Educator request reviewed');
-                $message = '<p>' . _('Your educator request was declined. You can continue using MyOpenSTEM as a student.') . '</p>';
+                $title = _('Teacher request reviewed');
+                $message = '<p>' . _('Your teacher request was declined. You can continue using MyOpenSTEM as a student.') . '</p>';
                 $senderId = 0;
             }
             sendInstructorRequestMessage($instId, $title, $message, $senderId);
@@ -319,7 +319,7 @@ function getReqData() {
 			}
 			$userdata['url'] = $urlstring;
 		}
-		$userdata['reqdate'] = tzdate("D n/j/y, g:i a", $row['reqdate']);
+		$userdata['reqdate'] = stemDate($row['reqdate']);
 		$userdata['name'] = $row['LastName'].', '.$row['FirstName'];
         $userdata['email'] = $userdata['work_email'] ?? $row['email'];
         $userdata['linked_request'] = (bool)$row['linked_request'];
@@ -365,7 +365,7 @@ if (!empty($CFG['GEN']['uselocaljs'])) {
 }
 $placeinhead .= '<style>#app[v-cloak] { display: none; }</style>';
 
-$pagetitle = _('Educator requests');
+$pagetitle = _('Teacher requests');
 $curBreadcrumb = $breadcrumbbase;
 if (!isset($_GET['from'])) {
 	$curBreadcrumb .= "<a href=\"../admin/admin2.php\">Admin</a> ";
@@ -380,7 +380,7 @@ echo '<div class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
 
 <div id="app" class="stem-educator-queue" v-cloak>
   <div class="noticetext" role="status">{{statusMsg}}</div>
-  <p v-if="Object.values(toApprove).every(users => users.length === 0)" class="educator-queue-empty"><?= _('No educator requests are waiting for review.') ?></p>
+  <p v-if="Object.values(toApprove).every(users => users.length === 0)" class="educator-queue-empty"><?= _('No teacher requests are waiting for review.') ?></p>
   <div v-for="(users,status) in toApprove">
     <div v-if="users.length>0">
         <h3>{{ statusTitle[status] }}</h3>

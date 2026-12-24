@@ -461,7 +461,7 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($inst
 	}
 }
 
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/course.js?v=121515a\"></script>";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/course.js?v=20261223\"></script>";
 $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/onboarding/tour.css?v=3\">\n";
 $placeinhead .= "<script defer src=\"$staticroot/javascript/onboarding.js?v=3\"></script>\n";
 if (isset($tutorid) && isset($_SESSION['ltiitemtype']) && $_SESSION['ltiitemtype']==3) {
@@ -571,7 +571,7 @@ if ($overwriteBody==1) {
 				echo '<span class="padright hideinmobile">';
 			}
 			if (isset($instrPreviewId)) {
-				echo '<span class="noticetext">', _('Instructor Preview'), '</span> ';
+				echo '<span class="noticetext">', _('Teacher preview'), '</span> ';
 			}
 			if (isset($_SESSION['ltiitemtype'])) {
 				echo "<a href=\"#\" onclick=\"GB_show('"._('User Preferences')."','$imasroot/admin/ltiuserprefs.php?cid=$cid&greybox=true',800,'auto');return false;\" title=\""._('User Preferences')."\">";
@@ -599,9 +599,9 @@ if ($overwriteBody==1) {
 <?php
 	if ($useleftnav && isset($teacherid)) {
 ?>
-	<div id="leftcontent" class="hiddenmobile" role="navigation" aria-label="<?php echo _('Instructor tool navigation');?>">
+	<div id="leftcontent" class="hiddenmobile" role="navigation" aria-label="<?php echo _('Class tools');?>">
 		<p class="showinmobile"><b><?php echo _('Views'); ?></b><br/>
-			<a href="course.php?cid=<?php echo $cid ?>&stuview=on"><?php echo _('Student View'); ?></a><br/>
+			<a href="course.php?cid=<?php echo $cid ?>&stuview=on"><?php echo _('Student view'); ?></a><br/>
 			<a href="course.php?cid=<?php echo $cid ?>&quickview=on"><?php echo _('Quick Rearrange'); ?></a>
 		</p>
 
@@ -646,7 +646,7 @@ if ($overwriteBody==1) {
 			<a href="managelibs.php?cid=<?php echo $cid ?>"><?php echo _('Libraries'); ?></a>
 		</p>
         <details class="stem-course-more-tools">
-            <summary><?= _('Class management tools') ?></summary>
+            <summary><?= _('More') ?></summary>
 <?php
 		if ($allowcourseimport) {
 ?>
@@ -695,7 +695,7 @@ if ($overwriteBody==1) {
 		if ($inInstrStuView) { //instructor in student view
 ?>
 		  <p class="showinmobile"><b><?php echo _('Views'); ?></b><br/>
-			<a href="course.php?cid=<?php echo $cid ?>&quickview=off&teachview=1"><?php echo _('Instructor View'); ?></a><br/>
+			<a href="course.php?cid=<?php echo $cid ?>&quickview=off&teachview=1"><?php echo _('Teacher view'); ?></a><br/>
 			<a href="course.php?cid=<?php echo $cid ?>&quickview=on"><?php echo _('Quick Rearrange'); ?></a>
 		  </p>
 <?php
@@ -824,10 +824,10 @@ if ($overwriteBody==1) {
        $courseTour = [];
        if (isset($teacherid) || $inInstrStuView) {
            $courseTour[] = [
-               'title' => _('Create an assessment'),
+               'title' => _('Create an assignment'),
                'body' => $courseUIver > 1
                    ? _('Choose New assignment, name it and pick a due date. Add questions, then choose Assign to students.')
-                   : _('Choose Add assessment and set when students can open it. Add questions from the assessment’s question editor.'),
+                   : _('Choose Add assignment and set when students can open it. Add questions from the assignment’s question editor.'),
            ];
            if ($courseUIver > 1) {
                $courseTour[0]['media'] = 'teacher-hidden-draft';
@@ -839,7 +839,7 @@ if ($overwriteBody==1) {
                'title' => _('See what students see'),
                'body' => $stemHeaderBrand !== null
                    ? _('Choose Student view to see the class from a student’s perspective. Choose Teacher view to return.')
-                   : _('Choose Student in the class view controls. Choose Instructor to return.'),
+                   : _('Choose Student in the class view controls. Choose Teacher to return.'),
                'action' => $inInstrStuView
                    ? [_('Return to teacher view'), "course.php?cid=$cid&quickview=off&teachview=1"]
                    : [_('Open Student view'), "course.php?cid=$cid&quickview=off&stuview=on"],
@@ -849,8 +849,8 @@ if ($overwriteBody==1) {
            }
            if (($toolset & 4) === 0) {
                $courseTour[] = [
-                   'title' => _('Work to grade'),
-                   'body' => _('Open Gradebook, then choose Work to grade to see the answers waiting for you.'),
+                   'title' => _('Find work to grade'),
+                   'body' => _('Open Gradebook, then choose Grade work to see the answers waiting for you.'),
                ];
                if (isset($teacherid)) {
                    $courseTour[2]['action'] = [_('Open gradebook'), "gradebook.php?cid=$cid"];
@@ -972,7 +972,7 @@ function makeTopMenu() {
 			$views = [
 				'teacher' => [_('Teacher view'), 'quickview=off&teachview=1'],
 				'student' => [_('Student view'), 'quickview=off&stuview=on'],
-				'reorder' => [_('Reorder class items'), 'quickview=on&teachview=1'],
+				'reorder' => [_('Reorder class'), 'quickview=on&teachview=1'],
 			];
 			// counted over the whole class: this page's $items is only the folder being shown
 			$stm = $DBH->prepare('SELECT COUNT(*) FROM imas_items WHERE courseid=?');
@@ -1000,7 +1000,7 @@ function makeTopMenu() {
 			} else {
 				echo 'class="buttoninactive buttoncurveleft"';
 			}
-			echo '>', _('Instructor'), '</a>';
+			echo '>', _('Teacher'), '</a>';
 			echo "<a href=\"course.php?cid=$cid&quickview=off&stuview=on\" ";
 			if ($inInstrStuView && $quickview != 'on') {
 				echo 'class="buttonactive"';

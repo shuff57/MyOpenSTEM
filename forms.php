@@ -257,7 +257,7 @@ switch($_GET['action']) {
 
 		echo '<p>'._('If you do not have an existing account, you can create a new one:').'</p>';
 		echo '<p><a href="forms.php?action=newuser">'._('Sign up as a new student').'</a></p>';
-		echo '<p><a href="newinstructor.php">'._('Request a new instructor account').'</a></p>';
+		echo '<p><a href="newinstructor.php">'._('Request a teacher account').'</a></p>';
 		break;
 	case "forcechgpwd":
 	case "chgpwd":
@@ -487,7 +487,7 @@ switch($_GET['action']) {
 				echo '<p>'._('You have registered ').' ' . count($userPasskeys) . ' passkey(s):</p>';
 				echo '<div style="margin-left: 20px;">';
 				foreach ($userPasskeys as $pk) {
-					$addedOn = tzdate('M j, Y', strtotime($pk['created_at']));
+					$addedOn = stemDay(strtotime($pk['created_at']));
 					echo '<div style="margin-bottom: 10px;">';
 					echo '<span>' . _('Added') . ' ' . htmlspecialchars($addedOn) . '</span>';
 					echo ' <button type="button" class="deletePasskeyBtn" data-passkey-id="' . intval($pk['id']) . '" style="padding: 2px 8px;">Delete</button>';
@@ -651,7 +651,7 @@ switch($_GET['action']) {
 
 
 		if ($myrights>19) {
-			echo '<fieldset id="userinfoinstructor"><legend>',_('Instructor Options'),'</legend>';
+			echo '<fieldset id="userinfoinstructor"><legend>',_('Teacher options'),'</legend>';
             // removed 6/7/21
             //echo "<span class=form><label for=\"qrd\">",_('Make new questions private by default?<br/>(recommended for new users):'),"</label></span><span class=formright><input type=checkbox id=qrd name=qrd ";
 			//if ($line['qrightsdef']==0) {echo "checked=1";}

@@ -36,12 +36,12 @@
             echo " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
         }
         echo " <a href=\"gradebook.php?stu=0&gbmode=".Sanitize::encodeUrlParam($_GET['gbmode'] ?? '')."&cid=$cid\">Gradebook</a> ";
-		echo "&gt; <a href=\"gbcomments.php?stu=0&gbmode=".Sanitize::encodeUrlParam($_GET['gbmode'] ?? '')."&cid=$cid&comtype=".Sanitize::encodeUrlParam($comtype)."\">Gradebook Comments</a> &gt; Upload Comments</div>";
+		echo "&gt; <a href=\"gbcomments.php?stu=0&gbmode=".Sanitize::encodeUrlParam($_GET['gbmode'] ?? '')."&cid=$cid&comtype=".Sanitize::encodeUrlParam($comtype)."\">Overall feedback</a> &gt; Upload feedback</div>";
 
 		if ($comtype=='instr') {
-			echo '<div id="headergbcomments" class="pagetitle"><h1>Upload Instructor Notes</h1></div>';
+			echo '<div id="headergbcomments" class="pagetitle"><h1>Upload teacher notes</h1></div>';
 		} else {
-			echo '<div id="headergbcomments" class="pagetitle"><h1>Upload Student Comments</h1></div>';
+			echo '<div id="headergbcomments" class="pagetitle"><h1>Upload overall feedback</h1></div>';
 		}
 
 		if (isset($_FILES['userfile']['name']) && $_FILES['userfile']['name']!='') {
@@ -103,9 +103,9 @@
 					}
 				}
 
-				echo "<p>Comments uploaded.". Sanitize::encodeStringForDisplay($successes) ."records.</p> ";
+				echo "<p>Feedback uploaded. ". Sanitize::encodeStringForDisplay($successes) ."records.</p> ";
 				if (count($failures)>0) {
-					echo "<p>Comment upload failure on: <br/>";
+					echo "<p>Feedback was not saved for: <br/>";
 					echo implode('<br/>', array_map('Sanitize::encodeStringForDisplay', $failures));
 					echo '</p>';
 				}
@@ -134,7 +134,7 @@
 				</select>
 			</span><br class="form" />';
 
-		echo '<label for=gradecol class=form>Comments are in column:</label><span class=formright>';
+		echo '<label for=gradecol class=form>Feedback is in column:</label><span class=formright>';
 		echo '<input type=text size=4 name="gradecol" id="gradecol" value="2"/></span><br class="form" />';
 
 		echo '<span class=form id="idlbl">User is identified by:</span>
@@ -191,18 +191,18 @@
         echo " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
     }
 	if ($comtype=='instr') {
-		echo " <a href=\"gradebook.php?stu=0&gbmode=".Sanitize::encodeUrlParam($_GET['gbmode'] ?? '')."&cid=$cid\">Gradebook</a> &gt; Instructor Notes</div>";
-		echo "<div class=\"cpmid\"><a href=\"gbcomments.php?cid=$cid&stu=$stu&comtype=stu\">View/Edit Student comments</a></div>";
-		echo '<h1>Modify Instructor Notes</h1>';
+		echo " <a href=\"gradebook.php?stu=0&gbmode=".Sanitize::encodeUrlParam($_GET['gbmode'] ?? '')."&cid=$cid\">Gradebook</a> &gt; Teacher notes</div>";
+		echo "<div class=\"cpmid\"><a href=\"gbcomments.php?cid=$cid&stu=$stu&comtype=stu\">Overall feedback</a></div>";
+		echo '<h1>Teacher notes</h1>';
 		echo "<p>These notes will only display on this page and gradebook exports.  They will not be visible to students.</p>";
 	} else {
-		echo " <a href=\"gradebook.php?stu=0&gbmode=". Sanitize::encodeUrlParam($_GET['gbmode'] ?? '')."&cid=$cid\">Gradebook</a> &gt; Gradebook Comments</div>";
-		echo "<div class=\"cpmid\"><a href=\"gbcomments.php?cid=$cid&stu=$stu&comtype=instr\">View/Edit Instructor notes</a></div>";
-		echo '<h1>Modify Gradebook Comments</h1>';
-		echo "<p>These comments will display at the top of the student's gradebook score list.</p>";
+		echo " <a href=\"gradebook.php?stu=0&gbmode=". Sanitize::encodeUrlParam($_GET['gbmode'] ?? '')."&cid=$cid\">Gradebook</a> &gt; Overall feedback</div>";
+		echo "<div class=\"cpmid\"><a href=\"gbcomments.php?cid=$cid&stu=$stu&comtype=instr\">Teacher notes</a></div>";
+		echo '<h1>Overall feedback</h1>';
+		echo "<p>This feedback displays at the top of the student's gradebook score list.</p>";
 	}
 
-	echo "<p><a href=\"gbcomments.php?cid=$cid&stu=$stu&gbmode=".Sanitize::encodeUrlParam($_GET['gbmode'] ?? '')."&upload=true&comtype=".Sanitize::encodeUrlParam($comtype)."\">Upload comments</a></p>";
+	echo "<p><a href=\"gbcomments.php?cid=$cid&stu=$stu&gbmode=".Sanitize::encodeUrlParam($_GET['gbmode'] ?? '')."&upload=true&comtype=".Sanitize::encodeUrlParam($comtype)."\">Upload from a file</a></p>";
 
 	echo "<form id=\"mainform\" method=post action=\"gbcomments.php?cid=$cid&stu=$stu&comtype=".Sanitize::encodeUrlParam($comtype)."&record=true\">";
 	echo "<label for=toall class=form>Add/Replace to all:</label><span class=formright><textarea cols=50 rows=3 id=\"toall\" ></textarea>";
@@ -220,7 +220,7 @@
 		$stuid = Sanitize::encodeStringForDisplay($row[0]);
 		echo "<label for='c$stuid' class='form pii-full-name'>".Sanitize::encodeStringForDisplay($row[1]).", ". Sanitize::encodeStringForDisplay($row[2])."</label><span class=formright><textarea cols=50 rows=3 name=\"c$stuid\" id=\"c$stuid\">".Sanitize::encodeStringForDisplay($row[3], true)."</textarea></span><br class=form>";
 	}
-	echo '<div class="submit"><input type="submit" value="'._('Save Comments').'"/></div>';
+	echo '<div class="submit"><input type="submit" value="'._('Save').'"/></div>';
 	echo "</form>";
 	require_once "../footer.php";
 

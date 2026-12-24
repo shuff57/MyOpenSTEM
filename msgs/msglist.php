@@ -453,7 +453,7 @@ if (isset($_GET['add'])) {
 			list($title, $message, $courseid, $quotesenddate, $quotefirst, $quotelast) = $row;
 			$title = _("Re: ") . $title;
 			if (isset($_GET['toquote'])) {
-				$message = '<br/><hr/><p class="small msgmarker"><em>' . _('Write your reply above this line.') . '</em></p><p>' . sprintf(_('On %s at %s, %s wrote:'), tzdate('M j, Y', $quotesenddate), tzdate('g:i a', $quotesenddate),Sanitize::encodeStringForDisplay($quotefirst . ' ' . $quotelast)) . '</p>' . $message;
+				$message = '<br/><hr/><p class="small msgmarker"><em>' . _('Write your reply above this line.') . '</em></p><p>' . sprintf(_('On %1$s, %2$s wrote:'), stemDate($quotesenddate),Sanitize::encodeStringForDisplay($quotefirst . ' ' . $quotelast)) . '</p>' . $message;
 			} else {
 				$message = '';
 			}
@@ -563,7 +563,7 @@ if (isset($_GET['add'])) {
 				echo " <a class=\"pii-email\" href=\"mailto:" . Sanitize::emailAddress($row[2]) . "\"><span class='pii-safe'>email</span></a> | ";
 				echo " <a href=\"$imasroot/course/gradebook.php?cid=" . Sanitize::courseId($courseid) . "&stu=" . Sanitize::onlyInt($to) . "\" target=\"_blank\">gradebook</a>";
 				if ($row[3] != null) {
-					echo " | Last login " . tzdate("F j, Y, g:i a", $row[3]);
+					echo " | Last login " . stemDate($row[3]);
 				}
 			}
 			echo "<input type=hidden name=to value=\"$to\"/>";
@@ -685,7 +685,7 @@ if (isset($_GET['add'])) {
 		}
 
 		if ($msgmonitor == 1) {
-			echo '<span class="red form">Note:</span><span class=formright>' . _('Student-to-student messages may be monitored by your instructor') . '</span><br class=form>';
+			echo '<span class="red form">Note:</span><span class=formright>' . _('Student-to-student messages may be monitored by your teacher') . '</span><br class=form>';
 		}
 		$cancelPath = "msglist.php?page=$page&amp;cid=$cid&amp;filtercid=$filtercid&amp;filteruid=$filteruid";
 		if ($replyto > 0) {
@@ -1073,7 +1073,7 @@ if ($numpages > 1 && !$limittotagged && !$limittonew) {
 							$line['name'] = "[Deleted]";
 						}
 						echo "<td>" . Sanitize::encodeStringForDisplay($line['name']) . "</td>";
-						$senddate = tzdate("F j, Y, g:i a", $line['senddate']);
+						$senddate = stemDate($line['senddate']);
 						echo "<td>$senddate</td></tr>";
 
 						$cnt++;

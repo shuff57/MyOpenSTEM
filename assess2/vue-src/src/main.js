@@ -1,9 +1,10 @@
 import { createApp } from 'vue';
 import App from './App.vue';
 import router from './router';
-import { fluent } from './i18n';
+import { fluent, stemWords } from './i18n';
 
 createApp(App)
   .use(router)
   .use(fluent)
+  .use(stemWords)
   .mount('#app');

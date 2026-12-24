@@ -12,14 +12,14 @@
         {{ gbScoreString }}:
         <span class="nowrap">
           {{ $t('scoreresult-scorepts',
-            {pts: qinfo.gbscore, poss: qinfo.points_possible}) }}
+            {pts: qinfo.gbscore, poss: qinfo.points_possible, score: $score(qinfo.gbscore, qinfo.points_possible)}) }}
         </span>
       </p>
       <p v-if="showScore">
         {{ $t(awaitingGrade ? 'qdetails-score_so_far' : 'qdetails-lastscore') }}:
         <span class="nowrap">
           {{ $t('scoreresult-scorepts',
-            {pts: qinfo.score, poss: qinfo.points_possible}) }}
+            {pts: qinfo.score, poss: qinfo.points_possible, score: $score(qinfo.score, qinfo.points_possible)}) }}
         </span>
       </p>
       <p v-if="awaitingGrade">{{ $t('qdetails-awaiting_grade') }}</p>

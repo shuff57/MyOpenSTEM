@@ -186,17 +186,17 @@ if (($postby>0 && $postby<2000000000) || ($replyby>0 && $replyby<2000000000)) {
 	list($canundolatepassP, $canundolatepassR, $canundolatepass, $canuselatepassP, $canuselatepassR, $postby, $replyby, $enddate) = $exceptionfuncs->getCanUseLatePassForums($exception, $infoline);
 	if ($postby>0 && $postby<2000000000) {
 		if ($postby>$now) {
-			$duedates .= sprintf(_('New Threads due %s. '), tzdate("D n/j/y, g:i a",$postby));
+			$duedates .= sprintf(_('New Threads due %s. '), stemDate($postby));
 		} else {
-			$duedates .= sprintf(_('New Threads were due %s. '), tzdate("D n/j/y, g:i a",$postby));
+			$duedates .= sprintf(_('New Threads were due %s. '), stemDate($postby));
 		}
 	}
 	if ($replyby>0 && $replyby<2000000000) {
 		//if ($duedates != '') {$duedates .= '<br/>';}
 		if ($replyby>$now) {
-			$duedates .= sprintf(_('Replies due %s. '), tzdate("D n/j/y, g:i a",$replyby));
+			$duedates .= sprintf(_('Replies due %s. '), stemDate($replyby));
 		} else {
-			$duedates .= sprintf(_('Replies were due %s. '), tzdate("D n/j/y, g:i a",$replyby));
+			$duedates .= sprintf(_('Replies were due %s. '), stemDate($replyby));
 		}
 	}
 	//if ($duedates != '' && ($canuselatepassP || $canuselatepassR || $canundolatepass)) {$duedates .= '<br/>';}
@@ -403,7 +403,7 @@ if (isset($_GET['search']) && trim($_GET['search'])!='') {
                 Sanitize::encodeStringForDisplay($row[5]));
 		}
 		printf("<br/>Posted by: <span class='pii-full-name'>%s</span>, ", Sanitize::encodeStringForDisplay($name));
-		echo tzdate("F j, Y, g:i a",$row[6]);
+		echo stemDate($row[6]);
 
 		echo "</div><div class=blockitems>";
 		echo Sanitize::outgoingHtml(filter($row[3]));
@@ -747,7 +747,7 @@ echo "</p>";
 			foreach ($threaddata as $line) {
 				if (isset($postcount[$line['id']])) {
 					$posts = $postcount[$line['id']];
-					$lastpost = tzdate("F j, Y, g:i a",$maxdate[$line['id']]);
+					$lastpost = stemDate($maxdate[$line['id']]);
 				} else {
 					$posts = 0;
 					$lastpost = '';

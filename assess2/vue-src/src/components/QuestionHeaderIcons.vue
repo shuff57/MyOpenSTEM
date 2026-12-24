@@ -65,7 +65,7 @@ export default {
       if (this.dispqn === 0) {
         return '';
       } else if (this.showscore && this.curQData.hasOwnProperty('gbscore') && this.curQData.tries_max > 1) {
-        return this.curQData.gbscore + '/' + this.$t('header-pts', {n: this.curQData.points_possible});
+        return this.$points(this.curQData.gbscore, this.$t('header-pts', {n: this.curQData.points_possible}));
       } else {
         return this.$t('header-pts', {n: this.curQData.points_possible});
       }

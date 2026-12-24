@@ -422,8 +422,8 @@ require_once __DIR__."/../includes/checkdata.php";
 			$lasta = 0;
 			foreach ($existingexceptions as $row) {
                 if ($istutor && $row['tutoredit'] != 3) { continue; }
-				$sdate = tzdate("m/d/y g:i a", $row['startdate']);
-				$edate = tzdate("m/d/y g:i a", $row['enddate']);
+				$sdate = stemDate($row['startdate']);
+				$edate = stemDate($row['enddate']);
 				if ($lasta!=$row['itemid']) {
 					if ($lasta!=0) {
 						echo "</ul></li>";
@@ -489,8 +489,8 @@ require_once __DIR__."/../includes/checkdata.php";
 			$notesarr = array();
 			foreach ($existingexceptions as $row) {
                 if ($istutor && $row['tutoredit'] != 3) { continue; }
-				$sdate = tzdate("m/d/y g:i a", $row['startdate']);
-				$edate = tzdate("m/d/y g:i a", $row['enddate']);
+				$sdate = stemDate($row['startdate']);
+				$edate = stemDate($row['enddate']);
 				if ($lasts!=$row['userid']) {
 					if ($lasts!=0) {
 						natsort($assessarr);

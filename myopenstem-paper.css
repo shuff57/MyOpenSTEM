@@ -1028,8 +1028,14 @@ body.stem-paper-shell .midwrapper input:is([type="checkbox"], [type="radio"]):no
 .stem-paper-shell .stem-comments { box-sizing: border-box; }
 .stem-paper-shell .stem-comments a { display: inline-block; padding-block: .5rem; margin-inline-end: .25rem; }
 
-/* a score for part of an assignment says so under the number */
-.stem-paper-shell .stem-part { display: block; font-size: .8rem; color: var(--stem-muted); white-space: nowrap; }
+/* the few quiet words that say how a score stands: under it in the class table, beside it elsewhere */
+.stem-note { font-size: .85rem; font-weight: 400; color: var(--stem-muted); }
+table#myTable .stem-note { display: block; font-size: .8rem; }
+.stem-paper-shell table#myTable a:has(> .stem-note) { flex-direction: column; align-items: start; justify-content: center; }
+/* one of a few facts in a row, moved to the next line whole */
+.stem-bit { display: inline-block; }
+/* the teacher wrote feedback */
+.stem-feedback-sign svg { inline-size: 1em; block-size: 1em; margin-inline: .15em; vertical-align: -.1em; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
 /* tick boxes and the locked-out filter come with the other options; a ticked box stays in view */
 body.stem-paper-shell:has(#stem-gb-options:not([open])) table#myTable.stem-gb-all :is(input[name="checked[]"]:not(:checked), #lockedtoggle) { display: none; }
 
@@ -1125,8 +1131,9 @@ body.stem-paper-shell .midwrapper :is(label, .formright, .form, li, p, span, div
 .stem-date-state { font-weight: 700; color: var(--stem-ink); }
 
 /* results: names in one column, what is said of them in the next */
-.stem-paper-shell .stem-who ul { display: grid; grid-template-columns: fit-content(16rem) minmax(0, 1fr); column-gap: 1.5rem; }
+.stem-paper-shell .stem-who ul { display: grid; grid-template-columns: fit-content(16rem) max-content; column-gap: 1.5rem; }
 .stem-paper-shell .stem-who li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+.stem-paper-shell .stem-who li span { text-align: end; font-variant-numeric: tabular-nums; }
 
 /* May need help: the name, why, and a way to write to them */
 .stem-paper-shell .stem-help li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .5rem; }
@@ -1144,10 +1151,6 @@ body.stem-paper-shell .midwrapper :is(label, .formright, .form, li, p, span, div
     .stem-paper-shell .stem-help li a.stem-help-message { display: inline-flex; align-items: center; min-block-size: 2.75rem; min-inline-size: 2.75rem; padding-block: 0; }
     .stem-help-rule summary { padding-block: .65rem; }
 }
-
-.stem-meanings { margin-block: 1rem; font: .95rem/1.5 var(--stem-ui-font); }
-.stem-meanings p { margin: 0 0 .25rem; font-weight: 700; }
-.stem-meanings ul { margin: 0; padding: 0; list-style: none; }
 
 /* one student's grades: the notice, the way to the next student and the table each get their own room */
 .stem-paper-shell select#userselect { min-block-size: 2.75rem; padding: .35rem .6rem; border: 1px solid var(--stem-control-border); border-radius: var(--stem-radius); background: var(--stem-surface); font: 600 1rem/1.3 var(--stem-ui-font); }

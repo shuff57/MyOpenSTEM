@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . "/includes/sanitize.php";
+require_once __DIR__ . "/includes/stemwords.php"; // how dates and scores are written, with or without validate.php
 
 if((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS']=='on') || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO']=='https'))  {
     $urlmode = 'https://';
@@ -22,7 +23,7 @@ if (isset($CFG['hooks']['init'])) {
 	require_once $CFG['hooks']['init'];
 }
 
-$lastvueupdate = '20261231b';
+$lastvueupdate = '20261231c';
 
 // setup session stuff
 if (!function_exists('disallowsSameSiteNone')) {

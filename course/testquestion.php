@@ -99,7 +99,7 @@ if ($myrights<20) {
 		exit;
 	}
 
-	$lastmod = date("m/d/y g:i a",$line['lastmoddate']);
+	$lastmod = stemDate($line['lastmoddate']);
 
 	if (isset($CFG['AMS']['showtips'])) {
 		$showtips = $CFG['AMS']['showtips'];

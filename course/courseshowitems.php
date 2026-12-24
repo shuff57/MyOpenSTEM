@@ -4,6 +4,7 @@
 require_once '../includes/loaditemshowdata.php';
 require_once "../includes/exceptionfuncs.php";
 require_once '../includes/reqscorefuncs.php';
+require_once __DIR__ . '/../includes/stemwords.php';
 require_once __DIR__ . '/../includes/stemprogress.php';
 
 if (!isset($courseUIver) || $courseUIver > 1) {
@@ -108,10 +109,11 @@ function getItemIcon($type, $alt, $faded = false, $status = -1, $scoremsg = '')
     $out .= '</div>';
     return $out;
 }
-// a word and a caret say what the menu is; a pale gear did not
-function stemItemOptions()
+// the three dots of a row's menu, and in words what they open
+function stemItemOptions($name)
 {
-    return '<span class="stem-item-options">' . _('Options') . ' <span aria-hidden="true">&#9662;</span></span>';
+    return '<span class="stem-item-options" aria-hidden="true">&#8943;</span><span class="sr-only">'
+        . Sanitize::encodeStringForDisplay(sprintf(_('More for %s'), $name)) . '</span>';
 }
 function getBlockDD($blocktype, $i, $parent, $bnum, $blockid, $name)
 {
@@ -119,7 +121,7 @@ function getBlockDD($blocktype, $i, $parent, $bnum, $blockid, $name)
     $blockid = intval($blockid);
     $out = '<div class="itemhdrdd dropdown">';
     $out .= '<a tabindex=0 class="dropdown-toggle" role="button" id="dropdownMenuCtrl' . $i . '" aria-controls="dropdownMenu' . $i . '" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
-    $out .= stemItemOptions() . '<span class="sr-only"> ' . _('for') . ' ' . Sanitize::encodeStringForDisplay($name) . '</span>';
+    $out .= stemItemOptions($name);
     $out .= '</a>';
     $out .= '<ul class="dropdown-menu dropdown-menu-right" role="menu" id="dropdownMenu' . $i . '" aria-labelledby="dropdownMenuCtrl' . $i . '">';
     if ($blocktype == 'T') {
@@ -149,9 +151,8 @@ function getAssessDD($i, $typeid, $parent, $itemid, $thisaddassess, $ver, $name)
     $out .= '<a class="abutton stem-edit-questions" href="addquestions2.php?aid='.$typeid.'&amp;cid='.$cid.'" aria-label="' .
         Sanitize::encodeStringForDisplay(sprintf(_('Edit questions for %s'), $name)) . '">' . _('Edit questions') . '</a>';
     $out .= '<div class="itemhdrdd dropdown">';
-    $out .= '<button type="button" class="dropdown-toggle stem-assessment-more" id="dropdownMenuCtrl' . $i . '" aria-controls="dropdownMenu' . $i . '" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="' .
-        Sanitize::encodeStringForDisplay(sprintf(_('More options for %s'), $name)) . '">';
-    $out .= stemItemOptions();
+    $out .= '<button type="button" class="dropdown-toggle stem-assessment-more" id="dropdownMenuCtrl' . $i . '" aria-controls="dropdownMenu' . $i . '" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
+    $out .= stemItemOptions($name);
     $out .= '</button>';
     $out .= '<ul class="dropdown-menu dropdown-menu-right" role="menu" id="dropdownMenu' . $i . '" aria-labelledby="dropdownMenuCtrl' . $i . '">';
     $out .= " <li><a href=\"$thisaddassess?id=$typeid&block=$parent&cid=$cid\">" . _('Settings') . "</a></li>";
@@ -160,9 +161,9 @@ function getAssessDD($i, $typeid, $parent, $itemid, $thisaddassess, $ver, $name)
     $out .= " <li><a href=\"copyoneitem.php?cid=$cid&copyid=$itemid&backref=$itemid\">" . _('Copy') . "</a></li>";
     $out .= " <li><a href=\"#\" onclick=\"return copyToDialog('$itemid');\">" . _('Copy to...') . "</a></li>";
     if ($ver > 1) {
-        $out .= " <li><a href=\"gb-itemanalysis2.php?cid=$cid&aid=$typeid\">" . _('Grades') . "</a></li>";
+        $out .= " <li><a href=\"gb-itemanalysis2.php?cid=$cid&aid=$typeid\">" . _('Results by question') . "</a></li>";
     } else {
-        $out .= " <li><a href=\"gb-itemanalysis.php?cid=$cid&asid=average&aid=$typeid\">" . _('Grades') . "</a></li>";
+        $out .= " <li><a href=\"gb-itemanalysis.php?cid=$cid&asid=average&aid=$typeid\">" . _('Results by question') . "</a></li>";
     }
     $out .= " <li><a href=\"contentstats.php?cid=$cid&type=A&id=$typeid\">" . _('Stats') . '</a></li>';
     $out .= '</ul>';
@@ -174,7 +175,7 @@ function getDrillDD($i, $typeid, $parent, $itemid, $name)
     global $cid, $staticroot;
     $out = '<div class="itemhdrdd dropdown">';
     $out .= '<a tabindex=0 class="dropdown-toggle" role="button" id="dropdownMenuCtrl' . $i . '" aria-controls="dropdownMenu' . $i . '" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
-    $out .= stemItemOptions() . '<span class="sr-only"> ' . _('for') . ' ' . Sanitize::encodeStringForDisplay($name) . '</span>';
+    $out .= stemItemOptions($name);
     $out .= '</a>';
     $out .= '<ul class="dropdown-menu dropdown-menu-right" role="menu" id="dropdownMenu' . $i . '" aria-labelledby="dropdownMenuCtrl' . $i . '">';
     $out .= " <li><a href=\"adddrillassess.php?daid=$typeid&block=$parent&cid=$cid\">" . _('Modify') . "</a></li>";
@@ -182,7 +183,7 @@ function getDrillDD($i, $typeid, $parent, $itemid, $name)
     $out .= " <li><a href=\"deletedrillassess.php?id=$typeid&block=$parent&cid=$cid&remove=ask\">" . _('Delete') . "</a></li>";
     $out .= " <li><a href=\"copyoneitem.php?cid=$cid&copyid=$itemid&backref=$itemid\">" . _('Copy') . "</a></li>";
     $out .= " <li><a href=\"#\" onclick=\"return copyToDialog('$itemid');\">" . _('Copy to...') . "</a></li>";
-    $out .= " <li><a href=\"gb-viewdrill.php?cid=$cid&daid=$typeid\">" . _('Scores') . '</a></li>';
+    $out .= " <li><a href=\"gb-viewdrill.php?cid=$cid&daid=$typeid\">" . _('Results') . '</a></li>';
     $out .= " <li><a href=\"contentstats.php?cid=$cid&type=D&id=$typeid\">" . _('Stats') . '</a></li>';
     $out .= '</ul>';
     $out .= '</div>';
@@ -193,7 +194,7 @@ function getBasicDD($i, $typeid, $parent, $itemid, $typename, $statsletter, $sho
     global $cid, $staticroot;
     $out = '<div class="itemhdrdd dropdown">';
     $out .= '<a tabindex=0 class="dropdown-toggle" role="button" id="dropdownMenuCtrl' . $i . '" aria-controls="dropdownMenu' . $i . '" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
-    $out .= stemItemOptions() . '<span class="sr-only"> ' . _('for') . ' ' . Sanitize::encodeStringForDisplay($name) . '</span>';
+    $out .= stemItemOptions($name);
     $out .= '</a>';
     $out .= '<ul class="dropdown-menu dropdown-menu-right" role="menu" id="dropdownMenu' . $i . '" aria-labelledby="dropdownMenuCtrl' . $i . '">';
     $out .= " <li><a href=\"add$typename.php?id=$typeid&block=$parent&cid=$cid\">" . _('Modify') . "</a></li>";
@@ -757,7 +758,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                  */
                 $calmenu .= '<div class="dropdown">';            
                 $calmenu .= '<a tabindex=0 class="dropdown-toggle" role="button" id="dropdownMenuCtrl' . $i . '" aria-controls="dropdownMenu' . $i . '" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
-                $calmenu .= stemItemOptions();
+                $calmenu .= stemItemOptions(_('Calendar'));
                 $calmenu .= '</a>';
                 $calmenu .= '<ul class="dropdown-menu dropdown-menu-right" role="menu" id="dropdownMenu' . $i . '" aria-labelledby="dropdownMenuCtrl' . $i . '">';
                 $calmenu .= " <li><a href=\"addcalendar.php?id={$items[$i]}&block=$parent&cid=$cid&remove=true\">". _('Delete'). "</a></li>";
@@ -832,13 +833,8 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
             } else {
                 $reviewdate = formatdate($line['reviewdate']);
             }
-            if (isset($studentid)) { //students read the same short dates as on their To do list
-                if ($line['enddate'] != 2000000000) {
-                    $enddate = tzdate('D n/j, g:i a', $line['enddate']);
-                }
-                if ($line['reviewdate'] != 2000000000) {
-                    $reviewdate = tzdate('D n/j, g:i a', $line['reviewdate']);
-                }
+            if (isset($studentid) && $line['enddate'] != 2000000000) { //students read how soon, as on their To do list
+                $enddate = stemDateSoon($line['enddate']);
             }
             $nothidden = true;
             $showgreyedout = false;
@@ -913,11 +909,11 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                         $scoremsg = _('All questions attempted');
                     }
                     if ($showScoreInIcon && $line['ptsposs'] > 0) {
-                        $scoremsg .= '. ' . _('Score: ') . round(100 * $line['ptsearned'] / $line['ptsposs'], 1) . '%';
+                        $scoremsg .= '. ' . _('Score: ') . stemPercent($line['ptsearned'], $line['ptsposs']);
                     }
                 } else {
                     $iconstatus = 0;
-                    $scoremsg = _('You haven\'t started this assessment yet');
+                    $scoremsg = _('You haven\'t started this assignment yet');
                 }
             } else {
                 $iconstatus = -1;
@@ -929,7 +925,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 $stemState = stemItemState($line, $stemStates);
                 $words = stemStatusWords($stemState);
                 if ($showScoreInIcon && $line['ptsposs'] > 0 && isset($line['ptsearned']) && $stemState['state'] === 'done') {
-                    $words .= ' · ' . sprintf(_('Score %s%%'), round(100 * $line['ptsearned'] / $line['ptsposs'], 1));
+                    $words .= ' · ' . sprintf(_('Score %s'), stemPercent($line['ptsearned'], $line['ptsposs']));
                 }
                 $stemStatusLine = '<br><span class="stem-status stem-status-' . $stemState['state'] . '">'
                     . Sanitize::encodeStringForDisplay($words) . '</span>';
@@ -937,7 +933,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 //how far the class has got, linking to the names
                 $stemStatusLine = '<br><a class="stem-counts" href="isolateassessgrade.php?cid=' . $cid . '&amp;aid=' . $typeid
                     . '">' . Sanitize::encodeStringForDisplay(stemCountWords($stemGroups[$typeid])
-                        . (stemCountWords($stemGroups[$typeid]) === _('No students yet') ? '' : ' · ' . _('See names')))
+                        . (stemCountWords($stemGroups[$typeid]) === _('No students yet') ? '' : ' · ' . _('Results')))
                     . '</a>';
             }
 
@@ -983,9 +979,9 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
 
                 if ($tlwrds != '') {
                     if ($line['timelimit'] > $line['enddate'] - $now) {
-                        echo "onclick='return confirm(\"", sprintf(_('This assessment has a time limit of %s, but that will be restricted by the upcoming due date. Click OK to start or continue working on the assessment.'), $tlwrds), "\")' ";
+                        echo "onclick='return confirm(\"", sprintf(_('This assignment has a time limit of %s, but that will be restricted by the upcoming due date. Click OK to start or continue working on the assignment.'), $tlwrds), "\")' ";
                     } else {
-                        echo "onclick='return confirm(\"", sprintf(_('This assessment has a time limit of %s.  Click OK to start or continue working on the assessment.'), $tlwrds), "\")' ";
+                        echo "onclick='return confirm(\"", sprintf(_('This assignment has a time limit of %s.  Click OK to start or continue working on the assignment.'), $tlwrds), "\")' ";
                     }
                 }
                 echo ">" . Sanitize::encodeStringForDisplay($line['name']) . "</a></b>";
@@ -1038,10 +1034,10 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 if (isset($studentid)) {
                     echo sprintf(_('Was due %s.'), $enddate);
                 } else if ($line['ver'] > 1) {
-                    echo $canedit ? stemDateState('past', _('Past due')) : '';
-                    echo sprintf(_('Was due %s. Students can still practice.'), $enddate);
+                    echo $canedit ? stemDateState('past', _('Past due')) . $enddate : sprintf(_('Was due %s'), $enddate);
+                    echo ' &middot; ', _('Still open for practice');
                 } else {
-                    echo sprintf(_('Past Due Date of %s.  Showing as Review'), $enddate) . '.';
+                    echo sprintf(_('Was due %s. Open for review.'), $enddate);
                 }
                 if (!isset($studentid) && $line['reviewdate'] != 2000000000) {
                     echo " ", _('until'), " $reviewdate \n";
@@ -1062,7 +1058,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                     }
                     echo '</i>';
                 } else if ($line['ver'] <= 1) {
-                    echo filter("<br/><i>" . _('This assessment is in review mode - no scores will be saved') . "</i>");
+                    echo filter("<br/><i>" . _('This assignment is in review mode - no scores will be saved') . "</i>");
                 }
                 echo '</div>'; //title
                 if ($canedit) {
@@ -1079,7 +1075,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 echo '<div class="itemhdr">';
                 echo getItemIcon('assess', 'assessment', true, $iconstatus, $scoremsg);
                 echo "<div class=\"title grey\"><b><i>" . Sanitize::encodeStringForDisplay($line['name']) . "</i></b>";
-                echo "<br/> " . _('This assessment was due') . ' ' . $enddate;
+                echo "<br/> " . _('This assignment was due') . ' ' . $enddate;
                 echo ". <a href=\"redeemlatepass.php?cid=$cid&aid=$typeid\">", _('Use LatePass'), "</a>";
                 if ($viewall) {
                     echo $preReqNote;
@@ -1128,7 +1124,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                 if ($now < $line['startdate']) {
                     $show = sprintf(_('Will be available starting %1$s'), $startdate);
                 } else {
-                    $show = sprintf(_('This assessment was due %1$s'), $enddate);
+                    $show = sprintf(_('This assignment was due %1$s'), $enddate);
                 }
                 beginitem($canedit, $items[$i]); //echo "<div class=item>\n";
                 echo '<div class="itemhdr">';
@@ -1154,9 +1150,10 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0)
                     $show = _('Waiting for date to be set via LTI');
                 } else {
                     if ($now < $line['startdate']) {
-                        $show = stemDateState('later', _('Not open yet')) . ($line['enddate'] == 2000000000 ?
-                            sprintf(_('Opens %s, no due date'), $startdate) :
-                            sprintf(_('Opens %1$s, due %2$s'), $startdate, $enddate));
+                        $show = stemDateState('later', _('Not open yet')) . stemBits([
+                            sprintf(_('Opens %s'), $startdate),
+                            $line['enddate'] == 2000000000 ? _('No due date') : sprintf(_('Due %s'), $enddate),
+                        ]);
                     } else {
                         $show = ($line['enddate'] < $now ? stemDateState('past', _('Past due')) : '')
                             . sprintf(_('Available %1$s until %2$s'), $startdate, $enddate);
@@ -2120,8 +2117,7 @@ function makecolor2($stime, $etime, $now)
 
 function formatdate($date)
 {
-    return tzdate("D n/j/y, g:i a", $date);
-    //return tzdate("M j, Y, g:i a",$date);
+    return stemDate($date);
 }
 
 //instructor-only tree-based quick view of full course

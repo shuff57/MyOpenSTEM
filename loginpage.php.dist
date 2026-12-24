@@ -134,13 +134,13 @@ require 'header.php';
                     <a href="<?= $imasroot ?>/requestteacher.php"><?= _('Request teacher access') ?></a>
                 <?php } else { ?>
                     <a href="<?= $imasroot ?>/forms.php?action=newuser"><?= _('Create a student account') ?></a>
-                    <a href="<?= $imasroot ?>/newinstructor.php"><?= _('Request an educator account') ?></a>
+                    <a href="<?= $imasroot ?>/newinstructor.php"><?= _('Request a teacher account') ?></a>
                 <?php } ?>
             </div>
         </section>
         <nav class="stem-login-resources" aria-label="<?= _('Help and resources') ?>">
             <a href="<?= $imasroot ?>/info/enteringanswers.php"><?= _('Answer entry help') ?></a>
-            <a href="<?= $imasroot ?>/docs/docs.php"><?= _('Instructor documentation') ?></a>
+            <a href="<?= $imasroot ?>/docs/docs.php"><?= _('Teacher help') ?></a>
         </nav>
     </div>
 

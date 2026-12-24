@@ -94,7 +94,7 @@ printf('<p><a href="federationreview.php?peer=%d">%s</a> (%d %s)</p>', $peerid,
 
 echo '<div id="pullcontrols">';
 if ($active !== false) {
-	echo '<p>' . sprintf(_('A pull started %s has not finished.'), tzdate('n/j/y g:i a', $active['starttime'])) . '</p>';
+	echo '<p>' . sprintf(_('A pull started %s has not finished.'), stemDate($active['starttime'])) . '</p>';
 	echo '<button type="button" id="startbtn">' . _('Continue pull') . '</button> ';
 	echo '<button type="button" id="abandonbtn" class="secondarybtn">' . _('Abandon pull') . '</button>';
 } else {

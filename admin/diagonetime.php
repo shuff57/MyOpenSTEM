@@ -118,7 +118,7 @@ if (($myrights<100 && ($myspecialrights&4)!=4) ||
 	$stm = $DBH->prepare("SELECT time,code,goodfor FROM imas_diag_onetime WHERE diag=:diag ORDER BY time");
 	$stm->execute(array(':diag'=>$diag));
 	while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-		$row[0] = tzdate("F j, Y",$row[0]);
+		$row[0] = stemDay($row[0]);
 		if ($row[2]==0) {
 			$row[2] = "One-time";
 		} else if ($row[2]>1000000000) {

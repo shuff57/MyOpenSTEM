@@ -1009,6 +1009,7 @@ function gbtable() {
 		}
 		if ($lastlogin) {
 			$gb[$ln][0][] = ($line['lastaccess']>0)?date("n/j/y",$line['lastaccess']):_('Never');
+			$gb[$ln][4][5] = $line['lastaccess'];
         }
         if ($includeemail) {
             $gb[$ln][0][] = $line['email'];

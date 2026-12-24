@@ -627,7 +627,7 @@ function printchildren($base,$restricttoowner=false) {
 		}
 		if (!empty($userrole[$child])) {
 			if ($userrole[$child] === 'instructor') {
-				echo ' ('._('Instructor').')';
+				echo ' ('._('Teacher').')';
 			} else if ($userrole[$child] === 'tutor') {
 				echo ' ('._('Tutor/TA').')';
 			} 
@@ -653,7 +653,7 @@ function printchildren($base,$restricttoowner=false) {
 			}
 		}
 		echo ', ';
-		echo tzdate("D, M j, Y, g:i a",$date[$child]);
+		echo stemDate($date[$child]);
 
 		if ($date[$child]>$lastview) {
 			echo " <span class=noticetext>New</span>\n";

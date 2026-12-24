@@ -10,7 +10,7 @@
         {{ $t(hasManualScore ? 'scoreresult-score_so_far' : 'scoreresult-scorelast') }}
         <strong>
           {{ $t('scoreresult-scorepts',
-            {pts: qdata.score, poss: qdata.points_possible }) }}.
+            {pts: qdata.score, poss: qdata.points_possible, score: $score(qdata.score, qdata.points_possible) }) }}.
         </strong>
         <span v-if="verdict && status.general !== 'correct' && triesLeft !== ''">{{ triesLeft }}.
           {{ $t('scoreresult-retryq') }}</span>

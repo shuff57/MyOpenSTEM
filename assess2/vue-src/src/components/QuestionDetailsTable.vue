@@ -18,7 +18,7 @@
           {{ index + 1 }}
         </td>
         <td v-if="showScore">
-          {{ part.req_manual ? $t('qdetails-awaiting_grade') : part.score + '/' + part.points_possible }}
+          {{ part.req_manual ? $t('qdetails-awaiting_grade') : $points(part.score, part.points_possible) }}
         </td>
         <td v-if="doShowTries">{{ triesRemaining[index] }}</td>
         <td v-if="hasPenalty">

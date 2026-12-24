@@ -312,7 +312,7 @@
 		if ($line['parent']!=0) {
 			$content .= '</span>';
 		}
-		$dt = tzdate("D, M j, Y, g:i a",$line['postdate']);
+		$dt = stemDate($line['postdate']);
 		$content .= ', Posted: '.Sanitize::encodeStringForDisplay($dt);
 
 		if ($line['lastview']==null || $line['postdate']>$line['lastview']) {

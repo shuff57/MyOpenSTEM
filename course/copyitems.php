@@ -527,7 +527,7 @@ if ($overwriteBody==1) {
 			<td>
 			<input type=checkbox name='checked[]' id="cb<?php echo $i;?>" value='<?php echo Sanitize::encodeStringForDisplay($calitems[$i][0]); ?>' checked="checked"/>
 			</td>
-			<td class="nowrap"><?php echo tzdate("m/d/Y",$calitems[$i][1]); ?></td>
+			<td class="nowrap"><?php echo stemDay($calitems[$i][1]); ?></td>
 			<td><?php echo Sanitize::encodeStringForDisplay($calitems[$i][2]); ?></td>
 			<td><label for="cb<?php echo $i;?>"><?php echo Sanitize::encodeStringForDisplay($calitems[$i][3]); ?><label></td>
 		</tr>

@@ -216,7 +216,7 @@ if ($cid==0) {
 			} else {
 				$wikiver = 1;
 			}
-			$lastedittime = tzdate("F j, Y, g:i a",$row['time']);
+			$lastedittime = stemDate($row['time']);
 			$lasteditedby = $row['LastName'].', '.$row['FirstName'];
 		}
 		if (isset($studentid)) {

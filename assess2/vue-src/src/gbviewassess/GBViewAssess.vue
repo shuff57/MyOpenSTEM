@@ -20,7 +20,7 @@
           <strong v-if="aData.gbscore === 'N/A'">{{ $t('gradebook-avail_' + aData.scoresingb) }}</strong>
           <strong v-else-if="ungradedCount === 0 || Number(aData.gbscore) > 0">
             {{ $t(ungradedCount > 0 ? 'gradebook-score_so_far' : 'gradebook-your_score',
-              { score: aData.gbscore + '/' + aData.points_possible }) }}
+              { score: $score(aData.gbscore, aData.points_possible) }) }}
           </strong>
           <strong v-if="ungradedCount > 0" class="gb-todo">{{ $t('gradebook-not_graded') }}</strong>
         </p>
@@ -40,11 +40,11 @@
 
       <p v-if="!ownWork" class="gb-summary">
         <!-- with one question, its own heading already says so -->
-        <strong v-if="ungradedCount > 0 && curQuestions.length > 1" class="gb-todo">{{ $t('gradebook-not_graded') }}</strong>
+        <strong v-if="ungradedCount > 0 && curQuestions.length > 1" class="gb-todo">{{ $t('gradebook-to_grade') }}</strong>
         <span>{{ $t('gradebook-lastchange') }}: {{ lastchangeString }}</span>
         <span>{{ $t('gradebook-due') }}: {{ aData.enddate_disp }}</span>
         <span v-if="!oneScore && (ungradedCount === 0 || Number(aData.gbscore) > 0)">
-          {{ $t('gradebook-gb_score') }}: <strong>{{ aData.gbscore }}/{{ aData.points_possible }}</strong>
+          {{ $t('gradebook-gb_score') }}: <strong>{{ $score(aData.gbscore, aData.points_possible) }}</strong>
         </span>
       </p>
 
@@ -116,21 +116,21 @@
               :value = "aData.scoreoverride"
               @input = "setScoreOverride"
               @keyup.enter="submitForm"
-            />/{{ aData.points_possible }}
+            /> {{ $t('gradebook-out_of', { n: aData.points_possible }) }}
           </span>
           <span v-else-if="canEdit && ungradedCount > 0 && !(Number(aData.gbscore) > 0)">
-            {{ $t('gradebook-not_graded') }}
+            {{ $t('gradebook-to_grade') }}
           </span>
           <span v-else>
             <span v-if="!canEdit && aData.gbscore === 'N/A'">
               {{ $t('gradebook-avail_' + aData.scoresingb) }}
             </span>
             <span v-else>
-              {{ aData.gbscore }}/{{ aData.points_possible }}
+              {{ $score(aData.gbscore, aData.points_possible) }}
             </span>
           </span>
         </strong>
-        <strong v-if="!canEdit && ungradedCount > 0" class="gb-todo">{{ $t('gradebook-not_graded') }}</strong>
+        <strong v-if="!canEdit && ungradedCount > 0" class="gb-todo">{{ $t(ownWork ? 'gradebook-not_graded' : 'gradebook-to_grade') }}</strong>
         <span v-if="aData.hasOwnProperty('scoreoverride')">
           ({{ $t('gradebook-overridden') }})
         </span>
@@ -462,10 +462,10 @@
                 <span v-else-if = "!isUngraded(qdata[curQver[qn]]) && qdata[curQver[qn]].hasOwnProperty('gbscore') && qdata[curQver[qn]].gbscore !== 'N/A'">
                   {{ $t('gradebook-score') }}:
                   <strong>
-                    {{ qdata[curQver[qn]].gbscore }}/{{ qdata[curQver[qn]].points_possible }}
+                    {{ $score(qdata[curQver[qn]].gbscore, qdata[curQver[qn]].points_possible) }}
                   </strong>
                 </span>
-                <strong v-if="isUngraded(qdata[curQver[qn]])" class="gb-todo">{{ $t('gradebook-not_graded') }}</strong>
+                <strong v-if="isUngraded(qdata[curQver[qn]])" class="gb-todo">{{ $t(ownWork ? 'gradebook-not_graded' : 'gradebook-to_grade') }}</strong>
                 <span v-if="qdata[curQver[qn]].useda11yalt"> ({{ $t('gradebook-a11yalt') }})</span>
               </div>
               <div
@@ -914,7 +914,7 @@ export default {
       } else if (store.saving === 'saved' && this.canEdit && this.aData.gbscore !== 'N/A' &&
         (this.ungradedCount === 0 || Number(this.aData.gbscore) > 0)
       ) {
-        const saved = this.$t('gradebook-saved_score', { score: this.aData.gbscore + '/' + this.aData.points_possible });
+        const saved = this.$t('gradebook-saved_score', { score: this.$score(this.aData.gbscore, this.aData.points_possible) });
         return this.fromWaiting && this.ungradedCount === 0 ? saved + '. ' + this.$t('gradebook-all_graded') : saved;
       } else {
         return this.$t('gradebook-' + store.saving);
@@ -1020,7 +1020,7 @@ export default {
     },
     curAttemptScore () {
       const aver = this.aData.assess_versions[store.curAver];
-      return aver.score + '/' + this.aData.points_possible;
+      return this.$score(aver.score, this.aData.points_possible);
     },
     scoreDirty () {
       return store.scoreDirty;
@@ -1390,6 +1390,27 @@ export default {
 }
 .gbmainview .gb-scorerow button {
   margin-block: 0;
+}
+.gbmainview .gb-scorerow .menubutton button {
+  justify-content: center;
+  margin-inline: 0;
+  min-inline-size: 2.75rem;
+  min-block-size: 2.75rem;
+  background: none;
+}
+/* the whole row, menu and all, on one line of a phone */
+@media (max-width: 640px) {
+  .gbmainview .gb-scorerow {
+    column-gap: .25rem;
+  }
+  .gbmainview .gb-scorerow input[type=text] {
+    inline-size: 3.75rem;
+    margin-inline-end: .3rem;
+    padding-inline: .5rem;
+  }
+  .gbmainview .gb-scorerow button {
+    margin-inline: 0;
+  }
 }
 /* a long comment grows down the screen, so the save bar waits in its place while one is being typed */
 .gbmainview:has(.gb-fbedit.mce-edit-focus) .gb-savebar-dirty {

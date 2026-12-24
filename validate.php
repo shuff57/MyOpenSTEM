@@ -1063,21 +1063,6 @@ if (!isset($cid)) {
     $cid = 0;
 }
 
-function tzdate($string, $time)
-{
-    global $tzoffset, $tzname;
-    //$dstoffset = date('I',time()) - date('I',$time);
-    //return gmdate($string, $time-60*($tzoffset+60*$dstoffset));
-    $time = intval($time);
-    if ($tzname != '') {
-        return date($string, $time);
-    } else {
-        $serveroffset = date('Z') + intval(floor($tzoffset * 60));
-        return date($string, intval($time - $serveroffset));
-    }
-    //return gmdate($string, $time-60*$tzoffset);
-}
-
 function checkeditorok()
 {
     $ua = $_SERVER['HTTP_USER_AGENT'];

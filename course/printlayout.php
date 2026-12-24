@@ -508,7 +508,7 @@ function printq($qn,$qsetid,$seed,$pts) {
 	}
 	echo "<div class=qnum>".($qn+1).") ";
 	if (isset($_POST['points'])) {
-		echo '<br/>'.Sanitize::encodeStringForDisplay($pts).'pts';
+		echo '<br/>'.Sanitize::encodeStringForDisplay($pts).' '._('points');
 	}
 	echo "</div>\n";//end qnum div
 	echo "<div class=floatl><div>\n";

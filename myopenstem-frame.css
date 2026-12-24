@@ -188,6 +188,25 @@ body.stem-paper-shell .mainbody .stem-menu-button > summary::after {
     content: "\25BE";
 }
 
+/* a row's own menu: three dots in a full-size button, named in words for a screen reader */
+.stem-item-options {
+    font: 700 1.5rem/1 var(--stem-ui-font);
+}
+
+body.stem-paper-shell .mainbody .stem-menu-button > summary:has(> .stem-item-options)::after {
+    content: none;
+}
+
+body.stem-paper-shell .mainbody :is(.dropdown-toggle, summary):has(> .stem-item-options) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 2.75rem;
+    min-block-size: 2.75rem;
+    padding: 0;
+    text-decoration: none;
+}
+
 /* the panel "Class tools" opens: every rare link at once, under its heading. It hangs from its button but is
    measured from the title row, so wherever the button lands the panel stays inside the page. */
 .stem-title-row {
@@ -437,14 +456,9 @@ body.stem-paper-shell :is(.enrollment-problem, .stem-login-error, .scoreresult.i
         margin-block: -.35rem;
     }
 
-    .stem-paper-shell .midwrapper :is(.stem-help-rule summary, .assignment-timing > summary, .prevnext, #addbar button.plain, .scoredetails .menubutton button) {
+    .stem-paper-shell .midwrapper :is(.stem-help-rule summary, .assignment-timing > summary, .prevnext, #addbar button.plain) {
         min-block-size: var(--stem-control-height);
         min-inline-size: var(--stem-control-height);
-    }
-
-    .stem-paper-shell .midwrapper .scoredetails .menubutton button {
-        margin-inline: -.75rem;
-        background: none;
     }
 
     .stem-paper-shell .midwrapper :is(.stem-help-rule, .assignment-timing) summary {

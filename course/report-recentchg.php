@@ -81,7 +81,7 @@ $placeinhead .= '<script>
         return false;
     }
 </script>';
-$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
+$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261223\"></script>\n";
 
 require_once "../header.php";
 echo '<div class="breadcrumb">'. $curBreadcrumb . '&gt; '.$pagetitle.'</div>';
@@ -128,11 +128,10 @@ if ($stm->rowCount()==0) {
         $qs = 'cid='.intval($cid).'&aid='.intval($row['assessmentid']).'&uid='.intval($row['userid']);
         echo '<tr><td>'.Sanitize::encodeStringForDisplay($row['name']).'</td>';
         echo '<td><span class="pii-full-name">'.Sanitize::encodeStringForDisplay($row['LastName'].', '.$row['FirstName']).'</span></td>';
-        echo '<td><a href="../assess2/gbviewassess.php?'.$qs.'" target="_blank">';
-        echo Sanitize::encodeStringForDisplay($row['score']);
-        echo ' ('.Sanitize::encodeStringForDisplay(round(100*$row['score']/$row['ptsposs'],1)).'%)';
+        echo '<td data-sort="'.($row['ptsposs'] > 0 ? 100*$row['score']/$row['ptsposs'] : 0).'"><a href="../assess2/gbviewassess.php?'.$qs.'" target="_blank">';
+        echo stemScore($row['score'], $row['ptsposs']);
         if (($row['status']&3) == 1) { // has unsubmitted attempt or questions
-            echo ' (IP)';
+            echo stemScoreNote(2);
         }
         echo '</a></td>';
         echo '<td class=c>';
@@ -152,18 +151,18 @@ if ($stm->rowCount()==0) {
             echo ' ('.$timeontask.' min)';
         }
         echo '</td>';
-        echo '<td>'.tzdate('n/j/y g:ia', $row['lastchange']).'</td>';
+        echo '<td data-sort="'.Sanitize::onlyInt($row['lastchange']).'">'.stemDate($row['lastchange']).'</td>';
         echo '<td>';
         if (($row['status']&8) == 8) {
             echo '<button type="button" class="linkbutton small feedbacksh pointer" ';
             echo 'onclick="return showfb2('.Sanitize::onlyInt($row['assessmentid']).','.Sanitize::onlyInt($row['userid']).',\'A2\')">';
-            echo _('[Show Feedback]'), '</button>';
+            echo _('Read feedback'), '</button>';
         }
         echo '</td>';
         echo '</tr>';
     }
     echo '</tbody></table></div>';
-    echo '<p>&nbsp;</p><p>'._('Note: For quiz-style assessments, an IP marker here indicates either an in-progress or unsubmitted attempt.').'</p>';
+    echo '<p>&nbsp;</p><p>'._('Note: For quiz-style assessments, “in progress” here means either an in-progress or unsubmitted attempt.').'</p>';
     echo "<script>initSortTable('maintable',['S','S','P','N','D','S'],false);</script>\n";
 }
 require_once '../footer.php';

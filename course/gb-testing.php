@@ -124,7 +124,7 @@ require_once "../header.php";
 echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=".Sanitize::courseId($_GET['cid'])."\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
 echo "&gt; Diagnostic Gradebook</div>";
 
-echo '<div id="headergb-testing" class="pagetitle"><h1>Diagnostic Grade Book</h1></div>';
+echo '<div id="headergb-testing" class="pagetitle"><h1>Diagnostic gradebook</h1></div>';
 echo "<a href=\"gradebook.php?cid=$cid\">View regular gradebook</a>";
 echo "<div class=cpmid>";
 echo "<form method=post action=\"gradebook.php?cid=$cid\">";
@@ -147,7 +147,6 @@ echo "</div>";
 
 gbinstrdisp();
 
-echo "<p>Meanings:   NC-no credit</p>";
 //echo "</div>";
 require_once "../footer.php";
 //echo "Meanings:  IP-In Progress, OT-overtime, PT-practice test, EC-extra credit, NC-no credit<br/><sup>*</sup> Has feedback, <sub>d</sub> Dropped score\n";
@@ -172,8 +171,8 @@ function gbinstrdisp() {
 	$hasendmsg = false;
 	$gbt = gbtable();
 	//print_r($gbt);
-	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
-	echo "<div id=\"tbl-container\">";
+	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261223\"></script>\n";
+	echo "<div id=\"tbl-container\" style=\"overflow-x:auto\">";
 	echo "<table class=gb id=myTable><thead><tr>";
 	$n=0;
 
@@ -220,15 +219,15 @@ function gbinstrdisp() {
 		//name and points
 		echo '<th class="cat'.$gbt[0][1][$i][1].'">'.$gbt[0][1][$i][0].'<br/>';
 		if ($gbt[0][1][$i][4]==0 || $gbt[0][1][$i][4]==3) {
-			echo $gbt[0][1][$i][2].' (Not Counted)';
+			echo $gbt[0][1][$i][2].'&nbsp;'._('points').stemNote(_('not counted'));
 		} else {
-			echo $gbt[0][1][$i][2].'&nbsp;pts';
+			echo $gbt[0][1][$i][2].'&nbsp;'._('points');
 			if ($gbt[0][1][$i][4]==2) {
-				echo ' (EC)';
+				echo stemNote(_('extra credit'));
 			}
 		}
 		if ($gbt[0][1][$i][5]==1) {
-			echo ' (PT)';
+			echo stemNote(_('practice'));
 		}
 		//links
 		if ($isteacher) {
@@ -238,13 +237,13 @@ function gbinstrdisp() {
 				} else {
 					$addassess = 'addassessment.php';
 				}
-				echo "<br/><a class=small href=\"$addassess?id={$gbt[0][1][$i][7]}&cid=$cid&from=gb\">[Settings]</a>";
-				echo "<br/><a class=small href=\"isolateassessgrade.php?cid=$cid&aid={$gbt[0][1][$i][7]}\">[Isolate]</a>";
+				echo "<br/><a class=small href=\"$addassess?id={$gbt[0][1][$i][7]}&cid=$cid&from=gb\">Settings</a>";
+				echo "<br/><a class=small href=\"isolateassessgrade.php?cid=$cid&aid={$gbt[0][1][$i][7]}\">Results</a>";
 			} else if ($gbt[0][1][$i][6]==1) { //offline
-				echo "<br/><a class=small href=\"addgrades.php?stu=$stu&cid=$cid&grades=all&gbitem={$gbt[0][1][$i][7]}\">[Settings]</a>";
-				echo "<br/><a class=small href=\"addgrades.php?stu=$stu&cid=$cid&grades=all&gbitem={$gbt[0][1][$i][7]}&isolate=true\">[Isolate]</a>";
+				echo "<br/><a class=small href=\"addgrades.php?stu=$stu&cid=$cid&grades=all&gbitem={$gbt[0][1][$i][7]}\">Settings</a>";
+				echo "<br/><a class=small href=\"addgrades.php?stu=$stu&cid=$cid&grades=all&gbitem={$gbt[0][1][$i][7]}&isolate=true\">Results</a>";
 			} else if ($gbt[0][1][$i][6]==2) { //discussion
-				echo "<br/><a class=small href=\"addforum.php?id={$gbt[0][1][$i][7]}&cid=$cid&from=gb\">[Settings]</a>";
+				echo "<br/><a class=small href=\"addforum.php?id={$gbt[0][1][$i][7]}&cid=$cid&from=gb\">Settings</a>";
 			}
 		}
 
@@ -298,7 +297,7 @@ function gbinstrdisp() {
 					}
 					echo $gbt[$i][1][$j][0];
 					if ($gbt[$i][1][$j][3]==1) {
-						echo ' (NC)';
+						echo stemNote(_('no credit'));
 					}
 					/*else if ($gbt[$i][1][$j][3]==2) {
 						echo ' (IP)';
@@ -309,7 +308,7 @@ function gbinstrdisp() {
 					} */
 					echo '</a>';
 					if ($gbt[$i][1][$j][1]==1) {
-						echo '<sup>*</sup>';
+						echo stemFeedbackSign();
 					}
 					if (isset($gbt[$i][1][$j][11])) {
 						echo '<span class="endmsg"><br/>'.$gbt[$i][1][$j][11].'</span>';
@@ -335,7 +334,7 @@ function gbinstrdisp() {
 				if (isset($gbt[$i][1][$j][0])) {
 					echo $gbt[$i][1][$j][0];
 					if (!empty($gbt[$i][1][$j][3])) {
-						echo ' (NC)';
+						echo stemNote(_('no credit'));
 					}
 				} else {
 					echo '-';
@@ -344,7 +343,7 @@ function gbinstrdisp() {
 					echo '</a>';
 				}
 				if (!empty($gbt[$i][1][$j][1])) {
-					echo '<sup>*</sup>';
+					echo stemFeedbackSign();
 				}
 			} else if ($gbt[0][1][$j][6]==2) { //discuss
 				if (isset($gbt[$i][1][$j][0])) {

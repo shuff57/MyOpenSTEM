@@ -61,9 +61,9 @@ function notifyInstructorRequestReviewer(int $requestId): void {
     $rights = $reviewer->fetch(PDO::FETCH_NUM);
     if ($rights && canReviewInstructorRequests($reviewerId, (int)$rights[0], (int)$rights[1])) {
         $url = Sanitize::encodeStringForDisplay($GLOBALS['basesiteurl'] . '/admin/approvepending2.php?from=home&request=' . $requestId);
-        sendInstructorRequestMessage($reviewerId, _('New educator account request'),
-            '<p>' . _('An educator account request is waiting for your review.') . '</p><p><a href="' .
-            $url . '">' . _('Review educator requests') . '</a></p>');
+        sendInstructorRequestMessage($reviewerId, _('New teacher account request'),
+            '<p>' . _('A teacher account request is waiting for your review.') . '</p><p><a href="' .
+            $url . '">' . _('Review teacher requests') . '</a></p>');
     }
 }
 

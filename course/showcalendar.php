@@ -80,7 +80,7 @@
 		showcalendar("showcalendar");
 		exit;
 	}
-	$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/course.js?v=121515a\"></script>";
+	$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/course.js?v=20261223\"></script>";
 	if ($editingon) {
 		$loadiconfont = true;
 	}
@@ -138,12 +138,12 @@
 	}
 	if ($viewcalasstu) {
 		echo '<p>'.Sanitize::encodeStringForDisplay(sprintf(_('Viewing calendar for %s'), $stunames[$userid])).'</p>';
-		echo '<a class="abutton" href="showcalendar.php?cid='.$cid.'&amp;viewcalas=0">'._('Return to instructor calendar').'</a>';
+		echo '<a class="abutton" href="showcalendar.php?cid='.$cid.'&amp;viewcalas=0">'._('Return to teacher calendar').'</a>';
 	 }
 	 if ((isset($teacherid) || $viewcalasstu)) {
 		if (!$editingon && $stunames) {
 			echo '<label>'._('Preview calendar as').' <select onchange="changeviewcalas(this)">';
-			echo '<option value=0'.(!$viewcalasstu ? ' selected':'').'>'._('Instructor').'</option>';
+			echo '<option value=0'.(!$viewcalasstu ? ' selected':'').'>'._('Teacher').'</option>';
 			foreach ($stunames as $id=>$name) {
 				echo '<option value='.$id.($userid == $id ? ' selected':'').'>'.Sanitize::encodeStringForDisplay($name).'</option>';
 			}
@@ -229,8 +229,8 @@
 	   return $color;
    }
 	 function formatdate($date) {
-	return tzdate("D n/j/y, g:i a",$date);
-		//return tzdate("M j, Y, g:i a",$date);
+	return stemDate($date);
+		//return stemDate($date);
 	   }
 	function getpts($scs) {
 		$tot = 0;

@@ -63,7 +63,7 @@ export default {
         const qdata = store.assessInfo.questions[this.option.qn];
         if (qdata.hasOwnProperty('gbscore')) {
           let str = qdata.canretry ? '(' : '[';
-          str += qdata.gbscore + '/' + qdata.points_possible;
+          str += this.$points(qdata.gbscore, qdata.points_possible);
           str += qdata.canretry ? ')' : ']';
           return str;
         } else {

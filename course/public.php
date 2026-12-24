@@ -103,7 +103,7 @@
 		$curname = $coursename;
 	}
 
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/course.js?v=121515a\"></script>";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/course.js?v=20261223\"></script>";
 require_once "../header.php";
 ?>
 <script>
@@ -124,12 +124,3 @@ require_once "../header.php";
 
  echo "<hr/>This is the publicly accessible content from a course on $installname.  There may be additional content available by <a href=\"course.php?cid=$cid\">logging in</a>";
 require_once "../footer.php";
-
- function tzdate($string,$time) {
-	  global $tzoffset;
-	  //$dstoffset = date('I',time()) - date('I',$time);
-	  //return gmdate($string, $time-60*($tzoffset+60*$dstoffset));
-	  $serveroffset = date('Z') + $tzoffset*60;
-	  return date($string, $time-$serveroffset);
-	  //return gmdate($string, $time-60*$tzoffset);
-  }

@@ -1,26 +1,13 @@
 <template>
   <div class="scoredetails" v-show="!emptyForStudent">
-    <menu-button
-      v-if="canedit"
-      class = "floatright"
-      :options = "moreOptions"
-      position = "right"
-      nobutton = "true"
-      noarrow = "true"
-      :id = "'qmore' + qn"
-    >
-      <template v-slot:button>
-        <icons name="more" size="medium"/>
-      </template>
-    </menu-button>
     <!-- the question's heading already gives a student this score -->
     <div :class="{ 'gb-scorerow': canedit }" v-if="canedit || (qdata.hasOwnProperty('score') && qdata.score !== 'N/A' && (!ownWork || partPoss.length > 1))">
       {{ $t('gradebook-score') }}:
       <span v-if="!canedit && ungraded">
-        {{ $t('gradebook-not_graded') }}
+        {{ $t(ownWork ? 'gradebook-not_graded' : 'gradebook-to_grade') }}
       </span>
       <span v-else-if="!canedit">
-        {{ qdata.score }}/{{ qdata.points_possible }}
+        {{ $score(qdata.score, qdata.points_possible) }}
       </span>
       <span v-if="canedit || partPoss.length > 1">
         <span v-if="!canedit"> ( </span>
@@ -38,7 +25,7 @@
             :aria-label="$t('gradebook-score') + (partPoss.length > 1 ? ' ' + $t('gradebook-part_n', {n:i+1}) : '')"
             @input="updateScore(i, $event)"
             @keyup.enter="$emit('submitform')"
-          /><span v-else>{{ curScores[i] }}</span>/{{ poss }}
+          /><span v-else>{{ curScores[i] }}</span> {{ $t('gradebook-out_of', { n: poss }) }}
           <button
             v-if="canedit && !isPractice && qdata.rubric > 0"
             class="plain nopad"
@@ -83,6 +70,19 @@
       >
         {{ $t('gradebook-add_feedback') }}
       </button>
+      <menu-button
+        v-if="canedit"
+        :options = "moreOptions"
+        position = "right"
+        nobutton = "true"
+        noarrow = "true"
+        :id = "'qmore' + qn"
+      >
+        <template v-slot:button>
+          <icons name="more" size="medium" alt=""/>
+          <span class="sr-only">{{ $t('gradebook-more_for', { n: qn + 1 }) }}</span>
+        </template>
+      </menu-button>
     </div>
     <gb-feedback
       :show="showfeedback"

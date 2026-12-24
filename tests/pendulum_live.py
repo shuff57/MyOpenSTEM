@@ -87,7 +87,7 @@ def submit(s):
     s.page.wait_for_load_state("networkidle")
     s.page.wait_for_timeout(700)
     text = s.page.locator("body").inner_text().replace("\u2068", "").replace("\u2069", "")
-    m = re.search(r"Score on last try: (\S+) of (\S+) pts", text)
+    m = re.search(r"Score on last try: (\S+) of (\S+) \(", text)
     return (float(m.group(1)), float(m.group(2))) if m else None
 
 

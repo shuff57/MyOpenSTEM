@@ -435,8 +435,8 @@ function displayQuestionList(results) {
                 };
             })(i, q['id']));
 
-        var $dropdownToggle = $('<button type="button" class="dropdown-toggle arrow-down stem-row-more" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">')
-            .text(_('More')).append($('<span class="sr-only">').text(' ' + _('question actions')));
+        var $dropdownToggle = $('<button type="button" class="dropdown-toggle stem-row-more" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">')
+            .append('<span class="stem-item-options" aria-hidden="true">⋯</span>', $('<span class="sr-only">').text(_('More for question ID') + ' ' + q['id']));
 
         var $actionsTd = $('<td>').append(
             $('<div class="dropdown nowrap stem-row-actions">').append($previewBtn, $dropdownToggle, $actionsMenu)

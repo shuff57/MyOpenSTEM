@@ -176,14 +176,15 @@ if ($myrights < 75) {
     $groupdata = array();
     while ($line = $stm->fetch(PDO::FETCH_ASSOC)) {
       $line['role'] = getRoleNameByRights($line['rights']);
-      $line['lastaccess'] = ($line['lastaccess']>0) ? date("n/j/y g:i a",$line['lastaccess']) : "never";
+      $line['lastaccesstime'] = $line['lastaccess'];
+      $line['lastaccess'] = ($line['lastaccess']>0) ? stemDate($line['lastaccess']) : "never";
       $groupdata[] = $line;
     }
   }
 }
 
 /******* begin html output ********/
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261223\"></script>\n";
 require_once "../header.php";
 
 if ($overwriteBody==1) {
@@ -365,7 +366,7 @@ if ($overwriteBody==1) {
           echo '<td>'.Sanitize::encodeStringForDisplay($user['SID']).'</td>';
           echo '<td>'.Sanitize::encodeStringForDisplay($user['email']).'</td>';
           echo '<td>'.Sanitize::encodeStringForDisplay($user['role']).'</td>';
-          echo '<td>'.Sanitize::encodeStringForDisplay($user['lastaccess']).'</td>';
+          echo '<td data-sort="'.Sanitize::onlyInt($user['lastaccesstime']).'">'.Sanitize::encodeStringForDisplay($user['lastaccess']).'</td>';
 		  echo '<td><a href="forms.php?from='.$from.'&action=chgrights&id='.Sanitize::onlyInt($user['id']).'">'._('Edit').'</a></td>';
           if ($page != 'groupadmin') {
 			  echo '<td><a href="forms.php?from='.$from.'&action=deladmin&id=' .Sanitize::onlyInt($user['id']).'">'._('Delete').'</a></td>';

@@ -284,7 +284,7 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid)) { //loaded by 
 			}
 		}
 	</script>';
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=120326\"></script>\n";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261223\"></script>\n";
 }
 
 /******* begin html output ********/
@@ -383,9 +383,7 @@ foreach ($st as $uid=>$stu) {
 	echo '</td>';
 
 	if ($stu['totalPointsPossibleOnAttempted']>0) {
-		printf('<td>%s/%s', Sanitize::encodeStringForDisplay($stu['totalPointsOnAttempted']),
-            Sanitize::encodeStringForDisplay($stu['totalPointsPossibleOnAttempted']));
-		echo ' ('. round(100*$stu['totalPointsOnAttempted']/$stu['totalPointsPossibleOnAttempted'],1) .'%)</td>';
+		echo '<td data-sort="'.(100*$stu['totalPointsOnAttempted']/$stu['totalPointsPossibleOnAttempted']).'">'.stemScore($stu['totalPointsOnAttempted'], $stu['totalPointsPossibleOnAttempted']).'</td>';
 	} else {
 		echo '<td>N/A</td>';
 	}
@@ -466,7 +464,7 @@ foreach ($assessmentInfo as $aid=>$ainfo) {
 	echo '<td>'.$ainfo['name'].'</td>';
 	echo '<td class="c">'. $ainfo['attempts'] .'</td>';
 
-	echo '<td class="c">'. round(100*($ainfo['totalPointsEarned']/$ainfo['attempts'])/$ainfo['possible'],1) .'%</td>';
+	echo '<td class="c" data-sort="'. ($ainfo['possible'] > 0 ? 100*$ainfo['totalPointsEarned']/$ainfo['attempts']/$ainfo['possible'] : 0) .'">'. stemPercent($ainfo['totalPointsEarned']/$ainfo['attempts'], $ainfo['possible']) .'</td>';
 
 	echo '<td class="c">';
 	if (count($ainfo['nocreditstulist']) > 0) {

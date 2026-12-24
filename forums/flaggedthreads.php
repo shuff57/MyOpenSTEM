@@ -39,7 +39,7 @@ $lastpost = array();
 foreach ($result  as $line) {
   $forumname[$line['threadid']] = $line['name'];
   $forumids[$line['threadid']] = $line['id'];
-  $lastpost[$line['threadid']] = tzdate("D n/j/y, g:i a",$line['lastposttime']);
+  $lastpost[$line['threadid']] = '<td data-sort="'.Sanitize::onlyInt($line['lastposttime']).'">'.stemDate($line['lastposttime']).'</td>';
 }
 $lastforum = '';
 
@@ -72,7 +72,7 @@ if (isset($_GET['unflagall'])) {
 
 
 $placeinhead = "<style type=\"text/css\">\n@import url(\"$staticroot/forums/forums.css\");\n</style>\n";
-$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/tablesorter.js?v=120326"></script>';
+$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/tablesorter.js?v=20261223"></script>';
 $placeinhead .= "<script type=\"text/javascript\">var AHAHsaveurl = '" . $GLOBALS['basesiteurl'] . "/forums/savetagged.php?cid=$cid';</script>";
 $placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/thread.js?v=021326"></script>';
 $placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/forumthreadcache.js?v=090226"></script>';
@@ -108,7 +108,7 @@ if (count($lastpost)>0) {
 		echo '</button>';
     echo "</div></td><td><span class='pii-full-name'>" . Sanitize::encodeStringForDisplay($name) . "</span></td>";
     echo "<td><a href=\"thread.php?cid=$cid&forum=" . Sanitize::encodeUrlParam($forumids[$line['threadid']]) . "\">" . Sanitize::encodeStringForDisplay($forumname[$line['threadid']]) . '</a></td>';
-    echo "<td>{$lastpost[$line['threadid']]}</td></tr>";
+    echo $lastpost[$line['threadid']]."</tr>";
   }
   echo '</tbody></table>';
   echo '<script type="text/javascript">	initSortTable("newthreads",Array("S","S","S","D"),true);</script>';

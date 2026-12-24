@@ -1615,7 +1615,7 @@ class AssessRecord
             $out[$k] = array('date' => _('Never submitted'));
         } else {
             $out[$k] = array(
-                'date' => tzdate("n/j/y, g:i a", $ver['lastchange'])
+                'date' => stemDate($ver['lastchange'])
             );
         }
         // show score if forced, or
@@ -2093,8 +2093,7 @@ class AssessRecord
         $out['parts_entered'] = $this->getPartsEntered($qn, $curq['tries'], $out['answeights']);
       }
       if ($this->teacherInGb && $lastsub > -1) {
-          $out['lastchange'] = tzdate("n/j/y, g:i a", 
-            $this->data['submissions'][$lastsub] + $this->assessRecord['starttime']);
+          $out['lastchange'] = stemDate($this->data['submissions'][$lastsub] + $this->assessRecord['starttime']);
           /* not ready yet
           if (!empty($subsby)) {
             $out['subsby'] = $subsby;
@@ -2122,7 +2121,7 @@ class AssessRecord
    */
   public function getGenShowwork($ver = 'last') {
     $aver = $this->getAssessVer($ver);
-    return [signfileurls($aver['swgen'] ?? ''), isset($aver['swgentime']) ? tzdate("n/j/y, g:i a", $aver['starttime'] + $aver['swgentime']) : ''];
+    return [signfileurls($aver['swgen'] ?? ''), isset($aver['swgentime']) ? stemDate($aver['starttime'] + $aver['swgentime']) : ''];
   }
 
   /**
@@ -2469,7 +2468,7 @@ class AssessRecord
     $work = isset($qver['work']) ? signfileurls($qver['work']) : '';
     $worktime = '0';
     if (!empty($qver['worktime'])) {
-        $worktime = tzdate("n/j/y, g:i a", intval($qver['worktime']) + intval($this->assessRecord['starttime']));
+        $worktime = stemDate(intval($qver['worktime']) + intval($this->assessRecord['starttime']));
     }
 
     // get the question settings
@@ -3716,9 +3715,9 @@ class AssessRecord
     $scoresInGb = $this->assess_info->getSetting('scoresingb');
     // TODO: get latepass status
     $out['starttime'] = intval($this->assessRecord['starttime']);
-    $out['starttime_disp'] = tzdate("n/j/y, g:i a", intval($this->assessRecord['starttime']));
+    $out['starttime_disp'] = stemDate(intval($this->assessRecord['starttime']));
     $out['lastchange'] = intval($this->assessRecord['lastchange']);
-    $out['lastchange_disp'] = tzdate("n/j/y, g:i a", intval($this->assessRecord['lastchange']));
+    $out['lastchange_disp'] = stemDate(intval($this->assessRecord['lastchange']));
     $out['timeontask'] = intval($this->assessRecord['timeontask']);
 
     if (!$this->teacherInGb && (
@@ -3809,7 +3808,7 @@ class AssessRecord
     $out = array(
       'score' => "N/A",  //default
       'lastchange' => $aver['lastchange'],
-      'lastchange_disp' => tzdate("n/j/y, g:i a", $aver['lastchange']),
+      'lastchange_disp' => stemDate($aver['lastchange']),
       'status' => $this->is_practice ? 3 : $aver['status']
     );
     $qVerToGet = $by_question ? 'scored' : $av;
@@ -3868,7 +3867,7 @@ class AssessRecord
     foreach ($this->data['assess_versions'][$lastaver]['questions'] as $qn => $qdata) {
       $results = array();
       foreach ($qdata['drillresults'] ?? array() as $r) {
-        $r['completed_disp'] = tzdate("n/j/y, g:i a", $r['completed']);
+        $r['completed_disp'] = stemDate($r['completed']);
         $results[] = $r;
       }
       $out[$qn] = array(
@@ -4044,7 +4043,7 @@ class AssessRecord
           foreach ($parttrydata as $tn=>$parttry) {
             $subsecs = isset($parttry['sub']) ? ($this->data['submissions'][$parttry['sub']] ?? null) : null;
             $out['other_tries_time'][$pn][$tn] = ($subsecs === null) ? null :
-              tzdate("n/j/y, g:i a", $recStart + $subsecs);
+              stemDate($recStart + $subsecs);
           }
         }
       }
@@ -4063,7 +4062,7 @@ class AssessRecord
           $out['autosaves'] = $this->getPreviousTries($autosavereformatted, $dispqn !== null ? $dispqn : $qn, $out);
           // formatted date/time of last autosave
           $out['autosave_time'] = isset($autosaves['time']) ?
-            tzdate("n/j/y, g:i a", intval($this->assessRecord['starttime']) + $autosaves['time']) : null;
+            stemDate(intval($this->assessRecord['starttime']) + $autosaves['time']) : null;
         }
       }
     }
