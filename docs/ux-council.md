@@ -262,13 +262,14 @@ No phase is locked: both gradings judged all four phases at once. The kept choic
 - **Words.** Say *class* (not course), *assignment* (not assessment), *Students* (not Roster), *Grades* for a student's
   gradebook, *turn in* for sending a whole assignment, *check answer* for one auto-scored question, *Sign in* and
   *Sign out*. Changed screen by screen, never by a global replace. Admin and authoring screens keep their terms.
-- **One header.** Logo, "My classes", the class tabs and one labelled **Menu**. On a phone the tabs are Class,
-  Students and Gradebook or Grades; Messages, Forums and Calendar move into the Menu.
+- **One header.** Logo, "My classes", the class tabs and one labelled **Menu**. The first tab is "Assignments". On a phone the tabs are
+  Assignments, Students and Gradebook or Grades, and Messages moves into the Menu; Forums and Calendar are there on both sizes.
+  The home page has no "My classes" tab: the name at the top leads there.
 - **Adding students.** A teacher types or pastes names and gets temporary passwords to hand out. It has its own
   switch, `stem_add_students_by_name`. `allowinstraddstus` stays off: it would let a teacher take over an account.
 - **To do and past due.** To do holds only work that can still be done. Work past due and never turned in is
   listed under it as "Past due, not turned in", with a Practice link and no Start button (run 3, 2026-12-23: it
-  had no link before). "Ask to turn it in" beside it opens a message with the assignment named. An earlier choice to leave it out was reversed after it was missed twice.
+  had no link before). "Ask for more time" beside it opens a message with the assignment named. An earlier choice to leave it out was reversed after it was missed twice.
 - **One percentage.** The gradebook gives percentages. "May need help" gives points, so the two cannot disagree.
 - **Saving an answer.** A typed answer is saved by itself after three seconds; "Check answer" checks one question,
   "Turn in" sends the assignment.
@@ -278,7 +279,7 @@ No phase is locked: both gradings judged all four phases at once. The kept choic
   did before. A real fix starts on the server: it has to refuse a save that is older than what it holds. Until then the
   page only says what is going on. `check_saved_answer_kept_on_leaving` and `check_old_tab_keeps_newer_answers` hold the
   two cases that must never get worse.
-- **Rare tools fold away** behind "More tools", "Class tools", "Options" and "Details".
+- **Rare tools fold away** behind "More", "Options" and "Tries and points".
   Do not re-expand them.
 - **Grading.** The save bar follows the screen only once something has changed.
 - **Grade columns** for a student read "Your points" and "Out of"; a teacher keeps the gradebook's words.
@@ -294,7 +295,8 @@ No phase is locked: both gradings judged all four phases at once. The kept choic
   of every screen; its values are tokens in `myopenstem-theme.css`. Teachers and students share one centred 60rem
   column, and the header and breadcrumb share its edges. Only a wide table of data may run wider. A page's own sheet
   says only what is special about that page: change the frame rather than override it.
-- **Class tools.** The class page has no left column. Its rare links sit in one "Class tools" button on the title row.
+- **More.** The class page has no left column. What can be added besides an assignment, and its rare links, sit in one
+  "More" button on the title row, as on every other class page.
 - **Leaving new passwords.** Until the list of new students is printed or copied, leaving the page asks first.
 
 Declined after grading 5, with the reason:

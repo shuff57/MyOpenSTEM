@@ -14,14 +14,15 @@ $expect = function ($case, $want, $got) use (&$failed) {
 };
 
 $now = strtotime('2026-12-23 09:00');
-$expect('the end of a day needs no time', 'Fri, Dec 25', stemDate(strtotime('2026-12-25 23:59'), $now));
-$expect('another time is said', 'Fri, Dec 25, 10:00 am', stemDate(strtotime('2026-12-25 10:00'), $now));
-$expect('another year is said', 'Wed, Jan 6, 2027', stemDate(strtotime('2027-01-06 23:59'), $now));
-$expect('today', 'Wed, Dec 23 (today)', stemDateSoon(strtotime('2026-12-23 23:59'), $now));
-$expect('tomorrow', 'Thu, Dec 24 (tomorrow)', stemDateSoon(strtotime('2026-12-24 23:59'), $now));
-$expect('later this week', 'Fri, Dec 25 (in 2 days)', stemDateSoon(strtotime('2026-12-25 23:59'), $now));
-$expect('a week away is only a date', 'Wed, Dec 30', stemDateSoon(strtotime('2026-12-30 23:59'), $now));
-$expect('a date that has passed is only a date', 'Wed, Dec 23, 8:00 am', stemDateSoon(strtotime('2026-12-23 08:00'), $now));
+$expect('the end of a day has its time too', 'Fri, Dec 25, 11:59 PM', stemDate(strtotime('2026-12-25 23:59'), $now));
+$expect('another time is said', 'Fri, Dec 25, 10:00 AM', stemDate(strtotime('2026-12-25 10:00'), $now));
+$expect('the same school year needs no year', 'Wed, Jan 6, 11:59 PM', stemDate(strtotime('2027-01-06 23:59'), $now));
+$expect('another school year is said', 'Wed, Aug 4, 2027, 10:00 AM', stemDate(strtotime('2027-08-04 10:00'), $now));
+$expect('today', 'Wed, Dec 23, 11:59 PM (today)', stemDateSoon(strtotime('2026-12-23 23:59'), $now));
+$expect('tomorrow', 'Thu, Dec 24, 11:59 PM (tomorrow)', stemDateSoon(strtotime('2026-12-24 23:59'), $now));
+$expect('later this week', 'Fri, Dec 25, 11:59 PM (in 2 days)', stemDateSoon(strtotime('2026-12-25 23:59'), $now));
+$expect('a week away is only a date', 'Wed, Dec 30, 11:59 PM', stemDateSoon(strtotime('2026-12-30 23:59'), $now));
+$expect('a date that has passed is only a date', 'Wed, Dec 23, 8:00 AM', stemDateSoon(strtotime('2026-12-23 08:00'), $now));
 
 // points, points possible, pass marks in percent, words. check.py asks the browser's copy the same.
 $cases = [

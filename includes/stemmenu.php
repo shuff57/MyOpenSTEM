@@ -26,19 +26,21 @@ if (!empty($stemUnread)) {
 	echo '<a class="stem-unread noticetext" href="' . $imasroot . '/msgs/newmsglist.php?cid=0">'
 		. sprintf(_('%d unread messages'), (int)$stemUnread) . '</a>';
 }
-// what is new on the tabs a phone keeps in here
-$stemMenuNew = 0;
-foreach (['msg', 'forum'] as $stemTab) {
-	$stemMenuNew += (int) filter_var($stemNavBadges[$stemTab] ?? '', FILTER_SANITIZE_NUMBER_INT);
-}
+// what is new in here: forums, and on a phone messages too
+$stemNew = function ($tab) use (&$stemNavBadges) {
+	return (int) filter_var($stemNavBadges[$tab] ?? '', FILTER_SANITIZE_NUMBER_INT);
+};
+$stemNewBadge = function ($count, $where) {
+	return $count > 0 ? '<span class="stem-badge ' . $where . '">' . $count . '<span class="sr-only"> ' . _('new') . '</span></span>' : '';
+};
 echo '<details class="stem-menu stem-menu-button"><summary>' . _('Menu')
-	. ($stemMenuNew > 0 ? '<span class="stem-badge stem-menu-new">' . $stemMenuNew . '<span class="sr-only"> ' . _('new') . '</span></span>' : '')
+	. $stemNewBadge($stemNew('msg') + $stemNew('forum'), 'stem-menu-phone') . $stemNewBadge($stemNew('forum'), 'stem-menu-wide')
 	. '</summary><ul>';
 if (!empty($GLOBALS['userfullname']) && !isset($_SESSION['ltiitemtype'])) {
 	echo '<li class="stem-menu-name pii-full-name">' . Sanitize::encodeStringForDisplay($GLOBALS['userfullname']) . '</li>';
 }
-foreach ($stemMoreLinks ?? [] as [$stemActive, $stemHref, $stemLabel]) {
-	echo '<li class="stem-menu-phone"><a ' . $stemActive . ' href="' . $stemHref . '">' . $stemLabel . '</a></li>';
+foreach ($stemMoreLinks ?? [] as $stemTab => [$stemActive, $stemHref, $stemLabel]) {
+	echo '<li', $stemTab === 'msg' ? ' class="stem-menu-phone"' : '', '><a ' . $stemActive . ' href="' . $stemHref . '">' . $stemLabel . '</a></li>';
 }
 // class pages add their own entries, above the account ones
 foreach ($stemClassMenu ?? [] as [$stemHref, $stemLabel]) {

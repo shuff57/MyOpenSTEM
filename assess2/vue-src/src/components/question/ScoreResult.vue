@@ -6,7 +6,7 @@
       v-if="expanded"
     >
       <p v-if="showScores">
-        <icons v-if="verdict" :name="wrong ? 'incorrect' : status.general" alt="" class="scoreresult-mark" />
+        <icons v-if="verdict && !(wrong && status.partcount === 1)" :name="wrong ? 'incorrect' : status.general" alt="" class="scoreresult-mark" />
         <strong v-if="verdict">{{ verdict }}.</strong>{{ ' ' }}
         <template v-if="!wrong">
           {{ $t(hasManualScore ? 'scoreresult-score_so_far' : 'scoreresult-scorelast') }}

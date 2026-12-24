@@ -27,11 +27,34 @@ export default {
           box.placeholder = this.$t('gradebook-no_answer');
         }
       });
-      if (boxes.length === 1 && boxes[0].offsetParent !== null) {
-        const name = document.createElement('span');
-        name.textContent = this.$t('gradebook-your_answer') + ' ';
-        boxes[0].before(name);
+      const written = this.$refs.thisqwrap.querySelectorAll('.introtext[id^=qnwrap]');
+      const answer = boxes.length + written.length === 1 ? (boxes[0] || written[0]) : null;
+      if (answer === null || answer.previousElementSibling?.classList.contains('gb-answername') ||
+        (answer.offsetParent === null && !this.own)
+      ) {
+        return;
       }
+      const name = document.createElement(written.length === 1 ? 'div' : 'span');
+      name.className = 'gb-answername';
+      name.textContent = this.$t(this.own ? 'gradebook-your_answer' : 'gradebook-student_answer') + ' ';
+      answer.before(name);
+    },
+    // the right choice carries a check, so its text need not stand under the list again
+    markKey () {
+      this.$refs.thisqwrap.querySelectorAll('.keywrap').forEach(key => {
+        const answer = key.querySelector('span[id^=ans]')?.innerHTML.trim();
+        const labels = [...(key.parentNode.querySelectorAll('ul.nomark > li > label') || [])];
+        const right = labels.filter(label => label.innerHTML.trim() === answer);
+        if (!answer || right.length !== 1 || key.classList.contains('gb-marked')) {
+          return;
+        }
+        const mark = document.createElement('span');
+        mark.className = 'gb-keymark';
+        mark.innerHTML = ' &#10003;<span class="sr-only"></span>';
+        mark.lastChild.textContent = ' ' + this.$t('gradebook-correct_answer').replace(/:$/, '');
+        right[0].after(mark);
+        key.classList.add('gb-marked', 'hidden');
+      });
     },
     renderInit () {
       if (this.rendered) {
@@ -44,6 +67,9 @@ export default {
           }
         });
       }
+      if (this.showanswer) {
+        this.markKey(); // compared as written, before the math is drawn
+      }
       setTimeout(window.drawPics, 100);
       window.rendermathnode(this.$refs.thisqwrap);
       window.initSageCell(this.$refs.thisqwrap);
@@ -52,9 +78,7 @@ export default {
       if (this.showanswer) {
         this.showAnswers();
       }
-      if (this.own) {
-        this.nameAnswer();
-      }
+      this.nameAnswer();
       this.rendered = true;
       this.$emit('qloaded', this.$refs.thisqwrap);
     },

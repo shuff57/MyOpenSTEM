@@ -1,8 +1,8 @@
 <template>
   <div class="answer-note" :class="{ reserve, warn }">
-    <span role="status" :class="{ 'sr-only': slow }">{{ slow ? $t(slowText) : text }}</span>
+    <span role="status" :class="{ 'sr-only': slow }">{{ slow ? (verySlow ? $t('answer-very_slow') + ' ' : '') + $t(slowText) : text }}</span>
     <!-- the seconds are to be seen, not read out one by one -->
-    <span v-if="slow" aria-hidden="true">{{ $t(saving ? 'answer-waiting' : 'answer-sending', { n: seconds }) }} {{ $t(slowText) }}</span>
+    <span v-if="slow" aria-hidden="true">{{ $t(waitText, { n: seconds }) }} {{ verySlow ? $t('answer-very_slow') + ' ' : '' }}{{ $t(slowText) }}</span>
     <button v-if="unsaved" type="button" class="secondary" @click="save">
       {{ $t('header-work_save') }}
     </button>
@@ -14,6 +14,7 @@
 import { store, actions } from '@/basicstore';
 
 const SLOW_AFTER = 5;
+const VERY_SLOW_AFTER = 15;
 
 export default {
   name: 'AnswerNote',
@@ -21,7 +22,8 @@ export default {
   // saves: say here whether the answer is saved (some screens say it elsewhere)
   // result: the line above says how the answer did, so nothing more about it is needed
   // note: why the last press sent nothing
-  props: ['qn', 'hint', 'reserve', 'saves', 'result', 'note'],
+  // checks: a right or wrong comes back, so its button says "Checking"
+  props: ['qn', 'hint', 'reserve', 'saves', 'result', 'note', 'checks'],
   data: function () {
     return {
       seconds: 0,
@@ -34,6 +36,14 @@ export default {
     },
     slow () {
       return this.sending && this.seconds >= SLOW_AFTER;
+    },
+    verySlow () {
+      return this.sending && this.seconds >= VERY_SLOW_AFTER;
+    },
+    waitText () {
+      // the same word as on the button
+      return this.saving ? 'answer-waiting'
+        : !this.turningIn && this.checks ? 'answer-checking' : 'answer-sending';
     },
     turningIn () {
       return store.submittingQns.length > 1; // only the whole assignment is sent together
@@ -84,7 +94,7 @@ export default {
           return this.$t('header-work_saved');
         }
         if (this.savedBefore) {
-          return this.$t('answer-kept');
+          return this.$t(store.assessInfo.submitby === 'by_assessment' ? 'answer-kept_quiz' : 'answer-kept');
         }
       }
       return this.hint || '';

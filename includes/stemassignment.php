@@ -1,15 +1,71 @@
 <?php
-// What a teacher's pages about one assignment share: the Questions, Settings and Results tabs, the line that says
-// how the assignment stands, and the steps of a new one.
+// What a teacher's pages about one assignment share: its name with Preview and More, the line that says how it
+// stands, the Questions, Settings and Results tabs, and the steps of a new one.
 
 require_once __DIR__ . '/stemprogress.php';
 
 /**
- * The three pages about an assignment, one press apart.
- * @param string $here    'questions', 'settings' or 'results'
- * @param bool   $results false while no student can have any
- * @param string $leave   an attribute for the links, for a page that may hold unsaved work
+ * The head of the Questions, Settings and Results pages, the same on all three.
+ * @param array  $row  the assignment: name, avail, startdate, enddate, date_by_lti, ver, submitby, password, ptsposs
+ * @param string $here 'questions', 'settings' or 'results'
+ * @param array  $o    'taken' => students have started, 'empty' => it has no questions yet,
+ *                     'leave' => an attribute for the links, on a page that may hold unsaved work,
+ *                     'change' => where "Change" goes ('' leaves it out),
+ *                     'instructions' => true on the page that has the list instructions go in,
+ *                     'points' => HTML for the points where the page counts them itself, 'panel' => HTML at the end of More
  */
+function stemAssignmentHead($cid, $aid, $row, $here, $o = [])
+{
+    global $CFG, $imasroot;
+    $at = 'cid=' . (int) $cid . '&amp;aid=' . (int) $aid;
+    $new = $row['ver'] > 1;
+    $leave = $o['leave'] ?? '';
+    $draft = $row['avail'] == 0 && $new && empty($o['taken']);
+    $filled = '<%s class="%s stem-when-filled"' . (empty($o['empty']) ? '' : ' hidden') . '%s';
+    $preview = ' href="' . ($new ? "$imasroot/assess2/?$at" : "$imasroot/assessment/showtest.php?cid=" . (int) $cid . '&amp;id=' . (int) $aid)
+        . '"' . $leave . '>' . _('Preview as a student') . '</a>';
+
+    $tools = [];
+    if ($new) {
+        $tools[] = ['stemstudio.php', _('Assignment studio')];
+    }
+    if (($row['password'] ?? '') !== '') {
+        $tools[] = ['assessonetime.php', _('One-time passwords')];
+    }
+    $tools[] = [isset($CFG['GEN']['pandocserver']) || ($CFG['GEN']['pandocwasm'] ?? true) !== false ? 'printlayoutword.php' : 'printlayoutbare.php', _('Classic print layout')];
+    $tools[] = ['assessendmsg.php', _('Define End Messages')];
+    $tools[] = ['categorize.php', _('Categorize Questions')];
+    $tools[] = ['findquestion.php', _('Find Question in Course')];
+    if ($new && $row['submitby'] == 'by_assessment') {
+        $tools[] = ['autoexcuse.php', _('Define Auto-Excuse')];
+    }
+    if (empty($o['taken'])) {
+        $tools[] = ['moddataset.php', _('Open advanced question editor')];
+    }
+    $tools[] = ['addquestions.php', _('Use Classic Add/Remove')];
+
+    $out = '<div class="pagetitle stem-title-row"><h1 id="assignment-title">' . Sanitize::encodeStringForDisplay($row['name'])
+        . '</h1><div class="stem-title-actions stem-beside">' . sprintf($filled, 'a', 'abutton stem-wide-only', $preview)
+        . '<details class="stem-menu-button noborder"><summary>' . _('More') . '<span class="sr-only"> ' . _('tools for this assignment')
+        . '</span></summary><div class="stem-tool-panel"><nav aria-label="' . _('More tools') . '"><h2>' . _('Tools') . '</h2><ul>'
+        . sprintf($filled, 'li', 'stem-phone-only', '><a' . $preview . '</li>');
+    if (!empty($o['instructions'])) {
+        $out .= '<li><button type="button" class="linkbutton" id="add-text-button" onclick="addtextsegment()">' . _('Add instructions') . '</button></li>';
+    }
+    foreach ($tools as [$page, $words]) {
+        $out .= '<li><a href="' . $page . '?' . $at . '&amp;from=addq2"' . $leave . '>' . $words . '</a></li>';
+    }
+    if (!empty($o['taken'])) { // wipes students' work, so it sits with the rare tools
+        $out .= '<li><a class="stem-danger-link" href="addquestions2.php?' . $at . '&amp;clearattempts=ask"' . $leave . '>'
+            . _('Clear all student attempts') . '</a></li>';
+    }
+    $out .= '</ul></nav>' . ($o['panel'] ?? '') . '</div></details></div></div>';
+
+    return $out . '<p class="stem-state">' . stemAssignmentState($cid, $aid, $row, $draft, $o) . '</p>'
+        . stemAssignmentTabs($cid, $aid, $new, $here, !$draft, $leave);
+}
+
+/** The three pages about an assignment, one press apart. Results is there but asleep while no student can have any. */
 function stemAssignmentTabs($cid, $aid, $newPlayer, $here, $results = true, $leave = '')
 {
     $at = 'cid=' . (int) $cid . '&amp;aid=' . (int) $aid;
@@ -18,26 +74,20 @@ function stemAssignmentTabs($cid, $aid, $newPlayer, $here, $results = true, $lea
         'settings' => [_('Settings'), 'addassessment' . ($newPlayer ? '2' : '') . '.php?cid=' . (int) $cid . '&amp;id=' . (int) $aid],
         'results' => [_('Results'), 'isolateassessgrade.php?' . $at],
     ];
-    if (!$results) {
-        unset($tabs['results']);
-    }
     $out = '<nav class="stem-tabs" aria-label="' . _('This assignment') . '"><ul>';
     foreach ($tabs as $key => [$words, $url]) {
-        $out .= '<li><a href="' . $url . '"' . ($key === $here ? ' aria-current="page"' : $leave) . '>' . $words . '</a></li>';
+        $out .= $key === 'results' && !$results
+            ? '<li><span aria-disabled="true" title="' . _('Opens once it is assigned') . '">' . $words . '</span></li>'
+            : '<li><a href="' . $url . '"' . ($key === $here ? ' aria-current="page"' : $leave) . '>' . $words . '</a></li>';
     }
     return $out . '</ul></nav>';
 }
 
-/**
- * "Open · Due Fri, Dec 25 · Change · 4 of 8 finished", without the points: the questions page counts those itself.
- * @param array  $row    avail, startdate, enddate, date_by_lti, ver
- * @param string $change where "Change" goes; '' leaves it out
- */
-function stemAssignmentState($cid, $aid, $row, $change = '', $draft = false)
+/** "Open · Due Fri, Dec 25, 11:59 PM · 40 points · 4 of 8 finished · Change". HTML. */
+function stemAssignmentState($cid, $aid, $row, $draft = false, $o = [])
 {
     $now = time();
     $bits = [];
-    $dates = $row['date_by_lti'] == 0;
     $shown = $row['avail'] > 0;
     if (!$shown) {
         $bits[] = '<strong>' . ($draft ? _('Draft, only you can see it') : _('Hidden from students')) . '</strong>';
@@ -46,31 +96,39 @@ function stemAssignmentState($cid, $aid, $row, $change = '', $draft = false)
     } else {
         $bits[] = '<strong>' . ($row['avail'] == 1 && $row['enddate'] <= $now ? _('Past due') : _('Open')) . '</strong>';
     }
-    if ($dates && $row['avail'] < 2 && $row['enddate'] > 0) {
-        $due = $row['enddate'] >= 2000000000 ? _('No due date')
+    $dated = $row['date_by_lti'] == 0 && $row['avail'] < 2 && $row['enddate'] > 0;
+    if ($dated) {
+        $bits[] = $row['enddate'] >= 2000000000 ? _('No due date')
             : sprintf($row['enddate'] > $now ? _('Due %s') : _('Was due %s'), stemDate($row['enddate']));
-        $bits[] = $due . ($change === '' ? '' : ' · <a class="stem-change" href="' . $change . '">' . _('Change')
-            . '<span class="sr-only"> ' . _('the due date') . '</span></a>');
     }
-    if ($shown && $row['ver'] > 1) {
+    if (isset($o['points'])) {
+        $bits['stem-when-filled'] = $o['points'];
+    } elseif ($row['ptsposs'] > 0) {
+        $bits[] = $row['ptsposs'] == 1 ? _('1 point') : sprintf(_('%s points'), $row['ptsposs'] + 0);
+    }
+    if (!$draft && $row['ver'] > 1) { // also when it was hidden after students started
         $groups = stemGroups($cid, [$aid], stemRoster($cid))[$aid] ?? null;
         if ($groups && stemGroupSize($groups) > 0) {
             $bits[] = stemFinishedWords($groups);
         }
     }
-    return implode('&nbsp;· ', array_map(function ($bit) {
-        return '<span class="stem-bit">' . $bit . '</span>';
-    }, $bits));
+    if ($dated && ($o['change'] ?? '') !== '') {
+        $bits[] = '<a class="stem-change" href="' . $o['change'] . '">' . _('Change') . '<span class="sr-only"> ' . _('the due date') . '</span></a>';
+    }
+    return stemBits($bits, true);
 }
 
-/** The four steps of a new assignment; $now is the step the teacher is on, from 0 */
-function stemAssignmentSteps($now)
+/**
+ * The three steps of a new assignment; $now is the step the teacher is on, from 0.
+ * @param string $said HTML after the step's name ("0 picked")
+ */
+function stemAssignmentSteps($now, $said = '')
 {
-    $steps = [_('Name it'), _('Pick questions'), _('Check the due date'), _('Assign to students')];
-    $out = '<ol class="stem-steps" aria-label="' . _('Steps') . '">';
+    $steps = [_('Name and due date'), _('Pick questions'), _('Assign')];
+    $out = '<div class="stem-steps-line"><ol class="stem-steps" aria-label="' . _('Steps') . '">';
     foreach ($steps as $i => $words) {
         $out .= '<li' . ($i < $now ? ' class="done"' : ($i === $now ? ' aria-current="step"' : '')) . '><span class="stem-step-count">'
             . sprintf(_('Step %1$d of %2$d:'), $i + 1, count($steps)) . ' </span><strong>' . $words . '</strong></li>';
     }
-    return $out . '</ol>';
+    return $out . '</ol>' . $said . '</div>';
 }

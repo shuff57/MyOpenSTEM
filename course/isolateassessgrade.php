@@ -128,9 +128,8 @@
     echo "<div class=breadcrumb>$breadcrumbbase ";
     if (empty($_COOKIE['fromltimenu'])) {
         echo " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
-        echo "<a href=\"gradebook.php?gbmode=" . Sanitize::encodeUrlParam($gbmode) . "&cid=$cid\">Gradebook</a> &gt; ";
     }
-    echo Sanitize::encodeStringForDisplay(sprintf(_('Results for %s'), $name)).'</div>';
+    echo Sanitize::encodeStringForDisplay($name).'</div>';
 
 	/*$query = "SELECT COUNT(imas_users.id) FROM imas_users,imas_students WHERE imas_users.id=imas_students.userid ";
 	$query .= "AND imas_students.courseid=:courseid AND imas_students.section IS NOT NULL";
@@ -187,16 +186,21 @@
 	}
 	
 	$itemAnalysisPage = $aver > 1 ? 'gb-itemanalysis2.php' : 'gb-itemanalysis.php';
-	echo '<div id="headerisolateassessgrade" class="pagetitle stem-title-row"><h1>';
-	echo Sanitize::encodeStringForDisplay($name).'</h1>';
 	$stemByQuestion = '<a class="abutton" href="'.$itemAnalysisPage.'?cid='.$cid.'&amp;aid='.$aid.'">'._('Results by question').'</a>';
-	if ($aver <= 1) { // the old player has no line of its own to put it on
-		echo '<div class="stem-title-actions">', $stemByQuestion, '</div>';
-	}
-	echo '</div>';
 	if ($isteacher) {
 		require_once '../includes/stemassignment.php';
-		echo stemAssignmentTabs($cid, $aid, $aver > 1, 'results');
+		$stm = $DBH->prepare("SELECT name,avail,startdate,enddate,date_by_lti,ver,submitby,password,ptsposs,itemorder,
+			EXISTS(SELECT 1 FROM imas_assessment_records AS r JOIN imas_students AS s ON s.userid=r.userid AND s.courseid=a.courseid WHERE r.assessmentid=a.id)
+			OR EXISTS(SELECT 1 FROM imas_assessment_sessions AS o JOIN imas_students AS s ON s.userid=o.userid AND s.courseid=a.courseid WHERE o.assessmentid=a.id) AS taken
+			FROM imas_assessments AS a WHERE id=?");
+		$stm->execute([$aid]);
+		$stemRow = $stm->fetch(PDO::FETCH_ASSOC);
+		echo stemAssignmentHead($cid, $aid, $stemRow, 'results', ['taken' => $stemRow['taken'], 'empty' => $stemRow['itemorder'] === '']);
+	} else {
+		echo '<div id="headerisolateassessgrade" class="pagetitle"><h1>', Sanitize::encodeStringForDisplay($name), '</h1></div>';
+	}
+	if ($aver <= 1) { // the old player has no line of its own to put it on
+		echo '<p>', $stemByQuestion, '</p>';
 	}
 
 	ob_start(); // shown under the scores: who has finished comes first
@@ -211,14 +215,15 @@
 	}
 	$stemGradeTools = ob_get_clean();
 
-	$stemFacts = [$totalpossible . ' ' . ($totalpossible == 1 ? _('point') : _('points'))];
-	if ($enddate > 0 && $enddate < 2000000000) {
+	// the head already says this to a teacher; a tutor has no head
+	$stemFacts = $isteacher ? [] : [$totalpossible . ' ' . ($totalpossible == 1 ? _('point') : _('points'))];
+	if (!$isteacher && $enddate > 0 && $enddate < 2000000000) {
 		$stemFacts[] = sprintf($enddate > $now ? _('Due %s') : _('Was due %s'), stemDate($enddate));
 	}
 	// one line: who has finished, then these. The old player has no list of names to say it over
 	$stemPicks = $canShowInProgress || ($hassection && empty($tutorsection));
 	if ($stemPicks || $aver <= 1) {
-		echo '<p>', $aver > 1 ? '' : stemBits($stemFacts) . ' ';
+		echo '<p>', $aver > 1 || !$stemFacts ? '' : stemBits($stemFacts) . ' ';
 	}
 	// the pass mark in percent, which a rounded percent must not seem to reach
 	$stemMarks = [];
@@ -390,18 +395,16 @@
 			$stemMay['message'] = stemMessageSetting($cid) < 4;
 			$stemMay['messageAll'] = $stemMay['message'] ? $here . '&masssend=Message&nolimit=true' : '';
 			$stemMay['time'] = $here . '&massexception=1';
-			foreach (count($groups['grade']) > 0 ? stemWaitingList($cid) : [] as $item) {
-				if ($item['aid'] == $aid && isset($names[$item['uid']])) {
-					$stemMay['grade'] = '../' . stemWaitingUrl($cid, $item);
-					break;
-				}
-			}
+			$stemMay['grade'] = count($groups['grade']) == 0 ? '' : stemGradeButton(array_filter(stemWaitingList($cid), function ($item) use ($aid, $names) {
+				return $item['aid'] == $aid && isset($names[$item['uid']]);
+			}), $cid, '../', 'abutton primary');
+			$stemMay['said'] = $secfilter == -1; // one section's numbers are not the ones in the head
 		}
 		echo stemGroupList($groups, $names, $detail, $stemWhen, "../assess2/gbviewassess.php?cid=$cid&aid=$aid&from=isolate", $stemScores, $stemFacts, $stemMay);
 		//opened already when the teacher has just changed what the table shows, or there's work to submit
 		$stemTableOpen = $hasUA > 0 || isset($_GET['secfilter']) || isset($_GET['scoretype']);
 		echo '<details class="stem-scores"' . ($stemTableOpen ? ' open' : '') . '><summary>'
-			. _('Time spent, feedback and actions for several students') . '</summary>';
+			. _('More for this assignment') . '</summary>';
 	}
 
 	if ($hasUA > 0) {
@@ -413,7 +416,7 @@
 	}
 	echo '<form method="post" id="sform" action="isolateassessgrade.php?cid='.$cid.'&aid='.$aid.'">';
 
-    echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261223\"></script>\n";
+    echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261224\"></script>\n";
     
     
     if ($isteacher || ($istutor && ($tutoredit&1) == 1)) {
@@ -474,16 +477,16 @@
 			echo "<tr class=odd onMouseOver=\"this.className='highlight'\" onMouseOut=\"this.className='odd'\">";
 		}
 		$lc++;
-		echo '<td><label><input type=checkbox name="stus[]" value="'.Sanitize::onlyInt($line['userid']).'"> ';
+		echo '<td data-sort="', Sanitize::encodeStringForDisplay($line['LastName'] . ', ' . $line['FirstName']), '"><label><input type=checkbox name="stus[]" value="'.Sanitize::onlyInt($line['userid']).'"> ';
 		if ($line['locked']>0) {
 			echo '<span style="text-decoration: line-through;">';
-			printf("<span class='pii-full-name'>%s, %s</span></span>",
-				Sanitize::encodeStringForDisplay($line['LastName']),
-				Sanitize::encodeStringForDisplay($line['FirstName']));
+			printf("<span class='pii-full-name'>%s %s</span></span>",
+				Sanitize::encodeStringForDisplay($line['FirstName']),
+				Sanitize::encodeStringForDisplay($line['LastName']));
 		} else {
-			printf("<span class='pii-full-name'>%s, %s</span>",
-				Sanitize::encodeStringForDisplay($line['LastName']),
-				Sanitize::encodeStringForDisplay($line['FirstName']));
+			printf("<span class='pii-full-name'>%s %s</span>",
+				Sanitize::encodeStringForDisplay($line['FirstName']),
+				Sanitize::encodeStringForDisplay($line['LastName']));
 		}
 		echo '</label></td>';
 		if ($hassection && !$hidesection) {

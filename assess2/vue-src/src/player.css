@@ -22,7 +22,7 @@
   --ap-warning: #8a5300;
   --ap-radius: var(--stem-radius, 4px);
   --ap-radius-sm: 3px;
-  --ap-radius-lg: 6px;
+  --ap-radius-lg: var(--stem-panel-radius, 12px);
   --ap-shadow: none;
 
   background: var(--ap-page);
@@ -148,7 +148,7 @@ body:has(#app.assess-player) {
   gap: 7px;
   min-width: 0;
   min-height: 44px;
-  margin-block-start: .825rem;
+  margin-block-start: 3px;
 }
 #app.assess-player .assess-header-actions:empty {
   display: none;
@@ -168,7 +168,7 @@ body:has(#app.assess-player) {
   gap: 5px;
   flex: 0 1 auto;
   min-width: 0;
-  margin-block-start: .825rem;
+  margin-block-start: 3px;
 }
 #app.assess-player .assess-header-tools button,
 #app.assess-player .assess-header-tools a.noextlink,
@@ -249,6 +249,10 @@ body:has(#app.assess-player) {
   flex: 1 1 240px;
   min-width: 0;
 }
+/* the numbers and what is left share a line when both fit */
+#app.assess-player #skip-question-header:has(.qsteps) > .flexrow {
+  flex-basis: auto;
+}
 #app.assess-player #skip-question-select,
 #app.assess-player #drill-question-select {
   display: flex;
@@ -292,6 +296,11 @@ body:has(#app.assess-player) {
   padding: 0;
   background: none;
   color: var(--stem-action);
+}
+/* the same box as "More" on the other pages */
+#app.assess-player .assess-header-tools .menubutton button.nobutton {
+  border: 1px solid var(--stem-control-border);
+  background: var(--ap-surface);
 }
 #app.assess-player .menubutton ul {
   border: 1px solid var(--ap-border);
@@ -589,6 +598,9 @@ body:has(#app.assess-player) {
   padding-inline: 4px;
 }
 #app.assess-player .submit-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
   margin-inline-start: 0;
 }
 
@@ -606,7 +618,7 @@ body:has(#app.assess-player) {
   display: flex;
   flex-flow: row wrap;
   align-items: center;
-  gap: 8px;
+  gap: 8px 16px;
   margin: 12px 0 0;
 }
 #app.assess-player .submitbtnwrap button {
@@ -792,6 +804,7 @@ body:has(#app.assess-player) {
   bottom: 0;
   z-index: 2;
   justify-content: flex-start;
+  gap: 8px 16px;
   margin: 16px -20px -20px;
   padding: 10px 20px;
   border-width: 1px 0 0;
@@ -804,6 +817,10 @@ body:has(#app.assess-player) {
 }
 #app.assess-player .completion-bar button {
   margin: 0;
+}
+#app.assess-player .turn-in-bar .turn-in-previous {
+  min-height: 44px;
+  margin-inline-start: auto;
 }
 #app.assess-player .page-next-link {
   display: inline-flex;
@@ -919,9 +936,6 @@ body:has(#app.assess-player) {
   border-start-start-radius: 0;
   border-start-end-radius: 0;
 }
-#app.assess-player .setting-key {
-  font-weight: 700;
-}
 #app.assess-player .settings-list .flexrow {
   align-items: flex-start;
   gap: 10px;
@@ -955,7 +969,6 @@ body:has(#app.assess-player) {
 }
 #app.assess-player .launch-actions .primary {
   min-width: 160px;
-  min-height: 48px;
 }
 /* the way back stands under the button, not beside it */
 #app.assess-player .launch-actions button.linkbutton {
@@ -1019,15 +1032,19 @@ body:has(#app.assess-player) {
   height: 0.9em;
   vertical-align: -0.1em;
 }
+#app.assess-player .turned-in-mark svg polyline {
+  stroke: var(--ap-success);
+}
 #app.assess-player .summary-header:not(:has(.summary-header-actions)) {
   border-bottom: 0;
   padding-bottom: 0;
 }
+#app.assess-player .stem-next-due {
+  flex-direction: column;
+}
 #app.assess-player .next-due-when {
-  display: block;
-  margin-top: 4px;
-  color: var(--ap-muted);
   font-size: 0.95rem;
+  font-weight: 400;
 }
 #app.assess-player .score-fold > summary {
   display: list-item;
@@ -1139,12 +1156,19 @@ body:has(#app.assess-player) {
 }
 #app.assess-player .dialog .dialog-title {
   margin: 0;
-  padding: 16px 16px 0;
+  padding: 24px 24px 0;
   font-size: 1.3rem;
   line-height: 1.3;
 }
 #app.assess-player .dialog .pane-body {
-  padding: 16px;
+  padding: 24px;
+}
+#app.assess-player .dialog .pane-body > p {
+  margin: 0;
+  padding: 0;
+}
+#app.assess-player .dialog p + .flexright {
+  margin-top: 24px;
 }
 #app.assess-player .dialog-title + .pane-body {
   padding-top: 8px;
@@ -1160,7 +1184,7 @@ body:has(#app.assess-player) {
 /* the two answers to "are you sure" are far enough apart that a slip does not end the quiz */
 @media only screen and (max-width: 480px) {
   #app.assess-player .dialog .flexright {
-    flex-direction: column;
+    flex-direction: column-reverse;
     align-items: stretch;
   }
 }
@@ -1232,7 +1256,6 @@ body:has(#app.assess-player) {
   #app.assess-player .skip-question-card,
   #app.assess-player .questionwrap.questionpane {
     padding: 14px;
-    border-radius: var(--ap-radius);
   }
   #app.assess-player .question-card .full-question-header {
     padding-bottom: 10px;
@@ -1250,16 +1273,17 @@ body:has(#app.assess-player) {
   #app.assess-player .closed-actions button {
     width: 100%;
   }
-  #app.assess-player .launch-actions .primary {
-    min-height: 52px;
-  }
   #app.assess-player .launch-actions button.linkbutton {
     flex-basis: auto;
     text-align: center;
   }
   body.stem-paper-shell:has(#app.assess-player) #ehdd,
-  #app.assess-player :is(.answer-note, [id^="p"] > .noticetext) {
+  #app.assess-player .answer-note {
     font-size: 0.9rem;
+  }
+  /* two lines about an answer that can't be read must not push the button from under a finger */
+  #app.assess-player .answer-note.reserve {
+    min-height: 38px;
   }
   #app.assess-player .turn-in-bar {
     gap: 4px;
@@ -1280,7 +1304,7 @@ body:has(#app.assess-player) {
     gap: 0 4px;
     align-items: center;
     margin-bottom: 10px;
-    padding: 0;
+    padding: 0 0 12px;
     border-bottom: 0;
   }
   #app.assess-player #assess-header.one-line .assess-back {
@@ -1288,9 +1312,9 @@ body:has(#app.assess-player) {
     align-items: center;
     justify-content: center;
     grid-column: 1;
-    min-width: 32px;
+    min-width: 44px;
     min-height: 48px;
-    margin-inline-start: -8px;
+    margin-inline-start: -14px;
     color: var(--stem-action);
   }
   #app.assess-player #assess-header.one-line .assess-header-title {
@@ -1328,7 +1352,7 @@ body:has(#app.assess-player) {
     position: absolute;
     inset: auto 0 0;
     width: 100%;
-    height: 3px;
+    height: 6px;
     margin: 0;
   }
   #app.assess-player #assess-header.one-line .assess-header-tools {
@@ -1350,25 +1374,6 @@ body:has(#app.assess-player) {
     grid-row: 3;
     margin: 6px 0 10px;
   }
-  /* which question, and what is left of it, share a line; the numbers have the next one */
-  #app.assess-player #skip-question-header:has(.qsteps) {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 0 12px;
-    padding-bottom: 10px;
-  }
-  #app.assess-player #skip-question-header:has(.qsteps) :is(.flexrow, #skip-question-select) {
-    display: contents;
-  }
-  #app.assess-player #skip-question-header .qsteps {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-  #app.assess-player #skip-question-header:has(.qsteps) .headericons {
-    grid-column: 2;
-    grid-row: 1;
-    width: auto;
-  }
 }
 
 @media only screen and (max-width: 380px) {
@@ -1376,7 +1381,6 @@ body:has(#app.assess-player) {
   #app.assess-player .skip-question-card,
   #app.assess-player .questionwrap.questionpane,
   #app.assess-player .questionpane.introtext,
-  #app.assess-player .settings-list,
   #app.assess-player .completion-bar {
     padding-left: 12px;
     padding-right: 12px;
@@ -1390,10 +1394,6 @@ body:has(#app.assess-player) {
   #app.assess-player #skip-question-select #qprev,
   #app.assess-player #drill-question-select #qprev {
     margin-left: 5px;
-  }
-  #app.assess-player .headericons {
-    width: 100%;
-    justify-content: flex-start;
   }
   #app.assess-player .scorelist th,
   #app.assess-player .scorelist td {
@@ -1464,7 +1464,7 @@ body.stem-paper-shell:has(#app.assess-player .one-box:focus-within :is(.scoreres
     padding-bottom: 0;
   }
   body.stem-paper-shell #app.assess-player #assess-header.one-line h1 {
-    margin-bottom: 8px;
+    margin-bottom: 20px;
   }
   #app.assess-player #assess-header.one-line .assess-header-title {
     display: grid;
@@ -1491,7 +1491,9 @@ body.stem-paper-shell:has(#app.assess-player .one-box:focus-within :is(.scoreres
 /* What was wrong with the typed answer sits on its own line under the box */
 #app.assess-player [id^="p"] > .noticetext {
   display: block;
-  margin-top: 6px;
+  margin-top: 2px;
+  line-height: 1.4;
+  color: var(--ap-danger) !important; /* over the old sheet's own red */
 }
 
 /* an answer that could not be read is marked on the box itself */
@@ -1505,9 +1507,6 @@ body.stem-paper-shell:has(#app.assess-player .one-box:focus-within :is(.scoreres
 #app.assess-player .assess-progress > span {
   flex: none;
   border-radius: 0;
-}
-#app.assess-player .assess-progress > .assess-progress-retry {
-  opacity: 0.4;
 }
 @media only screen and (max-width: 640px) {
   #app.assess-player #assess-header {
@@ -1531,9 +1530,7 @@ body.stem-paper-shell:has(#app.assess-player .one-box:focus-within :is(.scoreres
 #app.assess-player :is(h1, h2, h3) {
   font-family: var(--stem-font, Georgia, serif);
 }
-
-/* after turning in, the next assignment is the one filled button; the way back to the class reads as a link */
-#app.assess-player .summary-score-total .back-to-class {
-  display: inline-flex; align-items: center; min-height: 44px; border: 0; background: none; padding: 0;
-  color: var(--stem-action); text-decoration: underline; font-weight: 400;
+/* a long name fills the line before it breaks */
+#app.assess-player .summary-header h1 {
+  text-wrap: wrap;
 }

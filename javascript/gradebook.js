@@ -379,6 +379,7 @@ function stemSelecting(form, selector) {
 		count();
 	}
 	function count() {
+		boxes().forEach(function (box) { if (box.closest("tr").hidden) { box.checked = false; } }); // "Select all" means the ones on the page
 		var ticked = boxes().filter(function (box) { return box.checked; }).length;
 		bar.querySelector(".stem-ticked").textContent = ticked;
 		bar.querySelectorAll(".stem-needs-tick").forEach(function (button) { button.disabled = ticked === 0; });
@@ -450,6 +451,19 @@ function stemGradebook() {
 		cell.removeAttribute("aria-sort");
 		cell.direction = "descending"; // turned round by the press
 		button.click();
+	}
+	// only the students who may need help, and the button says a filter is on
+	var help = document.getElementById("stem-gb-help");
+	if (help) {
+		var said = document.querySelector("#stem-gb-filter > summary"), plain = said.textContent;
+		var narrow = function () {
+			Array.from(table.tBodies[0].rows).forEach(function (row) {
+				row.hidden = help.value !== "" && !row.querySelector(".stem-help-mark") && !row.classList.contains("stem-gb-average");
+			});
+			said.textContent = help.value === "" ? plain : _("Filter (on)");
+		};
+		help.addEventListener("change", narrow);
+		narrow(); // coming back with Back: the browser keeps the choice
 	}
 	pick.addEventListener("change", function () {
 		show();

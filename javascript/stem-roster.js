@@ -9,12 +9,28 @@
 
 	function boxes() { return Array.prototype.slice.call(form.querySelectorAll('input[name="checked[]"]')); }
 	function update() {
-		var list = boxes();
+		var list = boxes().filter(function (box) {
+			if (box.closest('tr').hidden) { box.checked = false; return false; } // "Select all" means the ones on the page
+			return true;
+		});
 		var ticked = list.filter(function (box) { return box.checked; }).length;
 		all.checked = ticked > 0 && ticked === list.length;
 		all.indeterminate = ticked > 0 && ticked < list.length;
 		bar.querySelector('.stem-ticked').textContent = ticked;
-		bar.hidden = ticked === 0;
+		bar.hidden = ticked === 0 && !form.classList.contains('stem-selecting');
+		bar.querySelectorAll(':scope > button:not(.stem-roster-clear), :scope > .dropdown > button').forEach(function (button) { button.disabled = ticked === 0; });
+	}
+
+	// only the students who may need help
+	var show = document.getElementById('stem-roster-show');
+	if (show) {
+		var narrow = function () {
+			Array.prototype.forEach.call(table.tBodies[0].rows, function (row) {
+				row.hidden = show.value !== '' && !row.querySelector('.stem-help-mark');
+			});
+			update();
+		};
+		show.addEventListener('change', narrow);
 	}
 	// "Select all" and "Clear" tick the boxes in their own click handlers, so count after those have run
 	form.addEventListener('click', function () { setTimeout(update, 0); });
@@ -33,6 +49,7 @@
 	pick.addEventListener('click', function () { selecting(!form.classList.contains('stem-selecting')); });
 	// coming back with Back: the browser keeps the ticks
 	selecting(boxes().some(function (box) { return box.checked; }));
+	if (show) { narrow(); }
 
 	// The Sort list presses the column's own button, in the heading row that a phone does not show.
 	// The students to look at come first; pressing the heading itself starts at the same end.

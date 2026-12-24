@@ -265,9 +265,10 @@ Alf Magne Kalleland
 		var tableSkipFirst = skipfirst[widgetIndex] !== undefined ? skipfirst[widgetIndex] : 0;
 		var tableSkipLast = skiplast[widgetIndex] !== undefined ? skiplast[widgetIndex] : 0;
 		var tableEvenOdd = evenodd[widgetIndex] === true;
-		if(activeColumn[widgetIndex] && activeColumn[widgetIndex]!=el){
-			if(activeColumn[widgetIndex])activeColumn[widgetIndex].removeAttribute('aria-sort');
-		}
+		// also from the column the page came sorted by
+		Array.prototype.forEach.call(el.parentNode.cells, function(cell) {
+			if (cell != el) { cell.removeAttribute('aria-sort'); }
+		});
 
 		activeColumn[widgetIndex] = el;
 

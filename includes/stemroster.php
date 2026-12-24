@@ -83,29 +83,34 @@ function stemOtherWaysToAdd($cid)
     return $ways;
 }
 
-/** The whole page of a class nobody is in yet */
-function stemEmptyRoster($cid)
+/** The whole page of a class nobody is in yet. $framed: it is inside another site's page. */
+function stemEmptyRoster($cid, $framed)
 {
     global $CFG;
     $byName = !empty($CFG['GEN']['stem_add_students_by_name']) && empty($_COOKIE['fromltimenu']);
     $out = '<section class="stem-roster-empty"><h2>' . _('No students yet') . '</h2>';
     if ($byName) {
-        $out .= '<p>' . _('Type or paste their names and we make a username and password for each one.') . '</p>'
-            . '<p class="stem-stack"><a class="abutton primary" href="addstudents.php?cid=' . intval($cid) . '">' . _('Add students') . '</a></p>';
+        // from a frame the names are typed in a tab of their own, which addstudents.php opens
+        $out .= !$framed ? stemNamesForm($cid)
+            : '<p><a class="abutton primary" href="addstudents.php?cid=' . intval($cid) . '">' . _('Add students') . '</a></p>';
     }
-    $links = [];
-    if (empty($_COOKIE['fromltimenu'])) {
-        foreach (stemOtherWaysToAdd($cid) as [$href, $label]) {
-            $links[] = '<a href="' . Sanitize::encodeStringForDisplay($href) . '">' . $label . '</a>';
-        }
-    }
+    $ways = empty($_COOKIE['fromltimenu']) ? stemOtherWaysToAdd($cid) : [];
     if (LeftHandDevAuth::accessRequestsEnabled($CFG)) {
-        $links[] = '<a href="studentaccess.php?cid=' . intval($cid) . '">' . _('Student access requests') . '</a>';
+        $ways[] = ['studentaccess.php?cid=' . intval($cid), _('Student access requests')];
     }
-    if (count($links) > 0) {
-        $out .= '<p>' . ($byName ? _('Other ways to add them:') : _('Ways to add students:')) . '</p><ul><li>' . implode('</li><li>', $links) . '</li></ul>';
+    $ways = stemWaysHtml($ways);
+    return $out . '</section>' . ($ways === '' ? '' : '<section class="stem-other-ways"><h2>'
+        . ($byName ? _('Other ways to add students') : _('Ways to add students')) . '</h2>' . $ways . '</section>');
+}
+
+/** A short list of links to the ways to add students */
+function stemWaysHtml($ways)
+{
+    $out = '';
+    foreach ($ways as [$href, $label]) {
+        $out .= '<li><a href="' . Sanitize::encodeStringForDisplay($href) . '">' . $label . '</a></li>';
     }
-    return $out . '</section>';
+    return $out === '' ? '' : '<ul>' . $out . '</ul>';
 }
 
 /** The ⋯ menu at the end of a student's row */

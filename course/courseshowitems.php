@@ -185,22 +185,19 @@ function stemWorkState($line, $now)
 /** One assignment on a teacher's class page. The card opens its results, or its questions while it is a draft. */
 function stemWorkCard($line, $i, $parent, $itemid, $thisaddassess, $assessUrl, $preReqNote)
 {
-    global $cid, $stemGroups;
+    global $cid, $stemGroups, $stemWaitingNow;
     $now = time();
     $typeid = Sanitize::onlyInt($line['id']);
     $groups = $stemGroups[$typeid] ?? null;
     $begun = $groups !== null && count($groups['finished']) + count($groups['started']) > 0;
     $state = stemWorkState($line, $now);
     $due = $line['enddate'] == 2000000000 ? _('No due date') : sprintf(_('Due %s'), stemDate($line['enddate']));
-    $tag = '';
     if ($state === 'draft') {
         // work already in it means a teacher took it back, not that it was never given out
         $said = [$begun ? _('Hidden from students') : _('Students can’t see it yet')];
     } else if ($line['date_by_lti'] == 1) {
-        $tag = _('Not open yet');
         $said = [_('Waiting for date to be set via LTI')];
     } else if ($state === 'later') {
-        $tag = _('Not open yet');
         $said = [sprintf(_('Opens %s'), stemDate($line['startdate'])), $due];
     } else if ($state === 'past') {
         $said = [sprintf(_('Was due %s'), stemDate($line['enddate']))];
@@ -216,10 +213,11 @@ function stemWorkCard($line, $i, $parent, $itemid, $thisaddassess, $assessUrl, $
     beginitem(true, $itemid);
     echo '<div class="itemhdr stem-work stem-work-' . $state . '"><div class="title">';
     echo '<b><a href="' . Sanitize::encodeStringForDisplay($url) . '">' . Sanitize::encodeStringForDisplay($line['name']) . '</a></b>';
-    if ($line['ver'] > 1) {
-        echo ' <span class="stem-work-kind">' . ($line['submitby'] === 'by_assessment' ? _('Quiz') : _('Homework')) . '</span>';
+    $kind = $line['submitby'] === 'by_assessment' ? _('Quiz') : _('Homework');
+    if ($line['ver'] > 1 && !preg_match('/\b' . preg_quote($kind, '/') . '$/iu', trim($line['name']))) { // unless the name says it
+        array_unshift($said, $kind);
     }
-    echo '<p class="stem-work-dates">' . ($tag === '' ? '' : '<span class="stem-tag">' . $tag . '</span> ') . stemBits($said) . '</p>';
+    echo '<p class="stem-work-dates">' . stemBits($said) . '</p>';
     echo $preReqNote === '' ? '' : '<p class="stem-work-dates">' . preg_replace('/^<br\/>/', '', $preReqNote) . '</p>';
     echo '</div>';
     if ($groups !== null && ($begun || $state === 'open' || $state === 'past')) { // nobody can start the rest yet
@@ -232,9 +230,10 @@ function stemWorkCard($line, $i, $parent, $itemid, $thisaddassess, $assessUrl, $
                 . '<span class="stem-counts">' . stemFinishedWords($groups) . '</span>';
         }
         if (count($groups['grade']) > 0) {
-            echo ' <a class="stem-work-grade" href="report-ungraded.php?cid=' . $cid . '#waiting-' . $typeid . '">'
-                . sprintf(_('%d to grade'), count($groups['grade'])) . '<span class="sr-only"> '
-                . Sanitize::encodeStringForDisplay(sprintf(_('in %s'), $line['name'])) . '</span></a>';
+            $stemWaitingNow = $stemWaitingNow ?? stemWaitingList($cid);
+            echo ' ' . stemGradeButton(array_filter($stemWaitingNow, function ($item) use ($typeid) {
+                return $item['aid'] == $typeid;
+            }), $cid, '../', 'stem-work-grade', sprintf(_('in %s'), $line['name']));
         }
         echo '</div>';
     }
@@ -1061,7 +1060,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $only = n
                 $stemState = stemItemState($line, $stemStates);
                 $words = stemStatusWords($stemState);
                 if ($showScoreInIcon && $line['ptsposs'] > 0 && isset($line['ptsearned']) && $stemState['state'] === 'done') {
-                    $words .= ' · ' . sprintf(_('Score %s'), stemPercent($line['ptsearned'], $line['ptsposs']));
+                    $words .= ' · ' . sprintf(_('Score: %s'), stemScore($line['ptsearned'], $line['ptsposs']));
                 }
                 $stemStatusLine = '<br><span class="stem-status stem-status-' . $stemState['state'] . '">'
                     . Sanitize::encodeStringForDisplay($words) . '</span>';
@@ -1073,6 +1072,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $only = n
                     && ($line['enddate'] > $now ? $nothidden : $line['reviewdate'] > $now || isset($GLOBALS['stemFeedback'][$typeid]))
                 ) {
                     $does = [];
+                    $note = '';
                     if (isset($GLOBALS['stemFeedback'][$typeid])) {
                         $does[] = ['../' . $GLOBALS['stemFeedback'][$typeid], _('Read feedback')];
                     }
@@ -1080,12 +1080,12 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $only = n
                         $does[] = [$assessUrl, _('Open')];
                     } else if ($line['reviewdate'] > $now) {
                         $does[] = [$assessUrl, _('Practice')];
+                        $note = _('Practice won’t count');
                     }
                     if ($showScoreInIcon && $line['ptsposs'] > 0 && isset($line['ptsearned']) && $stemState['state'] === 'done') {
-                        $words = stemPercent($line['ptsearned'], $line['ptsposs']);
+                        $words = sprintf(_('Score: %s'), stemScore($line['ptsearned'], $line['ptsposs']));
                     }
-                    $GLOBALS['stemDone'][$typeid] = stemWorkRow($line['name'], '<span class="stem-status stem-status-'
-                        . $stemState['state'] . '">' . Sanitize::encodeStringForDisplay($words) . '</span>', $does);
+                    $GLOBALS['stemDone'][$typeid] = stemWorkRow($line['name'], stemBits(array_filter([$words, $note])), $does);
                     continue;
                 }
             }
@@ -2079,7 +2079,7 @@ function stemAddLinks($blk, $tb)
     return [
         ['addinlinetext' . $to, _('Text')],
         ['addlinkedtext' . $to, _('Link or file')],
-        ['addblock' . $to, _('Folder (block)')],
+        ['addblock' . $to, _('Folder')],
         ['addforum' . $to, _('Forum')],
         ['addwiki' . $to, _('Wiki')],
         ['adddrillassess' . $to, _('Drill')],

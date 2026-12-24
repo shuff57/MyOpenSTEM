@@ -40,7 +40,7 @@ if (isset($_POST['cat'])) {
     function addtolist($d, $addtxt = '') {
         global $cid, $foundlist;
         $out = '<li><a href="../assess2/gbviewassess.php?cid='.$cid.'&amp;aid='.$d['id'].'&amp;uid='.$d['userid'].'&amp;from=waiting" target="_blank" rel="noopener">';
-        $out .= Sanitize::encodeStringForDisplay(sprintf(_('%s for %s, %s'), $d['name'], $d['LastName'], $d['FirstName']));
+        $out .= Sanitize::encodeStringForDisplay(sprintf(_('%s for %s'), $d['name'], $d['FirstName'] . ' ' . $d['LastName']));
         $out .= '</a> '.Sanitize::encodeStringForDisplay($addtxt).'</li>';
         $foundlist[] = $out;
     }
@@ -124,7 +124,7 @@ $gbcats = $stm->fetchAll(PDO::FETCH_KEY_PAIR);
 
 require_once "../includes/stemprogress.php";
 
-$pagetitle = _('To grade');
+$pagetitle = _('Grade work');
 
 $curBreadcrumb = $breadcrumbbase;
 $curBreadcrumb .= "<a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
@@ -167,7 +167,7 @@ echo '<div class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
 
 echo stemWaitingHtml(stemWaitingList($cid), $cid);
 
-echo '<details class="stem-grade-more"><summary>'._('Find other work or change a score').'</summary>';
+echo '<details class="stem-grade-more"><summary>'._('Change a score already given').'</summary>';
 echo '<form id="grade-search" class="cpmid stem-grade-search" method="post">';
 echo '<div class="stem-gradebook-filters">';
 echo '<label>'._('Gradebook category');

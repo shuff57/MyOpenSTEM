@@ -15,13 +15,25 @@ function tzdate($string, $time)
 }
 
 /**
- * "Fri, Dec 25", "Fri, Dec 25, 10:00 am", "Fri, Dec 25, 2026". The time is left out when it is 11:59 pm, the
- * end of the day, and the year when it is this one. The spaces don't break, so a date stays on one line.
+ * "Fri, Dec 25, 11:59 PM", "Wed, Aug 4, 2027, 10:00 AM". The year is left out inside the school year it is now.
+ * The spaces don't break, so a date stays on one line.
  */
 function stemDate($time, $now = null)
 {
-    $clock = tzdate('g:i a', $time);
-    return stemDay($time, $now) . ($clock === '11:59 pm' ? '' : stemOneLine(', ' . $clock));
+    return stemDay($time, $now) . stemOneLine(', ' . tzdate('g:i A', $time));
+}
+
+/** The day, with its time of day on hover and for a screen reader: for a table with a date in every row. HTML. */
+function stemDayTimed($time, $now = null)
+{
+    return '<time datetime="' . gmdate('Y-m-d\TH:i:s\Z', $time) . '" title="' . stemDate($time, $now) . '">' . stemDay($time, $now)
+        . '<span class="sr-only">' . stemOneLine(', ' . tzdate('g:i A', $time)) . '</span></time>';
+}
+
+/** The year a school year starts in: one runs from July to June */
+function stemSchoolYear($time)
+{
+    return (int) tzdate('Y', $time) - ((int) tzdate('n', $time) < 7 ? 1 : 0);
 }
 
 /**
@@ -94,11 +106,19 @@ function stemNoteDueTime($cid, $before, $due)
 /** The day alone, for something that has no time worth reading: "Fri, Dec 25" */
 function stemDay($time, $now = null)
 {
-    $year = tzdate('Y', $time) === tzdate('Y', $now ?? time()) ? '' : ', Y';
+    $year = stemSchoolYear($time) === stemSchoolYear($now ?? time()) ? '' : ', Y';
     return stemOneLine(tzdate('D, M j' . $year, $time));
 }
 
-/** The same as stemDate, with how soon it is for the coming week: "Fri, Dec 25 (in 2 days)". For students. */
+/** "today", "yesterday" or "8 days ago", with the day and time to point at. HTML. */
+function stemDaysAgo($time)
+{
+    $days = (int) round((strtotime(tzdate('Y-m-d', time())) - strtotime(tzdate('Y-m-d', $time))) / 86400);
+    return '<time datetime="' . gmdate('Y-m-d\TH:i:s\Z', $time) . '" title="' . stemDate($time) . '">'
+        . ($days <= 0 ? _('today') : ($days === 1 ? _('yesterday') : sprintf(_('%d days ago'), $days))) . '</time>';
+}
+
+/** The same as stemDate, with how soon it is for the coming week: "Fri, Dec 25, 11:59 PM (in 2 days)". For students. */
 function stemDateSoon($time, $now = null)
 {
     $now = $now ?? time();
@@ -116,12 +136,32 @@ function stemOneLine($words)
     return str_replace(' ', "\u{A0}", $words);
 }
 
-/** "Due Fri, Dec 25 · 4 questions": on a narrow screen it breaks between the parts, not inside one. A named part gets its name as a class. */
-function stemBits($parts)
+/**
+ * "Due Fri, Dec 25, 11:59 PM · 4 questions": on a narrow screen it breaks between the parts, not inside one, and no dot
+ * is left at the end or the start of a line. A named part gets its name as a class.
+ * @param bool $html the parts are HTML already
+ */
+function stemBits($parts, $html = false)
 {
-    return implode(' · ', array_map(function ($part, $class) {
-        return '<span class="stem-bit' . (is_string($class) ? ' ' . $class : '') . '">' . Sanitize::encodeStringForDisplay($part) . '</span>';
-    }, $parts, array_keys($parts)));
+    $out = '';
+    foreach ($parts as $class => $part) {
+        $out .= '<span class="stem-bit' . (is_string($class) ? ' ' . $class : '') . '">'
+            . ($out === '' ? '' : '<span class="stem-dot"> · </span>') . ($html ? $part : Sanitize::encodeStringForDisplay($part)) . '</span>';
+    }
+    return '<span class="stem-bits">' . $out . '</span>';
+}
+
+/** "Whitfield,&nbsp;Sam", as the gradebook keeps it, the way people say it: "Sam Whitfield". Lists stay in order of the last name. */
+function stemFirstLast($name)
+{
+    $parts = preg_split('/,(?:&nbsp;|\s)*/u', $name, 2);
+    return count($parts) == 2 && $parts[1] !== '' ? $parts[1] . ' ' . $parts[0] : $name;
+}
+
+/** The class's name, quiet beside the title of one of its tabs. Pages under a tab have their way back instead. HTML. */
+function stemTitleClass($name)
+{
+    return ' <span class="stem-title-class">' . Sanitize::encodeStringForDisplay($name) . '</span>';
 }
 
 /**
@@ -185,7 +225,7 @@ function stemExceptionNote($kind)
 /** The small speech bubble that says the teacher wrote feedback. $label '' leaves it to the words beside it. */
 function stemFeedbackSign($label = null)
 {
-    $label = Sanitize::encodeStringForDisplay($label ?? _('has feedback'));
+    $label = Sanitize::encodeStringForDisplay($label ?? _('Has a comment'));
     return ' <span class="stem-feedback-sign"' . ($label === '' ? '' : ' title="' . $label . '"') . '>'
         . '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true" focusable="false"><path d="M2.5 2.5h11v8h-6l-3 3v-3h-2z"/></svg>'
         . ($label === '' ? '' : '<span class="sr-only">' . $label . '</span>') . '</span>';

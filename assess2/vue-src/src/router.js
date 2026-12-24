@@ -57,6 +57,14 @@ const router = createRouter({
       beforeEnter: (to, from, next) => {
         // if no active attempt, route to launch
         if (store.inProgress) {
+          // "Practice question 4" starts there
+          const asked = Number(new URLSearchParams(window.location.search).get('q'));
+          if (['launch', 'closed'].includes(from.name) && to.params.qn === '1' &&
+            asked > 1 && asked <= store.assessInfo.questions.length
+          ) {
+            next({ path: '/skip/' + asked, replace: true });
+            return;
+          }
           next();
         } else {
           next({ path: '/', replace: true });

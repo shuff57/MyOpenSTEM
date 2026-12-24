@@ -109,7 +109,7 @@ body.stem-reporting {
     max-inline-size: 100%;
     overflow-x: auto;
     border: 1px solid var(--stem-border);
-    border-radius: var(--stem-radius);
+    border-radius: var(--stem-panel-radius);
     background: var(--stem-surface);
 }
 

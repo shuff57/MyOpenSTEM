@@ -408,22 +408,15 @@ function stemItemState($line, $states)
  * @param string $root      path from the current page to the site root, e.g. "../"
  * @param array  $classes   cid => class name, to name the class on the home page; empty on a class page
  * @param array  $missed    past due and never turned in, listed apart: it is not something to do
- * @param array  $progress  how far the student is in one class: 'done' of 'total'
  */
-function stemTodoList($work, $root, $classes = [], $missed = [], $progress = [])
+function stemTodoList($work, $root, $classes = [], $missed = [])
 {
     $now = time();
     usort($work, function ($a, $b) {
         return [$a['enddate'], $a['name']] <=> [$b['enddate'], $b['name']];
     });
-    $out = '<section class="stem-todo" aria-labelledby="stem-todo-heading"><div class="stem-todo-head"><h2 id="stem-todo-heading">'
+    $out = '<section class="stem-todo" aria-labelledby="stem-todo-heading"><h2 id="stem-todo-heading">'
         . _('To do') . '</h2>';
-    if (!empty($progress['total'])) {
-        $out .= '<p class="stem-todo-progress">' . sprintf(_('%1$d of %2$d done'), $progress['done'], $progress['total'])
-            . ' <span class="stem-bar" aria-hidden="true"><span style="inline-size:'
-            . round(100 * $progress['done'] / $progress['total']) . '%"></span></span></p>';
-    }
-    $out .= '</div>';
     if (count($work) == 0) {
         return $out . '<p class="stem-todo-none">' . _('Nothing due right now.') . '</p></section>'
             . stemMissedList($missed, $root, $classes);
@@ -452,18 +445,27 @@ function stemTodoList($work, $root, $classes = [], $missed = [], $progress = [])
     return $out . '</ul></section>' . stemMissedList($missed, $root, $classes);
 }
 
+/** "1 of 4 done" with its bar: how far a student is in one class. HTML, '' when nothing has opened yet. */
+function stemProgressWords($progress)
+{
+    return empty($progress['total']) ? '' : '<p class="stem-todo-progress">'
+        . sprintf(_('%1$d of %2$d done'), $progress['done'], $progress['total'])
+        . ' <span class="stem-bar" aria-hidden="true"><span style="inline-size:'
+        . round(100 * $progress['done'] / $progress['total']) . '%"></span></span></p>';
+}
+
 /**
- * One card with buttons of its own, beside the To do cards.
+ * One card with buttons of its own, beside the To do cards. Like those it opens wherever it is pressed.
  * @param string $words   HTML: what stands under the name
  * @param array  $does    [[url, label], ...], the likeliest first
+ * @param int    $opens   which of those the rest of the card stands for
  */
-function stemWorkRow($name, $words, $does, $class = 'stem-card-name')
+function stemWorkRow($name, $words, $does, $class = 'stem-card-name', $opens = 0)
 {
-    $out = '<li class="stem-card"><div class="stem-card-words"><span class="' . $class . '">' . Sanitize::encodeStringForDisplay($name)
-        . '</span>' . ($words === '' ? '' : ' <span class="stem-todo-meta">' . $words . '</span>') . '</div>';
+    $out = '<li class="stem-card"><div class="stem-card-words"><span class="' . $class . '">' . Sanitize::encodeStringForDisplay($name) . '</span>' . ($words === '' ? '' : ' <span class="stem-todo-meta">' . $words . '</span>') . '</div>';
     $links = [];
-    foreach ($does as [$url, $label]) {
-        $links[] = '<a class="stem-practice" href="' . Sanitize::encodeStringForDisplay($url) . '">' . $label
+    foreach ($does as $i => [$url, $label]) {
+        $links[] = '<a class="stem-practice' . ($i === $opens ? ' stem-card-main' : '') . '" href="' . Sanitize::encodeStringForDisplay($url) . '">' . $label
             . '<span class="sr-only"> ' . Sanitize::encodeStringForDisplay($name) . '</span></a>';
     }
     return $out . ($links ? '<div class="stem-card-do">' . implode(' ', $links) . '</div>' : '') . '</li>';
@@ -530,8 +532,21 @@ function stemMissedList($missed, $root, $classes = [])
     usort($missed, function ($a, $b) {
         return [$b['enddate'], $a['name']] <=> [$a['enddate'], $b['name']];
     });
-    $out = '<section class="stem-todo stem-missed" aria-labelledby="stem-missed-heading"><h2 id="stem-missed-heading">'
-        . _('Past due, not turned in') . '</h2><ul>';
+    // someone who has just joined did not miss what was due before that (said for the rest of this visit)
+    $before = array_filter($missed, function ($m) {
+        return $m['enddate'] < ($_SESSION['stemjoinedat'][$m['cid']] ?? 0);
+    });
+    return stemMissedSection(array_diff_key($missed, $before), 'stem-missed', _('Past due, not turned in'), $root, $classes)
+        . stemMissedSection($before, 'stem-before', _('Due before you joined'), $root, $classes);
+}
+
+function stemMissedSection($missed, $id, $heading, $root, $classes)
+{
+    if (!$missed) {
+        return '';
+    }
+    $out = '<section class="stem-todo stem-missed" aria-labelledby="' . $id . '-heading"><h2 id="' . $id . '-heading">'
+        . $heading . '</h2><ul>';
     foreach ($missed as $m) {
         $meta = [sprintf(_('Was due %s'), stemDate($m['enddate']))];
         if (isset($classes[$m['cid']])) {
@@ -540,15 +555,15 @@ function stemMissedList($missed, $root, $classes = [])
         $does = [];
         $ask = stemAskUrl($m['cid'], $m['name'], $root);
         if ($ask !== '') {
-            $does[] = [$ask, _('Ask to turn it in')];
+            $does[] = [$ask, _('Ask for more time')];
         } else {
-            $meta[] = _('Ask your teacher to reopen it');
+            $meta[] = _('Ask your teacher for more time');
         }
         if (!empty($m['url'])) {
             $does[] = [$root . $m['url'], _('Practice')];
             $meta[] = _('Practice won’t count');
         }
-        $out .= stemWorkRow($m['name'], '<span class="stem-tag">' . _('Past due') . '</span> ' . stemBits($meta), $does, 'stem-missed-name');
+        $out .= stemWorkRow($m['name'], stemBits($meta), $does, 'stem-missed-name', count($does) - 1);
     }
     return $out . '</ul></section>';
 }

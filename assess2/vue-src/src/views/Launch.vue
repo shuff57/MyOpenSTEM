@@ -129,7 +129,7 @@
           class="linkbutton"
           @click="exitAssess"
         >
-          {{ $t(aInfo.is_diag ? 'closed-exit' : 'assessment-back_to_course') }}
+          {{ $t('closed-exit') }}
         </button>
       </p>
     </div>
@@ -246,7 +246,8 @@ export default {
         );
     },
     hasExit () {
-      return (window.exiturl && window.exiturl !== '');
+      // everywhere else the line over the title is the way back
+      return this.aInfo.is_diag && window.exiturl && window.exiturl !== '';
     },
     canAddWork () {
       return ((!this.aInfo.has_active_attempt ||

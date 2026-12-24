@@ -121,7 +121,7 @@ $vueData = array(
 <div id="app" class="skipmathrender" v-cloak>
 	<label for=name class=form><?php echo _('Assignment name'); ?></label>
 	<span class=formright>
-		<input type=text size=30 name=name id=name v-model="name" required>
+		<input type=text size=30 name=name id=name v-model="name" required<?= $isNewAssessment ? ' placeholder="' . _('Week 1 practice') . '"' : '' ?>>
 	</span><br class=form />
 
 	<?php if ($isNewAssessment) { ?>
@@ -140,6 +140,7 @@ $vueData = array(
 		<input type="date" id="duedate" name="duedate" value="<?php echo date('Y-m-d', strtotime($edate)); ?>">
 		<label for="duetime" class="sr-only"><?php echo _('Due time'); ?></label>
 		<input type="time" id="duetime" name="duetime" value="<?php echo date('H:i', strtotime($etime)); ?>">
+		<span class="stem-field-note" data-stem-weekday="duedate" aria-live="polite"></span>
 	</span><br class="form">
 	<?php } ?>
     <details class="stem-assessment-advanced">
@@ -148,11 +149,15 @@ $vueData = array(
 	<?php } ?>
 
 	<div<?= $isNewAssessment ? ' hidden' : '' ?>>
-	<span class=form id=showlabel><?php echo _('Visible to students');?></span>
+	<span class=form id=showlabel><?php echo _('Who can see it');?></span>
 	<div class="formright stem-choices" role=radiogroup aria-labelledby=showlabel>
-		<label><input type=radio name="avail" value="0" v-model="avail" /> <?php echo _('Hidden');?></label>
-		<label><input type=radio name="avail" value="1" v-model="avail"/> <?php echo _('Visible on the dates below');?></label>
+		<label><input type=radio name="avail" value="0" v-model="avail" /> <?php echo _('Only me');?></label>
+		<label><input type=radio name="avail" value="1" v-model="avail"/> <?php echo _('Students, on these dates');?></label>
 	</div>
+	<?php if (!empty($taken)) { ?>
+	<span class="stem-field-note" aria-live="polite">{{ avail == 0 ? '<?= _('Students have started. Their work and scores are kept, but they can’t open it.') ?>'
+		: '<?= _('Students have started. Their work and scores are kept when you move the dates.') ?>' }}</span>
+	<?php } ?>
 	</div>
 
 	<?php // each date with one tick box for having none: the boxes are blank while it is ticked, and filling one in unticks it ?>
@@ -163,6 +168,7 @@ $vueData = array(
 			<div class="stem-date-time">
 				<input type=date name="sdate" :value="sdatetype=='0' ? '' : sdate" @input="pickDate('s', 'date', $event)" :required="sdatetype!='0' && datesbylti==0" aria-label="<?php echo _('Opening date');?>">
 				<input type=time name=stime :value="sdatetype=='0' ? '' : stime" @input="pickDate('s', 'time', $event)" :required="sdatetype!='0' && datesbylti==0" aria-label="<?php echo _('Opening time');?>">
+				<span class="stem-field-note" data-stem-weekday="sdate"></span>
 			</div>
 			<label class="stem-choice"><input type=checkbox v-model="sdatetype" true-value="0" false-value="sdate" /> <?php echo _('Right away');?></label>
 		</div>
@@ -173,6 +179,7 @@ $vueData = array(
 			<div class="stem-date-time">
 				<input type=date name="edate" :value="edatetype=='edate' ? edate : ''" @input="pickDate('e', 'date', $event)" :required="edatetype=='edate' && datesbylti==0" aria-label="<?php echo _('Due date');?>">
 				<input type=time name=etime :value="edatetype=='edate' ? etime : ''" @input="pickDate('e', 'time', $event)" :required="edatetype=='edate' && datesbylti==0" aria-label="<?php echo _('Due time');?>">
+				<span class="stem-field-note" data-stem-weekday="edate"></span>
 			</div>
 			<label class="stem-choice"><input type=checkbox v-model="edatetype" true-value="2000000000" false-value="edate" /> <?php echo _('No due date');?></label>
 		</div>
@@ -199,6 +206,7 @@ $vueData = array(
 		<?php echo _('After it is due, keep it open for practice that does not change grades');?>
 	</label>
 
+	<?= $isNewAssessment ? '<div class="stem-assessment-rest">' : '<details class="stem-assessment-rest"><summary>' . _('More settings') . '</summary>' ?>
     <details class="stem-assessment-description">
         <summary><?= _('Summary and student instructions') ?></summary>
 	<label for=summary><?php echo _('Summary');?></label><br/>
@@ -213,7 +221,6 @@ $vueData = array(
 	</div><br class=form />
     </details>
 
-	<?= $isNewAssessment ? '<div class="stem-assessment-rest">' : '<details class="stem-assessment-rest"><summary>' . _('More settings') . '</summary>' ?>
 
 	<?php if (!empty($taken)) { ?>
 	<p><?= _('Because students have started, the choices here that would spoil their work are turned off. Clearing all student attempts turns them back on, and deletes what students have done.') ?></p>
@@ -877,10 +884,10 @@ $vueData = array(
 
 	<?php if ($isNewAssessment) { ?>
     </details>
-    <div class="stem-assessment-start">
-        <button type="submit" name="quickdraft" value="1" class="primary" onclick="showinvalid(event)"><?= _('Next: add questions') ?></button>
-        <a class="abutton" href="course.php?cid=<?= $cid ?>&amp;folder=0"><?= _('Cancel') ?></a>
+    <div class="stem-assessment-start stem-bottom-bar">
         <p><?= _('Only you can see this until you assign it.') ?></p>
+        <button type="submit" name="quickdraft" value="1" class="primary" onclick="showinvalid(event)"><?= _('Next: pick questions') ?></button>
+        <a class="stem-cancel" href="course.php?cid=<?= $cid ?>&amp;folder=0"><?= _('Cancel') ?></a>
     </div>
     <?php } ?>
 	<div v-if="showDisplayDialog" class="fullwrap">

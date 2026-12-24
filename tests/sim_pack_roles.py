@@ -6,7 +6,7 @@ student. Started by sim_pack_roles.sh, which builds the stack and sets the PROJV
   2. teacher (rights 40, a different account, never given the pack directly):
        - opens the question library picker and sees the pack, with the right counts per subject
        - for each sim: creates a hidden draft assessment in the browser, opens the picker, browses the subject library,
-         finds the question by its title, checks it, presses Add selected questions, and sees it listed in the assessment
+         finds the question by its title, checks it, presses Add to assignment, and sees it listed in the assessment
        - makes one more assessment from the whole pack (every question of the pack in one go)
        - previews every question with the teacher's own Preview page
   3. student (rights 10, enrolled in the teacher's course):
@@ -107,7 +107,7 @@ def open_picker(page, aid):
     """The teacher's Add/Remove Questions page for an assessment, with the library picker open (its own iframe)."""
     page.goto("%s/course/addquestions2.php?cid=%d&aid=%d" % (BASE, CID, aid))
     page.wait_for_load_state("networkidle")
-    page.locator("button", has_text="Choose libraries").click()
+    page.locator("button", has_text="Change the library").click()
     fr = page.frame_locator("iframe[src*=libtree3]")
     fr.locator("li[data-id=lib0]").wait_for(timeout=15000)
     return fr
@@ -118,7 +118,7 @@ def new_draft(page, name):
     page.goto("%s/course/addassessment2.php?cid=%d" % (BASE, CID))
     page.wait_for_load_state("networkidle")
     page.fill("input[name=name]", name)
-    page.get_by_role("button", name="Next: add questions").click()
+    page.get_by_role("button", name="Next: pick questions").click()
     page.wait_for_url(re.compile(r"addquestions2\.php\?cid=\d+&aid=\d+"), timeout=30000)
     page.wait_for_load_state("networkidle")
     return int(re.search(r"aid=(\d+)", page.url).group(1))
@@ -172,7 +172,7 @@ def teacher_part(browser, sims):
             continue
         check(page.locator("tr", has_text="Interactive sims starter pack > " + subject).count() >= 1, "%s: listed under %s > %s" % (sim, PARENT, subject))
         row.locator("input[type=checkbox]").check()
-        page.get_by_role("button", name="Add selected questions").click()
+        page.get_by_role("button", name="Add to assignment").click()
         page.wait_for_timeout(2500)
         page.wait_for_load_state("networkidle")
         added = sql("SELECT q.questionsetid FROM imas_questions q WHERE q.assessmentid=%d" % aid).split()
@@ -191,7 +191,7 @@ def teacher_part(browser, sims):
     check(boxes.count() == len(KEYS), "all %d questions are listed (%d)" % (len(KEYS), boxes.count()))
     for i in range(boxes.count()):
         boxes.nth(i).check()
-    page.get_by_role("button", name="Add selected questions").click()
+    page.get_by_role("button", name="Add to assignment").click()
     page.wait_for_timeout(3000)
     page.wait_for_load_state("networkidle")
     n_all = int(sql("SELECT COUNT(*) FROM imas_questions WHERE assessmentid=%d" % aid_all))

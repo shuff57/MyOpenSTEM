@@ -5,7 +5,7 @@
         <icons :name="row.icon" size="small"/>
       </div>
       <div>
-        <div :class="{'strikethrough':!!row.altstr, 'setting-key': !!row.key}">
+        <div :class="{'strikethrough':!!row.altstr}">
           {{ row.str }}
         </div>
         <div class="noticetext" v-if="!!row.altstr">
@@ -60,14 +60,17 @@ export default {
           str: this.$t('setlist-practice')
         });
       } else {
-        // how much there is to do and when it is due, in one line
+        // how much there is to do, then when it is due
         out.push(this.getFactsObj());
+        if (settings.enddate < 2000000000) {
+          out.push(this.getDateObj());
+        }
         if (settings.hasOwnProperty('excused')) {
           out.push({ icon: 'alert', str: this.$t('setlist-excused') });
         }
 
         if (settings.submitby === 'by_assessment' && settings.allowed_attempts === 1) {
-          out.push({ icon: 'alert', key: true, str: settings.showscores === 'during'
+          out.push({ icon: 'info', str: settings.showscores === 'during'
             ? this.$t('setlist-take', { n: 1 })
             : this.$t('setlist-one_attempt') });
         }
@@ -80,8 +83,6 @@ export default {
         // time limit
         if (settings.timelimit > 0) {
           out.push(this.getTimelimitObj());
-        } else if (!['livepoll', 'drill'].includes(settings.displaymethod)) {
-          out.push({ icon: 'timer', str: this.$t('setlist-no_timelimit') });
         }
 
         // drill goal
@@ -101,13 +102,15 @@ export default {
     },
     getFactsObj () {
       const settings = store.assessInfo;
-      const facts = settings.enddate < 2000000000 ? this.getDateObj() : { icon: 'info', str: '' };
-      facts.str = [
-        this.$t('setlist-questions', { n: settings.question_count }),
-        this.$t('header-pts', { n: settings.points_possible }),
-        facts.str
-      ].filter(Boolean).join(' · ');
-      return facts;
+      const timed = settings.timelimit > 0 || ['livepoll', 'drill'].includes(settings.displaymethod);
+      return {
+        icon: 'file',
+        str: [
+          this.$t('setlist-questions', { n: settings.question_count }),
+          this.$t('header-pts', { n: settings.points_possible }),
+          timed ? '' : this.$t('setlist-no_timelimit')
+        ].filter(Boolean).join(', ')
+      };
     },
     getDateObj () {
       var settings = store.assessInfo;
