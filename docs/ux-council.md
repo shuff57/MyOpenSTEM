@@ -157,6 +157,10 @@ sections higher up:
 | Grading 6, 2026-12-23 | B, decisions and memory | Cognitive Load, Hick, Miller, Serial Position, Tesler | 7.55 | 7.5 | 7.1 | 7.3 | fc17e1b08 |
 | Grading 6, 2026-12-23 | C, familiar patterns and forgiving input | Jakob, Postel | 7.75 | 8.1 | 7.7 | 7.9 | fc17e1b08 |
 | Grading 6, 2026-12-23 | D, time, progress and the end | Doherty, Goal-Gradient, Zeigarnik, Peak-End | 8.2 | 7.9 | 8.2 | 8.05 | fc17e1b08 |
+| Grading 7, 2026-12-23 | A, perception and layout | Aesthetic-Usability, Proximity, Von Restorff, Fitts | 7.45 | 7.4 | 7.4 | 7.4 | 7e4faf355 |
+| Grading 7, 2026-12-23 | B, decisions and memory | Cognitive Load, Hick, Miller, Serial Position, Tesler | 7.3 | 7.5 | 7.6 | 7.55 | 7e4faf355 |
+| Grading 7, 2026-12-23 | C, familiar patterns and forgiving input | Jakob, Postel | 7.9 | 7.9 | 8.2 | 8.05 | 7e4faf355 |
+| Grading 7, 2026-12-23 | D, time, progress and the end | Doherty, Goal-Gradient, Zeigarnik, Peak-End | 8.05 | 8.1 | 8.4 | 8.25 | 7e4faf355 |
 
 These four rows use the full 81-picture set, and later runs compare with them. A first grading of the same commit on
 34 scenes gave A 4.7, B 4.2, C 4.2, D 5.0; it is not comparable. Seven scenes (the moment after each action, and slow
@@ -164,6 +168,22 @@ saving) were added before any UI change. That first set also showed no warning f
 the capture skipped key events; typed with real keys, the warning appears.
 
 The first Sonnet grading of the 81 pictures was voided: that seat had consulted an advisor model, so its numbers were not its own. It graded again, alone. Every panel, tester and critic brief now forbids outside help, and the session log is checked for it. Eight of the eleven baseline testers had also consulted one; their runs stand as failures, since help could only have made a pass more likely.
+
+## Result, 2026-12-23 (third run)
+
+The owner asked to work to 9.0 with the same panel. The mean of the four phase means is **7.81** (7.38 before this
+run, 7.71 at grading 5, 7.68 at grading 6). **9.0 was not reached.** The run stopped on two gradings in a row that
+each gained under 0.3. Every grading used the same effort, rubric and 81 scenes, and at grading 7 each member's session
+log shows the 81 pictures and its own prompt and nothing else.
+
+Fresh-user pass on the graded build (7e4faf355): all 11 journeys reached the right end state with no dead end and no
+serious wrong turn; journeys that change data were checked in the database. In the first batch the join-a-class tester
+added a student while the who-needs-help tester was looking, so that journey was run again alone on restored data.
+The first of those two testers also read a saved page snapshot, against its rules; the second did not.
+
+On the same build all 21 `tests/ui_seed/check.py` groups and the interactive-simulation role tests passed. One check
+changed its rule with the design: the saved score of a one-question page must now show in the question heading and
+nowhere else (before, it had to stay out of the heading).
 
 ## Grading 6, 2026-12-23
 
@@ -295,6 +315,27 @@ Declined after grading 5, with the reason:
   try history), **uploading a class list file**, and saying that **an unreadable answer "did not use a try"**.
 
 ## Still open (carry forward)
+
+From grading 7 and the last fresh users, not fixed (no grading follows):
+
+- S, both: a student's page gives two totals without saying why, "10 of 90 points" on graded work and "10 of 100" in
+  the grade box (t5-student).
+- M: a started quiz that is not yet due counts as 0 in the gradebook percent (t4-gradebook). This is grading policy,
+  so it is the owner's call.
+- S: a student who joins late is listed as most urgent for work that was due before they joined.
+- S: the May need help line does not say when the student was last on, and "no graded work yet" can read as work
+  waiting for the teacher.
+- S: "Check answer" does not say that it hands the answer in; after the last answer only the progress page says the
+  teacher can see it.
+- S: after assigning to an empty class it is unclear whether the job is done.
+- S: the join form says "Class ID" and "Class key", not the words a teacher would write on a board.
+- S: the student's home page names an assignment with a comment but shows neither the comment nor the score.
+- M: on a phone the question library has tall cards and the first question sits far down (t3-library).
+- S: some text links on phones ("Message", "See names") are under 44 px tall.
+- S: "Add something else" is a select used as a menu (turned down earlier).
+- S: a slow save or check has no "Try again"; left out, since sending again could use a second try.
+
+The list below was written after grading 4. The third run fixed some of it and did not re-check the rest one by one.
 
 - S: the site admin's question picker can load an empty library list until a library is chosen again.
 
