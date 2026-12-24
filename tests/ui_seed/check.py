@@ -379,8 +379,9 @@ def check_grading_screen(browser):
             "the count does not move when the score is saved"
         assert page.get_by_role("button", name=re.compile("^Grade next:")).count() == 1, "nothing left to save, but asked to"
         assert overflow(page) <= 0, "the saved bar is wider than the screen"
-        assert "8/10" not in page.locator(".bigquestionwrap .headerpane").inner_text(), \
-            "the only question's score is written twice"
+        assert "8/10" in page.locator(".bigquestionwrap .headerpane").inner_text(), \
+            "the question just graded does not show its score"
+        assert page.locator("body").inner_text().count("8/10") == 1, "the only question's score is repeated outside its heading"
         assert "Lucas" not in page.locator("#stem-crumb").inner_text() and page.locator("#stem-crumb").inner_text() == \
             "Priya Nair", "the way back does not end with the student"
         page.reload()
