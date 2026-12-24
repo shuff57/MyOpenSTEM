@@ -1,21 +1,22 @@
 <template>
-  <div id="assess-header" :class="{'assess-header': true, 'headerpane': true, 'practice': ainfo.in_practice}"
+  <div id="assess-header" :class="{'assess-header': true, 'headerpane': true, 'practice': ainfo.in_practice, 'one-line': skip}"
     role="region" :aria-label="$t('regions-aheader')"
   >
+    <a v-if="skip && exitUrl" class="assess-back" :href="exitUrl" @click="leave" :aria-label="$t('assessment-back_to_course')">
+      <icons name="left" size="medium" color="currentColor" alt="" />
+    </a>
     <div class="assess-header-title" style="flex-grow: 1">
       <h1>{{ ainfo.name }}</h1>
       <div class="assess-header-status">
         <span v-if="isDrill" class="subdued">
           {{ drillsCompletedLabel }}
         </span> <span
+          v-if="scoreShown"
           :class="{practicenotice: ainfo.in_practice, 'med-left':isDrill}"
         >
           {{ curScorePoints }}
         </span> <span v-if="!isDrill" class="med-left subdued">
-          <template v-if="dotKey">
-            <span class="qstep-mark" aria-hidden="true">●</span>
-          </template>
-          {{ curAnswered }}
+          {{ skip ? curStanding : curAnswered }}
         </span>
       </div>
       <span
@@ -42,7 +43,7 @@
 
     <div class="flexgroup assess-header-actions">
       <span
-        v-if = "saveStatus > 0"
+        v-if = "saveStatus > 0 && !onQuestion"
         v-show = "saveStatusMsg !== ''"
         class = "save-status"
         aria-live = "polite"
@@ -51,7 +52,7 @@
         {{ saveStatusMsg }}
       </span>
       <button
-        v-if = "saveStatus === 3 && saveFailed"
+        v-if = "saveStatus === 3 && saveFailed && !onQuestion"
         class = "secondary"
         @click = "handleSaveWork"
         :disabled = "!canSubmit"
@@ -59,7 +60,7 @@
         {{ $t('header-work_save') }}
       </button>
       <button
-        v-if = "assessSubmitLabel !== '' && !store.turnInBelow"
+        v-if = "assessSubmitLabel !== '' && !submitInMenu"
         :class="{ primary: primarySubmit, secondary: !primarySubmit }"
         @click="handleSubmit"
         :disabled = "!canSubmit"
@@ -112,6 +113,7 @@ import BadgedIcon from '@/components/BadgedIcon.vue';
 
 import { attemptedMixin } from '@/mixins/attemptedMixin';
 import { store, actions } from '@/basicstore';
+import { submitInMenu } from '@/mixins/submitInMenu';
 
 export default {
   name: 'AssessHeader',
@@ -144,6 +146,24 @@ export default {
     },
     canSubmit () {
       return (!store.inTransit || store.autoSaving) && store.submittingQns.length === 0;
+    },
+    skip () {
+      return this.ainfo.displaymethod === 'skip';
+    },
+    onQuestion () {
+      // there the line under the answer says whether it is saved
+      return this.skip && this.ainfo.questions.hasOwnProperty(this.$route.params.qn - 1);
+    },
+    submitInMenu () {
+      return this.skip && submitInMenu();
+    },
+    exitUrl () {
+      return window.exiturl || '';
+    },
+    scoreShown () {
+      // a score of nothing before anything is checked looks like a bad start
+      return !this.skip || this.ainfo.in_practice ||
+        (this.ainfo.show_scores_during && this.ainfo.questions.some(q => q.try > 0 || q.gbscore > 0));
     },
     primarySubmit () {
       // primary if by_assessment and all questions loaded
@@ -193,11 +213,21 @@ export default {
         ? answered + ', ' + this.$t('header-to_retry', { n: this.toRetry })
         : answered;
     },
-    dotKey () {
-      // the numbered steps mark an answered question with a dot; the count says what the dot means
-      return this.ainfo.displaymethod === 'skip' && this.toRetry === 0 &&
-        this.ainfo.questions.some((q, i) => q.status === 'attempted' ||
-          (q.status === 'unattempted' && this.qsAttempted[i] === 1));
+    curStanding () {
+      // homework counts what is right, a quiz what is answered
+      const tot = this.ainfo.questions.length;
+      if (this.ainfo.submitby === 'by_assessment') {
+        return this.qAttempted === tot
+          ? this.$t('header-ready_to_turn_in', { tot })
+          : this.$t('header-n_answered', { n: this.qAttempted, tot });
+      }
+      if (!this.ainfo.show_scores_during ||
+        this.ainfo.questions.some(q => q.parts && Object.values(q.parts).some(part => part.req_manual))
+      ) {
+        return this.curAnswered;
+      }
+      const right = this.$t('header-n_right', { n: this.ainfo.questions.filter(q => q.rawscore > 0.99).length, tot });
+      return this.toRetry > 0 ? right + ' · ' + this.$t('header-to_retry', { n: this.toRetry }) : right;
     },
     toRetry () {
       // answered, marked not right, and still open
@@ -231,7 +261,7 @@ export default {
       return this.isDrill || this.progressMax <= 0 ? 0 : 100 * this.toRetry / this.progressMax;
     },
     progressLabel () {
-      return this.isDrill ? this.drillsCompletedLabel : this.curAnswered;
+      return this.isDrill ? this.drillsCompletedLabel : this.skip ? this.curStanding : this.curAnswered;
     },
     isDrill () {
       return this.ainfo.displaymethod === 'drill';
@@ -338,6 +368,11 @@ export default {
     }
   },
   methods: {
+    leave (event) {
+      if (!actions.mayLeave(event.currentTarget.href)) {
+        event.preventDefault();
+      }
+    },
     handleSubmit () {
       if (this.ainfo.submitby === 'by_assessment') {
         actions.submitAssessment();
@@ -484,6 +519,11 @@ export default {
 }
 .switch-toggle[aria-checked="true"] .switch-toggle__ui:after {
   background: var(--stem-action, #274c73);
+}
+
+/* the breadcrumb is the way back, except on a phone while a question is open */
+.assess-back {
+  display: none;
 }
 
 /* On narrow screens the title, progress, timer, submit controls, and tool

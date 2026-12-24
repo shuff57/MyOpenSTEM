@@ -238,7 +238,7 @@ def scenario_control_only(browser):
     check(pg.locator(RANGE).input_value() == v and height_attr(pg) == v, "and the sim reopened at %s m" % v)
     rec = server_record()
     check(bool(re.search(r'[\\"]' + re.escape(v) + r'[\\"]', rec["raw"])) and rec["autosave"], "the server's own record holds the %s the student never submitted" % v)
-    check(rec["score"] == 0.0 and "Score on last try" not in pg.locator("body").inner_text(), "nothing was scored: autosave is not a submission")
+    check(rec["score"] == 0.0 and "Score on last try" not in pg.locator("body").inner_text() and pg.locator(".scoreresult").count() == 0, "nothing was scored: autosave is not a submission")
     n = len(s.calls)
     pg.wait_for_timeout(3000)
     check(not [c for c in s.calls[n:] if "autosave" in c], "restoring the saved height queued nothing new to save")

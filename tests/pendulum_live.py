@@ -13,7 +13,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from sim_live_lib import APP, CTR, check, fresh_attempt, run, server_record, shot, Student  # noqa: E402
+from sim_live_lib import APP, CTR, check, fresh_attempt, run, server_record, shot, shown_score, Student  # noqa: E402
 
 READY = ".pendsim canvas"
 SIM = ".pendsim"
@@ -78,17 +78,11 @@ def slide(s, v):
 def submit(s):
     """Press Check answer and wait for the app's own scorequestion round trip to finish, so a second submit in the
     same attempt cannot read the first one's score. Returns ((score, possible) or None)."""
-    n = len(s.calls)
-    s.page.get_by_role("button", name="Check answer").click()
-    for _ in range(150):
-        if any("scorequestion" in c for c in s.calls[n:]):
-            break
-        s.page.wait_for_timeout(100)
+    with s.page.expect_response(lambda r: "scorequestion" in r.url, timeout=15000) as reply:
+        s.page.get_by_role("button", name="Check answer").click()
     s.page.wait_for_load_state("networkidle")
     s.page.wait_for_timeout(700)
-    text = s.page.locator("body").inner_text().replace("\u2068", "").replace("\u2069", "")
-    m = re.search(r"Score on last try: (\S+) of (\S+) \(", text)
-    return (float(m.group(1)), float(m.group(2))) if m else None
+    return shown_score(s.page, reply.value)
 
 
 def try_answer(s, text, want_full, why):
@@ -386,7 +380,7 @@ def scenario_autosave(browser):
     check(r["slider"] != "" and abs(float(r["slider"]) - v) <= 1e-9 and r["out"].strip() == val + " m", "and the sim reopened at %s m (slider %s, readout %s)" % (val, r["slider"], r["out"]))
     rec = server_record()
     check(re.search(r'[\\"]%s[\\"]' % re.escape(val), rec["raw"]) is not None and rec["autosave"], "the server's own record holds the %s the student never submitted" % val)
-    check(rec["score"] == 0.0 and "Score on last try" not in s.page.locator("body").inner_text(), "nothing was scored: autosave is not a submission")
+    check(rec["score"] == 0.0 and "Score on last try" not in s.page.locator("body").inner_text() and s.page.locator(".scoreresult").count() == 0, "nothing was scored: autosave is not a submission")
     # restoring is not a change: leaving again must not save again
     s.page.wait_for_timeout(1500)
     n = len([c for c in s.calls if "autosave" in c])

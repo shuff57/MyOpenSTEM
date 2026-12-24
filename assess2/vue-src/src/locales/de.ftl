@@ -102,8 +102,7 @@ duedialog-submitnow = Zur Bewertung einreichen
 
 # Set list
 setlist-practice = Dieser Test ist eine unbewertete Übung
-setlist-points_possible = {$pts} mögliche Punkte.
-setlist-due_at = Fällig am {$date}.
+setlist-due_at = Fällig am {$date}
 setlist-originally_due = Ursprünglich fällig am {$date}.
 setlist-latepass_used = 
     { $n ->
@@ -253,9 +252,9 @@ header-work_unsaved = Noch nicht gespeichert
 # checkme
 header-work_save_avail = Schaltfläche zum Speichern des Fortschritts verfügbar
 header-work_saving = Speichere...
-header-confirm_assess_submit = Nach dem Einreichen können Sie Ihre Antworten in dieser Version des Tests nicht mehr ändern. Wollen Sie einreichen?
-header-confirm_assess_all_answered = Alle Fragen sind beantwortet. Nach dem Einreichen können Sie Ihre Antworten in dieser Version des Tests nicht mehr ändern. Wollen Sie einreichen?
-header-confirm_assess_unattempted_submit = Es scheint, Sie haben noch nicht alle Fragen versucht. Nach Abgabe des Tests können Sie Ihre Antworten in dieser Version des Tests nicht mehr ändern. Wollen Sie jetzt wirklich einreichen?
+header-confirm_assess_submit = Nach dem Einreichen kannst du deine Antworten nicht mehr ändern.
+header-confirm_assess_all_answered = Du hast alle {$tot} Fragen beantwortet. Nach dem Einreichen kannst du deine Antworten nicht mehr ändern.
+header-confirm_assess_unattempted_submit = Noch keine Antwort auf: Frage {$list}. Nach dem Einreichen kannst du deine Antworten nicht mehr ändern.
 header-preview_all = Vorschau aller Fragen für Dozenten
 
 # Resource
@@ -335,7 +334,7 @@ seqresult-next = Continue to the next part
 summary-progress_title = Fortschritt für {$name}
 summary-results_title = Ergebnisse für {$name}
 summary-no_total = Ihr Test wurde eingereicht.
-summary-teacher_has_it = Deine Lehrkraft kann sie jetzt sehen.
+summary-teacher_has_it = Deine Lehrkraft kann es sehen.
 #checkme 2
 summary-viewwork_work = Sie können Ihre Arbeit in der Notenübersicht ansehen.
 summary-viewwork_work_after = Sie können Ihre Arbeit nach der Fälligkeit des Tests in der Notenübersicht ansehen.
@@ -724,3 +723,40 @@ gradebook-details = Daten und Einzelheiten
 header-to_retry = {$n} erneut versuchen
 summary-nothing_to_turn_in = Deine Antworten werden laufend gespeichert. Du musst nichts abgeben.
 summary-right_count = Du hast {$n} von {$tot} Fragen richtig beantwortet.
+question_n_of = Frage {$n} von {$tot}
+setlist-questions =
+    { $n ->
+        [one] 1 Frage
+        *[other] {$n} Fragen
+    }
+setlist-one_attempt = Ein Versuch. Du kannst deine Antworten ändern, bis du den Test einreichst.
+setlist-no_timelimit = Keine Zeitbegrenzung. Deine Antworten werden laufend gespeichert.
+question-previous = Vorherige Frage
+question-skip = Vorerst überspringen
+question-finish = Ergebnisse ansehen
+header-see_all = Alle Fragen ansehen
+header-turn_in_early = Vorzeitig einreichen
+header-n_right = {$n} von {$tot} richtig
+header-n_answered = {$n} von {$tot} beantwortet
+header-ready_to_turn_in =
+    { $tot ->
+        [one] Beantwortet. Bereit zum Einreichen.
+        *[other] Alle {$tot} beantwortet. Bereit zum Einreichen.
+    }
+header-confirm_assess_title = {$name} einreichen?
+answer-hint_number = Gib eine Zahl ein, zum Beispiel 4 oder 2.5.
+answer-hint_whole = Gib eine ganze Zahl ein, zum Beispiel 4.
+answer-kept = Deine Antwort wurde gespeichert.
+answer-noanswer = Beantworte zuerst die Frage.
+answer-nochange = Ändere zuerst deine Antwort. Es wurde kein Versuch verbraucht.
+answer-held = Kein Versuch verbraucht. Drücke noch einmal, um sie so zu senden.
+answer-arrived = Deine letzte Antwort war doch angekommen. Das ist ihr Ergebnis.
+answer-notsent = Die Seite ist nicht erreichbar. Deine Antwort steht noch im Feld. Versuche es gleich noch einmal.
+answer-sending = Wird noch gesendet ({$n} s).
+answer-slow = Deine Antwort bleibt im Feld.
+answer-slow_turn_in = Lass diese Seite offen.
+answer-send_again = Noch einmal senden
+summary-saved_in = Gespeichert in
+summary-nice_work = Gut gemacht, {$name}!
+summary-each_score = Punkte für jede Frage
+helps-ask_about_question = Frage deine Lehrkraft zu dieser Aufgabe

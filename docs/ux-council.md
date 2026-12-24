@@ -303,10 +303,10 @@ Declined after grading 5, with the reason:
 - **A tick box in the header of the student page's table:** "Select all / none" under it does this.
 - **A progress bar part for a retry:** a retry already has its own part and its own words.
 - **A "New" tag on feedback:** the app does not record which comments were read.
-- **"Try again" on a slow check:** a second send is not always safe. The server locks the record and compares try
-  counts, but on a question's first load the page can hold a count for part 1 only, and the server skips parts it was
-  sent no count for. Sending a question again when only a later part was answered could use a second try. A second send
-  after a success is answered "Submission rejected", not with the score. The page says to keep it open.
+- **"Try again" on a slow check** is there after 15 seconds. The page now sends a try count for every part, so the
+  server scores one copy of an answer and answers the others with that result; `check_send_once` holds this. Turning
+  in a whole assignment has no "Try again": it says to keep the page open. Unsent answers are not kept in the browser,
+  because school computers are shared.
 - **"(3 of 5 answered)" beside a score and "(in progress)" beside another** are two states, and each says what it means.
 - **Fewer columns on the student page:** a teacher uses the time and last-changed columns.
 - **Reordering or grouping the class page by date:** the class order is the teacher's; each card says Open, Not open yet
@@ -318,16 +318,15 @@ Declined after grading 5, with the reason:
 - **May need help** shows "Most urgent first."; the rule is folded under "Why are they listed?".
 - **A locked assignment** offers "Make a copy to edit". The copy starts hidden from students.
 - **Settings** pages are titled and trailed with the assignment's name.
-- **"Try again" buttons while an answer or score is still being saved:** a resend can use up a second try.
 - **Buttons for more time or excusing before a tick:** they appear when something is ticked.
-- **The dot on answered questions** and its key stay.
+- **Answered questions** carry a tick in the corner of their number, a miss a cross; there is no key to read.
 - **Topic headings in the question library:** the questions carry no topic data.
 - **"Add something else..."** stays the existing add menu.
 - **A hint about each question's answer** before or after a mistake is content, written with the question.
 - **"Work to grade" in the trail and return button** is already there for a teacher who came from that list; work
   opened from the gradebook goes back to the gradebook.
-- Declined earlier and still so: removing the **Details** button in the question header (it holds the licence and the
-  try history), **uploading a class list file**, and saying that **an unreadable answer "did not use a try"**.
+- Declined earlier and still so: removing **Details** from the question header (it holds the points, the licence and the
+  try history), and **uploading a class list file**.
 
 ## Still open (carry forward)
 
@@ -348,7 +347,6 @@ From gradings 7 and 7b and the last fresh users, not fixed (no grading follows):
 - M, both: on a phone the question library has tall cards and the first question sits far down (t3-library).
 - S: some text links on phones ("Message", "See names") are under 44 px tall.
 - S: "Add something else" is a select used as a menu (turned down earlier).
-- S, both: a slow save or check has no "Try again"; left out, since sending again could use a second try.
 - M, both: the self-join details are four separate items, with no single link to copy (t2-add-students).
 - S: a started assignment says points can still change but shows no field or edit mark for them (t3-questions).
 - S: the only link into an unstarted assignment's grade is a one-character dash (t5-student).
@@ -395,12 +393,18 @@ Choices made while fixing:
 
 - **Each assignment is listed once** on the class page: what is in To do or past due is left out of the list under
   it, now headed "Other class work" (run 3; before, all class work stayed open and repeated what was due).
-- **The result of a check sits under the answer**, beside the button that was pressed (run 3).
+- **The result of a check sits under the answer**, above the button. One line in the same place says what to type,
+  whether the answer is saved, and why a press sent nothing (run 4).
 - **Numbered steps are the question switcher**: no separate arrows, and the math keyboard switch is in the three-dot
   menu (run 3).
 - **Class order is the teacher's.** The class page is not regrouped by date.
 - **New class.** Three steps (students, assignment, assigned) show until all are done, with one filled button.
-- **Unreadable answers** keep their message: pressing "Check answer" still uses a try, so it must not promise otherwise.
+- **Unreadable answers** are not sent on the first press, so they use no try. A second press sends the answer as it is,
+  because the page can be wrong about what it can read (run 4).
+- **On a phone, an open question has one line above it**: the way back, the name, how it is going and the menu. The
+  class tabs come back on every other page (run 4).
+- **A quiz is turned in from under its last question**, or under any once all are answered. Before that, "Turn in early"
+  is in the three-dot menu. "See all questions" is there on homework (run 4).
 - **Temporary passwords** are not made reprintable.
 - **Teacher's class page** lists the items first and the view switches after them.
 - **Grading 3 locks** add one fact a still picture cannot show: on a phone "Add selected questions" stays on screen

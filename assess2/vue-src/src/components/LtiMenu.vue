@@ -18,6 +18,7 @@
 import Icons from '@/components/widgets/Icons.vue';
 import MenuButton from '@/components/widgets/MenuButton.vue';
 import { store, actions } from '@/basicstore';
+import { submitInMenu } from '@/mixins/submitInMenu';
 
 /*
  Dropdown menu for LTI users
@@ -43,6 +44,13 @@ export default {
   computed: {
     LtiOptions () {
       const out = [];
+      if (store.inProgress && !store.inPrintView && submitInMenu()) {
+        if (store.assessInfo.submitby === 'by_question') {
+          out.push({ label: this.$t('header-see_all'), onclick: () => actions.gotoSummary() });
+        } else if (!store.turnInBelow) {
+          out.push({ label: this.$t('header-turn_in_early'), onclick: () => actions.submitAssessment() });
+        }
+      }
       out.push({
         label: this.$t(store.enableMQ ? 'header-disable_mq' : 'header-enable_mq'),
         onclick: () => (store.enableMQ ? actions.disableMQ() : actions.enableMQ())

@@ -229,7 +229,7 @@ def scenario_control_only(browser):
     st, exp = shown(s), square(L, i, j, p["dom"], p["rec"])
     check(st["pressed"] == pressed(i, j) and st["cells"] == exp["cells"], "and the sim reopened at that cross")
     rec = server_record()
-    check(cross(L, i, j) in rec["raw"] and rec["autosave"] and rec["score"] == 0.0 and "Score on last try" not in pg.locator("body").inner_text(),
+    check(cross(L, i, j) in rec["raw"] and rec["autosave"] and rec["score"] == 0.0 and "Score on last try" not in pg.locator("body").inner_text() and pg.locator(".scoreresult").count() == 0,
           "the server holds the cross the student never submitted, and nothing was scored")
     check(not s.errs, "no browser errors: %s" % s.errs)
     s.close()

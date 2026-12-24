@@ -465,11 +465,30 @@ function initClearScoreMarkers() {
     .on('change.clearmarkers', clearScoreMarkers);
 }
 
+/**
+ * The button Enter presses. The player marks it; elsewhere it is the filled one.
+ */
+function enterButton(box) {
+  var wrap = $(box).closest(".questionwrap").find(".submitbtnwrap");
+  return wrap.is("[data-marks-enter]") ? wrap.find("[data-enter]") : wrap.find(".primary");
+}
+
+/**
+ * True when the answer in the box can't be read, and says so under the box if it did not yet.
+ */
+function unreadable(qn) {
+  if (!allParams.hasOwnProperty(qn)) { return false; }
+  var res = processByType(qn);
+  if (!res.err || res.str == '') { return false; }
+  if ($("#p"+qn).find(".noticetext").length == 0) { showSyntaxCheckMQ(qn); }
+  return true;
+}
+
 function initEnterHandler(qn) {
 	$("input[type=text][name=qn"+qn+"]").off("keydown.enterhandler")
 	  .on("keydown.enterhandler", function(e) {
 		if (e.which==13) {
-			var btn = $(this).closest(".questionwrap").find(".submitbtnwrap .primary");
+			var btn = enterButton(this);
             if (btn.length>0) {
                 e.preventDefault();
             }
@@ -481,7 +500,7 @@ function initEnterHandler(qn) {
 }
 
 function handleMQenter(id) {
-  var btn = $("#"+id).closest(".questionwrap").find(".submitbtnwrap .primary");
+  var btn = enterButton("#"+id);
   if (!btn.is(':disabled')) {
     btn.trigger('click');
   }
@@ -1739,11 +1758,11 @@ function roundForDisp(val) {
              }
          } else if (format.indexOf('integer')!=-1) {
              if (!str.match(/^\s*\-?\d+\s*$/)) {
-                 err += _("We can't read that. Use a whole number, like 4.");
+                 err += _("We can't read that. Type a whole number, like 4.");
              }
          } else {
              if (!str.match(/^\s*(\+|\-)?(\d+\.?\d*|\.\d+|\d*\.?\d*\s*E\s*[\-\+]?\d+)\s*$/)) {
-                 err += _("We can't read that. This one needs a whole number or decimal, like 4 or 2.5.");
+                 err += _("We can't read that. Type a number, like 4 or 2.5.");
              }
          }
      }
@@ -2691,6 +2710,7 @@ return {
   syntaxCheckMQ: syntaxCheckMQ,
   clearTips: clearTips,
   handleMQenter: handleMQenter,
+  unreadable: unreadable,
   toggleMQfillins: toggleMQfillins
 };
 

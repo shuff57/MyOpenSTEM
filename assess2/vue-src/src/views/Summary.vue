@@ -9,15 +9,20 @@
 
         <div class="summary-card summary-score-total">
           <summary-score-total />
+          <p v-if="inGrades || teacherHasIt">
+            <template v-if="inGrades">{{ $t('summary-saved_in') }} <a :href="gradesUrl">{{ $t('summary-grades') }}</a>. </template>
+            <template v-if="teacherHasIt">{{ $t('summary-teacher_has_it') }}</template>
+          </p>
           <p v-if="nextDue">
-            <a class="abutton primary stem-next-due" :href="nextDue.url">{{ $t('summary-next_due', { name: nextDue.name, due: nextDue.due }) }}</a>
+            <a class="abutton primary stem-next-due" :href="nextDue.url">{{ $t('summary-next_due', { name: nextDue.name }) }}</a>
+            <span class="next-due-when">{{ nextDue.due }}</span>
           </p>
           <p v-if="ainfo.submitby === 'by_question' && !ainfo.is_lti">
             {{ $t(allAnswered ? 'summary-all_answered' : 'summary-nothing_to_turn_in') }}
           </p>
           <previous-attempts v-if="!manyAttempts && hasAttempts" :links-only="true" />
-          <p v-if="!ainfo.is_lti && !ainfo.is_diag && !ainfo.in_practice && ainfo.showscores !== 'none' && Number(ainfo.cntingb) !== 0">
-            {{ $t('summary-find_in') }} <a :href="gradesUrl">{{ $t('summary-grades') }}</a>.
+          <p v-if="exitUrl">
+            <a :href="exitUrl" :class="nextDue ? 'back-to-class' : 'abutton primary'">{{ $t(ainfo.is_diag ? 'closed-exit' : 'assessment-back_to_course') }}</a>
           </p>
         </div>
 
@@ -39,7 +44,11 @@
         </div>
         <div v-if = "showScores">
           <template v-if="!showReviewQ">
-            <summary-score-list />
+            <details v-if="allRight" class="score-fold">
+              <summary>{{ $t('summary-each_score') }}</summary>
+              <summary-score-list />
+            </details>
+            <summary-score-list v-else />
             <summary-categories
               v-if="hasCategories"
               :data = "ainfo.questions"
@@ -129,6 +138,21 @@ export default {
     allAnswered () {
       const questions = store.assessInfo.questions || [];
       return questions.length > 0 && questions.every(q => q.try > 0 || q.status === 'attempted');
+    },
+    inGrades () {
+      return !this.ainfo.is_lti && !this.ainfo.is_diag && !this.ainfo.in_practice &&
+        this.ainfo.showscores !== 'none' && Number(this.ainfo.cntingb) !== 0;
+    },
+    teacherHasIt () {
+      return this.ainfo.submitby === 'by_assessment' && !this.ainfo.can_view_all && !this.ainfo.is_diag;
+    },
+    allRight () {
+      // four rows of full marks say nothing the score above did not
+      return this.ainfo.submitby === 'by_assessment' &&
+        this.ainfo.questions.every(q => q.rawscore > 0.99 && !(q.parts && Object.values(q.parts).some(part => part.req_manual)));
+    },
+    exitUrl () {
+      return this.ainfo.submitby === 'by_assessment' && !this.ainfo.is_lti ? (window.exiturl || '') : '';
     },
     gradesUrl () {
       return store.APIbase + '../course/gradebook.php?cid=' + store.cid;

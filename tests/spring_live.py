@@ -281,7 +281,7 @@ def scenario_control_only(browser):
     check(abs((reading(p) or -1) - stretch(350, k, g)) < 0.006, "and the ruler reading is back (%.2f cm)" % (reading(p) or -1))
     rec = server_record()
     check(bool(re.search(r'\\*"350\\*"', rec["raw"])) and rec["autosave"], "the server's own record holds the 350 the student never submitted")
-    check(rec["score"] == 0.0 and "Score on last try" not in p.locator("body").inner_text(), "nothing was scored: autosave is not a submission")
+    check(rec["score"] == 0.0 and "Score on last try" not in p.locator("body").inner_text() and p.locator(".scoreresult").count() == 0, "nothing was scored: autosave is not a submission")
     check(not s.errs, "no browser errors: %s" % s.errs)
     s.close()
 

@@ -21,7 +21,7 @@
       <li v-if="showMessage">
         <a :href="messageHref" target="help">
           <icons name="message" />
-          {{ $t('helps-message_instructor') }}
+          {{ $t('helps-ask_about_question') }}
         </a>
       </li>
       <li v-if="postToForum > 0">

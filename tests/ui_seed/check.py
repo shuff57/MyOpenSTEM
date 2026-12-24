@@ -1515,7 +1515,15 @@ def check_player(browser):
         page.locator("#qn0").click()
         picked = page.locator("#qn0").evaluate("e => [e.selectionStart, e.selectionEnd, e.value.length]")
         assert picked[0] == 0 and picked[1] == picked[2] > 0, "the wrong answer is not selected: %s" % picked
-        page.get_by_role("button", name="Review progress").click()
+        ask = page.get_by_role("link", name="Ask your teacher about this question")
+        with page.context.expect_page() as opened:
+            ask.click()
+        opened.value.wait_for_load_state("networkidle")
+        subject = opened.value.locator("#subject").input_value()
+        assert subject == "Question 1, Inequalities homework", "the message does not say which question: " + subject
+        assert "Rivera" in opened.value.locator("form").first.inner_text(), "the message does not go to the teacher"
+        opened.value.close()
+        see_all(page)
         page.get_by_text("There is nothing to turn in.").wait_for()
         context.close()
 
@@ -1525,12 +1533,13 @@ def check_player(browser):
         page.locator("#qn0").press("Tab")
         page.get_by_text("We can't read that.").wait_for()
         page.wait_for_timeout(4000)  # past the self-save
-        assert "Saving" not in page.locator("#assess-header").inner_text(), "says it is saving what it cannot read"
+        said = page.locator("#assess-header").inner_text() + page.locator(".answer-note").inner_text()
+        assert "Saving" not in said, "says it is saving what it cannot read"
         page.locator("#qn0").press("Control+a")
         page.locator("#qn0").press_sequentially("4", delay=60)  # the answer preview listens for real keys
         page.locator("#qn0").press("Tab")
-        page.locator("#assess-header", has_text="Progress saved").wait_for()
-        assert page.locator("#stem-crumb").inner_text() == "Inequalities homework", "the way back has no name at its end"
+        page.locator(".answer-note", has_text="Progress saved").wait_for()
+        assert page.locator("#stem-crumb").text_content() == "Inequalities homework", "the way back has no name at its end"
         context.close()
 
         context, page = open_page(browser, "phone", "jprice")
@@ -1562,6 +1571,272 @@ def check_player(browser):
         context.close()
     finally:
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
+
+
+def see_all(page):
+    """The list of questions of a homework is in the three-dot menu."""
+    page.locator("#assess-header .assess-header-tools button").last.click()
+    page.get_by_text("See all questions").click()
+
+
+def tries(aid=4, uid=4):
+    """How many tries at each part of the first question the server has for one student."""
+    data = record(aid, uid)[2]
+    question = data["assess_versions"][-1]["questions"][0]
+    parts = question["question_versions"][-1]["tries"]  # keyed by part once a later part was answered first
+    return [len(part) for part in (parts.values() if isinstance(parts, dict) else parts)]
+
+
+TWO_PARTS = "UPDATE imas_questionset SET qtype='multipart', control='$anstypes = array(\"number\",\"number\");\n" \
+    "$answer[0] = 4;\n$answer[1] = 7;', qtext='First $answerbox[0] and second $answerbox[1]' WHERE id=11"
+
+
+def check_send_once(browser):
+    """However often an answer is sent, the server scores it once and uses one try.
+
+    Answers questions as a student, so it restores the seed data when it's done."""
+    twice = """async ({at_once}) => {
+        const real = window.$.ajax, sent = [];
+        window.$.ajax = options => {
+            if (!/scorequestion/.test(options.url)) { return real(options); }
+            const copy = {url: options.url, type: 'POST', dataType: 'json', data: options.data, processData: false, contentType: false};
+            const first = real(copy);
+            sent.push(first);
+            if (at_once) { sent.push(real(copy)); return real(options); }
+            return first.then(() => real(options));
+        };
+        window.sentAnswers = sent;
+    }"""
+
+    def press(page):
+        page.get_by_role("button", name=re.compile("^Check answer")).first.click()
+
+    try:
+        # the same answer sent again: after the first was scored, and three times at once
+        for parts, box in (("one part", "#qn0"), ("the second of two parts", "#qn1001")):
+            for at_once in (False, True):
+                restore()
+                if box != "#qn0":
+                    database(TWO_PARTS)
+                context, page = open_page(browser, "laptop", "jprice")
+                start(page, 4)
+                page.evaluate(twice, {"at_once": at_once})
+                page.locator(box).fill("16")
+                press(page)
+                page.wait_for_function("window.sentAnswers.length > 0 && window.sentAnswers.every(x => x.state() !== 'pending')")
+                page.wait_for_timeout(1500)
+                answers = page.evaluate("async () => (await Promise.all(window.sentAnswers)).map(a => a.error || 'scored')")
+                used = tries()
+                assert sum(used) == 1, "%s, at once %s: the tries are %s after %s" % (parts, at_once, used, answers)
+                assert record(4, 4)[0] == 0, "a wrong answer scored"
+                context.close()
+
+        # the page's own way of sending again, when the first was scored but the reply was lost, and when it never arrived
+        for lost in ("reply", "request", "failure"):
+            restore()
+            context, page = open_page(browser, "phone", "jprice")
+            start(page, 4)
+            page.clock.install()
+            sent = []
+
+            def answer(route):
+                sent.append(route.request.post_data)
+                if len(sent) > 1:
+                    route.continue_()
+                    return
+                if lost != "request":
+                    route.fetch()  # the server has it
+                if lost == "failure":
+                    route.abort()
+            page.route("**/scorequestion.php*", answer)
+            page.locator("#qn0").fill("16")
+            press(page)
+            again = page.get_by_role("button", name="Try again")
+            if lost == "failure":
+                note = page.locator(".answer-note.warn")
+                note.wait_for()
+                assert tries() == [1], tries()
+                assert page.locator("#qn0").input_value() == "16", "the typed answer is gone"
+                press(page)
+            else:
+                page.wait_for_timeout(300)
+                page.clock.run_for(7000)
+                assert re.search("Still sending .*[678].* s", page.locator(".answer-note").inner_text()), \
+                    page.locator(".answer-note").inner_text()
+                assert again.count() == 0, "asked to send it again too soon"
+                page.clock.run_for(10000)
+                again.click()
+            page.locator(".scoreresult", has_text="Not correct").wait_for()
+            said = page.locator(".scoreresult").inner_text().replace(chr(0x2068), "").replace(chr(0x2069), "")
+            assert "2 tries left" in said, "%s: %s" % (lost, said)
+            assert tries() == [1], "%s: %s" % (lost, tries())
+            assert len(sent) == 2, "%s: sent %d times" % (lost, len(sent))
+            assert page.get_by_role("alertdialog").count() == 0, "an error covers the result"
+
+            # the next answer is a new try, and it counts
+            page.locator("#qn0").fill("4")
+            press(page)
+            page.locator(".scoreresult", has_text="Correct").wait_for()
+            assert tries() == [2] and record(4, 4)[0] == 10, (tries(), record(4, 4)[0])
+            context.close()
+    finally:
+        restore()
+
+
+def check_press_uses_no_try(browser):
+    """Pressing Check, or Enter, on an unchanged, empty or unreadable answer sends nothing. Enter presses Check."""
+    try:
+        context, page = open_page(browser, "phone", "jprice")
+        start(page, 4)
+        sent = []
+        page.on("request", lambda request: sent.append(request.url) if "scorequestion" in request.url else None)
+        box, note = page.locator("#qn0"), page.locator(".answer-note")
+        check = page.get_by_role("button", name=re.compile("^Check answer"))
+        check.click()
+        page.locator(".answer-note.warn").wait_for()
+        assert not sent and page.get_by_role("alertdialog").count() == 0, sent
+        box.press_sequentially("4//x", delay=40)
+        before = check.bounding_box()["y"]
+        check.click()
+        page.get_by_text("We can't read that.").wait_for()
+        page.wait_for_timeout(600)
+        assert not sent, "an answer nobody can read was sent"
+        assert page.evaluate("document.activeElement.id") == "qn0", "the cursor is not back in the box"
+        assert abs(check.bounding_box()["y"] - before) <= 30, "the button moved away from under the finger"
+
+        box.fill("16")
+        box.press("Enter")
+        page.locator(".scoreresult", has_text="Not correct").wait_for()
+        assert len(sent) == 1, "Enter did not check the answer: %s" % sent
+        secondary = lambda: "secondary" in check.get_attribute("class")
+        assert secondary(), "the filled button asks for the same answer again"
+        assert check.is_enabled(), "an answer that changed unnoticed could not be sent"
+        box.press("Enter")
+        page.locator(".answer-note.warn").wait_for()
+        assert len(sent) == 1 and tries() == [1], "the same answer went out again"
+        assert page.url.endswith("/skip/1"), "Enter left the question: " + page.url
+        box.press("Control+a")
+        box.press_sequentially("4", delay=40)
+        assert not secondary(), "the button does not wake up for a new answer"
+        assert page.locator(".scoreresult").count() == 0, "a new answer still reads as wrong"
+        box.press("Enter")
+        page.locator(".scoreresult", has_text="Correct").wait_for()
+        assert len(sent) == 2 and tries() == [2], (sent, tries())
+        context.close()
+
+        # an unreadable answer pressed twice is sent as it is: the page may be the one that is wrong
+        context, page = open_page(browser, "laptop", "mchen")
+        start(page, 4)
+        page.on("request", lambda request: sent.append(request.url) if "scorequestion" in request.url else None)
+        page.locator("#qn0").press_sequentially("4//x", delay=40)
+        check = page.get_by_role("button", name=re.compile("^Check answer"))
+        check.click()
+        page.wait_for_timeout(1300)
+        assert len(sent) == 2, sent
+        check.click()
+        page.locator(".scoreresult").wait_for()
+        assert len(sent) == 3 and tries(uid=5) == [1], (sent, tries(uid=5))
+        context.close()
+
+        # on a quiz Enter goes on to the next question and turns nothing in
+        context, page = open_page(browser, "laptop", "jprice")
+        start(page, 3)
+        page.locator("#qn0").fill("3")
+        page.locator("#qn0").press("Enter")
+        page.locator("#qn1").wait_for()
+        page.wait_for_function("location.href.endsWith('/skip/2')")
+        assert page.get_by_role("alertdialog").count() == 0
+        context.close()
+    finally:
+        restore()
+
+
+def check_answers_kept(browser):
+    """What was typed is there after a reload, after leaving and after a failed save, and leaving a quiz asks first."""
+    try:
+        context, page = open_page(browser, "phone", "jprice")
+        start(page, 3)
+        page.locator("#qn0").fill("3")
+        page.locator("#qn0").press("Tab")
+        page.locator(".answer-note", has_text="Progress saved").wait_for()
+        page.reload()
+        start(page, 3)
+        assert page.locator("#qn0").input_value() == "3", "a reload lost the answer"
+        page.locator(".answer-note", has_text="Your answer was saved").wait_for()
+
+        page.route("**/autosave.php*", lambda route: route.abort())
+        page.locator("#qn0").fill("5")
+        page.locator("#qn0").press("Tab")
+        page.get_by_text("The site is not responding").wait_for()
+        page.keyboard.press("Escape")
+        save = page.locator(".answer-note").get_by_role("button", name="Save progress")
+        save.wait_for()
+        assert page.locator("#qn0").input_value() == "5", "a failed save lost the answer"
+        page.unroute("**/autosave.php*")
+        save.click()
+        page.locator(".answer-note", has_text="Progress saved").wait_for()
+
+        back = page.locator(".assess-back")
+        back.click()
+        dialog = page.get_by_role("alertdialog")
+        dialog.wait_for()
+        dialog.get_by_role("button").last.click()
+        dialog.wait_for(state="detached")
+        assert "/assess2/" in page.url, "it left without being told to: " + page.url
+        back.click()
+        dialog.get_by_role("button").first.click()
+        page.wait_for_url("**/course/course.php*")
+        start(page, 3)
+        assert page.locator("#qn0").input_value() == "5", "leaving lost the answer"
+        context.close()
+
+        # a homework is left at once, and its typed answer waits too
+        context, page = open_page(browser, "phone", "jprice")
+        start(page, 4)
+        page.locator("#qn0").fill("12")
+        page.locator("#qn0").press("Tab")
+        page.locator(".answer-note", has_text="Progress saved").wait_for()
+        page.locator(".assess-back").click()
+        page.wait_for_url("**/course/course.php*")
+        start(page, 4)
+        assert page.locator("#qn0").input_value() == "12", "leaving lost the answer"
+        assert tries() == [0] or tries() == [], "saving used a try: %s" % tries()
+        context.close()
+    finally:
+        restore()
+
+
+def check_player_fits(browser):
+    """At every width the player stays inside the screen, its menu too, and the choices are easy to hit."""
+    try:
+        context, page = open_page(browser, "phone", "jprice")
+        for aid in (4, 3):
+            start(page, aid)
+            for width in (320, 360, 375, 390, 481, 768, 1280, 1440):
+                page.set_viewport_size({"width": width, "height": 844})
+                page.wait_for_timeout(120)
+                where = "assignment %d at %d px" % (aid, width)
+                assert overflow(page) <= 0, where + " is wider than the screen"
+                page.locator("#assess-header .assess-header-tools button").last.click()
+                menu = page.locator("#assess-header .dropdown-pane:visible, #assess-header .dropdown-menu:visible, "
+                                    "#assess-header [role=menu]:visible").first.bounding_box()
+                assert menu["x"] >= 0 and menu["x"] + menu["width"] <= width, "%s: the menu leaves the screen %s" % (where, menu)
+                assert overflow(page) <= 0, where + " is too wide with the menu open"
+                page.keyboard.press("Escape")
+                if width <= 480:
+                    head = page.locator("#assess-header").bounding_box()
+                    assert head["height"] <= 60, "%s: the line above the question is %d px tall" % (where, head["height"])
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.click("a.qstep[href$='/skip/4']")
+        choices = page.locator(".question:visible ul.nomark > li > label")
+        choices.first.wait_for()
+        for box in [choice.bounding_box() for choice in choices.all()]:
+            assert box["height"] >= 44 and box["width"] >= 300, "a choice is a small target: %s" % box
+        choices.nth(1).click(position={"x": 290, "y": 12})
+        assert page.locator(".question:visible ul.nomark input:checked").count() == 1, "the end of the row picks nothing"
+        context.close()
+    finally:
+        restore()
 
 
 def check_phone_layout(browser):

@@ -150,6 +150,9 @@ body:has(#app.assess-player) {
   min-height: 44px;
   margin-block-start: .825rem;
 }
+#app.assess-player .assess-header-actions:empty {
+  display: none;
+}
 #app.assess-player .assess-header-actions button {
   margin: 0;
 }
@@ -342,9 +345,9 @@ body:has(#app.assess-player) {
   display: flex;
   flex-flow: row wrap;
   align-items: center;
-  gap: 7px;
+  gap: 4px 16px;
   color: var(--ap-muted);
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   font-variant-numeric: tabular-nums;
 }
 #app.assess-player .headericons > * {
@@ -364,6 +367,14 @@ body:has(#app.assess-player) {
   border-color: var(--stem-control-border);
   color: var(--stem-action);
   font: 600 1rem/1.25 var(--stem-ui-font);
+}
+#app.assess-player .plain-link .dropdown-button {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
 }
 #app.assess-player .dropdown-pane {
   border: 1px solid var(--ap-border);
@@ -565,6 +576,21 @@ body:has(#app.assess-player) {
 #app.assess-player .scrollpane {
   background-color: transparent;
 }
+/* outside a card, the fade at its edges would show as white strips on the page */
+#app.assess-player .scrollpane:not(.skip-question-card *) {
+  background-image: none;
+}
+/* room at the sides for the ring around a focused box, which both would cut off */
+#app.assess-player .skip-question-card > .scrollpane,
+#app.assess-player .skip-question-card .questionwrap > .question {
+  box-sizing: border-box;
+  width: calc(100% + 8px);
+  margin-inline: -4px;
+  padding-inline: 4px;
+}
+#app.assess-player .submit-links {
+  margin-inline-start: 0;
+}
 
 /* Question headers, status, scores, and retry controls */
 #app.assess-player .full-question-header h2,
@@ -581,7 +607,7 @@ body:has(#app.assess-player) {
   flex-flow: row wrap;
   align-items: center;
   gap: 8px;
-  margin: 18px 0 0;
+  margin: 12px 0 0;
 }
 #app.assess-player .submitbtnwrap button {
   margin: 0;
@@ -589,21 +615,101 @@ body:has(#app.assess-player) {
 #app.assess-player .submitbtnwrap .secondarybtn {
   background: var(--ap-surface);
 }
-#app.assess-player .scoreresult {
-  margin: 16px 0 0;
-}
-#app.assess-player .scoreresult p {
-  padding: 3px 0;
-}
-#app.assess-player .scoreresult button.linkbutton {
+#app.assess-player .submitbtnwrap button.linkbutton,
+#app.assess-player .launch-actions button.linkbutton {
+  min-height: 44px;
   border: 0;
   background: none;
   padding: 0;
+  color: var(--stem-action);
+  font: 400 1rem/1.25 var(--stem-ui-font);
+}
+/* it is the button to watch while an answer is checked, so it keeps its colour */
+#app.assess-player .submitbtnwrap button.primary.stem-busy:disabled {
+  border-color: var(--stem-action);
+  background: var(--stem-action);
+  color: #fff;
+}
+/* what came of the answer: one plain line under it, no box */
+#app.assess-player .scoreresult {
+  margin: 10px 0 0;
+  border: 0;
+  background: none;
+  padding: 0;
+}
+#app.assess-player .scoreresult p {
+  padding: 0;
+  margin: 0;
+}
+#app.assess-player .scoreresult-mark svg {
+  margin-inline-end: 4px;
+}
+#app.assess-player .scoreresult.correct strong:first-of-type {
+  color: var(--ap-success);
+}
+#app.assess-player .scoreresult.incorrect strong:first-of-type {
+  color: var(--ap-danger);
+}
+/* the line that says what to type, whether it is saved, and why a press sent nothing */
+#app.assess-player .answer-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  color: var(--ap-muted);
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+#app.assess-player .answer-note.reserve {
+  min-height: 30px;
+}
+/* the line that says the answer can't be read takes its place, so nothing below moves */
+#app.assess-player .question:has([id^="p"] > .noticetext) ~ .answer-note.reserve:not(:has(button)) {
+  min-height: 0;
+}
+#app.assess-player .answer-note.warn {
+  color: var(--ap-ink);
+  font-weight: 600;
+}
+#app.assess-player .answer-note button {
+  margin: 4px 0;
+}
+#app.assess-player .submit-links a {
+  display: inline-flex;
+  align-items: center;
   min-height: 44px;
 }
-#app.assess-player .stem-slow {
+/* a choice is a whole row to press, tinted once chosen */
+#app.assess-player .question ul.nomark:has(> li > input:is([type="radio"], [type="checkbox"]) + label) {
+  padding: 0;
   margin: 8px 0 0;
-  color: var(--ap-muted);
+}
+#app.assess-player .question ul.nomark > li:has(> input:is([type="radio"], [type="checkbox"]) + label) {
+  position: relative;
+  margin: 6px 0 0;
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius);
+}
+#app.assess-player .question ul.nomark > li:has(> input:checked + label) {
+  border-color: var(--stem-action);
+  background: var(--stem-tint);
+}
+#app.assess-player .question ul.nomark > li > input:is([type="radio"], [type="checkbox"]):has(+ label) {
+  position: absolute;
+  inset: 0 auto 0 12px;
+  width: 18px;
+  height: 18px;
+  margin: auto 0;
+}
+#app.assess-player .question ul.nomark > li > input:is([type="radio"], [type="checkbox"]) + label {
+  display: block;
+  box-sizing: border-box;
+  min-height: 42px;
+  padding: 8px 12px 8px 42px;
+  cursor: pointer;
+}
+#app.assess-player .question ul.nomark > li > input:disabled + label {
+  cursor: default;
 }
 .question-awaiting-grade {
   display: block;
@@ -680,8 +786,16 @@ body:has(#app.assess-player) {
   padding: 16px 18px;
   margin: 22px 0 0;
 }
+/* under a quiz question it is the foot of the card, and stays in sight while the card is longer than the screen */
 #app.assess-player .turn-in-bar {
-  justify-content: flex-end;
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  justify-content: flex-start;
+  margin: 16px -20px -20px;
+  padding: 10px 20px;
+  border-width: 1px 0 0;
+  border-radius: 0 0 var(--ap-radius-lg) var(--ap-radius-lg);
 }
 #app.assess-player .completion-summary {
   color: var(--ap-muted);
@@ -792,6 +906,22 @@ body:has(#app.assess-player) {
 #app.assess-player .settings-list + .settings-list {
   margin-top: 0;
 }
+/* what the teacher says and what the app knows about it are one card */
+#app.assess-player .launch-summary:has(+ .settings-list) {
+  margin-bottom: 0;
+  border-bottom: 0;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  padding-bottom: 0;
+}
+#app.assess-player .launch-summary + .settings-list {
+  border-top: 0;
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+#app.assess-player .setting-key {
+  font-weight: 700;
+}
 #app.assess-player .settings-list .flexrow {
   align-items: flex-start;
   gap: 10px;
@@ -818,6 +948,19 @@ body:has(#app.assess-player) {
 #app.assess-player .launch-actions button,
 #app.assess-player .closed-actions button {
   margin: 0;
+}
+#app.assess-player .launch-actions {
+  align-items: center;
+  gap: 16px;
+}
+#app.assess-player .launch-actions .primary {
+  min-width: 160px;
+  min-height: 48px;
+}
+/* the way back stands under the button, not beside it */
+#app.assess-player .launch-actions button.linkbutton {
+  flex-basis: 100%;
+  text-align: start;
 }
 #app.assess-player .launch-sidebar,
 #app.assess-player .summary-sidebar {
@@ -860,6 +1003,39 @@ body:has(#app.assess-player) {
 }
 #app.assess-player .summary-score-total {
   font-size: 1.05rem;
+}
+#app.assess-player .summary-score-total p {
+  margin: 0;
+  padding: 0;
+}
+#app.assess-player .summary-score-total > * + :is(p, div) {
+  margin-top: 16px;
+}
+#app.assess-player .summary-score-total .pane-body:not(:has(table)) {
+  padding-block: 0;
+}
+#app.assess-player .turned-in-mark svg {
+  width: 0.9em;
+  height: 0.9em;
+  vertical-align: -0.1em;
+}
+#app.assess-player .summary-header:not(:has(.summary-header-actions)) {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+#app.assess-player .next-due-when {
+  display: block;
+  margin-top: 4px;
+  color: var(--ap-muted);
+  font-size: 0.95rem;
+}
+#app.assess-player .score-fold > summary {
+  display: list-item;
+  min-height: 44px;
+  align-content: center;
+  padding-inline: 16px;
+  color: var(--stem-action);
+  cursor: pointer;
 }
 #app.assess-player .summary-score-total .larger {
   display: block;
@@ -961,8 +1137,17 @@ body:has(#app.assess-player) {
   padding: 14px 16px;
   font-weight: 700;
 }
+#app.assess-player .dialog .dialog-title {
+  margin: 0;
+  padding: 16px 16px 0;
+  font-size: 1.3rem;
+  line-height: 1.3;
+}
 #app.assess-player .dialog .pane-body {
   padding: 16px;
+}
+#app.assess-player .dialog-title + .pane-body {
+  padding-top: 8px;
 }
 #app.assess-player .dialog .flexright {
   justify-content: flex-end;
@@ -1065,6 +1250,125 @@ body:has(#app.assess-player) {
   #app.assess-player .closed-actions button {
     width: 100%;
   }
+  #app.assess-player .launch-actions .primary {
+    min-height: 52px;
+  }
+  #app.assess-player .launch-actions button.linkbutton {
+    flex-basis: auto;
+    text-align: center;
+  }
+  body.stem-paper-shell:has(#app.assess-player) #ehdd,
+  #app.assess-player :is(.answer-note, [id^="p"] > .noticetext) {
+    font-size: 0.9rem;
+  }
+  #app.assess-player .turn-in-bar {
+    gap: 4px;
+    margin: 14px -14px -14px;
+    padding: 10px 14px;
+  }
+  #app.assess-player .question ul.nomark > li > input:is([type="radio"], [type="checkbox"]) + label {
+    min-height: 46px;
+    padding-block: 10px;
+  }
+  /* while a question is open, one line holds the way back, the name and the menu */
+  body.assess-working:has(#app.assess-player) :is(.breadcrumb, #navlistcont) {
+    display: none;
+  }
+  #app.assess-player #assess-header.one-line {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0 4px;
+    align-items: center;
+    margin-bottom: 10px;
+    padding: 0;
+    border-bottom: 0;
+  }
+  #app.assess-player #assess-header.one-line .assess-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    grid-column: 1;
+    min-width: 32px;
+    min-height: 48px;
+    margin-inline-start: -8px;
+    color: var(--stem-action);
+  }
+  #app.assess-player #assess-header.one-line .assess-header-title {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    grid-column: 2;
+    height: 48px;
+  }
+  body.stem-paper-shell #app.assess-player #assess-header.one-line h1 {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-size: 1.1rem;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  body.stem-paper-shell #app.assess-player #assess-header.one-line h1::after {
+    content: none;
+  }
+  /* one line of it: what does not fit wraps out of sight. The score goes first, except the word "practice" */
+  #app.assess-player #assess-header.one-line .assess-header-status {
+    gap: 0 10px;
+    height: 1.3em;
+    overflow: hidden;
+    font-size: 0.8125rem;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+  #app.assess-player #assess-header.one-line:not(.practice) .assess-header-status .med-left {
+    order: -1;
+  }
+  #app.assess-player #assess-header.one-line .assess-progress {
+    grid-column: 1 / -1;
+    position: absolute;
+    inset: auto 0 0;
+    width: 100%;
+    height: 3px;
+    margin: 0;
+  }
+  #app.assess-player #assess-header.one-line .assess-header-tools {
+    position: static;
+    grid-column: 3;
+    grid-row: 1;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  #app.assess-player #assess-header.one-line .assess-header-timer {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: start;
+    margin: 6px 0 0;
+  }
+  #app.assess-player #assess-header.one-line .assess-header-actions {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    margin: 6px 0 0;
+  }
+  /* which question, and what is left of it, share a line; the numbers have the next one */
+  #app.assess-player #skip-question-header:has(.qsteps) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0 12px;
+    padding-bottom: 10px;
+  }
+  #app.assess-player #skip-question-header:has(.qsteps) :is(.flexrow, #skip-question-select) {
+    display: contents;
+  }
+  #app.assess-player #skip-question-header .qsteps {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  #app.assess-player #skip-question-header:has(.qsteps) .headericons {
+    grid-column: 2;
+    grid-row: 1;
+    width: auto;
+  }
 }
 
 @media only screen and (max-width: 380px) {
@@ -1120,6 +1424,70 @@ body:has(#app.assess-player) {
   }
 }
 
+/* The tip on a box stands on the line under it, as plain text in the same place */
+body.stem-paper-shell:has(#app.assess-player) #ehdd {
+  margin-top: 5px;
+  padding: 8px 8px 3px 0;
+  background: var(--stem-surface);
+  color: var(--stem-quiet);
+  font-size: 0.95rem;
+  line-height: 1.4;
+  opacity: 1;
+  transition: visibility 0s 0.5s; /* hidden below, it must not flash up while it closes */
+}
+body.stem-paper-shell:has(#app.assess-player) #ehdd > [onclick] {
+  color: var(--stem-action);
+  text-decoration: underline;
+}
+body.stem-paper-shell:has(#app.assess-player) #eh {
+  z-index: 3;
+  max-width: min(420px, calc(100vw - 48px));
+  padding: 10px 14px;
+  border: 1px solid var(--stem-border);
+  border-radius: 6px;
+  background: var(--stem-surface);
+  color: var(--stem-ink);
+  font-size: 0.95rem;
+  opacity: 1;
+}
+/* what that line says about the answer itself comes before the tip */
+body.stem-paper-shell:has(#app.assess-player .one-box:focus-within :is(.scoreresult, .answer-note.warn, [id^="p"] > .noticetext)) #ehdd {
+  visibility: hidden;
+  transition: none;
+}
+
+/* with room beside it, how it is going and its bar share one line, so the question starts higher */
+@media (min-width: 641px) {
+  #app.assess-player #assess-header.one-line {
+    margin-bottom: 12px;
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+  body.stem-paper-shell #app.assess-player #assess-header.one-line h1 {
+    margin-bottom: 8px;
+  }
+  #app.assess-player #assess-header.one-line .assess-header-title {
+    display: grid;
+    grid-template-columns: auto minmax(80px, 280px);
+    justify-content: start;
+    gap: 0 20px;
+    align-items: center;
+  }
+  #app.assess-player #assess-header.one-line h1 {
+    grid-column: 1 / -1;
+  }
+  #app.assess-player #assess-header.one-line .assess-progress {
+    margin: 0;
+  }
+  #app.assess-player #skip-question-header:has(.qsteps) {
+    margin-bottom: 8px;
+    padding-bottom: 8px;
+  }
+  #app.assess-player .skip-question-card {
+    padding-top: 10px;
+  }
+}
+
 /* What was wrong with the typed answer sits on its own line under the box */
 #app.assess-player [id^="p"] > .noticetext {
   display: block;
@@ -1165,8 +1533,7 @@ body:has(#app.assess-player) {
 }
 
 /* after turning in, the next assignment is the one filled button; the way back to the class reads as a link */
-#app.assess-player .summary-header-actions button.linkbutton,
-#app.assess-player .summary-score-total p a:not(.abutton) {
+#app.assess-player .summary-score-total .back-to-class {
   display: inline-flex; align-items: center; min-height: 44px; border: 0; background: none; padding: 0;
   color: var(--stem-action); text-decoration: underline; font-weight: 400;
 }

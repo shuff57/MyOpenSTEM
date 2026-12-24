@@ -35,6 +35,7 @@ intro = Intro / Instructions
 next = Next
 previous = Previous
 question_n = Question {$n}
+question_n_of = Question {$n} of {$tot}
 extracredit = Extra Credit
 jumptocontent = Skip Navigation
 
@@ -100,8 +101,14 @@ duedialog-submitnow = Submit for grading
 
 # Set list
 setlist-practice = This assignment is in un-graded practice mode.
-setlist-points_possible = {$pts} points possible.
-setlist-due_at = Due {$date}.
+setlist-due_at = Due {$date}
+setlist-questions =
+    { $n ->
+        [one] 1 question
+        *[other] {$n} questions
+    }
+setlist-one_attempt = One attempt. You can change your answers until you turn it in.
+setlist-no_timelimit = No time limit. Your answers save as you go.
 setlist-originally_due = Originally due {$date}.
 setlist-latepass_used = 
     { $n ->
@@ -195,9 +202,11 @@ question-checkans = Check answer
 question-saveans = Save answer
 question-send = Submit answer
 question-checking = Checking...
-question-slow = This is taking longer than usual. Keep this page open; your answer stays in the box.
 question-sending = Sending...
 question-next = Next question
+question-previous = Previous question
+question-skip = Skip for now
+question-finish = See your results
 question-submit_seqnext = Check part
 question-send_seqnext = Submit part
 question-checkans_seqnext = Check Part Answer
@@ -297,6 +306,30 @@ header-tries_left =
     }
 header-tries_left_range = {$min} to {$max} tries left
 header-review_progress = Review progress
+header-see_all = See all questions
+header-turn_in_early = Turn in early
+header-n_right = {$n} of {$tot} right
+header-n_answered = {$n} of {$tot} answered
+header-ready_to_turn_in =
+    { $tot ->
+        [one] Answered. Ready to turn in.
+        *[other] All {$tot} answered. Ready to turn in.
+    }
+
+# The line under an answer
+answer-hint_number = Type a number, like 4 or 2.5.
+answer-hint_whole = Type a whole number, like 4.
+answer-kept = Your answer was saved.
+answer-noanswer = Answer the question first.
+answer-nochange = Change your answer first. No try was used.
+answer-held = No try was used. Press again to send it as it is.
+answer-arrived = Your last answer had arrived after all. This is its result.
+answer-notsent = We couldn't reach the site. Your answer is still in the box. Try again in a moment.
+answer-sending = Still sending ({$n} s).
+answer-slow = Your answer stays in the box.
+answer-slow_turn_in = Keep this page open.
+answer-send_again = Try again
+
 header-resources_header = Resources
 header-pts = 
     { $n ->
@@ -315,18 +348,19 @@ header-work_saved = Progress saved
 header-math_keys = Math keyboard
 header-work_save_avail = Save progress button available
 header-work_saving = Saving...
-header-confirm_assess_submit = Turn in {$name}? You can't change your answers after you turn it in.
+header-confirm_assess_title = Turn in {$name}?
+header-confirm_assess_submit = You can't change your answers after you turn it in.
 header-confirm_assess_all_answered =
     { $tot ->
         [one] You answered the question.
         *[other] You answered all {$tot} questions.
-    } Turn in {$name}? You can't change your answers after you turn it in.
+    } You can't change your answers after you turn it in.
 header-confirm_assess_unattempted_submit = 
     { $n ->
         [one] No answer yet for question {$list}.
         *[other] No answer yet for questions {$list}.
-    } Turn in {$name} anyway? You can't change your answers after you turn it in.
-header-confirm_assess_nowork_submit = You have not added your work. Turn in {$name} anyway? You can't add work after you turn it in.
+    } You can't change your answers after you turn it in.
+header-confirm_assess_nowork_submit = You have not added your work. You can't add work after you turn it in.
 header-preview_all = Teacher Preview of All Questions
 
 # Resource
@@ -420,12 +454,14 @@ summary-right_count = { $tot ->
    *[other] You got { $n } of { $tot } questions right.
 }
 summary-no_total = Your work is turned in.
-summary-teacher_has_it = Your teacher can see it now.
+summary-teacher_has_it = Your teacher can see it.
 summary-not_turned_in = Not turned in yet.
 summary-saved_not_turned_in = Saved. Not turned in yet.
-summary-find_in = You can find this any time in
+summary-saved_in = Saved in
+summary-nice_work = Nice work, {$name}.
+summary-each_score = Score for each question
 summary-grades = Grades
-summary-next_due = Next: {$name} · {$due}
+summary-next_due = Next: {$name}
 summary-viewwork_work = You can view your work in the gradebook.
 summary-viewwork_work_after = You can view your work in the gradebook after the due date.
 summary-viewwork_immediately = You can view your work and scores in the gradebook.
@@ -505,6 +541,7 @@ timer-sr-remaining = { $time } remaining
 # Help
 helps-help = Question Help
 helps-message_instructor = Message teacher
+helps-ask_about_question = Ask your teacher about this question
 helps-post_to_forum = Post to forum
 helps-video = Video
 helps-read = Read

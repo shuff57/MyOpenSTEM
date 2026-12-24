@@ -240,7 +240,7 @@ def scenario_autosave(browser):
     check(abs(ammeter(s) - current(V, R, k)) < 0.0006, "and the ammeter reads %.3f A (computed here %.4f)" % (ammeter(s), current(V, R, k)))
     rec = server_record()
     check(want in rec["raw"] and rec["autosave"], "the server's own record holds the wiring the student never submitted")
-    check(rec["score"] == 0.0 and "Score on last try" not in s.page.locator("body").inner_text(), "nothing was scored: autosave is not a submission")
+    check(rec["score"] == 0.0 and "Score on last try" not in s.page.locator("body").inner_text() and s.page.locator(".scoreresult").count() == 0, "nothing was scored: autosave is not a submission")
     check(not s.errs, "no browser errors: %s" % s.errs)
     s.close()
 

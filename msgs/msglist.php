@@ -521,6 +521,11 @@ if (isset($_GET['add'])) {
 		} else if (isset($_GET['title'])) {
 			$title = $_GET['title'];
 			$message = '';
+			if (isset($_GET['to']) && $_GET['to'] === 'instr') { // from a question: offer the teachers only
+				unset($_GET['to']);
+				$msgset = 1;
+				$ishelpmsg = true;
+			}
 		} else {
 			$title = '';
 			$message = '';

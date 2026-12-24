@@ -6,15 +6,17 @@
       v-if="expanded"
     >
       <p v-if="showScores">
-        <strong v-if="verdict">{{ verdict }}.</strong>
-        {{ $t(hasManualScore ? 'scoreresult-score_so_far' : 'scoreresult-scorelast') }}
-        <strong>
-          {{ $t('scoreresult-scorepts',
-            {pts: qdata.score, poss: qdata.points_possible, score: $score(qdata.score, qdata.points_possible) }) }}.
-        </strong>
-        <span v-if="verdict && status.general !== 'correct' && triesLeft !== ''">{{ triesLeft }}.
-          {{ $t('scoreresult-retryq') }}</span>
-        <span v-if="!verdict">{{ $t('scoreresult-see_details') }}</span>
+        <icons v-if="verdict" :name="wrong ? 'incorrect' : status.general" alt="" class="scoreresult-mark" />
+        <strong v-if="verdict">{{ verdict }}.</strong>{{ ' ' }}
+        <template v-if="!wrong">
+          {{ $t(hasManualScore ? 'scoreresult-score_so_far' : 'scoreresult-scorelast') }}
+          <strong>
+            {{ $t('scoreresult-scorepts',
+              {pts: qdata.score, poss: qdata.points_possible, score: $score(qdata.score, qdata.points_possible) }) }}.
+          </strong>
+        </template>
+        {{ verdict && status.general !== 'correct' && triesLeft !== '' ? triesLeft + '. ' + $t('scoreresult-retryq') : '' }}
+        {{ verdict ? '' : $t('scoreresult-see_details') }}
       </p>
       <p v-else>
         {{ $t('scoreresult-submitted') }}
@@ -37,47 +39,13 @@
           {{ $t('scoreresult-jumptolast') }}.
         </a>
       </p>
-      <p v-if="showRetryButtons">
-        <router-link
-          v-if = "showNext"
-          :to="'/skip/' + (this.qn + 2)"
-          custom
-          v-slot="{ navigate }"
-        >
-          <button
-            type="button"
-            @click="navigate"
-            @keypress.enter="navigate"
-            role="link"
-            :class="qdata.canretry_primary && status.general !== 'correct' ? 'secondary' : { primary: !showSubmit }"
-          >
-            <icons name="right" alt="" />
-            {{ $t('scoreresult-next') }}
-          </button>
-        </router-link>
-        <button
-          v-if = "showSubmit"
-          type = "button"
-          class = "primary"
-          @click = "submitAssess"
-        >
-          {{ $t('header-assess_submit') }}
-        </button>
-        <button
-          v-if = "qdata.canregen"
-          type = "button"
-          @click = "trySimilar"
-        >
-          <icons name="retake" alt="" />
-          {{ $t('scoreresult-trysimilar') }}
-        </button>
-      </p>
     </div>
   </transition>
 </template>
 
 <script>
-import { store, actions } from '@/basicstore';
+import { store } from '@/basicstore';
+import { mayShowScore, scoreStatus } from '@/mixins/scoreStatus';
 import Icons from '@/components/widgets/Icons.vue';
 
 export default {
@@ -98,83 +66,10 @@ export default {
   },
   computed: {
     showScores () {
-      // don't show score on single manual-scored part
-      if (this.qdata.hasOwnProperty('parts') &&
-        (this.qdata.parts.length === 1 && this.qdata.parts[0].req_manual)
-      ) {
-        return false;
-      }
-      return (store.assessInfo.showscores === 'during');
+      return mayShowScore(this.qdata, store.assessInfo);
     },
     status () {
-      let lasttried = -1;
-      let firstincorrect = -2;
-      let untried = 0;
-      let partcount = 0;
-      if (this.qdata.hasOwnProperty('parts')) {
-        partcount = this.qdata.parts.length;
-      }
-      let statusgeneral;
-      if (!this.showScores || !this.qdata.hasOwnProperty('parts') ||
-        (this.qdata.parts.length === 1 && this.qdata.parts[0].req_manual)
-      ) {
-        statusgeneral = 'neutral';
-      } else {
-        let correct = 0;
-        let incorrect = 0;
-        let zeroweight = 0;
-        let pending = 0;
-        for (let i = 0; i < this.qdata.parts.length; i++) {
-          if (parseFloat(this.qdata.answeights[i]) === 0) {
-            zeroweight++;
-          } else if (!this.qdata.parts[i].hasOwnProperty('rawscore')) {
-            untried++;
-          } else if (this.qdata.parts[i].req_manual) {
-            lasttried = i;
-            pending++;
-          } else if (this.qdata.parts[i].rawscore > 0.99) {
-            lasttried = i;
-            correct++;
-          } else {
-            lasttried = i;
-            if (this.qdata.parts[i].rawscore < 0.01) {
-              incorrect++; // only count as totally incorrect if 0
-            }
-            if (firstincorrect < 0) {
-              firstincorrect = -1;
-              if (this.qdata.parts[i].try < this.qdata.tries_max) {
-                firstincorrect = i;
-              }
-            }
-          }
-        }
-
-        if (pending > 0 && correct + pending === partcount - zeroweight) {
-          statusgeneral = 'neutral';
-        } else if (this.qdata.singlescore && pending === 0) {
-          if (this.qdata.rawscore > 0.99) {
-            statusgeneral = 'correct';
-          } else if (this.qdata.rawscore < 0.01) {
-            statusgeneral = 'incorrect';
-          } else {
-            statusgeneral = 'partial';
-          }
-        } else {
-          statusgeneral = 'partial';
-          if (correct === this.qdata.parts.length - zeroweight) {
-            statusgeneral = 'correct';
-          } else if (incorrect === this.qdata.parts.length - zeroweight) {
-            statusgeneral = 'incorrect';
-          }
-        }
-      }
-      return {
-        general: statusgeneral,
-        firstincorrect: firstincorrect,
-        lasttried: lasttried,
-        untried: untried,
-        partcount: partcount
-      };
+      return scoreStatus(this.qdata, this.showScores);
     },
     partStatusMessage () {
       // if multipart and should show details;
@@ -192,9 +87,12 @@ export default {
       if (this.hasManualScore || this.status.general === 'neutral') {
         return '';
       }
+      return this.$t('scoreresult-' + (this.wrong ? 'incorrect' : this.status.general));
+    },
+    wrong () {
       // a part not tried yet must not turn a score of nothing into "partially"
-      const word = this.status.general === 'partial' && !(this.qdata.score > 0) ? 'incorrect' : this.status.general;
-      return this.$t('scoreresult-' + word);
+      return this.showScores && !this.hasManualScore && !(this.qdata.score > 0) &&
+        ['incorrect', 'partial'].includes(this.status.general);
     },
     triesLeft () {
       // practice allows any number of tries
@@ -224,27 +122,9 @@ export default {
     },
     showRetryButtons () {
       return (store.assessInfo.displaymethod !== 'livepoll');
-    },
-    showNext () {
-      return (store.assessInfo.displaymethod === 'skip' &&
-        this.qn < store.assessInfo.questions.length - 1
-      );
-    },
-    showSubmit () {
-      return (store.assessInfo.submitby === 'by_assessment' &&
-        this.qn === store.assessInfo.questions.length - 1 &&
-        !((store.assessInfo.singleshowwork & 8) &&  // single showwork
-          (store.assessInfo.singleshowwork & 1))
-      );
     }
   },
   methods: {
-    trySimilar () {
-      actions.loadQuestion(this.qn, true);
-    },
-    submitAssess () {
-      actions.submitAssessment();
-    },
     jumpToIncorrect () {
       this.focusOnPart(this.status.firstincorrect, "onel");
     },

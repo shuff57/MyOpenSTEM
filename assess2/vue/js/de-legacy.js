@@ -102,8 +102,7 @@ duedialog-submitnow = Zur Bewertung einreichen\r
 \r
 # Set list\r
 setlist-practice = Dieser Test ist eine unbewertete Übung\r
-setlist-points_possible = {$pts} mögliche Punkte.\r
-setlist-due_at = Fällig am {$date}.\r
+setlist-due_at = Fällig am {$date}\r
 setlist-originally_due = Ursprünglich fällig am {$date}.\r
 setlist-latepass_used = \r
     { $n ->\r
@@ -253,9 +252,9 @@ header-work_unsaved = Noch nicht gespeichert\r
 # checkme\r
 header-work_save_avail = Schaltfläche zum Speichern des Fortschritts verfügbar\r
 header-work_saving = Speichere...\r
-header-confirm_assess_submit = Nach dem Einreichen können Sie Ihre Antworten in dieser Version des Tests nicht mehr ändern. Wollen Sie einreichen?\r
-header-confirm_assess_all_answered = Alle Fragen sind beantwortet. Nach dem Einreichen können Sie Ihre Antworten in dieser Version des Tests nicht mehr ändern. Wollen Sie einreichen?\r
-header-confirm_assess_unattempted_submit = Es scheint, Sie haben noch nicht alle Fragen versucht. Nach Abgabe des Tests können Sie Ihre Antworten in dieser Version des Tests nicht mehr ändern. Wollen Sie jetzt wirklich einreichen?\r
+header-confirm_assess_submit = Nach dem Einreichen kannst du deine Antworten nicht mehr ändern.\r
+header-confirm_assess_all_answered = Du hast alle {$tot} Fragen beantwortet. Nach dem Einreichen kannst du deine Antworten nicht mehr ändern.\r
+header-confirm_assess_unattempted_submit = Noch keine Antwort auf: Frage {$list}. Nach dem Einreichen kannst du deine Antworten nicht mehr ändern.\r
 header-preview_all = Vorschau aller Fragen für Dozenten\r
 \r
 # Resource\r
@@ -335,7 +334,7 @@ seqresult-next = Continue to the next part\r
 summary-progress_title = Fortschritt für {$name}\r
 summary-results_title = Ergebnisse für {$name}\r
 summary-no_total = Ihr Test wurde eingereicht.\r
-summary-teacher_has_it = Deine Lehrkraft kann sie jetzt sehen.\r
+summary-teacher_has_it = Deine Lehrkraft kann es sehen.\r
 #checkme 2\r
 summary-viewwork_work = Sie können Ihre Arbeit in der Notenübersicht ansehen.\r
 summary-viewwork_work_after = Sie können Ihre Arbeit nach der Fälligkeit des Tests in der Notenübersicht ansehen.\r
@@ -720,8 +719,45 @@ gradebook-your_score = Ihre Punktzahl: {$score}\r
 gradebook-score_so_far = Ihre bisherige Punktzahl: {$score}\r
 gradebook-teacher_said = Von Ihrer Lehrkraft\r
 gradebook-details = Daten und Einzelheiten\r
-
+\r
 header-to_retry = {$n} erneut versuchen
 summary-nothing_to_turn_in = Deine Antworten werden laufend gespeichert. Du musst nichts abgeben.
 summary-right_count = Du hast {$n} von {$tot} Fragen richtig beantwortet.
+question_n_of = Frage {$n} von {$tot}\r
+setlist-questions =\r
+    { $n ->\r
+        [one] 1 Frage\r
+        *[other] {$n} Fragen\r
+    }\r
+setlist-one_attempt = Ein Versuch. Du kannst deine Antworten ändern, bis du den Test einreichst.\r
+setlist-no_timelimit = Keine Zeitbegrenzung. Deine Antworten werden laufend gespeichert.\r
+question-previous = Vorherige Frage\r
+question-skip = Vorerst überspringen\r
+question-finish = Ergebnisse ansehen\r
+header-see_all = Alle Fragen ansehen\r
+header-turn_in_early = Vorzeitig einreichen\r
+header-n_right = {$n} von {$tot} richtig\r
+header-n_answered = {$n} von {$tot} beantwortet\r
+header-ready_to_turn_in =\r
+    { $tot ->\r
+        [one] Beantwortet. Bereit zum Einreichen.\r
+        *[other] Alle {$tot} beantwortet. Bereit zum Einreichen.\r
+    }\r
+header-confirm_assess_title = {$name} einreichen?\r
+answer-hint_number = Gib eine Zahl ein, zum Beispiel 4 oder 2.5.\r
+answer-hint_whole = Gib eine ganze Zahl ein, zum Beispiel 4.\r
+answer-kept = Deine Antwort wurde gespeichert.\r
+answer-noanswer = Beantworte zuerst die Frage.\r
+answer-nochange = Ändere zuerst deine Antwort. Es wurde kein Versuch verbraucht.\r
+answer-held = Kein Versuch verbraucht. Drücke noch einmal, um sie so zu senden.\r
+answer-arrived = Deine letzte Antwort war doch angekommen. Das ist ihr Ergebnis.\r
+answer-notsent = Die Seite ist nicht erreichbar. Deine Antwort steht noch im Feld. Versuche es gleich noch einmal.\r
+answer-sending = Wird noch gesendet ({$n} s).\r
+answer-slow = Deine Antwort bleibt im Feld.\r
+answer-slow_turn_in = Lass diese Seite offen.\r
+answer-send_again = Noch einmal senden\r
+summary-saved_in = Gespeichert in\r
+summary-nice_work = Gut gemacht, {$name}!\r
+summary-each_score = Punkte für jede Frage\r
+helps-ask_about_question = Frage deine Lehrkraft zu dieser Aufgabe\r
 `)}}})})();

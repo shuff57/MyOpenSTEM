@@ -1,5 +1,5 @@
 <template>
-  <div class = "questionwrap questionpane" ref="main" tabindex="-1">
+  <div class = "questionwrap questionpane" :class="{ 'one-box': onlyBox }" ref="main" tabindex="-1">
     <div v-if = "!questionContentLoaded">
       {{ $t('loading') }}
     </div>
@@ -27,6 +27,19 @@
       ref = "thisqwrap"
       @mousedown.capture = "noteWrongAnswer"
       @click = "selectWrongAnswer"
+    />
+    <score-result
+      v-if = "showResultLine"
+      :qdata = "questionData"
+      :qn = "qn"
+    />
+    <answer-note
+      v-if = "active && answerable"
+      :qn = "qn"
+      :hint = "showScore ? '' : hint"
+      :reserve = "skip && !quietNote && !showResultLine"
+      :saves = "skip && !quietNote"
+      :result = "showResultLine"
     />
     <question-helps
       v-if = "showHelps"
@@ -60,66 +73,32 @@
         />
       </div>
     </div>
-    <div v-if="showSubmit" class="submitbtnwrap">
+    <div v-if="buttons.length > 0 || showSkip || showPrevious || askHref" class="submitbtnwrap" data-marks-enter>
       <button
+        v-for = "b in buttons"
+        :key = "b.name"
         type = "button"
-        @click = "submitQuestion"
-        :class = "[submitClass, { 'stem-busy': submitting }]"
-        :disabled = "!canSubmit"
+        :class = "[b.primary ? 'primary' : 'secondary', { 'stem-busy': b.busy }]"
+        :role = "b.to ? 'link' : null"
+        :data-enter = "b.enter ? '' : null"
+        :disabled = "b.waits && !canSubmit"
+        @click = "b.press"
       >
-        {{ submitLabel }}
-        <span class="sr-only">
+        <icons v-if="b.icon" :name="b.icon" alt="" />
+        {{ b.label }}
+        <span v-if="b.name === 'check'" class="sr-only">
           {{ $t('question_n', {n: qn+1}) }}
         </span>
       </button>
-      <button
-        v-if = "canJumpToAnswer"
-        type = "button"
-        @click = "jumpToAnswer"
-        class = "secondary"
-        :disabled = "!canSubmit"
-      >
-        {{ $t('question-jump_to_answer') }}
-      </button>
-    </div>
-    <div v-else-if="showNext"  class="submitbtnwrap">
-      <router-link
-        :to="'/skip/'+ (this.qn + 2)"
-        custom
-        v-slot="{ navigate }"
-      >
-        <button
-          type="button"
-          @click="navigate"
-          @keypress.enter="navigate"
-          role="link"
-          :class="quiz ? 'primary' : 'secondarybtn'"
-          :disabled = "!canSubmit"
-        >
-          <icons name="right" />
-          {{ $t('question-next') }}
+      <span v-if="showSkip || showPrevious || askHref" class="submit-links">
+        <button v-if="showSkip" type="button" role="link" class="linkbutton" @click="goTo(qn + 1)">
+          {{ $t('question-skip') }}
         </button>
-      </router-link>
-    </div>
-    <p v-if="slow && submitting" class="stem-slow" role="status">
-      {{ $t('question-slow') }}
-    </p>
-    <score-result
-      v-if = "showScore && showResults"
-      :qdata = "questionData"
-      :qn = "qn"
-    />
-    <div v-else-if = "showScore && questionData.canregen"
-      class="scoreresult neutral"
-      tabindex = "-1"
-    >
-      <button
-        type = "button"
-        @click = "trySimilar"
-      >
-        <icons name="retake" alt="" />
-        {{ $t('scoreresult-trysimilar') }}
-      </button>
+        <button v-if="showPrevious" type="button" role="link" class="linkbutton" @click="goTo(qn - 1)">
+          {{ $t('question-previous') }}
+        </button>
+        <a v-if="askHref" :href="askHref" target="help">{{ $t('helps-ask_about_question') }}</a>
+      </span>
     </div>
     <p v-if="previewGradeAppliedSeed !== null && previewGradeAppliedSeed === questionData.seed" role="status">
       Preview grade applied.
@@ -140,16 +119,19 @@ import { store, actions } from '@/basicstore';
 import ScoreResult from '@/components/question/ScoreResult.vue';
 import Icons from '@/components/widgets/Icons.vue';
 import QuestionHelps from '@/components/question/QuestionHelps.vue';
+import AnswerNote from '@/components/question/AnswerNote.vue';
 import StemHint from '@/components/question/StemHint.vue';
 import StemGradePreview from '@/components/question/StemGradePreview.vue';
 import ShowworkInput from '@/components/ShowworkInput.vue';
 import { pauseVideos } from '@/components/pauseVideos';
+import { mayShowScore, scoreStatus } from '@/mixins/scoreStatus';
 
 export default {
   name: 'Question',
   props: ['qn', 'active', 'state', 'seed', 'disabled', 'getwork'],
   components: {
     ScoreResult,
+    AnswerNote,
     QuestionHelps,
     StemHint,
     StemGradePreview,
@@ -162,7 +144,7 @@ export default {
       lastWorkVal: '',
       showWorkInput: false,
       loadingAttempted: false,
-      slow: false,
+      changed: false,
       previewGradeAppliedSeed: null,
       mathrendered: false
     };
@@ -226,10 +208,135 @@ export default {
         store.assessInfo.displaymethod === 'skip' &&
         this.qn < store.assessInfo.questions.length - 1);
     },
-    submitClass () {
-      return (store.assessInfo.submitby === 'by_assessment' || !this.questionData.canretry_primary)
-        ? 'secondary'
-        : 'primary';
+    skip () {
+      return store.assessInfo.displaymethod === 'skip';
+    },
+    answerable () {
+      return store.inProgress && !store.inPrintView && !this.disabled && this.questionContentLoaded &&
+        this.questionData.withdrawn === 0;
+    },
+    quietNote () {
+      // the bar with "Turn in" says whether the answers are saved
+      return store.turnInBelow;
+    },
+    result () {
+      return scoreStatus(this.questionData, mayShowScore(this.questionData, store.assessInfo)).general;
+    },
+    showResultLine () {
+      // once the only answer is changed, what was said about the old one no longer holds
+      return this.showScore && this.showResults &&
+        !(this.changed && this.result === 'incorrect' && this.questionData.parts.length === 1);
+    },
+    checked () {
+      return this.showScore && this.showResults && store.assessInfo.displaymethod !== 'livepoll';
+    },
+    finished () {
+      // nothing more to do here: right, handed to the teacher, or out of tries
+      return this.checked && (['correct', 'neutral'].includes(this.result) || !this.questionData.canretry_primary);
+    },
+    isLast () {
+      return this.qn >= store.assessInfo.questions.length - 1;
+    },
+    showSkip () {
+      return this.checked && this.skip && !this.isLast && !this.finished;
+    },
+    showPrevious () {
+      return this.skip && this.active && this.answerable && this.qn > 0;
+    },
+    allFinished () {
+      // homework has no turning in, so its end is every question right or out of tries
+      return store.assessInfo.submitby === 'by_question' && store.assessInfo.showscores === 'during' &&
+        !store.assessInfo.in_practice &&
+        store.assessInfo.questions.every(q => q.withdrawn > 0 || (q.try > 0 && (!q.canretry_primary ||
+          q.rawscore > 0.99 || Object.values(q.parts || {}).some(part => part.req_manual))));
+    },
+    buttons () {
+      const out = [];
+      const check = {
+        name: 'check',
+        label: this.submitLabel,
+        // after a miss it waits for another answer, but still answers a press: some answers change unnoticed
+        primary: !this.quiz && this.questionData.canretry_primary && !(this.showScore && !this.changed),
+        enter: !this.quiz && this.questionData.canretry_primary,
+        busy: this.submitting,
+        waits: true,
+        press: this.submitQuestion
+      };
+      if (this.finished && this.skip) {
+        if (this.allFinished) {
+          out.push({ name: 'finish', label: this.$t('question-finish'), primary: true, press: () => actions.gotoSummary() });
+        }
+        if (!this.isLast) {
+          out.push({
+            name: 'next',
+            label: this.$t('question-next'),
+            primary: !this.allFinished && !store.turnInBelow,
+            to: true,
+            press: () => this.goTo(this.qn + 1)
+          });
+        }
+      }
+      if (this.showSubmit) {
+        out.push(check);
+        if (this.canJumpToAnswer) {
+          out.push({ name: 'jump', label: this.$t('question-jump_to_answer'), waits: true, press: this.jumpToAnswer });
+        }
+      } else if (this.showNext && !out.some(b => b.name === 'next')) {
+        out.push({
+          name: 'next',
+          label: this.$t('question-next'),
+          primary: this.quiz && !store.turnInBelow,
+          enter: this.quiz,
+          waits: true,
+          to: true,
+          press: () => this.goTo(this.qn + 1)
+        });
+      }
+      if (this.showScore && this.questionData.canregen && store.assessInfo.displaymethod !== 'livepoll') {
+        out.push({ name: 'similar', label: this.$t('scoreresult-trysimilar'), icon: 'retake', press: this.trySimilar });
+      }
+      if (this.checked && this.quiz && !this.skip && this.isLast &&
+        !((store.assessInfo.singleshowwork & 8) && (store.assessInfo.singleshowwork & 1)) // single showwork, during
+      ) {
+        out.push({
+          name: 'turnin',
+          label: this.$t('header-assess_submit'),
+          primary: true,
+          press: () => actions.submitAssessment()
+        });
+      }
+      return out;
+    },
+    askHref () {
+      // where the teacher takes questions about a problem, "Question Help" above already has that link
+      if (!this.checked || !this.active || ['correct', 'neutral'].includes(this.result) ||
+        store.assessInfo.help_features?.message === true
+      ) {
+        return '';
+      }
+      if (!window.stemAskTeacher) {
+        return '';
+      }
+      const title = this.$t('question_n', { n: this.qn + 1 }) + ', ' + store.assessInfo.name;
+      return window.stemAskTeacher + '&title=' + encodeURIComponent(title.replace(/[\u2068\u2069]/g, ''));
+    },
+    onlyBox () {
+      // the settings of the answer box, when the question has just one
+      const params = this.questionData.jsparams || {};
+      const boxes = Object.keys(params).filter(key => /^\d+$/.test(key));
+      return boxes.length === 1 ? params[boxes[0]] : null;
+    },
+    hint () {
+      // what to type, when the question is one box that takes a number
+      const box = this.onlyBox;
+      if (!box || box.qtype !== 'number' || !box.tip) {
+        return '';
+      }
+      const plain = (String(box.longtip).match(/<br/g) || []).length === 1; // no rounding or units to mention
+      if (plain && !box.calcformat) {
+        return this.$t('answer-hint_number');
+      }
+      return plain && box.calcformat === 'integer' ? this.$t('answer-hint_whole') : box.tip + '.';
     },
     showScore () {
       return (store.inProgress &&
@@ -303,6 +410,28 @@ export default {
     }
   },
   methods: {
+    goTo (qn) {
+      this.$router.push('/skip/' + (qn + 1));
+    },
+    answerNow () {
+      return Array.from(this.$refs.thisqwrap.querySelectorAll('input,select,textarea'),
+        el => el.type === 'radio' || el.type === 'checkbox' ? el.checked : el.value).join('|');
+    },
+    noteChange () {
+      // after the answer box has had its own say
+      window.setTimeout(() => {
+        const wrap = this.$refs.thisqwrap;
+        if (!wrap || !this.active || !this.answerable) {
+          return;
+        }
+        const now = this.answerNow();
+        if (now !== this.lastAnswer) {
+          this.lastAnswer = now;
+          delete store.answerNotes[this.qn];
+          this.changed = Object.keys(actions.getChangedQuestions([this.qn])).length > 0;
+        }
+      }, 0);
+    },
     noteUnreadable () {
       const bad = this.active && this.$refs.main &&
         this.$refs.main.querySelector('[id^=p] .noticetext, .mqfillin-err .noticetext');
@@ -351,6 +480,9 @@ export default {
     },
     submitQuestion () {
       actions.submitQuestion(this.qn, false);
+      if (!this.submitting) {
+        return; // nothing to send
+      }
       // reset timeactive counter
       store.timeActive[this.qn] = 0;
       store.timeActivated[this.qn] = new Date();
@@ -470,8 +602,12 @@ export default {
         });
       }
       
+      if (this.hint !== '') {
+        this.onlyBox.tip = this.hint; // the tip on the box says the same as the line it covers
+      }
       window.imathasAssess.init(this.questionData.jsparams, store.enableMQ, this.$refs.thisqwrap);
       setTimeout(window.sendLTIresizemsg, 100);
+      this.lastAnswer = this.answerNow();
       actions.setRendered(this.qn, true);
       if (store.assessInfo.displaymethod === 'drill' && !store.assessInfo.drawalt) {
         this.focusFirstInput();
@@ -610,6 +746,9 @@ export default {
     // the answer preview, outside this app, says when an answer can't be read
     this.readWatcher = new MutationObserver(() => this.noteUnreadable());
     this.readWatcher.observe(this.$refs.main, { childList: true, subtree: true });
+    for (const type of ['input', 'change', 'keyup', 'click', 'focusout']) {
+      this.$refs.main.addEventListener(type, this.noteChange, true);
+    }
     if (this.questionContentLoaded) {
       this.disableOutOfTries();
       this.renderAndTrack();
@@ -622,12 +761,9 @@ export default {
     actions.setRendered(this.qn, false);
   },
   watch: {
-    submitting: function (now) {
-      window.clearTimeout(this.slowTimer);
-      this.slow = false;
-      if (now) {
-        this.slowTimer = window.setTimeout(() => { this.slow = true; }, 5000);
-      }
+    'questionData.html': function () {
+      // a new copy of the question, holding the answer the server has
+      this.changed = false;
     },
     active: function (newVal, oldVal) {
       this.loadQuestionIfNeeded();
@@ -656,6 +792,12 @@ export default {
 };
 </script>
 <style>
+  .submit-links {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0 20px;
+    margin-inline-start: 8px;
+  }
   .seqscoreresult {
     padding: 8px;
     margin-top: 12px;

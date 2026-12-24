@@ -14,7 +14,9 @@ export const store = reactive({
   autoSaving: false,
   saveFailed: false,
   submittingQns: [],
+  turningIn: false, // what is being submitted is the whole assignment
   unreadable: {}, // questions on screen whose answer box says it can't be read
+  answerNotes: {}, // by question: why a press on its button sent nothing, or what came of it
   errorMsg: null,
   confirmObj: null,
   inProgress: false,
@@ -28,6 +30,7 @@ export const store = reactive({
   somethingDirty: false,
   turnInBelow: false,
   noUnload: false,
+  prewarned: false, // the student has already said yes to leaving
   timelimit_expired: false,
   timelimit_grace_expired: false,
   timelimit_restricted: 0,
@@ -57,6 +60,8 @@ let timelimitTimer = null;
 let enddateTimer = null;
 let showworkTimer = null;
 const lastLoadedTimes = [];
+let pendingCheck = null; // the answer on its way to be checked
+const unsureSends = {}; // questions sent with no reply, so the answer may have arrived
 
 // single-session heartbeat state
 let heartbeatTimer = null;
@@ -371,6 +376,7 @@ export const actions = {
         this.submitAutosave(true);
       }
       store.confirmObj = {
+        title: 'header-confirm_assess_title',
         body: warnMsg,
         params: { name: store.assessInfo.name, n: missing.length, list: missing.join(', '),
           tot: store.assessInfo.questions.filter(q => !(q.withdrawn > 0)).length },
@@ -490,6 +496,7 @@ export const actions = {
     }
     // set before waiting on an autosave, so the button cannot be pressed twice
     store.submittingQns = qns.map((qn) => parseInt(qn));
+    store.turningIn = !!endattempt;
     if (store.inTransit) {
       window.setTimeout(() => this.submitQuestion(qns, endattempt, force), 20);
       return;
@@ -513,17 +520,31 @@ export const actions = {
       }
     }
     if (Object.keys(changedQuestions).length === 0 && !changedWork && !endattempt && !force) {
-      store.errorMsg = 'nochange';
+      if (qns.length === 1) {
+        this.noteAnswer(qns[0], store.assessInfo.questions[qns[0]].try > 0 ? 'nochange' : 'noanswer');
+      } else {
+        store.errorMsg = 'nochange';
+      }
       store.inTransit = false;
       store.submittingQns = [];
       this.ensureAutosave();
       return;
     }
 
+    if (qns.length === 1 && !endattempt && !force && this.holdUnreadable(qns[0], changedQuestions[qns[0]])) {
+      store.inTransit = false;
+      store.submittingQns = [];
+      this.ensureAutosave();
+      return;
+    }
+    if (!endattempt) {
+      delete store.answerNotes[qns[0]];
+    }
+
     window.MQeditor.resetEditor();
     window.imathasAssess.clearTips();
 
-    window.setTimeout(() => this.clearAutosave(qns), 100);
+    const sentTimer = window.setTimeout(() => this.clearAutosave(qns), 100);
 
     const data = new FormData();
 
@@ -598,107 +619,215 @@ export const actions = {
     }
     this.addAutosaveData(data, Object.keys(changedQuestions));
 
-    window.$.ajax({
-      url: store.APIbase + 'scorequestion.php' + store.queryString,
-      type: 'POST',
-      dataType: 'json',
-      data: data,
-      processData: false,
-      contentType: false,
-      xhrFields: {
-        withCredentials: true
-      },
-      crossDomain: true
-    })
-      .done(response => {
-        if (response.hasOwnProperty('error')) {
-          // nothing below was stored: do not let the page call it saved
-          store.saveFailed = response.error !== 'already_submitted';
-          this.handleError(response.error);
-          if (response.error === 'already_submitted') {
-            response = this.processSettings(response);
-            this.copySettings(response);
-          }
-          return;
+    const done = (response) => {
+      const arrived = !endattempt && response.error === 'already_submitted' &&
+        (check.resent || unsureSends[qns[0]]);
+      if (arrived) {
+        // the server scored an earlier send of this same try, and has answered with its result
+        if (!check.resent) {
+          this.noteAnswer(qns[0], 'arrived');
+        }
+        delete response.error;
+      }
+      if (response.hasOwnProperty('error')) {
+        // nothing below was stored: do not let the page call it saved
+        store.saveFailed = response.error !== 'already_submitted';
+        this.handleError(response.error);
+        if (response.error === 'already_submitted') {
+          response = this.processSettings(response);
+          this.copySettings(response);
+          this.forgetInitValues(changedQuestions);
+        }
+        return;
+      } else {
+        store.errorMsg = null;
+        store.saveFailed = false;
+      }
+      if (response.saved_autosaves) {
+        this.markAutosavesDone();
+      }
+      delete response.saved_autosaves;
+      // clear out initValues for this question so they get re-set
+      for (const qn in changedQuestions) {
+        if (store.assessInfo.hasOwnProperty('scoreerrors') &&
+          store.assessInfo.scoreerrors.hasOwnProperty(qn)
+        ) {
+          delete store.assessInfo.scoreerrors[qn];
+        }
+        delete store.work[qn];
+      }
+      this.forgetInitValues(changedQuestions);
+
+      response = this.processSettings(response);
+      this.copySettings(response);
+
+      // update tree reader with score
+      if (!store.assessInfo.in_practice && window.inTreeReader) {
+        this.updateTreeReader();
+      }
+
+      const hasShowWorkAfter = this.getHasShowworkAfter();
+
+      if (endattempt) {
+        store.inProgress = false;
+        if (hasShowWorkAfter && !store.assessInfo.in_practice) {
+          Router.push('/showwork');
         } else {
-          store.errorMsg = null;
-          store.saveFailed = false;
+          Router.push('/summary');
         }
-        if (response.saved_autosaves) {
-          this.markAutosavesDone();
-        }
-        delete response.saved_autosaves;
-        // clear out initValues for this question so they get re-set
-        for (const qn in changedQuestions) {
-          if (store.assessInfo.hasOwnProperty('scoreerrors') &&
-            store.assessInfo.scoreerrors.hasOwnProperty(qn)
-          ) {
-            delete store.assessInfo.scoreerrors[qn];
-          }
-          if (store.initValues.hasOwnProperty(qn)) {
-            delete store.initValues[qn];
-          }
-          if (store.work.hasOwnProperty(qn)) {
-            delete store.work[qn];
-          }
-        }
-
-        response = this.processSettings(response);
-        this.copySettings(response);
-
-        // update tree reader with score
-        if (!store.assessInfo.in_practice && window.inTreeReader) {
-          this.updateTreeReader();
-        }
-
-        const hasShowWorkAfter = this.getHasShowworkAfter();
-
-        if (endattempt) {
-          store.inProgress = false;
-          if (hasShowWorkAfter && !store.assessInfo.in_practice) {
-            Router.push('/showwork');
-          } else {
-            Router.push('/summary');
-          }
-        } else if (qns.length === 1 && store.assessInfo.displaymethod !== 'drill') {
-          // get new value
-          const hasSeqNext = (qns.length === 1 && store.assessInfo.questions[qns[0]].jsparams &&
-            store.assessInfo.questions[qns[0]].jsparams.hasseqnext);
-          // scroll to score result
-          nextTick(() => {
-            var el;
-            if (!hasSeqNext) {
-              const wrapper = document.getElementById('questionwrap' + qns[0]);
-              if (!wrapper) {
-                return;
-              }
-              el = wrapper.parentNode.parentNode;
-              window.$(el).find('.scoreresult').focus();
-            } else {
-              el = window.$('#questionwrap' + qns[0]).find('.seqsepwrap').last();
-              el.focus();
-              el = el[0];
-            }
-            if (!el) {
+      } else if (qns.length === 1 && store.assessInfo.displaymethod !== 'drill') {
+        // get new value
+        const hasSeqNext = (qns.length === 1 && store.assessInfo.questions[qns[0]].jsparams &&
+          store.assessInfo.questions[qns[0]].jsparams.hasseqnext);
+        // scroll to score result
+        nextTick(() => {
+          var el;
+          if (!hasSeqNext) {
+            const wrapper = document.getElementById('questionwrap' + qns[0]);
+            if (!wrapper) {
               return;
             }
-            var bounding = el.getBoundingClientRect();
-            if (bounding.top < 0 || bounding.bottom > document.documentElement.clientHeight) {
-              el.scrollIntoView();
-            }
-          });
-        }
-      })
-      .fail((xhr, textStatus, errorThrown) => {
-        store.saveFailed = true;
+            el = wrapper.parentNode.parentNode;
+            window.$(el).find('.scoreresult').focus();
+          } else {
+            el = window.$('#questionwrap' + qns[0]).find('.seqsepwrap').last();
+            el.focus();
+            el = el[0];
+          }
+          if (!el) {
+            return;
+          }
+          var bounding = el.getBoundingClientRect();
+          if (bounding.top < 0 || bounding.bottom > document.documentElement.clientHeight) {
+            el.scrollIntoView();
+          }
+        });
+      }
+    };
+    const fail = (xhr, textStatus) => {
+      // the answer may or may not have arrived. Keep it waiting to be saved, and let it be sent again:
+      // the try count sent with it lets the server score it only once
+      window.clearTimeout(sentTimer);
+      const typed = this.getChangedQuestions(qns, { forSubmission: false });
+      for (const qn in typed) {
+        const work = data.has('sw' + qn) ? ['sw'] : [];
+        store.autosaveQueue[qn] = [...new Set([...(store.autosaveQueue[qn] || []), ...typed[qn], ...work])];
+      }
+      if (!endattempt) {
+        unsureSends[qns[0]] = true;
+      }
+      store.saveFailed = true;
+      if (qns.length === 1 && !endattempt && textStatus !== 'parsererror') {
+        this.noteAnswer(qns[0], 'notsent');
+      } else {
         this.handleError(textStatus === 'parsererror' ? 'parseerror' : 'noserver');
-      })
-      .always(response => {
-        store.inTransit = false;
-        store.submittingQns = [];
-        // the 100ms timer has cleared what was just sent; send anything still waiting
+      }
+    };
+    const always = () => {
+      pendingCheck = null;
+      store.inTransit = false;
+      store.submittingQns = [];
+      // the 100ms timer has cleared what was just sent; send anything still waiting
+      if (!store.saveFailed) {
         this.ensureAutosave();
+      }
+    };
+    const check = { resent: false, endattempt: endattempt };
+    check.send = () => {
+      const xhr = window.$.ajax({
+        url: store.APIbase + 'scorequestion.php' + store.queryString,
+        type: 'POST',
+        dataType: 'json',
+        data: data,
+        processData: false,
+        contentType: false,
+        xhrFields: {
+          withCredentials: true
+        },
+        crossDomain: true
       });
+      check.xhr = xhr;
+      // a send given up for a second one has nothing more to say
+      const latest = (handler) => (...args) => {
+        if (check.xhr === xhr) {
+          handler(...args);
+        }
+      };
+      xhr.done(latest(done)).fail(latest(fail)).always(latest(always));
+    };
+    pendingCheck = check;
+    check.send();
+  },
+  resendCheck () {
+    // the same answer with the same try count: if the first one arrives too, the server scores one of them and
+    // answers the other with that result
+    const check = pendingCheck;
+    if (check === null || check.endattempt) {
+      return;
+    }
+    const first = check.xhr;
+    check.resent = true;
+    check.send();
+    first.abort();
+  },
+  forgetInitValues (questions) {
+    // so that what the server now holds becomes the answer to compare with
+    for (const qn in questions) {
+      delete store.initValues[qn];
+      delete unsureSends[qn];
+    }
+  },
+  noteAnswer (qn, kind) {
+    store.answerNotes[qn] = { kind: kind, at: Date.now() };
+  },
+  holdUnreadable (qn, parts) {
+    // the first press on an answer the page can't read is not sent, so it uses no try. The reader may be wrong,
+    // so a second press sends it as it is
+    if (['drill', 'livepoll'].includes(store.assessInfo.displaymethod)) {
+      return false;
+    }
+    const held = store.answerNotes[qn];
+    if (held && held.kind === 'held' && Date.now() - held.at > 1000) {
+      return false;
+    }
+    const refs = [];
+    for (const pn of parts || []) {
+      if (pn === 0) {
+        refs.push(qn);
+      }
+      refs.push((parseInt(qn) + 1) * 1000 + pn);
+    }
+    const bad = refs.find((ref) => document.getElementById('qn' + ref) && window.imathasAssess.unreadable(ref));
+    if (bad === undefined) {
+      return false;
+    }
+    this.noteAnswer(qn, 'held');
+    const mathbox = document.getElementById('mqinput-qn' + bad);
+    if (mathbox && window.MQ) {
+      window.MQ(mathbox).focus();
+    } else {
+      document.getElementById('qn' + bad).focus();
+    }
+    return true;
+  },
+  mayLeave (href) {
+    // whether a link may leave the page at once; if not, the student is asked first
+    let body;
+    if (store.assessInfo.submitby === 'by_assessment' && store.assessInfo.has_active_attempt) {
+      body = 'unload-unsubmitted_assessment';
+    } else if (!store.inProgress && Object.keys(store.work).length > 0) {
+      body = 'unload-unsubmitted_work';
+    } else {
+      return true;
+    }
+    store.confirmObj = {
+      body: body,
+      action: () => {
+        store.prewarned = true;
+        window.location = href;
+      }
+    };
+    return false;
   },
   gotoSummary () {
     const hasShowWorkAfter = this.getHasShowworkAfter();
@@ -883,8 +1012,23 @@ export const actions = {
       .done(response => {
         store.saveFailed = response.hasOwnProperty('error');
         if (response.hasOwnProperty('error')) {
-          this.handleError(response.error);
+          const arrived = Object.keys(store.autosaveQueue).filter((qn) => unsureSends[qn]);
+          if (response.error === 'already_submitted' && arrived.length > 0) {
+            // an answer that seemed not to have been sent was scored; show that result, and save the others next
+            store.saveFailed = false;
+            arrived.forEach((qn) => this.noteAnswer(qn, 'arrived'));
+            this.clearAutosave(arrived);
+            for (const qn in response.questions) {
+              if (!arrived.includes(qn)) {
+                delete response.questions[qn];
+              }
+            }
+          } else {
+            this.handleError(response.error);
+          }
           if (response.error === 'already_submitted') {
+            this.forgetInitValues(response.questions || {});
+            delete response.error;
             response = this.processSettings(response);
             this.copySettings(response);
           }
@@ -906,6 +1050,9 @@ export const actions = {
       .always(response => {
         store.inTransit = false;
         store.autoSaving = false;
+        if (!store.saveFailed) {
+          this.ensureAutosave();
+        }
       });
   },
   handleTimelimitUp () {
@@ -1111,8 +1258,11 @@ export const actions = {
       if (qn === 'gen') { continue; }
       const parttries = [];
       const qdata = store.assessInfo.questions[qn];
-      for (let pn = 0; pn < qdata.parts.length; pn++) {
-        parttries[pn] = qdata.parts[pn].try;
+      // before the first try the server lists only part 1. Count every part, so that an answer to a later part
+      // sent twice is told apart from a second try at it
+      const parts = Math.max(qdata.parts.length, qdata.answeights ? qdata.answeights.length : 0);
+      for (let pn = 0; pn < parts; pn++) {
+        parttries[pn] = qdata.parts[pn] ? qdata.parts[pn].try : 0;
       }
       out[qn] = {
         tries: parttries,

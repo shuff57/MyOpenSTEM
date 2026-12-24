@@ -88,6 +88,22 @@ def shot(page, name):
         page.screenshot(path=os.path.join(SHOTS, name))
 
 
+def shown_score(page, reply):
+    """(score, possible) as the result line says it, or None. A miss says "Not correct." and no points, so then the
+    server's reply has to hold a zero too."""
+    line = page.locator(".scoreresult").first
+    line.wait_for(timeout=15000)
+    text = line.inner_text().replace("\u2068", "").replace("\u2069", "")  # the app isolates numbers
+    m = re.search(r"Score on last try: (\S+) of (\S+) \(", text)
+    if m:
+        return float(m.group(1)), float(m.group(2))
+    sent = reply.json().get("questions", [])
+    scored = [q for q in (sent.values() if isinstance(sent, dict) else sent) if q and "score" in q]
+    if "Not correct" in text and len(scored) == 1 and float(scored[0]["score"]) == 0:
+        return 0.0, float(scored[0]["points_possible"])
+    return None
+
+
 class Student:
     """One signed-in student with a browser page. Collects browser errors and assess2 POSTs."""
 
@@ -146,14 +162,11 @@ class Student:
         n = len(self.calls)
         # Wait for the scorer's response, not just for the text: "Score on last try" is already on the page after the
         # first submit of an attempt, so a second submit could otherwise return the previous score.
-        with self.page.expect_response(lambda r: "scorequestion" in r.url, timeout=15000):
+        with self.page.expect_response(lambda r: "scorequestion" in r.url, timeout=15000) as reply:
             btn = self.page.get_by_role("button", name=button)
             btn.tap() if (DEVICE and DEVICES[DEVICE].get("has_touch")) else btn.click()
-        self.page.wait_for_function("document.body.innerText.indexOf('Score on last try') >= 0", timeout=15000)
         self.page.wait_for_timeout(500)
-        text = self.page.locator("body").inner_text().replace("\u2068", "").replace("\u2069", "")  # the app isolates numbers
-        m = re.search(r"Score on last try: (\S+) of (\S+) \(", text)
-        return self.calls[n:], ((float(m.group(1)), float(m.group(2))) if m else None)
+        return self.calls[n:], shown_score(self.page, reply.value)
 
     def close(self):
         self.page.close()

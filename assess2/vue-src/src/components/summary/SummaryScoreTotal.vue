@@ -5,20 +5,14 @@
         {{ $t("summary-score") }}:
         {{ $score(scoreTotal, ainfo.points_possible) }}
       </strong>
-      <span v-if="rightCount !== null">
-        <br/>
-        {{ $t('summary-right_count', { n: rightCount, tot: ainfo.questions.length }) }}
+      <span v-if="praiseName !== '' || rightCount !== null" class="score-line">
+        {{ praiseName === '' ? '' : $t('summary-nice_work', { name: praiseName }) }}
+        {{ rightCount === null ? '' : $t('summary-right_count', { n: rightCount, tot: ainfo.questions.length }) }}
       </span>
-      <span v-if="ainfo.submitby === 'by_assessment' && !ainfo.can_view_all && !ainfo.is_diag">
-        <br/>
-        {{ $t("summary-teacher_has_it") }}
-      </span>
-      <span v-if="retakePenalty > 0">
-        <br/>
+      <span v-if="retakePenalty > 0" class="score-line">
         {{ $t("summary-retake_penalty", {n: retakePenalty}) }}
       </span>
-      <span v-if="latePenalty > 0">
-        <br/>
+      <span v-if="latePenalty > 0" class="score-line">
         {{ $t("summary-late_penalty", {n: latePenalty}) }}
       </span>
     </p>
@@ -83,6 +77,15 @@ export default {
       }
       return hasLate;
     },
+    praiseName () {
+      // a perfect score reads like one
+      if (this.ainfo.submitby !== 'by_assessment' || this.ainfo.can_view_all ||
+        !(this.ainfo.points_possible > 0) || this.scoreTotal * 1 < this.ainfo.points_possible * 1
+      ) {
+        return '';
+      }
+      return (this.ainfo.userfullname || '').trim().split(' ')[0];
+    },
     rightCount () {
       // only when every question was scored by the computer and its score is shown
       const questions = this.ainfo.questions;
@@ -126,5 +129,8 @@ export default {
 <style>
 .larger {
   font-size: 130%;
+}
+.score-line {
+  display: block;
 }
 </style>
