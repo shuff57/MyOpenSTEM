@@ -455,7 +455,7 @@ function stemMissedList($missed, $root, $classes = [])
     $out = '<section class="stem-todo stem-missed" aria-labelledby="stem-missed-heading"><h2 id="stem-missed-heading">'
         . _('Past due, not turned in') . '</h2><p class="stem-todo-none">'
         . _('Ask your teacher if you can still turn these in for a grade. Practice does not change your grade.')
-        . ($write ? ' <span class="stem-ask-teacher">' . implode('', $write) . '</span>' : '') . '</p><ul>';
+        . ($write ? ' <span class="stem-ask-teacher">' . implode(' ', $write) . '</span>' : '') . '</p><ul>';
     foreach ($missed as $m) {
         $meta = [sprintf(_('Was due %s'), tzdate('D n/j, g:i a', $m['enddate']))];
         if (isset($classes[$m['cid']])) {

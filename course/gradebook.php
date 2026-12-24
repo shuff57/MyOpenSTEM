@@ -1736,7 +1736,7 @@ function stemGradeSoFar($gbt, $waiting, $canviewall) {
 		$of = _('work that is past due. Missing work counts as 0');
 	} else if ($show & 4) {
 		list($got, $poss) = [$gbt[1][3][1], $gbt[1][3][5]];
-		$of = _('work that is open or past due. Missing work counts as 0');
+		$of = _('work that is open or past due. Work not turned in counts as 0');
 	} else {
 		return;
 	}
@@ -1984,6 +1984,7 @@ function gbinstrdisp() {
 	require_once "../includes/stemprogress.php";
 	$stemWaiting = stemWaiting($cid);
 	$stemUnfinished = stemUnfinished($cid);
+	$stemCounted = stemRoster($cid);
 
 	if ($avgontop) {
 		$avgrow = array_pop($gbt);
@@ -2235,7 +2236,17 @@ function gbinstrdisp() {
 				if ($gbt[0][1][$j][6]==0) {//online
 					if (isset($gbt[$i][1][$j][0])) {
 						// an average that would count answers still to grade as 0 waits until they are graded
-						$stemAvgWaits = $gbt[$i][1][$j][4]=='average' && !empty($stemWaiting[$gbt[0][1][$j][7]]);
+						// only for answers of students the average counts: in this view, not locked, not excused
+						$stemAvgWaits = false;
+						if ($gbt[$i][1][$j][4]=='average' && !empty($stemWaiting[$gbt[0][1][$j][7]])) {
+							foreach ($gbt as $stemRow) {
+								$stemUid = $stemRow[4][0] ?? 0;
+								if (isset($stemWaiting[$gbt[0][1][$j][7]][$stemUid], $stemCounted[$stemUid]) && empty($stemRow[1][$j][14])) {
+									$stemAvgWaits = true;
+									break;
+								}
+							}
+						}
 						if ($gbt[$i][1][$j][4]=='average') {
 							if ($stemAvgWaits) {
 								$avgtip = '';
