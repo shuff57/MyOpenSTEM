@@ -10,6 +10,7 @@ document.querySelectorAll('.stem-onboarding').forEach(tour => {
     const buttons = Object.fromEntries([...controls.querySelectorAll('button')].map(button => [button.dataset.tourAction, button]));
     const dialog = document.createElement('dialog');
     let current = 0;
+    let openedFrom = opener;
 
     dialog.className = 'stem-onboarding-dialog';
     dialog.setAttribute('aria-label', title.textContent.trim());
@@ -30,21 +31,26 @@ document.querySelectorAll('.stem-onboarding').forEach(tour => {
         if (focus) steps[current].querySelector('h3').focus();
     }
 
-    opener.addEventListener('click', event => {
+    function openTour(event) {
         event.preventDefault();
+        openedFrom = event.currentTarget;
         dialog.append(content);
         controls.hidden = false;
         showStep(0, false);
         dialog.showModal();
         title.focus();
-    });
+    }
+    opener.addEventListener('click', openTour);
+    if (tour.id) {
+        document.querySelectorAll(`a[href="#${tour.id}"]`).forEach(link => link.addEventListener('click', openTour));
+    }
     function closeTour() {
         dialog.close();
         content.querySelectorAll('video').forEach(video => video.pause());
         tour.append(content);
         controls.hidden = true;
         steps.forEach(step => { step.hidden = false; });
-        opener.focus();
+        openedFrom.focus();
     }
     dialog.addEventListener('cancel', event => {
         event.preventDefault();

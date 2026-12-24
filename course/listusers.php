@@ -31,6 +31,7 @@ if (isset($_GET['rmode'])) {
 }
 $showemail = (($rmode&1)==1);
 $showSID = (($rmode&2)==2);
+$showpics = ($rmode>>2)&3; // 0 none, 1 small, 2 big
 
 $overwriteBody = 0;
 $body = "";
@@ -489,6 +490,7 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 			$sectionselect .=  "</select>";
 		} else {
 			$hassection = false;
+			$secfilter = -1; // a filter kept from when there were sections would hide everyone, with no way to change it
 		}
 		$stm = $DBH->prepare("SELECT count(id) FROM imas_students WHERE imas_students.courseid=:courseid AND imas_students.code IS NOT NULL");
 		$stm->execute(array(':courseid'=>$cid));
@@ -526,16 +528,32 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 			$resultDefaultUserList->execute(array(':courseid'=>$cid));
 		}
 		$defaultUserList = array();
+		$haspics = false;
+		$numunlocked = 0;
 		while ($line=$resultDefaultUserList->fetch(PDO::FETCH_ASSOC)) {
 			$defaultUserList[] = $line;
-			if ($line['latepass']>0) {
-				$haslatepasses=true;
-			}
+			$haslatepasses = $haslatepasses || $line['latepass'] > 0;
+			$haspics = $haspics || $line['hasuserimg'] == 1;
+			$numunlocked += $line['locked'] > 0 ? 0 : 1;
 		}
-		$hasSectionRowHeader = $hassection ? "<th>"._('Section')."</th>" : "";
-		$hasCodeRowHeader = ($hascode) ? "<th>"._('Code')."</th>" : "";
-		$hasLatePassHeader = ($haslatepasses) ? "<th>"._('LatePasses')."</th>" : "";
+		$numstu = count($defaultUserList);
+		$emptyclass = $numstu == 0 && $secfilter == -1;
 
+		require_once "../includes/stemroster.php";
+		$tally = $grades = [];
+		if ($numstu > 0) {
+			// the gradebook's own table gives the grade, so the two pages cannot disagree
+			require_once "../includes/gbmode.php";
+			$canviewall = true;
+			$catfilter = -1;
+			$hidelocked = 0;
+			$isdiag = false;
+			require_once "gbtable2.php";
+			$grades = stemRosterGrades($cid);
+			$tally = stemTally($cid);
+			$pagetitle = sprintf(_('Students (%d)'), $numunlocked);
+		}
+		$showwork = count($grades) > 0 || count(array_filter(array_column($tally, 'late'))) > 0;
 	}
 } //END DATA MANIPULATION
 
@@ -551,14 +569,6 @@ $address = $GLOBALS['basesiteurl'] . "/course/listusers.php?cid=$cid";
 $placeinhead .= "       var toopen = '$address&secfilter=' + encodeURIComponent(sec);\n";
 $placeinhead .= "  	window.location = toopen; \n";
 $placeinhead .= "}\n";
-$placeinhead .= '$(function() { $(".lal").attr("title","'._('View login log').'");
-	$(".gl").attr("title","'._('View student grades').'");
-	$(".ex").attr("title","'._('Set due date exceptions').'");
-	$(".ui").attr("title","'._('Edit student profile and options').'");
-	$(".ll").attr("title","'._('Lock student out of the course').'");
-	$(".ull").attr("title","'._('Allow student access to the course').'");
-	$("input[type=checkbox]").on("change",function() {$(this).parents("tr").toggleClass("highlight");});
-	});';
 $placeinhead .= "</script>";
 $placeinhead .= '<script type="text/javascript">
   function postRosterForm(uid,action) {
@@ -596,18 +606,20 @@ if ($overwriteBody==1) {
 } else {
 ?>
 	<div class=breadcrumb><?php echo $curBreadcrumb ?></div>
-	<?php $stemAddByName = isset($defaultUserList) && empty($_COOKIE['fromltimenu']) && !empty($CFG['GEN']['stem_add_students_by_name']); ?>
+	<?php $stemAddByName = empty($_COOKIE['fromltimenu']) && !empty($CFG['GEN']['stem_add_students_by_name']); ?>
 	<div id="headerlistusers" class="pagetitle stem-title-row"><h1><?php echo $pagetitle ?></h1>
+		<?php if (isset($defaultUserList) && !$emptyclass) { ?><div class="stem-title-actions">
 		<?php if ($stemAddByName) { ?>
-			<div class="stem-title-actions"><a class="abutton primary" href="addstudents.php?cid=<?= $cid ?>"><?= _('Add students') ?></a></div>
+			<a class="abutton" href="addstudents.php?cid=<?= $cid ?>" aria-label="<?= _('Add students') ?>"><span><?= _('Add<span class="stem-roster-wide"> students</span>') ?></span></a>
 		<?php } ?>
+		<?= stemRosterMore($cid, $rmode, $loginprompt, $haspics) ?></div><?php } ?>
 	</div>
 <?php
 
 	if (isset($_GET['assigncode'])) {
 ?>
 	<form method=post action="listusers.php?cid=<?php echo $cid ?>&assigncode=1">
-		<table class=gb>
+		<table class="gb stem-roster-codes">
         <caption class="sr-only"><?php echo _('Students'); ?></caption>
 			<thead>
 			<tr>
@@ -632,7 +644,7 @@ if ($overwriteBody==1) {
 ?>
 			</tbody>
 		</table>
-		<button type=submit name=submit value=submit><?php echo _('Submit'); ?></button>
+		<button type=submit name=submit value=submit class="primary"><?php echo _('Save'); ?></button>
 	</form>
 <?php
 	} elseif (isset($_GET['enroll']) && ($myrights==100 || (isset($CFG['GEN']['allowinstraddbyusername']) && $CFG['GEN']['allowinstraddbyusername']==true))) {
@@ -774,304 +786,166 @@ if ($overwriteBody==1) {
 
 		echo '<p><button type=submit name=submit value=submit>'._('Submit').'</button></p>';
 		echo '</form>';
+	} elseif ($emptyclass) {
+		echo stemEmptyRoster($cid);
 	} else {
-?>
-
-	<script type="text/javascript">
-	var picsize = 0;
-	function rotatepics() {
-		picsize = (picsize+1)%3;
-		picshow(picsize);
-	}
-	function chgpicsize() {
-		var size = document.getElementById("picsize").value;
-		picshow(size);
-	}
-	function picshow(size) {
-		if (size==0) {
-			els = document.getElementById("myTable").getElementsByTagName("img");
-			for (var i=0; i<els.length; i++) {
-				els[i].style.display = "none";
-			}
-		} else {
-			els = document.getElementById("myTable").getElementsByTagName("img");
-			for (var i=0; i<els.length; i++) {
-				els[i].style.display = "inline";
-				if (els[i].getAttribute("src").match("userimg_sm")) {
-					if (size==2) {
-						els[i].setAttribute("src",els[i].getAttribute("src").replace("_sm","_"));
-					}
-				} else if (size==1) {
-					els[i].setAttribute("src",els[i].getAttribute("src").replace("_","_sm"));
-				}
-			}
+		$canMessage = stemMessageSetting($cid) < 4;
+		// [heading, how it sorts, class, its name in a phone's Sort list, which end comes first there];
+		// the row below follows the same order
+		$columns = [];
+		if ($showpics && $haspics) {
+			$columns[] = ['<span class="sr-only">'._('Images').'</span>', 'false', 'stem-userimg'];
 		}
-	}
-	function chgrmode() {
-		var rmode = 1*$("#showemail").val()+2*$("#showsid").val();
-		window.location = "listusers.php?cid="+cid+"&rmode="+rmode;
-	}
-	</script>
+		if ($hassection) {
+			$columns[] = [_('Section'), '"S"', ''];
+		}
+		if ($hascode) {
+			$columns[] = [_('Code'), '"S"', ''];
+		}
+		$columns[] = [_('Name'), '"S"', 'stem-roster-name'];
+		if ($showSID) {
+			$columns[] = [Sanitize::encodeStringForDisplay($loginprompt), '"S"', ''];
+		}
+		if ($showemail) {
+			$columns[] = [_('Email'), '"S"', ''];
+		}
+		if ($showwork) {
+			$columns[] = [_('Missing'), '"N"', 'c', _('Most missing'), 'descending'];
+			$columns[] = [_('Grade'), '"N"', 'c', _('Lowest grade')];
+		}
+		$columns[] = [_('Last visit'), '"D"', '', _('Longest away')];
+		if ($haslatepasses) {
+			$columns[] = [_('LatePasses'), '"N"', 'c'];
+		}
+		if ($numstu != $numunlocked) {
+			echo '<p class="stem-roster-locked">', sprintf(ngettext('and %d locked out of the class', 'and %d locked out of the class', $numstu - $numunlocked), $numstu - $numunlocked), '</p>';
+		}
+?>
 	<script type="text/javascript" src="<?php echo $staticroot ?>/javascript/tablesorter.js?v=20261223"></script>
-		<details class="stem-roster-enrollment"<?= !$stemAddByName && !$defaultUserList && $secfilter == -1 ? ' open' : '' ?>>
-			<summary><?= _('More') ?></summary>
-			<div class="stem-tool-group" role="group" aria-label="<?= _('Roster tools') ?>">
-				<?php if (LeftHandDevAuth::accessRequestsEnabled($CFG)) { ?>
-					<a href="studentaccess.php?cid=<?= $cid ?>"><?= _('Student access requests') ?></a>
-				<?php } ?>
-				<a href="logingrid.php?cid=<?= $cid ?>"><?= _('Sign-in grid') ?></a>
-				<a href="listusers.php?cid=<?= $cid ?>&amp;assigncode=1"><?= _('Assign sections and codes') ?></a>
-				<a href="latepasses.php?cid=<?= $cid ?>"><?= _('Manage LatePasses') ?></a>
-				<?php if (!empty($CFG['GEN']['allowinstraddtutors'])) { ?>
-					<a href="managetutors.php?cid=<?= $cid ?>"><?= _('Manage tutors') ?></a>
-				<?php } ?>
-			</div>
-			<?php if (empty($_COOKIE['fromltimenu'])) { ?>
-				<p><strong><?= !empty($CFG['GEN']['stem_add_students_by_name']) ? _('Other ways to add students') : _('Enrollment options') ?></strong></p>
-				<div class="stem-tool-group">
-					<?php if ($myrights == 100 || !empty($CFG['GEN']['allowinstraddbyusername'])) { ?>
-						<a href="listusers.php?cid=<?= $cid ?>&amp;enroll=student"><?= _('Enroll by username') ?></a>
-					<?php } ?>
-					<a href="enrollfromothercourse.php?cid=<?= $cid ?>"><?= _('Add students from another class') ?></a>
-					<?php if (!empty($CFG['GEN']['allowinstraddstus'])) { ?>
-						<a href="<?= $imasroot ?>/admin/importstu.php?cid=<?= $cid ?>"><?= _('Import students from a file') ?></a>
-						<a href="listusers.php?cid=<?= $cid ?>&amp;newstu=new"><?= _('Create and enroll a student') ?></a>
-					<?php } ?>
-				</div>
-			<?php } ?>
-			<?php
-	echo '<div class="stem-gradebook-filters" role="group" aria-label="'._('Roster display options').'">';
-	echo '<label>'._('Pictures').': <select id="picsize" onchange="chgpicsize()">';
-	echo "<option value=0 selected>", _('None'), "</option>";
-	echo "<option value=1>", _('Small'), "</option>";
-	echo "<option value=2>", _('Big'), "</option></select></label> ";
-	echo '<label>'._('Email').': <select id="showemail" onchange="chgrmode()">';
-	echo '<option value=1 '.($showemail==true?'selected':'').'>'._('Show').'</option>';
-	echo '<option value=0 '.($showemail==true?'':'selected').'>'._('Hide').'</option>';
-	echo '</select></label> ';
-	echo '<label>'.Sanitize::encodeStringForDisplay($loginprompt).': <select id="showsid" onchange="chgrmode()">';
-	echo '<option value=1 '.($showSID==true?'selected':'').'>'._('Show').'</option>';
-	echo '<option value=0 '.($showSID==true?'':'selected').'>'._('Hide').'</option>';
-	echo '</select></label> ';
-	echo '</div>';
-			?>
-		</details>
-	<?php
-	if ($hassection) {
-		echo '<div class="stem-gradebook-filters"><label>'._('Section').' '.$sectionselect.'</label></div>';
-	}
-	?>
 	<form id="qform" method=post action="listusers.php?cid=<?php echo $cid ?>">
-		<div class="stem-tool-group stem-roster-selection" role="group" aria-label="<?= _('Student selection') ?>"<?= !$defaultUserList && $secfilter == -1 ? ' hidden' : '' ?>>
-	<?php
-	// on a wide screen the box in the table's header does this
-	echo '<button type="button" class="linkbutton stem-select-all" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">', _('Select all students'), '</button> ';
-	// the rest comes once someone is ticked
-	echo '<span class="stem-bulk-only" hidden>';
-	echo '<button type="button" class="linkbutton stem-select-unlocked" onclick="return chkAllNone(\'qform\',\'checked[]\',true,\'locked\')">', _('Select all but locked-out'), '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',false)">', _('Clear selection'), '</button> ';
-	echo '<span class="dropdown">';
-	echo ' <button type="button" class="dropdown-toggle arrow-down" id="dropdownMenuWithsel" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
-	echo _('Selected student actions').'</button>';
-	echo '<ul class="dropdown-menu" role="menu" aria-labelledby="dropdownMenuWithsel">';
-	echo ' <li><a href="#" onclick="postWithSelform(\'Message\');return false;" title="',_("Send a message to the selected students"),'">', _('Message'), "</a></li>";
-	if (!isset($CFG['GEN']['noEmailButton'])) {
-		echo ' <li><a href="#" onclick="postWithSelform(\'E-mail\');return false;" title="',_("Send e-mail to the selected students"),'">', _('E-mail'), "</a></li>";
-	}
-	echo ' <li><a href="#" onclick="copyemails();return false;" title="',_("Copy e-mail addresses of the selected students"),'">', _('Copy E-mails'), "</a></li>";
-	echo ' <li><a href="#" onclick="postWithSelform(\'Make Exception\');return false;" title="',_("Make due date exceptions for selected students"),'">',_('Make Exception'), "</a></li>";
-	echo ' <li><a href="#" onclick="postWithSelform(\'Lock\');return false;" title="',_("Lock selected students out of the course"),'">', _('Lock'), "</a></li>";
-	echo ' <li><a href="#" onclick="postWithSelform(\'Unlock\');return false;" title="',_("Un-Lock selected students from the course"),'">', _('Un-Lock'), "</a></li>";
-	if (!isset($CFG['GEN']['allowinstraddtutors']) || $CFG['GEN']['allowinstraddtutors']==true) {
-		echo ' <li><a href="#" onclick="postWithSelform(\'maketutor\');return false;" title="',_("Promote students to tutors"),'">', _('Add as Tutors'), "</a></li>";
-	}
-
-	if (!isset($CFG['GEN']['noInstrUnenroll'])) {
-		echo '<li role="separator" class="divider"></li>';
-		echo ' <li><a href="#" onclick="postWithSelform(\'Unenroll\');return false;" title="',_("Unenroll the selected students"),'">', _('Unenroll'), "</a></li>";
-	}
-
-	echo '</ul></span></span></div>';
-	if (!$defaultUserList) {
-	    echo '<p>'.($secfilter == -1 ? _('No students yet.') : _('No students match this section.')).'</p>';
-	}
-	?>
-	<script>$(function(){var f=$("#myTable").closest("form");function upd(){var all=f.find('input[name="checked[]"]').length,n=f.find('input[name="checked[]"]:checked').length,any=n>0;$("#stemtickall").prop({checked:any&&n===all,indeterminate:any&&n<all});f.find(".stem-bulk-only").prop("hidden",!any);f.find(".stem-select-unlocked").prop("hidden",!f.find("input.locked").length);}f.on("change click","input[type=checkbox], .linkbutton",function(){setTimeout(upd,0);});upd();});</script>
-	<p class="stem-scroll-hint" hidden><?= _('Swipe the table sideways to see more.') ?></p>
-	<script>$(function(){var t=document.getElementById("myTable"),w=document.documentElement.clientWidth;if(t&&w<=640&&t.offsetWidth>w-20){$(".stem-scroll-hint").removeAttr("hidden");}});</script>
-	<div class="report-scroll stem-roster-table" role="region" tabindex="0" aria-label="<?= _('Roster table') ?>"<?= !$defaultUserList && $secfilter == -1 ? ' hidden' : '' ?>>
-	<table class="gb narrowcards stem-roster-cards" id=myTable>
-    <caption class="sr-only"><?php echo _('Roster'); ?></caption>
+		<div class="stem-roster-tools">
+<?php
+		if ($hassection) {
+			echo '<label>'._('Section').' '.$sectionselect.'</label>';
+		}
+		if ($numstu > 0) {
+			// on a phone the column headings are not shown: this list sorts, and the tick boxes wait behind Select
+			echo '<label class="stem-roster-phone">'._('Sort').' <select id="stem-roster-sort"></select></label>';
+			echo '<button type="button" class="stem-roster-phone stem-roster-pick" aria-pressed="false" data-done="'._('Done').'">'._('Select').'</button>';
+			echo '<button type="button" class="linkbutton stem-select-all" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">'._('Select all students').'</button>';
+		}
+?>
+		</div>
+<?php
+		if ($numstu == 0) {
+			echo '<p>', _('No students match this section.'), '</p>';
+		} else {
+?>
+	<div class="report-scroll stem-roster-table" role="region" tabindex="0" aria-label="<?= _('Roster table') ?>">
+	<table class="gb stem-roster" id=myTable>
+	<caption class="sr-only"><?php echo _('Roster'); ?></caption>
 		<thead>
 		<tr>
-			<th class="nolabel stem-tick-all"><input type="checkbox" id="stemtickall" aria-label="<?= _('Select all students') ?>" onclick="chkAllNone('qform','checked[]',this.checked)"></th>
-			<th><span class="sr-only"><?php echo _('Images'); ?></span></th>
-			<?php echo $hasSectionRowHeader; ?>
-			<?php echo $hasCodeRowHeader; ?>
-			<th class="cardtitle"><?php echo _('Name'); ?></th>
-			<th class="nolabel"><?= _('Student actions') ?></th>
-			<?php
-			if ($showSID) {
-				echo '<th>'.Sanitize::encodeStringForDisplay($loginprompt).'</th>';
+			<th class="stem-roster-tick"><input type="checkbox" id="stemtickall" aria-label="<?= _('Select all students') ?>" onclick="chkAllNone('qform','checked[]',this.checked)"></th>
+<?php
+			foreach ($columns as $column) {
+				echo '<th', $column[2] === '' ? '' : ' class="'.$column[2].'"', isset($column[3]) ? ' data-sort-name="'.$column[3].'"' : '',
+					isset($column[4]) ? ' data-sort-first="'.$column[4].'"' : '', '>', $column[0], '</th>';
 			}
-			if ($showemail) {
-				echo '<th>'._('Email').'</th>';
-			}
-			?>
-			<th><?php echo _('Last visit'); ?> <span id="llt" class="sr-only"><?php echo _('View login log'); ?></span></th>
-			<th id="gt" class="nolabel"><?php echo _('Grades'); ?></th>
-			<?php echo $hasLatePassHeader; ?>
+?>
+			<th class="stem-roster-act"><span class="sr-only"><?= _('More') ?></span></th>
 		</tr>
 		</thead>
 		<tbody>
 <?php
-		$alt = 0;
-		$numstu = 0;  $numunlocked = 0;
-		$ln = 0;
-		foreach ($defaultUserList as $line) {
-			$ln++;
-			if ($line['section']==null) {
-				$line['section'] = '';
-			}
-			$line['email'] = str_replace('BOUNCED', '', $line['email']);
-			$icons = '';
-			$numstu++;
-			if ($line['locked']>0) {
-				$t = _('Locked');
-				$icons .= '<img src="'.$staticroot.'/img/lock.svg" width="12" height="12" alt="'.$t.'" title="'.$t.'" class="mida"/>';
-			} else {
-				$numunlocked++;
-			}
-			if ($line['timelimitmult']!=1 || $line['latepassmult']!=1) {
-				$t = _('Has a time limit or latepass multiplier set');
-				$icons .= '<img src="'.$staticroot.'/img/time.svg" width="12" height="12" alt="'.$t.'" title="'.$t.'" class="mida"/> ';
-			}
-			if ($icons != '') {
-				$icons = '<a href="listusers.php?cid='.$cid.'&chgstuinfo=true&uid='.Sanitize::onlyInt($line['userid']).'">'.$icons.'</a>';
-			}
-
-			$lastaccess = _('never');
-			if ($line['lastaccess'] > 0) { // away for a week or more: say how long, for the students to ask about
-				$daysago = intval((time() - $line['lastaccess'])/86400);
-				$lastaccess = stemDay($line['lastaccess']) . ($daysago < 7 ? '' : stemNote(sprintf(_('%d days ago'), $daysago)));
-			}
-
-			$hasSectionData = ($hassection) ? "<td>".Sanitize::encodeStringForDisplay($line['section'])."</td>" : "";
-			$hasCodeData = ($hascode) ? "<td>".Sanitize::encodeStringForDisplay($line['code'])."</td>" : "";
-			if ($alt==0) {echo "<tr class=even>"; $alt=1;} else {echo "<tr class=odd>"; $alt=0;}
-?>
-				<td><input type=checkbox name="checked[]" id="userchk<?php echo Sanitize::onlyInt($line['userid']); ?>" 
-					value="<?php echo Sanitize::onlyInt($line['userid']); ?>"
-					aria-label="<?= Sanitize::encodeStringForDisplay(sprintf(_('Select %s'), $line['FirstName'].' '.$line['LastName'])) ?>"
-					<?php if ($line['locked']>0) echo 'class="locked"'?>></td>
-				<td class="stem-userimg">
-<?php
-
-	if ($line['hasuserimg']==1) {
-		if(isset($GLOBALS['CFG']['GEN']['AWSforcoursefiles']) && $GLOBALS['CFG']['GEN']['AWSforcoursefiles'] == true) {
-			echo "<img class=\"pii-image\" src=\"{$urlmode}{$GLOBALS['AWSbucket']}.s3.amazonaws.com/cfiles/userimg_sm" . Sanitize::onlyInt($line['userid']) . ".jpg\" style=\"display:none;\" alt=\"" . _('User picture') . "\" />";
-		} else {
-			echo "<img class=\"pii-image\" src=\"$imasroot/course/files/userimg_sm" . Sanitize::onlyInt($line['userid']) . ".jpg\" style=\"display:none;\" alt=\"" . _('User picture') . "\" />";
-		}
-	}
-?>
-				</td>
-				<?php
-				echo $hasSectionData;
-				echo $hasCodeData;
-		
-				$nameline = Sanitize::encodeStringForDisplay($line['LastName']).', '.Sanitize::encodeStringForDisplay($line['FirstName']);
-				//echo '<td><img data-uid="'. Sanitize::onlyInt($line['userid']) .'" src="'.$staticroot.'/img/gears.svg"/> ';
-				echo '<th scope=row class="cardtitle">';
-				
-				if ($line['locked']>0) {
-					$lineclass = 'greystrike ';
-				} else {
-					$lineclass = '';
+			$phone = function ($words) { return '<span class="stem-roster-word">'.$words.'</span>'; }; // the headings are gone there
+			foreach ($defaultUserList as $line) {
+				$uid = Sanitize::onlyInt($line['userid']);
+				$fullname = Sanitize::encodeStringForDisplay($line['FirstName'].' '.$line['LastName']);
+				$islocked = $line['locked'] > 0;
+				$icons = '';
+				if ($islocked) {
+					$icons .= '<img src="'.$staticroot.'/img/lock.svg" width="12" height="12" alt="'._('Locked').'" title="'._('Locked').'" class="mida"/>';
 				}
-				$studentUserId = (int)$line['userid'];
-				echo '<a href="gradebook.php?cid='.$cid.'&amp;stu='.$studentUserId.'"><span class="' . $lineclass . 'pii-full-name" id="u'.$ln.'">'.$nameline.'</span></a></th>';
-				echo '<td class="stem-roster-actcell">'.$icons;
-				?>
-				<details class="stem-roster-row-actions stem-menu-button noborder">
-					<summary aria-label="<?= Sanitize::encodeStringForDisplay(sprintf(_('More for %s'), $line['FirstName'].' '.$line['LastName'])) ?>"><span class="stem-item-options" aria-hidden="true">&#8943;</span></summary>
-					<ul>
-						<li><a href="listusers.php?cid=<?= $cid ?>&amp;chgstuinfo=true&amp;uid=<?= $studentUserId ?>"><?= _('Reset password or edit details') ?></a></li>
-						<li><a href="viewloginlog.php?cid=<?= $cid ?>&amp;uid=<?= $studentUserId ?>"><?= _('View login log') ?></a></li>
-						<li><a href="viewactionlog.php?cid=<?= $cid ?>&amp;uid=<?= $studentUserId ?>"><?= _('View activity log') ?></a></li>
-						<?php if ($line['locked'] > 0) { ?>
-							<li><button class="linkbutton" type="button" onclick="postRosterForm(<?= $studentUserId ?>, 'unlockone')"><?= _('Restore course access') ?></button></li>
-						<?php } else { ?>
-							<li><button class="linkbutton" type="button" onclick="postRosterForm(<?= $studentUserId ?>, 'lockone')"><?= _('Lock course access') ?></button></li>
-						<?php } ?>
-						<?php if (!isset($CFG['GEN']['noInstrUnenroll'])) { ?>
-							<li><a href="listusers.php?cid=<?= $cid ?>&amp;action=unenroll&amp;uid=<?= $studentUserId ?>"><?= _('Unenroll') ?></a></li>
-						<?php } ?>
-					</ul>
-				</details>
-				</td>
-				<?php
+				if ($line['timelimitmult']!=1 || $line['latepassmult']!=1) {
+					$t = _('Has a time limit or latepass multiplier set');
+					$icons .= '<img src="'.$staticroot.'/img/time.svg" width="12" height="12" alt="'.$t.'" title="'.$t.'" class="mida"/>';
+				}
+				if ($icons != '') {
+					$icons = ' <a href="listusers.php?cid='.$cid.'&amp;chgstuinfo=true&amp;uid='.$uid.'">'.$icons.'</a>';
+				}
+				echo '<tr', $islocked ? ' class="stem-roster-out"' : '', '>';
+				echo '<td class="stem-roster-tick"><label><input type=checkbox name="checked[]" id="userchk', $uid, '" value="', $uid, '" aria-label="',
+					sprintf(_('Select %s'), $fullname), '"', $islocked ? ' class="locked"' : '', '></label></td>';
+				if ($showpics && $haspics) {
+					echo '<td class="stem-userimg">';
+					if ($line['hasuserimg'] == 1) {
+						$folder = !empty($CFG['GEN']['AWSforcoursefiles'])
+							? $urlmode.$GLOBALS['AWSbucket'].'.s3.amazonaws.com/cfiles/' : $imasroot.'/course/files/';
+						echo '<img class="pii-image" loading="lazy" src="', $folder, $showpics == 2 ? 'userimg_' : 'userimg_sm', $uid, '.jpg" alt="', _('User picture'), '">';
+					}
+					echo '</td>';
+				}
+				if ($hassection) {
+					echo '<td>', Sanitize::encodeStringForDisplay($line['section'] ?? ''), '</td>';
+				}
+				if ($hascode) {
+					echo '<td>', Sanitize::encodeStringForDisplay($line['code'] ?? ''), '</td>';
+				}
+				echo '<th scope=row class="stem-roster-name"><a href="gradebook.php?cid=', $cid, '&amp;stu=', $uid, '&amp;from=listusers"><span class="pii-full-name">',
+					Sanitize::encodeStringForDisplay($line['LastName'].', '.$line['FirstName']), '</span></a>', $icons, '</th>';
 				if ($showSID) {
-					echo '<td><span class="' . $lineclass . 'pii-username">'.Sanitize::encodeStringForDisplay($line['SID']).'</span></td>';
+					echo '<td><span class="pii-username">', Sanitize::encodeStringForDisplay($line['SID']), '</span></td>';
 				}
 				if ($showemail) {
-					echo '<td><span class="' . $lineclass . '">'.Sanitize::emailAddress($line['email']).'</span></td>';
+					echo '<td><span class="pii-email">', Sanitize::encodeStringForDisplay(str_replace('BOUNCED', '', $line['email'])), '</span></td>';
 				}
-				echo '<td data-sort="'.Sanitize::onlyInt($line['lastaccess']).'"><span class="' . $lineclass . '"><a href="viewloginlog.php?cid='.$cid.'&uid='.Sanitize::onlyInt($line['userid']).'" class="lal" id="la'.$ln.'" aria-labelledby="la'.$ln.' llt u'.$ln.'">'.$lastaccess.'</a></span></td>';
-
-				?>
-
-				<td><a href="gradebook.php?cid=<?php echo $cid ?>&stu=<?php echo Sanitize::onlyInt($line['userid']); ?>&from=listusers" class="gl" aria-labelledby="gt u<?php echo $ln;?>"><?php echo _('Grades'); ?></a></td>
-				<?php
+				$late = $tally[$uid]['late'] ?? [];
+				if ($showwork) {
+					// "Missing" means what it does in "may need help" and the gradebook: past due with nothing turned in
+					$begun = $tally[$uid]['begun'] ?? 0;
+					$missing = count($late) - $begun;
+					$words = [];
+					if ($missing > 0) {
+						$words[] = '<strong class="stem-missing">'.$missing.$phone(' '._('missing')).'</strong>';
+					}
+					if ($begun > 0) {
+						$words[] = stemNote(sprintf(_('%d not finished'), $begun));
+					}
+					echo '<td class="c', $words ? '' : ' stem-roster-none', '" data-sort="', $missing + $begun / 100, '">',
+						$words ? implode(' ', $words) : ($islocked ? '–' : '0'), '</td>';
+					$grade = $grades[$uid] ?? null;
+					echo '<td class="c', $grade === null ? ' stem-roster-none' : '', '" data-sort="', $grade === null ? -1 : 100 * $grade[0] / $grade[1], '">',
+						$grade === null ? '–' : stemPercent($grade[0], $grade[1]), '</td>';
+				}
+				echo '<td data-sort="', Sanitize::onlyInt($line['lastaccess']), '">';
+				if ($line['lastaccess'] > 0) { // away for a week or more: say how long, for the students to ask about
+					$daysago = intval((time() - $line['lastaccess'])/86400);
+					echo $phone(_('Visited').' '), $daysago < 7 ? stemDay($line['lastaccess'])
+						: '<span class="stem-roster-wide">'.stemDay($line['lastaccess']).'</span> '.stemNote(sprintf(_('%d days ago'), $daysago));
+				} else {
+					echo $phone(_('Visited').' '), _('never');
+				}
+				echo '</td>';
 				if ($haslatepasses) {
-					echo '<td>'.Sanitize::onlyInt($line['latepass']).'</td>';
+					echo '<td class="c">', Sanitize::onlyInt($line['latepass']), $phone(' '._('LatePasses')), '</td>';
 				}
-				?>
-			</tr>
-<?php
-		}
+				echo '<td class="stem-roster-act">', stemRosterMenu($cid, $line, $canMessage, $late), '</td></tr>', "\n";
+			}
 ?>
-
-			</tbody>
-		</table>
+		</tbody>
+	</table>
 	</div>
+	<p class="stem-roster-hint"><?= $canMessage ? _('Tick students to message them, give them more time or make new sign-in cards.') : _('Tick students to give them more time or make new sign-in cards.') ?></p>
+	<?= stemRosterBar($cid, $canMessage, $numstu != $numunlocked) ?>
+	<script type="text/javascript">
+		initSortTable('myTable',Array(false,<?= implode(',', array_column($columns, 1)) ?>,false),false);
+	</script>
+	<script type="text/javascript" src="<?= $staticroot ?>/javascript/stem-roster.js?v=1"></script>
 <?php
-		echo '<p'.(!$defaultUserList && $secfilter == -1 ? ' hidden' : '').">"._('Number of students:')." <b>$numunlocked</b>";
-		if ($numstu != $numunlocked) {
-			echo " (" . sprintf(_('%d including locked students'), $numstu) . ")";
 		}
-		echo '</p>';
 ?>
-
-        <?php
-            $sortstr = 'false,false';
-            if ($hassection) {
-                $sortstr .= ',"S"';
-            }
-            if ($hascode) {
-                $sortstr .= ',"S"';
-            }
-            $sortstr .= ',"S"';
-            $sortstr .= ',false';
-            if ($showSID) {
-                $sortstr .= ',"S"';
-            }
-            if ($showemail) {
-                $sortstr .= ',"S"';
-            }
-            $sortstr .= ',"D"';
-            $sortstr .= ',false';
-            if ($haslatepasses) {
-                $sortstr .= ',"N"';
-            }
-        ?>
-		<script type="text/javascript">
-			initSortTable('myTable',Array(<?php echo $sortstr;?>),true);
-		</script>
 	</form>
-
-
-
-	<p></p>
 <?php
 	}
 }

@@ -97,12 +97,110 @@ body:has(.stem-home) {
     background: var(--stem-paper);
 }
 
-.stem-home .courselist > li > a {
+/* the whole card opens the class; its own buttons and menu lie above that */
+.stem-home .courselist > li:has(> .stem-class-open) {
+    position: relative;
+}
+
+.stem-home .courselist .stem-class-open {
+    display: inline-flex;
+    align-items: center;
+    gap: .6rem;
+    min-block-size: 2.75rem;
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.3;
+    text-decoration: none;
+}
+
+.stem-home .courselist .stem-class-open::before {
+    content: "";
+    order: 1;
+    flex: none;
+    inline-size: .5rem;
+    block-size: .5rem;
+    border: solid currentColor;
+    border-width: 2px 2px 0 0;
+    transform: rotate(45deg);
+}
+
+.stem-home .courselist .stem-class-open::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+.stem-home .courselist > li:hover .stem-class-open {
+    text-decoration: underline;
+}
+
+.stem-home .courselist > li > :is(.stem-class-status, .noticetext) {
+    position: relative;
+    z-index: 1;
+}
+
+.stem-home .courselist > li > :is(.coursedd, .stem-class-options) {
+    z-index: 2;
+}
+
+.stem-home .courselist > li > :is(.coursedd.open, .stem-class-options[open]) {
+    z-index: 3;
+}
+
+.stem-home .courselist .stem-class-now {
+    margin: 0;
+    color: var(--stem-muted);
+}
+
+/* a long assignment name wraps like a sentence, and what follows it comes straight after */
+.stem-home .stem-class-now > .stem-bit:first-child {
+    display: inline;
+}
+
+.stem-home .stem-class-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1.75rem;
+    margin: .75rem 0 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+}
+
+@media (max-width: 640px) {
+    .stem-home .stem-class-steps {
+        flex-direction: column;
+    }
+}
+
+.stem-home .stem-class-steps > li {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    counter-increment: step;
+}
+
+.stem-home .stem-class-steps > li::before {
+    content: counter(step) / "";
+    display: inline-grid;
+    place-items: center;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    border: 1px solid var(--stem-control-border, currentColor);
+    border-radius: 50%;
+    font-size: .875rem;
     font-weight: 600;
 }
 
+.stem-home .stem-class-steps > .stem-step-done::before {
+    content: "\2713" / "";
+    border-color: var(--stem-ok, #2b6b3f);
+    background: var(--stem-ok, #2b6b3f);
+    color: #fff;
+}
+
 .stem-home .courselist .coursedd {
-    top: .125rem;
+    top: .65rem;
 }
 
 .stem-home .coursedd .dropdown-toggle {
@@ -112,9 +210,8 @@ body:has(.stem-home) {
     place-items: center;
 }
 
-.stem-home .courselist > li[data-cid],
-.stem-home .courselist > li:has(> .delx) {
-    padding-inline-end: 7rem;
+.stem-home .courselist > li:is([data-cid], :has(> .delx)) > .stem-class-open {
+    margin-inline-end: 4rem;
 }
 
 .stem-home .courselist .delx button.stem-hide-class {
@@ -125,15 +222,9 @@ body:has(.stem-home) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: .25rem 1rem;
-    /* sits under the Options button, so it may use the room beside it */
+    gap: .5rem .75rem;
+    max-inline-size: fit-content;
     margin-block-start: .75rem;
-    margin-inline-end: -7rem;
-}
-
-.stem-home .stem-class-status a {
-    display: inline-block;
-    min-block-size: 1.75rem;
 }
 
 .stem-home .stem-course-links {
@@ -168,16 +259,6 @@ body:has(.stem-home) {
     }
 }
 
-.stem-home .stem-join-other {
-    margin-block: .5rem 0;
-}
-
-.stem-home .stem-join-other a {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 2.75rem;
-}
-
 .stem-home .stem-class-status a.abutton {
     margin-block: 0;
 }
@@ -197,9 +278,4 @@ body:has(.stem-home) {
 
 .stem-home .stem-course-links:not(:has(a[href]:not([style*="none"] a))) {
     display: none;
-}
-
-/* a button under the class name keeps clear of the Options button above it */
-.stem-home .courselist .stem-class-status:has(a.abutton) {
-    padding-block-start: .5rem;
 }

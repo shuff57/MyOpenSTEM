@@ -1,0 +1,75 @@
+/* course/listusers.php: the bar for ticked students, and on a phone the Sort list and the Select button. */
+(function () {
+	var form = document.getElementById('qform');
+	var table = document.getElementById('myTable');
+	var bar = form.querySelector('.stem-roster-bar');
+	var all = document.getElementById('stemtickall');
+	var pick = form.querySelector('.stem-roster-pick');
+	var sort = document.getElementById('stem-roster-sort');
+
+	function boxes() { return Array.prototype.slice.call(form.querySelectorAll('input[name="checked[]"]')); }
+	function update() {
+		var list = boxes();
+		var ticked = list.filter(function (box) { return box.checked; }).length;
+		all.checked = ticked > 0 && ticked === list.length;
+		all.indeterminate = ticked > 0 && ticked < list.length;
+		bar.querySelector('.stem-ticked').textContent = ticked;
+		bar.hidden = ticked === 0;
+	}
+	// "Select all" and "Clear" tick the boxes in their own click handlers, so count after those have run
+	form.addEventListener('click', function () { setTimeout(update, 0); });
+	form.addEventListener('change', update);
+
+	function selecting(on) {
+		form.classList.toggle('stem-selecting', on);
+		pick.setAttribute('aria-pressed', on);
+		pick.textContent = on ? pick.dataset.done : pick.dataset.pick;
+		if (!on) {
+			boxes().forEach(function (box) { box.checked = false; });
+		}
+		update();
+	}
+	pick.dataset.pick = pick.textContent;
+	pick.addEventListener('click', function () { selecting(!form.classList.contains('stem-selecting')); });
+	// coming back with Back: the browser keeps the ticks
+	selecting(boxes().some(function (box) { return box.checked; }));
+
+	// The Sort list presses the column's own button, in the heading row that a phone does not show.
+	// The students to look at come first; pressing the heading itself starts at the same end.
+	function aim(cell) { cell.direction = cell.dataset.sortFirst === 'descending' ? 'ascending' : 'descending'; }
+	Array.prototype.forEach.call(table.tHead.rows[0].cells, function (cell, index) {
+		var button = cell.querySelector('button.tsortbtn');
+		if (!button) { return; }
+		var start = cell.classList.contains('stem-roster-name');
+		sort.add(new Option(cell.dataset.sortName || button.textContent.trim(), index, start, start));
+		aim(cell);
+	});
+	sort.addEventListener('change', function () {
+		var cell = table.tHead.rows[0].cells[sort.value];
+		cell.removeAttribute('aria-sort');
+		aim(cell);
+		cell.querySelector('button.tsortbtn').click();
+	});
+
+	// A row's menu opens above the page: the table scrolls sideways on its own, which would cut the menu off.
+	function place(menu) {
+		var list = menu.querySelector('ul');
+		var button = menu.querySelector('summary').getBoundingClientRect();
+		var below = window.innerHeight - button.bottom - 8;
+		var up = below < list.offsetHeight && button.top > below;
+		list.style.top = Math.max(8, up ? button.top - list.offsetHeight - 4 : button.bottom + 4) + 'px';
+		list.style.left = Math.max(8, button.right - list.offsetWidth) + 'px';
+	}
+	function placeOpen() { Array.prototype.forEach.call(table.querySelectorAll('.stem-roster-row-actions[open]'), place); }
+	table.addEventListener('toggle', function (event) { // it does not bubble, so catch it on the way down
+		var list = event.target.querySelector('ul');
+		if (event.target.open) {
+			if (list.showPopover) { list.popover = 'manual'; list.showPopover(); }
+			place(event.target);
+		} else if (list.hidePopover && list.popover) {
+			list.hidePopover();
+		}
+	}, true);
+	window.addEventListener('scroll', placeOpen, true);
+	window.addEventListener('resize', placeOpen);
+}());

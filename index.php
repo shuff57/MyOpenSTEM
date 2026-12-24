@@ -70,10 +70,10 @@ $placeinhead = '
    #homefullwidth { clear: both;}
   </style>';
 if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=122323r11\">\n";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=122423\">\n";
 }
-$placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/onboarding/tour.css?v=3\">\n";
-$placeinhead .= "<script defer src=\"$staticroot/javascript/onboarding.js?v=3\"></script>\n";
+$placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/onboarding/tour.css?v=4\">\n";
+$placeinhead .= "<script defer src=\"$staticroot/javascript/onboarding.js?v=4\"></script>\n";
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261223\"></script>\n";
 if ($showpostsgadget) {
 	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/forumthreadcache.js?v=090226\"></script>\n";
@@ -369,85 +369,9 @@ if (!empty($CFG['logquestionerrors']) && $myrights >= 20) {
     $qerrcnt = $stm->fetchColumn(0);
 }
 /*** done pulling stuff.  Time to display something ***/
-// The account and site links, shown in the header's Menu (or on the page, where the header has no Menu).
-require_once __DIR__ . '/includes/issuereports.php';
-require_once __DIR__ . '/includes/stemstudio.php';
-$msgtotal = array_sum($newmsgcnt);
-$homeTools = [['msgs/msglist.php?cid=0', _('Messages')]];
-if (stemIssuesAvailable($installname, (int)$myrights)) {
-	$homeTools[] = ['issues.php', _('Issues')];
-}
-if ($lhdAccess && $myrights <= 19) {
-	$homeTools[] = ['requestteacher.php', _('Teacher access request')];
-}
-if (!isset($CFG['GEN']['hidedefindexmenu']) && $myrights>5) {
-	$homeTools[] = ['forms.php?action=chguserinfo', _('Account settings')];
-	$homeTools[] = ['forms.php?action=chgpwd', _('Change password')];
-}
-if ($myrights > 9) {
-	$homeTools[] = ['help.php?section=usingimas', _('Help')];
-}
-if ($myrights >=75) {
-	$homeTools[] = ['admin/admin2.php', _('Admin Page')];
-} else if (($myspecialrights&4)==4) {
-	$homeTools[] = ['admin/listdiag.php', _('Diagnostics')];
-} else if (!empty($userHasAdminMFA)) {
-	$homeTools[] = ['admin/forms.php?action=entermfa', _('Enable Admin Features')];
-}
-if (stemStudioCanManageModels($userid ?? 0, $myrights ?? 0)) {
-	$homeTools[] = ['admin/stemmodels.php', _('AI model settings')];
-}
-if ($canReviewEducatorRequests) {
-	$homeTools[] = ['admin/approvepending2.php?from=home', _('Teacher requests')];
-}
-if ((($myspecialrights&32)==32) || $myrights == 100) {
-	$homeTools[] = ['admin/userreports.php', _('User Reports')];
-}
-if (!isset($CFG['GEN']['hidedefindexmenu'])) {
-	$homeTools[] = ['actions.php?action=logout', _('Sign out')];
-}
-if (!isset($CFG['GEN']['homelinkbox'])) {
-	$stemMenuItems = $homeTools;
-	$stemUnread = $msgtotal;
-}
-$stemBrandShell = true;
-require_once "header.php";
-echo '<div class="stem-home' . ($myrights <= 10 ? ' stem-home-student' : '') . '">';
-$leftHandDevMessage = $_SESSION['lefthanddev_message'] ?? '';
-if ($leftHandDevMessage === 'linked') {
-    echo '<p role="status">' . _('Your LeftHandDev account is connected.') . '</p>';
-} else if ($leftHandDevMessage === 'link_error') {
-    echo '<p class="noticetext" role="alert">' . _('This LeftHandDev identity or MyOpenSTEM account is already connected. Review your sign-in options in Account settings.') . '</p>';
-}
-unset($_SESSION['lefthanddev_message']);
-echo '<div class="stem-home-top">';
-if ($stemHeaderBrand === null && !isset($CFG['GEN']['homelinkbox'])) {
-	echo '<nav id="homelinkbox" aria-label="'._('Account and site tools').'"><ul class="stem-home-tools">';
-	if ($msgtotal>0) {
-		echo '<li><a href="msgs/newmsglist.php?cid=0" class="noticetext">', sprintf(_('%d unread messages'), Sanitize::onlyFloat($msgtotal)), '</a></li>';
-	}
-	foreach ($homeTools as [$href, $label]) {
-		echo '<li><a href="', Sanitize::encodeStringForDisplay($href), '">', $label, '</a></li>';
-	}
-	echo '</ul></nav>';
-}
-
-echo '<div class="pagetitle" id="headerhome" role="banner">';
-$homeLogo = isset($CFG['GEN']['hometitle']) ? null : myOpenStemLogo($installname, $imasroot, 260, $coursetheme ?? '');
-if ($homeLogo !== null && $stemHeaderBrand === null) {
-	echo $homeLogo;
-}
-echo '<h1>';
-if (isset($CFG['GEN']['hometitle'])) {
-	echo $CFG['GEN']['hometitle'];
-} else if ($homeLogo !== null) {
-	printf(_('Welcome, %s'), '<span class="pii-full-name">' . Sanitize::encodeStringForDisplay($userfullname) . '</span>');
-} else {
-	echo _('Welcome to'), " $installname, ";
-    printf('<span class="pii-full-name">%s</span>', Sanitize::encodeStringForDisplay($userfullname));
-}
-echo '</h1></div></div>';
-require_once __DIR__ . '/includes/onboarding.php';
+// a teacher who takes no class finds "Join a class" in the Menu, not an empty card
+$hidTakeList = !isset($CFG['GEN']['homelinkbox']) && $myrights > 10 && count($page_studentCourseData) == 0 && !$stuhashiddencourses
+	&& count($page_teacherCourseData) > 0 && substr($username, 0, 4) !== 'lti-';
 $pendingEducator = false;
 if ((int)$myrights === 5) {
 	$stmt = $DBH->prepare('SELECT rights FROM imas_users WHERE id=?');
@@ -520,6 +444,91 @@ if (!$pendingEducator && ($myrights <= 10 || count($page_studentCourseData) > 0)
 		$homeSteps[] = ['title' => _('Find your class'), 'body' => _('Open your class from your school’s learning site.')];
 	}
 }
+// The account and site links, shown in the header's Menu (or on the page, where the header has no Menu).
+require_once __DIR__ . '/includes/issuereports.php';
+require_once __DIR__ . '/includes/stemstudio.php';
+$msgtotal = array_sum($newmsgcnt);
+$homeTools = [['msgs/msglist.php?cid=0', _('Messages')]];
+if (stemIssuesAvailable($installname, (int)$myrights)) {
+	$homeTools[] = ['issues.php', _('Issues')];
+}
+if ($hidTakeList) {
+	$homeTools[] = [$joinCoursePath, _('Join a class')];
+}
+if ($lhdAccess && $myrights <= 19) {
+	$homeTools[] = ['requestteacher.php', _('Teacher access request')];
+}
+if (!isset($CFG['GEN']['hidedefindexmenu']) && $myrights>5) {
+	$homeTools[] = ['forms.php?action=chguserinfo', _('Account settings')];
+	$homeTools[] = ['forms.php?action=chgpwd', _('Change password')];
+}
+if ($myrights > 9) {
+	$homeTools[] = ['help.php?section=usingimas', _('Help')];
+}
+if ($homeSteps) {
+	$homeTools[] = ['#getting-started', _('Getting started')];
+}
+if ($myrights >=75) {
+	$homeTools[] = ['admin/admin2.php', _('Admin Page')];
+} else if (($myspecialrights&4)==4) {
+	$homeTools[] = ['admin/listdiag.php', _('Diagnostics')];
+} else if (!empty($userHasAdminMFA)) {
+	$homeTools[] = ['admin/forms.php?action=entermfa', _('Enable Admin Features')];
+}
+if (stemStudioCanManageModels($userid ?? 0, $myrights ?? 0)) {
+	$homeTools[] = ['admin/stemmodels.php', _('AI model settings')];
+}
+if ($canReviewEducatorRequests) {
+	$homeTools[] = ['admin/approvepending2.php?from=home', _('Teacher requests')];
+}
+if ((($myspecialrights&32)==32) || $myrights == 100) {
+	$homeTools[] = ['admin/userreports.php', _('User Reports')];
+}
+if (!isset($CFG['GEN']['hidedefindexmenu'])) {
+	$homeTools[] = ['actions.php?action=logout', _('Sign out')];
+}
+if (!isset($CFG['GEN']['homelinkbox'])) {
+	$stemMenuItems = $homeTools;
+	$stemUnread = $msgtotal;
+}
+$stemBrandShell = true;
+require_once "header.php";
+echo '<div class="stem-home' . ($myrights <= 10 ? ' stem-home-student' : '') . '">';
+$leftHandDevMessage = $_SESSION['lefthanddev_message'] ?? '';
+if ($leftHandDevMessage === 'linked') {
+    echo '<p role="status">' . _('Your LeftHandDev account is connected.') . '</p>';
+} else if ($leftHandDevMessage === 'link_error') {
+    echo '<p class="noticetext" role="alert">' . _('This LeftHandDev identity or MyOpenSTEM account is already connected. Review your sign-in options in Account settings.') . '</p>';
+}
+unset($_SESSION['lefthanddev_message']);
+echo '<div class="stem-home-top">';
+if ($stemHeaderBrand === null && !isset($CFG['GEN']['homelinkbox'])) {
+	echo '<nav id="homelinkbox" aria-label="'._('Account and site tools').'"><ul class="stem-home-tools">';
+	if ($msgtotal>0) {
+		echo '<li><a href="msgs/newmsglist.php?cid=0" class="noticetext">', sprintf(_('%d unread messages'), Sanitize::onlyFloat($msgtotal)), '</a></li>';
+	}
+	foreach ($homeTools as [$href, $label]) {
+		echo '<li><a href="', Sanitize::encodeStringForDisplay($href), '">', $label, '</a></li>';
+	}
+	echo '</ul></nav>';
+}
+
+echo '<div class="pagetitle" id="headerhome" role="banner">';
+$homeLogo = isset($CFG['GEN']['hometitle']) ? null : myOpenStemLogo($installname, $imasroot, 260, $coursetheme ?? '');
+if ($homeLogo !== null && $stemHeaderBrand === null) {
+	echo $homeLogo;
+}
+echo '<h1>';
+if (isset($CFG['GEN']['hometitle'])) {
+	echo $CFG['GEN']['hometitle'];
+} else if ($homeLogo !== null) {
+	printf(_('Welcome, %s'), '<span class="pii-full-name">' . Sanitize::encodeStringForDisplay($userfullname) . '</span>');
+} else {
+	echo _('Welcome to'), " $installname, ";
+    printf('<span class="pii-full-name">%s</span>', Sanitize::encodeStringForDisplay($userfullname));
+}
+echo '</h1></div></div>';
+require_once __DIR__ . '/includes/onboarding.php';
 if (isset($_SESSION['emulateuseroriginaluser'])) {
 	echo '<form method="post" action="util/utils.php"><p>Currenting emulating this user. ';
 	echo '<button type="submit" class="linkbutton" name="unemulateuser" value="1">Stop emulating user</button></p></form>';
@@ -598,8 +607,6 @@ for ($i=0; $i<3; $i++) {
 			echo '<div id="rightcolumn">';
 		}
 	}
-	$hidTakeList = $myrights > 10 && count($page_studentCourseData) == 0 && !$stuhashiddencourses
-		&& count($page_teacherCourseData) > 0 && substr($username, 0, 4) !== 'lti-';
 	for ($j=0; $j<count($pagelayout[$i]); $j++) {
 		switch ($pagelayout[$i][$j]) {
 			case 0:
@@ -611,7 +618,6 @@ for ($i=0; $i<3; $i++) {
 				printCourses($page_tutorCourseData,_('Classes you\'re tutoring'),'tutor',$tutorhashiddencourses);
 				break;
 			case 2:
-				// a teacher who takes no class gets a link with their classes, not an empty card
 				if (!$hidTakeList) {
 					printCourses($page_studentCourseData,_('Classes you\'re taking'),'take',$stuhashiddencourses);
 				}
@@ -629,9 +635,8 @@ for ($i=0; $i<3; $i++) {
 	}
 }
 
-// after the classes: what is waiting comes before how to use the site
 if ($homeSteps) {
-	stemOnboarding(_('Getting started'), _('Welcome to MyOpenSTEM'), $homeSteps, $staticroot);
+	stemOnboarding(_('Getting started'), _('Welcome to MyOpenSTEM'), $homeSteps, $staticroot, isset($CFG['GEN']['homelinkbox']) ? '' : 'getting-started');
 }
 
 echo '</div>';
@@ -639,7 +644,7 @@ require_once 'footer.php';
 
 function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 	global $myrights, $shownewmsgnote, $shownewpostnote, $imasroot, $userid, $username, $courseListOrder, $myspecialrights;
-	global $joinCoursePath, $hidTakeList;
+	global $joinCoursePath;
 	if (count($data)==0 && $type=='tutor' && !$hashiddencourses) {return;}
 
 	echo '<div role="navigation" aria-label="'.$title.'">';
@@ -722,10 +727,6 @@ function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 
     echo '</div>';
     echo '</div>';
-    // taking a class is a student's job, so it sits under the teaching list, not in it
-    if ($type=='teach' && $hidTakeList) {
-        echo '<p class="stem-join-other"><a href="', Sanitize::encodeStringForDisplay($joinCoursePath), '">', _('Join a class'), '</a></p>';
-    }
 }
 
 function printCourseOrder($order, $data, $type, &$printed) {
@@ -754,7 +755,7 @@ function printCourseLine($data, $type=null) {
 	}
 	echo '>';
 	if ($type!='take' || $now>$data['startdate']) {
-		echo '<a href="course/course.php?folder=0&cid='.$data['id'].'">';
+		echo '<a class="stem-class-open" href="course/course.php?folder=0&cid='.$data['id'].'">';
 		echo Sanitize::encodeStringForDisplay($data['name']).'</a>';
 	} else {
 		echo Sanitize::encodeStringForDisplay($data['name']);
@@ -804,7 +805,7 @@ function printCourseLine($data, $type=null) {
 function stemPrintClassStatus($data, $now) {
 	global $CFG;
 	static $checked = 0;
-	static $askedForStudents = false;
+	static $askedForStudents = false; // the first class that is not ready has had its steps
 	// a few queries per class, so only for the classes a teacher is likely to be running now
 	if ($checked >= 12 || (isset($data['enddate']) && $now > $data['enddate']) ||
 		(isset($data['startdate']) && $now < $data['startdate'])) {
@@ -813,39 +814,70 @@ function stemPrintClassStatus($data, $now) {
 	$checked++;
 	require_once __DIR__ . '/includes/stemprogress.php';
 	$cid = Sanitize::onlyInt($data['id']);
-	$setup = '';
-	$students = 0;
-	if (!empty($CFG['GEN']['stem_add_students_by_name'])) {
-		$students = count(stemRoster($cid));
-		$steps = stemSetupDone($cid, $students);
-		if (in_array(false, $steps, true)) {
-			$setup = '<a href="course/course.php?folder=0&cid='.$cid.'#class-setup">'
-				.sprintf(_('Class setup: %1$d of %2$d done'), count(array_filter($steps)), count($steps)).'</a>';
+	$roster = stemRoster($cid);
+	$steps = empty($CFG['GEN']['stem_add_students_by_name']) ? []
+		: stemSetupSteps($cid, count($roster), 'addassessment2.php?cid='.$cid.'&block=0&tb=t');
+	$left = array_filter($steps, function ($step) { return !$step['done']; });
+	if ($left) {
+		$said = [];
+		if (count($roster) == 0) {
+			$said[] = _('No students yet');
 		}
-	}
-	if (!empty($CFG['GEN']['stem_add_students_by_name']) && $students == 0) {
-		// one filled button on the page, on the first empty class
-		echo '<br><span class="stem-class-status"><span>'._('No students yet').'</span> <a'.($askedForStudents ? '' : ' class="abutton primary"')
-			.' href="course/addstudents.php?cid='.$cid.'">'._('Add students').'</a>'.($setup === '' ? '' : ' '.$setup).'</span>';
-		$askedForStudents = true;
-		return;
+		$said[] = sprintf(_('Class setup: %1$d of %2$d done'), count($steps) - count($left), count($steps));
+		echo '<p class="stem-class-now">'.stemBits($said).'</p>';
 	}
 	$parts = [];
-	$ungraded = stemWaiting($cid); // decoded once, used for both counts
+	$ungraded = stemWaiting($cid); // decoded once, used for every count
 	$toGrade = count(stemWaitingList($cid, $ungraded));
+	// one filled button and one list of steps on the page, on the first class that is not ready
+	if ($left && !$askedForStudents) {
+		echo '<ol class="stem-class-steps">';
+		foreach ($steps as $step) {
+			echo '<li'.($step['done'] ? ' class="stem-step-done"' : '').'>'.$step['short'].($step['done'] ? '<span class="sr-only"> '._('done').'</span>' : '').'</li>';
+		}
+		echo '</ol>';
+	}
 	if ($toGrade > 0) {
 		$parts[] = '<a class="abutton primary" href="course/report-ungraded.php?cid='.$cid.'">'.sprintf(_('Grade work (%d waiting)'), $toGrade).'</a>';
 	}
+	if ($left) {
+		$next = reset($left);
+		$parts[] = '<a class="abutton'.($askedForStudents || $toGrade > 0 ? '' : ' primary').'" href="course/'
+			.Sanitize::encodeStringForDisplay($next['url']).'">'.$next['button'].'</a>';
+		$askedForStudents = true;
+	}
 	$help = count(stemNeedsHelp($cid, $ungraded));
 	if ($help > 0) {
-		$parts[] = '<a class="abutton" href="course/course.php?folder=0&cid='.$cid.'">'.sprintf(_('%d may need help'), $help).'</a>';
+		$parts[] = '<a class="abutton" href="course/course.php?folder=0&cid='.$cid.'#need-help">'.sprintf(_('%d may need help'), $help).'</a>';
 	}
-	if ($setup !== '') {
-		$parts[] = $setup;
+	if (!$left) {
+		stemPrintClassWork($cid, $now, $roster, $ungraded);
 	}
 	if ($parts) {
-		echo '<br><span class="stem-class-status">'.implode(' ', $parts).'</span>';
+		echo '<div class="stem-class-status">'.implode(' ', $parts).'</div>';
 	}
+}
+
+// "Next due: Slope and intercept quiz, Fri, Dec 25 · 4 of 8 finished"
+function stemPrintClassWork($cid, $now, $roster, $ungraded) {
+	$work = stemClassWork($cid, $now);
+	$said = [];
+	if ($work['due'] !== null) {
+		$aid = $work['due']['id'];
+		$groups = stemGroups($cid, [$aid], $roster, $ungraded)[$aid];
+		$said[] = sprintf(_('Next due: %1$s, %2$s'), $work['due']['name'], stemDay($work['due']['enddate']));
+		if (stemGroupSize($groups) > 0) {
+			$said[] = stemFinishedWords($groups);
+		}
+	} else if ($work['opens'] !== null) {
+		$said[] = sprintf(_('Opens next: %1$s, %2$s'), $work['opens']['name'], stemDay($work['opens']['startdate']));
+	} else {
+		$said[] = _('Nothing due next');
+	}
+	if ($work['drafts'] > 0) {
+		$said[] = sprintf(_('%d not assigned yet'), $work['drafts']);
+	}
+	echo '<p class="stem-class-now">'.stemBits($said).'</p>';
 }
 
 function printMessagesGadget() {

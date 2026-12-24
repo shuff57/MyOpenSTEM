@@ -74,6 +74,9 @@ document.getElementById('googleLoginBridge').submit();
     exit;
 } else {
     GoogleOAuthManager::setPendingProfile($profile);
-    header('Location: ' . $imasroot . '/forms.php?action=googlelink');
+    // on the way to join a class: keep the class while they connect or create an account
+    require_once __DIR__ . '/includes/joinlink.php';
+    parse_str((string) parse_url($returnTo, PHP_URL_QUERY), $returnQuery);
+    header('Location: ' . $imasroot . '/forms.php?action=googlelink' . stemJoinQuery(stemJoining($returnQuery)));
     exit;
 }
