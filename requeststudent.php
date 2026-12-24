@@ -12,7 +12,9 @@ if (!LeftHandDevAuth::accessRequestsEnabled($CFG)) {
 
 $uid = (int)$userid;
 $eligible = (int)$myrights >= 6 && LeftHandDevAuth::userIsLinked($DBH, $uid);
-$courseId = 0;
+// from a teacher's class link (join.php), kept while they signed in; it only fills in the form
+$courseId = (int)($_SESSION['stemjoining']['cid'] ?? 0);
+$joinKey = (string)($_SESSION['stemjoining']['key'] ?? '');
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireAccessRequestToken();
@@ -45,6 +47,9 @@ if (isset($notice['result']) && in_array($notice['result'], ['joined','already']
         WHERE c.id=? AND s.userid=? AND c.available IN (0,2)');
     $stmt->execute([$notice['course'],$uid]);
     $joinCourse = $stmt->fetch(PDO::FETCH_ASSOC);
+}
+if ($eligible) {
+    unset($_SESSION['stemjoining']);
 }
 $requests = $eligible ? studentUserRequests($DBH, $uid) : [];
 $pagetitle = _('Join a class as a student');
@@ -79,7 +84,7 @@ require __DIR__ . '/header.php';
                 <input name="courseid" inputmode="numeric" pattern="[0-9]+" required value="<?= $courseId ?: '' ?>">
             </label>
             <label class="stem-request-field"><?= _('Class key') ?>
-                <input name="enrollment_key" maxlength="255" autocomplete="off">
+                <input name="enrollment_key" maxlength="255" autocomplete="off" value="<?= $escape($joinKey) ?>">
             </label>
         </div>
         <p>

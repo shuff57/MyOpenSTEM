@@ -52,6 +52,13 @@ body:has(.stem-login) {
     background: var(--stem-tint);
 }
 
+.stem-login-joining {
+    margin-block: 0 1rem;
+    padding: .75rem 1rem;
+    border-radius: var(--stem-radius);
+    background: var(--stem-tint);
+}
+
 .stem-login-name {
     max-inline-size: 100%;
     font-size: clamp(1.25rem, 2.4vw, 1.7rem);

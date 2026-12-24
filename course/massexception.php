@@ -694,7 +694,8 @@ require_once __DIR__."/../includes/checkdata.php";
 		natsort($assessarr);
 		foreach ($assessarr as $id=>$val) {
 			echo "<li><label><input type=checkbox name=\"addexc[]\" value=\"$id\" ";
-			if (isset($_POST['assesschk']) && in_array($id,$_POST['assesschk'])) { echo 'checked="checked" ';}
+			// "Give more time" beside a student who is behind names the late assignments in its link
+			if (in_array($id, $_POST['assesschk'] ?? explode('-', $_GET['late'] ?? ''))) { echo 'checked="checked" ';}
 			echo "/>" . Sanitize::encodeStringForDisplay($val) . "</label></li>";
 		}
 		echo '</ul>';

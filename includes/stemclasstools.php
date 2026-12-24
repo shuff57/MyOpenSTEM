@@ -3,6 +3,14 @@
 // (Students, Gradebook, Messages, Forums and Calendar are the header's tabs.)
 if (!isset($imasroot)) {exit;}
 
+/** Is there more than one thing in the class to put in order? Counted over the whole class, not one folder. */
+function stemCanReorder(int $cid): bool {
+	global $DBH;
+	$stm = $DBH->prepare('SELECT COUNT(*) FROM imas_items WHERE courseid=?');
+	$stm->execute([$cid]);
+	return $stm->fetchColumn() > 1;
+}
+
 /** The links a teacher gets, as [heading => [[href, label], ...]]. */
 function stemClassTools(int $cid, bool $canImport, bool $newPlayer): array {
 	global $CFG, $myrights;
@@ -12,6 +20,13 @@ function stemClassTools(int $cid, bool $canImport, bool $newPlayer): array {
 	$groups[_('Class')] = [['../admin/forms.php?action=modify&id=' . $cid . '&cid=' . $cid, _('Class settings')]];
 	if ($tools !== false && $tools !== 'limited') {
 		$groups[_('Class')][] = ['coursemap.php' . $q, _('Class Map')];
+	}
+	$groups[_('Class')][] = ['course.php' . $q . '&quickview=off&stuview=on', _('Student view')];
+	if (stemCanReorder($cid)) {
+		$groups[_('Class')][] = ['course.php' . $q . '&quickview=on&teachview=1', _('Reorder class')];
+	}
+	if ($CFG['GEN']['allowinstraddtutors'] ?? true) {
+		$groups[_('Class')][] = ['managetutors.php' . $q, _('Tutors')];
 	}
 	$groups[_('Class')][] = ['../help.php?section=coursemanagement', _('Class help')];
 	if ($tools === 'limited') {
@@ -30,7 +45,7 @@ function stemClassTools(int $cid, bool $canImport, bool $newPlayer): array {
 		$groups[_('Questions')][] = ['../admin/exportlib.php' . $q, _('Export Libraries')];
 		$groups[_('Questions')][] = ['../admin/importlib.php' . $q, _('Import Libraries')];
 	}
-	$groups[_('Class Items')] = [['copyitems.php' . $q, _('Copy From...')], ['../admin/ccexport.php' . $q, _('Export')]];
+	$groups[_('Class Items')] = [['copyitems.php' . $q, _('Copy from another class')], ['../admin/ccexport.php' . $q, _('Export')]];
 	if (!isset($CFG['GEN']['noimathasimportfornonadmins']) || $myrights >= 100) {
 		$groups[_('Class Items')][] = ['../admin/importitems2.php' . $q, _('Import')];
 	}
@@ -44,9 +59,10 @@ function stemClassTools(int $cid, bool $canImport, bool $newPlayer): array {
 	return $groups;
 }
 
-/** The control itself: a button that opens a panel of links. */
-function stemToolPanel(string $label, array $groups): string {
-	$out = '<details class="stem-menu-button noborder stem-class-tools"><summary>' . $label . '</summary>'
+/** The control itself: a button that opens a panel of links. $more finishes the label for a screen reader. */
+function stemToolPanel(string $label, array $groups, string $class = 'stem-class-tools', string $more = ''): string {
+	$out = '<details class="stem-menu-button noborder ' . $class . '"><summary>' . $label
+		. ($more === '' ? '' : '<span class="sr-only"> ' . $more . '</span>') . '</summary>'
 		. '<nav class="stem-tool-panel" aria-label="' . $label . '">';
 	foreach ($groups as $heading => $links) {
 		$out .= '<div>' . (count($groups) > 1 ? '<h2>' . $heading . '</h2>' : '') . '<ul>';

@@ -1,10 +1,13 @@
 <?php
 
-/** Display a short, optional tour with the same directions available without JavaScript. */
-function stemOnboarding(string $label, string $title, array $steps, string $staticRoot): void {
+/**
+ * Display a short, optional tour with the same directions available without JavaScript.
+ * With an $id, any link to #$id (one in the Menu) opens it and its own button shows only without JavaScript.
+ */
+function stemOnboarding(string $label, string $title, array $steps, string $staticRoot, string $id = ''): void {
     $escape = [Sanitize::class, 'encodeStringForDisplay'];
     ?>
-    <details class="stem-onboarding stem-menu-button noborder">
+    <details<?= $id === '' ? '' : ' id="' . $escape($id) . '"' ?> class="stem-onboarding stem-menu-button noborder">
         <summary><?= $escape($label) ?></summary>
         <section class="stem-onboarding-content">
             <h2 class="stem-onboarding-title" tabindex="-1"><?= $escape($title) ?></h2>
@@ -37,5 +40,7 @@ function stemOnboarding(string $label, string $title, array $steps, string $stat
             </div>
         </section>
     </details>
-    <?php
+    <?php if ($id !== '') { ?>
+        <script>if (window.HTMLDialogElement) { document.currentScript.previousElementSibling.hidden = true; }</script>
+    <?php }
 }

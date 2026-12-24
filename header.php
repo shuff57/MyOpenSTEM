@@ -34,7 +34,7 @@ if (empty($_SESSION['tzoffset']) && !empty($CFG['static_server'])) {
 }
 ?>
 <link rel="stylesheet" href="<?php echo $staticroot . "/imascore.css?ver=122323r10";?>" type="text/css">
-<link rel="stylesheet" href="<?php echo $staticroot . "/myopenstem-theme.css?v=122323r10";?>">
+<link rel="stylesheet" href="<?php echo $staticroot . "/myopenstem-theme.css?v=122425";?>">
 <script src="<?= $staticroot ?>/javascript/stemstudio-labels.js?v=2" defer></script>
 <?php if ($stemIssuesEnabled) { ?>
 <link rel="stylesheet" href="<?= $staticroot ?>/myopenstem-issues.css?v=122323r10">
@@ -64,7 +64,7 @@ $stemReporting = !in_array($coursetheme ?? '', ['highcontrast.css', 'highcontras
         'listusers.php', 'managetutors.php', 'managestugrps.php', 'managecalitems.php',
     ], true);
 if ($stemReporting) {
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/course/stem-reporting.css?v=122323r10">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/course/stem-reporting.css?v=122424">';
 }
 $stemEnrollment = ($_GET['action'] ?? null) === 'enroll' &&
     in_array($_SERVER['SCRIPT_NAME'] ?? '', [$imasroot . '/forms.php', $imasroot . '/actions.php'], true) &&
@@ -262,8 +262,8 @@ $stemAccountPage = in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), [
         'chguserinfo', 'addpasskey', 'unenroll', 'adminmfanotice',
     ], true));
 if ($stemPaperShell) {
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=122323r11">';
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-frame.css?v=122323r11">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=122425">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-frame.css?v=122423">';
 }
 if (isset($CFG['GEN']['translatewidgetID'])) {
 	echo '<meta name="google-translate-customization" content="'.$CFG['GEN']['translatewidgetID'].'">';
@@ -330,7 +330,7 @@ function getactivetab() {
 		$a = 'cal';
 	} else if (strpos($path,'grade')!==false || strpos($path,'/gb')!==false) {
 		$a = 'gb';
-	} else if (strpos($path,'listusers')!==false || strpos($path,'/latepass')!==false || strpos($path,'addstudents')!==false ||
+	} else if (strpos($path,'listusers')!==false || strpos($path,'/latepass')!==false || strpos($path,'addstudents')!==false || strpos($path,'newsignins')!==false ||
 		strpos($path,'logingrid')!==false || strpos($path,'managetutors')!==false) {
 		$a = 'roster';
 	}

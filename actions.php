@@ -167,6 +167,7 @@ require_once "includes/sanitize.php";
 			exit;
 		}
 		require_once "includes/newusercommon.php";
+		require_once "includes/joinlink.php";
         if (!isset($_SESSION['challenge']) || !isset($_POST['challenge']) || 
             $_POST['challenge'] !== $_SESSION['challenge'] ||
             !empty($_POST['hval']) ||
@@ -229,7 +230,8 @@ require_once "includes/sanitize.php";
 			if (function_exists('onNewUserError')) {
 				onNewUserError();
 			} else {
-				echo '<p><a href="forms.php?action=newuser">',_('Try Again'),'</a></p>';
+				$joinQuery = stemJoinQuery(stemJoining(['joinid' => $_POST['courseid'], 'ekey' => $_POST['ekey']]));
+				echo '<p><a href="forms.php?action=newuser',Sanitize::encodeStringForDisplay($joinQuery),'">',_('Try Again'),'</a></p>';
 			}
 			require_once "footer.php";
 			exit;
@@ -343,14 +345,16 @@ require_once "includes/sanitize.php";
 			}
 			echo '<div id="headerforms" class="pagetitle"><h1>',_('New User Signup'),'</h1></div>';
 			echo _("Registration recorded.  You should shortly receive an email with confirmation instructions.");
+			if ($_POST['courseid'] > 0) {
+				echo '<p>',_('You are not in your class yet. After you confirm your email, open your teacher’s class link again and press Join class.'),'</p>';
+			}
 			echo "<a href=\"$imasroot/index.php\">",_("Back to main login page"),"</a>\n";
 			require_once "footer.php";
 
 		} else {
-			$pagetitle = _('Account Created');
+			$pagetitle = _('Your account is ready');
 			require_once "header.php";
-			echo "<div class=breadcrumb><a href=\"index.php\">Home</a> &gt; ",_("New User Signup"),"</div>\n";
-			echo '<div id="headerforms" class="pagetitle"><h1>',_('New User Signup'),'</h1></div>';
+			echo '<div id="headerforms" class="pagetitle"><h1>',$pagetitle,'</h1></div>';
 			echo "<p>",sprintf(_("Your account with username %s has been created.  If you forget your password, you can ask your teacher to reset your password or use the forgotten password link on the login page."),"<b>" . Sanitize::encodeStringForDisplay($_POST['SID']) . "</b>"),"</p>\n";
 			if (trim($_POST['courseid'])!='') {
 				$error = '';
@@ -359,7 +363,7 @@ require_once "includes/sanitize.php";
 					$error = _('Invalid course id');
 				} else {
 
-					$query = "SELECT enrollkey,allowunenroll,deflatepass,msgset FROM imas_courses WHERE id=:cid AND (available=0 OR available=2)";
+					$query = "SELECT name,enrollkey,allowunenroll,deflatepass,msgset FROM imas_courses WHERE id=:cid AND (available=0 OR available=2)";
 					$stm = $DBH->prepare($query);
 					$stm->execute(array(':cid'=>$_POST['courseid']));
 					$line = $stm->fetch(PDO::FETCH_ASSOC);
@@ -393,7 +397,7 @@ require_once "includes/sanitize.php";
 							}
 							$stm = $DBH->prepare($query);
 							$stm->execute($array);
-							echo '<p>',sprintf(_("You have been enrolled in course ID %s"),Sanitize::encodeStringForDisplay($_POST['courseid'])),'</p>';
+							echo '<p class="stem-done">',sprintf(_('You joined %s.'),'<strong>'.Sanitize::encodeStringForDisplay($line['name']).'</strong>'),'</p>';
 
                             sendMsgOnEnroll($line['msgset'], $_POST['courseid'], $newuserid);
 
@@ -406,7 +410,11 @@ require_once "includes/sanitize.php";
 			}
 
 
-			echo "<p>",sprintf(_("You can now %s return to the login page %s and login with your new username and password"),"<a href=\"" . $GLOBALS['basesiteurl'] . "/index.php\">","</a>"),"</p>";
+			// a class that could not be joined is filled in again after signing in
+			$joinQuery = empty($error) ? '' : stemJoinQuery(stemJoining(['joinid' => $_POST['courseid'], 'ekey' => $_POST['ekey']]));
+			echo '<p>',_('Next, sign in with your new username and password.'),'</p>';
+			echo '<p class="stem-stack"><a class="abutton primary" href="',$GLOBALS['basesiteurl'],
+				$joinQuery === '' ? '/index.php' : '/forms.php?action=enroll'.Sanitize::encodeStringForDisplay($joinQuery),'">',_('Sign in'),'</a></p>';
 			require_once "footer.php";
 		}
 		//header('Location: ' . $urlmode  . $_SERVER['HTTP_HOST'] . rtrim(dirname($_SERVER['PHP_SELF']), '/\\') . "/index.php");

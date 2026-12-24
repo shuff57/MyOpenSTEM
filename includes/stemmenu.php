@@ -45,4 +45,4 @@ if ($stemIssueLink !== '') {
 	echo '<li>' . $stemIssueLink . '</li>';
 }
 echo '</ul></details>';
-echo '<script src="' . $staticroot . '/javascript/stem-menu.js?v=3" defer></script>';
+echo '<script src="' . $staticroot . '/javascript/stem-menu.js?v=4" defer></script>';

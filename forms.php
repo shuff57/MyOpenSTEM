@@ -2,6 +2,7 @@
 //IMathAS:  Basic forms
 //(c) 2006 David Lippman
 require_once "includes/newusercommon.php";
+require_once "includes/joinlink.php";
 if (!isset($_GET['action']) || !is_string($_GET['action'])) { exit; }
 if ($_GET['action']!="newuser" && $_GET['action']!="resetpw" && $_GET['action']!="lookupusername" && $_GET['action']!="googlelink") {
 	require_once "init.php";
@@ -103,6 +104,7 @@ switch($_GET['action']) {
 			echo '<div class="breadcrumb"><a href="index.php">', _('Back to sign in'), '</a></div>';
 		}
 		echo '<div id="headerforms" class="pagetitle"><h1>',_('Create a student account'),'</h1></div>';
+		$joining = stemJoining(); // by way of a teacher's class link and the sign-in page
 		$googlePending = null;
 		if (!empty($CFG['allow_google_login'])) {
 			require_once __DIR__ . '/includes/googleoauth.php';
@@ -181,7 +183,8 @@ switch($_GET['action']) {
                 } else {
                     echo '<p>';
                 }
-                echo _('If you already know your class ID, you can enter it now.  Otherwise, leave this blank and you can join later.'),'</p>';
+                echo $joining['cid'] > 0 ? _('Your teacher’s link filled in your class. You join it when you create your account.')
+                    : _('If you already know your class ID, you can enter it now.  Otherwise, leave this blank and you can join later.'),'</p>';
                 if (isset($CFG['GEN']['COPPA'])) {
                     echo '<p class="limitedopt">'._('Enter the class ID and class key from your teacher below').'</p>';
                 }
@@ -195,14 +198,17 @@ switch($_GET['action']) {
                 }</script>';
             }
 
-			echo '<span class="form"><label for="courseid">',_('Class ID'),':</label></span><input class="form" type="text" size="20" name="courseid" id="courseid"/><br class="form"/>';
-			echo '<span class="form"><label for="ekey">',_('Class key'),':</label></span><input class="form" type="text" size="20" name="ekey" id="ekey"/><br class="form"/>';
+			echo '<span class="form"><label for="courseid">',_('Class ID'),':</label></span><input class="form" type="text" size="20" name="courseid" id="courseid" value="',$joining['cid'] ?: '','"/><br class="form"/>';
+			echo '<span class="form"><label for="ekey">',_('Class key'),':</label></span><input class="form" type="text" size="20" name="ekey" id="ekey" value="',Sanitize::encodeStringForDisplay($joining['key']),'"/><br class="form"/>';
 			if ($doselfenroll) {
 				echo '</div>';
 				echo '<div id="selfenrollwarn" class="noticetext" role="status" data-msg="',Sanitize::encodeStringForDisplay(_('Warning: You have selected a non-credit self-study course. '));
 				echo Sanitize::encodeStringForDisplay(sprintf(_('If you are using %s with an instructor-led course, this is NOT what you want; nothing you do in the self-study course will be viewable by your instructor or count towards your course.  For an instructor-led course, you need to enter the course ID and key provided by your instructor.'),$installname));
 				echo '"></div>';
 			}
+		}
+		if ($emailconfirmation && $joining['cid'] > 0) { // joined after the address is confirmed; the class is kept for that
+			echo '<input type="hidden" name="courseid" value="',$joining['cid'],'"><input type="hidden" name="ekey" value="',Sanitize::encodeStringForDisplay($joining['key']),'">';
 		}
 		$_SESSION['challenge'] = bin2hex(random_bytes(16));
         $_SESSION['newuserstart'] = time();
@@ -235,7 +241,8 @@ switch($_GET['action']) {
 			
 		echo '<p>'._('To connect your "Sign in with Google" with an existing account, log in below to connect it:').'</p>';
 		$_SESSION['challenge'] = bin2hex(random_bytes(16));
-		echo '<form method="post" action="'.$GLOBALS['basesiteurl'].'/index.php">';
+		$joinQuery = stemJoinQuery(stemJoining());
+		echo '<form method="post" action="'.$GLOBALS['basesiteurl'].($joinQuery === '' ? '/index.php' : '/forms.php?action=enroll'.Sanitize::encodeStringForDisplay($joinQuery)).'">';
 		echo '<span class=form><label for="glusername">'.$loginprompt.':</label></span> <input class=form type="text" size=15 id=glusername name=username autocomplete="username"><br class=form>';
 		echo '<span class=form><label for="glpassword">'._('Password:').'</label></span> <input class=form type="password" size=15 id=glpassword name=password><br class=form>';
 		echo '<input type=hidden id=gltzoffset name=tzoffset value="">';
@@ -256,7 +263,7 @@ switch($_GET['action']) {
 		
 
 		echo '<p>'._('If you do not have an existing account, you can create a new one:').'</p>';
-		echo '<p><a href="forms.php?action=newuser">'._('Sign up as a new student').'</a></p>';
+		echo '<p><a href="forms.php?action=newuser'.Sanitize::encodeStringForDisplay($joinQuery).'">'._('Sign up as a new student').'</a></p>';
 		echo '<p><a href="newinstructor.php">'._('Request a teacher account').'</a></p>';
 		break;
 	case "forcechgpwd":
@@ -876,9 +883,11 @@ switch($_GET['action']) {
             // the ID can be the slip, so name the one that was tried
             $joinWhy = sprintf(_('That class key is not right for class ID %d. Check both with your teacher.'), $joinCid);
         }
-        // what they typed, so a small slip is fixed rather than retyped
-        $joinKey = $joinWhy !== '' ? Sanitize::encodeStringForDisplay($_SESSION['stemjoinkey'] ?? '') : '';
+        // what they typed, so a small slip is fixed rather than retyped; or what their teacher's class link says
+        $joining = stemJoining();
+        $joinKey = Sanitize::encodeStringForDisplay($joinWhy !== '' ? ($_SESSION['stemjoinkey'] ?? '') : $joining['key']);
         unset($_SESSION['stemjoinkey']);
+        $joinName = $joinWhy === '' && $joining['cid'] > 0 ? stemJoinName($joining) : null;
         ?>
         <div class="enrollment-card">
             <form id="pageform" class="limitaftervalidate" method="post"
@@ -901,7 +910,11 @@ switch($_GET['action']) {
                 <?php } ?>
                 <div id="courseinfo">
                     <?php if ($joinWhy !== '') { ?><p class="enrollment-problem" id="join-problem" role="alert"><?= $joinWhy ?></p><?php } ?>
-                    <p class="enrollment-help" id="enrollment-help"><?= _('Type the class ID your teacher gave you, or paste the class link.') ?></p>
+                    <?php if ($joinName !== null) { ?>
+                        <p class="enrollment-help" id="enrollment-help"><?= sprintf(_('Your teacher’s link filled this in. Press Join class to join %s.'), '<strong>' . Sanitize::encodeStringForDisplay($joinName) . '</strong>') ?></p>
+                    <?php } else { ?>
+                        <p class="enrollment-help" id="enrollment-help"><?= _('Type the class ID your teacher gave you, or paste the class link.') ?></p>
+                    <?php } ?>
                     <div class="enrollment-field">
                         <label for="cid"><?= _('Class ID or class link') ?></label>
                         <input type="text" name="cid" id="cid" inputmode="numeric" aria-describedby="enrollment-help" value="<?= $joinCid ?>">

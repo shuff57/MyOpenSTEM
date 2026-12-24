@@ -1,7 +1,8 @@
 <?php
-// Making student accounts from a list of names, for course/addstudents.php.
+// Making student accounts from a list of names (course/addstudents.php) and new passwords (course/newsignins.php).
 
 require_once __DIR__ . '/setSectionGroups.php';
+require_once __DIR__ . '/scopeheaders.php';
 
 const STEM_MAX_NEW_STUDENTS = 60;
 
@@ -149,69 +150,164 @@ function stemCreateStudents($cid, $people)
     return $out;
 }
 
-/** What happened, with the sign-ins to hand out */
-function stemNewStudentsHtml($result, $site, $cid, $className)
+/**
+ * New sign-ins to hand out: the only time the passwords can be seen. On screen a table to copy; on paper
+ * one card for each student, so nobody sees another's password. javascript/stem-signins.js does the buttons.
+ * @param array $students list of ['first'=>, 'last'=>, 'username'=>, 'password'=>]
+ * @param array $next [href, words] for the way on
+ */
+function stemSignInsHtml($students, $className, $next)
 {
-    $out = '<div class="stem-added" data-ask="' . Sanitize::encodeStringForDisplay(_('You have not printed or copied the passwords, and they are not shown again. Leave anyway?')) . '">';
-    $count = count($result['added']);
-    if ($count > 0) {
-        $out .= '<p class="stem-added-count" role="status">'
-            . sprintf(ngettext('Added %1$d student to %2$s', 'Added %1$d students to %2$s', $count), $count,
-                Sanitize::encodeStringForDisplay($className))
-            . '</p><p><strong>' . _('Print or copy this now. The passwords are not shown again.') . '</strong> '
-            . sprintf(_('Students sign in at %s and then choose their own password.'), Sanitize::encodeStringForDisplay($site))
-            . '</p><table><thead><tr><th scope="col">' . _('Name') . '</th><th scope="col">' . _('Username')
-            . '</th><th scope="col">' . _('Temporary password') . '</th></tr></thead><tbody>';
-        foreach ($result['added'] as $s) {
-            $out .= '<tr><th scope="row" class="pii-full-name">' . Sanitize::encodeStringForDisplay($s['first'] . ' ' . $s['last'])
-                . '</th><td class="pii-username" data-label="' . _('Username') . '">' . Sanitize::encodeStringForDisplay($s['username'])
-                . '</td><td class="pii-security" data-label="' . _('Temporary password') . '">'
-                . Sanitize::encodeStringForDisplay($s['password']) . '</td></tr>';
-        }
-        $out .= '</tbody></table><p>'
-            . _('If a student loses a password, open Students and choose Reset password in the ⋯ menu beside their name.')
-            . '</p>';
+    global $staticroot;
+    $e = function ($s) { return Sanitize::encodeStringForDisplay($s); };
+    $site = preg_replace('#^https?://#', '', $GLOBALS['basesiteurl']);
+    $rows = $cards = '';
+    foreach ($students as $s) {
+        $name = $e($s['first'] . ' ' . $s['last']);
+        $rows .= '<tr><th scope="row" class="pii-full-name">' . $name . '</th><td class="pii-username" data-label="' . _('Username')
+            . '">' . $e($s['username']) . '</td><td class="pii-security" data-label="' . _('Temporary password') . '">'
+            . $e($s['password']) . '</td></tr>';
+        $cards .= '<li><p>' . $e($className) . '</p><h2>' . $name . '</h2><dl><dt>' . _('Go to') . '</dt><dd>' . $e($site) . '</dd><dt>'
+            . _('Username') . '</dt><dd>' . $e($s['username']) . '</dd><dt>' . _('Temporary password') . '</dt><dd>' . $e($s['password'])
+            . '</dd></dl><p>' . _('You choose your own password after you sign in.') . '</p></li>';
     }
+    return '<div class="stem-signins stem-added" data-ask="' . $e(_('You have not printed or copied the passwords, and they are not shown again. Leave anyway?')) . '">'
+        . '<p class="stem-signins-keep stem-why" role="status" data-copied="' . $e(_('Copied. You can leave this page once the list is somewhere safe.'))
+        . '" data-printed="' . $e(_('Sent to your printer. If nothing came out, print or copy again before you leave this page.')) . '">'
+        . _('Print or copy these now. You won’t see these passwords again.') . '</p>'
+        . '<table><thead><tr><th scope="col">' . _('Name') . '</th><th scope="col">' . _('Username') . '</th><th scope="col">'
+        . _('Temporary password') . '</th></tr></thead><tbody translate="no">' . $rows . '</tbody></table>'
+        . '<div class="stem-added-actions"><button type="button" class="primary stem-signins-print">' . _('Print sign-in cards') . '</button>'
+        . '<button type="button" class="stem-signins-copy">' . _('Copy this list') . '</button></div>'
+        . '<p class="stem-quiet">' . sprintf(_('Students sign in at %s, then choose their own password.'), $e($site)) . ' '
+        . _('If one gets lost, tick the student on the Students page and choose New sign-in cards.') . '</p>'
+        . '<p><a class="stem-signins-next" href="' . $e($next[0]) . '">' . $next[1] . '</a></p>'
+        . '<ul class="stem-cards" aria-hidden="true">' . $cards . '</ul></div>'
+        . '<script src="' . $staticroot . '/javascript/stem-signins.js?v=1" defer></script>';
+}
+
+/** What to know about the names that were not added */
+function stemNotAddedHtml($result)
+{
+    $out = '';
+    $names = function ($list) { return Sanitize::encodeStringForDisplay(implode(', ', $list)); };
     if (count($result['here']) > 0) {
-        $out .= '<p>' . sprintf(_('Already in this class, so not added again: %s'),
-            Sanitize::encodeStringForDisplay(implode(', ', $result['here']))) . ' '
+        $out .= '<p>' . sprintf(_('Already in this class, so not added again: %s'), $names($result['here'])) . '. '
             . _('For a different student with the same name, add a middle initial.') . '</p>';
     }
     if (count($result['failed']) > 0) {
-        $out .= '<p class="noticetext" role="alert">' . sprintf(_('Could not be added, try again: %s'),
-            Sanitize::encodeStringForDisplay(implode(', ', $result['failed']))) . '</p>';
+        $out .= '<p class="noticetext" role="alert">' . sprintf(_('Could not be added, try again: %s'), $names($result['failed'])) . '</p>';
     }
     if (count($result['unread']) > 0) {
         $out .= '<p class="noticetext" role="alert">'
             . sprintf(_('Nobody was added yet. These need a first name and a last name: %s. Fix them below, then add the list again.'),
-                Sanitize::encodeStringForDisplay(implode(', ', $result['unread']))) . '</p>';
+                $names($result['unread'])) . '</p>';
     }
     if ($result['toomany']) {
         $out .= '<p class="noticetext" role="alert">'
             . sprintf(_('Nobody was added yet. Add at most %d students at a time.'), STEM_MAX_NEW_STUDENTS) . '</p>';
     }
-    $out .= '<p class="stem-added-actions">';
-    if ($count > 0) {
-        $out .= '<button type="button" class="primary stem-added-print" onclick="window.print();stemListKept()">' . _('Print this list') . '</button> '
-            . '<button type="button" data-done="' . _('Copied') . '" onclick="var b=this,t=Array.prototype.map.call('
-            . 'document.querySelectorAll(\'.stem-added tbody tr\'),function(r){return Array.prototype.map.call(r.cells,'
-            . 'function(c){return c.textContent}).join(String.fromCharCode(9))}).join(String.fromCharCode(10));'
-            . 'navigator.clipboard.writeText(t).then(function(){b.textContent=b.dataset.done;stemListKept()})">'
-            . _('Copy this list') . '</button> ';
-    }
-    if ($count > 0) {
-        $out .= '</p><p class="stem-added-actions"><a class="abutton stem-added-next" href="course.php?cid=' . intval($cid) . '">' . _('Next: make an assignment') . '</a> '
-            . '<a href="listusers.php?cid=' . intval($cid) . '">' . _('Go to your students') . '</a></p></div>'
-            // The passwords cannot be shown again, so leaving without them asks first: a link here asks in our words,
-            // anything else (Back, reload, closing the tab) gets the browser's own question.
-            . '<script>(function(){var box=document.querySelector(".stem-added"),kept=false;'
-            . 'window.stemListKept=function(){kept=true;box.querySelector(".stem-added-print").classList.remove("primary");'
-            . 'box.querySelector(".stem-added-next").classList.add("primary")};'
-            . 'document.addEventListener("click",function(e){var a=e.target.closest("a[href]");'
-            . 'if(kept||e.defaultPrevented||!a||a.target==="_blank"||e.ctrlKey||e.metaKey||e.shiftKey||/^(#|javascript:)/.test(a.getAttribute("href"))){return}'
-            . 'if(confirm(box.dataset.ask)){kept=true;setTimeout(function(){kept=false},3000)}else{e.preventDefault()}});'
-            . 'window.addEventListener("beforeunload",function(e){if(!kept){e.preventDefault();e.returnValue=""}})})()</script>';
+    return $out;
+}
+
+/**
+ * New temporary passwords for students already in the class. "Reset password" on one student's page changes one
+ * account the teacher is looking at; this changes many at once, so it keeps to accounts that are only this
+ * teacher's students. The change is written in the account's log.
+ * @param bool $make false only says who can get one
+ * @return array ['made'=>list for stemSignInsHtml (password empty unless made), 'not'=>[why => list of
+ *   ['id'=>, 'name'=>]]], why being 'elsewhere' (signs in another way), 'staff' or 'shared' (another teacher's class)
+ */
+function stemNewPasswords($cid, $uids, $make)
+{
+    global $DBH, $myrights, $userid;
+    $out = ['made' => [], 'not' => []];
+    $uids = array_unique(array_filter(array_map('intval', $uids)));
+    if (count($uids) == 0) {
         return $out;
     }
-    return $out . '<a class="abutton" href="listusers.php?cid=' . intval($cid) . '">' . _('Go to your students') . '</a></p></div>';
+    $ph = Sanitize::generateQueryPlaceholders($uids);
+    // available=4 is a deleted class
+    $stm = $DBH->prepare("SELECT u.id,u.SID,u.FirstName,u.LastName,u.rights,u.jsondata,
+        EXISTS (SELECT 1 FROM imas_lefthanddev_logins AS l WHERE l.userid=u.id) AS lefthanddev,
+        EXISTS (SELECT 1 FROM imas_teachers AS t WHERE t.userid=u.id)
+            OR EXISTS (SELECT 1 FROM imas_tutors AS t WHERE t.userid=u.id) AS staff,
+        EXISTS (SELECT 1 FROM imas_students AS o JOIN imas_courses AS c ON c.id=o.courseid
+            WHERE o.userid=u.id AND o.courseid<>s.courseid AND c.available<>4
+            AND NOT EXISTS (SELECT 1 FROM imas_teachers AS t WHERE t.courseid=o.courseid AND t.userid=?)) AS shared
+        FROM imas_students AS s JOIN imas_users AS u ON u.id=s.userid
+        WHERE s.courseid=? AND u.id IN ($ph) ORDER BY u.LastName,u.FirstName");
+    $stm->execute(array_merge([$userid, $cid], array_values($uids)));
+    $save = $DBH->prepare('UPDATE imas_users SET password=?,forcepwreset=1,jsondata=? WHERE id=? AND rights<=10 AND rights<?');
+    foreach ($stm->fetchAll(PDO::FETCH_ASSOC) as $user) {
+        $password = '';
+        $why = '';
+        if ($user['rights'] > 10 || $user['rights'] >= $myrights || $user['staff']) {
+            $why = 'staff';
+        } else if ($user['lefthanddev'] || preg_match('/^(lti|lhd)-/', $user['SID'])) {
+            $why = 'elsewhere'; // having to choose a new password would lock them out
+        } else if ($user['shared']) {
+            $why = 'shared';
+        } else if ($make) {
+            $password = stemTempPassword();
+            $data = json_decode($user['jsondata'] ?? '', true);
+            $data = is_array($data) ? $data : [];
+            $data['chglog'][time()] = ['resetpw' => 1, 'by' => $userid];
+            $save->execute([password_hash($password, PASSWORD_DEFAULT), json_encode($data), $user['id'], $myrights]);
+            $why = $save->rowCount() == 1 ? '' : 'staff'; // their rights changed since the list was read
+        }
+        if ($why === '') {
+            $out['made'][] = ['id' => $user['id'], 'first' => $user['FirstName'], 'last' => $user['LastName'],
+                'username' => $user['SID'], 'password' => $password];
+        } else {
+            $out['not'][$why][] = ['id' => $user['id'], 'name' => $user['FirstName'] . ' ' . $user['LastName']];
+        }
+    }
+    return $out;
+}
+
+/** Who stemNewPasswords left as they are, and why */
+function stemNoNewPasswordHtml($cid, $not)
+{
+    $say = [
+        'elsewhere' => _('They sign in with LeftHandDev or a learning management system, so a card is no use to them: %s.'),
+        'staff' => _('A teacher’s or tutor’s password can’t be changed here: %s.'),
+        'shared' => _('They are also in another teacher’s class, where the new password would count too: %s. To change one anyway, open the student and choose Reset password.'),
+    ];
+    $out = '';
+    foreach (array_intersect_key($say, $not) as $why => $words) {
+        $names = [];
+        foreach ($not[$why] as $s) {
+            $name = '<span class="pii-full-name">' . Sanitize::encodeStringForDisplay($s['name']) . '</span>';
+            $names[] = $why !== 'shared' ? $name
+                : '<a href="listusers.php?cid=' . intval($cid) . '&amp;chgstuinfo=true&amp;uid=' . intval($s['id']) . '">' . $name . '</a>';
+        }
+        $out .= '<li>' . sprintf($words, implode(', ', $names)) . '</li>';
+    }
+    return $out === '' ? '' : '<div class="stem-why stem-no-new"><p>' . _('No new password for these:') . '</p><ul>' . $out . '</ul></div>';
+}
+
+/**
+ * Keeps a page that makes or shows passwords out of other sites' frames, where a click could be stolen, and out of
+ * our own, where script in a question could read it.
+ * @return bool whether it is being opened in a frame: then the page is stemOwnTabHtml and nothing else
+ */
+function stemInFrame()
+{
+    if (in_array($_SERVER['HTTP_SEC_FETCH_DEST'] ?? '', ['iframe', 'frame', 'embed', 'object'], true)) {
+        return true;
+    }
+    sendAdminScopeHeaders(); // a browser that does not say what it is loading for is refused in a frame
+    return false;
+}
+
+/** For a class opened inside a learning management system: a button that opens the page in a tab of its own */
+function stemOwnTabHtml($action, $ticked = [])
+{
+    $out = '<p>' . _('This page shows passwords, so it opens in a tab of its own.') . '</p><form method="post" target="_blank" action="'
+        . Sanitize::encodeStringForDisplay($action) . '">';
+    foreach ($ticked as $id) {
+        $out .= '<input type="hidden" name="checked[]" value="' . intval($id) . '">';
+    }
+    return $out . '<button type="submit" class="primary">' . _('Open in a new tab') . '</button></form>';
 }

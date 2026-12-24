@@ -50,14 +50,6 @@ body.stem-reporting {
     gap: .35rem 1rem;
 }
 
-.stem-reporting .stem-roster-selection[hidden] {
-    display: none;
-}
-
-.stem-reporting .stem-roster-selection {
-    margin-block: .75rem .5rem;
-}
-
 .stem-reporting :is(.stem-tool-group, .stem-grade-search) :is(a, button) {
     display: inline-flex;
     min-block-size: 2.75rem;
@@ -83,33 +75,6 @@ body.stem-reporting {
     align-items: baseline;
     gap: .45rem;
     padding-block: .35rem;
-}
-
-.stem-reporting :is(.stem-roster-enrollment, .stem-roster-row-actions) summary {
-    padding-block: .4rem;
-    cursor: pointer;
-    color: var(--stem-action);
-    font-weight: 600;
-}
-
-.stem-reporting .stem-roster-enrollment {
-    margin-block-start: .75rem;
-}
-
-.stem-reporting .stem-roster-row-actions ul {
-    margin-block: .25rem;
-    padding-inline-start: .75rem;
-    list-style: none;
-}
-
-.stem-reporting .stem-roster-row-actions li {
-    margin: 0;
-}
-
-.stem-reporting .stem-roster-row-actions li > * {
-    display: flex;
-    align-items: center;
-    min-block-size: var(--stem-control-row-height);
 }
 
 .stem-event-cell-label {

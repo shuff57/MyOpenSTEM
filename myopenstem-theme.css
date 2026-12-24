@@ -82,6 +82,75 @@
     }
 }
 
+/* For every theme: the high-contrast ones load no other sheet of ours. myopenstem-paper.css shows some of this on a phone. */
+.stem-cards,
+.stem-roster-word,
+.stem-roster-tools > :is(.stem-roster-phone, .stem-select-all) {
+    display: none;
+}
+
+:is(.stem-help, .stem-work-past, .stem-join-own) > summary > h2 {
+    display: inline;
+}
+
+.stem-roster-row-actions > ul {
+    inset: auto; /* javascript/stem-roster.js puts it beside its button */
+    inline-size: max-content;
+    max-inline-size: calc(100vw - 1rem);
+    margin: 0;
+    list-style: none;
+}
+
+/* the steps carry their own numbers */
+.stem-setup ol {
+    list-style: none;
+}
+
+.stem-step-mark::after {
+    content: ".\00a0";
+}
+
+/* new sign-ins print as one card for each student, to cut apart, with nothing else on the paper */
+@media print {
+    body:has(.stem-cards) :is(.headerwrapper, .breadcrumb, .pagetitle, .footerwrapper, .noticetext, .stem-no-new, #stem-issue-dialog),
+    .stem-signins > :not(.stem-cards) {
+        display: none !important;
+    }
+
+    .stem-cards {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        font: 11pt/1.4 var(--stem-ui-font);
+    }
+
+    .stem-cards > li {
+        break-inside: avoid;
+        padding: 1rem 1.25rem;
+        border: 1px dashed #777;
+    }
+
+    .stem-cards :is(p, h2, dl) {
+        margin: 0 0 .4rem;
+    }
+
+    .stem-cards h2 {
+        font-size: 14pt;
+    }
+
+    .stem-cards dt {
+        font-size: 9pt;
+    }
+
+    .stem-cards dd {
+        margin: 0 0 .3rem;
+        font: 700 12pt/1.3 ui-monospace, monospace;
+        overflow-wrap: anywhere;
+    }
+}
+
 .stem-course-shell #navlist {
     box-sizing: border-box;
     display: flex;
@@ -127,29 +196,6 @@
 }
 .stem-course-more-tools {
     margin-block: .55rem 1rem;
-}
-.itemhdr:has(> .stem-assessment-row-actions) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
-    gap: .35rem .65rem;
-}
-.itemhdr:has(> .stem-assessment-row-actions) > .title {
-    min-width: 0;
-    margin-inline-end: 0;
-    overflow-wrap: anywhere;
-}
-.stem-assessment-row-actions {
-    display: flex;
-    align-items: center;
-    gap: .3rem;
-}
-.stem-assessment-row-actions > .itemhdrdd { position: relative; }
-.stem-assessment-more { min-width: 44px; justify-content: center; }
-.stem-assessment-more img { margin: 0; }
-@media (max-width: 540px) {
-    .itemhdr:has(> .stem-assessment-row-actions) { grid-template-columns: minmax(0, 1fr); }
-    .stem-assessment-row-actions { margin-inline-start: 30px; }
 }
 .stem-assessment-start {
     display: flex;
