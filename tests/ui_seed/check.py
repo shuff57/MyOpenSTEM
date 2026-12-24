@@ -91,7 +91,7 @@ def check_no_repeated_links(browser):
     side = page.locator("#leftcontent").inner_text()
     for word in ("Roster", "Gradebook", "Messages", "Forums", "Calendar", "Log Out"):
         assert word not in side, "side column still lists " + word
-    assert "Class Settings" in side
+    assert "Class settings" in side
     context.close()
     context, page = open_page(browser, "laptop", "jprice")
     go(page, "/course/course.php?cid=1")
@@ -239,6 +239,8 @@ def check_may_need_help(browser):
         go(page, path)
         rows = page.locator(".stem-help li").all_inner_texts()
         assert len(rows) == 2 and "Sam Whitfield" in rows[0] and "Devon Brooks" in rows[1], (path, rows)
+        rule = page.locator(".stem-help-rule details")
+        assert not rule.locator("p").is_visible(), "the listing rule is open before anyone asks: " + path
         assert "2 past-due assignments not finished" in rows[0] and "10 of 90 points" in rows[1], (path, rows)
         assert overflow(page) <= 0, path + ": wider than the screen"
     page.locator(".stem-help li a").first.click()
@@ -290,6 +292,7 @@ def check_gradebook_readable(browser):
         tick_all = page.get_by_role("button", name="Select all students")
         assert tick_all.is_visible() == (size == "phone"), "%s: select all is missing or shown twice" % size
         go(page, "/course/addquestions2.php?cid=1&aid=3")
+        assert page.get_by_role("link", name="Make a copy to edit").count() == 1, "locked questions offer no copy"
         assert page.locator(".breadcrumb").inner_text().endswith("> Slope and intercept quiz"), \
             "the trail does not name the assignment"
         context.close()

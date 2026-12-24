@@ -153,6 +153,10 @@ sections higher up:
 | Grading 5, 2026-12-23 | B, decisions and memory | Cognitive Load, Hick, Miller, Serial Position, Tesler | 7.1 | 7.5 | 7.6 | 7.55 | 8f326cab0 |
 | Grading 5, 2026-12-23 | C, familiar patterns and forgiving input | Jakob, Postel | 7.65 | 7.5 | 8.0 | 7.75 | 8f326cab0 |
 | Grading 5, 2026-12-23 | D, time, progress and the end | Doherty, Goal-Gradient, Zeigarnik, Peak-End | 7.85 | 8.0 | 8.4 | 8.2 | 8f326cab0 |
+| Grading 6, 2026-12-23 | A, perception and layout | Aesthetic-Usability, Proximity, Von Restorff, Fitts | 7.35 | 7.7 | 7.2 | 7.45 | fc17e1b08 |
+| Grading 6, 2026-12-23 | B, decisions and memory | Cognitive Load, Hick, Miller, Serial Position, Tesler | 7.55 | 7.5 | 7.1 | 7.3 | fc17e1b08 |
+| Grading 6, 2026-12-23 | C, familiar patterns and forgiving input | Jakob, Postel | 7.75 | 8.1 | 7.7 | 7.9 | fc17e1b08 |
+| Grading 6, 2026-12-23 | D, time, progress and the end | Doherty, Goal-Gradient, Zeigarnik, Peak-End | 8.2 | 7.9 | 8.2 | 8.05 | fc17e1b08 |
 
 These four rows use the full 81-picture set, and later runs compare with them. A first grading of the same commit on
 34 scenes gave A 4.7, B 4.2, C 4.2, D 5.0; it is not comparable. Seven scenes (the moment after each action, and slow
@@ -160,6 +164,12 @@ saving) were added before any UI change. That first set also showed no warning f
 the capture skipped key events; typed with real keys, the warning appears.
 
 The first Sonnet grading of the 81 pictures was voided: that seat had consulted an advisor model, so its numbers were not its own. It graded again, alone. Every panel, tester and critic brief now forbids outside help, and the session log is checked for it. Eight of the eleven baseline testers had also consulted one; their runs stand as failures, since help could only have made a pass more likely.
+
+## Grading 6, 2026-12-23
+
+The mean of the four phase means is **7.68** (7.71 at grading 5): flat. Part of it was our own longer May need help
+note. The round after it folds that note away, makes only links look like links, and declines the rest, with the
+reason, under Choices already decided.
 
 ## Grading 5, 2026-12-23
 
@@ -268,6 +278,19 @@ Declined after grading 5, with the reason:
   or Past due.
 - **Accepting fractions or "8/2" where a number is asked for:** that changes how answers are graded, which is set by
   the question. The message says what the question takes.
+- **Status words, links and dates.** "Open", "Past due" and "Not open yet" are dark text. In a class card the title and
+  "See names" are underlined, and so is "to grade" in the gradebook. Scores and Last Access dates underline on hover.
+- **May need help** shows "Most urgent first."; the rule is folded under "Why are they listed?".
+- **A locked assignment** offers "Make a copy to edit". The copy starts hidden from students.
+- **Settings** pages are titled and trailed with the assignment's name.
+- **"Try again" buttons while an answer or score is still being saved:** a resend can use up a second try.
+- **Buttons for more time or excusing before a tick:** they appear when something is ticked.
+- **The dot on answered questions** and its key stay.
+- **Topic headings in the question library:** the questions carry no topic data.
+- **"Add something else..."** stays the existing add menu.
+- **A hint about each question's answer** before or after a mistake is content, written with the question.
+- **"Work to grade" in the trail and return button** is already there for a teacher who came from that list; work
+  opened from the gradebook goes back to the gradebook.
 - Declined earlier and still so: removing the **Details** button in the question header (it holds the licence and the
   try history), **uploading a class list file**, and saying that **an unreadable answer "did not use a try"**.
 
