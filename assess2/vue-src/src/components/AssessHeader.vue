@@ -126,10 +126,18 @@ export default {
   data: function () {
     return {
       store: store,
-      resourceMenuShowing: false
+      resourceMenuShowing: false,
+      hasSaved: false
     };
   },
   mixins: [attemptedMixin],
+  watch: {
+    saveStatus (now) {
+      if (now === 1) {
+        this.hasSaved = true;
+      }
+    }
+  },
   computed: {
     ainfo () {
       return store.assessInfo;
@@ -284,11 +292,12 @@ export default {
     saveStatusMsg () {
       if (Object.keys(store.unreadable).length > 0 && this.saveStatus !== 3 && store.submittingQns.length === 0) {
         // the answer on screen cannot be read yet, so neither "Saving" nor "Progress saved" would be fair
-        return '';
+        return this.$t('header-work_unsaved');
       } else if (this.saveStatus === 1) {
         return this.$t('header-work_saving');
       } else if (this.saveStatus === 2) {
-        return this.$t('header-work_saved');
+        // before the first answer there is nothing to have saved
+        return this.hasSaved || this.qAttempted > 0 ? this.$t('header-work_saved') : '';
       } else if (this.saveStatus === 3) {
         // Removed for now. This has the potential to be really annoying
         // and I don't think it's technically required
