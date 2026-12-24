@@ -43,7 +43,7 @@
 
     <div class="flexgroup assess-header-actions">
       <span
-        v-if = "saveStatus > 0 && !onQuestion"
+        v-if = "saveStatus > 0 && saysSaved"
         v-show = "saveStatusMsg !== ''"
         class = "save-status"
         aria-live = "polite"
@@ -52,7 +52,7 @@
         {{ saveStatusMsg }}
       </span>
       <button
-        v-if = "saveStatus === 3 && saveFailed && !onQuestion"
+        v-if = "saveStatus === 3 && saveFailed && saysSaved"
         class = "secondary"
         @click = "handleSaveWork"
         :disabled = "!canSubmit"
@@ -151,9 +151,16 @@ export default {
     skip () {
       return this.ainfo.displaymethod === 'skip';
     },
-    onQuestion () {
-      // there the line under the answer says whether it is saved
-      return this.skip && this.ainfo.questions.hasOwnProperty(this.$route.params.qn - 1);
+    saysSaved () {
+      // the line under an answer says whether that answer is saved; what is not saved elsewhere is said here
+      const qn = this.$route.params.qn - 1;
+      if (!this.skip || !this.ainfo.questions.hasOwnProperty(qn)) {
+        return true;
+      }
+      if (store.saveFailed && store.autosaveQueue.hasOwnProperty(qn) && !store.submittingQns.includes(qn)) {
+        return false; // and the button there saves everything
+      }
+      return store.saveFailed && (this.saveStatus === 3 || Object.keys(store.autosaveQueue).some(key => key !== String(qn)));
     },
     submitInMenu () {
       return this.skip && submitInMenu();

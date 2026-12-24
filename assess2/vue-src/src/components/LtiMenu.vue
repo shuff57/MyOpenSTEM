@@ -45,10 +45,12 @@ export default {
     LtiOptions () {
       const out = [];
       if (store.inProgress && !store.inPrintView && submitInMenu()) {
+        // off at the same moments as the header's button that it stands in for
+        const disabled = (store.inTransit && !store.autoSaving) || store.submittingQns.length > 0;
         if (store.assessInfo.submitby === 'by_question') {
-          out.push({ label: this.$t('header-see_all'), onclick: () => actions.gotoSummary() });
+          out.push({ label: this.$t('header-see_all'), disabled, onclick: () => actions.gotoSummary() });
         } else if (!store.turnInBelow) {
-          out.push({ label: this.$t('header-turn_in_early'), onclick: () => actions.submitAssessment() });
+          out.push({ label: this.$t('header-turn_in_early'), disabled, onclick: () => actions.submitAssessment() });
         }
       }
       out.push({

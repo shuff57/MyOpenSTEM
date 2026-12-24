@@ -67,6 +67,7 @@
             :id = "id + '_' + index"
             :class="{'menubutton-focus': index==curSelected}"
             :role = "option.onclick ? 'menuitem button' : 'menuitem'"
+            :aria-disabled = "option.disabled ? 'true' : null"
             tabindex = "-1"
           >
             <slot v-if="hasSlot" :option="option" :selected="false"></slot>
@@ -140,6 +141,10 @@ export default {
       }
     },
     linkClick (event, option) {
+      if (option.disabled) {
+        event.preventDefault();
+        return;
+      }
       if (option.link && option.popup) {
         event.preventDefault();
         window.GB_show(option.label, option.link, option?.popupwidth ?? 400, option?.popupheight ?? 400, false);
@@ -274,6 +279,10 @@ export default {
 }
 .menubutton-focus {
   background-color: #f0f0f0;
+}
+.menubutton li > [aria-disabled=true] {
+  opacity: .5;
+  cursor: default;
 }
 .menubutton ul {
   z-index: 1000;

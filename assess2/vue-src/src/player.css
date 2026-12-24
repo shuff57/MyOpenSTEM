@@ -1348,7 +1348,7 @@ body:has(#app.assess-player) {
   #app.assess-player #assess-header.one-line .assess-header-actions {
     grid-column: 1 / -1;
     grid-row: 3;
-    margin: 6px 0 0;
+    margin: 6px 0 10px;
   }
   /* which question, and what is left of it, share a line; the numbers have the next one */
   #app.assess-player #skip-question-header:has(.qsteps) {

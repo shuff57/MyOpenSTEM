@@ -65,7 +65,7 @@ export default {
         return ''; // its button says so
       }
       if (this.note !== null) {
-        return this.$t('answer-' + this.note.kind);
+        return this.$t('answer-' + this.note.kind) + (this.unsaved ? ' ' + this.$t('header-work_unsaved') : '');
       }
       if (this.unsaved) {
         return this.$t('header-work_unsaved');

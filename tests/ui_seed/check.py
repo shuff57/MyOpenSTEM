@@ -1750,6 +1750,63 @@ def check_answers_kept(browser):
         restore()
 
 
+def check_failed_save_said_everywhere(browser):
+    """An answer that could not be saved is said on every question, with a button that saves it, and never said twice.
+    While an answer is being checked, the menu offers no turning in, as the header's button never did."""
+    try:
+        for size in SIZES:
+            restore()
+            context, page = open_page(browser, size, "jprice")
+            start(page, 3)
+            header = page.locator("#assess-header")
+            save = page.get_by_role("button", name="Save progress")
+
+            def to(qn):
+                page.click("a.qstep[href$='/skip/%d']" % qn)
+                page.locator("#questionwrap%d:visible" % (qn - 1)).locator("input").first.wait_for()
+                page.wait_for_load_state("networkidle")
+            for qn in (2, 3, 4, 1):  # opening a question for the first time sends the waiting save along
+                to(qn)
+            page.route("**/autosave.php*", lambda route: route.abort())
+            page.locator("#qn0").fill("5")
+            page.locator("#qn0").press("Tab")
+            page.get_by_text("The site is not responding").wait_for()
+            page.keyboard.press("Escape")
+            page.locator(".answer-note", has_text="Not saved yet").wait_for()
+            assert save.count() == 1 and "Not saved yet" not in header.inner_text(), "said twice: " + header.inner_text()
+            for qn in (2, 4):  # the last one has "Turn in" under it
+                to(qn)
+                header.get_by_text("Not saved yet").wait_for()
+                assert saved_boxes(3) == {}, "the save was not blocked"
+                assert save.count() == 1 and save.is_visible() and save.is_enabled(), "no way to save it on question %d" % qn
+                assert overflow(page) <= 0, "%s: the warning makes question %d too wide" % (size, qn)
+            page.unroute("**/autosave.php*")
+            save.click()
+            save.wait_for(state="detached")
+            wait_until(page, lambda: saved_boxes(3).get("qn0") == "5", "the button did not save the answer")
+            assert "Not saved yet" not in header.inner_text(), header.inner_text()
+
+            # nothing is turned in, or left for the list, while an answer is on its way
+            page.goto("about:blank")
+            start(page, 4)
+            held = []
+            page.route("**/scorequestion.php*", lambda route: held.append(route))
+            page.locator("#qn0").fill("16")
+            answer_button(page).click()
+            wait_until(page, lambda: held, "the answer did not go out")
+            page.locator("#assess-header .assess-header-tools button").last.click()
+            item = page.get_by_role("menuitem").filter(has_text="See all questions")
+            assert item.get_attribute("aria-disabled") == "true", "the menu works while an answer is being checked"
+            item.dispatch_event("click")
+            assert page.url.endswith("/skip/1"), "a disabled menu item did something: " + page.url
+            held[0].continue_()
+            page.locator(".scoreresult").wait_for()
+            assert item.get_attribute("aria-disabled") is None, "the menu item stays off"
+            context.close()
+    finally:
+        restore()
+
+
 def answer_button(page):
     return page.get_by_role("button", name=re.compile("^Check answer"))
 
