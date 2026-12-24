@@ -78,8 +78,9 @@ export default {
   },
   mounted: function () {
     if (this.worktype === 0) {
-      this.$refs.inbox.innerHTML = this.value;
+      this.$refs.inbox.value = this.value ?? '';
     }
+    this.shown = this.value; // what the editor holds, so that it is not told its own text
     if (this.active) {
       this.initEditor();
     }
@@ -138,6 +139,7 @@ export default {
       this.filelist = out;
     },
     updateValue: function (value) {
+      this.shown = value;
       if (value.length > 30000) {
         value = value.substr(0, 30000);
       }
@@ -234,7 +236,7 @@ export default {
         }
         out += '</ul>';
       }
-      this.objTinymce.value = out;
+      this.objTinymce.value = this.shown = out;
       this.$emit('input', out);
       this.$emit('blur', out); // this triggers autosave
     }
@@ -250,14 +252,28 @@ export default {
         // handle null and undefined
         newValue = '';
       }
-      // if v-model content change programmability
-      if (this.worktype === 1) {
+      if (newValue === this.shown) {
+        return; // it comes from here
+      }
+      this.shown = newValue;
+      if (this.objTinymce === null) {
+        // not opened yet
+        if (this.worktype === 0) {
+          this.$refs.inbox.value = newValue;
+        }
+      } else if (this.worktype === 1) {
         if (newValue !== this.objTinymce.value) {
           this.updateFilelist(newValue);
+          this.objTinymce.value = newValue;
         }
       } else if (window.tinymce) {
-        if (newValue !== this.objTinymce.getContent()) {
+        const text = this.objTinymce.getContent();
+        if (newValue !== text && !actions.htmlEquivalent(newValue, text)) {
+          const place = this.objTinymce.hasFocus() ? this.objTinymce.selection.getBookmark(2, true) : null;
           this.objTinymce.setContent(newValue);
+          if (place) {
+            this.objTinymce.selection.moveToBookmark(place);
+          }
         }
       } else {
         if (newValue !== this.objTinymce.value) {

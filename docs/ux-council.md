@@ -277,6 +277,11 @@ No phase is locked: both gradings judged all four phases at once. The kept choic
   was in the box at the press, also when it has to wait for a save. A part that is
   already right, or out of tries, shows the checked answer, and the page says the later text was not sent. Added work is
   kept and saved the usual way, which uses no try (`check_newer_answer_kept`, `check_work_kept_after_lost_reply`).
+- **A reply never mixes with the screen.** Whatever a reply brings, each part of an answer goes back whole to what was on
+  the screen the moment before: a group of ticks or a matrix is one part, and what was unticked or emptied counts. The
+  server's copy stays only where it takes no more answers, or when the question got a new version. Shown work has one
+  source, `store.work`, which the editor, the saves and the warning on leaving all read. The `check_screen_kept_*` checks
+  run this over every kind of answer, edit and moment; a new kind of answer box belongs in their `KINDS` table.
 - **Rare tools fold away** behind "More tools", "Class tools", "Options" and "Dates and details".
   Do not re-expand them.
 - **Grading.** The save bar follows the screen only once something has changed.

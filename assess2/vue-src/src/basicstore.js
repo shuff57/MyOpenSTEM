@@ -65,7 +65,9 @@ const lastLoadedTimes = [];
 let pendingCheck = null; // the answer on its way to be checked
 let unqueued = 0; // changes that wait for a request to end before they join the queue
 const unsureSends = {}; // by question, what was sent with no reply, so any one of them may have arrived
-const landings = {}; // by question, what was in its boxes when the reply to an answer came
+const landings = {}; // by question, what was on the screen when a reply brought a new copy of it
+const landed = {}; // by question, how many copies have come
+const workSent = {}; // by question, the shown work a background save last carried
 
 // single-session heartbeat state
 let heartbeatTimer = null;
@@ -161,7 +163,7 @@ export const actions = {
         store.initTimes = {};
         store.timeActive = {};
         store.timeActivated = {};
-        store.work = {};
+        Object.keys(store.work).forEach(qn => this.forgetWork(qn));
         store.inAssess = true;
         if (response.claim_heartbeat) {
           this.startHeartbeat(response.claim_heartbeat, response.claim_overlay);
@@ -362,7 +364,7 @@ export const actions = {
         warnMsg = 'header-confirm_assess_unattempted_submit';
       } else if ((store.assessInfo.singleshowwork & 8) &&  // single showwork, during only
           (store.assessInfo.singleshowwork & 3)==1 &&
-          (!store.work.hasOwnProperty('gen') || store.work['gen'] == '' || store.work['gen'] == '<p></p>')
+          ['', '<p></p>'].includes(this.workNow('gen'))
       ) {
         warnMsg = 'header-confirm_assess_nowork_submit';
       } else if (store.assessInfo.questions.every((q, i) => q.withdrawn > 0 || q.try > 0 ||
@@ -468,13 +470,15 @@ export const actions = {
           store.errorMsg = null;
         }
         // copy into questions for reload later if needed
-        for (const qn in store.work) {
+        for (const qn in data) {
           if (qn === 'gen') {
-            store.assessInfo.swgen = store.work['gen'];
+            store.assessInfo.swgen = data.gen;
           } else {
-            store.assessInfo.questions[parseInt(qn)].work = store.work[qn];
+            store.assessInfo.questions[parseInt(qn)].work = data[qn];
           }
-          delete store.work[qn];
+          if (store.work[qn] === data[qn]) { // otherwise more was written since
+            this.forgetWork(qn);
+          }
         }
 
         if (store.inAssess) {
@@ -545,6 +549,7 @@ export const actions = {
 
     data.append('verification', verification);
     this.addAutosaveData(data, Object.keys(changedQuestions));
+    const queued = qns.map(qn => [qn, store.autosaveQueue[qn] || []]);
 
     const done = (response) => {
       window.clearTimeout(sentTimer);
@@ -559,9 +564,8 @@ export const actions = {
         }
         delete response.error;
       }
-      if (!endattempt && !response.hasOwnProperty('error')) {
-        this.noteLanding(qns[0], arrived ? [...unsure, ...(check.resent ? [sent] : [])] : [sent]);
-      }
+      const answers = arrived ? [...unsure, ...(check.resent ? [sent] : [])] : [sent];
+      const sends = endattempt ? {} : { [qns[0]]: { answers: answers, sure: !arrived } };
       if (response.hasOwnProperty('error')) {
         // nothing below was stored: do not let the page call it saved
         store.saveFailed = response.error !== 'already_submitted';
@@ -569,7 +573,11 @@ export const actions = {
         if (response.error === 'already_submitted') {
           response = this.processSettings(response);
           this.copySettings(response);
-          this.forgetInitValues(changedQuestions);
+          for (const qn in changedQuestions) {
+            if (!this.hasLanding(qn)) {
+              this.forgetInitValues({ [qn]: true });
+            }
+          }
         }
         return;
       } else {
@@ -587,12 +595,16 @@ export const actions = {
         ) {
           delete store.assessInfo.scoreerrors[qn];
         }
-        delete store.work[qn];
       }
-      this.forgetInitValues(changedQuestions);
 
       response = this.processSettings(response);
-      this.copySettings(response);
+      this.copySettings(response, sends);
+      for (const qn in changedQuestions) {
+        if (!this.hasLanding(qn)) {
+          this.forgetInitValues({ [qn]: true });
+          this.forgetWork(qn);
+        }
+      }
 
       // update tree reader with score
       if (!store.assessInfo.in_practice && window.inTreeReader) {
@@ -615,6 +627,9 @@ export const actions = {
         // scroll to score result
         nextTick(() => {
           var el;
+          if (document.activeElement?.closest('.showworkwrap')) {
+            return; // still writing there
+          }
           if (!hasSeqNext) {
             const wrapper = document.getElementById('questionwrap' + qns[0]);
             if (!wrapper) {
@@ -645,6 +660,11 @@ export const actions = {
       for (const qn in typed) {
         const work = data.has('sw' + qn) ? ['sw'] : [];
         store.autosaveQueue[qn] = [...new Set([...(store.autosaveQueue[qn] || []), ...typed[qn], ...work])];
+      }
+      for (const [qn, parts] of queued) { // an emptied box is not sent, only saved
+        if (parts.length > 0) {
+          store.autosaveQueue[qn] = [...new Set([...(store.autosaveQueue[qn] || []), ...parts])];
+        }
       }
       if (!endattempt) {
         unsureSends[qns[0]] = [...(unsureSends[qns[0]] || []), sent];
@@ -707,11 +727,7 @@ export const actions = {
     let changedWork = false;
     for (let k = 0; k < qns.length; k++) {
       const qn = parseInt(qns[k]);
-      // get work again, in case triggers didn't work
-      if (document.getElementById('sw' + qn)) {
-        store.work[qn] = document.getElementById('sw' + qn).value;
-      }
-      if (store.work[qn] && store.work[qn] !== actions.getInitValue(qn, 'sw' + qn)) {
+      if (this.workChanged(qn)) {
         changedWork = true;
       }
     }
@@ -784,7 +800,7 @@ export const actions = {
           }
         }
       });
-      if (store.work[qn] && store.work[qn] !== actions.getInitValue(qn, 'sw' + qn)) {
+      if (this.workChanged(qn)) {
         data.append('sw' + qn, store.work[qn]);
       }
       lastLoaded[k] = lastLoadedTimes[qn].getTime();
@@ -805,7 +821,11 @@ export const actions = {
       data: data,
       changedQuestions: changedQuestions,
       verification: JSON.stringify(this.getVerificationData(changedQuestions)),
-      sent: endattempt ? null : this.typedNow(qns[0])
+      sent: endattempt ? null : {
+        ...this.onScreen(qns[0]),
+        scored: changedQuestions[qns[0]] || [],
+        work: this.workChanged(qns[0]) ? store.work[qns[0]] : undefined
+      }
     };
   },
   resendCheck () {
@@ -820,123 +840,220 @@ export const actions = {
     check.send();
     first.abort();
   },
-  typedNow (qn, fresh) {
-    // what the boxes of a question hold: by name, the values that would be sent
+  onScreen (qn, fresh) {
+    // everything the boxes of a question show, by answer part. A part is one unit: a group of ticks or the cells of
+    // a matrix belong together, and what is unticked or emptied counts as much as what is filled
     if (!fresh) { // a fresh copy is not set up yet; the drawing tools still hold the old one
       this.prepForSave([parseInt(qn)]);
     }
-    const typed = { fields: {}, seed: store.assessInfo.questions[qn].seed, named: '' };
+    const parts = {};
     const names = [];
     let plain = true;
     window.$('#questionwrap' + qn).find('input,select,textarea').each((i, el) => {
-      if (!/^(qn|tc|qs)\d/.test(el.name)) {
+      const m = el.name.match(/^(?:qn|tc|qs)(\d+)/);
+      if (m === null) {
         return;
       }
-      const vals = typed.fields[el.name] = typed.fields[el.name] || [];
+      const pn = parseInt(m[1]) >= 1000 ? parseInt(m[1]) % 1000 : 0;
+      const field = { name: el.name, el: el };
       if (el.type === 'radio' || el.type === 'checkbox') {
-        if (el.checked) {
-          vals.push(el.value);
-          plain = false;
-        }
+        field.value = el.checked ? el.value : '';
+        plain = plain && !el.checked;
       } else if (el.type === 'file') {
-        vals.push(...el.files);
+        field.value = '';
+        field.files = [...el.files];
         plain = plain && el.files.length === 0;
-      } else if (el.value.trim() !== '') {
-        vals.push(el.value.trim());
-        names.push(el.value.trim());
-        plain = plain && el.tagName === 'INPUT' && (el.type === 'text' || el.hasAttribute('data-mq'));
       } else {
-        vals.push('');
+        field.value = el.value.trim();
+        if (field.value !== '') {
+          names.push(field.value);
+          plain = plain && el.tagName === 'INPUT' && (el.type === 'text' || el.hasAttribute('data-mq'));
+        }
       }
+      (parts[pn] = parts[pn] || []).push(field);
     });
     // how to name this answer to the student, when it is short enough to be said in words
-    if (plain && names.length > 0 && names.join(', ').length <= 40) {
-      typed.named = names.join(', ');
-    }
-    const workbox = document.getElementById('sw' + qn);
-    typed.work = workbox ? workbox.value : (store.work[qn] ?? this.getInitValue(qn, 'sw' + qn));
-    return typed;
+    const named = plain && names.length > 0 && names.join(', ').length <= 40 ? names.join(', ') : '';
+    return { parts: parts, named: named };
   },
-  noteLanding (qn, sends) {
-    // the reply brings a new copy of the question, holding the answer that was checked. What was typed after that
-    // answer left goes back into the boxes once the copy is there
-    if (['drill', 'livepoll'].includes(store.assessInfo.displaymethod)) {
+  sameValue (a, b) {
+    return a === b || this.htmlEquivalent(a, b);
+  },
+  samePart (a, b) {
+    return !!a && !!b && a.length === b.length && a.every((field, i) => field.name === b[i].name &&
+      this.sameValue(field.value, b[i].value) &&
+      (field.files || []).length === (b[i].files || []).length &&
+      (field.files || []).every((file, k) => file.name === b[i].files[k].name && file.size === b[i].files[k].size &&
+        file.lastModified === b[i].files[k].lastModified));
+  },
+  untouched (qn, part) {
+    // whether a part still shows what the server sent last
+    const init = store.initValues[qn] || {};
+    return part.every(field => {
+      const before = init[field.name] ?? '';
+      if (/^(radio|checkbox)$/.test(field.el.type)) {
+        return (field.value !== '') === (before === field.el.value);
+      }
+      return (field.files || []).length === 0 && this.sameValue(field.value, before.trim());
+    });
+  },
+  rebase (qn, part) {
+    // what a part shows becomes the answer to compare with
+    const init = store.initValues[qn] = store.initValues[qn] || {};
+    part.forEach(field => { delete init[field.name]; });
+    part.forEach(field => {
+      if (field.value !== '' || !/^(radio|checkbox)$/.test(field.el.type)) {
+        init[field.name] = field.value;
+      }
+    });
+  },
+  noteLanding (qn, question, sends) {
+    // A reply is about to replace a question on the page. Whatever is on the screen at this moment is the student's,
+    // so all of it is noted here, and settle() puts it back once the new copy is there
+    const old = store.assessInfo.questions?.[qn];
+    if (!store.inProgress || !old || typeof old.html !== 'string' || typeof question.html !== 'string' ||
+      !document.getElementById('questionwrap' + qn) ||
+      ['drill', 'livepoll'].includes(store.assessInfo.displaymethod)
+    ) {
       return;
     }
-    landings[qn] = { sends: sends, typed: this.typedNow(qn), focus: document.activeElement?.closest('[id^=mqinput-], [id^=qn]')?.id };
+    if (old.seed !== question.seed || old.regen !== question.regen) {
+      // another version of the question: nothing on the screen belongs to it
+      delete landings[qn];
+      this.forgetWork(qn);
+    } else {
+      const { parts } = this.onScreen(qn);
+      const untouched = Object.keys(parts).filter(pn => this.untouched(qn, parts[pn]));
+      landings[qn] = {
+        parts: parts,
+        untouched: untouched,
+        sends: sends,
+        focus: document.activeElement?.closest('[id^=mqinput-], [id^=qn]')?.id
+      };
+      if (old.html === question.html) {
+        // Vue would leave the boxes as they are, so there would be no new copy to compare with
+        store.copies[qn] = (store.copies[qn] || 0) + 1;
+      }
+    }
+    // settle() queues what is still to be saved, so a change waiting for its turn is out of date
+    landed[qn] = (landed[qn] || 0) + 1;
+    this.forgetInitValues({ [qn]: true });
   },
   hasLanding (qn) {
     return landings.hasOwnProperty(qn);
   },
-  keepNewer (qn) {
-    // called when the new copy is on the page. Returns what was put back, or null
-    const landing = landings[qn];
+  settle (qn) {
+    // The new copy is on the page. Each part goes back to what was on the screen, whole, unless the server takes no
+    // more answers to it. Returns which boxes hold something the server has not checked, and what is to be saved
+    const { parts, untouched, sends, focus } = landings[qn];
     delete landings[qn];
     const qdata = store.assessInfo.questions[qn];
-    if (!landing || landing.typed.seed !== qdata.seed) {
-      return null;
-    }
-    const same = (a = [], b = []) => a.length === b.length && a.every((val, i) => val === b[i] ||
-      (val instanceof File && b[i] instanceof File && val.name === b[i].name && val.size === b[i].size &&
-        val.lastModified === b[i].lastModified));
-    const blank = (vals) => vals.every(val => val === '');
-    const checkedNow = this.typedNow(qn, true);
-    const { sends, typed } = landing;
+    const fresh = this.onScreen(qn, true).parts;
+    const blank = (part) => part.every(field => field.value === '' && (field.files || []).length === 0);
     // which of the answers sent is the one the server checked
-    const checked = sends.find(send => Object.keys(send.fields).every(name =>
-      blank(send.fields[name]) || same(send.fields[name], checkedNow.fields[name]))) || sends[0];
-
-    const kept = { names: [], parts: [], focus: landing.focus, work: null };
-    let dropped = false;
-    for (const name in typed.fields) {
-      const vals = typed.fields[name];
-      if (!checkedNow.fields.hasOwnProperty(name) || blank(vals) ||
-        same(vals, checked.fields[name]) || same(vals, checkedNow.fields[name])
-      ) {
-        continue;
-      }
-      const ref = parseInt(name.match(/\d+/)[0]);
-      const pn = ref >= 1000 ? ref % 1000 : 0;
+    const found = sends.answers.find(sent => sent.scored.every(pn => this.samePart(sent.parts[pn], fresh[pn])));
+    const checked = found || sends.answers[0];
+    const known = sends.sure || !!found;
+    const locked = (pn) => {
       const part = (qdata.parts || [])[pn];
-      if (!qdata.canretry_primary || (part && (part.try >= qdata.tries_max || part.rawscore > 0.99))) {
-        dropped = true; // that part takes no more answers
+      return !qdata.canretry_primary || qdata.withdrawn !== 0 || !!qdata.did_jump_to_ans ||
+        (!!part && (part.try >= qdata.tries_max || (part.rawscore > 0.99 && !part.req_manual)));
+    };
+
+    const kept = { names: [], parts: [], focus: focus };
+    let newer = false;
+    let late = false;
+    for (const key in parts) {
+      const pn = parseInt(key);
+      const part = parts[pn];
+      const now = fresh[pn];
+      if (!now || now.length !== part.length || now.some((field, i) => field.name !== part[i].name) ||
+        this.samePart(part, now)
+      ) {
+        continue; // these boxes are gone, or show the same
+      }
+      const asSent = !!checked && this.samePart(part, checked.parts[pn]);
+      const wasSent = asSent && known && checked.scored.includes(pn);
+      // back to how it started is a change too, once something else was sent or saved
+      const asBefore = untouched.includes(key) && (!checked || asSent) && !(qdata.usedautosave || []).includes(pn);
+      if (locked(pn)) {
+        late = late || (!asSent && !asBefore && !blank(part));
         continue;
       }
-      let k = 0;
-      window.$('#questionwrap' + qn).find('input,select,textarea').each((i, el) => {
-        if (el.name !== name) {
-          return;
-        }
+      if (wasSent && part.some(field => field.files?.length > 0)) {
+        continue; // the server has the file, and the new copy links to it
+      }
+      part.forEach((field, i) => {
+        const el = now[i].el;
         if (el.type === 'radio' || el.type === 'checkbox') {
-          el.checked = vals.includes(el.value);
+          el.checked = field.value !== '';
         } else if (el.type === 'file') {
           const files = new DataTransfer();
-          vals.forEach(file => files.items.add(file));
+          field.files.forEach(file => files.items.add(file));
           el.files = files.files;
         } else {
-          el.value = vals[k++];
+          el.value = field.value;
         }
       });
-      kept.names.push(name);
-      if (!kept.parts.includes(pn)) {
+      if (wasSent || asBefore) {
+        // the same answer, written a little differently by the server
+        this.rebase(qn, this.onScreen(qn, true).parts[pn]);
+      } else {
+        kept.names.push(...part.map(field => field.name));
         kept.parts.push(pn);
+        newer = newer || !asSent;
       }
     }
-    if (typed.work !== checked.work && typed.work !== qdata.work && !this.htmlEquivalent(typed.work, qdata.work)) {
-      // the server never got this work. It is saved the way work always is, which uses no try
-      kept.work = store.work[qn] = typed.work;
+
+    // shown work is not part of the copy: it stays in store.work until the server has it
+    delete workSent[qn];
+    if (this.workChanged(qn) && !(sends.sure && store.work[qn] === checked.work)) {
       kept.parts.push('sw');
+    } else {
+      this.forgetWork(qn);
     }
-    const arrived = store.answerNotes[qn]?.kind === 'arrived';
-    if (kept.names.length > 0) {
+
+    if (checked && newer) {
       const wrong = (qdata.parts || []).length === 1 && qdata.parts[0].rawscore < 0.01 && !qdata.parts[0].req_manual;
-      this.noteAnswer(qn, wrong ? 'newer_wrong' : 'newer', checked.named);
-    } else if (dropped) {
+      const sendable = kept.parts.some(pn => pn !== 'sw' && !blank(parts[pn]));
+      this.noteAnswer(qn, !sendable ? 'cleared' : (wrong ? 'newer_wrong' : 'newer'), checked.named);
+    } else if (checked && late) {
       this.noteAnswer(qn, 'late', checked.named);
-    } else if (arrived && kept.work !== null) {
+    } else if (kept.parts.includes('sw') && store.answerNotes[qn]?.kind === 'arrived') {
       this.noteAnswer(qn, 'arrived_work');
     }
-    return kept.parts.length > 0 ? kept : null;
+    return kept;
+  },
+  // Shown work has one place: store.work holds what the editor shows once it was edited, and what the server sent
+  // counts until then. The editor, the saves, the submissions and the warning on leaving all read it from here
+  savedWork (qn) {
+    return (qn === 'gen' ? store.assessInfo.swgen : store.assessInfo.questions?.[qn]?.work) ?? '';
+  },
+  workNow (qn) {
+    return store.work[qn] ?? this.savedWork(qn);
+  },
+  setWork (qn, value) {
+    if (value !== this.workNow(qn)) {
+      store.work[qn] = value;
+    }
+  },
+  workUnsaved () {
+    return Object.keys(store.work).some(qn => this.workChanged(qn));
+  },
+  workChanged (qn) {
+    // also when it was changed back after a save took the change along
+    return store.work.hasOwnProperty(qn) && (!this.sameValue(store.work[qn], this.savedWork(qn)) ||
+      !this.sameValue(store.work[qn], workSent[qn] ?? this.savedWork(qn)));
+  },
+  queueWork (qn, timeactive) {
+    // called when the editor is left: what it shows is saved, unless it already is
+    if (!this.sameValue(this.workNow(qn), workSent[qn] ?? this.savedWork(qn))) {
+      this.doAutosave(qn, 'sw', timeactive);
+    }
+  },
+  forgetWork (qn) {
+    delete store.work[qn];
+    delete workSent[qn];
   },
   forgetInitValues (questions) {
     // so that what the server now holds becomes the answer to compare with
@@ -983,7 +1100,7 @@ export const actions = {
     let body;
     if (store.assessInfo.submitby === 'by_assessment' && store.assessInfo.has_active_attempt) {
       body = 'unload-unsubmitted_assessment';
-    } else if (!store.inProgress && Object.keys(store.work).length > 0) {
+    } else if (!store.inProgress && this.workUnsaved()) {
       body = 'unload-unsubmitted_work';
     } else {
       return true;
@@ -1008,14 +1125,17 @@ export const actions = {
       }
     }
   },
-  doAutosave (qn, partnum, timeactive) {
+  doAutosave (qn, partnum, timeactive, since = landed[qn]) {
+    if (since !== landed[qn]) {
+      return; // a new copy of the question came meanwhile, and what it still had to save is in line
+    }
     if (store.inTransit) {
       // wait until not in transit; don't want to add to autosavequeue then
       // have queue cleared when intransit returns
       unqueued++;
       window.setTimeout(() => {
         unqueued--;
-        this.doAutosave(qn, partnum, timeactive);
+        this.doAutosave(qn, partnum, timeactive, since);
       }, 20);
       return;
     }
@@ -1074,7 +1194,8 @@ export const actions = {
       for (const k in store.autosaveQueue[qn]) {
         const pn = store.autosaveQueue[qn][k];
         if (pn === 'sw') {
-          data.append('sw' + qn, store.work[qn]);
+          workSent[qn] = this.workNow(qn);
+          data.append('sw' + qn, workSent[qn]);
           continue;
         }
         if (pn === 0) {
@@ -1119,7 +1240,11 @@ export const actions = {
   markAutosavesDone () {
     for (const qn in store.autosaveQueue) {
       if (qn === 'gen') { 
-        store.assessInfo.swgen = store.work['gen'];
+        store.assessInfo.swgen = workSent.gen; // what was saved; more may have been written since
+        if (store.work.gen === workSent.gen) {
+          delete store.work.gen;
+        }
+        delete workSent.gen;
         continue;
       }
       for (const k in store.autosaveQueue[qn]) {
@@ -1185,12 +1310,13 @@ export const actions = {
         store.saveFailed = response.hasOwnProperty('error');
         if (response.hasOwnProperty('error')) {
           const arrived = Object.keys(store.autosaveQueue).filter((qn) => unsureSends[qn]);
+          const sends = {};
           if (response.error === 'already_submitted' && arrived.length > 0) {
             // an answer that seemed not to have been sent was scored; show that result, and save the others next
             store.saveFailed = false;
             arrived.forEach((qn) => {
               this.noteAnswer(qn, 'arrived');
-              this.noteLanding(qn, unsureSends[qn]);
+              sends[qn] = { answers: unsureSends[qn], sure: false };
             });
             this.clearAutosave(arrived);
             for (const qn in response.questions) {
@@ -1202,10 +1328,9 @@ export const actions = {
             this.handleError(response.error);
           }
           if (response.error === 'already_submitted') {
-            this.forgetInitValues(response.questions || {});
             delete response.error;
             response = this.processSettings(response);
-            this.copySettings(response);
+            this.copySettings(response, sends);
           }
           return;
         } else if (response.hasOwnProperty('warning')) {
@@ -1467,18 +1592,14 @@ export const actions = {
     }
     // only record initvalue if we don't already have one
     let pn = 0;
-    if (fieldname.match(/^sw/)) {
-      pn = 'sw';
-    } else {
-      const m = fieldname.match(/^(qs|qn|tc)(\d+)/);
-      const qref = m[2];
-      if (qref > 1000) {
-        pn = qref % 1000;
-      }
-      // for draw questions, overwrite blank to the expected blank format
-      if (store.assessInfo.questions[qn].jsparams[qref].qtype === 'draw' && val === '') {
-        val = ';;;;;;;;';
-      }
+    const m = fieldname.match(/^(qs|qn|tc)(\d+)/);
+    const qref = m[2];
+    if (qref > 1000) {
+      pn = qref % 1000;
+    }
+    // for draw questions, overwrite blank to the expected blank format
+    if (store.assessInfo.questions[qn].jsparams[qref].qtype === 'draw' && val === '') {
+      val = ';;;;;;;;';
     }
     if (store.assessInfo.questions[qn].hasOwnProperty('usedautosave') &&
       store.assessInfo.questions[qn].usedautosave.indexOf(pn) !== -1
@@ -1550,14 +1671,12 @@ export const actions = {
     for (let k = 0; k < qns.length; k++) {
       const qn = qns[k];
 
-      if (store.assessInfo.questions[qn].showwork && store.work.hasOwnProperty(qn)) {
-        if (store.work[qn] !== actions.getInitValue(qn, 'sw' + qn)) {
-          if (!changed.hasOwnProperty(qn)) {
-            changed[qn] = [];
-          }
-        }
+      if (store.assessInfo.questions[qn].showwork && this.workChanged(qn)) {
+        changed[qn] = [];
       }
       var regex = new RegExp('^(qn|tc|qs)(' + qn + '\\b|' + (qn * 1 + 1) + '\\d{3})');
+      const cleared = [];
+      const filled = [];
       const questionSelector = '#questionwrap' + qn + (forSubmission ? '' : ':not([data-readonly-question])');
       window.$(questionSelector).find('input,select,textarea').each(function (i, el) {
         if ((m = el.name.match(regex)) !== null) {
@@ -1572,6 +1691,11 @@ export const actions = {
             thisChanged = true; // file with autosave input
           } else {
             const curVal = el.value.trim();
+            if (curVal === '' && actions.getInitValue(qn, el.name) !== '') {
+              cleared.push(m[2]); // with the other cells of its answer still filled, that is another answer
+            } else if (curVal !== '') {
+              filled.push(m[2]);
+            }
             if (curVal !== '' && curVal !== actions.getInitValue(qn, el.name) &&
               !(el.tagName === 'TEXTAREA' && actions.htmlEquivalent(curVal, actions.getInitValue(qn, el.name)))
             ) {
@@ -1593,6 +1717,12 @@ export const actions = {
           }
         }
       });
+      for (const ref of cleared) {
+        const pn = parseInt(ref) > 1000 ? parseInt(ref) % 1000 : 0;
+        if (filled.includes(ref) && !changed[qn]?.includes(pn)) {
+          changed[qn] = [...(changed[qn] || []), pn];
+        }
+      }
       // look to see if any have submitblank set
       if (forSubmission && store.assessInfo.questions[qn].hasOwnProperty('jsparams')) {
         const curqparams = store.assessInfo.questions[qn].jsparams;
@@ -1774,7 +1904,8 @@ export const actions = {
     window.MQeditor.toggleMQAll('input[data-mq]', false);
     window.imathasAssess.toggleMQfillins(false);
   },
-  copySettings (response) {
+  copySettings (response, sends = {}) {
+    // sends: by question, the answers of which this may be the result, and whether it surely is
     // overwrite existing questions with new data
     if (response.hasOwnProperty('questions')) {
       if (!store.assessInfo.hasOwnProperty('questions')) {
@@ -1788,9 +1919,8 @@ export const actions = {
         ) {
           response.questions[i].category = store.assessInfo.questions[iint].category;
         }
-        if (this.hasLanding(iint) && response.questions[i].html === store.assessInfo.questions[iint].html) {
-          // Vue would leave the boxes as they are, and what is typed there now would pass for the checked answer
-          store.copies[iint] = (store.copies[iint] || 0) + 1;
+        if (response.has_active_attempt !== false) { // otherwise it was all turned in
+          this.noteLanding(iint, response.questions[i], sends[iint] || { answers: [], sure: false });
         }
         store.assessInfo.questions[iint] = response.questions[i];
       }

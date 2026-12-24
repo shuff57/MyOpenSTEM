@@ -765,6 +765,11 @@ answer-newer_wrong =
         [yes] Deine frühere Antwort {$answer} wurde geprüft und ist nicht richtig. Die neue im Feld ist noch nicht gesendet.
         *[other] Deine frühere Antwort wurde geprüft und ist nicht richtig. Die neue ist noch nicht gesendet.
     }
+answer-cleared =
+    { $named ->
+        [yes] Deine frühere Antwort {$answer} wurde geprüft. Was du danach gelöscht hast, bleibt gelöscht.
+        *[other] Deine frühere Antwort wurde geprüft. Was du danach gelöscht hast, bleibt gelöscht.
+    }
 answer-late =
     { $named ->
         [yes] Deine frühere Antwort {$answer} wurde geprüft. Das ist ihr Ergebnis. Was du danach eingegeben hast, wurde nicht gesendet.

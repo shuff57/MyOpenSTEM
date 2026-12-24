@@ -1223,6 +1223,15 @@ class AssessRecord
     $tosave = array();
 
     $qref = intval(($qn+1)*1000 + $pn);
+    $refs = ($pn == 0) ? $qn . '|' . $qref : $qref;
+    $isthispart = '/^(qn|tc|qs)(' . $refs . ')\\b/';
+    if (!preg_grep($isthispart, array_merge(array_keys($_POST), array_keys($_FILES)))) {
+      // every choice was taken back: the ones saved before are not the answer anymore
+      foreach (preg_grep($isthispart, array_keys($data[$qn]['post'])) as $key) {
+        unset($data[$qn]['post'][$key]);
+      }
+      $this->emptyAutoSave($qn, $pn);
+    }
     foreach ($_POST as $key=>$val) {
       if ($pn == 0) {
         if (preg_match('/^(qn|tc|qs)('.$qn.'\\b|'.$qref.'\\b)(-\d+|-val)?/', $key, $match)) {
@@ -1256,14 +1265,20 @@ class AssessRecord
               if ($v !== '-') { $dosave = true;}
               $mapped[$randqkeys[$k]] = $randakeys[$v] ?? '';
             }
-            if (!$dosave) { continue; }
+            if (!$dosave) {
+              $this->emptyAutoSave($qn, $pn);
+              continue;
+            }
             ksort($mapped);
             $val = implode('|', $mapped);
           } else { //matrix
             $val = implode('|', $tmp);
           }
         } else if (isset($_SESSION['choicemap'][$this->curAid][$thisref])) {
-          if ($val === 'NA') { continue; }
+          if ($val === 'NA') {
+            $this->emptyAutoSave($qn, $pn);
+            continue;
+          }
           if (is_array($val)) {
             foreach ($val as $k => $v) {
               $val[$k] = $_SESSION['choicemap'][$this->curAid][$thisref][$v];
@@ -1300,6 +1315,19 @@ class AssessRecord
 
     $this->need_to_record = true;
     return $err;
+  }
+
+  /**
+   * Save that a part was emptied, when it held an answer before
+   * @param  int  $qn          Question number
+   * @param  int  $pn          Part number
+   * @return void
+   */
+  private function emptyAutoSave($qn, $pn) {
+    $qver = $this->getQuestionVer($qn);
+    if (isset($this->data['autosaves'][$qn]['stuans'][$pn]) || !empty($qver['tries'][$pn])) {
+      $this->data['autosaves'][$qn]['stuans'][$pn] = '';
+    }
   }
 
   /**

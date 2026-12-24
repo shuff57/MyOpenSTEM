@@ -45,13 +45,12 @@
           :active = "true"
           :disabled = "true"
           :getwork = "(question.showwork&2)==2 ? 2 : 0"
-          @workchanged = "(val) => workChanged(curqn, val)"
         />
         <div v-else-if="question.showwork&2">
           <showwork-input
             :id="'sw' + curqn"
             :qn="curqn"
-            :value = "question.work"
+            :value = "workNow(curqn)"
             rows = "16"
             @input = "(val) => workChanged(curqn, val)"
           />
@@ -136,7 +135,7 @@ export default {
               (store.assessInfo.singleshowwork & 2));   // after
     },
     genwork () {
-      return store.assessInfo.swgen ?? '';
+      return actions.workNow('gen');
     }
   },
   methods: {
@@ -149,8 +148,11 @@ export default {
         actions.getScores();
       }
     },
+    workNow (qn) {
+      return actions.workNow(qn);
+    },
     workChanged (qn, value) {
-      store.work[qn] = value;
+      actions.setWork(qn, value);
     },
     save () {
       actions.submitWork();

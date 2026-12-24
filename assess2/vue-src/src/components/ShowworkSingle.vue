@@ -10,8 +10,7 @@
       :value = "genwork"
       rows = "26"
       @input = "updateWork"
-      @blur = "workChanged"
-      @focus = "workFocused"
+      @blur = "workLeft"
     />
     <div>
       <button @click = "save" :class="submitClass">
@@ -40,12 +39,6 @@ export default {
   components: {
     ShowworkInput,
   },
-  data: function () {
-    return {
-      work: '',
-      lastWorkVal: ''
-    };
-  },
   props: ['showheader'],
   computed: {
     submitClass () {
@@ -54,29 +47,21 @@ export default {
         : 'primary';
     },
     genwork () {
-      return store.assessInfo.swgen;
+      return actions.workNow('gen');
     },
     showSubmit () {
       return store.assessInfo.displaymethod === 'skip' &&
             store.assessInfo.submitby === 'by_assessment' &&
-            (this.work != '' && this.work != '<p></p>');
+            !['', '<p></p>'].includes(this.genwork);
     }
   },
   methods: {
     updateWork (val) {
-      this.work = val;
+      actions.setWork('gen', val);
     },
-    workFocused () {
-      this.lastWorkVal = this.work;
-    },
-    workChanged () {
-      // changed - cue for autosave
-      if (this.work !== this.lastWorkVal) {
-        store.work['gen'] = this.work;
-        // this component only used "during", 
-        // so autosave value
-        actions.doAutosave('gen', 'sw', 0);
-      }
+    workLeft () {
+      // this component is only used "during", so it is saved by itself
+      actions.queueWork('gen', 0);
     },
     save () {
       // since autosave records work, just use autosave to get in-progress notes
@@ -86,10 +71,6 @@ export default {
     submitAssess () {
       actions.submitAssessment();
     },
-  },
-  mounted: function () {
-    console.log('mounted');
-    this.work = store.assessInfo.swgen;
   }
 };
 </script>

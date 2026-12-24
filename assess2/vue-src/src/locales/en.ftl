@@ -338,6 +338,11 @@ answer-newer_wrong =
         [yes] Your earlier answer, {$answer}, was checked and is not correct. The new one in the box has not been sent yet.
         *[other] Your earlier answer was checked and is not correct. The new one has not been sent yet.
     }
+answer-cleared =
+    { $named ->
+        [yes] Your earlier answer, {$answer}, was checked. What you cleared after it stays cleared.
+        *[other] Your earlier answer was checked. What you cleared after it stays cleared.
+    }
 answer-late =
     { $named ->
         [yes] Your earlier answer, {$answer}, was checked. This is its result. What you typed after it was not sent.

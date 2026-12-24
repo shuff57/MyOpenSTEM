@@ -64,12 +64,11 @@
         <showwork-input
           :id="'sw' + qn"
           :qn="qn"
-          :value = "questionData.work"
+          :value = "work"
           rows = "16"
           :active = "getwork === 2 || showWorkInput"
           @input = "updateWork"
-          @blur = "workChanged"
-          @focus = "workFocused"
+          @blur = "workLeft"
         />
       </div>
     </div>
@@ -140,8 +139,6 @@ export default {
   },
   data: function () {
     return {
-      work: '',
-      lastWorkVal: '',
       showWorkInput: false,
       loadingAttempted: false,
       changed: false,
@@ -158,6 +155,9 @@ export default {
     },
     copy () {
       return store.copies[this.qn] || 0;
+    },
+    work () {
+      return actions.workNow(this.qn);
     },
     canSubmit () {
       // an autosave runs every few seconds and must not swallow a press; submits wait for it
@@ -468,20 +468,13 @@ export default {
         window.MQ(el).select();
       }
     },
-    keepNewer () {
-      // a new copy of the question came with the result of an answer; what was typed after that answer stays
+    settle () {
+      // a reply brought a new copy of the question; the boxes go back to what was on the screen
       if (!this.questionContentLoaded || !this.$refs.thisqwrap || !actions.hasLanding(this.qn)) {
         return;
       }
-      this.setInitValues(); // the checked answer is the one to compare with
-      const kept = actions.keepNewer(this.qn);
-      if (kept === null) {
-        return;
-      }
-      this.kept = kept;
-      if (kept.work !== null) {
-        this.work = kept.work;
-      }
+      this.setInitValues(); // what the server has is the answer to compare with
+      const kept = this.kept = actions.settle(this.qn);
       for (const pn of kept.parts) {
         actions.doAutosave(this.qn, pn, store.timeActive[this.qn]);
       }
@@ -490,11 +483,8 @@ export default {
       // the boxes were marked for the checked answer, not for what is in them now
       const kept = this.kept;
       this.kept = null;
-      if (!kept) {
+      if (!kept || kept.names.length === 0) {
         return;
-      }
-      if (kept.work !== null) {
-        this.work = kept.work;
       }
       window.$(this.$refs.thisqwrap).find('input,select,textarea')
         .filter((i, el) => kept.names.includes(el.name))
@@ -645,13 +635,11 @@ export default {
       window.setupSeqPartToggles(this.$refs.thisqwrap);
       this.updateTime(true);
       if (!this.kept) {
-        this.setInitValues(); // otherwise done, before the newer answer went back in
+        this.setInitValues(); // otherwise done, before the boxes went back to what was on the screen
       }
       // add in timeactive from autosave, if exists
       store.timeActive[this.qn] += actions.getInitTimeactive(this.qn);
       this.addDirtyTrackers();
-      // set work
-      this.work = this.questionData.work;
       window.$(this.$refs.thisqwrap).find('.seqsep')
         .attr('aria-level', store.assessInfo.displaymethod === 'full' ? 3 : 2);
       if (this.disabled) {
@@ -758,30 +746,15 @@ export default {
             }
           }
         });
-      if (this.showWork) {
-        actions.setInitValue(thisqn, 'sw' + this.qn, this.questionData.work);
-        this.work = this.questionData.work;
-      }
     },
     updateWork (val) {
-      this.work = val;
+      actions.setWork(this.qn, val);
     },
-    workChanged () {
-      // changed - cue for autosave
-      if (this.work !== this.lastWorkVal) {
-        store.work[this.qn] = this.work;
-        // autosave value
-        if (this.getwork === 1) {
-          const now = new Date();
-          const timeactive = store.timeActive[this.qn] + (now - store.timeActivated[this.qn]);
-          actions.doAutosave(this.qn, 'sw', timeactive);
-        } else if (this.getwork === 2) {
-          this.$emit('workchanged', this.work);
-        }
+    workLeft () {
+      if (this.getwork === 1) { // after the assessment, a button saves it
+        const now = new Date();
+        actions.queueWork(this.qn, store.timeActive[this.qn] + (now - store.timeActivated[this.qn]));
       }
-    },
-    workFocused () {
-      this.lastWorkVal = this.work;
     },
     trySimilar () {
       actions.loadQuestion(this.qn, true);
@@ -790,7 +763,7 @@ export default {
   updated () {
     if (this.inTransit) { return; } // avoid update triggered by intransit
     if (this.questionContentLoaded) {
-      this.keepNewer();
+      this.settle();
       this.disableOutOfTries();
       this.renderAndTrack();
       this.setSeqNextResult();

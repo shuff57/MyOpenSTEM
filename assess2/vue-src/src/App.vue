@@ -117,7 +117,7 @@ export default {
       }
       if (store.noUnload) {
         // do nothing
-      } else if (!store.inProgress && Object.keys(store.work).length > 0 && !store.prewarned) {
+      } else if (!store.inProgress && actions.workUnsaved() && !store.prewarned) {
         evt.preventDefault();
         store.prewarned = false;
         return this.$t('unload-unsubmitted_work');
