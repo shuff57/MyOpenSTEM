@@ -13,10 +13,9 @@
           {{ curScorePoints }}
         </span> <span v-if="!isDrill" class="med-left subdued">
           <template v-if="dotKey">
-            <span aria-hidden="true">{{ $t('header-answered_key', { n: qAttempted, tot: ainfo.questions.length }) }}</span>
-            <span class="sr-only">{{ curAnswered }}</span>
+            <span class="qstep-mark" aria-hidden="true">●</span>
           </template>
-          <template v-else>{{ curAnswered }}</template>
+          {{ curAnswered }}
         </span>
       </div>
       <span
@@ -44,6 +43,7 @@
     <div class="flexgroup assess-header-actions">
       <span
         v-if = "saveStatus > 0"
+        v-show = "saveStatusMsg !== ''"
         class = "save-status"
         aria-live = "polite"
         aria-atomic = "true"

@@ -293,6 +293,9 @@ export default {
   border: 2px solid var(--stem-action, #274c73);
   font-weight: bold;
 }
+.qstep-mark {
+  color: var(--stem-action, #274c73);
+}
 .qstep .qstep-mark {
   width: 14px;
   height: 14px;
