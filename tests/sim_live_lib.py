@@ -157,14 +157,38 @@ class Student:
         """True if the app has posted to assess2/autosave.php (it does this when the page unloads)."""
         return any("autosave" in c for c in self.calls)
 
+    def _press(self, button):
+        btn = self.page.get_by_role("button", name=button)
+        btn.tap() if (DEVICE and DEVICES[DEVICE].get("has_touch")) else btn.click()
+
+    def _held(self, n):
+        """True if the app did not send the answer because it can't read it: it says so and waits for a second press.
+        That is right only when nothing was sent and some box holds more than a number."""
+        for _ in range(100):
+            if any("scorequestion" in c for c in self.calls[n:]):
+                return False
+            if self.page.locator(".answer-note", has_text="No try was used").count():
+                break
+            self.page.wait_for_timeout(50)
+        else:
+            return False
+        typed = self.page.evaluate("[...document.querySelectorAll('input[id^=qn]')].map(e => e.value.trim())")
+        check(any(v and not re.fullmatch(r"[-+]?[0-9]*[.]?[0-9]+", v) for v in typed),
+              "an answer is held back only when it isn't a plain number %s" % typed)
+        self.page.wait_for_timeout(300)
+        check(not any("scorequestion" in c for c in self.calls[n:]), "the first press on an answer nobody can read sends nothing")
+        return True
+
     def submit(self, button="Check answer"):
         """Press the app's Submit button. Returns (the assess2 POSTs it made, (score, possible) or None)."""
         n = len(self.calls)
         # Wait for the scorer's response, not just for the text: "Score on last try" is already on the page after the
         # first submit of an attempt, so a second submit could otherwise return the previous score.
         with self.page.expect_response(lambda r: "scorequestion" in r.url, timeout=15000) as reply:
-            btn = self.page.get_by_role("button", name=button)
-            btn.tap() if (DEVICE and DEVICES[DEVICE].get("has_touch")) else btn.click()
+            self._press(button)
+            if self._held(n):
+                self.page.wait_for_timeout(1100)
+                self._press(button)
         self.page.wait_for_timeout(500)
         return self.calls[n:], shown_score(self.page, reply.value)
 

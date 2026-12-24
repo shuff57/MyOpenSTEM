@@ -1637,7 +1637,7 @@ def check_send_once(browser):
             context, page = open_page(browser, "phone", "jprice")
             start(page, 4)
             page.clock.install()
-            sent = []
+            sent, held = [], []
 
             def answer(route):
                 sent.append(route.request.post_data)
@@ -1648,6 +1648,8 @@ def check_send_once(browser):
                     route.fetch()  # the server has it
                 if lost == "failure":
                     route.abort()
+                else:
+                    held.append(route)
             page.route("**/scorequestion.php*", answer)
             page.locator("#qn0").fill("16")
             press(page)
@@ -1672,6 +1674,8 @@ def check_send_once(browser):
             assert tries() == [1], "%s: %s" % (lost, tries())
             assert len(sent) == 2, "%s: sent %d times" % (lost, len(sent))
             assert page.get_by_role("alertdialog").count() == 0, "an error covers the result"
+            for route in held:
+                route.abort()  # the page gave this one up when it sent the second
 
             # the next answer is a new try, and it counts
             page.locator("#qn0").fill("4")
