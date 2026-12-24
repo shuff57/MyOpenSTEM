@@ -502,7 +502,7 @@ export default {
     grid-column: 1 / -1;
     min-width: 0;
   }
-  #assess-header h1 {
+  body:not(.stem-paper-shell) #assess-header h1 {
     margin: .1em 0 .2em;
     font-size: 1.2em;
     line-height: 1.3;

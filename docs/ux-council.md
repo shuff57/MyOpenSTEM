@@ -272,7 +272,7 @@ No phase is locked: both gradings judged all four phases at once. The kept choic
 - **One percentage.** The gradebook gives percentages. "May need help" gives points, so the two cannot disagree.
 - **Saving an answer.** A typed answer is saved by itself after three seconds; "Check answer" checks one question,
   "Turn in" sends the assignment.
-- **Rare tools fold away** behind "More tools", "Class management tools", "Options" and "Dates and details".
+- **Rare tools fold away** behind "More tools", "Class tools", "Options" and "Dates and details".
   Do not re-expand them.
 - **Grading.** The save bar follows the screen only once something has changed.
 - **Grade columns** for a student read "Your points" and "Out of"; a teacher keeps the gradebook's words.
@@ -284,8 +284,11 @@ No phase is locked: both gradings judged all four phases at once. The kept choic
 - **Same numbers.** A question that gives every student the same numbers says so in words.
 - **Due time.** A new assignment keeps the class's own stored due time.
 - **Grading queue.** A directly opened answer joins the queue only when it is single-attempt work that is waiting.
-- **One column for students.** Home, joining, class, grades, the player and marked work share one centred column, and
-  the breadcrumb starts at its edge. Teacher pages use the full width.
+- **One frame.** `myopenstem-frame.css` loads last and holds the column, title block, buttons, fields, notices and links
+  of every screen; its values are tokens in `myopenstem-theme.css`. Teachers and students share one centred 60rem
+  column, and the header and breadcrumb share its edges. Only a wide table of data may run wider. A page's own sheet
+  says only what is special about that page: change the frame rather than override it.
+- **Class tools.** The class page has no left column. Its rare links sit in one "Class tools" button on the title row.
 - **Leaving new passwords.** Until the list of new students is printed or copied, leaving the page asks first.
 
 Declined after grading 5, with the reason:

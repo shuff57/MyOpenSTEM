@@ -435,7 +435,7 @@ function displayQuestionList(results) {
                 };
             })(i, q['id']));
 
-        var $dropdownToggle = $('<button type="button" class="dropdown-toggle arrow-down plain stem-row-more" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">')
+        var $dropdownToggle = $('<button type="button" class="dropdown-toggle arrow-down stem-row-more" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">')
             .text(_('More')).append($('<span class="sr-only">').text(' ' + _('question actions')));
 
         var $actionsTd = $('<td>').append(

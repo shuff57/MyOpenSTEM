@@ -28,10 +28,7 @@
   background: var(--ap-page);
   color: var(--ap-ink);
   font-family: var(--stem-ui-font, system-ui, sans-serif);
-  font-size: 17px;
   line-height: 1.55;
-  min-height: calc(100vh - 20px);
-  padding: 22px clamp(12px, 3vw, 32px) 56px;
 }
 
 /* Keep the paper behind the player even where the site theme paints the body
@@ -40,33 +37,9 @@ body:has(#app.assess-player) {
   background: var(--stem-paper, #f5f4ed);
 }
 
-#app.assess-player .home {
-  max-width: 1040px;
-  margin-left: auto;
-  margin-right: auto;
-}
-
-/* Links and keyboard focus */
-#app.assess-player a:link,
-#app.assess-player a:visited {
-  color: var(--ap-accent);
-  text-underline-offset: 2px;
-}
-#app.assess-player a:hover {
-  color: var(--ap-action);
-}
+/* Links, buttons, fields, titles and notices are the site's own: myopenstem-frame.css */
 #app.assess-player .subdued {
   color: var(--ap-muted);
-}
-#app.assess-player a:focus-visible,
-#app.assess-player button:focus-visible,
-#app.assess-player input:focus-visible,
-#app.assess-player select:focus-visible,
-#app.assess-player textarea:focus-visible,
-#app.assess-player [role="button"]:focus-visible,
-#app.assess-player [tabindex]:focus-visible {
-  outline: 3px solid var(--ap-accent);
-  outline-offset: 2px;
 }
 #app.assess-player .menubutton a:focus-visible {
   outline: 3px solid var(--ap-accent);
@@ -74,55 +47,6 @@ body:has(#app.assess-player) {
 }
 
 /* Buttons */
-#app.assess-player button,
-#app.assess-player input[type="submit"],
-#app.assess-player input[type="button"],
-#app.assess-player a.abutton,
-#app.assess-player span.fakebutton {
-  font: inherit;
-  font-weight: 600;
-  line-height: 1.35;
-  color: var(--ap-ink);
-  background: var(--ap-surface);
-  border: 1px solid var(--ap-border-strong);
-  border-radius: var(--ap-radius);
-  padding: 8px 14px;
-  min-height: 40px;
-  margin: 2px 6px 2px 0;
-  cursor: pointer;
-  transition: background-color 0.12s ease, border-color 0.12s ease;
-}
-#app.assess-player button:hover,
-#app.assess-player input[type="submit"]:hover,
-#app.assess-player input[type="button"]:hover,
-#app.assess-player a.abutton:hover,
-#app.assess-player span.fakebutton:hover {
-  background: var(--ap-soft);
-  border-color: var(--ap-border-strong);
-}
-#app.assess-player button.primary,
-#app.assess-player input[type="submit"].primary,
-#app.assess-player input[type="button"].primary,
-#app.assess-player a.abutton.primary {
-  background: var(--ap-action);
-  border-color: var(--ap-action);
-  color: var(--ap-surface);
-}
-#app.assess-player button.primary:hover,
-#app.assess-player button.primary:focus,
-#app.assess-player input[type="submit"].primary:hover,
-#app.assess-player input[type="button"].primary:hover,
-#app.assess-player a.abutton.primary:hover {
-  background: var(--ap-ink);
-  border-color: var(--ap-ink);
-}
-#app.assess-player button.secondary,
-#app.assess-player button.secondarybtn,
-#app.assess-player input[type="submit"].secondarybtn,
-#app.assess-player input[type="button"].secondarybtn {
-  background: var(--ap-surface);
-  color: var(--ap-ink);
-}
 #app.assess-player button.plain {
   background: transparent;
   border-color: transparent;
@@ -130,32 +54,9 @@ body:has(#app.assess-player) {
 #app.assess-player button.plain:hover {
   background: var(--ap-soft);
 }
-#app.assess-player button.slim {
-  min-height: 32px;
-  padding: 4px 10px;
-}
-#app.assess-player button:disabled,
-#app.assess-player input[type="submit"]:disabled,
-#app.assess-player input[type="button"]:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-#app.assess-player button:disabled:hover,
-#app.assess-player input[type="submit"]:disabled:hover,
-#app.assess-player input[type="button"]:disabled:hover {
-  background: var(--ap-surface);
-}
-#app.assess-player button.primary:disabled:hover,
-#app.assess-player input[type="submit"].primary:disabled:hover,
-#app.assess-player input[type="button"].primary:disabled:hover {
-  background: var(--ap-action);
-}
 
 /* Generic text inputs. MathQuill has its own internals; this only frames the
    editable field so math entry remains recognizable and focusable. */
-#app.assess-player input,
-#app.assess-player select,
-#app.assess-player textarea,
 #app.assess-player .mq-editable-field,
 #app.assess-player .mathquill-math-field,
 #app.assess-player .mqinnerboxed {
@@ -163,18 +64,6 @@ body:has(#app.assess-player) {
   background-color: var(--ap-surface);
   border: 1px solid var(--stem-field-border, var(--ap-border-strong));
   border-radius: var(--ap-radius);
-}
-#app.assess-player input,
-#app.assess-player select,
-#app.assess-player textarea {
-  font: inherit;
-}
-#app.assess-player input[type="text"],
-#app.assess-player input[type="password"],
-#app.assess-player select,
-#app.assess-player textarea {
-  padding: 7px 9px;
-  min-height: 40px;
 }
 #app.assess-player input[type="radio"],
 #app.assess-player input[type="checkbox"] {
@@ -207,32 +96,16 @@ body:has(#app.assess-player) {
 #app.assess-player #assess-header {
   display: flex;
   flex-flow: row wrap;
-  align-items: center;
   gap: 12px 18px;
-  background: var(--ap-surface);
-  border: 1px solid var(--ap-border);
-  border-radius: var(--ap-radius-lg);
-  box-shadow: var(--ap-shadow);
-  padding: 16px 18px;
   margin-bottom: 18px;
+  align-items: flex-start;
 }
 #app.assess-player #assess-header > * {
   margin-right: 0;
 }
-#app.assess-player #assess-header.practice {
-  border-top: 3px solid var(--ap-danger);
-}
 #app.assess-player .assess-header-title {
   flex: 1 1 320px;
   min-width: 0;
-}
-#app.assess-player #assess-header h1 {
-  color: var(--ap-ink);
-  font-size: 1.4rem;
-  line-height: 1.25;
-  letter-spacing: -0.015em;
-  margin: 0 0 5px;
-  overflow-wrap: anywhere;
 }
 #app.assess-player .assess-header-status {
   display: flex;
@@ -240,7 +113,7 @@ body:has(#app.assess-player) {
   align-items: baseline;
   gap: 3px 16px;
   color: var(--ap-muted);
-  font-size: 0.92rem;
+  font-size: 1rem;
   font-variant-numeric: tabular-nums;
 }
 #app.assess-player .assess-header-status .med-left {
@@ -274,6 +147,8 @@ body:has(#app.assess-player) {
   justify-content: flex-end;
   gap: 7px;
   min-width: 0;
+  min-height: 44px;
+  margin-block-start: .825rem;
 }
 #app.assess-player .assess-header-actions button {
   margin: 0;
@@ -290,6 +165,7 @@ body:has(#app.assess-player) {
   gap: 5px;
   flex: 0 1 auto;
   min-width: 0;
+  margin-block-start: .825rem;
 }
 #app.assess-player .assess-header-tools button,
 #app.assess-player .assess-header-tools a.noextlink,
@@ -297,8 +173,8 @@ body:has(#app.assess-player) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 38px;
-  min-height: 38px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 6px;
   margin: 0;
   border: 1px solid transparent;
@@ -331,8 +207,8 @@ body:has(#app.assess-player) {
   color: var(--ap-ink);
   font-variant-numeric: tabular-nums;
   padding: 7px 10px;
-  margin: 0;
-  min-height: 40px;
+  margin: .825rem 0 0;
+  min-height: 44px;
   cursor: pointer;
 }
 #app.assess-player #timerbox span {
@@ -399,25 +275,20 @@ body:has(#app.assess-player) {
   width: 100%;
 }
 #app.assess-player .menubutton button {
-  min-height: 40px;
+  min-height: 44px;
   height: 100%;
   min-width: 0;
   max-width: 100%;
-  padding: 8px 12px;
-  background: var(--ap-surface);
-  color: var(--ap-ink);
-  border: 1px solid var(--ap-border-strong);
-  border-radius: var(--ap-radius);
   text-align: left;
-  font-weight: 600;
   overflow-wrap: anywhere;
 }
-#app.assess-player .menubutton button:hover {
-  background: var(--ap-soft);
-}
 #app.assess-player .menubutton button.nobutton {
+  justify-content: center;
+  min-width: 44px;
   border: 0;
   padding: 0;
+  background: none;
+  color: var(--stem-action);
 }
 #app.assess-player .menubutton ul {
   border: 1px solid var(--ap-border);
@@ -449,12 +320,11 @@ body:has(#app.assess-player) {
 }
 #app.assess-player #qprev,
 #app.assess-player #qnext {
-  flex: 0 0 42px;
-  width: 42px;
-  min-width: 42px;
+  flex: 0 0 44px;
+  width: 44px;
+  min-width: 44px;
   padding: 0;
   margin: 0;
-  min-height: 40px;
 }
 #app.assess-player #skip-question-select #qprev,
 #app.assess-player #drill-question-select #qprev {
@@ -484,8 +354,16 @@ body:has(#app.assess-player) {
   border: 1px solid var(--ap-border-strong);
   border-radius: var(--ap-radius);
   background: var(--ap-surface);
-  padding: 7px 10px;
+  padding: 9px 12px;
   cursor: pointer;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  min-height: 44px;
+  border-color: var(--stem-control-border);
+  color: var(--stem-action);
+  font: 600 1rem/1.25 var(--stem-ui-font);
 }
 #app.assess-player .dropdown-pane {
   border: 1px solid var(--ap-border);
@@ -528,22 +406,12 @@ body:has(#app.assess-player) {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  min-height: 36px;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--ap-border-strong);
-  border-radius: var(--ap-radius);
-  color: var(--ap-ink);
-  background: var(--ap-surface);
-  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  text-decoration: none;
-}
-#app.assess-player .question-jumper-list button:hover {
-  background: var(--ap-soft);
-  border-color: var(--ap-border-strong);
 }
 #app.assess-player .question-jumper-list button.answered {
   color: var(--ap-accent);
@@ -680,16 +548,6 @@ body:has(#app.assess-player) {
   font-size: 0.9rem;
   font-weight: 600;
 }
-#app.assess-player .seqscoreresult {
-  background: var(--ap-soft);
-  border: 1px solid var(--ap-border);
-  border-radius: var(--ap-radius);
-  padding: 10px 12px;
-}
-#app.assess-player .seqscoreresult.partial {
-  background: #fff9e8;
-  border-color: #ecd291;
-}
 #app.assess-player .question img,
 #app.assess-player .introtext img,
 #app.assess-player .sidepreview img {
@@ -732,12 +590,7 @@ body:has(#app.assess-player) {
   background: var(--ap-surface);
 }
 #app.assess-player .scoreresult {
-  border: 1px solid var(--ap-border);
-  border-top-width: 3px;
-  border-radius: var(--ap-radius);
-  padding: 12px 14px;
   margin: 16px 0 0;
-  background: var(--ap-soft);
 }
 #app.assess-player .scoreresult p {
   padding: 3px 0;
@@ -747,31 +600,10 @@ body:has(#app.assess-player) {
   background: none;
   padding: 0;
   min-height: 44px;
-  color: var(--stem-action);
-  text-decoration: underline;
 }
 #app.assess-player .stem-slow {
   margin: 8px 0 0;
   color: var(--ap-muted);
-}
-#app.assess-player .scoreresult.correct {
-  background: #f1faf4;
-  border-color: #a9d7b9;
-  border-top-color: #2c8a4d;
-}
-#app.assess-player .scoreresult.incorrect {
-  background: #fff4f4;
-  border-color: #efbcbc;
-  border-top-color: #bd3b3b;
-}
-#app.assess-player .scoreresult.partial {
-  background: #fff9e8;
-  border-color: #ecd291;
-  border-top-color: #b87908;
-}
-#app.assess-player .scoreresult.neutral {
-  background: var(--ap-soft);
-  border-top-color: var(--ap-border-strong);
 }
 .question-awaiting-grade {
   display: block;
@@ -815,7 +647,6 @@ body:has(#app.assess-player) {
   border-color: var(--ap-border-strong);
   border-radius: var(--ap-radius-sm);
 }
-#app.assess-player .keybtn,
 #app.assess-player .mq-math-mode .keybtn {
   background: var(--ap-surface);
   border-color: var(--ap-border);
@@ -865,12 +696,12 @@ body:has(#app.assess-player) {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px 14px;
-  border: 1px solid var(--ap-border-strong);
+  border: 1px solid var(--stem-control-border);
   border-radius: var(--ap-radius);
   background: var(--ap-surface);
-  color: var(--ap-ink);
+  color: var(--stem-action);
   font-weight: 600;
   text-decoration: none;
 }
@@ -915,24 +746,6 @@ body:has(#app.assess-player) {
 #app.assess-player .launch-main,
 #app.assess-player .closed-main {
   min-width: 0;
-  max-width: 52rem;
-}
-#app.assess-player .launch-main > h1,
-#app.assess-player .closed-main > h1 {
-  margin: 0 0 16px;
-  font-size: 1.65rem;
-  line-height: 1.25;
-  letter-spacing: -0.02em;
-  overflow-wrap: anywhere;
-}
-#app.assess-player .launch-main > h1::after,
-#app.assess-player .closed-main > h1::after,
-#app.assess-player .summary-header h1::after {
-  content: "";
-  display: block;
-  width: 76px;
-  margin-top: 12px;
-  border-bottom: 2px solid var(--ap-warm);
 }
 #app.assess-player .launch-summary a,
 #app.assess-player .questionpane.introtext a,
@@ -956,7 +769,6 @@ body:has(#app.assess-player) {
   border: 1px solid var(--ap-border);
   border-radius: var(--ap-radius-lg);
 }
-#app.assess-player .assessment-availability,
 #app.assess-player .assessment-preview-options {
   padding: 12px 16px;
   border: 1px solid var(--ap-border);
@@ -1029,25 +841,6 @@ body:has(#app.assess-player) {
 }
 
 /* Summary */
-#app.assess-player .summary-header {
-  display: flex;
-  flex-flow: row wrap;
-  align-items: center;
-  gap: 12px 18px;
-  background: var(--ap-surface);
-  border: 1px solid var(--ap-border);
-  border-radius: var(--ap-radius-lg);
-  box-shadow: var(--ap-shadow);
-  padding: 16px 18px;
-  margin-bottom: 18px;
-}
-#app.assess-player .summary-header h1 {
-  flex: 1 1 320px;
-  margin: 0;
-  font-size: 1.5rem;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
-}
 #app.assess-player .summary-header button {
   margin: 0;
 }
@@ -1055,6 +848,7 @@ body:has(#app.assess-player) {
   display: flex;
   flex-flow: row wrap;
   gap: 8px;
+  margin-block: .825rem 1rem;
 }
 #app.assess-player .summary-main {
   min-width: 0;
@@ -1159,6 +953,7 @@ body:has(#app.assess-player) {
   border: 1px solid var(--ap-border);
   border-radius: var(--ap-radius-lg);
   box-shadow: none;
+  background: var(--ap-surface);
   color: var(--ap-ink);
 }
 #app.assess-player .dialog .pane-header {
@@ -1172,10 +967,17 @@ body:has(#app.assess-player) {
 #app.assess-player .dialog .flexright {
   justify-content: flex-end;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 16px;
 }
-#app.assess-player .dialog .flexright button {
+#app.assess-player .dialog .flexright > button {
   margin: 0;
+}
+/* the two answers to "are you sure" are far enough apart that a slip does not end the quiz */
+@media only screen and (max-width: 480px) {
+  #app.assess-player .dialog .flexright {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 
 /* Claim overlay and other fixed notices remain readable over the player */
@@ -1219,21 +1021,14 @@ body:has(#app.assess-player) {
 }
 
 @media only screen and (max-width: 640px) {
-  #app.assess-player {
-    padding: 14px 12px 42px;
-  }
   #app.assess-player #assess-header {
     display: flex;
     flex-flow: column;
     align-items: stretch;
-    gap: 12px;
-    padding: 14px;
+    gap: 0 12px;
   }
   #app.assess-player .assess-header-title {
     flex-basis: auto;
-  }
-  #app.assess-player #assess-header h1 {
-    font-size: 1.25rem;
   }
   #app.assess-player .assess-header-timer {
     justify-self: start;
@@ -1270,21 +1065,9 @@ body:has(#app.assess-player) {
   #app.assess-player .closed-actions button {
     width: 100%;
   }
-  #app.assess-player .summary-header {
-    padding: 14px;
-  }
-  #app.assess-player .summary-header h1 {
-    flex-basis: 100%;
-    font-size: 1.3rem;
-  }
 }
 
 @media only screen and (max-width: 380px) {
-  #app.assess-player {
-    padding-left: 9px;
-    padding-right: 9px;
-  }
-  #app.assess-player #assess-header,
   #app.assess-player .question-card,
   #app.assess-player .skip-question-card,
   #app.assess-player .questionwrap.questionpane,
@@ -1358,17 +1141,6 @@ body:has(#app.assess-player) {
 #app.assess-player .assess-progress > .assess-progress-retry {
   opacity: 0.4;
 }
-#app.assess-player a.stem-next-due,
-#app.assess-player a.stem-next-due:visited,
-#app.assess-player a.stem-next-due:hover {
-  display: inline-block;
-  padding: 11px 16px;
-  border-radius: var(--ap-radius);
-  background: var(--ap-accent);
-  color: #fff !important;
-  font-weight: 600;
-  text-decoration: none;
-}
 @media only screen and (max-width: 640px) {
   #app.assess-player #assess-header {
     position: relative;
@@ -1376,8 +1148,9 @@ body:has(#app.assess-player) {
   /* with only the menu left, it sits beside the title instead of taking a row */
   #app.assess-player .assess-header-tools:not(:has(> :nth-child(2))) {
     position: absolute;
-    top: 8px;
-    right: 8px;
+    top: 0;
+    right: 0;
+    margin: 0;
     padding: 0;
     border: 0;
   }
@@ -1391,9 +1164,9 @@ body:has(#app.assess-player) {
   font-family: var(--stem-font, Georgia, serif);
 }
 
-/* after turning in, the next assignment is the one button; the other ways out read as links */
+/* after turning in, the next assignment is the one filled button; the way back to the class reads as a link */
 #app.assess-player .summary-header-actions button.linkbutton,
-#app.assess-player .summary-score-total p a:not(.stem-next-due) {
+#app.assess-player .summary-score-total p a:not(.abutton) {
   display: inline-flex; align-items: center; min-height: 44px; border: 0; background: none; padding: 0;
   color: var(--stem-action); text-decoration: underline; font-weight: 400;
 }

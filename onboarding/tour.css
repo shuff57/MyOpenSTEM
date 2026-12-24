@@ -11,16 +11,6 @@
     cursor: pointer;
 }
 
-.stem-paper-shell .stem-onboarding > summary {
-    color: var(--stem-action);
-    background: var(--stem-surface);
-    border-color: var(--stem-border);
-}
-
-.stem-paper-shell .stem-onboarding > summary:hover {
-    background: var(--stem-tint);
-}
-
 .stem-onboarding-dialog {
     box-sizing: border-box;
     inline-size: min(42rem, calc(100% - 1.5rem));

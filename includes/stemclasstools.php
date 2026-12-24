@@ -1,0 +1,59 @@
+<?php
+// "Class tools", the one control on a class page's title row that holds the class's rarely used links.
+// (Students, Gradebook, Messages, Forums and Calendar are the header's tabs.)
+if (!isset($imasroot)) {exit;}
+
+/** The links a teacher gets, as [heading => [[href, label], ...]]. */
+function stemClassTools(int $cid, bool $canImport, bool $newPlayer): array {
+	global $CFG, $myrights;
+	$tools = $CFG['CPS']['leftnavtools'] ?? true;
+	$q = '?cid=' . $cid;
+	$groups = [];
+	$groups[_('Class')] = [['../admin/forms.php?action=modify&id=' . $cid . '&cid=' . $cid, _('Class settings')]];
+	if ($tools !== false && $tools !== 'limited') {
+		$groups[_('Class')][] = ['coursemap.php' . $q, _('Class Map')];
+	}
+	$groups[_('Class')][] = ['../help.php?section=coursemanagement', _('Class help')];
+	if ($tools === 'limited') {
+		$groups[_('Tools')] = [['managestugrps.php' . $q, _('Groups')], ['addoutcomes.php' . $q, _('Outcomes')]];
+	} else if ($tools !== false) {
+		$groups[_('Tools')] = [
+			['coursereports.php' . $q, _('Reports')],
+			['managestugrps.php' . $q, _('Groups')],
+			['addoutcomes.php' . $q, _('Outcomes')],
+			['addrubric.php' . $q, _('Rubrics')],
+			['mergeassess2.php' . $q, _('Merge Assessments')],
+		];
+	}
+	$groups[_('Questions')] = [['manageqset.php' . $q, _('Manage questions')], ['managelibs.php' . $q, _('Libraries')]];
+	if ($canImport) {
+		$groups[_('Questions')][] = ['../admin/exportlib.php' . $q, _('Export Libraries')];
+		$groups[_('Questions')][] = ['../admin/importlib.php' . $q, _('Import Libraries')];
+	}
+	$groups[_('Class Items')] = [['copyitems.php' . $q, _('Copy From...')], ['../admin/ccexport.php' . $q, _('Export')]];
+	if (!isset($CFG['GEN']['noimathasimportfornonadmins']) || $myrights >= 100) {
+		$groups[_('Class Items')][] = ['../admin/importitems2.php' . $q, _('Import')];
+	}
+	$groups[_('Mass Change')] = [
+		[($newPlayer ? 'chgassessments2.php' : 'chgassessments.php') . $q, _('Assessments')],
+		['chgforums.php' . $q, _('Forum settings')],
+		['chgblocks.php' . $q, _('Blocks')],
+		['masschgdates.php' . $q, _('Dates')],
+		['timeshift.php' . $q, _('Time Shift')],
+	];
+	return $groups;
+}
+
+/** The control itself: a button that opens a panel of links. */
+function stemToolPanel(string $label, array $groups): string {
+	$out = '<details class="stem-menu-button noborder stem-class-tools"><summary>' . $label . '</summary>'
+		. '<nav class="stem-tool-panel" aria-label="' . $label . '">';
+	foreach ($groups as $heading => $links) {
+		$out .= '<div>' . (count($groups) > 1 ? '<h2>' . $heading . '</h2>' : '') . '<ul>';
+		foreach ($links as [$href, $text]) {
+			$out .= '<li><a href="' . Sanitize::encodeStringForDisplay($href) . '">' . $text . '</a></li>';
+		}
+		$out .= '</ul></div>';
+	}
+	return $out . '</nav></details>';
+}

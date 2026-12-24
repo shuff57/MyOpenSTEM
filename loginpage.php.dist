@@ -14,7 +14,7 @@ if ($leftHandDevEnabled && isset($_GET['lefthanddevlink'])) {
 if ($linkToken !== null) {
     header('Cache-Control: no-store');
 }
-$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-login.css?v=122323r6\">\n";
+$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-login.css?v=122323r9\">\n";
 $placeinhead .= "<script src=\"$imasroot/javascript/jstz_min.js?v=102226\"></script>";
 if ($linkToken === null && !empty($CFG['allow_passkeys'])) {
     $placeinhead .= "<script src=\"$imasroot/javascript/passkey-login.js?v=121126\"></script>";
@@ -89,7 +89,7 @@ require 'header.php';
                 <?php if ($linkToken !== null) { ?>
                     <input type="hidden" name="lefthanddevLinkToken" value="<?= Sanitize::encodeStringForDisplay($linkToken) ?>">
                 <?php } else if ($leftHandDevEnabled) { ?>
-                    <a class="stem-login-alt" href="<?= $imasroot ?>/lefthanddev.php"><?= _('Sign in with LeftHandDev') ?></a>
+                    <a class="abutton stem-login-alt" href="<?= $imasroot ?>/lefthanddev.php"><?= _('Sign in with LeftHandDev') ?></a>
                 <?php } ?>
                 <?php if ($linkToken === null && !empty($CFG['allow_passkeys'])) { ?>
                     <div id="passkeyentry" style="display:none">
@@ -110,7 +110,7 @@ require 'header.php';
                     );
                     $googleAuthUrl = $googleMgr->getAuthorizationUrl($loginReturnUrl);
                     ?>
-                    <a class="stem-login-alt" href="<?= Sanitize::encodeStringForDisplay($googleAuthUrl) ?>"><?= _('Sign in with Google') ?></a>
+                    <a class="abutton stem-login-alt" href="<?= Sanitize::encodeStringForDisplay($googleAuthUrl) ?>"><?= _('Sign in with Google') ?></a>
                 <?php } ?>
 
                 <input type="hidden" id="tzoffset" name="tzoffset" value="">

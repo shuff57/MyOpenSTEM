@@ -596,7 +596,12 @@ if ($overwriteBody==1) {
 } else {
 ?>
 	<div class=breadcrumb><?php echo $curBreadcrumb ?></div>
-	<div id="headerlistusers" class="pagetitle"><h1><?php echo $pagetitle ?></h1></div>
+	<?php $stemAddByName = isset($defaultUserList) && empty($_COOKIE['fromltimenu']) && !empty($CFG['GEN']['stem_add_students_by_name']); ?>
+	<div id="headerlistusers" class="pagetitle stem-title-row"><h1><?php echo $pagetitle ?></h1>
+		<?php if ($stemAddByName) { ?>
+			<div class="stem-title-actions"><a class="abutton primary" href="addstudents.php?cid=<?= $cid ?>"><?= _('Add students') ?></a></div>
+		<?php } ?>
+	</div>
 <?php
 
 	if (isset($_GET['assigncode'])) {
@@ -808,11 +813,6 @@ if ($overwriteBody==1) {
 	}
 	</script>
 	<script type="text/javascript" src="<?php echo $staticroot ?>/javascript/tablesorter.js?v=120326"></script>
-	<div class="cpmid">
-		<?php $stemAddByName = empty($_COOKIE['fromltimenu']) && !empty($CFG['GEN']['stem_add_students_by_name']); ?>
-		<?php if ($stemAddByName) { ?>
-			<p class="stem-add-first"><a class="abutton primary" href="addstudents.php?cid=<?= $cid ?>"><?= _('Add students') ?></a></p>
-		<?php } ?>
 		<details class="stem-roster-enrollment"<?= !$stemAddByName && !$defaultUserList && $secfilter == -1 ? ' open' : '' ?>>
 			<summary><?= _('More tools') ?></summary>
 			<div class="stem-tool-group" role="group" aria-label="<?= _('Roster tools') ?>">
@@ -856,7 +856,6 @@ if ($overwriteBody==1) {
 	echo '</div>';
 			?>
 		</details>
-	</div>
 	<?php
 	if ($hassection) {
 		echo '<div class="stem-gradebook-filters"><label>'._('Section').' '.$sectionselect.'</label></div>';
@@ -989,7 +988,7 @@ if ($overwriteBody==1) {
 				echo '<a href="gradebook.php?cid='.$cid.'&amp;stu='.$studentUserId.'"><span class="' . $lineclass . 'pii-full-name" id="u'.$ln.'">'.$nameline.'</span></a></th>';
 				echo '<td class="stem-roster-actcell">'.$icons;
 				?>
-				<details class="stem-roster-row-actions">
+				<details class="stem-roster-row-actions stem-menu-button noborder">
 					<summary aria-label="<?= Sanitize::encodeStringForDisplay(sprintf(_('Actions for %s'), $line['FirstName'].' '.$line['LastName'])) ?>"><?= _('Actions') ?></summary>
 					<ul>
 						<li><a href="listusers.php?cid=<?= $cid ?>&amp;chgstuinfo=true&amp;uid=<?= $studentUserId ?>"><?= _('Reset password or edit details') ?></a></li>

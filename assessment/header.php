@@ -89,8 +89,9 @@ if (isset($_SESSION['coursetheme'])) {
 $stemReporting = !empty($showReportingTheme) &&
     !in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true);
 if ($stemReporting) {
-    echo '<link rel="stylesheet" media="screen" href="'.$staticroot.'/myopenstem-theme.css?v=122323r6">';
-    echo '<link rel="stylesheet" media="screen" href="'.$staticroot.'/course/stem-reporting.css?v=122323r6">';
+    echo '<link rel="stylesheet" media="screen" href="'.$staticroot.'/myopenstem-theme.css?v=122323r9">';
+    echo '<link rel="stylesheet" media="screen" href="'.$staticroot.'/course/stem-reporting.css?v=122323r9">';
+    echo '<link rel="stylesheet" media="screen" href="'.$staticroot.'/myopenstem-frame.css?v=122323r9">';
 }
 echo '<link rel="stylesheet" href="'.$staticroot.'/handheld.css?v=101817" media="handheld,only screen and (max-width:480px)"/>';
 if (!empty($isdiag)) {
@@ -250,11 +251,11 @@ if (isset($_SESSION['ltiitemtype'])) {
 	</script>';
 	}
 echo '</head>';
-$reportingClass = $stemReporting ? ' stem-reporting' : '';
+$reportingClass = $stemReporting ? ' stem-reporting stem-paper-shell' : '';
 if (!empty($isfw)) {
 	echo "<body class=\"fw$isfw$reportingClass\">\n";
 } else if ($stemReporting) {
-	echo '<body class="stem-reporting">';
+	echo '<body class="stem-reporting stem-paper-shell">';
 } else {
 	echo "<body>\n";
 }

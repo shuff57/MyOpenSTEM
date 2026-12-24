@@ -1075,27 +1075,23 @@ if ($overwriteBody==1) {
 ?>
 
 	<div class=breadcrumb><?php echo $curBreadcrumb  ?></div>
-	<div id="headeraddassessment" class="pagetitle">
+	<div id="headeraddassessment" class="pagetitle stem-title-row">
 		<h1><?php echo $pageh1; ?></h1>
-	</div>
-
 	<?php
 	if (isset($_GET['id'])) {
-		echo '<div class="stem-settings-links"><span class="column">';
+		echo '<div class="stem-title-actions">';
 		printf('<a class="abutton" href="addquestions2.php?aid=%d&amp;cid=%s" onclick="return confirm(\''
             . _('This will discard any changes you have made on this page').'\');">'
             . _('Questions').'</a>', Sanitize::onlyInt($_GET['id']), $cid);
-		echo '</span>';
 		if ($line['password'] !== '') {
-			echo '<span class="column">';
-			printf('<a href="assessonetime.php?aid=%d&amp;cid=%s" onclick="return confirm(\''
+			printf('<a class="abutton" href="assessonetime.php?aid=%d&amp;cid=%s" onclick="return confirm(\''
 				. _('This will discard any changes you have made on this page').'\');">'
 				. _('One-time Passwords').'</a>', Sanitize::onlyInt($_GET['id']), $cid);
-			echo '</span>';
 		}
-		echo '<br class=clear /></div>';
+		echo '</div>';
 	}
 	?>
+	</div>
 	<?php echo $page_isTakenMsg ?>
 
 	<form method=post id="addform" action="<?php echo $page_formActionTag ?>">

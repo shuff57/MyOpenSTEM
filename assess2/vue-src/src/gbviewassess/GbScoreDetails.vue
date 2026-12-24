@@ -88,7 +88,7 @@
       :show="showfeedback"
       :canedit = "canedit"
       :useeditor = "useEditor"
-      :label = "ownWork ? $t('gradebook-teacher_comment') : null"
+      :label = "ownWork ? $t('gradebook-teacher_said') : null"
       ref = "fbbox"
       :qn = "qn"
       :value = "qdata.feedback"
