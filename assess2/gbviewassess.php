@@ -45,7 +45,7 @@ if ($isltilimited || $inTreeReader) {
 }
 
 $placeinhead = '<script type="text/javascript">var APIbase = "'.$GLOBALS['basesiteurl'].'/assess2/";</script>';
-$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=DY_e-tRc" />';
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=DEHBtIAM" />';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
 $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
 $placeinhead .= '<script src="'.$staticroot.'/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
@@ -78,6 +78,13 @@ if (($from=='waiting' || $from=='') && isset($teacherid)) {
     $placeinhead .= '<script>var stemNextWaiting = ' . json_encode([
       'url' => $GLOBALS['basesiteurl'] . '/' . stemWaitingUrl($cid, $item),
       'name' => $item['student'],
+      // everyone still waiting, so nobody passed over is out of reach
+      'waiting' => array_map(function ($other) use ($cid, $aid, $here, $item) {
+        return ['name' => $other['student'], 'assignment' => $other['aid'] != $aid ? $other['assignment'] : '',
+          'url' => $GLOBALS['basesiteurl'] . '/' . stemWaitingUrl($cid, $other),
+          'here' => $other['aid'] == $aid && $other['uid'] == $here,
+          'next' => $other['aid'] == $item['aid'] && $other['uid'] == $item['uid']];
+      }, $list),
       'left' => count(array_filter($list, function ($other) use ($aid, $here) {
         return $other['aid'] != $aid || $other['uid'] != $here;
       }))], JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) . ';</script>';
@@ -143,11 +150,11 @@ if (preg_match('/Chrome\/(\d+)/', $_SERVER['HTTP_USER_AGENT'] ?? '', $matches)) 
     $isOldChrome = $chromeVersion < 105;
 }
 if ($isOldChrome) {
-  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/gbviewassess-legacy.js?v=D3BjcVMg"></script>';
+  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/gbviewassess-legacy.js?v=BlTaDvSR"></script>';
 } else {
 ?>
-<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess.js?v=dkqSkxpT"></script>
-<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess-legacy.js?v=D3BjcVMg"></script>
+<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess.js?v=DhYwa8aQ"></script>
+<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess-legacy.js?v=BlTaDvSR"></script>
 <?php
 }
 $placeinfooter = '<div id="ehdd" class="ehdd" style="display:none;">

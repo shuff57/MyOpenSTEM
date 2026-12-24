@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 import traceback
+import zlib
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from urllib.parse import urlencode
@@ -293,20 +294,49 @@ def check_may_need_help(browser):
 
 
 def check_gradebook_readable(browser):
-    """On a phone the gradebook columns stay readable, and unscored answers aren't shown as zeros."""
+    """A phone lists the students, a wider screen has the table with readable columns, and unscored answers are no zeros."""
     context, page = open_page(browser, "phone", "rrivera")
+    go(page, "/course/gradebook.php?cid=1")
+    rows = page.locator("#myTable tbody tr")
+    rows.first.wait_for()
+    assert rows.count() == 9 and overflow(page) <= 0, "the page itself scrolls sideways"
+    assert page.get_by_role("link", name="Grade work (4 waiting)").count() == 1, "the gradebook does not say what waits"
+    # every student's name, percent and what is missing or waiting is on the screen, without scrolling sideways
+    for row in rows.all():
+        total = row.locator(".stem-row-total")
+        box, edge = total.bounding_box(), row.bounding_box()
+        assert box["x"] >= 0 and box["x"] + box["width"] <= min(390, edge["x"] + edge["width"] + 1), "a total is off the screen"
+        assert row.locator("a").first.bounding_box()["x"] < box["x"] and edge["height"] <= 80, (row.inner_text(), edge)
+    said = {who: rows.filter(has_text=who).inner_text() for who in ("Whitfield", "Brooks", "Nair", "Chen")}
+    assert "may need help" in said["Whitfield"] and "2 missing" in said["Whitfield"], said
+    assert "may need help" in said["Brooks"] and "1 missing" in said["Brooks"] and "1 to grade" in said["Nair"], said
+    assert "missing" not in said["Chen"] and "to grade" not in said["Chen"] and "help" not in said["Chen"], said
+    shown = page.locator("#myTable tbody td:visible")
+    assert shown.count() == 0, "the wide table's cells are in the list"
+    # one assignment at a time
+    page.locator("#stem-gb-pick").select_option(label="Explain your reasoning")
+    assert shown.count() == 9 and shown.filter(has_text="To grade").count() == 4, "unscored answers look like zeros: %s" % shown.all_inner_texts()
+    assert shown.filter(has_text="Missing").count() == 3 and overflow(page) <= 0, shown.all_inner_texts()
+    page.locator("#stem-gb-pick").select_option(index=0)
+    assert shown.count() == 0, "the list does not come back"
+    page.locator("#stem-gb-sort").select_option(label="Lowest first")
+    totals = [int(n) for n in re.findall(r"(\d+)%", " ".join(rows.nth(n).locator(".stem-row-total").inner_text() for n in range(8)))]
+    assert totals == sorted(totals) and totals[0] < totals[-1], "lowest first does not sort: %s" % totals
+    # the whole row opens the student
+    edge = rows.filter(has_text="Whitfield").bounding_box()
+    page.mouse.click(edge["x"] + edge["width"] / 2, edge["y"] + edge["height"] - 8)
+    page.wait_for_url("**&stu=*")
+    assert page.locator("h1").inner_text() == "Sam Whitfield"
+    context.close()
+
+    context, page = open_page(browser, "tablet", "rrivera")
     go(page, "/course/gradebook.php?cid=1")
     heading = page.locator("#myTable thead th", has_text="Linear equations practice")
     heading.wait_for()
     assert heading.bounding_box()["width"] >= 80, "column headings squeezed"
     assert page.locator("#myTable tbody td", has_text="To grade").count() == 4, "unscored answers look like zeros"
-    assert page.locator(".stem-row-total").first.is_visible(), "the total is only at the far right"
     assert page.get_by_role("link", name="Grade work (4 waiting)").count() == 1, "the gradebook does not say what waits"
     assert overflow(page) <= 0, "the page itself scrolls sideways"
-    name = page.locator("#myTable tbody th", has_text="Whitfield")
-    total = name.locator(".stem-row-total").bounding_box()
-    edge = name.bounding_box()
-    assert total["x"] + total["width"] <= edge["x"] + edge["width"] + 1, "the total spills into the next column"
     sam = page.locator("#myTable tbody tr", has_text="Whitfield")
     assert sam.locator(".stem-missing").count() == 2, "past-due work not turned in does not say Missing"
     assert page.get_by_role("button", name="Sort Linear equations practice").count() == 1, "sorting lost the column's name"
@@ -364,11 +394,11 @@ def check_grading_list(browser):
     rows.first.wait_for()
     assert rows.count() == 4 and "Priya Nair" in " ".join(rows.all_inner_texts()), rows.all_inner_texts()
     assert overflow(page) <= 0, "the list is wider than the screen"
-    page.get_by_role("link", name="Start grading").click()
+    page.get_by_role("link", name="Grade 4 answers").click()
     page.wait_for_url("**/gbviewassess.php?*from=waiting")
     page.locator(".breadcrumb a", has_text="To grade").click()
     page.wait_for_url("**/course/report-ungraded.php?cid=1")
-    page.get_by_text("Search for other work").click()
+    page.get_by_text("Find other work or change a score").click()
     page.get_by_label("An assessment score of zero").check()
     page.get_by_role("button", name="Search submissions").click()
     page.locator("#grade-search-results li").first.wait_for()
@@ -488,6 +518,156 @@ def check_grading_screen(browser):
                 context.close()
     finally:
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
+
+
+def record(aid, uid):
+    """What the database holds for one student's work: the score, the status and the work itself, and how often it was logged."""
+    score, status, packed = database(ask="SELECT score,status,HEX(scoreddata) FROM imas_assessment_records WHERE "
+                                         "assessmentid=%d AND userid=%d" % (aid, uid))[0]
+    logged = database(ask="SELECT COUNT(*) FROM imas_teacher_audit_log WHERE action='Change Grades' AND itemid=%d" % aid)[0][0]
+    return float(score), status, json.loads(zlib.decompress(bytes.fromhex(packed))), logged
+
+
+def check_save_once(browser):
+    """However often one save is sent, there is one score, one comment and one log entry, the same as from a single save.
+
+    Changes scores, so it restores the seed data when it's done."""
+    everyone = "SELECT assessmentid,userid,score,status,lastchange,MD5(scoreddata) FROM imas_assessment_records " \
+        "WHERE NOT (assessmentid=2 AND userid=7) ORDER BY assessmentid,userid"
+    send = """([number, score]) => window.$.ajax({url: 'gbsave.php?cid=1&aid=2&uid=7', type: 'POST', dataType: 'json',
+        data: {scores: JSON.stringify({'0-0-0-0': score}), feedback: JSON.stringify({'0-0-0': '<p>Good start.</p>'}),
+               practice: 0, save: 'abcdefgh12-' + number}}).then(answer => answer)"""
+    screen = "/assess2/gbviewassess.php?cid=1&aid=2&uid=7"
+
+    def grade(page):
+        page.locator("#scorebox0").fill("7")
+        page.locator(".scoredetails .fbbox").first.click()
+        page.keyboard.type("Good start.")
+        page.get_by_role("button", name="Save Changes").click()
+
+    try:
+        restore()
+        others = database(ask=everyone)
+        attempts = record(2, 7)[2]
+        context, page = open_page(browser, "laptop", "rrivera")
+        go(page, screen)
+        grade(page)
+        page.locator(".gb-saved", has_text="left.").wait_for()
+        once = record(2, 7)
+        assert once[0] == 7 and once[3] == 1, once
+        go(page, "/course/gradebook.php?cid=1")
+        book = page.locator("#myTable").inner_text()
+        context.close()
+        same = lambda work: {**work, "gbsaves": None}  # which saves were seen is the one thing that may differ
+
+        # the server records a save whose answer is lost; the page says so, and trying again changes nothing more
+        for lost in ("fails", "never comes"):
+            restore()
+            context, page = open_page(browser, "phone", "rrivera")
+            page.clock.install()
+            sent = []
+
+            def answer(route):
+                sent.append(route.request.post_data)
+                if len(sent) > 1:
+                    route.continue_()
+                    return
+                route.fetch()  # the server has it
+                if lost == "fails":
+                    route.abort()
+            page.route("**/gbsave.php*", answer)
+            go(page, screen)
+            page.locator("#scorebox0").wait_for()
+            grade(page)
+            if lost == "fails":
+                page.locator(".gb-saved", has_text="Not saved").wait_for()
+            else:
+                page.wait_for_function("document.querySelector('.gb-savebar').textContent.includes('Saving')")
+                assert page.locator(".gb-savebar button").count() == 1, "more than the pressed button shows during a save"
+                assert page.evaluate("document.querySelector('#scorebox0').closest('[inert]') !== null"), \
+                    "a score can be changed while it is on its way"
+                page.clock.run_for(7000)
+                assert re.search("Still saving .*[678].* s", page.locator(".gb-savebar").inner_text()), page.locator(".gb-savebar").inner_text()
+                assert page.get_by_role("button", name="Try again").count() == 0, "asked to send it again too soon"
+                page.clock.run_for(10000)
+            page.get_by_role("button", name="Try again").click()
+            page.locator(".gb-saved", has_text="left.").wait_for()
+            assert len(sent) == 2 and re.findall(r'name="save"\s+(\S+)', sent[0]) == re.findall(r'name="save"\s+(\S+)', sent[1]) != [], \
+                "the second try is not marked as the same save"
+            again = record(2, 7)
+            assert again[0] == once[0] and again[1] == once[1] and again[3] == 1, (lost, again[0], again[1], again[3])
+            assert same(again[2]) == same(once[2]), "sending it twice left something else: " + lost
+            assert [len(v["questions"][0]["question_versions"]) for v in again[2]["assess_versions"]] == \
+                [len(v["questions"][0]["question_versions"]) for v in attempts["assess_versions"]], "an extra attempt"
+            assert page.locator("#scorebox0").input_value() == "7"
+            context.close()
+
+        # the same save four times at once, then a later one, then the first arriving late
+        restore()
+        context, page = open_page(browser, "laptop", "rrivera")
+        go(page, screen)
+        page.locator("#scorebox0").wait_for()
+        answers = page.evaluate("async () => Promise.all([1, 1, 1, 1].map(n => (%s)([n, 0.7])))" % send)
+        assert [float(a["gbscore"]) for a in answers] == [7] * 4 and record(2, 7)[3] == 1, answers
+        assert same(record(2, 7)[2]) == same(once[2]), "four copies at once left something else"
+        go(page, "/course/gradebook.php?cid=1")
+        assert page.locator("#myTable").inner_text() == book, "the gradebook is not what one save leaves"
+        go(page, screen)
+        page.locator("#scorebox0").wait_for()
+        assert float(page.evaluate(send, [2, 0.9])["gbscore"]) == 9
+        assert float(page.evaluate(send, [1, 0.7])["gbscore"]) == 9, "an old save undid a newer one"
+        assert (record(2, 7)[0], record(2, 7)[3]) == (9, 2)
+        assert database(ask=everyone) == others, "another student's work changed"
+        context.close()
+    finally:
+        restore()
+
+
+def check_student_page(browser):
+    """One student's grades: every row opens the work, and its menu excuses that row alone."""
+    excused = "SELECT userid,typeid FROM imas_excused"
+    try:
+        for size in SIZES:
+            context, page = open_page(browser, size, "rrivera")
+            page.on("dialog", lambda dialog: dialog.accept())
+            go(page, "/course/gradebook.php?cid=1&stu=6")
+            assert page.locator("h1").inner_text() == "Devon Brooks" and overflow(page) <= 0, size
+            assert "low scores" in page.locator(".stem-standing").inner_text(), "nothing says why the student is listed"
+            assert page.get_by_role("button", name="Message Devon").is_visible(), "no way to write to the student"
+            assert page.locator("#qform input[type=checkbox]:visible").count() == 0, "tick boxes before anyone asks for them"
+            rows = page.locator("#qform table.gbstu:not(.gbtot) tbody tr")
+            assert rows.locator("th a").count() == rows.count() == 4, "an assignment cannot be opened from its row"
+            if size == "phone":
+                assert max(row.bounding_box()["height"] for row in rows.all()) <= 90, "a row takes more than its lines"
+            row = rows.filter(has_text="Explain your reasoning")
+            row.locator("summary").click()
+            panel = row.locator(".stem-tool-panel").bounding_box()
+            assert panel["x"] >= 0 and panel["x"] + panel["width"] <= SIZES[size][0], (size, panel)
+            row.get_by_role("button", name="Excuse").click()
+            page.wait_for_load_state("networkidle")
+            assert database(ask=excused) == [[6, 2]], "%s: excused %s" % (size, database(ask=excused))
+            go(page, "/course/gradebook.php?cid=1&stu=6")
+            row.locator("summary").click()
+            row.get_by_role("button", name="Un-excuse").click()
+            page.wait_for_load_state("networkidle")
+            assert database(ask=excused) == [], "%s: %s" % (size, database(ask=excused))
+
+            go(page, "/course/gradebook.php?cid=1&stu=6")
+            page.locator(".stem-class-tools > summary").click()
+            page.get_by_role("link", name="Select several assignments").click()
+            several = page.get_by_role("button", name="Give more time")
+            assert page.locator("#qform input[type=checkbox]:visible").count() == 4 and overflow(page) <= 0, size
+            assert page.locator("#stem-gb-bulk button.stem-needs-tick:enabled").count() == 0, "acts on nothing"
+            rows.nth(1).locator("input[type=checkbox]").check()
+            assert page.locator("#stem-gb-bulk .stem-ticked").inner_text() == "1"
+            page.locator("#stem-gb-bulk").get_by_role("button", name="Done").click()
+            assert page.locator("#qform input[type=checkbox]:visible").count() == 0, "Done leaves the boxes"
+            page.get_by_role("button", name="Next", exact=True).click()
+            page.wait_for_url("**stu=*")
+            page.wait_for_function("document.querySelector('h1').textContent !== 'Devon Brooks'")
+            context.close()
+    finally:
+        restore()
 
 
 def check_add_students(browser):
@@ -758,12 +938,11 @@ def check_group_points(browser):
             page.wait_for_timeout(500)
             assert points(4) == [9999, 20, 9999], "opening the page changed the points: %s" % points(4)
             assert overflow(page) <= 0, size
-            if size == "laptop":  # a phone shows no table heading, where the default is
-                with page.expect_response("**/addquestionssave.php**"):
-                    page.get_by_label("Default").fill("5")
-                    page.get_by_label("Default").press("Tab")
-                page.wait_for_function("document.getElementById('pttotal').textContent === '30'")
-                assert points(4) == [9999, 20, 9999], points(4)
+            with page.expect_response("**/addquestionssave.php**"):
+                page.get_by_label("Default").fill("5")
+                page.get_by_label("Default").press("Tab")
+            page.wait_for_function("document.getElementById('pttotal').textContent === '30'")
+            assert points(4) == [9999, 20, 9999], points(4)
             with page.expect_response("**/addquestionssave.php**"):
                 page.get_by_label("Points for questions in group").fill("7")
                 page.get_by_label("Points for questions in group").press("Tab")

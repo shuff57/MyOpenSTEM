@@ -187,6 +187,6 @@ function stemFeedbackSign($label = null)
 {
     $label = Sanitize::encodeStringForDisplay($label ?? _('has feedback'));
     return ' <span class="stem-feedback-sign"' . ($label === '' ? '' : ' title="' . $label . '"') . '>'
-        . '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.5 2.5h11v8h-6l-3 3v-3h-2z"/></svg>'
+        . '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true" focusable="false"><path d="M2.5 2.5h11v8h-6l-3 3v-3h-2z"/></svg>'
         . ($label === '' ? '' : '<span class="sr-only">' . $label . '</span>') . '</span>';
 }

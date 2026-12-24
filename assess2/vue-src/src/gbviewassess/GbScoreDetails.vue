@@ -46,29 +46,21 @@
         <span v-if="!canedit">)</span>
       </span>
       <strong v-if="hasBadScore" class="noticetext" role="alert">{{ $t('gradebook-enter_number') }}</strong>
-      <button
-        v-if="canedit && !isPractice"
-        type="button"
-        @click="allFull"
-        class="slim"
-      >
-        {{ fullCreditLabel }}
-      </button>
-      <button
-        v-if="canedit && hasManual && !isPractice"
-        type="button"
-        @click="manualFull"
-        class="slim"
-      >
-        {{ $t('gradebook-full_manual_parts') }}
-      </button>
+      <!-- an answer that waited for a grade keeps its quick scores; for one already scored they are in the menu -->
+      <span v-if="canedit && !isPractice && waited" class="gb-quick">
+        <button type="button" class="slim" @click="giveCredit(0)">{{ $t('gradebook-no_credit') }}</button>
+        <button type="button" class="slim" @click="giveCredit(0.5)">{{ $t('gradebook-half_credit') }}</button>
+        <button v-if="hasManual" type="button" class="slim" @click="manualFull">{{ $t('gradebook-full_manual_parts') }}</button>
+        <button v-else type="button" class="slim" @click="allFull">{{ $t('gradebook-full_credit') }}</button>
+      </span>
       <button
         v-if="canedit && !isPractice && showfeedback === false"
         type="button"
-        class="slim"
+        class="slim gb-fbadd"
         @click="revealFeedback"
       >
-        {{ $t('gradebook-add_feedback') }}
+        <icons name="forum" size="small" alt=""/>
+        <span class="gb-fbadd-word">{{ $t('gradebook-add_feedback') }}</span>
       </button>
       <menu-button
         v-if="canedit"
@@ -83,6 +75,7 @@
           <span class="sr-only">{{ $t('gradebook-more_for', { n: qn + 1 }) }}</span>
         </template>
       </menu-button>
+      <small v-if="canedit && !isPractice && waited" class="gb-enter">{{ $t('gradebook-enter_saves') }}</small>
     </div>
     <gb-feedback
       :show="showfeedback"
@@ -216,6 +209,8 @@ export default {
     return {
       curScores: [],
       showfeedback: false,
+      version: '', // which version of the question is on screen
+      waited: false, // this version was waiting for a grade when it came on screen
       showAllTries: false,
       showPenalties: false,
       showAutosaves: false,
@@ -339,7 +334,27 @@ export default {
       return store.APIbase + '../course/sendmsgmodal.php?' + qs;
     },
     moreOptions () {
-      const out = [
+      const out = [];
+      if (!this.isPractice && !this.waited) {
+        out.push({ label: this.fullCreditLabel, onclick: () => this.allFull() });
+        if (this.hasManual) {
+          out.push({ label: this.$t('gradebook-full_manual_parts'), onclick: () => this.manualFull() });
+        }
+        out.push({ label: this.$t('gradebook-half_credit'), onclick: () => this.giveCredit(0.5) },
+          { label: this.$t('gradebook-no_credit'), onclick: () => this.giveCredit(0) });
+      } else if (!this.isPractice && this.hasManual) {
+        out.push({ label: this.fullCreditLabel, onclick: () => this.allFull() });
+      }
+      if (store.assessInfo?.can_message) {
+        out.push({
+          label: this.$t('gradebook-use_in_msg'),
+          link: this.useInMsg,
+          popup: true,
+          popupwidth: 600,
+          popupheight: 'auto'
+        });
+      }
+      out.push(
         {
           label: this.$t('gradebook-view_edit') + ' ID ' + this.qdata.qsetid + ' Seed ' + this.qdata.seed,
           link: this.questionEditUrl
@@ -353,16 +368,7 @@ export default {
           popupwidth: 600,
           popupheight: 'auto'
         }
-      ];
-      if (store.assessInfo?.can_message) {
-        out.unshift({
-          label: this.$t('gradebook-use_in_msg'),
-          link: this.useInMsg,
-          popup: true,
-          popupwidth: 600,
-          popupheight: 'auto'
-        });
-      }
+      );
       if (!this.isPractice && this.isLastVersion) {
         out.push({
           label: this.$t('gradebook-clear_qwork'),
@@ -499,22 +505,35 @@ export default {
     updateFeedback (val) {
       actions.setFeedback(this.qn, val);
     },
+    // a button's score takes the place of whatever is in the box, a typing mistake too
+    putScore (i, score) {
+      this.curScores[i] = score;
+      delete store.badScores[this.qn + '-' + i];
+      actions.setScoreOverride(this.qn, i, score / this.partPoss[i]);
+    },
+    isManual (i) {
+      return this.qdata.parts[i]?.req_manual === true;
+    },
     allFull () {
       for (let i = 0; i < this.answeights.length; i++) {
-        if (this.curScores[i] === 'N/A' || this.curScores[i] < this.partPoss[i]) {
-          this.curScores[i] = this.partPoss[i];
-          actions.setScoreOverride(this.qn, i, this.curScores[i] / this.partPoss[i]);
+        // more than full credit stays
+        if (this.partPoss[i] > 0 && !(this.curScores[i] >= this.partPoss[i])) {
+          this.putScore(i, this.partPoss[i]);
         }
       }
     },
     manualFull () {
       for (let i = 0; i < this.answeights.length; i++) {
-        if (this.qdata.parts[i] && this.qdata.parts[i].hasOwnProperty('req_manual') &&
-          this.qdata.parts[i].req_manual === true &&
-          (this.curScores[i] === 'N/A' || this.curScores[i] < this.partPoss[i])
-        ) {
-          this.curScores[i] = this.partPoss[i];
-          actions.setScoreOverride(this.qn, i, this.curScores[i] / this.partPoss[i]);
+        if (this.partPoss[i] > 0 && this.isManual(i) && !(this.curScores[i] >= this.partPoss[i])) {
+          this.putScore(i, this.partPoss[i]);
+        }
+      }
+    },
+    // the same share of every part; with parts the computer scored, only of those a person scores
+    giveCredit (share) {
+      for (let i = 0; i < this.answeights.length; i++) {
+        if (this.partPoss[i] > 0 && (!this.hasManual || this.isManual(i))) {
+          this.putScore(i, Math.round(1000 * share * this.partPoss[i]) / 1000);
         }
       }
     },
@@ -553,8 +572,13 @@ export default {
         }
       }
       this.curScores = out;
+      const version = store.curAver + '-' + store.curQver[this.qn] + '-' + store.ispractice;
+      const same = version === this.version;
+      this.version = version;
+      this.waited = this.canedit && (this.ungraded || (same && this.waited));
+      // once open the box stays open after a save, so nothing on the page moves
       this.showfeedback = (this.qdata.hasOwnProperty('feedback') && this.qdata.feedback.length > 0) ||
-        (this.canedit && this.ungraded);
+        this.waited || (same && this.showfeedback);
     },
     showRubric (pn) {
       if (!window.imasrubrics) {

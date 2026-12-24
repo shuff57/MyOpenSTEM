@@ -61,16 +61,23 @@
 		list.style.left = Math.max(8, button.right - list.offsetWidth) + 'px';
 	}
 	function placeOpen() { Array.prototype.forEach.call(table.querySelectorAll('.stem-roster-row-actions[open]'), place); }
-	table.addEventListener('toggle', function (event) { // it does not bubble, so catch it on the way down
-		if (!event.target.matches('.stem-roster-row-actions')) { return; } // the list itself tells when it shows, too
-		var list = event.target.querySelector('ul');
-		if (event.target.open) {
-			if (list.showPopover) { list.popover = 'manual'; list.showPopover(); }
-			place(event.target);
-		} else if (list.hidePopover && list.popover) {
-			list.hidePopover();
-		}
-	}, true);
+	// placed as it opens and not at the later "toggle" event, so it is never drawn anywhere else first
+	new MutationObserver(function (changes) {
+		changes.forEach(function (change) {
+			var menu = change.target;
+			if (!menu.matches('.stem-roster-row-actions')) { return; }
+			var list = menu.querySelector('ul');
+			if (menu.open) {
+				if (list.showPopover) {
+					list.popover = 'manual';
+					if (!list.matches(':popover-open')) { list.showPopover(); }
+				}
+				place(menu);
+			} else if (list.popover && list.matches(':popover-open')) {
+				list.hidePopover();
+			}
+		});
+	}).observe(table, { subtree: true, attributeFilter: ['open'] });
 	window.addEventListener('scroll', placeOpen, true);
 	window.addEventListener('resize', placeOpen);
 }());

@@ -298,7 +298,8 @@ require_once '../includes/checkdata.php';
 			exit;
 		}
 		echo '<div id="headermasssend" class="pagetitle">';
-		echo "<h2>Send Mass ".Sanitize::encodeStringForDisplay($sendtype)."</h2>\n";
+		$n = count($_POST['checked']);
+		echo '<h1>', $sendtype === 'Message' ? ($n == 1 ? _('Message 1 student') : sprintf(_('Message %d students'), $n)) : _('Email students'), "</h1>\n";
 		echo '</div>';
 		if ($calledfrom=='lu') {
 			echo "<form method=post action=\"listusers.php?cid=$cid&masssend=".Sanitize::encodeUrlParam($sendtype)."\">\n";
