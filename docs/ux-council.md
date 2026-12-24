@@ -157,12 +157,16 @@ sections higher up:
 | Grading 6, 2026-12-23 | B, decisions and memory | Cognitive Load, Hick, Miller, Serial Position, Tesler | 7.55 | 7.5 | 7.1 | 7.3 | fc17e1b08 |
 | Grading 6, 2026-12-23 | C, familiar patterns and forgiving input | Jakob, Postel | 7.75 | 8.1 | 7.7 | 7.9 | fc17e1b08 |
 | Grading 6, 2026-12-23 | D, time, progress and the end | Doherty, Goal-Gradient, Zeigarnik, Peak-End | 8.2 | 7.9 | 8.2 | 8.05 | fc17e1b08 |
-| Grading 7, 2026-12-23 | A, perception and layout | Aesthetic-Usability, Proximity, Von Restorff, Fitts | 7.45 | 7.4 | 7.4 | 7.4 | 7e4faf355 |
-| Grading 7, 2026-12-23 | B, decisions and memory | Cognitive Load, Hick, Miller, Serial Position, Tesler | 7.3 | 7.5 | 7.6 | 7.55 | 7e4faf355 |
-| Grading 7, 2026-12-23 | C, familiar patterns and forgiving input | Jakob, Postel | 7.9 | 7.9 | 8.2 | 8.05 | 7e4faf355 |
-| Grading 7, 2026-12-23 | D, time, progress and the end | Doherty, Goal-Gradient, Zeigarnik, Peak-End | 8.05 | 8.1 | 8.4 | 8.25 | 7e4faf355 |
+| Grading 7, earlier score in view, 2026-12-23 | A, perception and layout | Aesthetic-Usability, Proximity, Von Restorff, Fitts | 7.45 | 7.4 | 7.4 | 7.4 | 7e4faf355 |
+| Grading 7, earlier score in view, 2026-12-23 | B, decisions and memory | Cognitive Load, Hick, Miller, Serial Position, Tesler | 7.3 | 7.5 | 7.6 | 7.55 | 7e4faf355 |
+| Grading 7, earlier score in view, 2026-12-23 | C, familiar patterns and forgiving input | Jakob, Postel | 7.9 | 7.9 | 8.2 | 8.05 | 7e4faf355 |
+| Grading 7, earlier score in view, 2026-12-23 | D, time, progress and the end | Doherty, Goal-Gradient, Zeigarnik, Peak-End | 8.05 | 8.1 | 8.4 | 8.25 | 7e4faf355 |
+| Grading 7b, 2026-12-23 | A, perception and layout | Aesthetic-Usability, Proximity, Von Restorff, Fitts | 7.45 | 7.6 | 7.6 | 7.6 | 7e4faf355 |
+| Grading 7b, 2026-12-23 | B, decisions and memory | Cognitive Load, Hick, Miller, Serial Position, Tesler | 7.3 | 7.5 | 8.0 | 7.75 | 7e4faf355 |
+| Grading 7b, 2026-12-23 | C, familiar patterns and forgiving input | Jakob, Postel | 7.9 | 7.5 | 8.4 | 7.95 | 7e4faf355 |
+| Grading 7b, 2026-12-23 | D, time, progress and the end | Doherty, Goal-Gradient, Zeigarnik, Peak-End | 8.05 | 8.0 | 8.5 | 8.25 | 7e4faf355 |
 
-These four rows use the full 81-picture set, and later runs compare with them. A first grading of the same commit on
+The four baseline rows use the full 81-picture set, and later runs compare with them. A first grading of the same commit on
 34 scenes gave A 4.7, B 4.2, C 4.2, D 5.0; it is not comparable. Seven scenes (the moment after each action, and slow
 saving) were added before any UI change. That first set also showed no warning for a badly formed answer only because
 the capture skipped key events; typed with real keys, the warning appears.
@@ -171,15 +175,23 @@ The first Sonnet grading of the 81 pictures was voided: that seat had consulted 
 
 ## Result, 2026-12-23 (third run)
 
-The owner asked to work to 9.0 with the same panel. The mean of the four phase means is **7.81** (7.38 before this
-run, 7.71 at grading 5, 7.68 at grading 6). **9.0 was not reached.** The run stopped on two gradings in a row that
-each gained under 0.3. Every grading used the same effort, rubric and 81 scenes, and at grading 7 each member's session
-log shows the 81 pictures and its own prompt and nothing else.
+The owner asked to work to 9.0 with the same panel. The mean of the four phase means is **7.89** (grading 7b; 7.38
+before this run, 7.71 at grading 5, 7.68 at grading 6). **9.0 was not reached.** In place of the two-grading limit the
+run used a default stop rule, not one the owner set: two gradings in a row each gaining under 0.3.
+
+**Gradings 5, 6 and 7 were not blind to the previous result.** Each grader's session loaded a saved project note that
+said the second run finished at 7.38 of 8.0. Gradings 1 to 4 had no such note. The note was removed and grading 7's
+pictures were graded again with the same panel and prompts (7b), which is the number reported here. Gradings 5 and 6
+were not measured again. The same pictures scored 7.81 with the note and 7.89 without it, so a difference of about
+0.1 is within the panel's own noise.
+
+At 7b each member opened only the 81 pictures and its own prompt, and wrote only its result file. The sessions also
+loaded the project's standing notes and recent commit titles, which by then held no score.
 
 Fresh-user pass on the graded build (7e4faf355): all 11 journeys reached the right end state with no dead end and no
 serious wrong turn; journeys that change data were checked in the database. In the first batch the join-a-class tester
 added a student while the who-needs-help tester was looking, so that journey was run again alone on restored data.
-The first of those two testers also read a saved page snapshot, against its rules; the second did not.
+The first who-needs-help tester also read saved page snapshots, against its rules; the rerun did not.
 
 On the same build all 21 `tests/ui_seed/check.py` groups and the interactive-simulation role tests passed. One check
 changed its rule with the design: the saved score of a one-question page must now show in the question heading and
@@ -316,7 +328,7 @@ Declined after grading 5, with the reason:
 
 ## Still open (carry forward)
 
-From grading 7 and the last fresh users, not fixed (no grading follows):
+From gradings 7 and 7b and the last fresh users, not fixed (no grading follows):
 
 - S, both: a student's page gives two totals without saying why, "10 of 90 points" on graded work and "10 of 100" in
   the grade box (t5-student).
@@ -330,12 +342,16 @@ From grading 7 and the last fresh users, not fixed (no grading follows):
 - S: after assigning to an empty class it is unclear whether the job is done.
 - S: the join form says "Class ID" and "Class key", not the words a teacher would write on a board.
 - S: the student's home page names an assignment with a comment but shows neither the comment nor the score.
-- M: on a phone the question library has tall cards and the first question sits far down (t3-library).
+- M, both: on a phone the question library has tall cards and the first question sits far down (t3-library).
 - S: some text links on phones ("Message", "See names") are under 44 px tall.
 - S: "Add something else" is a select used as a menu (turned down earlier).
-- S: a slow save or check has no "Try again"; left out, since sending again could use a second try.
+- S, both: a slow save or check has no "Try again"; left out, since sending again could use a second try.
+- S, both: the page with the new temporary passwords can be left without printing or copying them (t2-added).
+- M, both: the self-join details are four separate items, with no single link to copy (t2-add-students).
+- S: a started assignment says points can still change but shows no field or edit mark for them (t3-questions).
+- S, both: the only link into an unstarted assignment's grade is a one-character dash (t5-student).
 
-The list below was written after grading 4. The third run fixed some of it and did not re-check the rest one by one.
+The lists below date from the first two runs. The third run fixed some of them and did not re-check the rest one by one.
 
 - S: the site admin's question picker can load an empty library list until a library is chosen again.
 
@@ -444,6 +460,8 @@ all from a restored copy of the data; the steps for each scene are in that file.
 | t6-saved | A B C D | Teacher right after saving a score (Gave full credit and pressed save) | laptop, phone as rrivera |
 
 ## Builder notes
+
+- Delegated graders load the project's saved notes and recent commit titles. Keep scores and targets out of both.
 
 - **Stack:** `deploy/nas/compose.yaml` as compose project `moui` on `http://127.0.0.1:8276`, with secrets generated
   outside the repository. Code is baked into the image, so rebuild after a change.
