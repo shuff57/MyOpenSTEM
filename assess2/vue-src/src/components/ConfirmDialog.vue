@@ -11,7 +11,10 @@
         tabindex="-1"
         @click.stop
       >
-        <div class="sr-only" id="confirm_hdr">
+        <h2 v-if="data.title" class="dialog-title" id="confirm_hdr">
+          {{ $t(data.title, data.params || {}) }}
+        </h2>
+        <div v-else class="sr-only" id="confirm_hdr">
           {{ $t('confirm-confirm') }}
         </div>
         <div class="pane-body" id="confirm_body">

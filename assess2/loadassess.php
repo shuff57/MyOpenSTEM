@@ -115,6 +115,7 @@ if ($canViewAll && $userid !== $uid) {
 
 // set userid
 $assessInfoOut['userid'] = $uid;
+$assessInfoOut['question_count'] = $assess_info->getQuestionCount();
 
 //set is_lti and is_diag
 $assessInfoOut['is_lti'] = isset($_SESSION['ltiitemtype']) && $_SESSION['ltiitemtype']==0;

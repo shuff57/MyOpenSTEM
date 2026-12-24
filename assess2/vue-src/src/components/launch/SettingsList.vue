@@ -5,7 +5,7 @@
         <icons :name="row.icon" size="small"/>
       </div>
       <div>
-        <div :class="{'strikethrough':!!row.altstr}">
+        <div :class="{'strikethrough':!!row.altstr, 'setting-key': !!row.key}">
           {{ row.str }}
         </div>
         <div class="noticetext" v-if="!!row.altstr">
@@ -60,12 +60,16 @@ export default {
           str: this.$t('setlist-practice')
         });
       } else {
-        // points possible
-        out.push(this.getPointsObj());
+        // how much there is to do and when it is due, in one line
+        out.push(this.getFactsObj());
+        if (settings.hasOwnProperty('excused')) {
+          out.push({ icon: 'alert', str: this.$t('setlist-excused') });
+        }
 
-        // due date
-        if (settings.enddate < 2000000000) {
-          out.push(this.getDateObj());
+        if (settings.submitby === 'by_assessment' && settings.allowed_attempts === 1) {
+          out.push({ icon: 'alert', key: true, str: settings.showscores === 'during'
+            ? this.$t('setlist-take', { n: 1 })
+            : this.$t('setlist-one_attempt') });
         }
 
         // retakes
@@ -76,6 +80,8 @@ export default {
         // time limit
         if (settings.timelimit > 0) {
           out.push(this.getTimelimitObj());
+        } else if (!['livepoll', 'drill'].includes(settings.displaymethod)) {
+          out.push({ icon: 'timer', str: this.$t('setlist-no_timelimit') });
         }
 
         // drill goal
@@ -93,16 +99,15 @@ export default {
         str: this.drillGoalLabel(store.assessInfo.drillsettings)
       };
     },
-    getPointsObj () {
-      var settings = store.assessInfo;
-      var pointsobj = {
-        icon: 'info',
-        str: this.$t('setlist-points_possible', { pts: settings.points_possible })
-      };
-      if (store.assessInfo.hasOwnProperty('excused')) {
-        pointsobj.alert = this.$t('setlist-excused');
-      }
-      return pointsobj;
+    getFactsObj () {
+      const settings = store.assessInfo;
+      const facts = settings.enddate < 2000000000 ? this.getDateObj() : { icon: 'info', str: '' };
+      facts.str = [
+        this.$t('setlist-questions', { n: settings.question_count }),
+        this.$t('header-pts', { n: settings.points_possible }),
+        facts.str
+      ].filter(Boolean).join(' · ');
+      return facts;
     },
     getDateObj () {
       var settings = store.assessInfo;

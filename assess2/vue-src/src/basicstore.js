@@ -28,6 +28,7 @@ export const store = reactive({
   somethingDirty: false,
   turnInBelow: false,
   noUnload: false,
+  prewarned: false, // the student has already said yes to leaving
   timelimit_expired: false,
   timelimit_grace_expired: false,
   timelimit_restricted: 0,
@@ -371,6 +372,7 @@ export const actions = {
         this.submitAutosave(true);
       }
       store.confirmObj = {
+        title: 'header-confirm_assess_title',
         body: warnMsg,
         params: { name: store.assessInfo.name, n: missing.length, list: missing.join(', '),
           tot: store.assessInfo.questions.filter(q => !(q.withdrawn > 0)).length },

@@ -12,6 +12,8 @@ import sys
 
 from playwright.sync_api import sync_playwright
 
+from sim_live_lib import shown_score
+
 BASE = os.environ["PROJV_BASE"]
 PW = os.environ["PROJV_STUPW"]
 DB = os.environ["PROJV_DB"]
@@ -130,13 +132,11 @@ class Student:
 
     def submit(self):
         n = len(self.calls)
-        btn = self.page.get_by_role("button", name="Check answer")
-        btn.tap() if (DEVICE and DEVICES[DEVICE].get("has_touch")) else btn.click()
-        self.page.wait_for_function("document.body.innerText.indexOf('Score on last try') >= 0", timeout=15000)
+        with self.page.expect_response(lambda r: "scorequestion" in r.url, timeout=15000) as reply:
+            btn = self.page.get_by_role("button", name="Check answer")
+            btn.tap() if (DEVICE and DEVICES[DEVICE].get("has_touch")) else btn.click()
         self.page.wait_for_timeout(500)
-        text = self.page.locator("body").inner_text().replace("\u2068", "").replace("\u2069", "")  # the app isolates numbers
-        m = re.search(r"Score on last try: (\S+) of (\S+) \(", text)
-        return self.calls[n:], (float(m.group(1)), float(m.group(2))) if m else None
+        return self.calls[n:], shown_score(self.page, reply.value)
 
 
 with sync_playwright() as pw:
@@ -215,7 +215,7 @@ with sync_playwright() as pw:
     check(s.page.locator(".projsim input[type=range]").input_value() == "40", "and the sim reopened at 40 degrees")
     rec = server_record()
     check(rec["has40"] and rec["autosave"], "the server's own record holds the 40 the student never submitted")
-    check(rec["score"] == 0.0 and "Score on last try" not in s.page.locator("body").inner_text(), "nothing was scored: autosave is not a submission")
+    check(rec["score"] == 0.0 and "Score on last try" not in s.page.locator("body").inner_text() and s.page.locator(".scoreresult").count() == 0, "nothing was scored: autosave is not a submission")
     check(not s.errs, "no browser errors: %s" % s.errs)
     s.page.close()
     browser.close()

@@ -37,6 +37,7 @@
 
 <script>
 import { store, actions } from '@/basicstore';
+import { mayLeave } from '@/mixins/mayLeave';
 import ErrorDialog from '@/components/ErrorDialog.vue';
 import AlertDialog from '@/components/AlertDialog.vue';
 import DueDialog from '@/components/DueDialog.vue';
@@ -55,7 +56,6 @@ export default {
   },
   data: function () {
     return {
-      prewarned: false,
       usePaperTheme: document.getElementById('app')?.dataset.paperTheme !== 'off'
     };
   },
@@ -118,21 +118,21 @@ export default {
       }
       if (store.noUnload) {
         // do nothing
-      } else if (!store.inProgress && Object.keys(store.work).length > 0 && !this.prewarned) {
+      } else if (!store.inProgress && Object.keys(store.work).length > 0 && !store.prewarned) {
         evt.preventDefault();
-        this.prewarned = false;
+        store.prewarned = false;
         return this.$t('unload-unsubmitted_work');
       } else if (!store.inProgress) {
         // do nothing
       } else if (Object.keys(actions.getChangedQuestions(undefined, { forSubmission: false })).length > 0 &&
-        !this.prewarned
+        !store.prewarned
       ) {
         evt.preventDefault();
-        this.prewarned = false;
+        store.prewarned = false;
         return this.$t('unload-unsubmitted_questions');
       } else if (store.assessInfo.submitby === 'by_assessment' &&
         store.assessInfo.has_active_attempt &&
-        !this.prewarned
+        !store.prewarned
       ) {
         evt.preventDefault();
         if (!unanswered) {
@@ -141,7 +141,7 @@ export default {
           return this.$t('unload-unsubmitted_assessment');
         }
       }
-      this.prewarned = false;
+      store.prewarned = false;
     },
     clearError () {
       store.errorMsg = null;
@@ -181,29 +181,8 @@ export default {
     // Give a warning if the assessment is quiz-style and not submitted
     // We're attaching this to breadcrumbs and nav buttons to avoid the default
     // beforeunload
-    var self = this;
     window.$('a').not('#app a, a[href="#"]').on('click', function (e) {
-      if (store.assessInfo.submitby === 'by_assessment' && store.assessInfo.has_active_attempt) {
-        e.preventDefault();
-        store.confirmObj = {
-          body: 'unload-unsubmitted_assessment',
-          action: () => {
-            self.prewarned = true;
-            window.location = e.currentTarget.href;
-          }
-        };
-        return false;
-      } else if (!store.inProgress && Object.keys(store.work).length > 0) {
-        e.preventDefault();
-        store.confirmObj = {
-          body: 'unload-unsubmitted_work',
-          action: () => {
-            self.prewarned = true;
-            window.location = e.currentTarget.href;
-          }
-        };
-        return false;
-      }
+      return mayLeave(e.currentTarget.href) ? undefined : false;
     });
   }
 };

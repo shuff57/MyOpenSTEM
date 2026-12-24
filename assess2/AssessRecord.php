@@ -2054,6 +2054,10 @@ class AssessRecord
       }
     }
 
+    // with the scores held back until the end there is no Check, so what is saved is what is answered
+    $answeredWhenSaved = $this->assess_info->getSetting('submitby') !== 'by_question' &&
+      !$this->assess_info->showScoresDuring();
+
     if ($generate_html) {
       $force_scores = ($include_scores && $include_parts);
       $showans = $this->assess_info->getQuestionSetting($curq['qid'], 'showans');
@@ -2089,7 +2093,7 @@ class AssessRecord
       if ($out['useda11yalt']) {
         $this->setUsedA11yAlt($qn, $out['useda11yalt'], $ver);
       }
-      if ($out['tries_max'] == 1) {
+      if ($out['tries_max'] == 1 || $answeredWhenSaved) {
         $out['parts_entered'] = $this->getPartsEntered($qn, $curq['tries'], $out['answeights']);
       }
       if ($this->teacherInGb && $lastsub > -1) {
@@ -2102,7 +2106,7 @@ class AssessRecord
       }
     } else {
       $out['html'] = null;
-      if ($out['tries_max'] == 1) {
+      if ($out['tries_max'] == 1 || $answeredWhenSaved) {
         $out['parts_entered'] = $this->getPartsEntered($qn, $curq['tries'], $answeights);
       }
       if ($ver == 'last' && ($this->assess_info->getQuestionSetting($curq['qid'],'showwork') & 2) == 2) {
@@ -4870,7 +4874,7 @@ class AssessRecord
          $out[] = $pn;
        }
      }
-     return array_unique($out);
+     return array_values(array_unique($out));
    }
 
   /**

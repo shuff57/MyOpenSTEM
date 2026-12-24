@@ -281,7 +281,7 @@ def scenario_autosave(browser):
     check(not has_blue(pixels(s, *point_on_canvas(s, ca, va, cb, 50.0), 1)), "...and not beyond it (50 mL is untraced)")
     rec = server_record()
     check("37.55" in rec["raw"] and rec["autosave"], "the server's own record holds the 37.55 the student never submitted")
-    check(rec["score"] == 0.0 and "Score on last try" not in s.page.locator("body").inner_text(), "nothing was scored: autosave is not a submission")
+    check(rec["score"] == 0.0 and "Score on last try" not in s.page.locator("body").inner_text() and s.page.locator(".scoreresult").count() == 0, "nothing was scored: autosave is not a submission")
     check(not s.errs, "no browser errors: %s" % s.errs)
     s.close()
 

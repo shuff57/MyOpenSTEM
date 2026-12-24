@@ -4,22 +4,28 @@
       <div id="skip-question-select"
         role="navigation" :aria-label="$t('regions-qnav')"
       >
-          <ol v-if="useSteps" class="qsteps">
+          <span v-if="useSteps && qn >= 0" class="qn-of">{{ $t('question_n_of', { n: dispqn, tot: ainfo.questions.length }) }}</span>
+          <ol v-if="useSteps" class="qsteps" :class="{ sending: sending }">
             <li v-for="option in navOptions" :key="option.dispqn">
               <router-link
                 :to="option.internallink"
                 class="qstep"
                 :aria-current="option.dispqn === dispqn ? 'step' : null"
+                :aria-disabled="sending ? 'true' : null"
+                @click.capture="holdWhileSending"
               >
                 <span class="sr-only">{{ stepName(option) }}</span>
                 <span aria-hidden="true">{{ option.dispqn === 0 ? 'i' : option.dispqn }}</span>
-                <icons v-if="stepIcon(option)" :name="stepIcon(option)" class="qstep-mark" />
+                <template v-if="stepIcon(option)">
+                  <icons :name="STEP_MARKS[stepIcon(option)] || stepIcon(option)" color="currentColor" alt="" class="qstep-mark" />
+                  <span class="sr-only">{{ $t('icons-' + stepIcon(option)) }}</span>
+                </template>
                 <template v-else-if="stepWaiting(option)">
                   <icons name="timer" alt="" class="qstep-mark" />
                   <span class="sr-only">{{ $t('qdetails-awaiting_grade') }}</span>
                 </template>
                 <template v-else-if="stepAnswered(option)">
-                  <span class="qstep-mark" aria-hidden="true">●</span>
+                  <icons name="tick" color="currentColor" alt="" class="qstep-mark" />
                   <span class="sr-only">{{ $t('qdetails-answered') }}</span>
                 </template>
               </router-link>
@@ -90,6 +96,7 @@
       :curQData = "curQData"
       :qn = "qn"
       :showretry = "true"
+      :brief = "useSteps"
     />
   </div>
 </template>
@@ -114,7 +121,8 @@ export default {
   mixins: [attemptedMixin],
   data: function () {
     return {
-
+      // on a number button a mark is small and quiet; the question itself says right or wrong in colour
+      STEP_MARKS: { correct: 'tick', incorrect: 'cross' }
     };
   },
   computed: {
@@ -126,6 +134,9 @@ export default {
         return null;
       }
       return store.assessInfo.questions[this.qn];
+    },
+    sending () {
+      return store.submittingQns.length > 0;
     },
     dispqn () {
       return parseInt(this.qn) + 1;
@@ -223,6 +234,13 @@ export default {
     }
   },
   methods: {
+    holdWhileSending (event) {
+      // the next question could not load before the answer on its way is back
+      if (this.sending) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    },
     stepWaiting (option) {
       // handed in for the teacher to score, with no part still to be tried
       return Boolean(option.parts?.some(part => part.req_manual)) &&
@@ -267,6 +285,12 @@ export default {
   flex-flow: row nowrap;
   align-items: stretch;
 }
+.qn-of {
+  align-self: center;
+  margin-inline-end: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
 .qsteps {
   display: flex;
   flex-wrap: wrap;
@@ -276,10 +300,10 @@ export default {
   padding: 0;
 }
 #app .qsteps .qstep {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 2px;
   box-sizing: border-box;
   min-width: 44px;
   height: 44px;
@@ -296,9 +320,22 @@ export default {
 .qstep-mark {
   color: var(--stem-action, #274c73);
 }
+/* in the corner, so the number stays in the middle */
 .qstep .qstep-mark {
-  width: 14px;
-  height: 14px;
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  line-height: 0;
+}
+.qstep .qstep-mark svg {
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  stroke-width: 3;
+}
+#app .qsteps.sending .qstep {
+  opacity: .5;
+  cursor: default;
 }
 .bigicon {
   font-size: 130%;

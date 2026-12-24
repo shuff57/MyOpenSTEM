@@ -257,7 +257,7 @@ def scenario_slider_only(browser):
     check(p.locator(SLIDER).input_value() == "37.3" and p.locator(".inclinesim [data-role=angle]").inner_text().startswith("37.3"), "and the sim reopened at 37.3 degrees")
     rec = server_record()
     check("37.3" in rec["raw"] and rec["autosave"], "the server's own record holds the 37.3 the student never submitted")
-    check(rec["score"] == 0.0 and "Score on last try" not in p.locator("body").inner_text(), "nothing was scored: autosave is not a submission")
+    check(rec["score"] == 0.0 and "Score on last try" not in p.locator("body").inner_text() and p.locator(".scoreresult").count() == 0, "nothing was scored: autosave is not a submission")
     check(not s.errs, "no browser errors: %s" % s.errs)
     s.close()
 

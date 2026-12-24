@@ -69,16 +69,16 @@
         :qn = "qn"
       />
       </div>
-    </div>
-    <div v-if = "showTurnIn" class="completion-bar turn-in-bar">
-      <span role="status" class="completion-summary">{{ turnInNote }}</span>
-      <button
-        type = "button"
-        class = "primary"
-        @click = "submitAssess"
-      >
-        {{ $t('header-assess_submit') }}
-      </button>
+      <div v-if = "showTurnIn" class="completion-bar turn-in-bar">
+        <button
+          type = "button"
+          :class = "allAnswered ? 'primary' : 'secondary'"
+          @click = "submitAssess"
+        >
+          {{ $t('header-assess_submit') }}
+        </button>
+        <span role="status" class="completion-summary">{{ turnInNote }}</span>
+      </div>
     </div>
   </div>
 </template>
@@ -94,6 +94,7 @@ import ShowworkSingle from '@/components/ShowworkSingle.vue';
 import Icons from '@/components/widgets/Icons.vue';
 
 import { store, actions } from '@/basicstore';
+import { attemptedMixin } from '@/mixins/attemptedMixin';
 
 export default {
   name: 'skip',
@@ -107,6 +108,7 @@ export default {
     ShowworkSingle,
     Icons
   },
+  mixins: [attemptedMixin],
   computed: {
     qn () {
       return parseInt(this.$route.params.qn) - 1;
@@ -134,25 +136,23 @@ export default {
       ) {
         return this.$t('header-work_saving');
       }
+      if (!this.allAnswered && !store.saveFailed) {
+        const tot = store.assessInfo.questions.length;
+        return this.$t('header-n_answered', { n: this.qsAttempted.filter(done => done === 1).length, tot }) + '. ' + this.$t('summary-not_turned_in');
+      }
       if (Object.keys(store.autosaveQueue).length === 0 && !store.somethingDirty && !store.saveFailed) {
         return this.$t('summary-saved_not_turned_in');
       }
       return this.$t(store.saveFailed ? 'header-work_unsaved' : 'summary-not_turned_in');
     },
+    allAnswered () {
+      return store.assessInfo.questions.every((q, i) => q.withdrawn > 0 || this.qsAttempted[i] === 1);
+    },
     showTurnIn () {
-      // a quiz can be turned in from under its last question, unless the result
-      // box there is already showing the button
-      if (store.assessInfo.submitby !== 'by_assessment' ||
-        this.qn !== store.assessInfo.questions.length - 1 ||
-        this.showSingleShowwork
-      ) {
-        return false;
-      }
-      const q = store.assessInfo.questions[this.qn];
-      return !(store.assessInfo.show_results &&
-        (q.hasOwnProperty('score') || q.status === 'attempted') &&
-        (q.try > 0 || q.hasOwnProperty('tries_remaining_range')) &&
-        q.withdrawn === 0);
+      // a quiz is turned in from under its last question, or from any once all are answered.
+      // Before that, "Turn in early" is in the three-dot menu
+      return store.assessInfo.submitby === 'by_assessment' && !this.showSingleShowwork && this.qn >= 0 &&
+        (this.allAnswered || this.qn === store.assessInfo.questions.length - 1);
     }
   },
   watch: {
@@ -163,8 +163,13 @@ export default {
       immediate: true
     }
   },
+  mounted () {
+    // on a phone the header's back arrow stands in for the breadcrumb and the class tabs while a question is open
+    document.body.classList.toggle('assess-working', !!window.exiturl);
+  },
   unmounted () {
     store.turnInBelow = false;
+    document.body.classList.remove('assess-working');
   },
   methods: {
     submitAssess () {

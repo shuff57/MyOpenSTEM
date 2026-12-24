@@ -126,7 +126,7 @@
         <button
           v-if="hasExit"
           type="button"
-          class="secondary"
+          class="linkbutton"
           @click="exitAssess"
         >
           {{ $t(aInfo.is_diag ? 'closed-exit' : 'assessment-back_to_course') }}

@@ -8,6 +8,9 @@
         {{ $t('qdetails-extracredit') }}
       </p>
 
+      <p v-if="!showGBScore">
+        {{ $t('header-possible', { n: qinfo.points_possible }) }}
+      </p>
       <p v-if="showGBScore">
         {{ gbScoreString }}:
         <span class="nowrap">

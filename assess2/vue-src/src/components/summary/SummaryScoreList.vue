@@ -11,7 +11,8 @@
     <tr v-for="(question,index) in questions" :key="index">
       <td>
         <icons :name="awaitingGrade[index] ? 'timer' : question.status" :alt="awaitingGrade[index] ? '' : undefined" />
-        {{ $t('question_n', {n: index+1}) }}
+        <a v-if="reviewUrl" :href="reviewUrl + '#qwrap' + (index + 1)">{{ $t('question_n', {n: index+1}) }}</a>
+        <template v-else>{{ $t('question_n', {n: index+1}) }}</template>
         <em v-if="question.extracredit" class="small subdued">
           {{ $t('extracredit') }}
         </em>
@@ -61,6 +62,16 @@ export default {
     ClickToShow
   },
   computed: {
+    reviewUrl () {
+      // each question's own place in the reviewed work, once the student may see it
+      const info = store.assessInfo;
+      if (info.submitby !== 'by_assessment' || info.can_view_all || !(info.prev_attempts?.length > 0) ||
+        !['immediately', 'after_take'].includes(info.viewingb)
+      ) {
+        return '';
+      }
+      return 'gbviewassess.php?cid=' + store.cid + '&aid=' + store.aid + '&uid=' + store.uid;
+    },
     questions () {
       return store.assessInfo.questions;
     },

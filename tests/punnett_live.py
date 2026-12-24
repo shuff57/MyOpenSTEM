@@ -266,7 +266,7 @@ def scenario_control_only(browser):
     check(st["pressed"] == pressed(i, j) and st["cells"] == exp["cells"] and st["pct"] == exp["pct"], "and the buttons, square and percentages reopened at that cross")
     rec = server_record()
     check(cross(L, i, j) in rec["raw"] and rec["autosave"], "the server's own record holds the cross the student never submitted")
-    check(rec["score"] == 0.0 and "Score on last try" not in s.page.locator("body").inner_text(), "nothing was scored: autosave is not a submission")
+    check(rec["score"] == 0.0 and "Score on last try" not in s.page.locator("body").inner_text() and s.page.locator(".scoreresult").count() == 0, "nothing was scored: autosave is not a submission")
     s.page.wait_for_timeout(1500)
     n = len(s.calls)
     s.page.reload()

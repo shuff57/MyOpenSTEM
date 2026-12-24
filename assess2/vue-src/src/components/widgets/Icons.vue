@@ -64,6 +64,12 @@
       <template v-else-if="name=='correct'">
         <polyline :stroke="colors.correct" points="20 6 9 17 4 12"></polyline>
       </template>
+      <template v-else-if="name=='tick'">
+        <polyline points="20 6 9 17 4 12"></polyline>
+      </template>
+      <template v-else-if="name=='cross'">
+        <path d="M18 6 L6 18 M6 6 L18 18" />
+      </template>
       <template v-else-if="name=='partial'">
         <path :stroke="colors.partial" d="M 5.3,10.6 9,14.2 18.5,4.6 21.4,7.4 9,19.8 2.7,13.5 z"/>
       </template>
