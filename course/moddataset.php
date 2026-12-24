@@ -949,7 +949,7 @@
 	$placeinhead .= "<link href=\"$staticroot/course/solver.css?ver=111826\" rel=\"stylesheet\">";
 	$placeinhead .= "<style>.quickSaveButton {display:none;}</style>";
 	if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-		$placeinhead .= "<link href=\"$staticroot/course/teacher-authoring.css?v=122323r7\" rel=\"stylesheet\">";
+		$placeinhead .= "<link href=\"$staticroot/course/teacher-authoring.css?v=122323r8\" rel=\"stylesheet\">";
 	}
 
 	require_once "../header.php";

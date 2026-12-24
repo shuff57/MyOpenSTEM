@@ -1001,6 +1001,9 @@ body.teacher-authoring-body {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+    .teacher-authoring .assignment-overview-actions .authoring-button {
+        text-align: center;
+    }
     .teacher-authoring .assignment-overview-actions .primary {
         grid-column: 1 / -1;
     }
@@ -1202,8 +1205,11 @@ body.teacher-authoring-body {
 .teacher-authoring #addbar [hidden] {
     display: none !important;
 }
+.teacher-authoring .authoring-alert > p:first-child { margin-top: 0; }
+.teacher-authoring .stem-locked-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.stem-paper-shell .teacher-authoring .stem-qpreview > button,
 .teacher-authoring .stem-qmenu button.dropdown-toggle {
-    min-height: 2.25rem;
+    min-height: 2.5rem;
     padding: 0.25rem 0.7rem;
     border: 1px solid var(--ta-border-strong);
     border-radius: var(--ta-radius-small);

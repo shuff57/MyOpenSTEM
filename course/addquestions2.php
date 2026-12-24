@@ -420,7 +420,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
     $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122323r6b\" type=\"text/css\" />";
     if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122323r7\" type=\"text/css\" />";
+        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122323r8\" type=\"text/css\" />";
     }
     $placeinhead .= '<script>
         $(function() {
@@ -645,13 +645,17 @@ if ($overwriteBody==1) {
 	if ($beentaken) {
 ?>
 	<div class="authoring-alert" role="alert">
-	<h2><?php echo _("Warning") ?></h2>
-	<p><?php echo _('Students have started this assignment, so questions can\'t be added or removed. If you change points, their scores are worked out again.'); ?>
-	</p>
-	<p><?php printf(_('To change the questions, make a copy: on the %s, press Options beside this assignment and choose Copy. No student work comes with the copy, so its questions can be changed.'),
-		'<a href="course.php?cid='.$cid.'&amp;folder=0">'._('class page').'</a>'); ?></p>
-	<p><a href="isolateassessgrade.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>" target="_blank">
-		<?php echo _('View Scores');?>
+	<p><?php echo _('Students have started, so only points can change, and that re-scores their work.'); ?></p>
+	<p class="stem-locked-actions"><?php
+	$stm = $DBH->prepare("SELECT id FROM imas_items WHERE courseid=? AND itemtype='Assessment' AND typeid=?");
+	$stm->execute([$cid, $aid]);
+	if ($copyid = intval($stm->fetchColumn())) {
+		// the same copy as Options > Copy on the class page, but hidden until the teacher assigns it
+		echo '<a class="authoring-button" onclick="return prePageChange()" href="copyoneitem.php?cid=', $cid, '&amp;copyid=', $copyid,
+			'&amp;hidden=1&amp;backref=', $copyid, '">', _('Make a copy to edit'), '</a> ';
+	}
+	?><a href="isolateassessgrade.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>" target="_blank">
+		<?php echo _('View scores');?>
 	</a>
 	</p>
 	</div>
@@ -784,7 +788,7 @@ if ($overwriteBody==1) {
         <?php echo _('Clear Selection'); ?>
     </button>
     <button type="button" class="plain" onclick="return chkAllNone('selq','nchecked[]',true)">
-        <?php echo _('Select All'); ?>
+        <?php echo _('Select all'); ?>
     </button>
     <div class="dropdown inlinediv">
         <button type="button" class="plain dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="<?= _('More selection actions') ?>" data-needs-tick="1">

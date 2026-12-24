@@ -459,7 +459,7 @@
                   @setversion = "changeQuestionVersion"
                   class = "med-left"
                 />
-                <span v-else-if = "!oneScore && !isUngraded(qdata[curQver[qn]]) && qdata[curQver[qn]].hasOwnProperty('gbscore') && qdata[curQver[qn]].gbscore !== 'N/A'">
+                <span v-else-if = "!isUngraded(qdata[curQver[qn]]) && qdata[curQver[qn]].hasOwnProperty('gbscore') && qdata[curQver[qn]].gbscore !== 'N/A'">
                   {{ $t('gradebook-score') }}:
                   <strong>
                     {{ qdata[curQver[qn]].gbscore }}/{{ qdata[curQver[qn]].points_possible }}
@@ -1391,12 +1391,25 @@ export default {
 .gbmainview .scoredetails input[type=text] {
   margin-inline-end: .4rem;
 }
+/* the score, its points and the buttons share one middle line */
+.gbmainview .gb-scorerow, .gbmainview .gb-scorerow > span, .gbmainview .gb-scorerow > span > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.gbmainview .gb-scorerow {
+  gap: .4rem;
+}
+.gbmainview .gb-scorerow button {
+  margin-block: 0;
+}
 /* a long comment grows down the screen, so the save bar waits in its place while one is being typed */
 .gbmainview:has(.gb-fbedit.mce-edit-focus) .gb-savebar-dirty {
   position: static;
 }
 .gbmainview .scoredetails .fbbox {
   min-height: 2.75rem;
+  margin-inline: 0;
   border-color: #767b85;
 }
 /* a comment being read is a note, not a box to type in */

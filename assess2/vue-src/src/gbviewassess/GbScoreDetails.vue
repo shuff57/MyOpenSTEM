@@ -14,7 +14,7 @@
       </template>
     </menu-button>
     <!-- the question's heading already gives a student this score -->
-    <div v-if="canedit || (qdata.hasOwnProperty('score') && qdata.score !== 'N/A' && (!ownWork || partPoss.length > 1))">
+    <div :class="{ 'gb-scorerow': canedit }" v-if="canedit || (qdata.hasOwnProperty('score') && qdata.score !== 'N/A' && (!ownWork || partPoss.length > 1))">
       {{ $t('gradebook-score') }}:
       <span v-if="!canedit && ungraded">
         {{ $t('gradebook-not_graded') }}
