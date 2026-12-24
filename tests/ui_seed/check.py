@@ -173,7 +173,9 @@ def check_todo_list(browser):
             for name in names + missed:
                 assert not any(name in row for row in listed), "%s %s: %s is listed twice" % (user, path, name)
             if user == "jprice":
-                said = page.locator(".stem-comments a").all_inner_texts()
+                # feedback is one card: on its own on the home page, on the finished work's card in the class
+                card = page.locator(".stem-card", has=page.get_by_role("link", name="Read feedback"))
+                said = card.locator(".stem-card-name").all_inner_texts()
                 assert said == ["Linear equations practice"], "%s: %s" % (path, said)
             assert overflow(page) <= 0, "%s %s: wider than the screen" % (user, path)
         page.locator(".stem-todo li a").first.click()
@@ -183,14 +185,18 @@ def check_todo_list(browser):
 
 def check_status_words(browser):
     """The class page says in words where each assignment stands."""
-    expected = {"jprice": ["All questions answered \u00b7 Score 80%", "Not started"],
+    expected = {"jprice": ["80%", "4 questions"],
                 "nkim": ["Started: 3 of 5 answered", "Waiting for your teacher to grade it"],
                 "pnair": ["Started: 2 of 4 answered"]}
     for user, words in expected.items():
         context, page = open_page(browser, "laptop", user)
         go(page, "/course/course.php?cid=1")
         # work still to do says where it stands on its To do card, the rest on its row below
+        # Start says what is not started, so that card says how many questions there are
         shown = " | ".join(page.locator(".stem-status, .stem-todo-meta").all_inner_texts())
+        if user == "jprice":
+            assert page.locator(".stem-todo-progress").inner_text().strip() == "1 of 4 done", "no count of what is done"
+            assert page.locator(".stem-finished .stem-card-name").all_inner_texts() == ["Linear equations practice"]
         for word in words:
             assert word in shown, "%s: no %r in %r" % (user, word, shown)
         context.close()
@@ -518,6 +524,36 @@ def check_grading_screen(browser):
                 context.close()
     finally:
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
+
+
+def check_own_feedback(browser):
+    """A student's own work: the wrong question stands open, right ones take a line, and the way on is practice."""
+    for size in SIZES:
+        context, page = open_page(browser, size, "jprice")
+        go(page, "/assess2/gbviewassess.php?cid=1&aid=1&uid=4")
+        top = page.locator(".gb-yourscore")
+        top.wait_for()
+        words = re.sub("[" + chr(0x2068) + chr(0x2069) + "]", "", top.inner_text())
+        assert "4 of 5 right" in words and "See question 4" in words, "%s: %s" % (size, words)
+        folds = page.locator(".gb-unfold")
+        assert folds.count() == 4 and page.locator(".gb-folded").count() == 4, size + ": right answers are not folded"
+        assert page.locator("#questionwrap3").is_visible(), size + ": the wrong answer is folded"
+        assert page.locator("#qwrap4 .keybtn").is_visible(), size + ": no way to the right answer"
+        first = page.locator("#questionwrap0")
+        assert not first.is_visible(), size
+        folds.first.click()
+        assert first.is_visible() and folds.first.get_attribute("aria-expanded") == "true", size + ": Show shows nothing"
+        assert "Your answer:" in first.inner_text() and page.locator("#qwrap1 .keybtn:visible").count() == 0, first.inner_text()
+        top.get_by_role("link", name="See question").click()
+        page.wait_for_function("Math.abs(document.getElementById('qwrap4').getBoundingClientRect().top) < innerHeight")
+        details = page.locator(".gb-more > summary")
+        assert details.bounding_box()["y"] > page.locator("#qwrap5").bounding_box()["y"], size + ": details stand in the way"
+        assert overflow(page) <= 0, size
+        practice = page.get_by_role("link", name="Practice this again")
+        practice.click()
+        page.get_by_role("button", name="Practice").first.wait_for()
+        assert "/assess2/" in page.url and "aid=1" in page.url, page.url
+        context.close()
 
 
 def record(aid, uid):
@@ -1191,13 +1227,16 @@ def check_join_class(browser):
             page = context.new_page()
             sign_in(page, "kmorgan", "not-the-password")
             assert page.locator("#username").input_value() == "kmorgan", "the username was thrown away"
+            assert page.locator("#password[aria-invalid=true]").evaluate("box => box === document.activeElement"), \
+                "the box to type in again is not marked"
+            assert page.locator(".stem-login-error a[href*='action=resetpw']").is_visible(), "no way to a new password"
             context.close()
 
         context, page = open_page(browser, "phone", "kmorgan")
         for cid, key, said in (("999", "x", "No class has that ID"), ("1", "", "needs a class key"),
                                ("1", "river24", "class key is not right")):
             go(page, "/forms.php?action=enroll")
-            assert page.locator(".breadcrumb").inner_text() == "My classes > Join a class", "the trail does not name the page"
+            assert page.locator(".breadcrumb").inner_text() == "My classes > Join class", "the trail does not name the page"
             page.get_by_label("Class ID").fill(cid)
             page.get_by_label("Class key").fill(key)
             page.get_by_role("button", name="Join class").click()
@@ -1206,9 +1245,10 @@ def check_join_class(browser):
             assert page.get_by_role("link", name="Grades").count() == 0, "class tabs before joining"
         page.get_by_label("Class key").fill("river42")
         page.get_by_role("button", name="Join class").click()
+        page.wait_for_url("**/course/course.php?cid=1*")  # straight to the class, which says so once
         page.get_by_text("You joined Algebra 1 - Period 3.").wait_for()
-        page.get_by_role("link", name="Open Algebra 1 - Period 3").click()
-        page.wait_for_url("**/course/course.php?cid=1*")
+        page.reload()
+        assert page.get_by_text("You joined").count() == 0, "said again on the next visit"
         go(page, "/forms.php?action=enroll")
         page.get_by_label("Class ID").fill("1")
         page.get_by_label("Class key").fill("river42")
@@ -1218,6 +1258,28 @@ def check_join_class(browser):
         page.get_by_label("Class ID").fill(" " + BASE + "/directaccess.php?cid=1&ekey=river42 ")
         page.get_by_role("button", name="Join class").click()
         page.get_by_text("You are already in Algebra 1 - Period 3.").wait_for()
+        context.close()
+        restore()
+
+        # a student in no class joins from the home page, with the same checks and Enter as well as the button
+        context, page = open_page(browser, "phone", "kmorgan")
+        joined = "SELECT COUNT(*) FROM imas_students AS s JOIN imas_users AS u ON u.id=s.userid WHERE u.SID='kmorgan'"
+        for key, said in (("", "needs a class key"), ("river24", "class key is not right")):
+            go(page, "/index.php")
+            page.get_by_label("Class ID").fill("1")
+            page.get_by_label("Class key").fill(key)
+            page.get_by_label("Class key").press("Enter")
+            page.get_by_role("alert").filter(has_text=said).wait_for()
+            assert page.locator("#ekey[aria-invalid=true]").count() == 1, "the wrong box is not marked"
+            assert int(database(ask=joined)[0][0]) == 0, "joined without the class key"
+        go(page, "/index.php")
+        page.get_by_label("Class ID").fill(BASE + "/join.php?cid=1&ekey=river42")
+        assert page.get_by_label("Class ID").input_value() == "1", "a pasted link stays a link"
+        assert page.get_by_label("Class key").input_value() == "river42", "a pasted link's key is lost"
+        page.get_by_label("Class ID").press("Enter")
+        page.wait_for_url("**/course/course.php?cid=1*")
+        page.get_by_text("You joined Algebra 1 - Period 3.").wait_for()
+        assert int(database(ask=joined)[0][0]) == 1
         context.close()
     finally:
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
@@ -1998,12 +2060,14 @@ def check_phone_layout(browser):
         go(page, "/course/gradebook.php?cid=1")
         page.locator("#myTable tbody th").first.wait_for()
         assert not page.locator("#myTable thead").inner_text().strip(), "stray column header"
-        comments = page.get_by_role("button", name="Read all feedback")
+        comments = page.get_by_role("button", name="Read feedback")  # on its row; there is no second list of them
         box = comments.bounding_box()
         assert box and box["height"] >= 32, "the comments are not a link of their own: %s" % box
         assert page.locator("#myTable tbody tr").count() >= 3, "a student's grades are missing"
         practice = page.get_by_role("link", name="Explain your reasoning Practice only")
         assert "aid=2" in practice.get_attribute("href"), "missing work does not lead to its practice"
+        ask = page.get_by_role("link", name="Ask your teacher")
+        assert ask.count() == 1 and "add=new" in ask.get_attribute("href"), "missing work offers nothing to do about it"
         assert overflow(page) <= 0
         context.close()
 

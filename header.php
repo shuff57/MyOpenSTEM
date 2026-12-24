@@ -66,11 +66,11 @@ $stemReporting = !in_array($coursetheme ?? '', ['highcontrast.css', 'highcontras
 if ($stemReporting) {
     echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/course/stem-reporting.css?v=122424">';
 }
-$stemEnrollment = ($_GET['action'] ?? null) === 'enroll' &&
-    in_array($_SERVER['SCRIPT_NAME'] ?? '', [$imasroot . '/forms.php', $imasroot . '/actions.php'], true) &&
+$stemEnrollment = (!empty($stemJoinHere) || (($_GET['action'] ?? null) === 'enroll' &&
+    in_array($_SERVER['SCRIPT_NAME'] ?? '', [$imasroot . '/forms.php', $imasroot . '/actions.php'], true))) &&
     !in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true);
 if ($stemEnrollment) {
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-enrollment.css?v=122323r10">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-enrollment.css?v=122424">';
 }
 
 echo siteFaviconLinks($installname, $imasroot, $CFG['GEN'] ?? []);
@@ -262,8 +262,8 @@ $stemAccountPage = in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), [
         'chguserinfo', 'addpasskey', 'unenroll', 'adminmfanotice',
     ], true));
 if ($stemPaperShell) {
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=122429">';
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-frame.css?v=122428">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=122430">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-frame.css?v=122429">';
 }
 if (isset($CFG['GEN']['translatewidgetID'])) {
 	echo '<meta name="google-translate-customization" content="'.$CFG['GEN']['translatewidgetID'].'">';

@@ -17,7 +17,7 @@ if ($leftHandDevEnabled && isset($_GET['lefthanddevlink'])) {
 if ($linkToken !== null) {
     header('Cache-Control: no-store');
 }
-$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-login.css?v=122424\">\n";
+$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-login.css?v=122425\">\n";
 $placeinhead .= "<script src=\"$imasroot/javascript/jstz_min.js?v=102226\"></script>";
 if ($linkToken === null && !empty($CFG['allow_passkeys'])) {
     $placeinhead .= "<script src=\"$imasroot/javascript/passkey-login.js?v=121126\"></script>";
@@ -38,6 +38,8 @@ if (empty($_SESSION['challenge'])) {
 $challenge = $_SESSION['challenge'];
 
 $loginError = '';
+$loginWrong = false;
+$resetUrl = $imasroot . '/forms.php?action=resetpw';
 if (($_SESSION['lefthanddev_message'] ?? '') === 'error' || (isset($_GET['lefthanddevlink']) && $linkToken === null)) {
     $loginError = _('Your LeftHandDev sign-in could not be completed. Please try again.');
     unset($_SESSION['lefthanddev_message']);
@@ -47,10 +49,11 @@ if ($haslogin) {
         $loginError = isset($_COOKIE[session_name()]) ? _('Problems with session storage') :
             _('Unable to establish a session. Check that your browser is set to allow session cookies.');
     } else if (isset($line['password']) && substr($line['password'], 0, 8) === 'cleared_') {
-        $loginError = _('Your password has expired. Use the password reset link below to choose a new one.');
+        $loginError = _('Your password has expired. %sChoose a new one%s.');
     } else {
-        $loginError = _('Sign-in failed. Check your username, password and Caps Lock.');
-        $loginHelp = _('Still stuck? Use Forgot password, or ask your teacher for a new one.');
+        $loginWrong = true;
+        $loginError = _('That username and password don’t match. Check Caps Lock, or %sreset your password%s.');
+        $loginHelp = _('Students: your teacher can reset it.');
     }
 }
 
@@ -74,8 +77,8 @@ require 'header.php';
                     '<a href="' . $imasroot . '/forms.php?action=newuser' . Sanitize::encodeStringForDisplay($joinQuery) . '">', '</a>') ?></p>
             <?php } ?>
             <?php if ($loginError !== '') { ?>
-                <p class="stem-login-error" role="alert"><strong><?= Sanitize::encodeStringForDisplay($loginError) ?></strong><?php
-                    if (!empty($loginHelp)) { ?><br><?= Sanitize::encodeStringForDisplay($loginHelp) ?><?php } ?></p>
+                <p class="stem-login-error" id="stem-login-error" role="alert"><?= sprintf(Sanitize::encodeStringForDisplay($loginError), '<a href="' . $resetUrl . '">', '</a>') ?><?php
+                    if (!empty($loginHelp)) { ?> <?= Sanitize::encodeStringForDisplay($loginHelp) ?><?php } ?></p>
             <?php } ?>
             <noscript><p class="stem-login-error"><?= _('Enable JavaScript in your browser to use this platform.') ?></p></noscript>
 
@@ -87,7 +90,7 @@ require 'header.php';
                 <div class="stem-login-field">
                     <label for="password"><?= _('Password') ?></label>
                     <div class="stem-login-secret">
-                        <input type="password" id="password" name="password" autocomplete="current-password" required>
+                        <input type="password" id="password" name="password" autocomplete="current-password" required<?= $loginWrong ? ' autofocus aria-invalid="true" aria-describedby="stem-login-error"' : '' ?>>
                         <button type="button" class="stem-login-show" aria-controls="password" aria-label="<?= _('Show password') ?>" data-show="<?= _('Show') ?>" data-hide="<?= _('Hide') ?>" data-show-label="<?= _('Show password') ?>" data-hide-label="<?= _('Hide password') ?>" hidden><?= _('Show') ?></button>
                     </div>
                 </div>
@@ -129,32 +132,36 @@ require 'header.php';
             <?php } ?>
 
             <div class="stem-login-recovery">
-                <a href="<?= $imasroot ?>/forms.php?action=resetpw"><?= _('Forgot password?') ?></a>
+                <a href="<?= $resetUrl ?>"><?= _('Forgot password?') ?></a>
                 <a href="<?= $imasroot ?>/forms.php?action=lookupusername"><?= _('Forgot username?') ?></a>
             </div>
             <div class="stem-login-accounts">
+                <p><?= _('New here?') ?></p>
+                <?php if ($leftHandDevEnabled && LeftHandDevAuth::accessRequestsEnabled($CFG)) { ?>
+                    <a class="abutton stem-login-alt" href="<?= $imasroot ?>/requeststudent.php"><?= _('Join as a student') ?></a>
+                    <a href="<?= $imasroot ?>/requestteacher.php"><?= _('Request teacher access') ?></a>
+                <?php } else { ?>
+                    <a class="abutton stem-login-alt" href="<?= $imasroot ?>/forms.php?action=newuser<?= Sanitize::encodeStringForDisplay($joinQuery) ?>"><?= _('Create a student account') ?></a>
+                    <a href="<?= $imasroot ?>/newinstructor.php"><?= _('Request a teacher account') ?></a>
+                <?php } ?>
                 <?php if ($leftHandDevEnabled && $linkToken === null && LeftHandDevAuth::studentSignupEnabled($CFG)) { ?>
                     <a href="<?= $imasroot ?>/lefthanddev.php?link=1"><?= _('Link an existing MyOpenSTEM account') ?></a>
                 <?php } ?>
-                <?php if ($leftHandDevEnabled && LeftHandDevAuth::accessRequestsEnabled($CFG)) { ?>
-                    <a href="<?= $imasroot ?>/requeststudent.php"><?= _('Join as a student') ?></a>
-                    <a href="<?= $imasroot ?>/requestteacher.php"><?= _('Request teacher access') ?></a>
-                <?php } else { ?>
-                    <a href="<?= $imasroot ?>/forms.php?action=newuser<?= Sanitize::encodeStringForDisplay($joinQuery) ?>"><?= _('Create a student account') ?></a>
-                    <a href="<?= $imasroot ?>/newinstructor.php"><?= _('Request a teacher account') ?></a>
-                <?php } ?>
             </div>
         </section>
-        <nav class="stem-login-resources" aria-label="<?= _('Help and resources') ?>">
-            <a href="<?= $imasroot ?>/info/enteringanswers.php"><?= _('Answer entry help') ?></a>
-            <a href="<?= $imasroot ?>/docs/docs.php"><?= _('Teacher help') ?></a>
-        </nav>
     </div>
 
-    <p class="stem-login-credit">
-        <?= sprintf(_('Powered by %s'), '<a href="https://www.imathas.com">IMathAS</a>') ?>
-        &copy; 2006–<?= date('Y') ?> David Lippman
-    </p>
+    <footer class="stem-login-foot">
+        <details class="stem-login-help noborder">
+            <summary><?= _('Help') ?></summary>
+            <a href="<?= $imasroot ?>/info/enteringanswers.php"><?= _('Answer entry help') ?></a>
+            <a href="<?= $imasroot ?>/docs/docs.php"><?= _('Teacher help') ?></a>
+        </details>
+        <p class="stem-login-credit">
+            <?= sprintf(_('Powered by %s'), '<a href="https://www.imathas.com">IMathAS</a>') ?>
+            &copy; 2006–<?= date('Y') ?> David Lippman
+        </p>
+    </footer>
 </div>
 <script>
     document.getElementById('tzoffset').value = new Date().getTimezoneOffset();

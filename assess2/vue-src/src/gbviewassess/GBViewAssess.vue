@@ -37,6 +37,12 @@
               { score: $score(aData.gbscore, aData.points_possible) }) }}
           </strong>
           <strong v-if="ungradedCount > 0" class="gb-todo">{{ $t('gradebook-not_graded') }}</strong>
+          <span v-if="rightCount !== null">
+            {{ $t('gradebook-n_right', { n: rightCount, total: curQuestions.length }) }}
+          </span>
+          <a v-for="n in (rightCount === null ? [] : notRight)" :key="n" :href="'#qwrap' + n">
+            {{ $t('gradebook-see_question', { n: n }) }}
+          </a>
         </p>
         <p v-if="aData.assess_excused" class="gb-summary">
           <strong>{{ $t('gradebook-assess_excused') }}</strong>
@@ -63,11 +69,13 @@
         <span v-if="aData.assess_excused">{{ $t('gradebook-assess_excused') }}</span>
       </p>
 
+      <!-- a student reads their work first, so there this stands under the questions -->
+      <Teleport defer :disabled="!ownWork" to="#gb-more-last">
       <details
         :class="['gb-more', { 'gb-more-top': !ownWork }]"
         ref="more"
         :open="openExtras || null"
-        @toggle="showExtras = $event.target.open"
+        @toggle="showExtras = $event.target.open && !ownWork"
       >
       <summary>{{ $t(ownWork ? 'gradebook-details' : 'gradebook-more') }}</summary>
       <div v-if="canEdit" class="gb-more-links">
@@ -236,7 +244,19 @@
           {{ $t('gradebook-activitylog') }}
         </a>
       </div>
+      <inter-question-text
+        v-if="ownWork && aData.intro"
+        :active="true"
+        :textobj="{html: aData.intro}"
+        class="introtext"
+      />
+      <ul v-if="ownWork && aData.resources?.length > 0" class="nomark">
+        <li v-for="(curResource,index) in aData.resources" :key="index">
+          <a :href="curResource.link" target="_blank">{{ curResource.label }}</a>
+        </li>
+      </ul>
       </details>
+      </Teleport>
 
       <div v-if="aData.assess_versions.length == 0">
         {{ $t('gradebook-no_versions') }}
@@ -411,7 +431,7 @@
             </p>
           </div>
         </div>
-        <div v-else-if="viewFull">
+        <div v-else-if="viewFull && (!ownWork || textList.length > 0)">
           <button @click="hidetexts = !hidetexts; loadTexts()">
             {{ $t(textsLabel) }}
           </button>
@@ -436,13 +456,13 @@
           </div>
 
           <inter-question-text
-            v-if = "aData.hasOwnProperty('intro') && aData.intro !== ''"
+            v-if = "!ownWork && aData.hasOwnProperty('intro') && aData.intro !== ''"
             v-show = "!hidetexts"
             :active = "!hidetexts"
             :textobj = "{html: aData.intro}"
             class = "questionpane introtext"
           />
-          <div v-if = "!hidetexts && aData.hasOwnProperty('resources') && aData.resources.length > 0"
+          <div v-if = "!ownWork && !hidetexts && aData.hasOwnProperty('resources') && aData.resources.length > 0"
             class = "questionpane introtext"  
           >
             <b>{{ $t('header-resources_header') }}</b>
@@ -471,8 +491,12 @@
               :lastq = "lastQ"
               :textlist = "textList"
             />
-            <div class = "bigquestionwrap" v-show="showQuestion[qn] && (!op_oneatatime || curqn === qn)">
+            <div
+              :class = "['bigquestionwrap', { 'gb-right': isRight(qn), 'gb-folded': isFolded(qn) }]"
+              v-show="showQuestion[qn] && (!op_oneatatime || curqn === qn)"
+            >
               <div class="headerpane">
+                <span v-if="isRight(qn)" class="gb-tick" aria-hidden="true"></span>
                 <strong>
                   {{ $t('question_n', {n: qn+1}) }}.
                 </strong>
@@ -496,6 +520,16 @@
                 </span>
                 <strong v-if="isUngraded(qdata[curQver[qn]])" class="gb-todo">{{ $t(ownWork ? 'gradebook-not_graded' : 'gradebook-to_grade') }}</strong>
                 <span v-if="qdata[curQver[qn]].useda11yalt"> ({{ $t('gradebook-a11yalt') }})</span>
+                <button
+                  v-if="canFold(qn)"
+                  type="button"
+                  class="linkbutton gb-unfold"
+                  :aria-expanded="isFolded(qn) ? 'false' : 'true'"
+                  :aria-label="$t(isFolded(qn) ? 'gradebook-show_question' : 'gradebook-hide_question', { n: qn + 1 })"
+                  @click="unfolded[qn] = !unfolded[qn]"
+                >
+                  {{ $t(isFolded(qn) ? 'gradebook-show' : 'gradebook-hide') }}
+                </button>
               </div>
               <div
                 v-if="isDrill && curDrillData[qn] && curDrillData[qn].drillresults.length > 0"
@@ -515,6 +549,7 @@
                     :qdata = "qdata[curQver[qn]]"
                     :qn = "qn"
                     :disabled = "true"
+                    :own = "ownWork"
                     :showanswer = "canEdit && !(Number(qdata[curQver[qn]].score) >= qdata[curQver[qn]].points_possible)"
                     @qloaded = "questionLoaded"
                   />
@@ -659,7 +694,10 @@
             <span :class="{ 'sr-only': stillSaving }">{{ savedMsg }}</span>
           </span>
         </div>
+        <div v-if="ownWork" id="gb-more-last"></div>
+        <p v-if="canPractice" class="gb-practice-note">{{ $t('gradebook-practice_note') }}</p>
         <div v-if="!canEdit" class="gb-after">
+          <a v-if="canPractice" class="abutton primary" :href="practiceUrl">{{ $t('gradebook-practice_again') }}</a>
           <button
             v-if="hasExit"
             type = "button"
@@ -750,6 +788,7 @@ export default {
       curqn: 0,
       showExtras: false,
       showGeneral: false,
+      unfolded: {}, // right questions the student opened
       savedFilters: false,
       savingFor: 0,
       wentTo: false, // where the last save was to go on to
@@ -778,9 +817,24 @@ export default {
     },
     textsLabel () {
       if (this.ownWork) {
-        return this.hidetexts ? 'gradebook-show_instructions' : 'gradebook-hide_instructions';
+        return this.hidetexts ? 'gradebook-show_between' : 'gradebook-hide_between';
       }
       return this.hidetexts ? 'print-show_text' : 'print-hide_text';
+    },
+    // questions with full credit, or null while some score is hidden or missing
+    rightCount () {
+      const known = this.ownWork && this.viewFull && this.curQuestions.length > 1 && this.ungradedCount === 0 &&
+        this.curQuestionVers.every(q => q.hasOwnProperty('gbscore') && q.gbscore !== 'N/A');
+      return known ? this.curQuestions.length - this.notRight.length : null;
+    },
+    notRight () {
+      return this.curQuestions.map((q, qn) => qn + 1).filter(n => !this.isRight(n - 1));
+    },
+    canPractice () {
+      return this.ownWork && this.aData.available === 'practice';
+    },
+    practiceUrl () {
+      return 'index.php?cid=' + store.cid + '&aid=' + store.aid;
     },
     badScore () {
       return Object.keys(store.badScores).length > 0;
@@ -1241,6 +1295,18 @@ export default {
     isUngraded (qdata) {
       return !this.aData.hasOwnProperty('scoreoverride') && needsGrade(qdata);
     },
+    isRight (qn) {
+      const q = this.curQuestionVers[qn];
+      return this.ownWork && q.points_possible > 0 && q.hasOwnProperty('gbscore') && q.gbscore !== 'N/A' &&
+        !this.isUngraded(q) && Number(q.gbscore) > q.points_possible - 0.002;
+    },
+    // a right answer takes one line, unless the teacher wrote something on it
+    canFold (qn) {
+      return this.curQuestions.length > 1 && this.isRight(qn) && !this.curQuestionVers[qn].feedback;
+    },
+    isFolded (qn) {
+      return this.canFold(qn) && !this.unfolded[qn];
+    },
     exit () {
       window.location = window.exiturl;
     },
@@ -1391,7 +1457,7 @@ export default {
       }
 
       const queryav = window.location.search.match(/[?&]av=(\d+)/);
-      actions.loadGbAssessData(this.hidetexts === false, () => {
+      actions.loadGbAssessData(this.ownWork || this.hidetexts === false, () => {
         const av = queryav === null ? null : Number(queryav[1]);
         this.$nextTick(() => {
           if (av !== null && av < store.assessInfo.assess_versions.length) {
@@ -1493,8 +1559,63 @@ export default {
 .gb-yourscore strong:first-child {
   font-size: 1.3em;
 }
+.gb-yourscore a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+}
 .gb-teachersaid > span {
   font-weight: bold;
+}
+/* a right answer folds to its heading; it is drawn all the same, so opening it, and paper, show it whole */
+.bigquestionwrap > .headerpane > .gb-unfold {
+  float: inline-end;
+  min-block-size: 2.75rem;
+  min-inline-size: 2.75rem;
+  margin-block: -.6rem;
+  padding-inline: 0;
+  text-align: end;
+}
+.gb-right .headerpane .gb-tick {
+  margin-inline-end: .25em;
+  color: var(--stem-ok, #2b6b3f);
+  font-weight: bold;
+}
+@media screen {
+  .gb-folded > :not(.headerpane:first-child) {
+    block-size: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+  .stem-paper-shell .gb-folded > .headerpane:first-child {
+    border-block-end: 0;
+  }
+}
+/* the answer that was given reads as words, not as a box to fill in */
+#app .gb-right .keywrap {
+  display: none;
+}
+#app[data-own] .gb-questions .question input[type=text]:disabled {
+  field-sizing: content;
+  inline-size: auto !important; /* the question sets a width on the box itself */
+  min-inline-size: 3.5em;
+  padding-inline: .25rem 1.75rem;
+  border-color: transparent !important; /* over the green or red edge of .ansgrn and .ansred */
+  background-color: transparent;
+  font-size: 1rem;
+  font-weight: 600;
+}
+#app[data-own] .gb-questions .question :is(.ansgrn, .ansred, .ansyel, .ansorg):has(> ul) {
+  border-radius: var(--stem-radius, 6px);
+}
+#app[data-own] .gb-questions .question li:has(> input:checked, > label input:checked) {
+  margin-inline-start: -1.9rem;
+  padding-inline-start: 1.9rem;
+  border-radius: var(--stem-radius, 6px);
+  background: var(--stem-tint, #e6edf4);
+}
+.gb-practice-note {
+  margin: 0;
 }
 /* the student's name, how far along the grading is, and More on one line */
 .gb-top {

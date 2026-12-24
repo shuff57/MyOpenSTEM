@@ -26,7 +26,17 @@ if (!empty($stemUnread)) {
 	echo '<a class="stem-unread noticetext" href="' . $imasroot . '/msgs/newmsglist.php?cid=0">'
 		. sprintf(_('%d unread messages'), (int)$stemUnread) . '</a>';
 }
-echo '<details class="stem-menu stem-menu-button"><summary>' . _('Menu') . '</summary><ul>';
+// what is new on the tabs a phone keeps in here
+$stemMenuNew = 0;
+foreach (['msg', 'forum'] as $stemTab) {
+	$stemMenuNew += (int) filter_var($stemNavBadges[$stemTab] ?? '', FILTER_SANITIZE_NUMBER_INT);
+}
+echo '<details class="stem-menu stem-menu-button"><summary>' . _('Menu')
+	. ($stemMenuNew > 0 ? '<span class="stem-badge stem-menu-new">' . $stemMenuNew . '<span class="sr-only"> ' . _('new') . '</span></span>' : '')
+	. '</summary><ul>';
+if (!empty($GLOBALS['userfullname']) && !isset($_SESSION['ltiitemtype'])) {
+	echo '<li class="stem-menu-name pii-full-name">' . Sanitize::encodeStringForDisplay($GLOBALS['userfullname']) . '</li>';
+}
 foreach ($stemMoreLinks ?? [] as [$stemActive, $stemHref, $stemLabel]) {
 	echo '<li class="stem-menu-phone"><a ' . $stemActive . ' href="' . $stemHref . '">' . $stemLabel . '</a></li>';
 }

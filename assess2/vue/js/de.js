@@ -583,8 +583,8 @@ gradebook-save = Änderungen speichern\r
 gradebook-savenext = Speichern und zum nächsten Schüler wechseln\r
 gradebook-return = Zurück zur Notenübersicht\r
 gradebook-back_grades = Zurück zu deinen Noten\r
-gradebook-show_instructions = Anweisungen einblenden\r
-gradebook-hide_instructions = Anweisungen ausblenden\r
+gradebook-show_between = Text zwischen den Fragen einblenden\r
+gradebook-hide_between = Text zwischen den Fragen ausblenden\r
 gradebook-gb_score = Punkte in der Notenübersicht\r
 gradebook-override = Punkte korrigieren\r
 gradebook-overridden = Vom Dozenten korrigiert\r
@@ -593,6 +593,7 @@ gradebook-print = Druckversion\r
 #checkme 2\r
 gradebook-filters = Filter und Optionen\r
 gradebook-hide = Verstecken\r
+gradebook-show = Anzeigen\r
 gradebook-hide_perfect = Fragen mit voller Punktzahl ausblenden\r
 #checkme 5\r
 gradebook-hide_100 = Ergebnis ≥ 100 % (nach Abzügen)\r
@@ -718,7 +719,15 @@ gradebook-all_graded = Das war die letzte.\r
 gradebook-your_score = Ihre Punktzahl: {$score}\r
 gradebook-score_so_far = Ihre bisherige Punktzahl: {$score}\r
 gradebook-teacher_said = Von Ihrer Lehrkraft\r
-gradebook-details = Daten und Einzelheiten\r
+gradebook-details = Einzelheiten\r
+gradebook-n_right = {$n} von {$total} richtig\r
+gradebook-see_question = Zu Frage {$n}\r
+gradebook-show_question = Frage {$n} anzeigen\r
+gradebook-hide_question = Frage {$n} ausblenden\r
+gradebook-your_answer = Ihre Antwort:\r
+gradebook-no_answer = keine Antwort\r
+gradebook-practice_again = Noch einmal üben\r
+gradebook-practice_note = Üben ändert Ihre Note nicht.\r
 \r
 header-to_retry = {$n} erneut versuchen
 summary-nothing_to_turn_in = Deine Antworten werden laufend gespeichert. Du musst nichts abgeben.

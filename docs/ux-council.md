@@ -268,7 +268,7 @@ No phase is locked: both gradings judged all four phases at once. The kept choic
   switch, `stem_add_students_by_name`. `allowinstraddstus` stays off: it would let a teacher take over an account.
 - **To do and past due.** To do holds only work that can still be done. Work past due and never turned in is
   listed under it as "Past due, not turned in", with a Practice link and no Start button (run 3, 2026-12-23: it
-  had no link before). An earlier choice to leave it out was reversed after it was missed twice.
+  had no link before). "Ask to turn it in" beside it opens a message with the assignment named. An earlier choice to leave it out was reversed after it was missed twice.
 - **One percentage.** The gradebook gives percentages. "May need help" gives points, so the two cannot disagree.
 - **Saving an answer.** A typed answer is saved by itself after three seconds; "Check answer" checks one question,
   "Turn in" sends the assignment.
@@ -278,7 +278,7 @@ No phase is locked: both gradings judged all four phases at once. The kept choic
   did before. A real fix starts on the server: it has to refuse a save that is older than what it holds. Until then the
   page only says what is going on. `check_saved_answer_kept_on_leaving` and `check_old_tab_keeps_newer_answers` hold the
   two cases that must never get worse.
-- **Rare tools fold away** behind "More tools", "Class tools", "Options" and "Dates and details".
+- **Rare tools fold away** behind "More tools", "Class tools", "Options" and "Details".
   Do not re-expand them.
 - **Grading.** The save bar follows the screen only once something has changed.
 - **Grade columns** for a student read "Your points" and "Out of"; a teacher keeps the gradebook's words.
@@ -401,7 +401,13 @@ before the next grading. Same panel, effort, rubric and 81 scenes.
 Choices made while fixing:
 
 - **Each assignment is listed once** on the class page: what is in To do or past due is left out of the list under
-  it, now headed "Other class work" (run 3; before, all class work stayed open and repeated what was due).
+  it. Finished work is a short card under "Done"; what is left is headed "Other class work" (run 3; before, all class work stayed open and repeated what was due).
+- **"1 of 4 done"** on a student's class page counts everything that has opened, whatever its age, and leaves out
+  excused work and work whose prerequisite is not met. It is a label: no grade reads it.
+- **No "New" mark on teacher feedback.** Saving feedback keeps its text but not when it was written, so a mark could
+  not tell feedback added after the student's last visit from feedback already read.
+- **A student joins from the home page** when they are in no class: the same form and the same class key check as
+  Join class in the Menu, and they land on the class page.
 - **The result of a check sits under the answer**, above the button. One line in the same place says what to type,
   whether the answer is saved, and why a press sent nothing (run 4).
 - **Numbered steps are the question switcher**: no separate arrows, and the math keyboard switch is in the three-dot

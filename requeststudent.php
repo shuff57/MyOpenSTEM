@@ -52,7 +52,7 @@ if ($eligible) {
     unset($_SESSION['stemjoining']);
 }
 $requests = $eligible ? studentUserRequests($DBH, $uid) : [];
-$pagetitle = _('Join a class as a student');
+$pagetitle = _('Join class');
 $escape = [Sanitize::class, 'encodeStringForDisplay'];
 require __DIR__ . '/header.php';
 ?>

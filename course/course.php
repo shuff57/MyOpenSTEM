@@ -560,7 +560,7 @@ if ($overwriteBody==1) {
 		exit;
 	}
 ?>
-	<div class=breadcrumb>
+	<div class="breadcrumb<?php echo isset($teacherid) || isset($tutorid) || $_GET['folder'] != '0' ? '' : ' stem-crumb-top'; ?>">
 		<?php
 		// the header's Menu holds the account, so only what is special about this visit is said here
 		if ($stemHeaderBrand === null || isset($instrPreviewId)) {
@@ -817,13 +817,23 @@ if ($overwriteBody==1) {
    //a student's own list of what is open and unfinished, due next first
    $stemShowTodo = isset($studentid) && !isset($teacherid) && !isset($tutorid) && empty($ispublic) && $quickview !== 'on' &&
        !isset($_SESSION['ltiitemtype']) && !isset($instrPreviewId) && $_GET['folder'] == '0' && count($items) > 0;
+   if (isset($_SESSION['stemjoined'])) { // said once, by actions.php?action=enroll
+       if ($_SESSION['stemjoined']['cid'] == $cid) {
+           echo '<p class="stem-done stem-joined" role="status"><span class="stem-done-mark" aria-hidden="true">&#10003;</span> ',
+               sprintf($_SESSION['stemjoined']['new'] ? _('You joined %s.') : _('You are already in %s.'), Sanitize::encodeStringForDisplay($coursename)), '</p>';
+       }
+       unset($_SESSION['stemjoined']);
+   }
    if ($stemShowTodo) {
        $stemMissed = [];
        $stemComments = [];
-       $stemTodo = stemOpenWork($cid, $userid, isset($_SESSION['stuview']), $stemMissed, $stemComments);
-       echo stemTodoList($stemTodo, '../', [], $stemMissed, $stemComments);
+       $stemProgress = [];
+       $stemTodo = stemOpenWork($cid, $userid, isset($_SESSION['stuview']), $stemMissed, $stemComments, 14, $stemProgress);
+       echo stemTodoList($stemTodo, '../', [], $stemMissed, $stemProgress);
        // said once: what is listed above is not listed again below
        $GLOBALS['stemListed'] = array_flip(array_merge(array_column($stemTodo, 'aid'), array_column($stemMissed, 'aid')));
+       $GLOBALS['stemFeedback'] = array_column($stemComments, 'url', 'aid');
+       $GLOBALS['stemDone'] = []; // showitems puts the finished work here
    }
    if (isset($teacherid) && $quickview !== 'on' && $_GET['folder'] == '0') {
        echo $stemSaid, $stemSetup;
@@ -924,6 +934,12 @@ if ($overwriteBody==1) {
 			   ob_start();
 			   showitems($items,$_GET['folder'],false,$contentbehavior);
 			   $stemRest = ob_get_clean();
+			   if ($GLOBALS['stemDone']) {
+				   echo '<section class="stem-todo stem-finished" aria-labelledby="stem-finished-heading"><h2 id="stem-finished-heading">', _('Done'), '</h2><ul>',
+					   implode('', $GLOBALS['stemDone']), '</ul></section>';
+			   }
+			   // feedback on work that has no card of its own above
+			   echo stemCommentList(array_filter($stemComments, function ($c) { return !isset($GLOBALS['stemDone'][$c['aid']]); }), '../');
 			   if (preg_match('/class="?[^">]*\b(item|block)\b/', $stemRest)) {
 				   echo '<h2 class="stem-all-work">', _('Other class work'), '</h2>';
 			   }

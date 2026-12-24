@@ -981,7 +981,7 @@ function gbstudisp($stu) {
 	for ($i=0; $stu>0 && $i<count($gbt[0][1]); $i++) {
 		$stemHasComments = $stemHasComments || !empty($gbt[1][1][$i][1]);
 	}
-	if ($stemHasComments) {
+	if ($stemHasComments && ($isteacher || $istutor)) { // a student has it on each row
 		echo '<p class="stem-read-comments"><button type="button" class="linkbutton feedbacksh pointer" onclick="return showfb('.Sanitize::onlyInt($stu).',\'all\')">', _('Read all feedback'), '</button></p>';
 	}
 	// a student's own past-due work that can still be opened for practice: assignment id => address
@@ -1371,7 +1371,7 @@ function gbstudisp($stu) {
 				if ($includeduedate) {
 					if ($gbt[0][1][$i][6]!=1 &&  //skip offline
 						$gbt[0][1][$i][11]<2000000000 && $gbt[0][1][$i][11]>0) {
-						echo '<td data-sort="'.Sanitize::onlyInt($gbt[0][1][$i][11]).'">'.($stemStaff ? '<span class="stem-stu-due">' . ($gbt[0][1][$i][11] > $now ? _('Due') : _('Was due')) . ' </span>' : '').($stemOwn ? stemDateSoon($gbt[0][1][$i][11]) : stemDate($gbt[0][1][$i][11]));
+						echo '<td data-sort="'.Sanitize::onlyInt($gbt[0][1][$i][11]).'">'.($stemStaff || $stemOwn ? '<span class="stem-stu-due">' . ($gbt[0][1][$i][11] > $now ? _('Due') : _('Was due')) . ' </span>' : '').($stemOwn ? stemDateSoon($gbt[0][1][$i][11]) : stemDate($gbt[0][1][$i][11]));
 					} else {
 						echo '<td>', _('No due date');
 					}
@@ -1379,7 +1379,13 @@ function gbstudisp($stu) {
 					echo '</td>';
 				}
 				if ((empty($gbt[1][1][$i][1])) || (isset($gbt[1][1][$i][0]) && $gbt[1][1][$i][0]==='N/A')) { //no feedback
-					echo $stemStaff && !$stemHasComments ? '' : '<td></td>';
+					$stemAsk = $stemOwn && $stemMissing ? stemAskUrl($cid, $gbt[0][1][$i][0], '../') : '';
+					if ($stemAsk !== '') {
+						echo '<td><a href="', Sanitize::encodeStringForDisplay($stemAsk), '">', _('Ask your teacher'),
+							'<span class="sr-only"> ', Sanitize::encodeStringForDisplay(sprintf(_('about %s'), $gbt[0][1][$i][0])), '</span></a></td>';
+					} else {
+						echo $stemStaff && !$stemHasComments ? '' : '<td></td>';
+					}
 				} else if ($gbt[0][1][$i][6]==0) { //online
 					if ($gbt[0][1][$i][15]>1) { //assess2
 						echo '<td><button type="button" class="linkbutton" onclick="return showfb('.Sanitize::onlyInt($gbt[0][1][$i][7]).',\'A2\','.Sanitize::onlyInt($gbt[1][4][0]).','.($haslink?1:0).')">', stemFeedbackSign(''), _('Read feedback'), '</button></td>';
