@@ -116,12 +116,12 @@ function stemOneLine($words)
     return str_replace(' ', "\u{A0}", $words);
 }
 
-/** "Due Fri, Dec 25 · Not started": on a narrow screen it breaks between the parts, not inside one */
+/** "Due Fri, Dec 25 · 4 questions": on a narrow screen it breaks between the parts, not inside one. A named part gets its name as a class. */
 function stemBits($parts)
 {
-    return implode(' · ', array_map(function ($part) {
-        return '<span class="stem-bit">' . Sanitize::encodeStringForDisplay($part) . '</span>';
-    }, $parts));
+    return implode(' · ', array_map(function ($part, $class) {
+        return '<span class="stem-bit' . (is_string($class) ? ' ' . $class : '') . '">' . Sanitize::encodeStringForDisplay($part) . '</span>';
+    }, $parts, array_keys($parts)));
 }
 
 /**

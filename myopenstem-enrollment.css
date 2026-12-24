@@ -42,3 +42,30 @@ body.stem-enrollment {
     color: var(--stem-quiet);
 }
 
+.stem-enrollment .enrollment-label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 .75rem;
+}
+
+.stem-enrollment .enrollment-label > span {
+    color: var(--stem-quiet);
+    font-size: .9375rem;
+}
+
+/* what is wrong stands under the box it is about */
+.stem-enrollment .enrollment-field input[aria-invalid="true"] {
+    border: 2px solid var(--stem-danger);
+}
+
+.stem-enrollment .enrollment-wrong {
+    margin: 0;
+    color: var(--stem-danger);
+    font-weight: 600;
+}
+
+.stem-enrollment .stem-join-here > h2 {
+    margin-block: 0 .5rem;
+}

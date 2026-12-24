@@ -70,7 +70,7 @@ $placeinhead = '
    #homefullwidth { clear: both;}
   </style>';
 if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=122423\">\n";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=122424\">\n";
 }
 $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/onboarding/tour.css?v=4\">\n";
 $placeinhead .= "<script defer src=\"$staticroot/javascript/onboarding.js?v=4\"></script>\n";
@@ -369,9 +369,14 @@ if (!empty($CFG['logquestionerrors']) && $myrights >= 20) {
     $qerrcnt = $stm->fetchColumn(0);
 }
 /*** done pulling stuff.  Time to display something ***/
-// a teacher who takes no class finds "Join a class" in the Menu, not an empty card
+// a teacher who takes no class finds "Join class" in the Menu, not an empty card
 $hidTakeList = !isset($CFG['GEN']['homelinkbox']) && $myrights > 10 && count($page_studentCourseData) == 0 && !$stuhashiddencourses
 	&& count($page_teacherCourseData) > 0 && substr($username, 0, 4) !== 'lti-';
+$canJoin = $myrights > 5 && substr($username, 0, 4) !== 'lti-';
+// anyone in a class already finds "Join class" in the Menu too
+$joinInMenu = !isset($CFG['GEN']['homelinkbox']) && $canJoin && ($hidTakeList || count($page_studentCourseData) > 0);
+// a student in no class has one thing to do, so the two boxes for it are right here
+$stemJoinHere = $canJoin && !$lhdAccess && $myrights <= 10 && count($page_studentCourseData) == 0 && !$stuhashiddencourses;
 $pendingEducator = false;
 if ((int)$myrights === 5) {
 	$stmt = $DBH->prepare('SELECT rights FROM imas_users WHERE id=?');
@@ -433,11 +438,13 @@ if (!$pendingEducator && ($myrights <= 10 || count($page_studentCourseData) > 0)
 			'body' => _('Choose View hidden classes to find or restore a class you’re taking.'),
 			'action' => [_('View hidden classes'), 'admin/unhidefromcourselist.php?type=take'],
 		];
-	} else if ($myrights > 5 && !str_starts_with($username, 'lti-')) {
+	} else if ($stemJoinHere) {
+		// the page itself is that step
+	} else if ($canJoin) {
 		$homeSteps[] = [
 			'title' => _('Join your class'),
-			'body' => _('Use the link from your teacher, or choose Join a class and enter the class ID and class key they gave you.'),
-			'action' => [_('Join a class'), $joinCoursePath],
+			'body' => _('Use the link from your teacher, or choose Join class and enter the class ID and class key they gave you.'),
+			'action' => [_('Join class'), $joinCoursePath],
 			'media' => 'student-join-course',
 		];
 	} else if (str_starts_with($username, 'lti-')) {
@@ -452,8 +459,8 @@ $homeTools = [['msgs/msglist.php?cid=0', _('Messages')]];
 if (stemIssuesAvailable($installname, (int)$myrights)) {
 	$homeTools[] = ['issues.php', _('Issues')];
 }
-if ($hidTakeList) {
-	$homeTools[] = [$joinCoursePath, _('Join a class')];
+if ($joinInMenu) {
+	$homeTools[] = [$joinCoursePath, _('Join class')];
 }
 if ($lhdAccess && $myrights <= 19) {
 	$homeTools[] = ['requestteacher.php', _('Teacher access request')];
@@ -492,6 +499,22 @@ if (!isset($CFG['GEN']['homelinkbox'])) {
 	$stemUnread = $msgtotal;
 }
 $stemBrandShell = true;
+//one "To do" list across the classes this person takes, due next first
+$stemTodoClasses = [];
+$stemTodo = [];
+$stemMissed = [];
+$stemComments = [];
+foreach ($page_studentCourseData as $course) {
+	if (empty($course['locked']) && $course['active'] == 1) {
+		$stemTodoClasses[$course['id']] = $course['name'];
+	}
+}
+if ($stemTodoClasses) {
+	require_once __DIR__ . '/includes/stemstatus.php';
+	foreach (array_keys($stemTodoClasses) as $todoCid) {
+		$stemTodo = array_merge($stemTodo, stemOpenWork($todoCid, $userid, false, $stemMissed, $stemComments));
+	}
+}
 require_once "header.php";
 echo '<div class="stem-home' . ($myrights <= 10 ? ' stem-home-student' : '') . '">';
 $leftHandDevMessage = $_SESSION['lefthanddev_message'] ?? '';
@@ -521,6 +544,13 @@ if ($homeLogo !== null && $stemHeaderBrand === null) {
 echo '<h1>';
 if (isset($CFG['GEN']['hometitle'])) {
 	echo $CFG['GEN']['hometitle'];
+} else if ($myrights <= 10 && $stemTodoClasses && $stemHeaderBrand !== null) { // the name is in the Menu
+	$stemSoon = count(array_filter($stemTodo, function ($w) { return $w['enddate'] < time() + 7 * 86400; }));
+	if ($stemSoon > 0) {
+		printf(_('%d due in the next 7 days'), $stemSoon);
+	} else {
+		echo $stemTodo ? _('Nothing due in the next 7 days') : _('Nothing due right now');
+	}
 } else if ($homeLogo !== null) {
 	printf(_('Welcome, %s'), '<span class="pii-full-name">' . Sanitize::encodeStringForDisplay($userfullname) . '</span>');
 } else {
@@ -578,22 +608,9 @@ if (substr($myemail,0,7)==='BOUNCED') {
 	echo '</div>';
 }
 
-//one "To do" list across the classes this person takes, due next first
-$stemTodoClasses = [];
-foreach ($page_studentCourseData as $course) {
-	if (empty($course['locked']) && $course['active'] == 1) {
-		$stemTodoClasses[$course['id']] = $course['name'];
-	}
-}
 if ($stemTodoClasses) {
-	require_once __DIR__ . '/includes/stemstatus.php';
-	$stemTodo = [];
-	$stemMissed = [];
-	$stemComments = [];
-	foreach (array_keys($stemTodoClasses) as $todoCid) {
-		$stemTodo = array_merge($stemTodo, stemOpenWork($todoCid, $userid, false, $stemMissed, $stemComments));
-	}
-	echo stemTodoList($stemTodo, '', count($stemTodoClasses) > 1 ? $stemTodoClasses : [], $stemMissed, $stemComments);
+	$stemNamed = count($stemTodoClasses) > 1 ? $stemTodoClasses : [];
+	echo stemTodoList($stemTodo, '', $stemNamed, $stemMissed), stemCommentList($stemComments, '', $stemNamed);
 }
 
 for ($i=0; $i<3; $i++) {
@@ -644,18 +661,19 @@ require_once 'footer.php';
 
 function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 	global $myrights, $shownewmsgnote, $shownewpostnote, $imasroot, $userid, $username, $courseListOrder, $myspecialrights;
-	global $joinCoursePath;
+	global $joinCoursePath, $canJoin, $joinInMenu, $stemJoinHere;
+	if ($type === 'take' && $stemJoinHere) {
+		stemPrintJoinCard();
+		return;
+	}
 	if (count($data)==0 && $type=='tutor' && !$hashiddencourses) {return;}
 
 	echo '<div role="navigation" aria-label="'.$title.'">';
-	$canJoin = $type === 'take' && $myrights > 5 && substr($username, 0, 4) !== 'lti-';
-	// a student in no class has one thing to do, so it is the filled button under the sentence
-	$firstClass = $canJoin && $myrights <= 10 && count($data) === 0;
 	echo '<div class="block stem-course-list-heading"><h2>'.$title.'</h2>';
 	if ($type === 'teach' && $myrights > 39) {
 		echo '<a class="abutton" href="admin/addcourse.php">', _('Add class'), '</a>';
-	} else if ($canJoin && !$firstClass) {
-		echo '<a class="abutton" href="', Sanitize::encodeStringForDisplay($joinCoursePath), '">', _('Join a class'), '</a>';
+	} else if ($type === 'take' && $canJoin && !$joinInMenu) {
+		echo '<a class="abutton" href="', Sanitize::encodeStringForDisplay($joinCoursePath), '">', _('Join class'), '</a>';
 	}
 	echo '</div>';
 	echo '<div class="blockitems"><ul class="courselist courselist-'.$type.'">';
@@ -681,9 +699,6 @@ function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 		echo '<li>', $canJoin && $myrights <= 10
 			? _('Use the class ID or class link from your teacher to join a class.')
 			: _('You are not enrolled in any student classes.');
-		if ($firstClass) {
-			echo '<p><a class="abutton primary" href="', Sanitize::encodeStringForDisplay($joinCoursePath), '">', _('Join a class'), '</a></p>';
-		}
 		echo '</li>';
 	}
 	echo '</ul>';
@@ -727,6 +742,21 @@ function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 
     echo '</div>';
     echo '</div>';
+}
+
+/** Joining, for a student in no class yet: the form of forms.php?action=enroll, which it posts like */
+function stemPrintJoinCard() {
+	global $DBH;
+	require_once __DIR__ . '/includes/joinlink.php';
+	echo '<section class="stem-join-here" aria-labelledby="join-here"><h2 id="join-here">', _('Join your class'), '</h2>';
+	echo '<div class="enrollment-card"><p class="enrollment-help">', _('Your teacher gave you a class ID and a class key.'), '</p>';
+	echo '<form method="post" action="actions.php?action=enroll"><input type="hidden" name="courseselect" value="0">';
+	echo stemJoinFields();
+	echo '<button class="enrollment-submit" type="submit">', _('Join class'), '</button></form>';
+	if ($DBH->query('SELECT 1 FROM imas_courses WHERE istemplate>0 AND (istemplate&4)=4 AND available<4 LIMIT 1')->fetchColumn()) {
+		echo '<p><a href="forms.php?action=enroll">', _('Choose a self-study course instead'), '</a></p>';
+	}
+	echo '</div></section>';
 }
 
 function printCourseOrder($order, $data, $type, &$printed) {
@@ -794,7 +824,10 @@ function printCourseLine($data, $type=null) {
 			_('Posts ('.Sanitize::onlyInt($newpostcnt[$data['id']]).')'));
 		// echo ' <a class="noticetext" href="forums/newthreads.php?from=home&cid='.Sanitize::encodeUrlParam($data['id']).'">', sprintf(_('Posts (%d)'), $newpostcnt[$data['id']]), '</a>';
 	}
-	if ($type != 'teach' || ($data['ownerid']==$userid && $myrights<40) || $myrights<20) {
+	// a student in one running class has nothing to tidy away
+	$onlyClass = $type === 'take' && $myrights <= 10 && count($GLOBALS['page_studentCourseData']) === 1 &&
+		(!isset($data['enddate']) || $now <= $data['enddate']);
+	if ($type != 'teach' ? !$onlyClass : (($data['ownerid']==$userid && $myrights<40) || $myrights<20)) {
 		echo '<details class="delx stem-delx stem-menu-button noborder stem-class-options"><summary><span class="stem-item-options" aria-hidden="true">&#8943;</span><span class="sr-only">'.Sanitize::encodeStringForDisplay(sprintf(_('More for %s'), $data['name'])).'</span></summary><button type="button" class="stem-hide-class" onclick="hidefromcourselist(this,'.$data['id'].',\''.$type.'\');">'._('Hide from class list').'</button></details>';
 	}
 	echo '</li>';

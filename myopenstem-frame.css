@@ -53,6 +53,11 @@
 }
 
 @media (max-width: 640px) {
+    /* a student's class page: the tabs above say where this is, and the work comes first */
+    .stem-workspace .stem-crumb-top {
+        display: none;
+    }
+
     .stem-workspace .breadcrumb:has(> a) {
         block-size: var(--stem-control-height);
         padding: 0;
@@ -562,7 +567,7 @@ body.stem-paper-shell :is(.enrollment-problem, .stem-login-error, .scoreresult.i
     }
 
     /* one with words beside it keeps its line and takes the room above and below */
-    .stem-paper-shell .midwrapper :is(.stem-comments a, .stem-ask-teacher a, .stem-class-status > a, .stem-help li > p a, .itemhdr:not(.stem-work) .title a, .stem-added-actions > a, .gb-after > a):where(:not(.abutton, .stem-counts)) {
+    .stem-paper-shell .midwrapper :is(.stem-class-status > a, .stem-help li > p a, .itemhdr:not(.stem-work) .title a, .stem-added-actions > a, .gb-after > a):where(:not(.abutton, .stem-counts)) {
         padding-block: .7rem;
     }
 

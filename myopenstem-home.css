@@ -279,3 +279,20 @@ body:has(.stem-home) {
 .stem-home .stem-course-links:not(:has(a[href]:not([style*="none"] a))) {
     display: none;
 }
+
+/* a student's classes: rows like the work above them, not a panel */
+.stem-home-student .block.stem-course-list-heading {
+    padding: 0 0 .5rem;
+    border: 0;
+    background: none;
+}
+
+.stem-home-student .block.stem-course-list-heading h2 {
+    font-size: 1.25rem;
+}
+
+.stem-home-student .blockitems {
+    padding-block: 0;
+    border-block-start: 1px solid var(--stem-border);
+    border-radius: var(--stem-panel-radius);
+}

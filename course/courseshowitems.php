@@ -1065,6 +1065,29 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $only = n
                 }
                 $stemStatusLine = '<br><span class="stem-status stem-status-' . $stemState['state'] . '">'
                     . Sanitize::encodeStringForDisplay($words) . '</span>';
+                // finished work is one short card under "Done" on the class page, as on the To do list,
+                // unless its row holds a LatePass link
+                if ($parent === '0' && isset($GLOBALS['stemDone']) && in_array($stemState['state'], ['done', 'grading', 'timeup'], true)
+                    && $line['avail'] == 1 && $line['date_by_lti'] != 1 && $line['startdate'] < $now
+                    && !$canundolatepass && !$canuselatepass
+                    && ($line['enddate'] > $now ? $nothidden : $line['reviewdate'] > $now || isset($GLOBALS['stemFeedback'][$typeid]))
+                ) {
+                    $does = [];
+                    if (isset($GLOBALS['stemFeedback'][$typeid])) {
+                        $does[] = ['../' . $GLOBALS['stemFeedback'][$typeid], _('Read feedback')];
+                    }
+                    if ($line['enddate'] > $now) {
+                        $does[] = [$assessUrl, _('Open')];
+                    } else if ($line['reviewdate'] > $now) {
+                        $does[] = [$assessUrl, _('Practice')];
+                    }
+                    if ($showScoreInIcon && $line['ptsposs'] > 0 && isset($line['ptsearned']) && $stemState['state'] === 'done') {
+                        $words = stemPercent($line['ptsearned'], $line['ptsposs']);
+                    }
+                    $GLOBALS['stemDone'][$typeid] = stemWorkRow($line['name'], '<span class="stem-status stem-status-'
+                        . $stemState['state'] . '">' . Sanitize::encodeStringForDisplay($words) . '</span>', $does);
+                    continue;
+                }
             }
 
             if ($line['avail'] == 1 && $line['date_by_lti'] != 1 && $line['startdate'] < $now && $line['enddate'] > $now && $nothidden) { //regular show

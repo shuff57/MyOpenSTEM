@@ -64,7 +64,7 @@ switch($_GET['action']) {
 		$pagetitle = _('Add Passkey');
 		break;
 	case "enroll":
-		$pagetitle = _('Join a class');
+		$pagetitle = _('Join class');
 		break;
 	case "unenroll":
 		$pagetitle = _('Unenroll');
@@ -863,31 +863,18 @@ switch($_GET['action']) {
         }
         ?>
         <?php if ($gb === '') { ?>
-            <div class="breadcrumb"><a href="index.php"><?= _('My classes') ?></a> &gt; <?= _('Join a class') ?></div>
+            <div class="breadcrumb"><a href="index.php"><?= _('My classes') ?></a> &gt; <?= _('Join class') ?></div>
         <?php } ?>
-        <div id="headerforms" class="pagetitle"><h1><?= _('Join a class') ?></h1></div>
+        <div id="headerforms" class="pagetitle"><h1><?= _('Join class') ?></h1></div>
         <?php
-        $joinProblems = [
-            'nocid' => _('The class ID is a number. Check it with your teacher and enter it again.'),
-            'notfound' => _('No class has that ID. Check the number with your teacher.'),
-            'closed' => _('That class is not taking new students. Ask your teacher to add you.'),
-            'nokey' => _('That class needs a class key. Ask your teacher for it.'),
-            'badkey' => _('That class key is not right. Check it with your teacher and try again.'),
-        ];
         $why = is_string($_GET['why'] ?? null) ? $_GET['why'] : '';
-        $joinWhy = $joinProblems[$why] ?? '';
         // Not named cid: that would draw the class's tabs for someone who has not joined it.
         $joinCid = is_numeric($_GET['joinid'] ?? '') && $_GET['joinid'] > 0 ? (int) $_GET['joinid'] : '';
-        $keyWrong = in_array($why, ['nokey', 'badkey'], true);
-        if ($why === 'badkey' && $joinCid !== '') {
-            // the ID can be the slip, so name the one that was tried
-            $joinWhy = sprintf(_('That class key is not right for class ID %d. Check both with your teacher.'), $joinCid);
-        }
         // what they typed, so a small slip is fixed rather than retyped; or what their teacher's class link says
         $joining = stemJoining();
-        $joinKey = Sanitize::encodeStringForDisplay($joinWhy !== '' ? ($_SESSION['stemjoinkey'] ?? '') : $joining['key']);
+        $joinKey = $why !== '' ? ($_SESSION['stemjoinkey'] ?? '') : $joining['key'];
         unset($_SESSION['stemjoinkey']);
-        $joinName = $joinWhy === '' && $joining['cid'] > 0 ? stemJoinName($joining) : null;
+        $joinName = $why === '' && $joining['cid'] > 0 ? stemJoinName($joining) : null;
         ?>
         <div class="enrollment-card">
             <form id="pageform" class="limitaftervalidate" method="post"
@@ -909,20 +896,10 @@ switch($_GET['action']) {
                     <input type="hidden" name="courseselect" id="courseselect" value="0">
                 <?php } ?>
                 <div id="courseinfo">
-                    <?php if ($joinWhy !== '') { ?><p class="enrollment-problem" id="join-problem" role="alert"><?= $joinWhy ?></p><?php } ?>
                     <?php if ($joinName !== null) { ?>
-                        <p class="enrollment-help" id="enrollment-help"><?= sprintf(_('Your teacher’s link filled this in. Press Join class to join %s.'), '<strong>' . Sanitize::encodeStringForDisplay($joinName) . '</strong>') ?></p>
-                    <?php } else { ?>
-                        <p class="enrollment-help" id="enrollment-help"><?= _('Type the class ID your teacher gave you, or paste the class link.') ?></p>
+                        <p class="enrollment-help"><?= sprintf(_('Your teacher’s link filled this in. Press Join class to join %s.'), '<strong>' . Sanitize::encodeStringForDisplay($joinName) . '</strong>') ?></p>
                     <?php } ?>
-                    <div class="enrollment-field">
-                        <label for="cid"><?= _('Class ID or class link') ?></label>
-                        <input type="text" name="cid" id="cid" inputmode="numeric" aria-describedby="enrollment-help" value="<?= $joinCid ?>">
-                    </div>
-                    <div class="enrollment-field">
-                        <label for="ekey"><?= _('Class key (if your teacher gave you one)') ?></label>
-                        <input type="text" name="ekey" id="ekey" value="<?= $joinKey ?>"<?= $keyWrong ? ' autofocus onfocus="this.select()" aria-invalid="true" aria-describedby="join-problem"' : '' ?>>
-                    </div>
+                    <?= stemJoinFields($joinCid, $joinKey, $why) ?>
                 </div>
                 <?php if ($doselfenroll) { ?>
                     <div id="selfenrollwarn" class="enrollment-note" role="status"

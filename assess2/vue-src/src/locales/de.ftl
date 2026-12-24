@@ -583,8 +583,8 @@ gradebook-save = Änderungen speichern
 gradebook-savenext = Speichern und zum nächsten Schüler wechseln
 gradebook-return = Zurück zur Notenübersicht
 gradebook-back_grades = Zurück zu deinen Noten
-gradebook-show_instructions = Anweisungen einblenden
-gradebook-hide_instructions = Anweisungen ausblenden
+gradebook-show_between = Text zwischen den Fragen einblenden
+gradebook-hide_between = Text zwischen den Fragen ausblenden
 gradebook-gb_score = Punkte in der Notenübersicht
 gradebook-override = Punkte korrigieren
 gradebook-overridden = Vom Dozenten korrigiert
@@ -593,6 +593,7 @@ gradebook-print = Druckversion
 #checkme 2
 gradebook-filters = Filter und Optionen
 gradebook-hide = Verstecken
+gradebook-show = Anzeigen
 gradebook-hide_perfect = Fragen mit voller Punktzahl ausblenden
 #checkme 5
 gradebook-hide_100 = Ergebnis ≥ 100 % (nach Abzügen)
@@ -718,7 +719,15 @@ gradebook-all_graded = Das war die letzte.
 gradebook-your_score = Ihre Punktzahl: {$score}
 gradebook-score_so_far = Ihre bisherige Punktzahl: {$score}
 gradebook-teacher_said = Von Ihrer Lehrkraft
-gradebook-details = Daten und Einzelheiten
+gradebook-details = Einzelheiten
+gradebook-n_right = {$n} von {$total} richtig
+gradebook-see_question = Zu Frage {$n}
+gradebook-show_question = Frage {$n} anzeigen
+gradebook-hide_question = Frage {$n} ausblenden
+gradebook-your_answer = Ihre Antwort:
+gradebook-no_answer = keine Antwort
+gradebook-practice_again = Noch einmal üben
+gradebook-practice_note = Üben ändert Ihre Note nicht.
 
 header-to_retry = {$n} erneut versuchen
 summary-nothing_to_turn_in = Deine Antworten werden laufend gespeichert. Du musst nichts abgeben.

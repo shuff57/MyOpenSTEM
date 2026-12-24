@@ -848,7 +848,7 @@ require_once "includes/sanitize.php";
 			$_POST['cid'] = $_POST['courseselect'];
 			$_POST['ekey'] = '';
 		}
-        $pagetitle = _('Join a class');
+        $pagetitle = _('Join class');
         $pagetopper = '';
         if ($gb === '') {
             $pagetopper = '<div class="breadcrumb"><a href="index.php">' . _('My classes') . '</a> &gt; ' . $pagetitle . '</div>';
@@ -876,7 +876,7 @@ require_once "includes/sanitize.php";
 		}
 
 		$_POST['ekey'] = Sanitize::onlyString($_POST['ekey'] ?? '');
-		$stm = $DBH->prepare("SELECT name,enrollkey,allowunenroll,deflatepass,msgset FROM imas_courses WHERE id = :cid AND (available=0 OR available=2)");
+		$stm = $DBH->prepare("SELECT name,enrollkey,allowunenroll,deflatepass,msgset,startdate FROM imas_courses WHERE id = :cid AND (available=0 OR available=2)");
 		$stm->execute(array(':cid'=>$_POST['cid']));
 		$line = $stm->fetch(PDO::FETCH_ASSOC);
 
@@ -922,6 +922,13 @@ require_once "includes/sanitize.php";
 			$joinDone = true;
 		}
 
+		// in the class now: its own page says so once and has the work on it
+		if ($gb === '' && !$isteacher && !$istutor && $line['startdate'] <= time()) {
+			$_SESSION['stemjoined'] = ['cid' => (int) $_POST['cid'], 'new' => !empty($joinDone)];
+			header('Location: ' . $GLOBALS['basesiteurl'] . '/course/course.php?cid=' . Sanitize::courseId($_POST['cid']) . '&folder=0&r=' . Sanitize::randomQueryStringParam());
+			exit;
+		}
+
 		require_once "header.php";
 		if (!empty($joinDone)) { // done is the title, so it does not read as one more step
 			echo str_replace('>' . $pagetitle . '</h1>', ' role="status"><span aria-hidden="true">&#10003; </span>' . $joinSaid . '</h1>', $pagetopper);
@@ -941,8 +948,13 @@ require_once "includes/sanitize.php";
 				echo '.</p>';
 			}
 		}
-		echo '<p class="stem-joined"><a class="abutton primary" href="course/course.php?cid=', Sanitize::courseId($_POST['cid']), '&folder=0">',
-			sprintf(_('Open %s'), $classname), '</a></p>';
+		if ($line['startdate'] > time() && !$isteacher && !$istutor) { // students cannot open it before then
+			echo '<p>', sprintf(_('It opens %s. You will find it under My classes.'), stemDay($line['startdate'])), '</p>',
+				'<p class="stem-joined"><a class="abutton primary" href="index.php">', _('Go to My classes'), '</a></p>';
+		} else {
+			echo '<p class="stem-joined"><a class="abutton primary" href="course/course.php?cid=', Sanitize::courseId($_POST['cid']), '&folder=0">',
+				sprintf(_('Open %s'), $classname), '</a></p>';
+		}
 		echo '</div>';
 		require_once "footer.php";
 		exit;

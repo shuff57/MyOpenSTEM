@@ -117,6 +117,42 @@ $case('finished work with no tries left drops off, even with an extension', [$qu
     $except('linear', 0, 0);
 });
 
+// how much of what has opened is done, whatever its age
+$count = function ($name, $want, $change) use ($DBH, $expect, $cid, $uid) {
+    $DBH->beginTransaction();
+    $change();
+    $missed = $comments = $progress = null;
+    stemOpenWork($cid, $uid, false, $missed, $comments, 14, $progress);
+    $expect($name, $want, [$progress['done'], $progress['total']]);
+    $DBH->rollBack();
+};
+$age = function ($key) use ($run, $aid) {
+    $run('UPDATE imas_assessments SET startdate=1,enddate=? WHERE id=?', [time() - 30 * 86400, $aid[$key]]);
+};
+$count('done so far', [1, 4], function () {
+});
+$count('done long ago still counts', [1, 4], function () use ($age) {
+    $age('linear');
+});
+$count('missed long ago is not done', [1, 4], function () use ($age) {
+    $age('explain');
+});
+$count('a score typed in for old work done on paper', [2, 4], function () use ($age, $run, $aid, $uid) {
+    $age('explain');
+    $run("INSERT INTO imas_assessment_records (assessmentid,userid,score,scoreddata) VALUES (?,?,8,'')", [$aid['explain'], $uid]);
+});
+$count('work that has not opened is not counted', [1, 3], function () use ($run, $aid) {
+    $run('UPDATE imas_assessments SET startdate=? WHERE id=?', [time() + 86400, $aid['ineq']]);
+});
+$count('excused work is not counted', [1, 3], function () use ($run, $uid, $cid, $aid) {
+    $run("INSERT INTO imas_excused (userid,courseid,type,typeid,dateset) VALUES (?,?,'A',?,?)",
+        [$uid, $cid, $aid['ineq'], time()]);
+});
+$expect('questions in a list with a pool of two', 4, stemQuestionCount('3,2|0~5~6~7,8'));
+$expect('questions in the newer list', 3, stemQuestionCount('[4,{"type":"pool","n":2,"qids":[5,6,7]}]'));
+$expect('one question', 1, stemQuestionCount('12'));
+$expect('no questions', 0, stemQuestionCount(''));
+
 $teacher = (int) $one('SELECT id FROM imas_users WHERE SID=?', ['rrivera']);
 $expect('someone not in the class', [], $todo($teacher));
 $expect('a teacher previewing Student view', [$quiz, $homework], $todo($teacher, true));

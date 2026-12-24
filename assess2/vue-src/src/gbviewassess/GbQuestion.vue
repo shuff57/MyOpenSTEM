@@ -12,13 +12,27 @@
 <script>
 export default {
   name: 'GbQuestion',
-  props: ['qdata', 'qn', 'disabled', 'showanswer'],
+  props: ['qdata', 'qn', 'disabled', 'showanswer', 'own'],
   data: function () {
     return {
       rendered: false
     };
   },
   methods: {
+    // "Your answer: 5", where there is one box; several in a sentence say themselves what they are
+    nameAnswer () {
+      const boxes = this.$refs.thisqwrap.querySelectorAll('input[type=text][id^=qn]');
+      boxes.forEach(box => {
+        if (box.value === '') {
+          box.placeholder = this.$t('gradebook-no_answer');
+        }
+      });
+      if (boxes.length === 1 && boxes[0].offsetParent !== null) {
+        const name = document.createElement('span');
+        name.textContent = this.$t('gradebook-your_answer') + ' ';
+        boxes[0].before(name);
+      }
+    },
     renderInit () {
       if (this.rendered) {
         return;
@@ -37,6 +51,9 @@ export default {
       window.imathasAssess.init(this.qdata.jsparams, true, this.$refs.thisqwrap);
       if (this.showanswer) {
         this.showAnswers();
+      }
+      if (this.own) {
+        this.nameAnswer();
       }
       this.rendered = true;
       this.$emit('qloaded', this.$refs.thisqwrap);
