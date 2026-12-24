@@ -34,7 +34,7 @@ if (empty($_SESSION['tzoffset']) && !empty($CFG['static_server'])) {
 }
 ?>
 <link rel="stylesheet" href="<?php echo $staticroot . "/imascore.css?ver=122323r10";?>" type="text/css">
-<link rel="stylesheet" href="<?php echo $staticroot . "/myopenstem-theme.css?v=122423";?>">
+<link rel="stylesheet" href="<?php echo $staticroot . "/myopenstem-theme.css?v=122425";?>">
 <script src="<?= $staticroot ?>/javascript/stemstudio-labels.js?v=2" defer></script>
 <?php if ($stemIssuesEnabled) { ?>
 <link rel="stylesheet" href="<?= $staticroot ?>/myopenstem-issues.css?v=122323r10">
@@ -262,7 +262,7 @@ $stemAccountPage = in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), [
         'chguserinfo', 'addpasskey', 'unenroll', 'adminmfanotice',
     ], true));
 if ($stemPaperShell) {
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=122423">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=122425">';
     echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-frame.css?v=122423">';
 }
 if (isset($CFG['GEN']['translatewidgetID'])) {

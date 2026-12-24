@@ -13,6 +13,12 @@ if (!isset($teacherid) || empty($CFG['GEN']['stem_add_students_by_name'])) {
     require_once "../footer.php";
     exit;
 }
+if (stemInFrame()) {
+    require_once "../header.php";
+    echo stemOwnTabHtml('addstudents.php?cid=' . $cid);
+    require_once "../footer.php";
+    exit;
+}
 
 // the session cookie is sent with cross-site requests, so this form carries its own token
 if (empty($_SESSION['stemaddtoken'])) {

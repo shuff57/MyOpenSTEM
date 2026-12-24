@@ -792,9 +792,9 @@ if ($overwriteBody==1) {
        if ($stemReady || count($items) > 0) {
            echo '<a class="abutton'.(!$stemReady || $stemToGrade > 0 ? '' : ' primary').'" href="'.Sanitize::encodeStringForDisplay($addAssessmentUrl).'">'._('New assignment').'</a>';
        }
-       if ($stemReady) {
+       if ($stemReady || !isset($stemToolGroups)) {
            echo stemAddMenu($_GET['folder'], count($items) > 0 ? 'b' : 't');
-       } else if (isset($stemToolGroups)) {
+       } else {
            // while the class is being set up the page keeps to its steps
            $stemToolGroups[_('Add to the class')] = stemAddLinks($_GET['folder'], count($items) > 0 ? 'b' : 't');
        }
@@ -942,6 +942,8 @@ if ($overwriteBody==1) {
 		   } else if ($stemSetup === '') {
 			   echo '<p><b>',_('Your class is ready for its first assignment.'),'</b></p>';
 			   echo '<p>',sprintf(_('Press New assignment to make one, or %scopy from another class%s.'),'<a href="copyitems.php?cid='.$cid.'">','</a>'),'</p>';
+		   } else if (!isset($stemToolGroups)) { // otherwise it is in Class tools
+			   echo '<p>',sprintf(_('You can also %scopy assignments from another class%s.'),'<a href="copyitems.php?cid='.$cid.'">','</a>'),'</p>';
 		   }
 	   }
    }

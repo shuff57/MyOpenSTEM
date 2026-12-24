@@ -12,6 +12,7 @@ import sys
 import traceback
 from datetime import date, timedelta
 from pathlib import Path
+from urllib.parse import urlencode
 
 from playwright.sync_api import sync_playwright
 
@@ -41,6 +42,21 @@ def open_page(browser, size, user=None):
 
 def overflow(page):
     return page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+
+
+def database(*statements, ask=None):
+    """Change the test database for one check, which restores it afterwards. With ask, returns that query's rows."""
+    code = "<?php require '/var/www/html/config.php'; $in = json_decode(<<<'IN'\n" + json.dumps([statements, ask]) + \
+        "\nIN, true); foreach ($in[0] as $q) { $DBH->exec($q); } " \
+        "echo json_encode($in[1] ? $DBH->query($in[1])->fetchAll(PDO::FETCH_NUM) : []);"
+    done = subprocess.run(["docker", "compose", "-p", "moui", "exec", "-T", "--user", "www-data", "app", "php"], input=code,
+                          text=True, check=True, capture_output=True, cwd=Path(__file__).parent.parent.parent / "deploy/nas",
+                          env={**os.environ, "COMPOSE_ENV_FILES": os.path.expanduser("~/.cache/moui/pilot.env")})
+    return json.loads(done.stdout)
+
+
+def restore():
+    subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
 
 
 def check_one_header(browser):
@@ -653,6 +669,13 @@ def check_join_link(browser):
         assert link in said and "class ID 2" in said and "maple57" in said, said
         page.get_by_role("button", name="Show on screen").click()
         assert page.locator(".stem-join-screen").get_by_text("maple57").is_visible(), "the class cannot read the key"
+        database("UPDATE imas_courses SET enrollkey='maple57; ;' WHERE id=2")  # a key ends in ";" as easily as not
+        go(page, "/course/addstudents.php?cid=2#join")
+        assert page.locator("#stem-join-key").count() == 0, "a blank key is offered"
+        assert page.locator(".stem-join-link").inner_text() == link, page.locator(".stem-join-link").inner_text()
+        page.goto(BASE + "/join.php?cid=2")
+        assert page.get_by_text("Algebra 1 - Period 5").count() == 0, "no key names the class"
+        database("UPDATE imas_courses SET enrollkey='maple57' WHERE id=2")
         context.close()
 
         context, page = open_page(browser, "phone", "kmorgan")
@@ -727,6 +750,9 @@ def check_roster(browser):
         page.get_by_label("Select Sam Whitfield").check()
         page.get_by_label("Select Maya Chen").check()
         assert page.locator(".stem-roster-bar strong").inner_text() == "2 selected"
+        for width in (360, 390):  # two lines, so the list can still be read above it
+            page.set_viewport_size({"width": width, "height": 800})
+            assert page.locator(".stem-roster-bar").bounding_box()["height"] <= 105, (width, page.locator(".stem-roster-bar").bounding_box())
         page.get_by_role("button", name="New sign-in cards").click()
         assert page.locator(".stem-new-signins li").count() == 2 and page.locator(".stem-signins").count() == 0, \
             "passwords changed without asking"
@@ -756,6 +782,117 @@ def check_roster(browser):
         context.close()
     finally:
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
+
+
+def check_new_passwords(browser):
+    """New sign-in cards go only to accounts that are nothing but this teacher's students, whatever is sent."""
+    passwords = "SELECT id,password,forcepwreset FROM imas_users WHERE id BETWEEN 2 AND 12 ORDER BY id"
+    try:
+        database("UPDATE imas_users SET rights=20 WHERE id=4", "UPDATE imas_users SET rights=12 WHERE id=5",
+                 "INSERT INTO imas_tutors (userid,courseid,section) VALUES (6,2,'')",
+                 "INSERT INTO imas_teachers (userid,courseid) VALUES (7,2)",
+                 "UPDATE imas_users SET SID='lhd-0123456789abcdef',password='' WHERE id=8",
+                 "INSERT INTO imas_lefthanddev_logins (subject,userid) VALUES ('test-8',8),('test-9',9)",
+                 "INSERT INTO imas_students (userid,courseid,gbcomment,gbinstrcomment,custominfo) VALUES (10,2,'','',''),(12,1,'','','')",
+                 "UPDATE imas_users SET SID='lti-1-77' WHERE id=11")
+        before = database(ask=passwords)
+        context, page = open_page(browser, "phone", "rrivera")
+        address = BASE + "/course/newsignins.php?cid=1"
+
+        def make(ids):
+            """Ask for a token the way the page does, then send these students with it."""
+            form = [("checked[]", str(i)) for i in ids]
+            token = re.search(r'name="token" value="(\w+)"', page.context.request.post(
+                address, headers={"Content-Type": "application/x-www-form-urlencoded"}, data=urlencode([("checked[]", "12")])).text())
+            return page.context.request.post(address, headers={"Content-Type": "application/x-www-form-urlencoded"},
+                                             data=urlencode(form + [("token", token.group(1))])).text()
+
+        for i in range(2, 12):  # each alone with a good token: the teacher too, who is not a student here
+            assert "stem-signins-keep" not in make([i]), "user %d got a new password" % i
+        assert database(ask=passwords) == before, "a password changed"
+
+        go(page, "/course/listusers.php?cid=1")
+        page.get_by_role("button", name="Select", exact=True).click()
+        page.get_by_role("button", name="Select all students").click()
+        page.get_by_role("button", name="New sign-in cards").click()
+        page.locator(".stem-new-signins").wait_for()
+        assert page.locator(".stem-new-signins li").all_inner_texts() == ["Kai Morgan"]
+        why = page.locator(".stem-no-new li").all_inner_texts()
+        assert len(why) == 3 and overflow(page) <= 0, why
+        for words, names in (("LeftHandDev", ("Sam Whitfield", "Lucas Ortega", "Noah Kim")),
+                             ("tutor", ("Jordan Price", "Maya Chen", "Devon Brooks", "Priya Nair")),
+                             ("another teacher", ("Aisha Bello",))):
+            line = [text for text in why if words in text]
+            assert len(line) == 1 and all(name in line[0] for name in names), (words, why)
+        page.locator(".stem-no-new a", has_text="Aisha Bello").click()  # one at a time is still the teacher's choice
+        page.locator("#doresetpw").wait_for()
+        assert page.locator("#doresetpw").is_enabled()
+
+        assert "stem-signins-keep" in make(range(2, 13)), "an ordinary student got no card"
+        changed = [now[0] for now, was in zip(database(ask=passwords), before) if now != was]
+        assert [int(i) for i in changed] == [12], changed
+        # a student in two of the teacher's own classes is only theirs
+        database("INSERT INTO imas_teachers (userid,courseid) VALUES (2,2)")
+        assert "stem-signins-keep" in make([10]), "a student in two of one teacher's classes got no card"
+        context.close()
+    finally:
+        restore()
+
+
+def check_password_pages_not_framed(browser):
+    """No page can hold the pages that make or show passwords in a frame. In an LMS they open in a tab of their own."""
+    context, page = open_page(browser, "laptop", "rrivera")
+    for path, form in (("newsignins.php?cid=1", {"checked[]": "5"}), ("addstudents.php?cid=1", {"names": "Ana"})):
+        sent = page.context.request.post(BASE + "/course/" + path, form=form).headers
+        assert sent.get("x-frame-options") == "DENY" and "frame-ancestors 'none'" in sent.get("content-security-policy", ""), path
+        go(page, "/course/listusers.php?cid=1")
+        page.evaluate("""([path, checked]) => {
+            const frame = Object.assign(document.createElement('iframe'), {name: 'held', width: 600, height: 500});
+            document.body.append(frame);
+            const form = Object.assign(document.createElement('form'), {method: 'post', action: path, target: 'held'});
+            if (checked) { form.append(Object.assign(document.createElement('input'), {name: 'checked[]', value: checked})); }
+            document.body.append(form); form.submit();
+        }""", [path, form.get("checked[]", "")])
+        held = page.frame_locator("iframe[name=held]")
+        held.get_by_role("button", name="Open in a new tab").wait_for()
+        assert held.locator("textarea#names, .stem-new-signins").count() == 0, path + " works in a frame"
+        with context.expect_page() as opened:
+            held.get_by_role("button", name="Open in a new tab").click()
+        opened.value.locator("textarea#names, .stem-new-signins li").first.wait_for()
+        opened.value.close()
+    context.close()
+
+
+def check_high_contrast(browser):
+    """The high-contrast themes load none of the paper styles, and still show each thing once and keep every tool."""
+    try:
+        database("UPDATE imas_courses SET theme='highcontrast.css'")
+        for size in ("phone", "laptop"):
+            context, page = open_page(browser, size, "rrivera")
+            go(page, "/course/listusers.php?cid=1")
+            assert page.locator(".stem-paper-shell").count() == 0, "this is not the high-contrast page"
+            assert not page.locator("#stem-roster-sort").is_visible() and not page.locator(".stem-roster-pick").is_visible(), size
+            row = page.locator("#myTable tbody tr", has_text="Whitfield")
+            assert "missing" not in row.inner_text() and "Visited" not in row.inner_text(), row.inner_text()
+            button = row.locator(".stem-roster-row-actions > summary")
+            button.click()
+            menu, by = row.locator(".stem-roster-row-actions > ul").bounding_box(), button.bounding_box()
+            assert menu["x"] >= 0 and menu["x"] + menu["width"] <= SIZES[size][0], (size, menu)
+            assert min(abs(menu["y"] - by["y"] - by["height"]), abs(menu["y"] + menu["height"] - by["y"])) < 12, (size, menu, by)
+            context.close()
+        context, page = open_page(browser, "laptop", "nalvarez")
+        go(page, "/course/course.php?cid=2")
+        assert page.get_by_role("link", name="copy assignments from another class").is_visible()
+        page.locator(".stem-add-menu > summary").click()
+        assert page.locator(".stem-add-menu a").first.is_visible(), "nothing but assignments can be added to a new class"
+        go(page, "/course/addstudents.php?cid=2")
+        page.get_by_label("Type or paste").fill("Ana Lopez")
+        page.get_by_role("button", name="Add students").click()
+        password = page.locator("td.pii-security").inner_text()
+        assert page.locator("body").inner_text().count(password) == 1, "the password is on the page twice"
+        context.close()
+    finally:
+        restore()
 
 
 def check_class_groups(browser):

@@ -1,7 +1,8 @@
 <?php
-// Making student accounts from a list of names, for course/addstudents.php.
+// Making student accounts from a list of names (course/addstudents.php) and new passwords (course/newsignins.php).
 
 require_once __DIR__ . '/setSectionGroups.php';
+require_once __DIR__ . '/scopeheaders.php';
 
 const STEM_MAX_NEW_STUDENTS = 60;
 
@@ -210,11 +211,12 @@ function stemNotAddedHtml($result)
 }
 
 /**
- * New temporary passwords for students already in the class, by the same rule as "Reset password" on one
- * student's page: only accounts with fewer rights than the teacher's, only students of this class, and the
- * change is written in the account's log.
+ * New temporary passwords for students already in the class. "Reset password" on one student's page changes one
+ * account the teacher is looking at; this changes many at once, so it keeps to accounts that are only this
+ * teacher's students. The change is written in the account's log.
  * @param bool $make false only says who can get one
- * @return array ['made'=>list for stemSignInsHtml (password empty unless made), 'not'=>names that can't have one]
+ * @return array ['made'=>list for stemSignInsHtml (password empty unless made), 'not'=>[why => list of
+ *   ['id'=>, 'name'=>]]], why being 'elsewhere' (signs in another way), 'staff' or 'shared' (another teacher's class)
  */
 function stemNewPasswords($cid, $uids, $make)
 {
@@ -225,28 +227,87 @@ function stemNewPasswords($cid, $uids, $make)
         return $out;
     }
     $ph = Sanitize::generateQueryPlaceholders($uids);
-    $stm = $DBH->prepare("SELECT u.id,u.SID,u.FirstName,u.LastName,u.rights,u.jsondata FROM imas_students AS s
-        JOIN imas_users AS u ON u.id=s.userid WHERE s.courseid=? AND u.id IN ($ph) ORDER BY u.LastName,u.FirstName");
-    $stm->execute(array_merge([$cid], array_values($uids)));
-    $save = $DBH->prepare('UPDATE imas_users SET password=?,forcepwreset=1,jsondata=? WHERE id=? AND rights<?');
+    // available=4 is a deleted class
+    $stm = $DBH->prepare("SELECT u.id,u.SID,u.FirstName,u.LastName,u.rights,u.jsondata,
+        EXISTS (SELECT 1 FROM imas_lefthanddev_logins AS l WHERE l.userid=u.id) AS lefthanddev,
+        EXISTS (SELECT 1 FROM imas_teachers AS t WHERE t.userid=u.id)
+            OR EXISTS (SELECT 1 FROM imas_tutors AS t WHERE t.userid=u.id) AS staff,
+        EXISTS (SELECT 1 FROM imas_students AS o JOIN imas_courses AS c ON c.id=o.courseid
+            WHERE o.userid=u.id AND o.courseid<>s.courseid AND c.available<>4
+            AND NOT EXISTS (SELECT 1 FROM imas_teachers AS t WHERE t.courseid=o.courseid AND t.userid=?)) AS shared
+        FROM imas_students AS s JOIN imas_users AS u ON u.id=s.userid
+        WHERE s.courseid=? AND u.id IN ($ph) ORDER BY u.LastName,u.FirstName");
+    $stm->execute(array_merge([$userid, $cid], array_values($uids)));
+    $save = $DBH->prepare('UPDATE imas_users SET password=?,forcepwreset=1,jsondata=? WHERE id=? AND rights<=10 AND rights<?');
     foreach ($stm->fetchAll(PDO::FETCH_ASSOC) as $user) {
         $password = '';
-        // an account made by a learning management system has no password to sign in with
-        $can = $user['rights'] < $myrights && strncmp($user['SID'], 'lti-', 4) !== 0;
-        if ($can && $make) {
+        $why = '';
+        if ($user['rights'] > 10 || $user['rights'] >= $myrights || $user['staff']) {
+            $why = 'staff';
+        } else if ($user['lefthanddev'] || preg_match('/^(lti|lhd)-/', $user['SID'])) {
+            $why = 'elsewhere'; // having to choose a new password would lock them out
+        } else if ($user['shared']) {
+            $why = 'shared';
+        } else if ($make) {
             $password = stemTempPassword();
             $data = json_decode($user['jsondata'] ?? '', true);
             $data = is_array($data) ? $data : [];
             $data['chglog'][time()] = ['resetpw' => 1, 'by' => $userid];
-            $can = $save->execute([password_hash($password, PASSWORD_DEFAULT), json_encode($data), $user['id'], $myrights])
-                && $save->rowCount() == 1;
+            $save->execute([password_hash($password, PASSWORD_DEFAULT), json_encode($data), $user['id'], $myrights]);
+            $why = $save->rowCount() == 1 ? '' : 'staff'; // their rights changed since the list was read
         }
-        if ($can) {
+        if ($why === '') {
             $out['made'][] = ['id' => $user['id'], 'first' => $user['FirstName'], 'last' => $user['LastName'],
                 'username' => $user['SID'], 'password' => $password];
         } else {
-            $out['not'][] = $user['FirstName'] . ' ' . $user['LastName'];
+            $out['not'][$why][] = ['id' => $user['id'], 'name' => $user['FirstName'] . ' ' . $user['LastName']];
         }
     }
     return $out;
+}
+
+/** Who stemNewPasswords left as they are, and why */
+function stemNoNewPasswordHtml($cid, $not)
+{
+    $say = [
+        'elsewhere' => _('They sign in with LeftHandDev or a learning management system, so a card is no use to them: %s.'),
+        'staff' => _('A teacher’s or tutor’s password can’t be changed here: %s.'),
+        'shared' => _('They are also in another teacher’s class, where the new password would count too: %s. To change one anyway, open the student and choose Reset password.'),
+    ];
+    $out = '';
+    foreach (array_intersect_key($say, $not) as $why => $words) {
+        $names = [];
+        foreach ($not[$why] as $s) {
+            $name = '<span class="pii-full-name">' . Sanitize::encodeStringForDisplay($s['name']) . '</span>';
+            $names[] = $why !== 'shared' ? $name
+                : '<a href="listusers.php?cid=' . intval($cid) . '&amp;chgstuinfo=true&amp;uid=' . intval($s['id']) . '">' . $name . '</a>';
+        }
+        $out .= '<li>' . sprintf($words, implode(', ', $names)) . '</li>';
+    }
+    return $out === '' ? '' : '<div class="stem-why stem-no-new"><p>' . _('No new password for these:') . '</p><ul>' . $out . '</ul></div>';
+}
+
+/**
+ * Keeps a page that makes or shows passwords out of other sites' frames, where a click could be stolen, and out of
+ * our own, where script in a question could read it.
+ * @return bool whether it is being opened in a frame: then the page is stemOwnTabHtml and nothing else
+ */
+function stemInFrame()
+{
+    if (in_array($_SERVER['HTTP_SEC_FETCH_DEST'] ?? '', ['iframe', 'frame', 'embed', 'object'], true)) {
+        return true;
+    }
+    sendAdminScopeHeaders(); // a browser that does not say what it is loading for is refused in a frame
+    return false;
+}
+
+/** For a class opened inside a learning management system: a button that opens the page in a tab of its own */
+function stemOwnTabHtml($action, $ticked = [])
+{
+    $out = '<p>' . _('This page shows passwords, so it opens in a tab of its own.') . '</p><form method="post" target="_blank" action="'
+        . Sanitize::encodeStringForDisplay($action) . '">';
+    foreach ($ticked as $id) {
+        $out .= '<input type="hidden" name="checked[]" value="' . intval($id) . '">';
+    }
+    return $out . '<button type="submit" class="primary">' . _('Open in a new tab') . '</button></form>';
 }

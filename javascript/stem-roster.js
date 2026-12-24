@@ -62,6 +62,7 @@
 	}
 	function placeOpen() { Array.prototype.forEach.call(table.querySelectorAll('.stem-roster-row-actions[open]'), place); }
 	table.addEventListener('toggle', function (event) { // it does not bubble, so catch it on the way down
+		if (!event.target.matches('.stem-roster-row-actions')) { return; } // the list itself tells when it shows, too
 		var list = event.target.querySelector('ul');
 		if (event.target.open) {
 			if (list.showPopover) { list.popover = 'manual'; list.showPopover(); }

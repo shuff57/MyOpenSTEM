@@ -1130,7 +1130,9 @@ body.stem-paper-shell .midwrapper details.stem-join-own { margin-block-start: 2.
 .stem-added-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin-block-end: 1.25rem; }
 .stem-paper-shell .midwrapper .stem-added-actions > button { margin: 0; }
 .stem-quiet { color: var(--stem-quiet); }
-.stem-cards { display: none; }
+.stem-no-new { margin-block-end: 1.25rem; }
+.stem-paper-shell .stem-no-new > :is(p, ul) { margin: 0; }
+.stem-paper-shell .stem-no-new > ul { padding-inline-start: 1.25rem; }
 
 @media (max-width: 640px) {
     .stem-add-box { grid-template-columns: minmax(0, 1fr); }
@@ -1210,6 +1212,7 @@ body.stem-paper-shell details.assignment-timing[open] > summary { border-bottom:
 .stem-setup li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; min-block-size: 3rem; padding: .5rem .9rem; border: 1px solid var(--stem-border); border-radius: var(--stem-panel-radius); }
 .stem-setup .stem-step-now { padding-block: 1rem; border-color: var(--stem-action); background: var(--stem-surface); }
 .stem-step-mark { display: inline-grid; place-items: center; inline-size: 1.6rem; block-size: 1.6rem; border: 1px solid currentColor; border-radius: 50%; color: var(--stem-muted); font-weight: 700; }
+.stem-step-mark::after { content: none; }
 .stem-step-now > .stem-step-mark { border-color: var(--stem-action); background: var(--stem-action); color: #fff; }
 .stem-step-name { flex: 1 1 10rem; font: 700 1.05rem/1.35 var(--stem-ui-font); }
 .stem-step-later > .stem-step-name { color: var(--stem-muted); font-weight: 400; }
@@ -1319,8 +1322,7 @@ body.stem-paper-shell .midwrapper input:is([type="checkbox"], [type="radio"]):no
 @media (min-width: 601px) { .stem-roster-tools:not(:has(> label:not(.stem-roster-phone))) { margin: 0; } }
 .stem-roster-tools > label { display: inline-flex; align-items: center; gap: .5rem; font-weight: 600; }
 .stem-paper-shell .stem-roster-tools select { min-block-size: 2.75rem; }
-.stem-paper-shell .midwrapper .stem-roster-tools > :is(.stem-roster-phone, .stem-select-all),
-.stem-roster-word { display: none; }
+.stem-paper-shell .midwrapper .stem-roster-tools > :is(.stem-roster-phone, .stem-select-all) { display: none; } /* over the frame's own button rule */
 
 .stem-paper-shell table#myTable.stem-roster { inline-size: 100%; }
 .stem-paper-shell table#myTable.stem-roster > * > tr > :is(th, td) { vertical-align: middle; }
@@ -1387,7 +1389,7 @@ body.stem-paper-shell .midwrapper input:is([type="checkbox"], [type="radio"]):no
     .stem-paper-shell .stem-selecting table#myTable.stem-roster > tbody > tr { padding-inline-start: 3rem; }
     .stem-paper-shell .stem-selecting table#myTable.stem-roster > tbody > tr > .stem-roster-tick { position: absolute; inset-block: 0; inset-inline-start: 0; display: block; inline-size: 3rem; }
     .stem-paper-shell .stem-roster-tick label { display: grid; place-items: center; block-size: 100%; }
-    .stem-paper-shell .stem-roster-bar { gap: .5rem .35rem; margin-inline: calc(-1 * var(--stem-gutter)); padding-inline: var(--stem-gutter); }
+    .stem-paper-shell .stem-roster-bar { gap: 0 .35rem; padding-block: .25rem .5rem; margin-inline: calc(-1 * var(--stem-gutter)); padding-inline: var(--stem-gutter); }
     .stem-paper-shell .midwrapper .stem-roster-bar button:not(.linkbutton, .dropdown-menu *) { margin: 0; padding-inline: .55rem; }
     /* the count and Clear on the first line, what to do on the second */
     .stem-roster-bar > strong { flex: 1 1 calc(100% - 5rem); order: -2; }

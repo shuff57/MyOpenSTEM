@@ -157,7 +157,8 @@ function stemRosterBar($cid, $canMessage, $anyLocked)
     }
     $out .= '<li><a href="#" onclick="copyemails();return false;">' . _('Copy email addresses') . '</a></li>'
         . $post('Make Exception', _('Give more time')) . $post('Lock', _('Lock course access'))
-        . ($anyLocked ? $post('Unlock', _('Restore course access')) : '');
+        . ($anyLocked ? $post('Unlock', _('Restore course access'))
+            . '<li><a href="#" onclick="return chkAllNone(\'qform\',\'checked[]\',true,\'locked\')">' . _('Select all but locked-out') . '</a></li>' : '');
     if (!isset($CFG['GEN']['allowinstraddtutors']) || $CFG['GEN']['allowinstraddtutors'] == true) {
         $out .= $post('maketutor', _('Add as tutors'));
     }
@@ -165,10 +166,6 @@ function stemRosterBar($cid, $canMessage, $anyLocked)
         $out .= '<li role="separator" class="divider"></li>' . $post('Unenroll', _('Unenroll'));
     }
     $out .= '</ul></span>';
-    if ($anyLocked) {
-        $out .= '<button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'checked[]\',true,\'locked\')">'
-            . _('Select all but locked-out') . '</button>';
-    }
     return $out . '<button type="button" class="linkbutton stem-roster-clear" onclick="return chkAllNone(\'qform\',\'checked[]\',false)">'
         . _('Clear') . '</button></div>';
 }

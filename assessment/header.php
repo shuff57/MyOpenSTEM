@@ -89,7 +89,7 @@ if (isset($_SESSION['coursetheme'])) {
 $stemReporting = !empty($showReportingTheme) &&
     !in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true);
 if ($stemReporting) {
-    echo '<link rel="stylesheet" media="screen" href="'.$staticroot.'/myopenstem-theme.css?v=122423">';
+    echo '<link rel="stylesheet" media="screen" href="'.$staticroot.'/myopenstem-theme.css?v=122425">';
     echo '<link rel="stylesheet" media="screen" href="'.$staticroot.'/course/stem-reporting.css?v=122424">';
     echo '<link rel="stylesheet" media="screen" href="'.$staticroot.'/myopenstem-frame.css?v=122423">';
 }

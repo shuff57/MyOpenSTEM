@@ -26,6 +26,19 @@ function stemJoinQuery($joining)
         . ($joining['key'] === '' ? '' : '&ekey=' . rawurlencode($joining['key']));
 }
 
+/**
+ * The keys that let a student in: one, or one for each section with ";" between them. A blank one between or after
+ * them lets nobody in.
+ * @return array [''] when the class needs no key; none at all when it is only ";"
+ */
+function stemJoinKeys($enrollkey)
+{
+    if ($enrollkey === '') {
+        return [''];
+    }
+    return array_values(array_unique(array_filter(array_map('trim', explode(';', $enrollkey)), 'strlen')));
+}
+
 /** The name of a class taking new students, once the key given for it is right; otherwise null */
 function stemJoinName($joining)
 {
@@ -36,7 +49,7 @@ function stemJoinName($joining)
     if ($class === false || ($class['allowunenroll'] & 2) == 2) {
         return null;
     }
-    $keys = array_map('strtolower', array_map('trim', explode(';', $class['enrollkey'])));
+    $keys = array_map('strtolower', stemJoinKeys($class['enrollkey']));
     return in_array(strtolower($joining['key']), $keys, true) ? $class['name'] : null;
 }
 
@@ -61,11 +74,11 @@ function stemJoinSection($cid, $className, $class, $lhd)
     global $staticroot;
     $e = function ($s) { return Sanitize::encodeStringForDisplay($s); };
     $out = '<details class="stem-join-own" id="join"><summary><h2>' . _('Or let students join on their own') . '</h2></summary>';
-    if (!in_array((int) $class['available'], [0, 2], true) || ($class['allowunenroll'] & 2) == 2) {
+    $keys = stemJoinKeys($class['enrollkey']);
+    if (!in_array((int) $class['available'], [0, 2], true) || ($class['allowunenroll'] & 2) == 2 || count($keys) === 0) {
         return $out . '<p>' . _('This class is closed to new students.') . ' <a href="../admin/forms.php?action=modify&amp;id=' . intval($cid)
             . '&amp;cid=' . intval($cid) . '">' . _('Open it in Class settings') . '</a></p></details>';
     }
-    $keys = array_values(array_unique(array_map('trim', explode(';', $class['enrollkey']))));
     $ways = [];
     foreach ($keys as $key) {
         $ways[] = ['key' => $key, 'link' => stemJoinUrl($cid, $key), 'say' => stemJoinInstructions($className, $cid, $key, $lhd)];

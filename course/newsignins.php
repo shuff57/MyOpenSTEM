@@ -17,6 +17,12 @@ if (count($ticked) == 0) {
     header('Location: ' . $GLOBALS['basesiteurl'] . "/course/listusers.php?cid=$cid&r=" . Sanitize::randomQueryStringParam());
     exit;
 }
+if (stemInFrame()) {
+    require_once "../header.php";
+    echo stemOwnTabHtml('newsignins.php?cid=' . $cid, $ticked);
+    require_once "../footer.php";
+    exit;
+}
 
 // the session cookie is sent with cross-site requests, so the change carries its own token. It works once:
 // loading the page again asks again instead of making yet another set of passwords.
@@ -33,10 +39,7 @@ echo '<div class="breadcrumb">' . $breadcrumbbase . '<a href="course.php?cid=' .
     . '</a> &gt; <a href="listusers.php?cid=' . $cid . '">' . _('Students') . '</a> &gt; ' . _('New sign-in cards') . '</div>';
 echo '<div class="pagetitle"><h1' . ($done ? ' class="stem-added-count"><span aria-hidden="true">&#10003; </span>' : '>') . $pagetitle . '</h1>'
     . ($done ? '<p class="subtitle">' . Sanitize::encodeStringForDisplay($coursename) . '</p>' : '') . '</div>';
-if (count($result['not']) > 0) {
-    echo '<p class="noticetext">' . sprintf(_('Left as they are, because you can’t change the password of these accounts: %s'),
-        Sanitize::encodeStringForDisplay(implode(', ', $result['not']))) . '</p>';
-}
+echo stemNoNewPasswordHtml($cid, $result['not']);
 if ($done) {
     echo stemSignInsHtml($result['made'], $coursename, ['listusers.php?cid=' . $cid, _('Back to your students')]);
 } else if ($count == 0) {

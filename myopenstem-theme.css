@@ -82,9 +82,37 @@
     }
 }
 
+/* For every theme: the high-contrast ones load no other sheet of ours. myopenstem-paper.css shows some of this on a phone. */
+.stem-cards,
+.stem-roster-word,
+.stem-roster-tools > :is(.stem-roster-phone, .stem-select-all) {
+    display: none;
+}
+
+:is(.stem-help, .stem-work-past, .stem-join-own) > summary > h2 {
+    display: inline;
+}
+
+.stem-roster-row-actions > ul {
+    inset: auto; /* javascript/stem-roster.js puts it beside its button */
+    inline-size: max-content;
+    max-inline-size: calc(100vw - 1rem);
+    margin: 0;
+    list-style: none;
+}
+
+/* the steps carry their own numbers */
+.stem-setup ol {
+    list-style: none;
+}
+
+.stem-step-mark::after {
+    content: ".\00a0";
+}
+
 /* new sign-ins print as one card for each student, to cut apart, with nothing else on the paper */
 @media print {
-    body:has(.stem-cards) :is(.headerwrapper, .breadcrumb, .pagetitle, .footerwrapper, .noticetext, #stem-issue-dialog),
+    body:has(.stem-cards) :is(.headerwrapper, .breadcrumb, .pagetitle, .footerwrapper, .noticetext, .stem-no-new, #stem-issue-dialog),
     .stem-signins > :not(.stem-cards) {
         display: none !important;
     }
