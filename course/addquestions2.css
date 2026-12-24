@@ -374,3 +374,6 @@ div.tox-tinymce {
     padding: 8px 0;
     background: var(--stem-surface, #fff);
 }
+
+/* Preview and More on a search result (javascript/qsearch.js) */
+.stem-row-actions { display: inline-flex; align-items: center; gap: .25rem; }

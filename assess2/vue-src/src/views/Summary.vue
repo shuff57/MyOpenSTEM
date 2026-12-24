@@ -15,7 +15,7 @@
           <p v-if="ainfo.submitby === 'by_question' && !ainfo.is_lti">
             {{ $t(allAnswered ? 'summary-all_answered' : 'summary-nothing_to_turn_in') }}
           </p>
-          <p v-if="!ainfo.is_lti && !ainfo.is_diag && !ainfo.in_practice && ainfo.showscores !== 'none'">
+          <p v-if="!ainfo.is_lti && !ainfo.is_diag && !ainfo.in_practice && ainfo.showscores !== 'none' && Number(ainfo.cntingb) !== 0">
             {{ $t('summary-find_in') }} <a :href="gradesUrl">{{ $t('summary-grades') }}</a>.
           </p>
           <previous-attempts v-if="!manyAttempts && hasAttempts" :links-only="true" />

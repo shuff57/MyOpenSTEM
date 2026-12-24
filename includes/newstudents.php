@@ -208,8 +208,8 @@ function stemNewStudentsHtml($result, $site, $cid, $className)
             . 'window.stemListKept=function(){kept=true;box.querySelector(".stem-added-print").classList.remove("primary");'
             . 'box.querySelector(".stem-added-next").classList.add("primary")};'
             . 'document.addEventListener("click",function(e){var a=e.target.closest("a[href]");'
-            . 'if(kept||!a||a.target==="_blank"||e.ctrlKey||e.metaKey||e.shiftKey||/^(#|javascript:)/.test(a.getAttribute("href"))){return}'
-            . 'if(confirm(box.dataset.ask)){kept=true}else{e.preventDefault();e.stopPropagation()}},true);'
+            . 'if(kept||e.defaultPrevented||!a||a.target==="_blank"||e.ctrlKey||e.metaKey||e.shiftKey||/^(#|javascript:)/.test(a.getAttribute("href"))){return}'
+            . 'if(confirm(box.dataset.ask)){kept=true;setTimeout(function(){kept=false},3000)}else{e.preventDefault()}});'
             . 'window.addEventListener("beforeunload",function(e){if(!kept){e.preventDefault();e.returnValue=""}})})()</script>';
         return $out;
     }

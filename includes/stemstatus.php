@@ -423,6 +423,14 @@ function stemMessageSetting($cid)
     return (int) $stm->fetchColumn(0) % 5;
 }
 
+function stemTeacherIds($cid)
+{
+    global $DBH;
+    $stm = $DBH->prepare('SELECT userid FROM imas_teachers WHERE courseid=?');
+    $stm->execute([$cid]);
+    return $stm->fetchAll(PDO::FETCH_COLUMN);
+}
+
 /** Not something to do: opening a past-due assignment only starts a practice copy, and the link says so. */
 function stemMissedList($missed, $root, $classes = [])
 {
@@ -436,7 +444,10 @@ function stemMissedList($missed, $root, $classes = [])
     $write = [];
     foreach (array_unique(array_column($missed, 'cid')) as $cid) {
         if (stemMessageSetting($cid) < 2) {
-            $write[] = '<a href="' . Sanitize::encodeStringForDisplay($root . 'msgs/msglist.php?cid=' . intval($cid) . '&add=new') . '">'
+            // address it when there is one teacher, so the list of classmates is not the first thing met
+            $teachers = stemTeacherIds($cid);
+            $to = count($teachers) == 1 ? '&to=' . intval($teachers[0]) : '';
+            $write[] = '<a href="' . Sanitize::encodeStringForDisplay($root . 'msgs/msglist.php?cid=' . intval($cid) . '&add=new' . $to) . '">'
                 . (isset($classes[$cid]) ? sprintf(_('Message your %s teacher'), Sanitize::encodeStringForDisplay($classes[$cid]))
                     : _('Message your teacher')) . '</a>';
         }

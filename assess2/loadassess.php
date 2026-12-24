@@ -73,7 +73,7 @@ $include_from_assess_info = array(
   'can_use_latepass', 'allowed_attempts', 'retake_penalty', 'exceptionpenalty', 'exceptionpenaltyinterval', 'earlybonus',
   'active_late_penalty', 'current_late_penalty_pct',
   'timelimit_multiplier', 'latepasses_avail', 'latepass_extendto', 'keepscore',
-  'noprint', 'overtime_penalty', 'overtime_grace', 'reqscorevalue', 
+  'noprint', 'overtime_penalty', 'overtime_grace', 'reqscorevalue', 'cntingb', 
   'attemptext', 'showworktype', 'singleshowwork', 'latepass_enddate', 'latepass_after', 'latepass_reason',
   'retakewait', 'drillsettings'
 );

@@ -923,7 +923,8 @@ export default {
     oneScore () {
       // one question whose score is the whole score: its score box says it, so nothing else needs to
       if (!this.canEdit || this.curQuestions.length !== 1 || this.aData.assess_versions.length > 1 ||
-        this.curQuestions[0].length > 1 || this.aData.hasOwnProperty('scoreoverride')
+        this.curQuestions[0].length > 1 || this.aData.hasOwnProperty('scoreoverride') ||
+        (this.curQuestions[0][0].answeights || []).length > 1
       ) {
         return false;
       }
