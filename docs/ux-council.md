@@ -182,8 +182,8 @@ run used a default stop rule, not one the owner set: two gradings in a row each 
 **Gradings 5, 6 and 7 were not blind to the previous result.** Each grader's session loaded a saved project note that
 said the second run finished at 7.38 of 8.0. Gradings 1 to 4 had no such note. The note was removed and grading 7's
 pictures were graded again with the same panel and prompts (7b), which is the number reported here. Gradings 5 and 6
-were not measured again. The same pictures scored 7.81 with the note and 7.89 without it, so a difference of about
-0.1 is within the panel's own noise.
+were not measured again. The same pictures scored 7.81 with the note and 7.89 without it. One repeat cannot separate
+the note's effect from run-to-run variation; single members' phase scores moved by up to 0.4.
 
 At 7b each member opened only the 81 pictures and its own prompt, and wrote only its result file. The sessions also
 loaded the project's standing notes and recent commit titles, which by then held no score.
@@ -346,10 +346,9 @@ From gradings 7 and 7b and the last fresh users, not fixed (no grading follows):
 - S: some text links on phones ("Message", "See names") are under 44 px tall.
 - S: "Add something else" is a select used as a menu (turned down earlier).
 - S, both: a slow save or check has no "Try again"; left out, since sending again could use a second try.
-- S, both: the page with the new temporary passwords can be left without printing or copying them (t2-added).
 - M, both: the self-join details are four separate items, with no single link to copy (t2-add-students).
 - S: a started assignment says points can still change but shows no field or edit mark for them (t3-questions).
-- S, both: the only link into an unstarted assignment's grade is a one-character dash (t5-student).
+- S: the only link into an unstarted assignment's grade is a one-character dash (t5-student).
 
 The lists below date from the first two runs. The third run fixed some of them and did not re-check the rest one by one.
 
