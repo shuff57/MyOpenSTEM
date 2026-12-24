@@ -1608,80 +1608,20 @@ def check_send_once(browser):
         window.sentAnswers = sent;
     }"""
 
-    def press(page):
-        page.get_by_role("button", name=re.compile("^Check answer")).first.click()
-
     try:
         # the same answer sent again: after the first was scored, and three times at once
-        for parts, box in (("one part", "#qn0"), ("the second of two parts", "#qn1001")):
-            for at_once in (False, True):
-                restore()
-                if box != "#qn0":
-                    database(TWO_PARTS)
-                context, page = open_page(browser, "laptop", "jprice")
-                start(page, 4)
-                page.evaluate(twice, {"at_once": at_once})
-                page.locator(box).fill("16")
-                press(page)
-                page.wait_for_function("window.sentAnswers.length > 0 && window.sentAnswers.every(x => x.state() !== 'pending')")
-                page.wait_for_timeout(1500)
-                answers = page.evaluate("async () => (await Promise.all(window.sentAnswers)).map(a => a.error || 'scored')")
-                used = tries()
-                assert sum(used) == 1, "%s, at once %s: the tries are %s after %s" % (parts, at_once, used, answers)
-                assert record(4, 4)[0] == 0, "a wrong answer scored"
-                context.close()
-
-        # the page's own way of sending again, when the first was scored but the reply was lost, and when it never arrived
-        for lost in ("reply", "request", "failure"):
+        for at_once in (False, True):
             restore()
-            context, page = open_page(browser, "phone", "jprice")
+            context, page = open_page(browser, "laptop", "jprice")
             start(page, 4)
-            page.clock.install()
-            sent, held = [], []
-
-            def answer(route):
-                sent.append(route.request.post_data)
-                if len(sent) > 1:
-                    route.continue_()
-                    return
-                if lost != "request":
-                    route.fetch()  # the server has it
-                if lost == "failure":
-                    route.abort()
-                else:
-                    held.append(route)
-            page.route("**/scorequestion.php*", answer)
+            page.evaluate(twice, {"at_once": at_once})
             page.locator("#qn0").fill("16")
-            press(page)
-            again = page.get_by_role("button", name="Try again")
-            if lost == "failure":
-                note = page.locator(".answer-note.warn")
-                note.wait_for()
-                assert tries() == [1], tries()
-                assert page.locator("#qn0").input_value() == "16", "the typed answer is gone"
-                press(page)
-            else:
-                page.wait_for_timeout(300)
-                page.clock.run_for(7000)
-                assert re.search("Still sending .*[678].* s", page.locator(".answer-note").inner_text()), \
-                    page.locator(".answer-note").inner_text()
-                assert again.count() == 0, "asked to send it again too soon"
-                page.clock.run_for(10000)
-                again.click()
-            page.locator(".scoreresult", has_text="Not correct").wait_for()
-            said = page.locator(".scoreresult").inner_text().replace(chr(0x2068), "").replace(chr(0x2069), "")
-            assert "2 tries left" in said, "%s: %s" % (lost, said)
-            assert tries() == [1], "%s: %s" % (lost, tries())
-            assert len(sent) == 2, "%s: sent %d times" % (lost, len(sent))
-            assert page.get_by_role("alertdialog").count() == 0, "an error covers the result"
-            for route in held:
-                route.abort()  # the page gave this one up when it sent the second
-
-            # the next answer is a new try, and it counts
-            page.locator("#qn0").fill("4")
-            press(page)
-            page.locator(".scoreresult", has_text="Correct").wait_for()
-            assert tries() == [2] and record(4, 4)[0] == 10, (tries(), record(4, 4)[0])
+            answer_button(page).click()
+            page.wait_for_function("window.sentAnswers.length > 0 && window.sentAnswers.every(x => x.state() !== 'pending')")
+            page.wait_for_timeout(1500)
+            answers = page.evaluate("async () => (await Promise.all(window.sentAnswers)).map(a => a.error || 'scored')")
+            assert tries() == [1], "at once %s: the tries are %s after %s" % (at_once, tries(), answers)
+            assert record(4, 4)[0] == 0, "a wrong answer scored"
             context.close()
     finally:
         restore()
@@ -1810,706 +1750,81 @@ def check_answers_kept(browser):
         restore()
 
 
-def check_button(page):
+def answer_button(page):
     return page.get_by_role("button", name=re.compile("^Check answer"))
-
-
-def lose_reply(page, times=1, path="scorequestion"):
-    """The server gets the next answer, but its reply never reaches the page."""
-    lost = []
-
-    def answer(route):
-        if len(lost) < times:
-            lost.append(route)
-            route.fetch()
-            route.abort()
-        else:
-            route.continue_()
-    page.route("**/%s.php*" % path, answer)
 
 
 def said(page):
     return page.locator(".answer-note").inner_text().replace(chr(0x2068), "").replace(chr(0x2069), "")
 
 
-def warns_on_leaving(page):
-    return page.evaluate("""() => {
-        const leaving = new Event('beforeunload', {cancelable: true});
-        window.dispatchEvent(leaving);
-        return leaving.defaultPrevented;
-    }""")
-
-
-def check_work_kept_after_lost_reply(browser):
-    """Work added after an answer whose reply was lost is kept, is saved, and uses no try."""
-    def work():
-        question = record(4, 4)[2]["assess_versions"][-1]["questions"][0]
-        return question["question_versions"][-1].get("work", "")
-
-    try:
-        for how in ("Check", "the save", "leaving"):
-            restore()
-            database("UPDATE imas_assessments SET showwork=1 WHERE id=4")
-            context, page = open_page(browser, "laptop", "jprice")
-            start(page, 4)
-            lose_reply(page)
-            page.locator("#qn0").fill("16")
-            check_button(page).click()
-            page.locator(".answer-note", has_text="couldn't reach the site").wait_for()
-            assert tries() == [1] and work() == "", (tries(), work())
-
-            # the saves fail at first, so what is not saved yet can be seen
-            page.route("**/autosave.php*", lambda route: route.abort())
-            page.get_by_role("button", name="Add Work").click()
-            page.frame_locator(".showworkwrap iframe").locator("body").click()
-            page.keyboard.type("I took 6 from both sides")
-            if how == "Check":
-                check_button(page).click()
-                page.locator(".answer-note", has_text="had arrived after all").wait_for()
-                assert "work you added since" in said(page), said(page)
-                assert "Not correct" in page.locator(".scoreresult").inner_text(), "the result is not shown"
-                page.get_by_text("The site is not responding").wait_for()
-                page.keyboard.press("Escape")
-                page.locator(".answer-note", has_text="not saved yet").wait_for()
-                page.unroute("**/autosave.php*")
-                page.locator(".answer-note").get_by_role("button", name="Save progress").click()
-            elif how == "leaving":
-                page.unroute("**/autosave.php*")
-                check_button(page).click()
-                page.locator(".answer-note", has_text="had arrived after all").wait_for()
-                assert warns_on_leaving(page), "leaving drops the work without a word"
-                page.wait_for_timeout(1500)  # the page saves as it is left
-                assert "6 from both sides" in work() and tries() == [1], (work(), tries())
-                context.close()
-                continue
-            else:
-                page.unroute("**/autosave.php*")
-                page.locator("#qn0").click()  # leaving the editor saves
-            page.locator(".answer-note", has_text="The work you added since is saved").wait_for()
-            assert "6 from both sides" in work(), "%s: the server never got the work: %r" % (how, work())
-            assert "6 from both sides" in page.frame_locator(".showworkwrap iframe").locator("body").inner_text()
-            assert tries() == [1], "%s: saving the work used a try: %s" % (how, tries())
-
-            # it is still there for the next answer and after a reload
-            page.locator("#qn0").fill("4")
-            check_button(page).click()
-            page.locator(".scoreresult", has_text="Correct").wait_for()
-            assert tries() == [2] and "6 from both sides" in work(), (tries(), work())
-            page.reload()
-            start(page, 4)
-            assert tries() == [2] and "6 from both sides" in work(), (tries(), work())
-            context.close()
-    finally:
-        restore()
-
-
-def check_newer_answer_kept(browser):
-    """What is typed after an answer has left stays in the box, is said not to be sent, and is not sent by itself."""
-    try:
-        # a corrected answer, pressed or left alone, after the reply to the first was lost
-        for size, how in (("phone", "Check"), ("laptop", "the save")):
-            restore()
-            context, page = open_page(browser, size, "jprice")
-            start(page, 4)
-            lose_reply(page)
-            page.locator("#qn0").fill("16")
-            check_button(page).click()
-            page.locator(".answer-note", has_text="couldn't reach the site").wait_for()
-            page.locator("#qn0").fill("4")
-            if how == "Check":
-                check_button(page).click()
-            else:
-                page.locator("#qn0").press("Tab")
-            page.locator(".answer-note", has_text="Your earlier answer").wait_for()
-            assert said(page) == "Your earlier answer, 16, was checked and is not correct. " \
-                "The new one in the box has not been sent yet.", said(page)
-            assert page.locator("#qn0").input_value() == "4", "%s: the newer answer is gone" % how
-            assert page.locator(".scoreresult").count() == 0, "%s: the newer answer reads as wrong" % how
-            assert "ansred" not in page.locator("#qn0").get_attribute("class"), "%s: the newer answer is marked wrong" % how
-            assert "secondary" not in check_button(page).get_attribute("class"), "Check waits for another answer"
-            page.wait_for_timeout(4500)  # time for a save
-            assert warns_on_leaving(page), "leaving drops the newer answer without a word"
-            assert tries() == [1] and record(4, 4)[0] == 0, "%s: it was sent by itself: %s" % (how, tries())
-            assert page.locator("#qn0").input_value() == "4", "%s: the save took the newer answer" % how
-            check_button(page).click()
-            page.locator(".scoreresult", has_text="Correct").wait_for()
-            assert tries() == [2] and record(4, 4)[0] == 10, (how, tries(), record(4, 4)[0])
-            context.close()
-
-        # two answers whose replies were lost: the one that was checked is named, not the last one
-        restore()
-        context, page = open_page(browser, "laptop", "jprice")
-        start(page, 4)
-        lose_reply(page, 2)
-        for value in ("16", "17"):
-            page.locator("#qn0").fill(value)
-            check_button(page).click()
-            page.locator(".answer-note", has_text="couldn't reach the site").wait_for()
-            page.wait_for_function("!document.querySelector('.stem-busy')")
-        page.locator("#qn0").fill("4")
-        check_button(page).click()
-        page.locator(".answer-note", has_text="Your earlier answer").wait_for()
-        assert "earlier answer, 16, was checked" in said(page) and page.locator("#qn0").input_value() == "4", said(page)
-        assert tries() == [1], tries()
-        context.close()
-
-        # the second part, typed only after the first was sent
-        restore()
-        database(TWO_PARTS)
-        context, page = open_page(browser, "laptop", "jprice")
-        start(page, 4)
-        lose_reply(page)
-        page.locator("#qn1000").fill("16")
-        check_button(page).click()
-        page.locator(".answer-note", has_text="couldn't reach the site").wait_for()
-        page.locator("#qn1001").fill("7")
-        check_button(page).click()
-        page.locator(".answer-note", has_text="Your earlier answer, ").wait_for()
-        assert "16" in said(page) and "has not been sent" in said(page), said(page)
-        assert page.locator("#qn1000").input_value() == "16" and page.locator("#qn1001").input_value() == "7", \
-            [page.locator("#qn1000").input_value(), page.locator("#qn1001").input_value()]
-        assert sum(tries()) == 1, tries()
-        check_button(page).click()
-        page.locator(".answer-note", has_text="Your earlier answer").wait_for(state="detached")
-        page.wait_for_function("!document.querySelector('.stem-busy')")
-        assert tries() == [1, 1] and record(4, 4)[0] == 5, (tries(), record(4, 4)[0])
-        context.close()
-
-        # one more tick than was sent
-        restore()
-        database("UPDATE imas_questionset SET qtype='multans', control='$questions=array(4,5,6); $answers=\\'0,1\\'; "
-                 "$noshuffle=\\'all\\';' WHERE id=11")
-        context, page = open_page(browser, "phone", "jprice")
-        go(page, "/assess2/?cid=1&aid=4")
-        page.get_by_role("button", name=re.compile("^(Start|Resume|Continue)")).first.click()
-        lose_reply(page)
-        rows = page.locator("#questionwrap0 li label")
-        rows.nth(1).click()
-        check_button(page).click()
-        page.locator(".answer-note", has_text="couldn't reach the site").wait_for()
-        rows.nth(0).click()
-        check_button(page).click()
-        page.locator(".answer-note", has_text="Your earlier answer was checked").wait_for()
-        assert page.locator("#questionwrap0 input:checked").count() == 2 and tries() == [1], tries()
-        check_button(page).click()
-        page.locator(".scoreresult", has_text="Correct").wait_for()
-        assert tries() == [2], tries()
-        context.close()
-
-        # the first was right: nothing more can be sent, so its own result stands, and the page says what happened
-        restore()
-        context, page = open_page(browser, "laptop", "jprice")
-        start(page, 4)
-        lose_reply(page)
-        page.locator("#qn0").fill("4")
-        check_button(page).click()
-        page.locator(".answer-note", has_text="couldn't reach the site").wait_for()
-        page.locator("#qn0").fill("16")
-        check_button(page).click()
-        page.locator(".scoreresult", has_text="Correct").wait_for()
-        assert "earlier answer, 4, was checked" in said(page) and "was not sent" in said(page), said(page)
-        assert page.locator("#qn0").input_value() == "4" and tries() == [1], (page.locator("#qn0").input_value(), tries())
-        context.close()
-
-        # scores never shown, and the answer was saved before a reload: the new copy reads the same as the one on the page
-        restore()
-        database("UPDATE imas_assessments SET showscores='none' WHERE id=4")
-        context, page = open_page(browser, "laptop", "jprice")
-        start(page, 4)
-        page.locator("#qn0").fill("16")
-        page.locator("#qn0").press("Tab")
-        page.locator(".answer-note", has_text="Progress saved").wait_for()
-        page.reload()
-        start(page, 4)
-        held = hold(page, "scorequestion")
-        page.get_by_role("button", name=re.compile("^Submit answer")).click()
-        page.wait_for_timeout(500)
-        page.locator("#qn0").fill("4")
-        deliver(held)
-        page.locator(".answer-note", has_text="Your earlier answer, ").wait_for()
-        assert said(page) == "Your earlier answer, 16, was checked. The new one in the box has not been sent yet.", said(page)
-        assert page.locator("#qn0").input_value() == "4" and stored(4)[0] == ["16"], (page.locator("#qn0").input_value(), stored(4))
-        assert warns_on_leaving(page), "leaving drops the newer answer without a word"
-        page.get_by_role("button", name=re.compile("^Submit answer")).click()
-        page.locator(".answer-note", has_text="Your earlier answer").wait_for(state="detached")
-        page.wait_for_function("!document.querySelector('.stem-busy')")
-        assert stored(4)[0] == ["16", "4"], stored(4)
-        context.close()
-
-        # typed while a slow check is still on its way
-        restore()
-        context, page = open_page(browser, "laptop", "jprice")
-        start(page, 4)
-        held = []
-        page.route("**/scorequestion.php*", lambda route: held.append(route) if not held else route.continue_())
-        page.locator("#qn0").fill("16")
-        check_button(page).click()
-        page.wait_for_timeout(500)
-        page.locator("#qn0").fill("4")
-        held[0].continue_()
-        page.locator(".answer-note", has_text="Your earlier answer, ").wait_for()
-        assert page.locator("#qn0").input_value() == "4" and tries() == [1], (page.locator("#qn0").input_value(), tries())
-        context.close()
-    finally:
-        restore()
-
-
-def hold(page, path, reaches=False):
-    """The next request to that page of the server is kept back. With reaches, the server has it and only the reply waits."""
-    held = []
-
-    def keep(route):
-        if held:
-            route.continue_()
-            return
-        held.append((route, route.fetch() if reaches else None))
-    page.route("**/%s.php*" % path, keep)
-    return held
-
-
-def deliver(held):
-    route, reply = held[0]
-    route.fulfill(response=reply or route.fetch())  # the server gets it even if the page has stopped listening
+def saved_boxes(aid=4, uid=4):
+    """The boxes of the first question as the server last saved them in the background."""
+    saves = (record(aid, uid)[2] or {}).get("autosaves") or {}
+    return ((saves[0] if isinstance(saves, list) else saves.get("0")) or {}).get("post") or {}
 
 
 def wait_until(page, ready, message):
-    """With the page's clock run ahead, as a save waits three seconds."""
-    for _ in range(60):
+    for _ in range(80):
         if ready():
             return
-        page.clock.run_for(500)
-        page.wait_for_timeout(50)
+        page.wait_for_timeout(100)
     raise AssertionError(message)
 
 
-def stored(aid, uid=4):
-    """What the server has for the first question: the answers it scored, one for each try, and the one it only saved."""
-    data = record(aid, uid)[2]
-    first = lambda found: (found[0] if isinstance(found, list) else found.get("0")) if found else None
-    question = first(data["assess_versions"][-1]["questions"])
-    scored = [one.get("stuans") for one in first(question["question_versions"][-1]["tries"]) or []]
-    return scored, first((first(data.get("autosaves")) or {}).get("stuans"))
-
-
-def check_press_waits_for_a_save(browser):
-    """A press never goes past a save that is still out: the newest answer stays, and one press is one try."""
+def check_saved_answer_kept_on_leaving(browser):
+    """Leaving the question while a save waits never empties the answer the server already has."""
     try:
-        # homework: the save is slow, the student presses and then types something else
-        for reaches in (False, True):  # whether the server has the save, or gets it only at the end
-            for typed in ("4", None):
-                restore()
-                context, page = open_page(browser, "phone", "jprice")
-                start(page, 4)
-                page.clock.install()
-                sent, dropped = [], []
-                page.on("request", lambda request: sent.append(request.url) if "scorequestion" in request.url else None)
-                page.on("requestfailed", lambda request: dropped.append(request.url))
-                held = hold(page, "autosave", reaches)
-                page.locator("#qn0").fill("16")
-                page.locator("#qn0").press("Tab")
-                wait_until(page, lambda: held, "the save did not start")
-                check_button(page).click()
-                page.clock.run_for(20000)
-                assert "earlier answer is still being saved. Nothing was lost" in said(page), said(page)
-                assert page.locator(".answer-note button").count() == 0, "a button that can't do anything safely"
-                if typed:
-                    page.locator("#qn0").fill(typed)
-                    page.locator("#qn0").press("Tab")
-                    page.clock.run_for(5000)
-                assert not sent and not dropped, "the press went past the save, or gave it up: %s %s" % (sent, dropped)
-                check_held = hold(page, "scorequestion")
-                deliver(held)
-                wait_until(page, lambda: check_held, "the answer did not go out after the save")
-                # the 15 seconds start when the answer leaves, not at the press
-                assert page.get_by_role("button", name="Try again").count() == 0, "asked to send it again at once"
-                deliver(check_held)
-                if typed:
-                    page.locator(".answer-note", has_text="Your earlier answer").wait_for()
-                    assert said(page) == "Your earlier answer, 16, was checked and is not correct. " \
-                        "The new one in the box has not been sent yet.", said(page)
-                    assert page.locator("#qn0").input_value() == "4", "the newer answer is gone"
-                    wait_until(page, lambda: stored(4)[1] == "4", "the newest answer is not saved: %s" % (stored(4),))
-                else:
-                    page.locator(".scoreresult", has_text="Not correct").wait_for()
-                page.clock.run_for(10000)
-                page.wait_for_timeout(500)
-                assert stored(4)[0] == ["16"], "one press on 16 left %s" % (stored(4),)
-                assert len(sent) == 1 and not dropped, (sent, dropped)
-                page.locator("#qn0").fill("4")
-                check_button(page).click()
-                page.locator(".scoreresult", has_text="Correct").wait_for()
-                assert stored(4)[0] == ["16", "4"] and record(4, 4)[0] == 10, (stored(4), record(4, 4)[0])
-                context.close()
-
-    finally:
-        restore()
-
-
-def check_turn_in_waits_for_a_save(browser):
-    """On a quiz, older text that is saved late never comes back over what the student corrected or emptied."""
-    try:
-        for old, new, turned_in, score in (("5", "3", "at once", 10), ("5", "3", "later", 10), ("3", "", "later", 0),
-                                          *[("3", "", "at once", 0)] * 3):  # two waits that raced, so more than once
+        for still_out in (False, True):  # whether an earlier save is on its way too
             restore()
             context, page = open_page(browser, "laptop", "jprice")
-            start(page, 3)
-            page.clock.install()
-            sent, dropped = [], []
-            page.on("request", lambda request: sent.append(request.url) if "scorequestion" in request.url else None)
-            page.on("requestfailed", lambda request: dropped.append(request.url))
-            held = hold(page, "autosave")
-            page.locator("#qn0").fill(old)
-            page.locator("#qn0").press("Tab")
-            wait_until(page, lambda: held, "the save did not start")
-            page.locator("#qn0").fill(new)
-            page.locator("#qn0").press("Tab")
-            page.clock.run_for(5000)
-            if turned_in == "later":
-                deliver(held)
-                wait_until(page, lambda: (stored(3)[1] or "") == new and "saved" in said(page),
-                           "the older answer stayed: %s, not %r" % (stored(3), new))
-            page.locator("#assess-header .assess-header-tools button").last.click()
-            page.get_by_text("Turn in early").click()
-            page.get_by_role("alertdialog").get_by_role("button", name="Turn in").click()
-            if turned_in == "at once":
-                page.clock.run_for(20000)
-                assert not sent and not dropped, "turned in past the save, or gave it up: %s %s" % (sent, dropped)
-                assert "Nothing was lost. Keep this page open" in said(page), said(page)
-                deliver(held)
-            page.get_by_text("Turned in").first.wait_for()
-            assert record(3, 4)[0] == score, "%r then %r, turned in %s: %s" % (old, new, turned_in, record(3, 4)[0])
-            assert (stored(3)[0] or [""])[-1] == new and len(stored(3)[0]) <= 1, stored(3)
-            assert len(sent) == 1 and not dropped, (sent, dropped)
+            start(page, 4)
+            box, held = page.locator("#qn0"), []
+
+            def answer(value):
+                box.fill(value)
+                box.press("Tab")
+            answer("5")
+            wait_until(page, lambda: saved_boxes().get("qn0") == "5", "the first answer was not saved")
+            if still_out:
+                page.route("**/autosave.php*", lambda route: route.continue_() if held else held.append(route))
+                answer("6")
+                wait_until(page, lambda: held, "the second save did not start")
+            answer("7")
+            page.evaluate("location.hash = '#/'")  # the start screen, as the browser's Back does
+            box.wait_for(state="detached")
+            if still_out:
+                held[0].continue_()
+            page.wait_for_timeout(5000)  # time for the save that was waiting
+            assert saved_boxes().get("qn0"), "leaving emptied the saved answer: %s" % saved_boxes()
+            start(page, 4)
+            assert box.input_value() != "", "the answer is not there on coming back"
             context.close()
     finally:
         restore()
 
 
-SCREEN = """() => {
-    const text = el => window.tinymce?.get(el.id)?.getContent() ?? el.value.trim();
-    const boxes = [...document.querySelectorAll('#questionwrap0 :is(input,select,textarea)')]
-        .filter(el => /^(qn|tc|qs)[0-9]/.test(el.name) && !el.disabled);
-    const work = document.querySelector('.showworkwrap');
-    return {
-        boxes: boxes.map(el => [el.name, /radio|checkbox/.test(el.type) ? el.checked : text(el)]),
-        // what a save would send: only what is ticked or filled in
-        answer: boxes.filter(el => /radio|checkbox/.test(el.type) ? el.checked : !['', '-'].includes(text(el)))
-            .map(el => [el.name.replace(/[[].*/, ''), /radio|checkbox/.test(el.type) ? el.value : text(el)]),
-        work: !work ? null : work.querySelector('textarea') ? text(work.querySelector('textarea'))
-            : [...work.querySelectorAll('a.attach')].map(a => a.innerText)
-    };
-}"""
-
-
-def saved_answer(data):
-    """The boxes of the first question as they were last saved in the background."""
-    saves = data.get("autosaves") or {}
-    post = ((saves[0] if isinstance(saves, list) else saves.get("0")) or {}).get("post") or {}
-    out = []
-    for name, value in post.items():
-        for one in value.values() if isinstance(value, dict) else value if isinstance(value, list) else [value]:
-            if not name.endswith("-val") and one not in ("", "-"):
-                out.append([name, one])
-    return sorted(out)
-
-
-def question_type(qtype, control, text=None):
-    control = control.replace("'", "''")
-    return "UPDATE imas_questionset SET qtype='%s', control='%s'%s WHERE id=11" % (
-        qtype, control, ", qtext='%s'" % text if text else "")
-
-
-def fill_boxes(*names):
-    def fill(page, values, stay=False):
-        for name, value in zip(names, values):
-            page.locator("#" + name).fill(value)
-            if not stay:
-                page.locator("#" + name).press("Tab")
-    return fill
-
-
-def tick(page, wanted, stay=False):
-    for i, box in enumerate(page.locator("#questionwrap0 input[type=checkbox]").all()):
-        if box.is_checked() != (i in wanted):
-            page.locator("#questionwrap0 li label").nth(i).click()
-
-
-def match(page, values, stay=False):
-    for i, value in enumerate(values):
-        page.locator("#questionwrap0 select").nth(i).select_option(index=value)
-
-
-def write(frame):
-    def fill(page, value, stay=False):
-        body = page.frame_locator(frame + " iframe").locator("body")
-        body.click()
-        page.keyboard.press("Control+a")
-        page.keyboard.press("Backspace")
-        page.keyboard.type(value)
-        if not stay:
-            page.locator("h1").first.click()
-    return fill
-
-
-def with_number(fill):
-    """Shown work goes with an answer. Each answer is another wrong number, so that a press sends it."""
-    def both(page, value, stay=False):
-        fill(page, value, stay)
-        if not stay:
-            page.locator("#qn0").fill(str(20 + round(datetime.now().timestamp() * 100) % 100000))
-            page.locator("#qn0").press("Tab")
-    return both
-
-
-def work_files(page, wanted, stay=False):
-    """Files are told apart by their first letter: the server numbers a name it already has."""
-    links = page.locator(".showworkwrap a.attach")
-    for name in links.all_inner_texts():
-        if name[0] not in wanted:
-            page.locator(".showworkwrap li", has_text=name).get_by_role("button", name="Remove").click()
-            page.get_by_role("alertdialog").locator("button.primary").click()
-            page.locator(".showworkwrap a.attach", has_text=name).wait_for(state="detached")
-    there = [name[0] for name in links.all_inner_texts()]
-    for letter in wanted:
-        if letter not in there:
-            page.locator(".showworkwrap input[type=file]").set_input_files(
-                {"name": letter + ".txt", "mimeType": "text/plain", "buffer": b"fictional work"})
-            page.locator(".showworkwrap a.attach", has_text=re.compile("^" + letter)).wait_for()
-
-
-# for each kind of answer: how to set it up, how to put a value on the screen, and what is changed into what
-KINDS = {
-    "single": (["UPDATE imas_questionset SET qtype='number' WHERE id=11"], fill_boxes("qn0"),
-               [(["16"], ["17"]), (["18"], [""])]),
-    "multipart": ([TWO_PARTS], fill_boxes("qn1000", "qn1001"),
-                  [(["16", "8"], ["16", "9"]), (["17", "9"], ["", "9"]), (["18", "8"], ["", ""]), (["19", ""], ["19", "5"])]),
-    "ticks": ([question_type("multans", '$questions=array("red","green","blue","brown","black"); $answers="4"; '
-                                        '$noshuffle="all";')], tick,
-              [((0, 1), (0, 2)), ((1, 2), (1,)), ((0,), ()), ((2,), (2, 3))]),
-    "matrix": ([question_type("matrix", '$answer="[(1,2),(3,4)]"; $answersize="2,2";')],
-               fill_boxes("qn0-0", "qn0-1", "qn0-2", "qn0-3"),
-               [("5678", "5978"), ("6789", ["6", "", "8", "9"]), ("7895", [""] * 4)]),
-    "matching": ([question_type("matching", '$questions=array("a","b","c"); $answers=array("one","two","three"); '
-                                            '$noshuffle="all";')], match,
-                 [((2, 1, 3), (3, 1, 2)), ((2, 3, 1), (0, 3, 1)), ((3, 2, 1), (0, 0, 0))]),
-    "essay": ([question_type("essay", "")], fill_boxes("qn0"),
-              [(["one"], ["one two"]), (["three"], [""])]),
-    "essay in the editor": ([question_type("essay", '$displayformat="editor";')], write("#questionwrap0"),
-                            [("one", "one two"), ("three", "")]),
-    "work text": (["UPDATE imas_assessments SET showwork=1 WHERE id=4"], with_number(write(".showworkwrap")),
-                  [("step one", "step one, step two"), ("step three", ""), ("", "step four")]),
-    "work files": (["UPDATE imas_assessments SET showwork=5 WHERE id=4"], with_number(work_files),
-                   [("a", "ab"), ("ab", "b"), ("a", ""), ("", "a")]),
-}
-MOMENTS = ("check out", "save out, then a check", "save out", "reply lost, then pressed", "reply lost, then saved")
-
-
-def screen_kept(browser, *kinds):
-    """After any reply, what can still be answered reads as it did the moment before, the next save stores just that, and
-    one press is one try."""
-    wrong = []
+def check_old_tab_keeps_newer_answers(browser):
+    """A tab opened earlier, still blank, never wipes what the student answered elsewhere since."""
     try:
-        for kind in kinds:
-            setup, put, edits = KINDS[kind]
-            restore()
-            database(*setup, "UPDATE imas_assessments SET defattempts=99 WHERE id=4")
-            context, page = open_page(browser, "laptop", "jprice")
-            page.set_default_timeout(8000)
-
-            def opened(tab):
-                go(tab, "/assess2/?cid=1&aid=4")
-                tab.locator("button:visible", has_text=re.compile("Start|Resume|Continue")).first.click()
-                tab.locator("#questionwrap0").locator("input,select,textarea").first.wait_for(state="attached")
-                if "work" in kind:
-                    tab.get_by_role("button", name=re.compile("Add Work")).click()
-                if kind in ("work text", "essay in the editor"):
-                    tab.wait_for_function("window.tinymce?.activeEditor?.initialized")
-
-            other = context.new_page()
-            other.set_default_timeout(8000)
-            page.clock.install()
-            opened(page)
-            now = []
-            for moment, (first, then) in ((m, e) for m in MOMENTS for e in edits):
-                try:
-                    page.unroute_all()
-                    idle = lambda: page.wait_for_function("!document.querySelector('.stem-busy')")
-                    press = lambda: page.get_by_role("button", name=re.compile("^(Check|Submit|Send) answer")).click()
-                    presses = 1
-                    saves = hold(page, "autosave") if "save out" in moment else None
-                    if "lost" in moment:
-                        lose_reply(page)
-                    put(page, first)
-                    if saves is not None:
-                        wait_until(page, lambda: saves, "the save did not start")
-                    if moment == "check out":
-                        checks = hold(page, "scorequestion")
-                        press()
-                        wait_until(page, lambda: checks, "nothing was sent")
-                    elif moment == "save out, then a check":
-                        press()
-                    elif moment == "save out":
-                        presses = 0
-                    else:
-                        press()
-                        page.locator(".answer-note", has_text="couldn't reach the site").wait_for()
-                        idle()
-                    put(page, then, stay="check" in moment)  # the cursor is still there as the result arrives
-                    place = page.evaluate("document.activeElement.id")
-                    if moment == "save out, then a check":
-                        checks = hold(page, "scorequestion")
-                        deliver(saves)
-                        wait_until(page, lambda: checks, "nothing was sent after the save")
-                    shown = page.evaluate(SCREEN)
-                    if "check" in moment:
-                        deliver(checks)
-                    elif saves is not None:
-                        deliver(saves)
-                    elif "pressed" in moment and shown["answer"]:
-                        with page.expect_response("**/scorequestion.php*"):
-                            press()
-                    else:
-                        with page.expect_response("**/autosave.php*"):
-                            page.clock.run_for(4000)
-                    idle()
-                    page.wait_for_timeout(200)
-                    after = page.evaluate(SCREEN)
-                    assert after == shown, "the reply turned %s into %s" % (shown, after)
-                    if "check" in moment and kind in ("single", "multipart", "matrix", "essay", "work text"):
-                        assert page.evaluate("document.activeElement.id") == place, "the cursor is gone from " + place
-                    page.clock.run_for(4000)
-                    page.wait_for_timeout(150)
-                    page.clock.run_for(4000)
-                    page.wait_for_timeout(250)
-                    after = page.evaluate(SCREEN)
-                    assert after == shown, "the save turned %s into %s" % (shown, after)
-                    opened(other)
-                    reloaded = other.evaluate(SCREEN)
-                    assert reloaded == shown, "on the screen %s, on the server %s" % (shown, reloaded)
-                    data = record(4, 4)[2]
-                    if "work" not in kind and kind != "multipart":
-                        assert saved_answer(data) == sorted(shown["answer"]), "on the screen %s, saved %s" % (
-                            shown["answer"], saved_answer(data))
-                    before, now = now, tries(data=data)
-                    used = [n - (before[i] if i < len(before) else 0) for i, n in enumerate(now)]
-                    assert max(used + [0]) == presses and min(used + [0]) >= 0, "%d press: tries %s, then %s" % (
-                        presses, before, now)
-                except Exception as error:
-                    wrong.append("%s, %s, %s to %s: %s" % (kind, moment, first, then, str(error).splitlines()[0]))
-                    print("  " + wrong[-1], flush=True)
-                    opened(page)
-                    now = tries()
-            context.close()
-    finally:
         restore()
-    assert not wrong, "%d cases: %s" % (len(wrong), wrong[0])
-
-
-def check_screen_kept_boxes(browser):
-    screen_kept(browser, "single", "matrix")
-
-
-def check_screen_kept_parts(browser):
-    screen_kept(browser, "multipart", "essay")
-
-
-def check_screen_kept_ticks(browser):
-    screen_kept(browser, "ticks")
-
-
-def check_screen_kept_matching(browser):
-    screen_kept(browser, "matching")
-
-
-def check_screen_kept_editors(browser):
-    screen_kept(browser, "essay in the editor", "work text")
-
-
-def check_screen_kept_files(browser):
-    screen_kept(browser, "work files")
-
-
-def check_screen_kept_around(browser):
-    """What the server closes is the server's, and the rest stays. The same for the work of a whole assignment, and for
-    ticks that were all taken back before a quiz is turned in."""
-    try:
-        # the first part was right, so what replaced it is not taken; the second part can still be answered
-        restore()
-        database(TWO_PARTS, "UPDATE imas_assessments SET defattempts=9 WHERE id=4")
-        context, page = open_page(browser, "laptop", "jprice")
-        start(page, 4)
-        fill = KINDS["multipart"][1]
-        fill(page, ["4", "8"])
-        held = hold(page, "scorequestion")
-        check_button(page).click()
-        page.wait_for_timeout(300)
-        fill(page, ["5", "9"])
-        deliver(held)
-        page.locator(".answer-note", has_text="Your earlier answer").wait_for()
-        boxes = page.evaluate(SCREEN)["boxes"]
-        assert boxes == [["qn1000", "4"], ["qn1001", "9"]], boxes
-        check_button(page).click()
-        page.locator(".answer-note", has_text="Your earlier answer").wait_for(state="detached")
-        page.wait_for_function("!document.querySelector('.stem-busy')")
-        assert tries() == [1, 2], "the part that was right took another try: %s" % tries()
-        assert page.evaluate(SCREEN)["boxes"] == boxes, page.evaluate(SCREEN)["boxes"]
+        database(TWO_PARTS)
+        context, old = open_page(browser, "laptop", "jprice")
+        start(old, 4)
+        old.locator("#qn1001").wait_for()
+        new = context.new_page()
+        start(new, 4)
+        for name, value in (("qn1000", "3"), ("qn1001", "9")):
+            new.locator("#" + name).fill(value)
+            new.locator("#" + name).press("Tab")
+        wait_until(new, lambda: saved_boxes() == {"qn1000": "3", "qn1001": "9"}, "the other tab did not save")
+        assert old.locator("#qn1001").input_value() == ""
+        old.locator("#qn1000").fill("16")
+        answer_button(old).click()
+        wait_until(old, lambda: tries()[:1] == [1], "the first part was not checked")
+        old.wait_for_timeout(6000)  # time for the older tab to save what it shows
+        assert saved_boxes().get("qn1001") == "9", "the older tab wiped the other part: %s" % saved_boxes()
         context.close()
-
-        # the work of the whole assignment: 1 + 8 is one box for all, while working
-        restore()
-        database("UPDATE imas_assessments SET showwork=9, displaymethod='full' WHERE id=4")
-        context, page = open_page(browser, "laptop", "jprice")
-
-        def work():
-            page.wait_for_function("window.tinymce?.get('swgen')?.initialized")
-            return page.evaluate("tinymce.get('swgen').getContent()")
-
-        def opened():
-            go(page, "/assess2/?cid=1&aid=4")
-            page.locator("button:visible", has_text=re.compile("Start|Resume|Continue")).first.click()
-            page.locator("#questionwrap0 input").first.wait_for()
-        opened()
-        work()
-        write(".showworkwrap")(page, "step one")
-        held = hold(page, "autosave")
-        page.wait_for_timeout(3500)
-        assert held, "the work is not being saved"
-        body = page.frame_locator(".showworkwrap iframe").locator("body")
-        body.press("Control+End")
-        page.keyboard.type(", step two")
-        deliver(held)
-        page.wait_for_timeout(500)
-        assert work() == "<p>step one, step two</p>", "the save put back %s" % work()
-        page.keyboard.type(", step three")
-        assert work() == "<p>step one, step two, step three</p>", "the cursor moved: %s" % work()
-        page.locator("h1").first.click()
-        page.wait_for_timeout(4000)
-        opened()
-        assert work() == "<p>step one, step two, step three</p>", "the server has %s" % work()
-        context.close()
-
-        # a quiz: the right box ticked, saved, then unticked
-        for untick, score in ((False, 10), (True, 0)):
-            restore()
-            database(question_type("multans", '$questions=array("red","green","blue"); $answers="0"; $noshuffle="all";')
-                     .replace("id=11", "id=(SELECT questionsetid FROM imas_questions WHERE assessmentid=3 ORDER BY id LIMIT 1)"))
-            context, page = open_page(browser, "laptop", "jprice")
-            go(page, "/assess2/?cid=1&aid=3")
-            page.locator("button:visible", has_text=re.compile("Start|Resume|Continue")).first.click()
-            page.locator("#questionwrap0 input").first.wait_for()
-            tick(page, (0,))
-            page.wait_for_timeout(4000)
-            assert saved_answer(record(3, 4)[2]) == [["qn0", "0"]], saved_answer(record(3, 4)[2])
-            if untick:
-                tick(page, ())
-                page.wait_for_timeout(4000)
-                assert saved_answer(record(3, 4)[2]) == [], saved_answer(record(3, 4)[2])
-            page.locator("#assess-header .assess-header-tools button").last.click()
-            page.get_by_text("Turn in early").click()
-            page.get_by_role("alertdialog").get_by_role("button", name="Turn in").click()
-            page.get_by_text("Turned in").first.wait_for()
-            assert record(3, 4)[0] == score, "unticked %s: %s" % (untick, record(3, 4)[0])
-            context.close()
     finally:
         restore()
 
@@ -2534,14 +1849,14 @@ def check_math_keypad(browser):
         page.locator("#mqeditor").wait_for()
         page.wait_for_timeout(400)
         keys("4+")
-        check_button(page).tap()
+        answer_button(page).tap()
         page.locator(".answer-note", has_text="No try was used").wait_for()
         page.wait_for_timeout(1200)
         assert not sent and "No try was used" in said(page), (sent, said(page))
-        check_button(page).tap()  # the second press sends it
+        answer_button(page).tap()  # the second press sends it
         page.locator(".scoreresult").wait_for()
         assert len(sent) == 1 and tries() == [1], (sent, tries())
-        assert "secondary" in check_button(page).get_attribute("class")
+        assert "secondary" in answer_button(page).get_attribute("class")
 
         box.tap()
         page.locator("#mqeditor").wait_for()
@@ -2550,7 +1865,7 @@ def check_math_keypad(browser):
         keys("4")
         page.wait_for_timeout(200)
         assert page.locator(".scoreresult").count() == 0, "a new answer still reads as wrong"
-        assert "secondary" not in check_button(page).get_attribute("class"), "the button does not wake up for the keypad"
+        assert "secondary" not in answer_button(page).get_attribute("class"), "the button does not wake up for the keypad"
         context.close()
     finally:
         restore()

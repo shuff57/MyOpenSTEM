@@ -37,6 +37,7 @@
 
 <script>
 import { store, actions } from '@/basicstore';
+import { mayLeave } from '@/mixins/mayLeave';
 import ErrorDialog from '@/components/ErrorDialog.vue';
 import AlertDialog from '@/components/AlertDialog.vue';
 import DueDialog from '@/components/DueDialog.vue';
@@ -117,7 +118,7 @@ export default {
       }
       if (store.noUnload) {
         // do nothing
-      } else if (!store.inProgress && actions.workUnsaved() && !store.prewarned) {
+      } else if (!store.inProgress && Object.keys(store.work).length > 0 && !store.prewarned) {
         evt.preventDefault();
         store.prewarned = false;
         return this.$t('unload-unsubmitted_work');
@@ -181,7 +182,7 @@ export default {
     // We're attaching this to breadcrumbs and nav buttons to avoid the default
     // beforeunload
     window.$('a').not('#app a, a[href="#"]').on('click', function (e) {
-      return actions.mayLeave(e.currentTarget.href) ? undefined : false;
+      return mayLeave(e.currentTarget.href) ? undefined : false;
     });
   }
 };

@@ -114,6 +114,7 @@ import BadgedIcon from '@/components/BadgedIcon.vue';
 import { attemptedMixin } from '@/mixins/attemptedMixin';
 import { store, actions } from '@/basicstore';
 import { submitInMenu } from '@/mixins/submitInMenu';
+import { mayLeave } from '@/mixins/mayLeave';
 
 export default {
   name: 'AssessHeader',
@@ -369,7 +370,7 @@ export default {
   },
   methods: {
     leave (event) {
-      if (!actions.mayLeave(event.currentTarget.href)) {
+      if (!mayLeave(event.currentTarget.href)) {
         event.preventDefault();
       }
     },

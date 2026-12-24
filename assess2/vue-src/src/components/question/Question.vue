@@ -23,7 +23,7 @@
       class = "question"
       :id="'questionwrap' + qn"
       :data-readonly-question="disabled ? '' : null"
-      :key="questionData.seed + '-' + copy"
+      :key="questionData.seed"
       ref = "thisqwrap"
       @mousedown.capture = "noteWrongAnswer"
       @click = "selectWrongAnswer"
@@ -40,6 +40,7 @@
       :reserve = "skip && !quietNote && !showResultLine"
       :saves = "skip && !quietNote"
       :result = "showResultLine"
+      :note = "note"
     />
     <question-helps
       v-if = "showHelps"
@@ -64,11 +65,12 @@
         <showwork-input
           :id="'sw' + qn"
           :qn="qn"
-          :value = "work"
+          :value = "questionData.work"
           rows = "16"
           :active = "getwork === 2 || showWorkInput"
           @input = "updateWork"
-          @blur = "workLeft"
+          @blur = "workChanged"
+          @focus = "workFocused"
         />
       </div>
     </div>
@@ -139,9 +141,12 @@ export default {
   },
   data: function () {
     return {
+      work: '',
+      lastWorkVal: '',
       showWorkInput: false,
       loadingAttempted: false,
       changed: false,
+      note: null, // why a press on the button sent nothing
       previewGradeAppliedSeed: null,
       mathrendered: false
     };
@@ -150,14 +155,8 @@ export default {
     questionData () {
       return store.assessInfo.questions[this.qn];
     },
-    note () {
-      return store.answerNotes[this.qn];
-    },
-    copy () {
-      return store.copies[this.qn] || 0;
-    },
-    work () {
-      return actions.workNow(this.qn);
+    errorMsg () {
+      return store.errorMsg;
     },
     canSubmit () {
       // an autosave runs every few seconds and must not swallow a press; submits wait for it
@@ -436,7 +435,7 @@ export default {
         const now = this.answerNow();
         if (now !== this.lastAnswer) {
           this.lastAnswer = now;
-          delete store.answerNotes[this.qn];
+          this.note = null;
           this.changed = this.answerChanged();
         }
       }, 0);
@@ -468,44 +467,36 @@ export default {
         window.MQ(el).select();
       }
     },
-    settle () {
-      // a reply brought a new copy of the question; the boxes go back to what was on the screen
-      if (!this.questionContentLoaded || !this.$refs.thisqwrap || !actions.hasLanding(this.qn)) {
-        return;
-      }
-      this.setInitValues(); // what the server has is the answer to compare with
-      const kept = this.kept = actions.settle(this.qn);
-      for (const pn of kept.parts) {
-        actions.doAutosave(this.qn, pn, store.timeActive[this.qn]);
-      }
+    noteAnswer (kind) {
+      this.note = { kind: kind, at: Date.now() };
     },
-    showKept () {
-      // the boxes were marked for the checked answer, not for what is in them now
-      const kept = this.kept;
-      this.kept = null;
-      if (!kept || kept.names.length === 0) {
-        return;
+    holdUnreadable () {
+      // the first press on an answer the page can't read goes no further, so it uses no try. The reader may be wrong,
+      // so a second press sends it as it is. This only reads the boxes
+      if (['drill', 'livepoll'].includes(store.assessInfo.displaymethod) ||
+        (this.note?.kind === 'held' && Date.now() - this.note.at > 1000)
+      ) {
+        return false;
       }
-      window.$(this.$refs.thisqwrap).find('input,select,textarea')
-        .filter((i, el) => kept.names.includes(el.name))
-        .each((i, el) => {
-          window.$(el).triggerHandler(el.tagName === 'SELECT' ? 'change.clearmarkers' : 'input.clearmarkers');
-        });
-      this.changed = this.answerChanged();
-      const box = kept.focus && document.getElementById(kept.focus);
-      if (box) {
-        // still typing there
-        window.setTimeout(() => {
-          if (box.id.startsWith('mqinput-')) {
-            window.MQ(box).focus();
-            return;
-          }
-          box.focus();
-          if (typeof box.value === 'string' && /^(text|textarea)$/.test(box.type)) {
-            box.setSelectionRange(box.value.length, box.value.length);
-          }
-        }, 0);
+      const refs = [];
+      for (const pn of actions.getChangedQuestions([this.qn])[this.qn] || []) {
+        if (pn === 0) {
+          refs.push(this.qn);
+        }
+        refs.push((this.qn + 1) * 1000 + pn);
       }
+      const bad = refs.find((ref) => document.getElementById('qn' + ref) && window.imathasAssess.unreadable(ref));
+      if (bad === undefined) {
+        return false;
+      }
+      this.noteAnswer('held');
+      const mathbox = document.getElementById('mqinput-qn' + bad);
+      if (mathbox && window.MQ) {
+        window.MQ(mathbox).focus();
+      } else {
+        document.getElementById('qn' + bad).focus();
+      }
+      return true;
     },
     refreshPreviewScore (seed) {
       this.previewGradeAppliedSeed = seed;
@@ -527,10 +518,12 @@ export default {
       }
     },
     submitQuestion () {
-      actions.submitQuestion(this.qn, false);
-      if (!this.submitting) {
-        return; // nothing to send
+      if (this.holdUnreadable()) {
+        return;
       }
+      this.note = null;
+      this.pressed = true;
+      actions.submitQuestion(this.qn, false);
       // reset timeactive counter
       store.timeActive[this.qn] = 0;
       store.timeActivated[this.qn] = new Date();
@@ -634,12 +627,12 @@ export default {
       window.initSageCell(this.$refs.thisqwrap);
       window.setupSeqPartToggles(this.$refs.thisqwrap);
       this.updateTime(true);
-      if (!this.kept) {
-        this.setInitValues(); // otherwise done, before the boxes went back to what was on the screen
-      }
+      this.setInitValues();
       // add in timeactive from autosave, if exists
       store.timeActive[this.qn] += actions.getInitTimeactive(this.qn);
       this.addDirtyTrackers();
+      // set work
+      this.work = this.questionData.work;
       window.$(this.$refs.thisqwrap).find('.seqsep')
         .attr('aria-level', store.assessInfo.displaymethod === 'full' ? 3 : 2);
       if (this.disabled) {
@@ -655,7 +648,6 @@ export default {
       }
       window.imathasAssess.init(this.questionData.jsparams, store.enableMQ, this.$refs.thisqwrap);
       setTimeout(window.sendLTIresizemsg, 100);
-      this.showKept();
       this.lastAnswer = this.answerNow();
       actions.setRendered(this.qn, true);
       if (store.assessInfo.displaymethod === 'drill' && !store.assessInfo.drawalt) {
@@ -746,15 +738,30 @@ export default {
             }
           }
         });
+      if (this.showWork) {
+        actions.setInitValue(thisqn, 'sw' + this.qn, this.questionData.work);
+        this.work = this.questionData.work;
+      }
     },
     updateWork (val) {
-      actions.setWork(this.qn, val);
+      this.work = val;
     },
-    workLeft () {
-      if (this.getwork === 1) { // after the assessment, a button saves it
-        const now = new Date();
-        actions.queueWork(this.qn, store.timeActive[this.qn] + (now - store.timeActivated[this.qn]));
+    workChanged () {
+      // changed - cue for autosave
+      if (this.work !== this.lastWorkVal) {
+        store.work[this.qn] = this.work;
+        // autosave value
+        if (this.getwork === 1) {
+          const now = new Date();
+          const timeactive = store.timeActive[this.qn] + (now - store.timeActivated[this.qn]);
+          actions.doAutosave(this.qn, 'sw', timeactive);
+        } else if (this.getwork === 2) {
+          this.$emit('workchanged', this.work);
+        }
       }
+    },
+    workFocused () {
+      this.lastWorkVal = this.work;
     },
     trySimilar () {
       actions.loadQuestion(this.qn, true);
@@ -763,7 +770,6 @@ export default {
   updated () {
     if (this.inTransit) { return; } // avoid update triggered by intransit
     if (this.questionContentLoaded) {
-      this.settle();
       this.disableOutOfTries();
       this.renderAndTrack();
       this.setSeqNextResult();
@@ -802,6 +808,22 @@ export default {
     'questionData.html': function () {
       // a new copy of the question, holding the answer the server has
       this.changed = false;
+    },
+    errorMsg: {
+      handler: function (msg) {
+        // said under the answer instead of in a dialog over it
+        if (msg === 'nochange' && this.pressed) {
+          this.pressed = false;
+          store.errorMsg = null;
+          this.noteAnswer(this.questionData.try > 0 ? 'nochange' : 'noanswer');
+        }
+      },
+      flush: 'sync' // before the dialog opens
+    },
+    submitting: function (now) {
+      if (!now) {
+        this.pressed = false;
+      }
     },
     note: function (note) {
       // it is about the answer as it is now, also when a box took its last change only as it was sent

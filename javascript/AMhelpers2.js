@@ -474,10 +474,11 @@ function enterButton(box) {
 }
 
 /**
- * True when the answer in the box can't be read, and says so under the box if it did not yet.
+ * True when the answer in the box can't be read, and says so under the box if it did not yet. Reads only: a drawing or
+ * a molecule is always readable, and looking at one would write its boxes.
  */
 function unreadable(qn) {
-  if (!allParams.hasOwnProperty(qn)) { return false; }
+  if (!allParams.hasOwnProperty(qn) || /^(draw|molecule)$/.test(allParams[qn].qtype)) { return false; }
   var res = processByType(qn);
   if (!res.err || res.str == '') { return false; }
   if ($("#p"+qn).find(".noticetext").length == 0) { showSyntaxCheckMQ(qn); }

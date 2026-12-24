@@ -272,16 +272,12 @@ No phase is locked: both gradings judged all four phases at once. The kept choic
 - **One percentage.** The gradebook gives percentages. "May need help" gives points, so the two cannot disagree.
 - **Saving an answer.** A typed answer is saved by itself after three seconds; "Check answer" checks one question,
   "Turn in" sends the assignment.
-- **Typed after an answer was sent.** When the result of an earlier answer arrives, newer text stays in the box and the
-  page names the answer that was checked and says the new one has not been sent. Only a press sends it, and it sends what
-  was in the box at the press, also when it has to wait for a save. A part that is
-  already right, or out of tries, shows the checked answer, and the page says the later text was not sent. Added work is
-  kept and saved the usual way, which uses no try (`check_newer_answer_kept`, `check_work_kept_after_lost_reply`).
-- **A reply never mixes with the screen.** Whatever a reply brings, each part of an answer goes back whole to what was on
-  the screen the moment before: a group of ticks or a matrix is one part, and what was unticked or emptied counts. The
-  server's copy stays only where it takes no more answers, or when the question got a new version. Shown work has one
-  source, `store.work`, which the editor, the saves and the warning on leaving all read. The `check_screen_kept_*` checks
-  run this over every kind of answer, edit and moment; a new kind of answer box belongs in their `KINDS` table.
+- **Lost replies and stale saves were left out for data safety** (run 4). Keeping newer text through a late reply,
+  sending an answer again, and saving an emptied answer were built and taken out: each version could lose or empty an
+  answer that was already saved, for example from an older open tab. The player sends, saves and takes in replies as it
+  did before. A real fix starts on the server: it has to refuse a save that is older than what it holds. Until then the
+  page only says what is going on. `check_saved_answer_kept_on_leaving` and `check_old_tab_keeps_newer_answers` hold the
+  two cases that must never get worse.
 - **Rare tools fold away** behind "More tools", "Class tools", "Options" and "Dates and details".
   Do not re-expand them.
 - **Grading.** The save bar follows the screen only once something has changed.
@@ -313,14 +309,11 @@ Declined after grading 5, with the reason:
 - **A tick box in the header of the student page's table:** "Select all / none" under it does this.
 - **A progress bar part for a retry:** a retry already has its own part and its own words.
 - **A "New" tag on feedback:** the app does not record which comments were read.
-- **"Try again" on a slow check** is there after 15 seconds. The page now sends a try count for every part, so the
-  server scores one copy of an answer and answers the others with that result; `check_send_once` holds this. The 15
-  seconds start when the answer itself leaves. Turning in a whole assignment has no "Try again": it says to keep the
-  page open. Unsent answers are not kept in the browser, because school computers are shared.
-- **A press never goes past a save that is still out.** Dropping a save only stops the browser listening: the server
-  can still get it, after the answer, and put back older text. So the press waits, the page says that the earlier answer
-  is still being saved and nothing was lost, and there is no button (`check_press_waits_for_a_save`,
-  `check_turn_in_waits_for_a_save`).
+- **"Try again" on a slow check:** a second send is not always safe. The server locks the record and compares try
+  counts, but on a question's first load the page can hold a count for part 1 only, and the server skips parts it was
+  sent no count for. Sending a question again when only a later part was answered could use a second try. A second send
+  after a success is answered "Submission rejected", not with the score. The page counts the seconds and says to keep it
+  open. A press still waits for a save that is on its way, and the page says that too.
 - **"(3 of 5 answered)" beside a score and "(in progress)" beside another** are two states, and each says what it means.
 - **Fewer columns on the student page:** a teacher uses the time and last-changed columns.
 - **Reordering or grouping the class page by date:** the class order is the teacher's; each card says Open, Not open yet
@@ -332,6 +325,7 @@ Declined after grading 5, with the reason:
 - **May need help** shows "Most urgent first."; the rule is folded under "Why are they listed?".
 - **A locked assignment** offers "Make a copy to edit". The copy starts hidden from students.
 - **Settings** pages are titled and trailed with the assignment's name.
+- **"Try again" buttons while an answer or score is still being saved:** a resend can use up a second try.
 - **Buttons for more time or excusing before a tick:** they appear when something is ticked.
 - **Answered questions** carry a tick in the corner of their number, a miss a cross; there is no key to read.
 - **Topic headings in the question library:** the questions carry no topic data.
@@ -361,6 +355,7 @@ From gradings 7 and 7b and the last fresh users, not fixed (no grading follows):
 - M, both: on a phone the question library has tall cards and the first question sits far down (t3-library).
 - S: some text links on phones ("Message", "See names") are under 44 px tall.
 - S: "Add something else" is a select used as a menu (turned down earlier).
+- S, both: a slow save or check has no "Try again"; left out, since sending again could use a second try.
 - M, both: the self-join details are four separate items, with no single link to copy (t2-add-students).
 - S: a started assignment says points can still change but shows no field or edit mark for them (t3-questions).
 - S: the only link into an unstarted assignment's grade is a one-character dash (t5-student).

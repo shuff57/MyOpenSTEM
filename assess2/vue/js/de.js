@@ -750,39 +750,12 @@ answer-kept = Deine Antwort wurde gespeichert.\r
 answer-noanswer = Beantworte zuerst die Frage.\r
 answer-nochange = Ändere zuerst deine Antwort. Es wurde kein Versuch verbraucht.\r
 answer-held = Kein Versuch verbraucht. Drücke noch einmal, um sie so zu senden.\r
-answer-arrived = Deine letzte Antwort war doch angekommen. Das ist ihr Ergebnis.\r
-answer-arrived_work = Deine letzte Antwort war doch angekommen. Das ist ihr Ergebnis.\r
-answer-work_saving = Dein neuer Lösungsweg wird gespeichert.\r
-answer-work_saved = Dein neuer Lösungsweg ist gespeichert.\r
-answer-work_unsaved = Dein neuer Lösungsweg ist noch nicht gespeichert.\r
-answer-newer =\r
-    { $named ->\r
-        [yes] Deine frühere Antwort {$answer} wurde geprüft. Die neue im Feld ist noch nicht gesendet.\r
-        *[other] Deine frühere Antwort wurde geprüft. Die neue ist noch nicht gesendet.\r
-    }\r
-answer-newer_wrong =\r
-    { $named ->\r
-        [yes] Deine frühere Antwort {$answer} wurde geprüft und ist nicht richtig. Die neue im Feld ist noch nicht gesendet.\r
-        *[other] Deine frühere Antwort wurde geprüft und ist nicht richtig. Die neue ist noch nicht gesendet.\r
-    }\r
-answer-cleared =\r
-    { $named ->\r
-        [yes] Deine frühere Antwort {$answer} wurde geprüft. Was du danach gelöscht hast, bleibt gelöscht.\r
-        *[other] Deine frühere Antwort wurde geprüft. Was du danach gelöscht hast, bleibt gelöscht.\r
-    }\r
-answer-late =\r
-    { $named ->\r
-        [yes] Deine frühere Antwort {$answer} wurde geprüft. Das ist ihr Ergebnis. Was du danach eingegeben hast, wurde nicht gesendet.\r
-        *[other] Deine frühere Antwort wurde geprüft. Das ist ihr Ergebnis. Deine Änderung danach wurde nicht gesendet.\r
-    }\r
-answer-notsent = Die Seite ist nicht erreichbar. Deine Antwort steht noch im Feld. Versuche es gleich noch einmal.\r
 answer-sending = Wird noch gesendet ({$n} s).\r
-answer-slow = Deine Antwort bleibt im Feld.\r
+answer-slow = Lass diese Seite offen; deine Antwort bleibt im Feld.\r
 answer-slow_turn_in = Lass diese Seite offen.\r
 answer-waiting = Noch einen Moment ({$n} s).\r
-answer-slow_save = Deine frühere Antwort wird noch gespeichert. Nichts ist verloren. Diese wird gesendet, sobald das fertig ist.\r
-answer-slow_save_turn_in = Deine frühere Antwort wird noch gespeichert. Nichts ist verloren. Lass diese Seite offen.\r
-answer-send_again = Noch einmal senden\r
+answer-slow_save = Deine frühere Antwort wird noch gespeichert. Diese wird gesendet, sobald das fertig ist.\r
+answer-slow_save_turn_in = Deine frühere Antwort wird noch gespeichert. Lass diese Seite offen.\r
 summary-saved_in = Gespeichert in\r
 summary-nice_work = Gut gemacht, {$name}!\r
 summary-each_score = Punkte für jede Frage\r
