@@ -856,7 +856,7 @@ switch($_GET['action']) {
         }
         ?>
         <?php if ($gb === '') { ?>
-            <div class="breadcrumb"><a href="index.php"><?= _('My classes') ?></a></div>
+            <div class="breadcrumb"><a href="index.php"><?= _('My classes') ?></a> &gt; <?= _('Join a class') ?></div>
         <?php } ?>
         <div id="headerforms" class="pagetitle"><h1><?= _('Join a class') ?></h1></div>
         <?php

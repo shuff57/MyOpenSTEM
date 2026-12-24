@@ -543,8 +543,8 @@ function stemHelpList($help, $cid)
         }
         $out .= '</li>';
     }
-    return $out . '</ul><p>' . _('Most urgent first. Listed: two or more past-due assignments not finished, or under 60% of the points on graded work.')
-        . ' ' . _('The % in the gradebook can be lower: there, missing work and work not graded yet count as 0.') . '</p></section>';
+    return $out . '</ul><p>' . _('Most urgent first. Listed: two or more past-due assignments not finished (or one, with no graded work yet), or under 60% of the points on work that is finished and graded.')
+        . ' ' . _('Work a student has not finished, or you have not graded, is left out of those points. The % in the gradebook counts it, so it can be lower for a student who is not listed.') . '</p></section>';
 }
 
 // The class page's confirmation after "Assign to students": what was assigned and when students get it.

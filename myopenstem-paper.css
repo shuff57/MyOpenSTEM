@@ -264,6 +264,7 @@ body.stem-paper-shell :where(.breadcrumb) {
     border-bottom: 1px solid var(--stem-border);
     border-radius: 0;
     background: transparent;
+    font: .9375rem/1.45 var(--stem-font);
 }
 
 .stem-workspace .breadcrumb .padright {
@@ -1460,24 +1461,32 @@ body.stem-paper-shell #app.assess-player button.primary .svgicon { stroke: curre
 .stem-paper-shell table#myTable.stem-gb-all thead th:not(:first-child) { text-align: center; }
 .stem-paper-shell table#myTable.stem-gb-all thead .cattothdr { font-variant: normal; }
 @media screen and (max-width: 600px) {
-  .stem-paper-shell table.gbstu tbody tr > td:has(> input[name="assesschk[]"]) { background: var(--stem-tint); align-self: stretch; margin-inline-end: -12px; padding-inline-end: 12px; }
+  .stem-paper-shell table.gbstu tbody tr > td:has(> input[name="assesschk[]"]) { background: var(--stem-tint); align-self: stretch; display: flex; align-items: center; margin-inline-end: -12px; padding-inline-end: 12px; }
 }
+
+/* the answer button of a marked choice question keeps clear of the box's edge */
+body.stem-paper-shell div:is(.ansred, .ansgrn, .ansyel, .ansorg):has(> ul) { box-sizing: border-box; padding: 0 .5rem .6rem; }
+.stem-ask-teacher > a { display: block; inline-size: fit-content; }
 
 /* a link inside a table looks like one: underlined, whatever it opens */
 body.stem-paper-shell .midwrapper table:is(.gb, .gbstu) :is(tbody, thead) :is(a:not(.abutton, .dropdown-toggle), button.linkbutton:not(.dropdown-toggle)) { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em; }
 body.stem-paper-shell .midwrapper table.gb :is(.dropdown-menu, .stem-roster-row-actions) :is(a, button.linkbutton) { text-decoration: none; }
-/* when someone was last here is a fact first; it still opens the login log */
-body.stem-paper-shell .midwrapper table.gb a.lal:not(:hover, :focus-visible) { color: inherit; text-decoration-color: var(--stem-border); }
+/* and so does a name in a list of students */
+body.stem-paper-shell .midwrapper :is(.stem-help, .stem-who) li > a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em; }
+
+/* one edge for every second-choice button, dark enough to see */
+body.stem-paper-shell .midwrapper :is(button:not(.plain, .linkbutton, .primary, .primarybtn, .tsortbtn, .stem-danger, [role="tab"], :disabled), a:is(.abutton, .authoring-button):not(.primary, .stem-danger), input[type="button"], details.stem-roster-row-actions, .stem-course-options, .stem-hide-class, .buttoninactive, #searchbtngrp button):not(.tox *, .mce-content-body *) { border-color: var(--stem-control-border); }
+body.stem-paper-shell .stem-menu > summary { border-color: #8a857a; }
 
 /* One fold-out: the same box, the same room around its words, the arrow at the same edge */
-body.stem-paper-shell .midwrapper details:is(.stem-gb-options, .gb-more, .stem-scores, .stem-grade-more, .stem-assessment-rest, .stem-assessment-advanced, .stem-assessment-description, .stem-assessment-option, .stem-course-more-tools, .stem-roster-enrollment) {
+body.stem-paper-shell .midwrapper details:is(.stem-gb-options, .gb-more, .stem-scores, .stem-grade-more, .stem-assessment-rest, .stem-assessment-advanced, .stem-assessment-description, .stem-assessment-option, .stem-course-more-tools, .stem-roster-enrollment, .assignment-options, .quick-question-card) {
     box-sizing: border-box;
     padding: 0;
     border: 1px solid var(--stem-border);
     border-radius: var(--stem-radius);
     background: var(--stem-surface);
 }
-body.stem-paper-shell .midwrapper details:is(.stem-gb-options, .gb-more, .stem-scores, .stem-grade-more, .stem-assessment-rest, .stem-assessment-advanced, .stem-assessment-description, .stem-assessment-option, .stem-course-more-tools, .stem-roster-enrollment) > summary {
+body.stem-paper-shell .midwrapper details:is(.stem-gb-options, .gb-more, .stem-scores, .stem-grade-more, .stem-assessment-rest, .stem-assessment-advanced, .stem-assessment-description, .stem-assessment-option, .stem-course-more-tools, .stem-roster-enrollment, .assignment-options, .quick-question-card) > summary {
     margin: 0;
     padding: .6rem .75rem;
     border: 0;
@@ -1486,10 +1495,10 @@ body.stem-paper-shell .midwrapper details:is(.stem-gb-options, .gb-more, .stem-s
     font: 600 1rem/1.5 var(--stem-ui-font);
     cursor: pointer;
 }
-body.stem-paper-shell .midwrapper details:is(.stem-gb-options, .gb-more, .stem-scores, .stem-grade-more, .stem-assessment-rest, .stem-assessment-advanced, .stem-assessment-description, .stem-assessment-option, .stem-course-more-tools, .stem-roster-enrollment)[open] {
+body.stem-paper-shell .midwrapper details:is(.stem-gb-options, .gb-more, .stem-scores, .stem-grade-more, .stem-assessment-rest, .stem-assessment-advanced, .stem-assessment-description, .stem-assessment-option, .stem-course-more-tools, .stem-roster-enrollment, .assignment-options, .quick-question-card)[open] {
     padding: 0 .75rem .75rem;
 }
-body.stem-paper-shell .midwrapper details:is(.stem-gb-options, .gb-more, .stem-scores, .stem-grade-more, .stem-assessment-rest, .stem-assessment-advanced, .stem-assessment-description, .stem-assessment-option, .stem-course-more-tools, .stem-roster-enrollment)[open] > summary {
+body.stem-paper-shell .midwrapper details:is(.stem-gb-options, .gb-more, .stem-scores, .stem-grade-more, .stem-assessment-rest, .stem-assessment-advanced, .stem-assessment-description, .stem-assessment-option, .stem-course-more-tools, .stem-roster-enrollment, .assignment-options, .quick-question-card)[open] > summary {
     margin: 0 -.75rem .5rem;
     border-block-end: 1px solid var(--stem-border);
 }
@@ -1511,7 +1520,7 @@ body.stem-paper-shell .midwrapper :is(label, .formright, .form, li, p, span, div
 /* how far the class has got: a whole line to press */
 .stem-paper-shell a.stem-counts { display: inline-flex; align-items: center; min-block-size: 2.75rem; padding-block: 0; padding-inline-end: 1rem; }
 /* the student page's switcher stays on one line on a phone */
-@media (max-width: 640px) { .stem-paper-shell .midwrapper :has(> select#userselect) button.prevnext { padding-inline: .2rem; } .stem-paper-shell select#userselect { max-inline-size: 9.5rem; padding-inline: .3rem; } }
+@media (max-width: 640px) { .stem-paper-shell .midwrapper :has(> select#userselect) button.prevnext { padding-inline: .2rem; } .stem-paper-shell select#userselect { max-inline-size: calc(100vw - 13rem); padding-inline: .4rem; text-overflow: ellipsis; } }
 .stem-date-state { font-weight: 700; color: var(--stem-quiet); }
 .stem-date-open { color: var(--stem-action); }
 .stem-date-past { color: var(--stem-warm); }
@@ -1545,6 +1554,7 @@ body.stem-paper-shell .midwrapper :is(label, .formright, .form, li, p, span, div
 .stem-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
 .stem-bulk-only[hidden] { display: none; }
 .stem-paper-shell .stem-bulk > span:first-child button.linkbutton { padding-inline: 0; margin-inline: 0; min-inline-size: 0; }
+@media (min-width: 601px) { body.stem-paper-shell .midwrapper .stem-roster-selection > button.stem-select-all { display: none; } }
 .stem-tick-hint { font-size: 1rem; color: var(--stem-quiet); }
 
 /* just joined */
