@@ -49,7 +49,7 @@ if ($from=='gb') {
 }
 
 if (isset($_GET['id'])) {
-	$curBreadcrumb .= "Assignment settings\n";
+	// ends with the assignment's name, once that has been read
 } else {
 	$curBreadcrumb .= "New assignment\n";
 }
@@ -721,7 +721,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
               $usedeffb = true;
               $deffb = $line['deffeedbacktext'];
           }
-          $savetitle = _("Save Changes");
+          $savetitle = _("Save changes");
           $extrefs = json_decode($line['extrefs'], true);
           if ($extrefs === null) {
           	$extrefs = array();
@@ -907,7 +907,9 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
       }
 
       if (isset($_GET['id'])) {
-				$pageh1 = _('Assignment settings');
+				$pageh1 = sprintf(_('Settings: %s'), Sanitize::encodeStringForDisplay($line['name']));
+				$curBreadcrumb .= '<a href="addquestions2.php?cid=' . $cid . '&amp;aid=' . Sanitize::onlyInt($_GET['id']) . '">'
+					. Sanitize::encodeStringForDisplay($line['name']) . '</a> &gt; ' . _('Settings');
 			} else {
 				$pageh1 = _('New assignment');
 			}

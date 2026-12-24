@@ -71,7 +71,7 @@ function copysubone(&$items,$parent,$copyinside,&$addtoarr) {
 			}
 		} else {
 			if ($item==$tocopy || $copyinside) {
-				$newitem = copyitem($item,$gbcats);
+				$newitem = copyitem($item,$gbcats,isset($_GET['hidden']));
 				if (!$copyinside) {
 					array_splice($items,$k+1,0,$newitem);
 					return 0;

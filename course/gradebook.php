@@ -792,7 +792,7 @@ function stemLegend($html, $staff) {
 	$marks = [
 		'(' . _('in progress') . ')' => _('<b>In progress</b>: some questions not tried yet'),
 		'(' . _('to grade') . ')' => $toGrade,
-		_('to grade') . '</a>' => $toGrade,
+		'>' . _('to grade') . '<' => $toGrade,
 		_('Not graded yet') => $toGrade,
 		'(' . _('more to grade') . ')' => $toGrade,
 		'>' . _('Missing') . '<' => _('<b>Missing</b>: past due and nothing turned in'),
@@ -2274,7 +2274,7 @@ function gbinstrdisp() {
 						$stemUnscored = $gbt[$i][1][$j][4] !== 'average' && empty($gbt[$i][1][$j][14]) // 14: excused
 							&& isset($stemWaiting[$gbt[0][1][$j][7]][$gbt[$i][4][0]]) && is_numeric($gbt[$i][1][$j][0]);
 						if ($stemUnscored && $gbt[$i][1][$j][0] == 0) {
-							echo _('to grade');
+							echo '<span class="stem-to-grade">', _('to grade'), '</span>';
 						} else if ($stemAvgWaits) {
 							echo _('after grading');
 						} else {

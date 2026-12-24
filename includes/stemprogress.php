@@ -506,15 +506,12 @@ function stemNeedsHelp($cid, $ungraded = null)
 function stemHelpWhy($row)
 {
     $why = [];
+    if ($row['avg'] !== null && $row['avg'] < 60) {
+        $why[] = sprintf(_('On graded work only: %1$s of %2$s points'), round($row['got'], 1), round($row['poss'], 1));
+    }
     if ($row['missing'] > 0) {
         $why[] = sprintf(ngettext('%d past-due assignment not finished', '%d past-due assignments not finished',
             $row['missing']), $row['missing']);
-    }
-    if ($row['avg'] !== null && $row['avg'] < 60) {
-        $why[] = sprintf(ngettext('scored %1$s of %2$s points on %3$d graded assignment',
-            'scored %1$s of %2$s points on %3$d graded assignments', $row['scored']), round($row['got'], 1),
-            round($row['poss'], 1), $row['scored'])
-            . ($row['missing'] > 0 ? _(', not counting missing work') : '');
     }
     if ($row['scored'] == 0) {
         $why[] = _('no graded work yet');
@@ -543,8 +540,10 @@ function stemHelpList($help, $cid)
         }
         $out .= '</li>';
     }
-    return $out . '</ul><p>' . _('Most urgent first. Listed: two or more past-due assignments not finished (or one, with no graded work yet), or under 60% of the points on work that is finished and graded.')
-        . ' ' . _('Work a student has not finished, or you have not graded, is left out of those points. The % in the gradebook counts it, so it can be lower for a student who is not listed.') . '</p></section>';
+    return $out . '</ul><div class="stem-help-rule"><p>' . _('Most urgent first.') . '</p><details class="noborder"><summary>'
+        . _('Why are they listed?') . '</summary><p>'
+        . _('Two or more past-due assignments not finished (one, if nothing is graded yet), or under 60% of the points on finished, graded work.')
+        . ' ' . _('The gradebook % also counts unfinished and ungraded work, so it can be lower.') . '</p></details></div></section>';
 }
 
 // The class page's confirmation after "Assign to students": what was assigned and when students get it.
@@ -607,9 +606,9 @@ function stemSetupList($cid, $students, $newAssignmentUrl)
     $out = '<div id="class-setup" class="stem-setup' . ($students > 0 ? '' : ' stem-no-students') . '"><h2>' . _('Get your class ready') . '</h2>'
         . '<p class="stem-setup-count">' . sprintf(_('%1$d of %2$d done'), count(array_filter(array_column($steps, 1))), count($steps))
         . '</p><ol>';
-    foreach ($steps as [$name, $done, $url, $button, $how]) {
+    foreach ($steps as $n => [$name, $done, $url, $button, $how]) {
         $out .= '<li class="' . ($done ? 'stem-step-done' : 'stem-step-todo') . '"><span class="stem-step-mark" aria-hidden="true">'
-            . ($done ? '&#10003;' : '') . '</span><span class="stem-step-name">' . $name . '</span>';
+            . ($done ? '&#10003;' : $n + 1) . '</span><span class="stem-step-name">' . $name . '</span>';
         if ($done) {
             // an assignment nobody can receive yet is not the end of the job
             $out .= ' <span class="stem-step-said">' . ($url === '' && $students == 0 ? _('Done, waiting for students') : _('Done')) . '</span>';

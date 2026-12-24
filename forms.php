@@ -901,13 +901,13 @@ switch($_GET['action']) {
                 <?php } ?>
                 <div id="courseinfo">
                     <?php if ($joinWhy !== '') { ?><p class="enrollment-problem" id="join-problem" role="alert"><?= $joinWhy ?></p><?php } ?>
-                    <p class="enrollment-help" id="enrollment-help"><?= _('Type the class ID your teacher gave you, or paste the class link. Add the class key if they gave you one.') ?></p>
+                    <p class="enrollment-help" id="enrollment-help"><?= _('Type the class ID your teacher gave you, or paste the class link.') ?></p>
                     <div class="enrollment-field">
                         <label for="cid"><?= _('Class ID or class link') ?></label>
                         <input type="text" name="cid" id="cid" inputmode="numeric" aria-describedby="enrollment-help" value="<?= $joinCid ?>">
                     </div>
                     <div class="enrollment-field">
-                        <label for="ekey"><?= _('Class key') ?></label>
+                        <label for="ekey"><?= _('Class key (if your teacher gave you one)') ?></label>
                         <input type="text" name="ekey" id="ekey" value="<?= $joinKey ?>"<?= $keyWrong ? ' autofocus onfocus="this.select()" aria-invalid="true" aria-describedby="join-problem"' : '' ?>>
                     </div>
                 </div>

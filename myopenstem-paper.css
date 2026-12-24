@@ -1053,6 +1053,7 @@ body.stem-guide {
 .stem-added table { border-collapse: collapse; margin: .5em 0 1em; background: var(--stem-surface); max-width: 100%; }
 .stem-added th, .stem-added td { border: 1px solid var(--stem-border); padding: .5em .8em; text-align: left; }
 .stem-added td { font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+.stem-added td.pii-security { white-space: nowrap; }
 .stem-added-count { font-size: 1.2em; font-weight: 700; }
 .stem-added-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
 .stem-no-students { margin: 0 0 1em; }
@@ -1062,6 +1063,7 @@ body.stem-guide {
   .stem-added tr { border: 1px solid var(--stem-border); border-radius: var(--stem-radius); margin-bottom: .6em;
     padding: .5em 0; }
   .stem-added th, .stem-added td { padding: .15em .8em; }
+  .stem-added td.pii-security::before { display: block; }
   .stem-added td::before { content: attr(data-label) ": "; font-family: var(--stem-ui-font); color: var(--stem-quiet); }
 }
 
@@ -1137,7 +1139,7 @@ body.stem-paper-shell details.assignment-timing[open] > summary { border-bottom:
 }
 
 /* A class page: the steps that make it ready, and a student's class menu */
-.stem-setup { max-inline-size: 48rem; margin-block: 1rem 1.5rem; }
+.stem-setup { margin-block: 1rem 1.5rem; }
 .stem-setup h2 { margin-block: 0 .5rem; }
 .stem-setup ol { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
 .stem-setup li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; min-block-size: 3rem; padding: .5rem .9rem; border: 1px solid var(--stem-border); border-radius: var(--stem-panel-radius); background: var(--stem-surface); }
@@ -1446,6 +1448,7 @@ body.stem-paper-shell:has(#stem-gb-options:not([open])) table#myTable.stem-gb-al
 /* new assignment: name, type and due date make one column, date and time apart */
 .stem-paper-shell #addform #app input[type="date"] + label + input[type="time"] { margin-inline-start: .5rem; }
 .stem-paper-shell #addform:has(.stem-assessment-start) :is(#name, #quick-assessment-type) { box-sizing: border-box; inline-size: min(20rem, 100%); }
+.stem-paper-shell #addform :is(input:is([type="text"], [type="number"], [type="date"], [type="time"]), select):not(.tox *) { min-block-size: 2.35rem; font-size: 1rem; }
 .stem-paper-shell #addform:has(.stem-assessment-start) :is(#duedate, #duetime) { box-sizing: border-box; inline-size: min(9.75rem, 48%); }
 /* the class list's Practice button is the same size and line as Start */
 .stem-paper-shell .stem-practice { box-sizing: border-box; justify-content: center; padding-inline: 1rem; border: 1px solid var(--stem-action); border-radius: var(--stem-radius); font: 600 .9rem/1 var(--stem-ui-font); text-decoration: none; }
@@ -1522,9 +1525,11 @@ body.stem-paper-shell .midwrapper :is(label, .formright, .form, li, p, span, div
 .stem-paper-shell a.stem-counts { display: inline-flex; align-items: center; min-block-size: 2.75rem; padding-block: 0; padding-inline-end: 1rem; }
 /* the student page's switcher stays on one line on a phone */
 @media (max-width: 640px) { .stem-paper-shell .midwrapper :has(> select#userselect) button.prevnext { padding-inline: .2rem; } .stem-paper-shell select#userselect { max-inline-size: calc(100vw - 13rem); padding-inline: .4rem; text-overflow: ellipsis; } }
-.stem-date-state { font-weight: 700; color: var(--stem-quiet); }
-.stem-date-open { color: var(--stem-action); }
-.stem-date-past { color: var(--stem-warm); }
+body.stem-paper-shell #app.assess-player .scoreresult button.secondary { border-color: var(--stem-control-border); }
+/* a word about the dates, not a link: never blue */
+.stem-date-state { font-weight: 700; color: var(--stem-ink); }
+/* what can be pressed in a class card is underlined */
+body.stem-paper-shell .midwrapper :is(.itemhdr .title a:not(.abutton), a.stem-counts) { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em; }
 
 /* results: names in one column, what is said of them in the next */
 .stem-paper-shell .stem-who ul { display: grid; grid-template-columns: fit-content(16rem) minmax(0, 1fr); column-gap: 1.5rem; }
@@ -1538,6 +1543,14 @@ body.stem-paper-shell .midwrapper :is(label, .formright, .form, li, p, span, div
 }
 .stem-paper-shell .stem-help li a.stem-help-message { font-weight: 400; text-decoration: underline; margin: 0; }
 .stem-paper-shell .stem-help p { font-size: .9rem; }
+.stem-help-rule { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .75rem; font-size: .9rem; }
+.stem-paper-shell .stem-help-rule p { margin: 0; }
+.stem-help-rule details[open] { flex-basis: 100%; }
+.stem-help-rule summary { inline-size: fit-content; padding-block: .25rem; color: var(--stem-action); cursor: pointer; }
+@media (max-width: 640px) {
+    .stem-paper-shell .stem-help li a.stem-help-message { display: inline-flex; align-items: center; min-block-size: 2.75rem; min-inline-size: 2.75rem; padding-block: 0; }
+    .stem-help-rule summary { padding-block: .65rem; }
+}
 
 /* the grades table is as wide as the boxes above it, and wider ones scroll inside that width */
 @media (min-width: 641px) { .stem-paper-shell div#tbl-container:has(table.stem-gb-all), .stem-paper-shell div#tbl-container table.stem-gb-all { box-sizing: border-box; float: none; inline-size: auto; max-inline-size: none; margin-inline: 0; min-inline-size: 100%; } }
@@ -1568,3 +1581,7 @@ body.stem-paper-shell .midwrapper :is(label, .formright, .form, li, p, span, div
 .stem-course-page #centercontent > .stem-course-actions { margin-block: 0 1rem; }
 /* gradebook scores are a grid of links: an underlined "-" reads as "=", so they underline on hover and focus */
 body.stem-paper-shell .midwrapper table#myTable.stem-gb-all tbody td:not(:first-child) a:not(:hover, :focus-visible) { text-decoration: none; }
+/* except the one that asks for something */
+body.stem-paper-shell table#myTable.stem-gb-all .stem-to-grade { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em; }
+/* when someone was last here is a fact first; it still opens the login log */
+body.stem-paper-shell .midwrapper table.gb tbody td a.lal:not(.abutton, :hover, :focus-visible) { color: inherit; text-decoration: none; }

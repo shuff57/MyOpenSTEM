@@ -17,11 +17,7 @@ body:has(.stem-home) {
     grid-template-areas: "title tools";
     align-items: start;
     gap: .75rem 1.5rem;
-    margin-block-end: 1.5rem;
-    padding: 1.125rem clamp(.875rem, 3vw, 1.5rem);
-    border: 1px solid var(--stem-border);
-    border-radius: var(--stem-panel-radius);
-    background: var(--stem-surface);
+    margin-block-end: 1.25rem;
 }
 
 .stem-home #headerhome {

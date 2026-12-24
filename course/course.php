@@ -678,7 +678,7 @@ if ($overwriteBody==1) {
 		</p>
         </details>
 		<p>
-			<a href="../admin/forms.php?action=modify&id=<?php echo $cid ?>&cid=<?php echo $cid ?>"><?php echo _('Class Settings'); ?></a><br/>
+			<a href="../admin/forms.php?action=modify&id=<?php echo $cid ?>&cid=<?php echo $cid ?>"><?php echo _('Class settings'); ?></a><br/>
 			<a href="<?php echo $imasroot ?>/help.php?section=coursemanagement"><?php echo _('Class help'); ?></a>
 			<?php if ($stemHeaderBrand === null) { ?><br/><a href="../actions.php?action=logout"><?php echo _('Log Out'); ?></a><?php } ?>
 		</p>

@@ -200,7 +200,7 @@ function stemNewStudentsHtml($result, $site, $cid, $className)
             . _('Copy this list') . '</button> ';
     }
     if ($count > 0) {
-        $out .= '<a class="abutton stem-added-next" href="course.php?cid=' . intval($cid) . '">' . _('Next: make an assignment') . '</a> '
+        $out .= '</p><p class="stem-added-actions"><a class="abutton stem-added-next" href="course.php?cid=' . intval($cid) . '">' . _('Next: make an assignment') . '</a> '
             . '<a href="listusers.php?cid=' . intval($cid) . '">' . _('Go to your students') . '</a></p></div>'
             // The passwords cannot be shown again, so leaving without them asks first: a link here asks in our words,
             // anything else (Back, reload, closing the tab) gets the browser's own question.
