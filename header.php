@@ -236,6 +236,12 @@ if (isset($loadiconfont)) {
 if (isset($placeinhead)) {
 	echo $placeinhead;
 }
+// modern tables, matching and drop-down choices on every page that shows questions; high contrast keeps the plain ones
+if (strpos($placeinhead ?? '', 'assess2_min.js') !== false
+	&& !in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
+	echo '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/stemwidgets.css?v='.filemtime(__DIR__.'/assess2/stemwidgets.css').'">';
+	echo '<script type="text/javascript" src="'.$staticroot.'/javascript/stemwidgets.js?v='.filemtime(__DIR__.'/javascript/stemwidgets.js').'"></script>';
+}
 $curdir = rtrim(dirname(__FILE__), '/\\');
 if (isset($CFG['GEN']['headerscriptinclude'])) {
 	require_once "$curdir/{$CFG['GEN']['headerscriptinclude']}";

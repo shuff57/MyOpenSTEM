@@ -3,6 +3,7 @@ Index: table | exact values the student reads | written directly in the question
 ## Rules
 
 - A caption and row or column headers. Totals must add up in every version.
+- `class="stats"` styles the table and lines numbers up right and words left. Points labels are hidden inside it.
 
 ## Question code
 
