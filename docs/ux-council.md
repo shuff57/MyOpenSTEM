@@ -165,6 +165,10 @@ sections higher up:
 | Grading 7b, 2026-12-23 | B, decisions and memory | Cognitive Load, Hick, Miller, Serial Position, Tesler | 7.3 | 7.5 | 8.0 | 7.75 | 7e4faf355 |
 | Grading 7b, 2026-12-23 | C, familiar patterns and forgiving input | Jakob, Postel | 7.9 | 7.5 | 8.4 | 7.95 | 7e4faf355 |
 | Grading 7b, 2026-12-23 | D, time, progress and the end | Doherty, Goal-Gradient, Zeigarnik, Peak-End | 8.05 | 8.0 | 8.5 | 8.25 | 7e4faf355 |
+| Grading 8, 2026-12-24 | A, perception and layout | Aesthetic-Usability, Proximity, Von Restorff, Fitts | 7.6 | 8.1 | 7.8 | 7.95 | 14a6ff85c |
+| Grading 8, 2026-12-24 | B, decisions and memory | Cognitive Load, Hick, Miller, Serial Position, Tesler | 7.75 | 8.0 | 8.0 | 8.0 | 14a6ff85c |
+| Grading 8, 2026-12-24 | C, familiar patterns and forgiving input | Jakob, Postel | 7.95 | 8.2 | 8.0 | 8.1 | 14a6ff85c |
+| Grading 8, 2026-12-24 | D, time, progress and the end | Doherty, Goal-Gradient, Zeigarnik, Peak-End | 8.25 | 8.3 | 8.3 | 8.3 | 14a6ff85c |
 
 The four baseline rows use the full 81-picture set, and later runs compare with them. A first grading of the same commit on
 34 scenes gave A 4.7, B 4.2, C 4.2, D 5.0; it is not comparable. Seven scenes (the moment after each action, and slow
@@ -172,6 +176,29 @@ saving) were added before any UI change. That first set also showed no warning f
 the capture skipped key events; typed with real keys, the warning appears.
 
 The first Sonnet grading of the 81 pictures was voided: that seat had consulted an advisor model, so its numbers were not its own. It graded again, alone. Every panel, tester and critic brief now forbids outside help, and the session log is checked for it. Eight of the eleven baseline testers had also consulted one; their runs stand as failures, since help could only have made a pass more likely.
+
+## Result, 2026-12-24 (fourth run)
+
+The mean of the four phase means is **8.09** (grading 8, merged build 14a6ff85c; 7.89 before). **9.0 has not been
+reached.** Both members opened only the 81 pictures and their own prompt and wrote only their result file; one also
+listed the file names in its grading folder. No earlier score was in what either session loaded.
+
+What changed. A fresh auditor, who did not grade, listed what kept each screen under 9, and whole-app sweeps worked
+through that list (GitHub #74 to #81): one page frame and button scale, one set of words and date formats, then the
+teacher class and roster, assignment authoring, gradebook and grading, the assignment player, sign-in, joining and the
+student pages, and a second sweep from a second audit. For this grading the graders' list of decided choices was cut
+to the owner's three (branding, scoring and what counts, adding students by name), so earlier agent choices could be
+named again.
+
+Checks on 14a6ff85c: all 54 `tests/ui_seed/check.py` groups (one passed on a second run after a page load timed out),
+the Vue build with no file changes, `tests/sims_all.sh`, and `tests/sim_pack_roles.sh` (on a second run after a
+browser network error).
+
+Fresh-user pass on the same build: all 11 journeys reached the right end state with no dead end and no serious wrong turn, one new
+Sonnet 5.6 tester each. Journeys that change data were checked in the database, and run in separate batches from
+restored data. Testers still named small doubts, so most would fail the stricter rule under "How a run is judged".
+The join tester paused at the folded class key box (listed first under "Still open"). Two testers printed their own
+page snapshot file to find buttons; it holds what the permitted snapshot command shows.
 
 ## Result, 2026-12-23 (third run)
 
@@ -256,6 +283,10 @@ No phase is locked: both gradings judged all four phases at once. The kept choic
 
 ## Choices already decided (don't reopen as new findings)
 
+Only the owner's decisions are closed to graders: branding, how answers are scored and what counts toward a grade, and
+adding students by name (a teacher cannot enrol existing accounts). The rest records what agents chose and why;
+a later run may reopen any of it.
+
 - **Pass 1 is task-first.** Before the phase rounds, one structural pass of small changes fixes what stopped the
   fresh users: one header, status in words, a to-do list, a way to add students, a simpler way to make an
   assignment, a clear ending. The phases then tune and lock the result.
@@ -282,12 +313,9 @@ No phase is locked: both gradings judged all four phases at once. The kept choic
 - **Rare tools fold away** behind "More", "Options" and "Tries and points".
   Do not re-expand them.
 - **Grading.** The save bar follows the screen only once something has changed.
-- **Grade columns** for a student read "Your points" and "Out of"; a teacher keeps the gradebook's words.
 - **Question picker.** While building an assignment it shows the question type only; other columns are a profile
   setting.
 - **Translations.** New titles on the server pages have no German strings yet; the player's have.
-- **Question library and lists.** The add buttons sit above the question list and stay disabled until something is
-  ticked. The list has one filled button.
 - **Same numbers.** A question that gives every student the same numbers says so in words.
 - **Due time.** A new assignment keeps the class's own stored due time.
 - **Grading queue.** A directly opened answer joins the queue only when it is single-attempt work that is waiting.
@@ -339,6 +367,31 @@ Declined after grading 5, with the reason:
   try history), and **uploading a class list file**.
 
 ## Still open (carry forward)
+
+From grading 8, ranked by how often the two members named it:
+
+- Fix first: joining hides the class key behind "I was given a class key" (the last sweep folded it). A fresh user
+  with a key paused there, and it costs one more tap than before. Show the box again.
+- The list of new passwords is the only chance to get them; the next step there is a small link (t2-added).
+- The score-review screen has no filled main button, and its Save is small and at the far end (t6-adjust).
+- Grading: Enter saves and stays while the filled button saves and moves on; three ways to save (t6-grade-written).
+- Messages is a tab on a laptop and sits in Menu on a phone.
+- The question picker is one long flat list; grouping needs topic data the questions do not have (t3-library).
+- A slow check offers no "Try again" and leaves "Skip for now" live. Sending again needs the server to refuse older
+  saves first (see "Lost replies and stale saves").
+- A question answered wrong has no mark on its number tab (s4-wrong).
+- The unreadable-answer message does not name what is wrong (s4-unreadable).
+- Grades page: the action links are small on a phone, open work has no action, and it is listed last (s5-grades).
+- The gradebook's "work not graded yet counts as 0" note is hard to read and the percent looks final (t4-gradebook).
+- "Grade work" opens the oldest answer at once; a fresh user wanted to pick the student first.
+
+From the fresh users of this run: "Check answer" does not say that it hands the answer in; the heading "2 due in the
+next 7 days" reads as if other work might be missing; after assigning to a class with no students the job reads as
+half done; the gradebook does not show that an assignment's title opens who has finished.
+
+The older lists below are from earlier runs and were not re-checked one by one.
+
+### Older lists
 
 From gradings 7 and 7b and the last fresh users, not fixed (no grading follows):
 
