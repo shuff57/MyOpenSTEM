@@ -41,6 +41,7 @@
       :saves = "skip && !quietNote"
       :result = "showResultLine"
       :note = "note"
+      :checks = "submitLabel === $t('question-checking')"
     />
     <question-helps
       v-if = "showHelps"
@@ -243,10 +244,15 @@ export default {
       return this.qn >= store.assessInfo.questions.length - 1;
     },
     showSkip () {
-      return this.checked && this.skip && !this.isLast && !this.finished;
+      return this.showSubmit && this.skip && !this.isLast && !this.finished;
     },
     showPrevious () {
-      return this.skip && this.active && this.answerable && this.qn > 0;
+      // the bar with "Turn in" has it at its other end
+      return this.skip && this.active && this.answerable && this.qn > 0 && !store.turnInBelow;
+    },
+    saysTries () {
+      return this.active && this.showResultLine && ['incorrect', 'partial'].includes(this.result) &&
+        !!this.questionData.canretry_primary && !store.assessInfo.in_practice;
     },
     allFinished () {
       // homework has no turning in, so its end is every question right or out of tries
@@ -260,8 +266,8 @@ export default {
       const check = {
         name: 'check',
         label: this.submitLabel,
-        // after a miss it waits for another answer, but still answers a press: some answers change unnoticed
-        primary: !this.quiz && this.questionData.canretry_primary && !(this.showScore && !this.changed),
+        // after a miss the line above it asks for another answer; a press on the same one sends nothing and says why
+        primary: !this.quiz && this.questionData.canretry_primary && !this.finished,
         enter: !this.quiz && this.questionData.canretry_primary,
         busy: this.submitting,
         waits: true,
@@ -415,6 +421,22 @@ export default {
     }
   },
   methods: {
+    focusEmptyBox () {
+      // with a mouse and a keyboard, an unanswered question is ready to be typed into. Not on a phone, where the
+      // keyboard would cover the question, and not when something else has the focus
+      const box = this.skip && this.active && this.answerable && !this.showScore && this.onlyBox &&
+        this.$refs.thisqwrap?.querySelector('input[type=text][id^=qn], span[id^="mqinput-"]');
+      if (!box || document.activeElement !== document.body || this.lastAnswer.replace(/\|/g, '') !== '' ||
+        !window.matchMedia('(hover: hover) and (pointer: fine)').matches
+      ) {
+        return;
+      }
+      if (box.tagName === 'INPUT') {
+        box.focus({ preventScroll: true });
+      } else if (window.MQ && window.MQ(box)) {
+        window.MQ(box).focus();
+      }
+    },
     goTo (qn) {
       this.$router.push('/skip/' + (qn + 1));
     },
@@ -653,6 +675,7 @@ export default {
       if (store.assessInfo.displaymethod === 'drill' && !store.assessInfo.drawalt) {
         this.focusFirstInput();
       }
+      this.focusEmptyBox();
     },
     focusFirstInput () {
       if (!this.mathrendered) {
@@ -805,6 +828,16 @@ export default {
     actions.setRendered(this.qn, false);
   },
   watch: {
+    saysTries: {
+      handler (says) {
+        if (says) {
+          store.triesSaid = this.qn;
+        } else if (store.triesSaid === this.qn) {
+          store.triesSaid = null;
+        }
+      },
+      immediate: true
+    },
     'questionData.html': function () {
       // a new copy of the question, holding the answer the server has
       this.changed = false;

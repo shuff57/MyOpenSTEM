@@ -34,7 +34,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 
 	$cid = Sanitize::courseId($_GET['cid']);
 	$aid = Sanitize::onlyInt($_GET['aid']);
-	$stm = $DBH->prepare("SELECT courseid,ver,submitby,defpoints,name,intro,showhints,showwork,itemorder,displaymethod,defregens,defattempts,drilljson,avail,startdate,enddate,date_by_lti FROM imas_assessments WHERE id=?");
+	$stm = $DBH->prepare("SELECT courseid,ver,submitby,password,ptsposs,defpoints,name,intro,showhints,showwork,itemorder,displaymethod,defregens,defattempts,drilljson,avail,startdate,enddate,date_by_lti FROM imas_assessments WHERE id=?");
 	$stm->execute(array($aid));
 	$row = $stm->fetch(PDO::FETCH_ASSOC);
 	if ($row === false || $row['courseid'] != $cid) {
@@ -428,18 +428,18 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         var assessver = '$aver';
         var qscolmask = $qscolmask;
 		</script>";
-    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122427\"></script>";
+    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122428\"></script>";
     if (!$beentaken && $aver > 1) {
         $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=7\"></script>";
     }
-    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261223\"></script>";
+    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261224\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=122426\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=080818\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122428\" type=\"text/css\" />";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122429\" type=\"text/css\" />";
     if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122426\" type=\"text/css\" />";
+        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122427\" type=\"text/css\" />";
     }
     $placeinhead .= '<script>
         $(function() {
@@ -498,8 +498,9 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
             $("#addbar .splitbtn > button:first-child").prop("disabled", !ticked);
             // what only acts on ticked questions stays out of the way until there is one
             $("#addbar [data-needs-tick]").prop("hidden", !ticked);
-            var said = ticked ? _("%d ticked").replace("%d", ticked) : _("Tick some first");
+            var said = ticked ? _("%d selected").replace("%d", ticked) : "";
             if ($("#stem-ticked").text() !== said) { $("#stem-ticked").text(said); }
+            $("#stem-pick-hint").prop("hidden", ticked > 0);
             $("#stem-tick-all").prop({ checked: ticked > 0 && ticked === boxes.length, indeterminate: ticked > 0 && ticked < boxes.length });
             boxes.each(function () { this.closest("tr").classList.toggle("stem-ticked", this.checked); });
         }
@@ -605,62 +606,19 @@ if ($overwriteBody==1) {
 	<div class="teacher-authoring addquestions-page">
 	<div class="breadcrumb"><?php echo $curBreadcrumb ?></div>
 
-	<div class="pagetitle stem-title-row">
-		<h1 id="assignment-title"><?php echo Sanitize::encodeStringForDisplay($assessmentname); ?></h1>
-		<div class="stem-title-actions stem-one-line">
-			<a class="authoring-button stem-when-filled"<?= count($existingq) == 0 ? ' hidden' : '' ?> onclick="return prePageChange()" href="<?php
-				echo $aver > 1 ? "$imasroot/assess2/?cid=$cid&amp;aid=$aid" : "$imasroot/assessment/showtest.php?cid=$cid&amp;id=$aid";
-			?>"><?php echo _('Preview'); ?><span class="stem-long">&nbsp;<?php echo _('as a student'); ?></span></a>
-			<?php if ($isDraft) { ?>
-			<a class="authoring-button" href="<?= $settingsUrl ?>" onclick="return prePageChange()"><?= _('Settings') ?></a>
-			<?php } ?>
-			<details class="stem-menu-button noborder"><summary><?= _('More') ?><span class="sr-only"> <?= _('tools for this assignment') ?></span></summary>
-			<div class="stem-tool-panel">
-				<nav aria-label="<?= _('More tools') ?>"><h2><?= _('Tools') ?></h2><ul>
 <?php
-	$at = 'aid=' . $aid . '&amp;cid=' . $cid;
-	$tools = [
-		[isset($CFG['GEN']['pandocserver']) || ($CFG['GEN']['pandocwasm'] ?? true) !== false ? 'printlayoutword.php' : 'printlayoutbare.php', _('Classic print layout')],
-		['assessendmsg.php', _('Define End Messages')],
-		['categorize.php', _('Categorize Questions')],
-		['findquestion.php', _('Find Question in Course')],
-	];
-	if ($aver > 1) {
-		array_unshift($tools, ['stemstudio.php', _('Assignment studio')]);
-		if ($submitby == 'by_assessment') {
-			$tools[] = ['autoexcuse.php', _('Define Auto-Excuse')];
-		}
+	$estimates = '<div class="stem-when-filled"' . (count($existingq) == 0 ? ' hidden' : '') . '><h2>' . _('Time estimates') . '</h2>'
+		. '<p>' . _('Average') . ' <strong><span id="avgtimetotal">0</span> ' . _('min') . '</strong></p>'
+		. '<p>' . _('95 of 100 students finish within') . ' <strong><span id="p95timetotal">0</span> ' . _('min') . '</strong></p>'
+		. '<p id="avgtimemissing" style="display:none;">' . _('Not all questions have time data yet, so this estimate will be inaccurate.') . '</p>'
+		. ($showtimewarning ? '<p>' . _('Students get more than one try, and this estimate is for a single try at each question.') . '</p>' : '')
+		. '</div>';
+	echo stemAssignmentHead($cid, $aid, $stemAssignment, 'questions', [
+		'taken' => $beentaken, 'empty' => count($existingq) == 0, 'leave' => ' onclick="return prePageChange()"', 'change' => $settingsUrl,
+		'points' => '<span id="pttotal">0</span> ' . _('points'), 'instructions' => true, 'panel' => $estimates]);
+	if ($isDraft) {
+		echo stemAssignmentSteps(1, '<span class="stem-picked"> · <span data-stem-picked>' . _('0 picked') . '</span></span>');
 	}
-	if (!$beentaken) {
-		$tools[] = ['moddataset.php', _('Open advanced question editor')];
-	}
-	$tools[] = ['addquestions.php', _('Use Classic Add/Remove')];
-	foreach ($tools as [$page, $words]) {
-		echo '<li><a href="', $page, '?', $at, '&amp;from=addq2" onclick="return prePageChange()">', $words, '</a></li>';
-	}
-	if ($beentaken) { // wipes students' work, so it sits with the rare tools
-		echo '<li><a class="stem-danger-link" href="addquestions2.php?', $at, '&amp;clearattempts=ask">', _('Clear all student attempts'), '</a></li>';
-	}
-?>
-				</ul></nav>
-				<div class="stem-when-filled"<?= count($existingq) == 0 ? ' hidden' : '' ?>><h2><?= _('Time estimates') ?></h2>
-					<p><?= _('Average') ?> <strong><span id="avgtimetotal">0</span> <?= _('min') ?></strong></p>
-					<p><?= _('95 of 100 students finish within') ?> <strong><span id="p95timetotal">0</span> <?= _('min') ?></strong></p>
-					<p id="avgtimemissing" style="display:none;"><?= _('Not all questions have time data yet, so this estimate will be inaccurate.') ?></p>
-					<?php if ($showtimewarning) { ?>
-					<p><?= _('Students get more than one try, and this estimate is for a single try at each question.') ?></p>
-					<?php } ?>
-				</div>
-			</div></details>
-		</div>
-	</div>
-	<p class="stem-state"><?php
-		echo stemAssignmentState($cid, $aid, $stemAssignment, $settingsUrl, $isDraft);
-	?><span class="stem-when-filled"<?= count($existingq) == 0 ? ' hidden' : '' ?>><?php
-		if ($isDraft) { ?>&nbsp;· <span class="stem-bit" data-stem-questions></span><?php }
-		?>&nbsp;· <span class="stem-bit"><span id="pttotal">0</span> <?= _('points') ?></span></span></p>
-<?php
-	echo $isDraft ? stemAssignmentSteps(1) : stemAssignmentTabs($cid, $aid, $aver > 1, 'questions', true, ' onclick="return prePageChange()"');
 	if (($_GET['stempoints'] ?? '') === 'saved') {
 		echo '<p class="stem-done" role="status">', _('Points saved, and every score is updated.'), '</p>';
 	} elseif (isset($_GET['stempoints'])) {
@@ -673,8 +631,8 @@ if ($overwriteBody==1) {
 	if ($beentaken) {
 ?>
 	<div class="authoring-alert stem-locked">
-	<p><?php echo $aver > 1 ? _('Students have started. You can still change points; their scores will update.')
-		: _('Students have started, so questions can\'t be added or removed.'); ?></p>
+	<p><?php echo $aver > 1 ? _('Students have started, so the questions are locked.')
+		: _('Students have started, so questions can’t be added or removed.'); ?></p>
 	<p class="stem-locked-actions"><?php
 	if ($aver > 1) {
 		echo '<button type="button" id="stem-points-edit" onclick="stemEditPoints(true)">', _('Change points'), '</button> ';
@@ -685,7 +643,7 @@ if ($overwriteBody==1) {
 	$stm->execute([$cid, $aid]);
 	if ($copyid = intval($stm->fetchColumn())) {
 		// the same copy as Options > Copy on the class page, but hidden until the teacher assigns it
-		echo '<a class="authoring-button primary" id="stem-copy" onclick="return prePageChange()" href="copyoneitem.php?cid=', $cid, '&amp;copyid=', $copyid,
+		echo '<a class="authoring-button" id="stem-copy" onclick="return prePageChange()" href="copyoneitem.php?cid=', $cid, '&amp;copyid=', $copyid,
 			'&amp;hidden=1&amp;backref=', $copyid, '">', _('Make a copy to edit'), '</a>';
 	}
 	?>
@@ -756,7 +714,7 @@ if ($overwriteBody==1) {
 	if ($displaymethod=='VideoCue' || $displaymethod == 'video_cued') {
 		echo '<p class="assignment-stat-note"><input type=button value="'._('Define Video Cues').'" onClick="window.location=\'addvideotimes.php?cid='.$cid.'&from=addq2&aid='.$aid.'\'"/></p>';
 	} else if ($displaymethod == 'full') {
-		echo '<p class="assignment-stat-note">'._('You can break your assignment into pages with the Add instructions button and the New Page option.').'</p>';
+		echo '<p class="assignment-stat-note">'._('You can break your assignment into pages with Add instructions, under More, and its New Page option.').'</p>';
 	}
 ?>
 	</section>
@@ -765,12 +723,13 @@ if ($overwriteBody==1) {
         $due = ($stemDue > time() && $stemDue < 2000000000) ? $stemDue : strtotime('+7 days 23:59');
         $why = $_GET['stemassign'] ?? ''; ?>
     <form class="authoring-card stem-assign" method="post" action="stemassign.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>" onsubmit="return prePageChange()"<?= count($jsarr) == 0 && $why === '' ? ' hidden' : '' ?>>
-        <h2><?= _('Students can\'t see this yet') ?></h2>
+        <h2><?= _('Assign') ?></h2>
+        <p><?= _('Students can’t see this yet.') ?></p>
         <?php if ($why === 'noquestions') { ?><p class="noticetext" role="alert"><?= _('Add at least one question first.') ?></p><?php } ?>
         <?php if ($why === 'date') { ?><p class="noticetext" role="alert"><?= _('Pick a due date and time that is still ahead.') ?></p><?php } ?>
         <input type="hidden" name="token" value="<?= $_SESSION['stemaddtoken'] ?>">
         <?php if ($stemLtiDates) { ?>
-        <p><?= _('Your school\'s learning system sets the due date.') ?></p>
+        <p><?= _('Your school’s learning system sets the due date.') ?></p>
         <?php } else { ?>
         <?php if ($why === '' && $stemDue > 0 && $stemDue <= time()) { ?><p class="noticetext"><?= _('The old due date has passed. Check the new one.') ?></p><?php } ?>
         <?php if ($stemStart > time() && $stemStart < $due) { ?><p><?= sprintf(_('Students will first see it %s.'), stemDate($stemStart)) ?></p><?php } ?>
@@ -789,17 +748,13 @@ if ($overwriteBody==1) {
 
 	<section class="authoring-card question-bank-card" id="potential-questions" aria-labelledby="potential-questions-heading">
 	<div class="stem-library-head">
-        <div>
-            <h2 id="potential-questions-heading"><?php echo _('Question library') ?></h2>
-            <p class="stem-library-name"><span id="libnames" tabindex="-1"><?= $searchtype == 'all' ? _('All libraries')
-                : Sanitize::encodeStringForDisplay(implode(', ', is_array($search_results) ? ($search_results['shortnames'] ?? $search_results['names'] ?? []) : [])) ?></span>
-                <button type="button" class="linkbutton" id="stem-library-all" hidden onclick="this.closest('p').classList.add('stem-library-open'); this.hidden = true; document.getElementById('libnames').focus();"><?= _('View all') ?></button>
-                <span id="stem-library-count"></span></p>
-        </div>
-        <div class="stem-library-actions">
-            <button type="button" class="authoring-button" onclick="libselect()"><?= _('Choose libraries') ?></button>
-            <?php if ($aver > 1) { ?><a class="authoring-button" href="#quick-question"><?= _('Write your own') ?><span class="stem-long">&nbsp;<?= _('question') ?></span></a><?php } ?>
-        </div>
+        <h2 id="potential-questions-heading"><?php echo _('Questions from:') ?></h2>
+        <p class="stem-library-name"><span id="libnames" tabindex="-1"><?= $searchtype == 'all' ? _('All libraries')
+            : Sanitize::encodeStringForDisplay(implode(', ', is_array($search_results) ? ($search_results['shortnames'] ?? $search_results['names'] ?? []) : [])) ?></span>
+            <button type="button" class="linkbutton" id="stem-library-all" hidden onclick="this.closest('p').classList.add('stem-library-open'); this.hidden = true; document.getElementById('libnames').focus();"><?= _('View all') ?></button>
+            <button type="button" class="linkbutton" id="stem-library-change" onclick="libselect()"><?= _('Change') ?><span class="sr-only"> <?= _('the library') ?></span></button>
+            <span id="stem-library-count"></span></p>
+        <?php if ($aver > 1) { ?><a class="authoring-button stem-wide-only" href="#quick-question"><?= _('Write your own question') ?></a><?php } ?>
     </div>
 
 <?php
@@ -812,40 +767,34 @@ if ($overwriteBody==1) {
 	outputSearchUI($searchtype, $searchterms, $search_results, 'addquestions', false);
 ?>
 
+<form id="selq">
+	<table cellpadding="5" id="myTable" class="gb potential-question-list stem-pick" style="clear:both; position:relative;" tabindex="-1">
+    </table>
+    <p><span id="searchnums"><?php echo _('Showing');?> <span id="searchnumvals"></span></span>
+      <a href="#" id="searchprev" style="display:none"><?php echo _('Previous Results');?></a>
+      <a href="#" id="searchnext" style="display:none"><?php echo _('More Results');?></a>
+    </p>
+</form>
+
 <div id="addbar" data-always="1">
-    <div class="stem-addbar-main">
-        <div class="dropdown inlinediv splitbtn">
-            <button type="button" class="primary" onclick="addusingdefaults(false)">
-                <?php echo _('Add selected questions'); ?>
-            </button><button type="button" class="primary dropdown-toggle arrow-down" data-needs-tick="1" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                <span class="sr-only"><?php echo _('Options for adding'); ?></span>
-            </button>
-            <ul class="dropdown-menu">
-                <li><a href="#" role="button" onclick="addusingdefaults(false); return false;">
-                    <?php echo _('Add using defaults'); ?>
-                </a></li>
-                <li><a href="#" role="button" onclick="addusingdefaults(true); return false;">
-                    <?php echo _('Add as group using defaults'); ?>
-                </a></li>
-                <li><a href="#" role="button" onclick="addwithsettings(); return false;">
-                    <?php echo _('Add and set options'); ?>
-                </a></li>
-            </ul>
-        </div>
-        <span id="stem-ticked" aria-live="polite"></span>
-        <span class="stem-so-far stem-when-filled"<?= count($existingq) == 0 ? ' hidden' : '' ?>><?= _('So far:') ?> <span data-stem-questions></span>, <span data-stem-points-total></span> <?= _('points') ?></span>
-    </div>
-    <button type="button" class="secondary" data-needs-tick="1" onclick="previewsel('selq')">
-        <?php echo _('Preview Selected'); ?>
-    </button>
-    <button type="button" class="plain" onclick="chkAllNone('selq','nchecked[]',false);$('#addbar.footerbar').addClass('sr-only');" data-needs-tick="1">
-        <?php echo _('Clear Selection'); ?>
-    </button>
-    <div class="dropdown inlinediv" data-needs-tick="1">
-        <button type="button" class="plain dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="<?= _('More selection actions') ?>">
-        <?php echo _('More'); ?>
+    <p class="stem-pick-said"><span id="stem-pick-hint"><?= _('Tick questions to add them') ?><?php if ($aver > 1) { ?><span class="stem-phone-only"><?= _(', or') ?> <a href="#quick-question"><?= _('write your own') ?></a></span><?php } ?></span><strong id="stem-ticked" aria-live="polite"></strong></p>
+    <div class="dropup inlinediv splitbtn">
+        <button type="button" class="primary" onclick="addusingdefaults(false)"><?php echo _('Add to assignment'); ?></button><button type="button" class="primary dropdown-toggle arrow-down" data-needs-tick="1" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+            <span class="sr-only"><?php echo _('More for the selected questions'); ?></span>
         </button>
-        <ul class="dropdown-menu">
+        <ul class="dropdown-menu dropdown-menu-right">
+            <li><a href="#" role="button" onclick="addusingdefaults(true); return false;">
+                <?php echo _('Add as a group'); ?>
+            </a></li>
+            <li><a href="#" role="button" onclick="addwithsettings(); return false;">
+                <?php echo _('Add and set options'); ?>
+            </a></li>
+            <li><a href="#" role="button" onclick="previewsel('selq'); return false;">
+                <?php echo _('Preview selected'); ?>
+            </a></li>
+            <li><a href="#" role="button" onclick="chkAllNone('selq','nchecked[]',false); return false;">
+                <?php echo _('Clear selection'); ?>
+            </a></li>
             <li><a href="#" role="button" onclick="toggleWrongLibFlags(1); return false;">
                 <?php echo _('Mark selected as in wrong library'); ?>
             </a></li>
@@ -856,14 +805,6 @@ if ($overwriteBody==1) {
     </div>
 </div>
 
-<form id="selq">
-	<table cellpadding="5" id="myTable" class="gb potential-question-list stem-pick" style="clear:both; position:relative;" tabindex="-1">
-    </table>
-    <p><span id="searchnums"><?php echo _('Showing');?> <span id="searchnumvals"></span></span>
-      <a href="#" id="searchprev" style="display:none"><?php echo _('Previous Results');?></a>
-      <a href="#" id="searchnext" style="display:none"><?php echo _('More Results');?></a>
-    </p>
-</form>
 <script type="text/javascript">
     $(function() {
         displayQuestionList(<?php echo json_encode($search_results, JSON_HEX_TAG|JSON_INVALID_UTF8_IGNORE); ?>);

@@ -184,7 +184,7 @@ if ($myrights < 75) {
 }
 
 /******* begin html output ********/
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261223\"></script>\n";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261224\"></script>\n";
 require_once "../header.php";
 
 if ($overwriteBody==1) {

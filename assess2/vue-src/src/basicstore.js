@@ -27,6 +27,7 @@ export const store = reactive({
   work: {},
   somethingDirty: false,
   turnInBelow: false,
+  triesSaid: null, // the question whose result line says how many tries are left
   noUnload: false,
   prewarned: false, // the student has already said yes to leaving
   timelimit_expired: false,

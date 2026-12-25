@@ -48,10 +48,10 @@
       <strong v-if="hasBadScore" class="noticetext" role="alert">{{ $t('gradebook-enter_number') }}</strong>
       <!-- an answer that waited for a grade keeps its quick scores; for one already scored they are in the menu -->
       <span v-if="canedit && !isPractice && waited" class="gb-quick">
-        <button type="button" class="slim" @click="giveCredit(0)">{{ $t('gradebook-no_credit') }}</button>
-        <button type="button" class="slim" @click="giveCredit(0.5)">{{ $t('gradebook-half_credit') }}</button>
+        <button type="button" class="slim" :aria-pressed="gave(0) ? 'true' : 'false'" @click="giveCredit(0)">{{ $t('gradebook-no_credit') }}</button>
+        <button type="button" class="slim" :aria-pressed="gave(0.5) ? 'true' : 'false'" @click="giveCredit(0.5)">{{ $t('gradebook-half_credit') }}</button>
         <button v-if="hasManual" type="button" class="slim" @click="manualFull">{{ $t('gradebook-full_manual_parts') }}</button>
-        <button v-else type="button" class="slim" @click="allFull">{{ $t('gradebook-full_credit') }}</button>
+        <button v-else type="button" class="slim" :aria-pressed="gave(1) ? 'true' : 'false'" @click="allFull">{{ $t('gradebook-full_credit') }}</button>
       </span>
       <button
         v-if="canedit && !isPractice && showfeedback === false"
@@ -59,8 +59,7 @@
         class="slim gb-fbadd"
         @click="revealFeedback"
       >
-        <icons name="forum" size="small" alt=""/>
-        <span class="gb-fbadd-word">{{ $t('gradebook-add_feedback') }}</span>
+        {{ $t('gradebook-add_feedback') }}
       </button>
       <menu-button
         v-if="canedit"
@@ -78,6 +77,7 @@
       <small v-if="canedit && !isPractice && waited" class="gb-enter">{{ $t('gradebook-enter_saves') }}</small>
     </div>
     <gb-feedback
+      :class="{ 'gb-teachersaid': ownWork }"
       :show="showfeedback"
       :canedit = "canedit"
       :useeditor = "useEditor"
@@ -528,6 +528,11 @@ export default {
           this.putScore(i, this.partPoss[i]);
         }
       }
+    },
+    // the button whose score is in the box now
+    gave (share) {
+      return this.partPoss.every((poss, i) => (this.hasManual && !this.isManual(i)) ||
+        (String(this.curScores[i] ?? '').trim() !== '' && Math.abs(this.curScores[i] - share * poss) < 0.002));
     },
     // the same share of every part; with parts the computer scored, only of those a person scores
     giveCredit (share) {

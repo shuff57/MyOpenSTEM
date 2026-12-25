@@ -27,11 +27,50 @@ export default {
           box.placeholder = this.$t('gradebook-no_answer');
         }
       });
-      if (boxes.length === 1 && boxes[0].offsetParent !== null) {
-        const name = document.createElement('span');
-        name.textContent = this.$t('gradebook-your_answer') + ' ';
-        boxes[0].before(name);
+      const written = this.$refs.thisqwrap.querySelectorAll('.introtext[id^=qnwrap]');
+      const answer = boxes.length + written.length === 1 ? (boxes[0] || written[0]) : null;
+      if (answer === null || answer.previousElementSibling?.classList.contains('gb-answername') ||
+        (answer.offsetParent === null && !this.own)
+      ) {
+        return;
       }
+      const name = document.createElement(written.length === 1 ? 'div' : 'span');
+      name.className = 'gb-answername';
+      name.textContent = this.$t(this.own ? 'gradebook-your_answer' : 'gradebook-student_answer') + ' ';
+      answer.before(name);
+    },
+    // Each part's answer with the one choice of that same part that is it. ans0-1 belongs to part 1 of question 0, whose
+    // answer box is qnwrap1001; ans0 to the whole of question 0, qnwrap0. Another part's list can hold the same text.
+    findKeys () {
+      const found = [];
+      this.$refs.thisqwrap.querySelectorAll('[id^=ans]').forEach(answer => {
+        const [, question, part] = answer.id.match(/^ans(\d+)(?:-(\d+))?$/) || [];
+        if (question === undefined || answer.innerHTML.trim() === '') {
+          return;
+        }
+        const box = part === undefined ? question : (Number(question) + 1) * 1000 + Number(part);
+        const right = [...this.$refs.thisqwrap.querySelectorAll('#qnwrap' + box + ' ul.nomark > li > label')]
+          .filter(label => label.innerHTML.trim() === answer.innerHTML.trim());
+        if (right.length === 1) {
+          found.push([answer, right[0]]);
+        }
+      });
+      return found;
+    },
+    // the right choice carries a check, so its text need not stand under the list again
+    markKeys (found) {
+      found.forEach(([answer, choice]) => {
+        const key = answer.closest('.keywrap');
+        if (key === null || key.classList.contains('gb-marked')) {
+          return;
+        }
+        const mark = document.createElement('span');
+        mark.className = 'gb-keymark';
+        mark.innerHTML = ' &#10003;<span class="sr-only"></span>';
+        mark.lastChild.textContent = ' ' + this.$t('gradebook-correct_answer').replace(/:$/, '');
+        choice.after(mark);
+        key.classList.add('gb-marked', 'hidden');
+      });
     },
     renderInit () {
       if (this.rendered) {
@@ -44,6 +83,7 @@ export default {
           }
         });
       }
+      const keys = this.showanswer ? this.findKeys() : []; // compared as written, before the math is drawn
       setTimeout(window.drawPics, 100);
       window.rendermathnode(this.$refs.thisqwrap);
       window.initSageCell(this.$refs.thisqwrap);
@@ -51,10 +91,9 @@ export default {
       window.imathasAssess.init(this.qdata.jsparams, true, this.$refs.thisqwrap);
       if (this.showanswer) {
         this.showAnswers();
+        this.markKeys(keys); // init has put each answer in its .keywrap by now
       }
-      if (this.own) {
-        this.nameAnswer();
-      }
+      this.nameAnswer();
       this.rendered = true;
       this.$emit('qloaded', this.$refs.thisqwrap);
     },

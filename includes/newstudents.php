@@ -175,15 +175,43 @@ function stemSignInsHtml($students, $className, $next)
         . '<p class="stem-signins-keep stem-why" role="status" data-copied="' . $e(_('Copied. You can leave this page once the list is somewhere safe.'))
         . '" data-printed="' . $e(_('Sent to your printer. If nothing came out, print or copy again before you leave this page.')) . '">'
         . _('Print or copy these now. You won’t see these passwords again.') . '</p>'
-        . '<table><thead><tr><th scope="col">' . _('Name') . '</th><th scope="col">' . _('Username') . '</th><th scope="col">'
-        . _('Temporary password') . '</th></tr></thead><tbody translate="no">' . $rows . '</tbody></table>'
         . '<div class="stem-added-actions"><button type="button" class="primary stem-signins-print">' . _('Print sign-in cards') . '</button>'
         . '<button type="button" class="stem-signins-copy">' . _('Copy this list') . '</button></div>'
+        . '<table><thead><tr><th scope="col">' . _('Name') . '</th><th scope="col">' . _('Username') . '</th><th scope="col">'
+        . _('Temporary password') . '</th></tr></thead><tbody translate="no">' . $rows . '</tbody></table>'
         . '<p class="stem-quiet">' . sprintf(_('Students sign in at %s, then choose their own password.'), $e($site)) . ' '
-        . _('If one gets lost, tick the student on the Students page and choose New sign-in cards.') . '</p>'
+        . _('If a student forgets their password, tick their name on the Students page and choose New sign-in cards.') . '</p>'
         . '<p><a class="stem-signins-next" href="' . $e($next[0]) . '">' . $next[1] . '</a></p>'
         . '<ul class="stem-cards" aria-hidden="true">' . $cards . '</ul></div>'
-        . '<script src="' . $staticroot . '/javascript/stem-signins.js?v=1" defer></script>';
+        . '<script src="' . $staticroot . '/javascript/stem-signins.js?v=2" defer></script>';
+}
+
+/**
+ * The box a teacher types or pastes names into, on course/addstudents.php and on the Students page of an empty class.
+ * @param string $cancel HTML that stands beside the button
+ */
+function stemNamesForm($cid, $typed = '', $cancel = '')
+{
+    global $staticroot;
+    // the session cookie is sent with cross-site requests, so this form carries its own token
+    if (empty($_SESSION['stemaddtoken'])) {
+        $_SESSION['stemaddtoken'] = bin2hex(random_bytes(16));
+    }
+    $add = _('Add students');
+    return '<form method="post" action="addstudents.php?cid=' . intval($cid) . '" class="stem-add-students">'
+        . '<input type="hidden" name="token" value="' . $_SESSION['stemaddtoken'] . '">'
+        . '<label for="names">' . _('Type or paste your students’ names') . '</label>'
+        . '<p id="nameshelp">' . _('One student per line, as First Last or Last, First. Pasting from a spreadsheet works too.') . ' '
+        . _('We make a username and password for each student. You print them next.') . '</p>'
+        . '<div class="stem-add-box"><textarea id="names" name="names" rows="4" aria-describedby="nameshelp" placeholder="Ana Lopez&#10;Ben Carter" autocomplete="off" spellcheck="false" required>'
+        . Sanitize::encodeStringForDisplay($typed) . '</textarea>'
+        // shows how each line will be split, the way stemParseNames reads it, before any account exists
+        . '<div class="stem-name-preview" hidden><p role="status" data-one="' . _('1 student') . '" data-many="' . _('%d students')
+        . '" data-bad="' . _('needs a first and a last name') . '"></p><table><thead><tr><th scope="col">'
+        . _('First name') . '</th><th scope="col">' . _('Last name') . '</th></tr></thead><tbody></tbody></table></div></div>'
+        . '<div class="stem-add-do stem-bottom-bar">' . $cancel . '<button type="submit" class="primary" data-one="' . _('Add 1 student')
+        . '" data-many="' . _('Add %d students') . '" data-none="' . $add . '">' . $add . '</button></div></form>'
+        . '<script src="' . $staticroot . '/javascript/stem-name-preview.js?v=1"></script>';
 }
 
 /** What to know about the names that were not added */

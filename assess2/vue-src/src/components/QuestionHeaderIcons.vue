@@ -8,7 +8,7 @@
       {{ scoreDisplay }}
     </tooltip-span>
     <tooltip-span
-      v-if="qn >= 0 && curQData.canretry && showretry !== false && !inPractice && !onlyOneTry"
+      v-if="qn >= 0 && curQData.canretry && showretry !== false && !inPractice && !onlyOneTry && !saidBelow"
       :tip="retryInfo.msg"
       tabindex="0"
     >
@@ -27,11 +27,11 @@
       :id="'qd-dd-'+qn"
       :class="{ 'question-details': true, 'plain-link': brief }"
       v-if="showDetails"
-      :label="$t('header-details')"
+      :label="$t('header-tries_points')"
     >
       <template v-slot:button>
         <icons v-if="!brief" name="info" size="medium"/>
-        {{ $t('header-details') }}
+        {{ $t('header-tries_points') }}
       </template>
       <question-details-pane :qn="qn" />
     </dropdown>
@@ -59,6 +59,10 @@ export default {
     onlyOneTry () {
       // on a quiz with one try at each question, "1 try left" sounds like the last chance after a mistake
       return store.assessInfo.submitby === 'by_assessment' && this.curQData.tries_max === 1;
+    },
+    saidBelow () {
+      // the line about a wrong answer says how many tries are left
+      return this.brief && store.triesSaid === this.qn;
     },
     inPractice () {
       return store.assessInfo.in_practice;

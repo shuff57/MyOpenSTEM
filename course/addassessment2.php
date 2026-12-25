@@ -915,10 +915,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	  	$line['drilljson'] = json_decode($line['drilljson'], true);
 	  }
       if (isset($_GET['id'])) {
-				$pageh1 = Sanitize::encodeStringForDisplay($line['name']);
-				$curBreadcrumb .= _('Settings');
-			} else {
-				$pageh1 = _('New assignment');
+				$curBreadcrumb .= Sanitize::encodeStringForDisplay($line['name']) . ' &gt; ' . _('Settings');
 			}
 
       $page_formActionTag = sprintf("addassessment2.php?block=%s&cid=%s", Sanitize::encodeUrlParam($block), $cid);
@@ -1050,18 +1047,34 @@ function showinvalid(e) {
 	});
 	document.getElementById("addform").reportValidity();
 }
+// the day of the week beside each date: the box itself shows only numbers
+function stemWeekdays() {
+	document.querySelectorAll("[data-stem-weekday]").forEach(function (note) {
+		var box = document.getElementsByName(note.dataset.stemWeekday)[0];
+		var day = box && box.value ? new Date(box.value + "T12:00") : null;
+		var words = day && !isNaN(day) ? day.toLocaleDateString(document.documentElement.lang || "en-US", { weekday: "long", month: "short", day: "numeric" }) : "";
+		if (note.textContent !== words) { note.textContent = words; }
+	});
+}
 // the save bar follows the screen once something has changed
 document.addEventListener("DOMContentLoaded", function () {
 	var form = document.getElementById("addform");
 	if (!form) { return; }
+	setTimeout(function () {
+		stemWeekdays();
+		var name = document.getElementById("name"); // a new assignment starts with its name; a phone would open its keyboard
+		if (name && !name.value && window.matchMedia("(hover: hover)").matches) { name.focus(); }
+	}, 0);
 	var changed = function () {
+		setTimeout(stemWeekdays, 0); // once the form has put the new date in its box
 		var bar = form.querySelector(".stem-save");
 		if (bar) { bar.classList.add("stem-unsaved"); }
 	};
-	// leaving by a tab is quiet until there is something to lose
-	document.querySelectorAll("a[data-stem-leave]").forEach(function (link) {
+	// leaving by a tab, the header or the way back is quiet until there is something to lose
+	var asks = document.querySelector("a[data-stem-leave]");
+	document.querySelectorAll(asks ? "a[data-stem-leave], .stem-workspace-bar a[href*=php], #stem-crumb a, .breadcrumb a" : "nothing").forEach(function (link) {
 		link.addEventListener("click", function (e) {
-			if (form.querySelector(".stem-unsaved") && !confirm(link.dataset.stemLeave)) { e.preventDefault(); }
+			if (form.querySelector(".stem-unsaved") && !confirm(asks.dataset.stemLeave)) { e.preventDefault(); }
 		});
 	});
 	// input and change are events a person causes: filling the form on load fires neither
@@ -1085,21 +1098,13 @@ if ($overwriteBody==1) {
 ?>
 
 	<div class=breadcrumb><?php echo $curBreadcrumb  ?></div>
-	<div id="headeraddassessment" class="pagetitle stem-title-row">
-		<h1><?php echo $pageh1; ?></h1>
-	<?php
-	$leave = ' data-stem-leave="' . _('Leave without saving your changes?') . '"';
-	if (isset($_GET['id']) && $line['password'] !== '') {
-		printf('<div class="stem-title-actions"><a class="abutton" href="assessonetime.php?aid=%d&amp;cid=%s"%s>%s</a></div>',
-			Sanitize::onlyInt($_GET['id']), $cid, $leave, _('One-time passwords'));
-	}
-	?>
-	</div>
 	<?php
 	if (isset($_GET['id'])) {
-		echo stemAssignmentTabs($cid, $assessmentId, true, 'settings', $taken || $line['avail'] > 0, $leave);
+		$leave = ' data-stem-leave="' . _('Leave without saving your changes?') . '"';
+		$stemRow = array_merge($line, ['startdate' => $startdate, 'enddate' => $enddate]);
+		echo stemAssignmentHead($cid, $assessmentId, $stemRow, 'settings', ['taken' => $taken, 'empty' => $line['itemorder'] === '', 'leave' => $leave]);
 	} else {
-		echo stemAssignmentSteps(0);
+		echo '<div id="headeraddassessment" class="pagetitle"><h1>', _('New assignment'), '</h1></div>', stemAssignmentSteps(0);
 	}
 	?>
 
@@ -1112,6 +1117,7 @@ if ($overwriteBody==1) {
     <?php if (isset($_GET['id'])) { ?>
         <div class="submit stem-save">
             <input type="submit" onclick="showinvalid(event)" value="<?= Sanitize::encodeStringForDisplay($savetitle) ?>">
+            <span class="stem-unsaved-said" role="status"><?= _('Not saved yet') ?></span>
         </div>
     <?php } ?>
 	</form>

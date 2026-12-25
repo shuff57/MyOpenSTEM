@@ -239,6 +239,7 @@ header-pts = \r
         *[other] {$n} Punkte\r
     }\r
 header-details = Details\r
+header-tries_points = Versuche und Punkte\r
 header-warn_unattempted = Es scheint eine unbeantwortete Frage zu geben. Sind Sie sicher, dass Sie jetzt einreichen wollen?\r
 header-withdrawn = Frage zurückgezogen\r
 # checkme\r
@@ -316,7 +317,7 @@ scoreresult-scorepts = {$pts} von {$poss} Punkten\r
 scoreresult-score_so_far = Bisherige Punktzahl:\r
 scoreresult-scorelast = Punkte beim letzten Versuch:\r
 scoreresult-submitted = Frage eingereicht.\r
-scoreresult-see_details = Mehr unter Details.\r
+scoreresult-see_details = Mehr unter Versuche und Punkte.\r
 scoreresult-manual_grade = Ihre Lehrkraft muss die schriftliche Antwort auf diese Frage noch bewerten.\r
 #checkme 4\r
 scoreresult-jumptoincorrect = Springe zum ersten veränderbaren fehlerhaften Teil.\r
@@ -578,7 +579,7 @@ gradebook-question_id = Fragen-ID\r
 gradebook-seed = Initialwert\r
 gradebook-msg_owner = Den Eigentümer über Probleme informieren\r
 gradebook-had_help = Hilfe verfügbar\r
-gradebook-save = Änderungen speichern\r
+gradebook-save = Speichern\r
 #checkme\r
 gradebook-savenext = Speichern und zum nächsten Schüler wechseln\r
 gradebook-return = Zurück zur Notenübersicht\r
@@ -719,7 +720,7 @@ gradebook-all_graded = Das war die letzte.\r
 gradebook-your_score = Ihre Punktzahl: {$score}\r
 gradebook-score_so_far = Ihre bisherige Punktzahl: {$score}\r
 gradebook-teacher_said = Von Ihrer Lehrkraft\r
-gradebook-details = Einzelheiten\r
+gradebook-details = Daten und Bearbeitungszeit\r
 gradebook-n_right = {$n} von {$total} richtig\r
 gradebook-see_question = Zu Frage {$n}\r
 gradebook-show_question = Frage {$n} anzeigen\r
@@ -729,23 +730,23 @@ gradebook-no_answer = keine Antwort\r
 gradebook-practice_again = Noch einmal üben\r
 gradebook-practice_note = Üben ändert Ihre Note nicht.\r
 \r
-header-to_retry = {$n} erneut versuchen
-summary-nothing_to_turn_in = Deine Antworten werden laufend gespeichert. Du musst nichts abgeben.
-summary-right_count = Du hast {$n} von {$tot} Fragen richtig beantwortet.
+header-to_retry = {$n} erneut versuchen\r
+summary-nothing_to_turn_in = Deine Antworten werden laufend gespeichert. Du musst nichts abgeben.\r
+summary-right_count = Du hast {$n} von {$tot} Fragen richtig beantwortet.\r
 question_n_of = Frage {$n} von {$tot}\r
 setlist-questions =\r
     { $n ->\r
         [one] 1 Frage\r
         *[other] {$n} Fragen\r
     }\r
-setlist-one_attempt = Ein Versuch. Du kannst deine Antworten ändern, bis du den Test einreichst.\r
-setlist-no_timelimit = Keine Zeitbegrenzung. Deine Antworten werden laufend gespeichert.\r
+setlist-one_attempt = Du kannst einmal einreichen. Bis dahin kannst du deine Antworten jederzeit ändern.\r
+setlist-no_timelimit = keine Zeitbegrenzung\r
 question-previous = Vorherige Frage\r
 question-skip = Vorerst überspringen\r
 question-finish = Ergebnisse ansehen\r
 header-see_all = Alle Fragen ansehen\r
 header-turn_in_early = Vorzeitig einreichen\r
-header-n_right = {$n} von {$tot} richtig\r
+header-n_done = {$n} von {$tot} fertig\r
 header-n_answered = {$n} von {$tot} beantwortet\r
 header-ready_to_turn_in =\r
     { $tot ->\r
@@ -756,10 +757,13 @@ header-confirm_assess_title = {$name} einreichen?\r
 answer-hint_number = Gib eine Zahl ein, zum Beispiel 4 oder 2.5.\r
 answer-hint_whole = Gib eine ganze Zahl ein, zum Beispiel 4.\r
 answer-kept = Deine Antwort wurde gespeichert.\r
+answer-kept_quiz = Gespeichert. Du kannst sie ändern, bis du den Test einreichst.\r
 answer-noanswer = Beantworte zuerst die Frage.\r
 answer-nochange = Ändere zuerst deine Antwort. Es wurde kein Versuch verbraucht.\r
 answer-held = Kein Versuch verbraucht. Drücke noch einmal, um sie so zu senden.\r
 answer-sending = Wird noch gesendet ({$n} s).\r
+answer-checking = Wird noch geprüft ({$n} s).\r
+answer-very_slow = Die Verbindung ist langsam.\r
 answer-slow = Lass diese Seite offen; deine Antwort bleibt im Feld.\r
 answer-slow_turn_in = Lass diese Seite offen.\r
 answer-waiting = Noch einen Moment ({$n} s).\r
@@ -769,4 +773,11 @@ summary-saved_in = Gespeichert in\r
 summary-nice_work = Gut gemacht, {$name}!\r
 summary-each_score = Punkte für jede Frage\r
 helps-ask_about_question = Frage deine Lehrkraft zu dieser Aufgabe\r
+gradebook-see_questions = Siehe Fragen\r
+gradebook-see_all = Alle {$n} ansehen\r
+gradebook-previous = Zurück\r
+gradebook-next_short = Weiter\r
+gradebook-student = Schüler\r
+gradebook-student_answer = Antwort:\r
+gradebook-practice_question = Frage {$n} üben\r
 `;export{e as default};

@@ -70,6 +70,7 @@
       />
       </div>
       <div v-if = "showTurnIn" class="completion-bar turn-in-bar">
+        <span role="status" class="completion-summary">{{ turnInNote }}</span>
         <button
           type = "button"
           :class = "allAnswered ? 'primary' : 'secondary'"
@@ -77,7 +78,9 @@
         >
           {{ $t('header-assess_submit') }}
         </button>
-        <span role="status" class="completion-summary">{{ turnInNote }}</span>
+        <button v-if = "qn > 0" type="button" role="link" class="linkbutton turn-in-previous" @click="$router.push('/skip/' + qn)">
+          {{ $t('question-previous') }}
+        </button>
       </div>
     </div>
   </div>
@@ -141,7 +144,7 @@ export default {
         return this.$t('header-n_answered', { n: this.qsAttempted.filter(done => done === 1).length, tot }) + '. ' + this.$t('summary-not_turned_in');
       }
       if (Object.keys(store.autosaveQueue).length === 0 && !store.somethingDirty && !store.saveFailed) {
-        return this.$t('summary-saved_not_turned_in');
+        return this.$t('summary-all_saved', { tot: store.assessInfo.questions.length });
       }
       return this.$t(store.saveFailed ? 'header-work_unsaved' : 'summary-not_turned_in');
     },

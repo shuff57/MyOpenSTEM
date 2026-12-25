@@ -108,7 +108,7 @@
 		}
 	}
 
-	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261223\"></script>\n";
+	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261224\"></script>\n";
 
 	echo '<div class="report-scroll" role="region" tabindex="0" aria-label="'._('Group scores').'">';
 	echo "<table id=myTable class=gb><thead><tr><th>Group</th>";

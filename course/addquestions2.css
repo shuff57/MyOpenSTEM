@@ -402,36 +402,43 @@ td.qinassess .stem-added {
 .stem-pick td[colspan] {
     width: auto;
 }
+#myTable.stem-pick {
+    margin-block-start: .75rem;
+}
+/* What is ticked and the button for it stay at the foot of the window while the list goes by */
 #addbar[data-always] {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: .25rem .75rem;
     position: sticky;
-    top: 0;
+    bottom: 0;
     z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
     margin: .75rem 0 0;
     padding: .5rem 0;
+    border-block-start: 1px solid var(--stem-border, #d1cfc5);
     background: var(--stem-surface, #fff);
 }
-.stem-addbar-main {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: .25rem .75rem;
-}
-#addbar[data-always]:not(:has(> [data-needs-tick]:not([hidden]))) .stem-addbar-main {
-    flex: 1;
-}
-.stem-so-far {
-    margin-inline-start: auto;
+.stem-paper-shell .teacher-authoring .stem-pick-said {
+    flex: 1 1 8rem;
+    margin: 0;
+    padding: 0;
     color: var(--stem-quiet, #3d3d3a);
+}
+.stem-paper-shell .teacher-authoring #addbar .splitbtn {
+    flex: none;
+    white-space: nowrap;
+}
+.stem-paper-shell .teacher-authoring #addbar .splitbtn > button {
+    margin-block: 0;
 }
 .stem-list-note {
-    margin: 0 0 .5rem;
     color: var(--stem-quiet, #3d3d3a);
 }
-.stem-list-actions {
+.stem-list-actions:empty {
+    display: none;
+}
+.stem-list-actions:not(:empty) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -440,27 +447,14 @@ td.qinassess .stem-added {
 }
 
 @media (max-width: 640px) {
-    /* only the add button and its count follow the list: the whole group covered a fifth of a phone screen */
-    .teacher-authoring #addbar[data-always]:not(.sr-only) {
-        display: contents;
+    .stem-paper-shell .teacher-authoring .stem-pick .stem-qtext {
+        -webkit-line-clamp: 3;
     }
-    #addbar[data-always] > .stem-addbar-main {
-        position: sticky;
-        top: 0;
-        z-index: 30;
-        margin-block-start: .25rem;
-        padding: .5rem 0;
-        background: var(--stem-surface, #fff);
-    }
-    /* what can be done with the ticked ones, on one line */
-    .stem-paper-shell .teacher-authoring #addbar > [data-needs-tick]:not([hidden]) {
-        display: inline-block;
-        margin: 0 .25rem .5rem 0;
-    }
-    .stem-paper-shell .midwrapper .teacher-authoring #addbar > button[data-needs-tick],
-    .stem-paper-shell .midwrapper .teacher-authoring #addbar > [data-needs-tick] > button {
-        margin-inline: 0;
-        padding-inline: .3rem;
+    .teacher-authoring #addbar[data-always] {
+        min-height: 4rem;
+        box-sizing: border-box;
+        margin-inline: calc(-1 * var(--stem-card-pad, 1rem));
+        padding-inline: var(--stem-card-pad, 1rem);
     }
     /* taller to the finger than they look */
     .stem-paper-shell .teacher-authoring .stem-qname {
@@ -470,12 +464,6 @@ td.qinassess .stem-added {
     .stem-state .stem-change {
         padding-block: .7rem;
     }
-    .stem-so-far {
-        margin-inline-start: 0;
-        flex-basis: 100%;
-        font-size: .9375rem;
-    }
-
     .teacher-authoring :is(.stem-pick, .questions-in-assessment),
     .teacher-authoring :is(.stem-pick, .questions-in-assessment) > tbody {
         display: block;
@@ -591,7 +579,7 @@ td.qinassess .stem-added {
         font-size: .9375rem;
     }
     .questions-in-assessment .stem-qpts::before {
-        margin-inline-end: .4rem;
+        margin-inline: -.2rem .3rem;
         content: "\00B7";
     }
     .questions-in-assessment .stem-pts-word {
@@ -669,5 +657,11 @@ td.qinassess .stem-added {
     }
     .teacher-authoring .questions-in-assessment > tbody > tr.highlight {
         background: var(--stem-tint, #e6edf4);
+    }
+}
+@media (min-width: 641px) {
+    .teacher-authoring .stem-started .stem-qpts {
+        padding-inline-end: 2rem;
+        text-align: end;
     }
 }

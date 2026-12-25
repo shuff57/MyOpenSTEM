@@ -22,15 +22,15 @@
             {{ confirmBody }}
           </p>
           <div class="flexrow flexright">
-            <button @click="doOk" class="primary" key="okbtn">
-              {{ okMessage }}
-            </button>
             <button
               v-if="cancelMessage !== ''"
               @click="doCancel"
               class="secondary"
             >
               {{ cancelMessage }}
+            </button>
+            <button @click="doOk" class="primary" key="okbtn">
+              {{ okMessage }}
             </button>
           </div>
         </div>

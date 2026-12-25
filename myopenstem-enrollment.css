@@ -5,7 +5,7 @@ body.stem-enrollment {
 }
 
 .stem-enrollment .enrollment-card {
-    padding: clamp(1rem, 4vw, 1.55rem);
+    padding: clamp(1rem, 4vw, 1.5rem);
     border: 1px solid var(--stem-border);
     border-radius: var(--stem-panel-radius);
     background: var(--stem-surface);
@@ -39,7 +39,33 @@ body.stem-enrollment {
 
 .stem-enrollment .enrollment-help {
     margin: 0 0 1rem;
+    padding: 0;
     color: var(--stem-quiet);
+}
+
+.stem-enrollment .enrollment-hint {
+    margin-block-start: -.3rem;
+    color: var(--stem-quiet);
+    font-size: .9375rem;
+}
+
+.stem-enrollment .enrollment-key {
+    margin-block: -.35rem .5rem;
+    padding: 0;
+    border: 0;
+    background: none;
+}
+
+.stem-enrollment .enrollment-key > summary {
+    inline-size: fit-content;
+    min-block-size: var(--stem-control-height);
+    align-content: center;
+    color: var(--stem-action);
+    cursor: pointer;
+}
+
+.stem-enrollment .enrollment-key > .enrollment-field {
+    margin-block-start: .35rem;
 }
 
 .stem-enrollment .enrollment-label {
@@ -62,8 +88,8 @@ body.stem-enrollment {
 
 .stem-enrollment .enrollment-wrong {
     margin: 0;
+    padding: 0;
     color: var(--stem-danger);
-    font-weight: 600;
 }
 
 .stem-enrollment .stem-join-here > h2 {

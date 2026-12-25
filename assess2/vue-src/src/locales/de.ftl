@@ -239,6 +239,7 @@ header-pts =
         *[other] {$n} Punkte
     }
 header-details = Details
+header-tries_points = Versuche und Punkte
 header-warn_unattempted = Es scheint eine unbeantwortete Frage zu geben. Sind Sie sicher, dass Sie jetzt einreichen wollen?
 header-withdrawn = Frage zurückgezogen
 # checkme
@@ -316,7 +317,7 @@ scoreresult-scorepts = {$pts} von {$poss} Punkten
 scoreresult-score_so_far = Bisherige Punktzahl:
 scoreresult-scorelast = Punkte beim letzten Versuch:
 scoreresult-submitted = Frage eingereicht.
-scoreresult-see_details = Mehr unter Details.
+scoreresult-see_details = Mehr unter Versuche und Punkte.
 scoreresult-manual_grade = Ihre Lehrkraft muss die schriftliche Antwort auf diese Frage noch bewerten.
 #checkme 4
 scoreresult-jumptoincorrect = Springe zum ersten veränderbaren fehlerhaften Teil.
@@ -578,7 +579,7 @@ gradebook-question_id = Fragen-ID
 gradebook-seed = Initialwert
 gradebook-msg_owner = Den Eigentümer über Probleme informieren
 gradebook-had_help = Hilfe verfügbar
-gradebook-save = Änderungen speichern
+gradebook-save = Speichern
 #checkme
 gradebook-savenext = Speichern und zum nächsten Schüler wechseln
 gradebook-return = Zurück zur Notenübersicht
@@ -719,7 +720,7 @@ gradebook-all_graded = Das war die letzte.
 gradebook-your_score = Ihre Punktzahl: {$score}
 gradebook-score_so_far = Ihre bisherige Punktzahl: {$score}
 gradebook-teacher_said = Von Ihrer Lehrkraft
-gradebook-details = Einzelheiten
+gradebook-details = Daten und Bearbeitungszeit
 gradebook-n_right = {$n} von {$total} richtig
 gradebook-see_question = Zu Frage {$n}
 gradebook-show_question = Frage {$n} anzeigen
@@ -738,14 +739,14 @@ setlist-questions =
         [one] 1 Frage
         *[other] {$n} Fragen
     }
-setlist-one_attempt = Ein Versuch. Du kannst deine Antworten ändern, bis du den Test einreichst.
-setlist-no_timelimit = Keine Zeitbegrenzung. Deine Antworten werden laufend gespeichert.
+setlist-one_attempt = Du kannst einmal einreichen. Bis dahin kannst du deine Antworten jederzeit ändern.
+setlist-no_timelimit = keine Zeitbegrenzung
 question-previous = Vorherige Frage
 question-skip = Vorerst überspringen
 question-finish = Ergebnisse ansehen
 header-see_all = Alle Fragen ansehen
 header-turn_in_early = Vorzeitig einreichen
-header-n_right = {$n} von {$tot} richtig
+header-n_done = {$n} von {$tot} fertig
 header-n_answered = {$n} von {$tot} beantwortet
 header-ready_to_turn_in =
     { $tot ->
@@ -756,10 +757,13 @@ header-confirm_assess_title = {$name} einreichen?
 answer-hint_number = Gib eine Zahl ein, zum Beispiel 4 oder 2.5.
 answer-hint_whole = Gib eine ganze Zahl ein, zum Beispiel 4.
 answer-kept = Deine Antwort wurde gespeichert.
+answer-kept_quiz = Gespeichert. Du kannst sie ändern, bis du den Test einreichst.
 answer-noanswer = Beantworte zuerst die Frage.
 answer-nochange = Ändere zuerst deine Antwort. Es wurde kein Versuch verbraucht.
 answer-held = Kein Versuch verbraucht. Drücke noch einmal, um sie so zu senden.
 answer-sending = Wird noch gesendet ({$n} s).
+answer-checking = Wird noch geprüft ({$n} s).
+answer-very_slow = Die Verbindung ist langsam.
 answer-slow = Lass diese Seite offen; deine Antwort bleibt im Feld.
 answer-slow_turn_in = Lass diese Seite offen.
 answer-waiting = Noch einen Moment ({$n} s).
@@ -769,3 +773,10 @@ summary-saved_in = Gespeichert in
 summary-nice_work = Gut gemacht, {$name}!
 summary-each_score = Punkte für jede Frage
 helps-ask_about_question = Frage deine Lehrkraft zu dieser Aufgabe
+gradebook-see_questions = Siehe Fragen
+gradebook-see_all = Alle {$n} ansehen
+gradebook-previous = Zurück
+gradebook-next_short = Weiter
+gradebook-student = Schüler
+gradebook-student_answer = Antwort:
+gradebook-practice_question = Frage {$n} üben

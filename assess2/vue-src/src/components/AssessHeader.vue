@@ -30,7 +30,6 @@
         :aria-label="progressLabel"
       >
         <span :style="{ width: progressPercent + '%' }"></span>
-        <span class="assess-progress-retry" :style="{ width: retryPercent + '%' }"></span>
       </span>
     </div>
 
@@ -169,9 +168,9 @@ export default {
       return window.exiturl || '';
     },
     scoreShown () {
-      // a score of nothing before anything is checked looks like a bad start
-      return !this.skip || this.ainfo.in_practice ||
-        (this.ainfo.show_scores_during && this.ainfo.questions.some(q => q.try > 0 || q.gbscore > 0));
+      // a score before a question is finished looks like a bad start
+      return !this.skip || this.ainfo.in_practice || (this.ainfo.show_scores_during &&
+        (this.ainfo.submitby === 'by_question' ? this.progressValue > 0 : this.ainfo.questions.some(q => q.try > 0 || q.gbscore > 0)));
     },
     primarySubmit () {
       // primary if by_assessment and all questions loaded
@@ -222,10 +221,10 @@ export default {
         : answered;
     },
     curStanding () {
-      // homework counts what is right, a quiz what is answered
+      // homework counts what is right or out of tries, as its bar does, and a quiz what is answered
       const tot = this.ainfo.questions.length;
       if (this.ainfo.submitby === 'by_assessment') {
-        return this.qAttempted === tot
+        return this.qAttempted === tot && !store.turnInBelow // the bar with "Turn in" says it there
           ? this.$t('header-ready_to_turn_in', { tot })
           : this.$t('header-n_answered', { n: this.qAttempted, tot });
       }
@@ -234,8 +233,8 @@ export default {
       ) {
         return this.curAnswered;
       }
-      const right = this.$t('header-n_right', { n: this.ainfo.questions.filter(q => q.rawscore > 0.99).length, tot });
-      return this.toRetry > 0 ? right + ' · ' + this.$t('header-to_retry', { n: this.toRetry }) : right;
+      const done = this.$t('header-n_done', { n: this.progressValue, tot });
+      return this.toRetry > 0 ? done + ' · ' + this.$t('header-to_retry', { n: this.toRetry }) : done;
     },
     toRetry () {
       // answered, marked not right, and still open
@@ -263,10 +262,6 @@ export default {
         return 0;
       }
       return Math.min(100, Math.round(100 * this.progressValue / this.progressMax));
-    },
-    retryPercent () {
-      // answered but to be tried again: drawn lighter, not counted as done
-      return this.isDrill || this.progressMax <= 0 ? 0 : 100 * this.toRetry / this.progressMax;
     },
     progressLabel () {
       return this.isDrill ? this.drillsCompletedLabel : this.skip ? this.curStanding : this.curAnswered;

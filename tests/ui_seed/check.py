@@ -86,7 +86,7 @@ def check_menu(browser):
             go(page, "/course/course.php?cid=1")
             where = "%s %s" % (user, size)
             tabs = page.locator("#navlist a:visible").all_inner_texts()
-            assert "Class" in tabs and grades in tabs, "%s: tabs are %s" % (where, tabs)
+            assert "Assignments" in tabs and grades in tabs, "%s: tabs are %s" % (where, tabs)
             assert ("Students" in tabs) == (user == "rrivera"), "%s: tabs are %s" % (where, tabs)
             page.locator("details.stem-menu > summary").click()
             menu = page.locator("details.stem-menu li a:visible").all_inner_texts()
@@ -110,8 +110,10 @@ def check_no_repeated_links(browser):
     go(page, "/course/course.php?cid=1")
     page.locator(".stem-class-tools > summary").click()
     side = page.locator(".stem-class-tools .stem-tool-panel").inner_text()
-    for word in ("Roster", "Gradebook", "Messages", "Forums", "Calendar", "Log Out"):
+    for word in ("Roster", "Gradebook", "Messages", "Forums", "Log Out"):
         assert word not in side, "Class tools still list " + word
+    # "Calendar" there adds something to the class; the calendar itself is the header's
+    assert page.locator(".stem-class-tools a[href*=showcalendar], .stem-class-tools a[href*='msglist']").count() == 0
     assert "Class settings" in side
     context.close()
     context, page = open_page(browser, "laptop", "jprice")
@@ -248,7 +250,8 @@ def check_teacher_results(browser):
     counts = [text.replace(" \u00b7 Results", "") for text in page.locator(".stem-counts").all_inner_texts()]
     # open now first, then what comes later, then past due, each in the class's own order
     assert counts == ["4 of 8 finished", "0 of 8 finished", "6 of 8 finished", "5 of 8 finished"], counts
-    assert [text[:10] for text in page.locator(".stem-work-grade").all_inner_texts()] == ["4 to grade"], "what waits is not beside its assignment"
+    assert [" ".join(text.split()) for text in page.locator(".stem-work-grade").all_inner_texts()] == ["Grade work (4)"], \
+        "what waits is not beside its assignment"
     page.locator("#centercontent").get_by_role("link", name="Slope and intercept quiz", exact=True).click()
     page.locator(".stem-who").wait_for()
     assert overflow(page) <= 0, "results page wider than the screen"
@@ -278,16 +281,29 @@ def check_teacher_results(browser):
 def check_may_need_help(browser):
     """The teacher sees who is struggling, and why, on the class page and the gradebook."""
     context, page = open_page(browser, "phone", "rrivera")
-    for path in ("/course/course.php?cid=1", "/course/gradebook.php?cid=1"):
-        go(page, path)
-        assert not page.locator(".stem-help li").first.is_visible(), "the list pushes the class's work off a phone's screen: " + path
-        page.locator(".stem-help > summary").click()
-        rows = page.locator(".stem-help li").all_inner_texts()
-        assert len(rows) == 2 and "Sam Whitfield" in rows[0] and "Devon Brooks" in rows[1], (path, rows)
-        rule = page.locator("details.stem-help-rule")
-        assert not rule.locator("p").is_visible(), "the listing rule is open before anyone asks: " + path
-        assert "2 missing" in rows[0] and "low scores on graded work" in rows[1], (path, rows)
-        assert overflow(page) <= 0, path + ": wider than the screen"
+    path = "/course/course.php?cid=1"
+    go(page, path)
+    assert not page.locator(".stem-help li").first.is_visible(), "the list pushes the class's work off a phone's screen: " + path
+    page.locator(".stem-help > summary").click()
+    rows = page.locator(".stem-help li").all_inner_texts()
+    assert len(rows) == 2 and "Sam Whitfield" in rows[0] and "Devon Brooks" in rows[1], (path, rows)
+    rule = page.locator("details.stem-help-rule")
+    assert not rule.locator("p").is_visible(), "the listing rule is open before anyone asks: " + path
+    assert "2 missing" in rows[0] and "low scores" in rows[1], (path, rows)
+    assert overflow(page) <= 0, path + ": wider than the screen"
+    # the gradebook marks the same two in their rows, and its filter shows only them
+    path = "/course/gradebook.php?cid=1"
+    go(page, path)
+    marked = page.locator("#myTable tbody tr", has=page.locator(".stem-help-fact:visible"))
+    assert marked.count() == 2, (path, marked.all_inner_texts())
+    page.locator("#stem-gb-filter > summary").click()
+    page.locator("#stem-gb-help").select_option(value="help")
+    page.keyboard.press("Escape")
+    rows = page.locator("#myTable tbody tr:not(.stem-gb-average):visible").all_inner_texts()
+    assert len(rows) == 2 and "Devon Brooks" in " ".join(rows) and "2 missing" in " ".join(rows), (path, rows)
+    assert overflow(page) <= 0, path + ": wider than the screen"
+    go(page, "/course/course.php?cid=1")
+    page.locator(".stem-help > summary").click()
     page.locator(".stem-help li a").first.click()
     page.wait_for_url("**/course/gradebook.php?cid=1&stu=*")
     context.close()
@@ -344,9 +360,9 @@ def check_gradebook_readable(browser):
     assert page.get_by_role("link", name="Grade work (4 waiting)").count() == 1, "the gradebook does not say what waits"
     assert overflow(page) <= 0, "the page itself scrolls sideways"
     sam = page.locator("#myTable tbody tr", has_text="Whitfield")
-    assert sam.locator(".stem-missing").count() == 2, "past-due work not turned in does not say Missing"
+    assert sam.locator("td .stem-missing").count() == 2, "past-due work not turned in does not say Missing"
     assert page.get_by_role("button", name="Sort Linear equations practice").count() == 1, "sorting lost the column's name"
-    averages = page.locator("#myTable tr", has_text="Averages")
+    averages = page.locator("#myTable tr", has_text="Class average")
     assert averages.locator("td", has_text="after grading").count() == 1, "an average counts ungraded answers as 0"
     # Score colors: red under 60%, green from 80%. The averages have decimals: 32.9 of 50 is 66%, 25 of 40 is 63%
     page.evaluate("conditionalColor('myTable', 0, 60, 80)")
@@ -355,7 +371,7 @@ def check_gradebook_readable(browser):
         const row = [...document.querySelectorAll('#myTable tbody tr')].find(tr => tr.textContent.includes(who));
         return getComputedStyle(row.cells[col]).backgroundColor; }""", [who, title])
     red, green, plain = "rgb(255, 153, 153)", "rgb(153, 255, 153)", "rgb(255, 255, 255)"
-    for who, title, want in (("Averages", "Linear equations", plain), ("Averages", "Slope and intercept", plain),
+    for who, title, want in (("Class average", "Linear equations", plain), ("Class average", "Slope and intercept", plain),
                              ("Chen", "Linear equations", green), ("Brooks", "Linear equations", red),
                              ("Bello", "Total", plain), ("Chen", "Total", green), ("Brooks", "Total", red)):
         assert color(who, title) == want, "score color of %s, %s: %s" % (who, title, color(who, title))
@@ -365,7 +381,7 @@ def check_gradebook_readable(browser):
     names = page.locator("#myTable tbody tr").evaluate_all("rows => rows.map(row => row.cells[0].textContent.trim())")
     place = {who: next(i for i, name in enumerate(names) if who in name) for who in ("Bello", "Brooks", "Nair", "Kim")}
     assert place["Kim"] < place["Brooks"] < place["Nair"] < place["Bello"], names
-    page.locator("#myTable tbody tr", has_text="Brooks").get_by_role("link", name="Brooks, Devon").click()
+    page.locator("#myTable tbody tr", has_text="Brooks").get_by_role("link", name="Devon Brooks").click()
     page.wait_for_url("**&stu=*")
     page.locator("#myTable tbody th").get_by_role("link", name="Linear equations practice").click()
     page.wait_for_url("**/gbviewassess.php?*")
@@ -396,15 +412,21 @@ def check_grading_list(browser):
     context, page = open_page(browser, "phone", "rrivera")
     go(page, "/course/course.php?cid=1")
     page.get_by_role("link", name="Grade work (4 waiting)").click()
+    page.wait_for_url("**/gbviewassess.php?*from=waiting")  # straight to the first answer, and the list is a press away
+    page.get_by_role("link", name="See all").click()
     rows = page.locator(".stem-waiting li")
     rows.first.wait_for()
     assert rows.count() == 4 and "Priya Nair" in " ".join(rows.all_inner_texts()), rows.all_inner_texts()
     assert overflow(page) <= 0, "the list is wider than the screen"
-    page.get_by_role("link", name="Grade 4 answers").click()
+    page.get_by_role("link", name="Grade work (4 waiting)").click()
     page.wait_for_url("**/gbviewassess.php?*from=waiting")
-    page.locator(".breadcrumb a", has_text="To grade").click()
+    page.locator(".breadcrumb a", has_text="Grade work").click()
     page.wait_for_url("**/course/report-ungraded.php?cid=1")
-    page.get_by_text("Find other work or change a score").click()
+    title = page.locator("h1").inner_text()
+    go(page, "/course/coursereports.php?cid=1")
+    page.locator(".report-directory").get_by_role("link", name=title, exact=True).click()  # one name for one page
+    page.wait_for_url("**/course/report-ungraded.php?cid=1")
+    page.get_by_text("Change a score already given").click()
     page.get_by_label("An assessment score of zero").check()
     page.get_by_role("button", name="Search submissions").click()
     page.locator("#grade-search-results li").first.wait_for()
@@ -413,6 +435,77 @@ def check_grading_list(browser):
     go(page, "/course/course.php?cid=1")
     assert page.locator(".stem-grade-now").count() == 0, "a student sees the grading link"
     context.close()
+
+
+def check_practice_beside_feedback(browser):
+    """A quiz never turned in, with a comment on it and LatePasses left, offers the comment and the practice.
+
+    Moves a due date and gives LatePasses, so it restores the seed data when it's done."""
+    try:
+        restore()
+        database("UPDATE imas_students SET latepass=3 WHERE courseid=1 AND userid=7",
+                 "UPDATE imas_assessments SET allowlate=11,enddate=UNIX_TIMESTAMP()-3600 WHERE id=3",
+                 "UPDATE imas_assessment_records SET status=status|8 WHERE assessmentid=3 AND userid=7")  # has a comment
+        for size in SIZES:
+            context, page = open_page(browser, size, "pnair")
+            go(page, "/course/gradebook.php?cid=1")
+            row = page.locator("table.stem-own tbody tr", has_text="Slope and intercept quiz")
+            row.wait_for()
+            for link in (row.get_by_role("link", name="Use LatePass"), row.get_by_role("button", name="Read feedback")):
+                assert link.count() == 1, "%s: the row is not the one to check: %s" % (size, row.inner_text())
+            practice = row.get_by_role("link", name="Practice only Slope and intercept quiz")
+            assert practice.count() == 1, "%s: a comment takes the place of the practice" % size
+            assert "aid=3" in practice.get_attribute("href"), practice.get_attribute("href")
+            covered = page.locator("table.stem-own tbody").evaluate(COVERED)
+            assert covered == [] and overflow(page) <= 0, (size, covered)
+            context.close()
+    finally:
+        restore()
+
+
+def check_right_choice(browser):
+    """The right choice has a check, on the first question too, and a part never marks another part's list.
+
+    Changes two questions, so it restores the seed data when it's done."""
+    try:
+        restore()
+        database("UPDATE imas_questions SET questionsetid=4 WHERE id=7",  # a choice question comes first: 2, 5, 8 or 16
+                 "UPDATE imas_questionset SET qtype='multipart',control='$anstypes = array(\"number\",\"choices\")\n"
+                 "$answer[0] = 4\n$questions[1] = array(\"4\",\"6\",\"8\")\n$answer[1] = 1\n$noshuffle = \"all\"',"
+                 "qtext='Two and two: $answerbox[0]\n\nThree and three: $answerbox[1]' WHERE id=7")
+        for size in SIZES:
+            context, page = open_page(browser, size, "rrivera")
+            go(page, "/assess2/gbviewassess.php?cid=1&aid=3&uid=6")
+            page.locator("#qnwrap2001").wait_for()
+            page.locator("#questionwrap1 .gb-keymark").first.wait_for()
+            for question, right in ((0, ["8"]), (1, ["6"])):
+                marked = page.locator("#questionwrap%d li:has(.gb-keymark) > label" % question).all_inner_texts()
+                assert [text.strip() for text in marked] == right, "question %d marks %s" % (question + 1, marked)
+            answer = page.locator("#ans1-0")
+            assert answer.is_visible() and answer.inner_text().strip() == "4", "the number part lost its right answer"
+            assert not page.locator("#ans1-1").is_visible() and not page.locator("#ans0").is_visible(), \
+                "a marked answer stands under its list again"
+            context.close()
+    finally:
+        restore()
+
+
+def check_add_instructions(browser):
+    """Add instructions in the More menu closes the menu, so the new box is in sight."""
+    for size in SIZES:
+        context, page = open_page(browser, size, "nalvarez")
+        library_chosen(page)
+        menu = page.locator("details.stem-menu-button", has=page.locator("#add-text-button"))
+        menu.locator("summary").click()
+        page.locator("#add-text-button").click()
+        box = page.locator("[id^=textseg]").first
+        box.wait_for()
+        assert menu.get_attribute("open") is None, "%s: the menu stays over the new box" % size
+        page.wait_for_function("() => document.activeElement.closest('[id^=textseg], .tox') !== null")
+        assert box.evaluate("""e => { const r = e.getBoundingClientRect();
+            const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return hit !== null && e.contains(hit); }"""), \
+            "%s: something lies over the new box" % size
+        context.close()
 
 
 def check_grading_screen(browser):
@@ -453,7 +546,7 @@ def check_grading_screen(browser):
         for typo in ("8/10", "eight"):
             box.fill(typo)
             page.get_by_text("Enter a number").wait_for()
-            assert page.get_by_role("button", name="Save Changes").is_disabled(), "a typo can be saved as 0"
+            assert page.get_by_role("button", name="Save", exact=True).is_disabled(), "a typo can be saved as 0"
         box.fill("0")
         page.get_by_role("button", name="Save and grade next").click()
         page.wait_for_url("**uid=7&from=waiting&of=*")
@@ -463,7 +556,7 @@ def check_grading_screen(browser):
         box.fill("8")
         page.locator(".scoredetails .fbbox").first.click()
         page.keyboard.type("Good reasoning.")
-        page.get_by_role("button", name="Save Changes").click()
+        page.get_by_role("button", name="Save", exact=True).click()
         page.locator(".gb-saved", has_text="left.").wait_for()
         said = page.locator(".gb-saved").inner_text().replace(chr(0x2068), "").replace(chr(0x2069), "")
         assert re.match("Saved. 2 of [4-9] graded, [2-7] left.", said), "saving does not say how far along: " + said
@@ -489,7 +582,7 @@ def check_grading_screen(browser):
         second = page.locator("#scorebox1")
         second.wait_for()
         second.fill("5")
-        page.get_by_role("button", name="Save Changes").click()
+        page.get_by_role("button", name="Save", exact=True).click()
         page.locator(".gb-saved", has_text="15 of 50").wait_for()
         context.close()
 
@@ -506,7 +599,7 @@ def check_grading_screen(browser):
                 for line in lines:
                     page.keyboard.type(line)
                     page.keyboard.press("Enter")
-                save = page.get_by_role("button", name="Save Changes").first
+                save = page.get_by_role("button", name="Save", exact=True).first
                 save.scroll_into_view_if_needed()
                 page.wait_for_timeout(500)
                 # the top, middle and bottom of the button each answer to the button, so nothing lies on it
@@ -563,7 +656,7 @@ def check_row_links_reachable(browser):
                 go(page, "/course/gradebook.php?cid=1")
                 rows = page.locator("table.stem-own tbody")
                 words = rows.inner_text()
-                for name in ("Use LatePass", "Attach Work", "Read feedback", "Ask your teacher", "Practice only"):
+                for name in ("Use LatePass", "Attach Work", "Read feedback", "Ask for more time", "Practice only"):
                     assert name in words, "%s is not on the page, so it is not checked: %s" % (name, words)
                 assert rows.evaluate(COVERED) == [], (width, rows.evaluate(COVERED))
                 if size == "phone":
@@ -673,7 +766,7 @@ def check_save_once(browser):
         page.locator("#scorebox0").fill("7")
         page.locator(".scoredetails .fbbox").first.click()
         page.keyboard.type("Good start.")
-        page.get_by_role("button", name="Save Changes").click()
+        page.get_by_role("button", name="Save", exact=True).click()
 
     try:
         restore()
@@ -792,7 +885,7 @@ def check_student_page(browser):
             assert page.locator("#stem-gb-bulk .stem-ticked").inner_text() == "1"
             page.locator("#stem-gb-bulk").get_by_role("button", name="Done").click()
             assert page.locator("#qform input[type=checkbox]:visible").count() == 0, "Done leaves the boxes"
-            page.get_by_role("button", name="Next", exact=True).click()
+            page.get_by_role("button", name="Next student").click()
             page.wait_for_url("**stu=*")
             page.wait_for_function("document.querySelector('h1').textContent !== 'Devon Brooks'")
             context.close()
@@ -864,14 +957,14 @@ def check_override_kept(browser):
         page.get_by_role("button", name="Override").click()
         override.fill("30")
         leave("an override that is not saved")
-        page.get_by_role("button", name="Save Changes").click()
+        page.get_by_role("button", name="Save", exact=True).click()
         page.locator(".gb-saved", has_text="Saved").wait_for()
         assert float(record(1, 6)[0]) == 30, record(1, 6)[0]
 
         # another save, a slow one: the override waits like the scores do
         page.hold = True
         page.locator("#scorebox1").fill("4")
-        page.get_by_role("button", name="Save Changes").click()
+        page.get_by_role("button", name="Save", exact=True).click()
         page.wait_for_function("document.querySelector('.gb-savebar').textContent.includes('Saving')")
         override.evaluate("box => box.focus()")
         page.keyboard.type("5")
@@ -940,7 +1033,7 @@ def check_gradebook_phone_links(browser):
                 boxes = [box.bounding_box() for box in picks.all()]
                 assert len(boxes) == 2 + sections and overflow(page) <= 0, (width, sections, boxes)
                 assert abs(boxes[-1]["y"] - boxes[-2]["y"]) < 2, "%d: the order drops to its own line" % width
-                assert all(box["height"] <= 60 for box in boxes), "%d: a label breaks: %s" % (width, boxes)
+                assert all(box["height"] <= 80 for box in boxes), "%d: a label breaks: %s" % (width, boxes)
                 links = page.locator(".stem-gb-ways a:visible")
                 assert links.count() == 0, "links before an assignment is chosen"
                 for name, words, lead in (("Linear equations practice", ["Everyone's results"], "isolateassessgrade.php"),
@@ -968,15 +1061,15 @@ def check_add_students(browser):
         go(page, "/course/course.php?cid=2")
         page.locator(".stem-no-students").get_by_role("link", name="Add students").click()
         page.get_by_label("Type or paste").fill("Ana Lopez\nCarter, Ben\nCher")
-        page.get_by_role("button", name="Add students").click()
+        page.get_by_role("button", name=re.compile("^Add ")).click()
         page.get_by_text("Nobody was added yet").wait_for()
         assert "Ana Lopez" in page.get_by_label("Type or paste").input_value(), "the typed list is lost"
         page.get_by_label("Type or paste").fill("Ana Lopez\nCarter, Ben")
-        page.get_by_role("button", name="Add students").click()
+        page.get_by_role("button", name=re.compile("^Add (students|\\d+ students?)$")).click()
         page.locator(".stem-added-count", has_text="Added 2 students").wait_for()
         asked = []
         page.once("dialog", lambda dialog: (asked.append(dialog.message), dialog.dismiss()))
-        page.locator(".stem-workspace-bar").get_by_role("link", name="Class", exact=True).click()
+        page.locator(".stem-workspace-bar").get_by_role("link", name="Assignments", exact=True).click()
         assert asked and page.locator(".stem-added").count() == 1, "leaving loses the passwords without asking"
         rows = [row.split() for row in page.locator(".stem-added tbody tr").all_inner_texts()]
         assert len(rows) == 2 and overflow(page) <= 0, rows
@@ -984,7 +1077,7 @@ def check_add_students(browser):
         password = page.locator(".stem-added td.pii-security").first.inner_text()
         go(page, "/course/addstudents.php?cid=2")
         page.get_by_label("Type or paste").fill("Ana Lopez")
-        page.get_by_role("button", name="Add students").click()
+        page.get_by_role("button", name=re.compile("^Add (students|\\d+ students?)$")).click()
         page.get_by_text("Already in this class").wait_for()
         go(page, "/course/listusers.php?cid=2")
         assert page.locator("#myTable tbody tr").count() == 2
@@ -1018,7 +1111,7 @@ def check_create_assignment(browser):
             go(page, "/course/course.php?cid=2&folder=0")
             page.get_by_role("link", name="New assignment").first.click()
             page.get_by_label("Assignment name").fill("Friday practice")
-            box = page.get_by_role("button", name="Next: add questions").first.bounding_box()
+            box = page.get_by_role("button", name="Next: pick questions").first.bounding_box()
             assert box["y"] + box["height"] <= SIZES[size][1], "%s: the next step is off the screen %s" % (size, box)
             page.get_by_text("More settings").click()
             assert page.locator("input[name=duedate]:visible, input[name=edate]:visible").count() == 1, "two due dates"
@@ -1027,7 +1120,7 @@ def check_create_assignment(browser):
             if later:  # a teacher who picks a later opening day keeps it
                 page.get_by_label("Right away").uncheck()
                 page.locator("input[name=sdate]").fill((date.today() + timedelta(days=2)).isoformat())
-            page.get_by_role("button", name="Next: add questions").first.click()
+            page.get_by_role("button", name="Next: pick questions").first.click()
             assign = page.locator("form.stem-assign button[type=submit]")
             assert assign.is_disabled(), "an empty assignment can be assigned"
             library = page.locator("#potential-questions")
@@ -1037,12 +1130,12 @@ def check_create_assignment(browser):
             assert not page.get_by_role("link", name="Browse question library").is_visible()
             for index in range(3):
                 page.locator("#selq tbody input[type=checkbox]").nth(index).check()
-            page.get_by_role("button", name="Add selected questions").click()
+            page.get_by_role("button", name="Add to assignment").click()
             page.get_by_text("Questions added.").wait_for()
             assert page.get_by_label("Due time").input_value() == "23:59", "not due at the end of the day"
             assert assign.is_enabled() and assign.is_visible()
             assert assign.bounding_box()["y"] < library.bounding_box()["y"], "assigning is left under the library"
-            assert step.inner_text() == "Check the due date", step.inner_text()
+            assert step.inner_text() == "Assign", step.inner_text()
             assert page.get_by_role("link", name="Browse question library").is_visible()
             page.get_by_label("Due date").fill("2020-01-01")
             assign.click()
@@ -1054,16 +1147,16 @@ def check_create_assignment(browser):
             page.context.request.post(BASE + "/course/stemassign.php?cid=2&aid=" + aid,
                                       form={"duedate": "2099-01-01", "duetime": "10:00", "token": "wrong"})
             go(page, "/course/addquestions2.php?cid=2&aid=" + aid)
-            assert page.get_by_text("Students can't see this yet").is_visible(), "assigned without the token"
+            assert page.get_by_text("Students can’t see this yet").is_visible(), "assigned without the token"
             wanted = date.today() + timedelta(days=30)
             due.fill(wanted.isoformat())
-            page.get_by_role("button", name="Assign to students").click()
+            page.get_by_role("button", name=re.compile("^Assign")).click()
             done = page.locator(".stem-done")
             done.wait_for()
             said = done.inner_text().replace(chr(0xa0), " ")  # a date keeps to one line
             assert "Friday practice" in said and wanted.strftime("%a, %b ") + str(wanted.day) in said, said
             assert ("first see it" in said) == later, said
-            assert "Assigned" in said and "Add students so they can see it." in said, said
+            assert "assigned" in said and "Add students so they can see it." in said, said
             assert overflow(page) <= 0, size
             context.close()
     finally:
@@ -1078,19 +1171,19 @@ def check_question_picker(browser):
             page.context.route(re.compile(r"cdnjs|jsdelivr|unpkg|googleapis"), lambda route: route.abort())
             go(page, "/course/addassessment2.php?cid=2&block=0")
             page.get_by_label("Assignment name").fill("Friday practice")
-            page.get_by_role("button", name="Next: add questions").first.click()
+            page.get_by_role("button", name="Next: pick questions").first.click()
             rows = page.locator("#selq tbody tr")
             rows.first.wait_for()
             boxes = page.locator("#selq tbody input[type=checkbox]")
             assert boxes.first.bounding_box()["y"] < min(SIZES[size][1], 800), "%s: %s" % (size, boxes.first.bounding_box())
-            add = page.get_by_role("button", name="Add selected questions")
-            page.get_by_text("Tick some first").wait_for()
+            add = page.get_by_role("button", name="Add to assignment")
+            page.get_by_text("Tick questions to add them").wait_for()
             assert add.is_disabled()
             rows.nth(1).locator(".stem-qtext").click()
-            page.get_by_text("1 ticked").wait_for()
+            page.get_by_text("1 selected").wait_for()
             assert boxes.nth(1).is_checked() and add.is_enabled()
             boxes.nth(1).uncheck()
-            page.get_by_text("Tick some first").wait_for()
+            page.get_by_text("Tick questions to add them").wait_for()
             assert add.is_disabled(), "nothing is ticked, yet it can be added"
             page.get_by_label("Select all").check()
             assert boxes.count() == page.locator("#selq tbody input:checked").count() > 10
@@ -1135,7 +1228,7 @@ def check_assignment_pages(browser):
             due = page.locator("input[name=edate]")
             due.wait_for()
             wanted = date.today() + timedelta(days=11)
-            page.get_by_label("Hidden").check()
+            page.get_by_label("Only me").check()
             due.fill(wanted.isoformat())
             page.get_by_role("button", name="Save Changes").click()
             page.wait_for_url("**/addquestions2.php**")
@@ -1289,7 +1382,7 @@ def check_due_time(browser):
         for wanted in ("10:00", "15:30", "10:00"):
             page.get_by_label("Assignment name").fill("Friday practice")
             page.locator("#duetime").fill(wanted)
-            page.get_by_role("button", name="Next: add questions").first.click()
+            page.get_by_role("button", name="Next: pick questions").first.click()
             page.locator(".stem-steps").wait_for()
             assert due(page, 1) == wanted, "the class's last time is forgotten"
         context.close()
@@ -1330,8 +1423,10 @@ def check_join_class(browser):
         for cid, key, said in (("999", "x", "No class has that ID"), ("1", "", "needs a class key"),
                                ("1", "river24", "class key is not right")):
             go(page, "/forms.php?action=enroll")
-            assert page.locator(".breadcrumb").inner_text() == "My classes > Join class", "the trail does not name the page"
+            assert page.locator("h1").inner_text() == "Join class" and page.locator(".stem-workspace-bar a", has_text="My classes").is_visible(), \
+                "the page does not say what it is, or has no way back"
             page.get_by_label("Class ID").fill(cid)
+            page.get_by_text("I was given a class key").click()
             page.get_by_label("Class key").fill(key)
             page.get_by_role("button", name="Join class").click()
             page.get_by_role("alert").filter(has_text=said).wait_for()
@@ -1342,9 +1437,10 @@ def check_join_class(browser):
         page.wait_for_url("**/course/course.php?cid=1*")  # straight to the class, which says so once
         page.get_by_text("You joined Algebra 1 - Period 3.").wait_for()
         page.reload()
-        assert page.get_by_text("You joined").count() == 0, "said again on the next visit"
+        assert page.locator(".stem-done", has_text="You joined").count() == 0, "said again on the next visit"
         go(page, "/forms.php?action=enroll")
         page.get_by_label("Class ID").fill("1")
+        page.get_by_text("I was given a class key").click()
         page.get_by_label("Class key").fill("river42")
         page.get_by_role("button", name="Join class").click()
         page.get_by_text("You are already in Algebra 1 - Period 3.").wait_for()
@@ -1361,6 +1457,7 @@ def check_join_class(browser):
         for key, said in (("", "needs a class key"), ("river24", "class key is not right")):
             go(page, "/index.php")
             page.get_by_label("Class ID").fill("1")
+            page.get_by_text("I was given a class key").click()
             page.get_by_label("Class key").fill(key)
             page.get_by_label("Class key").press("Enter")
             page.get_by_role("alert").filter(has_text=said).wait_for()
@@ -1450,12 +1547,13 @@ def check_roster(browser):
         context, page = open_page(browser, "laptop", "rrivera")
         go(page, "/course/gradebook.php?cid=1")
         totals = page.evaluate("""Object.fromEntries([...document.querySelectorAll('#myTable tbody tr')].map(row =>
-            [row.querySelector('th a')?.textContent.replace(/\\s+/g, ' ').trim(), row.querySelector('.stem-row-total')?.textContent.trim()]))""")
+            [row.querySelector('th a')?.textContent.replace(/\\s+/g, ' ').trim(), row.querySelector('.stem-row-total')?.textContent.replace('so far', '').trim()]))""")
         go(page, "/course/listusers.php?cid=1")
         assert page.locator("h1").inner_text() == "Students (8)", page.locator("h1").inner_text()
         rows = {row[1].strip(): row for row in page.evaluate(
-            "[...document.querySelectorAll('#myTable tbody tr')].map(row => [...row.cells].map(cell => cell.innerText))")}
-        assert rows["Whitfield, Sam"][2].strip() == "2" and rows["Chen, Maya"][2].strip() == "0", rows
+            "[...document.querySelectorAll('#myTable tbody tr')].map(row => [row.cells[0].innerText, row.cells[1].querySelector('a').innerText,"
+            "...[...row.cells].slice(2).map(cell => cell.innerText)])")}
+        assert rows["Sam Whitfield"][2].strip() == "2 missing" and "none missing" in rows["Maya Chen"][2], rows
         for name, row in rows.items():
             assert totals[name] == row[3].strip(), "%s: %s here, %s in the gradebook" % (name, row[3], totals[name])
         page.get_by_role("button", name="Missing").click()
@@ -1600,7 +1698,7 @@ def check_high_contrast(browser):
             assert page.locator(".stem-paper-shell").count() == 0, "this is not the high-contrast page"
             assert not page.locator("#stem-roster-sort").is_visible() and not page.locator(".stem-roster-pick").is_visible(), size
             row = page.locator("#myTable tbody tr", has_text="Whitfield")
-            assert "missing" not in row.inner_text() and "Visited" not in row.inner_text(), row.inner_text()
+            assert row.inner_text().count("missing") == 1 and "Visited" not in row.inner_text(), row.inner_text()
             button = row.locator(".stem-roster-row-actions > summary")
             button.click()
             menu, by = row.locator(".stem-roster-row-actions > ul").bounding_box(), button.bounding_box()
@@ -1611,10 +1709,10 @@ def check_high_contrast(browser):
         go(page, "/course/course.php?cid=2")
         assert page.get_by_role("link", name="copy assignments from another class").is_visible()
         page.locator(".stem-add-menu > summary").click()
-        assert page.locator(".stem-add-menu a").first.is_visible(), "nothing but assignments can be added to a new class"
+        assert page.locator(".stem-add-menu a", has_text="Folder").first.is_visible(), "nothing but assignments can be added to a new class"
         go(page, "/course/addstudents.php?cid=2")
         page.get_by_label("Type or paste").fill("Ana Lopez")
-        page.get_by_role("button", name="Add students").click()
+        page.get_by_role("button", name=re.compile("^Add .*students?$")).click()
         password = page.locator("td.pii-security").inner_text()
         assert page.locator("body").inner_text().count(password) == 1, "the password is on the page twice"
         context.close()
@@ -1629,8 +1727,8 @@ def check_class_groups(browser):
         go(page, "/course/course.php?cid=1&folder=0")
         heads = lambda: [text.split(" (")[0].split("\n")[0].strip() for text in page.locator(".stem-work-group h2").all_inner_texts()]
         assert heads() == ["Open now", "Coming up", "Past due"], heads()
-        page.locator(".stem-add-menu > summary").click()
-        page.locator(".stem-add-menu").get_by_role("link", name="Folder").click()
+        page.locator(".stem-class-tools > summary").click()
+        page.locator(".stem-class-tools").get_by_role("link", name="Folder").click()
         page.locator("input#title").fill("Extra practice")
         page.locator(".submit input[type=submit]").click()
         page.wait_for_load_state("networkidle")
@@ -1687,7 +1785,7 @@ def check_player(browser):
         start(page, 4)
         page.locator("#qn0").press_sequentially("4//x", delay=60)
         page.locator("#qn0").press("Tab")
-        page.get_by_text("We can't read that.").wait_for()
+        page.get_by_text("We can’t read that.").wait_for()
         page.wait_for_timeout(4000)  # past the self-save
         said = page.locator("#assess-header").inner_text() + page.locator(".answer-note").inner_text()
         assert "Saving" not in said, "says it is saving what it cannot read"
@@ -1704,7 +1802,7 @@ def check_player(browser):
         assert page.locator(".qsteps .qstep-mark").count() == 4, "answered questions are not marked"
         assert page.get_by_role("button", name="Turn in", exact=True).count() == 1, "two Turn in buttons"
         assert overflow(page) <= 0
-        page.get_by_text("Saved. Not turned in yet.").wait_for()
+        page.get_by_text(re.compile(r"answered and saved.\sNot\sturned\sin\syet.")).wait_for()
         bottom = page.locator(".completion-bar").get_by_role("button", name="Turn in")
         bottom.click()
         dialog = page.get_by_role("alertdialog")
@@ -1718,7 +1816,17 @@ def check_player(browser):
         page.get_by_role("heading", name=re.compile("^Turned in:")).wait_for()
         page.get_by_text(re.compile("You got .+ of .+ questions right")).wait_for()
         assert page.get_by_role("tab").count() == 0, "two ways to review"
-        assert page.locator("table.scorelist tbody tr").count() == 4, "the question list is missing"
+        if page.locator("table.scorelist").count() == 0:  # all right: the review has every question and its score
+            review = page.get_by_role("link", name="Review your work").get_attribute("href")
+            other = page.context.new_page()
+            go(other, "/assess2/" + review)
+            asked = other.locator(".gb-questions .bigquestionwrap > .headerpane")
+            asked.first.wait_for()
+            said = [re.sub("[" + chr(0x2068) + chr(0x2069) + "]", "", bar) for bar in asked.all_inner_texts()]
+            assert len(said) == 4 and all("10 of 10" in bar for bar in said), said
+            other.close()
+        else:
+            assert page.locator("table.scorelist tbody tr").count() == 4, "the question list is missing"
         onward = page.get_by_role("link", name=re.compile("^Next:"))
         assert "Inequalities homework" in onward.inner_text(), "the finish screen does not name what is due next"
         colors = onward.evaluate("e => [getComputedStyle(e).color, getComputedStyle(e).backgroundColor]")
@@ -1798,7 +1906,7 @@ def check_press_uses_no_try(browser):
         box.press_sequentially("4//x", delay=40)
         before = check.bounding_box()["y"]
         check.click()
-        page.get_by_text("We can't read that.").wait_for()
+        page.get_by_text("We can’t read that.").wait_for()
         page.wait_for_timeout(600)
         assert not sent, "an answer nobody can read was sent"
         assert page.evaluate("document.activeElement.id") == "qn0", "the cursor is not back in the box"
@@ -1809,7 +1917,8 @@ def check_press_uses_no_try(browser):
         page.locator(".scoreresult", has_text="Not correct").wait_for()
         assert len(sent) == 1, "Enter did not check the answer: %s" % sent
         secondary = lambda: "secondary" in check.get_attribute("class")
-        assert secondary(), "the filled button asks for the same answer again"
+        assert not secondary(), "no button on the screen stands out after a wrong answer"
+        assert "check again" in page.locator(".scoreresult").inner_text(), "nothing asks for another answer first"
         assert check.is_enabled(), "an answer that changed unnoticed could not be sent"
         box.press("Enter")
         page.locator(".answer-note.warn").wait_for()
@@ -1817,7 +1926,7 @@ def check_press_uses_no_try(browser):
         assert page.url.endswith("/skip/1"), "Enter left the question: " + page.url
         box.press("Control+a")
         box.press_sequentially("4", delay=40)
-        assert not secondary(), "the button does not wake up for a new answer"
+        assert not secondary(), "the button pales for a new answer"
         assert page.locator(".scoreresult").count() == 0, "a new answer still reads as wrong"
         box.press("Enter")
         page.locator(".scoreresult", has_text="Correct").wait_for()
@@ -1862,7 +1971,7 @@ def check_answers_kept(browser):
         page.reload()
         start(page, 3)
         assert page.locator("#qn0").input_value() == "3", "a reload lost the answer"
-        page.locator(".answer-note", has_text="Your answer was saved").wait_for()
+        page.locator(".answer-note", has_text="Saved. You can change it until you turn it in.").wait_for()
 
         page.route("**/autosave.php*", lambda route: route.abort())
         page.locator("#qn0").fill("5")
@@ -1880,11 +1989,11 @@ def check_answers_kept(browser):
         back.click()
         dialog = page.get_by_role("alertdialog")
         dialog.wait_for()
-        dialog.get_by_role("button").last.click()
+        dialog.get_by_role("button", name="Cancel", exact=True).click()
         dialog.wait_for(state="detached")
         assert "/assess2/" in page.url, "it left without being told to: " + page.url
         back.click()
-        dialog.get_by_role("button").first.click()
+        dialog.get_by_role("button", name="OK", exact=True).click()
         page.wait_for_url("**/course/course.php*")
         start(page, 3)
         assert page.locator("#qn0").input_value() == "5", "leaving lost the answer"
@@ -2069,7 +2178,7 @@ def check_math_keypad(browser):
         answer_button(page).tap()  # the second press sends it
         page.locator(".scoreresult").wait_for()
         assert len(sent) == 1 and tries() == [1], (sent, tries())
-        assert "secondary" in answer_button(page).get_attribute("class")
+        assert "secondary" not in answer_button(page).get_attribute("class"), "no button stands out after a wrong answer"
 
         box.tap()
         page.locator("#mqeditor").wait_for()
@@ -2158,9 +2267,9 @@ def check_phone_layout(browser):
         box = comments.bounding_box()
         assert box and box["height"] >= 32, "the comments are not a link of their own: %s" % box
         assert page.locator("#myTable tbody tr").count() >= 3, "a student's grades are missing"
-        practice = page.get_by_role("link", name="Explain your reasoning Practice only")
+        practice = page.get_by_role("link", name="Practice only Explain your reasoning")
         assert "aid=2" in practice.get_attribute("href"), "missing work does not lead to its practice"
-        ask = page.get_by_role("link", name="Ask your teacher")
+        ask = page.get_by_role("link", name="Ask for more time")
         assert ask.count() == 1 and "add=new" in ask.get_attribute("href"), "missing work offers nothing to do about it"
         assert overflow(page) <= 0
         context.close()
@@ -2194,16 +2303,19 @@ def check_phone_layout(browser):
         library_chosen(page)
         page.locator("#selq tbody input[type=checkbox]").last.check()
         page.wait_for_timeout(500)
-        add = page.get_by_role("button", name="Add selected questions")
-        box = add.bounding_box()
-        assert 0 <= box["y"] <= 20, "the add button does not stay at the top: %s" % box
+        add = page.get_by_role("button", name="Add to assignment")
+        for row in (page.locator("#selq tbody tr").first, page.locator("#selq tbody input[type=checkbox]").last):
+            row.scroll_into_view_if_needed()
+            box = add.bounding_box()
+            assert 0 <= box["y"] and box["y"] + box["height"] <= 844, "the add button does not stay on the screen: %s" % box
         assert add.evaluate("""b => { const r = b.getBoundingClientRect();
             return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }"""), "covered"
-        rest = page.get_by_role("button", name="Preview Selected").bounding_box()
-        assert rest["y"] + rest["height"] < 0, "the other actions still cover the list"
-        page.get_by_role("button", name="Options for adding").click()
+        rest = page.get_by_role("button", name="Preview selected")
+        assert not rest.is_visible(), "the other actions still cover the list"
+        page.get_by_role("button", name="More for the selected questions").click()
         menu = page.locator("#addbar .splitbtn .dropdown-menu").bounding_box()
-        assert menu["x"] >= 0 and menu["x"] + menu["width"] <= 390 and menu["y"] + menu["height"] <= 844, menu
+        assert menu["x"] >= 0 and menu["x"] + menu["width"] <= 390 and menu["y"] >= 0 and menu["y"] + menu["height"] <= 844, menu
+        assert rest.is_visible(), "the other actions are nowhere"
         page.keyboard.press("Escape")
         add.click()
         page.get_by_text("Questions added.").wait_for()

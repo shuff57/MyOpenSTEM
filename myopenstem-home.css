@@ -13,11 +13,15 @@ body:has(.stem-home) {
     grid-template-columns: minmax(0, 1fr) minmax(0, auto);
     grid-template-areas: "title tools";
     align-items: start;
-    gap: .75rem 1.5rem;
+    gap: 0 1.5rem;
 }
 
 .stem-home #headerhome {
     grid-area: title;
+}
+
+.stem-home .stem-home-top + .stem-todo {
+    margin-block-start: 0;
 }
 
 .stem-home #homelinkbox {
@@ -177,11 +181,13 @@ body:has(.stem-home) {
     display: flex;
     align-items: center;
     gap: .5rem;
+    color: var(--stem-muted);
     counter-increment: step;
 }
 
 .stem-home .stem-class-steps > li::before {
     content: counter(step) / "";
+    flex: none;
     display: inline-grid;
     place-items: center;
     inline-size: 1.5rem;
@@ -190,6 +196,12 @@ body:has(.stem-home) {
     border-radius: 50%;
     font-size: .875rem;
     font-weight: 600;
+}
+
+.stem-home .stem-class-steps > [aria-current]::before {
+    border-color: var(--stem-action);
+    background: var(--stem-action);
+    color: #fff;
 }
 
 .stem-home .stem-class-steps > .stem-step-done::before {
@@ -225,6 +237,28 @@ body:has(.stem-home) {
     gap: .5rem .75rem;
     max-inline-size: fit-content;
     margin-block-start: .75rem;
+}
+
+/* the class's three pages, straight from here */
+.stem-home .stem-class-places {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.5rem;
+    inline-size: fit-content;
+    margin-block-start: .25rem;
+}
+
+.stem-home .stem-class-places > a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--stem-control-height);
+    text-decoration-line: none;
+}
+
+.stem-home .stem-class-places > a:hover {
+    text-decoration-line: underline;
 }
 
 .stem-home .stem-course-links {
@@ -272,7 +306,19 @@ body:has(.stem-home) {
     border-block-end: 0;
 }
 
-.stem-home .courselist > li:last-child:has(.stem-class-status) {
+.stem-home .courselist > li:first-child {
+    padding-block-start: 0;
+}
+
+.stem-home .courselist > li:first-child > .coursedd {
+    top: 0;
+}
+
+.stem-home .courselist > li:last-child:is(:has(.stem-class-status, .stem-class-steps)) {
+    padding-block-end: .25rem;
+}
+
+.stem-home .courselist > li:last-child:has(.stem-class-places) {
     padding-block-end: 0;
 }
 

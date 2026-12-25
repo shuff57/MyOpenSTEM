@@ -10,19 +10,19 @@
         <div class="summary-card summary-score-total">
           <summary-score-total />
           <p v-if="inGrades || teacherHasIt">
-            <template v-if="inGrades">{{ $t('summary-saved_in') }} <a :href="gradesUrl">{{ $t('summary-grades') }}</a>. </template>
+            <template v-if="inGrades">{{ $t('summary-saved_in_grades') }}{{ ' ' }}</template>
             <template v-if="teacherHasIt">{{ $t('summary-teacher_has_it') }}</template>
           </p>
           <p v-if="nextDue">
-            <a class="abutton primary stem-next-due" :href="nextDue.url">{{ $t('summary-next_due', { name: nextDue.name }) }}</a>
-            <span class="next-due-when">{{ nextDue.due }}</span>
+            <a class="abutton primary stem-next-due" :href="nextDue.url"><span>{{ $t('summary-next_due', { name: nextDue.name }) }}</span>
+              <span class="next-due-when">{{ nextDue.due }}</span></a>
           </p>
           <p v-if="ainfo.submitby === 'by_question' && !ainfo.is_lti">
             {{ $t(allAnswered ? 'summary-all_answered' : 'summary-nothing_to_turn_in') }}
           </p>
           <previous-attempts v-if="!manyAttempts && hasAttempts" :links-only="true" />
-          <p v-if="exitUrl">
-            <a :href="exitUrl" :class="nextDue ? 'back-to-class' : 'abutton primary'">{{ $t(ainfo.is_diag ? 'closed-exit' : 'assessment-back_to_course') }}</a>
+          <p v-if="exitUrl && !nextDue">
+            <a :href="exitUrl" class="abutton primary">{{ $t(ainfo.is_diag ? 'closed-exit' : 'assessment-back_to_course') }}</a>
           </p>
         </div>
 
@@ -44,7 +44,8 @@
         </div>
         <div v-if = "showScores">
           <template v-if="!showReviewQ">
-            <details v-if="allRight" class="score-fold">
+            <template v-if="allRight && canReview" /><!-- the review above has every question and its score -->
+            <details v-else-if="allRight" class="score-fold">
               <summary>{{ $t('summary-each_score') }}</summary>
               <summary-score-list />
             </details>
@@ -154,9 +155,6 @@ export default {
     exitUrl () {
       return this.ainfo.submitby === 'by_assessment' && !this.ainfo.is_lti ? (window.exiturl || '') : '';
     },
-    gradesUrl () {
-      return store.APIbase + '../course/gradebook.php?cid=' + store.cid;
-    },
     nextDue () {
       return store.assessInfo.submitby === 'by_assessment' ? (window.stemNextDue || null) : null;
     },
@@ -182,12 +180,14 @@ export default {
         (this.ainfo.scored_attempt && this.ainfo.scored_attempt.kept === 'override') ||
         (this.hasAttempts && this.ainfo.prev_attempts.length > 1);
     },
-    showReviewQ () {
+    canReview () {
       // the "Review your work" link above already leads to every question
       const viewingb = this.ainfo.viewingb;
-      if (!this.manyAttempts && this.hasAttempts && !this.ainfo.can_view_all &&
-        (viewingb === 'immediately' || viewingb === 'after_take')
-      ) {
+      return !this.manyAttempts && this.hasAttempts && !this.ainfo.can_view_all &&
+        (viewingb === 'immediately' || viewingb === 'after_take');
+    },
+    showReviewQ () {
+      if (this.canReview) {
         return false;
       }
       if (this.ainfo.questions) {

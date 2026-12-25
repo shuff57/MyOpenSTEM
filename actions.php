@@ -849,11 +849,7 @@ require_once "includes/sanitize.php";
 			$_POST['ekey'] = '';
 		}
         $pagetitle = _('Join class');
-        $pagetopper = '';
-        if ($gb === '') {
-            $pagetopper = '<div class="breadcrumb"><a href="index.php">' . _('My classes') . '</a> &gt; ' . $pagetitle . '</div>';
-        }
-        $pagetopper .= '<div id="headerforms" class="pagetitle"><h1>' . $pagetitle . '</h1></div>';
+        $pagetopper = '<div id="headerforms" class="pagetitle"><h1>' . $pagetitle . '</h1></div>';
         $pagetopper .= '<div class="enrollment-card">';
         // A mistake goes back to the form, with the class ID still filled in.
         $joinBack = function ($why) use ($gb) {

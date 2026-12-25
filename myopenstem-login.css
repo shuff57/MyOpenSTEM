@@ -30,12 +30,12 @@ body:has(.stem-login) {
 .stem-login-brand {
     display: flex;
     flex-direction: column;
-    /* from the top, so a message beside it does not move the headline */
-    justify-content: flex-start;
+    /* the name level with "Sign in", what it is for at the foot of the panel */
+    justify-content: space-between;
     align-items: start;
-    gap: clamp(2.5rem, 9vh, 6rem);
+    gap: 2rem;
     min-width: 0;
-    padding: clamp(1.5rem, 5vw, 3.5rem);
+    padding: clamp(1.25rem, 4vw, 2rem) clamp(1.5rem, 5vw, 3.5rem);
     border-inline-end: 1px solid var(--stem-border);
     background: var(--stem-tint);
 }
@@ -119,19 +119,36 @@ body:has(.stem-login) {
     border: 2px solid var(--stem-danger);
 }
 
+/* Show stands inside the end of the box */
 .stem-login-secret {
-    display: flex;
-    gap: .5rem;
+    position: relative;
 }
 
-.stem-login-secret input {
-    min-inline-size: 0;
+body.stem-paper-shell .mainbody .stem-login-secret > input {
+    padding-inline-end: 4.5rem;
 }
 
-.stem-login button.stem-login-show {
-    flex: none;
-    min-inline-size: 4.5rem;
+body.stem-paper-shell .mainbody .stem-login button.stem-login-show {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    min-inline-size: 4.25rem;
     margin: 0;
+    padding-inline: .5rem;
+    border-color: transparent;
+    background: none;
+}
+
+body.stem-paper-shell .mainbody .stem-login button.stem-login-show:hover {
+    text-decoration: underline;
+}
+
+.stem-login-reset {
+    display: flex;
+    align-items: center;
+    inline-size: fit-content;
+    min-block-size: 2.75rem;
+    margin-block-end: -.5rem;
 }
 
 .stem-login button.stem-login-show[hidden] {
@@ -177,7 +194,6 @@ body:has(.stem-login) {
 }
 
 body.stem-paper-shell .mainbody .stem-login-accounts > a.stem-login-alt {
-    min-block-size: 3rem;
     margin-block-start: .25rem;
 }
 

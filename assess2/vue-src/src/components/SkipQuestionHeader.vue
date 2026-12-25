@@ -4,7 +4,6 @@
       <div id="skip-question-select"
         role="navigation" :aria-label="$t('regions-qnav')"
       >
-          <span v-if="useSteps && qn >= 0" class="qn-of">{{ $t('question_n_of', { n: dispqn, tot: ainfo.questions.length }) }}</span>
           <ol v-if="useSteps" class="qsteps" :class="{ sending: sending }">
             <li v-for="option in navOptions" :key="option.dispqn">
               <router-link
@@ -17,7 +16,7 @@
                 <span class="sr-only">{{ stepName(option) }}</span>
                 <span aria-hidden="true">{{ option.dispqn === 0 ? 'i' : option.dispqn }}</span>
                 <template v-if="stepIcon(option)">
-                  <icons :name="STEP_MARKS[stepIcon(option)] || stepIcon(option)" color="currentColor" alt="" class="qstep-mark" />
+                  <icons :name="STEP_MARKS[stepIcon(option)] || stepIcon(option)" color="currentColor" alt="" class="qstep-mark" :class="'qstep-' + stepIcon(option)" />
                   <span class="sr-only">{{ $t('icons-' + stepIcon(option)) }}</span>
                 </template>
                 <template v-else-if="stepWaiting(option)">
@@ -285,12 +284,6 @@ export default {
   flex-flow: row nowrap;
   align-items: stretch;
 }
-.qn-of {
-  align-self: center;
-  margin-inline-end: 16px;
-  font-weight: 600;
-  white-space: nowrap;
-}
 .qsteps {
   display: flex;
   flex-wrap: wrap;
@@ -319,6 +312,13 @@ export default {
 }
 .qstep-mark {
   color: var(--stem-action, #274c73);
+}
+.qstep-incorrect {
+  color: var(--stem-danger, #a32121);
+}
+/* on the question itself the line under the answer says it */
+.qstep[aria-current="step"] .qstep-incorrect {
+  display: none;
 }
 /* in the corner, so the number stays in the middle */
 .qstep .qstep-mark {

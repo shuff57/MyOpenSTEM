@@ -107,8 +107,8 @@ setlist-questions =
         [one] 1 question
         *[other] {$n} questions
     }
-setlist-one_attempt = One attempt. You can change your answers until you turn it in.
-setlist-no_timelimit = No time limit. Your answers save as you go.
+setlist-one_attempt = You can turn it in once. Change answers any time before that.
+setlist-no_timelimit = no time limit
 setlist-originally_due = Originally due {$date}.
 setlist-latepass_used = 
     { $n ->
@@ -308,7 +308,7 @@ header-tries_left_range = {$min} to {$max} tries left
 header-review_progress = Review progress
 header-see_all = See all questions
 header-turn_in_early = Turn in early
-header-n_right = {$n} of {$tot} right
+header-n_done = {$n} of {$tot} done
 header-n_answered = {$n} of {$tot} answered
 header-ready_to_turn_in =
     { $tot ->
@@ -320,10 +320,13 @@ header-ready_to_turn_in =
 answer-hint_number = Type a number, like 4 or 2.5.
 answer-hint_whole = Type a whole number, like 4.
 answer-kept = Your answer was saved.
+answer-kept_quiz = Saved. You can change it until you turn it in.
 answer-noanswer = Answer the question first.
 answer-nochange = Change your answer first. No try was used.
 answer-held = No try was used. Press again to send it as it is.
 answer-sending = Still sending ({$n} s).
+answer-checking = Still checking ({$n} s).
+answer-very_slow = The connection is slow.
 answer-slow = Keep this page open; your answer stays in the box.
 answer-slow_turn_in = Keep this page open.
 answer-waiting = Still waiting ({$n} s).
@@ -337,6 +340,7 @@ header-pts =
         *[other] {$n} points
     }
 header-details = Details
+header-tries_points = Tries and points
 header-warn_unattempted = There appears to be unattempted questions. Are you sure you want to submit now?
 header-withdrawn = Question withdrawn
 header-use_mq = Use equation editor
@@ -349,18 +353,18 @@ header-math_keys = Math keyboard
 header-work_save_avail = Save progress button available
 header-work_saving = Saving...
 header-confirm_assess_title = Turn in {$name}?
-header-confirm_assess_submit = You can't change your answers after you turn it in.
+header-confirm_assess_submit = You can’t change your answers after you turn it in.
 header-confirm_assess_all_answered =
     { $tot ->
         [one] You answered the question.
         *[other] You answered all {$tot} questions.
-    } You can't change your answers after you turn it in.
+    } You can’t change your answers after you turn it in.
 header-confirm_assess_unattempted_submit = 
     { $n ->
         [one] No answer yet for question {$list}.
         *[other] No answer yet for questions {$list}.
-    } You can't change your answers after you turn it in.
-header-confirm_assess_nowork_submit = You have not added your work. You can't add work after you turn it in.
+    } You can’t change your answers after you turn it in.
+header-confirm_assess_nowork_submit = You have not added your work. You can’t add work after you turn it in.
 header-preview_all = Teacher Preview of All Questions
 
 # Resource
@@ -422,13 +426,13 @@ scoreresult-incorrect = Not correct
 scoreresult-partial = Partially correct
 scoreresult-retry = Retry this question
 scoreresult-next = Next question
-scoreresult-retryq = Change your answer and check again.
+scoreresult-retryq = Change your answer, then check again.
 scoreresult-trysimilar = Get a similar question
 scoreresult-scorepts = {$score}
 scoreresult-scorelast = Score on last try:
 scoreresult-score_so_far = Score so far:
 scoreresult-submitted = Question submitted.
-scoreresult-see_details = See Details for more.
+scoreresult-see_details = See Tries and points for more.
 scoreresult-manual_grade = Your teacher still needs to grade the written work in this question.
 scoreresult-jumptoincorrect = Jump to first editable incorrect part
 scoreresult-jumptoincorrectstart = Jump to start of first editable incorrect part
@@ -455,12 +459,15 @@ summary-right_count = { $tot ->
 }
 summary-no_total = Your work is turned in.
 summary-teacher_has_it = Your teacher can see it.
-summary-not_turned_in = Not turned in yet.
-summary-saved_not_turned_in = Saved. Not turned in yet.
-summary-saved_in = Saved in
+summary-not_turned_in = Not turned in yet.
+summary-all_saved =
+    { $tot ->
+        [one] Answered and saved. Not turned in yet.
+        *[other] All {$tot} answered and saved. Not turned in yet.
+    }
+summary-saved_in_grades = Saved in your grades.
 summary-nice_work = Nice work, {$name}.
 summary-each_score = Score for each question
-summary-grades = Grades
 summary-next_due = Next: {$name}
 summary-viewwork_work = You can view your work in the gradebook.
 summary-viewwork_work_after = You can view your work in the gradebook after the due date.
@@ -550,8 +557,8 @@ helps-written_example = Written Example
 # Unload warnings
 unload-alert = Alert
 unload-unsubmitted_questions = You have entered answers that have not yet been submitted. Are you sure you want to leave?
-unload-unsubmitted_assessment = You have not submitted your assignment for grading yet. Don't forget to come back and do that.
-unload-unsubmitted_done_assessment = You have attempted every question, but have not submitted your assignment yet. Don't forget to come back and do that.
+unload-unsubmitted_assessment = You have not submitted your assignment for grading yet. Don’t forget to come back and do that.
+unload-unsubmitted_done_assessment = You have attempted every question, but have not submitted your assignment yet. Don’t forget to come back and do that.
 unload-unsubmitted_work = You have unsubmitted work. If you leave now your work will be lost. Are you sure you want to leave?
 
 # Pages
@@ -692,7 +699,7 @@ gradebook-question_id = Question ID
 gradebook-seed = Seed
 gradebook-msg_owner = Message owner to report problems
 gradebook-had_help = Had help available
-gradebook-save = Save changes
+gradebook-save = Save
 gradebook-savenext = Save and next student
 gradebook-return = Back to Gradebook
 gradebook-back_grades = Back to your grades
@@ -700,6 +707,13 @@ gradebook-show_between = Show text between questions
 gradebook-hide_between = Hide text between questions
 gradebook-n_right = {$n} of {$total} right
 gradebook-see_question = See question {$n}
+gradebook-see_questions = See questions
+gradebook-see_all = See all {$n}
+gradebook-previous = Previous
+gradebook-next_short = Next
+gradebook-student = student
+gradebook-student_answer = Student’s answer:
+gradebook-practice_question = Practice question {$n}
 gradebook-show_question = Show question {$n}
 gradebook-hide_question = Hide question {$n}
 gradebook-your_answer = Your answer:
@@ -717,21 +731,18 @@ gradebook-scores_changed = { $n ->
 }
 gradebook-not_saved_yet = Not saved yet
 gradebook-opening_next = Saved. Opening the next one.
-gradebook-still_waiting = Waiting for a grade
-gradebook-now = on screen
-gradebook-next = next
 gradebook-turned_in = Turned in { $date }, on time
 gradebook-turned_in_late = Turned in { $date }, late
 gradebook-correct_answer = Correct answer:
 gradebook-no_credit = No credit
 gradebook-half_credit = Half credit
-gradebook-enter_saves = Enter saves
+gradebook-enter_saves = Enter saves and stays here
 gradebook-position = {$done} of {$total} graded
 gradebook-all_graded = That was the last one waiting.
 gradebook-your_score = Your score: {$score}
 gradebook-score_so_far = Your score so far: {$score}
 gradebook-teacher_said = From your teacher
-gradebook-details = Details
+gradebook-details = Dates and time spent
 gradebook-enter_number = Enter a number
 gradebook-not_graded = Not graded yet
 gradebook-to_grade = To grade
@@ -742,7 +753,7 @@ gradebook-graded_of = { $total ->
 }
 gradebook-more = More
 gradebook-add_general = Feedback on the whole assignment
-gradebook-back_waiting = Back to the To grade list
+gradebook-back_waiting = Back to Grade work
 gradebook-save_grade_next = Save and grade next: { $name }
 gradebook-grade_next = Grade next: { $name }
 gradebook-next_student = Next student
@@ -826,7 +837,7 @@ gradebook-preview_files = Preview All Files
 gradebook-introtexts = Intro and between-question text
 gradebook-floating_scoreboxes = Floating Scoreboxes
 gradebook-sidebyside = Side-by-Side
-gradebook-no_edit = This page is view only. You can't change answers here.
+gradebook-no_edit = This page is view only. You can’t change answers here.
 gradebook-activitylog = Activity Log
 gradebook-nextq = Next Question
 gradebook-prevq = Previous Question

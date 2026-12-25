@@ -54,7 +54,8 @@ function stemJoinName($joining)
 }
 
 /**
- * The two boxes a student joins a class with, on forms.php and on the home page of a student in no class.
+ * What a student joins a class with, on forms.php and on the home page of a student in no class: one box, for the
+ * class ID or the link, and the class key behind a line of its own, open once there is a key or it is asked for.
  * What is wrong is said under the box it is about.
  * @param string $why   what went wrong, as actions.php names it; '' for nothing
  */
@@ -63,12 +64,11 @@ function stemJoinFields($cid = '', $key = '', $why = '')
     global $staticroot;
     $cid = Sanitize::encodeStringForDisplay($cid);
     $said = [
-        'nocid' => _('The class ID is a number. Check it for typos, then ask your teacher.'),
-        'notfound' => _('No class has that ID. Check it for typos, then ask your teacher.'),
+        'nocid' => _('The class ID is a number. Check it for typos. Still not working? Ask your teacher.'),
+        'notfound' => _('No class has that ID. Check it for typos. Still not working? Ask your teacher.'),
         'closed' => _('That class is not taking new students. Ask your teacher to add you.'),
         'nokey' => _('That class needs a class key. Ask your teacher for it.'),
-        'badkey' => $cid === '' ? _('That class key is not right. Check it for typos, then ask your teacher.')
-            : sprintf(_('That class key is not right for class %s. Check both for typos, then ask your teacher.'), $cid),
+        'badkey' => _('That class key is not right for this class ID. Check both for typos. Still not working? Ask your teacher.'),
     ][$why] ?? '';
     $atKey = in_array($why, ['nokey', 'badkey'], true);
     $wrong = '<p class="enrollment-wrong" id="join-problem" role="alert">' . $said . '</p>';
@@ -76,15 +76,17 @@ function stemJoinFields($cid = '', $key = '', $why = '')
         return $here ? ' autofocus onfocus="this.select()" aria-invalid="true" aria-describedby="join-problem ' . $id . '"'
             : ' aria-describedby="' . $id . '"';
     };
-    return '<div class="enrollment-field"><div class="enrollment-label"><label for="cid">' . _('Class ID or class link') . '</label> '
-        . '<span id="cid-note">' . _('a number, like 12') . '</span></div>'
-        . '<input type="text" name="cid" id="cid" inputmode="numeric" autocomplete="off" required value="' . $cid . '"'
+    return '<div class="enrollment-field"><label for="cid">' . _('Class ID or link') . '</label>'
+        . '<span class="enrollment-hint" id="cid-note">' . _('A number like 12, or the link your teacher sent') . '</span>'
+        . '<input type="text" name="cid" id="cid" autocomplete="off" autocapitalize="none" spellcheck="false" required value="' . $cid . '"'
         . $mark('cid-note', $said !== '' && !$atKey) . '>' . ($said !== '' && !$atKey ? $wrong : '') . '</div>'
-        . '<div class="enrollment-field"><div class="enrollment-label"><label for="ekey">' . _('Class key') . '</label> '
-        . '<span id="ekey-note">' . _('leave empty if you weren’t given one') . '</span></div>'
+        . '<details class="enrollment-key noborder"' . ($atKey || $key !== '' ? ' open' : '') . '><summary>' . _('I was given a class key') . '</summary>'
+        . '<div class="enrollment-field"><label for="ekey">' . _('Class key') . '</label>'
         . '<input type="text" name="ekey" id="ekey" autocomplete="off" autocapitalize="none" spellcheck="false" value="'
-        . Sanitize::encodeStringForDisplay($key) . '"' . $mark('ekey-note', $atKey) . '>' . ($atKey ? $wrong : '') . '</div>'
-        . '<script src="' . $staticroot . '/javascript/stem-join.js?v=1" defer></script>';
+        . Sanitize::encodeStringForDisplay($key) . '"' . ($atKey ? ' autofocus onfocus="this.select()" aria-invalid="true" aria-describedby="join-problem"' : '')
+        . '>' . ($atKey ? $wrong : '') . '</div></details>'
+        . '<p class="enrollment-help">' . _('No class ID? Ask your teacher.') . '</p>'
+        . '<script src="' . $staticroot . '/javascript/stem-join.js?v=2" defer></script>';
 }
 
 /** What a student does, for the teacher to paste into a message */
@@ -102,12 +104,12 @@ function stemJoinInstructions($className, $cid, $key, $lhd)
     return implode("\n", $lines);
 }
 
-/** "Or let students join on their own" on course/addstudents.php, folded until it is wanted */
+/** "Let students join with a link" on course/addstudents.php, folded until it is wanted */
 function stemJoinSection($cid, $className, $class, $lhd)
 {
     global $staticroot;
     $e = function ($s) { return Sanitize::encodeStringForDisplay($s); };
-    $out = '<details class="stem-join-own" id="join"><summary><h2>' . _('Or let students join on their own') . '</h2></summary>';
+    $out = '<details class="stem-join-own" id="join"><summary><h2>' . _('Let students join with a link') . '</h2></summary>';
     $keys = stemJoinKeys($class['enrollkey']);
     if (!in_array((int) $class['available'], [0, 2], true) || ($class['allowunenroll'] & 2) == 2 || count($keys) === 0) {
         return $out . '<p>' . _('This class is closed to new students.') . ' <a href="../admin/forms.php?action=modify&amp;id=' . intval($cid)

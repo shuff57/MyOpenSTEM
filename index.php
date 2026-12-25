@@ -70,11 +70,11 @@ $placeinhead = '
    #homefullwidth { clear: both;}
   </style>';
 if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=122424\">\n";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=122425\">\n";
 }
 $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/onboarding/tour.css?v=4\">\n";
 $placeinhead .= "<script defer src=\"$staticroot/javascript/onboarding.js?v=4\"></script>\n";
-$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261223\"></script>\n";
+$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261224\"></script>\n";
 if ($showpostsgadget) {
 	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/forumthreadcache.js?v=090226\"></script>\n";
 }
@@ -504,6 +504,7 @@ $stemTodoClasses = [];
 $stemTodo = [];
 $stemMissed = [];
 $stemComments = [];
+$stemProgressIn = []; // class => how far this student is in it
 foreach ($page_studentCourseData as $course) {
 	if (empty($course['locked']) && $course['active'] == 1) {
 		$stemTodoClasses[$course['id']] = $course['name'];
@@ -512,7 +513,8 @@ foreach ($page_studentCourseData as $course) {
 if ($stemTodoClasses) {
 	require_once __DIR__ . '/includes/stemstatus.php';
 	foreach (array_keys($stemTodoClasses) as $todoCid) {
-		$stemTodo = array_merge($stemTodo, stemOpenWork($todoCid, $userid, false, $stemMissed, $stemComments));
+		$stemProgressIn[$todoCid] = [];
+		$stemTodo = array_merge($stemTodo, stemOpenWork($todoCid, $userid, false, $stemMissed, $stemComments, 14, $stemProgressIn[$todoCid]));
 	}
 }
 require_once "header.php";
@@ -628,15 +630,15 @@ for ($i=0; $i<3; $i++) {
 		switch ($pagelayout[$i][$j]) {
 			case 0:
 				if ($myrights>10) {
-					printCourses($page_teacherCourseData,_('Classes you\'re teaching'),'teach',$teachhashiddencourses);
+					printCourses($page_teacherCourseData,_('Classes you’re teaching'),'teach',$teachhashiddencourses);
 				}
 				break;
 			case 1:
-				printCourses($page_tutorCourseData,_('Classes you\'re tutoring'),'tutor',$tutorhashiddencourses);
+				printCourses($page_tutorCourseData,_('Classes you’re tutoring'),'tutor',$tutorhashiddencourses);
 				break;
 			case 2:
 				if (!$hidTakeList) {
-					printCourses($page_studentCourseData,_('Classes you\'re taking'),'take',$stuhashiddencourses);
+					printCourses($page_studentCourseData,_('Classes you’re taking'),'take',$stuhashiddencourses);
 				}
 				break;
 			case 10:
@@ -749,7 +751,7 @@ function stemPrintJoinCard() {
 	global $DBH;
 	require_once __DIR__ . '/includes/joinlink.php';
 	echo '<section class="stem-join-here" aria-labelledby="join-here"><h2 id="join-here">', _('Join your class'), '</h2>';
-	echo '<div class="enrollment-card"><p class="enrollment-help">', _('Your teacher gave you a class ID and a class key.'), '</p>';
+	echo '<div class="enrollment-card">';
 	echo '<form method="post" action="actions.php?action=enroll"><input type="hidden" name="courseselect" value="0">';
 	echo stemJoinFields();
 	echo '<button class="enrollment-submit" type="submit">', _('Join class'), '</button></form>';
@@ -808,6 +810,8 @@ function printCourseLine($data, $type=null) {
 
 	if ($type=='teach') {
 		stemPrintClassStatus($data, $now);
+	} else if (!empty($GLOBALS['stemProgressIn'][$data['id']])) {
+		echo stemProgressWords($GLOBALS['stemProgressIn'][$data['id']]);
 	}
 	if (isset($data['lockaid']) && $data['lockaid']>0) {
 		echo ' <em style="color:green;">', _('Lockdown'), '</em>';
@@ -851,59 +855,66 @@ function stemPrintClassStatus($data, $now) {
 	$steps = empty($CFG['GEN']['stem_add_students_by_name']) ? []
 		: stemSetupSteps($cid, count($roster), 'addassessment2.php?cid='.$cid.'&block=0&tb=t');
 	$left = array_filter($steps, function ($step) { return !$step['done']; });
-	if ($left) {
-		$said = [];
-		if (count($roster) == 0) {
-			$said[] = _('No students yet');
-		}
-		$said[] = sprintf(_('Class setup: %1$d of %2$d done'), count($steps) - count($left), count($steps));
-		echo '<p class="stem-class-now">'.stemBits($said).'</p>';
-	}
-	$parts = [];
 	$ungraded = stemWaiting($cid); // decoded once, used for every count
-	$toGrade = count(stemWaitingList($cid, $ungraded));
-	// one filled button and one list of steps on the page, on the first class that is not ready
-	if ($left && !$askedForStudents) {
-		echo '<ol class="stem-class-steps">';
-		foreach ($steps as $step) {
-			echo '<li'.($step['done'] ? ' class="stem-step-done"' : '').'>'.$step['short'].($step['done'] ? '<span class="sr-only"> '._('done').'</span>' : '').'</li>';
-		}
-		echo '</ol>';
-	}
-	if ($toGrade > 0) {
-		$parts[] = '<a class="abutton primary" href="course/report-ungraded.php?cid='.$cid.'">'.sprintf(_('Grade work (%d waiting)'), $toGrade).'</a>';
-	}
-	if ($left) {
-		$next = reset($left);
-		$parts[] = '<a class="abutton'.($askedForStudents || $toGrade > 0 ? '' : ' primary').'" href="course/'
-			.Sanitize::encodeStringForDisplay($next['url']).'">'.$next['button'].'</a>';
-		$askedForStudents = true;
+	$waiting = stemWaitingList($cid, $ungraded);
+	$parts = [];
+	if ($waiting) {
+		$parts[] = stemGradeButton($waiting, $cid, '', 'abutton primary');
 	}
 	$help = count(stemNeedsHelp($cid, $ungraded));
 	if ($help > 0) {
-		$parts[] = '<a class="abutton" href="course/course.php?folder=0&cid='.$cid.'#need-help">'.sprintf(_('%d may need help'), $help).'</a>';
+		$parts[] = '<a class="abutton" href="course/course.php?folder=0&cid='.$cid.'#need-help">'.stemHelpCount($help).'</a>';
 	}
-	if (!$left) {
+	if ($left) {
+		echo '<p class="stem-class-now">'.sprintf(_('Set up this class: %1$d of %2$d done'), count($steps) - count($left), count($steps)).'</p>';
+		$next = reset($left);
+		$button = '<a class="abutton'.($askedForStudents || $waiting ? '' : ' primary').'" href="course/'
+			.Sanitize::encodeStringForDisplay($next['url']).'">'.$next['button'].'</a>';
+		if ($askedForStudents) { // one filled button and one list of steps on the page, on the first class that is not ready
+			$parts[] = $button;
+		} else {
+			echo '<ol class="stem-class-steps">';
+			foreach ($steps as $step) {
+				if ($step === $next) {
+					echo '<li aria-current="step">', $button;
+				} else {
+					echo '<li', $step['done'] ? ' class="stem-step-done"' : '', '>', $step['short'], $step['done'] ? '<span class="sr-only"> ' . _('done') . '</span>' : '';
+				}
+				echo '</li>';
+			}
+			echo '</ol>';
+			$askedForStudents = true;
+		}
+	} else {
 		stemPrintClassWork($cid, $now, $roster, $ungraded);
 	}
 	if ($parts) {
 		echo '<div class="stem-class-status">'.implode(' ', $parts).'</div>';
 	}
+	if (count($roster) > 0) { // the everyday places, without a stop at the class page
+		echo '<nav class="stem-class-places" aria-label="'.Sanitize::encodeStringForDisplay($data['name']).'">';
+		foreach (['course.php?folder=0&' => _('Assignments'), 'listusers.php?' => _('Students'), 'gradebook.php?' => _('Gradebook')] as $page => $words) {
+			echo '<a href="course/'.$page.'cid='.$cid.'">'.$words.'</a>';
+		}
+		echo '</nav>';
+	}
 }
 
-// "Next due: Slope and intercept quiz, Fri, Dec 25 · 4 of 8 finished"
+// "Next due: Slope and intercept quiz · Fri, Dec 25, 11:59 PM · 4 of 8 finished"
 function stemPrintClassWork($cid, $now, $roster, $ungraded) {
 	$work = stemClassWork($cid, $now);
 	$said = [];
 	if ($work['due'] !== null) {
 		$aid = $work['due']['id'];
 		$groups = stemGroups($cid, [$aid], $roster, $ungraded)[$aid];
-		$said[] = sprintf(_('Next due: %1$s, %2$s'), $work['due']['name'], stemDay($work['due']['enddate']));
+		$said[] = sprintf(_('Next due: %s'), $work['due']['name']);
+		$said[] = stemDate($work['due']['enddate']);
 		if (stemGroupSize($groups) > 0) {
 			$said[] = stemFinishedWords($groups);
 		}
 	} else if ($work['opens'] !== null) {
-		$said[] = sprintf(_('Opens next: %1$s, %2$s'), $work['opens']['name'], stemDay($work['opens']['startdate']));
+		$said[] = sprintf(_('Opens next: %s'), $work['opens']['name']);
+		$said[] = stemDate($work['opens']['startdate']);
 	} else {
 		$said[] = _('Nothing due next');
 	}
@@ -950,9 +961,9 @@ function printMessagesGadget() {
 				$line['fullname'] = _("[Deleted]");
 			}
 		} else {
-			$line['fullname'] = sprintf('%s, %s', $line['LastName'], $line['FirstName']);
+			$line['fullname'] = $line['FirstName'] . ' ' . $line['LastName'];
 		}
-		echo '<td><span class="pii-full-name">'.Sanitize::encodeStringForDisplay($line['fullname']).'</span></td>';
+		echo '<td data-sort="'.Sanitize::encodeStringForDisplay($line['LastName'] ?? $line['fullname']).'"><span class="pii-full-name">'.Sanitize::encodeStringForDisplay($line['fullname']).'</span></td>';
 		echo '<td>'.Sanitize::encodeStringForDisplay($page_coursenames[$line['courseid']] ?? '').'</td>';
 		echo '<td data-sort="'.Sanitize::onlyInt($line['senddate']).'">'.stemDate($line['senddate']).'</td>';
 		echo '</tr>';
@@ -1014,7 +1025,7 @@ function printPostsGadget() {
 		if ($threaddata[$line['threadid']]['isanon']==1) {
 			echo '<td>', _('Anonymous'), '</td>';
 		} else {
-			echo '<td><span class="pii-full-name">'.Sanitize::encodeStringForDisplay($threaddata[$line['threadid']]['LastName']).', '.Sanitize::encodeStringForDisplay($threaddata[$line['threadid']]['FirstName']).'</span></td>';
+			echo '<td><span class="pii-full-name">'.Sanitize::encodeStringForDisplay(stemFirstLast($threaddata[$line['threadid']]['LastName'].', '.$threaddata[$line['threadid']]['FirstName'])).'</span></td>';
 		}
 		echo '<td>'.Sanitize::encodeStringForDisplay($page_coursenames[$line['courseid']]).'</td>';
 		echo '<td data-sort="'.Sanitize::onlyInt($line['lastposttime']).'">'.stemDate($line['lastposttime']).'</td>';

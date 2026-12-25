@@ -171,7 +171,7 @@ function gbinstrdisp() {
 	$hasendmsg = false;
 	$gbt = gbtable();
 	//print_r($gbt);
-	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261223\"></script>\n";
+	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261224\"></script>\n";
 	echo "<div id=\"tbl-container\" style=\"overflow-x:auto\">";
 	echo "<table class=gb id=myTable><thead><tr>";
 	$n=0;

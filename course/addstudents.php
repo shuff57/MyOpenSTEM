@@ -20,14 +20,10 @@ if (stemInFrame()) {
     exit;
 }
 
-// the session cookie is sent with cross-site requests, so this form carries its own token
-if (empty($_SESSION['stemaddtoken'])) {
-    $_SESSION['stemaddtoken'] = bin2hex(random_bytes(16));
-}
 $typed = '';
 $result = null;
 if (isset($_POST['names']) && is_string($_POST['names'])
-    && hash_equals($_SESSION['stemaddtoken'], (string) ($_POST['token'] ?? ''))) {
+    && !empty($_SESSION['stemaddtoken']) && hash_equals($_SESSION['stemaddtoken'], (string) ($_POST['token'] ?? ''))) {
     $typed = $_POST['names'];
     $parsed = stemParseNames($typed);
     if (count($parsed['unread']) > 0 || count($parsed['people']) > STEM_MAX_NEW_STUDENTS) {
@@ -54,10 +50,15 @@ require_once "../header.php";
 echo '<div class="breadcrumb">' . $curBreadcrumb . '&gt; ' . _('Add students') . '</div>';
 if ($added > 0) {
     // done is the title, so it does not read as one more step
-    echo '<div class="pagetitle"><h1 class="stem-added-count"><span aria-hidden="true">&#10003; </span>' . $pagetitle . '</h1><p class="subtitle">'
-        . Sanitize::encodeStringForDisplay($coursename) . '</p></div>';
+    echo '<div class="pagetitle"><h1 class="stem-added-count"><span aria-hidden="true">&#10003; </span>' . $pagetitle . ' <span class="stem-added-to">'
+        . sprintf(_('to %s'), Sanitize::encodeStringForDisplay($coursename)) . '</span></h1></div>';
     echo stemNotAddedHtml($result);
-    echo stemSignInsHtml($result['added'], $coursename, ['course.php?cid=' . $cid, _('Next: make an assignment')]);
+    // a class that is still being set up has one next step, and the class page counts them the same way
+    $stm = $DBH->prepare('SELECT COUNT(*) FROM imas_assessments WHERE courseid=?');
+    $stm->execute([$cid]);
+    $next = $stm->fetchColumn(0) > 0 ? ['course.php?cid=' . $cid, _('Go to the class')]
+        : ['addassessment.php?cid=' . $cid . '&block=0&tb=b', _('Next: new assignment (1 of 3 done)')];
+    echo stemSignInsHtml($result['added'], $coursename, $next);
     require_once "../footer.php";
     exit;
 }
@@ -66,21 +67,11 @@ if ($result !== null) {
     echo stemNotAddedHtml($result);
 }
 
-echo '<form method="post" action="addstudents.php?cid=' . $cid . '" class="stem-add-students">';
-echo '<input type="hidden" name="token" value="' . $_SESSION['stemaddtoken'] . '">';
-echo '<div class="stem-add-box"><div><label for="names">' . _('Type or paste your students’ names') . '</label>';
-echo '<p id="nameshelp">' . _('One student per line. Pasting from a spreadsheet works too.') . '</p>';
-echo '<textarea id="names" name="names" rows="9" aria-describedby="nameshelp" placeholder="Ana Lopez&#10;Ben Carter" autocomplete="off" spellcheck="false" required>'
-    . Sanitize::encodeStringForDisplay($typed) . '</textarea></div>';
-// shows how each line will be split, the way stemParseNames reads it, before any account exists
-echo '<div class="stem-name-preview"><p role="status" data-none="' . _('Names will appear here') . '" data-one="' . _('1 name, read as') . '" data-many="' . _('%d names, read as')
-    . '" data-bad="' . _('needs a first and a last name') . '">' . _('Names will appear here') . '</p><table hidden><thead><tr><th scope="col">'
-    . _('First name') . '</th><th scope="col">' . _('Last name') . '</th></tr></thead><tbody></tbody></table></div></div>';
-echo '<p>' . _('We make a username and password for each student. You print them next.') . '</p>';
-echo '<p class="stem-stack stem-add-do"><button type="submit" class="primary">' . _('Add students') . '</button> <a href="listusers.php?cid=' . $cid . '">'
-    . _('Cancel') . '</a></p></form>';
-echo '<script src="' . $staticroot . '/javascript/stem-name-preview.js?v=122424"></script>';
+echo stemNamesForm($cid, $typed, '<a class="stem-cancel" href="listusers.php?cid=' . $cid . '">' . _('Cancel') . '</a>');
 
 echo stemJoinSection($cid, $coursename, $course, LeftHandDevAuth::accessRequestsEnabled($CFG));
-echo '<script src="' . $staticroot . '/javascript/stem-signins.js?v=1" defer></script>';
+require_once "../includes/stemroster.php";
+$ways = stemWaysHtml(array_slice(stemOtherWaysToAdd($cid), 1)); // the link to join with has its own section above
+echo $ways === '' ? '' : '<section class="stem-other-ways"><h2>' . _('Other ways to add students') . '</h2>' . $ways . '</section>';
+echo '<script src="' . $staticroot . '/javascript/stem-signins.js?v=2" defer></script>';
 require_once "../footer.php";

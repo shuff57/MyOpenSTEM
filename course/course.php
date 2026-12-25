@@ -488,6 +488,7 @@ $stemHasTour = ($quickview ?? '') !== 'on' && empty($ispublic) && !isset($_SESSI
 if (!isset($teacherid) && $stemHasTour) {
 	array_splice($stemClassMenu, 1, 0, [['#class-tour', _('Class tour')]]); // above "Leave this class"
 }
+$stemTabPage = ($quickview ?? '') !== 'on' && !isset($instrPreviewId) && empty($_GET['folder']); // no way back needed: a folder or a preview has one
 require_once "../header.php";
 // the header's tabs and one control on the title row replace the side column
 $stemClassTools = '';
@@ -560,7 +561,7 @@ if ($overwriteBody==1) {
 		exit;
 	}
 ?>
-	<div class="breadcrumb<?php echo isset($teacherid) || isset($tutorid) || $_GET['folder'] != '0' ? '' : ' stem-crumb-top'; ?>">
+	<div class="breadcrumb">
 		<?php
 		// the header's Menu holds the account, so only what is special about this visit is said here
 		if ($stemHeaderBrand === null || isset($instrPreviewId)) {
@@ -768,6 +769,17 @@ if ($overwriteBody==1) {
    $stemActions = '';
    $stemSetup = '';
    $stemSaid = '';
+   //a student's own list of what is open and unfinished, due next first
+   $stemShowTodo = isset($studentid) && !isset($teacherid) && !isset($tutorid) && empty($ispublic) && $quickview !== 'on' &&
+       !isset($_SESSION['ltiitemtype']) && !isset($instrPreviewId) && $_GET['folder'] == '0' && count($items) > 0;
+   $stemTodo = $stemMissed = $stemComments = $stemProgress = [];
+   if ($stemShowTodo) {
+       if (($_SESSION['stemjoined']['cid'] ?? 0) == $cid && $_SESSION['stemjoined']['new']) {
+           $_SESSION['stemjoinedat'][$cid] = time();
+       }
+       $stemTodo = stemOpenWork($cid, $userid, isset($_SESSION['stuview']), $stemMissed, $stemComments, 14, $stemProgress);
+       echo stemProgressWords($stemProgress);
+   }
    if (isset($teacherid) && $quickview !== 'on') {
        ob_start();
        // one filled button per state: an empty class wants students, then waiting work wants grading
@@ -775,7 +787,7 @@ if ($overwriteBody==1) {
        $stemByName = $stemFolderHome && !empty($CFG['GEN']['stem_add_students_by_name']);
        $stemStudents = $stemByName ? count(stemRoster($cid)) : 0;
        $stemNoStudents = $stemByName && $stemStudents == 0;
-       $stemToGrade = $stemFolderHome ? count(stemWaitingList($cid)) : 0;
+       $stemWaitingNow = $stemFolderHome ? stemWaitingList($cid) : null; // the cards below read it too
        $stemSetup = $stemByName ? stemSetupList($cid, $stemStudents, $addAssessmentUrl) : '';
        if ($stemFolderHome && !empty($_GET['stemassigned'])) {
            $stemSaid = stemAssignedNotice($cid, Sanitize::onlyInt($_GET['stemassigned']), $items, $curname, $stemNoStudents);
@@ -785,51 +797,45 @@ if ($overwriteBody==1) {
        }
        $stemReady = $stemSetup === '' && ($stemSaid === '' || !$stemNoStudents);
        // waiting work comes first; a brand-new class has its buttons in the setup steps instead
-       if ($stemToGrade > 0) {
-           echo '<a class="abutton primary stem-grade-now" href="report-ungraded.php?cid='.$cid.'">'
-               . sprintf(_('Grade work (%d waiting)'), $stemToGrade) . '</a>';
-       }
+       echo stemGradeButton($stemWaitingNow ?? [], $cid, '../');
        if ($stemReady || count($items) > 0) {
-           echo '<a class="abutton'.(!$stemReady || $stemToGrade > 0 ? '' : ' primary').'" href="'.Sanitize::encodeStringForDisplay($addAssessmentUrl).'">'._('New assignment').'</a>';
+           echo '<a class="abutton'.(!$stemReady || $stemWaitingNow ? '' : ' primary').'" href="'.Sanitize::encodeStringForDisplay($addAssessmentUrl).'">'._('New assignment').'</a>';
        }
-       if ($stemReady || !isset($stemToolGroups)) {
+       if (!isset($stemToolGroups)) {
            echo stemAddMenu($_GET['folder'], count($items) > 0 ? 'b' : 't');
-       } else {
-           // while the class is being set up the page keeps to its steps
-           $stemToolGroups[_('Add to the class')] = stemAddLinks($_GET['folder'], count($items) > 0 ? 'b' : 't');
+       } else { // the one other button: things to add first, then what belongs to the whole class
+           $stemToolGroups = [_('Add') => stemAddLinks($_GET['folder'], count($items) > 0 ? 'b' : 't')] + $stemToolGroups;
        }
        $stemActions = ob_get_clean();
-       // a class still being set up reads its next step first; the buttons follow the steps
-       $stemActionsLast = !$stemReady && $stemToGrade == 0;
    }
    if (isset($stemToolGroups)) {
-       $stemClassTools = stemToolPanel(_('Class tools'), $stemToolGroups);
+       $stemClassTools = stemToolPanel(_('More'), $stemToolGroups, 'stem-class-tools stem-add-menu', _('to add, and tools for this class'));
    }
-   $stemTitleActions = (empty($stemActionsLast) ? $stemActions : '') . $stemClassTools;
-   if ($stemTitleActions !== '') {
-       echo '<div class="stem-title-actions">' . $stemTitleActions . '</div>';
+   if ($stemActions . $stemClassTools !== '') {
+       echo '<div class="stem-title-actions">' . $stemActions . $stemClassTools . '</div>';
    }
    echo "</div>\n";
    // a teacher's way to the other views is in Class tools; the way back from them stands on the page
    if ($stemHeaderBrand !== null && ($inInstrStuView || $quickview === 'on')) {
        makeTopMenu();
    }
-   //a student's own list of what is open and unfinished, due next first
-   $stemShowTodo = isset($studentid) && !isset($teacherid) && !isset($tutorid) && empty($ispublic) && $quickview !== 'on' &&
-       !isset($_SESSION['ltiitemtype']) && !isset($instrPreviewId) && $_GET['folder'] == '0' && count($items) > 0;
    if (isset($_SESSION['stemjoined'])) { // said once, by actions.php?action=enroll
        if ($_SESSION['stemjoined']['cid'] == $cid) {
            echo '<p class="stem-done stem-joined" role="status"><span class="stem-done-mark" aria-hidden="true">&#10003;</span> ',
-               sprintf($_SESSION['stemjoined']['new'] ? _('You joined %s.') : _('You are already in %s.'), Sanitize::encodeStringForDisplay($coursename)), '</p>';
+               sprintf($_SESSION['stemjoined']['new'] ? _('You joined %s.') : _('You are already in %s.'), Sanitize::encodeStringForDisplay($coursename));
+           if ($stemTodo) { // the one to start with
+               $stemFirst = array_reduce($stemTodo, function ($first, $w) {
+                   return $first === null || $w['enddate'] < $first['enddate'] ? $w : $first;
+               });
+               echo ' ', $stemFirst['enddate'] >= 2000000000 ? sprintf(_('First up: %s.'), Sanitize::encodeStringForDisplay($stemFirst['name']))
+                   : sprintf(_('First up: %1$s, due %2$s.'), Sanitize::encodeStringForDisplay($stemFirst['name']), stemDate($stemFirst['enddate']));
+           }
+           echo '</p>';
        }
        unset($_SESSION['stemjoined']);
    }
    if ($stemShowTodo) {
-       $stemMissed = [];
-       $stemComments = [];
-       $stemProgress = [];
-       $stemTodo = stemOpenWork($cid, $userid, isset($_SESSION['stuview']), $stemMissed, $stemComments, 14, $stemProgress);
-       echo stemTodoList($stemTodo, '../', [], $stemMissed, $stemProgress);
+       echo stemTodoList($stemTodo, '../', [], $stemMissed);
        // said once: what is listed above is not listed again below
        $GLOBALS['stemListed'] = array_flip(array_merge(array_column($stemTodo, 'aid'), array_column($stemMissed, 'aid')));
        $GLOBALS['stemFeedback'] = array_column($stemComments, 'url', 'aid');
@@ -837,9 +843,6 @@ if ($overwriteBody==1) {
    }
    if (isset($teacherid) && $quickview !== 'on' && $_GET['folder'] == '0') {
        echo $stemSaid, $stemSetup;
-       if ($stemActionsLast && $stemActions !== '') {
-           echo '<div class="stem-course-actions">' . $stemActions . '</div>';
-       }
        echo stemHelpList(stemNeedsHelp($cid), $cid);
    }
    if ($stemHasTour) {
@@ -861,7 +864,7 @@ if ($overwriteBody==1) {
            $courseTour[] = [
                'title' => _('See what students see'),
                'body' => $stemHeaderBrand !== null
-                   ? _('Open Class tools and choose Student view to see the class from a student’s perspective. Choose Teacher view to return.')
+                   ? _('Open More and choose Student view to see the class from a student’s perspective. Choose Teacher view to return.')
                    : _('Choose Student in the class view controls. Choose Teacher to return.'),
                'action' => $inInstrStuView
                    ? [_('Return to teacher view'), "course.php?cid=$cid&quickview=off&teachview=1"]
@@ -954,7 +957,7 @@ if ($overwriteBody==1) {
    } else {
 	   if (isset($teacherid) && $quickview!='on') {
 		   if ($_GET['folder'] != '0') {
-			   echo '<p>', _('Nothing in this folder yet. Choose New assignment or Add.'), '</p>';
+			   echo '<p>', _('Nothing in this folder yet. Choose New assignment or More.'), '</p>';
 		   } else if ($stemSetup === '') {
 			   echo '<p><b>',_('Your class is ready for its first assignment.'),'</b></p>';
 			   echo '<p>',sprintf(_('Press New assignment to make one, or %scopy from another class%s.'),'<a href="copyitems.php?cid='.$cid.'">','</a>'),'</p>';

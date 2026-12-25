@@ -64,14 +64,13 @@ def signin_error(page):
 
 
 def add_students_form(page):
-    go(page, "/course/listusers.php?cid=2")
-    page.get_by_role("link", name="Add students").first.click()
-    page.wait_for_load_state("networkidle")
+    go(page, "/course/addstudents.php?cid=2")
 
 
 def join_error(page):
     go(page, "/forms.php?action=enroll")
     page.fill("input[name=cid]", "1")
+    page.get_by_text("I was given a class key").click()
     page.fill("input[name=ekey]", "river24")
     page.locator("input[name=ekey]").press("Enter")
     page.wait_for_load_state("networkidle")
@@ -119,7 +118,7 @@ def quiz_answered(page):
             page.locator("input[name=qn%d][value='%s']" % (i, value)).check()
         settle(page)
     # the answers are saved a few seconds after the last one is picked
-    page.wait_for_selector(".completion-summary:has-text('Saved.')")
+    page.wait_for_selector(".completion-summary:has-text('answered and saved')")
 
 
 def quiz_confirm(page):
@@ -144,7 +143,7 @@ def create_empty(page):
     """Creates an assignment in the empty course and stops where the teacher adds questions."""
     create_form(page)
     page.get_by_label("Assignment name").fill("Week 1 practice")
-    page.get_by_role("button", name="Next: add questions").click()
+    page.get_by_role("button", name="Next: pick questions").click()
     page.wait_for_load_state("networkidle")
     page.wait_for_timeout(1500)
 
@@ -187,13 +186,14 @@ def students_added(page):
     """Follow the app's way of adding students from an empty roster."""
     add_students_form(page)
     page.get_by_label("Type or paste").fill("Ana Lopez\nBen Carter")
-    page.get_by_role("button", name="Add students").click()
+    page.get_by_role("button", name="Add 2 students").click()
     page.wait_for_load_state("networkidle")
 
 
 def joined(page):
     go(page, "/forms.php?action=enroll")
     page.fill("input[name=cid]", "1")
+    page.get_by_text("I was given a class key").click()
     page.fill("input[name=ekey]", "river42")
     page.locator("input[name=ekey]").press("Enter")
     page.wait_for_load_state("networkidle")
@@ -202,7 +202,7 @@ def joined(page):
 def library_chosen(page):
     """New assignment, then pick the starter library so its questions are listed."""
     create_empty(page)
-    page.get_by_role("button", name="Choose libraries").click()
+    page.get_by_role("button", name="Change the library").click()
     frame = page.frame_locator("iframe")
     name = frame.get_by_text("Algebra 1 - Starter Questions").first
     name.wait_for()
@@ -219,7 +219,7 @@ def published(page):
     create_empty(page)
     for index in range(3):
         page.locator("#selq tbody input[type=checkbox]").nth(index).check()
-    page.get_by_role("button", name="Add selected questions").click()
+    page.get_by_role("button", name="Add to assignment").click()
     page.wait_for_timeout(2500)
     page.get_by_role("button", name="Assign to students").click()
     page.wait_for_load_state("networkidle")
@@ -350,6 +350,9 @@ def restore():
 
 def shoot(page, path, cap):
     page.wait_for_timeout(400)
+    # a bar that stays at the foot of the window would lie across the middle of a picture of the whole page
+    if page.evaluate("document.documentElement.scrollHeight > innerHeight"):
+        page.add_style_tag(content=".stem-bottom-bar, #addbar, .gb-savebar { position: static !important }")
     page.screenshot(path=path, full_page=True)
     image = Image.open(path)
     if image.height > cap:

@@ -1239,8 +1239,8 @@ function updateqgrpcookie() {
 // how many questions and points so far, wherever the page says it: some of it comes after the list's own script
 var assignmentTotals = [0, 0];
 function showTotals() {
-    $("#pttotal, [data-stem-points-total]").text(assignmentTotals[1]);
-    $("[data-stem-questions]").text(assignmentTotals[0] === 1 ? _("1 question") : _("%d questions").replace("%d", assignmentTotals[0]));
+    $("#pttotal").text(assignmentTotals[1]);
+    $("[data-stem-picked]").text(_("%d picked").replace("%d", assignmentTotals[0]));
 }
 $(showTotals);
 
@@ -1303,15 +1303,11 @@ function generateTable() {
         return item[0] == "text" ? all : all.concat(item.length < 6 ? item[2] : [item]);
     }, []);
     var allsame = samefor.length > 1 && samefor.every(function (q) { return (q[7] & 256) == 256; });
-    if (allsame) {
-        html += '<p class="stem-list-note">' + _("Every student gets the same numbers in these questions.") + '</p>';
-    }
-
     html += "<table cellpadding=5 class='gb questions-in-assessment" + (beentaken ? " stem-started" : "") + "'><thead><tr>";
     if (!beentaken) {
         html += "<th><span class='sr-only'>Select</span></th>";
     }
-    html += "<th>" + _("Order") + "</th>";
+    html += "<th><span aria-hidden='true'>#</span><span class='sr-only'>" + _("Order") + "</span></th>";
     //return "<span onclick=\"toggleCollapseTextSegments();//refreshTable();\" style=\"color: grey; font-weight: normal;\" >[<span id=\"collapseexpandsymbol\">"+this.getCollapseExpandSymbol()+"</span>]</span>";
     html += "<th>" + _("Question");
     html +=
@@ -1322,7 +1318,7 @@ function generateTable() {
         "</th><th class='stem-qid'>" +
         _("Avg Time") +
         "</th>";
-    html += "<th>" + _("Points");
+    html += "<th class='stem-qpts'>" + _("Points");
     if (!beentaken) {
         html +=
             "<br/><span class=small><label>" +
@@ -1410,7 +1406,7 @@ function generateTable() {
                 if (curisgroup) {
                     if (j == 0) {
                         html +=
-                            "<td>Q" +
+                            "<td>" +
                             (curqnum + 1) +
                             "</td><td colspan=" +
                             (totalcols - 4) +
@@ -1453,12 +1449,12 @@ function generateTable() {
                         html += '</ul></div></td>';
                         html += "</tr><tr class=" + curclass + ">";
                     }
-                    html += "<td>&nbsp;Q" + (curqnum + 1) + "-" + (j + 1);
+                    html += "<td>&nbsp;" + (curqnum + 1) + "-" + (j + 1);
                 } else if (curistext) {
                     //html += "<td>Text"+(text_segment_count+1);
                     html += "<td>" + ms;
                 } else {
-                    html += "<td>Q" + (curqnum + 1);
+                    html += "<td>" + (curqnum + 1);
                 }
                 html +=
                     '<input type=hidden id="qc' +
@@ -2105,10 +2101,10 @@ function generateTable() {
         alt = 1 - alt;
     }
     html += "</tbody></table>";
-    html +=
-        '<div class="stem-list-actions"><button type="button" onclick="addtextsegment()" title="' +
-        _("Insert Instructions or Video for Question") +
-        '" id="add-text-button"><span class="icon-plus" style="font-size:0.8em"></span> ' + _('Add instructions') + '</button>';
+    if (allsame) {
+        html += '<p class="stem-list-note">' + _("Every student gets the same numbers in these questions.") + '</p>';
+    }
+    html += '<div class="stem-list-actions">'; // Add instructions is in the page's More menu
     if (text_segment_count > 1) {
         html +=
             ' <div class="text-segment-icon text-segment-iconglobal"><button id="edit-buttonglobal" type="button" title="' +

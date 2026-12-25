@@ -39,7 +39,7 @@ if ($overwriteBody==1) {
 	    [
 	        _('Grading'),
 	        [
-	            ['report-ungraded.php', _('To grade')],
+	            ['report-ungraded.php', _('Grade work')],
 	            ['report-missingwork.php', _('Missing assignments')],
 	            ['report-recentchg.php', _('Recent submissions')],
 	            ['outcomereport.php', _('Learning outcomes')],

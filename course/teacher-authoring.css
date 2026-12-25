@@ -609,8 +609,7 @@ body.teacher-authoring-body {
    labelTableCells() helper in general.js supplies data-label/cardtitle. */
 @media (max-width: 760px) {
     .teacher-authoring .authoring-card {
-        padding: 15px;
-        border-radius: var(--ta-radius);
+        padding: 1rem;
     }
     .teacher-authoring .quick-start-grid {
         grid-template-columns: minmax(0, 1fr);
@@ -664,9 +663,6 @@ body.teacher-authoring-body {
     .teacher-authoring {
         padding-inline: 0;
     }
-    .teacher-authoring .authoring-card {
-        padding: 13px;
-    }
     .teacher-authoring .part-point-row {
         grid-template-columns: minmax(0, 1fr);
         gap: 5px;
@@ -699,13 +695,6 @@ body.teacher-authoring-body {
 .teacher-authoring #curqtbl th:last-child { text-align: right; }
 .teacher-authoring #curqform .stickyonscroll:not(:has(button, a)):has(#submitnotice:empty) { display: none; }
 
-/* the state of the assignment, in one line under its name */
-.stem-paper-shell .stem-state {
-    max-width: none;
-    margin: -.5rem 0 1rem;
-    color: var(--ta-muted);
-}
-.stem-paper-shell .stem-state .stem-bit { white-space: nowrap; }
 /* students have started: what can still be done, on one line */
 .teacher-authoring .stem-locked {
     display: flex;
@@ -714,11 +703,12 @@ body.teacher-authoring-body {
     justify-content: space-between;
     gap: .5rem 1rem;
 }
-.teacher-authoring .stem-locked p { margin: 0; }
+.stem-paper-shell .midwrapper .stem-locked > p { max-width: none; margin: 0; padding: 0; }
+.teacher-authoring .stem-locked > p:first-child { flex: 1 1 18rem; }
 .teacher-authoring .stem-locked-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .stem-paper-shell .midwrapper .stem-locked-actions > * { margin: 0; }
 
-/* the library's heading: its name and how many questions, then the two ways to get others */
+/* the library's heading: which one it is, how many questions, and a way to another */
 .teacher-authoring .stem-library-head {
     display: flex;
     flex-wrap: wrap;
@@ -728,56 +718,48 @@ body.teacher-authoring-body {
     margin-block-end: .75rem;
     scroll-margin-top: .5rem;
 }
-.teacher-authoring .stem-library-head > div:first-child { flex: 1 1 14rem; min-width: 0; }
+.teacher-authoring .stem-library-head > h2 { margin: 0; }
 .teacher-authoring .stem-library-name {
     display: flex;
+    flex: 1 1 14rem;
+    min-width: 0;
     flex-wrap: wrap;
     align-items: baseline;
     gap: 0 .6rem;
     max-width: none;
-    margin: .1rem 0 0;
+    margin: 0;
 }
 .teacher-authoring #libnames { overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
 .teacher-authoring .stem-library-open #libnames { white-space: normal; }
 .teacher-authoring #stem-library-count { color: var(--ta-muted); }
-/* a library just chosen says so where it is named */
-.teacher-authoring .stem-just-chosen {
-    inline-size: fit-content;
-    max-inline-size: 100%;
-    padding: .15rem .6rem;
-    border: 1px solid var(--stem-done-edge);
-    border-radius: var(--ta-radius);
-    background: var(--stem-done-fill);
+@media (max-width: 640px) {
+    .stem-paper-shell .midwrapper .stem-locked-actions { flex: 1 1 100%; }
+    body.stem-paper-shell .midwrapper .teacher-authoring .stem-locked-actions > :is(a, button) { flex: 1 1 auto; padding-inline: .25rem; white-space: nowrap; }
+    /* one line says where the questions come from */
+    .teacher-authoring .stem-library-head { display: block; }
+    .stem-paper-shell .teacher-authoring .stem-library-head > h2 { display: inline; font: 600 1rem/1.5 var(--stem-ui-font); }
+    .stem-paper-shell .teacher-authoring .stem-library-name { display: inline; padding: 0; }
+    .teacher-authoring #libnames { display: inline; white-space: normal; }
+    .teacher-authoring #stem-library-count { display: none; }
 }
-.teacher-authoring .stem-just-chosen #libnames { font-weight: 600; }
-.teacher-authoring .stem-library-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-.stem-paper-shell .midwrapper :is(.stem-library-actions, .stem-list-actions) > * { margin: 0; }
+/* a library just chosen says so where it is named, for a moment and without moving anything */
+.teacher-authoring .stem-just-chosen #libnames { border-radius: var(--ta-radius); animation: stem-just-chosen 4s ease-out both; }
+@keyframes stem-just-chosen {
+    0%, 60% { background: var(--stem-done-fill); box-shadow: 0 0 0 .3rem var(--stem-done-fill); }
+}
+.stem-paper-shell .midwrapper .stem-list-actions > * { margin: 0; }
 .teacher-authoring .question-bank-card .quick-question-card { margin-block-end: .75rem; }
 .stem-paper-shell .teacher-authoring a.stem-danger-link { color: var(--stem-danger); }
-.teacher-authoring .stem-list-note { max-width: none; margin: 0 0 .5rem; }
-.stem-paper-shell .mainbody .teacher-authoring a.authoring-button:has(> .stem-long) { gap: 0; }
+.stem-paper-shell .teacher-authoring .stem-list-note { max-width: none; margin: .75rem 0 0; padding: 0; }
 .teacher-authoring .stem-tool-panel p { margin: 0 .5rem .25rem; }
 
 @media (max-width: 640px) {
-    /* the page's two or three buttons share one row */
-    .stem-paper-shell .midwrapper .stem-title-actions.stem-one-line {
-        flex-direction: row;
-        flex-wrap: nowrap;
-        inline-size: 100%;
-        margin-block: 0 .75rem;
-        gap: .5rem;
-    }
-    .stem-paper-shell .midwrapper .stem-title-actions.stem-one-line > * { flex: 1 1 0; inline-size: auto; }
-    .teacher-authoring .stem-long { display: none; }
-    .stem-paper-shell .midwrapper .stem-title-actions.stem-one-line > .stem-menu-button > summary { inline-size: 100%; }
-    .stem-paper-shell .teacher-authoring .stem-state { margin: 0 0 .75rem; }
-    .teacher-authoring .stem-library-actions { flex: 1 1 100%; }
-    .teacher-authoring .stem-library-actions > * { flex: 1 1 auto; padding-inline: .6rem !important; }
-    .teacher-authoring .stem-locked-actions { flex: 1 1 100%; }
-    .stem-paper-shell .midwrapper .stem-locked-actions > * { flex: 1 1 auto; inline-size: auto !important; padding-inline: .6rem !important; }
     /* the search box, Search and Filters share one row */
-    .teacher-authoring .searchbar > div:not([hidden]) { flex: 1 1 100%; flex-wrap: nowrap; }
+    .teacher-authoring .searchbar > div:not([hidden]) { flex: 1 1 100%; }
     .teacher-authoring #searchwrap { flex: 1 1 0; min-width: 0; }
     .stem-paper-shell .teacher-authoring #searchbtngrp { flex: none; }
     .stem-paper-shell .midwrapper .teacher-authoring #searchbtngrp > button { padding-inline: .6rem; }
 }
+/* one word at the end of a line, with the room of a button around it */
+#stem-library-change { position: relative; }
+#stem-library-change::before { content: ""; position: absolute; inset: -10px -8px; }
