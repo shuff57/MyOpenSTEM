@@ -1,5 +1,6 @@
 <?php
-// Loads the written questions into a local review stack: libraries, a course, one assignment per section.
+// Loads the written questions into a local review stack: libraries, a course, and for each section one
+// assignment for the problem set and one for the examples and Try It Now items.
 // Safe to run again after editing a question (same unique id, updated in place). Run by seed.sh:
 //   php seed.php <work dir>   (review teacher's password on stdin)
 if (PHP_SAPI !== 'cli') {
@@ -60,6 +61,14 @@ function library(string $name, int $parent, int $owner): int {
 }
 $chapter = library("Chapter {$book['chapter']}", library($book['book'], 0, $owner), $owner);
 
+// Taken from the manifest, not from what is written so far, so a name stays the same as a chapter fills in.
+$kinds = [];
+foreach (seedManifest($work) as $id => $row) {
+    if (preg_match('/-(ex|tin)\d+$/', $id, $m)) {
+        $kinds[$row['section']][$m[1]] = true;
+    }
+}
+
 $sets = $kept = [];
 foreach ($questions as $id => $q) {
     $row = ['description' => $q['TITLE'], 'qtype' => $q['TYPE'], 'control' => $q['CONTROL'], 'qtext' => $q['QTEXT']];
@@ -79,7 +88,15 @@ foreach ($questions as $id => $q) {
     if (!one('SELECT id FROM imas_library_items WHERE libid=? AND qsetid=?', [$lib, $qsid])) {
         ins('imas_library_items', ['libid' => $lib, 'qsetid' => $qsid, 'ownerid' => $owner, 'lastmoddate' => $now]);
     }
-    $part = $q['section'] === 'Review' ? "Chapter {$book['chapter']} Review" : "Section {$q['section']}";
+    $s = $q['section'];
+    if ($s === 'Review') {
+        $part = "Chapter {$book['chapter']} Review";
+    } else if (preg_match('/-p\d+$/', $id)) {
+        $part = "$s Problem Set";
+    } else {
+        $has = $kinds[$s] ?? [];
+        $part = "$s " . (isset($has['ex'], $has['tin']) ? 'Examples and Try It Now' : (isset($has['ex']) ? 'Examples' : 'Try It Now'));
+    }
     $sets[$part][] = $qsid;
 }
 ksort($sets, SORT_NATURAL);
