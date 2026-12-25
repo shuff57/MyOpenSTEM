@@ -1,0 +1,35 @@
+# Question file
+
+One question per file, `q/<ID>.q`:
+
+    ID: 2.2-p01                  (equals the file name)
+    TITLE: 2.2 Problem 1: Cars sold per week      (book label, colon, short topic)
+    TYPE: multipart              (number | calculated | choices | multans | matching | string | essay | multipart)
+    NOTES: optional, one line: anything the teacher should know
+    === CONTROL
+    question code (PHP-like; statements on their own lines)
+    === QTEXT
+    HTML of the question; `$answerbox` where the box goes (`$answerbox[0]` ... for multipart)
+    === BOOK
+    the item's wording and the book's answer, shortened only if very long
+
+## Versions
+
+- CONTROL has exactly one line `$v = rand(0,N)` with N of 3 or more. Every other value comes from `$v`
+  (`$x = array(...)`, then `$y = $x[$v]`). No other random calls; options are shuffled by the engine.
+- Version 0 is the book's own scenario and numbers. Versions 1..N are new ones testing the same idea at the
+  same difficulty. Check the answer for every version.
+- Four or more data sets (six is better for computation). Keep answers clean; tables add up.
+- A header `FIXED: reason` allows fewer than 4 versions, only when variation is meaningless.
+
+## Code and text
+
+- A literal dollar sign is `\$` in both CONTROL strings and QTEXT.
+- Math goes in backticks as AsciiMath (`` `bar x = 3.2` ``).
+- Join a list for display with `arraytolist($a,true)`; `implode` and `array_slice` are rejected.
+- Only `loadlibrary("stats")` may be loaded. Do not set `$showanswer`. No JavaScript, no outside images.
+
+## Done means
+
+The check command reports `failed 0`, you have read every version's keyed answer in the dump against the
+item, and each WARN line is fixed or explained in `NOTES`.

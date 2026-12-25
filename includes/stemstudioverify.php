@@ -335,7 +335,7 @@ function stemStudioVerification(array $item): ?string {
     // Older imported drafts can carry a seal issued before the section check.
     if (!empty($item['worksheetImport']) && stemStudioStandaloneMentalMath($item['prompt']??'')!==null) return null;
     $plain=stemStudioPlainProblem($item['prompt']??'');
-    $simple=($item['type']??'')==='essay' && !array_intersect(['diagram','figure','parts','variants','sourceWarning','sigfigs','domainmin','domainmax','tolerance'],array_keys($item));
+    $simple=($item['type']??'')==='essay' && !array_intersect(['diagram','figure','chart','parts','variants','sourceWarning','sigfigs','domainmin','domainmax','tolerance'],array_keys($item));
     if ($simple && ($power=stemStudioPowerKey($plain))!==null) {
         return $power===($item["referenceKey"]??null)?"Positive exponent simplification":null;
     }
@@ -362,7 +362,7 @@ function stemStudioVerification(array $item): ?string {
             'reconciled'=>'Independent AI solution with additional checks',
             default=>null
         };
-    foreach (['diagram','figure','variants','sigfigs','sourceWarning','tolerance','domainmin','domainmax'] as $field)
+    foreach (['diagram','figure','chart','variants','sigfigs','sourceWarning','tolerance','domainmin','domainmax'] as $field)
         if (isset($item[$field]) && $item[$field]!=='' && $item[$field]!==false) return null;
     $s=$plain;
     $type=$item['type']??'';
@@ -581,7 +581,7 @@ function stemStudioPowerKey(string $text): ?string {
 // Accept only a complete, single equation and an exact point on the y-axis.
 function stemStudioSlopeInterceptMatches(array $q): bool {
     if (($q['type']??null)!=='essay' || empty($q['worksheetImport']) || !empty($q['slopeConflict']) ||
-        array_intersect(['figure','diagram','parts','variants','units','tolerance','sigfigs','domainmin','domainmax'],array_keys($q))) return false;
+        array_intersect(['figure','diagram','chart','parts','variants','units','tolerance','sigfigs','domainmin','domainmax'],array_keys($q))) return false;
     $prompt=stemStudioPlainProblem($q['prompt']??'');
     $key=stemStudioPlainProblem($q['referenceKey']??'');
     if (!preg_match('~^Find the slope and (?:the )?y-intercept of (?:each|the) line\. y\s*=\s*(-?)([1-9]\d{0,4})?(?:/([1-9]\d{0,4}))?\s*x(?:\s*([+-])\s*(\d{1,5}))?$~iD',$prompt,$m) ||
