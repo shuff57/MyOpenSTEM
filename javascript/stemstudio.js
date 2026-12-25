@@ -225,6 +225,29 @@ import {builder} from './stemstudio-builder.js?v=38';
         }).disabled = rows[0].length <= 1;
     }
 
+    // Charts the server draws from these values; it checks them when the draft is checked.
+    const chartable = ['number', 'numfunc', 'string', 'choices', 'multans', 'matching', 'essay', 'multipart'];
+    const chartTypes = {histogram: 'Histogram', bar: 'Bar graph', pie: 'Pie chart', box: 'Box plot', dot: 'Dot plot', stem: 'Stem-and-leaf plot'};
+
+    function editChart(item, controls) {
+        const set = key => value => { item[key] = value; invalidateDraft(); };
+        field(controls, 'Chart', item.chart || '', value => {
+            if (value) item.chart = value;
+            else for (const key of ['chart', 'chartdata', 'chartlabels', 'charttitle', 'chartstart', 'chartwidth']) delete item[key];
+            invalidateDraft();
+            renderDraft();
+        }, {choices: {'': 'None', ...chartTypes}});
+        if (!item.chart) return;
+        const counted = ['bar', 'pie'].includes(item.chart);
+        if (counted) field(controls, 'Chart labels, separated by |', item.chartlabels, set('chartlabels'));
+        field(controls, counted ? 'Counts, separated by commas' : 'Data values, separated by commas', item.chartdata, set('chartdata'), {rows: 2});
+        if (item.chart !== 'pie') field(controls, 'Axis label', item.charttitle, set('charttitle')).maxLength = 40;
+        if (item.chart === 'histogram') field(controls, 'First class starts at', item.chartstart, set('chartstart'));
+        if (['histogram', 'dot'].includes(item.chart)) {
+            field(controls, item.chart === 'dot' ? 'Step between dots (default 1)' : 'Class width', item.chartwidth, set('chartwidth'));
+        }
+    }
+
     function editQuestion(item, parent, index, siblings, part = false, pooled = 0) {
         const card = node('fieldset', null, parent);
         const legend=node('legend', (part ? 'Part ' : 'Question ') + (index + 1), card);
@@ -249,6 +272,7 @@ import {builder} from './stemstudio-builder.js?v=38';
             field(controls, 'Library section', item.librarySection, value => { item.librarySection = value; session.change(); }).maxLength = 160;
             if (item.figure && !item.diagram) field(controls, 'Shared figure', item.figure || '', value => { item.figure = value; invalidateDraft(); },
                 {choices: {'': 'None', wave: 'Wave graph', heating: 'Heating curve', punnett: 'Punnett square'}});
+            if (!item.figure && !item.diagram && !item.bestOf && chartable.includes(item.type)) editChart(item, controls);
         }
         if (!pooled) field(controls, 'Points', item.points, value => { item.points = Number(value); invalidateDraft(); }, {type: 'number', min: part ? 0.01 : 1});
         field(card, item.type === 'string' ? 'Prompt with ___ for the blank' : 'Prompt', item.prompt,
@@ -462,6 +486,17 @@ import {builder} from './stemstudio-builder.js?v=38';
         rendered.innerHTML = item.html;
         renderWorksheetTex?.(rendered);
         window.rendermathnode?.(rendered);
+        // Graph scripts draw on page load; these were added afterwards, once the card is on the page.
+        requestAnimationFrame(() => {
+            window.drawPics?.(rendered);
+            // A preview column can be narrower than the chart: scale the drawing down to fit.
+            for (const svg of rendered.querySelectorAll('.studio-chart svg')) {
+                const width = parseFloat(svg.getAttribute('width')), height = parseFloat(svg.getAttribute('height'));
+                if (!width || !height) continue;
+                svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+                Object.assign(svg.style, {width: '100%', maxWidth: width + 'px', height: 'auto'});
+            }
+        });
     }
 
     function showChecks(checks, requireWrittenRubrics = false) {

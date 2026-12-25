@@ -1,0 +1,385 @@
+<?php
+// Run by check.sh in a throwaway container (no web server, no database). Renders every version of each
+// question in the real engine, scores the keyed answer (must be full credit) and blank and wrong answers
+// (must be zero).
+//   php check.php <work dir> [--dump] [--blind] [ID or prefix ...]
+// --blind writes review/blind.txt (questions without keys) and review/keys.txt for compare.py.
+if (PHP_SAPI !== 'cli') {
+    exit;
+}
+define('SIM_NAME', 'stats');
+require dirname(__DIR__, 2) . '/tests/sim_engine.php';
+require __DIR__ . '/parse.php';
+$_SESSION['mathdisp'] = $_SESSION['userprefs']['mathdisp'] = 9;
+
+$args = array_slice($argv, 1);
+$work = rtrim((string)array_shift($args), '/');
+$dump = in_array('--dump', $args, true);
+$blind = in_array('--blind', $args, true);
+$only = array_values(array_diff($args, ['--dump', '--blind']));
+$manifest = seedManifest($work);
+$warnings = [];
+set_error_handler(function ($no, $msg, $file, $line) use (&$warnings) {
+    if (str_contains($file, "eval()'d")) {
+        $warnings[] = "$msg (question code line $line)";
+    }
+    return true;
+});
+
+function norm(string $html): string {
+    $html = preg_replace('~<(br|/p|/li|/tr|/div|/caption)\b[^>]*>~i', ' ', $html);
+    return trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8')));
+}
+
+// [name => [value => label]] for radios, checkboxes, pull-downs and matching rows.
+function inputs(string $html): array {
+    $dom = new DOMDocument();
+    @$dom->loadHTML('<?xml encoding="utf-8"?><div>' . $html . '</div>');
+    $xp = new DOMXPath($dom);
+    $out = [];
+    foreach ($xp->query('//input[@type="radio" or @type="checkbox"]') as $in) {
+        $name = preg_replace('/\[\d+\]$/', '', $in->getAttribute('name'));
+        $label = $xp->query('//label[@for="' . $in->getAttribute('id') . '"]')->item(0);
+        $out[$name][$in->getAttribute('value')] = $label ? norm($dom->saveHTML($label)) : '';
+    }
+    foreach ($xp->query('//select') as $sel) {
+        foreach ($xp->query('.//option', $sel) as $o) {
+            if ($o->getAttribute('value') !== '-' && $o->getAttribute('value') !== '') {
+                $out[$sel->getAttribute('name')][$o->getAttribute('value')] = norm($dom->saveHTML($o));
+            }
+        }
+    }
+    return $out;
+}
+
+// What a reader sees: graphs become their text alternative, so keys can be checked from text alone.
+function textView(string $html): string {
+    $html = preg_replace('~<img[^>]*alt="([^"]*)"[^>]*>~i', ' [image: $1] ', $html);
+    $html = preg_replace('~<embed\b.*?/>~is', ' [graph] ', $html);
+    $html = preg_replace('~<input[^>]*type="?text"?[^>]*>~i', ' ____ ', $html);
+    $html = preg_replace('~<textarea\b.*?</textarea>~is', ' [essay box] ', $html);
+    $html = preg_replace('~<select\b.*?</select>~is', ' [pick] ', $html);
+    $html = preg_replace('~<input[^>]*type=(radio|checkbox)[^>]*>~i', ' ( ) ', $html);
+    $html = preg_replace('~</t[dh]>~i', ' | ', $html);
+    $html = preg_replace('~<(br|/p|/li|/tr|/div|/caption|/table)\b[^>]*>~i', "\n", $html);
+    $text = html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8');
+    return trim(preg_replace(['/[ \t]+/', '/\n\s*\n+/'], [' ', "\n"], $text));
+}
+
+function show(array $row, int $seed): array {
+    global $DBH;
+    $a = new AssessStandalone($DBH);
+    $a->setQuestionData(1, $row);
+    $a->setState(engineState($seed));
+    return [$a, $a->displayQuestion(0, ['printformat' => true, 'hideans' => true, 'includeans' => true,
+        'showallparts' => true, 'showhints' => 0])];
+}
+
+$letter = fn(int $i) => chr(97 + $i);
+$files = glob("$work/q/*.q");
+natsort($files);
+$failed = $warned = $checked = 0;
+$blindText = $keyFile = '';
+foreach ($files as $file) {
+    $id = basename($file, '.q');
+    if ($only && !array_filter($only, fn($p) => str_starts_with($id, $p))) {
+        continue;
+    }
+    $checked++;
+    $errors = $notes = $byPart = $longest = $seen = [];
+    try {
+        $q = seedParse($file, $manifest);
+    } catch (RuntimeException $e) {
+        echo "FAIL $id: {$e->getMessage()}\n";
+        $failed++;
+        continue;
+    }
+    if ($dump) {
+        echo "\n######## $id · {$q['TITLE']} ({$q['TYPE']}, {$q['versions']} versions)\n";
+    }
+    for ($v = 0; $v < $q['versions']; $v++) {
+        $control = preg_replace('/^\s*\$v\s*=\s*rand\([^)]*\).*$/m', '$v = ' . $v, $q['CONTROL']);
+        $row = ['id' => 1, 'qtype' => $q['TYPE'], 'qtext' => $q['QTEXT'], 'control' => $control, 'qcontrol' => '',
+            'answer' => '', 'solution' => '', 'solutionopts' => 0, 'extref' => '', 'hasimg' => 0, 'ownerid' => 1,
+            'license' => 1, 'userights' => 0, 'deleted' => 0, 'a11yalt' => 0, 'a11yalttype' => 0, 'avgtime' => 0,
+            'broken' => 0, 'lastmoddate' => 0, 'description' => $q['TITLE']];
+        foreach ([11, 4242] as $seed) {
+            $at = "version $v seed $seed";
+            $warnings = [];
+            $_POST = [];
+            try {
+                ob_start();
+                [$engine, $r] = show($row, $seed);
+                $noise = trim(ob_get_clean());
+            } catch (Throwable $e) {
+                ob_get_level() && ob_end_clean();
+                $errors[] = "$at: " . $e->getMessage();
+                break 2;
+            }
+            $html = (string)($r['html'] ?? '');
+            foreach (array_merge((array)($r['errors'] ?? []), $engine->getQuestion()->getErrors(), $warnings, $noise ? [$noise] : []) as $e) {
+                $errors[] = "$at: " . trim(strip_tags(is_string($e) ? $e : json_encode($e)));
+            }
+            $view = textView($html);
+            // A leftover variable name; money is written as \$ in the source and shows as "$12".
+            if (preg_match('/\$[A-Za-z_]\w*|\{\$/', $view, $m)) {
+                $errors[] = "$at: unresolved variable {$m[0]}";
+            }
+            $ans = $r['jsparams']['ans'] ?? [];
+            $types = $q['TYPE'] === 'multipart' ? $q['anstypes'] : [$q['TYPE']];
+            $opts = inputs($html);
+            $key = $wrong = $keyText = $blindKey = $choicesShown = $numeric = [];
+            foreach ($types as $i => $type) {
+                $name = 'qn' . ($q['TYPE'] === 'multipart' ? 1000 + $i : 0);
+                if (!str_contains($html, $name)) {
+                    $errors[] = "$at: part " . ($i + 1) . " has no answer box in the question text";
+                    continue;
+                }
+                if ($type === 'essay') {
+                    $keyText[$i] = 'teacher-graded';
+                    continue;
+                }
+                $a = $ans[$i] ?? null;
+                if ($a === null || $a === '') {
+                    $errors[] = "$at: part " . ($i + 1) . " has no keyed answer";
+                    continue;
+                }
+                $labels = $opts[$name] ?? [];
+                if ($type === 'choices' || $type === 'multans') {
+                    if (count($labels) < 2 || count(array_unique($labels)) !== count($labels) || in_array('', $labels, true)) {
+                        $errors[] = "$at: part " . ($i + 1) . " options empty or duplicated: " . json_encode(array_values($labels), JSON_UNESCAPED_UNICODE);
+                        continue;
+                    }
+                    $choicesShown[$i] = array_values($labels);
+                }
+                if ($type === 'choices') {
+                    $want = norm(preg_replace('/^\s*[A-Z]{1,2}:\s*/', '', (string)$a));
+                    $val = array_search($want, $labels, true);
+                    if ($val === false) {
+                        $errors[] = "$at: part " . ($i + 1) . " cannot find keyed option '$want'";
+                        continue;
+                    }
+                    $key[$i] = [$name => (string)$val];
+                    $keyText[$i] = $want;
+                    $blindKey[$i] = $letter(array_search((string)$val, array_map('strval', array_keys($labels)), true));
+                    $others = array_diff_key($labels, [$val => true]);
+                    $next = max(array_map('mb_strlen', $others));
+                    if (mb_strlen($want) > 1.3 * $next && mb_strlen($want) - $next > 15) {
+                        $longest[$i] = ($longest[$i] ?? 0) + 1;
+                    }
+                    foreach (array_keys($others) as $other) {
+                        $wrong[$i][] = [$name => (string)$other];
+                    }
+                } elseif ($type === 'multans') {
+                    $want = array_values(array_filter(array_map('norm', preg_split('~<br\s*/?>~i', (string)$a))));
+                    $sel = [];
+                    foreach ($want as $w) {
+                        $val = array_search($w, $labels, true);
+                        if ($val === false) {
+                            $errors[] = "$at: part " . ($i + 1) . " cannot find keyed option '$w'";
+                        } else {
+                            $sel[$val] = (string)$val;
+                        }
+                    }
+                    $key[$i] = [$name => $sel];
+                    sort($want);
+                    $keyText[$i] = implode(' + ', $want);
+                    $picked = [];
+                    foreach (array_keys(array_values($labels)) as $n) {
+                        if (isset($sel[array_keys($labels)[$n]])) {
+                            $picked[] = $letter($n);
+                        }
+                    }
+                    $blindKey[$i] = implode(',', $picked);
+                    if (count($sel) < count($labels)) {
+                        $wrong[$i][] = [$name => array_combine(array_keys($labels), array_map('strval', array_keys($labels)))];
+                    }
+                } elseif ($type === 'matching') {
+                    $letters = preg_split('/\s+/', trim(strip_tags((string)$a)));
+                    $post = $rot = $shown = $inOrder = [];
+                    $n = 0;
+                    preg_match_all('~<li><span class="matchletter">.*?</span>\s*[a-z]+\.</span>(.*?)</li>~s', $html, $mm);
+                    $choices = array_map('norm', $mm[1]);
+                    preg_match_all('~<label for="' . $name . '-(\d+)">(.*?)</label>~s', $html, $rows);
+                    foreach ($letters as $rowNumber => $l) {
+                        $val = ord($l) - 97;
+                        $post["$name-$rowNumber"] = (string)$val;
+                        $n = max($n, count($opts["$name-$rowNumber"] ?? []));
+                        $pos = array_search((string)$rowNumber, $rows[1], true);
+                        $shown[] = norm($rows[2][$pos] ?? '?') . ' -> ' . ($choices[$val] ?? $l);
+                        $inOrder[$pos === false ? $rowNumber : $pos] = $l;
+                    }
+                    ksort($inOrder);
+                    foreach ($post as $k => $val) {
+                        $rot[$k] = (string)(($val + 1) % max(1, $n));
+                    }
+                    $key[$i] = $post;
+                    sort($shown);
+                    $keyText[$i] = implode('; ', $shown);
+                    $blindKey[$i] = implode(',', $inOrder);
+                    $wrong[$i][] = $rot;
+                } else {
+                    $first = trim(preg_split('/\s+or\s+/', strip_tags(html_entity_decode((string)$a)))[0]);
+                    $key[$i] = [$name => $first];
+                    $keyText[$i] = $blindKey[$i] = strip_tags(html_entity_decode((string)$a));
+                    if ($type !== 'string') {
+                        $numeric[$i] = [$name, $first];
+                    }
+                    if ($type === 'string') {
+                        $wrong[$i][] = [$name => 'zzzz'];
+                    } else {
+                        $num = is_numeric(str_replace(',', '', $first)) ? (float)str_replace(',', '', $first) : null;
+                        $wrong[$i][] = [$name => $num === null ? '987654' : (string)($num + max(1, abs($num) * 0.2))];
+                        if ($num !== null && $num != 0) {
+                            $wrong[$i][] = [$name => (string)(-$num)];
+                        }
+                    }
+                }
+            }
+            $score = function (int $i, array $post) use ($DBH, $row, $seed, &$errors, $at) {
+                $_POST = $post;
+                try {
+                    $engine = new AssessStandalone($DBH);
+                    $engine->setQuestionData(1, $row);
+                    $engine->setState(engineState($seed));
+                    ob_start();
+                    $res = $engine->scoreQuestion(0, [$i => true]);
+                    ob_end_clean();
+                } catch (Throwable $e) {
+                    ob_get_level() && ob_end_clean();
+                    $errors[] = "$at: scoring part " . ($i + 1) . ': ' . $e->getMessage();
+                    return null;
+                }
+                return (float)($res['raw'][$i] ?? 0);
+            };
+            foreach ($key as $i => $post) {
+                $got = $score($i, $post);
+                if ($got !== null && $got < 0.999) {
+                    $errors[] = "$at: part " . ($i + 1) . " keyed answer scores $got: " . json_encode($post, JSON_UNESCAPED_UNICODE);
+                }
+                if ($score($i, []) > 0.001) {
+                    $errors[] = "$at: part " . ($i + 1) . ' blank answer earns credit';
+                }
+                foreach ($wrong[$i] ?? [] as $bad) {
+                    if ($score($i, $bad) > 0.999) {
+                        $errors[] = "$at: part " . ($i + 1) . ' wrong answer earns full credit: ' . json_encode($bad);
+                    }
+                }
+            }
+            // Rounding: the answer rounded as the prompt asks must pass; one step off must not.
+            foreach ($numeric as $i => [$name, $text]) {
+                if (!is_numeric($text)) {
+                    continue;
+                }
+                $value = (float)$text;
+                $segments = preg_split('/\$answerbox(?:\[\d+\])?/', $q['QTEXT']);
+                $at_part = $q['TYPE'] === 'multipart' ? $i : 0;
+                preg_match('/\$answerbox\[' . $at_part . '\]/', $q['QTEXT'], $box, PREG_OFFSET_CAPTURE);
+                $before = $box ? substr($q['QTEXT'], 0, $box[0][1]) : ($segments[0] ?? '');
+                $segment = preg_split('/\$answerbox\[\d+\]/', $before);
+                $segment = end($segment) . ' ' . ($box ? strtok(substr($q['QTEXT'], $box[0][1]), "\n") : '');
+                $places = null;
+                if (preg_match('/(\d+|one|two|three|four)\s+(?:decimal\s+)?(?:decimal )?places?/i', $segment, $m)) {
+                    $places = ['one' => 1, 'two' => 2, 'three' => 3, 'four' => 4][strtolower($m[1])] ?? (int)$m[1];
+                } else if (preg_match('/nearest (tenth|hundredth|thousandth|whole)/i', $segment, $m)) {
+                    $places = ['whole' => 0, 'tenth' => 1, 'hundredth' => 2, 'thousandth' => 3][strtolower($m[1])];
+                } else if (preg_match('/whole (number|percent)/i', $segment)) {
+                    $places = 0;
+                }
+                $exact = 0;
+                while ($exact < 7 && abs(round($value, $exact) - $value) > 1e-9) {
+                    $exact++;
+                }
+                // A count: one off is the near miss that matters.
+                if ($exact === 0 && ($q['TYPE'] === 'multipart' ? $q['anstypes'][$i] : $q['TYPE']) === 'number') {
+                    $places = 0;
+                }
+                if ($places === null) {
+                    if ($exact > 4) {
+                        $errors[] = "$at: part " . ($i + 1) . " answer $value is not exact and the prompt states no rounding";
+                        continue;
+                    }
+                    $places = $exact;
+                }
+                $good = number_format(round($value, $places), $places, '.', '');
+                if (($score($i, [$name => $good]) ?? 1) < 0.999) {
+                    $errors[] = "$at: part " . ($i + 1) . " rejects the correctly rounded answer $good (key $text)";
+                }
+                foreach ([1, -1] as $dir) {
+                    $near = number_format(round($value, $places) + $dir * 10 ** -$places, $places, '.', '');
+                    if (($score($i, [$name => $near]) ?? 0) > 0.999) {
+                        $errors[] = "$at: part " . ($i + 1) . " accepts the near miss $near (key $text)";
+                    }
+                }
+                // An unreduced fraction, where the box takes fractions.
+                if ($q['TYPE'] === 'multipart' ? ($q['anstypes'][$i] ?? '') === 'calculated' : $q['TYPE'] === 'calculated') {
+                    for ($d = 2; $d <= 1000 && $exact > 0; $d++) {
+                        if (abs(round($value * $d) / $d - $value) < 1e-9) {
+                            $fraction = (2 * (int)round($value * $d)) . '/' . (2 * $d);
+                            if (stripos($segment, 'fraction') !== false && ($score($i, [$name => $fraction]) ?? 1) < 0.999) {
+                                $errors[] = "$at: part " . ($i + 1) . " rejects the fraction $fraction (key $text)";
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+            if ($seed === 11) {
+                ksort($keyText);
+                $seen[] = $view . json_encode($keyText);
+                foreach ($keyText as $i => $t) {
+                    $byPart[$i][] = $t;
+                }
+                if ($dump) {
+                    echo "\n--- version $v" . ($v === 0 ? " (book's own values)" : '') . "\n$view\n";
+                    foreach ($keyText as $i => $t) {
+                        echo '  KEY part ' . ($i + 1) . ': ' . $t . "\n";
+                    }
+                }
+                if ($blind) {
+                    $blindText .= "\n## $id version $v\n$view\n";
+                    foreach ($choicesShown as $i => $list) {
+                        $blindText .= 'Part ' . ($i + 1) . ' options: '
+                            . implode('  ', array_map(fn($n, $o) => $letter($n) . ') ' . $o, array_keys($list), $list)) . "\n";
+                    }
+                    ksort($blindKey);
+                    foreach ($blindKey as $i => $k) {
+                        $keyFile .= "$id|$v|" . ($i + 1) . "|{$types[$i]}|$k\n";
+                        $blindText .= "Answer as: $id|$v|" . ($i + 1) . "|\n";
+                    }
+                }
+            }
+        }
+    }
+    if ($q['versions'] > 1 && count(array_unique($seen)) < 2) {
+        $errors[] = 'every version renders the same';
+    }
+    foreach ($byPart as $i => $keys) {
+        if (count($keys) > 2 && count(array_unique($keys)) === 1 && $keys[0] !== 'teacher-graded') {
+            $notes[] = 'part ' . ($i + 1) . ' has the same keyed answer in every version';
+        }
+    }
+    foreach ($longest as $i => $n) {
+        // Counted once per seed.
+        if ($n >= $q['versions']) {
+            $notes[] = 'part ' . ($i + 1) . ': the right option is clearly the longest in half the versions or more';
+        }
+    }
+    if ($errors) {
+        $failed++;
+        echo "FAIL $id\n  " . implode("\n  ", array_slice(array_values(array_unique($errors)), 0, 8)) . "\n";
+    }
+    if ($notes) {
+        $warned++;
+        echo "WARN $id\n  " . implode("\n  ", $notes) . "\n";
+    }
+}
+if ($blind) {
+    is_dir("$work/review") || mkdir("$work/review");
+    file_put_contents("$work/review/blind.txt", "Answer every 'Answer as:' line by appending your answer after the last |.\n"
+        . "Choices: the option letter. Select all: letters joined by commas. Matching: the option letter for each row, "
+        . "top to bottom, joined by commas. Otherwise the number or word.\n" . $blindText);
+    file_put_contents("$work/review/keys.txt", $keyFile);
+}
+echo "\nchecked $checked, failed $failed, warned $warned\n";
+exit($failed || !$checked ? 1 : 0);

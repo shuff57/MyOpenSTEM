@@ -10,6 +10,16 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false): string
         LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
     $xpath = new DOMXPath($doc);
     $class = 'contains(concat(" ", normalize-space(@class), " "), "%s")';
+    // A drawn chart cannot print. Its text alternative carries the same values, so print that instead
+    // of the blank plotting grid other graphs get.
+    foreach ($xpath->query('//*[' . sprintf($class, ' studio-chart ') . ']') as $chart) {
+        foreach ($xpath->query('.//embed', $chart) as $embed) {
+            $embed->parentNode->removeChild($embed);
+        }
+        foreach ($xpath->query('.//*[' . sprintf($class, ' sr-only ') . ']', $chart) as $alternative) {
+            $alternative->removeAttribute('class');
+        }
+    }
     $remove = array_map(fn($name) => sprintf($class, ' ' . $name . ' '), ['drawtools', 'sr-only', 'seqscoreresult']);
     foreach ($xpath->query('//*[' . implode(' or ', $remove) . '] | //iframe | //canvas') as $element) {
         $element->parentNode->removeChild($element);

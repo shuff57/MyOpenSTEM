@@ -1,0 +1,14 @@
+# Writing any question
+
+## Rules
+
+- Write to the student in short, plain sentences. No "Example" or "Try It Now" framing, no solution steps.
+- The question stands alone. Repeat a shared setup in full; never write "from problem 2".
+- Say the form and rounding whenever the answer is not exact.
+- Cover everything the source item asks for. Sketch and graph tasks become reading a graph, choosing one,
+  or computing the values it would show. Never ask the student to draw.
+- Grade by machine wherever possible. Use `essay` only for an explanation or design a machine cannot grade,
+  after turning what can be checked into graded parts.
+- Never invent numbers about a real study, organisation, person or cited source. Use the real figures the
+  book gives, or a plainly fictional scenario, and say which in `NOTES`.
+- If the book's answer looks wrong or debatable, key the correct one and say so in `NOTES`.
