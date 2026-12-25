@@ -197,7 +197,7 @@ browser network error).
 Fresh-user pass on the same build: all 11 journeys reached the right end state with no dead end and no serious wrong turn, one new
 Sonnet 5.6 tester each. Journeys that change data were checked in the database, and run in separate batches from
 restored data. Testers still named small doubts, so most would fail the stricter rule under "How a run is judged".
-The join tester paused at the folded class key box (listed first under "Still open"). Two testers printed their own
+The join tester paused at the folded class key box (listed first under "Still open"). One tester printed its own
 page snapshot file to find buttons; it holds what the permitted snapshot command shows.
 
 ## Result, 2026-12-23 (third run)
@@ -301,7 +301,7 @@ a later run may reopen any of it.
 - **To do and past due.** To do holds only work that can still be done. Work past due and never turned in is
   listed under it as "Past due, not turned in", with a Practice link and no Start button (run 3, 2026-12-23: it
   had no link before). "Ask for more time" beside it opens a message with the assignment named. An earlier choice to leave it out was reversed after it was missed twice.
-- **One percentage.** The gradebook gives percentages. "May need help" gives points, so the two cannot disagree.
+- **May need help** says why in words, not with a second score, so it cannot disagree with the gradebook.
 - **Saving an answer.** A typed answer is saved by itself after three seconds; "Check answer" checks one question,
   "Turn in" sends the assignment.
 - **Lost replies and stale saves were left out for data safety** (run 4). Keeping newer text through a late reply,
@@ -334,9 +334,6 @@ Declined after grading 5, with the reason:
   change the test data, not the product.
 - **Folding the tools on an empty class page** would hide copy and import from a new teacher.
 - **An answer key while grading:** the written question has no key, so this is a new feature.
-- **One date format everywhere:** the formats are app-wide. Name order already follows whether a list is sorted.
-- **"Add something else"** is the app's own add menu; changing it is a separate job.
-- **A tick box in the header of the student page's table:** "Select all / none" under it does this.
 - **A progress bar part for a retry:** a retry already has its own part and its own words.
 - **A "New" tag on feedback:** the app does not record which comments were read.
 - **"Try again" on a slow check:** a second send is not always safe. The server locks the record and compares try
@@ -351,7 +348,7 @@ Declined after grading 5, with the reason:
 - **Accepting fractions or "8/2" where a number is asked for:** that changes how answers are graded, which is set by
   the question. The message says what the question takes.
 - **Status words, links and dates.** "Open", "Past due" and "Not open yet" are dark text. In a class card the title and
-  "See names" are underlined, and so is "to grade" in the gradebook. Scores and Last Access dates underline on hover.
+  its links are underlined, and so is "to grade" in the gradebook. Scores and Last Access dates underline on hover.
 - **May need help** shows "Most urgent first."; the rule is folded under "Why are they listed?".
 - **A locked assignment** offers "Make a copy to edit". The copy starts hidden from students.
 - **Settings** pages are titled and trailed with the assignment's name.
@@ -359,10 +356,7 @@ Declined after grading 5, with the reason:
 - **Buttons for more time or excusing before a tick:** they appear when something is ticked.
 - **Answered questions** carry a tick in the corner of their number, a miss a cross; there is no key to read.
 - **Topic headings in the question library:** the questions carry no topic data.
-- **"Add something else..."** stays the existing add menu.
 - **A hint about each question's answer** before or after a mistake is content, written with the question.
-- **"Work to grade" in the trail and return button** is already there for a teacher who came from that list; work
-  opened from the gradebook goes back to the gradebook.
 - Declined earlier and still so: removing **Details** from the question header (it holds the points, the licence and the
   try history), and **uploading a class list file**.
 
@@ -379,7 +373,7 @@ From grading 8, ranked by how often the two members named it:
 - The question picker is one long flat list; grouping needs topic data the questions do not have (t3-library).
 - A slow check offers no "Try again" and leaves "Skip for now" live. Sending again needs the server to refuse older
   saves first (see "Lost replies and stale saves").
-- A question answered wrong has no mark on its number tab (s4-wrong).
+- A question answered wrong with tries left has no mark on its number tab (s4-wrong).
 - The unreadable-answer message does not name what is wrong (s4-unreadable).
 - Grades page: the action links are small on a phone, open work has no action, and it is listed last (s5-grades).
 - The gradebook's "work not graded yet counts as 0" note is hard to read and the percent looks final (t4-gradebook).
