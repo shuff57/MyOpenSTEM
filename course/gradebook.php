@@ -1392,12 +1392,14 @@ function gbstudisp($stu) {
 					echo $exceptionnote;
 					echo '</td>';
 				}
+				$stemAbout = '<span class="sr-only"> ' . Sanitize::encodeStringForDisplay($gbt[0][1][$i][0]) . '</span></a> ';
+				// opening it now earns nothing, so the link says what it is
+				$stemPracticeLink = $stemPracticeUrl === '' ? '' : '<a href="../' . Sanitize::encodeStringForDisplay($stemPracticeUrl) . '">' . _('Practice only') . $stemAbout;
 				if ((empty($gbt[1][1][$i][1])) || (isset($gbt[1][1][$i][0]) && $gbt[1][1][$i][0]==='N/A')) { //no feedback
 					$stemAsk = $stemOwn && $stemMissing ? stemAskUrl($cid, $gbt[0][1][$i][0], '../') : '';
-					$stemAbout = '<span class="sr-only"> ' . Sanitize::encodeStringForDisplay($gbt[0][1][$i][0]) . '</span></a> ';
 					$stemDo = $stemAsk === '' ? '' : '<a href="' . Sanitize::encodeStringForDisplay($stemAsk) . '">' . _('Ask for more time') . $stemAbout;
-					if ($stemPracticeUrl !== '') { // opening it now earns nothing, so the link says what it is
-						$stemDo .= '<a href="../' . Sanitize::encodeStringForDisplay($stemPracticeUrl) . '">' . _('Practice only') . $stemAbout;
+					if ($stemPracticeLink !== '') {
+						$stemDo .= $stemPracticeLink;
 					} else if ($stemSeen && $showlink && $gbt[0][1][$i][15]>1) { // the name opens the work itself, which is still open
 						$stemDo .= '<a href="' . $assessGbUrl . '?' . Sanitize::encodeStringForDisplay(Sanitize::generateQueryStringFromMap(['stu' => $stu, 'cid' => $cid,
 							'aid' => $gbt[0][1][$i][7], 'uid' => $gbt[1][4][0]])) . '">' . _('See your answers') . $stemAbout;
@@ -1408,10 +1410,11 @@ function gbstudisp($stu) {
 						echo $stemStaff && !$stemHasComments ? '' : '<td></td>';
 					}
 				} else if ($gbt[0][1][$i][6]==0) { //online
+					$stemFeedbackCell = $stemPracticeLink === '' ? '<td>' : '<td class="stem-next">';
 					if ($gbt[0][1][$i][15]>1) { //assess2
-						echo '<td><button type="button" class="linkbutton" onclick="return showfb('.Sanitize::onlyInt($gbt[0][1][$i][7]).',\'A2\','.Sanitize::onlyInt($gbt[1][4][0]).','.($haslink?1:0).')">', stemFeedbackSign(''), _('Read feedback'), '</button></td>';
+						echo $stemFeedbackCell, '<button type="button" class="linkbutton" onclick="return showfb('.Sanitize::onlyInt($gbt[0][1][$i][7]).',\'A2\','.Sanitize::onlyInt($gbt[1][4][0]).','.($haslink?1:0).')">', stemFeedbackSign(''), _('Read feedback'), '</button> ', $stemPracticeLink, '</td>';
 					} else {
-						echo '<td><button type="button" class="linkbutton" onclick="return showfb('.Sanitize::onlyInt($gbt[1][1][$i][4]).',\'A\')">', stemFeedbackSign(''), _('Read feedback'), '</button></td>';
+						echo $stemFeedbackCell, '<button type="button" class="linkbutton" onclick="return showfb('.Sanitize::onlyInt($gbt[1][1][$i][4]).',\'A\')">', stemFeedbackSign(''), _('Read feedback'), '</button> ', $stemPracticeLink, '</td>';
 					}
 				} else if ($gbt[0][1][$i][6]==1) { //offline
 					echo '<td><button type="button" class="linkbutton" onclick="return showfb('.Sanitize::onlyInt($gbt[1][1][$i][2]).',\'O\')">', stemFeedbackSign(''), _('Read feedback'), '</button></td>';

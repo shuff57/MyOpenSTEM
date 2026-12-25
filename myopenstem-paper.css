@@ -1804,6 +1804,7 @@ body.stem-paper-shell .midwrapper .stem-standing p + p { margin-block-start: .5r
 .stem-paper-shell .midwrapper table.stem-stu td.stem-low { background-color: var(--stem-low-fill); }
 /* a student's next step: read what the teacher wrote, ask for time, or practise */
 .stem-paper-shell .midwrapper .stem-next > a { display: inline-flex; align-items: center; min-block-size: 2rem; margin-inline-end: 1rem; }
+.stem-paper-shell .midwrapper .stem-next > button { margin-inline-end: 1rem; }
 .stem-sofar-box { margin-block-end: 1.25rem; padding: 1rem; border: 1px solid var(--stem-border); border-radius: var(--stem-panel-radius); background: var(--stem-surface); }
 .stem-paper-shell .midwrapper .stem-sofar-box > .stem-sofar { max-inline-size: none; margin: 0; padding: 0; border: 0; background: none; }
 body.stem-paper-shell .midwrapper .stem-sofar-box > details.stem-gb-options { margin-block: .5rem -.5rem; padding: 0; border: 0; background: none; }

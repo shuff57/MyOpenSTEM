@@ -39,20 +39,36 @@ export default {
       name.textContent = this.$t(this.own ? 'gradebook-your_answer' : 'gradebook-student_answer') + ' ';
       answer.before(name);
     },
+    // Each part's answer with the one choice of that same part that is it. ans0-1 belongs to part 1 of question 0, whose
+    // answer box is qnwrap1001; ans0 to the whole of question 0, qnwrap0. Another part's list can hold the same text.
+    findKeys () {
+      const found = [];
+      this.$refs.thisqwrap.querySelectorAll('[id^=ans]').forEach(answer => {
+        const [, question, part] = answer.id.match(/^ans(\d+)(?:-(\d+))?$/) || [];
+        if (question === undefined || answer.innerHTML.trim() === '') {
+          return;
+        }
+        const box = part === undefined ? question : (Number(question) + 1) * 1000 + Number(part);
+        const right = [...this.$refs.thisqwrap.querySelectorAll('#qnwrap' + box + ' ul.nomark > li > label')]
+          .filter(label => label.innerHTML.trim() === answer.innerHTML.trim());
+        if (right.length === 1) {
+          found.push([answer, right[0]]);
+        }
+      });
+      return found;
+    },
     // the right choice carries a check, so its text need not stand under the list again
-    markKey () {
-      this.$refs.thisqwrap.querySelectorAll('.keywrap').forEach(key => {
-        const answer = key.querySelector('span[id^=ans]')?.innerHTML.trim();
-        const labels = [...(key.parentNode.querySelectorAll('ul.nomark > li > label') || [])];
-        const right = labels.filter(label => label.innerHTML.trim() === answer);
-        if (!answer || right.length !== 1 || key.classList.contains('gb-marked')) {
+    markKeys (found) {
+      found.forEach(([answer, choice]) => {
+        const key = answer.closest('.keywrap');
+        if (key === null || key.classList.contains('gb-marked')) {
           return;
         }
         const mark = document.createElement('span');
         mark.className = 'gb-keymark';
         mark.innerHTML = ' &#10003;<span class="sr-only"></span>';
         mark.lastChild.textContent = ' ' + this.$t('gradebook-correct_answer').replace(/:$/, '');
-        right[0].after(mark);
+        choice.after(mark);
         key.classList.add('gb-marked', 'hidden');
       });
     },
@@ -67,9 +83,7 @@ export default {
           }
         });
       }
-      if (this.showanswer) {
-        this.markKey(); // compared as written, before the math is drawn
-      }
+      const keys = this.showanswer ? this.findKeys() : []; // compared as written, before the math is drawn
       setTimeout(window.drawPics, 100);
       window.rendermathnode(this.$refs.thisqwrap);
       window.initSageCell(this.$refs.thisqwrap);
@@ -77,6 +91,7 @@ export default {
       window.imathasAssess.init(this.qdata.jsparams, true, this.$refs.thisqwrap);
       if (this.showanswer) {
         this.showAnswers();
+        this.markKeys(keys); // init has put each answer in its .keywrap by now
       }
       this.nameAnswer();
       this.rendered = true;

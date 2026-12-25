@@ -50,7 +50,7 @@ function stemAssignmentHead($cid, $aid, $row, $here, $o = [])
         . '</span></summary><div class="stem-tool-panel"><nav aria-label="' . _('More tools') . '"><h2>' . _('Tools') . '</h2><ul>'
         . sprintf($filled, 'li', 'stem-phone-only', '><a' . $preview . '</li>');
     if (!empty($o['instructions'])) {
-        $out .= '<li><button type="button" class="linkbutton" id="add-text-button" onclick="addtextsegment()">' . _('Add instructions') . '</button></li>';
+        $out .= '<li><button type="button" class="linkbutton" id="add-text-button" onclick="this.closest(\'details\').open = false; addtextsegment()">' . _('Add instructions') . '</button></li>';
     }
     foreach ($tools as [$page, $words]) {
         $out .= '<li><a href="' . $page . '?' . $at . '&amp;from=addq2"' . $leave . '>' . $words . '</a></li>';

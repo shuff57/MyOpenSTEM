@@ -250,7 +250,8 @@ def check_teacher_results(browser):
     counts = [text.replace(" \u00b7 Results", "") for text in page.locator(".stem-counts").all_inner_texts()]
     # open now first, then what comes later, then past due, each in the class's own order
     assert counts == ["4 of 8 finished", "0 of 8 finished", "6 of 8 finished", "5 of 8 finished"], counts
-    assert [text[:10] for text in page.locator(".stem-work-grade").all_inner_texts()] == ["Grade work"], "what waits is not beside its assignment"
+    assert [" ".join(text.split()) for text in page.locator(".stem-work-grade").all_inner_texts()] == ["Grade work (4)"], \
+        "what waits is not beside its assignment"
     page.locator("#centercontent").get_by_role("link", name="Slope and intercept quiz", exact=True).click()
     page.locator(".stem-who").wait_for()
     assert overflow(page) <= 0, "results page wider than the screen"
@@ -421,6 +422,10 @@ def check_grading_list(browser):
     page.wait_for_url("**/gbviewassess.php?*from=waiting")
     page.locator(".breadcrumb a", has_text="Grade work").click()
     page.wait_for_url("**/course/report-ungraded.php?cid=1")
+    title = page.locator("h1").inner_text()
+    go(page, "/course/coursereports.php?cid=1")
+    page.locator(".report-directory").get_by_role("link", name=title, exact=True).click()  # one name for one page
+    page.wait_for_url("**/course/report-ungraded.php?cid=1")
     page.get_by_text("Change a score already given").click()
     page.get_by_label("An assessment score of zero").check()
     page.get_by_role("button", name="Search submissions").click()
@@ -430,6 +435,77 @@ def check_grading_list(browser):
     go(page, "/course/course.php?cid=1")
     assert page.locator(".stem-grade-now").count() == 0, "a student sees the grading link"
     context.close()
+
+
+def check_practice_beside_feedback(browser):
+    """A quiz never turned in, with a comment on it and LatePasses left, offers the comment and the practice.
+
+    Moves a due date and gives LatePasses, so it restores the seed data when it's done."""
+    try:
+        restore()
+        database("UPDATE imas_students SET latepass=3 WHERE courseid=1 AND userid=7",
+                 "UPDATE imas_assessments SET allowlate=11,enddate=UNIX_TIMESTAMP()-3600 WHERE id=3",
+                 "UPDATE imas_assessment_records SET status=status|8 WHERE assessmentid=3 AND userid=7")  # has a comment
+        for size in SIZES:
+            context, page = open_page(browser, size, "pnair")
+            go(page, "/course/gradebook.php?cid=1")
+            row = page.locator("table.stem-own tbody tr", has_text="Slope and intercept quiz")
+            row.wait_for()
+            for link in (row.get_by_role("link", name="Use LatePass"), row.get_by_role("button", name="Read feedback")):
+                assert link.count() == 1, "%s: the row is not the one to check: %s" % (size, row.inner_text())
+            practice = row.get_by_role("link", name="Practice only Slope and intercept quiz")
+            assert practice.count() == 1, "%s: a comment takes the place of the practice" % size
+            assert "aid=3" in practice.get_attribute("href"), practice.get_attribute("href")
+            covered = page.locator("table.stem-own tbody").evaluate(COVERED)
+            assert covered == [] and overflow(page) <= 0, (size, covered)
+            context.close()
+    finally:
+        restore()
+
+
+def check_right_choice(browser):
+    """The right choice has a check, on the first question too, and a part never marks another part's list.
+
+    Changes two questions, so it restores the seed data when it's done."""
+    try:
+        restore()
+        database("UPDATE imas_questions SET questionsetid=4 WHERE id=7",  # a choice question comes first: 2, 5, 8 or 16
+                 "UPDATE imas_questionset SET qtype='multipart',control='$anstypes = array(\"number\",\"choices\")\n"
+                 "$answer[0] = 4\n$questions[1] = array(\"4\",\"6\",\"8\")\n$answer[1] = 1\n$noshuffle = \"all\"',"
+                 "qtext='Two and two: $answerbox[0]\n\nThree and three: $answerbox[1]' WHERE id=7")
+        for size in SIZES:
+            context, page = open_page(browser, size, "rrivera")
+            go(page, "/assess2/gbviewassess.php?cid=1&aid=3&uid=6")
+            page.locator("#qnwrap2001").wait_for()
+            page.locator("#questionwrap1 .gb-keymark").first.wait_for()
+            for question, right in ((0, ["8"]), (1, ["6"])):
+                marked = page.locator("#questionwrap%d li:has(.gb-keymark) > label" % question).all_inner_texts()
+                assert [text.strip() for text in marked] == right, "question %d marks %s" % (question + 1, marked)
+            answer = page.locator("#ans1-0")
+            assert answer.is_visible() and answer.inner_text().strip() == "4", "the number part lost its right answer"
+            assert not page.locator("#ans1-1").is_visible() and not page.locator("#ans0").is_visible(), \
+                "a marked answer stands under its list again"
+            context.close()
+    finally:
+        restore()
+
+
+def check_add_instructions(browser):
+    """Add instructions in the More menu closes the menu, so the new box is in sight."""
+    for size in SIZES:
+        context, page = open_page(browser, size, "nalvarez")
+        library_chosen(page)
+        menu = page.locator("details.stem-menu-button", has=page.locator("#add-text-button"))
+        menu.locator("summary").click()
+        page.locator("#add-text-button").click()
+        box = page.locator("[id^=textseg]").first
+        box.wait_for()
+        assert menu.get_attribute("open") is None, "%s: the menu stays over the new box" % size
+        page.wait_for_function("() => document.activeElement.closest('[id^=textseg], .tox') !== null")
+        assert box.evaluate("""e => { const r = e.getBoundingClientRect();
+            const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return hit !== null && e.contains(hit); }"""), \
+            "%s: something lies over the new box" % size
+        context.close()
 
 
 def check_grading_screen(browser):

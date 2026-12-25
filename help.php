@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="<?php echo $staticroot;?>/iconfonts/style.css?v=081316" type="text/css" />
 <link rel="stylesheet" href="<?php echo $staticroot;?>/tinymce4/skins/lightgray/skin.min.css?v=061416" type="text/css" />
 <link rel="stylesheet" media="screen" href="<?php echo $staticroot;?>/myopenstem-theme.css?v=122426">
-<link rel="stylesheet" media="screen" href="<?php echo $staticroot;?>/myopenstem-paper.css?v=122432">
+<link rel="stylesheet" media="screen" href="<?php echo $staticroot;?>/myopenstem-paper.css?v=122433">
 <link rel="stylesheet" media="screen" href="<?php echo $staticroot;?>/myopenstem-frame.css?v=122430">
 <?php
 	}
