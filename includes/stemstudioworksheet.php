@@ -10,9 +10,11 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false): string
         LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
     $xpath = new DOMXPath($doc);
     $class = 'contains(concat(" ", normalize-space(@class), " "), "%s")';
-    // A drawn chart cannot print. Its text alternative carries the same values, so print that instead
-    // of the blank plotting grid other graphs get.
+    // A chart already turned into a picture prints as it is. One that was not cannot print, so print its
+    // text alternative (the same values) instead of the blank plotting grid other graphs get. Never both:
+    // the values would answer a question about reading the graph.
     foreach ($xpath->query('//*[' . sprintf($class, ' studio-chart ') . ']') as $chart) {
+        if ($xpath->query('.//img', $chart)->length) continue;
         foreach ($xpath->query('.//embed', $chart) as $embed) {
             $embed->parentNode->removeChild($embed);
         }

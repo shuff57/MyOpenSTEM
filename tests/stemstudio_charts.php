@@ -74,6 +74,12 @@ foreach ($charts as $chart => $fields) {
             'dot' => str_contains($text, 'Number of Dots'),
             'stem' => str_contains($text, 'Stem') && str_contains($text, 'Key: 2|3 = 23'),
         }, "$chart $shape prints its values: $text");
+        if (in_array($chart, ['histogram', 'bar', 'box', 'dot'], true)) {
+            // The worksheet turns the graph into a picture first; then the values must stay off the page.
+            $pictured = stemStudioWorksheetHtml(preg_replace('~<embed[^>]*>~', '<img src="/filter/graph/imgs/a.png" alt="">', $r['html']));
+            $values = ['histogram' => 'Frequency', 'bar' => 'Walk', 'box' => 'Left side of box', 'dot' => 'Number of Dots'][$chart];
+            ok(str_contains($pictured, '<img') && !str_contains(strip_tags($pictured), $values), "$chart $shape prints the picture alone");
+        }
     }
 }
 
