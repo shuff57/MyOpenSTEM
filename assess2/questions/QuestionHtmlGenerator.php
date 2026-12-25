@@ -654,8 +654,9 @@ class QuestionHtmlGenerator
                 $answerbox[$atIdx] = $answerBoxGenerator->getAnswerBox();
                 if ($totalPartWeight > 0) {
                     $partPoints = round($questionPoints * $answeights[$atIdx] / $totalPartWeight + 1e-8, 3);
-                    $label = sprintf($partPoints === 1.0 ? _('%s point') : _('%s points'), $partPoints);
-                    $answerbox[$atIdx] .= ' <small class="question-part-points">(' . Sanitize::encodeStringForDisplay($label) . ')</small>';
+                    // not $label: the question's own variables are still in scope, and authors use that name
+                    $partPointsLabel = sprintf($partPoints === 1.0 ? _('%s point') : _('%s points'), $partPoints);
+                    $answerbox[$atIdx] .= ' <small class="question-part-points">(' . Sanitize::encodeStringForDisplay($partPointsLabel) . ')</small>';
                 }
                 $answerbox[$atIdx] .= '<span class="afterquestion"></span>';
                 $entryTips[$atIdx] = $answerBoxGenerator->getEntryTip();

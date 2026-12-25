@@ -5,6 +5,8 @@ Needs: options
 ## Rules
 
 - Options are distinct. When several items share a category it is a sorting task: say a category may repeat.
+- The app shows up to five short options (32 characters or fewer) as buttons beside each item, and anything
+  longer as cards to tap or drag. Do not ask students to type or pick letters.
 
 ## Question code
 

@@ -1,0 +1,410 @@
+/* Modern tables, matching and drop-down choices. Goes with javascript/stemwidgets.js; html.stemui is set there,
+ * so without it (or in a high contrast theme, where neither file is loaded) questions look as before. */
+
+html.stemui {
+  --sw-surface: var(--stem-surface, #fff);
+  --sw-ink: var(--stem-ink, #1b2230);
+  --sw-muted: var(--stem-quiet, #5b6270);
+  --sw-border: var(--stem-border, #d8d5cc);
+  --sw-action: var(--stem-action, #2a4d75);
+  --sw-tint: var(--stem-tint, #e8eef6);
+  --sw-head: color-mix(in srgb, var(--sw-action) 7%, var(--sw-surface));
+  --sw-good: #2f7a52;
+  --sw-bad: #a32121;
+  --sw-part: #8a5300;
+}
+
+/* ---------- tables ---------- */
+
+html.stemui table.stats {
+  margin: 14px 0 18px;
+  min-width: min(100%, 24rem);
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--sw-border);
+  border-radius: 10px;
+  background: var(--sw-surface);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+html.stemui table.stats > caption {
+  caption-side: top;
+  padding: 0 2px 8px;
+  text-align: left;
+  font-weight: 600;
+  color: var(--sw-ink);
+}
+html.stemui table.stats tr,
+html.stemui table.stats tbody tr:nth-child(even) {
+  background: none;
+}
+html.stemui table.stats tr > th,
+html.stemui table.stats tr > td {
+  border: 0;
+  border-top: 1px solid var(--sw-border);
+  padding: 9px 16px;
+  background: none;
+  text-align: left;
+  vertical-align: middle;
+}
+html.stemui table.stats > :first-child > tr:first-child > *,
+html.stemui table.stats > caption + * > tr:first-child > * {
+  border-top: 0;
+}
+/* the heading row, whether or not the question wrapped it in thead */
+html.stemui table.stats thead tr > th,
+html.stemui table.stats tbody:first-of-type > tr:first-child:not(:has(td)) > th {
+  background: var(--sw-head);
+  font-size: .92em;
+  font-weight: 600;
+  vertical-align: bottom;
+}
+html.stemui table.stats tbody tr > th {
+  font-weight: 600;
+}
+html.stemui table.stats > :first-child > tr:first-child > :first-child,
+html.stemui table.stats > caption + * > tr:first-child > :first-child { border-top-left-radius: 9px; }
+html.stemui table.stats > :first-child > tr:first-child > :last-child,
+html.stemui table.stats > caption + * > tr:first-child > :last-child { border-top-right-radius: 9px; }
+html.stemui table.stats > :last-child > tr:last-child > :first-child { border-bottom-left-radius: 9px; }
+html.stemui table.stats > :last-child > tr:last-child > :last-child { border-bottom-right-radius: 9px; }
+html.stemui table.stats tr > .stem-col-num:not(.c):not(.l) { text-align: right; }
+html.stemui table.stats tr > .stem-col-box:not(.r):not(.l) { text-align: center; }
+html.stemui table.stats tr > .c { text-align: center; }
+html.stemui table.stats tr > .r { text-align: right; }
+html.stemui table.stats tr.stem-total > * {
+  border-top: 2px solid var(--sw-muted);
+  font-weight: 700;
+}
+html.stemui table.stats input[type="text"] {
+  box-sizing: border-box;
+  height: 40px;
+  min-height: 40px;
+  margin: 0;
+  text-align: right;
+}
+html.stemui table.stats tr > th.stem-short { white-space: nowrap; }
+/* calculated answers are drawn by the math editor, not an input: give them the same height */
+html.stemui table.stats .mathquill-math-field,
+html.stemui table.stats .mq-editable-field {
+  box-sizing: border-box;
+  min-height: 40px;
+  vertical-align: middle;
+}
+html.stemui table.stats select {
+  max-width: 100%;
+}
+/* a points label beside every box buries the table; it is still read aloud, and "Tries and points" has the total */
+html.stemui .question table.stats .question-part-points {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- shared pieces ---------- */
+
+html.stemui .stem-hidden,
+html.stemui .stem-offscreen {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: hidden;
+  opacity: 0;
+  clip-path: inset(50%);
+}
+html.stemui select.stem-picked-from + svg.scoremarker { display: none; }
+html.stemui .stem-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 7px 16px;
+  border: 1px solid var(--sw-border);
+  border-radius: 999px;
+  background: var(--sw-surface);
+  line-height: 1.35;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color .12s, border-color .12s, box-shadow .12s;
+}
+html.stemui .stem-pill:hover { border-color: var(--sw-action); }
+html.stemui .stem-pill.stem-on {
+  border-color: var(--sw-action);
+  background: var(--sw-tint);
+  box-shadow: inset 0 0 0 1px var(--sw-action);
+  font-weight: 600;
+}
+html.stemui .stem-disabled .stem-pill { cursor: default; }
+html.stemui .stem-disabled .stem-pill:not(.stem-on) { opacity: .55; border-color: var(--sw-border); }
+html.stemui .stem-grn .stem-pill.stem-on { border-color: var(--sw-good); box-shadow: inset 0 0 0 1px var(--sw-good); }
+html.stemui .stem-grn .stem-pill.stem-on::after { content: "\2713"; color: var(--sw-good); }
+html.stemui .stem-red .stem-pill.stem-on { border-color: var(--sw-bad); box-shadow: inset 0 0 0 1px var(--sw-bad); }
+html.stemui .stem-red .stem-pill.stem-on::after { content: "\2717"; color: var(--sw-bad); }
+html.stemui .stem-yel .stem-pill.stem-on,
+html.stemui .stem-org .stem-pill.stem-on { border-color: var(--sw-part); box-shadow: inset 0 0 0 1px var(--sw-part); }
+html.stemui .stem-badge {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.6em;
+  height: 1.6em;
+  border-radius: 6px;
+  background: var(--sw-head);
+  color: var(--sw-muted);
+  font-size: .82em;
+  font-weight: 700;
+}
+
+/* ---------- drop-downs as choices ---------- */
+
+html.stemui .stem-choice {
+  display: flex;
+  margin: 8px 0 6px;
+}
+html.stemui .stem-choice-pills { flex-wrap: wrap; gap: 8px; }
+html.stemui .stem-choice-rows { flex-direction: column; gap: 6px; max-width: 42rem; }
+html.stemui .stem-choice-rows .stem-pill { border-radius: 8px; justify-content: flex-start; gap: 12px; }
+html.stemui .stem-choice-rows .stem-pill::before {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 1px solid var(--sw-muted);
+  border-radius: 50%;
+}
+html.stemui .stem-choice-rows .stem-pill.stem-on::before { border: 5px solid var(--sw-action); }
+html.stemui .stem-choice-rows .stem-pill::after { margin-left: auto; }
+html.stemui .stem-focus { outline: 2px solid var(--sw-action); outline-offset: 3px; border-radius: 10px; }
+
+/* ---------- side-by-side choices ($displayformat = "horiz", and long lists of short ones) ---------- */
+
+html.stemui .question div.choice:has(> input) {
+  position: relative;
+  float: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0 8px 8px 0;
+  padding: 6px 12px;
+  border: 1px solid var(--sw-border);
+  border-radius: 10px;
+  background: var(--sw-surface);
+  vertical-align: top;
+  cursor: pointer;
+}
+html.stemui .question div.choice > br { display: none; }
+html.stemui .question div.choice > label { margin: 0; }
+/* the whole chip is the box */
+html.stemui .question div.choice > input {
+  position: absolute !important;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+  opacity: 0;
+  cursor: pointer;
+}
+html.stemui .question div.choice:has(> input:checked) {
+  border-color: var(--sw-action);
+  background: var(--sw-tint);
+  box-shadow: inset 0 0 0 1px var(--sw-action);
+  font-weight: 600;
+}
+html.stemui .question div.choice:has(> input:focus-visible) { outline: 2px solid var(--sw-action); outline-offset: 2px; }
+html.stemui .question div.choice:has(> input:disabled),
+html.stemui .question div.choice > input:disabled { cursor: default; }
+html.stemui .question div.choice:has(> input.ansgrn) { border-color: var(--sw-good); box-shadow: inset 0 0 0 2px var(--sw-good); }
+html.stemui .question div.choice:has(> input.ansred) { border-color: var(--sw-bad); box-shadow: inset 0 0 0 2px var(--sw-bad); }
+
+html.stemui .question ul.nomark.stem-chips { display: flex; flex-wrap: wrap; gap: 8px; max-width: 42rem; }
+html.stemui .question ul.nomark.stem-chips > li { flex: 0 0 auto; min-width: 5.5em; margin: 0 !important; }
+html.stemui .question ul.nomark.stem-chips > li > input + label { padding-right: 16px !important; }
+
+/* ---------- bar charts and histograms ---------- */
+
+html.stemui .question svg rect[fill="blue"] {
+  fill: color-mix(in srgb, var(--sw-action) 72%, #5b9bd5);
+  stroke: #000;
+}
+html.stemui .question svg:has(rect[fill="blue"]) text {
+  font-family: var(--stem-ui-font, system-ui, sans-serif);
+  font-style: normal;
+}
+
+/* ---------- matching ---------- */
+
+html.stemui .stemmatch .spacer { display: none; }
+html.stemui .stemmatch .match { float: none; margin: 0; padding: 0; min-width: 0; max-width: none; }
+html.stemui .stemmatch .match ul { margin: 0; padding: 0; list-style: none; }
+html.stemui .stemmatch .stem-item { list-style: none; margin: 0 0 8px; padding: 0; text-indent: 0; }
+html.stemui .stemmatch .stem-item:focus-within { outline: 2px solid var(--sw-action); outline-offset: 2px; border-radius: 10px; }
+
+/* the player outlines a scored answer box; give the outline room around cards */
+html.stemui div.stemmatch:is(.ansgrn, .ansred, .ansyel, .ansorg) {
+  margin: 8px 0;
+  padding: 12px;
+  border-radius: 12px;
+}
+
+/* pills beside each item */
+html.stemui .stemmatch-pills { margin: 8px 0; }
+html.stemui .stemmatch-pills .stem-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--sw-border);
+  border-radius: 10px;
+}
+html.stemui .stemmatch-pills .stem-item > label { flex: 1 1 12rem; margin: 0; font-weight: 600; }
+html.stemui .stemmatch-pills .stem-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+html.stemui .stemmatch-pills .stem-pill { padding: 6px 12px; }
+
+/* slots and cards */
+html.stemui .stemmatch-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 0 18px;
+  align-items: start;
+  margin: 8px 0;
+}
+html.stemui .stemmatch-cards .stem-hint {
+  grid-column: 1 / -1;
+  margin: 0 0 10px;
+  font-size: .9em;
+  color: var(--sw-muted);
+}
+html.stemui .stemmatch-cards .stem-item {
+  padding: 8px 10px 10px;
+  border: 1px solid var(--sw-border);
+  border-radius: 10px;
+  background: var(--sw-surface);
+  cursor: pointer;
+}
+html.stemui .stemmatch-cards .stem-item > label { display: block; margin: 0 0 6px; font-weight: 600; cursor: inherit; }
+html.stemui .stemmatch-cards .stem-item.stem-active,
+html.stemui .stemmatch-cards .stem-item.stem-over {
+  border-color: var(--sw-action);
+  box-shadow: 0 0 0 1px var(--sw-action);
+  background: var(--sw-tint);
+}
+html.stemui .stemmatch-cards .stem-slot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 42px;
+  padding: 6px 8px;
+  border: 1px dashed var(--sw-muted);
+  border-radius: 8px;
+  line-height: 1.35;
+}
+html.stemui .stemmatch-cards .stem-filled .stem-slot { border: 1px solid var(--sw-border); background: var(--sw-surface); }
+html.stemui .stemmatch-cards .stem-empty { color: var(--sw-muted); font-size: .9em; }
+html.stemui .stemmatch-cards .stem-text { flex: 1; min-width: 0; }
+html.stemui .stemmatch-cards .stem-clear {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--sw-muted);
+  font-size: 1.25em;
+  cursor: pointer;
+}
+html.stemui .stemmatch-cards .stem-clear:hover { background: var(--sw-head); color: var(--sw-ink); }
+html.stemui .stemmatch-cards .stem-grn .stem-slot { border: 2px solid var(--sw-good); }
+html.stemui .stemmatch-cards .stem-red .stem-slot { border: 2px solid var(--sw-bad); }
+/* where each item is scored, the player's own tick or cross sits in the card's corner */
+html.stemui .stemmatch .stem-item { position: relative; }
+html.stemui .stemmatch-cards .stem-item > svg.scoremarker { position: absolute; top: 10px; right: 10px; }
+html.stemui .stemmatch-cards .stem-item > svg.scoremarker ~ label { padding-right: 26px; }
+html.stemui .stemmatch-pills .stem-item > svg.scoremarker { display: none; } /* the chosen pill already shows it */
+html.stemui .stemmatch-cards.stem-locked .stem-hint { display: none; }
+html.stemui .stemmatch-cards .stem-disabled { cursor: default; }
+
+html.stemui .stemmatch-cards .stem-tile {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--sw-border);
+  border-radius: 10px;
+  background: var(--sw-surface);
+  text-indent: 0;
+  line-height: 1.4;
+  cursor: grab;
+  user-select: none;
+  transition: border-color .12s, box-shadow .12s, opacity .12s;
+}
+/* the list's own letter becomes the card's badge */
+html.stemui .stemmatch-cards .stem-tile > .matchletter {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.7em;
+  height: 1.7em;
+  margin: 0;
+  border-radius: 6px;
+  background: var(--sw-head);
+  color: var(--sw-muted);
+  font-size: .85em;
+  font-weight: 700;
+}
+html.stemui .stemmatch-cards .stem-tile:hover { border-color: var(--sw-action); box-shadow: 0 2px 8px rgb(0 0 0 / .08); }
+html.stemui .stemmatch-cards .stem-tile.stem-used { opacity: .55; }
+html.stemui .stemmatch-cards .stem-tile.stem-picked {
+  opacity: 1;
+  border-color: var(--sw-action);
+  box-shadow: 0 0 0 2px var(--sw-action);
+}
+html.stemui .stemmatch-cards.stem-locked .stem-tile { cursor: default; box-shadow: none; }
+
+html.stemui .stemmatch-cards .stem-picker { display: flex; flex-direction: column; gap: 6px; }
+html.stemui .stemmatch-cards .stem-picker:not(:empty) { margin-top: 8px; }
+html.stemui .stemmatch-cards .stem-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--sw-border);
+  border-radius: 8px;
+  background: var(--sw-surface);
+  line-height: 1.35;
+}
+html.stemui .stemmatch-cards .stem-option.stem-on { border-color: var(--sw-action); box-shadow: inset 0 0 0 1px var(--sw-action); }
+
+@media screen and (max-width: 720px) {
+  html.stemui .stemmatch-cards { grid-template-columns: minmax(0, 1fr); }
+  /* while answering, the answers are offered inside each item; the lettered list stays for screen readers */
+  html.stemui .stemmatch-cards.stem-narrow:not(.stem-locked) .match ul.matchans {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  html.stemui .stem-pill { padding: 7px 10px; }
+  html.stemui .stem-choice-pills, html.stemui .stemmatch-pills .stem-pills { gap: 6px; }
+  html.stemui table.stats { min-width: 100%; font-size: .88em; }
+  html.stemui table.stats tr > th,
+  html.stemui table.stats tr > td { padding: 8px 4px; }
+  html.stemui table.stats input[type="text"] { width: 4.4em; max-width: 4.4em; }
+}
