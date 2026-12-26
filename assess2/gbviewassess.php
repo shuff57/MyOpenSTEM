@@ -45,7 +45,7 @@ if ($isltilimited || $inTreeReader) {
 }
 
 $placeinhead = '<script type="text/javascript">var APIbase = "'.$GLOBALS['basesiteurl'].'/assess2/";</script>';
-$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=BPB-MLCv" />';
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=BFIwS_Gj" />';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
 $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
 $placeinhead .= '<script src="'.$staticroot.'/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
@@ -58,8 +58,21 @@ if ($isltilimited || $inTreeReader) {
 } else {
   $placeinhead .= '<script>var exiturl = "' . $exitUrl . '";</script>';
 }
+$placeinhead .= '<script src="'.$staticroot.'/javascript/stem-save-bar.js?v=1" type="text/javascript"></script>';
+if (isset($teacherid) && preg_match('/^(\d{1,10})-(\d{1,10})(-\d+)*$/', is_string($_GET['was'] ?? null) ? $_GET['was'] : '', $was)) {
+  // whose score "Save and next" has just saved, on the page before this one: read back from the record
+  $stm = $DBH->prepare("SELECT iu.FirstName,iu.LastName,iar.score,ia.ptsposs FROM imas_assessment_records AS iar
+    JOIN imas_assessments AS ia ON ia.id=iar.assessmentid JOIN imas_students AS istu ON istu.userid=iar.userid AND istu.courseid=ia.courseid
+    JOIN imas_users AS iu ON iu.id=iar.userid WHERE ia.courseid=? AND ia.id=? AND iar.userid=?");
+  $stm->execute([$cid, $was[1], $was[2]]);
+  if (($row = $stm->fetch(PDO::FETCH_ASSOC)) && $row['ptsposs'] > 0) {
+    $placeinhead .= '<script>var stemJustGraded = ' . json_encode(['aid' => (int) $was[1], 'uid' => (int) $was[2],
+      'name' => $row['FirstName'] . ' ' . $row['LastName'], 'score' => (float) $row['score'], 'points' => (float) $row['ptsposs']],
+      JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) . ';</script>';
+  }
+}
 if (($from=='waiting' || $from=='') && isset($teacherid)) {
-  // where "Save and grade next" goes: the entry after this one on the list, wrapping to the start
+  // where "Save and next" goes: the entry after this one on the list, wrapping to the start
   require_once '../includes/stemprogress.php';
   $list = stemWaitingList($cid);
   $here = Sanitize::onlyInt($_GET['uid'] ?? 0);
@@ -98,6 +111,7 @@ $ownWork = !isset($teacherid) && !isset($tutorid);
 if ($ownWork) {
   $placeinhead .= '<script>var stemOwnWork = true;</script>';
 }
+$stemKeyboardPage = !$ownWork; // the save bar stays over a phone's keys while a score is typed
 $pagetitle = $ownWork ? _('Your work') : _('Student work');
 require_once '../header.php';
 
@@ -150,11 +164,11 @@ if (preg_match('/Chrome\/(\d+)/', $_SERVER['HTTP_USER_AGENT'] ?? '', $matches)) 
     $isOldChrome = $chromeVersion < 105;
 }
 if ($isOldChrome) {
-  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/gbviewassess-legacy.js?v=CvKzUEMF"></script>';
+  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/gbviewassess-legacy.js?v=vRscu_YM"></script>';
 } else {
 ?>
-<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess.js?v=CIWLEVnA"></script>
-<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess-legacy.js?v=CvKzUEMF"></script>
+<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess.js?v=9hZGAnrL"></script>
+<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess-legacy.js?v=vRscu_YM"></script>
 <?php
 }
 $placeinfooter = '<div id="ehdd" class="ehdd" style="display:none;">

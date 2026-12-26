@@ -384,7 +384,7 @@ function stemWaitingHtml($list, $cid)
     foreach ($byAid as $aid => $items) {
         // what every row would repeat is said once, over them
         $whats = array_unique(array_map('stemWaitingWhat', $items));
-        $facts = [count($items) == 1 ? _('1 to grade') : sprintf(_('%d to grade, oldest first'), count($items))];
+        $facts = [count($items) == 1 ? _('1 to grade') : sprintf(_('%d to grade'), count($items))];
         if (count($whats) == 1) {
             array_unshift($facts, $whats[0]);
         }
@@ -394,7 +394,7 @@ function stemWaitingHtml($list, $cid)
             . $name . '</h2><p>' . stemBits($facts) . '</p>'
             . ($ask === '' ? '' : '<p class="stem-waiting-asked">' . Sanitize::encodeStringForDisplay($ask) . '</p>') . '</div>'
             . stemGradeButton($items, $cid, '../', 'abutton' . ($out === '' ? ' primary' : ''), count($byAid) > 1 ? sprintf(_('in %s'), $items[0]['assignment']) : '', _('Start grading'))
-            . '</div><ul>';
+            . '</div>' . (count($items) == 1 ? '' : '<p>' . _('Or pick a student, oldest first') . '</p>') . '<ul>';
         foreach ($items as $item) {
             $out .= '<li><a href="../' . Sanitize::encodeStringForDisplay(stemWaitingUrl($cid, $item)) . '">'
                 . Sanitize::encodeStringForDisplay($item['student']) . '</a> <span class="stem-waiting-answer">'

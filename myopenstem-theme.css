@@ -78,6 +78,73 @@
     letter-spacing: normal;
 }
 
+/* ---- The save bar, for every theme: at the foot of the window from the first change or tick until it is saved, with what
+   is not saved at its left, the filled button, then Undo. javascript/stem-save-bar.js asks before the page is left.
+   .stem-save-first, for a job where every page is saved in turn, has the button first. ---- */
+.stem-save-bar {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 30;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    box-sizing: border-box;
+    min-block-size: 4rem;
+    margin-block-start: 1rem;
+    padding-block: .5rem;
+    border-block-start: 1px solid var(--stem-border);
+    background: var(--stem-paper);
+    color: var(--stem-ink);
+}
+
+/* a control reached with the Tab key stops above a bar at the foot of the window, not under it */
+html:has(:is(.stem-save-bar, .stem-bottom-bar)) {
+    scroll-padding-block-end: 5.5rem;
+}
+
+@media (max-width: 640px) {
+    html:has(:is(.stem-save-bar, .stem-bottom-bar)) {
+        scroll-padding-block-end: 8rem;
+    }
+}
+
+.stem-ask {
+    box-sizing: border-box;
+    inline-size: min(28rem, 100vw - 2rem);
+    padding: 1.5rem;
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-panel-radius);
+    background: var(--stem-surface);
+    color: var(--stem-ink);
+}
+
+.stem-ask::backdrop {
+    background: rgb(24 36 56 / .45);
+}
+
+.stem-ask > :is(h2, p) {
+    margin: 0 0 1rem;
+}
+
+.stem-ask-do {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+}
+
+.stem-ask-do > .linkbutton {
+    min-block-size: var(--stem-control-height);
+    margin-inline-start: .5rem;
+}
+
+@media print {
+    .stem-save-bar {
+        display: none;
+    }
+}
+
 /* a printed page keeps the logo, not the header's controls */
 @media print {
     details.stem-menu,
