@@ -49,25 +49,6 @@ body.stem-enrollment {
     font-size: .9375rem;
 }
 
-.stem-enrollment .enrollment-key {
-    margin-block: -.35rem .5rem;
-    padding: 0;
-    border: 0;
-    background: none;
-}
-
-.stem-enrollment .enrollment-key > summary {
-    inline-size: fit-content;
-    min-block-size: var(--stem-control-height);
-    align-content: center;
-    color: var(--stem-action);
-    cursor: pointer;
-}
-
-.stem-enrollment .enrollment-key > .enrollment-field {
-    margin-block-start: .35rem;
-}
-
 .stem-enrollment .enrollment-label {
     display: flex;
     flex-wrap: wrap;

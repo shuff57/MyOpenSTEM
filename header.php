@@ -71,7 +71,7 @@ $stemEnrollment = (!empty($stemJoinHere) || (($_GET['action'] ?? null) === 'enro
     in_array($_SERVER['SCRIPT_NAME'] ?? '', [$imasroot . '/forms.php', $imasroot . '/actions.php'], true))) &&
     !in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true);
 if ($stemEnrollment) {
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-enrollment.css?v=122425">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-enrollment.css?v=122601">';
 }
 
 echo siteFaviconLinks($installname, $imasroot, $CFG['GEN'] ?? []);

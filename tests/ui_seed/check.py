@@ -1425,8 +1425,8 @@ def check_join_class(browser):
             go(page, "/forms.php?action=enroll")
             assert page.locator("h1").inner_text() == "Join class" and page.locator(".stem-workspace-bar a", has_text="My classes").is_visible(), \
                 "the page does not say what it is, or has no way back"
+            assert page.get_by_label("Class key").is_visible(), "the class key box is hidden"
             page.get_by_label("Class ID").fill(cid)
-            page.get_by_text("I was given a class key").click()
             page.get_by_label("Class key").fill(key)
             page.get_by_role("button", name="Join class").click()
             page.get_by_role("alert").filter(has_text=said).wait_for()
@@ -1440,7 +1440,6 @@ def check_join_class(browser):
         assert page.locator(".stem-done", has_text="You joined").count() == 0, "said again on the next visit"
         go(page, "/forms.php?action=enroll")
         page.get_by_label("Class ID").fill("1")
-        page.get_by_text("I was given a class key").click()
         page.get_by_label("Class key").fill("river42")
         page.get_by_role("button", name="Join class").click()
         page.get_by_text("You are already in Algebra 1 - Period 3.").wait_for()
@@ -1457,7 +1456,6 @@ def check_join_class(browser):
         for key, said in (("", "needs a class key"), ("river24", "class key is not right")):
             go(page, "/index.php")
             page.get_by_label("Class ID").fill("1")
-            page.get_by_text("I was given a class key").click()
             page.get_by_label("Class key").fill(key)
             page.get_by_label("Class key").press("Enter")
             page.get_by_role("alert").filter(has_text=said).wait_for()
