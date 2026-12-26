@@ -1,6 +1,6 @@
 <?php
-// Plain status words for a student's assignments ("Not started", "Started · 3 of 5 answered",
-// "Turned in") and the "To do" list built from them.
+// Plain status words for a student's assignments ("Not started", "Started: 3 of 5 answered",
+// "Finished") and the "To do" list built from them.
 //
 // Which assignments a student may see follows course/courseshowitems.php: block dates and section limits
 // (loadItemShowData), the student's exceptions, availability, dates, prerequisites and excusals.
@@ -158,27 +158,50 @@ function stemStatusWords($st)
             }
             if ($st['answered'] >= $st['total']) {
                 return ($st['submitby'] ?? '') === 'by_assessment'
-                    ? sprintf(_('All %d answered, not turned in yet'), $st['total'])
+                    ? sprintf(_('Started: all %d answered, not turned in yet'), $st['total'])
                     : _('Started');
             }
             return sprintf(_('Started: %1$d of %2$d answered'), $st['answered'], $st['total']);
         case 'retake':
-            return _('Turned in once. Your new try is not turned in yet');
+            return _('Started: your new try is not turned in yet');
         case 'timeup':
-            return _('Time is up');
+            return _('Finished: time is up');
         case 'done':
             // by question, this state means every question has an answer, not that each is right
             if (!empty($st['retry'])) {
-                return sprintf(ngettext('All answered: %d question to try again', 'All answered: %d questions to try again', $st['retry']), $st['retry']);
+                return sprintf(ngettext('Started: all answered, %d question to try again', 'Started: all answered, %d questions to try again', $st['retry']), $st['retry']);
             }
-            return ($st['submitby'] ?? '') === 'by_question' ? _('All questions answered') : _('Turned in');
+            return _('Finished');
         case 'grading':
             if (!empty($st['retry'])) {
                 return sprintf(ngettext('Waiting for your teacher to grade it: %d question to try again', 'Waiting for your teacher to grade it: %d questions to try again', $st['retry']), $st['retry']);
             }
-            return _('Turned in. Waiting for your teacher to grade it');
+            return _('Finished. Waiting for your teacher to grade it');
     }
     return _('Not started');
+}
+
+/**
+ * Whether a student may see the score of one of their assignments now. $line is the row from loadItemShowData, with the
+ * student's own dates; the class's hours to a LatePass and its end decide it for scores that wait for those.
+ */
+function stemScoreShown($line, $now, $latepasshrs, $courseend)
+{
+    if ($line['ver'] <= 1) {
+        return !in_array(explode('-', $line['deffeedback'])[0], ['NoScores', 'EndScore', 'EachAtEnd'], true);
+    }
+    if ($line['scoresingb'] === 'after_lp') {
+        $late = ($line['allowlate'] % 10) - 1; // ignore "allow use after"
+        // 0 is now "unlimited"
+        $last = $late == 0 ? 2000000000 : strtotime('+' . ($latepasshrs * $late) . ' hours', $line['enddate']);
+        $last = min($last, $courseend);
+        if ($line['LPcutoff'] > 0) {
+            $last = min($last, $line['LPcutoff']);
+        }
+        return $now >= max($line['enddate'], $last);
+    }
+    return !(($line['scoresingb'] === 'after_due' && $now < $line['enddate']) || $line['scoresingb'] === 'never'
+        || ($line['scoresingb'] === 'manual' && empty($line['manualreleased'])));
 }
 
 /** "Due Fri, Dec 25 (in 2 days)" */
@@ -187,13 +210,14 @@ function stemDueWords($end, $now)
     if ($end >= 2000000000) {
         return _('No due date');
     }
-    return sprintf(_('Due %s'), stemDateSoon($end, $now));
+    return sprintf(_('Due %s'), stemDateSoon($end, $now, true));
 }
 
 /**
  * Assignments in one class that this student can work on now and has not finished.
  * The class page globals it needs are set for the call and put back afterwards.
- * $progress gets how much of all that has opened so far is 'done', of the 'total'. It is only shown: no grade reads it.
+ * $progress gets how much of all that has opened so far is 'done', of the 'total'. What was due before a student joined is
+ * left out of it for the rest of that visit, as in stemMissedList. It is only shown: no grade reads it.
  */
 function stemOpenWork($courseid, $uid, $preview = false, &$missed = null, &$comments = null, $pastDays = 14, &$progress = null)
 {
@@ -300,6 +324,8 @@ function stemOpenWorkFor($courseid, $uid, $preview, &$missed, &$comments, $pastD
         $scored = array_flip($stm->fetchAll(PDO::FETCH_COLUMN));
     }
     $notDone = 0;
+    $before = 0; // the part of that which was due before this student joined
+    $joined = $_SESSION['stemjoinedat'][$courseid] ?? 0;
     foreach ($past as $line) {
         $st = stemItemState($line, $states);
         // never opened, or a quiz with answers saved and never turned in
@@ -307,6 +333,7 @@ function stemOpenWorkFor($courseid, $uid, $preview, &$missed, &$comments, $pastD
             || ($st['state'] === 'started' && ($st['submitby'] ?? '') === 'by_assessment')
         ) {
             $notDone++;
+            $before += $line['enddate'] < $joined ? 1 : 0;
             $missed[] = ['aid' => $line['id'], 'cid' => $courseid, 'name' => $line['name'], 'enddate' => $line['enddate'],
                 // only when the class still lets it be opened for practice
                 'url' => ($line['ver'] > 1 && $line['reviewdate'] > $now) ? "assess2/?cid=$courseid&aid={$line['id']}" : ''];
@@ -318,6 +345,7 @@ function stemOpenWorkFor($courseid, $uid, $preview, &$missed, &$comments, $pastD
             : !isset($scored[$line['id']])
         ) {
             $notDone++;
+            $before += $line['enddate'] < $joined ? 1 : 0;
         }
     }
     // what the teacher wrote, where the student is allowed to see it
@@ -332,7 +360,10 @@ function stemOpenWorkFor($courseid, $uid, $preview, &$missed, &$comments, $pastD
         foreach ($said as $line) {
             $show = $when[$line['id']] ?? 'never';
             if ($show === 'immediately' || $show === 'after_take' || ($show === 'after_due' && $line['enddate'] <= $now)) {
+                $scoreSaid = $line['ptsposs'] > 0 && isset($line['ptsearned']) && ($states[$line['id']]['state'] ?? '') === 'done'
+                    && stemScoreShown($line, $now, $stu['latepasshrs'], $stu['enddate']);
                 $comments[] = ['aid' => $line['id'], 'cid' => $courseid, 'name' => $line['name'],
+                    'score' => $scoreSaid ? stemScore($line['ptsearned'], $line['ptsposs']) : '',
                     'url' => "assess2/gbviewassess.php?cid=$courseid&aid={$line['id']}&uid=$uid"];
             }
         }
@@ -354,7 +385,7 @@ function stemOpenWorkFor($courseid, $uid, $preview, &$missed, &$comments, $pastD
         ];
     }
     $total = count($open) + count($past) + count($older);
-    $progress = ['done' => $total - $notDone - count($work), 'total' => $total];
+    $progress = ['done' => $total - $notDone - count($work), 'total' => $total - $before];
     if ($work) {
         $ph = Sanitize::generateQueryPlaceholders($work);
         $stm = $DBH->prepare("SELECT id,itemorder FROM imas_assessments WHERE id IN ($ph)");
@@ -403,20 +434,39 @@ function stemItemState($line, $states)
     return ['state' => $map[$line['ptsstatus'] ?? 0] ?? 'none', 'answered' => null, 'total' => null];
 }
 
+/** The line under the title "To do": how many there are in all, and how many of them come soon. */
+function stemTodoCount($work, $now)
+{
+    $all = count($work);
+    $soon = count(array_filter($work, function ($w) use ($now) { return $w['enddate'] < $now + 7 * 86400; }));
+    if ($all === 0) {
+        return _('Nothing due right now.');
+    } else if ($soon === $all) {
+        return $all === 1 ? _('1 assignment, due in the next 7 days') : sprintf(_('%d assignments, all due in the next 7 days'), $all);
+    } else if ($soon === 0) {
+        return sprintf(ngettext('%d assignment, not due in the next 7 days', '%d assignments, none due in the next 7 days', $all), $all);
+    }
+    return sprintf(_('%1$d assignments, %2$d due in the next 7 days'), $all, $soon);
+}
+
 /**
  * @param array  $work      rows from stemOpenWork, any order
  * @param string $root      path from the current page to the site root, e.g. "../"
  * @param array  $classes   cid => class name, to name the class on the home page; empty on a class page
  * @param array  $missed    past due and never turned in, listed apart: it is not something to do
+ * @param string $title     id of the page's title when that already says "To do", with stemTodoCount under it
  */
-function stemTodoList($work, $root, $classes = [], $missed = [])
+function stemTodoList($work, $root, $classes = [], $missed = [], $title = '')
 {
     $now = time();
     usort($work, function ($a, $b) {
         return [$a['enddate'], $a['name']] <=> [$b['enddate'], $b['name']];
     });
-    $out = '<section class="stem-todo" aria-labelledby="stem-todo-heading"><h2 id="stem-todo-heading">'
-        . _('To do') . '</h2>';
+    if (count($work) == 0 && $title !== '') {
+        return stemMissedList($missed, $root, $classes);
+    }
+    $out = '<section class="stem-todo" aria-labelledby="' . ($title ?: 'stem-todo-heading') . '">'
+        . ($title !== '' ? '' : '<h2 id="stem-todo-heading">' . _('To do') . '</h2>');
     if (count($work) == 0) {
         return $out . '<p class="stem-todo-none">' . _('Nothing due right now.') . '</p></section>'
             . stemMissedList($missed, $root, $classes);
@@ -424,15 +474,13 @@ function stemTodoList($work, $root, $classes = [], $missed = [])
     $out .= '<ul>';
     foreach ($work as $w) {
         $today = tzdate('Y-m-d', $w['enddate']) === tzdate('Y-m-d', $now);
-        $meta = [($today ? 'stem-due-today' : 0) => stemDueWords($w['enddate'], $now)];
+        $meta = isset($classes[$w['cid']]) ? [$classes[$w['cid']]] : [];
+        $meta[$today ? 'stem-due-today' : 'stem-due'] = stemDueWords($w['enddate'], $now);
         // Start says it is not started; how long it is says more
         if ($w['status']['state'] !== 'none') {
             $meta[] = stemStatusWords($w['status']);
         } else if (!empty($w['questions'])) {
             $meta[] = sprintf(ngettext('%d question', '%d questions', $w['questions']), $w['questions']);
-        }
-        if (isset($classes[$w['cid']])) {
-            $meta[] = $classes[$w['cid']];
         }
         $ask = !empty($w['timed']) ? ' onclick="return confirm(\'' . Sanitize::encodeStringForJavascript(
             _('This assignment has a time limit. Choose OK to start or continue.')) . '\')"' : '';
@@ -457,7 +505,7 @@ function stemProgressWords($progress)
 /**
  * One card with buttons of its own, beside the To do cards. Like those it opens wherever it is pressed.
  * @param string $words   HTML: what stands under the name
- * @param array  $does    [[url, label], ...], the likeliest first
+ * @param array  $does    [[url, label], ...], the likeliest first and the only one drawn as a button
  * @param int    $opens   which of those the rest of the card stands for
  */
 function stemWorkRow($name, $words, $does, $class = 'stem-card-name', $opens = 0)
@@ -465,7 +513,7 @@ function stemWorkRow($name, $words, $does, $class = 'stem-card-name', $opens = 0
     $out = '<li class="stem-card"><div class="stem-card-words"><span class="' . $class . '">' . Sanitize::encodeStringForDisplay($name) . '</span>' . ($words === '' ? '' : ' <span class="stem-todo-meta">' . $words . '</span>') . '</div>';
     $links = [];
     foreach ($does as $i => [$url, $label]) {
-        $links[] = '<a class="stem-practice' . ($i === $opens ? ' stem-card-main' : '') . '" href="' . Sanitize::encodeStringForDisplay($url) . '">' . $label
+        $links[] = '<a class="' . ($i === 0 ? 'stem-practice' : 'stem-card-link') . ($i === $opens ? ' stem-card-main' : '') . '" href="' . Sanitize::encodeStringForDisplay($url) . '">' . $label
             . '<span class="sr-only"> ' . Sanitize::encodeStringForDisplay($name) . '</span></a>';
     }
     return $out . ($links ? '<div class="stem-card-do">' . implode(' ', $links) . '</div>' : '') . '</li>';
@@ -480,7 +528,8 @@ function stemCommentList($comments, $root, $classes = [])
     $out = '<section class="stem-todo stem-comments" aria-labelledby="stem-comments-heading"><h2 id="stem-comments-heading">'
         . _('Feedback from your teacher') . '</h2><ul>';
     foreach ($comments as $c) {
-        $out .= stemWorkRow($c['name'], isset($classes[$c['cid']]) ? stemBits([$classes[$c['cid']]]) : '',
+        $meta = array_filter([$classes[$c['cid']] ?? '', $c['score'] ?? '']);
+        $out .= stemWorkRow($c['name'], $meta ? stemBits($meta) : '',
             [[$root . $c['url'], _('Read feedback')]]);
     }
     return $out . '</ul></section>';
@@ -536,22 +585,20 @@ function stemMissedList($missed, $root, $classes = [])
     $before = array_filter($missed, function ($m) {
         return $m['enddate'] < ($_SESSION['stemjoinedat'][$m['cid']] ?? 0);
     });
-    return stemMissedSection(array_diff_key($missed, $before), 'stem-missed', _('Past due, not turned in'), $root, $classes)
-        . stemMissedSection($before, 'stem-before', _('Due before you joined'), $root, $classes);
+    $late = array_diff_key($missed, $before);
+    return ($late ? '<section class="stem-todo stem-missed" aria-labelledby="stem-missed-heading"><h2 id="stem-missed-heading">'
+            . _('Missing') . '</h2>' . stemMissedRows($late, $root, $classes) . '</section>' : '')
+        // nothing here is asked of a new student, so it is out of the way with its count
+        . ($before ? '<details class="stem-todo stem-missed stem-before"><summary>' . sprintf(_('Due before you joined (%d)'), count($before))
+            . '</summary>' . stemMissedRows($before, $root, $classes) . '</details>' : '');
 }
 
-function stemMissedSection($missed, $id, $heading, $root, $classes)
+function stemMissedRows($missed, $root, $classes)
 {
-    if (!$missed) {
-        return '';
-    }
-    $out = '<section class="stem-todo stem-missed" aria-labelledby="' . $id . '-heading"><h2 id="' . $id . '-heading">'
-        . $heading . '</h2><ul>';
+    $out = '<ul>';
     foreach ($missed as $m) {
-        $meta = [sprintf(_('Was due %s'), stemDate($m['enddate']))];
-        if (isset($classes[$m['cid']])) {
-            $meta[] = $classes[$m['cid']];
-        }
+        $meta = isset($classes[$m['cid']]) ? [$classes[$m['cid']]] : [];
+        $meta[] = sprintf(_('Was due %s'), stemDateShort($m['enddate']));
         $does = [];
         $ask = stemAskUrl($m['cid'], $m['name'], $root);
         if ($ask !== '') {
@@ -560,10 +607,9 @@ function stemMissedSection($missed, $id, $heading, $root, $classes)
             $meta[] = _('Ask your teacher for more time');
         }
         if (!empty($m['url'])) {
-            $does[] = [$root . $m['url'], _('Practice')];
-            $meta[] = _('Practice doesn’t change your grade');
+            $does[] = [$root . $m['url'], _('Practice')]; // the page it opens says that it doesn't change the grade
         }
         $out .= stemWorkRow($m['name'], stemBits($meta), $does, 'stem-missed-name', count($does) - 1);
     }
-    return $out . '</ul></section>';
+    return $out . '</ul>';
 }

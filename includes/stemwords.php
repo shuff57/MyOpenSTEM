@@ -118,16 +118,26 @@ function stemDaysAgo($time)
         . ($days <= 0 ? _('today') : ($days === 1 ? _('yesterday') : sprintf(_('%d days ago'), $days))) . '</time>';
 }
 
-/** The same as stemDate, with how soon it is for the coming week: "Fri, Dec 25, 11:59 PM (in 2 days)". For students. */
-function stemDateSoon($time, $now = null)
+/** A date in a row of a list: the end of the day, as most are, needs no time said. "Fri, Dec 25", "Fri, Dec 25, 10:00 AM". */
+function stemDateShort($time, $now = null)
+{
+    return stemMinutes($time) === 1439 ? stemDay($time, $now) : stemDate($time, $now);
+}
+
+/**
+ * The same as stemDate, with how soon it is for the coming week: "Fri, Dec 25, 11:59 PM (in 2 days)". For students.
+ * @param bool $short for a row of a list, as stemDateShort
+ */
+function stemDateSoon($time, $now = null, $short = false)
 {
     $now = $now ?? time();
     $days = (int) round((strtotime(tzdate('Y-m-d', $time)) - strtotime(tzdate('Y-m-d', $now))) / 86400);
+    $date = $short ? stemDateShort($time, $now) : stemDate($time, $now);
     if ($days < 0 || $days > 6 || $time < $now) {
-        return stemDate($time, $now);
+        return $date;
     }
     $soon = $days === 0 ? _('today') : ($days === 1 ? _('tomorrow') : sprintf(_('in %d days'), $days));
-    return stemDate($time, $now) . ' ' . stemOneLine('(' . $soon . ')');
+    return $date . ' ' . stemOneLine('(' . $soon . ')');
 }
 
 /** Keeps a few words on one line */

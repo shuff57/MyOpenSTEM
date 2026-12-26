@@ -678,15 +678,51 @@ body.stem-guide {
     flex: 1 1 14rem;
 }
 
-/* one button stands at the end of the row, as on a To do card; two go under the words on a phone */
-.stem-card:has(> .stem-card-do > a:only-child) > .stem-card-words {
-    flex-basis: 9rem;
-}
-
 .stem-card-do {
     display: flex;
     flex-wrap: wrap;
-    gap: .5rem;
+    align-items: center;
+    gap: 0 1.25rem;
+}
+
+/* what else can be done, weaker than the button before it */
+.stem-paper-shell .midwrapper .stem-card-link {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    font: 600 1rem/1.25 var(--stem-ui-font);
+}
+
+/* on a phone the button stands beside the name, and the line under them has the whole width */
+@media (max-width: 640px) {
+    .stem-todo li > a,
+    .stem-todo .stem-card {
+        padding-inline: .75rem;
+    }
+
+    .stem-todo .stem-card:has(> .stem-card-do > a:only-child) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0 1rem;
+    }
+
+    .stem-card:has(> .stem-card-do > a:only-child) > .stem-card-words {
+        display: contents;
+    }
+
+    .stem-card > .stem-card-do:has(> a:only-child) {
+        grid-area: 1 / 2;
+    }
+
+    .stem-card-words > .stem-todo-meta,
+    .stem-todo li > a > .stem-todo-meta {
+        grid-column: 1 / -1;
+        font-size: .9375rem;
+    }
+
+    .stem-todo li > a > .stem-todo-go {
+        grid-row: 1;
+    }
 }
 
 /* like a To do card, it opens wherever it is pressed; a second button stays its own */
@@ -756,7 +792,7 @@ body.stem-guide {
 .stem-todo-meta {
     grid-column: 1;
     color: var(--stem-quiet);
-    font: .9rem/1.4 var(--stem-ui-font);
+    font: 1rem/1.4 var(--stem-ui-font);
 }
 
 .stem-todo-go {
@@ -1741,9 +1777,13 @@ body.stem-paper-shell .midwrapper .stem-standing p + p { margin-block-start: .5r
 .stem-paper-shell .midwrapper table:is(.stem-stu, .stem-own) tbody tr:last-child > :first-child { border-end-start-radius: calc(var(--stem-panel-radius) - 1px); }
 .stem-paper-shell .midwrapper table:is(.stem-stu, .stem-own) tbody tr:last-child > :last-child { border-end-end-radius: calc(var(--stem-panel-radius) - 1px); }
 .stem-paper-shell .midwrapper table.stem-stu td.stem-low { background-color: var(--stem-low-fill); }
-/* a student's next step: read what the teacher wrote, ask for time, or practise */
-.stem-paper-shell .midwrapper .stem-next > a { display: inline-flex; align-items: center; min-block-size: 2rem; margin-inline-end: 1rem; }
-.stem-paper-shell .midwrapper .stem-next > button { margin-inline-end: 1rem; }
+/* a student's next step: start, read what the teacher wrote, ask for time, or practise */
+.stem-paper-shell .midwrapper .stem-next > :is(a, button) { margin: 0 1rem 0 0; }
+.stem-paper-shell .midwrapper .stem-next > .stem-practice { text-decoration: none; white-space: nowrap; }
+/* a long name wraps, not the score, the date or the buttons beside it */
+@media screen and (min-width: 900px) {
+table.stem-own > tbody > tr > td { white-space: nowrap; }
+}
 .stem-sofar-box { margin-block-end: 1.25rem; padding: 1rem; border: 1px solid var(--stem-border); border-radius: var(--stem-panel-radius); background: var(--stem-surface); }
 .stem-paper-shell .midwrapper .stem-sofar-box > .stem-sofar { max-inline-size: none; margin: 0; padding: 0; border: 0; background: none; }
 table:is(.stem-stu, .stem-own) tbody tr { position: relative; }
@@ -1783,12 +1823,10 @@ table.stem-stu .stem-row-act { inline-size: 3.5rem; }
     /* a student's own: what to do about a row stands under its score; Use LatePass is a finger's height from the link above it */
     .stem-paper-shell .midwrapper table.gbstu.stem-own tbody th > .small > a { display: inline-flex; align-items: center; min-block-size: 2.75rem; font-size: .9375rem; }
     .stem-paper-shell .midwrapper table.gbstu.stem-own tbody th > .small { display: block; }
-    .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr > td[data-label="Score"] { grid-area: 1 / 2 / auto / -1; align-self: start; }
-    .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr > td[data-label="Due"] { grid-area: 2 / 1 / auto / -1; }
-    .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr > th { align-self: start; }
-    .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr > td:last-child:not(:empty) { grid-area: 3 / 1 / auto / -1; display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
-    .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr > td:last-child > :is(a, button) { display: inline-flex; align-items: center; min-block-size: 2.75rem; margin: 0; padding-inline: 0; }
-    .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr:has(> td:last-child:not(:empty)) { padding-block-end: 0; }
+    .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr > td[data-label="Score"] { grid-area: 1 / 2 / 3 / -1; align-self: start; }
+    .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr > :is(th, td[data-label="Due"]) { align-self: start; }
+    .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr > td:last-child:not(:empty) { grid-area: 3 / 1 / auto / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; margin-block-start: .5rem; }
+    .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr > .stem-next > :is(a, button) { margin: 0; }
     .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr { padding-inline-end: .75rem; }
     .stem-paper-shell .midwrapper .stem-selecting table.gbstu.stem-stu tbody tr > td:not([data-label], .stem-tick, .stem-row-act) { grid-column: 2 / span 2; }
     .stem-paper-shell .midwrapper .stem-selecting table.gbstu.stem-stu tbody tr { grid-template-columns: 2.5rem minmax(0, 1fr) auto; padding-inline-end: .75rem; }

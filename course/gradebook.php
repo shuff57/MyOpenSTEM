@@ -981,7 +981,7 @@ function gbstudisp($stu) {
 		// not on a report that may be handed out
 		if (!$hidepast && empty($stemPrinting) && !$stemStaff) {
 			echo '<div class="stem-sofar-box">';
-			stemGradeSoFar($gbt, $stemWaiting, $canviewall);
+			$stemRules = stemGradeSoFar($gbt, $stemWaiting, $canviewall, true);
 			$stemFold = true; // how it adds up goes in the same box, so the list below is held back until that is written
 			ob_start();
 		}
@@ -997,13 +997,14 @@ function gbstudisp($stu) {
 	if ($stemHasComments && ($isteacher || $istutor)) { // a student has it on each row
 		echo '<p class="stem-read-comments"><button type="button" class="linkbutton feedbacksh pointer" onclick="return showfb('.Sanitize::onlyInt($stu).',\'all\')">', _('Read all feedback'), '</button></p>';
 	}
-	// a student's own past-due work that can still be opened for practice: assignment id => address
-	$stemPractice = [];
+	// a student's own past-due work that can still be opened for practice: assignment id => address;
+	// and what is still to do, with the button it has on the class page
+	$stemPractice = $stemOpen = [];
 	if ($stu>0 && !$isteacher && !$istutor) {
 		require_once '../includes/stemstatus.php';
 		$stemMissed = [];
 		$stemSkip = null;
-		stemOpenWork($cid, $stu, isset($_SESSION['stuview']), $stemMissed, $stemSkip, 3650);
+		$stemOpen = array_column(stemOpenWork($cid, $stu, isset($_SESSION['stuview']), $stemMissed, $stemSkip, 3650), null, 'aid');
 		foreach ($stemMissed as $m) {
 			if ($m['url'] !== '') {
 				$stemPractice[$m['aid']] = $m['url'];
@@ -1048,6 +1049,7 @@ function gbstudisp($stu) {
 		}
 	}
 	echo '</tr></thead><tbody>';
+	$stemOrder = []; // a student's own rows, held back to go in the order of what can still be done
 	if ($catfilter>-2) {
 		for ($i=0;$i<count($gbt[0][1]);$i++) { //assessment headers
 			if (!$isteacher && !$istutor && $gbt[0][1][$i][4]==0) { //skip if hidden
@@ -1069,6 +1071,7 @@ function gbstudisp($stu) {
                 continue;
             }
 
+			ob_start();
 			echo '<tr class="grid">';
 			if ($stu>0 && $isteacher) {
 				if ($gbt[0][1][$i][6]==0) {
@@ -1139,19 +1142,24 @@ function gbstudisp($stu) {
 				echo '<a href="'.$assessGbUrl.'?'.Sanitize::generateQueryStringFromMap(array('stu'=>$stu, 'cid'=>$cid,
 					'aid'=>$gbt[0][1][$i][7], 'uid'=>$gbt[1][4][0])).'">';
 			}
+			if (!$isteacher && !$istutor && $latepasses>0 && !isset($gbt[1][1][$i][10])) {
+				//not started, so no canuselatepass record
+				$gbt[1][1][$i][10] = $exceptionfuncs->getCanUseAssessLatePass(array('id'=>$gbt[0][1][$i][7], 'enddate'=>$gbt[0][1][$i][11], 'allowlate'=>$gbt[0][1][$i][12], 'LPcutoff'=>$gbt[0][1][$i][14]));
+			}
 			$stemPracticeUrl = !$showlink && !$stemWork && $gbt[0][1][$i][6]==0 ? ($stemPractice[$gbt[0][1][$i][7]] ?? '') : '';
+			// the name opens that, unless it would end the chance to use a LatePass
+			$stemPracticeName = $stemPracticeUrl !== '' && ($latepasses==0 || empty($gbt[1][1][$i][10]));
+			if ($stemPracticeName) {
+				echo '<a href="../', Sanitize::encodeStringForDisplay($stemPracticeUrl), '">';
+			}
 			echo Sanitize::encodeStringForDisplay($gbt[0][1][$i][0]);
-			if ($showlink || $stemWork) {
+			if ($showlink || $stemWork || $stemPracticeName) {
 				echo '</a>';
 			}
 			if ($stemLabel) {
 				echo '</label>';
 			}
 			$afterduelatepass = false;
-			if (!$isteacher && !$istutor && $latepasses>0 && !isset($gbt[1][1][$i][10])) {
-				//not started, so no canuselatepass record
-				$gbt[1][1][$i][10] = $exceptionfuncs->getCanUseAssessLatePass(array('id'=>$gbt[0][1][$i][7], 'enddate'=>$gbt[0][1][$i][11], 'allowlate'=>$gbt[0][1][$i][12], 'LPcutoff'=>$gbt[0][1][$i][14]));
-			}
 			/*if (!$isteacher && !$istutor && $latepasses>0  &&	(
 				(isset($gbt[1][1][$i][10]) && $gbt[1][1][$i][10]>0 && !in_array($gbt[0][1][$i][7],$viewedassess)) ||  //started, and already figured it's ok
 				(!isset($gbt[1][1][$i][10]) && $now<$gbt[0][1][$i][11]) || //not started, before due date
@@ -1310,6 +1318,9 @@ function gbstudisp($stu) {
 				$stemZero = is_numeric($gbt[1][1][$i][0]) && $gbt[1][1][$i][0] == 0;
 				if ($stemUnscored && $stemZero) {
 					echo '<span class="stem-to-grade">', $stemOwn ? _('Not graded yet') : _('To grade'), '</span>';
+				} else if ($stemOwn && $stu > 0 && $stemState == 2 && $stemZero && $stemPart !== '') {
+					echo _('Started'); // and how far, in the note after it
+					$stemState = 0;
 				} else if ($stemState == 2 && $stemZero && $stemPart !== '') {
 					echo $stemPart; // nothing is scored yet, so how far it got says more than the 0
 					$stemPart = '';
@@ -1385,37 +1396,58 @@ function gbstudisp($stu) {
 				if ($includeduedate) {
 					if ($gbt[0][1][$i][6]!=1 &&  //skip offline
 						$gbt[0][1][$i][11]<2000000000 && $gbt[0][1][$i][11]>0) {
-						echo '<td data-sort="'.Sanitize::onlyInt($gbt[0][1][$i][11]).'">'.($stemStaff || $stemOwn ? '<span class="stem-stu-due">' . ($gbt[0][1][$i][11] > $now ? _('Due') : _('Was due')) . ' </span>' : '').($stemOwn ? stemDateSoon($gbt[0][1][$i][11]) : ($stemStaff ? stemDayTimed($gbt[0][1][$i][11]) : stemDate($gbt[0][1][$i][11])));
+						echo '<td data-sort="'.Sanitize::onlyInt($gbt[0][1][$i][11]).'">'.($stemStaff || $stemOwn ? '<span class="stem-stu-due">' . ($gbt[0][1][$i][11] > $now ? _('Due') : _('Was due')) . ' </span>' : '').($stemOwn ? stemDateSoon($gbt[0][1][$i][11], null, true) : ($stemStaff ? stemDayTimed($gbt[0][1][$i][11]) : stemDate($gbt[0][1][$i][11])));
 					} else {
 						echo '<td>', _('No due date');
 					}
 					echo $exceptionnote;
 					echo '</td>';
 				}
-				$stemAbout = '<span class="sr-only"> ' . Sanitize::encodeStringForDisplay($gbt[0][1][$i][0]) . '</span></a> ';
 				// opening it now earns nothing, which is said once under the table
 				$stemPracticeSaid = !empty($stemPracticeSaid) || $stemPracticeUrl !== '';
-				$stemPracticeLink = $stemPracticeUrl === '' ? '' : '<a href="../' . Sanitize::encodeStringForDisplay($stemPracticeUrl) . '">' . _('Practice') . $stemAbout;
-				if ((empty($gbt[1][1][$i][1])) || (isset($gbt[1][1][$i][0]) && $gbt[1][1][$i][0]==='N/A')) { //no feedback
-					$stemAsk = $stemOwn && $stemMissing ? stemAskUrl($cid, $gbt[0][1][$i][0], '../') : '';
-					$stemDo = $stemAsk === '' ? '' : '<a href="' . Sanitize::encodeStringForDisplay($stemAsk) . '">' . _('Ask for more time') . $stemAbout;
-					if ($stemPracticeLink !== '') {
-						$stemDo .= $stemPracticeLink;
-					} else if ($stemSeen && $showlink && $gbt[0][1][$i][15]>1) { // the name opens the work itself, which is still open
-						$stemDo .= '<a href="' . $assessGbUrl . '?' . Sanitize::encodeStringForDisplay(Sanitize::generateQueryStringFromMap(['stu' => $stu, 'cid' => $cid,
-							'aid' => $gbt[0][1][$i][7], 'uid' => $gbt[1][4][0]])) . '">' . _('See your answers') . $stemAbout;
+				$stemHasFeedback = !empty($gbt[1][1][$i][1]) && !(isset($gbt[1][1][$i][0]) && $gbt[1][1][$i][0]==='N/A');
+				if ($stemOwn) {
+					$stemSteps = []; // [address or a button's onclick, words], the likeliest first
+					$stemToDo = $gbt[0][1][$i][6]==0 ? ($stemOpen[$gbt[0][1][$i][7]] ?? null) : null;
+					if ($stemToDo) {
+						$stemSteps[] = ['../' . $stemToDo['url'], $stemToDo['status']['state'] === 'none' ? _('Start') : _('Continue'), !empty($stemToDo['timed'])];
+					} else if ($stemMissing && ($stemAsk = stemAskUrl($cid, $gbt[0][1][$i][0], '../')) !== '') {
+						$stemSteps[] = [$stemAsk, _('Ask for more time')];
 					}
-					if ($stemDo !== '') {
-						echo '<td class="stem-next">', $stemDo, '</td>';
-					} else {
-						echo $stemStaff && !$stemHasComments ? '' : '<td></td>';
+					// the page with their answers, where the feedback stands too; not while opening it would cost a LatePass
+					$stemAnswers = $stemSeen && $gbt[0][1][$i][15]>1 && ($latepasses==0 || $now<$gbt[0][1][$i][11]);
+					if ($stemAnswers) {
+						$stemSteps[] = [$assessGbUrl . '?' . Sanitize::generateQueryStringFromMap(['stu' => $stu, 'cid' => $cid,
+							'aid' => $gbt[0][1][$i][7], 'uid' => $gbt[1][4][0]]), $stemHasFeedback ? _('Read feedback') : _('See your answers')];
+					} else if ($stemHasFeedback) {
+						$stemSteps[] = ['return showfb(' . [
+							0 => $gbt[0][1][$i][15]>1 ? Sanitize::onlyInt($gbt[0][1][$i][7]) . ",'A2'," . Sanitize::onlyInt($gbt[1][4][0]) . ',' . ($haslink ? 1 : 0)
+								: Sanitize::onlyInt($gbt[1][1][$i][4]) . ",'A'",
+							1 => Sanitize::onlyInt($gbt[1][1][$i][2]) . ",'O'",
+							2 => Sanitize::onlyInt($gbt[0][1][$i][7]) . ",'F'," . Sanitize::onlyInt($gbt[1][4][0]),
+							3 => Sanitize::onlyInt($gbt[1][1][$i][2]) . ",'E'",
+						][$gbt[0][1][$i][6]] . ')', _('Read feedback')];
 					}
+					if ($stemPracticeUrl !== '') {
+						$stemSteps[] = ['../' . $stemPracticeUrl, _('Practice')];
+					}
+					echo $stemSteps ? '<td class="stem-next">' : '<td>';
+					foreach ($stemSteps as $n => $step) {
+						$look = $n === 0 ? 'stem-practice' : 'stem-card-link';
+						$onclick = strpos($step[0], 'return ') === 0;
+						echo $onclick ? '<button type="button" class="' . ($n === 0 ? $look : 'linkbutton') . '" onclick="' . $step[0] . '">'
+							: '<a class="' . $look . '" href="' . Sanitize::encodeStringForDisplay($step[0]) . '"' . (empty($step[2]) ? '' : ' onclick="return confirm(\''
+								. Sanitize::encodeStringForJavascript(_('This assignment has a time limit. Choose OK to start or continue.')) . '\')"') . '>',
+							$step[1], '<span class="sr-only"> ', Sanitize::encodeStringForDisplay($gbt[0][1][$i][0]), '</span>', $onclick ? '</button> ' : '</a> ';
+					}
+					echo '</td>';
+				} else if ((empty($gbt[1][1][$i][1])) || (isset($gbt[1][1][$i][0]) && $gbt[1][1][$i][0]==='N/A')) { //no feedback
+					echo $stemStaff && !$stemHasComments ? '' : '<td></td>';
 				} else if ($gbt[0][1][$i][6]==0) { //online
-					$stemFeedbackCell = $stemPracticeLink === '' ? '<td>' : '<td class="stem-next">';
 					if ($gbt[0][1][$i][15]>1) { //assess2
-						echo $stemFeedbackCell, '<button type="button" class="linkbutton" onclick="return showfb('.Sanitize::onlyInt($gbt[0][1][$i][7]).',\'A2\','.Sanitize::onlyInt($gbt[1][4][0]).','.($haslink?1:0).')">', stemFeedbackSign(''), _('Read feedback'), '</button> ', $stemPracticeLink, '</td>';
+						echo '<td><button type="button" class="linkbutton" onclick="return showfb('.Sanitize::onlyInt($gbt[0][1][$i][7]).',\'A2\','.Sanitize::onlyInt($gbt[1][4][0]).','.($haslink?1:0).')">', stemFeedbackSign(''), _('Read feedback'), '</button></td>';
 					} else {
-						echo $stemFeedbackCell, '<button type="button" class="linkbutton" onclick="return showfb('.Sanitize::onlyInt($gbt[1][1][$i][4]).',\'A\')">', stemFeedbackSign(''), _('Read feedback'), '</button> ', $stemPracticeLink, '</td>';
+						echo '<td><button type="button" class="linkbutton" onclick="return showfb('.Sanitize::onlyInt($gbt[1][1][$i][4]).',\'A\')">', stemFeedbackSign(''), _('Read feedback'), '</button></td>';
 					}
 				} else if ($gbt[0][1][$i][6]==1) { //offline
 					echo '<td><button type="button" class="linkbutton" onclick="return showfb('.Sanitize::onlyInt($gbt[1][1][$i][2]).',\'O\')">', stemFeedbackSign(''), _('Read feedback'), '</button></td>';
@@ -1429,8 +1461,19 @@ function gbstudisp($stu) {
 				}
 			}
 			echo '</tr>';
+			if ($stemOwn && $stu > 0) {
+				$stemDue = (int) ($gbt[0][1][$i][11] ?? 0);
+				$stemToDo = $gbt[0][1][$i][6]==0 && (isset($stemOpen[$gbt[0][1][$i][7]])
+					|| ($gbt[0][1][$i][3]==1 && !isset($gbt[1][1][$i][0]) && empty($gbt[1][1][$i][14])));
+				// missing with the latest first, then to do with the next due first, then the rest as the class has it
+				$stemOrder[] = [$stemMissing ? [0, -$stemDue, $i] : ($stemToDo ? [1, $stemDue, $i] : [2, 0, $i]), ob_get_clean()];
+			} else {
+				ob_end_flush();
+			}
 		}
 	}
+	sort($stemOrder);
+	echo implode('', array_column($stemOrder, 1));
 	echo '</tbody></table>', empty($stemPracticeSaid) ? '<br/>' : '<p class="stem-quiet">' . _('Practice doesn’t change your grade.') . '</p>';
 	if ($isteacher && $stu>0) {
 		echo '<button type="submit" value="Save Changes" style="display:none"; id="savechgbtn">', _('Save Changes'), '</button> ';
@@ -1449,7 +1492,8 @@ function gbstudisp($stu) {
 		//echo '</tbody></table><br/>';
 		if (($show&15)>0 || $canviewall) { // at least one
 		if (empty($stemPrinting)) {
-			echo '<details class="stem-gb-options"><summary>', _('How the grade adds up'), '</summary>';
+			echo '<details class="stem-gb-options"><summary>', $stemOwn && $stu > 0 ? _('How this adds up') : _('How the grade adds up'), '</summary>',
+				empty($stemRules) ? '' : '<p>' . $stemRules . '</p>';
 		}
 		echo '<table class="gb gbstu gbtot"><thead>';
 		echo '<tr>';
@@ -1689,8 +1733,9 @@ function stemStudentMore($stu, $email, $hasOffline) {
 		. '</summary><div class="stem-tool-panel"><ul><li>' . implode('</li><li>', $items) . '</li></ul>' . $stemFilters . '</div></details>';
 }
 
-// The one number a student or teacher is looking for, above the detail it comes from
-function stemGradeSoFar($gbt, $waiting, $canviewall) {
+// The one number a student or teacher is looking for, above the detail it comes from. For a student's own page it gives
+// back the rules, which stand in the fold under it.
+function stemGradeSoFar($gbt, $waiting, $canviewall, $own = false) {
 	global $DBH, $cid, $catfilter;
 	if ($catfilter >= 0) { // the totals are for one category only
 		return;
@@ -1715,6 +1760,13 @@ function stemGradeSoFar($gbt, $waiting, $canviewall) {
 	}
 	if ($poss <= 0) {
 		return;
+	}
+	if ($own) {
+		$points = $gbt[0][4][0] == 0;
+		echo '<p class="stem-sofar"><strong>', sprintf(_('%s so far'), stemPercent($got, $poss)), '</strong>',
+			$points ? ' <span>' . sprintf(_('%1$s of %2$s points'), 0 + $got, 0 + $poss) . '</span>' : '',
+			empty($waiting) ? '' : ' <span>' . _('Work not graded yet counts as 0 for now.') . '</span>', '</p>';
+		return ($points ? '' : _('Weighted by category.') . ' ') . $of;
 	}
 	echo '<p class="stem-sofar"><strong>', _('Grade so far'), ': ', stemPercent($got, $poss), '</strong> <span>';
 	if ($gbt[0][4][0] == 0) { // points based

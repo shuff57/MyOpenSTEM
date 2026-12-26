@@ -377,6 +377,9 @@ $canJoin = $myrights > 5 && substr($username, 0, 4) !== 'lti-';
 $joinInMenu = !isset($CFG['GEN']['homelinkbox']) && $canJoin && ($hidTakeList || count($page_studentCourseData) > 0);
 // a student in no class has one thing to do, so the two boxes for it are right here
 $stemJoinHere = $canJoin && !$lhdAccess && $myrights <= 10 && count($page_studentCourseData) == 0 && !$stuhashiddencourses;
+// then that is the page's title too, unless a list of classes they tutor shares the page
+$stemJoinTitled = $stemJoinHere && count($page_tutorCourseData) === 0;
+$stemTakeTitle = $myrights <= 10 && count($page_tutorCourseData) === 0 ? _('Your classes') : _('Classes you’re taking');
 $pendingEducator = false;
 if ((int)$myrights === 5) {
 	$stmt = $DBH->prepare('SELECT rights FROM imas_users WHERE id=?');
@@ -423,7 +426,7 @@ if (!$pendingEducator && ($myrights <= 10 || count($page_studentCourseData) > 0)
 	if (count($page_studentCourseData) > 0) {
 		$homeSteps[] = [
 			'title' => _('Find your class'),
-			'body' => _('Choose your class under Classes you’re taking. If it starts later, check the start date beside the name. Open Class tour inside the class to find assignments and grades.'),
+			'body' => sprintf(_('Choose your class under %s. If it starts later, check the start date beside the name. Open Class tour inside the class to find assignments and grades.'), $stemTakeTitle),
 		];
 		if (count($page_studentCourseData) === 1) {
 			$course = reset($page_studentCourseData);
@@ -543,23 +546,22 @@ $homeLogo = isset($CFG['GEN']['hometitle']) ? null : myOpenStemLogo($installname
 if ($homeLogo !== null && $stemHeaderBrand === null) {
 	echo $homeLogo;
 }
-echo '<h1>';
+$stemTodoTitled = !isset($CFG['GEN']['hometitle']) && $myrights <= 10 && $stemTodoClasses && $stemHeaderBrand !== null; // the name is in the Menu
+$stemJoinTitled = $stemJoinTitled && !isset($CFG['GEN']['hometitle']) && $stemHeaderBrand !== null;
+echo '<h1 id="stem-home-title">';
 if (isset($CFG['GEN']['hometitle'])) {
 	echo $CFG['GEN']['hometitle'];
-} else if ($myrights <= 10 && $stemTodoClasses && $stemHeaderBrand !== null) { // the name is in the Menu
-	$stemSoon = count(array_filter($stemTodo, function ($w) { return $w['enddate'] < time() + 7 * 86400; }));
-	if ($stemSoon > 0) {
-		printf(_('%d due in the next 7 days'), $stemSoon);
-	} else {
-		echo $stemTodo ? _('Nothing due in the next 7 days') : _('Nothing due right now');
-	}
+} else if ($stemTodoTitled) {
+	echo _('To do');
+} else if ($stemJoinTitled) {
+	echo _('Join your class');
 } else if ($homeLogo !== null) {
 	printf(_('Welcome, %s'), '<span class="pii-full-name">' . Sanitize::encodeStringForDisplay($userfullname) . '</span>');
 } else {
 	echo _('Welcome to'), " $installname, ";
     printf('<span class="pii-full-name">%s</span>', Sanitize::encodeStringForDisplay($userfullname));
 }
-echo '</h1></div></div>';
+echo '</h1>', $stemTodoTitled ? '<p class="stem-state">' . stemTodoCount($stemTodo, time()) . '</p>' : '', '</div></div>';
 require_once __DIR__ . '/includes/onboarding.php';
 if (isset($_SESSION['emulateuseroriginaluser'])) {
 	echo '<form method="post" action="util/utils.php"><p>Currenting emulating this user. ';
@@ -612,7 +614,7 @@ if (substr($myemail,0,7)==='BOUNCED') {
 
 if ($stemTodoClasses) {
 	$stemNamed = count($stemTodoClasses) > 1 ? $stemTodoClasses : [];
-	echo stemTodoList($stemTodo, '', $stemNamed, $stemMissed), stemCommentList($stemComments, '', $stemNamed);
+	echo stemTodoList($stemTodo, '', $stemNamed, $stemMissed, $stemTodoTitled ? 'stem-home-title' : ''), stemCommentList($stemComments, '', $stemNamed);
 }
 
 for ($i=0; $i<3; $i++) {
@@ -638,7 +640,7 @@ for ($i=0; $i<3; $i++) {
 				break;
 			case 2:
 				if (!$hidTakeList) {
-					printCourses($page_studentCourseData,_('Classes you’re taking'),'take',$stuhashiddencourses);
+					printCourses($page_studentCourseData,$stemTakeTitle,'take',$stuhashiddencourses);
 				}
 				break;
 			case 10:
@@ -748,13 +750,12 @@ function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 
 /** Joining, for a student in no class yet: the form of forms.php?action=enroll, which it posts like */
 function stemPrintJoinCard() {
-	global $DBH;
+	global $DBH, $stemJoinTitled;
 	require_once __DIR__ . '/includes/joinlink.php';
-	echo '<section class="stem-join-here" aria-labelledby="join-here"><h2 id="join-here">', _('Join your class'), '</h2>';
+	echo '<section class="stem-join-here" aria-labelledby="', $stemJoinTitled ? 'stem-home-title">' : 'join-here"><h2 id="join-here">' . _('Join your class') . '</h2>';
 	echo '<div class="enrollment-card">';
 	echo '<form method="post" action="actions.php?action=enroll"><input type="hidden" name="courseselect" value="0">';
-	echo stemJoinFields();
-	echo '<button class="enrollment-submit" type="submit">', _('Join class'), '</button></form>';
+	echo stemJoinFields(), '</form>';
 	if ($DBH->query('SELECT 1 FROM imas_courses WHERE istemplate>0 AND (istemplate&4)=4 AND available<4 LIMIT 1')->fetchColumn()) {
 		echo '<p><a href="forms.php?action=enroll">', _('Choose a self-study course instead'), '</a></p>';
 	}

@@ -205,15 +205,15 @@ require_once "includes/sanitize.php";
                 $line = $stm->fetch(PDO::FETCH_ASSOC);
 
                 if ($line==false) {
-                    $error = _('Course not found');
+                    $error = stemJoinNoMatch($_POST['courseid'], $_POST['ekey']);
                 } else if (($line['allowunenroll']&2)==2) {
                     $error = _('Course is closed for self enrollment');
-                } else if ($_POST['ekey']=="" && $line['enrollkey'] != '') {
-                    $error = _('No enrollment key provided');
+                } else if (trim($_POST['ekey'])=="" && $line['enrollkey'] != '') { // a blank key between two others lets nobody in
+                    $error = stemJoinNoMatch($_POST['courseid'], $_POST['ekey']);
                 } else {
                     $keylist = array_map('trim',explode(';',$line['enrollkey']));
                     if (($p = array_search(strtolower(trim($_POST['ekey'])), array_map('strtolower', $keylist))) === false) {
-                        $error = _('Incorrect enrollment key');
+                        $error = stemJoinNoMatch($_POST['courseid'], $_POST['ekey']);
                     }
                 }
             }
@@ -360,7 +360,7 @@ require_once "includes/sanitize.php";
 				$error = '';
 
 				if (!is_numeric($_POST['courseid'])) {
-					$error = _('Invalid course id');
+					$error = _('Invalid course id') . '.';
 				} else {
 
 					$query = "SELECT name,enrollkey,allowunenroll,deflatepass,msgset FROM imas_courses WHERE id=:cid AND (available=0 OR available=2)";
@@ -369,15 +369,15 @@ require_once "includes/sanitize.php";
 					$line = $stm->fetch(PDO::FETCH_ASSOC);
 
 					if ($line==null) {
-						$error = _('Course not found');
+						$error = stemJoinNoMatch($_POST['courseid'], $_POST['ekey']);
 					} else if (($line['allowunenroll']&2)==2) {
-						$error = _('Course is closed for self enrollment');
-					} else if ($_POST['ekey']=="" && $line['enrollkey'] != '') {
-						$error = _('No enrollment key provided');
+						$error = _('That class is not taking new students.');
+					} else if (trim($_POST['ekey'])=="" && $line['enrollkey'] != '') {
+						$error = stemJoinNoMatch($_POST['courseid'], $_POST['ekey']);
 					} else {
                         $keylist = array_map('trim',explode(';',$line['enrollkey']));
                         if (($p = array_search(strtolower(trim($_POST['ekey'])), array_map('strtolower', $keylist))) === false) {
-							$error = _('Incorrect enrollment key');
+							$error = stemJoinNoMatch($_POST['courseid'], $_POST['ekey']);
 						} else {
                             $_POST['ekey'] = $keylist[$p];
                             require_once './includes/setSectionGroups.php';
@@ -405,7 +405,7 @@ require_once "includes/sanitize.php";
 					}
 				}
 				if ($error != '') {
-					echo "<p>$error, ",_("so we were not able to enroll you in your course.  After you log in, you can try enrolling again.  You do <b>not</b> need to create another account."),"</p>";
+					echo "<p>$error ",_("You are not in your class yet. After you sign in, you can try to join it again. You do <b>not</b> need to create another account."),"</p>";
 				}
 			}
 
@@ -848,7 +848,7 @@ require_once "includes/sanitize.php";
 			$_POST['cid'] = $_POST['courseselect'];
 			$_POST['ekey'] = '';
 		}
-        $pagetitle = _('Join class');
+        $pagetitle = _('Join your class');
         $pagetopper = '<div id="headerforms" class="pagetitle"><h1>' . $pagetitle . '</h1></div>';
         $pagetopper .= '<div class="enrollment-card">';
         // A mistake goes back to the form, with the class ID still filled in.
@@ -876,8 +876,10 @@ require_once "includes/sanitize.php";
 		$stm->execute(array(':cid'=>$_POST['cid']));
 		$line = $stm->fetch(PDO::FETCH_ASSOC);
 
+		// the same answer for an ID no class has and for a key that is not right
+		$joinNoMatch = trim($_POST['ekey']) === '' ? 'nokey' : 'badkey';
 		if ($line === false) {
-			$joinBack('notfound');
+			$joinBack($joinNoMatch);
 		} else if (($line['allowunenroll']&2)==2) {
 			$joinBack('closed');
 		}
@@ -899,12 +901,12 @@ require_once "includes/sanitize.php";
 		} else if ($isstudent) {
 			$joinSaid = sprintf(_('You are already in %s.'), $classname);
 		} else {
-			if ($_POST['ekey']=="" && $line['enrollkey'] != '') {
-				$joinBack('nokey');
+			if ($joinNoMatch === 'nokey' && $line['enrollkey'] != '') { // a blank key between two others lets nobody in
+				$joinBack($joinNoMatch);
 			}
 			$keylist = array_map('trim',explode(';',$line['enrollkey']));
 			if (($p = array_search(strtolower(trim($_POST['ekey'])), array_map('strtolower', $keylist))) === false) {
-				$joinBack('badkey');
+				$joinBack($joinNoMatch);
 			}
 			$_POST['ekey'] = $keylist[$p];
 			require_once './includes/setSectionGroups.php';

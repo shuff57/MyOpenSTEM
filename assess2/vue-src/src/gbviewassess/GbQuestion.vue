@@ -39,6 +39,23 @@ export default {
       name.textContent = this.$t(this.own ? 'gradebook-your_answer' : 'gradebook-student_answer') + ' ';
       answer.before(name);
     },
+    markPicked () {
+      this.$refs.thisqwrap.querySelectorAll('li > input:is([type=radio], [type=checkbox]):checked').forEach(box => {
+        if (box.parentElement.querySelector('.gb-picked') === null) {
+          const name = document.createElement('span');
+          name.className = 'gb-picked';
+          name.textContent = this.$t('gradebook-your_answer').replace(/:$/, '');
+          box.parentElement.append(name);
+        }
+      });
+    },
+    // What the teacher wrote comes before the way to the answer. With several parts each keeps its own beside it.
+    placeKey () {
+      const keys = this.$refs.thisqwrap.querySelectorAll('.keywrap:not(.mq-math-mode *)');
+      keys.forEach(key => key.querySelector('.keybtn')?.classList.add('linkbutton'));
+      const place = document.getElementById('qkey' + this.qn);
+      place?.replaceChildren(...(keys.length === 1 && this.qdata.feedback ? keys : []));
+    },
     // Each part's answer with the one choice of that same part that is it. ans0-1 belongs to part 1 of question 0, whose
     // answer box is qnwrap1001; ans0 to the whole of question 0, qnwrap0. Another part's list can hold the same text.
     findKeys () {
@@ -94,6 +111,10 @@ export default {
         this.markKeys(keys); // init has put each answer in its .keywrap by now
       }
       this.nameAnswer();
+      if (this.own) {
+        this.markPicked();
+        this.placeKey();
+      }
       this.rendered = true;
       this.$emit('qloaded', this.$refs.thisqwrap);
     },

@@ -64,7 +64,7 @@ switch($_GET['action']) {
 		$pagetitle = _('Add Passkey');
 		break;
 	case "enroll":
-		$pagetitle = _('Join class');
+		$pagetitle = _('Join your class');
 		break;
 	case "unenroll":
 		$pagetitle = _('Unenroll');
@@ -862,7 +862,8 @@ switch($_GET['action']) {
             $doselfenroll = empty($jsondata['under13']);
         }
         ?>
-        <div id="headerforms" class="pagetitle"><h1><?= _('Join class') ?></h1></div>
+        <?php if ($gb === '') { ?><div class="breadcrumb"><a href="index.php"><?= _('My classes') ?></a></div><?php } ?>
+        <div id="headerforms" class="pagetitle"><h1><?= _('Join your class') ?></h1></div>
         <?php
         $why = is_string($_GET['why'] ?? null) ? $_GET['why'] : '';
         // Not named cid: that would draw the class's tabs for someone who has not joined it.
@@ -896,13 +897,9 @@ switch($_GET['action']) {
                     <?php if ($joinName !== null) { ?>
                         <p class="enrollment-help"><?= sprintf(_('Your teacher’s link filled this in. Press Join class to join %s.'), '<strong>' . Sanitize::encodeStringForDisplay($joinName) . '</strong>') ?></p>
                     <?php } ?>
-                    <?= stemJoinFields($joinCid, $joinKey, $why) ?>
+                    <?= stemJoinFields($joinCid, $joinKey, $why, !$doselfenroll ? '' : '</div><div id="selfenrollwarn" class="enrollment-note" role="status" data-message="'
+                        . Sanitize::encodeStringForDisplay(_('Self-study courses are for independent practice. For class credit, join using the class ID and key from your teacher.')) . '">') ?>
                 </div>
-                <?php if ($doselfenroll) { ?>
-                    <div id="selfenrollwarn" class="enrollment-note" role="status"
-                        data-message="<?= Sanitize::encodeStringForDisplay(_('Self-study courses are for independent practice. For class credit, join using the class ID and key from your teacher.')) ?>"></div>
-                <?php } ?>
-                <button class="enrollment-submit" type="submit"><?= _('Join class') ?></button>
             </form>
         </div>
         <script>

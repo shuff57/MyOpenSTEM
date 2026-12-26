@@ -822,15 +822,7 @@ if ($overwriteBody==1) {
    if (isset($_SESSION['stemjoined'])) { // said once, by actions.php?action=enroll
        if ($_SESSION['stemjoined']['cid'] == $cid) {
            echo '<p class="stem-done stem-joined" role="status">',
-               sprintf($_SESSION['stemjoined']['new'] ? _('You joined %s.') : _('You are already in %s.'), Sanitize::encodeStringForDisplay($coursename));
-           if ($stemTodo) { // the one to start with
-               $stemFirst = array_reduce($stemTodo, function ($first, $w) {
-                   return $first === null || $w['enddate'] < $first['enddate'] ? $w : $first;
-               });
-               echo ' ', $stemFirst['enddate'] >= 2000000000 ? sprintf(_('First up: %s.'), Sanitize::encodeStringForDisplay($stemFirst['name']))
-                   : sprintf(_('First up: %1$s, due %2$s.'), Sanitize::encodeStringForDisplay($stemFirst['name']), stemDate($stemFirst['enddate']));
-           }
-           echo '</p>';
+               sprintf($_SESSION['stemjoined']['new'] ? _('You’re in %s.') : _('You are already in %s.'), Sanitize::encodeStringForDisplay($coursename)), '</p>';
        }
        unset($_SESSION['stemjoined']);
    }
