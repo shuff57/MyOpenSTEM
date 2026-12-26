@@ -389,7 +389,7 @@ if (isset($_GET['add'])) {
                 }
                 </script>';
 
-		$placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/msgs/messages.css?v=20261215">';
+		$placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/msgs/messages.css?v=20261225">';
 		require_once "../header.php";
 		echo "<div class=breadcrumb>$breadcrumbbase ";
 		if ($cid > 0 && (!isset($_SESSION['ltiitemtype']) || $_SESSION['ltiitemtype'] != 0)) {
@@ -745,7 +745,7 @@ if (isset($_GET['removeid'])) {
 $pagetitle = "Messages";
 $placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/msg.js?v=121026\"></script>";
 $placeinhead .= "<script type=\"text/javascript\">var AHAHsaveurl = '" . $GLOBALS['basesiteurl'] . "/msgs/savetagged.php?cid=$cid';</script>";
-$placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/msgs/messages.css?v=20261215">';
+$placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/msgs/messages.css?v=20261225">';
 $placeinhead .= '<style type="text/css"> tr.tagged {background-color: #dff;}
 		.pagelist { display: inline-block; margin:0; padding: 0}
 		.pagelist li { display: inline-block; padding: 0 .5ch;}
@@ -757,6 +757,7 @@ $placeinhead .= '<style type="text/css"> tr.tagged {background-color: #dff;}
 if (isset($_SESSION['ltiitemtype'])) {
 	$nologo = true;
 }
+$stemTabPage = $cid > 0;
 require_once "../header.php";
 $curdir = rtrim(dirname(__FILE__), '/\\');
 

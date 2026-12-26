@@ -18,6 +18,7 @@ body:has(.stem-home) {
 
 .stem-home #headerhome {
     grid-area: title;
+    padding: 0;
 }
 
 .stem-home .stem-home-top + .stem-todo {

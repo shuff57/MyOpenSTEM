@@ -437,9 +437,9 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=080818\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122429\" type=\"text/css\" />";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122701\" type=\"text/css\" />";
     if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122427\" type=\"text/css\" />";
+        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122701\" type=\"text/css\" />";
     }
     $placeinhead .= '<script>
         $(function() {
@@ -469,7 +469,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
             }
             document.querySelectorAll(".stem-when-filled").forEach(function (el) { el.hidden = !count; });
         }
-        // Change, beside the due date: on a page that already has the date box, it goes there
+        // "Change due date": on a page that already has the date box, it goes there
         $(document).on("click", ".stem-change", function (e) {
             var due = document.querySelector("form.stem-assign:not([hidden]) input[name=duedate]");
             if (due) { e.preventDefault(); due.focus(); due.scrollIntoView({ block: "center" }); }
@@ -630,7 +630,7 @@ if ($overwriteBody==1) {
 <?php
 	if ($beentaken) {
 ?>
-	<div class="authoring-alert stem-locked">
+	<div class="stem-locked">
 	<p><?php echo $aver > 1 ? _('Students have started, so the questions are locked.')
 		: _('Students have started, so questions can’t be added or removed.'); ?></p>
 	<p class="stem-locked-actions"><?php
@@ -714,7 +714,7 @@ if ($overwriteBody==1) {
 	if ($displaymethod=='VideoCue' || $displaymethod == 'video_cued') {
 		echo '<p class="assignment-stat-note"><input type=button value="'._('Define Video Cues').'" onClick="window.location=\'addvideotimes.php?cid='.$cid.'&from=addq2&aid='.$aid.'\'"/></p>';
 	} else if ($displaymethod == 'full') {
-		echo '<p class="assignment-stat-note">'._('You can break your assignment into pages with Add instructions, under More, and its New Page option.').'</p>';
+		echo '<p class="assignment-stat-note">'._('You can break your assignment into pages with Add instructions, under the three dots at the top, and its New Page option.').'</p>';
 	}
 ?>
 	</section>
@@ -752,7 +752,7 @@ if ($overwriteBody==1) {
         <p class="stem-library-name"><span id="libnames" tabindex="-1"><?= $searchtype == 'all' ? _('All libraries')
             : Sanitize::encodeStringForDisplay(implode(', ', is_array($search_results) ? ($search_results['shortnames'] ?? $search_results['names'] ?? []) : [])) ?></span>
             <button type="button" class="linkbutton" id="stem-library-all" hidden onclick="this.closest('p').classList.add('stem-library-open'); this.hidden = true; document.getElementById('libnames').focus();"><?= _('View all') ?></button>
-            <button type="button" class="linkbutton" id="stem-library-change" onclick="libselect()"><?= _('Change') ?><span class="sr-only"> <?= _('the library') ?></span></button>
+            <button type="button" class="linkbutton" id="stem-library-change" onclick="libselect()"><?= _('Change source') ?></button>
             <span id="stem-library-count"></span></p>
         <?php if ($aver > 1) { ?><a class="authoring-button stem-wide-only" href="#quick-question"><?= _('Write your own question') ?></a><?php } ?>
     </div>

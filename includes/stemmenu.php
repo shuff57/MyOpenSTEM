@@ -1,6 +1,6 @@
 <?php
-// The one menu in the branded header: account actions, "Report an issue" and, on phones, the class tabs that
-// don't fit. header.php includes it. A page with its own list (the home page) sets $stemMenuItems to
+// The one menu in the branded header, under a person and their first name: the class's rare pages, account actions
+// and "Report an issue". header.php includes it. A page with its own list (the home page) sets $stemMenuItems to
 // [[href, label], ...] before including header.php.
 if (!isset($imasroot)) {exit;}
 
@@ -26,25 +26,29 @@ if (!empty($stemUnread)) {
 	echo '<a class="stem-unread noticetext" href="' . $imasroot . '/msgs/newmsglist.php?cid=0">'
 		. sprintf(_('%d unread messages'), (int)$stemUnread) . '</a>';
 }
-// what is new in here: forums, and on a phone messages too
-$stemNew = function ($tab) use (&$stemNavBadges) {
-	return (int) filter_var($stemNavBadges[$tab] ?? '', FILTER_SANITIZE_NUMBER_INT);
-};
-$stemNewBadge = function ($count, $where) {
-	return $count > 0 ? '<span class="stem-badge ' . $where . '">' . $count . '<span class="sr-only"> ' . _('new') . '</span></span>' : '';
-};
-echo '<details class="stem-menu stem-menu-button"><summary>' . _('Menu')
-	. $stemNewBadge($stemNew('msg') + $stemNew('forum'), 'stem-menu-phone') . $stemNewBadge($stemNew('forum'), 'stem-menu-wide')
+// what is new in here: forums
+$stemNewPosts = (int) filter_var($stemNavBadges['forum'] ?? '', FILTER_SANITIZE_NUMBER_INT);
+$stemWho = isset($_SESSION['ltiitemtype']) ? '' : trim($GLOBALS['userfirstname'] ?? '');
+echo '<details class="stem-menu stem-menu-button"><summary title="' . _('Menu') . '">'
+	. '<svg class="stem-person" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 3.5-7.5 8-7.5s8 2.5 8 7.5"/></svg>'
+	. ($stemWho === '' ? '<span>' . _('Account') . '</span>'
+		: '<span class="stem-menu-who pii-first-name">' . Sanitize::encodeStringForDisplay($stemWho) . '</span>')
+	. '<span class="sr-only"> ' . _('menu') . '</span>'
+	. ($stemNewPosts > 0 ? '<span class="stem-badge">' . $stemNewPosts . '<span class="sr-only"> ' . _('new') . '</span></span>' : '')
 	. '</summary><ul>';
-if (!empty($GLOBALS['userfullname']) && !isset($_SESSION['ltiitemtype'])) {
-	echo '<li class="stem-menu-name pii-full-name">' . Sanitize::encodeStringForDisplay($GLOBALS['userfullname']) . '</li>';
+// the class's rare tabs, and what a class page adds, stand apart from the account
+$stemHere = '';
+foreach (array_diff_key($stemMoreLinks ?? [], ['msg' => 1]) as [$stemActive, $stemHref, $stemLabel]) {
+	$stemHere .= '<li><a ' . $stemActive . ' href="' . $stemHref . '">' . $stemLabel . '</a></li>';
 }
-foreach ($stemMoreLinks ?? [] as $stemTab => [$stemActive, $stemHref, $stemLabel]) {
-	echo '<li', $stemTab === 'msg' ? ' class="stem-menu-phone"' : '', '><a ' . $stemActive . ' href="' . $stemHref . '">' . $stemLabel . '</a></li>';
-}
-// class pages add their own entries, above the account ones
 foreach ($stemClassMenu ?? [] as [$stemHref, $stemLabel]) {
-	echo '<li><a href="' . Sanitize::encodeStringForDisplay($stemHref) . '">' . $stemLabel . '</a></li>';
+	$stemHere .= '<li><a href="' . Sanitize::encodeStringForDisplay($stemHref) . '">' . $stemLabel . '</a></li>';
+}
+if ($stemHere !== '') {
+	echo '<li class="stem-menu-head">' . _('This class') . '</li>' . $stemHere;
+}
+if (!empty($GLOBALS['userfullname']) && !isset($_SESSION['ltiitemtype'])) {
+	echo '<li class="stem-menu-head pii-full-name">' . Sanitize::encodeStringForDisplay($GLOBALS['userfullname']) . '</li>';
 }
 foreach ($stemMenuItems as $stemIndex => [$stemHref, $stemLabel]) {
 	if ($stemIndex === $stemMenuLast && $stemIssueLink !== '') {

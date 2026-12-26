@@ -70,7 +70,7 @@ $placeinhead = '
    #homefullwidth { clear: both;}
   </style>';
 if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=122425\">\n";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=122701\">\n";
 }
 $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/onboarding/tour.css?v=4\">\n";
 $placeinhead .= "<script defer src=\"$staticroot/javascript/onboarding.js?v=4\"></script>\n";
@@ -80,7 +80,7 @@ if ($showpostsgadget) {
 }
 if ($myrights>15) {
 	$placeinhead .= '<script type="text/javascript">$(function() {
-  var html = \'<div class="coursedd dropdown"><a role="button" tabindex=0 class="dropdown-toggle stem-button stem-course-options" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><span class="stem-item-options" aria-hidden="true">&#8943;</span><span class="sr-only">'._('More for').' STEMNAME</span></a>\';
+  var html = \'<div class="coursedd dropdown"><a role="button" tabindex=0 class="dropdown-toggle stem-button stem-course-options" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">'.stemMoreDots(_('More for').' STEMNAME').'</a>\';
   html += \'<ul role="menu" class="dropdown-menu dropdown-menu-right">\';
   // the dots say in words which class they are for
   function named(menu, el) { return $(menu).find(".sr-only").text(function(n, words) { return words.replace("STEMNAME", function() { return $(el).children("a").first().text(); }); }).end(); }
@@ -832,7 +832,7 @@ function printCourseLine($data, $type=null) {
 	$onlyClass = $type === 'take' && $myrights <= 10 && count($GLOBALS['page_studentCourseData']) === 1 &&
 		(!isset($data['enddate']) || $now <= $data['enddate']);
 	if ($type != 'teach' ? !$onlyClass : (($data['ownerid']==$userid && $myrights<40) || $myrights<20)) {
-		echo '<details class="delx stem-delx stem-menu-button noborder stem-class-options"><summary><span class="stem-item-options" aria-hidden="true">&#8943;</span><span class="sr-only">'.Sanitize::encodeStringForDisplay(sprintf(_('More for %s'), $data['name'])).'</span></summary><button type="button" class="stem-hide-class" onclick="hidefromcourselist(this,'.$data['id'].',\''.$type.'\');">'._('Hide from class list').'</button></details>';
+		echo '<details class="delx stem-delx stem-menu-button noborder stem-class-options"><summary>'.stemMoreDots(sprintf(_('More for %s'), $data['name'])).'</summary><button type="button" class="stem-hide-class" onclick="hidefromcourselist(this,'.$data['id'].',\''.$type.'\');">'._('Hide from class list').'</button></details>';
 	}
 	echo '</li>';
 

@@ -219,11 +219,9 @@ body.stem-paper-shell .mainbody .stem-login-accounts > a.stem-login-alt {
     margin: 0;
 }
 
-.stem-login-help > summary {
-    min-block-size: 2.75rem;
-    align-content: center;
-    color: var(--stem-action);
-    cursor: pointer;
+/* the frame draws the strip and its chevron */
+.stem-login-help {
+    inline-size: 100%;
 }
 
 .stem-login-help > a {

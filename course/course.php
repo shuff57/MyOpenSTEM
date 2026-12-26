@@ -506,7 +506,7 @@ if ($stemFullWidth && $overwriteBody != 1) {
 			$stemQuickLinks[] = [($bi[2] == 'T' ? 'treereader.php' : 'course.php') . '?cid=' . $cid . '&folder=' . $bi[1],
 				Sanitize::encodeStringForDisplay($bi[0])];
 		}
-		$stemClassTools = stemToolPanel(_('Quick Links'), [$stemQuickLinks]);
+		$stemClassTools = stemToolPanel(_('Quick Links'), [$stemQuickLinks], 'stem-class-tools', true);
 	}
 }
 if ($stemFullWidth) {
@@ -809,7 +809,7 @@ if ($overwriteBody==1) {
        $stemActions = ob_get_clean();
    }
    if (isset($stemToolGroups)) {
-       $stemClassTools = stemToolPanel(_('More'), $stemToolGroups, 'stem-class-tools stem-add-menu', _('to add, and tools for this class'));
+       $stemClassTools = stemToolPanel(_('More to add, and tools for this class'), $stemToolGroups, 'stem-class-tools stem-add-menu');
    }
    if ($stemActions . $stemClassTools !== '') {
        echo '<div class="stem-title-actions">' . $stemActions . $stemClassTools . '</div>';
@@ -821,7 +821,7 @@ if ($overwriteBody==1) {
    }
    if (isset($_SESSION['stemjoined'])) { // said once, by actions.php?action=enroll
        if ($_SESSION['stemjoined']['cid'] == $cid) {
-           echo '<p class="stem-done stem-joined" role="status"><span class="stem-done-mark" aria-hidden="true">&#10003;</span> ',
+           echo '<p class="stem-done stem-joined" role="status">',
                sprintf($_SESSION['stemjoined']['new'] ? _('You joined %s.') : _('You are already in %s.'), Sanitize::encodeStringForDisplay($coursename));
            if ($stemTodo) { // the one to start with
                $stemFirst = array_reduce($stemTodo, function ($first, $w) {
@@ -864,7 +864,7 @@ if ($overwriteBody==1) {
            $courseTour[] = [
                'title' => _('See what students see'),
                'body' => $stemHeaderBrand !== null
-                   ? _('Open More and choose Student view to see the class from a student’s perspective. Choose Teacher view to return.')
+                   ? _('Press the three dots at the top and choose Student view to see the class from a student’s perspective. Choose Teacher view to return.')
                    : _('Choose Student in the class view controls. Choose Teacher to return.'),
                'action' => $inInstrStuView
                    ? [_('Return to teacher view'), "course.php?cid=$cid&quickview=off&teachview=1"]
@@ -957,7 +957,7 @@ if ($overwriteBody==1) {
    } else {
 	   if (isset($teacherid) && $quickview!='on') {
 		   if ($_GET['folder'] != '0') {
-			   echo '<p>', _('Nothing in this folder yet. Choose New assignment or More.'), '</p>';
+			   echo '<p>', _('Nothing in this folder yet. Choose New assignment, or press the three dots to add something else.'), '</p>';
 		   } else if ($stemSetup === '') {
 			   echo '<p><b>',_('Your class is ready for its first assignment.'),'</b></p>';
 			   echo '<p>',sprintf(_('Press New assignment to make one, or %scopy from another class%s.'),'<a href="copyitems.php?cid='.$cid.'">','</a>'),'</p>';

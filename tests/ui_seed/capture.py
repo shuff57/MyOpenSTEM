@@ -200,7 +200,7 @@ def joined(page):
 def library_chosen(page):
     """New assignment, then pick the starter library so its questions are listed."""
     create_empty(page)
-    page.get_by_role("button", name="Change the library").click()
+    page.get_by_role("button", name="Change source").click()
     frame = page.frame_locator("iframe")
     name = frame.get_by_text("Algebra 1 - Starter Questions").first
     name.wait_for()

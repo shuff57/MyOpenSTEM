@@ -120,8 +120,11 @@ tr.textsegmentrow td {
 .zebra tbody tr:nth-of-type(even) {
     background-color: var(--stem-tint, #f4f6f8); /* green read as a status */
 }
-.searchbar {
+/* the box, then Search and Filters, 8 px apart, each with its own corners */
+.searchbar,
+.searchbar > .flexrow {
     align-items: stretch;
+    gap: 8px;
 }
 .searchbar .dropdown > button {
     margin:0;
@@ -392,7 +395,7 @@ td.qinassess .stem-added {
 }
 .stem-pick :is(td, th):first-child {
     width: 1.25rem;
-    padding-inline: .5rem;
+    padding-inline-end: .5rem;
 }
 :is(.stem-pick, .questions-in-assessment) .stem-qmenu {
     width: 2.75rem;
@@ -412,9 +415,10 @@ td.qinassess .stem-added {
     z-index: 30;
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: .5rem 1rem;
-    margin: .75rem 0 0;
+    box-sizing: border-box;
+    min-height: 4rem;
+    margin: 1rem 0 0;
     padding: .5rem 0;
     border-block-start: 1px solid var(--stem-border, #d1cfc5);
     background: var(--stem-surface, #fff);
@@ -446,13 +450,19 @@ td.qinassess .stem-added {
     margin-block-start: 1rem;
 }
 
+@media (min-width: 641px) {
+    .stem-paper-shell .teacher-authoring #addbar[data-always] > .stem-pick-said {
+        order: 1;
+        margin-inline-start: 8px;
+    }
+}
+
 @media (max-width: 640px) {
     .stem-paper-shell .teacher-authoring .stem-pick .stem-qtext {
         -webkit-line-clamp: 3;
     }
     .teacher-authoring #addbar[data-always] {
-        min-height: 4rem;
-        box-sizing: border-box;
+        gap: .5rem;
         margin-inline: calc(-1 * var(--stem-card-pad, 1rem));
         padding-inline: var(--stem-card-pad, 1rem);
     }

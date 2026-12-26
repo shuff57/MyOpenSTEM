@@ -113,8 +113,7 @@ function getItemIcon($type, $alt, $faded = false, $status = -1, $scoremsg = '')
 // the three dots of a row's menu, and in words what they open
 function stemItemOptions($name)
 {
-    return '<span class="stem-item-options" aria-hidden="true">&#8943;</span><span class="sr-only">'
-        . Sanitize::encodeStringForDisplay(sprintf(_('More for %s'), $name)) . '</span>';
+    return stemMoreDots(sprintf(_('More for %s'), $name));
 }
 function getBlockDD($blocktype, $i, $parent, $bnum, $blockid, $name)
 {
@@ -1080,7 +1079,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $only = n
                         $does[] = [$assessUrl, _('Open')];
                     } else if ($line['reviewdate'] > $now) {
                         $does[] = [$assessUrl, _('Practice')];
-                        $note = _('Practice won’t count');
+                        $note = _('Practice doesn’t change your grade');
                     }
                     if ($showScoreInIcon && $line['ptsposs'] > 0 && isset($line['ptsearned']) && $stemState['state'] === 'done') {
                         $words = sprintf(_('Score: %s'), stemScore($line['ptsearned'], $line['ptsposs']));
@@ -1194,7 +1193,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $only = n
                     echo _(' LatePass Allowed');
                 }
                 if (isset($studentid)) {
-                    echo '<br/><i>', _('You can still practice. Practice does not change your grade.');
+                    echo '<br/><i>', _('You can still practice. Practice doesn’t change your grade.');
                     if ($line['reviewdate'] != 2000000000) {
                         echo ' ', sprintf(_('Practice closes %s.'), $reviewdate);
                     }
@@ -2095,7 +2094,7 @@ function stemAddMenu($blk, $tb, $withAssignment = false)
     if ($withAssignment) {
         array_unshift($links, [$addassess . '?block=' . urlencode($blk) . '&tb=' . urlencode($tb) . '&cid=' . $cid, _('Assignment')]);
     }
-    return stemToolPanel(_('Add'), [$links], 'stem-add-menu', _('something else'));
+    return stemToolPanel(_('Add'), [$links], 'stem-add-menu', true);
 }
 
 function generateadditem($blk, $tb)

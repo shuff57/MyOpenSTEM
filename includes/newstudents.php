@@ -312,7 +312,7 @@ function stemNoNewPasswordHtml($cid, $not)
         }
         $out .= '<li>' . sprintf($words, implode(', ', $names)) . '</li>';
     }
-    return $out === '' ? '' : '<div class="stem-why stem-no-new"><p>' . _('No new password for these:') . '</p><ul>' . $out . '</ul></div>';
+    return $out === '' ? '' : '<div class="stem-no-new"><p>' . _('No new password for these:') . '</p><ul>' . $out . '</ul></div>';
 }
 
 /**

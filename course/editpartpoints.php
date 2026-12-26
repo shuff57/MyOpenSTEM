@@ -132,7 +132,7 @@ $pagetitle = _('Edit part points');
 $curBreadcrumb = $breadcrumbbase . ' <a href="' . Sanitize::encodeStringForDisplay($back) . '">' .
     _('Add/Remove Questions') . '</a> &gt; ' . $pagetitle;
 if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-    $placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/teacher-authoring.css?v=122427" type="text/css" />';
+    $placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/teacher-authoring.css?v=122701" type="text/css" />';
 }
 require '../header.php';
 ?>

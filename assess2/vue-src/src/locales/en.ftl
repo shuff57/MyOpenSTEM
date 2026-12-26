@@ -71,8 +71,8 @@ closed-latepass_needed =
         [one] You can redeem one LatePass to reopen this assignment until {$date}
         *[other] You can redeem {$n} LatePasses to reopen this assignment until {$date}
     }
-closed-practice_no_latepass = This assignment is now open for un-graded practice.
-closed-practice_w_latepass = You can also open the assignment for un-graded practice.
+closed-practice_no_latepass = You can still open this assignment for practice. It doesn’t change your grade.
+closed-practice_w_latepass = You can also open it for practice. It doesn’t change your grade.
 closed-will_block_latepass = If you do so, you will not be able to later use a LatePass.
 closed-confirm = Are you SURE you want to do this? If you do, you will not be able to later use a LatePass.
 closed-can_view_scored = You can review your scored assignment.
@@ -100,7 +100,7 @@ duedialog-bya_unsubmitted = This assignment attempt has not been submitted for g
 duedialog-submitnow = Submit for grading
 
 # Set list
-setlist-practice = This assignment is in un-graded practice mode.
+setlist-practice = This is practice. It doesn’t change your grade.
 setlist-due_at = Due {$date}
 setlist-questions =
     { $n ->
@@ -751,7 +751,7 @@ gradebook-graded_of = { $total ->
     [one] { $done } of 1 question graded.
    *[other] { $done } of { $total } questions graded.
 }
-gradebook-more = More
+gradebook-more = More about this work
 gradebook-add_general = Feedback on the whole assignment
 gradebook-back_waiting = Back to Grade work
 gradebook-save_grade_next = Save and grade next: { $name }
@@ -770,7 +770,6 @@ gradebook-view_as_stu = View as student
 gradebook-print = Print version
 gradebook-filters = Filters and Options
 gradebook-hide = Hide
-gradebook-show = Show
 gradebook-hide_perfect = Score = 100% (before penalties)
 gradebook-hide_100 = Score ≥ 100% (after penalties)
 gradebook-hide_nonzero = 0 < score < 100% (before penalties)

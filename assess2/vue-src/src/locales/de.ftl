@@ -594,7 +594,6 @@ gradebook-print = Druckversion
 #checkme 2
 gradebook-filters = Filter und Optionen
 gradebook-hide = Verstecken
-gradebook-show = Anzeigen
 gradebook-hide_perfect = Fragen mit voller Punktzahl ausblenden
 #checkme 5
 gradebook-hide_100 = Ergebnis ≥ 100 % (nach Abzügen)

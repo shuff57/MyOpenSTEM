@@ -158,10 +158,11 @@ function stemFirstLast($name)
     return count($parts) == 2 && $parts[1] !== '' ? $parts[1] . ' ' . $parts[0] : $name;
 }
 
-/** The class's name, quiet beside the title of one of its tabs. Pages under a tab have their way back instead. HTML. */
-function stemTitleClass($name)
+/** The three dots of every menu that holds the rest, a page's or a row's; $words say in full what they open. HTML. */
+function stemMoreDots($words)
 {
-    return ' <span class="stem-title-class">' . Sanitize::encodeStringForDisplay($name) . '</span>';
+    return '<span class="stem-item-options" aria-hidden="true" title="' . _('More') . '">&#8943;</span><span class="sr-only">'
+        . Sanitize::encodeStringForDisplay($words) . '</span>';
 }
 
 /**

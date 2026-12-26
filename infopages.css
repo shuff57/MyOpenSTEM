@@ -239,15 +239,6 @@ body:has(.stem-info-header) {
     line-height: 1.15;
 }
 
-.stem-info-header h1::after {
-    display: block;
-    inline-size: 3rem;
-    block-size: 2px;
-    margin-block-start: .65rem;
-    background: var(--stem-warm);
-    content: "";
-}
-
 body:has(.stem-info-header) :is(.mainbody, .midwrapper) {
     box-sizing: border-box;
 }

@@ -61,7 +61,7 @@
 		.pagelist { display: inline-block; margin:0; padding: 0}
 		.pagelist li { display: inline-block; padding: 0 .5ch;} 
 		.pagelist li:has(a[aria-current]) { background-color: #ddd;} </style>';
-	$placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/msgs/messages.css?v=20261215">';
+	$placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/msgs/messages.css?v=20261225">';
 	require_once "../header.php";
 
 	echo "<div class=breadcrumb>$breadcrumbbase ";

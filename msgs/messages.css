@@ -14,8 +14,7 @@
 }
 
 .message-folders a,
-.message-toolbar > a,
-.message-tools > summary {
+.message-toolbar > a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
@@ -32,10 +31,8 @@
     text-decoration-thickness: 2px;
 }
 
-.message-tools > summary {
-    display: list-item;
-    align-content: center;
-    cursor: pointer;
+.message-tools {
+    flex: 1 1 100%;
 }
 
 .message-tools > button,

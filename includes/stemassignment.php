@@ -46,8 +46,8 @@ function stemAssignmentHead($cid, $aid, $row, $here, $o = [])
 
     $out = '<div class="pagetitle stem-title-row"><h1 id="assignment-title">' . Sanitize::encodeStringForDisplay($row['name'])
         . '</h1><div class="stem-title-actions stem-beside">' . sprintf($filled, 'a', 'abutton stem-wide-only', $preview)
-        . '<details class="stem-menu-button noborder"><summary>' . _('More') . '<span class="sr-only"> ' . _('tools for this assignment')
-        . '</span></summary><div class="stem-tool-panel"><nav aria-label="' . _('More tools') . '"><h2>' . _('Tools') . '</h2><ul>'
+        . '<details class="stem-menu-button noborder"><summary>' . stemMoreDots(_('More tools for this assignment'))
+        . '</summary><div class="stem-tool-panel"><nav aria-label="' . _('More tools') . '"><h2>' . _('Tools') . '</h2><ul>'
         . sprintf($filled, 'li', 'stem-phone-only', '><a' . $preview . '</li>');
     if (!empty($o['instructions'])) {
         $out .= '<li><button type="button" class="linkbutton" id="add-text-button" onclick="this.closest(\'details\').open = false; addtextsegment()">' . _('Add instructions') . '</button></li>';
@@ -83,7 +83,7 @@ function stemAssignmentTabs($cid, $aid, $newPlayer, $here, $results = true, $lea
     return $out . '</ul></nav>';
 }
 
-/** "Open · Due Fri, Dec 25, 11:59 PM · 40 points · 4 of 8 finished · Change". HTML. */
+/** "Open · Due Fri, Dec 25, 11:59 PM · 40 points · 4 of 8 finished · Change due date". HTML. */
 function stemAssignmentState($cid, $aid, $row, $draft = false, $o = [])
 {
     $now = time();
@@ -113,7 +113,7 @@ function stemAssignmentState($cid, $aid, $row, $draft = false, $o = [])
         }
     }
     if ($dated && ($o['change'] ?? '') !== '') {
-        $bits[] = '<a class="stem-change" href="' . $o['change'] . '">' . _('Change') . '<span class="sr-only"> ' . _('the due date') . '</span></a>';
+        $bits[] = '<a class="stem-change" href="' . $o['change'] . '">' . _('Change due date') . '</a>';
     }
     return stemBits($bits, true);
 }

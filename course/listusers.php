@@ -619,7 +619,7 @@ if ($overwriteBody==1) {
 ?>
 	<div class=breadcrumb><?php echo $curBreadcrumb ?></div>
 	<?php $stemAddByName = empty($_COOKIE['fromltimenu']) && !empty($CFG['GEN']['stem_add_students_by_name']); ?>
-	<div id="headerlistusers" class="pagetitle stem-title-row"><h1><?php echo $pagetitle ?></h1><?= isset($defaultUserList) ? stemTitleClass($coursename) : '' ?>
+	<div id="headerlistusers" class="pagetitle stem-title-row"><h1><?php echo $pagetitle ?></h1>
 		<?php if (isset($defaultUserList) && !$emptyclass) { ?><div class="stem-title-actions">
 		<?php if ($stemAddByName) { ?>
 			<a class="abutton" href="addstudents.php?cid=<?= $cid ?>"><?= _('Add students') ?></a>

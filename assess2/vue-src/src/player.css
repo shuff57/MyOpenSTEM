@@ -297,7 +297,7 @@ body:has(#app.assess-player) {
   background: none;
   color: var(--stem-action);
 }
-/* the same box as "More" on the other pages */
+/* the page's own menu has the outline it has on every other page */
 #app.assess-player .assess-header-tools .menubutton button.nobutton {
   border: 1px solid var(--stem-control-border);
   background: var(--ap-surface);
@@ -1045,14 +1045,6 @@ body:has(#app.assess-player) {
 #app.assess-player .next-due-when {
   font-size: 0.95rem;
   font-weight: 400;
-}
-#app.assess-player .score-fold > summary {
-  display: list-item;
-  min-height: 44px;
-  align-content: center;
-  padding-inline: 16px;
-  color: var(--stem-action);
-  cursor: pointer;
 }
 #app.assess-player .summary-score-total .larger {
   display: block;
