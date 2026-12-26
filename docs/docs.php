@@ -49,7 +49,7 @@ require_once (isset($CFG['GEN']['diagincludepath'])?$CFG['GEN']['diagincludepath
    a word document containing instructions for students to sign up and enroll in your course.  Suitable for including
    in your syllabus or handing out to students</li>
 <li><a href="asciimathref.html">ASCIIMath syntax reference</a>.  A reference sheet for ASCIIMath symbol entry.</li>
-<li><a href="https://github.com/shuff57/MyOpenSTEM/blob/nas-pilot/deploy/nas/README.md">Installation</a>.  Step-by-step installation instructions, part of the system's
+<li><a href="https://github.com/shuff57/MyOpenSTEM/blob/main/deploy/nas/README.md">Installation</a>.  Step-by-step installation instructions, part of the system's
    readme file.  This is only needed for server installation - teachers should not need this</li>
 </ul>
 
