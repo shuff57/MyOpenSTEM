@@ -98,6 +98,17 @@
     color: var(--stem-ink);
 }
 
+/* a control reached with the Tab key stops above a bar at the foot of the window, not under it */
+html:has(:is(.stem-save-bar, .stem-bottom-bar)) {
+    scroll-padding-block-end: 5.5rem;
+}
+
+@media (max-width: 640px) {
+    html:has(:is(.stem-save-bar, .stem-bottom-bar)) {
+        scroll-padding-block-end: 8rem;
+    }
+}
+
 .stem-ask {
     box-sizing: border-box;
     inline-size: min(28rem, 100vw - 2rem);

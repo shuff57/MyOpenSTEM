@@ -694,7 +694,7 @@
             :aria-label="mainDo.name ? mainDo.words + ': ' + mainDo.name : null"
             @click="mainDo.act"
           >{{ mainDo.words }}</button>
-          <span v-if="mainDo?.name" class="gb-nextname" aria-hidden="true">{{ mainDo.name }}</span>
+          <span v-if="mainDo?.name" class="gb-nextname" aria-hidden="true">{{ $t('gradebook-grade_next', { name: mainDo.name }) }}</span>
           <button v-if="canUndo" type="button" class="linkbutton" @click="undo">{{ $t('gradebook-undo') }}</button>
           <a v-if="canSkip" :href="nextUrl" class="gb-skip">{{ $t('gradebook-skip') }}<span class="sr-only">{{ ' ' + nextName }}</span></a>
           <a v-if="!grading && justSaved && !dirty && goesToNextStudent" class="abutton secondary" v-bind="stepTo(aData.nextstu)">{{ $t('gradebook-next_student') }}</a>
@@ -803,6 +803,7 @@ export default {
       shown: {}, // which version of each question is on screen
       rightAtFirst: {}, // questions that were right when they came on screen: these fold for a teacher
       justGraded: window.stemJustGraded || null,
+      gradedAttempt: '',
       // a score looked up to be changed is a review, even while other work waits
       nextWaiting: window.stemNextWaiting && (/[?&]of=\d/.test(window.location.search) || window.stemNextWaiting.waiting.some(work => work.here)) ?
         window.stemNextWaiting : null,
@@ -892,13 +893,10 @@ export default {
           qdata.parts.every((part, pn) => !part || part.req_manual !== true || typed(pn)));
       });
     },
-    // a comment alone would take the answer off the list with no score, and a typo is not a score: the main button waits
+    // nothing here to save yet, or a typo where the score goes. A comment, or a score on another question, can be saved
+    // while an answer has no score: the button then saves and stays, and does not go on past it.
     needsScore () {
-      if (this.blanks.length === 0) {
-        return false;
-      }
-      const commented = this.blanks.filter(qn => store.feedbacks.hasOwnProperty([store.curAver, qn, this.curQver[qn]].join('-')));
-      return commented.length > 0 || !this.dirty || this.badScore;
+      return this.blanks.length > 0 && (!this.dirty || this.badScore);
     },
     // while grading, the main button goes on to here
     nextUrl () {
@@ -967,7 +965,7 @@ export default {
     gradedUrl () {
       const from = window.location.search.match(/[?&](from=\w+)/);
       return 'gbviewassess.php?cid=' + store.cid + '&aid=' + this.justGraded.aid + '&uid=' + this.justGraded.uid + (from ? '&' + from[1] : '') +
-        (this.nextWaiting ? '&of=' + this.waitingTotal : '');
+        this.gradedAttempt + (this.nextWaiting ? '&of=' + this.waitingTotal : '');
     },
     // questions without full credit, by what went wrong
     lookAt () {
@@ -1364,7 +1362,7 @@ export default {
       let go = this.wentTo;
       if (go !== false && go === this.nextUrl) {
         // the next page says whose score was saved, and a teacher who writes comments gets the box again
-        go += '&was=' + store.aid + '-' + store.uid + (store.usedFeedback ? '&fb=1' : '');
+        go += '&was=' + [store.aid, store.uid, store.curAver, ...store.curQver].join('-') + (store.usedFeedback ? '&fb=1' : '');
       }
       actions.saveChanges(exit === true, go, this.releaseOnSave);
     },
@@ -1419,15 +1417,18 @@ export default {
         this.mainDo.act();
       }
     },
-    // homework is scored on the best version, but a later one may be waiting for a grade
+    // homework is scored on the best version, but a later one may be waiting for a grade, or be the one asked for
     showWaitingVersions () {
       if (!this.canEdit || !this.isByQuestion) {
         return;
       }
+      const query = window.location.search.match(/[?&]qv=([\d-]+)/);
+      const asked = query === null ? [] : query[1].split('-').map(Number);
       this.curQuestions.forEach((versions, qn) => {
         const last = versions.length - 1;
-        if (store.curQver[qn] !== last && this.isUngraded(versions[last])) {
-          actions.loadGbQuestionVersion(qn, last);
+        const show = asked[qn] <= last ? asked[qn] : (this.isUngraded(versions[last]) ? last : store.curQver[qn]);
+        if (store.curQver[qn] !== show) {
+          actions.loadGbQuestionVersion(qn, show);
         }
       });
     },
@@ -1615,6 +1616,9 @@ export default {
       store.queryString = '?cid=' + store.cid + '&aid=' + store.aid + '&uid=' + store.uid;
       // "Saved" is news once, not each time the page is loaded again
       if (this.justGraded || store.wantsFeedback) {
+        // the attempt, and the version of each question, that was on screen when it was saved
+        const was = window.location.search.match(/[?&]was=\d+-\d+-(\d+)-([\d-]+)/);
+        this.gradedAttempt = was ? '&av=' + was[1] + '&qv=' + was[2] : '';
         window.history.replaceState(window.history.state, '', window.location.href.replace(/&(was=[\d-]+|fb=1)/g, ''));
       }
 
@@ -1637,7 +1641,7 @@ export default {
       actions.loadGbAssessData(this.ownWork || this.hidetexts === false, () => {
         const av = queryav === null ? null : Number(queryav[1]);
         this.$nextTick(() => {
-          if (av !== null && av < store.assessInfo.assess_versions.length) {
+          if (av !== null && av !== store.curAver && av < store.assessInfo.assess_versions.length) {
             this.doChangeAssessVersion(av);
           }
           this.showWaitingVersions();

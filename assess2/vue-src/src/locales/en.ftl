@@ -771,7 +771,7 @@ gradebook-undo_ask = { $n ->
    *[other] Undo all { $n } changes? What you typed will be gone.
     }
 gradebook-slow = Slow connection. Keep this page open.
-gradebook-saved_was = Saved { $name }, { $score }.
+gradebook-saved_was = Saved { $name }. Score in gradebook: { $score }.
 gradebook-change_score = Change this score
 gradebook-right = Right
 gradebook-all_right = All { $n } right.

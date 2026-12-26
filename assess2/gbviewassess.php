@@ -59,7 +59,7 @@ if ($isltilimited || $inTreeReader) {
   $placeinhead .= '<script>var exiturl = "' . $exitUrl . '";</script>';
 }
 $placeinhead .= '<script src="'.$staticroot.'/javascript/stem-save-bar.js?v=1" type="text/javascript"></script>';
-if (isset($teacherid) && preg_match('/^(\d{1,10})-(\d{1,10})$/', is_string($_GET['was'] ?? null) ? $_GET['was'] : '', $was)) {
+if (isset($teacherid) && preg_match('/^(\d{1,10})-(\d{1,10})(-\d+)*$/', is_string($_GET['was'] ?? null) ? $_GET['was'] : '', $was)) {
   // whose score "Save and next" has just saved, on the page before this one: read back from the record
   $stm = $DBH->prepare("SELECT iu.FirstName,iu.LastName,iar.score,ia.ptsposs FROM imas_assessment_records AS iar
     JOIN imas_assessments AS ia ON ia.id=iar.assessmentid JOIN imas_students AS istu ON istu.userid=iar.userid AND istu.courseid=ia.courseid
@@ -164,11 +164,11 @@ if (preg_match('/Chrome\/(\d+)/', $_SERVER['HTTP_USER_AGENT'] ?? '', $matches)) 
     $isOldChrome = $chromeVersion < 105;
 }
 if ($isOldChrome) {
-  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/gbviewassess-legacy.js?v=Dh7kPs5D"></script>';
+  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/gbviewassess-legacy.js?v=vRscu_YM"></script>';
 } else {
 ?>
-<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess.js?v=FcT36Spx"></script>
-<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess-legacy.js?v=Dh7kPs5D"></script>
+<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess.js?v=9hZGAnrL"></script>
+<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess-legacy.js?v=vRscu_YM"></script>
 <?php
 }
 $placeinfooter = '<div id="ehdd" class="ehdd" style="display:none;">
