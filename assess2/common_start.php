@@ -63,6 +63,9 @@ function prepDateDisp(&$out) {
       } else {
         $out[$key . '_disp'] = stemDate($out[$key]);
       }
+      if ($key === 'enddate' && $out[$key] < 2000000000) {
+        $out['enddate_soon'] = stemDateSoon($out[$key]); // with "(in 2 days)" after it
+      }
     }
   }
 }

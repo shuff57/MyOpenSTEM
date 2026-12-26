@@ -89,7 +89,7 @@ def shot(page, name):
 
 
 def shown_score(page, reply):
-    """(score, possible) as the result line says it, or None. A miss says "Not correct." and no points, so then the
+    """(score, possible) as the result line says it, or None. A miss says "Not right yet." (or "Not correct." after the last try) and no points, so then the
     server's reply has to hold a zero too."""
     line = page.locator(".scoreresult").first
     line.wait_for(timeout=15000)
@@ -99,7 +99,7 @@ def shown_score(page, reply):
         return float(m.group(1)), float(m.group(2))
     sent = reply.json().get("questions", [])
     scored = [q for q in (sent.values() if isinstance(sent, dict) else sent) if q and "score" in q]
-    if "Not correct" in text and len(scored) == 1 and float(scored[0]["score"]) == 0:
+    if re.search("Not (right yet|correct)", text) and len(scored) == 1 and float(scored[0]["score"]) == 0:
         return 0.0, float(scored[0]["points_possible"])
     return None
 
@@ -133,7 +133,7 @@ class Student:
 
     def _enter(self, ready):
         # the landing page is drawn by the Vue app after load, so wait for the button rather than looking for it
-        btn = self.page.locator("button", has_text=re.compile(r"^\s*(Start|Resume|Continue)\s*$")).first
+        btn = self.page.locator("button", has_text=re.compile(r"^\s*(Start|Resume|Continue)( quiz| homework)?\s*$")).first
         btn.wait_for(state="visible", timeout=30000)
         btn.click()
         self.page.wait_for_selector(ready, timeout=30000)
@@ -179,7 +179,7 @@ class Student:
         check(not any("scorequestion" in c for c in self.calls[n:]), "the first press on an answer nobody can read sends nothing")
         return True
 
-    def submit(self, button="Check answer"):
+    def submit(self, button=re.compile("^(Check answer|Try again)")):
         """Press the app's Submit button. Returns (the assess2 POSTs it made, (score, possible) or None)."""
         n = len(self.calls)
         # Wait for the scorer's response, not just for the text: "Score on last try" is already on the page after the

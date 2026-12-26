@@ -70,9 +70,11 @@ export default {
         }
 
         if (settings.submitby === 'by_assessment' && settings.allowed_attempts === 1) {
-          out.push({ icon: 'info', str: settings.showscores === 'during'
-            ? this.$t('setlist-take', { n: 1 })
-            : this.$t('setlist-one_attempt') });
+          out.push({ icon: 'info', str: this.savesSaid() + ' ' + this.$t('setlist-turn_in_once') });
+        } else if (settings.submitby === 'by_question' && settings.showscores === 'during' && !settings.showwork_after &&
+          !['livepoll', 'drill'].includes(settings.displaymethod)
+        ) {
+          out.push({ icon: 'info', str: this.savesSaid() + ' ' + this.$t('setlist-nothing_to_turn_in') });
         }
 
         // retakes
@@ -94,6 +96,10 @@ export default {
     }
   },
   methods: {
+    savesSaid () {
+      // a clock keeps running while the student is away, so then nothing invites them to stop
+      return this.$t(store.assessInfo.timelimit > 0 ? 'setlist-saves_timed' : 'setlist-saves');
+    },
     getDrillObj () {
       return {
         icon: 'info',
@@ -109,12 +115,12 @@ export default {
           this.$t('setlist-questions', { n: settings.question_count }),
           this.$t('header-pts', { n: settings.points_possible }),
           timed ? '' : this.$t('setlist-no_timelimit')
-        ].filter(Boolean).join(', ')
+        ].filter(Boolean).join(' · ')
       };
     },
     getDateObj () {
       var settings = store.assessInfo;
-      var duedate = settings.enddate_disp;
+      var duedate = settings.enddate_soon || settings.enddate_disp;
       var dateobj = {
         icon: 'calendar',
         str: this.$t('setlist-due_at', { date: duedate })

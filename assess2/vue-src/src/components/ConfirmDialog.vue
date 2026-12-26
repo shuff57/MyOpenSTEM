@@ -47,7 +47,8 @@ export default {
   props: ['data', 'lastpos'],
   data: function () {
     return {
-      dialog: null
+      dialog: null,
+      answered: false
     };
   },
   computed: {
@@ -69,6 +70,10 @@ export default {
       this.$emit('close');
     },
     doOk () {
+      if (this.answered) {
+        return; // the second half of a double press
+      }
+      this.answered = true;
       if (typeof this.data.action === 'function') {
         this.data.action();
       }

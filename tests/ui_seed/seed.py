@@ -57,7 +57,7 @@ def sign_in(browser, user):
 
 def open_assessment(page, aid):
     page.goto("%s/assess2/?cid=%d&aid=%d" % (BASE, CID, aid))
-    page.locator("button", has_text=re.compile(r"^\s*(Start|Resume|Continue)\s*$")).first.click()
+    page.locator("button", has_text=re.compile(r"^\s*(Start|Resume|Continue)( quiz| homework)?\s*$")).first.click()
     page.wait_for_selector("#qn0")
 
 

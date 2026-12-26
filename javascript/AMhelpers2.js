@@ -1759,11 +1759,11 @@ function roundForDisp(val) {
              }
          } else if (format.indexOf('integer')!=-1) {
              if (!str.match(/^\s*\-?\d+\s*$/)) {
-                 err += _("We can’t read that. Use only a whole number, like 4.");
+                 err += cantReadNumber(str, true);
              }
          } else {
              if (!str.match(/^\s*(\+|\-)?(\d+\.?\d*|\.\d+|\d*\.?\d*\s*E\s*[\-\+]?\d+)\s*$/)) {
-                 err += _("We can’t read that. Use only a number, like 4 or 2.5.");
+                 err += cantReadNumber(str, false);
              }
          }
      }
@@ -1772,6 +1772,31 @@ function roundForDisp(val) {
          dispvalstr: origstr
      };
  }
+
+/**
+ * Why a number can't be read. When taking a few signs or letters off its ends leaves a number, it names them.
+ * Returns HTML.
+ */
+function cantReadNumber(str, whole) {
+  var parts = str.match(/^([^\d.]*?)([+\-]?(?:\d+\.?\d*|\.\d+))([^\d.]*)$/);
+  var extra = [];
+  // not where that would change what was meant: a loose minus sign, 5!, or a name that stands for a number
+  if (parts && (!whole || /^[+\-]?\d+$/.test(parts[2])) &&
+    !/[+\-!]|pi|sqrt|root|log|ln|sin|cos|tan|exp/i.test(parts[1] + ' ' + parts[3])
+  ) {
+    $.each((parts[1] + ' ' + parts[3]).match(/[a-z\u00c0-\uffff]+|[^\sa-z\u00c0-\uffff]+/gi) || [], function(i, bit) {
+      if (extra.indexOf(bit) == -1) { extra.push(bit); }
+    });
+  }
+  var out = _('We can’t read that.') + ' ';
+  if (extra.length > 0 && extra.length < 4 && extra.join('').length < 20) {
+    var last = $('<i>').text(extra.pop()).html();
+    var list = extra.length == 0 ? last : $('<i>').text(extra.join(', ')).html() + ' ' + _('and') + ' ' + last;
+    return out + _('Take out %s.').replace('%s', function() { return list; }) + ' ' +
+      (whole ? _('Type a whole number, like 4.') : _('Type a number, like 4 or 2.5.'));
+  }
+  return out + (whole ? _('Type just a whole number, like 4.') : _('Type just a number, like 4 or 2.5.'));
+}
 
 function processCalculated(fullstr, format) {
   // give error instead.  fullstr = fullstr.replace(/=/,'');

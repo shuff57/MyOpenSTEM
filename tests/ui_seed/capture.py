@@ -18,7 +18,7 @@ from playwright.sync_api import sync_playwright
 BASE = "http://127.0.0.1:8276"
 PW = open(os.path.expanduser("~/.cache/moui/seedpw")).read().strip()
 SIZES = {"d": (1280, 800, 2200), "p": (390, 844, 2600)}
-BUTTON = re.compile(r"^\s*(Start|Resume|Continue)( assignment)?\s*$")
+BUTTON = re.compile(r"^\s*(Start|Resume|Continue)( assignment| quiz| homework)?\s*$")
 
 
 def go(page, path):

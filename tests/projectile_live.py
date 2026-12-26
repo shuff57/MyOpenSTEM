@@ -99,7 +99,7 @@ class Student:
 
     def _enter(self):
         # the landing page is drawn by the Vue app after load, so wait for the button rather than looking for it
-        btn = self.page.locator("button", has_text=re.compile(r"^\s*(Start|Resume|Continue)\s*$")).first
+        btn = self.page.locator("button", has_text=re.compile(r"^\s*(Start|Resume|Continue)( quiz| homework)?\s*$")).first
         btn.wait_for(state="visible", timeout=30000)
         btn.click()
         self.page.wait_for_selector(".projsim canvas", timeout=30000)
@@ -133,7 +133,7 @@ class Student:
     def submit(self):
         n = len(self.calls)
         with self.page.expect_response(lambda r: "scorequestion" in r.url, timeout=15000) as reply:
-            btn = self.page.get_by_role("button", name="Check answer")
+            btn = self.page.get_by_role("button", name=re.compile("^(Check answer|Try again)"))
             btn.tap() if (DEVICE and DEVICES[DEVICE].get("has_touch")) else btn.click()
         self.page.wait_for_timeout(500)
         return self.calls[n:], shown_score(self.page, reply.value)

@@ -9,24 +9,16 @@
               <router-link
                 :to="option.internallink"
                 class="qstep"
+                :class="{ 'qstep-answered': stepMark(option) === 'answered' }"
                 :aria-current="option.dispqn === dispqn ? 'step' : null"
                 :aria-disabled="sending ? 'true' : null"
                 @click.capture="holdWhileSending"
               >
                 <span class="sr-only">{{ stepName(option) }}</span>
                 <span aria-hidden="true">{{ option.dispqn === 0 ? 'i' : option.dispqn }}</span>
-                <template v-if="stepIcon(option)">
-                  <icons :name="STEP_MARKS[stepIcon(option)] || stepIcon(option)" color="currentColor" alt="" class="qstep-mark" :class="'qstep-' + stepIcon(option)" />
-                  <span class="sr-only">{{ $t('icons-' + stepIcon(option)) }}</span>
-                </template>
-                <template v-else-if="stepWaiting(option)">
-                  <icons name="timer" alt="" class="qstep-mark" />
-                  <span class="sr-only">{{ $t('qdetails-awaiting_grade') }}</span>
-                </template>
-                <template v-else-if="stepAnswered(option)">
-                  <icons name="tick" color="currentColor" alt="" class="qstep-mark" />
-                  <span class="sr-only">{{ $t('qdetails-answered') }}</span>
-                </template>
+                <span v-if="stepMark(option) === 'again'" class="qstep-mark qstep-again" aria-hidden="true"></span>
+                <icons v-else-if="STEP_ICONS[stepMark(option)]" :name="STEP_ICONS[stepMark(option)]" color="currentColor" alt="" class="qstep-mark" :class="'qstep-' + stepMark(option)" />
+                <span v-if="stepMark(option)" class="sr-only">{{ $t(STEP_WORDS[stepMark(option)] || 'icons-' + stepMark(option)) }}</span>
               </router-link>
             </li>
           </ol>
@@ -90,12 +82,12 @@
         </div>
     </div>
     <question-header-icons
-      v-if = "curQData !== null"
+      v-if = "curQData !== null && !useSteps"
       :showscore = "showScore"
       :curQData = "curQData"
       :qn = "qn"
       :showretry = "true"
-      :brief = "useSteps"
+      :tries-below = "true"
     />
   </div>
 </template>
@@ -120,8 +112,10 @@ export default {
   mixins: [attemptedMixin],
   data: function () {
     return {
-      // on a number button a mark is small and quiet; the question itself says right or wrong in colour
-      STEP_MARKS: { correct: 'tick', incorrect: 'cross' }
+      // on a number button a mark is small and quiet; the question itself says right or wrong in colour. The tick is
+      // for a right answer only; one with no right or wrong to show fills its button instead
+      STEP_ICONS: { correct: 'tick', incorrect: 'cross', partial: 'partial', partattempted: 'partattempted', waiting: 'timer' },
+      STEP_WORDS: { answered: 'qdetails-answered', waiting: 'qdetails-awaiting_grade', again: 'question-try_again' }
     };
   },
   computed: {
@@ -218,6 +212,10 @@ export default {
       return !this.showSingleShowwork && this.navOptions.length <= 12 && !this.anyHaveRetake &&
         !this.navOptions.some(option => option.withdrawn > 0 || option.extracredit);
     },
+    detailsQn () {
+      // with numbers to press, the three-dot menu has the tries and points of the question
+      return this.useSteps && this.curQData !== null ? this.qn : null;
+    },
     showNextPrev () {
       return (Object.keys(this.navOptions).length > 1);
     },
@@ -240,22 +238,20 @@ export default {
         event.stopPropagation();
       }
     },
-    stepWaiting (option) {
-      // handed in for the teacher to score, with no part still to be tried
-      return Boolean(option.parts?.some(part => part.req_manual)) &&
-        option.status !== 'unattempted' && option.status !== 'partattempted';
-    },
-    stepAnswered (option) {
-      // answered with no right or wrong to show
-      return option.status === 'attempted';
-    },
-    stepIcon (option) {
+    stepMark (option) {
       // the same marks as the list, and none on a question not yet touched
-      if (this.stepWaiting(option) || this.stepAnswered(option) ||
-        !option.status || option.status === 'unattempted') {
+      if (!option.status || option.status === 'unattempted') {
         return '';
       }
-      return option.status;
+      const manual = Boolean(option.parts?.some(part => part.req_manual));
+      if (manual && option.status !== 'partattempted') {
+        return 'waiting'; // handed in for the teacher to score, with no part still to be tried
+      }
+      if (option.status === 'attempted') {
+        return 'answered';
+      }
+      // not right, and still open: the header counts these as "to try again"
+      return ['incorrect', 'partial'].includes(option.status) && option.canretry_primary ? 'again' : option.status;
     },
     stepName (option) {
       return option.dispqn === 0 ? this.$t('intro') : this.$t('question_n', { n: option.dispqn });
@@ -263,6 +259,18 @@ export default {
     changeQuestion (newqn) {
       // this.$router.push({ path: '/skip/' + newqn});
     }
+  },
+  watch: {
+    detailsQn: {
+      handler (now) {
+        store.detailsQn = now;
+      },
+      immediate: true
+    }
+  },
+  unmounted () {
+    store.detailsQn = null;
+    store.showDetails = false;
   }
 };
 </script>
@@ -316,15 +324,27 @@ export default {
 .qstep-incorrect {
   color: var(--stem-danger, #a32121);
 }
-/* on the question itself the line under the answer says it */
-.qstep[aria-current="step"] .qstep-incorrect {
-  display: none;
+/* answered, with no right or wrong to show */
+#app .qsteps .qstep.qstep-answered {
+  box-shadow: inset 0 -5px currentColor;
+}
+#app.assess-player .qsteps .qstep.qstep-answered {
+  border-color: var(--stem-action);
+  background: var(--stem-tint-pressed);
+  box-shadow: none;
+}
+/* not right yet, and still open */
+.qstep .qstep-again {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--stem-warm, #a24b23);
 }
 /* in the corner, so the number stays in the middle */
 .qstep .qstep-mark {
   position: absolute;
-  top: 2px;
-  right: 2px;
+  top: 3px;
+  right: 3px;
   line-height: 0;
 }
 .qstep .qstep-mark svg {

@@ -16,7 +16,8 @@
           </strong>
         </template>
         {{ verdict && status.general !== 'correct' && triesLeft !== '' ? triesLeft + '. ' + $t('scoreresult-retryq') : '' }}
-        {{ verdict ? '' : $t('scoreresult-see_details') }}
+        <button v-if="!verdict && detailsInMenu" type="button" class="linkbutton" @click="openDetails">{{ $t('scoreresult-see_details') }}</button>
+        {{ verdict || detailsInMenu ? '' : $t('scoreresult-see_details') }}
       </p>
       <p v-else>
         {{ $t('scoreresult-submitted') }}
@@ -87,12 +88,15 @@ export default {
       if (this.hasManualScore || this.status.general === 'neutral') {
         return '';
       }
-      return this.$t('scoreresult-' + (this.wrong ? 'incorrect' : this.status.general));
+      return this.$t('scoreresult-' + (this.wrong ? (this.triesLeft === '' ? 'incorrect' : 'not_yet') : this.status.general));
     },
     wrong () {
       // a part not tried yet must not turn a score of nothing into "partially"
       return this.showScores && !this.hasManualScore && !(this.qdata.score > 0) &&
         ['incorrect', 'partial'].includes(this.status.general);
+    },
+    detailsInMenu () {
+      return store.detailsQn === this.qn;
     },
     triesLeft () {
       // practice allows any number of tries
@@ -125,6 +129,9 @@ export default {
     }
   },
   methods: {
+    openDetails () {
+      store.showDetails = true;
+    },
     jumpToIncorrect () {
       this.focusOnPart(this.status.firstincorrect, "onel");
     },
