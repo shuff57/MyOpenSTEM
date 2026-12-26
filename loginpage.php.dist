@@ -17,7 +17,7 @@ if ($leftHandDevEnabled && isset($_GET['lefthanddevlink'])) {
 if ($linkToken !== null) {
     header('Cache-Control: no-store');
 }
-$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-login.css?v=122701\">\n";
+$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-login.css?v=122802\">\n";
 $placeinhead .= "<script src=\"$imasroot/javascript/jstz_min.js?v=102226\"></script>";
 if ($linkToken === null && !empty($CFG['allow_passkeys'])) {
     $placeinhead .= "<script src=\"$imasroot/javascript/passkey-login.js?v=121126\"></script>";
@@ -39,6 +39,7 @@ $challenge = $_SESSION['challenge'];
 
 $loginError = '';
 $loginWrong = false;
+$loginHint = '';
 $resetUrl = $imasroot . '/forms.php?action=resetpw';
 if (($_SESSION['lefthanddev_message'] ?? '') === 'error' || (isset($_GET['lefthanddevlink']) && $linkToken === null)) {
     $loginError = _('Your LeftHandDev sign-in could not be completed. Please try again.');
@@ -52,7 +53,10 @@ if ($haslogin) {
         $loginError = _('Your password has expired. %sChoose a new one%s.');
     } else {
         $loginWrong = true;
-        $loginError = _('That username and password don’t match. Check both, then try again. Students: your teacher can reset your password.');
+        $loginError = _('That username and password don’t match.');
+        // two short lines, so the form stays where it was; an email address typed as the username is the likeliest slip
+        $loginHint = strpos(is_string($_POST['username'] ?? null) ? $_POST['username'] : '', '@') !== false
+            ? _('Your username may not be your email address.') : _('Try again, or ask your teacher to reset it.');
     }
 }
 
@@ -77,17 +81,17 @@ require 'header.php';
             <?php } ?>
             <?php if ($loginError !== '') { ?>
                 <p class="stem-login-error" id="stem-login-error" role="alert"><?= sprintf(Sanitize::encodeStringForDisplay($loginError), '<a href="' . $resetUrl . '">', '</a>') ?><?php
-                    if ($loginWrong) { ?> <a class="stem-login-reset" href="<?= $resetUrl ?>"><?= _('Forgot password?') ?></a><?php } ?></p>
+                    if ($loginWrong) { ?><br><?= Sanitize::encodeStringForDisplay($loginHint) ?><?php } ?></p>
             <?php } ?>
             <noscript><p class="stem-login-error"><?= _('Enable JavaScript in your browser to use this platform.') ?></p></noscript>
 
             <form method="post" action="<?= $loginFormAction ?>">
                 <div class="stem-login-field">
                     <label for="username"><?= Sanitize::encodeStringForDisplay($loginprompt) ?></label>
-                    <input type="text" id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required<?= $loginWrong ? ' aria-invalid="true" aria-describedby="stem-login-error"' : '' ?><?= $loginError !== '' && !empty($_POST['username']) && is_string($_POST['username']) ? ' value="' . Sanitize::encodeStringForDisplay($_POST['username']) . '"' : '' ?>>
+                    <input type="text" id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required<?= $loginError !== '' && !empty($_POST['username']) && is_string($_POST['username']) ? ' value="' . Sanitize::encodeStringForDisplay($_POST['username']) . '"' : '' ?>>
                 </div>
                 <div class="stem-login-field">
-                    <label for="password"><?= _('Password') ?></label>
+                    <div class="stem-login-label"><label for="password"><?= _('Password') ?></label><span id="stem-caps" role="status" data-on="<?= _('Caps Lock is on') ?>"></span></div>
                     <div class="stem-login-secret">
                         <input type="password" id="password" name="password" autocomplete="current-password" required<?= $loginWrong ? ' autofocus aria-invalid="true" aria-describedby="stem-login-error"' : '' ?>>
                         <button type="button" class="stem-login-show" aria-controls="password" aria-label="<?= _('Show password') ?>" data-show="<?= _('Show') ?>" data-hide="<?= _('Hide') ?>" data-show-label="<?= _('Show password') ?>" data-hide-label="<?= _('Hide password') ?>" hidden><?= _('Show') ?></button>
@@ -130,26 +134,27 @@ require 'header.php';
                 <p><a href="<?= $imasroot ?>/index.php"><?= _('Cancel connection') ?></a></p>
             <?php } ?>
 
-            <div class="stem-login-recovery">
-                <?php if (!$loginWrong) { // offered with the message once it is needed ?><a href="<?= $resetUrl ?>"><?= _('Forgot password?') ?></a><?php } ?>
-                <a href="<?= $imasroot ?>/forms.php?action=lookupusername"><?= _('Forgot username?') ?></a>
-            </div>
+            <p class="stem-login-recovery"><?= sprintf(_('Forgot %1$susername%3$s or %2$spassword%3$s?'),
+                '<a href="' . $imasroot . '/forms.php?action=lookupusername">', '<a href="' . $resetUrl . '">', '</a>') ?></p>
             <div class="stem-login-accounts">
                 <p><?= _('New here?') ?></p>
                 <?php if ($leftHandDevEnabled && LeftHandDevAuth::accessRequestsEnabled($CFG)) { ?>
                     <a class="abutton stem-login-alt" href="<?= $imasroot ?>/requeststudent.php"><?= _('Join as a student') ?></a>
-                    <a href="<?= $imasroot ?>/requestteacher.php"><?= _('Request teacher access') ?></a>
                 <?php } else { ?>
                     <a class="abutton stem-login-alt" href="<?= $imasroot ?>/forms.php?action=newuser<?= Sanitize::encodeStringForDisplay($joinQuery) ?>"><?= _('Create a student account') ?></a>
-                    <a href="<?= $imasroot ?>/newinstructor.php"><?= _('Request a teacher account') ?></a>
                 <?php } ?>
                 <?php if ($leftHandDevEnabled && $linkToken === null && LeftHandDevAuth::studentSignupEnabled($CFG)) { ?>
                     <a href="<?= $imasroot ?>/lefthanddev.php?link=1"><?= _('Link an existing MyOpenSTEM account') ?></a>
                 <?php } ?>
-                <details class="stem-login-help noborder">
+            </div>
+            <div class="stem-login-last">
+                <a href="<?= $imasroot ?>/<?= $leftHandDevEnabled && LeftHandDevAuth::accessRequestsEnabled($CFG) ? 'requestteacher.php' : 'newinstructor.php' ?>"><?= _('Teachers: request an account') ?></a>
+                <details class="stem-login-help stem-menu-button noborder">
                     <summary><?= _('Help') ?></summary>
-                    <a href="<?= $imasroot ?>/info/enteringanswers.php"><?= _('Answer entry help') ?></a>
-                    <a href="<?= $imasroot ?>/docs/docs.php"><?= _('Teacher help') ?></a>
+                    <div class="stem-tool-panel"><ul>
+                        <li><a href="<?= $imasroot ?>/info/enteringanswers.php"><?= _('Answer entry help') ?></a></li>
+                        <li><a href="<?= $imasroot ?>/docs/docs.php"><?= _('Teacher help') ?></a></li>
+                    </ul></div>
                 </details>
             </div>
         </section>
@@ -174,9 +179,25 @@ require 'header.php';
             button.setAttribute('aria-label', on ? button.dataset.hideLabel : button.dataset.showLabel);
         }
         button.hidden = false;
+        // said beside the label, so nothing under it moves
+        var caps = document.getElementById('stem-caps');
+        function sayCaps(event) {
+            if (event.getModifierState) { // a password filled in by the browser sends a plain event
+                var on = event.type !== 'blur' && event.getModifierState('CapsLock');
+                if ((caps.textContent !== '') !== on) {
+                    caps.textContent = on ? caps.dataset.on : '';
+                }
+            }
+        }
+        field.addEventListener('keydown', sayCaps);
+        field.addEventListener('keyup', sayCaps);
+        field.addEventListener('mousedown', sayCaps);
+        field.addEventListener('blur', function () { caps.textContent = ''; });
         button.addEventListener('click', function () { show(field.type === 'password'); });
         // never submit a visible password: browsers would remember it as plain text
         field.form.addEventListener('submit', function () { show(false); });
     })();
 </script>
+<?php /* no header here brings it, and the Help menu closes on Escape or a press elsewhere as every menu does */ ?>
+<script src="<?= $staticroot ?>/javascript/stem-menu.js?v=5" defer></script>
 <?php require 'footer.php'; ?>

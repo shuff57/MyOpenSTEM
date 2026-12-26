@@ -1010,33 +1010,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $only = n
             }
             //calc status icon
 
-            $showScoreInIcon = true;
-            if ($line['ver'] > 1) {
-                if ($line['scoresingb'] == 'after_lp') {
-                    $adjusted_allowlate = ($line['allowlate'] % 10) - 1; // ignore "allow use after"
-                    if ($adjusted_allowlate == 0) { // this is now "unlimited"
-                        $LPenddate = 2000000000;
-                    } else {
-                        $LPenddate = strtotime("+" . ($GLOBALS['latepasshrs'] * $adjusted_allowlate) . " hours", $line['enddate']);
-                    }
-                    $LPenddate = min($LPenddate, $GLOBALS['courseenddate']);
-                    if ($line['LPcutoff'] > 0) {
-                        $LPenddate = min($LPenddate, $line['LPcutoff']);
-                    }
-                }
-                if (($line['scoresingb'] == 'after_due' && $now < $line['enddate']) ||
-                    ($line['scoresingb'] == 'after_lp' && $now < max($line['enddate'], $LPenddate)) ||
-                    $line['scoresingb'] == 'never' ||
-                    ($line['scoresingb'] == 'manual' && empty($line['manualreleased']))
-                ) {
-                    $showScoreInIcon = false;
-                }
-            } else {
-                $deffb = explode('-', $line['deffeedback']);
-                if ($deffb[0] == 'NoScores' || $deffb[0] == 'EndScore' || $deffb[0] == 'EachAtEnd') {
-                    $showScoreInIcon = false;
-                }
-            }
+            $showScoreInIcon = stemScoreShown($line, $now, $GLOBALS['latepasshrs'] ?? 0, $GLOBALS['courseenddate']);
 
             if (isset($line['ptsearned'])) {
                 if ($line['ptsstatus'] == 1) {
@@ -1047,7 +1021,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $only = n
                     $scoremsg = _('All questions attempted');
                 }
                 if ($showScoreInIcon && $line['ptsposs'] > 0) {
-                    $scoremsg .= '. ' . _('Score: ') . stemPercent($line['ptsearned'], $line['ptsposs']);
+                    $scoremsg .= '. ' . _('Score: ') . (stemNoCredit($line) ? _('No credit') : stemPercent($line['ptsearned'], $line['ptsposs']));
                 }
             } else {
                 $iconstatus = 0;
@@ -1059,7 +1033,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $only = n
                 $stemState = stemItemState($line, $stemStates);
                 $words = stemStatusWords($stemState);
                 if ($showScoreInIcon && $line['ptsposs'] > 0 && isset($line['ptsearned']) && $stemState['state'] === 'done') {
-                    $words .= ' · ' . sprintf(_('Score: %s'), stemScore($line['ptsearned'], $line['ptsposs']));
+                    $words .= ' · ' . sprintf(_('Score: %s'), stemOwnScore($line));
                 }
                 $stemStatusLine = '<br><span class="stem-status stem-status-' . $stemState['state'] . '">'
                     . Sanitize::encodeStringForDisplay($words) . '</span>';
@@ -1071,20 +1045,18 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $only = n
                     && ($line['enddate'] > $now ? $nothidden : $line['reviewdate'] > $now || isset($GLOBALS['stemFeedback'][$typeid]))
                 ) {
                     $does = [];
-                    $note = '';
                     if (isset($GLOBALS['stemFeedback'][$typeid])) {
                         $does[] = ['../' . $GLOBALS['stemFeedback'][$typeid], _('Read feedback')];
                     }
                     if ($line['enddate'] > $now) {
                         $does[] = [$assessUrl, _('Open')];
-                    } else if ($line['reviewdate'] > $now) {
+                    } else if ($line['reviewdate'] > $now && !$does) { // the page with the feedback offers it itself
                         $does[] = [$assessUrl, _('Practice')];
-                        $note = _('Practice doesn’t change your grade');
                     }
                     if ($showScoreInIcon && $line['ptsposs'] > 0 && isset($line['ptsearned']) && $stemState['state'] === 'done') {
-                        $words = sprintf(_('Score: %s'), stemScore($line['ptsearned'], $line['ptsposs']));
+                        $words = stemOwnScore($line);
                     }
-                    $GLOBALS['stemDone'][$typeid] = stemWorkRow($line['name'], stemBits(array_filter([$words, $note])), $does);
+                    $GLOBALS['stemDone'][$typeid] = stemWorkRow($line['name'], stemBits([$words]), $does);
                     continue;
                 }
             }

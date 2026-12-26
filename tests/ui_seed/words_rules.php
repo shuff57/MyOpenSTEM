@@ -23,6 +23,9 @@ $expect('tomorrow', 'Thu, Dec 24, 11:59 PM (tomorrow)', stemDateSoon(strtotime('
 $expect('later this week', 'Fri, Dec 25, 11:59 PM (in 2 days)', stemDateSoon(strtotime('2026-12-25 23:59'), $now));
 $expect('a week away is only a date', 'Wed, Dec 30, 11:59 PM', stemDateSoon(strtotime('2026-12-30 23:59'), $now));
 $expect('a date that has passed is only a date', 'Wed, Dec 23, 8:00 AM', stemDateSoon(strtotime('2026-12-23 08:00'), $now));
+$expect('in a row the end of a day needs no time', 'Fri, Dec 25 (in 2 days)', stemDateSoon(strtotime('2026-12-25 23:59'), $now, true));
+$expect('in a row another time is said', 'Fri, Dec 25, 10:00 AM (in 2 days)', stemDateSoon(strtotime('2026-12-25 10:00'), $now, true));
+$expect('in a row a date that has passed', 'Fri, Dec 18', stemDateShort(strtotime('2026-12-18 23:59'), $now));
 
 // points, points possible, pass marks in percent, words. check.py asks the browser's copy the same.
 $cases = [

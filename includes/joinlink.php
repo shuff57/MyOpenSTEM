@@ -54,37 +54,50 @@ function stemJoinName($joining)
 }
 
 /**
- * What a student joins a class with, on forms.php and on the home page of a student in no class: a box for the
- * class ID or the link, and one for the class key, which a class may not have. What is wrong is said under the box
- * it is about.
- * @param string $why   what went wrong, as actions.php names it; '' for nothing
+ * Why an ID and a key open no class. It only repeats what was typed: the words are the same for an ID no class has and
+ * for a class whose key this is not, so nobody learns from them which classes exist or have a key.
  */
-function stemJoinFields($cid = '', $key = '', $why = '')
+function stemJoinNoMatch($cid, $key)
+{
+    return trim($key) === '' ? sprintf(_('Class ID %s didn’t work without a class key. Check the ID, and type the key if your teacher gave you one.'), $cid)
+        : sprintf(_('That key doesn’t match class %s. Check the class ID and the key.'), $cid);
+}
+
+/**
+ * What a student joins a class with, on forms.php and on the home page of a student in no class: a box for the
+ * class ID or the link, one for the class key, which a class may not have, the button, and whom to ask. What is wrong
+ * is said under the box it is about.
+ * @param string $why    what went wrong, as actions.php names it; '' for nothing
+ * @param string $before HTML between the boxes and the button
+ */
+function stemJoinFields($cid = '', $key = '', $why = '', $before = '')
 {
     global $staticroot;
-    $cid = Sanitize::encodeStringForDisplay($cid);
     $said = [
-        'nocid' => _('The class ID is a number. Check it for typos. Still not working? Ask your teacher.'),
-        'notfound' => _('No class has that ID. Check it for typos. Still not working? Ask your teacher.'),
+        'nocid' => _('The class ID is a number. Check it for typos.'),
         'closed' => _('That class is not taking new students. Ask your teacher to add you.'),
-        'nokey' => _('That class needs a class key. Ask your teacher for it.'),
-        'badkey' => _('That class key is not right for this class ID. Check both for typos. Still not working? Ask your teacher.'),
+        'nokey' => stemJoinNoMatch((int) $cid, ''),
+        'badkey' => stemJoinNoMatch((int) $cid, 'x'),
     ][$why] ?? '';
+    $cid = Sanitize::encodeStringForDisplay($cid);
     $atKey = in_array($why, ['nokey', 'badkey'], true);
     $wrong = '<p class="enrollment-wrong" id="join-problem" role="alert">' . $said . '</p>';
-    $mark = function ($id, $here) {
-        return $here ? ' autofocus onfocus="this.select()" aria-invalid="true" aria-describedby="join-problem ' . $id . '"'
-            : ' aria-describedby="' . $id . '"';
+    // either box can hold the typo, so both are marked and the one the words stand under is ready to type in
+    $mark = function ($note, $here) use ($said, $atKey) {
+        $about = trim(($said !== '' && ($here || $atKey) ? 'join-problem ' : '') . $note);
+        return ($said !== '' && $here ? ' autofocus onfocus="this.select()"' : '') . ($said !== '' && ($here || $atKey) ? ' aria-invalid="true"' : '')
+            . ($about === '' ? '' : ' aria-describedby="' . $about . '"');
     };
     return '<div class="enrollment-field"><label for="cid">' . _('Class ID or link') . '</label>'
         . '<span class="enrollment-hint" id="cid-note">' . _('A number like 12, or the link your teacher sent') . '</span>'
         . '<input type="text" name="cid" id="cid" autocomplete="off" autocapitalize="none" spellcheck="false" required value="' . $cid . '"'
-        . $mark('cid-note', $said !== '' && !$atKey) . '>' . ($said !== '' && !$atKey ? $wrong : '') . '</div>'
-        . '<div class="enrollment-field"><label for="ekey">' . _('Class key') . '</label>'
-        . '<span class="enrollment-hint" id="ekey-note">' . _('A word from your teacher. Leave it empty if you were not given one') . '</span>'
+        . $mark('cid-note', !$atKey) . '>' . ($said !== '' && !$atKey ? $wrong : '') . '</div>'
+        . '<div class="enrollment-field"><label for="ekey">' . _('Class key (if your teacher gave you one)') . '</label>'
         . '<input type="text" name="ekey" id="ekey" autocomplete="off" autocapitalize="none" spellcheck="false" value="'
-        . Sanitize::encodeStringForDisplay($key) . '"' . $mark('ekey-note', $atKey) . '>' . ($atKey ? $wrong : '') . '</div>'
-        . '<p class="enrollment-help">' . _('No class ID? Ask your teacher.') . '</p>'
+        . Sanitize::encodeStringForDisplay($key) . '"' . $mark('', $atKey) . '>' . ($atKey ? $wrong : '') . '</div>'
+        . $before . '<button class="enrollment-submit" type="submit">' . _('Join class') . '</button>'
+        // one that is closed has just been told to ask
+        . ($why === 'closed' ? '' : '<p class="enrollment-help">' . ($said === '' ? _('No class ID? Ask your teacher.') : _('Still stuck? Ask your teacher.')) . '</p>')
         . '<script src="' . $staticroot . '/javascript/stem-join.js?v=3" defer></script>';
 }
 

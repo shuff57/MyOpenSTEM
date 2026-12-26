@@ -29,8 +29,8 @@
         <p class="gb-summary gb-yourscore">
           <strong v-if="aData.gbscore === 'N/A'">{{ $t('gradebook-avail_' + aData.scoresingb) }}</strong>
           <strong v-else-if="ungradedCount === 0 || Number(aData.gbscore) > 0">
-            {{ $t(ungradedCount > 0 ? 'gradebook-score_so_far' : 'gradebook-your_score',
-              { score: $score(aData.gbscore, aData.points_possible) }) }}
+            {{ ungradedCount > 0 ? $t('gradebook-score_so_far', { score: $score(aData.gbscore, aData.points_possible) })
+              : $score(aData.gbscore, aData.points_possible) }}
           </strong>
           <strong v-if="ungradedCount > 0" class="gb-todo">{{ $t('gradebook-not_graded') }}</strong>
           <span v-if="rightCount !== null" class="gb-rightcount">
@@ -506,10 +506,20 @@
           <div v-if="isDrill" class="questionpane introtext">
             {{ drillGoalLabel(aData.drillsettings) }}
           </div>
+          <template v-for = "{ qn, qdata, group } in questionOrder" :key = "qn">
+          <!-- a student with something wrong meets that first; what is right waits in one line under it -->
+          <h2 v-if="group === 'again'" class="gb-group">{{ $t('gradebook-look_again', { n: again.length }) }}</h2>
+          <h2 v-else-if="group === 'right'" class="gb-group">
+            <button
+              type="button"
+              class="linkbutton gb-rightall"
+              :aria-expanded="rightOpen ? 'true' : 'false'"
+              @click="rightOpen = !rightOpen"
+            ><span class="gb-tick" aria-hidden="true"></span> {{ $t('gradebook-right_group', { n: curQuestions.length - again.length }) }}</button>
+          </h2>
           <div
-            v-for = "(qdata,qn) in curQuestions"
-            :key = "qn"
             :id = "'qwrap' + (qn+1)"
+            :class = "{ 'gb-put-away': grouped && !rightOpen && !again.includes(qn) }"
           >
             <inter-question-text-list
               pos="beforeexact"
@@ -616,12 +626,15 @@
                 :qn = "qn"
                 @submitform = "submitForm"
               />
+              <!-- GbQuestion moves "Show answer" here when the teacher wrote something: that is read first -->
+              <div v-if="ownWork" :id="'qkey' + qn" class="gb-key"></div>
               <p v-if="practises(qn)" class="gb-practice">
-                <a class="abutton" :href="practiceUrl + '&q=' + (qn + 1)">{{ $t('gradebook-practice_question', { n: qn + 1 }) }}</a>
-                <span>{{ $t('gradebook-practice_note') }}</span>
+                <a :class="['abutton', { primary: qn === firstToPractise }]" :href="practiceUrl + '&q=' + (qn + 1)">{{ $t('gradebook-practice_question', { n: qn + 1 }) }}</a>
+                <span v-if="qn === firstToPractise">{{ $t('gradebook-practice_note') }}</span>
               </p>
             </div>
           </div>
+          </template>
           <inter-question-text-list
             pos="after"
             :qn="lastQ"
@@ -702,7 +715,7 @@
         <div v-if="ownWork" id="gb-more-last"></div>
         <p v-if="canPractice && !someToPractise" class="gb-practice-note">{{ $t('gradebook-practice_note') }}</p>
         <div v-if="!canEdit" class="gb-after">
-          <a v-if="canPractice" :class="['abutton', someToPractise ? 'secondary' : 'primary']" :href="practiceUrl">{{ $t('gradebook-practice_again') }}</a>
+          <a v-if="canPractice" :class="someToPractise ? null : 'abutton primary'" :href="practiceUrl">{{ $t('gradebook-practice_again') }}</a>
           <button
             v-if="hasExit && !(ownWork && hasCrumb)"
             type = "button"
@@ -794,6 +807,7 @@ export default {
       showExtras: false,
       showGeneral: false,
       unfolded: {}, // right questions the student opened
+      rightOpen: false, // the group of them
       savedFilters: false,
       savingFor: 0,
       wentTo: false, // where the last save was to go on to
@@ -838,14 +852,37 @@ export default {
     // questions with full credit, or null while some score is hidden or missing
     rightCount () {
       const known = (this.ownWork || this.aData.lastchange > 0) && !this.isDrill && this.viewFull && this.curQuestions.length > 1 && this.ungradedCount === 0 &&
-        this.curQuestionVers.every(q => q.hasOwnProperty('gbscore') && q.gbscore !== 'N/A');
+        this.countedVers.every(q => q.hasOwnProperty('gbscore') && q.gbscore !== 'N/A');
       return known ? this.curQuestions.length - this.notRight.length : null;
     },
     notRight () {
-      return this.curQuestions.map((q, qn) => qn + 1).filter(n => !this.isFull(n - 1));
+      return this.curQuestions.map((q, qn) => qn + 1).filter(n => !this.fullScore(this.countedVers[n - 1]));
+    },
+    // what a student has to look at: not right, or with a note from the teacher
+    again () {
+      return this.curQuestions.map((q, qn) => qn).filter(qn => !this.fullScore(this.countedVers[qn]) || this.countedVers[qn].feedback);
+    },
+    // text written between the questions only makes sense in their own order
+    grouped () {
+      return Boolean(this.ownWork) && this.rightCount !== null && this.notRight.length > 0 && this.again.length < this.curQuestions.length &&
+        (this.hidetexts || this.textList.length === 0);
+    },
+    questionOrder () {
+      const all = this.curQuestions.map((qdata, qn) => ({ qn, qdata, group: '' }));
+      if (!this.grouped) {
+        return all;
+      }
+      const again = all.filter(q => this.again.includes(q.qn));
+      const right = all.filter(q => !this.again.includes(q.qn));
+      again[0].group = 'again';
+      right[0].group = 'right';
+      return again.concat(right);
+    },
+    firstToPractise () {
+      return this.questionOrder.map(q => q.qn).find(qn => this.practises(qn));
     },
     someToPractise () {
-      return this.curQuestions.some((q, qn) => this.practises(qn));
+      return this.firstToPractise !== undefined;
     },
     // the line over the title is a way back already
     hasCrumb () {
@@ -1084,6 +1121,11 @@ export default {
       }
       return out;
     },
+    // the try each question's score comes from. A student who opens another try is still told how they did, and the
+    // questions stay where they are; a teacher grades the try on screen, so there it is that one.
+    countedVers () {
+      return !this.ownWork ? this.curQuestionVers : this.curQuestions.map(tries => tries.find(q => q.scored) || tries[tries.length - 1]);
+    },
     curEndmsg () {
       return this.aData.assess_versions[store.curAver].endmsg || '';
     },
@@ -1223,7 +1265,7 @@ export default {
       if (!this.viewFull || this.aData.hasOwnProperty('scoreoverride') || !this.aData.assess_versions[store.curAver]) {
         return 0;
       }
-      return this.curQuestions.filter((q, qn) => needsGrade(q[this.curQver[qn]])).length;
+      return this.countedVers.filter(needsGrade).length;
     },
     latepassBlockMsg () {
       var m;
@@ -1315,6 +1357,9 @@ export default {
     changeQuestionVersion (qn, val) {
       if (val === store.curQver[qn]) {
         return; // same value - abort
+      }
+      if (this.ownWork) {
+        this.unfolded[qn] = true; // a try they chose to read does not fold away for being right
       }
       let hasUnsaved = false;
       const regex = new RegExp('^' + store.curAver + '-' + qn + '-');
@@ -1438,9 +1483,11 @@ export default {
     hasScore (q) {
       return q.points_possible > 0 && q.hasOwnProperty('gbscore') && q.gbscore !== 'N/A' && !this.isUngraded(q);
     },
-    isFull (qn) {
-      const q = this.curQuestionVers[qn];
+    fullScore (q) {
       return this.hasScore(q) && Number(q.gbscore) > q.points_possible - 0.002;
+    },
+    isFull (qn) {
+      return this.fullScore(this.curQuestionVers[qn]);
     },
     isRight (qn) {
       return (this.ownWork || this.canFold(qn)) && this.isFull(qn);
@@ -1847,6 +1894,13 @@ export default {
 .gb-questions:not(.gb-teacher) .bigquestionwrap:has(.gb-unfold) {
   overflow: hidden;
 }
+/* the list of tries reaches past a folded question while it is open */
+.gb-questions:not(.gb-teacher) .bigquestionwrap:has(> .headerpane .menubutton [aria-expanded="true"]) {
+  overflow: visible;
+}
+.gb-questions:not(.gb-teacher) .bigquestionwrap > .headerpane:has(.menubutton [aria-expanded="true"]) > .gb-unfold::before {
+  display: none;
+}
 .bigquestionwrap > .headerpane > .gb-unfold::after {
   content: "";
   display: inline-block;
@@ -1860,8 +1914,13 @@ export default {
 .bigquestionwrap > .headerpane > .gb-unfold[aria-expanded="true"]::after {
   transform: translateY(.1rem) rotate(225deg);
 }
-.bigquestionwrap > .headerpane > .menubutton {
+/* pressed itself, not the bar it stands on */
+.bigquestionwrap > .headerpane > :not(.gb-headmenu):has(> .menubutton) {
+  position: relative;
   z-index: 1;
+}
+.bigquestionwrap > .headerpane > :not(.gb-headmenu):has(> .menubutton [aria-expanded="true"]) {
+  z-index: 2;
 }
 .gb-teacher .bigquestionwrap > .headerpane > .gb-unfold {
   order: 1;
@@ -1902,7 +1961,62 @@ export default {
   margin: 0;
   padding: 0 1rem 1rem;
 }
+.stem-paper-shell .midwrapper .gb-group {
+  margin: 1.5rem 0 .75rem;
+  font-size: 1.25rem;
+}
+/* the strip every fold has: its words at the left, a chevron at the right */
+body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 3rem;
+  margin: 0;
+  padding: .5rem 1rem;
+  border: 1px solid var(--stem-border, #ccc);
+  border-radius: var(--stem-panel-radius, 8px);
+  background: var(--stem-surface, #fff);
+  color: var(--stem-action, inherit);
+  font: 600 1rem/1.4 var(--stem-ui-font, inherit);
+  text-align: start;
+  text-decoration: none;
+}
+.gb-rightall > .gb-tick {
+  color: var(--stem-ok, #2b6b3f);
+}
+.gb-rightall::after {
+  content: "";
+  flex: none;
+  inline-size: .5rem;
+  block-size: .5rem;
+  margin-inline: auto .25rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-.15rem) rotate(45deg);
+}
+.gb-rightall[aria-expanded="true"]::after {
+  transform: translateY(.1rem) rotate(225deg);
+}
+@media (hover: hover) {
+  body.stem-paper-shell .mainbody .gb-group > button.gb-rightall:hover {
+    background: var(--stem-tint, #e6edf4);
+  }
+}
+.gb-questions .gb-key {
+  padding: 0 1rem .75rem;
+}
+.gb-questions .gb-key:empty {
+  display: none;
+}
 @media screen {
+  /* drawn all the same, so opening the group, and paper, show them whole */
+  .gb-put-away {
+    block-size: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
   .gb-folded > :not(.headerpane:first-child) {
     block-size: 0;
     padding-block: 0;
@@ -1956,6 +2070,25 @@ export default {
 .gb-questions .question .toppad > .introtext {
   margin-block-start: .25rem;
   background: var(--stem-tint, #e6edf4);
+}
+/* what a student picked says so, and its mark is as dark as when it was picked */
+.gb-picked {
+  margin-inline-start: .75rem;
+  font-size: .9375rem;
+  font-weight: 600;
+}
+.gb-questions:not(.gb-teacher) .question li > input:is([type=radio], [type=checkbox]):disabled:checked {
+  appearance: none;
+  box-sizing: border-box;
+  inline-size: 1rem;
+  block-size: 1rem;
+  border: 2px solid var(--stem-action, #234a72);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--stem-action, #234a72) 0 .25rem, transparent .3rem);
+}
+.gb-questions:not(.gb-teacher) .question li > input[type=checkbox]:disabled:checked {
+  border-radius: 3px;
+  background: linear-gradient(var(--stem-action, #234a72) 0 0) center / .5rem .5rem no-repeat;
 }
 #app .gb-questions .question li:has(> input:checked, > label input:checked) {
   border-radius: var(--stem-radius, 6px);

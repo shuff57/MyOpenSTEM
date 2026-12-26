@@ -99,6 +99,13 @@ body:has(.stem-login) {
     font-family: var(--stem-font);
 }
 
+/* two short lines, so the form stays close to where it was */
+body.stem-paper-shell .stem-login .stem-login-error {
+    margin-block-end: 1rem;
+    padding: .75rem .5rem .75rem 2.75rem;
+    background-position: .75rem .75rem;
+}
+
 .stem-login-field {
     display: grid;
     gap: .4rem;
@@ -106,7 +113,18 @@ body:has(.stem-login) {
 }
 
 .stem-login-field label {
-    font-size: .9375rem;
+    font-weight: 600;
+}
+
+.stem-login-label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 .75rem;
+}
+
+#stem-caps {
     font-weight: 600;
 }
 
@@ -143,14 +161,6 @@ body.stem-paper-shell .mainbody .stem-login button.stem-login-show:hover {
     text-decoration: underline;
 }
 
-.stem-login-reset {
-    display: flex;
-    align-items: center;
-    inline-size: fit-content;
-    min-block-size: 2.75rem;
-    margin-block-end: -.5rem;
-}
-
 .stem-login button.stem-login-show[hidden] {
     display: none;
 }
@@ -161,47 +171,69 @@ body.stem-paper-shell .mainbody .stem-login button.stem-login-show:hover {
     align-items: center;
     justify-content: center;
     inline-size: 100%;
-    margin: .25rem 0 0;
+    margin: 0;
 }
 
 .stem-login .stem-login-alt {
     margin-block-start: .75rem;
 }
 
-.stem-login-recovery,
-.stem-login-accounts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .125rem 1rem;
-    font-size: .9375rem;
+.stem-paper-shell .midwrapper .stem-login-recovery {
+    margin: 1rem 0;
+    padding: 0;
 }
 
-.stem-login-recovery {
-    margin-block-start: .5rem;
+/* a finger's height, in a line of text that stays as low as it is */
+.stem-login-recovery > a {
+    padding-block: .7rem;
 }
 
 .stem-login-accounts {
-    flex-direction: column;
-    align-items: start;
-    margin-block-start: .25rem;
-    padding-block-start: .75rem;
-    border-top: 1px solid var(--stem-border);
+    padding-block: 1rem .25rem;
+    border-block-start: 1px solid var(--stem-border);
 }
 
-.stem-login-accounts > p {
-    margin: 0;
+.stem-paper-shell .midwrapper .stem-login-accounts > p {
+    margin: 0 0 .5rem;
+    padding: 0;
     font-weight: 600;
 }
 
 body.stem-paper-shell .mainbody .stem-login-accounts > a.stem-login-alt {
-    margin-block-start: .25rem;
+    margin-block-start: 0;
 }
 
-.stem-login :is(.stem-login-recovery, .stem-login-accounts, .stem-login-help) > a:not(.abutton) {
+.stem-login-last {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 1rem;
+    font-size: .9375rem;
+}
+
+.stem-login :is(.stem-login-last, .stem-login-accounts) > a:not(.abutton) {
     display: inline-flex;
     align-items: center;
     min-block-size: 2.75rem;
     text-underline-offset: .19em;
+}
+
+.stem-login-help {
+    position: relative;
+}
+
+/* a quiet word beside the link, not another box; its menu opens upward, where there is room */
+body.stem-paper-shell .mainbody .stem-login-last > .stem-login-help > summary {
+    padding-inline: .5rem;
+    margin-inline-end: -.5rem;
+    border-color: transparent;
+    background: none;
+    font-size: .9375rem;
+}
+
+.stem-login-help > .stem-tool-panel {
+    inset-block-end: 100%;
 }
 
 .stem-login-foot {
@@ -219,15 +251,6 @@ body.stem-paper-shell .mainbody .stem-login-accounts > a.stem-login-alt {
     margin: 0;
 }
 
-/* the frame draws the strip and its chevron */
-.stem-login-help {
-    inline-size: 100%;
-}
-
-.stem-login-help > a {
-    margin-inline-end: 1rem;
-}
-
 @media (max-width: 700px) {
     .stem-login {
         padding: 1rem;
@@ -243,6 +266,10 @@ body.stem-paper-shell .mainbody .stem-login-accounts > a.stem-login-alt {
         padding: .5rem 1.25rem .6rem;
         border-inline-end: 0;
         border-block-end: 1px solid var(--stem-border);
+    }
+
+    .stem-login-panel {
+        padding: 1rem 1.25rem .5rem;
     }
 
     .stem-login-name img {

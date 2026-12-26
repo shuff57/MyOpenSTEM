@@ -148,6 +148,38 @@ $count('excused work is not counted', [1, 3], function () use ($run, $uid, $cid,
     $run("INSERT INTO imas_excused (userid,courseid,type,typeid,dateset) VALUES (?,?,'A',?,?)",
         [$uid, $cid, $aid['ineq'], time()]);
 });
+$count('what was due before a student joined is not counted', [1, 3], function () use ($cid) {
+    $_SESSION['stemjoinedat'][$cid] = time();
+});
+$count('nor is what was due long before', [1, 3], function () use ($age) {
+    $age('explain');
+});
+unset($_SESSION['stemjoinedat']);
+
+// the line under "To do" counts all of it, and says how much comes soon
+$due = function (...$days) {
+    return array_map(function ($d) { return ['enddate' => time() + $d * 86400]; }, $days);
+};
+foreach ([['Nothing due right now.', []], ['1 assignment, due in the next 7 days', [2]], ['2 assignments, all due in the next 7 days', [2, 5]],
+    ['3 assignments, 2 due in the next 7 days', [2, 5, 9]], ['1 assignment, not due in the next 7 days', [9]],
+    ['2 assignments, none due in the next 7 days', [9, 12]]] as [$words, $days]) {
+    $expect($words, $words, stemTodoCount($due(...$days), time()));
+}
+
+// a score reaches the lists only when the class page may show it
+$score = function ($more) {
+    return stemScoreShown($more + ['ver' => 2, 'scoresingb' => 'immediately', 'enddate' => time() - 3600, 'allowlate' => 0, 'LPcutoff' => 0,
+        'manualreleased' => 0], time(), 24, 2000000000);
+};
+$expect('a score shown at once', true, $score([]));
+$expect('a score never shown', false, $score(['scoresingb' => 'never']));
+$expect('a score after the due date, before it', false, $score(['scoresingb' => 'after_due', 'enddate' => time() + 3600]));
+$expect('a score after the due date, after it', true, $score(['scoresingb' => 'after_due']));
+$expect('a score the teacher has not released', false, $score(['scoresingb' => 'manual']));
+$expect('a score the teacher has released', true, $score(['scoresingb' => 'manual', 'manualreleased' => 1]));
+$expect('a score that waits for a LatePass', false, $score(['scoresingb' => 'after_lp', 'allowlate' => 2]));
+$expect('a score that waits for a LatePass until its cutoff', true, $score(['scoresingb' => 'after_lp', 'allowlate' => 2, 'LPcutoff' => time() - 60]));
+
 $expect('questions in a list with a pool of two', 4, stemQuestionCount('3,2|0~5~6~7,8'));
 $expect('questions in the newer list', 3, stemQuestionCount('[4,{"type":"pool","n":2,"qids":[5,6,7]}]'));
 $expect('one question', 1, stemQuestionCount('12'));
