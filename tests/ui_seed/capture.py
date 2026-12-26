@@ -70,7 +70,6 @@ def add_students_form(page):
 def join_error(page):
     go(page, "/forms.php?action=enroll")
     page.fill("input[name=cid]", "1")
-    page.get_by_text("I was given a class key").click()
     page.fill("input[name=ekey]", "river24")
     page.locator("input[name=ekey]").press("Enter")
     page.wait_for_load_state("networkidle")
@@ -193,7 +192,6 @@ def students_added(page):
 def joined(page):
     go(page, "/forms.php?action=enroll")
     page.fill("input[name=cid]", "1")
-    page.get_by_text("I was given a class key").click()
     page.fill("input[name=ekey]", "river42")
     page.locator("input[name=ekey]").press("Enter")
     page.wait_for_load_state("networkidle")
