@@ -17,7 +17,7 @@ if ($leftHandDevEnabled && isset($_GET['lefthanddevlink'])) {
 if ($linkToken !== null) {
     header('Cache-Control: no-store');
 }
-$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-login.css?v=122801\">\n";
+$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-login.css?v=122802\">\n";
 $placeinhead .= "<script src=\"$imasroot/javascript/jstz_min.js?v=102226\"></script>";
 if ($linkToken === null && !empty($CFG['allow_passkeys'])) {
     $placeinhead .= "<script src=\"$imasroot/javascript/passkey-login.js?v=121126\"></script>";

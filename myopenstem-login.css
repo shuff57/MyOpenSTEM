@@ -5,10 +5,9 @@ body:has(.stem-login) {
 
 .stem-login {
     box-sizing: border-box;
-    /* the card is 27.5rem */
-    max-width: 29.5rem;
+    max-width: 72rem;
     margin-inline: auto;
-    padding: 1.5rem 1rem .5rem;
+    padding: 1.5rem clamp(1rem, 4vw, 3rem) .5rem;
     color: var(--stem-ink);
     font: 1rem/1.55 var(--stem-ui-font);
 }
@@ -20,16 +19,24 @@ body:has(.stem-login) {
 }
 
 .stem-login-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    overflow: hidden;
     border: 1px solid var(--stem-border);
     border-radius: var(--stem-panel-radius);
     background: var(--stem-surface);
 }
 
 .stem-login-brand {
-    padding: 1rem 1.5rem;
-    border-block-end: 1px solid var(--stem-border);
-    border-start-start-radius: calc(var(--stem-panel-radius) - 1px);
-    border-start-end-radius: calc(var(--stem-panel-radius) - 1px);
+    display: flex;
+    flex-direction: column;
+    /* the name level with "Sign in", what it is for at the foot of the panel */
+    justify-content: space-between;
+    align-items: start;
+    gap: 2rem;
+    min-width: 0;
+    padding: clamp(1.25rem, 4vw, 2rem) clamp(1.5rem, 5vw, 3.5rem);
+    border-inline-end: 1px solid var(--stem-border);
     background: var(--stem-tint);
 }
 
@@ -42,7 +49,7 @@ body:has(.stem-login) {
 
 .stem-login-name {
     max-inline-size: 100%;
-    font-size: 1.25rem;
+    font-size: clamp(1.25rem, 2.4vw, 1.7rem);
     font-weight: 600;
     letter-spacing: -.025em;
     overflow-wrap: anywhere;
@@ -50,8 +57,7 @@ body:has(.stem-login) {
 
 /* the picture and the words under it begin at the same edge as the line below */
 .stem-login-name img {
-    inline-size: 17.5rem;
-    margin-inline-start: -.4rem;
+    margin-inline-start: -.5rem;
 }
 
 .stem-login-name .stem-wordmark-attribution {
@@ -60,21 +66,36 @@ body:has(.stem-login) {
 }
 
 .stem-login-heading {
-    margin: .5rem 0 0;
+    max-width: 16ch;
     padding: 0;
-    color: var(--stem-quiet);
-    font: 1rem/1.4 var(--stem-font);
+    font-size: 2rem;
+    font-weight: 600;
+    letter-spacing: -.02em;
+    line-height: 1.08;
+    text-wrap: balance;
+    font-family: var(--stem-font);
+}
+
+.stem-login-heading::after {
+    display: block;
+    inline-size: 4rem;
+    block-size: 3px;
+    margin-block-start: .875rem;
+    background: var(--stem-warm);
+    content: "";
 }
 
 .stem-login-panel {
-    padding: 1.25rem 1.5rem .75rem;
+    min-width: 0;
+    padding: clamp(1.25rem, 4vw, 2.5rem);
+    padding-block: clamp(1.25rem, 4vw, 2rem);
 }
 
 .stem-login-panel h1 {
     margin: 0 0 1rem;
-    font-size: 2rem;
-    letter-spacing: -.02em;
-    line-height: 1.2;
+    font-size: 2.5rem;
+    letter-spacing: -.025em;
+    line-height: 1.15;
     font-family: var(--stem-font);
 }
 
@@ -235,9 +256,16 @@ body.stem-paper-shell .mainbody .stem-login-last > .stem-login-help > summary {
         padding: 1rem;
     }
 
+    .stem-login-layout {
+        grid-template-columns: minmax(0, 1fr);
+        margin-block-start: 0;
+    }
+
     /* the name of the site is enough: the way in comes first */
     .stem-login-brand {
         padding: .5rem 1.25rem .6rem;
+        border-inline-end: 0;
+        border-block-end: 1px solid var(--stem-border);
     }
 
     .stem-login-panel {
