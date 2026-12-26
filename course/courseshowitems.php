@@ -1021,7 +1021,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $only = n
                     $scoremsg = _('All questions attempted');
                 }
                 if ($showScoreInIcon && $line['ptsposs'] > 0) {
-                    $scoremsg .= '. ' . _('Score: ') . stemPercent($line['ptsearned'], $line['ptsposs']);
+                    $scoremsg .= '. ' . _('Score: ') . (stemNoCredit($line) ? _('No credit') : stemPercent($line['ptsearned'], $line['ptsposs']));
                 }
             } else {
                 $iconstatus = 0;
@@ -1033,7 +1033,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $only = n
                 $stemState = stemItemState($line, $stemStates);
                 $words = stemStatusWords($stemState);
                 if ($showScoreInIcon && $line['ptsposs'] > 0 && isset($line['ptsearned']) && $stemState['state'] === 'done') {
-                    $words .= ' · ' . sprintf(_('Score: %s'), stemScore($line['ptsearned'], $line['ptsposs']));
+                    $words .= ' · ' . sprintf(_('Score: %s'), stemOwnScore($line));
                 }
                 $stemStatusLine = '<br><span class="stem-status stem-status-' . $stemState['state'] . '">'
                     . Sanitize::encodeStringForDisplay($words) . '</span>';
@@ -1054,7 +1054,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $only = n
                         $does[] = [$assessUrl, _('Practice')];
                     }
                     if ($showScoreInIcon && $line['ptsposs'] > 0 && isset($line['ptsearned']) && $stemState['state'] === 'done') {
-                        $words = stemScore($line['ptsearned'], $line['ptsposs']);
+                        $words = stemOwnScore($line);
                     }
                     $GLOBALS['stemDone'][$typeid] = stemWorkRow($line['name'], stemBits([$words]), $does);
                     continue;

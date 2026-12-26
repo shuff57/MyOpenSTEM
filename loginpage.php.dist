@@ -198,4 +198,6 @@ require 'header.php';
         field.form.addEventListener('submit', function () { show(false); });
     })();
 </script>
+<?php /* no header here brings it, and the Help menu closes on Escape or a press elsewhere as every menu does */ ?>
+<script src="<?= $staticroot ?>/javascript/stem-menu.js?v=5" defer></script>
 <?php require 'footer.php'; ?>

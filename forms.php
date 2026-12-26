@@ -898,7 +898,7 @@ switch($_GET['action']) {
                         <p class="enrollment-help"><?= sprintf(_('Your teacher’s link filled this in. Press Join class to join %s.'), '<strong>' . Sanitize::encodeStringForDisplay($joinName) . '</strong>') ?></p>
                     <?php } ?>
                     <?= stemJoinFields($joinCid, $joinKey, $why, !$doselfenroll ? '' : '</div><div id="selfenrollwarn" class="enrollment-note" role="status" data-message="'
-                        . Sanitize::encodeStringForDisplay(_('Self-study courses are for independent practice. For class credit, join using the class ID and key from your teacher.')) . '">') ?>
+                        . Sanitize::encodeStringForDisplay(_('Self-study courses are for independent practice. For class credit, join using the class ID and key from your teacher.')) . '"></div><div>') ?>
                 </div>
             </form>
         </div>

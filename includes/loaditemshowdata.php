@@ -105,7 +105,7 @@ function loadItemShowData($items,$onlyopen,$viewall,$inpublic=false,$ispublic=fa
 		if ($limited) {
 			$tosel = 'id,name,summary,ver';
 		} else {
-			$tosel = 'id,name,summary,submitby,startdate,enddate,reviewdate,LPcutoff,deffeedback,reqscoretype,reqscorejson,avail,allowlate,timelimit,ptsposs,date_by_lti,scoresingb,ver';
+			$tosel = 'id,name,summary,submitby,startdate,enddate,reviewdate,LPcutoff,deffeedback,reqscoretype,reqscorejson,avail,allowlate,timelimit,ptsposs,minscore,date_by_lti,scoresingb,ver';
 		}
 		$stm = $DBH->prepare("SELECT $tosel FROM imas_assessments WHERE id IN ($placeholders)");
 		$stm->execute(array_keys($typelookups['Assessment']));

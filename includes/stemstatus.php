@@ -204,6 +204,23 @@ function stemScoreShown($line, $now, $latepasshrs, $courseend)
         || ($line['scoresingb'] === 'manual' && empty($line['manualreleased'])));
 }
 
+/**
+ * Whether a score is under the least the teacher asks for, so that it earns nothing and Grades says "No credit"
+ * (the same test as in course/gbtable2.php). $line is the row from loadItemShowData; a least score over 10000 is a percent.
+ */
+function stemNoCredit($line)
+{
+    $least = $line['minscore'];
+    return ($least < 10000 && $line['ptsearned'] < $least)
+        || ($least > 10000 && $line['ptsearned'] < ($least - 10000) / 100 * $line['ptsposs']);
+}
+
+/** The score of one assignment, in the words the student's Grades has for it */
+function stemOwnScore($line)
+{
+    return stemNoCredit($line) ? _('No credit') : stemScore($line['ptsearned'], $line['ptsposs']);
+}
+
 /** "Due Fri, Dec 25 (in 2 days)" */
 function stemDueWords($end, $now)
 {
@@ -363,7 +380,7 @@ function stemOpenWorkFor($courseid, $uid, $preview, &$missed, &$comments, $pastD
                 $scoreSaid = $line['ptsposs'] > 0 && isset($line['ptsearned']) && ($states[$line['id']]['state'] ?? '') === 'done'
                     && stemScoreShown($line, $now, $stu['latepasshrs'], $stu['enddate']);
                 $comments[] = ['aid' => $line['id'], 'cid' => $courseid, 'name' => $line['name'],
-                    'score' => $scoreSaid ? stemScore($line['ptsearned'], $line['ptsposs']) : '',
+                    'score' => $scoreSaid ? stemOwnScore($line) : '',
                     'url' => "assess2/gbviewassess.php?cid=$courseid&aid={$line['id']}&uid=$uid"];
             }
         }

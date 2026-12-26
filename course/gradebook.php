@@ -1420,13 +1420,14 @@ function gbstudisp($stu) {
 						$stemSteps[] = [$assessGbUrl . '?' . Sanitize::generateQueryStringFromMap(['stu' => $stu, 'cid' => $cid,
 							'aid' => $gbt[0][1][$i][7], 'uid' => $gbt[1][4][0]]), $stemHasFeedback ? _('Read feedback') : _('See your answers')];
 					} else if ($stemHasFeedback) {
-						$stemSteps[] = ['return showfb(' . [
+						// each kind of item keeps the number of its feedback in a place of its own
+						$stemSteps[] = ['return showfb(' . match ((int) $gbt[0][1][$i][6]) {
 							0 => $gbt[0][1][$i][15]>1 ? Sanitize::onlyInt($gbt[0][1][$i][7]) . ",'A2'," . Sanitize::onlyInt($gbt[1][4][0]) . ',' . ($haslink ? 1 : 0)
 								: Sanitize::onlyInt($gbt[1][1][$i][4]) . ",'A'",
 							1 => Sanitize::onlyInt($gbt[1][1][$i][2]) . ",'O'",
 							2 => Sanitize::onlyInt($gbt[0][1][$i][7]) . ",'F'," . Sanitize::onlyInt($gbt[1][4][0]),
 							3 => Sanitize::onlyInt($gbt[1][1][$i][2]) . ",'E'",
-						][$gbt[0][1][$i][6]] . ')', _('Read feedback')];
+						} . ')', _('Read feedback')];
 					}
 					if ($stemPracticeUrl !== '') {
 						$stemSteps[] = ['../' . $stemPracticeUrl, _('Practice')];

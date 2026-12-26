@@ -910,6 +910,93 @@ def check_own_feedback(browser):
         context.close()
 
 
+def check_other_try_stays(browser):
+    """A student who opens another try of a question still has it before them: it does not go into a closed group or fold.
+
+    Adds tries to one student's work, so it restores the seed data when it's done."""
+    try:
+        restore()
+        work = record(1, 4)[2]
+        fifth, first = work["assess_versions"][0]["questions"][4], work["assess_versions"][0]["questions"][0]
+        # question 5 is right and has the teacher's note on the try that counts; the other has neither
+        for question in (fifth, first):
+            other = json.loads(json.dumps(question["question_versions"][0]))
+            other["tries"][0][0].update(raw=0, stuans="2", stuansval="2")
+            question["question_versions"].append(other)
+        fifth["question_versions"][0]["feedback"] = "<p>Good, and say why.</p>"
+        database("UPDATE imas_assessment_records SET scoreddata=UNHEX('%s') WHERE assessmentid=1 AND userid=4"
+                 % zlib.compress(json.dumps(work).encode()).hex())
+        for size in SIZES:
+            context, page = open_page(browser, size, "jprice")
+            go(page, "/assess2/gbviewassess.php?cid=1&aid=1&uid=4")
+            page.locator(".gb-rightall").wait_for()
+
+            def places():
+                return [plain(head).strip() for head in page.locator(".gb-group").all()] \
+                    + page.locator("[id^=qwrap]").evaluate_all("all => all.map(q => q.id)")
+
+            def choose(question, version):
+                page.locator("#qselect%d" % (question - 1)).click()
+                page.locator("#qselect%d_%d" % (question - 1, version - 1)).click()
+                page.wait_for_function("([id, n]) => document.getElementById(id).textContent.replace(/[\\u2068\\u2069]/g, '').includes('ersion ' + n)",
+                                       arg=["qselect%d" % (question - 1), version])
+                assert page.locator("#questionwrap%d" % (question - 1)).is_visible(), \
+                    "%s: question %d went away when try %d was chosen" % (size, question, version)
+                assert places() == before, (size, before, places())
+                assert "4 of 5 right" in plain(page.locator(".gb-yourscore")), size
+
+            before = places()
+            assert before == ["To look at again (2)", "Right (3)", "qwrap4", "qwrap5", "qwrap1", "qwrap2", "qwrap3"], (size, before)
+            choose(5, 2)
+            choose(5, 1)
+            page.locator(".gb-rightall").click()
+            choose(1, 2)
+            choose(1, 1)
+            assert overflow(page) <= 0, size
+            context.close()
+    finally:
+        restore()
+
+
+def check_feedback_on_paper_work(browser):
+    """Feedback on a grade typed in for work on paper opens from the student's Grades."""
+    try:
+        restore()
+        database("INSERT INTO imas_gbitems (id,courseid,name,points,showdate,gbcategory,outcomes) VALUES (71,1,'Paper quiz',10,1,0,'')",
+                 "INSERT INTO imas_grades (id,gradetype,gradetypeid,userid,score,feedback) VALUES (72,'offline',71,4,8,'<p>Neat work.</p>')")
+        for size in SIZES:
+            context, page = open_page(browser, size, "jprice")
+            go(page, "/course/gradebook.php?cid=1")
+            read = page.locator("table.stem-own tbody tr", has_text="Paper quiz").get_by_role("button", name="Read feedback")
+            assert read.get_attribute("onclick") == "return showfb(72,'O')", (size, read.get_attribute("onclick"))
+            read.click()
+            words = page.frame_locator("#GB_window iframe").get_by_text("Neat work.")
+            words.or_(page.get_by_text("Neat work.")).first.wait_for()
+            context.close()
+    finally:
+        restore()
+
+
+def check_no_credit_said_alike(browser):
+    """Under the least score the teacher asks for, the home page and the class page say what Grades says."""
+    try:
+        restore()
+        for least, says in ((45, "No credit"), (10090, "No credit"), (40, "40 of 50 (80%)"), (10080, "40 of 50 (80%)")):
+            database("UPDATE imas_assessments SET minscore=%d WHERE id=1" % least,
+                     "UPDATE imas_assessments SET defattempts=1 WHERE id=1")  # no tries left, so it is finished
+            context, page = open_page(browser, "phone", "jprice")
+            go(page, "/course/gradebook.php?cid=1")
+            row = page.locator("table.stem-own tbody tr", has_text="Linear equations practice")
+            assert says in row.inner_text(), (least, row.inner_text())
+            for where, card in (("/index.php", ".stem-comments"), ("/course/course.php?cid=1", ".stem-finished")):
+                go(page, where)
+                words = page.locator(card, has_text="Linear equations practice").inner_text()
+                assert says in words and ("40 of 50" in words) == ("40 of 50" in says), (least, where, words)
+            context.close()
+    finally:
+        restore()
+
+
 def record(aid, uid):
     """What the database holds for one student's work: the score, the status and the work itself, and how often it was logged."""
     score, status, packed = database(ask="SELECT score,status,HEX(scoreddata) FROM imas_assessment_records WHERE "
@@ -1896,6 +1983,14 @@ def check_join_class(browser):
             menu = page.locator(".stem-login-help .stem-tool-panel").bounding_box()
             assert menu["x"] >= 0 and menu["x"] + menu["width"] <= SIZES[size][0] and menu["y"] >= 0, menu
             assert overflow(page) <= 0, size
+            opened = page.locator(".stem-login-help[open]")
+            page.keyboard.press("Escape")
+            assert opened.count() == 0, size + ": Escape leaves Help open"
+            assert page.locator(".stem-login-help > summary").evaluate("name => name === document.activeElement"), size + ": the place is lost"
+            page.locator(".stem-login-help > summary").click()
+            assert opened.count() == 1, size
+            page.locator("#stem-sign-in").click()
+            assert opened.count() == 0, size + ": Help stays open over the page"
             context.close()
 
         context, page = open_page(browser, "phone", "kmorgan")
@@ -1964,6 +2059,66 @@ def check_join_class(browser):
         context.close()
     finally:
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
+
+
+def check_join_self_study(browser):
+    """With a self-study course to choose, the button is there for it and for a class with an ID.
+
+    Turns a class into such a course, so it restores the seed data when it's done."""
+    try:
+        restore()
+        for size in SIZES:
+            database("UPDATE imas_courses SET istemplate=4,enrollkey='' WHERE id=2",
+                     "DELETE FROM imas_students WHERE courseid=2 AND userid=(SELECT id FROM imas_users WHERE SID='kmorgan')")
+            context, page = open_page(browser, size, "kmorgan")
+            go(page, "/forms.php?action=enroll")
+            choose, join = page.get_by_label("Choose a class"), page.get_by_role("button", name="Join class")
+            note = page.locator("#selfenrollwarn")
+            assert join.count() == 1 and join.is_visible(), size + ": nothing to press"
+            assert page.get_by_label("Class ID").is_visible() and note.inner_text() == "", size
+            choose.select_option(label="Algebra 1 - Period 5")
+            assert "independent practice" in note.inner_text(), size + ": nothing says what a self-study course is"
+            assert not page.get_by_label("Class ID").is_visible() and not page.get_by_label("Class key").is_visible(), size
+            assert join.is_visible() and overflow(page) <= 0, size + ": nothing to press once a course is chosen"
+            choose.select_option(label="Join with a class ID")
+            assert page.get_by_label("Class ID").is_visible() and note.inner_text() == "" and join.is_visible(), size
+            page.get_by_label("Class ID").fill("1")
+            page.get_by_label("Class key").fill("river24")
+            join.click()
+            page.get_by_role("alert").filter(has_text="That key doesn’t match class 1.").wait_for()
+            choose.select_option(label="Algebra 1 - Period 5")
+            join.click()
+            page.get_by_text("You’re in Algebra 1 - Period 5.").wait_for()
+            context.close()
+    finally:
+        restore()
+
+
+def check_sign_up_without_class(browser):
+    """A new account says something about a class only when one was typed."""
+    try:
+        for typed, said in (("", None), ("abc", "The class ID is a number."), ("999", "Class ID 999 didn’t work")):
+            context, page = open_page(browser, "phone")
+            go(page, "/forms.php?action=newuser")
+            page.wait_for_timeout(5500)  # sent sooner than a person could, it is refused
+            who = "new" + (typed or "none")
+            for name, value in (("SID", who), ("pw1", "a-long-passphrase"), ("pw2", "a-long-passphrase"), ("firstname", "Nia"),
+                                ("lastname", "Stone"), ("email", who + "@example.invalid"), ("courseid", typed)):
+                page.locator("input[name=%s]" % name).fill(value)
+            if page.locator("input[name=agree]").count():
+                page.locator("input[name=agree]").check()
+            page.get_by_role("button", name="Create student account").click()
+            page.get_by_role("heading", name="Your account is ready").wait_for()
+            words = page.locator(".midwrapper").inner_text()
+            assert "Class ID 0" not in words, words
+            if said is None:
+                assert "class" not in words.lower(), "it speaks of a class nobody typed: " + words
+            else:
+                assert said in words and "You are not in your class yet." in words, words
+            assert page.locator(".midwrapper").get_by_role("link", name="Sign in").is_visible(), words
+            context.close()
+    finally:
+        restore()
 
 
 def check_join_link(browser):

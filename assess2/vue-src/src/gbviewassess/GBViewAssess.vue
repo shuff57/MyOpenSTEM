@@ -852,15 +852,15 @@ export default {
     // questions with full credit, or null while some score is hidden or missing
     rightCount () {
       const known = (this.ownWork || this.aData.lastchange > 0) && !this.isDrill && this.viewFull && this.curQuestions.length > 1 && this.ungradedCount === 0 &&
-        this.curQuestionVers.every(q => q.hasOwnProperty('gbscore') && q.gbscore !== 'N/A');
+        this.countedVers.every(q => q.hasOwnProperty('gbscore') && q.gbscore !== 'N/A');
       return known ? this.curQuestions.length - this.notRight.length : null;
     },
     notRight () {
-      return this.curQuestions.map((q, qn) => qn + 1).filter(n => !this.isFull(n - 1));
+      return this.curQuestions.map((q, qn) => qn + 1).filter(n => !this.fullScore(this.countedVers[n - 1]));
     },
     // what a student has to look at: not right, or with a note from the teacher
     again () {
-      return this.curQuestions.map((q, qn) => qn).filter(qn => !this.isFull(qn) || this.curQuestionVers[qn].feedback);
+      return this.curQuestions.map((q, qn) => qn).filter(qn => !this.fullScore(this.countedVers[qn]) || this.countedVers[qn].feedback);
     },
     // text written between the questions only makes sense in their own order
     grouped () {
@@ -1121,6 +1121,11 @@ export default {
       }
       return out;
     },
+    // the try each question's score comes from. A student who opens another try is still told how they did, and the
+    // questions stay where they are; a teacher grades the try on screen, so there it is that one.
+    countedVers () {
+      return !this.ownWork ? this.curQuestionVers : this.curQuestions.map(tries => tries.find(q => q.scored) || tries[tries.length - 1]);
+    },
     curEndmsg () {
       return this.aData.assess_versions[store.curAver].endmsg || '';
     },
@@ -1260,7 +1265,7 @@ export default {
       if (!this.viewFull || this.aData.hasOwnProperty('scoreoverride') || !this.aData.assess_versions[store.curAver]) {
         return 0;
       }
-      return this.curQuestions.filter((q, qn) => needsGrade(q[this.curQver[qn]])).length;
+      return this.countedVers.filter(needsGrade).length;
     },
     latepassBlockMsg () {
       var m;
@@ -1352,6 +1357,9 @@ export default {
     changeQuestionVersion (qn, val) {
       if (val === store.curQver[qn]) {
         return; // same value - abort
+      }
+      if (this.ownWork) {
+        this.unfolded[qn] = true; // a try they chose to read does not fold away for being right
       }
       let hasUnsaved = false;
       const regex = new RegExp('^' + store.curAver + '-' + qn + '-');
@@ -1475,9 +1483,11 @@ export default {
     hasScore (q) {
       return q.points_possible > 0 && q.hasOwnProperty('gbscore') && q.gbscore !== 'N/A' && !this.isUngraded(q);
     },
-    isFull (qn) {
-      const q = this.curQuestionVers[qn];
+    fullScore (q) {
       return this.hasScore(q) && Number(q.gbscore) > q.points_possible - 0.002;
+    },
+    isFull (qn) {
+      return this.fullScore(this.curQuestionVers[qn]);
     },
     isRight (qn) {
       return (this.ownWork || this.canFold(qn)) && this.isFull(qn);
@@ -1884,6 +1894,13 @@ export default {
 .gb-questions:not(.gb-teacher) .bigquestionwrap:has(.gb-unfold) {
   overflow: hidden;
 }
+/* the list of tries reaches past a folded question while it is open */
+.gb-questions:not(.gb-teacher) .bigquestionwrap:has(> .headerpane .menubutton [aria-expanded="true"]) {
+  overflow: visible;
+}
+.gb-questions:not(.gb-teacher) .bigquestionwrap > .headerpane:has(.menubutton [aria-expanded="true"]) > .gb-unfold::before {
+  display: none;
+}
 .bigquestionwrap > .headerpane > .gb-unfold::after {
   content: "";
   display: inline-block;
@@ -1897,8 +1914,13 @@ export default {
 .bigquestionwrap > .headerpane > .gb-unfold[aria-expanded="true"]::after {
   transform: translateY(.1rem) rotate(225deg);
 }
-.bigquestionwrap > .headerpane > .menubutton {
+/* pressed itself, not the bar it stands on */
+.bigquestionwrap > .headerpane > :not(.gb-headmenu):has(> .menubutton) {
+  position: relative;
   z-index: 1;
+}
+.bigquestionwrap > .headerpane > :not(.gb-headmenu):has(> .menubutton [aria-expanded="true"]) {
+  z-index: 2;
 }
 .gb-teacher .bigquestionwrap > .headerpane > .gb-unfold {
   order: 1;

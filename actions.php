@@ -190,14 +190,16 @@ require_once "includes/sanitize.php";
 		$_POST['email'] = Sanitize::emailAddress(trim(Sanitize::onlyString($_POST['email'] ?? '')));
 		$_POST['firstname'] = Sanitize::stripHtmlTags(trim(Sanitize::onlyString($_POST['firstname'] ?? '')));
 		$_POST['lastname'] = Sanitize::stripHtmlTags(trim(Sanitize::onlyString($_POST['lastname'] ?? '')));
+		$classTyped = trim(Sanitize::onlyString($_POST['courseid'] ?? '')) !== ''; // left blank, it is 0 from here on
 		$_POST['courseid'] = Sanitize::courseId(trim(Sanitize::onlyString($_POST['courseid'] ?? '')));
 		$_POST['ekey'] = Sanitize::onlyString($_POST['ekey'] ?? '');
+		$notAnId = _('The class ID is a number. Check it for typos.');
 
         $error .= checkNewUserValidation();
         
         if (isset($CFG['GEN']['COPPA']) && empty($_POST['over13'])) {
-            if (!is_numeric($_POST['courseid'])) {
-                $error = _('Invalid course id');
+            if (!is_numeric($_POST['courseid']) || $_POST['courseid'] < 1) {
+                $error = $classTyped ? $notAnId : _('Type the class ID your teacher gave you.');
             } else {
                 $query = "SELECT enrollkey,allowunenroll FROM imas_courses WHERE id=:cid AND (available=0 OR available=2)";
                 $stm = $DBH->prepare($query);
@@ -356,11 +358,11 @@ require_once "includes/sanitize.php";
 			require_once "header.php";
 			echo '<div id="headerforms" class="pagetitle"><h1>',$pagetitle,'</h1></div>';
 			echo "<p>",sprintf(_("Your account with username %s has been created.  If you forget your password, you can ask your teacher to reset your password or use the forgotten password link on the login page."),"<b>" . Sanitize::encodeStringForDisplay($_POST['SID']) . "</b>"),"</p>\n";
-			if (trim($_POST['courseid'])!='') {
+			if ($classTyped || $_POST['courseid'] > 0) { // or a self-study course was chosen
 				$error = '';
 
-				if (!is_numeric($_POST['courseid'])) {
-					$error = _('Invalid course id') . '.';
+				if (!is_numeric($_POST['courseid']) || $_POST['courseid'] < 1) {
+					$error = $notAnId;
 				} else {
 
 					$query = "SELECT name,enrollkey,allowunenroll,deflatepass,msgset FROM imas_courses WHERE id=:cid AND (available=0 OR available=2)";
