@@ -269,8 +269,8 @@ $stemAccountPage = in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), [
         'chguserinfo', 'addpasskey', 'unenroll', 'adminmfanotice',
     ], true));
 if ($stemPaperShell) {
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=122701">';
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-frame.css?v=122701">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=122702">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-frame.css?v=122702">';
 }
 if (isset($CFG['GEN']['translatewidgetID'])) {
 	echo '<meta name="google-translate-customization" content="'.$CFG['GEN']['translatewidgetID'].'">';

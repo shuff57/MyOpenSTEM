@@ -104,6 +104,94 @@ def check_menu(browser):
             context.close()
 
 
+def check_long_name_keeps_one_row(browser):
+    """A first name of any length leaves the account button beside the logo, and is read out whole.
+
+    Changes two first names, so it restores the seed data when it's done."""
+    name = "Maximiliana-Alexandrina Josephine"
+    try:
+        database("UPDATE imas_users SET FirstName='%s' WHERE SID IN ('rrivera','jprice')" % name)
+        for user in ("rrivera", "jprice"):
+            context, page = open_page(browser, "phone", user)
+            for path in ("/index.php", "/course/course.php?cid=1"):
+                for width in (360, 390, 768, 1280):
+                    page.set_viewport_size({"width": width, "height": 800})
+                    go(page, path)
+                    where = "%s %s %d" % (user, path, width)
+                    account = page.locator("details.stem-menu > summary")
+                    logo, button = page.locator(".stem-workspace-brand").bounding_box(), account.bounding_box()
+                    assert button["y"] < logo["y"] + logo["height"] / 2 < button["y"] + button["height"], where + ": a second row"
+                    assert button["x"] >= logo["x"] + logo["width"] and button["width"] >= 44, where + ": %s" % button
+                    assert page.locator(".stem-workspace-bar").bounding_box()["height"] <= 100, where + ": the header is taller"
+                    assert name in account.inner_text(), where + ": the name is not read out whole"
+                    assert overflow(page) <= 0, where
+            context.close()
+    finally:
+        restore()
+
+
+def check_named_menu_buttons(browser):
+    """An empty folder on the class page says "Add", and a student's quick links say so: neither is three bare dots.
+
+    Adds a folder, so it restores the seed data when it's done."""
+    try:
+        restore()
+        context, page = open_page(browser, "laptop", "rrivera")
+        go(page, "/course/addblock.php?cid=1&block=0&tb=b")
+        page.locator("#title").fill("Extra reading")
+        page.locator("input[name=avail][value='2']").check()
+        page.locator("input[name=availbeh][value=O]").check()
+        page.locator("input[name=innav]").check()
+        page.locator("input[type=submit]").click()
+        page.wait_for_url("**/course.php?*")
+        context.close()
+        for size in SIZES:
+            for user, words, item in (("rrivera", "Add", "Forum"), ("jprice", "Quick Links", "Extra reading")):
+                context, page = open_page(browser, size, user)
+                go(page, "/course/course.php?cid=1")
+                button = page.locator(".midwrapper .stem-menu-button > summary", has_text=re.compile("^%s$" % words))
+                assert button.count() == 1 and button.is_visible(), "%s: no button says %s" % (size, words)
+                button.click()
+                link = page.locator(".stem-tool-panel:visible").get_by_role("link", name=item, exact=True)
+                assert link.is_visible() and overflow(page) <= 0, "%s: %s opens nothing" % (size, words)
+                box, panel = button.bounding_box(), page.locator(".stem-tool-panel:visible").bounding_box()
+                assert panel["x"] < box["x"] + box["width"] and box["x"] < panel["x"] + panel["width"], \
+                    "%s: %s opens away from its button: %s %s" % (size, words, box, panel)
+                context.close()
+    finally:
+        restore()
+
+
+def check_focus_not_under_the_bar(browser):
+    """Tab, forwards and back, never leaves the focused control under the bar at the foot of the window."""
+    under = """() => { const e = document.activeElement, bar = document.querySelector('.stem-bottom-bar');
+        if (!e || e === document.body || bar.contains(e)) { return null; }
+        const r = e.getBoundingClientRect(), b = bar.getBoundingClientRect();
+        // an editor taller than the room above the bar only has to start above it
+        const low = Math.min(r.bottom, r.top + Math.min(r.height, 60));
+        return [e.name || e.id || e.innerText.slice(0, 30) || e.tagName, low > b.top + 1 && r.top < b.bottom]; }"""
+    for width, height, size in ((1280, 600, "laptop"), (390, 664, "phone")):
+        context, page = open_page(browser, size, "nalvarez")
+        page.set_viewport_size({"width": width, "height": height})
+        for path, wanted in (("/course/addassessment2.php?cid=2&block=0&tb=t", {"name", "sdate", "stime"}),
+                             ("/course/addstudents.php?cid=2", {"names"})):
+            go(page, path)
+            if "sdate" in wanted:
+                page.get_by_text("More settings").click()
+                page.get_by_label("Right away").uncheck()
+            page.locator(".stem-bottom-bar").wait_for()
+            seen = set()
+            page.evaluate("document.activeElement.blur(); scrollTo(0, 0)")
+            for key in ["Tab"] * 60 + ["Shift+Tab"] * 60:
+                page.keyboard.press(key)
+                found = page.evaluate(under)
+                if found:
+                    seen.add(found[0])
+                    assert not found[1], "%s %d: %s has the focus under the bar" % (path, width, found[0])
+            assert wanted <= seen, "%s %d: not reached, so not checked: %s" % (path, width, wanted - seen)
+        context.close()
+
+
 def check_no_repeated_links(browser):
     """The class page's "Class tools" do not repeat the header."""
     context, page = open_page(browser, "laptop", "rrivera")
@@ -456,6 +544,7 @@ def check_practice_beside_feedback(browser):
             practice = row.get_by_role("link", name="Practice Slope and intercept quiz")
             assert practice.count() == 1, "%s: a comment takes the place of the practice" % size
             assert "aid=3" in practice.get_attribute("href"), practice.get_attribute("href")
+            assert page.get_by_text("Practice doesn’t change your grade.", exact=True).is_visible(), size
             covered = page.locator("table.stem-own tbody").evaluate(COVERED)
             assert covered == [] and overflow(page) <= 0, (size, covered)
             context.close()
@@ -658,6 +747,7 @@ def check_row_links_reachable(browser):
                 words = rows.inner_text()
                 for name in ("Use LatePass", "Attach Work", "Read feedback", "Ask for more time", "Practice"):
                     assert name in words, "%s is not on the page, so it is not checked: %s" % (name, words)
+                assert page.get_by_text("Practice doesn’t change your grade.", exact=True).is_visible(), width
                 assert rows.evaluate(COVERED) == [], (width, rows.evaluate(COVERED))
                 if size == "phone":
                     for link in rows.get_by_role("link", name=re.compile("Use LatePass|Attach Work")).all():
@@ -2267,6 +2357,8 @@ def check_phone_layout(browser):
         assert page.locator("#myTable tbody tr").count() >= 3, "a student's grades are missing"
         practice = page.get_by_role("link", name="Practice Explain your reasoning")
         assert "aid=2" in practice.get_attribute("href"), "missing work does not lead to its practice"
+        assert page.get_by_text("Practice doesn’t change your grade.", exact=True).is_visible(), \
+            "nothing says that practice does not count"
         ask = page.get_by_role("link", name="Ask for more time")
         assert ask.count() == 1 and "add=new" in ask.get_attribute("href"), "missing work offers nothing to do about it"
         assert overflow(page) <= 0

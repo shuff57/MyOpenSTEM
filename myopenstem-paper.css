@@ -110,9 +110,14 @@ body.stem-workspace {
 }
 
 /* the account: a person and a first name open one menu, this class's rare pages first, "Sign out" last */
+/* it takes the room the row has left and never a second row: a longer name is cut short, and is whole in the menu and
+   for a screen reader */
 .stem-workspace details.stem-menu {
     position: relative;
-    flex: none;
+    box-sizing: border-box;
+    flex: 1 1 0;
+    min-inline-size: 3.25rem;
+    max-inline-size: max-content;
     margin-inline-start: auto;
     padding: 0;
     border: 0;
@@ -120,6 +125,10 @@ body.stem-workspace {
 
 .stem-workspace .stem-unread + .stem-menu {
     margin-inline-start: 0;
+}
+
+.stem-workspace .stem-menu > summary {
+    max-inline-size: 100%;
 }
 
 .stem-workspace .stem-menu[open] > summary {
@@ -137,6 +146,7 @@ body.stem-workspace {
 }
 
 .stem-menu-who {
+    min-inline-size: 0;
     overflow: hidden;
     max-inline-size: 9rem;
     text-overflow: ellipsis;
@@ -191,7 +201,7 @@ body.stem-workspace {
     border-block-start: 1px solid var(--stem-border);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1000px) {
     .stem-workspace .stem-workspace-bar > #navlistcont {
         order: 3;
         flex-basis: 100%;
@@ -229,16 +239,12 @@ body.stem-workspace {
         font-size: min(1rem, 4.1vw);
     }
 
-    /* a count sits on its tab's corner and takes no width from the others */
-    .stem-workspace #navlist .stem-badge {
+    /* a count sits on the corner and takes no width from the words */
+    .stem-workspace :is(#navlist, .stem-menu) .stem-badge {
         position: absolute;
         inset-block-start: 0;
         inset-inline-end: 0;
         margin: 0;
-    }
-
-    .stem-menu-who {
-        max-inline-size: min(9rem, 100vw - 18.4rem); /* what the wordmark and "My classes" leave */
     }
 }
 

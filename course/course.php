@@ -506,7 +506,7 @@ if ($stemFullWidth && $overwriteBody != 1) {
 			$stemQuickLinks[] = [($bi[2] == 'T' ? 'treereader.php' : 'course.php') . '?cid=' . $cid . '&folder=' . $bi[1],
 				Sanitize::encodeStringForDisplay($bi[0])];
 		}
-		$stemClassTools = stemToolPanel(_('Quick Links'), [$stemQuickLinks]);
+		$stemClassTools = stemToolPanel(_('Quick Links'), [$stemQuickLinks], 'stem-class-tools', true);
 	}
 }
 if ($stemFullWidth) {
@@ -957,7 +957,7 @@ if ($overwriteBody==1) {
    } else {
 	   if (isset($teacherid) && $quickview!='on') {
 		   if ($_GET['folder'] != '0') {
-			   echo '<p>', _('Nothing in this folder yet. Choose New assignment or More.'), '</p>';
+			   echo '<p>', _('Nothing in this folder yet. Choose New assignment, or press the three dots to add something else.'), '</p>';
 		   } else if ($stemSetup === '') {
 			   echo '<p><b>',_('Your class is ready for its first assignment.'),'</b></p>';
 			   echo '<p>',sprintf(_('Press New assignment to make one, or %scopy from another class%s.'),'<a href="copyitems.php?cid='.$cid.'">','</a>'),'</p>';

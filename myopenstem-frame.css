@@ -362,6 +362,15 @@ body.stem-paper-shell .mainbody :is(.dropdown-toggle, summary, button):has(> .st
     font: 1rem/1.25 var(--stem-ui-font);
 }
 
+/* "Add" stands in a folder, at its left */
+.stem-add-row {
+    position: relative;
+}
+
+.stem-add-row .stem-tool-panel {
+    inset-inline: 0 auto;
+}
+
 .stem-tool-panel:not(:has(h2)) {
     grid-template-columns: 1fr;
     inline-size: 16rem;
@@ -751,11 +760,20 @@ body.stem-paper-shell .midwrapper details.stem-work-past > summary {
     background: var(--stem-paper);
 }
 
+/* a control reached with the Tab key stops above the bar, not under it */
+html:has(.stem-bottom-bar) {
+    scroll-padding-block-end: 5.5rem;
+}
+
 .stem-paper-shell .midwrapper .stem-roster-empty .stem-bottom-bar {
     background: var(--stem-surface);
 }
 
 @media (max-width: 640px) {
+    html:has(.stem-bottom-bar) {
+        scroll-padding-block-end: 8rem;
+    }
+
     .stem-paper-shell .midwrapper .stem-bottom-bar {
         margin-inline: calc(-1 * var(--stem-gutter));
         padding-inline: var(--stem-gutter);
@@ -842,6 +860,11 @@ body.stem-paper-shell .midwrapper details.stem-work-past > summary {
     /* the dots keep their place at the end of the title's line, and the page's other buttons come under the two */
     .stem-paper-shell .midwrapper .stem-title-actions:has(> .stem-menu-button) {
         display: contents;
+    }
+
+    /* a named button starts at the left there, so its panel takes the whole line */
+    .stem-title-actions > .stem-menu-button:not(:has(> summary > .stem-item-options)) > .stem-tool-panel {
+        inset-inline: 0;
     }
 
     .stem-paper-shell .midwrapper .stem-title-row:has(> .stem-title-actions > .stem-menu-button) {

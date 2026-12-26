@@ -2094,7 +2094,7 @@ function stemAddMenu($blk, $tb, $withAssignment = false)
     if ($withAssignment) {
         array_unshift($links, [$addassess . '?block=' . urlencode($blk) . '&tb=' . urlencode($tb) . '&cid=' . $cid, _('Assignment')]);
     }
-    return stemToolPanel(_('Add'), [$links], 'stem-add-menu', _('something else'));
+    return stemToolPanel(_('Add'), [$links], 'stem-add-menu', true);
 }
 
 function generateadditem($blk, $tb)

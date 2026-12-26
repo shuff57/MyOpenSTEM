@@ -59,9 +59,10 @@ function stemClassTools(int $cid, bool $canImport, bool $newPlayer): array {
 	return $groups;
 }
 
-/** The page's own menu, last on the title row: three dots that open a panel of links. $label says what they are for. */
-function stemToolPanel(string $label, array $groups, string $class = 'stem-class-tools'): string {
-	$out = '<details class="stem-menu-button noborder ' . $class . '"><summary>' . stemMoreDots($label) . '</summary>'
+/** A button that opens a panel of links. The page's own menu, last on the title row, is three dots and $label says what they
+    are for; one that is not "the rest" is $named: $label stands on the button. */
+function stemToolPanel(string $label, array $groups, string $class = 'stem-class-tools', bool $named = false): string {
+	$out = '<details class="stem-menu-button noborder ' . $class . '"><summary>' . ($named ? $label : stemMoreDots($label)) . '</summary>'
 		. '<nav class="stem-tool-panel" aria-label="' . $label . '">';
 	foreach ($groups as $heading => $links) {
 		$out .= '<div>' . (count($groups) > 1 ? '<h2>' . $heading . '</h2>' : '') . '<ul>';
