@@ -4,6 +4,10 @@ require_once "../includes/sanitize.php";
 if (!isset($_GET['cid']) || $_GET['cid']==="embedq") {
 	$_SESSION = array();
 	require_once "../init_without_validate.php";
+	require_once "../includes/embedaccess.php";
+	if (!embedSessionIsTeacher($DBH)) {
+		embedRefuse();
+	}
 
 	$cid = "embedq";
 	$_SESSION['secsalt'] = $CFG['GEN']['embedsecret'] ?? "12345";
