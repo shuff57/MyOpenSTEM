@@ -13,6 +13,8 @@ require_once "./init_without_validate.php";
 
 require_once './assess2/AssessStandalone.php';
 require_once "includes/JWT.php";
+require_once "includes/embedaccess.php";
+$embedTeacher = embedSessionIsTeacher($DBH);
 
 $assessver = 2;
 $courseUIver = 2;
@@ -70,6 +72,17 @@ if (isset($_POST['state']) && is_string($_POST['state'])) {
 }
 if (empty($QS['auth'])) {
     $QS['auth'] = '';
+}
+
+// A signed link names its signer; later posts carry it in the signed state, trusted only with a private secret.
+$signer = '';
+if ($issigned) {
+    $signer = $QS['auth'];
+} else if ($decodedState !== null && !empty($CFG['GEN']['embedsecret'])) {
+    $signer = $decodedState['signedBy'] ?? '';
+}
+if (!$embedTeacher && !embedSignerIsTeacher($DBH, $signer)) {
+    embedRefuse();
 }
 
 if (empty($QS['id']) || !is_numeric($QS['id'])) {
@@ -275,6 +288,9 @@ if (isset($_POST['regen']) && !$issigned) {
     $state['useda11yalt'][$qn] = false;
 }
 
+if ($issigned) {
+    $state['signedBy'] = $QS['auth'];
+}
 $a2->setState($state);
 
 if (isset($_POST['toscoreqn'])) {
