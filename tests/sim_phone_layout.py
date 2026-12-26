@@ -18,6 +18,7 @@ It also reports, without failing, controls smaller than 24 by 24 CSS pixels (WCA
 box can be short while its thumb is bigger; read those notes, they are not a verdict.
 """
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -92,7 +93,7 @@ def _fresh_attempt(browser):
     s.open(READY.get(SIM, root + " canvas"))
     p = s.page
     p.wait_for_timeout(1500)
-    btn = p.get_by_role("button", name="Check answer")
+    btn = p.get_by_role("button", name=re.compile("^(Check answer|Try again)"))
     return s, p, lambda: btn.bounding_box()["y"] + p.evaluate("window.scrollY")
 
 

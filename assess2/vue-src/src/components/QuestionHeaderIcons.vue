@@ -1,18 +1,18 @@
 <template>
   <div class="headericons">
     <tooltip-span
-      v-if="scoreDisplay !== '' && !brief"
+      v-if="scoreDisplay !== ''"
       :tip="scoreTip"
       tabindex="0"
     >
       {{ scoreDisplay }}
     </tooltip-span>
     <tooltip-span
-      v-if="qn >= 0 && curQData.canretry && showretry !== false && !inPractice && !onlyOneTry && !saidBelow"
+      v-if="qn >= 0 && curQData.canretry && showretry !== false && !inPractice && !onlyOneTry && !triesBelow"
       :tip="retryInfo.msg"
       tabindex="0"
     >
-      <icons v-if="!brief" name="retry"/>
+      <icons name="retry"/>
       {{ retryInfo.cnt }}
     </tooltip-span>
     <tooltip-span
@@ -25,12 +25,12 @@
     </tooltip-span>
     <dropdown
       :id="'qd-dd-'+qn"
-      :class="{ 'question-details': true, 'plain-link': brief }"
+      class="question-details"
       v-if="showDetails"
       :label="$t('header-tries_points')"
     >
       <template v-slot:button>
-        <icons v-if="!brief" name="info" size="medium"/>
+        <icons name="info" size="medium"/>
         {{ $t('header-tries_points') }}
       </template>
       <question-details-pane :qn="qn" />
@@ -47,8 +47,8 @@ import { store } from '@/basicstore';
 
 export default {
   name: 'QuestionHeaderIcons',
-  // brief: tries and a link to the details, which hold the points
-  props: ['showscore', 'curQData', 'qn', 'showretry', 'brief'],
+  // triesBelow: the line beside "Check answer" says how many tries are left
+  props: ['showscore', 'curQData', 'qn', 'showretry', 'triesBelow'],
   components: {
     Dropdown,
     Icons,
@@ -59,10 +59,6 @@ export default {
     onlyOneTry () {
       // on a quiz with one try at each question, "1 try left" sounds like the last chance after a mistake
       return store.assessInfo.submitby === 'by_assessment' && this.curQData.tries_max === 1;
-    },
-    saidBelow () {
-      // the line about a wrong answer says how many tries are left
-      return this.brief && store.triesSaid === this.qn;
     },
     inPractice () {
       return store.assessInfo.in_practice;
@@ -114,7 +110,7 @@ export default {
       }
       const hasCategory = this.curQData.hasOwnProperty('category') &&
         this.curQData.category !== '';
-      return (this.brief || this.curQData.has_details ||
+      return (this.curQData.has_details ||
         hasCategory ||
         this.curQData.hasOwnProperty('gbscore')
       );

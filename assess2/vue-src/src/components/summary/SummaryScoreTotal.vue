@@ -2,12 +2,11 @@
   <div>
     <p v-if="showTotal">
       <strong class="larger">
-        {{ $t("summary-score") }}:
-        {{ $score(scoreTotal, ainfo.points_possible) }}
+        {{ praiseName === '' ? $t("summary-score") + ': ' : '' }}{{ $score(scoreTotal, ainfo.points_possible) }}
       </strong>
       <span v-if="praiseName !== '' || rightCount !== null" class="score-line">
         {{ praiseName === '' ? '' : $t('summary-nice_work', { name: praiseName }) }}
-        {{ rightCount === null ? '' : $t('summary-right_count', { n: rightCount, tot: ainfo.questions.length }) }}
+        {{ rightCount === null ? '' : $t(praiseName !== '' && rightCount === ainfo.questions.length ? 'summary-all_right' : 'summary-right_count', { n: rightCount, tot: ainfo.questions.length }) }}
       </span>
       <span v-if="retakePenalty > 0" class="score-line">
         {{ $t("summary-retake_penalty", {n: retakePenalty}) }}

@@ -300,7 +300,7 @@ def check_todo_list(browser):
                 assert said == ["Linear equations practice"], "%s: %s" % (path, said)
             assert overflow(page) <= 0, "%s %s: wider than the screen" % (user, path)
         page.locator(".stem-todo li a").first.click()
-        page.locator("button", has_text=re.compile(r"^\s*(Start|Resume|Continue)\s*$")).first.wait_for()
+        page.locator("button", has_text=re.compile(r"^\s*(Start|Resume|Continue)( quiz| homework)?\s*$")).first.wait_for()
         context.close()
 
 
@@ -2179,11 +2179,11 @@ def check_player(browser):
         result = page.locator(".scoreresult")
         result.wait_for()
         said = result.inner_text().replace(chr(0x2068), "").replace(chr(0x2069), "")  # Fluent wraps numbers in these
-        assert "Not correct" in said and "2 tries left" in said and "Details" not in said, said
-        assert page.get_by_role("button", name="Try again").count() == 0, "two buttons lead to the same retry"
+        assert "Not right yet" in said and "2 tries left" in said and "Details" not in said, said
+        assert answer_button(page).count() == 1, "two buttons lead to the same retry"
         head = re.sub("[" + chr(0x2068) + chr(0x2069) + "]", "", page.locator("#assess-header").inner_text())
         assert "1 to try again" in head, "a wrong answer reads as finished: " + head
-        assert "check again" in said, "a wrong answer does not point back to the question: " + said
+        assert "try again" in said, "a wrong answer does not point back to the question: " + said
         page.locator("#assess-header h1").click()
         page.locator("#qn0").click()
         picked = page.locator("#qn0").evaluate("e => [e.selectionStart, e.selectionEnd, e.value.length]")
@@ -2218,8 +2218,9 @@ def check_player(browser):
         context, page = open_page(browser, "phone", "jprice")
         quiz_answered(page)
         assert page.locator(".qsteps .qstep").count() == 4, "no numbered steps"
-        assert page.locator(".qsteps .qstep-mark").count() == 4, "answered questions are not marked"
-        assert page.get_by_role("button", name="Turn in", exact=True).count() == 1, "two Turn in buttons"
+        assert page.locator(".qsteps .qstep-answered", has_text="Answered").count() == 4, "answered questions are not marked"
+        assert page.locator(".qsteps svg").count() == 0, "a tick on an answer nobody has marked reads as right"
+        assert page.get_by_role("button", name=re.compile("^Turn in")).count() == 1, "two Turn in buttons"
         assert overflow(page) <= 0
         page.get_by_text(re.compile(r"answered and saved.\sNot\sturned\sin\syet.")).wait_for()
         bottom = page.locator(".completion-bar").get_by_role("button", name="Turn in")
@@ -2232,8 +2233,8 @@ def check_player(browser):
         said = page.get_by_role("alertdialog").inner_text().replace(chr(0x2068), "").replace(chr(0x2069), "")
         assert "You answered all 4 questions" in said, said
         page.get_by_role("alertdialog").get_by_role("button", name="Turn in").click()
-        page.get_by_role("heading", name=re.compile("^Turned in:")).wait_for()
-        page.get_by_text(re.compile("You got .+ of .+ questions right")).wait_for()
+        page.get_by_role("heading", name=re.compile("^Turned in")).wait_for()
+        page.get_by_text(re.compile("You got .+ of .+ questions right|All .+ right")).wait_for()
         assert page.get_by_role("tab").count() == 0, "two ways to review"
         if page.locator("table.scorelist").count() == 0:  # all right: the review has every question and its score
             review = page.get_by_role("link", name="Review your work").get_attribute("href")
@@ -2310,6 +2311,230 @@ def check_send_once(browser):
         restore()
 
 
+CHECKING_1 = re.compile("Question .?1.? is still being checked")
+
+
+def slow_line(page):
+    return page.locator(".answer-note", has_text="Slow connection. Still checking your answer. You can go on")
+
+
+def send_and_hold(page):
+    """Answers question 1. The first request to score is held back and later ones go through; returns all of them."""
+    sent = []
+
+    def route(request):
+        sent.append(request)
+        if len(sent) > 1:
+            request.continue_()
+    page.route("**/scorequestion.php*", route)
+    page.locator("#qn0").fill("16")
+    answer_button(page).click()
+    wait_until(page, lambda: sent, "the answer did not go out")
+    return sent
+
+
+def check_hung_check(browser):
+    """While the reply to an answer does not come, the page says so and lets the student go on, and never offers to send
+    it twice. When the reply comes the answer has counted once."""
+    try:
+        for size in ("phone", "laptop"):
+            restore()
+            context, page = open_page(browser, size, "jprice")
+            go(page, "/assess2/?cid=1&aid=4")
+            page.get_by_role("button", name="Start homework").click()
+            page.locator("#qn0").wait_for()
+            held = send_and_hold(page)
+            skip = page.get_by_role("link", name="Skip for now")
+            assert skip.is_disabled(), "the student is not asked to wait for the result first"
+            slow_line(page).wait_for()
+            assert overflow(page) <= 0
+            assert not re.search(r"\d", said(page)), "it counts the seconds: " + said(page)
+            page.wait_for_timeout(6000)  # longer than it once took to offer a second copy
+            assert page.get_by_role("button", name=re.compile("again", re.I)).count() == 0, "it can be sent again"
+            assert page.get_by_role("button", name="Checking...").is_disabled()
+            assert skip.is_enabled(), "there is no way on"
+
+            # out of the assignment and back in: the same answer, the same lock, the same words
+            page.go_back()
+            page.get_by_role("button", name=re.compile("^(Start|Resume) homework")).wait_for()
+            page.go_forward()
+            slow_line(page).wait_for(timeout=3000)
+            assert page.locator("#qn0").input_value() == "16", "the answer is gone from its box"
+            assert page.locator("#questionwrap0").evaluate("e => e.inert"), "it can be changed while it is out"
+            assert page.get_by_role("button", name="Checking...").is_disabled() and skip.is_enabled()
+
+            # to a question that is not loaded yet, back, and there again by its number
+            skip.click()
+            opens = page.get_by_role("status").filter(has_text="This question opens right after that.")
+            opens.wait_for()
+            assert CHECKING_1.search(opens.inner_text()), opens.inner_text()
+            page.go_back()
+            slow_line(page).wait_for(timeout=3000)
+            page.click("a.qstep[href$='/skip/2']")
+            opens.wait_for()
+
+            held[0].continue_()
+            page.locator("#qn1").wait_for()
+            page.wait_for_timeout(1000)
+            assert len(held) == 1, "it was sent %d times" % len(held)
+            assert tries() == [1], tries()
+            assert page.url.endswith("/skip/2"), "the reply took the student away: " + page.url
+            assert page.locator("[role=dialog], [role=alertdialog]").count() == 0
+            assert "Try again" in page.locator("a.qstep[href$='/skip/1']").inner_text(), "question 1 does not show its result"
+            page.click("a.qstep[href$='/skip/1']")
+            page.locator(".scoreresult:visible", has_text=re.compile("2.? tries left")).wait_for()
+            assert page.locator("#qn0").input_value() == "16" and not page.locator("#questionwrap0").evaluate("e => e.inert")
+            page.locator("#qn0").fill("4")
+            answer_button(page).click()
+            page.locator(".scoreresult:visible", has_text="Correct").wait_for()
+            assert tries() == [2] and record(4, 4)[0] > 0, tries()
+            context.close()
+
+    finally:
+        restore()
+
+
+def check_answer_during_hung_check(browser):
+    """What is entered in another question while a check hangs is saved afterwards, whether the reply comes or not, and
+    the answer that was out is still in its box."""
+    try:
+        for reply in ("comes", "fails"):
+            restore()
+            context, page = open_page(browser, "laptop", "jprice")
+            start(page, 4)
+            page.click("a.qstep[href$='/skip/2']")
+            page.locator("#qn1").wait_for()
+            page.click("a.qstep[href$='/skip/1']")
+            held = send_and_hold(page)
+            slow_line(page).wait_for()
+            page.get_by_role("link", name="Skip for now").click()
+            note = page.locator(".answer-note", has_text="What you enter here is saved after that.")
+            note.wait_for()
+            assert CHECKING_1.search(note.inner_text()), note.inner_text()
+            page.locator("#qn1").fill("5")
+            page.locator("#qn1").press("Tab")
+            assert answer_button(page).is_disabled(), "a second answer can be sent while the first is out"
+            page.wait_for_timeout(1000)
+            if reply == "comes":
+                held[0].continue_()
+            else:
+                held[0].abort()
+                page.get_by_text("The site is not responding").wait_for()
+                page.keyboard.press("Escape")
+            wait_until(page, lambda: saved_boxes(qn=1).get("qn1") == "5", "what was typed meanwhile was not saved")
+            assert page.locator("#qn1").input_value() == "5" and page.url.endswith("/skip/2")
+            page.click("a.qstep[href$='/skip/1']")
+            assert page.locator("#qn0").input_value() == "16", "the answer is gone from its box"
+            if reply == "fails":
+                answer_button(page).click()
+            page.locator(".scoreresult:visible", has_text=re.compile("2.? tries left")).wait_for()
+            assert tries() == [1], tries()
+            page.click("a.qstep[href$='/skip/2']")
+            answer_button(page).click()
+            page.locator(".scoreresult:visible", has_text="Correct").wait_for()
+            context.close()
+
+    finally:
+        restore()
+
+
+def check_hung_turn_in(browser):
+    """While a quiz is being turned in over a slow connection the student may look at the questions, but not change them."""
+    try:
+        context, page = open_page(browser, "laptop", "jprice")
+        quiz_answered(page)
+        held = []
+        page.route("**/scorequestion.php*", lambda route: held.append(route))
+        page.locator(".turn-in-bar").get_by_role("button", name="Turn in quiz").click()
+        page.get_by_role("alertdialog").get_by_role("button", name="Turn in").click()
+        back = page.locator(".turn-in-bar").get_by_role("link", name="Previous question")
+        assert back.is_disabled()
+        page.locator(".answer-note", has_text="Slow connection. Keep this page open").wait_for()
+        back.click()
+        page.locator(".answer-note", has_text="Slow connection. Keep this page open").wait_for(timeout=3000)
+        assert page.locator(".question[id^=questionwrap]").evaluate_all("all => all.length === 4 && all.every(e => e.inert)"), "an answer can be changed after turning in"
+        assert page.locator(".turn-in-bar").get_by_role("button", name="Turning in...").is_disabled()
+        held[0].continue_()
+        page.get_by_role("heading", name=re.compile("^Turned in")).wait_for()
+        assert len(held) == 1 and len(record(3, 4)[2]["assess_versions"]) == 1, "it was turned in twice"
+        context.close()
+    finally:
+        restore()
+
+
+def check_turn_in_once(browser):
+    """A double press on "Turn in" turns the quiz in once, and the page says that it is on its way."""
+    try:
+        context, page = open_page(browser, "laptop", "jprice")
+        quiz_answered(page)
+        held = []
+        page.route("**/scorequestion.php*", lambda route: held.append(route))
+        page.locator(".turn-in-bar").get_by_role("button", name="Turn in quiz").click()
+        page.get_by_role("alertdialog").get_by_role("button", name="Turn in").dblclick()
+        busy = page.locator(".turn-in-bar").get_by_role("button", name="Turning in...")
+        busy.wait_for()
+        assert busy.is_disabled(), "it can be pressed again"
+        page.wait_for_timeout(1000)
+        assert len(held) == 1, "it was sent %d times" % len(held)
+        held[0].continue_()
+        page.get_by_role("heading", name=re.compile("^Turned in")).wait_for()
+        assert len(record(3, 4)[2]["assess_versions"]) == 1, "it was turned in twice"
+        context.close()
+    finally:
+        restore()
+
+
+def check_homework_says(browser):
+    """Homework says that checking hands an answer in, marks what is still open, and says at its end that all is saved."""
+    try:
+        for size in ("phone", "laptop"):
+            restore()
+            context, page = open_page(browser, size, "jprice")
+            go(page, "/assess2/?cid=1&aid=4")
+            page.get_by_text("There is nothing to turn in.").wait_for()
+            page.get_by_role("button", name="Start homework").click()
+            row = page.locator(".submitbtnwrap:visible")
+
+            def says():
+                return re.sub("[" + chr(0x2068) + chr(0x2069) + "]", "", row.inner_text())
+            page.locator("#qn0").wait_for()
+            assert "3 tries left. Checking hands in this answer." in says(), says()
+            page.get_by_role("button", name="More about typing answers").click()
+            page.locator(".answer-more-text").wait_for()
+            page.locator("#assess-header .assess-header-tools button").last.click()
+            page.get_by_text("Tries and points", exact=True).click()
+            page.get_by_role("dialog").get_by_text("Recorded score").wait_for()
+            page.keyboard.press("Escape")
+            page.get_by_role("dialog").wait_for(state="detached")
+            assert page.evaluate("document.activeElement.id") == "ltimenubutton", "the focus is lost after the dialog"
+
+            page.locator("#qn0").fill("16")
+            answer_button(page).click()
+            page.locator(".scoreresult", has_text="Not right yet").wait_for()
+            page.click("a.qstep[href$='/skip/3']")
+            page.locator("input[name=qn2][value='0']").check()
+            answer_button(page).click()
+            page.locator(".scoreresult:visible", has_text="Correct").wait_for()
+            assert "There is nothing to turn in at the end." in says(), "the last question does not say that all is saved: " + says()
+            marks = [step.inner_text().split() for step in page.locator("a.qstep").all()]
+            assert "again" in marks[0] and "Correct" in marks[2] and len(marks[1]) == 3, marks
+            row.get_by_role("link", name=re.compile("^Go to question .?1")).click()
+            page.locator("#qn0").fill("4")
+            answer_button(page).click()
+            page.locator(".scoreresult:visible", has_text="Correct").wait_for()
+            page.click("a.qstep[href$='/skip/2']")
+            page.locator("#qn1").fill("5")
+            answer_button(page).click()
+            page.locator(".scoreresult:visible", has_text="Correct").wait_for()
+            assert "Your work is saved, and there is nothing to turn in." in says(), says()
+            assert overflow(page) <= 0
+            row.get_by_role("button", name="See your results").click()
+            page.get_by_text("there is nothing to turn in").wait_for()
+            context.close()
+    finally:
+        restore()
+
+
 def check_press_uses_no_try(browser):
     """Pressing Check, or Enter, on an unchanged, empty or unreadable answer sends nothing. Enter presses Check."""
     try:
@@ -2318,7 +2543,7 @@ def check_press_uses_no_try(browser):
         sent = []
         page.on("request", lambda request: sent.append(request.url) if "scorequestion" in request.url else None)
         box, note = page.locator("#qn0"), page.locator(".answer-note")
-        check = page.get_by_role("button", name=re.compile("^Check answer"))
+        check = answer_button(page)
         check.click()
         page.locator(".answer-note.warn").wait_for()
         assert not sent and page.get_by_role("alertdialog").count() == 0, sent
@@ -2333,11 +2558,11 @@ def check_press_uses_no_try(browser):
 
         box.fill("16")
         box.press("Enter")
-        page.locator(".scoreresult", has_text="Not correct").wait_for()
+        page.locator(".scoreresult", has_text="Not right yet").wait_for()
         assert len(sent) == 1, "Enter did not check the answer: %s" % sent
         secondary = lambda: "secondary" in check.get_attribute("class")
         assert not secondary(), "no button on the screen stands out after a wrong answer"
-        assert "check again" in page.locator(".scoreresult").inner_text(), "nothing asks for another answer first"
+        assert "try again" in page.locator(".scoreresult").inner_text(), "nothing asks for another answer first"
         assert check.is_enabled(), "an answer that changed unnoticed could not be sent"
         box.press("Enter")
         page.locator(".answer-note.warn").wait_for()
@@ -2357,7 +2582,7 @@ def check_press_uses_no_try(browser):
         start(page, 4)
         page.on("request", lambda request: sent.append(request.url) if "scorequestion" in request.url else None)
         page.locator("#qn0").press_sequentially("4//x", delay=40)
-        check = page.get_by_role("button", name=re.compile("^Check answer"))
+        check = answer_button(page)
         check.click()
         page.wait_for_timeout(1300)
         assert len(sent) == 2, sent
@@ -2492,17 +2717,18 @@ def check_failed_save_said_everywhere(browser):
 
 
 def answer_button(page):
-    return page.get_by_role("button", name=re.compile("^Check answer"))
+    return page.get_by_role("button", name=re.compile("^(Check answer|Try again)"))
 
 
 def said(page):
     return page.locator(".answer-note").inner_text().replace(chr(0x2068), "").replace(chr(0x2069), "")
 
 
-def saved_boxes(aid=4, uid=4):
-    """The boxes of the first question as the server last saved them in the background."""
+def saved_boxes(aid=4, uid=4, qn=0):
+    """The boxes of a question, the first unless told otherwise, as the server last saved them in the background."""
     saves = (record(aid, uid)[2] or {}).get("autosaves") or {}
-    return ((saves[0] if isinstance(saves, list) else saves.get("0")) or {}).get("post") or {}
+    saves = dict(enumerate(saves)) if isinstance(saves, list) else {int(key): save for key, save in saves.items()}
+    return (saves.get(qn) or {}).get("post") or {}
 
 
 def wait_until(page, ready, message):

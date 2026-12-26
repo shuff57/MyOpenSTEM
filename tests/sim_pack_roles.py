@@ -246,7 +246,7 @@ def student_all(browser, aid):
     errs = []
     page = new_page(browser, errs, "projstu", ROLEPW)
     page.goto("%s/assess2/?cid=%d&aid=%d" % (BASE, CID, aid))
-    btn = page.locator("button", has_text=re.compile(r"^\s*(Start|Resume|Continue)\s*$")).first
+    btn = page.locator("button", has_text=re.compile(r"^\s*(Start|Resume|Continue)( quiz| homework)?\s*$")).first
     btn.wait_for(state="visible", timeout=30000)
     btn.click()
     page.wait_for_selector("input[name^=qn], input[id^=qn]", state="attached", timeout=30000)

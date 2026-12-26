@@ -79,7 +79,7 @@ def submit(s):
     """Press Check answer and wait for the app's own scorequestion round trip to finish, so a second submit in the
     same attempt cannot read the first one's score. Returns ((score, possible) or None)."""
     with s.page.expect_response(lambda r: "scorequestion" in r.url, timeout=15000) as reply:
-        s.page.get_by_role("button", name="Check answer").click()
+        s.page.get_by_role("button", name=re.compile("^(Check answer|Try again)")).click()
     s.page.wait_for_load_state("networkidle")
     s.page.wait_for_timeout(700)
     return shown_score(s.page, reply.value)

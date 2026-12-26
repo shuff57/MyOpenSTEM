@@ -41,8 +41,12 @@ jumptocontent = Skip Navigation
 
 # Launch section
 launch-continue_assess = Resume
+launch-continue_quiz = Resume quiz
+launch-continue_homework = Resume homework
 launch-retake_assess = Retake
 launch-start_assess = Start
+launch-start_quiz = Start quiz
+launch-start_homework = Start homework
 launch-timewarning = This assignment has a time limit. Once you start the assignment, the timer will not pause for any reason. Are you sure you are ready to start?
 launch-resetmsg = Teachers: you can reset your attempts on this assignment if desired.
 launch-doreset = Reset
@@ -107,7 +111,10 @@ setlist-questions =
         [one] 1 question
         *[other] {$n} questions
     }
-setlist-one_attempt = You can turn it in once. Change answers any time before that.
+setlist-saves = Your answers save as you go, so you can stop and come back.
+setlist-saves_timed = Your answers save as you go.
+setlist-turn_in_once = You can turn it in once.
+setlist-nothing_to_turn_in = There is nothing to turn in.
 setlist-no_timelimit = no time limit
 setlist-originally_due = Originally due {$date}.
 setlist-latepass_used = 
@@ -206,6 +213,13 @@ question-sending = Sending...
 question-next = Next question
 question-previous = Previous question
 question-skip = Skip for now
+question-try_again = Try again
+question-opens_after_check = Question {$n} is still being checked. This question opens right after that.
+question-opens_after_send = Your answer to question {$n} is still being sent. This question opens right after that.
+question-hands_in = Checking hands in this answer.
+question-go_to = Go to question {$n}
+question-all_saved = Your work is saved, and there is nothing to turn in.
+question-saved_some_open = This answer is saved. There is nothing to turn in at the end.
 question-finish = See your results
 question-submit_seqnext = Check part
 question-send_seqnext = Submit part
@@ -298,6 +312,8 @@ header-answered = Answered: {$n} of {$tot}
 header-to_retry = {$n} to try again
 header-drills_completed = Drills completed: {$n} of {$tot}
 header-assess_submit = Turn in
+header-turn_in_quiz = Turn in quiz
+header-turning_in = Turning in...
 header-keep_working = Keep working
 header-tries_left =
     { $n ->
@@ -319,19 +335,21 @@ header-ready_to_turn_in =
 # The line under an answer
 answer-hint_number = Type a number, like 4 or 2.5.
 answer-hint_whole = Type a whole number, like 4.
+answer-more = More about typing answers
+answer-no_try = This didn’t use a try.
 answer-kept = Your answer was saved.
 answer-kept_quiz = Saved. You can change it until you turn it in.
 answer-noanswer = Answer the question first.
 answer-nochange = Change your answer first. No try was used.
 answer-held = No try was used. Press again to send it as it is.
-answer-sending = Still sending ({$n} s).
-answer-checking = Still checking ({$n} s).
-answer-very_slow = The connection is slow.
-answer-slow = Keep this page open; your answer stays in the box.
-answer-slow_turn_in = Keep this page open.
-answer-waiting = Still waiting ({$n} s).
-answer-slow_save = Your earlier answer is still being saved. This one goes out as soon as that is done.
-answer-slow_save_turn_in = Your earlier answer is still being saved. Keep this page open.
+answer-slow = Slow connection. Keep this page open so your answer gets through.
+answer-slow_checking = Slow connection. Still checking your answer. You can go on, but keep this page open.
+answer-slow_sending = Slow connection. Still sending your answer. You can go on, but keep this page open.
+answer-other_checking = Question {$n} is still being checked. What you enter here is saved after that.
+answer-other_sending = Your answer to question {$n} is still being sent. What you enter here is saved after that.
+answer-slow_turn_in = Slow connection. Keep this page open so your answers get through.
+answer-slow_save = Slow connection. Keep this page open. Your earlier answer is still being saved, and this one goes out right after it.
+answer-slow_save_turn_in = Slow connection. Keep this page open. Your earlier answer is still being saved.
 
 header-resources_header = Resources
 header-pts = 
@@ -423,10 +441,11 @@ confirm-confirm = Confirm
 # Score result
 scoreresult-correct = Correct
 scoreresult-incorrect = Not correct
+scoreresult-not_yet = Not right yet
 scoreresult-partial = Partially correct
 scoreresult-retry = Retry this question
 scoreresult-next = Next question
-scoreresult-retryq = Change your answer, then check again.
+scoreresult-retryq = Change your answer, then try again.
 scoreresult-trysimilar = Get a similar question
 scoreresult-scorepts = {$score}
 scoreresult-scorelast = Score on last try:
@@ -447,7 +466,7 @@ seqresult-next = Continue to the next part
 
 # Summary
 summary-progress_title = Progress for {$name}
-summary-results_title = Turned in: {$name}
+summary-turned_in = Turned in
 summary-nothing_to_turn_in = Your answers are saved as you go. There is nothing to turn in.
 summary-all_answered = You answered every question. Your teacher can see your work, and there is nothing to turn in.
 summary-right_count = { $tot ->
@@ -467,6 +486,11 @@ summary-all_saved =
     }
 summary-saved_in_grades = Saved in your grades.
 summary-nice_work = Nice work, {$name}.
+summary-all_right =
+    { $tot ->
+        [one] You got it right.
+        *[other] All {$tot} right.
+    }
 summary-each_score = Score for each question
 summary-next_due = Next: {$name}
 summary-viewwork_work = You can view your work in the gradebook.

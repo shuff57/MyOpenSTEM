@@ -1,4 +1,4 @@
-import { reactive, nextTick } from 'vue';
+import { reactive, nextTick, watch } from 'vue';
 import Router from './router';
 import { mapInterquestionTexts, mapInterquestionPages } from '@/mixins/maptexts';
 
@@ -14,6 +14,8 @@ export const store = reactive({
   autoSaving: false,
   saveFailed: false,
   submittingQns: [],
+  turningIn: false, // the whole assignment is on its way, not one answer
+  slowReply: false, // what was sent has had no reply for a while
   unreadable: {}, // questions on screen whose answer box says it can't be read
   errorMsg: null,
   confirmObj: null,
@@ -27,7 +29,8 @@ export const store = reactive({
   work: {},
   somethingDirty: false,
   turnInBelow: false,
-  triesSaid: null, // the question whose result line says how many tries are left
+  detailsQn: null, // the question whose tries and points the three-dot menu offers
+  showDetails: false,
   noUnload: false,
   prewarned: false, // the student has already said yes to leaving
   timelimit_expired: false,
@@ -54,6 +57,17 @@ export const store = reactive({
 });
 
 // non-reactive state: nothing renders or watches these
+// one clock for the whole page, so it runs on when the student goes to another question or leaves this one and comes back
+const SLOW_AFTER = 5000;
+let slowTimer = null;
+watch(() => store.submittingQns.length > 0, (sending) => {
+  window.clearTimeout(slowTimer);
+  store.slowReply = false;
+  if (sending) {
+    slowTimer = window.setTimeout(() => { store.slowReply = true; }, SLOW_AFTER);
+  }
+});
+
 let autosaveTimer = null;
 let timelimitTimer = null;
 let enddateTimer = null;
@@ -331,6 +345,9 @@ export const actions = {
     if (typeof window.tinyMCE !== 'undefined') { window.tinyMCE.triggerSave(); }
   },
   submitAssessment () {
+    if (store.turningIn) {
+      return; // a second press while it is on its way
+    }
     let warnMsg;
     if (store.assessInfo.submitby === 'by_assessment') {
       const missing = [];
@@ -493,6 +510,7 @@ export const actions = {
     }
     // set before waiting on an autosave, so the button cannot be pressed twice
     store.submittingQns = qns.map((qn) => parseInt(qn));
+    store.turningIn = !!endattempt;
     if (store.inTransit) {
       window.setTimeout(() => this.submitQuestion(qns, endattempt, force), 20);
       return;
@@ -699,6 +717,7 @@ export const actions = {
       .always(response => {
         store.inTransit = false;
         store.submittingQns = [];
+        store.turningIn = false;
         // the 100ms timer has cleared what was just sent; send anything still waiting
         this.ensureAutosave();
       });

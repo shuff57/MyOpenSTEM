@@ -10,20 +10,17 @@
         <div class="summary-card summary-score-total">
           <summary-score-total />
           <p v-if="inGrades || teacherHasIt">
-            <template v-if="inGrades">{{ $t('summary-saved_in_grades') }}{{ ' ' }}</template>
-            <template v-if="teacherHasIt">{{ $t('summary-teacher_has_it') }}</template>
-          </p>
-          <p v-if="nextDue">
-            <a class="abutton primary stem-next-due" :href="nextDue.url"><span>{{ $t('summary-next_due', { name: nextDue.name }) }}</span>
-              <span class="next-due-when">{{ nextDue.due }}</span></a>
+            {{ $t(inGrades ? 'summary-saved_in_grades' : 'summary-teacher_has_it') }}
           </p>
           <p v-if="ainfo.submitby === 'by_question' && !ainfo.is_lti">
             {{ $t(allAnswered ? 'summary-all_answered' : 'summary-nothing_to_turn_in') }}
           </p>
-          <previous-attempts v-if="!manyAttempts && hasAttempts" :links-only="true" />
-          <p v-if="exitUrl && !nextDue">
-            <a :href="exitUrl" class="abutton primary">{{ $t(ainfo.is_diag ? 'closed-exit' : 'assessment-back_to_course') }}</a>
-          </p>
+          <div class="summary-onward">
+            <a v-if="nextDue" class="abutton primary" :href="nextDue.url">{{ $t('summary-next_due', { name: nextDue.name }) }}</a>
+            <a v-else-if="exitUrl" :href="exitUrl" class="abutton primary">{{ $t(ainfo.is_diag ? 'closed-exit' : 'assessment-back_to_course') }}</a>
+            <previous-attempts v-if="!manyAttempts && hasAttempts" :links-only="true" />
+            <span v-if="nextDue" class="next-due-when">{{ nextDue.due }}</span>
+          </div>
         </div>
 
         <div

@@ -41,8 +41,12 @@ jumptocontent = Navigation überspringen
 
 # Launch section
 launch-continue_assess = Test fortsetzen
+launch-continue_quiz = Test fortsetzen
+launch-continue_homework = Hausaufgabe fortsetzen
 launch-retake_assess = Test noch einmal machen
 launch-start_assess = Test starten
+launch-start_quiz = Test starten
+launch-start_homework = Hausaufgabe starten
 launch-timewarning = Dieser Test hat eine Zeitbegrenzung. Wenn Sie den Test starten lässt sich der Zeitablauf nicht mehr unterbrechen. Sind Sie sicher, dass Sie den Test starten sollen?
 launch-resetmsg = Dozenten: Sie können Ihre Versuche dieses Tests zurücksetzen.
 launch-doreset = Test zurücksetzen
@@ -224,6 +228,8 @@ header-practicescore = Punkte (Übung): {$pts}/{$poss}
 header-possible = {$poss} mögliche Punkte
 header-answered = {$n}/{$tot} beantwortet
 header-assess_submit = Test einreichen
+header-turn_in_quiz = Test einreichen
+header-turning_in = Wird eingereicht...
 header-keep_working = Weiterarbeiten
 header-tries_left =
     { $n ->
@@ -308,10 +314,11 @@ confirm-cancel = Abbruch
 # Score result
 scoreresult-correct = Richtig
 scoreresult-incorrect = Falsch
+scoreresult-not_yet = Noch nicht richtig
 scoreresult-partial = Teilweise richtig
 scoreresult-retry = Frage noch einmal versuchen
 scoreresult-next = Nächste Frage
-scoreresult-retryq = Sie können diese Frage noch einmal versuchen
+scoreresult-retryq = Ändere deine Antwort und versuche es erneut.
 scoreresult-trysimilar = Eine ähnliche Frage versuchen
 scoreresult-scorepts = {$pts} von {$poss} Punkten
 scoreresult-score_so_far = Bisherige Punktzahl:
@@ -333,7 +340,7 @@ seqresult-next = Continue to the next part
 
 # Summary
 summary-progress_title = Fortschritt für {$name}
-summary-results_title = Ergebnisse für {$name}
+summary-turned_in = Eingereicht
 summary-no_total = Ihr Test wurde eingereicht.
 summary-teacher_has_it = Deine Lehrkraft kann es sehen.
 #checkme 2
@@ -730,7 +737,7 @@ gradebook-practice_again = Noch einmal üben
 gradebook-practice_note = Üben ändert Ihre Note nicht.
 
 header-to_retry = {$n} erneut versuchen
-summary-nothing_to_turn_in = Deine Antworten werden laufend gespeichert. Du musst nichts abgeben.
+summary-nothing_to_turn_in = Deine Antworten werden laufend gespeichert. Du musst nichts einreichen.
 summary-right_count = Du hast {$n} von {$tot} Fragen richtig beantwortet.
 question_n_of = Frage {$n} von {$tot}
 setlist-questions =
@@ -738,10 +745,20 @@ setlist-questions =
         [one] 1 Frage
         *[other] {$n} Fragen
     }
-setlist-one_attempt = Du kannst einmal einreichen. Bis dahin kannst du deine Antworten jederzeit ändern.
+setlist-saves = Deine Antworten werden laufend gespeichert, du kannst also aufhören und später weitermachen.
+setlist-saves_timed = Deine Antworten werden laufend gespeichert.
+setlist-turn_in_once = Du kannst einmal einreichen.
+setlist-nothing_to_turn_in = Du musst nichts einreichen.
 setlist-no_timelimit = keine Zeitbegrenzung
 question-previous = Vorherige Frage
 question-skip = Vorerst überspringen
+question-try_again = Erneut versuchen
+question-opens_after_check = Frage {$n} wird noch geprüft. Diese Frage öffnet sich gleich danach.
+question-opens_after_send = Deine Antwort auf Frage {$n} wird noch gesendet. Diese Frage öffnet sich gleich danach.
+question-hands_in = Damit reichst du diese Antwort ein.
+question-go_to = Zu Frage {$n}
+question-all_saved = Deine Arbeit ist gespeichert, und du musst nichts einreichen.
+question-saved_some_open = Diese Antwort ist gespeichert. Am Ende musst du nichts einreichen.
 question-finish = Ergebnisse ansehen
 header-see_all = Alle Fragen ansehen
 header-turn_in_early = Vorzeitig einreichen
@@ -755,21 +772,24 @@ header-ready_to_turn_in =
 header-confirm_assess_title = {$name} einreichen?
 answer-hint_number = Gib eine Zahl ein, zum Beispiel 4 oder 2.5.
 answer-hint_whole = Gib eine ganze Zahl ein, zum Beispiel 4.
+answer-more = Mehr zum Eingeben von Antworten
+answer-no_try = Das hat keinen Versuch verbraucht.
 answer-kept = Deine Antwort wurde gespeichert.
 answer-kept_quiz = Gespeichert. Du kannst sie ändern, bis du den Test einreichst.
 answer-noanswer = Beantworte zuerst die Frage.
 answer-nochange = Ändere zuerst deine Antwort. Es wurde kein Versuch verbraucht.
 answer-held = Kein Versuch verbraucht. Drücke noch einmal, um sie so zu senden.
-answer-sending = Wird noch gesendet ({$n} s).
-answer-checking = Wird noch geprüft ({$n} s).
-answer-very_slow = Die Verbindung ist langsam.
-answer-slow = Lass diese Seite offen; deine Antwort bleibt im Feld.
-answer-slow_turn_in = Lass diese Seite offen.
-answer-waiting = Noch einen Moment ({$n} s).
-answer-slow_save = Deine frühere Antwort wird noch gespeichert. Diese wird gesendet, sobald das fertig ist.
-answer-slow_save_turn_in = Deine frühere Antwort wird noch gespeichert. Lass diese Seite offen.
+answer-slow = Langsame Verbindung. Lass diese Seite offen, damit deine Antwort ankommt.
+answer-slow_checking = Langsame Verbindung. Deine Antwort wird noch geprüft. Du kannst weitermachen, aber lass diese Seite offen.
+answer-slow_sending = Langsame Verbindung. Deine Antwort wird noch gesendet. Du kannst weitermachen, aber lass diese Seite offen.
+answer-other_checking = Frage {$n} wird noch geprüft. Was du hier eingibst, wird danach gespeichert.
+answer-other_sending = Deine Antwort auf Frage {$n} wird noch gesendet. Was du hier eingibst, wird danach gespeichert.
+answer-slow_turn_in = Langsame Verbindung. Lass diese Seite offen, damit deine Antworten ankommen.
+answer-slow_save = Langsame Verbindung. Lass diese Seite offen. Deine frühere Antwort wird noch gespeichert, diese wird gleich danach gesendet.
+answer-slow_save_turn_in = Langsame Verbindung. Lass diese Seite offen. Deine frühere Antwort wird noch gespeichert.
 summary-saved_in = Gespeichert in
 summary-nice_work = Gut gemacht, {$name}!
+summary-all_right = Alle {$tot} richtig.
 summary-each_score = Punkte für jede Frage
 helps-ask_about_question = Frage deine Lehrkraft zu dieser Aufgabe
 gradebook-see_questions = Siehe Fragen

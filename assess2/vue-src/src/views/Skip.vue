@@ -70,19 +70,21 @@
       />
       </div>
       <div v-if = "showTurnIn" class="completion-bar turn-in-bar">
-        <span role="status" class="completion-summary">{{ turnInNote }}</span>
         <button
           type = "button"
-          :class = "allAnswered ? 'primary' : 'secondary'"
+          :class = "[allAnswered ? 'primary' : 'secondary', { 'stem-busy': turningIn }]"
+          :disabled = "turningIn"
           @click = "submitAssess"
         >
-          {{ $t('header-assess_submit') }}
+          {{ $t(turningIn ? 'header-turning_in' : 'header-turn_in_quiz') }}
         </button>
-        <button v-if = "qn > 0" type="button" role="link" class="linkbutton turn-in-previous" @click="$router.push('/skip/' + qn)">
+        <span role="status" class="completion-summary">{{ turnInNote }}</span>
+        <button v-if = "qn > 0" type="button" role="link" class="linkbutton" :disabled="turningIn && !slowReply" @click="$router.push('/skip/' + qn)">
           {{ $t('question-previous') }}
         </button>
       </div>
     </div>
+    <details-dialog v-if="showDetails" :qn="qn" @close="closeDetails" />
   </div>
 </template>
 
@@ -94,6 +96,7 @@ import Question from '@/components/question/Question.vue';
 import IntroText from '@/components/IntroText.vue';
 import Feedback from '@/components/Feedback.vue';
 import ShowworkSingle from '@/components/ShowworkSingle.vue';
+import DetailsDialog from '@/components/DetailsDialog.vue';
 import Icons from '@/components/widgets/Icons.vue';
 
 import { store, actions } from '@/basicstore';
@@ -109,6 +112,7 @@ export default {
     IntroText,
     Feedback,
     ShowworkSingle,
+    DetailsDialog,
     Icons
   },
   mixins: [attemptedMixin],
@@ -132,6 +136,15 @@ export default {
     showSingleShowwork () {
       return ((store.assessInfo.singleshowwork & 8) &&  // single showwork
               (store.assessInfo.singleshowwork & 1));   // during
+    },
+    turningIn () {
+      return store.turningIn;
+    },
+    slowReply () {
+      return store.slowReply;
+    },
+    showDetails () {
+      return store.showDetails && store.detailsQn !== null;
     },
     turnInNote () {
       if (store.autoSaving || store.submittingQns.length > 0 ||
@@ -167,7 +180,7 @@ export default {
     }
   },
   mounted () {
-    // on a phone the header's back arrow stands in for the breadcrumb and the class tabs while a question is open
+    // the header's back arrow stands in for the breadcrumb and the class tabs while a question is open
     document.body.classList.toggle('assess-working', !!window.exiturl);
   },
   unmounted () {
@@ -175,6 +188,9 @@ export default {
     document.body.classList.remove('assess-working');
   },
   methods: {
+    closeDetails () {
+      store.showDetails = false;
+    },
     submitAssess () {
       actions.submitAssessment();
     },

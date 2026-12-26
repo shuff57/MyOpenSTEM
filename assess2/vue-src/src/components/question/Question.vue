@@ -1,7 +1,7 @@
 <template>
-  <div class = "questionwrap questionpane" :class="{ 'one-box': onlyBox }" ref="main" tabindex="-1">
-    <div v-if = "!questionContentLoaded">
-      {{ $t('loading') }}
+  <div class = "questionwrap questionpane" :class="{ 'one-box': onlyBox, 'own-hint': hint !== '' }" ref="main" tabindex="-1">
+    <div v-if = "!questionContentLoaded" role="status">
+      {{ opensAfter || $t('loading') }}
     </div>
     <p
       v-if="questionData.withdrawn !== 0"
@@ -36,12 +36,14 @@
     <answer-note
       v-if = "active && answerable"
       :qn = "qn"
-      :hint = "showScore ? '' : hint"
+      :hint = "showResultLine ? '' : hint"
+      :more = "hint === '' ? '' : onlyBox.longtip"
+      :unreadable = "unreadableSays"
+      :no-try = "triesApply && (!(questionData.try > 0) || changed)"
       :reserve = "skip && !quietNote && !showResultLine"
       :saves = "skip && !quietNote"
       :result = "showResultLine"
       :note = "note"
-      :checks = "submitLabel === $t('question-checking')"
     />
     <question-helps
       v-if = "showHelps"
@@ -75,12 +77,12 @@
         />
       </div>
     </div>
-    <div v-if="buttons.length > 0 || showSkip || showPrevious || askHref" class="submitbtnwrap" data-marks-enter>
+    <div v-if="buttons.length > 0 || showSkip || showPrevious || askHref || besideButtons" class="submitbtnwrap" data-marks-enter>
       <button
         v-for = "b in buttons"
         :key = "b.name"
         type = "button"
-        :class = "[b.primary ? 'primary' : 'secondary', { 'stem-busy': b.busy }]"
+        :class = "[b.primary ? 'primary' : 'secondary', { 'stem-busy': b.busy, 'stem-check': b.name === 'check', 'stem-waits': b.pale }]"
         :role = "b.to ? 'link' : null"
         :data-enter = "b.enter ? '' : null"
         :disabled = "b.waits && !canSubmit"
@@ -93,14 +95,15 @@
         </span>
       </button>
       <span v-if="showSkip || showPrevious || askHref" class="submit-links">
-        <button v-if="showSkip" type="button" role="link" class="linkbutton" @click="goTo(qn + 1)">
+        <button v-if="showSkip" type="button" role="link" class="linkbutton" :disabled="held" @click="goTo(qn + 1)">
           {{ $t('question-skip') }}
         </button>
-        <button v-if="showPrevious" type="button" role="link" class="linkbutton" @click="goTo(qn - 1)">
+        <button v-if="showPrevious" type="button" role="link" class="linkbutton" :disabled="held" @click="goTo(qn - 1)">
           {{ $t('question-previous') }}
         </button>
         <a v-if="askHref" :href="askHref" target="help">{{ $t('helps-ask_about_question') }}</a>
       </span>
+      <span v-if="besideButtons" class="submit-says">{{ besideButtons }}</span>
     </div>
     <p v-if="previewGradeAppliedSeed !== null && previewGradeAppliedSeed === questionData.seed" role="status">
       Preview grade applied.
@@ -127,6 +130,11 @@ import StemGradePreview from '@/components/question/StemGradePreview.vue';
 import ShowworkInput from '@/components/ShowworkInput.vue';
 import { pauseVideos } from '@/components/pauseVideos';
 import { mayShowScore, scoreStatus } from '@/mixins/scoreStatus';
+import { workAfter } from '@/mixins/submitInMenu';
+import { comesBack } from '@/mixins/comesBack';
+
+// what is in the boxes of a question whose answer is still on its way, for a student who leaves and comes back
+const sentBoxes = {};
 
 export default {
   name: 'Question',
@@ -148,6 +156,7 @@ export default {
       loadingAttempted: false,
       changed: false,
       note: null, // why a press on the button sent nothing
+      unreadableSays: '', // what the only answer box can't read, said on the line under it
       previewGradeAppliedSeed: null,
       mathrendered: false
     };
@@ -225,8 +234,11 @@ export default {
       // the bar with "Turn in" says whether the answers are saved
       return store.turnInBelow;
     },
+    status () {
+      return scoreStatus(this.questionData, mayShowScore(this.questionData, store.assessInfo));
+    },
     result () {
-      return scoreStatus(this.questionData, mayShowScore(this.questionData, store.assessInfo)).general;
+      return this.status.general;
     },
     showResultLine () {
       // once the only answer is changed, what was said about the old one no longer holds
@@ -250,26 +262,68 @@ export default {
       // the bar with "Turn in" has it at its other end
       return this.skip && this.active && this.answerable && this.qn > 0 && !store.turnInBelow;
     },
-    saysTries () {
-      return this.active && this.showResultLine && ['incorrect', 'partial'].includes(this.result) &&
-        !!this.questionData.canretry_primary && !store.assessInfo.in_practice;
+    homework () {
+      // each question is handed in by its own button, right or wrong comes back, and nothing is turned in at the end
+      return store.assessInfo.submitby === 'by_question' && store.assessInfo.showscores === 'during' &&
+        !store.assessInfo.in_practice;
+    },
+    firstOpen () {
+      // the first question that is neither right, nor with the teacher, nor out of tries; -1 when there is none
+      return store.assessInfo.questions.findIndex(q => !(q.withdrawn > 0 || (q.try > 0 && (!q.canretry_primary ||
+        q.rawscore > 0.99 || Object.values(q.parts || {}).some(part => part.req_manual)))));
     },
     allFinished () {
-      // homework has no turning in, so its end is every question right or out of tries
-      return store.assessInfo.submitby === 'by_question' && store.assessInfo.showscores === 'during' &&
-        !store.assessInfo.in_practice &&
-        store.assessInfo.questions.every(q => q.withdrawn > 0 || (q.try > 0 && (!q.canretry_primary ||
-          q.rawscore > 0.99 || Object.values(q.parts || {}).some(part => part.req_manual))));
+      return this.homework && this.firstOpen === -1;
+    },
+    triesApply () {
+      // on a quiz with one try at each question, "1 try left" sounds like the last chance after a mistake
+      return this.showSubmit && !store.assessInfo.in_practice && store.assessInfo.displaymethod !== 'livepoll' &&
+        !(this.quiz && this.questionData.tries_max === 1);
+    },
+    triesLeft () {
+      if (!this.triesApply || !this.questionData.canretry_primary) {
+        return '';
+      }
+      const range = this.questionData.tries_remaining_range;
+      return (range
+        ? this.$t('header-tries_left_range', { min: range[0], max: range[1] })
+        : this.$t('header-tries_left', { n: this.questionData.tries_remaining })) + '.';
+    },
+    besideButtons () {
+      // what a press does, where it is pressed
+      if (!this.skip || !this.active || !this.answerable) {
+        return '';
+      }
+      if (this.finished) {
+        // homework ends without a "Turn in", so its last question says that this was all
+        if (!this.homework || !(this.allFinished || this.isLast) || workAfter(store.assessInfo)) {
+          return '';
+        }
+        return this.allFinished ? this.$t('question-all_saved') : this.$t('question-saved_some_open');
+      }
+      if (this.showResultLine && ['incorrect', 'partial'].includes(this.result)) {
+        return ''; // the line above says how many tries are left
+      }
+      return [
+        this.triesLeft,
+        this.homework && this.sendLabel === 'question-submit' && !(this.questionData.try > 0) ? this.$t('question-hands_in') : ''
+      ].filter(Boolean).join(' ');
+    },
+    waitsForChange () {
+      // the answer still in the box is the one that was wrong: a press would send nothing and say why
+      return this.showResultLine && this.result === 'incorrect' && !!this.questionData.canretry_primary &&
+        this.questionData.parts.length === 1 && !this.submitting &&
+        ['number', 'calculated', 'choices', 'multans', 'numfunc', 'string'].includes(this.onlyBox?.qtype);
     },
     buttons () {
       const out = [];
       const check = {
         name: 'check',
         label: this.submitLabel,
-        // after a miss the line above it asks for another answer; a press on the same one sends nothing and says why
+        pale: this.waitsForChange,
         primary: !this.quiz && this.questionData.canretry_primary && !this.finished,
         enter: !this.quiz && this.questionData.canretry_primary,
-        busy: this.submitting,
+        busy: this.submitting && !store.turningIn,
         waits: true,
         press: this.submitQuestion
       };
@@ -284,6 +338,14 @@ export default {
             primary: !this.allFinished && !store.turnInBelow,
             to: true,
             press: () => this.goTo(this.qn + 1)
+          });
+        } else if (this.homework && this.firstOpen > -1) {
+          out.push({
+            name: 'open',
+            label: this.$t('question-go_to', { n: this.firstOpen + 1 }),
+            primary: true,
+            to: true,
+            press: () => this.goTo(this.firstOpen)
           });
         }
       }
@@ -370,25 +432,40 @@ export default {
       return store.assessInfo.submitby === 'by_assessment';
     },
     submitting () {
-      return store.submittingQns.includes(this.qn);
+      return store.turningIn || store.submittingQns.includes(this.qn);
+    },
+    held () {
+      // the student waits for the result, but not for ever: over a slow connection they may go on
+      return store.submittingQns.length > 0 && !store.slowReply;
+    },
+    opensAfter () {
+      // this question can't load before the reply to the answer that is on its way
+      if (!this.active || store.submittingQns.length === 0 || store.assessInfo.displaymethod !== 'skip') {
+        return '';
+      }
+      if (store.turningIn) {
+        return this.$t('answer-slow_turn_in');
+      }
+      const qn = store.submittingQns[0];
+      return this.$t(!store.autoSaving && comesBack(store.assessInfo.questions[qn]) ? 'question-opens_after_check' : 'question-opens_after_send', { n: qn + 1 });
+    },
+    sendLabel () {
+      const checks = comesBack(this.questionData);
+      if (this.quiz) {
+        return checks ? 'question-checkans' : 'question-saveans';
+      }
+      return checks ? 'question-submit' : 'question-send';
     },
     submitLabel () {
-      let label = 'question-';
-      if (store.assessInfo.submitby === 'by_question') {
-        // "Check" only when a result comes back at once; a written answer is sent to the teacher
-        const manual = Object.values(this.questionData.parts || {}).some((part) => part.req_manual) ||
-          /<textarea|type=["']?file/.test(this.questionData.html || '');
-        label += (store.assessInfo.showscores === 'during' && !manual &&
-          store.assessInfo.displaymethod !== 'livepoll') ? 'submit' : 'send';
-      } else if (store.assessInfo.showscores === 'during') {
-        // by assessment, show scores
-        label += 'checkans';
-      } else {
-        // by assessment, with one try
-        label += 'saveans';
+      let label = this.sendLabel;
+      const checks = /submit$|checkans$/.test(label);
+      if (this.submitting && !store.turningIn) {
+        return this.$t(checks ? 'question-checking' : 'question-sending');
       }
-      if (store.submittingQns.includes(this.qn)) {
-        return this.$t(/submit$|checkans$/.test(label) ? 'question-checking' : 'question-sending');
+      if (checks && this.checked && this.questionData.canretry_primary && !this.hasSeqNext && !this.hasSubmitAll &&
+        (this.result === 'incorrect' || (this.result === 'partial' && this.status.untried === 0))
+      ) {
+        return this.$t('question-try_again');
       }
       if (this.hasSeqNext) {
         label += '_seqnext';
@@ -465,10 +542,16 @@ export default {
     noteUnreadable () {
       const bad = this.active && this.$refs.main &&
         this.$refs.main.querySelector('[id^=p] .noticetext, .mqfillin-err .noticetext');
-      if (bad) {
-        store.unreadable[this.qn] = true;
-      } else {
+      if (!bad) {
         delete store.unreadable[this.qn];
+        this.unreadableSays = '';
+        return;
+      }
+      store.unreadable[this.qn] = true;
+      if (this.onlyBox && bad.closest('[id^=p]') && bad.textContent !== '') {
+        // said on the line under the box, in the place of the hint, so the button below stays where it is
+        this.unreadableSays = bad.textContent.trim();
+        bad.textContent = '';
       }
     },
     noteWrongAnswer (event) {
@@ -545,6 +628,13 @@ export default {
       }
       this.note = null;
       this.pressed = true;
+      this.focusBack = null;
+      const typing = document.activeElement;
+      if (this.$refs.thisqwrap.contains(typing) && this.answerChanged()) {
+        // the same as a press with the mouse; the boxes are locked while the answer is on its way
+        typing.blur();
+        this.focusBack = typing;
+      }
       actions.submitQuestion(this.qn, false);
       // reset timeactive counter
       store.timeActive[this.qn] = 0;
@@ -650,6 +740,10 @@ export default {
       window.setupSeqPartToggles(this.$refs.thisqwrap);
       this.updateTime(true);
       this.setInitValues();
+      const comesBackTo = this.submitting && sentBoxes[this.qn];
+      if (comesBackTo) {
+        this.fillBoxes(comesBackTo);
+      }
       // add in timeactive from autosave, if exists
       store.timeActive[this.qn] += actions.getInitTimeactive(this.qn);
       this.addDirtyTrackers();
@@ -671,11 +765,35 @@ export default {
       window.imathasAssess.init(this.questionData.jsparams, store.enableMQ, this.$refs.thisqwrap);
       setTimeout(window.sendLTIresizemsg, 100);
       this.lastAnswer = this.answerNow();
+      if (comesBackTo) {
+        this.changed = this.answerChanged();
+        this.lockBoxes();
+      }
       actions.setRendered(this.qn, true);
       if (store.assessInfo.displaymethod === 'drill' && !store.assessInfo.drawalt) {
         this.focusFirstInput();
       }
       this.focusEmptyBox();
+    },
+    fillBoxes (boxes) {
+      for (const el of this.$refs.thisqwrap.querySelectorAll('input,select,textarea')) {
+        const box = boxes.find(b => b.name === el.name && (b.checked === undefined || b.value === el.value));
+        if (box && el.type !== 'file') {
+          if (box.checked === undefined) {
+            el.value = box.value;
+          } else {
+            el.checked = box.checked;
+          }
+        }
+      }
+    },
+    lockBoxes () {
+      // a change made while the answer is on its way would be lost when the reply comes. Someone still typing when
+      // the time ran out is not thrown out of the box
+      const wrap = this.$refs.thisqwrap;
+      if (wrap) {
+        wrap.inert = this.submitting && !wrap.contains(document.activeElement);
+      }
     },
     focusFirstInput () {
       if (!this.mathrendered) {
@@ -825,19 +943,17 @@ export default {
     this.readWatcher.disconnect();
     window.$(this.$refs.main).off('.notechange');
     delete store.unreadable[this.qn];
+    delete sentBoxes[this.qn];
+    if (this.submitting && this.$refs.thisqwrap) {
+      sentBoxes[this.qn] = Array.from(this.$refs.thisqwrap.querySelectorAll('input[name],select[name],textarea[name]'), el => ({
+        name: el.name,
+        value: el.value,
+        checked: el.type === 'radio' || el.type === 'checkbox' ? el.checked : undefined
+      }));
+    }
     actions.setRendered(this.qn, false);
   },
   watch: {
-    saysTries: {
-      handler (says) {
-        if (says) {
-          store.triesSaid = this.qn;
-        } else if (store.triesSaid === this.qn) {
-          store.triesSaid = null;
-        }
-      },
-      immediate: true
-    },
     'questionData.html': function () {
       // a new copy of the question, holding the answer the server has
       this.changed = false;
@@ -854,8 +970,14 @@ export default {
       flush: 'sync' // before the dialog opens
     },
     submitting: function (now) {
+      this.lockBoxes();
       if (!now) {
+        delete sentBoxes[this.qn];
         this.pressed = false;
+        if (this.focusBack && store.saveFailed) {
+          this.focusBack.focus({ preventScroll: true }); // nothing came back, so go on where it was
+        }
+        this.focusBack = null;
       }
     },
     note: function (note) {

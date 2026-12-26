@@ -52,6 +52,9 @@ export default {
           out.push({ label: this.$t('header-turn_in_early'), disabled, onclick: () => actions.submitAssessment() });
         }
       }
+      if (store.detailsQn !== null) {
+        out.push({ label: this.$t('header-tries_points'), onclick: () => { store.showDetails = true; } });
+      }
       out.push({
         label: this.$t(store.enableMQ ? 'header-disable_mq' : 'header-enable_mq'),
         onclick: () => (store.enableMQ ? actions.disableMQ() : actions.enableMQ())

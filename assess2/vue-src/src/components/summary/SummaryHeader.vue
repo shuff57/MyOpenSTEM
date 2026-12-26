@@ -1,8 +1,12 @@
 <template>
   <div class="assess-header summary-header headerpane">
     <h1 ref="heading" tabindex="-1" style="flex-grow: 1">
-      {{ $t(ainfo.submitby === 'by_question' ? 'summary-progress_title' : 'summary-results_title', { name: ainfo.name }) }}
-      <icons v-if="ainfo.submitby === 'by_assessment'" name="correct" size="medium" alt="" class="turned-in-mark" />
+      <template v-if="ainfo.submitby === 'by_question'">{{ $t('summary-progress_title', { name: ainfo.name }) }}</template>
+      <template v-else>
+        <icons name="correct" size="medium" alt="" class="turned-in-mark" />
+        {{ $t('summary-turned_in') }}
+        <span class="turned-in-name">{{ ainfo.name }}</span>
+      </template>
     </h1>
     <div v-if="retakeLabel !== '' || hasExit" class="summary-header-actions">
       <button

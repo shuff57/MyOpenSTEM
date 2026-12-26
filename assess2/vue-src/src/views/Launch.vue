@@ -10,6 +10,8 @@
         </button>
       </div>
 
+      <!-- one card: what the teacher says, what there is to do, and the button that begins it -->
+      <div class="launch-start">
       <div v-if="aInfo.summary !== ''" class="launch-summary med-below introtext" v-html="aInfo.summary" ref="summary"></div>
 
       <settings-list />
@@ -132,6 +134,7 @@
           {{ $t('closed-exit') }}
         </button>
       </p>
+      </div>
     </div>
     <div v-if="aInfo.hasOwnProperty('prev_attempts') && aInfo.prev_attempts.length > 0"
       class="launch-sidebar"
@@ -185,14 +188,16 @@ export default {
       return this.$t('error-' + store.errorMsg);
     },
     startLabel () {
+      const kind = ['livepoll', 'drill'].includes(this.aInfo.displaymethod) ? 'assess'
+        : this.aInfo.submitby === 'by_assessment' ? 'quiz' : 'homework';
       if (this.aInfo.has_active_attempt) {
-        return this.$t('launch-continue_assess');
+        return this.$t('launch-continue_' + kind);
       } else if (this.aInfo.submitby === 'by_assessment' &&
         this.aInfo.prev_attempts.length > 0
       ) {
         return this.$t('launch-retake_assess');
       } else {
-        return this.$t('launch-start_assess');
+        return this.$t('launch-start_' + kind);
       }
     },
     timeLimitExpired () {

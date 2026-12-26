@@ -1,6 +1,6 @@
 <template>
   <div>
-    <div class="pane-header nowrap">
+    <div v-if="showheader !== false" class="pane-header nowrap">
       {{ $t('qdetails-question_details') }}
     </div>
     <div class="pane-body">
@@ -63,7 +63,7 @@ import PenaltiesApplied from '@/components/PenaltiesApplied.vue';
 
 export default {
   name: 'QuestionDetailPane',
-  props: ['qn', 'className', 'id'],
+  props: ['qn', 'className', 'id', 'showheader'],
   components: {
     QuestionDetailsTable,
     PenaltiesApplied
