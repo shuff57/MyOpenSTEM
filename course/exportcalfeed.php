@@ -10,7 +10,13 @@ if (empty($cid) || (!isset($teacherid) && !isset($tutorid) && !isset($studentid)
 $stm = $DBH->prepare("SELECT password FROM imas_users WHERE id=:uid");
 $stm->execute(array(':uid'=>$userid));
 $key = $stm->fetchColumn(0);
+$canlink = JWT::isAccountKey($key);
+$nolink = _('A calendar feed link isn\'t available for accounts that sign in through another service.');
 if (isset($_POST['textitemstype'])) {
+	if (!$canlink) {
+		echo $nolink;
+		exit;
+	}
 	//this is the AJAX callback to update the feed link
 	$payload = array('uid'=>$userid, 'cid'=>$cid);
 	$tType = Sanitize::simpleString($_POST['textitemstype'] ?? 'no');
@@ -33,7 +39,7 @@ if (isset($_POST['textitemstype'])) {
 	$url = $GLOBALS['basesiteurl'] . '/admin/calendarfeed.php?t='.$token;
 	echo $url;
 	exit;
-} else {
+} else if ($canlink) {
 	//generate simple link on initial load
 	$token = JWT::encode(array('uid'=>$userid, 'cid'=>$cid), $key); //token is URL safe from JWT
 	$url = $GLOBALS['basesiteurl'] . '/admin/calendarfeed.php?t='.$token;
@@ -67,6 +73,12 @@ echo '&gt; <a href="showcalendar.php?cid='.$cid.'">'._('Calendar').'</a> ';
 echo '&gt; '._('Generate Calendar Feed').'</div>';
 
 echo '<div id="headercalfeed" class="pagetitle"><h1>'._('Generate Calendar Feed').'</h1></div>';
+
+if (!$canlink) {
+	echo '<p>'.$nolink.'</p>';
+	require_once "../footer.php";
+	exit;
+}
 
 echo '<p>';
 echo _('The link below can be used to subscribe to a calendar feed for the due dates and events in this course. ');

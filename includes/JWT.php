@@ -66,11 +66,17 @@ class JWT
             	$stm = $DBH->prepare("SELECT password FROM imas_users WHERE SID=:SID");
             	$stm->execute(array(':SID'=>$payload->auth));
 		          $key = $stm->fetchColumn(0);
+                if (!JWT::isAccountKey($key)) {
+                    throw new UnexpectedValueException('Account cannot sign links');
+                }
             } else if ($key===null && isset($payload->uid)) {
 							global $DBH;
             	$stm = $DBH->prepare("SELECT password FROM imas_users WHERE id=:uid");
             	$stm->execute(array(':uid'=>$payload->uid));
 		          $key = $stm->fetchColumn(0);
+                if (!JWT::isAccountKey($key)) {
+                    throw new UnexpectedValueException('Account cannot sign links');
+                }
             }
             if (!JWT::verify("$headb64.$bodyb64", $sig, $key, $header->alg)) {
                 throw new UnexpectedValueException('Signature verification failed');
@@ -81,6 +87,15 @@ class JWT
             }
         }
         return $payload;
+    }
+
+    /**
+     * May an account's stored password sign its links? Accounts that sign in elsewhere store an empty or
+     * short placeholder password, which anyone could sign with, so a real password hash is required.
+     */
+    public static function isAccountKey($key): bool
+    {
+        return is_string($key) && strlen($key) >= 20;
     }
 
     /**
