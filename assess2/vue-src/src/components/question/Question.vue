@@ -1,7 +1,7 @@
 <template>
   <div class = "questionwrap questionpane" :class="{ 'one-box': onlyBox, 'own-hint': hint !== '' }" ref="main" tabindex="-1">
-    <div v-if = "!questionContentLoaded">
-      {{ $t('loading') }}
+    <div v-if = "!questionContentLoaded" role="status">
+      {{ opensAfter || $t('loading') }}
     </div>
     <p
       v-if="questionData.withdrawn !== 0"
@@ -95,10 +95,10 @@
         </span>
       </button>
       <span v-if="showSkip || showPrevious || askHref" class="submit-links">
-        <button v-if="showSkip" type="button" role="link" class="linkbutton" :disabled="sending" @click="goTo(qn + 1)">
+        <button v-if="showSkip" type="button" role="link" class="linkbutton" :disabled="held" @click="goTo(qn + 1)">
           {{ $t('question-skip') }}
         </button>
-        <button v-if="showPrevious" type="button" role="link" class="linkbutton" :disabled="sending" @click="goTo(qn - 1)">
+        <button v-if="showPrevious" type="button" role="link" class="linkbutton" :disabled="held" @click="goTo(qn - 1)">
           {{ $t('question-previous') }}
         </button>
         <a v-if="askHref" :href="askHref" target="help">{{ $t('helps-ask_about_question') }}</a>
@@ -131,6 +131,10 @@ import ShowworkInput from '@/components/ShowworkInput.vue';
 import { pauseVideos } from '@/components/pauseVideos';
 import { mayShowScore, scoreStatus } from '@/mixins/scoreStatus';
 import { workAfter } from '@/mixins/submitInMenu';
+import { comesBack } from '@/mixins/comesBack';
+
+// what is in the boxes of a question whose answer is still on its way, for a student who leaves and comes back
+const sentBoxes = {};
 
 export default {
   name: 'Question',
@@ -428,27 +432,29 @@ export default {
       return store.assessInfo.submitby === 'by_assessment';
     },
     submitting () {
-      return store.submittingQns.includes(this.qn);
+      return store.turningIn || store.submittingQns.includes(this.qn);
     },
-    sending () {
-      return store.submittingQns.length > 0;
+    held () {
+      // the student waits for the result, but not for ever: over a slow connection they may go on
+      return store.submittingQns.length > 0 && !store.slowReply;
+    },
+    opensAfter () {
+      // this question can't load before the reply to the answer that is on its way
+      if (!this.active || store.submittingQns.length === 0 || store.assessInfo.displaymethod !== 'skip') {
+        return '';
+      }
+      if (store.turningIn) {
+        return this.$t('answer-slow_turn_in');
+      }
+      const qn = store.submittingQns[0];
+      return this.$t(!store.autoSaving && comesBack(store.assessInfo.questions[qn]) ? 'question-opens_after_check' : 'question-opens_after_send', { n: qn + 1 });
     },
     sendLabel () {
-      let label = 'question-';
-      if (store.assessInfo.submitby === 'by_question') {
-        // "Check" only when a result comes back at once; a written answer is sent to the teacher
-        const manual = Object.values(this.questionData.parts || {}).some((part) => part.req_manual) ||
-          /<textarea|type=["']?file/.test(this.questionData.html || '');
-        label += (store.assessInfo.showscores === 'during' && !manual &&
-          store.assessInfo.displaymethod !== 'livepoll') ? 'submit' : 'send';
-      } else if (store.assessInfo.showscores === 'during') {
-        // by assessment, show scores
-        label += 'checkans';
-      } else {
-        // by assessment, with one try
-        label += 'saveans';
+      const checks = comesBack(this.questionData);
+      if (this.quiz) {
+        return checks ? 'question-checkans' : 'question-saveans';
       }
-      return label;
+      return checks ? 'question-submit' : 'question-send';
     },
     submitLabel () {
       let label = this.sendLabel;
@@ -734,6 +740,10 @@ export default {
       window.setupSeqPartToggles(this.$refs.thisqwrap);
       this.updateTime(true);
       this.setInitValues();
+      const comesBackTo = this.submitting && sentBoxes[this.qn];
+      if (comesBackTo) {
+        this.fillBoxes(comesBackTo);
+      }
       // add in timeactive from autosave, if exists
       store.timeActive[this.qn] += actions.getInitTimeactive(this.qn);
       this.addDirtyTrackers();
@@ -755,11 +765,35 @@ export default {
       window.imathasAssess.init(this.questionData.jsparams, store.enableMQ, this.$refs.thisqwrap);
       setTimeout(window.sendLTIresizemsg, 100);
       this.lastAnswer = this.answerNow();
+      if (comesBackTo) {
+        this.changed = this.answerChanged();
+        this.lockBoxes();
+      }
       actions.setRendered(this.qn, true);
       if (store.assessInfo.displaymethod === 'drill' && !store.assessInfo.drawalt) {
         this.focusFirstInput();
       }
       this.focusEmptyBox();
+    },
+    fillBoxes (boxes) {
+      for (const el of this.$refs.thisqwrap.querySelectorAll('input,select,textarea')) {
+        const box = boxes.find(b => b.name === el.name && (b.checked === undefined || b.value === el.value));
+        if (box && el.type !== 'file') {
+          if (box.checked === undefined) {
+            el.value = box.value;
+          } else {
+            el.checked = box.checked;
+          }
+        }
+      }
+    },
+    lockBoxes () {
+      // a change made while the answer is on its way would be lost when the reply comes. Someone still typing when
+      // the time ran out is not thrown out of the box
+      const wrap = this.$refs.thisqwrap;
+      if (wrap) {
+        wrap.inert = this.submitting && !wrap.contains(document.activeElement);
+      }
     },
     focusFirstInput () {
       if (!this.mathrendered) {
@@ -909,6 +943,14 @@ export default {
     this.readWatcher.disconnect();
     window.$(this.$refs.main).off('.notechange');
     delete store.unreadable[this.qn];
+    delete sentBoxes[this.qn];
+    if (this.submitting && this.$refs.thisqwrap) {
+      sentBoxes[this.qn] = Array.from(this.$refs.thisqwrap.querySelectorAll('input[name],select[name],textarea[name]'), el => ({
+        name: el.name,
+        value: el.value,
+        checked: el.type === 'radio' || el.type === 'checkbox' ? el.checked : undefined
+      }));
+    }
     actions.setRendered(this.qn, false);
   },
   watch: {
@@ -928,13 +970,9 @@ export default {
       flush: 'sync' // before the dialog opens
     },
     submitting: function (now) {
-      const wrap = this.$refs.thisqwrap;
-      if (wrap) {
-        // a change made while the answer is on its way would be lost when the reply comes. Someone still typing when
-        // the time ran out is not thrown out of the box
-        wrap.inert = now && !wrap.contains(document.activeElement);
-      }
+      this.lockBoxes();
       if (!now) {
+        delete sentBoxes[this.qn];
         this.pressed = false;
         if (this.focusBack && store.saveFailed) {
           this.focusBack.focus({ preventScroll: true }); // nothing came back, so go on where it was

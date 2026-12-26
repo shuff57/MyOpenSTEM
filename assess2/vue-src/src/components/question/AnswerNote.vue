@@ -12,9 +12,6 @@
     <button v-if="unsaved" type="button" class="secondary" @click="save">
       {{ $t('header-work_save') }}
     </button>
-    <button v-if="slow && canResend" type="button" class="secondary" @click="sendAgain">
-      {{ $t('answer-send_again') }}
-    </button>
     <!-- the tip of the answer box, from the question itself. Once open, it and the most room the words had stay while
       the answer is typed and saved: closing or shrinking by itself, it would pull the button from under a press -->
     <div v-if="helpShown" class="answer-more-text" v-html="more"></div>
@@ -25,8 +22,7 @@
 // The one line under an answer: what to type, whether it is saved, and why a press sent nothing.
 import { store, actions } from '@/basicstore';
 import Icons from '@/components/widgets/Icons.vue';
-
-const SLOW_AFTER = 5000;
+import { comesBack } from '@/mixins/comesBack';
 
 export default {
   name: 'AnswerNote',
@@ -41,7 +37,6 @@ export default {
   props: ['qn', 'hint', 'reserve', 'saves', 'result', 'note', 'more', 'unreadable', 'noTry'],
   data: function () {
     return {
-      slow: false,
       open: false,
       room: 0,
       savedHere: false
@@ -49,20 +44,31 @@ export default {
   },
   computed: {
     sending () {
-      return store.submittingQns.includes(this.qn);
+      return store.turningIn || store.submittingQns.includes(this.qn);
+    },
+    otherSending () {
+      // the answer to another question is still on its way: the button here waits for it, and so does saving
+      if (this.sending || store.submittingQns.length !== 1 || store.assessInfo.displaymethod !== 'skip') {
+        return '';
+      }
+      const qn = store.submittingQns[0];
+      return this.$t(!store.autoSaving && comesBack(store.assessInfo.questions[qn]) ? 'answer-other_checking' : 'answer-other_sending', { n: qn + 1 });
     },
     helpShown () {
       return !!this.more && this.open && !this.result;
-    },
-    canResend () {
-      return store.canResend;
     },
     slowText () {
       if (store.autoSaving) {
         // it has not left yet: it waits for a save that is still out
         return store.turningIn ? 'answer-slow_save_turn_in' : 'answer-slow_save';
       }
-      return store.turningIn ? 'answer-slow_turn_in' : this.canResend ? 'answer-slow_resend' : 'answer-slow';
+      if (store.turningIn) {
+        return 'answer-slow_turn_in';
+      }
+      if (store.assessInfo.displaymethod !== 'skip' || store.assessInfo.questions.length < 2) {
+        return 'answer-slow';
+      }
+      return comesBack(store.assessInfo.questions[this.qn]) ? 'answer-slow_checking' : 'answer-slow_sending';
     },
     waiting () {
       return store.autosaveQueue.hasOwnProperty(this.qn);
@@ -81,7 +87,7 @@ export default {
     },
     savedText () {
       if (!this.saves || this.sending || this.note !== null || this.unsaved || store.unreadable[this.qn] ||
-        this.waiting || this.result
+        this.waiting || this.result || this.otherSending
       ) {
         return '';
       }
@@ -96,7 +102,7 @@ export default {
     },
     text () {
       if (this.sending) {
-        return this.slow ? this.$t(this.slowText) : ''; // until then its button says so
+        return store.slowReply ? this.$t(this.slowText) : ''; // until then its button says so
       }
       if (this.note !== null) {
         return (this.unreadable ? this.unreadable + ' ' : '') + this.$t('answer-' + this.note.kind) +
@@ -112,6 +118,9 @@ export default {
       if (store.unreadable[this.qn]) {
         return ''; // the box says what is wrong
       }
+      if (this.otherSending) {
+        return this.otherSending;
+      }
       if (this.saves) {
         if (this.waiting) {
           return this.$t('header-work_saving');
@@ -125,11 +134,8 @@ export default {
   },
   watch: {
     sending (now) {
-      window.clearTimeout(this.clock);
-      this.slow = false;
       if (now) {
         this.savedHere = false;
-        this.clock = window.setTimeout(() => { this.slow = true; }, SLOW_AFTER);
       }
     },
     waiting (now) {
@@ -143,13 +149,7 @@ export default {
   methods: {
     save () {
       actions.submitAutosave(true);
-    },
-    sendAgain () {
-      actions.resendAnswer();
     }
-  },
-  beforeUnmount () {
-    window.clearTimeout(this.clock);
   }
 };
 </script>

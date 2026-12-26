@@ -79,7 +79,7 @@
           {{ $t(turningIn ? 'header-turning_in' : 'header-turn_in_quiz') }}
         </button>
         <span role="status" class="completion-summary">{{ turnInNote }}</span>
-        <button v-if = "qn > 0" type="button" role="link" class="linkbutton" :disabled="turningIn" @click="$router.push('/skip/' + qn)">
+        <button v-if = "qn > 0" type="button" role="link" class="linkbutton" :disabled="turningIn && !slowReply" @click="$router.push('/skip/' + qn)">
           {{ $t('question-previous') }}
         </button>
       </div>
@@ -139,6 +139,9 @@ export default {
     },
     turningIn () {
       return store.turningIn;
+    },
+    slowReply () {
+      return store.slowReply;
     },
     showDetails () {
       return store.showDetails && store.detailsQn !== null;

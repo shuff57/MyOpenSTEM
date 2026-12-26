@@ -4,14 +4,14 @@
       <div id="skip-question-select"
         role="navigation" :aria-label="$t('regions-qnav')"
       >
-          <ol v-if="useSteps" class="qsteps" :class="{ sending: sending }">
+          <ol v-if="useSteps" class="qsteps" :class="{ sending: held }">
             <li v-for="option in navOptions" :key="option.dispqn">
               <router-link
                 :to="option.internallink"
                 class="qstep"
                 :class="{ 'qstep-answered': stepMark(option) === 'answered' }"
                 :aria-current="option.dispqn === dispqn ? 'step' : null"
-                :aria-disabled="sending ? 'true' : null"
+                :aria-disabled="held ? 'true' : null"
                 @click.capture="holdWhileSending"
               >
                 <span class="sr-only">{{ stepName(option) }}</span>
@@ -128,8 +128,9 @@ export default {
       }
       return store.assessInfo.questions[this.qn];
     },
-    sending () {
-      return store.submittingQns.length > 0;
+    held () {
+      // as with "Skip for now": until the page says that the connection is slow
+      return store.submittingQns.length > 0 && !store.slowReply;
     },
     dispqn () {
       return parseInt(this.qn) + 1;
@@ -232,8 +233,7 @@ export default {
   },
   methods: {
     holdWhileSending (event) {
-      // the next question could not load before the answer on its way is back
-      if (this.sending) {
+      if (this.held) {
         event.preventDefault();
         event.stopPropagation();
       }

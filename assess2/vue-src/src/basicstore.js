@@ -1,4 +1,4 @@
-import { reactive, nextTick } from 'vue';
+import { reactive, nextTick, watch } from 'vue';
 import Router from './router';
 import { mapInterquestionTexts, mapInterquestionPages } from '@/mixins/maptexts';
 
@@ -15,7 +15,7 @@ export const store = reactive({
   saveFailed: false,
   submittingQns: [],
   turningIn: false, // the whole assignment is on its way, not one answer
-  canResend: false, // no reply for a while: the same answer may be sent once more
+  slowReply: false, // what was sent has had no reply for a while
   unreadable: {}, // questions on screen whose answer box says it can't be read
   errorMsg: null,
   confirmObj: null,
@@ -57,13 +57,21 @@ export const store = reactive({
 });
 
 // non-reactive state: nothing renders or watches these
+// one clock for the whole page, so it runs on when the student goes to another question or leaves this one and comes back
+const SLOW_AFTER = 5000;
+let slowTimer = null;
+watch(() => store.submittingQns.length > 0, (sending) => {
+  window.clearTimeout(slowTimer);
+  store.slowReply = false;
+  if (sending) {
+    slowTimer = window.setTimeout(() => { store.slowReply = true; }, SLOW_AFTER);
+  }
+});
+
 let autosaveTimer = null;
 let timelimitTimer = null;
 let enddateTimer = null;
 let showworkTimer = null;
-let resendTimer = null;
-let sendAgain = null; // sends the answer that waits for its reply once more, unchanged
-const RESEND_AFTER = 10000;
 const lastLoadedTimes = [];
 
 // single-session heartbeat state
@@ -611,13 +619,19 @@ export const actions = {
     }
     this.addAutosaveData(data, Object.keys(changedQuestions));
 
-    this.sendAnswer(data, qns.length === 1 && !endattempt)
-      .done((response, sentTwice) => {
-        // the first copy was scored and only its reply was lost: this is that result
-        const isFirstResult = sentTwice && response.error === 'already_submitted';
-        if (isFirstResult) {
-          delete response.error;
-        }
+    window.$.ajax({
+      url: store.APIbase + 'scorequestion.php' + store.queryString,
+      type: 'POST',
+      dataType: 'json',
+      data: data,
+      processData: false,
+      contentType: false,
+      xhrFields: {
+        withCredentials: true
+      },
+      crossDomain: true
+    })
+      .done(response => {
         if (response.hasOwnProperty('error')) {
           // nothing below was stored: do not let the page call it saved
           store.saveFailed = response.error !== 'already_submitted';
@@ -652,13 +666,6 @@ export const actions = {
 
         response = this.processSettings(response);
         this.copySettings(response);
-        if (isFirstResult) {
-          nextTick(() => {
-            if (!this.showsAnswer(qns[0], data)) {
-              this.handleError('already_submitted'); // it was answered in another window instead
-            }
-          });
-        }
 
         // update tree reader with score
         if (!store.assessInfo.in_practice && window.inTreeReader) {
@@ -714,79 +721,6 @@ export const actions = {
         // the 100ms timer has cleared what was just sent; send anything still waiting
         this.ensureAutosave();
       });
-  },
-  /*
-   * Sends one or more answers to be scored. When no reply comes, resendAnswer sends the very same data again. The
-   * server locks the student's record and compares how many tries the page knew of, so whichever copy is second is
-   * refused before anything is scored or saved. The first reply that settles it counts, later ones are ignored.
-   */
-  sendAnswer (data, mayRepeat) {
-    const reply = window.$.Deferred();
-    let sent = 0;
-    let waiting = 0;
-    const send = () => {
-      sent++;
-      waiting++;
-      window.$.ajax({
-        url: store.APIbase + 'scorequestion.php' + store.queryString,
-        type: 'POST',
-        dataType: 'json',
-        data: data,
-        processData: false,
-        contentType: false,
-        xhrFields: {
-          withCredentials: true
-        },
-        crossDomain: true
-      })
-        .done(response => {
-          waiting--;
-          if (waiting > 0 && response.hasOwnProperty('error') && response.error !== 'already_submitted') {
-            return; // the other copy may still do better
-          }
-          reply.resolve(response, sent > 1);
-        })
-        .fail((...why) => {
-          waiting--;
-          if (waiting === 0) {
-            reply.reject(...why);
-          }
-        });
-    };
-    const offer = () => {
-      window.clearTimeout(resendTimer);
-      store.canResend = false;
-      resendTimer = window.setTimeout(() => { store.canResend = true; }, RESEND_AFTER);
-    };
-    send();
-    // a file is slow by itself, and a second copy would only make it slower
-    if (mayRepeat && !['drill', 'livepoll'].includes(store.assessInfo.displaymethod) &&
-      ![...data.values()].some(value => value instanceof File)
-    ) {
-      offer();
-      sendAgain = () => {
-        offer();
-        send();
-      };
-    }
-    reply.always(() => {
-      window.clearTimeout(resendTimer);
-      store.canResend = false;
-      sendAgain = null;
-    });
-    return reply;
-  },
-  resendAnswer () {
-    if (store.canResend && sendAgain) {
-      sendAgain();
-    }
-  },
-  showsAnswer (qn, data) {
-    // whether the boxes of a question hold what was sent
-    const boxes = [...document.querySelectorAll('#questionwrap' + qn + ' :is(input,select,textarea)')];
-    const sent = [...data.entries()].filter(([name]) => /^qn\d+(-\d+)?$/.test(name) && boxes.some(el => el.name === name));
-    return sent.length > 0 && sent.every(([name, value]) => boxes.some(el => el.name === name &&
-      (el.type === 'radio' || el.type === 'checkbox' ? el.checked && el.value === value : el.value.trim() === value.trim())));
   },
   gotoSummary () {
     const hasShowWorkAfter = this.getHasShowworkAfter();

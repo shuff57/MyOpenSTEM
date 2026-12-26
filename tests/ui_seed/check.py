@@ -2311,100 +2311,152 @@ def check_send_once(browser):
         restore()
 
 
-def check_send_again(browser):
-    """With no reply for ten seconds a student may send the same answer again. Whichever copy arrives, in whichever order
-    and however late, it is scored once, uses one try, wipes nothing newer and its result is shown."""
+CHECKING_1 = re.compile("Question .?1.? is still being checked")
+
+
+def slow_line(page):
+    return page.locator(".answer-note", has_text="Slow connection. Still checking your answer. You can go on")
+
+
+def send_and_hold(page):
+    """Answers question 1. The first request to score is held back and later ones go through; returns all of them."""
+    sent = []
+
+    def route(request):
+        sent.append(request)
+        if len(sent) > 1:
+            request.continue_()
+    page.route("**/scorequestion.php*", route)
+    page.locator("#qn0").fill("16")
+    answer_button(page).click()
+    wait_until(page, lambda: sent, "the answer did not go out")
+    return sent
+
+
+def check_hung_check(browser):
+    """While the reply to an answer does not come, the page says so and lets the student go on, and never offers to send
+    it twice. When the reply comes the answer has counted once."""
     try:
-        for case in ("the reply was lost", "the first never arrived", "both arrive"):
+        for size in ("phone", "laptop"):
             restore()
-            context, page = open_page(browser, "laptop" if case != "both arrive" else "phone", "jprice")
-            start(page, 4)
-            again = page.get_by_role("button", name="Send again")
-            if case == "the first never arrived":  # with a save of the second question riding along
-                page.click("a.qstep[href$='/skip/2']")
-                page.locator("#qn1").fill("5")
-                page.click("a.qstep[href$='/skip/1']")
-            held = []
-
-            def route(request):
-                if held:
-                    return request.continue_()
-                held.append(request)
-                if case == "the reply was lost":
-                    request.fetch()  # it is scored, and nobody hears of it
-            page.route("**/scorequestion.php*", route)
-            page.locator("#qn0").fill("16")
-            page.locator("#qn0").press("Enter")
-            page.locator(".answer-note", has_text="Slow connection. Keep this page open").wait_for()
+            context, page = open_page(browser, size, "jprice")
+            go(page, "/assess2/?cid=1&aid=4")
+            page.get_by_role("button", name="Start homework").click()
+            page.locator("#qn0").wait_for()
+            held = send_and_hold(page)
+            skip = page.get_by_role("link", name="Skip for now")
+            assert skip.is_disabled(), "the student is not asked to wait for the result first"
+            slow_line(page).wait_for()
+            assert overflow(page) <= 0
             assert not re.search(r"\d", said(page)), "it counts the seconds: " + said(page)
-            assert again.count() == 0, "it can be sent again at once"
-            assert page.locator("#questionwrap0").evaluate("e => e.inert"), "the answer can be changed while it is out"
-            assert page.get_by_role("link", name="Skip for now").is_disabled(), "the student can leave in mid-send"
-            page.wait_for_timeout(300)
-            if case == "the reply was lost":
-                assert tries() == [1], "the first copy was not scored"
-            if case == "the first never arrived":
-                assert "qn1" in held[0].request.post_data, "the other question's save did not go along"
-            again.click()
-            if case == "both arrive":
-                held[0].continue_()
-            page.locator(".scoreresult", has_text=re.compile("2.? tries left")).wait_for()
-            page.wait_for_timeout(1500)
-            assert tries() == [1], "%s: the tries are %s" % (case, tries())
-            assert page.locator("[role=dialog], [role=alertdialog]").count() == 0, case + ": a message covers the result"
-            assert page.locator("#qn0").input_value() == "16" and not page.locator("#questionwrap0").evaluate("e => e.inert")
+            page.wait_for_timeout(6000)  # longer than it once took to offer a second copy
+            assert page.get_by_role("button", name=re.compile("again", re.I)).count() == 0, "it can be sent again"
+            assert page.get_by_role("button", name="Checking...").is_disabled()
+            assert skip.is_enabled(), "there is no way on"
 
+            # out of the assignment and back in: the same answer, the same lock, the same words
+            page.go_back()
+            page.get_by_role("button", name=re.compile("^(Start|Resume) homework")).wait_for()
+            page.go_forward()
+            slow_line(page).wait_for(timeout=3000)
+            assert page.locator("#qn0").input_value() == "16", "the answer is gone from its box"
+            assert page.locator("#questionwrap0").evaluate("e => e.inert"), "it can be changed while it is out"
+            assert page.get_by_role("button", name="Checking...").is_disabled() and skip.is_enabled()
+
+            # to a question that is not loaded yet, back, and there again by its number
+            skip.click()
+            opens = page.get_by_role("status").filter(has_text="This question opens right after that.")
+            opens.wait_for()
+            assert CHECKING_1.search(opens.inner_text()), opens.inner_text()
+            page.go_back()
+            slow_line(page).wait_for(timeout=3000)
+            page.click("a.qstep[href$='/skip/2']")
+            opens.wait_for()
+
+            held[0].continue_()
+            page.locator("#qn1").wait_for()
+            page.wait_for_timeout(1000)
+            assert len(held) == 1, "it was sent %d times" % len(held)
+            assert tries() == [1], tries()
+            assert page.url.endswith("/skip/2"), "the reply took the student away: " + page.url
+            assert page.locator("[role=dialog], [role=alertdialog]").count() == 0
+            assert "Try again" in page.locator("a.qstep[href$='/skip/1']").inner_text(), "question 1 does not show its result"
+            page.click("a.qstep[href$='/skip/1']")
+            page.locator(".scoreresult:visible", has_text=re.compile("2.? tries left")).wait_for()
+            assert page.locator("#qn0").input_value() == "16" and not page.locator("#questionwrap0").evaluate("e => e.inert")
             page.locator("#qn0").fill("4")
             answer_button(page).click()
-            page.locator(".scoreresult", has_text="Correct").wait_for()
-            if case == "the first never arrived":
-                page.click("a.qstep[href$='/skip/2']")
-                page.locator("#qn1").fill("7")
-                page.locator("#qn1").press("Tab")
-                wait_until(page, lambda: saved_boxes(qn=1).get("qn1") == "7", "the newer save was not made")
-                before = record(4, 4)
-                with page.expect_response(lambda reply: "scorequestion" in reply.url) as late:
-                    held[0].continue_()  # the first copy gets there at last
-                assert late.value.json().get("error") == "already_submitted", late.value.text()[:200]
-                assert record(4, 4) == before, "a late copy changed what the server holds"
-                assert page.locator("#qn1").input_value() == "7"
-                assert page.locator("[role=dialog], [role=alertdialog]").count() == 0, "the late copy is an error to the student"
-            assert tries() == [2] and record(4, 4)[0] > 0, "%s: %s" % (case, tries())
+            page.locator(".scoreresult:visible", has_text="Correct").wait_for()
+            assert tries() == [2] and record(4, 4)[0] > 0, tries()
             context.close()
 
-        # every copy failed: it says so, the answer is still there and can be sent
+    finally:
         restore()
-        context, page = open_page(browser, "laptop", "jprice")
-        start(page, 4)
-        page.route("**/scorequestion.php*", lambda route: route.abort())
-        page.locator("#qn0").fill("16")
-        page.locator("#qn0").press("Enter")
-        page.get_by_text("The site is not responding").wait_for()
-        page.keyboard.press("Escape")
-        assert page.locator("#qn0").input_value() == "16" and not page.locator("#questionwrap0").evaluate("e => e.inert")
-        page.unroute("**/scorequestion.php*")
-        page.locator("#qn0").press("Enter")
-        page.locator(".scoreresult", has_text=re.compile("2.? tries left")).wait_for()
-        assert tries() == [1], tries()
-        context.close()
 
-        # answered in another window while this one waited: then it is not taken for this answer's result
+
+def check_answer_during_hung_check(browser):
+    """What is entered in another question while a check hangs is saved afterwards, whether the reply comes or not, and
+    the answer that was out is still in its box."""
+    try:
+        for reply in ("comes", "fails"):
+            restore()
+            context, page = open_page(browser, "laptop", "jprice")
+            start(page, 4)
+            page.click("a.qstep[href$='/skip/2']")
+            page.locator("#qn1").wait_for()
+            page.click("a.qstep[href$='/skip/1']")
+            held = send_and_hold(page)
+            slow_line(page).wait_for()
+            page.get_by_role("link", name="Skip for now").click()
+            note = page.locator(".answer-note", has_text="What you enter here is saved after that.")
+            note.wait_for()
+            assert CHECKING_1.search(note.inner_text()), note.inner_text()
+            page.locator("#qn1").fill("5")
+            page.locator("#qn1").press("Tab")
+            assert answer_button(page).is_disabled(), "a second answer can be sent while the first is out"
+            page.wait_for_timeout(1000)
+            if reply == "comes":
+                held[0].continue_()
+            else:
+                held[0].abort()
+                page.get_by_text("The site is not responding").wait_for()
+                page.keyboard.press("Escape")
+            wait_until(page, lambda: saved_boxes(qn=1).get("qn1") == "5", "what was typed meanwhile was not saved")
+            assert page.locator("#qn1").input_value() == "5" and page.url.endswith("/skip/2")
+            page.click("a.qstep[href$='/skip/1']")
+            assert page.locator("#qn0").input_value() == "16", "the answer is gone from its box"
+            if reply == "fails":
+                answer_button(page).click()
+            page.locator(".scoreresult:visible", has_text=re.compile("2.? tries left")).wait_for()
+            assert tries() == [1], tries()
+            page.click("a.qstep[href$='/skip/2']")
+            answer_button(page).click()
+            page.locator(".scoreresult:visible", has_text="Correct").wait_for()
+            context.close()
+
+    finally:
         restore()
+
+
+def check_hung_turn_in(browser):
+    """While a quiz is being turned in over a slow connection the student may look at the questions, but not change them."""
+    try:
         context, page = open_page(browser, "laptop", "jprice")
-        start(page, 4)
-        other = context.new_page()
-        start(other, 4)
+        quiz_answered(page)
         held = []
-        page.route("**/scorequestion.php*", lambda route: route.continue_() if held else held.append(route))
-        page.locator("#qn0").fill("16")
-        answer_button(page).click()
-        wait_until(page, lambda: held, "the answer did not go out")
-        other.locator("#qn0").fill("4")
-        answer_button(other).click()
-        other.locator(".scoreresult", has_text="Correct").wait_for()
-        page.get_by_role("button", name="Send again").click()
-        page.get_by_role("dialog").get_by_text("You have submitted this assignment elsewhere").wait_for()
-        assert tries() == [1] and record(4, 4)[0] > 0, "the older answer counted: %s" % tries()
+        page.route("**/scorequestion.php*", lambda route: held.append(route))
+        page.locator(".turn-in-bar").get_by_role("button", name="Turn in quiz").click()
+        page.get_by_role("alertdialog").get_by_role("button", name="Turn in").click()
+        back = page.locator(".turn-in-bar").get_by_role("link", name="Previous question")
+        assert back.is_disabled()
+        page.locator(".answer-note", has_text="Slow connection. Keep this page open").wait_for()
+        back.click()
+        page.locator(".answer-note", has_text="Slow connection. Keep this page open").wait_for(timeout=3000)
+        assert page.locator(".question[id^=questionwrap]").evaluate_all("all => all.length === 4 && all.every(e => e.inert)"), "an answer can be changed after turning in"
+        assert page.locator(".turn-in-bar").get_by_role("button", name="Turning in...").is_disabled()
+        held[0].continue_()
+        page.get_by_role("heading", name=re.compile("^Turned in")).wait_for()
+        assert len(held) == 1 and len(record(3, 4)[2]["assess_versions"]) == 1, "it was turned in twice"
         context.close()
     finally:
         restore()
@@ -2454,6 +2506,7 @@ def check_homework_says(browser):
             page.get_by_role("dialog").get_by_text("Recorded score").wait_for()
             page.keyboard.press("Escape")
             page.get_by_role("dialog").wait_for(state="detached")
+            assert page.evaluate("document.activeElement.id") == "ltimenubutton", "the focus is lost after the dialog"
 
             page.locator("#qn0").fill("16")
             answer_button(page).click()

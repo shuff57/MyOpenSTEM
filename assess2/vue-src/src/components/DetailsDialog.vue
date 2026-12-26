@@ -43,6 +43,7 @@ export default {
     }
   },
   mounted () {
+    this.opener = document.activeElement;
     window.$(document).on('keyup.dialog', (event) => {
       if (event.key === 'Escape') {
         this.close();
@@ -54,6 +55,12 @@ export default {
   beforeUnmount () {
     window.$(document).off('keyup.dialog');
     this.dialog.destroy();
+  },
+  unmounted () {
+    // back to what opened it: the "…" button when it was a line of its menu, which is closed by now
+    const opener = this.opener.isConnected && this.opener !== document.body && !this.opener.closest('[role=menu]')
+      ? this.opener : document.getElementById('ltimenubutton');
+    opener?.focus();
   }
 };
 </script>
