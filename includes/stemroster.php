@@ -60,7 +60,7 @@ function stemRosterMore($cid, $rmode, $loginprompt, $hasPictures)
         }
     }
     $groups[_('In the list')] = $see;
-    return stemToolPanel(_('More'), $groups, 'stem-class-tools stem-roster-more', _('for this roster'));
+    return stemToolPanel(_('More for this roster'), $groups, 'stem-class-tools stem-roster-more');
 }
 
 /** [[href, label], ...] for the ways to add students besides typing their names */
@@ -135,9 +135,8 @@ function stemRosterMenu($cid, $line, $canMessage, $late)
     if (!isset($CFG['GEN']['noInstrUnenroll'])) {
         $items[] = '<a href="' . $list . 'action=unenroll&amp;uid=' . $uid . '">' . _('Unenroll') . '</a>';
     }
-    return '<details class="stem-roster-row-actions stem-menu-button noborder"><summary aria-label="'
-        . Sanitize::encodeStringForDisplay(sprintf(_('More for %s'), $line['FirstName'] . ' ' . $line['LastName']))
-        . '"><span class="stem-item-options" aria-hidden="true">&#8943;</span></summary><ul><li>'
+    return '<details class="stem-roster-row-actions stem-menu-button noborder"><summary>'
+        . stemMoreDots(sprintf(_('More for %s'), $line['FirstName'] . ' ' . $line['LastName'])) . '</summary><ul><li>'
         . implode('</li><li>', $items) . '</li></ul></details>';
 }
 
@@ -154,8 +153,8 @@ function stemRosterBar($cid, $canMessage, $anyLocked)
         $out .= '<button type="button" onclick="postWithSelform(\'Message\')">' . _('Message') . '</button>';
     }
     $out .= '<button type="submit" formaction="newsignins.php?cid=' . intval($cid) . '">' . _('New sign-in cards') . '</button>'
-        . '<span class="dropdown"><button type="button" class="dropdown-toggle arrow-down" id="dropdownMenuWithsel" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">'
-        . _('More') . '<span class="sr-only"> ' . _('for the ticked students') . '</span></button>'
+        . '<span class="dropdown"><button type="button" class="dropdown-toggle" id="dropdownMenuWithsel" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">'
+        . stemMoreDots(_('More for the ticked students')) . '</button>'
         . '<ul class="dropdown-menu" role="menu" aria-labelledby="dropdownMenuWithsel">';
     if (!isset($CFG['GEN']['noEmailButton'])) {
         $out .= $post('E-mail', _('Email'));

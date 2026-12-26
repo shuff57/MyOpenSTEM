@@ -672,6 +672,7 @@ if ($hasusername) {
      */
     $FCMtoken = $line['FCMtoken'];
     $userfullname = strip_tags($line['FirstName'] . ' ' . $line['LastName']);
+    $userfirstname = strip_tags($line['FirstName']);
     $inInstrStuView = false;
     if (!isset($_SESSION['userprefs']) && strpos(basename($_SERVER['PHP_SELF']), 'upgrade.php') === false) {
         //userprefs are missing!  They should be defined from initial session setup

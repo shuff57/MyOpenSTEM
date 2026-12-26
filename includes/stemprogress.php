@@ -350,14 +350,15 @@ function stemWaitingUrl($cid, $item)
  * @param string $root  path from the page to the site root
  * @param string $where words for a screen reader that say which work, when it is not the whole class's
  */
-function stemGradeButton($list, $cid, $root, $class = 'abutton primary stem-grade-now', $where = '')
+function stemGradeButton($list, $cid, $root, $class = 'abutton primary stem-grade-now', $where = '', $words = '')
 {
     if (count($list) == 0) {
         return '';
     }
-    $said = $where === '' ? sprintf(_('Grade work (%d waiting)'), count($list)) : sprintf(_('Grade work (%d)'), count($list)) . ' ' . $where;
+    $shown = $words === '' ? sprintf(_('Grade work (%d)'), count($list)) : $words;
+    $said = $where === '' && $words === '' ? sprintf(_('Grade work (%d waiting)'), count($list)) : trim($shown . ' ' . $where);
     return '<a class="' . $class . '" href="' . Sanitize::encodeStringForDisplay($root . stemWaitingUrl($cid, reset($list)))
-        . '" aria-label="' . Sanitize::encodeStringForDisplay($said) . '">' . sprintf(_('Grade work (%d)'), count($list)) . '</a>';
+        . '" aria-label="' . Sanitize::encodeStringForDisplay($said) . '">' . $shown . '</a>';
 }
 
 /** "Question 1", or "Attempt 2, Questions 1, 3" when a student has more than one */
@@ -392,7 +393,7 @@ function stemWaitingHtml($list, $cid)
         $out .= '<section class="stem-waiting" aria-labelledby="waiting-' . $aid . '"><div class="stem-waiting-head"><div><h2 id="waiting-' . $aid . '">'
             . $name . '</h2><p>' . stemBits($facts) . '</p>'
             . ($ask === '' ? '' : '<p class="stem-waiting-asked">' . Sanitize::encodeStringForDisplay($ask) . '</p>') . '</div>'
-            . stemGradeButton($items, $cid, '../', 'abutton' . ($out === '' ? ' primary' : ''), count($byAid) > 1 ? sprintf(_('in %s'), $items[0]['assignment']) : '')
+            . stemGradeButton($items, $cid, '../', 'abutton' . ($out === '' ? ' primary' : ''), count($byAid) > 1 ? sprintf(_('in %s'), $items[0]['assignment']) : '', _('Start grading'))
             . '</div><ul>';
         foreach ($items as $item) {
             $out .= '<li><a href="../' . Sanitize::encodeStringForDisplay(stemWaitingUrl($cid, $item)) . '">'
@@ -757,13 +758,13 @@ function stemHelpActions($cid, $row, $canMessage, $moreTime = '', $menu = false)
     if ($moreTime !== '') {
         $does[] = [$moreTime, _('Give more time')];
     }
+    $menu = $menu && count($does) > 1; // one thing to do needs no menu
     $out = '';
     foreach ($does as [$url, $words]) {
         $out .= ($menu ? '<li><a' : '<a class="abutton"') . ' href="' . Sanitize::encodeStringForDisplay($url) . '">' . $words
             . '<span class="sr-only"> ' . Sanitize::encodeStringForDisplay($row['name']) . '</span></a>' . ($menu ? '</li>' : '');
     }
-    return $out === '' || !$menu ? $out : '<details class="stem-menu-button noborder"><summary><span class="stem-item-options" aria-hidden="true">&#8943;</span>'
-        . '<span class="sr-only">' . Sanitize::encodeStringForDisplay(sprintf(_('More for %s'), $row['name'])) . '</span></summary>'
+    return $out === '' || !$menu ? $out : '<details class="stem-menu-button noborder"><summary>' . stemMoreDots(sprintf(_('More for %s'), $row['name'])) . '</summary>'
         . '<div class="stem-tool-panel"><ul>' . $out . '</ul></div></details>';
 }
 
@@ -823,8 +824,7 @@ function stemAssignedNotice($cid, $aid, $items, $className, $noStudents = false)
         // the app may have picked this date, so changing it is one press away
         $line = $row['enddate'] < 2000000000 ? sprintf(_('%1$s is assigned to %2$s, due %3$s.'), $name, $class, stemDate($row['enddate']))
             : sprintf(_('%1$s is assigned to %2$s, with no due date.'), $name, $class);
-        $change = ' <a href="addassessment2.php?cid=' . (int) $cid . '&amp;id=' . (int) $aid . '">' . _('Change')
-            . '<span class="sr-only"> ' . _('the due date') . '</span></a>';
+        $change = ' <a href="addassessment2.php?cid=' . (int) $cid . '&amp;id=' . (int) $aid . '">' . _('Change due date') . '</a>';
     } else {
         $line = sprintf(_('%1$s is assigned to %2$s.'), $name, $class);
     }
@@ -835,7 +835,7 @@ function stemAssignedNotice($cid, $aid, $items, $className, $noStudents = false)
     if (stemInClosedFolder($items, (int) $row['itemid'])) {
         $said[] = _('It is in a folder your students can’t open right now.');
     }
-    $out = '<div class="stem-done stem-done-block" role="status"><span class="stem-done-mark" aria-hidden="true">&#10003;</span><div><p>'
+    $out = '<div class="stem-done" role="status"><p>'
         . $line . $change . '</p>';
     foreach ($said as $more) {
         $out .= '<p>' . $more . '</p>';
@@ -844,7 +844,7 @@ function stemAssignedNotice($cid, $aid, $items, $className, $noStudents = false)
         $out .= '<p>' . _('Add students so they can see it.') . '</p><p class="stem-done-next"><a class="abutton primary" href="addstudents.php?cid=' . (int) $cid . '">'
             . _('Add students') . '</a> <span>' . sprintf(_('Class setup: %1$d of %2$d done'), 2, 3) . '</span></p>';
     }
-    return $out . '</div></div>';
+    return $out . '</div>';
 }
 
 /**

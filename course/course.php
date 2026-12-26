@@ -809,7 +809,7 @@ if ($overwriteBody==1) {
        $stemActions = ob_get_clean();
    }
    if (isset($stemToolGroups)) {
-       $stemClassTools = stemToolPanel(_('More'), $stemToolGroups, 'stem-class-tools stem-add-menu', _('to add, and tools for this class'));
+       $stemClassTools = stemToolPanel(_('More to add, and tools for this class'), $stemToolGroups, 'stem-class-tools stem-add-menu');
    }
    if ($stemActions . $stemClassTools !== '') {
        echo '<div class="stem-title-actions">' . $stemActions . $stemClassTools . '</div>';
@@ -821,7 +821,7 @@ if ($overwriteBody==1) {
    }
    if (isset($_SESSION['stemjoined'])) { // said once, by actions.php?action=enroll
        if ($_SESSION['stemjoined']['cid'] == $cid) {
-           echo '<p class="stem-done stem-joined" role="status"><span class="stem-done-mark" aria-hidden="true">&#10003;</span> ',
+           echo '<p class="stem-done stem-joined" role="status">',
                sprintf($_SESSION['stemjoined']['new'] ? _('You joined %s.') : _('You are already in %s.'), Sanitize::encodeStringForDisplay($coursename));
            if ($stemTodo) { // the one to start with
                $stemFirst = array_reduce($stemTodo, function ($first, $w) {
@@ -864,7 +864,7 @@ if ($overwriteBody==1) {
            $courseTour[] = [
                'title' => _('See what students see'),
                'body' => $stemHeaderBrand !== null
-                   ? _('Open More and choose Student view to see the class from a student’s perspective. Choose Teacher view to return.')
+                   ? _('Press the three dots at the top and choose Student view to see the class from a student’s perspective. Choose Teacher view to return.')
                    : _('Choose Student in the class view controls. Choose Teacher to return.'),
                'action' => $inInstrStuView
                    ? [_('Return to teacher view'), "course.php?cid=$cid&quickview=off&teachview=1"]

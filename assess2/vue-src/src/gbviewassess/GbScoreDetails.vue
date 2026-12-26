@@ -70,7 +70,7 @@
         :id = "'qmore' + qn"
       >
         <template v-slot:button>
-          <icons name="more" size="medium" alt=""/>
+          <span class="stem-item-options" aria-hidden="true">⋯</span>
           <span class="sr-only">{{ $t('gradebook-more_for', { n: qn + 1 }) }}</span>
         </template>
       </menu-button>

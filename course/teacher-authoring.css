@@ -55,7 +55,7 @@ body.teacher-authoring-body {
 /* Surfaces and section hierarchy */
 .teacher-authoring .authoring-card {
     margin: 0 0 18px;
-    padding: 20px;
+    padding: 16px;
     background: var(--ta-surface);
     border: 1px solid var(--ta-border);
     border-radius: var(--stem-panel-radius, 12px);
@@ -99,17 +99,9 @@ body.teacher-authoring-body {
 .teacher-authoring .writer-toolbar .quickSaveNotice:not(:empty) {
     flex-basis: 100%;
 }
+/* the frame draws the box, its strip and its chevron */
 .teacher-authoring .writer-details {
-    padding: .65rem .85rem;
     margin-block: .75rem;
-    background: var(--ta-surface);
-    border: 1px solid var(--ta-border);
-    border-radius: var(--stem-panel-radius);
-}
-.teacher-authoring .writer-details > summary {
-    padding-block: .45rem;
-    cursor: pointer;
-    font-weight: 600;
 }
 .teacher-authoring.question-writer :is(#qtbox, #ccbox, #solutionwrapper) {
     min-width: 0;
@@ -163,12 +155,6 @@ body.teacher-authoring-body {
 /* Quick question builder */
 .teacher-authoring .quick-question-card {
     scroll-margin-top: 16px;
-}
-.teacher-authoring .quick-question-card > summary h2 {
-    display: inline;
-    margin: 0;
-    color: inherit;
-    font: inherit;
 }
 .teacher-authoring .quick-question-form {
     margin: 0;
@@ -248,17 +234,8 @@ body.teacher-authoring-body {
 .teacher-authoring .quick-question-form p {
     margin: 10px 0;
 }
-.teacher-authoring .quick-question-form details:not(.quick-question-card) {
+.teacher-authoring .quick-question-form details {
     margin: 12px 0;
-    padding: 10px 12px;
-    background: var(--ta-surface-muted);
-    border: 1px solid var(--ta-border);
-    border-radius: var(--ta-radius-small);
-}
-.teacher-authoring .quick-question-form details:not(.quick-question-card) summary {
-    min-height: 32px;
-    font-weight: 600;
-    cursor: pointer;
 }
 .teacher-authoring #quick-figure-preview {
     display: block;
@@ -444,6 +421,38 @@ body.teacher-authoring-body {
     text-align: left;
     vertical-align: bottom;
 }
+/* on a wide screen a list of questions reaches both edges of its card, and so does the bar under it */
+@media (min-width: 641px) {
+    .teacher-authoring .authoring-card :is(#curqtbl > table, #selq > table, #addbar[data-always]) {
+        inline-size: calc(100% + 32px);
+        max-inline-size: none;
+        margin-inline: -16px;
+    }
+    .teacher-authoring .authoring-card .authoring-table-wrap {
+        inline-size: calc(100% + 32px);
+        max-inline-size: none;
+        margin-inline: -16px;
+        padding-inline: 16px;
+    }
+    .teacher-authoring .authoring-card #addbar[data-always],
+    .teacher-authoring .authoring-card :is(#curqtbl, #selq) > table > * > tr > :first-child {
+        padding-inline-start: 16px;
+    }
+    .teacher-authoring .authoring-card #addbar[data-always],
+    .teacher-authoring .authoring-card :is(#curqtbl, #selq) > table > * > tr > :last-child {
+        padding-inline-end: 16px;
+    }
+    /* locked questions have nothing over their headings */
+    .teacher-authoring .authoring-card:has(table.stem-started) {
+        padding-block-start: 0;
+    }
+    .teacher-authoring table.stem-started > thead > tr > :first-child {
+        border-start-start-radius: calc(var(--stem-panel-radius, 12px) - 1px);
+    }
+    .teacher-authoring table.stem-started > thead > tr > :last-child {
+        border-start-end-radius: calc(var(--stem-panel-radius, 12px) - 1px);
+    }
+}
 .teacher-authoring table.gb tbody td {
     padding: 10px 8px;
     border-bottom: 1px solid var(--ta-border);
@@ -507,10 +516,6 @@ body.teacher-authoring-body {
 .teacher-authoring #qsearchbarswrap {
     max-width: none;
 }
-.teacher-authoring .searchbar {
-    align-items: stretch;
-    gap: 6px;
-}
 .teacher-authoring table.zebra tbody tr:nth-of-type(even) {
     background-color: transparent;
 }
@@ -528,7 +533,7 @@ body.teacher-authoring-body {
 }
 .teacher-authoring #addbar {
     align-items: center;
-    gap: 6px;
+    gap: 8px;
 }
 .teacher-authoring #addbar:not(.sr-only) {
     display: flex;
@@ -700,11 +705,10 @@ body.teacher-authoring-body {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: .5rem 1rem;
+    margin-block-end: 1rem;
 }
 .stem-paper-shell .midwrapper .stem-locked > p { max-width: none; margin: 0; padding: 0; }
-.teacher-authoring .stem-locked > p:first-child { flex: 1 1 18rem; }
 .teacher-authoring .stem-locked-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .stem-paper-shell .midwrapper .stem-locked-actions > * { margin: 0; }
 
@@ -760,6 +764,6 @@ body.teacher-authoring-body {
     .stem-paper-shell .teacher-authoring #searchbtngrp { flex: none; }
     .stem-paper-shell .midwrapper .teacher-authoring #searchbtngrp > button { padding-inline: .6rem; }
 }
-/* one word at the end of a line, with the room of a button around it */
-#stem-library-change { position: relative; }
+/* words at the end of a line, with the room of a button around them */
+#stem-library-change { position: relative; white-space: nowrap; }
 #stem-library-change::before { content: ""; position: absolute; inset: -10px -8px; }

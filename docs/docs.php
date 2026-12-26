@@ -2,7 +2,7 @@
 $nologo = true;
 $dbsetup = true; //prevents connection to database
 require_once "../init_without_validate.php";
-$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/infopages.css?v=121326\" type=\"text/css\">\n";
+$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/infopages.css?v=122701\" type=\"text/css\">\n";
 require_once "../header.php";
 $pagetitle = "Documentation";
 require_once (isset($CFG['GEN']['diagincludepath'])?$CFG['GEN']['diagincludepath']:'../')."infoheader.php";

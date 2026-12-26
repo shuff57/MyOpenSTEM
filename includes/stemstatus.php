@@ -561,7 +561,7 @@ function stemMissedSection($missed, $id, $heading, $root, $classes)
         }
         if (!empty($m['url'])) {
             $does[] = [$root . $m['url'], _('Practice')];
-            $meta[] = _('Practice won’t count');
+            $meta[] = _('Practice doesn’t change your grade');
         }
         $out .= stemWorkRow($m['name'], stemBits($meta), $does, 'stem-missed-name', count($does) - 1);
     }

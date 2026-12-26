@@ -73,8 +73,8 @@ closed-latepass_needed =
         [one] You can redeem one LatePass to reopen this assignment until {$date}
         *[other] You can redeem {$n} LatePasses to reopen this assignment until {$date}
     }
-closed-practice_no_latepass = This assignment is now open for un-graded practice.
-closed-practice_w_latepass = You can also open the assignment for un-graded practice.
+closed-practice_no_latepass = You can still open this assignment for practice. It doesn’t change your grade.
+closed-practice_w_latepass = You can also open it for practice. It doesn’t change your grade.
 closed-will_block_latepass = If you do so, you will not be able to later use a LatePass.
 closed-confirm = Are you SURE you want to do this? If you do, you will not be able to later use a LatePass.
 closed-can_view_scored = You can review your scored assignment.
@@ -102,7 +102,7 @@ duedialog-bya_unsubmitted = This assignment attempt has not been submitted for g
 duedialog-submitnow = Submit for grading
 
 # Set list
-setlist-practice = This assignment is in un-graded practice mode.
+setlist-practice = This is practice. It doesn’t change your grade.
 setlist-due_at = Due {$date}
 setlist-questions =
     { $n ->
@@ -753,7 +753,7 @@ gradebook-graded_of = { $total ->
     [one] { $done } of 1 question graded.
    *[other] { $done } of { $total } questions graded.
 }
-gradebook-more = More
+gradebook-more = More about this work
 gradebook-add_general = Feedback on the whole assignment
 gradebook-back_waiting = Back to Grade work
 gradebook-save_grade_next = Save and grade next: { $name }
@@ -772,7 +772,6 @@ gradebook-view_as_stu = View as student
 gradebook-print = Print version
 gradebook-filters = Filters and Options
 gradebook-hide = Hide
-gradebook-show = Show
 gradebook-hide_perfect = Score = 100% (before penalties)
 gradebook-hide_100 = Score ≥ 100% (after penalties)
 gradebook-hide_nonzero = 0 < score < 100% (before penalties)
@@ -889,4 +888,4 @@ latepass-reason6 = LatePasses cannot be used because you do not have enough Late
 latepass-reason7 = LatePasses cannot be used because you have opened this assignment in Practice Mode, and that blocks use of LatePasses.
 latepass-reason8 = LatePasses cannot be used because you have reviewed this assignment in the Gradebook, and that blocks use of LatePasses.
 latepass-reason9 = LatePasses cannot be used because you are out of attempts.
-latepass-reason10 = LatePasses cannot be used because the late penalty is already 100% or more.`;window.stemWords=(function(){function e(e){return typeof window._==`function`?window._(e):e}function t(e,t,n){var r=t>0?Math.round(1e8*e/t)/1e6:0,i=Math.round(r);return[5*Math.ceil(r/5)].concat(n||[]).forEach(function(e){r<e&&e<=i&&(i=Math.floor(r))}),i+`%`}function n(e){return isNaN(e)||e===``||e===null?e:Math.round(e*1e3)/1e3}function r(t,r){return isNaN(t)?String(t):e(`%1 of %2`).replace(`%1`,n(t)).replace(`%2`,n(r))}function i(e,n,i){return r(e,n)+(n>0&&!isNaN(e)?` (`+t(e,n,i)+`)`:``)}return{percent:t,points:r,score:i}})();var ud={install(e){let{score:t,points:n,percent:r}=window.stemWords;Object.assign(e.config.globalProperties,{$score:t,$points:n,$percent:r})}},dd=new uu(`en`);dd.addResource(new Fu(ld));var fd=sd({bundles:[dd]});async function pd(e){let t=await Rl(Object.assign({"./locales/de.ftl":()=>sl(()=>import(`./de.js?v=DGJGD0HD`),[],import.meta.url),"./locales/en.ftl":()=>sl(()=>Promise.resolve().then(()=>cd),void 0,import.meta.url)}),`./locales/${e}.ftl?raw`,3),n=new uu(e);n.addResource(new Fu(t.default)),fd.bundles=[n,dd]}var md=document.getElementsByTagName(`html`)[0].getAttribute(`lang`).substring(0,2);md!==`en`&&pd(md);export{$t as $,sr as A,Hn as B,Cs as C,Ns as D,Bo as E,q as F,ei as G,Tn as H,ja as I,Zr as J,ti as K,Y as L,J as M,Ca as N,js as O,X as P,Wt as Q,wr as R,xs as S,bs as T,K as U,Ia as V,Vn as W,Rn as X,Kn as Y,zn as Z,cc as _,pl as a,A as at,So as b,sl as c,Kc as d,Gt as et,Bc as f,fc as g,_c as h,Ol as i,me as it,ao as j,U as k,el as l,Fc as m,ud as n,rn as nt,ll as o,Ic as p,Yr as q,Ll as r,k as rt,cl as s,fd as t,en as tt,Xc as u,sc as v,ws as w,Ls as x,Bs as y,oo as z};
+latepass-reason10 = LatePasses cannot be used because the late penalty is already 100% or more.`;window.stemWords=(function(){function e(e){return typeof window._==`function`?window._(e):e}function t(e,t,n){var r=t>0?Math.round(1e8*e/t)/1e6:0,i=Math.round(r);return[5*Math.ceil(r/5)].concat(n||[]).forEach(function(e){r<e&&e<=i&&(i=Math.floor(r))}),i+`%`}function n(e){return isNaN(e)||e===``||e===null?e:Math.round(e*1e3)/1e3}function r(t,r){return isNaN(t)?String(t):e(`%1 of %2`).replace(`%1`,n(t)).replace(`%2`,n(r))}function i(e,n,i){return r(e,n)+(n>0&&!isNaN(e)?` (`+t(e,n,i)+`)`:``)}return{percent:t,points:r,score:i}})();var ud={install(e){let{score:t,points:n,percent:r}=window.stemWords;Object.assign(e.config.globalProperties,{$score:t,$points:n,$percent:r})}},dd=new uu(`en`);dd.addResource(new Fu(ld));var fd=sd({bundles:[dd]});async function pd(e){let t=await Rl(Object.assign({"./locales/de.ftl":()=>sl(()=>import(`./de.js?v=CiIEHgdS`),[],import.meta.url),"./locales/en.ftl":()=>sl(()=>Promise.resolve().then(()=>cd),void 0,import.meta.url)}),`./locales/${e}.ftl?raw`,3),n=new uu(e);n.addResource(new Fu(t.default)),fd.bundles=[n,dd]}var md=document.getElementsByTagName(`html`)[0].getAttribute(`lang`).substring(0,2);md!==`en`&&pd(md);export{$t as $,sr as A,Hn as B,Cs as C,Ns as D,Bo as E,q as F,ei as G,Tn as H,ja as I,Zr as J,ti as K,Y as L,J as M,Ca as N,js as O,X as P,Wt as Q,wr as R,xs as S,bs as T,K as U,Ia as V,Vn as W,Rn as X,Kn as Y,zn as Z,cc as _,pl as a,A as at,So as b,sl as c,Kc as d,Gt as et,Bc as f,fc as g,_c as h,Ol as i,me as it,ao as j,U as k,el as l,Fc as m,ud as n,rn as nt,ll as o,Ic as p,Yr as q,Ll as r,k as rt,cl as s,fd as t,en as tt,Xc as u,sc as v,ws as w,Ls as x,Bs as y,oo as z};

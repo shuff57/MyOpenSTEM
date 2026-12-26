@@ -9,13 +9,13 @@
     :header = "$t('lti-more')"
   >
     <template v-slot:button>
-      <icons name="more" size="medium"/>
+      <span class="stem-item-options" aria-hidden="true">⋯</span>
+      <span class="sr-only">{{ $t('lti-more') }}</span>
     </template>
   </menu-button>
 </template>
 
 <script>
-import Icons from '@/components/widgets/Icons.vue';
 import MenuButton from '@/components/widgets/MenuButton.vue';
 import { store, actions } from '@/basicstore';
 import { submitInMenu } from '@/mixins/submitInMenu';
@@ -38,8 +38,7 @@ import { submitInMenu } from '@/mixins/submitInMenu';
 export default {
   name: 'LtiMenu',
   components: {
-    MenuButton,
-    Icons
+    MenuButton
   },
   computed: {
     LtiOptions () {

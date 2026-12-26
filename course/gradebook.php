@@ -447,7 +447,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 				}
 			}
 		} else if (!$istutor) { // the teacher's title stands on one line with the way to the next student
-			echo '<div id="headergradebook" class="pagetitle stem-title-row"><h1>', _('Your grades'), '</h1>', stemTitleClass($coursename), '</div>';
+			echo '<div id="headergradebook" class="pagetitle stem-title-row"><h1>', _('Your grades'), '</h1></div>';
 		}
 	}
 	ob_start();
@@ -520,7 +520,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 	if (($coursenewflag&1)==1) {
 		echo _('New');
 	}
-	echo '</span></h1>', stemTitleClass($coursename);
+	echo '</span></h1>';
 	$stemHelp = [];
 	$stemUngradedNow = null;
 	if ($isteacher) {
@@ -652,7 +652,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 		}
 		$stemMore[] = ['#stem-gb-bulk', _('Select students')];
 		require_once "../includes/stemclasstools.php";
-		echo stemToolPanel(_('More'), [$stemMore], 'stem-class-tools', _('for this gradebook'));
+		echo stemToolPanel(_('More for this gradebook'), [$stemMore]);
 	}
 	echo '</div></div>';
 	if ($isdiag) {
@@ -1017,7 +1017,7 @@ function gbstudisp($stu) {
 		echo '<th class="nolabel stem-tick"', $stemStaff ? ' hidden' : '', '><span class="sr-only">'._('Select'). '</span></th>';
 	}
 	$stemOwn = !$isteacher && !$istutor;
-	echo '<th>', _('Assignment'), '</th><th>', _('Score'), '</th>';
+	echo '<th>', _('Assignment'), '</th><th class="stem-num">', _('Score'), '</th>';
 	if ($stemStaff) { // the time and the last change are in the row's menu
 		$sarr = $isteacher ? "false,'S','N'" : "'S','N'";
 	} else if ($stu>0 && $isteacher) {
@@ -1393,8 +1393,9 @@ function gbstudisp($stu) {
 					echo '</td>';
 				}
 				$stemAbout = '<span class="sr-only"> ' . Sanitize::encodeStringForDisplay($gbt[0][1][$i][0]) . '</span></a> ';
-				// opening it now earns nothing, so the link says what it is
-				$stemPracticeLink = $stemPracticeUrl === '' ? '' : '<a href="../' . Sanitize::encodeStringForDisplay($stemPracticeUrl) . '">' . _('Practice only') . $stemAbout;
+				// opening it now earns nothing, which is said once under the table
+				$stemPracticeSaid = !empty($stemPracticeSaid) || $stemPracticeUrl !== '';
+				$stemPracticeLink = $stemPracticeUrl === '' ? '' : '<a href="../' . Sanitize::encodeStringForDisplay($stemPracticeUrl) . '">' . _('Practice') . $stemAbout;
 				if ((empty($gbt[1][1][$i][1])) || (isset($gbt[1][1][$i][0]) && $gbt[1][1][$i][0]==='N/A')) { //no feedback
 					$stemAsk = $stemOwn && $stemMissing ? stemAskUrl($cid, $gbt[0][1][$i][0], '../') : '';
 					$stemDo = $stemAsk === '' ? '' : '<a href="' . Sanitize::encodeStringForDisplay($stemAsk) . '">' . _('Ask for more time') . $stemAbout;
@@ -1430,7 +1431,7 @@ function gbstudisp($stu) {
 			echo '</tr>';
 		}
 	}
-	echo '</tbody></table><br/>';
+	echo '</tbody></table>', empty($stemPracticeSaid) ? '<br/>' : '<p class="stem-quiet">' . _('Practice doesn’t change your grade.') . '</p>';
 	if ($isteacher && $stu>0) {
 		echo '<button type="submit" value="Save Changes" style="display:none"; id="savechgbtn">', _('Save Changes'), '</button> ';
 		echo '<div class="stem-gb-bulk" id="stem-gb-bulk" hidden><strong><span class="stem-ticked">0</span> ', _('selected'), '</strong> ';
@@ -1648,8 +1649,7 @@ function stemStudentRowMenu($gbt, $i, $stu) {
 		$minutes = is_numeric($onScreen) && $onScreen > 0 ? $onScreen : $cell[7];
 		$facts[] = sprintf(_('%s on the questions'), $minutes < 1 ? _('under 1 min') : round($minutes) . ' min');
 	}
-	$out = '<details class="stem-menu-button noborder"><summary><span class="stem-item-options" aria-hidden="true">&#8943;</span><span class="sr-only">'
-		. sprintf(_('Options for %s'), $name) . '</span></summary><div class="stem-tool-panel">';
+	$out = '<details class="stem-menu-button noborder"><summary>' . stemMoreDots(sprintf(_('More for %s'), $name)) . '</summary><div class="stem-tool-panel">';
 	if ($facts) {
 		$out .= '<p>' . stemBits($facts) . '</p>';
 	}
@@ -1664,7 +1664,7 @@ function stemStudentRowMenu($gbt, $i, $stu) {
 		. ($excused ? _('Un-excuse') : _('Excuse')) . '</button></li></ul></div></details>';
 }
 
-/** "More" beside a student's name */
+/** The page's menu beside a student's name */
 function stemStudentMore($stu, $email, $hasOffline) {
 	global $CFG, $cid, $imasroot, $isteacher, $stemFilters;
 	$stu = Sanitize::onlyInt($stu);
@@ -1685,8 +1685,8 @@ function stemStudentMore($stu, $email, $hasOffline) {
 	if ($isteacher) {
 		$items[] = '<a href="#stem-gb-bulk">' . _('Select several assignments') . '</a>';
 	}
-	return '<details class="stem-menu-button noborder stem-class-tools"><summary>' . _('More') . '<span class="sr-only"> ' . _('for this student')
-		. '</span></summary><div class="stem-tool-panel"><ul><li>' . implode('</li><li>', $items) . '</li></ul>' . $stemFilters . '</div></details>';
+	return '<details class="stem-menu-button noborder stem-class-tools"><summary>' . stemMoreDots(_('More for this student'))
+		. '</summary><div class="stem-tool-panel"><ul><li>' . implode('</li><li>', $items) . '</li></ul>' . $stemFilters . '</div></details>';
 }
 
 // The one number a student or teacher is looking for, above the detail it comes from

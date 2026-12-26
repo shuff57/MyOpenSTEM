@@ -83,7 +83,8 @@
         :open="openExtras || null"
         @toggle="showExtras = $event.target.open && !ownWork"
       >
-      <summary>{{ $t(ownWork ? 'gradebook-details' : 'gradebook-more') }}</summary>
+      <summary v-if="ownWork">{{ $t('gradebook-details') }}</summary>
+      <summary v-else><span class="stem-item-options" aria-hidden="true">⋯</span><span class="sr-only">{{ $t('gradebook-more') }}</span></summary>
       <div v-if="canEdit" class="gb-more-links">
         <button v-if="hasExit" type="button" class="linkbutton" @click="exit">
           {{ $t(fromWaiting ? 'gradebook-back_waiting' : 'gradebook-return') }}
@@ -534,9 +535,7 @@
                   :aria-expanded="isFolded(qn) ? 'false' : 'true'"
                   :aria-label="$t(isFolded(qn) ? 'gradebook-show_question' : 'gradebook-hide_question', { n: qn + 1 })"
                   @click="unfolded[qn] = !unfolded[qn]"
-                >
-                  {{ $t(isFolded(qn) ? 'gradebook-show' : 'gradebook-hide') }}
-                </button>
+                ></button>
               </div>
               <div
                 v-if="isDrill && curDrillData[qn] && curDrillData[qn].drillresults.length > 0"
@@ -1591,9 +1590,9 @@ export default {
   display: inline-block;
   padding: 1px 8px;
   margin-left: 8px;
-  border: 1px solid var(--stem-warm, #9a4a20);
+  border: 1px solid var(--stem-action, #234a72);
   border-radius: 10px;
-  color: var(--stem-warm, #9a4a20);
+  color: var(--stem-action, #234a72);
   font-size: .9em;
 }
 .gb-summary .gb-todo {
@@ -1620,7 +1619,7 @@ export default {
 /* a right answer folds to its heading; it is drawn all the same, so opening it, and paper, show it whole */
 .gb-questions .bigquestionwrap > .headerpane:has(> .gb-unfold) {
   position: relative;
-  padding-inline-end: 5.5rem; /* the button's own room, however far the words before it wrap */
+  padding-inline-end: 3rem; /* the button's own room, however far the words before it wrap */
 }
 /* the whole bar opens the question */
 .bigquestionwrap > .headerpane > .gb-unfold::before {
@@ -1632,11 +1631,17 @@ export default {
   overflow: hidden;
 }
 .bigquestionwrap > .headerpane > .gb-unfold::after {
-  content: "\25BE";
-  margin-inline-start: .4em;
+  content: "";
+  display: inline-block;
+  inline-size: .5rem;
+  block-size: .5rem;
+  margin-inline-end: .25rem;
+  border: solid var(--stem-action, currentColor);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-.15rem) rotate(45deg);
 }
 .bigquestionwrap > .headerpane > .gb-unfold[aria-expanded="true"]::after {
-  content: "\25B4";
+  transform: translateY(.1rem) rotate(225deg);
 }
 .bigquestionwrap > .headerpane > .menubutton {
   z-index: 1;
@@ -1645,7 +1650,8 @@ export default {
   position: absolute;
   inset-block-start: 0;
   inset-inline-end: 1rem;
-  min-block-size: 2.75rem;
+  block-size: 100%;
+  max-block-size: 3rem;
   min-inline-size: 2.75rem;
   padding-inline: 0;
   text-align: end;
@@ -1729,34 +1735,31 @@ export default {
 .gb-practice-note {
   margin: 0;
 }
-/* the student's name, how far along the grading is, and More on one line */
+/* the student's name, how far along the grading is, and the page's dots on one line */
 .gb-top {
   position: relative;
 }
 .gbmainview .gb-head {
-  padding-inline-end: 6.5rem;
+  padding-inline-end: 3.25rem;
 }
 #app .gbmainview .gb-more-top > summary {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   margin: 0;
   position: absolute;
-  inset-block-start: calc(var(--stem-title-top, 1rem) - .175rem);
+  inset-block-start: calc(var(--stem-title-top, 2rem) + (var(--stem-title-size, 2rem) * 1.2 - 2.75rem) / 2);
   inset-inline-end: 0;
   box-sizing: border-box;
-  min-block-size: var(--stem-control-height, 2.75rem);
-  padding: .5rem 1rem;
+  min-inline-size: 2.75rem;
+  min-block-size: 2.75rem;
+  padding: 0;
   border: 1px solid var(--stem-control-border, #767b85);
   border-radius: var(--stem-radius, 6px);
   background: var(--stem-surface, #fff);
   color: var(--stem-action, inherit);
-  font-weight: 600;
   cursor: pointer;
   list-style: none;
-}
-.gb-more-top > summary::after {
-  content: "\25BE";
-  margin-inline-start: .35em;
 }
 #app .gbmainview .gb-more-top {
   margin: 0;
@@ -1838,8 +1841,8 @@ export default {
 }
 .gb-questions .bigquestionwrap > .headerpane:has(> .gb-unfold) {
   box-sizing: border-box;
-  min-block-size: 2.875rem;
-  padding-block: .65rem;
+  min-block-size: 3rem;
+  padding-block: .7rem;
 }
 .gbmainview .gb-scorerow .menubutton {
   position: absolute;
@@ -1852,8 +1855,6 @@ export default {
   min-inline-size: 2.75rem;
   min-block-size: 2.75rem;
   margin: 0;
-  border: 1px solid var(--stem-control-border, #767b85);
-  border-radius: var(--stem-radius, 6px);
 }
 #app .gbmainview .gb-quick button[aria-pressed="true"] {
   border-color: var(--stem-action, #234a72);
@@ -1876,7 +1877,8 @@ export default {
     margin-inline-end: .3rem;
     padding-inline: .5rem;
   }
-  .gbmainview .gb-fbadd {
+  #app .gbmainview .gb-fbadd {
+    padding-inline: .5rem;
     margin-inline-start: auto;
   }
   .gbmainview .gb-quick {
@@ -1889,13 +1891,13 @@ export default {
     padding-inline: .25rem;
     white-space: nowrap;
   }
-  /* More stands beside the name; the count, or the steps between students, take the next line */
+  /* the dots stand beside the name; the count, or the steps between students, take the next line */
   .stem-paper-shell .gbmainview .gb-head {
     padding-inline-end: 0;
   }
   .stem-paper-shell .gbmainview .gb-head > h1 {
     flex: 1 1 100%;
-    padding-inline-end: 6.5rem;
+    padding-inline-end: 3.25rem;
   }
   .stem-paper-shell .midwrapper .gb-head > .stem-title-actions {
     flex: 1 1 100%;
@@ -1947,7 +1949,7 @@ export default {
   border: 1px solid var(--stem-info-edge, #b3c5d6);
   border-radius: var(--stem-panel-radius, 12px);
   background: var(--stem-info-fill, #edf2f7);
-  padding: .7rem 1rem;
+  padding: 1rem;
 }
 /* a student's comment stands in one with its label */
 .gbmainview .gb-teachersaid {
@@ -1956,7 +1958,7 @@ export default {
   border: 1px solid var(--stem-info-edge, #b3c5d6);
   border-radius: var(--stem-panel-radius, 12px);
   background: var(--stem-info-fill, #edf2f7);
-  padding: .7rem 1rem;
+  padding: 1rem;
 }
 .gbmainview .gb-teachersaid div.fbbox:not([contenteditable]):not(.mce-content-body) {
   margin-inline: 0;

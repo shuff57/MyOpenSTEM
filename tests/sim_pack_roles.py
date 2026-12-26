@@ -107,7 +107,7 @@ def open_picker(page, aid):
     """The teacher's Add/Remove Questions page for an assessment, with the library picker open (its own iframe)."""
     page.goto("%s/course/addquestions2.php?cid=%d&aid=%d" % (BASE, CID, aid))
     page.wait_for_load_state("networkidle")
-    page.locator("button", has_text="Change the library").click()
+    page.locator("button", has_text="Change source").click()
     fr = page.frame_locator("iframe[src*=libtree3]")
     fr.locator("li[data-id=lib0]").wait_for(timeout=15000)
     return fr

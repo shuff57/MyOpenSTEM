@@ -79,7 +79,7 @@ def check_one_header(browser):
 
 
 def check_menu(browser):
-    """The Menu holds the account actions; on a phone it also holds the class tabs that don't fit."""
+    """The account button holds the account actions; every class tab, Messages too, is in the tab row at both sizes."""
     for user, grades in (("rrivera", "Gradebook"), ("jprice", "Grades")):
         for size in ("phone", "laptop"):
             context, page = open_page(browser, size, user)
@@ -93,7 +93,7 @@ def check_menu(browser):
             menu = [item.strip() for item in menu]
             assert menu[-1] == "Sign out" and "Report an issue" in menu and "Account settings" in menu, \
                 "%s: menu is %s" % (where, menu)
-            assert ("Messages" in menu) == (size == "phone") and ("Messages" in tabs) == (size == "laptop"), \
+            assert "Messages" not in menu and "Messages" in tabs, \
                 "%s: Messages is in the wrong place" % where
             assert overflow(page) <= 0, where + ": the open menu overflows the screen"
             page.keyboard.press("Escape")
@@ -418,7 +418,7 @@ def check_grading_list(browser):
     rows.first.wait_for()
     assert rows.count() == 4 and "Priya Nair" in " ".join(rows.all_inner_texts()), rows.all_inner_texts()
     assert overflow(page) <= 0, "the list is wider than the screen"
-    page.get_by_role("link", name="Grade work (4 waiting)").click()
+    page.get_by_role("link", name="Start grading").click()
     page.wait_for_url("**/gbviewassess.php?*from=waiting")
     page.locator(".breadcrumb a", has_text="Grade work").click()
     page.wait_for_url("**/course/report-ungraded.php?cid=1")
@@ -453,7 +453,7 @@ def check_practice_beside_feedback(browser):
             row.wait_for()
             for link in (row.get_by_role("link", name="Use LatePass"), row.get_by_role("button", name="Read feedback")):
                 assert link.count() == 1, "%s: the row is not the one to check: %s" % (size, row.inner_text())
-            practice = row.get_by_role("link", name="Practice only Slope and intercept quiz")
+            practice = row.get_by_role("link", name="Practice Slope and intercept quiz")
             assert practice.count() == 1, "%s: a comment takes the place of the practice" % size
             assert "aid=3" in practice.get_attribute("href"), practice.get_attribute("href")
             covered = page.locator("table.stem-own tbody").evaluate(COVERED)
@@ -491,7 +491,7 @@ def check_right_choice(browser):
 
 
 def check_add_instructions(browser):
-    """Add instructions in the More menu closes the menu, so the new box is in sight."""
+    """Add instructions in the page's three-dot menu closes the menu, so the new box is in sight."""
     for size in SIZES:
         context, page = open_page(browser, size, "nalvarez")
         library_chosen(page)
@@ -656,7 +656,7 @@ def check_row_links_reachable(browser):
                 go(page, "/course/gradebook.php?cid=1")
                 rows = page.locator("table.stem-own tbody")
                 words = rows.inner_text()
-                for name in ("Use LatePass", "Attach Work", "Read feedback", "Ask for more time", "Practice only"):
+                for name in ("Use LatePass", "Attach Work", "Read feedback", "Ask for more time", "Practice"):
                     assert name in words, "%s is not on the page, so it is not checked: %s" % (name, words)
                 assert rows.evaluate(COVERED) == [], (width, rows.evaluate(COVERED))
                 if size == "phone":
@@ -2265,7 +2265,7 @@ def check_phone_layout(browser):
         box = comments.bounding_box()
         assert box and box["height"] >= 32, "the comments are not a link of their own: %s" % box
         assert page.locator("#myTable tbody tr").count() >= 3, "a student's grades are missing"
-        practice = page.get_by_role("link", name="Practice only Explain your reasoning")
+        practice = page.get_by_role("link", name="Practice Explain your reasoning")
         assert "aid=2" in practice.get_attribute("href"), "missing work does not lead to its practice"
         ask = page.get_by_role("link", name="Ask for more time")
         assert ask.count() == 1 and "add=new" in ask.get_attribute("href"), "missing work offers nothing to do about it"

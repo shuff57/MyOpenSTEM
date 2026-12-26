@@ -20,7 +20,7 @@
 		$nologo = true;
         $loadinginfoheader = true;;
 		$infopath = isset($CFG['GEN']['directaccessincludepath'])?$CFG['GEN']['directaccessincludepath']:'';
-		$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/{$infopath}infopages.css?v=121326\" type=\"text/css\">\n";
+		$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/{$infopath}infopages.css?v=122701\" type=\"text/css\">\n";
 		$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js?v=102226\" ></script>";
 		require_once "../header.php";
 		$pagetitle = "Diagnostics";
@@ -407,7 +407,7 @@ if (file_exists((isset($CFG['GEN']['diagincludepath'])?$CFG['GEN']['diagincludep
 } else {
 $nologo = true;
 $infopath = isset($CFG['GEN']['directaccessincludepath'])?$CFG['GEN']['directaccessincludepath']:'';
-$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/{$infopath}infopages.css?v=121326\" type=\"text/css\">\n";
+$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/{$infopath}infopages.css?v=122701\" type=\"text/css\">\n";
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js?v=102226\" ></script>";
 $flexwidth = true;
 require_once "../header.php";
