@@ -1,15 +1,34 @@
 <template>
   <div class="scoredetails" v-show="!emptyForStudent">
+    <!-- a teacher reviewing scored work has the score in the question's heading; one grading an answer, right under it -->
+    <Teleport defer :disabled="!inHeading" :to="'#qscore' + qn">
     <!-- the question's heading already gives a student this score -->
-    <div :class="{ 'gb-scorerow': canedit }" v-if="canedit || (qdata.hasOwnProperty('score') && qdata.score !== 'N/A' && (!ownWork || partPoss.length > 1))">
-      {{ $t('gradebook-score') }}:
+    <div
+      v-if="canedit || (qdata.hasOwnProperty('score') && qdata.score !== 'N/A' && (!ownWork || partPoss.length > 1))"
+      :class="{ 'gb-scorerow': canedit }"
+      :inert="saving || null"
+    >
+      <template v-if="!canedit">{{ $t('gradebook-score') }}:</template>
+      <strong v-else :class="{ 'gb-scorename': inHeading }">{{ $t('gradebook-score') }}</strong>
+      <!-- an answer that waited for a grade keeps its quick scores; for one already scored they are in the menu -->
+      <span v-if="canedit && !isPractice && waited" class="gb-quick" role="group" :aria-label="$t('gradebook-score')">
+        <button
+          v-for="pick in quickScores"
+          :key="pick.share"
+          type="button"
+          :aria-pressed="gave(pick.share) ? 'true' : 'false'"
+          @click="pick.give"
+          @keydown.enter="pickAgain(pick.share, $event)"
+        >{{ $t(pick.words) }}</button>
+      </span>
+      <span v-if="canedit && !isPractice && waited">{{ $t('gradebook-or_type') }}</span>
       <span v-if="!canedit && ungraded">
         {{ $t(ownWork ? 'gradebook-not_graded' : 'gradebook-to_grade') }}
       </span>
       <span v-else-if="!canedit">
         {{ $score(qdata.score, qdata.points_possible) }}
       </span>
-      <span v-if="canedit || partPoss.length > 1">
+      <span v-if="canedit || partPoss.length > 1" class="gb-boxes">
         <span v-if="!canedit"> ( </span>
         <span
           v-for="(poss,i) in partPoss"
@@ -21,9 +40,12 @@
             size="4"
             :id="'scorebox' + qn + (partPoss.length > 1 ? '-' + i : '')"
             pattern="N\/A|\d*\.?\d*"
+            inputmode="decimal"
+            autocomplete="off"
             v-model="curScores[i]"
-            :aria-label="$t('gradebook-score') + (partPoss.length > 1 ? ' ' + $t('gradebook-part_n', {n:i+1}) : '')"
+            :aria-label="$t('gradebook-score_for', { n: qn + 1 }) + (partPoss.length > 1 ? ' ' + $t('gradebook-part_n', {n:i+1}) : '')"
             @input="updateScore(i, $event)"
+            @blur="refill(i)"
             @keyup.enter="$emit('submitform')"
           /><span v-else>{{ curScores[i] }}</span> {{ $t('gradebook-out_of', { n: poss }) }}
           <button
@@ -46,23 +68,11 @@
         <span v-if="!canedit">)</span>
       </span>
       <strong v-if="hasBadScore" class="noticetext" role="alert">{{ $t('gradebook-enter_number') }}</strong>
-      <!-- an answer that waited for a grade keeps its quick scores; for one already scored they are in the menu -->
-      <span v-if="canedit && !isPractice && waited" class="gb-quick">
-        <button type="button" class="slim" :aria-pressed="gave(0) ? 'true' : 'false'" @click="giveCredit(0)">{{ $t('gradebook-no_credit') }}</button>
-        <button type="button" class="slim" :aria-pressed="gave(0.5) ? 'true' : 'false'" @click="giveCredit(0.5)">{{ $t('gradebook-half_credit') }}</button>
-        <button v-if="hasManual" type="button" class="slim" @click="manualFull">{{ $t('gradebook-full_manual_parts') }}</button>
-        <button v-else type="button" class="slim" :aria-pressed="gave(1) ? 'true' : 'false'" @click="allFull">{{ $t('gradebook-full_credit') }}</button>
-      </span>
-      <button
-        v-if="canedit && !isPractice && showfeedback === false"
-        type="button"
-        class="slim gb-fbadd"
-        @click="revealFeedback"
-      >
-        {{ $t('gradebook-add_feedback') }}
-      </button>
+    </div>
+    </Teleport>
+    <Teleport v-if="canedit" defer :to="'#qmenu' + qn">
       <menu-button
-        v-if="canedit"
+        :inert="saving || null"
         :options = "moreOptions"
         position = "right"
         nobutton = "true"
@@ -74,10 +84,19 @@
           <span class="sr-only">{{ $t('gradebook-more_for', { n: qn + 1 }) }}</span>
         </template>
       </menu-button>
-      <small v-if="canedit && !isPractice && waited" class="gb-enter">{{ $t('gradebook-enter_saves') }}</small>
-    </div>
+    </Teleport>
+    <button
+      v-if="canedit && !isPractice && showfeedback === false"
+      type="button"
+      class="linkbutton gb-fbadd"
+      :inert="saving || null"
+      @click="revealFeedback"
+    >
+      {{ $t('gradebook-add_feedback') }}
+    </button>
     <gb-feedback
       :class="{ 'gb-teachersaid': ownWork }"
+      :inert="saving || null"
       :show="showfeedback"
       :canedit = "canedit"
       :useeditor = "useEditor"
@@ -196,7 +215,7 @@ import StemGradePreview from '@/components/question/StemGradePreview.vue';
 
 export default {
   name: 'GbScoreDetails',
-  props: ['qdata', 'qn', 'canedit', 'showfull', 'showtimes'],
+  props: ['qdata', 'qn', 'canedit', 'showfull', 'showtimes', 'floating'],
   components: {
     GbAllTries,
     GbPenalties,
@@ -233,6 +252,25 @@ export default {
       const more = this.showfull && (this.qdata.showwork > 0 || this.maxTry > 1 || this.hasPenalties ||
         this.hasAutoSaves || this.qHelps.length > 0 || (!this.ownWork && this.showtimes));
       return !scoreRow && !more;
+    },
+    // while a save is on its way nothing can be typed that it would miss
+    saving () {
+      return store.saving === 'saving' || store.leaving;
+    },
+    undone () {
+      return store.undone;
+    },
+    // score boxes that float along the foot of the window stay in one piece
+    inHeading () {
+      return Boolean(this.canedit) && !this.waited && !this.floating;
+    },
+    quickScores () {
+      return [
+        { share: 0, words: 'gradebook-no_credit', give: () => this.giveCredit(0) },
+        { share: 0.5, words: 'gradebook-half_credit', give: () => this.giveCredit(0.5) },
+        this.hasManual ? { share: 1, words: 'gradebook-full_manual_parts', give: () => this.manualFull() } :
+          { share: 1, words: 'gradebook-full_credit', give: () => this.allFull() }
+      ];
     },
     hasBadScore () {
       return Object.keys(store.badScores).some(key => key.startsWith(this.qn + '-'));
@@ -498,11 +536,29 @@ export default {
         actions.setScoreOverride(this.qn, pn, number / partposs);
       }
     },
+    // an emptied box whose score was not the teacher's own shows that score again
+    refill (pn) {
+      const key = store.curAver + '-' + this.qn + '-' + store.curQver[this.qn] + '-' + pn;
+      if (String(this.curScores[pn]).trim() === '' && !store.scoreOverrides.hasOwnProperty(key)) {
+        this.curScores[pn] = this.savedScore(pn);
+      }
+    },
+    // Enter on the score that is already picked does what Enter in the box does
+    pickAgain (share, event) {
+      if (this.gave(share)) {
+        event.preventDefault();
+        if (!event.repeat) {
+          this.$emit('submitform');
+        }
+      }
+    },
     revealFeedback () {
       this.showfeedback = true;
+      store.usedFeedback = true;
       this.$nextTick(() => this.$refs.fbbox.focus());
     },
     updateFeedback (val) {
+      store.usedFeedback = true;
       actions.setFeedback(this.qn, val);
     },
     // a button's score takes the place of whatever is in the box, a typing mistake too
@@ -547,43 +603,38 @@ export default {
       store.clearAttempts.qn = this.qn;
       store.clearAttempts.show = true;
     },
+    // what the box of one part shows while nothing is typed in it: empty for an answer that waits for a grade
+    savedScore (i) {
+      const qdata = this.qdata;
+      if (qdata.singlescore) {
+        return this.ungraded ? (this.canedit ? '' : '-') : qdata.score;
+      } else if (qdata.scoreoverride && typeof qdata.scoreoverride !== 'object') {
+        // handle the case of a single override
+        return Math.round(1000 * qdata.scoreoverride * this.answeights[i] * qdata.points_possible) / 1000;
+      } else if (qdata.scoreoverride && qdata.scoreoverride.hasOwnProperty(i)) {
+        const poss = qdata.parts[i]?.points_possible || this.answeights[i] * qdata.points_possible;
+        return Math.round(1000 * qdata.scoreoverride[i] * poss) / 1000;
+      } else if (this.maxTry === 0 || !qdata.parts[i].hasOwnProperty('score')) { // not attempted or not showing
+        return 'N/A';
+      } else if (this.ungraded && qdata.parts[i].req_manual) {
+        return this.canedit ? '' : '-';
+      }
+      return qdata.parts[i].score;
+    },
     initCurScores () {
       for (const key in store.badScores) {
         if (key.startsWith(this.qn + '-')) {
           delete store.badScores[key];
         }
       }
-      var out = [];
-      for (let i = 0; i < this.answeights.length; i++) {
-        if (this.qdata.singlescore) {
-          out.push(this.ungraded ? (this.canedit ? '' : '-') : this.qdata.score);
-        } else if (this.qdata.scoreoverride && typeof this.qdata.scoreoverride !== 'object') {
-          // handle the case of a single override
-          let partscore = this.qdata.scoreoverride * this.answeights[i] * this.qdata.points_possible;
-          partscore = Math.round(1000 * partscore) / 1000;
-          out.push(partscore);
-        } else if (this.qdata.scoreoverride && this.qdata.scoreoverride.hasOwnProperty(i)) {
-          if (this.qdata.parts[i] && this.qdata.parts[i].points_possible) {
-            out.push(Math.round(1000 * this.qdata.scoreoverride[i] * this.qdata.parts[i].points_possible) / 1000);
-          } else {
-            out.push(Math.round(1000 * this.qdata.scoreoverride[i] * this.answeights[i] * this.qdata.points_possible) / 1000);
-          }
-        } else if (this.maxTry === 0 || !this.qdata.parts[i].hasOwnProperty('score')) { // not attempted or not showing
-          out.push('N/A');
-        } else if (this.ungraded && this.qdata.parts[i].req_manual) {
-          out.push(this.canedit ? '' : '-');
-        } else {
-          out.push(this.qdata.parts[i].score);
-        }
-      }
-      this.curScores = out;
+      this.curScores = this.answeights.map((weight, i) => this.savedScore(i));
       const version = store.curAver + '-' + store.curQver[this.qn] + '-' + store.ispractice;
       const same = version === this.version;
       this.version = version;
       this.waited = this.canedit && (this.ungraded || (same && this.waited));
       // once open the box stays open after a save, so nothing on the page moves
       this.showfeedback = (this.qdata.hasOwnProperty('feedback') && this.qdata.feedback.length > 0) ||
-        this.waited || (same && this.showfeedback);
+        (this.waited && store.wantsFeedback) || (same && this.showfeedback);
     },
     showRubric (pn) {
       if (!window.imasrubrics) {
@@ -604,6 +655,9 @@ export default {
     this.initCurScores();
   },
   watch: {
+    undone () {
+      this.initCurScores();
+    },
     qdata: {
       handler: function (newVal, oldVal) {
         this.initCurScores();

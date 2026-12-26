@@ -165,7 +165,7 @@ def score_written(page):
     """Give the waiting essay full marks and press save."""
     go(page, "/assess2/gbviewassess.php?cid=1&aid=2&uid=7")
     page.get_by_role("button", name=re.compile("^Full credit")).first.click()
-    page.get_by_role("button", name=re.compile("^Save( changes)?$", re.I)).first.click()
+    page.locator(".gb-savebar button.primary").click()
     page.wait_for_timeout(1500)
 
 
@@ -316,7 +316,7 @@ NOTES = {
                   "Typed 10 and pressed submit; about six seconds later, no reply from the server yet"),
     "t6-saving": ("Teacher's score being saved over a slow connection",
                   "Gave full credit and pressed save; about six seconds later, no reply from the server yet"),
-    "t6-saved": ("Teacher right after saving a score", "Gave full credit and pressed save"),
+    "t6-saved": ("Teacher right after saving a score, on the next student's answer", "Gave full credit to Priya Nair and pressed Save and next"),
 }
 
 

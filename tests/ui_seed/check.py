@@ -58,6 +58,17 @@ def database(*statements, ask=None):
     return json.loads(done.stdout)
 
 
+def save_here(page):
+    """While grading, the filled button goes on to the next student; saving without leaving is in the page's menu."""
+    page.locator(".gb-more-top > summary").click()
+    page.get_by_role("button", name="Save and stay here").click()
+
+
+def plain(locator):
+    """Its words, without the marks that keep a name's own direction apart from the sentence."""
+    return re.sub("[" + chr(0x2068) + chr(0x2069) + "]", "", locator.inner_text())
+
+
 def restore():
     subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
 
@@ -501,7 +512,7 @@ def check_grading_list(browser):
     go(page, "/course/course.php?cid=1")
     page.get_by_role("link", name="Grade work (4 waiting)").click()
     page.wait_for_url("**/gbviewassess.php?*from=waiting")  # straight to the first answer, and the list is a press away
-    page.get_by_role("link", name="See all").click()
+    page.locator(".breadcrumb a", has_text="Grade work").click()
     rows = page.locator(".stem-waiting li")
     rows.first.wait_for()
     assert rows.count() == 4 and "Priya Nair" in " ".join(rows.all_inner_texts()), rows.all_inner_texts()
@@ -630,29 +641,31 @@ def check_grading_screen(browser):
         assert "question graded" not in shown, "one question is counted twice"
         assert "Time spent" not in shown, "timing sits under the question before anyone asks"
         first = page.locator(".gb-savebar button").first.inner_text()
-        assert first.startswith("Save and grade next"), "saving and moving on is not the first button: " + first
+        assert first.startswith("Save and next"), "saving and moving on is not the first button: " + first
+        assert page.locator(".gb-savebar button").first.is_disabled(), "it can be pressed with no score given"
         assert overflow(page) <= 0, "the grading screen is wider than the screen"
         for typo in ("8/10", "eight"):
             box.fill(typo)
             page.get_by_text("Enter a number").wait_for()
-            assert page.get_by_role("button", name="Save", exact=True).is_disabled(), "a typo can be saved as 0"
+            assert page.get_by_role("button", name=re.compile("^Save and next")).is_disabled(), "a typo can be saved as 0"
         box.fill("0")
-        page.get_by_role("button", name="Save and grade next").click()
+        page.get_by_role("button", name="Save and next").click()
         page.wait_for_url("**uid=7&from=waiting&of=*")
         box.wait_for()
         left = re.sub("[" + chr(0x2068) + chr(0x2069) + "]", "", page.locator(".gb-left").inner_text())
         assert re.match("1 of [3-9] graded", left), "no count of how far along grading is: " + left
         box.fill("8")
+        page.get_by_role("button", name="Add feedback").click()
         page.locator(".scoredetails .fbbox").first.click()
         page.keyboard.type("Good reasoning.")
-        page.get_by_role("button", name="Save", exact=True).click()
-        page.locator(".gb-saved", has_text="left.").wait_for()
-        said = page.locator(".gb-saved").inner_text().replace(chr(0x2068), "").replace(chr(0x2069), "")
-        assert re.match("Saved. 2 of [4-9] graded, [2-7] left.", said), "saving does not say how far along: " + said
+        save_here(page)
+        page.locator(".gb-saved", has_text="Saved").wait_for()
+        said = plain(page.locator(".gb-savebar")) + plain(page.locator(".gb-left"))
+        assert re.search("Saved.*2 of [4-9] graded", said, re.S) and said.count("graded") == 1, "saving does not say once how far along: " + said
         assert page.locator(".gb-todo").count() == 0, "still marked ungraded after saving"
         assert "2 of " in page.locator(".gb-left").inner_text().replace(chr(0x2068), "").replace(chr(0x2069), ""), \
             "the count does not move when the score is saved"
-        assert page.get_by_role("button", name=re.compile("^Grade next:")).count() == 1, "nothing left to save, but asked to"
+        assert page.get_by_role("button", name=re.compile("^Next: ")).count() == 1, "nothing left to save, but asked to"
         assert overflow(page) <= 0, "the saved bar is wider than the screen"
         assert "8 of 10" in page.locator(".bigquestionwrap .headerpane").inner_text(), \
             "the question just graded does not show its score"
@@ -854,9 +867,10 @@ def check_save_once(browser):
 
     def grade(page):
         page.locator("#scorebox0").fill("7")
+        page.get_by_role("button", name="Add feedback").click()
         page.locator(".scoredetails .fbbox").first.click()
         page.keyboard.type("Good start.")
-        page.get_by_role("button", name="Save", exact=True).click()
+        save_here(page)
 
     try:
         restore()
@@ -865,7 +879,7 @@ def check_save_once(browser):
         context, page = open_page(browser, "laptop", "rrivera")
         go(page, screen)
         grade(page)
-        page.locator(".gb-saved", has_text="left.").wait_for()
+        page.locator(".gb-saved", has_text="Saved").wait_for()
         once = record(2, 7)
         assert once[0] == 7 and once[3] == 1, once
         go(page, "/course/gradebook.php?cid=1")
@@ -900,11 +914,11 @@ def check_save_once(browser):
                 assert page.evaluate("document.querySelector('#scorebox0').closest('[inert]') !== null"), \
                     "a score can be changed while it is on its way"
                 page.clock.run_for(7000)
-                assert re.search("Still saving .*[678].* s", page.locator(".gb-savebar").inner_text()), page.locator(".gb-savebar").inner_text()
+                assert "Slow connection. Keep this page open." in page.locator(".gb-savebar").inner_text(), page.locator(".gb-savebar").inner_text()
                 assert page.get_by_role("button", name="Try again").count() == 0, "asked to send it again too soon"
                 page.clock.run_for(10000)
             page.get_by_role("button", name="Try again").click()
-            page.locator(".gb-saved", has_text="left.").wait_for()
+            page.locator(".gb-saved", has_text="Saved").wait_for()
             assert len(sent) == 2 and re.findall(r'name="save"\s+(\S+)', sent[0]) == re.findall(r'name="save"\s+(\S+)', sent[1]) != [], \
                 "the second try is not marked as the same save"
             again = record(2, 7)
@@ -931,6 +945,187 @@ def check_save_once(browser):
         assert float(page.evaluate(send, [1, 0.7])["gbscore"]) == 9, "an old save undid a newer one"
         assert (record(2, 7)[0], record(2, 7)[3]) == (9, 2)
         assert database(ask=everyone) == others, "another student's work changed"
+        context.close()
+    finally:
+        restore()
+
+
+def check_grading_run(browser):
+    """Enter and the filled button save a score and open the next student, who is told of it; an empty box is never a 0.
+
+    Changes scores, so it restores the seed data when it's done."""
+    try:
+        for size in ("laptop", "phone"):
+            restore()
+            context, page = open_page(browser, size, "rrivera")
+            sent = []
+            page.on("request", lambda request: "gbsave.php" in request.url and sent.append(request.post_data))
+            go(page, "/course/report-ungraded.php?cid=1")
+            page.locator(".stem-waiting a", has_text="Noah Kim").click()
+            box, bar = page.locator("#scorebox0"), page.locator(".gb-savebar")
+            box.wait_for()
+            untouched = record(2, 11)
+            main = bar.locator("button.primary")
+            # nothing given: neither Enter nor the button saves, and the way past is a link
+            box.press("Enter")
+            box.fill("5")
+            box.fill("")
+            box.press("Enter")
+            assert main.is_disabled() and "Give a score first" in bar.inner_text() and sent == [], "an empty score was sent"
+            # a comment alone does not take the answer off the list
+            page.get_by_role("button", name="Add feedback").click()
+            page.locator(".scoredetails .fbbox").first.click()
+            page.keyboard.type("See me.")
+            assert main.is_disabled(), "a comment with no score can be saved and passed by"
+            page.locator(".gb-skip").click()
+            page.get_by_role("dialog").get_by_role("button", name="Leave without saving").click()
+            page.wait_for_url("**uid=7&from=waiting&of=4")
+            assert sent == [] and record(2, 11) == untouched, "skipping stored something"
+            # Enter in the box
+            box.wait_for()
+            box.fill("7")
+            assert "Lucas Ortega" in main.get_attribute("aria-label"), main.get_attribute("aria-label")
+            box.press("Enter")
+            page.wait_for_url("**uid=9&from=waiting&of=4")
+            told = page.locator(".stem-done")
+            told.wait_for()
+            assert "Saved Priya Nair, 7 of 10." in plain(told) and record(2, 7)[0] == 7, plain(told)
+            assert "1 of 4 graded" in plain(page.locator(".gb-left")) and overflow(page) <= 0
+            assert box.evaluate("box => box === document.activeElement") == (size == "laptop"), "the keyboard does not go on"
+            page.keyboard.press("Enter")
+            assert box.input_value() == "" and len(sent) == 1, "a second Enter saved the next student"
+            assert "was=" not in page.url, "loading the page again would say it again"
+            # a picked score, then Enter, with the comment box out for a teacher who writes comments
+            page.get_by_role("button", name="Add feedback").click()
+            page.locator(".scoredetails .fbbox").first.click()
+            page.keyboard.type("Look again.")
+            half = page.get_by_role("button", name="Half credit")
+            half.click()
+            assert half.get_attribute("aria-pressed") == "true" and box.input_value() == "5"
+            half.press("Enter")
+            page.wait_for_url("**uid=10&from=waiting&of=4")
+            told.wait_for()
+            assert "Saved Lucas Ortega, 5 of 10." in plain(told) and record(2, 9)[0] == 5, plain(told)
+            assert page.locator(".scoredetails .fbbox").first.is_visible(), "the comment box closed for a teacher who comments"
+            # back to the score just given, changed, and on again
+            page.get_by_role("link", name="Change this score").click()
+            page.wait_for_url("**uid=9&from=waiting&of=4")
+            page.wait_for_function("document.querySelector('#scorebox0')?.value === '5'")
+            box.fill("6")
+            main.click()
+            page.wait_for_url("**uid=11&from=waiting&of=4")
+            assert record(2, 9)[0] == 6
+            for who, score in ((11, "0"), (10, "10")):
+                box.wait_for()
+                box.fill(score)
+                page.wait_for_function("!document.querySelector('.gb-savebar button.primary').disabled")
+                main.click()
+                if who == 11:
+                    page.wait_for_url("**uid=10&from=waiting&of=4")
+            bar.get_by_text("That was the last one waiting.").wait_for()
+            assert (record(2, 11)[0], record(2, 10)[0]) == (0, 10)
+            assert main.inner_text() == "Back to Grade work"
+            main.click()
+            page.get_by_text("Nothing is waiting for you to grade.").wait_for()
+            context.close()
+    finally:
+        restore()
+
+
+def check_review_bar(browser):
+    """Reviewing scored work: a save bar only once something changed, Undo, and a question before anything is lost.
+
+    Changes scores, so it restores the seed data when it's done."""
+    screen = "/assess2/gbviewassess.php?cid=1&aid=1&uid=6"
+    try:
+        restore()
+        for size in SIZES:
+            context, page = open_page(browser, size, "rrivera")
+            go(page, screen)
+            bar, box = page.locator(".gb-savebar"), page.locator("#scorebox1")
+            box.wait_for()
+            before = record(1, 6)
+            assert bar.count() == 0, "a save bar with nothing to save"
+            chips = page.locator(".gb-sorts a")
+            assert chips.all_inner_texts() == ["2", "3", "4", "5"] and "Wrong:" in page.locator(".gb-sorts").inner_text()
+            assert all(min(chip.bounding_box()["width"], chip.bounding_box()["height"]) >= 44 for chip in chips.all()), size
+            # a right answer is one line that still has its score box, and the line opens it
+            first = page.locator("#qwrap1 .bigquestionwrap")
+            assert first.bounding_box()["height"] <= 64 and page.locator("#scorebox0").is_visible(), (size, first.bounding_box())
+            if size == "phone":
+                page.set_viewport_size({"width": 360, "height": SIZES[size][1]})
+                assert first.bounding_box()["height"] <= 64, "the line breaks in two on a narrow phone"
+                page.set_viewport_size({"width": SIZES[size][0], "height": SIZES[size][1]})
+            # an open question menu covers the next question's dots
+            page.locator("#qmore1").click()
+            for item in page.locator("#qmenu1 li").all():
+                item.scroll_into_view_if_needed()
+                assert item.evaluate("""item => { const r = item.getBoundingClientRect();
+                    return [.1, .5, .9].every(part => item.contains(document.elementFromPoint(r.left + r.width * part, r.top + r.height / 2))); }"""), \
+                    (size, item.inner_text(), "something lies over the open menu")
+            page.locator("#qmore1").click()
+            page.get_by_role("button", name=re.compile("^Show question .*1")).click()
+            assert first.bounding_box()["height"] > 100, "the question does not open"
+            page.locator("#scorebox0").fill("9")  # the box is not under the line that folds it
+            box.fill("5")
+            at = bar.bounding_box()
+            assert at["y"] + at["height"] <= SIZES[size][1] + 1, "%s: the bar is off the screen %s" % (size, at)
+            assert "2 changes not saved" in plain(bar) and bar.locator("button.primary").inner_text() == "Save", plain(bar)
+            bar.get_by_role("button", name="Undo").click()
+            page.get_by_role("alertdialog").get_by_role("button", name="Undo").click()
+            bar.wait_for(state="detached")
+            assert (page.locator("#scorebox0").input_value(), box.input_value()) == ("10", "0"), "Undo leaves what was typed"
+            assert record(1, 6) == before
+            # leaving: stay, or go without saving, or save and go
+            box.fill("5")
+            page.locator(".breadcrumb a", has_text="Gradebook").click()
+            ask = page.get_by_role("dialog", name="Save your changes?")
+            assert ask.bounding_box()["x"] >= 0 and overflow(page) <= 0
+            ask.get_by_role("button", name="Stay").click()
+            assert box.input_value() == "5" and "gbviewassess" in page.url
+            box.fill("5x")
+            page.get_by_role("link", name="Next student").click()
+            wrong = page.get_by_role("dialog", name="A score is not a number")
+            assert wrong.get_by_role("button", name="Save").count() == 0, "offers to save a typo"
+            wrong.get_by_role("button", name="Stay and fix it").click()
+            box.fill("5")
+            page.locator(".breadcrumb a", has_text="Gradebook").click()
+            ask.get_by_role("button", name="Leave without saving").click()
+            page.wait_for_url("**/course/gradebook.php?*")
+            assert record(1, 6) == before, "left without saving, and it was saved"
+            go(page, screen)
+            box.fill("5")
+            page.get_by_role("link", name="Next student").click()
+            ask.get_by_role("button", name="Save").click()
+            page.wait_for_function("document.querySelector('h1').textContent !== 'Devon Brooks'")
+            assert "uid=6" not in page.url and record(1, 6)[0] == 15, record(1, 6)[0]
+            # an emptied box takes the teacher's score away again, and one that never had one shows what it had
+            go(page, screen)
+            box.fill("")
+            box.press("Enter")
+            page.locator(".gb-saved", has_text="10 of 50").wait_for()
+            assert record(1, 6)[0] == 10
+            page.locator("#scorebox2").fill("")
+            page.locator("#scorebox2").press("Tab")
+            assert page.locator("#scorebox2").input_value() == "0" and bar.count() == 0
+            context.close()
+        # after a save that got no answer Undo is not offered, and while one is on its way leaving is asked about
+        context, page = open_page(browser, "laptop", "rrivera")
+        page.route("**/gbsave.php*", lambda route: route.abort())
+        go(page, screen)
+        page.locator("#scorebox1").fill("5")
+        page.locator(".gb-savebar button.primary").click()
+        page.get_by_role("button", name="Try again").wait_for()
+        page.locator("#scorebox1").fill("6")
+        assert page.locator(".gb-savebar").get_by_role("button", name="Undo").count() == 0
+        page.unroute_all()
+        page.route("**/gbsave.php*", lambda route: None)
+        page.locator(".gb-savebar button.primary").click()
+        assert page.locator("#questionwrap1").evaluate("e => e.closest('[inert]') === null"), "the student's work is locked too"
+        page.locator(".breadcrumb a", has_text="Gradebook").click()
+        page.get_by_role("dialog", name="Still saving").get_by_role("button", name="Keep waiting").click()
+        assert "gbviewassess" in page.url
+        page.unroute_all(behavior="ignoreErrors")
         context.close()
     finally:
         restore()
@@ -1065,7 +1260,7 @@ def check_override_kept(browser):
         held.pop().continue_()
         page.locator(".gb-saved", has_text="Saved").wait_for()
         override.fill("35")
-        assert "Not saved yet" in page.locator(".gb-saved").inner_text() or "changed" in page.locator(".gb-saved").inner_text(), \
+        assert "1 change not saved" in plain(page.locator(".gb-saved")), \
             "a typed override looks saved"
         leave("a changed override")
         override.press("Enter")
@@ -1081,15 +1276,19 @@ def check_override_kept(browser):
         assert asked == [], "a warning with nothing to lose"
 
         # Enter once more after a save changes nothing, on the screen or in the record
-        go(page, "/assess2/gbviewassess.php?cid=1&aid=2&uid=7")
-        page.locator("#scorebox0").fill("7")
-        page.locator("#scorebox0").press("Enter")
-        page.locator(".gb-saved", has_text="left.").wait_for()
-        before = record(2, 7)
-        page.locator("#scorebox0").press("Enter")
+        go(page, screen.replace("uid=6", "uid=9"))
+        page.locator("#scorebox1").fill("7")
+        page.locator("#scorebox1").press("Enter")
+        page.locator(".gb-saved", has_text="Saved").wait_for()
+        before, words = record(1, 9), page.locator(".gb-saved").inner_text()
+        page.locator("#scorebox1").press("Enter")
         page.wait_for_timeout(500)
         said = page.locator(".gb-saved").inner_text()
-        assert "Saved." in said and "left." in said and record(2, 7) == before, said
+        assert "Saved." in said and said == words and record(1, 9) == before, said
+        go(page, "/assess2/gbviewassess.php?cid=1&aid=2&uid=7")
+        page.locator("#scorebox0").fill("7")
+        save_here(page)
+        page.locator(".gb-saved", has_text="Saved").wait_for()
         # a save number that is no number is no error
         answer = page.context.request.post(BASE + "/assess2/gbsave.php?cid=1&aid=2&uid=7", form={
             "scores": "{}", "feedback": "{}", "practice": "0", "save[]": "abcdefgh12-1"})

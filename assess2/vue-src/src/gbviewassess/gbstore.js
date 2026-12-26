@@ -15,7 +15,11 @@ export const store = reactive({
   saving: '',
   leaving: false, // saved, and on the way to the next student
   badScores: {},
+  wantsFeedback: false, // the last answer of this round got a comment, so the next one opens with the box out
+  usedFeedback: false,
   scoreDirty: false,
+  unsure: false, // a save got no answer, so what it held may be on the server
+  undone: 0, // counts up when every change is taken back, for the boxes to show what is saved
   errorMsg: null,
   confirmObj: null,
   curAver: 0,
@@ -269,8 +273,6 @@ export const actions = {
       if (exit || nextstu) {
         store.leaving = true;
         window.location = exit ? window.exiturl : nextstuurl;
-      } else if (store.saving !== 'saved') { // Enter once more after a save: what it said is still true
-        store.saving = 'nothing';
       }
       return;
     }
@@ -338,6 +340,7 @@ export const actions = {
         }
         store.scoreDirty = false;
         unsure = {};
+        store.unsure = false;
 
         if (lastSave.go) {
           store.scoreOverrides = {};
@@ -449,6 +452,7 @@ export const actions = {
           for (const key of Object.keys(store.scoreOverrides).concat(Object.keys(store.feedbacks))) {
             unsure[key] = true;
           }
+          store.unsure = true;
         }
       })
       .always(response => {
@@ -732,7 +736,13 @@ export const actions = {
     const qdata = store.assessInfo.assess_versions[av].questions[qn][qv];
     const key = av + '-' + qn + '-' + qv + '-' + pn;
     if (score === '') {
-      store.scoreOverrides[key] = '';
+      // an empty box takes a score the teacher gave away again; where there is none it is nothing to save, and never a 0
+      const given = qdata.scoreoverride;
+      if (unsure[key] || typeof given === 'number' || (given && given.hasOwnProperty(pn))) {
+        store.scoreOverrides[key] = '';
+      } else {
+        delete store.scoreOverrides[key];
+      }
     } else {
       let scoreChanged = true;
       if (qdata.singlescore) {
@@ -760,25 +770,32 @@ export const actions = {
     delete store.scoreOverrides[store.curAver + '-' + qn + '-' + store.curQver[qn] + '-' + pn];
     store.saving = '';
   },
+  // take back everything that is not saved yet
+  undoChanges () {
+    store.scoreOverrides = {};
+    store.feedbacks = {};
+    store.badScores = {};
+    store.scoreDirty = false;
+    store.saving = '';
+    store.undone++;
+  },
   setFeedback (qn, feedback) {
     // get current assess and question versions
     const av = store.curAver;
     let key = av;
-    let isNew = true;
+    let saved;
     if (qn === null) {
       // assessment-level feedback
       key += '-g';
-      if (feedback === store.assessInfo.assess_versions[store.curAver].feedback) {
-        isNew = false;
-      }
+      saved = store.assessInfo.assess_versions[store.curAver].feedback;
     } else {
       const qv = store.curQver[qn];
       key += '-' + qn + '-' + qv;
-      if (feedback === store.assessInfo.assess_versions[store.curAver].questions[qn][qv].feedback) {
-        isNew = false;
-      }
+      saved = store.assessInfo.assess_versions[store.curAver].questions[qn][qv].feedback;
     }
-    if (isNew || unsure[key]) {
+    const isNew = feedback !== saved;
+    // a comment box opened and left empty is no change
+    if ((isNew && (feedback || saved)) || unsure[key]) {
       store.feedbacks[key] = feedback;
     } else {
       delete store.feedbacks[key];

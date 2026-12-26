@@ -165,7 +165,7 @@ def review(page, key, user):
 def save_review(page):
     """Save, then load the page again: the caller reads back what was stored."""
     with page.expect_response(lambda r: "gbsave" in r.url) as resp:
-        page.get_by_role("button", name="Save Changes").first.click()
+        page.locator(".gb-savebar button.primary").click()
     if not resp.value.ok:
         raise RuntimeError("saving the review failed: HTTP %d" % resp.value.status)
     page.wait_for_load_state("networkidle")

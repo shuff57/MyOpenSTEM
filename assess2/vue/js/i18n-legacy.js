@@ -722,23 +722,17 @@ gradebook-your_answer = Your answer:
 gradebook-no_answer = no answer
 gradebook-practice_again = Practice this again
 gradebook-practice_note = Practice doesn’t change your grade.
-gradebook-saved_position = Saved. {$done} of {$total} graded, {$left} left.
-gradebook-still_saving = Still saving. Keep this page open.
-gradebook-still_saving_n = Still saving ({ $n } s). Keep this page open.
 gradebook-try_again = Try again
-gradebook-nothing = Nothing to save yet. Give a score or feedback first.
 gradebook-scores_changed = { $n ->
     [one] 1 score changed
    *[other] { $n } scores changed
 }
-gradebook-not_saved_yet = Not saved yet
 gradebook-opening_next = Saved. Opening the next one.
-gradebook-turned_in = Turned in { $date }, on time
-gradebook-turned_in_late = Turned in { $date }, late
+gradebook-turned_in = turned in on time
+gradebook-turned_in_late = turned in late, { $date }
 gradebook-correct_answer = Correct answer:
 gradebook-no_credit = No credit
 gradebook-half_credit = Half credit
-gradebook-enter_saves = Enter saves and stays here
 gradebook-position = {$done} of {$total} graded
 gradebook-all_graded = That was the last one waiting.
 gradebook-your_score = Your score: {$score}
@@ -756,8 +750,46 @@ gradebook-graded_of = { $total ->
 gradebook-more = More about this work
 gradebook-add_general = Feedback on the whole assignment
 gradebook-back_waiting = Back to Grade work
-gradebook-save_grade_next = Save and grade next: { $name }
-gradebook-grade_next = Grade next: { $name }
+gradebook-grade_next = Next: { $name }
+gradebook-save_next = Save and next
+gradebook-save_stay = Save and stay here
+gradebook-still_to_grade = Still to grade
+gradebook-give_score = Give a score first
+gradebook-n_blank = { $n ->
+   [one] 1 answer still needs a score
+   *[other] { $n } answers still need a score
+    }
+gradebook-skip = Skip
+gradebook-or_type = or type a score
+gradebook-score_for = Score for question { $n }
+gradebook-n_not_saved = { $n ->
+   [one] 1 change not saved
+   *[other] { $n } changes not saved
+    }
+gradebook-not_a_number = A score is not a number
+gradebook-undo = Undo
+gradebook-undo_ask = { $n ->
+   [one] Undo this change? What you typed will be gone.
+   *[other] Undo all { $n } changes? What you typed will be gone.
+    }
+gradebook-slow = Slow connection. Keep this page open.
+gradebook-saved_was = Saved { $name }, { $score }.
+gradebook-change_score = Change this score
+gradebook-right = Right
+gradebook-all_right = All { $n } right.
+gradebook-wrong = Wrong:
+gradebook-partly = Partly right:
+gradebook-unanswered = Not answered:
+gradebook-leave_ask = Save your changes?
+gradebook-leave_stay = Stay
+gradebook-leave_drop = Leave without saving
+gradebook-leave_saving = Still saving
+gradebook-leave_saving_body = If you leave now, the score may not be saved.
+gradebook-leave_wait = Keep waiting
+gradebook-leave_anyway = Leave anyway
+gradebook-leave_bad = A score is not a number
+gradebook-leave_bad_body = It cannot be saved until it is.
+gradebook-leave_fix = Stay and fix it
 gradebook-next_student = Next student
 gradebook-saved_score = Saved. Score in gradebook: { $score }
 gradebook-out_of = of { $n }

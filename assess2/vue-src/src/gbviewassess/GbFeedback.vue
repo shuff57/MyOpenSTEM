@@ -3,7 +3,7 @@
     <span :id="'fblbl'+qn">{{ label || (!username ?
       $t('gradebook-feedback') :
       $t('gradebook-feedback_for', {name: username}))
-    }}</span>:<br/>
+    }}</span><span v-if="!canedit">:</span><br/>
     <textarea
       v-if="canedit && !useeditor"
       class="fbbox"
@@ -35,6 +35,7 @@
 </template>
 
 <script>
+import { store } from './gbstore';
 import TinymceInput from '@/components/TinymceInput.vue';
 
 export default {
@@ -69,12 +70,33 @@ export default {
     },
     focus () {
       this.$refs.fbbox.focus();
+    },
+    // show the saved comment again, in place of what was typed
+    reset () {
+      if (!this.canedit) {
+        return;
+      }
+      const box = this.$refs.fbbox;
+      if (!this.useeditor) {
+        box.value = this.value || '';
+      } else if (box.objTinymce) {
+        box.objTinymce.setContent(this.value || '');
+        box.lastEmitted = box.objTinymce.getContent();
+      }
+    }
+  },
+  computed: {
+    undone () {
+      return store.undone;
     }
   },
   mounted () {
     this.renderInit();
   },
   watch: {
+    undone () {
+      this.reset();
+    },
     value: function (newVal, oldVal) {
       this.rendered = false;
       this.$nextTick(this.renderInit);
