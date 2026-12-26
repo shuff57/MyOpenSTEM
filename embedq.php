@@ -4,6 +4,10 @@
 $init_skip_csrfp = true;
 $inline_choicemap = !empty($CFG['GEN']['choicesalt']) ? $CFG['GEN']['choicesalt'] : 'test';
 require_once "./init_without_validate.php";
+require_once "./includes/embedaccess.php";
+if (!embedSessionIsTeacher($DBH)) {
+	embedRefuse();
+}
 unset($init_skip_csrfp);
 
 header('P3P: CP="ALL CUR ADM OUR"');

@@ -9,6 +9,10 @@ require_once "./init_without_validate.php";
 
 require_once './assess2/AssessStandalone.php';
 require_once "includes/JWT.php";
+require_once "includes/embedaccess.php";
+if (!embedSessionIsTeacher($DBH)) {
+    embedRefuse();
+}
 
 $assessver = 2;
 $courseUIver = 2;

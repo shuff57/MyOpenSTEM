@@ -5,6 +5,10 @@
 header("Content-Type: text/plain");
 
 require_once "../init_without_validate.php";
+require_once "../includes/embedaccess.php";
+if (!embedSessionIsTeacher($DBH)) {
+	embedRefuse();
+}
 
 require_once "mbxfilter.php";
 require_once '../assess2/AssessStandalone.php';

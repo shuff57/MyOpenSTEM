@@ -25,6 +25,8 @@ $CFG['GEN']['domainlevel'] = 0;
 $CFG['GEN']['stem_add_students_by_name'] = true;
 $CFG['GEN']['filepresecret'] = getenv('IMATHAS_FILE_PRESECRET');
 $CFG['GEN']['filesigsecret'] = [getenv('IMATHAS_FILE_SIGSECRET')];
+// signs the embed pages' saved state and solution links; without it the app falls back to a fixed, public value
+$CFG['GEN']['embedsecret'] = hash_hmac('sha256', 'embed', (string)getenv('IMATHAS_FILE_SIGSECRET'));
 $CFG['GEN']['instructor_request_reviewer_id'] = (int) getenv('IMATHAS_INSTRUCTOR_REVIEWER_ID');
 $CFG['GEN']['instructor_request_mail_url'] = getenv('IMATHAS_INSTRUCTOR_MAIL_URL') ?: '';
 $CFG['GEN']['instructor_request_mail_token'] = getenv('IMATHAS_INSTRUCTOR_MAIL_TOKEN') ?: '';
