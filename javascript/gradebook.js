@@ -14,7 +14,8 @@ function chgnewflag() {
 }
 function chgstu(el) {
 	$('#updatingicon').show();
-	var toopen = basesite+"?cid="+cid+"&stu="+el.value;
+	var from = new URLSearchParams(window.location.search).get("from"); // the way back stays the one they came by
+	var toopen = basesite+"?cid="+cid+"&stu="+el.value+(from ? "&from="+encodeURIComponent(from) : "");
 	window.location = toopen;
 }
 function stepstu(dir) {
@@ -444,7 +445,7 @@ function stemGradebook() {
 		var cell = cells[0];
 		if (sort.value === "low") {
 			cell = pick.value !== "" ? cells[pick.value]
-				: cells.find(function (c) { return /%\s*$/.test(c.textContent); }) || cell;
+				: cells.find(function (c) { return c.classList.contains("stem-gb-total"); }) || cell;
 		}
 		var button = cell.querySelector("button.tsortbtn");
 		if (!button) { return; }
@@ -452,15 +453,30 @@ function stemGradebook() {
 		cell.direction = "descending"; // turned round by the press
 		button.click();
 	}
+	// on a phone the filters open from "More"; their own button is there only while one is on, to say so
+	var filter = document.getElementById("stem-gb-filter"), said = filter.querySelector("summary");
+	var open = document.querySelector('a[href="#stem-gb-filter"]');
+	function count() { filter.classList.toggle("stem-filter-on", said.textContent !== _("Filter")); }
+	if (open) {
+		open.addEventListener("click", function (event) {
+			event.preventDefault();
+			event.stopPropagation(); // or the press counts as one outside the filters, and closes them
+			open.closest("details").open = false;
+			filter.open = true;
+			filter.querySelector("select").focus();
+		});
+	}
+	count();
 	// only the students who may need help, and the button says a filter is on
 	var help = document.getElementById("stem-gb-help");
 	if (help) {
-		var said = document.querySelector("#stem-gb-filter > summary"), plain = said.textContent;
+		var plain = said.textContent;
 		var narrow = function () {
 			Array.from(table.tBodies[0].rows).forEach(function (row) {
 				row.hidden = help.value !== "" && !row.querySelector(".stem-help-mark") && !row.classList.contains("stem-gb-average");
 			});
 			said.textContent = help.value === "" ? plain : _("Filter (on)");
+			count();
 		};
 		help.addEventListener("change", narrow);
 		narrow(); // coming back with Back: the browser keeps the choice

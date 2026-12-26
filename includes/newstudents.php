@@ -201,16 +201,16 @@ function stemNamesForm($cid, $typed = '', $cancel = '')
     return '<form method="post" action="addstudents.php?cid=' . intval($cid) . '" class="stem-add-students">'
         . '<input type="hidden" name="token" value="' . $_SESSION['stemaddtoken'] . '">'
         . '<label for="names">' . _('Type or paste your students’ names') . '</label>'
-        . '<p id="nameshelp">' . _('One student per line, as First Last or Last, First. Pasting from a spreadsheet works too.') . ' '
-        . _('We make a username and password for each student. You print them next.') . '</p>'
-        . '<div class="stem-add-box"><textarea id="names" name="names" rows="4" aria-describedby="nameshelp" placeholder="Ana Lopez&#10;Ben Carter" autocomplete="off" spellcheck="false" required>'
+        . '<p id="nameshelp">' . _('One per line. Pasting from a spreadsheet works.') . '</p>'
+        . '<div class="stem-add-box"><textarea id="names" name="names" rows="4" aria-describedby="nameshelp" placeholder="Ana Lopez&#10;Carter, Ben" autocomplete="off" spellcheck="false" required>'
         . Sanitize::encodeStringForDisplay($typed) . '</textarea>'
         // shows how each line will be split, the way stemParseNames reads it, before any account exists
         . '<div class="stem-name-preview" hidden><p role="status" data-one="' . _('1 student') . '" data-many="' . _('%d students')
         . '" data-bad="' . _('needs a first and a last name') . '"></p><table><thead><tr><th scope="col">'
         . _('First name') . '</th><th scope="col">' . _('Last name') . '</th></tr></thead><tbody></tbody></table></div></div>'
         . '<div class="stem-add-do stem-bottom-bar">' . $cancel . '<button type="submit" class="primary" data-one="' . _('Add 1 student')
-        . '" data-many="' . _('Add %d students') . '" data-none="' . $add . '">' . $add . '</button></div></form>'
+        . '" data-many="' . _('Add %d students') . '" data-none="' . $add . '">' . $add . '</button></div>'
+        . '<p class="stem-add-next">' . _('Next you print a username and password for each student.') . '</p></form>'
         . '<script src="' . $staticroot . '/javascript/stem-name-preview.js?v=1"></script>';
 }
 

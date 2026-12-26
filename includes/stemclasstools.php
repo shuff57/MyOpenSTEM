@@ -66,8 +66,8 @@ function stemToolPanel(string $label, array $groups, string $class = 'stem-class
 		. '<nav class="stem-tool-panel" aria-label="' . $label . '">';
 	foreach ($groups as $heading => $links) {
 		$out .= '<div>' . (count($groups) > 1 ? '<h2>' . $heading . '</h2>' : '') . '<ul>';
-		foreach ($links as [$href, $text]) {
-			$out .= '<li><a href="' . Sanitize::encodeStringForDisplay($href) . '">' . $text . '</a></li>';
+		foreach ($links as $where => [$href, $text]) { // a link's name is the class it gets, such as stem-phone-only
+			$out .= '<li' . (is_string($where) ? ' class="' . $where . '"' : '') . '><a href="' . Sanitize::encodeStringForDisplay($href) . '">' . $text . '</a></li>';
 		}
 		$out .= '</ul></div>';
 	}

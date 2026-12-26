@@ -5,7 +5,7 @@
 require_once __DIR__ . '/stemprogress.php';
 
 /**
- * The head of the Questions, Settings and Results pages, the same on all three.
+ * The head of the Results, Questions and Settings pages, the same on all three.
  * @param array  $row  the assignment: name, avail, startdate, enddate, date_by_lti, ver, submitby, password, ptsposs
  * @param string $here 'questions', 'settings' or 'results'
  * @param array  $o    'taken' => students have started, 'empty' => it has no questions yet,
@@ -61,12 +61,16 @@ function stemAssignmentHead($cid, $aid, $row, $here, $o = [])
     }
     $out .= '</ul></nav>' . ($o['panel'] ?? '') . '</div></details></div></div>';
 
-    return $out . '<p class="stem-state">' . stemAssignmentState($cid, $aid, $row, $draft, $o) . '</p>'
-        . stemAssignmentTabs($cid, $aid, $new, $here, !$draft, $leave);
+    // the Results page says how many have finished beside its bar
+    return $out . '<p class="stem-state">' . stemAssignmentState($cid, $aid, $row, $draft, $o + ['counted' => $here === 'results' && $new]) . '</p>'
+        . stemAssignmentTabs($cid, $aid, $new, $here, !$draft, $leave, !empty($o['taken']));
 }
 
-/** The three pages about an assignment, one press apart. Results is there but asleep while no student can have any. */
-function stemAssignmentTabs($cid, $aid, $newPlayer, $here, $results = true, $leave = '')
+/**
+ * The three pages about an assignment, one press apart: Results first once students have started, the questions before that.
+ * Results is there but asleep while no student can have any.
+ */
+function stemAssignmentTabs($cid, $aid, $newPlayer, $here, $results = true, $leave = '', $started = false)
 {
     $at = 'cid=' . (int) $cid . '&amp;aid=' . (int) $aid;
     $tabs = [
@@ -74,6 +78,9 @@ function stemAssignmentTabs($cid, $aid, $newPlayer, $here, $results = true, $lea
         'settings' => [_('Settings'), 'addassessment' . ($newPlayer ? '2' : '') . '.php?cid=' . (int) $cid . '&amp;id=' . (int) $aid],
         'results' => [_('Results'), 'isolateassessgrade.php?' . $at],
     ];
+    if ($started && $results) {
+        $tabs = ['results' => $tabs['results']] + $tabs;
+    }
     $out = '<nav class="stem-tabs" aria-label="' . _('This assignment') . '"><ul>';
     foreach ($tabs as $key => [$words, $url]) {
         $out .= $key === 'results' && !$results
@@ -83,21 +90,39 @@ function stemAssignmentTabs($cid, $aid, $newPlayer, $here, $results = true, $lea
     return $out . '</ul></nav>';
 }
 
+/** The two ways to read an assignment's results; $question is the address of the page that goes by question. */
+function stemResultsSwitch($cid, $aid, $question, $byQuestion = false)
+{
+    $ways = [
+        [_('By student'), 'isolateassessgrade.php?cid=' . (int) $cid . '&amp;aid=' . (int) $aid, !$byQuestion],
+        [_('By question'), $question . '?cid=' . (int) $cid . '&amp;aid=' . (int) $aid, $byQuestion],
+    ];
+    $out = '<nav class="stem-switch" aria-label="' . _('Show results') . '">';
+    foreach ($ways as [$words, $url, $here]) {
+        $out .= '<a href="' . $url . '"' . ($here ? ' aria-current="page"' : '') . '>' . $words . '</a> ';
+    }
+    return $out . '</nav>';
+}
+
 /** "Open · Due Fri, Dec 25, 11:59 PM · 40 points · 4 of 8 finished · Change due date". HTML. */
 function stemAssignmentState($cid, $aid, $row, $draft = false, $o = [])
 {
     $now = time();
     $bits = [];
     $shown = $row['avail'] > 0;
+    $dated = $row['date_by_lti'] == 0 && $row['avail'] < 2 && $row['enddate'] > 0;
+    $past = false; // said once, with its date
     if (!$shown) {
         $bits[] = '<strong>' . ($draft ? _('Draft, only you can see it') : _('Hidden from students')) . '</strong>';
     } elseif ($row['avail'] == 1 && $row['startdate'] > $now) {
         $bits[] = '<strong>' . sprintf(_('Opens %s'), stemDate($row['startdate'])) . '</strong>';
+    } elseif ($row['avail'] == 1 && $row['enddate'] <= $now) {
+        $bits[] = '<strong>' . ($dated ? sprintf(_('Was due %s'), stemDate($row['enddate'])) : _('Past due')) . '</strong>';
+        $past = $dated;
     } else {
-        $bits[] = '<strong>' . ($row['avail'] == 1 && $row['enddate'] <= $now ? _('Past due') : _('Open')) . '</strong>';
+        $bits[] = '<strong>' . _('Open') . '</strong>';
     }
-    $dated = $row['date_by_lti'] == 0 && $row['avail'] < 2 && $row['enddate'] > 0;
-    if ($dated) {
+    if ($dated && !$past) {
         $bits[] = $row['enddate'] >= 2000000000 ? _('No due date')
             : sprintf($row['enddate'] > $now ? _('Due %s') : _('Was due %s'), stemDate($row['enddate']));
     }
@@ -106,7 +131,7 @@ function stemAssignmentState($cid, $aid, $row, $draft = false, $o = [])
     } elseif ($row['ptsposs'] > 0) {
         $bits[] = $row['ptsposs'] == 1 ? _('1 point') : sprintf(_('%s points'), $row['ptsposs'] + 0);
     }
-    if (!$draft && $row['ver'] > 1) { // also when it was hidden after students started
+    if (!$draft && $row['ver'] > 1 && empty($o['counted'])) { // also when it was hidden after students started
         $groups = stemGroups($cid, [$aid], stemRoster($cid))[$aid] ?? null;
         if ($groups && stemGroupSize($groups) > 0) {
             $bits[] = stemFinishedWords($groups);

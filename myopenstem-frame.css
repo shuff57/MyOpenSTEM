@@ -224,6 +224,34 @@ body.stem-paper-shell .pagetitle > h2:first-child {
     color: var(--stem-ink);
 }
 
+/* ---- Two ways to read the same page, side by side, the one in use filled in ---- */
+.stem-switch {
+    display: flex;
+    border: 1px solid var(--stem-control-border);
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+}
+
+.stem-paper-shell .midwrapper .stem-switch > a:any-link {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-block-size: calc(var(--stem-control-height) - 2px);
+    padding-inline: 1rem;
+    border-radius: calc(var(--stem-radius) - 1px);
+    color: var(--stem-action);
+    font: 600 1rem/1.25 var(--stem-ui-font);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.stem-paper-shell .midwrapper .stem-switch > a[aria-current] {
+    background: var(--stem-tint-pressed);
+    color: var(--stem-ink);
+}
+
 /* ---- The steps of a job that takes more than one page: the one you are on, in one line ---- */
 .stem-steps-line {
     margin: 0 0 1.25rem;
@@ -787,10 +815,6 @@ body.stem-paper-shell .midwrapper details.stem-work-past > summary {
     font: 600 1.375rem/1.25 var(--stem-font);
 }
 
-.stem-paper-shell .midwrapper .stem-roster-empty .stem-bottom-bar {
-    background: var(--stem-surface);
-}
-
 @media (max-width: 640px) {
     .stem-paper-shell .midwrapper .stem-bottom-bar {
         margin-inline: calc(-1 * var(--stem-gutter));
@@ -846,7 +870,7 @@ body.stem-paper-shell .midwrapper details.stem-work-past > summary {
 }
 
 /* the name of a card, a tab, a column heading and a cell full of scores are not links in a sentence */
-.stem-paper-shell .midwrapper :is(.courselist > li > a, .itemhdr .title a, .stem-todo li a, #viewbuttoncont a, .stem-tool-panel a, .stem-tool-panel li > button, .stem-roster-row-actions li > *, .menubutton a, .vuetablist a, table#myTable.stem-gb-all tbody td:not(:first-child) a:not(:has(.stem-to-grade)), table.gb td a.lal):not(:hover, :focus-visible) {
+.stem-paper-shell .midwrapper :is(.courselist > li > a, .itemhdr .title a, .stem-todo li a, #viewbuttoncont a, .stem-tool-panel a, .stem-tool-panel li > button, .stem-roster-row-actions li > *, .menubutton a, .vuetablist a, table#myTable.stem-gb-all tbody td:not(:first-child) a:not(:has(.stem-to-grade)), .stem-roster-name > a, table.gb td a.lal):not(:hover, :focus-visible) {
     text-decoration: none;
 }
 
@@ -933,6 +957,30 @@ body.stem-paper-shell .midwrapper details.stem-work-past > summary {
         flex: 1 1 auto;
     }
 
+    /* a student's page: the way to the next student stays on the line of the name, before the three dots */
+    .stem-paper-shell .midwrapper #headergradebook:has(.stem-stu-switch)::before {
+        content: none;
+    }
+
+    .stem-paper-shell .midwrapper #headergradebook > .stem-title-actions:has(> .stem-stu-switch) {
+        display: flex;
+        flex: none;
+        flex-wrap: nowrap;
+        gap: .25rem;
+        margin-block: calc((var(--stem-title-size) * 1.2 - var(--stem-control-height)) / 2) 0;
+    }
+
+    .stem-paper-shell .midwrapper #headergradebook > .stem-title-actions:has(> .stem-stu-switch) > * {
+        order: 0;
+        flex: none;
+        margin: 0;
+    }
+
+    .stem-paper-shell .midwrapper #headergradebook .stem-stu-switch > button {
+        border-color: transparent;
+        background: none;
+    }
+
     /* a link that stands alone, in a list or in a row, is as tall as a button */
     .stem-paper-shell .midwrapper :is(li, td, th, dd, .stem-read-comments, .stem-tool-group, .stem-course-links, .stem-title-actions) > :is(a, button.linkbutton):where(:not(.abutton, .breadcrumb *, .stem-menu *, .dropdown-menu *, .stem-todo *, .question *, .introtext *, .tox *, .mce-content-body *)):only-child,
     .stem-paper-shell .midwrapper :is(.stem-tool-group, .stem-course-links, .stem-gradebook-actions) a {
@@ -990,7 +1038,7 @@ body.stem-paper-shell .midwrapper details.stem-work-past > summary {
         order: -1;
     }
 
-    .stem-paper-shell .midwrapper :is(.stem-setup li, .stem-class-status) > a.abutton {
+    .stem-paper-shell .midwrapper .stem-class-status > a.abutton {
         inline-size: 100%;
         margin-inline: 0;
     }

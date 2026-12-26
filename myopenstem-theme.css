@@ -161,6 +161,12 @@ html:has(:is(.stem-save-bar, .stem-bottom-bar)) {
     display: none;
 }
 
+/* the small lines of a heading stay under its name */
+.stem-gb-sub,
+.stem-gb-done {
+    display: block;
+}
+
 :is(.stem-help, .stem-work-past, .stem-join-own) > summary > h2 {
     display: inline;
 }
@@ -174,7 +180,7 @@ html:has(:is(.stem-save-bar, .stem-bottom-bar)) {
 }
 
 /* the steps carry their own numbers */
-.stem-setup ol {
+.stem-setup-rows {
     list-style: none;
 }
 

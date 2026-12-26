@@ -814,7 +814,7 @@ if ($overwriteBody==1) {
 		if ($hascode) {
 			$columns[] = [_('Code'), '"S"', ''];
 		}
-		$columns[] = [_('Name'), '"S"', 'stem-roster-name'];
+		$columns[] = [_('Name').'<small class="stem-gb-sub">'._('by last name').'</small>', '"S"', 'stem-roster-name', _('Last name')];
 		if ($showSID) {
 			$columns[] = [Sanitize::encodeStringForDisplay($loginprompt), '"S"', ''];
 		}
@@ -822,8 +822,8 @@ if ($overwriteBody==1) {
 			$columns[] = [_('Email'), '"S"', ''];
 		}
 		if ($showwork) {
-			$columns[] = [_('Missing'), '"N"', '', _('Most missing'), 'descending'];
 			$columns[] = [_('Grade'), '"N"', 'c', _('Lowest grade')];
+			$columns[] = [_('Missing'), '"N"', '', _('Most missing'), 'descending'];
 		}
 		$columns[] = [_('Last visit'), '"D"', '', _('Longest away')];
 		if ($haslatepasses) {
@@ -833,7 +833,7 @@ if ($overwriteBody==1) {
 			echo '<p class="stem-roster-locked">', sprintf(ngettext('and %d locked out of the class', 'and %d locked out of the class', $numstu - $numunlocked), $numstu - $numunlocked), '</p>';
 		}
 ?>
-	<script type="text/javascript" src="<?php echo $staticroot ?>/javascript/tablesorter.js?v=20261224"></script>
+	<script type="text/javascript" src="<?php echo $staticroot ?>/javascript/tablesorter.js?v=20261229"></script>
 	<form id="qform" method=post action="listusers.php?cid=<?php echo $cid ?>">
 		<div class="stem-roster-tools">
 <?php
@@ -848,11 +848,9 @@ if ($overwriteBody==1) {
 				.stemHelpCount(count($help)).'</option></select></label>';
 		}
 		if ($numstu > 0) {
-			// on a phone the column headings are not shown: this list sorts, and the tick boxes wait behind Select
+			// on a phone the column headings are not shown: this list sorts, and the tick boxes wait behind "Select students" in More
 			echo '<label class="stem-roster-phone">'._('Sort').' <select id="stem-roster-sort"></select></label>';
-			echo '<button type="button" class="stem-roster-phone stem-roster-pick" aria-pressed="false" data-done="'._('Done').'">'._('Select').'</button>';
 			echo '<button type="button" class="linkbutton stem-select-all" onclick="return chkAllNone(\'qform\',\'checked[]\',true)">'._('Select all students').'</button>';
-			echo '<span class="stem-roster-hint">', $canMessage ? _('Tick students to message them, give them more time or make new sign-in cards.') : _('Tick students to give them more time or make new sign-in cards.'), '</span>';
 		}
 ?>
 		</div>
@@ -913,8 +911,8 @@ if ($overwriteBody==1) {
 				if ($hascode) {
 					echo '<td>', Sanitize::encodeStringForDisplay($line['code'] ?? ''), '</td>';
 				}
-				echo '<th scope=row class="stem-roster-name" data-sort="', Sanitize::encodeStringForDisplay($line['LastName'].', '.$line['FirstName']), '"><a href="gradebook.php?cid=', $cid, '&amp;stu=', $uid, '&amp;from=listusers"><span class="pii-full-name">',
-					$fullname, '</span></a>', $icons, isset($help[$uid]) ? ' <span class="stem-help-mark">'._('may need help').'</span>' : '', '</th>';
+				echo '<th scope=row class="stem-roster-name" data-sort="', Sanitize::encodeStringForDisplay($line['LastName'].', '.$line['FirstName']), '"><a href="gradebook.php?cid=', $cid, '&amp;stu=', $uid, '&amp;from=listusers">',
+					stemNameByLast($line['LastName'].', '.$line['FirstName']), '</a>', $icons, isset($help[$uid]) ? ' <span class="stem-help-mark">'._('may need help').'</span>' : '', '</th>';
 				if ($showSID) {
 					echo '<td><span class="pii-username">', Sanitize::encodeStringForDisplay($line['SID']), '</span></td>';
 				}
@@ -933,11 +931,12 @@ if ($overwriteBody==1) {
 					if ($begun > 0) {
 						$words[] = sprintf(_('%d not finished'), $begun);
 					}
+					$grade = $grades[$uid] ?? null;
+					$low = $grade !== null && $grade[0] < .6 * $grade[1];
+					echo '<td class="c stem-roster-grade', $grade === null ? ' stem-roster-none' : ($low && empty($unsettled[$uid]) ? ' stem-low' : ''), '" data-sort="', $grade === null ? -1 : 100 * $grade[0] / $grade[1], '">',
+						$grade === null ? '–' : ($low && !empty($unsettled[$uid]) ? '<small class="stem-note">'._('so far').'</small> ' : '').stemPercent($grade[0], $grade[1]), '</td>';
 					echo '<td class="', $words ? '' : 'stem-roster-none', '" data-sort="', $missing + $begun / 100, '">',
 						$words ? implode(', ', $words) : '–<span class="sr-only"> '.($islocked ? _('locked out') : _('none missing')).'</span>', '</td>';
-					$grade = $grades[$uid] ?? null;
-					echo '<td class="c stem-roster-grade', $grade === null ? ' stem-roster-none' : ($grade[0] < .6 * $grade[1] && empty($unsettled[$uid]) ? ' stem-low' : ''), '" data-sort="', $grade === null ? -1 : 100 * $grade[0] / $grade[1], '">',
-						$grade === null ? '–' : stemPercent($grade[0], $grade[1]), '</td>';
 				}
 				echo '<td data-sort="', Sanitize::onlyInt($line['lastaccess']), '">';
 				echo $phone(_('Visited').' '), $line['lastaccess'] > 0 ? stemDaysAgo($line['lastaccess']) : _('never');
@@ -955,7 +954,7 @@ if ($overwriteBody==1) {
 	<script type="text/javascript">
 		initSortTable('myTable',Array(false,<?= implode(',', array_column($columns, 1)) ?>,false),false);
 	</script>
-	<script type="text/javascript" src="<?= $staticroot ?>/javascript/stem-roster.js?v=4"></script>
+	<script type="text/javascript" src="<?= $staticroot ?>/javascript/stem-roster.js?v=5"></script>
 <?php
 		}
 ?>

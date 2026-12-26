@@ -158,44 +158,24 @@ function stemHandGradedAids($cid)
     return $stm->fetchAll(PDO::FETCH_COLUMN, 0);
 }
 
-/** @return array uid => how many points of counted work wait to be graded. $waiting is keyed as stemUngraded returns it. */
-function stemWaitingPoints($cid, $waiting)
-{
-    global $DBH;
-    $points = $out = [];
-    $stm = $DBH->prepare('SELECT q.id,IF(q.points=9999,a.defpoints,q.points) FROM imas_questions AS q
-        JOIN imas_assessments AS a ON a.id=q.assessmentid WHERE a.courseid=? AND a.cntingb IN (1,2)');
-    $stm->execute([$cid]);
-    $points = $stm->fetchAll(PDO::FETCH_KEY_PAIR);
-    foreach ($waiting as $students) {
-        foreach ($students as $uid => $answers) {
-            $worth = array_column(array_map(function ($a) use ($points) { // once, however many attempts wait
-                return [$a['qn'], $points[$a['qid']] ?? 0];
-            }, $answers), 1, 0);
-            $out[$uid] = ($out[$uid] ?? 0) + array_sum($worth);
-        }
-    }
-    return $out;
-}
-
 /**
  * The questions one student got under 60% on in finished or past-due counted work, lowest score first, for their teacher.
  * An answer that waits to be graded is not one of them.
- * @return array the questions' names
+ * @return array ['name', 'assignment', 'aid', 'n' => its number in that work] for each question
  */
 function stemMissedQuestions($cid, $uid)
 {
     global $DBH;
-    $stm = $DBH->prepare("SELECT iar.scoreddata FROM imas_assessment_records AS iar JOIN imas_assessments AS a ON a.id=iar.assessmentid
+    $stm = $DBH->prepare("SELECT a.id,a.name,iar.scoreddata FROM imas_assessment_records AS iar JOIN imas_assessments AS a ON a.id=iar.assessmentid
         WHERE a.courseid=? AND iar.userid=? AND a.cntingb IN (1,2) AND ((iar.status&64)=64 OR a.enddate<?)
         AND NOT EXISTS (SELECT 1 FROM imas_excused AS x WHERE x.type='A' AND x.typeid=a.id AND x.userid=iar.userid)
         ORDER BY a.enddate DESC");
     $stm->execute([$cid, $uid, time()]);
     $missed = [];
-    while (($data = $stm->fetchColumn(0)) !== false) {
-        $data = json_decode(Sanitize::gzexpand($data), true);
+    while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
+        $data = json_decode(Sanitize::gzexpand($row['scoreddata']), true);
         $version = $data['assess_versions'][$data['scored_version'] ?? 0] ?? null;
-        foreach ($version['questions'] ?? [] as $q) {
+        foreach ($version['questions'] ?? [] as $n => $q) {
             $last = $q['question_versions'][$q['scored_version'] ?? 0] ?? null;
             foreach ($last['tries'] ?? [] as $part) {
                 if ((end($part)['raw'] ?? 0) == -2 && !isset($last['scoreoverride'])) {
@@ -203,21 +183,44 @@ function stemMissedQuestions($cid, $uid)
                 }
             }
             if (!empty($last['tries']) && isset($q['rawscore']) && $q['rawscore'] < .6 && !isset($last['scoreoverride'])) {
-                $missed[(int) $last['qid']] = $q['rawscore'];
+                $missed[] = ['qid' => (int) $last['qid'], 'score' => $q['rawscore'], 'assignment' => $row['name'], 'aid' => (int) $row['id'], 'n' => $n + 1];
             }
         }
     }
     if (!$missed) {
         return [];
     }
-    asort($missed);
+    usort($missed, fn($a, $b) => $a['score'] <=> $b['score']); // one score, and the latest work stands first
+    $qids = array_values(array_unique(array_column($missed, 'qid')));
     $stm = $DBH->prepare('SELECT q.id,qs.description FROM imas_questions AS q JOIN imas_questionset AS qs ON qs.id=q.questionsetid
-        WHERE q.id IN (' . Sanitize::generateQueryPlaceholders($missed) . ')');
-    $stm->execute(array_keys($missed));
+        WHERE q.id IN (' . Sanitize::generateQueryPlaceholders($qids) . ')');
+    $stm->execute($qids);
     $names = $stm->fetchAll(PDO::FETCH_KEY_PAIR);
-    return array_values(array_unique(array_filter(array_map(function ($qid) use ($names) {
-        return trim($names[$qid] ?? '');
-    }, array_keys($missed)))));
+    foreach ($missed as &$q) {
+        $q['name'] = trim($names[$q['qid']] ?? '');
+        $q['name'] = $q['name'] !== '' ? $q['name'] : sprintf(_('Question %d'), $q['n']);
+    }
+    return $missed;
+}
+
+/** The questions a student has trouble with, each a link to the answer they gave. $viewUrl: their work, without the assignment. */
+function stemTroubleList($missed, $viewUrl)
+{
+    if (!$missed) {
+        return '';
+    }
+    $rows = array_map(function ($q) use ($viewUrl) {
+        return '<li><a href="' . Sanitize::encodeStringForDisplay($viewUrl . '&aid=' . $q['aid']) . '#qwrap' . $q['n'] . '">'
+            . Sanitize::encodeStringForDisplay($q['name']) . '</a> <span>'
+            . Sanitize::encodeStringForDisplay($q['assignment']) . ' · ' . sprintf(_('question %d'), $q['n']) . '</span></li>';
+    }, $missed);
+    $shown = count($rows) > 6 ? 5 : 6; // a fold for one row would take the room of that row
+    $out = '<section class="stem-trouble" aria-labelledby="stem-trouble-heading"><h2 id="stem-trouble-heading">' . _('Trouble with') . '</h2><ul>'
+        . implode('', array_slice($rows, 0, $shown)) . '</ul>';
+    if (count($rows) > $shown) {
+        $out .= '<details><summary>' . sprintf(_('%d more questions'), count($rows) - $shown) . '</summary><ul>' . implode('', array_slice($rows, $shown)) . '</ul></details>';
+    }
+    return $out . '</section>';
 }
 
 /** Everything in the class that waits to be graded, or one student's share, keyed as stemUngraded returns it */
@@ -459,21 +462,22 @@ function stemCountWords($groups)
  * @param array  $facts   what else to say in the first line ("50 points")
  * @param array  $may     what this teacher or tutor can do: 'open' (work not started), 'message', 'time' => address of
  *                        "Give more time" without the uid, 'grade' => the button that starts grading,
- *                        'messageAll' => address that takes a list of students, 'said' => the page's head has said how many finished, 'link' => HTML at the end of the first line
+ *                        'messageAll' => address that takes a list of students, 'link' => HTML at the end of the first line
  */
 function stemGroupList($groups, $names, $detail, $when, $viewUrl, $scores = [], $facts = [], $may = [])
 {
     $size = stemGroupSize($groups);
     $out = '<section class="stem-who" aria-labelledby="stem-who-heading"><h2 id="stem-who-heading" class="sr-only">'
         . _('Who has finished') . '</h2><div class="stem-who-sum"><div>'
-        . (empty($may['said']) ? '<p>' . stemBits(array_merge([stemCountWords($groups)], $facts)) . '</p>' : '')
+        . '<p>' . ($size == 0 ? _('No students yet') : '<strong>' . stemFinishedWords($groups) . '</strong>')
+        . ($facts ? ' · ' . stemBits($facts) : '') . '</p>'
         . ($size == 0 ? '' : '<div class="stem-bar" aria-hidden="true"><span style="inline-size:'
             . round(100 * count($groups['finished']) / $size) . '%"></span></div>') . '</div>' . ($may['link'] ?? '') . '</div><dl>';
     $graded = array_diff($groups['finished'], $groups['grade']); // the others are named once, under "To grade"
     $sections = [
         'grade' => [_('To grade'), $groups['grade']],
         'none' => [_('Not started'), $groups['none']],
-        'started' => [_('Started, not finished'), $groups['started']],
+        'started' => [_('Started'), $groups['started']],
         'finished' => [count($graded) < count($groups['finished']) ? _('Finished and graded') : _('Finished'), $graded],
         'excused' => [_('Excused'), $groups['excused']],
     ];
@@ -729,13 +733,13 @@ function stemHelpWhy($row)
         $why[] = sprintf(_('%d missing'), $row['missing'] - $row['begun']);
     }
     if ($row['begun'] > 0) {
-        $why[] = sprintf(_('%d past due and not finished'), $row['begun']);
+        $why[] = sprintf(_('%d not finished'), $row['begun']);
     }
     if ($row['avg'] !== null && $row['avg'] < 60) {
         $why[] = _('low scores');
     }
     if ($row['scored'] == 0) {
-        $why[] = _('no graded work yet');
+        $why[] = _('no other graded work'); // the missing work is why the gradebook says 0%
     }
     return $why;
 }
@@ -770,7 +774,7 @@ function stemHelpActions($cid, $row, $canMessage, $moreTime = '', $menu = false)
 
 /**
  * The students who may need help, one line each: the name opens the student's page, which has the rest to do for them.
- * Nothing when nobody is listed. On a phone it starts folded, so the class's work stays in sight.
+ * Nothing when nobody is listed. It starts folded, so the class's work stays in sight; #need-help opens it.
  */
 function stemHelpList($help, $cid)
 {
@@ -778,15 +782,15 @@ function stemHelpList($help, $cid)
         return '';
     }
     $canMessage = stemMessageSetting($cid) < 4;
-    $out = '<details id="need-help" class="stem-help noborder" open><summary><h2>' . stemHelpCount(count($help)) . '</h2></summary><ul>';
+    $out = '<details id="need-help" class="stem-help noborder"><summary><h2>' . stemHelpCount(count($help)) . '</h2></summary><ul>';
     foreach ($help as $row) {
-        $out .= '<li><p><a href="gradebook.php?cid=' . intval($cid) . '&amp;stu=' . intval($row['uid']) . '">'
+        $out .= '<li><p><a href="gradebook.php?cid=' . intval($cid) . '&amp;stu=' . intval($row['uid']) . '&amp;from=course">'
             . Sanitize::encodeStringForDisplay($row['name']) . '</a> <span>' . stemBits(stemHelpWhy($row)) . '</span></p>'
             . '<div class="stem-help-do">' . stemHelpActions($cid, $canMessage ? ['late' => []] + $row : $row, $canMessage) . '</div></li>';
     }
     return $out . '</ul><details class="stem-help-rule noborder"><summary>' . _('Why are they listed?') . '</summary><p>' . stemHelpRule()
-        . '</p></details></details><script>if (matchMedia("(max-width: 480px)").matches && location.hash !== "#need-help") {'
-        . ' document.getElementById("need-help").open = false; }</script>';
+        . '</p></details></details><script>if (location.hash === "#need-help") {'
+        . ' document.getElementById("need-help").open = true; }</script>';
 }
 
 /** "2 students may need help" */
@@ -849,7 +853,7 @@ function stemAssignedNotice($cid, $aid, $items, $className, $noStudents = false)
 
 /**
  * The three things that make a class ready.
- * @return array list of ['short'=>string, 'name'=>string, 'done'=>bool, 'url'=>string from the course folder, 'button'=>string, 'how'=>string]
+ * @return array list of ['name'=>string, 'done'=>bool, 'url'=>string from the course folder, 'button'=>string, 'how'=>string]
  */
 function stemSetupSteps($cid, $students, $newAssignmentUrl)
 {
@@ -858,53 +862,58 @@ function stemSetupSteps($cid, $students, $newAssignmentUrl)
     $stm->execute([$cid]);
     [$made, $shown, $draft] = $stm->fetch(PDO::FETCH_NUM);
     return [
-        ['short' => _('Add students'), 'name' => _('Add your students'), 'done' => $students > 0,
+        ['name' => _('Add students'), 'done' => $students > 0,
             'url' => 'addstudents.php?cid=' . (int) $cid, 'button' => _('Add students'), 'how' => ''],
-        ['short' => _('New assignment'), 'name' => _('Create a new assignment'), 'done' => $made > 0,
+        ['name' => _('Make an assignment'), 'done' => $made > 0,
             'url' => $newAssignmentUrl, 'button' => _('New assignment'), 'how' => ''],
-        ['short' => _('Assign it'), 'name' => _('Assign it to students'), 'done' => $shown > 0,
+        ['name' => _('Assign it to students'), 'done' => $shown > 0,
             'url' => $draft > 0 ? 'addquestions2.php?cid=' . (int) $cid . '&aid=' . (int) $draft : '',
-            'button' => _('Finish and assign'), 'how' => _('Opens after step 2')],
+            'button' => _('Finish and assign'), 'how' => _('After step 2')],
     ];
 }
 
 /**
- * The setup steps on the class page, shown until all are done. The next one is lit and has the filled button;
- * the ones after it are dimmed, and the ones done are named on one line.
+ * The setup steps as numbered rows. The one to do now is its button and nothing else; a step that is done has a tick.
+ * @param string $root   path from the page to the course folder
+ * @param string $filled ' primary' when that button may be the page's filled one
+ * @param bool   $later  steps after the current one show their button too, or why they have none yet
+ */
+function stemSetupRows($steps, $root, $filled = ' primary', $later = true)
+{
+    $out = '<ol class="stem-setup-rows">';
+    $current = true;
+    foreach ($steps as $n => $step) {
+        $class = $step['done'] ? 'stem-step-done' : ($current ? 'stem-step-now" aria-current="step' : 'stem-step-later');
+        $out .= '<li class="' . $class . '"><span class="stem-step-mark" aria-hidden="true">' . ($step['done'] ? '&#10003;' : $n + 1) . '</span>';
+        if ($step['done'] || !$current) {
+            $out .= '<span class="stem-step-name">' . $step['name'] . ($step['done'] ? '<span class="sr-only"> ' . _('done') . '</span>' : '') . '</span>';
+        }
+        if (!$step['done'] && ($current || $later)) {
+            $out .= $step['url'] === '' ? ' <span class="stem-step-said">' . $step['how'] . '</span>'
+                : ' <a class="abutton' . ($current ? $filled : '') . '" href="' . Sanitize::encodeStringForDisplay($root . $step['url']) . '">' . $step['button'] . '</a>';
+        }
+        $out .= '</li>';
+        $current = $current && $step['done'];
+    }
+    return $out . '</ol>';
+}
+
+/**
+ * The setup steps on the class page, shown until all are done: one card with how far the class is and a row for each step.
  * @return string HTML, or '' when the class has students and an assignment they can see
  */
 function stemSetupList($cid, $students, $newAssignmentUrl)
 {
     $steps = stemSetupSteps($cid, $students, $newAssignmentUrl);
-    $did = array_column(array_filter($steps, function ($step) { return $step['done']; }), 'name');
-    if (count($did) == count($steps)) {
+    $did = count(array_filter($steps, function ($step) { return $step['done']; }));
+    if ($did == count($steps)) {
         return '';
     }
-    $out = '<section id="class-setup" class="stem-setup' . ($students > 0 ? '' : ' stem-no-students') . '" aria-labelledby="class-setup-heading">'
+    return '<section id="class-setup" class="stem-setup' . ($students > 0 ? '' : ' stem-no-students') . '" aria-labelledby="class-setup-heading">'
         . '<div class="stem-setup-head"><h2 id="class-setup-heading">' . _('Get your class ready') . '</h2><p class="stem-setup-count">'
-        . sprintf(_('%1$d of %2$d done'), count($did), count($steps)) . '</p></div>'
-        . '<div class="stem-bar" aria-hidden="true"><span style="inline-size:' . round(100 * count($did) / count($steps)) . '%"></span></div>';
-    if ($did) {
-        $out .= '<p class="stem-setup-did"><span aria-hidden="true">&#10003;</span> ' . sprintf(_('Done: %s'), implode(', ', $did)) . '</p>';
-    }
-    $out .= '<ol>';
-    $current = true;
-    foreach ($steps as $n => $step) {
-        if ($step['done']) {
-            continue;
-        }
-        $out .= '<li value="' . ($n + 1) . '" class="' . ($current ? 'stem-step-now" aria-current="step' : 'stem-step-later') . '">'
-            . '<span class="stem-step-mark" aria-hidden="true">' . ($n + 1) . '</span><span class="stem-step-name">' . $step['name'] . '</span>';
-        if ($step['url'] !== '') {
-            $out .= ' <a class="abutton' . ($current ? ' primary' : '') . '" href="' . Sanitize::encodeStringForDisplay($step['url']) . '">'
-                . $step['button'] . '</a>';
-        } else {
-            $out .= ' <span class="stem-step-said">' . $step['how'] . '</span>';
-        }
-        $out .= '</li>';
-        $current = false;
-    }
-    return $out . '</ol></section>';
+        . sprintf(_('%1$d of %2$d done'), $did, count($steps)) . '</p></div>'
+        . '<div class="stem-bar" aria-hidden="true"><span style="inline-size:' . round(100 * $did / count($steps)) . '%"></span></div>'
+        . stemSetupRows($steps, '') . '</section>';
 }
 
 function stemInClosedFolder($items, $itemid, $closed = false)

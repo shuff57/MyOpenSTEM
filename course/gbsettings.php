@@ -459,7 +459,7 @@
 	<?php writeHtmlSelect("colorize",$colorval,$colorlabel,$colorize); ?>
 	</span><br class=form />
 
-	<label for="gbm_totonleft" class=form><?php echo _('Totals columns show on:'); ?></label>
+	<label for="gbm_totonleft" class=form><?php echo _('Category totals show on:'); ?></label>
 	<span class=formright>
 		<?php
 		writeHtmlSelect("gbm_totonleft", array(0,1), array(_('Right'), _('Left')), $totonleft);

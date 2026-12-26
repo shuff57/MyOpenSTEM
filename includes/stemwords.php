@@ -168,6 +168,24 @@ function stemFirstLast($name)
     return count($parts) == 2 && $parts[1] !== '' ? $parts[1] . ' ' . $parts[0] : $name;
 }
 
+/**
+ * A name in a list that is in order of the last name, which is the bold part: "Sam <b>Whitfield</b>". HTML.
+ * @param string $name as stemFirstLast takes it
+ */
+function stemNameByLast($name)
+{
+    $parts = preg_split('/,(?:&nbsp;|\s)*/u', $name, 2);
+    return '<span class="pii-full-name">' . (count($parts) == 2 && $parts[1] !== ''
+        ? Sanitize::encodeStringForDisplay($parts[1]) . ' <b>' . Sanitize::encodeStringForDisplay($parts[0]) . '</b>'
+        : Sanitize::encodeStringForDisplay($name)) . '</span>';
+}
+
+/** "Dec 25", for a heading over a narrow column */
+function stemDayNarrow($time)
+{
+    return stemOneLine(tzdate('M j', $time));
+}
+
 /** The three dots of every menu that holds the rest, a page's or a row's; $words say in full what they open. HTML. */
 function stemMoreDots($words)
 {
