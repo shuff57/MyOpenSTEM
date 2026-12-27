@@ -437,6 +437,15 @@ function stemFinishedWords($groups)
     return sprintf(_('%1$d of %2$d finished'), count($groups['finished']), stemGroupSize($groups));
 }
 
+/** What hiding an assignment does to students who have started it. HTML. */
+function stemHidingWords($cid, $aid)
+{
+    $groups = stemGroups($cid, [$aid], stemRoster($cid))[$aid] ?? null;
+    $done = $groups ? count($groups['finished']) : 0;
+    return ($done === 0 ? _('Students have started.') : ($done === 1 ? _('1 student has finished.') : sprintf(_('%d students have finished.'), $done)))
+        . ' ' . _('Hiding it stops anyone still working. All work and scores are kept.');
+}
+
 /** "6 of 8 finished · 2 to grade" */
 function stemCountWords($groups)
 {
@@ -811,7 +820,7 @@ function stemHelpRule()
  * The class page's confirmation after "Assign to students": what was assigned, when it is due, and the one
  * thing left to do in a class with no students.
  */
-function stemAssignedNotice($cid, $aid, $items, $className, $noStudents = false)
+function stemAssignedNotice($cid, $aid, $items, $noStudents = false)
 {
     global $DBH;
     $stm = $DBH->prepare('SELECT a.name,a.startdate,a.enddate,a.date_by_lti,i.id AS itemid FROM imas_assessments AS a
@@ -821,34 +830,38 @@ function stemAssignedNotice($cid, $aid, $items, $className, $noStudents = false)
     if ($row === false) {
         return '';
     }
-    $name = '<strong>“' . Sanitize::encodeStringForDisplay($row['name']) . '”</strong>';
-    $class = Sanitize::encodeStringForDisplay($className);
-    $change = '';
+    $name = '<strong>' . Sanitize::encodeStringForDisplay($row['name']) . '</strong>';
+    $due = '';
     if ($row['date_by_lti'] == 0 && $row['enddate'] > 0) {
         // the app may have picked this date, so changing it is one press away
-        $line = $row['enddate'] < 2000000000 ? sprintf(_('%1$s is assigned to %2$s, due %3$s.'), $name, $class, stemDate($row['enddate']))
-            : sprintf(_('%1$s is assigned to %2$s, with no due date.'), $name, $class);
-        $change = ' <a href="addassessment2.php?cid=' . (int) $cid . '&amp;id=' . (int) $aid . '">' . _('Change due date') . '</a>';
-    } else {
-        $line = sprintf(_('%1$s is assigned to %2$s.'), $name, $class);
+        $due = ($row['enddate'] < 2000000000 ? sprintf(_('Due %s.'), stemDate($row['enddate'])) : _('No due date.'))
+            . ' <a href="addassessment2.php?cid=' . (int) $cid . '&amp;id=' . (int) $aid . '">' . _('Change due date') . '</a>';
     }
-    $said = [];
+    // with nobody in the class yet it is ready rather than done, and what is left comes next
+    $said = $noStudents ? [sprintf(_('%s is ready.'), $name) . ' ' . _('Students will see it once you add them.'), $due]
+        : [trim(sprintf(_('%s is assigned.'), $name) . ' ' . $due)];
     if ($row['date_by_lti'] == 0 && $row['startdate'] > time()) {
         $said[] = sprintf(_('Students will first see it %s.'), stemDate($row['startdate']));
     }
     if (stemInClosedFolder($items, (int) $row['itemid'])) {
         $said[] = _('It is in a folder your students can’t open right now.');
     }
-    $out = '<div class="stem-done" role="status"><p>'
-        . $line . $change . '</p>';
-    foreach ($said as $more) {
+    $out = '<div class="stem-done" role="status">';
+    foreach (array_filter($said) as $more) {
         $out .= '<p>' . $more . '</p>';
     }
     if ($noStudents) {
-        $out .= '<p>' . _('Add students so they can see it.') . '</p><p class="stem-done-next"><a class="abutton primary" href="addstudents.php?cid=' . (int) $cid . '">'
-            . _('Add students') . '</a> <span>' . sprintf(_('Class setup: %1$d of %2$d done'), 2, 3) . '</span></p>';
+        $out .= '<p class="stem-done-next"><a class="abutton primary" href="addstudents.php?cid=' . (int) $cid . '">' . _('Add students') . '</a> '
+            . stemSetupSaid(2) . '</p>';
     }
     return $out . '</div>';
+}
+
+/** "Setup: 2 of 3 done" and its bar, beside the button for what is left of stemSetupSteps */
+function stemSetupSaid($did)
+{
+    return '<span class="stem-setup-said">' . sprintf(_('Setup: %1$d of %2$d done'), $did, 3)
+        . '<span class="stem-bar" aria-hidden="true"><span style="inline-size:' . round(100 * $did / 3) . '%"></span></span></span>';
 }
 
 /**

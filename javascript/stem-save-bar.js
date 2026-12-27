@@ -10,10 +10,13 @@
 //
 //   var guard = stemSaveBar.guard({
 //     dirty: function () { return true while something would be lost; },
-//     words: function () { return {title, body, save, stay, leave}; },   // with no save, staying is the main button
-//     save: function (url) { save, then open url once it is saved; }
+//     words: function () { return {title, body, save, stay, leave}; },   // with no save, staying is the main button;
+//                                     // careful: true starts on staying, where a second Enter changes nothing
+//     save: function (to) { save, then guard.go(to) once it is saved; },
+//     drop: function () { optional: throw away what would be lost; }
 //   });
-//   guard.leave(url)  goes there from a script, asking first;  guard.close()  takes the question away again
+//   guard.leave(to)  goes there from a script, asking first: to an address, or on with a function;
+//   guard.go(to)     goes there without asking;  guard.close()  takes the question away again
 window.stemSaveBar = (function () {
     function button(words, look, press) {
         var made = document.createElement('button');
@@ -27,9 +30,19 @@ window.stemSaveBar = (function () {
     function guard(page) {
         var going = false, asked = null;
 
-        function go(url) {
+        function go(to) {
+            if (typeof to === 'function') { // it may stay on this page, so the browser still asks before a later leave
+                to();
+                return;
+            }
             going = true;
-            window.location.href = url;
+            window.location.href = to;
+        }
+
+        function drop() {
+            if (page.drop) {
+                page.drop();
+            }
         }
 
         function close() {
@@ -41,7 +54,12 @@ window.stemSaveBar = (function () {
         function ask(url) {
             var words = page.words(), box = document.createElement('dialog');
             if (typeof box.showModal !== 'function') { // an old browser: its own question, as before
-                window.location.href = url;
+                if (typeof url !== 'function') {
+                    window.location.href = url;
+                } else if (window.confirm(words.title)) {
+                    drop();
+                    url();
+                }
                 return;
             }
             close();
@@ -66,11 +84,19 @@ window.stemSaveBar = (function () {
                     page.save(url);
                 }));
             }
-            row.append(button(words.stay, words.save ? 'secondary' : 'primary', close));
+            var stay = button(words.stay, words.save ? 'secondary' : 'primary', close);
+            stay.autofocus = !!words.careful;
+            row.append(stay);
             row.append(button(words.leave, 'linkbutton', function () {
+                close();
+                drop();
                 go(url);
             }));
             box.append(row);
+            // a key still held down from what opened this is not an answer to it
+            box.addEventListener('keydown', function (event) {
+                if (event.repeat && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); }
+            });
             box.addEventListener('close', function () {
                 box.remove();
                 asked = null;
@@ -96,7 +122,7 @@ window.stemSaveBar = (function () {
                 return;
             }
             var here = window.location;
-            if (link.hash !== '' && link.origin + link.pathname + link.search === here.origin + here.pathname + here.search) {
+            if (link.href.indexOf('#') !== -1 && link.origin + link.pathname + link.search === here.origin + here.pathname + here.search) {
                 return; // to another place on this page
             }
             if (page.dirty()) {
@@ -113,7 +139,7 @@ window.stemSaveBar = (function () {
         window.addEventListener('pageshow', function () {
             going = false; // Back can bring this page as it was left
         });
-        return { leave: leave, close: close };
+        return { leave: leave, go: go, close: close };
     }
 
     return { guard: guard };

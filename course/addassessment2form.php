@@ -119,67 +119,24 @@ $vueData = array(
 // Vue template
 ?>
 <div id="app" class="skipmathrender" v-cloak>
+	<?php
+	// a new assignment starts with its name; one that is there already is opened to move its due date or to change who sees it
+	ob_start(); ?>
 	<label for=name class=form><?php echo _('Assignment name'); ?></label>
 	<span class=formright>
 		<input type=text size=30 name=name id=name v-model="name" required<?= $isNewAssessment ? ' placeholder="' . _('Week 1 practice') . '"' : '' ?>>
 	</span><br class=form />
-
-	<?php if ($isNewAssessment) { ?>
-	<label for="quick-assessment-type" class="form"><?php echo _('Type'); ?></label>
-	<span class="formright">
-		<select id="quick-assessment-type" v-model="subtype" aria-describedby="quick-type-note">
-			<option value="by_question"><?php echo _('Homework'); ?></option>
-			<option value="by_assessment"><?php echo _('Quiz'); ?></option>
-			<option value="drill"><?php echo _('Drill'); ?></option>
-		</select>
-		<span id="quick-type-note" class="stem-field-note" aria-live="polite">{{ typeNote }}</span>
-	</span><br class="form">
-	<?php if (!$vueData['datesbylti']) { ?>
-	<label for="duedate" class="form"><?php echo _('Due'); ?></label>
-	<span class="formright stem-date-time">
-		<input type="date" id="duedate" name="duedate" value="<?php echo date('Y-m-d', strtotime($edate)); ?>">
-		<label for="duetime" class="sr-only"><?php echo _('Due time'); ?></label>
-		<input type="time" id="duetime" name="duetime" value="<?php echo date('H:i', strtotime($etime)); ?>">
-		<span class="stem-field-note" data-stem-weekday="duedate" aria-live="polite"></span>
-	</span><br class="form">
-	<?php } ?>
-    <details class="stem-assessment-advanced">
-        <summary><?= _('More settings') ?></summary>
-        <p><button type="submit" name="quickdraft" value="studio" onclick="showinvalid(event)"><?php echo _('Create in assignment studio'); ?></button></p>
-	<?php } ?>
-
-	<div<?= $isNewAssessment ? ' hidden' : '' ?>>
-	<span class=form id=showlabel><?php echo _('Who can see it');?></span>
-	<div class="formright stem-choices" role=radiogroup aria-labelledby=showlabel>
-		<label><input type=radio name="avail" value="0" v-model="avail" /> <?php echo _('Only me');?></label>
-		<label><input type=radio name="avail" value="1" v-model="avail"/> <?php echo _('Students, on these dates');?></label>
-	</div>
-	<?php if (!empty($taken)) { ?>
-	<span class="stem-field-note" aria-live="polite">{{ avail == 0 ? '<?= _('Students have started. Their work and scores are kept, but they can’t open it.') ?>'
-		: '<?= _('Students have started. Their work and scores are kept when you move the dates.') ?>' }}</span>
-	<?php } ?>
-	</div>
-
-	<?php // each date with one tick box for having none: the boxes are blank while it is ticked, and filling one in unticks it ?>
-	<div class="stem-dates" v-show="datesbylti==0">
-		<div role="group" aria-labelledby="afterlabel">
-			<span class=form id=afterlabel><?php echo _('Opens');?></span>
-			<input type=hidden name="sdatetype" :value="sdatetype">
-			<div class="stem-date-time">
-				<input type=date name="sdate" :value="sdatetype=='0' ? '' : sdate" @input="pickDate('s', 'date', $event)" :required="sdatetype!='0' && datesbylti==0" aria-label="<?php echo _('Opening date');?>">
-				<input type=time name=stime :value="sdatetype=='0' ? '' : stime" @input="pickDate('s', 'time', $event)" :required="sdatetype!='0' && datesbylti==0" aria-label="<?php echo _('Opening time');?>">
-				<span class="stem-field-note" data-stem-weekday="sdate"></span>
-			</div>
-			<label class="stem-choice"><input type=checkbox v-model="sdatetype" true-value="0" false-value="sdate" /> <?php echo _('Right away');?></label>
-		</div>
-
-		<div role="group" aria-labelledby="untillabel"<?= $isNewAssessment ? ' hidden' : '' ?>>
-			<span class=form id=untillabel><?php echo _('Due');?></span>
+	<?php $nameField = ob_get_clean();
+	ob_start();
+	// each date with one tick box for having none: the boxes are blank while it is ticked, and filling one in unticks it
+	?>
+	<div class="stem-dates" v-show="datesbylti==0"<?= $isNewAssessment ? ' hidden' : '' ?>>
+		<div role="group" aria-labelledby="untillabel">
+			<span class=form><span id=untillabel><?php echo _('Due');?></span> <span class="stem-weekday" data-stem-weekday="edate"></span></span>
 			<input type=hidden name="edatetype" :value="edatetype">
 			<div class="stem-date-time">
 				<input type=date name="edate" :value="edatetype=='edate' ? edate : ''" @input="pickDate('e', 'date', $event)" :required="edatetype=='edate' && datesbylti==0" aria-label="<?php echo _('Due date');?>">
 				<input type=time name=etime :value="edatetype=='edate' ? etime : ''" @input="pickDate('e', 'time', $event)" :required="edatetype=='edate' && datesbylti==0" aria-label="<?php echo _('Due time');?>">
-				<span class="stem-field-note" data-stem-weekday="edate"></span>
 			</div>
 			<label class="stem-choice"><input type=checkbox v-model="edatetype" true-value="2000000000" false-value="edate" /> <?php echo _('No due date');?></label>
 		</div>
@@ -203,8 +160,62 @@ $vueData = array(
 
 	<label class="stem-choice" v-show="edatetype=='edate' || datesbylti>0">
 		<input type=checkbox name="allowpractice" value="true" v-model="allowpractice"/>
-		<?php echo _('After it is due, keep it open for practice that does not change grades');?>
+		<?php echo _('Keep it open for practice after the due date. Practice doesn’t change grades.');?>
 	</label>
+	<?php if (!empty($taken)) { ?>
+	<span class="stem-field-note" v-show="datesbylti==0"><?= _('Students have started. Their work and scores are kept when you move the dates.') ?></span>
+	<?php } ?>
+	<?php $dueField = ob_get_clean();
+	ob_start(); ?>
+	<div class="stem-dates" v-show="datesbylti==0">
+		<div role="group" aria-labelledby="afterlabel">
+			<span class=form><span id=afterlabel><?php echo _('Opens');?></span> <span class="stem-weekday" data-stem-weekday="sdate"></span></span>
+			<input type=hidden name="sdatetype" :value="sdatetype">
+			<div class="stem-date-time">
+				<input type=date name="sdate" :value="sdatetype=='0' ? '' : sdate" @input="pickDate('s', 'date', $event)" :required="sdatetype!='0' && datesbylti==0" aria-label="<?php echo _('Opening date');?>">
+				<input type=time name=stime :value="sdatetype=='0' ? '' : stime" @input="pickDate('s', 'time', $event)" :required="sdatetype!='0' && datesbylti==0" aria-label="<?php echo _('Opening time');?>">
+			</div>
+			<label class="stem-choice"><input type=checkbox v-model="sdatetype" true-value="0" false-value="sdate" /> <?php echo _('Right away');?></label>
+		</div>
+	</div>
+	<?php $opensField = ob_get_clean();
+	echo $isNewAssessment ? $nameField : $dueField . $opensField;
+	?>
+
+	<?php if ($isNewAssessment) { ?>
+	<div class="stem-types" role="radiogroup" aria-labelledby="quick-type-label">
+		<span class="form" id="quick-type-label"><?php echo _('Type'); ?></span>
+		<label v-for="type in types" :key="type.value"><input type="radio" v-model="subtype" :value="type.value">
+			<span><strong>{{ type.name }}</strong> <span class="stem-type-note">{{ type.note }}</span></span></label>
+	</div>
+	<?php if (!$vueData['datesbylti']) { ?>
+	<span class="form"><label for="duedate"><?php echo _('Due'); ?></label> <span class="stem-weekday" data-stem-weekday="duedate" aria-live="polite"></span></span>
+	<span class="formright stem-date-time">
+		<input type="date" id="duedate" name="duedate" value="<?php echo date('Y-m-d', strtotime($edate)); ?>">
+		<label for="duetime" class="sr-only"><?php echo _('Due time'); ?></label>
+		<input type="time" id="duetime" name="duetime" value="<?php echo date('H:i', strtotime($etime)); ?>">
+	</span><br class="form">
+	<?php } ?>
+    <details class="stem-assessment-advanced">
+        <summary><?= _('More settings') ?></summary>
+        <p><button type="submit" name="quickdraft" value="studio" onclick="showinvalid(event)"><?php echo _('Create in assignment studio'); ?></button></p>
+	<?php } ?>
+
+	<?php if ($isNewAssessment) { echo $dueField, $opensField; } ?>
+
+	<div<?= $isNewAssessment ? ' hidden' : '' ?>>
+	<span class=form id=showlabel><?php echo _('Who can see it');?></span>
+	<div class="formright stem-choices" role=radiogroup aria-labelledby=showlabel>
+		<label><input type=radio name="avail" value="0" v-model="avail" @change="showHiding" /> <?php echo _('Only me');?></label>
+		<label><input type=radio name="avail" value="1" v-model="avail"/> <?php echo _('Students, on these dates');?></label>
+	</div>
+	<?php if (!empty($taken)) { ?>
+	<div aria-live="polite"><p v-if="avail == 0" ref="hiding"<?= $line['avail'] > 0 ? ' class="stem-why"' : '' ?>><?= $line['avail'] > 0
+		? stemHidingWords($cid, (int) $_GET['id']) : _('Students have started. Their work and scores are kept, but they can’t open it.') ?></p></div>
+	<?php } ?>
+	</div>
+
+	<?php if (!$isNewAssessment) { echo $nameField; } ?>
 
 	<?= $isNewAssessment ? '<div class="stem-assessment-rest">' : '<details class="stem-assessment-rest"><summary>' . _('More settings') . '</summary>' ?>
     <details class="stem-assessment-description">
@@ -925,21 +936,34 @@ const { createApp } = Vue;
 createApp({
   data: function() { return <?php echo json_encode($vueData, JSON_INVALID_UTF8_IGNORE); ?>;},
   computed: {
-		// what the chosen type means, read from the settings it would be saved with
-		typeNote: function() {
-			var tries = this.defattempts == 1 ? '<?php echo _('one try at each question'); ?>' :
-				'<?php echo _('%d tries at each question'); ?>'.replace('%d', this.defattempts);
+		// what each type means, read from the settings it would be saved with; drill practice is chosen in More settings
+		types: function() {
+			var tries = this.defattempts == 1 ? '<?php echo _('1 try per question.'); ?>' :
+				'<?php echo _('%d tries per question.'); ?>'.replace('%d', this.defattempts);
+			// homework that gives new versions always shows scores as it goes (showscoresOptions)
+			var each = this.defregens > 1 || this.showscores != 'none' ? ' <?php echo _('Students see right or wrong after each try.'); ?>' : '';
+			// a quiz can show as much while it is taken as homework does, so its line says when students see what
+			var many = this.defattempts > 1;
+			var answers = { never: '.', jump_to_answer: '<?php echo _(', and can ask for the correct answer.'); ?>' }[this.showans] ||
+				(/^after_\d+$/.test(this.showans) ? '<?php echo _(', and the correct answer after try %d.'); ?>'.replace('%d', this.showans.slice(6))
+					: '<?php echo _(', then the correct answer.'); ?>');
+			var seen = {
+				during: (many ? '<?php echo _('Students see right or wrong after each of %d tries'); ?>'.replace('%d', this.defattempts)
+					: '<?php echo _('Students see right or wrong after each answer'); ?>') + answers,
+				at_end: this.showans == 'never' ? '<?php echo _('Students see their scores once they turn it in.'); ?>'
+					: '<?php echo _('Students see scores and correct answers once they turn it in.'); ?>',
+				total: '<?php echo _('Students see only a total score, once they turn it in.'); ?>',
+				none: '<?php echo _('Students see no scores while they take it.'); ?>'
+			}[many ? 'during' : this.showscores]; // more than one try always shows scores as it goes (showscoresOptions)
+			var types = [
+				{ value: 'by_question', name: '<?php echo _('Homework'); ?>', note: tries + each },
+				{ value: 'by_assessment', name: '<?php echo _('Quiz'); ?>', note: (this.defregens > 1 ?
+					'<?php echo _('Turned in as a whole, up to %d times.'); ?>'.replace('%d', this.defregens) : '<?php echo _('Turned in as a whole, once.'); ?>') + ' ' + seen },
+			];
 			if (this.subtype == 'drill') {
-				return '<?php echo _('Quick practice: questions keep coming until the student reaches the goal.'); ?>';
+				types.push({ value: 'drill', name: '<?php echo _('Drill'); ?>', note: '<?php echo _('Questions keep coming until the student reaches the goal.'); ?>' });
 			}
-			var score = this.showscores == 'during' ? '<?php echo _('Students see how they did right after each one.'); ?>' :
-				(this.showscores == 'none' ? '' : '<?php echo _('Students see their score at the end.'); ?>');
-			if (this.subtype == 'by_assessment') {
-				return ('<?php echo _('Turned in as a whole, with %s. '); ?>'.replace('%s', tries) + (this.defregens > 1 ?
-					'<?php echo _('Students can take it %d times. '); ?>'.replace('%d', this.defregens) : '') + score).trim();
-			}
-			return ((this.defregens > 1 ? '<?php echo _('Done one question at a time, with %s, then a similar one to try again. '); ?>' :
-				'<?php echo _('Done one question at a time, with %s. '); ?>').replace('%s', tries) + score).trim();
+			return types;
 		},
 		showscoresOptions: function() {
 			var during = {
@@ -1184,6 +1208,10 @@ createApp({
 		},
 	},
 	methods: {
+		// what hiding it does is not to be left under the save bar
+		showHiding: function() {
+			setTimeout(() => { if (this.$refs.hiding) { this.$refs.hiding.scrollIntoView({ block: 'nearest' }); } }, 50);
+		},
 		// filling in a date or time means there is one, whatever the tick box said
 		pickDate: function(which, part, e) {
 			var blank = this[which + 'datetype'] != which + 'date';

@@ -78,6 +78,15 @@
     letter-spacing: normal;
 }
 
+/* the steps of a new assignment stand in one row in every theme; myopenstem-frame.css draws them */
+.stem-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1.5rem;
+    padding: 0;
+    list-style: none;
+}
+
 /* ---- The save bar, for every theme: at the foot of the window from the first change or tick until it is saved, with what
    is not saved at its left, the filled button, then Undo. javascript/stem-save-bar.js asks before the page is left.
    .stem-save-first, for a job where every page is saved in turn, has the button first. ---- */
@@ -98,20 +107,25 @@
     color: var(--stem-ink);
 }
 
+/* one with nothing to say yet */
+.stem-save-bar[hidden] {
+    display: none !important;
+}
+
 /* a control reached with the Tab key stops above a bar at the foot of the window, not under it */
-html:has(:is(.stem-save-bar, .stem-bottom-bar)) {
+html:has(:is(.stem-save-bar, .stem-bottom-bar):not([hidden])) {
     scroll-padding-block-end: 5.5rem;
 }
 
 @media (max-width: 640px) {
-    html:has(:is(.stem-save-bar, .stem-bottom-bar)) {
+    html:has(:is(.stem-save-bar, .stem-bottom-bar):not([hidden])) {
         scroll-padding-block-end: 8rem;
     }
 }
 
 .stem-ask {
     box-sizing: border-box;
-    inline-size: min(28rem, 100vw - 2rem);
+    inline-size: min(32rem, 100vw - 2rem);
     padding: 1.5rem;
     border: 1px solid var(--stem-border);
     border-radius: var(--stem-panel-radius);
@@ -167,7 +181,7 @@ html:has(:is(.stem-save-bar, .stem-bottom-bar)) {
     display: block;
 }
 
-:is(.stem-help, .stem-work-past, .stem-join-own) > summary > h2 {
+:is(.stem-help, .stem-work-past, .stem-other-ways) > summary > h2 {
     display: inline;
 }
 

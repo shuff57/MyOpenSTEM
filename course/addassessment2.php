@@ -1027,9 +1027,10 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 //BEGIN DISPLAY BLOCK
 
  /******* begin html output ********/
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=080818\"></script>";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=122902\"></script>";
 // always our own copy: without Vue the whole form stays hidden, and a school may block the outside one
 $placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/vue3-4-31.min.js"></script>';
+$placeinhead .= '<script src="'.$staticroot.'/javascript/stem-save-bar.js?v=3"></script>';
 $placeinhead .= '<script>
 function setAssessmentSections(open) {
     document.querySelectorAll(".stem-assessment-option").forEach(section => { section.open = open; });
@@ -1052,11 +1053,10 @@ function stemWeekdays() {
 	document.querySelectorAll("[data-stem-weekday]").forEach(function (note) {
 		var box = document.getElementsByName(note.dataset.stemWeekday)[0];
 		var day = box && box.value ? new Date(box.value + "T12:00") : null;
-		var words = day && !isNaN(day) ? day.toLocaleDateString(document.documentElement.lang || "en-US", { weekday: "long", month: "short", day: "numeric" }) : "";
+		var words = day && !isNaN(day) ? day.toLocaleDateString(document.documentElement.lang || "en-US", { weekday: "long" }) : "";
 		if (note.textContent !== words) { note.textContent = words; }
 	});
 }
-// the save bar follows the screen once something has changed
 document.addEventListener("DOMContentLoaded", function () {
 	var form = document.getElementById("addform");
 	if (!form) { return; }
@@ -1065,27 +1065,50 @@ document.addEventListener("DOMContentLoaded", function () {
 		var name = document.getElementById("name"); // a new assignment starts with its name; a phone would open its keyboard
 		if (name && !name.value && window.matchMedia("(hover: hover)").matches) { name.focus(); }
 	}, 0);
-	var changed = function () {
-		setTimeout(stemWeekdays, 0); // once the form has put the new date in its box
-		var bar = form.querySelector(".stem-save");
-		if (bar) { bar.classList.add("stem-unsaved"); }
+	var weekdays = function () { setTimeout(stemWeekdays, 0); }; // once the form has put the new date in its box
+	form.addEventListener("input", weekdays);
+	form.addEventListener("change", weekdays);
+
+	// the save bar is there while the form holds something other than what it was opened with
+	var bar = form.querySelector(".stem-save-bar"), typed = false, opened = null, leaving = false;
+	if (!bar) { return; }
+	var said = bar.querySelector(".stem-save-said"), words = said.textContent;
+	var held = function () { return new URLSearchParams(new FormData(form)).toString(); };
+	var dirty = function () { return !leaving && opened !== null && (typed || held() !== opened); };
+	var look = function () {
+		setTimeout(function () {
+			bar.hidden = !dirty();
+			said.textContent = words;
+		}, 0);
 	};
-	// leaving by a tab, the header or the way back is quiet until there is something to lose
-	var asks = document.querySelector("a[data-stem-leave]");
-	document.querySelectorAll(asks ? "a[data-stem-leave], .stem-workspace-bar a[href*=php], #stem-crumb a, .breadcrumb a" : "nothing").forEach(function (link) {
-		link.addEventListener("click", function (e) {
-			if (form.querySelector(".stem-unsaved") && !confirm(asks.dataset.stemLeave)) { e.preventDefault(); }
-		});
-	});
-	// input and change are events a person causes: filling the form on load fires neither
-	form.addEventListener("input", changed);
-	form.addEventListener("change", changed);
+	setTimeout(function () { opened = held(); }, 0); // the form has filled itself in by now
+	["input", "change", "click"].forEach(function (happens) { form.addEventListener(happens, look); });
 	// typing in the summary or intro editor happens in a frame the form never hears from
 	if (window.tinymce) {
-		var watch = function (editor) { editor.on("input change", changed); };
+		var watch = function (editor) { editor.on("input change", function () { typed = true; look(); }); };
 		tinymce.get().forEach(watch);
 		tinymce.on("AddEditor", function (e) { watch(e.editor); });
 	}
+	form.addEventListener("submit", function () { leaving = true; });
+	window.addEventListener("pageshow", function () { leaving = false; });
+	var guard = stemSaveBar.guard({
+		dirty: dirty,
+		words: function () {
+			return { title: "'._('Save your changes?').'", save: "'._('Save').'", stay: "'._('Keep editing').'", leave: "'._('Leave without saving').'" };
+		},
+		save: function (to) {
+			if (window.tinymce) { tinymce.triggerSave(); }
+			if (showinvalid({ preventDefault: function () {} }) === false || !form.checkValidity()) { return; }
+			said.textContent = "'._('Saving…').'";
+			fetch(form.action, { method: "POST", body: new FormData(form), credentials: "same-origin" }).then(function (answer) {
+				if (!answer.ok || !answer.redirected) { throw new Error(); } // a save sends the browser on to another page
+				guard.go(to);
+			}).catch(function () { said.textContent = "'._('Not saved. Please try again.').'"; });
+		}
+	});
+	bar.querySelector(".linkbutton").addEventListener("click", function () {
+		guard.go(location.href.split("#")[0]);
+	});
 });
 </script>';
 
@@ -1100,9 +1123,8 @@ if ($overwriteBody==1) {
 	<div class=breadcrumb><?php echo $curBreadcrumb  ?></div>
 	<?php
 	if (isset($_GET['id'])) {
-		$leave = ' data-stem-leave="' . _('Leave without saving your changes?') . '"';
 		$stemRow = array_merge($line, ['startdate' => $startdate, 'enddate' => $enddate]);
-		echo stemAssignmentHead($cid, $assessmentId, $stemRow, 'settings', ['taken' => $taken, 'empty' => $line['itemorder'] === '', 'leave' => $leave]);
+		echo stemAssignmentHead($cid, $assessmentId, $stemRow, 'settings', ['taken' => $taken, 'empty' => $line['itemorder'] === '']);
 	} else {
 		echo '<div id="headeraddassessment" class="pagetitle"><h1>', _('New assignment'), '</h1></div>', stemAssignmentSteps(0);
 	}
@@ -1115,9 +1137,10 @@ if ($overwriteBody==1) {
 	?>
 
     <?php if (isset($_GET['id'])) { ?>
-        <div class="submit stem-save">
-            <input type="submit" onclick="showinvalid(event)" value="<?= Sanitize::encodeStringForDisplay($savetitle) ?>">
-            <span class="stem-unsaved-said" role="status"><?= _('Not saved yet') ?></span>
+        <div class="stem-bottom-bar stem-save-bar" hidden>
+            <span class="stem-save-said" role="status"><?= _('Changes not saved') ?></span>
+            <button type="submit" class="primary" onclick="showinvalid(event)"><?= Sanitize::encodeStringForDisplay($savetitle) ?></button>
+            <button type="button" class="linkbutton"><?= _('Undo') ?></button>
         </div>
     <?php } ?>
 	</form>

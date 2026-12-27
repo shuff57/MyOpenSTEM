@@ -98,6 +98,10 @@ function drawDatePicker(targetDateField, x, y, jumpFieldName, jumpTitle)
 
   // draw the datepicker table
   refreshDatePicker(targetDateField.name, dt.getFullYear(), dt.getMonth(), dt.getDate(), jumpFieldName, jumpTitle);
+
+  // keep all seven days inside a narrow window
+  pickerDiv.style.left = "0px";
+  pickerDiv.style.left = Math.max(0, Math.min(x, document.documentElement.clientWidth - pickerDiv.offsetWidth - 8)) + "px";
 }
 
 
@@ -324,7 +328,7 @@ function updateDateField(dateFieldName, dateString)
   if (dateString) {
     targetDateField.value = dateString;
     if (targetDateField.dispatchEvent) {
-    	targetDateField.dispatchEvent(new Event('input'));
+    	targetDateField.dispatchEvent(new Event('input', { bubbles: true }));
     }
   }
   var pickerDiv = document.getElementById(datePickerDivID);
