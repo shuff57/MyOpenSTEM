@@ -1267,6 +1267,9 @@ body.stem-paper-shell #app.assess-player .launch-start :is(.launch-summary, .set
   margin: 0;
   padding: 0;
 }
+#app.assess-player .dialog .pane-body > p + p {
+  margin-top: 16px;
+}
 #app.assess-player .dialog p + .flexright {
   margin-top: 24px;
 }
@@ -1620,7 +1623,8 @@ body.stem-paper-shell #app.assess-player #assess-header.one-line h1::after {
   order: -1;
 }
 #app.assess-player #assess-header.one-line .assess-progress {
-  flex: 0 1 200px;
+  /* the bar gives up its room before the name does */
+  flex: 0 1000 200px;
   min-width: 60px;
   margin: 0;
 }

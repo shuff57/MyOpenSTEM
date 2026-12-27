@@ -4164,6 +4164,14 @@ def check_tried_work_shows(browser):
             page.locator("#qn0").fill("4")
             page.wait_for_timeout(300)
             assert len(set(answer_button(page).evaluate(look))) == 2, "it does not light up for a new answer"
+            answer_button(page).click()
+            page.locator(".scoreresult:visible", has_text="Correct").wait_for()
+            page.click("a.qstep[href$='/skip/2']")
+            page.locator("#qn1").fill("4")
+            answer_button(page).click()
+            page.locator(".scoreresult:visible", has_text="Not right yet").wait_for()
+            if size == "laptop":  # done, to try again and the score all stand beside the name: the bar gives way, not the name
+                assert page.locator("#assess-header h1").evaluate("e => e.scrollWidth <= e.clientWidth"), "the name is cut short"
             context.close()
 
             context, page = open_page(browser, size, student)
