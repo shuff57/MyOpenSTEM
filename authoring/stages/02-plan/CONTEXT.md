@@ -12,7 +12,9 @@ Choose a question type and a figure for each item, so a writer is given only the
 
 1. `python3 authoring/tools/brief.py plan --work $W <section>`
 2. For each item pick the type: the most automatic grading that still asks what the item asks.
-3. Name the figure only if the student should read one (or `table`). `mentions:` is a keyword guess, not a decision.
+3. Name the chart or `table` if the student should read one. For interactive tasks, the figure column
+   also accepts `probability`, `distributions` and `scatter`. Check the suggested guides under `mentions`
+   against what the student needs to do.
 4. Open an item file only when its first lines are not enough to decide.
 
 ## Outputs

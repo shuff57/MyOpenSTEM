@@ -466,7 +466,9 @@ html.stemui .stem-plot .stem-handle { fill: var(--sw-surface); stroke: var(--sw-
 html.stemui .stem-plot .stem-grn { stroke: var(--sw-good); stroke-width: 3; }
 html.stemui .stem-plot .stem-red { stroke: var(--sw-bad); stroke-width: 3; }
 html.stemui .stem-graph .stem-boxes { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 10px 0 0; }
-html.stemui .stem-graph .stem-boxes > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+html.stemui .stem-graph .stem-boxes > span {
+  display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; max-width: 100%;
+}
 html.stemui .stem-graph .stem-boxes input[type="text"] { width: 4.6em; max-width: 4.6em; margin: 0; }
 html.stemui .question .stem-graph .question-part-points { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* a picture needs the card's whole width: its button goes above it */
@@ -474,7 +476,8 @@ html.stemui .question ul.nomark.stem-cards.stem-pictures:not(.stem-chips) > li {
 /* the app hangs the button beside the label; with a picture it sits in its own line instead */
 html.stemui .question ul.nomark.stem-cards.stem-pictures:not(.stem-chips) > li > input { position: static !important; }
 html.stemui .question ul.nomark.stem-cards.stem-pictures:not(.stem-chips) > li > label { padding: 0 !important; flex: none; max-width: 100%; }
-html.stemui .question ul.nomark.stem-cards.stem-pictures > li > label svg { max-width: none !important; }
+html.stemui .question ul.nomark.stem-cards.stem-pictures > li > label svg:not(.stem-static-graph) { max-width: none !important; }
+html.stemui .question svg.stem-static-graph { max-width: 100%; height: auto !important; }
 /* only the bars are dragged up and down; elsewhere a finger may still scroll the page */
 html.stemui .stem-plot-dots svg,
 html.stemui .stem-plot-box svg { touch-action: pan-y; }
@@ -570,7 +573,11 @@ html.stemui .question table.stem-select-table .stem-cell[aria-pressed=true]::bef
 html.stemui .question table.stem-contingency { max-width: 100%; }
 html.stemui .question table.stem-contingency tr > * { text-align: center; overflow-wrap: anywhere; }
 html.stemui .question table.stem-contingency td:focus-within { background: var(--sw-tint); }
-html.stemui .question table.stem-contingency input[type=text] { width: 4.5em; max-width: 100%; margin: 0; }
+/* Override the engine's inline widths so a probability and its leading zero fit. */
+html.stemui .question table.stem-contingency input[type=text] {
+  width: 6.2em !important;
+  min-width: 0; max-width: 100%; box-sizing: border-box; margin: 0;
+}
 html.stemui .stem-tree-grid {
   display: grid;
   position: relative;
@@ -597,7 +604,25 @@ html.stemui .question :is(.stem-branch, .stem-contingency, .stem-fillvenn) .ques
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 @media screen {
-  html.stemui .question :is(.stem-venn, .stem-cells)[data-stem] ul.nomark { display: none; }
+  html.stemui .question :is(.stem-venn, .stem-cells, .stem-density, .stem-tail)[data-stem] ul.nomark { display: none; }
+  /* A choice's normal score icon is on its hidden label. Preserve the player's
+     translated, whole-part result, including partial credit for several picks. */
+  html.stemui .question :is(.stem-venn, .stem-cells, .stem-density, .stem-tail)[data-stem] [id^=qnwrap] > svg.scoremarker {
+    display: none;
+  }
+  html.stemui .question :is(.stem-venn, .stem-cells, .stem-density, .stem-tail)[data-stem] [id^=qnwrap] > span.sr-only.scoremarker {
+    display: block;
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    color: var(--sw-result, var(--sw-ink));
+    font-weight: 600;
+  }
+  html.stemui .question [id^=qnwrap].ansgrn { --sw-result: var(--sw-good); }
+  html.stemui .question [id^=qnwrap].ansyel { --sw-result: var(--sw-part); }
+  html.stemui .question [id^=qnwrap]:is(.ansred, .ansorg) { --sw-result: var(--sw-bad); }
 }
 @media print {
   html.stemui .stem-outcomes, html.stemui .stem-prob-hint, html.stemui .stem-prob-details > summary { display: none; }
@@ -621,3 +646,157 @@ html.stemui .question .stem-branch small { font-size: .75rem; color: var(--sw-mu
 html.stemui .question .stem-fillvenn input[type=text] { width: 6.5em; }
 html.stemui .question .stem-contingency th { word-break: normal; overflow-wrap: normal; }
 html.stemui .question .stem-contingency td { min-width: 0; }
+@media screen and (max-width: 560px) {
+  /* Release inline minimum widths reserved for full-size column headings.
+     Let the preview button wrap between words below its answer field. */
+  html.stemui .question table.stats tr > th {
+    min-width: 0 !important; white-space: normal; hyphens: auto; text-wrap: balance;
+  }
+  html.stemui .question table.stats .keywrap { display: block; margin: 3px auto 0; overflow-wrap: anywhere; }
+  html.stemui .question table.stats button.keybtn {
+    box-sizing: border-box; padding-inline: .24em; line-height: 1.2; white-space: normal;
+    overflow-wrap: normal; margin-inline: auto; width: auto; max-width: 4.6em; font-size: .85rem;
+  }
+  html.stemui .question table.stats :is(.mq-editable-field, input[type=text]) { padding-inline: .16em; }
+  html.stemui .question table.stem-contingency :is(.mq-editable-field, input[type=text]) { width: 4.4em !important; }
+  /* A hidden answer is positioned beside its button while MathJax renders.
+     Anchor it out of the text flow so it cannot widen the question. */
+  html.stemui .question .keywrap { max-width: 100%; }
+  html.stemui .question .keywrap > .hidden { inset: 0 auto auto 0; overflow: hidden; }
+  html.stemui .question .keywrap > [id^=ans] { max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; }
+  html.stemui .question ul.nomark.stem-cards > li { min-width: 0; }
+  html.stemui .question :is(p, label, .keywrap) mjx-container[jax=SVG][data-asciimath]:not([display=true]) {
+    display: inline-block; max-width: 100%;
+  }
+  html.stemui .question :is(p, label, .keywrap) mjx-container[jax=SVG][data-asciimath] > svg {
+    max-width: 100%; height: auto;
+  }
+}
+@media screen and (max-width: 374px) {
+  html.stemui .question table.stats:has(tr > :nth-child(4)) tr > :is(th, td) { padding-inline: 2px; }
+  html.stemui .question table.stats:has(tr > :nth-child(4)) tr > th { font-size: .82em !important; letter-spacing: -.015em; }
+  html.stemui .question table.stem-contingency :is(.mq-editable-field, input[type=text]) { width: 4.1em !important; }
+  html.stemui .question table.stem-contingency:has(tr > :nth-child(5)) input[type=text] { width: 3.4em !important; }
+  html.stemui .question table.stats button.keybtn { font-size: .79rem; max-width: 4.5em; }
+}
+
+/* ---------- continuous distributions and numerical scales ---------- */
+html.stemui .question :is(div.stem-density, .stem-tail, div.stem-axis, .stem-interval) {
+  max-width: 32rem;
+  margin: 12px 0 18px;
+}
+html.stemui :is(.stem-curve, .stem-scale, .stem-range, .stem-scatter-plot) {
+  border: 1px solid var(--sw-border);
+  background: var(--sw-surface);
+  border-radius: 12px;
+  padding: 8px;
+  margin: 8px 0;
+  break-inside: avoid;
+}
+html.stemui :is(.stem-curve, .stem-tail-plots, .stem-scale, .stem-range, .stem-scatter-plot) svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+  color: var(--sw-ink);
+}
+html.stemui :is(.stem-curve, .stem-scale, .stem-range, .stem-scatter-plot) text {
+  text-anchor: middle;
+  font: 600 17px var(--stem-ui-font, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+  fill: var(--sw-ink);
+}
+html.stemui .stem-area { fill: var(--sw-head); }
+html.stemui .stem-area.stem-shaded { fill: var(--sw-action); fill-opacity: .76; }
+html.stemui .stem-curve:has(.stem-regions button:enabled) svg { cursor: pointer; }
+html.stemui .stem-curve-line, html.stemui .stem-baseline, html.stemui .stem-cutoff, html.stemui .stem-edge {
+  fill: none; stroke: var(--sw-ink); stroke-width: 1.6;
+}
+html.stemui .stem-cutoff { stroke-dasharray: 4 3; }
+html.stemui .stem-curve-line { stroke: var(--sw-action); stroke-width: 3; stroke-linejoin: round; }
+html.stemui .stem-regions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+html.stemui .question button.stem-region {
+  display: grid; position: relative; place-items: center; gap: 5px; min-height: 44px; margin: 0;
+  padding: 6px; font: 600 .95rem var(--stem-ui-font, system-ui, sans-serif);
+  border: 1px solid var(--sw-border); border-radius: 8px; background: var(--sw-surface);
+  color: var(--sw-ink); cursor: pointer;
+}
+html.stemui .question button.stem-region:enabled:hover { border-color: var(--sw-action); }
+html.stemui .question :is(button.stem-region, button.stem-show-residuals):focus-visible {
+  outline: 2px solid var(--sw-action);
+  outline-offset: 2px;
+}
+html.stemui .question button.stem-region[aria-pressed=true] {
+  color: var(--sw-action); background: var(--sw-tint); border-color: var(--sw-action);
+  box-shadow: inset 0 0 0 1px var(--sw-action);
+}
+/* The selection mark sits on the edge so longer labels keep their position. */
+html.stemui .question button.stem-region[aria-pressed=true]::before {
+  content: '✓';
+  position: absolute;
+  inset: -6px 4px auto auto;
+  width: 17px; height: 17px;
+  border-radius: 50%;
+  color: var(--sw-surface);
+  background: var(--sw-action);
+  font: 700 13px/17px var(--stem-ui-font, system-ui, sans-serif);
+}
+html.stemui .question button.stem-region.stem-grn { box-shadow: inset 0 0 0 3px var(--sw-good); }
+html.stemui .question button.stem-region.stem-red { box-shadow: inset 0 0 0 3px var(--sw-bad); }
+html.stemui .question button.stem-region:disabled { cursor: default; opacity: 1; }
+html.stemui .stem-scale:not(.stem-locked) svg { touch-action: pan-y; cursor: ew-resize; }
+html.stemui .stem-band { stroke: var(--sw-border); stroke-width: 6; stroke-dasharray: 6 4; }
+html.stemui .stem-band.stem-complete { stroke: var(--sw-action); stroke-dasharray: none; }
+html.stemui :is(.stem-scale, .stem-range) circle {
+  stroke: var(--sw-action); stroke-width: 3; fill: var(--sw-surface);
+}
+html.stemui .stem-scale circle, html.stemui .stem-range circle.stem-complete { fill: var(--sw-action); }
+html.stemui :is(.stem-scale, .stem-range, .stem-scatter-plot) circle.stem-red { fill: var(--sw-bad); }
+html.stemui :is(.stem-scale, .stem-range, .stem-scatter-plot) circle.stem-grn { fill: var(--sw-good); }
+html.stemui .stem-range-warning { color: var(--sw-bad); }
+html.stemui .question :is(.stem-interval, div.stem-axis, .stem-scatter) input[type=text] { width: 8em !important; max-width: 100%; }
+html.stemui .question :is(.stem-interval, div.stem-axis, .stem-scatter) > div:not(.stem-scale, .stem-range, .stem-scatter-plot) { margin: 6px 0; }
+html.stemui :is(.stem-density, .stem-scatter)[data-stem] .stem-plot-alt {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; white-space: nowrap; clip-path: inset(50%);
+}
+@media print {
+  html.stemui .stem-regions { display: none; }
+  html.stemui .stem-area.stem-shaded { fill: #777; print-color-adjust: exact; }
+}
+
+/* Scatter plots. The table and native answer fields stay available in all modes. */
+html.stemui .stem-scatter-plot {
+  max-width: 35rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+html.stemui .stem-scatter-plot .stem-y-caption { text-align: left; padding-left: 12%; }
+html.stemui .stem-scatter-plot :is(.stem-y-caption, .stem-x-caption) {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+html.stemui .stem-scatter-plot .stem-y-tick { text-anchor: end; }
+html.stemui .stem-grid-line { stroke: var(--sw-border); stroke-width: 1; }
+html.stemui .stem-point-guide { stroke: var(--sw-ink); stroke-dasharray: 4 4; opacity: .5; }
+html.stemui .stem-scatter-plot circle { fill: var(--sw-action); stroke: var(--sw-surface); stroke-width: 1.5; }
+html.stemui .stem-fit-line { stroke: var(--sw-ink); stroke-width: 2.5; }
+html.stemui .stem-residual { stroke: var(--sw-action); stroke-width: 3; stroke-dasharray: 5 3; }
+html.stemui .stem-scatter-hint { margin-top: .5rem; font-size: .95rem; }
+html.stemui .stem-place-points:not(.stem-locked) svg { cursor: crosshair; touch-action: pan-x pinch-zoom; }
+html.stemui .question button.stem-show-residuals {
+  margin: .5rem auto 0;
+  min-height: 44px;
+  padding: 6px 12px;
+  background: var(--sw-surface);
+  color: var(--sw-action);
+  border: 1px solid var(--sw-action);
+  border-radius: 8px;
+}
+html.stemui .question button.stem-show-residuals[aria-pressed=true] {
+  background: var(--sw-tint);
+  box-shadow: inset 0 0 0 1px var(--sw-action);
+}
+html.stemui .question button.stem-show-residuals[aria-pressed=true]::before { content: '✓ '; }
+@media print {
+  html.stemui .question :is(.stem-scatter-hint, button.stem-show-residuals) { display: none; }
+}
