@@ -3,6 +3,7 @@
 | Guide | Open it when |
 |---|---|
 | `writing.md` | writing any question |
+| `guided-practice.md` | add hints, feedback on a previous try, lesson links or a worked solution using the student's values |
 | `options.md` | the answer is picked from options |
 | `types/number.md` | the answer is a number (`number`, `calculated`) |
 | `types/choices.md` | one of several options is right |

@@ -6,6 +6,10 @@ from tempfile import TemporaryDirectory
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from authoring.tools.brief import guides_for, interaction_guides, plan_brief, write_brief
 
+for topic in ('guided practice for introductory statistics', 'progressive hints for sample means',
+              'stem-curve-pair', 'stem-walkthrough', 'stem-coach'):
+    assert 'guided-practice' in interaction_guides(topic), topic
+
 for topic in ('minimum sample size', 'interval width', 'sampling distributions', 'discrete events',
               'PMF', 'probability bars', 'cumulative probabilities', 'grouped data', 'quartiles', 'sample spaces',
               'coin tosses', 'percentiles', 'standard scores', 'test statistics', 'ANOVA', 'stem-series',
@@ -63,4 +67,7 @@ with TemporaryDirectory() as directory:
     assert 'c (mentions: histogram,build)' in '\n'.join(plan_brief(work, 'x')[1])
     writer = '\n'.join(write_brief(work, 'test', ['c'])[1])
     assert 'class="stem-graph"' in writer and guide not in writer
+    (work / 'plan.tsv').write_text('c\tnumber\tguided-practice\t\n')
+    writer = '\n'.join(write_brief(work, 'test', ['c'])[1])
+    assert '$hints[2]' in writer and 'class="stem-curve-pair"' in writer
 print('Statistics planning and writer guide routing passed')

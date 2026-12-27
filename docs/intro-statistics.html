@@ -38,6 +38,7 @@ The graph uses the same fields the assignment saves and grades. Each example bel
 <nav id="topics" aria-label="Choose a task">
 <ul>
   <li><a href="#start">Copy an example into the question editor</a></li>
+  <li><a href="#guided-practice">Add hints and a worked solution</a></li>
   <li><strong>Confidence intervals</strong> · <a href="#interval">Draw an interval</a>,
   <a href="#estimate">find the center and margin</a>, <a href="#width">compare widths</a>
   or <a href="#coverage">predict coverage</a></li>
@@ -218,6 +219,76 @@ $abstolerance = 0.005</code></pre>
 The gray bar shows one population standard deviation on each side of the mean.
 Try changing <code>$n</code> from 20 to 80 and ask what happens to the spread.
 Use a whole sample size from 2 through 500.</p>
+</section>
+
+<section id="guided-practice">
+<h2>Add hints and a worked solution</h2>
+<p>Choose <strong>Number</strong>. This example gives students three chances to find a standard error.
+The first hint asks what one point represents. Later hints suggest a method, then show where
+the numbers go. Students can compare two curves when the assignment releases answers.</p>
+<h3>Student prompt (QTEXT)</h3>
+<pre><code class="qtext">&lt;p&gt;Parcel masses follow a normal distribution with mean $mu grams and standard deviation
+$sigma grams. A sample contains $n independently chosen parcels.&lt;/p&gt;
+$hintloc
+&lt;p&gt;What is the standard error of the sample mean, in grams? $answerbox&lt;/p&gt;</code></pre>
+<h3>Answer and variables (CONTROL)</h3>
+<pre><code class="control">$n = 9
+$mu = 48
+$sigma = 12
+$se = $sigma/sqrt($n)
+$answer = $se
+$readerlabel = "Standard error in grams"
+$first = "&lt;details&gt;&lt;summary&gt;Get a hint&lt;/summary&gt;&lt;p&gt;Does one point represent a parcel or a group average?&lt;/p&gt;&lt;/details&gt;"
+$method = "&lt;details&gt;&lt;summary&gt;Choose a method&lt;/summary&gt;&lt;p&gt;Divide the individual spread by the square root of the group size.&lt;/p&gt;&lt;/details&gt;"
+$setup = "&lt;details&gt;&lt;summary&gt;Use these numbers&lt;/summary&gt;&lt;p&gt;Calculate $sigma / √$n. The result is in grams.&lt;/p&gt;&lt;/details&gt;"
+$retry = ""
+$entry = getstuans($stuanswers,$thisq,0)
+if ($scoreiscorrect[$thisq] == 0 &amp;&amp; is_numeric($entry) &amp;&amp; $entry == $sigma) {
+  $retry = "&lt;div class='stem-retry'&gt;That spread describes one parcel. How does averaging change it?&lt;/div&gt;"
+}
+$hints[0] = "&lt;div class='stem-coach'&gt;$first&lt;/div&gt;"
+$hints[1] = "&lt;div class='stem-coach'&gt;$retry$first$method&lt;/div&gt;"
+$hints[2] = "&lt;div class='stem-coach'&gt;$retry$first$method$setup&lt;/div&gt;"</code></pre>
+<p>Each hint replaces the previous one. The example repeats earlier steps so students can reopen them.
+The extra message appears only after a student submits the individual spread by mistake.
+For a multipart question, check the score and the response for the same part, counting from zero.</p>
+<h3>Detailed solution</h3>
+<p>Choose <strong>Add a detailed solution</strong>. Use <strong>Toggle Editor</strong> if you
+need to switch to HTML. Check <strong>Uses random variables from the question, or question is
+not randomized</strong> and <strong>Display with the “Show Answer”</strong>.
+Clear <strong>Use this as a “written example” help button</strong> so this solution
+stays hidden during an attempt. Paste the following block into <strong>Detailed solution</strong>.</p>
+<pre><code class="solution">&lt;div class="stem-walkthrough"&gt;
+&lt;details open&gt;&lt;summary&gt;Find the spread&lt;/summary&gt;
+&lt;p&gt;The mean stays at $mu grams. The standard error is $sigma / √$n = $se grams.&lt;/p&gt;&lt;/details&gt;
+&lt;details&gt;&lt;summary&gt;Compare the curves&lt;/summary&gt;
+&lt;p&gt;Both curves use the same axes. Look at the width of each curve.&lt;/p&gt;
+&lt;div class="stem-curve-pair"&gt;
+&lt;div class="stem-density" data-kind="normal" data-label="One parcel" data-mean="$mu" data-sd="$sigma"&gt;
+&lt;p class="stem-plot-alt"&gt;Individual masses have a standard deviation of $sigma grams.&lt;/p&gt;&lt;/div&gt;
+&lt;div class="stem-density" data-kind="normal" data-label="Mean of $n" data-mean="$mu" data-sd="$se"&gt;
+&lt;p class="stem-plot-alt"&gt;Averages of $n masses have a smaller spread of $se grams.&lt;/p&gt;&lt;/div&gt;
+&lt;/div&gt;&lt;/details&gt;&lt;/div&gt;</code></pre>
+<h3>Try it before assigning</h3>
+<ol>
+  <li>Choose <strong>Save and preview</strong>. Open <strong>Get a hint</strong>.
+  Submit 12, then 3. Look for a different prompt on each try. Submit 4 to check full credit.</li>
+  <li>Open <strong>Show Detailed Solution</strong>, then <strong>Compare the curves</strong>.
+  Switch from one parcel to the mean of nine. The curve should narrow and keep its center.
+  Try changing <code>$n</code> to 36. The standard error should be 2 grams.</li>
+  <li>For an optional resource, open <strong>Images, help buttons and accessibility</strong>
+  and add a reading or video URL. Choose an example with different numbers. Check that the page
+  and the video leave the assigned questions for students to solve. If a page works through one
+  of those questions, link to it from the detailed solution instead.</li>
+  <li>In the assignment, allow three tries and show scores during practice. Under
+  <strong>Hints and Videos</strong>, enable hints and any video or text buttons you want to use.
+  Set answers to appear after the last try. Check the release timing as a student.
+  The teacher preview gives you access to the solution immediately.</li>
+</ol>
+<p>To adapt an existing question, keep its grading rules. Place <code>$hintloc</code>
+before the task and copy only the hint code beginning at <code>$first</code>.
+Replace the variable names, feedback and solution with ones that match your question.</p>
+<a href="#topics">Back to examples</a>
 </section>
 
 <section id="sample-size" data-qtype="number">

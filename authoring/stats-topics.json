@@ -1,4 +1,9 @@
 {
+    "guided-practice": [
+        "stem-(?:coach|walkthrough|curve-pair)",
+        "guided (?:practice (?:in|for) (?:intro(?:duction|ductory)? (?:to )?)?(?:stats|statistics)|(?:stats|statistics) practice)",
+        "(?:progressive|staged) hints for (?:sample means|sampling distributions|statistics)"
+    ],
     "probability": [
         "stem-(?:(?:fill|sort)?venn|probtree|contingency|cells)",
         "interactive (?:venn diagrams?|probability trees?|two[- ]way tables?)"

@@ -10,8 +10,18 @@ One question per file, `q/<ID>.q`:
     question code (PHP-like; statements on their own lines)
     === QTEXT
     HTML of the question; `$answerbox` where the box goes (`$answerbox[0]` ... for multipart)
+    === SOLUTION
+    optional worked example for this exact version, shown with released answers
+    === RESOURCES
+    optional help links, one plain label | https://... per line
     === BOOK
     the item's wording and the book's answer, shortened only if very long
+
+Omit unused blocks, including their headings. Keep BOOK last. For guided practice, define
+`$hints[0]`, `$hints[1]` and `$hints[2]` in CONTROL and put `$hintloc` once in QTEXT.
+Each new hint replaces the previous one. SOLUTION can read variables from CONTROL and must
+contain no answer fields, scripts or hint placeholders. Put only links safe for a student
+to open during a try in RESOURCES. See `guided-practice.md` for an example.
 
 ## Versions
 
