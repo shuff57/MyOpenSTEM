@@ -26,6 +26,11 @@ body:has(.stem-home) {
     padding: 0;
 }
 
+/* how many things there are to do goes under the title, never beside it */
+.stem-home #headerhome > .stem-state {
+    flex-basis: 100%;
+}
+
 .stem-home .stem-home-top + .stem-todo {
     margin-block-start: 0;
 }
