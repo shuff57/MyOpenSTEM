@@ -72,11 +72,8 @@ if (isset($_POST['checked'])) { //form submitted
 			$stm = $DBH->prepare("SELECT name FROM imas_gbitems WHERE id IN ($ph) ORDER BY name");
 			$stm->execute($checked);
 			$names = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
-			$stm = $DBH->prepare("SELECT COUNT(DISTINCT userid) FROM imas_grades WHERE gradetype='offline' AND gradetypeid IN ($ph)");
-			$stm->execute($checked);
-			$n = (int) $stm->fetchColumn(0);
 			echo stemConfirm(count($names) == 1 ? stemAskDelete($names[0]) : sprintf(_('Delete these %d scores from paper?'), count($names)),
-				stemScoresGo($n), "chgoffline.php?cid=$cid", _('Delete'), ['confirm', 'true'], "gradebook.php?cid=$cid",
+				stemScoresGo($checked), "chgoffline.php?cid=$cid", _('Delete'), ['confirm', 'true'], "gradebook.php?cid=$cid",
 				'<input type="hidden" name="submit" value="Delete"><input type="hidden" name="checked" value="' . Sanitize::encodeStringForDisplay($checkedlist) . '">'
 				. (count($names) > 1 ? '<ul><li>' . implode('</li><li>', array_map('Sanitize::encodeStringForDisplay', $names)) . '</li></ul>' : ''));
 			require_once "../footer.php";

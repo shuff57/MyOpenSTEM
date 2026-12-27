@@ -595,22 +595,13 @@ Date.prototype.getWeekDays = function(d) {
   }
 
   function quicksave() {
-	prepforsubmit(document.getElementById("realform"));
-	var url = $("#realform").attr("action")+"&quick=true";
-	var bar = document.getElementById("quicksavebtn").parentNode;
-	stemSaveBar.state(bar, "saving");
-	$.ajax({
-		url: url,
-		type: "POST",
-		data: $("#realform").serialize()
-	}).done(function(msg) {
-		if (msg=="saved") {
-			bar.dispatchEvent(new Event("stem-saved"));
-		} else {
-			stemSaveBar.state(bar, "failed", msg);
-		}
-	}).fail(function(jqXHR, textStatus) {
-		stemSaveBar.state(bar, "failed");
+	stemSaveBar.send(document.getElementById("quicksavebtn").parentNode, function() {
+		prepforsubmit(document.getElementById("realform"));
+		return $.ajax({
+			url: $("#realform").attr("action")+"&quick=true",
+			type: "POST",
+			data: $("#realform").serialize()
+		});
 	});
 }
 

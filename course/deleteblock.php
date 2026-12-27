@@ -119,22 +119,19 @@ if ($overwriteBody==1) {
 			$ids[] = intval($v);
 		}
 	});
-	$aids = [];
+	$bykind = [];
 	if (count($ids) > 0) {
-		$stm = $DBH->prepare("SELECT typeid FROM imas_items WHERE courseid=? AND itemtype='Assessment' AND id IN (" . Sanitize::generateQueryPlaceholders($ids) . ")");
+		$stm = $DBH->prepare("SELECT itemtype,typeid FROM imas_items WHERE courseid=? AND id IN (" . Sanitize::generateQueryPlaceholders($ids) . ")");
 		$stm->execute(array_merge([$cid], $ids));
-		$aids = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
+		$bykind = $stm->fetchAll(PDO::FETCH_GROUP | PDO::FETCH_COLUMN);
 	}
-	$n = stemStudentsWithWork($aids);
 	$choices = '<input type="hidden" name="bid" value="' . intval($_GET['bid']) . '">';
 	if (count($inside) > 0) {
 		$choices .= '<fieldset><legend>' . _('What happens to the things in it?') . '</legend>'
 			. '<p><label><input type="radio" name="delcontents" value="1" checked> ' . _('Delete them too') . '</label><br>'
 			. '<label><input type="radio" name="delcontents" value="0"> ' . _('Keep them, and move them out of the folder') . '</label></p></fieldset>';
 	}
-	echo stemConfirm(stemAskDelete($itemname), count($inside) == 0 ? _('Nothing is in it.')
-			: ($n == 0 ? _('No student has any work in it.') : ($n == 1 ? _('If you delete what is in it, 1 student’s answers and scores go too.')
-				: sprintf(_('If you delete what is in it, %d students’ answers and scores go too.'), $n))),
+	echo stemConfirm(stemAskDelete($itemname), count($inside) == 0 ? _('Nothing is in it.') : stemFolderGoes($bykind),
 		"deleteblock.php?cid=$cid&id=" . Sanitize::encodeUrlParam($_GET['id']) . (isset($_GET['btf']) ? '&btf=' . Sanitize::encodeUrlParam($_GET['btf']) : ''),
 		_('Delete'), ['remove', 'really'], "course.php?cid=$cid", $choices);
 	?>

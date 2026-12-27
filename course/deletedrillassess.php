@@ -70,7 +70,7 @@ if ($overwriteBody==1) {
 ?>
 	<div class=breadcrumb><?php echo $curBreadcrumb ?></div>
 	<?php
-	echo stemConfirm(stemAskDelete($itemname), stemCountGoes('SELECT COUNT(DISTINCT userid) FROM imas_drillassess_sessions WHERE drillassessid=?', $daid),
+	echo stemConfirm(stemAskDelete($itemname), stemWorkGoes(stemStudentsWithWork([], $daid)),
 		"deletedrillassess.php?cid=$cid&block=" . Sanitize::encodeUrlParam($block) . "&id=$daid" . (isset($_GET['btf']) ? '&btf=' . Sanitize::encodeUrlParam($_GET['btf']) : ''),
 		_('Delete'), ['remove', 'really'], "course.php?cid=$cid");
 	?>

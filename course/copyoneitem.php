@@ -65,7 +65,6 @@ function copysubone(&$items,$parent,$copyinside,&$addtoarr) {
 				if (!$copyinside) {
 					array_splice($items,$k+1,0,array($newblock));
 					$stemcopied = ['cid'=>$GLOBALS['cid'], 'block'=>$newblock['id'], 'loc'=>$parent.'-'.($k+2)];
-					$stemcopied = ['cid'=>$GLOBALS['cid'], 'block'=>$newblock['id'], 'loc'=>$parent.'-'.($k+2)];
 					return 0;
 				} else {
 					$addtoarr[] = $newblock;
@@ -81,7 +80,6 @@ function copysubone(&$items,$parent,$copyinside,&$addtoarr) {
 				$newitem = copyitem($item,$gbcats,isset($_POST['hidden']));
 				if (!$copyinside) {
 					array_splice($items,$k+1,0,$newitem);
-					$stemcopied = ['cid'=>$GLOBALS['cid'], 'item'=>$newitem, 'loc'=>$parent];
 					$stemcopied = ['cid'=>$GLOBALS['cid'], 'item'=>$newitem, 'loc'=>$parent];
 					return 0;
 				} else {

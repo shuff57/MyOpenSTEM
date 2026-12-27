@@ -535,13 +535,6 @@ if ($overwriteBody==1) {
 		}
 		/* a copy is a press, not an address: a form that is posted */
 		function copyItem(item) {
-			var form = $('<form method="post">').attr('action', imasroot+"/course/copyoneitem.php?cid="+cid);
-			$('<input type="hidden" name="copyid">').val(item).appendTo(form);
-			form.appendTo('body').trigger('submit');
-			return false;
-		}
-		/* a copy is a press, not an address: a form that is posted */
-		function copyItem(item) {
 			var form = $('<form method="post">').attr('action', imasroot+"/course/copyoneitem.php?cid="+cid<?php
 				echo isset($_GET['folder']) && $_GET['folder'] !== '0' ? '+"&btf="+' . json_encode(Sanitize::encodeUrlParam($_GET['folder'])) : ''; ?>);
 			$('<input type="hidden" name="copyid">').val(item).appendTo(form);
@@ -840,13 +833,6 @@ if ($overwriteBody==1) {
                sprintf($_SESSION['stemjoined']['new'] ? _('You’re in %s.') : _('You are already in %s.'), Sanitize::encodeStringForDisplay($coursename)), '</p>';
        }
        unset($_SESSION['stemjoined']);
-   }
-   if (isset($_SESSION['stemcopied'])) { // said once, by copyoneitem.php
-       if ($_SESSION['stemcopied']['cid'] == $cid && isset($teacherid)) {
-           require_once "../includes/stemcopied.php";
-           echo stemCopiedSays($_SESSION['stemcopied'], $cid);
-       }
-       unset($_SESSION['stemcopied']);
    }
    if (isset($_SESSION['stemcopied'])) { // said once, by copyoneitem.php
        if ($_SESSION['stemcopied']['cid'] == $cid && isset($teacherid)) {

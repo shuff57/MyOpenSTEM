@@ -141,13 +141,13 @@ echo '<h1>' . _('Change what must be done first') . '</h1>';
 echo '<p class="small">' . _('Note: To set the same prereq for multiple assignments at once, or to clear prereqs, it may be faster to use the Change many assignments page.') . '</p>';
 echo '<form method=post action="masschgprereqs.php?cid='.$cid.'" onsubmit="return valform()">';
 echo '<div id="app" class="skipmathrender" v-cloak>';
-echo '<table id="myTable" class="gb"><thead><tr>';
-echo '<th>' . _('Assignment') . '</th>';
+echo '<table id="myTable" class="gb narrowcards"><thead><tr>';
+echo '<th class="cardtitle">' . _('Assignment') . '</th>';
 echo '<th>' . _('Type') . '</th>';
 echo '<th>' . _('Prerequisite') . '</th>';
 echo '</tr></thead><tbody>';
 ?>
-<tr v-for="(aid,index) in order" :key="index" :class="index%2==0?'even':'odd'">
+<tr v-for="(aid,index) in order" :key="index">
     <td :id="'n' + aid">{{ assessmentName(aid) }}</td>
     <td><select :id="'reqscoreshowtype'+index" :name="'reqscoreshowtype['+aid+']'" v-model="reqscoreshowtype[aid]" >
             <option value="none"><?php echo _('No prerequisite');?></option>
@@ -220,7 +220,7 @@ createApp({
 </script>
 <?php
 
-echo '<p><button type=submit>'._('Save').'</button></p>';
+echo '<p><button type=submit class="primary">'._('Save').'</button></p>';
 
 echo '</form>';
 

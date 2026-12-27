@@ -92,10 +92,8 @@ require_once "../includes/stemconfirm.php";
 
 			echo '<div class="breadcrumb">' . $breadcrumbbase . ' <a href="course.php?cid=' . $cid . '">' . Sanitize::encodeStringForDisplay($coursename) . '</a> &gt; '
 				. '<a href="gradebook.php?cid=' . $cid . '">' . _('Gradebook') . '</a> &gt; ' . _('Delete') . '</div>';
-			$stm = $DBH->prepare("SELECT COUNT(*) FROM imas_grades WHERE gradetype='offline' AND gradetypeid=?");
-			$stm->execute([$delItem]);
 			$stuback = Sanitize::encodeUrlParam($_GET['stu'] ?? '');
-			echo stemConfirm(stemAskDelete($itemname), stemScoresGo((int) $stm->fetchColumn(0)),
+			echo stemConfirm(stemAskDelete($itemname), stemScoresGo($delItem),
 				"addgrades.php?stu=$stuback&cid=$cid&del=" . Sanitize::encodeUrlParam($delItem), _('Delete'), ['confirm', 'true'],
 				"addgrades.php?stu=$stuback&cid=$cid&gbitem=" . intval($_GET['del']) . '&grades=all');
 			require_once "../footer.php";

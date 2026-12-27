@@ -962,7 +962,7 @@ $(function() {
 ?>
 
 
-	<?= stemSaveBar() ?>
+	<?= stemSaveBar(null, 'type="submit"', '', '[name="checked[]"], #selbygbcat') ?>
 </div>
 	</form>
 <?php

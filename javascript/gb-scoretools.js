@@ -128,22 +128,13 @@ function preprint() {
 	document.getElementById("preprint").style.display = "none";
 }
 function quicksave() {
-	var url = $("#mainform").attr("action")+"&quick=true";
-	var bar = document.getElementById("quicksavebtn").parentNode;
-	stemSaveBar.state(bar, "saving");
-	tinymce.triggerSave();
-	$.ajax({
-		url: url,
-		type: "POST",
-		data: $("#mainform").serialize()
-	}).done(function(msg) {
-		if (msg=="saved") {
-			bar.dispatchEvent(new Event("stem-saved"));
-		} else {
-			stemSaveBar.state(bar, "failed", msg);
-		}
-	}).fail(function(jqXHR, textStatus) {
-		stemSaveBar.state(bar, "failed");
+	stemSaveBar.send(document.getElementById("quicksavebtn").parentNode, function() {
+		tinymce.triggerSave();
+		return $.ajax({
+			url: $("#mainform").attr("action")+"&quick=true",
+			type: "POST",
+			data: $("#mainform").serialize()
+		});
 	});
 }
 function hidegroupdup(el) {  //el.checked = one per group

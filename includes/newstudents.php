@@ -187,7 +187,7 @@ function stemSignInsHtml($students, $className, $next, $setup = '', $more = '')
         . _('Temporary password') . '</th></tr></thead><tbody translate="no">' . $rows . '</tbody></table>'
         . '<p class="stem-quiet">' . _('Students choose their own password the first time.') . ($more === '' ? '' : ' ' . $more) . '</p>'
         . '<ul class="stem-cards" aria-hidden="true">' . $cards . '</ul></div>'
-        . '<script src="' . $staticroot . '/javascript/stem-save-bar.js?v=122906" defer></script>'
+        . '<script src="' . $staticroot . '/javascript/stem-save-bar.js?v=122907" defer></script>'
         . '<script src="' . $staticroot . '/javascript/stem-signins.js?v=3" defer></script>';
 }
 

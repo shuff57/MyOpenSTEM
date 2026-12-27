@@ -1402,7 +1402,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $only = n
                 }
                 echo "</div>"; //title
                 if ($canedit) {
-                    echo getInlineDD($i, $typeid, $parent, $items[$i], strpos($line['text'], '<a') !== false, $line['title']);
+                    echo getInlineDD($i, $typeid, $parent, $items[$i], strpos($line['text'], '<a') !== false, stemTextName($line['title'], $line['text']));
                 }
                 if ($line['title'] != '##hidden##' || $viewall) {
                     echo '</div>'; //itemhdr
@@ -1452,7 +1452,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $only = n
                 echo '</span>';
                 echo '</div>'; //title
                 if ($canedit) {
-                    echo getInlineDD($i, $typeid, $parent, $items[$i], strpos($line['text'], '<a') !== false, $line['title']);
+                    echo getInlineDD($i, $typeid, $parent, $items[$i], strpos($line['text'], '<a') !== false, stemTextName($line['title'], $line['text']));
                 }
                 if ($line['title'] != '##hidden##' || $viewall) {
                     echo '</div>'; //itemhdr

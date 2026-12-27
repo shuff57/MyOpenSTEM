@@ -45,12 +45,14 @@ if (!(isset($teacherid))) {
 		header('Location: ' . $GLOBALS['basesiteurl'] . "/course/course.php?cid=$cid$btf&r=" . Sanitize::randomQueryStringParam());
 		exit;
 	} else {
-		$stm = $DBH->prepare("SELECT title FROM imas_inlinetext WHERE id=:id AND courseid=:cid");
+		$stm = $DBH->prepare("SELECT title,text FROM imas_inlinetext WHERE id=:id AND courseid=:cid");
 		$stm->execute(array(':id'=>$textid, ':cid'=>$cid));
-		$itemname = $stm->fetchColumn(0);
-		if ($itemname === false) {
+		$textrow = $stm->fetch(PDO::FETCH_NUM);
+		if ($textrow === false) {
 			$overwriteBody = 1;
 			$body = _("Invalid ID");
+		} else {
+			$itemname = stemTextName(...$textrow);
 		}
 	}
 }

@@ -72,7 +72,8 @@ if ($overwriteBody==1) {
 
 	<div class=breadcrumb><?php echo $curBreadcrumb ?></div>
 	<?php
-	echo stemConfirm(stemAskDelete($itemname), '',
+	$sent = array_sum(stemWhoseWork(['imas_grades' => ['gradetypeid', [$textid]]], " AND gradetype='exttool'"));
+	echo stemConfirm(stemAskDelete($itemname), $sent > 0 ? stemScoresGo($textid, 'exttool') : '',
 		"deletelinkedtext.php?cid=$cid&block=" . Sanitize::encodeUrlParam($block) . "&id=$textid" . (isset($_GET['btf']) ? '&btf=' . Sanitize::encodeUrlParam($_GET['btf']) : ''),
 		_('Delete'), ['remove', 'really'], "course.php?cid=$cid");
 	?>

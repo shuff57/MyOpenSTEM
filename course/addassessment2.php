@@ -1025,7 +1025,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 $placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=122902\"></script>";
 // always our own copy: without Vue the whole form stays hidden, and a school may block the outside one
 $placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/vue3-4-31.min.js"></script>';
-$placeinhead .= '<script src="'.$staticroot.'/javascript/stem-save-bar.js?v=122906"></script>';
+$placeinhead .= '<script src="'.$staticroot.'/javascript/stem-save-bar.js?v=122907"></script>';
 $placeinhead .= '<script>
 function setAssessmentSections(open) {
     document.querySelectorAll(".stem-assessment-option").forEach(section => { section.open = open; });
@@ -1065,15 +1065,16 @@ document.addEventListener("DOMContentLoaded", function () {
 	form.addEventListener("change", weekdays);
 
 	// the save bar is there while the form holds something other than what it was opened with
-	var bar = form.querySelector(".stem-save-bar"), typed = false, opened = null, leaving = false;
+	var bar = form.querySelector(".stem-save-bar"), typed = false, opened = null, sent = null, leaving = false;
 	if (!bar) { return; }
 	var said = bar.querySelector(".stem-save-said"), words = said.textContent;
 	var held = function () { return new URLSearchParams(new FormData(form)).toString(); };
 	var dirty = function () { return !leaving && opened !== null && (typed || held() !== opened); };
+	var waiting = function () { return sent !== null && !typed && held() === sent; }; // nothing new since the save on its way
 	var look = function () {
 		setTimeout(function () {
-			bar.hidden = !dirty();
-			said.textContent = words;
+			bar.hidden = !dirty() && sent === null;
+			if (!waiting()) { said.textContent = words; }
 		}, 0);
 	};
 	setTimeout(function () { opened = held(); }, 0); // the form has filled itself in by now
@@ -1094,11 +1095,18 @@ document.addEventListener("DOMContentLoaded", function () {
 		save: function (to) {
 			if (window.tinymce) { tinymce.triggerSave(); }
 			if (showinvalid({ preventDefault: function () {} }) === false || !form.checkValidity()) { return; }
+			if (sent !== null) { return; }
+			var wrote = typed;
+			sent = held();
+			typed = false;
 			said.textContent = "'._('Saving…').'";
 			fetch(form.action, { method: "POST", body: new FormData(form), credentials: "same-origin" }).then(function (answer) {
 				if (!answer.ok || !answer.redirected) { throw new Error(); } // a save sends the browser on to another page
-				guard.go(to);
-			}).catch(function () { said.textContent = "'._('Not saved. Please try again.').'"; });
+				opened = sent;
+				sent = null;
+				look();
+				guard.leave(to); // asks once more about what was typed meanwhile
+			}).catch(function () { sent = null; typed = typed || wrote; said.textContent = "'._('Not saved. Please try again.').'"; });
 		}
 	});
 	bar.querySelector(".linkbutton").addEventListener("click", function () {

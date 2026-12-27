@@ -3786,6 +3786,219 @@ def check_copy_only_on_a_press(browser):
         restore()
 
 
+def held_save(page, pattern):
+    """Holds back the requests of that pattern; each call of what it returns lets the oldest one go and waits for it."""
+    waiting = []
+    page.route(re.compile(pattern), lambda route: waiting.append(route))
+
+    def let_go():
+        for _ in range(100):
+            if waiting:
+                break
+            page.wait_for_timeout(50)
+        with page.expect_response(re.compile(pattern)):
+            waiting.pop(0).continue_()
+        page.wait_for_timeout(300)
+    return let_go
+
+
+def check_saved_means_what_was_sent(browser):
+    """What is typed while a save is on its way stays "not saved" until a save of its own has stored it."""
+    said = lambda page: page.locator(".stem-save-said").inner_text().strip()
+    try:
+        context, page = open_page(browser, "laptop", "rrivera")
+        soon = [(date.today() + timedelta(days=days)).strftime("%m/%d/%Y") for days in (31, 32, 33)]
+        for path, boxes, values in (
+                ("/course/masschgdates.php?cid=1", "#qform input[id^=edate]:visible", soon),
+                ("/course/gradeallq2.php?stu=0&gbmode=0&cid=1&aid=1&qid=1", "#mainform input[name^=ud]:visible", ["7", "6", "5"])):
+            go(page, path)
+            let_go = held_save(page, "quick=true")
+            field = page.locator(boxes)
+            field.nth(0).fill(values[0])
+            field.nth(0).press("Tab")
+            page.locator("#quicksavebtn").click()
+            page.wait_for_function("/Saving/.test(document.querySelector('.stem-save-said').textContent)")
+            field.nth(0).click()  # a press that changes nothing leaves it at that
+            page.wait_for_timeout(100)
+            assert said(page).startswith("Saving"), path + ": " + said(page)
+            field.nth(1).fill(values[1])
+            field.nth(1).press("Tab")
+            page.wait_for_function("document.querySelector('.stem-save-said').textContent === 'Changes not saved'")
+            let_go()
+            assert said(page) == "Changes not saved", path + ": says %r of a change it never sent" % said(page)
+            page.locator("#quicksavebtn").click()  # and a press while one is on its way sends the rest after it
+            field.nth(2).fill(values[2])
+            field.nth(2).press("Tab")
+            page.locator("#quicksavebtn").click()
+            let_go()
+            assert "Saved" not in said(page), path + ": " + said(page)
+            let_go()
+            assert SAVED.match(said(page).lstrip("✓ ")), path + ": " + said(page)
+            page.unroute_all()
+            go(page, path)
+            kept = [field.nth(n).input_value() for n in range(3)]
+            assert kept == values, "%s: %s came back as %s" % (path, values, kept)
+            # a save that fails says so, and the change still counts
+            page.route(re.compile("quick=true"), lambda route: route.abort())
+            field.nth(0).fill(values[1])
+            field.nth(0).press("Tab")
+            page.locator("#quicksavebtn").click()
+            page.wait_for_function("/Not saved/.test(document.querySelector('.stem-save-said').textContent)")
+            field.nth(0).click()
+            page.wait_for_function("document.querySelector('.stem-save-said').textContent === 'Changes not saved'")
+            page.unroute_all()
+
+        # the settings save on the way to another page: what is typed meanwhile is asked about again
+        go(page, "/course/addassessment2.php?cid=1&id=3")
+        name = page.locator("#name")
+        name.fill("Slope and intercept quiz A")
+        let_go = held_save(page, r"addassessment2\.php")
+        page.locator(".stem-tabs").get_by_role("link", name="Questions", exact=True).first.click()
+        page.get_by_role("dialog").get_by_role("button", name="Save", exact=True).click()
+        page.wait_for_function("/Saving/.test(document.querySelector('.stem-save-said').textContent)")
+        name.fill("Slope and intercept quiz B")
+        page.wait_for_function("document.querySelector('.stem-save-said').textContent === 'Changes not saved'")
+        let_go()
+        page.get_by_role("dialog").get_by_role("button", name="Keep editing").click()
+        assert name.input_value() == "Slope and intercept quiz B" and said(page) == "Changes not saved"
+        page.unroute_all()
+        assert database(ask="SELECT name FROM imas_assessments WHERE id=3")[0][0] == "Slope and intercept quiz A"
+        page.locator(".stem-tabs").get_by_role("link", name="Questions", exact=True).first.click()
+        page.get_by_role("dialog").get_by_role("button", name="Save", exact=True).click()
+        page.wait_for_url("**/addquestions2.php**")
+        assert database(ask="SELECT name FROM imas_assessments WHERE id=3")[0][0] == "Slope and intercept quiz B"
+
+        # one student's work: its boxes wait with the save, so nothing typed can be called saved without being sent
+        go(page, "/assess2/gbviewassess.php?cid=1&aid=1&uid=4")
+        box = page.locator("input[id^=scorebox]:visible").first
+        box.fill("3")
+        let_go = held_save(page, r"gbsave\.php")
+        page.locator(".gb-savebar button.primary").click()
+        page.wait_for_function("document.querySelector('.gb-savebar button.primary').disabled")
+        assert box.evaluate("e => e.closest('[inert]') !== null"), "a score can be typed while the last one is on its way"
+        page.keyboard.type("9")
+        let_go()
+        assert box.input_value() == "3", box.input_value()
+        context.close()
+    finally:
+        restore()
+
+
+def check_picking_rows_is_no_change(browser):
+    """Ticking which rows to change changes nothing yet, so the save bar stays at rest."""
+    context, page = open_page(browser, "laptop", "rrivera")
+    said = page.locator(".stem-save-said")
+    go(page, "/course/masschgdates.php?cid=1")
+    page.wait_for_timeout(200)
+    page.locator("#cb0").check()
+    page.locator("#swaptype").select_option(index=1)
+    page.get_by_role("button", name="All", exact=True).click()
+    page.wait_for_timeout(200)
+    assert said.inner_text() == "No changes yet", "Change dates: " + said.inner_text()
+    go(page, "/course/chgassessments2.php?cid=1")
+    page.wait_for_timeout(200)
+    page.locator("#alistul input").first.uncheck()
+    page.get_by_role("button", name="None", exact=True).click()
+    page.get_by_role("button", name="All", exact=True).click()
+    page.locator("#alistul input").last.uncheck()
+    page.get_by_role("button", name="Next: choose settings").click()
+    page.wait_for_timeout(200)
+    assert said.inner_text() == "No changes yet", "Change many: " + said.inner_text()
+    context.close()
+
+
+def check_copy_says_only_what_is_sure(browser):
+    """The note after Copy never says students see a copy; it says "hidden" only of a hidden one, and stands beside it."""
+    items = lambda *rest: "a:%d:{%s}" % (len(rest), "".join("i:%d;%s" % pair for pair in enumerate(rest)))
+    folder = lambda avail, number, inside: ('a:10:{s:4:"name";s:%d:"%s";s:2:"id";i:%d;s:9:"startdate";i:0;s:7:"enddate";i:2000000000;'
+        's:5:"avail";i:%d;s:2:"SH";s:2:"HO";s:6:"colors";s:0:"";s:11:"fixedheight";i:0;s:10:"grouplimit";a:0:{}s:5:"items";%s}'
+        % (len("Folder %d" % number), "Folder %d" % number, number, avail, inside))
+    order = items("i:5;", "i:2;", "i:3;", folder(0, 1, items("i:4;")), folder(2, 2, items()), "i:1;", "i:90;", "i:91;")
+    text = ("INSERT INTO imas_inlinetext (id,courseid,title,text,startdate,enddate,fileorder,avail,outcomes) VALUES "
+            "(%d,1,'%s','<p>Bring a ruler on Friday</p>',0,2000000000,'',%d,'')")
+    try:
+        database(text % (90, "##hidden##", 2), text % (91, "Notes for me", 0),
+                 "INSERT INTO imas_items (id,courseid,itemtype,typeid) VALUES (90,1,'InlineText',90),(91,1,'InlineText',91)",
+                 "UPDATE imas_courses SET blockcnt=3,itemorder='%s' WHERE id=1" % order)
+        context, page = open_page(browser, "laptop", "rrivera")
+        for what, name, hidden in (("1", "Linear equations practice (Copy)", False), ("4", "Inequalities homework (Copy)", False),
+                                   ("90", "Bring a ruler on Friday", False), ("91", "Notes for me (Copy)", True),
+                                   ("0-4", "Folder 1 (Copy)", True), ("0-6", "Folder 2 (Copy)", False)):
+            go(page, "/course/course.php?cid=1")
+            closed = page.locator("#blockh1[aria-expanded=false]")
+            if what == "4" and closed.count():
+                closed.click()  # the folder it is in stays open on the way back
+                page.locator("[id='4']").wait_for()
+            with page.expect_navigation():
+                page.evaluate("what => copyItem(what)", what)
+            page.wait_for_load_state("load")
+            note = page.locator(".stem-copied")
+            told = note.inner_text()
+            assert "“%s”" % name in told and "##" not in page.locator(".midwrapper").inner_text(), told
+            assert ("hidden from students" in told) == hidden and "can see" not in told and "can’t" not in told, told
+            assert note.evaluate("(e, name) => e.nextElementSibling.innerText.includes(name)", name), what + ": the note is not beside the copy"
+            box = note.bounding_box()
+            assert box["y"] > 0 and box["y"] + box["height"] < SIZES["laptop"][1], what + ": the page did not come back to the copy"
+        assert page.evaluate("scrollY") > 0
+        student, seen = open_page(browser, "laptop", "jprice")
+        go(seen, "/course/course.php?cid=1")
+        assert "##" not in seen.locator("body").inner_text(), "a student reads the mark of a hidden title"
+        assert "Notes for me" not in seen.locator("body").inner_text()
+        go(page, "/course/deleteinlinetext.php?cid=1&id=90&block=0&remove=ask")
+        assert page.locator("h1").inner_text() == "Delete “Bring a ruler on Friday”?", page.locator("h1").inner_text()
+        student.close()
+        context.close()
+    finally:
+        restore()
+
+
+def check_delete_counts_only_students(browser):
+    """A teacher's own try is not a student's, and is still said to go; drills, posts and a folder count the same way."""
+    record = "INSERT INTO imas_assessment_records (assessmentid,userid,lti_sourcedid,scoreddata,practicedata) VALUES (4,%d,'','','')"
+    drill = "INSERT INTO imas_drillassess_sessions (drillassessid,userid,curitem,seed,curscores,starttime,scorerec) VALUES (90,%d,0,1,'',0,'')"
+    order = ('a:5:{i:0;i:1;i:1;i:2;i:2;i:3;i:3;i:5;i:4;a:10:{s:4:"name";s:3:"One";s:2:"id";i:1;s:9:"startdate";i:0;s:7:"enddate";i:2000000000;'
+             's:5:"avail";i:2;s:2:"SH";s:2:"HO";s:6:"colors";s:0:"";s:11:"fixedheight";i:0;s:10:"grouplimit";a:0:{}s:5:"items";a:2:{i:0;i:4;i:1;i:90;}}}')
+    pages = {"assignment": "/course/deleteassessment.php?id=4&block=0&cid=1&remove=ask", "clear": "/course/addquestions2.php?cid=1&aid=4&clearattempts=ask",
+             "clear from settings": "/course/addassessment2.php?cid=1&id=4&clearattempts=ask",
+             "drill": "/course/deletedrillassess.php?id=90&block=0&cid=1&remove=ask", "folder": "/course/deleteblock.php?cid=1&id=0-5&bid=1&remove=ask"}
+    try:
+        database("INSERT INTO imas_drillassess (id,name,summary,courseid,startdate,enddate,itemdescr,itemids,scoretype,showtype,n,classbests,showtostu) "
+                 "VALUES (90,'Facts','',1,0,2000000000,'','','nat',0,1,'',0)", "INSERT INTO imas_items (id,courseid,itemtype,typeid) VALUES (90,1,'Drill',90)",
+                 "UPDATE imas_courses SET blockcnt=2,itemorder='%s' WHERE id=1" % order)
+        context, page = open_page(browser, "laptop", "rrivera")
+
+        def told(wanted, not_wanted=()):
+            for name, path in pages.items():
+                go(page, path)
+                words = page.locator(".stem-confirm").inner_text()
+                assert re.search(wanted, words) and not any(one in words for one in not_wanted), "%s: %s" % (name, words)
+        told("No student has any", ["such as a teacher"])
+        database(record % 2, drill % 2)
+        told("No student has any.*such as a teacher", ["1 student’s"])
+        database(record % 6, drill % 7)
+        for name, students in (("assignment", "1 student’s"), ("clear", "1 student’s"), ("drill", "1 student’s"), ("folder", "2 students’")):
+            go(page, pages[name])
+            words = page.locator(".stem-confirm").inner_text()
+            assert students + " answers and scores" in words and "such as a teacher" in words, "%s: %s" % (name, words)
+        database("DELETE FROM imas_assessment_records WHERE assessmentid=4", "DELETE FROM imas_drillassess_sessions")
+        told("No student has any", ["such as a teacher", "goes too:"])
+        context.close()
+    finally:
+        restore()
+
+
+def check_prerequisites_fit_a_small_phone(browser):
+    """"Change what must be done first" is no wider than a 360 px phone, with a prerequisite open too."""
+    context, page = open_page(browser, "phone", "rrivera")
+    page.set_viewport_size({"width": 360, "height": 780})
+    go(page, "/course/masschgprereqs.php?cid=1")
+    assert overflow(page) <= 0, "%d px too wide" % overflow(page)
+    page.locator("#reqscoreshowtype0").select_option("after")
+    page.wait_for_timeout(100)
+    assert overflow(page) <= 0, "%d px too wide with a prerequisite open" % overflow(page)
+    context.close()
+
+
 def check_save_state_from_the_start(browser):
     """A page with boxes to fill says from the start that nothing is unsaved, then that something is, then not again."""
     context, page = open_page(browser, "laptop", "rrivera")

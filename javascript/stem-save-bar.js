@@ -8,7 +8,13 @@
 //
 // It says how things stand from the start: "No changes yet" beside a quiet button, "Changes not saved" beside a filled
 // one, then a tick and "Saved". stemSaveBar() in includes/stemwords.php prints one that watches its form by itself;
-// data-watch="#someid" watches that instead. A page that keeps count itself calls
+// data-watch="#someid" watches that instead. Boxes that only pick rows are no change: data-skip="#pick" names them, and
+// a box without a name is never sent. A page that saves without leaving hands its request to the bar,
+//
+//   stemSaveBar.send(bar, function () { return $.ajax(...); })     answered "saved", or with what went wrong
+//
+// which says "Saved" only of what that request held: whatever is typed while it is on its way stays "not saved". A page
+// that keeps count itself calls
 //
 //   stemSaveBar.state(bar, 'rest' | 'changed' | 'saving' | 'saved' | 'failed', words)     words: other than the bar's own
 //
@@ -164,23 +170,54 @@ window.stemSaveBar = (function () {
 
     // compares what the boxes hold with what they were opened with, so a change taken back is no change
     function watch(bar, root) {
-        var opened = null, typed = false;
+        var opened = null, typed = false, sent = null, again = null; // sent: what the save on its way holds
+        var skip = bar.getAttribute('data-skip');
         function held() {
             return Array.prototype.map.call(root.querySelectorAll('input, select, textarea'), function (box) {
-                if (/^(button|submit|reset|image)$/.test(box.type)) { return ''; }
+                if (/^(button|submit|reset|image)$/.test(box.type) || !box.name || (skip && box.matches(skip))) { return ''; }
                 return /^(checkbox|radio)$/.test(box.type) ? +box.checked : box.value;
             }).join('\n');
         }
+        function changed() { return typed || held() !== (sent === null ? opened : sent); }
         function look() {
             setTimeout(function () { // once the page's own script has done its part
-                var now = bar.getAttribute('data-state');
-                if (opened === null || now === 'saving') { return; }
-                if (typed || held() !== opened) {
+                if (opened === null) { return; }
+                if (again === null && changed()) {
                     state(bar, 'changed');
-                } else if (now !== 'saved') {
+                } else if (sent !== null) {
+                    state(bar, 'saving');
+                } else if (bar.getAttribute('data-state') !== 'saved') {
                     state(bar, 'rest');
                 }
             }, 0);
+        }
+        function send(post) {
+            if (sent !== null) { // one at a time, so an older save never lands on a newer one
+                again = post;
+                state(bar, 'saving');
+                return;
+            }
+            var asked = post(), wrote = typed;
+            sent = held();
+            typed = false;
+            state(bar, 'saving');
+            function answered(saved, words) {
+                var next = again;
+                if (saved) {
+                    opened = sent;
+                } else {
+                    typed = typed || wrote;
+                }
+                sent = again = null;
+                if (next !== null) {
+                    send(next);
+                } else if (!saved) {
+                    state(bar, 'failed', words);
+                } else {
+                    state(bar, changed() ? 'changed' : 'saved');
+                }
+            }
+            asked.then(function (words) { answered(words === 'saved', words); }, function () { answered(false); });
         }
         function type() { typed = true; look(); }
         function listen(editor) { editor.on('input change', type); }
@@ -189,20 +226,26 @@ window.stemSaveBar = (function () {
             tinymce.get().forEach(listen);
             tinymce.on('AddEditor', function (made) { listen(made.editor); });
         }
-        bar.addEventListener('stem-saved', function () {
-            opened = held();
-            typed = false;
-            state(bar, 'saved');
-        });
-        setTimeout(function () { opened = held(); look(); }, 0); // the form has filled itself in by now
+        setTimeout(function () { // the form has filled itself in by now
+            if (opened === null) { opened = held(); }
+            look();
+        }, 0);
+        return send;
     }
 
+    var senders = new Map();
+    function start(bar) {
+        var what = bar.getAttribute('data-watch'), root = what === '' ? bar.closest('form') : document.querySelector(what);
+        if (root !== null && !senders.has(bar)) { senders.set(bar, watch(bar, root)); }
+    }
     window.addEventListener('load', function () {
-        document.querySelectorAll('.stem-save-bar[data-watch]').forEach(function (bar) {
-            var what = bar.getAttribute('data-watch'), root = what === '' ? bar.closest('form') : document.querySelector(what);
-            if (root !== null) { watch(bar, root); }
-        });
+        document.querySelectorAll('.stem-save-bar[data-watch]').forEach(start);
     });
 
-    return { guard: guard, state: state };
+    function send(bar, post) {
+        start(bar); // Save can be pressed before the last picture has loaded
+        senders.get(bar)(post);
+    }
+
+    return { guard: guard, state: state, send: send };
 })();
