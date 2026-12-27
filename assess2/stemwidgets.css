@@ -1252,6 +1252,80 @@ html.stemui :is(#app.assess-player, .question) .stem-precision input[type=text] 
 html.stemui :is(.stem-density, .stem-scatter)[data-stem] .stem-plot-alt {
   position: absolute; width: 1px; height: 1px; overflow: hidden; white-space: nowrap; clip-path: inset(50%);
 }
+
+/* Authored hints appear at the attempt chosen by the assessment engine.
+   Solution steps and curve comparisons have no response fields. */
+html.stemui .question :is(.stem-coach, .stem-walkthrough) {
+  box-sizing: border-box;
+  max-width: 42rem;
+  line-height: 1.5;
+  color: var(--sw-ink);
+  overflow-wrap: anywhere;
+}
+html.stemui .question .dsbox:has(> .stem-walkthrough) {
+  box-sizing: border-box;
+  margin-block: .75rem;
+  max-width: 44rem;
+  border: 1px solid var(--sw-border);
+  border-radius: 10px;
+  background: var(--sw-surface);
+  padding: 0 .85rem;
+}
+html.stemui .question .stem-coach {
+  margin-block: .75rem;
+  padding-inline: .85rem;
+  border-inline-start: 3px solid var(--sw-action);
+  background: var(--sw-head);
+  border-radius: 0 8px 8px 0;
+}
+html.stemui .question :is(.stem-coach, .stem-walkthrough) details {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: none;
+}
+html.stemui .question :is(.stem-coach, .stem-walkthrough) summary {
+  box-sizing: border-box;
+  padding: .65rem 0;
+  margin: 0;
+  border: 0;
+  min-height: 44px;
+  color: var(--sw-action);
+  font: 600 1rem/1.45 var(--stem-ui-font, system-ui, sans-serif);
+  cursor: pointer;
+}
+html.stemui .question :is(.stem-coach, .stem-walkthrough) summary:hover { text-decoration: underline; }
+html.stemui .question :is(.stem-coach, .stem-walkthrough) summary:focus-visible {
+  outline: 2px solid var(--sw-action); outline-offset: 2px;
+}
+html.stemui .question :is(.stem-coach, .stem-walkthrough) details + details,
+html.stemui .question .stem-retry + details { border-top: 1px solid var(--sw-border); }
+html.stemui .question .stem-retry { padding-block: .75rem; }
+html.stemui .question :is(.stem-coach, .stem-walkthrough) details p { margin: 0; padding: 0 0 .75rem; }
+html.stemui .question .stem-curve-pair { max-width: 32rem; margin-block: 1rem; }
+html.stemui .question .stem-models {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+}
+html.stemui .question .stem-models button.stem-region { overflow-wrap: anywhere; min-width: 0; }
+html.stemui .question .stem-curve-pair .stem-density[data-stem] .stem-plot-alt {
+  position: static;
+  display: block;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  white-space: normal;
+  clip-path: none;
+  font-variant-numeric: tabular-nums;
+}
+html.stemui .question .stem-curve-pair .stem-density[hidden] { display: none; }
+@media print {
+  html.stemui .question .stem-models { display: none; }
+  html.stemui .question .stem-curve-pair .stem-density[hidden] { display: block; }
+  html.stemui .question :is(.stem-coach, .stem-walkthrough) details::details-content { content-visibility: visible; }
+}
 @media print {
   html.stemui .stem-editor-head, html.stemui .stem-adjust, html.stemui .stem-coverage { display: none; }
   html.stemui .stem-regions { display: none; }

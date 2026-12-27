@@ -16,7 +16,9 @@ Choose a question type and a figure for each item, so a writer is given only the
    also accepts `build` for drawing a graph, `probability`, `distributions`, `simulations` and `scatter`.
    Use `distributions` for interval entry and coverage, `simulations` for exploring sample means, and
    `scatter,simulations` for refitting a line or setting a residual band. Check the suggestions
-   under `mentions` against what the student needs to do.
+   under `mentions` against what the student needs to do. For a guided practice request, add
+   `guided-practice` to the figure column, alone or alongside the graded interaction. Record
+   the likely mistake and any verified lesson links in the plan notes.
 4. Open an item file only when its first lines are not enough to decide.
 
 ## Outputs

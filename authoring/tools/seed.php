@@ -70,20 +70,21 @@ foreach (seedManifest($work) as $id => $row) {
     }
 }
 
-$sets = $kept = [];
+$sets = $kept = $helps = [];
 foreach ($questions as $id => $q) {
-    $row = ['description' => $q['TITLE'], 'qtype' => $q['TYPE'], 'control' => $q['CONTROL'], 'qtext' => $q['QTEXT']];
+    $row = ['description' => $q['TITLE'], 'qtype' => $q['TYPE'], 'control' => $q['CONTROL'], 'qtext' => $q['QTEXT'],
+        'solution' => $q['SOLUTION'], 'solutionopts' => $q['solutionopts'], 'extref' => $q['extref']];
     $qsid = (int)one('SELECT id FROM imas_questionset WHERE uniqueid=?', [seedUid($book, $id)]);
     // The app's editor moves lastmoddate but not adddate, so a later lastmoddate means edited by hand: keep it.
     if ($qsid && one('SELECT lastmoddate>adddate FROM imas_questionset WHERE id=?', [$qsid])) {
         $kept[] = $id;
     } else if ($qsid) {
-        $DBH->prepare('UPDATE imas_questionset SET description=?,qtype=?,control=?,qtext=?,adddate=?,lastmoddate=?,deleted=0 WHERE id=?')
+        $DBH->prepare('UPDATE imas_questionset SET description=?,qtype=?,control=?,qtext=?,solution=?,solutionopts=?,extref=?,adddate=?,lastmoddate=?,deleted=0 WHERE id=?')
             ->execute([...array_values($row), $now, $now, $qsid]);
     } else {
         $qsid = ins('imas_questionset', $row + ['uniqueid' => seedUid($book, $id), 'adddate' => $now, 'lastmoddate' => $now, 'ownerid' => $owner,
-            'author' => 'MyOpenSTEM', 'userights' => 0, 'license' => 3, 'qcontrol' => '', 'answer' => '', 'solution' => '',
-            'extref' => '', 'ancestors' => '', 'ancestorauthors' => '', 'otherattribution' => $book['attribution'], 'isrand' => 1, 'deleted' => 0]);
+            'author' => 'MyOpenSTEM', 'userights' => 0, 'license' => 3, 'qcontrol' => '', 'answer' => '',
+            'ancestors' => '', 'ancestorauthors' => '', 'otherattribution' => $book['attribution'], 'isrand' => 1, 'deleted' => 0]);
     }
     $lib = library($q['section'], $chapter, $owner);
     if (!one('SELECT id FROM imas_library_items WHERE libid=? AND qsetid=?', [$lib, $qsid])) {
@@ -99,6 +100,7 @@ foreach ($questions as $id => $q) {
         $part = "$s " . (isset($has['ex'], $has['tin']) ? 'Examples and Try It Now' : (isset($has['ex']) ? 'Examples' : 'Try It Now'));
     }
     $sets[$part][] = $qsid;
+    $helps[$part] = ($helps[$part] ?? 0) | $q['showhints'];
 }
 ksort($sets, SORT_NATURAL);
 
@@ -111,7 +113,7 @@ foreach ($sets as $name => $qsids) {
             'submitby' => 'by_question', 'keepscore' => 'best', 'defpoints' => 10, 'defattempts' => 3, 'defpenalty' => 0,
             'defregens' => 100, 'defregenpenalty' => 0, 'showscores' => 'during', 'showans' => 'after_lastattempt',
             'viewingb' => 'immediately', 'scoresingb' => 'immediately', 'ansingb' => 'immediately', 'eqnhelper' => 2, 'showtips' => 2,
-            'showhints' => 0, 'allowlate' => 1, 'caltag' => '?', 'calrtag' => 'R', 'deffeedback' => '', 'itemorder' => '',
+            'showhints' => $helps[$name], 'allowlate' => 1, 'caltag' => '?', 'calrtag' => 'R', 'deffeedback' => '', 'itemorder' => '',
             'password' => '', 'ltisecret' => '', 'endmsg' => '', 'viddata' => '', 'ancestors' => '', 'extrefs' => '',
             'reqscorejson' => '', 'drilljson' => '', 'ptsposs' => 0]);
         ins('imas_items', ['courseid' => $cid, 'itemtype' => 'Assessment', 'typeid' => $aid]);

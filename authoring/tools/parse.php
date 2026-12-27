@@ -1,5 +1,5 @@
 <?php
-// Question files: "KEY: value" header lines, then "=== CONTROL", "=== QTEXT", "=== BOOK" blocks.
+// Question files: headers, CONTROL, QTEXT, optional SOLUTION and RESOURCES, then BOOK.
 // Format: ../stages/03-write/references/format.md
 if (PHP_SAPI !== 'cli') {
     exit;
@@ -33,17 +33,47 @@ function seedManifest(string $work): array {
     return $out;
 }
 
+// One plain label and HTTPS link per line. The app stores help as delimited
+// text and the standalone preview inserts its fields into HTML attributes.
+function seedResources(string $resources): string {
+    $links = [];
+    foreach (explode("\n", $resources) as $line) {
+        if (trim($line) === '') {
+            continue;
+        }
+        [$label, $url] = array_map('trim', explode('|', $line, 2) + [1 => '']);
+        if (!preg_match('/^[\p{L}\p{N} .,:?()–—-]{1,80}$/uD', $label)
+            || !str_starts_with($url, 'https://') || !filter_var($url, FILTER_VALIDATE_URL)
+            || parse_url($url, PHP_URL_USER) !== null || preg_match('~[<>"\x27|\s]|!!|\x7e\x7e~', $url)) {
+            throw new RuntimeException('RESOURCES needs one plain label | https://... per line');
+        }
+        $links[] = "$label!!$url!!0!!";
+    }
+    return implode('~~', $links);
+}
+
 function seedParse(string $file, array $manifest): array {
     $id = basename($file, '.q');
-    $parts = preg_split('/^=== (CONTROL|QTEXT|BOOK)[ \t]*$/m', str_replace("\r", '', file_get_contents($file)), -1, PREG_SPLIT_DELIM_CAPTURE);
+    $text = str_replace("\r", '', file_get_contents($file));
+    $parts = preg_split('/^=== (CONTROL|QTEXT|SOLUTION|RESOURCES|BOOK)[ \t]*$/m', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
     $q = [];
     foreach (preg_split('/\n/', trim(array_shift($parts))) as $line) {
         if (!preg_match('/^([A-Z]+):\s*(.*)$/', $line, $m)) {
             throw new RuntimeException("bad header line: $line");
         }
+        if (in_array($m[1], ['CONTROL', 'QTEXT', 'SOLUTION', 'RESOURCES', 'BOOK'], true)) {
+            throw new RuntimeException("use a === {$m[1]} block");
+        }
         $q[$m[1]] = trim($m[2]);
     }
     for ($i = 0; $i < count($parts); $i += 2) {
+        if (isset($q[$parts[$i]]) || isset($q['BOOK'])) {
+            throw new RuntimeException('each block must appear once and BOOK must come last');
+        }
+        // A mistyped solution heading would otherwise publish the answer in the prompt.
+        if ($parts[$i] !== 'BOOK' && preg_match('/^[ \t]*===/m', $parts[$i + 1])) {
+            throw new RuntimeException('unknown or malformed block heading');
+        }
         $q[$parts[$i]] = trim($parts[$i + 1]);
     }
     foreach (['ID', 'TITLE', 'TYPE', 'CONTROL', 'QTEXT', 'BOOK'] as $k) {
@@ -84,6 +114,27 @@ function seedParse(string $file, array $manifest): array {
     }
     if (str_contains($q['CONTROL'], '$showanswer')) {
         throw new RuntimeException('do not set $showanswer');
+    }
+    $q['SOLUTION'] ??= '';
+    if (preg_match('/\$(?:answerbox|hintloc|showanswerloc)\b/', $q['SOLUTION'])) {
+        throw new RuntimeException('SOLUTION cannot contain response or hint placeholders');
+    }
+    if (preg_match('/<(?:input|button|select|textarea|script|form)\b/i', $q['SOLUTION'])) {
+        throw new RuntimeException('SOLUTION must be read-only, without forms or scripts');
+    }
+    preg_match_all('/(?<!\\\\)\$([a-z_]\w*)/i', $q['SOLUTION'], $variables);
+    foreach (array_unique($variables[1]) as $var) {
+        if (!preg_match('/^\s*\$' . $var . '\b(?:\[[^\n]*?\])*\s*=/m', $q['CONTROL'])) {
+            throw new RuntimeException("SOLUTION needs \$$var defined in CONTROL");
+        }
+    }
+    // Current version (1), only when answers are released (4). Never offer
+    // this solution as a worked example during a live attempt (2).
+    $q['solutionopts'] = $q['SOLUTION'] === '' ? 0 : 5;
+    $q['extref'] = seedResources($q['RESOURCES'] ?? '');
+    $q['showhints'] = (str_contains($q['QTEXT'], '$hintloc') ? 1 : 0) | ($q['extref'] !== '' ? 2 : 0);
+    if (($q['showhints'] & 1) && !preg_match('/^\s*\$hints\b/m', $q['CONTROL'])) {
+        throw new RuntimeException('$hintloc needs $hints defined in CONTROL');
     }
     $q['anstypes'] = [];
     // A part per row of a plot: the count changes with the version, so the checker asks the app what it drew.

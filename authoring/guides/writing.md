@@ -2,7 +2,9 @@
 
 ## Rules
 
-- Write to the student in short, plain sentences. No "Example" or "Try It Now" framing, no solution steps.
+- Write the prompt in short, plain sentences. Leave out "Example" or "Try It Now" framing and solution steps.
+- For guided practice, use `guided-practice.md`. Keep later hints in CONTROL and put the worked
+  answer in SOLUTION. The prompt must still make sense with help turned off.
 - The question stands alone. Repeat a shared setup in full; never write "from problem 2".
 - Say the form and rounding whenever the answer is not exact.
 - Cover everything the source item asks for. When students must draw or plot, have them build the graph on

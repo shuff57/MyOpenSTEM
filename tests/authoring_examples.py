@@ -77,6 +77,22 @@ def writer_examples():
         yield 'writer-' + name, 'multipart', control, blocks['qtext'][name]
 
 
+def guided_example():
+    """The manual uses the first version of the writer's four-version example."""
+    guide = (GUIDES / 'guided-practice.md').read_text(encoding='utf-8')
+    body = guide.split('```text\n', 1)[1].split('\n```', 1)[0]
+    text = MANUAL.read_text(encoding='utf-8')
+    section = text.split('<section id="guided-practice">', 1)[1].split('</section>', 1)[0]
+    fields = {block.get('class'): block.text for block in ElementTree.fromstring(
+        '<section>' + section + '</section>').findall('pre/code')}
+    assert set(fields) == {'control', 'qtext', 'solution'}
+    control = body.split('=== CONTROL\n')[1].split('\n=== QTEXT')[0]
+    assert fields['control'] == '$n = 9\n' + control.split('\n', 3)[3]
+    assert fields['qtext'] == body.split('=== QTEXT\n')[1].split('\n=== SOLUTION')[0]
+    assert fields['solution'] == body.split('=== SOLUTION\n')[1].split('\n=== RESOURCES')[0]
+    return body
+
+
 def check_markup(name, qtype, control, prompt):
     # Parse these well-formed fragments without interpreting AsciiMath inequalities as tags.
     markup = re.sub(r'`[^`\n]*`', lambda match: escape(match[0]), prompt)
@@ -161,7 +177,9 @@ def grade(examples):
         work = Path(tmp)
         (work / 'q').mkdir()
         (work / 'review').mkdir()
-        (work / 'manifest.tsv').write_text(''.join(f'{name}\tdemo\t{name}\n' for name, *_ in examples))
+        (work / 'manifest.tsv').write_text(''.join(f'{name}\tdemo\t{name}\n' for name, *_ in examples)
+                                           + 'guided\tdemo\tGuided practice\n')
+        (work / 'q/guided.q').write_text('ID: guided\nTITLE: Guided practice\nTYPE: number\n' + guided_example())
         for name, qtype, control, prompt in examples:
             # The file checker requires a version line even for a fixed example in the editor.
             (work / 'q' / f'{name}.q').write_text(
@@ -169,7 +187,10 @@ def grade(examples):
                 f'=== CONTROL\n$v = rand(0,0)\n{control}\n=== QTEXT\n{prompt}\n=== BOOK\nSynthetic\n',
                 encoding='utf-8')
         subprocess.run(['sh', ROOT / 'authoring/tools/check.sh', work, '--blind'], check=True)
-        check_teacher_results((work / 'review/keys.txt').read_text(encoding='utf-8'))
+        keys = (work / 'review/keys.txt').read_text(encoding='utf-8')
+        check_teacher_results(keys)
+        assert [float(line.split('|')[-1]) for line in keys.splitlines()
+                if line.startswith('guided|')] == [4, 3, 2, 1]
 
 
 if __name__ == '__main__':
@@ -178,6 +199,7 @@ if __name__ == '__main__':
     parser.add_argument('--browser', action='store_true', help='open PHP-rendered examples with Playwright')
     args = parser.parse_args()
     examples = [*teacher_examples(), *writer_examples()]
+    guided_example()
     for example in examples:
         check_markup(*example)
     print(f'Checked {len(examples)} statistics guide examples', flush=True)

@@ -1548,6 +1548,66 @@
     return { svg: svg, paths: paths, breaks: cuts.map(x) };
   }
 
+  // A worked solution compares two normal models on the same axes. Keep these
+  // controls independent of the graded plots, even when the answers are locked.
+  var curvePanelId = 0;
+  function curvePair(root) {
+    if (root.querySelector('input, select, textarea, button')) { return; }
+    var panels = Array.from(root.querySelectorAll(':scope > div.stem-density'));
+    if (panels.length !== 2 || (panels[0].dataset.label || '').trim() === (panels[1].dataset.label || '').trim()) { return; }
+    var models = panels.map(function (panel) {
+      var d = panel.dataset;
+      var caption = panel.querySelector('.stem-plot-alt');
+      if (d.kind !== 'normal' || d.bounds !== undefined || !d.label || !d.label.trim() ||
+          !caption || !caption.textContent.trim()) { return; }
+      var cuts = d.cuts === undefined ? [] : d.cuts.split('|').map(function (v) { return plotNumber(v); });
+      var shape = densityModel(d, cuts);
+      var side = d.shade || '';
+      if (!shape || !['', 'left', 'middle', 'right', 'tails'].includes(side) ||
+          (side && !cuts.length) || (['middle', 'tails'].includes(side) && cuts.length !== 2)) { return; }
+      return { shape: shape, cuts: cuts, mean: plotNumber(d.mean, 0), sd: plotNumber(d.sd, 1),
+        shade: { left: [0], middle: [1], right: [cuts.length], tails: [0, 2] }[side] || [] };
+    });
+    if (!models.every(Boolean)) { return; }
+    var lo = Math.min(models[0].shape.lo, models[1].shape.lo);
+    var hi = Math.max(models[0].shape.hi, models[1].shape.hi);
+    if (!Number.isFinite(hi - lo) || hi <= lo) { return; }
+    var narrow = Math.min(models[0].sd, models[1].sd);
+    var buttons = make('div', 'stem-models');
+    buttons.setAttribute('role', 'group');
+    buttons.setAttribute('aria-label', t('Compare curves'));
+    var switches = panels.map(function (panel, index) {
+      var button = make('button', 'stem-region', panel.dataset.label);
+      button.type = 'button';
+      var caption = panel.querySelector('.stem-plot-alt');
+      if (!panel.id) { panel.id = 'stem-curve-panel-' + (++curvePanelId); }
+      if (!caption.id) { caption.id = panel.id + '-caption'; }
+      button.setAttribute('aria-controls', panel.id);
+      button.setAttribute('aria-describedby', caption.id);
+      button.addEventListener('click', function () { select(index); });
+      buttons.appendChild(button);
+      var m = models[index], holder = make('div', 'stem-curve');
+      // A density's peak is inversely proportional to its standard deviation.
+      function y(x) { return narrow / m.sd * Math.exp(-0.5 * Math.pow((x - m.mean) / m.sd, 2)); }
+      // Leave the two tick label rows for the cutoffs when they cluster.
+      var near = m.cuts.filter(function (x) { return Math.abs(x - m.mean) < (hi - lo) * 0.2; });
+      var labels = m.cuts.includes(m.mean) || near.length === 2 ? [] : [m.mean];
+      curve(holder, { lo: lo, hi: hi, labels: labels, y: y }, m.cuts, m.shade, false);
+      panel.prepend(holder);
+      panel.dataset.stem = '1';
+      return button;
+    });
+    function select(index) {
+      panels.forEach(function (panel, i) {
+        panel.hidden = i !== index;
+        switches[i].setAttribute('aria-pressed', String(i === index));
+      });
+    }
+    root.prepend(buttons);
+    select(0);
+    root.dataset.stem = '1';
+  }
+
   // Never depend on the engine's shuffled display order. Unexpected labels leave
   // the ordinary radio buttons or checkboxes in place.
   function orderedPicks(root, names) {
@@ -1611,6 +1671,7 @@
   }
 
   function density(root) {
+    if (root.closest('.stem-curve-pair')) { return; } // A malformed pair keeps both written descriptions.
     var data = root.dataset;
     var cuts = data.cuts === undefined ? [] : data.cuts.split('|').map(function (v) { return plotNumber(v); });
     var bounds;
@@ -3215,6 +3276,7 @@
     each(d, '[id^="qnwrap"]:not([data-stem])', buildMatching);
     each(d, '.question .stem-hypotheses:not([data-stem])', hypotheses);
     each(d, '.question div.stem-scatter:not([data-stem])', scatter);
+    each(d, '.question div.stem-curve-pair:not([data-stem])', curvePair);
     each(d, '.question div.stem-density:not([data-stem])', density);
     each(d, '.question div.stem-tail:not([data-stem])', tails);
     each(d, '.question div.stem-axis:not([data-stem])', numberLine);
