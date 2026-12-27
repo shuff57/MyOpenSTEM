@@ -2446,7 +2446,11 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   min-inline-size: 2.75rem;
 }
 .gb-savebar .stem-done-mark {
+  flex: none;
   margin-inline-end: .5rem;
+}
+.gb-savebar .gb-change {
+  margin-inline-start: .5rem;
 }
 .stem-paper-shell .midwrapper .gb-savebar > .gb-skip[aria-disabled] {
   color: var(--stem-muted, #6b675f);

@@ -1402,6 +1402,11 @@ def check_grading_stands_still(browser):
                 page.wait_for_timeout(300)
                 assert places(page) == plainly, "%s %d: the note moves the buttons: %s %s" % (size, width, plainly, places(page))
                 assert page.locator(".gb-saved").evaluate("e => e.getAttribute('role') === 'status' && e.scrollWidth <= e.clientWidth + 1"), size
+                tick, change = page.locator(".gb-saved .stem-done-mark").bounding_box(), page.locator(".gb-change")
+                assert abs(tick["width"] - tick["height"]) < 1, (size, width, "the tick is squeezed", tick)
+                assert change.evaluate("""e => { const a = document.createRange(); a.selectNodeContents(e.previousElementSibling);
+                    const words = [...a.getClientRects()].pop(), link = e.getClientRects()[0];
+                    return link.top > words.bottom - 4 || link.left - words.right >= 4; }"""), (size, width, "the link runs into the words")
                 if size == "phone":
                     assert page.locator(".gb-change").bounding_box()["height"] >= 44, "Change this score is too low for a finger"
                 assert overflow(page) <= 0, (size, width)
@@ -1497,6 +1502,8 @@ def check_gradebook_reads_in_groups(browser):
             assert not split, "a fact in a heading breaks: %s" % split
             wide = page.locator("#myTable thead th.cat0").evaluate_all("all => all.map(e => e.getBoundingClientRect().width)")
             assert len(wide) == 4 and max(wide) < 1.25 * min(wide), wide
+            edges = page.evaluate("""() => ["#headergradebook", "#myTable"].map(at => { const box = document.querySelector(at).getBoundingClientRect(); return [box.left, box.right]; })""")
+            assert all(abs(a - b) <= 2 for a, b in zip(*edges)), "the table hangs out of the page's column: %s" % edges
             for cell in page.locator("#myTable tbody .stem-gb-total").all_inner_texts():
                 assert re.fullmatch(r"\d+%", cell.split("\n")[0]), "more than the percent stands out: " + cell
         for user, path in (("rrivera", "/course/gradebook.php?cid=1&stu=6"), ("rrivera", "/course/gradebook.php?cid=1&stu=4"),

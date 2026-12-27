@@ -1751,7 +1751,7 @@ body.stem-paper-shell #app.assess-player button.primary .svgicon { stroke: curre
 .stem-gb-sub { display: block; color: var(--stem-quiet); font-size: .875rem; font-weight: 400; line-height: 1.45; }
 /* one fact to a line */
 thead .stem-gb-sub > span { display: block; white-space: nowrap; }
-.stem-paper-shell table#myTable.stem-gb-all thead th[data-pts]:has(.stem-gb-title) { min-inline-size: 8.5rem; max-inline-size: 10.5rem; }
+.stem-paper-shell table#myTable.stem-gb-all thead th[data-pts]:has(.stem-gb-title) { min-inline-size: 7.25rem; max-inline-size: 10.5rem; }
 .stem-gb-title > span:first-child { text-wrap: balance; }
 .stem-gb-title > .stem-gb-done { white-space: nowrap; }
 .stem-paper-shell .midwrapper .stem-gb-order { margin: 0 0 .5rem; padding: 0; color: var(--stem-quiet); }
