@@ -299,32 +299,34 @@
 			ngettext('has not started and is left out of these numbers.', 'have not started and are left out of these numbers.', $notstarted);
 	}
 	echo '</p>', stemResultsSwitch($cid, $aid, 'gb-itemanalysis2.php', true), '</div>';
-	echo '<p><a href="gb-itemanalysis2.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.Sanitize::encodeStringForDisplay($from).($showpartdets ? '' : '&amp;partdetails=true').'">',
+	echo '<p class="stem-by-question-ways"><button type="button" class="linkbutton" aria-controls="myTable" aria-expanded="false" data-other="', Sanitize::encodeStringForDisplay(_('Show fewer columns')), '"
+		onclick="var now = this.textContent; this.textContent = this.dataset.other; this.dataset.other = now; this.setAttribute(\'aria-expanded\', document.getElementById(\'myTable\').classList.toggle(\'stem-all-columns\'))">', _('Show all columns'), '</button> <a href="gb-itemanalysis2.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.Sanitize::encodeStringForDisplay($from).($showpartdets ? '' : '&amp;partdetails=true').'">',
 		$showpartdets ? _('Hide each part') : _('Show each part'), '</a></p>';
 	//echo '<a href="isolateassessgrade.php?cid='.$cid.'&aid='.$aid.'">View Score List</a>.</p>';
-	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261229\"></script>\n";
+	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261230\"></script>\n";
 	echo '<div class="report-scroll" role="region" tabindex="0" aria-label="'._('Results by question').'">';
-	echo "<table class=gb id=myTable><thead>"; //<tr><td>Name</td>\n";
+	// how the class did stands in the open; the finer numbers come with "Show all columns"
+	echo '<table class="gb stem-by-question" id="myTable"><thead>';
 	echo "<tr><th scope=\"col\"># <span class=\"sr-only\">Question number</span></th><th scope=\"col\">Question</th><th scope=\"col\">Grade</th>";
 	//echo "<th scope=\"col\">Average Score<br/>All</th>";
 	echo "<th scope=\"col\" title=\"Average score for all students who attempted this question\">" . _('Average') . "</th>";
 	echo "<th scope=\"col\" title=\"Full credit on the first recorded try of each scored part in the original question version, using the attempt kept for the grade.\">" . _('Right on first try') . "</th>";
-	echo "<th scope=\"col\" title=\"Full credit on the recorded raw score after retries, new versions, and teacher overrides.\">" . _('Right in the end') . "</th>";
+	echo "<th scope=\"col\" class=\"stem-col-more\" title=\"Full credit on the recorded raw score after retries, new versions, and teacher overrides.\">" . _('Right in the end') . "</th>";
 	if ($submitby == 'by_question') {
 		echo "<th title=\"Average number of tries, then of new versions of the question\" scope=\"col\">" . _('Tries each') . "</th>";
 	} else {
 		echo "<th title=\"Average number of tries\" scope=\"col\">" . _('Tries each') . "</th>";
 	}
-	echo "<th scope=\"col\" title=\"Percentage of students who have not started this question yet\">" . _('Not finished') . "</th>";
+	echo "<th scope=\"col\" class=\"stem-col-more\" title=\"Percentage of students who have not started this question yet\">" . _('Not finished') . "</th>";
 	if ($submitby == 'by_question') {
-		echo "<th scope=\"col\" title=\"Average time a student worked on this question, and average time per version of this question\">Time each<br/> (each version)</th>";
+		echo "<th scope=\"col\" class=\"stem-col-more\" title=\"Average time a student worked on this question, and average time per version of this question\">Time each<br/> (each version)</th>";
 	} else {
-		echo "<th scope=\"col\" title=\"Average time a student worked on this question, and average time per attempt on this question\">Time each</th>";
+		echo "<th scope=\"col\" class=\"stem-col-more\" title=\"Average time a student worked on this question, and average time per attempt on this question\">Time each</th>";
 	}
 	if ($showhints) {
-		echo '<th scope="col" title="Percentage of students who clicked on help resources in the question, if available">' . _('Opened help') . '</th>';
+		echo '<th scope="col" class="stem-col-more" title="Percentage of students who clicked on help resources in the question, if available">' . _('Opened help') . '</th>';
 	}
-	echo "<th scope=\"col\">Preview</th></tr></thead>\n";
+	echo "<th scope=\"col\" class=\"stem-col-more\">Preview</th></tr></thead>\n";
 	echo "<tbody>";
 	if (count($qtotal)>0) {
 		//$qs = array_keys($qtotal);
@@ -462,7 +464,7 @@
 			}
 			echo '</td>';
 			echo '<td class="c">' . $fullfirst . '</td>';
-			echo '<td class="c">' . $fullfinal . '</td>';
+			echo '<td class="c stem-col-more">' . $fullfinal . '</td>';
 			if ($submitby == 'by_question') {
 				echo sprintf("<td class=\"c\"><button type=\"button\" class=\"linkbutton\" aria-haspopup=\"dialog\" onclick=\"GB_show('Most tries and new versions','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=attr',500,500);return false;\">%s (%s)</button></td>",
 				$cid, Sanitize::onlyInt($aid), Sanitize::onlyInt($qid), Sanitize::encodeStringForDisplay($avgatt), Sanitize::encodeStringForDisplay($avgreg));
@@ -470,24 +472,24 @@
 				echo sprintf("<td class=\"c\"><button type=\"button\" class=\"linkbutton\" aria-haspopup=\"dialog\" onclick=\"GB_show('Most Attempts','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=att',500,500);return false;\">%s</button></td>",
 				$cid, Sanitize::onlyInt($aid), Sanitize::onlyInt($qid), Sanitize::encodeStringForDisplay($avgatt));
 			}
-			echo sprintf("<td class=\"c\"><button type=\"button\" class=\"linkbutton\" aria-haspopup=\"dialog\" onclick=\"GB_show('Incomplete','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=incomp',500,500);return false;\">%s%%</button></td>",
+			echo sprintf("<td class=\"c stem-col-more\"><button type=\"button\" class=\"linkbutton\" aria-haspopup=\"dialog\" onclick=\"GB_show('Incomplete','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=incomp',500,500);return false;\">%s%%</button></td>",
 				$cid, Sanitize::onlyInt($aid), Sanitize::onlyInt($qid), Sanitize::encodeStringForDisplay($pi));
 			if ($submitby == 'by_question') {
-				echo sprintf("<td class=\"c\"><button type=\"button\" class=\"linkbutton\" aria-haspopup=\"dialog\" onclick=\"GB_show('Most Time','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=time',500,500);return false;\">%s (%s)</button></td>",
+				echo sprintf("<td class=\"c stem-col-more\"><button type=\"button\" class=\"linkbutton\" aria-haspopup=\"dialog\" onclick=\"GB_show('Most Time','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=time',500,500);return false;\">%s (%s)</button></td>",
 				$cid, Sanitize::onlyInt($aid), Sanitize::onlyInt($qid), Sanitize::encodeStringForDisplay($avgtot), Sanitize::encodeStringForDisplay($avgtota));
 			} else {
-				echo sprintf("<td class=\"c\"><button type=\"button\" class=\"linkbutton\" aria-haspopup=\"dialog\" onclick=\"GB_show('Most Time','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=time',500,500);return false;\">%s</button></td>",
+				echo sprintf("<td class=\"c stem-col-more\"><button type=\"button\" class=\"linkbutton\" aria-haspopup=\"dialog\" onclick=\"GB_show('Most Time','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=time',500,500);return false;\">%s</button></td>",
 				$cid, Sanitize::onlyInt($aid), Sanitize::onlyInt($qid), Sanitize::encodeStringForDisplay($avgtot));
 			}
 			if ($showhints) {
 				if ($showextref[$qid] && isset($qcnt[$qid]) && $qcnt[$qid]!=$qincomplete[$qid]) {
-					echo sprintf("<td class=\"c\"><button type=\"button\" class=\"linkbutton\" aria-haspopup=\"dialog\" onclick=\"GB_show('Got Help','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=help',500,500);return false;\">%.0f%%</button></td>",
+					echo sprintf("<td class=\"c stem-col-more\"><button type=\"button\" class=\"linkbutton\" aria-haspopup=\"dialog\" onclick=\"GB_show('Got Help','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=help',500,500);return false;\">%.0f%%</button></td>",
 						$cid, Sanitize::onlyInt($aid), Sanitize::onlyInt($qid), round(100*($vidcnt[$qid] ?? 0)/($qcnt[$qid] - $qincomplete[$qid])));
 				} else {
-					echo '<td class="c">N/A</td>';
+					echo '<td class="c stem-col-more">N/A</td>';
 				}
 			}
-			echo sprintf("<td><input type=button value=\"Preview\" onClick=\"previewq(%d)\"/></td>\n", Sanitize::onlyInt($qsetids[$qid]));
+			echo sprintf("<td class=\"stem-col-more\"><input type=button value=\"Preview\" onClick=\"previewq(%d)\"/></td>\n", Sanitize::onlyInt($qsetids[$qid]));
 
 			echo "</tr>\n";
 			$rowcnt++;
@@ -505,17 +507,17 @@
 						echo '0%';
 					}
 					echo '</td>';
-					echo '<td colspan=2></td>'; // full credit rates are not broken out by part
+					echo '<td></td><td class="stem-col-more"></td>'; // full credit rates are not broken out by part
 					echo '<td>';
 					if (!empty($parttries[$qid][$pn])) {
 						echo round(array_sum($parttries[$qid][$pn])/count($parttries[$qid][$pn]), 1);
 					}
 					echo '</td>';
-					echo '<td class=c>';
+					echo '<td class="c stem-col-more">';
 					$cntpartscores = isset($partscores[$qid][$pn]) ? count($partscores[$qid][$pn]) : 0;
 					echo round(100*($qcnt[$qid] - $cntpartscores)/($qcnt[$qid])).'%';
 					echo '</td>';
-					echo '<td colspan=' . ($showhints ? 3 : 2) . '></td>';
+					echo str_repeat('<td class="stem-col-more"></td>', $showhints ? 3 : 2);
 					echo '</tr>';
 					$rowcnt++;
 				}
@@ -608,24 +610,24 @@
 				}
 				// pooled over the same completed attempts as the group average
 				echo '<td class="c">' . ItemAnalysisFuncs::pct($groupFirstTryTotal, $groupFirstTryCount) . '</td>';
-				echo '<td class="c">' . ItemAnalysisFuncs::pct($groupFullCreditTotal, $group_effectiveCount_sum) . '</td>';
+				echo '<td class="c stem-col-more">' . ItemAnalysisFuncs::pct($groupFullCreditTotal, $group_effectiveCount_sum) . '</td>';
 				if (is_numeric($groupAvgAtt)) {
 					echo "<td class=\"c\">".Sanitize::encodeStringForDisplay($groupAvgAtt).($groupAvgReg !== 'N/A' ? " ($groupAvgReg)" : "")."</td>";
 				} else {
 					echo "<td class=\"c\">N/A</td>";
 				}
-				echo "<td class=\"c\">".Sanitize::encodeStringForDisplay($groupPi)."%</td>";
-				echo "<td class=\"c\">".Sanitize::encodeStringForDisplay($groupAvgTimeDisplay);
+				echo "<td class=\"c stem-col-more\">".Sanitize::encodeStringForDisplay($groupPi)."%</td>";
+				echo "<td class=\"c stem-col-more\">".Sanitize::encodeStringForDisplay($groupAvgTimeDisplay);
 				if ($groupAvgTimePerVerDisplay !== 'N/A') echo " (".Sanitize::encodeStringForDisplay($groupAvgTimePerVerDisplay).")";
 				echo "</td>";
 				if ($showhints) {
 					if ($groupShowextref && is_numeric($groupHelp)) {
-						echo '<td class="c">'.Sanitize::encodeStringForDisplay($groupHelp).'%' . '</td>';
+						echo '<td class="c stem-col-more">'.Sanitize::encodeStringForDisplay($groupHelp).'%' . '</td>';
 					} else {
-						echo '<td class="c">N/A</td>';
+						echo '<td class="c stem-col-more">N/A</td>';
 					}
 				}
-				echo '<td></td>';
+				echo '<td class="stem-col-more"></td></tr>';
 				// print individual questions in the group
 				foreach ($entry['qids'] as $gqid) {
 					renderQuestionRow($gqid);
@@ -668,10 +670,8 @@
 		catscores($qs,$avgscore,$defpoints,$defoutcome,$cid);
 	}
 	if ($isteacher) {
-		echo '<div class="cpmid">';
-		echo "<a href=\"gb-itemresults2.php?cid=$cid&amp;aid=$aid\">" . _('Every answer, counted') . "</a><br/>";
-
-		echo "<a href=\"gb-aidexport2.php?cid=$cid&amp;aid=$aid\">Export every answer</a></div>";
+		echo '<div class="cpmid"><p class="stem-by-question-ways"><a href="gb-itemresults2.php?cid=', $cid, '&amp;aid=', $aid, '">', _('Every answer, counted'), '</a>',
+			' <a href="gb-aidexport2.php?cid=', $cid, '&amp;aid=', $aid, '">', _('Export every answer'), '</a></p></div>';
 	}
 	require_once "../footer.php";
 

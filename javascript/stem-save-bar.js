@@ -13,8 +13,10 @@
 //
 //   stemSaveBar.send(bar, function () { return $.ajax(...); })     answered "saved", or with what went wrong
 //
-// which says "Saved" only of what that request held: whatever is typed while it is on its way stays "not saved". A page
-// that keeps count itself calls
+// which says "Saved" only of what that request held: whatever is typed while it is on its way stays "not saved". An
+// answer that is a page says only that nothing was saved; the sign-in page, that you are signed out, with a link that
+// opens it beside this one, so what was typed stays. stemSaveBar.signedOut(bar, answer) does that for other requests.
+// A page that keeps count itself calls
 //
 //   stemSaveBar.state(bar, 'rest' | 'changed' | 'saving' | 'saved' | 'failed', words)     words: other than the bar's own
 //
@@ -168,6 +170,20 @@ window.stemSaveBar = (function () {
         }
     }
 
+    function signedOut(bar, answer) {
+        var words = bar.getAttribute('data-signedout');
+        if (!words || !/<form\b[^]*type="?password\b/i.test(answer)) {
+            return false;
+        }
+        state(bar, 'failed', words + ' ');
+        var link = document.createElement('a');
+        link.href = window.imasroot + '/index.php';
+        link.target = '_blank';
+        link.textContent = bar.getAttribute('data-signin');
+        bar.querySelector('.stem-save-said').append(link);
+        return true;
+    }
+
     // compares what the boxes hold with what they were opened with, so a change taken back is no change
     function watch(bar, root) {
         var opened = null, typed = false, sent = null, again = null; // sent: what the save on its way holds
@@ -212,12 +228,17 @@ window.stemSaveBar = (function () {
                 if (next !== null) {
                     send(next);
                 } else if (!saved) {
-                    state(bar, 'failed', words);
+                    if (!signedOut(bar, words || '')) { // any other page is nothing to read in a bar
+                        state(bar, 'failed', /<(!doctype|html|body)\b/i.test(words) ? '' : words);
+                    }
                 } else {
                     state(bar, changed() ? 'changed' : 'saved');
                 }
             }
-            asked.then(function (words) { answered(words === 'saved', words); }, function () { answered(false); });
+            asked.then(function (words) { answered(words === 'saved', words); }, function () {
+                wrote = true; // the save may have arrived all the same, so even what was there before is not known to be stored
+                answered(false);
+            });
         }
         function type() { typed = true; look(); }
         function listen(editor) { editor.on('input change', type); }
@@ -247,5 +268,5 @@ window.stemSaveBar = (function () {
         senders.get(bar)(post);
     }
 
-    return { guard: guard, state: state, send: send };
+    return { guard: guard, state: state, send: send, signedOut: signedOut };
 })();

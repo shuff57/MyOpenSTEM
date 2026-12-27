@@ -1433,12 +1433,16 @@ body.stem-paper-shell #app.assess-player .launch-start :is(.launch-summary, .set
     padding-block: 10px;
   }
   /* inside a question too, what can be pressed takes a finger */
-  #app.assess-player .question .inline-choice > input::before {
+  #app.assess-player .question ul.likelines > li > input[type="radio"] {
+    position: relative;
+  }
+  #app.assess-player .question :is(.inline-choice > input, ul.likelines > li > input[type="radio"])::before {
     position: absolute;
     inset: -12px;
     content: "";
   }
-  #app.assess-player .question .inline-choice > label {
+  #app.assess-player .question :is(.inline-choice, ul.likelines > li) > input + label {
+    display: inline-block;
     min-width: 32px;
     padding-block: 10px;
   }

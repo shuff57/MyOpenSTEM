@@ -682,15 +682,7 @@ body.stem-guide {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0 1.25rem;
-}
-
-/* what else can be done, weaker than the button before it */
-.stem-paper-shell .midwrapper .stem-card-link {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 2.75rem;
-    font: 600 1rem/1.25 var(--stem-ui-font);
+    gap: .5rem;
 }
 
 /* on a phone the button stands beside the name, and the line under them has the whole width */
@@ -1627,7 +1619,7 @@ body.stem-paper-shell .midwrapper .stem-roster .stem-roster-tick > label > input
     .stem-paper-shell table#myTable.stem-roster > tbody > tr[hidden] { display: none; }
     .stem-paper-shell table#myTable.stem-roster > tbody > tr > .stem-roster-grade { position: absolute; inset-block: 0; inset-inline-end: 3.5rem; display: flex; align-items: center; color: var(--stem-ink); font-size: 1.05rem; font-weight: 600; }
     /* "so far" stands under its percent, clear of the line beside it */
-    .stem-paper-shell table#myTable.stem-roster > tbody > tr > .stem-roster-grade:has(> .stem-note) { flex-direction: column-reverse; align-items: flex-end; justify-content: center; line-height: 1.2; }
+    .stem-paper-shell table#myTable.stem-roster > tbody > tr > .stem-roster-grade:has(> .stem-note) { flex-direction: column; align-items: flex-end; justify-content: center; line-height: 1.2; }
     .stem-paper-shell table#myTable.stem-roster > tbody > tr > td:is(:empty, .stem-roster-none, .stem-userimg) { display: none; }
     .stem-paper-shell table#myTable.stem-roster > tbody > tr > .stem-roster-tick { display: none; }
     .stem-paper-shell table#myTable.stem-roster > tbody > tr > .stem-roster-act { position: absolute; inset-block: 0; inset-inline-end: .35rem; display: flex; align-items: center; inline-size: auto; }
@@ -1757,7 +1749,12 @@ body.stem-paper-shell #app.assess-player button.primary .svgicon { stroke: curre
 .stem-paper-shell table#myTable.stem-gb-all thead tr > :is(th, td) { padding-block: .3rem; }
 .stem-paper-shell table#myTable.stem-gb-all thead th { vertical-align: top; }
 .stem-gb-sub { display: block; color: var(--stem-quiet); font-size: .875rem; font-weight: 400; line-height: 1.45; }
-.stem-gb-sub > .stem-note { display: inline; }
+/* one fact to a line */
+thead .stem-gb-sub > span { display: block; white-space: nowrap; }
+.stem-paper-shell table#myTable.stem-gb-all thead th[data-pts]:has(.stem-gb-title) { min-inline-size: 8.5rem; max-inline-size: 10.5rem; }
+.stem-gb-title > span:first-child { text-wrap: balance; }
+.stem-gb-title > .stem-gb-done { white-space: nowrap; }
+.stem-paper-shell .midwrapper .stem-gb-order { margin: 0 0 .5rem; padding: 0; color: var(--stem-quiet); }
 .stem-paper-shell .stem-gb-sub :is(small, .small, button) { font-size: inherit; }
 /* the sort arrow ends that line, not a line of its own */
 .stem-paper-shell th[aria-sort]:has(.stem-gb-sub)::after { content: none; }
@@ -1768,10 +1765,15 @@ th[aria-sort="descending"] .stem-gb-sub::after { content: " \2193"; content: " \
 .stem-paper-shell table#myTable.stem-gb-all td.r > div { display: flex; flex-flow: row-reverse nowrap; align-items: center; gap: .5rem; }
 .stem-paper-shell table#myTable.stem-gb-all .stem-note { display: inline; }
 .stem-paper-shell table#myTable.stem-gb-all .stem-gb-total { border-inline-end: 1px solid var(--stem-border); font-weight: 600; }
-.stem-gb-points { font-weight: 400; }
-/* scores and states read as plain facts; the line under them comes with the pointer */
+/* the grade alone on its line; the points, and what still waits, small under it */
+.stem-paper-shell table#myTable.stem-gb-all td.stem-gb-total > div { display: block; line-height: 1.3; }
+td.stem-gb-total .stem-gb-sub { line-height: 1.3; }
+.stem-gb-points:not([hidden]) + span::before { content: " \B7  "; }
+/* a score opens the work, so it is blue; its line and the cell's edge come with the pointer or the Tab key */
 .stem-paper-shell table#myTable.stem-gb-all td.r a:not(:hover, :focus-visible, :has(.stem-to-grade)) { text-decoration: none; }
-.stem-paper-shell table#myTable.stem-gb-all td.r a:not(:has(.stem-missing, .stem-to-grade)) { color: inherit; font-weight: 400; }
+.stem-paper-shell table#myTable.stem-gb-all td.r a:not(:has(.stem-missing, .stem-to-grade)) { color: var(--stem-action); font-weight: 400; }
+.stem-paper-shell table#myTable.stem-gb-all td.r a:is(:hover, :focus-visible)::before { outline: 2px solid var(--stem-action); outline-offset: -2px; }
+.stem-paper-shell table#myTable.stem-gb-all td.r a:focus-visible { outline: 0; }
 .stem-paper-shell table#myTable.stem-gb-all .stem-gb-average > * { border-block-start: 2px solid var(--stem-control-border); }
 .stem-paper-shell .midwrapper .stem-gb-key { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; max-inline-size: none; margin: .75rem 0 0; padding: 0; color: var(--stem-quiet); }
 /* a press anywhere in the cell opens the work */
@@ -1785,7 +1787,7 @@ th[aria-sort="descending"] .stem-gb-sub::after { content: " \2193"; content: " \
     .stem-gb-picks > .stem-gb-phone { display: inline-flex; min-inline-size: 0; }
     .stem-gb-picks > .stem-gb-phone { flex-direction: column; align-items: stretch; gap: .2rem; }
     .stem-gb-picks > .stem-gb-phone > select { margin: 0; }
-    .stem-paper-shell .midwrapper .stem-gb-key { display: none; } /* a phone shows no shaded cells */
+    .stem-paper-shell .midwrapper :is(.stem-gb-key, .stem-gb-order), .stem-paper-shell #tblcontmyTable:has(> .stem-gb-empty) { display: none; } /* a phone shows no shaded cells */
     .stem-paper-shell .stem-gb-picks > label > select { inline-size: 100%; min-inline-size: 0; }
     .stem-gb-picks > .stem-gb-section { flex: 1 1 100%; margin-block-end: 0; }
     .stem-gb-picks > label:has(#stem-gb-pick) { flex: 1 1 calc(58% - .5rem); }
@@ -1835,6 +1837,19 @@ th[aria-sort="descending"] .stem-gb-sub::after { content: " \2193"; content: " \
     .stem-paper-shell .stem-selecting .stem-row-facts { grid-column: 2; }
     .stem-paper-shell .stem-selecting .stem-row-total { grid-column: 3; }
 }
+/* By question: the numbers a teacher acts on; the rest come with "Show all columns" */
+.stem-by-question:not(.stem-all-columns) .stem-col-more { display: none; }
+.stem-paper-shell .midwrapper table.stem-by-question { inline-size: 100%; }
+.stem-paper-shell .midwrapper table.stem-by-question :is(th, td):first-child { inline-size: 1%; min-inline-size: 0; }
+@media (max-width: 640px) { /* the question and how it went, with nothing to push aside */
+    .stem-by-question:not(.stem-all-columns) :is(th, td):is(:nth-child(5), :nth-child(7)) { display: none; }
+    .stem-paper-shell .midwrapper table.stem-by-question:not(.stem-all-columns) { min-inline-size: 0; }
+    .stem-paper-shell .midwrapper table.stem-by-question:not(.stem-all-columns) tbody td:nth-child(2) { min-inline-size: 7rem; }
+    .stem-paper-shell .midwrapper table.stem-by-question:not(.stem-all-columns) :is(th, td) { padding-inline: .5rem; }
+}
+.stem-paper-shell .midwrapper .stem-by-question-ways { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.5rem; max-inline-size: none; margin: 0 0 .25rem; padding: 0; }
+.stem-paper-shell .midwrapper .stem-by-question-ways > * { display: inline-flex; align-items: center; min-block-size: 2.75rem; }
+.stem-paper-shell table.stem-by-question tbody td:nth-child(2) { min-inline-size: 9rem; overflow-wrap: break-word; }
 /* choosing: a name ticks its box and does not leave the page */
 .stem-paper-shell .stem-selecting table#myTable.stem-gb-all tbody th a { pointer-events: none; }
 .stem-paper-shell .stem-selecting table#myTable.stem-gb-all tbody th label { cursor: pointer; }
@@ -1881,9 +1896,12 @@ body.stem-paper-shell .midwrapper .stem-standing p + p { margin-block-start: .25
 .stem-paper-shell .midwrapper table:is(.stem-stu, .stem-own) tbody tr:last-child > :last-child { border-end-end-radius: calc(var(--stem-panel-radius) - 1px); }
 .stem-paper-shell .midwrapper table.stem-stu tbody th { background-color: var(--stem-surface); } /* not its category's colour, beside a fill that means something */
 .stem-paper-shell .midwrapper table.stem-stu td.stem-low { background-color: var(--stem-low-fill); }
+/* the rows of one kind, under what they have in common; the first group needs no room over it */
+.stem-paper-shell .midwrapper table:is(.stem-stu, .stem-own) tbody tr.stem-group > th { padding-block: .9rem .35rem; background: var(--stem-paper); color: var(--stem-ink); font: 600 1rem/1.3 var(--stem-ui-font); text-align: start; }
+.stem-paper-shell .midwrapper table:is(.stem-stu, .stem-own) tbody tr.stem-group:first-child > th { padding-block-start: .5rem; }
 /* a student's next step: start, read what the teacher wrote, ask for time, or practise */
-.stem-paper-shell .midwrapper .stem-next > :is(a, button) { margin: 0 1rem 0 0; }
-.stem-paper-shell .midwrapper .stem-next > .stem-practice { text-decoration: none; white-space: nowrap; }
+.stem-paper-shell .midwrapper .stem-next > :is(a, button) { margin: 0 .5rem 0 0; text-decoration: none; white-space: nowrap; }
+.stem-paper-shell .midwrapper table.stem-own tr:nth-child(1 of :has(.stem-todo-go)) .stem-todo-go { background: var(--stem-action); color: #fff; border-color: var(--stem-action); }
 /* a long name wraps, not the score, the date or the buttons beside it */
 @media screen and (min-width: 900px) {
 table.stem-own > tbody > tr > td { white-space: nowrap; }
@@ -1929,7 +1947,9 @@ table.stem-stu .stem-row-act { inline-size: 3.5rem; }
     .stem-paper-shell .midwrapper table.gbstu.stem-own tbody th > .small { display: block; }
     .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr > td[data-label="Score"] { grid-area: 1 / 2 / 3 / -1; align-self: start; }
     .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr > :is(th, td[data-label="Due"]) { align-self: start; }
-    .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr > td:last-child:not(:empty) { grid-area: 3 / 1 / auto / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; margin-block-start: .5rem; }
+    .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr > td:last-child:not(:empty) { grid-area: 3 / 1 / auto / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-block-start: .5rem; }
+    .stem-paper-shell .midwrapper table.gbstu:is(.stem-stu, .stem-own) tbody tr.stem-group { padding: .9rem .75rem .35rem; background: var(--stem-paper); }
+    .stem-paper-shell .midwrapper table.gbstu:is(.stem-stu, .stem-own) tbody tr.stem-group > th { grid-column: 1 / -1; padding: 0; background: none; }
     .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr > .stem-next > :is(a, button) { margin: 0; }
     .stem-paper-shell .midwrapper table.gbstu.stem-own tbody tr { padding-inline-end: .75rem; }
     .stem-paper-shell .midwrapper .stem-selecting table.gbstu.stem-stu tbody tr > td:not([data-label], .stem-tick, .stem-row-act) { grid-column: 2 / span 2; }
@@ -1944,11 +1964,7 @@ table.stem-stu .stem-row-act { inline-size: 3.5rem; }
     .stem-standing { flex-wrap: wrap; }
     .stem-standing > .stem-help-do { flex: 1 1 100%; flex-wrap: wrap; }
     .stem-paper-shell .midwrapper .stem-standing > .stem-help-do > * { flex: 1; padding-inline: .5rem; }
-    /* arrows alone beside "2 of 8" */
-    .stem-stu-word { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
-    .stem-paper-shell .midwrapper .stem-stu-switch { position: relative; }
-    .stem-paper-shell .midwrapper .stem-stu-switch > :is(button, a) { min-inline-size: var(--stem-control-height); justify-content: center; padding-inline: .5rem; }
-}
+    }
 
 /* the answer button of a marked choice question keeps clear of the box's edge */
 body.stem-paper-shell div:is(.ansred, .ansgrn, .ansyel, .ansorg):has(> ul) { box-sizing: border-box; padding: 0 .5rem .6rem; border-radius: var(--stem-radius); }
@@ -1971,5 +1987,7 @@ body.stem-paper-shell .midwrapper :is(label, .formright, .form, li, p, span, div
 
 /* just assigned */
 .stem-done-mark { display: inline-grid; place-items: center; inline-size: 1.5rem; block-size: 1.5rem; margin-inline-end: .25rem; border-radius: 50%; background: #17702b; color: #fff; font-weight: 700; }
+.stem-done-row { inline-size: 1.25rem; block-size: 1.25rem; margin-inline-end: .4rem; font-size: .8rem; line-height: 1; vertical-align: .1em; }
+.stem-done-row::before { content: "\2713"; }
 /* when someone was last here is a fact first; it still opens the login log */
 body.stem-paper-shell .midwrapper table.gb tbody td a.lal:not(.abutton, :hover, :focus-visible) { color: inherit; }

@@ -621,11 +621,11 @@ if ($overwriteBody==1) {
 		}
 	}
 	if ($filter=='all' || $filter=='inlinetext') {
-		$stm = $DBH->prepare("SELECT title,startdate,enddate,id,avail FROM imas_inlinetext WHERE courseid=:courseid ");
+		$stm = $DBH->prepare("SELECT title,startdate,enddate,id,avail,text FROM imas_inlinetext WHERE courseid=:courseid ");
 		$stm->execute(array(':courseid'=>$cid));
 		while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 			$types[] = "InlineText";
-			$names[] = $row[0];
+			$names[] = stemTextName($row[0], $row[5]);
 			$startdates[] = $row[1];
 			$enddates[] = $row[2];
 			$reviewdates[] = -1;

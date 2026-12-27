@@ -748,7 +748,7 @@ require_once "../includes/stemconfirm.php";
 			echo '<input type=button value="Expand Feedback Boxes" onClick="togglefeedback(this)"/> ';
 		}
 		if ($hassection) {
-			echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261229\"></script>\n";
+			echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261230\"></script>\n";
 		}
 		if ($grades=='all') {
 			echo '<button type="button" id="useqa" onclick="togglequickadd(this)">'._("Use quicksearch entry").'</button>';

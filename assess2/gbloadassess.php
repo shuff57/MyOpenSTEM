@@ -382,6 +382,10 @@ if ($isActualTeacher || $istutor) {
     if ($loc !== false && $loc > 0) {
         $assessInfoOut['prevstu'] = $stuarr[$loc-1];
     }
+    if ($loc !== false && count($stuarr) > 1) {
+        $assessInfoOut['stuplace'] = $loc + 1;
+        $assessInfoOut['stucount'] = count($stuarr);
+    }
 }
 
 //output JSON object

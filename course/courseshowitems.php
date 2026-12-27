@@ -224,7 +224,7 @@ function stemWorkCard($line, $i, $parent, $itemid, $thisaddassess, $assessUrl, $
             echo '<span class="stem-counts">' . _('No students yet') . '</span>';
         } else {
             echo '<div class="stem-bar" aria-hidden="true"><span style="inline-size:' . round(100 * count($groups['finished']) / $size) . '%"></span></div>'
-                . '<span class="stem-counts">' . stemFinishedWords($groups) . '</span>';
+                . '<span class="stem-counts">' . stemFinishedMark($groups) . stemFinishedWords($groups) . '</span>';
         }
         if (count($groups['grade']) > 0) {
             $stemWaitingNow = $stemWaitingNow ?? stemWaitingList($cid);
@@ -1054,7 +1054,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $only = n
                     if ($showScoreInIcon && $line['ptsposs'] > 0 && isset($line['ptsearned']) && $stemState['state'] === 'done') {
                         $words = stemOwnScore($line);
                     }
-                    $GLOBALS['stemDone'][$typeid] = stemWorkRow($line['name'], stemBits([$words]), $does);
+                    $GLOBALS['stemDone'][$typeid] = stemWorkRow($line['name'], stemBits([$words]), $does, 'stem-card-name', 0, true);
                     continue;
                 }
             }

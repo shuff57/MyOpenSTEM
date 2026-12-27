@@ -524,13 +524,14 @@ function stemProgressWords($progress)
  * @param string $words   HTML: what stands under the name
  * @param array  $does    [[url, label], ...], the likeliest first and the only one drawn as a button
  * @param int    $opens   which of those the rest of the card stands for
+ * @param bool   $done    turned in: a check stands before the name
  */
-function stemWorkRow($name, $words, $does, $class = 'stem-card-name', $opens = 0)
+function stemWorkRow($name, $words, $does, $class = 'stem-card-name', $opens = 0, $done = false)
 {
-    $out = '<li class="stem-card"><div class="stem-card-words"><span class="' . $class . '">' . Sanitize::encodeStringForDisplay($name) . '</span>' . ($words === '' ? '' : ' <span class="stem-todo-meta">' . $words . '</span>') . '</div>';
+    $out = '<li class="stem-card"><div class="stem-card-words"><span class="' . $class . '">' . ($done ? stemDoneMark() : '') . Sanitize::encodeStringForDisplay($name) . '</span>' . ($words === '' ? '' : ' <span class="stem-todo-meta">' . $words . '</span>') . '</div>';
     $links = [];
     foreach ($does as $i => [$url, $label]) {
-        $links[] = '<a class="' . ($i === 0 ? 'stem-practice' : 'stem-card-link') . ($i === $opens ? ' stem-card-main' : '') . '" href="' . Sanitize::encodeStringForDisplay($url) . '">' . $label
+        $links[] = '<a class="stem-practice' . ($i === $opens ? ' stem-card-main' : '') . '" href="' . Sanitize::encodeStringForDisplay($url) . '">' . $label
             . '<span class="sr-only"> ' . Sanitize::encodeStringForDisplay($name) . '</span></a>';
     }
     return $out . ($links ? '<div class="stem-card-do">' . implode(' ', $links) . '</div>' : '') . '</li>';
@@ -547,7 +548,7 @@ function stemCommentList($comments, $root, $classes = [])
     foreach ($comments as $c) {
         $meta = array_filter([$classes[$c['cid']] ?? '', $c['score'] ?? '']);
         $out .= stemWorkRow($c['name'], $meta ? stemBits($meta) : '',
-            [[$root . $c['url'], _('Read feedback')]]);
+            [[$root . $c['url'], _('Read feedback')]], 'stem-card-name', 0, !empty($c['score']));
     }
     return $out . '</ul></section>';
 }

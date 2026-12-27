@@ -650,7 +650,7 @@ gradebook-avail_after_due = Wird nach Fälligkeit angezeigt.\r
 gradebook-avail_after_lp = Wird nach Ablauf der LatePass-Periode angezeigt.\r
 gradebook-latepass_blocked_practice = Verspätetes Einreichen ist blockiert, weil der Studierende den Test im Übungs-Modus angesehen hat.\r
 #checkme 6\r
-gradebook-latepass_blocked_gb = Die Verwendung eines LatePass ist derzeit gesperrt, da der Schüler die Antworten der Bewertung im Notenbuch eingesehen hat.\r
+gradebook-latepass_blocked_gb = Die Verwendung eines LatePass ist derzeit gesperrt, da der Schüler diese Aufgabe über seine Noten geöffnet hat.\r
 gradebook-latepass_blocked_lpcutoff = Die Verwendung eines LatePass ist derzeit blockiert, da das Ablaufdatum für den LatePass überschritten wurde.\r
 gradebook-latepass_blocked_courseend = Die Nutzung eines LatePass ist derzeit blockiert, da das Kursende bereits überschritten ist.\r
 gradebook-latepass_blocked_pastdue = Die Verwendung eines LatePass ist derzeit blockiert, da das Fälligkeitsdatum überschritten ist und LatePässe so eingestellt sind, dass sie nur vor dem Fälligkeitsdatum verwendet werden können.\r
@@ -735,7 +735,7 @@ gradebook-show_question = Frage {$n} anzeigen\r
 gradebook-hide_question = Frage {$n} ausblenden\r
 gradebook-your_answer = Ihre Antwort:\r
 gradebook-no_answer = keine Antwort\r
-gradebook-practice_again = Noch einmal üben\r
+gradebook-practice_again = Die ganze Aufgabe üben\r
 gradebook-practice_note = Üben ändert Ihre Note nicht.\r
 \r
 header-to_retry = {$n} erneut versuchen\r

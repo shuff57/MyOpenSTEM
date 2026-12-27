@@ -130,11 +130,20 @@ function preprint() {
 function quicksave() {
 	stemSaveBar.send(document.getElementById("quicksavebtn").parentNode, function() {
 		tinymce.triggerSave();
+		// the server passes over a score equal to the one beside it (os-), which has to be the one stored now
+		var changed = $("#mainform input[name^='ud-']").map(function() {
+			var was = this.form.elements["os-" + this.name.substring(3)];
+			return was && was.value !== this.value ? {was: was, sent: this.value} : null;
+		}).get();
+		function stored(answer) {
+			var saved = answer === "saved"; // with no word from the server either may be stored, so neither is passed over
+			changed.forEach(function(one) { one.was.value = saved ? one.sent : "?"; });
+		}
 		return $.ajax({
 			url: $("#mainform").attr("action")+"&quick=true",
 			type: "POST",
 			data: $("#mainform").serialize()
-		});
+		}).done(stored).fail(stored);
 	});
 }
 function hidegroupdup(el) {  //el.checked = one per group

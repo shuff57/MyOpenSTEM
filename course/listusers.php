@@ -833,7 +833,7 @@ if ($overwriteBody==1) {
 			echo '<p class="stem-roster-locked">', sprintf(ngettext('and %d locked out of the class', 'and %d locked out of the class', $numstu - $numunlocked), $numstu - $numunlocked), '</p>';
 		}
 ?>
-	<script type="text/javascript" src="<?php echo $staticroot ?>/javascript/tablesorter.js?v=20261229"></script>
+	<script type="text/javascript" src="<?php echo $staticroot ?>/javascript/tablesorter.js?v=20261230"></script>
 	<form id="qform" method=post action="listusers.php?cid=<?php echo $cid ?>">
 		<div class="stem-roster-tools">
 <?php
@@ -934,9 +934,9 @@ if ($overwriteBody==1) {
 					$grade = $grades[$uid] ?? null;
 					$low = $grade !== null && $grade[0] < .6 * $grade[1];
 					echo '<td class="c stem-roster-grade', $grade === null ? ' stem-roster-none' : ($low && empty($unsettled[$uid]) ? ' stem-low' : ''), '" data-sort="', $grade === null ? -1 : 100 * $grade[0] / $grade[1], '">',
-						$grade === null ? '–' : ($low && !empty($unsettled[$uid]) ? '<small class="stem-note">'._('so far').'</small> ' : '').stemPercent($grade[0], $grade[1]), '</td>';
+						$grade === null ? '–' : stemPercent($grade[0], $grade[1]).(!empty($unsettled[$uid]) ? ' <small class="stem-note">'._('so far').'</small>' : ''), '</td>';
 					echo '<td class="', $words ? '' : 'stem-roster-none', '" data-sort="', $missing + $begun / 100, '">',
-						$words ? implode(', ', $words) : '–<span class="sr-only"> '.($islocked ? _('locked out') : _('none missing')).'</span>', '</td>';
+						$words ? implode(', ', $words) : ($islocked ? '–<span class="sr-only"> '._('locked out').'</span>' : _('None')), '</td>';
 				}
 				echo '<td data-sort="', Sanitize::onlyInt($line['lastaccess']), '">';
 				echo $phone(_('Visited').' '), $line['lastaccess'] > 0 ? stemDaysAgo($line['lastaccess']) : _('never');

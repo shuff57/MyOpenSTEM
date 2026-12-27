@@ -218,6 +218,12 @@ function stemScore($got, $possible, $marks = [])
     return sprintf(_('%1$s of %2$s (%3$s)'), round((float) $got, 3), round((float) $possible, 3), stemPercent($got, $possible, $marks));
 }
 
+/** The check before the name of something finished; the words near it say so too */
+function stemDoneMark()
+{
+    return '<span class="stem-done-mark stem-done-row" aria-hidden="true"></span>';
+}
+
 /** A few quiet words beside or under a score that say how it stands. $words is HTML-safe. */
 function stemNote($words, $class = '')
 {
@@ -273,8 +279,14 @@ function stemSaveBar($save = null, $button = 'type="submit"', $watch = '', $skip
     foreach ($says as $state => $words) {
         $html .= ' data-' . $state . '="' . $words . '"';
     }
-    return $html . '><span class="stem-save-said" role="status">' . $says['rest'] . '</span> <button class="primary stem-at-rest" ' . $button . '>'
-        . ($save ?? _('Save')) . '</button></div><script src="' . $GLOBALS['staticroot'] . '/javascript/stem-save-bar.js?v=122907" defer></script>';
+    return $html . stemSignedOutWords() . '><span class="stem-save-said" role="status">' . $says['rest'] . '</span> <button class="primary stem-at-rest" ' . $button . '>'
+        . ($save ?? _('Save')) . '</button></div><script src="' . $GLOBALS['staticroot'] . '/javascript/stem-save-bar.js?v=122908" defer></script>';
+}
+
+/** What a save bar says when the sign-in has run out: attributes for the bar. */
+function stemSignedOutWords()
+{
+    return ' data-signedout="' . _('Not saved. You are signed out.') . '" data-signin="' . _('Sign in, then save again') . '"';
 }
 
 /** What to call a text on the class page: its title or, where the title is hidden, how it starts. */

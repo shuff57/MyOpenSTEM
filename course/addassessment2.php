@@ -1025,7 +1025,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 $placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=122902\"></script>";
 // always our own copy: without Vue the whole form stays hidden, and a school may block the outside one
 $placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/vue3-4-31.min.js"></script>';
-$placeinhead .= '<script src="'.$staticroot.'/javascript/stem-save-bar.js?v=122907"></script>';
+$placeinhead .= '<script src="'.$staticroot.'/javascript/stem-save-bar.js?v=122908"></script>';
 $placeinhead .= '<script>
 function setAssessmentSections(open) {
     document.querySelectorAll(".stem-assessment-option").forEach(section => { section.open = open; });
@@ -1066,6 +1066,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
 	// the save bar is there while the form holds something other than what it was opened with
 	var bar = form.querySelector(".stem-save-bar"), typed = false, opened = null, sent = null, leaving = false;
+	var next = null, again = false; // where to after the save on its way, and whether it was asked for once more
 	if (!bar) { return; }
 	var said = bar.querySelector(".stem-save-said"), words = said.textContent;
 	var held = function () { return new URLSearchParams(new FormData(form)).toString(); };
@@ -1087,7 +1088,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	}
 	form.addEventListener("submit", function () { leaving = true; });
 	window.addEventListener("pageshow", function () { leaving = false; });
-	var guard = stemSaveBar.guard({
+	var page = {
 		dirty: dirty,
 		words: function () {
 			return { title: "'._('Save your changes?').'", save: "'._('Save').'", stay: "'._('Keep editing').'", leave: "'._('Leave without saving').'" };
@@ -1095,20 +1096,33 @@ document.addEventListener("DOMContentLoaded", function () {
 		save: function (to) {
 			if (window.tinymce) { tinymce.triggerSave(); }
 			if (showinvalid({ preventDefault: function () {} }) === false || !form.checkValidity()) { return; }
-			if (sent !== null) { return; }
+			next = to;
+			if (sent !== null) { again = true; return; }
 			var wrote = typed;
 			sent = held();
 			typed = false;
 			said.textContent = "'._('Saving…').'";
 			fetch(form.action, { method: "POST", body: new FormData(form), credentials: "same-origin" }).then(function (answer) {
-				if (!answer.ok || !answer.redirected) { throw new Error(); } // a save sends the browser on to another page
+				if (!answer.ok || !answer.redirected) { return answer.text().then(function (page) { throw page; }); } // a save sends the browser on to another page
 				opened = sent;
 				sent = null;
 				look();
-				guard.leave(to); // asks once more about what was typed meanwhile
-			}).catch(function () { sent = null; typed = typed || wrote; said.textContent = "'._('Not saved. Please try again.').'"; });
+				var more = again && dirty();
+				again = false;
+				if (more) {
+					page.save(next);
+				} else {
+					guard.leave(next); // asks once more about what was typed meanwhile
+				}
+			}).catch(function (answer) {
+				sent = null;
+				again = false;
+				typed = typed || wrote || answer instanceof Error; // with no answer the save may have arrived all the same
+				if (!stemSaveBar.signedOut(bar, String(answer))) { said.textContent = "'._('Not saved. Please try again.').'"; }
+			});
 		}
-	});
+	};
+	var guard = stemSaveBar.guard(page);
 	bar.querySelector(".linkbutton").addEventListener("click", function () {
 		guard.go(location.href.split("#")[0]);
 	});
@@ -1140,7 +1154,7 @@ if ($overwriteBody==1) {
 	?>
 
     <?php if (isset($_GET['id'])) { ?>
-        <div class="stem-bottom-bar stem-save-bar" hidden>
+        <div class="stem-bottom-bar stem-save-bar"<?= stemSignedOutWords() ?> hidden>
             <span class="stem-save-said" role="status"><?= _('Changes not saved') ?></span>
             <button type="submit" class="primary" onclick="showinvalid(event)"><?= Sanitize::encodeStringForDisplay($savetitle) ?></button>
             <button type="button" class="linkbutton"><?= _('Undo') ?></button>
