@@ -6,7 +6,7 @@ student. Started by sim_pack_roles.sh, which builds the stack and sets the PROJV
   2. teacher (rights 40, a different account, never given the pack directly):
        - opens the question library picker and sees the pack, with the right counts per subject
        - for each sim: creates a hidden draft assessment in the browser, opens the picker, browses the subject library,
-         finds the question by its title, checks it, presses Add to assignment, and sees it listed in the assessment
+         finds the question by its title, checks it, presses "Add N questions", and sees it listed in the assessment
        - makes one more assessment from the whole pack (every question of the pack in one go)
        - previews every question with the teacher's own Preview page
   3. student (rights 10, enrolled in the teacher's course):
@@ -42,6 +42,7 @@ failures = 0
 # sim -> (subject library, title the pack gives the question)
 SUBJECT = {"projectile": "Physics", "freefall": "Physics", "incline": "Physics", "spring": "Physics", "pendulum": "Physics",
            "circuit": "Physics", "titration": "Chemistry", "punnett": "Biology"}
+ADD_PICKED = re.compile(r"^Add (1 question|\d+ questions)$")  # the picker's button, once something is ticked
 PARENT = "Interactive sims starter pack"
 # the pack's questions: each sim's sample question, then the predict-first variant of each sim whose doc has one (<sim>:predict)
 KEYS = sorted(SUBJECT) + [x + ":predict" for x in sorted(SUBJECT)
@@ -172,7 +173,7 @@ def teacher_part(browser, sims):
             continue
         check(page.locator("tr", has_text="Interactive sims starter pack > " + subject).count() >= 1, "%s: listed under %s > %s" % (sim, PARENT, subject))
         row.locator("input[type=checkbox]").check()
-        page.get_by_role("button", name="Add to assignment").click()
+        page.get_by_role("button", name=ADD_PICKED).click()
         page.wait_for_timeout(2500)
         page.wait_for_load_state("networkidle")
         added = sql("SELECT q.questionsetid FROM imas_questions q WHERE q.assessmentid=%d" % aid).split()
@@ -191,7 +192,7 @@ def teacher_part(browser, sims):
     check(boxes.count() == len(KEYS), "all %d questions are listed (%d)" % (len(KEYS), boxes.count()))
     for i in range(boxes.count()):
         boxes.nth(i).check()
-    page.get_by_role("button", name="Add to assignment").click()
+    page.get_by_role("button", name=ADD_PICKED).click()
     page.wait_for_timeout(3000)
     page.wait_for_load_state("networkidle")
     n_all = int(sql("SELECT COUNT(*) FROM imas_questions WHERE assessmentid=%d" % aid_all))
