@@ -170,9 +170,9 @@ class ChoicesAnswerBox implements AnswerBox
                 if (($la != '') && ($la != 'NA') && ($la == $randkeys[$i])) {$out .= "selected=1";}
                 $out .= ">" . str_replace('`', '', $questions[$randkeys[$i]]) . "</option>\n";
             } else if ($displayformat == "inline") {
-                $out .= "<input type=radio name=qn$qn value=$i id=\"qn$qn-$i\" ";
+                $out .= "<span class=inline-choice><input type=radio name=qn$qn value=$i id=\"qn$qn-$i\" ";
                 if (($la != '') && ($la == $randkeys[$i])) {$out .= "CHECKED";}
-                $out .= " /><label for=\"qn$qn-$i\">{$questions[$randkeys[$i]]}</label>";
+                $out .= " /><label for=\"qn$qn-$i\">{$questions[$randkeys[$i]]}</label></span>";
             } else if ($displayformat == 'column') {
                 if ($i % $itempercol == 0) {
                     if ($i > 0) {

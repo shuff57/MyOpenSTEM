@@ -769,8 +769,17 @@ body:has(#app.assess-player) {
   min-height: 44px;
 }
 /* choices on one line keep apart from each other */
-#app.assess-player .question input:is([type="radio"], [type="checkbox"]):not(ul.nomark *, .sr-only) + label {
+#app.assess-player .question .inline-choice {
+  display: inline-flex;
+  align-items: baseline;
+  max-width: 100%;
   margin-inline-end: 16px;
+}
+/* the circle sits at the middle of the first line of its words */
+#app.assess-player .question .inline-choice > input {
+  position: relative;
+  top: 3px;
+  flex: none;
 }
 /* a choice is a whole row to press, tinted once chosen */
 #app.assess-player .question ul.nomark:has(> li > input:is([type="radio"], [type="checkbox"]) + label) {
@@ -1424,16 +1433,12 @@ body.stem-paper-shell #app.assess-player .launch-start :is(.launch-summary, .set
     padding-block: 10px;
   }
   /* inside a question too, what can be pressed takes a finger */
-  #app.assess-player .question input:is([type="radio"], [type="checkbox"]):not(ul.nomark *, .sr-only) {
-    position: relative;
-  }
-  #app.assess-player .question input:is([type="radio"], [type="checkbox"]):not(ul.nomark *, .sr-only)::before {
+  #app.assess-player .question .inline-choice > input::before {
     position: absolute;
     inset: -12px;
     content: "";
   }
-  #app.assess-player .question input:is([type="radio"], [type="checkbox"]):not(ul.nomark *, .sr-only) + label {
-    display: inline-block;
+  #app.assess-player .question .inline-choice > label {
     min-width: 32px;
     padding-block: 10px;
   }

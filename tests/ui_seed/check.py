@@ -4232,12 +4232,54 @@ PLAYER_REACH = r"""() => {
 }"""
 
 
+# choices, ticks, matching and tables in every way a question can lay them out, with short and long words
+SIDE_BY_SIDE = r"""$anstypes = array("choices","multans","choices","multans","choices","multans","choices","multans","matching","matching","matrix","choices");
+$short = array("1/2","2/3","3/4","4/5","5/6","6/7"); $long = array("The line goes up from left to right as x grows","It is flat and never crosses the x-axis at all","No","It goes down from left to right as x grows");
+$questions[0] = $short; $answer[0] = 0; $displayformat[0] = "horiz"; $questions[1] = $short; $answers[1] = "0"; $displayformat[1] = "horiz";
+$questions[2] = $long; $answer[2] = 0; $displayformat[2] = "horiz"; $questions[3] = $long; $answers[3] = "0"; $displayformat[3] = "inline";
+$questions[4] = $long; $answer[4] = 0; $displayformat[4] = "inline"; $questions[5] = $short; $answers[5] = "0"; $displayformat[5] = "2column";
+$questions[6] = $short; $answer[6] = 0; $questions[7] = $long; $answers[7] = "0";
+$questions[8] = array("1/2","2/3"); $answers[8] = array("a","b"); $questions[9] = array("1/2","2/3"); $answers[9] = array("a","b"); $displayformat[9] = "select";
+$answer[10] = "[(1,2,3),(3,4,5)]"; $answersize[10] = "2,3"; $questions[11] = $short; $answer[11] = 0; $displayformat[11] = "inline";"""
+# every spot of what can be pressed, that belongs to something else to press or, for a choice, to nothing
+NOT_ITS_OWN = r"""() => {
+    const press = "a[href], button, input, select, textarea, [role=button], [data-drawaction], .mathquill-math-field";
+    const owner = hit => {  // the edge of a card in a list presses its own box, by script
+        const label = hit && hit.closest("label"), card = hit && hit.closest("ul.stem-cards > li");
+        return (label && label.control) || (hit && hit.closest(press)) || (card && card.querySelector("input[type=radio], input[type=checkbox]")); };
+    const wrong = [];
+    for (const e of document.querySelectorAll(".questionwrap :is(" + press + ")")) {
+        if (e.type === "hidden" || e.disabled || e.closest(".sr-only") || !e.checkVisibility({visibilityProperty: true}) || e.getBoundingClientRect().width < 2) continue;
+        const choice = /radio|checkbox/.test(e.type) && e.closest(".choice, .inline-choice, li"), tile = choice || e;
+        tile.scrollIntoView({block: "center"});
+        const box = tile.getBoundingClientRect(); let all = 0, own = 0; const mine = e.closest("label") && e.closest("label").control || e; const others = new Set();
+        for (let x = box.left + 3; x < box.right - 2; x += 3) for (let y = box.top + 3; y < box.bottom - 2; y += 3) {
+            const hit = owner(document.elementFromPoint(x, y)); all++;
+            if (hit === mine) own++; else if (hit) others.add(hit.id || hit.className);
+        }
+        if (others.size || (choice && !choice.matches(".inline-choice") && own < .97 * all)) wrong.push([e.id || e.className, own, all, [...others].join()]);
+    }
+    scrollTo(0, 0);
+    return wrong;
+}"""
+APART_FROM_ITS_WORDS = r"""() => [...document.querySelectorAll(".questionwrap [id^=qnwrap] input:is([type=radio], [type=checkbox])")].filter(e => {
+    if (!e.closest("[id^=qnwrap]").matches("span")) return false;
+    const words = document.createRange(); words.selectNodeContents(e.labels[0]);
+    const first = words.getClientRects()[0], circle = e.getBoundingClientRect(), middle = (circle.top + circle.bottom) / 2;
+    return first.left < circle.right || first.left - circle.right > 12 || middle < first.top || middle > first.bottom;
+}).map(e => e.id)"""
+
+
+def question_of(kinds, parts):
+    database("UPDATE imas_questionset SET qtype='multipart', control='%s', qtext='%s' WHERE id=12" % (
+        kinds.replace("\\", "\\\\").replace("'", "''"), "".join("<p>$answerbox[%d]</p>" % part for part in range(parts))))
+
+
 def check_player_for_a_finger(browser):
     """On a phone everything to press while working takes a finger, inside a question too; the links under it stand 8 px
     apart; and the name of the assignment keeps off the header."""
     try:
-        database("UPDATE imas_questionset SET qtype='multipart', control='%s', qtext='%s' WHERE id=12" % (
-            MANY_KINDS.replace("\\", "\\\\").replace("'", "''"), "".join("<p>$answerbox[%d]</p>" % part for part in range(10))))
+        question_of(MANY_KINDS, 10)
         context, page = open_page(browser, "phone", "jprice")
         for where, aid, qn in (("start", 3, None), ("number", 4, 1), ("wrong", 4, 1), ("many kinds", 4, 2), ("choices", 3, 4)):
             if where == "start":
@@ -4260,14 +4302,68 @@ def check_player_for_a_finger(browser):
                 assert not seen["small"], "%s: small text %s" % (where, seen["small"])
             short = page.evaluate(PLAYER_REACH)
             assert not short, "%s: %s" % (where, short)
+            assert not page.evaluate(NOT_ITS_OWN), "%s: a press lands on something else %s" % (where, page.evaluate(NOT_ITS_OWN))
             assert overflow(page) <= 0, where
         context.close()
+
+        question_of(SIDE_BY_SIDE, 12)
+        for size, widths in (("phone", (360, 390)), ("laptop", (1280,))):
+            context, page = open_page(browser, size, "abello")
+            page.set_viewport_size({"width": widths[0], "height": 844})
+            start(page, 4)
+            page.goto(re.sub("#.*", "#/skip/2", page.url))
+            page.locator("#questionwrap1:visible .choice").first.wait_for()
+            page.wait_for_timeout(1500)
+            assert page.locator("#questionwrap1 .choice").count() == 16 and page.locator("#questionwrap1 .inline-choice").count() == 14
+            for width in widths:
+                page.set_viewport_size({"width": width, "height": 844})
+                page.wait_for_timeout(200)
+                wrong = page.evaluate(NOT_ITS_OWN)
+                assert not wrong, "%d px: a press lands on something else %s" % (width, wrong)
+                apart = page.evaluate(APART_FROM_ITS_WORDS)
+                assert not apart, "%d px: a circle stands away from its words %s" % (width, apart)
+                assert overflow(page) <= 0, width
+                tiles = page.locator("#questionwrap1 .choice:has(input[type=radio])")
+                for tile in tiles.all():  # and by hand: the edge of a choice, on every side, picks that choice
+                    box = tile.bounding_box()
+                    for x, y in ((1, box["height"] / 2), (box["width"] - 4, box["height"] / 2), (box["width"] / 2, 1), (box["width"] / 2, box["height"] - 4)):
+                        tiles.last.locator("input").evaluate("e => { e.closest('.question').querySelectorAll('.choice input').forEach(one => { one.checked = false; }); }")
+                        tile.click(position={"x": x, "y": y})
+                        picked = page.locator("#questionwrap1 .choice input:checked")
+                        assert picked.count() == 1 and tile.locator("input").is_checked(), "%d px: another choice was picked" % width
+            context.close()
 
         context, page = open_page(browser, "laptop", "jprice")
         start(page, 4)
         back = page.locator(".assess-back")
         assert back.inner_text().strip() == "Back" and back.get_attribute("aria-label") == "Back to class", back.inner_text()
         context.close()
+    finally:
+        restore()
+
+
+def check_closed_says_why(browser):
+    """A closed assignment says what to do first in whole sentences, and why a LatePass cannot be used without saying more
+    than is known: only that it was opened from grades, or that it is due when the class ends or later."""
+    try:
+        database("UPDATE imas_assessments SET reqscorejson='[1,90,1]', reqscoretype=1 WHERE id=4")
+        said = {}
+        def closed(name, aid):
+            context, page = open_page(browser, "phone", "pnair")
+            go(page, "/assess2/?cid=1&aid=%d" % aid)
+            page.get_by_role("button", name="Back to class").wait_for()
+            said[name] = re.sub(r"[\u2068\u2069]", "", page.locator(".closed-main").inner_text())
+            context.close()
+        closed("first", 4)
+        assert "You can’t open this assignment yet. You need 90% on Linear equations practice first." in said["first"], said["first"]
+        database("UPDATE imas_students SET latepass=3 WHERE courseid=1 AND userid=7",
+                 "UPDATE imas_assessments SET allowlate=11, reviewdate=0, enddate=UNIX_TIMESTAMP()-3600 WHERE id=3",
+                 "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime,info) VALUES (7,1,'gbviewasid',3,UNIX_TIMESTAMP(),'')")
+        closed("grades", 3)
+        assert "you opened this assignment from your grades" in said["grades"] and "answers" not in said["grades"], said["grades"]
+        database("UPDATE imas_courses SET enddate=UNIX_TIMESTAMP()-7200 WHERE id=1")
+        closed("end", 3)
+        assert "due on or after the day the class ends" in said["end"] and "has ended" not in said["end"], said["end"]
     finally:
         restore()
 
@@ -4283,7 +4379,7 @@ def check_player_words(browser):
         said = re.sub(r"\{[^}]*\}", "N", said)
         if line.startswith("#") or key.startswith("gradebook-"):  # the grading screens have their own words
             continue
-        if old.search(said) or re.search(r"waitn|[Rr]edeem|hands in|for grading|\bSURE\b", said):
+        if old.search(said) or re.search(r"waitn|[Rr]edeem|hands in|for grading|extra time|\bSURE\b", said):
             wrong.append((key, said))
         if re.search(r"\b[A-Z][a-z]+ [A-Z][a-z]+", said.replace("LatePass", "").replace("LivePoll", "")):
             wrong.append((key, "capitals: " + said))

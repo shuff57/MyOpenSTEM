@@ -160,7 +160,7 @@ export default {
         // past due
         return this.$t('closed-pastdue', { ed: this.settings.enddate_disp });
       } else if (this.settings.available === 'needprereq') {
-        return this.$t('closed-needprereq') + ': ' + this.settings.reqscorevalue;
+        return this.$t('closed-needprereq') + ' ' + this.$t('closed-prereqreq', { str: this.settings.reqscorevalue });
       } else if (this.settings.hasOwnProperty('pasttime')) {
         return this.$t('closed-pasttime');
       } else if (this.settings.available === 'retakewait') {
