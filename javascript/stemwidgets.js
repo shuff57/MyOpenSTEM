@@ -1,7 +1,8 @@
 /* Modern controls over the engine's own answer boxes.
  *
  * Matching and drop-down questions keep their <select> elements: saving, scoring, locking and screen readers all
- * still use them. What is added here is a layer to tap or drag that sets their values. Tables get column alignment.
+ * still use them. What is added here is a layer to tap or drag that sets their values. Graphs a student builds work
+ * the same way over number boxes, lists of choices become cards, and tables get column alignment.
  * Loaded by header.php on pages that show questions.
  */
 (function () {
@@ -399,6 +400,7 @@
     });
     ul.setAttribute('data-stem', '1');
     if (short) { ul.classList.add('stem-chips'); }
+    choiceCards(ul);
   }
 
   /* ---------- tables ---------- */
@@ -445,6 +447,373 @@
     }
   }
 
+  /* ---------- graphs the student builds ---------- */
+
+  // <div class="stem-graph" data-type="bars|line|box|dots|stem" ...> holds ordinary number boxes. The graph reads and writes
+  // those boxes, so saving, scoring, locking and screen readers work as they do without it.
+  var SVG = 'http://www.w3.org/2000/svg';
+
+  function draw(parent, tag, attrs, text) {
+    var el = document.createElementNS(SVG, tag);
+    Object.keys(attrs).forEach(function (k) { el.setAttribute(k, attrs[k]); });
+    if (text !== undefined) { el.textContent = text; }
+    parent.appendChild(el);
+    return el;
+  }
+
+  function read(input) {
+    var v = input.value.trim();
+    return /^-?(\d+(\.\d*)?|\.\d+)$/.test(v) ? Number(v) : null;
+  }
+
+  function write(input, value) {
+    var next = value === null ? '' : typeof value === 'string' ? value : String(Math.round(value * 1000) / 1000);
+    if (input.disabled || input.readOnly || input.value === next) { return; }
+    input.value = next;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function mark(input) {
+    return MARKS.filter(function (m) { return input.classList.contains(m); }).map(function (m) {
+      return ' ' + m.replace('ans', 'stem-');
+    }).join('');
+  }
+
+  // the first of 1, 2, 5, 10, ... that gives no more than `most` gaps
+  function tickStep(span, most) {
+    var unit = Math.pow(10, Math.floor(Math.log(span / most) / Math.LN10));
+    var found = [1, 2, 5, 10].filter(function (m) { return span / (m * unit) <= most; })[0];
+    return found * unit;
+  }
+
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function snap(v, step) { return Math.round(v / step) * step; }
+
+  function buildGraph(root) {
+    var type = root.getAttribute('data-type');
+    if (type === 'stem') { buildStem(root); return; }
+    var line = type === 'line';
+    if (line) { type = 'bars'; }
+    var inputs = Array.prototype.slice.call(root.querySelectorAll('input[type="text"]'));
+    var list = function (name) { var a = root.getAttribute(name); return a ? a.split('|') : []; };
+    var num = function (name, other) { var a = root.getAttribute(name); return a === null ? other : Number(a); };
+    var labels = list('data-labels');
+    var edges = list('data-edges');
+    var lo = num('data-min', 0);
+    var hi = num('data-max', 10);
+    var step = num('data-step', 1);
+    var width = 360;
+    var height = type === 'box' ? 190 : 260;
+    var left = type === 'bars' ? 46 : 14;
+    var right = width - 12;
+    var top = 12;
+    var base = height - 44;
+    if (!inputs.length || !(hi > lo) || !(step > 0) || (type === 'box' && inputs.length !== 5) ||
+      (type !== 'box' && inputs.length !== (edges.length ? edges.length - 1 : labels.length))) { return; }
+    root.setAttribute('data-stem', '1');
+
+    var hint = make('p', 'stem-hint');
+    hint.setAttribute('aria-hidden', 'true');
+    var holder = make('div', 'stem-plot stem-plot-' + (line ? 'line' : type));
+    holder.setAttribute('aria-hidden', 'true');
+    var svg = draw(holder, 'svg', { viewBox: '0 0 ' + width + ' ' + height, focusable: 'false' });
+    root.insertBefore(holder, root.firstChild);
+    root.insertBefore(hint, holder);
+
+    var count = inputs.length;
+    var slot = (right - left) / (type === 'box' ? 1 : count);
+    var across = function (v) { return left + 8 + (v - lo) / (hi - lo) * (right - left - 16); };
+    var up = function (v) { return base - (clamp(v, 0, hi) / hi) * (base - top); };
+    var dotGap = (base - top) / hi;
+    var NAMES = [t('min'), t('Q1'), t('med'), t('Q3'), t('max')];
+
+    function locked() { return inputs.every(function (i) { return i.disabled || i.readOnly; }); }
+
+    function axis() {
+      draw(svg, 'line', { x1: left, x2: right, y1: base, y2: base, 'class': 'stem-axis' });
+      var x = root.getAttribute('data-xlabel');
+      if (x) { draw(svg, 'text', { x: (left + right) / 2, y: height - 6, 'class': 'stem-name' }, x); }
+    }
+
+    function drawBars() {
+      var every = tickStep(hi, 8);
+      for (var v = 0; v <= hi + 1e-9; v += every) {
+        var y = up(v);
+        draw(svg, 'line', { x1: left, x2: right, y1: y, y2: y, 'class': 'stem-grid' });
+        draw(svg, 'text', { x: left - 6, y: y + 4, 'class': 'stem-tick stem-end' }, String(Math.round(v * 1000) / 1000));
+      }
+      var name = root.getAttribute('data-ylabel');
+      if (name) {
+        draw(svg, 'text', { x: 11, y: (top + base) / 2, 'class': 'stem-name',
+          transform: 'rotate(-90 11 ' + (top + base) / 2 + ')' }, name);
+      }
+      var gap = edges.length ? 0 : slot * 0.15;
+      if (line) { // the points, and the line between neighbours that both have one
+        var at = inputs.map(read);
+        for (var j = 1; j < count; j++) {
+          if (at[j] === null || at[j - 1] === null) { continue; }
+          draw(svg, 'line', { x1: left + (j - 0.5) * slot, y1: up(at[j - 1]), x2: left + (j + 0.5) * slot, y2: up(at[j]), 'class': 'stem-shape' });
+        }
+      }
+      inputs.forEach(function (input, i) {
+        var value = read(input);
+        var x = left + i * slot + gap;
+        draw(svg, 'rect', { x: x, y: top, width: slot - 2 * gap, height: base - top, 'class': 'stem-lane' });
+        if (value === null) {
+          draw(svg, 'rect', { x: x + 2, y: base - 7, width: slot - 2 * gap - 4, height: 6, 'class': 'stem-ghost' });
+        } else if (line) {
+          draw(svg, 'circle', { cx: left + (i + 0.5) * slot, cy: up(value), r: 7, 'class': 'stem-handle' + mark(input) });
+        } else {
+          draw(svg, 'rect', { x: x, y: up(value), width: slot - 2 * gap, height: base - up(value),
+            'class': 'stem-column' + mark(input) });
+          draw(svg, 'line', { x1: x, x2: x + slot - 2 * gap, y1: up(value), y2: up(value), 'class': 'stem-lid' + mark(input) });
+        }
+        if (!edges.length) { draw(svg, 'text', { x: left + (i + 0.5) * slot, y: base + 17, 'class': 'stem-tick' }, labels[i]); }
+      });
+      edges.forEach(function (edge, i) {
+        draw(svg, 'text', { x: left + i * slot, y: base + 19, 'class': 'stem-tick' }, edge); // clear of the axis's 0
+      });
+      axis();
+    }
+
+    function drawDots() {
+      var r = Math.min(9, dotGap / 2 - 1, slot / 2 - 2);
+      inputs.forEach(function (input, i) {
+        var value = read(input) || 0;
+        var x = left + (i + 0.5) * slot;
+        draw(svg, 'rect', { x: left + i * slot + 2, y: top, width: slot - 4, height: base - top, 'class': 'stem-lane' });
+        for (var k = 0; k < hi; k++) {
+          var on = k < value;
+          draw(svg, 'circle', { cx: x, cy: base - (k + 0.5) * dotGap, r: on ? r : 2,
+            'class': on ? 'stem-dot' + mark(input) : 'stem-place' });
+        }
+        draw(svg, 'text', { x: x, y: base + 17, 'class': 'stem-tick' }, labels[i]);
+      });
+      axis();
+    }
+
+    function drawBox() {
+      var every = tickStep(hi - lo, 10);
+      for (var v = Math.ceil(lo / every) * every; v <= hi + 1e-9; v += every) {
+        var x = across(v);
+        draw(svg, 'line', { x1: x, x2: x, y1: top + 14, y2: base, 'class': 'stem-grid' });
+        draw(svg, 'text', { x: x, y: base + 17, 'class': 'stem-tick' }, String(Math.round(v * 1000) / 1000));
+      }
+      var at = inputs.map(read);
+      var mid = 74;
+      var line = function (a, b, y1, y2) { draw(svg, 'line', { x1: across(a), x2: across(b), y1: y1, y2: y2, 'class': 'stem-shape' }); };
+      if (at[1] !== null && at[3] !== null) {
+        draw(svg, 'rect', { x: Math.min(across(at[1]), across(at[3])), y: mid - 22,
+          width: Math.abs(across(at[3]) - across(at[1])), height: 44, 'class': 'stem-box' });
+      }
+      if (at[0] !== null && at[1] !== null) { line(at[0], at[1], mid, mid); }
+      if (at[3] !== null && at[4] !== null) { line(at[3], at[4], mid, mid); }
+      if (at[2] !== null) { line(at[2], at[2], mid - 22, mid + 22); }
+      axis();
+      // the five points, each with its name, in two rows so close values stay apart;
+      // names that would still collide move aside, the points stay where their values are
+      var names = at.map(function (value) { return value === null ? null : across(clamp(value, lo, hi)); });
+      [[0, 2, 4], [1, 3]].forEach(function (row) {
+        var here = row.filter(function (i) { return names[i] !== null; })
+          .sort(function (a, b) { return names[a] - names[b]; });
+        here.forEach(function (i, k) { if (k) { names[i] = Math.max(names[i], names[here[k - 1]] + 30); } });
+        for (var k = here.length - 1, most = width - 14; k >= 0; k--, most = names[here[k + 1]] - 30) {
+          names[here[k]] = Math.min(names[here[k]], most);
+        }
+      });
+      at.forEach(function (value, i) {
+        if (value === null) { return; }
+        var x = across(clamp(value, lo, hi));
+        var high = i % 2 === 0;
+        var y = handleAt(value, i).y;
+        draw(svg, 'line', { x1: x, x2: x, y1: mid, y2: y, 'class': 'stem-stalk' });
+        draw(svg, 'circle', { cx: x, cy: y, r: 9, 'class': 'stem-handle' + mark(inputs[i]) });
+        draw(svg, 'text', { x: names[i], y: high ? y - 14 : y + 22, 'class': 'stem-tick' }, NAMES[i]);
+      });
+    }
+
+    function sync() {
+      var next = inputs.map(read).indexOf(null);
+      while (svg.firstChild) { svg.removeChild(svg.firstChild); }
+      holder.classList.toggle('stem-locked', locked());
+      if (type === 'bars') { drawBars(); } else if (type === 'dots') { drawDots(); } else { drawBox(); }
+      hint.textContent = locked() ? '' : line ? t('Drag each point to its height, or type it below.') :
+        type === 'bars' ? t('Drag each bar to its height, or type it below.') :
+        type === 'dots' ? t('Tap a column to stack dots up to that height. Tap the top dot to remove it.') :
+          next < 0 ? t('Drag a point to move it, or type its value below.') :
+            t('Tap the graph to place:') + ' ' + NAMES[next];
+    }
+
+    function point(e) {
+      var box = svg.getBoundingClientRect();
+      return { x: (e.clientX - box.left) * width / box.width, y: (e.clientY - box.top) * height / box.height };
+    }
+
+    var held = null; // the box being dragged
+    var was = null; // and what it held, to put back if the touch turns out to be a scroll
+    // where each box plot point's circle is drawn: two rows, taking turns
+    function handleAt(value, i) { return { x: across(clamp(value, lo, hi)), y: i % 2 === 0 ? 32 : 116 }; }
+    function column(p) { return clamp(Math.floor((p.x - left) / slot), 0, count - 1); }
+    function drag(p) {
+      if (type === 'box') {
+        write(inputs[held], clamp(snap(lo + (p.x - left - 8) / (right - left - 16) * (hi - lo), step), lo, hi));
+      } else if (type === 'bars') {
+        write(inputs[held], clamp(snap((base - p.y) / (base - top) * hi, step), 0, hi));
+      }
+      sync();
+    }
+    if (type === 'dots') {
+      // a click, not a press, so a finger scrolling past does not add dots
+      svg.addEventListener('click', function (e) {
+        if (locked()) { return; }
+        var p = point(e);
+        // a graph once touched is a whole graph: the other columns are none, not unanswered
+        inputs.forEach(function (input) { if (read(input) === null) { write(input, 0); } });
+        var i = column(p);
+        var k = clamp(Math.ceil((base - p.y) / dotGap), 0, hi);
+        write(inputs[i], k === read(inputs[i]) ? Math.max(0, k - 1) : k);
+        sync();
+      });
+    } else {
+      svg.addEventListener('pointerdown', function (e) {
+        var p = point(e);
+        if (locked() || (e.button && e.button !== 0)) { return; }
+        e.preventDefault();
+        if (type === 'box') {
+          var at = inputs.map(read);
+          var away = at.map(function (v, i) {
+            if (v === null) { return Infinity; }
+            var h = handleAt(v, i);
+            return Math.sqrt((h.x - p.x) * (h.x - p.x) + (h.y - p.y) * (h.y - p.y));
+          });
+          var near = away.indexOf(Math.min.apply(null, away));
+          var next = at.indexOf(null);
+          // while points are missing, a press places the next one unless it lands on a circle
+          held = next >= 0 && !(away[near] <= 12) ? next : near;
+        } else {
+          held = column(p);
+        }
+        was = read(inputs[held]);
+        if (svg.setPointerCapture) { svg.setPointerCapture(e.pointerId); }
+        drag(p);
+      });
+      svg.addEventListener('pointermove', function (e) { if (held !== null) { drag(point(e)); } });
+      svg.addEventListener('pointerup', function () { held = null; });
+      svg.addEventListener('pointercancel', function () {
+        if (held !== null) { write(inputs[held], was); sync(); }
+        held = null;
+      });
+    }
+
+    inputs.forEach(function (input) {
+      input.addEventListener('input', sync);
+      input.addEventListener('change', sync);
+      new MutationObserver(sync).observe(input, { attributes: true, attributeFilter: ['disabled', 'readonly', 'class', 'value'] });
+    });
+    sync();
+    widgets.push({ root: root, sync: sync });
+  }
+
+  /* ---------- stem-and-leaf plots ---------- */
+
+  // one answer box per row, holding that row's leaves as a string of digits; "-" is a row with none
+  function buildStem(root) {
+    var inputs = Array.prototype.slice.call(root.querySelectorAll('input[type="text"]'));
+    var a = root.getAttribute('data-stems');
+    var stems = a ? a.split('|') : [];
+    if (!inputs.length || inputs.length !== stems.length) { return; }
+    root.setAttribute('data-stem', '1');
+    var hint = make('p', 'stem-hint');
+    var table = make('div', 'stem-leaves');
+    var pad = make('div', 'stem-pad');
+    var chosen = 0;
+    var leaves = function (input) { return input.value.replace(/[^0-9]/g, ''); };
+    var shut = function (input) { return input.disabled || input.readOnly; };
+    function locked() { return inputs.every(shut); }
+    function touched() { // a plot once started has no unanswered rows, only empty ones
+      inputs.forEach(function (input) { if (!shut(input) && input.value.trim() === '') { write(input, '-'); } });
+    }
+    function put(digit) {
+      var input = inputs[chosen];
+      if (shut(input)) { return; }
+      touched();
+      var now = leaves(input);
+      write(input, (digit === null ? now.slice(0, -1) : now + digit) || '-');
+      sync();
+    }
+    var rows = stems.map(function (stem, i) {
+      var row = make('button', 'stem-row');
+      row.type = 'button';
+      row.appendChild(make('span', 'stem-stem', stem));
+      var out = row.appendChild(make('span', 'stem-leaf'));
+      row.addEventListener('click', function () { chosen = i; sync(); });
+      row.addEventListener('keydown', function (e) {
+        if (/^[0-9]$/.test(e.key)) { e.preventDefault(); chosen = i; put(e.key); }
+        if (e.key === 'Backspace') { e.preventDefault(); chosen = i; put(null); }
+      });
+      table.appendChild(row);
+      return { button: row, out: out };
+    });
+    var keys = [];
+    for (var d = 0; d <= 9; d++) { keys.push(String(d)); }
+    keys.push(null);
+    var buttons = keys.map(function (key) {
+      var button = make('button', 'stem-key', key === null ? '\u232b' : key);
+      button.type = 'button';
+      if (key === null) { button.setAttribute('aria-label', t('Remove the last leaf')); }
+      button.addEventListener('click', function () { put(key); });
+      pad.appendChild(button);
+      return button;
+    });
+
+    function sync() {
+      if (shut(inputs[chosen])) {
+        var open = inputs.findIndex(function (input) { return !shut(input); });
+        if (open >= 0) { chosen = open; }
+      }
+      rows.forEach(function (row, i) {
+        var list = leaves(inputs[i]).split('').join(' ');
+        row.out.textContent = list;
+        row.button.className = 'stem-row' + (i === chosen && !locked() ? ' stem-on' : '') + mark(inputs[i]);
+        row.button.disabled = shut(inputs[i]);
+        row.button.setAttribute('aria-pressed', i === chosen ? 'true' : 'false');
+        row.button.setAttribute('aria-label', t('Stem') + ' ' + stems[i] + ', ' + t('leaves') + ' ' + (list || t('none')));
+      });
+      buttons.forEach(function (b) { b.disabled = locked(); });
+      pad.hidden = locked();
+      hint.textContent = locked() ? '' : t('Pick a row, then add its leaves one digit at a time.');
+    }
+
+    root.insertBefore(pad, root.firstChild);
+    root.insertBefore(table, pad);
+    root.insertBefore(hint, table);
+    inputs.forEach(function (input) {
+      input.addEventListener('input', sync);
+      input.addEventListener('change', sync);
+      new MutationObserver(sync).observe(input, { attributes: true, attributeFilter: ['disabled', 'readonly', 'class', 'value'] });
+    });
+    sync();
+    widgets.push({ root: root, sync: sync });
+  }
+
+  /* ---------- lists of choices as cards ---------- */
+
+  function choiceCards(ul) {
+    var items = Array.prototype.slice.call(ul.children);
+    if (!items.length || !items.every(function (li) {
+      var box = li.firstElementChild;
+      return box && box.matches('input[type="radio"], input[type="checkbox"]');
+    })) { return; }
+    ul.classList.add('stem-cards');
+    if (items.every(function (li) { return li.querySelector('svg, img, canvas, table'); })) { ul.classList.add('stem-pictures'); }
+    items.forEach(function (li) { // the whole card picks it, not only the words
+      li.addEventListener('click', function (e) {
+        if (e.target === li) { li.firstElementChild.click(); }
+      });
+    });
+  }
+
   /* ---------- start ---------- */
 
   function each(root, selector, fn) {
@@ -461,6 +830,7 @@
     var d = document;
     each(d, '[id^="qnwrap"]:not([data-stem])', buildMatching);
     each(d, '.question select[name^="qn"]:not([data-stem])', buildChoice);
+    each(d, '.question .stem-graph:not([data-stem])', buildGraph);
     each(d, '.question ul.nomark:not([data-stem])', chipList);
     each(d, 'table.stats:not([data-stem])', alignTable);
     each(d, '.question-part-points:not([data-stem])', placeUnit);
