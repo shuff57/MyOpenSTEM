@@ -4061,13 +4061,14 @@ class AssessRecord
           }
         }
       }
-      // include autosaves if teacher and last asssess & question version
-      if ($this->teacherInGb &&
-        $aver == count($this->data['assess_versions'])-1 &&
+      // include autosaves if last asssess & question version. A student is only told that there are some
+      if ($aver == count($this->data['assess_versions'])-1 &&
         $qver == count($this->data['assess_versions'][$aver]['questions'][$qn]['question_versions'])-1
       ) {
         $autosaves = $this->getAutoSaves($qn);
-        if (!empty($autosaves) && !empty($autosaves['stuans'])) {
+        if (!empty($autosaves) && !empty($autosaves['stuans']) && !$this->teacherInGb) {
+          $out['hasautosaves'] = true;
+        } else if (!empty($autosaves) && !empty($autosaves['stuans'])) {
           // reformat like try data so we can reuse getPreviousTries / GbAllTries
           $autosavereformatted = array(array());
           foreach ($autosaves['stuans'] as $pn=>$val) {

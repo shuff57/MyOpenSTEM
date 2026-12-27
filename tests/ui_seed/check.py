@@ -1508,7 +1508,7 @@ BROKEN_WORDS = r"""() => [...document.querySelectorAll(".gb-verdict")].flatMap(v
 
 def check_headings_say_what_is_there(browser):
     """A question's heading never breaks inside a word, and keeps to one line from 360 px. In a quiz still being taken an
-    answer that is saved counts as answered, as many as the gradebook says, and is not called no answer."""
+    answer that is saved counts as answered, for the student too, as many as the gradebook says, and is not called no answer."""
     context, page = open_page(browser, "phone", "rrivera")
     for aid, uid in ((1, 11), (1, 6), (3, 7)):
         page.set_viewport_size({"width": 390, "height": 844})
@@ -1529,6 +1529,13 @@ def check_headings_say_what_is_there(browser):
     assert [plain(head).strip() for head in page.locator(".gb-verdict").all()] == ["Answered", "Answered", "Not answered", "Not answered"]
     said = [box.get_attribute("placeholder") for box in page.locator(".gb-questions .question input[type=text]").all()]
     assert said == ["not turned in yet"] * 2, said
+    own, seen = open_page(browser, "phone", "pnair")
+    go(seen, "/assess2/gbviewassess.php?cid=1&aid=3&uid=7")
+    seen.locator(".gb-verdict").first.wait_for()
+    assert [plain(head).strip() for head in seen.locator(".gb-verdict").all()] == ["Answered", "Answered", "Not answered", "Not answered"]
+    said = [box.get_attribute("placeholder") for box in seen.locator(".gb-questions .question input[type=text]").all()]
+    assert said == ["not turned in yet"] * 2, "the student's own page: %s" % said
+    own.close()
     go(page, "/course/gradebook.php?cid=1&stu=7")
     assert "2 of 4 answered" in page.locator("body").inner_text(), "the gradebook counts otherwise"
 
@@ -1687,22 +1694,36 @@ def check_score_put_back_is_saved(browser):
 
 def check_hidden_group_cards_wait(browser):
     """Grade all with "Grade one per group": what was changed for a student whose card is hidden is not called saved, and is
-    saved once the card is back. The group's own score is saved for the whole group.
+    saved once the card is back. The group's own score and note are saved for the whole group, and a partner's box that still
+    shows the older note never takes them away again, whichever button saves.
 
     Puts two students in a group, so it restores the seed data when it's done."""
     there = "/course/gradeallq2.php?stu=0&gbmode=0&cid=1&aid=1&qid=1"
     try:
-        database("INSERT INTO imas_stugroupset (id,courseid,name) VALUES (1,1,'Pairs')", "INSERT INTO imas_stugroups (id,groupsetid,name) VALUES (1,1,'Pair one')",
-                 "INSERT INTO imas_stugroupmembers (stugroupid,userid) VALUES (1,4),(1,6)", "UPDATE imas_assessments SET isgroup=2,groupsetid=1 WHERE id=1",
-                 "UPDATE imas_assessment_records SET agroupid=1 WHERE assessmentid=1 AND userid IN (4,6)")
-        for editor in (False, True):
+        for editor in (True, False):  # notes are written in an editor, or in a plain box
+            restore()
+            database("INSERT INTO imas_stugroupset (id,courseid,name) VALUES (1,1,'Pairs')", "INSERT INTO imas_stugroups (id,groupsetid,name) VALUES (1,1,'Pair one')",
+                     "INSERT INTO imas_stugroupmembers (stugroupid,userid) VALUES (1,4),(1,6)", "UPDATE imas_assessments SET isgroup=2,groupsetid=1 WHERE id=1",
+                     "UPDATE imas_assessment_records SET agroupid=1 WHERE assessmentid=1 AND userid IN (4,6)")
+            database("DELETE FROM imas_user_prefs WHERE item='useed' AND userid=(SELECT id FROM imas_users WHERE SID='rrivera')",
+                     "INSERT INTO imas_user_prefs (item,value,userid) SELECT 'useed',%d,id FROM imas_users WHERE SID='rrivera'" % editor)
             context, page = open_page(browser, "laptop", "rrivera")
             go(page, there)
-            page.wait_for_timeout(500)
+            page.wait_for_timeout(700)
             said, save = page.locator(".stem-save-said"), page.locator("#quicksavebtn")
             tick = page.get_by_label("Grade one per group")
-            alone = page.locator("#mainform input[name^='ud-5-']")
-            pair = [page.locator("#mainform input[name^='ud-%d-']" % uid) for uid in (4, 6)]
+            assert page.locator("#mainform textarea.fbbox").count() == (0 if editor else 7)
+
+            def score(uid, on=page):
+                return on.locator("#mainform input[name^='ud-%d-']" % uid)
+
+            def note(uid, on=page):
+                return on.locator("[id^=fb-][id$='-%d']" % uid).first
+
+            def write(uid, words):
+                note(uid).click()
+                page.keyboard.press("ControlOrMeta+a")
+                page.keyboard.type(words)
 
             def press(words):
                 with page.expect_response(re.compile("quick=true")) as answer:
@@ -1713,33 +1734,52 @@ def check_hidden_group_cards_wait(browser):
             def reads():
                 fresh = context.new_page()
                 go(fresh, there)
-                now = [fresh.locator("#mainform input[name^='ud-%d-']" % uid).input_value() for uid in (4, 5, 6)]
-                note = fresh.locator("[id^=fb-][id$='-5']").first.inner_text().strip()
+                now = [score(uid, fresh).input_value() for uid in (4, 5, 6)]
+                notes = [note(uid, fresh).inner_text().strip() if editor else re.sub("<.*?>", "", note(uid, fresh).input_value()) for uid in (4, 5, 6)]
                 fresh.close()
-                return now, note
+                return now, notes
 
-            was, note = reads()
-            if editor:
-                page.locator("[id^=fb-][id$='-5']").first.click()
-                page.keyboard.type("Look at the sign")
-            else:
-                assert was[1] != "3"
-                alone.fill("3")
+            was, notes = reads()
+            assert was[1] != "3"
+            score(5).fill("3")
+            write(5, "Look at the sign")
             tick.check()
-            assert not alone.is_visible() and sum(box.is_visible() for box in pair) == 1
+            shown, partner = (4, 6) if score(4).is_visible() else (6, 4)
+            assert not score(5).is_visible() and not score(partner).is_visible()
             press("Not saved for students hidden")
-            assert "Saved" not in said.inner_text() and reads() == (was, note), "a hidden student was saved after all"
-            # with the group's score changed too, that one is stored, for both, and the hidden one still waits
-            shown = pair[0] if pair[0].is_visible() else pair[1]
-            score = "4" if editor else "2"
-            shown.fill(score)
+            assert "Saved" not in said.inner_text() and reads() == (was, notes), "a hidden student was saved after all"
+            # what the group gets is stored, for both, and the hidden one still waits
+            score(shown).fill("2")
+            write(shown, "Well worked as a pair")
             press("Not saved for students hidden")
-            assert reads() == ([score, was[1], score], note), reads()
+            assert reads() == (["2", was[1], "2"], ["Well worked as a pair", notes[1], "Well worked as a pair"]), reads()
             tick.uncheck()
-            assert alone.is_visible()
+            assert score(5).is_visible()
             page.wait_for_function("document.querySelector('.stem-save-said').textContent === 'Changes not saved'")
             press("Saved")
-            assert reads() == (([score, was[1], score], "Look at the sign") if editor else ([score, "3", score], note)), reads()
+            assert reads() == (["2", "3", "2"], ["Well worked as a pair", "Look at the sign", "Well worked as a pair"]), reads()
+            # one partner's score and the other's note, changed for one save, are both kept
+            score(shown).fill("1")
+            write(partner, "Check the last step")
+            press("Saved")
+            assert reads() == (["1", "3", "1"], ["Check the last step", "Look at the sign", "Check the last step"]), reads()
+            # notes cleared where the card is hidden are not called saved
+            tick.check()
+            if not page.locator("#clrfeedback").is_visible():
+                page.locator("[onclick*=filtersdiv]").click()
+            page.locator("#clrfeedback").click()
+            press("Not saved for students hidden")
+            assert reads()[1] == ["", "Look at the sign", ""], reads()
+            tick.uncheck()
+            press("Saved")
+            assert reads()[1] == ["", "", ""], reads()
+            # the button that saves the whole page sends what is changed, and no older note over a newer one
+            write(shown, "Good use of the table")
+            press("Saved")
+            score(5).fill("4")
+            page.locator("#mainform").get_by_role("button", name="Save", exact=True).click()
+            page.wait_for_url(re.compile("gb-itemanalysis2"))
+            assert reads() == (["1", "4", "1"], ["Good use of the table", "", "Good use of the table"]), reads()
             context.close()
     finally:
         restore()

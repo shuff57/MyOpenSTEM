@@ -127,6 +127,39 @@ function preprint() {
 	$('input[value="Preview"]').trigger('click').remove();
 	document.getElementById("preprint").style.display = "none";
 }
+// Grade all: each note as it is stored, by its box's id. A save sends only notes that read otherwise: a group shares one
+// note, and a box still showing an older one must not write that over the newer.
+var storedNotes = new Map();
+function noteOf(box) {
+	var editor = window.tinymce ? tinymce.get(box.id) : null;
+	return editor ? editor.getContent() : box.value;
+}
+function noteBoxes(changed) {
+	return $("#mainform .fbbox").filter(function() {
+		return /^fb-\d+-\d+-\d+$/.test(this.id) && (noteOf(this) !== storedNotes.get(this.id)) === changed;
+	}).get();
+}
+$(function() {
+	var form = document.getElementById("mainform");
+	if (form === null) { return; }
+	$(form).find("textarea.fbbox").each(function() { storedNotes.set(this.id, this.defaultValue); });
+	function watchNote(editor) {
+		function opened() {
+			storedNotes.set(editor.id, editor.getContent());
+			editor.on("SetContent", function() { // quick feedback and rubrics write here without a key being pressed
+				if (editor.getContent() !== storedNotes.get(editor.id)) { editor.dispatch("change"); }
+			});
+		}
+		if (editor.initialized) { opened(); } else { editor.on("init", opened); }
+	}
+	if (window.tinymce) {
+		tinymce.get().forEach(watchNote);
+		tinymce.on("AddEditor", function(made) { watchNote(made.editor); });
+	}
+	form.addEventListener("formdata", function(event) { // the buttons that save the whole page
+		noteBoxes(false).forEach(function(box) { event.formData.delete(box.id); });
+	});
+});
 // while one per group is graded, the server passes over the students whose cards are hidden
 function notSaved(box) {
 	var one = document.querySelector("#mainform input[name=onepergroup]");
@@ -135,8 +168,11 @@ function notSaved(box) {
 function quicksave() {
 	var bar = document.getElementById("quicksavebtn").parentNode;
 	stemSaveBar.send(bar, function() {
-		// an editor on a hidden card is not written out, so its text still counts as a change afterwards
-		tinymce.get().forEach(function(editor) { if (!notSaved(editor.getElement())) { editor.save(); } });
+		var notes = noteBoxes(true).filter(function(box) { return !notSaved(box); }).map(function(box) {
+			var editor = window.tinymce ? tinymce.get(box.id) : null;
+			if (editor) { editor.save(); }
+			return {id: box.id, sent: noteOf(box)};
+		});
 		// the server passes over a score equal to the one beside it (os-), which has to be the one stored now
 		var changed = $("#mainform input[name^='ud-']").map(function() {
 			if (notSaved(this)) { return null; }
@@ -146,16 +182,21 @@ function quicksave() {
 		function stored(answer) {
 			var saved = answer === "saved"; // with no word from the server either may be stored, so neither is passed over
 			changed.forEach(function(one) { one.was.value = saved ? one.sent : "?"; });
+			notes.forEach(function(one) {
+				if (saved) { storedNotes.set(one.id, one.sent); } else { storedNotes.delete(one.id); }
+			});
 		}
 		return $.ajax({
 			url: $("#mainform").attr("action")+"&quick=true",
 			type: "POST",
-			data: $("#mainform").serialize()
+			data: $.param($("#mainform").serializeArray().filter(function(field) {
+				return field.name.substring(0, 3) !== "fb-" || notes.some(function(one) { return one.id === field.name; });
+			}))
 		}).done(stored).fail(stored);
 	}, function() {
 		return {
 			box: notSaved,
-			typed: tinymce.get().some(function(editor) { return notSaved(editor.getElement()) && editor.isDirty(); }),
+			typed: noteBoxes(true).some(notSaved),
 			words: document.getElementById("quicksavebtn").getAttribute("data-hidden")
 		};
 	});
@@ -210,25 +251,25 @@ function sortByRand() {
         wrap.appendChild( elem );
     });
 }
+function emptyNote(el) {
+	var box = $(el);
+	if (box.is("textarea") ? el.value === "" : box.is(":empty")) { return; }
+	if (box.is("textarea")) { el.value = ""; } else { box.empty(); }
+	el.dispatchEvent(new Event("input", {bubbles: true})); // so the save bar knows
+}
 function clearfeedback() {
-	var els=document.getElementsByTagName("textarea");
-	for (var i=0;i<els.length;i++) {
-		if (els[i].id.match(/feedback/)) {
-			els[i].value = '';
-		}
-	}
-    $("div.fbbox").empty();
+	$("textarea[id*=feedback], .fbbox").each(function() { emptyNote(this); });
 }
 function cleardeffeedback() {
 	var els=document.getElementsByTagName("textarea");
 	for (var i=0;i<els.length;i++) {
 		if (els[i].value==GBdeffbtext) {
-			els[i].value = '';
+			emptyNote(els[i]);
 		}
 	}
     $("div.fbbox").each(function(i,el) {
         if (el.innerHTML==GBdeffbtext) {
-            $(el).empty();
+            emptyNote(el);
         }
     });
 }

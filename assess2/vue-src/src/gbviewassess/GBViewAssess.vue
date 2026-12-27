@@ -1525,12 +1525,12 @@ export default {
       return this.wasTried(q) ? { words: 'gradebook-wrong', mark: 'gb-cross', look: 'gb-wrongword' } : { words: this.notTried(q) };
     },
     // an answer saved in a quiz still being taken counts as answered, as in the gradebook; in homework each answer has to be
-    // turned in. Only a teacher's page is told which answers are saved.
+    // turned in. A student's page is told that an answer is saved, a teacher's also what it is.
     notTried (qdata) {
-      if (qdata.autosaves && this.aData.submitby === 'by_assessment') {
-        return 'gradebook-answered';
+      if (!qdata.autosaves && !qdata.hasautosaves) {
+        return 'gradebook-unanswered';
       }
-      return qdata.autosaves || (this.isUnsubmitted && !this.canEdit) ? 'gradebook-not_turned_in' : 'gradebook-unanswered';
+      return this.aData.submitby === 'by_assessment' ? 'gradebook-answered' : 'gradebook-not_turned_in';
     },
     wasTried (qdata) {
       return qdata.parts.some(part => part && part.try > 0);

@@ -122,12 +122,14 @@
 		$allfeedbacks = array();
 		$grpscores = array();
 		$grpfeedbacks = array();
+		$onpage = array(); // everyone the page showed, whether or not something of theirs changed
 		$locs = array();
 		foreach ($_POST as $k=>$v) {
 			if (strpos($k,'-')!==false) {
 				$kp = explode('-',$k);
 				if ($kp[0]=='ud') {
 					//ud-userid-ver-qn-pn
+					$onpage[$kp[1]] = true;
 					$orig = $_POST['os-'.$kp[1].'-'.$kp[2].'-'.$kp[3].'-'.$kp[4]];
 					if ($v != $orig) {
 						if ($v=='N/A') {
@@ -137,7 +139,7 @@
 						}
 					}
 				} else if ($kp[0]=='fb') {
-					//fb-ver-qn-userid
+					//fb-ver-qn-userid; not sent when the note is as it was
 					if ($v=='' || $v=='<p></p>') {
 						$v = '';
 					}
@@ -151,7 +153,9 @@
 				if (isset($allscores[$uid])) {  // may not be set if score didn't change
 					$grpscores[$grp] = $allscores[$uid];
 				}
-				$grpfeedbacks[$grp] = $allfeedbacks[$uid];
+				if (isset($allfeedbacks[$uid])) {
+					$grpfeedbacks[$grp] = $allfeedbacks[$uid];
+				}
 			}
 			$onepergroup = true;
 		} else {
@@ -174,6 +178,8 @@
 		$cnt = 0;
 		$updatedata = array();
 		$changesToLog = array();
+		$savedgroups = array();
+		$freshstm = $DBH->prepare("SELECT * FROM imas_assessment_records WHERE assessmentid=:assessmentid AND userid=:userid");
 
 		require_once "../includes/checkdata.php";
 		while($line=$stm->fetch(PDO::FETCH_ASSOC)) {
@@ -181,9 +187,15 @@
 
 			$GLOBALS['assessver'] = $line['ver'];
 
-			if ((!$onepergroup && (isset($allscores[$line['userid']]) || isset($allfeedbacks[$line['userid']]))) ||
-				($onepergroup && (isset($grpscores[$line['agroupid']]) || isset($grpfeedbacks[$line['agroupid']])))
+			// a manual release and the LTI scores are for everyone on the page, changed or not
+			if ((!$onepergroup && isset($onpage[$line['userid']])) ||
+				($onepergroup && isset($_POST['groupuid'][$line['agroupid']]))
 			) {
+				if (isset($savedgroups[$line['agroupid']])) {
+					// saving another member of the group changed this record since it was read
+					$freshstm->execute(array(':assessmentid'=>$aid, ':userid'=>$line['userid']));
+					$line = array_merge($line, $freshstm->fetch(PDO::FETCH_ASSOC));
+				}
 				$assess_record = new AssessRecord($DBH, $assess_info, false);
 				$assess_record->setRecord($line);
 
@@ -242,6 +254,9 @@
 					!empty($changes['manually_released'])
 				) {
 					$assess_record->saveRecord();
+					if ($line['agroupid'] > 0) {
+						$savedgroups[$line['agroupid']] = true;
+					}
 				}
 
 				if (!empty($changes)) {
@@ -376,7 +391,7 @@
 
 	$useeditor='review';
 	$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=120926"></script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=122909"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=122910"></script>';
 	$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v='.$lastvueupdate.'" />';
 	$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
     if (!empty($CFG['assess2-use-vue-dev'])) {
@@ -908,7 +923,7 @@
                     echo Sanitize::outgoingHtml($qdata['feedback']);
                     echo '</div>';
                 } else if ($_SESSION['useed']==0) {
-                    echo '<br/><textarea cols="60" rows="2" class="fbbox" id="fb-'. $vernum.'-'. $loc.'-'.Sanitize::onlyInt($line['userid']).'" name="fb-'.$loc.'-'.Sanitize::onlyInt($line['userid']).'" aria-label="'._('Feedback').'">';
+                    echo '<br/><textarea cols="60" rows="2" class="fbbox" id="fb-'. $vernum.'-'. $loc.'-'.Sanitize::onlyInt($line['userid']).'" name="fb-'. $vernum.'-'. $loc.'-'.Sanitize::onlyInt($line['userid']).'" aria-label="'._('Feedback').'">';
                     echo Sanitize::encodeStringForDisplay($qdata['feedback'], true);
                     echo '</textarea>';
                 } else {
