@@ -1833,8 +1833,8 @@ function gbInstrCatHdrs(&$gbt, &$collapsegbcat, &$row1) {
 	return $n;
 }
 /** A student's overall grade, or the class's. One that some work still waits for says so and is not shaded as low. */
-function stemOverallCell($row, $total, $toGrade, $open) {
-	global $catfilter, $availshow;
+function stemOverallCell($row, $total, $toGrade, $open, $byPoints) {
+	global $catfilter, $availshow, $showpercents;
 	if ($catfilter >= 0) {
 		return '';
 	}
@@ -1844,10 +1844,12 @@ function stemOverallCell($row, $total, $toGrade, $open) {
 	if ($possible <= 0) {
 		return '<td class="r stem-gb-total"><div>0%</div></td>';
 	}
-	$tip = $average ? (isset($total[3+$availshow]) ? ' data-tip="' . _('5-number summary:') . ' ' . $total[3+$availshow] . '"' : '')
-		: ' title="' . Sanitize::encodeStringForDisplay(sprintf(_('%1$s of %2$s'), round((float) $got, 3), round((float) $possible, 3))) . '"';
+	$tip = $average && isset($total[3+$availshow]) ? ' data-tip="' . _('5-number summary:') . ' ' . $total[3+$availshow] . '"' : '';
+	// a class that counts points says them too, unless the display options ask for percents
+	$points = $byPoints && !$average ? ' <span class="stem-gb-points"' . ($showpercents ? ' hidden' : '') . '>'
+		. sprintf(_('%1$s of %2$s'), round((float) $got, 3), round((float) $possible, 3)) . '</span>' : '';
 	return '<td class="r stem-gb-total' . (!$average && !$open && $got < .6*$possible ? ' stem-low' : '') . '" data-sort="' . (100*$got/$possible)
-		. '"><div><span' . $tip . '>' . stemPercent($got, $possible) . '</span>'
+		. '"><div><span' . $tip . '>' . stemPercent($got, $possible) . '</span>' . $points
 		. ($toGrade > 0 ? stemNote(sprintf(_('%d to grade'), $toGrade)) : ($open ? stemNote(_('so far')) : '')) . '</div></td>';
 }
 
@@ -2112,7 +2114,8 @@ function gbinstrdisp() {
 			$stemWays = $stemAll === '' ? [] : [$gbt[0][1][$i][6]==0 ? _('Who has finished') : _('Everyone\'s scores') => $stemAll];
 			//points, due date, links
 			$d2 = [stemOneLine(sprintf(ngettext('%s pt', '%s pts', (int) ceil($gbt[0][1][$i][2])), $gbt[0][1][$i][2]))];
-			if ($includeduedate && $gbt[0][1][$i][11]<2000000000 && $gbt[0][1][$i][11]>0) {
+			// an offline grade has no due date: its date is when students get to see it
+			if ($includeduedate && $gbt[0][1][$i][6]!=1 && $gbt[0][1][$i][11]<2000000000 && $gbt[0][1][$i][11]>0) {
 				array_unshift($d2, '<span title="'.stemDate($gbt[0][1][$i][11]).'">'.stemOneLine(sprintf(_('Due %s'), stemDayNarrow($gbt[0][1][$i][11]))).'</span>');
 			}
 			$d2 = implode(' · ', $d2) . stemColumnNote($gbt[0][1][$i]);
@@ -2219,7 +2222,7 @@ function gbinstrdisp() {
 		}
 
 		if (!$hidepast) {
-			echo stemOverallCell($gbt[$i], $gbt[0][3], $stemToGrade, $stemOpen);
+			echo stemOverallCell($gbt[$i], $gbt[0][3], $stemToGrade, $stemOpen, $gbt[0][4][0]==0);
 		}
 		if ($totonleft && !$hidepast) {
 			gbInstrCatCols($gbt, $i, $insdiv, $enddiv);

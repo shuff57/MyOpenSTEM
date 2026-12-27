@@ -842,7 +842,15 @@ function printCourseLine($data, $type=null) {
 	$onlyClass = $type === 'take' && $myrights <= 10 && count($GLOBALS['page_studentCourseData']) === 1 &&
 		(!isset($data['enddate']) || $now <= $data['enddate']);
 	if ($type != 'teach' ? !$onlyClass : (($data['ownerid']==$userid && $myrights<40) || $myrights<20)) {
-		echo '<details class="delx stem-delx stem-menu-button noborder stem-class-options"><summary>'.stemMoreDots(sprintf(_('More for %s'), $data['name'])).'</summary><button type="button" class="stem-hide-class" onclick="hidefromcourselist(this,'.$data['id'].',\''.$type.'\');">'._('Hide from class list').'</button></details>';
+		$hide = '<button type="button" class="stem-hide-class%s" onclick="hidefromcourselist(this,'.$data['id'].',\''.$type.'\');">'._('Hide from class list').'</button>';
+		echo '<details class="delx stem-delx stem-menu-button noborder stem-class-options"><summary>'.stemMoreDots(sprintf(_('More for %s'), $data['name'])).'</summary>';
+		if ($type == 'teach') { // the teachers the menu made at the top of this file leaves out
+			echo '<div class="stem-tool-panel"><ul><li><a href="course/listusers.php?cid='.$data['id'].'">'._('Students').'</a></li><li><a href="course/gradebook.php?cid='.$data['id'].'">'._('Gradebook').'</a></li><li>'
+				.sprintf($hide, ' linkbutton').'</li></ul></div>';
+		} else {
+			echo sprintf($hide, '');
+		}
+		echo '</details>';
 	}
 	echo '</li>';
 

@@ -187,6 +187,15 @@ body:has(.stem-home) {
     white-space: nowrap;
 }
 
+.stem-home .courselist .stem-class-options > .stem-tool-panel {
+    inline-size: 14rem;
+    text-align: start;
+}
+
+.stem-home .courselist .stem-class-options li > a {
+    font-family: inherit;
+}
+
 .stem-home .courselist .stem-class-status {
     display: flex;
     flex-wrap: wrap;

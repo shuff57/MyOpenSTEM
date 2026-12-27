@@ -957,30 +957,6 @@ body.stem-paper-shell .midwrapper details.stem-work-past > summary {
         flex: 1 1 auto;
     }
 
-    /* a student's page: the way to the next student stays on the line of the name, before the three dots */
-    .stem-paper-shell .midwrapper #headergradebook:has(.stem-stu-switch)::before {
-        content: none;
-    }
-
-    .stem-paper-shell .midwrapper #headergradebook > .stem-title-actions:has(> .stem-stu-switch) {
-        display: flex;
-        flex: none;
-        flex-wrap: nowrap;
-        gap: .25rem;
-        margin-block: calc((var(--stem-title-size) * 1.2 - var(--stem-control-height)) / 2) 0;
-    }
-
-    .stem-paper-shell .midwrapper #headergradebook > .stem-title-actions:has(> .stem-stu-switch) > * {
-        order: 0;
-        flex: none;
-        margin: 0;
-    }
-
-    .stem-paper-shell .midwrapper #headergradebook .stem-stu-switch > button {
-        border-color: transparent;
-        background: none;
-    }
-
     /* a link that stands alone, in a list or in a row, is as tall as a button */
     .stem-paper-shell .midwrapper :is(li, td, th, dd, .stem-read-comments, .stem-tool-group, .stem-course-links, .stem-title-actions) > :is(a, button.linkbutton):where(:not(.abutton, .breadcrumb *, .stem-menu *, .dropdown-menu *, .stem-todo *, .question *, .introtext *, .tox *, .mce-content-body *)):only-child,
     .stem-paper-shell .midwrapper :is(.stem-tool-group, .stem-course-links, .stem-gradebook-actions) a {

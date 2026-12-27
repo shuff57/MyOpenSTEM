@@ -99,6 +99,7 @@ $(function() {
 		var val = 1*$(this).val();
 		if (val != gbmod.pts) {
 			var gbmode = gbSetField(gbmodebase, "showpercents", val);
+			$(".stem-gb-points").prop("hidden", val != 0); // the Grade column keeps its percent beside them
 			if (val == 0) { //show points
 				$("*[data-ptv]").each(function() {
 					$(this).text($(this).attr("data-ptv"));
@@ -464,6 +465,13 @@ function stemGradebook() {
 			open.closest("details").open = false;
 			filter.open = true;
 			filter.querySelector("select").focus();
+		});
+		// closed again with its button out of sight: the keyboard goes back to the dots it came from
+		filter.addEventListener("toggle", function () {
+			var at = document.activeElement;
+			if (!filter.open && getComputedStyle(said).visibility === "hidden" && (at === document.body || filter.contains(at))) {
+				open.closest("details").querySelector("summary").focus({preventScroll: true});
+			}
 		});
 	}
 	count();

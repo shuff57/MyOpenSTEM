@@ -431,7 +431,10 @@ def check_teacher_screens_lead(browser):
             assert page.locator(".breadcrumb > a").last.inner_text() == back, (start, page.locator(".breadcrumb").inner_text())
         go(page, "/course/gradebook.php?cid=1&stu=6")
         name, pages = page.locator("h1").bounding_box(), page.locator("#nextstu").bounding_box()
-        assert pages["y"] < name["y"] + name["height"], "%s: the way to the next student is not on the line of the name" % size
+        if size == "laptop":
+            assert pages["y"] < name["y"] + name["height"], "the way to the next student is not on the line of the name"
+        else:  # a phone gives that line to the name
+            assert name["y"] + name["height"] <= pages["y"] <= name["y"] + name["height"] + 40, (name, pages)
         work = page.locator("#myTable tbody th").all_inner_texts()
         assert [text.strip() for text in work] == ["Explain your reasoning", "Slope and intercept quiz", "Linear equations practice",
                                                    "Inequalities homework"], work
@@ -457,6 +460,128 @@ def check_teacher_screens_lead(browser):
     page.mouse.click(cell["x"] + cell["width"] / 2, cell["y"] + cell["height"] / 2)  # anywhere in the row opens the student
     page.wait_for_url("**/gradebook.php?cid=1&stu=6&from=listusers")
     context.close()
+
+
+def check_teacher_facts_stay(browser):
+    """Points beside the percent, icons that open what they say, no due date on an offline grade, whole words in a long
+    name, and a phone's Filter that the keyboard meets only where it can be seen."""
+    try:
+        database("UPDATE imas_users SET FirstName='Christopher',LastName='Montgomery-Vanderbilt' WHERE id=7",
+                 "UPDATE imas_students SET timelimitmult=1.5 WHERE courseid=1 AND userid=7",
+                 "UPDATE imas_students SET locked=UNIX_TIMESTAMP()-9 WHERE courseid=1 AND userid=8",
+                 "INSERT INTO imas_gbitems (id,courseid,name,points,showdate,gbcategory,outcomes) VALUES (71,1,'Paper quiz',10,UNIX_TIMESTAMP()-86400,0,'')")
+        context, page = open_page(browser, "laptop", "rrivera")
+        go(page, "/course/gradebook.php?cid=1")
+        points = re.compile(r"\b\d+(\.\d+)? of \d+\b")
+
+        def grades(with_points):
+            cells = page.locator("#myTable tbody tr:not(.stem-gb-average) .stem-gb-total")
+            cells.first.wait_for()
+            for cell in cells.all():
+                said = cell.inner_text()
+                assert re.search(r"\d+%", said) and bool(points.search(said)) == with_points, (with_points, said)
+                assert cell.bounding_box()["height"] <= 48, "a grade takes two lines: " + said
+            average = page.locator("#myTable .stem-gb-average .stem-gb-total").inner_text()
+            assert "%" in average and not points.search(average), average
+
+        def show(which):
+            page.locator("#stem-gb-filter > summary").click()
+            page.get_by_text("Display options").click()
+            with page.expect_response("**setgbmodeonly=true**"):
+                page.locator("#gb-display-options").get_by_label(which, exact=True).check()
+            page.keyboard.press("Escape")
+
+        grades(True)
+        show("Percent")
+        grades(False)
+        go(page, "/course/gradebook.php?cid=1")
+        grades(False)
+        show("Points")
+        grades(True)
+        heads = [" ".join(head.split()) for head in page.locator("#myTable thead th:visible").all_inner_texts()]
+        paper = next(head for head in heads if "Paper quiz" in head)
+        assert "10 pts" in paper and "Due" not in paper, "the day students see it is called a due date: " + paper
+        assert any("Due" in head for head in heads), heads
+        context.close()
+
+        for size, width in (("laptop", 1280), ("laptop", 768), ("laptop", 601), ("phone", 390)):
+            context, page = open_page(browser, size, "rrivera")
+            page.set_viewport_size({"width": width, "height": 800})
+            for who, sign in (("Montgomery", "Has a time limit or latepass multiplier set"), ("Whitfield", "Locked")):
+                go(page, "/course/listusers.php?cid=1")
+                page.locator("#myTable tbody tr", has_text=who).get_by_role("img", name=sign).click()
+                page.wait_for_url("**/listusers.php?cid=1&chgstuinfo=true&uid=*")
+            context.close()
+
+        for width in (360, 390):
+            context, page = open_page(browser, "phone", "rrivera")
+            page.set_viewport_size({"width": width, "height": 800})
+            go(page, "/course/gradebook.php?cid=1&stu=7")
+            lines = page.locator("h1").evaluate("""h => { const text = document.createTreeWalker(h, NodeFilter.SHOW_TEXT), words = [];
+                while (text.nextNode()) for (const word of text.currentNode.data.matchAll(/[^\\s-]+/g)) {
+                    const range = document.createRange();
+                    range.setStart(text.currentNode, word.index); range.setEnd(text.currentNode, word.index + word[0].length);
+                    words.push([word[0], new Set([...range.getClientRects()].map(r => Math.round(r.top))).size]); }
+                return words; }""")
+            assert [word for word, _ in lines] == ["Christopher", "Montgomery", "Vanderbilt"] and all(n == 1 for _, n in lines), lines
+            assert overflow(page) <= 0, "%d: a long name makes the page scroll sideways" % width
+            edge = page.locator(".stem-standing").bounding_box()
+            for way in page.locator(".stem-standing > .stem-help-do > *").all():
+                box = way.bounding_box()
+                assert box["x"] + box["width"] <= edge["x"] + edge["width"], "%d: %s leaves its card" % (width, way.inner_text())
+            context.close()
+
+        context, page = open_page(browser, "phone", "rrivera")
+        go(page, "/course/gradebook.php?cid=1")
+        dots = page.locator("#headergradebook .stem-menu-button:not(#stem-gb-filter) > summary")
+        page.get_by_role("link", name=re.compile("^Grade work")).focus()
+        met = []
+        while "stem-gb-pick" not in met and len(met) < 12:
+            page.keyboard.press("Tab")
+            met.append(page.evaluate("() => { const at = document.activeElement; return at.id || at.parentElement.id || at.className || at.tagName; }"))
+        assert "stem-gb-pick" in met and "stem-gb-filter" not in met, "the keyboard stops at a button nobody sees: %s" % met
+        dots.click()
+        page.get_by_role("link", name="Filter", exact=True).click()
+        assert page.locator("#stem-gb-filter > .stem-tool-panel").is_visible()
+        page.keyboard.press("Escape")
+        assert not page.locator("#stem-gb-filter > .stem-tool-panel").is_visible()
+        page.wait_for_function("dots => dots === document.activeElement", arg=dots.element_handle())
+        context.close()
+
+        context, page = open_page(browser, "phone", "nalvarez")
+        page.set_viewport_size({"width": 360, "height": 800})
+        go(page, "/course/course.php?cid=2")
+        step = page.locator(".stem-setup-rows > li", has_text="Make an assignment")
+        name = step.locator(".stem-step-name")
+        assert name.evaluate("name => name.scrollWidth <= name.clientWidth || getComputedStyle(name).display === 'inline'")
+        assert name.evaluate("""name => { const text = name.firstChild, range = document.createRange(), at = text.data.indexOf('assignment');
+            range.setStart(text, at); range.setEnd(text, at + 10); return range.getClientRects().length; }""") == 1, "assignment is cut in two"
+        button, row = step.locator("a.abutton").bounding_box(), step.bounding_box()
+        assert button["x"] + button["width"] <= row["x"] + row["width"] + .5 and overflow(page) <= 0, (button, row)
+        context.close()
+    finally:
+        restore()
+
+
+def check_teacher_with_few_rights(browser):
+    """A teacher who may not make classes still gets from home to the students and the gradebook, own class or not."""
+    try:
+        for rights, owner in ((20, 2), (20, 3), (15, 2), (15, 3), (40, 2), (40, 3)):
+            database("UPDATE imas_users SET rights=%d WHERE id=2" % rights, "UPDATE imas_courses SET ownerid=%d WHERE id=1" % owner)
+            for size in ("phone", "laptop"):
+                context, page = open_page(browser, size, "rrivera")
+                for name, there in (("Students", "listusers.php"), ("Gradebook", "gradebook.php")):
+                    go(page, "/index.php")
+                    more = page.locator(".courselist-teach > li", has_text="Algebra 1 - Period 3").locator(".stem-course-options, .stem-class-options > summary")
+                    assert more.count() == 1, "rights %d, owner %d: %d menus" % (rights, owner, more.count())
+                    more.click()
+                    page.locator(".courselist-teach a:visible").filter(has_text=re.compile("^%s$" % name)).click()
+                    page.wait_for_url("**/course/%s?cid=1" % there)
+                    if rights >= 20:  # below that the class itself lets nobody in as a teacher, and says so there
+                        assert page.locator("#myTable tbody tr").count() >= 8, (rights, owner, size, name)
+                context.close()
+    finally:
+        restore()
 
 
 def check_may_need_help(browser):
