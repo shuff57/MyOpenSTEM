@@ -40,7 +40,7 @@
 
     <div class="stem-tail" data-kind="t" data-df="12">$answerbox[2]</div>
 
-**Place a value.** Wrap one `number` part. Use a positive step, default 1, that divides the range into at most 200 equal steps. Every correct value must fall on a stop in every version. Students can tap, drag or type.
+**Place a value.** Wrap one `number` part. Use a positive step, default 1, that divides the range into at most 200 equal steps. In each version the value at the requested precision must fall on a stop and earn full credit. Students can tap, drag or type.
 
     <div class="stem-axis" data-min="-4" data-max="4" data-step="0.1">
       <div>Place the z score or enter it to one decimal place. $answerbox[3]</div>
