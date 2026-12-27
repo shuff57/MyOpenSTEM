@@ -259,3 +259,37 @@ function stemFeedbackSign($label = null)
         . '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true" focusable="false"><path d="M2.5 2.5h11v8h-6l-3 3v-3h-2z"/></svg>'
         . ($label === '' ? '' : '<span class="sr-only">' . $label . '</span>') . '</span>';
 }
+
+/**
+ * The save bar at the foot of a form (javascript/stem-save-bar.js): it says from the start whether anything is unsaved.
+ * $button is the attributes of its button, $watch a selector for what it watches where that is not the form around it,
+ * $skip one for boxes that only pick rows and are nothing to save.
+ */
+function stemSaveBar($save = null, $button = 'type="submit"', $watch = '', $skip = '')
+{
+    $says = ['rest' => _('No changes yet'), 'changed' => _('Changes not saved'), 'saving' => _('Saving…'), 'saved' => '✓ ' . _('Saved'),
+        'failed' => _('Not saved. Please try again.')];
+    $html = '<div class="stem-bottom-bar stem-save-bar" data-watch="' . $watch . '" data-skip="' . htmlspecialchars($skip) . '" data-state="rest"';
+    foreach ($says as $state => $words) {
+        $html .= ' data-' . $state . '="' . $words . '"';
+    }
+    return $html . '><span class="stem-save-said" role="status">' . $says['rest'] . '</span> <button class="primary stem-at-rest" ' . $button . '>'
+        . ($save ?? _('Save')) . '</button></div><script src="' . $GLOBALS['staticroot'] . '/javascript/stem-save-bar.js?v=122907" defer></script>';
+}
+
+/** What to call a text on the class page: its title or, where the title is hidden, how it starts. */
+function stemTextName($title, $text)
+{
+    if ($title !== '##hidden##') {
+        return $title;
+    }
+    require_once __DIR__ . '/stemprogress.php';
+    $start = stemAnswerStart((string) $text);
+    return $start === '' ? _('Text without a title') : $start;
+}
+
+/** What the first page after signing in is called, in the header and in the line above a title: a student's is the to-do list. */
+function stemHomeName()
+{
+    return ($GLOBALS['myrights'] ?? 0) > 10 ? _('My classes') : _('Home');
+}

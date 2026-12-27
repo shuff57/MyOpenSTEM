@@ -146,7 +146,7 @@
 				<label>in column <input type=text size=4 name="fullnamecol" value="1" /></label>
 			</span><br class="form" />';
 
-		echo "<div class=submit><input type=submit value=\"Submit\"></div>\n";
+		echo "<div class=submit><input type=submit value=\"Save\"></div>\n";
 
 		echo "</form>";
 
@@ -192,13 +192,13 @@
     }
 	if ($comtype=='instr') {
 		echo " <a href=\"gradebook.php?stu=0&gbmode=".Sanitize::encodeUrlParam($_GET['gbmode'] ?? '')."&cid=$cid\">Gradebook</a> &gt; Teacher notes</div>";
-		echo "<div class=\"cpmid\"><a href=\"gbcomments.php?cid=$cid&stu=$stu&comtype=stu\">Overall feedback</a></div>";
 		echo '<h1>Teacher notes</h1>';
+		echo "<div class=\"cpmid\"><a href=\"gbcomments.php?cid=$cid&stu=$stu&comtype=stu\">Overall feedback</a></div>";
 		echo "<p>These notes will only display on this page and gradebook exports.  They will not be visible to students.</p>";
 	} else {
 		echo " <a href=\"gradebook.php?stu=0&gbmode=". Sanitize::encodeUrlParam($_GET['gbmode'] ?? '')."&cid=$cid\">Gradebook</a> &gt; Overall feedback</div>";
-		echo "<div class=\"cpmid\"><a href=\"gbcomments.php?cid=$cid&stu=$stu&comtype=instr\">Teacher notes</a></div>";
 		echo '<h1>Overall feedback</h1>';
+		echo "<div class=\"cpmid\"><a href=\"gbcomments.php?cid=$cid&stu=$stu&comtype=instr\">Teacher notes</a></div>";
 		echo "<p>This feedback displays at the top of the student's gradebook score list.</p>";
 	}
 

@@ -53,15 +53,15 @@ if (!empty($_GET['pickcourse'])) {
     }
 
     $placeinhead = '<script>function setassess() {}</script>'; // footer button is a no-op here
-    $pagetitle = _('Select Course');
+    $pagetitle = _('Select Class');
     $flexwidth = true;
     $nologo = true;
     require_once "../header.php";
-    echo '<h2>' . _('Select a course') . '</h2>';
+    echo '<h2>' . _('Select a class') . '</h2>';
     echo '<ul class="nomark">';
-    echo '<li><a href="assessselect.php?' . $qs . '&sourcecid=' . Sanitize::courseId($cid) . '">' . _('This course') . '</a></li>';
+    echo '<li><a href="assessselect.php?' . $qs . '&sourcecid=' . Sanitize::courseId($cid) . '">' . _('This class') . '</a></li>';
     echo '</ul>';
-    echo '<p><b>' . _('Other Courses') . '</b></p>';
+    echo '<p><b>' . _('Other Classes') . '</b></p>';
     echo '<ul class="nomark">';
     $hidden = [];
     if (isset($userjson['courseListOrder']['teach'])) {
@@ -79,7 +79,7 @@ if (!empty($_GET['pickcourse'])) {
     }
     echo '</ul>';
     if (count($hidden) > 0) {
-        echo '<p><b>' . _('Hidden Courses') . '</b></p>';
+        echo '<p><b>' . _('Hidden classes') . '</b></p>';
         echo '<ul class="nomark">';
         foreach ($hidden as $course) {
             printCourseLink($course, $qs);
@@ -179,18 +179,18 @@ $placeinhead = '<script>
 </style>';
 $flexwidth = true;
 $nologo = true;
-$pagetitle = _('Select Assessment');
+$pagetitle = _('Select Assignment');
 require_once "../header.php";
 
 echo '<p>'._('Check:') . ' <button type="button" class="linkbutton" onclick="checkall()">',_('All'),'</button> <button type="button" class="linkbutton" onclick="uncheckall(); return false">',_('None'),'</button> ';
-echo '<button type="button" onclick="window.location.href=\'assessselect.php?' . $qs . '&pickcourse=1\'">',_('Select from another course'),'</button></p>';
+echo '<button type="button" onclick="window.location.href=\'assessselect.php?' . $qs . '&pickcourse=1\'">',_('Select from another class'),'</button></p>';
 if ($srcname != '') {
-    echo '<p><b>', sprintf(_('Assessments from course: %s'), Sanitize::encodeStringForDisplay($srcname)), '</b></p>';
+    echo '<p><b>', sprintf(_('Assignments from class: %s'), Sanitize::encodeStringForDisplay($srcname)), '</b></p>';
 }
 
 echo '<table class="gb zebra" style="width:100%;table-layout:fixed;"><thead><tr>';
 echo '<th style="width:1.4em"><span class="sr-only">',_('Select'),'</span></th>';
-echo '<th>',_('Assessment'),'</th>';
+echo '<th>',_('Assignment'),'</th>';
 echo '</tr>';
 echo '</thead><tbody>';
 
@@ -207,6 +207,6 @@ foreach ($page_assessmentList as $i=>$assess) {
 }
 echo '</tbody></table>';
 
-echo '<p><button type="button" onclick="setassess()">',_('Use Assessments'),'</button></p>';
+echo '<p><button type="button" onclick="setassess()">',_('Use Assignments'),'</button></p>';
 
 require_once '../footer.php';

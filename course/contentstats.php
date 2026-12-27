@@ -102,7 +102,7 @@ if (!isset($teacherid) && !isset($tutorid)) {
 //*** begin HTML output***/
 $placeinhead = '<script type="text/javascript">
 function sendMsg(tolist) {
-	GB_show("Send Message", "masssend.php?embed=true&nolimit=true&cid="+cid+"&to="+tolist, 760,"auto");
+	GB_show("Send message", "masssend.php?embed=true&nolimit=true&cid="+cid+"&to="+tolist, 760,"auto");
 }
 </script>';
 require_once "../header.php";
@@ -147,8 +147,8 @@ if ($overwritebody) {
 				$notviewIDs[] = $stu;
 			}
 		}
-		$viewedBtn = '<button type="button" class="linkbutton small" onclick="sendMsg(\''.implode('-', $didviewIDs).'\');return false;">'._('Send Message').'</button>';
-		$notviewedBtn = '<button type="button" class="linkbutton small" onclick="sendMsg(\''.implode('-', $notviewIDs).'\');return false;">'._('Send Message').'</button>';
+		$viewedBtn = '<button type="button" class="linkbutton small" onclick="sendMsg(\''.implode('-', $didviewIDs).'\');return false;">'._('Send message').'</button>';
+		$notviewedBtn = '<button type="button" class="linkbutton small" onclick="sendMsg(\''.implode('-', $notviewIDs).'\');return false;">'._('Send message').'</button>';
 
 		echo '<h3>'.$descrips[$ident].'</h3>';
 		echo '<table class="gb"><thead>';

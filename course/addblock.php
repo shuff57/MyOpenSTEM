@@ -36,10 +36,10 @@ function buildExistBlocksArray($items,$parent) {
 //set some page specific variables and counters
 $overwriteBody = 0;
 $body = "";
-$pagetitle = isset($_GET['id']) ? _('Modify Block') : _('Add Block');
+$pagetitle = isset($_GET['id']) ? _('Edit folder') : _('Add folder');
 $cid = Sanitize::courseId($_GET['cid'] ?? 0);
 $curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a>";
-$curBreadcrumb .= "&gt; $pagetitle";
+$curBreadcrumb .= " &gt; $pagetitle";
 
 if (isset($_GET['tb'])) {
 	$totb = $_GET['tb'];
@@ -282,7 +282,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		}
 		$fixedheight = $blockitems[$existingid]['fixedheight'] ?? 0;
 		$grouplimit = $blockitems[$existingid]['grouplimit'] ?? [];
-		$savetitle = _("Save Changes");
+		$savetitle = _("Save");
 
 
 	} else { //teacher adding new block, load form with default data
@@ -305,7 +305,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		$stm = $DBH->prepare("SELECT itemorder FROM imas_courses WHERE id=:id");
 		$stm->execute(array(':id'=>$cid));
 		$items = unserialize($stm->fetchColumn(0));
-		$savetitle = _("Create Block");
+		$savetitle = _("Save");
 	}
 
 	//set some default data for use with either the add or modify form
@@ -472,16 +472,16 @@ if ($overwriteBody==1) {
 	<BR class=form>
 	<span class=form id="showlabel"><?php echo _('Show'); ?>:</span>
 	<span class=formright role=radiogroup aria-labelledby="showlabel">
-		<label><input type=radio name="avail" value="0" <?php writeHtmlChecked($avail,0);?>/><?php echo _('Hide'); ?> <span class=small>(<?php echo _('this will hide all items in the block from the gradebook'); ?>)</span></label><br/>
-		<label><input type=radio name="avail" value="1" <?php writeHtmlChecked($avail,1);?>/><?php echo _('Show by Dates'); ?></label><br/>
-		<label><input type=radio name="avail" value="2" <?php writeHtmlChecked($avail,2);?>/><?php echo _('Show Always'); ?></label>
+		<label><input type=radio name="avail" value="0" <?php writeHtmlChecked($avail,0);?>/><?php echo _('Hide'); ?> <span class=small>(<?php echo _('nothing in it shows in the gradebook'); ?>)</span></label><br/>
+		<label><input type=radio name="avail" value="1" <?php writeHtmlChecked($avail,1);?>/><?php echo _('Show between dates'); ?></label><br/>
+		<label><input type=radio name="avail" value="2" <?php writeHtmlChecked($avail,2);?>/><?php echo _('Show always'); ?></label>
 	</span><br class="form"/>
 
 	<div id="datediv">
-	<span class=form id="availafterlabel"><?php echo _('Available After'); ?>:</span>
+	<span class=form id="availafterlabel"><?php echo _('Show from'); ?>:</span>
 	<span class=formright role=radiogroup aria-labelledby="availafterlabel">
 		<label><input type=radio name="sdatetype" value="0" <?php  writeHtmlChecked($startdate,0) ?>/>
-		<?php echo _('Always until end date'); ?></label><br/>
+		<?php echo _('The start'); ?></label><br/>
 		<label><input type=radio name="sdatetype" value="now"/> <?php echo _('Now'); ?></label><br/>
 		<label><input type=radio name="sdatetype" value="sdate" <?php  writeHtmlChecked($startdate,0,1) ?>/>
 		<span class="sr-only"><?php echo _('the following date'); ?></label>
@@ -493,10 +493,10 @@ if ($overwriteBody==1) {
 	</span>
 	<BR class=form>
 
-	<span class=form id="availuntillabel"><?php echo _('Available Until'); ?>:</span>
+	<span class=form id="availuntillabel"><?php echo _('Show until'); ?>:</span>
 	<span class=formright role=radiogroup aria-labelledby="availuntillabel">
 		<label><input type=radio name="edatetype" value="2000000000" <?php writeHtmlChecked($enddate,'2000000000') ?>/>
-		<?php echo _('Always after start date'); ?></label><br/>
+		<?php echo _('For good'); ?></label><br/>
 		<label><input type=radio name="edatetype" value="edate"  <?php writeHtmlChecked($enddate,'2000000000',1) ?>/>
 		<span class="sr-only"><?php echo _('the following date'); ?></label>
 		<input type=text class=dateinput name=edate value="<?php echo $edate;?>"
@@ -508,94 +508,94 @@ if ($overwriteBody==1) {
 	<BR class=form>
 	</div>
 	<div class="availbh">
-	<span class=form id="whenavaillabel"><?php echo _('When available'); ?>:</span>
+	<span class=form id="whenavaillabel"><?php echo _('While it shows'); ?>:</span>
 	<span class=formright role=radiogroup aria-labelledby="whenavaillabel">
-		<label><input type=radio name=availbeh value="O" <?php writeHtmlChecked($availbeh,'O')?> /><?php echo _('Show Expanded'); ?></label><br/>
-		<label><input type=radio name=availbeh value="C" <?php writeHtmlChecked($availbeh,'C')?> /><?php echo _('Show Collapsed'); ?></label><br/>
-		<label><input type=radio name=availbeh value="F" <?php writeHtmlChecked($availbeh,'F')?> /><?php echo _('Show as Folder'); ?></label><br/>
-		<label><input type=radio name=availbeh value="T" <?php writeHtmlChecked($availbeh,'T')?> /><?php echo _('Show as TreeReader'); ?></label>
+		<label><input type=radio name=availbeh value="O" <?php writeHtmlChecked($availbeh,'O')?> /><?php echo _('Open, with everything in it'); ?></label><br/>
+		<label><input type=radio name=availbeh value="C" <?php writeHtmlChecked($availbeh,'C')?> /><?php echo _('Closed, and it opens in place'); ?></label><br/>
+		<label><input type=radio name=availbeh value="F" <?php writeHtmlChecked($availbeh,'F')?> /><?php echo _('As a page of its own'); ?></label><br/>
+		<label><input type=radio name=availbeh value="T" <?php writeHtmlChecked($availbeh,'T')?> /><?php echo _('As a book, with a list at the side'); ?></label>
 	</span><br class=form />
 	</div>
 	<div class="navail">
-	<span class=form id="whennotavaillabel"><?php echo _('When not available'); ?>:</span>
+	<span class=form id="whennotavaillabel"><?php echo _('Before and after'); ?>:</span>
 	<span class=formright role=radiogroup aria-labelledby="whennotavaillabel">
-		<label><input type=radio name=showhide value="H" <?php writeHtmlChecked($showhide,'H') ?> /><?php echo _('Hide from Students'); ?></label><br/>
-		<label><input type=radio name=showhide value="S" <?php writeHtmlChecked($showhide,'S') ?> /><?php echo _('Show Collapsed/as folder'); ?></label>
+		<label><input type=radio name=showhide value="H" <?php writeHtmlChecked($showhide,'H') ?> /><?php echo _('Hide it'); ?></label><br/>
+		<label><input type=radio name=showhide value="S" <?php writeHtmlChecked($showhide,'S') ?> /><?php echo _('Show its name'); ?></label>
 	</span><br class=form />
 	</div>
 	<div class="availbh">
-	<span class=form><label for="contentbehavior"><?php echo _('For assignments within this block, when they are not available'); ?>:</span>
+	<span class=form><label for="contentbehavior"><?php echo _('Assignments in it that are not open'); ?>:</span>
 	<span class=formright>
 	<?php
 		writeHtmlSelect('contentbehavior',array(0,1,2,3),array(
 			_('Hide'),
-			_('Show greyed out before start date, hide after end date'),
-			_('Hide before start date, show greyed out after end date'),
-			_('Show greyed out before and after'),
+			_('Show in grey before they open, hide after they close'),
+			_('Hide before they open, show in grey after they close'),
+			_('Show in grey before and after'),
 		), $contentbehavior);
 	?>
 	</span><br class=form />
 	<div class="expando">
-	<span class="form" id="heightlabel1"><?php echo _('If expanded, limit height to'); ?>:</span>
+	<span class="form" id="heightlabel1"><?php echo _('Tallest it can be'); ?>:</span>
 	<span class="formright">
 	<input type="text" name="fixedheight" size="4" value="<?php if ($fixedheight>0) {echo Sanitize::onlyInt($fixedheight);};?>" aria-labelledby="heightlabel1 heightlabel2"/>
-	 <span id="heightlabel2"><?php echo _('pixels (blank for no limit)'); ?></span>
+	 <span id="heightlabel2"><?php echo _('pixels (empty for no limit)'); ?></span>
 	</span><br class="form" />
 	</div>
-	<span class="form"><label for="grouplimit[]"><?php echo _('Restrict access to students in section'); ?></label>:</span>
+	<span class="form"><label for="grouplimit[]"><?php echo _('Only for these sections'); ?></label>:</span>
 	<span class="formright">
 	<?php writeHtmlSelect('grouplimit[]',$page_sectionlistval,$page_sectionlistlabel,$grouplimit,null,null,' multiple'); ?>
 	</span><br class="form" />
 
-	<span class=form id="quicklabel1"><?php echo _('Quick Links'); ?>:</span>
+	<span class=form id="quicklabel1"><?php echo _('Quick links'); ?>:</span>
 	<span class=formright>
 	<input type=checkbox name=innav value="1" <?php writeHtmlChecked($innav,'1') ?> aria-labelledby="quicklabel1 quicklabel2" /> 
-	 <span id="quicklabel2"><?php echo _('List block in student left navigation'); ?></span>
+	 <span id="quicklabel2"><?php echo _('List this folder in the students’ menu'); ?></span>
 	</span><br class=form />
 
 	<span class=form id="publabel1"><?php echo _('Public'); ?>:</span>
 	<span class=formright>
 	<input type=checkbox name=public value="1" <?php writeHtmlChecked($public,'1') ?> aria-labelledby="publabel1 publabel2" /> 
-	 <span id="publabel2"><?php echo _('Make items publicly accessible'); ?></span><sup>*</sup>
+	 <span id="publabel2"><?php echo _('Anyone can see what is in it, without signing in'); ?></span><sup>*</sup>
 	</span><br class=form />
 
 
-	<span class=form id="colorlabel"><?php echo _('Block colors'); ?>:</span>
+	<span class=form id="colorlabel"><?php echo _('Colors'); ?>:</span>
 	<span class=formright role=radiogroup aria-labelledby="colorlabel">
-	<label><input type=radio name="colors" value="def" <?php  writeHtmlChecked($usedef,1) ?> /><?php echo _('Use defaults'); ?></label><br/>
-	<label><input type=radio name="colors" value="copy" <?php writeHtmlChecked($usedef,2) ?> /><?php echo _('Copy colors from block'); ?></label>:
+	<label><input type=radio name="colors" value="def" <?php  writeHtmlChecked($usedef,1) ?> /><?php echo _('The usual ones'); ?></label><br/>
+	<label><input type=radio name="colors" value="copy" <?php writeHtmlChecked($usedef,2) ?> /><?php echo _('The same as'); ?></label>:
 
 	<?php
-	writeHtmlSelect("copycolors",$existBlocksVals,$existBlocksLabels,null,null,null,'aria-label="' . _('Block to copy colors from') . '"');
+	writeHtmlSelect("copycolors",$existBlocksVals,$existBlocksLabels,null,null,null,'aria-label="' . _('folder to copy colors from') . '"');
 	?>
 
 	<br />&nbsp;<br/>
-	<label><input type=radio name="colors" id="colorcustom" value="custom" <?php if ($usedef==0) {echo "CHECKED";}?> /><?php echo _('Use custom'); ?></label>
+	<label><input type=radio name="colors" id="colorcustom" value="custom" <?php if ($usedef==0) {echo "CHECKED";}?> /><?php echo _('My own'); ?></label>
 	<table class="coloropts" role="presentation" style="display: inline; border-collapse: collapse; margin-left: 15px;" aria-hidden=true>
 		<tr>
 			<td id="ex1" style="border: 1px solid #000;background-color:
 			<?php echo $titlebg;?>;color:<?php echo $titletxt;?>;">
-			<?php echo _('Sample Title Cell'); ?></td>
+			<?php echo _('Title'); ?></td>
 		</tr>
 		<tr class="expando">
 			<td id="ex2" style="border: 1px solid #000;background-color:
-			<?php echo $bi;?>;">&nbsp;<?php echo _('sample content cell'); ?></td>
+			<?php echo $bi;?>;">&nbsp;<?php echo _('what is in it'); ?></td>
 		</tr>
 	</table>
 	<br class="coloropts"/>
 	<table class="coloropts" role="presentation" style=" margin-left: 30px;">
 		<tr>
-			<td><label for=titlebg><?php echo _('Title Background'); ?></label>: </td>
+			<td><label for=titlebg><?php echo _('Behind the title'); ?></label>: </td>
 			<td><input type=text id="titlebg" name="titlebg" value="<?php echo $titlebg;?>" /> <span id=titlebgerr class=noticetext></span>
 			</td>
 		</tr>
 		<tr>
-			<td><label for=titletxt><?php echo _('Title Text'); ?></label>: </td>
+			<td><label for=titletxt><?php echo _('Title'); ?></label>: </td>
 			<td><input type=text id="titletxt" name="titletxt" value="<?php echo $titletxt;?>" /> <span id=titletxterr class=noticetext></span> <span id=titlecolorerr class=noticetext></span>
 			</td>
 		</tr>
 		<tr class="expando">
-			<td><label for=bi><?php echo _('Items Background'); ?></label>: </td>
+			<td><label for=bi><?php echo _('Behind the rest'); ?></label>: </td>
 			<td><input type=text id="bi" name="bi" value="<?php echo $bi;?>" /> <span id=bierr class=noticetext></span>
 			</td>
 		</tr>
@@ -605,16 +605,14 @@ if ($overwriteBody==1) {
 	</div>
 	<div class=submit><input type=submit value="<?php echo $savetitle?>"></div>
 </form>
-<p class="small"><sup>*</sup>If a parent block is set to be publicly accessible, this block will automatically be publicly accessible, regardless of your selection here.<br/>
-Items from publicly accessible blocks can viewed without logging in at <?php echo $GLOBALS['basesiteurl'] ?>/course/public.php?cid=<?php echo $cid; ?>.<br/>
-Note that assessments are never publicly accessible.</p>
+<p><sup>*</sup> <?php echo _('Public folders are at'); ?> <?php echo $GLOBALS['basesiteurl'] ?>/course/public.php?cid=<?php echo $cid; ?>. <?php echo _('A folder inside a public one is public too. Assignments never are.'); ?></p>
 
 
 
 <?php
 if (isset($blockitems)) {
 	echo '<input type="hidden" name="blockid" value="'.Sanitize::encodeStringForDisplay($blockitems[$existingid]['id']).'"/>';
-	echo '<p class="small">Block ID: '.Sanitize::encodeStringForDisplay($blockitems[$existingid]['id']).'</p>';
+	echo '<p class="small">Folder ID: '.Sanitize::encodeStringForDisplay($blockitems[$existingid]['id']).'</p>';
 }
 echo '<p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p>';
 }

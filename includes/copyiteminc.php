@@ -69,7 +69,9 @@ function copyitem($itemid, $gbcats = false, $sethidden = false)
         $stm->execute(array(':id' => $typeid));
         $row = $stm->fetch(PDO::FETCH_ASSOC);
         if ($sethidden) {$row['avail'] = 0;}
-        $row['title'] .= $_POST['append'];
+        if ($row['title'] !== '##hidden##') { // the mark of a hidden title, not a name to add to
+            $row['title'] .= $_POST['append'];
+        }
         $fileorder = $row['fileorder'];
         $query = "INSERT INTO imas_inlinetext (courseid,title,text,startdate,enddate,avail,oncal,caltag,isplaylist) ";
         $query .= "VALUES (:courseid,:title,:text,:startdate,:enddate,:avail,:oncal,:caltag,:isplaylist)";

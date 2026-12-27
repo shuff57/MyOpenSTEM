@@ -23,7 +23,7 @@ $a11ymode = 0;
 	//CHECK PERMISSIONS AND SET FLAGS
 if ($myrights<20) {
  	$overwriteBody = 1;
-	$body = _("You need to log in as a teacher to access this page");
+	$body = _("You need to sign in as a teacher to access this page");
 } else {
 	//data manipulation here
     $useeditor = "noinit";
@@ -633,9 +633,9 @@ if ($overwriteBody==1) {
     echo '<span class="small subdued">'._('Generated in ').round(1000*$gentime).'ms</span> ';
   if ($line['ownerid'] == $userid) {
     echo '<a href="moddataset.php?cid='. Sanitize::courseId($cid) . '&id=' . Sanitize::onlyInt($qsetid).'" target="_blank">';
-    echo _('Edit Question') . '</a>';
+    echo _('Edit question') . '</a>';
   } else {
-	  echo "<button type=\"button\" class=\"linkbutton\" onclick=\"GB_show('$sendtitle','$imasroot/course/sendmsgmodal.php?sendtype=$sendtype&cid=" . Sanitize::courseId($sendcid) . '&quoteq='.Sanitize::encodeUrlParam("0-{$qsetid}-{$seed}-reperr-{$assessver}"). "',800,'auto',true,'',null,{label:'"._('Send Message')."',func:'sendmsg'})\">$sendtitle</button> "._("to report problems");
+	  echo "<button type=\"button\" class=\"linkbutton\" onclick=\"GB_show('$sendtitle','$imasroot/course/sendmsgmodal.php?sendtype=$sendtype&cid=" . Sanitize::courseId($sendcid) . '&quoteq='.Sanitize::encodeUrlParam("0-{$qsetid}-{$seed}-reperr-{$assessver}"). "',800,'auto',true,'',null,{label:'"._('Send message')."',func:'sendmsg'})\">$sendtitle</button> "._("to report problems");
   }
   echo '</p>';
 

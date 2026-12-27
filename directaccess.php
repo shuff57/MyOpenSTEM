@@ -47,15 +47,15 @@
         list($enrollkey,$deflatepass,$allowunenroll,$msgset) = $stm->fetch(PDO::FETCH_NUM) ?: [null,null,null,null];
         $ekey2 = trim(Sanitize::onlyString($_POST['ekey2'] ?? ''));
         if ($enrollkey === null) {
-            $page_newaccounterror .= _('Invalid course ID');
+            $page_newaccounterror .= _('Invalid class ID');
 		} else if (($allowunenroll&2)==2) {
-            $page_newaccounterror .= _('Course is closed for self enrollment.  Contact your instructor for access.');
+            $page_newaccounterror .= _('Class is closed for self enrollment.  Contact your instructor for access.');
         } else if (strlen($enrollkey)>0 && $ekey2=='') {
-			$page_newaccounterror .= _("Please provide the enrollment key");
+			$page_newaccounterror .= _("Please provide the class key");
 		} else if (strlen($enrollkey)>0) {
             $keylist = array_map('trim',explode(';',$enrollkey));
             if (($p = array_search(strtolower($ekey2), array_map('strtolower', $keylist))) === false) {
-				$page_newaccounterror .= _("Enrollment key is invalid.");
+				$page_newaccounterror .= _("Class key is invalid.");
 			} else {
                 $_POST['ekey'] = $keylist[$p];
                 $_POST['ekey2'] = $keylist[$p];
@@ -124,7 +124,7 @@
 
 				echoSimplePageStart(_('Notice'));
 				echo _("Registration recorded.  You should shortly receive an email with confirmation instructions.");
-				echo "<a href=\"$imasroot/directaccess.php?cid=$cid\">",_("Back to login page"),"</a>\n";
+				echo "<a href=\"$imasroot/directaccess.php?cid=$cid\">",_("Back to sign-in page"),"</a>\n";
 				echoSimplePageEnd();
 				exit;
 			} else {
@@ -155,7 +155,7 @@
             if (($allowunenroll&2)==2) {
                 require_once "header.php";
                 echo "<h1>" . Sanitize::encodeStringForDisplay($coursename) . "</h1>";
-                echo '<p>'._('Course is closed for self enrollment.  Contact your instructor for access.').'</p>';
+                echo '<p>'._('Class is closed for self enrollment.  Contact your instructor for access.').'</p>';
                 require_once "footer.php";
                 exit;
             } else if (strlen($enrollkey)==0 || (isset($_REQUEST['ekey']) && is_string($_REQUEST['ekey']) && in_array($reqekey, $keylist))) {
@@ -177,8 +177,8 @@
 				require_once "header.php";
 				echo "<h1>" . Sanitize::encodeStringForDisplay($coursename) . "</h1>";
 				echo '<form method="post" action="directaccess.php?cid='.$cid.'">';
-				echo '<p>',_('Incorrect enrollment key.  Try again.'),'</p>';
-				echo "<p>",_("Course Enrollment Key:"),"  <input type=text name=\"ekey\"></p>";
+				echo '<p>',_('Incorrect class key.  Try again.'),'</p>';
+				echo "<p>",_("Class key:"),"  <input type=text name=\"ekey\"></p>";
 				echo "<p><input type=\"submit\" value=\"",_("Submit"),"\"></p>";
 				echo "</form>";
 				require_once "footer.php";
@@ -199,13 +199,13 @@
 		}
 
 		if (isset($CFG['GEN']['directaccessincludepath'])) {
-			$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/".$CFG['GEN']['directaccessincludepath']."infopages.css?v=122701\" type=\"text/css\">\n";
+			$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/".$CFG['GEN']['directaccessincludepath']."infopages.css?v=122906\" type=\"text/css\">\n";
 		} else {
-			$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/infopages.css?v=122701\" type=\"text/css\">\n";
+			$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/infopages.css?v=122906\" type=\"text/css\">\n";
 		}
 		$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js?v=102226\" ></script>";
 		if (!empty($CFG['allow_passkeys'])) {
-			$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/passkey-login.js?v=121126\" ></script>";
+			$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/passkey-login.js?v=122906\" ></script>";
 		}
 		if (!empty($CFG['allow_google_login'])) {
 			require_once __DIR__ . '/includes/googleoauth.php';
@@ -235,9 +235,9 @@
             echo "Invalid course ID";
 			exit;
 		} else if (($allowunenroll&2)==2) {
-            echo '<p>', _('Course is closed for self enrollment.  Contact your instructor for access.'),'</p>';
+            echo '<p>', _('Class is closed for self enrollment.  Contact your instructor for access.'),'</p>';
             echo '<p><a href="'.$GLOBALS['basesiteurl'].'/index.php">',_('Go to home page'),'</a>. ';
-            echo _('If you are already enrolled, you can log in there.'),'</p>';
+            echo _('If you are already enrolled, you can sign in there.'),'</p>';
             require_once 'footer.php';
             exit;
         }
@@ -259,9 +259,9 @@ if ($enrollkey!='closed') {
 
 <fieldset id="curuser" <?php if ($page_newaccounterror!='') {echo 'style="display:none"';}?>>
 <legend><?php echo _("Already have an account"); ?></legend>
-<p><b><?php echo _("Login"); ?></b>.  <?php echo sprintf(_("If you have an account on %s but are not enrolled in this course, logging in below will enroll you in this course."),$installname) ?></p>
+<p><b><?php echo _("Sign in"); ?></b>.  <?php echo sprintf(_("If you have an account on %s but are not enrolled in this class, logging in below will enroll you in this class."),$installname) ?></p>
 <?php
-	if ($haslogin) {echo '<p style="color: red;">',_('Login Error.  Try Again'),'</p>';}
+	if ($haslogin) {echo '<p style="color: red;">',_('Sign-in Error.  Try Again'),'</p>';}
 ?>
 <span class=form><?php echo $loginprompt;?>:</span><input class="form" type="text" size="15" id="username" name="username" autocomplete="username webauthn"><br class="form">
 <span class=form><?php echo _('Password'); ?>:</span><input class="form" type="password" size="15" id="password" name="password"><br class="form">
@@ -269,17 +269,17 @@ if ($enrollkey!='closed') {
 if (isset($_GET['ekey'])) {
     echo '<input type="hidden" name="ekey" value="'.Sanitize::encodeStringForDisplay($_GET['ekey']).'">';
 } else if (strlen($enrollkey)>0) {
-	echo '<span class=form><label for="ekey">',_('Course Enrollment Key'),':</label></span><input class=form type=text size=12 name="ekey" id="ekey" value="' . (isset($_REQUEST['ekey']) ? Sanitize::encodeStringForDisplay($_REQUEST['ekey']) : "") . '"/><BR class=form>';
+	echo '<span class=form><label for="ekey">',_('Class key'),':</label></span><input class=form type=text size=12 name="ekey" id="ekey" value="' . (isset($_REQUEST['ekey']) ? Sanitize::encodeStringForDisplay($_REQUEST['ekey']) : "") . '"/><BR class=form>';
 }
 ?>
-<div class=submit><input type="submit" value=<?php echo "\"",_("Login and Enroll"),"\"" ?>></div>
+<div class=submit><input type="submit" value=<?php echo "\"",_("Sign in and Enroll"),"\"" ?>></div>
 <?php
 if (!empty($CFG['allow_passkeys'])) {
 ?>
 <div id="passkeyentry" style="display:none">
 <div class="separator"><span><?php echo _('or'); ?></span></div>
 <p id="passkeyerror" class="noticetext" style="display:none"></p>
-<div class=submit><button type=button onclick="loginWithPasskey()"><?php echo _('Login with Passkey'); ?></button></div>
+<div class=submit><button type=button onclick="loginWithPasskey()"><?php echo _('Sign in with Passkey'); ?></button></div>
 <input type="hidden" id="passkeyCredentialId" name="passkeyCredentialId" value="">
 <input type="hidden" id="passkeyClientDataJSON" name="passkeyClientDataJSON" value="">
 <input type="hidden" id="passkeySignature" name="passkeySignature" value="">
@@ -346,12 +346,12 @@ if ($page_newaccounterror!='') {
 	echo '<p class=noticetext>' . Sanitize::encodeStringForDisplay($page_newaccounterror) . '</p>';
 }
 ?>
-<span class=form><label for="SID"><?php echo $longloginprompt;?>:</label></span> <input class=form type=text size=12 id=SID name=SID <?php if (isset($_POST['SID'])) { printf('value="%s"', Sanitize::encodeStringForDisplay($_POST['SID'])); } ?>><BR class=form>
+<span class=form><?php echo getUsernameLabelHtml(); ?></span> <input class=form type=text size=12 aria-describedby="SIDhint" id=SID name=SID <?php if (isset($_POST['SID'])) { printf('value="%s"', Sanitize::encodeStringForDisplay($_POST['SID'])); } ?>><BR class=form>
 <span class=form><label for="pw1"><?php echo _("Choose a password:"); ?></label><?php echo getPasswordHintHtml(); ?></span><input class=form type=password size=20 id=pw1 name=pw1 <?php if (isset($_POST['pw1'])) { printf('value="%s"', Sanitize::encodeStringForDisplay($_POST['pw1'])); } ?>><BR class=form>
 <span class=form><label for="pw2"><?php echo _("Confirm password:"); ?></label></span> <input class=form type=password size=20 id=pw2 name=pw2 <?php if (isset($_POST['pw2'])) { printf('value="%s"', Sanitize::encodeStringForDisplay($_POST['pw2'])); } ?>><BR class=form>
-<span class=form><label for="firstname"><?php echo _("Enter First Name:"); ?></label></span> <input class=form type=text size=20 id=firstname name=firstname autocomplete="given-name" <?php if (isset($_POST['firstname'])) { printf('value="%s"', Sanitize::encodeStringForDisplay($_POST['firstname'])); } ?>><BR class=form>
-<span class=form><label for="lastname"><?php echo _("Enter Last Name:"); ?></label></span> <input class=form type=text size=20 id=lastname name=lastname autocomplete="family-name" <?php if (isset($_POST['lastname'])) { printf('value="%s"', Sanitize::encodeStringForDisplay($_POST['lastname'])); } ?>><BR class=form>
-<span class=form><label for="email"><?php echo _("Enter E-mail address:"); ?></label></span>  <input class=form type=text size=60 id=email name=email autocomplete="email" <?php if (isset($_POST['email'])) { printf('value="%s"', Sanitize::encodeStringForDisplay($_POST['email'])); } ?>><BR class=form>
+<span class=form><label for="firstname"><?php echo _("First name:"); ?></label></span> <input class=form type=text size=20 id=firstname name=firstname autocomplete="given-name" <?php if (isset($_POST['firstname'])) { printf('value="%s"', Sanitize::encodeStringForDisplay($_POST['firstname'])); } ?>><BR class=form>
+<span class=form><label for="lastname"><?php echo _("Last name:"); ?></label></span> <input class=form type=text size=20 id=lastname name=lastname autocomplete="family-name" <?php if (isset($_POST['lastname'])) { printf('value="%s"', Sanitize::encodeStringForDisplay($_POST['lastname'])); } ?>><BR class=form>
+<span class=form><label for="email"><?php echo _("Email:"); ?></label></span>  <input class=form type=text size=60 id=email name=email autocomplete="email" <?php if (isset($_POST['email'])) { printf('value="%s"', Sanitize::encodeStringForDisplay($_POST['email'])); } ?>><BR class=form>
 <?php
 if (isset($_GET['getsid'])) {
 	echo '<span class="form"><label for="code">',_('If you are registered at a Washington Community College, enter your Student ID Number:'),'</label></span><input class="form" type="text" size="20" id="code" name="code"><BR class=form>';
@@ -366,7 +366,7 @@ if (isset($_GET['getsid'])) {
         echo '<input type="hidden" name="ekey2" value="'.Sanitize::encodeStringForDisplay($_GET['ekey']).'">';
     } else if (strlen($enrollkey)>0) {
 ?>
-<span class=form><label for="ekey2"><?php echo _("Course Enrollment Key:"); ?></label></span><input class=form type=text size=12 name="ekey2" id="ekey2" <?php if (isset($_POST['ekey2'])) { printf('value="%s"', Sanitize::encodeStringForDisplay($_POST['ekey2'])); } ?>/><BR class=form>
+<span class=form><label for="ekey2"><?php echo _("Class key:"); ?></label></span><input class=form type=text size=12 name="ekey2" id="ekey2" <?php if (isset($_POST['ekey2'])) { printf('value="%s"', Sanitize::encodeStringForDisplay($_POST['ekey2'])); } ?>/><BR class=form>
 <?php
 	}
 ?>

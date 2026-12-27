@@ -64,7 +64,7 @@ $placeinhead .= '<style type="text/css">
 $pagetitle = _('Activity Report - Sort Students by Activity');
 $curBreadcrumb = $breadcrumbbase;
 $curBreadcrumb .= "<a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-$curBreadcrumb .= "&gt; <a href=\"coursereports.php?cid=$cid\">Course Reports</a> ";
+$curBreadcrumb .= "&gt; <a href=\"coursereports.php?cid=$cid\">Reports</a> ";
 
 
 require_once "../header.php";
@@ -208,7 +208,7 @@ echo '<div class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
 		<p>Students {{ rulePhrases[index] }}
 		<span v-if="results[index].length>0">
 		  <br/>
-		  <button type=button @click="sendMessage(index)">Send Message to Group</button>
+		  <button type=button @click="sendMessage(index)">Send message to Group</button>
 		  <button type=button @click="copyEmails(index)">Copy Emails</button>
 		</span>
 		</p>
@@ -220,7 +220,7 @@ echo '<div class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
 		<p>Remaining students</p>
 		<span v-if="results[results.length-1].length>0">
 		  <br/>
-		  <button type=button @click="sendMessage(results.length-1)">Send Message to Group</button>
+		  <button type=button @click="sendMessage(results.length-1)">Send message to Group</button>
 		  <button type=button @click="copyEmails(results.length-1)">Copy Emails</button>
 		</span>
 		<ul>
@@ -478,7 +478,7 @@ createApp({
 			this.allRules = this.clone(this.ruleSets[this.resultRuleSet].rules);
 		},
 		sendMessage: function(index) {
-			GB_show('Send Message', 'masssend.php?embed=true&nolimit=true&cid='+cid+'&to='+this.resultsStuList[index], 760,'auto');
+			GB_show('Send message', 'masssend.php?embed=true&nolimit=true&cid='+cid+'&to='+this.resultsStuList[index], 760,'auto');
 		},
 		copyEmails: function(index) {
 			GB_show('Emails', 'viewemails.php?cid='+cid+'&ids='+this.resultsStuList[index], 760,'auto');

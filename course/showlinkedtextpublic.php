@@ -112,7 +112,7 @@
 	} else if ($fcid>0) {
 		echo "<div class=right><a href=\"" . Sanitize::url($_SERVER['HTTP_REFERER'] ?? '') . "\">Back</a></div>\n";
 	} else {
-		echo "<div class=right><a href=\"public.php?cid=$cid\">Return to the Public Course Page</a></div>\n";
+		echo "<div class=right><a href=\"public.php?cid=$cid\">Back to the public class page</a></div>\n";
 	}
 	require_once "../footer.php";
 

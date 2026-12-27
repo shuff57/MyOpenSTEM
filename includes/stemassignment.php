@@ -33,16 +33,16 @@ function stemAssignmentHead($cid, $aid, $row, $here, $o = [])
         $tools[] = ['assessonetime.php', _('One-time passwords')];
     }
     $tools[] = [isset($CFG['GEN']['pandocserver']) || ($CFG['GEN']['pandocwasm'] ?? true) !== false ? 'printlayoutword.php' : 'printlayoutbare.php', _('Classic print layout')];
-    $tools[] = ['assessendmsg.php', _('Define End Messages')];
-    $tools[] = ['categorize.php', _('Categorize Questions')];
-    $tools[] = ['findquestion.php', _('Find Question in Course')];
+    $tools[] = ['assessendmsg.php', _('Messages at the end')];
+    $tools[] = ['categorize.php', _('Sort questions into categories')];
+    $tools[] = ['findquestion.php', _('Find a question in this class')];
     if ($new && $row['submitby'] == 'by_assessment') {
-        $tools[] = ['autoexcuse.php', _('Define Auto-Excuse')];
+        $tools[] = ['autoexcuse.php', _('Excuse by score')];
     }
     if (empty($o['taken'])) {
         $tools[] = ['moddataset.php', _('Open advanced question editor')];
     }
-    $tools[] = ['addquestions.php', _('Use Classic Add/Remove')];
+    $tools[] = ['addquestions.php', _('Use the old question page')];
 
     $out = '<div class="pagetitle stem-title-row"><h1 id="assignment-title">' . Sanitize::encodeStringForDisplay($row['name'])
         . '</h1><div class="stem-title-actions stem-beside">' . sprintf($filled, 'a', 'abutton stem-wide-only', $preview)
@@ -61,7 +61,7 @@ function stemAssignmentHead($cid, $aid, $row, $here, $o = [])
     }
     if (!empty($o['taken'])) { // wipes students' work, so it sits with the rare tools
         $out .= '<li><a class="stem-danger-link" href="addquestions2.php?' . $at . '&amp;clearattempts=ask"' . $leave . '>'
-            . _('Clear all student attempts') . '</a></li>';
+            . _('Clear every student’s answers') . '</a></li>';
     }
     $out .= '</ul></nav>' . ($o['panel'] ?? '') . '</div></details></div></div>';
 

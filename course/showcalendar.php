@@ -116,7 +116,7 @@
 	}
 	</style>
 	<?php
-	echo '<script src="'.$staticroot.'/javascript/calendardragndrop.js"></script>';
+	echo '<script src="'.$staticroot.'/javascript/calendardragndrop.js?v=122906"></script>';
 	} //end $editingon block
 	echo '<script>function changeviewcalas(el) {
 		window.location.href = "showcalendar.php?cid='.$cid.'&viewcalas="+el.value;
@@ -138,7 +138,7 @@
 	}
 	if ($viewcalasstu) {
 		echo '<p>'.Sanitize::encodeStringForDisplay(sprintf(_('Viewing calendar for %s'), $stunames[$userid])).'</p>';
-		echo '<a class="abutton" href="showcalendar.php?cid='.$cid.'&amp;viewcalas=0">'._('Return to teacher calendar').'</a>';
+		echo '<a class="abutton" href="showcalendar.php?cid='.$cid.'&amp;viewcalas=0">'._('Back to the teacher calendar').'</a>';
 	 }
 	 if ((isset($teacherid) || $viewcalasstu)) {
 		if (!$editingon && $stunames) {
@@ -153,12 +153,12 @@
 	 }
 	 if ($editingon) {
 		 echo '<p>'.sprintf(_('Drag an event to change its date. Use %s to edit dates with the keyboard or change times.'),
-			'<a href="masschgdates.php?cid='.$cid.'">'._('Mass Change Dates').'</a>').'</p>';
-		 echo '<p>'._('Item Legend:').' <span class="icon-startdate"></span>'. _('Available After date');
-		 echo ', <span class="icon-enddate"></span> '. _('Available Until (Due) date');
-		 echo ', <span class="icon-eye2"></span>'. _('Assessment Review date');
-		 echo ', <span class="icon-forumpost"></span>'. _('Forum post-by date');
-		 echo ', <span class="icon-forumreply"></span>'. _('Forum reply-by date');
+			'<a href="masschgdates.php?cid='.$cid.'">'._('Change dates').'</a>').'</p>';
+		 echo '<p>'._('The marks:').' <span class="icon-startdate"></span>'. _('opens');
+		 echo ', <span class="icon-enddate"></span> '. _('due');
+		 echo ', <span class="icon-eye2"></span>'. _('practice until');
+		 echo ', <span class="icon-forumpost"></span>'. _('post by');
+		 echo ', <span class="icon-forumreply"></span>'. _('reply by');
 		 echo '</p>';
 	 }
 	 if (!isset($teacherid) && !isset($tutorid) && !$inInstrStuView && isset($studentinfo)) {
@@ -178,9 +178,9 @@
 	 showcalendar("showcalendar");
 
 	 if ($viewcalasstu) {
-		echo '<p></p><p>'._('Note: The due dates shown here are the due dates <em>for the student you are viewing as</em>, reflecting any LatePasses or exceptions that have been applied.').'</p>';		
+		echo '<p>'._('These are this student’s own due dates, with any extra time they were given.').'</p>';		
 	 } else if (isset($studentid)) {
-		echo '<p></p><p>'._('Note: The due dates shown here are <em>your</em> due dates, reflecting any LatePasses or exceptions that have been applied.').'</p>';
+		echo '<p>'._('These are your own due dates, with any extra time you were given.').'</p>';
 	 }
 
 	 require_once "../footer.php";

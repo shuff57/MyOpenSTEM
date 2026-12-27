@@ -49,10 +49,10 @@ async function loginWithPasskey() {
       // Submit form with passkey data
       document.getElementById('username').form.submit();
     } else {
-      showPasskeyError('No Passkey found. Login with your username and password instead. You can add a passkey in your user profile after logging in.');
+      showPasskeyError('No Passkey found. Sign in with your username and password instead. You can add a passkey in your account settings after signing in.');
     }
   } catch(e) {
-    showPasskeyError('Unable to use passkey. Login with your username and password instead. You can add a passkey in your user profile after logging in.');
+    showPasskeyError('Unable to use passkey. Sign in with your username and password instead. You can add a passkey in your account settings after signing in.');
   }
 }
 

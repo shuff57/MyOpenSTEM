@@ -42,7 +42,7 @@ $stm = $DBH->prepare("SELECT name,itemorder,allowunenroll,msgset FROM imas_cours
 $stm->execute(array(':id'=>$cid));
 $line = $stm->fetch(PDO::FETCH_ASSOC);
 if ($line === false) {
-	echoSimplePage(_('Invalid course'), _('Error'));
+	echoSimplePage(_('Invalid class'), _('Error'));
 	exit;
 }
 $items = unserialize($line['itemorder']);
@@ -423,7 +423,7 @@ function printlist($items) {
 						   $tlwrds = '';
 					 }
 					 if ($tlwrds != '') {
-						 $onclick = 'onclick="return confirm(\''. sprintf(_('This assessment has a time limit of %s.  Click OK to start or continue working on the assessment.'), Sanitize::encodeStringForJavascript($tlwrds)). '\')"';
+						 $onclick = 'onclick="return confirm(\''. sprintf(_('This assignment has a time limit of %s.  Click OK to start or continue working on the assignment.'), Sanitize::encodeStringForJavascript($tlwrds)). '\')"';
 					 } else {
 						 $onclick = 'onclick="recordlasttreeview(\''.$itemtype.$typeid.'\')"';
 					 }

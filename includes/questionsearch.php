@@ -791,9 +791,9 @@ function outputSearchUI($searchtype = 'libs', $searchterms = '', $search_results
         <button id="cursearchtype" type="button" class="dropdown-toggle arrow-down" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
             <?php
             if ($searchtype == 'all') {
-                echo _('All Libraries');
+                echo _('All libraries');
             } else if ($searchtype == 'libs') {
-                echo _('In Libraries');
+                echo _('In libraries');
             } else if ($searchtype == 'assess') {
                 echo _('In Assessments');
             }
@@ -801,15 +801,15 @@ function outputSearchUI($searchtype = 'libs', $searchterms = '', $search_results
         </button>
         <ul class="dropdown-menu" id="searchtypemenu">
             <li><a href="#" role="button" onclick="alllibs(); return false;">
-                <?php echo _('All Libraries'); ?>
+                <?php echo _('All libraries'); ?>
             </a></li>
             <li><a href="#" role="button" onclick="libselect(); return false;">
-                <?php echo _('Select Libraries...'); ?>
+                <?php echo _('Select libraries...'); ?>
             </a></li>
             <?php 
             if ($cid != 'admin' && $cid > 0) {
                 echo '<li><a href="#" role="button" onclick="assessselect(); return false;">';
-                echo _('Select Assessments...');
+                echo _('Choose assignments…');
                 echo '</a></li>';
             }
             ?>
@@ -886,7 +886,7 @@ function outputSearchUI($searchtype = 'libs', $searchterms = '', $search_results
                             <option value="multipart">Several parts</option>
                             <option value="conditional">Conditional</option>
                         </select></div>
-                    <div><?php echo _('Avg Time');?>: <div>
+                    <div><?php echo _('Avg time');?>: <div>
                         <input size=2 id="search-avgtime-min" aria-label="<?php echo _('Average Time Minimum');?>"> 
                         to 
                         <input size=2 id="search-avgtime-max" aria-label="<?php echo _('Average Time Maximum');?>">
@@ -910,23 +910,23 @@ function outputSearchUI($searchtype = 'libs', $searchterms = '', $search_results
                         <input class=dateinput id="search-created-max" name="search-created-max" aria-label="<?php echo _('created maximum date');?>">
                         <button type="button" class="linkbutton" onClick="displayDatePicker('search-created-max', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
                     </div></div>
-                    <p><label><input type=checkbox id="search-mine" onclick="$('#search-intext-wrap').toggle(this.checked)"><?php echo _('Mine Only');?></label> 
+                    <p><label><input type=checkbox id="search-mine" onclick="$('#search-intext-wrap').toggle(this.checked)"><?php echo _('Mine only');?></label> 
 <?php
     if ($page == 'addquestions') {
-                    echo '<label><input type=checkbox id="search-unused">' . _('Exclude Added') . '</label> ';
+                    echo '<label><input type=checkbox id="search-unused">' . _('Exclude added') . '</label> ';
     }
 ?>
-                        <label><input type=checkbox id="search-nopriv"><?php echo _('Exclude Private');?></label> 
-                        <label><input type=checkbox id="search-nopub"><?php echo _('Exclude Public');?></label> 
-                        <label><input type=checkbox id="search-newest"><?php echo _('Newest First');?></label> 
+                        <label><input type=checkbox id="search-nopriv"><?php echo _('Exclude private');?></label> 
+                        <label><input type=checkbox id="search-nopub"><?php echo _('Exclude public');?></label> 
+                        <label><input type=checkbox id="search-newest"><?php echo _('Newest first');?></label> 
                         <label><input type=checkbox id="search-nounrand"><?php echo _('Exclude non-randomized');?></label> 
                         <label id="search-intext-wrap" style="display:none;"><input type=checkbox id="search-intext"><?php echo _('Search question code');?></label>
                     </p>
                     <p><?php echo _('Helps');?>: 
                         <label><input type=checkbox id="search-res-help" value="help"><?php echo _('Resource');?></label> 
-                        <label><input type=checkbox id="search-res-cap" value="cap"><?php echo _('Captioned Video');?></label> 
-                        <label><input type=checkbox id="search-res-WE" value="WE"><?php echo _('Written Example');?></label> 
-                        <label><input type=checkbox id="search-res-soln" value="soln"><?php echo _('Detailed Solution');?></label>
+                        <label><input type=checkbox id="search-res-cap" value="cap"><?php echo _('Captioned video');?></label> 
+                        <label><input type=checkbox id="search-res-WE" value="WE"><?php echo _('Written example');?></label> 
+                        <label><input type=checkbox id="search-res-soln" value="soln"><?php echo _('Detailed solution');?></label>
                     </p>
                     <p><label><input type=checkbox id="search-broken"><?php echo _('Broken');?></label> 
                         <label><input type=checkbox id="search-wronglib"><?php echo _('Marked wrong library');?></label> 

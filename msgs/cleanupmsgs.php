@@ -11,7 +11,7 @@ echo "<div class=breadcrumb>$breadcrumbbase ";
 if ($cid>0 && (!isset($_SESSION['ltiitemtype']) || $_SESSION['ltiitemtype']!=0)) {
     echo "<a href=\"../course/course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
 }
-echo " <a href=\"msglist.php?cid=$cid\">" . _('Message List') . "</a> &gt; ";
+echo " <a href=\"msglist.php?cid=$cid\">" . _('Messages') . "</a> &gt; ";
 echo _('Cleanup messages') . '</div>';
 
 echo '<h1>' . _('Cleanup messages') . '</h1>';
@@ -115,7 +115,7 @@ echo '<button type=submit id=submitbtn>' . _('Delete Messages') . '</button>';
 echo '<script>
 $(function() {
   $("#submitbtn").on("click", function() {
-    return confirm("'._('Are you SURE you want to delete these messages? This cannot be undone.').'");
+    return confirm("'._('Are you sure you want to delete these messages? This cannot be undone.').'");
   });
 });
 </script>';

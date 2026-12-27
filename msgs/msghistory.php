@@ -142,21 +142,21 @@
 		echo " <a href=\"../course/course.php?cid=$cid\">$coursename</a> &gt; ";
 	}
 	if ($type=='sent') {
-		echo " <a href=\"sentlist.php?page=$page&cid=$cid&filtercid=$filtercid\">Sent Message List</a> &gt; ";
+		echo " <a href=\"sentlist.php?page=$page&cid=$cid&filtercid=$filtercid\">Sent messages</a> &gt; ";
 	} else if ($type=='allstu') {
-		echo " <a href=\"msglist.php?page=$page&cid=$cid&filtercid=$filtercid\">Message List</a> &gt; <a href=\"allstumsglist.php?page=$page&cid=$cid&filterstu=$filterstu\">Student Messages</a> &gt; ";
+		echo " <a href=\"msglist.php?page=$page&cid=$cid&filtercid=$filtercid\">Messages</a> &gt; <a href=\"allstumsglist.php?page=$page&cid=$cid&filterstu=$filterstu\">Student Messages</a> &gt; ";
 	} else if ($type=='new') {
-		echo " <a href=\"newmsglist.php?cid=$cid\">New Message List</a> &gt; ";
+		echo " <a href=\"newmsglist.php?cid=$cid\">New messages</a> &gt; ";
 	} else {
-		echo " <a href=\"msglist.php?page=$page&cid=$cid&filtercid=$filtercid\">Message List</a> &gt; ";
+		echo " <a href=\"msglist.php?page=$page&cid=$cid&filtercid=$filtercid\">Messages</a> &gt; ";
 	}
 	echo "<a href=\"viewmsg.php?page=$page&cid=$cid&msgid=$msgid&type=$type&filtercid=$filtercid\">Message</a> &gt; Message Conversation</div>\n";
 
 	echo '<div id="headermsghistory" class="pagetitle"><h1>Message Conversation</h1></div>';
 	echo "<p><a href=\"viewmsg.php?page=$page&cid=$cid&msgid=$msgid&type=$type&filtercid=$filtercid\">Back to Message</a></p>";
 	//echo "<p><b>Message: {$subject[$msgid]}</b></p>\n";
-	echo '<button onclick="expandall()">'._('Expand All').'</button>';
-	echo '<button onclick="collapseall()">'._('Collapse All').'</button>';
+	echo '<button onclick="expandall()">'._('Open all').'</button>';
+	echo '<button onclick="collapseall()">'._('Close all').'</button>';
 	echo '<button onclick="showall()">'._('Show All').'</button>';
 	echo '<button onclick="hideall()">'._('Hide All').'</button>';
 

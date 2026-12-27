@@ -50,7 +50,7 @@
 	$stm->execute(array(':id'=>$aid));
 	$row = $stm->fetch(PDO::FETCH_NUM);
 	if ($row === false || $row[5] != $cid) {
-		echoSimplePage(_('Invalid assessment ID'), _('Error'));
+		echoSimplePage(_('Invalid assignment ID'), _('Error'));
 		exit;
 	}
     list($defpoints, $aname, $itemorder, $defoutcome, $showhints, $assesscourseid, $tutoredit, $submitby, $showworkdef) = $row;
@@ -300,29 +300,29 @@
 	}
 	echo '</p>', stemResultsSwitch($cid, $aid, 'gb-itemanalysis2.php', true), '</div>';
 	echo '<p><a href="gb-itemanalysis2.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.Sanitize::encodeStringForDisplay($from).($showpartdets ? '' : '&amp;partdetails=true').'">',
-		$showpartdets ? _('Hide Part Details') : _('Show Part Details'), '</a></p>';
+		$showpartdets ? _('Hide each part') : _('Show each part'), '</a></p>';
 	//echo '<a href="isolateassessgrade.php?cid='.$cid.'&aid='.$aid.'">View Score List</a>.</p>';
 	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261229\"></script>\n";
-	echo '<div class="report-scroll" role="region" tabindex="0" aria-label="'._('Item analysis results').'">';
+	echo '<div class="report-scroll" role="region" tabindex="0" aria-label="'._('Results by question').'">';
 	echo "<table class=gb id=myTable><thead>"; //<tr><td>Name</td>\n";
-	echo "<tr><th scope=\"col\"># <span class=\"sr-only\">Question Number</span></th><th scope=\"col\">Question</th><th scope=\"col\">Grade</th>";
+	echo "<tr><th scope=\"col\"># <span class=\"sr-only\">Question number</span></th><th scope=\"col\">Question</th><th scope=\"col\">Grade</th>";
 	//echo "<th scope=\"col\">Average Score<br/>All</th>";
-	echo "<th scope=\"col\" title=\"Average score for all students who attempted this question\">Average Score</th>";
-	echo "<th scope=\"col\" title=\"Full credit on the first recorded try of each scored part in the original question version, using the attempt kept for the grade.\">" . _('First Try') . "<br/>" . _('% Full Credit') . "</th>";
-	echo "<th scope=\"col\" title=\"Full credit on the recorded raw score after retries, new versions, and teacher overrides.\">" . _('Final Score') . "<br/>" . _('% Full Credit') . "</th>";
+	echo "<th scope=\"col\" title=\"Average score for all students who attempted this question\">" . _('Average') . "</th>";
+	echo "<th scope=\"col\" title=\"Full credit on the first recorded try of each scored part in the original question version, using the attempt kept for the grade.\">" . _('Right on first try') . "</th>";
+	echo "<th scope=\"col\" title=\"Full credit on the recorded raw score after retries, new versions, and teacher overrides.\">" . _('Right in the end') . "</th>";
 	if ($submitby == 'by_question') {
-		echo "<th title=\"Average number of tries and regens (new versions)\" scope=\"col\">Average Tries<br/>(Regens)</th>";
+		echo "<th title=\"Average number of tries, then of new versions of the question\" scope=\"col\">" . _('Tries each') . "</th>";
 	} else {
-		echo "<th title=\"Average number of tries\" scope=\"col\">Average Tries</th>";
+		echo "<th title=\"Average number of tries\" scope=\"col\">" . _('Tries each') . "</th>";
 	}
-	echo "<th scope=\"col\" title=\"Percentage of students who have not started this question yet\">% Incomplete</th>";
+	echo "<th scope=\"col\" title=\"Percentage of students who have not started this question yet\">" . _('Not finished') . "</th>";
 	if ($submitby == 'by_question') {
-		echo "<th scope=\"col\" title=\"Average time a student worked on this question, and average time per version of this question\">Average time per student<br/> (per version)</th>";
+		echo "<th scope=\"col\" title=\"Average time a student worked on this question, and average time per version of this question\">Time each<br/> (each version)</th>";
 	} else {
-		echo "<th scope=\"col\" title=\"Average time a student worked on this question, and average time per attempt on this question\">Average time per student</th>";
+		echo "<th scope=\"col\" title=\"Average time a student worked on this question, and average time per attempt on this question\">Time each</th>";
 	}
 	if ($showhints) {
-		echo '<th scope="col" title="Percentage of students who clicked on help resources in the question, if available">Clicked on Help</th>';
+		echo '<th scope="col" title="Percentage of students who clicked on help resources in the question, if available">' . _('Opened help') . '</th>';
 	}
 	echo "<th scope=\"col\">Preview</th></tr></thead>\n";
 	echo "<tbody>";
@@ -464,7 +464,7 @@
 			echo '<td class="c">' . $fullfirst . '</td>';
 			echo '<td class="c">' . $fullfinal . '</td>';
 			if ($submitby == 'by_question') {
-				echo sprintf("<td class=\"c\"><button type=\"button\" class=\"linkbutton\" aria-haspopup=\"dialog\" onclick=\"GB_show('Most Attempts and Regens','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=attr',500,500);return false;\">%s (%s)</button></td>",
+				echo sprintf("<td class=\"c\"><button type=\"button\" class=\"linkbutton\" aria-haspopup=\"dialog\" onclick=\"GB_show('Most tries and new versions','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=attr',500,500);return false;\">%s (%s)</button></td>",
 				$cid, Sanitize::onlyInt($aid), Sanitize::onlyInt($qid), Sanitize::encodeStringForDisplay($avgatt), Sanitize::encodeStringForDisplay($avgreg));
 			} else {
 				echo sprintf("<td class=\"c\"><button type=\"button\" class=\"linkbutton\" aria-haspopup=\"dialog\" onclick=\"GB_show('Most Attempts','gb-itemanalysisdetail2.php?cid=%s&aid=%d&qid=%d&type=att',500,500);return false;\">%s</button></td>",
@@ -647,18 +647,20 @@
 		echo '</tbody></table></div>';
 	}
 
-    echo '<p>Items with grade link <span class="manualgrade">highlighted</span> require manual grading. ';
-    echo 'Those marked with <span title="' . _('Show Work') . '" aria-label="' . _('Show Work') . '">' .
+    echo '<p>' . _('Only students who finished are counted. Late penalties are left out.') . '</p>';
+    echo '<details class="stem-more-options"><summary>' . _('What the columns mean') . '</summary>';
+    echo '<p>A <span class="manualgrade">highlighted</span> grade link means you grade that question. ';
+    echo 'Students can show their work on questions with <span title="' . _('Show Work') . '" aria-label="' . _('Show Work') . '">' .
         '<svg viewBox="0 0 24 24" width="14" height="14" stroke="black" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg></span>' . 
-        ' have Show Work enabled.<br>';
-	echo "Note: Average Score, Tries, Regens, and Times only counts those who completed the problem.<br/>";
-	echo 'Average Score is based on raw score, before any penalties are applied.<br/>';
-	echo 'All averages only include those who have started the assessment.</p>';
-	echo '<p>First Try counts full credit on the first recorded submission of each scored part in the original version of that question. It uses the attempt kept for the grade. Questions that need manual grading show N/A.<br/>';
-	echo 'Final Score counts full credit after retries, new versions, and teacher overrides. Both percentages use completed questions and raw scores before penalties.</p>';
+        '.</p>';
+	echo '<ul><li>' . _('Right on first try: full credit the first time they answered, before any new version. Questions you grade show N/A.') . '</li>';
+	echo '<li>' . _('Right in the end: full credit after more tries, new versions and your own changes.') . '</li>';
 	if ($submitby == 'by_assessment') {
-		echo '<p>Note: Average time only includes time on the scored assessment attempt.</p>';
+		echo '<li>' . _('Time counts only the try that is scored.') . '</li>';
+	} else {
+		echo '<li>' . _('Tries each: new versions of the question are in brackets.') . '</li>';
 	}
+	echo '</ul></details>';
 	$stm = $DBH->prepare("SELECT COUNT(id) from imas_questions WHERE assessmentid=:assessmentid AND category<>'0'");
 	$stm->execute(array(':assessmentid'=>$aid));
 	if ($stm->fetchColumn(0)>0 && !empty($qs) && !empty($avgscore)) {
@@ -666,10 +668,10 @@
 		catscores($qs,$avgscore,$defpoints,$defoutcome,$cid);
 	}
 	if ($isteacher) {
-		echo '<div class="cpmid">Experimental:<br/>';
-		echo "<a href=\"gb-itemresults2.php?cid=$cid&amp;aid=$aid\">Summary of assessment results</a> (only meaningful for non-randomized questions)<br/>";
+		echo '<div class="cpmid">';
+		echo "<a href=\"gb-itemresults2.php?cid=$cid&amp;aid=$aid\">" . _('Every answer, counted') . "</a><br/>";
 
-		echo "<a href=\"gb-aidexport2.php?cid=$cid&amp;aid=$aid\">Export student answer details</a></div>";
+		echo "<a href=\"gb-aidexport2.php?cid=$cid&amp;aid=$aid\">Export every answer</a></div>";
 	}
 	require_once "../footer.php";
 

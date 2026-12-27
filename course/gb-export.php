@@ -19,13 +19,13 @@
 	}
 
 	if (!isset($_POST['commentloc'])) {
-		$pagetitle = _('Export Gradebook');
+		$pagetitle = _('Export the gradebook');
 		require_once "../header.php";
         echo "<div class=breadcrumb>$breadcrumbbase ";
         if (empty($_COOKIE['fromltimenu'])) {
             echo " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
         }
-        echo " <a href=\"gradebook.php?stu=0&cid=$cid\">Gradebook</a> &gt; Export Gradebook</div>";
+        echo " <a href=\"gradebook.php?stu=0&cid=$cid\">Gradebook</a> &gt; $pagetitle</div>";
 		echo '<div id="headergb-export" class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
 
 		echo "<form method=post action=\"gb-export.php?cid=$cid&stu=" . Sanitize::encodeUrlParam($stu) . "&gbmode=" . Sanitize::encodeUrlParam($gbmode);
@@ -36,69 +36,65 @@
 		}
 		echo '" class="nolimit">';
 		if (isset($_GET['emailgb']) && $_GET['emailgb']=="ask") {
-			echo "<span class=\"form\">Email Gradebook To:</span><span class=\"formright\"> <input type=text name=\"email\" size=\"30\"/></span> <br class=\"form\" />";
+			echo "<span class=\"form\">Email the gradebook to</span><span class=\"formright\"> <input type=text name=\"email\" size=\"30\"/></span> <br class=\"form\" />";
 		}
 
-		echo '<label class="form" for=locked>Locked students?</label>';
+		echo '<label class="form" for=locked>Students who are locked out</label>';
 		echo '<span class="formright"><select id=locked name=locked>
 			<option value="hide" selected>Hide</option>
 			<option value="show">Show</option>
 			</select></span><br class="form" />';
 		
-		echo '<label class="form" for="pointsln">Separate header line for points possible?</label>';
+		echo '<label class="form" for="pointsln">A line of its own for the points</label>';
 		echo '<span class="formright"><select id=pointsln name=pointsln>
 			<option value=0 selected>No</option>
 			<option value=1>Yes</option>
 			</select></span><br class="form" />';
 		
-		echo '<label class="form" for="commentloc">Assessment comments:</label>';
+		echo '<label class="form" for="commentloc">Your comments</label>';
 		echo '<span class="formright"><select id=commentloc name=commentloc>
-			<option value="-1" selected>Don\'t include comments</option>
-			<option value=1>Separate set of columns at the end</option>
+			<option value="-1" selected>Leave out</option>
+			<option value=1>In columns at the end</option>
 			<option value=0>After each score column</option>
 			</select></span><br class="form" />';
 		
-		echo '<label class="form" for="timestype">Assessment times:</label>';
+		echo '<label class="form" for="timestype">Time spent</label>';
 		echo '<span class="formright"><select id=timestype name=timestype>
-			<option value=0 selected>Don\'t include assessment times</option>
-			<option value=1>Include total assessment time</option>
-			<option value=2>Include time in questions</option>
+			<option value=0 selected>Leave out</option>
+			<option value=1>Time on each assignment</option>
+			<option value=2>Time on the questions only</option>
 			</select></span><br class="form" />';
         
-		echo '<label class="form" for="lastchanged">Include assessment and forum last changed dates?:</label>';
+		echo '<label class="form" for="lastchanged">When each student last worked</label>';
 		echo '<span class="formright"><select id=lastchanged name=lastchanged>
 			<option value=0 selected>No</option>
 			<option value=1>Yes</option>
 			</select></span><br class="form" />';
 
-		echo '<label class="form" for="lastlogin">Include last login date?</label>';
+		echo '<label class="form" for="lastlogin">When each student last signed in</label>';
 		echo '<span class="formright"><select id=lastlogin name=lastlogin>
 			<option value=0 selected>No</option>
 			<option value=1>Yes</option>
 			</select></span><br class="form" />';
 
-		echo '<label class="form" for="logincnt">Include total number of logins?</label>';
+		echo '<label class="form" for="logincnt">How many times each student signed in</label>';
 		echo '<span class="formright"><select id=logincnt name=logincnt>
 			<option value=0 selected>No</option>
 			<option value=1>Yes</option>
 			</select></span><br class="form" />';
 
-		echo '<label class="form" for="emailcol">Include email address?</label>';
+		echo '<label class="form" for="emailcol">Email addresses</label>';
 		echo '<span class="formright"><select id=emailcol name=emailcol>
 			<option value=0 selected>No</option>
 			<option value=1>Yes</option>
 			</select></span><br class="form" />';
 
 		if (isset($_GET['export'])) {
-			echo '<p><input type=submit name="submit" value="Download Gradebook as CSV" /> <input type=submit name="submit" value="Download Gradebook for Excel" /> <a href="gradebook.php?cid='.$cid.'">Return to gradebook</a></p>';
-			echo '<p>When you click the <b>Download Gradebook</b> button, your browser will probably ask if you want to save or ';
-			echo 'open the file.  Click <b>Save</b> to save the file to your computer, or <b>Open</b> to open the gradebook in Excel ';
-			echo 'or whatever program your computer has set to open .csv spreadsheet files</p>';
-			echo '<p>A CSV (comma separated values) file will just contain data, and can be opened in most spreadsheet programs</p>';
-			echo '<p>Using the Download for Excel button will generate an HTML file that Excel can open, preserving coloring and other formatting. ';
-			echo 'Excel may show a "File format and extension don\'t match" warning. This is expected; hit Yes to open the file.</p>';
+			echo '<p><button type="submit" name="submit" value="Download Gradebook as CSV" class="primary">Download as CSV</button> <button type="submit" name="submit" value="Download Gradebook for Excel">Download for Excel</button> <a href="gradebook.php?cid='.$cid.'">Back to Gradebook</a></p>';
+			echo '<p>' . _('CSV opens in any spreadsheet program. It has the scores and no colors.') . '</p>';
+			echo '<p>' . _('The Excel file keeps the colors. Excel may warn that the file type doesn’t match: choose Yes.') . '</p>';
 		} else {
-			echo '<div class="submit"><input type=submit value="Email Gradebook" /></div>';
+			echo '<div class="submit"><input type=submit value="Email the gradebook" /></div>';
 		}
 		echo '</form>';
 		require_once "../footer.php";
@@ -221,7 +217,7 @@
 			if ($_GET['emailgb']!='') {
 				mail(Sanitize::emailAddress($_GET['emailgb']), "Gradebook for $coursename", $message, $headers);
 				require_once "../header.php";
-				echo "Gradebook Emailed.  <a href=\"gradebook.php?cid=$cid\">Return to Gradebook</a>";
+				echo "Gradebook Emailed.  <a href=\"gradebook.php?cid=$cid\">Back to Gradebook</a>";
 				require_once "../footer.php";
 				exit;
 			}

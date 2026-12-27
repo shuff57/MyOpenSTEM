@@ -285,7 +285,7 @@ body:has(.stem-home) {
 
 @media (max-width: 480px) {
     .stem-paper-shell .stem-home #headerhome > .stem-title-actions {
-        margin-block: calc(var(--stem-title-top, 2rem) + (var(--stem-title-size) * 1.2 - var(--stem-control-height)) / 2) 0;
+        margin-block: calc(var(--stem-title-top, 2.75rem) + (var(--stem-title-size) * 1.2 - var(--stem-control-height)) / 2) 0;
     }
 
     .stem-home #headerhome > h1 {

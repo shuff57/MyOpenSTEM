@@ -4,6 +4,7 @@
 
 /*** master php includes *******/
 require_once "../init.php";
+require_once "../includes/stemconfirm.php";
 require_once "../includes/htmlutil.php";
 
 
@@ -49,20 +50,20 @@ if ($from=='modq' && !empty($_GET['qid'])) {
 
 
 if (isset($_GET['id'])) {
-	$curBreadcrumb .= "&gt; <a href=\"addrubric.php?cid=$cid$fromstr\">Manage Rubrics</a> ";
+	$curBreadcrumb .= "&gt; <a href=\"addrubric.php?cid=$cid$fromstr\">Manage rubrics</a> ";
 	if ($_GET['id']=='new') {
-		$curBreadcrumb .= "&gt; Add Rubric\n";
-		$pagetitle = "Add Rubric";
+		$curBreadcrumb .= "&gt; Add rubric\n";
+		$pagetitle = "Add rubric";
 	} else if (isset($_GET['do']) && $_GET['do'] === 'delete') {
 		$curBreadcrumb .= "&gt; Delete Rubric\n";
 		$pagetitle = "Delete Rubric";
 	} else {
-		$curBreadcrumb .= "&gt; Edit Rubric\n";
-		$pagetitle = "Edit Rubric";
+		$curBreadcrumb .= "&gt; Edit rubric\n";
+		$pagetitle = "Edit rubric";
 	}
 } else {
-	$curBreadcrumb .= "&gt; Manage Rubrics\n";
-	$pagetitle = "Manage Rubrics";
+	$curBreadcrumb .= "&gt; Manage rubrics\n";
+	$pagetitle = "Manage rubrics";
 }
 
 if (!(isset($teacherid))) { // loaded by a NON-teacher
@@ -188,7 +189,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 					exit;
 				}
 				$rubric = unserialize($rubric);
-				$savetitle = _('Save Changes');
+				$savetitle = _('Save');
 			}
 		}
 	}
@@ -223,11 +224,11 @@ if ($overwriteBody==1) {
 
 ?>
 	<div class=breadcrumb><?php echo $curBreadcrumb ?></div>
-	<div id="headeraddforum" class="pagetitle"><h1><?php echo $pagetitle ?></h1></div>
+	<?php if (($_GET['do'] ?? '') !== 'delete') { ?><div id="headeraddforum" class="pagetitle"><h1><?php echo $pagetitle ?></h1></div><?php } ?>
 <?php
-if (!isset($_GET['id'])) {//displaying "Manage Rubrics" page
+if (!isset($_GET['id'])) {//displaying "Manage rubrics" page
 	echo '<p>'._('You can attach a rubric to an offline grade item on the Add Offline Grade page.').' ';
-	echo _('You can attach a rubric to an assessment questions from the Add/Remove Questions page by choosing Change Settings for the question.').'</p>';
+	echo _('You can attach a rubric to an assignment questions from the Questions page by choosing Change Settings for the question.').'</p>';
 	echo '<p>Select a rubric to edit or <a href="addrubric.php?cid='.$cid.'&amp;id=new">Add a new rubric</a></p><p>';
 	$stm = $DBH->prepare("SELECT id, name, ownerid FROM imas_rubrics WHERE ownerid=:ownerid OR groupid=:groupid ORDER BY name");
 	$stm->execute(array(':ownerid'=>$userid, ':groupid'=>$groupid));
@@ -240,12 +241,8 @@ if (!isset($_GET['id'])) {//displaying "Manage Rubrics" page
 	}
 	echo '</p>';
 } else if (isset($_GET['do']) && $_GET['do'] === 'delete') { // deleting
-	echo "<form method=\"post\" action=\"addrubric.php?cid=$cid&amp;id=" . Sanitize::encodeUrlParam($_GET['id']) . $fromstr . "\">";
-	echo '<p>Are you SURE you want to delete rubric <b>'.Sanitize::encodeStringForDisplay($rubname).'</b>?</p>';
-	echo '<input type="hidden" name="delete" value="1" />';
-	echo '<p><button type=submit>Yes, Delete</button> ';
-	echo '<button type=button onclick="location.href=\'addrubric.php?cid='.$cid.$fromstr.'\'">Nevermind</button>';
-	echo '</p>';
+	echo stemConfirm(stemAskDelete($rubname), '', str_replace('&amp;', '&', "addrubric.php?cid=$cid&id=" . Sanitize::encodeUrlParam($_GET['id']) . $fromstr),
+		_('Delete'), ['delete', '1'], str_replace('&amp;', '&', "addrubric.php?cid=$cid$fromstr"));
 } else {  //adding/editing a rubric
 	/*  Rubric Types
 	*   1: score breakdown (record score and feedback)

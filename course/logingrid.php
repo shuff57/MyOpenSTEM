@@ -22,7 +22,7 @@ $curBreadcrumb = $breadcrumbbase;
 if (empty($_COOKIE['fromltimenu'])) {
     $curBreadcrumb .= " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> &gt; ";
 }
-$curBreadcrumb .= "<a href=\"listusers.php?cid=$cid\">Roster</a> &gt; Login Grid";
+$curBreadcrumb .= "<a href=\"listusers.php?cid=$cid\">"._('Students')."</a> &gt; "._('Sign-in grid');
 
 $overwriteBody = 0;
 $body = "";
@@ -120,26 +120,27 @@ if ($overwriteBody==1) {
 } else {
 ?>
 	<div class=breadcrumb><?php echo $curBreadcrumb ?></div>
-	<div id="headerlogingrid" class="pagetitle"><h1>Login Grid View</h1></div>
+	<div id="headerlogingrid" class="pagetitle"><h1><?= _('Sign-in grid') ?></h1></div>
 
 	<div class="cpmid">
 		<a href="logingrid.php?cid=<?php echo $cid . $downloadqs;?>">Download as CSV</a>
 	</div>
 
 	<form method="post" action="logingrid.php?cid=<?php echo $cid;?>">
-	<p>Showing Number of Logins <?php echo "$starttime through $endtime";?></p>
+	<p><?= sprintf(_('How many times each student signed in, %s to %s.'), $starttime, $endtime) ?></p>
 	<p>
 <?php
-	echo '<a href="logingrid.php?cid='.$cid.'&start='.($start-7*24*60*60).'">Show previous week</a>. ';
+	echo '<a href="logingrid.php?cid='.$cid.'&start='.($start-7*24*60*60).'">'._('Previous week').'</a> ';
 	if ($end<$now) {
-		echo '<a href="logingrid.php?cid='.$cid.'&start='.($start+7*24*60*60).'">Show following week</a>. ';
+		echo '<a href="logingrid.php?cid='.$cid.'&start='.($start+7*24*60*60).'">'._('Next week').'</a> ';
 	}
 ?>
-	Show <input type="text" class="dateinput" name="sdate" value="<?php echo $sdate;?>" aria-label="Start date">
-	<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button> through
+	</p>
+	<p class="stem-dates"><?= _('From') ?> <input type="text" class="dateinput" name="sdate" value="<?php echo $sdate;?>" aria-label="Start date">
+	<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button><?= ' '._('to') ?>
 	<input type="text" class="dateinput" name="edate" value="<?php echo $edate;?>" aria-label="End date">
 	<button type="button" class="linkbutton" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
-	<button type="submit" name="daterange" value="go">Go</button></p>
+	<button type="submit" name="daterange" value="go"><?= _('Show') ?></button></p>
     </form>
 <?php
 if ($haslocked) {
@@ -155,11 +156,11 @@ if ($haslocked) {
 }
 ?>
 
-	<div class="report-scroll" role="region" tabindex="0" aria-label="<?= _('Login grid') ?>">
+	<div class="report-scroll" role="region" tabindex="0" aria-label="<?= _('Sign-in grid') ?>">
 	<table class="gb logingrid" id="myTable">
 	<thead>
 	<tr>
-	<th>Name<br><span class=small>View login log</span></th>
+	<th><?= _('Name') ?></th>
 <?php
 	foreach ($dates as $date) {
 		echo '<th>'.$date.'</th>';
@@ -195,8 +196,7 @@ if ($haslocked) {
 	</tbody>
 	</table>
 	</div>
-	<p>Note:  Be aware that login sessions last for 24 hours, so if a student logins in Wednesday at 7pm and never
-	closes their browser, they can continue using the same session on the same computer until 7pm Thursday.</p>
+	<p><?= _('A sign-in lasts 24 hours, so one can cover two days.') ?> <?= _('Choose a name to see that student’s sign-in log.') ?></p>
 <?php
 }
 require_once "../footer.php";

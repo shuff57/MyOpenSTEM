@@ -19,19 +19,19 @@ $stm->execute(array($cid));
 $pagetitle = _('Broken Questions Report');
 $curBreadcrumb = $breadcrumbbase;
 $curBreadcrumb .= "<a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-$curBreadcrumb .= "&gt; <a href=\"coursereports.php?cid=$cid\">Course Reports</a> ";
+$curBreadcrumb .= "&gt; <a href=\"coursereports.php?cid=$cid\">Reports</a> ";
 
 require_once "../header.php";
 echo '<div class="breadcrumb">'. $curBreadcrumb . '&gt; '.$pagetitle.'</div>';
 echo '<div class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
 
-echo '<p>'._('This page lists questions in assessments that have been marked as broken.').'</p>';
+echo '<p>'._('This page lists questions in assignments that have been marked as broken.').'</p>';
 
 if ($stm->rowCount()==0) {
     echo '<p>'._('No questions have been marked as broken').'</p>';
 } else {
     echo '<table class=gb><thead><tr>';
-    echo '<th>'._('Assessment').'</th>';
+    echo '<th>'._('Assignment').'</th>';
     echo '<th>'._('Question ID').'</th>';
     echo '<th>'._('Description').'</th>';
     echo '</tr></thead><tbody>';

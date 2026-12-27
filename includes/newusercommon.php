@@ -268,6 +268,13 @@ function checkNewUserValidation($required = array('SID','firstname','lastname','
  * label span) for the optional $CFG['acct']['passwordreqs'], or an empty
  * string if not set. Display below new-password labels.
  */
+// what a new account's name box is called, and the rule for a name as a hint under it. The box says aria-describedby="SIDhint".
+function getUsernameLabelHtml() {
+	global $loginprompt, $longloginprompt;
+	return '<label for="SID">' . Sanitize::encodeStringForDisplay($loginprompt ?: _('Username')) . ':</label>' .
+		'<br><span class="small grey" id="SIDhint">' . Sanitize::encodeStringForDisplay($longloginprompt ?? '') . '</span>';
+}
+
 function getPasswordHintHtml() {
 	global $CFG;
 	if (empty($CFG['acct']['passwordreqs'])) {

@@ -12,7 +12,7 @@
 
 	if ($myrights<20) {
 		require_once "../header.php";
-		echo _("You need to log in as a teacher to access this page");
+		echo _("You need to sign in as a teacher to access this page");
 		require_once "../footer.php";
 		exit;
 	}
@@ -541,16 +541,16 @@
 		}
 
 		if (isset($_GET['daid'])) {
-			$outputmsg .=  "<a href=\"adddrillassess.php?cid=$cid&daid=".Sanitize::onlyInt($_GET['daid'])."\">"._("Return to Drill Assessment")."</a>\n";
+			$outputmsg .=  "<a href=\"adddrillassess.php?cid=$cid&daid=".Sanitize::onlyInt($_GET['daid'])."\">"._("Return to Drill Assignment")."</a>\n";
 		} else if (!isset($_GET['aid'])) {
 			$outputmsg .= "<a href=\"manageqset.php?cid=$cid\">"._("Return to Question Set Management")."</a>\n";
 		} else {
 			if ($frompot==1) {
 				$modquestion = (!empty($courseUIver) && $courseUIver > 1) ? 'modquestion2.php' : 'modquestion.php';
-				$outputmsg .=  "<a href=\"$modquestion?qsetid=$qsetid&cid=$cid&aid=".Sanitize::onlyInt($_GET['aid'])."&from=$from&process=true&usedef=true\">"._("Add Question to Assessment using Defaults")."</a> | \n";
-				$outputmsg .=  "<a href=\"$modquestion?qsetid=$qsetid&cid=$cid&aid=".Sanitize::onlyInt($_GET['aid'])."&from=$from\">"._("Add Question to Assessment")."</a> | \n";
+				$outputmsg .=  "<a href=\"$modquestion?qsetid=$qsetid&cid=$cid&aid=".Sanitize::onlyInt($_GET['aid'])."&from=$from&process=true&usedef=true\">"._("Add question to Assignment using Defaults")."</a> | \n";
+				$outputmsg .=  "<a href=\"$modquestion?qsetid=$qsetid&cid=$cid&aid=".Sanitize::onlyInt($_GET['aid'])."&from=$from\">"._("Add question to Assignment")."</a> | \n";
 			}
-			$outputmsg .=  "<a href=\"$addq.php?cid=$cid&aid=".Sanitize::onlyInt($_GET['aid'])."\">"._("Return to Assessment")."</a>\n";
+			$outputmsg .=  "<a href=\"$addq.php?cid=$cid&aid=".Sanitize::onlyInt($_GET['aid'])."\">"._("Return to Assignment")."</a>\n";
 		}
 		if (!empty($_POST['test']) && $_POST['test']=="Save and Test Question") {
 			$outputmsg .= "<script>addr = '$imasroot/course/$testqpage?cid=$cid&qsetid=".Sanitize::encodeUrlParam($_GET['id'])."';";
@@ -664,7 +664,7 @@
 					$inlibs[] = $row[0];
 				}*/
 				$locklibs = array();
-				$addmod = _("Add Question");
+				$addmod = _("Add question");
 				$stm = $DBH->prepare("SELECT qrightsdef FROM imas_users WHERE id=:id");
                 $stm->execute(array(':id'=>$userid));
                 $qrightsdef = $stm->fetchColumn(0);
@@ -789,7 +789,7 @@
 				} else {$inlibs = '0';}
 			}
 
-			$addmod = _("Add Question");
+			$addmod = _("Add question");
 	}
     $canedit = $myq;
     if ($viewonly) {
@@ -957,17 +957,17 @@
 
 	if (isset($_GET['aid'])) {
 		echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-		echo "&gt; <a href=\"$addq.php?aid=".Sanitize::onlyInt($_GET['aid'])."&cid=$cid\">"._("Add/Remove Questions")."</a> &gt; ".Sanitize::encodeStringForDisplay($addmod)."</div>";
+		echo "&gt; <a href=\"$addq.php?aid=".Sanitize::onlyInt($_GET['aid'])."&cid=$cid\">"._("Questions")."</a> &gt; ".Sanitize::encodeStringForDisplay($addmod)."</div>";
 
 	} else if (isset($_GET['daid'])) {
 		echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-		echo "&gt; <a href=\"adddrillassess.php?daid=".Sanitize::encodeUrlParam($_GET['daid'])."&cid=$cid\">"._("Add Drill Assessment")."</a> &gt; ".Sanitize::encodeStringForDisplay($addmod)."</div>";
+		echo "&gt; <a href=\"adddrillassess.php?daid=".Sanitize::encodeUrlParam($_GET['daid'])."&cid=$cid\">"._("Add Drill Assignment")."</a> &gt; ".Sanitize::encodeStringForDisplay($addmod)."</div>";
 	} else {
 		if ($cid==="admin") {
 			echo "<div class=breadcrumb>$breadcrumbbase <a href=\"../admin/admin2.php\">Admin</a> ";
 			echo "&gt; <a href=\"manageqset.php?cid=admin\">"._("Manage Question Set")."</a> &gt; ".Sanitize::encodeStringForDisplay($addmod)."</div>\n";
 		} else {
-			echo "<div class=breadcrumb><a href=\"../index.php\">"._("Home")."</a> ";
+			echo "<div class=breadcrumb><a href=\"../index.php\">" . stemHomeName() . "</a> ";
 			if ($cid>0) {
 				echo "&gt; <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a>";
 			}
@@ -1000,17 +1000,17 @@
 		/*
 		echo '<p class=noticetext>'._('This question is currently being used in ');
 		if ($inusecnt>1) {
-			echo Sanitize::onlyInt($inusecnt)._(' assessments that are not yours.  ');
+			echo Sanitize::onlyInt($inusecnt)._(' assignments that are not yours.  ');
 		} else {
-			echo _('one assessment that is not yours.  ');
+			echo _('one assignment that is not yours.  ');
 		}
 		*/
-		echo '<p class=noticetext>'._('This question is currently being used in at least one assessment that is not yours. ');
+		echo '<p class=noticetext>'._('This question is currently being used in at least one assignment that is not yours. ');
 		echo _('In consideration of the other users, if you want to make changes other than minor fixes to this question, consider creating a new version of this question instead.').'  </p>';
 	}
 	if (isset($_GET['qid'])) {
-		echo "<p>".sprintf(_("%sTemplate this question%s for use in this assessment.  "),"<a href=\"moddataset.php?id=" . Sanitize::onlyInt($_GET['id']) . "&cid=$cid&aid=".Sanitize::onlyInt($_GET['aid'])."&template=true&makelocal=" . Sanitize::onlyInt($_GET['qid']) . "\">","</a>");
-		echo _("This will let you modify the question for this assessment only without affecting the library version being used in other assessments.")."</p>";
+		echo "<p>".sprintf(_("%sTemplate this question%s for use in this assignment.  "),"<a href=\"moddataset.php?id=" . Sanitize::onlyInt($_GET['id']) . "&cid=$cid&aid=".Sanitize::onlyInt($_GET['aid'])."&template=true&makelocal=" . Sanitize::onlyInt($_GET['qid']) . "\">","</a>");
+		echo _("This will let you modify the question for this assignment only without affecting the library version being used in other assignments.")."</p>";
 	}
     if (!$myq && !$canedit) {
 		echo "<p class=noticetext>"._("This question is not set to allow you to modify the code.  You can only view the code and make additional library assignments")."</p>";
@@ -1141,7 +1141,7 @@ if ($line['solution']=='') {
 	echo '<div id="solutionwrapper" class="skipmathrender">';
 }
 ?>
-<label for="solution"><?php echo _('Detailed Solution:'); ?></label>
+<label for="solution"><?php echo _('Detailed solution:'); ?></label>
 <?php echo sizeToggleButton('solution'); ?>
 <button type="button" onclick="toggleeditor('solution')" ><?php echo _("Toggle Editor"); ?></button>
 <br>
@@ -1309,7 +1309,7 @@ var locklibs = '<?php echo Sanitize::encodeStringForJavascript($locklibs);?>';
 </script>
 <p>
 <?php echo _('My library assignments:'); ?> <span id="libnames"><?php echo Sanitize::encodeStringForDisplay($lnames);?></span><input type=hidden name="libs" id="libs" value="<?php echo Sanitize::encodeStringForDisplay($inlibs);?>">
-<button type="button" onClick="libselect()"><?php echo _("Select Libraries"); ?></button>
+<button type="button" onClick="libselect()"><?php echo _("Select libraries"); ?></button>
 <?php
 if (isset($_GET['id']) && $canedit) {
 	echo '<span id=libonlysubmit style="display:none"><input type=submit name=justupdatelibs value="Save Library Change Only"/></span>';

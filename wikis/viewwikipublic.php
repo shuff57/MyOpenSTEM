@@ -119,7 +119,7 @@ require_once __DIR__ . "/../includes/sanitize.php";
 	echo Sanitize::outgoingHtml(filter($text));
 	echo '</div>';
 
-	echo "<div class=right><a href=\"../course/public.php?cid=$cid\">Return to Public Course Page</a></div>\n";
+	echo "<div class=right><a href=\"../course/public.php?cid=$cid\">Back to the public class page</a></div>\n";
 	require_once "../footer.php";
 
 ?>

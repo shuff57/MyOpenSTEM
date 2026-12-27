@@ -6,7 +6,7 @@ require_once __DIR__ . '/../includes/studentaccess.php';
 $cid = (int)$cid;
 if (!LeftHandDevAuth::accessRequestsEnabled($CFG) || $cid < 1 || !isset($teacherid) || isset($instrPreviewId)) {
     http_response_code(403);
-    exit(_('You need course teacher access to review these requests.'));
+    exit(_('You need class teacher access to review these requests.'));
 }
 
 $error = '';
@@ -51,12 +51,12 @@ $escape = [Sanitize::class, 'encodeStringForDisplay'];
 require __DIR__ . '/../header.php';
 ?>
 <div class="breadcrumb"><a href="course.php?cid=<?= $cid ?>"><?= $escape($coursename) ?></a>
-    &gt; <a href="listusers.php?cid=<?= $cid ?>"><?= _('Roster') ?></a></div>
+    &gt; <a href="listusers.php?cid=<?= $cid ?>"><?= _('Students') ?></a></div>
 <div class="pagetitle"><h1><?= $pagetitle ?></h1></div>
 <?php if ($reviewed) { ?><p role="status"><?= _('Decision saved.') ?></p><?php } ?>
 <?php if ($error !== '') { ?><p class="noticetext" role="alert"><?= $escape($error) ?></p><?php } ?>
 <?php if (!$requests) { ?>
-    <p><?= _('No students are waiting for course access.') ?></p>
+    <p><?= _('No students are waiting for class access.') ?></p>
 <?php } else { ?>
     <div class="stem-educator-queue">
         <ul class="userlist">

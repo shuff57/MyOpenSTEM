@@ -18,7 +18,7 @@ function lockStudentAccessCourse(PDO $db, int $courseId): array {
     $stmt->execute([$courseId]);
     $course = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$course) {
-        throw new DomainException(_('That course is unavailable. Ask your teacher to confirm the course ID.'));
+        throw new DomainException(_('That class is unavailable. Ask your teacher to confirm the class ID.'));
     }
     return $course;
 }
@@ -28,7 +28,7 @@ function studentAccessEnrollment(PDO $db, int $uid, int $cid): bool {
         UNION ALL SELECT 1 FROM imas_tutors WHERE userid=? AND courseid=?');
     $staff->execute([$uid,$cid,$uid,$cid]);
     if ($staff->fetchColumn() !== false) {
-        throw new DomainException(_('You already have staff access to this course.'));
+        throw new DomainException(_('You already have staff access to this class.'));
     }
     $enrolled = $db->prepare('SELECT 1 FROM imas_students WHERE userid=? AND courseid=?');
     $enrolled->execute([$uid,$cid]);
@@ -55,12 +55,12 @@ function studentCourseAccess(PDO $db, int $uid, int $cid, ?string $key): string 
             $result = 'already';
         } else if ($key !== null) {
             if ((int)$course['allowunenroll'] & 2) {
-                throw new DomainException(_('This course requires teacher approval. Choose Request teacher approval.'));
+                throw new DomainException(_('This class requires teacher approval. Choose Request teacher approval.'));
             }
             $keys = array_map('trim', explode(';', $course['enrollkey']));
             $match = array_search(strtolower(trim($key)), array_map('strtolower', $keys), true);
             if ($match === false) {
-                throw new DomainException(_('The enrollment key doesn’t match. Check the key or request teacher approval.'));
+                throw new DomainException(_('The class key doesn’t match. Check the key or request teacher approval.'));
             }
             enrollStudentInCourse($uid, $cid, $course, count($keys) > 1 ? $keys[$match] : '');
             $stmt = $db->prepare('UPDATE imas_student_course_requests SET status=1,reviewed_at=?,reviewerid=NULL
@@ -80,14 +80,14 @@ function studentCourseAccess(PDO $db, int $uid, int $cid, ?string $key): string 
                 $count = $db->prepare('SELECT COUNT(*) FROM imas_student_course_requests WHERE userid=? AND requested_at>=?');
                 $count->execute([$uid,time() - 86400]);
                 if ((int)$count->fetchColumn() >= 5) {
-                    throw new DomainException(_('You have sent five course requests today. Check My courses for replies.'));
+                    throw new DomainException(_('You have sent five class requests today. Check My classes for replies.'));
                 }
                 $staff = $db->prepare('SELECT DISTINCT t.userid FROM imas_teachers t JOIN imas_users u ON u.id=t.userid
                     WHERE t.courseid=? AND u.rights>19');
                 $staff->execute([$cid]);
                 $teachers = $staff->fetchAll(PDO::FETCH_COLUMN);
                 if (!$teachers) {
-                    throw new DomainException(_('This course has no teacher available to review your request.'));
+                    throw new DomainException(_('This class has no teacher available to review your request.'));
                 }
                 if ($row) {
                     $insert = $db->prepare('UPDATE imas_student_course_requests SET auth_subject_hash=UNHEX(?),requested_at=?,
@@ -99,9 +99,9 @@ function studentCourseAccess(PDO $db, int $uid, int $cid, ?string $key): string 
                 $insert->execute([$hash,time(),$cid,$uid]);
                 $url = Sanitize::encodeStringForDisplay($GLOBALS['basesiteurl'] . '/course/studentaccess.php?cid=' . $cid);
                 foreach ($teachers as $teacher) {
-                    sendPersonalInboxMessage($db, (int)$teacher, _('New student course request'),
-                        '<p>' . _('A student has requested access to your course.') .
-                        '</p><p><a href="' . $url . '">' . _('Review the course request') . '</a></p>');
+                    sendPersonalInboxMessage($db, (int)$teacher, _('New student class request'),
+                        '<p>' . _('A student has requested access to your class.') .
+                        '</p><p><a href="' . $url . '">' . _('Review the class request') . '</a></p>');
                 }
             }
         }
@@ -135,10 +135,10 @@ function reviewStudentCourseAccess(PDO $db, int $cid, int $uid, int $reviewer, b
         }
         $name = Sanitize::encodeStringForDisplay($course['name']);
         $url = Sanitize::encodeStringForDisplay($GLOBALS['basesiteurl'] . '/course/course.php?cid=' . $cid);
-        $title = $approve ? _('Course access approved') : _('Course access request reviewed');
+        $title = $approve ? _('Class access approved') : _('Class access request reviewed');
         $message = $approve
             ? '<a href="' . $url . '">' . $name . '</a>'
-            : sprintf(_('Your course access request for %s was declined.'), $name);
+            : sprintf(_('Your class access request for %s was declined.'), $name);
         sendPersonalInboxMessage($db, $uid, $title, '<p>' . $message . '</p>', $reviewer);
         $db->commit();
     } catch (Throwable $error) {

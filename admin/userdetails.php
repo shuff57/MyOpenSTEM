@@ -179,8 +179,8 @@ if ($overwriteBody==1) {
     echo ' | <a href="../util/utils.php?form=emu&uid='.$uid.'">'. _('Emulate User').'</a>';
   }
   if (!empty($CFG['GEN']['sendquestionproblemsthroughcourse'])) {
-    echo " | <button type=\"button\" class=\"linkbutton\" onclick=\"GB_show('Send Message','$imasroot/course/sendmsgmodal.php?to=$uid&sendtype=msg&cid=";
-    echo $CFG['GEN']['sendquestionproblemsthroughcourse'] . "',800,'auto')\" title=\"Send Message\">", _('Message'), "</button>";
+    echo " | <button type=\"button\" class=\"linkbutton\" onclick=\"GB_show('Send message','$imasroot/course/sendmsgmodal.php?to=$uid&sendtype=msg&cid=";
+    echo $CFG['GEN']['sendquestionproblemsthroughcourse'] . "',800,'auto')\" title=\"Send message\">", _('Message'), "</button>";
   }
   if ($myrights==100) {
     echo ' | <a href="userlti.php?id='.$uid.'">'. _('LTI Connections').'</a>';
@@ -199,7 +199,7 @@ if ($overwriteBody==1) {
     }
   }
   echo '<br/>'._('Email').': <span class="pii-email">'.Sanitize::encodeStringForDisplay($userinfo['email']).'</span>';
-  echo '<br/>'._('Last Login').': '.Sanitize::encodeStringForDisplay($userinfo['lastaccess']).'</p>';
+  echo '<br/>'._('Last sign-in').': '.Sanitize::encodeStringForDisplay($userinfo['lastaccess']).'</p>';
 
   if ((count($courses_teaching)>0 || count($courses_tutoring)>0) && count($courses_taking)>0) {
     //jump nav
@@ -220,7 +220,7 @@ if ($overwriteBody==1) {
     echo '<h3 id="courses-teaching-header">'._('Courses Teaching').'</h3>';
     echo '<table class="gb" id="courses-teaching"><thead><tr>';
     echo '<th>'._('Name').'</th>';
-    echo '<th>'._('Course ID').'</th>';
+    echo '<th>'._('Class ID').'</th>';
     echo '<th>'._('Status').'</th>';
     echo '<th>'._('Owner (if not user)').'</th>';
     echo '</tr></thead><tbody>';
@@ -264,7 +264,7 @@ if ($overwriteBody==1) {
     echo '<h3 id="courses-teaching-header">'._('Courses Tutoring').'</h3>';
     echo '<table class="gb" id="courses-tutoring"><thead><tr>';
     echo '<th>'._('Name').'</th>';
-    echo '<th>'._('Course ID').'</th>';
+    echo '<th>'._('Class ID').'</th>';
     echo '<th>'._('Status').'</th>';
     echo '<th>'._('Course Owner').'</th>';
     echo '</tr></thead><tbody>';
@@ -305,7 +305,7 @@ if ($overwriteBody==1) {
     echo '<h3 id="courses-taking-header">'._('Courses Taking').'</h3>';
     echo '<table class="gb" id="courses-taking"><thead><tr>';
     echo '<th>'._('Name').'</th>';
-    echo '<th>'._('Course ID').'</th>';
+    echo '<th>'._('Class ID').'</th>';
     echo '<th>'._('Status').'</th>';
     echo '<th>'._('Course Owner').'</th>';
     echo '</tr></thead><tbody>';

@@ -222,7 +222,7 @@ if ($overwriteBody==1) {
       echo '<th>'._('Username').'</th>';
       echo '<th>'._('Email').'</th>';
       echo '<th>'._('Role').'</th>';
-      echo '<th>'._('Last Login').'</th>';
+      echo '<th>'._('Last sign-in').'</th>';
       echo '</tr></thead>';
       echo '<tbody>';
       $alt = 0;

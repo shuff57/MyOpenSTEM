@@ -107,11 +107,11 @@ $stm = $DBH->prepare('SELECT id,name FROM imas_gbcats WHERE courseid=? ORDER BY 
 $stm->execute([$cid]);
 $gbcats = $stm->fetchAll(PDO::FETCH_KEY_PAIR);
 
-$pagetitle = _('Assessments Missing Work');
+$pagetitle = _('Assignments Missing Work');
 
 $curBreadcrumb = $breadcrumbbase;
 $curBreadcrumb .= "<a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-$curBreadcrumb .= "&gt; <a href=\"coursereports.php?cid=$cid\">" . _('Course Reports') . "</a> ";
+$curBreadcrumb .= "&gt; <a href=\"coursereports.php?cid=$cid\">" . _('Reports') . "</a> ";
 
 
 require_once "../header.php";
@@ -156,8 +156,8 @@ foreach ($gbcats as $id=>$cat) {
 }
 echo '</select></label><br/><label>' . _('with availability');
 echo ' <select id=avail>';
-echo ' <option value="0" selected>' . _('Past Due') . '</option>';
-echo ' <option value="1">' . _('Past Due and Available') . '</option>';
+echo ' <option value="0" selected>' . _('Past due') . '</option>';
+echo ' <option value="1">' . _('Past due and available') . '</option>';
 echo '</select><label><br/>';
 echo _('having this feature:') . '</p>';
 echo '<ul class=nomark>';

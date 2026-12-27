@@ -64,8 +64,8 @@ if (isset($_POST['anontype']) && is_numeric($_POST['months'])) {
 <p>Replace email with: <input type=text name=anonemail value="none@none.com" /></p>	
 <p>Anonymization does NOT delete the user's courses or course work</p>
 
-<button type="submit" onclick="return confirm('Are you SURE you want to anonymize all these users?')">Anonymize</button>
-<button type="button" onclick="window.location='utils.php'">Nevermind</button>
+<button type="submit" onclick="return confirm('Are you sure you want to anonymize all these users?')">Anonymize</button>
+<button type="button" onclick="window.location='utils.php'">Cancel</button>
 
 </form>
 

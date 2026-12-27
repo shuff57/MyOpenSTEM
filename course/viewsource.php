@@ -15,11 +15,11 @@
 	$isadmin = false;
 	if (isset($_GET['aid'])) {
 		echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> ";
-		echo "&gt; <a href=\"addquestions2.php?aid=".Sanitize::onlyInt($_GET['aid'])."&cid=$cid\">Add/Remove Questions</a> &gt; View Source</div>";
+		echo "&gt; <a href=\"addquestions2.php?aid=".Sanitize::onlyInt($_GET['aid'])."&cid=$cid\">Questions</a> &gt; View Source</div>";
 
 	} else if (isset($_GET['daid'])) {
 		echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> ";
-		echo "&gt; <a href=\"adddrillassess.php?daid=".Sanitize::onlyInt($_GET['daid'])."&cid=".Sanitize::courseId($cid)."\">Add Drill Assessment</a> &gt; View Source</div>";
+		echo "&gt; <a href=\"adddrillassess.php?daid=".Sanitize::onlyInt($_GET['daid'])."&cid=".Sanitize::courseId($cid)."\">Drill</a> &gt; View Source</div>";
 	} else {
 		if ($cid=="admin") {
 			echo "<div class=breadcrumb>$breadcrumbbase <a href=\"../admin/admin2.php\">Admin</a>";
@@ -47,7 +47,7 @@
 	echo "<pre>".Sanitize::encodeStringForDisplay($line['description'])."</pre>\n";
 	echo "<h3>Author</h3>\n";
 	echo "<pre>".Sanitize::encodeStringForDisplay($line['author'])."</pre>\n";
-	echo "<h3>Question Type</h3>\n";
+	echo "<h3>Question type</h3>\n";
 	echo "<pre>".Sanitize::encodeStringForDisplay($line['qtype'])."</pre>\n";
 	echo "<h3>Common Control</h3>\n";
 	echo "<pre>".Sanitize::encodeStringForDisplay($line['control'])."</pre>\n";
@@ -62,7 +62,7 @@
 	if (!isset($_GET['aid'])) {
 		echo "<a href=\"manageqset.php?cid=$cid\">Return to Question Set Management</a>\n";
 	} else {
-		echo "<a href=\"addquestions2.php?cid=$cid&aid=".Sanitize::onlyInt($_GET['aid'])."\">Return to Assessment</a>\n";
+		echo "<a href=\"addquestions2.php?cid=$cid&aid=".Sanitize::onlyInt($_GET['aid'])."\">Back to questions</a>\n";
 	}
 	require_once "../footer.php";
 ?>

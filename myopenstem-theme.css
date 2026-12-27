@@ -70,6 +70,11 @@
     margin-inline-start: -.25rem;
 }
 
+/* and the drawing's air below it is taken back, so these small words stand clear of the header's lower edge */
+.stem-workspace .stem-wordmark-attribution {
+    margin-block-start: -.25rem;
+}
+
 .stem-wordmark-attribution {
     margin-block-start: .125rem;
     padding-inline-start: .25rem;
@@ -87,8 +92,8 @@
     list-style: none;
 }
 
-/* ---- The save bar, for every theme: at the foot of the window from the first change or tick until it is saved, with what
-   is not saved at its left, the filled button, then Undo. javascript/stem-save-bar.js asks before the page is left.
+/* ---- The save bar, for every theme: at the foot of the window, with what is not saved, or that nothing is, at its
+   left, the button, then Undo. javascript/stem-save-bar.js asks before the page is left.
    .stem-save-first, for a job where every page is saved in turn, has the button first. ---- */
 .stem-save-bar {
     position: sticky;

@@ -266,7 +266,7 @@ require_once '../includes/checkdata.php';
 			$sendtype = 'Message';
 		}
 		$useeditor = "message";
-		$pagetitle = "Send Mass $sendtype";
+		$pagetitle = $sendtype === 'Message' ? _('Message students') : _('Email students');
 		require_once "../header.php";
 		if ($calledfrom=='embed') {
 			$_POST['checked'] = explode('-', Sanitize::onlyString($_GET['to'] ?? ''));
@@ -276,11 +276,11 @@ require_once '../includes/checkdata.php';
                 echo " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
             }
             if ($calledfrom=='lu') {
-				echo "<a href=\"listusers.php?cid=$cid\">Roster</a> &gt; ";
+				echo "<a href=\"listusers.php?cid=$cid\">"._('Students')."</a> &gt; ";
 			} else if ($calledfrom=='gb') {
 				echo "<a href=\"gradebook.php?cid=$cid&gbmode=".Sanitize::encodeUrlParam($_GET['gbmode'] ?? '')."\">Gradebook</a> &gt; ";
 			} else if ($calledfrom=='isolateassess') {
-                echo '<a href="isolateassessgrade.php?cid='.$cid.'&aid='.$aid.'">'._('View Scores').'</a> &gt; ';  
+                echo '<a href="isolateassessgrade.php?cid='.$cid.'&aid='.$aid.'">'._('View scores').'</a> &gt; ';  
             } //else if ($calledfrom=='itemsearch')
 			echo "Send Mass ".Sanitize::encodeStringForDisplay($sendtype)."</div>\n";
 			

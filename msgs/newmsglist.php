@@ -1,5 +1,5 @@
 <?php
-	//Displays New Message list
+	//Displays New message list
 	//(c) 2009 David Lippman
 
 /*	viewed: 0 unread, 1 read
@@ -39,22 +39,22 @@
 		$stm->execute(array($userid));
 	}
 
-	$pagetitle = "New Messages";
+	$pagetitle = "New messages";
 	require_once "../header.php";
 
-	echo "<div class=breadcrumb><a href=\"../index.php\">Home</a> ";
+	echo "<div class=breadcrumb><a href=\"../index.php\">" . stemHomeName() . "</a> ";
 	if ($cid>0) {
 		echo "&gt; <a href=\"../course/course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
 	}
-	echo "&gt; New Message List</div>";
-	echo '<div id="headernewmsglist" class="pagetitle"><h1>New Messages</h1></div>';
+	echo "&gt; New messages</div>";
+	echo '<div id="headernewmsglist" class="pagetitle"><h1>New messages</h1></div>';
 
 ?>
 
 	<form id="qform" method="post" action="newmsglist.php?cid=<?php echo $cid;?>">
 
 	Check: <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',false)">None</button>
-	With Selected: <input type=submit name="read" value="Mark as Read">
+	With selected: <input type=submit name="read" value="Mark as Read">
 	<input type=submit name="remove" value="Delete">
 
 <?php
@@ -75,7 +75,7 @@
 					echo '</tbody></table>';
 				}
 				echo '<h3>Course: '.Sanitize::encodeStringForDisplay($line['name']).'</h3>';
-				echo '<table class="gb narrowcards"><thead><tr><th></th><th class="cardtitle">Message</th><th>Replied</th><th>From</th><th>Course</th><th>Sent</th></tr></thead><tbody>';
+				echo '<table class="gb narrowcards"><thead><tr><th></th><th class="cardtitle">Message</th><th>Replied</th><th>From</th><th>Class</th><th>Sent</th></tr></thead><tbody>';
 				$lastcourse = $line['name'];
 			}
 			if (trim($line['title'])=='') {
@@ -128,7 +128,7 @@
 	</form>
 <?php
 
-	echo "<p><a href=\"sentlist.php?cid=$cid\">Sent Messages</a></p>";
+	echo "<p><a href=\"sentlist.php?cid=$cid\">Sent messages</a></p>";
 
 	require_once "../footer.php";
 ?>

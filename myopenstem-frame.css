@@ -30,13 +30,13 @@
     }
 }
 
-/* ---- One title block, the same three lines at the same heights on every page: where this is (2rem), the page's name,
-   then 24 px. The first line is made from the breadcrumb: "\2039 Students \B7  Algebra 1 - Period 5", the page above this
+/* ---- One title block, the same three lines at the same heights on every page: where this is (2rem, 12 px under the
+   header, so its link has a finger's room of its own), the page's name, then 24 px. The first line is made from the breadcrumb: "\2039 Students \B7  Algebra 1 - Period 5", the page above this
    one and the class. A page that is a tab of the class has no page above it, so it shows the class alone. ---- */
 .stem-paper-shell .breadcrumb {
     box-sizing: border-box;
     min-block-size: 2rem;
-    margin: 0;
+    margin: .75rem 0 0;
     padding: .35rem 0;
     border: 0;
     background: none;
@@ -69,6 +69,8 @@
 
 /* as tall as a finger, in a line of 32 px */
 .stem-workspace .breadcrumb > a:is(:last-of-type, [href*="course.php?"]) {
+    position: relative; /* over the title's box just below */
+    z-index: 1;
     display: block;
     flex: 0 1 auto;
     min-inline-size: 0;
@@ -118,11 +120,11 @@
     --stem-title-top: 0rem;
 }
 
-body.stem-paper-shell :is(.pagetitle, .gbmainview, .assess-header-title, .launch-main, .closed-main, .summary-header, .stem-issues-heading) > h1,
+body.stem-paper-shell :is(.pagetitle, .gbmainview, .assess-header-title, .launch-main, .closed-main, .summary-header, .stem-issues-heading, .studio-cost-heading, .stem-issues-heading > div) > h1,
 body.stem-paper-shell .breadcrumb + :is(h1, h2),
 body.stem-paper-shell .pagetitle > h2:first-child {
     min-inline-size: 0;
-    margin: var(--stem-title-top, 2rem) 0 var(--stem-title-gap, 1.5rem);
+    margin: var(--stem-title-top, 2.75rem) 0 var(--stem-title-gap, 1.5rem);
     padding: 0;
     color: var(--stem-ink);
     font: 600 var(--stem-title-size)/1.2 var(--stem-font);
@@ -160,7 +162,7 @@ body.stem-paper-shell .pagetitle > h2:first-child {
     display: flex;
     flex-wrap: wrap;
     gap: .5rem;
-    margin-block: calc(var(--stem-title-top, 2rem) + (var(--stem-title-size) * 1.2 - var(--stem-control-height)) / 2) .75rem;
+    margin-block: calc(var(--stem-title-top, 2.75rem) + (var(--stem-title-size) * 1.2 - var(--stem-control-height)) / 2) .75rem;
 }
 
 .stem-low-key {
@@ -222,6 +224,45 @@ body.stem-paper-shell .pagetitle > h2:first-child {
 .stem-paper-shell .midwrapper .stem-tabs a[aria-current] {
     border-block-end-color: var(--stem-action);
     color: var(--stem-ink);
+}
+
+/* the same tabs where they swap what is on one page */
+.stem-paper-shell .midwrapper ul.tablist {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem;
+    margin-block: 0 1rem;
+    border-block-end: 1px solid var(--stem-border);
+}
+
+.stem-paper-shell .midwrapper ul.tablist > li {
+    margin: 0;
+    border: 0;
+    background: none;
+}
+
+.stem-paper-shell .midwrapper ul.tablist > li > a:any-link {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-block-size: var(--stem-control-height);
+    margin-block-end: -1px;
+    padding: 0 .9rem;
+    border-block-end: 3px solid transparent;
+    color: var(--stem-action);
+    font: 600 1rem/1.25 var(--stem-ui-font);
+    text-decoration: none;
+}
+
+.stem-paper-shell .midwrapper ul.tablist > li.active > a:any-link {
+    border-block-end-color: var(--stem-action);
+    color: var(--stem-ink);
+}
+
+.stem-paper-shell .midwrapper div.tabpanel {
+    padding: 0;
+    border: 0;
+    background: none;
 }
 
 /* ---- Two ways to read the same page, side by side, the one in use filled in ---- */
@@ -359,6 +400,19 @@ body.stem-paper-shell .mainbody :is(button, input, a):is(.primary, .primarybtn, 
 body.stem-paper-shell .mainbody :is(button, input, a).stem-danger {
     border-color: var(--stem-danger);
     color: var(--stem-danger);
+}
+
+/* "Delete", on the page that has just asked: this is the thing to press here */
+body.stem-paper-shell .mainbody .stem-confirm button.primary.stem-danger {
+    background: var(--stem-danger);
+    color: #fff;
+}
+
+/* a save button with nothing to save looks like one that is not needed yet, and still takes a press */
+body.stem-paper-shell .mainbody .stem-save-bar > .primary.stem-at-rest {
+    border-color: var(--stem-border);
+    background: var(--stem-tint);
+    color: var(--stem-muted);
 }
 
 body.stem-paper-shell .mainbody .stem-menu-button > summary {
@@ -915,8 +969,8 @@ body.stem-paper-shell .midwrapper details.stem-work-past > summary {
     text-underline-offset: .18em;
 }
 
-/* the name of a card, a tab, a column heading and a cell full of scores are not links in a sentence */
-.stem-paper-shell .midwrapper :is(.courselist > li > a, .itemhdr .title a, .stem-todo li a, #viewbuttoncont a, .stem-tool-panel a, .stem-tool-panel li > button, .stem-roster-row-actions li > *, .menubutton a, .vuetablist a, table#myTable.stem-gb-all tbody td:not(:first-child) a:not(:has(.stem-to-grade)), .stem-roster-name > a, table.gb td a.lal):not(:hover, :focus-visible) {
+/* a name in a row or a table is blue, and its line comes with the pointer: a student, an assignment, a card, a tab */
+.stem-paper-shell .midwrapper :is(table:is(.gb, .gbstu, .gridded, .zebra) > tbody > tr > :is(th, td) a, .courselist > li > a, .itemhdr .title a, .stem-todo li a, #viewbuttoncont a, .stem-tool-panel a, .stem-tool-panel li > button, .stem-roster-row-actions li > *, .menubutton a, .vuetablist a, table#myTable.stem-gb-all tbody td:not(:first-child) a:not(:has(.stem-to-grade)), .stem-roster-name > a, li:has(> .stem-who-how) > a:first-child, table#myTable > thead > tr > th a):not(:hover, :focus-visible) {
     text-decoration: none;
 }
 
@@ -956,14 +1010,63 @@ body.stem-paper-shell .midwrapper details.stem-work-past > summary {
     overflow-wrap: break-word;
 }
 
+/* ---- Nothing smaller than 14 px, whatever the old sheets say ---- */
+.stem-paper-shell .midwrapper :is(small, .small, sup, sub, .day, .caldatebar, .dropdown-header, .stem-note, .stem-help-mark, .stem-help-fact):where(:not(.question *, .tox *, .mce-content-body *, .mq-math-mode *, mjx-container *)) {
+    font-size: .875rem;
+}
+
+.stem-paper-shell .midwrapper :is(.stem-gb-sub, .stem-row-total) :is(small, .small) {
+    font-size: inherit;
+}
+
+/* ---- The page that asks before something goes for good ---- */
+.stem-paper-shell .midwrapper .stem-confirm {
+    max-inline-size: 40rem;
+}
+
+.stem-paper-shell .midwrapper .stem-confirm > .stem-stack {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-block: 1.5rem 0;
+}
+
+.stem-paper-shell .midwrapper .stem-confirm > .stem-stack > * {
+    margin: 0;
+}
+
+/* a date, its calendar, "at" and an hour stay on one line */
+.stem-paper-shell .midwrapper .stem-date-line {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .5rem;
+}
+
+/* ---- Choosing a file ---- */
+.stem-paper-shell .midwrapper input[type="file"]:where(:not(.question *, .stem-studio *, .tox *)) {
+    max-inline-size: 100%;
+    min-block-size: var(--stem-control-height);
+    padding-block: 0;
+    font: 1rem/1.25 var(--stem-ui-font);
+}
+
+.stem-paper-shell .midwrapper input[type="file"]:where(:not(.question *, .stem-studio *, .tox *))::file-selector-button {
+    min-block-size: var(--stem-control-height);
+    margin-inline-end: .75rem;
+    padding: .5rem 1rem;
+    border: 1px solid var(--stem-control-border);
+    border-radius: var(--stem-radius);
+    background: var(--stem-surface);
+    color: var(--stem-action);
+    font: 600 1rem/1.25 var(--stem-ui-font);
+    cursor: pointer;
+}
+
 /* ---- Phones ---- */
 @media (max-width: 640px) {
     body.stem-workspace .mainbody .stem-menu > summary {
         padding-inline: .5rem;
-    }
-
-    body.stem-paper-shell .mainbody .stem-menu > summary::after {
-        content: none;
     }
 
     /* the dots keep their place at the end of the title's line, and the page's other buttons come under the two */
@@ -987,7 +1090,7 @@ body.stem-paper-shell .midwrapper details.stem-work-past > summary {
     }
 
     .stem-paper-shell .midwrapper .stem-title-actions > .stem-menu-button {
-        margin-block-start: calc(var(--stem-title-top, 2rem) + (var(--stem-title-size) * 1.2 - var(--stem-control-height)) / 2);
+        margin-block-start: calc(var(--stem-title-top, 2.75rem) + (var(--stem-title-size) * 1.2 - var(--stem-control-height)) / 2);
     }
 
     /* starts the second line, however short the title is */
@@ -1010,6 +1113,7 @@ body.stem-paper-shell .midwrapper details.stem-work-past > summary {
         align-items: center;
         min-block-size: var(--stem-control-height);
         min-inline-size: var(--stem-control-height);
+        padding-block: 0;
     }
 
     /* one with words beside it keeps its line and takes the room above and below */
@@ -1078,4 +1182,144 @@ body.stem-paper-shell .midwrapper details.stem-work-past > summary {
         min-block-size: var(--stem-control-height);
         margin: 0;
     }
+}
+
+/* ---- A finger's room on a phone: 44 px, for everything that can be pressed ---- */
+@media (max-width: 640px) {
+    /* room around the words of a link moves nothing on the page; it lies over what is not a link beside it. The ones
+       that already fill their row or cell keep their own size. */
+    .stem-paper-shell :is(.midwrapper, .footerwrapper) a:is(:any-link, [role="button"]):where(:not(#skipnav, .stem-class-open, .stem-work-grade, .stem-cancel, .gb-skip, .gb-rightcount *, .gb-sorts *, .stem-join-instead *, .message-folders *, .sr-only, .screenreader, .showonfocus, .headerpane *, .stem-todo *, .stem-waiting *, .stem-roster *, .stem-gb-all *, .stem-stu *, .stem-own *, .abutton, .authoring-button, .stem-button, .stem-tabs *, .stem-switch *, .tablist *, .breadcrumb *, .stem-menu *, .dropdown-menu *, .question *, .introtext *, .tox *, .mce-content-body *, .stem-studio *)) {
+        position: relative;
+        z-index: 1;
+        padding-block: .65rem;
+    }
+
+    /* one that is a line of its own takes that room without pushing the next line down */
+    .stem-paper-shell .midwrapper :is(li:has(> a + span) > a:first-child, .message-compose-actions > a, .stem-issue-actions > a):where(:not(.abutton, .stem-class-open)) {
+        margin-block: -.65rem;
+    }
+
+    .stem-paper-shell .midwrapper button.linkbutton:where(:not(.gb-fbadd, .stem-locked-actions *, td.c *, #qform [onclick*="chkAllNone"], .headerpane *, .question *, .tox *, .stem-studio *, .stem-bottom-bar *, .stem-tool-panel *, .dropdown-menu *)) {
+        position: relative;
+        z-index: 1;
+        min-inline-size: var(--stem-control-height);
+        margin-block: -.65rem;
+        padding-block: .65rem;
+    }
+
+    /* the student's name is the whole row's link: the words under it do not stand in its way */
+    .stem-paper-shell .stem-gb-all :is(.stem-row-facts, .stem-row-total) :not(a, a *, button, button *) {
+        pointer-events: none;
+    }
+
+    .stem-paper-shell .midwrapper :is(select, .stem-switch > a:any-link):where(:not(#userselect, .question *, .tox *, .stem-studio *)) {
+        position: relative;
+        z-index: 2; /* over the room of a link in the next line */
+        min-block-size: var(--stem-control-height);
+    }
+
+    .stem-paper-shell .midwrapper th button.tsortbtn:not(.sr-only) {
+        min-block-size: var(--stem-control-height);
+        min-inline-size: var(--stem-control-height);
+    }
+
+    .stem-paper-shell .midwrapper a:any-link:is(:has(> img:only-child), .stem-cal) {
+        padding-inline: .6rem;
+    }
+
+    .stem-paper-shell .midwrapper #caleventslist li {
+        line-height: var(--stem-control-height);
+    }
+
+    .stem-paper-shell .midwrapper select:has(+ a:any-link) {
+        margin-block-end: .75rem;
+    }
+
+    .stem-paper-shell .midwrapper .tree-item-content button {
+        min-inline-size: var(--stem-control-height);
+    }
+
+    /* a tick box and a choice reach 12 px past their edge, and the words beside them are part of the press */
+    .stem-paper-shell .midwrapper input:is([type="checkbox"], [type="radio"]):where(:not(.hidden, .sr-only, .question *, .stem-studio *, .tox *)) {
+        position: relative;
+    }
+
+    .stem-paper-shell .midwrapper input:is([type="checkbox"], [type="radio"]):where(:not(.question *, .stem-studio *, .tox *))::before {
+        position: absolute;
+        inset: -.75rem;
+        content: "";
+    }
+
+    .stem-paper-shell .midwrapper :is(label:has(> input:is([type="checkbox"], [type="radio"])), input:is([type="checkbox"], [type="radio"]) + label):where(:not(.stem-choice, .stem-choices *, .stem-types *, .stem-issue-kinds *, .question *, table#myTable *, .stem-studio *, .tox *, .sr-only)) {
+        display: inline-block;
+        padding-block: .65rem;
+    }
+
+    .stem-paper-shell:not(.stem-workspace) .breadcrumb a:any-link {
+        position: relative;
+        z-index: 1;
+        padding-block: .65rem;
+    }
+
+    .stem-paper-shell .stem-guide.midwrapper nav li > a {
+        display: inline-flex;
+        align-items: center;
+        min-block-size: var(--stem-control-height);
+        padding-block: 0;
+    }
+
+    /* a tip that opens under a finger stays there, over whatever is below the toolbar */
+    body.stem-paper-shell .tox-tooltip {
+        display: none;
+    }
+
+    /* the editor that floats over a page keeps its small buttons: taller, it lies on the page's Save */
+    .stem-paper-shell .tox.tox-tinymce:not(.tox-tinymce-inline) .tox-tbtn {
+        block-size: 2.75rem;
+        min-inline-size: 2.75rem;
+        margin-block: 0;
+    }
+}
+
+/* ---- The calendar: its marks keep their meaning in quieter colours, and a phone has three buttons in one row ---- */
+.stem-paper-shell .midwrapper .calitem {
+    border-radius: var(--stem-radius);
+    color: var(--stem-ink);
+    filter: saturate(.45) brightness(1.08);
+}
+
+@media (max-width: 640px) {
+    .stem-paper-shell .midwrapper .flexgroup > [role="group"] {
+        display: flex;
+        flex: 1 1 100%;
+        gap: .5rem;
+    }
+
+    body.stem-paper-shell .midwrapper .flexgroup > [role="group"] > button {
+        flex: 1 1 auto;
+        inline-size: auto;
+        margin: 0;
+        padding-inline: .5rem;
+    }
+
+    .stem-paper-shell .midwrapper .flexgroup > label > select {
+        inline-size: auto;
+    }
+
+    /* a day and an hour, with the little calendar and "at" between them, fit on one line */
+    .stem-paper-shell .midwrapper input.dateinput { inline-size: 8em; }
+    .stem-paper-shell .midwrapper input.timeinput { inline-size: 6em; }
+}
+
+/* ---- Help: its own sheet has headings in bright blue ---- */
+.stem-paper-shell .stem-guide.midwrapper h1 {
+    margin: 0 0 var(--stem-title-gap, 1.5rem);
+    color: var(--stem-ink);
+    font: 600 var(--stem-title-size)/1.2 var(--stem-font);
+}
+
+.stem-paper-shell .stem-guide.midwrapper :is(h2, h3, h4, h5, h6) {
+    margin-block: 1.5rem .5rem;
+    color: var(--stem-ink);
+    font-family: var(--stem-font);
 }

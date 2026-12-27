@@ -35,7 +35,7 @@ if (empty($_SESSION['tzoffset']) && !empty($CFG['static_server'])) {
 }
 ?>
 <link rel="stylesheet" href="<?php echo $staticroot . "/imascore.css?ver=122323r10";?>" type="text/css">
-<link rel="stylesheet" href="<?php echo $staticroot . "/myopenstem-theme.css?v=122903";?>">
+<link rel="stylesheet" href="<?php echo $staticroot . "/myopenstem-theme.css?v=122906";?>">
 <script src="<?= $staticroot ?>/javascript/stemstudio-labels.js?v=2" defer></script>
 <?php if ($stemIssuesEnabled) { ?>
 <link rel="stylesheet" href="<?= $staticroot ?>/myopenstem-issues.css?v=122323r10">
@@ -269,8 +269,8 @@ $stemAccountPage = in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), [
         'chguserinfo', 'addpasskey', 'unenroll', 'adminmfanotice',
     ], true));
 if ($stemPaperShell) {
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=122904">';
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-frame.css?v=122903">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=122906">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-frame.css?v=122906">';
 }
 if (isset($CFG['GEN']['translatewidgetID'])) {
 	echo '<meta name="google-translate-customization" content="'.$CFG['GEN']['translatewidgetID'].'">';
@@ -318,7 +318,7 @@ if (!isset($flexwidth) && !isset($hideAllHeaderNav)) {
 		echo '<div class="stem-workspace-home">';
 		$stemAtHome = ($_SERVER['SCRIPT_NAME'] ?? '') === $imasroot . '/index.php';
 		echo '<a class="stem-workspace-brand" href="' . $imasroot . '/index.php"' . ($stemAtHome ? ' aria-current="page"' : '') . '>' .
-			$stemHeaderBrand . '<span class="stem-brand-word">' . _('My classes') . '</span></a>';
+			$stemHeaderBrand . '<span class="stem-brand-word">' . stemHomeName() . '</span></a>';
 		echo '</div>';
 	}
 }
@@ -338,16 +338,17 @@ function getactivetab() {
 		$a = 'cal';
 	} else if (strpos($path,'isolateassessgrade')!==false || strpos($path,'/gb-itemanalysis')!==false) {
 		$a = 'course'; // an assignment's results stand beside its questions and settings
-	} else if (strpos($path,'grade')!==false || strpos($path,'/gb')!==false) {
-		$a = 'gb';
+	} else if (strpos($path,'grade')!==false || strpos($path,'/gb')!==false || strpos($path,'/exception.php')!==false ||
+		(isset($_GET['from']) && $_GET['from'] === 'gb' && preg_match('~/(viewloginlog|viewactionlog)\.php~', $path)) || strpos($path,'/chgoffline.php')!==false) {
+		$a = 'gb'; // where the line above their titles leads
 	} else if (strpos($path,'listusers')!==false || strpos($path,'/latepass')!==false || strpos($path,'addstudents')!==false || strpos($path,'newsignins')!==false ||
-		strpos($path,'logingrid')!==false || strpos($path,'managetutors')!==false) {
+		preg_match('~/(logingrid|managetutors|viewloginlog|viewactionlog|enrollfromothercourse|studentaccess|massexception|masssend|lockstu|unenroll)\.php~', $path)) {
 		$a = 'roster';
 	}
 	return $a;
 }
 if (!empty($cid) && !isset($flexwidth) && !isset($hideAllHeaderNav) && !isset($nocoursenav)) {
-	echo '<div id="navlistcont" role="navigation" aria-label="'._('Course Navigation').'">';
+	echo '<div id="navlistcont" role="navigation" aria-label="'._('Class pages').'">';
 	echo '<ul id="navlist">';
 	$stemNavBadges = $stemNavBadges ?? [];
 	$a = array('course'=>'', 'msg'=>'', 'forum'=>'', 'cal'=>'', 'gb'=>'', 'roster'=>'');

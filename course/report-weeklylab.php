@@ -43,10 +43,10 @@ $pagetitle = 'Activity Report - Lab Style Course';
 
 if (!isset($teacherid) && !isset($tutorid) && !isset($studentid)) { //loaded by someone not in the course
 	$overwriteBody=1;
-	$body = _("You are not enrolled in this course.  Please return to the <a href=\"../index.php\">Home Page</a> and enroll\n");
+	$body = _("You are not enrolled in this class.  Please return to the <a href=\"../index.php\">Home Page</a> and enroll\n");
 } else if (!isset($teacherid) && !isset($tutorid)) { //loaded by a NON-teacher
 	$overwriteBody=1;
-	$body = _("You need to log in as a teacher to access this page\n");
+	$body = _("You need to sign in as a teacher to access this page\n");
 } else { // PERMISSIONS ARE OK, PROCEED WITH PROCESSING
 
 	require_once "../includes/gbmode.php";
@@ -267,7 +267,7 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid)) { //loaded by 
 
 	$curBreadcrumb = $breadcrumbbase;
 	$curBreadcrumb .= "<a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-	$curBreadcrumb .= "&gt; <a href=\"coursereports.php?cid=$cid\">Course Reports</a> ";
+	$curBreadcrumb .= "&gt; <a href=\"coursereports.php?cid=$cid\">Reports</a> ";
 
 	$placeinhead = '<script type="text/javascript">function toggleList(el) { $(el).find("ul").toggle();}
 		function highlightrow(el) { $(el).addClass("highlight");}
@@ -325,7 +325,7 @@ if ($overwriteBody==1) {
 	echo '<span class="formright"><input type="text" size="3" name="breakpercent" id=breakpercent value="'.$breakpercent.'"/>%</span>';
 	echo '<br class="form"/>';
 
-	echo '<div class="submit"><input type="submit" value="Update"/></div>';
+	echo '<div class="submit"><input type="submit" value="Show"/></div>';
 
 	echo '</form></fieldset>';
 
@@ -333,15 +333,15 @@ if ($overwriteBody==1) {
 	echo '<h2>'.$timedescr.'</h2>';
 	echo '<table class="gb" role="presentation">';
 	echo '<tr> <td>'.$attemptedstudents.' (out of '.$totalstudents.') </td><td> Students attempted at least one assessment. </td></tr>';
-	echo '<tr> <td class="r">'.$assessmentcount.'</td><td> Assessments were attempted. </td></tr>';
+	echo '<tr> <td class="r">'.$assessmentcount.'</td><td> assignments were attempted. </td></tr>';
 	echo '<tr> <td class="r">'. $totalAttemptCount.'</td><td> Total attempts were made. </td></tr>';
 	echo '</table>';
 
 ?>
 <h2>Student Summary: </h2>
 <p>Click a row for details.
-   <button type="button" onclick="expandAllSummaries('stu')">Expand All</button>
-   <button type="button" onclick="collapseAllSummaries('stu')">Collapse All</button>
+   <button type="button" onclick="expandAllSummaries('stu')">Open all</button>
+   <button type="button" onclick="collapseAllSummaries('stu')">Close all</button>
    </p>
 
 <div class="report-scroll" role="region" tabindex="0" aria-label="<?= _('Student summary') ?>">
@@ -349,11 +349,11 @@ if ($overwriteBody==1) {
 <caption class="sr-only">Student Activity</caption>
 <thead><tr>
    <th> Student </th>
-   <th> Number of Assessments Attempted </th>
+   <th> Assignments attempted </th>
    <th> Total Time in Questions </th>
    <th> Cumulative Score </th>
-   <th> Assessments with No Credit </th>
-   <th> Assessments with Credit </th>
+   <th> Assignments with no credit </th>
+   <th> Assignments with credit </th>
 </tr>   </thead><tbody>
 
 <?php
@@ -428,18 +428,18 @@ foreach ($st as $uid=>$stu) {
 
 <br/>
 
-<h2>Assessment Summary: </h2>
+<h2>Assignment summary</h2>
 
 <p>Click a row for details.
-   <button type="button" onclick="expandAllSummaries('as')">Expand All</button>
-   <button type="button" onclick="collapseAllSummaries('as')">Collapse All</button>
+   <button type="button" onclick="expandAllSummaries('as')">Open all</button>
+   <button type="button" onclick="collapseAllSummaries('as')">Close all</button>
    </p>
 
-<div class="report-scroll" role="region" tabindex="0" aria-label="<?= _('Assessment summary') ?>">
+<div class="report-scroll" role="region" tabindex="0" aria-label="<?= _('Assignment summary') ?>">
 <table class="gb" id="assessTable">
-<caption class="sr-only">Assessment summary</caption>
+<caption class="sr-only">Assignment summary</caption>
   <thead>
-   <th> Assessment </th>
+   <th>Assignment</th>
    <th> Number of Attempts </th>
    <th> Average Score </th>
    <th> No Credit </th>

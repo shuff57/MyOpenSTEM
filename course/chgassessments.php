@@ -14,13 +14,13 @@ require_once "../includes/TeacherAuditLog.php";
  //set some page specific variables and counters
 $overwriteBody = 0;
 $body = "";
-$pagetitle = "Mass Change Assessment Settings";
+$pagetitle = "Change many assignments";
 $cid = Sanitize::courseId($_GET['cid'] ?? 0);
 $curBreadcrumb = $breadcrumbbase;
 if (empty($_COOKIE['fromltimenu'])) {
     $curBreadcrumb .= " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> &gt; ";
 }
-$curBreadcrumb .= _('Mass Change Assessment Settings');
+$curBreadcrumb .= _('Change many assignments');
 	// SECURITY CHECK DATA PROCESSING
 if (!(isset($teacherid))) {
 	$overwriteBody = 1;
@@ -461,7 +461,7 @@ if (!(isset($teacherid))) {
 		$stm->execute(array(':courseid'=>$cid));
 		$assessrows = $stm->fetchAll(PDO::FETCH_NUM);
 		if (count($assessrows)==0) {
-			$page_assessListMsg = "<li>No Assessments to change</li>\n";
+			$page_assessListMsg = "<li>No assignments to change</li>\n";
 		} else {
 			$page_assessListMsg = "";
 			$i=0;
@@ -508,7 +508,7 @@ if (!(isset($teacherid))) {
 
 	}
 }
-$deffb = _("This assessment contains items that are not automatically graded.  Your grade may be inaccurate until your instructor grades these items.");
+$deffb = _("This assignment contains items that are not automatically graded.  Your grade may be inaccurate until your instructor grades these items.");
 
 
 /******* begin html output ********/
@@ -630,11 +630,11 @@ $(function() {
 
 	<div class=breadcrumb><?php echo $curBreadcrumb ?></div>
 	<div id="headerchgassessments" class="pagetitle">
-		<h1><?php echo _('Mass Change Assessment Settings');?></h1>
+		<h1><?php echo _('Change many assignments');?></h1>
 	</div>
 
 	<div class="cpmid">
-	<a href="masschgprereqs.php?cid=<?php echo $cid;?>&from=chgassessments"><?php echo _('Mass Change Prereqs'); ?></a>
+	<a href="masschgprereqs.php?cid=<?php echo $cid;?>&from=chgassessments"><?php echo _('Change what must be done first'); ?></a>
 	</div>
 
 	<p>This form will allow you to change the assessment settings for several or all assessments at once.</p>
@@ -643,7 +643,7 @@ $(function() {
 	 This page will <i>always</i> show the system default settings; it does not show the current settings for your assessments.</p>
 
 	<form id="qform" method=post action="chgassessments.php?cid=<?php echo $cid; ?>" onsubmit="return valform();">
-		<h2>Assessments to Change</h2>
+		<h2>Assignments to change</h2>
 
 		Check: <button type="button" class="linkbutton" onclick="document.getElementById('selbygbcat').selectedIndex=0;return chkAllNone('qform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="document.getElementById('selbygbcat').selectedIndex=0;return chkAllNone('qform','checked[]',false)">None</button>
 		Check by gradebook category:
@@ -694,7 +694,7 @@ $(function() {
 		</ul>
 
 		<fieldset>
-		<legend>Assessment Options</legend>
+		<legend>Assignment options</legend>
 		<table class="gb" id="opttable">
             <caption class="sr-only">Settings</caption>
 			<thead>
@@ -748,7 +748,7 @@ $(function() {
 			</tr>
 			<tr class="doubledivider">
 				<td ><input type="checkbox" name="chgcopyendmsg"/></td>
-				<td class="r">End of Assessment Messages:</td>
+				<td class="r">Messages at the end:</td>
 				<td>Copy from:
 <?php
 	writeHtmlSelect("copyendmsg",$page_assessSelect['val'],$page_assessSelect['label']);
@@ -874,9 +874,9 @@ writeHtmlSelect ("gbcat",$page_gbcatSelect['val'],$page_gbcatSelect['label'],nul
 				<td><input type="checkbox" name="chgcaltag" class="chgbox"/></td>
 				<td class="r">Calendar icon:</td>
 				<td>
-                    <label><input name="caltagradio" type="radio" value="usetext" <?php writeHtmlChecked($line['caltag'],"use_name",1); ?>>Use Text:</label>
+                    <label><input name="caltagradio" type="radio" value="usetext" <?php writeHtmlChecked($line['caltag'],"use_name",1); ?>>Use text:</label>
                      <input aria-label="Calendar icon text" name="caltagact" type=text size=8 value="<?php echo $line['caltag'];?>" <?php echo ($line['caltag'] == 'use_name') ? 'style="color:#FFFFFF;opacity:0.6;" readonly' : null ?> /><br />
-					<label><input name="caltagradio" type="radio" value="usename" <?php writeHtmlChecked($line['caltag'],"use_name"); ?>>Use Assessment Name</label>
+					<label><input name="caltagradio" type="radio" value="usename" <?php writeHtmlChecked($line['caltag'],"use_name"); ?>>Use the assignment’s name</label>
 				</td>
 			</tr>
 			<tr class="coptr">
@@ -924,7 +924,7 @@ writeHtmlSelect ("gbcat",$page_gbcatSelect['val'],$page_gbcatSelect['label'],nul
 			</tr>
 
 			<tr class="coptr highlight">
-				<td colspan="3"><strong>Time Limit and Access Control</strong></td>
+				<td colspan="3"><strong>Time limit and Access Control</strong></td>
 			</tr>
 			<tr class="coptr">
 				<td><input type="checkbox" name="chgallowlate" class="chgbox"/></td>
@@ -938,14 +938,14 @@ writeHtmlSelect ("gbcat",$page_gbcatSelect['val'],$page_gbcatSelect['label'],nul
 			</tr>
 			<tr class="coptr">
 				<td><input type="checkbox" name="chgtimelimit" class="chgbox"/></td>
-				<td class="r">Time Limit (minutes, 0 for no time limit): </td>
+				<td class="r">Time limit (minutes, 0 for no time limit): </td>
 				<td><input type=text size=4 name="timelimit" value="0" />
 				   <input type="checkbox" name="timelimitkickout" /> Kick student out at timelimit
 				   </td>
 			</tr>
 			<tr class="coptr">
 				<td><input type="checkbox" name="chgpassword" class="chgbox"/></td>
-				<td class="r">Require Password (blank for none):</td>
+				<td class="r">Require password (blank for none):</td>
 				<td><input type=text name="assmpassword" value="" autocomplete="off"></td>
 			</tr>
 			<tr class="coptr">
@@ -1000,9 +1000,9 @@ writeHtmlSelect ("gbcat",$page_gbcatSelect['val'],$page_gbcatSelect['label'],nul
 			</tr>
 			<tr class="coptr">
 				<td><input type="checkbox" name="chgextrefs" class="chgbox"/></td>
-				<td class="r">Assessment resource links</td>
+				<td class="r">Assignment resource links</td>
 				<td>
-				<button type=button onclick="addextref(this)">Add Resource</button>
+				<button type=button onclick="addextref(this)">Add resource</button>
 				</td>
 			</tr>
 			<tr class="coptr">
@@ -1063,16 +1063,16 @@ writeHtmlSelect ("gbcat",$page_gbcatSelect['val'],$page_gbcatSelect['label'],nul
 			</tr>
 			<tr class="coptr">
 				<td><input type="checkbox" name="chgdeffb" class="chgbox"/></td>
-				<td class="r">Default Feedback Text: </td>
+				<td class="r">Default feedback text: </td>
 				<td>Use? <input type="checkbox" name="usedeffb"><br/>
 				Text: <input type="text" size="60" name="deffb" value="<?php echo $deffb;?>" /></td>
 			</tr>
 			<tr class="coptr">
 				<td><input type="checkbox" name="chgtutoredit" class="chgbox"/></td>
-				<td class="r">Tutor Access: </td>
+				<td class="r">Tutors can: </td>
 				<td>
 <?php
-$page_tutorSelect['label'] = array("No access","View Scores","View and Edit Scores");
+$page_tutorSelect['label'] = array("No access","View scores","View and Edit Scores");
 $page_tutorSelect['val'] = array(2,0,1);
 writeHtmlSelect("tutoredit",$page_tutorSelect['val'],$page_tutorSelect['label'],$line['tutoredit']);
 ?>

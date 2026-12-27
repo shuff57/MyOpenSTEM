@@ -37,7 +37,7 @@ if (isset($_POST['newblock'])) {
 	for ($i=1;$i<count($blocktree)-1;$i++) {
 		$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
 		if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
-			echo 'Block not found; please reload and try again';
+			echo 'Folder not found; please reload and try again';
 			exit;
 		}
 		$sub =& $sub[$bidx]['items']; //-1 to adjust for 1-indexing
@@ -45,7 +45,7 @@ if (isset($_POST['newblock'])) {
 	if (count($blocktree)>1) {
 		$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
 		if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
-			echo 'Block not found; please reload and try again';
+			echo 'Folder not found; please reload and try again';
 			exit;
 		}
 		$curblockitems =& $sub[$bidx]['items'];
@@ -58,7 +58,7 @@ if (isset($_POST['newblock'])) {
 	for ($i=1;$i<count($blocktree)-1;$i++) {
 		$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
 		if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
-			echo 'Block not found; please reload and try again';
+			echo 'Folder not found; please reload and try again';
 			exit;
 		}
 		$sub =& $sub[$bidx]['items']; //-1 to adjust for 1-indexing
@@ -66,7 +66,7 @@ if (isset($_POST['newblock'])) {
 	if (count($blocktree)>1) {
 		$bidx = Sanitize::onlyInt($blocktree[$i]) - 1;
 		if (!isset($sub[$bidx]) || !is_array($sub[$bidx]) || !isset($sub[$bidx]['items']) || !is_array($sub[$bidx]['items'])) {
-			echo 'Block not found; please reload and try again';
+			echo 'Folder not found; please reload and try again';
 			exit;
 		}
 		$newblockitems =& $sub[$bidx]['items'];
@@ -200,7 +200,7 @@ require_once "../header.php";
 
 ?>
 <div id="headerforms" class="pagetitle">
- <h1>Move Item</h1>
+ <h1>Move item</h1>
 </div>
 <p>Moving <b><?php echo Sanitize::encodeStringForDisplay($itemtomovename); ?></b></p>
 <p>

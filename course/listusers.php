@@ -52,7 +52,7 @@ if (empty($_COOKIE['fromltimenu'])) {
 }
 if (!isset($teacherid)) { // loaded by a NON-teacher
 	$overwriteBody=1;
-	$body = _('You need to log in as a teacher to access this page');
+	$body = _('You need to sign in as a teacher to access this page');
 } else { // PERMISSIONS ARE OK, PROCEED WITH PROCESSING
 
 	if (isset($_POST['posted']) && $_POST['posted']=="Unenroll") {
@@ -68,8 +68,8 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 
 	if (isset($_GET['assigncode'])) {
 
-		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Students')."</a> &gt; "._('Assign Codes')."\n";
-		$pagetitle = _('Assign Section/Code Numbers');
+		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Students')."</a> &gt; "._('Sections and codes')."\n";
+		$pagetitle = _('Sections and codes');
 
 		if (isset($_POST['submit'])) {
 			$keys = array_keys($_POST['sec'] ?? []);
@@ -101,8 +101,8 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 		}
 	} elseif (isset($_GET['enroll']) && ($myrights==100 || (isset($CFG['GEN']['allowinstraddbyusername']) && $CFG['GEN']['allowinstraddbyusername']==true))) {
 
-		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Students')."</a> &gt; "._('Enroll Students')."\n";
-		$pagetitle = _('Enroll an Existing User');
+		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Students')."</a> &gt; "._('Add students')."\n";
+		$pagetitle = _('Add someone who has an account');
 
 		if (isset($_POST['username'])) {
 			$stm = $DBH->prepare("SELECT id FROM imas_users WHERE SID=:SID");
@@ -153,8 +153,8 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 
 		}
 	} elseif (isset($_GET['newstu']) && $CFG['GEN']['allowinstraddstus']) {
-		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Students')."</a> &gt; "._('Enroll Students')."\n";
-		$pagetitle = _('Enroll a New Student');
+		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Students')."</a> &gt; "._('Add students')."\n";
+		$pagetitle = _('Create an account for a student');
 		$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=122917"></script><script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.a11y.js?v=1"></script>';
 
 		if (isset($_POST['SID'])) {
@@ -195,8 +195,8 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 			}
 		}
 	} elseif (isset($_POST['posted']) && $_POST['posted']=="Copy Emails") {
-		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Students')."</a> &gt; "._('Copy Emails')."\n";
-		$pagetitle = _('Copy Student Emails');
+		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Students')."</a> &gt; "._('Copy email addresses')."\n";
+		$pagetitle = _('Copy email addresses');
 		if (!empty($_POST['checked'])) {
 			$ulist = implode(',', array_map('intval', $_POST['checked']));
 			$query = "SELECT imas_users.FirstName,imas_users.LastName,imas_users.email ";
@@ -214,8 +214,8 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 		}
 
 	} elseif (isset($_GET['chgstuinfo'])) {
-		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Students')."</a> &gt; "._('Change User Info')."\n";
-		$pagetitle = _('Change Student Info');
+		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Students')."</a> &gt; "._('Edit student')."\n";
+		$pagetitle = _('Edit student');
 		$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.min.js?v=122917"></script><script type="text/javascript" src="'.$staticroot.'/javascript/jquery.validate.a11y.js?v=1"></script>';
 		require_once "../includes/newusercommon.php";
 
@@ -374,9 +374,9 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 			require_once "../header.php";
 			echo '<div class="breadcrumb">'.$curBreadcrumb.'</div>';
 			echo '<div id="headerlistusers" class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
-			echo "<p>" . _('User info updated.') . " ";
+			echo "<p>" . _('Saved.') . " ";
 			echo $msgout;
-			echo "</p><p><a href=\"listusers.php?cid=$cid\">" . _('OK') . "</a></p>";
+			echo "</p><p><a href=\"listusers.php?cid=$cid\">" . _('Back to Students') . "</a></p>";
 			require_once "../footer.php";
 
 			//header('Location: ' . $urlmode  . $_SERVER['HTTP_HOST'] . rtrim(dirname($_SERVER['PHP_SELF']), '/\\') . "/listusers.php?cid=$cid");
@@ -400,14 +400,14 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 		$fileToInclude = "massexception.php";
 	} elseif (isset($_GET['action']) && $_GET['action']=="unenroll" && !isset($CFG['GEN']['noInstrUnenroll'])){
 		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Students')."</a> &gt; "._('Confirm Change')."\n";
-		$pagetitle = _('Unenroll Students');
+		$pagetitle = _('Unenroll students');
 		$calledfrom='lu';
 		$overwriteBody = 1;
 		$fileToInclude = "unenroll.php";
 
 	} elseif (isset($_GET['action']) && $_GET['action']=="lock") {
 		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Students')."</a> &gt; "._('Confirm Change')."\n";
-		$pagetitle = _('Lock Students');
+		$pagetitle = _('Lock students out');
 		$calledfrom='lu';
 		$overwriteBody = 1;
 		$fileToInclude = "lockstu.php";
@@ -430,8 +430,8 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 		header('Location: ' . $GLOBALS['basesiteurl'] . "/course/listusers.php?cid=$cid&r=" . Sanitize::randomQueryStringParam());
 		exit;
 	} else if (isset($_POST['posted']) && $_POST['posted']=='maketutor' && !empty($_POST['checked'])) {
-		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Students')."</a> &gt; "._('Add Tutors')."\n";
-		$pagetitle = _('Add Tutors');
+		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Students')."</a> &gt; "._('Add as tutor')."\n";
+		$pagetitle = _('Add as tutor');
 
 		// get stu info
 		$stus = array_map('intval', $_POST['checked']);
@@ -662,13 +662,13 @@ if ($overwriteBody==1) {
 	} elseif (isset($_GET['enroll']) && ($myrights==100 || (isset($CFG['GEN']['allowinstraddbyusername']) && $CFG['GEN']['allowinstraddbyusername']==true))) {
 ?>
 	<form method=post action="listusers.php?enroll=student&cid=<?php echo $cid ?>">
-		<span class=form><?php echo _('Username to enroll:'); ?></span>
+		<span class=form><?php echo _('Username'); ?></span>
 		<span class=formright><input type="text" class="pii-username" name="username"></span><br class=form>
-		<span class=form><?php echo _('Section (optional):'); ?></span>
+		<span class=form><?php echo _('Section (optional)'); ?></span>
 		<span class=formright><input type="text" name="section"></span><br class=form>
-		<span class=form><?php echo _('Code (optional):'); ?></span>
+		<span class=form><?php echo _('Code (optional)'); ?></span>
 		<span class=formright><input type="text" name="code"></span><br class=form>
-		<div class=submit><input type="submit" value="<?php echo _('Enroll'); ?>"></div>
+		<div class=submit><input type="submit" value="<?php echo _('Add to the class'); ?>"></div>
 	</form>
 <?php
 	} elseif (isset($_GET['newstu']) && $CFG['GEN']['allowinstraddstus']) {
@@ -676,15 +676,15 @@ if ($overwriteBody==1) {
 
 	<form method=post id=pageform class=limitaftervalidate action="listusers.php?cid=<?php echo $cid ?>&newstu=new">
 	<span class=form><label for="SID"><?php echo $loginprompt;?>:</label></span> <input class="form pii-username" type=text size=12 id=SID name=SID><BR class=form>
-	<span class=form><label for="pw1"><?php echo _('Choose a password:'); ?></label></span><input class="form pii-security" type=text size=20 id=pw1 name=pw1><BR class=form>
-	<span class=form><label for="firstname"><?php echo _('Enter First Name:'); ?></label></span> <input class="form pii-first-name" type=text size=20 id=firstname name=firstname><BR class=form>
-	<span class=form><label for="lastname"><?php echo _('Enter Last Name:'); ?></label></span> <input class="form pii-last-name" type=text size=20 id=lastname name=lastname><BR class=form>
-	<span class=form><label for="email"><?php echo _('Enter E-mail address:'); ?></label></span>  <input class="form pii-email" type=text size=60 id=email name=email><BR class=form>
-	<span class=form><?php echo _('Section (optional):'); ?></span>
+	<span class=form><label for="pw1"><?php echo _('Password'); ?></label></span><input class="form pii-security" type=text size=20 id=pw1 name=pw1><BR class=form>
+	<span class=form><label for="firstname"><?php echo _('First name'); ?></label></span> <input class="form pii-first-name" type=text size=20 id=firstname name=firstname><BR class=form>
+	<span class=form><label for="lastname"><?php echo _('Last name'); ?></label></span> <input class="form pii-last-name" type=text size=20 id=lastname name=lastname><BR class=form>
+	<span class=form><label for="email"><?php echo _('Email'); ?></label></span>  <input class="form pii-email" type=text size=60 id=email name=email><BR class=form>
+	<span class=form><?php echo _('Section (optional)'); ?></span>
 		<span class=formright><input type="text" name="section"></span><br class=form>
-	<span class=form><?php echo _('Code (optional):'); ?></span>
+	<span class=form><?php echo _('Code (optional)'); ?></span>
 		<span class=formright><input type="text" name="code"></span><br class=form>
-	<div class=submit><input type=submit value="<?php echo _('Create and Enroll'); ?>"></div>
+	<div class=submit><input type=submit value="<?php echo _('Create and add'); ?>"></div>
 	</form>
 
 <?php
@@ -706,15 +706,15 @@ if ($overwriteBody==1) {
 		}
 ?>
 		<form enctype="multipart/form-data" id=pageform method=post action="listusers.php?cid=<?php echo $cid ?>&chgstuinfo=true&uid=<?php echo Sanitize::onlyInt($_GET['uid']) ?>" class="limitaftervalidate"/>
-            <span class=form><label for="SID"><?php echo _('User Name (login name):'); ?></label></span>
+            <span class=form><label for="SID"><?php echo _('Username'); ?></label></span>
 			<input <?php echo $disabled;?> class="form pii-username" type=text size=20 id=SID name=SID value="<?php echo Sanitize::encodeStringForDisplay($lineStudent['SID']); ?>"/><br class=form>
-			<span class=form><label for="firstname"><?php echo _('First Name:'); ?></label></span>
+			<span class=form><label for="firstname"><?php echo _('First name'); ?></label></span>
 			<input <?php echo $disabled;?> class="form pii-first-name" type=text size=20 id=firstname name=firstname value="<?php echo Sanitize::encodeStringForDisplay($lineStudent['FirstName']); ?>"/><br class=form>
-			<span class=form><label for="lastname"><?php echo _('Last Name:'); ?></label></span>
+			<span class=form><label for="lastname"><?php echo _('Last name'); ?></label></span>
 			<input <?php echo $disabled;?> class="form pii-last-name" type=text size=20 id=lastname name=lastname value="<?php echo Sanitize::encodeStringForDisplay($lineStudent['LastName']); ?>"/><BR class=form>
-			<span class=form><label for="email"><?php echo _('E-mail address:'); ?></label></span>
+			<span class=form><label for="email"><?php echo _('Email'); ?></label></span>
 			<input <?php echo $disabled;?> class="form pii-email" type=text size=60 id=email name=email value="<?php echo Sanitize::encodeStringForDisplay($lineStudent['email']); ?>"/><BR class=form>
-			<span class=form><label for="stupic"><?php echo _('Picture:'); ?></label></span>
+			<span class=form><label for="stupic"><?php echo _('Picture'); ?></label></span>
 			<span class="formright">
 			<?php
 		if ($lineStudent['hasuserimg']==1) {
@@ -726,31 +726,31 @@ if ($overwriteBody==1) {
 				echo "<img class=\"pii-image\" src=\"$imasroot/course/files/userimg_" . Sanitize::onlyInt($_GET['uid']) . ".jpg\" alt=\"" . _('User picture') . "\"/> <input type=\"checkbox\" name=\"removepic\" value=\"1\" /> " . _('Remove') . " ";
 			}
 		} else {
-			echo _('No Pic') . " ";
+			echo _('No picture') . " ";
 		}
 		?>
 			<br/><input type="file" name="stupic"/></span><br class="form" />
-			<span class=form><?php echo _('Section (optional):'); ?></span>
+			<span class=form><?php echo _('Section (optional)'); ?></span>
 			<span class=formright><input type="text" name="section" value="<?php echo Sanitize::encodeStringForDisplay($lineStudent['section']); ?>"/></span><br class=form>
-			<span class=form><?php echo _('Code (optional):'); ?></span>
+			<span class=form><?php echo _('Code (optional)'); ?></span>
 			<span class=formright><input type="text" name="code" value="<?php echo Sanitize::encodeStringForDisplay($lineStudent['code']); ?>"/></span><br class=form>
-			<span class=form><?php echo _('Time Limit Multiplier:'); ?></span>
+			<span class=form><?php echo _('Time limit multiplier'); ?></span>
 			<span class=formright><input type="number" min="0.01" step="0.01" name="timelimitmult" value="<?php echo Sanitize::encodeStringForDisplay($lineStudent['timelimitmult']); ?>"/></span><br class=form>
-			<span class=form><?php echo _('LatePass Time Multiplier:'); ?></span>
+			<span class=form><?php echo _('LatePass time multiplier'); ?></span>
 			<span class=formright><input type="number" min="0.01" step="0.01" name="latepassmult" value="<?php echo Sanitize::encodeStringForDisplay($lineStudent['latepassmult']); ?>"/></span><br class=form>
-			<span class=form><?php echo _('LatePasses:'); ?></span>
+			<span class=form><?php echo _('LatePasses'); ?></span>
 			<span class=formright><input type="number" min="0" name="latepasses" value="<?php echo Sanitize::encodeStringForDisplay($lineStudent['latepass']); ?>"/></span><br class=form>
-			<span class=form><?php echo _('Lock out of course?'); ?></span>
+			<span class=form><?php echo _('Lock out of the class'); ?></span>
 			<span class=formright><input type="checkbox" name="locked" value="1" <?php if ($lineStudent['locked']>0) {echo ' checked="checked" ';} ?>/></span><br class=form>
-			<span class="form"><?php echo _('Student has course hidden from course list?'); ?></span>
+			<span class="form"><?php echo _('The student hid this class from their list'); ?></span>
 			<span class="formright"><input type="checkbox" name="hidefromcourselist" value="1" <?php if ($lineStudent['hidefromcourselist']>0) {echo ' checked="checked" ';} ?>/></span><br class=form>
-			<span class=form><label for="doresetpw"><?php echo _('Reset password?'); ?></label></span>
+			<span class=form><label for="doresetpw"><?php echo _('Reset password'); ?></label></span>
 			<span class=formright>
 				<input <?php echo $disabled;?> type=checkbox name="doresetpw" id="doresetpw" value="1" onclick="$('#newpwwrap').toggle(this.checked)" />
-				<span id="newpwwrap" style="display:none"><label for="pw1"><?php echo _('Set temporary password to:'); ?></label>
+				<span id="newpwwrap" style="display:none"><label for="pw1"><?php echo _('New password for now'); ?></label>
 				<input type=text size=20 name="pw1" id="pw1" /></span>
 			</span><br class=form />
-			<div class=submit><input type=submit value="<?php echo _('Update Info'); ?>"></div>
+			<div class=submit><input type=submit value="<?php echo _('Save'); ?>"></div>
 		</form>
 
 <?php
@@ -764,13 +764,13 @@ if ($overwriteBody==1) {
 		echo '<form enctype="multipart/form-data" id=pageform method=post action="managetutors.php?cid='.$cid.'">';
 
 		echo '<p class=noticetext style="font-size:150%">'._('Warning').'</p>';
-		echo '<p>'._('To promote these students to a tutor, they will have to be un-enrolled as a student, ');
-		echo '<span class="noticetext">'._('which will DELETE ALL their student data').'</span>'._(', including assessment scores. ');
-		echo _('If you are SURE you want to do this, check the boxes next to each student.').'</p>';
-		echo '<p>'._('Un-enroll as a student and add as a tutor:').'</p>';
+		echo '<p>'._('A tutor is not a student in the same class. Making these students tutors ');
+		echo '<span class="noticetext">'._('deletes all their work in it').'</span>'._(', with their scores. ');
+		echo _('Tick each student you still want to add.').'</p>';
+		echo '<p>'._('Delete their work and make them tutors:').'</p>';
 
 		echo '<table class="gb">
-    		<caption class="sr-only">'._('Potential Tutors').'</caption>
+    		<caption class="sr-only">'._('Students to make tutors').'</caption>
 			<thead>
 				<tr>
 					<th>'._('Add as tutor?').'</th>
@@ -796,7 +796,7 @@ if ($overwriteBody==1) {
 		}
 		echo '</tbody></table>';
 
-		echo '<p><button type=submit name=submit value=submit>'._('Submit').'</button></p>';
+		echo '<p><button type=submit name=submit value=submit>'._('Add as tutor').'</button></p>';
 		echo '</form>';
 	} elseif ($emptyclass) {
 		echo stemEmptyRoster($cid, $stemFramed);
@@ -859,9 +859,9 @@ if ($overwriteBody==1) {
 			echo '<p>', _('No students match this section.'), '</p>';
 		} else {
 ?>
-	<div class="report-scroll stem-roster-table" role="region" tabindex="0" aria-label="<?= _('Roster table') ?>">
+	<div class="report-scroll stem-roster-table" role="region" tabindex="0" aria-label="<?= _('Students table') ?>">
 	<table class="gb stem-roster" id=myTable>
-	<caption class="sr-only"><?php echo _('Roster'); ?></caption>
+	<caption class="sr-only"><?php echo _('Students'); ?></caption>
 		<thead>
 		<tr>
 			<th class="stem-roster-tick"><input type="checkbox" id="stemtickall" aria-label="<?= _('Select all students') ?>" onclick="chkAllNone('qform','checked[]',this.checked)"></th>
@@ -887,7 +887,7 @@ if ($overwriteBody==1) {
 					$icons .= '<img src="'.$staticroot.'/img/lock.svg" width="12" height="12" alt="'._('Locked').'" title="'._('Locked').'" class="mida"/>';
 				}
 				if ($line['timelimitmult']!=1 || $line['latepassmult']!=1) {
-					$t = _('Has a time limit or latepass multiplier set');
+					$t = _('Has a time limit or LatePass length of their own');
 					$icons .= '<img src="'.$staticroot.'/img/time.svg" width="12" height="12" alt="'.$t.'" title="'.$t.'" class="mida"/>';
 				}
 				if ($icons != '') {

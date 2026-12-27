@@ -67,8 +67,8 @@ $overwriteBody = 0;
 $body = "";
 
 $cid = Sanitize::courseId($_GET['cid'] ?? 0);
-$pagetitle = "Mass Change Block Settings";
-$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=".$cid.'">'.Sanitize::encodeStringForDisplay($coursename ?? '')."</a> &gt; Mass Change Block Settings";
+$pagetitle = "Change many folders";
+$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=".$cid.'">'.Sanitize::encodeStringForDisplay($coursename ?? '')."</a> &gt; Change many folders";
 
 if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$overwriteBody=1;
@@ -245,9 +245,9 @@ if ($overwriteBody==1) {
 <div class=breadcrumb>
 	<?php echo $curBreadcrumb; ?>
 </div>
-<div class="pagetitle"><h1><?= _('Mass Change Block Settings') ?></h1></div>
+<div class="pagetitle"><h1><?= _('Change many folders') ?></h1></div>
 <form id="qform" method="post" action="chgblocks.php?cid=<?php echo $cid;?>">
-<h2><?php echo _('Blocks to Change');?></h2>
+<h2><?php echo _('Folders to change');?></h2>
 Check: <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',true)"><?php echo _('All');?></button>
 <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',false)"><?php echo _('None');?></button>
 <ul class="nomark">
@@ -263,7 +263,7 @@ foreach ($existblocks as $pos=>$name) {
 ?>
 </ul>
 <p><?= _('Tick each setting you want to change.') ?></p>
-<div class="stem-table-scroll" role="region" aria-label="<?= _('Block settings') ?>" tabindex="0">
+<div class="stem-table-scroll" role="region" aria-label="<?= _('Folder settings') ?>" tabindex="0">
 <table class="gb narrowcards" id="opttable">
 <caption class="sr-only">Settings</caption>
 <thead>
@@ -325,14 +325,14 @@ foreach ($existblocks as $pos=>$name) {
 	</tr>
     <tr>
 		<td><input type="checkbox" name="chginnav" class="chgbox" aria-labelledby="linnav"/></td>
-		<td class="r" id="linnav">Quick Links:</td>
+		<td class="r" id="linnav">Quick links:</td>
 		<td>
 			<label><input type=checkbox name=innav value=1 /> List block in student left navigation</label>
 		</td>
 	</tr>
 	<tr>
 		<td><input type="checkbox" name="chgcolors" class="chgbox" aria-labelledby="lchgcolors"/></td>
-		<td class="r" id="lchgcolors">Block colors:</td>
+		<td class="r" id="lchgcolors">Folder colors:</td>
 		<td>
 			<label><input type=radio name="colors" value="def" checked="checked"/>Use defaults</label><br/>
 			<label><input type=radio name="colors" value="copy"/>Copy colors from block</label>:

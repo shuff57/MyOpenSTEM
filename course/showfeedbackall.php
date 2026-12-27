@@ -7,7 +7,7 @@ $isteacher = isset($teacherid);
 $istutor = isset($tutorid);
 
 if (!$isteacher && !$istutor && !isset($studentid)) {
-	echo _('Error - you are not a student, teacher, or tutor for this course');
+	echo _('Error - you are not a student, teacher, or tutor for this class');
 	exit;
 }
 if ($isteacher || $istutor) {

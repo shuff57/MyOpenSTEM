@@ -113,7 +113,7 @@ if ($courseUIver > 1) {
 $pagetitle = _('Instructor Engagement Report');
 $curBreadcrumb = $breadcrumbbase;
 $curBreadcrumb .= "<a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-$curBreadcrumb .= "&gt; <a href=\"coursereports.php?cid=$cid\">Course Reports</a> ";
+$curBreadcrumb .= "&gt; <a href=\"coursereports.php?cid=$cid\">Reports</a> ";
 
 
 require_once "../header.php";
@@ -121,7 +121,7 @@ echo '<div class="breadcrumb">'. $curBreadcrumb . '&gt; '.$pagetitle.'</div>';
 echo '<div class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
 
 echo '<p>'._('This page lists a number of metrics which may or may not be useful in helping your assess your level of engagement with students. ');
-echo _('The relevance of these metrics will vary greatly depending on the structure of your course and how you run it.').'</p>';
+echo _('The relevance of these metrics will vary greatly depending on the structure of your class and how you run it.').'</p>';
 
 echo '<p>'._('Students: ') . $numStu .'</p>';
 
@@ -151,7 +151,7 @@ if (count($forums) > 0) {
 }
 
 echo '<p>';
-echo _('Feedback left on assessments: ') . $feedbackCnt;
+echo _('Feedback left on assignments: ') . $feedbackCnt;
 echo '</p>';
 
 echo '<p>'._('Forum metrics only consider top-level posts, and replies anywhere in the thread.').'</p>';

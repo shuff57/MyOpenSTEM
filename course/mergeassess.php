@@ -194,13 +194,13 @@ if (isset($_POST['mergefrom']) && is_array($_POST['mergefrom'])) {
 	$itemorder = serialize($items);
 	$stm = $DBH->prepare("UPDATE imas_courses SET itemorder=:itemorder,blockcnt=:blockcnt WHERE id=:id");
 	$stm->execute(array(':itemorder'=>$itemorder, ':blockcnt'=>$blockcnt, ':id'=>$cid));
-	$pagetitle = "Merge Assessments";
+	$pagetitle = "Combine assignments";
 
-	$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; Merge Assessments";
+	$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; Combine assignments";
 
 	require_once "../header.php";
 	echo '<div class=breadcrumb>'.$curBreadcrumb.'</div>';
-	echo '<div class="pagetitle"><h1>Merge Assessments</h1></div>';
+	echo '<div class="pagetitle"><h1>Combine assignments</h1></div>';
 	echo '<p>Merge complete</p>';
 	require_once "../footer.php";
 	exit;
@@ -237,12 +237,12 @@ if (isset($_POST['mergefrom']) && is_array($_POST['mergefrom'])) {
 		$assess[$row[0]] = $row[1];
 	}
 
-	$pagetitle = "Merge Assessments";
-	$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; Merge Assessments";
+	$pagetitle = "Combine assignments";
+	$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; Combine assignments";
 
 	require_once "../header.php";
 	echo '<div class=breadcrumb>'.$curBreadcrumb.'</div>';
-	echo '<div class="pagetitle"><h1>Merge Assessments</h1></div>';
+	echo '<div class="pagetitle"><h1>Combine assignments</h1></div>';
 
 	echo '<form method="post" action="mergeassess.php?cid='.$cid.'">';
 	echo '<p><b>Number the assessments you want to merge into a new assessment</b>.  Note that assessment settings and summary will be taken from the first assessment.</p>';

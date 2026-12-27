@@ -100,9 +100,9 @@ $placeinhead = '<script type="text/javascript">function highlightrow(el) { el.se
 $placeinhead .= 'function unhighlightrow(el) { el.className = el.getAttribute("lastclass");}</script>';
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261229\"></script>\n";
 
-$pagetitle = _('Drill Assessment Results');
+$pagetitle = _('Drill assignment Results');
 require_once "../header.php";
-echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=". Sanitize::courseId($_GET['cid'])."\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; Drill Assessment Results</div>";
+echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=". Sanitize::courseId($_GET['cid'])."\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; Drill results</div>";
 echo "<h1>$pagetitle</h1>";
 
 echo '<table id="myTable" class="gb">';

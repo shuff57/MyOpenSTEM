@@ -18,7 +18,7 @@
 	$stm->execute(array(':id'=>$cid));
 	$line = $stm->fetch(PDO::FETCH_ASSOC);
 	if ($line == false) {
-		echoSimplePage(_('Course cannot be found'), _('Error'));
+		echoSimplePage(_('Class cannot be found'), _('Error'));
 		exit;
 	}
 	$coursename = $line['name'];

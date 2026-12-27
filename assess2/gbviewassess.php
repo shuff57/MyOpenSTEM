@@ -50,7 +50,7 @@ $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/as
 $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
 $placeinhead .= '<script src="'.$staticroot.'/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
 $placeinhead .= '<script src="'.$staticroot.'/javascript/rubric_min.js?v=120926" type="text/javascript"></script>';
-$placeinhead .= '<script src="'.$staticroot.'/javascript/gb-scoretools.js?v=092626" type="text/javascript"></script>';
+$placeinhead .= '<script src="'.$staticroot.'/javascript/gb-scoretools.js?v=122907" type="text/javascript"></script>';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mathquill-basic.css?v=112226">
   <link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mqeditor.css?v='.$lastvueupdate.'">';
 if ($isltilimited || $inTreeReader) {
@@ -58,7 +58,7 @@ if ($isltilimited || $inTreeReader) {
 } else {
   $placeinhead .= '<script>var exiturl = "' . $exitUrl . '";</script>';
 }
-$placeinhead .= '<script src="'.$staticroot.'/javascript/stem-save-bar.js?v=3" type="text/javascript"></script>';
+$placeinhead .= '<script src="'.$staticroot.'/javascript/stem-save-bar.js?v=122907" type="text/javascript"></script>';
 if (isset($teacherid) && preg_match('/^(\d{1,10})-(\d{1,10})(-\d+)*$/', is_string($_GET['was'] ?? null) ? $_GET['was'] : '', $was)) {
   // whose score "Save and next" has just saved, on the page before this one: read back from the record
   $stm = $DBH->prepare("SELECT iu.FirstName,iu.LastName,iar.score,ia.ptsposs FROM imas_assessment_records AS iar

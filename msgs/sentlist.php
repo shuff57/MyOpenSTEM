@@ -69,7 +69,7 @@
 		echo " <a href=\"../course/course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
 	}
 	echo _('Sent messages') . "</div>";
-	echo '<div id="headersentlist" class="pagetitle"><h1>Sent Messages</h1></div>';
+	echo '<div id="headersentlist" class="pagetitle"><h1>Sent messages</h1></div>';
 
 	echo '<nav class="cpmid message-folders" aria-label="' . _('Message folders') . '">';
 	echo "<a href=\"msglist.php?cid=$cid&amp;filtercid=$filtercid\">" . _('Inbox') . "</a>";
@@ -150,13 +150,13 @@
 ?>
 <form class="message-filters" method="get" action="sentlist.php" aria-label="<?= _('Filter sent messages') ?>">
 	<input type="hidden" name="cid" value="<?= $cid ?>">
-	<label for="filtercid"><?= _('Course') ?> <select id="filtercid" name="filtercid">
+	<label for="filtercid"><?= _('Class') ?> <select id="filtercid" name="filtercid">
 <?php
 	echo "<option value=\"0\" ";
 	if ($filtercid==0) {
 		echo "selected=1 ";
 	}
-	echo ">" . _('All courses') . "</option>";
+	echo ">" . _('All classes') . "</option>";
 	echo getCourseOpts(false, $filtercid);
 	echo "</select></label> ";
 	echo '<label for="filteruid">' . _('Recipient') . ' <select id="filteruid" name="filteruid" class="pii-full-name"><option value="0" ';

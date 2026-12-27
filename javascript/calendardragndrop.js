@@ -26,22 +26,22 @@ function getTdUnderPointer(x, y) {
 }
 function initcaldragreorder() {
     // Set titles
-    $("span.calitem[id^=CD]").attr("title", _("Calendar Event Date"));
-    $("span.calitem[id^=AS]").attr("title", _("Assessment Available After"));
-    $("span.calitem[id^=AE]").attr("title", _("Assessment Due Date"));
-    $("span.calitem[id^=AR]").attr("title", _("Assessment Review Date"));
-    $("span.calitem[id^=IS]").attr("title", _("Inline Text Available After"));
-    $("span.calitem[id^=IE]").attr("title", _("Inline Text Available Until"));
-    $("span.calitem[id^=IO]").attr("title", _("Inline Text On Calendar Date"));
-    $("span.calitem[id^=LS]").attr("title", _("Link Available After"));
-    $("span.calitem[id^=LE]").attr("title", _("Link Available Until"));
-    $("span.calitem[id^=LO]").attr("title", _("Link On Calendar Date"));
-    $("span.calitem[id^=DS]").attr("title", _("Drill Available After"));
-    $("span.calitem[id^=DE]").attr("title", _("Drill Available Until"));
-    $("span.calitem[id^=FS]").attr("title", _("Forum Available After"));
-    $("span.calitem[id^=FE]").attr("title", _("Forum Available Until"));
-    $("span.calitem[id^=FP]").attr("title", _("Forum Post By"));
-    $("span.calitem[id^=FR]").attr("title", _("Forum Reply By"));
+    $("span.calitem[id^=CD]").attr("title", _("Event"));
+    $("span.calitem[id^=AS]").attr("title", _("Assignment opens"));
+    $("span.calitem[id^=AE]").attr("title", _("Assignment due"));
+    $("span.calitem[id^=AR]").attr("title", _("Practice until"));
+    $("span.calitem[id^=IS]").attr("title", _("Text shows from"));
+    $("span.calitem[id^=IE]").attr("title", _("Text shows until"));
+    $("span.calitem[id^=IO]").attr("title", _("Text, on this day"));
+    $("span.calitem[id^=LS]").attr("title", _("Link opens"));
+    $("span.calitem[id^=LE]").attr("title", _("Link closes"));
+    $("span.calitem[id^=LO]").attr("title", _("Link, on this day"));
+    $("span.calitem[id^=DS]").attr("title", _("Drill opens"));
+    $("span.calitem[id^=DE]").attr("title", _("Drill closes"));
+    $("span.calitem[id^=FS]").attr("title", _("Forum opens"));
+    $("span.calitem[id^=FE]").attr("title", _("Forum closes"));
+    $("span.calitem[id^=FP]").attr("title", _("Post by"));
+    $("span.calitem[id^=FR]").attr("title", _("Reply by"));
 
     // Make calitems draggable with Pointer Events
     $("span.calitem").each(function() {

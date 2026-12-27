@@ -4,6 +4,7 @@
 
 /*** master php includes *******/
 require_once "../init.php";
+require_once "../includes/stemconfirm.php";
 require_once "../includes/htmlutil.php";
 require_once "../includes/TeacherAuditLog.php";
 
@@ -40,7 +41,7 @@ $curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::en
 if ($from=='gb') {
 	$curBreadcrumb .= "&gt; <a href=\"gradebook.php?cid=$cid\">Gradebook</a> ";
 } else if ($from=='mcd') {
-	$curBreadcrumb .= "&gt; <a href=\"masschgdates.php?cid=$cid\">Mass Change Dates</a> ";
+	$curBreadcrumb .= "&gt; <a href=\"masschgdates.php?cid=$cid\">Change dates</a> ";
 }
 
 if (isset($_GET['id'])) {
@@ -131,15 +132,9 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
                 $assessmentname = $stm->fetchColumn(0);
                 $body = sprintf("<div class=breadcrumb>%s <a href=\"course.php?cid=%s\">%s</a> ", $breadcrumbbase,
                     $cid, Sanitize::encodeStringForDisplay($coursename));
-                $body .= sprintf("&gt; <a href=\"addassessment.php?cid=%s&id=%d\">Modify Assessment</a> &gt; Clear Attempts</div>\n",
+                $body .= sprintf("&gt; <a href=\"addassessment.php?cid=%s&id=%d\">Edit assignment</a> &gt; Clear answers</div>\n",
                     $cid, $assessmentId);
-			$body .= sprintf("<h2>%s</h2>", Sanitize::encodeStringForDisplay($assessmentname));
-                $body .= "<p>Are you SURE you want to delete all attempts (grades) for this assessment?</p>";
-                $body .= '<form method="POST" action="'.sprintf('addassessment.php?cid=%s&id=%d',$cid, $assessmentId).'">';
-                $body .= '<p><button type=submit name=clearattempts value=confirmed>'._('Yes, Clear').'</button>';
-                $body .= sprintf("<input type=button value=\"Nevermind\" class=\"secondarybtn\" onClick=\"window.location='addassessment.php?cid=%s&id=%d'\"></p>\n",
-                    $cid, $assessmentId);
-                $body .= '</form>';
+			$body .= stemAskClear($assessmentId, $assessmentname, "addassessment.php?cid=$cid&id=$assessmentId", "addassessment.php?cid=$cid&id=$assessmentId");
             }
         } elseif (!empty($_POST['name'])) { //if the form has been submitted
 					$assessName = Sanitize::stripHtmlTags($_POST['name']);
@@ -594,12 +589,12 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
                 }
                 if ($line['deffeedbacktext']=='') {
                     $usedeffb = false;
-                    $deffb = _("This assessment contains items that are not automatically graded.  Your grade may be inaccurate until your instructor grades these items.");
+                    $deffb = _("This assignment contains items that are not automatically graded.  Your grade may be inaccurate until your instructor grades these items.");
                 } else {
                     $usedeffb = true;
                     $deffb = $line['deffeedbacktext'];
                 }
-                $savetitle = _("Save Changes");
+                $savetitle = _("Save");
                 $extrefs = json_decode($line['extrefs'], true);
                 if ($extrefs === null) {
                 	$extrefs = array();
@@ -642,7 +637,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
                 $line['showtips'] = isset($CFG['AMS']['showtips'])?$CFG['AMS']['showtips']:2;
                 $line['istutorial'] = 0;
                 $usedeffb = false;
-                $deffb = _("This assessment contains items that are not automatically graded.  Your grade may be inaccurate until your instructor grades these items.");
+                $deffb = _("This assignment contains items that are not automatically graded.  Your grade may be inaccurate until your instructor grades these items.");
                 $gbcat = 0;
                 $cntingb = 1;
                 $pcntingb = 3;
@@ -653,14 +648,14 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
                 $taken = false;
                 $line['reqscoretype'] = 0;
                 $line['date_by_lti'] = ($dates_by_lti==0)?0:1;
-                $savetitle = _("Create Assessment");
+                $savetitle = _("Create Assignment");
                 $extrefs = array();
             }
             if (($introjson=json_decode($line['intro']))!==null) { //is json intro
                 $line['intro'] = $introjson[0];
             } else {
                 if (strpos($line['intro'], '[Q ')!==false || strpos($line['intro'], '[QUESTION ')!==false) {
-                    $introconvertmsg = sprintf(_('It appears this assessment is using an older [Q #] or [QUESTION #] tag. You can %sconvert that into a new format%s if you would like.'), '<a href="convertintro.php?cid='.$cid.'&aid='.Sanitize::onlyInt($_GET['id']).'">','</a>').'<br/>';
+                    $introconvertmsg = sprintf(_('It appears this assignment is using an older [Q #] or [QUESTION #] tag. You can %sconvert that into a new format%s if you would like.'), '<a href="convertintro.php?cid='.$cid.'&aid='.Sanitize::onlyInt($_GET['id']).'">','</a>').'<br/>';
                 }
             }
             if ($line['minscore']>10000) {
@@ -736,15 +731,15 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
             if ($taken) {
                 $page_isTakenMsg = "<p>This assessment has already been taken.  Modifying some settings will mess up those assessment attempts, and those inputs ";
                 $page_isTakenMsg .=  "have been disabled.  If you want to change these settings, you should clear all existing assessment attempts</p>\n";
-                $page_isTakenMsg .= "<p><input type=button value=\"Clear Assessment Attempts\" onclick=\"window.location='addassessment.php?cid=$cid&id=".Sanitize::onlyInt($_GET['id'])."&clearattempts=ask'\"></p>\n";
+                $page_isTakenMsg .= "<p><input type=button value=\"Clear answers\" onclick=\"window.location='addassessment.php?cid=$cid&id=".Sanitize::onlyInt($_GET['id'])."&clearattempts=ask'\"></p>\n";
             } else {
                 $page_isTakenMsg = "<p>&nbsp;</p>";
             }
 
             if (isset($_GET['id'])) {
-			$formTitle = "<div id=\"headeraddassessment\" class=\"pagetitle\"><h1>Modify Assessment</h1></div>\n";
+			$formTitle = "<div id=\"headeraddassessment\" class=\"pagetitle\"><h1>Edit assignment</h1></div>\n";
             } else {
-			$formTitle = "<div id=\"headeraddassessment\" class=\"pagetitle\"><h1>Add Assessment</h1></div>\n";
+			$formTitle = "<div id=\"headeraddassessment\" class=\"pagetitle\"><h1>Add assignment</h1></div>\n";
             }
 
             $page_formActionTag = sprintf("addassessment.php?block=%s&cid=%s", Sanitize::encodeUrlParam($block), $cid);
@@ -825,7 +820,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
                 $i++;
             }
 
-            $page_tutorSelect['label'] = array("No access","View Scores","View and Edit Scores");
+            $page_tutorSelect['label'] = array("No access","View scores","View and Edit Scores");
             $page_tutorSelect['val'] = array(2,0,1);
 
             $page_forumSelect = array();
@@ -965,16 +960,16 @@ if ($overwriteBody==1) {
 	if (isset($_GET['id'])) {
 		printf('<div class="cp"><a href="addquestions.php?aid=%d&amp;cid=%s" onclick="return confirm(\''
             . _('This will discard any changes you have made on this page').'\');">'
-            . _('Add/Remove Questions').'</a></div>', Sanitize::onlyInt($_GET['id']), $cid);
+            . _('Questions').'</a></div>', Sanitize::onlyInt($_GET['id']), $cid);
 	}
 	?>
 	<?php echo $page_isTakenMsg ?>
 
 	<form method=post action="<?php echo $page_formActionTag ?>">
-		<span class=form>Assessment Name:</span>
+		<span class=form>Assignment name:</span>
         <span class=formright><input type=text size=30 name=name value="<?php echo Sanitize::encodeStringForDisplay($line['name']); ?>" required></span><BR class=form>
 
-		Summary: (shows on course page)<BR>
+		Summary: (shows on the class page)<BR>
 		<div class=editor>
 			<textarea cols=50 rows=15 id=summary name=summary style="width: 100%"><?php echo Sanitize::encodeStringForDisplay($line['summary'], true); ?></textarea>
 		</div><BR>
@@ -1058,11 +1053,11 @@ if ($overwriteBody==1) {
 			<input type=submit value="<?php echo Sanitize::encodeStringForDisplay($savetitle); ?>"> now or continue below for Assessment Options
 		</span><br class=form>
 
-		<fieldset><legend>Assessment Options</legend>
+		<fieldset><legend>Assignment options</legend>
 <?php
 	if (count($page_copyFromSelect['val'])>0) {
 ?>
-		<span class=form>Copy Options from:</span>
+		<span class=form>Copy options from:</span>
 		<span class=formright>
 
 <?php
@@ -1079,7 +1074,7 @@ if ($overwriteBody==1) {
 			<input type=checkbox name="copysummary" value=1 /> Summary<br/>
 			<input type=checkbox name="copyinstr" value=1 /> Instructions<br/>
 			<input type=checkbox name="copydates" value=1 /> Dates <br/>
-			<input type=checkbox name="copyendmsg" value=1 /> End of Assessment Messages
+			<input type=checkbox name="copyendmsg" value=1 /> Messages at the end
 		</span><br class=form />
 		<span class=form>Remove any existing per-question settings?</span>
 		<span class=formright>
@@ -1178,7 +1173,7 @@ if ($overwriteBody==1) {
 				</span>
 			</span><br class=form>
 
-			<span class=form>Gradebook Category:</span>
+			<span class=form>Gradebook category:</span>
 			<span class=formright>
 
 <?php
@@ -1186,8 +1181,8 @@ if ($overwriteBody==1) {
 ?>
 			</span><br class=form>
 
-		 <div><button type="button" class="linkbutton" onclick="groupToggleAll(1);return false;">Expand All</button>
-		<button type="button" class="linkbutton" onclick="groupToggleAll(0);return false;">Collapse All</button></div>
+		 <div><button type="button" class="linkbutton" onclick="groupToggleAll(1);return false;">Open all</button>
+		<button type="button" class="linkbutton" onclick="groupToggleAll(0);return false;">Close all</button></div>
 		 <div class="block grouptoggle">
 		   <img class="mida" src="<?php echo $staticroot;?>/img/expand.svg" alt="Expand" />
 		   Additional Display Options
@@ -1196,9 +1191,9 @@ if ($overwriteBody==1) {
 
 			<span class="form">Calendar icon:</span>
 			<span class="formright">
-                <label><input name="caltagradio" type="radio" value="usetext" <?php writeHtmlChecked($line['caltag'],"use_name",1); ?>>Use Text:</label>
+                <label><input name="caltagradio" type="radio" value="usetext" <?php writeHtmlChecked($line['caltag'],"use_name",1); ?>>Use text:</label>
                   <input aria-label="Calendar icon text" name="caltagact" type=text size=8 value="<?php echo Sanitize::encodeStringForDisplay($line['caltag']); ?>" <?php echo ($line['caltag'] == 'use_name') ? 'style="color:#FFFFFF;opacity:0.6;" readonly' : null ?> /><br />
-                <label><input name="caltagradio" type="radio" value="usename" <?php writeHtmlChecked($line['caltag'],"use_name"); ?>>Use Assessment Name</label>
+                <label><input name="caltagradio" type="radio" value="usename" <?php writeHtmlChecked($line['caltag'],"use_name"); ?>>Use the assignment’s name</label>
 			</span><br class="form" />
 
 			<span class=form>Shuffle item order: </span>
@@ -1241,7 +1236,7 @@ if ($overwriteBody==1) {
 
 		 <div class="block grouptoggle">
 		   <img class="mida" src="<?php echo $staticroot;?>/img/expand.svg" alt="Expand"/>
-		   Time Limit and Access Control
+		   Time limit and Access Control
 		 </div>
 		 <div class="blockitems hidden">
 
@@ -1265,11 +1260,11 @@ if ($overwriteBody==1) {
 				</span>
 			</span><BR class=form>
 
-			<span class=form>Time Limit (minutes, 0 for no time limit): </span>
+			<span class=form>Time limit (minutes, 0 for no time limit): </span>
 			<span class=formright><input type=text size=4 name=timelimit value="<?php echo Sanitize::onlyFloat(abs($timelimit));?>">
 				<input type="checkbox" name="timelimitkickout" <?php if ($timelimit<0) echo 'checked="checked"';?> /> Kick student out at timelimit</span><BR class=form>
 
-			<span class=form>Require Password (blank for none):</span>
+			<span class=form>Require password (blank for none):</span>
 			<span class=formright><input type="password" name="assmpassword" id="assmpassword" value="<?php echo Sanitize::encodeStringForDisplay($line['password']); ?>" autocomplete="new-password"> <button type="button" class="linkbutton" onclick="apwshowhide(this);return false;">Show</button></span><br class=form />
 
 			<span class=form>Show based on another assessment: </span>
@@ -1311,7 +1306,7 @@ if ($overwriteBody==1) {
 				<input type="checkbox" name="doposttoforum" <?php writeHtmlChecked($line['posttoforum'],0,true); ?>/> Show "Post this question to forum" links, to forum <?php writeHtmlSelect("posttoforum",$page_forumSelect['val'],$page_forumSelect['label'],$line['posttoforum']); ?>
 			</span><br class=form>
 
-			<span class=form>Assessment resource links</span>
+			<span class=form>Assignment resource links</span>
 			<span class=formright>
 <?php
 			foreach ($extrefs as $k=>$extref) {
@@ -1324,7 +1319,7 @@ if ($overwriteBody==1) {
 				echo '<br/></span>';
 			}
 ?>
-			<button type=button onclick="addextref(this)">Add Resource</button>
+			<button type=button onclick="addextref(this)">Add resource</button>
 			</span><br class=form>
 
 			<span class="form">Use equation helper?</span>
@@ -1382,7 +1377,7 @@ if ($overwriteBody==1) {
 				<input type="radio" name="minscoretype" value="1" <?php writeHtmlChecked($minscoretype,1);?>> Percent
 			</span><BR class=form>
 
-			<span class="form">Default Feedback Text:</span>
+			<span class="form">Default feedback text:</span>
 			<span class="formright">
 				Use? <input type="checkbox" name="usedeffb" <?php writeHtmlChecked($usedeffb,true); ?>><br/>
 				Text: <input type="text" size="60" name="deffb" value="<?php echo Sanitize::encodeStringForDisplay($deffb); ?>" />
@@ -1391,7 +1386,7 @@ if ($overwriteBody==1) {
 <?php
 		if (!isset($CFG['GEN']['allowinstraddtutors']) || $CFG['GEN']['allowinstraddtutors']==true) {
 ?>
-			<span class="form">Tutor Access:</span>
+			<span class="form">Tutors can:</span>
 			<span class="formright">
 <?php
 	writeHtmlSelect("tutoredit",$page_tutorSelect['val'],$page_tutorSelect['label'],$line['tutoredit']);
@@ -1406,7 +1401,7 @@ if ($overwriteBody==1) {
 				<input type=text size=4 name="exceptionpenalty" value="<?php echo Sanitize::encodeStringForDisplay($line['exceptionpenalty']); ?>">%
 			</span><BR class=form>
 
-			<span class="form">Default Outcome:</span>
+			<span class="form">Default outcome:</span>
 			<span class="formright"><select name="defoutcome">
 				<?php
 				$ingrp = false;

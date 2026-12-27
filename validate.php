@@ -131,7 +131,7 @@ if (!$hasusername && !$haslogin && isset($CFG['GEN']['guesttempaccts']) &&
         echo '<input type=hidden name=password value="temp" />';
         echo '<input type=hidden name=challenge value="' . Sanitize::encodeStringForDisplay($_SESSION['challenge']) . '" />';
         echo '<p>' . _('You have requested guest access to a course.') . '</p>';
-        echo '<p><button type=button onclick="location.href=\'' . $imasroot . '/index.php\'">', _('Nevermind'), '</button> ';
+        echo '<p><button type=button onclick="location.href=\'' . $imasroot . '/index.php\'">', _('Cancel'), '</button> ';
         echo '<button type=submit>' . _('Continue') . '</button>';
         echo '<input type=hidden id=tzname name=tzname />';
         echo '<script type="text/javascript">
@@ -834,7 +834,7 @@ if ($hasusername) {
             $breadcrumbbase = '';
         }
     } else {
-        $breadcrumbbase = "<a href=\"$imasroot/index.php\">" . _('My classes') . "</a> &gt; ";
+        $breadcrumbbase = "<a href=\"$imasroot/index.php\">" . ($myrights > 10 ? _('My classes') : _('Home')) . "</a> &gt; ";
     }
 
     if ((isset($_GET['cid']) && $_GET['cid'] != "admin" && intval($_GET['cid']) > 0) || (isset($_SESSION['courseid']) && strpos(basename($_SERVER['PHP_SELF']), 'showtest.php') !== false)) {
@@ -996,7 +996,7 @@ if ($hasusername) {
                                 echo '<p>' . sprintf(_('Or, if you are done with <b>%s</b>, you can submit it now.'),
                                     Sanitize::encodeStringForDisplay($lockaidname)), '</p>';
                                 echo '<p><form method=post action="'.$imasroot.'/assess2/endassess.php?cid='.$cid.'&aid='.Sanitize::encodeUrlParam($lockaid).'" ';
-                                echo 'onsubmit="return confirm(\''._('Are you SURE you want to submit the assessment for scoring now? If you do, you will not be able to continue working on the assessment later.').'\')">';
+                                echo 'onsubmit="return confirm(\''._('Are you sure you want to submit the assessment for scoring now? If you do, you will not be able to continue working on the assessment later.').'\')">';
                                 echo '<input type=hidden name=redirect value="'.Sanitize::encodeStringForDisplay($_GET['aid'] ?? $studentinfo['lockaid']).'"/>';
                                 echo '<button type=submit>';
                                 echo sprintf(_('Submit <em>%s</em> Now'), Sanitize::encodeStringForDisplay($lockaidname)) . '</button>';

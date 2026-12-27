@@ -38,7 +38,7 @@ $body = "";
 
 if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($instrPreviewId)) { // loaded by a NON-teacher
 	$overwriteBody=1;
-	$body = _("You are not enrolled in this course.  Please return to the <a href=\"../index.php\">Home Page</a> and enroll\n");
+	$body = _("You are not enrolled in this class.  Please return to the <a href=\"../index.php\">Home Page</a> and enroll\n");
 } else { // PERMISSIONS ARE OK, PROCEED WITH PROCESSING
 	$cid = Sanitize::courseId($_GET['cid']);
     if (!empty($_COOKIE['fromltimenu'])) {
@@ -139,7 +139,7 @@ if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($inst
 	$line = $stm->fetch(PDO::FETCH_ASSOC);
 	if ($line == null) {
 		$overwriteBody = 1;
-		$body = _("Course does not exist").'. <a href="../index.php">'. _('Return to home page'). '</a></body></html>';
+		$body = _("Class does not exist").'. <a href="../index.php">'. _('Return to home page'). '</a></body></html>';
 	}
 
 	$allowunenroll = $line['allowunenroll'];
@@ -477,7 +477,7 @@ $stemNavBadges = [
 ];
 // what only the student's side column offered, for the header's Menu
 if (!isset($teacherid)) {
-	$stemClassMenu = [['coursemap.php?cid=' . $cid, _('Class Map')]];
+	$stemClassMenu = [['coursemap.php?cid=' . $cid, _('Class map')]];
 	if ($myrights > 5 && $allowunenroll == 1 && !isset($_SESSION['ltiitemtype'])) {
 		$stemClassMenu[] = ['../forms.php?action=unenroll&cid=' . $cid, _('Leave this class')];
 	}
@@ -506,7 +506,7 @@ if ($stemFullWidth && $overwriteBody != 1) {
 			$stemQuickLinks[] = [($bi[2] == 'T' ? 'treereader.php' : 'course.php') . '?cid=' . $cid . '&folder=' . $bi[1],
 				Sanitize::encodeStringForDisplay($bi[0])];
 		}
-		$stemClassTools = stemToolPanel(_('Quick Links'), [$stemQuickLinks], 'stem-class-tools', true);
+		$stemClassTools = stemToolPanel(_('Quick links'), [$stemQuickLinks], 'stem-class-tools', true);
 	}
 }
 if ($stemFullWidth) {
@@ -526,11 +526,19 @@ if ($overwriteBody==1) {
  ?>
 	<script type="text/javascript">
 		function moveDialog(block,item) {
-			GB_show(_("Move Item"), imasroot+"/course/moveitem.php?cid="+cid+"&item="+item+"&block="+block, 600, "auto", true, '', null, {'label':_('Move'),'func':'moveitem'});
+			GB_show(_("Move item"), imasroot+"/course/moveitem.php?cid="+cid+"&item="+item+"&block="+block, 600, "auto", true, '', null, {'label':_('Move'),'func':'moveitem'});
 			return false;
 		}
 		function copyToDialog(item) {
 			GB_show(_("Copy to..."), imasroot+"/course/copytocourse.php?cid="+cid+"&item="+item, 600, "auto", true);
+			return false;
+		}
+		/* a copy is a press, not an address: a form that is posted */
+		function copyItem(item) {
+			var form = $('<form method="post">').attr('action', imasroot+"/course/copyoneitem.php?cid="+cid<?php
+				echo isset($_GET['folder']) && $_GET['folder'] !== '0' ? '+"&btf="+' . json_encode(Sanitize::encodeUrlParam($_GET['folder'])) : ''; ?>);
+			$('<input type="hidden" name="copyid">').val(item).appendTo(form);
+			form.appendTo('body').trigger('submit');
 			return false;
 		}
 		function chgInlineToggler(el,id) {
@@ -576,9 +584,9 @@ if ($overwriteBody==1) {
 				echo '<span class="noticetext">', _('Teacher preview'), '</span> ';
 			}
 			if (isset($_SESSION['ltiitemtype'])) {
-				echo "<a href=\"#\" onclick=\"GB_show('"._('User Preferences')."','$imasroot/admin/ltiuserprefs.php?cid=$cid&greybox=true',800,'auto');return false;\" title=\""._('User Preferences')."\">";
+				echo "<a href=\"#\" onclick=\"GB_show('"._('User preferences')."','$imasroot/admin/ltiuserprefs.php?cid=$cid&greybox=true',800,'auto');return false;\" title=\""._('User preferences')."\">";
 				echo "<span id=\"myname\" class=\"pii-full-name\">".Sanitize::encodeStringForDisplay($userfullname)."</span>";
-				echo "<img style=\"vertical-align:top\" src=\"$staticroot/img/gears.svg\" alt=\""._('User Preferences')."\"/></a>";
+				echo "<img style=\"vertical-align:top\" src=\"$staticroot/img/gears.svg\" alt=\""._('User preferences')."\"/></a>";
 			} else if ($stemHeaderBrand === null) {
 				echo '<span class="pii-full-name">'.Sanitize::encodeStringForDisplay($userfullname).'</span>';
 			}
@@ -604,7 +612,7 @@ if ($overwriteBody==1) {
 	<div id="leftcontent" class="hiddenmobile" role="navigation" aria-label="<?php echo _('Class tools');?>">
 		<p class="showinmobile"><b><?php echo _('Views'); ?></b><br/>
 			<a href="course.php?cid=<?php echo $cid ?>&stuview=on"><?php echo _('Student view'); ?></a><br/>
-			<a href="course.php?cid=<?php echo $cid ?>&quickview=on"><?php echo _('Quick Rearrange'); ?></a>
+			<a href="course.php?cid=<?php echo $cid ?>&quickview=on"><?php echo _('Reorder class'); ?></a>
 		</p>
 
 		<p>
@@ -625,19 +633,19 @@ if ($overwriteBody==1) {
 	} else if (!isset($CFG['CPS']['leftnavtools']) || $CFG['CPS']['leftnavtools']!==false) {
 
 		echo '<p><b>' . _('Tools') . '</b><br/>';
-			echo '<a href="listusers.php?cid=' . $cid . '" class="essen">' . _('Roster') . '</a><br/>';
+			echo '<a href="listusers.php?cid=' . $cid . '" class="essen">' . _('Students') . '</a><br/>';
 			echo '<a href="gradebook.php?cid=' . $cid . '" class="essen">' . _('Gradebook') . '</a>';
 			if (($coursenewflag&1)==1) {echo '<span class="noticetext">', _('New'), '</span>';}
 			echo '<br/>';
 			echo '<a href="showcalendar.php?cid=' . $cid . '">' . _('Calendar') . '</a><br/>';
-		echo '<a href="coursemap.php?cid=' . $cid . '">' . _('Class Map') . '</a><br/>';
+		echo '<a href="coursemap.php?cid=' . $cid . '">' . _('Class map') . '</a><br/>';
 		echo '<a href="#" class="togglecontrol" aria-controls="navtoolmore">' . _('More...') . '</a>';
 	  	echo '<span id="navtoolmore" style="display:none">';
 		echo '<br/>&nbsp;<a href="coursereports.php?cid=' . $cid . '">' . _('Reports') . '</a><br/>';
 		echo '&nbsp;<a href="managestugrps.php?cid=' . $cid . '">' . _('Groups') . '</a><br/>';
 		echo '&nbsp;<a href="addoutcomes.php?cid=' . $cid . '">' . _('Outcomes') . '</a><br/>';
 		echo '&nbsp;<a href="addrubric.php?cid=' . $cid . '">' . _('Rubrics') . '</a><br/>';
-		echo '&nbsp;<a href="mergeassess2.php?cid=' . $cid . '">' . _('Merge Assessments') . '</a><br/>';
+		echo '&nbsp;<a href="mergeassess2.php?cid=' . $cid . '">' . _('Combine assignments') . '</a><br/>';
 		echo '</span>';
 		echo '</p>';
 	}
@@ -653,38 +661,38 @@ if ($overwriteBody==1) {
 		if ($allowcourseimport) {
 ?>
 		<p><b><?php echo _('Export/Import'); ?></b><br/>
-			<a href="../admin/exportlib.php?cid=<?php echo $cid ?>"><?php echo _('Export Libraries'); ?></a><br/>
-			<a href="../admin/importlib.php?cid=<?php echo $cid ?>"><?php echo _('Import Libraries'); ?></a>
+			<a href="../admin/exportlib.php?cid=<?php echo $cid ?>"><?php echo _('Export libraries'); ?></a><br/>
+			<a href="../admin/importlib.php?cid=<?php echo $cid ?>"><?php echo _('Import libraries'); ?></a>
 		</p>
 <?php
 		}
 ?>
-		<p><b><?php echo _('Class Items'); ?></b><br/>
-			<a href="copyitems.php?cid=<?php echo $cid ?>"><?php echo _('Copy From...'); ?></a><br/>
+		<p><b><?php echo _('Things in the class'); ?></b><br/>
+			<a href="copyitems.php?cid=<?php echo $cid ?>"><?php echo _('Copy from another class'); ?></a><br/>
 			<a href="../admin/ccexport.php?cid=<?php echo $cid ?>"><?php echo _('Export'); ?></a>
 		<?php if (!isset($CFG['GEN']['noimathasimportfornonadmins']) || $myrights>=100) { ?>
 			<br/><a href="../admin/importitems2.php?cid=<?php echo $cid ?>"><?php echo _('Import'); ?></a>
 		<?php } ?>
 		</p>
 
-		<p><b><?php echo _('Mass Change'); ?></b><br/>
+		<p><b><?php echo _('Change many at once'); ?></b><br/>
 			<?php
 			if ($courseUIver>1) {
-				echo '<a href="chgassessments2.php?cid='.$cid.'">'. _('Assessments') .'</a><br/>';
+				echo '<a href="chgassessments2.php?cid='.$cid.'">'. _('Assignments') .'</a><br/>';
 			} else {
-				echo '<a href="chgassessments.php?cid='.$cid.'">'. _('Assessments') .'</a><br/>';
+				echo '<a href="chgassessments.php?cid='.$cid.'">'. _('Assignments') .'</a><br/>';
 			}
 			?>
 			<a href="chgforums.php?cid=<?php echo $cid ?>"><?php echo _('Forums'); ?></a><br/>
-			<a href="chgblocks.php?cid=<?php echo $cid ?>"><?php echo _('Blocks'); ?></a><br/>
+			<a href="chgblocks.php?cid=<?php echo $cid ?>"><?php echo _('Folders'); ?></a><br/>
 			<a href="masschgdates.php?cid=<?php echo $cid ?>"><?php echo _('Dates'); ?></a><br/>
-			<a href="timeshift.php?cid=<?php echo $cid ?>"><?php echo _('Time Shift'); ?></a>
+			<a href="timeshift.php?cid=<?php echo $cid ?>"><?php echo _('Move all dates'); ?></a>
 		</p>
         </details>
 		<p>
 			<a href="../admin/forms.php?action=modify&id=<?php echo $cid ?>&cid=<?php echo $cid ?>"><?php echo _('Class settings'); ?></a><br/>
 			<a href="<?php echo $imasroot ?>/help.php?section=coursemanagement"><?php echo _('Class help'); ?></a>
-			<br/><a href="../actions.php?action=logout"><?php echo _('Log Out'); ?></a>
+			<br/><a href="../actions.php?action=logout"><?php echo _('Sign out'); ?></a>
 		</p>
 	</div>
 	<div id="centercontent">
@@ -698,7 +706,7 @@ if ($overwriteBody==1) {
 ?>
 		  <p class="showinmobile"><b><?php echo _('Views'); ?></b><br/>
 			<a href="course.php?cid=<?php echo $cid ?>&quickview=off&teachview=1"><?php echo _('Teacher view'); ?></a><br/>
-			<a href="course.php?cid=<?php echo $cid ?>&quickview=on"><?php echo _('Quick Rearrange'); ?></a>
+			<a href="course.php?cid=<?php echo $cid ?>&quickview=on"><?php echo _('Reorder class'); ?></a>
 		  </p>
 <?php
 		}
@@ -715,7 +723,7 @@ if ($overwriteBody==1) {
 		if (($toolset&1)==0) {
 			echo '<a href="showcalendar.php?cid='.$cid.'" class="essen">'._('Calendar').'</a><br/>';
 		}
-		echo '<a href="coursemap.php?cid='.$cid.'">'._('Class Map').'</a>';
+		echo '<a href="coursemap.php?cid='.$cid.'">'._('Class map').'</a>';
 		echo '</p>';
         if (($toolset&4)==0) {
             echo '<p><a href="gradebook.php?cid='. $cid .'" class="essen">' . _('Gradebook') . '</a> ';
@@ -729,7 +737,7 @@ if ($overwriteBody==1) {
 			
 	<?php
 		if (count($stuLeftNavBlocks)>0) {
-			echo '<p class=leftnavp><b>'._('Quick Links').'</b>';
+			echo '<p class=leftnavp><b>'._('Quick links').'</b>';
 			foreach ($stuLeftNavBlocks as $bi) {
 				if ($bi[2]=='T') { //tree reader
 					echo '<br/><a href="treereader.php?cid='.$cid.'&folder='.Sanitize::encodeUrlParam($bi[1]).'">';
@@ -745,12 +753,12 @@ if ($overwriteBody==1) {
 		if (!isset($_SESSION['ltiitemtype'])) { //don't show in LTI embed
 	?>
 			<p>
-			<a href="../actions.php?action=logout"><?php echo _('Log Out'); ?></a><br/>
-			<a href="<?php echo $imasroot ?>/help.php?section=usingimas"><?php printf(_('Help Using %s'), $installname); ?></a>
+			<a href="../actions.php?action=logout"><?php echo _('Sign out'); ?></a><br/>
+			<a href="<?php echo $imasroot ?>/help.php?section=usingimas"><?php printf(_('Help with %s'), $installname); ?></a>
 			</p>
 			<?php
 			if ($myrights > 5 && $allowunenroll==1) {
-				echo "<p><a href=\"../forms.php?action=unenroll&cid=$cid\">", _('Unenroll From Class'), "</a></p>\n";
+				echo "<p><a href=\"../forms.php?action=unenroll&cid=$cid\">", _('Leave this class'), "</a></p>\n";
 			}
 		}
 			?>
@@ -826,6 +834,13 @@ if ($overwriteBody==1) {
        }
        unset($_SESSION['stemjoined']);
    }
+   if (isset($_SESSION['stemcopied'])) { // said once, by copyoneitem.php
+       if ($_SESSION['stemcopied']['cid'] == $cid && isset($teacherid)) {
+           require_once "../includes/stemcopied.php";
+           echo stemCopiedSays($_SESSION['stemcopied'], $cid);
+       }
+       unset($_SESSION['stemcopied']);
+   }
    if ($stemShowTodo) {
        echo stemTodoList($stemTodo, '../', [], $stemMissed);
        // said once: what is listed above is not listed again below
@@ -868,7 +883,7 @@ if ($overwriteBody==1) {
            if (($toolset & 4) === 0) {
                $courseTour[] = [
                    'title' => _('Find work to grade'),
-                   'body' => _('Open Gradebook, then choose Grade work to see the answers waiting for you.'),
+                   'body' => _('Open gradebook, then choose Grade work to see the answers waiting for you.'),
                ];
                if (isset($teacherid)) {
                    $courseTour[2]['action'] = [_('Open gradebook'), "gradebook.php?cid=$cid"];
@@ -886,15 +901,15 @@ if ($overwriteBody==1) {
            if (($toolset & 1) === 0) {
                $courseTour[] = [
                    'title' => _('Find due dates'),
-                   'body' => _('Open Calendar to see due dates your teacher has added.'),
-                   'action' => [_('Open Calendar'), "showcalendar.php?cid=$cid"],
+                   'body' => _('Open calendar to see due dates your teacher has added.'),
+                   'action' => [_('Open calendar'), "showcalendar.php?cid=$cid"],
                ];
            }
            if (($toolset & 4) === 0) {
                $courseTour[] = [
                    'title' => _('Check your scores'),
-                   'body' => _('Open Gradebook to see the scores and feedback your teacher has made available.'),
-                   'action' => [_('Open Gradebook'), "gradebook.php?cid=$cid"],
+                   'body' => _('Open gradebook to see the scores and feedback your teacher has made available.'),
+                   'action' => [_('Open gradebook'), "gradebook.php?cid=$cid"],
                ];
            }
            $tourTitle = _('Getting around this class');
@@ -916,9 +931,9 @@ if ($overwriteBody==1) {
 		   echo 'var caneditallnames=true;';
 		   echo "</script>";
 		   echo "<script src=\"$staticroot/javascript/nestedjq.js?v=112926\"></script>";
-		   echo '<p><button type="button" onclick="quickviewexpandAll()">'._("Expand All").'</button> ';
-		   echo '<button type="button" onclick="quickviewcollapseAll()">'._("Collapse All").'</button> ';
-		   echo '<button type="button" onclick="addnewblock()">'._("Add Block").'</button></p>';
+		   echo '<p><button type="button" onclick="quickviewexpandAll()">'._("Open all").'</button> ';
+		   echo '<button type="button" onclick="quickviewcollapseAll()">'._("Close all").'</button> ';
+		   echo '<button type="button" onclick="addnewblock()">'._("Add Folder").'</button></p>';
 		   echo '<div id="qviewtree-kbhelp" class="sr-only" tabindex=0 onfocus="this.className=\'\'">'._('Keyboard instructions: In the tree, use the Up and Down arrow keys to move between items, Right to expand a group or move into it, Left to collapse a group or move to its parent, and Home or End to jump to the first or last item. Type a letter to jump to an item starting with that letter. On an item, press Tab to reach the title edit box and the item links, or press Enter or F2 to edit the title. While editing, press Enter to finish or Escape to cancel. Press Escape in the links to return to the item. To rearrange, press Space to pick up the item, then use Up and Down to move it, Left to move it out of a group, and Right to move it into the group just above it. Press Space again to drop it, or Escape to cancel the move.').'</div>';
 		   echo '<ul id=qviewtree class=qview>';
 		   quickview($items,0);
@@ -1032,7 +1047,7 @@ function makeTopMenu() {
 			} else {
 				echo 'class="buttoninactive buttoncurveright"';
 			}
-			echo '>', _('Quick Rearrange'), '</a>';
+			echo '>', _('Reorder class'), '</a>';
 			echo '</div>';
 		}
 	}
@@ -1047,10 +1062,10 @@ function makeTopMenu() {
 		}
 
 		if (isset($CFG['CPS']['miniicons'])) {
-			echo _('Use icons to drag-and-drop order.'),' ',_('Click the [+] or [-] next to a block to expand or collapse it. Click a title to edit in place. Hover-over or click on an element to show links (when there are not unsaved changes).'), '  <input type="button" id="recchg" disabled="disabled" value="', _('Save Changes'), '" onclick="submitChanges(\'json\',\'changed\')"/>';
+			echo _('Use icons to drag-and-drop order.'),' ',_('Click the [+] or [-] next to a folder to expand or collapse it. Click a title to edit in place. Hover-over or click on an element to show links (when there are not unsaved changes).'), '  <input type="button" id="recchg" disabled="disabled" value="', _('Save'), '" onclick="submitChanges(\'json\',\'changed\')"/>';
 
 		} else {
-			echo _('Use colored boxes to drag-and-drop order.'),' ',_('Click the [+] or [-] next to a block to expand or collapse it. Click a title to edit in place. Hover-over or click on an element to show links.'), '  <input type="button" id="recchg" disabled="disabled" value="', _('Save Changes'), '" onclick="submitChanges(\'json\')"/>';
+			echo _('Use colored boxes to drag-and-drop order.'),' ',_('Click the [+] or [-] next to a folder to expand or collapse it. Click a title to edit in place. Hover-over or click on an element to show links.'), '  <input type="button" id="recchg" disabled="disabled" value="', _('Save'), '" onclick="submitChanges(\'json\')"/>';
 		}
 		 echo '<span id="submitnotice" class=noticetext></span>';
 		 echo '<div class="clear"></div>';

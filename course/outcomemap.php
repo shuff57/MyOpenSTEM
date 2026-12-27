@@ -172,7 +172,7 @@ natsort($catnames);
 $placeinhead = '<style type="text/css"> td { line-height: 150%;} .icon {background-color: #0f0;}</style>';
 require_once "../header.php";
 $curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\"> ".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
-$curBreadcrumb .= "<a href=\"addoutcomes.php?cid=$cid\">"._("Course Outcomes")."</a>\n";
+$curBreadcrumb .= "<a href=\"addoutcomes.php?cid=$cid\">"._("Class outcomes")."</a>\n";
 
 echo '<div class=breadcrumb>'.$curBreadcrumb.' &gt; '._("Outcomes Map").'</div>';
 
@@ -241,6 +241,6 @@ function printoutcome($arr,$ind) {
 }
 printoutcome($outcomes,0);
 echo '</tbody></table>';
-echo '<p>'._('Key:  L: Links, I: Inline Text, A: Assessments, F: Forums, O: Offline Grades').'</p>';
+echo '<p>'._('Key:  L: Links, I: Inline Text, A: Assignments, F: Forums, O: Offline Grades').'</p>';
 require_once "../footer.php";
 ?>

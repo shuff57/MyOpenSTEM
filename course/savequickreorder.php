@@ -34,7 +34,7 @@
 	 exit;
  }
  if (!isset($_POST['checkhash']) || md5($itemorder)!=$_POST['checkhash']) {
- 	 echo '0:'._('Error: Items have changed in the course, perhaps in another window, since this page was loaded. Refresh the page to load changes and try again.');
+ 	 echo '0:'._('Error: Items have changed in the class, perhaps in another window, since this page was loaded. Refresh the page to load changes and try again.');
  	 exit;
  }
 
@@ -125,7 +125,7 @@ function additems2($arr) {
         if (isset($_POST['NB' . $newblockrefid])) {
             $title = htmlentities($_POST['NB' . $newblockrefid]);
         } else {
-            $title = _('New Block');
+            $title = _('New Folder');
         }
         $block = array(
             'name' => $title,

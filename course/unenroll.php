@@ -121,7 +121,7 @@ ini_set("max_execution_time", "600");
 		}
 
 		/**** confirmation page body *****/
-		$pagetitle = _('Unenroll Confirmation');
+		$pagetitle = _('Unenroll these students?');
 		require_once "../header.php";
 		echo  "<div class=breadcrumb>$curBreadcrumb</div>";
 		echo '<h1>'.$pagetitle.'</h1>';
@@ -131,12 +131,12 @@ ini_set("max_execution_time", "600");
 			echo "<form method=post action=\"gradebook.php?cid=".Sanitize::courseId($cid)."&action=unenroll&uid=".Sanitize::encodeUrlParam($get_uid)."\">";
 		}
 
-		echo '<p><b class=noticetext>Warning!</b>: This will delete ALL course data about these students.  This action <b>cannot be undone</b>.
-		If you have a student who isn\'t attending but may return, use the Lock Out of course option instead of unenrolling them.</p>';
+		echo '<p>Everything these students did in this class goes with them. <b>This cannot be undone.</b></p>
+		<p>If a student may come back, lock them out instead. Their work stays.</p>';
 
 			if ($get_uid=="all") {
 ?>
-			<p>Are you SURE you want to unenroll ALL students?</p>
+			<p>All students in the class:</p>
 			<ul>
 <?php
 					while ($row = $resultUserList->fetch(PDO::FETCH_NUM)) {
@@ -184,7 +184,6 @@ ini_set("max_execution_time", "600");
 
 				} else {
 ?>
-		<p>Are you SURE you want to unenroll the selected students?</p>
 		<ul>
 <?php
 					while ($row = $resultUserList->fetch(PDO::FETCH_NUM)) {
@@ -204,12 +203,12 @@ ini_set("max_execution_time", "600");
 
 		<p>
 			<input type=submit name="dounenroll" class="secondarybtn" value="Unenroll">
-			<input type=submit name="lockinstead" value="Lock Students Out Instead">
+			<input type=submit name="lockinstead" value="Lock them out instead">
 <?php
 			if ($calledfrom=='lu') {
-				echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='listusers.php?cid=".Sanitize::courseId($cid)."'\">";
+				echo "<input type=button value=\"Cancel\" class=\"secondarybtn\" onclick=\"window.location='listusers.php?cid=".Sanitize::courseId($cid)."'\">";
 			} else if ($calledfrom=='gb') {
-				echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='gradebook.php?cid=".Sanitize::courseId($cid)."&gbmode=".Sanitize::encodeUrlParam($_GET['gbmode'] ?? '')."'\">";
+				echo "<input type=button value=\"Cancel\" class=\"secondarybtn\" onclick=\"window.location='gradebook.php?cid=".Sanitize::courseId($cid)."&gbmode=".Sanitize::encodeUrlParam($_GET['gbmode'] ?? '')."'\">";
 			}
 ?>
 		</p>

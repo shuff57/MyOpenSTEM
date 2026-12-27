@@ -8,7 +8,7 @@ require_once "../includes/newstudents.php";
 $cid = Sanitize::courseId($_GET['cid'] ?? 0);
 if (!isset($teacherid)) {
     require_once "../header.php";
-    echo '<p>' . _('You need to log in as a teacher to access this page') . '</p>';
+    echo '<p>' . _('You need to sign in as a teacher to access this page') . '</p>';
     require_once "../footer.php";
     exit;
 }

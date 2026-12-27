@@ -93,7 +93,7 @@ foreach ($settings['document'] as $selection) {
         $catalog[$selection['provider']][] = $selection['model'];
     }
 }
-$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=2">';
+$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=122906">';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <?= _('AI models') ?></div>

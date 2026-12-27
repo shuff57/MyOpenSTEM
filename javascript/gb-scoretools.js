@@ -87,17 +87,17 @@ function toggleshowallwork(state) {
     });
 }
 function allvisfullcred() {
-    if (confirm(_('Are you SURE you want to give all students full credit?'))) {
+    if (confirm(_('Are you sure you want to give all students full credit?'))) {
 	    $(".fullcredlink").not(function() {return !$(this).closest(".bigquestionwrap").is(":visible")}).trigger("click");
     }
 }
 function allmanualfullcred() {
-    if (confirm(_('Are you SURE you want to give all students full credit on manually-graded parts?'))) {
+    if (confirm(_('Are you sure you want to give all students full credit on manually-graded parts?'))) {
 	    $(".fullcredmanuallink").not(function() {return !$(this).closest(".bigquestionwrap").is(":visible")}).trigger("click");
     }
 }
 function allvisnocred() {
-    if (confirm(_('Are you SURE you want to give all students zero credit?'))) {
+    if (confirm(_('Are you sure you want to give all students zero credit?'))) {
     	$("input[name^=ud]").not(function() {return !$(this).closest(".bigquestionwrap").is(":visible")}).val("0");
     }
 }
@@ -128,22 +128,13 @@ function preprint() {
 	document.getElementById("preprint").style.display = "none";
 }
 function quicksave() {
-	var url = $("#mainform").attr("action")+"&quick=true";
-	$("#quicksavenotice").html(_("Saving...") + ' <img src="'+staticroot+'/img/updating.gif"/>');
-	tinymce.triggerSave();
-	$.ajax({
-		url: url,
-		type: "POST",
-		data: $("#mainform").serialize()
-	}).done(function(msg) {
-		if (msg=="saved") {
-			$("#quicksavenotice").html(_("Saved"));
-			setTimeout(function() {$("#quicksavenotice").html("&nbsp;");}, 2000);
-		} else {
-			$("#quicksavenotice").text(msg);
-		}
-	}).fail(function(jqXHR, textStatus) {
-		$("#quicksavenotice").text(textStatus);
+	stemSaveBar.send(document.getElementById("quicksavebtn").parentNode, function() {
+		tinymce.triggerSave();
+		return $.ajax({
+			url: $("#mainform").attr("action")+"&quick=true",
+			type: "POST",
+			data: $("#mainform").serialize()
+		});
 	});
 }
 function hidegroupdup(el) {  //el.checked = one per group

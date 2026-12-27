@@ -132,7 +132,7 @@ function getBlockDD($blocktype, $i, $parent, $bnum, $blockid, $name)
     $out .= " <li><a href=\"addblock.php?cid=$cid&id=$parent-$bnum\">" . _('Modify') . "</a></li>";
     $out .= " <li><a href=\"#\" onclick=\"return moveDialog('$parent','B{$blockid}');\">" . _('Move') . '</a></li>';
     $out .= " <li><a href=\"deleteblock.php?cid=$cid&id=$parent-$bnum&bid=$blockid&remove=ask\">" . _('Delete') . "</a></li>";
-    $out .= " <li><a href=\"copyoneitem.php?cid=$cid&copyid=$parent-$bnum&backref=blockhead{$blockid}\">" . _('Copy') . "</a></li>";
+    $out .= " <li><a href=\"#\" onclick=\"return copyItem('$parent-$bnum');\">" . _('Copy') . "</a></li>";
     $out .= " <li><a href=\"#\" onclick=\"return copyToDialog('B{$blockid}');\">" . _('Copy to...') . "</a></li>";
     $out .= " <li><a href=\"course.php?cid=$cid&togglenewflag=$parent-$bnum\">" . _('Toggle NewFlag') . "</a></li>";
     $out .= '</ul>';
@@ -146,9 +146,9 @@ function getAssessDD($i, $typeid, $parent, $itemid, $thisaddassess, $ver, $name,
     $links = [
         ["addquestions2.php?aid=$typeid&cid=$cid", _('Edit questions')],
         ["$thisaddassess?id=$typeid&block=$parent&cid=$cid", _('Settings')],
-        [$assessUrl, _('Try it yourself')],
+        [$assessUrl, _('Preview as a student')],
         ["moveDialog('$parent','$itemid')", _('Move')],
-        ["copyoneitem.php?cid=$cid&copyid=$itemid&backref=$itemid", _('Copy')],
+        ["copyItem('$itemid')", _('Copy')],
         ["copyToDialog('$itemid')", _('Copy to...')],
         [$ver > 1 ? "gb-itemanalysis2.php?cid=$cid&aid=$typeid" : "gb-itemanalysis.php?cid=$cid&asid=average&aid=$typeid", _('Results by question')],
         ["contentstats.php?cid=$cid&type=A&id=$typeid", _('Stats')],
@@ -249,7 +249,7 @@ function getDrillDD($i, $typeid, $parent, $itemid, $name)
     $out .= " <li><a href=\"adddrillassess.php?daid=$typeid&block=$parent&cid=$cid\">" . _('Modify') . "</a></li>";
     $out .= " <li><a href=\"#\" onclick=\"return moveDialog('$parent','$itemid');\">" . _('Move') . '</a></li>';
     $out .= " <li><a href=\"deletedrillassess.php?id=$typeid&block=$parent&cid=$cid&remove=ask\">" . _('Delete') . "</a></li>";
-    $out .= " <li><a href=\"copyoneitem.php?cid=$cid&copyid=$itemid&backref=$itemid\">" . _('Copy') . "</a></li>";
+    $out .= " <li><a href=\"#\" onclick=\"return copyItem('$itemid');\">" . _('Copy') . "</a></li>";
     $out .= " <li><a href=\"#\" onclick=\"return copyToDialog('$itemid');\">" . _('Copy to...') . "</a></li>";
     $out .= " <li><a href=\"gb-viewdrill.php?cid=$cid&daid=$typeid\">" . _('Results') . '</a></li>';
     $out .= " <li><a href=\"contentstats.php?cid=$cid&type=D&id=$typeid\">" . _('Stats') . '</a></li>';
@@ -269,9 +269,9 @@ function getBasicDD($i, $typeid, $parent, $itemid, $typename, $statsletter, $sho
     $out .= " <li><a href=\"#\" onclick=\"return moveDialog('$parent','$itemid');\">" . _('Move') . '</a></li>';
     $out .= " <li><a href=\"delete$typename.php?id=$typeid&block=$parent&cid=$cid&remove=ask\">" . _('Delete') . "</a></li>";
     if ($typename == 'inlinetext') {
-        $out .= " <li><a href=\"copyoneitem.php?cid=$cid&copyid=$itemid&backref=inline{$typeid}\">" . _('Copy') . "</a></li>";
+        $out .= " <li><a href=\"#\" onclick=\"return copyItem('$itemid');\">" . _('Copy') . "</a></li>";
     } else {
-        $out .= " <li><a href=\"copyoneitem.php?cid=$cid&copyid=$itemid&backref=$itemid\">" . _('Copy') . "</a></li>";
+        $out .= " <li><a href=\"#\" onclick=\"return copyItem('$itemid');\">" . _('Copy') . "</a></li>";
     }
     $out .= " <li><a href=\"#\" onclick=\"return copyToDialog('$itemid');\">" . _('Copy to...') . "</a></li>";
     if ($showstats) {
@@ -639,7 +639,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $only = n
                     } else {
                         echo '<div class="itemhdrright">';
                         echo "<a href=\"" . ($ispublic ? "public" : "course") . ".php?cid=$cid&folder=$parent-$bnum\" $astyle ";
-                        echo 'aria-label="' . _('Isolate block') . ' ' . Sanitize::encodeStringForDisplay($items[$i]['name']) . '">';
+                        echo 'aria-label="' . _('Isolate folder') . ' ' . Sanitize::encodeStringForDisplay($items[$i]['name']) . '">';
                         echo _('Isolate'), "</a>";
                         echo '</div>';
 
@@ -826,7 +826,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $only = n
                     } else {
                         echo '<div class="itemhdrright">';
                         echo "<a href=\"" . ($ispublic ? "public" : "course") . ".php?cid=$cid&folder=$parent-$bnum\" $astyle ";
-                        echo 'aria-label="' . _('Isolate block') . ' ' . Sanitize::encodeStringForDisplay($items[$i]['name']) . '">';
+                        echo 'aria-label="' . _('Isolate folder') . ' ' . Sanitize::encodeStringForDisplay($items[$i]['name']) . '">';
                         echo _('Isolate'), "</a>";
                         echo '</div>';
                     }
@@ -1121,12 +1121,12 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $only = n
                 if ($canuselatepass) {
                     echo " <a href=\"redeemlatepass.php?cid=$cid&aid=$typeid\">", _('Use LatePass'), "</a>";
                     if ($canundolatepass) {
-                        echo " | <a href=\"redeemlatepass.php?cid=$cid&aid=$typeid&undo=true\">", _('Un-use LatePass'), "</a>";
+                        echo " | <a href=\"redeemlatepass.php?cid=$cid&aid=$typeid&undo=true\">", _('Take back LatePass'), "</a>";
                     }
                 } else if ($line['allowlate'] > 0 && isset($_SESSION['stuview'])) {
                     echo _(' LatePass Allowed');
                 } else if ($line['allowlate'] > 0 && $canundolatepass) {
-                    echo " <a href=\"redeemlatepass.php?cid=$cid&aid=$typeid&undo=true\">", _('Un-use LatePass'), "</a>";
+                    echo " <a href=\"redeemlatepass.php?cid=$cid&aid=$typeid&undo=true\">", _('Take back LatePass'), "</a>";
                 }
                 echo '</div>'; //title
 
@@ -1402,7 +1402,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $only = n
                 }
                 echo "</div>"; //title
                 if ($canedit) {
-                    echo getInlineDD($i, $typeid, $parent, $items[$i], strpos($line['text'], '<a') !== false, $line['title']);
+                    echo getInlineDD($i, $typeid, $parent, $items[$i], strpos($line['text'], '<a') !== false, stemTextName($line['title'], $line['text']));
                 }
                 if ($line['title'] != '##hidden##' || $viewall) {
                     echo '</div>'; //itemhdr
@@ -1452,7 +1452,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $only = n
                 echo '</span>';
                 echo '</div>'; //title
                 if ($canedit) {
-                    echo getInlineDD($i, $typeid, $parent, $items[$i], strpos($line['text'], '<a') !== false, $line['title']);
+                    echo getInlineDD($i, $typeid, $parent, $items[$i], strpos($line['text'], '<a') !== false, stemTextName($line['title'], $line['text']));
                 }
                 if ($line['title'] != '##hidden##' || $viewall) {
                     echo '</div>'; //itemhdr
@@ -1799,7 +1799,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $only = n
                         }
                     }
                     if ($canundolatepass) {
-                        echo " <a href=\"redeemlatepassforum.php?cid=$cid&fid=$typeid&undo=true\">", _('Un-use LatePass'), "</a>";
+                        echo " <a href=\"redeemlatepassforum.php?cid=$cid&fid=$typeid&undo=true\">", _('Take back LatePass'), "</a>";
                     }
                 }
                 echo '</div>'; //title
@@ -1846,7 +1846,7 @@ function showitems($items, $parent, $inpublic = false, $greyitems = 0, $only = n
                         }
                     }
                     if ($canundolatepass) {
-                        echo " <a href=\"redeemlatepassforum.php?cid=$cid&fid=$typeid&undo=true\">", _('Un-use LatePass'), "</a>";
+                        echo " <a href=\"redeemlatepassforum.php?cid=$cid&fid=$typeid&undo=true\">", _('Take back LatePass'), "</a>";
                     }
                 }
                 echo '</div>'; //title
@@ -2088,7 +2088,7 @@ function generateadditem($blk, $tb)
         if (isset($CFG['CPS']['miniicons']['assess'])) {
             $html .= "<img width=16 alt=\"assessment\" class=\"mida\" src=\"$staticroot/img/{$CFG['CPS']['miniicons']['assess']}\"/> ";
         }
-        $html .= _('Assessment') . "</a> | ";
+        $html .= _('Assignment') . "</a> | ";
 
         /*$html .= "<a href=\"adddrillassess.php?block=$blkUrlParam&tb=$tbUrlParam&cid=$cid\">";
         if (isset($CFG['CPS']['miniicons']['drill'])) {
@@ -2131,7 +2131,7 @@ function generateadditem($blk, $tb)
         if (isset($CFG['CPS']['miniicons']['folder'])) {
             $html .= "<img width=16 alt=\"folder\" class=\"mida\" src=\"$staticroot/img/{$CFG['CPS']['miniicons']['folder']}\"/> ";
         }
-        $html .= _('Block') . "</a> | ";
+        $html .= _('Folder') . "</a> | ";
 
         $html .= "<a href=\"addcalendar.php?block=$blkUrlParam&tb=$tbUrlParam&cid=$cid\">";
         if (isset($CFG['CPS']['miniicons']['calendar'])) {
@@ -2164,7 +2164,7 @@ function generatemoveselect($num, $count, $blk, $blocklist)
         }
     }
     if ($blk != '0') {
-        $html .= '<option value="O-' . $blk . '">' . _('Out of Block') . '</option>';
+        $html .= '<option value="O-' . $blk . '">' . _('Out of Folder') . '</option>';
     }
     $html .= "</select>\n";
     return $html;
@@ -2330,7 +2330,7 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
             if ($showlinks) {
                 echo " <span class=links><a href=\"addblock.php?cid=$cid&id=$parent-$bnum\">", _('Modify'), "</a>";
                 echo "<a href=\"deleteblock.php?cid=$cid&id=$parent-$bnum&bid=" . intval($items[$i]['id']) . "&remove=ask\">", _('Delete'), "</a>";
-                echo "<a href=\"copyoneitem.php?cid=$cid&copyid=$parent-$bnum\">", _('Copy'), "</a>";
+                echo "<a href=\"#\" onclick=\"return copyItem('$parent-$bnum');\">", _('Copy'), "</a>";
                 //echo "<a href=\"course.php?cid=$cid&togglenewflag=$parent-$bnum\">", _('NewFlag'), "</a>";
                 echo '</span>';
             }
@@ -2412,7 +2412,7 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
                 echo '<i><b><span id="A' . Sanitize::encodeStringForDisplay($typeid) . '">' . Sanitize::encodeStringForDisplay($line['name']) . "</span></b></i>";
             }
             if ($line['isgroup'] > 0) {
-                echo ' <img class="mida" width="14" alt="'._('Group assessment').'" title="'._('Group assessment').'" src="' . $staticroot . '/img/group.svg"/>';
+                echo ' <img class="mida" width="14" alt="'._('Group assignment').'" title="'._('Group assignment').'" src="' . $staticroot . '/img/group.svg"/>';
             }
             if ($showlinks) {
                 echo ' <span class=links>';
@@ -2425,7 +2425,7 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
                     echo "<a href=\"addassessment.php?id=" . Sanitize::onlyInt($typeid) . "&cid=$cid\">", _('Settings'), "</a>";
                 }
                 echo "<a href=\"deleteassessment.php?id=" . Sanitize::onlyInt($typeid) . "&block=$parent&cid=$cid&remove=ask\">", _('Delete'), "</a>";
-                echo "<a href=\"copyoneitem.php?cid=$cid&copyid=" . Sanitize::encodeUrlParam($items[$i]) . "\">", _('Copy'), "</a>";
+                echo "<a href=\"#\" onclick=\"return copyItem('" . Sanitize::onlyInt($items[$i]) . "');\">", _('Copy'), "</a>";
                 if ($line['ver'] > 1) {
                     echo "<a href=\"gb-itemanalysis2.php?cid=$cid&aid=" . Sanitize::onlyInt($typeid) . "\">", _('Grades'), "</a>";
                 } else {
@@ -2487,7 +2487,7 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
             if ($showlinks) {
                 echo " <span class=links><a href=\"addinlinetext.php?id=" . Sanitize::onlyInt($typeid) . "&block=$parent&cid=$cid\">", _('Modify'), "</a>";
                 echo "<a href=\"deleteinlinetext.php?id=" . Sanitize::onlyInt($typeid) . "&block=$parent&cid=$cid&remove=ask\">", _('Delete'), "</a>";
-                echo "<a href=\"copyoneitem.php?cid=$cid&copyid=" . Sanitize::encodeUrlParam($items[$i]) . "\">", _('Copy'), "</a></span>";
+                echo "<a href=\"#\" onclick=\"return copyItem('" . Sanitize::onlyInt($items[$i]) . "');\">", _('Copy'), "</a></span>";
             }
             if ($showdates) {
                 echo $datedisp;
@@ -2537,7 +2537,7 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
             if ($showlinks) {
                 echo " <span class=links><a href=\"addlinkedtext.php?id=" . Sanitize::onlyInt($typeid) . "&block=$parent&cid=$cid\">", _('Modify'), "</a>";
                 echo "<a href=\"deletelinkedtext.php?id=" . Sanitize::onlyInt($typeid) . "&block=$parent&cid=$cid&remove=ask\">", _('Delete'), "</a>";
-                echo "<a href=\"copyoneitem.php?cid=$cid&copyid=" . Sanitize::encodeUrlParam($items[$i]) . "\">", _('Copy'), "</a>";
+                echo "<a href=\"#\" onclick=\"return copyItem('" . Sanitize::onlyInt($items[$i]) . "');\">", _('Copy'), "</a>";
                 echo '</span>';
             }
             if ($showdates) {
@@ -2588,7 +2588,7 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
             if ($showlinks) {
                 echo " <span class=links><a href=\"addforum.php?id=" . Sanitize::onlyInt($typeid) . "&block=$parent&cid=$cid\">", _('Modify'), "</a>";
                 echo "<a href=\"deleteforum.php?id=" . Sanitize::onlyInt($typeid) . "&block=$parent&cid=$cid&remove=ask\">", _('Delete'), "</a>";
-                echo "<a href=\"copyoneitem.php?cid=$cid&copyid=" . Sanitize::encodeUrlParam($items[$i]) . "\">", _('Copy'), "</a>";
+                echo "<a href=\"#\" onclick=\"return copyItem('" . Sanitize::onlyInt($items[$i]) . "');\">", _('Copy'), "</a>";
                 echo '</span>';
             }
             if ($showdates) {
@@ -2639,7 +2639,7 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
             if ($showlinks) {
                 echo " <span class=links><a href=\"addwiki.php?id=" . Sanitize::onlyInt($typeid) . "&block=$parent&cid=$cid\">", _('Modify'), "</a>";
                 echo "<a href=\"deletewiki.php?id=" . Sanitize::onlyInt($typeid) . "&block=$parent&cid=$cid&remove=ask\">", _('Delete'), "</a>";
-                echo "<a href=\"copyoneitem.php?cid=$cid&copyid=" . Sanitize::encodeUrlParam($items[$i]) . "\">", _('Copy'), "</a>";
+                echo "<a href=\"#\" onclick=\"return copyItem('" . Sanitize::onlyInt($items[$i]) . "');\">", _('Copy'), "</a>";
                 echo '</span>';
             }
             if ($showdates) {
@@ -2690,7 +2690,7 @@ function quickview($items, $parent, $showdates = false, $showlinks = true)
             if ($showlinks) {
                 echo " <span class=links><a href=\"adddrillassess.php?daid=" . Sanitize::onlyInt($typeid) . "&block=$parent&cid=$cid\">", _('Modify'), "</a>";
                 echo "<a href=\"deletedrillassess.php?id=" . Sanitize::onlyInt($typeid) . "&block=$parent&cid=$cid&remove=ask\">", _('Delete'), "</a>";
-                echo "<a href=\"copyoneitem.php?cid=$cid&copyid=" . Sanitize::encodeUrlParam($items[$i]) . "\">", _('Copy'), "</a>";
+                echo "<a href=\"#\" onclick=\"return copyItem('" . Sanitize::onlyInt($items[$i]) . "');\">", _('Copy'), "</a>";
                 echo "<a href=\"gb-viewdrill.php?cid=$cid&daid=" . Sanitize::onlyInt($typeid) . "\">", _('Scores'), "</a>";
                 echo '</span>';
             }

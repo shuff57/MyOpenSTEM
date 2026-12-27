@@ -56,7 +56,7 @@ $pagetitle = _('Join class');
 $escape = [Sanitize::class, 'encodeStringForDisplay'];
 require __DIR__ . '/header.php';
 ?>
-<div class="breadcrumb"><a href="index.php"><?= _('My classes') ?></a></div>
+<div class="breadcrumb"><a href="index.php"><?= stemHomeName() ?></a></div>
 <div class="pagetitle"><h1><?= $pagetitle ?></h1></div>
 
 <?php if (!$eligible) { ?>

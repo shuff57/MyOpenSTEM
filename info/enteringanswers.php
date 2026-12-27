@@ -6,11 +6,11 @@
 ?>
 <html lang="en">
 <head>
-<title><?= Sanitize::encodeStringForDisplay($installname) ?> – Entering Answers</title>
+<title><?= Sanitize::encodeStringForDisplay($installname) ?> – Entering answers</title>
 <?= siteFaviconLinks($installname, $imasroot, $CFG['GEN'] ?? []) ?>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="<?php echo $staticroot;?>/myopenstem-theme.css?v=122903">
-<link rel="stylesheet" href="<?php echo $staticroot;?>/infopages.css?v=122701" type="text/css">
+<link rel="stylesheet" href="<?php echo $staticroot;?>/myopenstem-theme.css?v=122906">
+<link rel="stylesheet" href="<?php echo $staticroot;?>/infopages.css?v=122906" type="text/css">
 <style type="text/css">
 img {
 	vertical-align: middle;
@@ -19,7 +19,7 @@ img {
 </head>
 <body class="stem-answer-guide">
 <?php
-	$pagetitle = "Entering Answers";
+	$pagetitle = "Entering answers";
 	require_once "../infoheader.php";
 ?>
 
@@ -32,7 +32,7 @@ img {
     <a href="#expressions">Algebraic expressions</a>
 </nav>
 
-<h2 id="numbers">Numerical Answers</h2>
+<h2 id="numbers">Numbers</h2>
 <p class="ind">
 Numerical answers can include whole numbers, negative numbers, and decimals.
 </p>
@@ -43,7 +43,7 @@ In special cases, you may need to enter DNE for "Does not exist", oo for infinit
 If your answer is not an exact value, you'll want to enter at least 3 decimal places unless the problem specifies otherwise.
 </p>
 
-<h2 id="fractions">Fractions and Mixed Numbers</h2>
+<h2 id="fractions">Fractions and mixed numbers</h2>
 <p class="ind">
 Some questions ask for fractions or mixed number answers.
 </p>
@@ -78,7 +78,7 @@ negative numbers, or decimal numbers.  If you enter a decimal value, be sure to 
 </p>
 <p class="ind">You can use the Preview button to see how the computer is interpreting what you have entered</p>
 
-<h2 id="expressions">Algebraic Expressions</h2>
+<h2 id="expressions">Algebraic expressions</h2>
 <p class="ind">Some questions ask for algebraic expression answers.  With these types of questions,
 be sure to use the variables indicated.  In your answer, you can also use mathematical expressions for numerical calculations.</p>
 

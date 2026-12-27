@@ -387,7 +387,7 @@ if (!empty($addrootnode)) {
 }
 
 if ($mode == 'multi') {
-    echo '<div style="margin-bottom: 5px"><button type="button" onclick="treeWidget.unselectAll();">',_('Uncheck All'),'</button></div>';
+    echo '<div style="margin-bottom: 5px"><button type="button" onclick="treeWidget.unselectAll();">',_('Uncheck all'),'</button></div>';
 }
 echo '<div id="treecontainer"></div>';
 echo '<input type=hidden name=libs id=selected>';

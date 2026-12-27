@@ -4,6 +4,7 @@
 
 /*** master php includes *******/
 require_once "../init.php";
+require_once "../includes/stemconfirm.php";
 require_once "../includes/htmlutil.php";
 require_once "../includes/stugroups.php";
 require_once "../includes/filehandler.php";
@@ -18,7 +19,7 @@ if ( isset($_GET['grpsetid'])) {
 //set some page specific variables and counters
 $overwriteBody = 0;
 $body = "";
-$pagetitle = "Manage Student Groups";
+$pagetitle = "Manage student groups";
 $curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> ";
 
 if (!(isset($teacherid))) { // loaded by a NON-teacher
@@ -53,7 +54,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			header('Location: ' . $GLOBALS['basesiteurl'] . "/course/managestugrps.php?cid=$cid" . "&r=" . Sanitize::randomQueryStringParam());
 			exit();
 		}
-		$curBreadcrumb .= " &gt; <a href=\"managestugrps.php?cid=$cid\">Manage Student Groups</a> &gt; Add Group Set";
+		$curBreadcrumb .= " &gt; <a href=\"managestugrps.php?cid=$cid\">Manage student groups</a> &gt; Add group set";
 	} else if (isset($_GET['delgrpset'])) {
 		$deleteGroupSet = sanitize::onlyInt($_GET['delgrpset']);
 		//deleting groupset
@@ -69,7 +70,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$page_grpsetname = $stm->fetchColumn(0);
 		}
 
-		$curBreadcrumb .= " &gt; <a href=\"managestugrps.php?cid=$cid\">Manage Student Groups</a> &gt; Delete Group Set";
+		$curBreadcrumb .= " &gt; <a href=\"managestugrps.php?cid=$cid\">Manage student groups</a> &gt; Delete group set";
 	} else if (isset($_GET['rengrpset'])) {
 		$renameGrpSet = sanitize::onlyInt($_GET['rengrpset']);
 		//renaming groupset
@@ -85,10 +86,10 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$stm->execute(array(':id'=>$renameGrpSet, ':courseid'=>$cid));
 			$page_grpsetname = $stm->fetchColumn(0);
 		}
-		$curBreadcrumb .= " &gt; <a href=\"managestugrps.php?cid=$cid\">Manage Student Groups</a> &gt; Rename Group Set";
-	} else if (isset($_GET['copygrpset'])) {
+		$curBreadcrumb .= " &gt; <a href=\"managestugrps.php?cid=$cid\">Manage student groups</a> &gt; Rename group set";
+	} else if (isset($_POST['copygrpset'])) {
 		//copying groupset
-		$copygrpset = Sanitize::onlyInt($_GET['copygrpset']);
+		$copygrpset = Sanitize::onlyInt($_POST['copygrpset']);
 		$stm = $DBH->prepare("SELECT name FROM imas_stugroupset WHERE id=:id AND courseid=:cid");
 		$stm->execute(array(':id'=>$copygrpset, ':cid'=>$cid));
 		$sourcename = $stm->fetchColumn(0);
@@ -309,7 +310,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		if ($page_grpsetname === false) {
 			exit;
 		}
-		$curBreadcrumb .= " &gt; <a href=\"managestugrps.php?cid=$cid\">Manage Student Groups</a> &gt; <a href=\"managestugrps.php?cid=$cid&grpsetid=$grpsetid\">".Sanitize::encodeStringForDisplay($page_grpsetname)."</a> &gt; Add Group";
+		$curBreadcrumb .= " &gt; <a href=\"managestugrps.php?cid=$cid\">Manage student groups</a> &gt; <a href=\"managestugrps.php?cid=$cid&grpsetid=$grpsetid\">".Sanitize::encodeStringForDisplay($page_grpsetname)."</a> &gt; Add Group";
 	} else if (isset($_GET['delgrp'])) {
 		//deleting group
 		$delgrp = sanitize::onlyInt($_GET['delgrp']);
@@ -331,7 +332,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				exit;
 			}
 		}
-		$curBreadcrumb .= " &gt; <a href=\"managestugrps.php?cid=$cid\">Manage Student Groups</a> &gt; <a href=\"managestugrps.php?cid=$cid&grpsetid=$grpsetid\">".Sanitize::encodeStringForDisplay($page_grpsetname)."</a> &gt; Delete Group";
+		$curBreadcrumb .= " &gt; <a href=\"managestugrps.php?cid=$cid\">Manage student groups</a> &gt; <a href=\"managestugrps.php?cid=$cid&grpsetid=$grpsetid\">".Sanitize::encodeStringForDisplay($page_grpsetname)."</a> &gt; Delete group";
 	} else if (isset($_GET['addrandgrps'])) {
 		checkGroupSetIDinCourse($grpsetid, $cid);
 		if (isset($_POST['grpsize']) && intval($_POST['grpsize'])>0) {
@@ -399,7 +400,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
             $stm->execute(array(':courseid'=>$cid));
             $hassection = ($stm->fetchColumn(0)>1);
 
-			$curBreadcrumb .= " &gt; <a href=\"managestugrps.php?cid=$cid\">Manage Student Groups</a> &gt; <a href=\"managestugrps.php?cid=$cid&grpsetid=$grpsetid\">".Sanitize::encodeStringForDisplay($page_grpsetname)."</a> &gt; Create Random Groups";
+			$curBreadcrumb .= " &gt; <a href=\"managestugrps.php?cid=$cid\">Manage student groups</a> &gt; <a href=\"managestugrps.php?cid=$cid&grpsetid=$grpsetid\">".Sanitize::encodeStringForDisplay($page_grpsetname)."</a> &gt; Create Random Groups";
 		}
 
 	} else if (isset($_GET['rengrp'])) {
@@ -424,7 +425,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				exit;
 			}
 		}
-		$curBreadcrumb .= " &gt; <a href=\"managestugrps.php?cid=$cid\">Manage Student Groups</a> &gt; <a href=\"managestugrps.php?cid=$cid&grpsetid=$grpsetid\">".Sanitize::encodeStringForDisplay($page_grpsetname)."</a> &gt; Rename Group";
+		$curBreadcrumb .= " &gt; <a href=\"managestugrps.php?cid=$cid\">Manage student groups</a> &gt; <a href=\"managestugrps.php?cid=$cid&grpsetid=$grpsetid\">".Sanitize::encodeStringForDisplay($page_grpsetname)."</a> &gt; Rename Group";
 	} else if (isset($_GET['removeall'])) {
 		//removing all group members
 		$removeall = sanitize::onlyInt($_GET['removeall']);
@@ -446,7 +447,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				exit;
 			}
 		}
-		$curBreadcrumb .= " &gt; <a href=\"managestugrps.php?cid=$cid\">Manage Student Groups</a> &gt; <a href=\"managestugrps.php?cid=$cid&grpsetid=$grpsetid\">".Sanitize::encodeStringForDisplay($page_grpsetname)."</a> &gt; Remove all group members";
+		$curBreadcrumb .= " &gt; <a href=\"managestugrps.php?cid=$cid\">Manage student groups</a> &gt; <a href=\"managestugrps.php?cid=$cid&grpsetid=$grpsetid\">".Sanitize::encodeStringForDisplay($page_grpsetname)."</a> &gt; Remove all group members";
 
 	} else if (isset($_GET['remove']) && isset($_GET['grpid'])) {
 		//removing one group member
@@ -474,7 +475,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				exit;
 			}
 		}
-		$curBreadcrumb .= " &gt; <a href=\"managestugrps.php?cid=$cid\">Manage Student Groups</a> &gt; <a href=\"managestugrps.php?cid=$cid&grpsetid=$grpsetid\">".Sanitize::encodeStringForDisplay($page_grpsetname)."</a> &gt; Remove group member";
+		$curBreadcrumb .= " &gt; <a href=\"managestugrps.php?cid=$cid\">Manage student groups</a> &gt; <a href=\"managestugrps.php?cid=$cid&grpsetid=$grpsetid\">".Sanitize::encodeStringForDisplay($page_grpsetname)."</a> &gt; Remove group member";
 
 	} else if (isset($_GET['grpsetid'])) {
 		//groupset selected, show groups
@@ -564,7 +565,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		}
 		natcasesort($page_ungrpstu);
 
-		$curBreadcrumb .= " &gt; <a href=\"managestugrps.php?cid=$cid\">Manage Student Groups</a> &gt; " . Sanitize::encodeStringForDisplay($page_grpsetname);
+		$curBreadcrumb .= " &gt; <a href=\"managestugrps.php?cid=$cid\">Manage student groups</a> &gt; " . Sanitize::encodeStringForDisplay($page_grpsetname);
 
 	} else {
 		//no groupset selected
@@ -574,7 +575,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 			$page_groupsets[] = $row;
 		}
-		$curBreadcrumb .= " &gt; Manage Student Groups";
+		$curBreadcrumb .= " &gt; Manage student groups";
 	}
 
 
@@ -593,24 +594,22 @@ if ($overwriteBody==1) {
 } else {
 ?>
 	<div class="breadcrumb"><?php echo $curBreadcrumb ?></div>
-	<div id="headermanagestugrps" class="pagetitle"><h1><?php echo $pagetitle ?></h1></div>
+	<?php if (!isset($_GET['delgrpset']) && !isset($_GET['delgrp'])) { ?><div id="headermanagestugrps" class="pagetitle"><h1><?php echo $pagetitle ?></h1></div><?php } ?>
 <?php
 	if (isset($_GET['addgrpset'])) {
 		//add new group set
-		echo '<h3>Add new set of student groups</h3>';
+		echo '<h2>Add new set of student groups</h2>';
 		echo "<form method=\"post\" action=\"managestugrps.php?cid=$cid&addgrpset=true\">";
 		echo '<p><label>New group set name: <input name="grpsetname" type="text" /></label></p>';
 		echo '<p><input type="submit" value="Create" />';
-		echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onClick=\"window.location='managestugrps.php?cid=$cid'\" /></p>";
+		echo "<input type=button value=\"Cancel\" class=\"secondarybtn\" onClick=\"window.location='managestugrps.php?cid=$cid'\" /></p>";
 		echo '</form>';
 	} else if (isset($_GET['delgrpset'])) {
-		echo '<h3>Delete student group set</h3>';
-		echo "<p>Are you SURE you want to delete the set of student groups <b>" . Sanitize::encodeStringForDisplay($page_grpsetname) . "</b> and all the groups contained within it? ";
 		$used = '';
 		$stm = $DBH->prepare("SELECT name FROM imas_assessments WHERE isgroup>0 AND groupsetid=:groupsetid AND courseid=:courseid");
 		$stm->execute(array(':groupsetid'=>$deleteGroupSet, ':courseid'=>$cid));
 		while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-			$used .= "Assessment: " . Sanitize::encodeStringForDisplay($row[0]) . "<br/>";
+			$used .= "Assignment: " . Sanitize::encodeStringForDisplay($row[0]) . "<br/>";
 		}
 		$stm = $DBH->prepare("SELECT name FROM imas_forums WHERE groupsetid=:groupsetid AND courseid=:courseid");
 		$stm->execute(array(':groupsetid'=>$deleteGroupSet, ':courseid'=>$cid));
@@ -622,69 +621,56 @@ if ($overwriteBody==1) {
 		while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 			$used .= "Wiki: " . Sanitize::encodeStringForDisplay($row[0]) . "<br/>";
 		}
-		if ($used != '') {
-			echo '<p>This set of groups is currently used in the assessments, wikis, and/or forums below.  These items will be set to non-group if this group set is deleted</p><p>';
-			echo "$used</p>";
-		} else {
-			echo '<p>This set of groups is not currently being used</p>';
-		}
-		$querystring = Sanitize::encodeStringForDisplay(http_build_query(array('cid'=>$cid, 'delgrpset'=>$deleteGroupSet)));
-		echo "<form method=\"post\" action=\"managestugrps.php?$querystring\">";
-		echo '<p><button type="submit" name="confirm" value="true">'._('Yes, Delete').'</button> ';
-		echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onClick=\"window.location='managestugrps.php?cid=$cid'\" /></p>";
-		echo '</form>';
+		echo stemConfirm(stemAskDelete($page_grpsetname), $used === '' ? _('Its groups go with it. Nothing uses them.') : _('Its groups go with it.'),
+			'managestugrps.php?' . http_build_query(['cid' => $cid, 'delgrpset' => $deleteGroupSet]), _('Delete'), ['confirm', 'true'], "managestugrps.php?cid=$cid",
+			$used === '' ? '' : '<p>' . _('These use the groups now. Afterwards every student works alone in them:') . '</p><p>' . $used . '</p>');
 
 	} else if (isset($_GET['rengrpset'])) {
-		echo '<h3>Rename student group set</h3>';
+		echo '<h2>Rename student group set</h2>';
 		echo "<form method=\"post\" action=\"managestugrps.php?cid=$cid&rengrpset=" . Sanitize::encodeUrlParam($_GET['rengrpset']) . "\">";
 		echo '<p><label>New group set name: <input name="grpsetname" type="text" value="'.Sanitize::encodeStringForDisplay($page_grpsetname).'"/></label></p>';
 		echo '<p><input type="submit" value="Rename" />';
-		echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onClick=\"window.location='managestugrps.php?cid=$cid'\" /></p>";
+		echo "<input type=button value=\"Cancel\" class=\"secondarybtn\" onClick=\"window.location='managestugrps.php?cid=$cid'\" /></p>";
 		echo '</form>';
 	} else if (isset($_GET['addgrp'])) {
 		//add new group set
-		echo '<h3>Add new student group</h3>';
+		echo '<h2>Add new student group</h2>';
 		echo "<form method=\"post\" action=\"managestugrps.php?cid=$cid&grpsetid=" . Sanitize::encodeUrlParam($grpsetid) . "&addgrp=true\">";
 		if (isset($stulist)) {
 			echo "<input type=\"hidden\" name=\"stutoadd\" value=\"" . Sanitize::encodeStringForDisplay($stulist) . "\" />";
 		}
 		echo '<p><label>New group name: <input name="grpname" type="text" /></label></p>';
 		echo '<p><input type="submit" value="Create" />';
-		echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onClick=\"window.location='managestugrps.php?cid=$cid&grpsetid=" . Sanitize::encodeStringForJavascript($grpsetid) . "'\" /></p>";
+		echo "<input type=button value=\"Cancel\" class=\"secondarybtn\" onClick=\"window.location='managestugrps.php?cid=$cid&grpsetid=" . Sanitize::encodeStringForJavascript($grpsetid) . "'\" /></p>";
 		echo '</form>';
 	} else if (isset($_GET['delgrp'])) {
-		echo '<h3>Delete student group</h3>';
-		echo "<form method=\"post\" action=\"managestugrps.php?cid=$cid&grpsetid=" . Sanitize::encodeUrlParam($grpsetid) . "&delgrp=" . Sanitize::encodeUrlParam($_GET['delgrp']) . "&confirm=true\" >";
-		echo "<p>Are you SURE you want to delete the student group <b>" . Sanitize::encodeStringForDisplay($page_grpname) . "</b>?</p>";
-		echo "<p>Any wiki page content for this group will be deleted.</p>";
-		echo "<p>With group forum posts:</p>";
-		echo '<ul class=checklist><li><label><input type="radio" name="delposts" value="1" checked="checked" /> Delete group forum posts</label></li> ';
-		echo '<li><label><input type="radio" name="delposts" value="0" /> Make group forum posts non-group-specific posts</label></li></ul>';
-		echo '<p><input type="submit" value="Yes, Delete"> ';
-		//echo "<p><input type=button value=\"Yes, Delete\" onClick=\"window.location='managestugrps.php?cid=$cid&grpsetid=$grpsetid&delgrp={$_GET['delgrp']}&confirm=true'\" /> ";
-		echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onClick=\"window.location='managestugrps.php?cid=$cid&grpsetid=" . Sanitize::encodeUrlParam($grpsetid) . "'\" /></p>";
-		echo '</form>';
+		echo stemConfirm(stemAskDelete($page_grpname), _('The group’s wiki pages go with it. The students stay in the class.'),
+			"managestugrps.php?cid=$cid&grpsetid=" . Sanitize::encodeUrlParam($grpsetid) . '&delgrp=' . Sanitize::encodeUrlParam($_GET['delgrp']) . '&confirm=true',
+			_('Delete'), ['confirm', 'true'], "managestugrps.php?cid=$cid&grpsetid=" . Sanitize::encodeUrlParam($grpsetid),
+			'<fieldset><legend>' . _('What happens to the group’s forum posts?') . '</legend>'
+			. '<p><label><input type="radio" name="delposts" value="1" checked> ' . _('Delete them') . '</label><br>'
+			. '<label><input type="radio" name="delposts" value="0"> ' . _('Keep them, for the whole class to see') . '</label></p></fieldset>');
 
 	} else if (isset($_GET['rengrp'])) {
-		echo '<h3>Rename student group</h3>';
+		echo '<h2>Rename student group</h2>';
 		echo "<form method=\"post\" action=\"managestugrps.php?cid=$cid&grpsetid=" . Sanitize::encodeUrlParam($grpsetid) . "&rengrp=" . Sanitize::encodeUrlParam($_GET['rengrp']) . "\">";
 		echo '<p><label>New group name: <input name="grpname" type="text" value="'.Sanitize::encodeStringForDisplay($page_grpname).'"/></label></p>';
 		echo '<p><input type="submit" value="Rename" />';
-		echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onClick=\"window.location='managestugrps.php?cid=$cid&grpsetid=" . Sanitize::encodeStringForJavascript($grpsetid) . "'\" /></p>";
+		echo "<input type=button value=\"Cancel\" class=\"secondarybtn\" onClick=\"window.location='managestugrps.php?cid=$cid&grpsetid=" . Sanitize::encodeStringForJavascript($grpsetid) . "'\" /></p>";
 		echo '</form>';
 	} else if (isset($_GET['removeall'])) {
-		echo '<h3>Remove ALL group members</h3>';
-		echo "<p>Are you SURE you want to remove <b>ALL</b> members of the student group <b>" . Sanitize::encodeStringForDisplay($page_grpname) . "</b>?</p>";
+		echo '<h2>Remove ALL group members</h2>';
+		echo "<p>Do you want to remove <b>ALL</b> members of the student group <b>" . Sanitize::encodeStringForDisplay($page_grpname) . "</b>?</p>";
 
 		$querystring = Sanitize::encodeStringForDisplay(http_build_query(array('cid'=>$cid, 'grpsetid'=>$grpsetid, 'removeall'=>Sanitize::onlyInt($_GET['removeall']))));
 		echo "<form method=\"post\" action=\"managestugrps.php?$querystring\">";
-		echo '<p><button type="submit" name="confirm" value="true">'._('Yes, Remove').'</button> ';
-		echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onClick=\"window.location='managestugrps.php?cid=$cid&grpsetid=" . Sanitize::encodeStringForJavascript($grpsetid) . "'\" /></p>";
+		echo '<p><button type="submit" name="confirm" value="true">'._('Remove').'</button> ';
+		echo "<input type=button value=\"Cancel\" class=\"secondarybtn\" onClick=\"window.location='managestugrps.php?cid=$cid&grpsetid=" . Sanitize::encodeStringForJavascript($grpsetid) . "'\" /></p>";
 		echo '</form>';
 
 	} else if (isset($_GET['addrandgrps']) && !empty($grpsetid)) {
 		//add new group set
-		echo '<h3>Create random student groups</h3>';
+		echo '<h2>Create random student groups</h2>';
 		echo "<form method=\"post\" action=\"managestugrps.php?cid=$cid&grpsetid=" . Sanitize::encodeUrlParam($grpsetid) . "&addrandgrps=true\">";
 		echo '<span class=form><label for=grpsize>'._('Group size').'</label>:</span>';
 		echo '<span class=formright><input type=text size=2 id=grpsize name=grpsize value=4 /></span><br class=form />';
@@ -701,16 +687,16 @@ if ($overwriteBody==1) {
             echo '<span class=formright><label><input type=checkbox name=sepsections checked />'._('Group members should have same section').'</label></span><br class=form />';
         }
 		echo '<div class=submit><input type="submit" value="Create" />';
-		echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onClick=\"window.location='managestugrps.php?cid=$cid&grpsetid=" . Sanitize::encodeStringForJavascript($grpsetid) . "'\" /></div>";
+		echo "<input type=button value=\"Cancel\" class=\"secondarybtn\" onClick=\"window.location='managestugrps.php?cid=$cid&grpsetid=" . Sanitize::encodeStringForJavascript($grpsetid) . "'\" /></div>";
 		echo '</form>';
 	} else if (isset($_GET['remove']) && $_GET['grpid']) {
-		echo '<h3>Remove group member</h3>';
-		echo "<p>Are you SURE you want to remove <b>" . Sanitize::encodeStringForDisplay($page_stuname) . "</b> from the student group <b>" . Sanitize::encodeStringForDisplay($page_grpname) . "</b>?</p>";
+		echo '<h2>Remove group member</h2>';
+		echo "<p>Do you want to remove <b>" . Sanitize::encodeStringForDisplay($page_stuname) . "</b> from the student group <b>" . Sanitize::encodeStringForDisplay($page_grpname) . "</b>?</p>";
 
 		$querystring = Sanitize::encodeStringForDisplay(http_build_query(array('cid'=>$cid, 'grpsetid'=>$grpsetid, 'grpid'=>Sanitize::onlyInt($_GET['grpid']), 'remove'=>Sanitize::onlyInt($_GET['remove']))));
 		echo "<form method=\"post\" action=\"managestugrps.php?$querystring\">";
-		echo '<p><button type="submit" name="confirm" value="true">'._('Yes, Remove').'</button> ';
-		echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onClick=\"window.location='managestugrps.php?cid=$cid&grpsetid=" . Sanitize::encodeStringForJavascript($grpsetid) . "'\" /></p>";
+		echo '<p><button type="submit" name="confirm" value="true">'._('Remove').'</button> ';
+		echo "<input type=button value=\"Cancel\" class=\"secondarybtn\" onClick=\"window.location='managestugrps.php?cid=$cid&grpsetid=" . Sanitize::encodeStringForJavascript($grpsetid) . "'\" /></p>";
 		echo '</form>';
 
 
@@ -755,7 +741,7 @@ if ($overwriteBody==1) {
 		$curdir = rtrim(dirname(__FILE__), '/\\');
 
 		//groupset selected - list members
-		echo "<h2>Managing groups in set " . Sanitize::encodeStringForDisplay($page_grpsetname) . "</h2>";
+		echo "<h2>Groups in " . Sanitize::encodeStringForDisplay($page_grpsetname) . "</h2>";
 		echo '<div id="myTable">';
 		echo "<p><button type=\"button\" onclick=\"window.location.href='managestugrps.php?cid=$cid&grpsetid=" . Sanitize::encodeUrlParam($grpsetid) . "&addgrp=true'\">"._('Add New Group').'</button> ';
 		if (count($page_grps)==0) {
@@ -845,12 +831,13 @@ if ($overwriteBody==1) {
 		echo '</div>';
 	} else {
 		//list all groups
-		echo '<h3>Student Group Sets</h3>';
+		echo '<h2>Sets of groups</h2>';
 		if (count($page_groupsets)==0) {
 			echo '<p>No existing sets of groups</p>';
 		} else {
-			echo '<p>Select a set of groups to modify the groups in that set</p>';
-			echo '<table role=presentation><thead><th>'._('Group Set').'</th><th>'._('Actions').'</thead><tbody>';
+			echo '<p>' . _('Open a set to change its groups.') . '</p>';
+			echo '<form id="stem-copy-form" method="post" action="managestugrps.php?cid=' . $cid . '"></form>';
+			echo '<table role=presentation><thead><th>'._('Group set').'</th><th>'._('Actions').'</thead><tbody>';
 			foreach ($page_groupsets as $gs) {
                 if ($gs[1] == '##autobysection##') {
                     echo '<tr style="display:none;">';
@@ -859,7 +846,7 @@ if ($overwriteBody==1) {
                 }
 				echo "<td><a href=\"managestugrps.php?cid=$cid&grpsetid=" . Sanitize::encodeUrlParam($gs[0]) . "\">" . Sanitize::encodeStringForDisplay($gs[1]) . "</a></td><td class=small>";
 				echo "<a href=\"managestugrps.php?cid=$cid&rengrpset=" . Sanitize::encodeUrlParam($gs[0]) . "\">Rename</a> | ";
-				echo "<a href=\"managestugrps.php?cid=$cid&copygrpset=" . Sanitize::encodeUrlParam($gs[0]) . "\">Copy</a> | ";
+				echo '<button type="submit" class="linkbutton" form="stem-copy-form" name="copygrpset" value="' . Sanitize::onlyInt($gs[0]) . '">' . _('Copy') . '</button> | ';
 				echo "<a href=\"managestugrps.php?cid=$cid&delgrpset=" . Sanitize::encodeUrlParam($gs[0]) . "\">Delete</a>";
 
 				echo '</td></tr>';

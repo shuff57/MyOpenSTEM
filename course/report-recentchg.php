@@ -72,7 +72,7 @@ if ($catfilter > -1) {
 $pagetitle = _('Recent Submissions Report');
 $curBreadcrumb = $breadcrumbbase;
 $curBreadcrumb .= "<a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-$curBreadcrumb .= "&gt; <a href=\"coursereports.php?cid=$cid\">Course Reports</a> ";
+$curBreadcrumb .= "&gt; <a href=\"coursereports.php?cid=$cid\">Reports</a> ";
 
 $placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js\"></script>";
 $placeinhead .= '<script>
@@ -87,7 +87,7 @@ require_once "../header.php";
 echo '<div class="breadcrumb">'. $curBreadcrumb . '&gt; '.$pagetitle.'</div>';
 echo '<div class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
 
-echo '<p>'._('This page lists assessment submissions that have changed recently.').'</p>';
+echo '<p>'._('This page lists assignment submissions that have changed recently.').'</p>';
 
 echo '<form method="post">';
 echo '<p>'._('Show changes made:').'</p>';
@@ -108,14 +108,14 @@ foreach ($gbcats as $k=>$v) {
     echo '>'.Sanitize::encodeStringForDisplay($v).'</option>';
 }
 echo '</select></p>';
-echo '<p><button type=submit>'._('Update').'</button></p>';
+echo '<p><button type=submit>'._('Show').'</button></p>';
 
 if ($stm->rowCount()==0) {
     echo '<p>'._('Nothing has been submitted in the specified time interval').'</p>';
 } else {
     echo '<div class="report-scroll" role="region" tabindex="0" aria-label="'._('Recent submissions').'">';
 	echo '<table class=gb id=maintable><thead><tr>';
-    echo '<th>'._('Assessment').'</th>';
+    echo '<th>'._('Assignment').'</th>';
     echo '<th>'._('Student').'</th>';
     echo '<th>'._('Score').'</th>';
     echo '<th>'._('Completed Attempts').'</th>';
@@ -162,7 +162,7 @@ if ($stm->rowCount()==0) {
         echo '</tr>';
     }
     echo '</tbody></table></div>';
-    echo '<p>&nbsp;</p><p>'._('Note: For quiz-style assessments, “in progress” here means either an in-progress or unsubmitted attempt.').'</p>';
+    echo '<p>&nbsp;</p><p>'._('Note: For quiz-style assignments, “in progress” here means either an in-progress or unsubmitted attempt.').'</p>';
     echo "<script>initSortTable('maintable',['S','S','P','N','D','S'],false);</script>\n";
 }
 require_once '../footer.php';

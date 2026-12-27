@@ -209,7 +209,7 @@ require_once "includes/sanitize.php";
                 if ($line==false) {
                     $error = stemJoinNoMatch($_POST['courseid'], $_POST['ekey']);
                 } else if (($line['allowunenroll']&2)==2) {
-                    $error = _('Course is closed for self enrollment');
+                    $error = _('Class is closed for self enrollment');
                 } else if (trim($_POST['ekey'])=="" && $line['enrollkey'] != '') { // a blank key between two others lets nobody in
                     $error = stemJoinNoMatch($_POST['courseid'], $_POST['ekey']);
                 } else {
@@ -224,7 +224,7 @@ require_once "includes/sanitize.php";
 		if ($error != '') {
 			require_once "header.php";
 			if ($gb == '') {
-				echo "<div class=breadcrumb><a href=\"index.php\">Home</a> &gt; ",_("New User Signup"),"</div>\n";
+				echo "<div class=breadcrumb><a href=\"index.php\">" . stemHomeName() . "</a> &gt; ",_('Create a student account'),"</div>\n";
 			}
 			echo '<div id="headerforms" class="pagetitle"><h1>',_('New User Signup'),'</h1></div>';
 			echo $error;
@@ -343,21 +343,21 @@ require_once "includes/sanitize.php";
 
 			require_once "header.php";
 			if ($gb == '') {
-				echo "<div class=breadcrumb><a href=\"index.php\">Home</a> &gt; ",_("New User Signup"),"</div>\n";
+				echo "<div class=breadcrumb><a href=\"index.php\">" . stemHomeName() . "</a> &gt; ",_('Create a student account'),"</div>\n";
 			}
 			echo '<div id="headerforms" class="pagetitle"><h1>',_('New User Signup'),'</h1></div>';
 			echo _("Registration recorded.  You should shortly receive an email with confirmation instructions.");
 			if ($_POST['courseid'] > 0) {
 				echo '<p>',_('You are not in your class yet. After you confirm your email, open your teacher’s class link again and press Join class.'),'</p>';
 			}
-			echo "<a href=\"$imasroot/index.php\">",_("Back to main login page"),"</a>\n";
+			echo "<a href=\"$imasroot/index.php\">",_("Back to main sign-in page"),"</a>\n";
 			require_once "footer.php";
 
 		} else {
 			$pagetitle = _('Your account is ready');
 			require_once "header.php";
 			echo '<div id="headerforms" class="pagetitle"><h1>',$pagetitle,'</h1></div>';
-			echo "<p>",sprintf(_("Your account with username %s has been created.  If you forget your password, you can ask your teacher to reset your password or use the forgotten password link on the login page."),"<b>" . Sanitize::encodeStringForDisplay($_POST['SID']) . "</b>"),"</p>\n";
+			echo "<p>",sprintf(_("Your account with username %s has been created.  If you forget your password, you can ask your teacher to reset your password or use the forgotten password link on the sign-in page."),"<b>" . Sanitize::encodeStringForDisplay($_POST['SID']) . "</b>"),"</p>\n";
 			if ($classTyped || $_POST['courseid'] > 0) { // or a self-study course was chosen
 				$error = '';
 
@@ -444,7 +444,7 @@ require_once "includes/sanitize.php";
 
 		if ($confirmed) {
 			require_once "header.php";
-			echo sprintf(_("Confirmed.  Please %s Log In %s"),"<a href=\"index.php\">","</a>\n");
+			echo sprintf(_("Confirmed.  Please %s Sign in %s"),"<a href=\"index.php\">","</a>\n");
 			require_once "footer.php";
 		} else {
 			require_once "header.php";
@@ -603,7 +603,7 @@ require_once "includes/sanitize.php";
                 mfa_clearTrustedDevices($linkdata['uid']);
 
                 echo _("Password Reset"),".  ";
-                echo "<a href=\"index.php\">",_("Login with your new password"),"</a>";
+                echo "<a href=\"index.php\">",_("Sign in with your new password"),"</a>";
             } else {
                 echo _('Invalid code');
             }
@@ -629,7 +629,7 @@ require_once "includes/sanitize.php";
         unset($_SESSION['lookupusernamestart']);
 
 		if (!isset($_POST['email']) || !is_string($_POST['email'])) {
-			echo _("No usernames match this email address, or the email address provided is invalid.")," <a href=\"index.php\">",_("Return to login page"),"</a>";
+			echo _("No usernames match this email address, or the email address provided is invalid.")," <a href=\"index.php\">",_("Return to sign-in page"),"</a>";
 			exit;
 		}
 		$query = "SELECT id,SID,lastaccess,jsondata FROM imas_users WHERE email=:email AND SID NOT LIKE 'lti-%'";
@@ -654,7 +654,7 @@ require_once "includes/sanitize.php";
 				} else {
 					$lastlogin = stemDate($row['lastaccess']);
 				}
-				$message .= _("Username").": <b>".Sanitize::encodeStringForDisplay($row['SID'])."</b>.  "._("Last logged in").": " . Sanitize::encodeStringForDisplay($lastlogin). "<br/>";
+				$message .= _("Username").": <b>".Sanitize::encodeStringForDisplay($row['SID'])."</b>.  "._("Last signed in").": " . Sanitize::encodeStringForDisplay($lastlogin). "<br/>";
 
                 if (is_array($jsondata)) {
                     $jsondata['lastemail'] = time();
@@ -665,11 +665,11 @@ require_once "includes/sanitize.php";
                 $stm = $DBH->prepare($query);
                 $stm->execute(array(':jsondata'=>json_encode($jsondata), ':id'=>$row['id']));
 			}
-			$message .= "</p><p>"._("If you forgot your password, use the Lost Password link at the login page.")."</p>";
+			$message .= "</p><p>"._("If you forgot your password, use the Lost Password link at the sign-in page.")."</p>";
 
 			require_once "./includes/email.php";
 			send_email($_POST['email'], $sendfrom, $installname._(' Username Request'), $message, array(), array(), 10);
-			echo $cnt . _(" usernames match this email address and were emailed"),".  <a href=\"index.php\">",_("Return to login page"),"</a>";
+			echo $cnt . _(" usernames match this email address and were emailed"),".  <a href=\"index.php\">",_("Return to sign-in page"),"</a>";
             
 		} else {
 
@@ -677,9 +677,9 @@ require_once "includes/sanitize.php";
 			$stm = $DBH->prepare($query);
 			$stm->execute(array(':email'=>$_POST['email']));
 			if ($stm->fetchColumn(0) !== false) {
-				echo _("Your account can only be accessed through your school's learning management system.")," <a href=\"index.php\">",_("Return to login page"),"</a>";
+				echo _("Your account can only be accessed through your school's learning management system.")," <a href=\"index.php\">",_("Return to sign-in page"),"</a>";
 			} else {
-				echo _("No usernames match this email address, or the email address provided is invalid.")," <a href=\"index.php\">",_("Return to login page"),"</a>";
+				echo _("No usernames match this email address, or the email address provided is invalid.")," <a href=\"index.php\">",_("Return to sign-in page"),"</a>";
 			}
 		}
         exit;
@@ -843,7 +843,7 @@ require_once "includes/sanitize.php";
 
 	} else if (isset($_GET['action']) && $_GET['action']=="enroll") {
 		if ($myrights < 6) {
-			echoSimplePage(_("Error: Guests can't enroll in courses"), _('Error'));
+			echoSimplePage(_("Error: Guests can't enroll in classes"), _('Error'));
 			exit;
 		}
 		if (isset($_POST['courseselect']) && $_POST['courseselect']>0) {
@@ -949,8 +949,8 @@ require_once "includes/sanitize.php";
 			}
 		}
 		if ($line['startdate'] > time() && !$isteacher && !$istutor) { // students cannot open it before then
-			echo '<p>', sprintf(_('It opens %s. You will find it under My classes.'), stemDay($line['startdate'])), '</p>',
-				'<p class="stem-joined"><a class="abutton primary" href="index.php">', _('Go to My classes'), '</a></p>';
+			echo '<p>', sprintf(_('It opens %s. You will find it on Home.'), stemDay($line['startdate'])), '</p>',
+				'<p class="stem-joined"><a class="abutton primary" href="index.php">', _('Go to Home'), '</a></p>';
 		} else {
 			echo '<p class="stem-joined"><a class="abutton primary" href="course/course.php?cid=', Sanitize::courseId($_POST['cid']), '&folder=0">',
 				sprintf(_('Open %s'), $classname), '</a></p>';
@@ -961,12 +961,12 @@ require_once "includes/sanitize.php";
 
 	} else if (isset($_POST['action']) && $_POST['action']=="unenroll") {
 		if ($myrights < 6) {
-			echoSimplePage(_("Error: Guests can't unenroll from courses"), _('Error'));
+			echoSimplePage(_("Error: Guests can't unenroll from classes"), _('Error'));
 			exit;
 		}
 		if (!isset($_GET['cid'])) {
 			require_once "header.php";
-			echo _("Course ID not specified."),"  <a href=\"index.php\">",_("Try Again"),"</a>\n";
+			echo _("Class ID not specified."),"  <a href=\"index.php\">",_("Try Again"),"</a>\n";
 			require_once "footer.php";
 			exit;
 		}
@@ -1017,7 +1017,7 @@ require_once "includes/sanitize.php";
 	} else if (isset($_GET['action']) && $_GET['action']=="chguserinfo") {
 		$pagetopper = '';
 		if ($gb == '') {
-			$pagetopper .= "<div class=breadcrumb><a href=\"index.php\">Home</a> &gt; Modify User Profile</div>\n";
+			$pagetopper .= "<div class=breadcrumb><a href=\"index.php\">" . stemHomeName() . "</a> &gt; Account settings</div>\n";
 		}
 		$pagetopper .= '<div id="headerforms" class="pagetitle"><h1>Modify User Profile</h1></div>';
 		if (!isset($_POST['email']) || !is_string($_POST['email']) ||

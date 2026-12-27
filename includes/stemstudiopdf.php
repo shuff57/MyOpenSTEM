@@ -141,7 +141,7 @@ function stemStudioStoredCoursePdf(PDO $db, int $cid, int $id): array {
     $stmt->execute([$cid, $id]);
     $pdf = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$pdf) {
-        throw new StemStudioConflict(_('This PDF is no longer saved for the course. Reload Assessment studio and select a reference.'));
+        throw new StemStudioConflict(_('This PDF is no longer saved for the class. Reload Assessment studio and select a reference.'));
     }
     return $pdf;
 }

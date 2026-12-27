@@ -183,7 +183,7 @@
 	echo filter(Sanitize::outgoingHtml($text));
 	echo '</div>';
 	if ($shownav) {
-		echo "<div class=right><a href=\"course.php?cid=$cid\">Return to Course Page</a></div>\n";
+		echo "<div class=right><a href=\"course.php?cid=$cid\">Back to class</a></div>\n";
 	}
 	require_once "../footer.php";
 

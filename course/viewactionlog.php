@@ -31,21 +31,21 @@ $from = '';
 if (isset($teacherid)) {
 	if (isset($_GET['from']) && $_GET['from']=='gb') {
 		$curBreadcrumb .= " <a href=\"gradebook.php?cid=$cid&stu=0\">Gradebook</a> &gt; ";
-		$curBreadcrumb .= " <a href=\"gradebook.php?cid=$cid&stu=$uid\">Student Detail</a> &gt; ";
+		$curBreadcrumb .= " <a href=\"gradebook.php?cid=$cid&stu=$uid\">"._('Grades')."</a> &gt; ";
         $from = '&from=gb';
 	} else {
-		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">Roster</a> &gt; ";
+		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Students')."</a> &gt; ";
 	}
 }
-$curBreadcrumb .= "View Activity Log\n";
-$pagetitle = "View Activity Log";
+$curBreadcrumb .= _("Activity log")."\n";
+$pagetitle = _("Activity log");
 require_once "../header.php";
 echo "<div class=\"breadcrumb\">$curBreadcrumb</div>";
 
 echo '<div id="headerloginlog" class="pagetitle"><h1>'.$pagetitle. '</h1></div>';
 
-echo '<div class="cpmid"><a href="viewloginlog.php?cid='.$cid.'&uid='.$uid.$from.'">View Login Log</a></div>';
-echo '<h2>Activity Log for <span class="pii-full-name">'.Sanitize::encodeStringForDisplay($userrow[0]).', '.Sanitize::encodeStringForDisplay($userrow[1]).'</span></h2>';
+echo '<div class="cpmid"><a href="viewloginlog.php?cid='.$cid.'&uid='.$uid.$from.'">'._('Sign-in log').'</a></div>';
+echo '<p class="stem-state">' . sprintf(_('For %s'), '<strong class="pii-full-name">' . Sanitize::encodeStringForDisplay($userrow[1] . ' ' . $userrow[0]) . '</strong>') . '</p>';
 
 
 $actions = array();
@@ -169,7 +169,7 @@ if (count($lookups['ms'])>0) {
 	}
 }
 
-echo '<table><thead><tr><th>Date</th><th>Action</th></tr></thead><tbody>';
+echo '<table><thead><tr><th>Date</th><th>What the student did</th></tr></thead><tbody>';
 foreach ($actions as $r) {
 	if (isset($r[3]) && $r[0] !== 'assess') {
 		$r3pts = explode('::',$r[3]);
@@ -184,79 +184,79 @@ foreach ($actions as $r) {
 	$actionmsg = '';
 	switch ($r[0]) {
 	case 'inlinetext':
-		$actionmsg =  'In inline text item '.Sanitize::encodeStringForDisplay($innames[$r[1]] ?? '(deleted)').', clicked link to '.$thelink;
+		$actionmsg =  'In the text '.Sanitize::encodeStringForDisplay($innames[$r[1]] ?? '(deleted)').', clicked link to '.$thelink;
 		break;
 	case 'linkedsum':
-		$actionmsg =  'From linked item '.Sanitize::encodeStringForDisplay($linames[$r[1]] ?? '(deleted)').' summary, clicked link to '.$thelink;
+		$actionmsg =  'From the link '.Sanitize::encodeStringForDisplay($linames[$r[1]] ?? '(deleted)').', clicked link to '.$thelink;
 		break;
 	case 'linkedlink':
 		if ($r[3]==$r[1] || (strpos($href,'showlinkedtext')!==false && strpos($href,'id='.$r[1])!==false)) {
-			$actionmsg =  'Opened linked text item '.Sanitize::encodeStringForDisplay($linames[$r[1]] ?? '(deleted)');
+			$actionmsg =  'Opened the link '.Sanitize::encodeStringForDisplay($linames[$r[1]] ?? '(deleted)');
 		} else {
-			$actionmsg =  'Clicked linked item <a target="_blank" href="'.$href.'">'.Sanitize::encodeStringForDisplay($linames[$r[1]] ?? '(deleted)').'</a>';
+			$actionmsg =  'Clicked the link <a target="_blank" href="'.$href.'">'.Sanitize::encodeStringForDisplay($linames[$r[1]] ?? '(deleted)').'</a>';
 		}
 		break;
 	case 'linkedintext':
-		$actionmsg =  'In linked text '.Sanitize::encodeStringForDisplay($linames[$r[1]] ?? '(deleted)').', clicked link to '.$thelink;
+		$actionmsg =  'In the page '.Sanitize::encodeStringForDisplay($linames[$r[1]] ?? '(deleted)').', clicked link to '.$thelink;
 		break;
 	case 'linkedviacal':
 		if ($r[3]==$r[1] || (strpos($href,'showlinkedtext')!==false && strpos($href,'id='.$r[1])!==false)) {
-			$actionmsg =  'Via calendar, opened linked text item '.Sanitize::encodeStringForDisplay($linames[$r[1]] ?? '(deleted)');
+			$actionmsg =  'From the calendar, opened the link '.Sanitize::encodeStringForDisplay($linames[$r[1]] ?? '(deleted)');
 		} else {
-			$actionmsg =  'Via calendar, clicked linked item <a target="_blank" href="'.$href.'">'.Sanitize::encodeStringForDisplay($linames[$r[1]] ?? '(deleted)').'</a>';
+			$actionmsg =  'From the calendar, clicked the link <a target="_blank" href="'.$href.'">'.Sanitize::encodeStringForDisplay($linames[$r[1]] ?? '(deleted)').'</a>';
 		}
 		break;
 	case 'extref':
 		$p = explode(': ',$r[3]);
-		$actionmsg =  'In assessment '.Sanitize::encodeStringForDisplay($exnames[$r[1]] ?? '(deleted)').', clicked help for <a target="_blank" href="'.Sanitize::url($p[1]).'">'.Sanitize::encodeStringForDisplay($p[0]).'</a>';
+		$actionmsg =  'In the assignment '.Sanitize::encodeStringForDisplay($exnames[$r[1]] ?? '(deleted)').', clicked help for <a target="_blank" href="'.Sanitize::url($p[1]).'">'.Sanitize::encodeStringForDisplay($p[0]).'</a>';
 		break;
 	case 'assessintro':
-		$actionmsg =  'In assessment '.Sanitize::encodeStringForDisplay($asnames[$r[1]] ?? '(deleted)').' intro, clicked link to '.$thelink;
+		$actionmsg =  'In the assignment '.Sanitize::encodeStringForDisplay($asnames[$r[1]] ?? '(deleted)').' instructions, clicked link to '.$thelink;
 		break;
 	case 'assesssum':
-		$actionmsg =  'In assessment '.Sanitize::encodeStringForDisplay($asnames[$r[1]] ?? '(deleted)').' summary, clicked link to '.$thelink;
+		$actionmsg =  'In the assignment '.Sanitize::encodeStringForDisplay($asnames[$r[1]] ?? '(deleted)').', clicked link to '.$thelink;
 		break;
 	case 'assess':
-		$actionmsg =  'Started/resumed assessment '.Sanitize::encodeStringForDisplay($asnames[$r[1]] ?? '(deleted)');
+		$actionmsg =  'Started or went on with '.Sanitize::encodeStringForDisplay($asnames[$r[1]] ?? '(deleted)');
 		if ($r[3] !== '') {
 			// info is IP identifier, optionally followed by :attempt number
 			$infoparts = explode(':', $r[3]);
 			$actionmsg .= ' <span class=small>(from ' . Sanitize::encodeStringForDisplay($infoparts[0]);
 			if (isset($infoparts[1])) {
-				$actionmsg .= ', ' . sprintf(_('attempt %d'), $infoparts[1]);
+				$actionmsg .= ', ' . sprintf(_('try %d'), $infoparts[1]);
 			}
 			$actionmsg .= ')</span>';
 		}
 		break;
     case 'assessreview':
     case 'assessreviewub':
-		$actionmsg =  'Opened in review mode assessment '.Sanitize::encodeStringForDisplay($asnames[$r[1]] ?? '(deleted)');
+		$actionmsg =  'Opened for practice '.Sanitize::encodeStringForDisplay($asnames[$r[1]] ?? '(deleted)');
 		break;
 	case 'viewallfb':
-		$actionmsg =  'Viewed feedback for all items via gradebook';
+		$actionmsg =  'Read the comments on everything, in Grades';
 		break;
 	case 'gbviewfb':
-		$actionmsg =  'Viewed feedback for assessment '.Sanitize::encodeStringForDisplay($asnames[$r[1]] ?? '(deleted)');
+		$actionmsg =  'Read the comments on '.Sanitize::encodeStringForDisplay($asnames[$r[1]] ?? '(deleted)');
 		break;
 	case 'liviewfb':
-		$actionmsg =  'Viewed feedback for external assignment '.Sanitize::encodeStringForDisplay($linames[$r[1]] ?? '(deleted)');
+		$actionmsg =  'Read the comments on '.Sanitize::encodeStringForDisplay($linames[$r[1]] ?? '(deleted)');
 		break;
 	case 'ogviewfb':
-		$actionmsg =  'Viewed feedback for offline grade '.Sanitize::encodeStringForDisplay($ognames[$r[1]] ?? '(deleted)');
+		$actionmsg =  'Read the comments on '.Sanitize::encodeStringForDisplay($ognames[$r[1]] ?? '(deleted)');
 		break;
 	case 'foviewfb':
-		$actionmsg =  'Viewed feedback via gradebook for forum posts in '.Sanitize::encodeStringForDisplay($ognames[$r[1]] ?? '(deleted)');	
+		$actionmsg =  'Read the comments, in Grades, on forum posts in '.Sanitize::encodeStringForDisplay($ognames[$r[1]] ?? '(deleted)');	
 		break;
 	case 'gbviewassess':
 	case 'gbviewsafe':
 	case 'gbviewasid':
-		$actionmsg =  'Viewed in gradebook assessment '.Sanitize::encodeStringForDisplay($asnames[$r[1]] ?? '(deleted)');
+		$actionmsg =  'Looked, in Grades, at '.Sanitize::encodeStringForDisplay($asnames[$r[1]] ?? '(deleted)');
 		break;
 	case 'assesslti':
-		$actionmsg =  'Opened assessment '.Sanitize::encodeStringForDisplay($asnames[$r[1]] ?? '(deleted)').' via LTI';
+		$actionmsg =  'Opened '.Sanitize::encodeStringForDisplay($asnames[$r[1]] ?? '(deleted)').' via LTI';
 		break;
 	case 'assessviacal':
-		$actionmsg =  'Via calendar, opened assessment '.Sanitize::encodeStringForDisplay($asnames[$r[1]] ?? '(deleted)');
+		$actionmsg =  'From the calendar, opened '.Sanitize::encodeStringForDisplay($asnames[$r[1]] ?? '(deleted)');
 		break;
 	case 'wiki':
 		$actionmsg =  'Opened wiki '.Sanitize::encodeStringForDisplay($winames[$r[1]] ?? '(deleted)');
@@ -274,13 +274,13 @@ foreach ($actions as $r) {
 		break;
 	case 'forummod':
 		$fp = explode(';',$r[3]);
-		$actionmsg =  'Modified post/reply <a target="_blank" href="../forums/posts.php?cid='.$cid.'&forum='.Sanitize::encodeUrlParam($fp[0]).'&thread='.Sanitize::encodeUrlParam($fp[1]).'">'.Sanitize::encodeStringForDisplay($fpnames[$r[1]] ?? '(deleted)').'</a> in forum '.Sanitize::encodeStringForDisplay($forumnames[$fp[0]] ?? '(deleted)');
+		$actionmsg =  'Changed the post <a target="_blank" href="../forums/posts.php?cid='.$cid.'&forum='.Sanitize::encodeUrlParam($fp[0]).'&thread='.Sanitize::encodeUrlParam($fp[1]).'">'.Sanitize::encodeStringForDisplay($fpnames[$r[1]] ?? '(deleted)').'</a> in forum '.Sanitize::encodeStringForDisplay($forumnames[$fp[0]] ?? '(deleted)');
 		break;
 	case 'drill':
-		$actionmsg =  'Opened Drill '.Sanitize::encodeStringForDisplay($drnames[$r[1]] ?? '(deleted)');
+		$actionmsg =  'Opened the drill '.Sanitize::encodeStringForDisplay($drnames[$r[1]] ?? '(deleted)');
 		break;
 	case 'msgview':
-		$actionmsg =  'Viewed Message '.Sanitize::encodeStringForDisplay($msgnames[$r[1]] ?? '(deleted)');
+		$actionmsg =  'Read the message '.Sanitize::encodeStringForDisplay($msgnames[$r[1]] ?? '(deleted)');
 		break;
 	default:
 		if (isset($_GET['showall'])) {
@@ -296,7 +296,7 @@ foreach ($actions as $r) {
 }
 echo '</tbody></table>';
 
-echo '<p></p><p class="small">'._('Note: On "started/resumed assessment" records, the "(from ___)" is an identifier based on the IP address of the student\'s computer. Note that this can change if the student switches from a phone to a laptop, from one computer to another, or even if their wifi connection resets, so don\'t put too much weight on this value changing.').'</p>';
+echo '<p>'._('The number after “from” stands for the student’s internet address. It changes with another device, or when the wifi restarts.').'</p>';
 require_once "../footer.php";
 
 ?>

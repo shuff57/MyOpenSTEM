@@ -11,7 +11,7 @@ require_once "../init.php";
 //set some page specific variables and counters
 $overwriteBody = 0;
 $body = "";
-$pagetitle = _('Course Reports');
+$pagetitle = _('Reports');
 
 if (!isset($teacherid) && !isset($tutorid)) { // loaded by a NON-teacher
 	$overwriteBody=1;
@@ -33,8 +33,8 @@ if ($overwriteBody==1) {
 } else {
 
 	$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-	echo '<div class="breadcrumb">'.$curBreadcrumb.' &gt; '._('Course Reports').'</div>';
-	echo '<div class="pagetitle"><h1>'._('Course Reports').'</h1></div>';
+	echo '<div class="breadcrumb">'.$curBreadcrumb.' &gt; '._('Reports').'</div>';
+	echo '<div class="pagetitle"><h1>'._('Reports').'</h1></div>';
 	$reportGroups = [
 	    [
 	        _('Grading'),

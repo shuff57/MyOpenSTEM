@@ -14,7 +14,7 @@ $pagetitle = _("Question Search and Replace");
     //CHECK PERMISSIONS AND SET FLAGS
 if (!(isset($teacherid))) {
     $overwriteBody = 1;
-    $body = _("You need to log in as a teacher to access this page");
+    $body = _("You need to sign in as a teacher to access this page");
 } else {	//PERMISSIONS ARE OK, PERFORM DATA MANIPULATION
     $cid = Sanitize::courseId($_GET['cid'] ?? 0);
     $aid = Sanitize::onlyInt($_GET['aid'] ?? 0);
@@ -27,7 +27,7 @@ if (!(isset($teacherid))) {
     }
 
     $curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-	$curBreadcrumb .= "&gt; <a href=\"$addq.php?aid=$aid&cid=$cid\">"._("Add/Remove Questions")."</a> &gt; ";
+	$curBreadcrumb .= "&gt; <a href=\"$addq.php?aid=$aid&cid=$cid\">"._("Questions")."</a> &gt; ";
 	$curBreadcrumb .= _("Question Search and Replace");
 
     $didreplace = false;
@@ -115,9 +115,9 @@ if ($overwriteBody==1) {
     echo '<div class="pagetitle"><h1>' . $pagetitle . '</h1></div>';
     echo '<form method="post" id="aform">';
     if (empty($qsetid)) {
-        echo '<p>'._('This will find all usages of a question in this course.').'</p>';
+        echo '<p>'._('This will find all usages of a question in this class.').'</p>';
         echo '<p><label>'._('Search for Question ID').': <input name=qsetid size=10 /></label></p>';
-        echo '<p><label><input type=checkbox name=allcourses> '._('Search in all my courses').'</label></p>';
+        echo '<p><label><input type=checkbox name=allcourses> '._('Search in all my classes').'</label></p>';
         echo '<p><button type="submit">'._('Search').'</button>';
     } else {
         if ($didreplace) {
@@ -154,10 +154,10 @@ if ($overwriteBody==1) {
             echo '<button type="button" class="linkbutton" onclick="return toggleaids(true);">' . _('All') . '</button>';
             echo ' <button type="button" class="linkbutton" onclick="return toggleaids(false);">' . _('None') . '</button></p>';
             echo '<input type=hidden name=qsetid value="'.$qsetid.'" />';
-            echo '<p><label>'. _('In selected assessments, replace with question ID');
+            echo '<p><label>'. _('In selected assignments, replace with question ID');
             echo ': <input name=replaceid size=10 /></label></p>';
             echo '<p><button type="submit">'._('Replace').'</button>';
-            echo '<p>'._('Note: assessments that students have already started are disabled, as replacing questions in those will cause problems if the questions have different types or number of parts. ');
+            echo '<p>'._('Note: assignments that students have already started are disabled, as replacing questions in those will cause problems if the questions have different types or number of parts. ');
             echo sprintf(_('If you are absolutely sure you know what you are doing, you can %s enable %s them.'),
                 '<button type="button" class="linkbutton" onclick="$(\'.q-taken\').prop(\'disabled\', false); return false;">', '</button>');
             echo '</p>';

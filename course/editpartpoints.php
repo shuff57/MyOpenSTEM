@@ -7,7 +7,7 @@ require_once '../includes/updateptsposs.php';
 
 if (!isset($teacherid)) {
     http_response_code(403);
-    exit(_('You need to log in as a teacher to access this page.'));
+    exit(_('You need to sign in as a teacher to access this page.'));
 }
 
 $cid = (int) Sanitize::courseId($_GET['cid'] ?? 0);
@@ -130,7 +130,7 @@ if ($saving && $DBH->inTransaction()) {
 
 $pagetitle = _('Edit part points');
 $curBreadcrumb = $breadcrumbbase . ' <a href="' . Sanitize::encodeStringForDisplay($back) . '">' .
-    _('Add/Remove Questions') . '</a> &gt; ' . $pagetitle;
+    _('Questions') . '</a> &gt; ' . $pagetitle;
 if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
     $placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/teacher-authoring.css?v=122902" type="text/css" />';
 }
@@ -182,7 +182,7 @@ require '../header.php';
 				});
 			</script>
 		<?php } else { ?>
-			<p><a class="authoring-button" href="<?= Sanitize::encodeStringForDisplay($back) ?>"><?= _('Back to Add/Remove Questions') ?></a></p>
+			<p><a class="authoring-button" href="<?= Sanitize::encodeStringForDisplay($back) ?>"><?= _('Back to Questions') ?></a></p>
 		<?php } ?>
 	</section>
 </div>

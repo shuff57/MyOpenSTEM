@@ -75,7 +75,7 @@ $curBreadcrumb = $breadcrumbbase;
 if (empty($_COOKIE['fromltimenu'])) {
     $curBreadcrumb .= " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
 }
-$curBreadcrumb .= "<a href=\"addassessment2.php?cid=$cid&id=$aid\">"._('Modify Assessment').'</a> ';
+$curBreadcrumb .= "<a href=\"addassessment2.php?cid=$cid&id=$aid\">"._('Modify Assignment').'</a> ';
 $curBreadcrumb .= '&gt; ' . _('One-time Passwords');
 
 /******* begin html output ********/
@@ -95,7 +95,7 @@ if (isset($_GET['newn'])) {
 }
 // show old codes if none exist
 if (count($allcodes) > 0) {
-    echo '<p>'.sprintf(_('There are %d unused one-time codes for this assessment'), count($allcodes)).'</p>';
+    echo '<p>'.sprintf(_('There are %d unused one-time codes for this assignment'), count($allcodes)).'</p>';
     echo '<div data-toggler="' . _('View Codes') . '">';
     echo '<ul>';
     foreach ($allcodes as $code) {
@@ -103,13 +103,13 @@ if (count($allcodes) > 0) {
     }
     echo '</ul>';
     echo '<form method=post>';
-    echo '<p><button name=clearpws value=1 onclick="return confirm(\''._('Are you SURE you want to remove and invalidate all these codes?').'\')">';
+    echo '<p><button name=clearpws value=1 onclick="return confirm(\''._('Are you sure you want to remove and invalidate all these codes?').'\')">';
     echo _('Remove Existing Codes').'</button></p>';
     echo '</form>';
     echo '</div>';
     
 } else {
-    echo '<p>' . _('There are no unused one-time codes for this assessment');
+    echo '<p>' . _('There are no unused one-time codes for this assignment');
 }
 
 echo '<form method=post>';

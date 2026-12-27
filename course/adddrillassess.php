@@ -12,7 +12,7 @@ if (!isset($teacherid)) {
 	exit;
 }
 
-$pagetitle = "Add/Modify Drill Assessment";
+$pagetitle = "Add/Edit drill";
 $cid = Sanitize::courseId($_GET['cid']);
 
 if (isset($_GET['tb'])) {
@@ -371,8 +371,8 @@ function updateorder(el) {
 </script>
 <?php
 
-echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; Add/Modify Drill Assessment</div>";
-echo "<h1>Add/Modify Drill Assessment</h1>";
+echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; Add/Edit drill</div>";
+echo "<h1>Add/Edit drill</h1>";
 
 printf("<form id=\"selform\" method=\"post\" action=\"adddrillassess.php?cid=%s&daid=%d&block=%s&tb=%s&record=true\">",
     $cid, $daid, Sanitize::encodeUrlParam($block), Sanitize::encodeUrlParam($totb));
@@ -381,7 +381,7 @@ printf("<form id=\"selform\" method=\"post\" action=\"adddrillassess.php?cid=%s&
 		<span class=formright><input type=text size=60 name="title" id=title value="<?php echo Sanitize::encodeStringForDisplay($drillname);?>" required />
 		</span><BR class=form>
 
-		<label for=summary>Summary: (shows on course page)</label><BR>
+		<label for=summary>Summary: (shows on the class page)</label><BR>
 		<div class=editor>
 			<textarea cols=60 rows=10 id=summary name=summary style="width: 100%"><?php echo Sanitize::encodeStringForDisplay($drillsummary, true);?></textarea>
 		</div>
@@ -389,23 +389,23 @@ printf("<form id=\"selform\" method=\"post\" action=\"adddrillassess.php?cid=%s&
 		<span class=form>Show:</span>
 		<span class=formright>
 			<label><input type=radio name="avail" value="0" <?php writeHtmlChecked($avail,0);?> onclick="$('#datediv').slideUp(100);$('#altcaldiv').slideUp(100);"/>Hide</label><br/>
-			<label><input type=radio name="avail" value="1" <?php writeHtmlChecked($avail,1);?> onclick="$('#datediv').slideDown(100);$('#altcaldiv').slideUp(100);"/>Show by Dates</label><br/>
-			<label><input type=radio name="avail" value="2" <?php writeHtmlChecked($avail,2);?> onclick="$('#datediv').slideUp(100);$('#altcaldiv').slideDown(100);"/>Show Always</label>
+			<label><input type=radio name="avail" value="1" <?php writeHtmlChecked($avail,1);?> onclick="$('#datediv').slideDown(100);$('#altcaldiv').slideUp(100);"/>Show between dates</label><br/>
+			<label><input type=radio name="avail" value="2" <?php writeHtmlChecked($avail,2);?> onclick="$('#datediv').slideUp(100);$('#altcaldiv').slideDown(100);"/>Show always</label>
 		</span><br class="form"/>
 
 		<div id="datediv" style="display:<?php echo ($avail==1)?"block":"none"; ?>">
-		<span class=form>Available After:</span>
+		<span class=form>Show from</span>
 		<span class=formright>
 			<label><input type=radio name="sdatetype" value="0" <?php writeHtmlChecked($startdate,'0',0) ?>/>
-			Always until end date</label><br/>
+			The start</label><br/>
 			<input type=radio name="sdatetype" value="sdate" <?php writeHtmlChecked($startdate,'0',1) ?> aria-label="Available after a date"/>
 			<input type=text class=dateinput name=sdate value="<?php echo $sdate;?>" aria-label="available after date">
 			<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
 			at <input type=text class=timeinput name=stime value="<?php echo $stime;?>" aria-label="available after time">
 		</span><BR class=form>
 
-		<span class=form>Available Until:</span><span class=formright>
-			<label><input type=radio name="edatetype" value="2000000000" <?php writeHtmlChecked($enddate,'2000000000',0) ?>/> Always after start date</label><br/>
+		<span class=form>Show until</span><span class=formright>
+			<label><input type=radio name="edatetype" value="2000000000" <?php writeHtmlChecked($enddate,'2000000000',0) ?>/> For good</label><br/>
 			<input type=radio name="edatetype" value="edate"  <?php writeHtmlChecked($enddate,'2000000000',1) ?> aria-label="Available until a date"/>
 			<input type=text class=dateinput name=edate value="<?php echo $edate;?>" aria-label="available until date">
 			<button type="button" class="linkbutton" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
@@ -426,8 +426,8 @@ printf("<form id=\"selform\" method=\"post\" action=\"adddrillassess.php?cid=%s&
 
 if ($beentaken) {
 	echo '<p>This drill has already been taken!  You will not be able to modify most settings unless you clear out existing attempts. ';
-	echo "<button type=button onclick=\"if (confirm('Are you SURE you want to clear out existing attempts?')) {window.location='adddrillassess.php?cid=$cid&daid=$daid&clearatt=true';}\">Clear Existing Attempts</button></p>\n";
-	//echo " <a href=\"adddrillassess.php?cid=$cid&daid=$daid&clearatt=true\" onclick=\"return confirm('Are you SURE you want to clear out existing attempts?');\">Clear existing attempts</a></p>";
+	echo "<button type=button onclick=\"if (confirm('Are you sure you want to clear out existing attempts?')) {window.location='adddrillassess.php?cid=$cid&daid=$daid&clearatt=true';}\">Clear Existing Attempts</button></p>\n";
+	//echo " <a href=\"adddrillassess.php?cid=$cid&daid=$daid&clearatt=true\" onclick=\"return confirm('Are you sure you want to clear out existing attempts?');\">Clear existing attempts</a></p>";
 }
 
 echo '<p><b>Drill type</b></p>';
@@ -480,7 +480,7 @@ foreach ($itemids as $k=>$id) {
 	echo '</tr>';
 }
 echo '</table>';
- echo '<input type="submit" value="Update"/>';
+ echo '<input type="submit" value="Save"/>';
 if (!$beentaken) {
 	echo '<h2>'._('Potential Questions').'</h2>';
 
@@ -495,8 +495,8 @@ if (!$beentaken) {
 	<table cellpadding="5" id="myTable" class="gb zebra potential-question-list" style="clear:both; position:relative;" tabindex="-1">
     </table>
     <p><span id="searchnums"><?php echo _('Showing');?> <span id="searchnumvals"></span></span>
-      <a href="#" id="searchprev" style="display:none"><?php echo _('Previous Results');?></a>
-      <a href="#" id="searchnext" style="display:none"><?php echo _('More Results');?></a>
+      <a href="#" id="searchprev" style="display:none"><?php echo _('Previous results');?></a>
+      <a href="#" id="searchnext" style="display:none"><?php echo _('More results');?></a>
     </p>
 	<script type="text/javascript">
 		$(function() {
@@ -512,7 +512,7 @@ if (!$beentaken) {
 	echo '<p>Add more questions (list ids separated by commas): <input type="text" name="idstoadd" value="" /></p>';
 }
 
-echo '<input type="submit" value="Update"/>';
+echo '<input type="submit" value="Save"/>';
 */
 echo '</form>';
 /*if ($daid>0) {

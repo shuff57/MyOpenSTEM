@@ -199,7 +199,7 @@ try {
         case 'saveCourseBook':
         case 'removeCourseBook':
             if (!isset($body['bookUrl'])) {
-                throw new StemStudioConflict(_('Reload Assessment studio to manage course books.'));
+                throw new StemStudioConflict(_('Reload Assessment studio to manage class books.'));
             }
             $url = stemStudioText($body['bookUrl'], 512, true);
             $result = ['courseBooks' => stemStudioUpdateCourseBook($DBH, $cid, $url, $action === 'removeCourseBook')];
@@ -248,7 +248,7 @@ try {
                     $url = stemStudioText($reference['url'] ?? '', 512, true);
                     $books = array_column(stemStudioCourseBooks($DBH, $cid), null, 'url');
                     if (!isset($books[$url])) {
-                        throw new StemStudioConflict(_('This book is no longer saved for the course. Reload Assessment studio and select a book.'));
+                        throw new StemStudioConflict(_('This book is no longer saved for the class. Reload Assessment studio and select a book.'));
                     }
                     $chapter = stemStudioText($reference['chapter'] ?? '', 10, true);
                     $section = isset($reference['section']) ? stemStudioText($reference['section'], 20, true) : null;

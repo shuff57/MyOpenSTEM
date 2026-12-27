@@ -101,7 +101,7 @@ $from = Sanitize::simpleString($_GET['from'] ?? '');
 
 // HTML display
 
-$pagetitle = _('Mass Change Prereqs');
+$pagetitle = _('Change what must be done first');
 //$placeinhead = '<script type="text/javascript" src="'. $staticroot . '/javascript/tablesorter.js?v=20261229"></script>';
 if (!empty($CFG['GEN']['uselocaljs'])) {
 	$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/vue3-4-31.min.js"></script>';
@@ -113,7 +113,7 @@ function valform() {
     var isValid = true;
     $(".newAssessId").each(function(i,el) {
         if (el.value !== "" && $(el).closest("tr").find("select[id^=reqscoreshowtype]").val() != "none") {
-            alert(_("You selected a prerequisite assessment but did not finish adding it.  Click the Add button to add the prerequisite."));
+            alert(_("You selected a prerequisite assignment but did not finish adding it.  Click the Add button to add the prerequisite."));
             isValid = false;
             el.focus();
             return false;
@@ -132,22 +132,22 @@ if ($from == 'chgassessments') {
 } else {
     echo '<a href="chgassessments2.php?cid='.$cid.'">';
 }
-echo _('Mass Change Assessments').'</a> &gt; ';
-echo _('Mass Change Prereqs');
+echo _('Change many assignments').'</a> &gt; ';
+echo _('Change what must be done first');
 echo '</div>';
 
-echo '<h1>' . _('Mass Change Prereqs') . '</h1>';
+echo '<h1>' . _('Change what must be done first') . '</h1>';
 
-echo '<p class="small">' . _('Note: To set the same prereq for multiple assessments at once, or to clear prereqs, it may be faster to use the Mass Change Assessments page.') . '</p>';
+echo '<p class="small">' . _('Note: To set the same prereq for multiple assignments at once, or to clear prereqs, it may be faster to use the Change many assignments page.') . '</p>';
 echo '<form method=post action="masschgprereqs.php?cid='.$cid.'" onsubmit="return valform()">';
 echo '<div id="app" class="skipmathrender" v-cloak>';
-echo '<table id="myTable" class="gb"><thead><tr>';
-echo '<th>' . _('Assessment') . '</th>';
+echo '<table id="myTable" class="gb narrowcards"><thead><tr>';
+echo '<th class="cardtitle">' . _('Assignment') . '</th>';
 echo '<th>' . _('Type') . '</th>';
 echo '<th>' . _('Prerequisite') . '</th>';
 echo '</tr></thead><tbody>';
 ?>
-<tr v-for="(aid,index) in order" :key="index" :class="index%2==0?'even':'odd'">
+<tr v-for="(aid,index) in order" :key="index">
     <td :id="'n' + aid">{{ assessmentName(aid) }}</td>
     <td><select :id="'reqscoreshowtype'+index" :name="'reqscoreshowtype['+aid+']'" v-model="reqscoreshowtype[aid]" >
             <option value="none"><?php echo _('No prerequisite');?></option>
@@ -220,7 +220,7 @@ createApp({
 </script>
 <?php
 
-echo '<p><button type=submit>'._('Submit').'</button></p>';
+echo '<p><button type=submit class="primary">'._('Save').'</button></p>';
 
 echo '</form>';
 

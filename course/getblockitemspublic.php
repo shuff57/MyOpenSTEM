@@ -13,7 +13,7 @@
    $stm->execute(array(':id'=>$cid));
    $line = $stm->fetch(PDO::FETCH_ASSOC);
    if ($line == null) {
-	   echo "Course does not exist. \n";
+	   echo "Class does not exist. \n";
 	   exit;
    }
    $pagetitle = $line['name'];

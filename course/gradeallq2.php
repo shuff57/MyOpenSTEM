@@ -60,7 +60,7 @@
 	$stm->execute(array(':id'=>$aid));
 	$row = $stm->fetch(PDO::FETCH_NUM);
 	if ($row === false || $row[5] != $cid) {
-		echoSimplePage(_('Invalid assessment ID'), _('Error'));
+		echoSimplePage(_('Invalid assignment ID'), _('Error'));
 		exit;
 	}
 	list($aname,$defpoints,$isgroup,$groupsetid,$deffbtext,$assesscourseid,$tutoredit,$submitby,$aver,$itemorder,$scoresingb) = $row;
@@ -376,7 +376,7 @@
 
 	$useeditor='review';
 	$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=120926"></script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=060724"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=122907"></script>';
 	$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v='.$lastvueupdate.'" />';
 	$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
     if (!empty($CFG['assess2-use-vue-dev'])) {
@@ -561,12 +561,6 @@
         echo '</p>';
     }
     echo '</div>'; // filtersdiv
-	if ($page==-1 && $canedit) {
-		echo '<div class="fixedbottomright">';
-		echo '<button type="button" id="quicksavebtn" onclick="quicksave()">'._('Quick Save').'</button><br/>';
-		echo '<span class="noticetext" id="quicksavenotice">&nbsp;</span>';
-		echo '</div>';
-	}
 	echo "<form id=\"mainform\" method=post action=\"gradeallq2.php?stu=" . Sanitize::encodeStringForDisplay(Sanitize::generateQueryStringFromMap($qsmap)) . "&page=" . Sanitize::encodeUrlParam($page) . "&update=true\">\n";
 	if ($isgroup>0 && $page == -1) {
 		echo '<p><label><input type="checkbox" name="onepergroup" value="1" onclick="hidegroupdup(this)" /> Grade one per group</label></p>';
@@ -960,20 +954,20 @@
 		if ($scoresingb === 'manual' && $hasunreleased) {
 			echo '<p><label><input type=checkbox name=domanualrelease value=1 />';
 			if ($page == -1) {
-				echo _('Manually release assessment scores to all students, visible or not.');
+				echo _('Manually release assignment scores to all students, visible or not.');
 			} else {
-				echo _('Manually release assessment score to this student.');
+				echo _('Manually release assignment score to this student.');
 			}
 			echo '<label> ';
-			echo _('This will release the score for the whole assessment, not just this question.');
+			echo _('This will release the score for the whole assignment, not just this question.');
 			echo '</p>';
 		}
 
 		echo '<button type="submit">';
         if ($page == -1 || $page == count($stulist)-1) {
-            echo _('Save Changes');
+            echo _('Save');
         } else {
-            echo _('Save Changes and Next Student');
+            echo _('Save and next student');
         }
         echo '</button> ';
         if ($page == -1 || $page == count($stulist)-1) {
@@ -992,6 +986,9 @@
 		echo '<input type=hidden name=islaststu value=1 />';
 	}
 	echo "</form>";
+	if ($page==-1 && $canedit) {
+		echo stemSaveBar(_('Save now'), 'type="button" id="quicksavebtn" onclick="quicksave()"', '#mainform', '[name=onepergroup]');
+	}
 	echo '<p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p>';
 	$placeinfooter = '<div id="ehdd" class="ehdd">
     <span id="ehddtext"></span>

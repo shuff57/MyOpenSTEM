@@ -241,7 +241,7 @@ $vueData = array(
 		<legend class="sr-only"><?php echo _('Assignment options');?></legend>
 		<div v-if="reqscoreOptions.length > 0">
 			<label class=form for="copyfrom">
-				<?php echo _('Copy Options from');?>
+				<?php echo _('Copy options from');?>
 			</label>
 			<span class=formright>
 				<select name="copyfrom" id="copyfrom" v-model="copyfrom">
@@ -262,14 +262,14 @@ $vueData = array(
 				<label><input type=checkbox name="copysummary" value=1 /> <?php echo _('Summary');?></label><br/>
 				<label><input type=checkbox name="copyinstr" value=1 /> <?php echo _('Intro/Instructions');?></label><br/>
 				<label><input type=checkbox name="copydates" value=1 /> <?php echo _('Dates');?></label> <br/>
-				<label><input type=checkbox name="copyendmsg" value=1 /> <?php echo _('End of Assessment Messages');?></label>
+				<label><input type=checkbox name="copyendmsg" value=1 /> <?php echo _('Messages at the end');?></label>
 			</span><br class=form />
 		</div>
 		<div v-show="copyfrom == 0">
 			<hr v-if="reqscoreOptions.length > 0" />
 		<div>
-			<button type="button" class="linkbutton" onclick="setAssessmentSections(true)"><?php echo _('Expand All');?></button>&nbsp;
-			<button type="button" class="linkbutton" onclick="setAssessmentSections(false)"><?php echo _('Collapse All');?></button>
+			<button type="button" class="linkbutton" onclick="setAssessmentSections(true)"><?php echo _('Open all');?></button>&nbsp;
+			<button type="button" class="linkbutton" onclick="setAssessmentSections(false)"><?php echo _('Close all');?></button>
 		</div>
 		<details class="stem-assessment-option"<?= $isNewAssessment ? ' open' : '' ?>>
 			<summary><?= _('Display and attempts') ?></summary>
@@ -452,7 +452,7 @@ $vueData = array(
 			</div>
 
 			<label class="form" for="gbcategory">
-				<?php echo _('Gradebook Category');?>
+				<?php echo _('Gradebook category');?>
 			</label>
 			<span class="formright">
 				<select name="gbcategory" id="gbcategory" v-model="gbcategory">
@@ -470,9 +470,9 @@ $vueData = array(
 			<div class="stem-assessment-option-fields">
 			<label class="form" for="caltag"><?php echo _('Calendar icon');?></label>
 			<span class="formright">
-                <label><input name="caltagradio" type="radio" value="usetext" v-model="caltagradio"><?php echo _('Use Text');?></label>
+                <label><input name="caltagradio" type="radio" value="usetext" v-model="caltagradio"><?php echo _('Use text');?></label>
                  <input aria-label="<?php echo _('Calendar icon text');?>" v-show="caltagradio=='usetext'" name="caltag" id="caltag" v-model="caltag" type=text size=8  /> <br />
-				<label><input name="caltagradio" type="radio" value="usename" v-model="caltagradio"><?php echo _('Use Assessment Name');?></label>
+				<label><input name="caltagradio" type="radio" value="usename" v-model="caltagradio"><?php echo _('Use the assignment’s name');?></label>
 			</span><br class="form" />
 
 			<label class=form for="shuffle"><?php echo _('Shuffle item order');?></label>
@@ -486,7 +486,7 @@ $vueData = array(
 				</select>
 			</span><br class=form />
 
-			<label class=form for="showwork"><?php echo _('Provide "Show Work" boxes');?></label>
+			<label class=form for="showwork"><?php echo _('Provide "show work" boxes');?></label>
 			<span class=formright>
 				<select name="showwork" id="showwork" v-model="showwork">
 					<option value="0"><?php echo _('No');?></option>
@@ -605,7 +605,7 @@ $vueData = array(
 				</span>
 			</span><br class=form />
 
-			<label for=timelimit class=form><?php echo _('Time Limit');?></label>
+			<label for=timelimit class=form><?php echo _('Time limit');?></label>
 			<span class=formright>
 				<input type=text size=4 name=timelimit id=timelimit v-model="timelimit">
 				<?php echo _('minutes (blank or 0 for none)');?>
@@ -624,7 +624,7 @@ $vueData = array(
 				</span>
 			</span><br class=form />
 
-			<label class=form for=assmpassword><?php echo _('Require Password (blank for none)');?></label>
+			<label class=form for=assmpassword><?php echo _('Require password (blank for none)');?></label>
 			<span class=formright>
 				<input :type="revealpw?'text':'password'" name="assmpassword"
 					id="assmpassword" v-model="assmpassword" autocomplete="new-password">
@@ -741,7 +741,7 @@ $vueData = array(
 					<br/>
 				</span>
 				<button type="button" @click="addExtref">
-					<?php echo _('Add Resource');?>
+					<?php echo _('Add resource');?>
 				</button>
 			</span><br class=form>
 
@@ -778,7 +778,7 @@ $vueData = array(
 				</select>
 			</span><br class=form />
 
-			<span class="form"><?php echo _('Default Feedback Text');?></span>
+			<span class="form"><?php echo _('Default feedback text');?></span>
 			<span class="formright">
 				<label>
 					<input type="checkbox" name="usedeffb" v-model="usedeffb">
@@ -792,13 +792,13 @@ $vueData = array(
 			</span><br class="form" />
 
 			<div v-if="allowinstraddtutors">
-				<label for="tutoredit" class="form"><?php echo _('Tutor Access');?></label>
+				<label for="tutoredit" class="form"><?php echo _('Tutors can');?></label>
 				<span class="formright">
 					<select name="tutoredit" id="tutoredit" v-model="tutoredit">
 						<option value="2"><?php echo _('No Access');?></option>
-						<option value="0"><?php echo _('View Scores');?></option>
+						<option value="0"><?php echo _('View scores');?></option>
 						<option value="1"><?php echo _('View and Edit Scores');?></option>
-                        <option value="3"><?php echo _('View and Edit Scores, Make Exceptions');?></option>
+                        <option value="3"><?php echo _('See and change scores, and give more time');?></option>
 					</select>
 				</span><br class="form" />
 			</div>
@@ -832,7 +832,7 @@ $vueData = array(
 					v-model="earlybonushrs"> <?php echo _('hours before the due date'); ?></label>
 			</span><br class=form />
 
-			<label for="defoutcome" class="form"><?php echo _('Default Outcome');?></label>
+			<label for="defoutcome" class="form"><?php echo _('Default outcome');?></label>
 			<span class="formright">
 				<select name="defoutcome" id="defoutcome" v-model="defoutcome">
 					<option value="0"><?php echo _('No default outcome selected');?></option>
@@ -920,8 +920,8 @@ $vueData = array(
 	      </div>
 	      <div class="pane-body">
 					<p><strong><?php echo _('One question at a time');?></strong>: <?php echo _('Students will see one question at a time, and can jump between them in any order'); ?></p>
-					<p><strong><?php echo _('All questions at once, or in pages');?></strong>: <?php echo _('In this style,	students will typically see all the questions on the screen at once. If desired, you can break the questions into pages on the Add/Remove Questions page by clicking the +Text button and selecting the New Page option.'); ?></p>
-					<p><strong><?php echo _('Video Cued');?></strong>: <?php echo _('In this style, the questions pop up automatically at specified times while watching a YouTube video. On the Add/Remove Questions page, after adding the questions to the assessment, click Define Video Cues to specify the video and times to display the	questions.'); ?></p>
+					<p><strong><?php echo _('All questions at once, or in pages');?></strong>: <?php echo _('In this style,	students will typically see all the questions on the screen at once. If desired, you can break the questions into pages on the Questions page by clicking the +Text button and selecting the New Page option.'); ?></p>
+					<p><strong><?php echo _('Video Cued');?></strong>: <?php echo _('In this style, the questions pop up automatically at specified times while watching a YouTube video. On the Questions page, after adding the questions to the assessment, click Define Video Cues to specify the video and times to display the	questions.'); ?></p>
 					<?php if (isset($CFG['GEN']['livepollserver'])) { ?>
 					<strong><?php echo _('LivePoll'); ?></strong>: <?php echo _('This is a clicker-style display, requiring students to be in the assessment at the same time as the teacher. The teacher opens a question for students to answer, and results can be viewed live as they are submitted.'); ?>
 					</p>

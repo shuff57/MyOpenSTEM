@@ -12,7 +12,7 @@ $curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\"> ".Sanitize::e
 
 if (!isset($teacherid)) { // loaded by a NON-teacher
 	$overwriteBody=1;
-	$body = _('You need to log in as a teacher to access this page');
+	$body = _('You need to sign in as a teacher to access this page');
 } else { // PERMISSIONS ARE OK, PROCEED WITH PROCESSING
 	if (isset($_POST['process'])) {
 		//get deflatepass
@@ -140,7 +140,7 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 		$stm->execute([$source, $userid]);
 		$check = $stm->fetchColumn(0);
 		if ($check === false) {
-			echo _('Error - invalid course');
+			echo _('Error - invalid class');
 			exit;
 		}
 		$resultStudentList = $DBH->prepare("SELECT iu.FirstName,iu.LastName,iu.id FROM imas_users AS iu JOIN imas_students ON iu.id=imas_students.userid WHERE imas_students.courseid=:courseid ORDER BY iu.LastName,iu.FirstName");
@@ -160,9 +160,9 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 
 /******* begin html output ********/
 
-$pagetitle = _('Enroll Students From Another Course');
+$pagetitle = _('Enroll students from another class');
 require_once "../header.php";
-$curBreadcrumb .= '&gt; ' . _('Enroll From Another Course');
+$curBreadcrumb .= '&gt; ' . _('Enroll from another class');
 
 /***** page body *****/
 if (!empty($overwriteBody)) {
@@ -178,7 +178,7 @@ if (!empty($overwriteBody)) {
 	<form id="qform" method="post" action="enrollfromothercourse.php?cid=<?php echo $cid ?>">
 	<?php
 	if (isset($resultCourseList)) {
-		echo '<p>' . _('Select a course to choose students from:') . '</p><p>';
+		echo '<p>' . _('Select a class to choose students from:') . '</p><p>';
 		$cnt = 0;
 		while ($line=$resultCourseList->fetch(PDO::FETCH_ASSOC)) {
 			echo '<label><input type="radio" name="sourcecourse" value="' . Sanitize::encodeStringForDisplay($line['id']) . '" ';
@@ -186,7 +186,7 @@ if (!empty($overwriteBody)) {
 			echo '/> ' . Sanitize::encodeStringForDisplay($line['name']) . '</label><br/>';
 			$cnt++;
 		}
-		echo '<input type="submit" value="' . _('Choose Students') . '" />';
+		echo '<input type="submit" value="' . _('Choose students') . '" />';
 		echo '</form>';
 	} else {
 		echo '<input type="hidden" name="process" value="true" />';

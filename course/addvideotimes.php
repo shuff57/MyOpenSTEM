@@ -70,7 +70,7 @@ $pagetitle = _("Video Navigation and Question Cues");
 require_once "../header.php";
 
 echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-echo "&gt; <a href=\"$addqpage?cid=$cid&aid=$aid\">"._("Add/Remove Questions")."</a> &gt; "._("Video Navigation")."</div>\n";
+echo "&gt; <a href=\"$addqpage?cid=$cid&aid=$aid\">"._("Questions")."</a> &gt; "._("Video Navigation")."</div>\n";
 $stm = $DBH->prepare("SELECT itemorder,viddata,courseid FROM imas_assessments WHERE id=:id");
 $stm->execute(array(':id'=>$aid));
 $row = $stm->fetch(PDO::FETCH_NUM);
@@ -411,7 +411,7 @@ echo '<script type="text/javascript">var curnumseg = '.$n.';</script>';
 
 <h1><?php echo _("Video Navigation and Question Cues"); ?></h1>
 <div style="float:right;"><div id="player" style="width: 453px; height: <?php echo ceil(453/$aspectRatio);?>px;"></div></div>
-<p><?php echo _("This page allows you to setup your assessment to be cued to a video.  For each question, give a title to the video segment that leads up to that question, and select the time when that segment ends and the question should show.  You can grab this from the playing video, or type the time in min:sec form.  Make sure all times are at least one second before the end of the video."); ?></p>
+<p><?php echo _("This page allows you to setup your assignment to be cued to a video.  For each question, give a title to the video segment that leads up to that question, and select the time when that segment ends and the question should show.  You can grab this from the playing video, or type the time in min:sec form.  Make sure all times are at least one second before the end of the video."); ?></p>
 
 <p><?php echo _("If your video contains a followup segment to a question (such as a solution), you can indicate this and specify when the followup ends.  The next segment will then start from the end of this followup."); ?></p>
 
@@ -474,9 +474,9 @@ echo '<button type="button" class="linkbutton" onclick="addsegat(' . $n . '); re
 
 echo '<div class="vidsegblock">';
 echo '<label>'._('Remainder of video segment title (if any):').' <input type="text" size="20" name="finalseg" value="' . Sanitize::encodeStringForDisplay($finalsegtitle) . '"/></label></div>';
-echo '<p><button type="submit">'._('Submit').'</button></p>';
+echo '<p><button type="submit">'._('Save').'</button></p>';
 echo '<p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p>';
-echo '<p><button type="submit" name="clearall" value=1 onclick="return confirm(\'Are you SURE? This will delete ALL defined cues.\')">Reset All Cues</button></p>';
+echo '<p><button type="submit" name="clearall" value=1 onclick="return confirm(\'Are you sure? This will delete ALL defined cues.\')">Reset All Cues</button></p>';
 echo '</form>';
 
 require_once "../footer.php";

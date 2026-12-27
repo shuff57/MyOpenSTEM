@@ -272,7 +272,7 @@ if ($overwriteBody==1) {
     }
   }
   echo '<br/>'._('Email').': <span class="pii-email">'.Sanitize::encodeStringForDisplay($userinfo['email']).'</span>';
-  echo '<br/>'._('Last Login').': '.Sanitize::encodeStringForDisplay($userinfo['lastaccess']);
+  echo '<br/>'._('Last sign-in').': '.Sanitize::encodeStringForDisplay($userinfo['lastaccess']);
   echo '<br/>'._('Active Courses').': '.Sanitize::onlyInt($totalactivecourses);
   echo '<br/>'._('Total Active Students').': ';
   echo Sanitize::onlyInt($totalactivestudirect).' '. _('direct').', ';
@@ -310,7 +310,7 @@ if ($overwriteBody==1) {
     echo '<h3 id="courses-teaching-header">'._('Courses Teaching').'</h3>';
     echo '<table class="gb" id="courses-teaching"><thead><tr>';
     echo '<th>'._('Name').'</th>';
-    echo '<th>'._('Course ID').'</th>';
+    echo '<th>'._('Class ID').'</th>';
     echo '<th>'._('Active').'</th>';
     echo '<th>'._('Student Count').'</th>';
     echo '<th>'._('Last Activity').'</th>';
@@ -378,7 +378,7 @@ if ($overwriteBody==1) {
     echo '<h3 id="courses-teaching-header">'._('Courses Tutoring').'</h3>';
     echo '<table class="gb" id="courses-tutoring"><thead><tr>';
     echo '<th>'._('Name').'</th>';
-    echo '<th>'._('Course ID').'</th>';
+    echo '<th>'._('Class ID').'</th>';
     echo '<th>'._('Status').'</th>';
     echo '<th>'._('Course Owner').'</th>';
     echo '</tr></thead><tbody>';
@@ -419,7 +419,7 @@ if ($overwriteBody==1) {
     echo '<h3 id="courses-taking-header">'._('Courses Taking').'</h3>';
     echo '<table class="gb" id="courses-taking"><thead><tr>';
     echo '<th>'._('Name').'</th>';
-    echo '<th>'._('Course ID').'</th>';
+    echo '<th>'._('Class ID').'</th>';
     echo '<th>'._('Status').'</th>';
     echo '<th>'._('Course Owner').'</th>';
     echo '</tr></thead><tbody>';

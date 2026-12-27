@@ -17,11 +17,11 @@ if (!isset($teacherid) && !isset($studentid) && !isset($tutorid)) {
 	exit;
 }
 if (empty($_GET['cid']) || empty($_GET['daid'])) {
-	echo _("Invalid course id or drill assessment id");
+	echo _("Invalid class id or drill assignment id");
 	exit;
 }
 
-$pagetitle = _("Drill Assessment");
+$pagetitle = _("Drill assignment");
 
 $cid = intval($_GET['cid']);
 $daid = intval($_GET['daid']);
@@ -32,7 +32,7 @@ $stm = $DBH->prepare("SELECT * FROM imas_drillassess WHERE id=:id AND courseid=:
 $stm->execute(array(':id'=>$daid, ':courseid'=>$cid));
 $dadata = $stm->fetch(PDO::FETCH_ASSOC);
 if ($dadata === false) {
-	echo _("Invalid drill assessment id");
+	echo _("Invalid drill assignment id");
 	exit;
 }
 if (isset($studentid) && ($dadata['avail'] == 0 || ($dadata['avail'] == 1 && ($now<$dadata['startdate'] || $now>$dadata['enddate'])))) {
@@ -267,9 +267,9 @@ if ($courseUIver > 1) {
     require_once "../assessment/header.php";
 }
 echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=$cid\">" . Sanitize::encodeStringForDisplay($coursename) . "</a> ";
-echo "&gt; " . _("Drill Assessment") . "</div>";
+echo "&gt; " . _("Drill assignment") . "</div>";
 
-echo '<div id="headerdrillassess" class="pagetitle"><h1>' . _("Drill Assessment") . '</h1></div>';
+echo '<div id="headerdrillassess" class="pagetitle"><h1>' . _("Drill assignment") . '</h1></div>';
 
 echo '<div class="intro">';
 echo '<b>' . _("Goal: ") . '</b>';

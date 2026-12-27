@@ -13,8 +13,12 @@ if (!isset($teacherid)) {
 }
 
 $cid = Sanitize::courseId($_GET['cid'] ?? 0);
-$tocopy = Sanitize::onlyString($_GET['copyid'] ?? '');
-if (isset($_GET['noappend'])) {
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !isset($_POST['copyid']) || !is_string($_POST['copyid'])) { // an address alone copies nothing
+	header('Location: ' . $GLOBALS['basesiteurl'] . "/course/course.php?cid=$cid");
+	exit;
+}
+$tocopy = $_POST['copyid'];
+if (isset($_POST['noappend'])) {
 	$_POST['append'] = "";
 } else {
 	$_POST['append'] = " (Copy)";
@@ -36,8 +40,9 @@ while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 }
 
 
+$stemcopied = null; // what was made, and where it stands in the class
 function copysubone(&$items,$parent,$copyinside,&$addtoarr) {
-	global $blockcnt,$tocopy, $gbcats, $outcomes, $blockidmap;
+	global $blockcnt,$tocopy, $gbcats, $outcomes, $blockidmap, $stemcopied;
 	foreach ($items as $k=>$item) {
 		if (is_array($item)) {
 			if (($parent.'-'.($k+1)==$tocopy) || $copyinside) { //copy block
@@ -59,6 +64,7 @@ function copysubone(&$items,$parent,$copyinside,&$addtoarr) {
 				}
 				if (!$copyinside) {
 					array_splice($items,$k+1,0,array($newblock));
+					$stemcopied = ['cid'=>$GLOBALS['cid'], 'block'=>$newblock['id'], 'loc'=>$parent.'-'.($k+2)];
 					return 0;
 				} else {
 					$addtoarr[] = $newblock;
@@ -71,9 +77,10 @@ function copysubone(&$items,$parent,$copyinside,&$addtoarr) {
 			}
 		} else {
 			if ($item==$tocopy || $copyinside) {
-				$newitem = copyitem($item,$gbcats,isset($_GET['hidden']));
+				$newitem = copyitem($item,$gbcats,isset($_POST['hidden']));
 				if (!$copyinside) {
 					array_splice($items,$k+1,0,$newitem);
+					$stemcopied = ['cid'=>$GLOBALS['cid'], 'item'=>$newitem, 'loc'=>$parent];
 					return 0;
 				} else {
 					$addtoarr[] = $newitem;
@@ -97,11 +104,9 @@ $stm = $DBH->prepare("UPDATE imas_courses SET itemorder=:itemorder,blockcnt=:blo
 $stm->execute(array(':itemorder'=>$itemorder, ':blockcnt'=>$blockcnt, ':id'=>$cid));
 $DBH->commit();
 
-if (isset($_GET['backref'])) {
-	$backref = '#'.Sanitize::simpleString($_GET['backref']);
-} else {
-	$backref = '';
+if ($stemcopied !== null) {
+	$_SESSION['stemcopied'] = $stemcopied; // said once, on the class page
 }
 $btf = isset($_GET['btf']) ? '&folder=' . Sanitize::encodeUrlParam($_GET['btf']) : '';
-header('Location: ' . $GLOBALS['basesiteurl'] . "/course/course.php?cid=$cid$btf$backref");
+header('Location: ' . $GLOBALS['basesiteurl'] . "/course/course.php?cid=$cid$btf");
 ?>

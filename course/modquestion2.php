@@ -16,7 +16,7 @@ $pagetitle = "Question Settings";
 //CHECK PERMISSIONS AND SET FLAGS
 if (!(isset($teacherid))) {
     $overwriteBody = 1;
-    $body = _("You need to log in as a teacher to access this page");
+    $body = _("You need to sign in as a teacher to access this page");
 } else { //PERMISSIONS ARE OK, PERFORM DATA MANIPULATION
 
     $cid = Sanitize::courseId($_GET['cid'] ?? 0);
@@ -39,8 +39,8 @@ if (!(isset($teacherid))) {
     }
 
     $curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">" . Sanitize::encodeStringForDisplay($coursename) . "</a> ";
-    $curBreadcrumb .= "&gt; <a href=\"$addq.php?aid=$aid&cid=$cid\">" . _("Add/Remove Questions") . "</a> &gt; ";
-    $curBreadcrumb .= _("Modify Question Settings");
+    $curBreadcrumb .= "&gt; <a href=\"$addq.php?aid=$aid&cid=$cid\">" . _("Questions") . "</a> &gt; ";
+    $curBreadcrumb .= _("Question settings");
 
     if (!empty($_GET['process'])) {
         $stm = $DBH->prepare("SELECT itemorder,viddata,defpoints,intro FROM imas_assessments WHERE id=:id AND courseid=:cid");
@@ -314,10 +314,7 @@ if (!(isset($teacherid))) {
             $rubric_names[] = $row[1];
         }
         if ($beentaken) {
-            $page_beenTakenMsg = "<p><strong>" . _("Warning") . "</strong>: ";
-            $page_beenTakenMsg .= _("This assessment has already been taken.  Altering the points or penalty may cause some temporary weirdness for student currently working on the assessment. ");
-            $page_beenTakenMsg .= _("If you want to add additional copies of this question, you should clear all existing assessment attempts") . ".</p> ";
-            $page_beenTakenMsg .= "<p><input type=button value=\"" . _("Clear Assessment Attempts") . "\" onclick=\"window.location='$addq.php?cid=$cid&aid=$aid&clearattempts=ask'\"></p>\n";
+            $page_beenTakenMsg = '<p>' . _('Students have started this. A change to points changes their scores.') . '</p>';
         } else {
             $page_beenTakenMsg = '';
         }
@@ -347,9 +344,9 @@ if (!(isset($teacherid))) {
         if ($defaults['showans'] == 'after_lastattempt') {
             $defaults['showans'] = _('After last attempt on a version');
         } else if ($defaults['showans'] == 'after_take') {
-            $defaults['showans'] = _('After assessment version is submitted');
+            $defaults['showans'] = _('After assignment version is submitted');
         } else if ($defaults['showans'] == 'never') {
-            $defaults['showans'] = _('Never during assessment');
+            $defaults['showans'] = _('Never while they work');
         } else if (substr($defaults['showans'], 0, 5) == 'after') {
             $defaults['showans'] = sprintf(_('After %d tries'), substr($defaults['showans'], 6));
         }
@@ -372,11 +369,11 @@ if (!(isset($teacherid))) {
         if ($defaults['showwork'] == 0) {
             $defaults['showwork'] = _('No');
         } else if ($defaults['showwork'] == 1) {
-            $defaults['showwork'] = _('During Assessment');
+            $defaults['showwork'] = _('While they work');
         } else if ($defaults['showwork'] == 2) {
-            $defaults['showwork'] = _('After assessment');
+            $defaults['showwork'] = _('After they turn it in');
         } else if ($defaults['showwork'] == 3) {
-            $defaults['showwork'] = _('During or after assessment');
+            $defaults['showwork'] = _('While they work or after');
         }
     }
 }
@@ -400,17 +397,17 @@ if ($overwriteBody == 1) {
 } else {
     ?>
 	<div class="breadcrumb"><?php echo $curBreadcrumb; ?></div>
-	<?php echo $page_beenTakenMsg; ?>
 
 <div id="headermodquestion" class="pagetitle"><h1>
 <?php
 if (isset($_GET['id'])) {
-        echo _('Modify Question Settings');
+        echo _('Question settings');
     } else {
-        echo _('New Question Settings');
+        echo _('Question settings');
     }
     ?>
 </h1></div>
+<?php echo $page_beenTakenMsg; ?>
 <p><?php
 
 echo '<b>' . Sanitize::encodeStringForDisplay($qdescrip) . '</b> ';
@@ -418,28 +415,27 @@ echo '<b>' . Sanitize::encodeStringForDisplay($qdescrip) . '</b> ';
     ?>
 </p>
 <form method=post action="modquestion2.php?process=true&<?php echo "cid=$cid&aid=" . Sanitize::encodeUrlParam($aid) . "&from=$from";if (isset($_GET['id'])) {echo "&id=" . Sanitize::encodeUrlParam($_GET['id']);}if (isset($_GET['qsetid'])) {echo "&qsetid=" . Sanitize::encodeUrlParam($_GET['qsetid']);} ?>">
-<p><?php echo _("Leave items blank to use the assessment's default values."); ?>
-<input type="submit" value="<?php echo _('Save Settings'); ?>"></p>
+<p><?php echo _("Leave a box empty to use what the assignment uses."); ?></p>
 <?php
 if (!isset($_GET['id']) || $beentaken) {
         ?>
-<label for=points class=form><?php echo _("Points for this problem:"); ?></label>
-<span class=formright> <input type=text size=4 name=points id=points value="<?php echo Sanitize::encodeStringForDisplay($line['points']); ?>"><br/><i class="grey"><?php echo _("Default:"); ?> <?php echo Sanitize::encodeStringForDisplay($defaults['defpoints']); ?></i></span><BR class=form>
+<label for=points class=form><?php echo _("Points"); ?></label>
+<span class=formright> <input type=text size=4 name=points id=points value="<?php echo Sanitize::encodeStringForDisplay($line['points']); ?>"><br/><i class="grey"><?php echo _("The assignment uses:"); ?> <?php echo Sanitize::encodeStringForDisplay($defaults['defpoints']); ?></i></span><BR class=form>
 <?php
 } else {
         echo '<input type="hidden" name="points" value="' . Sanitize::encodeStringForDisplay($line['points']) . '"/>';
     }
     ?>
-<label for=attempts class=form><?php echo _("Tries allowed on each version of this problem:"); ?></label>
+<label for=attempts class=form><?php echo _("Tries on each version of the question"); ?></label>
 <span class=formright> <input type=text size=3 name=attempts id=attempts value="<?php echo Sanitize::encodeStringForDisplay($line['attempts']); ?>">
-  <br/><i class="grey"><?php echo _("Default:"); ?> <?php echo Sanitize::encodeStringForDisplay($defaults['defattempts']); ?></i>
+  <br/><i class="grey"><?php echo _("The assignment uses:"); ?> <?php echo Sanitize::encodeStringForDisplay($defaults['defattempts']); ?></i>
 </span><BR class=form>
 
-<span class=form><?php echo _("Penalty on Tries:"); ?></span>
+<span class=form><?php echo _("Taken off for more tries"); ?></span>
 <span class=formright><label><input type=text size=2 name=penalty value="<?php echo Sanitize::encodeStringForDisplay($line['penalty']); ?>">
   <?php echo sprintf(_('%% per try</label> <label>after %s full-credit tries</label>'),
         '<input type=number min=1 max=9 size=1 name="penalty_aftern" value="' . Sanitize::encodeStringForDisplay($penalty_aftern) . '">'); ?>
-   <br/><i class="grey"><?php echo _('Default:'); ?> <?php echo Sanitize::encodeStringForDisplay($defaults['penalty']); ?></i>
+   <br/><i class="grey"><?php echo _('The assignment uses:'); ?> <?php echo Sanitize::encodeStringForDisplay($defaults['penalty']); ?></i>
 </span><BR class=form>
 <?php
 // TODO: Add regen penalty stuff.  Do we really want to?
@@ -448,31 +444,31 @@ if (!isset($_GET['id']) || $beentaken) {
 <label for=allowregen class="form"><?php echo _('Allow &quot;Try similar problem&quot;?'); ?></label>
 <span class=formright>
     <select name="allowregen" id=allowregen>
-     <option value="0" <?php if ($line['regen'] == 0) {echo 'selected="1"';}?>><?php echo _('Use Default'); ?></option>
+     <option value="0" <?php if ($line['regen'] == 0) {echo 'selected="1"';}?>><?php echo _('Same as the assignment'); ?></option>
      <option value="1" <?php if ($line['regen'] > 0) {echo 'selected="1"';}?>><?php echo _('No'); ?></option>
-</select><br/><i class="grey"><?php echo _('Default:'); ?> <?php echo $defaults['defregens']; ?> <?php echo _('versions'); ?></i></span><br class="form"/>
+</select><br/><i class="grey"><?php echo _('The assignment uses:'); ?> <?php echo $defaults['defregens']; ?> <?php echo _('versions'); ?></i></span><br class="form"/>
 <?php
 }
     ?>
-<label for=showans class=form><?php echo _('Show Answers during Assessment'); ?></label><span class=formright>
+<label for=showans class=form><?php echo _('Show the answer while they work'); ?></label><span class=formright>
     <select name="showans" id=showans>
-     <option value="0" <?php if ($line['showans'] == '0') {echo 'selected="1"';}?>><?php echo _('Use Default'); ?></option>
-     <option value="N" <?php if ($line['showans'] == 'N') {echo 'selected="1"';}?>><?php echo _('Never during assessment'); ?></option>
-    </select><br/><i class="grey"><?php echo _('Default:'); ?> <?php echo Sanitize::encodeStringForDisplay($defaults['showans']); ?></i></span><br class="form"/>
+     <option value="0" <?php if ($line['showans'] == '0') {echo 'selected="1"';}?>><?php echo _('Same as the assignment'); ?></option>
+     <option value="N" <?php if ($line['showans'] == 'N') {echo 'selected="1"';}?>><?php echo _('Never while they work'); ?></option>
+    </select><br/><i class="grey"><?php echo _('The assignment uses:'); ?> <?php echo Sanitize::encodeStringForDisplay($defaults['showans']); ?></i></span><br class="form"/>
 
-<label for=showwork class=form><?php echo _('Provide "Show Work" boxes'); ?></label><span class=formright>
+<label for=showwork class=form><?php echo _('Boxes to show work in'); ?></label><span class=formright>
     <select name="showwork" id=showwork>
-     <option value="-1" <?php if ($line['showwork'] == '-1') {echo 'selected="1"';}?>><?php echo _('Use Default'); ?></option>
+     <option value="-1" <?php if ($line['showwork'] == '-1') {echo 'selected="1"';}?>><?php echo _('Same as the assignment'); ?></option>
      <option value="0" <?php if ($line['showwork'] == '0') {echo 'selected="1"';}?>><?php echo _('No'); ?></option>
-     <option value="1" <?php if ($line['showwork'] == '1') {echo 'selected="1"';}?>><?php echo _('During Assessment'); ?></option>
-     <option value="2" <?php if ($line['showwork'] == '2') {echo 'selected="1"';}?>><?php echo _('After assessment'); ?></option>
-     <option value="3" <?php if ($line['showwork'] == '3') {echo 'selected="1"';}?>><?php echo _('During or after assessment'); ?></option>
-   </select><br/><i class="grey"><?php echo _('Default:'); ?> <?php echo Sanitize::encodeStringForDisplay($defaults['showwork']); ?></i></span><br class="form"/>
+     <option value="1" <?php if ($line['showwork'] == '1') {echo 'selected="1"';}?>><?php echo _('While they work'); ?></option>
+     <option value="2" <?php if ($line['showwork'] == '2') {echo 'selected="1"';}?>><?php echo _('After they turn it in'); ?></option>
+     <option value="3" <?php if ($line['showwork'] == '3') {echo 'selected="1"';}?>><?php echo _('While they work or after'); ?></option>
+   </select><br/><i class="grey"><?php echo _('The assignment uses:'); ?> <?php echo Sanitize::encodeStringForDisplay($defaults['showwork']); ?></i></span><br class="form"/>
 
-<span class=form><?php echo _('Show hints and video/text buttons?'); ?></span><span class=formright>
+<span class=form><?php echo _('Hints, and video or text help'); ?></span><span class=formright>
     <label>
         <input type=checkbox class=showhintsdef name="showhintsusedef" value=1 <?php if ($line['showhints'] == -1) {echo 'checked';}?>>
-        <?php echo _('Use Default'); ?>
+        <?php echo _('Same as the assignment'); ?>
     </label>
     <span <?php if ($line['showhints'] == -1) {echo 'style="display:none"';}?>>
     <br/>
@@ -488,12 +484,12 @@ if (!isset($_GET['id']) || $beentaken) {
     <br/>
     <label>
         &nbsp; <input type=checkbox name="showhints4" value=4 <?php if ($line['showhints']&4) {echo 'checked';}?>>
-        <?php echo _('Written Examples'); ?>
+        <?php echo _('Written examples'); ?>
     </label>
     </span>
-    <br/><i class="grey"><?php echo _('Default:'); ?> <?php echo $defaults['showhints']; ?></i></span><br class="form"/>
+    <br/><i class="grey"><?php echo _('The assignment uses:'); ?> <?php echo $defaults['showhints']; ?></i></span><br class="form"/>
 
-<label for=rubric class=form><?php echo _('Use Scoring Rubric'); ?></label><span class=formright>
+<label for=rubric class=form><?php echo _('Rubric'); ?></label><span class=formright>
 <?php
 writeHtmlSelect('rubric', $rubric_vals, $rubric_names, $line['rubric']);
     echo " <a href=\"addrubric.php?cid=$cid&amp;id=new&amp;from=modq&amp;aid=" . Sanitize::encodeUrlParam($aid) . "&amp;qid=" . Sanitize::encodeUrlParam($_GET['id'] ?? '') . "\">" . _("Add new rubric") . "</a> ";
@@ -503,16 +499,16 @@ writeHtmlSelect('rubric', $rubric_vals, $rubric_names, $line['rubric']);
 <?php
 if (!$qingroup) {
 ?>
-<span class="form"><label for="ec"><?php echo _('Count as extra credit?');?></label></span>
+<span class="form"><label for="ec"><?php echo _('Extra credit');?></label></span>
 <span class=formright>
     <input type=checkbox value=1 name=ec id=ec <?php if ($line['extracredit'] > 0) { echo 'checked';} ?>>
 </span><br class="form"/>
 <?php
 }
 if (isset($_GET['qsetid'])) { //adding new question
-        echo "<label for=copies class=form>" . _("Number of copies of question to add:") . "</label><span class=formright><input type=text size=4 name=copies id=copies value=\"1\"/></span><br class=form />";
+        echo "<label for=copies class=form>" . _("How many copies to add") . "</label><span class=formright><input type=text size=4 name=copies id=copies value=\"1\"/></span><br class=form />";
     } else if (!$beentaken) {
-        echo "<label for=copies class=form>" . _("Number, if any, of additional copies to add to assessment:") . "</label><span class=formright><input type=text size=4 name=copies id=copies value=\"0\"/></span><br class=form />";
+        echo "<label for=copies class=form>" . _("How many more copies to add") . "</label><span class=formright><input type=text size=4 name=copies id=copies value=\"0\"/></span><br class=form />";
     }
     if ($line['fixedseeds'] == '') {
         echo '<span class="form"><button type="button" class="linkbutton" onclick="$(this).hide();$(\'.advanced\').show();return false">' . _('Advanced') . '</button></span><br class="form"/>';
@@ -522,7 +518,7 @@ if (isset($_GET['qsetid'])) { //adding new question
         echo 'style="display:none;"';
     }
     echo '>';
-    echo '<label for=fixedseeds class="form">' . _('Restricted question seed list:') . '</label>';
+    echo '<label for=fixedseeds class="form">' . _('Use only these versions (seed numbers)') . '</label>';
     echo '<span class="formright"><input size=30 name="fixedseeds" id="fixedseeds" value="' . $line['fixedseeds'] . '"/></span><br class="form"/>';
     echo '</div>';
     if ($line['fixedseeds'] != '' && isset($_GET['id'])) {
@@ -530,15 +526,15 @@ if (isset($_GET['qsetid'])) { //adding new question
     }
     if (isset($_GET['id'])) {
         echo '<div class="advanced" style="display:none">';
-        echo '<label for=replacementid class="form">' . _('Replace this question with question ID:') . ' ';
+        echo '<label for=replacementid class="form">' . _('Put another question in its place (question ID)') . ' ';
         if ($beentaken) {
-            echo '<br/><span class=noticetext>' . _('WARNING: This is NOT recommended. It will mess up the question for any student who has already attempted it, and any work they have done may look garbled when you view it') . '</span>';
+            echo '<br/><span class=noticetext>' . _('Better not: students who answered this question lose their work on it.') . '</span>';
         }
         echo '</label><span class="formright"><input size="7" name="replacementid" id="replacementid"/></span><br class="form"/>';
         echo '</div>';
     }
 
-    echo '<div class="submit"><input type="submit" value="' . _('Save Settings') . '"></div>';
+    echo '<div class="submit"><input type="submit" value="' . _('Save') . '"></div>';
     echo '</form>';
 }
 

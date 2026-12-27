@@ -7,7 +7,7 @@ require_once '../includes/checkdata.php';
 
 if (!isset($teacherid) && !isset($tutorid) && !isset($studentid)) {
 	 require_once "../header.php";
-	 echo sprintf(_("You are not enrolled in this course.  Please return to the %s Home Page%s and enroll"),"<a href=\"../index.php\">","</a>")."\n";
+	 echo sprintf(_("You are not enrolled in this class.  Please return to the %s Home Page%s and enroll"),"<a href=\"../index.php\">","</a>")."\n";
 	 require_once "../footer.php";
 	 exit;
 }
@@ -54,7 +54,7 @@ if (isset($_POST['message'])) {
 			}
 		}
 		if (!$allowed) {
-			echo _('You are not permitted to send a message to that user in this course.');
+			echo _('You are not permitted to send a message to that user in this class.');
 			exit;
 		}
 	}
@@ -249,7 +249,7 @@ if (isset($_POST['message'])) {
 	list($firstname, $lastname, $email) = $stm->fetch(PDO::FETCH_NUM);
 
 	if ($_GET['sendtype']=='msg') {
-		echo '<h1>'._('New Message').'</h1>';
+		echo '<h1>'._('New message').'</h1>';
 		$to = Sanitize::stripHtmlTags("$lastname, $firstname");
 	} else if ($_GET['sendtype']=='email') {
 		echo '<h1>'._('New Email').'</h1>';
@@ -275,7 +275,7 @@ if (isset($_POST['message'])) {
 		echo '</label><br/>';
 	}
 	if ($_GET['sendtype']=='msg') {
-		echo '<div class="submit"><input type="submit" value="'._('Send Message').'"></div>';
+		echo '<div class="submit"><input type="submit" value="'._('Send message').'"></div>';
 	} else if ($_GET['sendtype']=='email') {
 		echo '<div class="submit"><input type="submit" value="'._('Send Email').'"></div>';
 	}
