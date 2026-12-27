@@ -85,6 +85,7 @@
         :class = "[b.primary ? 'primary' : 'secondary', { 'stem-busy': b.busy, 'stem-check': b.name === 'check', 'stem-waits': b.pale }]"
         :role = "b.to ? 'link' : null"
         :data-enter = "b.enter ? '' : null"
+        :aria-describedby = "b.pale ? 'scoresays' + qn : null"
         :disabled = "b.waits && !canSubmit"
         @click = "b.press"
       >
@@ -95,15 +96,16 @@
         </span>
       </button>
       <span v-if="showSkip || showPrevious || askHref" class="submit-links">
-        <button v-if="showSkip" type="button" role="link" class="linkbutton" :disabled="held" @click="goTo(qn + 1)">
-          {{ $t('question-skip') }}
+        <button v-if="showSkip" type="button" role="link" class="linkbutton submit-skip" :disabled="held" @click="goTo(qn + 1)">
+          {{ $t(submitting && slowReply ? 'question-next' : 'question-skip') }}
         </button>
         <button v-if="showPrevious" type="button" role="link" class="linkbutton" :disabled="held" @click="goTo(qn - 1)">
           {{ $t('question-previous') }}
         </button>
         <a v-if="askHref" :href="askHref" target="help">{{ $t('helps-ask_about_question') }}</a>
       </span>
-      <span v-if="besideButtons" class="submit-says">{{ besideButtons }}</span>
+      <!-- while the answer is on its way, how many tries are left is not known: the words go, and their room stays -->
+      <span v-if="besideButtons" class="submit-says" :class="{ 'not-now': submitting }">{{ besideButtons }}</span>
     </div>
     <p v-if="previewGradeAppliedSeed !== null && previewGradeAppliedSeed === questionData.seed" role="status">
       Preview grade applied.
@@ -306,7 +308,7 @@ export default {
       }
       return [
         this.triesLeft,
-        this.homework && this.sendLabel === 'question-submit' && !(this.questionData.try > 0) ? this.$t('question-hands_in') : ''
+        this.homework && this.sendLabel === 'question-submit' && !(this.questionData.try > 0) ? this.$t('question-uses_try') : ''
       ].filter(Boolean).join(' ');
     },
     waitsForChange () {
@@ -433,6 +435,9 @@ export default {
     },
     submitting () {
       return store.turningIn || store.submittingQns.includes(this.qn);
+    },
+    slowReply () {
+      return store.slowReply;
     },
     held () {
       // the student waits for the result, but not for ever: over a slow connection they may go on

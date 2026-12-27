@@ -331,7 +331,7 @@ export default {
         this.$t('lti-userprefs'),
         store.APIbase + '../admin/ltiuserprefs.php?cid=' + store.cid + '&greybox=true',
         800, 'auto', true, 0, 0,
-        { label: 'Update Info', func: 'doSubmit' }
+        { label: 'Save', func: 'doSubmit' }
       );
     }
   },

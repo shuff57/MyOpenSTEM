@@ -4,6 +4,7 @@
   >
     <a v-if="skip && exitUrl" class="assess-back" :href="exitUrl" @click="leave" :aria-label="$t('assessment-back_to_course')">
       <icons name="left" size="medium" color="currentColor" alt="" />
+      <span class="assess-back-word" aria-hidden="true">{{ $t('assessment-back') }}</span>
     </a>
     <div class="assess-header-title" style="flex-grow: 1">
       <h1>{{ ainfo.name }}</h1>
@@ -16,7 +17,7 @@
         >
           {{ curScorePoints }}
         </span> <span v-if="!isDrill" class="med-left subdued">
-          {{ skip ? curStanding : curAnswered }}
+          {{ standing.said }}<template v-if="standing.again">{{ standing.between }}<span class="again-says"><span class="again-dot" aria-hidden="true"></span>{{ standing.again }}</span></template>
         </span>
       </div>
       <span
@@ -30,6 +31,8 @@
         :aria-label="progressLabel"
       >
         <span :style="{ width: progressPercent + '%' }"></span>
+        <!-- tried, and still to be put right: lighter, after what is done -->
+        <span v-if="triedPercent > 0" class="assess-progress-tried" :style="{ width: triedPercent + '%' }"></span>
       </span>
     </div>
 
@@ -213,28 +216,35 @@ export default {
       }
       return qAttempted;
     },
-    curAnswered () {
-      const nQuestions = this.ainfo.questions.length;
-      const answered = this.$t('header-answered', { n: this.qAttempted, tot: nQuestions });
-      return this.toRetry > 0
-        ? answered + ', ' + this.$t('header-to_retry', { n: this.toRetry })
-        : answered;
+    again () {
+      return this.toRetry > 0 ? this.$t('header-to_retry', { n: this.toRetry }) : '';
     },
-    curStanding () {
+    answered () {
+      return {
+        said: this.$t('header-answered', { n: this.qAttempted, tot: this.ainfo.questions.length }),
+        between: ', ',
+        again: this.again
+      };
+    },
+    standing () {
+      if (!this.skip) {
+        return this.answered;
+      }
       // homework counts what is right or out of tries, as its bar does, and a quiz what is answered
       const tot = this.ainfo.questions.length;
       if (this.ainfo.submitby === 'by_assessment') {
-        return this.qAttempted === tot && !store.turnInBelow // the bar with "Turn in" says it there
-          ? this.$t('header-ready_to_turn_in', { tot })
-          : this.$t('header-n_answered', { n: this.qAttempted, tot });
+        return {
+          said: this.qAttempted === tot && !store.turnInBelow // the bar with "Turn in" says it there
+            ? this.$t('header-ready_to_turn_in', { tot })
+            : this.$t('header-n_answered', { n: this.qAttempted, tot })
+        };
       }
       if (!this.ainfo.show_scores_during ||
         this.ainfo.questions.some(q => q.parts && Object.values(q.parts).some(part => part.req_manual))
       ) {
-        return this.curAnswered;
+        return this.answered;
       }
-      const done = this.$t('header-n_done', { n: this.progressValue, tot });
-      return this.toRetry > 0 ? done + ' · ' + this.$t('header-to_retry', { n: this.toRetry }) : done;
+      return { said: this.$t('header-n_done', { n: this.progressValue, tot }), between: ' · ', again: this.again };
     },
     toRetry () {
       // answered, marked not right, and still open
@@ -263,8 +273,14 @@ export default {
       }
       return Math.min(100, Math.round(100 * this.progressValue / this.progressMax));
     },
+    triedPercent () {
+      // the two together never pass the end of the bar
+      return this.isDrill || this.progressMax <= 0 ? 0
+        : Math.min(100 - this.progressPercent, Math.round(100 * this.toRetry / this.progressMax));
+    },
     progressLabel () {
-      return this.isDrill ? this.drillsCompletedLabel : this.skip ? this.curStanding : this.curAnswered;
+      const { said, between, again } = this.standing;
+      return this.isDrill ? this.drillsCompletedLabel : again ? said + between + again : said;
     },
     isDrill () {
       return this.ainfo.displaymethod === 'drill';

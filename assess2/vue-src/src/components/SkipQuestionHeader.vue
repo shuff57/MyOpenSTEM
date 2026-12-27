@@ -17,6 +17,7 @@
                 <span class="sr-only">{{ stepName(option) }}</span>
                 <span aria-hidden="true">{{ option.dispqn === 0 ? 'i' : option.dispqn }}</span>
                 <span v-if="stepMark(option) === 'again'" class="qstep-mark qstep-again" aria-hidden="true"></span>
+                <span v-else-if="stepMark(option) === 'answered'" class="qstep-mark qstep-written" aria-hidden="true"></span>
                 <icons v-else-if="STEP_ICONS[stepMark(option)]" :name="STEP_ICONS[stepMark(option)]" color="currentColor" alt="" class="qstep-mark" :class="'qstep-' + stepMark(option)" />
                 <span v-if="stepMark(option)" class="sr-only">{{ $t(STEP_WORDS[stepMark(option)] || 'icons-' + stepMark(option)) }}</span>
               </router-link>
@@ -113,7 +114,7 @@ export default {
   data: function () {
     return {
       // on a number button a mark is small and quiet; the question itself says right or wrong in colour. The tick is
-      // for a right answer only; one with no right or wrong to show fills its button instead
+      // for a right answer only; one with no right or wrong to show fills its button and has a pencil
       STEP_ICONS: { correct: 'tick', incorrect: 'cross', partial: 'partial', partattempted: 'partattempted', waiting: 'timer' },
       STEP_WORDS: { answered: 'qdetails-answered', waiting: 'qdetails-awaiting_grade', again: 'question-try_again' }
     };
@@ -352,6 +353,21 @@ export default {
   height: 13px;
   margin: 0;
   stroke-width: 3;
+}
+/* a pencil: written, and nobody has said yet whether it is right */
+.qstep .qstep-written {
+  top: 4px;
+  right: 4px;
+  width: 11px;
+  height: 11px;
+  background: currentColor;
+  clip-path: polygon(74% 0, 100% 26%, 90% 36%, 64% 10%, 58% 16%, 84% 42%, 28% 98%, 0 100%, 2% 72%);
+}
+@media (forced-colors: active) {
+  .qstep :is(.qstep-again, .qstep-written) {
+    forced-color-adjust: none;
+    background: LinkText;
+  }
 }
 #app .qsteps.sending .qstep {
   opacity: .5;
