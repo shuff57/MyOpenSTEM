@@ -797,6 +797,236 @@
     widgets.push({ root: root, sync: sync });
   }
 
+  /* ---------- probability ---------- */
+
+  // Match by visible label, since the engine may shuffle choices separately in every part.
+  var regions = ['A only', 'Both', 'B only', 'Neither'];
+  function regionIndex(node) {
+    return regions.indexOf(node.textContent.trim());
+  }
+
+  function probabilityWidget(root, sync, controls) {
+    root.setAttribute('data-stem', '1');
+    controls.forEach(function (input) {
+      watch(input, sync);
+      input.addEventListener('input', sync);
+    });
+    sync();
+    widgets.push({ root: root, sync: sync });
+  }
+
+  function picks(root) {
+    return Array.from(root.querySelectorAll('input[type="radio"], input[type="checkbox"]'));
+  }
+
+  // Four disjoint paths, including the outside of both circles. The same geometry works
+  // for shading an event, sorting outcomes, and inspecting the values entered below.
+  function vennCanvas(activate) {
+    var panel = make('div', 'stem-venn-panel');
+    var svg = draw(panel, 'svg', { viewBox: '0 0 400 270', role: 'group', 'aria-label': t('Venn diagram') });
+    var left = 'M200 26 A106 106 0 1 0 200 202 ';
+    var right = 'A106 106 0 1 0 200 26 ';
+    var paths = [left + 'A106 106 0 0 1 200 26Z',
+      'M200 26 A106 106 0 0 1 200 202 A106 106 0 0 1 200 26Z',
+      'M200 202 ' + right + 'A106 106 0 0 1 200 202Z',
+      'M1 1 H399 V269 H1 Z ' + left + right + 'Z'];
+    var zones = paths.map(function (d, i) {
+      var x = [96, 200, 304, 200][i], y = i === 3 ? 244 : 114;
+      var g = draw(svg, 'g', { 'class': 'stem-zone', role: 'button', tabindex: 0 });
+      draw(g, 'path', { d: d, 'fill-rule': 'evenodd' });
+      var title = draw(g, 'text', { x: x, y: y - 5 }, t(regions[i]));
+      var value = draw(g, 'text', { x: x, y: y + 17, 'class': 'stem-zone-value' });
+      function press() {
+        if (g.getAttribute('aria-disabled') !== 'true') { activate(i); }
+      }
+      g.addEventListener('click', press);
+      g.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(); }
+      });
+      return function (detail, pressed, disabled, input) {
+        value.textContent = detail;
+        title.setAttribute('dy', detail ? 0 : 11);
+        g.setAttribute('aria-label', t(regions[i]) + (detail ? ', ' + detail : ''));
+        g.setAttribute('aria-disabled', String(disabled));
+        g.setAttribute('tabindex', disabled ? '-1' : '0');
+        if (pressed !== null) { g.setAttribute('aria-pressed', String(pressed)); }
+        if (input) { mirror(input, g); }
+      };
+    });
+    return { panel: panel, zones: zones };
+  }
+
+  function shadeVenn(root) {
+    var controls = picks(root);
+    if (controls.length !== 4 || !controls.every(function (c) { return c.labels.length; })) { return; }
+    var ordered = [];
+    controls.forEach(function (c) { ordered[regionIndex(c.labels[0])] = c; });
+    if (ordered.filter(Boolean).length !== 4) { return; }
+    var ui = vennCanvas(function (i) { ordered[i].click(); });
+    root.prepend(ui.panel);
+    probabilityWidget(root, function () {
+      ordered.forEach(function (input, i) {
+        ui.zones[i](input.checked ? '✓' : '', input.checked, input.disabled, input);
+      });
+    }, controls);
+  }
+
+  function sortVenn(root) {
+    var items = Array.from(root.children).filter(function (el) { return el.querySelector('select'); });
+    var selects = items.map(function (el) { return el.querySelector('select'); });
+    if (!items.length || !items.every(function (el, i) {
+      var options = Array.from(selects[i].options).map(regionIndex);
+      return el.querySelector('b') && regions.every(function (_, j) { return options.includes(j); });
+    })) { return; }
+    var active = -1;
+    var selecting = false;
+    var tray = make('div', 'stem-outcomes');
+    var hint = make('div', 'stem-prob-hint');
+    hint.setAttribute('aria-live', 'polite');
+    var names = items.map(function (el) { return el.querySelector('b').textContent.trim(); });
+    var tiles = selects.map(function (sel, i) {
+      sel.setAttribute('data-stem', '1');
+      sel.setAttribute('aria-label', names[i]);
+      var button = make('button', 'stem-outcome');
+      button.type = 'button';
+      button.appendChild(make('b', '', names[i]));
+      button.appendChild(make('small'));
+      button.addEventListener('click', function () { active = i; selecting = true; sync(); });
+      tray.appendChild(button);
+      return button;
+    });
+    var ui = vennCanvas(function (j) {
+      if (active < 0 || selects[active].disabled) { return; }
+      var select = selects[active];
+      var option = Array.from(select.options).find(function (o) { return regionIndex(o) === j; });
+      selecting = false;
+      choose(select, option.value);
+      active = selects.findIndex(function (s) { return !s.disabled && !filled(s); });
+      sync();
+    });
+    function sync() {
+      if (!selecting || active < 0 || selects[active].disabled) {
+        active = selects.findIndex(function (s) { return !s.disabled && !filled(s); });
+      }
+      var placed = [[], [], [], []];
+      selects.forEach(function (sel, i) {
+        var dest = sel.selectedIndex < 0 ? -1 : regionIndex(sel.options[sel.selectedIndex]);
+        if (dest >= 0) { placed[dest].push(names[i]); }
+        tiles[i].lastChild.textContent = dest < 0 ? '—' : t(regions[dest]);
+        tiles[i].setAttribute('aria-pressed', String(active === i));
+        tiles[i].disabled = sel.disabled;
+        mirror(sel, tiles[i]);
+      });
+      hint.textContent = active >= 0 ? t('Choose a region for') + ' ' + names[active] + '.' :
+        (selects.every(function (s) { return s.disabled; }) ? '' : t('Select an outcome to move it.'));
+      placed.forEach(function (list, i) {
+        var text = list.join(', ');
+        ui.zones[i](text.length > (i === 1 ? 8 : 11) ? list.length + ' ' + t('items') : text, null, active < 0);
+      });
+    }
+    var details = make('details', 'stem-prob-details');
+    details.appendChild(make('summary', '', t('Edit as a list')));
+    items.forEach(function (el) { details.appendChild(el); });
+    root.append(tray, hint, ui.panel, details);
+    probabilityWidget(root, sync, selects);
+  }
+
+  function fillVenn(root) {
+    var boxes = Array.from(root.querySelectorAll('input[type="text"], input[data-mq]'));
+    if (boxes.length !== 4) { return; }
+    var ui = vennCanvas(function (i) {
+      var editable = boxes[i].parentNode.querySelector('.mq-editable-field textarea');
+      (editable || boxes[i]).focus();
+    });
+    root.prepend(ui.panel);
+    boxes.forEach(function (input, i) { input.setAttribute('aria-label', t(regions[i])); });
+    probabilityWidget(root, function () {
+      boxes.forEach(function (input, i) {
+        var s = input.value.trim();
+        ui.zones[i](s.length > 8 ? s.slice(0, 7) + '…' : s || '—', null, input.disabled || input.readOnly, input);
+      });
+    }, boxes);
+  }
+
+  // Preserve the actual fields (including equation editors, marks and tips) in the branches.
+  function probabilityTree(root) {
+    var nodes = Array.from(root.children).filter(function (el) { return el.matches('div') && el.querySelector('input[type="text"], input[data-mq]'); });
+    if (![6, 8].includes(nodes.length) || !nodes.every(function (n) { return n.querySelector('b'); })) { return; }
+    var depth = (nodes.length - 2) / 2;
+    var panel = make('div', 'stem-tree-grid');
+    var lines = draw(panel, 'svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+    draw(lines, 'path', { d: 'M27 25 L3 50 L27 75' });
+    nodes.forEach(function (el, i) {
+      var first = i < 2;
+      var parent = Math.floor((i - 2) / depth);
+      var row = first ? i * depth + 1 : i - 1;
+      el.classList.add('stem-branch');
+      el.style.gridRow = row + ' / span ' + (first ? depth : 1);
+      el.style.gridColumn = first ? 1 : 2;
+      var label = el.querySelector('b').textContent.trim();
+      if (!first) {
+        draw(lines, 'line', { x1: 34, y1: 25 + 50 * parent, x2: 80, y2: 50 * (row - 0.5) / depth });
+        label += ' ' + t('given') + ' ' + nodes[parent].querySelector('b').textContent.trim();
+      }
+      el.querySelector('input[type="text"], input[data-mq]').setAttribute('aria-label', t('Probability of') + ' ' + label);
+      panel.appendChild(el);
+    });
+    root.prepend(panel);
+    root.setAttribute('data-stem', '1');
+  }
+
+  function selectCells(root) {
+    var controls = picks(root), rows = [], cols = [], grid = new Map();
+    if (!controls.length || !controls.every(function (input) {
+      var label = input.labels[0];
+      var m = label && label.textContent.trim().match(/^([^/]+?)\s*\/\s*([^/]+?)\s*\(([^()]+)\)$/);
+      if (!m) { return false; }
+      if (!rows.includes(m[1])) { rows.push(m[1]); }
+      if (!cols.includes(m[2])) { cols.push(m[2]); }
+      grid.set(m[1] + '/' + m[2], { input: input, text: m[3] });
+      return true;
+    }) || grid.size !== controls.length || grid.size !== rows.length * cols.length || rows.length < 2 || cols.length < 2) { return; }
+    var table = make('table', 'stats stem-select-table');
+    var head = table.createTHead().insertRow();
+    head.appendChild(make('td'));
+    cols.forEach(function (col) { head.appendChild(make('th', '', col)).scope = 'col'; });
+    var body = table.createTBody();
+    rows.forEach(function (row) {
+      var tr = body.insertRow();
+      tr.appendChild(make('th', '', row)).scope = 'row';
+      cols.forEach(function (col) {
+        var cell = grid.get(row + '/' + col);
+        var b = make('button', 'stem-cell', cell.text);
+        b.type = 'button';
+        b.setAttribute('aria-label', row + ', ' + col + ', ' + cell.text);
+        b.addEventListener('click', function () { cell.input.click(); });
+        tr.insertCell().appendChild(b);
+        cell.button = b;
+      });
+    });
+    root.prepend(table);
+    probabilityWidget(root, function () {
+      grid.forEach(function (cell) {
+        cell.button.setAttribute('aria-pressed', String(cell.input.checked));
+        cell.button.disabled = cell.input.disabled;
+        mirror(cell.input, cell.button);
+      });
+    }, controls);
+  }
+
+  function fillTable(table) {
+    if (!table.rows.length) { return; }
+    table.classList.add('stats');
+    table.querySelectorAll('td input[type="text"], td input[data-mq]').forEach(function (input) {
+      var cell = input.closest('td');
+      var header = table.rows[0].cells[cell.cellIndex];
+      if (header) {
+        input.setAttribute('aria-label', cell.parentNode.cells[0].textContent.trim() + ', ' + header.textContent.trim());
+      }
+    });
+    alignTable(table);
+  }
+
   /* ---------- lists of choices as cards ---------- */
 
   function choiceCards(ul) {
@@ -829,6 +1059,12 @@
   function enhance() {
     var d = document;
     each(d, '[id^="qnwrap"]:not([data-stem])', buildMatching);
+    each(d, '.question .stem-venn:not([data-stem])', shadeVenn);
+    each(d, '.question .stem-sortvenn:not([data-stem])', sortVenn);
+    each(d, '.question .stem-fillvenn:not([data-stem])', fillVenn);
+    each(d, '.question .stem-probtree:not([data-stem])', probabilityTree);
+    each(d, '.question .stem-cells:not([data-stem])', selectCells);
+    each(d, '.question .stem-contingency:not([data-stem])', fillTable);
     each(d, '.question select[name^="qn"]:not([data-stem])', buildChoice);
     each(d, '.question .stem-graph:not([data-stem])', buildGraph);
     each(d, '.question ul.nomark:not([data-stem])', chipList);

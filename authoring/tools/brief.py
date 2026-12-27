@@ -141,10 +141,12 @@ def write_brief(work, writer, ids):
             if t not in types:
                 types.append(t)
         figures += [f'figures/{f}' for f in figure.split(',') if f not in ('-', '') and f'figures/{f}' not in figures]
-    # a source that asks for a drawing gets the build-a-graph guide, whatever figure the plan named
-    if any(re.search(r'\b(draw|construct|sketch|plot)\b', read(f'{work}/items/{m}.md'), re.I)
-           for i in ids for m in runs.get(i, [i])):
+    # Include drawing instructions even when only a later member of a linked run asks for them.
+    source = '\n'.join(read(f'{work}/items/{m}.md') for i in ids for m in runs.get(i, [i]))
+    if re.search(r'\b(draw|construct|sketch|plot)\b', source, re.I):
         figures.append('build')
+    if re.search(r'\b(venn|probability trees?|tree diagrams?|contingency tables?|two[- ]way tables?)\b', source, re.I):
+        figures.append('probability')
     scratch = f'{work}/scratch/{writer}'
     os.makedirs(scratch, exist_ok=True)
     sections = sorted({manifest(work)[i] for i in ids})
