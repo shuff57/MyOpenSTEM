@@ -1,10 +1,10 @@
-/* course/listusers.php: the bar for ticked students, and on a phone the Sort list and the Select button. */
+/* course/listusers.php: the bar for ticked students, and on a phone the Sort list and choosing several students. */
 (function () {
 	var form = document.getElementById('qform');
 	var table = document.getElementById('myTable');
 	var bar = form.querySelector('.stem-roster-bar');
 	var all = document.getElementById('stemtickall');
-	var pick = form.querySelector('.stem-roster-pick');
+	var pick = document.querySelector('.stem-roster-pick > a'); // in the page's More menu, on a phone
 	var sort = document.getElementById('stem-roster-sort');
 
 	function boxes() { return Array.prototype.slice.call(form.querySelectorAll('input[name="checked[]"]')); }
@@ -38,15 +38,23 @@
 
 	function selecting(on) {
 		form.classList.toggle('stem-selecting', on);
-		pick.setAttribute('aria-pressed', on);
-		pick.textContent = on ? pick.dataset.done : pick.dataset.pick;
 		if (!on) {
 			boxes().forEach(function (box) { box.checked = false; });
 		}
 		update();
 	}
-	pick.dataset.pick = pick.textContent;
-	pick.addEventListener('click', function () { selecting(!form.classList.contains('stem-selecting')); });
+	if (pick) {
+		pick.addEventListener('click', function (event) {
+			event.preventDefault();
+			pick.closest('details').open = false;
+			selecting(true);
+			boxes()[0].focus();
+		});
+	}
+	bar.querySelector('.stem-roster-done').addEventListener('click', function () {
+		selecting(false);
+		if (pick) { pick.closest('details').querySelector('summary').focus(); }
+	});
 	// coming back with Back: the browser keeps the ticks
 	selecting(boxes().some(function (box) { return box.checked; }));
 	if (show) { narrow(); }

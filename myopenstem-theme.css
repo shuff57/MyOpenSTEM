@@ -161,6 +161,12 @@ html:has(:is(.stem-save-bar, .stem-bottom-bar)) {
     display: none;
 }
 
+/* the small lines of a heading stay under its name */
+.stem-gb-sub,
+.stem-gb-done {
+    display: block;
+}
+
 :is(.stem-help, .stem-work-past, .stem-join-own) > summary > h2 {
     display: inline;
 }
@@ -173,8 +179,19 @@ html:has(:is(.stem-save-bar, .stem-bottom-bar)) {
     list-style: none;
 }
 
+/* the gradebook's overall grade: the percent at the end, and before it the points and what is still to grade */
+#myTable td.stem-gb-total > div {
+    display: flex;
+    flex-flow: row-reverse wrap;
+    gap: 0 .6rem;
+}
+
+#myTable td.stem-gb-total > div > span {
+    white-space: nowrap;
+}
+
 /* the steps carry their own numbers */
-.stem-setup ol {
+.stem-setup-rows {
     list-style: none;
 }
 

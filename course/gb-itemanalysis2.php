@@ -75,29 +75,26 @@
     echo "<div class=breadcrumb>$breadcrumbbase ";
     if (empty($_COOKIE['fromltimenu'])) {
         echo " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
-        echo "<a href=\"gradebook.php?stu=0&cid=$cid\">Gradebook</a> &gt; ";
     }
     if ($stu==-1) {
+		echo "<a href=\"gradebook.php?stu=0&cid=$cid\">Gradebook</a> &gt; ";
 		echo "<a href=\"gradebook.php?stu=$stu&cid=$cid\">Averages</a> &gt; ";
-	} else if ($from=='isolate') {
-		echo "<a href=\"isolateassessgrade.php?cid=$cid&aid=$aid\">View Scores</a> &gt; ";
 	} else if ($from=='gisolate') {
 		echo "<a href=\"isolateassessbygroup.php?cid=$cid&aid=$aid\">View Group Scores</a> &gt; ";
 	}
 	echo _('Results by question'), "</div>";
 
-	echo '<div class="cpmid"><a href="isolateassessgrade.php?cid='.$cid.'&amp;aid='.$aid.'">View Score List</a> | ';
-    if ($showpartdets) {
-        echo '<a href="gb-itemanalysis2.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.Sanitize::encodeStringForDisplay($from).'">';
-        echo _('Hide Part Details') . '</a>';
-    } else {
-        echo '<a href="gb-itemanalysis2.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.Sanitize::encodeStringForDisplay($from).'&amp;partdetails=true">';
-        echo _('Show Part Details') . '</a>';
-    }
-
-    echo '</div>';
-
-	echo '<div id="headergb-itemanalysis" class="pagetitle"><h1>'._('Results by question').': ';
+	require_once '../includes/stemassignment.php';
+	if ($isteacher) { // the same page as Results, read the other way
+		$stm = $DBH->prepare("SELECT name,avail,startdate,enddate,date_by_lti,ver,submitby,password,ptsposs,itemorder,
+			EXISTS(SELECT 1 FROM imas_assessment_records AS r JOIN imas_students AS s ON s.userid=r.userid AND s.courseid=a.courseid WHERE r.assessmentid=a.id) AS taken
+			FROM imas_assessments AS a WHERE id=?");
+		$stm->execute([$aid]);
+		$stemRow = $stm->fetch(PDO::FETCH_ASSOC);
+		echo stemAssignmentHead($cid, $aid, $stemRow, 'results', ['taken' => $stemRow['taken'], 'empty' => $stemRow['itemorder'] === '']);
+	} else {
+		echo '<div id="headergb-itemanalysis" class="pagetitle"><h1>', Sanitize::encodeStringForDisplay($aname), '</h1></div>';
+	}
 
 	$qtotal = array();
 	$qcnt = array();
@@ -115,8 +112,6 @@
     $parttries = array();
     $partcounts = array();
     $studentsStartedAssessment = 0;
-	echo Sanitize::encodeStringForDisplay($aname) . '</h1></div>';
-
 
 	$itemarr = array();
 	$itemnum = array();
@@ -295,14 +290,19 @@
 
 	$notstarted = $totstucnt - $studentsStartedAssessment;
 	$nonstartedper = ($totstucnt>0) ? round(100*$notstarted/$totstucnt,1) : 0;
+	echo '<div class="stem-who-sum">';
 	if ($notstarted==0) {
-		echo '<p>All students have started this assessment. ';
+		echo '<p>', _('Everyone has started.');
 	} else {
-		echo "<p><button type=\"button\" class=\"linkbutton\" onclick=\"GB_show('Not Started','gb-itemanalysisdetail2.php?cid=$cid&aid=$aid&type=notstart',500,300);return false;\">$notstarted student".($notstarted>1?'s':'')."</button> ($nonstartedper%) ".($notstarted>1?'have':'has')." not started this assessment.  They are not included in the numbers below. ";
+		echo "<p><button type=\"button\" class=\"linkbutton\" onclick=\"GB_show('Not Started','gb-itemanalysisdetail2.php?cid=$cid&aid=$aid&type=notstart',500,300);return false;\">",
+			sprintf(ngettext('%d student', '%d students', $notstarted), $notstarted), "</button> ($nonstartedper%) ",
+			ngettext('has not started and is left out of these numbers.', 'have not started and are left out of these numbers.', $notstarted);
 	}
-	echo '</p>';
+	echo '</p>', stemResultsSwitch($cid, $aid, 'gb-itemanalysis2.php', true), '</div>';
+	echo '<p><a href="gb-itemanalysis2.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.Sanitize::encodeStringForDisplay($from).($showpartdets ? '' : '&amp;partdetails=true').'">',
+		$showpartdets ? _('Hide Part Details') : _('Show Part Details'), '</a></p>';
 	//echo '<a href="isolateassessgrade.php?cid='.$cid.'&aid='.$aid.'">View Score List</a>.</p>';
-	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261224\"></script>\n";
+	echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261229\"></script>\n";
 	echo '<div class="report-scroll" role="region" tabindex="0" aria-label="'._('Item analysis results').'">';
 	echo "<table class=gb id=myTable><thead>"; //<tr><td>Name</td>\n";
 	echo "<tr><th scope=\"col\"># <span class=\"sr-only\">Question Number</span></th><th scope=\"col\">Question</th><th scope=\"col\">Grade</th>";

@@ -186,9 +186,9 @@
 	}
 	
 	$itemAnalysisPage = $aver > 1 ? 'gb-itemanalysis2.php' : 'gb-itemanalysis.php';
-	$stemByQuestion = '<a class="abutton" href="'.$itemAnalysisPage.'?cid='.$cid.'&amp;aid='.$aid.'">'._('Results by question').'</a>';
+	require_once '../includes/stemassignment.php';
+	$stemByQuestion = stemResultsSwitch($cid, $aid, $itemAnalysisPage);
 	if ($isteacher) {
-		require_once '../includes/stemassignment.php';
 		$stm = $DBH->prepare("SELECT name,avail,startdate,enddate,date_by_lti,ver,submitby,password,ptsposs,itemorder,
 			EXISTS(SELECT 1 FROM imas_assessment_records AS r JOIN imas_students AS s ON s.userid=r.userid AND s.courseid=a.courseid WHERE r.assessmentid=a.id)
 			OR EXISTS(SELECT 1 FROM imas_assessment_sessions AS o JOIN imas_students AS s ON s.userid=o.userid AND s.courseid=a.courseid WHERE o.assessmentid=a.id) AS taken
@@ -200,7 +200,7 @@
 		echo '<div id="headerisolateassessgrade" class="pagetitle"><h1>', Sanitize::encodeStringForDisplay($name), '</h1></div>';
 	}
 	if ($aver <= 1) { // the old player has no line of its own to put it on
-		echo '<p>', $stemByQuestion, '</p>';
+		echo '<div class="stem-who-sum">', $stemByQuestion, '</div>';
 	}
 
 	ob_start(); // shown under the scores: who has finished comes first
@@ -398,7 +398,6 @@
 			$stemMay['grade'] = count($groups['grade']) == 0 ? '' : stemGradeButton(array_filter(stemWaitingList($cid), function ($item) use ($aid, $names) {
 				return $item['aid'] == $aid && isset($names[$item['uid']]);
 			}), $cid, '../', 'abutton primary');
-			$stemMay['said'] = $secfilter == -1; // one section's numbers are not the ones in the head
 		}
 		echo stemGroupList($groups, $names, $detail, $stemWhen, "../assess2/gbviewassess.php?cid=$cid&aid=$aid&from=isolate", $stemScores, $stemFacts, $stemMay);
 		//opened already when the teacher has just changed what the table shows, or there's work to submit
@@ -416,7 +415,7 @@
 	}
 	echo '<form method="post" id="sform" action="isolateassessgrade.php?cid='.$cid.'&aid='.$aid.'">';
 
-    echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261224\"></script>\n";
+    echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261229\"></script>\n";
     
     
     if ($isteacher || ($istutor && ($tutoredit&1) == 1)) {

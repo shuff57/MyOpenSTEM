@@ -16,6 +16,11 @@ body:has(.stem-home) {
     gap: 0 1.5rem;
 }
 
+/* no old row of links beside the title: it has the whole line */
+.stem-home-top:not(:has(> #homelinkbox)) {
+    display: block;
+}
+
 .stem-home #headerhome {
     grid-area: title;
     padding: 0;
@@ -60,17 +65,14 @@ body:has(.stem-home) {
 
 .stem-home .block {
     margin: 0;
-    padding: .9rem 1rem;
-    border: 1px solid var(--stem-border);
-    border-radius: var(--stem-panel-radius) var(--stem-panel-radius) 0 0;
-    background: var(--stem-tint);
-    color: var(--stem-ink);
+    padding: 0 0 .5rem;
 }
 
 .stem-home .block h2 {
     margin: 0;
-    font-size: 1.0625rem;
+    font-size: 1.25rem;
 }
+
 .stem-home .stem-course-list-heading {
     display: flex;
     flex-wrap: wrap;
@@ -87,8 +89,7 @@ body:has(.stem-home) {
     margin: 0 0 1rem;
     padding: .75rem 1rem;
     border: 1px solid var(--stem-border);
-    border-top: 0;
-    border-radius: 0 0 var(--stem-panel-radius) var(--stem-panel-radius);
+    border-radius: var(--stem-panel-radius);
     background: var(--stem-surface);
     overflow-wrap: anywhere;
 }
@@ -139,7 +140,7 @@ body:has(.stem-home) {
     text-decoration: underline;
 }
 
-.stem-home .courselist > li > :is(.stem-class-status, .noticetext) {
+.stem-home .courselist > li > :is(.stem-class-status, .noticetext, .stem-setup-rows) {
     position: relative;
     z-index: 1;
 }
@@ -162,54 +163,9 @@ body:has(.stem-home) {
     display: inline;
 }
 
-.stem-home .stem-class-steps {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .25rem 1.75rem;
-    margin: .75rem 0 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: step;
-}
-
-@media (max-width: 640px) {
-    .stem-home .stem-class-steps {
-        flex-direction: column;
-    }
-}
-
-.stem-home .stem-class-steps > li {
-    display: flex;
-    align-items: center;
-    gap: .5rem;
-    color: var(--stem-muted);
-    counter-increment: step;
-}
-
-.stem-home .stem-class-steps > li::before {
-    content: counter(step) / "";
-    flex: none;
-    display: inline-grid;
-    place-items: center;
-    inline-size: 1.5rem;
-    block-size: 1.5rem;
-    border: 1px solid var(--stem-control-border, currentColor);
-    border-radius: 50%;
-    font-size: .875rem;
-    font-weight: 600;
-}
-
-.stem-home .stem-class-steps > [aria-current]::before {
-    border-color: var(--stem-action);
-    background: var(--stem-action);
-    color: #fff;
-}
-
-.stem-home .stem-class-steps > .stem-step-done::before {
-    content: "\2713" / "";
-    border-color: var(--stem-ok, #2b6b3f);
-    background: var(--stem-ok, #2b6b3f);
-    color: #fff;
+.stem-home .courselist .stem-bar {
+    max-inline-size: 20rem;
+    margin-block: .5rem 0;
 }
 
 .stem-home .courselist .coursedd {
@@ -231,35 +187,22 @@ body:has(.stem-home) {
     white-space: nowrap;
 }
 
+.stem-home .courselist .stem-class-options > .stem-tool-panel {
+    inline-size: 14rem;
+    text-align: start;
+}
+
+.stem-home .courselist .stem-class-options li > a {
+    font-family: inherit;
+}
+
 .stem-home .courselist .stem-class-status {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: .5rem .75rem;
+    gap: .5rem;
     max-inline-size: fit-content;
     margin-block-start: .75rem;
-}
-
-/* the class's three pages, straight from here */
-.stem-home .stem-class-places {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 1.5rem;
-    inline-size: fit-content;
-    margin-block-start: .25rem;
-}
-
-.stem-home .stem-class-places > a {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: var(--stem-control-height);
-    text-decoration-line: none;
-}
-
-.stem-home .stem-class-places > a:hover {
-    text-decoration-line: underline;
 }
 
 .stem-home .stem-course-links {
@@ -295,7 +238,7 @@ body:has(.stem-home) {
 }
 
 .stem-home .stem-class-status a.abutton {
-    margin-block: 0;
+    margin: 0;
 }
 
 /* nothing under the last class: the card ends as it begins */
@@ -315,12 +258,8 @@ body:has(.stem-home) {
     top: 0;
 }
 
-.stem-home .courselist > li:last-child:is(:has(.stem-class-status, .stem-class-steps)) {
+.stem-home .courselist > li:last-child:is(:has(.stem-class-status, .stem-setup-rows)) {
     padding-block-end: .25rem;
-}
-
-.stem-home .courselist > li:last-child:has(.stem-class-places) {
-    padding-block-end: 0;
 }
 
 .stem-home .stem-course-links:not(:has(a[href]:not([style*="none"] a))) {
@@ -328,18 +267,23 @@ body:has(.stem-home) {
 }
 
 /* a student's classes: rows like the work above them, not a panel */
-.stem-home-student .block.stem-course-list-heading {
-    padding: 0 0 .5rem;
-    border: 0;
-    background: none;
-}
-
-.stem-home-student .block.stem-course-list-heading h2 {
-    font-size: 1.25rem;
-}
-
 .stem-home-student .blockitems {
     padding-block: 0;
-    border-block-start: 1px solid var(--stem-border);
-    border-radius: var(--stem-panel-radius);
+}
+
+/* "Add class" keeps its place beside the title on a phone too */
+.stem-home #headerhome > .stem-title-actions {
+    flex-flow: row nowrap;
+    inline-size: auto;
+    margin-block-end: 0;
+}
+
+@media (max-width: 480px) {
+    .stem-paper-shell .stem-home #headerhome > .stem-title-actions {
+        margin-block: calc(var(--stem-title-top, 2rem) + (var(--stem-title-size) * 1.2 - var(--stem-control-height)) / 2) 0;
+    }
+
+    .stem-home #headerhome > h1 {
+        flex-basis: 8rem;
+    }
 }

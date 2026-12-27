@@ -937,7 +937,7 @@ if (isset($searchtype)) {
 		require_once('../includes/questionsearch.php');
 		outputSearchUI($searchtype, $searchterms, $search_results);
 
-		echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261224\"></script>\n";
+		echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261229\"></script>\n";
 		echo "<form id=\"selq\" method=post action=\"manageqset.php?cid=$cid\">\n";
 		//echo "Check/Uncheck All: <input type=\"checkbox\" name=\"ca2\" value=\"1\" onClick=\"chkAll(this.form, 'nchecked[]', this.checked)\">\n";
 		echo '<div class="stickyonscroll">Check: <button type="button" class="linkbutton" onclick="return chkAllNone(\'selq\',\'nchecked[]\',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'selq\',\'nchecked[]\',false)">None</button> ';

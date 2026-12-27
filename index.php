@@ -70,11 +70,11 @@ $placeinhead = '
    #homefullwidth { clear: both;}
   </style>';
 if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=122701\">\n";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=122802\">\n";
 }
 $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/onboarding/tour.css?v=4\">\n";
 $placeinhead .= "<script defer src=\"$staticroot/javascript/onboarding.js?v=4\"></script>\n";
-$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261224\"></script>\n";
+$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261229\"></script>\n";
 if ($showpostsgadget) {
 	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/forumthreadcache.js?v=090226\"></script>\n";
 }
@@ -86,8 +86,9 @@ if ($myrights>15) {
   function named(menu, el) { return $(menu).find(".sr-only").text(function(n, words) { return words.replace("STEMNAME", function() { return $(el).children("a").first().text(); }); }).end(); }
   $(".courselist-teach li[data-cid]:not(.coursegroup)").css("clear","both").each(function (i,el) {
   	var cid = $(el).attr("data-cid");
+  	var places = \' <li><a href="course/listusers.php?cid=\'+cid+\'">'._('Students').'</a></li> <li><a href="course/gradebook.php?cid=\'+cid+\'">'._('Gradebook').'</a></li>\';
   	if ($(el).attr("data-isowner")=="true" && '.($myrights>39?'true':'false').') {
-  		var thishtml = html + \' <li><a href="admin/forms.php?from=home&action=modify&id=\'+cid+\'">'._('Settings').'</a></li>\';
+  		var thishtml = html + places + \' <li><a href="admin/forms.php?from=home&action=modify&id=\'+cid+\'">'._('Settings').'</a></li>\';
   		thishtml += \' <li><a href="#" onclick="hidefromcourselist(this,\'+cid+\',\\\'teach\\\');return false;">'._('Hide from class list').'</a></li>\';
   		thishtml += \' <li><a href="admin/addremoveteachers.php?from=home&id=\'+cid+\'">'._('Add/remove teachers').'</a></li>\';
   		thishtml += \' <li><a href="admin/transfercourse.php?from=home&id=\'+cid+\'">'._('Transfer ownership').'</a></li>\';
@@ -97,7 +98,7 @@ if ($myrights>15) {
   		thishtml += \'</ul></div>\';
   		$(el).append(named(thishtml, el));
   	} else if ($(el).attr("data-isowner")!="true") {
-  		var thishtml = html + \' <li><a href="#" onclick="hidefromcourselist(this,\'+cid+\',\\\'teach\\\');return false;">'._('Hide from class list').'</a></li>\';
+  		var thishtml = html + places + \' <li><a href="#" onclick="hidefromcourselist(this,\'+cid+\',\\\'teach\\\');return false;">'._('Hide from class list').'</a></li>\';
   		thishtml += \' <li><a href="#" onclick="removeSelfAsCoteacher(this,\'+cid+\');return false;">'._('Remove yourself as a co-teacher').'</a></li>\';
   		thishtml += \'</ul></div>\';
   		$(el).append(named(thishtml, el));
@@ -379,6 +380,8 @@ $joinInMenu = !isset($CFG['GEN']['homelinkbox']) && $canJoin && ($hidTakeList ||
 $stemJoinHere = $canJoin && !$lhdAccess && $myrights <= 10 && count($page_studentCourseData) == 0 && !$stuhashiddencourses;
 // then that is the page's title too, unless a list of classes they tutor shares the page
 $stemJoinTitled = $stemJoinHere && count($page_tutorCourseData) === 0;
+// one list of classes needs no heading of its own: the page is named after it
+$stemTeachOnly = $hidTakeList && count($page_tutorCourseData) === 0 && !$tutorhashiddencourses && !isset($CFG['GEN']['hometitle']);
 $stemTakeTitle = $myrights <= 10 && count($page_tutorCourseData) === 0 ? _('Your classes') : _('Classes you’re taking');
 $pendingEducator = false;
 if ((int)$myrights === 5) {
@@ -397,7 +400,7 @@ if ($pendingEducator) {
 	if (count($page_teacherCourseData) > 0) {
 		$homeSteps[] = [
 			'title' => _('Open your teaching class'),
-			'body' => _('Choose a class under Classes you’re teaching. Open Class tour there to see how to add an assignment or find work to grade.'),
+			'body' => _('Choose a class on this page. Open Class tour there to see how to add an assignment or find work to grade.'),
 		];
 		if (count($page_teacherCourseData) === 1) {
 			$courseId = (int) reset($page_teacherCourseData)['id'];
@@ -412,13 +415,13 @@ if ($pendingEducator) {
 	} else if ($myrights > 39) {
 		$homeSteps[] = [
 			'title' => _('Set up your first class'),
-			'body' => _('Choose Add class to create a class. Your class will appear under Classes you’re teaching.'),
+			'body' => _('Choose Add class to create a class. Your class will appear on this page.'),
 			'action' => [_('Add class'), 'admin/addcourse.php'],
 		];
 	} else {
 		$homeSteps[] = [
 			'title' => _('Find your teaching class'),
-			'body' => _('Ask your class organizer to add you as a teacher. Your class will appear under Classes you’re teaching.'),
+			'body' => _('Ask your class organizer to add you as a teacher. Your class will appear on this page.'),
 		];
 	}
 }
@@ -541,7 +544,8 @@ if ($stemHeaderBrand === null && !isset($CFG['GEN']['homelinkbox'])) {
 	echo '</ul></nav>';
 }
 
-echo '<div class="pagetitle" id="headerhome" role="banner">';
+$stemTeachOnly = $stemTeachOnly && $stemHeaderBrand !== null;
+echo '<div class="pagetitle stem-title-row" id="headerhome" role="banner">';
 $homeLogo = isset($CFG['GEN']['hometitle']) ? null : myOpenStemLogo($installname, $imasroot, 260, $coursetheme ?? '');
 if ($homeLogo !== null && $stemHeaderBrand === null) {
 	echo $homeLogo;
@@ -555,13 +559,16 @@ if (isset($CFG['GEN']['hometitle'])) {
 	echo _('To do');
 } else if ($stemJoinTitled) {
 	echo _('Join your class');
+} else if ($myrights > 10 && $stemHeaderBrand !== null) {
+	echo _('Your classes');
 } else if ($homeLogo !== null) {
 	printf(_('Welcome, %s'), '<span class="pii-full-name">' . Sanitize::encodeStringForDisplay($userfullname) . '</span>');
 } else {
 	echo _('Welcome to'), " $installname, ";
     printf('<span class="pii-full-name">%s</span>', Sanitize::encodeStringForDisplay($userfullname));
 }
-echo '</h1>', $stemTodoTitled ? '<p class="stem-state">' . stemTodoCount($stemTodo, time()) . '</p>' : '', '</div></div>';
+echo '</h1>', $stemTodoTitled ? '<p class="stem-state">' . stemTodoCount($stemTodo, time()) . '</p>' : '',
+	$stemTeachOnly && $myrights > 39 ? '<div class="stem-title-actions"><a class="abutton" href="admin/addcourse.php">' . _('Add class') . '</a></div>' : '', '</div></div>';
 require_once __DIR__ . '/includes/onboarding.php';
 if (isset($_SESSION['emulateuseroriginaluser'])) {
 	echo '<form method="post" action="util/utils.php"><p>Currenting emulating this user. ';
@@ -665,7 +672,7 @@ require_once 'footer.php';
 
 function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 	global $myrights, $shownewmsgnote, $shownewpostnote, $imasroot, $userid, $username, $courseListOrder, $myspecialrights;
-	global $joinCoursePath, $canJoin, $joinInMenu, $stemJoinHere;
+	global $joinCoursePath, $canJoin, $joinInMenu, $stemJoinHere, $stemTeachOnly;
 	if ($type === 'take' && $stemJoinHere) {
 		stemPrintJoinCard();
 		return;
@@ -673,13 +680,15 @@ function printCourses($data,$title,$type=null,$hashiddencourses=false) {
 	if (count($data)==0 && $type=='tutor' && !$hashiddencourses) {return;}
 
 	echo '<div role="navigation" aria-label="'.$title.'">';
-	echo '<div class="block stem-course-list-heading"><h2>'.$title.'</h2>';
-	if ($type === 'teach' && $myrights > 39) {
-		echo '<a class="abutton" href="admin/addcourse.php">', _('Add class'), '</a>';
-	} else if ($type === 'take' && $canJoin && !$joinInMenu) {
-		echo '<a class="abutton" href="', Sanitize::encodeStringForDisplay($joinCoursePath), '">', _('Join class'), '</a>';
+	if ($type !== 'teach' || !$stemTeachOnly) {
+		echo '<div class="block stem-course-list-heading"><h2>'.$title.'</h2>';
+		if ($type === 'teach' && $myrights > 39) {
+			echo '<a class="abutton" href="admin/addcourse.php">', _('Add class'), '</a>';
+		} else if ($type === 'take' && $canJoin && !$joinInMenu) {
+			echo '<a class="abutton" href="', Sanitize::encodeStringForDisplay($joinCoursePath), '">', _('Join class'), '</a>';
+		}
+		echo '</div>';
 	}
-	echo '</div>';
 	echo '<div class="blockitems"><ul class="courselist courselist-'.$type.'">';
 	if (!empty($courseListOrder) && isset($courseListOrder[$type])) {
 		$printed = array();
@@ -833,7 +842,15 @@ function printCourseLine($data, $type=null) {
 	$onlyClass = $type === 'take' && $myrights <= 10 && count($GLOBALS['page_studentCourseData']) === 1 &&
 		(!isset($data['enddate']) || $now <= $data['enddate']);
 	if ($type != 'teach' ? !$onlyClass : (($data['ownerid']==$userid && $myrights<40) || $myrights<20)) {
-		echo '<details class="delx stem-delx stem-menu-button noborder stem-class-options"><summary>'.stemMoreDots(sprintf(_('More for %s'), $data['name'])).'</summary><button type="button" class="stem-hide-class" onclick="hidefromcourselist(this,'.$data['id'].',\''.$type.'\');">'._('Hide from class list').'</button></details>';
+		$hide = '<button type="button" class="stem-hide-class%s" onclick="hidefromcourselist(this,'.$data['id'].',\''.$type.'\');">'._('Hide from class list').'</button>';
+		echo '<details class="delx stem-delx stem-menu-button noborder stem-class-options"><summary>'.stemMoreDots(sprintf(_('More for %s'), $data['name'])).'</summary>';
+		if ($type == 'teach') { // the teachers the menu made at the top of this file leaves out
+			echo '<div class="stem-tool-panel"><ul><li><a href="course/listusers.php?cid='.$data['id'].'">'._('Students').'</a></li><li><a href="course/gradebook.php?cid='.$data['id'].'">'._('Gradebook').'</a></li><li>'
+				.sprintf($hide, ' linkbutton').'</li></ul></div>';
+		} else {
+			echo sprintf($hide, '');
+		}
+		echo '</details>';
 	}
 	echo '</li>';
 
@@ -844,6 +861,7 @@ function stemPrintClassStatus($data, $now) {
 	global $CFG;
 	static $checked = 0;
 	static $askedForStudents = false; // the first class that is not ready has had its steps
+	static $filled = false; // the page has its one filled button
 	// a few queries per class, so only for the classes a teacher is likely to be running now
 	if ($checked >= 12 || (isset($data['enddate']) && $now > $data['enddate']) ||
 		(isset($data['startdate']) && $now < $data['startdate'])) {
@@ -860,31 +878,22 @@ function stemPrintClassStatus($data, $now) {
 	$waiting = stemWaitingList($cid, $ungraded);
 	$parts = [];
 	if ($waiting) {
-		$parts[] = stemGradeButton($waiting, $cid, '', 'abutton primary');
+		$parts[] = stemGradeButton($waiting, $cid, '', $filled ? 'abutton' : 'abutton primary');
+		$filled = true;
 	}
 	$help = count(stemNeedsHelp($cid, $ungraded));
 	if ($help > 0) {
 		$parts[] = '<a class="abutton" href="course/course.php?folder=0&cid='.$cid.'#need-help">'.stemHelpCount($help).'</a>';
 	}
 	if ($left) {
-		echo '<p class="stem-class-now">'.sprintf(_('Set up this class: %1$d of %2$d done'), count($steps) - count($left), count($steps)).'</p>';
-		$next = reset($left);
-		$button = '<a class="abutton'.($askedForStudents || $waiting ? '' : ' primary').'" href="course/'
-			.Sanitize::encodeStringForDisplay($next['url']).'">'.$next['button'].'</a>';
-		if ($askedForStudents) { // one filled button and one list of steps on the page, on the first class that is not ready
-			$parts[] = $button;
+		echo '<p class="stem-class-now">'.sprintf(_('Set up this class: %1$d of %2$d done'), count($steps) - count($left), count($steps)).'</p>'
+			.'<div class="stem-bar" aria-hidden="true"><span style="inline-size:'.round(100 * (count($steps) - count($left)) / count($steps)).'%"></span></div>';
+		if ($askedForStudents) { // one list of steps on the page, on the first class that is not ready
+			$next = reset($left);
+			$parts[] = '<a class="abutton" href="course/'.Sanitize::encodeStringForDisplay($next['url']).'">'.$next['button'].'</a>';
 		} else {
-			echo '<ol class="stem-class-steps">';
-			foreach ($steps as $step) {
-				if ($step === $next) {
-					echo '<li aria-current="step">', $button;
-				} else {
-					echo '<li', $step['done'] ? ' class="stem-step-done"' : '', '>', $step['short'], $step['done'] ? '<span class="sr-only"> ' . _('done') . '</span>' : '';
-				}
-				echo '</li>';
-			}
-			echo '</ol>';
-			$askedForStudents = true;
+			echo stemSetupRows($steps, 'course/', $filled ? '' : ' primary', false);
+			$askedForStudents = $filled = true;
 		}
 	} else {
 		stemPrintClassWork($cid, $now, $roster, $ungraded);
@@ -892,16 +901,9 @@ function stemPrintClassStatus($data, $now) {
 	if ($parts) {
 		echo '<div class="stem-class-status">'.implode(' ', $parts).'</div>';
 	}
-	if (count($roster) > 0) { // the everyday places, without a stop at the class page
-		echo '<nav class="stem-class-places" aria-label="'.Sanitize::encodeStringForDisplay($data['name']).'">';
-		foreach (['course.php?folder=0&' => _('Assignments'), 'listusers.php?' => _('Students'), 'gradebook.php?' => _('Gradebook')] as $page => $words) {
-			echo '<a href="course/'.$page.'cid='.$cid.'">'.$words.'</a>';
-		}
-		echo '</nav>';
-	}
 }
 
-// "Next due: Slope and intercept quiz · Fri, Dec 25, 11:59 PM · 4 of 8 finished"
+// "Next due: Slope and intercept quiz · Fri, Dec 25 · 4 of 8 finished"
 function stemPrintClassWork($cid, $now, $roster, $ungraded) {
 	$work = stemClassWork($cid, $now);
 	$said = [];
@@ -909,7 +911,7 @@ function stemPrintClassWork($cid, $now, $roster, $ungraded) {
 		$aid = $work['due']['id'];
 		$groups = stemGroups($cid, [$aid], $roster, $ungraded)[$aid];
 		$said[] = sprintf(_('Next due: %s'), $work['due']['name']);
-		$said[] = stemDate($work['due']['enddate']);
+		$said[] = stemDateShort($work['due']['enddate']);
 		if (stemGroupSize($groups) > 0) {
 			$said[] = stemFinishedWords($groups);
 		}

@@ -190,19 +190,18 @@ function stemWorkCard($line, $i, $parent, $itemid, $thisaddassess, $assessUrl, $
     $groups = $stemGroups[$typeid] ?? null;
     $begun = $groups !== null && count($groups['finished']) + count($groups['started']) > 0;
     $state = stemWorkState($line, $now);
-    $due = $line['enddate'] == 2000000000 ? _('No due date') : sprintf(_('Due %s'), stemDate($line['enddate']));
+    $due = $line['enddate'] == 2000000000 ? _('No due date') : sprintf(_('Due %s'), stemDateShort($line['enddate']));
     if ($state === 'draft') {
         // work already in it means a teacher took it back, not that it was never given out
         $said = [$begun ? _('Hidden from students') : _('Students can’t see it yet')];
     } else if ($line['date_by_lti'] == 1) {
         $said = [_('Waiting for date to be set via LTI')];
     } else if ($state === 'later') {
-        $said = [sprintf(_('Opens %s'), stemDate($line['startdate'])), $due];
+        $said = [$due, sprintf(_('Opens %s'), stemDateShort($line['startdate']))];
     } else if ($state === 'past') {
-        $said = [sprintf(_('Was due %s'), stemDate($line['enddate']))];
-        if ($line['reviewdate'] > $now) {
-            $said[] = ($line['ver'] > 1 ? _('Still open for practice') : _('Open for review'))
-                . ($line['reviewdate'] == 2000000000 ? '' : ' ' . sprintf(_('until %s'), stemDate($line['reviewdate'])));
+        $said = [sprintf(_('Was due %s'), stemDateShort($line['enddate']))];
+        if ($line['reviewdate'] > $now && $line['reviewdate'] < 2000000000) { // open for good, or never, is no news
+            $said[] = sprintf($line['ver'] > 1 ? _('Practice until %s') : _('Open for review until %s'), stemDateShort($line['reviewdate']));
         }
     } else {
         $said = [$due];
@@ -212,9 +211,8 @@ function stemWorkCard($line, $i, $parent, $itemid, $thisaddassess, $assessUrl, $
     beginitem(true, $itemid);
     echo '<div class="itemhdr stem-work stem-work-' . $state . '"><div class="title">';
     echo '<b><a href="' . Sanitize::encodeStringForDisplay($url) . '">' . Sanitize::encodeStringForDisplay($line['name']) . '</a></b>';
-    $kind = $line['submitby'] === 'by_assessment' ? _('Quiz') : _('Homework');
-    if ($line['ver'] > 1 && !preg_match('/\b' . preg_quote($kind, '/') . '$/iu', trim($line['name']))) { // unless the name says it
-        array_unshift($said, $kind);
+    if ($line['ver'] > 1) { // on every row, so the lines read down the page
+        array_unshift($said, $line['submitby'] === 'by_assessment' ? _('Quiz') : _('Homework'));
     }
     echo '<p class="stem-work-dates">' . stemBits($said) . '</p>';
     echo $preReqNote === '' ? '' : '<p class="stem-work-dates">' . preg_replace('/^<br\/>/', '', $preReqNote) . '</p>';
@@ -232,7 +230,7 @@ function stemWorkCard($line, $i, $parent, $itemid, $thisaddassess, $assessUrl, $
             $stemWaitingNow = $stemWaitingNow ?? stemWaitingList($cid);
             echo ' ' . stemGradeButton(array_filter($stemWaitingNow, function ($item) use ($typeid) {
                 return $item['aid'] == $typeid;
-            }), $cid, '../', 'stem-work-grade', sprintf(_('in %s'), $line['name']));
+            }), $cid, '../', 'stem-work-grade', sprintf(_('in %s'), $line['name']), sprintf(_('%d to grade'), count($groups['grade'])));
         }
         echo '</div>';
     }

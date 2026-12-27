@@ -143,7 +143,7 @@ Alf Magne Kalleland
 	// Returns the first line of the header's text (lines are separated by <br>).
 	function getHeaderText(th) {
 		var clone = th.cloneNode(true);
-		var rm = clone.querySelectorAll('select,a,button:not(.tsortbtn),input,.sr-only');
+		var rm = clone.querySelectorAll('select,a,button:not(.tsortbtn),input,small,.sr-only');
 		for (var i=0; i<rm.length; i++) { rm[i].remove(); }
 		var brs = clone.querySelectorAll('br');
 		for (var j=0; j<brs.length; j++) { brs[j].replaceWith('\u0001'); }
@@ -154,7 +154,7 @@ Alf Magne Kalleland
 			if (line) { out.push(line); }
 		}
 		// a heading that is only a link (an assignment's title) still names its column
-		var title = th.querySelector('a.stem-gb-title');
+		var title = th.querySelector('a.stem-gb-title > span');
 		return out[0] || (title ? title.textContent.trim() : '');
 	}
 
@@ -194,8 +194,8 @@ Alf Magne Kalleland
 		var hasText = false;
 		for (var n = c.firstChild; n; n = n.nextSibling) {
 			if (n.nodeType === 1) {
-				if (n.tagName === 'BR' || n.matches(interactive) ||
-					n.querySelector(interactive + ',br')) { break; }
+				if (n.tagName === 'BR' || n.tagName === 'SMALL' || n.matches(interactive) ||
+					n.querySelector(interactive + ',br,small')) { break; }
 				if (n.classList.contains('sr-only')) { continue; }
 			} else if (n.nodeType !== 3) { break; }
 			if (n.textContent.trim() !== '') { hasText = true; }

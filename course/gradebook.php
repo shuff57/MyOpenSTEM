@@ -333,7 +333,7 @@ $placeinhead .= '<style>
  </style>';	
 if ($canviewall) {
 	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/stemwords.js?v=20261224"></script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gradebook.js?v=20261227"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gradebook.js?v=20261229"></script>';
 }
 
 if (isset($studentid) || $stu!=0) { //show student view
@@ -343,7 +343,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 		$includeduedate = true;
 	}
 	$pagetitle = _('Gradebook');
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261224\"></script>\n";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261229\"></script>\n";
 	$placeinhead .= '<script type="text/javascript">
 		function showfb(id,type,uid,link) {
 			if (type=="all") {
@@ -426,6 +426,8 @@ if (isset($studentid) || $stu!=0) { //show student view
         echo "<div class=breadcrumb>";
         echo $curBreadcrumb;
 		echo " <a href=\"listusers.php?cid=$cid\">Students</a> &gt; ", Sanitize::encodeStringForDisplay($stemStuName !== '' ? $stemStuName : _('Student Grade Detail')), "</div>\n";
+	} else if (($_GET['from'] ?? '') === 'course' && ($isteacher || $istutor)) { // the list on the class page
+		echo '<div class=breadcrumb>', $curBreadcrumb, ' &gt; ', Sanitize::encodeStringForDisplay($stemStuName !== '' ? $stemStuName : _('Student Detail')), '</div>';
 	} else if ($isteacher || $istutor) {
         echo "<div class=breadcrumb>";
         echo $curBreadcrumb;
@@ -502,7 +504,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 	require_once "../footer.php";
 
 } else { //show instructor view
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261224\"></script>\n";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261229\"></script>\n";
 	
 	$showwidthtoggle = (strpos($coursetheme, '_fw')!==false);
 
@@ -652,6 +654,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 		}
 		$stemMore[] = ['#stem-gb-bulk', _('Select students')];
 		require_once "../includes/stemclasstools.php";
+		$stemMore['stem-phone-only'] = ['#stem-gb-filter', _('Filter')];
 		echo stemToolPanel(_('More for this gradebook'), [$stemMore]);
 	}
 	echo '</div></div>';
@@ -914,15 +917,10 @@ function gbstudisp($stu) {
 			echo '<div class="stem-title-actions">', $stemSwitch, '</div></div>';
 			echo '<div class="stem-standing', $stemHelpRow ? ' stem-why' : '', '">', $stemPicture, '<div>';
 			if (!$hidepast) {
-				stemGradeSoFar($gbt, $stemWaiting, $canviewall);
+				$stemRules = stemGradeSoFar($gbt, $stemWaiting, $canviewall);
 			}
 			if ($stemHelpRow) {
-				echo '<p><strong>', _('May need help:'), '</strong> ', Sanitize::encodeStringForDisplay(implode(', ', stemHelpWhy($stemHelpRow))), '</p>';
-			}
-			if ($isteacher && ($stemMissedQ = stemMissedQuestions($cid, $stu))) {
-				$more = count($stemMissedQ) - 3;
-				echo '<p><strong>', _('Missed:'), '</strong> ', Sanitize::encodeStringForDisplay(implode(', ', array_slice($stemMissedQ, 0, 3))),
-					$more > 0 ? ' ' . sprintf(ngettext('and %d more question', 'and %d more questions', $more), $more) : '', '</p>';
+				echo '<p>', Sanitize::encodeStringForDisplay(implode(', ', stemHelpWhy($stemHelpRow))), '</p>';
 			}
 			if ($stusection != '') {
 				echo '<p>', sprintf(_('Section %s'), Sanitize::encodeStringForDisplay($stusection)), '</p>';
@@ -981,7 +979,7 @@ function gbstudisp($stu) {
 		// not on a report that may be handed out
 		if (!$hidepast && empty($stemPrinting) && !$stemStaff) {
 			echo '<div class="stem-sofar-box">';
-			$stemRules = stemGradeSoFar($gbt, $stemWaiting, $canviewall, true);
+			$stemRules = stemGradeSoFar($gbt, $stemWaiting, $canviewall);
 			$stemFold = true; // how it adds up goes in the same box, so the list below is held back until that is written
 			ob_start();
 		}
@@ -1049,7 +1047,7 @@ function gbstudisp($stu) {
 		}
 	}
 	echo '</tr></thead><tbody>';
-	$stemOrder = []; // a student's own rows, held back to go in the order of what can still be done
+	$stemOrder = []; // one student's rows, held back to go in the order of what there is to do about them
 	if ($catfilter>-2) {
 		for ($i=0;$i<count($gbt[0][1]);$i++) { //assessment headers
 			if (!$isteacher && !$istutor && $gbt[0][1][$i][4]==0) { //skip if hidden
@@ -1468,6 +1466,9 @@ function gbstudisp($stu) {
 					|| ($gbt[0][1][$i][3]==1 && !isset($gbt[1][1][$i][0]) && empty($gbt[1][1][$i][14])));
 				// missing with the latest first, then to do with the next due first, then the rest as the class has it
 				$stemOrder[] = [$stemMissing ? [0, -$stemDue, $i] : ($stemToDo ? [1, $stemDue, $i] : [2, 0, $i]), ob_get_clean()];
+			} else if ($stemStaff) {
+				// missing, then the low scores with the lowest first, then what waits for a grade, then the rest as the class has it
+				$stemOrder[] = [!$stemLow ? [$stemUnscored ? 2 : 3, 0, $i] : (!$stemScored ? [0, 0, $i] : [1, $gbt[1][1][$i][0] / $gbt[0][1][$i][2], $i]), ob_get_clean()];
 			} else {
 				ob_end_flush();
 			}
@@ -1475,7 +1476,7 @@ function gbstudisp($stu) {
 	}
 	sort($stemOrder);
 	echo implode('', array_column($stemOrder, 1));
-	echo '</tbody></table>', empty($stemPracticeSaid) ? '<br/>' : '<p class="stem-quiet">' . _('Practice doesn’t change your grade.') . '</p>';
+	echo '</tbody></table>', $stemStaff ? '' : (empty($stemPracticeSaid) ? '<br/>' : '<p class="stem-quiet">' . _('Practice doesn’t change your grade.') . '</p>');
 	if ($isteacher && $stu>0) {
 		echo '<button type="submit" value="Save Changes" style="display:none"; id="savechgbtn">', _('Save Changes'), '</button> ';
 		echo '<div class="stem-gb-bulk" id="stem-gb-bulk" hidden><strong><span class="stem-ticked">0</span> ', _('selected'), '</strong> ';
@@ -1486,6 +1487,9 @@ function gbstudisp($stu) {
 		echo ' <button type="button" class="stem-gb-done">', _('Done'), '</button></div>';
 	}
 	$stemRows = isset($stemFold) ? ob_get_clean() : '';
+	if ($stemStaff && $isteacher) {
+		echo stemTroubleList(stemMissedQuestions($cid, $stu), $assessGbUrl . '?' . Sanitize::generateQueryStringFromMap(['stu' => $stu, 'cid' => $cid, 'uid' => $gbt[1][4][0]]));
+	}
 	if (!$hidepast) {
 		$stm = $DBH->prepare("SELECT stugbmode FROM imas_gbscheme WHERE courseid=:courseid");
 		$stm->execute(array(':courseid'=>Sanitize::courseId($cid)));
@@ -1734,9 +1738,9 @@ function stemStudentMore($stu, $email, $hasOffline) {
 		. '</summary><div class="stem-tool-panel"><ul><li>' . implode('</li><li>', $items) . '</li></ul>' . $stemFilters . '</div></details>';
 }
 
-// The one number a student or teacher is looking for, above the detail it comes from. For a student's own page it gives
-// back the rules, which stand in the fold under it.
-function stemGradeSoFar($gbt, $waiting, $canviewall, $own = false) {
+// The one number a student or teacher is looking for, above the detail it comes from. It gives back the rules, which
+// stand in the fold that says how the grade adds up.
+function stemGradeSoFar($gbt, $waiting, $canviewall) {
 	global $DBH, $cid, $catfilter;
 	if ($catfilter >= 0) { // the totals are for one category only
 		return;
@@ -1762,53 +1766,33 @@ function stemGradeSoFar($gbt, $waiting, $canviewall, $own = false) {
 	if ($poss <= 0) {
 		return;
 	}
-	if ($own) {
-		$points = $gbt[0][4][0] == 0;
-		echo '<p class="stem-sofar"><strong>', sprintf(_('%s so far'), stemPercent($got, $poss)), '</strong>',
-			$points ? ' <span>' . sprintf(_('%1$s of %2$s points'), 0 + $got, 0 + $poss) . '</span>' : '',
-			empty($waiting) ? '' : ' <span>' . _('Work not graded yet counts as 0 for now.') . '</span>', '</p>';
-		return ($points ? '' : _('Weighted by category.') . ' ') . $of;
-	}
-	echo '<p class="stem-sofar"><strong>', _('Grade so far'), ': ', stemPercent($got, $poss), '</strong> <span>';
-	if ($gbt[0][4][0] == 0) { // points based
-		echo sprintf(_('%1$s of %2$s points so far.'), 0 + $got, 0 + $poss), ' ';
-	} else {
-		echo _('Weighted by category.'), ' ';
-	}
-	echo $of;
-	if (!empty($waiting)) {
-		echo ' ', _('Work not graded yet counts as 0 for now.');
-	}
-	echo '</span></p>';
+	$points = $gbt[0][4][0] == 0;
+	echo '<p class="stem-sofar"><strong>', sprintf(_('%s so far'), stemPercent($got, $poss)), '</strong>',
+		$points ? ' <span>' . sprintf(_('%1$s of %2$s points'), 0 + $got, 0 + $poss) . '</span>' : '',
+		empty($waiting) ? '' : ' <span>' . _('Work not graded yet counts as 0 for now.') . '</span>', '</p>';
+	return ($points ? '' : _('Weighted by category.') . ' ') . $of;
 }
 
-function gbInstrCatHdrs(&$gbt, &$collapsegbcat, &$row1, &$row2) {
-	global $catfilter, $availshow, $totonleft, $cid;
+/** The small second line of a column's heading */
+function stemHeadLine($words) {
+	return $words === '' ? '' : '<small class="stem-gb-sub">' . $words . '</small>';
+}
+
+/** The heading over the overall grade, which stands right after the name; '' where a category is shown alone */
+function stemTotalHead($gbt) {
+	global $catfilter, $availshow;
+	if ($catfilter >= 0) {
+		return '';
+	}
+	$points = $gbt[0][4][0] == 0 && $availshow < 3 ? sprintf(_('of %s pts'), $gbt[0][3][$availshow]) : '';
+	return '<th class="stem-gb-total"' . ($availshow == 3 ? ' title="' . _('Work due or started') . '"' : '') . '><div><span class="cattothdr">'
+		. _('Grade') . '</span>' . stemHeadLine($availshow == 3 ? _('so far') : $points) . '</div></th>';
+}
+
+function gbInstrCatHdrs(&$gbt, &$collapsegbcat, &$row1) {
+	global $catfilter, $availshow, $cid;
 
 	$n = 0;
-	$tots1 = '';
-	$tots2 = '';
-	if ($catfilter<0) {
-		if ($gbt[0][4][0]==0) { //using points based
-			$tots1 .= '<th><div><span class="cattothdr">'. ($availshow<3 ? _('Total') : _('Total so far')). '</span></div></th>';
-			if ($availshow<3) {
-				$tots2 .= '<td><div><span class="cattothdr">'.$gbt[0][3][$availshow].'&nbsp;'. _('points'). '</span></div></td>';
-			} else {
-				$tots2 .= '<td title="'. _('Work due or started'). '"><div><span class="cattothdr">'. _('work not graded yet counts as 0'). '</span></div></td>';
-			}
-			$tots1 .= '<th><div>%</div></th>';
-			$tots2 .= '<td><div></div></td>';
-			$n+=2;
-		} else {
-			$tots1 .= '<th><div><span class="cattothdr">'. _('Weighted Total %'). '</span></div></th>';
-			$tots2 .= '<td><div></div></td>';
-			$n++;
-		}
-	}
-	if ($totonleft) {
-		$row1 .= $tots1;
-		$row2 .= $tots2;
-	}
 	if (count($gbt[0][2])>1 || $catfilter!=-1) { //want to show cat headers?
 		for ($i=0;$i<count($gbt[0][2]);$i++) { //category headers
 			if (($availshow<2 || $availshow==3) && $gbt[0][2][$i][2]>1) {
@@ -1823,7 +1807,7 @@ function gbInstrCatHdrs(&$gbt, &$collapsegbcat, &$row1, &$row2) {
 				$th .= ' data-pts="'.$gbt[0][2][$i][3+$availshow].'"';
 			}
 			$th .= '><div><span class="cattothdr">';
-			$row1 .= $th . formatHeaderText($gbt[0][2][$i][0]) . '</span></div></th>';
+			$th .= formatHeaderText($gbt[0][2][$i][0]) . '</span>';
 			$d2 = '';
 			if ($availshow<3) {
 				if ($gbt[0][4][0]==0) { //using points based
@@ -1836,76 +1820,42 @@ function gbInstrCatHdrs(&$gbt, &$collapsegbcat, &$row1, &$row2) {
 					$d2 .= $gbt[0][2][$i][11].'%';
 				}
 			}
-			if ($d2 != '') { $d2 .= '<br/>'; }
+			if ($d2 != '') { $d2 .= ' '; }
 			if (isset($collapsegbcat[$gbt[0][2][$i][1]]) && $collapsegbcat[$gbt[0][2][$i][1]]==0) {
-				$d2 .= "<a class=small href=\"gradebook.php?cid=$cid&amp;cat={$gbt[0][2][$i][10]}&amp;catcollapse=2\">". _('[Collapse]'). "</a>";
+				$d2 .= "<a class=small href=\"gradebook.php?cid=$cid&amp;cat={$gbt[0][2][$i][10]}&amp;catcollapse=2\">". _('Collapse'). "</a>";
 			} else {
-				$d2 .= "<a class=small href=\"gradebook.php?cid=$cid&amp;cat={$gbt[0][2][$i][10]}&amp;catcollapse=0\">". _('[Expand]'). "</a>";
+				$d2 .= "<a class=small href=\"gradebook.php?cid=$cid&amp;cat={$gbt[0][2][$i][10]}&amp;catcollapse=0\">". _('Expand'). "</a>";
 			}
-			$row2 .= '<td class="cat'.($gbt[0][2][$i][1]%10).'"><div><span class="cattothdr">'.$d2.'</span></div></td>';
+			$row1 .= $th . stemHeadLine($d2) . '</div></th>';
 			$n++;
 		}
 	}
-	if (!$totonleft) {
-		$row1 .= $tots1;
-		$row2 .= $tots2;
-	}
 	return $n;
 }
-function gbInstrCatCols(&$gbt, $i, $insdiv, $enddiv, $stemOpen = false, $stemUngradedPoints = 0) {
-	global $catfilter, $availshow, $totonleft, $cid;
-
-	//total totals
-	$tot = '';
-	if ($catfilter<0) {
-        if (isset($gbt[0][3][3+$availshow])) {
-            $fivenum = "<span data-tip=\"". _('5-number summary:'). " {$gbt[0][3][3+$availshow]}\">";
-        } else {
-            $fivenum = '<span>';
-        }
-		if (!empty($gbt[$i][3][4+$availshow]) && $gbt[$i][3][4+$availshow]>0) {
-			$pct = stemPercent($gbt[$i][3][$availshow], $gbt[$i][3][4+$availshow]);
-			$stemPctCell = '<td class="r'.($gbt[$i][0][0]!='Averages' && !$stemOpen && $gbt[$i][3][$availshow] < .6*$gbt[$i][3][4+$availshow] ? ' stem-low' : '').'" data-sort="'.(100*$gbt[$i][3][$availshow]/$gbt[$i][3][4+$availshow]).'">';
-		} else {
-			$pct = '0%';
-			$stemPctCell = '<td class="r">';
-		}
-		if ($availshow==3 || $gbt[0][4][0]==0) { //attempted or using points based
-			if ($gbt[$i][0][0]=='Averages') {
-				if ($gbt[0][4][0]==0) { //using points based: an average is a percent, and that column is next
-					$tot .= '<td class="r">'.$insdiv.$enddiv .'</td>';
-				}
-				$tot .= $stemPctCell.$insdiv.$fivenum.$pct.'</span>'.$enddiv .'</td>';
-			} else {
-				if ($gbt[0][4][0]==0) { //using points based
-					$tot .= '<td class="r" data-sort="'.(float)$gbt[$i][3][$availshow].'"><div>'.stemOneLine(sprintf(_('%1$s of %2$s'), $gbt[$i][3][$availshow], $gbt[$i][3][4+$availshow])).'</div>'
-						.($stemUngradedPoints > 0 ? stemNote(sprintf(_('%s not graded yet'), $stemUngradedPoints)) : '').'</td>';
-					$tot .= $stemPctCell.$insdiv.$pct .$enddiv .'</td>';
-
-				} else {
-					$tot .= $stemPctCell.$insdiv.$pct.$enddiv .'</td>';
-				}
-			}
-		} else {
-			if ($gbt[0][4][0]==0) { //using points based
-				$tot .= '<td class="r">'.$insdiv.($gbt[$i][0][0]=='Averages' ? '' : $gbt[$i][3][$availshow]).$enddiv .'</td>';
-				if ($gbt[$i][0][0]=='Averages') {
-					$tot .= $stemPctCell.$insdiv.$fivenum.$pct .'</span>'.$enddiv .'</td>';
-				} else {
-					$tot .= $stemPctCell.$insdiv.$pct .$enddiv .'</td>';
-				}
-			} else {
-				if ($gbt[$i][0][0]=='Averages') {
-					$tot .= $stemPctCell.$insdiv.$fivenum.$pct.'</span>'.$enddiv .'</td>';
-				} else {
-					$tot .= $stemPctCell.$insdiv.$pct.$enddiv .'</td>';
-				}
-			}
-		}
+/** A student's overall grade, or the class's. One that some work still waits for says so and is not shaded as low. */
+function stemOverallCell($row, $total, $toGrade, $open, $byPoints) {
+	global $catfilter, $availshow, $showpercents;
+	if ($catfilter >= 0) {
+		return '';
 	}
-	if ($totonleft) {
-		echo $tot;
+	$got = $row[3][$availshow] ?? 0;
+	$possible = $row[3][4+$availshow] ?? 0;
+	$average = $row[0][0] == 'Averages';
+	if ($possible <= 0) {
+		return '<td class="r stem-gb-total"><div>0%</div></td>';
 	}
+	$tip = $average && isset($total[3+$availshow]) ? ' data-tip="' . _('5-number summary:') . ' ' . $total[3+$availshow] . '"' : '';
+	// a class that counts points says them too, unless the display options ask for percents
+	$points = $byPoints && !$average ? ' <span class="stem-gb-points"' . ($showpercents ? ' hidden' : '') . '>'
+		. sprintf(_('%1$s of %2$s'), round((float) $got, 3), round((float) $possible, 3)) . '</span>' : '';
+	return '<td class="r stem-gb-total' . (!$average && !$open && $got < .6*$possible ? ' stem-low' : '') . '" data-sort="' . (100*$got/$possible)
+		. '"><div><span' . $tip . '>' . stemPercent($got, $possible) . '</span>' . $points
+		. ($toGrade > 0 ? stemNote(sprintf(_('%d to grade'), $toGrade)) : ($open ? stemNote(_('so far')) : '')) . '</div></td>';
+}
+
+function gbInstrCatCols(&$gbt, $i, $insdiv, $enddiv) {
+	global $catfilter, $availshow;
+
 	//category totals
 	if (count($gbt[0][2])>1 || $catfilter!=-1) { //want to show cat headers?
 		for ($j=0;$j<count($gbt[0][2]);$j++) { //category headers
@@ -1963,9 +1913,6 @@ function gbInstrCatCols(&$gbt, $i, $insdiv, $enddiv, $stemOpen = false, $stemUng
 			}
 			echo $enddiv .'</td>';
 		}
-	}
-	if (!$totonleft) {
-		echo $tot;
 	}
 }
 
@@ -2045,24 +1992,21 @@ function gbinstrdisp() {
 	$stemWaiting = $stemUngradedNow ?? stemWaiting($cid);
 	$stemUnfinished = stemUnfinished($cid);
 	$stemCounted = stemRoster($cid);
-	$stemWaitingPoints = stemWaitingPoints($cid, $stemWaiting);
 
 	if ($avgontop) {
 		$avgrow = array_pop($gbt);
 		array_splice($gbt,1,0,array($avgrow));
 	}
 	//print_r($gbt);
-	//echo "<script type=\"text/javascript\" src=\"$imasroot/javascript/tablesorter.js?v=20261224\"></script>\n"; in placeinhead
+	//echo "<script type=\"text/javascript\" src=\"$imasroot/javascript/tablesorter.js?v=20261229\"></script>\n"; in placeinhead
 	echo "<div id=\"tbl-container\" class=\"stem-wide-table\">";
 	$row1 = '';
-	$row2 = '';
 	$stemSectionPick = '';
 	$stemPicks = []; // column number => assignment, for the list a phone shows
 	$sortarr = array();
 	for ($i=0;$i<count($gbt[0][0]);$i++) { //biographical headers
 		if ($i==1) {
 			$row1 .= '<th><div>&nbsp;<span class="sr-only">'. _('Pictures'). '</span></div></th>';
-			$row2 .= '<td><div></div></td>';
 			$sortarr[] = 'false';
 		} //for pics
 		if ($i==1 && $gbt[0][0][1]!='ID') { continue;}
@@ -2071,7 +2015,7 @@ function gbinstrdisp() {
 		} else {
 			$th = '<th><div>';
 		}
-		$row1 .= $th . ($gbt[0][0][$i]=='Last Login' ? _('Last sign-in') : $gbt[0][0][$i]) . '</div></th>';
+		$th .= $gbt[0][0][$i]=='Last Login' ? _('Last sign-in') : $gbt[0][0][$i];
 		$d2 = '';
 		if (($gbt[0][0][$i]=='Section' || ($isdiag && $i==4)) && (!$istutor || $tutorsection=='')) {
 			$d2 .= "<select id=\"secfiltersel\" onchange=\"chgsecfilter()\" aria-label=\"Section\"><option value=\"-1\" ";
@@ -2093,9 +2037,9 @@ function gbinstrdisp() {
 				$d2 = '';
 			}
 		} else if ($gbt[0][0][$i]=='Name') {
-			$d2 .= '<span class="small">'.sprintf(ngettext('%d student', '%d students', count($gbt)-2), count($gbt)-2).'</span>';
+			$d2 .= stemHeadLine(_('by last name'));
 		}
-		$row2 .= str_replace(array('<th'),array('<td'),$th) . $d2 . '</div></td>';
+		$row1 .= $th . $d2 . '</div></th>';
 		if ($gbt[0][0][$i]=='Last Login') {
 			$sortarr[] = "'D'";
 		} else if ($i != 1) {
@@ -2118,9 +2062,16 @@ function gbinstrdisp() {
 		}
 	}
 
-	if ($totonleft && !$hidepast) {
-		$n += gbInstrCatHdrs($gbt, $collapsegbcat, $row1, $row2);
+	if (!$hidepast && ($stemTotal = stemTotalHead($gbt)) !== '') {
+		$row1 .= $stemTotal;
+		$n++;
 	}
+	if ($totonleft && !$hidepast) {
+		$n += gbInstrCatHdrs($gbt, $collapsegbcat, $row1);
+	}
+	// how many have finished each one: what its title opens. Only the students in this table are counted.
+	$stemDone = stemGroups($cid, array_column(array_filter($gbt[0][1], function ($col) { return $col[6]==0 && $col[15]>1; }), 7),
+		array_intersect_key($stemCounted, array_flip(array_map(function ($row) { return $row[4][0] ?? 0; }, array_slice($gbt, 1)))), $stemWaiting);
 	if ($catfilter>-2) {
 		for ($i=0;$i<count($gbt[0][1]);$i++) { //assessment headers
 			if (!$isteacher && !$istutor && $gbt[0][1][$i][4]==0) { //skip if hidden
@@ -2154,16 +2105,20 @@ function gbinstrdisp() {
 			} else if ($gbt[0][1][$i][6]==3 && $isteacher) {
 				$stemAll = "edittoolscores.php?stu=$stu&amp;cid=$cid&amp;uid=all&amp;lid={$gbt[0][1][$i][7]}&amp;isolate=true";
 			}
+			$stemFinished = $gbt[0][1][$i][6]==0 && isset($stemDone[$gbt[0][1][$i][7]]) && stemGroupSize($stemDone[$gbt[0][1][$i][7]]) > 0
+				? stemFinishedWords($stemDone[$gbt[0][1][$i][7]]) : '';
 			if ($stemAll !== '') {
-				$stemTitle = '<a class="stem-gb-title" aria-label="'.Sanitize::encodeStringForDisplay(sprintf(_('Results for %s'), $gbt[0][1][$i][0])).'" href="'.$stemAll.'">'.$stemTitle.'</a>';
+				$stemTitle = '<a class="stem-gb-title" aria-label="'.Sanitize::encodeStringForDisplay(sprintf(_('Results for %s'), $gbt[0][1][$i][0])
+					.($stemFinished === '' ? '' : ', '.$stemFinished)).'" href="'.$stemAll.'"><span>'.$stemTitle.'</span>'.($stemFinished === '' ? '' : '<span class="stem-gb-done">'.$stemFinished.'</span>').'</a>';
 			}
-			$row1 .= '<div>'.$stemTitle.'</div></th>';
-			$stemWays = $stemAll === '' ? [] : [$gbt[0][1][$i][6]==0 ? _('Everyone\'s results') : _('Everyone\'s scores') => $stemAll];
+			$stemWays = $stemAll === '' ? [] : [$gbt[0][1][$i][6]==0 ? _('Who has finished') : _('Everyone\'s scores') => $stemAll];
 			//points, due date, links
-			$d2 = stemPossible($gbt[0][1][$i]) . stemColumnNote($gbt[0][1][$i]);
-			if ($includeduedate && $gbt[0][1][$i][11]<2000000000 && $gbt[0][1][$i][11]>0) {
-				$d2 .= '<br/><span class="small">'.stemDayTimed($gbt[0][1][$i][11]).'</span>';
+			$d2 = [stemOneLine(sprintf(ngettext('%s pt', '%s pts', (int) ceil($gbt[0][1][$i][2])), $gbt[0][1][$i][2]))];
+			// an offline grade has no due date: its date is when students get to see it
+			if ($includeduedate && $gbt[0][1][$i][6]!=1 && $gbt[0][1][$i][11]<2000000000 && $gbt[0][1][$i][11]>0) {
+				array_unshift($d2, '<span title="'.stemDate($gbt[0][1][$i][11]).'">'.stemOneLine(sprintf(_('Due %s'), stemDayNarrow($gbt[0][1][$i][11]))).'</span>');
 			}
+			$d2 = implode(' · ', $d2) . stemColumnNote($gbt[0][1][$i]);
 			//links
 			$stemMore = [];
 			if ($gbt[0][1][$i][6]==0 ) { //online
@@ -2178,18 +2133,17 @@ function gbinstrdisp() {
 				$stemMore = [_('Settings') => "addlinkedtext.php?id={$gbt[0][1][$i][7]}&amp;cid=$cid&amp;from=gb"];
 			}
 			foreach ($stemMore as $word => $url) {
-				$d2 .= '<br/><a class="small" href="'.$url.'">'.$word.'</a>';
+				$d2 .= ' <a href="'.$url.'">'.$word.'</a>';
 			}
 			$stemPicks[array_key_last($stemPicks)]['links'] = $stemWays + $stemMore;
-			$row2 .= '<td class="'.$thc.'"><div>'.$d2.'</div></td>';
+			$row1 .= '<div>'.$stemTitle.stemHeadLine($d2).'</div></th>';
 			$n++;
 		}
 	}
 	if (!$totonleft && !$hidepast) {
-		$n += gbInstrCatHdrs($gbt, $collapsegbcat, $row1, $row2);
+		$n += gbInstrCatHdrs($gbt, $collapsegbcat, $row1);
 	}
 	stemGradebookPicks($stemSectionPick, $stemPicks);
-	echo '<p class="stem-gb-key"><span class="stem-low stem-low-key">', _('Shaded'), '</span> ', _('Below 60%, or missing. Work still open or waiting to be graded is not shaded.'), '</p>';
 	echo '<div id="bigcontmyTable">';
 	if ($headerslocked) {
 		echo '<div id="tblcontmyTable" class="sticky-table" role="region" tabindex="0" aria-label="'._('Gradebook scores').'">';
@@ -2200,13 +2154,14 @@ function gbinstrdisp() {
 	//echo '<div id="gbloading">'._('Loading...').'</div>';
 	echo '<table class="gb stem-gb-all" id="myTable"><thead>';
 
-	echo '<tr>'.$row1.'</tr><tr class="hdr2">'.$row2.'</tr></thead><tbody>';
+	echo '<tr>'.$row1.'</tr></thead><tbody>';
 	//create student rows
 	if(isset($GLOBALS['CFG']['GEN']['AWSforcoursefiles']) && $GLOBALS['CFG']['GEN']['AWSforcoursefiles'] == true) {
 		$userimgbase = $urlmode."{$GLOBALS['AWSbucket']}.s3.amazonaws.com/cfiles";
 	} else {
 		$userimgbase = "$imasroot/course/files";
 	}
+	$stemSigns = false;
 	for ($i=1;$i<count($gbt);$i++) {
 		if ($i==1) {$insdiv = "<div>";  $enddiv = "</div>";} else {$insdiv = ''; $enddiv = '';}
 		if ($gbt[$i][0][0]=='Averages') {
@@ -2216,12 +2171,13 @@ function gbinstrdisp() {
 		} else {
 			echo "<tr class=odd onMouseOver=\"highlightrow(this)\" onMouseOut=\"unhighlightrow(this)\">";
 		}
-		$stemName = $gbt[$i][0][0]=='Averages' ? _('Class average') : stemFirstLast($gbt[$i][0][0]);
 		$stemUid = $gbt[$i][4][0] ?? 0;
 		$stemOpen = false; // some of what the total counts is not finished or not graded, so it is not a low score yet
+		$stemToGrade = 0;
 		foreach ($gbt[$i][0][0]=='Averages' ? [] : $gbt[0][1] as $j => $col) {
-			$stemOpen = $stemOpen || ($col[6]==0 && $col[4]>0 && empty($gbt[$i][1][$j][14])
-				&& (isset($stemWaiting[$col[7]][$stemUid]) || isset($stemUnfinished[$col[7]][$stemUid])));
+			$stemCounts = $col[6]==0 && $col[4]>0 && empty($gbt[$i][1][$j][14]);
+			$stemToGrade += $stemCounts && isset($stemWaiting[$col[7]][$stemUid]) ? 1 : 0;
+			$stemOpen = $stemOpen || ($stemCounts && (isset($stemWaiting[$col[7]][$stemUid]) || isset($stemUnfinished[$col[7]][$stemUid])));
 		}
 		echo '<th class="locked" scope="row" data-sort="', Sanitize::encodeStringForDisplay($gbt[$i][0][0]), '"><div class="trld">';
 		if ($gbt[$i][0][0]!="Averages" && $isteacher) {
@@ -2232,7 +2188,7 @@ function gbinstrdisp() {
 			echo ' class="greystrike"';
 		}
 		echo '>'."<a href=\"gradebook.php?cid=$cid&amp;stu={$gbt[$i][4][0]}\">";
-		echo '<span class="pii-full-name">'.Sanitize::encodeStringForDisplay($stemName).'</span>';
+		echo $gbt[$i][0][0]=='Averages' ? _('Class average') : stemNameByLast($gbt[$i][0][0]);
 		echo '</a></label>';
 		if ($catfilter<0 && !$hidepast && !empty($gbt[$i][3][4+$availshow])) {
 			echo ' <span class="stem-row-total', $stemUid > 0 && !$stemOpen && $gbt[$i][3][$availshow] < .6*$gbt[$i][3][4+$availshow] ? ' stem-low' : '', '" hidden>', stemPercent($gbt[$i][3][$availshow], $gbt[$i][3][4+$availshow]),
@@ -2265,8 +2221,11 @@ function gbinstrdisp() {
             }
 		}
 
+		if (!$hidepast) {
+			echo stemOverallCell($gbt[$i], $gbt[0][3], $stemToGrade, $stemOpen, $gbt[0][4][0]==0);
+		}
 		if ($totonleft && !$hidepast) {
-			gbInstrCatCols($gbt, $i, $insdiv, $enddiv, $stemOpen, $stemWaitingPoints[$stemUid] ?? 0);
+			gbInstrCatCols($gbt, $i, $insdiv, $enddiv);
 		}
 		//assessment values
 		if ($catfilter>-2) {
@@ -2321,7 +2280,7 @@ function gbinstrdisp() {
 				if ($stemIsMissing) {
 					$stemActive .= ' stem-low';
 				}
-				echo '<td class="r'.$stemActive.'"'.$stemSortBy.'>'.$insdiv;
+				echo '<td class="r'.$stemActive.'"'.$stemSortBy.'><div>'; // the score at the right end, what is said about it before it
 				if (isset($gbt[$i][1][$j][5]) && ($gbt[$i][1][$j][5]&(1<<$availshow)) && !$hidepast) {
 					echo '<span style="font-style:italic">';
 				}
@@ -2529,13 +2488,14 @@ function gbinstrdisp() {
 				if (isset($gbt[$i][1][$j][5]) && ($gbt[$i][1][$j][5]&(1<<$availshow)) && !$hidepast) {
 					echo stemNote(_('dropped')), '</span>';
 				}
-				echo $enddiv .'</td>';
+				echo '</div></td>';
 			}
 		}
 		if (!$totonleft && !$hidepast) {
-			gbInstrCatCols($gbt, $i, $insdiv, $enddiv, $stemOpen, $stemWaitingPoints[$stemUid] ?? 0);
+			gbInstrCatCols($gbt, $i, $insdiv, $enddiv);
 		}
 		$stemCells = ob_get_clean();
+		$stemSigns = $stemSigns || strpos($stemCells, 'stem-feedback-sign') !== false;
 		$stemFacts = [];
 		if ($missing = substr_count($stemCells, 'class="stem-missing"')) {
 			$stemFacts[] = '<strong class="stem-missing">' . sprintf(_('%d missing'), $missing) . '</strong>';
@@ -2552,6 +2512,8 @@ function gbinstrdisp() {
 		echo $stemCells, '</tr>';
 	}
 	echo "</tbody></table></div></div>";
+	echo '<p class="stem-gb-key"><span><span class="stem-low stem-low-key">', _('Shaded'), '</span> ', _('missing, or a final score below 60%'), '</span>',
+		$stemSigns ? ' <span>' . stemFeedbackSign('') . ' ' . _('you wrote feedback') . '</span>' : '', '</p>';
 	if ($n>0) {
 		$sarr = array_merge($sortarr, array_fill(0,$n,"'N'"));
 	} else {
