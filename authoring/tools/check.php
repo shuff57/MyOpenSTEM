@@ -132,6 +132,15 @@ foreach ($files as $file) {
                 $errors[] = "$at: unresolved variable {$m[0]}";
             }
             $ans = $r['jsparams']['ans'] ?? [];
+            if (!empty($q['dynamic'])) {
+                $q['anstypes'] = [];
+                for ($i = 0; isset($r['jsparams'][1000 + $i]['qtype']); $i++) {
+                    $q['anstypes'][] = $r['jsparams'][1000 + $i]['qtype'];
+                }
+                if (!$q['anstypes']) {
+                    $errors[] = "$at: no answer parts drawn";
+                }
+            }
             $types = $q['TYPE'] === 'multipart' ? $q['anstypes'] : [$q['TYPE']];
             $opts = inputs($html);
             $key = $wrong = $keyText = $blindKey = $choicesShown = $numeric = [];
@@ -258,6 +267,64 @@ foreach ($files as $file) {
                 }
                 return (float)($res['raw'][$i] ?? 0);
             };
+            // A graph the widget cannot draw leaves plain boxes and no message, so look for that here.
+            $dom = new DOMDocument();
+            @$dom->loadHTML('<?xml encoding="utf-8"?><div>' . $html . '</div>');
+            $xp = new DOMXPath($dom);
+            foreach ($xp->query('//div[contains(concat(" ", normalize-space(@class), " "), " stem-graph ")]') as $g) {
+                $type = $g->getAttribute('data-type');
+                $names = [];
+                foreach ($xp->query('.//input[@type="text"]', $g) as $in) {
+                    $names[] = $in->getAttribute('name');
+                }
+                $list = fn(string $a) => $g->hasAttribute($a) ? explode('|', $g->getAttribute($a)) : [];
+                $edges = $list('data-edges');
+                $want = match ($type) {
+                    'bars' => $edges ? count($edges) - 1 : count($list('data-labels')),
+                    'line', 'dots' => count($list('data-labels')),
+                    'stem' => count($list('data-stems')),
+                    'box' => 5,
+                    default => 0,
+                };
+                if (!$want || count($names) !== $want) {
+                    $errors[] = "$at: $type graph needs $want boxes, has " . count($names);
+                    continue;
+                }
+                if ($type === 'stem') {
+                    continue;
+                }
+                $lo = $g->hasAttribute('data-min') ? $g->getAttribute('data-min') : '0';
+                $hi = $g->hasAttribute('data-max') ? $g->getAttribute('data-max') : '10';
+                $step = $g->hasAttribute('data-step') ? $g->getAttribute('data-step') : '1';
+                if (!is_numeric($lo) || !is_numeric($hi) || !is_numeric($step) || $hi <= $lo || $step <= 0) {
+                    $errors[] = "$at: $type graph has a bad range: min $lo, max $hi, step $step";
+                    continue;
+                }
+                $values = [];
+                foreach ($names as $name) {
+                    $i = (int)substr($name, 2) - 1000;
+                    $value = $key[$i][$name] ?? null;
+                    if (!is_numeric($value)) {
+                        $errors[] = "$at: graph box " . ($i + 1) . ' has no number for its answer';
+                        continue;
+                    }
+                    $values[] = (float)$value;
+                    if ($value < $lo - 1e-9 || $value > $hi + 1e-9) {
+                        $errors[] = "$at: part " . ($i + 1) . " answer $value is off the graph ($lo to $hi)";
+                        continue;
+                    }
+                    $snapped = (string)round(($type === 'dots' ? round($value) : round($value / $step) * $step), 3);
+                    if (($score($i, [$name => $snapped]) ?? 0) < 0.999) {
+                        $errors[] = "$at: part " . ($i + 1) . " answer $value cannot be dragged to (nearest stop $snapped is marked wrong)";
+                    }
+                }
+                if ($values && $type !== 'dots' && (abs(max($values) - $hi) < 1e-9 || ($type === 'box' && abs(min($values) - $lo) < 1e-9))) {
+                    $notes['axis'] = 'a graph axis ends exactly on an answer in some version';
+                }
+                if ($type !== 'dots' && ($hi - $lo) / $step > 200) {
+                    $notes['steps'] = 'a graph has more than 200 stops, too fine to drag';
+                }
+            }
             foreach ($key as $i => $post) {
                 $got = $score($i, $post);
                 if ($got !== null && $got < 0.999) {
