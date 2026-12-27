@@ -1,0 +1,807 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Writing interactive Intro to Statistics questions</title>
+<link rel="stylesheet" href="docs.css?v=122907">
+<style>
+main { max-width: 48rem; margin-inline: auto; }
+h1, h2 { line-height: 1.2; }
+p, pre { padding-left: 0; margin-inline: 0; }
+section { border-top: 1px solid var(--stem-border); margin-top: 2rem; }
+h3 { margin-bottom: .25rem; font: 600 1rem/1.5 var(--stem-ui-font); }
+pre { margin-top: 0; padding: .75rem; background: var(--stem-surface); color: inherit;
+      white-space: pre-wrap; overflow-wrap: anywhere; border-left: .2rem solid var(--stem-action); }
+code { font-size: .92rem; overflow-wrap: anywhere; }
+pre code { -webkit-user-select: all; user-select: all; }
+pre:focus-within { outline: 2px solid var(--stem-action); outline-offset: 2px; }
+pre code:focus { outline: none; }
+nav ul { padding-left: 1.25rem; }
+nav li { margin-bottom: .375rem; }
+dt { font-weight: bold; margin-top: .75rem; }
+dd { margin-inline-start: 0; }
+@media print {
+  nav { display: none; }
+  h2, h3, dt { break-after: avoid; }
+  pre { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<main>
+<a href="../help.php?section=writingquestions">Question writing guide</a>
+<h1>Writing interactive Intro to Statistics questions</h1>
+<p>Start with what you want students to do. They can drag a bound, shade a region or type an answer.
+The graph uses the same fields the assignment saves and grades. Each example below is a complete question with invented data.</p>
+
+<nav id="topics" aria-label="Choose a task">
+<ul>
+  <li><a href="#start">Copy an example into the question editor</a></li>
+  <li><strong>Confidence intervals</strong> · <a href="#interval">Draw an interval</a>,
+  <a href="#estimate">find the center and margin</a>, <a href="#width">compare widths</a>
+  or <a href="#coverage">predict coverage</a></li>
+  <li><strong>Sampling and inference</strong> · <a href="#sampling">Simulate sample means</a>,
+  <a href="#sample-size">plan a sample size</a> or <a href="#statistic">choose a tail and mark a test statistic</a></li>
+  <li><strong>Distributions</strong> · <a href="#percentile">Place a percentile cutoff</a>,
+  <a href="#standard-score">mark a z score</a>, <a href="#distance">set a symmetric cutoff</a>
+  or <a href="#cdf">build a cumulative step graph</a></li>
+  <li><strong>Probability</strong> · <a href="#events">Build bars and select outcomes</a>,
+  <a href="#expected">compare expected and observed counts</a>, <a href="#coins">select paths on a coin tree</a>
+  or <a href="#trials">predict a count and roll a die</a></li>
+  <li><strong>Descriptive statistics</strong> · <a href="#observations">Count observations</a>,
+  <a href="#grouped">read a histogram</a>, <a href="#histogram">build a histogram</a>,
+  <a href="#markers">compare mean and median</a> or <a href="#quartiles">draw a box plot</a></li>
+  <li><strong>Regression</strong> · <a href="#residual">Mark a signed residual</a>
+  or <a href="#refit">refit a regression line</a></li>
+  <li><a href="#other">Choose another graph</a> or <a href="#check">check grading and fix common problems</a></li>
+</ul>
+</nav>
+
+<h2 id="start">Use an example in your class</h2>
+<p>Assessment studio’s AI can draft the prompt and answer fields, and you can add the interactive
+statistics controls manually in the question editor using the steps below.</p>
+<p>For example, ask for <q>one multipart question about a confidence interval for a mean.
+Give the sample mean and margin of error in minutes. Ask for the lower and upper limits
+in that order, each to two decimal places.</q> Check the arithmetic and units, then use the
+<a href="#interval">interval example</a> to put both fields on one scale. If you are
+editing an existing question, keep its field numbers, grading rules and assigned credit.</p>
+<ol>
+  <li>Open your class and choose the <strong>⋯</strong> menu beside its title
+  (<strong>More to add, and tools for this class</strong>). Select <strong>Manage questions</strong>
+  under <strong>Questions</strong>. If you have a <strong>Class tools</strong> sidebar, you can also start there.</li>
+  <li>Choose <strong>Create a question</strong>. Enter a <strong>Question title</strong>
+  and choose the <strong>Answer format</strong> shown in the example.</li>
+  <li>Click inside the <strong>Student prompt</strong> block (QTEXT) or press Tab to reach it.
+  This selects the whole block.
+  Copy it into the field with that name. Use the mode that shows HTML tags.
+  If you see a formatting toolbar, choose <strong>Switch editor mode</strong>.</li>
+  <li>Copy the matching CONTROL block into <strong>Answer and variables</strong> (also called Common Control).
+  Keep the dollar signs and quotation marks.</li>
+  <li>Choose <strong>Save and preview</strong>. This saves your work. If the window stays closed, choose
+  <strong>Open saved preview</strong>. Try the question and select <strong>Submit</strong> to check the score.</li>
+</ol>
+<p>For a single number, set <code>$answer</code> in CONTROL and place <code>$answerbox</code> where students respond.
+In <strong>Multipart</strong>,
+<code>$anstypes</code> lists the formats in order. Count from zero, so <code>$answer[0]</code> grades
+<code>$answerbox[0]</code>. Use each box once. <code>$readerlabel</code> gives screen readers a short description of each field.</p>
+<p>Try the example as written first. Then change a given value in Answer and variables and check
+that the prompt, graph and score still agree. The question editor’s <strong>Interactive statistics examples</strong>
+link opens this guide again.</p>
+
+<section id="interval" data-qtype="multipart">
+<h2>Draw a confidence interval</h2>
+<p>Choose <strong>Multipart</strong>. Use two Number parts, lower bound first. Each bound earns half the credit.
+The separate <strong>Numeric interval</strong> format uses one field for interval notation.</p>
+<h3>Student prompt (QTEXT)</h3>
+<pre><code class="qtext">&lt;p&gt;The sample mean drying time is $xbar minutes. The margin of error
+for a 95% confidence interval is $margin minutes. Draw the interval
+for the population mean or type both bounds.&lt;/p&gt;
+&lt;div class="stem-interval" data-min="20" data-max="40" data-step="0.01"&gt;
+  &lt;div&gt;Lower bound in minutes, to 2 decimal places $answerbox[0]&lt;/div&gt;
+  &lt;div&gt;Upper bound in minutes, to 2 decimal places $answerbox[1]&lt;/div&gt;
+&lt;/div&gt;</code></pre>
+<h3>Answer and variables (CONTROL)</h3>
+<pre><code class="control">$anstypes = array("number","number")
+$readerlabel = array("Lower bound in minutes","Upper bound in minutes")
+$xbar = 32.4
+$margin = 1.15
+$answer[0] = $xbar - $margin
+$answer[1] = $xbar + $margin
+$abstolerance[0] = 0.005
+$abstolerance[1] = 0.005</code></pre>
+<p>In preview, drag across the ruler. Select <strong>Lower</strong> or <strong>Upper</strong> and use
+the arrow keys to move that bound by a hundredth. Use <strong>Zoom in</strong> for finer placement.
+Try typing the bounds in reverse order. Students see a warning and can correct their entries.</p>
+<p>To vary the question, replace <code>$xbar = 32.4</code> with <code>$xbar = rand(240,360)/10</code>.
+Both the prompt and the calculations use that value. Try <strong>New Version</strong> a few times.</p>
+</section>
+
+<section id="estimate" data-qtype="multipart">
+<h2>Find the center and margin of error</h2>
+<p>Choose <strong>Multipart</strong>. Here the endpoints are given. Students place the center, then move
+either end of their own interval to match the given one. The margin is half the width.</p>
+<h3>Student prompt (QTEXT)</h3>
+<pre><code class="qtext">&lt;p&gt;A symmetric confidence interval for the mean length of a seedling
+runs from $low to $high cm. Place the point estimate and adjust
+the margin of error, or type the two values.&lt;/p&gt;
+&lt;div class="stem-interval" data-mode="estimate"
+     data-min="$low" data-max="$high" data-step="0.1"&gt;
+  &lt;div&gt;Center in cm, to 1 decimal place $answerbox[0]&lt;/div&gt;
+  &lt;div&gt;Margin of error in cm, to 1 decimal place $answerbox[1]&lt;/div&gt;
+&lt;/div&gt;</code></pre>
+<h3>Answer and variables (CONTROL)</h3>
+<pre><code class="control">$anstypes = array("number","number")
+$readerlabel = array("Center in cm","Margin of error in cm")
+$low = 8.3
+$high = 12.7
+$answer[0] = ($low + $high)/2
+$answer[1] = ($high - $low)/2
+$abstolerance[0] = 0.05
+$abstolerance[1] = 0.05</code></pre>
+<p>Use <code>data-mode="estimate"</code> only when both limits appear in the prompt.
+If you change the limits, check that both the midpoint and half the width fall on the chosen steps.</p>
+</section>
+
+<section id="width" data-qtype="number">
+<h2>Compare the widths of two intervals</h2>
+<p>Choose <strong>Number</strong>. Students compare two margins of error on the same scale, then submit a percentage.</p>
+<h3>Student prompt (QTEXT)</h3>
+<pre><code class="qtext">&lt;p&gt;The original margin of error is $old minutes. A larger sample
+reduces it to $new minutes. By what percentage did the full
+interval width decrease? Use the original width as the reference.&lt;/p&gt;
+&lt;div class="stem-axis" data-precision="1" data-min="0"
+  data-max="100" data-step="0.1" data-label="Decrease (%)"
+  data-widths="$old|$new"&gt;
+  &lt;div&gt;Percent decrease, to 1 decimal place $answerbox&lt;/div&gt;
+&lt;/div&gt;</code></pre>
+<h3>Answer and variables (CONTROL)</h3>
+<pre><code class="control">$old = 4
+$new = 3
+$readerlabel = "Percentage decrease in interval width"
+$answer = 100*($old-$new)/$old
+$abstolerance = 0.05</code></pre>
+<p>The full widths are 8 and 6 minutes. Enter 25 to check the grade. Keep the original margin first in <code>data-widths</code>. For a decrease, use two positive margins with the second smaller than the first.</p>
+<a href="#topics">Back to examples</a>
+</section>
+
+<section id="coverage" data-qtype="number">
+<h2>Predict coverage, then explore</h2>
+<p>Choose <strong>Number</strong>. Coverage is the fraction of intervals that contain the true population mean.
+Grade a prediction that students can make before drawing any samples.</p>
+<h3>Student prompt (QTEXT)</h3>
+<pre><code class="qtext">&lt;p&gt;Suppose we construct $trials confidence intervals from independent
+random samples using a $level% confidence procedure. How many intervals
+do we expect to miss the true mean?&lt;/p&gt;
+&lt;div class="stem-axis" data-precision="1" data-label="Misses"
+     data-min="0" data-max="$trials" data-step="1"&gt;
+  &lt;div&gt;Mark or type the expected number of misses (whole number) $answerbox&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;Optional experiment. Draw samples and compare the fraction of misses
+at two confidence levels. Only your prediction is graded.&lt;/p&gt;
+&lt;div class="stem-coverage" data-level="$level"&gt;&lt;/div&gt;</code></pre>
+<h3>Answer and variables (CONTROL)</h3>
+<pre><code class="control">$trials = 400
+$level = 95
+$readerlabel = "Expected number of misses"
+$answer = $trials*(100 - $level)/100
+$answerformat = "integer"
+$abstolerance = 0.5</code></pre>
+<p>Choose 90, 95, 98 or 99 and a trial count that gives a whole number of expected misses.
+The experiment uses a normal population with mean 50 and
+standard deviation 10. Changing the level reuses the draws. The chart and <strong>Inspect interval values</strong>
+show the latest 20 samples. The total counts every draw using unrounded limits. Draws are temporary.
+Keep the graded box outside <code>stem-coverage</code>.</p>
+</section>
+
+<section id="sampling" data-qtype="number">
+<h2>Explore the spread of sample means</h2>
+<p>Choose <strong>Number</strong>. Students predict the standard error, then compare their prediction with
+the spread of simulated sample means. Grade the prediction from the population model.</p>
+<h3>Student prompt (QTEXT)</h3>
+<pre><code class="qtext">&lt;p&gt;The masses of small parcels are normally distributed with mean
+$mu grams and standard deviation $sigma grams. For independent random
+samples of $n parcels, predict the standard error of the sample mean.
+Then draw samples and compare the spread with your prediction.&lt;/p&gt;
+&lt;div class="stem-sampling" data-mean="$mu" data-sd="$sigma"
+     data-n="$n" data-step="0.01"&gt;
+  &lt;div&gt;Standard error in grams, to 2 decimal places $answerbox&lt;/div&gt;
+&lt;/div&gt;</code></pre>
+<h3>Answer and variables (CONTROL)</h3>
+<pre><code class="control">$mu = 48
+$sigma = 6
+$n = 20
+$readerlabel = "Standard error in grams"
+$answer = $sigma/sqrt($n)
+$abstolerance = 0.005</code></pre>
+<p>Enter a positive spread to enable <strong>10 samples</strong> and <strong>100 samples</strong>.
+The gray bar shows one population standard deviation on each side of the mean.
+Try changing <code>$n</code> from 20 to 80 and ask what happens to the spread.
+Use a whole sample size from 2 through 500.</p>
+</section>
+
+<section id="sample-size" data-qtype="number">
+<h2>Plan a sample size</h2>
+<p>Choose <strong>Number</strong>. Students try sample sizes and compare the resulting margin with a target.
+Only the smallest whole number that meets the target earns full credit.</p>
+<h3>Student prompt (QTEXT)</h3>
+<pre><code class="qtext">&lt;p&gt;A workshop wants a two-sided $level% confidence interval for the
+mean assembly time. Times are normal with known population standard
+deviation $sigma minutes. What is the smallest random sample size
+that gives a margin of error of at most $goal minutes?&lt;/p&gt;
+&lt;div class="stem-axis" data-precision="1" data-label="Sample size"
+     data-min="1" data-max="1000" data-step="1"
+     data-goal="$goal" data-sigma="$sigma" data-level="$level"&gt;
+  &lt;div&gt;Mark or enter the sample size as a whole number $answerbox&lt;/div&gt;
+&lt;/div&gt;</code></pre>
+<h3>Answer and variables (CONTROL)</h3>
+<pre><code class="control">loadlibrary("stats")
+$level = 95
+$sigma = 10
+$goal = 2
+$readerlabel = "Smallest sample size"
+$z = invnormalcdf((100 + $level)/200,8)
+$answer = ceil(($z*$sigma/$goal)^2)
+$answerformat = "integer"
+$abstolerance = 0.5</code></pre>
+<p><code>ceil</code> rounds up. Try one fewer observation in preview and check that the margin exceeds the goal.
+Use a level of 80, 90, 93, 95, 98 or 99. If you give students a rounded z value,
+replace <code>data-level="$level"</code> with <code>data-critical="$z"</code>
+and set <code>$z</code> to that value in the calculation.</p>
+<p>For a survey, state the planning proportion and ask for a margin in percentage points.
+Replace <code>$sigma = 10</code> with <code>$p = 0.5</code>, use <code>data-proportion="$p"</code>
+in place of <code>data-sigma</code> and set <code>$answer = ceil(($z/($goal/100))^2*$p*(1-$p))</code>.
+With a goal of 2 percentage points, raise <code>data-max</code> to 5000 so the answer fits.</p>
+</section>
+
+<section id="statistic" data-qtype="multipart">
+<h2>Choose the tail and place a test statistic</h2>
+<p>Choose <strong>Multipart</strong>. One part grades the direction of the test. A second grades
+the z statistic. The shading follows the student's choice, so the picture can show a wrong direction too.</p>
+<h3>Student prompt (QTEXT)</h3>
+<pre><code class="qtext">&lt;p&gt;A machine fills packets. Test whether the population mean exceeds
+$claim grams. The fill weights are normal with known standard deviation
+$sigma grams. A random sample of $n packets has mean $xbar grams.&lt;/p&gt;
+&lt;p&gt;Which tail or tails give the p-value?&lt;/p&gt;
+&lt;div class="stem-tail" data-kind="normal"&gt;$answerbox[0]&lt;/div&gt;
+&lt;div class="stem-axis" data-precision="1" data-label="Test statistic"
+     data-min="-5" data-max="5" data-step="0.01"
+     data-kind="normal" data-shade="choice"&gt;
+  &lt;div&gt;Mark or type the z statistic to 2 decimal places $answerbox[1]&lt;/div&gt;
+&lt;/div&gt;</code></pre>
+<h3>Answer and variables (CONTROL)</h3>
+<pre><code class="control">$anstypes = array("choices","number")
+$readerlabel = array("Tail of the test","Test statistic")
+$claim = 45
+$sigma = 8
+$n = 36
+$xbar = 47
+$questions[0] = array("Left tail","Right tail","Two tails")
+$displayformat[0] = "vert"
+$answer[0] = 1
+$answer[1] = ($xbar - $claim)/($sigma/sqrt($n))
+$abstolerance[1] = 0.005</code></pre>
+<p>Keep those three option labels and exactly one <code>stem-tail</code> for <code>data-shade="choice"</code>.
+The diagram shows the region. To grade a p-value, ask for it in a separate Number part.
+For a plain number line, omit <code>data-kind</code> and <code>data-shade</code> from the axis.</p>
+<p>If students supply a curve parameter, link their entry. For a t curve, mark the degrees of freedom box
+with <code>&lt;span data-source="df"&gt;$answerbox[0]&lt;/span&gt;</code> and use <code>data-kind="t"</code> and
+<code>data-df-from="df"</code> on the axis. Leave the correct degrees of freedom out of the prompt and graph.</p>
+</section>
+
+<section id="percentile" data-qtype="number">
+<h2>Place a percentile cutoff</h2>
+<p>Choose <strong>Number</strong>. The shaded region extends left from the student's cutoff.
+Ask for a value in the original units.</p>
+<h3>Student prompt (QTEXT)</h3>
+<pre><code class="qtext">&lt;p&gt;Packing times are normally distributed with mean
+$mu seconds and standard deviation $sigma seconds. Find the cutoff
+below which $percent% of packing times fall.&lt;/p&gt;
+&lt;div class="stem-axis" data-precision="1" data-label="Cutoff"
+     data-min="20" data-max="80" data-step="0.01"
+     data-kind="normal" data-mean="$mu" data-sd="$sigma" data-shade="left"&gt;
+  &lt;div&gt;Cutoff in seconds, to 2 decimal places $answerbox&lt;/div&gt;
+&lt;/div&gt;</code></pre>
+<h3>Answer and variables (CONTROL)</h3>
+<pre><code class="control">loadlibrary("stats")
+$mu = 50
+$sigma = 6
+$percent = 90
+$readerlabel = "Cutoff in seconds"
+$answer = $mu + $sigma*invnormalcdf($percent/100,8)
+$abstolerance = 0.005</code></pre>
+<p>To ask for a standardized value instead, use the <a href="#standard-score">z score example</a>.</p>
+<a href="#topics">Back to examples</a>
+</section>
+
+<section id="standard-score" data-qtype="number">
+<h2>Mark a z score</h2>
+<p>Choose <strong>Number</strong>. The marker gives a signed distance in standard deviations. The curve uses a mean of 0 and a standard deviation of 1.</p>
+<h3>Student prompt (QTEXT)</h3>
+<pre><code class="qtext">&lt;p&gt;Package masses have a mean of $mu grams and a standard
+deviation of $sd grams. Mark the z score for a package
+weighing $mass grams.&lt;/p&gt;
+&lt;div class="stem-axis" data-precision="1" data-kind="normal"
+  data-min="-4" data-max="4" data-step="0.01"
+  data-marker="0" data-label="z score"&gt;
+  &lt;div&gt;z score, to 2 decimal places $answerbox&lt;/div&gt;
+&lt;/div&gt;</code></pre>
+<h3>Answer and variables (CONTROL)</h3>
+<pre><code class="control">$mu = 50
+$sd = 6
+$mass = 41
+$readerlabel = "Standard score"
+$answer = ($mass-$mu)/$sd
+$abstolerance = 0.005</code></pre>
+<p>Try −1.50 and 1.50. Only the value to the left of zero should earn credit. Change <code>$mass</code> to 59 and check that the correct side switches.</p>
+<a href="#topics">Back to examples</a>
+</section>
+
+<section id="distance" data-qtype="number">
+<h2>Set a symmetric cutoff</h2>
+<p>Choose <strong>Number</strong>. Moving either end changes both ends together.
+The answer is the positive distance from the center.</p>
+<h3>Student prompt (QTEXT)</h3>
+<pre><code class="qtext">&lt;p&gt;The middle $level% of a standard normal distribution
+lies between two opposite z scores. Find the positive cutoff.
+Move either end of the shaded region or enter the value.&lt;/p&gt;
+&lt;div class="stem-axis" data-precision="1" data-mode="distance"
+  data-min="-4" data-max="4" data-step="0.001"
+  data-marker="0" data-kind="normal"&gt;
+  &lt;div&gt;Positive cutoff, to 3 decimal places $answerbox&lt;/div&gt;
+&lt;/div&gt;</code></pre>
+<h3>Answer and variables (CONTROL)</h3>
+<pre><code class="control">loadlibrary("stats")
+$level = 95
+$readerlabel = "Positive critical value"
+$answer = invnormalcdf((100+$level)/200,8)
+$abstolerance = 0.0005</code></pre>
+<p>Enter 1.960. The ends should be near −1.96 and 1.96.
+Keep the reference marker halfway between the scale limits, on an exact step.
+For two independently graded limits, use <a href="#interval">Draw a confidence interval</a>.</p>
+<a href="#topics">Back to examples</a>
+</section>
+
+<section id="cdf" data-qtype="multipart">
+<h2>Build a cumulative step graph</h2>
+<p>Choose <strong>Multipart</strong>. Give the probabilities for individual values. Grade one cumulative probability at each step.</p>
+<h3>Student prompt (QTEXT)</h3>
+<pre><code class="qtext">&lt;p&gt;A sensor reports 0, 1 or 2 alerts per hour. The probabilities
+are $p0, $p1 and $p2 respectively. Set each step height to
+the probability of at most that many alerts. Use decimals.&lt;/p&gt;
+&lt;div class="stem-series" data-type="steps" data-labels="0|1|2"
+  data-max="1" data-step="0.01"&gt;
+  &lt;div&gt;At most 0 $answerbox[0]&lt;/div&gt;
+  &lt;div&gt;At most 1 $answerbox[1]&lt;/div&gt;
+  &lt;div&gt;At most 2 $answerbox[2]&lt;/div&gt;
+&lt;/div&gt;</code></pre>
+<h3>Answer and variables (CONTROL)</h3>
+<pre><code class="control">$anstypes = array("number","number","number")
+$p0 = 0.20
+$p1 = 0.50
+$p2 = 1-$p0-$p1
+$answer = array($p0,$p0+$p1,$p0+$p1+$p2)
+$readerlabel = array("At most zero","At most one","At most two")
+$abstolerance = 0.005</code></pre>
+<p>Set the heights to 0.20, 0.70 and 1.00. Each step starts at its label. Changing the first height should leave the other entries alone. Keep all individual probabilities between 0 and 1.</p>
+<a href="#topics">Back to examples</a>
+</section>
+
+<section id="events" data-qtype="multipart">
+<h2>Build probability bars and select outcomes</h2>
+<p>Choose <strong>Multipart</strong>. The first three entries make the graph. The final part asks
+students to identify an event. Its weight equals the three bars together.</p>
+<h3>Student prompt (QTEXT)</h3>
+<pre><code class="qtext">&lt;p&gt;A robot makes two independent attempts to pick up a block. Its chance
+of success on each attempt is $p. Let X count the successes.
+Drag the bars or enter each probability to 2 decimal places.&lt;/p&gt;
+&lt;div class="stem-series" data-type="bars" data-labels="0|1|2"
+     data-max="1" data-step="0.01"&gt;
+  &lt;div&gt;P(X = 0) $answerbox[0]&lt;/div&gt;
+  &lt;div&gt;P(X = 1) $answerbox[1]&lt;/div&gt;
+  &lt;div&gt;P(X = 2) $answerbox[2]&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;Which values of X mean that both attempts had the same outcome?
+Select all that apply.&lt;/p&gt;
+&lt;div class="stem-events" data-view="counts"&gt;$answerbox[3]&lt;/div&gt;</code></pre>
+<h3>Answer and variables (CONTROL)</h3>
+<pre><code class="control">$anstypes = array("number","number","number","multans")
+$readerlabel = array("Probability of zero successes","Probability of one success","Probability of two successes","Counts in the event")
+$p = 0.4
+$answer[0] = (1 - $p)^2
+$answer[1] = 2*$p*(1 - $p)
+$answer[2] = $p^2
+$abstolerance[0] = 0.005
+$abstolerance[1] = 0.005
+$abstolerance[2] = 0.005
+$questions[3] = array("X = 0","X = 1","X = 2")
+$noshuffle[3] = "all"
+$answers[3] = "0,2"
+$answeights = array(1,1,1,3)</code></pre>
+<p>For <strong>Select all that apply</strong> (<code>multans</code>), <code>$answers[3]</code> lists
+the correct option positions, starting at zero. The picture follows the option labels even when shuffled.
+For short names, use <code>data-view="tiles"</code> and include every possible outcome.
+To require an exact selection for credit, add <code>$scoremethod[3] = "allornothing"</code>.</p>
+<p>To show the student's probability entries as relative heights on the outcome choices,
+add <code>data-source="mass"</code> to <code>stem-series</code> and <code>data-heights-from="mass"</code>
+to <code>stem-events</code>. Keep the entries in increasing count order.</p>
+</section>
+
+<section id="expected" data-qtype="multipart">
+<h2>Compare expected and observed counts</h2>
+<p>Choose <strong>Multipart</strong>. Show the observed counts as a reference.
+Give one field for each expected count.</p>
+<h3>Student prompt (QTEXT)</h3>
+<pre><code class="qtext">&lt;p&gt;A game awards 0, 1 or 2 tokens with probabilities 0.50, 0.30
+and 0.20, respectively. In $plays plays, the observed counts were
+32, 29 and 19 in that order. Draw or enter the expected counts
+as whole numbers.&lt;/p&gt;
+&lt;div class="stem-series" data-type="bars" data-labels="0|1|2"
+     data-observed="32,29,19" data-max="$plays" data-step="1"&gt;
+  &lt;div&gt;0 tokens $answerbox[0]&lt;/div&gt;
+  &lt;div&gt;1 token $answerbox[1]&lt;/div&gt;
+  &lt;div&gt;2 tokens $answerbox[2]&lt;/div&gt;
+&lt;/div&gt;</code></pre>
+<h3>Answer and variables (CONTROL)</h3>
+<pre><code class="control">$anstypes = array("number","number","number")
+$readerlabel = array("Count for zero tokens","Count for one token","Count for two tokens")
+$plays = 80
+$answer[0] = $plays*0.50
+$answer[1] = $plays*0.30
+$answer[2] = $plays*0.20
+$answerformat = "integer"
+$abstolerance = 0.5</code></pre>
+<p>Both sets of counts should add up to the number of plays. For fractional expectations
+remove the integer restriction and match the step, rounding and tolerance.</p>
+<p>For a cumulative distribution function (CDF), ask for the probability of winning <em>at most</em>
+each number of tokens. Remove <code>data-observed</code> and the integer restriction.
+Set <code>data-type="steps" data-max="1" data-step="0.01"</code>, label the fields as probabilities,
+use <code>$answer = array(0.50,0.80,1)</code> in place of the three counts and set
+<code>$abstolerance = 0.005</code>. Students supply the last height too.</p>
+</section>
+
+<section id="coins" data-qtype="multans">
+<h2>Select outcomes on a coin tree</h2>
+<p>Choose <strong>Select all that apply</strong>. Each path through the tree represents one sequence.</p>
+<h3>Student prompt (QTEXT)</h3>
+<pre><code class="qtext">&lt;p&gt;Flip a coin twice. H means heads and T means tails.
+Read each pair from the first flip to the second. Which outcomes
+show exactly one head? Select all that apply.&lt;/p&gt;
+&lt;div class="stem-events" data-view="coins"&gt;$answerbox&lt;/div&gt;</code></pre>
+<h3>Answer and variables (CONTROL)</h3>
+<pre><code class="control">$questions = array("HH","HT","TH","TT")
+$answers = "1,2"
+$noshuffle = "all"
+$scoremethod = "allornothing"
+$readerlabel = "Sequences with exactly one head"</code></pre>
+<p>The correct sequences occupy positions 1 and 2, counting from zero. Submit just one
+sequence in preview to check the exact selection rule. For three flips, supply all eight
+three-letter sequences. For a die use <code>data-view="die"</code> and number the options
+from 1 through the number of faces. Update <code>$answers</code> to match the new event.</p>
+<a href="#topics">Back to examples</a>
+</section>
+
+<section id="trials" data-qtype="number">
+<h2>Predict a count, then roll a die</h2>
+<p>Choose <strong>Number</strong>. Students make a prediction and run an experiment to compare it with simulated counts.</p>
+<h3>Student prompt (QTEXT)</h3>
+<pre><code class="qtext">&lt;p&gt;Roll a fair six-sided die $rolls times. How many rolls
+above 4 do you expect on average? Enter a whole number,
+then repeat the experiment to explore the variation.&lt;/p&gt;
+&lt;div class="stem-axis" data-precision="1" data-min="0"
+  data-max="$rolls" data-step="1" data-label="Hits"
+  data-trials="$rolls" data-faces="6" data-above="4"&gt;
+  &lt;div&gt;Expected count $answerbox&lt;/div&gt;
+&lt;/div&gt;</code></pre>
+<h3>Answer and variables (CONTROL)</h3>
+<pre><code class="control">$rolls = 30
+$readerlabel = "Expected count of rolls above four"
+$answer = $rolls*2/6
+$answerformat = "integer"
+$abstolerance = 0.5</code></pre>
+<p>Only 5 and 6 count as hits. Predict 10, run the experiment several times and check that the prediction stays at 10. Use a multiple of 3 for the number of rolls to keep the expected count whole.</p>
+<a href="#topics">Back to examples</a>
+</section>
+
+<section id="observations" data-qtype="number">
+<h2>Count observations, including repeats</h2>
+<p>Choose <strong>Number</strong>. Each dot represents one observation. The question saves and grades the count.</p>
+<h3>Student prompt (QTEXT)</h3>
+<pre><code class="qtext">&lt;p&gt;Call lengths in minutes were $times. How many lasted at least
+$cut minutes? Include repeated times. Select the dots or type the count.&lt;/p&gt;
+&lt;div class="stem-observations" data-points="$times"&gt;
+  &lt;div&gt;Number of calls $answerbox&lt;/div&gt;
+&lt;/div&gt;</code></pre>
+<h3>Answer and variables (CONTROL)</h3>
+<pre><code class="control">loadlibrary("stats")
+$minutes = array(3,8,4,5,5,7,2,11,12)
+$times = arraytolist($minutes,true)
+$cut = 5
+$readerlabel = "Number of calls"
+$answer = countif($minutes,"x&gt;=$cut")
+$answerformat = "integer"
+$abstolerance = 0.5</code></pre>
+<p>Open <strong>Select individual observations</strong> to try both 5s with the keyboard.
+The <a href="../assessment/libs/stats.html#countif">countif function</a> tests each value separately.</p>
+</section>
+
+<section id="grouped" data-qtype="number">
+<h2>Read a histogram and submit a count</h2>
+<p>Choose <strong>Number</strong>. Students can highlight bars to keep track of the groups they need.
+They submit a separate count on the number line.</p>
+<h3>Student prompt (QTEXT)</h3>
+<pre><code class="qtext">&lt;p&gt;A service desk logged $short calls under 5 minutes,
+$medium calls from 5 to under 10 minutes and
+$long calls from 10 to under 15 minutes.
+How many lasted at least 5 minutes?&lt;/p&gt;
+&lt;div class="stem-bins" data-edges="0|5|10|15"
+  data-frequencies="$short|$medium|$long"&gt;&lt;/div&gt;
+&lt;div class="stem-axis" data-precision="1" data-min="0"
+  data-max="$total" data-step="1" data-label="Calls"&gt;
+  &lt;div&gt;Number of calls $answerbox&lt;/div&gt;
+&lt;/div&gt;</code></pre>
+<h3>Answer and variables (CONTROL)</h3>
+<pre><code class="control">$short = 3
+$medium = 4
+$long = 2
+$total = $short+$medium+$long
+$readerlabel = "Number of calls lasting at least five minutes"
+$answer = $medium+$long
+$answerformat = "integer"
+$abstolerance = 0.5</code></pre>
+<p>Highlight the last two bars. The answer should still be blank. Set the count to 6 and clear the
+highlights. The count should stay at 6 and earn full credit. Change <code>$medium</code> to 7 and
+check that the new answer is 9.</p>
+<p>Keep the histogram empty in the prompt. Close its <code>div</code> before the answer line.
+Use one more edge than the number of bars, keep the bins equally wide and say which group
+includes a value exactly on an edge.</p>
+</section>
+
+<section id="histogram" data-qtype="multipart">
+<h2>Build a histogram</h2>
+<p>Choose <strong>Multipart</strong>. Give one Number part per bar and one more edge than bars.</p>
+<h3>Student prompt (QTEXT)</h3>
+<pre><code class="qtext">&lt;p&gt;The waiting times in minutes were $times. Drag the bars or enter
+the counts. A time on a shared edge goes in the class on its right.&lt;/p&gt;
+&lt;div class="stem-graph" data-type="bars" data-edges="0|5|10|15|20"
+     data-max="8" data-xlabel="Minutes" data-ylabel="Count"&gt;
+  &lt;div class="stem-boxes"&gt;
+    &lt;span&gt;0 to under 5 $answerbox[0]&lt;/span&gt;
+    &lt;span&gt;5 to under 10 $answerbox[1]&lt;/span&gt;
+    &lt;span&gt;10 to under 15 $answerbox[2]&lt;/span&gt;
+    &lt;span&gt;15 to under 20 $answerbox[3]&lt;/span&gt;
+  &lt;/div&gt;
+&lt;/div&gt;</code></pre>
+<h3>Answer and variables (CONTROL)</h3>
+<pre><code class="control">loadlibrary("stats")
+$anstypes = array("number","number","number","number")
+$readerlabel = array("0 to under 5","5 to under 10","10 to under 15","15 to under 20")
+$waits = array(4,11,5,13,17,9,12,16,8,1,10,6,14)
+$times = arraytolist($waits,true)
+$answer = frequency($waits,0,5,19)
+$answerformat = "integer"
+$abstolerance = 0.5</code></pre>
+<p>The <a href="../assessment/libs/stats.html#frequency">frequency function</a> counts the observations in each class.
+Here the times are whole minutes from 0 through 19 and the classes have width 5.
+Keep all observations in the stated range. Check that the bar counts add up to the number of observations.</p>
+</section>
+
+<section id="markers" data-qtype="multipart">
+<h2>Compare the mean and median</h2>
+<p>Choose <strong>Multipart</strong>. Students place two labeled markers on one scale. The dots show the given observations, including repeats.</p>
+<h3>Student prompt (QTEXT)</h3>
+<pre><code class="qtext">&lt;p&gt;The queue lengths were $data. Mark the mean and
+median. You can also type the two values.&lt;/p&gt;
+&lt;div class="stem-marks" data-min="0" data-max="10"
+  data-step="0.1" data-labels="Mean|Median" data-points="$data"&gt;
+  &lt;div&gt;Mean $answerbox[0]&lt;/div&gt;
+  &lt;div&gt;Median $answerbox[1]&lt;/div&gt;
+&lt;/div&gt;</code></pre>
+<h3>Answer and variables (CONTROL)</h3>
+<pre><code class="control">loadlibrary("stats")
+$anstypes = array("number","number")
+$lengths = array(2,3,3,8)
+$data = arraytolist($lengths,true)
+$readerlabel = array("Mean queue length","Median queue length")
+$answer = array(mean($lengths),median($lengths))
+$abstolerance = 0.05</code></pre>
+<p>Set the mean to 4 and the median to 3. Try putting both markers at the same value, then move one. Each field should keep its own label and score. When changing the data, state the rounding rule if needed.</p>
+<a href="#topics">Back to examples</a>
+</section>
+
+<section id="quartiles" data-qtype="multipart">
+<h2>Draw a box plot from the data</h2>
+<p>Choose <strong>Multipart</strong>. Use one Number field for each value in the five-number summary. The whiskers extend to the minimum and maximum.</p>
+<h3>Student prompt (QTEXT)</h3>
+<pre><code class="qtext">&lt;p&gt;Delivery times in minutes, in order, were $data.
+Draw the box plot. Use the median of each half for the
+quartiles and extend the whiskers to the extreme values.&lt;/p&gt;
+&lt;div class="stem-graph" data-type="box" data-min="0"
+  data-max="20" data-step="0.5" data-xlabel="Minutes"&gt;
+  &lt;div class="stem-boxes"&gt;
+    &lt;span&gt;Minimum $answerbox[0]&lt;/span&gt;
+    &lt;span&gt;First quartile $answerbox[1]&lt;/span&gt;
+    &lt;span&gt;Median $answerbox[2]&lt;/span&gt;
+    &lt;span&gt;Third quartile $answerbox[3]&lt;/span&gt;
+    &lt;span&gt;Maximum $answerbox[4]&lt;/span&gt;
+  &lt;/div&gt;
+&lt;/div&gt;</code></pre>
+<h3>Answer and variables (CONTROL)</h3>
+<pre><code class="control">$anstypes = array("number","number","number","number","number")
+$x = array(2,4,6,7,9,10,12,16)
+$data = arraytolist($x,true)
+$answer[0] = $x[0]
+$answer[1] = ($x[1]+$x[2])/2
+$answer[2] = ($x[3]+$x[4])/2
+$answer[3] = ($x[5]+$x[6])/2
+$answer[4] = $x[7]
+$readerlabel = array("Minimum","First quartile","Median","Third quartile","Maximum")
+$abstolerance = 0.01</code></pre>
+<p>Try 2, 5, 8, 11 and 16 in that order. Keep eight sorted whole numbers on the scale if you edit this example. A different sample size may change the positions used in the calculations.</p>
+<a href="#topics">Back to examples</a>
+</section>
+
+<section id="residual" data-qtype="number">
+<h2>Mark a signed residual</h2>
+<p>Choose <strong>Number</strong>. Use a vertical scale and give the prediction rule. Students submit the observed value minus the predicted value.</p>
+<h3>Student prompt (QTEXT)</h3>
+<pre><code class="qtext">&lt;p&gt;A model predicts travel time in minutes as $base plus
+$rate times the distance in kilometers. A $km km trip took
+$actual minutes. Mark its residual in minutes.&lt;/p&gt;
+&lt;div class="stem-axis" data-precision="1" data-orientation="vertical"
+  data-min="-10" data-max="10" data-step="0.1"
+  data-label="Residual" data-marker="0"&gt;
+  &lt;div&gt;Residual in minutes $answerbox&lt;/div&gt;
+&lt;/div&gt;</code></pre>
+<h3>Answer and variables (CONTROL)</h3>
+<pre><code class="control">$base = 4
+$rate = 3
+$km = 5
+$actual = 16
+$readerlabel = "Residual in minutes"
+$answer = $actual-($base+$rate*$km)
+$abstolerance = 0.05</code></pre>
+<p>The model predicts 19 minutes. The observed time is 3 minutes shorter, so the marker belongs at −3. Check that +3 earns no credit. To ask for several residuals, use <a href="#markers">separate labeled markers</a> with <code>data-orientation="vertical"</code>.</p>
+<p>To ask for the prediction, leave out the observed time. Label the axis and field in minutes,
+change the scale to 0 through 40, remove the reference marker and use
+<code>$answer = $base+$rate*$km</code>.</p>
+<a href="#topics">Back to examples</a>
+</section>
+
+<section id="refit" data-qtype="multipart">
+<h2>Refit a regression line</h2>
+<p>Choose <strong>Multipart</strong>. Give the original line. Students omit one point for comparison
+and enter a new intercept and slope. Those two entries determine the score.</p>
+<h3>Student prompt (QTEXT)</h3>
+<pre><code class="qtext">&lt;p&gt;Five trips have distance x in km and time y in minutes.
+The pairs are (1, 6), (2, 8), (3, 7), (4, 11) and (5, 18).
+The least-squares line for all five is y = 1.9 + 2.7x.&lt;/p&gt;
+&lt;p&gt;The last trip included a stop. Omit (5, 18) and find the
+least-squares line for the other four trips. Adjust or type
+both coefficients to 2 decimal places.&lt;/p&gt;
+&lt;div class="stem-scatter" data-x="1|2|3|4|5" data-y="6|8|7|11|18"
+     data-xlabel="Distance (km)" data-ylabel="Time (min)"
+     data-intercept="1.9" data-slope="2.7" data-refit="1" data-step="0.01"&gt;
+  &lt;div&gt;Intercept in minutes $answerbox[0]&lt;/div&gt;
+  &lt;div&gt;Slope in minutes per km $answerbox[1]&lt;/div&gt;
+&lt;/div&gt;</code></pre>
+<h3>Answer and variables (CONTROL)</h3>
+<pre><code class="control">loadlibrary("stats")
+$anstypes = array("number","number")
+$readerlabel = array("Intercept in minutes","Slope in minutes per km")
+$r, $slope, $intercept = linreg(array(1,2,3,4),array(6,8,7,11))
+$answer[0] = $intercept
+$answer[1] = $slope
+$abstolerance = 0.005</code></pre>
+<p>In preview, open <strong>All points included</strong> and choose the last pair.
+The fields stay blank until you adjust or type the coefficients. With the four remaining
+trips, an intercept of 4.50 and a slope of 1.40 should earn full credit. Try <strong>Show residuals</strong>.
+When adapting, calculate the given line from all the pairs and pass only the retained pairs
+to <a href="../assessment/libs/stats.html#linreg">linreg</a> for grading.</p>
+<a href="#topics">Back to examples</a>
+</section>
+
+<section id="other">
+<h2>Choose another graph</h2>
+<p>In the Student prompt, the <code>class</code> selects the control. The <code>data-</code> settings
+describe its scale or labels. Use plain decimals. Separate labels, edges and x or y coordinates
+with a vertical bar (<code>|</code>). Use commas for <code>data-points</code>, <code>data-observed</code>
+and <code>data-cumulative</code>.</p>
+<h3>Data and predictions</h3>
+<dl>
+  <dt>Sample from another population</dt>
+  <dd>In the <a href="#sampling">sample means example</a>, add <code>data-population="positive"</code>
+  for a lognormal population with positive mean. To resample a list with replacement, omit
+  <code>data-population</code>, give the observations in <code>data-points</code> and the prompt,
+  and use their population mean and standard deviation. To grade the predicted center too,
+  use <code>data-center="1"</code> and two Number parts, center first.</dd>
+  <dt>Bar chart, line graph or dot plot</dt>
+  <dd>Adapt the histogram. Change <code>data-edges</code> to <code>data-labels</code>, with one label
+  per box. Set <code>data-type</code> to <code>bars</code> for categories, <code>line</code> for ordered
+  observations or <code>dots</code> for counts at every value on a scale. Update the answers and field labels to match.</dd>
+</dl>
+<h3>Regression</h3>
+<dl>
+  <dt>Scatter plot or fitted line</dt>
+  <dd>List the pairs in the prompt. In <code>stem-scatter</code>, give <code>data-x</code> with 2 to 12
+  distinct values and a Number part per height. Set <code>data-ymin</code>, <code>data-ymax</code> and
+  <code>data-step</code> for at most 100 steps. To grade a line fit, supply both <code>data-x</code> and
+  <code>data-y</code> and use two Number parts for intercept, then slope. Leave off the starting
+  coefficients and <code>data-refit</code> when students fit the original data.</dd>
+  <dt>Residual band</dt>
+  <dd>Put <code>data-source="fit"</code> on a scatter plot with both coefficient fields.
+  Add a Number part on a separate <code>stem-axis</code> with <code>data-precision="1"</code>,
+  a symmetric scale, <code>data-mode="distance" data-marker="0" data-residuals-from="fit"</code>.
+  Ask for a nonnegative distance, such as the largest absolute residual. The band uses every listed
+  pair and the student's line. Temporary omissions apply only to the scatter plot.</dd>
+</dl>
+<h3>Probability and inference</h3>
+<dl>
+  <dt>Student chooses the model</dt>
+  <dd>Wrap a vertical Multiple choice part in <code>&lt;div data-source="model"&gt;$answerbox[0]&lt;/div&gt;</code>.
+  Give each option a model label such as <code>&lt;span data-model='normal'&gt;Standard normal&lt;/span&gt;</code>
+  or <code>&lt;span data-model='t' data-df='12'&gt;t with 12 degrees of freedom&lt;/span&gt;</code>.
+  On a separate Number axis, use <code>data-kind="selected" data-model-from="model"</code>.
+  The curve follows the selection. Grade both parts independently.</dd>
+  <dt>Show a given count on a percentage scale</dt>
+  <dd>Use the <a href="#width">percentage example</a> with <code>data-inside="6" data-total="20"</code>
+  in place of <code>data-widths</code>. Ask for the percent inside and set the answer to 30.
+  For a second given target on a <a href="#sample-size">sample size graph</a>, add <code>data-compare="3"</code>.</dd>
+  <dt>Common expected count or given cumulative probabilities</dt>
+  <dd>If all categories are equally likely, use <code>data-shared="1"</code> in the
+  <a href="#expected">expected counts graph</a> with just one Number field. To build probability bars
+  from a given CDF, replace <code>data-observed</code> with <code>data-cumulative="0.50,0.80,1"</code>,
+  give those cumulative values in the prompt and ask for individual probabilities on a 0 to 1 scale.</dd>
+  <dt>Spinner or grid of outcomes</dt>
+  <dd>Adapt the <a href="#coins">coin tree</a> using <code>data-view="spinner"</code> for 2 to 12 equal
+  sectors or <code>data-view="grid"</code> for short labels. To keep a specific order, list every
+  option once in <code>data-order</code>, separated by vertical bars.</dd>
+  <dt>Area under a curve</dt>
+  <dd>Give the distribution and cutoff in words. For a standard normal curve with one given cutoff,
+  wrap a Multiple choice box in <code>&lt;div class="stem-density" data-kind="normal" data-cuts="1.2"&gt;</code>
+  and close it with <code>&lt;/div&gt;</code>. Use the exact options <code>Left</code> and <code>Right</code>.
+  With two increasing cutoffs add <code>Middle</code> between them. Use <strong>Select all that apply</strong>
+  for both tails. For student-entered limits put <code>data-bounds="limits"</code> on both the
+  <a href="#interval">interval</a> and its normal or t sketch and remove <code>data-cuts</code>.</dd>
+  <dt>Venn diagram</dt>
+  <dd>Define events A and B. For shading, wrap the choices in <code>&lt;div class="stem-venn"&gt;</code>
+  and <code>&lt;/div&gt;</code>. Use <code>A only</code>, <code>Both</code>, <code>B only</code> and <code>Neither</code>.
+  For region counts, use <code>stem-fillvenn</code> with four labeled Number parts in that order.</dd>
+</dl>
+</section>
+
+<section id="check">
+<h2>Check grading and fix common problems</h2>
+<dl>
+  <dt>Will students get the right credit?</dt>
+  <dd>Submit a correct answer, then change one field by one step and check the score again.
+  Try leaving a field blank. <a href="../help.php?section=multipart">Multipart</a> gives parts equal weight by default.
+  With three parts, <code>$answeights = array(1,1,2)</code> gives the last part half the credit.</dd>
+  <dt>The correct value is hard to place</dt>
+  <dd>Use the same units in the prompt and on the scale. The step must divide the range evenly.
+  For hundredths, use <code>data-step="0.01"</code> and <code>$abstolerance = 0.005</code>.
+  <a href="../help.php?section=number">Absolute tolerance</a> sets the allowed error.
+  Test a rounded answer and a nearby wrong one. Leave room beyond the answers unless a scale has a natural
+  limit, such as a cumulative probability of 1.</dd>
+  <dt>I see tags or only plain fields</dt>
+  <dd>Check that the HTML is in the Student prompt in source mode. Check the class name, labels,
+  number of boxes and their order. High-contrast themes can show plain inputs. Include the data, units,
+  events and rounding in text so students can answer with a keyboard and without the picture.</dd>
+  <dt>The picture gives away an answer</dt>
+  <dd>Use only information already given to students for markers, curve parameters and labels.
+  Keep calculations in Answer and variables. Check every version, including the smallest and largest possible values.</dd>
+</dl>
+<a href="#topics">Back to examples</a>
+</section>
+</main>
+<script>
+// Tab selects the same plain text as clicking the code block.
+document.querySelectorAll('pre code').forEach(function (block) {
+    block.tabIndex = 0;
+    block.addEventListener('focus', function () {
+        window.getSelection().selectAllChildren(block);
+    });
+});
+</script>
+</body>
+</html>

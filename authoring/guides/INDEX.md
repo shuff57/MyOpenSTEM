@@ -13,7 +13,8 @@
 | `types/multipart.md` | one setup, several answers |
 | `build.md` | the source asks the student to draw or plot something |
 | `probability.md` | students work with Venn diagrams, probability trees or two-way tables |
-| `distributions.md` | state hypotheses, shade a probability, choose the tails of a test, mark a value or enter interval bounds |
+| `distributions.md` | state hypotheses, shade a probability, choose test tails, mark a value, set interval bounds or explore confidence interval coverage |
+| `simulations.md` | plan sample size or width, predict center and spread before sampling, select outcomes, build probability bars or cumulative steps, count observations, explore grouped data and quartiles, set cutoffs and scores, find test statistics or expected counts, refit lines or mark residual bands |
 | `scatter.md` | plot observations, fit a line or inspect residuals |
 | `figures/histogram.md` | shape or counts of numeric data in classes |
 | `figures/bar.md` | counts for categories |

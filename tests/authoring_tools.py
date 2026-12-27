@@ -59,6 +59,7 @@ def split(book, chapter, appendix=False):
     brief = (work / 'briefs/trial.md').read_text()
     assert brief.count('## Areas, tails and intervals') == 1
     assert 'class="stem-hypotheses"' in brief
+    assert 'class="stem-interval" data-min=' in brief
     assert 'class="stem-scatter"' in brief
     return work, config, ids
 
@@ -133,6 +134,124 @@ Synthetic fixture
     assert bad.returncode == 1
     assert 'cannot be dragged to' in bad.stdout
     assert 'distinct numeric x values' in bad.stdout
+
+    # A fine interval must be reachable in both directions: placing the limits,
+    # or reconstructing a given interval from a center and a margin.
+    normal = f"""ID: {ids[2]}
+TITLE: Ruler with decimal stops
+TYPE: multipart
+=== CONTROL
+$v = rand(0,3)
+$anstypes = array("number","number")
+$answer[0] = 2.01+$v
+$answer[1] = 2.01675+$v
+$abstolerance = 0.000005
+=== QTEXT
+<div class="stem-interval" data-min="2" data-max="6" data-step="0.00001">
+<div>Lower limit, to 5 decimal places. $answerbox[0]</div>
+<div>Upper limit, to 5 decimal places. $answerbox[1]</div>
+</div>
+=== BOOK
+Synthetic fixture
+"""
+    sketch = '<div class="stem-density" data-bounds="limits" data-kind="normal" data-shade="middle"><span class="stem-plot-alt">Inside the limits.</span></div>'
+    linked = normal.replace('data-min=', 'data-bounds="limits" data-kind="normal" data-mean="4" data-n="5" data-min=')
+    linked = linked.replace('=== BOOK', sketch + '\n<div class="stem-coverage" data-level="95"></div>\n=== BOOK')
+    scatter.write_text(linked)
+    run('sh', TOOLS / 'check.sh', work, ids[2])
+    estimate = normal.replace('2.01+$v', '4+$v').replace('2.01675+$v', '2\n$lo = 2+$v\n$hi = 6+$v')
+    estimate = estimate.replace('data-min="2" data-max="6"', 'data-mode="estimate" data-min="$lo" data-max="$hi"')
+    estimate = estimate.replace('Lower limit', 'Center').replace('Upper limit', 'Margin')
+    scatter.write_text(estimate)
+    run('sh', TOOLS / 'check.sh', work, ids[2])
+    for invalid, error in [
+        (normal.replace('2.01675', '2.001'), 'lower, upper order'),
+        (normal.replace('2.01675', '3.01675'), 'off the graph'),
+        (normal.replace('0.00001', '0.03'), 'whole steps'),
+        (normal.replace('0.00001', '1'), 'cannot be dragged to'),
+        (normal.replace('data-min=', 'data-marker="7" data-min='), 'reference marker'),
+        (normal.replace('data-min=', 'data-mode="distance" data-min='), 'invalid interval mode'),
+        (linked.replace('data-n="5"', 'data-n="2.5"'), 'invalid curve'),
+        (linked.replace('data-n="5"', 'data-sd="0"'), 'invalid curve'),
+        (linked.replace('data-kind="normal"', 'data-kind="t"', 1), 'invalid curve'),
+        (linked.replace('data-level="95"', 'data-level="0.95"'), 'coverage needs'),
+        (linked.replace('data-bounds="limits"', 'data-bounds="different"', 1), 'linked sketch'),
+        (linked.replace('data-shade=', 'data-cuts="-1|1" data-shade='), 'linked sketch'),
+    ]:
+        scatter.write_text(invalid)
+        bad = subprocess.run(['sh', TOOLS / 'check.sh', work, ids[2]], capture_output=True, text=True)
+        assert bad.returncode == 1 and error in bad.stdout, bad.stdout
+    simulation_checks(work, ids[0])
+
+
+def simulation_checks(work, question_id):
+    """Check both successful submissions and author errors that leave a plain form."""
+    path = work / 'q' / f'{question_id}.q'
+
+    def check(text, control='$answer = 2+$v', kind='number', error=None):
+        path.write_text(f"""ID: {question_id}
+TITLE: Synthetic response
+TYPE: {kind}
+=== CONTROL
+$v = rand(0,3)
+{control}
+=== QTEXT
+<p>Data set $v</p>
+{text}
+=== BOOK
+Synthetic fixture
+""")
+        result = subprocess.run(['sh', TOOLS / 'check.sh', work, question_id], capture_output=True, text=True)
+        assert result.returncode == (1 if error else 0), result.stdout + result.stderr
+        if error:
+            assert error in result.stdout, result.stdout
+        return result.stdout
+
+    # A label containing the literal zero must survive filtering. Here it is
+    # the entire correct selection, distinguishable from an unanswered part.
+    events = '<div class="stem-events" data-view="counts">$answerbox</div>'
+    options = '$questions = array("0","1","2")\n$answer = "0"'
+    check(events, options, 'multans')
+    check(events.replace('counts', 'die'), options, 'multans', 'invalid event')
+    check(events.replace('counts"', 'counts" data-lambda-from="missing"'), options, 'multans', 'invalid event')
+
+    axis = '<div class="stem-axis" data-precision="1" data-min="1" data-max="20" data-step="1" {}>$answerbox</div>'
+    plan = 'data-critical="2" data-sigma="3" data-goal="1"'
+    check(axis.format(plan))
+    plain = axis.replace('data-precision="1" ', '')
+    check(plain.format(''))
+    check(plain.format(plan), error='add data-precision')
+    check(plain.format('data-kind="normal"'), error='add data-precision')
+    check(axis.format(plan + ' data-proportion="0.5"'), error='invalid planning')
+    check(axis.format('data-kind="chi" data-df-from="absent"'), error='invalid curve')
+    check(axis.format('data-kind="t" data-df="9" data-shade="choice"'), error='invalid curve')
+    check(axis.format('data-trials="20" data-faces="6" data-above="2"'), error='invalid trial')
+    check(axis.format('data-inside="5" data-total="4"'), error='invalid comparison')
+    check(axis.format('data-residuals-from="missing"'), error='matching scatter plot')
+
+    bins = '<div class="stem-bins" data-edges="0|2|4" data-frequencies="2|4"></div>'
+    count = '<div class="stem-observations" data-points="2,3,3,4,5">$answerbox</div>'
+    check(bins + count)
+    check(bins.replace('</div>', axis.format('') + '</div>'), error='no answer fields')
+    check(bins.replace('0|2|4', '0|2|5') + count, error='equal-width bins')
+    check(count.replace('2,3,3,4,5', '2,3,4'), error='off the graph')
+
+    two = '$anstypes = array("number","number")\n$answer[0] = 4+$v\n$answer[1] = 0.125'
+    fields = '<div>$answerbox[0]</div><div>$answerbox[1]</div></div>'
+    sampling = '<div class="stem-sampling" data-mean="5" data-sd="2" data-n="4" data-center="1" data-step="0.001">'
+    check(sampling + fields, two, 'multipart')
+    check(sampling.replace('0.001', '0.1') + fields, two, 'multipart', 'cannot be dragged')
+    check(sampling.replace('data-n="4"', 'data-n="0"') + fields, two, 'multipart', 'invalid sampling')
+    fit = ('<div class="stem-scatter" data-x="0|1|2" data-y="3|1|7" data-refit="1" '
+           'data-intercept="1" data-slope="2" data-step="0.001">')
+    check(fit + fields, two, 'multipart')
+    check(fit.replace('3|1|7', '3|1') + fields, two, 'multipart', 'refitting needs')
+    check(fit.replace('0.001', '0.1') + fields, two, 'multipart', 'cannot be dragged')
+    cdf = '<div class="stem-series" data-type="steps" data-labels="a|b" data-max="1" data-step="0.01">'
+    cumulative = two.replace('4+$v', '0.1+$v/10').replace('0.125', '1')
+    assert 'axis ends exactly' not in check(cdf + fields, cumulative, 'multipart')
+    check(cdf.replace('a|b', 'a|b|c') + fields, cumulative, 'multipart', 'graph needs')
+    check(cdf.replace('a|b', 'a') + fields, cumulative, 'multipart', '2 to 12 labels')
 
 
 if __name__ == '__main__':

@@ -5,11 +5,14 @@
 - Write to the student in short, plain sentences. No "Example" or "Try It Now" framing, no solution steps.
 - The question stands alone. Repeat a shared setup in full; never write "from problem 2".
 - Say the form and rounding whenever the answer is not exact.
-- Use the interactive regions, branches and cells in `probability.md` for Venn diagrams, probability trees and two-way tables.
-- For shaded areas, tails, number lines and interval bounds, see `distributions.md`. For plotting points and working with regression lines, see `scatter.md`.
-- Cover everything the source item asks for. A task to draw, construct, sketch or plot a graph becomes one
-  the student builds on screen (`build.md`). Only where that guide cannot show it: reading a graph, choosing
-  one, or computing the values it would show. Never ask for a drawing on paper.
+- Cover everything the source item asks for. When students must draw or plot, have them build the graph on
+  screen. Use `build.md` for counts and summaries, `scatter.md` for pairs and regression, `probability.md`
+  for sets, trees and tables, `distributions.md` for areas, hypotheses and intervals, and `simulations.md`
+  for discrete distributions, movable cutoffs, sample sizes and sampling experiments.
+- The graph may use givens and student entries. Keep solutions out of its settings and captions. Ask for each
+  answer once and make the task work with the text and ordinary inputs alone. If the available controls
+  cannot represent the task, ask students to compute the plotted values or interpret a supplied graph.
+  Never ask for a drawing on paper.
 - Grade by machine wherever possible. Use `essay` only for an explanation or design a machine cannot grade,
   after turning what can be checked into graded parts.
 - Never invent numbers about a real study, organisation, person or cited source. Use the real figures the
