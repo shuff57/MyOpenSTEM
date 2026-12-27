@@ -2460,6 +2460,14 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 .gb-savebar.stem-save-first > .primary {
   min-inline-size: 9rem;
 }
+/* the note about the last save breaks beside the buttons rather than taking a line under them */
+@media (min-width: 641px) {
+  .stem-paper-shell .midwrapper .gb-savebar > .gb-saved:has(> .gb-change) {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    line-height: 1.35;
+  }
+}
 @media (max-width: 640px) {
   /* the words have room for two lines from the start, so the buttons under them stay where they are */
   .stem-paper-shell .midwrapper .gb-savebar > .gb-saved {

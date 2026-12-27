@@ -435,7 +435,7 @@ def check_teacher_screens_lead(browser):
             assert pages["y"] < name["y"] + name["height"], "the way to the next student is not on the line of the name"
         else:  # a phone gives that line to the name
             assert name["y"] + name["height"] <= pages["y"] <= name["y"] + name["height"] + 40, (name, pages)
-        work = page.locator("#myTable tbody th").all_inner_texts()
+        work = page.locator("#myTable tbody tr:not(.stem-group) th").all_inner_texts()
         assert [text.strip() for text in work] == ["Explain your reasoning", "Slope and intercept quiz", "Linear equations practice",
                                                    "Inequalities homework"], work
         trouble = page.locator(".stem-trouble")
