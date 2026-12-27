@@ -313,8 +313,16 @@ a later run may reopen any of it.
 - **Rare tools fold away** behind "More", "Options" and "Tries and points".
   Do not re-expand them.
 - **Grading.** The save bar follows the screen only once something has changed.
-- **Question picker.** While building an assignment it shows the question type only; other columns are a profile
-  setting.
+- **Question picker.** While building an assignment the question type leads each question's text; other columns are a
+  profile setting. A bar at the foot of the window is there only while something is ticked, and says how many it adds.
+  Leaving with ticks asks first.
+- **A new assignment is one path.** "1 Name, 2 Questions, 3 Assign" stands on each of its pages, in place of the tabs,
+  until it is assigned. Settings waits under "…" until then.
+- **Assignment settings.** Due comes first. The save bar shows once something has changed, and leaving asks first.
+  Hiding an assignment that students have started says what that does to them.
+- **Assigned with nobody in the class** says the assignment is ready and that students will see it once they are added.
+- **A class list file.** The browser reads a .csv into the names box, where the teacher checks it before anybody is
+  added. The file is never sent. A spreadsheet's own file (.xlsx) is refused with how to save it as .csv.
 - **Translations.** New titles on the server pages have no German strings yet; the player's have.
 - **Same numbers.** A question that gives every student the same numbers says so in words.
 - **Due time.** A new assignment keeps the class's own stored due time.
@@ -325,7 +333,9 @@ a later run may reopen any of it.
   says only what is special about that page: change the frame rather than override it.
 - **More.** The class page has no left column. What can be added besides an assignment, and its rare links, sit in one
   "More" button on the title row, as on every other class page.
-- **Leaving new passwords.** Until the list of new students is printed or copied, leaving the page asks first.
+- **Leaving new passwords.** Until the list of new students is printed or copied, leaving the page asks first. After
+  that the way on becomes the filled button. A phone puts Copy first and a laptop puts Print first. The passwords are
+  never shown again: they are not kept, and new sign-in cards can be made at any time.
 
 Declined after grading 5, with the reason:
 
@@ -358,7 +368,8 @@ Declined after grading 5, with the reason:
 - **Topic headings in the question library:** the questions carry no topic data.
 - **A hint about each question's answer** before or after a mistake is content, written with the question.
 - Declined earlier and still so: removing **Details** from the question header (it holds the points, the licence and the
-  try history), and **uploading a class list file**.
+  try history).
+- **Undoing a whole add of students** would delete accounts. Unenroll on the Students page takes a student out of the class.
 
 ## Still open (carry forward)
 
@@ -366,7 +377,6 @@ From grading 8, ranked by how often the two members named it:
 
 - Fix first: joining hides the class key behind "I was given a class key" (the last sweep folded it). A fresh user
   with a key paused there, and it costs one more tap than before. Show the box again.
-- The list of new passwords is the only chance to get them; the next step there is a small link (t2-added).
 - The score-review screen has no filled main button, and its Save is small and at the far end (t6-adjust).
 - Grading: Enter saves and stays while the filled button saves and moves on; three ways to save (t6-grade-written).
 - Messages is a tab on a laptop and sits in Menu on a phone.
@@ -380,8 +390,8 @@ From grading 8, ranked by how often the two members named it:
 - "Grade work" opens the oldest answer at once; a fresh user wanted to pick the student first.
 
 From the fresh users of this run: "Check answer" does not say that it hands the answer in; the heading "2 due in the
-next 7 days" reads as if other work might be missing; after assigning to a class with no students the job reads as
-half done; the gradebook does not show that an assignment's title opens who has finished.
+next 7 days" reads as if other work might be missing; the gradebook does not show that an assignment's title opens
+who has finished.
 
 The older lists below are from earlier runs and were not re-checked one by one.
 

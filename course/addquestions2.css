@@ -364,7 +364,6 @@ div.tox-tinymce {
     color: var(--stem-quiet, #3d3d3a);
 }
 .stem-added,
-.stem-qtype-first,
 .stem-pts-word {
     display: none;
 }
@@ -408,26 +407,9 @@ td.qinassess .stem-added {
 #myTable.stem-pick {
     margin-block-start: .75rem;
 }
-/* What is ticked and the button for it stay at the foot of the window while the list goes by */
-#addbar[data-always] {
-    position: sticky;
-    bottom: 0;
-    z-index: 30;
-    display: flex;
-    align-items: center;
-    gap: .5rem 1rem;
-    box-sizing: border-box;
-    min-height: 4rem;
-    margin: 1rem 0 0;
-    padding: .5rem 0;
-    border-block-start: 1px solid var(--stem-border, #d1cfc5);
+/* the bar at the foot of the window (.stem-save-bar) is drawn on the card */
+.stem-paper-shell .midwrapper #addbar[data-always] {
     background: var(--stem-surface, #fff);
-}
-.stem-paper-shell .teacher-authoring .stem-pick-said {
-    flex: 1 1 8rem;
-    margin: 0;
-    padding: 0;
-    color: var(--stem-quiet, #3d3d3a);
 }
 .stem-paper-shell .teacher-authoring #addbar .splitbtn {
     flex: none;
@@ -435,6 +417,12 @@ td.qinassess .stem-added {
 }
 .stem-paper-shell .teacher-authoring #addbar .splitbtn > button {
     margin-block: 0;
+}
+.stem-paper-shell .teacher-authoring .stem-pick-hint {
+    max-width: none;
+    margin: .75rem 0 0;
+    padding: 0;
+    color: var(--stem-quiet, #3d3d3a);
 }
 .stem-list-note {
     color: var(--stem-quiet, #3d3d3a);
@@ -450,21 +438,17 @@ td.qinassess .stem-added {
     margin-block-start: 1rem;
 }
 
-@media (min-width: 641px) {
-    .stem-paper-shell .teacher-authoring #addbar[data-always] > .stem-pick-said {
-        order: 1;
-        margin-inline-start: 8px;
-    }
-}
-
 @media (max-width: 640px) {
-    .stem-paper-shell .teacher-authoring .stem-pick .stem-qtext {
-        -webkit-line-clamp: 3;
-    }
-    .teacher-authoring #addbar[data-always] {
-        gap: .5rem;
+    .stem-paper-shell .midwrapper #addbar[data-always] {
         margin-inline: calc(-1 * var(--stem-card-pad, 1rem));
         padding-inline: var(--stem-card-pad, 1rem);
+    }
+    .stem-paper-shell .teacher-authoring #addbar .splitbtn {
+        display: flex;
+        flex: 1 1 auto;
+    }
+    .stem-paper-shell .teacher-authoring #addbar .splitbtn > button:first-child {
+        flex: 1 1 auto;
     }
     /* taller to the finger than they look */
     .stem-paper-shell .teacher-authoring .stem-qname {
@@ -480,7 +464,7 @@ td.qinassess .stem-added {
     }
     .teacher-authoring .questions-in-assessment > thead:not(:has(#defpts)),
     .teacher-authoring .questions-in-assessment > thead th:not(:has(#defpts)),
-    .teacher-authoring .stem-pick > thead th:not(:first-child) {
+    .teacher-authoring .stem-pick > thead {
         display: none;
     }
     /* of the headings a phone keeps the one with a box in it: the points a question gets unless it says otherwise */
@@ -502,31 +486,6 @@ td.qinassess .stem-added {
     .teacher-authoring .questions-in-assessment > thead th:has(#defpts) > br {
         display: none;
     }
-    .teacher-authoring .stem-pick > thead :is(th, label, tr),
-    .teacher-authoring .stem-pick > thead {
-        display: block;
-    }
-    .teacher-authoring .stem-pick > thead > tr > th:first-child {
-        width: auto;
-        padding: 0;
-    }
-    .teacher-authoring .stem-pick > thead label {
-        display: flex;
-        gap: 1rem;
-        align-items: center;
-        min-height: 2.5rem;
-        padding-inline-start: .25rem;
-    }
-    .teacher-authoring .stem-pick > thead .sr-only {
-        position: static;
-        width: auto;
-        height: auto;
-        margin: 0;
-        clip: auto;
-        clip-path: none;
-        color: inherit;
-        overflow: visible;
-    }
     .teacher-authoring :is(.stem-pick, .questions-in-assessment) > tbody > tr {
         display: grid;
         grid-template-columns: auto minmax(0, 1fr) auto;
@@ -543,7 +502,7 @@ td.qinassess .stem-added {
         background: transparent;
         text-align: start;
     }
-    /* the library: tick, name over question over type, menu; who wrote it and how often it was used can wait */
+    /* the library: tick, name over type and question, menu; who wrote it and how often it was used can wait */
     .teacher-authoring .stem-pick > tbody > tr > td {
         display: none;
     }
@@ -562,9 +521,6 @@ td.qinassess .stem-added {
     .teacher-authoring .stem-pick > tbody > tr > td[colspan] {
         display: block;
         grid-column: 1 / -1;
-    }
-    .stem-pick .stem-qtype-first {
-        display: inline;
     }
 
     /* the assignment: number, name over "Number · 10 points", menu */

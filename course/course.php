@@ -790,7 +790,7 @@ if ($overwriteBody==1) {
        $stemWaitingNow = $stemFolderHome ? stemWaitingList($cid) : null; // the cards below read it too
        $stemSetup = $stemByName ? stemSetupList($cid, $stemStudents, $addAssessmentUrl) : '';
        if ($stemFolderHome && !empty($_GET['stemassigned'])) {
-           $stemSaid = stemAssignedNotice($cid, Sanitize::onlyInt($_GET['stemassigned']), $items, $curname, $stemNoStudents);
+           $stemSaid = stemAssignedNotice($cid, Sanitize::onlyInt($_GET['stemassigned']), $items, $stemNoStudents);
            if ($stemSaid !== '' && $stemNoStudents) {
                $stemSetup = ''; // the notice holds the one step that is left
            }

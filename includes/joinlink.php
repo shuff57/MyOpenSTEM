@@ -116,16 +116,16 @@ function stemJoinInstructions($className, $cid, $key, $lhd)
     return implode("\n", $lines);
 }
 
-/** "Let students join with a link" on course/addstudents.php, folded until it is wanted */
+/** "Let students join with a link" on course/addstudents.php, among the other ways to add students */
 function stemJoinSection($cid, $className, $class, $lhd)
 {
     global $staticroot;
     $e = function ($s) { return Sanitize::encodeStringForDisplay($s); };
-    $out = '<details class="stem-join-own" id="join"><summary><h2>' . _('Let students join with a link') . '</h2></summary>';
+    $out = '<section class="stem-join-own" id="join"><h3>' . _('Let students join with a link') . '</h3>';
     $keys = stemJoinKeys($class['enrollkey']);
     if (!in_array((int) $class['available'], [0, 2], true) || ($class['allowunenroll'] & 2) == 2 || count($keys) === 0) {
         return $out . '<p>' . _('This class is closed to new students.') . ' <a href="../admin/forms.php?action=modify&amp;id=' . intval($cid)
-            . '&amp;cid=' . intval($cid) . '">' . _('Open it in Class settings') . '</a></p></details>';
+            . '&amp;cid=' . intval($cid) . '">' . _('Open it in Class settings') . '</a></p></section>';
     }
     $ways = [];
     foreach ($keys as $key) {
@@ -158,7 +158,7 @@ function stemJoinSection($cid, $className, $class, $lhd)
         . '</li></ol><figure><div class="stem-join-code" role="img" aria-label="' . _('A code that opens the class link') . '"></div><figcaption>'
         . _('Or scan this') . '</figcaption></figure></div>'
         . '<form method="dialog"><button>' . _('Close') . '</button></form></dialog>'
-        . '<script type="application/json" class="stem-join-ways">' . json_encode($ways, JSON_HEX_TAG | JSON_HEX_AMP) . '</script></details>'
+        . '<script type="application/json" class="stem-join-ways">' . json_encode($ways, JSON_HEX_TAG | JSON_HEX_AMP) . '</script></section>'
         . '<script src="' . $staticroot . '/javascript/jquery.qrcode.min.js"></script>';
     return $out;
 }

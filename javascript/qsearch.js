@@ -202,7 +202,7 @@ function startQuestionSearch(offset) {
 }
 var qsearchintransit = false;
 function doQuestionSearch(offset) {
-    if (qsearchintransit) { return; }
+    if (qsearchintransit || stemAskAboutPicks(function () { doQuestionSearch(offset); })) { return; }
     offset = offset || 0;
     $("#searcherror").hide();
     var search = document.getElementById("search").value;
@@ -309,15 +309,14 @@ function displayQuestionList(results) {
     var picking = searchcontext == 'addq' && document.getElementById('myTable').classList.contains('stem-pick');
     var showcols = {};
     var $theadRow = $('<tr>').append(
-        $('<th>').append(picking ? $('<label>').append('<input type="checkbox" id="stem-tick-all">', $('<span class="sr-only">').text(_('Select all')))
-            : $('<span class="sr-only">').text(_('Select'))),
+        $('<th>').append($('<span class="sr-only">').text(_('Select'))),
         $('<th>').addClass('cardtitle').text(picking ? _('Question') : _('Description')),
         picking ? null : $('<th>').text(_('Actions'))
     );
     var sortinit = picking ? [false,'S'] : [false,'S',false];
     for (var ci = 0; ci < coldefs.length; ci++) {
         var cd = coldefs[ci];
-        if (colmask & cd.bit) {
+        if ((colmask & cd.bit) && !(picking && cd.bit === 4)) { // the picker has the type under the name
             showcols[cd.bit] = true;
             $theadRow.append($('<th>').text(cd.label));
             sortinit.push(cd.sort);
@@ -484,9 +483,9 @@ function displayQuestionList(results) {
             $checkboxTd.children().attr('aria-labelledby', 'qd'+i);
             $descrTd.append($descricon, $('<button type="button" class="linkbutton stem-qname">').attr({id: 'qd'+i, title: _('Preview this question')})
                 .html(q['description']).on('click', openPreview), ' <span class="stem-added">' + _('Added') + '</span>');
-            // on a phone the type leads the question's words instead of having a column
+            // the type leads the question's words instead of having a column; Filters finds one type
             $descrTd.append($('<span class="stem-qtext">').text(q['text'] || '').prepend(
-                $('<span class="stem-qtype-first">').text(questionTypeWords(q['qtype']) + (q['text'] ? ' · ' : ''))));
+                $('<span class="stem-qtype">').text(questionTypeWords(q['qtype']) + (q['text'] ? ' · ' : ''))));
         } else {
             var $label = $('<label>').attr({'for': 'qo'+i, id: 'qd'+i});
             if ($descricon) {
@@ -545,7 +544,7 @@ function displayQuestionList(results) {
         })));
     }
     $("#myTable").empty().append($thead, $tbody);
-    $("#stem-library-count").text(!results.qs ? '' : (results.hasOwnProperty('next') || results.hasOwnProperty('prev')
+    $("#stem-library-count").text(!results.qs || !results.qs.length ? _('No questions') : (results.hasOwnProperty('next') || results.hasOwnProperty('prev')
         ? _('Questions %s').replace('%s', (results.offset + 1) + '–' + (results.offset + results.qs.length))
         : (results.qs.length === 1 ? _('1 question') : _('%d questions').replace('%d', results.qs.length))));
     showLibraryNames();
@@ -595,7 +594,7 @@ function displayQuestionList(results) {
         $("#searchprev").hide();
     }
 }
-// the picker: a press anywhere on a row ticks it, and the box in the heading ticks them all
+// the picker: a press anywhere on a row ticks it
 $(function() {
     $(document).on('click', '#myTable.stem-pick > tbody > tr', function(e) {
         // a press on the box's own cell is taken care of for every table (general.js)
@@ -603,10 +602,14 @@ $(function() {
             return;
         }
         $(this).find('td:first-child input[type=checkbox]').trigger('click');
-    }).on('change', '#stem-tick-all', function() {
-        $('#myTable tbody input[type=checkbox]').prop('checked', this.checked);
     });
 });
+// Another list takes the place of this one, ticks and all, so with ticks the question page asks about them first and goes on afterwards
+function stemAskAboutPicks(then) {
+    if (!window.stemPickGuard || !$("#selq tbody input[type=checkbox]:checked").length) { return false; }
+    stemPickGuard.leave(then);
+    return true;
+}
 
 /** The picker's heading names the libraries; "View all" is there only when the names do not fit */
 function showLibraryNames() {
@@ -776,6 +779,7 @@ function previewq(formn,loc,qn,docheck,onlychk) {
  }
  
  function alllibs() {
+     if (stemAskAboutPicks(alllibs)) { return; }
      cursearchtype = 'all';
      curlibs = '';
      $("#cursearchtype").text(_('All Libraries'));
@@ -793,6 +797,7 @@ function previewq(formn,loc,qn,docheck,onlychk) {
  }
  
  function libselect() {
+     if (stemAskAboutPicks(libselect)) { return; }
      var listlibs = '';
      if (cursearchtype == 'libs') {
          listlibs = curlibs;
@@ -868,8 +873,8 @@ function previewq(formn,loc,qn,docheck,onlychk) {
         
             list.append($("<li>", { class: "stem-recent" }).append($("<a>", {
                 click: function (e) {
-                    setlib(recentlibs.ids[curi]);
-                    setlibnames(recentlibs.names[curi]);
+                    var open = function () { setlib(recentlibs.ids[curi]); setlibnames(recentlibs.names[curi]); };
+                    if (!stemAskAboutPicks(open)) { open(); }
                     $(document).trigger("click"); // for some reason not happening automatically
                     return false;
                 },
@@ -881,6 +886,7 @@ function previewq(formn,loc,qn,docheck,onlychk) {
     }
  }
  function assessselect() {
+     if (stemAskAboutPicks(assessselect)) { return; }
      var lista = '';
      if (cursearchtype == 'assess') {
          lista = curlibs;
@@ -899,14 +905,6 @@ function previewq(formn,loc,qn,docheck,onlychk) {
      showLibraryNames();
  }
  
- function prePageChange() {
-     if ($("#selq tbody input[type=checkbox]:checked").length > 0) {
-         return confirm(_('You have questions selected which will get lost if you continue.  Continue anyway?'));
-     } else {
-         return true;
-     }
- }
-
  function isLocalStorageAvailable(){
     var test = 'test';
     try {

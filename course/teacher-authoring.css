@@ -504,9 +504,6 @@ body.teacher-authoring-body {
 .teacher-authoring .question-bank-card {
     scroll-margin-top: 16px;
 }
-.teacher-authoring.addquestions-page:has(#addbar.footerbar:not(.sr-only)) {
-    padding-block-end: 9rem;
-}
 .teacher-authoring #fullqsearchwrap,
 .teacher-authoring #qsearchbarswrap,
 .teacher-authoring #searchwrap {
@@ -522,32 +519,18 @@ body.teacher-authoring-body {
 .teacher-authoring .potential-question-list {
     margin-top: 12px;
 }
+/* a row under the pointer is not to be taken for a ticked one, which is blue with a blue edge */
 .teacher-authoring .potential-question-list tbody tr:not(.stem-ticked, .highlight):hover {
-    background: var(--ta-surface-muted);
+    background: color-mix(in srgb, var(--ta-surface-muted) 45%, transparent);
+}
+.teacher-authoring .stem-pick > tbody > tr.stem-ticked > td:first-child {
+    box-shadow: inset 4px 0 0 var(--ta-accent);
 }
 .teacher-authoring #selq {
     margin: 0;
 }
 .teacher-authoring #searchnums {
     color: var(--ta-muted);
-}
-.teacher-authoring #addbar {
-    align-items: center;
-    gap: 8px;
-}
-.teacher-authoring #addbar:not(.sr-only) {
-    display: flex;
-    flex-wrap: wrap;
-}
-.teacher-authoring #addbar.footerbar {
-    right: 0;
-    width: 100%;
-    max-width: 100%;
-    padding: 10px 15px;
-}
-.teacher-authoring #addbar.footerbar.sr-only {
-    width: 1px;
-    padding: 0;
 }
 @media (max-width: 640px) {
 }
@@ -684,13 +667,6 @@ body.teacher-authoring-body {
         text-align: center;
     }
 }
-.teacher-authoring #addbar [hidden] {
-    display: none !important;
-}
-.teacher-authoring #addbar button.plain:hover,
-.teacher-authoring #addbar button.plain:focus-visible {
-    background: var(--ta-surface-muted);
-}
 
 .teacher-authoring [hidden] { display: none !important; }
 .teacher-authoring .stem-search-elsewhere { margin: .5rem 0 0; padding: .5rem 0 0; border-top: 1px solid var(--ta-border); list-style: none; }
@@ -709,42 +685,21 @@ body.teacher-authoring-body {
     margin-block-end: 1rem;
 }
 .stem-paper-shell .midwrapper .stem-locked > p { max-width: none; margin: 0; padding: 0; }
-.teacher-authoring .stem-locked-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.stem-paper-shell .midwrapper .teacher-authoring .stem-locked-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.25rem; }
+.stem-paper-shell .midwrapper .stem-locked-actions > :is(a, .linkbutton):not([hidden]) { display: inline-flex; align-items: center; min-block-size: var(--stem-control-height); }
 .stem-paper-shell .midwrapper .stem-locked-actions > * { margin: 0; }
 
-/* the library's heading: which one it is, how many questions, and a way to another */
-.teacher-authoring .stem-library-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: .5rem 1rem;
-    margin-block-end: .75rem;
-    scroll-margin-top: .5rem;
+/* the library's heading is one line: how many questions, which library, and a way to another */
+.teacher-authoring .stem-library-head { margin-block-end: .75rem; scroll-margin-top: .5rem; }
+.stem-paper-shell .teacher-authoring .stem-library-head > h2 { display: inline; margin: 0; font: 600 1rem/1.5 var(--stem-ui-font); }
+.stem-paper-shell .teacher-authoring .stem-library-name { display: inline; margin: 0; padding: 0; }
+/* where a list of libraries would be long, "View all" shows the rest of it */
+@media (min-width: 641px) {
+    .teacher-authoring .stem-library-name:not(.stem-library-open) #libnames { display: inline-block; overflow: hidden; max-inline-size: 60%; vertical-align: bottom; text-overflow: ellipsis; white-space: nowrap; }
 }
-.teacher-authoring .stem-library-head > h2 { margin: 0; }
-.teacher-authoring .stem-library-name {
-    display: flex;
-    flex: 1 1 14rem;
-    min-width: 0;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 .6rem;
-    max-width: none;
-    margin: 0;
-}
-.teacher-authoring #libnames { overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
-.teacher-authoring .stem-library-open #libnames { white-space: normal; }
-.teacher-authoring #stem-library-count { color: var(--ta-muted); }
 @media (max-width: 640px) {
     .stem-paper-shell .midwrapper .stem-locked-actions { flex: 1 1 100%; }
-    body.stem-paper-shell .midwrapper .teacher-authoring .stem-locked-actions > :is(a, button) { flex: 1 1 auto; padding-inline: .25rem; white-space: nowrap; }
-    /* one line says where the questions come from */
-    .teacher-authoring .stem-library-head { display: block; }
-    .stem-paper-shell .teacher-authoring .stem-library-head > h2 { display: inline; font: 600 1rem/1.5 var(--stem-ui-font); }
-    .stem-paper-shell .teacher-authoring .stem-library-name { display: inline; padding: 0; }
-    .teacher-authoring #libnames { display: inline; white-space: normal; }
-    .teacher-authoring #stem-library-count { display: none; }
+    body.stem-paper-shell .midwrapper .teacher-authoring .stem-locked-actions > .primary { flex: 1 1 0; inline-size: auto; }
 }
 /* a library just chosen says so where it is named, for a moment and without moving anything */
 .teacher-authoring .stem-just-chosen #libnames { border-radius: var(--ta-radius); animation: stem-just-chosen 4s ease-out both; }

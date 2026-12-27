@@ -52,4 +52,86 @@
     }
     box.addEventListener('input', show);
     show();
+
+    // ---- a .csv file, chosen or dropped on the box: its names are typed into the box, where they can be checked ----
+    var file = document.querySelector('.stem-names-file'), unread = document.querySelector('.stem-names-unread');
+    if (!file || !window.Blob || !Blob.prototype.text) { return; }
+    var button = file.querySelector('button'), input = file.querySelector('input');
+    var refuse = function (why) {
+        unread.textContent = why ? unread.dataset[why] : '';
+        unread.hidden = !why;
+    };
+
+    /** The rows of a .csv file; a cell in quotes may hold the comma between two names */
+    function rowsOf(text) {
+        var first = text.split('\n', 1)[0], split = [',', ';', '\t'].sort(function (a, b) {
+            return first.split(b).length - first.split(a).length;
+        })[0];
+        var rows = [[]], cell = '', quoted = false;
+        for (var i = 0; i < text.length; i++) {
+            var c = text[i];
+            if (quoted) {
+                if (c !== '"') { cell += c; } else if (text[i + 1] === '"') { cell += c; i++; } else { quoted = false; }
+            } else if (c === '"') {
+                quoted = true;
+            } else if (c === split || c === '\n') {
+                rows[rows.length - 1].push(tidy(cell));
+                cell = '';
+                if (c === '\n') { rows.push([]); }
+            } else {
+                cell += c;
+            }
+        }
+        rows[rows.length - 1].push(tidy(cell));
+        return rows.filter(function (row) { return row.join('') !== ''; });
+    }
+
+    /** The lines to type for a file's rows, or null when nothing says which columns are the names */
+    function linesOf(rows) {
+        var head = rows[0].map(function (cell) { return cell.toLowerCase().replace(/[^a-z]/g, ''); });
+        var find = function (words) { return head.findIndex(function (cell) { return words.indexOf(cell) >= 0; }); };
+        var first = find(['first', 'firstname', 'givenname', 'studentfirstname']);
+        var last = find(['last', 'lastname', 'surname', 'familyname', 'studentlastname']);
+        var whole = find(['name', 'fullname', 'student', 'studentname', 'students']);
+        if (first >= 0 && last >= 0) {
+            return rows.slice(1).map(function (row) { return (row[first] || '') + '\t' + (row[last] || ''); });
+        }
+        if (whole >= 0) {
+            return rows.slice(1).map(function (row) { return row[whole] || ''; });
+        }
+        // no headings: one column of names, or last name then first name, as a typed comma means
+        return rows.some(function (row) { return row.length > 2; }) ? null
+            : rows.map(function (row) { return row.filter(Boolean).join(', '); });
+    }
+
+    function take(chosen) {
+        refuse('');
+        if (!chosen) { return; }
+        if (chosen.size > 200000) { refuse('large'); return; }
+        chosen.text().then(function (text) {
+            text = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+            if (/\0|^PK|\uFFFD\uFFFD/.test(text) || text.trim() === '') { refuse('type'); return; } // a spreadsheet's own file
+            var lines = linesOf(rowsOf(text));
+            if (lines === null) { refuse('columns'); return; }
+            box.value = (tidy(box.value) === '' ? '' : box.value.replace(/\s+$/, '') + '\n') + lines.filter(function (line) { return tidy(line) !== ''; }).join('\n');
+            show();
+            box.focus();
+        }, function () { refuse('type'); });
+    }
+
+    file.hidden = false;
+    button.addEventListener('click', function () { input.click(); });
+    input.addEventListener('change', function () {
+        take(input.files[0]);
+        input.value = '';
+    });
+    box.addEventListener('dragover', function (event) {
+        if (Array.from(event.dataTransfer.types).indexOf('Files') >= 0) { event.preventDefault(); }
+    });
+    box.addEventListener('drop', function (event) {
+        if (event.dataTransfer.files.length) {
+            event.preventDefault();
+            take(event.dataTransfer.files[0]);
+        }
+    });
 }());

@@ -412,7 +412,6 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		$beentaken = false;
 	}
 	// a new assignment being put together: it shows its steps, and once it is assigned the tabs take their place
-	$isDraft = $hiddenFromStudents && $aver > 1 && !$beentaken;
 	$settingsUrl = "$addassess?id=$aid&amp;cid=$cid&amp;from=addq2";
 	require_once "../includes/stemassignment.php";
 	$address = $GLOBALS['basesiteurl'] . "/course/$addassess?cid=$cid&aid=$aid";
@@ -428,25 +427,21 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         var assessver = '$aver';
         var qscolmask = $qscolmask;
 		</script>";
-    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122428\"></script>";
+    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122901\"></script>";
     if (!$beentaken && $aver > 1) {
         $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=7\"></script>";
     }
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261229\"></script>";
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=122426\"></script>";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=122901\"></script>";
+    $placeinhead .= "<script src=\"$staticroot/javascript/stem-save-bar.js?v=2\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=080818\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122701\" type=\"text/css\" />";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122901\" type=\"text/css\" />";
     if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122701\" type=\"text/css\" />";
+        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122902\" type=\"text/css\" />";
     }
     $placeinhead .= '<script>
-        $(function() {
-            if (window.top != window.self) {
-               $("#addbar").removeClass("footerbar").removeClass("sr-only"); 
-            } 
-        });
         // with no questions yet the library comes first; once there is one, assigning comes first
         function stemArrange(items) {
             // instructions alone are not questions
@@ -459,7 +454,10 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
                 if (form) { form.hidden = !count && !form.querySelector("[role=alert]"); }
             }
             document.querySelectorAll(".stem-steps li").forEach(function (li, i) {
-                li.classList.toggle("done", i < (count ? 2 : 1));
+                var done = i < (count ? 2 : 1), assign = i === 2 && li.querySelector("a");
+                li.classList.toggle("done", done);
+                li.querySelector(".stem-step-is-done").hidden = !done;
+                if (assign && count) { assign.href = "#stem-assign"; } else if (assign) { assign.removeAttribute("href"); }
                 if ((count ? 2 : 1) === i) { li.setAttribute("aria-current", "step"); } else { li.removeAttribute("aria-current"); }
             });
             if (form && library) {
@@ -473,7 +471,6 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         $(document).on("click", ".stem-change", function (e) {
             var due = document.querySelector("form.stem-assign:not([hidden]) input[name=duedate]");
             if (due) { e.preventDefault(); due.focus(); due.scrollIntoView({ block: "center" }); }
-            else if (!prePageChange()) { e.preventDefault(); }
         });
         $(function() {
             stemArrange(typeof itemarray === "undefined" ? [] : itemarray);
@@ -481,7 +478,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
             var refused = document.querySelector("form.stem-assign [role=alert]");
             if (refused) { refused.scrollIntoView({ block: "center" }); }
         });
-        // the add buttons stay in view above the list, and wake up once something is ticked
+        // the ways to search somewhere else are one list with the filters
         $(function() {
             var menu = document.getElementById("searchtypemenu"), options = document.querySelector("#searchbtngrp .advsearch");
             if (!menu || !options) { return; }
@@ -493,20 +490,46 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
             options.appendChild(more);
             menu.parentElement.hidden = true;
         });
+        // what is ticked: the bar at the foot of the window is there only while something is, and leaving asks first
+        function stemPicks() { return $("#selq tbody input[type=checkbox]:checked"); }
+        function stemAddWords(n) { return n === 1 ? _("Add 1 question") : _("Add %d questions").replace("%d", n); }
+        function stemTick(all) {
+            $("#selq tbody input[type=checkbox]").prop("checked", all);
+            stemAddbarState();
+        }
         function stemAddbarState() {
-            var boxes = $("#selq tbody input[type=checkbox]"), ticked = boxes.filter(":checked").length;
-            $("#addbar .splitbtn > button:first-child").prop("disabled", !ticked);
-            // what only acts on ticked questions stays out of the way until there is one
-            $("#addbar [data-needs-tick]").prop("hidden", !ticked);
-            var said = ticked ? _("%d selected").replace("%d", ticked) : "";
+            var boxes = $("#selq tbody input[type=checkbox]"), ticked = stemPicks().length;
+            $("#addbar").prop("hidden", !ticked);
+            $("#addbar .splitbtn > button:first-child").prop("disabled", !ticked).text(stemAddWords(ticked));
+            var said = ticked ? _("%d picked").replace("%d", ticked) : "";
             if ($("#stem-ticked").text() !== said) { $("#stem-ticked").text(said); }
-            $("#stem-pick-hint").prop("hidden", ticked > 0);
-            $("#stem-tick-all").prop({ checked: ticked > 0 && ticked === boxes.length, indeterminate: ticked > 0 && ticked < boxes.length });
+            $("#stem-tick-all").text(_("Select all %d").replace("%d", boxes.length)).parent().prop("hidden", ticked === boxes.length);
             boxes.each(function () { this.closest("tr").classList.toggle("stem-ticked", this.checked); });
         }
         $(function() {
+            if (!document.getElementById("addbar")) { return; }
             stemAddbarState();
-            $(document).on("click change", "#selq, #addbar", function() { setTimeout(stemAddbarState, 0); });
+            $(document).on("click change", "#selq", function() { setTimeout(stemAddbarState, 0); });
+            window.stemPickGuard = stemSaveBar.guard({
+                dirty: function () { return stemPicks().length > 0; },
+                words: function () {
+                    var n = stemPicks().length;
+                    return { title: n === 1 ? _("Add the question you picked?") : _("Add the %d questions you picked?").replace("%d", n),
+                        save: stemAddWords(n), stay: _("Keep picking"), leave: _("Leave them out") };
+                },
+                save: function (to) {
+                    addusingdefaults(false);
+                    if (!stemPicks().length) { stemPickGuard.go(to); } // else the page says what went wrong
+                },
+                drop: function () { stemTick(false); }
+            });
+            $("form.stem-assign").on("submit", function (e) {
+                var form = this;
+                if (stemPicks().length) {
+                    e.preventDefault();
+                    stemPickGuard.leave(function () { form.submit(); });
+                }
+            });
         });
         </script>';
 	$loadiconfont = true;
@@ -614,11 +637,8 @@ if ($overwriteBody==1) {
 		. ($showtimewarning ? '<p>' . _('Students get more than one try, and this estimate is for a single try at each question.') . '</p>' : '')
 		. '</div>';
 	echo stemAssignmentHead($cid, $aid, $stemAssignment, 'questions', [
-		'taken' => $beentaken, 'empty' => count($existingq) == 0, 'leave' => ' onclick="return prePageChange()"', 'change' => $settingsUrl,
+		'taken' => $beentaken, 'empty' => count($existingq) == 0, 'change' => $settingsUrl,
 		'points' => '<span id="pttotal">0</span> ' . _('points'), 'instructions' => true, 'panel' => $estimates]);
-	if ($isDraft) {
-		echo stemAssignmentSteps(1, '<span class="stem-picked"> · <span data-stem-picked>' . _('0 picked') . '</span></span>');
-	}
 	if (($_GET['stempoints'] ?? '') === 'saved') {
 		echo '<p class="stem-done" role="status">', _('Points saved, and every score is updated.'), '</p>';
 	} elseif (isset($_GET['stempoints'])) {
@@ -635,7 +655,7 @@ if ($overwriteBody==1) {
 		: _('Students have started, so questions can’t be added or removed.'); ?></p>
 	<p class="stem-locked-actions"><?php
 	if ($aver > 1) {
-		echo '<button type="button" id="stem-points-edit" onclick="stemEditPoints(true)">', _('Change points'), '</button> ';
+		echo '<button type="button" class="linkbutton" id="stem-points-edit" onclick="stemEditPoints(true)">', _('Change points'), '</button> ';
 		echo '<button type="button" class="primary" data-stem-points hidden onclick="stemSavePoints()">', _('Save points'), '</button> ';
 		echo '<button type="button" data-stem-points hidden onclick="stemEditPoints(false)">', _('Cancel'), '</button> ';
 	}
@@ -643,7 +663,7 @@ if ($overwriteBody==1) {
 	$stm->execute([$cid, $aid]);
 	if ($copyid = intval($stm->fetchColumn())) {
 		// the same copy as Options > Copy on the class page, but hidden until the teacher assigns it
-		echo '<a class="authoring-button" id="stem-copy" onclick="return prePageChange()" href="copyoneitem.php?cid=', $cid, '&amp;copyid=', $copyid,
+		echo '<a id="stem-copy" href="copyoneitem.php?cid=', $cid, '&amp;copyid=', $copyid,
 			'&amp;hidden=1&amp;backref=', $copyid, '">', _('Make a copy to edit'), '</a>';
 	}
 	?>
@@ -722,7 +742,7 @@ if ($overwriteBody==1) {
     <?php if ($hiddenFromStudents && $aver > 1) {
         $due = ($stemDue > time() && $stemDue < 2000000000) ? $stemDue : strtotime('+7 days 23:59');
         $why = $_GET['stemassign'] ?? ''; ?>
-    <form class="authoring-card stem-assign" method="post" action="stemassign.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>" onsubmit="return prePageChange()"<?= count($jsarr) == 0 && $why === '' ? ' hidden' : '' ?>>
+    <form class="authoring-card stem-assign" id="stem-assign" method="post" action="stemassign.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>"<?= count($jsarr) == 0 && $why === '' ? ' hidden' : '' ?>>
         <h2><?= _('Assign') ?></h2>
         <p><?= _('Students can’t see this yet.') ?></p>
         <?php if ($why === 'noquestions') { ?><p class="noticetext" role="alert"><?= _('Add at least one question first.') ?></p><?php } ?>
@@ -748,13 +768,11 @@ if ($overwriteBody==1) {
 
 	<section class="authoring-card question-bank-card" id="potential-questions" aria-labelledby="potential-questions-heading">
 	<div class="stem-library-head">
-        <h2 id="potential-questions-heading"><?php echo _('Questions from:') ?></h2>
+        <h2 id="potential-questions-heading"><?= sprintf(_('%s from'), '<span id="stem-library-count">' . _('Questions') . '</span>') ?></h2>
         <p class="stem-library-name"><span id="libnames" tabindex="-1"><?= $searchtype == 'all' ? _('All libraries')
             : Sanitize::encodeStringForDisplay(implode(', ', is_array($search_results) ? ($search_results['shortnames'] ?? $search_results['names'] ?? []) : [])) ?></span>
             <button type="button" class="linkbutton" id="stem-library-all" hidden onclick="this.closest('p').classList.add('stem-library-open'); this.hidden = true; document.getElementById('libnames').focus();"><?= _('View all') ?></button>
-            <button type="button" class="linkbutton" id="stem-library-change" onclick="libselect()"><?= _('Change source') ?></button>
-            <span id="stem-library-count"></span></p>
-        <?php if ($aver > 1) { ?><a class="authoring-button stem-wide-only" href="#quick-question"><?= _('Write your own question') ?></a><?php } ?>
+            <button type="button" class="linkbutton" id="stem-library-change" onclick="libselect()"><?= _('Change source') ?></button></p>
     </div>
 
 <?php
@@ -766,6 +784,7 @@ if ($overwriteBody==1) {
 	require_once('../includes/questionsearch.php');
 	outputSearchUI($searchtype, $searchterms, $search_results, 'addquestions', false);
 ?>
+<p class="stem-pick-hint"><?= _('Tick questions to add them') ?><?php if ($aver > 1) { ?><?= _(', or') ?> <a href="#quick-question"><?= _('write your own question') ?></a><?php } ?>.</p>
 
 <form id="selq">
 	<table cellpadding="5" id="myTable" class="gb potential-question-list stem-pick" style="clear:both; position:relative;" tabindex="-1">
@@ -776,13 +795,14 @@ if ($overwriteBody==1) {
     </p>
 </form>
 
-<div id="addbar" data-always="1">
-    <p class="stem-pick-said"><span id="stem-pick-hint"><?= _('Tick questions to add them') ?><?php if ($aver > 1) { ?><span class="stem-phone-only"><?= _(', or') ?> <a href="#quick-question"><?= _('write your own') ?></a></span><?php } ?></span><strong id="stem-ticked" aria-live="polite"></strong></p>
+<div id="addbar" data-always="1" class="stem-bottom-bar stem-save-bar" hidden>
+    <span class="stem-save-said" id="stem-ticked" role="status"></span>
     <div class="dropup inlinediv splitbtn">
-        <button type="button" class="primary" onclick="addusingdefaults(false)"><?php echo _('Add to assignment'); ?></button><button type="button" class="primary dropdown-toggle arrow-down" data-needs-tick="1" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+        <button type="button" class="primary" onclick="addusingdefaults(false)" disabled><?php echo _('Add questions'); ?></button><button type="button" class="primary dropdown-toggle arrow-down" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
             <span class="sr-only"><?php echo _('More for the selected questions'); ?></span>
         </button>
         <ul class="dropdown-menu dropdown-menu-right">
+            <li><a href="#" role="button" id="stem-tick-all" onclick="stemTick(true); return false;"></a></li>
             <li><a href="#" role="button" onclick="addusingdefaults(true); return false;">
                 <?php echo _('Add as a group'); ?>
             </a></li>
@@ -792,9 +812,6 @@ if ($overwriteBody==1) {
             <li><a href="#" role="button" onclick="previewsel('selq'); return false;">
                 <?php echo _('Preview selected'); ?>
             </a></li>
-            <li><a href="#" role="button" onclick="chkAllNone('selq','nchecked[]',false); return false;">
-                <?php echo _('Clear selection'); ?>
-            </a></li>
             <li><a href="#" role="button" onclick="toggleWrongLibFlags(1); return false;">
                 <?php echo _('Mark selected as in wrong library'); ?>
             </a></li>
@@ -803,6 +820,7 @@ if ($overwriteBody==1) {
             </a></li>
         </ul>
     </div>
+    <button type="button" class="linkbutton" onclick="stemTick(false)"><?= _('Clear') ?></button>
 </div>
 
 <script type="text/javascript">

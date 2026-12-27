@@ -3,6 +3,7 @@
 
 require_once "../init.php";
 require_once "../includes/newstudents.php";
+require_once "../includes/stemroster.php";
 require_once "../includes/joinlink.php";
 require_once "../includes/lefthanddevauth.php";
 
@@ -50,15 +51,15 @@ require_once "../header.php";
 echo '<div class="breadcrumb">' . $curBreadcrumb . '&gt; ' . _('Add students') . '</div>';
 if ($added > 0) {
     // done is the title, so it does not read as one more step
-    echo '<div class="pagetitle"><h1 class="stem-added-count"><span aria-hidden="true">&#10003; </span>' . $pagetitle . ' <span class="stem-added-to">'
-        . sprintf(_('to %s'), Sanitize::encodeStringForDisplay($coursename)) . '</span></h1></div>';
+    echo '<div class="pagetitle"><h1 class="stem-added-count"><span aria-hidden="true">&#10003; </span>' . $pagetitle . '</h1></div>';
     echo stemNotAddedHtml($result);
     // a class that is still being set up has one next step, and the class page counts them the same way
     $stm = $DBH->prepare('SELECT COUNT(*) FROM imas_assessments WHERE courseid=?');
     $stm->execute([$cid]);
-    $next = $stm->fetchColumn(0) > 0 ? ['course.php?cid=' . $cid, _('Go to the class')]
-        : ['addassessment.php?cid=' . $cid . '&block=0&tb=b', _('Next: new assignment (1 of 3 done)')];
-    echo stemSignInsHtml($result['added'], $coursename, $next);
+    $settingUp = $stm->fetchColumn(0) == 0;
+    $next = $settingUp ? ['addassessment.php?cid=' . $cid . '&block=0&tb=b', _('Next: new assignment')] : ['course.php?cid=' . $cid, _('Go to the class')];
+    echo stemSignInsHtml($result['added'], $coursename, $next, $settingUp ? stemSetupSaid(1) : '',
+        _('If a name is wrong, change it on the Students page.'));
     require_once "../footer.php";
     exit;
 }
@@ -69,9 +70,9 @@ if ($result !== null) {
 
 echo stemNamesForm($cid, $typed, '<a class="stem-cancel" href="listusers.php?cid=' . $cid . '">' . _('Cancel') . '</a>');
 
-echo stemJoinSection($cid, $coursename, $course, LeftHandDevAuth::accessRequestsEnabled($CFG));
-require_once "../includes/stemroster.php";
-$ways = stemWaysHtml(array_slice(stemOtherWaysToAdd($cid), 1)); // the link to join with has its own section above
-echo $ways === '' ? '' : '<section class="stem-other-ways"><h2>' . _('Other ways to add students') . '</h2>' . $ways . '</section>';
-echo '<script src="' . $staticroot . '/javascript/stem-signins.js?v=2" defer></script>';
+// folded until it is wanted; the link to join with is here in full, the other ways have pages of their own
+echo '<details class="stem-other-ways"><summary><h2>' . _('Other ways to add students') . '</h2></summary>'
+    . stemJoinSection($cid, $coursename, $course, LeftHandDevAuth::accessRequestsEnabled($CFG))
+    . stemWaysHtml(array_slice(stemOtherWaysToAdd($cid), 1)) . '</details>'
+    . '<script src="' . $staticroot . '/javascript/stem-signins.js?v=3" defer></script>';
 require_once "../footer.php";

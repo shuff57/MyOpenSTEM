@@ -217,7 +217,7 @@ def published(page):
     create_empty(page)
     for index in range(3):
         page.locator("#selq tbody input[type=checkbox]").nth(index).check()
-    page.get_by_role("button", name="Add to assignment").click()
+    page.get_by_role("button", name="Add 3 questions").click()
     page.wait_for_timeout(2500)
     page.get_by_role("button", name="Assign to students").click()
     page.wait_for_load_state("networkidle")

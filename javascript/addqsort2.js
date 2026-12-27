@@ -1240,7 +1240,7 @@ function updateqgrpcookie() {
 var assignmentTotals = [0, 0];
 function showTotals() {
     $("#pttotal").text(assignmentTotals[1]);
-    $("[data-stem-picked]").text(_("%d picked").replace("%d", assignmentTotals[0]));
+    $("[data-stem-picked]").text(assignmentTotals[0] ? "(" + assignmentTotals[0] + ")" : "");
 }
 $(showTotals);
 
@@ -2327,7 +2327,6 @@ function doneadding(newq,addedqs) {
     refreshTable();
     updateInAssessMarkers();
     $("#selq tbody input[type=checkbox]:checked").prop("checked", false);
-    $("#addbar.footerbar").addClass("sr-only");
     if (typeof stemAddbarState === "function") { stemAddbarState(); }
     // Bring the teacher back to the next step instead of leaving them in the library.
     var stemHint = document.getElementById("stem-assign-hint");

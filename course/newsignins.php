@@ -37,8 +37,7 @@ $pagetitle = $done ? sprintf(ngettext('New password for %d student', 'New passwo
 require_once "../header.php";
 echo '<div class="breadcrumb">' . $breadcrumbbase . '<a href="course.php?cid=' . $cid . '">' . Sanitize::encodeStringForDisplay($coursename)
     . '</a> &gt; <a href="listusers.php?cid=' . $cid . '">' . _('Students') . '</a> &gt; ' . _('New sign-in cards') . '</div>';
-echo '<div class="pagetitle"><h1' . ($done ? ' class="stem-added-count"><span aria-hidden="true">&#10003; </span>' : '>') . $pagetitle . '</h1>'
-    . ($done ? '<p class="subtitle">' . Sanitize::encodeStringForDisplay($coursename) . '</p>' : '') . '</div>';
+echo '<div class="pagetitle"><h1' . ($done ? ' class="stem-added-count"><span aria-hidden="true">&#10003; </span>' : '>') . $pagetitle . '</h1></div>';
 echo stemNoNewPasswordHtml($cid, $result['not']);
 if ($done) {
     echo stemSignInsHtml($result['made'], $coursename, ['listusers.php?cid=' . $cid, _('Back to your students')]);

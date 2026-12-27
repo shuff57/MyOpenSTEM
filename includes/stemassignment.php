@@ -1,6 +1,6 @@
 <?php
 // What a teacher's pages about one assignment share: its name with Preview and More, the line that says how it
-// stands, the Questions, Settings and Results tabs, and the steps of a new one.
+// stands, and the Questions, Settings and Results tabs. A draft has the steps of a new assignment in place of the tabs.
 
 require_once __DIR__ . '/stemprogress.php';
 
@@ -49,6 +49,10 @@ function stemAssignmentHead($cid, $aid, $row, $here, $o = [])
         . '<details class="stem-menu-button noborder"><summary>' . stemMoreDots(_('More tools for this assignment'))
         . '</summary><div class="stem-tool-panel"><nav aria-label="' . _('More tools') . '"><h2>' . _('Tools') . '</h2><ul>'
         . sprintf($filled, 'li', 'stem-phone-only', '><a' . $preview . '</li>');
+    $steps = $draft && $here !== 'results';
+    if ($steps && $here !== 'settings') { // no tab leads there until it is assigned
+        $out .= '<li><a href="addassessment2.php?cid=' . (int) $cid . '&amp;id=' . (int) $aid . '&amp;from=addq2"' . $leave . '>' . _('Settings') . '</a></li>';
+    }
     if (!empty($o['instructions'])) {
         $out .= '<li><button type="button" class="linkbutton" id="add-text-button" onclick="this.closest(\'details\').open = false; addtextsegment()">' . _('Add instructions') . '</button></li>';
     }
@@ -63,7 +67,8 @@ function stemAssignmentHead($cid, $aid, $row, $here, $o = [])
 
     // the Results page says how many have finished beside its bar
     return $out . '<p class="stem-state">' . stemAssignmentState($cid, $aid, $row, $draft, $o + ['counted' => $here === 'results' && $new]) . '</p>'
-        . stemAssignmentTabs($cid, $aid, $new, $here, !$draft, $leave, !empty($o['taken']));
+        . ($steps ? stemAssignmentSteps($here === 'questions' ? 1 : 0, $cid, $aid, empty($o['empty']), $leave)
+            : stemAssignmentTabs($cid, $aid, $new, $here, !$draft, $leave, !empty($o['taken'])));
 }
 
 /**
@@ -113,7 +118,7 @@ function stemAssignmentState($cid, $aid, $row, $draft = false, $o = [])
     $dated = $row['date_by_lti'] == 0 && $row['avail'] < 2 && $row['enddate'] > 0;
     $past = false; // said once, with its date
     if (!$shown) {
-        $bits[] = '<strong>' . ($draft ? _('Draft, only you can see it') : _('Hidden from students')) . '</strong>';
+        $bits[] = '<strong>' . ($draft ? _('Draft') : _('Hidden from students')) . '</strong>';
     } elseif ($row['avail'] == 1 && $row['startdate'] > $now) {
         $bits[] = '<strong>' . sprintf(_('Opens %s'), stemDate($row['startdate'])) . '</strong>';
     } elseif ($row['avail'] == 1 && $row['enddate'] <= $now) {
@@ -144,16 +149,25 @@ function stemAssignmentState($cid, $aid, $row, $draft = false, $o = [])
 }
 
 /**
- * The three steps of a new assignment; $now is the step the teacher is on, from 0.
- * @param string $said HTML after the step's name ("0 picked")
+ * The three steps of a new assignment, the same on each of its pages; $now is the one the teacher is on, from 0.
+ * The questions page moves it on as questions are added (stemArrange in course/addquestions2.php).
+ * @param int  $aid    0 while it has not been made, when no step leads anywhere yet
+ * @param bool $filled it has questions
  */
-function stemAssignmentSteps($now, $said = '')
+function stemAssignmentSteps($now, $cid = 0, $aid = 0, $filled = false, $leave = '')
 {
-    $steps = [_('Name and due date'), _('Pick questions'), _('Assign')];
-    $out = '<div class="stem-steps-line"><ol class="stem-steps" aria-label="' . _('Steps') . '">';
-    foreach ($steps as $i => $words) {
-        $out .= '<li' . ($i < $now ? ' class="done"' : ($i === $now ? ' aria-current="step"' : '')) . '><span class="stem-step-count">'
-            . sprintf(_('Step %1$d of %2$d:'), $i + 1, count($steps)) . ' </span><strong>' . $words . '</strong></li>';
+    $at = 'cid=' . (int) $cid;
+    $steps = [
+        [_('Name'), 'addassessment2.php?' . $at . '&amp;id=' . (int) $aid . '&amp;from=addq2'],
+        [_('Questions'), 'addquestions2.php?' . $at . '&amp;aid=' . (int) $aid],
+        [_('Assign'), ''], // the questions page has the form for it once there is something to assign
+    ];
+    $out = '<nav class="stem-steps-line" aria-label="' . _('Steps') . '"><ol class="stem-steps">';
+    foreach ($steps as $i => [$words, $url]) {
+        $done = $i < $now || ($i === 1 && $filled && $i !== $now);
+        $out .= '<li' . ($done ? ' class="done"' : ($i === $now ? ' aria-current="step"' : '')) . '><span class="stem-step-mark" aria-hidden="true">'
+            . ($i + 1) . '</span> <a' . ($aid === 0 || $i === $now || $url === '' ? '' : ' href="' . $url . '"' . $leave) . '><strong>' . $words . '</strong></a>'
+            . ($i === 1 && $aid > 0 ? ' <span data-stem-picked></span>' : '') . '<span class="sr-only stem-step-is-done"' . ($done ? '' : ' hidden') . '> ' . _('done') . '</span></li>';
     }
-    return $out . '</ol>' . $said . '</div>';
+    return $out . '</ol></nav>';
 }

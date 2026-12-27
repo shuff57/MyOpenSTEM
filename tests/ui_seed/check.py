@@ -1808,20 +1808,38 @@ def check_add_students(browser):
         page.get_by_label("Type or paste").fill("Ana Lopez\nCarter, Ben")
         page.get_by_role("button", name=re.compile("^Add (students|\\d+ students?)$")).click()
         page.locator(".stem-added-count", has_text="Added 2 students").wait_for()
-        asked = []
-        page.once("dialog", lambda dialog: (asked.append(dialog.message), dialog.dismiss()))
         page.locator(".stem-workspace-bar").get_by_role("link", name="Assignments", exact=True).click()
-        assert asked and page.locator(".stem-added").count() == 1, "leaving loses the passwords without asking"
+        page.get_by_role("dialog").get_by_role("button", name="Stay on this page").click()
+        assert page.locator(".stem-added").count() == 1, "leaving loses the passwords without asking"
         rows = [row.split() for row in page.locator(".stem-added tbody tr").all_inner_texts()]
         assert len(rows) == 2 and overflow(page) <= 0, rows
         username = page.locator(".stem-added td.pii-username").first.inner_text()
         password = page.locator(".stem-added td.pii-security").first.inner_text()
+        context.grant_permissions(["clipboard-read", "clipboard-write"])
+        page.get_by_role("button", name="Copy this list").click()
+        page.get_by_role("button", name="Copied").wait_for()
+        copied = page.evaluate("navigator.clipboard.readText()")
+        assert password in copied and copied.rstrip().endswith(BASE), "the copied list does not say where to sign in"
+        page.locator(".stem-signins-next").click()  # kept, so it no longer asks
+        page.wait_for_url("**/course/addassessment**")
         go(page, "/course/addstudents.php?cid=2")
         page.get_by_label("Type or paste").fill("Ana Lopez")
         page.get_by_role("button", name=re.compile("^Add (students|\\d+ students?)$")).click()
         page.get_by_text("Already in this class").wait_for()
         go(page, "/course/listusers.php?cid=2")
         assert page.locator("#myTable tbody tr").count() == 2
+        # names from a file only fill the box: the teacher reads them before anybody is added
+        go(page, "/course/addstudents.php?cid=2")
+        chosen = page.locator(".stem-names-file input[type=file]")
+        chosen.set_input_files({"name": "names.csv", "mimeType": "text/csv",
+                                "buffer": 'Last name,First name\n"De La Cruz",Mia\nNguyen,Theo\n'.encode()})
+        page.get_by_role("button", name="Add 2 students").wait_for()
+        names = page.get_by_label("Type or paste")
+        assert "Mia" in names.input_value() and "First name" not in names.input_value(), names.input_value()
+        chosen.set_input_files({"name": "names.xlsx", "mimeType": "application/zip", "buffer": b"PK\x03\x04"})
+        page.get_by_role("alert").filter(has_text="not a .csv file").wait_for()
+        assert "Mia" in names.input_value(), "a file that cannot be read empties the box"
+        assert overflow(page) <= 0
         context.close()
 
         context = browser.new_context(viewport={"width": 390, "height": 844})
@@ -1867,11 +1885,14 @@ def check_create_assignment(browser):
             library = page.locator("#potential-questions")
             assert not assign.is_visible(), "assigning is offered before there are questions"
             step = page.locator(".stem-steps li[aria-current=step] strong")
-            assert step.inner_text() == "Pick questions", step.inner_text()
+            assert step.inner_text() == "Questions", step.inner_text()
             assert not page.get_by_role("link", name="Browse question library").is_visible()
             for index in range(3):
                 page.locator("#selq tbody input[type=checkbox]").nth(index).check()
-            page.get_by_role("button", name="Add to assignment").click()
+            page.get_by_role("link", name="Name", exact=True).click()  # picks are not lost on the way out
+            page.get_by_role("dialog").get_by_role("button", name="Keep picking").click()
+            assert page.locator("#selq tbody input:checked").count() == 3, "%s: the picks are gone" % size
+            page.get_by_role("button", name="Add 3 questions").click()
             page.get_by_text("Questions added.").wait_for()
             assert page.get_by_label("Due time").input_value() == "23:59", "not due at the end of the day"
             assert assign.is_enabled() and assign.is_visible()
@@ -1897,7 +1918,8 @@ def check_create_assignment(browser):
             said = done.inner_text().replace(chr(0xa0), " ")  # a date keeps to one line
             assert "Friday practice" in said and wanted.strftime("%a, %b ") + str(wanted.day) in said, said
             assert ("first see it" in said) == later, said
-            assert "assigned" in said and "Add students so they can see it." in said, said
+            assert "is ready" in said and "Students will see it once you add them." in said, said
+            assert done.get_by_role("link", name="Add students").is_visible(), said
             assert overflow(page) <= 0, size
             context.close()
     finally:
@@ -1917,18 +1939,21 @@ def check_question_picker(browser):
             rows.first.wait_for()
             boxes = page.locator("#selq tbody input[type=checkbox]")
             assert boxes.first.bounding_box()["y"] < min(SIZES[size][1], 800), "%s: %s" % (size, boxes.first.bounding_box())
-            add = page.get_by_role("button", name="Add to assignment")
+            add = page.locator("#addbar button.primary").first
             page.get_by_text("Tick questions to add them").wait_for()
-            assert add.is_disabled()
+            assert add.is_disabled() and not add.is_visible()
             rows.nth(1).locator(".stem-qtext").click()
-            page.get_by_text("1 selected").wait_for()
-            assert boxes.nth(1).is_checked() and add.is_enabled()
+            page.get_by_text("1 picked").wait_for()
+            assert boxes.nth(1).is_checked() and add.is_enabled() and add.inner_text() == "Add 1 question", add.inner_text()
             boxes.nth(1).uncheck()
-            page.get_by_text("Tick questions to add them").wait_for()
+            add.wait_for(state="hidden")
             assert add.is_disabled(), "nothing is ticked, yet it can be added"
-            page.get_by_label("Select all").check()
+            boxes.first.check()
+            page.get_by_role("button", name="More for the selected questions").click()
+            page.locator("#stem-tick-all").click()
             assert boxes.count() == page.locator("#selq tbody input:checked").count() > 10
-            page.get_by_label("Select all").uncheck()
+            page.locator("#addbar").get_by_role("button", name="Clear").click()
+            assert page.locator("#selq tbody input:checked").count() == 0 and not add.is_visible()
 
             rows.first.locator(".dropdown-toggle").click()
             menu = rows.first.locator(".dropdown-menu").bounding_box()
@@ -3383,7 +3408,7 @@ def check_phone_layout(browser):
         library_chosen(page)
         page.locator("#selq tbody input[type=checkbox]").last.check()
         page.wait_for_timeout(500)
-        add = page.get_by_role("button", name="Add to assignment")
+        add = page.get_by_role("button", name="Add 1 question")
         for row in (page.locator("#selq tbody tr").first, page.locator("#selq tbody input[type=checkbox]").last):
             row.scroll_into_view_if_needed()
             box = add.bounding_box()
@@ -3407,13 +3432,13 @@ def check_phone_layout(browser):
 def check_assignment_settings(browser):
     """A due date is changed from the first screen of the settings, and the save button comes to the teacher."""
     try:
-        for size in SIZES:
+        for later, size in enumerate(SIZES):  # a date of its own each time: the bar is there only for a change
             context, page = open_page(browser, size, "rrivera")
             go(page, "/course/addassessment.php?cid=1&id=3")
             due = page.locator("input[name=edate]")
             due.wait_for()
-            bar = page.locator("#addform .stem-save")
-            assert "stem-unsaved" not in bar.get_attribute("class"), "the save bar shows before anything changed"
+            bar = page.locator("#addform .stem-save-bar")
+            assert not bar.is_visible(), "the save bar shows before anything changed"
             assert not page.get_by_text("Copy Options from").is_visible(), "rare options are on the first screen"
             assert due.is_visible() and overflow(page) <= 0, size
             more = page.locator(".stem-assessment-rest > summary")
@@ -3424,10 +3449,20 @@ def check_assignment_settings(browser):
             more.click()
             page.locator("iframe.tox-edit-area__iframe, .mce-edit-area iframe").first.content_frame \
                 .locator("body").press_sequentially("x")
-            assert "stem-unsaved" in bar.get_attribute("class"), "%s: typing in the editor does not count" % size
+            bar.wait_for()  # typing in the editor counts too
+            page.on("dialog", lambda dialog: dialog.accept())  # the browser's own question, on the way to the address
             go(page, "/course/addassessment.php?cid=1&id=3")
             due.wait_for()
-            wanted = date.today() + timedelta(days=9)
+            was = due.input_value()
+            due.fill((date.today() + timedelta(days=20)).isoformat())
+            due.press("Tab")
+            page.locator(".stem-tabs").get_by_role("link", name="Questions", exact=True).first.click()
+            page.get_by_role("dialog").get_by_role("button", name="Keep editing").click()
+            bar.get_by_role("button", name="Undo").click()
+            page.wait_for_function("was => document.querySelector('input[name=edate]').value === was", arg=was)
+            page.wait_for_load_state("networkidle")
+            assert not bar.is_visible(), "%s: undone, yet it still asks to be saved" % size
+            wanted = date.today() + timedelta(days=9 + later)
             due.fill(wanted.isoformat())
             due.press("Tab")
             box = page.get_by_role("button", name="Save Changes").bounding_box()

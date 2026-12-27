@@ -37,9 +37,10 @@
 			notice.textContent = words;
 			notice.classList.remove('stem-why');
 			notice.classList.add('stem-done');
+			// the buttons stay where they are; only the filled one changes
 			print.classList.remove('primary');
 			copyAll.classList.remove('primary');
-			next.classList.add('abutton', 'primary');
+			next.classList.add('primary');
 		};
 		if (matchMedia('(max-width: 600px)').matches) { // a phone copies or shares more often than it prints
 			print.classList.remove('primary');
@@ -54,23 +55,14 @@
 			var rows = Array.from(page.querySelectorAll('table tr')).map(function (row) {
 				return Array.from(row.cells).map(function (cell) { return cell.textContent.trim(); }).join('\t');
 			});
-			copyFrom(copyAll, rows.join('\n'), function () { keep(notice.dataset.copied); });
+			copyFrom(copyAll, rows.join('\n') + '\n\n' + page.dataset.site, function () { keep(notice.dataset.copied); });
 		});
-		// The passwords cannot be shown again, so leaving without them asks first: a link here asks in our words,
-		// anything else (Back, reload, closing the tab) gets the browser's own question.
-		document.addEventListener('click', function (event) {
-			var link = event.target.closest('a[href]');
-			if (kept || event.defaultPrevented || !link || link.target === '_blank' || event.ctrlKey || event.metaKey ||
-				event.shiftKey || /^(#|javascript:)/.test(link.getAttribute('href'))) { return; }
-			if (confirm(page.dataset.ask)) {
-				kept = true;
-				setTimeout(function () { kept = false; }, 3000);
-			} else {
-				event.preventDefault();
+		// the passwords cannot be shown again, so leaving without them asks first
+		stemSaveBar.guard({
+			dirty: function () { return !kept; },
+			words: function () {
+				return {title: page.dataset.ask, body: page.dataset.why, stay: page.dataset.stay, leave: page.dataset.leave};
 			}
-		});
-		window.addEventListener('beforeunload', function (event) {
-			if (!kept) { event.preventDefault(); event.returnValue = ''; }
 		});
 	}
 
@@ -95,7 +87,7 @@
 		screen.showModal();
 	});
 	function openIfAsked() {
-		if (location.hash === '#join') { join.open = true; join.scrollIntoView(); }
+		if (location.hash === '#join') { join.closest('details').open = true; join.scrollIntoView(); }
 	}
 	window.addEventListener('hashchange', openIfAsked);
 	openIfAsked();
