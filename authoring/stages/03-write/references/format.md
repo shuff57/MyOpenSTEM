@@ -21,6 +21,12 @@ One question per file, `q/<ID>.q`:
   same difficulty. Check the answer for every version.
 - Four or more data sets (six is better for computation). Keep answers clean; tables add up.
 - A header `FIXED: reason` allows fewer than 4 versions, only when variation is meaningless.
+- Each part's right answer differs in meaning between versions, not only in wording or in the numbers it
+  repeats: change which conclusion, category or option is right. Where it cannot, say why in `NOTES`.
+- In every version exactly the keyed options can be defended. State the facts that rule out the others.
+- Write class intervals as "a to under b".
+- A table must fit a phone: about four columns with short headers, or turn it on its side.
+- Where a calculator and a printed table give different answers, say how to round and accept both.
 
 ## Code and text
 
