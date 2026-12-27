@@ -187,7 +187,7 @@ function stemSignInsHtml($students, $className, $next, $setup = '', $more = '')
         . _('Temporary password') . '</th></tr></thead><tbody translate="no">' . $rows . '</tbody></table>'
         . '<p class="stem-quiet">' . _('Students choose their own password the first time.') . ($more === '' ? '' : ' ' . $more) . '</p>'
         . '<ul class="stem-cards" aria-hidden="true">' . $cards . '</ul></div>'
-        . '<script src="' . $staticroot . '/javascript/stem-save-bar.js?v=2" defer></script>'
+        . '<script src="' . $staticroot . '/javascript/stem-save-bar.js?v=3" defer></script>'
         . '<script src="' . $staticroot . '/javascript/stem-signins.js?v=3" defer></script>';
 }
 
@@ -213,16 +213,21 @@ function stemNamesForm($cid, $typed = '', $cancel = '')
         . '<p class="noticetext stem-names-unread" role="alert" data-type="' . _('That is not a .csv file. In your spreadsheet, choose Save as or Download and pick CSV.')
         . '" data-columns="' . _('That file has several columns. Name two of them First name and Last name, then use it again.')
         . '" data-large="' . _('That file is too large for a class list.') . '" hidden></p>'
+        . '<p class="stem-why stem-names-order" role="status" hidden><span>' . _('Nothing says which column is which, so the first is read as the first name.')
+        . ' <button type="button" class="linkbutton">' . _('Swap first and last names') . '</button></span></p>'
         . '<div class="stem-add-box"><textarea id="names" name="names" rows="4" aria-describedby="nameshelp" placeholder="Ana Lopez&#10;Carter, Ben" autocomplete="off" spellcheck="false" required>'
         . Sanitize::encodeStringForDisplay($typed) . '</textarea>'
         // shows how each line will be split, the way stemParseNames reads it, before any account exists
         . '<div class="stem-name-preview" hidden><p role="status" data-one="' . _('1 student') . '" data-many="' . _('%d students')
-        . '" data-bad="' . _('needs a first and a last name') . '"></p><table><thead><tr><th scope="col">'
+        . '" data-bad="' . _('needs a first and a last name') . '"></p>'
+        . '<p class="stem-why stem-names-doubt" role="status" data-one="' . _('Check 1 line: it may be a heading or a total, not a student.')
+        . '" data-many="' . _('Check %d lines: they may be headings or totals, not students.') . '" data-ask="' . _('A student?')
+        . '" data-out="' . _('Leave out') . '" hidden></p><table><thead><tr><th scope="col">'
         . _('First name') . '</th><th scope="col">' . _('Last name') . '</th></tr></thead><tbody></tbody></table></div></div>'
         . '<div class="stem-add-do stem-bottom-bar">' . $cancel . '<button type="submit" class="primary" data-one="' . _('Add 1 student')
         . '" data-many="' . _('Add %d students') . '" data-none="' . $add . '">' . $add . '</button></div>'
         . '<p class="stem-add-next">' . _('Next you print a username and password for each student.') . '</p></form>'
-        . '<script src="' . $staticroot . '/javascript/stem-name-preview.js?v=2"></script>';
+        . '<script src="' . $staticroot . '/javascript/stem-name-preview.js?v=3"></script>';
 }
 
 /** What to know about the names that were not added */

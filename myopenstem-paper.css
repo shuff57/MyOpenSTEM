@@ -1295,7 +1295,8 @@ body.stem-guide {
 .stem-add-box { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem 1.5rem; align-items: start; }
 body.stem-paper-shell .mainbody form.stem-add-students textarea { display: block; box-sizing: border-box; inline-size: 100%; min-block-size: 7.5rem; max-block-size: 60vh; margin: 0; padding: .6rem .75rem; font: inherit; line-height: 1.6; field-sizing: content; }
 .stem-name-preview { box-sizing: border-box; max-block-size: 60vh; overflow-y: auto; }
-.stem-paper-shell .stem-name-preview p { margin: 0; font-weight: 700; }
+.stem-paper-shell .stem-name-preview p:not(.stem-why) { margin: 0; font-weight: 700; }
+.stem-name-doubt > td:first-child > span { display: block; color: var(--stem-quiet); }
 .stem-paper-shell .stem-name-preview table { inline-size: 100%; margin-block-start: .25rem; border-collapse: collapse; }
 .stem-paper-shell .stem-name-preview :is(th, td) { padding: .35rem .5rem .35rem 0; border: 0; border-block-end: 1px solid var(--stem-border); background: none; text-align: start; overflow-wrap: anywhere; }
 .stem-add-do { margin-block-start: 1rem; }

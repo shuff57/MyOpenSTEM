@@ -1027,10 +1027,10 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 //BEGIN DISPLAY BLOCK
 
  /******* begin html output ********/
-$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=080818\"></script>";
+$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=122902\"></script>";
 // always our own copy: without Vue the whole form stays hidden, and a school may block the outside one
 $placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/vue3-4-31.min.js"></script>';
-$placeinhead .= '<script src="'.$staticroot.'/javascript/stem-save-bar.js?v=2"></script>';
+$placeinhead .= '<script src="'.$staticroot.'/javascript/stem-save-bar.js?v=3"></script>';
 $placeinhead .= '<script>
 function setAssessmentSections(open) {
     document.querySelectorAll(".stem-assessment-option").forEach(section => { section.open = open; });

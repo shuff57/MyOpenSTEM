@@ -1,7 +1,8 @@
 $(function() {
     $("#search").on('keydown', function(e) {
         if (e.key == 'Enter') {
-            doQuestionSearch();
+            e.preventDefault(); // or the same press goes on to the button of a question this opens
+            if (!e.originalEvent.repeat) { doQuestionSearch(); }
         }
     }).on('input', function (e) {
         $("#searchwrap").toggleClass("hastext", e.currentTarget.value.trim() !== '');

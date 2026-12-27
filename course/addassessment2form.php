@@ -942,10 +942,23 @@ createApp({
 				'<?php echo _('%d tries per question.'); ?>'.replace('%d', this.defattempts);
 			// homework that gives new versions always shows scores as it goes (showscoresOptions)
 			var each = this.defregens > 1 || this.showscores != 'none' ? ' <?php echo _('Students see right or wrong after each try.'); ?>' : '';
+			// a quiz can show as much while it is taken as homework does, so its line says when students see what
+			var many = this.defattempts > 1;
+			var answers = { never: '.', jump_to_answer: '<?php echo _(', and can ask for the correct answer.'); ?>' }[this.showans] ||
+				(/^after_\d+$/.test(this.showans) ? '<?php echo _(', and the correct answer after try %d.'); ?>'.replace('%d', this.showans.slice(6))
+					: '<?php echo _(', then the correct answer.'); ?>');
+			var seen = {
+				during: (many ? '<?php echo _('Students see right or wrong after each of %d tries'); ?>'.replace('%d', this.defattempts)
+					: '<?php echo _('Students see right or wrong after each answer'); ?>') + answers,
+				at_end: this.showans == 'never' ? '<?php echo _('Students see their scores once they turn it in.'); ?>'
+					: '<?php echo _('Students see scores and correct answers once they turn it in.'); ?>',
+				total: '<?php echo _('Students see only a total score, once they turn it in.'); ?>',
+				none: '<?php echo _('Students see no scores while they take it.'); ?>'
+			}[many ? 'during' : this.showscores]; // more than one try always shows scores as it goes (showscoresOptions)
 			var types = [
 				{ value: 'by_question', name: '<?php echo _('Homework'); ?>', note: tries + each },
-				{ value: 'by_assessment', name: '<?php echo _('Quiz'); ?>', note: '<?php echo _('Turned in all at once.'); ?> ' + (this.defregens > 1 ?
-					'<?php echo _('Students can take it %d times.'); ?>'.replace('%d', this.defregens) : '<?php echo _('Students take it once.'); ?>') },
+				{ value: 'by_assessment', name: '<?php echo _('Quiz'); ?>', note: (this.defregens > 1 ?
+					'<?php echo _('Turned in as a whole, up to %d times.'); ?>'.replace('%d', this.defregens) : '<?php echo _('Turned in as a whole, once.'); ?>') + ' ' + seen },
 			];
 			if (this.subtype == 'drill') {
 				types.push({ value: 'drill', name: '<?php echo _('Drill'); ?>', note: '<?php echo _('Questions keep coming until the student reaches the goal.'); ?>' });

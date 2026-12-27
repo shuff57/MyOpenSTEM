@@ -432,10 +432,10 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=7\"></script>";
     }
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261229\"></script>";
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=122901\"></script>";
-    $placeinhead .= "<script src=\"$staticroot/javascript/stem-save-bar.js?v=2\"></script>";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=122902\"></script>";
+    $placeinhead .= "<script src=\"$staticroot/javascript/stem-save-bar.js?v=3\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
-    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=080818\"></script>";
+    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=122902\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
     $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122901\" type=\"text/css\" />";
     if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
@@ -515,7 +515,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
                 words: function () {
                     var n = stemPicks().length;
                     return { title: n === 1 ? _("Add the question you picked?") : _("Add the %d questions you picked?").replace("%d", n),
-                        save: stemAddWords(n), stay: _("Keep picking"), leave: _("Leave them out") };
+                        save: stemAddWords(n), stay: _("Keep picking"), leave: _("Leave them out"), careful: true };
                 },
                 save: function (to) {
                     addusingdefaults(false);

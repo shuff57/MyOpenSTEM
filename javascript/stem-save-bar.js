@@ -10,7 +10,8 @@
 //
 //   var guard = stemSaveBar.guard({
 //     dirty: function () { return true while something would be lost; },
-//     words: function () { return {title, body, save, stay, leave}; },   // with no save, staying is the main button
+//     words: function () { return {title, body, save, stay, leave}; },   // with no save, staying is the main button;
+//                                     // careful: true starts on staying, where a second Enter changes nothing
 //     save: function (to) { save, then guard.go(to) once it is saved; },
 //     drop: function () { optional: throw away what would be lost; }
 //   });
@@ -83,13 +84,19 @@ window.stemSaveBar = (function () {
                     page.save(url);
                 }));
             }
-            row.append(button(words.stay, words.save ? 'secondary' : 'primary', close));
+            var stay = button(words.stay, words.save ? 'secondary' : 'primary', close);
+            stay.autofocus = !!words.careful;
+            row.append(stay);
             row.append(button(words.leave, 'linkbutton', function () {
                 close();
                 drop();
                 go(url);
             }));
             box.append(row);
+            // a key still held down from what opened this is not an answer to it
+            box.addEventListener('keydown', function (event) {
+                if (event.repeat && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); }
+            });
             box.addEventListener('close', function () {
                 box.remove();
                 asked = null;

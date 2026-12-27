@@ -323,6 +323,8 @@ a later run may reopen any of it.
 - **Assigned with nobody in the class** says the assignment is ready and that students will see it once they are added.
 - **A class list file.** The browser reads a .csv into the names box, where the teacher checks it before anybody is
   added. The file is never sent. A spreadsheet's own file (.xlsx) is refused with how to save it as .csv.
+  Two columns without headings are first name, then last name, as when pasted; the page says so and can swap them. A
+  line that may be a heading or a total is marked, with "Leave out" beside it.
 - **Translations.** New titles on the server pages have no German strings yet; the player's have.
 - **Same numbers.** A question that gives every student the same numbers says so in words.
 - **Due time.** A new assignment keeps the class's own stored due time.

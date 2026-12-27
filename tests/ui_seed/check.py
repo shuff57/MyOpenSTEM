@@ -1840,6 +1840,39 @@ def check_add_students(browser):
         page.get_by_role("alert").filter(has_text="not a .csv file").wait_for()
         assert "Mia" in names.input_value(), "a file that cannot be read empties the box"
         assert overflow(page) <= 0
+
+        def from_file(text, coding="utf-8"):
+            names.fill("")
+            chosen.set_input_files({"name": "names.csv", "mimeType": "text/csv", "buffer": text.encode(coding)})
+            page.wait_for_function("document.getElementById('names').value !== ''")
+            return [[cell.split("\n")[0] for cell in row.locator("td").all_inner_texts()]
+                    for row in page.locator(".stem-name-preview tbody tr").all()]
+
+        order, doubt = page.locator(".stem-names-order"), page.locator(".stem-names-doubt")
+        # two columns without headings are read as the same two pasted from a spreadsheet, and the page says that it guessed
+        assert from_file("Ana,Lopez\nBen,Carter\n") == [["Ana", "Lopez"], ["Ben", "Carter"]]
+        assert names.input_value() == "Ana\tLopez\nBen\tCarter" and order.is_visible() and doubt.is_visible()
+        order.get_by_role("button", name="Swap first and last names").click()
+        assert names.input_value() == "Lopez\tAna\nCarter\tBen", names.input_value()
+        assert from_file("Lopez, Ana\nCarter, Ben\n") == [["Ana", "Lopez"], ["Ben", "Carter"]] and not order.is_visible()
+        # a heading or a total is not a student; one that cannot be told apart is marked, and one press leaves it out
+        assert from_file("Prénom,Nom\nZoë,Müller\n") == [["Zoë", "Müller"]] and not doubt.is_visible()
+        assert from_file("Nachname;Vorname\nMüller;Zoë\n") == [["Zoë", "Müller"]]
+        assert from_file('Student,ID,Section,Quiz 1\n"    Points Possible",,,10\n"Lopez, Ana",101,P5,8\n"Carter, Ben",102,P5,9\n') \
+            == [["Ana", "Lopez"], ["Ben", "Carter"]] and not doubt.is_visible()
+        assert from_file("Tên,Họ\nAnh,Tran\n") == [["Tên", "Họ"], ["Anh", "Tran"]] and doubt.is_visible()
+        page.get_by_role("button", name="Leave out: Tên Họ").click()
+        assert names.input_value() == "Anh\tTran" and not doubt.is_visible(), names.input_value()
+        names.fill("Ana Lopez\nPoints Possible\n陳 美玲")
+        assert page.locator(".stem-name-doubt").count() == 1, "only the total is in doubt"
+        assert overflow(page) <= 0
+        # Excel's plain CSV is not UTF-8
+        assert from_file("First name,Last name\nJosé,Núñez\nZoë,D’Arcy\n", "cp1252") == [["José", "Núñez"], ["Zoë", "D’Arcy"]]
+        page.get_by_role("button", name="Add 2 students").click()
+        page.locator(".stem-added-count", has_text="Added 2 students").wait_for()
+        assert page.locator(".stem-added tbody tr > :first-child").all_inner_texts() == ["José Núñez", "Zoë D’Arcy"]
+        page.get_by_role("button", name="Copy this list").click()
+        page.get_by_role("button", name="Copied").wait_for()
         context.close()
 
         context = browser.new_context(viewport={"width": 390, "height": 844})
@@ -1875,6 +1908,9 @@ def check_create_assignment(browser):
             page.get_by_text("More settings").click()
             assert page.locator("input[name=duedate]:visible, input[name=edate]:visible").count() == 1, "two due dates"
             assert not page.locator("input[name=avail]").first.is_visible()
+            # a new quiz shows scores and answers while it is taken, and its card says so
+            quiz = page.locator(".stem-types label", has_text="Quiz").inner_text()
+            assert "right or wrong after each of 3 tries, then the correct answer" in quiz and "up to 20 times" in quiz, quiz
             later = size == "laptop"
             if later:  # a teacher who picks a later opening day keeps it
                 page.get_by_label("Right away").uncheck()
@@ -1966,6 +2002,34 @@ def check_question_picker(browser):
             page.get_by_role("button", name="Search", exact=True).click()
             page.wait_for_function("document.querySelectorAll('#selq tbody tr').length < 5")
             assert "movie tickets" in rows.first.inner_text(), rows.first.inner_text()
+            context.close()
+
+            # Enter in the search box with questions ticked asks, and neither that press nor holding it answers
+            context, page = open_page(browser, size, "rrivera")
+            go(page, "/course/addquestions2.php?cid=1&aid=4")
+            holds = "SELECT itemorder FROM imas_assessments WHERE id=4"
+            before = database(ask=holds)
+            free = page.locator("#selq tbody tr:not(.qinassess) input[type=checkbox]")
+            free.first.wait_for()
+            free.first.check()
+            free.nth(1).check()
+            page.locator("#search").fill("tickets")
+            page.locator("#search").focus()
+            for _ in range(3):  # the second and third are the key held down
+                page.keyboard.down("Enter")
+            page.keyboard.up("Enter")
+            ask = page.get_by_role("dialog").filter(has_text="questions you picked?")
+            ask.wait_for()
+            page.wait_for_timeout(500)
+            assert ask.is_visible() and page.locator("#selq tbody input:checked").count() == 2, "%s: Enter answered it" % size
+            page.keyboard.press("Enter")  # a second Enter keeps picking
+            ask.wait_for(state="hidden")
+            assert page.locator("#selq tbody input:checked").count() == 2 and database(ask=holds) == before, \
+                "%s: searching added questions" % size
+            page.get_by_role("button", name="Search", exact=True).click()
+            ask.get_by_role("button", name="Leave them out").click()
+            page.wait_for_function("document.querySelectorAll('#selq tbody tr').length < 5")
+            assert database(ask=holds) == before, "%s: searching added questions" % size
             context.close()
     finally:
         restore()
@@ -3471,6 +3535,21 @@ def check_assignment_settings(browser):
             page.wait_for_load_state("networkidle")
             go(page, "/course/addassessment.php?cid=1&id=3")
             assert page.locator("input[name=edate]").input_value() == wanted.isoformat(), "not saved"
+            # a date picked from the little calendar counts as a change too
+            database("UPDATE imas_assessments SET allowlate=11,LPcutoff=UNIX_TIMESTAMP()+1728000 WHERE id=3")
+            go(page, "/course/addassessment.php?cid=1&id=3")
+            due.wait_for()
+            page.wait_for_load_state("networkidle")
+            page.locator("details:has(input[name=lpdate])").evaluate_all("all => all.forEach(d => d.open = true)")
+            limit = page.locator("input[name=lpdate]")
+            was = limit.input_value()
+            assert not bar.is_visible()
+            page.locator("button:has(img[alt=Calendar])").click()
+            calendar = page.locator("#datepicker").bounding_box()
+            assert calendar["x"] >= 0 and calendar["x"] + calendar["width"] <= SIZES[size][0], "%s: calendar %s" % (size, calendar)
+            page.locator("#datepicker .dpTR td[onclick]").first.click()
+            bar.wait_for()
+            assert limit.input_value() != was, was
             context.close()
     finally:
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
