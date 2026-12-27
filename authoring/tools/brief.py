@@ -15,7 +15,7 @@ FIGURE_WORDS = {'stem': r'stem[- ]?(and[- ]leaf|plot)|stemplot', 'histogram': r'
 INTERACTIONS = {
     'probability': r'venn|probability trees?|tree diagrams?|contingency tables?|two[- ]way tables?',
     'distributions': (r'density|(?:normal|uniform|exponential|[tf])[- ](?:distributions?|curves?)|'
-                      r'chi[- ]square|confidence intervals?|hypothesis tests?|p[- ]values?|'
+                      r'chi[- ]square|confidence intervals?|hypothes(?:is|es)|p[- ]values?|'
                       r'(?:one|two|left|right)[- ]tail(?:s|ed)?|tail areas?|tails? of (?:a|the) test|'
                       r'number lines?|z[- ]scores?|shad(?:e|ed|ing)'),
     'scatter': r'scatter[- ]?(?:plots?|diagrams?)|regression|residuals?|lines? of best fit|least[- ]squares',

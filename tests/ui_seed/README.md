@@ -94,9 +94,12 @@ They use synthetic questions and do not require a running app or a database rese
 ```sh
 python3 tests/ui_seed/probability.py
 python3 tests/ui_seed/distributions.py
+python3 tests/ui_seed/worksheets.py
 ```
 
 The second check covers curve shading, test tails, number lines, intervals, scatter plots, residuals
-and narrow layouts. Run `python3 tests/authoring_tools.py` to check splitting and brief generation.
+and narrow layouts. The third checks hypothesis statements, grouped inputs and box plot labels
+in both the student and preview layouts.
+Run `python3 tests/authoring_tools.py` to check splitting and brief generation.
 Add `--engine` with the same `ENGINE` and `CHECK_IMAGE` used by `authoring/tools/check.sh` to
 test the PHP grader and the library export.

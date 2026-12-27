@@ -231,7 +231,7 @@ html.stemui .question div.choice:has(> input.ansred) { border-color: var(--sw-ba
 
 html.stemui .question ul.nomark.stem-chips { display: flex; flex-wrap: wrap; gap: 8px; max-width: 42rem; }
 html.stemui .question ul.nomark.stem-chips > li { flex: 0 0 auto; min-width: 5.5em; margin: 0 !important; }
-html.stemui .question ul.nomark.stem-chips > li > input + label { padding-right: 16px !important; }
+html.stemui .question ul.nomark.stem-chips:not(.stem-signs) > li > input + label { padding-right: 16px !important; }
 
 /* ---------- bar charts and histograms ---------- */
 
@@ -578,6 +578,14 @@ html.stemui .question table.stem-contingency input[type=text] {
   width: 6.2em !important;
   min-width: 0; max-width: 100%; box-sizing: border-box; margin: 0;
 }
+/* A right-aligned response needs the whole cell for its digits. Keep the
+   player's score icon above the value, even on narrow screens. */
+html.stemui :is(#app.assess-player, .question) table.stem-contingency
+  input[type=text]:is(.ansgrn, .ansred, .ansyel, .ansorg) {
+  background-position: right 1px top;
+  background-size: 14px 14px;
+  padding: 12px .2em 4px;
+}
 html.stemui .stem-tree-grid {
   display: grid;
   position: relative;
@@ -646,6 +654,9 @@ html.stemui .question .stem-branch small { font-size: .75rem; color: var(--sw-mu
 html.stemui .question .stem-fillvenn input[type=text] { width: 6.5em; }
 html.stemui .question .stem-contingency th { word-break: normal; overflow-wrap: normal; }
 html.stemui .question .stem-contingency td { min-width: 0; }
+/* A hidden answer is positioned beside its button while MathJax renders.
+   Anchor it out of the text flow so it cannot widen the question. */
+html.stemui .question .keywrap > .hidden { inset: 0 auto auto 0; overflow: hidden; }
 @media screen and (max-width: 560px) {
   /* Release inline minimum widths reserved for full-size column headings.
      Let the preview button wrap between words below its answer field. */
@@ -659,10 +670,7 @@ html.stemui .question .stem-contingency td { min-width: 0; }
   }
   html.stemui .question table.stats :is(.mq-editable-field, input[type=text]) { padding-inline: .16em; }
   html.stemui .question table.stem-contingency :is(.mq-editable-field, input[type=text]) { width: 4.4em !important; }
-  /* A hidden answer is positioned beside its button while MathJax renders.
-     Anchor it out of the text flow so it cannot widen the question. */
   html.stemui .question .keywrap { max-width: 100%; }
-  html.stemui .question .keywrap > .hidden { inset: 0 auto auto 0; overflow: hidden; }
   html.stemui .question .keywrap > [id^=ans] { max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; }
   html.stemui .question ul.nomark.stem-cards > li { min-width: 0; }
   html.stemui .question :is(p, label, .keywrap) mjx-container[jax=SVG][data-asciimath]:not([display=true]) {
@@ -800,3 +808,158 @@ html.stemui .question button.stem-show-residuals[aria-pressed=true]::before { co
 @media print {
   html.stemui .question :is(.stem-scatter-hint, button.stem-show-residuals) { display: none; }
 }
+
+/* Paired hypotheses keep the two expressions aligned even when the claim wraps. */
+html.stemui .stem-hypotheses { max-width: 44rem; }
+html.stemui .stem-hypotheses[data-stem] .stem-relation {
+  container-type: inline-size;
+  margin: 12px 0;
+  border: 1px solid var(--sw-border);
+  border-radius: 10px;
+  background: var(--sw-surface);
+}
+html.stemui .stem-hypotheses[data-stem] .stem-expression {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 10px 14px;
+  border-radius: 9px 9px 0 0;
+  background: var(--sw-head);
+  color: var(--sw-ink);
+  font-variant-numeric: tabular-nums;
+}
+html.stemui .stem-expression > b { flex: 1 0 9em; font-size: .95em; }
+html.stemui .stem-expression > span { min-width: 0; overflow-wrap: anywhere; }
+html.stemui .stem-expression .stem-operator {
+  display: inline-block;
+  min-width: 1.5em;
+  text-align: center;
+  font-size: 1.25em;
+  font-weight: 600;
+  color: var(--sw-muted);
+}
+html.stemui .stem-expression .stem-operator.stem-filled { color: var(--sw-action); }
+/* Override the player's #app radio-row rules only for enhanced symbol grids. */
+html.stemui :is(#app.assess-player, .question) .stem-relation ul.nomark.stem-signs {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin: 0;
+  padding: 10px;
+  gap: 6px;
+  max-width: none;
+}
+@container (max-width: 314px) {
+  html.stemui :is(#app.assess-player, .question) .stem-relation ul.nomark.stem-signs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+html.stemui :is(#app.assess-player, .question) .stem-relation ul.nomark.stem-signs > li {
+  position: relative;
+  list-style: none;
+  border: 0;
+  background: transparent;
+  text-indent: 0;
+  padding: 0;
+  min-width: 0;
+}
+html.stemui :is(#app.assess-player, .question) .stem-relation ul.nomark.stem-signs > li > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+html.stemui :is(#app.assess-player, .question) .stem-relation ul.nomark.stem-signs > li > input + label {
+  display: grid;
+  box-sizing: border-box;
+  min-height: 44px;
+  place-items: center;
+  padding: 0;
+  margin: 0;
+  border-radius: 8px;
+  border: 1px solid var(--sw-border);
+  background: var(--sw-surface);
+  font: 600 1.35rem/1.25 system-ui, sans-serif;
+  color: var(--sw-ink);
+}
+html.stemui :is(#app.assess-player, .question) .stem-relation ul.nomark.stem-signs > li > input:enabled:hover + label { border-color: var(--sw-action); }
+html.stemui :is(#app.assess-player, .question) .stem-relation ul.nomark.stem-signs > li > input:checked + label {
+  background: var(--sw-action);
+  color: var(--sw-surface);
+  border-color: var(--sw-action);
+  box-shadow: inset 0 -3px 0 currentColor;
+}
+html.stemui :is(#app.assess-player, .question) .stem-relation ul.nomark.stem-signs > li > input:disabled { cursor: default; }
+/* Keep the player's check or cross visible without shifting the symbol. */
+html.stemui .stem-relation .stem-signs input:checked + label::after {
+  position: absolute;
+  inset: -4px -3px auto auto;
+  width: 1.25em;
+  line-height: 1.25;
+  text-align: center;
+  font-size: .92rem;
+  border-radius: 50%;
+  background: var(--sw-surface);
+  pointer-events: none;
+}
+@media print, (forced-colors: active) {
+  html.stemui .stem-signs input:checked + label { outline: 2px solid currentColor; }
+}
+html.stemui :is(#app.assess-player, .question) .stem-relation .question-part-points { margin-inline: 10px; }
+html.stemui .question .stem-relation .keywrap { margin: 0 10px 10px; }
+
+/* Short worksheets. Row headings stay on the reading edge, including when a
+   row contains a long description. The original inputs carry all scores. */
+html.stemui .question .stem-work table.stem-contingency {
+  width: 100%;
+  max-width: 42rem;
+  min-width: 0;
+}
+html.stemui .question .stem-work table.stem-contingency th:first-child { text-align: left; white-space: normal; }
+html.stemui .question .stem-work table.stem-contingency tbody th[scope=row] { font-weight: 500; }
+html.stemui .question .stem-work table.stem-contingency tbody tr:focus-within { background: var(--sw-head); }
+html.stemui .question .stem-work table.stem-contingency td { padding: 7px 8px; }
+html.stemui .question .stem-work table.stem-contingency td :is(input[type=text], .mq-editable-field) {
+  width: 7.5em !important;
+  min-height: 44px;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+html.stemui .question .stem-work table.stem-contingency th small {
+  display: block;
+  margin-top: 2px;
+  color: var(--sw-muted);
+  font-weight: 400;
+}
+@media screen and (max-width: 560px) {
+  html.stemui .question .stem-work table.stem-contingency tr > * { padding: 6px 4px; }
+  html.stemui .question .stem-work table.stem-contingency td :is(input[type=text], .mq-editable-field) { width: 5.5em !important; }
+}
+
+html.stemui .question .stem-options ul.nomark.stem-cards:not(.stem-chips) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11em), 1fr));
+  gap: 8px;
+}
+html.stemui .question .stem-options ul.nomark.stem-cards:not(.stem-chips) > li {
+  margin: 0 !important;
+  min-width: 0;
+  overflow-wrap: normal;
+}
+html.stemui .question .stem-work td:has(ul.stem-cards) { min-width: 7.8em; }
+html.stemui .question .stem-work td ul.stem-cards > li > label { overflow-wrap: normal; }
+
+/* One scenario, its choices and a follow-up value in reading order. */
+html.stemui .question fieldset.stem-case {
+  box-sizing: border-box;
+  max-width: 48rem;
+  min-width: 0;
+  margin: 1em 0;
+  padding: 4px 12px 12px;
+  border: 1px solid var(--sw-border);
+  border-radius: 10px;
+  background: var(--sw-surface);
+}
+html.stemui .question fieldset.stem-case legend { padding: 0 6px; font-weight: 600; }
+html.stemui .question fieldset.stem-case input[type=text] { width: 7.5em; max-width: 100%; }

@@ -9,6 +9,38 @@
 
 ## Question code
 
+**Build a pair of hypotheses.** Use two independent `choices` parts with the same six symbols.
+Keep them in the same order so students can compare the statements. Set each part's answer
+from the version. The player only echoes the selections. Both statements also work as plain
+radio groups. Escape the less-than and greater-than signs.
+
+    $questions[0] = array("=","≠","≥","&lt;","≤","&gt;")
+    $questions[1] = $questions[0]
+    $displayformat[0] = "vert"
+    $displayformat[1] = "vert"
+    $noshuffle[0] = "all"
+    $noshuffle[1] = "all"
+
+    <div class="stem-hypotheses">
+      <p>Choose one symbol for each hypothesis.</p>
+      <div class="stem-relation" role="group" aria-label="Null hypothesis">
+        <div class="stem-expression"><b>H<sub>0</sub> · Null</b>
+          <span>μ <span class="stem-operator">?</span> $value</span></div>
+        $answerbox[0]
+      </div>
+      <div class="stem-relation" role="group" aria-label="Alternative hypothesis">
+        <div class="stem-expression"><b>H<sub>a</sub> · Alternative</b>
+          <span>μ <span class="stem-operator">?</span> $value</span></div>
+        $answerbox[1]
+      </div>
+    </div>
+
+When students supply the value, put the numeric part inside `.stem-claim` in the same wrapper.
+Replace both given values with `<span class="stem-value">claimed value</span>`.
+An optional `.stem-parameter` choice can start each label with the AsciiMath expression
+`mu`, `p`, `bar x` or `hat p`. Use `<span class="stem-symbol">parameter</span>` in both
+expressions to show the selection. Keep the prompts meaningful before the student enters anything.
+
 **Shade an event.** Supply a single `choices` part for one region or a `multans` part when more than one region can be selected. Give one cutoff for two regions or two increasing cutoffs for three. Cutoffs must lie inside the support.
 
     $questions[0] = array("Left","Right")

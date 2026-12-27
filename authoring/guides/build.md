@@ -38,7 +38,9 @@ Bars (categories), `data-labels`; histogram, `data-edges` (one more edge than bo
 - Dot plot: `data-type="dots"`, `data-labels` = every value on the axis, one box per value holding its
   count, `data-max` = most dots in a column (with headroom).
 - Box plot: `data-type="box"`, `data-min`, `data-max`, `data-step`, `data-xlabel`, and exactly five
-  `number` boxes in the order minimum, Q1, median, Q3, maximum.
+  `number` boxes in the order minimum, Q1, median, Q3, maximum. To ask students to identify
+  the parts, set `data-labels="A|B|C|D|E"` and label the five inputs with the same letters.
+  Omit the attribute for the standard statistical labels.
 - Every graph box is a `number` part. Counts take `$abstolerance[i] = 0.5`.
 - `$labels`, `$max` and so on may be variables: `data-labels="$labs"`.
 
