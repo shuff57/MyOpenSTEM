@@ -13,7 +13,7 @@
 | `types/multipart.md` | one setup, several answers |
 | `build.md` | the source asks the student to draw or plot something |
 | `probability.md` | students work with Venn diagrams, probability trees or two-way tables |
-| `distributions.md` | shade a probability, choose the tails of a test, mark a value or enter interval bounds |
+| `distributions.md` | state hypotheses, shade a probability, choose the tails of a test, mark a value or enter interval bounds |
 | `scatter.md` | plot observations, fit a line or inspect residuals |
 | `figures/histogram.md` | shape or counts of numeric data in classes |
 | `figures/bar.md` | counts for categories |

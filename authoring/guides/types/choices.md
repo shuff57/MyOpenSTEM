@@ -4,7 +4,8 @@ Needs: options
 
 ## Rules
 
-- Exactly one option is right. Three to five options.
+- Exactly one option is right. Use three to five options for ordinary choices. A hypothesis
+  symbol picker uses the full set of six relations in the distributions guide.
 
 ## Question code
 

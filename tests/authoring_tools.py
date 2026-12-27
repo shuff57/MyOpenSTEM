@@ -29,7 +29,7 @@ def split(book, chapter, appendix=False):
     <div class="example"><div class="example-title">Try It Now {section}.2</div>
       <p>How many tosses landed tails?</p></div>
     <div class="problem-set"><p>Shared context</p>
-      <div class="problem">Problem 1. First</div>
+      <div class="problem">Problem 1. State both hypotheses.</div>
       <div class="problem">Problem 2. Choose the right-tailed test. Plot residuals.</div>
     </div></main>""")
     (pages / f'{other}.html').write_text(f"""
@@ -51,12 +51,14 @@ def split(book, chapter, appendix=False):
     run(sys.executable, TOOLS / 'brief.py', 'plan', '--work', work, section)
     plan = (work / 'briefs' / f'plan-{section}.md').read_text()
     assert f'{ids[1]} (mentions: -)' in plan
+    assert f'{ids[2]} (mentions: distributions)' in plan
     assert f'{ids[3]} (mentions: distributions,scatter)' in plan
     (work / 'groups.tsv').write_text(f'{ids[2]}\t{ids[2]},{ids[3]}\n')
     (work / 'plan.tsv').write_text(f'{ids[2]}\tmultipart:number,number\tdistributions\n')
     run(sys.executable, TOOLS / 'brief.py', 'write', '--work', work, 'trial', ids[2])
     brief = (work / 'briefs/trial.md').read_text()
     assert brief.count('## Areas, tails and intervals') == 1
+    assert 'class="stem-hypotheses"' in brief
     assert 'class="stem-scatter"' in brief
     return work, config, ids
 

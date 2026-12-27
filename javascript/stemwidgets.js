@@ -534,7 +534,9 @@
     var across = function (v) { return left + 8 + (v - lo) / (hi - lo) * (right - left - 16); };
     var up = function (v) { return base - (clamp(v, 0, hi) / hi) * (base - top); };
     var dotGap = (base - top) / hi;
-    var NAMES = [t('min'), t('Q1'), t('med'), t('Q3'), t('max')];
+    // A question about identifying the five parts may use neutral point labels.
+    var NAMES = type === 'box' && labels.length === 5 && labels.every(function (s) { return s.trim(); })
+      ? labels : [t('min'), t('Q1'), t('med'), t('Q3'), t('max')];
 
     function locked() { return inputs.every(function (i) { return i.disabled || i.readOnly; }); }
 
@@ -1033,6 +1035,55 @@
       }
     });
     alignTable(table);
+  }
+
+  // Keep the original radio groups as the actual controls. The two statements
+  // reflect the student's choices independently, including an incomplete pair.
+  function hypotheses(root) {
+    var rows = Array.from(root.querySelectorAll('.stem-relation'));
+    var claim = root.querySelector('.stem-claim input[type="text"]');
+    var parameters = Array.from(root.querySelectorAll('.stem-parameter input[type="radio"]'));
+    var symbols = ['=', '≠', '≥', '<', '≤', '>'];
+    var names = [t('Equal to'), t('Not equal to'), t('Greater than or equal to'),
+      t('Less than'), t('Less than or equal to'), t('Greater than')];
+    var groups = rows.map(function (row) { return orderedPicks(row, symbols); });
+    if (rows.length !== 2 || !rows.every(function (row, i) {
+      return row.querySelector('.stem-operator') && groups[i] && groups[i][0].type === 'radio';
+    }) || groups[0][0].name === groups[1][0].name) { return; }
+
+    // Read the student's selected symbol, even when the options were shuffled
+    // or a saved response was restored before MathJax typeset its label.
+    var notation = new Map([['mu', 'μ'], ['p', 'p'], ['bar x', 'x̄'], ['hat p', 'p̂']]);
+    function parameter() {
+      var picked = parameters.find(function (input) { return input.checked; });
+      var label = picked && picked.labels[0];
+      if (!label) { return; }
+      var math = label.querySelector('[data-asciimath]');
+      return notation.get(math ? math.dataset.asciimath : label.textContent.split(',')[0].trim().replace(/`/g, ''));
+    }
+    var statements = rows.map(function (row, i) {
+      var op = row.querySelector('.stem-operator');
+      var list = groups[i][0].closest('ul.nomark');
+      if (list) { list.classList.add('stem-signs'); }
+      var lhs = row.querySelector('.stem-symbol');
+      var prompt = lhs && lhs.textContent;
+      var rhs = claim && row.querySelector('.stem-value');
+      var placeholder = rhs && rhs.textContent;
+      groups[i].forEach(function (radio, j) {
+        if (!radio.hasAttribute('aria-label')) { radio.setAttribute('aria-label', names[j]); }
+      });
+      return function (symbol) {
+        var selected = groups[i].findIndex(function (radio) { return radio.checked; });
+        op.textContent = selected < 0 ? '?' : symbols[selected];
+        op.classList.toggle('stem-filled', selected >= 0);
+        if (lhs) { lhs.textContent = symbol || prompt; }
+        if (rhs) { rhs.textContent = claim.value.trim() || placeholder; }
+      };
+    });
+    probabilityWidget(root, function () {
+      var symbol = parameter();
+      statements.forEach(function (update) { update(symbol); });
+    }, groups[0].concat(groups[1], parameters, claim ? [claim] : []));
   }
 
   /* ---------- continuous distributions ---------- */
@@ -1577,6 +1628,7 @@
   function enhance() {
     var d = document;
     each(d, '[id^="qnwrap"]:not([data-stem])', buildMatching);
+    each(d, '.question .stem-hypotheses:not([data-stem])', hypotheses);
     each(d, '.question div.stem-scatter:not([data-stem])', scatter);
     each(d, '.question div.stem-density:not([data-stem])', density);
     each(d, '.question div.stem-tail:not([data-stem])', tails);
