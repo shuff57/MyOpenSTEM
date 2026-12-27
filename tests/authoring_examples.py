@@ -1,0 +1,188 @@
+"""Check the public statistics examples. Optionally grade them or open local browser previews."""
+import argparse
+import re
+import subprocess
+from html import escape
+from math import isclose, sqrt
+from pathlib import Path
+from statistics import NormalDist
+from tempfile import TemporaryDirectory
+from xml.etree import ElementTree
+
+ROOT = Path(__file__).resolve().parents[1]
+MANUAL = ROOT / 'docs' / 'intro-statistics.html'
+GUIDES = ROOT / 'authoring' / 'guides'
+FORMATS = {'number': 'Number', 'multans': 'Select all that apply', 'multipart': 'Multipart'}
+
+# Only fill in the context the writer supplies. Keep the named guide blocks intact.
+SETUP = {
+    'statistic': '$tailIndex = 1\n$mean = 103\n$mu0 = 100\n$n = 25\n$sigma = 10',
+    'df': '$anstypes = array("number","number")\n$answer = array(15,1.753)\n$abstolerance = array(0.5,0.0005)',
+    'planning': '$anstypes = array("number")\n$level = 95\n$sigma = 10\n$goal = 2',
+    'cdf': '$anstypes = array("number","number","number")\n$answer = array(0.1,0.65,1)\n$abstolerance = 0.005',
+    'counts': '$anstypes = array("multans")\n$k = 2\n$countIndexes = "2,3,4"',
+    'trials': '$anstypes = array("number")\n$answer[0] = 30*2/6\n$abstolerance[0] = 0.5',
+    'sampling': '$anstypes = array("number")\n$mu = 50\n$sigma = 10\n$n = 30',
+    'grouped': '$anstypes = array("number")\n$first = 6\n$second = 4\n$third = 10',
+    'markers': ('loadlibrary("stats")\n$anstypes = array("number","number")\n$lengths = array(2,3,3,8)\n'
+                '$data = arraytolist($lengths,true)\n$answer = array(mean($lengths),median($lengths))\n$abstolerance = 0.05'),
+    'width': ('$anstypes = array("number")\n$old = 4\n$new = 3\n'
+              '$answer[0] = 100*($old-$new)/$old\n$abstolerance[0] = 0.05'),
+    'residual': '$anstypes = array("number")\n$fit = 19\n$actual = 16\n$answer[0] = $actual-$fit\n$abstolerance[0] = 0.05',
+    'interval': '$anstypes = array("number","number")\n$answer = array(1.6,4.32)\n$abstolerance = 0.005',
+    'estimate': ('$anstypes = array("number","number")\n$lo = 6.5\n$hi = 12.9\n'
+                 '$answer[0] = ($lo+$hi)/2\n$answer[1] = ($hi-$lo)/2\n$abstolerance = 0.005'),
+    'distance': '$anstypes = array("number")\n$answer[0] = 1.96\n$abstolerance[0] = 0.0005',
+    'link': ('$anstypes = array("number","number","choices")\n$event = "below the lower limit"\n'
+             '$answer = array(-1.2,2.5,0)\n$abstolerance = 0.05'),
+    'coverage': '$anstypes = array("number")\n$trials = 100\n$level = 95',
+}
+
+
+def teacher_examples():
+    text = MANUAL.read_text(encoding='utf-8')
+    main = ElementTree.fromstring(text[text.index('<main>'):text.index('</main>') + len('</main>')])
+    targets = {element.get('id') for element in main.iter() if element.get('id')}
+    links = {a.get('href')[1:] for a in main.findall('.//a[@href]') if a.get('href').startswith('#')}
+    assert links <= targets, links - targets
+    for path, href in [('help.html', 'docs/intro-statistics.html'), ('docs/docs.php', 'intro-statistics.html')]:
+        assert f'href="{href}"' in (ROOT / path).read_text(encoding='utf-8'), path
+
+    sections = main.findall('section[@data-qtype]')
+    names = [section.get('id') for section in sections]
+    assert sorted(names) == [
+        'cdf', 'coins', 'coverage', 'distance', 'estimate', 'events', 'expected', 'grouped', 'histogram',
+        'interval', 'markers', 'observations', 'percentile', 'quartiles', 'refit', 'residual',
+        'sample-size', 'sampling', 'standard-score', 'statistic', 'trials', 'width',
+    ]
+    assert set(names) <= links, set(names) - links
+    for section in sections:
+        assert section.findtext('p/strong') == FORMATS[section.get('data-qtype')], section.get('id')
+        fields = section.findall('pre/code')
+        assert [block.get('class') for block in fields] == ['qtext', 'control'], section.get('id')
+        yield 'teacher-' + section.get('id'), section.get('data-qtype'), fields[1].text, fields[0].text
+
+
+def writer_examples():
+    blocks = {'control': {}, 'qtext': {}}
+    for filename in ('simulations.md', 'distributions.md'):
+        guide = (GUIDES / filename).read_text(encoding='utf-8')
+        for field, name, code in re.findall(r'^```(control|qtext) ([a-z-]+)\n(.*?)\n```$', guide, re.M | re.S):
+            assert name not in blocks[field], (filename, name, field)
+            blocks[field][name] = code
+    assert blocks['qtext'].keys() == SETUP.keys()
+    assert blocks['control'].keys() == {'statistic', 'planning', 'counts', 'sampling', 'grouped', 'link', 'coverage'}
+    for name, setup in SETUP.items():
+        control = setup + '\n' + blocks['control'].get(name, '')
+        yield 'writer-' + name, 'multipart', control, blocks['qtext'][name]
+
+
+def check_markup(name, qtype, control, prompt):
+    # Parse these well-formed fragments without interpreting AsciiMath inequalities as tags.
+    markup = re.sub(r'`[^`\n]*`', lambda match: escape(match[0]), prompt)
+    root = ElementTree.fromstring('<root>' + markup + '</root>')
+    assert qtype in FORMATS and control.strip(), name
+    assert not re.search(r'\$answers?\b', prompt), name
+    parts = re.search(r'^\$anstypes\s*=\s*array\((.+)\)$', control, re.M)
+    assert bool(parts) == (qtype == 'multipart'), name
+    count = len(parts[1].split(',')) if parts else 1
+    expected = [f'$answerbox[{i}]' for i in range(count)] if parts else ['$answerbox']
+    assert re.findall(r'\$answerbox(?:\[\d+\])?', prompt) == expected, name
+    # Missing attributes can turn a graph back into plain fields while scoring still works.
+    selectors = {
+        'interval': "div[@class='stem-interval'][@data-step]",
+        'estimate': "div[@class='stem-interval'][@data-mode='estimate']",
+        'width': "div[@class='stem-axis'][@data-widths]",
+        'coverage': "div[@class='stem-coverage'][@data-level]",
+        'sample-size': "div[@class='stem-axis'][@data-goal][@data-sigma]",
+        'planning': "div[@class='stem-axis'][@data-goal][@data-sigma]",
+        'statistic': "div[@class='stem-axis'][@data-shade='choice']",
+        'df': "div[@class='stem-axis'][@data-df-from='df']",
+        'events': "div[@class='stem-series'][@data-type='bars']",
+        'expected': "div[@class='stem-series'][@data-type='bars'][@data-observed]",
+        'coins': "div[@class='stem-events'][@data-view='coins']",
+        'observations': "div[@class='stem-observations'][@data-points]",
+        'grouped': "div[@class='stem-bins'][@data-edges][@data-frequencies]",
+        'refit': "div[@class='stem-scatter'][@data-refit='1'][@data-intercept][@data-slope]",
+        'percentile': "div[@class='stem-axis'][@data-kind='normal'][@data-shade='left'][@data-mean][@data-sd]",
+        'standard-score': "div[@class='stem-axis'][@data-kind='normal'][@data-marker='0']",
+        'residual': "div[@class='stem-axis'][@data-orientation='vertical'][@data-marker='0']",
+        'markers': "div[@class='stem-marks'][@data-labels][@data-points]",
+        'quartiles': "div[@class='stem-graph'][@data-type='box']",
+        'counts': "div[@class='stem-events'][@data-view='counts']",
+        'trials': "div[@class='stem-axis'][@data-trials][@data-above]",
+        'sampling': "div[@class='stem-sampling'][@data-mean][@data-sd][@data-n][@data-step]",
+        'cdf': "div[@class='stem-series'][@data-type='steps']",
+        'histogram': "div[@class='stem-graph'][@data-edges]",
+        'distance': "div[@class='stem-axis'][@data-mode='distance']",
+        'link': "div[@class='stem-density'][@data-bounds]",
+    }
+    slug = name.split('-', 1)[1]
+    assert root.find(selectors[slug]) is not None, name
+    if slug == 'events':
+        assert root.find(selectors['counts']) is not None, name
+    if slug == 'grouped':
+        assert len(root.find(selectors[slug])) == 0, name
+        assert root.find("div[@class='stem-axis'][@data-precision]") is not None, name
+    if slug == 'statistic':
+        assert len(root.findall("div[@class='stem-tail']")) == 1, name
+
+
+def check_teacher_results(keys):
+    # Compare the worked examples with independently calculated results.
+    # Option letters can shuffle, so the engine checks choice labels separately.
+    expected = {
+        'interval': [31.25, 33.55], 'estimate': [10.5, 2.2], 'width': [25], 'coverage': [20],
+        'sampling': [6 / sqrt(20)], 'sample-size': [97], 'statistic': [1.5],
+        'percentile': [NormalDist(50, 6).inv_cdf(.90)], 'standard-score': [-1.5],
+        'distance': [NormalDist().inv_cdf(.975)],
+        'cdf': [.2, .7, 1], 'events': [.36, .48, .16], 'expected': [40, 24, 16],
+        'coins': [], 'trials': [10], 'observations': [6], 'grouped': [6],
+        'histogram': [2, 4, 5, 2], 'markers': [4, 3], 'quartiles': [2, 5, 8, 11, 16],
+        'residual': [-3], 'refit': [4.5, 1.4],
+    }
+    actual = {}
+    for line in keys.splitlines():
+        name, version, _, kind, value = line.split('|', 4)
+        if name.startswith('teacher-') and version == '0':
+            answers = actual.setdefault(name.removeprefix('teacher-'), [])
+            if kind == 'number':
+                answers.append(float(value))
+    assert actual.keys() == expected.keys(), actual.keys() ^ expected.keys()
+    for name, correct in expected.items():
+        got = actual[name]
+        assert len(got) == len(correct) and all(
+            isclose(a, b, abs_tol=1e-6) for a, b in zip(got, correct)
+        ), (name, got, correct)
+
+
+def grade(examples):
+    with TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        (work / 'q').mkdir()
+        (work / 'review').mkdir()
+        (work / 'manifest.tsv').write_text(''.join(f'{name}\tdemo\t{name}\n' for name, *_ in examples))
+        for name, qtype, control, prompt in examples:
+            # The file checker requires a version line even for a fixed example in the editor.
+            (work / 'q' / f'{name}.q').write_text(
+                f'ID: {name}\nTITLE: {name}\nTYPE: {qtype}\nFIXED: Synthetic example\n'
+                f'=== CONTROL\n$v = rand(0,0)\n{control}\n=== QTEXT\n{prompt}\n=== BOOK\nSynthetic\n',
+                encoding='utf-8')
+        subprocess.run(['sh', ROOT / 'authoring/tools/check.sh', work, '--blind'], check=True)
+        check_teacher_results((work / 'review/keys.txt').read_text(encoding='utf-8'))
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--engine', action='store_true', help='use ENGINE and CHECK_IMAGE as in check.sh')
+    parser.add_argument('--browser', action='store_true', help='open PHP-rendered examples with Playwright')
+    args = parser.parse_args()
+    examples = [*teacher_examples(), *writer_examples()]
+    for example in examples:
+        check_markup(*example)
+    print(f'Checked {len(examples)} statistics guide examples', flush=True)
+    if args.engine:
+        grade(examples)
+    if args.browser:
+        from authoring_examples_browser import check_browser
+        check_browser(ROOT, examples)

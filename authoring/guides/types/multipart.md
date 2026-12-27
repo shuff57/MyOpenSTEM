@@ -2,7 +2,8 @@
 
 ## Rules
 
-- One shared setup, then parts that each ask one thing. A part that needs an earlier result states it.
+- Give the shared setup once. Each part asks one thing. Refer to an earlier result by name
+  ("your sample mean") and keep its answer out of later prompts, options and diagrams.
 - At most one written part, last.
 
 ## Question code

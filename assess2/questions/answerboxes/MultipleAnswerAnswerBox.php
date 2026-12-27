@@ -226,6 +226,9 @@ class MultipleAnswerAnswerBox implements AnswerBox
         } else {
             $out .= "</ul>\n";
         }
+        // Browsers omit every checkbox when the last selection is cleared.
+        // Let autosave distinguish an empty group from an absent form field.
+        $out .= "<input type=\"hidden\" name=\"qn$qn-multans\" value=\"\">";
         if ($displayformat == 'inline') {
             $out .= "</span>";
         } else {

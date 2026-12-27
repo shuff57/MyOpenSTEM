@@ -1,6 +1,5 @@
 <?php
-// The guides in authoring/guides/ that AI drafting reads. Only what a request needs is sent: one line per
-// chart, and the full guide for the type or chart the teacher picked or the draft already uses.
+// Studio sends a chart index and the relevant drafting rules from authoring/guides/.
 // A missing guide is skipped, so drafting still works without the folder.
 
 function stemStudioGuide(string $name): string {
@@ -19,8 +18,35 @@ function stemStudioGuideSections(string $guide, array $wanted): string {
     return implode("\n", $out);
 }
 
+// Match the same topics as the local planner, including on revisions and source-based drafts.
+// Only the guide's JSON advice may enter the instruction. The source and draft stay in user content.
+function stemStudioStatsGuide(array $content): string {
+    $path = __DIR__ . '/../authoring/stats-topics.json';
+    $topics = is_file($path) ? json_decode((string)file_get_contents($path), true) : null;
+    if (!is_array($topics) || !$topics) {
+        return '';
+    }
+    $source = $content['source'] ?? [];
+    $text = [$content['brief'] ?? '', $source['title'] ?? '', $source['chapterTitle'] ?? ''];
+    foreach ($source['sections'] ?? $source['pages'] ?? [] as $section) {
+        $text[] = $section['title'] ?? '';
+        $text[] = $section['text'] ?? '';
+    }
+    foreach ($content['existing_draft']['questions'] ?? [] as $question) {
+        $text[] = $question['title'] ?? '';
+        $text[] = $question['prompt'] ?? '';
+        foreach ($question['parts'] ?? [] as $part) {
+            $text[] = $part['prompt'] ?? '';
+        }
+    }
+    $words = implode('|', array_merge(...array_values($topics)));
+    $subject = preg_replace('/\s+/u', ' ', implode(' | ', $text));
+    return preg_match('~\b(?:' . $words . ')\b~iu', $subject)
+        ? stemStudioGuideSections(stemStudioGuide('simulations'), ['App fields']) : '';
+}
+
 // $types and $charts are the ones this request is about; unknown names are ignored.
-function stemStudioGuideInstruction(array $types, array $charts): string {
+function stemStudioGuideInstruction(array $types, array $charts, array $content = []): string {
     $index = [];
     foreach (array_keys(stemStudioChartTypes()) as $chart) {
         if (preg_match('/^Index: (.+)$/m', stemStudioGuide("figures/$chart"), $m)) {
@@ -50,6 +76,9 @@ function stemStudioGuideInstruction(array $types, array $charts): string {
         if (is_string($chart) && isset(stemStudioChartTypes()[$chart])) {
             $rules["$chart chart"] = stemStudioGuideSections(stemStudioGuide("figures/$chart"), ['Rules', 'App fields']);
         }
+    }
+    if ($content) {
+        $rules['statistics'] = stemStudioStatsGuide($content);
     }
     foreach (array_filter($rules + $seen) as $name => $text) {
         $out[] = ucfirst($name) . " rules:\n" . $text;

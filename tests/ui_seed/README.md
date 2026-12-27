@@ -95,11 +95,32 @@ They use synthetic questions and do not require a running app or a database rese
 python3 tests/ui_seed/probability.py
 python3 tests/ui_seed/distributions.py
 python3 tests/ui_seed/worksheets.py
+python3 tests/ui_seed/intervals.py
+python3 tests/ui_seed/simulations.py
 ```
 
 The second check covers curve shading, test tails, number lines, intervals, scatter plots, residuals
 and narrow layouts. The third checks hypothesis statements, grouped inputs and box plot labels
-in both the student and preview layouts.
+in both the student and preview layouts. The interval check covers dragging and keyboard entry,
+fine steps and zoom, linked curves, restoring a response and comparing repeated samples.
+The simulations check covers student-selected distributions, linked fields, sample size,
+predictions and experimental runs, probability tables, overlapping marks, relabeled outcomes,
+observations, histograms, and refitting a line. It checks that exploration leaves graded fields intact.
 Run `python3 tests/authoring_tools.py` to check splitting and brief generation.
 Add `--engine` with the same `ENGINE` and `CHECK_IMAGE` used by `authoring/tools/check.sh` to
 test the PHP grader and the library export.
+
+Run `python3 tests/authoring_examples.py` to check the teacher manual and the named examples
+in the statistics writing guides. This uses only the Python standard library. Run
+`python3 tests/authoring_examples.py --engine` to render and grade the same examples with
+`check.sh` in a temporary directory. It uses the same `ENGINE` and `CHECK_IMAGE` settings.
+Run `python3 tests/authoring_examples.py --browser` with that image, Python Playwright and
+Chrome or the bundled Chromium to follow the Help link and check that Tab and a click each
+select the complete teacher code blocks for copying. It opens the PHP-rendered student and
+preview layouts at 1280 and 320 pixels, checks the plain fields and tries the interactive
+controls. It uses local files and needs no running site or database reset.
+
+Run `python3 tests/authoring_guides.py` and `php tests/stemstudio_guides.php` to check which
+guides reach the question writer and Assessment studio. Neither calls a model provider.
+Run `php tests/multans_autosave.php` to check that deselecting the last outcome removes it
+from both the saved response and the scoring data while preserving other parts.
