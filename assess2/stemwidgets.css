@@ -493,3 +493,131 @@ html.stemui .stem-pad { display: grid; grid-template-columns: repeat(6, 1fr); ga
 html.stemui .stem-pad .stem-key { min-height: 44px; margin: 0; padding: 0; border: 1px solid var(--sw-border); border-radius: 8px; background: var(--sw-surface); color: var(--sw-ink); font-size: 1.05em; cursor: pointer; }
 html.stemui .stem-pad .stem-key:active { background: var(--sw-tint); }
 html.stemui .stem-graph[data-type="stem"] .stem-boxes input[type="text"] { width: 11em; max-width: 11em; }
+
+/* ---------- probability ---------- */
+html.stemui :is(.stem-venn, .stem-fillvenn, .stem-sortvenn, .stem-probtree, .stem-cells) {
+  max-width: 32rem;
+  margin: 12px 0 18px;
+  color: var(--sw-ink);
+  font-family: var(--stem-ui-font, system-ui, sans-serif);
+}
+html.stemui .stem-venn-panel { max-width: 27rem; margin: 8px 0; }
+html.stemui .stem-venn-panel svg { display: block; width: 100%; height: auto; user-select: none; }
+html.stemui .stem-zone { outline: none; cursor: pointer; }
+html.stemui .stem-zone path {
+  stroke: var(--sw-ink);
+  stroke-width: 1.6;
+  fill: var(--sw-surface);
+}
+html.stemui .stem-zone text {
+  text-anchor: middle;
+  pointer-events: none;
+  font: 600 18px var(--stem-ui-font, system-ui, sans-serif);
+  fill: var(--sw-ink);
+}
+html.stemui .stem-zone text.stem-zone-value { font-size: 16px; font-weight: 500; }
+html.stemui .stem-zone[aria-disabled=true] { cursor: default; }
+html.stemui .stem-zone[aria-disabled=false]:hover path { fill: var(--sw-tint); }
+html.stemui .stem-zone[aria-pressed=true] path { fill: var(--sw-action); }
+html.stemui .stem-zone[aria-pressed=true] text { fill: var(--sw-surface); }
+html.stemui .stem-zone:focus-visible path { stroke-dasharray: 5 3; stroke-width: 5; }
+html.stemui .stem-zone.stem-grn .stem-zone-value { fill: var(--sw-good); }
+html.stemui .stem-zone.stem-red .stem-zone-value { fill: var(--sw-bad); }
+html.stemui .stem-zone[aria-pressed=true].stem-grn path { fill: var(--sw-good); }
+html.stemui .stem-zone[aria-pressed=true].stem-red path { fill: var(--sw-bad); }
+html.stemui .stem-zone[aria-pressed=true] .stem-zone-value { fill: var(--sw-surface); }
+/* Reserve each outcome's space before the region label replaces the dash. */
+html.stemui .stem-outcomes { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr)); gap: 6px; }
+html.stemui .stem-outcome { overflow-wrap: anywhere; }
+html.stemui .question :is(.stem-outcome, .stem-cell) {
+  display: inline-grid;
+  place-items: center;
+  gap: 1px;
+  min-width: 3.6rem;
+  min-height: 44px;
+  font: inherit;
+  line-height: 1.25;
+  margin: 0;
+  padding: 5px 7px;
+  border: 1px solid var(--sw-border);
+  border-radius: 8px;
+  background: var(--sw-surface);
+  color: var(--sw-ink);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+html.stemui .question .stem-outcome small { font-size: .75rem; }
+html.stemui .question :is(.stem-outcome, .stem-cell):disabled { cursor: default; opacity: 1; }
+html.stemui .question :is(.stem-outcome, .stem-cell):enabled:hover { border-color: var(--sw-action); }
+html.stemui .question :is(.stem-outcome, .stem-cell)[aria-pressed=true] {
+  border-color: var(--sw-action);
+  background: var(--sw-action);
+  color: var(--sw-surface);
+}
+html.stemui .question :is(.stem-outcome, .stem-cell).stem-grn { box-shadow: inset 0 0 0 3px var(--sw-good); }
+html.stemui .question :is(.stem-outcome, .stem-cell).stem-red { box-shadow: inset 0 0 0 3px var(--sw-bad); }
+html.stemui .stem-prob-hint { margin: 10px 0 4px; font-weight: 600; }
+html.stemui .stem-prob-details summary { color: var(--sw-action); cursor: pointer; }
+html.stemui .stem-prob-details > div, html.stemui .stem-fillvenn[data-stem] > div:not(.stem-venn-panel) {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0;
+}
+html.stemui .stem-prob-details > div > b { min-width: 4.5em; }
+html.stemui .question table.stem-select-table { min-width: 0; width: 100%; table-layout: fixed; }
+html.stemui .question table.stem-select-table tr > * { padding: 5px; text-align: center; overflow-wrap: anywhere; }
+html.stemui .question table.stem-select-table button.stem-cell { width: 100%; min-width: 0; }
+html.stemui .question table.stem-select-table .stem-cell[aria-pressed=true] { display: flex; justify-content: center; gap: 3px; }
+html.stemui .question table.stem-select-table .stem-cell[aria-pressed=true]::before { content: '✓'; }
+html.stemui .question table.stem-contingency { max-width: 100%; }
+html.stemui .question table.stem-contingency tr > * { text-align: center; overflow-wrap: anywhere; }
+html.stemui .question table.stem-contingency td:focus-within { background: var(--sw-tint); }
+html.stemui .question table.stem-contingency input[type=text] { width: 4.5em; max-width: 100%; margin: 0; }
+html.stemui .stem-tree-grid {
+  display: grid;
+  position: relative;
+  grid-template-columns: 40% 40%;
+  padding-left: 9%;
+  justify-content: space-between;
+  grid-auto-rows: minmax(5rem, 1fr);
+  align-items: center;
+  background: var(--sw-head);
+  border: 1px solid var(--sw-border);
+  border-radius: 12px;
+}
+html.stemui .stem-tree-grid > svg { position: absolute; width: 100%; height: 100%; inset: 0; pointer-events: none; }
+html.stemui .stem-tree-grid > svg > * { fill: none; stroke: var(--sw-ink); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+html.stemui .stem-branch {
+  z-index: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 4px; padding: 5px 3px; margin: 4px; border: 1px solid var(--sw-border); border-radius: 8px;
+  background: var(--sw-surface); line-height: 1.25;
+}
+html.stemui .stem-branch:focus-within { border-color: var(--sw-action); }
+html.stemui .stem-branch > b { text-align: center; color: var(--sw-action); }
+html.stemui .stem-branch input[type=text] { box-sizing: border-box; width: 5.4em; max-width: 100%; margin: 0; }
+html.stemui .question :is(.stem-branch, .stem-contingency, .stem-fillvenn) .question-part-points {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+@media screen {
+  html.stemui .question :is(.stem-venn, .stem-cells)[data-stem] ul.nomark { display: none; }
+}
+@media print {
+  html.stemui .stem-outcomes, html.stemui .stem-prob-hint, html.stemui .stem-prob-details > summary { display: none; }
+  html.stemui .stem-prob-details::details-content { content-visibility: visible; }
+  html.stemui .stem-tree-grid, html.stemui .stem-venn-panel { break-inside: avoid; }
+}
+/* MathQuill supplies an inline minimum width based on the unenhanced answer box. */
+html.stemui .question :is(.stem-branch, .stem-contingency, .stem-fillvenn) .mq-editable-field {
+  min-width: 0 !important;
+  width: 5.6em;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+html.stemui .question :is(.stem-branch, .stem-contingency, .stem-fillvenn) .keywrap {
+  min-width: 0; max-width: 100%; margin: 0; overflow-wrap: anywhere;
+}
+html.stemui .question :is(.stem-branch, .stem-contingency, .stem-fillvenn) button.keybtn {
+  min-width: 0; min-height: 32px; padding: 3px 5px; font-size: .8rem; margin: 0;
+}
+html.stemui .question .stem-branch small { font-size: .75rem; color: var(--sw-muted); }
+html.stemui .question .stem-fillvenn input[type=text] { width: 6.5em; }
+html.stemui .question .stem-contingency th { word-break: normal; overflow-wrap: normal; }
+html.stemui .question .stem-contingency td { min-width: 0; }

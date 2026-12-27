@@ -12,6 +12,7 @@
 | `types/essay.md` | the teacher has to read the answer |
 | `types/multipart.md` | one setup, several answers |
 | `build.md` | the source asks the student to draw or plot something |
+| `probability.md` | students work with Venn diagrams, probability trees or two-way tables |
 | `figures/histogram.md` | shape or counts of numeric data in classes |
 | `figures/bar.md` | counts for categories |
 | `figures/pie.md` | parts of one whole |
