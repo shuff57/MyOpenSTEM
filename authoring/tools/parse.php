@@ -15,6 +15,15 @@ function seedBook(string $work): array {
     return $book;
 }
 
+function seedChapterLabel(array $book): string {
+    $number = $book['chapter'];
+    return preg_match('/^[A-Z]$/D', (string)$number) ? "Appendix $number" : "Chapter $number";
+}
+
+function seedLibraryLabel(string $name): string {
+    return preg_match('/^(?:\d+|[A-Z])\.\d+$/D', $name) ? "Section $name" : $name;
+}
+
 function seedManifest(string $work): array {
     $out = [];
     foreach (file("$work/manifest.tsv", FILE_IGNORE_NEW_LINES) as $line) {
