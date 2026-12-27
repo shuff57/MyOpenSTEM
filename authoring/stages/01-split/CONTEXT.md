@@ -7,10 +7,13 @@ Turn a chapter of book pages into one small file per exercise.
 | Source | File | Scope | Why |
 |---|---|---|---|
 | Book project | the bookSHelf `projects/<Book>` folder | `html/<chapter>.*.html`, `Chapter_<n>_Review.md` | exercises and answers (read by the script only) |
+| Lettered appendix | the same book folder | `appendix/html/A.*.html`, optional `appendix/Appendix_A_Review.md` | appendix exercises and answers |
 
 ## Process
 
 1. `python3 authoring/tools/split.py "<book folder>" <chapter>`
+   Use a number for a chapter or a single letter for an appendix. For example, `A` creates a separate
+   `-appendix-a` workspace. The splitter also accepts a folder with the appendix pages directly under `html/`.
 2. Look at what it reports: item count, largest item, unresolved references.
 3. Fill in `attribution` in `$W/book.json`.
 4. For each unresolved reference, add the missing table to that item file by hand.

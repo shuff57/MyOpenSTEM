@@ -10,6 +10,17 @@ from html.parser import HTMLParser
 
 VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'}
 SKIP = {'script', 'style', 'svg', 'nav', 'video', 'audio'}
+SECTION = r'(?:\d+|[A-Z])\.\d+'
+REFERENCE = rf'({SECTION}(?:\.\d+)*)'
+
+
+def chapter_id(value):
+    """Keep numeric book.json chapter IDs intact. A single letter identifies an appendix."""
+    if re.fullmatch(r'[0-9]+', value):
+        return int(value)
+    if re.fullmatch(r'[A-Za-z]', value):
+        return value.upper()
+    raise argparse.ArgumentTypeError('expected a chapter number or an appendix letter')
 
 
 class Node:
@@ -97,7 +108,7 @@ def table_captions(root):
             continue
         for k in n.kids:
             if isinstance(k, Node) and k.tag == 'caption':
-                m = re.search(r'Table (\d+(?:\.\d+)+)', clean(text(k)))
+                m = re.search('Table ' + REFERENCE, clean(text(k)))
                 if m:
                     out.setdefault(m[1], n)
     return out
@@ -106,13 +117,13 @@ def table_captions(root):
 def with_references(body, node, tables):
     """Appends tables the item names but does not contain; flags what cannot be attached."""
     inside = {id(n) for n in node.walk()}
-    for number in dict.fromkeys(re.findall(r'Table (\d+(?:\.\d+)+)', body)):
+    for number in dict.fromkeys(re.findall('Table ' + REFERENCE, body)):
         table = tables.get(number)
         if table is None:
             body += f'\n\n> UNRESOLVED: Table {number} is referenced but not in this chapter.'
         elif id(table) not in inside:
             body += f'\n\n## Table {number} (from elsewhere in the chapter)\n{clean(text(table))}'
-    for number in dict.fromkeys(re.findall(r'Figure (\d+(?:\.\d+)+)', body)):
+    for number in dict.fromkeys(re.findall('Figure ' + REFERENCE, body)):
         body += f'\n\n> NOTE: Figure {number} is referenced. The question must not depend on the picture.'
     return body
 
@@ -130,7 +141,7 @@ def page_items(main, section, tables, path):
             continue
         if node.has('example'):
             title = next((clean(text(n)) for n in node.walk() if n.has('example-title')), '')
-            m = re.match(r'(Example|Try It Now)\s+\d+\.\d+\.(\d+)', title)
+            m = re.match(rf'(Example|Try It Now)\s+{SECTION}\.(\d+)', title)
             if m:
                 kind = 'ex' if m[1] == 'Example' else 'tin'
                 items.append((f'{section}-{kind}{int(m[2]):02d}', title,
@@ -173,30 +184,36 @@ def review_items(path, chapter):
                 for i in range(1, len(pieces), 2)}
 
     answers = blocks(parts[1]) if len(parts) > 1 else {}
+    label = 'Appendix' if isinstance(chapter, str) else 'Chapter'
     out = []
     for n, body in blocks(parts[0]).items():
         answer = answers.get(n, 'UNRESOLVED: no answer in the key.')
-        out.append((f'R-{n:02d}', f'Chapter {chapter} Review, Problem {n}', f'{body}\n\n## Book answer\n{answer}'))
+        out.append((f'R-{n:02d}', f'{label} {chapter} Review, Problem {n}', f'{body}\n\n## Book answer\n{answer}'))
     return out
 
 
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('book')
-    p.add_argument('chapter', type=int)
+    p.add_argument('chapter', type=chapter_id, help='chapter number or appendix letter')
     p.add_argument('--work')
     p.add_argument('--slug')
     a = p.parse_args()
     name = os.path.basename(os.path.normpath(a.book))
-    slug = a.slug or re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-') + f'-ch{a.chapter}'
+    appendix = isinstance(a.chapter, str)
+    suffix = f'-appendix-{a.chapter.lower()}' if appendix else f'-ch{a.chapter}'
+    slug = a.slug or re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-') + suffix
     base = os.environ.get('QUESTION_WORK') or os.path.expanduser('~/question-work')
     work = a.work or os.path.join(base, slug)
     for d in ('items', 'concepts', 'q', 'briefs', 'review', 'scratch'):
         os.makedirs(os.path.join(work, d), exist_ok=True)
 
     pages = []
-    for path in sorted(glob.glob(f'{glob.escape(a.book)}/html/{a.chapter}.*.html')):
-        m = re.match(r'\d+\.\d+', os.path.basename(path))
+    source = a.book
+    if appendix and os.path.isdir(os.path.join(a.book, 'appendix', 'html')):
+        source = os.path.join(a.book, 'appendix')
+    for path in sorted(glob.glob(f'{glob.escape(source)}/html/{a.chapter}.*.html')):
+        m = re.match(SECTION, os.path.basename(path))
         if m:
             pages.append((m[0], path, load(path)))
     # One index for the whole chapter: a problem may use a table from an earlier section.
@@ -209,7 +226,8 @@ def main():
         found, concepts = page_items(main_node, section, tables, path)
         items += [(i, section, t, body) for i, t, body in found]
         open(f'{work}/concepts/{section}.md', 'w', encoding='utf-8').write('\n\n'.join(concepts) + '\n')
-    review = f'{a.book}/Chapter_{a.chapter}_Review.md'
+    label = 'Appendix' if appendix else 'Chapter'
+    review = f'{source}/{label}_{a.chapter}_Review.md'
     if os.path.exists(review):
         items += [(i, 'Review', t, body) for i, t, body in review_items(review, a.chapter)]
     if not items:

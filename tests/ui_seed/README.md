@@ -85,3 +85,18 @@ Gradebook > Grade work.
 - `capture.py`: screenshots every scene of the UX ledger (needs Playwright and Pillow)
 - `check.py`: browser checks of the interface (`reset.sh`, then `python3 tests/ui_seed/check.py`)
 - `reset.sh`: build and restore
+
+## Standalone question checks
+
+Run these from the repository root with Python Playwright and Chrome or its bundled Chromium.
+They use synthetic questions and do not require a running app or a database reset.
+
+```sh
+python3 tests/ui_seed/probability.py
+python3 tests/ui_seed/distributions.py
+```
+
+The second check covers curve shading, test tails, number lines, intervals, scatter plots, residuals
+and narrow layouts. Run `python3 tests/authoring_tools.py` to check splitting and brief generation.
+Add `--engine` with the same `ENGINE` and `CHECK_IMAGE` used by `authoring/tools/check.sh` to
+test the PHP grader and the library export.

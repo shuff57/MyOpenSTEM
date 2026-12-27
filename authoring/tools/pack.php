@@ -14,7 +14,7 @@ if (!$questions || str_starts_with($book['attribution'], 'FILL IN')) {
 }
 $stamp = max(array_map('filemtime', glob("$work/q/*.q")));
 $top = $book['book'];
-$chapter = "Chapter {$book['chapter']}";
+$chapter = seedChapterLabel($book);
 
 $o = "PACKAGE DESCRIPTION\n$top, $chapter questions\nINSTALLNAME\nMyOpenSTEM\n";
 $libs = [$top => [1, 0], $chapter => [2, 1]];
@@ -22,7 +22,7 @@ foreach ($questions as $q) {
     $libs[$q['section']] ??= [count($libs) + 1, 2];
 }
 foreach ($libs as $name => [$id, $parent]) {
-    $label = preg_match('/^\d+\.\d+$/', $name) ? "Section $name" : $name;
+    $label = seedLibraryLabel($name);
     $o .= "\nSTART LIBRARY\nID\n$id\nUID\n" . seedUid($book, "lib/$name") . "\nLASTMODDATE\n$stamp\nOWNERID\n1\nUSERIGHTS\n0\nNAME\n$label\nPARENT\n$parent\n";
 }
 $qid = 0;

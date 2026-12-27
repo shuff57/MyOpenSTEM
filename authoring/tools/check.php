@@ -31,8 +31,18 @@ set_error_handler(function ($no, $msg, $file, $line) use (&$warnings) {
     return true;
 });
 
+// strip_tags treats a less-than sign in AsciiMath as the start of a tag.
+// Keep the inequality and everything after it in the independent reader's copy.
+function protectInequalities(string $html): string {
+    $html = preg_replace_callback('/`[^`\n]*`/', static function ($m) {
+        return str_replace('<', '&lt;', $m[0]);
+    }, $html);
+    return preg_replace('/<(?=[=\d.\s+\-])/', '&lt;', $html);
+}
+
 function norm(string $html): string {
-    $html = preg_replace('~<(br|/p|/li|/tr|/div|/caption)\b[^>]*>~i', ' ', $html);
+    $html = protectInequalities($html);
+    $html = preg_replace('~<(br|/p|/li|/tr|/div|/caption|/h[1-6])\b[^>]*>~i', ' ', $html);
     return trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8')));
 }
 
@@ -58,15 +68,25 @@ function inputs(string $html): array {
 }
 
 // What a reader sees: graphs become their text alternative, so keys can be checked from text alone.
-function textView(string $html): string {
+function textView(string $html, bool $numberBoxes = false): string {
+    $html = protectInequalities($html);
+    // Calculated answer boxes include a Preview button and a screen-reader label.
+    $html = preg_replace('~<button\b[^>]*\bid="pbtn\d+"[^>]*>.*?</button>\s*(?:&nbsp;)?~is', ' ', $html);
     $html = preg_replace('~<img[^>]*alt="([^"]*)"[^>]*>~i', ' [image: $1] ', $html);
     $html = preg_replace('~<embed\b.*?/>~is', ' [graph] ', $html);
-    $html = preg_replace('~<input[^>]*type="?text"?[^>]*>~i', ' ____ ', $html);
+    // Fields in tables may be presented in a different order than the graded parts.
+    $html = preg_replace_callback('~<input[^>]*type="?text"?[^>]*>~i', static function ($m) use ($numberBoxes) {
+        if ($numberBoxes && preg_match('/\bname="?qn1(\d{3})\b/', $m[0], $name)) {
+            return ' [part ' . ((int)$name[1] + 1) . '] ____ ';
+        }
+        return ' ____ ';
+    }, $html);
     $html = preg_replace('~<textarea\b.*?</textarea>~is', ' [essay box] ', $html);
     $html = preg_replace('~<select\b.*?</select>~is', ' [pick] ', $html);
-    $html = preg_replace('~<input[^>]*type=(radio|checkbox)[^>]*>~i', ' ( ) ', $html);
+    $html = preg_replace('~<input[^>]*type="?radio"?[^>]*>~i', ' ( ) ', $html);
+    $html = preg_replace('~<input[^>]*type="?checkbox"?[^>]*>~i', ' [ ] ', $html);
     $html = preg_replace('~</t[dh]>~i', ' | ', $html);
-    $html = preg_replace('~<(br|/p|/li|/tr|/div|/caption|/table)\b[^>]*>~i', "\n", $html);
+    $html = preg_replace('~<(br|/p|/li|/tr|/div|/caption|/table|/h[1-6])\b[^>]*>~i', "\n", $html);
     $text = html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8');
     return trim(preg_replace(['/[ \t]+/', '/\n\s*\n+/'], [' ', "\n"], $text));
 }
@@ -130,6 +150,9 @@ foreach ($files as $file) {
             // A leftover variable name; money is written as \$ in the source and shows as "$12".
             if (preg_match('/\$[A-Za-z_]\w*|\{\$/', $view, $m)) {
                 $errors[] = "$at: unresolved variable {$m[0]}";
+            }
+            if (str_contains($view, 'Invalid variable')) {
+                $errors[] = "$at: the engine printed Invalid variable in the question";
             }
             $ans = $r['jsparams']['ans'] ?? [];
             if (!empty($q['dynamic'])) {
@@ -271,15 +294,31 @@ foreach ($files as $file) {
             $dom = new DOMDocument();
             @$dom->loadHTML('<?xml encoding="utf-8"?><div>' . $html . '</div>');
             $xp = new DOMXPath($dom);
-            foreach ($xp->query('//div[contains(concat(" ", normalize-space(@class), " "), " stem-graph ")]') as $g) {
-                $type = $g->getAttribute('data-type');
+            foreach ($xp->query('//div[contains(@class, "stem-")]') as $g) {
+                $classes = preg_split('/\s+/', $g->getAttribute('class'));
+                $axis = in_array('stem-axis', $classes, true);
+                $place = in_array('stem-scatter', $classes, true) && !$g->hasAttribute('data-y');
+                if (!$axis && !$place && !in_array('stem-graph', $classes, true)) {
+                    continue;
+                }
+                $type = $axis ? 'axis' : ($place ? 'scatter' : $g->getAttribute('data-type'));
                 $names = [];
                 foreach ($xp->query('.//input[@type="text"]', $g) as $in) {
                     $names[] = $in->getAttribute('name');
                 }
                 $list = fn(string $a) => $g->hasAttribute($a) ? explode('|', $g->getAttribute($a)) : [];
                 $edges = $list('data-edges');
+                if ($place) {
+                    $xs = $list('data-x');
+                    if (count($xs) < 2 || count($xs) > 12 || count(array_filter($xs, 'is_numeric')) !== count($xs)
+                            || count(array_unique($xs, SORT_NUMERIC)) !== count($xs)) {
+                        $errors[] = "$at: a scatter plot to complete needs 2 to 12 distinct numeric x values";
+                        continue;
+                    }
+                }
                 $want = match ($type) {
+                    'axis' => 1,
+                    'scatter' => count($list('data-x')),
                     'bars' => $edges ? count($edges) - 1 : count($list('data-labels')),
                     'line', 'dots' => count($list('data-labels')),
                     'stem' => count($list('data-stems')),
@@ -293,16 +332,28 @@ foreach ($files as $file) {
                 if ($type === 'stem') {
                     continue;
                 }
-                $lo = $g->hasAttribute('data-min') ? $g->getAttribute('data-min') : '0';
-                $hi = $g->hasAttribute('data-max') ? $g->getAttribute('data-max') : '10';
-                $step = $g->hasAttribute('data-step') ? $g->getAttribute('data-step') : '1';
+                $lo = $g->getAttribute($place ? 'data-ymin' : 'data-min');
+                $hi = $g->getAttribute($place ? 'data-ymax' : 'data-max');
+                if (!$axis && !$place) {
+                    $lo = $g->hasAttribute('data-min') ? $lo : '0';
+                    $hi = $g->hasAttribute('data-max') ? $hi : '10';
+                }
+                $step = $g->hasAttribute('data-step') || $place ? $g->getAttribute('data-step') : '1';
                 if (!is_numeric($lo) || !is_numeric($hi) || !is_numeric($step) || $hi <= $lo || $step <= 0) {
                     $errors[] = "$at: $type graph has a bad range: min $lo, max $hi, step $step";
                     continue;
                 }
+                if ($axis || $place) {
+                    $maxSteps = $place ? 100 : 200;
+                    $steps = ($hi - $lo) / $step;
+                    if (round($steps) < 1 || round($steps) > $maxSteps || abs($steps - round($steps)) >= 1e-6) {
+                        $errors[] = "$at: $type range must divide into 1 to $maxSteps whole steps";
+                        continue;
+                    }
+                }
                 $values = [];
                 foreach ($names as $name) {
-                    $i = (int)substr($name, 2) - 1000;
+                    $i = $name === 'qn0' ? 0 : (int)substr($name, 2) - 1000;
                     $value = $key[$i][$name] ?? null;
                     if (!is_numeric($value)) {
                         $errors[] = "$at: graph box " . ($i + 1) . ' has no number for its answer';
@@ -313,7 +364,13 @@ foreach ($files as $file) {
                         $errors[] = "$at: part " . ($i + 1) . " answer $value is off the graph ($lo to $hi)";
                         continue;
                     }
-                    $snapped = (string)round(($type === 'dots' ? round($value) : round($value / $step) * $step), 3);
+                    // Number lines and scatter plots snap relative to the lower bound, which need not be a multiple of the step.
+                    if ($axis || $place) {
+                        $stop = $lo + round(($value - $lo) / $step) * $step;
+                        $snapped = sprintf($place ? '%.12g' : '%.10g', abs($stop) < $step * ($place ? 1e-8 : 1e-6) ? 0 : $stop);
+                    } else {
+                        $snapped = (string)round(($type === 'dots' ? round($value) : round($value / $step) * $step), 3);
+                    }
                     if (($score($i, [$name => $snapped]) ?? 0) < 0.999) {
                         $errors[] = "$at: part " . ($i + 1) . " answer $value cannot be dragged to (nearest stop $snapped is marked wrong)";
                     }
@@ -410,7 +467,7 @@ foreach ($files as $file) {
                     }
                 }
                 if ($blind) {
-                    $blindText .= "\n## $id version $v\n$view\n";
+                    $blindText .= "\n## $id version $v\n" . textView($html, true) . "\n";
                     foreach ($choicesShown as $i => $list) {
                         $blindText .= 'Part ' . ($i + 1) . ' options: '
                             . implode('  ', array_map(fn($n, $o) => $letter($n) . ') ' . $o, array_keys($list), $list)) . "\n";

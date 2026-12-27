@@ -30,7 +30,8 @@ function ins(string $table, array $row): int {
 $work = rtrim($argv[1], '/');
 $book = seedBook($work);
 $questions = seedQuestions($work);
-$courseName = "{$book['book']} - Chapter {$book['chapter']} review";
+$chapterLabel = seedChapterLabel($book);
+$courseName = "{$book['book']} - $chapterLabel review";
 $pw = trim((string)stream_get_contents(STDIN));
 if (strlen($pw) < 12) {
     fwrite(STDERR, "Pass the review teacher's password on stdin.\n");
@@ -56,10 +57,10 @@ function library(string $name, int $parent, int $owner): int {
     global $now, $book;
     $id = (int)one('SELECT id FROM imas_libraries WHERE uniqueid=?', [seedUid($book, "lib/$name")]);
     return $id ?: ins('imas_libraries', ['uniqueid' => seedUid($book, "lib/$name"), 'adddate' => $now, 'lastmoddate' => $now,
-        'name' => preg_match('/^\d+\.\d+$/', $name) ? "Section $name" : $name, 'ownerid' => $owner, 'userights' => 0,
+        'name' => seedLibraryLabel($name), 'ownerid' => $owner, 'userights' => 0,
         'parent' => $parent, 'groupid' => 0]);
 }
-$chapter = library("Chapter {$book['chapter']}", library($book['book'], 0, $owner), $owner);
+$chapter = library($chapterLabel, library($book['book'], 0, $owner), $owner);
 
 // Taken from the manifest, not from what is written so far, so a name stays the same as a chapter fills in.
 $kinds = [];
@@ -90,7 +91,7 @@ foreach ($questions as $id => $q) {
     }
     $s = $q['section'];
     if ($s === 'Review') {
-        $part = "Chapter {$book['chapter']} Review";
+        $part = "$chapterLabel Review";
     } else if (preg_match('/-p\d+$/', $id)) {
         $part = "$s Problem Set";
     } else {
