@@ -10,6 +10,10 @@
 
 ## Question code
 
+- For `choices` and `multans`, key the original zero-based indexes in `$questions`. The engine
+  handles shuffling. Avoid referring to an option by letter or list position.
+  Use `$noshuffle[$i] = "all"` for part `$i` when the displayed order matters.
+
 - A wrong graph or table keeps as many items as the right one, or counting them gives the answer away.
 
 - A graph used as an answer option is 290 pixels wide at most, or a phone cuts it off.

@@ -15,6 +15,7 @@ $coreMacros = $GLOBALS['allowedmacros'];
 require_once dirname(__DIR__, 2) . '/assessment/libs/stats.php';
 $statsMacros = $GLOBALS['allowedmacros'];
 require __DIR__ . '/parse.php';
+require __DIR__ . '/interactive.php';
 $_SESSION['mathdisp'] = $_SESSION['userprefs']['mathdisp'] = 9;
 
 $args = array_slice($argv, 1);
@@ -44,6 +45,16 @@ function norm(string $html): string {
     $html = protectInequalities($html);
     $html = preg_replace('~<(br|/p|/li|/tr|/div|/caption|/h[1-6])\b[^>]*>~i', ' ', $html);
     return trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8')));
+}
+
+// The interval editor and its linked sketch support only symmetric curves.
+function validRulerCurve(DOMElement $graph): bool {
+    if ($graph->getAttribute('data-kind') === 't') {
+        return plotValue($graph, 'data-df') > 0;
+    }
+    $n = plotValue($graph, 'data-n', 1);
+    return $graph->getAttribute('data-kind') === 'normal' && plotValue($graph, 'data-mean', 0) !== null
+        && plotValue($graph, 'data-sd', 1) > 0 && $n >= 1 && floor($n) == $n;
 }
 
 // [name => [value => label]] for radios, checkboxes, pull-downs and matching rows.
@@ -209,7 +220,8 @@ foreach ($files as $file) {
                         $wrong[$i][] = [$name => (string)$other];
                     }
                 } elseif ($type === 'multans') {
-                    $want = array_values(array_filter(array_map('norm', preg_split('~<br\s*/?>~i', (string)$a))));
+                    // Zero is a valid outcome, including when it is the only one selected.
+                    $want = array_values(array_filter(array_map('norm', preg_split('~<br\s*/?>~i', (string)$a)), 'strlen'));
                     $sel = [];
                     foreach ($want as $w) {
                         $val = array_search($w, $labels, true);
@@ -296,18 +308,86 @@ foreach ($files as $file) {
             $xp = new DOMXPath($dom);
             foreach ($xp->query('//div[contains(@class, "stem-")]') as $g) {
                 $classes = preg_split('/\s+/', $g->getAttribute('class'));
-                $axis = in_array('stem-axis', $classes, true);
-                $place = in_array('stem-scatter', $classes, true) && !$g->hasAttribute('data-y');
-                if (!$axis && !$place && !in_array('stem-graph', $classes, true)) {
+                if (in_array('stem-events', $classes, true)) {
+                    if (!validEventPlot($xp, $g, $opts)) {
+                        $errors[] = "$at: invalid event view, multans options or linked fields";
+                    }
                     continue;
                 }
-                $type = $axis ? 'axis' : ($place ? 'scatter' : $g->getAttribute('data-type'));
-                $names = [];
-                foreach ($xp->query('.//input[@type="text"]', $g) as $in) {
-                    $names[] = $in->getAttribute('name');
+                if (in_array('stem-bins', $classes, true)) {
+                    if (!validBins($g) || $xp->query('.//input | .//textarea | .//select', $g)->length) {
+                        $errors[] = "$at: histogram highlights need equal-width bins, whole counts and no answer fields";
+                    }
+                    continue;
                 }
+                if (in_array('stem-coverage', $classes, true)) {
+                    $level = $g->getAttribute('data-level');
+                    if (!is_numeric($level) || !in_array((float)$level, [90.0, 95.0, 98.0, 99.0], true)
+                            || $xp->query('.//input | .//select | .//textarea', $g)->length) {
+                        $errors[] = "$at: coverage needs a level of 90, 95, 98 or 99 and no answer boxes";
+                    }
+                    continue;
+                }
+                if (in_array('stem-density', $classes, true) && $g->hasAttribute('data-bounds')) {
+                    $bounds = $g->getAttribute('data-bounds');
+                    $matches = 0;
+                    foreach ($xp->query('//div[@data-bounds and contains(concat(" ", normalize-space(@class), " "), " stem-interval ")]') as $other) {
+                        if ($other->getAttribute('data-bounds') === $bounds && !$other->hasAttribute('data-mode')
+                                && $xp->query('.//input[@type="text"]', $other)->length === 2) {
+                            $matches++;
+                        }
+                    }
+                    if ($bounds === '' || $matches !== 1 || $g->hasAttribute('data-cuts') || !validRulerCurve($g)) {
+                        $errors[] = "$at: linked sketch needs one matching interval, a normal or t curve and no fixed cuts";
+                    }
+                    continue;
+                }
+                $markers = in_array('stem-marks', $classes, true);
+                $series = in_array('stem-series', $classes, true);
+                $sampling = in_array('stem-sampling', $classes, true);
+                $observations = in_array('stem-observations', $classes, true);
+                $refit = in_array('stem-scatter', $classes, true) && $g->hasAttribute('data-refit');
+                $axis = $markers || in_array('stem-axis', $classes, true);
+                $interval = in_array('stem-interval', $classes, true)
+                    && ($g->hasAttribute('data-min') || $g->hasAttribute('data-max') || $g->hasAttribute('data-step') || $g->hasAttribute('data-mode'));
+                $precision = $interval || $markers || $series || $sampling || $observations || $refit
+                    || ($axis && $g->hasAttribute('data-precision'));
+                $place = in_array('stem-scatter', $classes, true) && !$g->hasAttribute('data-y');
+                if (!$axis && !$precision && !$place && !in_array('stem-graph', $classes, true)) {
+                    continue;
+                }
+                $type = $axis ? 'axis' : ($interval ? 'interval' : ($place ? 'scatter' : $g->getAttribute('data-type')));
+                $names = plotInputs($xp, $g);
                 $list = fn(string $a) => $g->hasAttribute($a) ? explode('|', $g->getAttribute($a)) : [];
                 $edges = $list('data-edges');
+                if (($g->hasAttribute('data-input') && (!$axis || $markers)) || ($g->hasAttribute('data-inputs') && !$markers)
+                        || ($markers && in_array('', $list('data-labels'), true))) {
+                    $errors[] = "$at: invalid labels or linked inputs on $type";
+                    continue;
+                }
+                if ($sampling) {
+                    $type = 'sampling';
+                    $range = samplingRange($g);
+                    if (!$range) {
+                        $errors[] = "$at: invalid sampling population, size or step";
+                        continue;
+                    }
+                } elseif ($observations) {
+                    $type = 'observations';
+                    $points = plotNumbers($g, 'data-points', ',');
+                    if (count($points) < 2 || count($points) > 200 || min($points) === max($points)) {
+                        $errors[] = "$at: selecting observations needs 2 to 200 numbers with at least two distinct values";
+                        continue;
+                    }
+                } elseif ($refit) {
+                    $type = 'refit';
+                    if ($g->getAttribute('data-refit') !== '1' || !validFitData($xp, $g)
+                            || plotValue($g, 'data-slope') === null || plotValue($g, 'data-intercept') === null
+                            || !(plotValue($g, 'data-step') > 0)) {
+                        $errors[] = "$at: refitting needs paired observations, the original line, a step and two numeric fields";
+                        continue;
+                    }
+                }
                 if ($place) {
                     $xs = $list('data-x');
                     if (count($xs) < 2 || count($xs) > 12 || count(array_filter($xs, 'is_numeric')) !== count($xs)
@@ -316,8 +396,12 @@ foreach ($files as $file) {
                         continue;
                     }
                 }
-                $want = match ($type) {
-                    'axis' => 1,
+                $want = $series ? seriesCount($xp, $g, $names) : match ($type) {
+                    'axis' => $markers ? count($list('data-labels')) : 1,
+                    'interval' => 2,
+                    'sampling' => $g->getAttribute('data-center') === '1' ? 2 : 1,
+                    'observations' => 1,
+                    'refit' => 2,
                     'scatter' => count($list('data-x')),
                     'bars' => $edges ? count($edges) - 1 : count($list('data-labels')),
                     'line', 'dots' => count($list('data-labels')),
@@ -325,7 +409,11 @@ foreach ($files as $file) {
                     'box' => 5,
                     default => 0,
                 };
-                if (!$want || count($names) !== $want) {
+                if ($series && !$want) {
+                    $errors[] = "$at: use 2 to 12 labels or x fields for a series. Check the bar or step type and any observed or cumulative values";
+                    continue;
+                }
+                if (!$want || count($names) !== $want || ($markers && ($want < 2 || $want > 5))) {
                     $errors[] = "$at: $type graph needs $want boxes, has " . count($names);
                     continue;
                 }
@@ -334,40 +422,96 @@ foreach ($files as $file) {
                 }
                 $lo = $g->getAttribute($place ? 'data-ymin' : 'data-min');
                 $hi = $g->getAttribute($place ? 'data-ymax' : 'data-max');
-                if (!$axis && !$place) {
+                if ($series) {
+                    $lo = 0;
+                } elseif (!$axis && !$interval && !$place) {
                     $lo = $g->hasAttribute('data-min') ? $lo : '0';
                     $hi = $g->hasAttribute('data-max') ? $hi : '10';
                 }
-                $step = $g->hasAttribute('data-step') || $place ? $g->getAttribute('data-step') : '1';
-                if (!is_numeric($lo) || !is_numeric($hi) || !is_numeric($step) || $hi <= $lo || $step <= 0) {
+                $step = $g->hasAttribute('data-step') || $place || $precision ? $g->getAttribute('data-step') : '1';
+                if ($sampling) {
+                    [$lo, $hi, $step] = $range;
+                } elseif ($observations) {
+                    [$lo, $hi, $step] = [0, count($points), 1];
+                } elseif ($refit) {
+                    // Coefficients can move beyond the plot. They snap to multiples of the step.
+                    [$lo, $hi] = [-INF, INF];
+                }
+                if (!is_numeric($lo) || !is_numeric($hi) || !is_numeric($step) || $hi <= $lo || $step <= 0
+                        || (!$refit && !is_finite($hi - $lo)) || !is_finite((float)$step)) {
                     $errors[] = "$at: $type graph has a bad range: min $lo, max $hi, step $step";
                     continue;
                 }
-                if ($axis || $place) {
-                    $maxSteps = $place ? 100 : 200;
+                if ($precision && $g->hasAttribute('data-marker')) {
+                    $marker = $g->getAttribute('data-marker');
+                    if (!is_numeric($marker) || $marker < $lo || $marker > $hi) {
+                        $errors[] = "$at: $type needs a numeric reference marker within the scale";
+                    }
+                }
+                if ($axis && ($issue = scaleSetupError($xp, $g, $names, $precision)) !== null) {
+                    $errors[] = "$at: $issue";
+                }
+                if ($axis || $interval || $place || $series || $sampling) {
+                    $maxSteps = $precision ? 10000000 : ($place ? 100 : 200);
                     $steps = ($hi - $lo) / $step;
-                    if (round($steps) < 1 || round($steps) > $maxSteps || abs($steps - round($steps)) >= 1e-6) {
+                    if (!is_finite($steps) || round($steps) < 1 || round($steps) > $maxSteps || abs($steps - round($steps)) >= 1e-6) {
                         $errors[] = "$at: $type range must divide into 1 to $maxSteps whole steps";
                         continue;
                     }
                 }
+                $mode = $precision ? $g->getAttribute('data-mode') : '';
+                if ($sampling) {
+                    $radius = $want - 1;
+                } elseif ($mode === 'estimate' && $interval && !$g->hasAttribute('data-marker')) {
+                    // The graph limits are givens. The two responses use different origins.
+                    $radius = 1;
+                } elseif ($mode === 'distance' && $axis && is_numeric($g->getAttribute('data-marker'))
+                        && abs(($marker - $lo) / $step - $steps / 2) < 1e-6 && (int)round($steps) % 2 === 0) {
+                    $radius = 0;
+                } elseif ($mode === '') {
+                    $radius = -1;
+                } else {
+                    $errors[] = "$at: invalid $type mode or center";
+                    continue;
+                }
+                if ($precision && ($g->hasAttribute('data-kind') || $g->hasAttribute('data-shade'))
+                        && ($mode === 'estimate' || ($axis && $mode === '' && !$markers
+                            ? !validAxisModel($xp, $g, $names)
+                            : $g->hasAttribute('data-shade') || !validRulerCurve($g)))) {
+                    $errors[] = "$at: invalid curve or sampling parameters for $type";
+                }
+                if (($axis || $interval) && $g->hasAttribute('data-points')) {
+                    $dots = plotList($g, 'data-points', ',');
+                    if (count($dots) > 200 || count(array_filter($dots, 'is_numeric')) !== count($dots)
+                            || min($dots) < $lo || max($dots) > $hi) {
+                        $errors[] = "$at: dot strip needs 1 to 200 numbers within the scale";
+                    }
+                }
                 $values = [];
-                foreach ($names as $name) {
+                foreach ($names as $position => $name) {
                     $i = $name === 'qn0' ? 0 : (int)substr($name, 2) - 1000;
+                    if ($precision && ($types[$i] ?? '') !== 'number') {
+                        $errors[] = "$at: $type needs number parts for precise entry";
+                        continue;
+                    }
                     $value = $key[$i][$name] ?? null;
                     if (!is_numeric($value)) {
                         $errors[] = "$at: graph box " . ($i + 1) . ' has no number for its answer';
                         continue;
                     }
                     $values[] = (float)$value;
-                    if ($value < $lo - 1e-9 || $value > $hi + 1e-9) {
-                        $errors[] = "$at: part " . ($i + 1) . " answer $value is off the graph ($lo to $hi)";
+                    $min = $position === $radius ? 0 : $lo;
+                    $max = $position === $radius ? ($hi - $lo) / ($axis || ($sampling && $want === 1) ? 2 : 1) : $hi;
+                    if ($value < $min - 1e-9 || $value > $max + 1e-9) {
+                        $errors[] = "$at: part " . ($i + 1) . " answer $value is off the graph ($min to $max)";
                         continue;
                     }
                     // Number lines and scatter plots snap relative to the lower bound, which need not be a multiple of the step.
-                    if ($axis || $place) {
-                        $stop = $lo + round(($value - $lo) / $step) * $step;
-                        $snapped = sprintf($place ? '%.12g' : '%.10g', abs($stop) < $step * ($place ? 1e-8 : 1e-6) ? 0 : $stop);
+                    if ($axis || $precision || $place) {
+                        $origin = $refit ? 0 : $min;
+                        $stop = $origin + round(($value - $origin) / $step) * $step;
+                        $fine = $place || $precision;
+                        $snapped = sprintf($fine ? '%.12g' : '%.10g', abs($stop) < $step * ($fine ? 1e-8 : 1e-6) ? 0 : $stop);
                     } else {
                         $snapped = (string)round(($type === 'dots' ? round($value) : round($value / $step) * $step), 3);
                     }
@@ -375,10 +519,15 @@ foreach ($files as $file) {
                         $errors[] = "$at: part " . ($i + 1) . " answer $value cannot be dragged to (nearest stop $snapped is marked wrong)";
                     }
                 }
-                if ($values && $type !== 'dots' && (abs(max($values) - $hi) < 1e-9 || ($type === 'box' && abs(min($values) - $lo) < 1e-9))) {
+                if ($interval && $mode === '' && count($values) === 2 && $values[0] > $values[1]) {
+                    $errors[] = "$at: interval boxes must be in lower, upper order";
+                }
+                // A CDF necessarily reaches one at its last step.
+                if ($values && $type !== 'dots' && !($series && $type === 'steps' && $hi == 1)
+                        && (abs(max($values) - $hi) < 1e-9 || ($type === 'box' && abs(min($values) - $lo) < 1e-9))) {
                     $notes['axis'] = 'a graph axis ends exactly on an answer in some version';
                 }
-                if ($type !== 'dots' && ($hi - $lo) / $step > 200) {
+                if (!$precision && $type !== 'dots' && ($hi - $lo) / $step > 200) {
                     $notes['steps'] = 'a graph has more than 200 stops, too fine to drag';
                 }
             }

@@ -36,6 +36,7 @@ require_once (isset($CFG['GEN']['diagincludepath'])?$CFG['GEN']['diagincludepath
 <ul>
 <li><a href="introquestionwriting.html">Intro to Question Writing in IMathAS</a>.  A step-by-step guide for writing
    your first IMathAS question.</li>
+<li><a href="intro-statistics.html">Writing interactive Intro to Statistics questions</a>. Copy examples into the question editor and check the scoring.</li>
 <li><a href="morequestions.html">More Question Examples</a>.  Examples of several questions, with explanation.</li>
 <li><a href="questionoddities.html">Question Oddities</a>.  Common pitfalls and oddities in the IMathAS question language.</li>
 <li><a href="langquickref.doc">Language Quick Reference</a>.  Short document with quick function reference.</li>

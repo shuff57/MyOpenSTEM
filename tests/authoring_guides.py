@@ -1,0 +1,66 @@
+"""Check statistics planning and writer briefs with synthetic topic labels only."""
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from authoring.tools.brief import guides_for, interaction_guides, plan_brief, write_brief
+
+for topic in ('minimum sample size', 'interval width', 'sampling distributions', 'discrete events',
+              'PMF', 'probability bars', 'cumulative probabilities', 'grouped data', 'quartiles', 'sample spaces',
+              'coin tosses', 'percentiles', 'standard scores', 'test statistics', 'ANOVA', 'stem-series',
+              'stem-events', 'expected counts', 'regression predictions',
+              'z-test', 't statistic', 'chi-square statistic', 'F test', 'critical value', 'upper cutoff',
+              'stem-bins', 'stem-observations', 'dot strip', 'count observations', 'select outcomes',
+              'selecting outcomes', 'sampling predictions', 'predict the number of successes',
+              'sample size for a proportion', 'sample size is needed', 'cumulative distribution',
+              'stem-marks', 'stem-sampling', 'predict center and spread', 'simulate sample means', 'sampling simulations',
+              'mark the mean and median', 'place the median and the mean', 'frequency strip',
+              'predict the standard error', 'standard error of the sample mean', 'sampling variability',
+              'sampling from a normal population', 'simulate 100 sample means', 'sample size calculator',
+              'interactive Intro to Stats', 'Intro to Statistics interactives', 'pick all outcomes',
+              'explore sample means', 'sample size do we need', 'move the mean and median',
+              'predict the count', 'predict a fitted response'):
+    assert 'simulations' in interaction_guides(topic), topic
+for topic in ('refit a regression line', 'manual line refitting', 'data-refit', 'mark a residual',
+              'residual band', 'calculate the residual'):
+    assert interaction_guides(topic) == ['scatter', 'simulations'], topic
+for topic in ('construct a box plot', 'build a histogram', 'draggable histogram', 'stem-graph'):
+    assert interaction_guides(topic) == ['build'], topic
+for topic in ('confidence intervals', 'margin of error', 'interval coverage', 'coverage simulation',
+              'stem-coverage', 'choose the tail', 'long-run coverage', 'drag both interval endpoints'):
+    assert 'distributions' in interaction_guides(topic), topic
+for topic in ('insurance coverage', 'interval notation', 'pendulum simulation', 'sample sentences',
+              'weather predictions', 'model refitting', 'marks on a page', 'standard error messages',
+              'read a histogram', 'interactive Intro to Physics'):
+    assert not interaction_guides(topic), topic
+
+with TemporaryDirectory() as directory:
+    work = Path(directory)
+    (work / 'items').mkdir()
+    (work / 'manifest.tsv').write_text('a\tx\nb\tx\nc\tx\n')
+    (work / 'items/a.md').write_text('#\nunits\n')
+    (work / 'items/b.md').write_text('#\ninterval coverage and a sampling\ndistribution\n')
+    (work / 'items/c.md').write_text('#\nrounding\n')
+    (work / 'groups.tsv').write_text('a\ta,b\n')
+    (work / 'plan.tsv').write_text('a\tnumber\t-\t\nc\tnumber\ttable, simulations\t\n')
+    plan = '\n'.join(plan_brief(work, 'x')[1])
+    assert 'simulations.md' in plan and 'scatter,simulations' in plan
+    assert 'b (mentions: distributions,simulations)' in plan
+    assert 'c (mentions: -)' in plan
+    guide = guides_for(['simulations'])[0]
+    assert '### Rules' in guide and '### Question code' in guide
+    for control in ('stem-axis', 'stem-bins', 'stem-observations', 'stem-series', 'stem-events',
+                    'stem-marks', 'stem-sampling', 'data-refit'):
+        assert control in guide, control
+    for ids in (['a'], ['c'], ['a', 'c']):
+        writer = '\n'.join(write_brief(work, 'test', ids)[1])
+        assert writer.count(guide) == 1 and '### App fields' not in writer
+        assert ('class="stem-coverage"' in writer) == ('a' in ids)
+        assert ('class="stem-interval"' in writer) == ('a' in ids)
+    (work / 'items/c.md').write_text('#\nbuild a histogram\n')
+    (work / 'plan.tsv').write_text('c\tnumber\t-\t\n')
+    assert 'c (mentions: histogram,build)' in '\n'.join(plan_brief(work, 'x')[1])
+    writer = '\n'.join(write_brief(work, 'test', ['c'])[1])
+    assert 'class="stem-graph"' in writer and guide not in writer
+print('Statistics planning and writer guide routing passed')

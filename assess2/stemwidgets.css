@@ -231,7 +231,7 @@ html.stemui .question div.choice:has(> input.ansred) { border-color: var(--sw-ba
 
 html.stemui .question ul.nomark.stem-chips { display: flex; flex-wrap: wrap; gap: 8px; max-width: 42rem; }
 html.stemui .question ul.nomark.stem-chips > li { flex: 0 0 auto; min-width: 5.5em; margin: 0 !important; }
-html.stemui .question ul.nomark.stem-chips > li > input + label { padding-right: 16px !important; }
+html.stemui .question ul.nomark.stem-chips:not(.stem-signs) > li > input + label { padding-right: 16px !important; }
 
 /* ---------- bar charts and histograms ---------- */
 
@@ -578,6 +578,14 @@ html.stemui .question table.stem-contingency input[type=text] {
   width: 6.2em !important;
   min-width: 0; max-width: 100%; box-sizing: border-box; margin: 0;
 }
+/* A right-aligned response needs the whole cell for its digits. Keep the
+   player's score icon above the value, even on narrow screens. */
+html.stemui :is(#app.assess-player, .question) table.stem-contingency
+  input[type=text]:is(.ansgrn, .ansred, .ansyel, .ansorg) {
+  background-position: right 1px top;
+  background-size: 14px 14px;
+  padding: 12px .2em 4px;
+}
 html.stemui .stem-tree-grid {
   display: grid;
   position: relative;
@@ -604,13 +612,13 @@ html.stemui .question :is(.stem-branch, .stem-contingency, .stem-fillvenn) .ques
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 @media screen {
-  html.stemui .question :is(.stem-venn, .stem-cells, .stem-density, .stem-tail)[data-stem] ul.nomark { display: none; }
+  html.stemui .question :is(.stem-venn, .stem-cells, .stem-density, .stem-tail, .stem-events)[data-stem] ul.nomark { display: none; }
   /* A choice's normal score icon is on its hidden label. Preserve the player's
      translated, whole-part result, including partial credit for several picks. */
-  html.stemui .question :is(.stem-venn, .stem-cells, .stem-density, .stem-tail)[data-stem] [id^=qnwrap] > svg.scoremarker {
+  html.stemui .question :is(.stem-venn, .stem-cells, .stem-density, .stem-tail, .stem-events)[data-stem] [id^=qnwrap] > svg.scoremarker {
     display: none;
   }
-  html.stemui .question :is(.stem-venn, .stem-cells, .stem-density, .stem-tail)[data-stem] [id^=qnwrap] > span.sr-only.scoremarker {
+  html.stemui .question :is(.stem-venn, .stem-cells, .stem-density, .stem-tail, .stem-events)[data-stem] [id^=qnwrap] > span.sr-only.scoremarker {
     display: block;
     position: static;
     width: auto;
@@ -646,6 +654,9 @@ html.stemui .question .stem-branch small { font-size: .75rem; color: var(--sw-mu
 html.stemui .question .stem-fillvenn input[type=text] { width: 6.5em; }
 html.stemui .question .stem-contingency th { word-break: normal; overflow-wrap: normal; }
 html.stemui .question .stem-contingency td { min-width: 0; }
+/* A hidden answer is positioned beside its button while MathJax renders.
+   Anchor it out of the text flow so it cannot widen the question. */
+html.stemui .question .keywrap > .hidden { inset: 0 auto auto 0; overflow: hidden; }
 @media screen and (max-width: 560px) {
   /* Release inline minimum widths reserved for full-size column headings.
      Let the preview button wrap between words below its answer field. */
@@ -659,10 +670,7 @@ html.stemui .question .stem-contingency td { min-width: 0; }
   }
   html.stemui .question table.stats :is(.mq-editable-field, input[type=text]) { padding-inline: .16em; }
   html.stemui .question table.stem-contingency :is(.mq-editable-field, input[type=text]) { width: 4.4em !important; }
-  /* A hidden answer is positioned beside its button while MathJax renders.
-     Anchor it out of the text flow so it cannot widen the question. */
   html.stemui .question .keywrap { max-width: 100%; }
-  html.stemui .question .keywrap > .hidden { inset: 0 auto auto 0; overflow: hidden; }
   html.stemui .question .keywrap > [id^=ans] { max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; }
   html.stemui .question ul.nomark.stem-cards > li { min-width: 0; }
   html.stemui .question :is(p, label, .keywrap) mjx-container[jax=SVG][data-asciimath]:not([display=true]) {
@@ -678,6 +686,290 @@ html.stemui .question .stem-contingency td { min-width: 0; }
   html.stemui .question table.stem-contingency :is(.mq-editable-field, input[type=text]) { width: 4.1em !important; }
   html.stemui .question table.stem-contingency:has(tr > :nth-child(5)) input[type=text] { width: 3.4em !important; }
   html.stemui .question table.stats button.keybtn { font-size: .79rem; max-width: 4.5em; }
+}
+
+/* ---------- probability and expected-count tables ---------- */
+html.stemui .stem-series {
+  max-width: 38rem;
+  container-type: inline-size;
+  margin-block: 12px 20px;
+}
+html.stemui .stem-series-panel .stem-series-frame { max-width: 100%; overflow-x: auto; }
+html.stemui .stem-series .stem-series-panel:not(.stem-locked) svg {
+  cursor: ns-resize;
+  touch-action: pan-x;
+}
+html.stemui .stem-series-panel svg .stem-height { text-anchor: end; }
+@container (max-width: 22rem) {
+  html.stemui .stem-series .stem-series-panel svg text { font-size: 16px; }
+}
+html.stemui .stem-series-panel rect.stem-current-slot { fill: var(--sw-tint); opacity: .58; }
+html.stemui .stem-series-panel .stem-observed { fill: var(--sw-muted); opacity: .65; }
+html.stemui .stem-series-panel .stem-empty-height { stroke: var(--sw-muted); stroke-width: 1.5; }
+html.stemui .stem-series-panel .stem-height-value { color: var(--sw-action); }
+html.stemui .stem-series-panel .stem-height-value.stem-grn { color: var(--sw-good); }
+html.stemui .stem-series-panel .stem-height-value.stem-red { color: var(--sw-bad); }
+html.stemui .stem-series-panel rect.stem-height-value { fill: currentColor; }
+html.stemui .stem-series-panel :is(path, circle):is(.stem-height-value, .stem-given-step) {
+  stroke: currentColor;
+  stroke-width: 2.5;
+  fill: var(--sw-surface);
+}
+html.stemui .stem-series-panel :is(path, circle).stem-given-step { color: var(--sw-muted); }
+html.stemui .stem-series-panel circle.stem-closed { fill: currentColor; }
+html.stemui .stem-series-key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 14px;
+  font-size: .85rem;
+  margin-bottom: 10px;
+}
+html.stemui .stem-series-key span { display: inline-flex; gap: 6px; align-items: center; }
+html.stemui .stem-series-key span::before {
+  content: '';
+  width: .8em;
+  height: .8em;
+  background: var(--sw-muted);
+  opacity: .65;
+}
+html.stemui .stem-series-key span + span::before { background: var(--sw-action); opacity: 1; }
+html.stemui .stem-series[data-cumulative] .stem-series-key span:first-child::before { height: 3px; opacity: 1; }
+html.stemui .stem-series .stem-end { overflow-wrap: anywhere; }
+
+/* ---------- predict and sample ---------- */
+html.stemui .stem-sampling {
+  max-width: 39rem;
+  container-type: inline-size;
+  margin-block: 12px 18px;
+}
+html.stemui .stem-experiment-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-top: 1px solid var(--sw-border);
+  margin-top: 12px;
+  padding-top: 12px;
+}
+html.stemui .stem-experiment-controls .stem-editor-help { flex-basis: 100%; }
+html.stemui .stem-experiment-results {
+  font-size: .9rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--sw-ink);
+  margin-top: 8px;
+}
+html.stemui .stem-trial-bin { fill: var(--sw-action); opacity: .72; }
+html.stemui .stem-sampling .stem-given { stroke: var(--sw-muted); }
+@media print {
+  html.stemui :is(.stem-experiment-controls, .stem-experiment-results, .stem-trial-plot) { display: none; }
+}
+
+/* ---------- planning, grouped data and counts ---------- */
+html.stemui .stem-planning-note, html.stemui .stem-comparison {
+  display: flex;
+  gap: 4px 18px;
+  flex-wrap: wrap;
+  margin: 4px 0 10px;
+  font-size: .9rem;
+  font-variant-numeric: tabular-nums;
+}
+html.stemui .stem-planning-note span { display: inline-flex; align-items: center; gap: 5px; }
+html.stemui .stem-planning-note strong { color: var(--sw-action); }
+html.stemui .stem-planning-note span::before { content: ''; width: 1rem; border-top: 2px dashed var(--sw-ink); }
+html.stemui .stem-planning-note span + strong + span::before { border-color: var(--sw-muted); border-top-style: dotted; }
+html.stemui .stem-editor .stem-target { stroke: var(--sw-ink); stroke-width: 1.8; stroke-dasharray: 6 4; }
+html.stemui .stem-editor .stem-other-target { stroke: var(--sw-muted); stroke-width: 1.5; stroke-dasharray: 2 4; }
+html.stemui .stem-comparison { flex-direction: column; }
+html.stemui .stem-comparison > div:not(.stem-frequencies) { text-align: center; }
+html.stemui .stem-comparison > div:not(.stem-frequencies) i {
+  display: block;
+  height: 16px;
+  border-inline: 2px solid;
+  color: var(--sw-action);
+  margin: 5px auto;
+  background: linear-gradient(currentColor, currentColor) center / 100% 3px no-repeat;
+}
+html.stemui .stem-comparison > div + div:not(.stem-frequencies) i { color: var(--sw-muted); }
+html.stemui .stem-frequencies { display: grid; grid-template-columns: repeat(auto-fill, minmax(13px, 1fr)); gap: 4px; }
+html.stemui .stem-frequencies i { height: 12px; border: 1px solid var(--sw-muted); border-radius: 2px; }
+html.stemui .stem-frequencies i.stem-in { border-color: var(--sw-action); background: var(--sw-action); }
+html.stemui :is(.stem-bins, .stem-observations) { max-width: 39rem; margin-block: 14px; }
+html.stemui .stem-observation-panel .stem-brush { fill: var(--sw-action); opacity: .14; }
+html.stemui .stem-observation-panel svg circle:not(.stem-complete) { fill: var(--sw-surface); stroke: var(--sw-muted); }
+html.stemui .stem-observation-panel svg circle.stem-complete { stroke: var(--sw-action); }
+html.stemui .stem-observation-list summary { cursor: pointer; color: var(--sw-action); padding: 8px 0; }
+html.stemui .stem-observation-list > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+  gap: 4px;
+}
+html.stemui .stem-selection-size { display: block; font-size: .95rem; color: var(--sw-ink); }
+html.stemui .stem-bin-panel { container-type: inline-size; }
+html.stemui .stem-bin-frame { overflow-x: auto; padding: 0 20px; }
+html.stemui .stem-bin-plot { display: flex; border-bottom: 2px solid var(--sw-ink); }
+html.stemui :is(#app.assess-player, .question) .stem-bin-panel button.stem-bin {
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  gap: 4px;
+  width: 100%;
+  height: 168px;
+  min-width: 0;
+  padding: 0;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+}
+html.stemui .stem-bin-plot span {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid var(--sw-action);
+  border-bottom: none;
+  background: var(--sw-tint);
+}
+html.stemui .stem-bin-plot [aria-pressed=true] span { background: var(--sw-action); }
+html.stemui .stem-bin-plot [aria-pressed=true] strong { text-decoration: underline; }
+html.stemui .stem-bin-edges {
+  margin: 6px 0 4px;
+  display: flex;
+  justify-content: space-between;
+  font-size: .8rem;
+  font-variant-numeric: tabular-nums;
+}
+html.stemui .stem-bin-edges span { display: inline-flex; width: 0; justify-content: center; }
+@container (max-width: 30rem) {
+  html.stemui .stem-bin-edges span { writing-mode: vertical-rl; width: 1em; margin-inline: 0; margin-block: -.5em; transform: rotate(180deg); }
+}
+@media print {
+  html.stemui .stem-observation-list, html.stemui .stem-bin-panel { display: none; }
+}
+
+/* ---------- discrete sample spaces ---------- */
+html.stemui .stem-event-panel {
+  max-width: 38rem;
+  margin: 12px 0 20px;
+  color: var(--sw-ink);
+  container-type: inline-size;
+}
+html.stemui .stem-event-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.4rem), 1fr));
+  gap: 6px;
+}
+html.stemui .stem-event-options[style] { grid-template-columns: repeat(var(--sw-wide), minmax(0, 1fr)); }
+@container (max-width: 27rem) {
+  html.stemui .stem-event-options[style] { grid-template-columns: repeat(var(--sw-compact), minmax(0, 1fr)); }
+  html.stemui .stem-events[data-view=tiles] .stem-event-options[style] {
+    grid-template-columns: repeat(min(3, var(--sw-compact)), minmax(0, 1fr));
+  }
+}
+html.stemui .stem-events[data-view=grid] .stem-event-options {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+}
+html.stemui .stem-events[data-details] .stem-event-options {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+html.stemui :is(#app.assess-player, .question) .stem-event-options button.stem-pick {
+  position: relative;
+  min-width: 0;
+  padding: 8px 4px;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+  gap: 4px;
+}
+html.stemui .stem-event-options .stem-pick strong { color: var(--sw-ink); font-size: 1rem; }
+html.stemui .stem-event-options .stem-pick[aria-pressed=true]::after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 9px;
+  height: 4px;
+  border: solid var(--sw-action);
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg);
+}
+html.stemui .stem-event-options .stem-pick > svg {
+  width: 36px;
+  height: 36px;
+  fill: currentColor;
+  pointer-events: none;
+}
+html.stemui .stem-events[data-view=spinner] .stem-event-panel > svg {
+  display: block;
+  max-width: 15rem;
+  margin: auto;
+  width: 100%;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+html.stemui .stem-event-panel .stem-wheel { fill: var(--sw-head); }
+html.stemui .stem-event-panel .stem-hub { fill: var(--sw-ink); }
+html.stemui .stem-events[data-view=spinner] path { fill: transparent; stroke: var(--sw-action); stroke-width: 1.5; }
+html.stemui .stem-events[data-view=spinner] path.stem-selected { fill: var(--sw-action); }
+html.stemui .stem-events[data-view=spinner] text {
+  font: 600 17px var(--stem-ui-font, system-ui, sans-serif);
+  text-anchor: middle;
+  fill: var(--sw-ink);
+  pointer-events: none;
+}
+html.stemui .stem-events[data-view=spinner] path.stem-selected + text { fill: var(--sw-surface); }
+html.stemui .stem-events[data-view=coins] .stem-event-options {
+  grid-template-columns: 1fr minmax(5rem, 32%);
+  position: relative;
+  max-width: 24rem;
+  padding-block: 3px;
+}
+html.stemui .stem-events[data-view=coins] button { grid-column: 2; }
+html.stemui .stem-events[data-view=coins] .stem-event-options > svg {
+  position: absolute;
+  height: 100%;
+  width: 100%;
+  grid-column: 1;
+  top: 0;
+  left: 0;
+  fill: none;
+  stroke: var(--sw-muted);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+html.stemui .stem-events[data-view=coins] path { vector-effect: non-scaling-stroke; }
+html.stemui .stem-events[data-view=counts] .stem-event-options {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.1rem), 1fr));
+  gap: 4px;
+}
+html.stemui .stem-event-tick, html.stemui .stem-event-track {
+  width: 100%;
+  height: 22px;
+  border-bottom: 2px solid var(--sw-muted);
+  display: flex;
+  align-items: end;
+  justify-content: center;
+}
+html.stemui .stem-event-tick > span {
+  display: block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  background: var(--sw-surface);
+  transform: translateY(55%);
+  margin-bottom: 1px;
+}
+html.stemui .stem-event-tick + span { margin-top: 6px; }
+html.stemui .stem-event-track { height: 94px; }
+html.stemui .stem-event-track > span {
+  width: 68%;
+  border-radius: 3px 3px 0 0;
+  background: color-mix(in srgb, var(--sw-muted) 40%, var(--sw-surface));
+}
+html.stemui .stem-event-track.stem-missing { border-bottom-style: dashed; }
+html.stemui .stem-pick[aria-pressed=true] :is(.stem-event-tick, .stem-event-track) > span { background: var(--sw-action); }
+html.stemui .stem-event-note:not(:empty) { margin-block: 6px; color: var(--sw-muted); font-size: .85rem; }
+@media print {
+  html.stemui .stem-event-panel { display: none; }
 }
 
 /* ---------- continuous distributions and numerical scales ---------- */
@@ -744,6 +1036,12 @@ html.stemui .question button.stem-region[aria-pressed=true]::before {
 html.stemui .question button.stem-region.stem-grn { box-shadow: inset 0 0 0 3px var(--sw-good); }
 html.stemui .question button.stem-region.stem-red { box-shadow: inset 0 0 0 3px var(--sw-bad); }
 html.stemui .question button.stem-region:disabled { cursor: default; opacity: 1; }
+@media (max-width: 390px) {
+  html.stemui :is(#app.assess-player, .question) .stem-density button.stem-region {
+    padding-inline: 3px;
+    font-size: .9rem;
+  }
+}
 html.stemui .stem-scale:not(.stem-locked) svg { touch-action: pan-y; cursor: ew-resize; }
 html.stemui .stem-band { stroke: var(--sw-border); stroke-width: 6; stroke-dasharray: 6 4; }
 html.stemui .stem-band.stem-complete { stroke: var(--sw-action); stroke-dasharray: none; }
@@ -756,10 +1054,206 @@ html.stemui :is(.stem-scale, .stem-range, .stem-scatter-plot) circle.stem-grn { 
 html.stemui .stem-range-warning { color: var(--sw-bad); }
 html.stemui .question :is(.stem-interval, div.stem-axis, .stem-scatter) input[type=text] { width: 8em !important; max-width: 100%; }
 html.stemui .question :is(.stem-interval, div.stem-axis, .stem-scatter) > div:not(.stem-scale, .stem-range, .stem-scatter-plot) { margin: 6px 0; }
+
+/* A scaled interval is one response. The two ordinary, independently graded
+   fields stay in document order below the ruler, including on printed copies. */
+html.stemui .question :is(.stem-interval, div.stem-axis).stem-precision {
+  max-width: 39rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  column-gap: 16px;
+  align-items: start;
+  container-type: inline-size;
+}
+html.stemui .question .stem-precision > div { min-width: 0; }
+html.stemui .question div.stem-axis.stem-precision { grid-template-columns: minmax(0, 1fr); }
+html.stemui .question .stem-precision > .stem-editor {
+  grid-column: 1 / -1;
+  margin: 0 0 4px;
+  padding: 10px 14px 14px;
+  font-variant-numeric: tabular-nums;
+}
+html.stemui .stem-editor-head, html.stemui .stem-adjust {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+html.stemui .stem-editor-head { flex-wrap: wrap; gap: 2px 6px; }
+html.stemui .stem-editor-help {
+  flex: 1 0 min(100%, 12rem);
+  line-height: 1.35;
+  color: var(--sw-muted);
+  font-size: .9rem;
+}
+html.stemui :is(#app.assess-player, .question) :is(.stem-editor, .stem-coverage) button {
+  box-sizing: border-box;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 5px 10px;
+  border: 1px solid var(--sw-border);
+  border-radius: 8px;
+  background: var(--sw-surface);
+  box-shadow: none;
+  color: var(--sw-action);
+  font: 600 .9rem/1.3 var(--stem-ui-font, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+html.stemui :is(#app.assess-player, .question) .stem-editor-head button {
+  min-height: 38px;
+  border-color: transparent;
+  padding-inline: 6px;
+}
+html.stemui :is(#app.assess-player, .question) :is(.stem-editor, .stem-coverage) button[hidden] { display: none; }
+html.stemui :is(#app.assess-player, .question) :is(.stem-editor, .stem-coverage) button:enabled:hover {
+  background: var(--sw-head); border-color: var(--sw-action);
+}
+html.stemui :is(#app.assess-player, .question) :is(.stem-editor, .stem-coverage) button:focus-visible {
+  outline: 2px solid var(--sw-action); outline-offset: 2px;
+}
+html.stemui :is(#app.assess-player, .question) :is(.stem-editor, .stem-coverage) button[aria-pressed=true] {
+  border-color: var(--sw-action);
+  background: var(--sw-tint);
+  box-shadow: inset 0 0 0 1px var(--sw-action);
+}
+html.stemui :is(#app.assess-player, .question) .stem-editor button:disabled {
+  opacity: 1;
+  color: var(--sw-muted);
+  background: var(--sw-head);
+  cursor: default;
+}
+html.stemui :is(#app.assess-player, .question) .stem-editor button:is(.stem-less, .stem-more) {
+  font-size: 1.3rem;
+  width: 44px;
+  padding: 0;
+  flex: none;
+}
+html.stemui :is(#app.assess-player, .question) .stem-editor button.stem-end {
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  gap: 1px 10px;
+  min-width: 0;
+  padding: 5px 3px;
+}
+html.stemui .stem-end strong { font-size: 1rem; color: var(--sw-ink); overflow-wrap: anywhere; }
+html.stemui .stem-adjust { align-items: stretch; }
+html.stemui .stem-editor:not(.stem-locked) svg { touch-action: pan-y; cursor: ew-resize; }
+html.stemui .stem-editor svg text { font-size: 14px; font-weight: 500; }
+html.stemui .stem-editor svg .stem-reference { fill: var(--sw-action); font-weight: 700; }
+html.stemui .stem-guide { stroke: var(--sw-action); stroke-width: 1.5; }
+html.stemui .stem-given { stroke: var(--sw-muted); stroke-width: 2.5; fill: none; }
+html.stemui .stem-editor .stem-area.stem-shaded { fill-opacity: .22; }
+html.stemui .stem-editor .stem-center circle.stem-complete {
+  stroke: var(--sw-action); stroke-width: 3px; r: 7px;
+}
+html.stemui .stem-editor .stem-center circle:not(.stem-red, .stem-grn) { fill: var(--sw-surface); }
+html.stemui .stem-editor circle.stem-active { stroke: var(--sw-surface); stroke-width: 3px; r: 11px; }
+html.stemui .question div.stem-marks.stem-precision {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 39rem;
+  margin-block: 12px 18px;
+  container-type: inline-size;
+}
+html.stemui .stem-marks .stem-adjust { flex-wrap: wrap; }
+html.stemui .stem-range circle.stem-dot { fill: var(--sw-muted); stroke: none; }
+html.stemui .stem-marks .stem-editor circle.stem-complete:not(.stem-active, .stem-grn, .stem-red) {
+  stroke: var(--sw-action); stroke-width: 2; fill: var(--sw-surface);
+}
+html.stemui .stem-precision[data-orientation=vertical] .stem-editor svg {
+  width: min(100%, 174px);
+  margin: auto;
+  cursor: ns-resize;
+  touch-action: pan-x;
+}
+html.stemui .stem-precision[data-orientation=vertical] .stem-editor svg text:not(.stem-reference) {
+  text-anchor: start;
+  dominant-baseline: middle;
+}
+@container (max-width: 26rem) {
+  html.stemui .stem-marks .stem-adjust { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html.stemui .stem-marks .stem-adjust button.stem-end { grid-column: 1 / -1; }
+  html.stemui .stem-marks .stem-adjust :is(.stem-less, .stem-more) { grid-row: 1; width: 100% !important; }
+}
+
+html.stemui .stem-editor .stem-range-warning:not(:empty) { margin-top: 8px; }
+html.stemui .question .stem-coverage[data-stem] {
+  box-sizing: border-box;
+  max-width: 39rem;
+  margin: 12px 0 18px;
+  padding: 14px;
+  color: var(--sw-ink);
+  background: var(--sw-surface);
+  border: 1px solid var(--sw-border);
+  border-radius: 12px;
+  font-variant-numeric: tabular-nums;
+}
+html.stemui .question .stem-coverage > p { margin: 4px 0 12px; font-size: .95rem; }
+html.stemui .stem-coverage > strong { font-size: 1.08rem; }
+html.stemui .stem-experiment, html.stemui .stem-sim-options, html.stemui .stem-sim-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+html.stemui .stem-experiment { gap: 10px 20px; }
+html.stemui .stem-sim-options > span { width: 100%; color: var(--sw-muted); font-size: .9rem; }
+html.stemui .stem-sim-actions { margin-block: 14px; }
+html.stemui :is(#app.assess-player, .question) .stem-sim-actions button { padding-inline: 7px; }
+html.stemui :is(#app.assess-player, .question) .stem-sim-actions button:first-child {
+  background: var(--sw-action); color: var(--sw-surface); border-color: var(--sw-action);
+}
+html.stemui :is(#app.assess-player, .question) .stem-sim-options button { padding-inline: 6px; min-width: 44px; }
+html.stemui .stem-sim-result { padding: 8px 10px; background: var(--sw-head); border-radius: 6px; font-weight: 600; }
+html.stemui .stem-sim-chart svg { display: block; width: 100%; max-width: 29rem; margin: 10px auto 0; }
+html.stemui .stem-sim-chart svg text { text-anchor: middle; font-size: 16px; fill: var(--sw-ink); }
+html.stemui .stem-sim-chart .stem-hit { color: var(--sw-action); }
+html.stemui .stem-sim-chart .stem-miss { color: var(--sw-part); }
+html.stemui .stem-sim-chart .stem-miss line { stroke-dasharray: 5 3; }
+html.stemui .stem-sim-chart :is(line, g path) { stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
+html.stemui .stem-sim-chart circle { fill: currentColor; }
+html.stemui .stem-sim-legend { text-align: center; font-size: .91rem; margin-top: 8px; }
+html.stemui .stem-sim-data summary {
+  color: var(--sw-action); font-weight: 600; padding-block: 12px; margin-top: 4px; cursor: pointer;
+}
+html.stemui .stem-sim-data summary:focus-visible { outline: 2px solid var(--sw-action); outline-offset: 2px; }
+html.stemui .question .stem-sim-data table {
+  border-collapse: collapse; margin: 0; width: 100%; table-layout: fixed; font-size: .85rem;
+}
+html.stemui .stem-sim-data caption { text-align: start; color: var(--sw-muted); padding-bottom: 8px; }
+html.stemui .question .stem-sim-data :is(th, td) {
+  padding: 5px 2px; text-align: center; white-space: normal; overflow-wrap: anywhere; border-bottom: 1px solid var(--sw-border);
+}
+html.stemui .stem-sim-data th { background: var(--sw-head); }
+html.stemui .question .stem-precision > div:not(.stem-editor) {
+  font-size: .95rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+html.stemui :is(#app.assess-player, .question) .stem-precision input[type=text] {
+  width: 9em !important;
+  box-sizing: border-box;
+  margin: 3px 0;
+  font-variant-numeric: tabular-nums;
+}
+@container (max-width: 25rem) {
+  html.stemui .question .stem-precision > .stem-editor { padding-inline: 8px; }
+  html.stemui .stem-editor-head:has(.stem-zoom:not([hidden])) .stem-editor-help { flex-basis: 100%; }
+  html.stemui .stem-adjust { gap: 4px; }
+  html.stemui .stem-end strong { width: 100%; }
+}
+@container (max-width: 17rem) {
+  html.stemui .stem-adjust { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html.stemui .stem-adjust .stem-less { grid-row: 2; }
+  html.stemui .stem-adjust .stem-more { grid-row: 2; grid-column: 2; }
+  html.stemui :is(#app.assess-player, .question) .stem-editor button:is(.stem-less, .stem-more) { width: 100%; }
+}
 html.stemui :is(.stem-density, .stem-scatter)[data-stem] .stem-plot-alt {
   position: absolute; width: 1px; height: 1px; overflow: hidden; white-space: nowrap; clip-path: inset(50%);
 }
 @media print {
+  html.stemui .stem-editor-head, html.stemui .stem-adjust, html.stemui .stem-coverage { display: none; }
   html.stemui .stem-regions { display: none; }
   html.stemui .stem-area.stem-shaded { fill: #777; print-color-adjust: exact; }
 }
@@ -779,6 +1273,19 @@ html.stemui .stem-scatter-plot .stem-y-tick { text-anchor: end; }
 html.stemui .stem-grid-line { stroke: var(--sw-border); stroke-width: 1; }
 html.stemui .stem-point-guide { stroke: var(--sw-ink); stroke-dasharray: 4 4; opacity: .5; }
 html.stemui .stem-scatter-plot circle { fill: var(--sw-action); stroke: var(--sw-surface); stroke-width: 1.5; }
+html.stemui .stem-refit .stem-editor-help { display: block; margin: 10px auto; }
+html.stemui .stem-refit:not(.stem-locked) svg { touch-action: pan-x; cursor: ns-resize; }
+html.stemui .stem-refit svg circle { cursor: pointer; r: 7px; }
+html.stemui .stem-refit svg circle.stem-omitted { fill: var(--sw-surface); stroke: var(--sw-muted); stroke-dasharray: 3; }
+html.stemui .stem-refit .stem-observation-list { margin: 8px 0; }
+html.stemui .stem-original-line { stroke: var(--sw-muted); stroke-width: 2; stroke-dasharray: 6 5; }
+html.stemui .stem-refit .stem-fit-line { stroke: var(--sw-action); stroke-width: 3; }
+html.stemui .stem-band-area { fill: var(--sw-action); opacity: .12; }
+html.stemui .stem-refit { container-type: inline-size; }
+@media print {
+  html.stemui .stem-refit :is(button, .stem-editor-help) { display: none; }
+}
+
 html.stemui .stem-fit-line { stroke: var(--sw-ink); stroke-width: 2.5; }
 html.stemui .stem-residual { stroke: var(--sw-action); stroke-width: 3; stroke-dasharray: 5 3; }
 html.stemui .stem-scatter-hint { margin-top: .5rem; font-size: .95rem; }
@@ -800,3 +1307,158 @@ html.stemui .question button.stem-show-residuals[aria-pressed=true]::before { co
 @media print {
   html.stemui .question :is(.stem-scatter-hint, button.stem-show-residuals) { display: none; }
 }
+
+/* Paired hypotheses keep the two expressions aligned even when the claim wraps. */
+html.stemui .stem-hypotheses { max-width: 44rem; }
+html.stemui .stem-hypotheses[data-stem] .stem-relation {
+  container-type: inline-size;
+  margin: 12px 0;
+  border: 1px solid var(--sw-border);
+  border-radius: 10px;
+  background: var(--sw-surface);
+}
+html.stemui .stem-hypotheses[data-stem] .stem-expression {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 10px 14px;
+  border-radius: 9px 9px 0 0;
+  background: var(--sw-head);
+  color: var(--sw-ink);
+  font-variant-numeric: tabular-nums;
+}
+html.stemui .stem-expression > b { flex: 1 0 9em; font-size: .95em; }
+html.stemui .stem-expression > span { min-width: 0; overflow-wrap: anywhere; }
+html.stemui .stem-expression .stem-operator {
+  display: inline-block;
+  min-width: 1.5em;
+  text-align: center;
+  font-size: 1.25em;
+  font-weight: 600;
+  color: var(--sw-muted);
+}
+html.stemui .stem-expression .stem-operator.stem-filled { color: var(--sw-action); }
+/* Override the player's #app radio-row rules only for enhanced symbol grids. */
+html.stemui :is(#app.assess-player, .question) .stem-relation ul.nomark.stem-signs {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin: 0;
+  padding: 10px;
+  gap: 6px;
+  max-width: none;
+}
+@container (max-width: 314px) {
+  html.stemui :is(#app.assess-player, .question) .stem-relation ul.nomark.stem-signs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+html.stemui :is(#app.assess-player, .question) .stem-relation ul.nomark.stem-signs > li {
+  position: relative;
+  list-style: none;
+  border: 0;
+  background: transparent;
+  text-indent: 0;
+  padding: 0;
+  min-width: 0;
+}
+html.stemui :is(#app.assess-player, .question) .stem-relation ul.nomark.stem-signs > li > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+html.stemui :is(#app.assess-player, .question) .stem-relation ul.nomark.stem-signs > li > input + label {
+  display: grid;
+  box-sizing: border-box;
+  min-height: 44px;
+  place-items: center;
+  padding: 0;
+  margin: 0;
+  border-radius: 8px;
+  border: 1px solid var(--sw-border);
+  background: var(--sw-surface);
+  font: 600 1.35rem/1.25 system-ui, sans-serif;
+  color: var(--sw-ink);
+}
+html.stemui :is(#app.assess-player, .question) .stem-relation ul.nomark.stem-signs > li > input:enabled:hover + label { border-color: var(--sw-action); }
+html.stemui :is(#app.assess-player, .question) .stem-relation ul.nomark.stem-signs > li > input:checked + label {
+  background: var(--sw-action);
+  color: var(--sw-surface);
+  border-color: var(--sw-action);
+  box-shadow: inset 0 -3px 0 currentColor;
+}
+html.stemui :is(#app.assess-player, .question) .stem-relation ul.nomark.stem-signs > li > input:disabled { cursor: default; }
+/* Keep the player's check or cross visible without shifting the symbol. */
+html.stemui .stem-relation .stem-signs input:checked + label::after {
+  position: absolute;
+  inset: -4px -3px auto auto;
+  width: 1.25em;
+  line-height: 1.25;
+  text-align: center;
+  font-size: .92rem;
+  border-radius: 50%;
+  background: var(--sw-surface);
+  pointer-events: none;
+}
+@media print, (forced-colors: active) {
+  html.stemui .stem-signs input:checked + label { outline: 2px solid currentColor; }
+}
+html.stemui :is(#app.assess-player, .question) .stem-relation .question-part-points { margin-inline: 10px; }
+html.stemui .question .stem-relation .keywrap { margin: 0 10px 10px; }
+
+/* Short worksheets. Row headings stay on the reading edge, including when a
+   row contains a long description. The original inputs carry all scores. */
+html.stemui .question .stem-work table.stem-contingency {
+  width: 100%;
+  max-width: 42rem;
+  min-width: 0;
+}
+html.stemui .question .stem-work table.stem-contingency th:first-child { text-align: left; white-space: normal; }
+html.stemui .question .stem-work table.stem-contingency tbody th[scope=row] { font-weight: 500; }
+html.stemui .question .stem-work table.stem-contingency tbody tr:focus-within { background: var(--sw-head); }
+html.stemui .question .stem-work table.stem-contingency td { padding: 7px 8px; }
+html.stemui .question .stem-work table.stem-contingency td :is(input[type=text], .mq-editable-field) {
+  width: 7.5em !important;
+  min-height: 44px;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+html.stemui .question .stem-work table.stem-contingency th small {
+  display: block;
+  margin-top: 2px;
+  color: var(--sw-muted);
+  font-weight: 400;
+}
+@media screen and (max-width: 560px) {
+  html.stemui .question .stem-work table.stem-contingency tr > * { padding: 6px 4px; }
+  html.stemui .question .stem-work table.stem-contingency td :is(input[type=text], .mq-editable-field) { width: 5.5em !important; }
+}
+
+html.stemui .question .stem-options ul.nomark.stem-cards:not(.stem-chips) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11em), 1fr));
+  gap: 8px;
+}
+html.stemui .question .stem-options ul.nomark.stem-cards:not(.stem-chips) > li {
+  margin: 0 !important;
+  min-width: 0;
+  overflow-wrap: normal;
+}
+html.stemui .question .stem-work td:has(ul.stem-cards) { min-width: 7.8em; }
+html.stemui .question .stem-work td ul.stem-cards > li > label { overflow-wrap: normal; }
+
+/* One scenario, its choices and a follow-up value in reading order. */
+html.stemui .question fieldset.stem-case {
+  box-sizing: border-box;
+  max-width: 48rem;
+  min-width: 0;
+  margin: 1em 0;
+  padding: 4px 12px 12px;
+  border: 1px solid var(--sw-border);
+  border-radius: 10px;
+  background: var(--sw-surface);
+}
+html.stemui .question fieldset.stem-case legend { padding: 0 6px; font-weight: 600; }
+html.stemui .question fieldset.stem-case input[type=text] { width: 7.5em; max-width: 100%; }

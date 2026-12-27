@@ -477,6 +477,9 @@
   function write(input, value) {
     var next = value === null ? '' : typeof value === 'string' ? value : String(Math.round(value * 1000) / 1000);
     if (input.disabled || input.readOnly || input.value === next) { return; }
+    // The player's change handler compares with the value recorded on focus.
+    // A graphical edit (especially Clear) can occur without focusing the box.
+    input.setAttribute('data-lastval', input.value);
     input.value = next;
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -534,7 +537,9 @@
     var across = function (v) { return left + 8 + (v - lo) / (hi - lo) * (right - left - 16); };
     var up = function (v) { return base - (clamp(v, 0, hi) / hi) * (base - top); };
     var dotGap = (base - top) / hi;
-    var NAMES = [t('min'), t('Q1'), t('med'), t('Q3'), t('max')];
+    // A question about identifying the five parts may use neutral point labels.
+    var NAMES = type === 'box' && labels.length === 5 && labels.every(function (s) { return s.trim(); })
+      ? labels : [t('min'), t('Q1'), t('med'), t('Q3'), t('max')];
 
     function locked() { return inputs.every(function (i) { return i.disabled || i.readOnly; }); }
 
@@ -1022,6 +1027,358 @@
     }, controls);
   }
 
+  // Link to the learner's input, never a key or a field in a neighboring question.
+  function sourceElement(root, name) {
+    if (!name) { return; }
+    var sources = Array.from(root.closest('.question').querySelectorAll('[data-source]')).filter(function (el) {
+      return el.dataset.source === name;
+    });
+    return sources.length === 1 ? sources[0] : null;
+  }
+
+  function sourceFields(root, name) {
+    var el = sourceElement(root, name);
+    return el ? Array.from(el.querySelectorAll('input[type="text"]')) : [];
+  }
+
+  function numberFields(root) {
+    var fields = root.querySelectorAll('.stem-value input[type="text"]');
+    return Array.from(fields.length ? fields : root.querySelectorAll('input[type="text"]'));
+  }
+
+  function action(parent, name, cls, click) {
+    var b = make('button', cls, name);
+    b.type = 'button';
+    b.addEventListener('click', click);
+    parent.appendChild(b);
+    return b;
+  }
+
+  function optionLabel(input) {
+    var label = input.labels[0];
+    if (!label) { return ''; }
+    var math = label.querySelector('[data-asciimath], [data-original], math[title]');
+    var text = math && (math.dataset.asciimath || math.dataset.original || math.getAttribute('title'));
+    return (text || label.textContent).replace(/`/g, '').trim();
+  }
+
+  // The outcome travels with its checkbox through shuffling. In particular, a
+  // missing count or an implausible distractor must never disappear from a plot.
+  function events(root) {
+    var data = root.dataset, view = data.view, inputs = picks(root), n = inputs.length;
+    var labels = inputs.map(optionLabel);
+    if (!['counts', 'spinner', 'die', 'coins', 'grid', 'tiles'].includes(view) ||
+        n < 2 || n > 36 || labels.includes('') || new Set(labels).size !== n ||
+        inputs.some(function (box) { return box.type !== 'checkbox' || box.name.split('[')[0] !== inputs[0].name.split('[')[0]; })) { return; }
+    var items = inputs.map(function (box, i) {
+      var label = labels[i], number = plotNumber(label.replace(/^x\s*=\s*/i, ''));
+      return { box: box, label: label, number: number };
+    });
+    if (view === 'counts' || view === 'die') {
+      if (!items.every(function (item) { return Number.isFinite(item.number); }) ||
+          new Set(items.map(function (item) { return item.number; })).size !== n) { return; }
+      items.sort(function (a, b) { return a.number - b.number; });
+      if (view === 'die' && items.some(function (item, i) { return item.number !== i + 1; })) { return; }
+    } else if (view === 'coins') {
+      if (![4, 8].includes(n) || !labels.every(function (l) { return /^[HT]+$/.test(l) && l.length === Math.log2(n); })) { return; }
+      items.sort(function (a, b) { return a.label.localeCompare(b.label); });
+    } else if (data.order) {
+      var order = data.order.split('|');
+      if (order.length !== n || labels.some(function (label) { return !order.includes(label); })) { return; }
+      items.sort(function (a, b) { return order.indexOf(a.label) - order.indexOf(b.label); });
+    }
+    var details = data.details && data.details.split('|');
+    var heights = sourceFields(root, data.heightsFrom);
+    var lambda = sourceFields(root, data.lambdaFrom);
+    var trials = sourceFields(root, data.trialsFrom), chance = sourceFields(root, data.chanceFrom);
+    var models = [heights, lambda, trials].filter(function (a) { return a.length; }).length;
+    if ((details && (!data.order || details.length !== n)) || (view === 'spinner' && n > 12) ||
+        models > 1 || (models && view !== 'counts') ||
+        (data.heightsFrom && heights.length !== n) || (data.lambdaFrom && lambda.length !== 1) ||
+        ((data.trialsFrom || data.chanceFrom) && (trials.length !== 1 || chance.length !== 1))) { return; }
+
+    var panel = make('div', 'stem-event-panel stem-editor');
+    var group = make('div', 'stem-event-options');
+    if (!['counts', 'coins', 'grid'].includes(view)) {
+      group.style.setProperty('--sw-wide', n <= 6 ? n : Math.ceil(n / 2));
+      group.style.setProperty('--sw-compact', n <= 5 ? n : (n % 3 === 0 ? 3 : Math.ceil(n / 2)));
+    }
+    panel.setAttribute('role', 'group');
+    panel.setAttribute('aria-label', data.label || t('Select outcomes'));
+    var steps = view === 'counts' && (heights.length || lambda.length || trials.length);
+    var graphic;
+    if (view === 'spinner') {
+      graphic = draw(panel, 'svg', { viewBox: '-110 -110 220 220', 'aria-hidden': true });
+      draw(graphic, 'circle', { r: 100, 'class': 'stem-wheel' });
+    }
+    panel.appendChild(group);
+    if (view === 'coins') {
+      var tree = draw(group, 'svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': true });
+      // A leaf for each complete sequence, sharing the prefix up to each fork.
+      for (var depth = 1; depth <= Math.log2(n); depth++) {
+        var nodes = Math.pow(2, depth);
+        for (var child = 0; child < nodes; child++) {
+          var x = 94 * depth / Math.log2(n);
+          var y = 100 * (child + 0.5) / nodes;
+          var parent = 100 * (2 * Math.floor(child / 2) + 1) / nodes;
+          draw(tree, 'path', { d: 'M' + (x - 94 / Math.log2(n)) + ' ' + parent + 'L' + x + ' ' + y });
+        }
+      }
+    }
+    items.forEach(function (item, i) {
+      var b = action(group, '', 'stem-pick', function () { item.box.click(); });
+      b.setAttribute('aria-label', item.label + (details ? ', ' + details[i] : ''));
+      item.button = b;
+      if (view === 'spinner') {
+        var delta = 2 * Math.PI / n;
+        function xy(a, r) { return (r * Math.sin(a)) + ' ' + (-r * Math.cos(a)); }
+        item.wedge = draw(graphic, 'path', { d: 'M0 0L' + xy(delta * i, 100) + 'A100 100 0 0 1 ' + xy(delta * (i + 1), 100) + 'Z' });
+        var mid = delta * (i + 0.5);
+        draw(graphic, 'text', { x: 66 * Math.sin(mid), y: 66 * -Math.cos(mid) + 6 }, item.label);
+        item.wedge.addEventListener('click', function () { b.click(); });
+      }
+      if (view === 'die' && n <= 6) {
+        var face = draw(b, 'svg', { viewBox: '0 0 40 40', 'aria-hidden': true });
+        ['4', '26', '246', '0268', '02468', '023568'][i].split('').forEach(function (dot) {
+          draw(face, 'circle', { cx: 8 + (dot % 3) * 12, cy: 8 + Math.floor(dot / 3) * 12, r: 3.4 });
+        });
+      }
+      if (view === 'counts') {
+        var track = make('span', steps ? 'stem-event-track' : 'stem-event-tick');
+        item.bar = make('span');
+        track.appendChild(item.bar);
+        b.appendChild(track);
+      }
+      b.appendChild(make('span', '', view === 'counts' ? String(item.number) : item.label));
+      if (details) { b.appendChild(make('strong', '', details[i])); }
+    });
+    if (view === 'spinner') { draw(graphic, 'circle', { r: 6, 'class': 'stem-hub' }); }
+    var info = make('div', 'stem-event-note');
+    panel.appendChild(info);
+    root.prepend(panel);
+    // Relative heights only. Do not compute a selected total or give a value
+    // for a probability that is itself a separate response.
+    // Compare on a log scale. Starting a recurrence at P(X=0) can round
+    // every column to zero even for ordinary counts near the mean.
+    function logWeight(item, i) {
+      if (heights.length) {
+        var height = read(heights[i]);
+        return height !== null && height >= 0 ? Math.log(height) : null;
+      }
+      var k = item.number;
+      if (!Number.isInteger(k) || k < 0 || k > 500) { return null; }
+      var m = lambda.length ? read(lambda[0]) : read(trials[0]);
+      var p = chance.length ? read(chance[0]) : 0;
+      if (!(m > 0 && m <= 500)) { return null; }
+      var w;
+      if (lambda.length) {
+        w = k * Math.log(m);
+        for (var j = 2; j <= k; j++) { w -= Math.log(j); }
+      } else {
+        if (!Number.isInteger(m) || p === null || p < 0 || p > 1) { return null; }
+        if (k > m || p === 0 || p === 1) { return k === m * p ? 0 : -Infinity; }
+        w = k * Math.log(p) + (m - k) * Math.log1p(-p);
+        for (var r = 1; r <= k; r++) { w += Math.log((m - r + 1) / r); }
+      }
+      return w;
+    }
+    probabilityWidget(root, function () {
+      var weights = steps ? items.map(logWeight) : [];
+      var max = Math.max.apply(null, weights.filter(Number.isFinite));
+      items.forEach(function (item, i) {
+        var b = item.button, box = item.box;
+        b.disabled = box.disabled;
+        b.setAttribute('aria-pressed', String(box.checked));
+        mirror(box, b);
+        if (item.wedge) { item.wedge.classList.toggle('stem-selected', box.checked); }
+        if (steps) {
+          item.bar.style.height = (Number.isFinite(weights[i]) ? 100 * Math.exp(weights[i] - max) : 0) + '%';
+          item.bar.parentNode.classList.toggle('stem-missing', weights[i] === null);
+        }
+      });
+      info.textContent = steps ? (weights.every(function (w) { return w === null; }) ?
+        t('Enter your values above to see the relative heights.') : t('Relative heights from your entries. Select all that apply.')) :
+        view === 'counts' ? t('Offered values in order, equally spaced.') : '';
+    }, inputs.concat(heights, lambda, trials, chance));
+  }
+
+  // The table stays in reading order. Each response edits a single bar or
+  // right-continuous step. Neither a final height nor a total is inferred.
+  function series(root) {
+    var data = root.dataset, steps = data.type === 'steps', shared = data.shared === '1';
+    var boxes = numberFields(root);
+    var xs = Array.from(root.querySelectorAll('.stem-x input[type="text"]'));
+    var labels = data.labels ? data.labels.split('|') : [];
+    var n = xs.length || labels.length, hi = plotNumber(data.max), step = plotNumber(data.step);
+    var count = Math.round(hi / step), active = 0, drag = null;
+    var observed = (data.observed || '').split(',').filter(Boolean).map(function (s) {
+      if (s[0] !== '@') { return plotNumber(s); }
+      var sources = sourceFields(root, s.slice(1));
+      return sources.length === 1 ? sources[0] : NaN;
+    });
+    var given = data.cumulative && data.cumulative.split(',').map(function (s) { return plotNumber(s); });
+    if ((!steps && data.type !== 'bars') || n < 2 || n > 12 || labels.includes('') ||
+        (xs.length && labels.length) || (shared && steps) || boxes.length !== (shared ? 1 : n) ||
+        !(hi > 0 && step > 0 && count >= 1 && count <= 1e7 && Math.abs(hi / step - count) < 1e-6) ||
+        boxes.some(function (box) { return box.hasAttribute('data-mq') || xs.includes(box); }) ||
+        (observed.length && (steps || observed.length !== n || observed.some(function (v) { return typeof v === 'number' && !(v >= 0 && v <= hi); }))) ||
+        (given && (steps || observed.length || given.length !== n || given.some(function (v, i) { return !(v >= 0 && v <= hi) || (i && v < given[i - 1]); })))) { return; }
+    var panel = make('div', 'stem-range stem-editor stem-series-panel');
+    var head = make('div', 'stem-editor-head');
+    var hint = make('span', 'stem-editor-help');
+    var bar = make('div', 'stem-adjust');
+    var info = make('div', 'stem-range-warning');
+    info.setAttribute('role', 'status');
+    head.appendChild(hint);
+    panel.appendChild(head);
+    var clear = action(head, t('Clear'), 'stem-clear', function () {
+      drag = null;
+      boxes.forEach(function (b) { write(b, null); });
+      sync();
+    });
+    var frame = make('div', 'stem-series-frame');
+    panel.append(frame, bar, info);
+    var width = Math.max(350, 70 + 46 * n), start = 54, bottom = 193, top = 18;
+    var slot = (width - start - 12) / n;
+    var svg = draw(frame, 'svg', { viewBox: '0 0 ' + width + ' 230', 'aria-hidden': true });
+    // Keep a whole week in view on a phone. Wider tables scroll inside the
+    // plot so the answer controls and table remain on screen.
+    svg.style.minWidth = (n > 7 ? 40 * n + 54 : 218) + 'px';
+    function locked(i) { return boxes[i].disabled || boxes[i].readOnly; }
+    function label(i) {
+      if (shared) { return t('Each category'); }
+      if (!xs.length) { return labels[i]; }
+      var v = read(xs[i]);
+      return v === null ? t('Row') + ' ' + (i + 1) : String(v);
+    }
+    function display(i) {
+      if (!xs.length) { return labels[i]; }
+      return read(xs[i]) === null ? '—' : String(read(xs[i]));
+    }
+    function x(i) { return start + (i + 0.5) * slot; }
+    function y(v) { return bottom - (bottom - top) * clamp(v / hi, 0, 1); }
+    function value(k) { return String(Number((clamp(k, 0, count) * step).toPrecision(12))); }
+    function update(i, delta) {
+      if (locked(i)) { return; }
+      var v = read(boxes[i]);
+      var k = v === null ? (delta > 0 ? 0 : count) : Math.round(v / step) + delta;
+      write(boxes[i], value(k));
+      focus(i);
+    }
+    function focus(i) { active = i; sync(); }
+    function segment(parent, i, height, cls) {
+      var a = x(i), b = Math.min(x(i + 1), width - 6);
+      draw(parent, 'path', { d: 'M' + a + ' ' + y(height) + 'H' + b, 'class': cls });
+      draw(parent, 'circle', { cx: a, cy: y(height), r: 4, 'class': cls + ' stem-closed' });
+      if (i + 1 < n) { draw(parent, 'circle', { cx: b, cy: y(height), r: 4, 'class': cls }); }
+    }
+    var less = action(bar, '−', 'stem-less', function () { update(active, -1); });
+    var current = action(bar, '', 'stem-end', function () { boxes[active].focus(); });
+    var more = action(bar, '+', 'stem-more', function () { update(active, 1); });
+    current.addEventListener('keydown', function (e) {
+      var delta = stepKey(e);
+      if (!delta || locked(active)) { return; }
+      e.preventDefault();
+      update(active, delta);
+    });
+    var ticks = draw(svg, 'g', {});
+    for (var line = 0; line <= 4; line++) {
+      var v = hi * line / 4;
+      draw(ticks, 'path', { d: 'M' + start + ' ' + y(v) + 'H' + (width - 12), 'class': line ? 'stem-grid-line' : 'stem-baseline' });
+      draw(ticks, 'text', { x: start - 8, y: y(v) + 5, 'class': 'stem-height' }, Number(v.toPrecision(5)));
+    }
+    var plot = draw(svg, 'g', {});
+    function paint(values, selected) {
+      plot.replaceChildren();
+      var outside = false;
+      if (!shared) {
+        draw(plot, 'rect', { x: x(selected) - slot * 0.47, y: top - 6, width: slot * 0.94, height: bottom - top + 6, rx: 5, 'class': 'stem-current-slot' });
+      }
+      for (var i = 0; i < n; i++) {
+        var ix = shared ? 0 : i, val = values[ix], chosen = ix === selected;
+        var center = x(i), barWidth = slot * (observed.length ? 0.34 : 0.63);
+        if (observed.length) {
+          var seen = typeof observed[i] === 'number' ? observed[i] : read(observed[i]);
+          if (seen !== null) {
+            draw(plot, 'rect', { x: center - barWidth - 1, y: y(seen), width: barWidth, height: bottom - y(seen), 'class': 'stem-observed' });
+          }
+        }
+        if (val !== null) {
+          outside = outside || val < 0 || val > hi;
+          var cls = 'stem-height-value' + mark(boxes[ix]);
+          if (steps) {
+            segment(plot, i, val, cls);
+          } else {
+            var a = center + (observed.length ? 1 : -barWidth / 2);
+            draw(plot, 'rect', { x: a, y: y(val), width: barWidth, height: bottom - y(val), rx: 2, 'class': cls });
+            draw(plot, 'path', { d: 'M' + a + ' ' + y(val) + 'h' + barWidth, 'class': cls });
+          }
+        } else {
+          draw(plot, 'path', { d: 'M' + (center - 6) + ' ' + (bottom - 8) + 'h12m-6 -6v12', 'class': 'stem-empty-height' });
+        }
+        var name = display(i);
+        draw(plot, 'text', { x: center, y: 216, 'class': chosen ? 'stem-reference' : '' }, name.length > 6 ? String(i + 1) : name);
+      }
+      if (given) { given.forEach(function (v, j) { segment(plot, j, v, 'stem-given-step'); }); }
+      current.textContent = label(selected) + '  ·  ' + (values[selected] === null ? '—' : values[selected]);
+      info.textContent = outside ? t('A value is outside the scale.') : '';
+    }
+    function sync() {
+      if (locked(active)) { active = Math.max(0, boxes.findIndex(function (_, i) { return !locked(i); })); }
+      var values = boxes.map(read), fixed = locked(active);
+      panel.classList.toggle('stem-locked', fixed);
+      hint.textContent = fixed ? t('Submitted values') : steps ? t('Set each step at its left endpoint.') :
+        shared ? t('Drag to set a common height.') : t('Tap or drag to set each height.');
+      current.disabled = fixed;
+      clear.disabled = !boxes.some(function (box, i) { return !locked(i) && box.value !== ''; });
+      less.disabled = fixed || (values[active] !== null && values[active] <= 0);
+      more.disabled = fixed || (values[active] !== null && values[active] >= hi);
+      less.setAttribute('aria-label', t('Decrease') + ' ' + label(active) + ' ' + t('by') + ' ' + step);
+      more.setAttribute('aria-label', t('Increase') + ' ' + label(active) + ' ' + t('by') + ' ' + step);
+      paint(values, active);
+    }
+    function preview(e) {
+      var rect = svg.getBoundingClientRect();
+      var h = (e.clientY - rect.top) * 230 / rect.height;
+      var values = boxes.map(read);
+      drag.value = value(Math.round(count * (bottom - h) / (bottom - top)));
+      values[drag.i] = Number(drag.value);
+      paint(values, drag.i);
+    }
+    svg.addEventListener('pointerdown', function (e) {
+      if (drag || e.button !== 0) { return; }
+      var rect = svg.getBoundingClientRect();
+      var pos = (e.clientX - rect.left) * width / rect.width;
+      var i = shared ? 0 : clamp(Math.floor((pos - start) / slot), 0, n - 1);
+      if (locked(i) || pos < start) { return; }
+      if ((e.clientY - rect.top) * 230 > (bottom + 7) * rect.height) { focus(i); return; }
+      drag = { id: e.pointerId, i: i };
+      svg.setPointerCapture(e.pointerId);
+      preview(e);
+    });
+    svg.addEventListener('pointermove', function (e) { if (drag && drag.id === e.pointerId) { preview(e); } });
+    svg.addEventListener('pointerup', function (e) {
+      if (!drag || drag.id !== e.pointerId) { return; }
+      preview(e);
+      var d = drag;
+      drag = null;
+      write(boxes[d.i], d.value);
+      focus(d.i);
+    });
+    function cancel(e) { if (drag && drag.id === e.pointerId) { drag = null; sync(); } }
+    svg.addEventListener('pointercancel', cancel);
+    svg.addEventListener('lostpointercapture', cancel);
+    boxes.forEach(function (box, i) { box.addEventListener('focus', function () { focus(i); }); });
+    if (observed.length || given) {
+      var key = make('div', 'stem-series-key');
+      key.append(make('span', '', given ? t('Given cumulative probability') : t('Observed')),
+        make('span', '', given ? t('Your probabilities') : t('Your expected counts')));
+      panel.insertBefore(key, bar);
+    }
+    root.prepend(panel);
+    probabilityWidget(root, sync, boxes.concat(xs, observed.filter(function (el) { return typeof el !== 'number'; })));
+  }
+
   function fillTable(table) {
     if (!table.rows.length) { return; }
     table.classList.add('stats');
@@ -1033,6 +1390,55 @@
       }
     });
     alignTable(table);
+  }
+
+  // Keep the original radio groups as the actual controls. The two statements
+  // reflect the student's choices independently, including an incomplete pair.
+  function hypotheses(root) {
+    var rows = Array.from(root.querySelectorAll('.stem-relation'));
+    var claim = root.querySelector('.stem-claim input[type="text"]');
+    var parameters = Array.from(root.querySelectorAll('.stem-parameter input[type="radio"]'));
+    var symbols = ['=', '≠', '≥', '<', '≤', '>'];
+    var names = [t('Equal to'), t('Not equal to'), t('Greater than or equal to'),
+      t('Less than'), t('Less than or equal to'), t('Greater than')];
+    var groups = rows.map(function (row) { return orderedPicks(row, symbols); });
+    if (rows.length !== 2 || !rows.every(function (row, i) {
+      return row.querySelector('.stem-operator') && groups[i] && groups[i][0].type === 'radio';
+    }) || groups[0][0].name === groups[1][0].name) { return; }
+
+    // Read the student's selected symbol, even when the options were shuffled
+    // or a saved response was restored before MathJax typeset its label.
+    var notation = new Map([['mu', 'μ'], ['p', 'p'], ['bar x', 'x̄'], ['hat p', 'p̂']]);
+    function parameter() {
+      var picked = parameters.find(function (input) { return input.checked; });
+      var label = picked && picked.labels[0];
+      if (!label) { return; }
+      var math = label.querySelector('[data-asciimath]');
+      return notation.get(math ? math.dataset.asciimath : label.textContent.split(',')[0].trim().replace(/`/g, ''));
+    }
+    var statements = rows.map(function (row, i) {
+      var op = row.querySelector('.stem-operator');
+      var list = groups[i][0].closest('ul.nomark');
+      if (list) { list.classList.add('stem-signs'); }
+      var lhs = row.querySelector('.stem-symbol');
+      var prompt = lhs && lhs.textContent;
+      var rhs = claim && row.querySelector('.stem-value');
+      var placeholder = rhs && rhs.textContent;
+      groups[i].forEach(function (radio, j) {
+        if (!radio.hasAttribute('aria-label')) { radio.setAttribute('aria-label', names[j]); }
+      });
+      return function (symbol) {
+        var selected = groups[i].findIndex(function (radio) { return radio.checked; });
+        op.textContent = selected < 0 ? '?' : symbols[selected];
+        op.classList.toggle('stem-filled', selected >= 0);
+        if (lhs) { lhs.textContent = symbol || prompt; }
+        if (rhs) { rhs.textContent = claim.value.trim() || placeholder; }
+      };
+    });
+    probabilityWidget(root, function () {
+      var symbol = parameter();
+      statements.forEach(function (update) { update(symbol); });
+    }, groups[0].concat(groups[1], parameters, claim ? [claim] : []));
   }
 
   /* ---------- continuous distributions ---------- */
@@ -1157,7 +1563,22 @@
     return ordered.every(Boolean) ? ordered : null;
   }
 
-  function pictureButtons(root, holder, names, inputs, preview, areas) {
+  // The sketch's fixed shading targets are schematic. Its labels, however,
+  // must agree with the student's interval, including after restoring an attempt.
+  function labelCuts(captions, bounds) {
+    var values = bounds.map(read);
+    var ordered = !values.includes(null) && values[0] < values[1];
+    captions.forEach(function (caption, i) {
+      var label = ordered ? String(Number(values[i].toPrecision(12))) : (i ? t('Upper') : t('Lower'));
+      caption.textContent = label;
+      if (label.length > 10) {
+        caption.setAttribute('textLength', 108);
+        caption.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+      } else { caption.removeAttribute('textLength'); }
+    });
+  }
+
+  function pictureButtons(root, holder, names, inputs, preview, areas, bounds) {
     var bar = make('div', 'stem-regions');
     var group = inputs[0].closest('[id^=qnwrap]');
     if (group && group.hasAttribute('aria-label')) {
@@ -1177,19 +1598,35 @@
     });
     holder.appendChild(bar);
     root.prepend(holder);
+    var captions = bounds && holder.querySelectorAll('svg text');
     probabilityWidget(root, function () {
+      if (bounds) { labelCuts(captions, bounds); }
       inputs.forEach(function (input, i) {
         buttons[i].setAttribute('aria-pressed', String(input.checked));
         buttons[i].disabled = input.disabled;
         mirror(input, buttons[i]);
         if (areas) { areas[i].classList.toggle('stem-shaded', input.checked); }
       });
-    }, inputs);
+    }, inputs.concat(bounds || []));
   }
 
   function density(root) {
     var data = root.dataset;
     var cuts = data.cuts === undefined ? [] : data.cuts.split('|').map(function (v) { return plotNumber(v); });
+    var bounds;
+    if (data.bounds !== undefined) {
+      if (!data.bounds || cuts.length || !['normal', 't'].includes(data.kind)) { return; }
+      var linked = Array.from(root.closest('.question').querySelectorAll('.stem-interval[data-bounds]'))
+        .filter(function (el) { return el.dataset.bounds === data.bounds; });
+      if (linked.length !== 1) { return; }
+      bounds = Array.from(linked[0].querySelectorAll('input[type="text"]'));
+      if (bounds.length !== 2) { return; }
+      cuts = [-1.6, 1.6];
+      if (data.kind === 'normal') {
+        var center = plotNumber(data.mean, 0), spread = plotNumber(data.sd, 1);
+        cuts = cuts.map(function (z) { return center + z * spread; });
+      }
+    }
     var model = densityModel(data, cuts);
     if (!model) { return; }
     var holder = make('div', 'stem-curve');
@@ -1200,7 +1637,10 @@
         ((data.shade === 'middle' || data.shade === 'tails') && cuts.length !== 2))) { return; }
       curve(holder, model, cuts, shade[data.shade] || [], false);
       root.prepend(holder);
-      root.dataset.stem = '1';
+      if (bounds) {
+        var captions = holder.querySelectorAll('svg text');
+        probabilityWidget(root, function () { labelCuts(captions, bounds); }, bounds);
+      } else { root.dataset.stem = '1'; }
       return;
     }
     if (!cuts.length || data.shade) { return; }
@@ -1214,7 +1654,7 @@
       var region = plot.breaks.filter(function (v) { return px >= v; }).length;
       if (!inputs[region].disabled) { inputs[region].click(); }
     });
-    pictureButtons(root, holder, names, inputs, null, plot.paths);
+    pictureButtons(root, holder, names, inputs, null, plot.paths, bounds);
   }
 
   function tails(root) {
@@ -1237,10 +1677,226 @@
 
   /* ---------- numerical scales ---------- */
 
+  function dotStrip(group, values, x) {
+    var pixels = values.map(x).sort(function (a, b) { return a - b; });
+    var gap = 10, rows, spots;
+    // Stack neighbors instead of hiding repeated observations behind one dot.
+    do {
+      rows = [];
+      spots = pixels.map(function (px) {
+        var row = rows.findIndex(function (last) { return px >= last + gap; });
+        if (row === -1) { row = rows.length; }
+        rows[row] = px;
+        return row;
+      });
+      if (rows.length * gap <= 76) { break; }
+      gap *= 0.8;
+    } while (gap > 0.25);
+    pixels.forEach(function (px, i) {
+      draw(group, 'circle', { cx: px, cy: 23 - gap * spots[i], r: gap * 0.43, 'class': 'stem-dot' });
+    });
+  }
+
+  function markers(root) {
+    var boxes = numberFields(root);
+    if (root.dataset.inputs) {
+      boxes = [];
+      if (!root.dataset.inputs.split('|').every(function (name) {
+        var result = sourceFields(root, name);
+        if (result.length !== 1) { return false; }
+        boxes.push(result[0]);
+        return true;
+      })) { return; }
+    }
+    responseScale(root, boxes);
+  }
+
+  // A count has no stored set of point identities. After a typed answer or a
+  // restore, show the saved number and never invent which observations it meant.
+  function observations(root) {
+    var values = (root.dataset.points || '').split(',').map(function (s) { return plotNumber(s); });
+    var boxes = numberFields(root);
+    if (boxes.length !== 1 || values.length < 2 || values.length > 200 || !values.every(Number.isFinite)) { return; }
+    var box = boxes[0], chosen = new Set(), drag = null;
+    var lo = Math.min.apply(null, values), hi = Math.max.apply(null, values);
+    if (!(hi > lo)) { return; }
+    var panel = make('div', 'stem-editor stem-range stem-observation-panel');
+    var head = make('div', 'stem-editor-head'), note = make('span', 'stem-editor-help');
+    var state = make('strong', 'stem-selection-size');
+    state.setAttribute('role', 'status');
+    head.appendChild(note);
+    var clear = action(head, t('Clear'), 'stem-clear', function () {
+      chosen.clear();
+      write(box, null);
+      sync();
+    });
+    panel.appendChild(head);
+    var width = 480, left = 50, right = width - left;
+    var svg = draw(panel, 'svg', { 'aria-hidden': true });
+    var details = make('details', 'stem-observation-list');
+    var list = make('div');
+    details.append(make('summary', '', t('Select individual observations')), list);
+    panel.append(state, details);
+    function locked() { return box.readOnly || box.disabled; }
+    function across(v) { return left + (right - left) * (v - lo) / (hi - lo); }
+    // Use exact x coordinates, stacking close or repeated observations.
+    var rows = [], points = [];
+    values.map(function (v, i) { return { x: across(v), i: i }; }).sort(function (a, b) { return a.x - b.x; }).forEach(function (p) {
+      var row = rows.findIndex(function (last) { return p.x > last + 15; });
+      if (row === -1) { row = rows.length; }
+      rows[row] = p.x;
+      p.row = row;
+      points[p.i] = p;
+    });
+    var base = Math.max(107, rows.length * 17 + 18);
+    svg.setAttribute('viewBox', '0 0 ' + width + ' ' + (base + 39));
+    draw(svg, 'path', { d: 'M' + left + ' ' + base + 'H' + right, 'class': 'stem-baseline' });
+    [lo, (hi + lo) / 2, hi].forEach(function (v) {
+      draw(svg, 'text', { x: across(v), y: base + 25 }, v.toLocaleString());
+    });
+    var brush = draw(svg, 'rect', { y: 3, height: base - 3, 'class': 'stem-brush' });
+    function toggle(i) {
+      if (locked()) { return; }
+      if (chosen.has(i)) { chosen.delete(i); } else { chosen.add(i); }
+      write(box, String(chosen.size));
+      sync();
+    }
+    points.forEach(function (p, i) {
+      p.y = base - 14 - 17 * p.row;
+      p.dot = draw(svg, 'circle', { cx: p.x, cy: p.y, r: 6.5 });
+      var caption = (i + 1) + ' · ' + values[i].toLocaleString();
+      draw(p.dot, 'title', {}, caption);
+      p.button = action(list, caption, '', function () { toggle(i); });
+    });
+    function paint(set) {
+      points.forEach(function (p, i) {
+        p.dot.classList.toggle('stem-complete', set.has(i));
+        p.button.setAttribute('aria-pressed', String(set.has(i)));
+        p.button.disabled = locked();
+      });
+    }
+    function sync() {
+      var count = read(box);
+      if (count !== chosen.size) { chosen.clear(); }
+      paint(chosen);
+      brush.setAttribute('width', 0);
+      clear.disabled = locked() || !box.value;
+      panel.classList.toggle('stem-locked', locked());
+      note.textContent = locked() ? t('Submitted count') : t('Drag across a range or tap individual points.');
+      state.textContent = t('Count') + ' · ' + (count === null ? '—' : count) +
+        (count && !chosen.size ? ' · ' + t('Only the count is saved.') : '');
+    }
+    function preview(e) {
+      var rect = svg.getBoundingClientRect();
+      var x = width * (e.clientX - rect.left) / rect.width;
+      if (drag.start === undefined) { drag.start = x; }
+      if (Math.abs(drag.start - x) < 5) {
+        drag.points = null;
+        var y = (base + 39) * (e.clientY - rect.top) / rect.height;
+        var near = 16;
+        drag.nearest = null;
+        points.forEach(function (p, i) {
+          var distance = Math.hypot(x - p.x, y - p.y);
+          if (distance < near) { drag.nearest = i; near = distance; }
+        });
+        sync();
+        return;
+      }
+      var a = Math.min(x, drag.start), b = Math.max(x, drag.start);
+      brush.setAttribute('x', a);
+      brush.setAttribute('width', b - a);
+      drag.points = new Set();
+      points.forEach(function (p, i) { if (a <= p.x && p.x <= b) { drag.points.add(i); } });
+      paint(drag.points);
+      state.textContent = t('Count') + ' · ' + drag.points.size;
+    }
+    svg.addEventListener('pointerdown', function (e) {
+      if (drag || locked() || e.button !== 0) { return; }
+      drag = { id: e.pointerId };
+      svg.setPointerCapture(e.pointerId);
+      preview(e);
+    });
+    svg.addEventListener('pointermove', function (e) { if (drag && drag.id === e.pointerId) { preview(e); } });
+    svg.addEventListener('pointerup', function (e) {
+      if (!drag || drag.id !== e.pointerId) { return; }
+      preview(e);
+      var result = drag;
+      drag = null;
+      if (!locked() && result.points) {
+        chosen = result.points;
+        write(box, String(chosen.size));
+      } else if (result.nearest !== null && !result.points) { toggle(result.nearest); }
+      sync();
+    });
+    function cancel(e) { if (drag && drag.id === e.pointerId) { drag = null; sync(); } }
+    svg.addEventListener('pointercancel', cancel);
+    svg.addEventListener('lostpointercapture', cancel);
+    root.prepend(panel);
+    probabilityWidget(root, sync, boxes);
+  }
+
+  // Highlighting bins is scratch work. The submitted percentage or count is
+  // always chosen independently on its own scale.
+  function bins(root) {
+    var data = root.dataset;
+    var edges = (data.edges || '').split('|').map(function (v) { return plotNumber(v); });
+    var frequencies = (data.frequencies || '').split('|').map(function (v) { return plotNumber(v); });
+    var n = frequencies.length, max = Math.max.apply(null, frequencies);
+    if (n < 2 || n > 20 || edges.length !== n + 1 || !(max > 0) ||
+        !frequencies.every(function (v) { return Number.isInteger(v) && v >= 0; }) ||
+        !edges.every(function (v, j) {
+          return Number.isFinite(v) && (!j || (v > edges[j - 1] && Math.abs(v - edges[j - 1] - edges[1] + edges[0]) < 1e-7));
+        })) { return; }
+    var panel = make('div', 'stem-editor stem-range stem-bin-panel');
+    var head = make('div', 'stem-editor-head');
+    head.appendChild(make('span', 'stem-editor-help', t('Highlight the bins to use. Set each answer separately.')));
+    var clear = action(head, t('Clear highlights'), 'stem-clear', function () {
+      buttons.forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
+      sync();
+    });
+    var graph = make('div', 'stem-bin-plot');
+    var keys = make('div', 'stem-bin-edges');
+    edges.forEach(function (v) { keys.appendChild(make('span', '', v)); });
+    var chart = make('div', 'stem-bin-frame');
+    chart.append(graph, keys);
+    graph.style.minWidth = keys.style.minWidth = (n * 28) + 'px';
+    var details = make('details', 'stem-observation-list');
+    var list = make('div');
+    details.append(make('summary', '', t('Select bins by range')), list);
+    panel.append(head, chart, details);
+    var choices = [];
+    var buttons = frequencies.map(function (v, i) {
+      var button = action(graph, '', 'stem-bin', function () {
+        button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
+        sync();
+      });
+      var label = edges[i] + ' – ' + edges[i + 1] + ', ' + t('frequency') + ' ' + v;
+      button.setAttribute('aria-label', label);
+      button.title = label;
+      button.setAttribute('aria-pressed', 'false');
+      choices.push(action(list, label, 'stem-bin-choice', function () { button.click(); }));
+      var bar = make('span');
+      bar.style.height = (v / max * 80) + '%';
+      button.append(make('strong', '', v), bar);
+      return button;
+    });
+    function sync() {
+      buttons.forEach(function (b, i) { choices[i].setAttribute('aria-pressed', b.getAttribute('aria-pressed')); });
+      clear.disabled = !buttons.some(function (b) { return b.getAttribute('aria-pressed') === 'true'; });
+    }
+    root.prepend(panel);
+    sync();
+    root.setAttribute('data-stem', '1');
+  }
+
   function numberLine(root) {
     var lo = plotNumber(root.dataset.min), hi = plotNumber(root.dataset.max), step = plotNumber(root.dataset.step, 1);
     var n = Math.round((hi - lo) / step);
-    var fields = root.querySelectorAll('input[type="text"]');
+    var fields = root.dataset.input ? sourceFields(root, root.dataset.input) : numberFields(root);
+    if (root.hasAttribute('data-precision') && fields.length === 1) {
+      responseScale(root, [fields[0]]);
+      return;
+    }
     if (fields.length !== 1 || !(n > 0 && n <= 200 && step > 0 && Math.abs(n * step - hi + lo) < step * 1e-6)) { return; }
     var input = fields[0];
     var holder = make('div', 'stem-scale');
@@ -1308,9 +1964,743 @@
     probabilityWidget(root, sync, [input]);
   }
 
+  // A distribution on a ruler uses the same units as its answers. Cache the
+  // outline at the current zoom, then fill only the part between the two grips.
+  function rulerCurve(plot) {
+    var area = draw(plot, 'path', { 'class': 'stem-area stem-shaded' });
+    var line = draw(plot, 'path', { 'class': 'stem-curve-line' });
+    var points, left, right;
+    function point(x) { return x.toFixed(2) + ' ' + points[Math.round(180 * (x - left) / (right - left))]; }
+    return {
+      scale: function (model, min, max, a, b) {
+        points = [];
+        if (!model) { line.setAttribute('d', ''); return; }
+        left = a;
+        right = b;
+        var path = '';
+        for (var j = 0; j <= 180; j++) {
+          points.push((42 - 90 * model.y(min + (max - min) * j / 180)).toFixed(2));
+          path += (j ? 'L' : 'M') + point(a + (b - a) * j / 180);
+        }
+        line.setAttribute('d', path);
+      },
+      shade: function (regions) {
+        var path = '';
+        regions.forEach(function (range) {
+          var a = Math.max(left, range[0]), b = Math.min(right, range[1]);
+          if (!points.length || !(b > a)) { return; }
+          path += 'M' + a + ' 42L' + point(a);
+          for (var j = 1; j < 180; j++) {
+            var px = left + (right - left) * j / 180;
+            if (px > a && px < b) { path += 'L' + point(px); }
+          }
+          path += 'L' + point(b) + 'V42Z';
+        });
+        area.setAttribute('d', path);
+      }
+    };
+  }
+
+  // Parameters that are also questions come from ordinary, separately graded
+  // fields. A missing parameter leaves the scale usable without a curve.
+  function referenceModel(root, single) {
+    var data = root.dataset, fields = {}, controls = [], tails = [];
+    var series = sourceElement(root, data.modelFrom);
+    var choices = series ? picks(series) : [];
+    var selected = data.kind === 'selected';
+    if (selected && (choices.length < 2 || !choices.every(function (choice) {
+      return choice.type === 'radio' && choice.name === choices[0].name &&
+        choice.labels[0] && choice.labels[0].querySelectorAll('[data-model]').length === 1;
+    }))) { return; }
+    var n = plotNumber(data.n, 1);
+    var symmetric = data.kind === 'normal' || data.kind === 't';
+    if ((!single && (!symmetric || data.shade)) || !Number.isInteger(n) || n < 1 ||
+        (data.shade && !['left', 'right', 'tails', 'choice'].includes(data.shade)) ||
+        (data.shade === 'tails' && !symmetric) ||
+        (['chi', 'f', 'exponential'].includes(data.kind) && plotNumber(data.min) < 0)) { return; }
+    if (!['normal', 't', 'f', 'chi', 'uniform', 'exponential', 'selected'].includes(data.kind)) { return; }
+    var params = { normal: ['mean', 'sd'], t: ['df'], chi: ['df'], f: ['df', 'df2'], exponential: ['rate'],
+      uniform: [], selected: ['mean', 'sd', 'df', 'df2'] }[data.kind];
+    if (!params.every(function (key) {
+      var source = data[key + 'From'];
+      if (!source) { return true; }
+      var matches = sourceFields(root, source);
+      if (matches.length !== 1 || data[key] !== undefined || root.contains(matches[0])) { return false; }
+      fields[key] = matches[0];
+      controls.push(matches[0]);
+      return true;
+    })) { return; }
+    function currentChoice() {
+      var current = choices.find(function (el) { return el.checked; });
+      return current && current.labels[0].querySelector('[data-model]').dataset;
+    }
+    function get() {
+      var options = { kind: data.kind, min: data.min, max: data.max };
+      params.forEach(function (key) { options[key] = fields[key] ? fields[key].value : data[key]; });
+      if (selected) {
+        var picked = currentChoice();
+        if (!picked) { return; }
+        options.kind = picked.model;
+        params.forEach(function (key) {
+          if (picked[key] !== undefined) { options[key] = picked[key]; }
+        });
+        if (['chi', 'f'].includes(options.kind) && plotNumber(data.min) < 0) { return; }
+        if (!['normal', 't', 'chi', 'f'].includes(options.kind)) { return; }
+      }
+      if (options.kind === 'normal') { options.sd = String(plotNumber(options.sd, 1) / Math.sqrt(n)); }
+      return densityModel(options, []);
+    }
+    if (!selected && !controls.length && !get()) { return; }
+    if (data.shade === 'choice') {
+      var group = Array.from(root.closest('.question').querySelectorAll('.stem-tail')).filter(function (el) {
+        return !data.tail || el.dataset.tail === data.tail;
+      });
+      if (group.length !== 1) { return; }
+      tails = orderedPicks(group[0], ['Left tail', 'Right tail', 'Two tails']);
+      if (!tails || tails[0].type !== 'radio') { return; }
+    }
+    return {
+      inputs: controls.concat(tails, choices),
+      get: get,
+      hint: function () {
+        var picked = selected && currentChoice();
+        if (selected && !picked) { return t('Choose a distribution to preview its curve.'); }
+        if (picked && picked.model === 'scale') { return t('This choice uses the scale without a curve.'); }
+        return t('Enter the distribution parameters to preview the curve.');
+      },
+      regions: function (v, x) {
+        var side = tails.length ? ['left', 'right', 'tails'][tails.findIndex(function (el) { return el.checked; })] : data.shade;
+        if (side === 'left') { return [[-Infinity, x(v)]]; }
+        if (side === 'right') { return [[x(v), Infinity]]; }
+        var picked = selected && currentChoice();
+        var kind = picked ? picked.model : data.kind;
+        if (side === 'tails' && (kind === 'normal' || kind === 't')) {
+          var center = kind === 't' ? 0 : picked && picked.mean !== undefined ? plotNumber(picked.mean) :
+            fields.mean ? read(fields.mean) : plotNumber(data.mean, 0);
+          var offset = Math.abs(v - center);
+          return [[-Infinity, x(center - offset)], [x(center + offset), Infinity]];
+        }
+        return [];
+      }
+    };
+  }
+
+  // The reference is a target margin, never the n that attains it. A survey
+  // uses percentage points on both the curve and the target line.
+  function planning(root) {
+    var d = root.dataset, target = plotNumber(d.goal), other = plotNumber(d.compare, target);
+    var levels = { 80: 1.2815515655446, 90: 1.64485362695147, 93: 1.8119106729526,
+      95: 1.95996398454005, 98: 2.32634787404084, 99: 2.5758293035489 };
+    var z = d.critical === undefined ? levels[plotNumber(d.level)] : plotNumber(d.critical);
+    var sigma = plotNumber(d.sigma), survey = d.sigma === undefined;
+    var source = sourceElement(root, d.proportionFrom);
+    var fields = sourceFields(root, d.proportionFrom);
+    var radios = source ? picks(source) : [];
+    if (!(z > 0 && target > 0 && other > 0) || (d.level && d.critical) ||
+        [d.proportion, d.proportionFrom, d.sigma].filter(function (v) { return v !== undefined; }).length !== 1 ||
+        plotNumber(d.min) !== 1 || plotNumber(d.max) > 1e6 || plotNumber(d.step) !== 1 ||
+        (d.proportionFrom && (!source || (radios.length ? fields.length || radios.length < 2 || radios.some(function (r) {
+          return r.type !== 'radio' || r.name !== radios[0].name || !r.labels[0];
+        }) : fields.length !== 1 || root.contains(fields[0])))) ||
+        (!survey && !(sigma > 0)) || (survey && !source && !(plotNumber(d.proportion) > 0 && plotNumber(d.proportion) < 1))) { return; }
+    var caption = make('div', 'stem-planning-note');
+    var units = survey ? ' ' + t('percentage points') : '';
+    var targetLabel = make('span', '', t('Target') + ' ' + target + units);
+    var readout = make('strong');
+    caption.append(targetLabel, readout);
+    var path, goal, secondary, dot, guide, factor, max, min, last, left, right;
+    function chosen() {
+      if (!source) { return plotNumber(d.proportion); }
+      if (fields.length) { return read(fields[0]); }
+      var selected = radios.find(function (el) { return el.checked; });
+      if (!selected) { return null; }
+      var value = selected.labels[0].querySelector('[data-proportion]');
+      return plotNumber(value ? value.dataset.proportion : optionLabel(selected));
+    }
+    function y(v) { return 42 - 90 * clamp(v / max, 0, 1); }
+    function x(n) { return left + (n - min) * (right - left) / (last - min); }
+    function margin(n) { return factor / Math.sqrt(n); }
+    return {
+      inputs: fields.concat(radios),
+      mount: function (plot, panel) {
+        panel.prepend(caption);
+        path = draw(plot, 'path', { 'class': 'stem-curve-line' });
+        goal = draw(plot, 'path', { 'class': 'stem-target' });
+        if (d.compare) {
+          secondary = draw(plot, 'path', { 'class': 'stem-other-target' });
+          caption.appendChild(make('span', '', t('Other target') + ' ' + other + units));
+        }
+        guide = draw(plot, 'path', { 'class': 'stem-guide' });
+        dot = draw(plot, 'circle', { r: 5, 'class': 'stem-complete' });
+      },
+      scale: function (a, b, l, r) {
+        min = a; last = b; left = l; right = r;
+        var p = chosen();
+        factor = survey ? (p > 0 && p < 1 ? 100 * z * Math.sqrt(p * (1 - p)) : null) : z * sigma;
+        max = 2.5 * Math.max(target, other);
+        goal.setAttribute('d', 'M' + l + ' ' + y(target) + 'H' + r);
+        if (secondary) { secondary.setAttribute('d', 'M' + l + ' ' + y(other) + 'H' + r); }
+        var line = '';
+        if (factor) {
+          // Clip high margins at the frame edge, without suggesting a plateau.
+          var first = Math.max(min, Math.pow(factor / max, 2));
+          if (first < last) {
+            for (var i = 0; i <= 180; i++) {
+              var n = first + (last - first) * i / 180;
+              line += (i ? 'L' : 'M') + x(n).toFixed(2) + ' ' + y(margin(n)).toFixed(2);
+            }
+          }
+        }
+        path.setAttribute('d', line);
+      },
+      paint: function (v) {
+        var valid = factor && Number.isInteger(v) && v >= 1;
+        var visible = valid && v >= min && v <= last && margin(v) <= max;
+        dot.style.display = visible ? '' : 'none';
+        guide.setAttribute('d', visible ? 'M' + x(v) + ' ' + y(margin(v)) + 'V42' : '');
+        if (visible) {
+          dot.setAttribute('cx', x(v));
+          dot.setAttribute('cy', y(margin(v)));
+        }
+        readout.textContent = !factor ? (radios.some(function (r) { return r.checked; }) ?
+          t('This choice has no numerical estimate. You can still set a sample size.') :
+          t('Choose or enter a planning proportion above.')) :
+          valid ? t('Margin') + ' ≈ ' + Number(margin(v).toPrecision(6)) + units : t('Set a whole sample size.');
+      }
+    };
+  }
+
+  function comparison(data) {
+    var panel = make('div', 'stem-comparison');
+    var widths = data.widths && data.widths.split('|').map(function (s) { return plotNumber(s); });
+    var inside = plotNumber(data.inside), total = plotNumber(data.total);
+    if (widths && widths.length === 2 && widths.every(function (w) { return w > 0; })) {
+      widths.forEach(function (w, i) {
+        var row = make('div');
+        row.appendChild(make('span', '', (i ? t('Comparison') : t('Reference')) + ' · ±' + w));
+        var line = make('i');
+        line.style.width = (w / Math.max.apply(null, widths) * 92) + '%';
+        row.appendChild(line);
+        panel.appendChild(row);
+      });
+    } else if (!widths && Number.isInteger(inside) && Number.isInteger(total) && inside >= 0 && inside <= total && total > 0 && total <= 200) {
+      var strip = make('div', 'stem-frequencies');
+      strip.setAttribute('aria-hidden', 'true');
+      for (var i = 0; i < total; i++) { strip.appendChild(make('i', i < inside ? 'stem-in' : '')); }
+      panel.append(make('span', '', t('Inside') + ' ' + inside + ' · ' + t('Total') + ' ' + total), strip);
+    } else { return; }
+    return panel;
+  }
+
+  function normalDraw() {
+    return Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+  }
+
+  function sampling(root) {
+    var fields = numberFields(root), d = root.dataset, center = d.center === '1';
+    var mu = plotNumber(d.mean), sd = plotNumber(d.sd), step = plotNumber(d.step), n = plotNumber(d.n);
+    var points = d.points && d.points.split(',').map(function (s) { return plotNumber(s); });
+    if (fields.length !== (center ? 2 : 1) || !(sd > 0) || !Number.isFinite(mu) ||
+        !Number.isInteger(n) || n < 2 || n > 500 || !(step > 0 && Math.abs(1 / step - Math.round(1 / step)) < 1e-6) ||
+        (points && (points.length < 2 || points.length > 200 || !points.every(Number.isFinite))) ||
+        (d.population && (d.population !== 'positive' || mu <= 0 || points))) { return; }
+    var unit = Math.max(step, Math.pow(10, Math.floor(Math.log10(sd))));
+    var radius = Math.ceil(3 * sd / unit) * unit;
+    var plot = { min: String(mu - radius), max: String(mu + radius), step: d.step, mode: center ? 'estimate' : 'distance' };
+    if (!center) { plot.marker = d.mean; }
+    // For positive quantities use a lognormal example with the stated mean and
+    // standard deviation. When actual observations are given, resample those.
+    var variance = d.population ? Math.log1p(Math.pow(sd / mu, 2)) : 0;
+    function sample() {
+      var sum = 0;
+      for (var i = 0; i < n; i++) {
+        if (points) { sum += points[Math.floor(Math.random() * points.length)]; }
+        else if (variance) { sum += mu * Math.exp(Math.sqrt(variance) * normalDraw() - variance / 2); }
+        else { sum += mu + sd * normalDraw(); }
+      }
+      return sum / n;
+    }
+    responseScale(root, fields, {
+      plot: plot, draw: sample, size: n, mean: mu, sd: sd,
+      prompt: points ? t('Resample the listed observations with replacement.') :
+        variance ? t('Try a positive, lognormal population with the given mean and spread.') :
+          t('Try a normal population with the given mean and spread.')
+    });
+  }
+
+  function trialModel(d) {
+    var n = plotNumber(d.trials), faces = plotNumber(d.faces), above = d.above !== undefined;
+    var cut = plotNumber(above ? d.above : d.below);
+    if (above === (d.below !== undefined) || !Number.isInteger(n) || n < 1 || n > 1000 || n !== plotNumber(d.max) ||
+        plotNumber(d.min) !== 0 || plotNumber(d.step) !== 1 || !Number.isInteger(faces) || faces < 2 || faces > 100 ||
+        !(cut >= 1 && cut <= faces)) { return; }
+    return {
+      discrete: true, size: n,
+      prompt: t('Each run counts hits in a new set of fair trials.'),
+      draw: function () {
+        var hits = 0;
+        for (var i = 0; i < n; i++) {
+          var face = 1 + Math.floor(Math.random() * faces);
+          if (above ? face > cut : face < cut) { hits++; }
+        }
+        return hits;
+      }
+    };
+  }
+
+  // Simulations use no answer boxes of their own. They can only read a
+  // prediction, so rerunning the experiment cannot overwrite a submission.
+  function experiment(model, panel, plot, ready) {
+    var controls = make('div', 'stem-experiment-controls');
+    var info = make('span', 'stem-editor-help', model.prompt + ' ' + t('Sample size') + ' ' + model.size + '.');
+    var results = make('div', 'stem-experiment-results');
+    results.setAttribute('role', 'status');
+    var layer = draw(plot, 'g', { 'class': 'stem-trial-plot' });
+    var values = [], lo, hi, left, right;
+    function x(v) { return left + (v - lo) / (hi - lo) * (right - left); }
+    function render() {
+      layer.replaceChildren();
+      if (!model.discrete) {
+        var a = x(model.mean - model.sd), b = x(model.mean + model.sd);
+        var span = 'M' + Math.max(a, left) + ' 16H' + Math.min(b, right);
+        if (a > left) { span += 'M' + a + ' 11v10'; }
+        if (b < right) { span += 'M' + b + ' 11v10'; }
+        if (a <= right && b >= left) { draw(layer, 'path', { d: span, 'class': 'stem-given' }); }
+      }
+      var enabled = ready();
+      controls.querySelectorAll('.stem-run').forEach(function (b) { b.disabled = !enabled; });
+      reset.disabled = !values.length;
+      if (!values.length) {
+        results.textContent = enabled ? t('Compare your prediction with a simulation. Only your prediction is graded.') :
+          t('Enter a prediction to run the simulation.');
+        return;
+      }
+      var bins = model.discrete ? Math.min(101, hi - lo + 1) : 40;
+      var counts = Array(bins).fill(0);
+      var outside = 0;
+      var spacing = (right - left) / (model.discrete ? bins - 1 : bins);
+      values.forEach(function (v) {
+        if (v < lo || v > hi) { outside++; return; }
+        var i = (x(v) - left) / spacing;
+        counts[model.discrete ? Math.round(i) : Math.min(bins - 1, Math.floor(i))]++;
+      });
+      var peak = Math.max.apply(null, counts);
+      counts.forEach(function (count, i) {
+        if (!count) { return; }
+        var h = 55 * count / peak;
+        draw(layer, 'rect', { x: left + (i - (model.discrete ? 0.5 : 0)) * spacing,
+          y: 7 - h, width: Math.max(1, spacing - 0.6), height: h, 'class': 'stem-trial-bin' });
+      });
+      var latest = values.slice(-5).map(function (v) { return Number(v.toPrecision(4)); });
+      results.textContent = (model.discrete ? t('Runs') : t('Samples')) + ' ' + values.length + ' · ' +
+        (model.discrete ? t('Recent hit counts') : t('Recent means')) + ' ' + latest.join(', ') +
+        (outside ? ' · ' + t('Outside the view') + ' ' + outside : '');
+    }
+    function run(n) {
+      if (!ready()) { return; }
+      for (var i = 0; i < n; i++) { values.push(model.draw()); }
+      if (values.length > 2000) { values = values.slice(-2000); }
+      render();
+    }
+    controls.appendChild(info);
+    action(controls, model.discrete ? t('Run once') : t('10 samples'), 'stem-run', function () { run(model.discrete ? 1 : 10); });
+    action(controls, model.discrete ? t('Run 50') : t('100 samples'), 'stem-run', function () { run(model.discrete ? 50 : 100); });
+    var reset = action(controls, t('Start over'), 'stem-reset', function () { values = []; render(); });
+    panel.append(controls, results);
+    return {
+      scale: function (a, b, l, r) { lo = a; hi = b; left = l; right = r; render(); },
+      sync: function () {
+        if (!ready()) { values = []; }
+        render();
+      }
+    };
+  }
+
+  function stepKey(e) {
+    if (e.altKey || e.metaKey || e.ctrlKey) { return 0; }
+    return { ArrowLeft: -1, ArrowRight: 1, ArrowUp: 1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key] || 0;
+  }
+
+  // Keep the scale in integer stops. Hundreds of thousands of equally valid
+  // answers may share a few hundred screen pixels. Zoom and the step buttons
+  // resolve those stops without rounding them to the generic plot precision.
+  function responseScale(root, boxes, sample) {
+    var data = sample ? sample.plot : root.dataset;
+    var experimentModel = sample || (data.trials && trialModel(data));
+    if (data.trials && !experimentModel) { return; }
+    var lo = plotNumber(data.min), hi = plotNumber(data.max), step = plotNumber(data.step);
+    var span = (hi - lo) / step, count = Math.round(span);
+    var marker = plotNumber(data.marker);
+    var group = root.classList.contains('stem-marks');
+    var pair = !group && boxes.length === 2;
+    var vertical = data.orientation === 'vertical';
+    // A given interval can be reconstructed with a center and a margin.
+    // With a given center, just the (nonnegative) distance is submitted.
+    var estimate = data.mode === 'estimate' && pair;
+    var distance = data.mode === 'distance' && !pair;
+    var radius = estimate ? 1 : distance ? 0 : -1;
+    var bounds = pair && !estimate;
+    var model = data.kind && referenceModel(root, !pair && !distance && !group);
+    var fit = sourceElement(root, data.residualsFrom);
+    var coefficients = sourceFields(root, data.residualsFrom);
+    if (data.residualsFrom && (!fit || coefficients.length !== 2 || !fit.matches('.stem-scatter[data-x][data-y]'))) { return; }
+    var plan = data.goal && planning(root);
+    var compare = (data.widths || data.total) && comparison(data);
+    if ((data.goal && (!plan || model || vertical || boxes.length !== 1 || data.mode)) ||
+        ((data.widths || data.total) && (!compare || lo !== 0 || hi !== 100))) { return; }
+    if ((data.kind && (!model || estimate)) || (data.shade && !model) ||
+        (vertical && (pair || model || data.mode || data.points))) { return; }
+    if (!(step > 0 && count >= 1 && count <= 1e7 && Math.abs(span - count) < 1e-6) ||
+        (data.marker !== undefined && !(marker >= lo && marker <= hi)) ||
+        (data.mode && radius === -1) || (estimate && data.marker !== undefined) ||
+        (distance && !(marker > lo && marker < hi && Math.abs((marker - lo) / step - count / 2) < 1e-6 && !(count % 2))) ||
+        boxes.some(function (box) { return box.type !== 'text' || box.hasAttribute('data-mq'); })) { return; }
+
+    var names = pair ? [t('Lower'), t('Upper')] : [data.label || t('Your value')];
+    var labels = pair ? [t('Lower bound'), t('Upper bound')] : names;
+    if (estimate) { names = [t('Center'), t('Margin')]; labels = [t('Center'), t('Margin of error')]; }
+    if (distance) { names = labels = [data.label || t('Distance')]; }
+    if (sample) { names = labels = pair ? [t('Center'), t('Spread')] : [t('Spread')]; }
+    if (group) {
+      names = labels = (data.labels || '').split('|');
+      if (boxes.length < 2 || boxes.length > 5 || boxes.length !== labels.length || names.includes('') ||
+          new Set(boxes).size !== boxes.length || data.mode) { return; }
+    }
+    var active = 0, start = 0, length = count, width = 440, pad = 30;
+    var drag = null;
+    var panel = make('div', 'stem-range stem-editor');
+    var head = make('div', 'stem-editor-head');
+    var help = make('span', 'stem-editor-help');
+    var bar = make('div', 'stem-adjust');
+    var warning = make('div', 'stem-range-warning');
+    warning.setAttribute('role', 'status');
+    panel.append(head);
+    var svg = draw(panel, 'svg', { 'aria-hidden': true });
+    var lift = model || data.points || fit || plan || experimentModel ? 76 : 0;
+    var plot = draw(svg, 'g', { transform: 'translate(0 ' + lift + ')' });
+    var distribution = model && rulerCurve(plot);
+    var hasCurve = false;
+    if (plan) { plan.mount(plot, panel); }
+    if (compare) { panel.prepend(compare); }
+    var dots = data.points && data.points.split(',').map(function (s) { return plotNumber(s); });
+    if (dots && (dots.length > 200 || !dots.every(function (v) { return v >= lo && v <= hi; }))) { return; }
+    var region = (dots || fit) && distance && draw(plot, 'rect', { y: -55, height: 97, 'class': 'stem-band-area' });
+    var residuals = fit && draw(plot, 'g', {});
+    var scale = draw(plot, 'g', {});
+    var band = draw(plot, 'path', { 'class': 'stem-band' });
+    panel.append(bar, warning);
+    var simulation = experimentModel && experiment(experimentModel, panel, plot, function () {
+      var values = boxes.map(read);
+      if (experimentModel.discrete) { return Number.isInteger(values[0]) && values[0] >= lo && values[0] <= hi; }
+      return (!pair || values[0] !== null) && values[radius] > 0;
+    });
+    head.appendChild(help);
+    function locked(i) { return boxes[i].disabled || boxes[i].readOnly; }
+    function number(v) { return String(Number(v.toPrecision(12))); }
+    function value(k) {
+      var v = lo + step * k;
+      return Math.abs(v) < step * 1e-8 ? 0 : Number(number(v));
+    }
+    function index(v) { return (v - lo) / step; }
+    function limit(i) { return distance && i === radius ? count / 2 : count; }
+    function stop(i, v) { return i === radius ? v / step : index(v); }
+    function answer(i, k) { return i === radius ? Number(number(step * k)) : value(k); }
+    function positions(values) {
+      if (radius < 0) { return values; }
+      var center = estimate ? values[0] : marker;
+      var r = values[radius];
+      if (center === null || r === null || r < 0) { return [null, null]; }
+      return [center - r, center + r];
+    }
+    function selected(i) {
+      var values = boxes.map(read);
+      var v = i === radius ? positions(values)[1] : values[i];
+      return v === null ? start + length / 2 : index(v);
+    }
+    function x(k) { return pad + (width - pad * 2) * (k - start) / length; }
+    function atValue(v) { return x(index(v)); }
+    function redrawCurve() {
+      var curve = model.get();
+      hasCurve = !!curve;
+      distribution.scale(curve, value(start), value(start + length), pad, width - pad);
+    }
+    function redrawResiduals() {
+      residuals.replaceChildren();
+      var a = read(coefficients[0]), b = read(coefficients[1]);
+      if (a !== null && b !== null) {
+        var xs = coordinates(fit.dataset.x), ys = coordinates(fit.dataset.y);
+        var errors = xs.map(function (v, i) { return ys[i] - a - b * v; });
+        dotStrip(residuals, errors.filter(function (v) { return inView(index(v)); }), atValue);
+      }
+    }
+    function inView(k) { return k >= start - 1e-6 && k <= start + length + 1e-6; }
+    function ticks() {
+      svg.setAttribute('viewBox', vertical ? '0 0 174 ' + width : '0 0 ' + width + ' ' + (104 + lift));
+      if (vertical) { plot.setAttribute('transform', 'translate(0 ' + width + ') rotate(-90)'); }
+      scale.replaceChildren();
+      var first = value(start), last = value(start + length);
+      var chars = Math.max(number(first).length, number(last).length, number(step).length);
+      pad = Math.min(width / 4, Math.max(24, chars * 4.5 + 5));
+      if (distribution) { redrawCurve(); }
+      if (plan) { plan.scale(first, last, pad, width - pad); }
+      if (simulation) { simulation.scale(first, last, pad, width - pad); }
+      if (dots) { dotStrip(scale, dots.filter(function (v) { return v >= first && v <= last; }), atValue); }
+      if (fit) { redrawResiduals(); }
+      var gaps = Math.max(1, Math.min(6, Math.floor((width - 2 * pad) / (chars * 9 + 22))));
+      var spacing = Math.max(1, Math.round(tickStep(length, gaps)));
+      draw(scale, 'path', { d: 'M' + pad + ' 62H' + (width - pad), 'class': 'stem-baseline' });
+      function tick(k, major) {
+        draw(scale, 'path', { d: 'M' + x(k) + ' 62v' + (major ? 9 : 4), 'class': 'stem-baseline' });
+        if (major) {
+          var label = draw(scale, 'text', { x: x(k), y: 91 }, number(value(k)));
+          if (vertical) { label.setAttribute('transform', 'rotate(90 ' + x(k) + ' 91)'); }
+        }
+      }
+      tick(start, true);
+      tick(start + length, true);
+      var minor = spacing % 5 === 0 ? spacing / 5 : spacing % 2 === 0 ? spacing / 2 : spacing;
+      for (var k = minor; k < length; k += minor) {
+        tick(start + k, k % spacing === 0 && length - k >= length / gaps);
+      }
+      if (Number.isFinite(marker) && inView(index(marker))) {
+        var mx = x(index(marker));
+        draw(scale, 'path', { d: 'M' + mx + ' ' + (23 - lift) + 'V62', 'class': 'stem-cutoff' });
+        var note = draw(scale, 'text', { x: mx, y: 16 - lift, 'class': 'stem-reference' }, number(marker));
+        if (vertical) { note.setAttribute('transform', 'rotate(90 ' + mx + ' 16)'); }
+      }
+      if (estimate && !sample) {
+        draw(scale, 'path', { d: 'M' + pad + ' 17H' + (width - pad) + (start === 0 ? 'M' + pad + ' 12v10' : '') +
+          (start + length === count ? 'M' + (width - pad) + ' 12v10' : ''), 'class': 'stem-given' });
+      }
+    }
+    function view(center, size) {
+      length = size;
+      start = clamp(Math.round(center - size / 2), 0, count - size);
+      ticks();
+    }
+    function focus(i) {
+      active = i;
+      var k = selected(i);
+      if (!inView(k)) { view(k, length); }
+      sync();
+    }
+    var zoom = action(head, t('Zoom in'), 'stem-zoom', function () {
+      view(selected(active), Math.max(40, Math.ceil(length / 10)));
+      sync();
+    });
+    var full = action(head, t('Full scale'), 'stem-full', function () { view(0, count); sync(); });
+    var clear = action(head, t('Clear'), 'stem-clear', function () {
+      drag = null;
+      boxes.forEach(function (box) { write(box, null); });
+      view(0, count);
+      focus(Math.max(0, boxes.findIndex(function (_, i) { return !locked(i); })));
+    });
+    function put(i, k) {
+      if (locked(i)) { return; }
+      write(boxes[i], number(answer(i, clamp(k, 0, limit(i)))));
+    }
+    function move(i, delta) {
+      if (locked(i)) { return; }
+      var v = read(boxes[i]);
+      var k = v === null ? (delta > 0 ? 0 : limit(i)) : Math.round(stop(i, v)) + delta;
+      put(i, k);
+      focus(i);
+    }
+    var less = action(bar, '−', 'stem-less', function () { move(active, -1); });
+    function handle(center) {
+      var g = draw(plot, 'g', { 'class': center ? 'stem-center' : 'stem-grip' });
+      draw(g, 'path', { d: 'M0 42V62', 'class': 'stem-guide' });
+      var point = draw(g, 'circle', { cy: 42, r: 9, 'class': 'stem-complete' });
+      return function (v, i) {
+        var visible = v !== null && inView(index(v));
+        g.style.display = visible ? '' : 'none';
+        if (visible) { g.setAttribute('transform', 'translate(' + x(index(v)) + ' 0)'); }
+        point.classList.toggle('stem-active', active === i);
+        mirror(boxes[i], point);
+      };
+    }
+    var left = radius >= 0 ? handle() : null;
+    var ends = boxes.map(function (box, i) {
+      if (!box.hasAttribute('aria-labelledby') && !box.hasAttribute('aria-label')) {
+        box.setAttribute('aria-label', labels[i]);
+      }
+      var b = action(bar, names[i], 'stem-end', function () { focus(i); });
+      var output = make('strong');
+      b.appendChild(output);
+      b.addEventListener('keydown', function (e) {
+        if (e.altKey || e.metaKey || e.ctrlKey || locked(i)) { return; }
+        var delta = stepKey(e);
+        if (delta) { move(i, delta); }
+        else if (e.key === 'Home' || e.key === 'End') { put(i, e.key === 'Home' ? 0 : count); focus(i); }
+        else { return; }
+        e.preventDefault();
+      });
+      box.addEventListener('focus', function () { focus(i); });
+      return { button: b, output: output, show: handle(estimate && i === 0) };
+    });
+    var more = action(bar, '+', 'stem-more', function () { move(active, 1); });
+
+    function paint(values) {
+      var points = positions(values);
+      var complete = !group && points.length === 2 && !points.includes(null);
+      var reversed = complete && points[0] > points[1];
+      var off = values.some(function (v, i) { return v !== null && (stop(i, v) < -1e-6 || stop(i, v) > limit(i) + 1e-6); });
+      var valid = complete && !reversed && !off;
+      if (plan) { plan.paint(values[0]); }
+      band.classList.toggle('stem-complete', valid);
+      var a = valid ? clamp(x(index(points[0])), pad, width - pad) : 0;
+      var b = valid ? clamp(x(index(points[1])), pad, width - pad) : 0;
+      band.setAttribute('d', valid ? 'M' + a + ' 42H' + b : '');
+      if (region) { region.setAttribute('x', a); region.setAttribute('width', b - a); }
+      if (distribution) {
+        distribution.shade(valid ? [[a, b]] : !off && values[0] !== null ? model.regions(values[0], atValue) : []);
+      }
+      if ((vertical || group) && Number.isFinite(marker) && !off && values[active] !== null) {
+        band.setAttribute('d', 'M' + clamp(atValue(marker), pad, width - pad) + ' 42H' + clamp(atValue(values[active]), pad, width - pad));
+        band.classList.add('stem-complete');
+      }
+      warning.textContent = reversed ? t('The lower bound is greater than the upper bound.') :
+        off ? t('A value is outside the scale.') : estimate && complete && (points[0] < lo - step * 1e-6 || points[1] > hi + step * 1e-6) ?
+          t('Your interval extends beyond the given limits.') : '';
+      if (left) { left(points[0], radius); }
+      ends.forEach(function (end, i) {
+        var v = values[i];
+        end.show(i === radius ? points[1] : v, i);
+        end.output.textContent = v === null ? '—' : number(v);
+        end.button.setAttribute('aria-label', labels[i] + ', ' + (v === null ? t('not set') : number(v)));
+        end.button.setAttribute('aria-pressed', String(active === i));
+        end.button.disabled = locked(i);
+      });
+    }
+    function sync() {
+      if (locked(active)) { active = Math.max(0, boxes.findIndex(function (_, i) { return !locked(i); })); }
+      var values = boxes.map(read);
+      var fixed = locked(active);
+      panel.classList.toggle('stem-locked', fixed);
+      help.textContent = fixed ? t('Submitted values') : sample ? t('Gray shows one standard deviation each side for individual values. Set your prediction for sample means.') :
+        fit && coefficients.some(function (box) { return read(box) === null; }) ? t('Enter your intercept and slope above to see residuals. Drag either end to set the distance.') :
+        model && !hasCurve ? model.hint() + ' ' + t('You can still set your value.') :
+        group ? t('Select a label, then place its marker.') :
+        estimate ? t('Place the center, then adjust the margin to match the bar above.') :
+        distance ? t('Drag either end to set the distance from the center.') : pair && values.every(function (v) { return v === null; }) ?
+        t('Drag across the scale or tap each bound.') : pair ? t('Tap or drag to set the selected bound.') : t('Tap or drag to set your value.');
+      zoom.hidden = count <= 200;
+      zoom.disabled = length <= 40;
+      full.hidden = length === count;
+      clear.disabled = !boxes.some(function (box, i) { return !locked(i) && box.value !== ''; });
+      less.disabled = fixed || (values[active] !== null && stop(active, values[active]) <= 1e-6);
+      more.disabled = fixed || (values[active] !== null && stop(active, values[active]) >= limit(active) - 1e-6);
+      less.setAttribute('aria-label', t('Decrease') + ' ' + labels[active] + ' ' + t('by') + ' ' + number(step));
+      more.setAttribute('aria-label', t('Increase') + ' ' + labels[active] + ' ' + t('by') + ' ' + number(step));
+      paint(values);
+      if (simulation) { simulation.sync(); }
+    }
+
+    // A drag on an empty ruler draws the whole segment. After that, each
+    // endpoint is independent, including when only one part is still editable.
+    function pointer(e) { return vertical ? e.clientY : e.clientX; }
+    function at(e) {
+      var box = svg.getBoundingClientRect();
+      var pos = vertical ? (box.bottom - e.clientY) / box.height : (e.clientX - box.left) / box.width;
+      var fraction = (pos * width - pad) / (width - pad * 2);
+      return start + clamp(Math.round(length * fraction), 0, length);
+    }
+    function preview(e) {
+      var k = at(e), values = boxes.map(read);
+      // Merely selecting a grip must preserve its exact value. One pixel can
+      // span thousands of stops, especially at the initial zoom.
+      if (drag.grip && Math.abs(pointer(e) - drag.x) < 3) {
+        drag.stop = null;
+        paint(values);
+        return;
+      }
+      if (drag.i === radius) { k = Math.round(Math.abs(k - drag.center)); }
+      drag.stop = k;
+      drag.both = drag.empty && Math.abs(pointer(e) - drag.x) >= 5 && drag.from !== k;
+      if (drag.both) {
+        values = [value(Math.min(k, drag.from)), value(Math.max(k, drag.from))];
+      } else { values[drag.i] = answer(drag.i, k); }
+      paint(values);
+    }
+    svg.addEventListener('pointerdown', function (e) {
+      if (drag || e.button !== 0 || locked(active)) { return; }
+      var k = at(e), i = active, values = boxes.map(read);
+      // A named marker is selected by its button. Placing it on an existing
+      // marker must not select or move that other answer.
+      if (bounds && !locked(1 - i) && values[i] !== null && values[1 - i] !== null) {
+        var other = Math.abs(x(index(values[1 - i])) - x(k));
+        if (other < 22 && other + 2 < Math.abs(x(index(values[i])) - x(k))) { i = 1 - i; }
+      }
+      var center = estimate ? values[0] : marker;
+      if (estimate && center === null) { i = 0; }
+      if (estimate && !values.includes(null) && !locked(0) && !locked(1)) {
+        var dx = Math.abs(x(index(center)) - x(k)), dr = Math.abs(dx - values[1] * (width - 2 * pad) / (length * step));
+        if (Math.min(dx, dr) < 22 && Math.abs(dx - dr) > 2) { i = dx < dr ? 0 : 1; }
+      }
+      if (locked(i)) { return; }
+      var grip = e.target.closest('.stem-grip, .stem-center');
+      drag = { id: e.pointerId, x: pointer(e), from: k, i: i, center: index(center),
+        grip: values[i] !== null && grip && (!group || grip.querySelector('.stem-active')),
+        empty: bounds && boxes.every(function (box) { return !box.value && !box.disabled && !box.readOnly; }) };
+      svg.setPointerCapture(e.pointerId);
+      preview(e);
+    });
+    svg.addEventListener('pointermove', function (e) { if (drag && drag.id === e.pointerId) { preview(e); } });
+    function cancel(e) {
+      if (drag && drag.id === e.pointerId) { drag = null; sync(); }
+    }
+    svg.addEventListener('pointercancel', cancel);
+    svg.addEventListener('lostpointercapture', cancel);
+    svg.addEventListener('pointerup', function (e) {
+      if (!drag || drag.id !== e.pointerId) { return; }
+      preview(e);
+      var d = drag, k = drag.stop;
+      drag = null;
+      if (d.both && !locked(0) && !locked(1)) {
+        put(0, Math.min(d.from, k));
+        put(1, Math.max(d.from, k));
+        active = k > d.from ? 1 : 0;
+      } else if (!d.both && !locked(d.i)) {
+        if (k !== null) { put(d.i, k); }
+        active = pair && !locked(1 - d.i) && !boxes[1 - d.i].value ? 1 - d.i : d.i;
+      }
+      sync();
+    });
+    root.classList.add('stem-precision');
+    root.prepend(panel);
+    function measured(w) { return vertical ? 260 : Math.max(220, Math.round(w)); }
+    width = measured(svg.getBoundingClientRect().width || width);
+    ticks();
+    if (window.ResizeObserver) {
+      // Updating the SVG viewBox also changes its height. Do that outside the
+      // observer callback so a resize cannot trigger a second layout in it.
+      var resizeFrame;
+      new ResizeObserver(function (entries) {
+        var w = measured(entries[0].contentRect.width);
+        window.cancelAnimationFrame(resizeFrame);
+        if (width === w || !entries[0].contentRect.width) { return; }
+        resizeFrame = window.requestAnimationFrame(function () {
+          width = w;
+          ticks();
+          sync();
+        });
+      }).observe(svg);
+    }
+    probabilityWidget(root, function () {
+      if (model && model.inputs.length) { redrawCurve(); }
+      if (fit) { redrawResiduals(); }
+      if (plan && plan.inputs.length) { plan.scale(value(start), value(start + length), pad, width - pad); }
+      sync();
+    }, boxes.concat(model ? model.inputs : [], plan ? plan.inputs : [], coefficients));
+  }
+
   function interval(root) {
     var boxes = Array.from(root.querySelectorAll('input[type="text"], input[data-mq]'));
     if (boxes.length !== 2) { return; }
+    if (root.matches('[data-min], [data-max], [data-step], [data-mode]')) {
+      responseScale(root, boxes);
+      return;
+    }
     var holder = make('div', 'stem-range');
     var svg = draw(holder, 'svg', { viewBox: '0 0 420 96', 'aria-hidden': true });
     draw(svg, 'path', { d: 'M15 58H405', 'class': 'stem-baseline' });
@@ -1342,6 +2732,138 @@
         mirror(boxes[i], end.point);
       });
     }, boxes);
+  }
+
+  /* ---------- repeated sampling ---------- */
+
+  // Explore a known normal population, separate from the data being graded.
+  // Store only the last 20 draws and running counts for each comparison.
+  function coverage(root) {
+    var levels = [90, 95, 98, 99];
+    var critical = [1.644853627, 1.959963985, 2.326347874, 2.575829304];
+    var sizes = [25, 100];
+    var level = levels.indexOf(plotNumber(root.dataset.level));
+    if (level < 0 || root.querySelector('input, select, textarea')) { return; }
+    var initial = level, sample = 0, total = 0, counts, recent;
+    var controls = make('div', 'stem-experiment');
+    root.appendChild(make('strong', '', t('Repeated samples')));
+    root.appendChild(make('p', '', t('Try a normal population with mean 50 and standard deviation 10. Each dot is a sample mean. Each line is its confidence interval.')));
+    root.appendChild(controls);
+    function add(parent, name, fn) {
+      var button = make('button', '', name);
+      button.type = 'button';
+      button.addEventListener('click', fn);
+      parent.appendChild(button);
+      return button;
+    }
+    function options(name, items, select) {
+      var group = make('div', 'stem-sim-options');
+      group.setAttribute('role', 'group');
+      group.setAttribute('aria-label', name);
+      group.appendChild(make('span', '', name));
+      controls.appendChild(group);
+      return items.map(function (text, i) {
+        return add(group, text, function () { select(i); render(); });
+      });
+    }
+    var confidence = options(t('Confidence level'), levels.map(function (n) { return n + '%'; }), function (i) { level = i; });
+    var samples = options(t('Sample size'), sizes, function (i) { sample = i; });
+    var actions = make('div', 'stem-sim-actions');
+    root.appendChild(actions);
+    add(actions, t('Draw 20'), function () { run(20); });
+    add(actions, t('Draw 100'), function () { run(100); });
+    add(actions, t('Start over'), reset);
+    var result = make('div', 'stem-sim-result');
+    result.setAttribute('role', 'status');
+    var chart = make('div', 'stem-sim-chart');
+    var svg = draw(chart, 'svg', { viewBox: '0 0 400 288', 'aria-hidden': true });
+    var legend = make('div', 'stem-sim-legend');
+    var details = make('details', 'stem-sim-data');
+    var table = make('table');
+    details.append(make('summary', '', t('Inspect interval values')), table);
+    table.createCaption().textContent = t('Latest 20 samples, oldest first. Coverage uses unrounded limits.');
+    var header = table.createTHead().insertRow();
+    [t('Mean'), t('Lower'), t('Upper'), t('Covers 50?')].forEach(function (label) {
+      var cell = make('th', '', label);
+      cell.scope = 'col';
+      header.appendChild(cell);
+    });
+    var rows = table.createTBody();
+    chart.append(legend, details);
+    root.append(result, chart);
+    function reset() {
+      level = initial;
+      sample = total = 0;
+      counts = sizes.map(function () { return levels.map(function () { return 0; }); });
+      recent = [];
+      render();
+    }
+    function run(n) {
+      for (var i = 0; i < n; i++) {
+        // The second sample includes the first 25 plus 75 more observations.
+        // For normal data the standardized means can be sampled directly.
+        var z = normalDraw();
+        var pair = [z, (z + Math.sqrt(3) * normalDraw()) / 2];
+        pair.forEach(function (score, j) {
+          critical.forEach(function (cut, k) { if (Math.abs(score) <= cut) { counts[j][k]++; } });
+        });
+        if (i >= n - 20) { recent[i - (n - 20)] = pair; }
+      }
+      total += n;
+      render();
+    }
+    function render() {
+      confidence.forEach(function (b, i) { b.setAttribute('aria-pressed', String(level === i)); });
+      samples.forEach(function (b, i) { b.setAttribute('aria-pressed', String(sample === i)); });
+      chart.hidden = !total;
+      svg.replaceChildren();
+      rows.replaceChildren();
+      if (!total) {
+        details.open = false;
+        legend.textContent = '';
+        result.textContent = t('Draw samples, then change the settings to compare the same draws.');
+        return;
+      }
+      var se = 10 / Math.sqrt(sizes[sample]), cut = critical[level];
+      // Keep the same horizontal units as students compare levels and sample
+      // sizes. Include the widest interval for every draw at either size.
+      var extent = 8;
+      recent.forEach(function (row) {
+        row.forEach(function (z, i) {
+          var reach = (Math.abs(z) + critical[critical.length - 1]) * 10 / Math.sqrt(sizes[i]);
+          extent = Math.max(extent, Math.ceil(reach));
+        });
+      });
+      function x(delta) { return 200 + 163 * delta / extent; }
+      draw(svg, 'path', { d: 'M200 24V261', 'class': 'stem-cutoff' });
+      draw(svg, 'text', { x: 200, y: 17 }, t('True mean') + ' = 50');
+      draw(svg, 'path', { d: 'M37 261H363', 'class': 'stem-baseline' });
+      [-extent, 0, extent].forEach(function (d) { draw(svg, 'text', { x: x(d), y: 282 }, 50 + d); });
+      var misses = 0;
+      recent.forEach(function (row, i) {
+        var z = row[sample], y = 31 + 11.7 * i;
+        var miss = Math.abs(z) > cut;
+        var entry = rows.insertRow();
+        [z, z - cut, z + cut].forEach(function (v) {
+          entry.insertCell().textContent = (50 + v * se).toFixed(2);
+        });
+        entry.insertCell().textContent = miss ? t('No') : t('Yes');
+        var group = draw(svg, 'g', { 'class': miss ? 'stem-miss' : 'stem-hit' });
+        draw(group, 'line', { x1: x((z - cut) * se), y1: y, x2: x((z + cut) * se), y2: y });
+        draw(group, 'circle', { cx: x(z * se), cy: y, r: 3.5 });
+        if (miss) {
+          misses++;
+          draw(group, 'path', { d: 'M11 ' + (y - 4) + 'l8 8m-8 0l8 -8' });
+        }
+      });
+      var hits = counts[sample][level];
+      result.textContent = hits + ' ' + t('of') + ' ' + total + ' ' + t('intervals contain 50') +
+        ' (' + (100 * hits / total).toFixed(1) + '%). ' + t('Interval width') + ' ≈ ' + (2 * cut * se).toFixed(2) + '.';
+      legend.textContent = t('Latest 20') + ' · ' + (20 - misses) + ' ' + t('cover 50') +
+        ' · ' + misses + ' ' + t('miss') + '\u00a0(×)';
+    }
+    root.dataset.stem = '1';
+    reset();
   }
 
   /* ---------- scatter plots and residuals ---------- */
@@ -1377,16 +2899,18 @@
     var build = data.y === undefined;
     var given = data.slope !== undefined || data.intercept !== undefined;
     var fit = !build && fields.length === 2;
+    var refit = data.refit === '1';
     var slope = plotNumber(data.slope), intercept = plotNumber(data.intercept);
     var step = plotNumber(data.step);
     var n = (plotNumber(data.ymax) - plotNumber(data.ymin)) / step;
     if (xs.length < 2 || picks(root).length || root.querySelector('select, textarea')) { return; }
+    if (refit && (!fit || !given || !(step > 0) || fields.some(function (b) { return b.hasAttribute('data-mq'); }))) { return; }
     if (build) {
       if (given || xs.length > 12 || xs.length !== fields.length || new Set(xs).size !== xs.length ||
         !(step > 0 && n >= 1 && n <= 100.000001 && Math.abs(n - Math.round(n)) < 1e-6)) { return; }
       n = Math.round(n);
     } else if (xs.length !== ys.length || (fields.length && !fit) ||
-      (given && (fit || !Number.isFinite(intercept) || !Number.isFinite(slope)))) { return; }
+      (given && ((fit && !refit) || !Number.isFinite(intercept) || !Number.isFinite(slope)))) { return; }
     var xScale = scatterScale(xs, data.xmin, data.xmax, 5);
     var yScale = scatterScale(ys, data.ymin, data.ymax, 5);
     if (!xScale || !yScale) { return; }
@@ -1425,7 +2949,7 @@
     segment(svg, 'stem-baseline', left, top, left, bottom);
     segment(svg, 'stem-baseline', left, bottom, right, bottom);
 
-    var line, gaps, toggle;
+    var line, gaps, toggle, excluded = -1, updateFit;
     if (given || fit) {
       line = segment(svg, 'stem-fit-line', 0, 0, 0, 0);
       gaps = xs.map(function (x, i) { return segment(svg, 'stem-residual', X(x), Y(ys[i]), X(x), 0); });
@@ -1465,7 +2989,7 @@
         line.setAttribute('y2', Y(clamp(a + b * hi, yScale.lo, yScale.hi)));
       }
       gaps.forEach(function (gap, i) {
-        gap.style.display = show ? '' : 'none';
+        gap.style.display = show && excluded !== i ? '' : 'none';
         if (show) { gap.setAttribute('y2', Y(clamp(a + b * xs[i], yScale.lo, yScale.hi))); }
       });
     }
@@ -1484,11 +3008,123 @@
         holder.classList.toggle('stem-locked', allLocked);
         hint.hidden = allLocked;
         hint.textContent = t('Tap or drag on a guide, or enter each height below.');
+      } else if (refit) {
+        updateFit(fields.map(read));
       } else if (fit || given) {
         syncLine(fit ? read(fields[0]) : intercept, fit ? read(fields[1]) : slope);
       }
     }
-    if (build) {
+    if (refit) {
+      // Keep the supplied fit as a stationary reference. Omitting a point is
+      // exploratory and must not solve for either coefficient or change a pick.
+      syncLine(intercept, slope);
+      var reference = line.cloneNode(false);
+      reference.setAttribute('class', 'stem-original-line');
+      svg.insertBefore(reference, line);
+      holder.classList.add('stem-editor', 'stem-refit');
+      var choosePoint = make('details', 'stem-observation-list');
+      var summary = make('summary');
+      var list = make('div');
+      choosePoint.append(summary, list);
+      var edit = make('div', 'stem-adjust');
+      var description = make('div', 'stem-editor-help');
+      var instructions = make('div', 'stem-editor-help',
+        t('Tap a point to omit or restore it. Select a coefficient and drag on the plot to adjust the line.'));
+      holder.prepend(instructions);
+      holder.append(choosePoint, edit, description);
+      active = 0;
+      function omit(i) {
+        excluded = excluded === i ? -1 : i;
+        sync();
+      }
+      var choices = points.map(function (point, i) {
+        point.addEventListener('click', function () { omit(i); });
+        return action(list, '(' + xs[i] + ', ' + ys[i] + ')', 'stem-omit', function () { omit(i); });
+      });
+      var original = [intercept, slope];
+      var names = [t('Intercept'), t('Slope')];
+      function rounded(v) { return Number((Math.round(v / step) * step).toPrecision(12)); }
+      function adjust(i, delta) {
+        if (locked(fields[i])) { return; }
+        active = i;
+        var v = read(fields[i]);
+        write(fields[i], String(rounded((v === null ? original[i] : v) + step * delta)));
+      }
+      var less = action(edit, '−', 'stem-less', function () { adjust(active, -1); });
+      var controls = names.map(function (name, i) {
+        fields[i].addEventListener('focus', function () { active = i; sync(); });
+        var button = action(edit, name, 'stem-end', function () { active = i; sync(); });
+        button.appendChild(make('strong'));
+        button.addEventListener('keydown', function (e) {
+          var delta = stepKey(e);
+          if (delta) { e.preventDefault(); adjust(i, delta); }
+        });
+        return button;
+      });
+      var more = action(edit, '+', 'stem-more', function () { adjust(active, 1); });
+      var clear = action(holder, t('Clear new line'), 'stem-clear', function () {
+        pointer = null;
+        fields.forEach(function (field) { write(field, null); });
+        sync();
+      });
+      updateFit = function (values) {
+        if (locked(fields[active]) && !locked(fields[1 - active])) { active = 1 - active; }
+        var empty = values.every(function (v) { return v === null; });
+        syncLine(values[0] === null ? intercept : values[0], values[1] === null ? slope : values[1]);
+        reference.style.visibility = empty ? 'hidden' : '';
+        summary.textContent = excluded < 0 ? t('All points included') : t('Omitted') + ' ' + choices[excluded].textContent;
+        choices.forEach(function (button, i) {
+          button.setAttribute('aria-pressed', String(i === excluded));
+          points[i].classList.toggle('stem-omitted', i === excluded);
+        });
+        controls.forEach(function (button, i) {
+          button.querySelector('strong').textContent = values[i] === null ? '—' : values[i];
+          button.setAttribute('aria-pressed', String(active === i));
+          button.disabled = locked(fields[i]);
+        });
+        description.textContent = empty ? t('The given line is shown. No coefficients have been entered.') :
+          values.includes(null) ? t('The preview uses the given value for the missing coefficient.') :
+          t('Dashed line: original fit. Solid line: your fit.');
+        if (line.style.display === 'none') { description.textContent = t('The new line lies outside the plot.'); }
+        less.setAttribute('aria-label', t('Decrease') + ' ' + names[active] + ' ' + t('by') + ' ' + step);
+        more.setAttribute('aria-label', t('Increase') + ' ' + names[active] + ' ' + t('by') + ' ' + step);
+        less.disabled = more.disabled = locked(fields[active]);
+        holder.classList.toggle('stem-locked', less.disabled);
+        clear.disabled = fields.every(function (field) { return locked(field) || field.value === ''; });
+      };
+      function moveFit(e) {
+        var rect = svg.getBoundingClientRect(), values = fields.map(read);
+        var px = clamp((e.clientX - rect.left) * width / rect.width, left, right);
+        var py = clamp((e.clientY - rect.top) * height / rect.height, top, bottom);
+        var x = xScale.lo + (xScale.hi - xScale.lo) * (px - left) / (right - left);
+        var y = yScale.lo + (yScale.hi - yScale.lo) * (bottom - py) / (bottom - top);
+        if (active && Math.abs(x) < (xScale.hi - xScale.lo) / 100) {
+          description.textContent = t('Move away from x = 0 to set the slope.');
+          return null;
+        }
+        var other = values[1 - active] === null ? original[1 - active] : values[1 - active];
+        values[active] = rounded(active ? (y - other) / x : y - other * x);
+        updateFit(values);
+        return values[active];
+      }
+      svg.addEventListener('pointerdown', function (e) {
+        if (pointer !== null || e.button !== 0 || e.target.closest('circle') || locked(fields[active])) { return; }
+        pointer = e.pointerId;
+        svg.setPointerCapture(pointer);
+        moveFit(e);
+      });
+      svg.addEventListener('pointermove', function (e) { if (pointer === e.pointerId) { moveFit(e); } });
+      function cancelFit(e) { if (pointer === e.pointerId) { pointer = null; sync(); } }
+      svg.addEventListener('pointercancel', cancelFit);
+      svg.addEventListener('lostpointercapture', cancelFit);
+      svg.addEventListener('pointerup', function (e) {
+        if (pointer !== e.pointerId) { return; }
+        pointer = null;
+        var v = moveFit(e);
+        if (v !== null) { write(fields[active], String(v)); }
+        sync();
+      });
+    } else if (build) {
       holder.classList.add('stem-place-points');
       hint = make('div', 'stem-scatter-hint');
       holder.appendChild(hint);
@@ -1577,16 +3213,24 @@
   function enhance() {
     var d = document;
     each(d, '[id^="qnwrap"]:not([data-stem])', buildMatching);
+    each(d, '.question .stem-hypotheses:not([data-stem])', hypotheses);
     each(d, '.question div.stem-scatter:not([data-stem])', scatter);
     each(d, '.question div.stem-density:not([data-stem])', density);
     each(d, '.question div.stem-tail:not([data-stem])', tails);
     each(d, '.question div.stem-axis:not([data-stem])', numberLine);
+    each(d, '.question div.stem-marks:not([data-stem])', markers);
     each(d, '.question div.stem-interval:not([data-stem])', interval);
+    each(d, '.question div.stem-coverage:not([data-stem])', coverage);
+    each(d, '.question div.stem-sampling:not([data-stem])', sampling);
     each(d, '.question .stem-venn:not([data-stem])', shadeVenn);
     each(d, '.question .stem-sortvenn:not([data-stem])', sortVenn);
     each(d, '.question .stem-fillvenn:not([data-stem])', fillVenn);
     each(d, '.question .stem-probtree:not([data-stem])', probabilityTree);
     each(d, '.question .stem-cells:not([data-stem])', selectCells);
+    each(d, '.question div.stem-events:not([data-stem])', events);
+    each(d, '.question div.stem-series:not([data-stem])', series);
+    each(d, '.question div.stem-observations:not([data-stem])', observations);
+    each(d, '.question div.stem-bins:not([data-stem])', bins);
     each(d, '.question .stem-contingency:not([data-stem])', fillTable);
     each(d, '.question select[name^="qn"]:not([data-stem])', buildChoice);
     each(d, '.question .stem-graph:not([data-stem])', buildGraph);

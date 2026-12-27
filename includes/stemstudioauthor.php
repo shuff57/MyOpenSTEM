@@ -472,7 +472,7 @@ PROMPT;
         $types = array_merge([$setup['type'] ?? ''], array_column($drafted, 'type'),
             ...array_map(fn($q) => array_column($q['parts'] ?? [], 'type'), $drafted));
         $charts = array_merge([$setup['figure'] ?? ''], array_column($drafted, 'chart'));
-        $guides = stemStudioGuideInstruction($types, $charts);
+        $guides = stemStudioGuideInstruction($types, $charts, $content);
         if ($guides !== '') {
             $instruction .= "\n\n" . $guides;
         }

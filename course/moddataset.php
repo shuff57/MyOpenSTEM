@@ -1258,6 +1258,7 @@ if ($line['deleted']==1 && ($myrights==100 || $line['ownerid']==$userid)) {
 </details>
 <nav aria-label="<?= _('Question editor help') ?>" class="writer-links">
     <a href="<?= $imasroot ?>/help.php?section=writingquestions" target="_blank" rel="noopener"><?= _('Question writing guide') ?></a>
+    <a href="<?= $imasroot ?>/docs/intro-statistics.html" target="_blank" rel="noopener"><?= _('Interactive statistics examples') ?></a>
     <a href="<?= $imasroot ?>/assessment/libs/libhelp.php" target="_blank" rel="noopener"><?= _('Macro library') ?></a>
     <?php if (!isset($_GET['id'])) { ?>
         <a href="modtutorialq.php?<?= Sanitize::encodeStringForDisplay($_SERVER['QUERY_STRING']) ?>"><?= _('Tutorial style editor') ?></a>

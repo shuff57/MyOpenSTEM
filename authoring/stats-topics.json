@@ -1,0 +1,44 @@
+{
+    "probability": [
+        "stem-(?:(?:fill|sort)?venn|probtree|contingency|cells)",
+        "interactive (?:venn diagrams?|probability trees?|two[- ]way tables?)"
+    ],
+    "distributions": [
+        "confidence[- ](?:intervals?|levels?|limits?|bounds?)|margins? of error",
+        "interval (?:bounds?|endpoints?)|(?:interval|ci|long[- ]run) coverage|coverage (?:experiments?|probabilit(?:y|ies)|simulat(?:ions?|ors?))",
+        "coverage (?:of|for) (?:repeated )?intervals|stem-(?:interval|coverage|axis|tail|density|hypotheses)",
+        "(?:choose|select|identify) (?:the |a )?(?:correct |left |right )?tails?"
+    ],
+    "scatter": [
+        "stem-scatter|interactive scatter[- ]?plots?"
+    ],
+    "simulations": [
+        "stem-(?:events|series|axis|bins|observations|marks|sampling)",
+        "(?:interactive|simulations? (?:for|in)) (?:intro(?:duction|ductory)? (?:to )?)?(?:stats|statistics)|(?:stats|statistics) (?:interactives?|controls?|widgets?)",
+        "(?:stats|statistic(?:s|al)|probability|sampling|standard error) (?:simulat(?:ions?|ors?)|predictions?)",
+        "(?:smallest|minimum|required|necessary|plan(?:ning)?|determine|choose|calculate|find) (?:the |a |whole )?sample sizes?",
+        "sample[- ]size (?:planning|calculators?|requirements?|do (?:i|we) need|(?:is )?(?:needed|required)|for (?:a |the )?(?:population )?(?:mean|proportion))",
+        "how large (?:a sample|(?:should|must) (?:the|a) sample be)",
+        "interval widths?|width of (?:a |the )?confidence interval|sampling distributions?|central limit theorem|repeated (?:random )?(?:samples?|sampling|trials?)",
+        "simulat(?:e|ing|ed) (?:[0-9,]+ )?(?:sample )?(?:means|samples|trials)",
+        "(?:explore|compare) sample means|sample means (?:vary|change)|distribution of (?:the )?sample means?",
+        "predict(?:ing|ed)? (?:the |a )?(?:cent(?:er|re)|spread|sample means?|standard errors?|counts?|number of (?:successes|heads|tails)|fitted responses?)",
+        "standard error of (?:the |a )?(?:sample )?mean|sampling (?:variability|from (?:a |the )?normal population)",
+        "(?:mark|place|plot|drag|move|interactive) (?:the )?(?:mean and (?:the )?median|median and (?:the )?mean)|frequency strips?",
+        "(?:select(?:ing)?|pick(?:ing)?|choos(?:e|ing)|mark(?:ing)?) (?:the |all |all the )?(?:possible |favorable )?outcomes?",
+        "discrete (?:events?|random variables?|distributions?|probabilit(?:y|ies))|(?:binomial|poisson|geometric) (?:distributions?|probabilit(?:y|ies))|count bars?",
+        "probability (?:mass functions?|tables?|bars?|histograms?)|cumulative (?:probabilit(?:y|ies)|distributions?|steps?)|pmfs?|cdfs?",
+        "dot[- ]strips?|count(?:ing)? (?:the )?observations",
+        "grouped (?:data|frequenc(?:y|ies)|histograms?)|histogram (?:bins?|bars?|classes)|quartiles?|five[- ]number summar(?:y|ies)",
+        "sample spaces?|spinners?|coin (?:toss(?:es)?|flips?)|(?:flip|toss) (?:a |the |two )?(?:fair )?coins?",
+        "(?:die|dice) rolls?|roll(?:s|ed|ing)? (?:a |the |two )?(?:fair )?(?:die|dice)",
+        "percentiles?|(?:standard|z)[- ]scores?|critical (?:[ztf] )?values?|(?:upper|lower) cutoffs?",
+        "test statistics?|(?:[ztf]|chi[- ]squared?)[- ](?:statistics?|tests?|critical values?)|anova|analysis of variance|expected (?:counts?|frequenc(?:y|ies))",
+        "regression (?:predictions?|estimates?|residuals?)|predict(?:ion)? (?:from|using) (?:a |the )?regression",
+        "(?:mark|find|calculate|compute|interpret) (?:the |a )?residuals?|residual bands?",
+        "re[- ]?fit(?:ting)? (?:a |the )?(?:regression )?lines?|line re[- ]?fitting|data-refit"
+    ],
+    "build": [
+        "stem-graph|(?:build|draw|construct|adjust|draggable|interactive) (?:a |the )?(?:box[- ]?plots?|histograms?|bar (?:graphs?|charts?)|dot[- ]?plots?)"
+    ]
+}

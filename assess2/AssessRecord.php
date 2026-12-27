@@ -1224,6 +1224,16 @@ class AssessRecord
 
     $qref = intval(($qn+1)*1000 + $pn);
     foreach ($_POST as $key=>$val) {
+      if ($key === "qn$qref-multans" || ($pn == 0 && $key === "qn$qn-multans")) {
+        // A submitted checkbox group with no checked options must replace
+        // both the draft used to resume and the selection used for scoring.
+        $field = substr($key, 0, -strlen('-multans'));
+        if (!isset($_POST[$field])) {
+          unset($data[$qn]['post'][$field]);
+          $data[$qn]['stuans'][$pn] = '';
+        }
+        continue;
+      }
       if ($pn == 0) {
         if (preg_match('/^(qn|tc|qs)('.$qn.'\\b|'.$qref.'\\b)(-\d+|-val)?/', $key, $match)) {
           $data[$qn]['post'][$key] = $val;

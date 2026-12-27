@@ -1,14 +1,11 @@
 # Build-a-graph answers
 
-The student drags or taps a graph into shape. The graph is a wrapper around ordinary answer boxes, so
-scoring is per box and the boxes still work by typing. Use one whenever the source asks the student to
-draw, construct, sketch or plot a graph.
-
 ## Rules
 
-- Restructure, do not bolt on. The numbers the graph is made of (class counts, the five numbers) are the
-  graph's boxes: do not also ask for them in separate boxes. Drop "which graph is correct" entirely. Reword
-  any later part that relied on seeing the finished graph, and keep the parts that ask what it means.
+- For probability bars, cumulative steps and expected counts, use `stem-series` in `simulations.md`.
+- Dragging or tapping edits ordinary answer boxes. Each box earns its own credit. Use the class counts or
+  five-number summary as the graph's boxes. Skip duplicate inputs and "which graph is correct" once
+  students build it. Keep the parts that ask what it means.
 - The graph must not hand over a later answer. If a part asks for a value the student places on the graph
   (the tallest count, the peak), drop that part.
 - The axis must not leak answers: use a round `data-max` / `data-min` with headroom, never the tallest
@@ -38,7 +35,9 @@ Bars (categories), `data-labels`; histogram, `data-edges` (one more edge than bo
 - Dot plot: `data-type="dots"`, `data-labels` = every value on the axis, one box per value holding its
   count, `data-max` = most dots in a column (with headroom).
 - Box plot: `data-type="box"`, `data-min`, `data-max`, `data-step`, `data-xlabel`, and exactly five
-  `number` boxes in the order minimum, Q1, median, Q3, maximum.
+  `number` boxes in the order minimum, Q1, median, Q3, maximum. To ask students to identify
+  the parts, set `data-labels="A|B|C|D|E"` and label the five inputs with the same letters.
+  Omit the attribute for the standard statistical labels.
 - Every graph box is a `number` part. Counts take `$abstolerance[i] = 0.5`.
 - `$labels`, `$max` and so on may be variables: `data-labels="$labs"`.
 

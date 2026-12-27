@@ -2,6 +2,7 @@
 
 ## Rules
 
+- For an event in a list of possible outcomes, use `stem-events` in `simulations.md`.
 - Give the sets, events and units in the prompt. Define A and B explicitly for a Venn diagram.
 - Use ordinary graded parts inside these wrappers. Keep labels and directions meaningful when the student uses the plain controls.
 - Ask for each value once. A later part can ask for an interpretation or a probability derived from the diagram. Check that no completed table or option reveals an earlier answer.
@@ -51,7 +52,9 @@
     </table>
 
 **Select cells.** Use one `multans` or single-answer `choices` part. Include every interior cell once in a complete 2×2, 2×3 or 3×2 grid. Omit totals. Reserve the slash and parentheses for the separators shown here. Ask which cells count toward an event or form the denominator.
+Rows and columns follow the first appearance of each label. Keep the options in row order when the sequence matters.
 
     $questions[0] = array("Mon / Wet (3)","Mon / Dry (7)","Tue / Wet (6)","Tue / Dry (4)")
+    $noshuffle[0] = "all"
 
     <div class="stem-cells">$answerbox[0]</div>

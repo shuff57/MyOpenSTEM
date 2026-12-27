@@ -4,9 +4,12 @@ Needs: options
 
 ## Rules
 
-- Exactly one option is right. Three to five options.
+- Exactly one option is right. Use three to five options for ordinary choices.
 
 ## Question code
+
+- Follow the interaction guide's exact labels and count. A curve split once has two regions.
+  A hypothesis symbol picker uses all six relations.
 
     $questions = array("first","second","third")
     $answer = 1                  // index of the right option, counted from 0

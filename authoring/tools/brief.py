@@ -7,7 +7,7 @@
 
 W/groups.tsv, if present, lists runs of items that become one question: `first<TAB>first,next,...`.
 """
-import argparse, os, re, sys
+import argparse, json, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIGURE_WORDS = {'stem': r'stem[- ]?(and[- ]leaf|plot)|stemplot', 'histogram': r'histogram', 'bar': r'bar (graph|chart)',
@@ -15,11 +15,16 @@ FIGURE_WORDS = {'stem': r'stem[- ]?(and[- ]leaf|plot)|stemplot', 'histogram': r'
 INTERACTIONS = {
     'probability': r'venn|probability trees?|tree diagrams?|contingency tables?|two[- ]way tables?',
     'distributions': (r'density|(?:normal|uniform|exponential|[tf])[- ](?:distributions?|curves?)|'
-                      r'chi[- ]square|confidence intervals?|hypothesis tests?|p[- ]values?|'
+                      r'chi[- ]square|hypothes(?:is|es)|p[- ]values?|'
                       r'(?:one|two|left|right)[- ]tail(?:s|ed)?|tail areas?|tails? of (?:a|the) test|'
                       r'number lines?|z[- ]scores?|shad(?:e|ed|ing)'),
-    'scatter': r'scatter[- ]?(?:plots?|diagrams?)|regression|residuals?|lines? of best fit|least[- ]squares',
+    'scatter': (r'scatter[- ]?(?:plots?|diagrams?)|regression|residuals?|lines? of best fit|least[- ]squares|'
+                r're[- ]?fit(?:ting)? (?:a |the )?lines?|line re[- ]?fitting|data-refit'),
 }
+# Studio uses these same topics for plain-text guidance. Writers also get each guide's question code.
+with open(os.path.join(ROOT, 'stats-topics.json'), encoding='utf-8') as f:
+    for name, patterns in json.load(f).items():
+        INTERACTIONS[name] = '|'.join(filter(None, [INTERACTIONS.get(name), *patterns]))
 
 
 def read(path):
@@ -127,6 +132,7 @@ def plan_brief(work, section):
 
 
 def interaction_guides(source):
+    source = re.sub(r'\s+', ' ', source)
     return [name for name, words in INTERACTIONS.items() if re.search(rf'\b(?:{words})\b', source, re.I)]
 
 
@@ -153,7 +159,9 @@ def write_brief(work, writer, ids):
             t = 'types/' + ('number' if t == 'calculated' else t)
             if t not in types:
                 types.append(t)
-        figures += [f if f in INTERACTIONS else f'figures/{f}' for f in figure.split(',') if f not in ('-', '')]
+        for name in map(str.strip, figure.split(',')):
+            if name not in ('-', ''):
+                figures.append(name if name in INTERACTIONS else f'figures/{name}')
     # Include drawing instructions even when only a later member of a linked run asks for them.
     source = '\n'.join(read(f'{work}/items/{m}.md') for i in ids for m in runs.get(i, [i]))
     if re.search(r'\b(draw|construct|sketch|plot)\b', source, re.I):
