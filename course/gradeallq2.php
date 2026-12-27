@@ -376,7 +376,7 @@
 
 	$useeditor='review';
 	$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=120926"></script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=122908"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=122909"></script>';
 	$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v='.$lastvueupdate.'" />';
 	$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
     if (!empty($CFG['assess2-use-vue-dev'])) {
@@ -987,7 +987,8 @@
 	}
 	echo "</form>";
 	if ($page==-1 && $canedit) {
-		echo stemSaveBar(_('Save now'), 'type="button" id="quicksavebtn" onclick="quicksave()"', '#mainform', '[name=onepergroup], [name^="os-"]');
+		$hidden = _('Not saved for students hidden by "Grade one per group". Untick it, then save again.');
+		echo stemSaveBar(_('Save now'), 'type="button" id="quicksavebtn" data-hidden="' . Sanitize::encodeStringForDisplay($hidden) . '" onclick="quicksave()"', '#mainform', '[name=onepergroup], [name^="os-"]');
 	}
 	echo '<p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p>';
 	$placeinfooter = '<div id="ehdd" class="ehdd">

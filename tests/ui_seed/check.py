@@ -1410,6 +1410,14 @@ def check_grading_stands_still(browser):
                 if size == "phone":
                     assert page.locator(".gb-change").bounding_box()["height"] >= 44, "Change this score is too low for a finger"
                 assert overflow(page) <= 0, (size, width)
+                # the first change here ends the note about the last student
+                page.locator("#scorebox0").fill("7")
+                page.locator(".gb-nextname").wait_for()
+                assert "Saved" not in plain(page.locator(".gb-savebar")) and page.locator(".gb-savebar .stem-done-mark").count() == 0, \
+                    (size, width, "a score that is not saved stands beside Saved", plain(page.locator(".gb-savebar")))
+                now, scrolled = places(page), page.evaluate("scrollY")  # fill() scrolls first; the bar stays at the foot of the window
+                assert page.locator(".gb-nextname").bounding_box()["width"] > 40, (size, width)
+                assert [now[0], now[1] + scrolled, now[2]] == plainly, "%s %d: the first change moves the buttons: %s %s" % (size, width, plainly, now)
 
                 page.clock.install()
                 held = []
@@ -1483,6 +1491,60 @@ def check_answers_say_whose(browser):
                 assert abs(room[0] - 16) <= 4 and abs(room[0] - room[1]) <= 4, (size, "a note stands closer to one side", room)
             assert overflow(page) <= 0, (size, user)
             context.close()
+
+
+BROKEN_WORDS = r"""() => [...document.querySelectorAll(".gb-verdict")].flatMap(verdict => {
+    const words = [], texts = document.createTreeWalker(verdict, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+        for (const word of texts.currentNode.data.matchAll(/\S+/g)) {
+            const at = document.createRange();
+            at.setStart(texts.currentNode, word.index);
+            at.setEnd(texts.currentNode, word.index + word[0].length);
+            if (new Set([...at.getClientRects()].map(line => Math.round(line.top))).size > 1) { words.push(word[0]); }
+        }
+    }
+    return words; })"""
+
+
+def check_headings_say_what_is_there(browser):
+    """A question's heading never breaks inside a word, and keeps to one line from 360 px. In a quiz still being taken an
+    answer that is saved counts as answered, as many as the gradebook says, and is not called no answer."""
+    context, page = open_page(browser, "phone", "rrivera")
+    for aid, uid in ((1, 11), (1, 6), (3, 7)):
+        page.set_viewport_size({"width": 390, "height": 844})
+        go(page, "/assess2/gbviewassess.php?cid=1&aid=%d&uid=%d" % (aid, uid))
+        page.locator(".gb-verdict").first.wait_for()
+        assert aid == 3 or uid == 6 or page.locator(".gb-verdict", has_text="Not answered").count() == 2
+        folded = page.locator('.gb-unfold[aria-expanded="false"]:visible')
+        for opened in (False, True):
+            while opened and folded.count():
+                folded.first.click()
+            for width in (360, 374, 375, 389, 390, 480, 640, 641, 768):
+                page.set_viewport_size({"width": width, "height": 844})
+                page.wait_for_timeout(50)
+                where = (aid, uid, width, "opened" if opened else "folded")
+                assert page.evaluate(BROKEN_WORDS) == [], (where, page.evaluate(BROKEN_WORDS))
+                tall = page.locator(".bigquestionwrap > .headerpane:first-child").evaluate_all("all => all.map(e => e.getBoundingClientRect().height)")
+                assert max(tall) <= 66 and overflow(page) <= 0, (where, "a heading takes two lines", tall)
+    assert [plain(head).strip() for head in page.locator(".gb-verdict").all()] == ["Answered", "Answered", "Not answered", "Not answered"]
+    said = [box.get_attribute("placeholder") for box in page.locator(".gb-questions .question input[type=text]").all()]
+    assert said == ["not turned in yet"] * 2, said
+    go(page, "/course/gradebook.php?cid=1&stu=7")
+    assert "2 of 4 answered" in page.locator("body").inner_text(), "the gradebook counts otherwise"
+
+    # in homework an answer has to be turned in before it counts
+    def with_saved(route):
+        answer = route.fetch()
+        data = answer.json()
+        data["assess_versions"][0]["questions"][3][-1]["autosaves"] = [["5"]]
+        route.fulfill(response=answer, json=data)
+    page.route("**/gbloadassess.php*", with_saved)
+    page.set_viewport_size({"width": 360, "height": 844})
+    go(page, "/assess2/gbviewassess.php?cid=1&aid=1&uid=11")
+    page.locator(".gb-verdict").first.wait_for()
+    assert [plain(head).strip() for head in page.locator(".gb-verdict").all()][3:] == ["Not turned in", "Not answered"]
+    assert page.evaluate(BROKEN_WORDS) == [] and "Not turned in:" in page.locator(".gb-sorts").inner_text()
+    context.close()
 
 
 def check_gradebook_reads_in_groups(browser):
@@ -1619,6 +1681,66 @@ def check_score_put_back_is_saved(browser):
         go(page, there)
         assert box.input_value() == was, "an answer that was lost leaves %s" % box.input_value()
         context.close()
+    finally:
+        restore()
+
+
+def check_hidden_group_cards_wait(browser):
+    """Grade all with "Grade one per group": what was changed for a student whose card is hidden is not called saved, and is
+    saved once the card is back. The group's own score is saved for the whole group.
+
+    Puts two students in a group, so it restores the seed data when it's done."""
+    there = "/course/gradeallq2.php?stu=0&gbmode=0&cid=1&aid=1&qid=1"
+    try:
+        database("INSERT INTO imas_stugroupset (id,courseid,name) VALUES (1,1,'Pairs')", "INSERT INTO imas_stugroups (id,groupsetid,name) VALUES (1,1,'Pair one')",
+                 "INSERT INTO imas_stugroupmembers (stugroupid,userid) VALUES (1,4),(1,6)", "UPDATE imas_assessments SET isgroup=2,groupsetid=1 WHERE id=1",
+                 "UPDATE imas_assessment_records SET agroupid=1 WHERE assessmentid=1 AND userid IN (4,6)")
+        for editor in (False, True):
+            context, page = open_page(browser, "laptop", "rrivera")
+            go(page, there)
+            page.wait_for_timeout(500)
+            said, save = page.locator(".stem-save-said"), page.locator("#quicksavebtn")
+            tick = page.get_by_label("Grade one per group")
+            alone = page.locator("#mainform input[name^='ud-5-']")
+            pair = [page.locator("#mainform input[name^='ud-%d-']" % uid) for uid in (4, 6)]
+
+            def press(words):
+                with page.expect_response(re.compile("quick=true")) as answer:
+                    save.click()
+                assert answer.value.text() == "saved"
+                page.wait_for_function("words => document.querySelector('.stem-save-said').textContent.includes(words)", arg=words)
+
+            def reads():
+                fresh = context.new_page()
+                go(fresh, there)
+                now = [fresh.locator("#mainform input[name^='ud-%d-']" % uid).input_value() for uid in (4, 5, 6)]
+                note = fresh.locator("[id^=fb-][id$='-5']").first.inner_text().strip()
+                fresh.close()
+                return now, note
+
+            was, note = reads()
+            if editor:
+                page.locator("[id^=fb-][id$='-5']").first.click()
+                page.keyboard.type("Look at the sign")
+            else:
+                assert was[1] != "3"
+                alone.fill("3")
+            tick.check()
+            assert not alone.is_visible() and sum(box.is_visible() for box in pair) == 1
+            press("Not saved for students hidden")
+            assert "Saved" not in said.inner_text() and reads() == (was, note), "a hidden student was saved after all"
+            # with the group's score changed too, that one is stored, for both, and the hidden one still waits
+            shown = pair[0] if pair[0].is_visible() else pair[1]
+            score = "4" if editor else "2"
+            shown.fill(score)
+            press("Not saved for students hidden")
+            assert reads() == ([score, was[1], score], note), reads()
+            tick.uncheck()
+            assert alone.is_visible()
+            page.wait_for_function("document.querySelector('.stem-save-said').textContent === 'Changes not saved'")
+            press("Saved")
+            assert reads() == (([score, was[1], score], "Look at the sign") if editor else ([score, "3", score], note)), reads()
+            context.close()
     finally:
         restore()
 

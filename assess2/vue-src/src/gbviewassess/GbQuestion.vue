@@ -24,7 +24,7 @@ export default {
       const boxes = this.$refs.thisqwrap.querySelectorAll('input[type=text][id^=qn]');
       boxes.forEach(box => {
         if (box.value === '') {
-          box.placeholder = this.$t('gradebook-no_answer');
+          box.placeholder = this.$t(this.qdata.autosaves ? 'gradebook-not_in_yet' : 'gradebook-no_answer');
         }
       });
       const written = this.$refs.thisqwrap.querySelectorAll('.introtext[id^=qnwrap]');

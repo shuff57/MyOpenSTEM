@@ -280,7 +280,7 @@ function stemSaveBar($save = null, $button = 'type="submit"', $watch = '', $skip
         $html .= ' data-' . $state . '="' . $words . '"';
     }
     return $html . stemSignedOutWords() . '><span class="stem-save-said" role="status">' . $says['rest'] . '</span> <button class="primary stem-at-rest" ' . $button . '>'
-        . ($save ?? _('Save')) . '</button></div><script src="' . $GLOBALS['staticroot'] . '/javascript/stem-save-bar.js?v=122908" defer></script>';
+        . ($save ?? _('Save')) . '</button></div><script src="' . $GLOBALS['staticroot'] . '/javascript/stem-save-bar.js?v=122909" defer></script>';
 }
 
 /** What a save bar says when the sign-in has run out: attributes for the bar. */

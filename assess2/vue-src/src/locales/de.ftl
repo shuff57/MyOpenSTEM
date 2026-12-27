@@ -735,6 +735,7 @@ gradebook-show_question = Frage {$n} anzeigen
 gradebook-hide_question = Frage {$n} ausblenden
 gradebook-your_answer = Ihre Antwort:
 gradebook-no_answer = keine Antwort
+gradebook-not_in_yet = noch nicht eingereicht
 gradebook-practice_again = Die ganze Aufgabe üben
 gradebook-practice_note = Üben ändert Ihre Note nicht.
 

@@ -127,11 +127,19 @@ function preprint() {
 	$('input[value="Preview"]').trigger('click').remove();
 	document.getElementById("preprint").style.display = "none";
 }
+// while one per group is graded, the server passes over the students whose cards are hidden
+function notSaved(box) {
+	var one = document.querySelector("#mainform input[name=onepergroup]");
+	return one !== null && one.checked && box.closest(".groupdup") !== null;
+}
 function quicksave() {
-	stemSaveBar.send(document.getElementById("quicksavebtn").parentNode, function() {
-		tinymce.triggerSave();
+	var bar = document.getElementById("quicksavebtn").parentNode;
+	stemSaveBar.send(bar, function() {
+		// an editor on a hidden card is not written out, so its text still counts as a change afterwards
+		tinymce.get().forEach(function(editor) { if (!notSaved(editor.getElement())) { editor.save(); } });
 		// the server passes over a score equal to the one beside it (os-), which has to be the one stored now
 		var changed = $("#mainform input[name^='ud-']").map(function() {
+			if (notSaved(this)) { return null; }
 			var was = this.form.elements["os-" + this.name.substring(3)];
 			return was && was.value !== this.value ? {was: was, sent: this.value} : null;
 		}).get();
@@ -144,6 +152,12 @@ function quicksave() {
 			type: "POST",
 			data: $("#mainform").serialize()
 		}).done(stored).fail(stored);
+	}, function() {
+		return {
+			box: notSaved,
+			typed: tinymce.get().some(function(editor) { return notSaved(editor.getElement()) && editor.isDirty(); }),
+			words: document.getElementById("quicksavebtn").getAttribute("data-hidden")
+		};
 	});
 }
 function hidegroupdup(el) {  //el.checked = one per group

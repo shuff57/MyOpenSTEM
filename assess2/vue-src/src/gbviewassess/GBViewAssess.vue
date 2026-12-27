@@ -988,10 +988,9 @@ export default {
     canSkip () {
       return !this.isSaving && !this.isFailed;
     },
-    // on the page after a save: whose score it was, and the way back to it, until this page has something to say itself
+    // on the page after a save: whose score it was, and the way back to it, until something is changed here
     saysGraded () {
-      return this.sayGraded && !this.isSaving && !this.isFailed && !this.justSaved && !this.badScore &&
-        !(this.dirty && (this.blanks.length > 0 || !this.grading));
+      return this.sayGraded && !this.dirty && !this.isSaving && !this.isFailed && !this.justSaved && !this.badScore;
     },
     whatIsSaved () {
       const name = this.aData.userfullname;
@@ -1027,10 +1026,11 @@ export default {
     },
     // questions without full credit, by what went wrong
     lookAt () {
-      const sorts = [['gradebook-wrong', []], ['gradebook-partly', []], ['gradebook-unanswered', []]];
+      const sorts = ['wrong', 'partly', 'answered', 'not_turned_in', 'unanswered'].map(sort => ['gradebook-' + sort, []]);
       this.notRight.forEach(n => {
         const qdata = this.curQuestionVers[n - 1];
-        sorts[Number(qdata.gbscore) > 0.002 ? 1 : (this.wasTried(qdata) ? 0 : 2)][1].push(n);
+        const words = Number(qdata.gbscore) > 0.002 ? 'gradebook-partly' : (this.wasTried(qdata) ? 'gradebook-wrong' : this.notTried(qdata));
+        sorts.find(sort => sort[0] === words)[1].push(n);
       });
       return sorts.filter(sort => sort[1].length > 0).map(([words, questions]) => ({ words, questions }));
     },
@@ -1522,7 +1522,15 @@ export default {
       } else if (Number(q.gbscore) > 0.002) {
         return { words: 'gradebook-partly' };
       }
-      return this.wasTried(q) ? { words: 'gradebook-wrong', mark: 'gb-cross', look: 'gb-wrongword' } : { words: 'gradebook-unanswered' };
+      return this.wasTried(q) ? { words: 'gradebook-wrong', mark: 'gb-cross', look: 'gb-wrongword' } : { words: this.notTried(q) };
+    },
+    // an answer saved in a quiz still being taken counts as answered, as in the gradebook; in homework each answer has to be
+    // turned in. Only a teacher's page is told which answers are saved.
+    notTried (qdata) {
+      if (qdata.autosaves && this.aData.submitby === 'by_assessment') {
+        return 'gradebook-answered';
+      }
+      return qdata.autosaves || (this.isUnsubmitted && !this.canEdit) ? 'gradebook-not_turned_in' : 'gradebook-unanswered';
     },
     wasTried (qdata) {
       return qdata.parts.some(part => part && part.try > 0);
@@ -2296,14 +2304,16 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 .gbmainview .gb-fbadd {
   min-block-size: 2.75rem;
 }
-@media (min-width: 375px) and (max-width: 640px) {
-  .gb-teacher .gb-verdict.gb-wrongword {
-    max-inline-size: 4.75rem;
-  }
-}
 @media (max-width: 374px) {
   .gb-teacher .headerpane:has(> .gb-unfold[aria-expanded="true"]) .gb-verdict {
     max-inline-size: 2.6rem;
+  }
+}
+/* the narrowest phones: what the menu's dots have around them is room enough, so the line still holds everything */
+@media (max-width: 389px) {
+  .gb-questions.gb-teacher .bigquestionwrap > .headerpane.headerpane:first-child {
+    column-gap: 0;
+    padding-inline-end: 0;
   }
 }
 /* on a phone the quick scores fill a line */
@@ -2319,10 +2329,11 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   /* two words take two lines, so the score box keeps its place on this one */
   .gb-teacher .gb-verdict {
     min-inline-size: 0;
-    max-inline-size: 4.25rem;
+    max-inline-size: 4.75rem;
     margin-inline: .25rem;
     line-height: 1.25;
     white-space: normal;
+    overflow-wrap: normal;
   }
   /* folding again: the whole bar takes the press, so the arrow needs only its own width */
   .gb-teacher .bigquestionwrap > .headerpane > .gb-unfold[aria-expanded="true"] {
