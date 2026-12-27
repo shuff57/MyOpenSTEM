@@ -51,7 +51,7 @@ if ($from=='admin') {
 } else if (substr($rawfrom,0,2)=='gd') {
 	$breadcrumbbase .= '<a href="admin2.php">'._('Admin').'</a> &gt; <a href="'.$backloc.'">'._('Group Details').'</a> &gt; ';
 } else if ($from == 'unhide') {
-    $breadcrumbbase .= '<a href="'.$backloc.'">'._('Unhide Courses').'</a> &gt; ';
+    $breadcrumbbase .= '<a href="'.$backloc.'">'._('Unhide classes').'</a> &gt; ';
 }
 
 switch($_POST['action']) {
@@ -557,7 +557,7 @@ switch($_POST['action']) {
 			if ($terms[0]!='') {
 				if (!isset($_POST['termsagree'])) {
 					require_once "../header.php";
-					echo '<p>',_('You must agree to the terms of use to copy this course.'),'</p>';
+					echo '<p>',_('You must agree to the terms of use to copy this class.'),'</p>';
 					require_once "../footer.php";
 					exit;
 				} else {
@@ -1118,33 +1118,33 @@ switch($_POST['action']) {
 			$stm = $DBH->prepare("SELECT id FROM imas_users WHERE (rights=11 OR rights=76 OR rights=77) AND groupid=?");
 			$stm->execute(array($groupid));
 			$hasGroupLTI = ($stm->fetchColumn() !== false);
-			$pagetitle = _(' Course Creation Confirmation');
+			$pagetitle = _(' Class Creation Confirmation');
 			require_once "../header.php";
-			echo '<div class="breadcrumb">'.$breadcrumbbase._(' Course Creation Confirmation').'</div>';
-			echo '<h1>',_('Your course has been created'),'!</h1>';
-			echo '<p>',_('For students to enroll in this course via direct login, you will need to provide them two things'),':<ol>';
-			echo '<li>',_('The course ID'),': <b>'.$cid.'</b></li>';
+			echo '<div class="breadcrumb">'.$breadcrumbbase._(' Class Creation Confirmation').'</div>';
+			echo '<h1>',_('Your class has been created'),'!</h1>';
+			echo '<p>',_('For students to enroll in this class via direct sign-in, you will need to provide them two things'),':<ol>';
+			echo '<li>',_('The class ID'),': <b>'.$cid.'</b></li>';
 			if (trim($_POST['ekey'])=='') {
-				echo '<li>',sprintf(_('Tell them to leave the enrollment key blank, since you didn\'t specify one.  The enrollment key acts like a course password to prevent random strangers from enrolling in your course.  If you want to set an enrollment key, %s modify your course settings %s'),'<a href="forms.php?action=modify&id='.$cid.'">','</a>'),'</li>';
+				echo '<li>',sprintf(_('Tell them to leave the class key blank, since you didn\'t specify one.  The class key acts like a class password to prevent random strangers from enrolling in your class.  If you want to set an class key, %s modify your class settings %s'),'<a href="forms.php?action=modify&id='.$cid.'">','</a>'),'</li>';
 			} else {
-				echo '<li>',_('The enrollment key'),': <b>'.Sanitize::encodeStringForDisplay($_POST['ekey']).'</b></li>';
+				echo '<li>',_('The class key'),': <b>'.Sanitize::encodeStringForDisplay($_POST['ekey']).'</b></li>';
 			}
 			echo '</ol></p>';
 
 			if (empty($CFG['LTI']['noCourseLevel'])) {
-				echo '<p>',_('If you plan to integrate this course with your school\'s Learning Management System (LMS), ');
+				echo '<p>',_('If you plan to integrate this class with your school\'s Learning Management System (LMS), ');
 				if ($hasGroupLTI) {
 					echo _('it looks like your school may already have a school-wide LTI key and secret established - check with your LMS admin. ');
-					echo _('If so, you will not need to set up a course-level configuration. ');
-					echo _('If you do need to set up a course-level configuration for some reason, the key and secret can be found in your course settings'),'</p>';
+					echo _('If so, you will not need to set up a class-level configuration. ');
+					echo _('If you do need to set up a class-level configuration for some reason, the key and secret can be found in your class settings'),'</p>';
 				} else {
-					echo _('here is the information you will need to set up a course-level configuration, since your school does not appear to have a school-wide LTI key and secret established.'),'</p>';
+					echo _('here is the information you will need to set up a class-level configuration, since your school does not appear to have a school-wide LTI key and secret established.'),'</p>';
 					echo '<ul class=nomark><li>Key: LTIkey_'.$cid.'_1</li>';
 					echo '<li>Secret: '.Sanitize::encodeStringForDisplay($ltisecret).'</li></ul>';
-					echo '<p>',_('If you forget these later, you can find them by viewing your course settings.'),'</p>';
+					echo '<p>',_('If you forget these later, you can find them by viewing your class settings.'),'</p>';
 				}
 			}
-			echo '<a href="../course/course.php?cid='.$cid.'">',_('Enter the Course'),'</a>';
+			echo '<a href="../course/course.php?cid='.$cid.'">',_('Enter the Class'),'</a>';
 			require_once "../footer.php";
 			exit;
 		}

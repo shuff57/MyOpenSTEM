@@ -207,7 +207,7 @@ if (($postby>0 && $postby<2000000000) || ($replyby>0 && $replyby<2000000000)) {
 		}
 	}
 	if ($canundolatepass) {
-		$duedates .= " <a href=\"$imasroot/course/redeemlatepassforum.php?cid=$cid&fid=$forumid&undo=true&from=forum\">". _('Un-use LatePass'). "</a>";
+		$duedates .= " <a href=\"$imasroot/course/redeemlatepassforum.php?cid=$cid&fid=$forumid&undo=true&from=forum\">". _('Take back LatePass'). "</a>";
 	}
 }
 $now = time();
@@ -716,7 +716,7 @@ if ($type != 'default') {
 
 }
 if (count($newpost)>0) {
-	$toshow[] =  "<button type=\"button\" onclick=\"window.location.href='thread.php?page=". Sanitize::onlyInt($page)."&cid=$cid&forum=$forumid$typeqs&markallread=true'\">"._('Mark all Read')."</button>";
+	$toshow[] =  "<button type=\"button\" onclick=\"window.location.href='thread.php?page=". Sanitize::onlyInt($page)."&cid=$cid&forum=$forumid$typeqs&markallread=true'\">"._('Mark all read')."</button>";
 }
 
 echo implode(' | ',$toshow);

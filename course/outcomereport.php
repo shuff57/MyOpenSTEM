@@ -82,8 +82,8 @@ if (isset($_GET['type'])) {
 	$type = 1;  //0 past, 1 attempted
 }
 $typesel = '<label>'. _('Show for scores: ').'<select id="typesel" onchange="chgtype()">';
-$typesel .= '<option value="0" '.($type==0?'selected="selected"':'').'>'._('Past Due scores').'</option>';
-$typesel .= '<option value="1" '.($type==1?'selected="selected"':'').'>'._('Past Due and Attempted scores').'</option>';
+$typesel .= '<option value="0" '.($type==0?'selected="selected"':'').'>'._('Past due scores').'</option>';
+$typesel .= '<option value="1" '.($type==1?'selected="selected"':'').'>'._('Past due and attempted scores').'</option>';
 $typesel .= '</select></label> ';
 $typesel .= '<label>'._('Locked students:').' <select id="lockedtoggle" onchange="chglockedtoggle()">';
 $typesel .= "<option value=0 ".($hidelocked==0?'selected':'').">". _('Show Locked'). "</option>";
@@ -129,7 +129,7 @@ if ($report != 'export') {
 
 	$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\"> ".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
 	if (isset($teacherid)) {
-		$curBreadcrumb .= "<a href=\"addoutcomes.php?cid=$cid\">"._("Course Outcomes")."</a>\n";
+		$curBreadcrumb .= "<a href=\"addoutcomes.php?cid=$cid\">"._("Class outcomes")."</a>\n";
 	} else if (isset($studentid)) {
 		$curBreadcrumb .= "<a href=\"gradebook.php?cid=$cid\">"._("Gradebook")."</a>\n";
 	}
@@ -186,7 +186,7 @@ if ($report=='overview') {
 	echo "<div id=\"headercourse\" class=\"pagetitle\"><h1>"._("Outcomes Report")."</h1></div>\n";
 
 	if (count($outcomes)==0) {
-		echo '<p>'._('No outcomes are defined in this course.').'</p>';
+		echo '<p>'._('No outcomes are defined in this class.').'</p>';
 	} else {
 
 		echo '<div class="cpmid">'.$typesel.' ';

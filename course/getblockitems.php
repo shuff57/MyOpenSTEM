@@ -20,7 +20,7 @@
    $stm->execute(array(':id'=>$cid));
    $line = $stm->fetch(PDO::FETCH_ASSOC);
    if ($line == null) {
-	   echo "Course does not exist.  <a href=\"../index.php\">Return to main page</a></body></html>\n";
+	   echo "Class does not exist.  <a href=\"../index.php\">Return to main page</a></body></html>\n";
 	   exit;
    }
    $allowunenroll = $line['allowunenroll'];

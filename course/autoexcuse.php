@@ -170,7 +170,7 @@ $(function() {
     });
     $('#addnewrule').on('click', function(e) {
         if ($('#newaid').val()=='') {
-            $("#err").text(_('Need to select an assessment'));
+            $("#err").text(_('Need to select an assignment'));
             return;
         } else {
             $("#err").empty();
@@ -200,7 +200,7 @@ $(function() {
             }).attr('size',2))
             .append('%');
         if (newcat=='whole') {
-            li.append(' <strong><?php echo _('on the whole assessment');?></strong> ');
+            li.append(' <strong><?php echo _('on the whole assignment');?></strong> ');
         } else {
             li.append(' <?php echo _('on category');?> <strong>'+newcatname+'</strong> ');
         }
@@ -217,7 +217,7 @@ $(function() {
 </script>
 <?php
 echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-echo "&gt; <a href=\"$addq.php?cid=$cid&amp;aid=$aid\">"._('Add/Remove Questions')."</a> ";
+echo "&gt; <a href=\"$addq.php?cid=$cid&amp;aid=$aid\">"._('Questions')."</a> ";
 echo "&gt; "._('Auto Excuse')."</div>";
 
 echo '<div class="pagetitle"><h1>' . _('Auto Excuse') . '</h1></div>';
@@ -227,13 +227,13 @@ echo '<a href="categorize.php?aid='.$aid.'&amp;cid='.$cid.'&from='.$from.'">'._(
 echo '</div>';
 
 echo "<form method=\"post\" action=\"autoexcuse.php?cid=$cid&amp;aid=$aid&from=$from\" />";
-echo '<p>'._('This page allows you to automatically excuse students from other assessments based on their scores on this assessment.');
+echo '<p>'._('This page allows you to automatically excuse students from other assignments based on their scores on this assignment.');
 echo ' '._('This can be based on their overall score, or on their score with question categories.');
 echo ' '._('This feature will not work with LMS integration.').'</p>';
 
 if ($beentaken) {
     echo '<p><strong>'._('Note').'</strong>: ';
-    echo _('Students have already taken this assessment. Changes to rules will apply retroactively, but only to excuse new assessments; existing excused assignments will not be un-excused.');
+    echo _('Students have already taken this assignment. Changes to rules will apply retroactively, but only to excuse new assignments; existing excused assignments will not be un-excused.');
     echo '</p>';
 }
 
@@ -250,7 +250,7 @@ foreach ($excusals as $k=>$exc) {
     echo '<label>'._('A score of').' <input type=text name="sc['.$k.']" 
         size=2 value="'.Sanitize::onlyInt($exc['sc']).'">% </label> ';
     if ($exc['cat'] == 'whole') {
-        echo _('on the whole assessment');
+        echo _('on the whole assignment');
     } else {
         echo _('on category').' <strong>';
         if (isset($exc['name'])) {
@@ -270,7 +270,7 @@ echo '</ul>';
 echo '<h2>'._('Add New Rule').'</h2>';
 echo '<p><label>'._('A score of').' <input type=text id=newscore size=2 value=75 />%</label>';
 echo '<br><label>'._('on').' <select id=newcat>';
-echo ' <option value="whole">'._('the whole assessment').'</option>';
+echo ' <option value="whole">'._('the whole assignment').'</option>';
 foreach ($categories as $cat) {
     echo '<option value="'.Sanitize::encodeStringForDisplay($cat['cat']).'">';
     echo _('category').' '.Sanitize::encodeStringForDisplay($cat['name']);
@@ -286,7 +286,7 @@ echo '</select></label>';
 echo '</p>';
 echo '<p><button type="button" id="addnewrule">'._('Add Rule').'</button></p>';
 echo '<p class="noticetext" id="err"></p>';
-echo '<p><button type="submit">'._('Save Changes').'</button></p>';
+echo '<p><button type="submit">'._('Save').'</button></p>';
 echo '</form>';
 
 require_once '../footer.php';

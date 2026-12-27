@@ -160,7 +160,7 @@ def check_named_menu_buttons(browser):
         page.wait_for_url("**/course.php?*")
         context.close()
         for size in SIZES:
-            for user, words, item in (("rrivera", "Add", "Forum"), ("jprice", "Quick Links", "Extra reading")):
+            for user, words, item in (("rrivera", "Add", "Forum"), ("jprice", "Quick links", "Extra reading")):
                 context, page = open_page(browser, size, user)
                 go(page, "/course/course.php?cid=1")
                 button = page.locator(".midwrapper .stem-menu-button > summary", has_text=re.compile("^%s$" % words))
@@ -249,7 +249,7 @@ def check_student_keeps_course_map(browser):
     context, page = open_page(browser, "phone", "jprice")
     go(page, "/course/course.php?cid=1")
     page.locator("details.stem-menu > summary").click()
-    assert page.locator("details.stem-menu a", has_text="Class Map").is_visible(), "no Class Map in the Menu"
+    assert page.locator("details.stem-menu a", has_text="Class map").is_visible(), "no Class map in the Menu"
     context.close()
 
 
@@ -403,7 +403,7 @@ def check_teacher_screens_lead(browser):
     for size in ("phone", "laptop"):
         context, page = open_page(browser, size, "rrivera")
         go(page, "/index.php")
-        assert page.locator("h1:visible").inner_text() == "Your classes"
+        assert page.locator("h1:visible").inner_text() == "My classes"
         filled = page.locator(".mainbody a.abutton.primary:visible, .mainbody button.primary:visible")
         assert filled.count() == 1, "%s: %s" % (size, filled.all_inner_texts())
         tabs = page.locator(".stem-tabs li")
@@ -507,7 +507,7 @@ def check_teacher_facts_stay(browser):
         for size, width in (("laptop", 1280), ("laptop", 768), ("laptop", 601), ("phone", 390)):
             context, page = open_page(browser, size, "rrivera")
             page.set_viewport_size({"width": width, "height": 800})
-            for who, sign in (("Montgomery", "Has a time limit or latepass multiplier set"), ("Whitfield", "Locked")):
+            for who, sign in (("Montgomery", "Has a time limit or LatePass length of their own"), ("Whitfield", "Locked")):
                 go(page, "/course/listusers.php?cid=1")
                 page.locator("#myTable tbody tr", has_text=who).get_by_role("img", name=sign).click()
                 page.wait_for_url("**/listusers.php?cid=1&chgstuinfo=true&uid=*")
@@ -710,7 +710,7 @@ def check_gradebook_readable(browser):
             choose_students(page)
         assert tick_all.is_visible() == (size == "phone"), "%s: select all is missing or shown twice" % size
         go(page, "/course/addquestions2.php?cid=1&aid=3")
-        assert page.get_by_role("link", name="Make a copy to edit").count() == 1, "locked questions offer no copy"
+        assert page.get_by_role("button", name="Make a copy to edit").count() == 1, "locked questions offer no copy"
         assert page.locator(".breadcrumb").inner_text().endswith("> Slope and intercept quiz"), \
             "the trail does not name the assignment"
         context.close()
@@ -736,8 +736,8 @@ def check_grading_list(browser):
     page.locator(".report-directory").get_by_role("link", name=title, exact=True).click()  # one name for one page
     page.wait_for_url("**/course/report-ungraded.php?cid=1")
     page.get_by_text("Change a score already given").click()
-    page.get_by_label("An assessment score of zero").check()
-    page.get_by_role("button", name="Search submissions").click()
+    page.get_by_label("A score of 0").check()
+    page.get_by_role("button", name="Find work").click()
     page.locator("#grade-search-results li").first.wait_for()
     context.close()
     context, page = open_page(browser, "laptop", "jprice")
@@ -1648,7 +1648,7 @@ def check_enter_saves_scores(browser):
             for name, box, score in (("Notebook check", "score[", 12 if size == "laptop" else 15), ("Poster", "score[", 9)):
                 go(page, "/course/gradebook.php?cid=1&stu=6")
                 page.locator(".stem-class-tools > summary").click()
-                page.get_by_role("button", name="Edit offline scores").click()
+                page.get_by_role("button", name="Change scores from paper").click()
                 typed = page.locator("#myTable tbody tr", has_text=name).locator("input[name*='%s']" % box)
                 typed.click()  # nothing lies over it
                 typed.fill(str(score))
@@ -2060,7 +2060,7 @@ def check_assignment_pages(browser):
             wanted = date.today() + timedelta(days=11)
             page.get_by_label("Only me").check()
             due.fill(wanted.isoformat())
-            page.get_by_role("button", name="Save Changes").click()
+            page.get_by_role("button", name="Save", exact=True).click()
             page.wait_for_url("**/addquestions2.php**")
             shown = state.inner_text().replace(chr(0xa0), " ")
             assert wanted.strftime("%b ") + str(wanted.day) in shown, "%s: the new due date is lost: %s" % (size, shown)
@@ -2206,7 +2206,7 @@ def check_due_time(browser):
         assert due(page, 1) == "23:59", "nobody picked the 10:00 am of old assignments"
         go(page, "/course/addassessment2.php?cid=1&id=5")
         page.locator("input[name=edate]").fill((date.today() + timedelta(days=9)).isoformat())
-        page.get_by_role("button", name="Save Changes").click()
+        page.get_by_role("button", name="Save", exact=True).click()
         page.wait_for_load_state("networkidle")
         assert due(page, 1) == "23:59", "moving the day is not picking the time"
         for wanted in ("10:00", "15:30", "10:00"):
@@ -2278,7 +2278,7 @@ def check_join_class(browser):
         for cid, key, said in (("999", "", no_key % 999), ("999", "x", bad_key % 999), ("1", "", no_key % 1), ("1", "  ", no_key % 1),
                                ("1", "river24", bad_key % 1)):
             go(page, "/forms.php?action=enroll")
-            assert page.locator("h1").inner_text() == "Join your class" and page.locator(".stem-workspace-bar a", has_text="My classes").is_visible(), \
+            assert page.locator("h1").inner_text() == "Join your class" and page.locator(".stem-workspace-bar a", has_text="Home").is_visible(), \
                 "the page does not say what it is, or has no way back"
             assert page.get_by_label("Class key").is_visible(), "the class key box is hidden"
             page.get_by_label("Class ID").fill(cid)
@@ -2669,7 +2669,7 @@ def check_class_groups(browser):
         heads = lambda: [text.split(" (")[0].split("\n")[0].strip() for text in page.locator(".stem-work-group h2").all_inner_texts()]
         assert heads() == ["Open now", "Coming up", "Past due"], heads()
         page.locator(".stem-class-tools > summary").click()
-        page.locator(".stem-class-tools").get_by_role("link", name="Folder").click()
+        page.locator(".stem-class-tools").get_by_role("link", name="Folder", exact=True).click()
         page.locator("input#title").fill("Extra practice")
         page.locator(".submit input[type=submit]").click()
         page.wait_for_load_state("networkidle")
@@ -3503,7 +3503,7 @@ def check_assignment_settings(browser):
             due.wait_for()
             bar = page.locator("#addform .stem-save-bar")
             assert not bar.is_visible(), "the save bar shows before anything changed"
-            assert not page.get_by_text("Copy Options from").is_visible(), "rare options are on the first screen"
+            assert not page.get_by_text("Copy options from").is_visible(), "rare options are on the first screen"
             assert due.is_visible() and overflow(page) <= 0, size
             more = page.locator(".stem-assessment-rest > summary")
             more.click()
@@ -3529,9 +3529,9 @@ def check_assignment_settings(browser):
             wanted = date.today() + timedelta(days=9 + later)
             due.fill(wanted.isoformat())
             due.press("Tab")
-            box = page.get_by_role("button", name="Save Changes").bounding_box()
+            box = page.get_by_role("button", name="Save", exact=True).bounding_box()
             assert box["y"] + box["height"] <= SIZES[size][1], "%s: save is off the screen %s" % (size, box)
-            page.get_by_role("button", name="Save Changes").click()
+            page.get_by_role("button", name="Save", exact=True).click()
             page.wait_for_load_state("networkidle")
             go(page, "/course/addassessment.php?cid=1&id=3")
             assert page.locator("input[name=edate]").input_value() == wanted.isoformat(), "not saved"
@@ -3553,6 +3553,307 @@ def check_assignment_settings(browser):
             context.close()
     finally:
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
+
+
+# The shared frame and the older pages: what every one of them has to keep.
+FRAME_PAGES = {
+    "rrivera": """/index.php
+/course/course.php?cid=1
+/course/listusers.php?cid=1
+/course/listusers.php?cid=1&massexception=1&uid=6&late=2
+/course/listusers.php?cid=1&chgstuinfo=true&uid=6
+/course/listusers.php?cid=1&assigncode=1
+/course/viewloginlog.php?cid=1&uid=6
+/course/viewactionlog.php?cid=1&uid=6
+/course/logingrid.php?cid=1
+/course/latepasses.php?cid=1
+/course/managetutors.php?cid=1
+/course/managestugrps.php?cid=1
+/course/enrollfromothercourse.php?cid=1
+/course/exception.php?cid=1&aid=3&uid=6
+/course/coursereports.php?cid=1
+/course/coursemap.php?cid=1
+/course/addgrades.php?cid=1&gbitem=new&grades=all
+/course/chgoffline.php?cid=1
+/course/gbcomments.php?cid=1&stu=0
+/course/gb-export.php?cid=1&export=true
+/course/masschgdates.php?cid=1
+/course/chgassessments2.php?cid=1
+/course/modquestion2.php?id=7&aid=3&cid=1&loc=1&from=addq2
+/course/addblock.php?block=0&tb=b&cid=1
+/course/addinlinetext.php?block=0&tb=b&cid=1
+/course/addlinkedtext.php?block=0&tb=b&cid=1
+/course/addforum.php?block=0&tb=b&cid=1
+/course/addwiki.php?block=0&tb=b&cid=1
+/course/copyitems.php?cid=1
+/course/printlayoutword.php?cid=1&aid=3&from=addq2
+/course/showcalendar.php?cid=1
+/msgs/msglist.php?cid=1
+/msgs/msglist.php?cid=1&add=new&to=6
+/forums/forums.php?cid=1
+/forms.php?action=chguserinfo
+/forms.php?action=chgpwd
+/admin/addcourse.php
+/admin/forms.php?action=modify&id=1&cid=1
+/help.php?section=usingimas""",
+    "jprice": """/index.php
+/course/course.php?cid=1
+/course/showcalendar.php?cid=1
+/msgs/msglist.php?cid=1
+/forms.php?action=chguserinfo
+/forms.php?action=chgpwd
+/help.php?section=usingimas""",
+}
+CONFIRM_PAGES = {  # address: how many students' work the page has to name
+    "/course/deleteassessment.php?id=5&block=0&cid=1&remove=ask": None,
+    "/course/deleteassessment.php?id=3&block=0&cid=1&remove=ask": 3,
+    "/course/addquestions2.php?cid=1&aid=3&clearattempts=ask": 3,
+}
+FRAME_LOOK = r"""() => {
+    const shown = e => e.checkVisibility({visibilityProperty: true, opacityProperty: true}) && !e.closest(".sr-only") &&
+        e.getBoundingClientRect().width > 1 && e.getBoundingClientRect().height > 1;
+    const words = e => (e.innerText || e.value || "").trim().replace(/\s+/g, " ");
+    const lines = [], own = e => [...e.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim());
+    const bar = document.querySelector(".stem-workspace-bar"), foot = bar ? bar.getBoundingClientRect().bottom : null;
+    for (const node of document.querySelectorAll(".midwrapper *")) {
+        if (!shown(node) || node.closest(".question, .tox, mjx-container")) continue;
+        for (const text of own(node)) {
+            if (parseFloat(getComputedStyle(node).fontSize) === 0) continue;
+            const at = document.createRange(); at.selectNodeContents(text);
+            const box = at.getBoundingClientRect();
+            if (box.height > 1) lines.push([box.top, parseFloat(getComputedStyle(node).fontSize), text.textContent.trim().slice(0, 40)]);
+        }
+    }
+    const first = lines.length ? lines.reduce((a, b) => b[0] < a[0] ? b : a) : null;
+    const crumb = document.querySelector(".breadcrumb"), up = crumb && [...crumb.querySelectorAll("a")].filter(shown).pop();
+    const lit = document.querySelector("#navlist [aria-current]");
+    const reach = [];
+    for (const e of document.querySelectorAll("a[href], button, input, select, textarea, summary, [role=button]")) {
+        if (!shown(e) || e.disabled || e.type === "hidden" || e.closest(".question, .tox, [role=application], .sr-only")) continue;
+        e.scrollIntoView({block: "center"});
+        const box = e.getClientRects()[0], x = (Math.max(box.left, 0) + Math.min(box.right, innerWidth)) / 2, y = (box.top + box.bottom) / 2;
+        const on = (dx, dy) => {
+            const hit = document.elementFromPoint(x + dx, y + dy), label = hit && hit.closest("label");
+            return !!hit && (hit === e || e.contains(hit) || !!(label && label.control === e));
+        };
+        let tall = 0, wide = 0;
+        for (let d = 0; d <= 22 && on(0, -d); d++) tall++;
+        for (let d = 1; d <= 22 && on(0, d); d++) tall++;
+        for (let d = 0; d <= 22 && on(-d, 0); d++) wide++;
+        for (let d = 1; d <= 22 && on(d, 0); d++) wide++;
+        if (tall && (tall < 38 || wide < 38)) reach.push([words(e).slice(0, 30) || e.name, wide, tall]);
+    }
+    scrollTo(0, 0);
+    const look = e => { const s = getComputedStyle(e); return [s.color, s.textDecorationLine, s.borderTopWidth].join(" "); };
+    return {
+        first: first && [first[0] - foot, first[2]], crumb: crumb !== null && !!up && shown(up),
+        titles: [...document.querySelectorAll("h1")].filter(shown).map(h => [words(h), h.getBoundingClientRect().top - foot, getComputedStyle(h).fontSize]),
+        small: lines.filter(line => line[1] < 14), lit: lit && words(lit), up: up && words(up), header: bar !== null,
+        said: [...document.querySelectorAll("h1, .breadcrumb, .midwrapper :is(button, a, label, summary, th, legend, input[type=submit], input[type=button])")]
+            .filter(e => e.checkVisibility() && !e.closest(".question, .tox")).map(words).filter(Boolean),
+        headline: [...document.querySelectorAll("h1, .midwrapper :is(button, a.abutton, input[type=submit])")].filter(shown).map(words),
+        names: [...document.querySelectorAll(".midwrapper table:is(.gb, .gbstu, .gridded, .zebra) > tbody a[href]")].filter(shown).map(look),
+        wide: document.documentElement.scrollWidth, reach,
+    };
+}"""
+frame_seen = {}
+
+
+def frame_pages(browser, size):
+    """What each of those pages looks like on that screen, read once and kept for every check that asks."""
+    if size not in frame_seen:
+        frame_seen[size] = {}
+        for user, paths in FRAME_PAGES.items():
+            context, page = open_page(browser, size, user)
+            tabs, paths = [page] + [context.new_page() for _ in range(5)], paths.split()
+            for start_at in range(0, len(paths), len(tabs)):  # six at a time: they are only read
+                group = list(zip(tabs, paths[start_at:start_at + len(tabs)]))
+                for tab, path in group:
+                    tab.goto(BASE + path, wait_until="commit")
+                for tab, path in group:
+                    tab.bring_to_front()
+                    tab.wait_for_load_state("load")
+                    tab.wait_for_timeout(250)
+                    frame_seen[size][user + " " + path] = tab.evaluate(FRAME_LOOK)
+            context.close()
+    return frame_seen[size]
+
+
+def check_one_word_per_thing(browser):
+    """The old names (roster, course, assessment, exception ...) are gone from titles, buttons, links and labels."""
+    old = re.compile(json.loads(re.search(r"^old words (.*)$", run_in_app("words_rules.php", "every score is written"), re.M).group(1)))
+    names = [row[0] for row in database(ask="SELECT name FROM imas_assessments UNION SELECT name FROM imas_courses UNION "
+             "SELECT CONCAT(FirstName,' ',LastName) FROM imas_users UNION SELECT CONCAT(LastName,', ',FirstName) FROM imas_users")]
+    names = sorted(names + ["LatePasses", "LatePass", "Teacher"], key=len, reverse=True)
+    wrong = []
+    for where, seen in frame_pages(browser, "laptop").items():
+        wrong += [(where, said) for said in seen["said"] if old.search(said)]
+        for said in seen["headline"]:
+            for name in names:
+                said = said.replace(name, "")
+            if re.search(r"\b[A-Z][a-z]+ [A-Z][a-z]+", said):
+                wrong.append((where, "capitals: " + said))
+    assert not wrong, wrong
+
+
+def check_room_under_the_header(browser):
+    """The first line stands 14 to 22 px under the header, and every title at the same height."""
+    for size in ("phone", "laptop"):
+        heights = {}
+        for where, seen in frame_pages(browser, size).items():
+            if seen["crumb"]:
+                assert 13 <= seen["first"][0] <= 22, "%s %s: first line %s" % (size, where, seen["first"])
+            heights[where] = seen["titles"][0][1]
+        assert max(heights.values()) - min(heights.values()) <= 1, "%s: titles at different heights %s" % (size, heights)
+
+
+def check_every_page_in_the_frame(browser):
+    """One header, one title in one size, nothing smaller than 14 px, no page wider than the screen, the right tab lit."""
+    for size in ("phone", "laptop"):
+        for where, seen in frame_pages(browser, size).items():
+            at = "%s %s: " % (size, where)
+            assert seen["header"], at + "no header"
+            assert len(seen["titles"]) == 1, at + "titles %s" % seen["titles"]
+            assert seen["titles"][0][2] == ("24px" if size == "phone" else "32px"), at + "title %s" % seen["titles"]
+            assert not seen["small"], at + "small text %s" % seen["small"]
+            assert seen["wide"] <= SIZES[size][0], at + "%d px wide" % seen["wide"]
+            for page_up, tab in (("Students", "Students"), ("Gradebook", "Gradebook")):
+                if seen["up"] == page_up:
+                    assert seen["lit"] == tab, at + "under %s, yet the tab lit is %s" % (seen["up"], seen["lit"])
+
+
+def check_phone_reach(browser):
+    """On a phone everything that can be pressed takes a finger: links, ticks and buttons of the shared pages."""
+    short = {where: seen["reach"] for where, seen in frame_pages(browser, "phone").items() if seen["reach"]}
+    # a link among words stands one line from the next, so its area is what the lines leave it
+    allowed = {"email", "gradebook", "Home page", "Search terms"}
+    short = {where: [one for one in all if one[0] not in allowed] for where, all in short.items()}
+    assert not any(short.values()), {where: all for where, all in short.items() if all}
+
+
+def check_names_in_tables_look_alike(browser):
+    """A name in a row is blue with no line under it until it is pointed at; the account button keeps its arrow."""
+    looks = set()
+    for where, seen in frame_pages(browser, "laptop").items():
+        looks |= {look for look in seen["names"] if where.split()[1].split("?")[0] in ("/course/listusers.php", "/course/logingrid.php", "/course/masschgdates.php")}
+    assert len(looks) == 1 and " none " in looks.copy().pop(), looks
+    context, page = open_page(browser, "phone", "rrivera")
+    go(page, "/index.php")
+    arrow = page.locator("details.stem-menu > summary").evaluate("e => getComputedStyle(e, '::after').content")
+    assert arrow not in ("none", "normal", '""'), "the account button has no arrow on a phone"
+    context.close()
+
+
+def check_delete_says_what_goes(browser):
+    """A page that deletes or clears asks by name, says whose work goes, and has one filled button and a way out."""
+    for size in ("phone", "laptop"):
+        context, page = open_page(browser, size, "rrivera")
+        for path, students in CONFIRM_PAGES.items():
+            go(page, path)
+            where = "%s %s: " % (size, path)
+            assert re.search(r"“.+”\?$", page.locator("h1").inner_text()), where + page.locator("h1").inner_text()
+            told = page.locator(".stem-confirm").inner_text()
+            assert "cannot be undone" in told, where + told
+            if students is None:
+                assert "No student" in told, where + told
+            else:
+                assert int(re.search(r"(\d+) students?’", told).group(1)) >= 1, where + told
+            filled = page.locator(".midwrapper button.primary:visible")
+            assert filled.count() == 1 and "stem-danger" in filled.get_attribute("class"), where + "filled buttons"
+            assert page.locator(".stem-confirm").get_by_role("link", name="Cancel").is_visible(), where + "no way out"
+        context.close()
+
+
+def check_copy_only_on_a_press(browser):
+    """Opening the copy address copies nothing; pressing Copy does, says so, links to the copy and can take it back."""
+    count = "SELECT COUNT(*) FROM imas_assessments WHERE courseid=1"
+    try:
+        context, page = open_page(browser, "laptop", "rrivera")
+        before = database(ask=count)[0][0]
+        go(page, "/course/copyoneitem.php?cid=1&copyid=5")
+        assert database(ask=count)[0][0] == before, "a plain visit made a copy"
+        go(page, "/course/course.php?cid=1")
+        item = database(ask="SELECT id FROM imas_items WHERE itemtype='Assessment' AND typeid=5")[0][0]
+        with page.expect_navigation():
+            page.evaluate("item => copyItem(item)", str(item))
+        assert int(database(ask=count)[0][0]) == int(before) + 1, "no copy was made"
+        said = page.locator(".stem-copied")
+        assert "Copied" in said.inner_text() and "Graphing lines" in said.inner_text(), said.inner_text()
+        page.reload()
+        assert page.locator(".stem-copied").count() == 0, "it says so again on the next visit"
+        context.close()
+    finally:
+        restore()
+
+
+def check_save_state_from_the_start(browser):
+    """A page with boxes to fill says from the start that nothing is unsaved, then that something is, then not again."""
+    context, page = open_page(browser, "laptop", "rrivera")
+    for path, box in (("/forms.php?action=chguserinfo", "input[name=firstname]"), ("/admin/forms.php?action=modify&id=1&cid=1", "input[name=coursename]"),
+                      ("/course/gbsettings.php?cid=1", "input[type=text]"), ("/course/masschgdates.php?cid=1", "#qform input[id^=edate]")):
+        go(page, path)
+        bar, field = page.locator(".stem-save-bar"), page.locator(box).locator("visible=true").first
+        assert bar.locator(".stem-save-said").inner_text() == "No changes yet", path
+        page.wait_for_timeout(200)
+        was = field.input_value()
+        field.fill(was + "1")
+        page.wait_for_function("document.querySelector('.stem-save-said').textContent === 'Changes not saved'")
+        assert "stem-at-rest" not in bar.locator(".primary").get_attribute("class"), path + ": the button still looks at rest"
+        field.fill(was)
+        page.wait_for_function("document.querySelector('.stem-save-said').textContent === 'No changes yet'")
+    context.close()
+
+
+def check_dates_say_saved(browser):
+    """Change dates saves on the page, says so, and what it saved is there on the next visit."""
+    try:
+        context, page = open_page(browser, "laptop", "rrivera")
+        go(page, "/course/masschgdates.php?cid=1")
+        field = page.locator("#qform input[id^=edate]:visible").last
+        wanted = (date.today() + timedelta(days=30)).strftime("%m/%d/%Y")
+        field.fill(wanted)
+        field.press("Tab")
+        page.locator("#quicksavebtn").click()
+        page.wait_for_function("/Saved/.test(document.querySelector('.stem-save-said').textContent)")
+        go(page, "/course/masschgdates.php?cid=1")
+        assert page.locator("#qform input[id^=edate]:visible").last.input_value() == wanted, "not saved"
+        context.close()
+    finally:
+        restore()
+
+
+def check_more_time_is_one_date(browser):
+    """Giving more time shows one date and Save, the rest folded; saving it moves that student's due date."""
+    try:
+        context, page = open_page(browser, "phone", "rrivera")
+        go(page, "/course/listusers.php?cid=1&massexception=1&uid=6&late=2")
+        assert page.locator("h1:visible").all_inner_texts() == ["Give more time"]
+        assert page.locator(".midwrapper .dateinput:visible").count() == 1, "more than the new due date is open"
+        assert page.locator("details.stem-more-options").first.get_attribute("open") is None
+        wanted = (date.today() + timedelta(days=12)).strftime("%m/%d/%Y")
+        page.locator(".midwrapper .dateinput:visible").fill(wanted)
+        page.get_by_role("button", name="Save", exact=True).click()
+        page.wait_for_load_state("networkidle")
+        ends = database(ask="SELECT enddate FROM imas_exceptions WHERE userid=6 ORDER BY enddate DESC LIMIT 1")
+        assert ends and datetime.fromtimestamp(int(ends[0][0]), ZoneInfo("America/Los_Angeles")).strftime("%m/%d/%Y") == wanted, ends
+        context.close()
+    finally:
+        restore()
+
+
+def check_one_filled_button(browser):
+    """A page a job passes through has one filled button, or a save bar that says nothing waits."""
+    context, page = open_page(browser, "laptop", "rrivera")
+    for path in ("/admin/addcourse.php", "/course/chgassessments2.php?cid=1", "/course/gb-export.php?cid=1&export=true",
+                 "/course/modquestion2.php?id=7&aid=3&cid=1&loc=1&from=addq2", "/course/addinlinetext.php?block=0&tb=b&cid=1",
+                 "/course/addblock.php?block=0&tb=b&cid=1", "/course/copyitems.php?cid=1", "/course/printlayoutword.php?cid=1&aid=3&from=addq2"):
+        go(page, path)
+        filled = page.evaluate("""() => [...document.querySelectorAll(".midwrapper :is(button, a, input)")].filter(e => {
+            const [r, g, b, a] = getComputedStyle(e).backgroundColor.match(/[\\d.]+/g).map(Number);
+            return e.checkVisibility() && e.getBoundingClientRect().height > 20 && a !== 0 && r < 90 && g < 110 && b < 150;
+        }).map(e => e.innerText || e.value)""")
+        assert len(filled) == 1, "%s: %s" % (path, filled)
+    context.close()
 
 
 def main():

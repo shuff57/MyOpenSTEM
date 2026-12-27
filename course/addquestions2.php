@@ -4,6 +4,7 @@
 
 /*** master php includes *******/
 require_once "../init.php";
+require_once "../includes/stemconfirm.php";
 require_once "../includes/htmlutil.php";
 require_once "../includes/TeacherAuditLog.php";
 require_once "../includes/viddatautil.php";
@@ -208,12 +209,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		} else {
 			$overwriteBody = 1;
 			$body = "<div class=breadcrumb>$curBreadcrumb</div>\n";
-			$body .= "<h2>".Sanitize::encodeStringForDisplay($assessmentname)."</h2>";
-			$body .= "<p>"._("Are you SURE you want to delete all attempts (grades) for this assessment?")."</p>";
-			$body .= '<form method="POST" action="'.sprintf('addquestions2.php?cid=%s&aid=%d',$cid, $aid).'">';
-			$body .= '<p><button type=submit name=clearattempts value=confirmed>'._('Yes, Clear').'</button>';
-			$body .= "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onClick=\"window.location='addquestions2.php?cid=$cid&aid=$aid';\"></p>\n";
-			$body .= '</form>';
+			$body .= stemAskClear($aid, $assessmentname, "addquestions2.php?cid=$cid&aid=$aid", "addquestions2.php?cid=$cid&aid=$aid");
 		}
 	}
 	
@@ -390,7 +386,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			}
 			$body .= '<p>'._('This action can <b>not</b> be undone').'.</p>';
 			$body .= '<p><input type=submit value="Withdraw Question">';
-			$body .= "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onClick=\"window.location='addquestions2.php?cid=$cid&aid=$aid'\"></p>\n";
+			$body .= "<input type=button value=\"Cancel\" class=\"secondarybtn\" onClick=\"window.location='addquestions2.php?cid=$cid&aid=$aid'\"></p>\n";
 
 			$body .= '</form>';
 		}
@@ -433,7 +429,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
     }
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261229\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=122902\"></script>";
-    $placeinhead .= "<script src=\"$staticroot/javascript/stem-save-bar.js?v=3\"></script>";
+    $placeinhead .= "<script src=\"$staticroot/javascript/stem-save-bar.js?v=122906\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=122902\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
@@ -663,12 +659,12 @@ if ($overwriteBody==1) {
 	$stm->execute([$cid, $aid]);
 	if ($copyid = intval($stm->fetchColumn())) {
 		// the same copy as Options > Copy on the class page, but hidden until the teacher assigns it
-		echo '<a id="stem-copy" href="copyoneitem.php?cid=', $cid, '&amp;copyid=', $copyid,
-			'&amp;hidden=1&amp;backref=', $copyid, '">', _('Make a copy to edit'), '</a>';
+		echo '<button type="submit" form="stem-copy-form" class="linkbutton" id="stem-copy" name="copyid" value="', $copyid, '">', _('Make a copy to edit'), '</button>';
 	}
 	?>
 	</p>
 	</div>
+	<form id="stem-copy-form" method="post" action="copyoneitem.php?cid=<?= $cid ?>"><input type="hidden" name="hidden" value="1"></form>
 	<?php if ($aver > 1) { ?>
 	<form id="stem-points" method="post" action="stempoints.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>" hidden>
 		<input type="hidden" name="token" value="<?= $_SESSION['stemaddtoken'] ?>">
@@ -705,11 +701,11 @@ if ($overwriteBody==1) {
 		<?php
 			echo '<span class="dropdown">';
 			echo ' <a tabindex=0 class="dropdown-toggle arrow-down" id="dropdownMenuWithsel" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
-			echo _('With Selected').'</a>';
+			echo _('With selected').'</a>';
 			echo '<ul class="dropdown-menu" role="menu" aria-labelledby="dropdownMenuWithsel">';
 			echo ' <li><a href="#" onclick="removeSelected();return false;">', _('Remove'), "</a></li>";
 			echo ' <li><a href="#" onclick="groupSelected();return false;">', _('Group'), "</a></li>";
-			echo ' <li><a href="#" onclick="if (confirm_textseg_dirty()) { modsettings();} return false;">',_('Change Settings'), "</a></li>";
+			echo ' <li><a href="#" onclick="if (confirm_textseg_dirty()) { modsettings();} return false;">',_('Change settings'), "</a></li>";
 			echo '</ul></span>';
 
 		}
@@ -790,8 +786,8 @@ if ($overwriteBody==1) {
 	<table cellpadding="5" id="myTable" class="gb potential-question-list stem-pick" style="clear:both; position:relative;" tabindex="-1">
     </table>
     <p><span id="searchnums"><?php echo _('Showing');?> <span id="searchnumvals"></span></span>
-      <a href="#" id="searchprev" style="display:none"><?php echo _('Previous Results');?></a>
-      <a href="#" id="searchnext" style="display:none"><?php echo _('More Results');?></a>
+      <a href="#" id="searchprev" style="display:none"><?php echo _('Previous results');?></a>
+      <a href="#" id="searchnext" style="display:none"><?php echo _('More results');?></a>
     </p>
 </form>
 

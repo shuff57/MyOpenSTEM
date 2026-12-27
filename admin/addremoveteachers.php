@@ -309,7 +309,7 @@ createApp({
 	methods: {
 		removeTeachers: function() {
 			var toremove = $("#currentteachers input:checked").map(function(){ return $(this).val();}).get();
-			if (toremove.length>0 && confirm("Are you SURE you want to remove these teachers?")) {
+			if (toremove.length>0 && confirm("Are you sure you want to remove these teachers?")) {
 				var self = this;
 				this.processingRemove = true;
 				this.statusmessage = 'Removing teachers';

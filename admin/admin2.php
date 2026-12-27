@@ -328,8 +328,8 @@ if ($overwriteBody==1) {
         echo '<p>'._('Check').': ';
         echo '<button type="button" class="linkbutton" onclick="return chkAllNone(\'uform\',\'checked[]\',true)">'._('All').'</button> ';
         echo '<button type="button" class="linkbutton" onclick="return chkAllNone(\'uform\',\'checked[]\',false)">'.('None').'</button> ';
-        echo _('With Selected:');
-        echo ' <button type=submit name=chgrights>'._('Change Rights').'</button>';
+        echo _('With selected:');
+        echo ' <button type=submit name=chgrights>'._('Change rights').'</button>';
         echo '</p>';
       }
       echo '<table class=gb id="myTable">';
@@ -341,7 +341,7 @@ if ($overwriteBody==1) {
       echo '<th>'._('Username').'</th>';
       echo '<th>'._('Email').'</th>';
       echo '<th>'._('Role').'</th>';
-      echo '<th>'._('Last Login').'</th>';
+      echo '<th>'._('Last sign-in').'</th>';
       echo '<th>'._('Edit').'</th>';
       if ($page != 'groupadmin') {
       	      echo '<th>'._('Delete').'</th>';
@@ -389,7 +389,7 @@ if ($overwriteBody==1) {
       echo '<input type=hidden name=userlist value="'.Sanitize::encodeStringForDisplay($userlist).'"/>';
       echo '<p>'._('New Rights:').'<br>';
       echo '<label><input type=radio name=newrights value=20> '._('Teacher').'</label><br>';
-      echo '<label><input type=radio name=newrights value=40> '._('Course Creator').'</label></p>';
+      echo '<label><input type=radio name=newrights value=40> '._('Class creator').'</label></p>';
       echo '<p><button type=submit>'._('Submit').'</button></p>';
       echo '</form>';
     } else if ($page=='main') {

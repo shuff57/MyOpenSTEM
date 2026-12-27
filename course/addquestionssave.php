@@ -40,7 +40,7 @@
         $quickQuestion = isset($_POST['quickquestion']);
         if ($quickQuestion && (!is_array($_POST['quickquestion']) || !is_string($_POST['quicktoken'] ?? null) ||
             empty($_SESSION['quick_question_token']) || !hash_equals($_SESSION['quick_question_token'], $_POST['quicktoken']))) {
-            echo json_encode(['error' => _('Reload the assessment questions page and try again.')]);
+            echo json_encode(['error' => _('Reload the assignment questions page and try again.')]);
             exit;
         }
         if (!$quickQuestion && !is_array($_POST['addnewdef'])) {
@@ -48,7 +48,7 @@
             exit;
         }
         if ($beentaken) {
-            echo json_encode(['error' => _('Students have started the assessment. Reload the page to see its current questions.')]);
+            echo json_encode(['error' => _('Students have started the assignment. Reload the page to see its current questions.')]);
             exit;
         }
         $DBH->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
@@ -60,7 +60,7 @@
             $stm->execute([$aid, $cid]);
             $locked = $stm->fetch(PDO::FETCH_ASSOC);
             if (!$locked || md5($locked['itemorder'] . $locked['intro']) !== ($_POST['lastitemhash'] ?? '')) {
-                throw new InvalidArgumentException(_('The assessment questions changed. Reload the page and try again.'));
+                throw new InvalidArgumentException(_('The assignment questions changed. Reload the page and try again.'));
             }
             $rawitemorder = (string) $locked['itemorder'];
             $current_intro_json = $locked['intro'];
@@ -69,13 +69,13 @@
             $questionPoints = 9999;
             if ($quickQuestion) {
                 if ($aver < 2) {
-                    throw new InvalidArgumentException(_('Quick question creation is available in the current assessment player.'));
+                    throw new InvalidArgumentException(_('Quick question creation is available in the current assignment player.'));
                 }
                 $stm = $DBH->prepare('SELECT 1 FROM imas_assessment_records iar JOIN imas_students s ON s.userid=iar.userid
                     WHERE iar.assessmentid=? AND s.courseid=? LIMIT 1');
                 $stm->execute([$aid, $cid]);
                 if ($stm->fetchColumn()) {
-                    throw new InvalidArgumentException(_('Students have started the assessment. Reload the page to see its current questions.'));
+                    throw new InvalidArgumentException(_('Students have started the assignment. Reload the page to see its current questions.'));
                 }
                 require_once '../includes/quickassessmentquestions.php';
                 $question = buildQuickAssessmentQuestion($_POST['quickquestion'],
@@ -177,7 +177,7 @@
 		exit;
     }
     if ($beentaken && removeGrpNames($rawitemorder) != removeGrpNames($_REQUEST['order'])) {
-        echo 'error: '._('Students have started the assessment, and you cannot change questions or order after students have started; reload the page');
+        echo 'error: '._('Students have started the assignment, and you cannot change questions or order after students have started; reload the page');
         exit;
     }
     if (md5($rawitemorder . $current_intro_json) !== $_POST['lastitemhash']) {

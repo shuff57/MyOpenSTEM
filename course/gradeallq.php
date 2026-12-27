@@ -295,7 +295,7 @@
 
 	$useeditor='review';
 	$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric.js?v=120926"></script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=060724"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=122906"></script>';
 	$placeinhead .= "<script type=\"text/javascript\">";
 	$placeinhead .= 'function jumptostu() { ';
 	$placeinhead .= '       var stun = document.getElementById("stusel").value; ';
@@ -361,12 +361,6 @@
 	if ($canedit) {
 		echo '<p>All visible questions: <button type=button onclick="allvisfullcred();">'._('Full Credit').'</button> ';
 		echo '<button type=button onclick="allvisnocred();">'._('No Credit').'</button></p>';
-	}
-	if ($page==-1 && $canedit) {
-		echo '<div class="fixedbottomright">';
-		echo '<button type="button" id="quicksavebtn" onclick="quicksave()">'._('Quick Save').'</button><br/>';
-		echo '<span class="noticetext" id="quicksavenotice">&nbsp;</span>';
-		echo '</div>';
 	}
 	echo "<form id=\"mainform\" method=post action=\"gradeallq.php?stu=" . Sanitize::encodeUrlParam($stu) . "&gbmode=" . Sanitize::encodeUrlParam($gbmode) . "&cid=" . Sanitize::courseId($cid) . "&aid=" . Sanitize::onlyInt($aid) . "&qid=" . Sanitize::onlyInt($qid) . "&page=" . Sanitize::encodeUrlParam($page) . "&update=true\">\n";
 	if ($isgroup>0) {
@@ -714,13 +708,16 @@
 		}
 	}
 	if ($canedit) {
-		echo "<input type=\"submit\" value=\"Save Changes\"/> ";
+		echo "<input type=\"submit\" value=\"Save\"/> ";
 	}
 	} else {
 		echo '<p><b>'._('No submission to show').'</b></p>';
 	}
 
 	echo "</form>";
+	if ($page==-1 && $canedit) {
+		echo stemSaveBar(_('Save now'), 'type="button" id="quicksavebtn" onclick="quicksave()"', '#mainform');
+	}
 	echo '<p>&nbsp;</p>';
 
 

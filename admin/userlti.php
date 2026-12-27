@@ -313,7 +313,7 @@ If you remove a user connection, it will require you to login again to your <?ph
 
   echo '<table class="gb" id="lticourses"><thead><tr>';
   echo '<th>'._('Course').'</th>';
-  echo '<th>'._('Course ID').'</th>';
+  echo '<th>'._('Class ID').'</th>';
   echo '<th>'._('Key:org').'</th>';
   echo '<th>'._('contextid / label').'</th>';
   echo '<th>'._('Remove').'</th>';

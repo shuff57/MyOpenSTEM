@@ -165,7 +165,7 @@ if ($from=="cal") {
 }
 echo "&gt; ".$pagetitle."</div>\n";
 echo '<div id="headermanagecalitems" class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
-echo '<p>'._('Course assignments appear on the calendar automatically. Add events here for other dates you want students to see.').'</p>';
+echo '<p>'._('Class assignments appear on the calendar automatically. Add events here for other dates you want students to see.').'</p>';
 $stm = $DBH->prepare("SELECT id,date,title,tag FROM imas_calitems WHERE courseid=:courseid ORDER BY date");
 $stm->execute(array(':courseid'=>$cid));
 

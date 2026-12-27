@@ -16,19 +16,19 @@ require_once "../includes/htmlutil.php";
  //set some page specific variables and counters
 $overwriteBody = 0;
 $body = "";
-$pagetitle = "Copy Course Items";
+$pagetitle = _('Copy from another class');
 $ctc = Sanitize::onlyInt($_POST['ctc'] ?? 0);
 
 $curBreadcrumb = $breadcrumbbase;
 if (empty($_COOKIE['fromltimenu'])) {
     $curBreadcrumb .= " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
 }
-$curBreadcrumb .= _("Copy Course Items");
+$curBreadcrumb .= $pagetitle;
 
 	// SECURITY CHECK DATA PROCESSING
 if (!(isset($teacherid))) {
 	$overwriteBody = 1;
-	$body = _("You need to log in as a teacher to access this page");
+	$body = _("You need to sign in as a teacher to access this page");
 } else {
 
 	$cid = Sanitize::courseId($_GET['cid']);
@@ -46,7 +46,7 @@ if (!(isset($teacherid))) {
 			if ($row === false) {
 				$oktocopy = 0;
 				$overwriteBody = 1;
-				$body = _("Invalid course ID.")."  <a href=\"copyitems.php?cid=$cid\">"._("Try Again")."</a>";
+				$body = _("Invalid class ID.")."  <a href=\"copyitems.php?cid=$cid\">"._("Try again")."</a>";
 			} else {
 				list($ekey, $copyrights, $termsurl) = $row;
 				if ($copyrights<2) {
@@ -54,7 +54,7 @@ if (!(isset($teacherid))) {
 					if ($copyrights<0) {
 						// copying by others not allowed
 						$overwriteBody = 1;
-						$body = _("This course is not available for copying.")."  <a href=\"copyitems.php?cid=$cid\">"._("Try Again")."</a>";
+						$body = _("This class is not available for copying.")."  <a href=\"copyitems.php?cid=$cid\">"._("Try again")."</a>";
 					}
 					if ($copyrights==1) {
 						$query = "SELECT imas_users.groupid FROM imas_courses,imas_users,imas_teachers WHERE imas_courses.id=imas_teachers.courseid ";
@@ -71,7 +71,7 @@ if (!(isset($teacherid))) {
 					if ($oktocopy==0 && $copyrights>=0) {
 						if (trim($ekey)=='' || !isset($_POST['ekey']) || strtolower(trim($ekey)) != strtolower(trim($_POST['ekey']))) {
 							$overwriteBody = 1;
-							$body = _("Invalid enrollment key entered.")."  <a href=\"copyitems.php?cid=$cid\">"._("Try Again")."</a>";
+							$body = _("Invalid class key entered.")."  <a href=\"copyitems.php?cid=$cid\">"._("Try again")."</a>";
 						} else {
 							$oktocopy = 1;
 						}
@@ -83,7 +83,7 @@ if (!(isset($teacherid))) {
 			if (!isset($_POST['termsagree'])) {
 				$oktocopy = 0;
 				$overwriteBody = 1;
-				$body = _("Must agree to course terms of use to copy it.")."  <a href=\"copyitems.php?cid=$cid\">"._("Try Again")."</a>";
+				$body = _("Must agree to class terms of use to copy it.")."  <a href=\"copyitems.php?cid=$cid\">"._("Try again")."</a>";
 			} else {
 				$now = time();
 				$ctc = intval($ctc);
@@ -455,7 +455,7 @@ if (!(isset($teacherid))) {
 				}
 			}
 			if ($items===false) {
-				echo _('Error with course to copy');
+				echo _('Error with class to copy');
 				exit;
 			}
 
@@ -489,7 +489,7 @@ if (!(isset($teacherid))) {
 /******* begin html output ********/
 
 if (!isset($_GET['loadothers']) && !isset($_GET['loadothergroup'])) {
-$placeinhead = '<script src="'.$staticroot.'/javascript/copyitemslist.js?v=081125" type="text/javascript"></script>';
+$placeinhead = '<script src="'.$staticroot.'/javascript/copyitemslist.js?v=122906" type="text/javascript"></script>';
 $placeinhead .= '<script src="'.$staticroot.'/javascript/accessibletree.js?v=122222"></script>';
 $placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css?v=112926" type="text/css" />';
 
@@ -501,7 +501,7 @@ if ($overwriteBody==1) {
 ?>
 
 	<div class=breadcrumb><?php echo $curBreadcrumb ?></div>
-	<div id="headercopyitems" class="pagetitle"><h1>Copy Course Items</h1></div>
+	<div id="headercopyitems" class="pagetitle"><h1><?php echo $pagetitle; ?></h1></div>
 
 <?php
 	if (isset($_GET['action']) && $_GET['action']=='selectcalitems' && $ctc > 0) {
@@ -510,7 +510,7 @@ if ($overwriteBody==1) {
 	<form id="qform" method=post action="copyitems.php?cid=<?php echo $cid ?>&action=copycalitems">
 	<input type=hidden name=ekey id=ekey value="<?php echo Sanitize::encodeStringForDisplay($_POST['ekey'] ?? ''); ?>">
 	<input type=hidden name=ctc id=ctc value="<?php echo Sanitize::encodeStringForDisplay($ctc); ?>">
-	<h2>Select Calendar Items to Copy</h2>
+	<h2><?php echo _('Choose calendar events to copy'); ?></h2>
 	Check: <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',false)">None</button>
 
 	<table cellpadding=5 class=gb>
@@ -536,8 +536,8 @@ if ($overwriteBody==1) {
 ?>
 		</tbody>
 	</table>
-	<p><label><input type="checkbox" name="clearexisting" value="1" /> Remove all existing calendar items?</label></p>
-	<p><input type=submit value="Copy Calendar Items"></p>
+	<p><label><input type="checkbox" name="clearexisting" value="1" /> <?php echo _('Remove the calendar events already here'); ?></label></p>
+	<p><input type=submit value="<?php echo _('Copy events'); ?>"></p>
 	</form>
 
 <?php
@@ -562,11 +562,11 @@ $excludeAssess = ($sourceUIver > $destUIver);
 	  }
 	}
 	</script>
-	<p>Copying course: <b><?php echo Sanitize::encodeStringForDisplay($ctcname);?></b></p>
+	<p><?php echo _('From:'); ?> <b><?php echo Sanitize::encodeStringForDisplay($ctcname);?></b></p>
 
 <?php
 	if ($excludeAssess) {
-		echo '<p class=noticetext>'._('The course you selected is using a newer version of assessments than your course. It is not possible to convert assessment back to an older format, sorry, so assessments will not be included in the list below.').'</p>';
+		echo '<p class=noticetext>'._('The class you selected is using a newer version of assignments than your class. It is not possible to convert assignment back to an older format, sorry, so assignments will not be included in the list below.').'</p>';
 	}
 ?>
 	<form id="qform" method=post action="copyitems.php?cid=<?php echo $cid ?>&action=copy" onsubmit="return copyitemsonsubmit();">
@@ -574,18 +574,18 @@ $excludeAssess = ($sourceUIver > $destUIver);
 	<input type=hidden name=ctc id=ctc value="<?php echo Sanitize::encodeStringForDisplay($ctc); ?>">
 	<p>What to copy:
 	<?php
-		if (empty($_POST['ekey'])) { echo ' <a class="small" target="_blank" href="course.php?cid='.Sanitize::onlyInt($ctc).'">'._('Preview source course').'</a>';}
+		if (empty($_POST['ekey'])) { echo ' <a class="small" target="_blank" href="course.php?cid='.Sanitize::onlyInt($ctc).'">'._('Look at that class').'</a>';}
 	?>
 	<br/>
 	<?php
 	if (!$excludeAssess) {
-		echo '<input type=radio name=whattocopy value="all" id=whattocopy1 onchange="updatetocopy(this)"> <label for=whattocopy1>'._('Copy whole course').'</label><br/>';
+		echo '<input type=radio name=whattocopy value="all" id=whattocopy1 onchange="updatetocopy(this)"> <label for=whattocopy1>'._('Everything in it').'</label><br/>';
 	}
-	echo '<input type=radio name=whattocopy value="select" id=whattocopy2 onchange="updatetocopy(this)"'.($excludeAssess?' checked':'').'> <label for=whattocopy2>'._('Select items to copy').'</label></p>';
+	echo '<input type=radio name=whattocopy value="select" id=whattocopy2 onchange="updatetocopy(this)"'.($excludeAssess?' checked':'').'> <label for=whattocopy2>'._('Only what I choose').'</label></p>';
 	?>
 	<div id="allitemsnote" style="display:none;">
-	<p class="noticetext"><?php echo _('You are about to copy ALL items in this course.'); ?></p>
-	<p><?php echo _("In most cases, you'll want to leave the options below set to their default	values"); ?> </p>
+	<p class="noticetext"><?php echo _('This copies everything in that class.'); ?></p>
+	<p><?php echo _('The choices below are right for most classes.'); ?> </p>
 	</div>
 	<div id="selectitemstocopy" <?php echo $excludeAssess?'':'style="display:none"';?>>
 	
@@ -593,7 +593,7 @@ $excludeAssess = ($sourceUIver > $destUIver);
 	<p><?php echo _('Check'); ?>: <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',true)"><?php echo _('All'); ?></button> <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',false)"><?php echo _('None'); ?></button></p>
 
 	<table cellpadding=5 class=gb>
-    <caption class="sr-only">Course Items</caption>
+    <caption class="sr-only">Class items</caption>
 		<thead>
 		<?php
 			echo '<tr><th></th><th>'._('Title').'</th><th>'._('Summary').'</th></tr>';
@@ -656,7 +656,7 @@ $excludeAssess = ($sourceUIver > $destUIver);
 		<li class="allon">
 			<label>
 				<input type=checkbox name="copycourseopt"  value="1"/>
-				<?php echo _('Copy course settings?'); ?>
+				<?php echo _('Copy the class settings'); ?>
 			</label>
 		</li>
 		<li class="allon">
@@ -668,43 +668,43 @@ $excludeAssess = ($sourceUIver > $destUIver);
 		<li>
 			<label>
 				<input type="checkbox" name="copyhidden" value="1"/>
-				<?php echo _('Set all copied items as hidden to students?'); ?>			
+				<?php echo _('Hide everything copied from students'); ?>			
 			</label>
 		</li>
 		<li>
 			<label>
 				<input type=checkbox name="copyoffline"  value="1"/>
-				<?php echo _('Copy offline grade items?'); ?>
+				<?php echo _('Copy scores from paper (without the scores)'); ?>
 			</label>
 		</li>
 		<li>
 			<label>
 				<input type=checkbox name="removewithdrawn"  value="1" checked="checked"/>
-				<?php echo _('Remove any withdrawn questions from assessments?'); ?>
+				<?php echo _('Leave out questions that were withdrawn'); ?>
 			</label>
 		</li>
 		<li>
 			<label>
 				<input type=checkbox name="usereplaceby"  value="1" checked="checked"/>
-				<?php echo _('Use any suggested replacements for old questions?'); ?>
+				<?php echo _('Use the newer version of an old question, if there is one'); ?>
 			</label>
 		</li>
 		<li>
 			<label>
 				<input type=checkbox name="copyrubrics" value="1" checked="checked"/>
-				<?php echo _('Copy rubrics?'); ?>
+				<?php echo _('Copy rubrics'); ?>
 			</label>
 		</li>
 		<li class="allon">
 			<label>
 				<input type=checkbox name="copyoutcomes"  value="1" />
-				<?php echo _('Copy outcomes?'); ?>
+				<?php echo _('Copy outcomes'); ?>
 			</label>
 		</li>
 		<li>
 			<label>
 				<input type=checkbox name="selectcalitems"  value="1"/>
-				<?php echo _('Select calendar items to copy?'); ?>
+				<?php echo _('Choose calendar events to copy'); ?>
 			</label>
 		</li>
 		<li>
@@ -715,31 +715,31 @@ $excludeAssess = ($sourceUIver > $destUIver);
 		</li>
 		<li class="selectonly">
 			<label>
-				<?php echo _('Append text to titles?'); ?>
+				<?php echo _('Add these words to each name'); ?>
 				<input type="text" name="append">
 			</label>
 		</li>
 		<li class="selectonly">
 			<label for=addto>
-				<?php echo _('Add to block:'); ?>
+				<?php echo _('Put it in'); ?>
 			</label>
 			<?php
-writeHtmlSelect ("addto",$page_blockSelect['val'],$page_blockSelect['label'],$selectedVal=null,$defaultLabel=_("Main Course Page"),$defaultVal="none",$actions=null);
+writeHtmlSelect ("addto",$page_blockSelect['val'],$page_blockSelect['label'],$selectedVal=null,$defaultLabel=_("The class page"),$defaultVal="none",$actions=null);
 ?>
 		</li>
 		<li class="selectonly">
 			<label for=addwhere>
-				<?php echo _('Add where in block:'); ?>
+				<?php echo _('At the'); ?>
 			</label>
 			<select id=addwhere name=addwhere>
-				<option value="top"><?php echo _('Top of block');?></option>
-				<option value="end" selected><?php echo _('End of block');?></option>
+				<option value="top"><?php echo _('top');?></option>
+				<option value="end" selected><?php echo _('end');?></option>
 			</select>
 		</li>
 
 <?php
 	if ($myrights==100 || ($myspecialrights&32)==32 || ($myspecialrights&64)==64) {
-		echo '<li><label><input type=checkbox name=copystudata value=1> ',_('Also copy students and assessment attempt data?'),'</label><br/>';
+		echo '<li><label><input type=checkbox name=copystudata value=1> ',_('Also copy the students and their work'),'</label><br/>';
 		echo '<span class=noticetext>',_('NOT recommended unless you know what you are doing.'),'</span>';
 		echo '</li>';
 	}
@@ -749,15 +749,15 @@ writeHtmlSelect ("addto",$page_blockSelect['val'],$page_blockSelect['label'],$se
 	</div>
 <?php
 	if ($sourceUIver < $destUIver) {
-		echo '<p class="noticetext">',_('Note: The course you are copying from is using	an older version of assessments. They will be auto-converted to the current	version, but you should review the settings after they are copied.'),'</p>';
+		echo '<p class="noticetext">',_('Note: The class you are copying from is using	an older version of assignments. They will be auto-converted to the current	version, but you should review the settings after they are copied.'),'</p>';
 	}
 ?>
-	<p><input type=submit value="Copy Items"></p>
+	<p><input type=submit value="<?php echo _('Copy'); ?>"></p>
 	</form>
 <?php
 	} else { //DEFAULT DISPLAY BLOCK
 ?>
-	<h2><?php echo _('Select a course to copy items from'); ?></h2>
+	<h2><?php echo _('Choose the class to copy from'); ?></h2>
 
 	<form method=post action="copyitems.php?cid=<?php echo $cid ?>&action=select">
 <?php
@@ -767,24 +767,24 @@ writeHtmlSelect ("addto",$page_blockSelect['val'],$page_blockSelect['label'],$se
 		if (isset($CFG['coursebrowsermsg'])) {
 			echo $CFG['coursebrowsermsg'];
 		} else {
-			echo _('Copy from a template or promoted course');
+			echo _('Copy from a ready-made class');
 		}
-		echo ' <button type="button" onclick="showCourseBrowser()">'._('Browse Courses').'</button>';
+		echo ' <button type="button" onclick="showCourseBrowser()">'._('See ready-made classes').'</button>';
 		echo '<span id="coursebrowserout" style="display:none"><br/>';
 		echo '<input type=radio name=ctc value=0 id=coursebrowserctc /> ';
 		echo '<span id=templatename></span>';
 		echo '</span>';
 		echo '</p>';
-		echo '<p>'._('Or, select from the course list below').'</p>';
+		echo '<p>'._('Or choose from the list').'</p>';
 	} else {
-		echo '<p>'._('Course List').'</p>';
+		echo '<p>'._('Classes').'</p>';
 	}
 	//this displays the actual course list
 	require_once "../includes/coursecopylist.php";
 
 	writeEkeyField()
 ?>
-		<input type=submit value=<?php echo '"'._('Select Course Items').'"'; ?>>
+		<input type=submit value=<?php echo '"'._('Next: choose what to copy').'"'; ?>>
 		<p>&nbsp;</p>
 	</form>
 

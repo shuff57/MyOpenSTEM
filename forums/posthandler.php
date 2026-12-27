@@ -724,7 +724,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 			} else if ($tomodify=='new') {
 				echo "<div class=submit><input type=submit value='Post Thread'></div>\n";
 			} else {
-				echo "<div class=submit><input type=submit value='Save Changes'></div>\n";
+				echo "<div class=submit><input type=submit value='Save'></div>\n";
 			}
 
 			if ($tomodify=='reply') {
@@ -868,13 +868,13 @@ if (isset($_GET['modify'])) { //adding or modifying post
 
 		echo "<h2>Remove Post</h2>\n";
 		if ($parent==0) {
-			echo "<p>Are you SURE you want to remove this thread and all replies?</p>\n";
+			echo "<p>Are you sure you want to remove this thread and all replies?</p>\n";
 		} else {
-			echo "<p>Are you SURE you want to remove this post?</p>\n";
+			echo "<p>Are you sure you want to remove this post?</p>\n";
 		}
 		echo '<form method="post" action="'.$returnurl.'&remove='.Sanitize::onlyInt($_GET['remove']).'">';
 		echo '<p><button type=submit name=confirm value=true>'._('Yes, Remove').'</button> ';
-		echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onClick=\"window.location='$returnurl'\"></p>\n";
+		echo "<input type=button value=\"Cancel\" class=\"secondarybtn\" onClick=\"window.location='$returnurl'\"></p>\n";
 		echo '</form>';
 		require_once "../footer.php";
 		exit;
@@ -1049,7 +1049,7 @@ if (isset($_GET['modify'])) { //adding or modifying post
 		echo '</fieldset>';
 
 		echo "<p><input type=submit value=\"Move\">\n";
-		echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onClick=\"window.location='$returnurl'\"></p>\n";
+		echo "<input type=button value=\"Cancel\" class=\"secondarybtn\" onClick=\"window.location='$returnurl'\"></p>\n";
 		echo "</form>";
 		require_once "../footer.php";
 		exit;

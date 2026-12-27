@@ -87,17 +87,17 @@ function toggleshowallwork(state) {
     });
 }
 function allvisfullcred() {
-    if (confirm(_('Are you SURE you want to give all students full credit?'))) {
+    if (confirm(_('Are you sure you want to give all students full credit?'))) {
 	    $(".fullcredlink").not(function() {return !$(this).closest(".bigquestionwrap").is(":visible")}).trigger("click");
     }
 }
 function allmanualfullcred() {
-    if (confirm(_('Are you SURE you want to give all students full credit on manually-graded parts?'))) {
+    if (confirm(_('Are you sure you want to give all students full credit on manually-graded parts?'))) {
 	    $(".fullcredmanuallink").not(function() {return !$(this).closest(".bigquestionwrap").is(":visible")}).trigger("click");
     }
 }
 function allvisnocred() {
-    if (confirm(_('Are you SURE you want to give all students zero credit?'))) {
+    if (confirm(_('Are you sure you want to give all students zero credit?'))) {
     	$("input[name^=ud]").not(function() {return !$(this).closest(".bigquestionwrap").is(":visible")}).val("0");
     }
 }
@@ -129,7 +129,8 @@ function preprint() {
 }
 function quicksave() {
 	var url = $("#mainform").attr("action")+"&quick=true";
-	$("#quicksavenotice").html(_("Saving...") + ' <img src="'+staticroot+'/img/updating.gif"/>');
+	var bar = document.getElementById("quicksavebtn").parentNode;
+	stemSaveBar.state(bar, "saving");
 	tinymce.triggerSave();
 	$.ajax({
 		url: url,
@@ -137,13 +138,12 @@ function quicksave() {
 		data: $("#mainform").serialize()
 	}).done(function(msg) {
 		if (msg=="saved") {
-			$("#quicksavenotice").html(_("Saved"));
-			setTimeout(function() {$("#quicksavenotice").html("&nbsp;");}, 2000);
+			bar.dispatchEvent(new Event("stem-saved"));
 		} else {
-			$("#quicksavenotice").text(msg);
+			stemSaveBar.state(bar, "failed", msg);
 		}
 	}).fail(function(jqXHR, textStatus) {
-		$("#quicksavenotice").text(textStatus);
+		stemSaveBar.state(bar, "failed");
 	});
 }
 function hidegroupdup(el) {  //el.checked = one per group

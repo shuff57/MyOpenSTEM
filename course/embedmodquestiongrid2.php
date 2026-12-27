@@ -271,7 +271,7 @@
     require_once "../header.php";
     
     if ($beentaken) {
-        echo '<p>'._('Students have started the assessment, and you cannot change questions or order after students have started; reload the page').'</p>';
+        echo '<p>'._('Students have started the assignment, and you cannot change questions or order after students have started; reload the page').'</p>';
         require_once '../footer.php';
         exit;
     }
@@ -343,7 +343,7 @@
                 $qrows[$row['id']] .=   '<br><label>&nbsp; <input type=checkbox name="showhints2'.$row['id'].'" value=2 '. 
                                         ($row['showhints']&2 ? 'checked':'').'> '._('Videos/Text').'</label>'; 
                 $qrows[$row['id']] .=   '<br><label>&nbsp; <input type=checkbox name="showhints4'.$row['id'].'" value=4 '. 
-                                        ($row['showhints']&4 ? 'checked':'').'> '._('Written Examples').'</label></span></td>'; 
+                                        ($row['showhints']&4 ? 'checked':'').'> '._('Written examples').'</label></span></td>'; 
 
                 $qrows[$row['id']] .= "<td><select name=\"showwork{$row['id']}\" aria-labelledby=\"qd$cnt\">";
                 foreach ($showworkoptions as $v=>$l) {
@@ -355,7 +355,7 @@
 				$qrows[$row['id']] .= '</tr>';
 				$cnt++;
 			}
-			echo "<th aria-label-\"Question Number\">Q#<br/>&nbsp;</th><th>Description<br/>&nbsp;</th><th><span class=\"sr-only\">Features</span></th><th><span class=\"sr-only\">Preview</span></th>";
+			echo "<th aria-label-\"Question number\">Q#<br/>&nbsp;</th><th>Description<br/>&nbsp;</th><th><span class=\"sr-only\">Features</span></th><th><span class=\"sr-only\">Preview</span></th>";
 			echo '<th>Tries<br/><i class="grey">Default: '.Sanitize::encodeStringForDisplay($defaults['defattempts']).'</i></th>';
 			echo '<th>Show Hints &amp; Videos?<br/><i class="grey">Default: '.Sanitize::encodeStringForDisplay($defaults['showhints']).'</i></th>';
 			echo '<th>Show Work?<br/><i class="grey">Default: '.Sanitize::encodeStringForDisplay($defaults['showwork']).'</i></th>';
@@ -384,7 +384,7 @@
 			echo '<input type=hidden name="qids" value="'.Sanitize::encodeStringForDisplay(implode(',',$qids)).'" />';
 			echo '<input type=hidden name="action" value="mod" />';
 
-			echo '<div class="submit"><input type="submit" value="'._('Save Settings').'"></div>';
+			echo '<div class="submit"><input type="submit" value="'._('Save').'"></div>';
 
         } else { //adding new questions
             $addqs = explode(';', $_GET['toaddqs']);
@@ -440,7 +440,7 @@
                 echo '<span style="display:none">';
                 echo '<br><label><input type=checkbox name="showhints1'.$qsid.'" value=1> '._('Hints').'</label>'; 
                 echo '<br><label><input type=checkbox name="showhints2'.$qsid.'" value=2> '._('Videos').'</label>'; 
-                echo '<br><label><input type=checkbox name="showhints4'.$qsid.'" value=4> '._('Written Examples').'</label></span></td>'; 
+                echo '<br><label><input type=checkbox name="showhints4'.$qsid.'" value=4> '._('Written examples').'</label></span></td>'; 
 
                 echo "<td><select name=\"showwork" . $qsid . "\" aria-labelledby=\"qd$cnt\">";
                 foreach ($showworkoptions as $v=>$l) {

@@ -38,7 +38,7 @@
 		if ($cid>0 && (!isset($_SESSION['ltiitemtype']) || $_SESSION['ltiitemtype']!=0)) {
 			echo " <a href=\"../course/course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
 		}
-		echo "Un-use LatePass</div>";
+		echo _('Take back a LatePass').'</div><div class="pagetitle"><h1>'._('Take back a LatePass').'</h1></div>';
 		$stm = $DBH->prepare("SELECT startdate,enddate,islatepass,waivereqscore,itemtype FROM imas_exceptions WHERE userid=:userid AND assessmentid=:assessmentid AND (itemtype='F' OR itemtype='R' OR itemtype='P')");
 		$stm->execute(array(':userid'=>$userid, ':assessmentid'=>$fid));
 		$row = $stm->fetch(PDO::FETCH_ASSOC);
@@ -78,7 +78,7 @@
 				}
 
 				if ($postn==0 && $replyn==0) {
-					echo '<p>Too late to un-use this LatePass</p>';
+					echo '<p>It is too late to take this LatePass back.</p>';
 				} else {
 					if (($row['itemtype']=='F' && $postn==$row['islatepass'] && $replyn==$row['islatepass']) || ($row['itemtype']=='R' && $replyn==$row['islatepass']) || ($row['itemtype']=='P' && $postn==$row['islatepass'])) {
 						//returning all the latepasses
@@ -109,7 +109,7 @@
 						$stm = $DBH->prepare("UPDATE imas_exceptions SET islatepass=islatepass-:toreturn,startdate=:startdate,enddate=:enddate WHERE userid=:userid AND assessmentid=:assessmentid AND (itemtype='F' OR itemtype='R' OR itemtype='P')");
 						$stm->execute(array(':startdate'=>$newpostend, ':enddate'=>$newreplyend, ':userid'=>$userid, ':assessmentid'=>$fid, ':toreturn'=>$toreturn));
 					}
-					echo "<p>Returning ".Sanitize::encodeStringForDisplay($toreturn)." LatePass".($toreturn>1?"es":"")."</p>";
+					printf('<p>'.($toreturn>1 ? _('%d LatePasses are yours again.') : _('%d LatePass is yours again.')).'</p>', $toreturn);
 					$stm = $DBH->prepare("UPDATE imas_students SET latepass=latepass+:toreturn WHERE userid=:userid AND courseid=:courseid");
 					$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':toreturn'=>$toreturn));
 				}
@@ -207,7 +207,7 @@
 		if ($cid>0 && (!isset($_SESSION['ltiitemtype']) || $_SESSION['ltiitemtype']!=0)) {
 			echo " <a href=\"../course/course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
 		}
-		echo "Redeem LatePass</div>\n";
+		echo _('Use LatePass')."</div>\n";
 
 		$numlatepass = $studentinfo['latepasses'];
 
@@ -254,12 +254,12 @@
 		}
 
 		if ($numlatepass==0) { //shouldn't get here if 0
-			echo "<p>You have no late passes remaining.</p>";
+			echo "<p>You have no LatePasses left.</p>";
 		} else if ($canuselatepasspost || $canuselatepassreply) {
-			echo '<div id="headerredeemlatepass" class="pagetitle"><h1>Redeem LatePass</h1></div>';
+			echo '<div id="headerredeemlatepass" class="pagetitle"><h1>'._('Use LatePass').'</h1></div>';
 			echo "<form method=post action=\"redeemlatepassforum.php?cid=".Sanitize::courseId($cid)."&fid=".Sanitize::onlyInt($fid)."&from=".Sanitize::encodeUrlParam($from)."\">";
 
-			echo "<p>You have ".Sanitize::onlyInt($numlatepass)." LatePass(es) remaining.</p>";
+			echo "<p>You have ".Sanitize::onlyInt($numlatepass)." LatePass(es) left.</p>";
 
 			$extendwhat = '';
 			if ($canuselatepasspost) {
@@ -274,53 +274,53 @@
 			if ($LPneeded==1) {
 				echo '<p>';
 				if ($limitedByCourseEnd) {
-					echo sprintf("You can redeem one LatePass for an extension on $extendwhat up to the course end date, %s. ", stemDate($courseenddate));
+					echo sprintf("One LatePass moves $extendwhat to the end of the class, %s. ", stemDate($courseenddate));
 				} else {
-					echo "You can redeem one LatePass for a ".Sanitize::encodeStringForDisplay($latepasshrs)." hour extension on ";
-					echo "$extendwhat for this forum assignment.";
+					echo "One LatePass gives ".Sanitize::encodeStringForDisplay($latepasshrs)." more hours for ";
+					echo "$extendwhat.";
 				}
-				echo "</p><p>Are you sure you want to redeem a LatePass?</p>";
-				echo "<input type=submit value=\"Yes, Redeem LatePass\"/> ";
+				echo "</p><p>Use one now?</p>";
+				echo "<input type=submit value=\"Use LatePass\"/> ";
 			} else {
-				echo "<p>Each LatePass gives a ".Sanitize::encodeStringForDisplay($latepasshrs)." hour extension.</p><p> ";
+				echo "<p>Each LatePass gives ".Sanitize::encodeStringForDisplay($latepasshrs)." hours more.</p><p> ";
 				if (!$canuselatepasspost || !$canuselatepassreply || $LPneededP==$LPneededR) { //only one option
 					if ($limitedByCourseEnd) {
-						echo sprintf("You would need %d LatePasses to extend $extendwhat up to the course end date, %s. ", $LPneeded, stemDate($courseenddate));
+						echo sprintf("It takes %d LatePasses to move $extendwhat to the end of the class, %s. ", $LPneeded, stemDate($courseenddate));
 					} else {
-						echo "You would need $LPneeded LatePasses to extend $extendwhat for this forum assignment. ";
+						echo "It takes $LPneeded LatePasses to move $extendwhat for this forum. ";
 					}
-					echo "</p><p>Are you sure you want to redeem $LPneeded LatePasses?</p>";
-					echo "<input type=submit value=\"Yes, Redeem LatePasses\"/> ";
+					echo "</p><p>Use $LPneeded now?</p>";
+					echo "<input type=submit value=\"Use LatePasses\"/> ";
 				} else {
 					if ($canuselatepasspost) {
 						if ($limitedByCourseEnd) {
-							echo sprintf("You would need %d LatePasses to extend the <b>New Threads</b> due date up to the course end date, %s. ", $LPneededP, stemDate($courseenddate));
+							echo sprintf("It takes %d LatePasses to move the <b>New Threads</b> due date to the end of the class, %s. ", $LPneededP, stemDate($courseenddate));
 						} else {
-							echo "You would need $LPneededP LatePasses to extend the <b>New Threads</b> due date for this forum assignment. ";
+							echo "It takes $LPneededP LatePasses to move the <b>New Threads</b> due date. ";
 						}
-						echo "<p><button type=submit name=numtoredeem value=$LPneededP>Redeem $LPneededP LatePass(es)</button></p>";
+						echo "<p><button type=submit name=numtoredeem value=$LPneededP>Use $LPneededP LatePass(es)</button></p>";
 					}
 					if ($canuselatepassreply) {
 						if ($limitedByCourseEnd) {
-							echo sprintf("You would need %d LatePasses to extend the <b>Replies</b> due date up to the course end date, %s. ", $LPneededR, stemDate($courseenddate));
+							echo sprintf("It takes %d LatePasses to move the <b>Replies</b> due date to the end of the class, %s. ", $LPneededR, stemDate($courseenddate));
 						} else {
-							echo "You would need $LPneededR LatePasses to extend the <b>Replies</b> due date for this forum assignment. ";
+							echo "It takes $LPneededR LatePasses to move the <b>Replies</b> due date. ";
 						}
-						echo "<p><button type=submit name=numtoredeem value=$LPneededR>Redeem $LPneededR LatePass(es)</button></p>";
+						echo "<p><button type=submit name=numtoredeem value=$LPneededR>Use $LPneededR LatePass(es)</button></p>";
 					}
 				}
 			}
 			echo '<input type="hidden" name="confirm" value="true" />';
 			if ($from=='forum') {
-				echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='../forums/thread.php?cid=".Sanitize::courseId($cid)."&forum=".Sanitize::onlyInt($fid)."'\"/>";
+				echo "<input type=button value=\"Cancel\" class=\"secondarybtn\" onclick=\"window.location='../forums/thread.php?cid=".Sanitize::courseId($cid)."&forum=".Sanitize::onlyInt($fid)."'\"/>";
 			} else {
-				echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='course.php?cid=".Sanitize::courseId($cid)."'\"/>";
+				echo "<input type=button value=\"Cancel\" class=\"secondarybtn\" onclick=\"window.location='course.php?cid=".Sanitize::courseId($cid)."'\"/>";
 
 			}
 
 			echo "</form>";
 		} else {
-			echo "<p>You are not allowed to use additional latepasses on this forum assignment.</p>";
+			echo "<p>You cannot use another LatePass on this forum.</p>";
 		}
 		require_once "../footer.php";
 	}

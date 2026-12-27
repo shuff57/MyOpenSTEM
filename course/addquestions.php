@@ -4,6 +4,7 @@
 
 /*** master php includes *******/
 require_once "../init.php";
+require_once "../includes/stemconfirm.php";
 require_once "../includes/htmlutil.php";
 require_once "../includes/TeacherAuditLog.php";
 require_once "../includes/viddatautil.php";
@@ -13,26 +14,26 @@ require_once "../includes/viddatautil.php";
 //set some page specific variables and counters
 $overwriteBody = 0;
 $body = "";
-$pagetitle = _("Add/Remove Questions");
+$pagetitle = _("Questions");
 
 $curBreadcrumb = $breadcrumbbase;
 if (empty($_COOKIE['fromltimenu'])) {
     $curBreadcrumb .= " <a href=\"course.php?cid=" . Sanitize::courseId($_GET['cid'] ?? 0) . "\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> &gt; ";
 }
 if (isset($_GET['clearattempts']) || isset($_GET['clearqattempts']) || isset($_GET['withdraw'])) {
-	$curBreadcrumb .= " <a href=\"addquestions.php?cid=" . Sanitize::courseId($_GET['cid'] ?? 0) . "&aid=" . Sanitize::onlyInt($_GET['aid'] ?? 0) . "\">"._("Add/Remove Questions")."</a> &gt; Confirm\n";
+	$curBreadcrumb .= " <a href=\"addquestions.php?cid=" . Sanitize::courseId($_GET['cid'] ?? 0) . "&aid=" . Sanitize::onlyInt($_GET['aid'] ?? 0) . "\">"._("Questions")."</a> &gt; Confirm\n";
 	//$pagetitle = "Modify Inline Text";
 } else {
-	$curBreadcrumb .= _("Add/Remove Questions")."\n";
+	$curBreadcrumb .= _("Questions")."\n";
 	//$pagetitle = "Add Inline Text";
 }
 
 if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$overwriteBody=1;
-	$body = _("You need to log in as a teacher to access this page");
+	$body = _("You need to sign in as a teacher to access this page");
 } elseif (!(isset($_GET['cid'])) || !(isset($_GET['aid']))) {
 	$overwriteBody=1;
-	$body = _("You need to access this page from the course page menu");
+	$body = _("You need to access this page from the class page menu");
 } else { // PERMISSIONS ARE OK, PROCEED WITH PROCESSING
 
 	$cid = Sanitize::courseId($_GET['cid']);
@@ -190,12 +191,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$stm->execute(array(':id'=>$aid));
 			$assessmentname = $stm->fetchColumn(0);
 			$body = "<div class=breadcrumb>$curBreadcrumb</div>\n";
-			$body .= "<h2>".Sanitize::encodeStringForDisplay($assessmentname)."</h2>";
-			$body .= "<p>"._("Are you SURE you want to delete all attempts (grades) for this assessment?")."</p>";
-			$body .= '<form method="POST" action="'.sprintf('addquestions.php?cid=%s&aid=%d',$cid, $aid).'">';
-			$body .= '<p><button type=submit name=clearattempts value=confirmed>'._('Yes, Clear').'</button>';
-			$body .= "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onClick=\"window.location='addquestions.php?cid=$cid&aid=$aid';\"></p>\n";
-			$body .= '</form>';
+			$body .= stemAskClear($aid, $assessmentname, "addquestions.php?cid=$cid&aid=$aid", "addquestions.php?cid=$cid&aid=$aid");
 		}
 	}
 	/*
@@ -275,11 +271,11 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		} else {
 			$overwriteBody = 1;
 			$body = "<div class=breadcrumb>$curBreadcrumb</div>\n";
-			$body .= "<p>Are you SURE you want to delete all attempts (grades) for this question?</p>";
+			$body .= "<p>Are you sure you want to delete all attempts (grades) for this question?</p>";
 			$body .= "<p>This will allow you to safely change points and penalty for a question, or give students another attempt ";
 			$body .= "on a question that needed fixing.  This will NOT allow you to remove the question from the assessment.</p>";
 			$body .= "<p><input type=button value=\"Yes, Clear\" onClick=\"window.location='addquestions.php?cid=$cid&aid=$aid&clearqattempts={$_GET['clearqattempts']}&confirmed=1'\">\n";
-			$body .= "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onClick=\"window.location='addquestions.php?cid=$cid&aid=$aid'\"></p>\n";
+			$body .= "<input type=button value=\"Cancel\" class=\"secondarybtn\" onClick=\"window.location='addquestions.php?cid=$cid&aid=$aid'\"></p>\n";
 		}
 	}
 	*/
@@ -445,7 +441,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			}
 			$body .= '<p>'._('This action can <b>not</b> be undone').'.</p>';
 			$body .= '<p><input type=submit value="Withdraw Question">';
-			$body .= "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onClick=\"window.location='addquestions.php?cid=$cid&aid=$aid'\"></p>\n";
+			$body .= "<input type=button value=\"Cancel\" class=\"secondarybtn\" onClick=\"window.location='addquestions.php?cid=$cid&aid=$aid'\"></p>\n";
 
 			$body .= '</form>';
 		}
@@ -501,7 +497,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		}
 	} else {
 		if (strpos($assessintro, '[Q ')!==false || strpos($assessintro, '[QUESTION ')!==false) {
-			$introconvertmsg = '<p>'.sprintf(_('It appears this assessment is using an older [Q #] or [QUESTION #] tag. You can %sconvert that into a new format%s if you would like.'), '<a href="convertintro.php?cid='.$cid.'&aid='.$aid.'">','</a>').'</p>';
+			$introconvertmsg = '<p>'.sprintf(_('It appears this assignment is using an older [Q #] or [QUESTION #] tag. You can %sconvert that into a new format%s if you would like.'), '<a href="convertintro.php?cid='.$cid.'&aid='.$aid.'">','</a>').'</p>';
 		}
 	}
 
@@ -959,7 +955,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 							}
 						}
 						if ($line['solution']!='' && ($line['solutionopts']&2)==2) {
-							$page_questionTable[$i]['extref'] .= "<img src=\"$staticroot/img/assess_tiny.png\" alt=\""._("Written Example")."\"/>";
+							$page_questionTable[$i]['extref'] .= "<img src=\"$staticroot/img/assess_tiny.png\" alt=\""._("Written example")."\"/>";
 						}
 						/*$query = "SELECT COUNT(id) FROM imas_questions WHERE questionsetid='{$line['id']}'";
 						$result2 = mysql_query($query) or die("Query failed : " . mysql_error());
@@ -984,7 +980,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 						if ($line['userights']>3 || ($line['userights']==3 && $line['groupid']==$groupid) || $line['ownerid']==$userid) {
 							$page_questionTable[$i]['src'] = "<a href=\"moddataset.php?id=".Sanitize::onlyInt($line['id'])."&aid=$aid&cid=$cid&frompot=1\">"._("Edit")."</a>";
 						} else {
-							$page_questionTable[$i]['src'] = "<a href=\"moddataset.php?id=".Sanitize::onlyInt($line['id'])."&aid=$aid&cid=$cid\">"._("View Code")."</a>";
+							$page_questionTable[$i]['src'] = "<a href=\"moddataset.php?id=".Sanitize::onlyInt($line['id'])."&aid=$aid&cid=$cid\">"._("View code")."</a>";
 						}
 
 						$page_questionTable[$i]['templ'] = "<a href=\"moddataset.php?id=".Sanitize::onlyInt($line['id'])."&aid=$aid&cid=$cid&template=true\">"._("Template")."</a>";
@@ -1202,12 +1198,12 @@ if ($overwriteBody==1) {
 	<div class="breadcrumb"><?php echo $curBreadcrumb ?></div>
 
 	<div id="headeraddquestions" class="pagetitle">
-		<h1><?php echo _('Add/Remove Questions'); ?></h1>
+		<h1><?php echo _('Questions'); ?></h1>
 	</div>
     <div class="cp">
         <span class="column">
 <?php
-    echo '<a href="'.$addassess.'?id='.$aid.'&amp;cid='.$cid.'">'._('Assessment Settings').'</a>';
+    echo '<a href="'.$addassess.'?id='.$aid.'&amp;cid='.$cid.'">'._('Assignment settings').'</a>';
     echo '<br><a href="categorize.php?aid='.$aid.'&amp;cid='.$cid.'">'._('Categorize Questions').'</a>';
     echo '<br><a href="';
     if (isset($CFG['GEN']['pandocserver']) || ($CFG['GEN']['pandocwasm'] ?? true) !== false) {
@@ -1221,7 +1217,7 @@ if ($overwriteBody==1) {
     if ($aver > 1 && $submitby == 'by_assessment') {
         echo '<br><a href="autoexcuse.php?aid='.$aid.'&amp;cid='.$cid.'">'._('Define Auto-Excuse').'</a>';
     }
-    echo '<br><a href="findquestion.php?aid='.$aid.'&amp;cid='.$cid.'">'._('Find Question in Course').'</a>';
+    echo '<br><a href="findquestion.php?aid='.$aid.'&amp;cid='.$cid.'">'._('Find Question in Class').'</a>';
     if ($aver > 1) {
         echo '<br><a href="addquestions2.php?aid='.$aid.'&amp;cid='.$cid.'">'._('Use New Add/Remove').'</a>';
     }
@@ -1229,41 +1225,41 @@ if ($overwriteBody==1) {
 	if ($beentaken) {
 ?>
 	<h2><?php echo _("Warning") ?></h2>
-	<p><?php echo _("This assessment has already been taken.  Adding or removing questions, or changing a	question's settings (point value, penalty, attempts) now would majorly mess things up. If you want to make these changes, you need to clear all existing assessment attempts") ?>
+	<p><?php echo _("This assignment has already been taken.  Adding or removing questions, or changing a	question's settings (point value, penalty, attempts) now would majorly mess things up. If you want to make these changes, you need to clear all existing assignment attempts") ?>
 	</p>
-	<p><input type=button value="<?php echo _("Clear Assessment Attempts"); ?>" onclick="window.location='addquestions.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>&clearattempts=ask'">
+	<p><input type=button value="<?php echo _("Clear Assignment Attempts"); ?>" onclick="window.location='addquestions.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>&clearattempts=ask'">
 	</p>
 <?php
 	}
 ?>
-	<h2><?php echo _('Questions in Assessment'),' - ',Sanitize::encodeStringForDisplay($page_assessmentName); ?></h2>
+	<h2><?php echo _('Questions in Assignment'),' - ',Sanitize::encodeStringForDisplay($page_assessmentName); ?></h2>
 
 <?php
 	if ($itemorder == '') {
-		echo "<p>"._("No Questions currently in assessment")."</p>\n";
+		echo "<p>"._("No Questions currently in assignment")."</p>\n";
 
 		echo '<button type="button" class="linkbutton" onclick="this.style.display=\'none\';document.getElementById(\'helpwithadding\').style.display=\'block\';return false;">';
 		echo _('How do I find questions to add?'),'</button>';
 		echo '<div id="helpwithadding" style="display:none">';
 		if ($_SESSION['selfrom'.$aid]=='lib') {
-			echo "<p>",_("You are currently set to select questions from the question libraries.  If you would like to select questions from assessments you've already created, click the <b>Select From Assessments</b> button below"),"</p>";
+			echo "<p>",_("You are currently set to select questions from the question libraries.  If you would like to select questions from assignments you've already created, click the <b>Select from assignments</b> button below"),"</p>";
 			echo "<p>",_("To find questions to add from the question libraries:");
-			echo "<ol><li>",_("Click the <b>Select Libraries</b> button below to pop open the library selector"),"</li>";
+			echo "<ol><li>",_("Click the <b>Select libraries</b> button below to pop open the library selector"),"</li>";
 			echo " <li>",_("In the library selector, open up the topics of interest, and click the checkbox to select libraries to use"),"</li>";
 			echo " <li>",_("Scroll down in the library selector, and click the <b>Use Libraries</b> button"),"</li> ";
 			echo " <li>",_("On this page, click the <b>Search</b> button to list the questions in the libraries selected.<br/>  You can limit the listing by entering a sepecific search term in the box provided first, or leave it blank to view all questions in the chosen libraries"),"</li>";
 			echo "</ol>";
 		} else if ($_SESSION['selfrom'.$aid]=='assm') {
-			echo "<p>",_("You are currently set to select questions existing assessments.  If you would like to select questions from the question libraries, click the <b>Select From Libraries</b> button below"),"</p>";
-			echo "<p>",_("To find questions to add from existing assessments:");
-			echo "<ol><li>",_("Use the checkboxes to select the assessments you want to pull questions from"),"</li>";
-			echo " <li>",_("Click <b>Use these Assessments</b> button to list the questions in the assessments selected"),"</li>";
+			echo "<p>",_("You are currently set to select questions existing assignments.  If you would like to select questions from the question libraries, click the <b>Select from libraries</b> button below"),"</p>";
+			echo "<p>",_("To find questions to add from existing assignments:");
+			echo "<ol><li>",_("Use the checkboxes to select the assignments you want to pull questions from"),"</li>";
+			echo " <li>",_("Click <b>Use these Assignments</b> button to list the questions in the assignments selected"),"</li>";
 			echo "</ol>";
 		}
 		echo "<p>",_("To select questions and add them:"),"</p><ul>";
 		echo " <li>",_("Click the <b>Preview</b> button after the question description to view an example of the question"),"</li>";
 		echo " <li>",_("Use the checkboxes to mark the questions you want to use"),"</li>";
-		echo " <li>",_("Click the <b>Add</b> button above the question list to add the questions to your assessment"),"</li> ";
+		echo " <li>",_("Click the <b>Add</b> button above the question list to add the questions to your assignment"),"</li> ";
 		echo "  </ul>";
 		echo '</div>';
 
@@ -1284,9 +1280,9 @@ if ($overwriteBody==1) {
 
 		<?php echo _('Check:') ?> <button type="button" class="linkbutton" onclick="return chkAllNone('curqform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('curqform','checked[]',false)"><?php echo _('None') ?></button>
 
-		<?php echo _('With Selected:') ?> <button type="button" onclick="removeSelected()"><?php echo _('Remove'); ?></button>
+		<?php echo _('With selected:') ?> <button type="button" onclick="removeSelected()"><?php echo _('Remove'); ?></button>
 				<button type="button" onclick="groupSelected()" ><?php echo _('Group'); ?></button>
-				<button type="submit" onclick="return confirm_textseg_dirty()"><?php echo _("Change Settings"); ?></button>
+				<button type="submit" onclick="return confirm_textseg_dirty()"><?php echo _("Change settings"); ?></button>
 
 <?php
 		}
@@ -1295,7 +1291,7 @@ if ($overwriteBody==1) {
 		<div id="curqtbl" class="stem-classic-questions"></div>
 
 	</form>
-	<p><?php echo _('Assessment points total:') ?> <span id="pttotal"></span></p>
+	<p><?php echo _('Assignment points total:') ?> <span id="pttotal"></span></p>
 	<?php if (isset($introconvertmsg)) {echo $introconvertmsg;}?>
 	<script>
 		var itemarray = <?php echo json_encode($jsarr, JSON_HEX_QUOT|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_INVALID_UTF8_IGNORE); ?>;
@@ -1310,12 +1306,12 @@ if ($overwriteBody==1) {
 	if ($displaymethod=='VideoCue' || $displaymethod == 'video_cued') {
 		echo '<p><input type=button value="'._('Define Video Cues').'" onClick="window.location=\'addvideotimes.php?cid='.$cid.'&aid='.$aid.'\'"/></p>';
 	} else if ($displaymethod == 'full') {
-		echo '<p>'._('You can break your assessment into pages by using the +Text button and selecting the New Page option.').'</p>';
+		echo '<p>'._('You can break your assignment into pages by using the +Text button and selecting the New Page option.').'</p>';
 	}
 ?>
 	<p>
 		<a class="abutton" href="course.php?cid=<?php echo $cid ?>" onclick="return prePageChange()"><?php echo _("Done"); ?></a>
-		<button type="button" title=<?php echo '"'._("Preview this assessment").'"'; ?> onClick="window.open('<?php
+		<button type="button" title=<?php echo '"'._("Preview this assignment").'"'; ?> onClick="window.open('<?php
 			if ($aver > 1) {
 				echo $imasroot . '/assess2/?cid=' . $cid . '&aid=' . $aid;
 			} else {
@@ -1335,11 +1331,11 @@ if ($overwriteBody==1) {
 	<h2><?php echo _('Potential Questions') ?></h2>
 	<form method=post action="addquestions.php?aid=<?php echo $aid ?>&cid=<?php echo $cid ?>">
 
-		<?php echo _('In Libraries'); ?>:
+		<?php echo _('In libraries'); ?>:
 		<span id="libnames"><?php echo Sanitize::encodeStringForDisplay($lnames); ?></span>
 		<input type=hidden name="libs" id="libs"  value="<?php echo Sanitize::encodeStringForDisplay($searchlibs); ?>">
-		<button type="button" onClick="GB_show('Library Select','libtree3.php?libtree=popup&libs='+curlibs,500,500)" ><?php echo _("Select Libraries"); ?></button>
-		<?php echo _("or"); ?> <button type="button" onClick="window.location='addquestions.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>&selfrom=assm'"><?php echo _("Select From Assessments"); ?></button>
+		<button type="button" onClick="GB_show('Library Select','libtree3.php?libtree=popup&libs='+curlibs,500,500)" ><?php echo _("Select libraries"); ?></button>
+		<?php echo _("or"); ?> <button type="button" onClick="window.location='addquestions.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>&selfrom=assm'"><?php echo _("Select from assignments"); ?></button>
 		<br>
 		<?php echo _('Search') ?>:
 		<input type=text size=15 name=search value="<?php echo Sanitize::encodeStringForDisplay($search); ?>">
@@ -1375,8 +1371,8 @@ if ($overwriteBody==1) {
 			<thead>
 				<tr><th>&nbsp;</th><th><?php echo _('Description'); ?></th><th>&nbsp;</th><th>ID</th><th><?php echo _('Preview'); ?></th><th><?php echo _('Type'); ?></th>
 					<?php echo $page_libRowHeader ?>
-					<th><?php echo _('Times Used'); ?></th>
-					<?php if ($page_useavgtimes) {?><th><span data-tip="<?php echo Sanitize::encodeStringForDisplay(_('Average time, in minutes, this question has taken students')); ?>"><?php echo _('Avg Time'); ?></span></th><?php } ?>
+					<th><?php echo _('Times used'); ?></th>
+					<?php if ($page_useavgtimes) {?><th><span data-tip="<?php echo Sanitize::encodeStringForDisplay(_('Average time, in minutes, this question has taken students')); ?>"><?php echo _('Avg time'); ?></span></th><?php } ?>
 					<th><?php echo _('Mine'); ?></th><th><?php echo _('Actions'); ?></th>
 					<?php if ($searchall==0) { echo '<th><span data-tip="'.Sanitize::encodeStringForDisplay(_('Flag a question if it is in the wrong library')).'">'._('Wrong Lib').'</span></th>';} ?>
 				</tr>
@@ -1464,7 +1460,7 @@ if ($overwriteBody==1) {
 ?>
 			</tbody>
 		</table>
-		<p><?php echo sprintf(_('Questions %s in gray %s have been added to the assessment.'),'<span style="color:#999">','</span>'); ?></p>
+		<p><?php echo sprintf(_('Questions %s in gray %s have been added to the assignment.'),'<span style="color:#999">','</span>'); ?></p>
 		<script type="text/javascript">
 			initSortTable('myTable',[false,'S','S','N',false,'S',<?php echo ($searchall==1) ? "false, " : ""; ?>'N','N','S',false<?php echo ($searchall==0) ? ",false" : ""; ?>],true);
 		    $(".dropdown-toggle").dropdown();
@@ -1483,13 +1479,13 @@ if ($overwriteBody==1) {
 
 <?php
 		if (isset($_POST['achecked']) && (count($_POST['achecked'])==0)) {
-			echo "<p>",_("No Assessments Selected.  Select at least one assessment."),"</p>";
+			echo "<p>",_("No Assignments Selected.  Select at least one assignment."),"</p>";
 		} elseif (isset($_SESSION['aidstolist'.$aid])) { //list questions
 ?>
 	<form id="selq" method=post action="addquestions.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>&addset=true">
 
-		<button type="button" onClick="window.location='addquestions.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>&clearassmt=1'"><?php echo _("Select Assessments"); ?></button>
-		<?php echo _("or") ?> <button type="button" onClick="window.location='addquestions.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>&selfrom=lib'"><?php echo _("Select From Libraries"); ?></button>
+		<button type="button" onClick="window.location='addquestions.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>&clearassmt=1'"><?php echo _("Select assignments"); ?></button>
+		<?php echo _("or") ?> <button type="button" onClick="window.location='addquestions.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>&selfrom=lib'"><?php echo _("Select from libraries"); ?></button>
 		<br/>
 
 		<?php echo _('Check'); ?>: <button type="button" class="linkbutton" onclick="return chkAllNone('selq','nchecked[]',true)"><?php echo _('All'); ?></button> <button type="button" class="linkbutton" onclick="return chkAllNone('selq','nchecked[]',false)"><?php echo _('None'); ?></button>
@@ -1500,7 +1496,7 @@ if ($overwriteBody==1) {
 		<table cellpadding=5 id=myTable class=gb>
 			<thead>
 				<tr>
-					<th> </th><th><?php echo _('Description'); ?></th><th></th><th>ID</td><th><?php echo _('Preview'); ?></th><th><?php echo _('Type'); ?></th><th><?php echo _('Times Used'); ?></th><th><?php echo _('Mine'); ?></th><th><?php echo _('Add'); ?></th><th><?php echo _('Source'); ?></th><th><?php echo _('Use as Template'); ?></th>
+					<th> </th><th><?php echo _('Description'); ?></th><th></th><th>ID</td><th><?php echo _('Preview'); ?></th><th><?php echo _('Type'); ?></th><th><?php echo _('Times used'); ?></th><th><?php echo _('Mine'); ?></th><th><?php echo _('Add'); ?></th><th><?php echo _('Source'); ?></th><th><?php echo _('Use as Template'); ?></th>
 				</tr>
 			</thead>
 			<tbody>
@@ -1554,15 +1550,15 @@ if ($overwriteBody==1) {
 <?php
 		} else {  //choose assessments
 ?>
-		<h3><?php echo _('Choose assessments to take questions from'); ?></h3>
+		<h3><?php echo _('Choose assignments to take questions from'); ?></h3>
 		<form id="sela" method=post action="addquestions.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>">
 		<?php echo _('Check'); ?>: <button type="button" class="linkbutton" onclick="return chkAllNone('sela','achecked[]',true)"><?php echo _('All'); ?></button> <button type="button" class="linkbutton" onclick="return chkAllNone('sela','achecked[]',false)"><?php echo _('None'); ?></button>
-		<input type=submit value="<?php echo _("Use these Assessments") ?>" /> <?php echo _('or'); ?>
-		<input type=button value="<?php echo _("Select From Libraries") ?>" onClick="window.location='addquestions.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>&selfrom=lib'">
+		<input type=submit value="<?php echo _("Use these Assignments") ?>" /> <?php echo _('or'); ?>
+		<input type=button value="<?php echo _("Select from libraries") ?>" onClick="window.location='addquestions.php?cid=<?php echo $cid ?>&aid=<?php echo $aid ?>&selfrom=lib'">
 
 		<table cellpadding=5 id=myTable class=gb>
 			<thead>
-			<tr><th></th><th><?php echo _('Assessment'); ?></th><th><?php echo _('Summary'); ?></th></tr>
+			<tr><th></th><th><?php echo _('Assignment'); ?></th><th><?php echo _('Summary'); ?></th></tr>
 			</thead>
 			<tbody>
 <?php

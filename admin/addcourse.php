@@ -11,13 +11,13 @@ if ($myrights < 40) {
 }
 
 
-$placeinhead = '<script src="'.$staticroot.'/javascript/copyitemslist.js?v=081125" type="text/javascript"></script>';
+$placeinhead = '<script src="'.$staticroot.'/javascript/copyitemslist.js?v=122906" type="text/javascript"></script>';
 $placeinhead .= '<script src="'.$staticroot.'/javascript/accessibletree.js?v=122222"></script>';
 $placeinhead .= '<link rel="stylesheet" href="'.$staticroot.'/javascript/accessibletree.css?v=112926" type="text/css" />';
 require_once "../header.php";
 
-echo '<div class=breadcrumb>'.$breadcrumbbase.' '._('Add New Course').'</div>';
-echo '<div class="pagetitle"><h1>'._('Add New Course').'</h1></div>';
+echo '<div class=breadcrumb>'.$breadcrumbbase.' '._('Add class').'</div>';
+echo '<div class="pagetitle"><h1>'._('Add class').'</h1></div>';
 
 echo '<form method="POST" action="forms.php?from=home&action=addcourse">';
 $dispgroup = '';
@@ -27,19 +27,19 @@ if (($myrights >= 75 || ($myspecialrights&32)==32) && $for > 0 && $for != $useri
 	$stm->execute(array($for));
 	$forinfo = $stm->fetch(PDO::FETCH_ASSOC);
 	if ($forinfo !== false && ($myrights==100 || ($myspecialrights&32)==32 || $forinfo['groupid']==$groupid)) {
-		echo '<p>'._('Adding Course For').': <span class="pii-full-name">';
+		echo '<p>'._('For').' <span class="pii-full-name">';
 		echo Sanitize::encodeStringforDisplay($forinfo['LastName'].', '.$forinfo['FirstName']);
 		echo '</span><input type=hidden name=for value="'.$for.'" />';
 		echo '</p>';
 		$dispgroup = $forinfo['groupid'];
 	}
 }
-echo '<p>'._('How would you like to start this course?').'</p>';
-echo '<p><button type=submit name=copytype value=0>';
+echo '<p>'._('How do you want to start?').'</p>';
+echo '<p><button type=submit class="primary" name=copytype value=0>';
 if (isset($CFG['addcourse']['blankbutton'])) {
 	echo $CFG['addcourse']['blankbutton'];
 } else {
-	echo _('Start with a blank course');
+	echo _('Start with an empty class');
 }
 echo '</button></p>';
 if (isset($CFG['coursebrowser'])) {
@@ -48,7 +48,7 @@ if (isset($CFG['coursebrowser'])) {
 		if (isset($CFG['coursebrowsermsg'])) {
 			echo $CFG['coursebrowsermsg'];
 		} else {
-			echo _('Copy a template or promoted course');
+			echo _('Copy a ready-made class');
 		}
 		echo '</button>';
 		echo '<input type=hidden name=coursebrowserctc id=coursebrowserctc />';
@@ -58,13 +58,13 @@ echo '<p><button type=button onclick="showCopyOpts()">';
 if (isset($CFG['addcourse']['copybutton'])) {
 	echo $CFG['addcourse']['copybutton'];
 } else if (isset($CFG['coursebrowser'])) {
-	echo _('Copy from my or a colleague\'s course');
+	echo _('Copy another class');
 } else {
-	echo _('Copy from my, a colleague\'s, or template course');
+	echo _('Copy another class');
 }
 echo '</button></p>';
 echo '<div id=copyoptions style="display:none; padding-left: 20px">';
-echo '<p>',_('Select a course to copy'),'</p>';
+echo '<p>',_('Choose the class to copy'),'</p>';
 $skipthiscourse = true;
 $cid = 0;
 require_once "../includes/coursecopylist.php";

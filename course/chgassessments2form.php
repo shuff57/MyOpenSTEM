@@ -131,7 +131,7 @@ $vueData = array(
 				<select name="avail" id=avail v-model="avail">
 					<option value="DNC"><?php echo _('Do not change'); ?></option>
 					<option value="0"><?php echo _('Hide'); ?></option>
-					<option value="1"><?php echo _('Show By Dates'); ?></option>
+					<option value="1"><?php echo _('Show between dates'); ?></option>
 				</select>
 			</span><br class=form />
 		</div>
@@ -146,7 +146,7 @@ $vueData = array(
 			</span><br class=form />
 		</div>
 		<div :class="{highlight:copyendmsg != 'DNC'}">
-			<span class=form><?php echo _('End of Assessment Messages'); ?>:</span>
+			<span class=form><?php echo _('End of Assignment Messages'); ?>:</span>
 			<span class=formright>
 				<label>Copy messages from: <select name="copyendmsg" id="copyendmsg" v-model="copyendmsg">
 					<option value="DNC"><?php echo _('Do not copy'); ?></option>
@@ -157,7 +157,7 @@ $vueData = array(
 			</span><br class=form />
 		</div>
 		<div :class="{highlight:chgendmsg}">
-			<span class=form><?php echo _('Define new end of assessment messages'); ?>:</span>
+			<span class=form><?php echo _('Define new end of assignment messages'); ?>:</span>
 			<span class=formright>
 				<label><input type="checkbox" name="chgendmsg" v-model="chgendmsg"/>
 				<?php echo _('You will be taken to a page to change these after you hit submit'); ?></label>
@@ -168,18 +168,18 @@ $vueData = array(
 			<span class=formright>
 				<label>
 					<input type="checkbox" name="removeperq" v-model="removeperq"/>
-					<?php echo _('Remove per-question settings (points, attempts, etc.) for all questions in these assessments'); ?>
+					<?php echo _('Remove per-question settings (points, attempts, etc.) for all questions in these assignments'); ?>
 				</label>
 			</span><br class=form />
 		</div>
 	</fieldset>
 
 	<fieldset>
-		<legend>Assessment Options</legend>
+		<legend>Assignment options</legend>
 		<input type="hidden" id="oktocopy"
 			:value = "(copyopts != 'DNC' || coreSub != 1) ? 1 : 0" />
 		<div :class="{highlight:copyopts != 'DNC'}">
-			<span class=form><?php echo _('Copy assessment options'); ?>:</span>
+			<span class=form><?php echo _('Copy assignment options'); ?>:</span>
 			<span class=formright>
 				<label><?php echo _('Copy options from'); ?>: <select name="copyopts" v-model="copyopts">
 					<option value="DNC"><?php echo _('Do not copy'); ?></option>
@@ -194,14 +194,14 @@ $vueData = array(
             <span class=formright>
                 <label>
                 <input type="checkbox" name="copyreqscore" v-model="copyreqscore" />
-                <?php echo _('Also copy "show based on another assessment" setting');?>
+                <?php echo _('Also copy "show based on another assignment" setting');?>
                 </label>
             </span><br class=form />
         </div>
 		<div v-show="copyopts === 'DNC'" style="border-top: 3px double #ccc;">
 		<div style="padding-top:4px;">
-			<button type="button" class="linkbutton" onclick="groupToggleAll(1);return false;"><?php echo _('Expand All'); ?></button>&nbsp;
-	 		<button type="button" class="linkbutton" onclick="groupToggleAll(0);return false;"><?php echo _('Collapse All'); ?></button>
+			<button type="button" class="linkbutton" onclick="groupToggleAll(1);return false;"><?php echo _('Open all'); ?></button>&nbsp;
+	 		<button type="button" class="linkbutton" onclick="groupToggleAll(0);return false;"><?php echo _('Close all'); ?></button>
 		</div>
 		<div class="block grouptoggle">
 			<img class="mida" src="<?php echo $staticroot;?>/img/collapse.svg" alt="Collapse" />
@@ -239,7 +239,7 @@ $vueData = array(
 					<select name="subtype" id="subtype" v-model="subtype" :required="changingCore">
 						<option value="DNC"><?php echo _('Do not change'); ?></option>
 						<option value="by_question"><?php echo _('Homework-style: new versions of individual questions'); ?></option>
-						<option value="by_assessment"><?php echo _('Quiz-style: retake whole assessment with new versions'); ?></option>
+						<option value="by_assessment"><?php echo _('Quiz-style: retake whole assignment with new versions'); ?></option>
 						<option value="drill"><?php echo _('Drill style: practice questions until a goal is met'); ?></option>
 					</select>
 					<span class="noticetext small">
@@ -276,7 +276,7 @@ $vueData = array(
 							<?php echo _('Number of versions for each question'); ?>:
 						</label>
 						<label for="defregens" v-show="subtype == 'by_assessment'">
-							<?php echo _('Number of times assessment can be taken'); ?>:
+							<?php echo _('Number of times assignment can be taken'); ?>:
 						</label>
 						<input type=number min=1 max=100 size=3 id="defregens"
 							name="defregens" v-model.number="defregens"
@@ -329,7 +329,7 @@ $vueData = array(
 				</span><br class=form />
 
 				<label class="form" for="showscores">
-					<?php echo _('During assessment, show scores'); ?>:
+					<?php echo _('During assignment, show scores'); ?>:
 				</label>
 				<span class="formright">
 					<select name="showscores" id="showscores" v-model="showscores" :required="changingCore" >
@@ -341,7 +341,7 @@ $vueData = array(
 
 				<div v-if="showansOptions.length > 0">
 					<label class="form" for="showans">
-						<?php echo _('During assessment, show answers'); ?>:
+						<?php echo _('During assignment, show answers'); ?>:
 					</label>
 					<span class="formright">
 						<select name="showans" id="showans" v-model="showans" :required="changingCore">
@@ -393,7 +393,7 @@ $vueData = array(
 
 			<div :class="{highlight:gbcategory != 'DNC'}">
 				<label class="form" for="gbcategory">
-					<?php echo _('Gradebook Category'); ?>:
+					<?php echo _('Gradebook category'); ?>:
 				</label>
 				<span class="formright">
 					<select name="gbcategory" id="gbcategory" v-model="gbcategory">
@@ -415,9 +415,9 @@ $vueData = array(
 			<div :class="{highlight:caltag != ''}">
 				<label class="form" for="caltag"><?php echo _('Calendar icon'); ?>:</label>
 				<span class="formright">
-                    <label><input name="caltagradio" type="radio" value="usetext" checked><?php echo _('Use Text');?>:</label>
+                    <label><input name="caltagradio" type="radio" value="usetext" checked><?php echo _('Use text');?>:</label>
                         <input aria-label="<?php echo _('Calendar icon text');?>" name="caltag" id="caltag" v-model="caltag" type=text size=8 /> <br />
-					<label><input name="caltagradio" type="radio" value="usename"><?php echo _('Use Assessment Name');?></label>
+					<label><input name="caltagradio" type="radio" value="usename"><?php echo _('Use the assignment’s name');?></label>
 				</span><br class=form />
 			</div>
 
@@ -436,14 +436,14 @@ $vueData = array(
 			</div>
 
 			<div :class="{highlight:showwork != 'DNC'}">
-				<label class=form for="showwork"><?php echo _('Provide "Show Work" boxes');?>:</label>
+				<label class=form for="showwork"><?php echo _('Provide "show work" boxes');?>:</label>
 				<span class=formright>
 					<select name="showwork" id="showwork" v-model="showwork">
 						<option value="DNC"><?php echo _('Do not change'); ?></option>
 						<option value="0"><?php echo _('No');?></option>
-						<option value="1"><?php echo _('During assessment');?></option>
-						<option value="2"><?php echo _('After assessment');?></option>
-						<option value="3"><?php echo _('During or after assessment');?></option>
+						<option value="1"><?php echo _('During assignment');?></option>
+						<option value="2"><?php echo _('After assignment');?></option>
+						<option value="3"><?php echo _('During or after assignment');?></option>
                     </select>
 					<span v-show="showwork != 'DNC'">
                         <br>
@@ -458,7 +458,7 @@ $vueData = array(
 						<label for="showworktype"><?php echo _('Work entry format');?>:</label>
 						<select name="showworkonebox" id="showworkonebox" v-model="showworkonebox">
 							<option value="0"><?php echo _('Separate entry for each question');?></option>
-							<option value="8"><?php echo _('One entry for the whole assessment');?></option>
+							<option value="8"><?php echo _('One entry for the whole assignment');?></option>
 						</select>
 					</span>
                     <span v-if="showwork != 'DNC'">
@@ -483,7 +483,7 @@ $vueData = array(
 			</div>
 
             <div :class="{highlight:lockforassess != 'DNC'}">
-				<label class=form for="lockforassess"><?php echo _('Lock student out of the rest of the course until submitted'); ?></label>
+				<label class=form for="lockforassess"><?php echo _('Lock student out of the rest of the class until submitted'); ?></label>
 				<span class=formright>
 					<select name="lockforassess" id="lockforassess" v-model="lockforassess">
 						<option value="DNC"><?php echo _('Do not change'); ?></option>
@@ -491,7 +491,7 @@ $vueData = array(
 						<option value="2"><?php echo _('Yes'); ?></option>
 					</select>
                     <span class=small>
-                        <?php echo _('Only applies to Quiz-style assessments'); ?>
+                        <?php echo _('Only applies to Quiz-style assignments'); ?>
                     </span>
 				</span><br class=form />
 			</div>
@@ -506,7 +506,7 @@ $vueData = array(
 				</span><br class=form />
 			</div>
 			<div :class="{highlight:nodetailedsoln != 'DNC'}">
-				<label class=form for="nodetailedsoln"><?php echo _('Don\'t show detailed solutions with answers during assessment'); ?></label>
+				<label class=form for="nodetailedsoln"><?php echo _('Don\'t show detailed solutions with answers during assignment'); ?></label>
 				<span class=formright>
 					<select name="nodetailedsoln" id="nodetailedsoln" v-model="nodetailedsoln">
 						<option value="DNC"><?php echo _('Do not change'); ?></option>
@@ -549,7 +549,7 @@ $vueData = array(
 
 		<div class="block grouptoggle">
 			<img class="mida" src="<?php echo $staticroot;?>/img/expand.svg" alt="Expand" />
-			<?php echo _('Time Limit and Access Control'); ?>
+			<?php echo _('Time limit and Access Control'); ?>
 		</div>
 		<div class="blockitems hidden">
 			<div :class="{highlight:allowlate != 'DNC'}">
@@ -578,7 +578,7 @@ $vueData = array(
 			</div>
 
 			<div :class="{highlight:timelimit !== ''}">
-				<label for=timelimit class=form><?php echo _('Time Limit'); ?>:</label>
+				<label for=timelimit class=form><?php echo _('Time limit'); ?>:</label>
 				<span class=formright>
 					<input type=text size=4 name=timelimit id=timelimit v-model="timelimit">
 					<?php echo _('minutes (0 for none)'); ?>
@@ -596,7 +596,7 @@ $vueData = array(
 			</div>
 
 			<div :class="{highlight:dochgpassword}">
-				<span class=form><?php echo _('Require Password'); ?>:</span>
+				<span class=form><?php echo _('Require password'); ?>:</span>
 				<span class=formright>
 					<label>
 						<input type="checkbox" name="dochgpassword" v-model="dochgpassword"/>
@@ -615,7 +615,7 @@ $vueData = array(
 			</div>
 
 			<div :class="{highlight:reqscorechg !== 'DNC'}">
-				<label for="reqscorechg" class=form><?php echo _('Show based on another assessment'); ?>:</label>
+				<label for="reqscorechg" class=form><?php echo _('Show based on another assignment'); ?>:</label>
 				<span class=formright>
 					<select id="reqscorechg" name="reqscorechg" v-model="reqscorechg">
 						<option value="DNC"><?php echo _('Do not change'); ?></option>
@@ -659,7 +659,7 @@ $vueData = array(
 				</span><br class=form />
 			</div>
 			<div :class="{highlight:reqscoretype !== 'DNC'}">
-				<label for="reqscoreshowtype" class=form><?php echo _('Show based on another assessment display'); ?>: </label>
+				<label for="reqscoreshowtype" class=form><?php echo _('Show based on another assignment display'); ?>: </label>
 				<span class=formright>
 					<select id="reqscoreshowtype" name="reqscoreshowtype" v-model="reqscoretype">
 						<option value="DNC"><?php echo _('Do not change'); ?></option>
@@ -727,11 +727,11 @@ $vueData = array(
 			</div>
 
 			<div :class="{highlight:dochgextref}">
-				<span class=form><?php echo _('Assessment resource links'); ?></span>
+				<span class=form><?php echo _('Assignment resource links'); ?></span>
 				<span class=formright>
 					<label>
 						<input type="checkbox" name="dochgextref" v-model="dochgextref" />
-						<?php echo _('Replace existing assessment resources'); ?>
+						<?php echo _('Replace existing assignment resources'); ?>
 					</label>
 					<span v-show="dochgextref">
 						<br/>
@@ -750,7 +750,7 @@ $vueData = array(
 							<br/>
 						</span>
 						<button type="button" @click="addExtref">
-							Add Resource
+							Add resource
 						</button>
 					</span>
 				</span><br class=form />
@@ -799,7 +799,7 @@ $vueData = array(
 			</div>
 
 			<div :class="{highlight:usedeffb !== 'DNC'}">
-				<label for=usedeffb class="form"><?php echo _('Default Feedback Text'); ?>:</label>
+				<label for=usedeffb class="form"><?php echo _('Default feedback text'); ?>:</label>
 				<span class="formright">
 					<select name="usedeffb" id="usedeffb" v-model="usedeffb">
 						<option value="DNC"><?php echo _('Do not change'); ?></option>
@@ -815,14 +815,14 @@ $vueData = array(
 			</div>
 
 			<div v-if="allowinstraddtutors" :class="{highlight:tutoredit !== 'DNC'}">
-				<label for="tutoredit" class="form"><?php echo _('Tutor Access'); ?>:</label>
+				<label for="tutoredit" class="form"><?php echo _('Tutors can'); ?>:</label>
 				<span class="formright">
 					<select name="tutoredit" id="tutoredit" v-model="tutoredit">
 						<option value="DNC"><?php echo _('Do not change'); ?></option>
 						<option value="2"><?php echo _('No Access'); ?></option>
-						<option value="0"><?php echo _('View Scores'); ?></option>
+						<option value="0"><?php echo _('View scores'); ?></option>
 						<option value="1"><?php echo _('View and Edit Scores'); ?></option>
-                        <option value="3"><?php echo _('View and Edit Scores, Make Exceptions');?></option>
+                        <option value="3"><?php echo _('See and change scores, and give more time');?></option>
 					</select>
 				</span><br class=form />
 			</div>
@@ -864,7 +864,7 @@ $vueData = array(
 			</div>
 
 			<div :class="{highlight:defoutcome !== 'DNC'}" v-if="outcomeOptions.length > 0">
-				<label for="defoutcome" class="form"><?php echo _('Default Outcome'); ?>:</label>
+				<label for="defoutcome" class="form"><?php echo _('Default outcome'); ?>:</label>
 				<span class="formright">
 					<select name="defoutcome" id="defoutcome" v-model="defoutcome">
 						<option value="DNC"><?php echo _('Do not change'); ?></option>
@@ -938,7 +938,7 @@ createApp({
 			};
 			var at_end = {
 				'value': 'at_end',
-				'text': '<?php echo _('At the end of the assessment'); ?>'
+				'text': '<?php echo _('At the end of the assignment'); ?>'
 			};
 			var total = {
 				'value': 'total',
@@ -1009,7 +1009,7 @@ createApp({
 				out = [
 					{
 						'value': 'after_take',
-						'text': '<?php echo _('After the assessment version is submitted'); ?>'
+						'text': '<?php echo _('After the assignment version is submitted'); ?>'
 					},
 					never
 				];
@@ -1049,7 +1049,7 @@ createApp({
 			if (this.subtype == 'by_assessment') {
 				out.unshift({
 					'value': 'after_take',
-					'text': '<?php echo _('After the assessment version is submitted'); ?>'
+					'text': '<?php echo _('After the assignment version is submitted'); ?>'
 				})
 			}
 			out.unshift({
@@ -1101,7 +1101,7 @@ createApp({
 			) {
 				out.unshift({
 					'value': 'after_take',
-					'text': '<?php echo _('After the assessment version is submitted'); ?>'
+					'text': '<?php echo _('After the assignment version is submitted'); ?>'
 				});
 			}
 
@@ -1115,7 +1115,7 @@ createApp({
 			) {
 				out = [{
 					'value': 'after_take',
-					'text': '<?php echo _('After the assessment version is submitted'); ?>'
+					'text': '<?php echo _('After the assignment version is submitted'); ?>'
 				}];
 			}
 			out.unshift({
@@ -1165,7 +1165,7 @@ createApp({
                 ) {
  					out.unshift({
  						'value': 'after_take',
- 						'text': '<?php echo _('After the assessment version is submitted'); ?>'
+ 						'text': '<?php echo _('After the assignment version is submitted'); ?>'
  					});
  				}
 				out.unshift({

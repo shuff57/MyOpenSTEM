@@ -73,7 +73,7 @@
     if (empty($_COOKIE['fromltimenu'])) {
         echo " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
     }
-	echo "<a href=\"listusers.php?cid=$cid\">Roster</a> ";
+	echo "<a href=\"listusers.php?cid=$cid\">"._('Students')."</a> ";
 	echo "&gt; Manage LatePasses</div>";
 
 	echo "<form id=\"mainform\" method=post action=\"latepasses.php?&cid=$cid\">";
@@ -155,12 +155,10 @@ function updatesec(el) {
 		$stm = $DBH->prepare("SELECT latepasshrs FROM imas_courses WHERE id=:id");
 		$stm->execute(array(':id'=>$cid));
 		$hours = $stm->fetchColumn(0);
-		echo '<p>Students can redeem LatePasses for automatic extensions to assessments where allowed by the teacher. ';
-		echo 'In each assessment\'s settings, a teacher can say whether LatePasses are allowed, ';
-		echo 'limit the number of passes allowed, limit whether they can be used after the due date, ';
-		echo 'or specify a hard date after which LatePasses are not allowed.</p>';
-		echo "<p><label>Late Passes extend the due date by <input type=text size=3 name=\"hours\" id=\"hours\" value=\"" . Sanitize::encodeStringForDisplay($hours) . "\"/> hours</label></p>";
-		echo "<p><label>To all students: <input type=\"text\" size=\"3\" value=\"1\" id=\"toall\"/> latepasses</label> ";
+		echo '<p>'._('A LatePass lets a student move a due date later without asking you.').' ';
+		echo _('You choose in each assignment’s settings whether LatePasses can be used there, how many, and until when.').'</p>';
+		echo "<p><label>Each LatePass moves the due date by <input type=text size=3 name=\"hours\" id=\"hours\" value=\"" . Sanitize::encodeStringForDisplay($hours) . "\"/> hours</label></p>";
+		echo "<p><label>To all students: <input type=\"text\" size=\"3\" value=\"1\" id=\"toall\"/> LatePasses</label> ";
 		echo '<button type=button onClick="sendtoall(0);">Add</button> <button type=button onclick="sendtoall(1)">Replace</button><p>';
 		echo "<table id=myTable class=gb><thead><tr><th>Name</th>";
 		if ($hassections) {
@@ -174,7 +172,7 @@ function updatesec(el) {
 			}
 			echo '</select></th>';
 		}
-		echo "<th>LatePasses Remaining</th></tr></thead><tbody>";
+		echo "<th>LatePasses left</th></tr></thead><tbody>";
 		foreach ($sturows as $i=>$row) {
 			$i++;
 			if (is_null($row['section'])) {
@@ -195,7 +193,7 @@ function updatesec(el) {
 
 		echo "</tbody></table>";
 
-		echo '<div class="submit"><input type="submit" value="'._('Save Changes').'"></div>';
+		echo '<div class="submit"><input type="submit" value="'._('Save').'"></div>';
 
 ?>
 

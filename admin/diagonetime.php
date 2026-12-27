@@ -157,7 +157,7 @@ if ($overwriteBody==1) { //NO AUTHORITY
 	} else if (isset($_GET['delete'])) {
 		echo '<form method="POST" action="diagonetime.php?from='.$from.'&id=' . Sanitize::encodeUrlParam($diag).'">';
 		echo '<p><button type=submit name="delete" value="true">'._('Delete').'</button>';
-		echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='diagonetime.php?from=$from&id=" . Sanitize::encodeUrlParam($diag) . "'\"></p>\n";
+		echo "<input type=button value=\"Cancel\" class=\"secondarybtn\" onclick=\"window.location='diagonetime.php?from=$from&id=" . Sanitize::encodeUrlParam($diag) . "'\"></p>\n";
 		echo '</form>';
 
 	} else {

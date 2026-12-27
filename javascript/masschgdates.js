@@ -597,20 +597,20 @@ Date.prototype.getWeekDays = function(d) {
   function quicksave() {
 	prepforsubmit(document.getElementById("realform"));
 	var url = $("#realform").attr("action")+"&quick=true";
-	$("#quicksavenotice").html(_("Saving...") + ' <img src="'+staticroot+'/img/updating.gif"/>');
+	var bar = document.getElementById("quicksavebtn").parentNode;
+	stemSaveBar.state(bar, "saving");
 	$.ajax({
 		url: url,
 		type: "POST",
 		data: $("#realform").serialize()
 	}).done(function(msg) {
 		if (msg=="saved") {
-			$("#quicksavenotice").html(_("Saved"));
-			setTimeout(function() {$("#quicksavenotice").html("&nbsp;");}, 2000);
+			bar.dispatchEvent(new Event("stem-saved"));
 		} else {
-			$("#quicksavenotice").text(msg);
+			stemSaveBar.state(bar, "failed", msg);
 		}
 	}).fail(function(jqXHR, textStatus) {
-		$("#quicksavenotice").text(textStatus);
+		stemSaveBar.state(bar, "failed");
 	});
 }
 

@@ -177,7 +177,7 @@ if ($type=='notstart') {
 		arsort($sturegens);
 
 		if ($type=='attr') {
-			echo '<h2>Students with most tries on scored version and Most Regens</h2><table class="gb"><thead><tr><th>Name</th><th>Tries</th><th>&nbsp;</th><th style="border-left:1px solid">Name</th><th>Regens</th></tr></thead><tbody>';
+			echo '<h2>Students with most tries on scored version and most new versions</h2><table class="gb"><thead><tr><th>Name</th><th>Tries</th><th>&nbsp;</th><th style="border-left:1px solid">Name</th><th>Regens</th></tr></thead><tbody>';
 		} else {
 			echo '<h2>Students with most tries on scored attempt</h2><table class="gb"><thead><tr><th>Name</th><th>Tries</th></tr></thead><tbody>';
 		}

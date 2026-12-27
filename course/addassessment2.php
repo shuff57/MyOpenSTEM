@@ -4,6 +4,7 @@
 
 /*** master php includes *******/
 require_once "../init.php";
+require_once "../includes/stemconfirm.php";
 require_once "../includes/htmlutil.php";
 require_once "../includes/TeacherAuditLog.php";
 require_once "../includes/stemassignment.php";
@@ -46,7 +47,7 @@ if (empty($_COOKIE['fromltimenu'])) {
 if ($from=='gb') {
 	$curBreadcrumb .= "<a href=\"gradebook.php?cid=$cid\">Gradebook</a> &gt; ";
 } else if ($from=='mcd') {
-	$curBreadcrumb .= "&gt; <a href=\"masschgdates.php?cid=$cid\">Mass Change Dates</a> &gt; ";
+	$curBreadcrumb .= "&gt; <a href=\"masschgdates.php?cid=$cid\">Change dates</a> &gt; ";
 }
 
 if (isset($_GET['id'])) {
@@ -137,15 +138,9 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
             $body .= sprintf(" <a href=\"course.php?cid=%s\">%s</a> &gt; ",
                 $cid, Sanitize::encodeStringForDisplay($coursename));
           }
-          $body .= sprintf(" <a href=\"addassessment2.php?cid=%s&id=%d\">Assignment settings</a> &gt; Clear Attempts</div>\n",
+          $body .= sprintf(" <a href=\"addassessment2.php?cid=%s&id=%d\">Assignment settings</a> &gt; Clear answers</div>\n",
               $cid, $assessmentId);
-		  $body .= sprintf("<h2>%s</h2>", Sanitize::encodeStringForDisplay($assessmentname));
-          $body .= "<p>Are you SURE you want to delete all attempts (grades) for this assessment?</p>";
-          $body .= '<form method="POST" action="'.sprintf('addassessment2.php?cid=%s&id=%d',$cid, $assessmentId).'">';
-          $body .= '<p><button type=submit name=clearattempts value=confirmed>'._('Yes, Clear').'</button>';
-          $body .= sprintf("<input type=button value=\"Nevermind\" class=\"secondarybtn\" onClick=\"window.location='addassessment2.php?cid=%s&id=%d'\"></p>\n",
-              $cid, $assessmentId);
-          $body .= '</form>';
+		  $body .= stemAskClear($assessmentId, $assessmentname, "addassessment2.php?cid=$cid&id=$assessmentId", "addassessment2.php?cid=$cid&id=$assessmentId");
       }
   } elseif (!empty($_POST['name'])) { //if the form has been submitted
 
@@ -729,7 +724,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
               $usedeffb = true;
               $deffb = $line['deffeedbacktext'];
           }
-          $savetitle = _("Save changes");
+          $savetitle = _("Save");
           $extrefs = json_decode($line['extrefs'], true);
           if ($extrefs === null) {
           	$extrefs = array();
@@ -1030,7 +1025,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 $placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=122902\"></script>";
 // always our own copy: without Vue the whole form stays hidden, and a school may block the outside one
 $placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/vue3-4-31.min.js"></script>';
-$placeinhead .= '<script src="'.$staticroot.'/javascript/stem-save-bar.js?v=3"></script>';
+$placeinhead .= '<script src="'.$staticroot.'/javascript/stem-save-bar.js?v=122906"></script>';
 $placeinhead .= '<script>
 function setAssessmentSections(open) {
     document.querySelectorAll(".stem-assessment-option").forEach(section => { section.open = open; });

@@ -3,17 +3,10 @@
     font-family: var(--stem-ui-font, system-ui, sans-serif);
     max-width: 80rem;
     margin-inline: auto;
-    padding-block: .75rem 2rem;
+    padding-block: 0 2rem;
 }
 .stem-studio h1, .stem-studio h2, .stem-studio h3 {
     font-family: var(--stem-font, Georgia, serif);
-}
-.stem-studio h1 {
-    margin: .15rem 0 1rem;
-    font-size: clamp(1.7rem, 4vw, 2.6rem);
-    font-weight: 600;
-    line-height: 1.15;
-    letter-spacing: -.03em;
 }
 .stem-studio nav, .studio-actions {
     display: flex;
@@ -236,6 +229,7 @@
     .studio-desk aside { position: static; }
     .studio-panel fieldset { padding: .65rem; }
     .stem-studio nav button { flex: 1 1 auto; }
+    .studio-start > a { display: inline-flex; align-items: center; min-block-size: 2.75rem; }
 }
 
 .stem-studio [hidden] { display: none !important; }
@@ -345,12 +339,10 @@
 .studio-cost-heading {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
-    gap: .5rem 1rem;
-    margin-bottom: 1rem;
+    gap: 0 1rem;
 }
-.studio-cost-heading h1 { margin: 0; overflow-wrap: anywhere; }
 #studio-import-cost, #studio-cost-inline {
     font-variant-numeric: tabular-nums;
     font-size: .875rem;

@@ -498,8 +498,8 @@ if (!$oktoshow) {
 	}
 	echo '</button>';
 
-	echo '| <button onclick="expandall()">'._('Expand All').'</button>';
-	echo '<button onclick="collapseall()">'._('Collapse All').'</button> | ';
+	echo '| <button onclick="expandall()">'._('Open all').'</button>';
+	echo '<button onclick="collapseall()">'._('Close all').'</button> | ';
 	echo '<button onclick="showall()">'._('Show All').'</button>';
 	echo '<button onclick="hideall()">'._('Hide All').'</button>';
 	echo '<span id="nextnew" style="display:none"> | <button onclick="shownextnew()">'._('Next New').'</button></span>';

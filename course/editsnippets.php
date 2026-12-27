@@ -155,7 +155,7 @@ if (isset($_POST['snippets'])) {
         $(".grptogglebtn").text("-");
     }
 	function deletesnip(event) {
-		if (confirm("'._('Are you SURE you want to delete this snippet?').'")) {
+		if (confirm("'._('Are you sure you want to delete this snippet?').'")) {
 			$(event.target).closest(".snipwrap").slideUp("fast", function() { $(this).remove(); });
 			markDirty();
 		}
@@ -242,9 +242,9 @@ if (isset($_POST['snippets'])) {
 	echo "<div id=\"headercourse\" class=\"pagetitle\"><h1>"._("Prewritten Snippets")."</h1></div>\n";
 
     echo '<p>';
-    echo '<button type="button" onclick="collapseallgrps()">'._('Collapse All').'</button> ';
-    echo '<button type="button" onclick="expandallgrps()">'._('Expand All').'</button> ';
-    echo '<button type="button" class="savebtn" onclick="savesnippets()">'._('Save Changes').'</button> ';
+    echo '<button type="button" onclick="collapseallgrps()">'._('Close all').'</button> ';
+    echo '<button type="button" onclick="expandallgrps()">'._('Open all').'</button> ';
+    echo '<button type="button" class="savebtn" onclick="savesnippets()">'._('Save').'</button> ';
 	echo '<span class="submitnotice noticetext"></span></p>';
 	echo '<ul class="grouplist">';
 	$snipcnt = 0;
@@ -272,7 +272,7 @@ if (isset($_POST['snippets'])) {
 	}
 	echo '</ul>';
 	echo '<p><button type="button" onclick="addgrp()">'._('Add Group').'</button> ';
-	echo '<button type="button" class="savebtn" onclick="savesnippets()">'._('Save Changes').'</button> <span class="submitnotice noticetext"></span></p>';
+	echo '<button type="button" class="savebtn" onclick="savesnippets()">'._('Save').'</button> <span class="submitnotice noticetext"></span></p>';
 
 	require_once "../footer.php";
 }

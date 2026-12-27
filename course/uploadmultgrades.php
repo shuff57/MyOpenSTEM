@@ -214,7 +214,7 @@ if (!(isset($teacherid))) {
         $curBreadcrumb .= " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
     }
     $curBreadcrumb .=" <a href=\"gradebook.php?stu=0&cid=$cid\">Gradebook</a> ";
-	$curBreadcrumb .=" &gt; <a href=\"chgoffline.php?stu=0&cid=$cid\">Manage Offline Grades</a> &gt; Upload Multiple Grades";
+	$curBreadcrumb .=" &gt; <a href=\"chgoffline.php?stu=0&cid=$cid\">Scores from paper</a> &gt; From a file";
 
 }
 
@@ -252,7 +252,7 @@ if ($overwriteBody==1) {
 		<table class="gb">
         <caption class="sr-only">Grades to import</caption>
 		<thead>
-		  <tr><th>In column</th><th>Name</th><th>Import this?</th><th>Overwrite?</th><th>Points</th><th>Count?</th><th>Gradebook Category</th><th>Feedback in column<br/>(blank for none)</th></tr>
+		  <tr><th>In column</th><th>Name</th><th>Import this?</th><th>Overwrite?</th><th>Points</th><th>Count?</th><th>Gradebook category</th><th>Feedback in column<br/>(blank for none)</th></tr>
 		</thead>
 		<tbody>
 	<?php

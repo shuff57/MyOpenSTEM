@@ -196,7 +196,7 @@ if (isset($_GET['add'])) {
 		$stm->execute(array(':id' => $cidP));
 		$msgset = $stm->fetchColumn(0);
 		if ($msgset === false) {
-			echoSimplePage(_('Invalid course'), _('Error'));
+			echoSimplePage(_('Invalid class'), _('Error'));
 			exit;
 		}
 		$msgset = $msgset % 5;
@@ -316,7 +316,7 @@ if (isset($_GET['add'])) {
 		}
 		exit;
 	} else {
-		$pagetitle = "New Message";
+		$pagetitle = "New message";
 		$useeditor = "message";
 		$loadgraphfilter = true;
 		$placeinhead = '<script type="text/javascript">
@@ -396,13 +396,13 @@ if (isset($_GET['add'])) {
 			echo "<a href=\"../course/course.php?cid=$cid\">" . Sanitize::encodeStringForDisplay($coursename) . "</a> &gt; ";
 		}
 		if ($type == 'sent') {
-			echo " <a href=\"sentlist.php?page=$page&cid=$cid&filtercid=$filtercid\">Sent Message List</a> ";
+			echo " <a href=\"sentlist.php?page=$page&cid=$cid&filtercid=$filtercid\">Sent messages</a> ";
 		} else if ($type == 'allstu') {
-			echo " <a href=\"msglist.php?page=$page&cid=$cid&filtercid=$filtercid\">Message List</a> &gt; <a href=\"allstumsglist.php?page=$page&cid=$cid&filterstu=$filterstu\">Student Messages</a> ";
+			echo " <a href=\"msglist.php?page=$page&cid=$cid&filtercid=$filtercid\">Messages</a> &gt; <a href=\"allstumsglist.php?page=$page&cid=$cid&filterstu=$filterstu\">Student Messages</a> ";
 		} else if ($type == 'new') {
-			echo " <a href=\"newmsglist.php?cid=$cid\">New Message List</a> ";
+			echo " <a href=\"newmsglist.php?cid=$cid\">New messages</a> ";
 		} else {
-			echo " <a href=\"msglist.php?page=$page&cid=$cid&filtercid=$filtercid\">Message List</a> ";
+			echo " <a href=\"msglist.php?page=$page&cid=$cid&filtercid=$filtercid\">Messages</a> ";
 		}
 
 		if (isset($_GET['toquote'])) {
@@ -418,8 +418,8 @@ if (isset($_GET['add'])) {
 			echo "&gt; Reply</div>";
 			echo "<h1>Reply</h1>\n";
 		} else {
-			echo "&gt; New Message</div>";
-			echo "<h1>New Message</h1>\n";
+			echo "&gt; New message</div>";
+			echo "<h1>New message</h1>\n";
 		}
 
 
@@ -436,7 +436,7 @@ if (isset($_GET['add'])) {
 
 		$courseid = ($cid == 0) ? $filtercid : $cid;
 		if ($filtercid == 0 && $courseopts == '') {
-			echo '<p>' . _('No courses available to send messages through.') . '</p>';
+			echo '<p>' . _('No classes available to send messages through.') . '</p>';
 			require_once "../footer.php";
 			exit;
 		}
@@ -666,7 +666,7 @@ if (isset($_GET['add'])) {
 				echo '<select name="to2" id="to2"></select></span>';
 				echo "<input type=hidden name=courseid value=\"" . Sanitize::courseId($courseid) . "\"/>\n";
 			} else {
-				echo '<select name="courseid" onchange="updateTo(this)" aria-label="' . _('Select a course') . '">';
+				echo '<select name="courseid" onchange="updateTo(this)" aria-label="' . _('Select a class') . '">';
 				echo '<option value="0">Select a course...</option>';
 				echo $courseopts;
 				echo '</select><br/>';
@@ -905,13 +905,13 @@ if ($numpages > 1 && !$limittotagged && !$limittonew) {
 <form class="message-filters" method="get" action="msglist.php" aria-label="<?= _('Filter messages') ?>">
 	<input type="hidden" name="cid" value="<?= $cid ?>">
 	<?php if ($page < 0) { ?><input type="hidden" name="page" value="<?= $page ?>"><?php } ?>
-	<label for="filtercid"><?= _('Course') ?> <select id="filtercid" name="filtercid">
+	<label for="filtercid"><?= _('Class') ?> <select id="filtercid" name="filtercid">
 			<?php
 			echo "<option value=\"0\" ";
 			if ($filtercid == 0) {
 				echo "selected=1 ";
 			}
-			echo ">" . _('All courses') . "</option>";
+			echo ">" . _('All classes') . "</option>";
 			echo getCourseOpts(false, $filtercid);
 			echo "</select></label> ";
 
@@ -958,7 +958,7 @@ if ($numpages > 1 && !$limittotagged && !$limittonew) {
 		<button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',false)"><?= _('Clear selection') ?></button>
 		<input type="submit" class="secondarybtn" name="unread" value="<?= _('Mark as unread') ?>">
 		<input type="submit" class="secondarybtn" name="markread" value="<?= _('Mark as read') ?>">
-		<input type="submit" class="secondarybtn" name="remove" value="<?= _('Delete selected') ?>" onclick="return confirm('<?php echo _('Are you SURE you want to delete these messages?'); ?>');">
+		<input type="submit" class="secondarybtn" name="remove" value="<?= _('Delete selected') ?>" onclick="return confirm('<?php echo _('Are you sure you want to delete these messages?'); ?>');">
 	</div>
 
 
@@ -971,7 +971,7 @@ if ($numpages > 1 && !$limittotagged && !$limittonew) {
 						<th><span class="sr-only"><?php echo _('Image'); ?></span></th>
 						<th><?php echo _('Flag'); ?></th>
 						<th><?php echo _('From'); ?></th>
-						<th><?php echo _('Course'); ?></th>
+						<th><?php echo _('Class'); ?></th>
 						<th><?php echo _('Sent'); ?></th>
 					</tr>
 				</thead>

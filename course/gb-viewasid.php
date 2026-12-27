@@ -223,7 +223,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			$body .= "<p>Are you sure you want to clear this $pers's assessment attempt?  This will make it appear the $pers never tried the assessment, and the $pers will receive a new version of the assessment.</p>";
 			$body .= '<form method="POST" action="gb-viewasid.php?'.$querystring.'">';
 			$body .= '<p><button type=submit name="clearattempt" value="confirmed">'._('Really Clear').'</button> ';
-			$body .= "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='gb-viewasid.php?$querystring'\"></p>\n";
+			$body .= "<input type=button value=\"Cancel\" class=\"secondarybtn\" onclick=\"window.location='gb-viewasid.php?$querystring'\"></p>\n";
 			$body .= '</form>';
 			//exit;
 		}
@@ -253,7 +253,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			$body .= "<p>Are you sure you want to separate this student from their current group?</p>";
 			$body .= '<form method="POST" action="gb-viewasid.php?'.$querystring.'">';
 			$body .= '<p><button type=submit name="breakfromgroup" value="confirmed">'._('Really Separate').'</button> ';
-			$body .= "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='gb-viewasid.php?$querystring'\"></p>\n";
+			$body .= "<input type=button value=\"Cancel\" class=\"secondarybtn\" onclick=\"window.location='gb-viewasid.php?$querystring'\"></p>\n";
 			$body .= '</form>';
 			//exit;
 		}
@@ -337,7 +337,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			$body .= "<p>Are you sure you want to clear this $pers's scores for this assessment?</p>";
 			$body .= '<form method="POST" action="gb-viewasid.php?'.$querystring.'">';
 			$body .= '<p><button type=submit name="clearscores" value="confirmed">'._('Really Clear').'</button> ';
-			$body .= "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='gb-viewasid.php?$querystring'\"></p>\n";
+			$body .= "<input type=button value=\"Cancel\" class=\"secondarybtn\" onclick=\"window.location='gb-viewasid.php?$querystring'\"></p>\n";
 			$body .= '</form>';
 			//exit;
 		}
@@ -456,12 +456,12 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 			$body .= '<p><button type=submit name="noregen" value="1">'._('Really Clear').'</button> ';
 			$body .= '<button type=submit name="regen" value="1">'._('Really Clear and Regen').'</button> ';
 			$body .= '<input type="hidden" name="clearq" value="'.Sanitize::encodeStringForDisplay($_GET['clearq']).'"/>';
-			$body .= "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='gb-viewasid.php?$querystring'\"></p>\n";
+			$body .= "<input type=button value=\"Cancel\" class=\"secondarybtn\" onclick=\"window.location='gb-viewasid.php?$querystring'\"></p>\n";
 			$body .= '</form>';
 
 			//echo "<p><input type=button onclick=\"window.location='gb-viewasid.php?stu=$stu&gbmode=$gbmode&cid=$cid&from=$from&asid={$_GET['asid']}&clearq={$_GET['clearq']}&uid={$get_uid}&confirmed=true'\" value=\"Really Clear\"> \n";
 			//echo "<input type=button onclick=\"window.location='gb-viewasid.php?stu=$stu&gbmode=$gbmode&cid=$cid&from=$from&asid={$_GET['asid']}&clearq={$_GET['clearq']}&uid={$get_uid}&regen=1&confirmed=true'\" value=\"Really Clear and Regen\"> \n";
-			//echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='gb-viewasid.php?stu=$stu&from=$from&gbmode=$gbmode&cid=$cid&asid={$_GET['asid']}&uid={$get_uid}'\"></p>\n";
+			//echo "<input type=button value=\"Cancel\" class=\"secondarybtn\" onclick=\"window.location='gb-viewasid.php?stu=$stu&from=$from&gbmode=$gbmode&cid=$cid&asid={$_GET['asid']}&uid={$get_uid}'\"></p>\n";
 			//exit;
 		}
 	}
@@ -583,7 +583,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 		if ($isteacher || $istutor) {
 			$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric.js?v=120926"></script>';
 			require_once "../includes/rubric.php";
-			$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=060724"></script>';
+			$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=122906"></script>';
 			if ($_SESSION['useed']!=0) {
 				$placeinhead .= '<script type="text/javascript"> initeditor("divs","fbbox",null,true);</script>';
 			}
@@ -661,7 +661,7 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 		}
 		if ($overwriteBody) { //doing a confirm action
 			echo '<a href="'.Sanitize::encodeStringForDisplay('gb-viewasid.php?stu='.$stu.'&asid='.$asid.'&from='.$from.'&cid='.$cid.'&uid='.$get_uid.'&from='.$_GET['from']).'">';
-			echo _('Assessment Detail').'</a> &gt; Confirm Action</div>';
+			echo _('Assignment Detail').'</a> &gt; Confirm Action</div>';
 			echo $body;
 			require_once "../footer.php";
 			exit;
@@ -793,17 +793,17 @@ if (isset($CFG['hooks']['course/gb-viewasid'])) {
 				$lpnote = ($exception['islatepass']>0)?" (LatePass)":"";
 				if ($useexception) {
 					echo "<p>Has exception$lpnote, with due date: ".stemDate($exped);
-					echo "  <button type=\"button\" onclick=\"window.location.href='exception.php?cid=$cid&aid={$line['assessmentid']}&uid=$get_uid&asid=$asid&from=$from&stu=$stu'\">Edit Exception</button>";
+					echo "  <button type=\"button\" onclick=\"window.location.href='exception.php?cid=$cid&aid={$line['assessmentid']}&uid=$get_uid&asid=$asid&from=$from&stu=$stu'\">Change the extra time</button>";
 					echo "<br/>Original Due Date: ". ($line['enddate']==2000000000?"None":stemDate($line['enddate']));
 				} else {
 					echo "<p>Had exception$lpnote, with due date: ".stemDate($exped);
-					echo "  <button type=\"button\" onclick=\"window.location.href='exception.php?cid=$cid&aid={$line['assessmentid']}&uid=$get_uid&asid=$asid&from=$from&stu=$stu'\">Edit Exception</button>";
+					echo "  <button type=\"button\" onclick=\"window.location.href='exception.php?cid=$cid&aid={$line['assessmentid']}&uid=$get_uid&asid=$asid&from=$from&stu=$stu'\">Change the extra time</button>";
 					echo "<br/>Assessment Due Date is being used instead: ". ($line['enddate']==2000000000?"None":stemDate($line['enddate']));
 
 				}
 			} else {
 				echo "<p>Due Date: ". ($line['enddate']==2000000000?"None":stemDate($line['enddate']));
-				echo "  <button type=\"button\" onclick=\"window.location.href='exception.php?cid=$cid&aid={$line['assessmentid']}&uid=$get_uid&asid={$asid}&from=$from&stu=$stu'\">Make Exception</button>";
+				echo "  <button type=\"button\" onclick=\"window.location.href='exception.php?cid=$cid&aid={$line['assessmentid']}&uid=$get_uid&asid={$asid}&from=$from&stu=$stu'\">Give more time</button>";
 			}
 			echo "</p>";
 			if ($LPblocked) {

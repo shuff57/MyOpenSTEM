@@ -55,14 +55,14 @@
 			exit;
 		} else {
 			require_once "../header.php";
-			echo "<p>Are you SURE you want to clear all associated grades on this item from the gradebook?</p>";
+			echo "<p>Are you sure you want to clear all associated grades on this item from the gradebook?</p>";
 			
 			$querystring = http_build_query(array('stu'=>$_GET['stu'], 'cid'=>$cid, 'lid'=> $lid));
 			echo '<form method="POST" action="edittoolscores.php?'.$querystring.'">';
 			echo '<p><button type=submit name="confirm" value="true">'._('Clear Scores').'</button>';
 			
 			$querystring2 = http_build_query(array('stu'=>$_GET['stu'], 'cid'=>$cid));
-			echo " <a href=\"gradebook.php?$querystring2\">Nevermind</a></p>";
+			echo " <a href=\"gradebook.php?$querystring2\">Cancel</a></p>";
 			echo '</form>';
 			
 			require_once "../footer.php";
@@ -141,7 +141,7 @@
 	} else if ($_GET['stu']==-1) {
 		echo "&gt; <a href=\"gradebook.php?stu=" . Sanitize::onlyInt($_GET['stu']) . "&cid=$cid\">Averages</a> ";
 	}
-	echo "&gt; External Tool Grades</div>";
+	echo "&gt; External tool Grades</div>";
 
 	echo "<div id=\"headerexttoolgrades\" class=\"pagetitle\"><h1>Modify External Tool Grades</h1></div>";
 	echo '<h2>' . Sanitize::encodeStringForDisplay($name) . '</h2>';
@@ -257,7 +257,7 @@
 
 
 ?>
-<div class=submit><input type=submit value="Submit"></div></div>
+<div class=submit><input type=submit value="Save"></div></div>
 </form>
 
 <?php

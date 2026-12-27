@@ -57,21 +57,21 @@ function showUserPrefsForm($limited = false) {
 		'livepreview'=>0);
 	if (!$limited) {
 		$prefdescript = array(
-			'mathdisp'=>_('Math Display'),
-			'graphdisp'=>_('Graph Display'),
-			'drawentry'=>_('Drawing Entry'),
-			'useed'=>_('Text Editor'),
-			'useeqed'=>_('Math Entry'),
-			'usertheme'=>_('Course styling and contrast'),
+			'mathdisp'=>_('Math display'),
+			'graphdisp'=>_('Graph display'),
+			'drawentry'=>_('Drawing entry'),
+			'useed'=>_('Text editor'),
+			'useeqed'=>_('Math entry'),
+			'usertheme'=>_('Colors and contrast'),
 			'livepreview'=>_('Live preview'),
-			'tztype'=>_('Time Zone'));
+			'tztype'=>_('Time zone'));
 	} else {
 		$prefdescript = array(
-			'mathdisp'=>_('Math Display'),
-			'graphdisp'=>_('Graph Display'),
-			'drawentry'=>_('Drawing Entry'),
-			'useed'=>_('Text Editor'),
-			'useeqed'=>_('Math Entry'),
+			'mathdisp'=>_('Math display'),
+			'graphdisp'=>_('Graph display'),
+			'drawentry'=>_('Drawing entry'),
+			'useed'=>_('Text editor'),
+			'useeqed'=>_('Math entry'),
 			'livepreview'=>_('Live preview'));
 	}
 
@@ -206,10 +206,10 @@ function getQsearchColDefs() {
 	$cols = array(
 		1 => _('Info and Features'),
 		2 => _('Owner'),
-		4 => _('Question Type'),
-		8 => _('Times Used'),
-		16 => _('Average Time for First Try'),
-		32 => _('Last Modified Date'),
+		4 => _('Question type'),
+		8 => _('Times used'),
+		16 => _('Average time for first try'),
+		32 => _('Last modified date'),
 		64 => _('ID')
 	);
 	return array('addq' => $cols, 'manageq' => $cols);
@@ -231,7 +231,7 @@ function getQsearchColMask($context) {
 function showQsearchColsForm() {
 	$defs = getQsearchColDefs();
 	$titles = array(
-		'addq' => _('Add/Remove Questions page'),
+		'addq' => _('Questions page'),
 		'manageq' => _('Manage Questions page')
 	);
 	echo '<details id="userinfoqscols"><summary>'._('Question search results columns').'</summary>';

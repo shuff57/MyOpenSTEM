@@ -14,13 +14,13 @@ require_once "../includes/TeacherAuditLog.php";
  //set some page specific variables and counters
 $overwriteBody = 0;
 $body = "";
-$pagetitle = "Mass Change Assessment Settings";
+$pagetitle = "Change many assignments";
 $cid = Sanitize::courseId($_GET['cid'] ?? 0);
 $curBreadcrumb = $breadcrumbbase;
 if (empty($_COOKIE['fromltimenu'])) {
     $curBreadcrumb .= " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> &gt; ";
 }
-$curBreadcrumb .= _('Mass Change Assessment Settings');
+$curBreadcrumb .= _('Change many assignments');
 
 	// SECURITY CHECK DATA PROCESSING
 if (!(isset($teacherid))) {
@@ -658,7 +658,7 @@ if (!(isset($teacherid))) {
         $page_assessSelect = array();
 		$assessrows = $stm->fetchAll(PDO::FETCH_NUM);
 		if (count($assessrows)==0) {
-			$page_assessListMsg = "<li>No Assessments to change</li>\n";
+			$page_assessListMsg = "<li>No assignments to change</li>\n";
 		} else {
 			$page_assessListMsg = "";
 			$i=0;
@@ -856,7 +856,7 @@ function chkgbcat(cat) {
 
 function valform() {
 	if (document.getElementById("reqscorechg").value == 1 && document.getElementById("newAssessId").value !== "") {
-		alert(_('You selected a prerequisite assessment but did not finish adding it.  Click the Add button to add the prerequisite.'));
+		alert(_('You selected a prerequisite assignment but did not finish adding it.  Click the Add button to add the prerequisite.'));
 		$("#newAssessId").closest(".blockitems:not(:visible)").show().prev().trigger("click");
 		$("#newAssessId").focus();
 		return false;
@@ -911,34 +911,32 @@ $(function() {
 
 	<div class=breadcrumb><?php echo $curBreadcrumb ?></div>
 	<div id="headerchgassessments" class="pagetitle">
-		<h1><?php echo _('Mass Change Assessment Settings');?></h1>
+		<h1><?php echo _('Change many assignments');?></h1>
 	</div>
 
 	<div class="cpmid">
-	<a href="masschgprereqs.php?cid=<?php echo $cid;?>"><?php echo _('Mass Change Prereqs'); ?></a>
+	<a href="masschgprereqs.php?cid=<?php echo $cid;?>"><?php echo _('Change what must be done first'); ?></a>
 	</div>
 
-	<p>This form will allow you to change the assessment settings for several or all assessments at once.</p>
-	<p><b>Be aware</b> that changing some settings after an assessment has been
-	 taken will change the student's data.</p>
+	<p><?php echo _('Choose the assignments, then what to change in them.');?> <?php echo _('If students have started, some changes also change their scores.');?></p>
 
 	<form id="qform" method=post action="chgassessments2.php?cid=<?php echo $cid; ?>" onsubmit="return valform();" class="tabwrap">
-		<ul class="tablist stickyonscroll" role="tablist" aria-label="Mass Change Steps">
+		<ul class="tablist stickyonscroll" role="tablist" aria-label="Steps">
 			<li role=presentation class="active">
 				<a href="#" role="tab" id="chgassesstab_sel" aria-controls="chgassess_sel" aria-selected="true"
 					tabindex="0"
-				>1: Select Assessments</a>
+				><?php echo _('1. Choose assignments');?></a>
 			</li>
 			<li role=presentation>
-				<a href="#" role="tab" id="chgassesstab_chg" aria-controls="chgassess_chg" aria-selected="true"
+				<a href="#" role="tab" id="chgassesstab_chg" aria-controls="chgassess_chg" aria-selected="false"
 					tabindex="-1"
-				>2: Change Settings</a>
+				><?php echo _('2. Choose settings');?></a>
 			</li>
 		</ul>
 		<div class="tabpanel" id="chgassess_sel" aria-labelledby="chgassesstab_sel"
 			aria-hidden="false"
 		>
-		<h2>Assessments to Change</h2>
+		<h2><?php echo _('Assignments to change');?></h2>
 
 		Check: <button type="button" class="linkbutton" onclick="document.getElementById('selbygbcat').selectedIndex=0;return chkAllNone('qform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="document.getElementById('selbygbcat').selectedIndex=0;return chkAllNone('qform','checked[]',false)">None</button>
 		<label for=selbygbcat>Check by gradebook category</label>:
@@ -951,20 +949,20 @@ $(function() {
 		</ul>
 
 		<p>
-			Continue to <button type="button" class="linkbutton" onclick="tabToSettings();return false;">Change Settings</button>.
+			<button type="button" class="primary" onclick="tabToSettings();return false;"><?php echo _('Next: choose settings');?></button>
 		</p>
 	</div>
 	<div class="tabpanel" id="chgassess_chg" aria-labelledby="chgassesstab_chg"
 		aria-hidden="true" style="display:none"
 	>
-	<h2>Change Settings</h2>
+	<h2><?php echo _('Settings');?></h2>
 
 <?php
 	require_once 'chgassessments2form.php';
 ?>
 
 
-	<div class=submit><input type=submit class="primary" value="<?php echo _('Apply Changes')?>"></div>
+	<?= stemSaveBar() ?>
 </div>
 	</form>
 <?php

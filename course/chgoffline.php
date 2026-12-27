@@ -4,6 +4,7 @@
 
 /*** master php includes *******/
 require_once "../init.php";
+require_once "../includes/stemconfirm.php";
 require_once "../includes/htmlutil.php";
 require_once "../includes/TeacherAuditLog.php";
 
@@ -58,7 +59,7 @@ if (isset($_POST['checked'])) { //form submitted
             $stm = $DBH->prepare("DELETE FROM imas_excused WHERE type='O' AND typeid IN ($ph)");
             $stm->execute($checked);
 
-		} else {
+		} else if (count($checked) > 0) {
 			$checkedlist = implode(',', array_map('intval', $checked));
 
 			require_once "../header.php";
@@ -67,21 +68,17 @@ if (isset($_POST['checked'])) { //form submitted
                 echo " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
             }
             echo " <a href=\"gradebook.php?stu=0&cid=$cid\">Gradebook</a> ";
-			echo "&gt; <a href=\"chgoffline.php?cid=$cid\">Manage Offline Grades</a> &gt; Confirm Delete</div>";
-			echo "<form id=\"mainform\" method=post action=\"chgoffline.php?cid=$cid\">";
-			echo '<input type="hidden" name="submit" value="Delete" />';
-			echo '<input type="hidden" name="checked" value="'.Sanitize::encodeStringForDisplay($checkedlist).'"/>';
-			echo '<p>Are you <b>SURE</b> you want to delete these offline grade items ';
-			echo 'and the associated student grades?<br/>If you haven\'t already, you might want to back up the gradebook first.</p><p>';
-			$stm = $DBH->prepare("SELECT name FROM imas_gbitems WHERE id IN ($ph)");
+			echo "&gt; <a href=\"chgoffline.php?cid=$cid\">Scores from paper</a> &gt; Delete</div>";
+			$stm = $DBH->prepare("SELECT name FROM imas_gbitems WHERE id IN ($ph) ORDER BY name");
 			$stm->execute($checked);
-			while ($row = $stm->fetch(PDO::FETCH_NUM)) {
-				echo Sanitize::encodeStringForDisplay($row[0]) . '<br/>';
-			}
-			//echo '</p><p><input type="submit" value="Yes, Delete"/>';
-			echo '</p><p><button type=submit name=confirm value=true>'._('Yes, Delete').'</button> ';
-			echo '<input type=button value="Nevermind" class="secondarybtn" onClick="window.location=\'gradebook.php?cid='.$cid.'\'"></p>';
-			echo '</form>';
+			$names = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
+			$stm = $DBH->prepare("SELECT COUNT(DISTINCT userid) FROM imas_grades WHERE gradetype='offline' AND gradetypeid IN ($ph)");
+			$stm->execute($checked);
+			$n = (int) $stm->fetchColumn(0);
+			echo stemConfirm(count($names) == 1 ? stemAskDelete($names[0]) : sprintf(_('Delete these %d scores from paper?'), count($names)),
+				stemScoresGo($n), "chgoffline.php?cid=$cid", _('Delete'), ['confirm', 'true'], "gradebook.php?cid=$cid",
+				'<input type="hidden" name="submit" value="Delete"><input type="hidden" name="checked" value="' . Sanitize::encodeStringForDisplay($checkedlist) . '">'
+				. (count($names) > 1 ? '<ul><li>' . implode('</li><li>', array_map('Sanitize::encodeStringForDisplay', $names)) . '</li></ul>' : ''));
 			require_once "../footer.php";
 			exit;
 		}
@@ -156,8 +153,8 @@ if (empty($_COOKIE['fromltimenu'])) {
     echo " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
 }
 echo " <a href=\"gradebook.php?stu=0&cid=$cid\">Gradebook</a> ";
-echo "&gt; Manage Offline Grades</div>";
-echo '<div id="headerchgoffline" class="pagetitle"><h1>Manage Offline Grades</h1></div>';
+echo "&gt; Scores from paper</div>";
+echo '<div id="headerchgoffline" class="pagetitle"><h1>Scores from paper</h1></div>';
 
 echo "<form id=\"mainform\" method=post action=\"chgoffline.php?cid=$cid\">";
 
@@ -168,15 +165,15 @@ while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 	$gbitems[$row[0]] = $row[1];
 }
 if (count($gbitems)==0) {
-	echo "<p>No offline grades.  <a href=\"addgrades.php?cid=$cid&gbitem=new&grades=all\">Add one</a> or ";
-	echo '<a href="uploadmultgrades.php?cid='.$cid.'">Upload multiple offline grades</a></p>';
+	echo "<p>No scores from paper yet.  <a href=\"addgrades.php?cid=$cid&gbitem=new&grades=all\">Add one</a> or ";
+	echo '<a href="uploadmultgrades.php?cid='.$cid.'">Bring in many from a file</a></p>';
 	require_once "../footer.php";
 	exit;
 } else {
-	echo '<div class="cpmid"><a href="uploadmultgrades.php?cid='.$cid.'">Upload multiple offline grades</a></div>';
+	echo '<div class="cpmid"><a href="uploadmultgrades.php?cid='.$cid.'">Bring in many from a file</a></div>';
 }
 ?>
-Check: <button type="button" class="linkbutton" onclick="return chkAllNone('mainform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('mainform','checked[]',false)">None</button>
+<button type="button" class="linkbutton" onclick="return chkAllNone('mainform','checked[]',true)">Select all</button> <button type="button" class="linkbutton" onclick="return chkAllNone('mainform','checked[]',false)">Select none</button>
 
 <ul class=nomark>
 
@@ -188,13 +185,13 @@ foreach($gbitems as $id=>$name) {
 }
 ?>
 </ul>
-<p>With selected, <input type="submit" name="submit" value="Delete"/> or make changes below
+<p><button type="submit" name="submit" value="Delete" class="stem-danger">Delete the ticked ones</button>
 <fieldset>
-<legend>Offline Grade Options</legend>
+<legend>Change the ticked ones</legend>
 <table class=gb id=options>
 <caption class="sr-only">Settings</caption>
 <thead>
-<tr><th>Change?</th><th>Option</th><th>Setting</th></tr>
+<tr><th>Change</th><th>What</th><th>To</th></tr>
 </thead>
 <tbody>
 <tr>
@@ -213,10 +210,10 @@ foreach($gbitems as $id=>$name) {
 	<td class="r"><span id="opcount">Count:</label></td>
 	<td>
 	<select name=cntingb id=cntingb aria-labelledby="opcount">
-		<option value=1 selected><?php echo _('Count in Gradebook');?></option>
-		<option value=0><?php echo _('Don\'t count in grade total and hide from students');?></option>
-		<option value=3><?php echo _('Don\'t count in grade total');?></option>
-		<option value=2><?php echo _('Count as Extra Credit');?></option>
+		<option value=1 selected><?php echo _('Count it in the grade');?></option>
+		<option value=0><?php echo _('Don’t count it, and hide it from students');?></option>
+		<option value=3><?php echo _('Don’t count it');?></option>
+		<option value=2><?php echo _('Extra credit');?></option>
 	</select>
 	</td>
 </tr>
@@ -232,10 +229,10 @@ writeHtmlSelect ("gbcat",$page_gbcatSelect['val'],$page_gbcatSelect['label'],nul
 </tr>
 <tr class="coptr">
 	<td><input type="checkbox" name="chgtutoredit" aria-labelledby="optutoredit"/></td>
-	<td class="r"><label for="tutoredit" id="optutoredit">Tutor Access:</label></td>
+	<td class="r"><label for="tutoredit" id="optutoredit">Tutors can:</label></td>
 	<td>
 <?php
-$page_tutorSelect['label'] = array("No access","View Scores","View and Edit Scores");
+$page_tutorSelect['label'] = array("See nothing","See scores","See and change scores");
 $page_tutorSelect['val'] = array(2,0,1);
 writeHtmlSelect("tutoredit",$page_tutorSelect['val'],$page_tutorSelect['label'],$tutoreditdef);
 
@@ -245,7 +242,7 @@ writeHtmlSelect("tutoredit",$page_tutorSelect['val'],$page_tutorSelect['label'],
 </tbody>
 </table>
 </fieldset>
-<div class="submit"><input type="submit" name="submit" value="<?php echo _('Apply Changes')?>" /></div>
+<div class="submit"><input type="submit" name="submit" value="<?php echo _('Save')?>" /></div>
 </form>
 <?php
 require_once "../footer.php";

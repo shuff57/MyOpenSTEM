@@ -643,8 +643,8 @@ if (isset($studentid) || $stu!=0) { //show student view
 	if ($isteacher) {
 		$stemMore = [
 			['report-ungraded.php?cid=' . $cid, _('Grade work')],
-			['addgrades.php?cid=' . $cid . '&gbitem=new&grades=all', _('Add offline grades')],
-			['chgoffline.php?cid=' . $cid, _('Manage offline grades')],
+			['addgrades.php?cid=' . $cid . '&gbitem=new&grades=all', _('Add scores from paper')],
+			['chgoffline.php?cid=' . $cid, _('Scores from paper')],
 			['gbcomments.php?cid=' . $cid . '&stu=0', _('Overall feedback')],
 			['gb-export.php?cid=' . $cid . '&export=true', _('Export grades')],
 			['gbsettings.php?cid=' . $cid, _('Gradebook settings')],
@@ -693,8 +693,8 @@ if (isset($studentid) || $stu!=0) { //show student view
 			echo ' <li><a href="#" onclick="postGBform(\'E-mail\');return false;" title="',_("Send e-mail to the selected students"),'">', _('E-mail'), "</a></li>";
 		}
 		echo ' <li><a href="#" onclick="copyemails();return false;" title="',_("Copy e-mail addresses of the selected students"),'">', _('Copy E-mails'), "</a></li>";
-		echo ' <li><a href="#" onclick="postGBform(\'Make Exception\');return false;" title="',_("Make due date exceptions for selected students"),'">',_('Give more time'), "</a></li>";
-		echo ' <li><a href="#" onclick="postGBform(\'Print Report\');return false;" title="',_("Generate printable grade reports"),'">', _('Print Report'), "</a></li>";
+		echo ' <li><a href="#" onclick="postGBform(\'Make Exception\');return false;" title="',_("Give the ticked students more time"),'">',_('Give more time'), "</a></li>";
+		echo ' <li><a href="#" onclick="postGBform(\'Print report\');return false;" title="',_("Generate printable grade reports"),'">', _('Print report'), "</a></li>";
 		echo ' <li><a href="#" onclick="postGBform(\'Lock\');return false;" title="',_("Lock selected students out of the course"),'">', _('Lock'), "</a></li>";
 		echo ' <li><a href="#" onclick="postGBform(\'Unlock\');return false;" title="',_("Un-Lock selected students from the course"),'">', _('Un-Lock'), "</a></li>";
 		if (!isset($CFG['GEN']['noInstrUnenroll'])) {
@@ -715,7 +715,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 			echo '<button type="submit" name="posted" value="Unenroll" title="',_("Unenroll the selected students"),'">',_('Unenroll'),'</button> ';
 		}
 		echo '<button type="submit" name="posted" value="Lock" title="',_("Lock selected students out of the course"),'">',_('Lock'),'</button> ';
-		echo '<button type="submit" name="posted" value="Make Exception" title="',_("Make due date exceptions for selected students"),'">',_('Give more time'),'</button> ';
+		echo '<button type="submit" name="posted" value="Make Exception" title="',_("Give the ticked students more time"),'">',_('Give more time'),'</button> ';
 		*/
 	}
 	echo "</form>";
@@ -725,7 +725,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 
 	/*if ($isteacher) {
 		echo "<div class=cp>";
-		echo "<a href=\"addgrades.php?cid=$cid&gbitem=new&grades=all\">Add Offline Grade</a><br/>";
+		echo "<a href=\"addgrades.php?cid=$cid&gbitem=new&grades=all\">Add scores from paper</a><br/>";
 		echo "<a href=\"gradebook.php?stu=$stu&cid=$cid&export=true\">Export Gradebook</a><br/>";
 		echo "Email gradebook to <a href=\"gradebook.php?stu=$stu&cid=$cid&emailgb=me\">Me</a> or <a href=\"gradebook.php?stu=$stu&cid=$cid&emailgb=ask\">to another address</a><br/>";
 		echo "<a href=\"gbsettings.php?cid=$cid\">Gradebook Settings</a>";
@@ -927,15 +927,15 @@ function gbstudisp($stu) {
 			}
 			echo '</div>';
 			if ($isteacher) {
-				echo '<div class="stem-help-do"><button type="button"', $stemHelpRow ? ' class="primary"' : '', ' onclick="GB_show(\'', _('Send Message'), "','$imasroot/course/sendmsgmodal.php?to=", Sanitize::onlyInt($stu), '&amp;sendtype=msg&amp;cid=', Sanitize::courseId($cid),
-					"',800,'auto',true,'',null,{label:'", _('Send Message'), '\',func:\'sendmsg\'})">', Sanitize::encodeStringForDisplay(sprintf(_('Message %s'), $stemFirstName)), '</button>';
+				echo '<div class="stem-help-do"><button type="button"', $stemHelpRow ? ' class="primary"' : '', ' onclick="GB_show(\'', _('Send message'), "','$imasroot/course/sendmsgmodal.php?to=", Sanitize::onlyInt($stu), '&amp;sendtype=msg&amp;cid=', Sanitize::courseId($cid),
+					"',800,'auto',true,'',null,{label:'", _('Send message'), '\',func:\'sendmsg\'})">', Sanitize::encodeStringForDisplay(sprintf(_('Message %s'), $stemFirstName)), '</button>';
 				echo stemHelpActions($cid, ['uid' => $stu, 'name' => '', 'late' => $stemHelpRow['late'] ?? []], false, empty($stemHelpRow['late']) ? "gradebook.php?cid=$cid&massexception=1&uid=" . Sanitize::onlyInt($stu) : ''), '</div>';
 			}
 			echo '</div>';
 			ob_start(); // shown after the tables
 			echo '<details class="stem-gb-options" id="stem-stu-notes"', (trim($gbcomment) != '' ? ' open' : ''), '><summary>',
 				$isteacher ? _('Overall feedback and notes') : _('Overall feedback'), '</summary>';
-			echo '<p class="small">', _('Username: '), Sanitize::encodeStringForDisplay($gbt[1][0][1]), '. ', _('Last Login: '),
+			echo '<p class="small">', _('Username: '), Sanitize::encodeStringForDisplay($gbt[1][0][1]), '. ', _('Last sign-in: '),
 				($lastaccess>0) ? stemDate($lastaccess) : _('Never'), '.</p>';
 		}
 
@@ -951,7 +951,7 @@ function gbstudisp($stu) {
 				}
 				echo '</button> <br/>';
 				echo "<textarea name=\"usrcomments\" id=\"usrcomments\" rows=3 cols=60>" . Sanitize::encodeStringForDisplay($gbcomment, true) . "</textarea>";
-				echo '<div id=instrcommentwrap style="display:none;"><label for=instrnote>'._('Teacher note, not shown to the student').'</label> <button type=submit>'. _('Update Note') .'</button><br>';
+				echo '<div id=instrcommentwrap style="display:none;"><label for=instrnote>'._('Teacher note, not shown to the student').'</label> <button type=submit>'. _('Update note') .'</button><br>';
 				echo "<textarea name=\"instrnote\" id=\"instrnote\" rows=3 cols=60>" . Sanitize::encodeStringForDisplay($gbinstrcomment, true) . "</textarea>";
 				echo '</div>';
 				echo '</form>';
@@ -1190,7 +1190,7 @@ function gbstudisp($stu) {
 
 			$haslink = false;
 
-			// the name opens the work; an offline score keeps its own link, which "Edit offline scores" turns into a box
+			// the name opens the work; an offline score keeps its own link, which "Change scores from paper" turns into a box
 			// a student's own row has one link to the work, its name
 			$stemSeen = $stemOwn && $stu > 0 && $gbt[0][1][$i][6]==0 && !empty($gbt[1][1][$i][2]) && isset($gbt[1][1][$i][0]);
 			if (($isteacher || $istutor || !empty($gbt[1][1][$i][2])) && ($stemHref === '' || $gbt[0][1][$i][6]==1) && !($stemSeen && ($stemWork || $showlink))) { //show link
@@ -1478,7 +1478,7 @@ function gbstudisp($stu) {
 	echo implode('', array_column($stemOrder, 1));
 	echo '</tbody></table>', $stemStaff ? '' : (empty($stemPracticeSaid) ? '<br/>' : '<p class="stem-quiet">' . _('Practice doesn’t change your grade.') . '</p>');
 	if ($isteacher && $stu>0) {
-		echo '<button type="submit" value="Save Changes" style="display:none"; id="savechgbtn">', _('Save Changes'), '</button> ';
+		echo '<button type="submit" value="Save Changes" style="display:none"; id="savechgbtn">', _('Save'), '</button> ';
 		echo '<div class="stem-gb-bulk" id="stem-gb-bulk" hidden><strong><span class="stem-ticked">0</span> ', _('selected'), '</strong> ';
 		echo '<button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'assesschk[]\',true)">', _('Select all'), '</button> ';
 		echo ' <button type="submit" value="Make Exception" name="posted" class="stem-needs-tick">',_('Give more time'),'</button> ';
@@ -1505,21 +1505,21 @@ function gbstudisp($stu) {
 		echo '<th class="nolabel">', _('Totals'), '</th>';
 		$instronlynote = '<br><span class=small><i>'._('Not shown to students').'</i></span>';
 		if (($show&1)==1 || ($canviewall && $availshow == 0)) {
-			echo '<th>', _('Past Due');
+			echo '<th>', _('Past due');
 			if (($show&1)!=1) { 
 				echo $instronlynote;
 			}
 			echo '</th>';
 		}
 		if (($show&2)==2 || ($canviewall && $availshow == 3)) {
-			echo '<th>', _('Past Due and Attempted');
+			echo '<th>', _('Past due and attempted');
 			if (($show&2)!=2) { 
 				echo $instronlynote;
 			}
 			echo '</th>';
 		}
 		if (($show&4)==4 || ($canviewall && $availshow == 1)) {
-			echo '<th>', _('Past Due and Available');
+			echo '<th>', _('Past due and available');
 			if (($show&4)!=4) { 
 				echo $instronlynote;
 			}
@@ -1625,14 +1625,14 @@ function gbstudisp($stu) {
 		echo '<dl class="inlinedl">';
 		$outcometype = 0;
 		if (($show&1)==1) {
-			echo _('<dt>Past Due:</dt> <dd>total only includes assignments whose due date has passed.  Current assignments are not counted in this total.'), '<br/></dd>';
+			echo _('<dt>Past due:</dt> <dd>total only includes assignments whose due date has passed.  Current assignments are not counted in this total.'), '<br/></dd>';
 		}
 		if (($show&2)==2) {
-			echo _('<dt>Past Due and Attempted:</dt> <dd> total includes assignments whose due date has passed, as well as currently available assignments you have started working on.'), '<br/></dd>';
+			echo _('<dt>Past due and attempted:</dt> <dd> total includes assignments whose due date has passed, as well as currently available assignments you have started working on.'), '<br/></dd>';
 			$outcometype = 1;
 		}
 		if (($show&4)==4 || true) {
-			echo _('<dt>Past Due and Available:</dt> <dd> total includes assignments whose due date has passed as well as currently available assignments, even if you haven\'t started working on them yet.'), '<br/></dd>';
+			echo _('<dt>Past due and available:</dt> <dd> total includes assignments whose due date has passed as well as currently available assignments, even if you haven\'t started working on them yet.'), '<br/></dd>';
 		}
 		if (($show&8)==8) {
 			echo _('<dt>All:</dt> <dd> total includes all assignments: past, current and future.'), '<br/></dd>';
@@ -1653,8 +1653,8 @@ function gbstudisp($stu) {
 	}
 
 	if ($hidepast && $isteacher && $stu>0) {
-		echo '<p><button type="submit" value="Save Changes" style="display:none"; id="savechgbtn">', _('Save Changes'), '</button>';
-		echo '<button type="submit" value="Make Exception" name="massexception" >', _('Give more time'), '</button> ', _('for selected assessments'), '</p>';
+		echo '<p><button type="submit" value="Save Changes" style="display:none"; id="savechgbtn">', _('Save'), '</button>';
+		echo '<button type="submit" value="Make Exception" name="massexception" >', _('Give more time'), '</button> ', _('on the ticked assignments'), '</p>';
 	}
 
 	echo "</form>";
@@ -1729,7 +1729,7 @@ function stemStudentMore($stu, $email, $hasOffline) {
 	$items[] = '<a href="viewloginlog.php?cid=' . $cid . '&amp;uid=' . $stu . '&amp;from=gb">' . _('Sign-in log') . '</a>';
 	$items[] = '<a href="viewactionlog.php?cid=' . $cid . '&amp;uid=' . $stu . '&amp;from=gb">' . _('Activity log') . '</a>';
 	if ($isteacher && $hasOffline) {
-		$items[] = '<button type="button" class="linkbutton" onclick="makeofflineeditable(this)">' . _('Edit offline scores') . '</button>';
+		$items[] = '<button type="button" class="linkbutton" onclick="makeofflineeditable(this)">' . _('Change scores from paper') . '</button>';
 	}
 	if ($isteacher) {
 		$items[] = '<a href="#stem-gb-bulk">' . _('Select several assignments') . '</a>';

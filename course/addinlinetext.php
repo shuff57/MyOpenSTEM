@@ -40,11 +40,11 @@ $cid = Sanitize::courseId($_GET['cid'] ?? 0);
 $curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename ?? '')."</a> ";
 if (isset($_GET['id'])) {
 	$gid = Sanitize::onlyInt($_GET['id']);
-	$curBreadcrumb .= "&gt; Modify Inline Text\n";
-	$pagetitle = "Modify Inline Text";
+	$curBreadcrumb .= "&gt; "._('Edit text')."\n";
+	$pagetitle = _('Edit text');
 } else {
-	$curBreadcrumb .= "&gt; Add Inline Text\n";
-	$pagetitle = "Add Inline Text";
+	$curBreadcrumb .= "&gt; "._('Add text')."\n";
+	$pagetitle = _('Add text');
 }
 if (isset($_GET['tb'])) {
 	$totb = Sanitize::encodeStringForDisplay($_GET['tb']);
@@ -305,7 +305,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		} else {
 			$gradeoutcomes = array();
 		}
-		$savetitle = _("Save Changes");
+		$savetitle = _("Save");
 	} else {
 		$line = [];
 		//set defaults
@@ -321,7 +321,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		$hidetitle = false;
 		$fileorder = array();
 		$gradeoutcomes = array();
-		$savetitle = _("Create Item");
+		$savetitle = _("Save");
 	}
 
 	$hr = floor($coursedeftime/60)%12;
@@ -466,13 +466,13 @@ $(function() { chghidetitle(); });
 		Hide title and icon</label>
 	</span><br class=form />
 
-	<label for=text>Text: (shows on course page)</label><br/>
+	<label for=text>Text: (shows on the class page)</label><br/>
 	<div class=editor>
 		<textarea cols=60 rows=20 id=text name=text style="width: 100%"><?php echo Sanitize::encodeStringForDisplay($line['text'], true);?></textarea>
 	</div>
 
 	<span class=form>
-	Attached Files:</span>
+	Files:</span>
 	<span class=wideformright>
 
 <?php
@@ -492,7 +492,7 @@ $(function() { chghidetitle(); });
 		<input type="hidden" name="MAX_FILE_SIZE" value="10000000" />
 		<label for="userfile">New file</label><sup>*</sup>: <input type="file" id=userfile name="userfile"/><br/>
 		<label>Description: <input type="text" name="newfiledescr"/></label><br/>
-		<input type=submit name="submitbtn" value="Add / Update Files"/>
+		<input type=submit name="submitbtn" value="Add or update files" class="secondarybtn"/>
 	</span><br class=form>
 
 	<span class="form">List of YouTube videos</span>
@@ -505,42 +505,42 @@ $(function() { chghidetitle(); });
 		<span class=form id=availlbl>Show:</span>
 		<span class=formright role=group aria-labelledby=availlbl>
 			<label><input type=radio name="avail" value="0" <?php writeHtmlChecked($line['avail'],0);?> onclick="$('#datediv').slideUp(100);$('#altcaldiv').slideUp(100);"/>Hide</label><br/>
-			<label><input type=radio name="avail" value="1" <?php writeHtmlChecked($line['avail'],1);?> onclick="$('#datediv').slideDown(100);$('#altcaldiv').slideUp(100);"/>Show by Dates</label><br/>
-			<label><input type=radio name="avail" value="2" <?php writeHtmlChecked($line['avail'],2);?> onclick="$('#datediv').slideUp(100);$('#altcaldiv').slideDown(100);"/>Show Always</label><br/>
+			<label><input type=radio name="avail" value="1" <?php writeHtmlChecked($line['avail'],1);?> onclick="$('#datediv').slideDown(100);$('#altcaldiv').slideUp(100);"/>Show between dates</label><br/>
+			<label><input type=radio name="avail" value="2" <?php writeHtmlChecked($line['avail'],2);?> onclick="$('#datediv').slideUp(100);$('#altcaldiv').slideDown(100);"/>Show always</label><br/>
 		</span><br class="form"/>
 
 		<div id="datediv" style="display:<?php echo ($line['avail']==1)?"block":"none"; ?>">
 
-		<span class=form>Available After:</span>
+		<span class=form>Show from</span>
 		<span class=formright>
 			<label><input type=radio name="sdatetype" value="0" <?php writeHtmlChecked($startdate,'0',0) ?>/>
-			 Always until end date</label><br/>
+			 The start</label><br/>
 			<input type=radio name="sdatetype" value="sdate" <?php writeHtmlChecked($startdate,'0',1) ?> aria-label="Available after a date"/>
 			<input type=text class=dateinput name=sdate value="<?php echo $sdate;?>" aria-label="available after date">
 			<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
 			at <input type=text class=timeinput name=stime value="<?php echo $stime;?>" aria-label="available after time">
 		</span><BR class=form>
 
-		<span class=form>Available Until:</span>
+		<span class=form>Show until</span>
 		<span class=formright>
 			<label><input type=radio name="edatetype" value="2000000000" <?php writeHtmlChecked($enddate,'2000000000',0) ?>/>
-			Always after start date</label><br/>
+			For good</label><br/>
 			<input type=radio name="edatetype" value="edate" <?php writeHtmlChecked($enddate,'2000000000',1) ?> aria-label="available until a date"/>
 			<input type=text class=dateinput name=edate value="<?php echo $edate;?>" aria-label="available until date">
 			<button type="button" class="linkbutton" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
 			at <input type=text class=timeinput name=etime value="<?php echo $etime;?>" aria-label="available until time">
 		</span><BR class=form>
 
-		<span class=form>Place on Calendar?</span>
+		<span class=form>On the calendar</span>
 		<span class=formright>
 			<label><input type=radio name="oncal" value=0 <?php writeHtmlChecked($line['oncal'],0); ?> /> No</label><br/>
-			<label><input type=radio name="oncal" value=1 <?php writeHtmlChecked($line['oncal'],1); ?> /> Yes, on Available after date (will only show after that date)</label><br/>
-			<label><input type=radio name="oncal" value=2 <?php writeHtmlChecked($line['oncal'],2); ?> /> Yes, on Available until date</label><br/>
+			<label><input type=radio name="oncal" value=1 <?php writeHtmlChecked($line['oncal'],1); ?> /> Yes, on the day it starts to show (and only from then)</label><br/>
+			<label><input type=radio name="oncal" value=2 <?php writeHtmlChecked($line['oncal'],2); ?> /> Yes, on the last day it shows</label><br/>
 			<label>With tag: <input name="caltag" type=text size=8 value="<?php echo Sanitize::encodeStringForDisplay($line['caltag']); ?>"/></label>
 		</span><br class="form" />
 		</div>
 		<div id="altcaldiv" style="display:<?php echo ($line['avail']==2)?"block":"none"; ?>">
-		<span class=form>Place on Calendar?</span>
+		<span class=form>On the calendar</span>
 		<span class=formright>
 			<label><input type=radio name="altoncal" value="0" <?php writeHtmlChecked($altoncal,0); ?> /> No</label><br/>
 			<label><input type=radio name="altoncal" value="1" <?php writeHtmlChecked($altoncal,1); ?> /> Yes, on</label>
@@ -551,14 +551,14 @@ $(function() { chghidetitle(); });
 		</div>
 <?php
 	if (count($outcomes)>0) {
-			echo '<label for="outcomes" class="form">Associate Outcomes:</label></span class="formright">';
-			writeHtmlMultiSelect('outcomes',$outcomes,$outcomenames,$gradeoutcomes,'Select an outcome...');
+			echo '<label for="outcomes" class="form">Outcomes:</label></span class="formright">';
+			writeHtmlMultiSelect('outcomes',$outcomes,$outcomenames,$gradeoutcomes,'Choose an outcome');
 			echo '</span><br class="form"/>';
 	}
 ?>
 
 	</div>
-	<div class=submit><button type=submit name="submitbtn" value="Submit"><?php echo $savetitle; ?></button></div>
+	<div class=submit><button type=submit class="primary" name="submitbtn" value="Submit"><?php echo $savetitle; ?></button></div>
 	</form>
 	<p><sup>*</sup>Avoid quotes in the filename</p>
 <?php

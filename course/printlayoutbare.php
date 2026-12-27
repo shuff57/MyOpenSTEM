@@ -71,26 +71,26 @@ if ($overwriteBody==1) {
     if (empty($_COOKIE['fromltimenu'])) {
         echo " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
     }
-	echo "<a href=\"$addq.php?cid=$cid&aid=$aid\">Add/Remove Questions</a> ";
-	echo "&gt; Print Test</div>\n";
+	echo "<a href=\"$addq.php?cid=$cid&aid=$aid\">Questions</a> ";
+	echo "&gt; Print</div>\n";
 
     $canword = isset($CFG['GEN']['pandocserver']) || ($CFG['GEN']['pandocwasm'] ?? true) !== false;
+	echo "<h1>Copy and paste version</h1>";
     if ($courseUIver == 1 || $canword) {
         echo '<div class="cpmid">';
         if ($courseUIver == 1) {
-            echo '<a href="printtest.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">Generate for in-browser printing</a>';
+            echo '<a href="printtest.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">Print from this browser</a>';
         }
 	if ($canword) {
             if ($courseUIver == 1) {
                 echo ' | ';
 	}
-            echo '<a href="printlayoutword.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">Generate for Word</a>';
+            echo '<a href="printlayoutword.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">Make a Word file</a>';
         }
 	echo '</div>';
     }
-	echo "<h1>Copy-and-Paste Print Version</h1>";
 
-	echo '<p>This page will help you create a copy of this assessment that you should be able to cut and ';
+	echo '<p>This page will help you create a copy of this assignment that you should be able to cut and ';
 	echo 'paste into Word or another word processor and adjust layout for printing</p>';
 
 	echo "<form method=post action=\"printlayoutbare.php?cid=$cid&aid=$aid&from=$from\">\n";

@@ -68,13 +68,13 @@
 		echo " <a href=\"../course/course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
 	}
 	if ($type=='sent') {
-		echo " <a href=\"sentlist.php?page=$page&cid=$cid&filtercid=$filtercid\">Sent Message List</a> &gt; Message</div>";
+		echo " <a href=\"sentlist.php?page=$page&cid=$cid&filtercid=$filtercid\">Sent messages</a> &gt; Message</div>";
 	} else if ($type=='allstu') {
-		echo " <a href=\"msglist.php?page=$page&cid=$cid&filtercid=$filtercid\">Message List</a> &gt; <a href=\"allstumsglist.php?page=$page&cid=$cid&filterstu=$filterstu\">Student Messages</a> &gt; Message</div>";
+		echo " <a href=\"msglist.php?page=$page&cid=$cid&filtercid=$filtercid\">Messages</a> &gt; <a href=\"allstumsglist.php?page=$page&cid=$cid&filterstu=$filterstu\">Student Messages</a> &gt; Message</div>";
 	} else if ($type=='new') {
-		echo " <a href=\"newmsglist.php?cid=$cid\">New Message List</a> &gt; Message</div>";
+		echo " <a href=\"newmsglist.php?cid=$cid\">New messages</a> &gt; Message</div>";
 	} else {
-		echo " <a href=\"msglist.php?page=$page&cid=$cid&filtercid=$filtercid\">Message List</a> &gt; Message</div>";
+		echo " <a href=\"msglist.php?page=$page&cid=$cid&filtercid=$filtercid\">Messages</a> &gt; Message</div>";
 	}
 	echo '<div id="headerviewmsg" class="pagetitle"><h1>Message</h1></div>';
 
@@ -244,7 +244,7 @@
 					'page' => $page, 'type' => $type, 'add' => 'new', 'to' => $line['msgfrom'], 'toquote' => $msgid))
 				. "'\">"._('Reply')."</button> | ";
 		}
-		echo "<button type=\"button\" onclick=\"if(confirm('"._('Are you SURE you want to delete this message?')."')){window.location.href='msglist.php?"
+		echo "<button type=\"button\" onclick=\"if(confirm('"._('Are you sure you want to delete this message?')."')){window.location.href='msglist.php?"
 			. Sanitize::generateQueryStringFromMap(array('cid' => $cid, 'filtercid' => $filtercid, 'page' => $page,
 				'removeid' => $msgid, 'type' => $type))
 			. "'}\">"._('Delete')."</button>";

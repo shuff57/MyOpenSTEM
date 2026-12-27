@@ -4,6 +4,7 @@
 
 /*** master php includes *******/
 require_once "../init.php";
+require_once "../includes/stemconfirm.php";
 require_once "../includes/htmlutil.php";
 
 
@@ -51,7 +52,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			header('Location: ' . $GLOBALS['basesiteurl'] . "/course/addwiki.php?cid=$cid&id=$wikiid&r=" .Sanitize::randomQueryStringParam());
 			exit;
 		} else {
-			$curBreadcrumb .= " &gt; <a href=\"addwiki.php?cid=$cid&id=$wikiid\">Modify Wiki</a>";
+			$curBreadcrumb .= " &gt; <a href=\"addwiki.php?cid=$cid&id=$wikiid\">Edit wiki</a>";
 			$curBreadcrumb .= " &gt; Clear all Wiki Revisions\n";
 			$pagetitle = "Confirm Page Contents Delete";
 		}
@@ -146,11 +147,11 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	} else { //INITIAL LOAD DATA PROCESS
 
 		if (isset($_GET['id'])) {
-			$curBreadcrumb .= "&gt; Modify Wiki\n";
-			$pagetitle = "Modify Wiki";
+			$curBreadcrumb .= "&gt; Edit wiki\n";
+			$pagetitle = "Edit wiki";
 		} else {
-			$curBreadcrumb .= "&gt; Add Wiki\n";
-			$pagetitle = "Add Wiki";
+			$curBreadcrumb .= "&gt; Add wiki\n";
+			$pagetitle = "Add wiki";
 		}
 
 
@@ -174,7 +175,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				$started = false;
 			}
 
-			$savetitle = _("Save Changes");
+			$savetitle = _("Save");
 		} else {
 			$line = [];
 			$line['name'] = "";
@@ -186,7 +187,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$revisedate  = 2000000000;
 			$settings = 0;
 			$started = false;
-			$savetitle = _("Create Wiki");
+			$savetitle = _("Save");
 		}
 
 		$page_formActionTag = "?block=".Sanitize::encodeUrlParam($block)."&cid=$cid&folder=" . Sanitize::encodeUrlParam($_GET['folder'] ?? '0');
@@ -244,7 +245,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$i++;
         }
         $page_groupSelect['val'][] = $sectionGroup > 0 ? $sectionGroup : 'bysec';
-        $page_groupSelect['label'][] = _('Use Course Sections');
+        $page_groupSelect['label'][] = _('Use class sections');
 	}
 }
 
@@ -260,17 +261,14 @@ if ($overwriteBody==1) {
 
 ?>
 	<div class=breadcrumb><?php echo $curBreadcrumb ?></div>
-	<div id="headeraddwiki" class="pagetitle"><h1><?php echo $pagetitle ?></h1></div>
+	<?php if (!isset($_GET['clearattempts'])) { ?><div id="headeraddwiki" class="pagetitle"><h1><?php echo $pagetitle ?></h1></div><?php } ?>
 <?php
 if (isset($_GET['clearattempts'])) {
 	$id = Sanitize::onlyInt($_GET['id']);
-	echo '<p>Are you SURE you want to delete all contents and history for this Wiki page? ';
-	echo 'This will clear contents for all groups if you are using groups.</p>';
-
-	echo '<form method="POST" action="'.sprintf('addwiki.php?cid=%d&id=%d', $cid, $id) .'">';
-	echo '<p><button type=submit name="clearattempts" value="true">'._("Yes, I'm Sure").'</button>';
-	echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='".sprintf('addwiki.php?cid=%d&id=%d', $cid, $id)."'\"></p>\n";
-	echo '</form>';
+	$stm = $DBH->prepare("SELECT name FROM imas_wikis WHERE id=? AND courseid=?");
+	$stm->execute([$id, $cid]);
+	echo stemConfirm(sprintf(_('Clear “%s”?'), $stm->fetchColumn(0)), _('Everything students wrote in it goes, for every group.'),
+		"addwiki.php?cid=$cid&id=$id", _('Clear'), ['clearattempts', 'true'], "addwiki.php?cid=$cid&id=$id");
 
 } else { //default display
 
@@ -287,7 +285,7 @@ if ($started) {
 		<span class=formright><input type=text size=60 name=name id=name value="<?php echo str_replace('"','&quot;',$line['name']);?>" required /></span>
 		<BR class=form>
 
-		<label for=description>Description: (shows on course page)</label><br/>
+		<label for=description>Description: (shows on the class page)</label><br/>
 		<div class=editor>
 		<textarea cols=60 rows=20 id=description name=description style="width: 100%">
 		<?php echo Sanitize::encodeStringForDisplay($line['description']);?></textarea>
@@ -296,25 +294,25 @@ if ($started) {
 		<span class=form>Show:</span>
 		<span class=formright>
 			<label><input type=radio name="avail" value="0" <?php writeHtmlChecked($line['avail'],0);?> onclick="$('#datediv').slideUp(100);"/>Hide</label><br/>
-			<label><input type=radio name="avail" value="1" <?php writeHtmlChecked($line['avail'],1);?> onclick="$('#datediv').slideDown(100);"/>Show by Dates</label><br/>
-			<label><input type=radio name="avail" value="2" <?php writeHtmlChecked($line['avail'],2);?> onclick="$('#datediv').slideUp(100);"/>Show Always</label><br/>
+			<label><input type=radio name="avail" value="1" <?php writeHtmlChecked($line['avail'],1);?> onclick="$('#datediv').slideDown(100);"/>Show between dates</label><br/>
+			<label><input type=radio name="avail" value="2" <?php writeHtmlChecked($line['avail'],2);?> onclick="$('#datediv').slideUp(100);"/>Show always</label><br/>
 		</span><br class="form"/>
 
 		<div id="datediv" style="display:<?php echo ($line['avail']==1)?"block":"none"; ?>">
-		<span class=form>Available After:</span>
+		<span class=form>Show from</span>
 		<span class=formright>
 			<label><input type=radio name="sdatetype" value="0" <?php writeHtmlChecked($startdate,'0',0) ?>/>
-			Always until end date</label><br/>
+			The start</label><br/>
 			<input type=radio name="sdatetype" value="sdate" <?php  writeHtmlChecked($startdate,'0',1) ?> aria-label="show after a date"/>
 			<input type=text class=dateinput name=sdate value="<?php echo $sdate;?>" aria-label="show after date">
 			<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
 			at <input type=text class=timeinput name=stime value="<?php echo $stime;?>" aria-label="show after time">
 		</span><BR class=form>
 
-		<span class=form>Available Until:</span>
+		<span class=form>Show until</span>
 		<span class=formright>
 			<label><input type=radio name="edatetype" value="2000000000" <?php writeHtmlChecked($enddate,'2000000000',0) ?>/>
-			 Always after start date</label><br/>
+			 For good</label><br/>
 			<input type=radio name="edatetype" value="edate"  <?php writeHtmlChecked($enddate,'2000000000',1) ?> aria-label="show until a date"/>
 			<input type=text class=dateinput name=edate value="<?php echo $edate;?>" aria-label="show until date">
 			<button type="button" class="linkbutton" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>

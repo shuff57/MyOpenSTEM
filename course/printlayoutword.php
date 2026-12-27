@@ -192,25 +192,24 @@ if ($overwriteBody==1) {
     if (empty($_COOKIE['fromltimenu'])) {
         echo " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
     }
-	echo "<a href=\"$addq.php?cid=$cid&aid=$aid\">"._('Add/Remove Questions')."</a> ";
-	echo "&gt; "._('Print Test')."</div>\n";
+	echo "<a href=\"$addq.php?cid=$cid&aid=$aid\">"._('Questions')."</a> ";
+	echo "&gt; "._('Print')."</div>\n";
+	echo "<h1>"._('Make a Word file')."</h1>";
 
     echo '<div class="cpmid">';
     if ($courseUIver == 1) {
-        echo '<a href="printtest.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">'._('Generate for in-browser printing').'</a> | ';
+        echo '<a href="printtest.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">'._('Print from this browser').'</a> | ';
     }
-    echo '<a href="printlayoutbare.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">'._('Generate for cut-and-paste').'</a></div>';
-
-	echo "<h1>"._('Generate Word Version')."</h1>";
+    echo '<a href="printlayoutbare.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">'._('Copy and paste instead').'</a></div>';
 
   echo '<h2>'.Sanitize::encodeStringForDisplay($line['name']).'</h2>';
 
-	echo '<p>'._('This page will help you create a copy of this assessment as a Word 2007+ file that you can then edit for printing.').'</p>';
+	echo '<p>'._('This page will help you create a copy of this assignment as a Word 2007+ file that you can then edit for printing.').'</p>';
 
 	echo "<form method=\"post\" action=\"printlayoutword.php?cid=$cid&aid=$aid&from=$from\" class=\"nolimit\">\n";
 	echo '<label class="form" for="versions">'._('Number of different versions to generate:').'</label><span class="formright"><input type=text name=versions id=versions value="1" size="3"></span><br class="form"/>';
-	echo '<span class="form" id="formatlbl">'._('Format?').'</span><span class="formright" role="radiogroup" aria-labelledby="formatlbl"><label><input type="radio" name="format" value="trad" checked="checked" /> '._('Multiple forms of the whole assessment - Form A: 1 2 3, Form B: 1 2 3.').'</label><br/>';
-	echo '<label><input type="radio" name="format" value="trad2" /> '._('Multiple forms of the whole assessment - Form A: 1 2 3, Form B: 1 2 3, but repick questions from question pools on each version, and reshuffle questions (if enabled in assessment settings) on each version.').'</label><br/>';
+	echo '<span class="form" id="formatlbl">'._('Format?').'</span><span class="formright" role="radiogroup" aria-labelledby="formatlbl"><label><input type="radio" name="format" value="trad" checked="checked" /> '._('Multiple forms of the whole assignment - Form A: 1 2 3, Form B: 1 2 3.').'</label><br/>';
+	echo '<label><input type="radio" name="format" value="trad2" /> '._('Multiple forms of the whole assignment - Form A: 1 2 3, Form B: 1 2 3, but repick questions from question pools on each version, and reshuffle questions (if enabled in assignment settings) on each version.').'</label><br/>';
 	echo '<label><input type="radio" name="format" value="inter"/> '._('Multiple forms grouped by question - 1a 1b 2a 2b').'</label></span><br class="form"/>';
 	echo '<span class="form" id="keyslbl">'._('Generate answer keys?').'</span><span class="formright" role="radiogroup" aria-labelledby="keyslbl"> <label><input type=radio name=keys value=1 checked=1>'._('Yes').'</label> <label><input type=radio name=keys value=0>'._('No').'</label></span><br class="form"/>';
 	echo '<label class="form" for="qsep">'._('Question separator:').'</label><span class="formright"><input type=text name="qsep" id="qsep" value="" /></span><br class="form"/>';
@@ -471,17 +470,15 @@ if ($overwriteBody==1) {
 
 	require_once "../header.php";
 	echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-	echo "&gt; "._('Print Test')."</div>\n";
+	echo "&gt; "._('Print')."</div>\n";
+	echo "<h1>"._('Make a Word file')."</h1>";
 
    	echo '<div class="cpmid">';
     if ($courseUIver == 1) {
-        echo '<a href="printtest.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">'._('Generate for in-browser printing').'</a> | ';
+        echo '<a href="printtest.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">'._('Print from this browser').'</a> | ';
     }
-    echo '<a href="printlayoutbare.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">'._('Generate for cut-and-paste').'</a></div>';
-
-
-	echo "<h1>"._('Generate Word Version')."</h1>";
-	echo '<p>'._('Assessment is prepared, and ready for conversion').'.</p>';
+    echo '<a href="printlayoutbare.php?cid='.$cid.'&amp;aid='.$aid.'&amp;from='.$from.'">'._('Copy and paste instead').'</a></div>';
+	echo '<p>'._('Assignment is prepared, and ready for conversion').'.</p>';
 	echo '<p>'._('NOTE: In some versions of Word, variables in equations may appear incorrectly at first.  To fix this, select everything (Control-A), then under the Equation Tools menu, click Linear then Professional.').'</p>';
 	echo '<form id="theform" method="post" action="'.($pandocurl === '' ? '' : Sanitize::encodeStringForDisplay($pandocurl).'/html2docx.php').'">';
 	echo '<p><label><input type="checkbox" name="darkgrid"> '._('Darken graph grid lines').'</label><br/>';

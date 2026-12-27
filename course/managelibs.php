@@ -52,7 +52,7 @@ if ($myrights<20) {
 
 	$now = time();
 
-	$curBreadcrumb = "<a href=\"../index.php\">Home</a>";
+	$curBreadcrumb = "<a href=\"../index.php\">" . stemHomeName() . "</a>";
 	if ($isadmin || $isgrpadmin) {
 		$curBreadcrumb .= " &gt; <a href=\"../admin/admin2.php\">Admin</a> ";
 	} else if ($cid!=0) {
@@ -624,18 +624,18 @@ if ($overwriteBody==1) {
 	<?php echo $libchgul; ?>
 
  	<?php echo $hasChildWarning; ?>
-	Are you SURE you want to delete these libraries?
+	Do you want to delete these libraries?
 	<form method=post action="managelibs.php?cid=<?php echo $cid ?>&confirmed=true">
 		<p>
 			<label><input type=radio name="delq" value="no" CHECKED>
-			Yes, and move questions in library to Unassigned</label><br>
+			Yes, and keep their questions as Unassigned</label><br>
 			<label><input type=radio name="delq" value="yes" >
-			Yes, and also delete questions in library</label>
+			Yes, and delete their questions too</label>
 		</p>
 		<input type=hidden name=remove value="<?php echo Sanitize::encodeStringForDisplay($rlist); ?>">
 		<p>
-			<input type=submit value="Really Delete">
-			<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='managelibs.php?cid=<?php echo $cid ?>'">
+			<input type=submit value="Delete" class="stem-danger primary">
+			<input type=button value="Cancel" class="secondarybtn" onclick="window.location='managelibs.php?cid=<?php echo $cid ?>'">
 		</p>
 	</form>
 <?php
@@ -654,7 +654,7 @@ if ($overwriteBody==1) {
 
 		<p>
 			<input type=submit value="Transfer">
-			<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='managelibs.php?cid=<?php echo $cid ?>'">
+			<input type=button value="Cancel" class="secondarybtn" onclick="window.location='managelibs.php?cid=<?php echo $cid ?>'">
 		</p>
 	</form>
 <?php
@@ -679,7 +679,7 @@ if ($overwriteBody==1) {
     ?>
 		<p>
 			<input type=submit value="Change Rights">
-			<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='managelibs.php?cid=<?php echo $cid ?>'">
+			<input type=button value="Cancel" class="secondarybtn" onclick="window.location='managelibs.php?cid=<?php echo $cid ?>'">
 		</p>
 	</form>
 <?php
@@ -697,7 +697,7 @@ if ($overwriteBody==1) {
 		</span><br class=form>
 		<p>
 			<input type=submit value="Change Sort Order">
-			<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='managelibs.php?cid=<?php echo $cid ?>'">
+			<input type=button value="Cancel" class="secondarybtn" onclick="window.location='managelibs.php?cid=<?php echo $cid ?>'">
 		</p>
 	</form>
 <?php
@@ -717,7 +717,7 @@ if ($overwriteBody==1) {
 
 		<p>
 			<input type=submit value="Set Parent">
-			<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='managelibs.php?cid=<?php echo $cid ?>'">
+			<input type=button value="Cancel" class="secondarybtn" onclick="window.location='managelibs.php?cid=<?php echo $cid ?>'">
 		</p>
 	</form>
 <?php
@@ -758,8 +758,8 @@ if ($overwriteBody==1) {
 			<input type=button value="Select Library" onClick="libselect()">
 		</span><br class=form>
 		<div class=submit>
-			<input type=submit value="Save Changes">
-			<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='managelibs.php?cid=<?php echo $cid ?>'">
+			<input type=submit value="Save">
+			<input type=button value="Cancel" class="secondarybtn" onclick="window.location='managelibs.php?cid=<?php echo $cid ?>'">
 		</div>
 	</form>
 
@@ -781,7 +781,7 @@ if ($overwriteBody==1) {
 			Check: <button type="button" class="linkbutton" onclick="treeWidget.unselectAll();return false;">None</button>
 			<span class="dropdown">
 				<a role=button tabindex=0 class="dropdown-toggle arrow-down" id="dropdownMenuWithsel" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-				<?php echo _('With Selected');?>
+				<?php echo _('With selected');?>
 				</a>
 				<ul class="dropdown-menu" role="menu" aria-labelledby="dropdownMenuWithsel">
 				<li><a href="#" onclick="postWSform('transfer');return false;"><?php echo _("Transfer library ownership");?></a></li>

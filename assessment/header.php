@@ -89,9 +89,9 @@ if (isset($_SESSION['coursetheme'])) {
 $stemReporting = !empty($showReportingTheme) &&
     !in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true);
 if ($stemReporting) {
-    echo '<link rel="stylesheet" media="screen" href="'.$staticroot.'/myopenstem-theme.css?v=122903">';
+    echo '<link rel="stylesheet" media="screen" href="'.$staticroot.'/myopenstem-theme.css?v=122906">';
     echo '<link rel="stylesheet" media="screen" href="'.$staticroot.'/course/stem-reporting.css?v=122425">';
-    echo '<link rel="stylesheet" media="screen" href="'.$staticroot.'/myopenstem-frame.css?v=122903">';
+    echo '<link rel="stylesheet" media="screen" href="'.$staticroot.'/myopenstem-frame.css?v=122906">';
 }
 echo '<link rel="stylesheet" href="'.$staticroot.'/handheld.css?v=101817" media="handheld,only screen and (max-width:480px)"/>';
 if (!empty($isdiag)) {
@@ -287,7 +287,7 @@ if (isset($cid) && !isset($flexwidth) && !isset($hideAllHeaderNav) && empty($isd
 	}
 
 	if (isset($teacherid)) { //Roster
-		echo "<li><a href=\"$imasroot/course/listusers.php?cid=$cid\">Roster</a></li>\n";
+		echo "<li><a href=\"$imasroot/course/listusers.php?cid=$cid\">Students</a></li>\n";
 	}
 
 	if (($coursetoolset&1)==0) { //Calendar

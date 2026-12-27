@@ -24,7 +24,7 @@ $pdfUploadReady = stemStudioPdfAvailable() && ini_get('file_uploads');
 $worksheetSourceReady = StemStudioWorksheetModels::ready() && is_executable(STEM_STUDIO_ENGINE);
 $rubricDraftLabel = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude'
     ? _('Draft rubrics with Claude') : _('Draft rubrics with AI');
-$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=24">';
+$placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=122906">';
 if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/katex/katex.min.css">';
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
@@ -170,7 +170,7 @@ require_once '../header.php';
         <details class="studio-source" id="studio-source-materials">
             <summary id="studio-source-heading"><?= _('Books and worksheets for drafting') ?></summary>
             <p>Source material goes to the configured model. Review the draft before adding questions.</p>
-            <h3><?= _('Course books') ?></h3>
+            <h3><?= _('Class books') ?></h3>
             <p><?= _('Saved references are available to teachers in the AI composer for every assessment in this course.') ?></p>
             <ul id="studio-course-books" hidden></ul>
             <div class="studio-source-options">

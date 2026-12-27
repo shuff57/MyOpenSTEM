@@ -22,21 +22,21 @@ $from = '';
 if (isset($teacherid)) {
 	if (isset($_GET['from']) && $_GET['from']=='gb') {
 		$curBreadcrumb .= " <a href=\"gradebook.php?cid=$cid&stu=0\">Gradebook</a> &gt; ";
-		$curBreadcrumb .= " <a href=\"gradebook.php?cid=$cid&stu=$uid\">Student Detail</a> &gt; ";
+		$curBreadcrumb .= " <a href=\"gradebook.php?cid=$cid&stu=$uid\">"._('Grades')."</a> &gt; ";
         $from = '&from=gb';
 	} else {
-		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">Roster</a> &gt; ";
+		$curBreadcrumb .= " <a href=\"listusers.php?cid=$cid\">"._('Students')."</a> &gt; ";
 	}
 }
-$curBreadcrumb .= "View Login Log\n";
-$pagetitle = "View Login Log";
+$curBreadcrumb .= _("Sign-in log")."\n";
+$pagetitle = _("Sign-in log");
 require_once "../header.php";
 echo "<div class=\"breadcrumb\">$curBreadcrumb</div>";
 
 
 
 echo '<div id="headerloginlog" class="pagetitle"><h1>'.$pagetitle. '</h1></div>';
-echo '<div class="cpmid"><a href="viewactionlog.php?cid='.$cid.'&uid='.$uid.$from.'">View Activity Log</a></div>';
+echo '<div class="cpmid"><a href="viewactionlog.php?cid='.$cid.'&uid='.$uid.$from.'">'._('Activity log').'</a></div>';
 $stm = $DBH->prepare("SELECT iu.LastName,iu.FirstName FROM imas_users AS iu
 	JOIN imas_students AS istu ON istu.userid=iu.id WHERE iu.id=:id AND istu.courseid=:cid");
 $stm->execute(array(':id'=>$uid, ':cid'=>$cid));
@@ -45,15 +45,14 @@ if ($row === false) {
 	echo 'Invalid uid';
 	exit;
 }
-printf('<h2>Login Log for <span class="pii-full-name">%s, %s</span></h2>',
-	Sanitize::encodeStringForDisplay($row[0]), Sanitize::encodeStringForDisplay($row[1]));
+echo '<p class="stem-state">' . sprintf(_('For %s'), '<strong class="pii-full-name">' . Sanitize::encodeStringForDisplay($row[1] . ' ' . $row[0]) . '</strong>') . '</p>';
 echo '<ul class="nomark">';
 $stm = $DBH->prepare("SELECT logintime,lastaction FROM imas_login_log WHERE userid=:userid AND courseid=:courseid ORDER BY logintime DESC");
 $stm->execute(array(':userid'=>$uid, ':courseid'=>$cid));
 while ($row = $stm->fetch(PDO::FETCH_NUM)) {
 	echo '<li>'.stemDate($row[0]);
 	if ($row[1]>0) {
-		echo '.  On for about '.round(($row[1]-$row[0])/60).' minutes.';
+		echo ', '.sprintf(_('for about %d minutes'), round(($row[1]-$row[0])/60));
 	}
 	echo '</li>';
 }

@@ -4,6 +4,7 @@
 
 /*** master php includes *******/
 require_once "../init.php";
+require_once "../includes/stemconfirm.php";
 
 
 /*** pre-html data manipulation, including function code *******/
@@ -11,9 +12,9 @@ require_once "../init.php";
 //set some page specific variables and counters
 $overwriteBody = 0;
 $body = "";
-$pagetitle = "Delete Course Block";
+$pagetitle = "Delete folder";
 $cid = Sanitize::courseId($_GET['cid'] ?? 0);
-$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=".$cid."\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; Delete Block";
+$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=".$cid."\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; Delete folder";
 
 
 if (!(isset($_GET['cid'])) || !isset($_REQUEST['bid']) || !isset($_GET['id']) || !is_string($_GET['id'])) { //if the cid is missing go back to the index page
@@ -110,16 +111,33 @@ if ($overwriteBody==1) {
 } else {
 ?>
 	<div class=breadcrumb><?php echo $curBreadcrumb ?></div>
-	<h2><?php echo _('Block').': ' . Sanitize::encodeStringForDisplay($itemname); ?></h2>
-	<form method=post action="deleteblock.php?cid=<?php echo $cid; ?>&id=<?php echo Sanitize::encodeStringForDisplay($_GET['id']) ?>">
-    <p><?php echo _('Are you SURE you want to delete this Block?');?>
-    <input type=hidden name="bid" value="<?php echo intval($_GET['bid']);?>"/>
-    </p>
-	<p><label><input type=radio name="delcontents" value="0"/><?php echo _('Move all items out of block');?></label><br/>
-	<label><input type=radio name="delcontents" value="1" checked="checked"/><?php echo _('Also Delete all items in block');?></label></p>
-	<p><button type=submit name="remove" value="really"><?php echo _('Yes, Delete');?></button>
-    <button type=button class="secondarybtn" onClick="window.location='course.php?cid=<?php echo $cid; ?>'"><?php echo _('Nevermind');?></button></p>
-	</form>
+	<?php
+	$inside = $sub[$blockid]['items'] ?? [];
+	$ids = [];
+	array_walk_recursive($inside, function ($v, $k) use (&$ids) {
+		if (is_int($k) && intval($v) > 0) { // the rest are a folder's own settings
+			$ids[] = intval($v);
+		}
+	});
+	$aids = [];
+	if (count($ids) > 0) {
+		$stm = $DBH->prepare("SELECT typeid FROM imas_items WHERE courseid=? AND itemtype='Assessment' AND id IN (" . Sanitize::generateQueryPlaceholders($ids) . ")");
+		$stm->execute(array_merge([$cid], $ids));
+		$aids = $stm->fetchAll(PDO::FETCH_COLUMN, 0);
+	}
+	$n = stemStudentsWithWork($aids);
+	$choices = '<input type="hidden" name="bid" value="' . intval($_GET['bid']) . '">';
+	if (count($inside) > 0) {
+		$choices .= '<fieldset><legend>' . _('What happens to the things in it?') . '</legend>'
+			. '<p><label><input type="radio" name="delcontents" value="1" checked> ' . _('Delete them too') . '</label><br>'
+			. '<label><input type="radio" name="delcontents" value="0"> ' . _('Keep them, and move them out of the folder') . '</label></p></fieldset>';
+	}
+	echo stemConfirm(stemAskDelete($itemname), count($inside) == 0 ? _('Nothing is in it.')
+			: ($n == 0 ? _('No student has any work in it.') : ($n == 1 ? _('If you delete what is in it, 1 student’s answers and scores go too.')
+				: sprintf(_('If you delete what is in it, %d students’ answers and scores go too.'), $n))),
+		"deleteblock.php?cid=$cid&id=" . Sanitize::encodeUrlParam($_GET['id']) . (isset($_GET['btf']) ? '&btf=' . Sanitize::encodeUrlParam($_GET['btf']) : ''),
+		_('Delete'), ['remove', 'really'], "course.php?cid=$cid", $choices);
+	?>
 <?php
 }
 

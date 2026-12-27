@@ -10,7 +10,7 @@ require_once "../init.php";
  //set some page specific variables and counters
 $overwriteBody = 0;
 $body = "";
-$pagetitle = "Print Test";
+$pagetitle = "Print";
 
 	//CHECK PERMISSIONS AND SET FLAGS
 if (!(isset($teacherid))) {
@@ -32,23 +32,23 @@ if ($overwriteBody==1) {
     if (empty($_COOKIE['fromltimenu'])) {
         echo " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
     }
-    echo "<a href=\"addquestions2.php?cid=$cid&aid=$aid\">Add/Remove Questions</a> ";
-	echo "&gt; Print Test</div>\n";
+    echo "<a href=\"addquestions2.php?cid=$cid&aid=$aid\">Questions</a> ";
+	echo "&gt; Print</div>\n";
+	echo '<div id="headerprinttest" class="pagetitle"><h1>Print</h1></div>';
 	if (!isset($_POST['heights'])) {
-		echo '<div class="cpmid"><a href="printlayoutbare.php?cid='.$cid.'&amp;aid='.$aid.'">Generate for cut-and-paste</a>';
+		echo '<div class="cpmid"><a href="printlayoutbare.php?cid='.$cid.'&amp;aid='.$aid.'">Copy and paste instead</a>';
 		if (isset($CFG['GEN']['pandocserver']) || ($CFG['GEN']['pandocwasm'] ?? true) !== false) {
-			echo ' | <a href="printlayoutword.php?cid='.$cid.'&amp;aid='.$aid.'">Generate for Word</a>';
+			echo ' | <a href="printlayoutword.php?cid='.$cid.'&amp;aid='.$aid.'">Make a Word file</a>';
 		}
 		echo '</div>';
 	}
-	echo '<div id="headerprinttest" class="pagetitle"><h1>Print Test</h1></div>';
 
 	if (!isset($_POST['heights'])) {
 		echo "<form method=post action=\"printlayout.php?cid=$cid&aid=$aid\">\n";
 		echo "<h3>Header Setup</h3>\nPlease select the items you'd like in the test header:";
-		echo "<ul><li><input type=checkbox name=aname checked=1>Assessment Name</li>\n";
+		echo "<ul><li><input type=checkbox name=aname checked=1>Assignment name</li>\n";
 		echo "<li><input type=checkbox name=iname checked=1>Instructor Name</li>\n";
-		echo "<li><input type=checkbox name=cname checked=1>Course Name</li>\n";
+		echo "<li><input type=checkbox name=cname checked=1>Class name</li>\n";
 		echo "<li><input type=checkbox name=sname checked=1>Student Name blank</li>\n";
 		echo "<li><input type=checkbox name=otherheader>Other student entry: <input type=text name=otherheadertext size=20></li>\n";
 		echo "</ul>\n";

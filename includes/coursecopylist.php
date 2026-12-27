@@ -110,7 +110,7 @@ if (isset($_POST['cidlookup'])) {
 		}
 		$grpout[] = [
 			'id'=>'grpid0',
-			'label'=>_("Default Group"),
+			'label'=>_("Default group"),
 			'childrenUrl'=>"$imasroot/includes/coursecopylist.php?cid=$cid&loadothergroup=0"
 		];
 	}
@@ -134,7 +134,7 @@ if (isset($_POST['cidlookup'])) {
 	if (count($grptree)==0) {
 		$grptree[] = [
 			'id'=>'none'.$loadothergroup,
-			'label'=>_('No Courses'),
+			'label'=>_('No Classes'),
 			'notselectable'=>true
 		];
 	}
@@ -172,7 +172,7 @@ if (isset($_POST['cidlookup'])) {
 	// build tree data
 	$treedata = [];
 	if (!isset($skipthiscourse)) {
-		$treedata[] = getCourseTreeitem(['id'=>$cid, 'name'=>'This Course', 'copyrights'=>2, 'termsurl'=>''], -1);
+		$treedata[] = getCourseTreeitem(['id'=>$cid, 'name'=>_('This class'), 'copyrights'=>2, 'termsurl'=>''], -1);
 	}
 	// my courses
 	$mycoursetree = [];
@@ -191,7 +191,7 @@ if (isset($_POST['cidlookup'])) {
 		if (count($hiddentree) > 0) {
 			$mycoursetree[] = [
 				'id' => 'mynotlisted',
-				'label' => _('Hidden Courses'),
+				'label' => _('Hidden classes'),
 				'children' => $hiddentree
 			];
 		}
@@ -203,7 +203,7 @@ if (isset($_POST['cidlookup'])) {
 	if (count($mycoursetree)>0) {
 		$treedata[] = [
 			'id'=>'mycourses',
-			'label'=>_('My Courses'),
+			'label'=>_('My Classes'),
 			'children'=>$mycoursetree
 		];
 	}
@@ -211,14 +211,14 @@ if (isset($_POST['cidlookup'])) {
 	if ($courseTreeResult->rowCount()>0) {
 		$treedata[] = [
 			'id'=>'grpcourses',
-			'label'=>_('My Group\'s Courses'),
+			'label'=>_('My group’s classes'),
 			'children'=>getGroupTree($courseTreeResult, 1)
 		];
 	}
 	// others
 	$treedata[] = [
 		'id'=>'others', 
-		'label'=>_("Other's Courses"),
+		'label'=>_("Other teachers’ classes"),
 		'childrenUrl'=> "$imasroot/includes/coursecopylist.php?cid=$cid&loadothers=true"
 	];
 	// templates
@@ -227,7 +227,7 @@ if (isset($_POST['cidlookup'])) {
 		while ($line = $courseTemplateResults->fetch(PDO::FETCH_ASSOC)) {
 			$templates[] = getCourseTreeitem($line);
 		}
-		$treedata[] = ['id'=>'templatecourses','label'=>_('Template Courses'),'children'=>$templates];
+		$treedata[] = ['id'=>'templatecourses','label'=>_('Template Classes'),'children'=>$templates];
 	}
 	// grp templates
 	if ($groupTemplateResults->rowCount()>0 && !isset($CFG['coursebrowser'])) {
@@ -235,18 +235,18 @@ if (isset($_POST['cidlookup'])) {
 		while ($line = $groupTemplateResults->fetch(PDO::FETCH_ASSOC)) {
 			$templates[] = getCourseTreeitem($line, 1);
 		}
-		$treedata[] = ['id'=>'grptemplatecourses','label'=>_('Group Template Courses'),'children'=>$templates];
+		$treedata[] = ['id'=>'grptemplatecourses','label'=>_('Group template classes'),'children'=>$templates];
 	}
 }
 
 function writeEkeyField() {
 ?>
 	<p id="ekeybox" style="display:none;">
-	<?php echo _('For courses marked with &copy;, you must supply the course enrollment key to show permission to copy the course.'); ?><br/>
-	<label><?php echo _('Enrollment key:'); ?> <input type=text name=ekey id=ekey size=30></label></p>
+	<?php echo _('For classes marked with &copy;, you must supply the class key to show permission to copy the class.'); ?><br/>
+	<label><?php echo _('Class key:'); ?> <input type=text name=ekey id=ekey size=30></label></p>
 
 	<p id="termsbox" style="display:none;">
-	<?php echo sprintf(_('This course has additional %sTerms of Use %s you must agree to before copying the course.'),'<a target="_blank" href="" id="termsurl">','</a>'); ?>'<br/>
+	<?php echo sprintf(_('This class has additional %sTerms of Use %s you must agree to before copying the class.'),'<a target="_blank" href="" id="termsurl">','</a>'); ?>'<br/>
 	<label><input type="checkbox" name="termsagree" /> <?php echo _('I agree to the Terms of Use specified in the link above.'); ?></label></p>
 <?php
 }
@@ -291,9 +291,9 @@ function writeEkeyField() {
 		});
 	});
 	</script>
-	<p><?php echo _('Or, lookup using <label for=cidlookup>course ID</label>:'); ?>
+	<p><?php echo _('Or, lookup using <label for=cidlookup>class ID</label>:'); ?>
 		<input type="text" size="7" id="cidlookup" />
-		<button type="button" onclick="lookupcid()"><?php echo _('Look up course'); ?></button>
+		<button type="button" onclick="lookupcid()"><?php echo _('Look up class'); ?></button>
 		<span id="cidlookupout" style="display:none;"><br/>
 			<input type=radio name=ctc value=0 id=cidlookupctc />
 			<label for=cidlookupctc id="cidlookupname"></label>

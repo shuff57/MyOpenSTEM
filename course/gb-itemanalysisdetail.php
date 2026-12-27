@@ -164,7 +164,7 @@ if ($type=='notstart') {
 		$stunames = getstunames(array_keys($stuatt));
 		arsort($stuatt);
 		arsort($sturegens);
-		echo '<h2>Students with most attempts on scored version and Most Regens</h2><table class="gb"><thead><tr><th>Name</th><th>Attempts</th><th style="border-right:1px solid">&nbsp;</th><th>Name</th><th>Regens</th></tr></thead><tbody>';
+		echo '<h2>Students with most attempts on scored version and most new versions</h2><table class="gb"><thead><tr><th>Name</th><th>Attempts</th><th style="border-right:1px solid">&nbsp;</th><th>Name</th><th>Regens</th></tr></thead><tbody>';
 
 		$rows = array();
 		foreach ($stuatt as $uid=>$sc) {

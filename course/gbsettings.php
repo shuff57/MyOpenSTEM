@@ -8,7 +8,7 @@
 
 	if (!(isset($teacherid))) {
 		require_once "../header.php";
-		echo _("You need to log in as a teacher to access this page");
+		echo _("You need to sign in as a teacher to access this page");
 		require_once "../footer.php";
 		exit;
 	}
@@ -252,7 +252,7 @@
 		td.innerHTML = \'<label>'.addslashes(_('Calc total:')).' <select name="calctype[new\'+addrowcnt+\']" id="calctypenew\'+addrowcnt+\'">\' +
 			\'<option value="0" selected="selected">'.addslashes(_('point total')).'</option>\' +
 			\'<option value="1">'.addslashes(_('averaged percents')).'</option></select></label><br/>\' +
-			\'<label><input name="droptype[new\'+addrowcnt+\']" value="0" checked="1" type="radio">'.addslashes(_('Keep All')).'</label><br/>\' +
+			\'<label><input name="droptype[new\'+addrowcnt+\']" value="0" checked="1" type="radio">'.addslashes(_('Keep all')).'</label><br/>\' +
 			\'<label><input name="droptype[new\'+addrowcnt+\']" value="1" type="radio">'.addslashes(_('Drop lowest')).'</label> \' +
 			\'<label><input size="2" name="dropl[new\'+addrowcnt+\']" value="0" type="text" pattern="[0-9]+" required> '.addslashes(_('scores')).'</label><br/> \' +
 			\'<label><input name="droptype[new\'+addrowcnt+\']" value="2" type="radio">'.addslashes(_('Keep highest')).'</label> \' +
@@ -284,7 +284,7 @@
 		$(tr).find("input").first().focus();
 	}
 	function removeexistcat(id) {
-		if (confirm("'.addslashes(_('Are you SURE you want to delete this category?')).'")) {
+		if (confirm("'.addslashes(_('Are you sure you want to delete this category?')).'")) {
 			$.ajax({
 				type: "POST",
 				url: "gbsettings.php?cid='.$cid.'",
@@ -385,7 +385,7 @@
 	<span class=formright>
 		<?php
 		$orderval = array(0,4,6,8,2,10,12);
-		$orderlabel = array(_('by end date, old to new'), _('by end date, new to old'), _('by start date, old to new'), _('start date, new to old'), _('alphabetically'), _('by course page order, offline at end'), _('by course page order reversed, offline at start'));
+		$orderlabel = array(_('by end date, old to new'), _('by end date, new to old'), _('by start date, old to new'), _('start date, new to old'), _('alphabetically'), _('by class page order, offline at end'), _('by class page order reversed, offline at start'));
 		echo '<label for=orderby>' . _('Order') . '</label>: ';
 		writeHtmlSelect("orderby", $orderval, $orderlabel, $orderby&~1);
 		?>
@@ -433,12 +433,12 @@
 	<span class=formright>
 		<?php
 		$orderval = array(0,3,4,1,2);
-		$orderlabel = array(_('Past Due Items'),_('Past & Attempted Items'),_('Available Items Only'),_('Past & Available Items'),_('All Items'));
+		$orderlabel = array(_('Past due Items'),_('Past & Attempted Items'),_('Available Items Only'),_('Past & Available Items'),_('All Items'));
 		writeHtmlSelect("gbm_availshow", $orderval, $orderlabel, $availshow);
 		?>
 	</span><br class=form>
 
-	<label for="gbm_hidenc" class=form><?php echo _('Not Counted (NC) items:'); ?> </label>
+	<label for="gbm_hidenc" class=form><?php echo _('Things that are not counted (NC):'); ?> </label>
 	<span class=formright>
 		<?php
 		$orderval = array(0,1,2);
@@ -447,14 +447,14 @@
 		?>
 	</span><br class=form>
 
-	<label for="gbm_hidelocked" class=form><?php echo _('Locked Students:'); ?></label>
+	<label for="gbm_hidelocked" class=form><?php echo _('Locked-out students:'); ?></label>
 	<span class=formright>
 		<?php
 		writeHtmlSelect("gbm_hidelocked", array(0,1), array(_('Show'), _('Hide')), $hidelocked);
 		?>
 	</span><br class=form />
 
-	<label for="colorize" class=form><?php echo _('Default Colorization:'); ?></label>
+	<label for="colorize" class=form><?php echo _('Default colorization:'); ?></label>
 	<span class=formright>
 	<?php writeHtmlSelect("colorize",$colorval,$colorlabel,$colorize); ?>
 	</span><br class=form />
@@ -477,21 +477,21 @@
 	<span class=formright role=group aria-labelledby=detlbl>
 		<input type="checkbox" name="gbm_showsection" value="1" id="secshow" <?php writeHtmlChecked($hidesection,false);?>/><label for="secshow"><?php echo _('Section column (if used)'); ?></label><br/>
 		<input type="checkbox" name="gbm_showcode" value="1" id="codeshow" <?php writeHtmlChecked($hidecode,false);?>/><label for="codeshow"><?php echo _('Code column (if used)'); ?></label><br/>
-		<input type="checkbox" name="gbm_lastlogin" value="1" id="llcol" <?php writeHtmlChecked($lastlogin,true);?>/><label for="llcol"><?php echo _('Last Login column'); ?></label><br/>
+		<input type="checkbox" name="gbm_lastlogin" value="1" id="llcol" <?php writeHtmlChecked($lastlogin,true);?>/><label for="llcol"><?php echo _('Last sign-in column'); ?></label><br/>
 		<input type="checkbox" name="gbm_shortenheaders" value="1" id="shortenhdr" <?php writeHtmlChecked($shortenheaders,true);?>/><label for="shortenhdr"><?php echo _('Try to shorten header names'); ?></label>
 	
 	</span><br class=form />
 
 	<span class="form" id="totlbl"><?php echo _('Totals to show students:'); ?></span>
 	<span class=formright role=group aria-labelledby=totlbl>
-		<input type="checkbox" name="stugbmode1" value="1" id="totshow1" <?php writeHtmlChecked(($stugbmode)&1,1);?>/><label for="totshow1"><?php echo _('Past Due'); ?></label><br/>
-		<input type="checkbox" name="stugbmode2" value="2" id="totshow2" <?php writeHtmlChecked(($stugbmode)&2,2);?>/><label for="totshow2"><?php echo _('Past Due and Attempted'); ?></label><br/>
-		<input type="checkbox" name="stugbmode4" value="4" id="totshow4" <?php writeHtmlChecked(($stugbmode)&4,4);?>/><label for="totshow4"><?php echo _('Past Due and Available'); ?></label><br/>
+		<input type="checkbox" name="stugbmode1" value="1" id="totshow1" <?php writeHtmlChecked(($stugbmode)&1,1);?>/><label for="totshow1"><?php echo _('Past due'); ?></label><br/>
+		<input type="checkbox" name="stugbmode2" value="2" id="totshow2" <?php writeHtmlChecked(($stugbmode)&2,2);?>/><label for="totshow2"><?php echo _('Past due and attempted'); ?></label><br/>
+		<input type="checkbox" name="stugbmode4" value="4" id="totshow4" <?php writeHtmlChecked(($stugbmode)&4,4);?>/><label for="totshow4"><?php echo _('Past due and available'); ?></label><br/>
 		<input type="checkbox" name="stugbmode8" value="8" id="totshow8" <?php writeHtmlChecked(($stugbmode)&8,8);?>/><label for="totshow8"><?php echo _('All (including future)'); ?></label><br/>
 		<input type="checkbox" name="stugbmode16" value="16" id="totshow16" <?php writeHtmlChecked(($stugbmode)&16,16);?>/><label for="totshow16"><?php echo _('Hide overall total'); ?></label><br/>
 	</span><br class="form" />
 	</fieldset>
-	<fieldset><legend><?php echo _('Gradebook Categories'); ?></legend>
+	<fieldset><legend><?php echo _('Gradebook categories'); ?></legend>
 <?php
 	$r = explode(',',$defaultcat);
 	$row['name'] = _('Default');
@@ -509,20 +509,20 @@
 
 	echo '<div class="stem-table-scroll" role="region" aria-label="' . _('Gradebook categories') . '" tabindex="0">';
 	echo "<table class=\"gb narrowcards\"><thead>";
-	echo "<tr><th class=\"cardtitle\">" . _('Category Name') . "</th><th>" . _('Display') . "<sup>*</sup></th><th>" . _('Scale (optional)') . "</th><th>" . _('Drops & Category total') . "</th>";
+	echo "<tr><th class=\"cardtitle\">" . _('Category name') . "</th><th>" . _('Display') . "<sup>*</sup></th><th>" . _('Scale (optional)') . "</th><th>" . _('Drops & Category total') . "</th>";
 	if ($useweights==0) {
 		echo '<th class=fixedtotcell>';
 	} else {
 		echo '<th class=fixedtotcell style="display:none">';
 	}
-	echo _('Fixed Category Point Total (optional)') . '<br/>' . _('Blank to use point sum');
+	echo _('Fixed category point total (optional)') . '<br/>' . _('Blank to use point sum');
 	echo '</th>';
 	if ($useweights==0) {
 		echo '<th class=weightcell style="display:none">';
 	} else {
 		echo '<th class=weightcell>';
 	}
-	echo _('Category Weight (%)');
+	echo _('Category weight (%)');
 	echo '</th><th>' . _('Remove') . '</th></tr></thead><tbody id="cattbody">';
 
 	disprow(0,$row);
@@ -535,9 +535,9 @@
 
 	echo "</tbody></table></div>";
 	//echo "<p><input type=submit name=addnew value=\"Add New Category\"/></p>";
-	echo '<p><input type="button" value="' . _('Add New Category') . '" onclick="addcat()" /></p>';
+	echo '<p><input type="button" value="' . _('Add new category') . '" onclick="addcat()" /></p>';
 	echo '</fieldset>';
-	echo '<div class="submit"><input type=submit name=submit value="'._('Save Changes').'"/></div>';
+	echo stemSaveBar(null, 'type="submit" name="submit" value="Save"');
 	echo "</form>";
 	echo '<p class="small"><sup>*</sup>' . _('When a category is set to Expanded, both the category total and all items in the category are displayed.') . '<br/> ';
 	echo _('When a category is set to Collapsed, only the category total is displayed, but all the items are still counted normally.') . '<br/>';
@@ -591,7 +591,7 @@
 		if ($row['dropn']==0) {
 			echo "checked=1 ";
 		}
-		echo "/>" . _('Keep All') . "</label><br/>";
+		echo "/>" . _('Keep all') . "</label><br/>";
 		echo "<label><input type=radio name=\"droptype[$id]\" value=1 ";
 		if ($row['dropn']>0) {
 			echo "checked=1 ";

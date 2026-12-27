@@ -19,11 +19,11 @@ $curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::en
 
 $forumid = Sanitize::onlyInt($_GET['id'] ?? 0);
 if (!empty($_GET['id'])) {
-	$curBreadcrumb .= "&gt; Modify Forum\n";
-	$pagetitle = "Modify Forum";
+	$curBreadcrumb .= "&gt; Edit forum\n";
+	$pagetitle = "Edit forum";
 } else {
-	$curBreadcrumb .= "&gt; Add Forum\n";
-	$pagetitle = "Add Forum";
+	$curBreadcrumb .= "&gt; Add forum\n";
+	$pagetitle = "Add forum";
 }
 if (isset($_GET['tb'])) {
 	$totb = Sanitize::onlyString($_GET['tb']);
@@ -321,7 +321,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			if ($line['description']=='') {
 				//$line['description'] = "<p>Enter forum description here</p>";
 			}
-			$savetitle = _("Save Changes");
+			$savetitle = _("Save");
 		} else {  //ADD MODE
 			$line = [];
 			//set defaults
@@ -357,7 +357,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
             $autoreplyn = 0;
             $defdisplay = 0;
 			$line['tutoredit'] = 0;
-			$savetitle = _("Create Forum");
+			$savetitle = _("Save");
 		}
 
 		list($posttag,$replytag) = array_pad(explode('--',$line['caltag']), 2, '');
@@ -426,7 +426,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$i++;
         }
         $page_groupSelect['val'][] = $sectionGroup > 0 ? $sectionGroup : 'bysec';
-        $page_groupSelect['label'][] = _('Use Course Sections');
+        $page_groupSelect['label'][] = _('Use class sections');
 
 		$stm = $DBH->prepare("SELECT id,name FROM imas_gbcats WHERE courseid=:courseid");
 		$stm->execute(array(':courseid'=>$cid));
@@ -476,7 +476,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		}
 		flattenarr($outcomearr);
 
-		$page_tutorSelect['label'] = array("No access to scores","View Scores","View and Edit Scores");
+		$page_tutorSelect['label'] = array("No access to scores","View scores","View and Edit Scores");
 		$page_tutorSelect['val'] = array(2,0,1);
 
 		$page_allowlateSelect = array();
@@ -522,7 +522,7 @@ if ($overwriteBody==1) {
 		<span class=formright><input type=text size=60 name=name id=name value="<?php echo Sanitize::encodeStringForDisplay($line['name']);?>" required /></span>
 		<BR class=form>
 
-		<label for=description><?php echo _('Description: (shows on course page)');?></label><br>
+		<label for=description><?php echo _('Description: (shows on class page)');?></label><br>
 		<div class=editor>
 		<textarea cols=60 rows=20 id=description name=description style="width: 100%">
 		<?php echo Sanitize::encodeStringForDisplay($line['description']);?></textarea>
@@ -532,25 +532,25 @@ if ($overwriteBody==1) {
 		<span class=form id=showlbl><?php echo _('Show');?>:</span>
 		<span class=formright role=group aria-labelledby=showlbl>
 			<label><input type=radio name="avail" value="0" <?php writeHtmlChecked($line['avail'],0);?> onclick="$('#datediv').slideUp(100);"/>Hide</label><br/>
-			<label><input type=radio name="avail" value="1" <?php writeHtmlChecked($line['avail'],1);?> onclick="$('#datediv').slideDown(100);"/>Show by Dates</label><br/>
-			<label><input type=radio name="avail" value="2" <?php writeHtmlChecked($line['avail'],2);?> onclick="$('#datediv').slideUp(100);"/>Show Always</label><br/>
+			<label><input type=radio name="avail" value="1" <?php writeHtmlChecked($line['avail'],1);?> onclick="$('#datediv').slideDown(100);"/>Show between dates</label><br/>
+			<label><input type=radio name="avail" value="2" <?php writeHtmlChecked($line['avail'],2);?> onclick="$('#datediv').slideUp(100);"/>Show always</label><br/>
 		</span><br class="form"/>
 
 		<div id="datediv" style="display:<?php echo ($line['avail']==1)?"block":"none"; ?>">
-		<span class=form>Available After:</span>
+		<span class=form>Show from</span>
 		<span class=formright>
 			<label><input type=radio name="sdatetype" value="0" <?php writeHtmlChecked($startdate,'0',0) ?>/>
-			Always until end date</label><br/>
+			The start</label><br/>
 			<input type=radio name="sdatetype" value="sdate" <?php  writeHtmlChecked($startdate,'0',1) ?> aria-label="Available after a date"/>
 			<input type=text class=dateinput name=sdate value="<?php echo $sdate;?>" aria-label="Available after date">
 			<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
 			at <input type=text class=timeinput name=stime value="<?php echo $stime;?>" aria-label="Available after time">
 		</span><BR class=form>
 
-		<span class=form>Available Until:</span>
+		<span class=form>Show until</span>
 		<span class=formright>
 			<label><input type=radio name="edatetype" value="2000000000" <?php writeHtmlChecked($enddate,'2000000000',0) ?>/>
-			 Always after start date</label><br/>
+			 For good</label><br/>
 			<input type=radio name="edatetype" value="edate"  <?php writeHtmlChecked($enddate,'2000000000',1) ?> aria-label="Available until a date"/>
 			<input type=text class=dateinput name=edate value="<?php echo $edate;?>" aria-label="Available until date">
 			<button type="button" class="linkbutton" onClick="displayDatePicker('edate', this, 'sdate', 'start date'); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
@@ -558,8 +558,8 @@ if ($overwriteBody==1) {
 		</span><BR class=form>
 		</div>
 
-		<div><button type="button" class="linkbutton" onclick="groupToggleAll(1);return false;">Expand All</button>
-		<button type="button" class="linkbutton" onclick="groupToggleAll(0);return false;">Collapse All</button></div>
+		<div><button type="button" class="linkbutton" onclick="groupToggleAll(1);return false;">Open all</button>
+		<button type="button" class="linkbutton" onclick="groupToggleAll(0);return false;">Close all</button></div>
 		<div class="block grouptoggle"><img class=mida src="<?php echo $staticroot;?>/img/expand.svg" alt="expand-collapse">
 			Basic Options
 		</div>
@@ -718,21 +718,21 @@ if ($overwriteBody==1) {
 		  <label>Auto-award <input type="text" size="2" name="autoreplypts" value="<?php echo Sanitize::onlyInt($autoreplypts);?>"> points</label>
 		  <label>for each of the first <input type="text" size="2" name="autoreplyn" value="<?php echo Sanitize::onlyInt($autoreplyn);?>"> replies per student</label>
 		 </span><br class=form />
-		<label for=gbcat class=form>Gradebook Category:</label>
+		<label for=gbcat class=form>Gradebook category:</label>
 			<span class=formright>
 
 <?php
 	writeHtmlSelect("gbcat",$page_gbcatSelect['val'],$page_gbcatSelect['label'],$gbcat,"Default",0);
 ?>
 		</span><br class=form>
-		<label for=tutoredit class="form">Tutor Access:</label>
+		<label for=tutoredit class="form">Tutor access:</label>
 		<span class="formright">
 <?php
 	writeHtmlSelect("tutoredit",$page_tutorSelect['val'],$page_tutorSelect['label'],$line['tutoredit']);
 ?>
 		</span><br class="form" />
 
-		<label for=rubric class=form>Use Scoring Rubric</label>
+		<label for=rubric class=form>Use scoring rubric</label>
 		<span class=formright>
 <?php
     writeHtmlSelect('rubric',$rubric_vals,$rubric_names,$line['rubric']);
@@ -742,8 +742,8 @@ if ($overwriteBody==1) {
     	</span><br class="form"/>
 <?php
 	if (count($outcomes)>0) {
-			echo '<label for=outcomes class="form">Associate Outcomes:</label></span class="formright">';
-			writeHtmlMultiSelect('outcomes',$outcomes,$outcomenames,$gradeoutcomes,'Select an outcome...');
+			echo '<label for=outcomes class="form">Outcomes:</label></span class="formright">';
+			writeHtmlMultiSelect('outcomes',$outcomes,$outcomenames,$gradeoutcomes,'Choose an outcome');
 			echo '</span><br class="form"/>';
 	}
 

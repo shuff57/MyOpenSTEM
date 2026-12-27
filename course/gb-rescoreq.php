@@ -218,7 +218,7 @@ if (isset($_POST['record'])) {
 } else {
 	require_once "../header.php";
 	echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=".Sanitize::courseId($cid)."\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-	echo "&gt; <a href=\"addquestions.php?cid=$cid&aid=$aid\">"._('Add/Remove Questions')."</a> ";
+	echo "&gt; <a href=\"addquestions.php?cid=$cid&aid=$aid\">"._('Questions')."</a> ";
 	echo "&gt; "._('Regrade Question').'</div>';
 	
 	echo '<div id="headergb-rescoreq" class="pagetitle"><h1>'._('Regrade Question').'</h1></div>';
@@ -237,7 +237,7 @@ if (isset($_POST['record'])) {
 	echo ' <label><input type=radio name=vertouse value=1 /> ';
 	echo _('The last attempt. Recommended for multi-part questions, to preserve the score on working parts.').'</label></p>';
 	
-	echo '<p>'._('Are you SURE you want to proceed?').'</p>';
+	echo '<p>'._('Are you sure you want to proceed?').'</p>';
 	echo '<p><button type="submit">'._('Rescore Question').'</button></p>';
 	echo '</form>';
 	

@@ -15,7 +15,7 @@ $placeinhead = '<style type="text/css">
 require_once "../header.php";
 
 if (!isset($teacherid) && !isset($tutorid) && !isset($studentid) && !isset($instrPreviewId)) { // loaded by an unauthorized person
-	echo _("You are not enrolled in this course.  Please return to the <a href=\"../index.php\">Home Page</a> and enroll\n");
+	echo _("You are not enrolled in this class.  Please return to the <a href=\"../index.php\">Home Page</a> and enroll\n");
 	require_once "../footer.php";
 	exit;
 }
@@ -178,10 +178,10 @@ function showitemtree($items,$parent,$greyitems=0) {
 echo '<div class="breadcrumb">';
 echo $breadcrumbbase;
 echo "<a href=\"course.php?cid=$cid&folder=0\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
-echo _('Class Map');
+echo _('Class map');
 echo '</div>';
 
-echo '<div id="headercoursemap" class="pagetitle"><h1>'._('Class Map').'</h1></div>';
+echo '<div id="headercoursemap" class="pagetitle"><h1>'._('Class map').'</h1></div>';
 ob_start();
 showitemtree($items,'0');
 $tree = ob_get_clean();

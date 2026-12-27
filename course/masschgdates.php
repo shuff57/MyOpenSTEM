@@ -385,8 +385,8 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		}
 		exit;
 	} else { //DEFAULT DATA MANIPULATION
-		$pagetitle = "Mass Change Dates";
-		$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/masschgdates.js?v=063025\"></script>";
+		$pagetitle = "Change dates";
+		$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/masschgdates.js?v=122906\"></script>";
 		$placeinhead .= "<style>
 		.show {display:inline;} 
 		.hide {display:none;} 
@@ -419,7 +419,7 @@ if ($overwriteBody==1) {
 		return $shortdays[tzdate('w',$atime)];
 	}
 
-	$availnames = array(_("Hidden"),_("By Dates"),_("Always"));
+	$availnames = array(_("Hidden"),_("By dates"),_("Always"));
 
 	if (isset($_GET['orderby'])) {
 		$orderby = Sanitize::onlyInt($_GET['orderby']);
@@ -464,8 +464,8 @@ if ($overwriteBody==1) {
 	require_once "../header.php";
 
 	echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-	echo "&gt; Mass Change Dates</div>\n";
-	echo '<div id="headermasschgdates" class="pagetitle"><h1>Mass Change Dates</h1></div>';
+	echo "&gt; Change dates</div>\n";
+	echo '<div id="headermasschgdates" class="pagetitle"><h1>Change dates</h1></div>';
 
 	echo "<script type=\"text/javascript\">var filteraddr = \"$imasroot/course/masschgdates.php?cid=$cid&orderby=" . Sanitize::encodeUrlParam($orderby) . "\";";
 
@@ -474,16 +474,16 @@ if ($overwriteBody==1) {
 	echo '<p><label>Order by: <select id="orderby" onchange="chgorderby()">';
 	echo '<option value="0" ';
 	if ($orderby==0) {echo 'selected="selected"';}
-	echo '>Start Date</option>';
+	echo '>Opens</option>';
 	echo '<option value="1" ';
 	if ($orderby==1) {echo 'selected="selected"';}
-	echo '>End Date</option>';
+	echo '>Due</option>';
 	echo '<option value="2" ';
 	if ($orderby==2) {echo 'selected="selected"';}
 	echo '>Name</option>';
 	echo '<option value="3" ';
 	if ($orderby==3) {echo 'selected="selected"';}
-	echo '>Course page</option>';
+	echo '>Class page</option>';
 	echo '</select></label> ';
 
 	echo '<label>Filter by type: <select id="filter" onchange="filteritems()">';
@@ -492,13 +492,13 @@ if ($overwriteBody==1) {
 	echo '>All</option>';
 	echo '<option value="assessments" ';
 	if ($filter=='assessments') {echo 'selected="selected"';}
-	echo '>Assessments</option>';
+	echo '>Assignments</option>';
 	echo '<option value="inlinetext" ';
 	if ($filter=='inlinetext') {echo 'selected="selected"';}
-	echo '>Inline Text</option>';
+	echo '>Text</option>';
 	echo '<option value="linkedtext" ';
 	if ($filter=='linkedtext') {echo 'selected="selected"';}
-	echo '>Linked Text</option>';
+	echo '>Links and pages</option>';
 	echo '<option value="forums" ';
 	if ($filter=='forums') {echo 'selected="selected"';}
 	echo '>Forums</option>';
@@ -507,55 +507,56 @@ if ($overwriteBody==1) {
 	echo '>Wikis</option>';
 	echo '<option value="blocks" ';
 	if ($filter=='blocks') {echo 'selected="selected"';}
-	echo '>Blocks</option>';
+	echo '>Folders</option>';
 	echo '</select></label> ';
 	if ($filter=='all' || $filter=='forums') {
 		echo '<button type="button" id="MCDforumtoggle" onclick="toggleMCDincforum()">';
 		if ($filter!='forums') {
-			echo _('Show Forum Dates');
+			echo _('Show forum dates');
 		} else {
-			echo _('Hide Forum Dates');
+			echo _('Hide forum dates');
 		}
 		echo '</button>';
 	}
 	if ($filter=='all' || $filter=='assessments') {
 		echo '<button type="button" id="MCDassesstoggle" onclick="toggleMCDincassess()">';
 		if ($filter!='assessments') {
-			echo _('Show Assessment Dates');
+			echo _('Show practice and LatePass dates');
 		} else {
-			echo _('Hide Assessment Dates');
+			echo _('Hide practice and LatePass dates');
 		}
 		echo '</button>';
 	}
 	echo '</p>';
 
-	echo "<p><label><input type=checkbox id=\"onlyweekdays\" checked=\"checked\"> Shift by weekdays only</label></p>";
-	echo "<p>Once changing dates in one row, you select <i>Send down date and time change</i> from the Action pulldown to send the date change ";
-	echo "difference to all rows below.  You can select <i>Copy down time</i> or <i>Copy down date &amp; time</i> to copy the same time/date to all rows below.  ";
-	echo "If you click the checkboxes on the left, you can limit the update to those items. ";
-	echo "Note that Always/Never/Hidden values cannot be sent down the list, but you can use the checkboxes and the pulldowns to change those settings for many items at once.</p>";
+	echo "<p><label><input type=checkbox id=\"onlyweekdays\" checked=\"checked\"> Skip weekends when dates move</label></p>";
+	echo '<p>' . _('Change one date, then choose Send down to move the ones below by the same number of days.') . '</p>';
+	echo '<details class="stem-more-options"><summary>' . _('More ways to change dates') . '</summary><ul>';
+	echo '<li>' . _('Copy down gives the rows below the same date, time or both.') . '</li>';
+	echo '<li>' . _('Tick rows first to change only those.') . '</li>';
+	echo '<li>' . _('Hidden and Always can’t be sent down. Tick the rows, then use the line above the table.') . '</li></ul></details>';
 	echo "<form id=\"qform\">";
 
-	echo '<p>Check: <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'all\',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'all\',false)">None</button>. ';
+	echo '<p>Check: <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'all\',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'all\',false)">None</button></p><p>';
 
-	echo 'Change selected items <select id="swaptype" onchange="chgswaptype(this)" aria-label="attribute to change">
+	echo '' . _('Change the ticked rows:') . ' <select id="swaptype" onchange="chgswaptype(this)" aria-label="attribute to change">
 		<option value="a" selected>Show</option>
-		<option value="s">Start Date</option>
-		<option value="e">End Date</option>
-		<option value="r">Review Date</option>
-		<option value="lp">LatePass Cutoff</option>
-		<option value="fp">Forum Post By</option>
-		<option value="fr">Forum Reply By</option>
+		<option value="s">Opens</option>
+		<option value="e">Due</option>
+		<option value="r">Practice until</option>
+		<option value="lp">LatePass cutoff</option>
+		<option value="fp">Forum: post by</option>
+		<option value="fr">Forum: reply by</option>
 		</select>';
 	echo ' to <select id="swapselected" aria-label="new attribute value">
 		<option value="0">Hidden</option>
-		<option value="1">By Dates</option>
-		<option value="2">Always/By Dates</option>
+		<option value="1">By dates</option>
+		<option value="2">Always</option>
 		</select>';
 	echo ' <input type="button" value="Go" onclick="MCDtoggleselected(this.form)" /> &nbsp;';
-	echo ' <button type="button" onclick="submittheform()">'._("Save Changes").'</button></p>';
+	echo '</p>';
 
-	echo '<div class="stem-wide-table"><table class="gb narrowcards"><thead><tr><th><span class="sr-only">Select</span></th><th class="cardtitle">Name</th><th>Show</th><th>Start Date</th><th>End Date</th><th class=mca>Review</th><th class=mca>LatePass Cutoff</th><th class="mcf">Post By Date</th><th class="mcf">Reply By Date</th><th>Send Changes</th></thead><tbody>';
+	echo '<div class="stem-wide-table"><table class="gb narrowcards"><thead><tr><th><span class="sr-only">Select</span></th><th class="cardtitle">Name</th><th>Show</th><th>Opens</th><th>Due</th><th class=mca>Practice until</th><th class=mca>LatePass cutoff</th><th class="mcf">Post by</th><th class="mcf">Reply by</th><th>Send down</th></thead><tbody>';
 	$prefix = array();
 	if ($orderby==3) {  //course page order
 		$itemsassoc = array();
@@ -792,7 +793,7 @@ if ($overwriteBody==1) {
 		// show
 		echo '<td>';
 		$keys = [0,1];
-		$vals = [_('Hidden'),_('By Dates')];
+		$vals = [_('Hidden'),_("By dates")];
 		if ($types[$i] !== 'Assessment') {
 			$keys[] = 2;
 			$vals[] = _('Always');
@@ -962,12 +963,8 @@ if ($overwriteBody==1) {
 	echo '</form>';
 	echo "<form id=\"realform\" method=post action=\"masschgdates.php?cid=$cid\" onsubmit=\"prepforsubmit(this)\">";
 	echo "<input type=hidden id=\"chgcnt\" name=\"chgcnt\" value=\"$cnt\" />";
-	echo '<p><input type=submit value="Save Changes"/></p>';
-	echo '</form><p>&nbsp;</p>';
-	echo '<div class="fixedbottomright">';
-	echo '<button type="button" id="quicksavebtn" onclick="quicksave()">'._('Quick Save').'</button><br/>';
-	echo '<span class="noticetext" id="quicksavenotice">&nbsp;</span>';
-	echo '</div>';
+	echo '</form>';
+	echo stemSaveBar(null, 'type="button" id="quicksavebtn" onclick="quicksave()"', '#qform');
 	//echo "<script>var acnt = $cnt;</script>";
 }
 

@@ -54,7 +54,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		exit;
 	}
 
-	$pagetitle = "End of Assessment Messages";
+	$pagetitle = "Messages at the end";
 	$useeditor = "commonmsg";
 
 	require_once "../header.php";
@@ -63,9 +63,9 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         echo " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
     }
 	if (!isset($_POST['checked'])) {
-		echo "<a href=\"$addq.php?cid=$cid&amp;aid=" . Sanitize::onlyInt($_GET['aid'] ?? 0) . "\">Add/Remove Questions</a> &gt; End of Assessment Msg</div>\n";
+		echo "<a href=\"$addq.php?cid=$cid&amp;aid=" . Sanitize::onlyInt($_GET['aid'] ?? 0) . "\">Questions</a> &gt; Messages at the end</div>\n";
 	} else {
-		echo "<a href=\"chgassessments.php?cid=$cid\">Mass Change Assessments</a> &gt; End of Assessment Msg</div>\n";
+		echo "<a href=\"chgassessments.php?cid=$cid\">Change many assignments</a> &gt; Messages at the end</div>\n";
 	}
 	if (!isset($_POST['checked'])) {
 		$stm = $DBH->prepare("SELECT endmsg,courseid FROM imas_assessments WHERE id=:id");
@@ -100,7 +100,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 		$endmsg['msgs'] = array();
 		$endmsg['commonmsg'] = '';
 	}
-	echo '<div id="headerassessendmsg" class="pagetitle"><h1>End of Assessment Messages</h1></div>';
+	echo '<div id="headerassessendmsg" class="pagetitle"><h1>Messages at the end</h1></div>';
 	echo "<form method=\"post\" action=\"assessendmsg.php?cid=$cid&amp;from=$from&amp;record=true\" />";
 	if (isset($_POST['checked'])) {
 		echo '<input type="hidden" name="aidlist" value="' . Sanitize::encodeStringForDisplay(implode(',',$_POST['checked'])) . '" />';

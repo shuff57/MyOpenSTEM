@@ -49,6 +49,9 @@ foreach ($cases as list($got, $possible, $marks, $want)) {
     $expect("$got of $possible", $want, stemScore($got, $possible, $marks));
 }
 echo 'cases ', json_encode($cases), "\n";
+
+// One word per thing: check.py looks for the old ones in the titles, buttons, links and labels of the pages.
+echo 'old words ', json_encode('\b(Roster|Login|Exceptions?|Mass Change|Courses?|Blocks?|Assessments?|Nevermind|Regens|[Ee]nrollment [Kk]ey)\b'), "\n";
 $expect('every score is written', 'done', 'done');
 
 exit($failed ? 1 : 0);

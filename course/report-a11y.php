@@ -51,8 +51,8 @@ if ($what === 'cid') {
     $stm = $DBH->prepare("SELECT name,summary,intro,id FROM imas_assessments WHERE courseid=?");
     $stm->execute([$cid]);
     while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
-        $a11yscan->scan($row['summary'], _('Summary'), _('Assessment'), $row['name'], "course/addassessment2.php?cid=$cid&id=" . $row['id']);
-        $a11yscan->scan($row['intro'], _('Intro or Between-question text'), _('Assessment'), $row['name'], "course/addassessment2.php?cid=$cid&id=" . $row['id']);
+        $a11yscan->scan($row['summary'], _('Summary'), _('Assignment'), $row['name'], "course/addassessment2.php?cid=$cid&id=" . $row['id']);
+        $a11yscan->scan($row['intro'], _('Intro or Between-question text'), _('Assignment'), $row['name'], "course/addassessment2.php?cid=$cid&id=" . $row['id']);
     }
 
     // scan inline text summary
@@ -109,7 +109,7 @@ if ($what === 'cid') {
             $thiserrorlevel = 1;
         }
         $res = $a11yscan->scan($row['control'] . ';;' . $row['qtext'], sprintf(_('Question ID %d'), $row['id']), 
-            _('Assessment'), $row['name'], "course/addquestions2.php?cid=$cid&aid=" . $row['aid'], 
+            _('Assignment'), $row['name'], "course/addquestions2.php?cid=$cid&aid=" . $row['aid'], 
             $row['a11yalt']!=0,"course/testquestion2.php?cid=$cid&qsetid=" . $row['id'],
             $thiserrorlevel);
         if (preg_match('/youtu[^!]*!!0/', $row['extref']) &&
@@ -131,7 +131,7 @@ if ($what === 'cid') {
     while ($row = $stm->fetch(PDO::FETCH_ASSOC)) {
         if (trim($row['alttext']) == '') {
             $a11yscan->adderror(1, _('Blank alt text'), sprintf(_('Question ID %d image variable %s'), $row['id'], $row['var']), 
-                _('Assessment'), $row['name'],
+                _('Assignment'), $row['name'],
                 "course/addquestions2.php?cid=$cid&aid=" . $row['aid'], 
                 "course/testquestion2.php?cid=$cid&qsetid=" . $row['id']); 
         }
@@ -228,7 +228,7 @@ if (count($vidstocheck)>0) {
                             $qsreported[] = $row['id'];
                         } else {
                             $a11yscan->adderror(1, sprintf(_('Uncaptioned video (ID %s)'), $vidid), sprintf(_('Question ID %d'), $row['id']), 
-                                _('Assessment'), $row['name'], 
+                                _('Assignment'), $row['name'], 
                                 "course/addquestions2.php?cid=$cid&aid=" . $row['aid'],
                                 "course/testquestion2.php?cid=$cid&qsetid=" . $row['id']);
                             $qidswithuncaptioned[] = $row['qid'];
@@ -260,7 +260,7 @@ $pagetitle = _('Accessibility Report');
 
 $curBreadcrumb = $breadcrumbbase;
 $curBreadcrumb .= "<a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-$curBreadcrumb .= "&gt; <a href=\"coursereports.php?cid=$cid\">" . _('Course Reports') . "</a> ";
+$curBreadcrumb .= "&gt; <a href=\"coursereports.php?cid=$cid\">" . _('Reports') . "</a> ";
 $placeinhead = '<style>tbody tr:hover, tbody tr:hover > * {background-color:#c1f5ff !important;} h2 {font-size:105%;}</style>';
 $placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/tablesorter.js?v=20261229"></script>';
 
@@ -271,7 +271,7 @@ echo '<div class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
 if ($what === 'myqs') {
     echo '<p>'._('This report scans questions you own for accessibility issues.').' ';
 } else {
-    echo '<p>'._('This report scans items in your course for accessibility issues.').' ';
+    echo '<p>'._('This report scans items in your class for accessibility issues.').' ';
 }
 if (isset($CFG['YouTubeAPIKey'])) {
     echo _('Currently it will only identify images that are missing alt text, some potential question issues that need manual review, and YouTube videos that do not have manual captions. It does not scan videos hosted elsewhere. Some YouTube videos might come back as "Potentially Uncaptioned", which just means we do not know yet; the video will be added to a queue and scanned in the next few days to check if has captions. The report will be updated once we have that information, so check back in a week or so.'). '</p>';
@@ -322,7 +322,7 @@ function outputerrortable($errorlevel) {
         echo '<th>'._('Item Type').'</th>';
         echo '<th>'._('Item').'</th>';
     } else {
-        echo '<th>'._('Times Used').'</th>';
+        echo '<th>'._('Times used').'</th>';
     }
     echo '</tr><thead><tbody>';
     $alt = 0;

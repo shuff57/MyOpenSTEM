@@ -151,7 +151,7 @@ $treedata = buildCourseLinkTree($items, $cid);
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title><?php echo _('Insert Course Link'); ?></title>
+<title><?php echo _('Insert Class Link'); ?></title>
 <script src="<?php echo $staticroot; ?>/javascript/accessibletree.js?v=122222"></script>
 <link rel="stylesheet" href="<?php echo $staticroot; ?>/javascript/accessibletree.css?v=112926" type="text/css" />
 <style>

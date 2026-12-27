@@ -83,7 +83,7 @@ if (isset($_GET['getblocks'])) {
     header('Content-Type: application/json');
     $dest = getDestCourse($_GET['getblocks']);
     if ($dest === false) {
-        echo json_encode(['error' => _('Invalid course')]);
+        echo json_encode(['error' => _('Invalid class')]);
         exit;
     }
     $items = unserialize($dest['itemorder']);
@@ -102,7 +102,7 @@ if (isset($_GET['getitems'])) {
     $dest = getDestCourse($_GET['getitems']);
     $path = $_GET['block'] ?? 'none';
     if ($dest === false || ($path !== 'none' && !preg_match('/^0(-[0-9]+)+$/', $path))) {
-        echo json_encode(['error' => _('Invalid course')]);
+        echo json_encode(['error' => _('Invalid class')]);
         exit;
     }
     $sub = unserialize($dest['itemorder']);
@@ -160,7 +160,7 @@ if (isset($_POST['destcid'])) {
     header('Content-Type: application/json');
     $dest = getDestCourse($_POST['destcid']);
     if ($dest === false) {
-        echo json_encode(['error' => _('Invalid course')]);
+        echo json_encode(['error' => _('Invalid class')]);
         exit;
     }
     $addto = $_POST['addto'] ?? 'none';
@@ -318,10 +318,10 @@ require_once "../header.php";
  <h1><?php echo _('Copy to...'); ?></h1>
 </div>
 <p>
-<label for="destcourse"><?php echo _('Copy to course:'); ?></label><br/>
+<label for="destcourse"><?php echo _('Copy to class:'); ?></label><br/>
 <select id="destcourse">
- <option value=""><?php echo _('Select a course...'); ?></option>
- <option value="<?php echo intval($srccid);?>"><?php echo _('This Course'); ?></option>
+ <option value=""><?php echo _('Select a class...'); ?></option>
+ <option value="<?php echo intval($srccid);?>"><?php echo _('This Class'); ?></option>
  <option disabled>-------------</option>
 <?php
 if (isset($userjson['courseListOrder']['teach'])) {
@@ -338,7 +338,7 @@ foreach ($myCourses as $id => $course) {
 <p>
 <label for="copyinto"><?php echo _('Copy into:'); ?></label>
 <select id="copyinto" disabled>
- <option value="none"><?php echo _('Main course page'); ?></option>
+ <option value="none"><?php echo _('Main class page'); ?></option>
 </select>
 </p>
 <p>
@@ -361,7 +361,7 @@ $(function() {
   var $dest = $("#destcourse"), $into = $("#copyinto"), $place = $("#placeat"),
       $btn = $("#copybtn"), $status = $("#status");
   function resetBlocks() {
-    $into.empty().append($("<option>", {value: "none", text: _("Main course page")}));
+    $into.empty().append($("<option>", {value: "none", text: _("Main class page")}));
   }
   $dest.on("change", function() {
     $status.text("").removeClass("noticetext");
@@ -385,7 +385,7 @@ $(function() {
       $btn.prop("disabled", false);
       if ($place.val() === "after") { loadAfterItems(); }
     }).fail(function() {
-      $status.text(_("Error loading course contents")).addClass("noticetext");
+      $status.text(_("Error loading class contents")).addClass("noticetext");
     });
   });
   // load the items in the chosen block into the "after item" select
@@ -417,7 +417,7 @@ $(function() {
       $after.val(data.items[data.items.length - 1].id);
       $btn.prop("disabled", false);
     }).fail(function() {
-      $status.text(_("Error loading course contents")).addClass("noticetext");
+      $status.text(_("Error loading class contents")).addClass("noticetext");
     });
   }
   $place.on("change", loadAfterItems);

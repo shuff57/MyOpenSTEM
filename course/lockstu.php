@@ -88,11 +88,11 @@ ini_set("max_execution_time", "600");
 				echo "Invalid";
 				exit;
 			}
-			$lockConfirm =  "Are you SURE you want to lock <span class='pii-full-name'>" . Sanitize::encodeStringForDisplay($row[0] . ' '. $row[1]). "</span> (<span class='pii-username'>" . Sanitize::encodeStringForDisplay($row[2]) . "</span>) out of the course?";
+			$lockConfirm =  "Do you want to lock <span class='pii-full-name'>" . Sanitize::encodeStringForDisplay($row[0] . ' '. $row[1]). "</span> (<span class='pii-username'>" . Sanitize::encodeStringForDisplay($row[2]) . "</span>) out of the class? Their work stays."; // and they can be let in again
 		}
 
 		/**** confirmation page body *****/
-		$pagetitle = _('Lock Student Confirmation');
+		$pagetitle = _('Lock out of the class?');
 		require_once "../header.php";
 		echo  "<div class=breadcrumb>$curBreadcrumb</div>";
 		echo "<h1>$pagetitle</h1>";
@@ -111,7 +111,7 @@ ini_set("max_execution_time", "600");
 
 				} else {
 ?>
-		Are you SURE you want to lock the selected students out of the course?
+		They can’t open the class until you let them in again. Their work stays.
 		<ul>
 <?php
 					while ($row = $resultUserList->fetch(PDO::FETCH_NUM)) {
@@ -130,12 +130,12 @@ ini_set("max_execution_time", "600");
 ?>
 
 		<p>
-			<input type=submit name="dolockstu" value="Yes, Lock Out Student">
+			<input type=submit name="dolockstu" value="Lock out">
 <?php
 			if ($calledfrom=='lu') {
-				echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='listusers.php?cid=$cid'\">";
+				echo "<input type=button value=\"Cancel\" class=\"secondarybtn\" onclick=\"window.location='listusers.php?cid=$cid'\">";
 			} else if ($calledfrom=='gb') {
-				echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='gradebook.php?cid=$cid&gbmode=" . Sanitize::encodeUrlParam($_GET['gbmode'] ?? '') . "'\">";
+				echo "<input type=button value=\"Cancel\" class=\"secondarybtn\" onclick=\"window.location='gradebook.php?cid=$cid&gbmode=" . Sanitize::encodeUrlParam($_GET['gbmode'] ?? '') . "'\">";
 			}
 ?>
 		</p>

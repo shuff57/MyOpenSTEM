@@ -78,7 +78,7 @@ function lookupcid() {
 		dataType: "json"
 	}).done(function(res) {
 		if ($.isEmptyObject(res)) {
-			$("#cidlookuperr").text("Course ID not found");
+			$("#cidlookuperr").text("Class ID not found");
 			$("#cidlookupout").hide();
 		} else {
 			$("#cidlookupctc").val(res.id);

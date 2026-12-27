@@ -102,7 +102,7 @@ echo '<div class="pagetitle"><h1>'.$pagetitle.' - '.Sanitize::encodeStringForDis
 require_once '../includes/userlookupform.php';
 generateUserLookupForm(_('Instructor to transfer to:'), 'newowner', $defaultresults = '');
 echo '<p><button class=primary type=submit disabled=true id=transferbtn>'._('Transfer').'</button>';
-echo '<button type=button class="secondarybtn" onclick="window.location=\'../index.php\'">'._('Nevermind').'</button></p>';
+echo '<button type=button class="secondarybtn" onclick="window.location=\'../index.php\'">'._('Cancel').'</button></p>';
 echo '<script>
 function userlookupcallback() {
 	let el = document.getElementById("newowner");

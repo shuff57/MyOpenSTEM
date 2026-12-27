@@ -37,7 +37,7 @@
 		if ($from == 'gb') {
 			echo ' <a href="gradebook.php?cid='.$cid.'">'._('Gradebook').'</a> &gt; ';
 		}
-		echo "Un-use LatePass</div>";
+		echo _('Take back a LatePass').'</div><div class="pagetitle"><h1>'._('Take back a LatePass').'</h1></div>';
 		$stm = $DBH->prepare("SELECT enddate,islatepass FROM imas_exceptions WHERE userid=:userid AND assessmentid=:assessmentid AND itemtype='A' AND assessmentid IN (SELECT id FROM imas_assessments WHERE id=:aid2 AND courseid=:cid)");
 		$stm->execute(array(':userid'=>$userid, ':assessmentid'=>$aid, ':aid2'=>$aid, ':cid'=>$cid));
 		$row = $stm->fetch(PDO::FETCH_ASSOC);
@@ -53,7 +53,7 @@
 				$enddate = $stm->fetchColumn(0);
 				//if it's past original due date and latepass is for less than latepasshrs past now, too late
 				if ($now > $enddate && $row['enddate'] < strtotime("+".$latepasshrs." hours", $now)) {
-					echo '<p>Too late to un-use this LatePass</p>';
+					echo '<p>It is too late to take this LatePass back.</p>';
 				} else {
 					if ($now < $enddate) { //before enddate, return all latepasses
 						$maxLP = max(0,floor(($row['enddate']-$enddate)/($latepasshrs*3600)+.05));
@@ -74,8 +74,7 @@
 							$n = $row['islatepass'];
 						}
 					}
-					printf("<p>Returning %d LatePass", Sanitize::onlyInt($n));
-					echo ($n>1?"es":"")."</p>";
+					printf('<p>'.($n>1 ? _('%d LatePasses are yours again.') : _('%d LatePass is yours again.')).'</p>', Sanitize::onlyInt($n));
 					$stm = $DBH->prepare("UPDATE imas_students SET latepass=latepass+:n WHERE userid=:userid AND courseid=:courseid");
 					$stm->execute(array(':userid'=>$userid, ':courseid'=>$cid, ':n'=>$n));
 				}
@@ -99,7 +98,7 @@
 		$stm->execute(array(':id'=>$aid, ':cid'=>$cid));
 		list($allowlate,$enddate,$startdate,$LPcutoff,$exceptionpenalty,$exceptionpenaltyinterval) =$stm->fetch(PDO::FETCH_NUM) ?: [null,null,null,null,null,null];
 		if ($enddate === null || $enddate === false) {
-			echoSimplePage(_('Invalid assessment ID'), _('Error'));
+			echoSimplePage(_('Invalid assignment ID'), _('Error'));
 			exit;
 		}
 		if ($LPcutoff<$enddate) {
@@ -190,7 +189,7 @@
 		if ($from == 'gb') {
 			echo ' <a href="gradebook.php?cid='.$cid.'">'._('Gradebook').'</a> &gt; ';
 		}
-		echo "Redeem LatePass</div>\n";
+		echo _('Use LatePass')."</div>\n";
 		//$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\"> $coursename</a>\n";
 		//$curBreadcrumb .= " Redeem LatePass\n";
 		//echo "<div class=\"breadcrumb\">$curBreadcrumb</div>";
@@ -198,7 +197,7 @@
 		$stm->execute(array(':id'=>$aid, ':cid'=>$cid));
 		list($allowlate,$enddate,$startdate,$timelimit,$LPcutoff,$aVer,$exceptionpenalty,$exceptionpenaltyinterval) =$stm->fetch(PDO::FETCH_NUM) ?: [null,null,null,null,null,null,null,null];
 		if ($enddate === null || $enddate === false) {
-			echoSimplePage(_('Invalid assessment ID'), _('Error'));
+			echoSimplePage(_('Invalid assignment ID'), _('Error'));
 			exit;
 		}
 		if ($LPcutoff<$enddate) {
@@ -278,70 +277,70 @@
 		}
 
 		if ($latepasses==0) { //shouldn't get here if 0
-			echo "<p>You have no late passes remaining.</p>";
+			echo "<p>You have no LatePasses left.</p>";
 		} else if ($canuselatepass) {
-			echo '<div id="headerredeemlatepass" class="pagetitle"><h1>Redeem LatePass</h1></div>';
+			echo '<div id="headerredeemlatepass" class="pagetitle"><h1>'._('Use LatePass').'</h1></div>';
 			echo "<form method=post action=\"redeemlatepass.php?cid=$cid&aid=$aid\">";
 			if ($allowlate%10>1) {
-			    echo '<p>You may use up to '.Sanitize::onlyInt($allowlate%10-1-$usedlatepasses).' more LatePass(es) on this assessment.</p>';
+			    echo '<p>You may use up to '.Sanitize::onlyInt($allowlate%10-1-$usedlatepasses).' more LatePass(es) on this assignment.</p>';
 			}
-			echo "<p>You have ".Sanitize::encodeStringForDisplay($latepasses)." LatePass(es) remaining.</p>";
+			echo "<p>You have ".Sanitize::encodeStringForDisplay($latepasses)." LatePass(es) left.</p>";
 
 			if ($LPneeded==1) {
 				echo '<p>';
 				if ($limitedByCourseEnd) {
-					echo sprintf("You can redeem one LatePass for an extension up to the course end date, %s. ", stemDate($courseenddate));
+					echo sprintf("One LatePass moves the due date to the end of the class, %s. ", stemDate($courseenddate));
 				} else if ($limitedByLPcutoff) {
-					echo sprintf("You can redeem one LatePass for an extension up to the cutoff date, %s. ", stemDate($LPcutoff));
+					echo sprintf("One LatePass moves the due date to the last date allowed, %s. ", stemDate($LPcutoff));
 				} else {
-					echo "You can redeem one LatePass for a ".Sanitize::encodeStringForDisplay($latepasshrs)." hour extension on this assessment. ";
+					echo "One LatePass moves the due date by ".Sanitize::encodeStringForDisplay($latepasshrs)." hours. ";
 				}
 				echo "</p>";
 				if ($penaltyNotice !== '') {
 					echo '<p class="noticetext">'.$penaltyNotice.'</p>';
 				}
-				echo "<p>Are you sure you want to redeem a LatePass?</p>";
+				echo "<p>Use one now?</p>";
 			} else {
-				echo "<p>Each LatePass gives a ".Sanitize::encodeStringForDisplay($latepasshrs)." hour extension on this assessment. ";
+				echo "<p>Each LatePass moves the due date by ".Sanitize::encodeStringForDisplay($latepasshrs)." hours. ";
 				if ($limitedByCourseEnd) {
-					echo sprintf("You would need %d LatePasses to reopen this assignment up to the course end date, %s. ", $LPneeded, stemDate($courseenddate));
+					echo sprintf("It takes %d LatePasses to open this assignment again, until the end of the class, %s. ", $LPneeded, stemDate($courseenddate));
 				} else if ($limitedByLPcutoff) {
-					echo sprintf("You would need %d LatePasses to reopen this assignment up to the cutoff date, %s. ", $LPneeded, stemDate($LPcutoff));
+					echo sprintf("It takes %d LatePasses to open this assignment again, until the last date allowed, %s. ", $LPneeded, stemDate($LPcutoff));
 				} else {
-					echo "You would need $LPneeded LatePasses to reopen this assignment. ";
+					echo "It takes $LPneeded LatePasses to open this assignment again. ";
 				}
 				echo "</p>";
 				if ($penaltyNotice !== '') {
 					echo '<p class="noticetext">'.$penaltyNotice.'</p>';
 				}
-				echo "<p>Are you sure you want to redeem $LPneeded LatePasses?</p>";
+				echo "<p>Use $LPneeded now?</p>";
 			}
 			if ($timelimitstatus=='started') {
-				echo '<p class="noticetext">'._('Reminder: You have already started this assessment, and it has a time limit.  Using a LatePass does <b>not</b> extend or pause the time limit, only the due date.').'</p>';
+				echo '<p class="noticetext">'._('Reminder: You have already started this assignment, and it has a time limit.  Using a LatePass does <b>not</b> extend or pause the time limit, only the due date.').'</p>';
 			} else if ($timelimitstatus=='expired') {
-				echo '<p class="noticetext">'._('Your time limit has expired on this assessment.  Using a LatePass does <b>not</b> extend the time limit, so there is no reason to use a LatePass.').'</p>';
+				echo '<p class="noticetext">'._('Your time limit has expired on this assignment.  Using a LatePass does <b>not</b> extend the time limit, so there is no reason to use a LatePass.').'</p>';
 			} else if ($timelimitstatus=='outofattempts') {
 				echo '<p class="noticetext">'._('You have used all your attempts on this question.  Using a LatePass does <b>not</b> add another attempt, so there is no reason to use a LatePass.').'</p>';
 			}
 			echo '<p><input type="hidden" name="confirm" value="true" />';
 			echo '<input type="hidden" name="from" value="'.Sanitize::encodeStringForDisplay($from).'" />';
 			if ($timelimitstatus!='expired') {
-				echo "<input type=submit value=\"Yes, Redeem LatePass(es)\"/>";
+				echo "<input type=submit value=\"Use LatePass\"/>";
 			}
 			if ($from=='ltitimelimit') {
-				echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='../bltilaunch.php?accessibility=ask'\"/>";
+				echo "<input type=button value=\"Cancel\" class=\"secondarybtn\" onclick=\"window.location='../bltilaunch.php?accessibility=ask'\"/>";
 			} else if ($from=='gb') {
-				echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='gradebook.php?cid=$cid'\"/>";
+				echo "<input type=button value=\"Cancel\" class=\"secondarybtn\" onclick=\"window.location='gradebook.php?cid=$cid'\"/>";
 			} else if ((!isset($_SESSION['ltiitemtype']) || $_SESSION['ltiitemtype']!=0)) {
-				echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='course.php?cid=$cid'\"/>";
+				echo "<input type=button value=\"Cancel\" class=\"secondarybtn\" onclick=\"window.location='course.php?cid=$cid'\"/>";
 			} else if (isset($_SESSION['ltiitemver']) && $_SESSION['ltiitemver'] > 1) {
-				echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='../assess2/?cid=$cid&aid={$_SESSION['ltiitemid']}'\"/>";
+				echo "<input type=button value=\"Cancel\" class=\"secondarybtn\" onclick=\"window.location='../assess2/?cid=$cid&aid={$_SESSION['ltiitemid']}'\"/>";
 			} else {
-				echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='../assessment/showtest.php?cid=$cid&id={$_SESSION['ltiitemid']}'\"/>";
+				echo "<input type=button value=\"Cancel\" class=\"secondarybtn\" onclick=\"window.location='../assessment/showtest.php?cid=$cid&id={$_SESSION['ltiitemid']}'\"/>";
 			}
 			echo "</p></form>";
 		} else {
-			echo "<p>You are not allowed to use additional latepasses on this assessment.</p>";
+			echo "<p>You cannot use another LatePass on this assignment.</p>";
 		}
 		require_once "../footer.php";
 	}

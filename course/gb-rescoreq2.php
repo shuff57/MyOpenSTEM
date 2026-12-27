@@ -51,7 +51,7 @@ if (isset($_POST['go'])) {
 } else {
 	require_once "../header.php";
 	echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=".Sanitize::courseId($cid)."\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-	echo "&gt; <a href=\"addquestions2.php?cid=$cid&aid=$aid\">"._('Add/Remove Questions')."</a> ";
+	echo "&gt; <a href=\"addquestions2.php?cid=$cid&aid=$aid\">"._('Questions')."</a> ";
 	echo "&gt; "._('Regrade Question').'</div>';
 
 	echo '<div id="headergb-rescoreq" class="pagetitle"><h1>'._('Regrade Question').'</h1></div>';
@@ -61,7 +61,7 @@ if (isset($_POST['go'])) {
 
 	echo '<p>'._('This will allow you rescore this question. ');
 	echo _('This is intended to be used after fixing a bug in the question code. ').'</p>';
-	echo '<p>'._('This page will re-submit the student\'s answer to this question, scoring it as if it was their first try on that version. This will be repeated for all versions of the assessment or question.');
+	echo '<p>'._('This page will re-submit the student\'s answer to this question, scoring it as if it was their first try on that version. This will be repeated for all versions of the assignment or question.');
 	echo '</p><p>'._('This process will wipe out all record of other tries the student made on this question, and reset their try count to 1 on this question. ').'</p>';
 
 	echo '<p>'._('Which try from the student do you want to resubmit?').'<br/>';
@@ -70,7 +70,7 @@ if (isset($_POST['go'])) {
 	echo ' <label><input type=radio name=vertouse value=1 /> ';
 	echo _('The last try. Recommended for multi-part questions, to preserve the score on working parts.').'</label></p>';
 
-	echo '<p>'._('Are you SURE you want to proceed?').'</p>';
+	echo '<p>'._('Are you sure you want to proceed?').'</p>';
 	echo '<p><button type="submit">'._('Rescore Question').'</button></p>';
 	echo '</form>';
 

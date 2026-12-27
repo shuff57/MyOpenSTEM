@@ -22,10 +22,10 @@ if (isset($_POST['mathdisp'])) {
 		echo '<input type="button" onclick="parent.GB_hide()" value="'._('Done').'" />';
 	}
 } else {
-	echo '<div id="headerforms" class="pagetitle"><h1>'._('User Preferences').'</h1></div>';
+	echo '<div id="headerforms" class="pagetitle"><h1>'._('User preferences').'</h1></div>';
 	echo "<form id=\"pageform\" enctype=\"multipart/form-data\" method=post action=\"$action\">\n";
 	showUserPrefsForm();
-	echo "<div class=submit><input type=submit value='Update Info'></div>\n";
+	echo "<div class=submit><input type=submit value='Save'></div>\n";
 	echo "</form>\n";
     echo '<script>function doSubmit() { document.getElementById("pageform").submit(); parent.$("#GB_footer button.primary").hide();}</script>';
 }

@@ -279,14 +279,13 @@ require_once __DIR__."/../includes/checkdata.php";
 	}
 
 
-	$pagetitle = _("Manage Exceptions");
+	$pagetitle = _("Give more time");
 	$placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js\"></script>";
 	$placeinhead .= '<style type="text/css">
 	   fieldset { margin-bottom: 10px;}
 	   fieldset legend {font-weight: bold;}
 	   span.form { float:none; display: inline-block; width: 140px;}
 	   span.formright { float:none; width: auto; display: inline-block;}
-	   fieldset.split { float:left; }
 	   .optionlist p.list { margin: 7px 0 7px 0; padding: 0 0 0 20px; text-indent: -25px;}
 	   </style>';
 	$placeinhead .= '<script>
@@ -308,7 +307,7 @@ require_once __DIR__."/../includes/checkdata.php";
         });
 		$("form").on("submit", function(e) {
 			if ($("input[name=forceclear]").prop("checked")) {
-				if (!confirm("'._('WARNING! You are about to clear student attempts, deleting their grades. This cannot be undone. Are you SURE you want to do this?').'")) {
+				if (!confirm("'._('Delete these students’ answers and scores? This cannot be undone.').'")) {
 					e.preventDefault();
 					return false;
 				}
@@ -324,7 +323,7 @@ require_once __DIR__."/../includes/checkdata.php";
         echo " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
     }
     if ($calledfrom=='lu') {
-		echo "<a href=\"listusers.php?cid=$cid\">" . _('Roster') . "</a> &gt; " . _('Manage Exceptions') . "</div>\n";
+		echo "<a href=\"listusers.php?cid=$cid\">" . _('Students') . "</a> &gt; " . _('Give more time') . "</div>\n";
 	} else if ($calledfrom=='gb' || $calledfrom == 'isolateassess') {
 		echo "<a href=\"gradebook.php?cid=$cid";
 		if (isset($_GET['uid'])) {
@@ -333,12 +332,12 @@ require_once __DIR__."/../includes/checkdata.php";
         echo "\">" . _('Gradebook') . "</a> &gt; ";
         if ($calledfrom == 'isolateassess') {
             $aid = Sanitize::onlyInt($_GET['aid']);
-            echo '<a href="isolateassessgrade.php?cid='.$cid.'&aid='.$aid.'">'._('View Scores').'</a> &gt; ';
+            echo '<a href="isolateassessgrade.php?cid='.$cid.'&aid='.$aid.'">'._('Results').'</a> &gt; ';
 	}
-        echo " " . _('Manage Exceptions') . "</div>\n";
+        echo " " . _('Give more time') . "</div>\n";
 	}
 
-	echo '<div id="headermassexception" class="pagetitle"><h1>' . _('Manage Exceptions') . '</h1></div>';
+	echo '<div id="headermassexception" class="pagetitle"><h1>' . _('Give more time') . '</h1></div>';
 	if ($calledfrom=='lu') {
 		$formtag = "<form method=post action=\"listusers.php?cid=$cid&massexception=1\" id=\"qform\">\n";
 	} else if ($calledfrom=='gb') {
@@ -362,12 +361,12 @@ require_once __DIR__."/../includes/checkdata.php";
 		if (empty($_POST['checked'])) {
 			echo "<p>" . _('No students selected.') . "</p>";
 			if ($calledfrom=='lu') {
-				echo "<a href=\"listusers.php?cid=$cid\">" . _('Try Again') . "</a>\n";
+				echo "<a href=\"listusers.php?cid=$cid\">" . _('Try again') . "</a>\n";
 			} else if ($calledfrom=='gb') {
-				echo "<a href=\"gradebook.php?cid=$cid\">" . _('Try Again') . "</a>\n";
+				echo "<a href=\"gradebook.php?cid=$cid\">" . _('Try again') . "</a>\n";
 			} else if ($calledfrom == 'isolateassess') {
                 $aid = Sanitize::onlyInt($_GET['aid']);
-                echo "<a href=\"isolateassessgrade.php?cid=$cid&aid=$aid\">" . _('Try Again') . "</a>\n";
+                echo "<a href=\"isolateassessgrade.php?cid=$cid&aid=$aid\">" . _('Try again') . "</a>\n";
 			}
 			require_once "../footer.php";
 			exit;
@@ -381,7 +380,6 @@ require_once __DIR__."/../includes/checkdata.php";
 		$isall = true;
 		$formtag .= "<input type=hidden name=\"ca\" value=\"1\"/>";
 	}
-    echo $formtag;
 
 	if (isset($_GET['uid']) || count($_POST['checked'])==1) {
 		$stm = $DBH->prepare("SELECT iu.LastName,iu.FirstName,istu.section FROM imas_users AS iu JOIN imas_students AS istu ON iu.id=istu.userid WHERE iu.id=:id AND istu.courseid=:courseid");
@@ -391,11 +389,11 @@ require_once __DIR__."/../includes/checkdata.php";
 			echo _("Invalid user");
 			exit;
 		}
-		echo "<h1><span class='pii-full-name'>" . Sanitize::encodeStringForDisplay($row[0]) . ", " . Sanitize::encodeStringForDisplay($row[1]) . '</span>';
+		echo '<p class="stem-state">' . sprintf(_('For %s'), "<strong class='pii-full-name'>" . Sanitize::encodeStringForDisplay($row[1] . ' ' . $row[0]) . '</strong>');
 		if ($row[2]!='') {
-			echo ' <span class="small">(' . sprintf(_('Section: %s'), Sanitize::encodeStringForDisplay($row[2])) . ')</span>';
+			echo ', ' . sprintf(_('section %s'), Sanitize::encodeStringForDisplay($row[2]));
 		}
-		echo "</h1>";
+		echo "</p>";
 	}
 	$query = "(SELECT ie.id AS eid,iu.LastName,iu.FirstName,ia.name as itemname,iu.id AS userid,ia.id AS itemid,ie.startdate,ie.enddate,ie.waivereqscore,ie.exceptionpenalty,ie.exceptionpenaltyinterval,ie.exceptionpenaltyscope,ie.timeext,ie.attemptext,ie.islatepass,ie.itemtype,ie.is_lti,ia.tutoredit FROM imas_exceptions AS ie,imas_users AS iu,imas_assessments AS ia ";
 	$query .= "WHERE ie.itemtype='A' AND ie.assessmentid=ia.id AND ie.userid=iu.id AND ia.courseid=:courseid AND iu.id IN ($tolist) ) ";
@@ -410,11 +408,11 @@ require_once __DIR__."/../includes/checkdata.php";
 	$stm->execute(array(':courseid'=>$cid, ':courseid2'=>$cid));
 	$existingexceptions = $stm->fetchAll(PDO::FETCH_ASSOC);
 
-	echo '<h2>'._("Existing Exceptions").'</h2>';
-	echo '<fieldset><legend>'._("Existing Exceptions").'</legend>';
+	ob_start(); // what was given before stands under the form that gives more
 	if (count($existingexceptions)>0) {
-		//echo "<h3>Existing Exceptions</h3>";
-		echo _("Select exceptions to clear.") . " ";
+		echo $formtag;
+		echo '<fieldset><legend>'._("Extra time already given").'</legend>';
+		echo _("Tick what you want to take back.") . " ";
 		echo _('Check:') . ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'clears[]\',true)">' . _('All') . '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'clears[]\',false)">' . _('None') . '</button>. ';
 
 		echo '<ul>';
@@ -438,7 +436,7 @@ require_once __DIR__."/../includes/checkdata.php";
 					if ($row['startdate'] == $row['enddate']) {
 						echo _('(no date override)');
 					} else {
-						echo Sanitize::encodeStringForDisplay("($sdate - $edate)");
+						echo Sanitize::encodeStringForDisplay(sprintf(_('(opens %1$s, due %2$s)'), $sdate, $edate));
 					}
 				} else if ($row['itemtype']=='F') {
 					echo Sanitize::encodeStringForDisplay(sprintf(_('(PostBy: %s, ReplyBy: %s)'), $sdate, $edate));
@@ -472,7 +470,7 @@ require_once __DIR__."/../includes/checkdata.php";
                     echo ')</i>';
                 }
                 if ($row['attemptext'] > 0) {
-                    echo ' <i>('.sprintf(_('%d additional versions'), $row['attemptext']).')</i>';
+                    echo ' <i>('.sprintf(_('%d more times'), $row['attemptext']).')</i>';
                 }
 				if ($row['islatepass']>0) {
 					echo ' <i>('._('LatePass').')</i>';
@@ -515,7 +513,7 @@ require_once __DIR__."/../includes/checkdata.php";
 					if ($row['startdate'] == $row['enddate']) {
 						$assessarr[$row['eid']] .= _('(no date override)');
 					} else {
-						$assessarr[$row['eid']] .= "($sdate - $edate)";
+						$assessarr[$row['eid']] .= sprintf(_('(opens %1$s, due %2$s)'), $sdate, $edate);
 					}
 				} else if ($row['itemtype']=='F') {
 					$assessarr[$row['eid']] .= sprintf(_('(PostBy: %s, ReplyBy: %s)'), $sdate, $edate);
@@ -550,7 +548,7 @@ require_once __DIR__."/../includes/checkdata.php";
                     $notesarr[$row['eid']] .= ')';
                 }
                 if ($row['attemptext'] > 0) {
-                    $notesarr[$row['eid']] .= ' ('.sprintf(_('%d additional versions'), $row['attemptext']).')';
+                    $notesarr[$row['eid']] .= ' ('.sprintf(_('%d more times'), $row['attemptext']).')';
                 }
 				if ($row['islatepass']>0) {
 					$notesarr[$row['eid']] .= ' ('._('LatePass').')';
@@ -571,14 +569,10 @@ require_once __DIR__."/../includes/checkdata.php";
 		}
 		echo '</ul>';
 
-		echo "<input type=submit value=\"" . _('Record Changes') . "\" />";
-	} else {
-		echo "<p>" . _('No exceptions currently exist for the selected students.') . "</p>";
+		echo '<button type="submit">' . _('Take back') . '</button>';
+		echo '</fieldset></form>';
 	}
-	echo '</fieldset>';
-    //start new form for new exceptions
-    echo '</form>';
-    echo str_replace('qform','qform2',$formtag);
+	$stemGiven = ob_get_clean();
 	$stm = $DBH->prepare("SELECT latepass FROM imas_students WHERE courseid=:courseid AND userid IN ($tolist)");
 	$stm->execute(array(':courseid'=>$cid));
 	$row = $stm->fetch(PDO::FETCH_NUM);
@@ -589,11 +583,11 @@ require_once __DIR__."/../includes/checkdata.php";
 		if ($row[0]>$lpmax) { $lpmax = $row[0];}
 	}
 	if (count($_POST['checked'])<2) {
-		$lpmsg = sprintf(_('This student has %d latepasses.'), $lpmin);
+		$lpmsg = sprintf(_('This student has %d LatePasses.'), $lpmin);
 	} else if ($lpmin==$lpmax) {
-		$lpmsg = sprintf(_('These students all have %d latepasses.'), $lpmin);
+		$lpmsg = sprintf(_('These students have %d LatePasses each.'), $lpmin);
 	} else {
-		$lpmsg = sprintf(_('These students have %d-%d latepasses.'), $lpmin, $lpmax);
+		$lpmsg = sprintf(_('These students have %d to %d LatePasses.'), $lpmin, $lpmax);
     }
     $forumarr = array();
     if (!isset($tutorid)) {
@@ -620,73 +614,14 @@ require_once __DIR__."/../includes/checkdata.php";
 			$isDateByLTI = true;
 		}
 	}
-	if (count($forumarr)>0 && count($assessarr)>0) {
-		$fclass = ' class="split"';
-	} else {
-		$fclass = '';
-	}
-
-	//echo "<h3>Make New Exception</h3>";
-	echo '<h2>'._("Make New Exception").'</h2>';
+	echo str_replace('qform','qform2',$formtag);
 	if ($isDateByLTI) {
-		echo '<p class="noticetext">' . _('Note: You have opted to allow your LMS to set assessment dates.') . ' ';
+		echo '<p class="noticetext">' . _('Note: You have opted to allow your LMS to set assignment dates.') . ' ';
 		echo _('If you need to give individual students different due dates, you should do so in your LMS, not here, as the date from the LMS will be given priority.') . ' ';
-		echo _('Only create a manual exception here if it is for a special purpose, like waiving a prerequisite.') . '</p>';
+		echo _('Give more time here only for a special purpose, such as opening work before what comes first is done.') . '</p>';
 	}
-	echo '<fieldset class="optionlist"><legend>'._("Exception Options").'</legend>';
-	echo '<p class="list"><input type="checkbox" name="eatlatepass" id="eatlatepass"> <label for="eatlatepass" id="dl">' . _('Deduct LatePass(es) from each student:') . '</label> <input type="number" min="0" max="999" name="latepassn" size="2" value="1" aria-labelledby="dl"/>. '.Sanitize::encodeStringForDisplay($lpmsg).'</p>';
-	echo '<p class="list"><label><input type="checkbox" name="sendmsg"/> ' . _('Send message to these students?') . '</label></p>';
-	echo '<p>' . _('For assessments:') . '</p>';
-	if ($courseUIver < 2) {
-		echo '<p class="list"><label><input type="checkbox" name="forceregen"/> ' . _('Force student to work on new versions of all questions?') . ' ';
-		echo _('Students will keep any scores earned, but must work new versions of questions to improve score.') . ' <i>' . _('Do not use with group assessments') . '</i>.</label></p>';
-	}
-	echo '<p class="list"><label><input type="checkbox" name="forceclear"/> ' . _('Clear students\' attempts?') . ' ';
-	echo sprintf(_('Students will %snot%s keep any scores earned, and must rework all problems.'), '<b>', '</b>');
-	echo '<span style="display:none" class="noticetext" id="forceclearwarn">';
-	echo '<br/>' . _('Warning: this will delete the students\' attempts and grades for these assessments.') . '</span></label>';
-	echo '</p>';
-	echo '<p class="list"><label><input type="checkbox" name="waivereqscore"/> ' . _('Waive "show based on an another assessment" requirements, if applicable') . '.</label></p>';
-	echo '<p class="list"><label><input type="checkbox" name="waiveworkcutoff"/> ' . _('Waive "add work cutoff", if applicable') . '.</label></p>';
-    echo '<p class="list"><label><input type="checkbox" name="overridepenalty"/> ' . _('Override default exception/LatePass penalty.') . '</label>  ' . _('Deduct') . '
-    	<select name="newpenaltytype" id="newpenaltytype" aria-label="'. _('exception penalty type') .'">
-		<option value="fixed">' . _('fixed') . '</option><option value="increasing">' . _('increasing') . '</option>
-		</select>
-    	<input type="number" min="0" max="100" name="newpenalty" size="3" value="0" aria-label="'. _('exception penalty percent') . '"/>%
-    	<span id="newpenaltyintervalwrap" style="display:none">' . _('per') . ' <input type="number" min="0" max="999" name="newpenaltyinterval" size="4" value="24" aria-label="'. _('exception penalty hours per increment').'"/> ' . _('hours') . '</span>
-    	' . _('for questions done while in exception.') . '<br/><label><input type="checkbox" name="alsolatepass"/> ' . _('Also apply to questions done in LatePass.') . '</label></p>';
-    if ($courseUIver > 1) {
-        echo '<p class="list"><label><input type="checkbox" name="timelimitext"/> ' . _('If time limit is active or expired, allow additional time:') . '</label> <label><input type=number min=0 max=99999 size=2 name="timelimitextmin" value="0"> ' . _('additional minutes.') . '</label>
-        <span class="small" id="timelimitinfo" style="display:none"><br>' . _('Only applies to the most recent attempt. Be aware that depending on your settings, students may have already been shown the answers.') . '
-        <br>' . _('To give more time in advance, do not use this, use a Time Limit Multiplier (in the Roster, click the student\'s name).') . '</span></p>';
-        echo '<p class="list"><label><input type="checkbox" name="attemptext" /> ' . _('Allow student additional versions:') . '</label> <label><input type=number min=0 max=999 size=2 name="attemptextnum" value="0"> ' . _('Additional versions') . '</label></p>';
-    }
-    echo '</fieldset>';
-
-
 	if (count($assessarr)>0) {
-		echo '<fieldset'.$fclass.'><legend>'._("New Assessment Exception").'</legend>';
-
-		$now = time();
-		$wk = $now + 7*24*60*60;
-		$sdate = tzdate("m/d/Y",$now);
-		$edate = tzdate("m/d/Y",$wk);
-		$stime = tzdate("g:i a",$now);
-		$hr = floor($coursedeftime/60)%12;
-		$min = $coursedeftime%60;
-		$am = ($coursedeftime<12*60)?'am':'pm';
-		$etime = (($hr==0)?12:$hr).':'.(($min<10)?'0':'').$min.' '.$am;
-		//$etime = tzdate("g:i a",$wk);
-		echo "<span class=form>" . _('Available After:') . "</span><span class=formright>";
-		echo "<input type=text class=dateinput name=sdate value=\"$sdate\" aria-label=\"" . _('available after date') . "\">\n";
-		echo "<button type=\"button\" class=\"linkbutton\" onClick=\"displayDatePicker('sdate', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"" . _('Calendar') . "\"/></button>\n";
-		echo _('at') . " <input type=text class=timeinput name=stime value=\"$stime\" aria-label=\"" . _('available after time') . "\"></span><BR class=form>\n";
-
-		echo "<span class=form>" . _('Available Until:') . "</span><span class=formright><input type=text class=dateinput name=edate value=\"$edate\" aria-label=\"" . _('available until date') . "\">\n";
-		echo "<button type=\"button\" class=\"linkbutton\" onClick=\"displayDatePicker('edate', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"" . _('Calendar') . "\"/></button>\n";
-		echo _('at') . " <input type=text class=timeinput name=etime value=\"$etime\" aria-label=\"" . _('available until time') . "\"></span><BR class=form>\n";
-
-		echo _("Set Exception for assessments:") . " ";
+		echo '<fieldset class="stem-more-time"><legend>'._("Which assignments?").'</legend>';
 		echo _('Check:') . ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform2\',\'addexc[]\',true)">' . _('All') . '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform2\',\'addexc[]\',false)">' . _('None') . '</button>. ';
 
 		echo '<ul class="nomark">';
@@ -699,12 +634,62 @@ require_once __DIR__."/../includes/checkdata.php";
 			echo "/>" . Sanitize::encodeStringForDisplay($val) . "</label></li>";
 		}
 		echo '</ul>';
-		echo "<input type=submit value=\"" . _('Record Changes') . "\" />";
 		echo '</fieldset>';
+
+		$now = time();
+		$wk = $now + 7*24*60*60;
+		$sdate = tzdate("m/d/Y",$now);
+		$edate = tzdate("m/d/Y",$wk);
+		$stime = tzdate("g:i a",$now);
+		$hr = floor($coursedeftime/60)%12;
+		$min = $coursedeftime%60;
+		$am = ($coursedeftime<12*60)?'am':'pm';
+		$etime = (($hr==0)?12:$hr).':'.(($min<10)?'0':'').$min.' '.$am;
+		//$etime = tzdate("g:i a",$wk);
+		echo "<span class=form>" . _('New due date') . "</span><span class=formright><input type=text class=dateinput name=edate value=\"$edate\" aria-label=\"" . _('new due date') . "\">\n";
+		echo "<button type=\"button\" class=\"linkbutton\" onClick=\"displayDatePicker('edate', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"" . _('Calendar') . "\"/></button>\n";
+		echo _('at') . " <input type=text class=timeinput name=etime value=\"$etime\" aria-label=\"" . _('new due time') . "\"></span><BR class=form>\n";
+
 	}
 
+	echo '<details class="stem-more-options"><summary>'._("More options").'</summary><div class="optionlist">';
+	if (count($assessarr)>0) {
+		echo "<span class=form>" . _('Opens') . "</span><span class=formright>";
+		echo "<input type=text class=dateinput name=sdate value=\"$sdate\" aria-label=\"" . _('opens on date') . "\">\n";
+		echo "<button type=\"button\" class=\"linkbutton\" onClick=\"displayDatePicker('sdate', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"" . _('Calendar') . "\"/></button>\n";
+		echo _('at') . " <input type=text class=timeinput name=stime value=\"$stime\" aria-label=\"" . _('opens at time') . "\"></span><BR class=form>\n";
+
+	}
+	echo '<p class="list"><input type="checkbox" name="eatlatepass" id="eatlatepass"> <label for="eatlatepass" id="dl">' . _('Take LatePasses from each student:') . '</label> <input type="number" min="0" max="999" name="latepassn" size="2" value="1" aria-labelledby="dl"/>. '.Sanitize::encodeStringForDisplay($lpmsg).'</p>';
+	echo '<p class="list"><label><input type="checkbox" name="sendmsg"/> ' . _('Send a message about it') . '</label></p>';
+	if ($courseUIver < 2) {
+		echo '<p class="list"><label><input type="checkbox" name="forceregen"/> ' . _('Force student to work on new versions of all questions?') . ' ';
+		echo _('Students will keep any scores earned, but must work new versions of questions to improve score.') . ' <i>' . _('Do not use with group assignments') . '</i>.</label></p>';
+	}
+	echo '<p class="list"><label><input type="checkbox" name="forceclear"/> ' . _('Clear their answers so they start again.') . ' ';
+	echo _('Their scores on these assignments are deleted.');
+	echo '<span style="display:none" class="noticetext" id="forceclearwarn">';
+	echo '<br/>' . _('This cannot be undone.') . '</span></label>';
+	echo '</p>';
+	echo '<p class="list"><label><input type="checkbox" name="waivereqscore"/> ' . _('Open it even if the work before it is not done') . '</label></p>';
+	echo '<p class="list"><label><input type="checkbox" name="waiveworkcutoff"/> ' . _('Let them add written work after the cutoff') . '</label></p>';
+    echo '<p class="list"><label><input type="checkbox" name="overridepenalty"/> ' . _('Use a different late penalty.') . '</label>  ' . _('Take off') . '
+    	<select name="newpenaltytype" id="newpenaltytype" aria-label="'. _('late penalty type') .'">
+		<option value="fixed">' . _('fixed') . '</option><option value="increasing">' . _('increasing') . '</option>
+		</select>
+    	<input type="number" min="0" max="100" name="newpenalty" size="3" value="0" aria-label="'. _('late penalty percent') . '"/>%
+    	<span id="newpenaltyintervalwrap" style="display:none">' . _('per') . ' <input type="number" min="0" max="999" name="newpenaltyinterval" size="4" value="24" aria-label="'. _('late penalty hours per step').'"/> ' . _('hours') . '</span>
+    	' . _('for questions done in the extra time.') . '<br/><label><input type="checkbox" name="alsolatepass"/> ' . _('Also for questions done with a LatePass.') . '</label></p>';
+    if ($courseUIver > 1) {
+        echo '<p class="list"><label><input type="checkbox" name="timelimitext"/> ' . _('Add time to a time limit that is running or has ended:') . '</label> <label><input type=number min=0 max=99999 size=2 name="timelimitextmin" value="0"> ' . _('more minutes') . '</label>
+        <span class="small" id="timelimitinfo" style="display:none"><br>' . _('This changes the latest try only. Students may have seen the answers already.') . '
+        <br>' . _('To give more time before they start, use the time limit multiplier (on the Students page, choose Reset password or edit details beside the student\'s name).') . '</span></p>';
+        echo '<p class="list"><label><input type="checkbox" name="attemptext" /> ' . _('Let them take it again:') . '</label> <label><input type=number min=0 max=999 size=2 name="attemptextnum" value="0"> ' . _('more times') . '</label></p>';
+    }
+	echo '</div></details>';
+
 	if (count($forumarr)>0) {
-		echo '<fieldset'.$fclass.'><legend>'._("New Forum Exception").'</legend>';
+		echo '<details class="stem-more-options"'.(count($assessarr)>0 ? '' : ' open').'><summary>'._("Forum due dates").'</summary>';
 
 		$now = time();
 		$wk = $now + 7*24*60*60;
@@ -716,22 +701,21 @@ require_once __DIR__."/../includes/checkdata.php";
 		$pbtime = (($hr==0)?12:$hr).':'.(($min<10)?'0':'').$min.' '.$am;
 		$rbtime = $pbtime;
 		//$etime = tzdate("g:i a",$wk);
-		echo '<span class="form"><label for="forumitemtype">' . _('Exception type') . '</label>:</span><span class="formright"><select name="forumitemtype" id="forumitemtype">';
-		echo '<option value="F" checked">' . _('Override Post By and Reply By') . '</option>';
-		echo '<option value="P" checked">' . _('Override Post By only') . '</option>';
-		echo '<option value="R" checked">' . _('Override Reply By only') . '</option></select></span><br class="form"/>';
+		echo '<span class="form"><label for="forumitemtype">' . _('What to change') . '</label>:</span><span class="formright"><select name="forumitemtype" id="forumitemtype">';
+		echo '<option value="F">' . _('Post by and reply by dates') . '</option>';
+		echo '<option value="P">' . _('Post by date only') . '</option>';
+		echo '<option value="R">' . _('Reply by date only') . '</option></select></span><br class="form"/>';
 
-		echo "<span class=form>" . _('Post By:') . "</span><span class=formright><input type=text class=dateinput name=pbdate value=\"$pbdate\" aria-label=\"" . _('post by date') . "\">\n";
+		echo "<span class=form>" . _('Post by') . "</span><span class=formright><input type=text class=dateinput name=pbdate value=\"$pbdate\" aria-label=\"" . _('post by date') . "\">\n";
 		echo "<button type=\"button\" class=\"linkbutton\" onClick=\"displayDatePicker('pbdate', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"" . _('Calendar') . "\"/></button>\n";
 		echo _('at') . " <input type=text class=timeinput name=pbtime value=\"$pbtime\" aria-label=\"" . _('post by time') . "\"></span><BR class=form>\n";
 
-		echo "<span class=form>" . _('Reply By:') . "</span><span class=formright><input type=text class=dateinput name=rbdate value=\"$rbdate\" aria-label=\"" . _('reply by date') . "\">\n";
+		echo "<span class=form>" . _('Reply by') . "</span><span class=formright><input type=text class=dateinput name=rbdate value=\"$rbdate\" aria-label=\"" . _('reply by date') . "\">\n";
 		echo "<button type=\"button\" class=\"linkbutton\" onClick=\"displayDatePicker('rbdate', this); return false\"><img src=\"$staticroot/img/cal.svg\" alt=\"" . _('Calendar') . "\"/></button>\n";
 		echo _('at') . " <input type=text class=timeinput name=rbtime value=\"$rbtime\" aria-label=\"" . _('reply by time') . "\"></span><BR class=form>\n";
 
 
 
-		echo _("Set Exception for forums:") . " ";
 		echo _('Check:') . ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform2\',\'addfexc[]\',true)">' . _('All') . '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform2\',\'addfexc[]\',false)">' . _('None') . '</button>. ';
 
 		echo '<ul class="nomark">';
@@ -743,14 +727,13 @@ require_once __DIR__."/../includes/checkdata.php";
 			echo "/>" . Sanitize::encodeStringForDisplay($val) . "</label></li>";
 		}
 		echo '</ul>';
-		echo "<input type=submit value=\"" . _('Record Changes') . "\" />";
-		echo '</fieldset>';
+		echo '</details>';
 	}
 
-
+	echo '<p><input type=submit value="' . _('Save') . '"></p>';
 
 	if (!isset($_GET['uid']) && count($_POST['checked'])>1) {
-		echo '<fieldset><legend>'._("Students Selected").'</legend>';
+		echo '<fieldset><legend>'._("Students you ticked").'</legend>';
 		//echo "<h3>Students Selected</h3>";
 		$stm = $DBH->prepare("SELECT iu.LastName,iu.FirstName FROM imas_users AS iu 
 			JOIN imas_students AS istu ON istu.userid=iu.id 
@@ -768,6 +751,7 @@ require_once __DIR__."/../includes/checkdata.php";
 		echo '</fieldset>';
 	}
 	echo '</form>';
+	echo $stemGiven;
 	require_once "../footer.php";
 	exit;
 

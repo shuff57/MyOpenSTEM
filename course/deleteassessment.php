@@ -4,6 +4,7 @@
 
 /*** master php includes *******/
 require_once "../init.php";
+require_once "../includes/stemconfirm.php";
 require_once "delitembyid.php";
 
 /*** pre-html data manipulation, including function code *******/
@@ -11,14 +12,14 @@ require_once "delitembyid.php";
 //set some page specific variables and counters
 $overwriteBody = 0;
 $body = "";
-$pagetitle = _("Delete Assessment");
+$pagetitle = _("Delete assignment");
 
 if (!(isset($teacherid))) {
 	$overwriteBody = 1;
-	$body = _("You need to log in as a teacher to access this page");
+	$body = _("You need to sign in as a teacher to access this page");
 } elseif (!(isset($_GET['cid']))) {
 	$overwriteBody = 1;
-	$body = _("You need to access this page from the link on the course page");
+	$body = _("You need to access this page from the link on the class page");
 } elseif (!isset($_REQUEST['remove']) || !isset($_GET['id']) || !isset($_GET['block'])) {
 	$overwriteBody = 1;
 	$body = "You need to access this page from the link on the course page";
@@ -26,7 +27,7 @@ if (!(isset($teacherid))) {
 	$cid = Sanitize::courseId($_GET['cid']);
 	$block = Sanitize::stripHtmlTags($_GET['block']);
 	$aid = Sanitize::onlyInt($_GET['id']);
-	$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; "._("Delete Assessment");
+	$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; "._("Delete assignment");
 
 	if (isset($_POST['remove']) && $_POST['remove']=="really") {
 		$DBH->beginTransaction();
@@ -69,15 +70,11 @@ if ($overwriteBody==1) {
 ?>
 
 	<div class=breadcrumb><?php echo $curBreadcrumb ?></div>
-	<h2><?php echo Sanitize::encodeStringForDisplay($itemname); ?></h2>
-	<?php echo _("Are you <b>SURE</b> you want to delete this assessment and all associated student attempts?"); ?>
-
-	<form method="POST" action="deleteassessment.php?cid=<?php echo $cid; ?>&block=<?php echo Sanitize::encodeUrlParam($block) ?>&id=<?php echo $aid; ?>">
-	<p>
-	<button type=submit name="remove" value="really"><?php echo _("Yes, Delete"); ?></button>
-	<button type="button" class="secondarybtn" onClick="window.location='course.php?cid=<?php echo $cid; ?>'"><?php echo _("Nevermind"); ?></button>
-	</p>
-	</form>
+	<?php
+	echo stemConfirm(stemAskDelete($itemname), stemWorkGoes(stemStudentsWithWork($aid)),
+		"deleteassessment.php?cid=$cid&block=" . Sanitize::encodeUrlParam($block) . "&id=$aid" . (isset($_GET['btf']) ? '&btf=' . Sanitize::encodeUrlParam($_GET['btf']) : ''),
+		_('Delete'), ['remove', 'really'], "course.php?cid=$cid");
+	?>
 
 <?php
 }

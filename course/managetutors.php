@@ -137,39 +137,39 @@
 	}
 
 	//*** DISPLAY ***
-	$pagetitle = "Manage Tutors";
+	$pagetitle = _('Tutors');
 	require_once "../header.php";
 	$cid = Sanitize::courseId($_GET['cid']);
     echo "<div class=breadcrumb>$breadcrumbbase ";
     if (empty($_COOKIE['fromltimenu'])) {
         echo " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
     }
-	echo "<a href=\"listusers.php?cid=$cid\">Roster</a> &gt; Manage Tutors</div>";
+	echo "<a href=\"listusers.php?cid=$cid\">"._('Students')."</a> &gt; "._('Tutors')."</div>";
 
 ?>
 
-	<div id="headermanagetutors" class="pagetitle"><h1>Manage Tutors</h1></div>
+	<div id="headermanagetutors" class="pagetitle"><h1><?= $pagetitle ?></h1></div>
 	
 <?php
 	echo $err;
 ?>
 	<form id="curform" method=post action="managetutors.php?cid=<?php echo $cid ?>">
-	<p>Check: <button type="button" class="linkbutton" onclick="return chkAllNone('curform','remove[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('curform','remove[]',false)">None</button></p>
+	<p><button type="button" class="linkbutton" onclick="return chkAllNone('curform','remove[]',true)"><?= _('Select all') ?></button> <button type="button" class="linkbutton" onclick="return chkAllNone('curform','remove[]',false)"><?= _('Select none') ?></button></p>
 	<table class="gb">
     <caption class="sr-only">Tutors</caption>
 	<thead>
 		<tr>
 			<th>Tutor name</th>
 			<th>Limit to <?php echo Sanitize::encodeStringForDisplay($limitname); ?></th>
-			<th>Students can Message<sup>*</sup></th>
-			<th>Remove?</th>
+			<th><?= _('Students can write to them') ?></th>
+			<th><?= _('Remove') ?></th>
 
 		</tr>
 	</thead>
 	<tbody>
 <?php
 if (count($tutorlist)==0) {
-	echo '<tr><td colspan="3">No tutors have been designated for this course.</td></tr>';
+	echo '<tr><td colspan="4">' . _('No tutors yet.') . '</td></tr>';
 }
 $i = 0;
 foreach ($tutorlist as $tutor) {
@@ -184,17 +184,17 @@ foreach ($tutorlist as $tutor) {
 		echo '<option value="'.Sanitize::encodeStringForDisplay($sec).'" '.getHtmlSelected($tutor['section'],$sec).'>'.Sanitize::encodeStringForDisplay($sec).'</option>';
 	}
 	if (!in_array($tutor['section'],$sections) && $tutor['section']!='') {
-		echo '<option value="invalid" selected="selected">Invalid - reselect</option>';
+		echo '<option value="invalid" selected="selected">Choose again</option>';
 	}
 	echo '</select>';
 	echo '</td>';
 	echo '<td>';
 	echo '<label><input type=checkbox name="nomsg1['.Sanitize::encodeStringForDisplay($tutor['id']).']" value="1"';
 	if (($tutor['nomsg']&1)==0) { echo ' checked="true"'; }
-	echo '>'._('Directly').'</label><br/>';
+	echo '>'._('From Messages').'</label><br/>';
 	echo '<label><input type=checkbox name="nomsg2['.Sanitize::encodeStringForDisplay($tutor['id']).']" value="2"';
 	if (($tutor['nomsg']&2)==0) { echo ' checked="true"'; }
-	echo '>'._('Via question help').'</label>';
+	echo '>'._('From a question').'</label>';
 	echo '</td>';
 	echo '<td>';
 	echo '<input type="checkbox" name="remove[]" value="'.Sanitize::encodeStringForDisplay($tutor['id']).'" aria-labelledby="u'.$i.'" />';
@@ -207,11 +207,11 @@ foreach ($tutorlist as $tutor) {
 	</tbody>
 	</table>
 	
-	<input type="submit" name="submit" value="Update" />
+	<input type="submit" name="submit" value="<?= _('Save') ?>" />
 	</form>
 
 <?php
-	echo '<p>'._('You can add additional tutors by having them enroll as students, then in the roster select them and use the "With Selected: Add as Tutors" option.').'</p>';
-	echo '<p><sup>*</sup> ' . _('The message settings only apply if the course message settings allow messaging instructors. Messaging directly is via the course page New Message button. Via question help is when the "message instructor" help option is enabled on an assessment.').'</p>';
+	echo '<p>'._('To add a tutor: they join as a student, then you tick them on the Students page and choose Add as tutor.').'</p>';
+	echo '<p>'._('Students can write to a tutor only if this class lets them write to teachers.').'</p>';
 	require_once "../footer.php";
 ?>

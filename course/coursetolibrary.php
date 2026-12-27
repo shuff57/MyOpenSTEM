@@ -10,13 +10,13 @@ if (!isset($_GET['cid'])) {
 }
 $cid = Sanitize::courseId($_GET['cid']);
 if (!isset($_POST['libs']) || $_POST['libs']=='') {
-	$pagetitle = _('Course to Library');
+	$pagetitle = _('Class to library');
 	require_once "../header.php";
 	if (isset($_POST['libs'])) {
 		echo "<p><b>No library selected.  Try again</b></p>";
 	}
 
-			echo "<h2>Copy Course Questions to </h2>\n";
+			echo "<h2>Copy the class’s questions to </h2>\n";
 			echo "<form method=post action=\"coursetolibrary.php?cid=$cid\">\n";
 			$libselecttitle = _('Library Select');
 			echo <<<END
@@ -38,7 +38,7 @@ END;
 			echo "<input type=button value=\"Select Library\" onClick=\"libselect()\"></span><br class=form> ";
 
 			echo "<p><input type=submit value=\"Copy Questions to Library\">\n";
-			echo "<input type=button value=\"Nevermind\" class=\"secondarybtn\" onclick=\"window.location='course.php?cid=$cid'\"></p>\n";
+			echo "<input type=button value=\"Cancel\" class=\"secondarybtn\" onclick=\"window.location='course.php?cid=$cid'\"></p>\n";
 			echo "</form>\n";
 			require_once "../footer.php";
 			exit;

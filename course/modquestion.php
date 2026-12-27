@@ -17,7 +17,7 @@ $pagetitle = _("Question Settings");
 	//CHECK PERMISSIONS AND SET FLAGS
 if (!(isset($teacherid))) {
  	$overwriteBody = 1;
-	$body = _("You need to log in as a teacher to access this page");
+	$body = _("You need to sign in as a teacher to access this page");
 } else {	//PERMISSIONS ARE OK, PERFORM DATA MANIPULATION
 
 	$cid = Sanitize::courseId($_GET['cid'] ?? 0);
@@ -34,7 +34,7 @@ if (!(isset($teacherid))) {
   $page_beenTakenMsg = '';
 
 	$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-	$curBreadcrumb .= "&gt; <a href=\"addquestions.php?aid=$aid&cid=$cid\">"._("Add/Remove Questions")."</a> &gt; ";
+	$curBreadcrumb .= "&gt; <a href=\"addquestions.php?aid=$aid&cid=$cid\">"._("Questions")."</a> &gt; ";
 	$curBreadcrumb .= _("Modify Question Settings");
 
 	if (!empty($_GET['process'])) {
@@ -229,9 +229,9 @@ if (!(isset($teacherid))) {
 		}
 		if ($beentaken) {
 			$page_beenTakenMsg = "<h2>"._("Warning")."</h2>\n";
-			$page_beenTakenMsg .= "<p>"._("This assessment has already been taken.  Altering the points or penalty will not change the scores of students who already completed this question. ");
-			$page_beenTakenMsg .= _("If you want to make these changes, or add additional copies of this question, you should clear all existing assessment attempts")."</p> ";
-			$page_beenTakenMsg .= "<p><input type=button value=\""._("Clear Assessment Attempts")."\" onclick=\"window.location='addquestions.php?cid=$cid&aid=$aid&clearattempts=ask'\"></p>\n";
+			$page_beenTakenMsg .= "<p>"._("This assignment has already been taken.  Altering the points or penalty will not change the scores of students who already completed this question. ");
+			$page_beenTakenMsg .= _("If you want to make these changes, or add additional copies of this question, you should clear all existing assignment attempts")."</p> ";
+			$page_beenTakenMsg .= "<p><input type=button value=\""._("Clear Assignment Attempts")."\" onclick=\"window.location='addquestions.php?cid=$cid&aid=$aid&clearattempts=ask'\"></p>\n";
 		} 
 
 		//get defaults
@@ -270,7 +270,7 @@ if (!(isset($teacherid))) {
 		} else if (is_numeric($defshowans)) {
 			$defaults['showans'] = sprintf(_('After %d attempts'), $defshowans);
 		} else {
-			$defaults['showans'] = _('Never during assessment');
+			$defaults['showans'] = _('Never during assignment');
 		}
 		$defaults['showhints'] = ($defaults['showhints']==1)?_('Yes'):_('No');
 	}
@@ -307,8 +307,8 @@ if (isset($_GET['id'])) {
 ?>
 </p>
 <form method=post action="modquestion.php?process=true&<?php echo "cid=$cid&aid=" . Sanitize::encodeUrlParam($aid); if (isset($_GET['id'])) {echo "&id=" . Sanitize::encodeUrlParam($_GET['id']);} if (isset($_GET['qsetid'])) {echo "&qsetid=" . Sanitize::encodeUrlParam($_GET['qsetid']);}?>">
-<p><?php echo _("Leave items blank to use the assessment's default values."); ?>
-<input type="submit" value="<?php echo _('Save Settings');?>"></p>
+<p><?php echo _("Leave items blank to use the assignment's default values."); ?>
+<input type="submit" value="<?php echo _('Save');?>"></p>
 
 <?php
 if (!isset($_GET['id'])) {
@@ -352,7 +352,7 @@ if (!isset($_GET['id'])) {
 <span class=form><?php echo _("Show Answers"); ?></span><span class=formright>
     <select name="showans">
      <option value="0" <?php if ($line['showans']=='0') { echo 'selected="1"';}?>><?php echo _("Use Default"); ?></option>
-     <option value="N" <?php if ($line['showans']=='N') { echo 'selected="1"';}?>><?php echo _("Never during assessment"); ?></option>
+     <option value="N" <?php if ($line['showans']=='N') { echo 'selected="1"';}?>><?php echo _("Never during assignment"); ?></option>
      <option value="F" <?php if ($line['showans']=='F') { echo 'selected="1"';}?>><?php echo _("Show answer after last attempt"); ?></option>
      <option value="1" <?php if ($line['showans']=="1") {echo "SELECTED";} ?>><?php echo _("After 1 attempt"); ?></option>
      <option value="2" <?php if ($line['showans']=="2") {echo "SELECTED";} ?>><?php echo _("After 2 attempts"); ?></option>
@@ -371,7 +371,7 @@ if (!isset($_GET['id'])) {
      <option value="2" <?php if ($line['showhints']==2) { echo 'selected="1"';}?>><?php echo _("Yes"); ?></option>
     </select><br/><i class="grey"><?php echo _("Default:"); ?> <?php echo $defaults['showhints'];?></i></span><br class="form"/>
 
-<span class=form><?php echo _("Use Scoring Rubric"); ?></span><span class=formright>
+<span class=form><?php echo _("Use scoring rubric"); ?></span><span class=formright>
 <?php
     writeHtmlSelect('rubric',$rubric_vals,$rubric_names,$line['rubric']);
     echo " <a href=\"addrubric.php?cid=$cid&amp;id=new&amp;from=modq&amp;aid=" . Sanitize::encodeUrlParam($aid) . "&amp;qid=" . Sanitize::encodeUrlParam($_GET['id'] ?? '') . "\">"._("Add new rubric")."</a> ";
@@ -382,7 +382,7 @@ if (!isset($_GET['id'])) {
 	if (isset($_GET['qsetid'])) { //adding new question
 		echo "<span class=form>"._("Number of copies of question to add:")."</span><span class=formright><input type=text size=4 name=copies value=\"1\"/></span><br class=form />";
 	} else if (!$beentaken) {
-		echo "<span class=form>"._("Number, if any, of additional copies to add to assessment:")."</span><span class=formright><input type=text size=4 name=copies value=\"0\"/></span><br class=form />";
+		echo "<span class=form>"._("Number, if any, of additional copies to add to assignment:")."</span><span class=formright><input type=text size=4 name=copies value=\"0\"/></span><br class=form />";
 	}
 	if ($line['fixedseeds']=='') {
 		echo '<span class="form"><button type="button" class="linkbutton" onclick="$(this).hide();$(\'.advanced\').show();return false">'._('Advanced').'</button></span><br class="form"/>';
@@ -410,13 +410,13 @@ if (!isset($_GET['id'])) {
 	if ($beentaken) {
 		echo '<div class="advanced" style="display:none">';
 		echo '<span class=form>'._('Points for this problem:').' <br/>';
-		echo '<span class=noticetext>'._('WARNING: you generally should not change point values after students have started the assessment, as the points already earned by students will not be re-calculated.').'</span></span>';
+		echo '<span class=noticetext>'._('WARNING: you generally should not change point values after students have started the assignment, as the points already earned by students will not be re-calculated.').'</span></span>';
 		echo '<span class=formright> <input type=text size=4 name=points value="'.Sanitize::encodeStringForDisplay($line['points']).'"> (blank for default)</span><BR class=form>';
 		echo '</div>';
 	} else if (isset($_GET['id'])) {
 		echo '<input type=hidden name=points value="'.Sanitize::encodeStringForDisplay($line['points']).'" />';
 	}
-	echo '<div class="submit"><input type="submit" value="'._('Save Settings').'"></div>';
+	echo '<div class="submit"><input type="submit" value="'._('Save').'"></div>';
 	echo '</form>';
 }
 

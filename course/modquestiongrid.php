@@ -180,7 +180,7 @@
 			</script>';
 		require_once "../header.php";
 		echo "<div class=breadcrumb>$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-		echo "&gt; <a href=\"addquestions.php?aid=$aid&cid=$cid\">Add/Remove Questions</a> &gt; ";
+		echo "&gt; <a href=\"addquestions.php?aid=$aid&cid=$cid\">Questions</a> &gt; ";
 
 		echo "Question Settings</div>\n";
 
@@ -281,7 +281,7 @@ if (isset($_POST['checked'])) { //modifying existing
 			echo '<input type=hidden name="qids" value="'.Sanitize::encodeStringForDisplay(implode(',',$qids)).'" />';
 			echo '<input type=hidden name="mod" value="true" />';
 
-			echo '<div class="submit"><input type="submit" value="'._('Save Settings').'"></div>';
+			echo '<div class="submit"><input type="submit" value="'._('Save').'"></div>';
 
 		} else { //adding new questions
 			echo "<th>Description</th><th></th><th></th>";

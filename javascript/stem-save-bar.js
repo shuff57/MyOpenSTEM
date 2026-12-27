@@ -6,7 +6,14 @@
 //     <button type="submit" class="primary">Save</button> <button type="button" class="linkbutton">Undo</button>
 //   </div>
 //
-// It is there only while something is changed or picked. The page says what counts as that:
+// It says how things stand from the start: "No changes yet" beside a quiet button, "Changes not saved" beside a filled
+// one, then a tick and "Saved". stemSaveBar() in includes/stemwords.php prints one that watches its form by itself;
+// data-watch="#someid" watches that instead. A page that keeps count itself calls
+//
+//   stemSaveBar.state(bar, 'rest' | 'changed' | 'saving' | 'saved' | 'failed', words)     words: other than the bar's own
+//
+// The quiet button still takes a press: a change the page missed can always be saved. What to ask when someone leaves
+// is up to the page, which says what counts as unsaved:
 //
 //   var guard = stemSaveBar.guard({
 //     dirty: function () { return true while something would be lost; },
@@ -142,5 +149,60 @@ window.stemSaveBar = (function () {
         return { leave: leave, go: go, close: close };
     }
 
-    return { guard: guard };
+    function state(bar, now, words) {
+        var said = bar.querySelector('.stem-save-said'), main = bar.querySelector('.primary');
+        words = words || bar.getAttribute('data-' + now) || '';
+        if (bar.getAttribute('data-state') === now && said.textContent === words) {
+            return;
+        }
+        bar.setAttribute('data-state', now);
+        said.textContent = words;
+        if (main !== null) {
+            main.classList.toggle('stem-at-rest', now === 'rest' || now === 'saved');
+        }
+    }
+
+    // compares what the boxes hold with what they were opened with, so a change taken back is no change
+    function watch(bar, root) {
+        var opened = null, typed = false;
+        function held() {
+            return Array.prototype.map.call(root.querySelectorAll('input, select, textarea'), function (box) {
+                if (/^(button|submit|reset|image)$/.test(box.type)) { return ''; }
+                return /^(checkbox|radio)$/.test(box.type) ? +box.checked : box.value;
+            }).join('\n');
+        }
+        function look() {
+            setTimeout(function () { // once the page's own script has done its part
+                var now = bar.getAttribute('data-state');
+                if (opened === null || now === 'saving') { return; }
+                if (typed || held() !== opened) {
+                    state(bar, 'changed');
+                } else if (now !== 'saved') {
+                    state(bar, 'rest');
+                }
+            }, 0);
+        }
+        function type() { typed = true; look(); }
+        function listen(editor) { editor.on('input change', type); }
+        ['input', 'change', 'click'].forEach(function (happens) { root.addEventListener(happens, look); });
+        if (window.tinymce) { // an editor's typing happens in a frame of its own
+            tinymce.get().forEach(listen);
+            tinymce.on('AddEditor', function (made) { listen(made.editor); });
+        }
+        bar.addEventListener('stem-saved', function () {
+            opened = held();
+            typed = false;
+            state(bar, 'saved');
+        });
+        setTimeout(function () { opened = held(); look(); }, 0); // the form has filled itself in by now
+    }
+
+    window.addEventListener('load', function () {
+        document.querySelectorAll('.stem-save-bar[data-watch]').forEach(function (bar) {
+            var what = bar.getAttribute('data-watch'), root = what === '' ? bar.closest('form') : document.querySelector(what);
+            if (root !== null) { watch(bar, root); }
+        });
+    });
+
+    return { guard: guard, state: state };
 })();

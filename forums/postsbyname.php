@@ -118,7 +118,7 @@
 	    butn.textContent = '-';
 		butn.setAttribute("aria-expanded", true);
 	  }
-	  document.getElementById("toggleall").textContent = _('Collapse All');
+	  document.getElementById("toggleall").textContent = _('Close all');
 	  document.getElementById("toggleall").onclick = togglecollapseall;
 	}
 	function onsubmittoggle() {
@@ -135,7 +135,7 @@
 	    butn.textContent = '+';
 		butn.setAttribute("aria-expanded", false);
 	  }
-	  document.getElementById("toggleall").textContent = _('Expand All');
+	  document.getElementById("toggleall").textContent = _('Open all');
 	  document.getElementById("toggleall").onclick = toggleshowall;
 	}
 	function toggleposts(el) {
@@ -260,13 +260,13 @@
 	$stm = $DBH->prepare($query);
 	$stm->execute($arr);
 
-	echo "<button type=\"button\" onclick=\"toggleshowall()\" id=\"toggleall\">"._('Expand All')."</button> ";
+	echo "<button type=\"button\" onclick=\"toggleshowall()\" id=\"toggleall\">"._('Open all')."</button> ";
 	echo '<button type="button" onclick="toggleposts(this)">'._("Hide Posts").'</button> ';
 	echo '<button type="button" onclick="togglereplies(this)">'._("Hide Replies").'</button> ';
 	if ($canviewall) {
 		echo '<button type="button" onclick="togglelocked(this)">'._("Hide Locked Students").'</button> ';
 	}
-	echo "<button type=\"button\" onclick=\"window.location.href='postsbyname.php?cid=$cid&forum=$forumid&markallread=true'\">"._('Mark all Read')."</button><br/>";
+	echo "<button type=\"button\" onclick=\"window.location.href='postsbyname.php?cid=$cid&forum=$forumid&markallread=true'\">"._('Mark all read')."</button><br/>";
 
 	if ($caneditscore && $haspoints) {
 		echo "<form method=post action=\"thread.php?cid=$cid&forum=$forumid&page=".Sanitize::onlyInt($page)."&score=true\" onsubmit=\"onsubmittoggle()\">";

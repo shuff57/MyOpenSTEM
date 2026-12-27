@@ -215,14 +215,17 @@ body:has(.stem-info-header) {
 .stem-info-nav {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
-    gap: .5rem 1.25rem;
-    padding-block: .65rem;
+    gap: .25rem 1.25rem;
+    padding-block: .25rem;
     border-bottom: 1px solid var(--stem-border);
 }
 
 .stem-info-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
     color: var(--stem-action);
     text-underline-offset: .15em;
 }
@@ -234,7 +237,7 @@ body:has(.stem-info-header) {
 
 .stem-info-header h1 {
     margin: 1rem 0;
-    font-size: clamp(1.65rem, 4vw, 2.375rem);
+    font-size: var(--stem-title-size, 2rem);
     font-weight: 600;
     line-height: 1.15;
 }

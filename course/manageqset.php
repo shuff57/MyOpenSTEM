@@ -43,7 +43,7 @@ if ($myrights<20) {
 	if ($isadmin || $isgrpadmin) {
 		$curBreadcrumb = "$breadcrumbbase <a href=\"../admin/admin2.php\">Admin</a> ";
 	} else if ($cid==0) {
-		$curBreadcrumb = "<a href=\"../index.php\">Home</a> ";
+		$curBreadcrumb = "<a href=\"../index.php\">" . stemHomeName() . "</a> ";
 	} else {
 		$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
 	}
@@ -719,13 +719,12 @@ if (isset($searchtype)) {
 <?php
 	if (isset($_POST['remove']) || isset($_GET['remove'])) {
 ?>
-		Are you SURE you want to delete these questions from the Question Set.  This will make them unavailable
-		to all users.  If any are currently being used in an assessment, it will mess up that assessment.
+		<p>Do you want to delete these questions? Nobody can use them afterwards. An assignment that has one of them now will no longer work.</p>
 		<form method=post action="manageqset.php?cid=<?php echo $cid ?>&confirmed=true">
 			<input type=hidden name=remove value="<?php echo Sanitize::encodeStringForDisplay($rlist); ?>">
 			<p>
-				<input type=submit value="Really Delete">
-				<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='manageqset.php?cid=<?php echo $cid ?>'">
+				<input type=submit value="Delete" class="stem-danger primary">
+				<input type=button value="Cancel" class="secondarybtn" onclick="window.location='manageqset.php?cid=<?php echo $cid ?>'">
 			</p>
 		</form>
 <?php
@@ -741,7 +740,7 @@ if (isset($searchtype)) {
 
 			<p>
 				<input type=submit value="Transfer">
-				<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='manageqset.php?cid=<?php echo $cid ?>'">
+				<input type=button value="Cancel" class="secondarybtn" onclick="window.location='manageqset.php?cid=<?php echo $cid ?>'">
 			</p>
 		</form>
 <?php
@@ -799,7 +798,7 @@ if (isset($searchtype)) {
 
 			<p>
 				<input type=submit value="Make Changes">
-				<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='manageqset.php?cid=<?php echo $cid ?>'">
+				<input type=button value="Cancel" class="secondarybtn" onclick="window.location='manageqset.php?cid=<?php echo $cid ?>'">
 			</p>
 		</form>
 <?php
@@ -821,7 +820,7 @@ if (isset($searchtype)) {
 
 			<p>
 				<input type=submit value="Template Questions">
-				<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='manageqset.php?cid=<?php echo $cid ?>'">
+				<input type=button value="Cancel" class="secondarybtn" onclick="window.location='manageqset.php?cid=<?php echo $cid ?>'">
 			</p>
 		</form>
 <?php
@@ -865,7 +864,7 @@ if (isset($searchtype)) {
 		</p>
 
 			<input type=submit value="Change License / Attribution">
-			<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='manageqset.php?cid=<?php echo $cid ?>'">
+			<input type=button value="Cancel" class="secondarybtn" onclick="window.location='manageqset.php?cid=<?php echo $cid ?>'">
 		</p>
 	</form>
 <?php
@@ -890,20 +889,19 @@ if (isset($searchtype)) {
 
 			<p>
 				<input type=submit value="Change Rights">
-				<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='manageqset.php?cid=<?php echo $cid ?>'">
+				<input type=button value="Cancel" class="secondarybtn" onclick="window.location='manageqset.php?cid=<?php echo $cid ?>'">
 			</p>
 		</form>
 <?php
 	} else if (isset($_GET['remove'])) {
 ?>
-		Are you SURE you want to delete this question from the Question Set.  This will make it unavailable
-		to all users.  If it is currently being used in an assessment, it will mess up that assessment.
+		<p>Do you want to delete this question? Nobody can use it afterwards. An assignment that has it now will no longer work.</p>
 
 		<form method=post action="manageqset.php?cid=<?php echo $cid ?>&confirmed=true">
 			<input type=hidden name=remove value="<?php echo Sanitize::onlyInt($_GET['remove']); ?>">
 			<p>
-				<input type=submit value="Really Delete">
-				<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='manageqset.php?cid=<?php echo $cid ?>'">
+				<input type=submit value="Delete" class="stem-danger primary">
+				<input type=button value="Cancel" class="secondarybtn" onclick="window.location='manageqset.php?cid=<?php echo $cid ?>'">
 			</p>
 		</form>
 <?php
@@ -919,7 +917,7 @@ if (isset($searchtype)) {
             ?>
 			<p>
 				<input type=submit value="Transfer">
-				<input type=button value="Nevermind" class="secondarybtn" onclick="window.location='manageqset.php?cid=<?php echo $cid ?>'">
+				<input type=button value="Cancel" class="secondarybtn" onclick="window.location='manageqset.php?cid=<?php echo $cid ?>'">
 			</p>
 		</form>
 
@@ -944,7 +942,7 @@ if (isset($searchtype)) {
 
         echo '<span class="dropdown">';
 		echo ' <a role=button tabindex=0 class="dropdown-toggle arrow-down" id="dropdownMenuWithsel" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
-		echo _('With Selected').'</a>';
+		echo _('With selected').'</a>';
 		echo '<ul class="dropdown-menu" role="menu" aria-labelledby="dropdownMenuWithsel">';
 		if (!$isadmin && !$isgrpadmin) {
 			echo "<li><span class=small>(Delete and Transfer only apply to your questions)</span></li>";
@@ -953,16 +951,16 @@ if (isset($searchtype)) {
 		}
 		echo ' <li><a href="#" onclick="postWSform(\'transfer\');return false;" title="',_("Transfer question ownership"),'">', _('Transfer'), "</a></li>";
 		echo ' <li><a href="#" onclick="postWSform(\'remove\');return false;">', _('Delete'), "</a></li>";
-		echo ' <li><a href="#" onclick="postWSform(\'chglib\');return false;" title="',_("Change library assignments"),'">',_('Library Assignment'), "</a></li>";
-        echo ' <li><a href="#" onclick="postWSform(\'chgrights\');return false;" title="',_("Change use rights"),'">',_('Change Rights'), "</a></li>";
-        echo ' <li><a href="#" onclick="postWSform(\'license\');return false;" title="',_("Change license or attribution"),'">',_('Change License'), "</a></li>";
+		echo ' <li><a href="#" onclick="postWSform(\'chglib\');return false;" title="',_("Change library assignments"),'">',_('Library assignment'), "</a></li>";
+        echo ' <li><a href="#" onclick="postWSform(\'chgrights\');return false;" title="',_("Change use rights"),'">',_('Change rights'), "</a></li>";
+        echo ' <li><a href="#" onclick="postWSform(\'license\');return false;" title="',_("Change license or attribution"),'">',_('Change license'), "</a></li>";
 		echo '</ul></span>';
 
         echo '</div>';
 		echo '<table cellpadding="5" id="myTable" class="gb zebra potential-question-list narrowcards" style="clear:both; position:relative;" tabindex="-1"></table>';
         echo '<p><span id="searchnums">' . _('Showing') . ' <span id="searchnumvals"></span></span>
-                <a href="#" id="searchprev" style="display:none">' . _('Previous Results'). ' </a>
-                <a href="#" id="searchnext" style="display:none">' . _('More Results'). ' </a>
+                <a href="#" id="searchprev" style="display:none">' . _('Previous results'). ' </a>
+                <a href="#" id="searchnext" style="display:none">' . _('More results'). ' </a>
             </p>';
 		echo "</form>\n";
         echo '<script type="text/javascript">

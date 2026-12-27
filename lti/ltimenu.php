@@ -79,14 +79,14 @@ if ($link->get_placementtype() == 'assess') {
 
 echo '<div role=heading class="dropdown-header">'._('Course Management').'</div>';
 echo '<ul class="dropdown-ul">';
-echo '<li><a href="'.$imasroot.'/course/listusers.php?cid='.$cid.'">'._('Roster').'</a></li>';
+echo '<li><a href="'.$imasroot.'/course/listusers.php?cid='.$cid.'">'._('Students').'</a></li>';
 echo '<li><a href="'.$imasroot.'/course/gradebook.php?cid='.$cid.'">'._('Gradebook').'</a></li>';
-echo '<li><a href="'.$imasroot.'/course/'.$chgassess.'?cid='.$cid.'">'._('Mass Change Assessments').'</a></li>';
+echo '<li><a href="'.$imasroot.'/course/'.$chgassess.'?cid='.$cid.'">'._('Change many assignments').'</a></li>';
 if (function_exists('lti_ltimenu_coursemenu')) {
   lti_ltimenu_coursemenu();
 }
 if (isset($line['date_by_lti']) && $line['date_by_lti']===0) {
-    echo '<li><a href="'.$imasroot.'/course/masschgdates.php?cid='.$cid.'">'._('Mass Change Dates').'</a></li>';
+    echo '<li><a href="'.$imasroot.'/course/masschgdates.php?cid='.$cid.'">'._('Change dates').'</a></li>';
 }
 echo '<li><a href="'.$imasroot.'/admin/forms.php?action=modify&cid='.$cid.'&id='.$cid.'">'._('Course Settings').'</a></li>';
 echo '<li><a href="'.$imasroot.'/course/copyitems.php?cid='.$cid.'">'._('Course Items: Copy').'</a></li>';

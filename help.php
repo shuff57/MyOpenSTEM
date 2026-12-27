@@ -14,9 +14,9 @@
 <link rel="stylesheet" href="<?php echo $staticroot;?>/assessment/libs/help.css?v=112426" type="text/css" />
 <link rel="stylesheet" href="<?php echo $staticroot;?>/iconfonts/style.css?v=081316" type="text/css" />
 <link rel="stylesheet" href="<?php echo $staticroot;?>/tinymce4/skins/lightgray/skin.min.css?v=061416" type="text/css" />
-<link rel="stylesheet" media="screen" href="<?php echo $staticroot;?>/myopenstem-theme.css?v=122903">
-<link rel="stylesheet" media="screen" href="<?php echo $staticroot;?>/myopenstem-paper.css?v=122904">
-<link rel="stylesheet" media="screen" href="<?php echo $staticroot;?>/myopenstem-frame.css?v=122903">
+<link rel="stylesheet" media="screen" href="<?php echo $staticroot;?>/myopenstem-theme.css?v=122906">
+<link rel="stylesheet" media="screen" href="<?php echo $staticroot;?>/myopenstem-paper.css?v=122906">
+<link rel="stylesheet" media="screen" href="<?php echo $staticroot;?>/myopenstem-frame.css?v=122906">
 <?php
 	}
 //IMathAS:  Reads sections of the help.html file
@@ -28,11 +28,22 @@
 		echo "</style>\n";
 	}
 	if (!isset($_GET['bare'])) {
-		echo "</head><body class=\"stem-paper-shell stem-guide\">\n";
+		// this page knows nobody's session, so its header is only the way back
+		echo '</head><body class="notfw stem-paper-shell stem-workspace"><div class="mainbody">'
+			. '<div class="headerwrapper stem-workspace-bar"><div class="stem-workspace-home">'
+			. '<a class="stem-workspace-brand" href="' . $imasroot . '/index.php">' . myOpenStemLogo($installname, $imasroot, 164, '')
+			. '<span class="stem-brand-word">' . _('Home') . '</span></a></div></div>'
+			. '<div class="midwrapper stem-guide" role="main"><div class="breadcrumb"><a href="' . $imasroot . '/index.php">' . _('Home') . '</a> &gt; '
+			. ($section === null ? _('Help') : '<a href="' . $imasroot . '/help.php">' . _('Help') . '</a>') . '</div>';
 	}
-	if ($section !== null && !isset($_GET['bare'])) {
-		echo '<div id="headerindex" class="pagetitle"><h1>'.$installname.' Help</h1></div>';
-	}
+	// one title on the page: the section asked for, or the help's own, with every heading below it a step down
+	$stemHeadings = function ($line, $down) {
+		return preg_replace_callback('/<(\/?)h([1-6])\b/', function ($m) use ($down) {
+			return '<' . $m[1] . 'h' . max(1, min(6, $m[2] + $down));
+		}, $line);
+	};
+	$stemDown = 0;
+	$stemList = ''; // what is under the section asked for: the file has it first, the page has it under the title
 
 
 	$indiv = false;
@@ -55,23 +66,29 @@
 				continue;
 			}
 			if ($section === null) {
-				echo $buffer;
+				if (strpos($buffer, '</body') !== false) {
+					break; // the end of this page is printed below
+				}
+				if (strpos($buffer, '<h1 id=') !== false) {
+					$stemDown = 1;
+				}
+				echo $stemHeadings($buffer, $stemDown);
 				continue;
 			} 
 			if ($indiv) {
 				$buffer = preg_replace('/<a\s+href\="#([^"]+)"[^>]*>/',"<a href=\"help.php?section=$1\">",$buffer);
-				echo $buffer;
+				echo $stemHeadings($buffer, $stemDown);
 				$ndiv += substr_count($buffer,"<div");
 				$ndiv -= substr_count($buffer,"</div");
 				if ($ndiv==0) {
 					break;
 				}
 			} else if ($intoc) {
-				echo $buffer;
+				$stemList .= $buffer;
 				$nul += substr_count($buffer,"<ul");
 				$nul -= substr_count($buffer,"</ul");
 				if ($nul==0) {
-					echo "</ul>\n";
+					$stemList .= "</ul>\n";
 					$intoc = false;
 				}
 			} else if (strpos($buffer,"<li><a href=\"#{$section}\"")!==false) {
@@ -79,9 +96,7 @@
 				if (strpos($next, "<ul>")!==false) {
 					$intoc = true;
 					$nul = 1;
-					echo "<ul>";
-					echo $buffer;
-					echo $next;
+					$stemList .= "<ul>" . $buffer . $next;
 				}
 			
 			} else if (preg_match('/.*<h([1-6])\s+id="?([^">]+).*/',$buffer,$matches) && $matches[2]==$section) {
@@ -93,7 +108,11 @@
 					echo "</style>\n";
 				}
 					
-				echo "<div>\n$buffer";
+				$stemDown = 1 - $matches[1];
+				echo "<div>\n", $stemHeadings($buffer, $stemDown);
+				if ($stemList !== '') {
+					echo isset($_GET['bare']) ? $stemList : '<nav aria-label="' . _('On this page') . '">' . $stemList . '</nav>';
+				}
 				$indiv = true;
 				$ndiv = 1;
 			}	
@@ -103,7 +122,7 @@
 		echo "No handle";
 	}
 	if (!isset($_GET['bare'])) {
-		echo "</body></html>\n";
+		echo "</div></div></body></html>\n";
 	}
 ?>
 

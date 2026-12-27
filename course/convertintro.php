@@ -55,16 +55,16 @@ if (isset($_POST['convert']) && $_POST['convert']=='all') {
 	} else {
 		$qcnt = substr_count($qitemorder, ',')+1;
 		$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
-		$curBreadcrumb .= "<a href=\"$addassess?cid=$cid&id=$aid\">"._("Modify Assessment")."</a>";
+		$curBreadcrumb .= "<a href=\"$addassess?cid=$cid&id=$aid\">"._("Modify Assignment")."</a>";
 		require_once "../header.php";
 		echo '<div class=breadcrumb>'.$curBreadcrumb.' &gt '._('Convert Intro').'</div>';
 		echo '<div id="headeraddlinkedtext" class="pagetitle"><h1>'._('Convert Intro').'</h1></div>';
 		if ($isembed) {
-			echo '<p>'._('This assessment is using an older [QUESTION #] tag approach for embedding questions in text. There is now a simpler approach that will allow you to edit the between question text on the Add/Remove Questions page.').'</p>';
+			echo '<p>'._('This assignment is using an older [QUESTION #] tag approach for embedding questions in text. There is now a simpler approach that will allow you to edit the between question text on the Questions page.').'</p>';
 		} else {
-			echo '<p>'._('This assessment is using an older [Q #] tag approach for providing introduction text or videos before questions. There is now a simpler approach that will allow you to edit the before question text on the Add/Remove Questions page.').'</p>';
+			echo '<p>'._('This assignment is using an older [Q #] tag approach for providing introduction text or videos before questions. There is now a simpler approach that will allow you to edit the before question text on the Questions page.').'</p>';
 		}
-		echo '<p>'._('Converting assessments to use the new approach sometimes has issues, so please confirm below that everything looks as expected.  To be totally safe, you may wish to make a copy of your assessment before trying to convert it.').'</p>';
+		echo '<p>'._('Converting assignments to use the new approach sometimes has issues, so please confirm below that everything looks as expected.  To be totally safe, you may wish to make a copy of your assignment before trying to convert it.').'</p>';
 		echo '<h2>'._('The following will be the main intro/instruction text').'</h2>';
 		echo '<div style="margin-left:30px;border:2px solid #000; padding: 10px;">';
 		echo Sanitize::outgoingHtml($introjson[0]);
@@ -108,16 +108,16 @@ if (isset($_POST['convert']) && $_POST['convert']=='all') {
 				echo '</div>';
 			}
 		}
-		echo '<p>'._('Do you want to convert this assessment?').'</p>';
+		echo '<p>'._('Do you want to convert this assignment?').'</p>';
 
 		echo '<form method="POST" action="'.sprintf('convertintro.php?cid=%d&aid=%d',$cid,$aid).'">';
 		echo '<p><button type=submit name="convert" value="one">'._('Convert').'</button>';
-		echo '<button type="button" class="secondarybtn" onClick="window.location=\''.sprintf('%s?cid=%d&aid=%d',$addassess,$cid,$aid).'\'">'._('Nevermind').'</button></p>';
+		echo '<button type="button" class="secondarybtn" onClick="window.location=\''.sprintf('%s?cid=%d&aid=%d',$addassess,$cid,$aid).'\'">'._('Cancel').'</button></p>';
 		echo '</form>';
 
 		echo '<p>&nbsp;</p>';
-		echo '<form method="POST" action="'.sprintf('convertintro.php?cid=%d&aid=%d',$cid,$aid).'" onsubmit="return confirm(\'Are you SURE??? This is risky and can NOT be undone. Make sure you have a backup just in case something goes wrong.\');">';
-		echo '<p><button type="submit" name="convert" value="all">'._('Convert All Assessments in Course').'</button></p>';
+		echo '<form method="POST" action="'.sprintf('convertintro.php?cid=%d&aid=%d',$cid,$aid).'" onsubmit="return confirm(\'Are you sure??? This is risky and can NOT be undone. Make sure you have a backup just in case something goes wrong.\');">';
+		echo '<p><button type="submit" name="convert" value="all">'._('Convert All Assignments in Class').'</button></p>';
 		echo '</form>';
 		require_once "../footer.php";
 	}

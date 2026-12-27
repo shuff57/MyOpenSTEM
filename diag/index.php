@@ -20,7 +20,7 @@
 		$nologo = true;
         $loadinginfoheader = true;;
 		$infopath = isset($CFG['GEN']['directaccessincludepath'])?$CFG['GEN']['directaccessincludepath']:'';
-		$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/{$infopath}infopages.css?v=122701\" type=\"text/css\">\n";
+		$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/{$infopath}infopages.css?v=122906\" type=\"text/css\">\n";
 		$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js?v=102226\" ></script>";
 		require_once "../header.php";
 		$pagetitle = "Diagnostics";
@@ -407,7 +407,7 @@ if (file_exists((isset($CFG['GEN']['diagincludepath'])?$CFG['GEN']['diagincludep
 } else {
 $nologo = true;
 $infopath = isset($CFG['GEN']['directaccessincludepath'])?$CFG['GEN']['directaccessincludepath']:'';
-$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/{$infopath}infopages.css?v=122701\" type=\"text/css\">\n";
+$placeinhead = "<link rel=\"stylesheet\" href=\"$staticroot/{$infopath}infopages.css?v=122906\" type=\"text/css\">\n";
 $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/jstz_min.js?v=102226\" ></script>";
 $flexwidth = true;
 require_once "../header.php";
@@ -418,9 +418,9 @@ require_once (isset($CFG['GEN']['diagincludepath'])?$CFG['GEN']['diagincludepath
 <form method=post action="index.php?id=<?php echo Sanitize::onlyInt($diagid); ?>">
 <span class=form><label for="SID"><?php echo Sanitize::encodeStringForDisplay($line['idprompt']); ?></label></span> 
 <input class=form type=text size=12 name=SID id=SID><BR class=form>
-<span class=form><label for="firstname"><?php echo _('Enter First Name:'); ?></label></span> 
+<span class=form><label for="firstname"><?php echo _('First name:'); ?></label></span> 
 <input class=form type=text size=20 name=firstname id=firstname><BR class=form>
-<span class=form><label for="lastname"><?php echo _('Enter Last Name:'); ?></label></span> 
+<span class=form><label for="lastname"><?php echo _('Last name:'); ?></label></span> 
 <input class=form type=text size=20 name=lastname id=lastname><BR class=form>
 
 <script type="text/javascript">

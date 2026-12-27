@@ -278,34 +278,34 @@ if ($overwriteBody==1) {
 		$grpnote = 'this';
 	}
 	if (isset($_GET['delall']) && isset($teacherid)) {
-		echo '<p>Are you SURE you want to delete all contents and history for '.Sanitize::encodeStringForDisplay($grpnote).' Wiki page?</p>';
+		echo '<p>Are you sure you want to delete all contents and history for '.Sanitize::encodeStringForDisplay($grpnote).' Wiki page?</p>';
 
 		$querystring = http_build_query(array('cid'=>$cid,'id'=>$id,'grp'=>$groupid));
 		echo '<form method="post" action="viewwiki.php?'.$querystring.$framed.'">';
 		echo '<p><button type=submit name=delall value=true>'._("Yes, I'm Sure").'</button> ';
-		echo "<button type=\"button\" class=\"secondarybtn\" onclick=\"window.location.href='viewwiki.php?$querystring$framed'\">Nevermind</button></p>";
+		echo "<button type=\"button\" class=\"secondarybtn\" onclick=\"window.location.href='viewwiki.php?$querystring$framed'\">Cancel</button></p>";
 		echo '</p>';
 		echo '</form>';
 
 	} else if (isset($_GET['delrev']) && isset($teacherid)) {
-		echo '<p>Are you SURE you want to delete all revision history for '.Sanitize::encodeStringForDisplay($grpnote).' Wiki page?  The current version will be retained.</p>';
+		echo '<p>Are you sure you want to delete all revision history for '.Sanitize::encodeStringForDisplay($grpnote).' Wiki page?  The current version will be retained.</p>';
 
 		$querystring = http_build_query(array('cid'=>$cid,'id'=>$id,'grp'=>$groupid));
 		echo '<form method="post" action="viewwiki.php?'.$querystring.$framed.'">';
 		echo '<p><button type=submit name=delrev value=true>'._("Yes, I'm Sure").'</button> ';
-		echo "<button type=\"button\" class=\"secondarybtn\" onclick=\"window.location.href='viewwiki.php?$querystring$framed'\">Nevermind</button></p>";
+		echo "<button type=\"button\" class=\"secondarybtn\" onclick=\"window.location.href='viewwiki.php?$querystring$framed'\">Cancel</button></p>";
 		echo '</p>';
 		echo '</form>';
 
 	} else if (isset($_GET['revert'])) {
 		$torev = Sanitize::onlyInt($_GET['torev']);
 		$disprev = Sanitize::onlyInt($_GET['disprev']);
-		echo '<p>Are you SURE you want to revert to revision '.Sanitize::onlyInt($disprev).' of '.Sanitize::encodeStringForDisplay($grpnote).' Wiki page?  All changes after that revision will be deleted.</p>';
+		echo '<p>Are you sure you want to revert to revision '.Sanitize::onlyInt($disprev).' of '.Sanitize::encodeStringForDisplay($grpnote).' Wiki page?  All changes after that revision will be deleted.</p>';
 
 		$querystring = http_build_query(array('cid'=>$cid,'id'=>$id,'grp'=>$groupid,'torev'=>$torev));
 		echo '<form method="post" action="viewwiki.php?'.$querystring.$framed.'">';
 		echo '<p><button type=submit name=revert value=true>'._("Yes, I'm Sure").'</button> ';
-		echo "<button type=\"button\" class=\"secondarybtn\" onclick=\"window.location.href='viewwiki.php?$querystring$framed'\">Nevermind</button></p>";
+		echo "<button type=\"button\" class=\"secondarybtn\" onclick=\"window.location.href='viewwiki.php?$querystring$framed'\">Cancel</button></p>";
 		echo '</p>';
 		echo '</form>';
 

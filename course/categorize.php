@@ -23,7 +23,7 @@
 	$stm->execute(array(':id'=>$aid));
 	$row = $stm->fetch(PDO::FETCH_NUM);
 	if ($row === false || $row[1] !== $cid) {
-		echoSimplePage(_('Invalid assessment ID'), _('Error'));
+		echoSimplePage(_('Invalid assignment ID'), _('Error'));
 		exit;
 	}
 	list($assessitemorder, $sourcecid) = $row;
@@ -48,7 +48,7 @@
 	$pagetitle = _("Categorize Questions");
 	$testqpage = ($courseUIver>1) ? 'testquestion2.php' : 'testquestion.php';
 	require_once "../header.php";
-	$warn_cat=_("Are you SURE you want to reset all categories to Uncategorized/Default?");
+	$warn_cat=_("Are you sure you want to reset all categories to Uncategorized/Default?");
 	$custom=_("Custom");
 	echo <<<END
 <script>
@@ -115,7 +115,7 @@ END;
     if (empty($_COOKIE['fromltimenu'])) {
         echo " <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
     }
-	echo "<a href=\"$addq.php?cid=$cid&aid=$aid\">"._("Add/Remove Questions")."</a> &gt; "._("Categorize Questions")."</div>\n";
+	echo "<a href=\"$addq.php?cid=$cid&aid=$aid\">"._("Questions")."</a> &gt; "._("Categorize Questions")."</div>\n";
 	echo '<div id="headercategorize" class="pagetitle"><h1>'._('Categorize Questions').'</h1></div>';
 	
 	$stm = $DBH->prepare("SELECT id,name FROM imas_outcomes WHERE courseid=:courseid");
@@ -181,7 +181,7 @@ END;
 	}
 
 	if (count($qsetids) == 0) {
-		echo _('No Questions in Assessment');
+		echo _('No Questions in Assignment');
 		require('../footer.php');
 		exit;
 	}
@@ -268,7 +268,7 @@ END;
 		}
 
 		if (isset($qsetidassessment[$qsetids[$qid]])) {
-			echo '<optgroup label="'._('Assessments').'">';
+			echo '<optgroup label="'._('Assignments').'">';
 			//add assessment names as options
 			foreach ($qsetidassessment[$qsetids[$qid]] as $qaid) {
 				echo '<option value="AID-'.$qaid.'" ';
@@ -307,13 +307,13 @@ END;
 	}
 echo "<p><label>"._("Select first listed")." <select id=\"label\">\n";
 echo "<option value=\""._("Libraries")."\">"._("Libraries")."</option>";
-echo "<option value=\""._("Assessments")."\">"._("Assessments")."</option>";
+echo "<option value=\""._("Assignments")."\">"._("Assignments")."</option>";
 echo "</select>\n";
 echo _("for all uncategorized questions")."</label>: <input type=button value=\""._("Quick Pick")."\" label=\"XXX\" onclick=\"quickpick()\"></p>\n";
 
 	echo "<p><label for=newcat>"._("Add new category to lists")."</label>: <input type=text id=\"newcat\" size=40> ";
 	echo "<input type=button value=\""._("Add Category")."\" onclick=\"addcategory()\"></p>\n";
-	echo '<p><input type=submit value="'._('Record Categorizations').'"> '._('and return to the Add/Remove Questions page').'.  <input type="button" class="secondarybtn" value="'._('Reset').'" onclick="resetcat()"/></p>';
+	echo '<p><input type=submit value="'._('Save').'"> '._('and return to the Questions page').'.  <input type="button" class="secondarybtn" value="'._('Reset').'" onclick="resetcat()"/></p>';
 	echo "</form>\n";
 
 	require_once "../footer.php";

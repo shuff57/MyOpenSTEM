@@ -65,7 +65,7 @@ if (!isset($_GET['cid'])) {
 	} else if (substr($rawfrom,0,2)=='gd') {
 		echo '<a href="admin2.php">'._('Admin').'</a> &gt; <a href="'.$backloc.'">'._('Group Details').'</a> &gt; ';
 	} else if ($from == 'unhide') {
-		echo '<a href="'.$backloc.'">'._('Unhide Courses').'</a> &gt; ';
+		echo '<a href="'.$backloc.'">'._('Unhide classes').'</a> &gt; ';
 	}
 	echo "Form</div>\n";
 }
@@ -86,11 +86,11 @@ switch($action) {
 			echo 'Invalid course';
 			break;
 		}
-		echo '<div id="headerforms" class="pagetitle"><h1>'._('Delete Course').'</h1></div>';
-		echo "<p>"._("Are you sure you want to delete the course")." <b>".Sanitize::encodeStringForDisplay($name)."</b>?</p>\n";
+		echo '<div id="headerforms" class="pagetitle"><h1>'._('Delete class').'</h1></div>';
+		echo "<p>"._("Are you sure you want to delete the class")." <b>".Sanitize::encodeStringForDisplay($name)."</b>?</p>\n";
 		echo '<form method="POST" action="actions.php?from='.Sanitize::encodeUrlParam($from).'&id='.$id.'">';
 		echo '<p><button type=submit name="action" value="delete">'._('Delete').'</button>';
-		echo "<input type=button value=\"",_("Nevermind"),"\" class=\"secondarybtn\" onclick=\"window.location='".Sanitize::encodeStringForJavascript($backloc)."'\"></p>\n";
+		echo "<input type=button value=\"",_("Cancel"),"\" class=\"secondarybtn\" onclick=\"window.location='".Sanitize::encodeStringForJavascript($backloc)."'\"></p>\n";
 		echo '</form>';
 		break;
 	case "anonuser":
@@ -122,7 +122,7 @@ switch($action) {
 		echo '<p>Anonymization does NOT delete the user\'s courses or course work</p>';
 
 		echo '<p><button type=submit name="action" value="anonuser">'._('Anonymize').'</button>';
-		echo "<input type=button value=\"",_("Nevermind"),"\" class=\"secondarybtn\" onclick=\"window.location='".Sanitize::encodeStringForJavascript($backloc)."'\"></p>\n";
+		echo "<input type=button value=\"",_("Cancel"),"\" class=\"secondarybtn\" onclick=\"window.location='".Sanitize::encodeStringForJavascript($backloc)."'\"></p>\n";
 		echo '</form>';
 		break;
 	case "deladmin":
@@ -176,7 +176,7 @@ switch($action) {
             generateUserLookupForm(_('Transfer question and library ownership to:'), 'transferto', $otherusers);
         }
 		echo '<p><button type=submit name="action" value="deladmin">'._('Delete').'</button>';
-		echo "<input type=button value=\"",_("Nevermind"),"\" class=\"secondarybtn\" onclick=\"window.location='".Sanitize::encodeStringForJavascript($backloc)."'\"></p>\n";
+		echo "<input type=button value=\"",_("Cancel"),"\" class=\"secondarybtn\" onclick=\"window.location='".Sanitize::encodeStringForJavascript($backloc)."'\"></p>\n";
 		echo '</form>';
 		break;
 	case "chgrights":
@@ -331,7 +331,7 @@ switch($action) {
 		echo "> Teacher <span class=small>(cannot create courses or edit course settings)</span></label><BR>\n";
 		echo "<label><input type=radio name=\"newrights\" value=\"40\" ";
 		if ($oldrights == 40) {echo "CHECKED";}
-		echo "> Course Creator <span class=small>(teacher who can create courses)</span><BR></label>\n";
+		echo "> Class creator <span class=small>(teacher who can create classes)</span><BR></label>\n";
 		if ($myrights>=75) {
 			echo "<label><input type=radio name=\"newrights\" value=\"75\" ";
 			if ($oldrights == 75) {echo "CHECKED";}
@@ -451,9 +451,9 @@ switch($action) {
 			echo "</span><br class=form />\n";
 		} 
 		if ($myrights >= 75 || ($myspecialrights&32)==32) {
-			echo '<span class=form>'._('Add a course').'</span>';
+			echo '<span class=form>'._('Add a class').'</span>';
 			echo '<span class=formright><label><input type=checkbox name=addnewcourse value=1> ';
-			echo _('Add a new course for this user').'</span><br class=form>';
+			echo _('Add a new class for this user').'</span><br class=form>';
 		}
 		$_SESSION['secchallenge'] = bin2hex(random_bytes(16));
 		echo '<input type=hidden name=challenge value="'.Sanitize::encodeStringForDisplay($_SESSION['secchallenge']).'"/>';
@@ -557,17 +557,17 @@ switch($action) {
                 if (empty($_COOKIE['fromltimenu'])) {
                     echo " <a href=\"../course/course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
                 }
-                echo _('Class Settings') , '</div>';
+                echo _('Class settings') , '</div>';
 			}
 			echo '<div id="headerforms" class="pagetitle"><h1>';
-			echo _('Class Settings');
+			echo _('Class settings');
 			echo '</h1></div>';
 			if ($line['ownerid']!=$userid) {
-				echo '<p>'.sprintf(_('You are a teacher in this course, but <b>%s</b> is the course owner, and the only one who can modify the course settings'),
+				echo '<p>'.sprintf(_('You are a teacher in this class, but <b>%s</b> is the class owner, and the only one who can modify the class settings'),
 				  Sanitize::encodeStringForDisplay($line['FirstName'].' '.$line['LastName'])).'</p>';
 			}
-			echo "<div><span class=form>"._("Course ID").":</span><span class=formright>".Sanitize::encodeStringForDisplay($line['id'])."</span><br class=form>\n";
-			echo "<span class=form>",_("Enrollment key"),":</span><span class=formright>".Sanitize::encodeStringForDisplay($line['enrollkey'])."</span><br class=form></div>\n";
+			echo "<div><span class=form>"._("Class ID").":</span><span class=formright>".Sanitize::encodeStringForDisplay($line['id'])."</span><br class=form>\n";
+			echo "<span class=form>",_("Class key"),":</span><span class=formright>".Sanitize::encodeStringForDisplay($line['enrollkey'])."</span><br class=form></div>\n";
 			if (isset($enablebasiclti) && $enablebasiclti==true) {
 				//Start grouping: LMS Integration
 				echo '<div class="block grouptoggle">';
@@ -576,13 +576,13 @@ switch($action) {
 				echo '</div>';
 				echo '<div class="blockitems hidden">';
 
-				echo '<p>'._('For integration setup instructions, visit the Course Items: Export page inside your course').'</p>';
+				echo '<p>'._('For integration setup instructions, open Export in the tools of your class').'</p>';
 
 				if ($hasGroupLTI && !empty($CFG['LTI']['noCourseLevel'])) {
                     if ($hasLTI13) {
-                        echo '<p>'._('Your school already has a school-wide LTI 1.3 connection established, so no course level configuration is required.').'</p>';
+                        echo '<p>'._('Your school already has a school-wide LTI 1.3 connection established, so no class level configuration is required.').'</p>';
                     } else {
-                        echo '<p>'._('Your school already has a school-wide LTI key and secret established, so no course level configuration is required.').'</p>';
+                        echo '<p>'._('Your school already has a school-wide LTI key and secret established, so no class level configuration is required.').'</p>';
                     }
 				} else if (!empty($CFG['LTI']['noCourseLevel']) && !empty($CFG['LTI']['noGlobalMsg'])) {
 					echo '<p>'.$CFG['LTI']['noGlobalMsg'].'</p>';
@@ -593,8 +593,8 @@ switch($action) {
                         } else {
                             echo '<p>'._('Your school may already have a school-wide LTI key and secret established. ');
                         }
-						echo _('If so, you will not need to set up a course-level configuration. ');
-						echo '<button type="button" class="linkbutton" onclick="$(\'#courselevelkey\').slideDown();$(this).hide();return false;">'._('Show course level key/secret').'</button></p>';
+						echo _('If so, you will not need to set up a class-level configuration. ');
+						echo '<button type="button" class="linkbutton" onclick="$(\'#courselevelkey\').slideDown();$(this).hide();return false;">'._('Show class level key/secret').'</button></p>';
 						echo '<div id="courselevelkey" style="display:none">';
 					} else {
 						echo '<div>';
@@ -602,7 +602,7 @@ switch($action) {
 
 					echo '<span class="form">LTI Key:</span>';
 					echo '<span class="formright">LTIkey_'.$id.'_1 ('._('to only allow access through the LMS'),') ',_('or'),'<br/>';
-					echo ' LTIkey_'.$id.'_0 ('.sprintf(_('to allow students to login directly to %s'),$installname).')';
+					echo ' LTIkey_'.$id.'_0 ('.sprintf(_('to allow students to sign-in directly to %s'),$installname).')';
 					echo '</span><br class="form" />';
 
 					echo '<span class="form">LTI Secret:</span>';
@@ -683,7 +683,7 @@ switch($action) {
 			$startdate = $line['startdate'];
 			$enddate = $line['enddate'];
 		} else {
-			$courseid = _("Will be assigned when the course is created");
+			$courseid = _("Will be assigned when the class is created");
 			$name = "";
 			$ekey = "";
 			$allowunenroll = isset($CFG['CPS']['allowunenroll'])?$CFG['CPS']['allowunenroll'][0]:0;
@@ -745,7 +745,7 @@ switch($action) {
 					}
 					//check permissions
 					if ($ctcinfo['copyrights']<0 && $ctcinfo['ownerid'] != $userid) {
-						echo '<p>',_('This course is not available for copying'),'. <a href="addcourse.php">'._('Try again').'</a></p>';
+						echo '<p>',_('This class is not available for copying'),'. <a href="addcourse.php">'._('Try again').'</a></p>';
 						require_once "../footer.php";
 						exit;
 					}
@@ -753,7 +753,7 @@ switch($action) {
 						($ctcinfo['copyrights']==1 && $ctcinfo['groupid']!=$groupid)) {
 						if ($ctcinfo['enrollkey'] != '' && $ctcinfo['enrollkey'] != ($_POST['ekey'] ?? '')) {
 							//did not provide valid enrollment key
-							echo '<p>',_('Incorrect enrollment key provided'),'. <a href="addcourse.php">'._('Try again').'</a></p>';
+							echo '<p>',_('Incorrect class key provided'),'. <a href="addcourse.php">'._('Try again').'</a></p>';
 							require_once "../footer.php";
 							exit;
 						}
@@ -794,13 +794,13 @@ switch($action) {
             if (empty($_COOKIE['fromltimenu'])) {
                 echo " <a href=\"../course/course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; ";
             }
-            echo _('Class Settings') , '</div>';
+            echo _('Class settings') , '</div>';
         }
 		echo '<div id="headerforms" class="pagetitle"><h1>';
 		if ($action=='modify') {
-			echo _('Class Settings');
+			echo _('Class settings');
 		} else {
-			echo _('Add New Class');
+			echo _('Add class');
 		}
 		echo '</h1></div>';
 
@@ -819,15 +819,15 @@ switch($action) {
 				var copyrights = $("input[name=copyrights]:checked").val();
 				var ok = true;
 				if (copyrights<2 && $("input[name=promote]:checked").length>0) {
-					alert(_("Promoting a course requires setting the copy permissions to: no key required for anyone"));
+					alert(_("Promoting a class requires setting the copy permissions to: no key required for anyone"));
 					ok = false;
 				}
 				if (copyrights<2 && needsall>0) {
-					alert(_("Setting a course as a global template, super-group template, or self enroll requires setting the copy permissions to: no key required for anyone"));
+					alert(_("Setting a class as a global template, super-group template, or self enroll requires setting the copy permissions to: no key required for anyone"));
 					ok = false;
 				}
 				if (copyrights<1 && needsgrp) {
-					alert(_("Setting a course as a group template requires setting the copy permissions to: no key required for group (or no key required for anyone)"));
+					alert(_("Setting a class as a group template requires setting the copy permissions to: no key required for group (or no key required for anyone)"));
 					ok = false;
 				}
 				if (!ok) {
@@ -846,14 +846,14 @@ switch($action) {
 		echo '<input type=hidden name=action value="'.Sanitize::encodeStringForDisplay($action) .'" />';
 		if ($action=='addcourse') {
 			if ($for != 0) {
-				echo '<span class=form>'._('Creating course for:').'</span>';
+				echo '<span class=form>'._('Creating class for:').'</span>';
 				echo '<span class="formright pii-full-name">'.Sanitize::encodeStringForDisplay($forname);
 				echo '<input type=hidden name=for value="'.Sanitize::onlyInt($for).'" />';
 				echo '</span><br class=form>';
 			}
 			if ($ctc==0) {
 				echo '<span class=form>'._('Starting with:').'</span><span class=formright>';
-				echo _('A blank course');
+				echo _('An empty class');
 			} else {
 				echo '<span class=form>'._('Copying: ').'</span><span class=formright>';
 				echo '<strong>'.Sanitize::encodeStringForDisplay($ctcinfo['name']).'</strong>';
@@ -864,7 +864,7 @@ switch($action) {
 			echo ' <a class=small href="addcourse.php?for='.Sanitize::onlyInt($for).'">'._('Change').'</a>';
 			echo '</span><br class=form>';
 		} else {
-			echo "<span class=form>"._("Course ID").":</span><span class=formright>".Sanitize::encodeStringForDisplay($courseid);
+			echo "<span class=form>"._("Class ID").":</span><span class=formright>".Sanitize::encodeStringForDisplay($courseid);
 			if ($isadminview) {
 				echo ' <a href="teacherauditlog.php?cid='.$cid.'" target="_blank" class="small">'._('Audit log').'</a>';
 			}
@@ -880,9 +880,9 @@ switch($action) {
             );
 			echo '</a></span><br class="form"/>';
 		}
-		echo "<label for=coursename class=form>",_("Course name"),":</label>";
+		echo "<label for=coursename class=form>",_("Class name"),":</label>";
 		echo '<input class=form type=text size=80 name="coursename" id="coursename" value="'.Sanitize::encodeStringForDisplay($name).'"><br class=form>';
-		echo "<label for=ekey class=form>",_("Enrollment key"),":</label>";
+		echo "<label for=ekey class=form>",_("Class key"),":</label>";
 		echo '<input class=form type=text size=30 name="ekey" id="ekey" value="'.Sanitize::encodeStringForDisplay($ekey)."\"><BR class=form>\n";
 
 		if (isset($CFG['CPS']['usecourselevel']) && isset($CFG['coursebrowser'])) {
@@ -893,7 +893,7 @@ switch($action) {
 					$levelother = substr($courselevel, 5);
 					$courselevel = 'other';
 				}
-				echo '<label for=courselevel class=form>Course Level:</lael>';
+				echo '<label for=courselevel class=form>Class level:</lael>';
 				echo '<span class=formright>';
 				writeHtmlSelect('courselevel',
 					array_keys($browserprops['level']['options']),
@@ -913,11 +913,11 @@ switch($action) {
 			$courseid = $id;
 			echo '<p>'._('This class has been scheduled for data cleanup, on ');
 			echo stemDay($line['cleanupdate']).'. ';
-			echo _('On that date, all student data in this course will be deleted as part of our data management policies, but the course itself will be untouched.');
+			echo _('On that date, all student data in this class will be deleted as part of our data management policies, but the class itself will be untouched.');
 			echo _('If you need a long-term copy of student grades, it is recommended you ');
 			echo '<a href="../course/gb-export.php?cid='.$courseid.'&export=true">'._('export the gradebook').'</a>. ';
 			echo _('You are also welcome to').' <a href="../course/listusers.php?cid='.$courseid.'&action=unenroll&uid=all">';
-			echo _('manually cleanup').'</a> '._('your course now.').'</p>';
+			echo _('manually cleanup').'</a> '._('your class now.').'</p>';
 			if (isset($CFG['cleanup']['groups'][$groupid]['allowoptout'])) {
 				$allowoptout = $CFG['cleanup']['groups'][$groupid]['allowoptout'];
 			} else {
@@ -932,44 +932,44 @@ switch($action) {
 		if ($action=='addcourse' && $ctc>0) {
 			if ($sourceUIver < 2) {
                 if (!empty($CFG['assess_upgrade_optout'])) {
-                    echo '<span class=form>'._('Upgrade assessment version').'</span>';
+                    echo '<span class=form>'._('Upgrade assignment version').'</span>';
                     echo '<span class=formright><label><input type=checkbox name="newassessver" id="newassessver" value="1" checked />';
-                    echo _('The source course is using an older format of assessments. Select this option to set your new course to use the new version of assessments, and convert copied assessments to the new format. You will want to review the settings after the copy.');
+                    echo _('The source class is using an older format of assignments. Select this option to set your new class to use the new version of assignments, and convert copied assignments to the new format. You will want to review the settings after the copy.');
                     echo '</label></span><br class=form>';
                 } else {
                     echo '<p><input type=hidden name="newassessver" id="newassessver" value="1" />';
-                    echo _('The source course is using an older format of assessments, so they will be converted to the new format during the copy. You will want to review the settings after the copy.');
+                    echo _('The source class is using an older format of assignments, so they will be converted to the new format during the copy. You will want to review the settings after the copy.');
                     echo '</p>';
                 }
 			}
 			echo '<div class="block grouptoggle">';
 			echo '<img class="mida" src="'.$staticroot.'/img/expand.svg" /> ';
-			echo _('Course Copy Options');
+			echo _('What to copy');
 			echo '</div>';
 			echo '<div class="blockitems hidden">';
-			echo '<span class=form>'._('Offline grade items').'</span>';
+			echo '<span class=form>'._('Scores from paper').'</span>';
 			echo '<span class=formright><label><input type=checkbox name="copyoffline" id="copyoffline" value="1"/>';
-			echo _('Copy offline grade items?').'</label>';
+			echo _('Copy their names, without the scores').'</label>';
 			echo '</span><br class=form>';
 			echo '<span class=form>'._('Rubrics').'</span>';
 			echo '<span class=formright><label><input type=checkbox name="copyrubrics" id="copyrubrics" value="1" checked/>';
-			echo _('Copy rubrics?').'</label></span><br class=form>';
+			echo _('Copy rubrics').'</label></span><br class=form>';
 			echo '<span class=form><label for=copyoutcomes>'._('Outcomes').'</label></span>';
 			echo '<span class=formright><label><input type=checkbox name="copyoutcomes" id="copyoutcomes" value="1" checked/>';
-			echo _('Copy outcomes?').'</label></span><br class=form>';
+			echo _('Copy outcomes').'</label></span><br class=form>';
 			echo '<span class=form>'._('Forum posts').'</span>';
 			echo '<span class=formright><label><input type=checkbox name="copystickyposts" id="copystickyposts" value="1" checked/>';
 			echo _('Copy "display at top" instructor forum posts?').'</label></span><br class=form>';
 			echo '<span class=form>'._('Calendar items').'</span>';
 			echo '<span class=formright><label><input type=checkbox name="copyallcalitems" id="copyallcalitems" value="1"/>';
-			echo _('Copy all calendar items?').'</label></span><br class=form>';
+			echo _('Copy calendar events').'</label></span><br class=form>';
 			echo '</div>';
 
 		} else if ($action=='addcourse' && $ctc == 0) {
             if (!empty($CFG['assess_upgrade_optout'])) {
-                echo '<span class=form>'._('Assessment version').'</span>';
+                echo '<span class=form>'._('Assignment version').'</span>';
                 echo '<span class=formright><label><input type=checkbox name="newassessver" id="newassessver" value="1" checked />';
-                echo _('Use the new version of assessments.');
+                echo _('Use the new version of assignments.');
                 echo '</label></span><br class=form>';
             } else {
                 echo '<input type=hidden name="newassessver" id="newassessver" value="1" />';
@@ -978,14 +978,14 @@ switch($action) {
 		//Start grouping: Availability and Access
 		echo '<div class="block grouptoggle">';
 		echo '<img class="mida" src="'.$staticroot.'/img/expand.svg" /> ';
-		echo _('Availability and Access');
+		echo _('Who can open it');
 		echo '</div>';
 		echo '<div class="blockitems hidden">';
 
-		echo '<span class=form>',_('Available'),'?</span><span class=formright>';
+		echo '<span class=form>',_('Open or closed'),'</span><span class=formright>';
 		echo '<label><input type="checkbox" name="stuavail" value="1" ';
 		if (($avail&1)==0) { echo 'checked="checked"';}
-		echo '/>',_('Available to students'),'</label></span><br class="form" />';
+		echo '/>',_('Students can open it'),'</label></span><br class="form" />';
 
 		//call hook, if defined
 		if (function_exists('getCourseSettingsForm')) {
@@ -1007,7 +1007,7 @@ switch($action) {
 			}
 			echo '</select></span><br class="form"/>';
 		}
-		echo '<span class=form>',_('Course start/end dates'),':<br/><span class=small>',_('Blank for no limit'),'</span></span>';
+		echo '<span class=form>',_('First and last day'),':<br/><span class=small>',_('Empty for no limit'),'</span></span>';
 		echo '<span class=formright>';
 		if ($startdate==0) {
 			$sdate = '';
@@ -1026,22 +1026,22 @@ switch($action) {
 		echo '</span><br class=form />';
 
 		if (!isset($CFG['CPS']['deftime']) || $CFG['CPS']['deftime'][1]==1) {
-			echo "<span class=form>",_("Default start/end time for new items"),":</span><span class=formright>";
-			echo '<label>'._('Start').': <input name="defstime" type="text" class="timeinput" value="'.Sanitize::encodeStringForDisplay($defstimedisp).'"/></label>, ';
-			echo '<label>'._('End').': <input name="deftime" type="text" class="timeinput" value="'.Sanitize::encodeStringForDisplay($deftimedisp).'"/></label>';
+			echo "<span class=form>",_("Usual times for new things"),":</span><span class=formright>";
+			echo '<label>'._('Opens').': <input name="defstime" type="text" class="timeinput" value="'.Sanitize::encodeStringForDisplay($defstimedisp).'"/></label>, ';
+			echo '<label>'._('Due').': <input name="deftime" type="text" class="timeinput" value="'.Sanitize::encodeStringForDisplay($deftimedisp).'"/></label>';
 			echo '</span><br class="form"/>';
 		}
 
-        echo "<span class=form>",_("Self-enrollment"),"</span><span class=formright>";
+        echo "<span class=form>",_("Joining"),"</span><span class=formright>";
         echo ' <label><input type=checkbox name="allowenroll" value="1" ';
         if (($allowunenroll&2)==0) { echo "checked=1";}
-        echo '/> ',_('Allow students to self-enroll using Course ID and Key'),'</label>';
+        echo '/> ',_('Students can join with the class ID and key'),'</label>';
         echo '</span><br class=form />';
 
         if ((isset($CFG['CPS']['unenroll']) && $CFG['CPS']['unenroll'][1]==1) ||
             ($myrights == 100 && ($istemplate&4)==4)
         ) {
-			echo "<span class=form>",_("Allow students to self-<u>un</u>enroll"),"</span><span class=formright>";
+			echo "<span class=form>",_("Students can leave the class themselves"),"</span><span class=formright>";
 			echo '<label><input type=radio name="allowunenroll" value="0" ';
 			if (($allowunenroll&1)==0) { echo "checked=1";}
 			echo '/> ',_('No'),'</label> <label><input type=radio name="allowunenroll" value="1" ';
@@ -1050,20 +1050,20 @@ switch($action) {
 		}
 
 		if (!isset($CFG['CPS']['copyrights']) || $CFG['CPS']['copyrights'][1]==1) {
-			echo '<span class=form id="lcopyrights">',_("Allow other instructors to copy course items"),":</span>";
+			echo '<span class=form id="lcopyrights">',_("Other teachers can copy from this class"),":</span>";
 			echo '<span class=formright role=radiogroup aria-labelledby="lcopyrights">';
 			echo '<label><input type=radio name="copyrights" value="-1" ';
 			if ($copyrights==-1) { echo "checked=1";}
             echo '/> ',_('No'),'</label><br/>';
             echo '<label><input type=radio name="copyrights" value="0" ';
 			if ($copyrights==0) { echo "checked=1";}
-			echo '/> ',_('Yes, if I have given them the enrollment key'),'</label><br/> ';
+			echo '/> ',_('Yes, if I have given them the class key'),'</label><br/> ';
 			echo '<label><input type=radio name="copyrights" value="1" ';
 			if ($copyrights==1) { echo "checked=1";}
-			echo '/> ',_('Yes: No key required for group members, require key from others'),'</label> <br/>';
+			echo '/> ',_('Yes. Teachers in my group need no key, others do'),'</label> <br/>';
 			echo '<label><input type=radio name="copyrights" value="2" ';
 			if ($copyrights==2) { echo "checked=1";}
-			echo '/> ',_('Yes: No key required from anyone'),'</label></span><br class=form />';
+			echo '/> ',_('Yes, without a key'),'</label></span><br class=form />';
 		}
 
 		echo '</div>' ; //end Availability and Access grouping
@@ -1076,7 +1076,7 @@ switch($action) {
 			echo '</div>';
 			echo '<div class="blockitems hidden">';
 
-			echo '<p>',sprintf(_('View %s integration setup instructions %s'),'<a target="_blank" href="../help.php?section=lti">','</a>'),'</p>';
+			echo '<p>',sprintf(_('Read how to %s connect it %s'),'<a target="_blank" href="../help.php?section=lti">','</a>'),'</p>';
 
 			if (isset($_GET['id'])) {
 				if ($hasGroupLTI && !empty($CFG['LTI']['noCourseLevel'])) {
@@ -1094,8 +1094,8 @@ switch($action) {
                         } else {
                             echo '<p>'._('Your school may already have a school-wide LTI key and secret established. ');
                         }
-						echo _('If so, you will not need to set up a course-level configuration. ');
-						echo '<button type="button" class="linkbutton" onclick="$(\'#courselevelkey\').slideDown();$(this).hide();return false;">'._('Show course level key/secret').'</button></p>';
+						echo _('If so, you will not need to set up a class-level configuration. ');
+						echo '<button type="button" class="linkbutton" onclick="$(\'#courselevelkey\').slideDown();$(this).hide();return false;">'._('Show class level key/secret').'</button></p>';
 						echo '<div id="courselevelkey" style="display:none">';
 					} else {
 						echo '<div>';
@@ -1103,7 +1103,7 @@ switch($action) {
 
 					echo '<span class="form">LTI Key:</span>';
 					echo '<span class="formright">LTIkey_'.$id.'_1 ('._('to only allow access through the LMS'),') ',_('or'), '<br/>';
-					echo ' LTIkey_'.$id.'_0 ('.sprintf(_('to allow students to login directly to %s'),$installname).')';
+					echo ' LTIkey_'.$id.'_0 ('.sprintf(_('to allow students to sign-in directly to %s'),$installname).')';
 					echo '</span><br class="form" />';
 
 					echo '<label for=ltisecret class="form">LTI Secret (max 10 chars)</label>';
@@ -1118,10 +1118,10 @@ switch($action) {
 				}
 			}
 
-			echo '<span class="form">',_('Due Dates'),'</span>';
+			echo '<span class="form">',_('Due dates'),'</span>';
 			echo '<span class="formright"><label><input type="checkbox" name="setdatesbylti" value="1" ';
 			if ($dates_by_lti>0) { echo 'checked="checked"';}
-            echo '/> '._('Allow the LMS to set assessment due dates');
+            echo '/> '._('Allow the LMS to set assignment due dates');
             echo ' <span class="small">(',_('Only supported by Canvas'),')</span></span><br class="form" />';
             
             if ($hasLTI13 && !empty($CFG['LTI']['usesendzeros'])) {
@@ -1133,10 +1133,10 @@ switch($action) {
                 echo '</span><br class="form" />';
             }
 			if ($myrights>=75) {
-				echo '<span class="form">',_('Copies of Copies'),'</span>';
+				echo '<span class="form">',_('Copies of copies'),'</span>';
 				echo '<span class="formright"><label><input type="checkbox" name="blocklticopies" value="1" ';
 				if ($blockLTICopyOfCopies) { echo 'checked="checked"';}
-				echo '/> '._('LMS course copies always copy from this original course').'</label></span><br class="form" />';
+				echo '/> '._('LMS class copies always copy from this original class').'</label></span><br class="form" />';
 			}
 
 			echo '</div>'; //end LTI grouping
@@ -1145,24 +1145,24 @@ switch($action) {
 		//Start grouping: Additional Options
 		echo '<div class="block grouptoggle">';
 		echo '<img class="mida" src="'.$staticroot.'/img/expand.svg" /> ';
-		echo _('Additional Options');
+		echo _('More options');
 		echo '</div>';
 		echo '<div class="blockitems hidden">';
 
 		if (!isset($CFG['CPS']['deflatepass']) || $CFG['CPS']['deflatepass'][1]==1) {
-			echo '<label><span class="form">',_('Auto-assign LatePasses on course enroll'),':</span><span class="formright">';
+			echo '<label><span class="form">',_('LatePasses each new student gets'),':</span><span class="formright">';
 			echo '<input type="text" size="3" name="deflatepass" value="'.Sanitize::encodeStringForDisplay($deflatepass).'"/> ',_('LatePasses'),'</span></label><br class="form" />';
 		}
 		if (!isset($CFG['CPS']['latepasshrs']) || $CFG['CPS']['latepasshrs'][1]==1) {
-			echo '<label><span class="form">',_('Late Passes extend the due date by'),':</span><span class="formright">';
+			echo '<label><span class="form">',_('A LatePass moves the due date by'),':</span><span class="formright">';
 			echo '<input type="text" size="3" name="latepasshrs" value="'.Sanitize::encodeStringForDisplay($latepasshrs).'"/> ',_('hours'),'</span></label><br class="form" />';
 		}
 
 		if (!isset($CFG['CPS']['msgonenroll']) || $CFG['CPS']['msgonenroll'][1]==1) {
-			echo '<span class="form">'._('Enroll message').':</span><span class="formright">';
+			echo '<span class="form">'._('When a student joins').':</span><span class="formright">';
 			echo '<label><input type="checkbox" name="msgonenroll" value="10" ';
 			if ($msgOnEnroll>0) { echo 'checked="checked"';}
-			echo '/> '._('Send teachers a message when students enroll').'</label></span><br class="form" />';
+			echo '/> '._('Send the teachers a message').'</label></span><br class="form" />';
 		}
 
 		if (!isset($CFG['CPS']['theme']) || $CFG['CPS']['theme'][1]==1) {
@@ -1201,31 +1201,31 @@ switch($action) {
 
 
 		if (!isset($CFG['CPS']['msgset']) || $CFG['CPS']['msgset'][1]==1) {
-			echo "<span id=\"lmsgset\"class=form>",_("Message System"),":</span>";
+			echo "<span id=\"lmsgset\"class=form>",_("Messages"),":</span>";
 			echo '<span class=formright role=radiogroup aria-labelledby="lmsgset">';
 			//0 on, 1 to instr, 2 to stu, 3 nosend, 4 off
 			echo '<label><input type=radio name="msgset" value="0" ';
 			if ($msgset==0) { echo "checked=1";}
-			echo '/> ',_('On for send and receive'),'</label><br/>'; 
+			echo '/> ',_('Students can write to everyone'),'</label><br/>'; 
 			echo '<label><input type=radio name="msgset" value="1" ';
 			if ($msgset==1) { echo "checked=1";}
-			echo '/> ',_('On for receive, students can only send to instructor'),'</label><br/>';
+			echo '/> ',_('Students can write to teachers only'),'</label><br/>';
 			echo '<label><input type=radio name="msgset" value="2" ';
 			if ($msgset==2) { echo "checked=1";}
-			echo '/> ',_('On for receive, students can only send to students'),'</label><br/>';
+			echo '/> ',_('Students can write to students only'),'</label><br/>';
 			echo '<label><input type=radio name="msgset" value="3" ';
 			if ($msgset==3) { echo "checked=1";}
-			echo '/> ',_('On for receive, students cannot send'),'</label><br/>';
+			echo '/> ',_('Students can read, but not write'),'</label><br/>';
 			echo '<label><input type=radio name="msgset" value="4" ';
 			if ($msgset==4) { echo "checked=1";}
 			echo '/> ',_('Off'),'</label> <br/>';
 			echo '<label><input type=checkbox name="msgmonitor" value="1" ';
 			if ($msgmonitor==1) { echo "checked=1";}
-			echo '/> ',_('Enable monitoring of student-to-student messages ');
+			echo '/> ',_('Let me read what students write to each other');
 			echo '</label></span><br class=form />';
 		}
 		if (!isset($CFG['CPS']['toolset']) || $CFG['CPS']['toolset'][1]==1) {
-			echo '<span id=ltoolset class=form>',_("Navigation Links for Students"),":</span>";
+			echo '<span id=ltoolset class=form>',_("Tabs students see"),":</span>";
 			echo '<span class=formright role=group aria-labelledby="ltoolset">';
 			echo '<label><input type="checkbox" name="toolset-cal" value="1" ';
 			if (($toolset&1)==0) { echo 'checked="checked"';}
@@ -1233,7 +1233,7 @@ switch($action) {
 
 			echo '<label><input type="checkbox" name="toolset-forum" value="2" ';
 			if (($toolset&2)==0) { echo 'checked="checked"';}
-			echo '> ',_('Forum List'),'</label><br/>';
+			echo '> ',_('Forums'),'</label><br/>';
 
             echo '<label><input type="checkbox" name="toolset-gb" value="4" ';
 			if (($toolset&4)==0) { echo 'checked="checked"';}
@@ -1243,7 +1243,7 @@ switch($action) {
 		}
 
 		if (!isset($CFG['CPS']['showlatepass']) || $CFG['CPS']['showlatepass'][1]==1) {
-			echo '<label for=showlatepass class="form">',_('Show remaining LatePasses on student gradebook page'),':</label><span class="formright">';
+			echo '<label for=showlatepass class="form">',_('Show students how many LatePasses they have left'),':</label><span class="formright">';
 			echo '<input type=checkbox name="showlatepass" id="showlatepass" value="1" ';
 			if ($showlatepass==1) {echo 'checked="checked"';};
 			echo ' /></span><br class="form" />';
@@ -1251,31 +1251,31 @@ switch($action) {
 
 
 		if (($myspecialrights&1)==1 || ($myspecialrights&2)==2 || $myrights==100) {
-			echo '<span class="form" id="ltemplate">',_('Mark course as template'),'?</span>';
+			echo '<span class="form" id="ltemplate">',_('Mark class as template'),'?</span>';
 			echo '<span class="formright" role=group aria-labelledby="ltemplate">';
 			if (($myspecialrights&1)==1 || $myrights==100) {
 				echo '<label><input type=checkbox name="isgrptemplate" value="2" ';
 				if (($istemplate&2)==2) {echo 'checked="checked"';};
-				echo ' /> ',_('Mark as group template course'),'</label>';
+				echo ' /> ',_('Mark as group template class'),'</label>';
 			}
 			if ((($myspecialrights&2)==2 || $myrights==100) && !empty($hassupergroup)) {
 				echo '<br/><label><input type=checkbox name="issupergrptemplate" value="32" ';
 				if (($istemplate&32)==32) {echo 'checked="checked"';};
-				echo ' /> ',_('Mark as super-group template course'),'</label>';
+				echo ' /> ',_('Mark as super-group template class'),'</label>';
 			}
 			if (($myspecialrights&2)==2 || $myrights==100) {
 				echo '<br/><label><input type=checkbox name="istemplate" value="1" ';
 				if (($istemplate&1)==1) {echo 'checked="checked"';};
-				echo ' /> ',_('Mark as global template course'),'</label>';
+				echo ' /> ',_('Mark as global template class'),'</label>';
 			}
 			if ($myrights==100) {
 				echo '<br/><label><input type=checkbox name="isselfenroll" value="4" ';
 				if (($istemplate&4)==4) {echo 'checked="checked"';};
-				echo ' /> ',_('Include in public self-enroll course list');
+				echo ' /> ',_('Include in public self-enroll class list');
 				if (isset($CFG['GEN']['guesttempaccts'])) {
 					echo '<br/><input type=checkbox name="isguest" value="8" ';
 					if (($istemplate&8)==8) {echo 'checked="checked"';};
-					echo ' /> ',_('Mark as guest-access course'),'</label>';
+					echo ' /> ',_('Mark as guest-access class'),'</label>';
 				}
 			}
 			echo '</span><br class="form" />';
@@ -1301,18 +1301,18 @@ switch($action) {
 				}
 			</script>';
 
-			echo '<span class="form">'._('Promote Course').'</span>';
+			echo '<span class="form">'._('Offer it to other teachers').'</span>';
 			echo '<span class=formright><label><input type=checkbox name=promote value=1 onchange="changepromote()" ';
 			if (($istemplate&16)==16) {echo 'checked="checked"';};
-			echo ' /> '._('Promote in Course Browser').'</label></span><br class="form">';
+			echo ' /> '._('Show it in the list of ready-made classes').'</label></span><br class="form">';
 			echo '<fieldset id=promotediv '.((($istemplate&16)==16)?'':'style="display:none"').'>';
-			echo '<legend>'._('Course Browser Settings').'</legend>';
-			echo '<p class="noticetext">'._('Promoting your course will advertise it to all users of this system, making it easy for them to copy this course.');
-			echo ' '._('You should only promote a course that is complete and ready to share with the world.').'</p>';
-			echo '<p class="noticetext">'._('Before sharing your course, check to ensure that it only contains materials you created or have the rights to share.');
-			echo ' '._('Your course should contain no commercial, copyrighted content, including textbook pages, activites, test bank items, etc.');
+			echo '<legend>'._('How it is listed').'</legend>';
+			echo '<p class="noticetext">'._('Promoting your class will advertise it to all users of this system, making it easy for them to copy this class.');
+			echo ' '._('You should only promote a class that is complete and ready to share with the world.').'</p>';
+			echo '<p class="noticetext">'._('Before sharing your class, check to ensure that it only contains materials you created or have the rights to share.');
+			echo ' '._('Your class should contain no commercial, copyrighted content, including textbook pages, activites, test bank items, etc.');
 			echo ' '._('Openly licensed material, clearly marked with an open license, is fine to include.');
-			echo ' '._('If sharing your own materials (textbook, activities, paper assessments), please mark the materials with an open license, or include a blanket license statement somewhere in the course.');
+			echo ' '._('If sharing your own materials (textbook, activities, paper assignments), please mark the materials with an open license, or include a blanket license statement somewhere in the class.');
 			echo '</p><p>';
 
 			if (empty($browser['name'])) {
@@ -1401,7 +1401,7 @@ switch($action) {
 				if (isset($CFG['coursebrowsermsg'])) {
 					echo '<span class="form">'.$CFG['coursebrowsermsg'].'</span>';
 				} else {
-					echo '<span class="form">'._('Copy a template or promoted course').'</span>';
+					echo '<span class="form">'._('Copy a template or promoted class').'</span>';
 				}
 				echo '<span class="formright" id="browsertocopy"><input type="hidden" id="usetemplate" name="usetemplate" ';
 				if (isset($_GET['tocopyid']) && isset($_GET['tocopyname'])) {
@@ -1409,9 +1409,9 @@ switch($action) {
 					echo '<span id="templatename">'.Sanitize::encodeStringForDisplay($_GET['tocopyname']).'</span>';
 				} else {
 					echo 'value="0">';
-					echo '<span id="templatename">'._('Start with a blank course').'</span>';
+					echo '<span id="templatename">'._('Start with a blank class').'</span>';
 				}
-				echo '<br/><button type="button" onclick="showCourseBrowser()">'._('Browse Courses').'</button>';
+				echo '<br/><button type="button" onclick="showCourseBrowser()">'._('Browse classes').'</button>';
 				echo '<span id="termsbox" style="display:none;"><br/>';
 				echo 'This course has additional <a target="_blank" href="" id="termsurl">Terms of Use</a> you must agree to before copying the course.<br/>';
 				echo '<input type="checkbox" name="termsagree" /> I agree to the Terms of Use specified in the link above.</span>';
@@ -1503,9 +1503,9 @@ switch($action) {
 		*/
 
 
-		echo "<div class=submit><input type=submit value=",_("Submit"),"></div></form>\n";
+		echo $action === 'modify' ? stemSaveBar() : '<div class="submit"><button type="submit" class="primary">' . _('Save') . '</button></div>', "</form>\n";
 		if ($myrights==100 && $action=='modify' && $line['ancestors'] != '') {
-			echo '<p class=small>'._('Course Ancestors').': '.Sanitize::encodeStringForDisplay($line['ancestors']).'</p>';
+			echo '<p class=small>'._('Class ancestors').': '.Sanitize::encodeStringForDisplay($line['ancestors']).'</p>';
 		}
 		break;
 	case "deloldusers":
@@ -1577,12 +1577,12 @@ switch($action) {
 			echo 'Invalid ID';
 			break;
 		}
-		echo '<p>Are you SURE you want to delete the LTI Domain Credentials for <strong>';
+		echo '<p>Are you sure you want to delete the LTI Domain Credentials for <strong>';
 		echo Sanitize::encodeStringForDisplay($row[1] . ' ('.$row[2].')');
 		echo '</strong>?</p>';
 		echo '<form method="POST" action="actions.php?from='.Sanitize::encodeUrlParam($from).'&id='.$id.'">';
 		echo '<p><button type=submit name="action" value="delltidomaincred">'._('Delete').'</button>';
-		echo "<input type=button value=\"",_("Nevermind"),"\" class=\"secondarybtn\" onclick=\"window.location='".Sanitize::encodeStringForJavascript($backloc)."'\"></p>\n";
+		echo "<input type=button value=\"",_("Cancel"),"\" class=\"secondarybtn\" onclick=\"window.location='".Sanitize::encodeStringForJavascript($backloc)."'\"></p>\n";
 		echo '</form>';
 		break;
 	case "modltidomaincred":
@@ -1740,12 +1740,12 @@ switch($action) {
 			break;
 		}
 		list($gpname,$parent) = $row;
-		echo '<p>Are you SURE you want to delete the group <strong>';
+		echo '<p>Are you sure you want to delete the group <strong>';
 		echo Sanitize::encodeStringForDisplay($gpname);
 		echo '</strong>?</p>';
 		echo '<form method="POST" action="actions.php?from='.Sanitize::encodeUrlParam($from).'&id='.$id.'">';
 		echo '<p><button type=submit name="action" value="delgroup">'._('Delete').'</button>';
-		echo "<input type=button value=\"",_("Nevermind"),"\" class=\"secondarybtn\" onclick=\"window.location='".Sanitize::encodeStringForJavascript($backloc)."'\"></p>\n";
+		echo "<input type=button value=\"",_("Cancel"),"\" class=\"secondarybtn\" onclick=\"window.location='".Sanitize::encodeStringForJavascript($backloc)."'\"></p>\n";
 		echo '</form>';
 		break;
 	case "mergegroups":
@@ -1792,7 +1792,7 @@ switch($action) {
 		echo ' <button type=button onclick="searchgrps()">'._('Search').'</button><br/>';
 		echo '<label for="group">'._('Move teachers to:').'</label> ';
 		echo '<select name="group" id="group" ></select>';
-		echo '<p><button type=submit>'._('Submit').'</button></p>';
+		echo '<p><button type=submit>'._("Save").'</button></p>';
 		echo '</form>';
 		break;
 	case "modgroup":
@@ -1839,7 +1839,7 @@ switch($action) {
 		echo "<p>Are you sure you want to delete this diagnostic?  This does not delete the connected course and does not remove students or their scores.</p>\n";
 		echo '<form method="POST" action="actions.php?from='.Sanitize::encodeUrlParam($from).'&id='.$id.'">';
 		echo '<p><button type=submit name="action" value="removediag">'._('Delete').'</button>';
-		echo "<input type=button value=\"",_("Nevermind"),"\" class=\"secondarybtn\" onclick=\"window.location='".Sanitize::encodeStringForJavascript($backloc)."'\"></p>\n";
+		echo "<input type=button value=\"",_("Cancel"),"\" class=\"secondarybtn\" onclick=\"window.location='".Sanitize::encodeStringForJavascript($backloc)."'\"></p>\n";
 		echo '</form>';
 
 		break;
@@ -1904,7 +1904,7 @@ switch($action) {
 			if ($row === false) {
 				echo '<p>',_('No matches'),' <a href="forms.php?from='.Sanitize::encodeUrlParam($from).'&action=findstudent">',_('Try again'),'</a></p>';
 			} else {
-				echo '<table class="gb"><thead><th>Student</th><th>Username</th><th>Course</th>';
+				echo '<table class="gb"><thead><th>Student</th><th>Username</th><th>Class</th>';
 				if ($from!='home' && $myrights>=75) {
 					echo '<th>Instructor</th>';
                     echo '<th>Edit User</th>';

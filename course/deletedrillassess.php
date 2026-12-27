@@ -4,6 +4,7 @@
 
 /*** master php includes *******/
 require_once "../init.php";
+require_once "../includes/stemconfirm.php";
 require_once "delitembyid.php";
 
 /*** pre-html data manipulation, including function code *******/
@@ -11,7 +12,7 @@ require_once "delitembyid.php";
 //set some page specific variables and counters
 $overwriteBody = 0;
 $body = "";
-$pagetitle = "Delete Drill";
+$pagetitle = "Delete drill";
 if (!(isset($_GET['cid'])) || !(isset($_GET['block'])) || !(isset($_GET['id']))) { //if the cid is missing go back to the index page
 	$overwriteBody = 1;
 	$body = "You need to access this page from the link on the course page";
@@ -25,7 +26,7 @@ if (!(isset($_GET['cid'])) || !(isset($_GET['block'])) || !(isset($_GET['id'])))
 	$cid = Sanitize::courseId($_GET['cid']);
 	$block = Sanitize::stripHtmlTags($_GET['block']);
 	$daid = Sanitize::onlyInt($_GET['id']);
-	$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; Delete Drill";
+	$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> &gt; Delete drill";
 
 	if (isset($_POST['remove']) && $_POST['remove']=="really") {
 		$stm = $DBH->prepare("SELECT id FROM imas_items WHERE typeid=:typeid AND itemtype='Drill' AND courseid=:courseid");
@@ -68,14 +69,11 @@ if ($overwriteBody==1) {
 } else {
 ?>
 	<div class=breadcrumb><?php echo $curBreadcrumb ?></div>
-	<h2><?php echo Sanitize::encodeStringForDisplay($itemname); ?></h2>
-	Are you SURE you want to delete this Drill Assessment and all associated student work?
-	<form method="POST" action="deletedrillassess.php?cid=<?php echo $cid; ?>&block=<?php echo Sanitize::encodeUrlParam($block) ?>&id=<?php echo $daid; ?>">
-	<p>
-	<button type=submit name="remove" value="really">Yes, Delete</button>
-	<input type=button value="Nevermind" class="secondarybtn" onClick="window.location='course.php?cid=<?php echo $cid; ?>'">
-	</p>
-	</form>
+	<?php
+	echo stemConfirm(stemAskDelete($itemname), stemCountGoes('SELECT COUNT(DISTINCT userid) FROM imas_drillassess_sessions WHERE drillassessid=?', $daid),
+		"deletedrillassess.php?cid=$cid&block=" . Sanitize::encodeUrlParam($block) . "&id=$daid" . (isset($_GET['btf']) ? '&btf=' . Sanitize::encodeUrlParam($_GET['btf']) : ''),
+		_('Delete'), ['remove', 'really'], "course.php?cid=$cid");
+	?>
 
 <?php
 }

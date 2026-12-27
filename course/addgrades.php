@@ -5,6 +5,7 @@
 	//grade edit
 	//single grade edit
 	require_once "../init.php";
+require_once "../includes/stemconfirm.php";
 	require_once "../includes/htmlutil.php";
 	require_once "../includes/TeacherAuditLog.php";
 
@@ -89,16 +90,14 @@
 		} else {
 			require_once "../header.php";
 
-			echo "<p>Are you SURE you want to delete <strong>".Sanitize::encodeStringForDisplay($itemname);
-			echo "</strong> and all associated grades from the gradebook?</p>";
-			echo '<form method="POST" action="'.sprintf("addgrades.php?stu=%s&cid=%s&del=%s",
-				Sanitize::encodeUrlParam($_GET['stu'] ?? ''), $cid, Sanitize::encodeUrlParam($delItem)).'">';
-			echo '<p><button type=submit name=confirm value=true>'._('Delete Item').'</button>';
-
-			printf(" <input type=button value=\"Nevermind\" class=\"secondarybtn\" onClick=\"window.location='addgrades.php?stu=%s&cid=%s&gbitem=%d&grades=all'\" />",
-				Sanitize::encodeUrlParam($_GET['stu'] ?? ''), $cid, Sanitize::encodeUrlParam($_GET['del']));
-
-			echo '</p></form>';
+			echo '<div class="breadcrumb">' . $breadcrumbbase . ' <a href="course.php?cid=' . $cid . '">' . Sanitize::encodeStringForDisplay($coursename) . '</a> &gt; '
+				. '<a href="gradebook.php?cid=' . $cid . '">' . _('Gradebook') . '</a> &gt; ' . _('Delete') . '</div>';
+			$stm = $DBH->prepare("SELECT COUNT(*) FROM imas_grades WHERE gradetype='offline' AND gradetypeid=?");
+			$stm->execute([$delItem]);
+			$stuback = Sanitize::encodeUrlParam($_GET['stu'] ?? '');
+			echo stemConfirm(stemAskDelete($itemname), stemScoresGo((int) $stm->fetchColumn(0)),
+				"addgrades.php?stu=$stuback&cid=$cid&del=" . Sanitize::encodeUrlParam($delItem), _('Delete'), ['confirm', 'true'],
+				"addgrades.php?stu=$stuback&cid=$cid&gbitem=" . intval($_GET['del']) . '&grades=all');
 			require_once "../footer.php";
 			exit;
 		}
@@ -475,7 +474,8 @@
 		 }
 		 #gradeboxes .fbbox {
 		 	min-width: 15em;
-		 	min-height: 1em;
+		 	min-height: 1.5rem;
+		 	padding: .5rem;
 		 	margin: 0;
 		 }
 		 .fbbox p {
@@ -502,16 +502,16 @@
 		echo " <a href=\"gradebook.php?stu=0&cid=$cid\">Gradebook</a> ";
 	}
 	if (isset($_GET['stu']) && $_GET['stu']>0) {
-		echo "&gt; <a href=\"gradebook.php?stu=".Sanitize::encodeUrlParam($_GET['stu'])."&cid=$cid\">Student Detail</a> ";
+		echo "&gt; <a href=\"gradebook.php?stu=".Sanitize::encodeUrlParam($_GET['stu'])."&cid=$cid\">Grades</a> ";
 	} else if (isset($_GET['stu']) && $_GET['stu']==-1) {
 		echo "&gt; <a href=\"gradebook.php?stu=".Sanitize::encodeUrlParam($_GET['stu'])."&cid=$cid\">Averages</a> ";
 	}
-	echo "&gt; Offline Grades</div>";
+	echo "&gt; Scores from paper</div>";
 
 	if ($gbItem=='new') {
-		echo "<div id=\"headeraddgrades\" class=\"pagetitle\"><h1>Add Offline Grades</h1></div>";
+		echo "<div id=\"headeraddgrades\" class=\"pagetitle\"><h1>Add scores from paper</h1></div>";
 	} else {
-		echo "<div id=\"headeraddgrades\" class=\"pagetitle\"><h1>Modify Offline Grades</h1></div>";
+		echo "<div id=\"headeraddgrades\" class=\"pagetitle\"><h1>Edit scores from paper</h1></div>";
 	}
 
     printf("<form id=\"mainform\" method=post action=\"addgrades.php?stu=%s&gbmode=%s&cid=%s&gbitem=%s&grades=%s&from=%s\">",
@@ -603,9 +603,9 @@
 <span class=formright><input type=text name="points" id="points" size=3 value="<?php echo Sanitize::encodeStringForDisplay($points);?>"/></span>
 <br class="form"/>
 
-<span class=form id="stypelbl">Show grade to students after:</span>
+<span class=form id="stypelbl">Show the score to students:</span>
 <span class=formright role=group aria-labelledby="stypelbl">
-	<label><input type=radio name="sdatetype" value="0" <?php if ($showdate=='0') {echo "checked=1";}?>/> Always</label><br/>
+	<label><input type=radio name="sdatetype" value="0" <?php if ($showdate=='0') {echo "checked=1";}?>/> Now</label><br/>
 	<input type=radio name="sdatetype" value="sdate" <?php if ($showdate!='0') {echo "checked=1";}?> aria-label="Date"/>
 		<input type=text class=dateinput name=sdate value="<?php echo Sanitize::encodeStringForDisplay($sdate);?>" aria-label="show after date">
 		<button type="button" class="linkbutton" onClick="displayDatePicker('sdate', this); return false"><img src="<?php echo $staticroot;?>/img/cal.svg" alt="Calendar"/></button>
@@ -615,7 +615,7 @@
 <?php
 		$stm = $DBH->prepare("SELECT id,name FROM imas_gbcats WHERE courseid=:courseid");
 		$stm->execute(array(':courseid'=>$cid));
-		echo "<label for=gbcat class=form>Gradebook Category:</label><span class=formright><select name=gbcat id=gbcat>\n";
+		echo "<label for=gbcat class=form>Gradebook category:</label><span class=formright><select name=gbcat id=gbcat>\n";
 		echo "<option value=\"0\" ";
 		if ($gbcat==0) {
 			echo "selected=1 ";
@@ -632,44 +632,44 @@
 
 		echo "<label for=cntingb class=form>Count: </label><span class=formright>";
 		echo '<select name=cntingb id=cntingb>';
-		echo '<option value=1 '.($cntingb==1?'selected':'').'>'._('Count in Gradebook').'</option>';
-		echo '<option value=0 '.($cntingb==0?'selected':'').'>'._('Don\'t count in grade total and hide from students').'</option>';
-		echo '<option value=3 '.($cntingb==3?'selected':'').'>'._('Don\'t count in grade total').'</option>';
-		echo '<option value=2 '.($cntingb==2?'selected':'').'>'._('Count as Extra Credit').'</option>';
+		echo '<option value=1 '.($cntingb==1?'selected':'').'>'._('Count it in the grade').'</option>';
+		echo '<option value=0 '.($cntingb==0?'selected':'').'>'._('Don’t count it, and hide it from students').'</option>';
+		echo '<option value=3 '.($cntingb==3?'selected':'').'>'._('Don’t count it').'</option>';
+		echo '<option value=2 '.($cntingb==2?'selected':'').'>'._('Extra credit').'</option>';
 		echo '</select>';
 		echo '</span><br class=form />';
 
 		if (!isset($CFG['GEN']['allowinstraddtutors']) || $CFG['GEN']['allowinstraddtutors']==true) {
-			$page_tutorSelect['label'] = array("No access","View Scores","View and Edit Scores");
+			$page_tutorSelect['label'] = array("No access","View scores","View and Edit Scores");
 			$page_tutorSelect['val'] = array(2,0,1);
-			echo '<label for=tutoredit class="form">Tutor Access:</label> <span class="formright">';
+			echo '<label for=tutoredit class="form">Tutors can:</label> <span class="formright">';
 			writeHtmlSelect("tutoredit",$page_tutorSelect['val'],$page_tutorSelect['label'],$tutoredit);
 			echo '</span><br class="form"/>';
 		}
 
-		echo '<label for=rubric class=form>Use Scoring Rubric</label><span class=formright>';
+		echo '<label for=rubric class=form>Use scoring rubric</label><span class=formright>';
 		writeHtmlSelect('rubric',$rubric_vals,$rubric_names,$rubric);
 		echo " <a href=\"addrubric.php?cid=$cid&amp;id=new&amp;from=addg&amp;gbitem=".Sanitize::encodeUrlParam($gbItem)."\">Add new rubric</a> ";
 		echo "| <a href=\"addrubric.php?cid=$cid&amp;from=addg&amp;gbitem=".Sanitize::encodeUrlParam($gbItem)."\">Edit rubrics</a> ";
 		echo '</span><br class="form"/>';
 
 		if (count($outcomes)>0) {
-			echo '<label for=outcomes class="form">Associate Outcomes:</label></span class="formright">';
+			echo '<label for=outcomes class="form">Outcomes</label></span class="formright">';
 			writeHtmlMultiSelect('outcomes',$outcomes,$outcomenames,$gradeoutcomes,'Select an outcome...');
 			echo '</span><br class="form"/>';
 		}
 
 		if ($gbItem!='new') {
-			printf("<br class=form /><div class=\"submit\"><input type=submit value=\"Submit\"/> <a href=\"addgrades.php?stu=%s&gbmode=%s&cid=%s&del=%s\">Delete Item</a> </div><br class=form />",
+			printf("<br class=form /><div class=\"submit\"><input type=submit value=\"Save\"/> <a href=\"addgrades.php?stu=%s&gbmode=%s&cid=%s&del=%s\">Delete</a> </div><br class=form />",
                 Sanitize::encodeUrlParam($_GET['stu'] ?? ''), Sanitize::encodeUrlParam($_GET['gbmode'] ?? ''), $cid, Sanitize::encodeUrlParam($gbItem));
 		} else {
 			echo "<span class=form>Upload</span><span class=formright>";
-			echo "<label><input type=checkbox name=\"doupload\" /> Upload grades</label> <button type=submit value=\"Submit\">Submit and Upload</button></span><br class=form />";
+			echo "<label><input type=checkbox name=\"doupload\" /> Upload grades</label> <button type=submit value=\"Submit\">Save and upload</button></span><br class=form />";
 		}
 		if ($gbItem=='new') {
-			echo '<span class="form">Assessment snapshot</span><span class="formright">';
-			echo '<label><input type="checkbox" name="assesssnap" onclick="if(this.checked){this.parentNode.nextSibling.style.display=\'\';document.getElementById(\'gradeboxes\').style.display=\'none\';}else{this.parentNode.nextSibling.style.display=\'none\';document.getElementById(\'gradeboxes\').style.display=\'\';}"/> Take assessment snapshot</label>';
-			echo '<span style="display:none;"><br/><label>Assessment to snapshot: <select name="assesssnapaid">';
+			echo '<span class="form">Assignment snapshot</span><span class="formright">';
+			echo '<label><input type="checkbox" name="assesssnap" onclick="if(this.checked){this.parentNode.nextSibling.style.display=\'\';document.getElementById(\'gradeboxes\').style.display=\'none\';}else{this.parentNode.nextSibling.style.display=\'none\';document.getElementById(\'gradeboxes\').style.display=\'\';}"/> Take the scores of an assignment here</label>';
+			echo '<span style="display:none;"><br/><label>Assignment to snapshot: <select name="assesssnapaid">';
 			$stm = $DBH->prepare("SELECT id,name FROM imas_assessments WHERE courseid=:courseid ORDER BY name");
 			$stm->execute(array(':courseid'=>$cid));
 			while($row = $stm->fetch(PDO::FETCH_NUM)) {
@@ -681,7 +681,7 @@
 			echo '<br/><label><input type="radio" name="assesssnaptype" value="1">Participation</label>: <label>give full credit if &ge; ';
 			echo '<input type="text" name="assesssnapatt" value="100" size="3">% of problems attempted</label> <label>and &ge; ';
 			echo '<input type="text" name="assesssnappts" value="0" size="3"> points earned.</label>';
-			echo '<br/><input type=submit value="Submit"/></span></span><br class="form" />';
+			echo '<br/><input type=submit value="Save"/></span></span><br class="form" />';
 		}
 	    } else {
 		$stm = $DBH->prepare("SELECT name,rubric,points FROM imas_gbitems WHERE id=:id");
@@ -753,7 +753,7 @@
 			echo "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261229\"></script>\n";
 		}
 		if ($grades=='all') {
-			echo '<button type="button" id="useqa" onclick="togglequickadd(this)">'._("Use Quicksearch Entry").'</button>';
+			echo '<button type="button" id="useqa" onclick="togglequickadd(this)">'._("Use quicksearch entry").'</button>';
 			echo "<br/><label for=toallgrade class=form>Add/Replace to all grades:</label><span class=formright><input type=text size=3 id=\"toallgrade\" id=toallgrade onblur=\"this.value = doonblur(this.value);\"/>";
 			echo ' <input type=button value="Add" onClick="sendtoall(0,0);"/> <input type=button value="Multiply" onclick="sendtoall(0,1)"/> <input type=button value="Replace" onclick="sendtoall(0,2)"/></span><br class="form"/>';
 			echo "<label for=toallfeedback class=form>Add/Replace to all feedback:</label><span class=formright>";
@@ -766,7 +766,7 @@
 		}
 		echo '<div class="clear"></div>';
 		echo '<div class="stem-table-scroll" role="region" aria-label="' .
-            Sanitize::encodeStringForDisplay(_('Offline grades')) . '" tabindex="0"><table id="myTable"><thead><tr><th>Name</th>';
+            Sanitize::encodeStringForDisplay(_('Scores')) . '" tabindex="0"><table id="myTable"><thead><tr><th>Name</th>';
 		if ($hassection) {
 			echo '<th>Section</th>';
 		}
@@ -897,9 +897,9 @@
 
 
 ?>
-<div class=submit><input type=submit value="Submit"></div></div>
+<div class=submit><input type=submit value="Save"></div></div>
 </form>
-<p>To Excuse a grade, enter X in the grade column</p>
+<p>To excuse a student, enter X as the grade</p>
 
 <?php
 	$placeinfooter = '<div id="autosuggest"><ul></ul></div>';

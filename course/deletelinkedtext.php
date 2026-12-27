@@ -4,6 +4,7 @@
 
 /*** master php includes *******/
 require_once "../init.php";
+require_once "../includes/stemconfirm.php";
 require_once "delitembyid.php";
 
 /*** pre-html data manipulation, including function code *******/
@@ -11,7 +12,7 @@ require_once "delitembyid.php";
 //set some page specific variables and counters
 $overwriteBody = 0;
 $body = "";
-$pagetitle = "Delete Link";
+$pagetitle = "Delete link";
 
 
 if (!(isset($teacherid))) { // loaded by a NON-teacher
@@ -28,7 +29,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 	$block = Sanitize::stripHtmlTags($_GET['block']);
 	$textid = Sanitize::onlyInt($_GET['id']);
 	$curBreadcrumb = "$breadcrumbbase <a href=\"course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
-	$curBreadcrumb .= "&gt; Delete Link\n";
+	$curBreadcrumb .= "&gt; Delete link\n";
 
 	if (isset($_POST['remove']) && $_POST['remove']=="really") {
 		require_once "../includes/filehandler.php";
@@ -70,14 +71,11 @@ if ($overwriteBody==1) {
 ?>
 
 	<div class=breadcrumb><?php echo $curBreadcrumb ?></div>
-	<h2><?php echo Sanitize::encodeStringForDisplay($itemname); ?></h2>
-	Are you SURE you want to delete this link item?
-	<form method="POST" action="deletelinkedtext.php?cid=<?php echo $cid; ?>&block=<?php echo Sanitize::encodeUrlParam($block) ?>&id=<?php echo $textid; ?>">
-	<p>
-	<button type=submit name="remove" value="really">Yes, Delete</button>
-	<input type=button value="Nevermind" class="secondarybtn" onClick="window.location='course.php?cid=<?php echo $cid; ?>'">
-	</p>
-	</form>
+	<?php
+	echo stemConfirm(stemAskDelete($itemname), '',
+		"deletelinkedtext.php?cid=$cid&block=" . Sanitize::encodeUrlParam($block) . "&id=$textid" . (isset($_GET['btf']) ? '&btf=' . Sanitize::encodeUrlParam($_GET['btf']) : ''),
+		_('Delete'), ['remove', 'really'], "course.php?cid=$cid");
+	?>
 
 <?php
 }

@@ -70,7 +70,7 @@ $placeinhead = '
    #homefullwidth { clear: both;}
   </style>';
 if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=122901\">\n";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=122906\">\n";
 }
 $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/onboarding/tour.css?v=4\">\n";
 $placeinhead .= "<script defer src=\"$staticroot/javascript/onboarding.js?v=4\"></script>\n";
@@ -92,8 +92,8 @@ if ($myrights>15) {
   		thishtml += \' <li><a href="#" onclick="hidefromcourselist(this,\'+cid+\',\\\'teach\\\');return false;">'._('Hide from class list').'</a></li>\';
   		thishtml += \' <li><a href="admin/addremoveteachers.php?from=home&id=\'+cid+\'">'._('Add/remove teachers').'</a></li>\';
   		thishtml += \' <li><a href="admin/transfercourse.php?from=home&id=\'+cid+\'">'._('Transfer ownership').'</a></li>\';
-  		thishtml += \' <li><a href="admin/teacherauditlog.php?from=home&cid=\'+cid+\'">'._('Teacher Activity Log').'</a></li>\';	
-		thishtml += \' <li><a href="admin/forms.php?from=home&action=addcourse&ctc=\'+cid+\'">'._('Copy Class').'</a></li>\';	
+  		thishtml += \' <li><a href="admin/teacherauditlog.php?from=home&cid=\'+cid+\'">'._('What teachers changed').'</a></li>\';	
+		thishtml += \' <li><a href="admin/forms.php?from=home&action=addcourse&ctc=\'+cid+\'">'._('Copy class').'</a></li>\';	
   		thishtml += \' <li><a href="admin/forms.php?from=home&action=delete&id=\'+cid+\'">'._('Delete').'</a></li>\';
   		thishtml += \'</ul></div>\';
   		$(el).append(named(thishtml, el));
@@ -382,7 +382,7 @@ $stemJoinHere = $canJoin && !$lhdAccess && $myrights <= 10 && count($page_studen
 $stemJoinTitled = $stemJoinHere && count($page_tutorCourseData) === 0;
 // one list of classes needs no heading of its own: the page is named after it
 $stemTeachOnly = $hidTakeList && count($page_tutorCourseData) === 0 && !$tutorhashiddencourses && !isset($CFG['GEN']['hometitle']);
-$stemTakeTitle = $myrights <= 10 && count($page_tutorCourseData) === 0 ? _('Your classes') : _('Classes you’re taking');
+$stemTakeTitle = $myrights <= 10 && count($page_tutorCourseData) === 0 ? _('My classes') : _('Classes you’re taking');
 $pendingEducator = false;
 if ((int)$myrights === 5) {
 	$stmt = $DBH->prepare('SELECT rights FROM imas_users WHERE id=?');
@@ -560,7 +560,7 @@ if (isset($CFG['GEN']['hometitle'])) {
 } else if ($stemJoinTitled) {
 	echo _('Join your class');
 } else if ($myrights > 10 && $stemHeaderBrand !== null) {
-	echo _('Your classes');
+	echo _('My classes');
 } else if ($homeLogo !== null) {
 	printf(_('Welcome, %s'), '<span class="pii-full-name">' . Sanitize::encodeStringForDisplay($userfullname) . '</span>');
 } else {
@@ -766,7 +766,7 @@ function stemPrintJoinCard() {
 	echo '<form method="post" action="actions.php?action=enroll"><input type="hidden" name="courseselect" value="0">';
 	echo stemJoinFields(), '</form>';
 	if ($DBH->query('SELECT 1 FROM imas_courses WHERE istemplate>0 AND (istemplate&4)=4 AND available<4 LIMIT 1')->fetchColumn()) {
-		echo '<p><a href="forms.php?action=enroll">', _('Choose a self-study course instead'), '</a></p>';
+		echo '<p><a href="forms.php?action=enroll">', _('Choose a self-study class instead'), '</a></p>';
 	}
 	echo '</div></section>';
 }

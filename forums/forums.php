@@ -426,8 +426,8 @@ if ($searchtype == 'thread') {
 } else {
 	if (!$visibleForumOrder) {
 		echo '<div class="cpmid"><p>' .
-			($isteacher ? _('There are no forums in this course yet. You can add one from the course page.') : _('There are no active forums in this course.')) .
-			'</p><a href="../course/course.php?cid=' . $cid . '">' . _('Back to course') . '</a>';
+			($isteacher ? _('There are no forums in this class yet. You can add one from the class page.') : _('There are no active forums in this class.')) .
+			'</p><a href="../course/course.php?cid=' . $cid . '">' . _('Back to class') . '</a>';
 		if (!$isteacher && isset($coursemsgset) && $coursemsgset < 4) {
 			echo ' <a href="../msgs/msglist.php?cid=' . $cid . '">' . _('Go to messages') . '</a>';
 		}

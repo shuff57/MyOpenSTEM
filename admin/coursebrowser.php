@@ -145,12 +145,12 @@ if (!empty($CFG['GEN']['uselocaljs'])) {
 $placeinhead .= '<script src="'.$imasroot.'/javascript/'.$CFG['coursebrowser'].'"></script>
 <link rel="stylesheet" href="coursebrowser.css?v=072018" type="text/css" />';
 
-$pagetitle = _('Course Browser');
+$pagetitle = _('Class Browser');
 $noskipnavlink = true;
 require_once "../header.php";
 
 if (!isset($_GET['embedded'])) {
-  $curBreadcrumb = $breadcrumbbase . _('Course Browser');
+  $curBreadcrumb = $breadcrumbbase . _('Class Browser');
   echo '<div class=breadcrumb>'.$curBreadcrumb.'</div>';
 	echo '<div id="headercoursebrowser" class="pagetitle"><h1>'.$pagetitle.'</h1></div>';
 }

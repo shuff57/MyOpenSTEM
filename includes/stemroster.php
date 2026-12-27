@@ -37,13 +37,13 @@ function stemRosterMore($cid, $rmode, $loginprompt, $hasPictures)
         $tools[] = ['studentaccess.php' . $q, _('Student access requests')];
     }
     $tools[] = ['logingrid.php' . $q, _('Sign-in grid')];
-    $tools[] = ['listusers.php' . $q . '&assigncode=1', _('Assign sections and codes')];
+    $tools[] = ['listusers.php' . $q . '&assigncode=1', _('Sections and codes')];
     $tools[] = ['latepasses.php' . $q, _('Manage LatePasses')];
     if (!empty($CFG['GEN']['allowinstraddtutors'])) {
         $tools[] = ['managetutors.php' . $q, _('Manage tutors')];
     }
     $tools['stem-phone-only stem-roster-pick'] = ['#myTable', _('Select students')]; // a wider screen has the tick boxes
-    $groups = [_('Roster tools') => $tools];
+    $groups = [_('Student tools') => $tools];
     if (empty($_COOKIE['fromltimenu'])) {
         $groups[!empty($CFG['GEN']['stem_add_students_by_name']) ? _('Other ways to add') : _('Add students')] = stemOtherWaysToAdd($cid);
     }
@@ -61,7 +61,7 @@ function stemRosterMore($cid, $rmode, $loginprompt, $hasPictures)
         }
     }
     $groups[_('In the list')] = $see;
-    return stemToolPanel(_('More for this roster'), $groups, 'stem-class-tools stem-roster-more');
+    return stemToolPanel(_('More for these students'), $groups, 'stem-class-tools stem-roster-more');
 }
 
 /** [[href, label], ...] for the ways to add students besides typing their names */
@@ -74,12 +74,12 @@ function stemOtherWaysToAdd($cid)
         $ways[] = ['addstudents.php' . $q . '#join', _('Let students join with a link')];
     }
     if ($myrights == 100 || !empty($CFG['GEN']['allowinstraddbyusername'])) {
-        $ways[] = ['listusers.php' . $q . '&enroll=student', _('Enroll by username')];
+        $ways[] = ['listusers.php' . $q . '&enroll=student', _('Add by username')];
     }
     $ways[] = ['enrollfromothercourse.php' . $q, _('Add students you teach in another class')];
     if (!empty($CFG['GEN']['allowinstraddstus'])) {
         $ways[] = [$imasroot . '/admin/importstu.php' . $q, _('Import students from a file')];
-        $ways[] = ['listusers.php' . $q . '&newstu=new', _('Create and enroll a student')];
+        $ways[] = ['listusers.php' . $q . '&newstu=new', _('Create an account for a student')];
     }
     return $ways;
 }
@@ -134,11 +134,11 @@ function stemRosterMenu($cid, $line, $canMessage, $late)
     $items[] = '<a href="' . $list . 'massexception=1&amp;uid=' . $uid
         . (count($late) > 0 ? '&amp;late=' . implode('-', array_map('intval', $late)) : '') . '">' . _('Give more time') . '</a>';
     $items[] = '<a href="' . $list . 'chgstuinfo=true&amp;uid=' . $uid . '">' . _('Reset password or edit details') . '</a>';
-    $items[] = '<a href="viewloginlog.php' . $q . '">' . _('View login log') . '</a>';
-    $items[] = '<a href="viewactionlog.php' . $q . '">' . _('View activity log') . '</a>';
+    $items[] = '<a href="viewloginlog.php' . $q . '">' . _('Sign-in log') . '</a>';
+    $items[] = '<a href="viewactionlog.php' . $q . '">' . _('Activity log') . '</a>';
     $items[] = $line['locked'] > 0
-        ? '<button class="linkbutton" type="button" onclick="postRosterForm(' . $uid . ', \'unlockone\')">' . _('Restore course access') . '</button>'
-        : '<button class="linkbutton" type="button" onclick="postRosterForm(' . $uid . ', \'lockone\')">' . _('Lock course access') . '</button>';
+        ? '<button class="linkbutton" type="button" onclick="postRosterForm(' . $uid . ', \'unlockone\')">' . _('Let back in to the class') . '</button>'
+        : '<button class="linkbutton" type="button" onclick="postRosterForm(' . $uid . ', \'lockone\')">' . _('Lock out of the class') . '</button>';
     if (!isset($CFG['GEN']['noInstrUnenroll'])) {
         $items[] = '<a href="' . $list . 'action=unenroll&amp;uid=' . $uid . '">' . _('Unenroll') . '</a>';
     }
@@ -169,11 +169,11 @@ function stemRosterBar($cid, $canMessage, $anyLocked)
         $out .= $post('E-mail', _('Email'));
     }
     $out .= '<li><a href="#" onclick="copyemails();return false;">' . _('Copy email addresses') . '</a></li>'
-        . $post('Lock', _('Lock course access'))
-        . ($anyLocked ? $post('Unlock', _('Restore course access'))
+        . $post('Lock', _('Lock out of the class'))
+        . ($anyLocked ? $post('Unlock', _('Let back in to the class'))
             . '<li><a href="#" onclick="return chkAllNone(\'qform\',\'checked[]\',true,\'locked\')">' . _('Select all but locked-out') . '</a></li>' : '');
     if (!isset($CFG['GEN']['allowinstraddtutors']) || $CFG['GEN']['allowinstraddtutors'] == true) {
-        $out .= $post('maketutor', _('Add as tutors'));
+        $out .= $post('maketutor', _('Add as tutor'));
     }
     if (!isset($CFG['GEN']['noInstrUnenroll'])) {
         $out .= '<li role="separator" class="divider"></li>' . $post('Unenroll', _('Unenroll'));

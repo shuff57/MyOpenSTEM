@@ -19,7 +19,7 @@ function stemClassTools(int $cid, bool $canImport, bool $newPlayer): array {
 	$groups = [];
 	$groups[_('Class')] = [['../admin/forms.php?action=modify&id=' . $cid . '&cid=' . $cid, _('Class settings')]];
 	if ($tools !== false && $tools !== 'limited') {
-		$groups[_('Class')][] = ['coursemap.php' . $q, _('Class Map')];
+		$groups[_('Class')][] = ['coursemap.php' . $q, _('Class map')];
 	}
 	$groups[_('Class')][] = ['course.php' . $q . '&quickview=off&stuview=on', _('Student view')];
 	if (stemCanReorder($cid)) {
@@ -37,24 +37,24 @@ function stemClassTools(int $cid, bool $canImport, bool $newPlayer): array {
 			['managestugrps.php' . $q, _('Groups')],
 			['addoutcomes.php' . $q, _('Outcomes')],
 			['addrubric.php' . $q, _('Rubrics')],
-			['mergeassess2.php' . $q, _('Merge Assessments')],
+			['mergeassess2.php' . $q, _('Combine assignments')],
 		];
 	}
 	$groups[_('Questions')] = [['manageqset.php' . $q, _('Manage questions')], ['managelibs.php' . $q, _('Libraries')]];
 	if ($canImport) {
-		$groups[_('Questions')][] = ['../admin/exportlib.php' . $q, _('Export Libraries')];
-		$groups[_('Questions')][] = ['../admin/importlib.php' . $q, _('Import Libraries')];
+		$groups[_('Questions')][] = ['../admin/exportlib.php' . $q, _('Export libraries')];
+		$groups[_('Questions')][] = ['../admin/importlib.php' . $q, _('Import libraries')];
 	}
-	$groups[_('Class Items')] = [['copyitems.php' . $q, _('Copy from another class')], ['../admin/ccexport.php' . $q, _('Export')]];
+	$groups[_('Things in the class')] = [['copyitems.php' . $q, _('Copy from another class')], ['../admin/ccexport.php' . $q, _('Export')]];
 	if (!isset($CFG['GEN']['noimathasimportfornonadmins']) || $myrights >= 100) {
-		$groups[_('Class Items')][] = ['../admin/importitems2.php' . $q, _('Import')];
+		$groups[_('Things in the class')][] = ['../admin/importitems2.php' . $q, _('Import')];
 	}
-	$groups[_('Mass Change')] = [
-		[($newPlayer ? 'chgassessments2.php' : 'chgassessments.php') . $q, _('Assessments')],
+	$groups[_('Change many at once')] = [
+		[($newPlayer ? 'chgassessments2.php' : 'chgassessments.php') . $q, _('Assignments')],
 		['chgforums.php' . $q, _('Forum settings')],
-		['chgblocks.php' . $q, _('Blocks')],
+		['chgblocks.php' . $q, _('Folders')],
 		['masschgdates.php' . $q, _('Dates')],
-		['timeshift.php' . $q, _('Time Shift')],
+		['timeshift.php' . $q, _('Move all dates')],
 	];
 	return $groups;
 }

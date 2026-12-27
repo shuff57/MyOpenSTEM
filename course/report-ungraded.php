@@ -144,16 +144,16 @@ require_once "../header.php";
             searchButton.disabled = true;
             results.replaceChildren();
             results.setAttribute('aria-busy', 'true');
-            resultsStatus.textContent = <?= json_encode(_('Searching for submissions…'), JSON_HEX_TAG) ?>;
+            resultsStatus.textContent = <?= json_encode(_('Looking…'), JSON_HEX_TAG) ?>;
             $.post(window.location.href, $(form).serialize(), function (data) {
                 if (data.trim() === '') {
-                    resultsStatus.textContent = <?= json_encode(_('No submissions matched these filters.'), JSON_HEX_TAG) ?>;
+                    resultsStatus.textContent = <?= json_encode(_('No work like that.'), JSON_HEX_TAG) ?>;
                     return;
                 }
                 results.innerHTML = '<ul>' + data + '</ul>';
-                resultsStatus.textContent = <?= json_encode(_('Matching submissions are listed below.'), JSON_HEX_TAG) ?>;
+                resultsStatus.textContent = <?= json_encode(_('The work is listed below.'), JSON_HEX_TAG) ?>;
             }, 'html').fail(function () {
-                resultsStatus.textContent = <?= json_encode(_('Search failed. Try again.'), JSON_HEX_TAG) ?>;
+                resultsStatus.textContent = <?= json_encode(_('That didn’t work. Try again.'), JSON_HEX_TAG) ?>;
             }).always(function () {
                 searchButton.disabled = false;
                 results.setAttribute('aria-busy', 'false');
@@ -177,20 +177,20 @@ echo ' <option value="0">' . _('Default') . '</option>';
 foreach ($gbcats as $id=>$cat) {
     echo '<option value="'.intval($id).'">'.Sanitize::encodeStringForDisplay($cat).'</option>';
 }
-echo '</select></label><label>' . _('Assessment availability');
+echo '</select></label><label>' . _('Which dates');
 echo ' <select name="avail">';
 echo ' <option value="0">' . _('Past due') . '</option>';
 echo ' <option value="1" selected>' . _('All dates') . '</option>';
 echo '</select></label></div>';
-echo '<fieldset><legend>'._('Match submissions with').'</legend>';
-echo '<label><input type="radio" name="feature" value="mg" checked> ' . _('Questions that still need manual grading') . '</label>';
-echo '<label><input type="radio" name="feature" value="zero"> ' . _('An assessment score of zero') . '</label>';
-echo '<label><input type="radio" name="feature" value="nofb"> ' . _('No assessment or question feedback') . '</label>';
-echo '<label><input type="radio" name="feature" value="work"> ' . _('Work shown and no feedback anywhere on the assessment') . '</label>';
-echo '<label><input type="radio" name="feature" value="qwork"> ' . _('Work shown and no feedback on the question') . '</label>';
-echo '<label><input type="radio" name="feature" value="manual"> ' . _('A score awaiting manual release') . '</label>';
+echo '<fieldset><legend>'._('Find work with').'</legend>';
+echo '<label><input type="radio" name="feature" value="mg" checked> ' . _('A question you still have to grade') . '</label>';
+echo '<label><input type="radio" name="feature" value="zero"> ' . _('A score of 0') . '</label>';
+echo '<label><input type="radio" name="feature" value="nofb"> ' . _('No comment from you') . '</label>';
+echo '<label><input type="radio" name="feature" value="work"> ' . _('Work shown, and no comment on the assignment') . '</label>';
+echo '<label><input type="radio" name="feature" value="qwork"> ' . _('Work shown, and no comment on that question') . '</label>';
+echo '<label><input type="radio" name="feature" value="manual"> ' . _('A score students cannot see yet') . '</label>';
 echo '</fieldset>';
-echo '<button class="primary" type="submit">'._('Search submissions').'</button></form>';
+echo '<button class="primary" type="submit">'._('Find work').'</button></form>';
 echo '<div id="grade-search-status" role="status"></div>';
 echo '<div id="grade-search-results"></div>';
 echo '</details>';

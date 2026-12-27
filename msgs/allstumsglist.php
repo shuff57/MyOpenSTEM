@@ -52,11 +52,11 @@
 	$pagetitle = "Student Messages";
 	require_once "../header.php";
 
-	echo "<div class=breadcrumb><a href=\"../index.php\">Home</a> ";
+	echo "<div class=breadcrumb><a href=\"../index.php\">" . stemHomeName() . "</a> ";
 	if ($cid>0) {
 		echo "&gt; <a href=\"../course/course.php?cid=$cid\">".Sanitize::encodeStringForDisplay($coursename)."</a> ";
 	}
-	echo "&gt; <a href=\"msglist.php?cid=$cid\">Message List</a> &gt; Student Messages</div>";
+	echo "&gt; <a href=\"msglist.php?cid=$cid\">Messages</a> &gt; Student Messages</div>";
 	echo '<div id="headerallstumsglist" class="pagetitle"><h1>All Student Messages</h1></div>';
 	if ($filterstu>0) {
 		$stm = $DBH->prepare("SELECT COUNT(id) FROM imas_msgs WHERE courseid=:courseid AND msgfrom<>0 AND deleted<2 AND msgto=:msgto");
@@ -151,7 +151,7 @@ function chgfilter() {
 
 ?>
 	Check: <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone('qform','checked[]',false)">None</button>
-	With Selected: 	<input type=submit name="remove" value="Delete">
+	With selected: 	<input type=submit name="remove" value="Delete">
 
 	<table class=gb>
 	<thead>
