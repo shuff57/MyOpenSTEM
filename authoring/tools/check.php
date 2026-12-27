@@ -111,6 +111,59 @@ function show(array $row, int $seed): array {
         'showallparts' => true, 'showhints' => 0])];
 }
 
+// Keep the blind rendering separate. Render help through the same release
+// settings a student encounters on the initial try and two subsequent tries.
+function checkPracticeHelp(array $row, int $seed, int $help, array $wrong): void {
+    global $DBH;
+    $a = new AssessStandalone($DBH);
+    $a->setQuestionData(1, $row);
+    $a->setState(engineState($seed));
+    $tries = ($help & 1) ? 2 : 0;
+    for ($i = 0; $i <= $tries; $i++) {
+        if ($i > 0) {
+            $_POST = [];
+            foreach ($wrong as $posts) {
+                $_POST += $posts[0];
+            }
+            $score = $a->scoreQuestion(0);
+            $_POST = [];
+            if (!empty($score['errors'])) {
+                throw new RuntimeException("error scoring practice try $i: " . json_encode($score['errors']));
+            }
+        }
+        $out = $a->displayQuestion(0, ['showhints' => $help, 'showans' => false]);
+        $try = $i + 1;
+        if (!empty($out['errors'])) {
+            throw new RuntimeException("error rendering try $try: " . json_encode($out['errors']));
+        }
+        if (str_contains($out['html'], 'class="dsbtn"') || str_contains($out['html'], 'stem-walkthrough')) {
+            throw new RuntimeException("detailed solution visible before answer release on try $try");
+        }
+        if (preg_match('/\$[A-Za-z_]\w*|Invalid variable/', norm($out['html']), $bad)) {
+            throw new RuntimeException("unresolved variable on try $try: {$bad[0]}");
+        }
+    }
+    if ($row['solution'] !== '') {
+        $out = $a->displayQuestion(0, ['showhints' => 0, 'showans' => true]);
+        $solution = $a->getQuestion()->getSolutionContent();
+        if (!empty($out['errors']) || !str_contains($out['html'], 'class="dsbtn"') || norm($solution) === ''
+            || preg_match('/\$[A-Za-z_]\w*|Invalid variable/', norm($solution))) {
+            throw new RuntimeException('SOLUTION did not render with the released answers');
+        }
+        $dom = new DOMDocument();
+        @$dom->loadHTML('<?xml encoding="utf-8"?><div>' . $solution . '</div>');
+        $xp = new DOMXPath($dom);
+        if ($xp->query('//input | //select | //textarea | //button | //form | //script')->length) {
+            throw new RuntimeException('SOLUTION must be read-only after variable substitution');
+        }
+        foreach ($xp->query('//div[contains(concat(" ", normalize-space(@class), " "), " stem-curve-pair ")]') as $pair) {
+            if (!validCurvePair($xp, $pair)) {
+                throw new RuntimeException('SOLUTION needs two labeled normal curves with valid scales, cuts and alternative text');
+            }
+        }
+    }
+}
+
 $letter = fn(int $i) => chr(97 + $i);
 $files = glob("$work/q/*.q");
 natsort($files);
@@ -137,7 +190,7 @@ foreach ($files as $file) {
     for ($v = 0; $v < $q['versions']; $v++) {
         $control = preg_replace('/^\s*\$v\s*=\s*rand\([^)]*\).*$/m', '$v = ' . $v, $q['CONTROL']);
         $row = ['id' => 1, 'qtype' => $q['TYPE'], 'qtext' => $q['QTEXT'], 'control' => $control, 'qcontrol' => '',
-            'answer' => '', 'solution' => '', 'solutionopts' => 0, 'extref' => '', 'hasimg' => 0, 'ownerid' => 1,
+            'answer' => '', 'solution' => $q['SOLUTION'], 'solutionopts' => $q['solutionopts'], 'extref' => $q['extref'], 'hasimg' => 0, 'ownerid' => 1,
             'license' => 1, 'userights' => 0, 'deleted' => 0, 'a11yalt' => 0, 'a11yalttype' => 0, 'avgtime' => 0,
             'broken' => 0, 'lastmoddate' => 0, 'description' => $q['TITLE']];
         foreach ([11, 4242] as $seed) {
@@ -284,6 +337,24 @@ foreach ($files as $file) {
                             $wrong[$i][] = [$name => (string)(-$num)];
                         }
                     }
+                }
+            }
+            if ($q['showhints'] || $q['solutionopts']) {
+                $warnings = [];
+                ob_start();
+                try {
+                    checkPracticeHelp($row, $seed, $q['showhints'], $wrong);
+                } catch (Throwable $e) {
+                    $errors[] = "$at: " . $e->getMessage();
+                } finally {
+                    $noise = trim(ob_get_clean());
+                    $_POST = [];
+                }
+                if ($noise !== '') {
+                    $errors[] = "$at: " . trim(strip_tags($noise));
+                }
+                foreach ($warnings as $warning) {
+                    $errors[] = "$at: $warning";
                 }
             }
             $score = function (int $i, array $post) use ($DBH, $row, $seed, &$errors, $at) {

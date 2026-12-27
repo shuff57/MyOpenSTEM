@@ -36,11 +36,11 @@ foreach ($items as $lib => $list) {
 $qid = 0;
 foreach ($questions as $id => $q) {
     $o .= "\nSTART QUESTION\nQID\n" . $qid++ . "\n\nUQID\n" . seedUid($book, $id) . "\n\nLASTMOD\n$stamp\n\nDESCRIPTION\n{$q['TITLE']}\n\nAUTHOR\nMyOpenSTEM\n\nOWNERID\n1\n\nUSERIGHTS\n0\n"
-        . "\nCONTROL\n{$q['CONTROL']}\n\nQCONTROL\n\n\nQTYPE\n{$q['TYPE']}\n\nQTEXT\n{$q['QTEXT']}\n\nANSWER\n\n\nSOLUTION\n\n\nSOLUTIONOPTS\n0\n\nEXTREF\n\n\nLICENSE\n3\n\nANCESTORAUTHORS\n\n\nOTHERATTRIBUTION\n{$book['attribution']}\n";
+        . "\nCONTROL\n{$q['CONTROL']}\n\nQCONTROL\n\n\nQTYPE\n{$q['TYPE']}\n\nQTEXT\n{$q['QTEXT']}\n\nANSWER\n\n\nSOLUTION\n{$q['SOLUTION']}\n\nSOLUTIONOPTS\n{$q['solutionopts']}\n\nEXTREF\n{$q['extref']}\n\nLICENSE\n3\n\nANCESTORAUTHORS\n\n\nOTHERATTRIBUTION\n{$book['attribution']}\n";
 }
 // A question line that equals a section header would cut the question short on import.
 foreach ($questions as $id => $q) {
-    foreach (preg_split('/\n/', $q['CONTROL'] . "\n" . $q['QTEXT']) as $line) {
+    foreach (preg_split('/\n/', $q['CONTROL'] . "\n" . $q['QTEXT'] . "\n" . $q['SOLUTION']) as $line) {
         if (preg_match('/^(DESCRIPTION|QID|UQID|LASTMOD|AUTHOR|OWNERID|USERIGHTS|CONTROL|QCONTROL|QTEXT|QTYPE|ANSWER|SOLUTION|SOLUTIONOPTS|EXTREF|LICENSE|ANCESTORAUTHORS|OTHERATTRIBUTION|QIMGS|START QUESTION)$/', rtrim($line))) {
             fwrite(STDERR, "$id has a line that reads as a pack header: $line\n");
             exit(1);

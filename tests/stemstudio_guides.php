@@ -27,6 +27,7 @@ foreach (['insurance coverage', 'interval notation', 'projectile simulation', 's
 foreach (['confidence intervals', 'interval coverage', "sampling\ndistributions", 'PMF', 'ANOVA', 'stem-events',
     'stem-bins', 'stem-observations', 'stem-sampling', 'select outcomes', 'cumulative distributions',
     'sampling simulation', 'sampling predictions', 'predict center and spread', 'refit a regression line', 'residual bands',
+    'guided practice in Intro to Stats', 'progressive hints for sample means', 'stem-curve-pair',
     'interactive Intro to Stats', 'simulate 100 sample means', 'sample size calculator', 'move the mean and median',
     'build a histogram', 'interactive probability tree', 'interactive scatter plot', 'long-run coverage'] as $topic) {
     $draft = stemStudioGenerateDraft($topic, 1);

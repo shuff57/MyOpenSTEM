@@ -265,6 +265,47 @@ def fit_and_restore(page):
     assert not page.locator('svg [d*="NaN"], svg [d*="undefined"], svg [transform*="NaN"]').count()
 
 
+def solution_curves(page):
+    """The player can add the solution after submission, with graded fields locked."""
+    before = values(page)
+    pair = """
+    <div class="stem-curve-pair">
+      <div class="stem-density" data-kind="normal" data-label="One" data-mean="4" data-sd="2"
+           data-cuts="3|5" data-shade="middle">
+        <p class="stem-plot-alt">One value, between 3 and 5.</p></div>
+      <div class="stem-density" data-kind="normal" data-label="Mean of four" data-mean="4" data-sd="1"
+           data-cuts="3|5" data-shade="tails">
+        <p class="stem-plot-alt">A mean, outside 3 to 5.</p></div>
+    </div>"""
+    page.locator('form.question').first.evaluate("""(form, markup) => {
+        form.insertAdjacentHTML('beforeend', markup);
+        form.addEventListener('change', () => {throw Error('solution changed a response');});
+        form.addEventListener('input', () => {throw Error('solution edited a response');});
+    }""", '<div class="stem-walkthrough">' + pair + pair.replace('data-sd="1"', 'data-sd="0"') + '</div>')
+    good, bad = page.locator('.stem-curve-pair').all()
+    buttons = good.get_by_role('button')
+    expect(buttons).to_have_text(['One', 'Mean of four'])
+    expect(buttons.first).to_have_attribute('aria-pressed', 'true')
+    expect(good.locator('.stem-plot-alt:visible')).to_have_text('One value, between 3 and 5.')
+    expect(good.locator('.stem-shaded:visible')).to_have_count(1)
+    assert good.evaluate("""p => {
+      const plots = [...p.querySelectorAll('.stem-density')];
+      const cuts = el => [...el.querySelectorAll('.stem-cutoff')].map(x => x.getAttribute('x1')).join();
+      return cuts(plots[0]) === cuts(plots[1]) && [...p.querySelectorAll('button')].every((b, i) =>
+        b.type === 'button' && document.getElementById(b.getAttribute('aria-controls')) === plots[i] &&
+        document.getElementById(b.getAttribute('aria-describedby')) === plots[i].querySelector('.stem-plot-alt'));
+    }""")
+    buttons.last.press('Space')
+    expect(buttons.last).to_have_attribute('aria-pressed', 'true')
+    expect(good.locator('.stem-shaded:visible')).to_have_count(2)
+    expect(good.locator('.stem-plot-alt:visible')).to_have_text('A mean, outside 3 to 5.')
+    buttons.first.tap()
+    expect(buttons.first).to_have_attribute('aria-pressed', 'true')
+    expect(bad.locator('button, svg')).to_have_count(0)
+    expect(bad.locator('.stem-plot-alt:visible')).to_have_count(2)
+    assert before == values(page)
+
+
 def check(browser):
     page = browser.new_page(viewport={'width': 650, 'height': 900}, has_touch=True)
     errors = []
@@ -276,6 +317,7 @@ def check(browser):
     simulations(page)
     tables_and_events(page)
     fit_and_restore(page)
+    solution_curves(page)
     for width in (320, 390, 1280):
         page.set_viewport_size({'width': width, 'height': 900})
         page.evaluate('() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))')

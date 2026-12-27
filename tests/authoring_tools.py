@@ -120,6 +120,7 @@ Synthetic fixture
     pack = (work / 'review/pack.imas').read_text()
     assert 'Sample, Appendix A questions' in pack
     assert '\nNAME\nSection A.1\n' in pack and '\nNAME\nAppendix A\n' in pack
+    guided_practice(work, single, ids[1], blind)
 
     # A full-precision key may sit between stops if the requested rounding earns credit.
     original = single.read_text()
@@ -182,6 +183,60 @@ Synthetic fixture
         bad = subprocess.run(['sh', TOOLS / 'check.sh', work, ids[2]], capture_output=True, text=True)
         assert bad.returncode == 1 and error in bad.stdout, bad.stdout
     simulation_checks(work, ids[0])
+
+
+def guided_practice(work, path, question_id, blind):
+    """Hints can use the last response. Solutions stay out of the blind copy."""
+    original = path.read_text()
+    hints = """$start = "<details><summary>Consider the units</summary><p>What varies?</p></details>"
+$hints[0] = "<div class='stem-coach'>$start</div>"
+$hints[1] = "<div class='stem-coach'>$start<p>Choose a method.</p></div>"
+$hints[2] = "<div class='stem-coach'>$start<p>Start from $v.</p></div>"
+"""
+    solution = """=== SOLUTION
+<div class="stem-walkthrough"><details open><summary>Check the shift</summary>
+<p>Add a quarter to $v to get $answer.</p>
+<div class="stem-curve-pair">
+<div class="stem-density" data-kind="normal" data-label="Before" data-mean="$v" data-sd="1">
+<p class="stem-plot-alt">Centered at $v.</p></div>
+<div class="stem-density" data-kind="normal" data-label="After" data-mean="$answer" data-sd="1"
+     data-cuts="$answer" data-shade="left"><p class="stem-plot-alt">Half the area lies below $answer.</p></div>
+</div></details></div>
+=== RESOURCES
+Read the lesson | https://example.org/notes#shift
+Try a model | https://example.org/model
+"""
+    guided = original.replace('=== QTEXT\n', hints + '=== QTEXT\n$hintloc\n').replace('=== BOOK', solution + '=== BOOK')
+    try:
+        path.write_text(guided)
+        run('sh', TOOLS / 'check.sh', work, '--blind')
+        assert (work / 'review/blind.txt').read_text() == blind
+        run('sh', TOOLS / 'pack.sh', work)
+        pack = (work / 'review/pack.imas').read_text()
+        assert '\nSOLUTION\n<div class="stem-walkthrough">' in pack
+        assert ('\nSOLUTIONOPTS\n5\n\nEXTREF\nRead the lesson!!https://example.org/notes#shift!!0!!'
+                '~~Try a model!!https://example.org/model!!0!!\n') in pack
+        assert '\nSOLUTION\n\n\nSOLUTIONOPTS\n0\n\nEXTREF\n\n' in pack
+        for before, after, error in [
+            ('=== SOLUTION', '=== SOLUTIONS', 'malformed block'),
+            ('=== SOLUTION', '=== SOLUTION\n=== SOLUTION', 'each block'),
+            ('Check the shift', '$answerbox', 'response or hint'),
+            ('Check the shift', '$undefined', 'defined in CONTROL'),
+            ('Check the shift', '<button>Fake answer</button>', 'read-only'),
+            ('Start from $v.', 'Start from &#36;missing.', 'unresolved variable on try 3'),
+            ('https://example.org/notes', 'javascript:alert(1)', 'RESOURCES needs'),
+            ('Read the lesson', 'Bad!!label', 'RESOURCES needs'),
+            ('notes#shift', 'notes~~shift', 'RESOURCES needs'),
+            ('data-label="After"', 'data-label="Before"', 'two labeled normal curves'),
+            ('data-sd="1"', 'data-sd="0"', 'two labeled normal curves'),
+            ('data-shade="left"', 'data-shade="middle"', 'two labeled normal curves'),
+            ('Centered at $v.', '', 'two labeled normal curves'),
+        ]:
+            path.write_text(guided.replace(before, after))
+            bad = subprocess.run(['sh', TOOLS / 'check.sh', work, question_id], capture_output=True, text=True)
+            assert bad.returncode == 1 and error in bad.stdout, (before, bad.stdout, bad.stderr)
+    finally:
+        path.write_text(original)
 
 
 def simulation_checks(work, question_id):

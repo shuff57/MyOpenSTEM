@@ -18,3 +18,8 @@
 | Import pack | `$W/review/pack.imas` | Import Libraries or Import Questions |
 
 The pack holds answer keys: share it with teachers, never commit it.
+
+The pack carries hints, detailed solutions and lesson links with the questions. The assignment
+controls when students see them. For new review assignments, the seeder enables the kinds of
+help used by their questions and releases solutions with the answers. Seeding an existing
+assignment keeps its help settings. Check those settings after importing or updating a course.

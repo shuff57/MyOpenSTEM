@@ -28,6 +28,33 @@ function plotHas(DOMElement $g, string ...$keys): int {
     return count(array_filter($keys, fn($key) => $g->hasAttribute("data-$key")));
 }
 
+// Compare ungraded curves with the same horizontal and vertical scales.
+// A text alternative must still explain each model without the widget.
+function validCurvePair(DOMXPath $xp, DOMElement $root): bool {
+    $plots = $xp->query('./div[contains(concat(" ", normalize-space(@class), " "), " stem-density ")]', $root);
+    if ($plots->length !== 2 || $xp->query('.//input | .//select | .//textarea | .//button', $root)->length) {
+        return false;
+    }
+    $labels = [];
+    foreach ($plots as $plot) {
+        $alt = $xp->query('.//*[contains(concat(" ", normalize-space(@class), " "), " stem-plot-alt ")]', $plot)->item(0);
+        $label = trim($plot->getAttribute('data-label'));
+        $cuts = plotNumbers($plot, 'data-cuts');
+        $shade = $plot->getAttribute('data-shade');
+        if (!$alt || trim($alt->textContent) === '' || $label === '' || isset($labels[$label])
+            || $plot->getAttribute('data-kind') !== 'normal' || $plot->hasAttribute('data-bounds')
+            || plotValue($plot, 'data-mean', 0) === null || !(plotValue($plot, 'data-sd', 1) > 0)
+            || ($plot->hasAttribute('data-cuts') && !$cuts) || count($cuts) > 2
+            || (count($cuts) === 2 && $cuts[0] >= $cuts[1])
+            || !in_array($shade, ['', 'left', 'right', 'middle', 'tails'], true)
+            || ($shade !== '' && !$cuts) || (in_array($shade, ['middle', 'tails'], true) && count($cuts) !== 2)) {
+            return false;
+        }
+        $labels[$label] = true;
+    }
+    return true;
+}
+
 function plotNames(DOMXPath $xp, DOMElement $g, string $class = ''): array {
     $path = $class === '' ? '.' : './/*[contains(concat(" ", normalize-space(@class), " "), " ' . $class . ' ")]';
     $names = [];

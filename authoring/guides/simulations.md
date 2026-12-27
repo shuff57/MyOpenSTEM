@@ -345,3 +345,7 @@ ask for the predicted standard error or expected coverage. Never grade a random 
 out of later prompts. For a requested statistics control, draft ordinary inputs with directions
 that work as written. In the composer reply, explain that the control requires a manual edit
 and point to Interactive statistics examples in the question editor.
+For guided practice, keep the solution and later hints out of the student prompt.
+In the composer reply, suggest a conceptual hint, a method and a setup using the given
+numbers. Name a likely mistake. Point the teacher to “Add hints and a worked solution”
+in that guide for the manual steps. Only suggest lesson links the teacher supplied.
