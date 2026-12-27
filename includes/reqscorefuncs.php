@@ -42,7 +42,7 @@ function singleMeetsReqScore(array $req): bool {
 
 function getReqScoreOneStr(array $req): string {
     global $reqScoreData;
-    return $req[1] . ($req[2] == 0 ? ($req[2]>1?' '._('points'):' '._('point')) : '%') . ' ' ._('on'). ' ' . $reqScoreData[$req[0]]['name'];
+    return $req[1] . ($req[2] == 0 ? ($req[1]==1?' '._('point'):' '._('points')) : '%') . ' ' ._('on'). ' ' . $reqScoreData[$req[0]]['name'];
 }
 
 function getReqScoreStr(array $json): string {

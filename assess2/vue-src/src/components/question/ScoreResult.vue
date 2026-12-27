@@ -2,6 +2,7 @@
   <transition name="fade">
     <div
       :class="['scoreresult', status.general]"
+      :id="'scoresays' + qn"
       tabindex = "-1"
       v-if="expanded"
     >
@@ -15,7 +16,7 @@
               {pts: qdata.score, poss: qdata.points_possible, score: $score(qdata.score, qdata.points_possible) }) }}.
           </strong>
         </template>
-        {{ verdict && status.general !== 'correct' && triesLeft !== '' ? triesLeft + '. ' + $t('scoreresult-retryq') : '' }}
+        <span v-if="verdict && status.general !== 'correct' && triesLeft !== ''" :class="{ 'not-now': checking }">{{ triesLeft + '. ' + $t('scoreresult-retryq') }}</span>
         <button v-if="!verdict && detailsInMenu" type="button" class="linkbutton" @click="openDetails">{{ $t('scoreresult-see_details') }}</button>
         {{ verdict || detailsInMenu ? '' : $t('scoreresult-see_details') }}
       </p>
@@ -123,6 +124,10 @@ export default {
         }
       }
       return false;
+    },
+    checking () {
+      // a new answer is on its way, so what was left after the last one no longer holds
+      return store.turningIn || store.submittingQns.includes(this.qn);
     },
     showRetryButtons () {
       return (store.assessInfo.displaymethod !== 'livepoll');

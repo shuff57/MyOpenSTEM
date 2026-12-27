@@ -50,6 +50,12 @@ export default {
     };
   },
   computed: {
+    saysOnce () {
+      // the teacher's own words, on the same card, may say it already. Only a sentence that ends there counts:
+      // "turn it in once you have checked it" says something else
+      const words = new DOMParser().parseFromString(store.assessInfo.summary || '', 'text/html').body.textContent;
+      return /\bturn (it|this) in (only |just )?once\s*([.!;)]|$)/i.test(words);
+    },
     settingRows () {
       var out = [];
       var settings = store.assessInfo;
@@ -70,7 +76,7 @@ export default {
         }
 
         if (settings.submitby === 'by_assessment' && settings.allowed_attempts === 1) {
-          out.push({ icon: 'info', str: this.savesSaid() + ' ' + this.$t('setlist-turn_in_once') });
+          out.push({ icon: 'info', str: this.savesSaid() + (this.saysOnce ? '' : ' ' + this.$t('setlist-turn_in_once')) });
         } else if (settings.submitby === 'by_question' && settings.showscores === 'during' && !settings.showwork_after &&
           !['livepoll', 'drill'].includes(settings.displaymethod)
         ) {

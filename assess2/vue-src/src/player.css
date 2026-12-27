@@ -65,6 +65,12 @@ body:has(#app.assess-player) {
   border: 1px solid var(--stem-field-border, var(--ap-border-strong));
   border-radius: var(--ap-radius);
 }
+/* a box for math is as tall as a box for a number */
+#app.assess-player .question .mathquill-math-field {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding-block: 7px;
+}
 #app.assess-player input[type="radio"],
 #app.assess-player input[type="checkbox"] {
   min-height: 0;
@@ -144,6 +150,21 @@ body:has(#app.assess-player) {
   background: var(--ap-accent);
   border-radius: inherit;
   transition: width 0.2s ease;
+}
+#app.assess-player .assess-progress > .assess-progress-tried {
+  background: color-mix(in srgb, var(--ap-accent) 55%, var(--ap-surface));
+}
+/* the same dot as on the number of a question that is to be tried again */
+#app.assess-player .again-says {
+  white-space: nowrap;
+}
+#app.assess-player .again-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-inline-end: 5px;
+  border-radius: 50%;
+  background: var(--stem-warm, #a24b23);
 }
 #app.assess-player .assess-header-actions {
   display: flex;
@@ -624,15 +645,25 @@ body:has(#app.assess-player) {
 #app.assess-player .submitbtnwrap .stem-check {
   min-width: 152px;
 }
-/* the answer in the box was the wrong one: the button is there, and lights up once it changes */
+/* the answer in the box was the wrong one: the button is as grey as any that is not ready, and lights up once it
+   changes. A press is still taken: a change the page missed could otherwise never be sent */
 #app.assess-player .submitbtnwrap button.primary.stem-waits:enabled {
-  border-color: var(--stem-tint-pressed);
-  background: var(--stem-tint-pressed);
-  color: var(--stem-action);
+  border-color: var(--stem-border);
+  background: #ebe8e1;
+  color: #6f6b63;
 }
 #app.assess-player .submit-says {
   color: var(--ap-muted);
   line-height: 1.4;
+}
+/* words that do not hold just now keep their room, so nothing under a finger moves */
+#app.assess-player .not-now {
+  visibility: hidden;
+}
+/* "Skip for now" and "Next question" take the same room */
+#app.assess-player .submit-skip {
+  min-inline-size: 6.5rem;
+  text-align: start;
 }
 #app.assess-player button.linkbutton:disabled {
   color: #6f6b63;
@@ -736,6 +767,19 @@ body:has(#app.assess-player) {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+}
+/* choices on one line keep apart from each other */
+#app.assess-player .question .inline-choice {
+  display: inline-flex;
+  align-items: baseline;
+  max-width: 100%;
+  margin-inline-end: 16px;
+}
+/* the circle sits at the middle of the first line of its words */
+#app.assess-player .question .inline-choice > input {
+  position: relative;
+  top: 3px;
+  flex: none;
 }
 /* a choice is a whole row to press, tinted once chosen */
 #app.assess-player .question ul.nomark:has(> li > input:is([type="radio"], [type="checkbox"]) + label) {
@@ -1232,6 +1276,9 @@ body.stem-paper-shell #app.assess-player .launch-start :is(.launch-summary, .set
   margin: 0;
   padding: 0;
 }
+#app.assess-player .dialog .pane-body > p + p {
+  margin-top: 16px;
+}
 #app.assess-player .dialog p + .flexright {
   margin-top: 24px;
 }
@@ -1375,8 +1422,52 @@ body.stem-paper-shell #app.assess-player .launch-start :is(.launch-summary, .set
   #app.assess-player .summary-onward .pane-body {
     order: 1;
   }
+  /* the ways on, one under the other */
+  #app.assess-player .submit-links {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
   #app.assess-player .question ul.nomark > li > input:is([type="radio"], [type="checkbox"]) + label {
     min-height: 46px;
+    padding-block: 10px;
+  }
+  /* inside a question too, what can be pressed takes a finger */
+  #app.assess-player .question .inline-choice > input::before {
+    position: absolute;
+    inset: -12px;
+    content: "";
+  }
+  #app.assess-player .question .inline-choice > label {
+    min-width: 32px;
+    padding-block: 10px;
+  }
+  #app.assess-player .drawtools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 6px 0;
+  }
+  #app.assess-player .drawtools [data-drawaction] {
+    box-sizing: border-box;
+    min-width: 44px;
+    height: 44px;
+    padding: 8px 10px;
+    border-radius: var(--ap-radius);
+  }
+  #app.assess-player .drawtools span[data-drawaction] {
+    display: inline-flex;
+    align-items: center;
+  }
+  #app.assess-player .question .filealt-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+  #app.assess-player .question .lastfilesub a {
+    display: inline-block;
     padding-block: 10px;
   }
 }
@@ -1492,6 +1583,22 @@ body.assess-working:has(#app.assess-player) :is(.breadcrumb, #navlistcont) {
 #app.assess-player .assess-back svg {
   display: block;
 }
+#app.assess-player .assess-back-word {
+  display: none;
+}
+@media only screen and (min-width: 901px) {
+  #app.assess-player #assess-header.one-line .assess-back {
+    gap: 2px;
+    margin-inline: -4px 0;
+    text-decoration: none;
+  }
+  #app.assess-player #assess-header.one-line .assess-back:hover {
+    text-decoration: underline;
+  }
+  #app.assess-player .assess-back-word {
+    display: inline;
+  }
+}
 #app.assess-player #assess-header.one-line .assess-header-title {
   display: flex;
   align-items: center;
@@ -1521,7 +1628,8 @@ body.stem-paper-shell #app.assess-player #assess-header.one-line h1::after {
   order: -1;
 }
 #app.assess-player #assess-header.one-line .assess-progress {
-  flex: 0 1 200px;
+  /* the bar gives up its room before the name does */
+  flex: 0 1000 200px;
   min-width: 60px;
   margin: 0;
 }
@@ -1542,7 +1650,7 @@ body.stem-paper-shell #app.assess-player #assess-header.one-line h1::after {
     flex-flow: row wrap;
     gap: 0 4px;
     min-height: 0;
-    margin: 0 0 10px;
+    margin: 12px 0 10px;
     padding: 0 0 12px;
   }
   #app.assess-player #assess-header.one-line .assess-back {
@@ -1565,7 +1673,7 @@ body.stem-paper-shell #app.assess-player #assess-header.one-line h1::after {
     gap: 0 10px;
     height: 1.3em;
     overflow: hidden;
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
     line-height: 1.3;
   }
   #app.assess-player #assess-header.one-line .assess-header-tools {

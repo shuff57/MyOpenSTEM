@@ -2833,6 +2833,7 @@ def check_send_once(browser):
         restore()
 
 
+WAY_ON = re.compile("^(Skip for now|Next question)$")  # the same link, named for what it does while an answer is on its way
 CHECKING_1 = re.compile("Question .?1.? is still being checked")
 
 
@@ -2866,7 +2867,7 @@ def check_hung_check(browser):
             page.get_by_role("button", name="Start homework").click()
             page.locator("#qn0").wait_for()
             held = send_and_hold(page)
-            skip = page.get_by_role("link", name="Skip for now")
+            skip = page.get_by_role("link", name=WAY_ON)
             assert skip.is_disabled(), "the student is not asked to wait for the result first"
             slow_line(page).wait_for()
             assert overflow(page) <= 0
@@ -2929,7 +2930,7 @@ def check_answer_during_hung_check(browser):
             page.click("a.qstep[href$='/skip/1']")
             held = send_and_hold(page)
             slow_line(page).wait_for()
-            page.get_by_role("link", name="Skip for now").click()
+            page.get_by_role("link", name=WAY_ON).click()
             note = page.locator(".answer-note", has_text="What you enter here is saved after that.")
             note.wait_for()
             assert CHECKING_1.search(note.inner_text()), note.inner_text()
@@ -3020,7 +3021,7 @@ def check_homework_says(browser):
             def says():
                 return re.sub("[" + chr(0x2068) + chr(0x2069) + "]", "", row.inner_text())
             page.locator("#qn0").wait_for()
-            assert "3 tries left. Checking hands in this answer." in says(), says()
+            assert "3 tries left. Each check uses 1 try." in says(), says()
             page.get_by_role("button", name="More about typing answers").click()
             page.locator(".answer-more-text").wait_for()
             page.locator("#assess-header .assess-header-tools button").last.click()
@@ -4067,6 +4068,323 @@ def check_one_filled_button(browser):
         }).map(e => e.innerText || e.value)""")
         assert len(filled) == 1, "%s: %s" % (path, filled)
     context.close()
+
+
+def check_wait_says_what_is_true(browser):
+    """While an answer is checked nothing is said of tries that may be gone, and once the wait is long the way on is
+    named for what it does. Nothing under a finger moves for it."""
+    try:
+        for size, student in (("phone", "jprice"), ("laptop", "mchen")):
+            context, page = open_page(browser, size, student)
+            start(page, 4)
+            row, skip = page.locator(".submitbtnwrap:visible"), page.get_by_role("link", name=WAY_ON)
+            main = page.locator(".stem-check:visible")
+            page.locator("#qn0").fill("16")
+            page.locator("#qn0").press("Tab")
+            page.locator(".answer-note", has_text="Progress saved").wait_for()
+            assert skip.inner_text() == "Skip for now", skip.inner_text()
+            before = skip.bounding_box(), main.bounding_box()
+            held = send_and_hold(page)
+            assert "tries left" not in row.inner_text() and "uses 1 try" not in row.inner_text(), row.inner_text()
+            slow_line(page).wait_for()
+            assert skip.inner_text() == "Next question" and skip.is_enabled(), skip.inner_text()
+            assert "tries left" not in page.locator(".skip-question-card").inner_text(), row.inner_text()
+            after = skip.bounding_box(), main.bounding_box()
+            assert all(abs(a[at] - b[at]) <= 1 for a, b in zip(before, after) for at in "xy"), "%s: moved %s %s" % (size, before, after)
+            held[0].continue_()
+            page.locator(".scoreresult:visible", has_text=re.compile("2.? tries left")).wait_for()
+            assert skip.inner_text() == "Skip for now", skip.inner_text()
+            page.locator("#qn0").fill("15")  # a second answer: what the first left is not said while it is out
+            page.unroute("**/scorequestion.php*")
+            page.route("**/scorequestion.php*", lambda route: None)
+            answer_button(page).click()
+            page.get_by_role("button", name="Checking...").wait_for()
+            assert "tries left" not in page.locator(".skip-question-card").inner_text(), row.inner_text()
+            context.close()
+
+        # a question of two parts keeps its result line while the next try is out, without its count of tries
+        database(TWO_PARTS)
+        context, page = open_page(browser, "phone", "dbrooks")
+        start(page, 4)
+        for box, value in (("#qn1000", "4"), ("#qn1001", "9")):
+            page.locator(box).fill(value)
+        answer_button(page).click()
+        page.locator(".scoreresult:visible", has_text="tries left").wait_for()
+        page.locator("#qn1001").fill("8")
+        page.route("**/scorequestion.php*", lambda route: None)
+        answer_button(page).click()
+        page.get_by_role("button", name="Checking...").wait_for()
+        assert "tries left" not in page.locator(".skip-question-card").inner_text(), page.locator(".skip-question-card").inner_text()
+        context.close()
+
+        # nor while a quiz whose questions have tries is turned in
+        database("UPDATE imas_questions SET attempts=3 WHERE assessmentid=3",
+                 "UPDATE imas_assessments SET showscores='during' WHERE id=3")
+        context, page = open_page(browser, "laptop", "jprice")
+        start(page, 3)
+        page.goto(re.sub("#.*", "#/skip/4", page.url))
+        page.locator("input[name=qn3][value='1']").check()
+        assert "3 tries left" in plain(page.locator(".submitbtnwrap:visible")), plain(page.locator(".submitbtnwrap:visible"))
+        page.locator(".turn-in-bar").get_by_role("button", name="Turn in quiz").click()
+        page.route("**/scorequestion.php*", lambda route: None)
+        page.get_by_role("alertdialog").get_by_role("button", name="Turn in").click()
+        page.locator(".answer-note", has_text="Slow connection.").wait_for()
+        assert "tries left" not in page.locator(".skip-question-card").inner_text(), page.locator(".skip-question-card").inner_text()
+        context.close()
+    finally:
+        restore()
+
+
+def check_tried_work_shows(browser):
+    """An answer nobody has marked yet has a mark that is no tick, a wrong try shows on the bar, and a button that waits
+    for a new answer is as grey as one that is off."""
+    try:
+        for size, student in (("phone", "jprice"), ("laptop", "abello")):  # neither has started either of the two
+            context, page = open_page(browser, size, student)
+            start(page, 4)
+            bar = page.locator(".assess-progress")
+            widths = "e => [...e.children].map(part => part.getBoundingClientRect().width / e.getBoundingClientRect().width)"
+            assert sum(bar.evaluate(widths)) == 0, bar.evaluate(widths)
+            said_before = bar.get_attribute("aria-valuenow")
+            page.locator("#qn0").fill("16")
+            answer_button(page).click()
+            page.locator(".scoreresult", has_text="Not right yet").wait_for()
+            page.wait_for_timeout(400)
+            assert abs(sum(bar.evaluate(widths)) - 1 / 3) < .02, "%s: the try is not on the bar %s" % (size, bar.evaluate(widths))
+            assert bar.get_attribute("aria-valuenow") == said_before == "0", "a wrong answer counts as done"
+            colours = bar.evaluate("e => [e, e.lastElementChild].map(one => getComputedStyle(one).backgroundColor)")
+            assert colours[0] != colours[1], colours
+            assert page.locator(".again-says .again-dot").bounding_box()["width"] >= 8, "the words have no dot"
+            look = """e => { const s = getComputedStyle(e), off = document.createElement("button");
+                off.disabled = true; off.className = "primary"; e.parentElement.append(off); const o = getComputedStyle(off);
+                const all = [s, o].map(x => [x.color, x.backgroundColor, x.borderTopColor].join()); off.remove(); return all; }"""
+            waits = answer_button(page).evaluate(look)
+            assert waits[0] == waits[1], "%s: a button that waits looks like %s, one that is off like %s" % (size, *waits)
+            assert "Change your answer" in page.locator("#" + answer_button(page).get_attribute("aria-describedby")).inner_text()
+            page.locator("#qn0").fill("4")
+            page.wait_for_timeout(300)
+            assert len(set(answer_button(page).evaluate(look))) == 2, "it does not light up for a new answer"
+            answer_button(page).click()
+            page.locator(".scoreresult:visible", has_text="Correct").wait_for()
+            page.click("a.qstep[href$='/skip/2']")
+            page.locator("#qn1").fill("4")
+            answer_button(page).click()
+            page.locator(".scoreresult:visible", has_text="Not right yet").wait_for()
+            if size == "laptop":  # done, to try again and the score all stand beside the name: the bar gives way, not the name
+                assert page.locator("#assess-header h1").evaluate("e => e.scrollWidth <= e.clientWidth"), "the name is cut short"
+            context.close()
+
+            context, page = open_page(browser, size, student)
+            quiz_answered(page)
+            for step in page.locator(".qsteps .qstep").all():
+                mark = step.locator(".qstep-mark")
+                assert mark.count() == 1 and mark.bounding_box()["width"] >= 10, "an answered question has no mark"
+                clear = mark.evaluate("""e => { const r = document.createRange(); r.selectNodeContents(e.previousElementSibling);
+                    const a = r.getBoundingClientRect(), b = e.getBoundingClientRect(); return b.left >= a.right || b.bottom <= a.top; }""")
+                assert clear, "the mark lies on the number"
+            context.close()
+    finally:
+        restore()
+
+
+def check_turn_in_once_said_once(browser):
+    """The start page says once that a quiz is turned in once: in the teacher's words if they say it, else in its own."""
+    once = re.compile(r"\bturn it in once\.")
+    try:
+        context, page = open_page(browser, "laptop", "jprice")
+        for told, own in ((None, False), ("<p>Good luck.</p>", True), ("<p>You can turn it in only once</p>", False),
+                          ("<p>Turn it in once you have checked it.</p>", True)):
+            if told is not None:
+                database("UPDATE imas_assessments SET summary='%s' WHERE id=3" % told)
+            go(page, "/assess2/?cid=1&aid=3")
+            page.reload()
+            page.get_by_role("button", name="Start quiz").wait_for()
+            assert bool(once.search(page.locator(".settings-list").first.inner_text())) == own, (told, page.locator(".launch-start").inner_text())
+            assert len(once.findall(page.locator(".launch-start").inner_text())) <= 1, told
+        context.close()
+    finally:
+        restore()
+
+
+# one question with an answer box of every kind that has small parts of its own
+MANY_KINDS = r"""$anstypes = array("choices","choices","multans","calculated","draw","essay","matrix","file","number","choices");
+$questions[0] = array("One","Two"); $answer[0] = 0; $displayformat[0] = "inline";
+$questions[1] = array("One","Two","Three","Four"); $answer[1] = 0; $displayformat[1] = "2column";
+$questions[2] = array("One","Two"); $answers[2] = "0"; $displayformat[2] = "inline";
+$answer[3] = "3/4"; $answers[4] = array("x","2,3"); $answerformat[4] = "line,dot,opendot"; $answer[5] = "a";
+$answer[6] = "[(1,2),(3,4)]"; $answersize[6] = "2,2"; $answer[7] = "a"; $answer[8] = 4;
+$questions[9] = array("One","Two"); $answer[9] = 0; $displayformat[9] = "select";"""
+PLAYER_REACH = r"""() => {
+    const shown = e => e.checkVisibility({visibilityProperty: true, opacityProperty: true}) && !e.closest(".sr-only") && e.getBoundingClientRect().width > 1;
+    const short = [];
+    for (const e of document.querySelectorAll("#app :is(a[href], button, input, select, textarea, [role=button], [data-drawaction], .mathquill-math-field)")) {
+        if (!shown(e) || e.disabled || e.type === "hidden") continue;
+        e.scrollIntoView({block: "center"});
+        const label = e.labels && e.labels[0], side = e.getClientRects()[0], x = (side.left + side.right) / 2, y = (side.top + side.bottom) / 2;
+        const on = (dx, dy) => { const hit = document.elementFromPoint(x + dx, y + dy);
+            return !!hit && (hit === e || e.contains(hit) || !!label && (label === hit || label.contains(hit))); };
+        const reach = (dx, dy) => { let n = 0; while (n < 43 && on(dx * (n + 1), dy * (n + 1))) n++; return n; };
+        const wide = 1 + reach(-1, 0) + reach(1, 0), tall = 1 + reach(0, -1) + reach(0, 1);
+        if (wide < 43 || tall < 43) short.push([e.tagName, e.name || e.className, (e.innerText || e.value || "").slice(0, 20), wide, tall]);
+    }
+    scrollTo(0, 0);
+    return short;
+}"""
+
+
+# choices, ticks, matching and tables in every way a question can lay them out, with short and long words
+SIDE_BY_SIDE = r"""$anstypes = array("choices","multans","choices","multans","choices","multans","choices","multans","matching","matching","matrix","choices");
+$short = array("1/2","2/3","3/4","4/5","5/6","6/7"); $long = array("The line goes up from left to right as x grows","It is flat and never crosses the x-axis at all","No","It goes down from left to right as x grows");
+$questions[0] = $short; $answer[0] = 0; $displayformat[0] = "horiz"; $questions[1] = $short; $answers[1] = "0"; $displayformat[1] = "horiz";
+$questions[2] = $long; $answer[2] = 0; $displayformat[2] = "horiz"; $questions[3] = $long; $answers[3] = "0"; $displayformat[3] = "inline";
+$questions[4] = $long; $answer[4] = 0; $displayformat[4] = "inline"; $questions[5] = $short; $answers[5] = "0"; $displayformat[5] = "2column";
+$questions[6] = $short; $answer[6] = 0; $questions[7] = $long; $answers[7] = "0";
+$questions[8] = array("1/2","2/3"); $answers[8] = array("a","b"); $questions[9] = array("1/2","2/3"); $answers[9] = array("a","b"); $displayformat[9] = "select";
+$answer[10] = "[(1,2,3),(3,4,5)]"; $answersize[10] = "2,3"; $questions[11] = $short; $answer[11] = 0; $displayformat[11] = "inline";"""
+# every spot of what can be pressed, that belongs to something else to press or, for a choice, to nothing
+NOT_ITS_OWN = r"""() => {
+    const press = "a[href], button, input, select, textarea, [role=button], [data-drawaction], .mathquill-math-field";
+    const owner = hit => {  // the edge of a card in a list presses its own box, by script
+        const label = hit && hit.closest("label"), card = hit && hit.closest("ul.stem-cards > li");
+        return (label && label.control) || (hit && hit.closest(press)) || (card && card.querySelector("input[type=radio], input[type=checkbox]")); };
+    const wrong = [];
+    for (const e of document.querySelectorAll(".questionwrap :is(" + press + ")")) {
+        if (e.type === "hidden" || e.disabled || e.closest(".sr-only") || !e.checkVisibility({visibilityProperty: true}) || e.getBoundingClientRect().width < 2) continue;
+        const choice = /radio|checkbox/.test(e.type) && e.closest(".choice, .inline-choice, li"), tile = choice || e;
+        tile.scrollIntoView({block: "center"});
+        const box = tile.getBoundingClientRect(); let all = 0, own = 0; const mine = e.closest("label") && e.closest("label").control || e; const others = new Set();
+        for (let x = box.left + 3; x < box.right - 2; x += 3) for (let y = box.top + 3; y < box.bottom - 2; y += 3) {
+            const hit = owner(document.elementFromPoint(x, y)); all++;
+            if (hit === mine) own++; else if (hit) others.add(hit.id || hit.className);
+        }
+        if (others.size || (choice && !choice.matches(".inline-choice") && own < .97 * all)) wrong.push([e.id || e.className, own, all, [...others].join()]);
+    }
+    scrollTo(0, 0);
+    return wrong;
+}"""
+APART_FROM_ITS_WORDS = r"""() => [...document.querySelectorAll(".questionwrap [id^=qnwrap] input:is([type=radio], [type=checkbox])")].filter(e => {
+    if (!e.closest("[id^=qnwrap]").matches("span")) return false;
+    const words = document.createRange(); words.selectNodeContents(e.labels[0]);
+    const first = words.getClientRects()[0], circle = e.getBoundingClientRect(), middle = (circle.top + circle.bottom) / 2;
+    return first.left < circle.right || first.left - circle.right > 12 || middle < first.top || middle > first.bottom;
+}).map(e => e.id)"""
+
+
+def question_of(kinds, parts):
+    database("UPDATE imas_questionset SET qtype='multipart', control='%s', qtext='%s' WHERE id=12" % (
+        kinds.replace("\\", "\\\\").replace("'", "''"), "".join("<p>$answerbox[%d]</p>" % part for part in range(parts))))
+
+
+def check_player_for_a_finger(browser):
+    """On a phone everything to press while working takes a finger, inside a question too; the links under it stand 8 px
+    apart; and the name of the assignment keeps off the header."""
+    try:
+        question_of(MANY_KINDS, 10)
+        context, page = open_page(browser, "phone", "jprice")
+        for where, aid, qn in (("start", 3, None), ("number", 4, 1), ("wrong", 4, 1), ("many kinds", 4, 2), ("choices", 3, 4)):
+            if where == "start":
+                go(page, "/assess2/?cid=1&aid=3")
+                page.get_by_role("button", name="Start quiz").wait_for()
+            else:
+                if where != "wrong":
+                    start(page, aid)
+                    page.goto(re.sub("#.*", "#/skip/%d" % qn, page.url))
+                    page.locator("#questionwrap%d:visible" % (qn - 1)).wait_for()
+                    page.wait_for_timeout(1500)
+                else:
+                    page.locator("#qn0").fill("16")
+                    answer_button(page).click()
+                    page.locator(".scoreresult", has_text="Not right yet").wait_for()
+                    skip, ask = page.get_by_role("link", name=WAY_ON).bounding_box(), page.get_by_role("link", name="Ask your teacher").bounding_box()
+                    assert ask["y"] - skip["y"] - skip["height"] >= 8 and ask["height"] >= 44 <= skip["height"], (skip, ask)
+                seen = page.evaluate(FRAME_LOOK)
+                assert 14 <= seen["first"][0] <= 22, "%s: the first line is %s px under the header" % (where, seen["first"])
+                assert not seen["small"], "%s: small text %s" % (where, seen["small"])
+            short = page.evaluate(PLAYER_REACH)
+            assert not short, "%s: %s" % (where, short)
+            assert not page.evaluate(NOT_ITS_OWN), "%s: a press lands on something else %s" % (where, page.evaluate(NOT_ITS_OWN))
+            assert overflow(page) <= 0, where
+        context.close()
+
+        question_of(SIDE_BY_SIDE, 12)
+        for size, widths in (("phone", (360, 390)), ("laptop", (1280,))):
+            context, page = open_page(browser, size, "abello")
+            page.set_viewport_size({"width": widths[0], "height": 844})
+            start(page, 4)
+            page.goto(re.sub("#.*", "#/skip/2", page.url))
+            page.locator("#questionwrap1:visible .choice").first.wait_for()
+            page.wait_for_timeout(1500)
+            assert page.locator("#questionwrap1 .choice").count() == 16 and page.locator("#questionwrap1 .inline-choice").count() == 14
+            for width in widths:
+                page.set_viewport_size({"width": width, "height": 844})
+                page.wait_for_timeout(200)
+                wrong = page.evaluate(NOT_ITS_OWN)
+                assert not wrong, "%d px: a press lands on something else %s" % (width, wrong)
+                apart = page.evaluate(APART_FROM_ITS_WORDS)
+                assert not apart, "%d px: a circle stands away from its words %s" % (width, apart)
+                assert overflow(page) <= 0, width
+                tiles = page.locator("#questionwrap1 .choice:has(input[type=radio])")
+                for tile in tiles.all():  # and by hand: the edge of a choice, on every side, picks that choice
+                    box = tile.bounding_box()
+                    for x, y in ((1, box["height"] / 2), (box["width"] - 4, box["height"] / 2), (box["width"] / 2, 1), (box["width"] / 2, box["height"] - 4)):
+                        tiles.last.locator("input").evaluate("e => { e.closest('.question').querySelectorAll('.choice input').forEach(one => { one.checked = false; }); }")
+                        tile.click(position={"x": x, "y": y})
+                        picked = page.locator("#questionwrap1 .choice input:checked")
+                        assert picked.count() == 1 and tile.locator("input").is_checked(), "%d px: another choice was picked" % width
+            context.close()
+
+        context, page = open_page(browser, "laptop", "jprice")
+        start(page, 4)
+        back = page.locator(".assess-back")
+        assert back.inner_text().strip() == "Back" and back.get_attribute("aria-label") == "Back to class", back.inner_text()
+        context.close()
+    finally:
+        restore()
+
+
+def check_closed_says_why(browser):
+    """A closed assignment says what to do first in whole sentences, and why a LatePass cannot be used without saying more
+    than is known: only that it was opened from grades, or that it is due when the class ends or later."""
+    try:
+        database("UPDATE imas_assessments SET reqscorejson='[1,90,1]', reqscoretype=1 WHERE id=4")
+        said = {}
+        def closed(name, aid):
+            context, page = open_page(browser, "phone", "pnair")
+            go(page, "/assess2/?cid=1&aid=%d" % aid)
+            page.get_by_role("button", name="Back to class").wait_for()
+            said[name] = re.sub(r"[\u2068\u2069]", "", page.locator(".closed-main").inner_text())
+            context.close()
+        closed("first", 4)
+        assert "You can’t open this assignment yet. You need 90% on Linear equations practice first." in said["first"], said["first"]
+        database("UPDATE imas_students SET latepass=3 WHERE courseid=1 AND userid=7",
+                 "UPDATE imas_assessments SET allowlate=11, reviewdate=0, enddate=UNIX_TIMESTAMP()-3600 WHERE id=3",
+                 "INSERT INTO imas_content_track (userid,courseid,type,typeid,viewtime,info) VALUES (7,1,'gbviewasid',3,UNIX_TIMESTAMP(),'')")
+        closed("grades", 3)
+        assert "you opened this assignment from your grades" in said["grades"] and "answers" not in said["grades"], said["grades"]
+        database("UPDATE imas_courses SET enddate=UNIX_TIMESTAMP()-7200 WHERE id=1")
+        closed("end", 3)
+        assert "due on or after the day the class ends" in said["end"] and "has ended" not in said["end"], said["end"]
+    finally:
+        restore()
+
+
+def check_player_words(browser):
+    """What the player can say, also where no check comes by: no old names, no capitals inside a name, no long sentence."""
+    told = Path(__file__).parent.parent.parent / "assess2/vue-src/src/locales/en.ftl"
+    old = re.compile(json.loads(re.search(r"^old words (.*)$", run_in_app("words_rules.php", "every score is written"), re.M).group(1)))
+    wrong, key = [], ""
+    for line in told.read_text().splitlines():
+        named = re.match(r"([a-z][\w-]*) = ?(.*)", line)
+        key, said = (named.group(1), named.group(2)) if named else (key, re.sub(r"^\s*\*?\[\w+\]\s*", "", line.strip()))
+        said = re.sub(r"\{[^}]*\}", "N", said)
+        if line.startswith("#") or key.startswith("gradebook-"):  # the grading screens have their own words
+            continue
+        if old.search(said) or re.search(r"waitn|[Rr]edeem|hands in|for grading|extra time|\bSURE\b", said):
+            wrong.append((key, said))
+        if re.search(r"\b[A-Z][a-z]+ [A-Z][a-z]+", said.replace("LatePass", "").replace("LivePoll", "")):
+            wrong.append((key, "capitals: " + said))
+        wrong += [(key, "long: " + one) for one in re.split(r"[.?!]\s", said) if len(one.split()) > 25]
+    assert not wrong, wrong
 
 
 def main():

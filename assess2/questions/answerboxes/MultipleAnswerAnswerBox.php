@@ -195,10 +195,10 @@ class MultipleAnswerAnswerBox implements AnswerBox
                 if ($isChecked) {$out .= 'checked';}
                 $out .= " /></div> \n";
             } else if ($displayformat == "inline") {
-                $out .= "<input type=checkbox name=\"qn$qn" . "[$i]\" value=$i id=\"qn$qn-$i\"" .
+                $out .= "<span class=inline-choice><input type=checkbox name=\"qn$qn" . "[$i]\" value=$i id=\"qn$qn-$i\"" .
                     ($checkboxClass !== '' ? " class=\"$checkboxClass\"" : '') . " ";
                 if ($isChecked) {$out .= 'checked';}
-                $out .= " /><label for=\"qn$qn-$i\">{$questions[$randkeys[$i]]}</label> ";
+                $out .= " /><label for=\"qn$qn-$i\">{$questions[$randkeys[$i]]}</label></span> ";
             } else if ($displayformat == 'column') {
                 if ($i % $itempercol == 0) {
                     if ($i > 0) {

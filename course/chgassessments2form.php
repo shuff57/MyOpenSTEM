@@ -993,7 +993,7 @@ createApp({
                     },
                     {
 						'value': 'jump_to_answer',
-						'text': '<?php echo _('After the last try or Jump to Answer button');?>'
+						'text': '<?php echo _('After the last try, or after pressing Show the answer');?>'
 					},
 					never
 				];

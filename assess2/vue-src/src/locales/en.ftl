@@ -31,13 +31,13 @@ longdate = DATETIME($date, dateStyle: "long")
 # Basic UI
 close = Close
 loading = Loading...
-intro = Intro / Instructions
+intro = Intro and instructions
 next = Next
 previous = Previous
 question_n = Question {$n}
 question_n_of = Question {$n} of {$tot}
-extracredit = Extra Credit
-jumptocontent = Skip Navigation
+extracredit = Extra credit
+jumptocontent = Skip navigation
 
 # Launch section
 launch-continue_assess = Resume
@@ -47,22 +47,22 @@ launch-retake_assess = Retake
 launch-start_assess = Start
 launch-start_quiz = Start quiz
 launch-start_homework = Start homework
-launch-timewarning = This assignment has a time limit. Once you start the assignment, the timer will not pause for any reason. Are you sure you are ready to start?
+launch-timewarning = This assignment has a time limit. Once you start, the timer does not stop. Are you ready to start?
 launch-resetmsg = Teachers: you can reset your attempts on this assignment if desired.
 launch-doreset = Reset
 launch-view_as_stu = Acting as student: {$name}
-launch-scorelist = Score List
-launch-itemanalysis = Item Analysis
-launch-gblinks = Gradebook Links
+launch-scorelist = Results by student
+launch-itemanalysis = Results by question
+launch-gblinks = Gradebook links
 launch-a11ywarn = If you are using a screenreader, you should turn on the drawing accessibility option, and set math entry to calculator-style.
 
 # Closed section
 closed-hidden = This assignment is not currently available.
 closed-notyet = This assignment is not yet available. It will be available {$sd} until {$ed}.
 closed-pastdue = This assignment was due {$ed}.
-closed-pasttime = The timelimit has expired on this assignment.
-closed-needprereq = You have not yet met the prerequisite requirements to work on this assignment
-closed-prereqreq = Prerequisite: {$str}.
+closed-pasttime = The time limit for this assignment is over.
+closed-needprereq = You can’t open this assignment yet.
+closed-prereqreq = You need {$str} first.
 closed-no_attempts = You have used all your attempts at this assignment.
 closed-retakewait = This assignment requires a break between retakes. You can retake the assignment at: {$date}.
 closed-latepassn = 
@@ -72,36 +72,37 @@ closed-latepassn =
     }
 closed-latepass_needed = 
     { $n ->
-        [one] You can redeem one LatePass to reopen this assignment until {$date}
-        *[other] You can redeem {$n} LatePasses to reopen this assignment until {$date}
+        [one] You can use one LatePass to reopen this assignment until {$date}
+        *[other] You can use {$n} LatePasses to reopen this assignment until {$date}
     }
 closed-practice_no_latepass = You can still open this assignment for practice. It doesn’t change your grade.
 closed-practice_w_latepass = You can also open it for practice. It doesn’t change your grade.
-closed-will_block_latepass = If you do so, you will not be able to later use a LatePass.
-closed-confirm = Are you SURE you want to do this? If you do, you will not be able to later use a LatePass.
+closed-will_block_latepass = If you do, you can’t use a LatePass here later.
+closed-confirm = Are you sure? If you do, you can’t use a LatePass here later.
 closed-can_view_scored = You can review your scored assignment.
 closed-view_scored = View scored assignment
 closed-use_latepass = 
     { $n ->
-        [one] Redeem LatePass
-        *[other] Redeem {$n} LatePasses
+        [one] Use LatePass
+        *[other] Use {$n} LatePasses
     }
 closed-do_practice = Practice
-closed-unsubmitted_pastdue = You have an unsubmitted assignment attempt.
-closed-unsubmitted_overtime = You have an unsubmitted assignment attempt whose time limit has expired.
-closed-submit_now = Submit it now
+closed-unsubmitted_pastdue = You have work you have not turned in.
+closed-unsubmitted_overtime = You have work you have not turned in, and its time limit is over.
+closed-submit_now = Turn it in now
 closed-exit = Exit
 assessment-back_to_course = Back to class
+assessment-back = Back
 closed-teacher_preview = This assignment is closed to students, but you can preview it.
-closed-teacher_preview_button = Student Preview
-closed-teacher_previewall_button = Teacher Preview
+closed-teacher_preview_button = Preview as a student
+closed-teacher_previewall_button = See all questions
 
 # Due dialog
-duedialog-due = Due Date Reached
-duedialog-nowdue = This assignment is due now.
-duedialog-byq_unsubmitted = You have work that has not yet been submitted for grading.
-duedialog-bya_unsubmitted = This assignment attempt has not been submitted for grading.
-duedialog-submitnow = Submit for grading
+duedialog-due = It is due now
+duedialog-nowdue = The time to work on this assignment is over.
+duedialog-byq_unsubmitted = You have work you have not turned in.
+duedialog-bya_unsubmitted = You have work you have not turned in.
+duedialog-submitnow = Turn in
 
 # Set list
 setlist-practice = This is practice. It doesn’t change your grade.
@@ -138,17 +139,17 @@ setlist-take_more =
         [one] You can take this assignment one more time.
         *[other] You can take this assignment {$n} more times.
     }
-setlist-attempt_inprogress = You have an assignment attempt in progress.
+setlist-attempt_inprogress = You have started this assignment.
 setlist-cur_attempt_n_of = You are working on attempt {$n} of {$nmax}.
 setlist-keep_highest_q = Best attempt on each question recorded as grade.
 setlist-keep_highest = Highest scored attempt recorded as grade.
 setlist-keep_average = Average score recorded as grade.
 setlist-keep_last = Last attempt recorded as grade.
 setlist-retake_penalty = A penalty of {$p}% will be applied on the next retake.
-setlist-time_expires = Your current assignment time limit expires at {$date}.
-setlist-time_expires_wgrace = Your current assignment time limit expires at {$date}, and the grace period ends {$grace}.
-setlist-time_expired = Your current assignment time limit expired at {$date}.
-setlist-time_grace_expires = Your current assignment time limit expired at {$date}. The grace period ends {$grace}.
+setlist-time_expires = Your time ends at {$date}.
+setlist-time_expires_wgrace = Your time ends at {$date}. The grace period ends {$grace}.
+setlist-time_expired = Your time ended at {$date}.
+setlist-time_grace_expires = Your time ended at {$date}. The grace period ends {$grace}.
 setlist-timelimit = Time limit: {$time}.
 setlist-timelimit_wgrace = Time limit: {$time}, with a grace period of {$grace}.
 setlist-timelimit_wgrace_penalty = Time limit: {$time}, with a grace period of {$grace} subject to a {$penalty}% penalty.
@@ -156,20 +157,20 @@ setlist-timelimit_extend = Extended from the original {$time}.
 setlist-timelimit_restricted = Because of the upcoming due date, your time limit will expire at the due date, {$due}.
 setlist-timelimit_wgrace_restricted = Time limit: {$time}, with a grace period which expires at the due date, {$due}.
 setlist-timelimit_wgrace_restricted_penalty = Time limit: {$time}, with a grace period subject to a {$penalty}% penalty which expires at the due date, {$due}.
-setlist-timelimit_ext = You have been given a {$n} minute extension on the time limit
-setlist-timelimit_ext_used = You have used a {$n} minute timelimit extension
-setlist-excused = You have been excused from this assignment. It will not be counted in your grade.
-setlist-submitnote = Submit your unsubmitted attempt for scoring.
-setlist-submitretake = Submit your unsubmitted attempt for scoring and to be able to retake the assignment.
+setlist-timelimit_ext = You have {$n} extra minutes on the time limit.
+setlist-timelimit_ext_used = You used {$n} extra minutes on the time limit.
+setlist-excused = You have been excused from this assignment. It does not count in your grade.
+setlist-submitnote = Turn in the work you have so far, so it gets a score.
+setlist-submitretake = Turn in the work you have so far, so it gets a score. Then you can take the assignment again.
 setlist-latepass_needed = 
     { $n ->
-        [one] You can redeem one LatePass to extend the due date to {$date}
-        *[other] You can redeem {$n} LatePasses to extend the due date to {$date}
+        [one] You can use one LatePass to extend the due date to {$date}
+        *[other] You can use {$n} LatePasses to extend the due date to {$date}
     }
 setlist-retakewait = 
     { $n ->
         [one] You must wait 1 hour between retakes
-        *[other] You must waitn {$n} hours between retakes
+        *[other] You must wait {$n} hours between retakes
     }
     
 # Group
@@ -177,7 +178,7 @@ group-isgroup = This is a group assignment.
 group-teacher_auto = This assignment allows students to select their own group members, up to {$n}.
 group-teacher_preset = This assignment uses groups that the teacher must create in advance.
 group-needpreset = You are not yet a member of a group. Contact your teacher to be added to a group.
-group-members = Group Members
+group-members = Group members
 group-max = max {$n}
 group-remove = Remove
 group-add = Add to group:
@@ -199,8 +200,8 @@ qinfo-tries_remaining =
 qinfo-tries_remaining_range = {$min} to {$max} tries remaining depending on the part - see Details
 qinfo-regens_remaining = 
     { $n ->
-        [one] You can Get a Similar Question 1 more time
-        *[other] You can Get a Similar Question {$n} more times
+        [one] You can get a similar question 1 more time
+        *[other] You can get a similar question {$n} more times
     }
 
 # Question
@@ -216,29 +217,29 @@ question-skip = Skip for now
 question-try_again = Try again
 question-opens_after_check = Question {$n} is still being checked. This question opens right after that.
 question-opens_after_send = Your answer to question {$n} is still being sent. This question opens right after that.
-question-hands_in = Checking hands in this answer.
+question-uses_try = Each check uses 1 try.
 question-go_to = Go to question {$n}
 question-all_saved = Your work is saved, and there is nothing to turn in.
 question-saved_some_open = This answer is saved. There is nothing to turn in at the end.
 question-finish = See your results
 question-submit_seqnext = Check part
 question-send_seqnext = Submit part
-question-checkans_seqnext = Check Part Answer
-question-saveans_seqnext = Next Part
+question-checkans_seqnext = Check part
+question-saveans_seqnext = Next part
 question-submit_submitall = Check all parts
 question-send_submitall = Submit all parts
-question-checkans_submitall = Check All Parts
-question-saveans_submitall = Save All Parts
+question-checkans_submitall = Check all parts
+question-saveans_submitall = Save all parts
 question-withdrawn = This question was withdrawn by the teacher. You do not need to complete this question.
-question-jump_to_answer = Jump to Answer
-question-jump_warn = This will use up your remaining tries at this version of the question.
+question-jump_to_answer = Show the answer
+question-jump_warn = This uses up the tries you have left on this version of the question.
 question-showwork = Show work here by typing it or attaching a file or picture
 question-showwork_n = Work for question {$n}
 question-uploadwork = Show work here by attaching a file or picture
 question-prep-upload = Preparing upload...
 question-uploading = Uploading...
 question-intronext = To begin, navigate to a question using the selector or > Next button above.
-question-firstq = First Question
+question-firstq = First question
 
 # Drill
 drill-goal_time_maxcorrect = Do as many questions as possible in {$n} seconds.
@@ -254,9 +255,9 @@ drill-correct_next = Correct. Try the next question.
 drill-incorrect_next = Incorrect, and out of tries. Try the next question.
 drill-partial_next = Partially incorrect, and out of tries. Try the next question.
 drill-outoftries = Out of tries. Review the answer below, then continue.
-drill-next = Next Question
+drill-next = Next question
 drill-complete = Nice work!
-drill-restart = Try Again
+drill-restart = Try again
 drill-result_time_maxcorrect =
     { $correct ->
         [one] In {$n} seconds limit, 1 question correct.
@@ -298,7 +299,7 @@ drill-progress_streak = Progress: Streak of {$count} out of {$n} correct in a ro
 drill-best_correct = Personal best: {$n} correct
 drill-best_time = Personal best: {$n} seconds
 drill-best_attempts = Personal best: {$n} attempts
-drill-history_title = Drill Attempt History
+drill-history_title = Drill attempt history
 
 # Header
 header-score = Score: {$score}
@@ -359,7 +360,7 @@ header-pts =
     }
 header-details = Details
 header-tries_points = Tries and points
-header-warn_unattempted = There appears to be unattempted questions. Are you sure you want to submit now?
+header-warn_unattempted = Some questions have no answer yet. Do you want to turn this in now?
 header-withdrawn = Question withdrawn
 header-use_mq = Use equation editor
 header-enable_mq = Turn on math keyboard
@@ -383,7 +384,7 @@ header-confirm_assess_unattempted_submit =
         *[other] No answer yet for questions {$list}.
     } You can’t change your answers after you turn it in.
 header-confirm_assess_nowork_submit = You have not added your work. You can’t add work after you turn it in.
-header-preview_all = Teacher Preview of All Questions
+header-preview_all = All questions, as the teacher sees them
 
 # Resource
 resource-sidebar = Open in a sidebar
@@ -409,20 +410,20 @@ error-missing_param = Missing required parameter on API call
 error-not_avail = The assignment is not currently available
 error-not_ready = The assignment is not ready for this action
 error-not_practice = The assignment is no longer in practice mode. Go back and open the assignment again.
-error-timelimit_expired = Timelimit has expired
-error-timesup_submitting = Timelimit has expired. Submitting now.
-error-workafter_expired = Time for adding work after has expired
-error-workafter_submitting = Time for adding work after has expired. Saving now.
-error-out_of_regens = No more Get a Similar Question remain
+error-timelimit_expired = The time limit is over
+error-timesup_submitting = The time limit is over. Turning in now.
+error-workafter_expired = The time for adding work is over
+error-workafter_submitting = The time for adding work is over. Saving now.
+error-out_of_regens = You can’t get another similar question
 error-need_group = Cannot start the assignment until you have been added to a group
 error-out_of_attempts = You have used all your assignment attempts
-error-already_submitted = Submission rejected. You have submitted this assignment elsewhere since it was displayed here, so the question(s) you were trying to submit may be out of date.
+error-already_submitted = This was not taken in. You turned in this assignment somewhere else after opening it here, so this page may be out of date.
 error-no_active_attempt = You do not have an active attempt
-error-no_session = Your login session expired. To continue you will need to log in again.
+error-no_session = You have been signed out. Sign in again to go on.
 error-lti_no_session = Your session expired. Please go back to your LMS and open the assignment again.
-error-fast_regen = Hey, how about slowing down and trying the problem before hitting Get a Similar Question? Wait 5 seconds before trying again.
+error-fast_regen = Try the problem before you get a similar question. Wait 5 seconds, then press it again.
 error-attempt_in_use = This assignment is already open in another browser or device with this account. Close it there, or wait a few minutes and try again.
-error-nochange = Your answers have not changed since your last submission.
+error-nochange = Your answers have not changed since you last sent them.
 error-noserver = The site is not responding
 error-parseerror = Server sent an invalid response
 error-livepoll_wrongquestion = Submitted question is not the current question.
@@ -451,7 +452,7 @@ scoreresult-scorepts = {$score}
 scoreresult-scorelast = Score on last try:
 scoreresult-score_so_far = Score so far:
 scoreresult-submitted = Question submitted.
-scoreresult-see_details = See Tries and points for more.
+scoreresult-see_details = See “Tries and points” for more.
 scoreresult-manual_grade = Your teacher still needs to grade the written work in this question.
 scoreresult-jumptoincorrect = Jump to first editable incorrect part
 scoreresult-jumptoincorrectstart = Jump to start of first editable incorrect part
@@ -502,12 +503,12 @@ summary-viewwork_work_after_lp = You can view your work in the gradebook after t
 summary-viewwork_after_lp = You can view your work and scores in the gradebook after the LatePass period.
 summary-viewwork_never = { " " }
 summary-score = Score
-summary-recordedscore = Recorded Score
+summary-recordedscore = Recorded score
 summary-use_override = Teacher grade override is recorded
 summary-retake_penalty = {$n}% retake penalty applied
 summary-late_penalty = {$n}% late work penalty applied
-summary-scorelist = Score List
-summary-reshowquestions = Review Questions
+summary-scorelist = Score list
+summary-reshowquestions = Review questions
 summary-new_excused = Based on your results in this assignment, the following assignments have been excused:
 
 # Score list
@@ -521,9 +522,9 @@ catlist-category = Category
 catlist-score = Score
 
 # Previous attempts
-prev-previous_attempts = Previous Attempts
-prev-scored_attempts = Scored Attempts
-prev-all_attempts = All Attempts
+prev-previous_attempts = Previous attempts
+prev-scored_attempts = Scored attempts
+prev-all_attempts = All attempts
 prev-date = Date
 prev-score = Score
 prev-viewingb = Review your work
@@ -532,17 +533,17 @@ prev-viewingb = Review your work
 penalties-applied = Penalties/bonus applied
 penalties-retry = Retry penalty
 penalties-regen = Assignment retake penalty
-penalties-trysimilar = Try Similar Question penalty
+penalties-trysimilar = Similar question penalty
 penalties-late = Late work penalty
 penalties-early = Early work bonus
 penalties-overtime = Overtime penalty
 
 # Question details
-qdetails-question_details = Question Details
+qdetails-question_details = Question details
 qdetails-part = Part
 qdetails-lasttry = Results on last try:
 qdetails-score = Score
-qdetails-try = Tries Remaining
+qdetails-try = Tries left
 qdetails-penalties = Penalties
 qdetails-category = Category
 qdetails-gbscore = Recorded score
@@ -566,35 +567,35 @@ timer-min =
         *[other] mins
     }
 timer-overtime = Overtime
-timer-show = Show timelimit countdown
+timer-show = Show the time left
 timer-sr-remaining = { $time } remaining
 
 # Help
-helps-help = Question Help
+helps-help = Question help
 helps-message_instructor = Message teacher
 helps-ask_about_question = Ask your teacher about this question
 helps-post_to_forum = Post to forum
 helps-video = Video
 helps-read = Read
-helps-written_example = Written Example
+helps-written_example = Written example
 
 # Unload warnings
 unload-alert = Alert
-unload-unsubmitted_questions = You have entered answers that have not yet been submitted. Are you sure you want to leave?
-unload-unsubmitted_assessment = You have not submitted your assignment for grading yet. Don’t forget to come back and do that.
-unload-unsubmitted_done_assessment = You have attempted every question, but have not submitted your assignment yet. Don’t forget to come back and do that.
-unload-unsubmitted_work = You have unsubmitted work. If you leave now your work will be lost. Are you sure you want to leave?
+unload-unsubmitted_questions = You typed answers you have not sent yet. Do you want to leave?
+unload-unsubmitted_assessment = You have not turned this in yet. Remember to come back and turn it in.
+unload-unsubmitted_done_assessment = You answered every question, but you have not turned this in yet. Remember to come back and turn it in.
+unload-unsubmitted_work = You have work you have not saved. If you leave now, it is lost. Do you want to leave?
 
 # Pages
-pages-next = Next Page
+pages-next = Next page
 
 # Print
-print-print_version = Print Ready Version
+print-print_version = Print version
 print-print = Print
-print-hide_text = Hide Intro and Between-Question Text
-print-show_text = Show Intro and Between-Question Text
-print-hide_qs = Hide Questions
-print-show_qs = Show Questions
+print-hide_text = Hide the text around questions
+print-show_text = Show the text around questions
+print-hide_qs = Hide questions
+print-show_qs = Show questions
 
 # Video cued
 videocued-start = Play video
@@ -602,7 +603,7 @@ videocued-continue = Continue video to {$title}
 videocued-skipto = Jump video to {$title}
 
 # Live poll
-livepoll-settings = LivePoll Settings
+livepoll-settings = LivePoll settings
 livepoll-show_question_default = Show question on this screen when first selected
 livepoll-show_results_live_default = Show results as they come in on this screen
 livepoll-show_results_after = Show results on this screen after question is closed
@@ -632,7 +633,7 @@ livepoll-frequency = Frequency
 
 # LTI
 lti-more = More
-lti-userprefs = User Preferences
+lti-userprefs = Preferences
 lti-msgs = 
     { $n ->
         [0] Messages
@@ -645,7 +646,7 @@ lti-forum =
         [one] Forum (1 new)
         *[other] Forum ({$n} new)
     }
-lti-use_latepass = Redeem LatePass
+lti-use_latepass = Use LatePass
 
 # Icons
 icons-retake = Reattempts
@@ -820,7 +821,7 @@ gradebook-gb_score = Score in Gradebook
 gradebook-override = Override score
 gradebook-overridden = Overridden by teacher
 gradebook-assess_excused = This assignment has been excused.
-gradebook-multi_ip = This student accessed this assignment from more than one IP address, which could be a sign of the assignment being shared. It can also happen innocently, such as when switching between wifi and mobile data.
+gradebook-multi_ip = Opened from more than one internet address. That can be shared work, or just a change from wifi to mobile data.
 gradebook-multi_ip_blocked = { $n } attempt(s) to open it from another session were blocked.
 gradebook-unexcuse = Unexcuse
 gradebook-view_as_stu = View as student
@@ -910,12 +911,12 @@ gradebook-attempt_score = Score on this attempt
 gradebook-scoredirty = Score does not reflect unsaved changes
 
 # Work
-work-add = Add Work
+work-add = Add work
 work-hide = Hide work entry
 work-noquestions = No questions require work
-work-save = Save Work
-work-duein = Work must be submitted by {$date}
-work-save_continue = Save Work and Continue
+work-save = Save work
+work-duein = Add your work by {$date}
+work-save_continue = Save work and continue
 work-add_prev = You can still show or attach work for the previous attempt
 work-remove = Are you sure you want to remove this file?
 work-all = Add work here for all questions
@@ -936,11 +937,11 @@ links-questions = Questions
 # LatePass reasons
 latepass-reason0 = LatePasses are not enabled.
 latepass-reason2 = LatePasses cannot be used because it is past the LatePass cutoff time.
-latepass-reason3 = LatePasses cannot be used because it is past the course end date.
-latepass-reason4 = LatePasses cannot be used because it is past assignment end date, and LatePasses must be used before that.
-latepass-reason5 = LatePasses cannot be used because it is too far past the due date for the allowed number to LatePasses to reopen it.
-latepass-reason6 = LatePasses cannot be used because you do not have enough LatePasses to reopen this assesssment.
-latepass-reason7 = LatePasses cannot be used because you have opened this assignment in Practice Mode, and that blocks use of LatePasses.
-latepass-reason8 = LatePasses cannot be used because you have reviewed this assignment in the Gradebook, and that blocks use of LatePasses.
+latepass-reason3 = LatePasses cannot be used because this assignment is due on or after the day the class ends.
+latepass-reason4 = LatePasses had to be used before the due date.
+latepass-reason5 = It is too long past the due date to open this again with LatePasses.
+latepass-reason6 = You do not have enough LatePasses to open this assignment again.
+latepass-reason7 = LatePasses cannot be used because you opened this assignment for practice.
+latepass-reason8 = LatePasses cannot be used because you opened this assignment from your grades.
 latepass-reason9 = LatePasses cannot be used because you are out of attempts.
 latepass-reason10 = LatePasses cannot be used because the late penalty is already 100% or more.
