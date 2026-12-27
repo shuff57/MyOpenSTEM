@@ -4,6 +4,8 @@
     python3 brief.py plan  --work W 2.2          -> W/briefs/plan-2.2.md (one short entry per item)
     python3 brief.py write --work W NAME ID...   -> W/briefs/NAME.md (rules, the guides the plan
                                                    names, the section's definitions and the items)
+
+W/groups.tsv, if present, lists runs of items that become one question: `first<TAB>first,next,...`.
 """
 import argparse, os, re, sys
 
@@ -56,6 +58,52 @@ def manifest(work):
     return {r[0]: r[1] for r in rows}
 
 
+LINKED = """# Linked runs
+
+An item below made of several problems is one multipart question. Name its file for the first problem, and
+name the whole run in TITLE (`2.3 Problems 5-9: topic`).
+
+- Ask the parts in book order on the same data, so one `$v` fixes the whole run.
+- Every problem listed gets at least one part.
+- Do not print an earlier part's answer in a later part's text. Set tolerances so a student who carried a
+  rounded value is still marked right."""
+
+
+def groups(work):
+    """First item -> every item of its run, from W/groups.tsv."""
+    path = f'{work}/groups.tsv'
+    if not os.path.exists(path):
+        return {}
+    known, seen, out = manifest(work), set(), {}
+    for line in open(path, encoding='utf-8'):
+        if not line.strip() or line.startswith('#'):
+            continue
+        head, members = line.rstrip('\n').split('\t')[:2]
+        members = members.split(',')
+        bad = [i for i in members if i not in known or i in seen]
+        if head != members[0] or len(members) < 2 or len(members) > 8 or bad:
+            sys.exit(f'groups.tsv: bad run {head}: {",".join(members)}')
+        seen.update(members)
+        out[head] = members
+    return out
+
+
+def run_body(work, members):
+    """The items of a run, with a shared setup printed once."""
+    shared, out = set(), [f'## One question covering {", ".join(members)}']
+    for i in members:
+        head, sep, problem = read(f'{work}/items/{i}.md').strip().partition('\n## Problem\n')
+        if sep:
+            title, _, setup = head.partition('\n')
+            if setup.strip() not in shared:
+                shared.add(setup.strip())
+                out.append(setup.strip())
+            out.append(f'{title}\n{problem.strip()}')
+        else:
+            out.append(head)
+    return '\n\n'.join(out)
+
+
 def plan_brief(work, section):
     ids = [i for i, s in manifest(work).items() if s == section]
     if not ids:
@@ -77,6 +125,10 @@ def write_brief(work, writer, ids):
         if line.strip() and not line.startswith('#'):
             r = (line.rstrip('\n').split('\t') + ['-', '-', ''])[:4]
             plan[r[0]] = r[1:]
+    runs = groups(work)
+    inside = [i for members in runs.values() for i in members[1:] if i in ids]
+    if inside:
+        sys.exit('part of an earlier run, name its first item instead: ' + ' '.join(inside))
     missing = [i for i in ids if i not in plan]
     if missing:
         sys.exit('not in plan.tsv: ' + ' '.join(missing))
@@ -89,6 +141,10 @@ def write_brief(work, writer, ids):
             if t not in types:
                 types.append(t)
         figures += [f'figures/{f}' for f in figure.split(',') if f not in ('-', '') and f'figures/{f}' not in figures]
+    # a source that asks for a drawing gets the build-a-graph guide, whatever figure the plan named
+    if any(re.search(r'\b(draw|construct|sketch|plot)\b', read(f'{work}/items/{m}.md'), re.I)
+           for i in ids for m in runs.get(i, [i])):
+        figures.append('build')
     scratch = f'{work}/scratch/{writer}'
     os.makedirs(scratch, exist_ok=True)
     sections = sorted({manifest(work)[i] for i in ids})
@@ -100,6 +156,8 @@ def write_brief(work, writer, ids):
            'Do not open anything under authoring/, engine or library source, other items or book files, and do '
            'not render or screenshot questions or graphs: the graph calls shown here are already verified.',
            read(f'{ROOT}/stages/03-write/references/format.md')]
+    if any(i in runs for i in ids):
+        out.append(LINKED)
     out += guides_for(['writing'] + types + figures)
     for s in sections:
         path = f'{work}/concepts/{s}.md'
@@ -108,7 +166,7 @@ def write_brief(work, writer, ids):
     out.append('# Plan\n\n' + '\n'.join(f'{i}: type {plan[i][0]}, figure {plan[i][1]}. {plan[i][2]}' for i in ids))
     items = []
     for i in ids:
-        body = read(f'{work}/items/{i}.md').strip()
+        body = run_body(work, runs[i]) if i in runs else read(f'{work}/items/{i}.md').strip()
         if blank_table(body):
             body += ('\n\nNOTE: a table above has empty cells. Use the values given in the text or solution; '
                      'if neither has them, ask students for something else and say so in NOTES.')

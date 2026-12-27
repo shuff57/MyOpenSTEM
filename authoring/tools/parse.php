@@ -77,7 +77,9 @@ function seedParse(string $file, array $manifest): array {
         throw new RuntimeException('do not set $showanswer');
     }
     $q['anstypes'] = [];
-    if ($q['TYPE'] === 'multipart') {
+    // A part per row of a plot: the count changes with the version, so the checker asks the app what it drew.
+    $q['dynamic'] = $q['TYPE'] === 'multipart' && preg_match('/^\s*\$anstypes\[\$\w+\]\s*=/m', $q['CONTROL']) === 1;
+    if ($q['TYPE'] === 'multipart' && !$q['dynamic']) {
         if (!preg_match('/^\s*\$anstypes\s*=\s*(?:array\()?([^)\n]*)\)?\s*$/m', $q['CONTROL'], $m)) {
             throw new RuntimeException('multipart needs $anstypes = array("...") on one line, literal types');
         }
