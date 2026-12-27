@@ -15,6 +15,7 @@ Index: histogram | shape or counts of numeric data in classes | chartdata "12,15
     $graph = fdhistogram($freq,"Minutes",0,5,false,false,340,230)   // first lower edge, class width, ..., width, height
 
 - Keep every graph 340 pixels wide or less so it fits a phone.
+- Decimal values on the vertical axis are covered by the first bar: graph percents instead.
 - The text shrinks when the gridlines are close together: use a height of 300 when the tallest bar is over 12.
 
 - Prefer `fdhistogram` with counts. `histogram($data,...)` adds an extra class when the largest value falls

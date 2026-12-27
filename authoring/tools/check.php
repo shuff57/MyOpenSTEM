@@ -7,8 +7,13 @@
 if (PHP_SAPI !== 'cli') {
     exit;
 }
-define('SIM_NAME', 'stats');
+// The harness loads one library for every question, so give it an empty one and load stats by hand: a
+// question may then use stats functions only if it asks for the library, as in the app.
+define('SIM_NAME', 'sagecell');
 require dirname(__DIR__, 2) . '/tests/sim_engine.php';
+$coreMacros = $GLOBALS['allowedmacros'];
+require_once dirname(__DIR__, 2) . '/assessment/libs/stats.php';
+$statsMacros = $GLOBALS['allowedmacros'];
 require __DIR__ . '/parse.php';
 $_SESSION['mathdisp'] = $_SESSION['userprefs']['mathdisp'] = 9;
 
@@ -94,6 +99,7 @@ foreach ($files as $file) {
         $failed++;
         continue;
     }
+    $GLOBALS['allowedmacros'] = preg_match('/loadlibrary\s*\(\s*["\']stats/', $q['CONTROL']) ? $statsMacros : $coreMacros;
     if ($dump) {
         echo "\n######## $id · {$q['TITLE']} ({$q['TYPE']}, {$q['versions']} versions)\n";
     }

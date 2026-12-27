@@ -57,6 +57,9 @@ class Tree(HTMLParser):
 def text(node):
     if isinstance(node, str):
         return re.sub(r'\s+', ' ', node)
+    # A drawn figure is kept as its description, which holds the values a question may need.
+    if node.tag == 'svg' and node.attrs.get('aria-label'):
+        return f"\n[FIGURE: {node.attrs['aria-label']}]\n"
     if node.tag in SKIP:
         return ''
     if node.tag == 'img':
