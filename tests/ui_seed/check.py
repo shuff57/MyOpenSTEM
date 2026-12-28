@@ -5390,17 +5390,22 @@ def check_question_list_shows_what_is_stored(browser):
         context.close()
         restore()
 
-        # the box that opens for instructions does not take the cursor back from somebody who went on at once
-        context, page = start()
-        page.evaluate("() => document.getElementById('add-text-button').click()")
-        page.wait_for_function("() => document.activeElement.id === 'textseg3'")
-        page.get_by_label("Default").fill("5")
-        page.wait_for_timeout(500)
-        assert page.evaluate("document.activeElement.id") == "defpts", page.evaluate("document.activeElement.id")
-        page.get_by_label("Default").press("Tab")
-        page.wait_for_function("() => document.querySelector('#pttotal').textContent === '15'")
-        context.close()
-        restore()
+        # the box that opens for instructions does not take the cursor back from somebody who went on, at once or a little later
+        for at_once in (True, False):
+            context, page = start()
+            page.evaluate("() => document.getElementById('add-text-button').click()")
+            if not at_once:
+                page.wait_for_function("() => document.activeElement.id === 'textseg3'")
+            page.locator("#defpts").evaluate("box => { box.focus(); box.select(); }")
+            page.keyboard.type("1")
+            page.wait_for_timeout(700)
+            page.keyboard.type("5")
+            assert page.evaluate("[document.activeElement.id, document.activeElement.value]") == ["defpts", "15"], \
+                page.evaluate("[document.activeElement.id, document.activeElement.value]")
+            page.keyboard.press("Tab")
+            page.wait_for_function("() => document.querySelector('#pttotal').textContent === '45'")
+            context.close()
+            restore()
 
         # a question is ticked and added while one's own is still on its way: both come in, one after the other
         context, page = start()
@@ -5421,6 +5426,154 @@ def check_question_list_shows_what_is_stored(browser):
         assert int(database(ask="SELECT COUNT(*) FROM imas_questions WHERE assessmentid=4")[0][0]) == had + 2
         assert page.locator("#statusmsg").text_content() != "Adding questions", "it says that it is still adding"
         assert page.locator("#selq tbody input:checked").count() == 0
+        context.close()
+    finally:
+        restore()
+
+
+def check_list_keeps_the_box_in_use(browser):
+    """What somebody does in a box of the question list stands when a save comes back: formatting is saved like words, digits
+    keep their order, and the cursor stays. What is not saved is said, and leaving asks."""
+    asks = re.compile(r"addquestionssave\.php")
+    said = lambda page: page.locator("#submitnotice").inner_text().strip()
+    until = lambda page, words: page.wait_for_function("words => document.querySelector('#submitnotice').innerText.includes(words)", arg=words)
+    intro = lambda: database(ask="SELECT intro FROM imas_assessments WHERE id=4")[0][0]
+    points = lambda: [row[0] for row in database(ask="SELECT points FROM imas_questions WHERE assessmentid=4 ORDER BY id")]
+    leaving = lambda page: page.evaluate("""() => { const event = document.createEvent('BeforeUnloadEvent');
+        event.initEvent('beforeunload', false, true); return !window.dispatchEvent(event) || event.returnValue !== ''; }""")
+    at = lambda page: page.evaluate("document.activeElement.id")
+
+    def start(path="/course/addquestions2.php?cid=1&aid=4"):
+        context, page = open_page(browser, "laptop", "rrivera")
+        go(page, path)
+        page.locator("#curqtbl tr").nth(1).wait_for()
+        return context, page
+
+    try:
+        # formatting after Save All, with the cursor still in the box
+        context, page = start()
+        page.locator("details.stem-menu-button", has=page.locator("#add-text-button")).locator("summary").click()
+        page.locator("#add-text-button").click()
+        page.wait_for_function("() => document.activeElement.id === 'textseg3'")
+        page.wait_for_timeout(400)
+        assert "Save All" not in said(page) and not leaving(page), "an empty place is called unsaved: " + said(page)
+        save = page.get_by_role("button", name="Save All").first
+        page.keyboard.type("Show every step")
+        save.click()
+        until(page, "✓ Saved")
+        page.wait_for_timeout(300)
+        assert at(page) == "textseg3", "the cursor left the box: " + at(page)
+        for keys, wanted, there in ((["Control+a", "Control+b"], "<strong>", True), (["Control+b"], "<strong>", False), (["Control+a", "Control+i"], "<em>", True),
+                                    (["Control+z"], "<em>", False), (["End", "Shift+Control+ArrowLeft", "Control+x"], "step", False)):
+            for key in keys:
+                page.keyboard.press(key)
+            until(page, "Instructions not saved")
+            assert leaving(page) and save.is_enabled(), keys
+            save.click()
+            until(page, "✓ Saved")
+            assert (wanted in intro()) == there, (keys, intro())
+            assert not leaving(page), keys
+        page.get_by_role("button", name="Bullet list").first.click()
+        until(page, "Instructions not saved")
+        save.click()
+        until(page, "✓ Saved")
+        assert "<ul>" in intro(), intro()
+        # undone to how the page came
+        while "Show" in page.locator("#textseg3").inner_text():
+            page.keyboard.press("Control+z")
+        until(page, "Instructions not saved")
+        assert leaving(page), "leaving does not ask"
+        context.close()
+        restore()
+
+        # a number typed while the save of another comes back: first digit, reply, second digit
+        context, page = start()
+        boxes = page.locator("#curqtbl input[id^='pts']")
+        for select in (True, False):
+            let_go = held_save(page, r"addquestionssave\.php")
+            boxes.nth(0).fill("7" if select else "6")
+            if select:
+                boxes.nth(0).press("Tab")
+                boxes.nth(1).focus()
+                boxes.nth(1).select_text()
+                let_go()  # nothing typed yet: what is selected is still what the first digit takes the place of
+                page.keyboard.type("18")
+            else:
+                boxes.nth(1).click()
+                page.keyboard.press("Control+a")
+                page.keyboard.type("2")
+                let_go()
+                page.keyboard.type("9")
+            wanted = "18" if select else "29"
+            assert boxes.nth(1).input_value() == wanted and at(page) == boxes.nth(1).get_attribute("id"), boxes.nth(1).input_value()
+            assert "✓" not in said(page) and leaving(page), said(page)
+            total = page.locator("#pttotal").inner_text()
+            assert total == ("27" if select else "34"), "the total is behind: " + total
+            boxes.nth(1).press("Tab")
+            let_go()
+            until(page, "✓ Saved")
+            page.unroute_all()
+            assert points()[:2] == [7 if select else 6, int(wanted)], points()
+        # the same in instructions, and when a question of one's own arrives
+        page.locator("details.stem-menu-button", has=page.locator("#add-text-button")).locator("summary").click()
+        page.locator("#add-text-button").click()
+        page.wait_for_function("() => document.activeElement.id === 'textseg3'")
+        page.wait_for_timeout(400)
+        page.get_by_role("link", name=re.compile("write your own", re.I)).first.click()
+        page.locator("#quick-question-prompt").fill("What is 2 + 2?")
+        page.locator("#quick-question-number").fill("4")
+        let_go = held_save(page, r"addquestionssave\.php")
+        page.get_by_role("button", name="Add to assignment").click()
+        page.wait_for_timeout(200)
+        page.locator("#textseg3").click()
+        page.keyboard.type("Show eve")
+        let_go()
+        while boxes.count() < 4:  # the empty place was sent first
+            let_go()
+        page.keyboard.type("ry step")
+        assert page.locator("#textseg3").inner_text().strip() == "Show every step" and at(page) == "textseg3", page.locator("#textseg3").inner_text()
+        page.unroute_all()
+        page.get_by_role("button", name="Save All").first.click()
+        until(page, "✓ Saved")
+        assert "Show every step" in intro() and len(points()) == 4, (intro(), points())
+
+        # an answer lost, then a page that is not from here, such as the wifi's: trying again still works
+        def lose(route):
+            route.fetch()
+            route.abort()
+        page.route(asks, lose)
+        boxes.nth(0).fill("11")
+        boxes.nth(0).press("Tab")
+        until(page, "Not saved")
+        page.unroute_all()
+        page.route(asks, lambda route: route.fulfill(status=200, content_type="text/html", body="<h1>Sign in to the wifi</h1>"))
+        boxes.nth(0).fill("12")
+        boxes.nth(0).press("Tab")
+        page.wait_for_timeout(400)
+        assert "Not saved" in said(page), said(page)
+        page.unroute_all()
+        page.locator("#submitnotice").get_by_role("button", name="Try again").click()
+        until(page, "✓ Saved")
+        assert points()[0] == 12, points()
+        context.close()
+        restore()
+
+        # after students have started, a number of "Change points" is not saved until its button is pressed
+        context, page = start("/course/addquestions2.php?cid=1&aid=3")
+        page.get_by_role("button", name="Change points").click()
+        assert not leaving(page), "nothing is typed, and leaving asks"
+        page.get_by_label("Slope between two points").fill("30")
+        until(page, "Points not saved. Press Save points.")
+        assert leaving(page) and overflow(page) <= 0, "leaving does not ask"
+        asked = []
+        page.on("dialog", lambda dialog: (asked.append(dialog.type), dialog.accept()))
+        page.get_by_role("button", name="Cancel").click()
+        assert "Points not saved" not in said(page) and not leaving(page), said(page)
+        page.get_by_role("button", name="Change points").click()
+        page.get_by_label("Slope between two points").fill("30")
+        page.get_by_label("Slope between two points").press("Enter")
+        page.wait_for_url("**stempoints=saved**")
+        assert not asked, asked
         context.close()
     finally:
         restore()

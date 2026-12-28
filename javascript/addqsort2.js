@@ -113,7 +113,7 @@ function handleClickTextSegmentButton(e) {
 var curqlastfocus = [];
 function refreshTable() {
     takeEditors();
-    tinymce.remove();
+    var at = document.activeElement, box = boxInUse();
     // Nothing to assign until the assignment has a question.
     var stemAssignButton = document.querySelector(".stem-assign button");
     if (stemAssignButton) {
@@ -126,12 +126,14 @@ function refreshTable() {
             stemHint.hidden = true;
         }
     }
-    document.getElementById("curqtbl").innerHTML = generateTable();
+    var moved = rowsMoved(true), html = generateTable();
+    box = drawAround(moved ? null : box, html);
     setupTooltips("#curqtbl");
     updateqgrpcookie();
-    initeditor("selector", "div.textsegment", null, true /*inline*/, editorSetup);
+    // an editor that somebody is in is there already
+    initeditor("selector", "div.textsegment:not(.mce-content-body)", null, true /*inline*/, editorSetup);
     tinymce.init({
-        selector: "h4.textsegment",
+        selector: "h4.textsegment:not(.mce-content-body)",
         license_key: 'gpl',
         inline: true,
         menubar: false,
@@ -141,7 +143,7 @@ function refreshTable() {
         toolbar: "charmap saveclose",
         setup: editorSetup
     });
-    $("textarea.textsegment,input.textsegment").on("focus", function () {
+    $("textarea.textsegment,input.textsegment").off(".seg").on("focus.seg", function () {
         var i = this.id.match(/[0-9]+$/)[0];
         var type = getTypeForSelector("#" + this.id);
         //if the editor is collapsed, expand it
@@ -149,7 +151,7 @@ function refreshTable() {
         if ($(this).hasClass("collapsed") || $(this).hasClass("collapsedheader")) {
             expandAndStyleTextSegment("#textseg" + type + i);
         }
-    }).on("input", function () {
+    }).on("input.seg", function () {
         $(this).data('dirty', true);
         $(".savebtn").prop("disabled", false);
         saySaved();
@@ -162,7 +164,7 @@ function refreshTable() {
         .on("keydown.doblur", function (e) {
             if (e.which == 13) {
                 e.preventDefault();
-                $(this).trigger('change');;
+                if (this.name.match(/^pts\[/)) { stemSavePoints(); } else { $(this).trigger('change'); }
             }
         });
     $("[id^=pts],[id^=grppts],#defpts")
@@ -180,7 +182,8 @@ function refreshTable() {
             var rtype = $(this).closest("tbody,thead")[0].nodeName;
             curqlastfocus = [rtype, row, col, (this.id || "").substring(0, 4)];
         });
-    if (curqlastfocus.length > 0) {
+    // back to where the cursor was, unless it never left or is in another part of the page by now
+    if (!box && curqlastfocus.length > 0 && (!at || at === document.body || !at.isConnected)) {
         var focuscands = $("#curqtbl "+curqlastfocus[0]+ " tr").eq(curqlastfocus[1])
             .find("td,th").eq(curqlastfocus[2]).find("input,button,a,select");
         if (curqlastfocus[3] !== "") {
@@ -197,17 +200,69 @@ function refreshTable() {
     // text that was taken in and not sent can still be saved with the button at its editor
     anyEditorDirtyVal = unsent();
     $(".savebtn").prop("disabled", !anyEditorDirtyVal);
+    if (box && !anyEditorDirtyVal) {
+        $(box).parent().removeClass("highlightborder").find("[id^=edit-button]").stop(true, true).show();
+    }
     $("#noqs").toggle(itemarray.length == 0);
     $("#curqform").toggle(itemarray.length != 0);
     if (typeof stemArrange === "function") { stemArrange(itemarray); }
     if (usingASCIIMath) {
-        rendermathnode(document.getElementById("curqtbl"));
+        if (box) { // what somebody is writing is left as it is typed
+            $("#curqtbl tr").each(function () { if (!this.contains(box)) { rendermathnode(this); } });
+        } else {
+            rendermathnode(document.getElementById("curqtbl"));
+        }
     }
+}
+
+/** The box of the list that the cursor is in: points, a name or instructions, also while a button or window of its editor is used */
+function boxInUse() {
+    var at = document.activeElement;
+    if (at && at.closest(".tox") && tinymce.activeEditor) { at = tinymce.activeEditor.getElement(); }
+    return at && at.closest("#curqtbl :is(input:not([type=checkbox]), .textsegment)");
+}
+/**
+ * Puts the new table on the page, around the box somebody is in. That box is never taken off the page, so its words, cursor
+ * and undo steps stay, and it still tells that it was changed once it is left. Returns the box, or null when all of it is new.
+ */
+function drawAround(box, html) {
+    var table = document.getElementById("curqtbl"), drawn = document.createElement("div"), typed = {};
+    drawn.innerHTML = html;
+    var fresh = box && drawn.querySelector(box.id ? "#" + box.id : 'input[name="' + box.name + '"]');
+    tinymce.get().forEach(function (editor) {
+        if (!fresh || editor.id !== box.id) { editor.remove(); }
+    });
+    $(table).find("input[name^='pts[']").each(function () { typed[this.name] = this.value; });
+    if (fresh) {
+        if (box.defaultValue !== fresh.defaultValue) { box.defaultValue = fresh.defaultValue; }
+        if (fresh.dataset.lastval !== undefined) { box.dataset.lastval = fresh.dataset.lastval; }
+        // instructions keep what goes with their editor
+        var old = box.matches(".textsegment") ? box.parentNode : box, now = fresh.matches(".textsegment") ? fresh.parentNode : fresh;
+        for (; old !== table; old = old.parentNode, now = now.parentNode) {
+            var row = Array.from(now.parentNode.childNodes), i = row.indexOf(now);
+            Array.from(old.parentNode.childNodes).forEach(function (node) { if (node !== old) { $(node).remove(); } });
+            old.before.apply(old, row.slice(0, i));
+            old.after.apply(old, row.slice(i + 1));
+        }
+    } else {
+        table.innerHTML = html;
+    }
+    // the numbers of "Change points" are only on the page
+    $(table).find("input[name^='pts[']").each(function () {
+        if (this !== box && this.name in typed) { this.value = typed[this.name]; }
+    });
+    return fresh ? box : null;
 }
 
 //Show the editor toolbar on a newly created text segment
 var lastedifblankcnt = 0;
-function activateLastEditorIfBlank() {
+function activateLastEditorIfBlank(at) {
+    // the editor takes a moment to load; somebody who has gone on to another box by then stays there
+    at = at || document.activeElement;
+    if (![at, document.body].includes(document.activeElement)) {
+        lastedifblankcnt = 0;
+        return;
+    }
     for (let i=0; i < itemarray.length; i++) {
         if (itemarray[i][0] == 'text' && itemarray[i][1] == '') {
             if (useed) {
@@ -215,7 +270,7 @@ function activateLastEditorIfBlank() {
                 if (!to_enable || !to_enable.initialized) {
                     lastedifblankcnt++;
                     if (lastedifblankcnt < 20) {
-                        window.setTimeout(activateLastEditorIfBlank, 100);
+                        window.setTimeout(activateLastEditorIfBlank, 100, at);
                     }
                     return;
                 }
@@ -229,6 +284,8 @@ function activateLastEditorIfBlank() {
     }
 }
 
+// "dirty" comes only once, and more may be changed after it was saved: "stemedited" comes with every change (editorSetup)
+var EDITS = "dirty undo redo stemedited";
 //this is called by tinycme during initialization
 function editorSetup(editor) {
     var i = this.id.match(/[0-9]+$/)[0];
@@ -248,11 +305,20 @@ function editorSetup(editor) {
                     api.setEnabled(anyEditorDirtyVal);
                 }
             }
-            editor.on('NodeChange input', updateEnabledState);
+            editor.on("NodeChange " + EDITS, updateEnabledState);
             updateSaveButtonDimming();
         }
     });
-    editor.on("dirty input undo redo", function () { // "dirty" comes once, and more may be typed after it was saved
+    editor.on("init", function () { // no event of its own comes with all of them: typing, bold, a list, a link, cut, a drop
+        var body = editor.getBody();
+        new MutationObserver(function (changes) {
+            // the marks on the box itself are ours
+            if (changes.some(function (change) { return change.target !== body || change.type !== "attributes"; })) {
+                editor.dispatch("stemedited");
+            }
+        }).observe(body, {childList: true, subtree: true, characterData: true, attributes: true});
+    });
+    editor.on(EDITS, function () {
         updateSaveButtonDimming();
         saySaved();
     });
@@ -1205,7 +1271,7 @@ function pointsOf(q) {
 function stemEditPoints(on) {
     var typed = takeEditors();
     changingPoints = on;
-    refreshTable();
+    redraw();
     if (typed) { submitChanges(); }
     document.querySelectorAll("[data-stem-points]").forEach(function (button) { button.hidden = !on; });
     $("#stem-points-edit, #stem-copy").prop("hidden", on);
@@ -1213,9 +1279,6 @@ function stemEditPoints(on) {
     if (on && first) {
         first.focus();
         first.select();
-        $("#curqtbl input[name^=pts]").on("keydown", function (e) {
-            if (e.key === "Enter") { e.preventDefault(); stemSavePoints(); }
-        });
     } else {
         document.getElementById("stem-points-edit").focus();
     }
@@ -1231,6 +1294,7 @@ function stemSavePoints() {
             var sent = form.appendChild(box.cloneNode());
             sent.type = "hidden";
             sent.value = box.value;
+            box.defaultValue = box.value; // it is on its way, so leaving does not ask
         });
         form.submit();
     });
@@ -2162,7 +2226,9 @@ function editorText(editor) {
     return useed ? editor.getContent() : editor.value;
 }
 function editorIsChanged(editor) {
-    return (useed ? editor.isDirty() : $(editor).data("dirty") === true) && editorText(editor) !== editor.stemTaken;
+    // once taken in, the words themselves count: undoing back to the start makes an editor "not dirty"
+    return (editor.stemTaken !== undefined || (useed ? editor.isDirty() : $(editor).data("dirty") === true)) &&
+        editorText(editor) !== editor.stemTaken;
 }
 /**
  * Puts what stands in the editors in the list, each in the item it was drawn for, wherever that is by now. To be called
@@ -2199,20 +2265,30 @@ var drawnRows = [];      // the same with what is in the groups, to tell whether
 function listAsText(items) {
     return JSON.stringify([generateOutput(items), beentaken ? 0 : defpoints, typeof drillDispNames === "undefined" ? 0 : drillDispNames]);
 }
-/** Whether the page holds anything the server does not have and is not being sent. A new, empty place for instructions is nothing yet. */
+/** A list, as listAsText writes it, without the empty places for instructions: a new one is nothing to save yet */
+function filled(text) {
+    var all = JSON.parse(text);
+    all[0][1] = all[0][1].filter(function (part) { return part.text !== "" || part.ispage; });
+    return all;
+}
+function differ(one, other) {
+    return one !== other && JSON.stringify(filled(one)) !== JSON.stringify(filled(other));
+}
+/** Whether a number of "Change points" was typed and not saved */
+function pointsTyped() {
+    return $("#curqtbl input[name^='pts[']").get().some(function (box) { return box.value !== box.defaultValue; });
+}
+/** Whether the page holds anything the server does not have and is not being sent */
 function unsent() {
     if (lastStored === null) {
         return false;
     }
     var has = inTransit ? onItsWay : lastStored;
-    return notStored || again || afterSave.length > 0 || anyEditorIsDirty() || boxBeingTyped() !== null ||
-        (listAsText() !== has && listAsText(itemarray.filter(function (item) { return !isEmptyText(item); })) !== has);
-}
-function isEmptyText(item) {
-    return item[0] == "text" && item[1] === "";
+    return notStored || again || afterSave.length > 0 || anyEditorIsDirty() || boxBeingTyped() !== null || pointsTyped() ||
+        differ(listAsText(), has);
 }
 function textsDiffer() {
-    return JSON.stringify(generateOutput()[1]) !== JSON.stringify(JSON.parse(lastStored)[0][1]);
+    return JSON.stringify(filled(listAsText())[0][1]) !== JSON.stringify(filled(lastStored)[0][1]);
 }
 /**
  * Stores what the page holds, then goes on. What comes next reads the list from the server again, leaves the page or lies over
@@ -2264,7 +2340,9 @@ function saySaved() {
         stemSaveBar.state(bar, "changed", _("Instructions not saved. Press Save All."));
     } else if (boxBeingTyped()) {
         stemSaveBar.state(bar, "changed", _("Saves when you leave the box"));
-    } else if (lastStored !== null && listAsText() !== lastStored) {
+    } else if (pointsTyped()) {
+        stemSaveBar.state(bar, "changed", _("Points not saved. Press Save points."));
+    } else if (lastStored !== null && differ(listAsText(), lastStored)) {
         stemSaveBar.state(bar, "changed", textsDiffer() ? _("Instructions not saved. Press Save All.") : _("Changes not saved"));
     } else {
         stemSaveBar.state(bar, everSaved ? "saved" : "rest");
@@ -2295,7 +2373,7 @@ function submitChanges() {
     check_textseg_itemarray();
     var sending = listAsText();
     if (sending === lastStored && !notStored) { // changed and changed back
-        redrawUnlessTyping();
+        redraw();
         goOnOnceStored();
         return;
     }
@@ -2339,8 +2417,9 @@ function send(outdata, sending) {
     })
         .done(function (msg) {
             inTransit = false;
-            noReply = null;
             msg = String(msg).trim();
+            // a page that is not from here, such as one to sign in to the wifi, leaves it open whether anything was stored
+            noReply = /^([0-9a-f]{32}$|error:)/i.test(msg) ? null : {data: outdata, text: sending};
             if (!msg.match(/^[0-9a-f]{32}$/)) { // refused, or some other page, such as the one to sign in
                 var why = /^error: not saved$/i.test(msg) ? "" : (msg.match(/^error:\s*([^<]+)$/i) || ["", ""])[1];
                 again = false;
@@ -2357,11 +2436,11 @@ function send(outdata, sending) {
                 return;
             }
             document.getElementById("statusmsg").textContent = _("Done");
-            var drawn = redrawUnlessTyping();
+            redraw();
             updateInAssessMarkers();
             //scroll to top if save action puts the curqtbl out of view
             if (
-                drawn && afterSave.length === 0 &&
+                boxInUse() === null && afterSave.length === 0 &&
                 $(window).scrollTop() >
                 $("#curqtbl").position().top + $("#curqtbl").height()
             ) {
@@ -2387,28 +2466,16 @@ function doNotGoOn() {
     waiting.forEach(function (one) { one.sorry(); });
 }
 
-/**
- * After a save the list is drawn again: words that are only in an editor come along (takeEditors), and say so. It waits for the
- * next save while somebody is writing in an editor, or has the boxes of "Change points", unless rows moved.
- */
-function redrawUnlessTyping() {
-    if (!rowsMoved() && (changingPoints || (document.activeElement || document.body).closest(".textsegment, .tox"))) {
-        anyEditorDirtyVal = unsent();
-        saySaved();
-        return false;
-    }
-    redraw();
-    return true;
-}
-
 /** Rows that moved are drawn at once: the next press is about the row that is there now */
 function redrawIfMoved() {
     if (rowsMoved()) {
         redraw();
     }
 }
-function rowsMoved() {
+/** besidesNew: rows that came in at the end do not count */
+function rowsMoved(besidesNew) {
     var rows = rowsOf(itemarray);
+    if (besidesNew) { rows = rows.slice(0, drawnRows.length); }
     return rows.length !== drawnRows.length || rows.some(function (row, i) { return row !== drawnRows[i]; });
 }
 /** The items themselves, not what is in them: two instructions can read the same. A group ends with null. */
@@ -2417,17 +2484,9 @@ function rowsOf(items) {
         return rows.concat([item], item[0] != "text" && item.length < 6 ? rowsOf(item[2]).concat(null) : []);
     }, []);
 }
-/** Draws the list again and puts back what is being typed in one of its boxes */
+/** After a save the list is drawn as it was stored. What is not stored yet stays in its box, and the bar says so */
 function redraw() {
-    var box = boxBeingTyped(), typed = box ? [box.id, box.value] : null;
     refreshTable();
-    box = typed ? document.getElementById(typed[0]) : null;
-    if (box && box.matches("input")) {
-        box.focus();
-        box.value = typed[1];
-        // the browser sees no change in what a script put there
-        $(box).one("blur", function () { if (this.value !== this.defaultValue) { $(this).trigger("change"); } });
-    }
     saySaved();
 }
 
@@ -2497,7 +2556,8 @@ function doneadding(newq, keepPicks) {
         notStored = true; // until the list as it is here has been stored
         submitChanges();
     } else {
-        itemarray = newq.itemarray;
+        // what is as it was stays the same item, so a box somebody is in stays too
+        itemarray = newq.itemarray.map(function (item, i) { return String(item) === String(itemarray[i]) ? itemarray[i] : item; });
         lastStored = null;
         redraw();
     }
