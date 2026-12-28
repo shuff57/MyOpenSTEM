@@ -28,6 +28,56 @@ function plotHas(DOMElement $g, string ...$keys): int {
     return count(array_filter($keys, fn($key) => $g->hasAttribute("data-$key")));
 }
 
+// Keep the scale and step defaults in sync with entry() in stemwidgets.js.
+// A correct answer must be reachable at the advertised precision, including
+// when the underlying calculated field normally accepts a fraction.
+function entryError(DOMXPath $xp, DOMElement $entry, array $types, array $key, callable $score): ?string {
+    $inputs = $xp->query('.//input[starts-with(@name, "qn")] | .//select | .//textarea', $entry);
+    if ($entry->tagName !== 'span' || $inputs->length !== 1 || $inputs->item(0)->getAttribute('type') !== 'text'
+            || $xp->query('ancestor::*[contains(concat(" ", normalize-space(@class), " "), " stem-entry ")]', $entry)->length) {
+        return 'use one text answer box inside each span.stem-entry';
+    }
+    $name = $inputs->item(0)->getAttribute('name');
+    $i = $name === 'qn0' ? 0 : (int)substr($name, 2) - 1000;
+    $mode = $entry->hasAttribute('data-mode') ? $entry->getAttribute('data-mode') : 'number';
+    $settings = [
+        'number' => [-INF, INF, null], 'count' => [0, INF, 0], 'probability' => [0, 1, 4],
+        'percent' => [0, 100, 2], 'percentile' => [0, 100, 0], 'correlation' => [-1, 1, 4],
+        'zscore' => [-INF, INF, 2], 'term' => [-INF, INF, null],
+    ];
+    if (!isset($settings[$mode])) {
+        return 'unknown stem-entry mode';
+    }
+    [$min, $max, $places] = $settings[$mode];
+    if ($entry->hasAttribute('data-places')) {
+        $digits = $entry->getAttribute('data-places');
+        if (!preg_match('/^[0-9]$/D', $digits) || $mode === 'term' || ($mode === 'count' && $digits !== '0')) {
+            return 'stem-entry needs 0 to 9 decimal places, zero for counts and none for text';
+        }
+        $places = (int)$digits;
+    }
+    $allowed = $mode === 'term' ? ['string'] : ['number', 'calculated'];
+    if (!in_array($types[$i] ?? '', $allowed, true)) {
+        return "stem-entry mode $mode needs a " . implode(' or ', $allowed) . ' answer';
+    }
+    if ($places === null) {
+        return null;
+    }
+    // The engine wraps displayed fractions in AsciiMath delimiters.
+    $value = trim($key[$i][$name] ?? '', '`');
+    if (preg_match('~^([+-]?\d+)\s*/\s*(\d+)$~D', $value, $parts) && (float)$parts[2] > 0) {
+        $value = (float)$parts[1] / (float)$parts[2];
+    }
+    if (!is_numeric($value) || !is_finite((float)$value) || $value < $min || $value > $max) {
+        return "stem-entry needs a value in the $mode range for part " . ($i + 1);
+    }
+    $stop = number_format((float)$value, $places, '.', '');
+    if (($score($i, [$name => $stop]) ?? 0) < 0.999) {
+        return 'stem-entry precision cannot reach a correct answer for part ' . ($i + 1);
+    }
+    return null;
+}
+
 // Compare ungraded curves with the same horizontal and vertical scales.
 // A text alternative must still explain each model without the widget.
 function validCurvePair(DOMXPath $xp, DOMElement $root): bool {

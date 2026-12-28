@@ -1273,7 +1273,12 @@ class AssessRecord
             $val = implode('|', $tmp);
           }
         } else if (isset($_SESSION['choicemap'][$this->curAid][$thisref])) {
-          if ($val === 'NA') { continue; }
+          if ($val === 'NA') {
+            // An explicitly cleared dropdown replaces the saved choice.
+            // Keep the posted blank marker for scoring and clear the resume value.
+            $data[$qn]['stuans'][$pn] = '';
+            continue;
+          }
           if (is_array($val)) {
             foreach ($val as $k => $v) {
               $val[$k] = $_SESSION['choicemap'][$this->curAid][$thisref][$v];

@@ -61,7 +61,7 @@ def manual(page, root, examples):
                 assert page.evaluate('getSelection().toString().trim()') == text, (name, field)
 
 
-def question(page, root, fixture, html, prompt, layout, case):
+def mount(page, root, fixture, html, layout, case):
     styles = ''.join(f'<link rel="stylesheet" href="{(root / path).as_uri()}">' for path in STYLES)
     shell = 'id="app" class="assess-player"' if layout == 'student' else 'class="questionwrap"'
     fixture.write_text(f'<!doctype html><meta charset="utf-8">{styles}'
@@ -82,9 +82,19 @@ def question(page, root, fixture, html, prompt, layout, case):
     assert page.locator('.question input[type="text"]:not([value=""]), .question input:checked').count() == 0, case
     numbers = page.locator('.question input[type="text"][name^="qn"]').count()
     page.add_script_tag(path=root / 'javascript/stemwidgets.js')
+    return fields, numbers
+
+
+def question(page, root, fixture, html, prompt, layout, case):
+    fields, numbers = mount(page, root, fixture, html, layout, case)
     # Compare with the prompt so a wrapper stripped by PHP is also a failure.
     widgets = set(re.findall(r'<div class="(stem-[a-z-]+)"', prompt)) - {'stem-boxes'}
     assert widgets, case
+    if 'stem-responses' in widgets:
+        widgets.remove('stem-responses')
+        assert page.locator('.stem-responses .stem-entry[data-stem]').count() == numbers, case
+        assert page.locator('.stem-entry-step').count() == 2 * numbers, case
+        assert page.get_by_role('button', name='Clear selections').is_disabled(), case
     for cls in widgets:
         widget = page.locator(f'.question div.{cls}[data-stem="1"]')
         assert widget.is_visible() and widget.locator('svg:visible, button:visible').count(), (case, cls)
@@ -92,6 +102,25 @@ def question(page, root, fixture, html, prompt, layout, case):
         page.set_viewport_size({'width': width, 'height': 900})
         check_width(page, case)
         assert page.locator('.question input[type="text"][name^="qn"]:visible').count() == numbers, case
+    if page.locator('.stem-responses').count():
+        entry = page.locator('.stem-entry[data-mode=probability]')
+        field = entry.locator('input.text')
+        slider = entry.get_by_role('slider')
+        assert field.input_value() == '' and entry.locator('.stem-entry-thumb').is_hidden(), case
+        slider.press('Home')
+        assert field.input_value() == '0.00' and entry.locator('.stem-entry-thumb').is_visible(), case
+        slider.press('ArrowRight')
+        assert field.input_value() == '0.01', case
+        field.fill('0.350')
+        entry.locator('.stem-entry-step').last.click()
+        assert field.input_value() == '0.360' and slider.get_attribute('aria-valuenow') == '0.36', case
+        slider.press('Delete')
+        assert field.input_value() == '' and entry.locator('.stem-entry-thumb').is_hidden(), case
+        checks = page.locator('input[type=checkbox]')
+        checks.first.check()
+        assert page.get_by_role('status').filter(has_text='Selected 1').count() == 1, case
+        page.get_by_role('button', name='Clear selections').click()
+        assert page.locator('input[type=checkbox]:checked').count() == 0, case
     if page.locator('.stem-coverage').count():
         page.get_by_role('button', name='Draw 20').click()
         page.get_by_text('Inspect interval values').click()
@@ -131,8 +160,88 @@ def question(page, root, fixture, html, prompt, layout, case):
     check_width(page, case)
 
 
+# Additional control combinations for the two player layouts. The editor
+# example above stays short enough to copy into a real question.
+ANSWERS = ('controls-test', 'multipart', """
+$anstypes = array("number","calculated","number","string","choices","choices","number","number","number","multans")
+$answer = array(-0.2,"1/2",5.25,"mean",1,0,0,2,4)
+$questions[4] = array("A","B","C")
+$displayformat[4] = "select"
+$questions[5] = array("The slope is positive for all samples.","The slope may be positive or negative.","The slope is negative for all samples.")
+$questions[9] = array("1","2","3","4","5")
+$answers[9] = "0,3"
+$displayformat[9] = "horiz"
+""", """
+<div class="stem-responses">
+<p>Correlation <span class="stem-entry" data-mode="correlation">$answerbox[0]</span></p>
+<p>Probability <span class="stem-entry" data-mode="probability">$answerbox[1]</span></p>
+<p>Standard score <span class="stem-entry" data-mode="zscore">$answerbox[2]</span></p>
+<p>Statistic <span class="stem-entry" data-mode="term">$answerbox[3]</span></p>
+<p>$answerbox[4]</p>
+$answerbox[5]
+<table class="stats"><tr><td>$answerbox[6]</td></tr><tr><td>$answerbox[7]</td></tr><tr><td>$answerbox[8]</td></tr></table>
+$answerbox[9]
+</div>
+""")
+
+
+def answer_controls(page, root, fixture, html, layout):
+    mount(page, root, fixture, html, layout, layout)
+    for width in WIDTHS:
+        page.set_viewport_size({'width': width, 'height': 900})
+        check_width(page, layout)
+    assert not page.locator('.stem-responses button:not([type=button]), .stem-responses button[name]').count()
+    correlation = page.locator('.stem-entry[data-mode=correlation]')
+    correlation.get_by_role('slider').press('Home')
+    assert float(correlation.locator('input.text').input_value()) == -1
+    probability = page.locator('.stem-entry[data-mode=probability]')
+    field = probability.locator('input.text')
+    field.fill('1/2')
+    assert probability.get_by_role('slider').get_attribute('aria-valuenow') == '0.5'
+    assert probability.locator('.stem-entry-step:disabled').count() == 2 and field.input_value() == '1/2'
+    field.fill('2/0')
+    assert probability.locator('.stem-entry-thumb').is_hidden() and field.input_value() == '2/0'
+    standard = page.locator('.stem-entry[data-mode=zscore]')
+    standard.locator('input.text').fill('-12.5')
+    scale = standard.get_by_role('slider')
+    assert [scale.get_attribute('aria-value' + k) for k in ('min', 'max', 'now')] == ['-16', '16', '-12.5']
+    standard.locator('input.text').evaluate('el => el.readOnly = true')
+    assert scale.get_attribute('aria-disabled') == 'true' and standard.locator('.stem-entry-step:disabled').count() == 2
+    scale.press('Delete')
+    assert standard.locator('input.text').input_value() == '-12.5'
+    term = page.locator('.stem-entry[data-mode=term]')
+    term.locator('input.text').fill('mean')
+    term.get_by_role('button', name='Clear').click()
+    assert term.locator('input.text').input_value() == ''
+    term.get_by_role('button', name='Undo').press('Space')
+    assert term.locator('input.text').input_value() == 'mean'
+    pill = page.locator('.stem-reversible .stem-pill').first
+    assert pill.bounding_box()['width'] >= 44
+    pill.click()
+    assert page.locator('select.stem-picked-from').input_value() != 'NA'
+    pill.click()
+    assert page.locator('select.stem-picked-from').input_value() == 'NA'
+    option = page.locator('.stem-compare li').first
+    mark = option.locator('.stem-rule-out')
+    mark.press('Space')
+    assert mark.get_attribute('aria-pressed') == 'true' and not option.locator('input').is_checked()
+    option.locator('label').click()
+    assert mark.get_attribute('aria-pressed') == 'false' and option.locator('input').is_checked()
+    cells = page.locator('.stem-response-table input.text')
+    cells.first.fill('0')
+    assert page.get_by_role('status').filter(has_text='Filled 1 / 3').is_visible()
+    page.get_by_role('button', name='Next blank').click()
+    assert cells.nth(1).evaluate('el => document.activeElement === el')
+    checks = page.locator('.stem-position-grid input[type=checkbox]')
+    checks.first.check()
+    checks.last.check()
+    assert page.get_by_role('status').filter(has_text='Selected 2').is_visible()
+    page.get_by_role('button', name='Clear selections').click()
+    assert not page.locator('.stem-position-grid input:checked').count()
+
+
 def check_browser(root, examples):
-    rendered = render(root, examples)
+    rendered = render(root, [*examples, ANSWERS])
     with sync_playwright() as p, TemporaryDirectory() as tmp:
         browser = p.chromium.launch(executable_path=shutil.which('google-chrome'))
         page = browser.new_page(offline=True)
@@ -142,6 +251,9 @@ def check_browser(root, examples):
         page.on('console', lambda msg: errors.append(msg.text) if msg.type == 'error' else None)
         manual(page, root, examples)
         assert not errors, errors
+        for layout in ('student', 'preview'):
+            answer_controls(page, root, Path(tmp) / 'answers.html', rendered[ANSWERS[0]][layout], layout)
+            assert not errors, (layout, errors)
         for name, _, _, prompt in examples:
             for layout in ('student', 'preview'):
                 case = f'{name} {layout}'

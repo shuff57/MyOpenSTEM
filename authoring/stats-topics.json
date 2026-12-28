@@ -1,4 +1,9 @@
 {
+    "answer-controls": [
+        "stem-(?:entry|responses)",
+        "(?:probability|percentile|percent|correlation|z[- ]score) (?:slider|scale)s?",
+        "(?:interactive|modernize|refresh) (?:the )?(?:statistics|stats) answer controls"
+    ],
     "guided-practice": [
         "stem-(?:coach|walkthrough|curve-pair)",
         "guided (?:practice (?:in|for) (?:intro(?:duction|ductory)? (?:to )?)?(?:stats|statistics)|(?:stats|statistics) practice)",

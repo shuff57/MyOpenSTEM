@@ -14,6 +14,7 @@ Choose a question type and a figure for each item, so a writer is given only the
 2. For each item pick the type: the most automatic grading that still asks what the item asks.
 3. Name the chart or `table` if the student should read one. For interactive tasks, the figure column
    also accepts `build` for drawing a graph, `probability`, `distributions`, `simulations` and `scatter`.
+   Use `answer-controls` for standalone scales, choice comparisons and worksheet navigation.
    Use `distributions` for interval entry and coverage, `simulations` for exploring sample means, and
    `scatter,simulations` for refitting a line or setting a residual band. Check the suggestions
    under `mentions` against what the student needs to do. For a guided practice request, add

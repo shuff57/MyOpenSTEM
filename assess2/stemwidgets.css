@@ -1536,3 +1536,211 @@ html.stemui .question fieldset.stem-case {
 }
 html.stemui .question fieldset.stem-case legend { padding: 0 6px; font-weight: 600; }
 html.stemui .question fieldset.stem-case input[type=text] { width: 7.5em; max-width: 100%; }
+
+/* Standalone entries retain the player's input, key, score and math editor. */
+html.stemui .question .stem-entry[data-stem] {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  box-sizing: border-box;
+  max-width: 100%;
+  vertical-align: middle;
+  margin-block: 4px;
+  font-variant-numeric: tabular-nums;
+}
+html.stemui :is(#app.assess-player, .question) .stem-entry[data-stem] > :is(input[type=text], .mq-editable-field) {
+  box-sizing: border-box;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  width: 14ch !important;
+  min-height: 44px;
+  margin: 0;
+  border-radius: 8px;
+  font-size: 1rem;
+  text-align: start;
+}
+html.stemui .question .stem-entry[data-mode=term][data-stem] > input[type=text] { width: 21ch !important; }
+html.stemui .question .stem-entry-pad {
+  display: inline-flex;
+  gap: 1px;
+  border-radius: 8px;
+  background: var(--sw-border);
+}
+html.stemui :is(#app.assess-player, .question) :is(.stem-entry-pad button, button.stem-response-action, button.stem-rule-out) {
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  min-height: 42px;
+  min-width: 42px;
+  color: var(--sw-action);
+  border: 1px solid var(--sw-border);
+  border-radius: 8px;
+  margin: 0;
+  background: var(--sw-surface);
+  padding: 5px 10px;
+  font: 600 .9rem/1.3 system-ui, sans-serif;
+  text-transform: none;
+  box-shadow: none;
+  cursor: pointer;
+  white-space: normal;
+  transition: background-color .12s, border-color .12s;
+}
+html.stemui :is(#app.assess-player, .question) .stem-entry-pad button.stem-entry-step {
+  font-size: 1.25rem;
+  padding: 0;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+  border-inline-end: 0;
+  background: var(--sw-head);
+}
+html.stemui :is(#app.assess-player, .question) .stem-entry-pad button.stem-entry-step + button {
+  border-radius: 0 8px 8px 0;
+  border-inline-end: 1px solid var(--sw-border);
+  border-inline-start: 0;
+}
+html.stemui :is(#app.assess-player, .question) :is(.stem-entry-pad button, button.stem-response-action, button.stem-rule-out):enabled:hover {
+  background: var(--sw-tint);
+  border-color: var(--sw-action);
+}
+html.stemui :is(#app.assess-player, .question) :is(.stem-entry-pad button, button.stem-response-action, button.stem-rule-out):disabled {
+  cursor: default;
+  color: var(--sw-muted);
+  opacity: .65;
+}
+html.stemui :is(#app.assess-player, .question) :is(.stem-entry-pad button, button.stem-response-action, button.stem-rule-out, .stem-entry-scale):focus-visible {
+  position: relative;
+  outline: 2px solid var(--sw-action);
+  outline-offset: 2px;
+  z-index: 1;
+}
+html.stemui .question .stem-entry > .keywrap { order: 2; margin: 0; }
+html.stemui .question .stem-entry > .afterquestion:empty { display: none; }
+html.stemui .question .stem-entry:has(> .stem-entry-scale) { display: flex; width: min(100%, 23rem); margin-block: 6px; }
+html.stemui .question .stem-entry-scale {
+  flex: 1 1 100%;
+  display: block;
+  min-width: 0;
+  box-sizing: border-box;
+  border-radius: 6px;
+  padding: 13px 12px 2px;
+  touch-action: pan-y;
+  cursor: pointer;
+  user-select: none;
+  direction: ltr;
+}
+html.stemui .question .stem-entry-scale[aria-disabled=true] { cursor: default; }
+html.stemui .question .stem-entry-track {
+  display: block;
+  position: relative;
+  height: 10px;
+  background: color-mix(in srgb, var(--sw-action) 19%, var(--sw-surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sw-action) 40%, var(--sw-surface));
+  border-radius: 5px;
+}
+html.stemui .stem-entry-track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), var(--sw-surface) calc(10% - 1px) 10%);
+}
+html.stemui .stem-entry-fill { position: absolute; inset-block: 0; background: var(--sw-action); border-radius: 5px; }
+html.stemui .stem-entry-thumb {
+  position: absolute;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 3px solid var(--sw-surface);
+  background: var(--sw-action);
+  box-shadow: 0 0 0 1px var(--sw-action);
+  z-index: 1;
+}
+html.stemui .stem-entry-preview {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  z-index: 2;
+  transform: translateX(-50%);
+  padding: 3px 7px;
+  border-radius: 6px;
+  font-size: .9rem;
+  background: var(--sw-action);
+  color: var(--sw-surface);
+}
+html.stemui .stem-entry-ticks,
+html.stemui .stem-response-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--sw-muted);
+  font-size: .88rem;
+  font-variant-numeric: tabular-nums;
+}
+html.stemui .stem-entry-ticks { margin: 7px -7px 0; line-height: 1.2; }
+html.stemui .stem-entry-ticks span { flex: 1; text-align: center; }
+html.stemui .stem-entry-ticks span:nth-child(2) { flex: 2; color: var(--sw-action); }
+html.stemui .stem-entry-scale:not([aria-disabled=true]):hover .stem-entry-track { outline: 1px solid var(--sw-action); }
+html.stemui .stem-entry-ticks span:first-child { text-align: left; }
+html.stemui .stem-entry-ticks span:last-child { text-align: right; }
+
+/* Choice comparisons and navigation through a worksheet. */
+html.stemui .question .stem-response-status { justify-content: flex-start; gap: 16px; flex-wrap: wrap; max-width: 43.75rem; margin: 6px 0; }
+html.stemui .question .stem-response-status[hidden],
+html.stemui :is(#app.assess-player, .question) button.stem-rule-out[hidden] { display: none; }
+html.stemui .question table.stem-response-table tr:focus-within { background: var(--sw-head); }
+html.stemui .question table.stem-response-table td:focus-within { box-shadow: inset 0 -2px var(--sw-action); }
+html.stemui .question .stem-position-grid {
+  display: grid !important; /* The engine sets display:block inline on horizontal groups. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 44px), 1fr));
+  max-width: 512px;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+html.stemui .question .stem-position-grid::before,
+html.stemui .question .stem-position-grid::after { display: none; }
+html.stemui .question .stem-position-grid > div.choice:has(> input) { margin: 0; padding-inline: 4px; }
+html.stemui .question .stem-position-grid > div.choice:has(> input:checked) { text-decoration: underline; text-underline-offset: 3px; }
+html.stemui .question ul.nomark.stem-cards.stem-paired {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  max-width: 43.75rem;
+}
+html.stemui .question ul.nomark.stem-cards.stem-paired:has(> li:nth-child(3):last-child) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+html.stemui .question ul.nomark.stem-cards.stem-paired.stem-statements {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}
+html.stemui .question ul.nomark.stem-cards.stem-paired.stem-binary {
+  max-width: 24rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.25rem), 1fr));
+}
+html.stemui .question ul.nomark.stem-cards.stem-paired > li { min-width: 0; overflow-wrap: anywhere; }
+html.stemui .question ul.nomark.stem-cards.stem-compare > li { padding-block: 4px; padding-inline-end: 4px; }
+html.stemui :is(#app.assess-player, .question) button.stem-rule-out {
+  flex: none;
+  background: transparent;
+  border-color: transparent;
+  color: var(--sw-muted);
+  font-size: 1.05rem;
+}
+html.stemui .stem-rule-out[aria-pressed=false] .stem-restore { display: none; }
+html.stemui .question .stem-rule-out:disabled { visibility: hidden; }
+html.stemui .question .stem-eliminated > label { text-decoration: line-through; color: var(--sw-muted); }
+html.stemui :is(#app.assess-player, .question) button.stem-rule-out[aria-pressed=true] {
+  color: var(--sw-action);
+  border-color: var(--sw-border);
+  background: var(--sw-tint);
+}
+html.stemui .question .stem-reversible .stem-pill { min-width: 44px; min-height: 44px; }
+html.stemui .question .stem-reversible.stem-choice-pills .stem-pill { justify-content: center; }
+html.stemui .question .stem-reversible .stem-pill.stem-on { box-shadow: inset 0 -3px var(--sw-action); }
+@media (forced-colors: active) {
+  html.stemui .stem-entry-track, html.stemui .stem-entry-thumb { outline: 1px solid CanvasText; }
+  html.stemui .stem-entry-fill { background: Highlight; forced-color-adjust: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.stemui .question :is(.stem-entry-pad button, .stem-reversible .stem-pill, .stem-responses .stem-cards > li) { transition: none; }
+}

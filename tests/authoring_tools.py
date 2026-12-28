@@ -262,6 +262,22 @@ Synthetic fixture
             assert error in result.stdout, result.stdout
         return result.stdout
 
+    entry = '<span class="stem-entry" {}>$answerbox</span>'
+    check(entry.format(''))
+    check(entry.format('data-mode="count"'))
+    check(entry.format('data-mode="term"'), '$answer = "median"', 'string')
+    fraction = '$answer = "1/3"\n$abstolerance = 0.00005'
+    check(entry.format('data-mode="probability"'), fraction, 'calculated')
+    check(entry.format('data-mode="probability" data-places="2"'), fraction, 'calculated',
+          'precision cannot reach')
+    check(entry.format('data-mode="probability"'), error='probability range')
+    check(entry.format('data-mode="correlation"'), '$answer = -1.1', error='correlation range')
+    check(entry.format('data-mode="count" data-places="1"'), error='zero for counts')
+    check(entry.format('data-mode="term"'), error='needs a string')
+    check(entry.format('data-mode="percentages"'), error='unknown stem-entry mode')
+    check(entry.format('data-places="10"'), error='0 to 9 decimal places')
+    check(entry.format('').replace('$answerbox', entry.format('')), error='one text answer box')
+
     # A label containing the literal zero must survive filtering. Here it is
     # the entire correct selection, distinguishable from an unanswered part.
     events = '<div class="stem-events" data-view="counts">$answerbox</div>'

@@ -38,6 +38,7 @@ The graph uses the same fields the assignment saves and grades. Each example bel
 <nav id="topics" aria-label="Choose a task">
 <ul>
   <li><a href="#start">Copy an example into the question editor</a></li>
+  <li><a href="#response-tools">Add scales, fine adjustments and choice tools to existing answers</a></li>
   <li><a href="#guided-practice">Add hints and a worked solution</a></li>
   <li><strong>Confidence intervals</strong> · <a href="#interval">Draw an interval</a>,
   <a href="#estimate">find the center and margin</a>, <a href="#width">compare widths</a>
@@ -89,6 +90,73 @@ In <strong>Multipart</strong>,
 <p>Try the example as written first. Then change a given value in Answer and variables and check
 that the prompt, graph and score still agree. The question editor’s <strong>Interactive statistics examples</strong>
 link opens this guide again.</p>
+
+<section id="response-tools" data-qtype="multipart">
+<h2>Help students enter and compare answers</h2>
+<p>Choose <strong>Multipart</strong>. Students can type a value, tap or drag a scale,
+or use the minus and plus buttons. Each action updates the same answer. When adapting
+an existing question, keep its answer formats, numbering, weights and grading rules.
+Add the surrounding tags in the student prompt.</p>
+<h3>Student prompt (QTEXT)</h3>
+<pre><code class="qtext">&lt;div class="stem-responses"&gt;
+  &lt;p&gt;A box holds $total tiles. Of these, $blue are blue, $green are green
+  and the rest are yellow. Each tile has the same chance of being drawn.&lt;/p&gt;
+  &lt;p&gt;How many tiles are yellow?
+  &lt;span class="stem-entry" data-mode="count"&gt;$answerbox[0]&lt;/span&gt;&lt;/p&gt;
+  &lt;p&gt;Find the probability of drawing a green tile. Use 2 decimal places.
+  &lt;span class="stem-entry" data-mode="probability" data-places="2"&gt;$answerbox[1]&lt;/span&gt;&lt;/p&gt;
+  &lt;p&gt;What percentage of the tiles are blue? Round to the nearest whole percent.
+  &lt;span class="stem-entry" data-mode="percent" data-places="0"&gt;$answerbox[2]&lt;/span&gt; %&lt;/p&gt;
+  &lt;p&gt;Which colors have at least 10 tiles? Select all that apply.&lt;/p&gt;
+  $answerbox[3]
+&lt;/div&gt;</code></pre>
+<h3>Answer and variables (CONTROL)</h3>
+<pre><code class="control">$anstypes = array("number","number","number","multans")
+$readerlabel = array("Yellow tile count","Probability of green","Percent blue","Colors with at least ten tiles")
+$total = 40
+$blue = 18
+$green = 14
+$answer[0] = $total - $blue - $green
+$answer[1] = $green/$total
+$answer[2] = 100*$blue/$total
+$abstolerance[0] = 0.5
+$abstolerance[1] = 0.005
+$abstolerance[2] = 0.5
+$questions[3] = array("Blue","Green","Yellow")
+$answers[3] = "0,1"</code></pre>
+<p>Try <strong>8</strong>, <strong>0.35</strong>, <strong>45</strong> and <strong>Blue and Green</strong>.
+Change the selection, clear it, then select both colors again. If you change the counts,
+check the option key as well. It lists positions in the original array, starting at zero.</p>
+<h3>Choose the control that fits the quantity</h3>
+<dl>
+  <dt>Numbers and short text</dt>
+  <dd>Use <code>&lt;span class="stem-entry"&gt;$answerbox&lt;/span&gt;</code> for a single Number
+  or Calculated field. The buttons adjust the last decimal place typed. Set <code>data-places</code>
+  from 0 to 9 to choose a fixed step. Typing retains extra digits and a Calculated field still accepts
+  the expressions allowed by its grading rules. Use <code>data-mode="term"</code> for Clear and Undo
+  on a short String answer.</dd>
+  <dt>Scales</dt>
+  <dd>Use <code>probability</code> for 0 to 1, <code>percent</code> for 0 to 100 percent,
+  <code>percentile</code> for a rank from 0 to 100 and <code>correlation</code> for −1 to 1.
+  A percentile cutoff in minutes needs a scale in minutes. For a signed standard score, choose
+  <code>zscore</code>. Its scale expands when a student enters a value beyond either end.</dd>
+  <dt>Keyboard</dt>
+  <dd>Focus a scale and use arrow keys for one step or Page Up and Page Down for ten.
+  Home and End go to the ends. Delete clears the response. An empty scale has no marker.
+  A marker at zero means the student entered zero.</dd>
+  <dt>Choices and worksheets</dt>
+  <dd>Wrap the relevant question content in <code>&lt;div class="stem-responses"&gt;</code>
+  and <code>&lt;/div&gt;</code>. Long lists of statements let students rule out and restore
+  options locally without submitting a choice. Tapping a selected dropdown option again clears it.
+  Checkbox groups show how many options are selected. A <code>table</code> with class <code>stats</code>
+  and at least three input cells offers <strong>Next blank</strong>. Its counter measures completion.
+  Students still have to check their arithmetic.</dd>
+</dl>
+<p>Use the original answer boxes inside graphs, intervals, matching tasks and hypothesis builders.
+Give each box one job. Test a blank answer, a zero and a value one step away from the correct answer.
+Changing the step leaves the grading tolerance unchanged.</p>
+<p><a href="#topics">Back to tasks</a></p>
+</section>
 
 <section id="interval" data-qtype="multipart">
 <h2>Draw a confidence interval</h2>
@@ -223,6 +291,11 @@ Use a whole sample size from 2 through 500.</p>
 
 <section id="guided-practice">
 <h2>Add hints and a worked solution</h2>
+<p>The hints and solution in this example are part of the question. They work without an AI model.
+For optional AI help on eligible homework, open the assignment in <strong>Assessment Studio</strong>
+and choose <strong>AI settings → Student hints</strong>. The teacher can turn it off, allow it after
+the first submission or allow it during the attempt. This applies to the assignment. The site
+administrator must configure a hint model for AI responses.</p>
 <p>Choose <strong>Number</strong>. This example gives students three chances to find a standard error.
 The first hint asks what one point represents. Later hints suggest a method, then show where
 the numbers go. Students can compare two curves when the assignment releases answers.</p>
