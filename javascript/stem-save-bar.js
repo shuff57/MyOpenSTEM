@@ -13,8 +13,12 @@
 //
 //   stemSaveBar.send(bar, function () { return $.ajax(...); })     answered "saved", or with what went wrong
 //
-// which says "Saved" only of what that request held: whatever is typed while it is on its way stays "not saved". A page
-// that keeps count itself calls
+// which says "Saved" only of what that request held: whatever is typed while it is on its way stays "not saved". What
+// the request leaves out on purpose goes in a third argument, function () { return {box: function (box) { true for one
+// left out }, typed: true when an editor left out holds a change, words: what to say while they are not saved}; }. An
+// answer that is a page says only that nothing was saved; the sign-in page, that you are signed out, with a link that
+// opens it beside this one, so what was typed stays. stemSaveBar.signedOut(bar, answer) does that for other requests.
+// A page that keeps count itself calls
 //
 //   stemSaveBar.state(bar, 'rest' | 'changed' | 'saving' | 'saved' | 'failed', words)     words: other than the bar's own
 //
@@ -168,17 +172,42 @@ window.stemSaveBar = (function () {
         }
     }
 
+    function signedOut(bar, answer) {
+        var words = bar.getAttribute('data-signedout');
+        if (!words || !/<form\b[^]*type="?password\b/i.test(answer)) {
+            return false;
+        }
+        state(bar, 'failed', words + ' ');
+        var link = document.createElement('a');
+        link.href = window.imasroot + '/index.php';
+        link.target = '_blank';
+        link.textContent = bar.getAttribute('data-signin');
+        bar.querySelector('.stem-save-said').append(link);
+        return true;
+    }
+
     // compares what the boxes hold with what they were opened with, so a change taken back is no change
     function watch(bar, root) {
         var opened = null, typed = false, sent = null, again = null; // sent: what the save on its way holds
         var skip = bar.getAttribute('data-skip');
-        function held() {
-            return Array.prototype.map.call(root.querySelectorAll('input, select, textarea'), function (box) {
-                if (/^(button|submit|reset|image)$/.test(box.type) || !box.name || (skip && box.matches(skip))) { return ''; }
-                return /^(checkbox|radio)$/.test(box.type) ? +box.checked : box.value;
-            }).join('\n');
+        function value(box) {
+            if (/^(button|submit|reset|image)$/.test(box.type) || !box.name || (skip && box.matches(skip))) { return ''; }
+            return String(/^(checkbox|radio)$/.test(box.type) ? +box.checked : box.value);
         }
-        function changed() { return typed || held() !== (sent === null ? opened : sent); }
+        function held() {
+            return Array.prototype.map.call(root.querySelectorAll('input, select, textarea'), function (box) { return {box: box, value: value(box)}; });
+        }
+        function same(one, other) {
+            return one.length === other.length && one.every(function (was, i) { return was.value === other[i].value; });
+        }
+        // what a save stores: a box it leaves out goes on counting from what it was before
+        function stores(left) {
+            var before = new Map((opened || []).map(function (was) { return [was.box, was.value]; }));
+            return held().map(function (now) {
+                return left && left.box(now.box) && before.has(now.box) ? {box: now.box, value: before.get(now.box)} : now;
+            });
+        }
+        function changed() { return typed || !same(held(), sent === null ? opened : sent); }
         function look() {
             setTimeout(function () { // once the page's own script has done its part
                 if (opened === null) { return; }
@@ -191,15 +220,16 @@ window.stemSaveBar = (function () {
                 }
             }, 0);
         }
-        function send(post) {
+        function send(post, leaves) {
             if (sent !== null) { // one at a time, so an older save never lands on a newer one
-                again = post;
+                again = [post, leaves];
                 state(bar, 'saving');
                 return;
             }
-            var asked = post(), wrote = typed;
-            sent = held();
-            typed = false;
+            var left = leaves ? leaves() : null, asked = post(), wrote = typed;
+            sent = stores(left);
+            typed = left !== null && !!left.typed;
+            var kept = typed || !same(held(), sent); // something stays behind, so this cannot end on "Saved"
             state(bar, 'saving');
             function answered(saved, words) {
                 var next = again;
@@ -210,14 +240,20 @@ window.stemSaveBar = (function () {
                 }
                 sent = again = null;
                 if (next !== null) {
-                    send(next);
+                    send(next[0], next[1]);
                 } else if (!saved) {
-                    state(bar, 'failed', words);
+                    if (!signedOut(bar, words || '')) { // any other page is nothing to read in a bar
+                        state(bar, 'failed', /<(!doctype|html|body)\b/i.test(words) ? '' : words);
+                    }
                 } else {
-                    state(bar, changed() ? 'changed' : 'saved');
+                    var more = changed();
+                    state(bar, more ? 'changed' : 'saved', more && kept ? left.words : '');
                 }
             }
-            asked.then(function (words) { answered(words === 'saved', words); }, function () { answered(false); });
+            asked.then(function (words) { answered(words === 'saved', words); }, function () {
+                wrote = true; // the save may have arrived all the same, so even what was there before is not known to be stored
+                answered(false);
+            });
         }
         function type() { typed = true; look(); }
         function listen(editor) { editor.on('input change', type); }
@@ -242,10 +278,10 @@ window.stemSaveBar = (function () {
         document.querySelectorAll('.stem-save-bar[data-watch]').forEach(start);
     });
 
-    function send(bar, post) {
+    function send(bar, post, leaves) {
         start(bar); // Save can be pressed before the last picture has loaded
-        senders.get(bar)(post);
+        senders.get(bar)(post, leaves);
     }
 
-    return { guard: guard, state: state, send: send };
+    return { guard: guard, state: state, send: send, signedOut: signedOut };
 })();

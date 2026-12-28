@@ -230,6 +230,8 @@ Alf Magne Kalleland
 		if (e.target.closest('a,select,input,option,label')) return;
 		if(!tableWidget_okToSort)return;
 		tableWidget_okToSort = false;
+		// rows that name a group say nothing true about rows in another order
+		Array.prototype.forEach.call(el.closest('table').querySelectorAll('tr.stem-group'), function(row) { row.remove(); });
 		/* Getting index of current column */
 		var obj = el;
 		var indexThis = 0;

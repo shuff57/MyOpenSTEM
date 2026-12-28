@@ -45,12 +45,12 @@ if ($isltilimited || $inTreeReader) {
 }
 
 $placeinhead = '<script type="text/javascript">var APIbase = "'.$GLOBALS['basesiteurl'].'/assess2/";</script>';
-$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=Cl4DEPDb" />';
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=D_O5DcVr" />';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
 $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
 $placeinhead .= '<script src="'.$staticroot.'/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
 $placeinhead .= '<script src="'.$staticroot.'/javascript/rubric_min.js?v=120926" type="text/javascript"></script>';
-$placeinhead .= '<script src="'.$staticroot.'/javascript/gb-scoretools.js?v=122907" type="text/javascript"></script>';
+$placeinhead .= '<script src="'.$staticroot.'/javascript/gb-scoretools.js?v=122911" type="text/javascript"></script>';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mathquill-basic.css?v=112226">
   <link rel="stylesheet" type="text/css" href="'.$staticroot.'/mathquill/mqeditor.css?v='.$lastvueupdate.'">';
 if ($isltilimited || $inTreeReader) {
@@ -58,7 +58,7 @@ if ($isltilimited || $inTreeReader) {
 } else {
   $placeinhead .= '<script>var exiturl = "' . $exitUrl . '";</script>';
 }
-$placeinhead .= '<script src="'.$staticroot.'/javascript/stem-save-bar.js?v=122907" type="text/javascript"></script>';
+$placeinhead .= '<script src="'.$staticroot.'/javascript/stem-save-bar.js?v=122909" type="text/javascript"></script>';
 if (isset($teacherid) && preg_match('/^(\d{1,10})-(\d{1,10})(-\d+)*$/', is_string($_GET['was'] ?? null) ? $_GET['was'] : '', $was)) {
   // whose score "Save and next" has just saved, on the page before this one: read back from the record
   $stm = $DBH->prepare("SELECT iu.FirstName,iu.LastName,iar.score,ia.ptsposs FROM imas_assessment_records AS iar
@@ -164,11 +164,11 @@ if (preg_match('/Chrome\/(\d+)/', $_SERVER['HTTP_USER_AGENT'] ?? '', $matches)) 
     $isOldChrome = $chromeVersion < 105;
 }
 if ($isOldChrome) {
-  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/gbviewassess-legacy.js?v=CrZsHHTZ"></script>';
+  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/gbviewassess-legacy.js?v=C5vxdJ-c"></script>';
 } else {
 ?>
-<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess.js?v=DqJIApsr"></script>
-<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess-legacy.js?v=CrZsHHTZ"></script>
+<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess.js?v=BTvVsbxt"></script>
+<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess-legacy.js?v=C5vxdJ-c"></script>
 <?php
 }
 $placeinfooter = '<div id="ehdd" class="ehdd" style="display:none;">

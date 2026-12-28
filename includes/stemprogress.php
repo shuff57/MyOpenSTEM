@@ -161,7 +161,8 @@ function stemHandGradedAids($cid)
 /**
  * The questions one student got under 60% on in finished or past-due counted work, lowest score first, for their teacher.
  * An answer that waits to be graded is not one of them.
- * @return array ['name', 'assignment', 'aid', 'n' => its number in that work] for each question
+ * @return array ['name', 'assignment', 'aid', 'n' => its number in that work, 'answer' => what the student gave for a
+ *               number or a text, '' for any other kind] for each question
  */
 function stemMissedQuestions($cid, $uid)
 {
@@ -183,7 +184,8 @@ function stemMissedQuestions($cid, $uid)
                 }
             }
             if (!empty($last['tries']) && isset($q['rawscore']) && $q['rawscore'] < .6 && !isset($last['scoreoverride'])) {
-                $missed[] = ['qid' => (int) $last['qid'], 'score' => $q['rawscore'], 'assignment' => $row['name'], 'aid' => (int) $row['id'], 'n' => $n + 1];
+                $missed[] = ['qid' => (int) $last['qid'], 'score' => $q['rawscore'], 'assignment' => $row['name'], 'aid' => (int) $row['id'], 'n' => $n + 1,
+                    'answer' => count($last['tries']) == 1 ? stemAnswerStart((string) (end($last['tries'][array_key_first($last['tries'])])['stuans'] ?? ''), 40) : ''];
             }
         }
     }
@@ -192,12 +194,16 @@ function stemMissedQuestions($cid, $uid)
     }
     usort($missed, fn($a, $b) => $a['score'] <=> $b['score']); // one score, and the latest work stands first
     $qids = array_values(array_unique(array_column($missed, 'qid')));
-    $stm = $DBH->prepare('SELECT q.id,qs.description FROM imas_questions AS q JOIN imas_questionset AS qs ON qs.id=q.questionsetid
+    $stm = $DBH->prepare('SELECT q.id,qs.description,qs.qtype FROM imas_questions AS q JOIN imas_questionset AS qs ON qs.id=q.questionsetid
         WHERE q.id IN (' . Sanitize::generateQueryPlaceholders($qids) . ')');
     $stm->execute($qids);
-    $names = $stm->fetchAll(PDO::FETCH_KEY_PAIR);
+    $about = $stm->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
     foreach ($missed as &$q) {
-        $q['name'] = trim($names[$q['qid']] ?? '');
+        $q['name'] = trim($about[$q['qid']]['description'] ?? '');
+        // a choice is kept by its place in a list that is shuffled for each student: only what was typed can be said here
+        if (!in_array($about[$q['qid']]['qtype'] ?? '', ['number', 'calculated', 'string', 'numfunc'], true)) {
+            $q['answer'] = '';
+        }
         $q['name'] = $q['name'] !== '' ? $q['name'] : sprintf(_('Question %d'), $q['n']);
     }
     return $missed;
@@ -212,7 +218,8 @@ function stemTroubleList($missed, $viewUrl)
     $rows = array_map(function ($q) use ($viewUrl) {
         return '<li><a href="' . Sanitize::encodeStringForDisplay($viewUrl . '&aid=' . $q['aid']) . '#qwrap' . $q['n'] . '">'
             . Sanitize::encodeStringForDisplay($q['name']) . '</a> <span>'
-            . Sanitize::encodeStringForDisplay($q['assignment']) . ' · ' . sprintf(_('question %d'), $q['n']) . '</span></li>';
+            . Sanitize::encodeStringForDisplay($q['assignment']) . ' · ' . sprintf(_('question %d'), $q['n'])
+            . (($q['answer'] ?? '') === '' ? '' : ' · ' . sprintf(_('Answered %s'), '<b>' . Sanitize::encodeStringForDisplay($q['answer']) . '</b>')) . '</span></li>';
     }, $missed);
     $shown = count($rows) > 6 ? 5 : 6; // a fold for one row would take the room of that row
     $out = '<section class="stem-trouble" aria-labelledby="stem-trouble-heading"><h2 id="stem-trouble-heading">' . _('Trouble with') . '</h2><ul>'
@@ -376,7 +383,8 @@ function stemWaitingWhat($item)
 function stemWaitingHtml($list, $cid)
 {
     if (count($list) == 0) {
-        return '<p class="stem-waiting-none">' . _('Nothing is waiting for you to grade.') . '</p>';
+        return '<p class="stem-waiting-none">' . _('Nothing is waiting for you to grade.') . '</p><p><a class="abutton" href="gradebook.php?cid='
+            . (int) $cid . '">' . _('Back to Gradebook') . '</a></p>';
     }
     $byAid = [];
     foreach ($list as $item) {
@@ -437,6 +445,12 @@ function stemFinishedWords($groups)
     return sprintf(_('%1$d of %2$d finished'), count($groups['finished']), stemGroupSize($groups));
 }
 
+/** The check before those words once everyone has finished, or '' */
+function stemFinishedMark($groups)
+{
+    return stemGroupSize($groups) > 0 && count($groups['finished']) == stemGroupSize($groups) ? stemDoneMark() : '';
+}
+
 /** What hiding an assignment does to students who have started it. HTML. */
 function stemHidingWords($cid, $aid)
 {
@@ -478,7 +492,7 @@ function stemGroupList($groups, $names, $detail, $when, $viewUrl, $scores = [], 
     $size = stemGroupSize($groups);
     $out = '<section class="stem-who" aria-labelledby="stem-who-heading"><h2 id="stem-who-heading" class="sr-only">'
         . _('Who has finished') . '</h2><div class="stem-who-sum"><div>'
-        . '<p>' . ($size == 0 ? _('No students yet') : '<strong>' . stemFinishedWords($groups) . '</strong>')
+        . '<p>' . ($size == 0 ? _('No students yet') : '<strong>' . stemFinishedMark($groups) . stemFinishedWords($groups) . '</strong>')
         . ($facts ? ' · ' . stemBits($facts) : '') . '</p>'
         . ($size == 0 ? '' : '<div class="stem-bar" aria-hidden="true"><span style="inline-size:'
             . round(100 * count($groups['finished']) / $size) . '%"></span></div>') . '</div>' . ($may['link'] ?? '') . '</div><dl>';

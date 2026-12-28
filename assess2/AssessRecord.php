@@ -4061,13 +4061,14 @@ class AssessRecord
           }
         }
       }
-      // include autosaves if teacher and last asssess & question version
-      if ($this->teacherInGb &&
-        $aver == count($this->data['assess_versions'])-1 &&
+      // include autosaves if last asssess & question version. A student is only told that there are some
+      if ($aver == count($this->data['assess_versions'])-1 &&
         $qver == count($this->data['assess_versions'][$aver]['questions'][$qn]['question_versions'])-1
       ) {
         $autosaves = $this->getAutoSaves($qn);
-        if (!empty($autosaves) && !empty($autosaves['stuans'])) {
+        if (!empty($autosaves) && !empty($autosaves['stuans']) && !$this->teacherInGb) {
+          $out['hasautosaves'] = true;
+        } else if (!empty($autosaves) && !empty($autosaves['stuans'])) {
           // reformat like try data so we can reuse getPreviousTries / GbAllTries
           $autosavereformatted = array(array());
           foreach ($autosaves['stuans'] as $pn=>$val) {
@@ -4115,6 +4116,10 @@ class AssessRecord
         }
         $qv = 0;
       }
+      if ($score === '') { // take the override away
+        $out[$av.'-'.$qn.'-'.$qv.'-'.$pn] = '';
+        continue;
+      }
       $qdata = $this->data['assess_versions'][$av]['questions'][$qn]['question_versions'][$qv];
       if ($qptsposs > -1) {
         $ptsposs = $qptsposs;
@@ -4139,6 +4144,26 @@ class AssessRecord
       $out[$av.'-'.$qn.'-'.$qv.'-'.$pn] = $adjscore;
     }
     return $out;
+  }
+
+  /**
+   * Whether these are the score overrides stored now
+   * @param  array $scores  as convertGbScoreOverrides gives them, keys av-qn-qv-pn
+   * @return bool
+   */
+  public function hasGbScoreOverrides($scores) {
+    $this->parseData();
+    foreach ($scores as $key=>$score) {
+      list($av,$qn,$qv,$pn) = array_map('intval', explode('-', $key));
+      $now = $this->data['assess_versions'][$av]['questions'][$qn]['question_versions'][$qv]['scoreoverride'] ?? null;
+      if (is_array($now)) {
+        $now = $now[$pn] ?? null;
+      }
+      if ($now === null || abs($now - floatval($score)) > 1e-6) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /**

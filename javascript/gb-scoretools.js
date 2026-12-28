@@ -127,15 +127,136 @@ function preprint() {
 	$('input[value="Preview"]').trigger('click').remove();
 	document.getElementById("preprint").style.display = "none";
 }
+// Grade all. Everything goes to the server as the page has it, but for what this page itself has made out of date.
+var storedNotes = new Map(); // each note as it is stored, by its box's id; none while a save's answer never came
+var givenToAll = new Set(); // the notes a save from this page has given to a whole group
+var maybeStored = {}; // by score: what was sent in saves whose answer never came
+function noteOf(box) {
+	var editor = window.tinymce ? tinymce.get(box.id) : null;
+	return editor ? editor.getContent() : box.value;
+}
+function noteChanged(box) { return noteOf(box) !== storedNotes.get(box.id); }
+function noteBoxes() { // fb-version-question-student, and in older assignments fb-question-student
+	return $("#mainform .fbbox").filter(function() { return /^fb-\d+-\d+(-\d+)?$/.test(this.id); }).get();
+}
+// A group shares its note (in older assignments only what is written with one per group), so a box still showing what it
+// opened with must not write that over a partner's newer one.
+function noteIsShared(box) { return /^fb-\d+-\d+-\d+$/.test(box.id) || oneForAll(); }
+function noteIsOld(box) {
+	if (noteChanged(box)) { return false; }
+	var card = box.closest("[data-group]"), question = box.id.replace(/\d+$/, "");
+	return card !== null && noteBoxes().some(function(other) {
+		var its = other.closest("[data-group]");
+		return other !== box && its !== null && its.getAttribute("data-group") === card.getAttribute("data-group") &&
+			other.id.replace(/\d+$/, "") === question && (givenToAll.has(other.id) || (noteIsShared(other) && noteChanged(other)));
+	});
+}
+// while one per group is graded, the server passes over the students whose cards are hidden
+function oneForAll() {
+	var one = document.querySelector("#mainform input[name=onepergroup]");
+	return one !== null && one.checked;
+}
+function notSaved(box) { return oneForAll() && box.closest(".groupdup") !== null; }
+// what a save says beside the form's own fields, and which of those it leaves out
+function savedWith() {
+	var notes = noteBoxes(), more = [], scores = $("#mainform input[name^='ud-']").get();
+	var left = notes.filter(function(box) {
+		return notSaved(box) || noteIsOld(box) || (box.tagName === "TEXTAREA" && /^fb-\d+-\d+-\d+$/.test(box.id) && !noteChanged(box));
+	}).map(function(box) { return box.id; });
+	more.push({name: "newnotes", value: notes.filter(function(box) { return !notSaved(box) && noteChanged(box); })
+		.map(function(box) { return box.id; }).join(",")});
+	scores.forEach(function(box) {
+		var key = box.name.substring(3), was = box.form.elements["os-" + key];
+		if (!was || notSaved(box)) { return; }
+		if (maybeStored[key]) { more.push({name: "om-" + key, value: maybeStored[key].join("|")}); }
+		if (box.value === "N/A" && box.defaultValue === "N/A") { more.push({name: "on-" + key, value: "1"}); }
+	});
+	return {left: left, more: more};
+}
+$(function() {
+	var form = document.getElementById("mainform");
+	if (form === null) { return; }
+	$(form).find("textarea.fbbox").each(function() { storedNotes.set(this.id, this.defaultValue); });
+	function watchNote(editor) {
+		function opened() {
+			storedNotes.set(editor.id, editor.getContent());
+			editor.on("SetContent", function() { // quick feedback and rubrics write here without a key being pressed
+				if (editor.getContent() !== storedNotes.get(editor.id)) { editor.dispatch("change"); }
+			});
+		}
+		if (editor.initialized) { opened(); } else { editor.on("init", opened); }
+	}
+	if (window.tinymce) {
+		tinymce.get().forEach(watchNote);
+		tinymce.on("AddEditor", function(made) { watchNote(made.editor); });
+	}
+	form.addEventListener("formdata", function(event) { // the buttons that save the whole page
+		var its = savedWith();
+		its.left.forEach(function(name) { event.formData.delete(name); });
+		its.more.forEach(function(one) { event.formData.append(one.name, one.value); });
+	});
+});
 function quicksave() {
-	stemSaveBar.send(document.getElementById("quicksavebtn").parentNode, function() {
-		tinymce.triggerSave();
+	var bar = document.getElementById("quicksavebtn").parentNode, partners = [];
+	stemSaveBar.send(bar, function() {
+		// an editor on a hidden card is not written out, so its text still counts as a change afterwards
+		if (window.tinymce) {
+			tinymce.get().forEach(function(editor) { if (!notSaved(editor.getElement())) { editor.save(); } });
+		}
+		var its = savedWith(), together = oneForAll();
+		var notes = noteBoxes().filter(function(box) { return !notSaved(box) && noteChanged(box); }).map(function(box) {
+			return {id: box.id, sent: noteOf(box), shared: noteIsShared(box)};
+		});
+		// the server passes over a score equal to the one beside it (os-), which has to be the one stored now
+		var scores = $("#mainform input[name^='ud-']").filter(function() { return !notSaved(this); }).map(function() {
+			return {box: this, key: this.name.substring(3), was: this.form.elements["os-" + this.name.substring(3)], sent: this.value};
+		}).get();
+		scores.forEach(function(one) { // an older assignment sends every score each time
+			if (!one.was && together) { partners = partners.concat(showPartners(one.box)); }
+		});
+		function stored(answer) {
+			var saved = answer === "saved"; // with no word from the server either may be stored
+			if (!saved) { partners.forEach(function(one) { one.box.value = one.box.defaultValue = one.was; }); }
+			scores.forEach(function(one) {
+				if (!one.was) { // no score beside it to compare with: its own default is the one stored
+					if (saved) { one.box.defaultValue = one.sent; }
+				} else if (saved) {
+					one.was.value = one.sent;
+					delete maybeStored[one.key];
+				} else if (one.was.value !== one.sent) {
+					maybeStored[one.key] = (maybeStored[one.key] || []).concat(one.sent);
+				}
+			});
+			notes.forEach(function(one) {
+				if (one.shared) { givenToAll.add(one.id); }
+				if (saved) { storedNotes.set(one.id, one.sent); } else { storedNotes.delete(one.id); }
+			});
+		}
 		return $.ajax({
 			url: $("#mainform").attr("action")+"&quick=true",
 			type: "POST",
-			data: $("#mainform").serialize()
-		});
+			data: $.param($("#mainform").serializeArray().filter(function(field) {
+				return its.left.indexOf(field.name) === -1;
+			}).concat(its.more))
+		}).done(stored).fail(stored);
+	}, function() {
+		return {
+			box: function(box) { return notSaved(box) && !partners.some(function(one) { return one.box === box; }); },
+			typed: noteBoxes().some(function(box) { return notSaved(box) && noteChanged(box); }),
+			words: document.getElementById("quicksavebtn").getAttribute("data-hidden")
+		};
 	});
+}
+// the score a group is given stands in its other members' boxes too, or the next save would take it from them again
+function showPartners(box) {
+	var card = box.closest("[data-group]"), part = box.name.replace(/^ud-\d+/, "");
+	return card === null ? [] : $("#mainform [data-group='" + card.getAttribute("data-group") + "'] input[name^='ud-']").filter(function() {
+		return this !== box && this.name.replace(/^ud-\d+/, "") === part && this.value === this.defaultValue && this.value !== box.value;
+	}).map(function() {
+		var was = this.value;
+		this.value = this.defaultValue = box.value;
+		return {box: this, was: was};
+	}).get();
 }
 function hidegroupdup(el) {  //el.checked = one per group
 	 var divs = document.getElementsByTagName("div");
@@ -187,25 +308,25 @@ function sortByRand() {
         wrap.appendChild( elem );
     });
 }
+function emptyNote(el) {
+	var box = $(el);
+	if (box.is("textarea") ? el.value === "" : box.is(":empty")) { return; }
+	if (box.is("textarea")) { el.value = ""; } else { box.empty(); }
+	el.dispatchEvent(new Event("input", {bubbles: true})); // so the save bar knows
+}
 function clearfeedback() {
-	var els=document.getElementsByTagName("textarea");
-	for (var i=0;i<els.length;i++) {
-		if (els[i].id.match(/feedback/)) {
-			els[i].value = '';
-		}
-	}
-    $("div.fbbox").empty();
+	$("textarea[id*=feedback], .fbbox").each(function() { emptyNote(this); });
 }
 function cleardeffeedback() {
 	var els=document.getElementsByTagName("textarea");
 	for (var i=0;i<els.length;i++) {
 		if (els[i].value==GBdeffbtext) {
-			els[i].value = '';
+			emptyNote(els[i]);
 		}
 	}
     $("div.fbbox").each(function(i,el) {
         if (el.innerHTML==GBdeffbtext) {
-            $(el).empty();
+            emptyNote(el);
         }
     });
 }

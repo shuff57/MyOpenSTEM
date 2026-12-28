@@ -122,22 +122,31 @@
 		$allfeedbacks = array();
 		$grpscores = array();
 		$grpfeedbacks = array();
+		$onpage = array(); // everyone the page showed, whether or not something of theirs changed
+		$putback = array(); // scores as they were, where a save whose answer got lost may have stored another
+		$grpputback = array();
 		$locs = array();
 		foreach ($_POST as $k=>$v) {
 			if (strpos($k,'-')!==false) {
 				$kp = explode('-',$k);
 				if ($kp[0]=='ud') {
 					//ud-userid-ver-qn-pn
-					$orig = $_POST['os-'.$kp[1].'-'.$kp[2].'-'.$kp[3].'-'.$kp[4]];
+					$onpage[$kp[1]] = true;
+					$key = $kp[1].'-'.$kp[2].'-'.$kp[3].'-'.$kp[4];
+					$orig = $_POST['os-'.$key];
+					if ($v=='N/A') {
+						// back to not answered, after a score saved from this page: no score again
+						$score = isset($_POST['on-'.$key]) ? '' : -1;
+					} else {
+						$score = floatval($v);
+					}
 					if ($v != $orig) {
-						if ($v=='N/A') {
-							$allscores[$kp[1]][$kp[2].'-'.$kp[3]][$kp[4]] = -1;
-						} else {
-							$allscores[$kp[1]][$kp[2].'-'.$kp[3]][$kp[4]] = floatval($v);
-						}
+						$allscores[$kp[1]][$kp[2].'-'.$kp[3]][$kp[4]] = $score;
+					} else if (isset($_POST['om-'.$key])) {
+						$putback[$kp[1]][$kp[2].'-'.$kp[3].'-'.$kp[4]] = array('to'=>$score, 'from'=>explode('|', $_POST['om-'.$key]));
 					}
 				} else if ($kp[0]=='fb') {
-					//fb-ver-qn-userid
+					//fb-ver-qn-userid; not sent when the box holds an older note than a partner's
 					if ($v=='' || $v=='<p></p>') {
 						$v = '';
 					}
@@ -151,7 +160,12 @@
 				if (isset($allscores[$uid])) {  // may not be set if score didn't change
 					$grpscores[$grp] = $allscores[$uid];
 				}
-				$grpfeedbacks[$grp] = $allfeedbacks[$uid];
+				if (isset($allfeedbacks[$uid])) {
+					$grpfeedbacks[$grp] = $allfeedbacks[$uid];
+				}
+				if (isset($putback[$uid])) {
+					$grpputback[$grp] = $putback[$uid];
+				}
 			}
 			$onepergroup = true;
 		} else {
@@ -174,6 +188,8 @@
 		$cnt = 0;
 		$updatedata = array();
 		$changesToLog = array();
+		$savedgroups = array();
+		$freshstm = $DBH->prepare("SELECT * FROM imas_assessment_records WHERE assessmentid=:assessmentid AND userid=:userid");
 
 		require_once "../includes/checkdata.php";
 		while($line=$stm->fetch(PDO::FETCH_ASSOC)) {
@@ -181,8 +197,9 @@
 
 			$GLOBALS['assessver'] = $line['ver'];
 
-			if ((!$onepergroup && (isset($allscores[$line['userid']]) || isset($allfeedbacks[$line['userid']]))) ||
-				($onepergroup && (isset($grpscores[$line['agroupid']]) || isset($grpfeedbacks[$line['agroupid']])))
+			// a manual release and the LTI scores are for everyone on the page, changed or not
+			if ((!$onepergroup && isset($onpage[$line['userid']])) ||
+				($onepergroup && isset($_POST['groupuid'][$line['agroupid']]))
 			) {
 				$assess_record = new AssessRecord($DBH, $assess_info, false);
 				$assess_record->setRecord($line);
@@ -225,6 +242,16 @@
 					}
 				}
 
+				$back = $onepergroup ? ($grpputback[$line['agroupid']] ?? array()) : ($putback[$line['userid']] ?? array());
+				foreach ($back as $loc=>$one) {
+					foreach ($one['from'] as $from) {
+						$sent = $assess_record->convertGbScoreOverrides(array($loc=>($from=='N/A' ? -1 : floatval($from))), $ptsposs);
+						if ($assess_record->hasGbScoreOverrides($sent)) {
+							$scoresToSet[$loc] = $one['to'];
+						}
+					}
+				}
+
 				$adjustedScores = $assess_record->convertGbScoreOverrides($scoresToSet, $ptsposs);
 				$adjustedFeedbacks = $assess_record->convertGbFeedbacks($feedbackToSet);
 				$changes = $assess_record->setGbScoreOverrides($adjustedScores);
@@ -237,11 +264,27 @@
 					}
 				}
 
+				if (!$onepergroup && isset($savedgroups[$line['agroupid']])) {
+					// Saving a partner changed this record since it was read. What is new for this student was judged by the
+					// record as it was; it is stored on top of what the partner got.
+					$freshstm->execute(array(':assessmentid'=>$aid, ':userid'=>$line['userid']));
+					$assess_record = new AssessRecord($DBH, $assess_info, false);
+					$assess_record->setRecord(array_merge($line, $freshstm->fetch(PDO::FETCH_ASSOC)));
+					$assess_record->setGbScoreOverrides($adjustedScores);
+					$assess_record->setGbFeedbacks($adjustedFeedbacks);
+					if (!empty($changes['manually_released'])) {
+						$assess_record->setManuallyReleased(true);
+					}
+				}
+
 				if (count($adjustedScores) > 0 || 
 					count($adjustedFeedbacks) > 0 || 
 					!empty($changes['manually_released'])
 				) {
 					$assess_record->saveRecord();
+					if ($line['agroupid'] > 0) {
+						$savedgroups[$line['agroupid']] = true;
+					}
 				}
 
 				if (!empty($changes)) {
@@ -376,7 +419,7 @@
 
 	$useeditor='review';
 	$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=120926"></script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=122907"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=122911"></script>';
 	$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v='.$lastvueupdate.'" />';
 	$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
     if (!empty($CFG['assess2-use-vue-dev'])) {
@@ -728,7 +771,8 @@
                     $classes .= ' groupdup';
                 }
                 $lastchange = Sanitize::encodeStringForDisplay($qdata['lastchange'] ?? '');
-                echo "<div class=\"$classes bigquestionwrap\" data-lastchange=\"$lastchange\">";
+                $shared = $line['agroupid'] > 0 ? ' data-group="' . Sanitize::onlyInt($line['agroupid']) . '"' : '';
+                echo "<div class=\"$classes bigquestionwrap\"$shared data-lastchange=\"$lastchange\">";
                 
                 echo "<div class=headerpane><b>".Sanitize::encodeStringForDisplay($line['LastName'].', '.$line['FirstName']).'</b></div>';
 
@@ -908,7 +952,7 @@
                     echo Sanitize::outgoingHtml($qdata['feedback']);
                     echo '</div>';
                 } else if ($_SESSION['useed']==0) {
-                    echo '<br/><textarea cols="60" rows="2" class="fbbox" id="fb-'. $vernum.'-'. $loc.'-'.Sanitize::onlyInt($line['userid']).'" name="fb-'.$loc.'-'.Sanitize::onlyInt($line['userid']).'" aria-label="'._('Feedback').'">';
+                    echo '<br/><textarea cols="60" rows="2" class="fbbox" id="fb-'. $vernum.'-'. $loc.'-'.Sanitize::onlyInt($line['userid']).'" name="fb-'. $vernum.'-'. $loc.'-'.Sanitize::onlyInt($line['userid']).'" aria-label="'._('Feedback').'">';
                     echo Sanitize::encodeStringForDisplay($qdata['feedback'], true);
                     echo '</textarea>';
                 } else {
@@ -987,7 +1031,8 @@
 	}
 	echo "</form>";
 	if ($page==-1 && $canedit) {
-		echo stemSaveBar(_('Save now'), 'type="button" id="quicksavebtn" onclick="quicksave()"', '#mainform', '[name=onepergroup]');
+		$hidden = _('Not saved for students hidden by "Grade one per group". Untick it, then save again.');
+		echo stemSaveBar(_('Save now'), 'type="button" id="quicksavebtn" data-hidden="' . Sanitize::encodeStringForDisplay($hidden) . '" onclick="quicksave()"', '#mainform', '[name=onepergroup], [name^="os-"]');
 	}
 	echo '<p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p>';
 	$placeinfooter = '<div id="ehdd" class="ehdd">

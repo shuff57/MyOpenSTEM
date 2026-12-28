@@ -24,7 +24,7 @@ export default {
       const boxes = this.$refs.thisqwrap.querySelectorAll('input[type=text][id^=qn]');
       boxes.forEach(box => {
         if (box.value === '') {
-          box.placeholder = this.$t('gradebook-no_answer');
+          box.placeholder = this.$t(this.qdata.autosaves || this.qdata.hasautosaves ? 'gradebook-not_in_yet' : 'gradebook-no_answer');
         }
       });
       const written = this.$refs.thisqwrap.querySelectorAll('.introtext[id^=qnwrap]');
@@ -44,7 +44,7 @@ export default {
         if (box.parentElement.querySelector('.gb-picked') === null) {
           const name = document.createElement('span');
           name.className = 'gb-picked';
-          name.textContent = this.$t('gradebook-your_answer').replace(/:$/, '');
+          name.textContent = this.$t(this.own ? 'gradebook-your_answer' : 'gradebook-student_answer').replace(/:$/, '');
           box.parentElement.append(name);
         }
       });
@@ -83,8 +83,7 @@ export default {
         }
         const mark = document.createElement('span');
         mark.className = 'gb-keymark';
-        mark.innerHTML = ' &#10003;<span class="sr-only"></span>';
-        mark.lastChild.textContent = ' ' + this.$t('gradebook-correct_answer').replace(/:$/, '');
+        mark.textContent = '\u2713 ' + this.$t('gradebook-correct_answer').replace(/:$/, '');
         choice.after(mark);
         key.classList.add('gb-marked', 'hidden');
       });
@@ -111,8 +110,8 @@ export default {
         this.markKeys(keys); // init has put each answer in its .keywrap by now
       }
       this.nameAnswer();
+      this.markPicked();
       if (this.own) {
-        this.markPicked();
         this.placeKey();
       }
       this.rendered = true;
