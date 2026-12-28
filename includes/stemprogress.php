@@ -355,7 +355,7 @@ function stemWaitingUrl($cid, $item)
 }
 
 /**
- * "Grade work (4)": the filled button that opens the first answer waiting, wherever a teacher may start.
+ * "Start grading (4)": the filled button that opens the first answer waiting, wherever a teacher may start.
  * @param array  $list  stemWaitingList, or the part of it this button is for
  * @param string $root  path from the page to the site root
  * @param string $where words for a screen reader that say which work, when it is not the whole class's
@@ -365,8 +365,8 @@ function stemGradeButton($list, $cid, $root, $class = 'abutton primary stem-grad
     if (count($list) == 0) {
         return '';
     }
-    $shown = $words === '' ? sprintf(_('Grade work (%d)'), count($list)) : $words;
-    $said = $where === '' && $words === '' ? sprintf(_('Grade work (%d waiting)'), count($list)) : trim($shown . ' ' . $where);
+    $shown = $words === '' ? sprintf(_('Start grading (%d)'), count($list)) : $words;
+    $said = $where === '' && $words === '' ? sprintf(_('Start grading (%d waiting)'), count($list)) : trim($shown . ' ' . $where);
     return '<a class="' . $class . '" href="' . Sanitize::encodeStringForDisplay($root . stemWaitingUrl($cid, reset($list)))
         . '" aria-label="' . Sanitize::encodeStringForDisplay($said) . '">' . $shown . '</a>';
 }

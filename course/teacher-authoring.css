@@ -396,9 +396,7 @@ body.teacher-authoring-body {
 .teacher-authoring #submitnotice {
     flex: 1 1 12rem;
     min-height: 1.2em;
-}
-.teacher-authoring #submitnotice:empty {
-    flex-basis: 0;
+    text-align: end;
 }
 .teacher-authoring .authoring-table-wrap {
     width: 100%;
@@ -674,7 +672,7 @@ body.teacher-authoring-body {
 .teacher-authoring .stem-same-numbers { font-size: .875rem; color: var(--ta-muted); }
 /* the question list: its Actions heading sits over its buttons, and an empty toolbar takes no room */
 .teacher-authoring #curqtbl th:last-child { text-align: right; }
-.teacher-authoring #curqform .stickyonscroll:not(:has(button, a)):has(#submitnotice:empty) { display: none; }
+.teacher-authoring #curqform .stickyonscroll:not(:has(> :is(button, .dropdown))):has(.stem-save-said:empty) { display: none; }
 
 /* students have started: what can still be done, on one line */
 .teacher-authoring .stem-locked {
@@ -698,6 +696,8 @@ body.teacher-authoring-body {
     .teacher-authoring .stem-library-name:not(.stem-library-open) #libnames { display: inline-block; overflow: hidden; max-inline-size: 60%; vertical-align: bottom; text-overflow: ellipsis; white-space: nowrap; }
 }
 @media (max-width: 640px) {
+    /* room for a finger on its link and on the search box under it */
+    .teacher-authoring .stem-library-head { margin-block-end: 1.4rem; }
     .stem-paper-shell .midwrapper .stem-locked-actions { flex: 1 1 100%; }
     body.stem-paper-shell .midwrapper .teacher-authoring .stem-locked-actions > .primary { flex: 1 1 0; inline-size: auto; }
 }

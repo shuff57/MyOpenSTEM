@@ -11,11 +11,12 @@
 
 $(document).ready(function () {
     $(window).on("beforeunload", function () {
-        if (anyEditorIsDirty()) {
-            //This message might not ever be displayed
-            return "There are unsaved changes in a question intro text box.  Press Leave Page to discard those changes and continue with the most recent action.  Press Stay on Page to return to the page without taking any action.";
+        if (unsent()) {
+            return _("Changes not saved"); // the browser asks in its own words
         }
     });
+
+    if (window.tinymce) { tinymce.on("AddEditor", keepActiveEditor); }
 
     //attach handler to Edit/Collapse buttons and all that are created in
     // future calls to generateTable()
@@ -63,6 +64,7 @@ function followButtonLocation(selector) {
     var offset = button_div.position();
     var sidebar_height = button_div.height();
     var foffset = container.offset();
+    if (!foffset) { return; } // the list was drawn again while the button was still moving
     var padding = 5;
     // find the middle of the visible portion of the editor
     //var top_limit = Math.max($window.scrollTop(),foffset.top);
@@ -112,7 +114,8 @@ function handleClickTextSegmentButton(e) {
 
 var curqlastfocus = [];
 function refreshTable() {
-    tinymce.remove();
+    takeEditors();
+    var at = document.activeElement, box = boxInUse();
     // Nothing to assign until the assignment has a question.
     var stemAssignButton = document.querySelector(".stem-assign button");
     if (stemAssignButton) {
@@ -125,12 +128,14 @@ function refreshTable() {
             stemHint.hidden = true;
         }
     }
-    document.getElementById("curqtbl").innerHTML = generateTable();
+    var moved = rowsMoved(true), html = generateTable();
+    box = drawAround(moved ? null : box, html);
     setupTooltips("#curqtbl");
     updateqgrpcookie();
-    initeditor("selector", "div.textsegment", null, true /*inline*/, editorSetup);
+    // an editor that somebody is in is there already
+    initeditor("selector", "div.textsegment:not(.mce-content-body)", null, true /*inline*/, editorSetup);
     tinymce.init({
-        selector: "h4.textsegment",
+        selector: "h4.textsegment:not(.mce-content-body)",
         license_key: 'gpl',
         inline: true,
         menubar: false,
@@ -140,7 +145,7 @@ function refreshTable() {
         toolbar: "charmap saveclose",
         setup: editorSetup
     });
-    $("textarea.textsegment,input.textsegment").on("focus", function () {
+    $("textarea.textsegment,input.textsegment").off(".seg").on("focus.seg", function () {
         var i = this.id.match(/[0-9]+$/)[0];
         var type = getTypeForSelector("#" + this.id);
         //if the editor is collapsed, expand it
@@ -148,9 +153,10 @@ function refreshTable() {
         if ($(this).hasClass("collapsed") || $(this).hasClass("collapsedheader")) {
             expandAndStyleTextSegment("#textseg" + type + i);
         }
-    }).on("input", function () {
+    }).on("input.seg", function () {
         $(this).data('dirty', true);
         $(".savebtn").prop("disabled", false);
+        saySaved();
     });
     // only do on new seg 
     // activateLastEditorIfBlank();
@@ -160,12 +166,25 @@ function refreshTable() {
         .on("keydown.doblur", function (e) {
             if (e.which == 13) {
                 e.preventDefault();
-                $(this).trigger('change');;
+                if (this.name.match(/^pts\[/)) { stemSavePoints(); return; }
+                // leaves the box and comes back: the browser tells of the change, and measures the next one against it
+                this.blur();
+                (document.getElementById(this.id) || this).focus();
             }
         });
     $("[id^=pts],[id^=grppts],#defpts")
         .off("change.pts")
         .on("change.pts", updatePts);
+    // a box holds something new before it is left, which is when it is saved
+    $("#curqtbl").off(".saved").on("input.saved focusout.saved", function (e) {
+        setTimeout(function () {
+            // left with something new in it that the browser did not call a change
+            if (e.type === "focusout" && e.target.isConnected && e.target !== document.activeElement && boxDiffers(e.target)) {
+                $(e.target).trigger("change");
+            }
+            saySaved();
+        }, 0);
+    });
     $("[id^=drilldispname]")
         .off("change.drilldispname")
         .on("change.drilldispname", updateDispNames);
@@ -176,7 +195,8 @@ function refreshTable() {
             var rtype = $(this).closest("tbody,thead")[0].nodeName;
             curqlastfocus = [rtype, row, col, (this.id || "").substring(0, 4)];
         });
-    if (curqlastfocus.length > 0) {
+    // back to where the cursor was, unless it never left or is in another part of the page by now
+    if (!box && curqlastfocus.length > 0 && (!at || at === document.body || !at.isConnected)) {
         var focuscands = $("#curqtbl "+curqlastfocus[0]+ " tr").eq(curqlastfocus[1])
             .find("td,th").eq(curqlastfocus[2]).find("input,button,a,select");
         if (curqlastfocus[3] !== "") {
@@ -190,17 +210,72 @@ function refreshTable() {
         }
         focuscands.first().focus();
     }
+    // text that was taken in and not sent can still be saved with the button at its editor
+    anyEditorDirtyVal = unsent();
+    $(".savebtn").prop("disabled", !anyEditorDirtyVal);
+    if (box && !anyEditorDirtyVal) {
+        $(box).parent().removeClass("highlightborder").find("[id^=edit-button]").stop(true, true).show();
+    }
     $("#noqs").toggle(itemarray.length == 0);
     $("#curqform").toggle(itemarray.length != 0);
     if (typeof stemArrange === "function") { stemArrange(itemarray); }
     if (usingASCIIMath) {
-        rendermathnode(document.getElementById("curqtbl"));
+        if (box) { // what is new around it; what somebody is writing is left as it is typed
+            $(box).parentsUntil("#curqtbl").addBack().siblings().each(function () { rendermathnode(this); });
+        } else {
+            rendermathnode(document.getElementById("curqtbl"));
+        }
     }
+}
+
+/** The box of the list that the cursor is in: points, a name or instructions, also while a button or window of its editor is used */
+function boxInUse() {
+    var at = document.activeElement;
+    if (at && at.closest(".tox") && tinymce.focusedEditor) { at = tinymce.focusedEditor.getElement(); }
+    return at && at.closest("#curqtbl :is(input:not([type=checkbox]), .textsegment)");
+}
+/**
+ * Puts the new table on the page, around the box somebody is in. That box is never taken off the page, so its words, cursor
+ * and undo steps stay, and it still tells that it was changed once it is left. Returns the box, or null when all of it is new.
+ */
+function drawAround(box, html) {
+    var table = document.getElementById("curqtbl"), drawn = document.createElement("div"), typed = {};
+    drawn.innerHTML = html;
+    var fresh = box && drawn.querySelector(box.id ? "#" + box.id : 'input[name="' + box.name + '"]');
+    tinymce.get().forEach(function (editor) {
+        if (!fresh || editor.id !== box.id) { editor.remove(); }
+    });
+    $(table).find("input[name^='pts[']").each(function () { typed[this.name] = this.value; });
+    if (fresh) {
+        if (box.defaultValue !== fresh.defaultValue) { box.defaultValue = fresh.defaultValue; }
+        if (fresh.dataset.lastval !== undefined) { box.dataset.lastval = fresh.dataset.lastval; }
+        // instructions keep what goes with their editor
+        var old = box.matches(".textsegment") ? box.parentNode : box, now = fresh.matches(".textsegment") ? fresh.parentNode : fresh;
+        for (; old !== table; old = old.parentNode, now = now.parentNode) {
+            var row = Array.from(now.parentNode.childNodes), i = row.indexOf(now);
+            Array.from(old.parentNode.childNodes).forEach(function (node) { if (node !== old) { $(node).remove(); } });
+            old.before.apply(old, row.slice(0, i));
+            old.after.apply(old, row.slice(i + 1));
+        }
+    } else {
+        table.innerHTML = html;
+    }
+    // the numbers of "Change points" are only on the page
+    $(table).find("input[name^='pts[']").each(function () {
+        if (this !== box && this.name in typed) { this.value = typed[this.name]; }
+    });
+    return fresh ? box : null;
 }
 
 //Show the editor toolbar on a newly created text segment
 var lastedifblankcnt = 0;
-function activateLastEditorIfBlank() {
+function activateLastEditorIfBlank(at) {
+    // the editor takes a moment to load; somebody who has gone on to another box by then stays there
+    at = at || document.activeElement;
+    if (![at, document.body].includes(document.activeElement)) {
+        lastedifblankcnt = 0;
+        return;
+    }
     for (let i=0; i < itemarray.length; i++) {
         if (itemarray[i][0] == 'text' && itemarray[i][1] == '') {
             if (useed) {
@@ -208,7 +283,7 @@ function activateLastEditorIfBlank() {
                 if (!to_enable || !to_enable.initialized) {
                     lastedifblankcnt++;
                     if (lastedifblankcnt < 20) {
-                        window.setTimeout(activateLastEditorIfBlank, 100);
+                        window.setTimeout(activateLastEditorIfBlank, 100, at);
                     }
                     return;
                 }
@@ -222,6 +297,12 @@ function activateLastEditorIfBlank() {
     }
 }
 
+// "dirty" comes only once, and more may be changed after it was saved: "stemedited" comes with every change (editorSetup)
+var EDITS = "dirty undo redo stemedited";
+/** An editor calls itself the active one when it is made, and when it is ready (editorSetup). That stays the one somebody is in: windows write to it */
+function keepActiveEditor() {
+    if (tinymce.focusedEditor) { tinymce.activeEditor = tinymce.focusedEditor; }
+}
 //this is called by tinycme during initialization
 function editorSetup(editor) {
     var i = this.id.match(/[0-9]+$/)[0];
@@ -241,12 +322,26 @@ function editorSetup(editor) {
                     api.setEnabled(anyEditorDirtyVal);
                 }
             }
-            editor.on('NodeChange', updateEnabledState);
-            updateSaveButtonDimming();
+            editor.on("NodeChange " + EDITS, updateEnabledState);
+            updateSaveButtonDimming(editor);
         }
     });
-    editor.on("dirty", function () {
-        updateSaveButtonDimming();
+    editor.on("init", function () { // no event of its own comes with all of them: typing, bold, a list, a link, cut, a drop
+        var body = editor.getBody();
+        new MutationObserver(function (changes) {
+            // the marks on the box itself are ours
+            if (changes.some(function (change) { return change.target !== body || change.type !== "attributes"; })) {
+                editor.dispatch("stemedited");
+            }
+        }).observe(body, {childList: true, subtree: true, characterData: true, attributes: true});
+    });
+    editor.on("NodeChange", function (e) {
+        // ready: this one made itself the active one, which also hid the toolbar of the one somebody is in
+        if (e.initial && tinymce.focusedEditor) { tinymce.focusedEditor.focus(true); }
+    });
+    editor.on(EDITS, function () {
+        updateSaveButtonDimming(editor);
+        saySaved();
     });
     editor.on("focus", function (e) {
         var i = this.id.match(/[0-9]+$/)[0];
@@ -305,18 +400,18 @@ function highlightSaveButton(leaving) {
 //If any editor is dirty, undim the Save All button and
 // highlight that editor
 var anyEditorDirtyVal = false;
-function updateSaveButtonDimming(dim) {
-    if (tinyMCE.activeEditor && tinyMCE.activeEditor.isDirty()) {
+function updateSaveButtonDimming(editor) {
+    if (editorIsChanged(editor)) {
         anyEditorDirtyVal = true;
-        var editor_id = tinymce.activeEditor.id;
+        var editor_id = editor.id;
         $("#" + editor_id)
             .css("transition", "border 0s")
             .removeClass("intro")
             .parent()
             .addClass("highlightborder");
         $("#collapse-buttonglobal").fadeOut();
-        var i = getIndexForSelector("#" + tinymce.activeEditor.id);
-        var type = getTypeForSelector("#" + tinymce.activeEditor.id);
+        var i = getIndexForSelector("#" + editor_id);
+        var type = getTypeForSelector("#" + editor_id);
         $("#edit-button" + type + i).fadeOut();
     }
 }
@@ -425,6 +520,7 @@ function expandTextSegment(selector, isglobal) {
     // middle height and avoid race condition
 
     //smoothly set the height to the natural height
+    var at = document.activeElement;
     $(selector)
         .stop(true)
         .animate({ height: natural_height, width: natural_width }, 200, function () {
@@ -449,7 +545,8 @@ function expandTextSegment(selector, isglobal) {
             //TODO remember whether this was a global expand
             //     if available, also scroll to keep global button fixed
             
-            if (!isglobal) {
+            // but not when somebody has gone on to another box by now
+            if (!isglobal && [at, document.body].includes(document.activeElement)) {
                 $("#textseg" + type + i).focus();
             }
         });
@@ -491,6 +588,19 @@ function collapseTextSegment(selector) {
         });
 }
 
+/** The points in the list, in their boxes: the next change is measured against these, whether or not they are stored yet */
+function showPoints() {
+    $("[id^=pts-],[id^=grppts-],#defpts").each(function () {
+        var row = this.id === "defpts" ? null : itemarray[this.id.split("-")[1]];
+        if (row && row.length < 6 && !sharesPoints(row) && this.value === "" && this.defaultValue === "") {
+            return; // its questions differ, and the box says so by being empty
+        }
+        var points = row === null ? defpoints : pointsOf(row.length < 6 ? row[2][0] : row);
+        this.value = this.defaultValue = points;
+        $(this).attr("data-lastval", points);
+    });
+}
+
 function getIndexForSelector(selector) {
     var match = selector.match(/[0-9]+$/);
     if (match) {
@@ -527,19 +637,7 @@ function getEditorForSelector(selector) {
 }
 
 function anyEditorIsDirty() {
-    var any_dirty = false;
-    if (useed) {
-        const allEditors = tinymce.get();
-        for (index in allEditors) {
-            if (allEditors[index].isDirty()) {
-                any_dirty = true;
-                break;
-            }
-        }
-    } else {
-        any_dirty = ($(".savebtn:enabled").length > 0);
-    }
-    return any_dirty;
+    return changedEditors().length > 0;
 }
 
 function generateMoveSelect2(num) {
@@ -695,58 +793,53 @@ function generateShowforSelect(num) {
 }
 
 function moveitem2(from) {
-    if (!confirm_textseg_dirty()) {
-        //if aborted restore the original value and don't save
-        document.getElementById(from).value = from;
-    } else {
-        var todo = 0;//document.getElementById("group").value;
-        var to = document.getElementById(from).value;
-        var tomove = itemarray.splice(from - 1, 1);
-        if (todo == 0) {
-            //rearrange
-            itemarray.splice(to - 1, 0, tomove[0]);
-        } else if (todo == 1) {
-            //group
-            if (from < to) {
-                to--;
-            }
-            if (itemarray[to - 1].length < 6) {
-                //to is already group
-                if (tomove[0].length < 6) {
-                    //if grouping a group
-                    for (var j = 0; j < tomove[0][2].length; j++) {
-                        itemarray[to - 1][2].push(tomove[0][2][j]);
-                    }
-                } else {
-                    itemarray[to - 1][2].push(tomove[0]);
+    takeEditors();
+    var todo = 0;//document.getElementById("group").value;
+    var to = document.getElementById(from).value;
+    var tomove = itemarray.splice(from - 1, 1);
+    if (todo == 0) {
+        //rearrange
+        itemarray.splice(to - 1, 0, tomove[0]);
+    } else if (todo == 1) {
+        //group
+        if (from < to) {
+            to--;
+        }
+        if (itemarray[to - 1].length < 6) {
+            //to is already group
+            if (tomove[0].length < 6) {
+                //if grouping a group
+                for (var j = 0; j < tomove[0][2].length; j++) {
+                    itemarray[to - 1][2].push(tomove[0][2][j]);
                 }
             } else {
-                //to is not group
-                var existing = itemarray[to - 1];
-                if (tomove[0].length < 6) {
-                    //if grouping a group
-                    tomove[0][2].push(existing);
-                    itemarray[to - 1] = tomove[0];
-                } else {
-                    itemarray[to - 1] = [1, 0, [existing, tomove[0]], 1, ''];
-                }
+                itemarray[to - 1][2].push(tomove[0]);
+            }
+        } else {
+            //to is not group
+            var existing = itemarray[to - 1];
+            if (tomove[0].length < 6) {
+                //if grouping a group
+                tomove[0][2].push(existing);
+                itemarray[to - 1] = tomove[0];
+            } else {
+                itemarray[to - 1] = [1, 0, [existing, tomove[0]], 1, ''];
             }
         }
-        submitChanges();
     }
+    submitChanges();
     return false;
 }
 
 function ungroupitem(from) {
-    if (confirm_textseg_dirty()) {
-        locparts = from.split("-");
-        var tomove = itemarray[locparts[0]][2].splice(locparts[1], 1);
-        if (itemarray[locparts[0]][2].length == 1) {
-            itemarray[locparts[0]] = itemarray[locparts[0]][2][0];
-        }
-        itemarray.splice(++locparts[0], 0, tomove[0]);
-        submitChanges();
+    takeEditors();
+    locparts = from.split("-");
+    var tomove = itemarray[locparts[0]][2].splice(locparts[1], 1);
+    if (itemarray[locparts[0]][2].length == 1) {
+        itemarray[locparts[0]] = itemarray[locparts[0]][2][0];
     }
+    itemarray.splice(++locparts[0], 0, tomove[0]);
+    submitChanges();
     return false;
 }
 function removeitem(loc) {
@@ -756,10 +849,9 @@ function removeitem(loc) {
         var msg = _("Are you sure you want to remove this text segment?");
     }
     if (confirm(msg)) {
-        if (confirm_textseg_dirty()) {
-            doremoveitem(loc);
-            submitChanges();
-        }
+        takeEditors();
+        doremoveitem(loc);
+        submitChanges();
     }
     return false;
 }
@@ -768,19 +860,17 @@ function removegrp(loc) {
     if (
         confirm(_("Are you sure you want to remove ALL questions in this group?"))
     ) {
-        if (confirm_textseg_dirty()) {
-            doremoveitem(loc);
-            submitChanges();
-        }
+        takeEditors();
+        doremoveitem(loc);
+        submitChanges();
     }
     return false;
 }
 
 function fullungroup(loc) {
-    if (confirm_textseg_dirty()) {
-        itemarray = itemarray.slice(0,loc).concat(itemarray[loc][2]).concat(itemarray.slice(loc+1));
-        submitChanges();
-    }
+    takeEditors();
+    itemarray = itemarray.slice(0,loc).concat(itemarray[loc][2]).concat(itemarray.slice(loc+1));
+    submitChanges();
     return false;
 }
 
@@ -792,6 +882,7 @@ function unselallgroup(loc) {
 }
 
 function togglegroupEC(loc) {
+    takeEditors();
     var newec = 1 - itemarray[loc][2][0][9];
     for (var i=0; i<itemarray[loc][2].length; i++) {
         itemarray[loc][2][i][9] = newec;
@@ -820,33 +911,30 @@ function doremoveitem(loc) {
 
 function removeSelected() {
     if (confirm(_("Are you sure you want to remove these questions?"))) {
-        if (confirm_textseg_dirty()) {
-            var form = document.getElementById("curqform");
-            var chgcnt = 0;
-            for (var e = form.elements.length - 1; e > -1; e--) {
-                var el = form.elements[e];
-                if (
-                    el.type == "checkbox" &&
-                    el.checked &&
-                    el.value != "ignore" &&
-                    el.id.match("qc")
-                ) {
-                    val = el.value.split(":");
-                    doremoveitem(val[0]);
-                    chgcnt++;
-                }
+        takeEditors();
+        var form = document.getElementById("curqform");
+        var chgcnt = 0;
+        for (var e = form.elements.length - 1; e > -1; e--) {
+            var el = form.elements[e];
+            if (
+                el.type == "checkbox" &&
+                el.checked &&
+                el.value != "ignore" &&
+                el.id.match("qc")
+            ) {
+                val = el.value.split(":");
+                doremoveitem(val[0]);
+                chgcnt++;
             }
-            if (chgcnt > 0) {
-                submitChanges();
-            }
+        }
+        if (chgcnt > 0) {
+            submitChanges();
         }
     }
 }
 
 function groupSelected() {
-    if (!confirm_textseg_dirty()) {
-        return; //user wants to abort this call
-    }
+    takeEditors();
     var grplist = new Array();
     var form = document.getElementById("curqform");
     var grppoints = 0;
@@ -932,59 +1020,58 @@ function groupSelected() {
 }
 
 function updatePts() {
-    if (!confirm_textseg_dirty()) {
-        $("[id^=pts-],[id^=grppts],#defpts").each(function () {
-            $(this).val($(this).attr("data-lastval"));
-        });
+    takeEditors();
+    var newdefpts = Math.ceil($("#defpts").val());
+    $("#defpts").val(newdefpts);
+    var olddefpts = $("#defpts").attr("data-lastval");
+    var haschg = false;
+    if (newdefpts == "" || newdefpts <= 0) {
+        newdefpts = olddefpts;
+        $("#defpts").val(olddefpts);
+    }
+    defpoints = 1 * newdefpts; // what is saved: the box may be typed in again by then
+    var qparts, curval;
+    $("[id^=pts-]").each(function () {
+        qparts = $(this).attr("id").split("-");
+        curval = $(this).val().replace(/\s/g, "");
+        if (curval == "" || !curval.match(/^\d+$/) || 1.0 * curval < 0) {
+            curval = $(this).attr("data-lastval");
+        }
+        if (newdefpts != olddefpts && curval == olddefpts) {
+            //update pts to match new default
+            curval = newdefpts;
+            haschg = true;
+        } else if (curval != $(this).attr("data-lastval")) {
+            haschg = true;
+        }
+        itemarray[qparts[1]][4] = curval == newdefpts ? 9999 : curval;
+    });
+    $("[id^=grppts-]").each(function () {
+        qparts = $(this).attr("id").split("-");
+        curval = $(this).val().replace(/\s/g, "");
+        if (curval == "" || !curval.match(/^\d+$/) || 1.0 * curval < 0) {
+            curval = $(this).attr("data-lastval");
+        }
+        if (curval === "") { // the questions differ, and still do; those on the default follow it
+            haschg = haschg || newdefpts != olddefpts;
+            return;
+        }
+        if (newdefpts != olddefpts && curval == olddefpts) {
+            //update pts to match new default
+            curval = newdefpts;
+            haschg = true;
+        } else if (curval != $(this).attr("data-lastval")) {
+            haschg = true;
+        }
+        for (var i = 0; i < itemarray[qparts[1]][2].length; i++) {
+            itemarray[qparts[1]][2][i][4] = curval == newdefpts ? 9999 : curval;
+        }
+    });
+    showPoints();
+    if (haschg) {
+        submitChanges();
     } else {
-        var newdefpts = Math.ceil($("#defpts").val());
-        $("#defpts").val(newdefpts);
-        var olddefpts = $("#defpts").attr("data-lastval");
-        var haschg = false;
-        if (newdefpts == "" || newdefpts <= 0) {
-            newdefpts = olddefpts;
-            $("#defpts").val(olddefpts);
-        }
-        var qparts, curval;
-        $("[id^=pts-]").each(function () {
-            qparts = $(this).attr("id").split("-");
-            curval = $(this).val().replace(/\s/g, "");
-            if (curval == "" || !curval.match(/^\d+$/) || 1.0 * curval < 0) {
-                curval = $(this).attr("data-lastval");
-            }
-            if (newdefpts != olddefpts && curval == olddefpts) {
-                //update pts to match new default
-                curval = newdefpts;
-                haschg = true;
-            } else if (curval != $(this).attr("data-lastval")) {
-                haschg = true;
-            }
-            itemarray[qparts[1]][4] = curval == newdefpts ? 9999 : curval;
-        });
-        $("[id^=grppts-]").each(function () {
-            qparts = $(this).attr("id").split("-");
-            curval = $(this).val().replace(/\s/g, "");
-            if (curval == "" || !curval.match(/^\d+$/) || 1.0 * curval < 0) {
-                curval = $(this).attr("data-lastval");
-            }
-            if (curval === "") { // the questions differ, and still do; those on the default follow it
-                haschg = haschg || newdefpts != olddefpts;
-                return;
-            }
-            if (newdefpts != olddefpts && curval == olddefpts) {
-                //update pts to match new default
-                curval = newdefpts;
-                haschg = true;
-            } else if (curval != $(this).attr("data-lastval")) {
-                haschg = true;
-            }
-            for (var i = 0; i < itemarray[qparts[1]][2].length; i++) {
-                itemarray[qparts[1]][2][i][4] = curval == newdefpts ? 9999 : curval;
-            }
-        });
-        if (haschg) {
-            submitChanges();
-        }
+        saySaved();
     }
 }
 
@@ -997,35 +1084,32 @@ function updateDispNames() {
             haschg = true;
             $(this).attr("data-lastval", newval);
         }
+        this.defaultValue = newval;
         drillDispNames[qkey] = newval;
     });
     if (haschg) {
+        takeEditors();
         submitChanges();
     }
 }
 
 function updateGrpN(num, old_num) {
-    if (!confirm_textseg_dirty()) {
-        //if aborted, restore old value
-        $("#grpn" + num).val(old_num);
-    } else {
-        var nval = Math.floor(document.getElementById("grpn" + num).value * 1);
-        if (nval < 1 || isNaN(nval)) {
-            nval = 1;
-        }
-        document.getElementById("grpn" + num).value = nval;
-        if (nval != itemarray[num][0]) {
-            itemarray[num][0] = nval;
-            submitChanges();
-        }
+    takeEditors();
+    var nval = Math.floor(document.getElementById("grpn" + num).value * 1);
+    if (nval < 1 || isNaN(nval)) {
+        nval = 1;
+    }
+    var box = document.getElementById("grpn" + num);
+    box.value = box.defaultValue = nval; // the next change is measured against what is in the list
+    if (nval != itemarray[num][0]) {
+        itemarray[num][0] = nval;
+        submitChanges();
     }
 }
 
 function updateGrpT(num, old_type) {
-    if (!confirm_textseg_dirty()) {
-        //if aborted, restore old value
-        $("#grptype" + num).val(old_type);
-    } else if (
+    takeEditors();
+    if (
         document.getElementById("grptype" + num).value != itemarray[num][1]
     ) {
         itemarray[num][1] = document.getElementById("grptype" + num).value;
@@ -1034,11 +1118,10 @@ function updateGrpT(num, old_type) {
 }
 
 function updateGrpLabel(num) {
-    var grplabelval = document.getElementById("grplabel-" + num).value.replace(/[|'"~,]/g,'');
-    if (!confirm_textseg_dirty()) {
-        //if aborted, restore old value
-        $("#grplabel-" + num).val(itemarray[num][4]);
-    } else if (
+    var box = document.getElementById("grplabel-" + num), grplabelval = box.value.replace(/[|'"~,]/g,'');
+    box.value = box.defaultValue = grplabelval;
+    takeEditors();
+    if (
         grplabelval != itemarray[num][4]
     ) {
         itemarray[num][4] = grplabelval;
@@ -1052,12 +1135,6 @@ function questionMenuDots(num) {
         _("More for question") + " " + num + "</span>";
 }
 
-function confirmclearattempts() {
-    return confirm(
-        _("Are you sure you want to clear all attempts on this question?")
-    );
-}
-
 function edittextseg(i) {
     tinyMCE.get("textseg" + i).setContent(itemarray[i][1]);
 
@@ -1066,89 +1143,40 @@ function edittextseg(i) {
     }
 }
 
-function savetextseg(i) {
-    var any_dirty = false;
-    if (useed) {
-        const allEditors = tinymce.get();
-        for (index in allEditors) {
-            var editor = allEditors[index];
-            if (editor.isDirty()) {
-                var i = editor.id.match(/[0-9]+$/)[0];
-                var i = getIndexForSelector("#" + editor.id);
-                var type = getTypeForSelector("#" + editor.id);
-                if (type === "") {
-                    itemarray[i][1] = editor.getContent();
-                    any_dirty = true;
-                } else if (editor.id.match("textsegheader")) {
-                    itemarray[i][4] = strip_tags(editor.getContent());
-                    any_dirty = true;
-                }
-            }
-        }
-    } else {
-        $("textarea.textsegment,input.textsegment").each(function(i,el) {
-            if ($(el).data('dirty') === true) {
-                var i = getIndexForSelector("#" + el.id);
-                var type = getTypeForSelector("#" + el.id);
-                if (type === "") {
-                    itemarray[i][1] = el.value;
-                    any_dirty = true;
-                } else if (el.id.match("textsegheader")) {
-                    itemarray[i][4] = strip_tags(el.value);
-                    any_dirty = true;
-                }
-            }
-        });
-    }
-    if (any_dirty) {
-        if (useed) {
-            tinymce.activeEditor.hide();
-        }
+function savetextseg() {
+    takeEditors();
+    anyEditorDirtyVal = false;
+    if (unsent()) {
         submitChanges();
     }
 }
 function updateTextShowN(i, old_i) {
-    if (!confirm_textseg_dirty()) {
-        //if aborted, restore old value
-        $("#showforn" + i).val(old_i);
-    } else {
-        itemarray[i][2] = 1.0 * $("#showforn" + i).val();
-        submitChanges();
-    }
+    takeEditors();
+    itemarray[i][2] = 1.0 * $("#showforn" + i).val();
+    submitChanges();
 }
 function updateTextShowNType(i, old_i) {
-    if (!confirm_textseg_dirty()) {
-        //if aborted, restore old value
-        $("#showforntype" + i).val(old_i);
-    } else {
-        itemarray[i][5] = $("#showforntype" + i).val() * 1;
-        submitChanges();
-    }
+    takeEditors();
+    itemarray[i][5] = $("#showforntype" + i).val() * 1;
+    submitChanges();
 }
 
 function chgpagetitle(i) {
-    if (!confirm_textseg_dirty()) {
-        //if aborted, toggle back to previous state
-        $("#ispagetitle" + i).prop(
-            "checked",
-            !$("#ispagetitle" + i).prop("checked")
-        );
-    } else {
-        if ($("#ispagetitle" + i).is(":checked")) {
-            itemarray[i][3] = 1;
-            if (itemarray[i][4] == "") {
-                var words = strip_tags(itemarray[i][1]).split(/\s+/);
-                if (words.length > 2) {
-                    itemarray[i][4] = words.slice(0, 3).join(" ");
-                } else {
-                    itemarray[i][4] = "Page title (click to edit)";
-                }
+    takeEditors();
+    if ($("#ispagetitle" + i).is(":checked")) {
+        itemarray[i][3] = 1;
+        if (itemarray[i][4] == "") {
+            var words = strip_tags(itemarray[i][1]).split(/\s+/);
+            if (words.length > 2) {
+                itemarray[i][4] = words.slice(0, 3).join(" ");
+            } else {
+                itemarray[i][4] = "Page title (click to edit)";
             }
-        } else {
-            itemarray[i][3] = 0;
         }
-        submitChanges();
+    } else {
+        itemarray[i][3] = 0;
     }
+    submitChanges();
 }
 function strip_tags(txt) {
     //return $("<div/>").html(txt).text();
@@ -1163,7 +1191,8 @@ function updateTextseg(i) {
 }
 */
 
-function generateOutput() {
+function generateOutput(items) {
+    var itemarray = items || window.itemarray;
     var out = "";
     var text_segments = [];
     var pts = {};
@@ -1209,14 +1238,18 @@ function generateOutput() {
 }
 
 function collapseqgrp(i) {
+    var typed = takeEditors();
     itemarray[i][3] = 0;
     updateqgrpcookie();
     refreshTable();
+    if (typed) { submitChanges(); }
 }
 function expandqgrp(i) {
+    var typed = takeEditors();
     itemarray[i][3] = 1;
     updateqgrpcookie();
     refreshTable();
+    if (typed) { submitChanges(); }
 }
 function updateqgrpcookie() {
     var closegrp = [];
@@ -1260,33 +1293,41 @@ function pointsOf(q) {
     return q[4] == 9999 ? defpoints : q[4];
 }
 function stemEditPoints(on) {
+    var typed = takeEditors();
     changingPoints = on;
-    refreshTable();
+    redraw();
+    if (typed) { submitChanges(); }
     document.querySelectorAll("[data-stem-points]").forEach(function (button) { button.hidden = !on; });
     $("#stem-points-edit, #stem-copy").prop("hidden", on);
     var first = document.querySelector("#curqtbl input[name^=pts]");
     if (on && first) {
         first.focus();
         first.select();
-        $("#curqtbl input[name^=pts]").on("keydown", function (e) {
-            if (e.key === "Enter") { e.preventDefault(); stemSavePoints(); }
-        });
     } else {
         document.getElementById("stem-points-edit").focus();
     }
 }
 function stemSavePoints() {
     var form = document.getElementById("stem-points"), boxes = [].slice.call(document.querySelectorAll("#curqtbl input[name^=pts]"));
-    if (!boxes.every(function (box) { return box.reportValidity(); }) || !confirm_textseg_dirty()) { return; }
+    if (!boxes.every(function (box) { return box.reportValidity(); }) ) { return; }
     // only what was changed: a box may stand for more than one question
     boxes = boxes.filter(function (box) { return Number(box.value) !== Number(box.defaultValue); });
     if (boxes.length === 0) { stemEditPoints(false); return; }
-    boxes.forEach(function (box) { form.appendChild(box.cloneNode()).type = "hidden"; });
-    form.submit();
+    saveFirst(function () {
+        boxes.forEach(function (box) {
+            var sent = form.appendChild(box.cloneNode());
+            sent.type = "hidden";
+            sent.value = box.value;
+            box.defaultValue = box.value; // it is on its way, so leaving does not ask
+        });
+        form.submit();
+    });
 }
 
 function generateTable() {
-    olditemarray = itemarray.slice();
+    if (lastStored === null) { lastStored = listAsText(); } // as the page came, or as it was just read again
+    drawnItems = itemarray.slice();
+    drawnRows = rowsOf(itemarray);
     itemcount = itemarray.length;
     var alt = 0;
     var ln = 0;
@@ -1318,11 +1359,11 @@ function generateTable() {
         "</th><th class='stem-qid'>" +
         _("Avg Time") +
         "</th>";
-    html += "<th class='stem-qpts'>" + _("Points");
+    html += "<th class='stem-qpts'><span class='stem-qpts-head'>" + _("Points") + "</span>";
     if (!beentaken) {
         html +=
             "<br/><span class=small><label>" +
-            _("Default") +
+            _("Default") + "<span class='stem-pts-word'> " + _("points") + "</span>" +
             ': <input id="defpts" type=number min=0 step=1 size=2 value="' +
             defpoints +
             '" data-lastval="' +
@@ -1444,7 +1485,7 @@ function generateTable() {
                             '</td><td class="stem-qmenu"><div class="dropdown"><button tabindex=0 class="dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
                         html += questionMenuDots(curqnum + 1) + '</button><ul role="menu" class="dropdown-menu dropdown-menu-right">';
                         html += '<li><a href="#" onclick="return togglegroupEC(' + i + ');">' +
-                            _("Toggle Extra Credit") +
+                            _("Turn extra credit on or off") +
                             "</a></li>";
                         html += '</ul></div></td>';
                         html += "</tr><tr class=" + curclass + ">";
@@ -1577,15 +1618,15 @@ function generateTable() {
                             '<li><a href="#" onclick="return removegrp(\'' +
                             i +
                             "');\">" +
-                            _("Remove Group and Questions") +
+                            _("Remove group and questions") +
                             "</a></li>";
                         html +=
                             '<li><a href="#" onclick="return fullungroup(' + i + ');">' +
-                            _("Ungroup all Questions") +
+                            _("Ungroup all questions") +
                             "</a></li>";
                         html +=
                             '<li><a href="#" onclick="return togglegroupEC(' + i + ');">' +
-                            _("Toggle Extra Credit") +
+                            _("Turn extra credit on or off") +
                             "</a></li>";
                         html +=
                             '<li><a href="#" onclick="return selallgroup(' + i + ');">' +
@@ -1960,7 +2001,7 @@ function generateTable() {
                     "&loc=" +
                     (curisgroup ? curqnum + 1 + "-" + (j + 1) : curqnum + 1) +
                     '&from=addq2">' +
-                    _("Change Settings") +
+                    _("Change settings") +
                     "</a></li>";
                 if (assessver > 1 && curitems[j][3] === "multipart" && curitems[j][6] == 0) {
                     html +=
@@ -1979,7 +2020,7 @@ function generateTable() {
                         "&cid=" +
                         curcid +
                         '&from=addq2&viewonly=1">' +
-                        _("View Code") +
+                        _("View code") +
                         "</a></li>"; //edit
                     html +=
                         '<li><a href="moddataset.php?id=' +
@@ -1991,7 +2032,7 @@ function generateTable() {
                         "&cid=" +
                         curcid +
                         '&from=addq2">' +
-                        _("Edit Code") +
+                        _("Edit code") +
                         "</a></li>"; //edit
                 } else {
                     html +=
@@ -2002,7 +2043,7 @@ function generateTable() {
                         "&cid=" +
                         curcid +
                         '&from=addq2">' +
-                        _("View Code") +
+                        _("View code") +
                         "</a></li>";
                     html +=
                         '<li><a href="moddataset.php?id=' +
@@ -2014,20 +2055,10 @@ function generateTable() {
                         "&cid=" +
                         curcid +
                         '&from=addq2">' +
-                        _("Edit Personal Copy") +
+                        _("Edit your own copy") +
                         "</a></li>"; //edit makelocal
                 }
                 if (beentaken) {
-                    html +=
-                        '<li><a href="addquestions2.php?aid=' +
-                        curaid +
-                        "&cid=" +
-                        curcid +
-                        "&clearqattempts=" +
-                        curitems[j][0] +
-                        '" ';
-                    html +=
-                        'onclick="return confirmclearattempts()">Clear Attempts</a></li>'; //add link
                     if (curitems[j][6] != 1) {
                         html +=
                             '<li><a href="addquestions2.php?aid=' +
@@ -2057,7 +2088,7 @@ function generateTable() {
                         "&qsid=" +
                         curitems[j][1] +
                         '&from=addq2">' +
-                        _("Re-score Question") +
+                        _("Score this question again") +
                         "</a></li>";
                 } else {
                     html +=
@@ -2068,7 +2099,7 @@ function generateTable() {
                         "&cid=" +
                         curcid +
                         '&from=addq2">' +
-                        _("Template") +
+                        _("Make your own from this one") +
                         "</a></li>"; //add link
                     html +=
                         '<li><a href="#" onclick="return removeitem(' +
@@ -2146,15 +2177,15 @@ function generateTable() {
 }
 
 function addtextsegment(n) {
-    if (confirm_textseg_dirty()) {
-        if (typeof n === 'number') {
-            itemarray.splice(n, 0, ["text", "", 1, 0, "", 1]);
-        } else {
-            itemarray.push(["text", "", 1, 0, "", 1]);
-        }
-        refreshTable();
-        activateLastEditorIfBlank();
+    takeEditors();
+    if (typeof n === 'number') {
+        itemarray.splice(n, 0, ["text", "", 1, 0, "", 1]);
+    } else {
+        itemarray.push(["text", "", 1, 0, "", 1]);
     }
+    refreshTable();
+    saySaved();
+    activateLastEditorIfBlank();
 }
 
 function check_textseg_itemarray() {
@@ -2206,27 +2237,178 @@ function check_textseg_itemarray() {
     }
 }
 
-function confirm_textseg_dirty() {
-    if (anyEditorIsDirty()) {
-        var discard_other_changes = confirm(
-            _(
-                "There are unsaved changes in a question intro text box.  Press OK to discard those changes and continue with the most recent action.  Press Cancel to return to the page without taking any action."
-            )
-        );
-    } else {
-        var discard_other_changes = true;
+/** The editors that hold something newer than the list does. TinyMCE stays "dirty" until it is drawn again, so what was taken in counts too. */
+function changedEditors() {
+    if (typeof useed === "undefined") {
+        return []; // a page of this address without the list, such as the one that asks before clearing answers
     }
-    return discard_other_changes;
+    return (useed ? tinymce.get() : $("#curqtbl").find("textarea.textsegment,input.textsegment").get()).filter(function (editor) {
+        return /^textseg(header)?\d+$/.test(editor.id) && editorIsChanged(editor);
+    });
+}
+function editorText(editor) {
+    return useed ? editor.getContent() : editor.value;
+}
+function editorIsChanged(editor) {
+    // once taken in, the words themselves count: undoing back to the start makes an editor "not dirty"
+    return (editor.stemTaken !== undefined || (useed ? editor.isDirty() : $(editor).data("dirty") === true)) &&
+        editorText(editor) !== editor.stemTaken;
+}
+/**
+ * Puts what stands in the editors in the list, each in the item it was drawn for, wherever that is by now. To be called
+ * before the list is changed, sent or drawn again: that way nothing typed is lost. Returns whether there was anything.
+ */
+function takeEditors() {
+    var changed = changedEditors();
+    changed.forEach(function (editor) {
+        var words = editorText(editor), row = drawnItems[getIndexForSelector("#" + editor.id)];
+        if (getTypeForSelector("#" + editor.id) === "header") {
+            row[4] = strip_tags(words);
+        } else {
+            row[1] = words;
+        }
+        editor.stemTaken = words;
+    });
+    return changed.length > 0;
 }
 
+// The list saves itself. #submitnotice says so from the start, and says "Saved" only of what the server has answered for:
+// not of a change made while a save was on its way, of a box that is still being typed in, or of instructions, which
+// have a button of their own.
 var inTransit = false;
+var again = false;       // changed once more while a save was on its way
+var notStored = false;   // the last save failed and the page still holds it
+var noReply = null;      // a save that was sent and never answered, {data, text}: it may have been stored
+var onItsWay = "";       // what the save on its way holds, as listAsText writes it
+var afterSave = [];      // what waits until everything is stored: {then, sorry}
+var everSaved = false;
+var lastStored = null;   // what the server has, as listAsText writes it; null when the list was read from it again
+var drawnItems = [];     // the items on the page, in its order: an editor writes to the one it was drawn for
+var drawnRows = [];      // the same with what is in the groups, to tell whether a change moved any
+
+function listAsText(items) {
+    return JSON.stringify([generateOutput(items), beentaken ? 0 : defpoints, typeof drillDispNames === "undefined" ? 0 : drillDispNames]);
+}
+/** A list, as listAsText writes it, without the empty places for instructions: a new one is nothing to save yet */
+function filled(text) {
+    var all = JSON.parse(text);
+    all[0][1] = all[0][1].filter(function (part) { return part.text !== "" || part.ispage; });
+    return all;
+}
+function differ(one, other) {
+    return one !== other && JSON.stringify(filled(one)) !== JSON.stringify(filled(other));
+}
+/** Whether a number of "Change points" was typed and not saved */
+function pointsTyped() {
+    return $("#curqtbl input[name^='pts[']").get().some(function (box) { return box.value !== box.defaultValue; });
+}
+/** Whether the page holds anything the server does not have and is not being sent */
+function unsent() {
+    if (lastStored === null) {
+        return false;
+    }
+    var has = inTransit ? onItsWay : lastStored;
+    return notStored || again || afterSave.length > 0 || anyEditorIsDirty() || boxBeingTyped() !== null || pointsTyped() ||
+        differ(listAsText(), has);
+}
+function textsDiffer() {
+    return JSON.stringify(filled(listAsText())[0][1]) !== JSON.stringify(filled(lastStored)[0][1]);
+}
+/**
+ * Stores what the page holds, then goes on. What comes next reads the list from the server again, leaves the page or lies over
+ * it, so it only happens once everything is stored; when that fails it does not happen, and sorry says so.
+ */
+function saveFirst(then, sorry) {
+    afterSave.push({then: then, sorry: sorry || function () {}});
+    goOnOnceStored();
+}
+function goOnOnceStored() {
+    if (afterSave.length === 0 || inTransit) { return; }
+    takeEditors();
+    if (notStored || listAsText() !== lastStored) {
+        submitChanges();
+        return;
+    }
+    afterSave.shift().then();
+    goOnOnceStored();
+}
+/** While questions are being added nothing else is sent: the list that comes back is the one to send changes to */
+function startAdding() {
+    inTransit = true;
+    onItsWay = lastStored;
+    saySaved();
+}
+function stopAdding() {
+    inTransit = false;
+    if (again) {
+        again = false;
+        submitChanges();
+    } else {
+        saySaved();
+        goOnOnceStored();
+    }
+}
+/** Whether a box that saves when it is left holds something the list does not */
+function boxDiffers(box) {
+    return box.matches("input:not([type=checkbox], [type=hidden], .textsegment, [name^='pts['])") && box.value !== box.defaultValue;
+}
+function boxBeingTyped() {
+    return $("#curqtbl input").get().find(boxDiffers) || null;
+}
+function saySaved() {
+    var bar = document.getElementById("submitnotice");
+    if (!bar || !window.stemSaveBar) { return; }
+    if (inTransit) {
+        stemSaveBar.state(bar, "saving");
+    } else if (notStored) {
+        return; // what went wrong stands until a save has worked
+    } else if (anyEditorIsDirty()) {
+        stemSaveBar.state(bar, "changed", _("Instructions not saved. Press Save All."));
+    } else if (boxBeingTyped()) {
+        stemSaveBar.state(bar, "changed", _("Saves when you leave the box"));
+    } else if (pointsTyped()) {
+        stemSaveBar.state(bar, "changed", _("Points not saved. Press Save points."));
+    } else if (lastStored !== null && differ(listAsText(), lastStored)) {
+        stemSaveBar.state(bar, "changed", textsDiffer() ? _("Instructions not saved. Press Save All.") : _("Changes not saved"));
+    } else {
+        stemSaveBar.state(bar, everSaved ? "saved" : "rest");
+    }
+}
+/** What went wrong, and a button when trying the same again can work */
+function sayNotSaved(words, answer, retry) {
+    var bar = document.getElementById("submitnotice");
+    notStored = retry;
+    if (!answer || !stemSaveBar.signedOut(bar, answer)) { stemSaveBar.state(bar, "failed", words + " "); }
+    if (retry) {
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "linkbutton";
+        button.textContent = _("Try again");
+        button.addEventListener("click", submitChanges);
+        bar.querySelector(".stem-save-said").append(" ", button);
+    }
+    document.getElementById("statusmsg").textContent = words;
+}
+
 function submitChanges() {
-    if (inTransit) { return; }
-    var target = "submitnotice";
+    if (inTransit) { // one at a time, so an older save never lands on a newer one
+        again = true;
+        redrawIfMoved();
+        return;
+    }
     check_textseg_itemarray();
-    document.getElementById(target).textContent = _(" Saving Changes... ");
-    document.getElementById("statusmsg").textContent = _("Saving Changes");
-    data = generateOutput();
+    var sending = listAsText();
+    if (sending === lastStored && !notStored) { // changed and changed back
+        redraw();
+        goOnOnceStored();
+        return;
+    }
+    if (noReply !== null && noReply.text !== sending) { // settled first, so what is sent next meets the list it was made from
+        send(noReply.data, noReply.text);
+        again = true;
+        return;
+    }
+    var data = generateOutput();
     var outdata = {
         order: data[0],
         text_order: JSON.stringify(data[1]),
@@ -2235,98 +2417,178 @@ function submitChanges() {
     if (!beentaken) {
         outdata["pts"] = JSON.stringify(data[2]);
         outdata["extracredit"] = JSON.stringify(data[3]);
-        outdata["defpts"] = $("#defpts").val();
+        outdata["defpts"] = defpoints;
     } else {
         outdata["extracredit"] = JSON.stringify(data[3]);
     }
     if (displaymethod == 'drill') {
         outdata["dispnames"] = JSON.stringify(drillDispNames);
     }
+    send(outdata, sending);
+}
+
+/** sending: the list in outdata, as listAsText writes it */
+function send(outdata, sending) {
     inTransit = true;
+    onItsWay = sending;
+    again = false;
+    notStored = false;
+    document.getElementById("statusmsg").textContent = _("Saving Changes");
+    saySaved();
+    redrawIfMoved();
     $.ajax({
         type: "POST",
         url: AHAHsaveurl,
         data: outdata
     })
         .done(function (msg) {
-            if (msg.match(/^error:/)) {
-                document.getElementById(target).textContent = msg;
-                document.getElementById("statusmsg").textContent = msg;
-                itemarray = olditemarray.slice();
-                refreshTable();
-                inTransit = false;
+            inTransit = false;
+            msg = String(msg).trim();
+            // a page that is not from here, such as one to sign in to the wifi, leaves it open whether anything was stored
+            noReply = /^([0-9a-f]{32}$|error:)/i.test(msg) ? null : {data: outdata, text: sending};
+            if (!msg.match(/^[0-9a-f]{32}$/)) { // refused, or some other page, such as the one to sign in
+                var why = /^error: not saved$/i.test(msg) ? "" : (msg.match(/^error:\s*([^<]+)$/i) || ["", ""])[1];
+                again = false;
+                sayNotSaved(_("Not saved.") + " " + (why || _("Please try again.")), msg, why === "");
+                doNotGoOn();
                 return;
             }
-            if (!beentaken) {
-                defpoints = $("#defpts").val();
-            }
             lastitemhash = msg;
-            document.getElementById(target).textContent = "";
+            lastStored = sending;
+            everSaved = true;
+            if (again) {
+                again = false;
+                submitChanges();
+                return;
+            }
             document.getElementById("statusmsg").textContent = _("Done");
-            refreshTable();
+            redraw();
             updateInAssessMarkers();
-            updateSaveButtonDimming();
-            anyEditorDirtyVal = false;
             //scroll to top if save action puts the curqtbl out of view
             if (
+                boxInUse() === null && afterSave.length === 0 &&
                 $(window).scrollTop() >
                 $("#curqtbl").position().top + $("#curqtbl").height()
             ) {
                 $(window).scrollTop(0);
             }
-            inTransit = false;
+            goOnOnceStored();
         })
-        .fail(function (xhr, status, errorThrown) {
-            document.getElementById(target).textContent =
-                " Couldn't save changes: " +
-                status +
-                ", " +
-                req.statusText +
-                ", Error: " +
-                errorThrown;
-            document.getElementById("statusmsg").textContent = _("Error saving");
-            itemarray = olditemarray.slice();
-            refreshTable();
+        .fail(function (xhr) { // the page keeps the change, so it can be sent again
             inTransit = false;
+            again = false;
+            noReply = {data: outdata, text: sending};
+            sayNotSaved(stemSaveBar.noAnswer(xhr) ? document.getElementById("submitnotice").dataset.offline
+                : _("Not saved. Please try again."), xhr.responseText, true);
+            doNotGoOn();
         });
 }
 
-function addusingdefaults(asgroup) {
-    if (beentaken) { return; }
-    curqlastfocus = [];
-    var checked = [];
-    $("#selq tbody input[type=checkbox]:checked").each(function() {
-        checked.push(this.value);
-    });
-    if (checked.length == 0) { return; }
-    if (checked.length == 1) { asgroup = false; }
-    document.getElementById("statusmsg").textContent = _("Adding questions");
-    $.ajax({
-        type: "POST",
-        url: AHAHsaveurl,
-        async: false,
-        data: {addnewdef: checked, asgroup: asgroup ? 1 : 0, lastitemhash: lastitemhash},
-        dataType: 'json'
-    }).done(function (msg) {
-        if (msg.hasOwnProperty('error')) {
-            document.getElementById("submitnotice").textContent = msg.error;
-            document.getElementById("statusmsg").textContent = _("Error adding");
-        } else {
-            document.getElementById("statusmsg").textContent = _("Done adding");
-            doneadding(msg);
-        }
-    }).fail(function () {
-        alert("Error adding questions");
-        document.getElementById("statusmsg").textContent = _("Error adding");
-    });
+function doNotGoOn() {
+    var waiting = afterSave;
+    afterSave = [];
+    anyEditorDirtyVal = unsent(); // Save All sends it again too
+    $(".savebtn").prop("disabled", !anyEditorDirtyVal);
+    waiting.forEach(function (one) { one.sorry(); });
 }
 
-function doneadding(newq,addedqs) {
-    itemarray = newq.itemarray;
-    lastitemhash = newq.lastitemhash;
+/** Rows that moved are drawn at once: the next press is about the row that is there now */
+function redrawIfMoved() {
+    if (rowsMoved()) {
+        redraw();
+    }
+}
+/** besidesNew: rows that came in at the end do not count */
+function rowsMoved(besidesNew) {
+    var rows = rowsOf(itemarray);
+    if (besidesNew) { rows = rows.slice(0, drawnRows.length); }
+    return rows.length !== drawnRows.length || rows.some(function (row, i) { return row !== drawnRows[i]; });
+}
+/** The items themselves, not what is in them: two instructions can read the same. A group ends with null. */
+function rowsOf(items) {
+    return items.reduce(function (rows, item) {
+        return rows.concat([item], item[0] != "text" && item.length < 6 ? rowsOf(item[2]).concat(null) : []);
+    }, []);
+}
+/** After a save the list is drawn as it was stored. What is not stored yet stays in its box, and the bar says so */
+function redraw() {
     refreshTable();
+    saySaved();
+}
+
+/** then: what follows once they are in the assignment */
+function addusingdefaults(asgroup, then) {
+    if (beentaken) { return; }
+    curqlastfocus = [];
+    if ($("#selq tbody input[type=checkbox]:checked").length == 0) { return; }
+    document.getElementById("statusmsg").textContent = _("Adding questions");
+    saveFirst(function () {
+        var checked = [];
+        $("#selq tbody input[type=checkbox]:checked").each(function() {
+            checked.push(this.value);
+        });
+        if (checked.length == 0) { // pressed twice and in by now, or unticked while it waited
+            document.getElementById("statusmsg").textContent = "";
+            return;
+        }
+        if (checked.length == 1) { asgroup = false; }
+        startAdding();
+        $.ajax({
+            type: "POST",
+            url: AHAHsaveurl,
+            async: false,
+            data: {addnewdef: checked, asgroup: asgroup ? 1 : 0, lastitemhash: lastitemhash},
+            dataType: 'json'
+        }).done(function (msg) {
+            if (msg.hasOwnProperty('error')) {
+                stopAdding();
+                notAdded(msg.error);
+            } else {
+                document.getElementById("statusmsg").textContent = _("Done adding");
+                doneadding(msg);
+                if (then) { then(); }
+            }
+        }).fail(function (xhr) {
+            stopAdding();
+            notAdded(_("Not added. Please try again."));
+            stemSaveBar.signedOut(document.getElementById("addbar"), xhr.responseText || "");
+        });
+    }, function () {
+        notAdded(_("Not added, because your last change is not saved."));
+    });
+}
+/** Beside the button that was pressed; the ticks stay */
+function notAdded(words) {
+    var said = document.getElementById("stem-ticked");
+    if (said) { said.textContent = words; }
+    document.getElementById("statusmsg").textContent = words;
+}
+
+/** keepPicks: what was added is not what is ticked in the library */
+function doneadding(newq, keepPicks) {
+    takeEditors();
+    inTransit = again = false;
+    everSaved = true;
+    noReply = null; // the list that came is what the server has
+    lastitemhash = newq.lastitemhash;
+    if (notStored || listAsText() !== lastStored) { // changed since: only what is new comes in, and the rest is sent
+        var had = JSON.parse(lastStored)[0][2];
+        newq.itemarray.forEach(function (item) {
+            var questions = item[0] == "text" ? [] : item.length < 6 ? item[2] : [item];
+            if (questions.length && !questions.some(function (question) { return ("qn" + question[0]) in had; })) {
+                itemarray.push(item);
+            }
+        });
+        notStored = true; // until the list as it is here has been stored
+        submitChanges();
+    } else {
+        // what is as it was stays the same item, so a box somebody is in stays too
+        itemarray = newq.itemarray.map(function (item, i) { return String(item) === String(itemarray[i]) ? itemarray[i] : item; });
+        lastStored = null;
+        redraw();
+    }
     updateInAssessMarkers();
-    $("#selq tbody input[type=checkbox]:checked").prop("checked", false);
+    if (!keepPicks) { $("#selq tbody input[type=checkbox]:checked").prop("checked", false); }
     if (typeof stemAddbarState === "function") { stemAddbarState(); }
     // Bring the teacher back to the next step instead of leaving them in the library.
     var stemHint = document.getElementById("stem-assign-hint");
@@ -2335,6 +2597,7 @@ function doneadding(newq,addedqs) {
         stemHint.hidden = false;
         stemHint.closest(".stem-assign").scrollIntoView({ block: "end" });
     }
+    goOnOnceStored();
 }
 
 function addwithsettings() {
@@ -2343,7 +2606,11 @@ function addwithsettings() {
         checked.push(this.value);
     });
     if (checked.length == 0) { return; }
-    GB_show('Question Settings',qsettingsaddr + '&toaddqs=' + encodeURIComponent(checked.join(';')) + '&lih=' + lastitemhash,900,500);
+    saveFirst(function () { // this window hands back the whole list as the server has it
+        GB_show('Question Settings',qsettingsaddr + '&toaddqs=' + encodeURIComponent(checked.join(';')) + '&lih=' + lastitemhash,900,500);
+    }, function () {
+        notAdded(_("Not added, because your last change is not saved."));
+    });
 }
 
 function modsettings() {
@@ -2354,7 +2621,9 @@ function modsettings() {
         }
     });
     if (checked.length == 0) { return; }
-    GB_show('Question Settings',qsettingsaddr + '&modqs=' + encodeURIComponent(checked.join(';')) + '&lih=' + lastitemhash,900,500);
+    saveFirst(function () {
+        GB_show('Question Settings',qsettingsaddr + '&modqs=' + encodeURIComponent(checked.join(';')) + '&lih=' + lastitemhash,900,500);
+    });
 }
 
 

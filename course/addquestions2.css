@@ -418,6 +418,25 @@ td.qinassess .stem-added {
 .stem-paper-shell .teacher-authoring #addbar .splitbtn > button {
     margin-block: 0;
 }
+.stem-paper-shell .teacher-authoring #addbar .splitbtn > button:first-child:disabled + button {
+    /* its one line with nothing ticked is "Select all" */
+    border-color: var(--stem-control-border, #75736b);
+    background: var(--stem-surface, #fff);
+    color: var(--stem-action, #1f4b7a);
+}
+#stem-next-assign.stem-not-needed {
+    visibility: hidden;
+}
+/* whether the list is saved, where the list starts */
+#submitnotice {
+    color: var(--stem-quiet, #3d3d3a);
+}
+#submitnotice[data-state=saved] {
+    color: #17702b;
+}
+#submitnotice[data-state=failed] {
+    color: var(--stem-danger, #a32020);
+}
 .stem-paper-shell .teacher-authoring .stem-pick-hint {
     max-width: none;
     margin: .75rem 0 0;
@@ -442,6 +461,14 @@ td.qinassess .stem-added {
     .stem-paper-shell .midwrapper #addbar[data-always] {
         margin-inline: calc(-1 * var(--stem-card-pad, 1rem));
         padding-inline: var(--stem-card-pad, 1rem);
+    }
+    /* one line, so the bar is as tall with a tick as without */
+    .stem-paper-shell .midwrapper #addbar.stem-save-bar > .stem-save-said {
+        flex: 0 1 auto;
+        margin-inline-end: auto;
+    }
+    .stem-paper-shell .midwrapper #addbar > #stem-tick-first {
+        display: none;
     }
     .stem-paper-shell .teacher-authoring #addbar .splitbtn {
         display: flex;
@@ -483,7 +510,7 @@ td.qinassess .stem-added {
     .teacher-authoring .questions-in-assessment > thead th:has(#defpts) :is(label, .small) {
         font-size: 1rem;
     }
-    .teacher-authoring .questions-in-assessment > thead th:has(#defpts) > br {
+    .teacher-authoring .questions-in-assessment > thead th:has(#defpts) > :is(br, .stem-qpts-head) {
         display: none;
     }
     .teacher-authoring :is(.stem-pick, .questions-in-assessment) > tbody > tr {
@@ -544,7 +571,7 @@ td.qinassess .stem-added {
         color: var(--stem-quiet, #3d3d3a);
         font-size: .9375rem;
     }
-    .questions-in-assessment .stem-qpts::before {
+    .questions-in-assessment > tbody > tr > .stem-qpts::before {
         margin-inline: -.2rem .3rem;
         content: "\00B7";
     }
@@ -563,23 +590,32 @@ td.qinassess .stem-added {
     .teacher-authoring .questions-in-assessment > tbody > tr > .stem-qfeat:empty {
         display: none;
     }
-    /* still being put together: its tick box and its place in the order come first */
+    /* still being put together: the tick box stands before the name; its place in the order starts the line under it */
     .teacher-authoring .questions-in-assessment:not(.stem-started) > tbody > tr {
+        grid-template-columns: auto auto auto 1fr 2.75rem;
         row-gap: .25rem;
+    }
+    .teacher-authoring .questions-in-assessment:not(.stem-started) > tbody > tr > .stem-qdesc {
+        grid-column: 2 / 5;
     }
     .teacher-authoring .questions-in-assessment:not(.stem-started) > tbody > tr > td:first-child {
         grid-row: 1;
         justify-self: center;
     }
     .teacher-authoring .questions-in-assessment:not(.stem-started) > tbody > tr > td:nth-child(2) {
-        grid-column: 1;
+        grid-column: 2;
         grid-row: 2;
     }
     .teacher-authoring .questions-in-assessment:not(.stem-started) > tbody > tr > .stem-qmenu {
+        grid-column: 5;
         grid-row: 1;
     }
+    .teacher-authoring .questions-in-assessment:not(.stem-started) > tbody > tr > .stem-qtype {
+        grid-column: 3;
+    }
     .teacher-authoring .questions-in-assessment:not(.stem-started) > tbody > tr > .stem-qpts {
-        grid-column: 3 / 5;
+        grid-column: 4 / 6;
+        white-space: nowrap;
     }
     .teacher-authoring .questions-in-assessment:not(.stem-started) > tbody > tr > .stem-qtype {
         font-size: .875rem;

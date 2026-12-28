@@ -190,9 +190,9 @@ require_once "includes/sanitize.php";
 		$_POST['email'] = Sanitize::emailAddress(trim(Sanitize::onlyString($_POST['email'] ?? '')));
 		$_POST['firstname'] = Sanitize::stripHtmlTags(trim(Sanitize::onlyString($_POST['firstname'] ?? '')));
 		$_POST['lastname'] = Sanitize::stripHtmlTags(trim(Sanitize::onlyString($_POST['lastname'] ?? '')));
-		$classTyped = trim(Sanitize::onlyString($_POST['courseid'] ?? '')) !== ''; // left blank, it is 0 from here on
-		$_POST['courseid'] = Sanitize::courseId(trim(Sanitize::onlyString($_POST['courseid'] ?? '')));
-		$_POST['ekey'] = Sanitize::onlyString($_POST['ekey'] ?? '');
+		list($_POST['courseid'], $_POST['ekey']) = stemJoinTyped(Sanitize::onlyString($_POST['courseid'] ?? ''), Sanitize::onlyString($_POST['ekey'] ?? ''));
+		$classTyped = $_POST['courseid'] !== ''; // left blank, it is 0 from here on
+		$_POST['courseid'] = Sanitize::courseId($_POST['courseid']);
 		$notAnId = _('The class ID is a number. Check it for typos.');
 
         $error .= checkNewUserValidation();
@@ -209,7 +209,7 @@ require_once "includes/sanitize.php";
                 if ($line==false) {
                     $error = stemJoinNoMatch($_POST['courseid'], $_POST['ekey']);
                 } else if (($line['allowunenroll']&2)==2) {
-                    $error = _('Class is closed for self enrollment');
+                    $error = _('That class is not taking new students.');
                 } else if (trim($_POST['ekey'])=="" && $line['enrollkey'] != '') { // a blank key between two others lets nobody in
                     $error = stemJoinNoMatch($_POST['courseid'], $_POST['ekey']);
                 } else {
@@ -226,14 +226,14 @@ require_once "includes/sanitize.php";
 			if ($gb == '') {
 				echo "<div class=breadcrumb><a href=\"index.php\">" . stemHomeName() . "</a> &gt; ",_('Create a student account'),"</div>\n";
 			}
-			echo '<div id="headerforms" class="pagetitle"><h1>',_('New User Signup'),'</h1></div>';
+			echo '<div id="headerforms" class="pagetitle"><h1>',_('Create a student account'),'</h1></div>';
 			echo $error;
 			//call hook, if defined
 			if (function_exists('onNewUserError')) {
 				onNewUserError();
 			} else {
 				$joinQuery = stemJoinQuery(stemJoining(['joinid' => $_POST['courseid'], 'ekey' => $_POST['ekey']]));
-				echo '<p><a href="forms.php?action=newuser',Sanitize::encodeStringForDisplay($joinQuery),'">',_('Try Again'),'</a></p>';
+				echo '<p><a href="forms.php?action=newuser',Sanitize::encodeStringForDisplay($joinQuery),'">',_('Try again'),'</a></p>';
 			}
 			require_once "footer.php";
 			exit;
@@ -284,7 +284,7 @@ require_once "includes/sanitize.php";
 				echo '<p> </p>';
 				echo '<p>',_('It appears an account already exists with the same email address you just entered'),'. ';
 				echo sprintf(_('If you are creating an account because you forgot your username, you can %s look up your username %s instead.'),'<a href="forms.php?action=lookupusername">','</a>'),'</p>';
-				echo '<input type="submit" value="',_('Create new account anyways'),'"/>';
+				echo '<input type="submit" value="',_('Create a new account anyway'),'"/>';
 				echo '</form>';
 				require_once "footer.php";
 				exit;
@@ -345,7 +345,7 @@ require_once "includes/sanitize.php";
 			if ($gb == '') {
 				echo "<div class=breadcrumb><a href=\"index.php\">" . stemHomeName() . "</a> &gt; ",_('Create a student account'),"</div>\n";
 			}
-			echo '<div id="headerforms" class="pagetitle"><h1>',_('New User Signup'),'</h1></div>';
+			echo '<div id="headerforms" class="pagetitle"><h1>',_('Create a student account'),'</h1></div>';
 			echo _("Registration recorded.  You should shortly receive an email with confirmation instructions.");
 			if ($_POST['courseid'] > 0) {
 				echo '<p>',_('You are not in your class yet. After you confirm your email, open your teacher’s class link again and press Join class.'),'</p>';
@@ -750,7 +750,7 @@ require_once "includes/sanitize.php";
                 if (mfa_isLockedOut($mfadata)) {
                     echo _("Too many failed attempts.  Wait a minute and try again");
                 } else {
-                    echo "2-factor authentication verification failed.  <a href=\"forms.php?action=chgpwd$gb\">Try Again</a>\n";
+                    echo "2-factor authentication verification failed.  <a href=\"forms.php?action=chgpwd$gb\">Try again</a>\n";
                 }
                 require_once "footer.php";
                 exit;
@@ -836,7 +836,7 @@ require_once "includes/sanitize.php";
 			if ($oldpwok && count($pwerrors)>0) {
 				echo '<p>', implode('</p><p>', $pwerrors), '</p>';
 			}
-			echo "  <a href=\"forms.php?action=".Sanitize::simpleString($_GET['action']).$gb."\">",_("Try Again"),"</a>\n";
+			echo "  <a href=\"forms.php?action=".Sanitize::simpleString($_GET['action']).$gb."\">",_("Try again"),"</a>\n";
 			echoSimplePageEnd();
 			exit;
 		}
@@ -860,20 +860,13 @@ require_once "includes/sanitize.php";
             header('Location: ' . $GLOBALS['basesiteurl'] . "/forms.php?action=enroll&why=$why&joinid=$cid$gb&r=" . Sanitize::randomQueryStringParam());
             exit;
         };
-		// a pasted class link carries the ID, and sometimes the key
-		$pasted = trim(Sanitize::onlyString($_POST['cid'] ?? ''), " \t\r\n\"'");
-		if (!is_numeric($pasted) && preg_match('/[?&]cid=(\d+)/', $pasted, $found)) {
-			$pasted = $found[1];
-			if (trim(Sanitize::onlyString($_POST['ekey'] ?? '')) === '' && preg_match('/[?&]ekey=([^&#\s]+)/', $_POST['cid'], $found)) {
-				$_POST['ekey'] = urldecode($found[1]);
-			}
-		}
-		$_POST['cid'] = $pasted;
+		// the box for the class also takes the ID and key in one, and the whole link
+		require_once 'includes/joinlink.php';
+		list($_POST['cid'], $_POST['ekey']) = stemJoinTyped(Sanitize::onlyString($_POST['cid'] ?? ''), Sanitize::onlyString($_POST['ekey'] ?? ''));
 		if (empty($_POST['cid']) || !is_numeric($_POST['cid'])) {
 			$joinBack('nocid');
 		}
 
-		$_POST['ekey'] = Sanitize::onlyString($_POST['ekey'] ?? '');
 		$stm = $DBH->prepare("SELECT name,enrollkey,allowunenroll,deflatepass,msgset,startdate FROM imas_courses WHERE id = :cid AND (available=0 OR available=2)");
 		$stm->execute(array(':cid'=>$_POST['cid']));
 		$line = $stm->fetch(PDO::FETCH_ASSOC);
@@ -966,7 +959,7 @@ require_once "includes/sanitize.php";
 		}
 		if (!isset($_GET['cid'])) {
 			require_once "header.php";
-			echo _("Class ID not specified."),"  <a href=\"index.php\">",_("Try Again"),"</a>\n";
+			echo '<p>',_('You are still in all your classes. This page was not told which one to leave.'),'</p><p><a href="index.php">',_('Go to your classes'),"</a></p>\n";
 			require_once "footer.php";
 			exit;
 		}
@@ -1032,7 +1025,7 @@ require_once "includes/sanitize.php";
 			} else {
 				echo _("No data was received.");
 			}
-			echo "  <a href=\"forms.php?action=chguserinfo$gb\">",_("Try Again"),"</a>\n";
+			echo "  <a href=\"forms.php?action=chguserinfo$gb\">",_("Try again"),"</a>\n";
 			require_once "footer.php";
 			exit;
 		}
@@ -1140,7 +1133,7 @@ require_once "includes/sanitize.php";
                 }
                 require_once "header.php";
                 echo $pagetopper;
-                echo _("Password verification failed."),"  <a href=\"forms.php?action=chguserinfo$gb\">",_("Try Again"),"</a>\n";
+                echo _("Password verification failed."),"  <a href=\"forms.php?action=chguserinfo$gb\">",_("Try again"),"</a>\n";
                 require_once "footer.php";
                 exit;
             }
@@ -1154,7 +1147,7 @@ require_once "includes/sanitize.php";
                     if (mfa_isLockedOut($mfadata)) {
                         echo _("Too many failed attempts.  Wait a minute and try again");
                     } else {
-                        echo "2-factor authentication verification failed.  <a href=\"forms.php?action=chguserinfo$gb\">Try Again</a>\n";
+                        echo "2-factor authentication verification failed.  <a href=\"forms.php?action=chguserinfo$gb\">Try again</a>\n";
                     }
                     require_once "footer.php";
                     exit;
@@ -1170,7 +1163,7 @@ require_once "includes/sanitize.php";
                 require_once "header.php";
                 echo $pagetopper;
                 echo _("Password change failed."), '<p>', implode('</p><p>', $pwerrors), '</p>';
-                echo "<a href=\"forms.php?action=chguserinfo$gb\">",_("Try Again"),"</a>
+                echo "<a href=\"forms.php?action=chguserinfo$gb\">",_("Try again"),"</a>
 ";
                 require_once "footer.php";
                 exit;
@@ -1204,7 +1197,7 @@ require_once "includes/sanitize.php";
 			} else {
 				require_once "header.php";
 				echo $pagetopper;
-				echo _("Password change failed."),"  <a href=\"forms.php?action=chguserinfo$gb\">",_("Try Again"),"</a>\n";
+				echo _("Password change failed."),"  <a href=\"forms.php?action=chguserinfo$gb\">",_("Try again"),"</a>\n";
 				require_once "footer.php";
 				exit;
 			}
@@ -1226,7 +1219,7 @@ require_once "includes/sanitize.php";
                 } else {
                     require_once "header.php";
                     echo $pagetopper;
-                    echo "Incorrect 2-factor authentication code.  <a href=\"forms.php?action=chguserinfo$gb\">Try Again</a>\n";
+                    echo "Incorrect 2-factor authentication code.  <a href=\"forms.php?action=chguserinfo$gb\">Try again</a>\n";
                     require_once "footer.php";
                     exit;
                 }

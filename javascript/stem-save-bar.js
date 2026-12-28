@@ -172,6 +172,11 @@ window.stemSaveBar = (function () {
         }
     }
 
+    // a request that failed without a word from the server: fetch gives an Error, jQuery a request with no status
+    function noAnswer(why) {
+        return why instanceof Error || (!!why && why.status === 0);
+    }
+
     function signedOut(bar, answer) {
         var words = bar.getAttribute('data-signedout');
         if (!words || !/<form\b[^]*type="?password\b/i.test(answer)) {
@@ -250,9 +255,9 @@ window.stemSaveBar = (function () {
                     state(bar, more ? 'changed' : 'saved', more && kept ? left.words : '');
                 }
             }
-            asked.then(function (words) { answered(words === 'saved', words); }, function () {
+            asked.then(function (words) { answered(words === 'saved', words); }, function (why) {
                 wrote = true; // the save may have arrived all the same, so even what was there before is not known to be stored
-                answered(false);
+                answered(false, noAnswer(why) ? bar.getAttribute('data-offline') || '' : '');
             });
         }
         function type() { typed = true; look(); }
@@ -283,5 +288,5 @@ window.stemSaveBar = (function () {
         senders.get(bar)(post, leaves);
     }
 
-    return { guard: guard, state: state, send: send, signedOut: signedOut };
+    return { guard: guard, state: state, send: send, signedOut: signedOut, noAnswer: noAnswer };
 })();

@@ -786,8 +786,15 @@ if ($overwriteBody==1) {
            $_SESSION['stemjoinedat'][$cid] = time();
        }
        $stemTodo = stemOpenWork($cid, $userid, isset($_SESSION['stuview']), $stemMissed, $stemComments, 14, $stemProgress);
-       echo stemProgressWords($stemProgress);
    }
+   $stemJoined = '';
+   if (isset($_SESSION['stemjoined'])) { // said once, by actions.php?action=enroll, in the line that is there on every visit
+       if ($_SESSION['stemjoined']['cid'] == $cid) {
+           $stemJoined = $_SESSION['stemjoined']['new'] ? _('You’re in.') : _('You are already in this class.');
+       }
+       unset($_SESSION['stemjoined']);
+   }
+   echo stemProgressWords($stemProgress, $stemJoined);
    if (isset($teacherid) && $quickview !== 'on') {
        ob_start();
        // one filled button per state: an empty class wants students, then waiting work wants grading
@@ -826,13 +833,6 @@ if ($overwriteBody==1) {
    // a teacher's way to the other views is in Class tools; the way back from them stands on the page
    if ($stemHeaderBrand !== null && ($inInstrStuView || $quickview === 'on')) {
        makeTopMenu();
-   }
-   if (isset($_SESSION['stemjoined'])) { // said once, by actions.php?action=enroll
-       if ($_SESSION['stemjoined']['cid'] == $cid) {
-           echo '<p class="stem-done stem-joined" role="status">',
-               sprintf($_SESSION['stemjoined']['new'] ? _('You’re in %s.') : _('You are already in %s.'), Sanitize::encodeStringForDisplay($coursename)), '</p>';
-       }
-       unset($_SESSION['stemjoined']);
    }
    if (isset($_SESSION['stemcopied'])) { // said once, by copyoneitem.php
        if ($_SESSION['stemcopied']['cid'] == $cid && isset($teacherid)) {

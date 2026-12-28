@@ -718,6 +718,7 @@
             </template>
           </span>
           <span v-if="mainDo?.name" class="gb-nextname" aria-hidden="true">{{ $t('gradebook-grade_next', { name: mainDo.name }) }}</span>
+          <span v-if="saysEnter" class="gb-enter">{{ $t('gradebook-enter_saves') }}</span>
           <button v-if="canUndo" type="button" class="linkbutton" @click="undo">{{ $t('gradebook-undo') }}</button>
           <a v-if="!grading && justSaved && !dirty && goesToNextStudent" class="abutton secondary" v-bind="stepTo(aData.nextstu)">{{ $t('gradebook-next_student') }}</a>
         </div>
@@ -976,6 +977,10 @@ export default {
         return { words: this.nextName ? this.$t('gradebook-grade_next', { name: this.nextName }) : this.$t('gradebook-next_student'), act: () => { window.location = this.nextUrl; }, off: !this.canSubmit };
       }
       return this.fromWaiting && this.hasExit ? { words: this.$t('gradebook-back_waiting'), act: this.exit } : rest;
+    },
+    // the key that does it too, while a score is what the page waits for; a phone has no use for it
+    saysEnter () {
+      return this.grading && (this.blanks.length > 0 || this.dirty) && !this.isSaving && !this.isFailed && !this.badScore && !this.saysGraded;
     },
     canUndo () {
       // after a save that got no answer nobody can say what undoing would bring back
@@ -2452,6 +2457,15 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 }
 .gb-nextname {
   color: var(--stem-quiet, inherit);
+}
+.stem-paper-shell .midwrapper .gb-savebar > .gb-enter {
+  margin-inline-start: auto;
+  font-size: .9375rem;
+}
+@media (max-width: 640px), (hover: none) {
+  .stem-paper-shell .midwrapper .gb-savebar > .gb-enter {
+    display: none;
+  }
 }
 .stem-paper-shell .midwrapper .gb-savebar > .gb-skip {
   min-inline-size: 2.75rem;

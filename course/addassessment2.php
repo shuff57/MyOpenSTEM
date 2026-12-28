@@ -1025,7 +1025,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 $placeinhead = "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=122902\"></script>";
 // always our own copy: without Vue the whole form stays hidden, and a school may block the outside one
 $placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/vue3-4-31.min.js"></script>';
-$placeinhead .= '<script src="'.$staticroot.'/javascript/stem-save-bar.js?v=122909"></script>';
+$placeinhead .= '<script src="'.$staticroot.'/javascript/stem-save-bar.js?v=122910"></script>';
 $placeinhead .= '<script>
 function setAssessmentSections(open) {
     document.querySelectorAll(".stem-assessment-option").forEach(section => { section.open = open; });
@@ -1064,18 +1064,20 @@ document.addEventListener("DOMContentLoaded", function () {
 	form.addEventListener("input", weekdays);
 	form.addEventListener("change", weekdays);
 
-	// the save bar is there while the form holds something other than what it was opened with
+	// the save bar says whether the form holds something other than what it was opened with
 	var bar = form.querySelector(".stem-save-bar"), typed = false, opened = null, sent = null, leaving = false;
 	var next = null, again = false; // where to after the save on its way, and whether it was asked for once more
 	if (!bar) { return; }
-	var said = bar.querySelector(".stem-save-said"), words = said.textContent;
+	var undo = bar.querySelector(".linkbutton");
 	var held = function () { return new URLSearchParams(new FormData(form)).toString(); };
 	var dirty = function () { return !leaving && opened !== null && (typed || held() !== opened); };
 	var waiting = function () { return sent !== null && !typed && held() === sent; }; // nothing new since the save on its way
-	var look = function () {
+	var look = function (happened) {
 		setTimeout(function () {
-			bar.hidden = !dirty() && sent === null;
-			if (!waiting()) { said.textContent = words; }
+			if (opened === null || (happened && happened.type === "click" && bar.dataset.state === "failed")) { return; } // what went wrong stands until something is typed
+			var changed = sent !== null ? !waiting() : dirty();
+			stemSaveBar.state(bar, changed ? "changed" : sent !== null ? "saving" : "rest");
+			undo.hidden = !changed;
 		}, 0);
 	};
 	setTimeout(function () { opened = held(); }, 0); // the form has filled itself in by now
@@ -1101,7 +1103,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			var wrote = typed;
 			sent = held();
 			typed = false;
-			said.textContent = "'._('Saving…').'";
+			look();
 			fetch(form.action, { method: "POST", body: new FormData(form), credentials: "same-origin" }).then(function (answer) {
 				if (!answer.ok || !answer.redirected) { return answer.text().then(function (page) { throw page; }); } // a save sends the browser on to another page
 				opened = sent;
@@ -1118,12 +1120,15 @@ document.addEventListener("DOMContentLoaded", function () {
 				sent = null;
 				again = false;
 				typed = typed || wrote || answer instanceof Error; // with no answer the save may have arrived all the same
-				if (!stemSaveBar.signedOut(bar, String(answer))) { said.textContent = "'._('Not saved. Please try again.').'"; }
+				undo.hidden = false;
+				if (!stemSaveBar.signedOut(bar, String(answer))) {
+					stemSaveBar.state(bar, "failed", stemSaveBar.noAnswer(answer) ? bar.dataset.offline : "");
+				}
 			});
 		}
 	};
 	var guard = stemSaveBar.guard(page);
-	bar.querySelector(".linkbutton").addEventListener("click", function () {
+	undo.addEventListener("click", function () {
 		guard.go(location.href.split("#")[0]);
 	});
 });
@@ -1154,10 +1159,10 @@ if ($overwriteBody==1) {
 	?>
 
     <?php if (isset($_GET['id'])) { ?>
-        <div class="stem-bottom-bar stem-save-bar"<?= stemSignedOutWords() ?> hidden>
-            <span class="stem-save-said" role="status"><?= _('Changes not saved') ?></span>
-            <button type="submit" class="primary" onclick="showinvalid(event)"><?= Sanitize::encodeStringForDisplay($savetitle) ?></button>
-            <button type="button" class="linkbutton"><?= _('Undo') ?></button>
+        <div class="stem-bottom-bar stem-save-bar"<?= stemSaveWords() ?>>
+            <span class="stem-save-said" role="status"><?= _('No changes yet') ?></span>
+            <button type="submit" class="primary stem-at-rest" onclick="showinvalid(event)"><?= Sanitize::encodeStringForDisplay($savetitle) ?></button>
+            <button type="button" class="linkbutton" hidden><?= _('Undo') ?></button>
         </div>
     <?php } ?>
 	</form>

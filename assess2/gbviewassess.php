@@ -45,7 +45,7 @@ if ($isltilimited || $inTreeReader) {
 }
 
 $placeinhead = '<script type="text/javascript">var APIbase = "'.$GLOBALS['basesiteurl'].'/assess2/";</script>';
-$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=D_O5DcVr" />';
+$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v=Dc3A5Qyj" />';
 $placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
 $placeinhead .= '<script src="'.$staticroot.'/mathquill/mathquill.min.js?v=070726" type="text/javascript"></script>';
 $placeinhead .= '<script src="'.$staticroot.'/javascript/assess2_min.js?v='.$lastvueupdate.'" type="text/javascript"></script>';
@@ -58,7 +58,7 @@ if ($isltilimited || $inTreeReader) {
 } else {
   $placeinhead .= '<script>var exiturl = "' . $exitUrl . '";</script>';
 }
-$placeinhead .= '<script src="'.$staticroot.'/javascript/stem-save-bar.js?v=122909" type="text/javascript"></script>';
+$placeinhead .= '<script src="'.$staticroot.'/javascript/stem-save-bar.js?v=122910" type="text/javascript"></script>';
 if (isset($teacherid) && preg_match('/^(\d{1,10})-(\d{1,10})(-\d+)*$/', is_string($_GET['was'] ?? null) ? $_GET['was'] : '', $was)) {
   // whose score "Save and next" has just saved, on the page before this one: read back from the record
   $stm = $DBH->prepare("SELECT iu.FirstName,iu.LastName,iar.score,ia.ptsposs FROM imas_assessment_records AS iar
@@ -164,11 +164,11 @@ if (preg_match('/Chrome\/(\d+)/', $_SERVER['HTTP_USER_AGENT'] ?? '', $matches)) 
     $isOldChrome = $chromeVersion < 105;
 }
 if ($isOldChrome) {
-  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/gbviewassess-legacy.js?v=C5vxdJ-c"></script>';
+  echo '<script defer="defer" src="'.$staticroot.'/assess2/vue/js/gbviewassess-legacy.js?v=DohjZw2U"></script>';
 } else {
 ?>
-<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess.js?v=BTvVsbxt"></script>
-<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess-legacy.js?v=C5vxdJ-c"></script>
+<script defer="defer" type="module" src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess.js?v=DD2a1g3o"></script>
+<script defer="defer" nomodule src="<?php echo $staticroot;?>/assess2/vue/js/gbviewassess-legacy.js?v=DohjZw2U"></script>
 <?php
 }
 $placeinfooter = '<div id="ehdd" class="ehdd" style="display:none;">

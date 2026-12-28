@@ -434,11 +434,11 @@ function displayQuestionList(results) {
         if (curaid > 0) {
             $actionsMenu.append($('<li>').append($('<a>').attr('href', addqaddr).text(_('Add'))));
         }
-        $actionsMenu.append($('<li>').append($('<a>').attr('href', editqaddr + '&viewonly=1').text(_('View Code'))));
+        $actionsMenu.append($('<li>').append($('<a>').attr('href', editqaddr + '&viewonly=1').text(_('View code'))));
         if (q['canedit']==1) {
-            $actionsMenu.append($('<li>').append($('<a>').attr('href', editqaddr).text(_('Edit Code'))));
+            $actionsMenu.append($('<li>').append($('<a>').attr('href', editqaddr).text(_('Edit code'))));
         }
-        $actionsMenu.append($('<li>').append($('<a>').attr('href', editqaddr + '&template=true').text(_('Template (Copy)'))));
+        $actionsMenu.append($('<li>').append($('<a>').attr('href', editqaddr + '&template=true').text(_('Make your own from this one'))));
         $actionsMenu.append($('<li>').append($('<a>', {
             href: 'showlicense.php?id=' + encodeURIComponent(q['id']),
             target: '_blank',
@@ -447,7 +447,7 @@ function displayQuestionList(results) {
         })));
         if (results.type=='libs') {
             var $wronglibA = $('<a href="#" class="wronglibtoggle">')
-                .text((q['junkflag'] == 1) ? _('Un-mark as in wrong library') : _('Mark as in wrong library'))
+                .text((q['junkflag'] == 1) ? _('It belongs in this library') : _('Mark as in the wrong library'))
                 .on('click', (function(rowid) {
                     return function(e) {
                         e.preventDefault();
@@ -676,11 +676,11 @@ function saveWrongLibFlag(rows) {
                 var wronglibtoggle = row.find(".wronglibtoggle");
                 if (newstates[i] == 1) { // mark as wrong lib
                     descr.prepend(wronglibicon).addClass("qwronglib");
-                    wronglibtoggle.text(_("Un-mark as in wrong library"));
+                    wronglibtoggle.text(_("It belongs in this library"));
                 } else {
                     descr.find(".wronglibicon").remove();
                     descr.removeClass("qwronglib");
-                    wronglibtoggle.text(_("Mark as in wrong library"));
+                    wronglibtoggle.text(_("Mark as in the wrong library"));
                 }
             }
         }

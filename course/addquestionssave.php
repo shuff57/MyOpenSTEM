@@ -180,12 +180,6 @@
         echo 'error: '._('Students have started the assignment, and you cannot change questions or order after students have started; reload the page');
         exit;
     }
-    if (md5($rawitemorder . $current_intro_json) !== $_POST['lastitemhash']) {
-        echo "error: assessment questions have changed elsewhere. Reload the page and try again.";
-        exit;
-    }
-    
-
 	$itemorder = str_replace('~',',',$rawitemorder);
 	$curitems = array();
 	foreach (explode(',',$itemorder) as $qid) {
@@ -218,6 +212,13 @@
 		$new_intro = $current_intro;
 	}
 
+	// the same list sent again, because the answer to the first time was lost on the way, is no change by somebody else
+	if (md5($rawitemorder . $current_intro_json) !== $_POST['lastitemhash'] &&
+		((string) $rawitemorder !== (string) $_POST['order'] || (string) $current_intro_json !== (string) $new_intro)) {
+		echo 'error: ', _('The questions were changed in another window. Reload the page and try again.');
+		exit;
+	}
+
 	$submitted = $_REQUEST['order'];
 	$submitted = str_replace('~',',',$submitted);
 	$newitems = array();
@@ -243,6 +244,7 @@
 
 	//update question point values
 	$ptschanged = false;
+	$stored = true;
 	if (isset($_POST['pts'])) {
 		$newpts = json_decode(Sanitize::onlyString($_POST['pts']), true);
         $newextracredit = json_decode(Sanitize::onlyString($_POST['extracredit'] ?? ''), true);
@@ -255,7 +257,7 @@
 					continue;  //shouldn't happen
 				}
 				if ($row['points'] != $newpts['qn'.$row['id']] || $row['extracredit'] != $newextracredit['qn'.$row['id']]) {
-					$upd_pts->execute(array($newpts['qn'.$row['id']], $newextracredit['qn'.$row['id']], $row['id']));
+					$stored = $upd_pts->execute(array($newpts['qn'.$row['id']], $newextracredit['qn'.$row['id']], $row['id'])) && $stored;
 					$ptschanged = true;
 				}
 			}
@@ -271,7 +273,7 @@
 					continue;
 				}
 				if ($row['extracredit'] != $newextracredit['qn'.$row['id']]) {
-					$upd_pts->execute(array($newextracredit['qn'.$row['id']], $row['id']));
+					$stored = $upd_pts->execute(array($newextracredit['qn'.$row['id']], $row['id'])) && $stored;
 					$ptschanged = true;
 				}
 			}
@@ -279,7 +281,6 @@
     }
 
 	//update drill display names
-	$drilljsonchanged = false;
 	if ($assessdisplaymethod == 'drill' && isset($_POST['dispnames'])) {
 		$newdispnames = json_decode(Sanitize::onlyString($_POST['dispnames']), true);
 		if (is_array($newdispnames)) {
@@ -296,8 +297,7 @@
 			}
 			$drilljson['dispnames'] = $dispnames;
 			$upd_drilljson = $DBH->prepare("UPDATE imas_assessments SET drilljson=? WHERE id=? AND courseid=?");
-			$upd_drilljson->execute(array(json_encode($drilljson), $aid, $cid));
-			$drilljsonchanged = ($upd_drilljson->rowCount() > 0);
+			$stored = $upd_drilljson->execute(array(json_encode($drilljson), $aid, $cid)) && $stored;
 		}
 	}
 
@@ -311,8 +311,8 @@
 	$query .= " WHERE id=:id AND courseid=:courseid";
 	//store new itemorder
 	$stm = $DBH->prepare($query);
-	$stm->execute($qarr);
-	if ($stm->rowCount()>0 || $ptschanged) {
+	$stored = $stm->execute($qarr) && $stored;
+	if ($stored && ($stm->rowCount()>0 || $ptschanged)) {
 		//delete any removed questions
 		if (count($toremove)>0) {
 			$toremove = implode(',', array_map('intval', $toremove));
@@ -336,12 +336,13 @@
 
         echo md5($_REQUEST['order'] . $new_intro);
 		//echo "OK";
-	} else if ($drilljsonchanged) {
-		// itemorder/points didn't change, but the drill display names did;
-		// the hash is unchanged since it doesn't depend on drilljson
+	} else if ($stored) {
+		// only the drill display names changed, or everything was there already
 		echo md5($_REQUEST['order'] . $new_intro);
 	} else {
+		$DBH->rollBack(); // all of it or nothing, so it can be sent again
 		echo "error: not saved";
+		exit;
 	}
 	$DBH->commit();
 

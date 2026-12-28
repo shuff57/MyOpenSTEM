@@ -91,9 +91,7 @@ function stemEmptyRoster($cid, $framed)
     $byName = !empty($CFG['GEN']['stem_add_students_by_name']) && empty($_COOKIE['fromltimenu']);
     $ways = empty($_COOKIE['fromltimenu']) ? stemOtherWaysToAdd($cid) : [];
     if ($byName && !$framed) { // the page is the form of course/addstudents.php, in the same place
-        $link = array_shift($ways);
-        $out = stemNamesForm($cid) . '<p class="stem-join-instead"><a href="' . Sanitize::encodeStringForDisplay($link[0]) . '">'
-            . _('Let students join with a link instead') . '</a></p>';
+        $out = stemNamesForm($cid);
     } else {
         $out = '<section class="stem-roster-empty"><h2>' . _('No students yet') . '</h2>'
             // from a frame the names are typed in a tab of their own, which addstudents.php opens

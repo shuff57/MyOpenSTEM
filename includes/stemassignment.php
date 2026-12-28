@@ -25,45 +25,55 @@ function stemAssignmentHead($cid, $aid, $row, $here, $o = [])
     $preview = ' href="' . ($new ? "$imasroot/assess2/?$at" : "$imasroot/assessment/showtest.php?cid=" . (int) $cid . '&amp;id=' . (int) $aid)
         . '"' . $leave . '>' . _('Preview as a student') . '</a>';
 
-    $tools = [];
-    if ($new) {
-        $tools[] = ['stemstudio.php', _('Assignment studio')];
-    }
+    // what is for the students, what is for the questions, and the pages that newer ones have taken the place of
+    $students = $questions = $old = [];
     if (($row['password'] ?? '') !== '') {
-        $tools[] = ['assessonetime.php', _('One-time passwords')];
+        $students[] = ['assessonetime.php', _('One-time passwords')];
     }
-    $tools[] = [isset($CFG['GEN']['pandocserver']) || ($CFG['GEN']['pandocwasm'] ?? true) !== false ? 'printlayoutword.php' : 'printlayoutbare.php', _('Classic print layout')];
-    $tools[] = ['assessendmsg.php', _('Messages at the end')];
-    $tools[] = ['categorize.php', _('Sort questions into categories')];
-    $tools[] = ['findquestion.php', _('Find a question in this class')];
+    $students[] = ['assessendmsg.php', _('Messages at the end')];
     if ($new && $row['submitby'] == 'by_assessment') {
-        $tools[] = ['autoexcuse.php', _('Excuse by score')];
+        $students[] = ['autoexcuse.php', _('Excuse by score')];
     }
+    if ($new) {
+        $questions[] = ['stemstudio.php', _('Assignment studio')];
+    }
+    $questions[] = ['categorize.php', _('Sort questions into categories')];
+    $questions[] = ['findquestion.php', _('Find a question in this class')];
     if (empty($o['taken'])) {
-        $tools[] = ['moddataset.php', _('Open advanced question editor')];
+        $questions[] = ['moddataset.php', _('Open advanced question editor')];
     }
-    $tools[] = ['addquestions.php', _('Use the old question page')];
+    $old[] = ['addquestions.php', _('Use the old question page')];
+    $old[] = [isset($CFG['GEN']['pandocserver']) || ($CFG['GEN']['pandocwasm'] ?? true) !== false ? 'printlayoutword.php' : 'printlayoutbare.php', _('Classic print layout')];
+    $links = function ($tools) use ($at, $leave) {
+        return implode('', array_map(function ($tool) use ($at, $leave) {
+            return '<li><a href="' . $tool[0] . '?' . $at . '&amp;from=addq2"' . $leave . '>' . $tool[1] . '</a></li>';
+        }, $tools));
+    };
 
+    $steps = $draft && $here !== 'results';
+    $first = $settings = '';
+    if ($steps && $here !== 'settings') { // no tab leads there until it is assigned
+        $settings = '<li><a href="addassessment2.php?cid=' . (int) $cid . '&amp;id=' . (int) $aid . '&amp;from=addq2"' . $leave . '>' . _('Settings') . '</a></li>';
+    }
+    if (!empty($o['instructions'])) {
+        $first .= '<li><button type="button" class="linkbutton" id="add-text-button" onclick="this.closest(\'details\').open = false; addtextsegment()">' . _('Add instructions') . '</button></li>';
+    }
+    $groups = ($settings === '' ? [] : [_('This assignment') => $settings]) + [
+        _('Students') => sprintf($filled, 'li', 'stem-phone-only', '><a' . $preview . '</li>') . $links($students)
+            // wipes students' work, so it comes last
+            . (empty($o['taken']) ? '' : '<li><a class="stem-danger-link" href="addquestions2.php?' . $at . '&amp;clearattempts=ask"' . $leave . '>'
+                . _('Clear every student’s answers') . '</a></li>'),
+        _('Questions') => $first . $links($questions),
+        _('Old tools') => $links($old),
+    ];
     $out = '<div class="pagetitle stem-title-row"><h1 id="assignment-title">' . Sanitize::encodeStringForDisplay($row['name'])
         . '</h1><div class="stem-title-actions stem-beside">' . sprintf($filled, 'a', 'abutton stem-wide-only', $preview)
         . '<details class="stem-menu-button noborder"><summary>' . stemMoreDots(_('More tools for this assignment'))
-        . '</summary><div class="stem-tool-panel"><nav aria-label="' . _('More tools') . '"><h2>' . _('Tools') . '</h2><ul>'
-        . sprintf($filled, 'li', 'stem-phone-only', '><a' . $preview . '</li>');
-    $steps = $draft && $here !== 'results';
-    if ($steps && $here !== 'settings') { // no tab leads there until it is assigned
-        $out .= '<li><a href="addassessment2.php?cid=' . (int) $cid . '&amp;id=' . (int) $aid . '&amp;from=addq2"' . $leave . '>' . _('Settings') . '</a></li>';
+        . '</summary><div class="stem-tool-panel"><nav class="stem-tool-groups" aria-label="' . _('More tools') . '">';
+    foreach ($groups as $heading => $items) {
+        $out .= '<div><h2>' . $heading . '</h2><ul>' . $items . '</ul></div>';
     }
-    if (!empty($o['instructions'])) {
-        $out .= '<li><button type="button" class="linkbutton" id="add-text-button" onclick="this.closest(\'details\').open = false; addtextsegment()">' . _('Add instructions') . '</button></li>';
-    }
-    foreach ($tools as [$page, $words]) {
-        $out .= '<li><a href="' . $page . '?' . $at . '&amp;from=addq2"' . $leave . '>' . $words . '</a></li>';
-    }
-    if (!empty($o['taken'])) { // wipes students' work, so it sits with the rare tools
-        $out .= '<li><a class="stem-danger-link" href="addquestions2.php?' . $at . '&amp;clearattempts=ask"' . $leave . '>'
-            . _('Clear every student’s answers') . '</a></li>';
-    }
-    $out .= '</ul></nav>' . ($o['panel'] ?? '') . '</div></details></div></div>';
+    $out .= '</nav>' . ($o['panel'] ?? '') . '</div></details></div></div>';
 
     // the Results page says how many have finished beside its bar
     return $out . '<p class="stem-state">' . stemAssignmentState($cid, $aid, $row, $draft, $o + ['counted' => $here === 'results' && $new]) . '</p>'

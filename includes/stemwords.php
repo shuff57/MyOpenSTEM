@@ -273,14 +273,21 @@ function stemFeedbackSign($label = null)
  */
 function stemSaveBar($save = null, $button = 'type="submit"', $watch = '', $skip = '')
 {
+    return '<div class="stem-bottom-bar stem-save-bar" data-watch="' . $watch . '" data-skip="' . htmlspecialchars($skip) . '"' . stemSaveWords()
+        . '><span class="stem-save-said" role="status">' . _('No changes yet') . '</span> <button class="primary stem-at-rest" ' . $button . '>'
+        . ($save ?? _('Save')) . '</button></div><script src="' . $GLOBALS['staticroot'] . '/javascript/stem-save-bar.js?v=122910" defer></script>';
+}
+
+/** What a save bar says of each state, starting at rest: attributes for a bar, also one whose page keeps count itself. */
+function stemSaveWords()
+{
     $says = ['rest' => _('No changes yet'), 'changed' => _('Changes not saved'), 'saving' => _('Saving…'), 'saved' => '✓ ' . _('Saved'),
-        'failed' => _('Not saved. Please try again.')];
-    $html = '<div class="stem-bottom-bar stem-save-bar" data-watch="' . $watch . '" data-skip="' . htmlspecialchars($skip) . '" data-state="rest"';
+        'failed' => _('Not saved. Please try again.'), 'offline' => _('Not saved. Check your connection, then try again.')];
+    $html = ' data-state="rest"';
     foreach ($says as $state => $words) {
         $html .= ' data-' . $state . '="' . $words . '"';
     }
-    return $html . stemSignedOutWords() . '><span class="stem-save-said" role="status">' . $says['rest'] . '</span> <button class="primary stem-at-rest" ' . $button . '>'
-        . ($save ?? _('Save')) . '</button></div><script src="' . $GLOBALS['staticroot'] . '/javascript/stem-save-bar.js?v=122909" defer></script>';
+    return $html . stemSignedOutWords();
 }
 
 /** What a save bar says when the sign-in has run out: attributes for the bar. */

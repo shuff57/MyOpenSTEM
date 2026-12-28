@@ -153,7 +153,7 @@ require_once "../header.php";
                 results.innerHTML = '<ul>' + data + '</ul>';
                 resultsStatus.textContent = <?= json_encode(_('The work is listed below.'), JSON_HEX_TAG) ?>;
             }, 'html').fail(function () {
-                resultsStatus.textContent = <?= json_encode(_('That didn’t work. Try again.'), JSON_HEX_TAG) ?>;
+                resultsStatus.textContent = <?= json_encode(_('The search did not go through. Check your connection, then try again.'), JSON_HEX_TAG) ?>;
             }).always(function () {
                 searchButton.disabled = false;
                 results.setAttribute('aria-busy', 'false');

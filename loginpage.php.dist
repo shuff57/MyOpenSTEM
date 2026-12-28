@@ -56,7 +56,8 @@ if ($haslogin) {
         $loginError = _('That username and password don’t match.');
         // two short lines, so the form stays where it was; an email address typed as the username is the likeliest slip
         $loginHint = strpos(is_string($_POST['username'] ?? null) ? $_POST['username'] : '', '@') !== false
-            ? _('Your username may not be your email address.') : _('Try again, or ask your teacher to reset it.');
+            ? _('Your username may not be your email address. You can also %sreset your password%s.')
+            : _('Try again, or %sreset your password%s. Students can also ask their teacher.');
     }
 }
 
@@ -81,7 +82,7 @@ require 'header.php';
             <?php } ?>
             <?php if ($loginError !== '') { ?>
                 <p class="stem-login-error" id="stem-login-error" role="alert"><?= sprintf(Sanitize::encodeStringForDisplay($loginError), '<a href="' . $resetUrl . '">', '</a>') ?><?php
-                    if ($loginWrong) { ?><br><?= Sanitize::encodeStringForDisplay($loginHint) ?><?php } ?></p>
+                    if ($loginWrong) { ?><br><?= sprintf(Sanitize::encodeStringForDisplay($loginHint), '<a href="' . $resetUrl . '">', '</a>') ?><?php } ?></p>
             <?php } ?>
             <noscript><p class="stem-login-error"><?= _('Enable JavaScript in your browser to use this platform.') ?></p></noscript>
 
