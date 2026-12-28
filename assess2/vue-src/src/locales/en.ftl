@@ -348,6 +348,7 @@ answer-slow_checking = Slow connection. Still checking your answer. You can go o
 answer-slow_sending = Slow connection. Still sending your answer. You can go on, but keep this page open.
 answer-other_checking = Question {$n} is still being checked. What you enter here is saved after that.
 answer-other_sending = Your answer to question {$n} is still being sent. What you enter here is saved after that.
+answer-waited = { $n } seconds so far.
 answer-slow_turn_in = Slow connection. Keep this page open so your answers get through.
 answer-slow_save = Slow connection. Keep this page open. Your earlier answer is still being saved, and this one goes out right after it.
 answer-slow_save_turn_in = Slow connection. Keep this page open. Your earlier answer is still being saved.
@@ -799,6 +800,7 @@ gradebook-undo_ask = { $n ->
    [one] Undo this change? What you typed will be gone.
    *[other] Undo all { $n } changes? What you typed will be gone.
     }
+gradebook-waited = { $n } seconds so far.
 gradebook-slow = Slow connection. Your score is kept on this page until it is saved.
 gradebook-saving_score = { $n ->
    [one] Saving { $name }’s score

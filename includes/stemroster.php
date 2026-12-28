@@ -152,7 +152,7 @@ function stemRosterBar($cid, $canMessage, $anyLocked)
     $post = function ($value, $label) {
         return '<li><a href="#" onclick="postWithSelform(\'' . $value . '\');return false;">' . $label . '</a></li>';
     };
-    $out = '<div class="stem-gb-bulk stem-roster-bar" role="group" aria-label="' . _('For the ticked students') . '" hidden>'
+    $out = '<div class="stem-gb-bulk stem-roster-bar" role="group" aria-label="' . _('For the selected students') . '" hidden>'
         . '<strong role="status"><span class="stem-ticked">0</span> ' . _('selected') . '</strong>';
     if ($canMessage) {
         $out .= '<button type="button" onclick="postWithSelform(\'Message\')">' . _('Message') . '</button>';
@@ -160,7 +160,7 @@ function stemRosterBar($cid, $canMessage, $anyLocked)
     // a phone has room for two; there this one is the first in the menu
     $out .= '<button type="button" class="stem-wide-only" onclick="postWithSelform(\'Make Exception\')">' . _('Give more time') . '</button><button type="submit" formaction="newsignins.php?cid=' . intval($cid) . '">' . _('New sign-in cards') . '</button>'
         . '<span class="dropdown"><button type="button" class="dropdown-toggle" id="dropdownMenuWithsel" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">'
-        . stemMoreDots(_('More for the ticked students')) . '</button>'
+        . stemMoreDots(_('More for the selected students')) . '</button>'
         . '<ul class="dropdown-menu" role="menu" aria-labelledby="dropdownMenuWithsel">';
     $out .= str_replace('<li>', '<li class="stem-phone-only">', $post('Make Exception', _('Give more time')));
     if (!isset($CFG['GEN']['noEmailButton'])) {

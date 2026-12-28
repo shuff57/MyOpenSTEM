@@ -547,8 +547,7 @@ function stemGroupList($groups, $names, $detail, $when, $viewUrl, $scores = [], 
                     // buttons in a row with room for them, one menu on a phone
                     $row = ['uid' => $uid, 'name' => $names[$uid] ?? '', 'late' => []];
                     $time = empty($may['time']) ? '' : $may['time'] . '&uid=' . intval($uid);
-                    $out .= '<span class="stem-help-do stem-wide-only">' . stemHelpActions($GLOBALS['cid'], $row, !empty($may['message']), $time) . '</span>'
-                        . '<span class="stem-row-act stem-phone-only">' . stemHelpActions($GLOBALS['cid'], $row, !empty($may['message']), $time, true) . '</span>';
+                    $out .= '<span class="stem-help-do">' . stemHelpActions($GLOBALS['cid'], $row, !empty($may['message']), $time) . '</span>';
                 } else if (!empty($when[$uid])) {
                     $out .= ' <span class="stem-who-when">' . sprintf(_('Turned in %s'), stemDate($when[$uid])) . '</span>';
                 }
@@ -770,9 +769,8 @@ function stemHelpWhy($row)
 /**
  * "Message" and "Give more time", the two things to do for a student who is behind
  * @param string $moreTime where "Give more time" goes, when not to the student's late work in the whole class
- * @param bool   $menu     behind the row's three dots, not as buttons
  */
-function stemHelpActions($cid, $row, $canMessage, $moreTime = '', $menu = false)
+function stemHelpActions($cid, $row, $canMessage, $moreTime = '')
 {
     $does = [];
     if ($canMessage) {
@@ -785,14 +783,12 @@ function stemHelpActions($cid, $row, $canMessage, $moreTime = '', $menu = false)
     if ($moreTime !== '') {
         $does[] = [$moreTime, _('Give more time')];
     }
-    $menu = $menu && count($does) > 1; // one thing to do needs no menu
     $out = '';
     foreach ($does as [$url, $words]) {
-        $out .= ($menu ? '<li><a' : '<a class="abutton"') . ' href="' . Sanitize::encodeStringForDisplay($url) . '">' . $words
-            . '<span class="sr-only"> ' . Sanitize::encodeStringForDisplay($row['name']) . '</span></a>' . ($menu ? '</li>' : '');
+        $out .= '<a class="abutton" href="' . Sanitize::encodeStringForDisplay($url) . '">' . $words
+            . '<span class="sr-only"> ' . Sanitize::encodeStringForDisplay($row['name']) . '</span></a>';
     }
-    return $out === '' || !$menu ? $out : '<details class="stem-menu-button noborder"><summary>' . stemMoreDots(sprintf(_('More for %s'), $row['name'])) . '</summary>'
-        . '<div class="stem-tool-panel"><ul>' . $out . '</ul></div></details>';
+    return $out;
 }
 
 /**
@@ -865,17 +861,30 @@ function stemAssignedNotice($cid, $aid, $items, $noStudents = false)
         $out .= '<p>' . $more . '</p>';
     }
     if ($noStudents) {
-        $out .= '<p class="stem-done-next"><a class="abutton primary" href="addstudents.php?cid=' . (int) $cid . '">' . _('Add students') . '</a> '
-            . stemSetupSaid(2) . '</p>';
+        $out .= '<p class="stem-done-next"><a class="abutton primary" href="addstudents.php?cid=' . (int) $cid . '">' . _('Add students') . '</a></p>'
+            . stemSetupSaid([false, true, true]);
     }
     return $out . '</div>';
 }
 
-/** "Setup: 2 of 3 done" and its bar, beside the button for what is left of stemSetupSteps */
-function stemSetupSaid($did)
+/**
+ * The steps of stemSetupSteps in one row, on a page that has just finished one of them: which are done and which is next.
+ * @param array $done true or false for each step
+ */
+function stemSetupSaid($done)
 {
-    return '<span class="stem-setup-said">' . sprintf(_('Setup: %1$d of %2$d done'), $did, 3)
-        . '<span class="stem-bar" aria-hidden="true"><span style="inline-size:' . round(100 * $did / 3) . '%"></span></span></span>';
+    $next = array_search(false, $done, true);
+    $out = '<ol class="stem-steps stem-steps-line" aria-label="' . _('Setting up this class') . '">';
+    foreach (stemSetupNames() as $i => $name) {
+        $out .= '<li' . ($done[$i] ? ' class="done"' : ($i === $next ? ' aria-current="step"' : '')) . '><span class="stem-step-mark" aria-hidden="true">'
+            . ($i + 1) . '</span> <strong>' . $name . '</strong>' . ($done[$i] ? '<span class="sr-only"> ' . _('done') . '</span>' : '') . '</li>';
+    }
+    return $out . '</ol>';
+}
+
+function stemSetupNames()
+{
+    return [_('Add students'), _('Make an assignment'), _('Assign it to students')];
 }
 
 /**
@@ -888,12 +897,13 @@ function stemSetupSteps($cid, $students, $newAssignmentUrl)
     $stm = $DBH->prepare('SELECT COUNT(*),SUM(avail>0),MAX(IF(avail=0,id,0)) FROM imas_assessments WHERE courseid=?');
     $stm->execute([$cid]);
     [$made, $shown, $draft] = $stm->fetch(PDO::FETCH_NUM);
+    [$add, $make, $assign] = stemSetupNames();
     return [
-        ['name' => _('Add students'), 'done' => $students > 0,
+        ['name' => $add, 'done' => $students > 0,
             'url' => 'addstudents.php?cid=' . (int) $cid, 'button' => _('Add students'), 'how' => ''],
-        ['name' => _('Make an assignment'), 'done' => $made > 0,
+        ['name' => $make, 'done' => $made > 0,
             'url' => $newAssignmentUrl, 'button' => _('New assignment'), 'how' => ''],
-        ['name' => _('Assign it to students'), 'done' => $shown > 0,
+        ['name' => $assign, 'done' => $shown > 0,
             'url' => $draft > 0 ? 'addquestions2.php?cid=' . (int) $cid . '&aid=' . (int) $draft : '',
             'button' => _('Finish and assign'), 'how' => _('After step 2')],
     ];
@@ -903,9 +913,9 @@ function stemSetupSteps($cid, $students, $newAssignmentUrl)
  * The setup steps as numbered rows. The one to do now is its button and nothing else; a step that is done has a tick.
  * @param string $root   path from the page to the course folder
  * @param string $filled ' primary' when that button may be the page's filled one
- * @param bool   $later  steps after the current one show their button too, or why they have none yet
+ * Later steps show their button too, or why they have none yet.
  */
-function stemSetupRows($steps, $root, $filled = ' primary', $later = true)
+function stemSetupRows($steps, $root, $filled = ' primary')
 {
     $out = '<ol class="stem-setup-rows">';
     $current = true;
@@ -915,7 +925,7 @@ function stemSetupRows($steps, $root, $filled = ' primary', $later = true)
         if ($step['done'] || !$current) {
             $out .= '<span class="stem-step-name">' . $step['name'] . ($step['done'] ? '<span class="sr-only"> ' . _('done') . '</span>' : '') . '</span>';
         }
-        if (!$step['done'] && ($current || $later)) {
+        if (!$step['done']) {
             $out .= $step['url'] === '' ? ' <span class="stem-step-said">' . $step['how'] . '</span>'
                 : ' <a class="abutton' . ($current ? $filled : '') . '" href="' . Sanitize::encodeStringForDisplay($root . $step['url']) . '">' . $step['button'] . '</a>';
         }

@@ -75,7 +75,6 @@ body:has(.stem-home) {
 
 .stem-home .block h2 {
     margin: 0;
-    font-size: 1.25rem;
 }
 
 .stem-home .stem-course-list-heading {
@@ -169,7 +168,6 @@ body:has(.stem-home) {
 }
 
 .stem-home .courselist .stem-bar {
-    max-inline-size: 20rem;
     margin-block: .5rem 0;
 }
 

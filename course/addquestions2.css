@@ -400,9 +400,19 @@ td.qinassess .stem-added {
     width: 2.75rem;
     text-align: end;
 }
-/* a library's name over its questions */
-.stem-pick td[colspan] {
+/* a library's name over its questions, and their type over each kind of them */
+.stem-pick :is(td, th)[colspan] {
     width: auto;
+}
+.stem-paper-shell .midwrapper .stem-pick > tbody > tr.stem-group > th {
+    padding-block: 1.25rem .35rem;
+    border-inline: 0;
+    background: none;
+    text-align: start;
+    cursor: default;
+}
+.stem-pick:has(tr.stem-group) .stem-qtype {
+    display: none;
 }
 #myTable.stem-pick {
     margin-block-start: .75rem;
@@ -462,11 +472,6 @@ td.qinassess .stem-added {
         margin-inline: calc(-1 * var(--stem-card-pad, 1rem));
         padding-inline: var(--stem-card-pad, 1rem);
     }
-    /* one line, so the bar is as tall with a tick as without */
-    .stem-paper-shell .midwrapper #addbar.stem-save-bar > .stem-save-said {
-        flex: 0 1 auto;
-        margin-inline-end: auto;
-    }
     .stem-paper-shell .midwrapper #addbar > #stem-tick-first {
         display: none;
     }
@@ -512,6 +517,9 @@ td.qinassess .stem-added {
     }
     .teacher-authoring .questions-in-assessment > thead th:has(#defpts) > :is(br, .stem-qpts-head) {
         display: none;
+    }
+    .teacher-authoring .stem-pick > tbody > tr.stem-group.stem-group {
+        display: block;
     }
     .teacher-authoring :is(.stem-pick, .questions-in-assessment) > tbody > tr {
         display: grid;

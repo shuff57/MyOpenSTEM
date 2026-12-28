@@ -30,6 +30,7 @@
 
     /* The frame every signed-in screen shares; myopenstem-frame.css puts these to work. */
     --stem-column: 60rem;
+    --stem-reading: 45rem; /* a list or a form: a button is never far from the words it is for */
     --stem-title-size: 2rem;
     --stem-control-height: 2.75rem;
     --stem-control-row-height: 2.25rem;
@@ -92,9 +93,8 @@
     list-style: none;
 }
 
-/* ---- The save bar, for every theme: at the foot of the window, with what is not saved, or that nothing is, at its
-   left, the button, then Undo. javascript/stem-save-bar.js asks before the page is left.
-   .stem-save-first, for a job where every page is saved in turn, has the button first. ---- */
+/* ---- The save bar, for every theme: at the foot of the window, with the button at its left edge, Undo or Skip after
+   it, then what is not saved, or that nothing is. javascript/stem-save-bar.js asks before the page is left. ---- */
 .stem-save-bar {
     position: sticky;
     inset-block-end: 0;
@@ -110,6 +110,10 @@
     border-block-start: 1px solid var(--stem-border);
     background: var(--stem-paper);
     color: var(--stem-ink);
+}
+
+.stem-save-bar > .stem-save-said {
+    order: 2;
 }
 
 /* one with nothing to say yet */
@@ -186,7 +190,7 @@ html:has(:is(.stem-save-bar, .stem-bottom-bar):not([hidden])) {
     display: block;
 }
 
-:is(.stem-help, .stem-work-past, .stem-other-ways) > summary > h2 {
+:is(.stem-help, .stem-fold-group, .stem-other-ways) > summary > h2 {
     display: inline;
 }
 

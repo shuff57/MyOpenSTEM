@@ -788,6 +788,7 @@ answer-slow_checking = Langsame Verbindung. Deine Antwort wird noch geprüft. Du
 answer-slow_sending = Langsame Verbindung. Deine Antwort wird noch gesendet. Du kannst weitermachen, aber lass diese Seite offen.\r
 answer-other_checking = Frage {$n} wird noch geprüft. Was du hier eingibst, wird danach gespeichert.\r
 answer-other_sending = Deine Antwort auf Frage {$n} wird noch gesendet. Was du hier eingibst, wird danach gespeichert.\r
+answer-waited = Bisher { $n } Sekunden.\r
 answer-slow_turn_in = Langsame Verbindung. Lass diese Seite offen, damit deine Antworten ankommen.\r
 answer-slow_save = Langsame Verbindung. Lass diese Seite offen. Deine frühere Antwort wird noch gespeichert, diese wird gleich danach gesendet.\r
 answer-slow_save_turn_in = Langsame Verbindung. Lass diese Seite offen. Deine frühere Antwort wird noch gespeichert.\r

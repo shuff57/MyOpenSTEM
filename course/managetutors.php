@@ -211,7 +211,7 @@ foreach ($tutorlist as $tutor) {
 	</form>
 
 <?php
-	echo '<p>'._('To add a tutor: they join as a student, then you tick them on the Students page and choose Add as tutor.').'</p>';
+	echo '<p>'._('To add a tutor: they join as a student, then you check their box on the Students page and choose Add as tutor.').'</p>';
 	echo '<p>'._('Students can write to a tutor only if this class lets them write to teachers.').'</p>';
 	require_once "../footer.php";
 ?>

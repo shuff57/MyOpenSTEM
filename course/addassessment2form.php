@@ -188,6 +188,10 @@ $vueData = array(
 		<label v-for="type in types" :key="type.value"><input type="radio" v-model="subtype" :value="type.value">
 			<span><strong>{{ type.name }}</strong> <span class="stem-type-note">{{ type.note }}</span> <span class="stem-type-note" v-if="type.more">{{ type.more }}</span></span></label>
 	</div>
+	<div class="stem-takes" v-if="takesHere">
+		<label class="form" for="defregens"><?php echo _('Times they can take it'); ?></label>
+		<span class="formright"><input type="number" min="1" max="999" id="defregens" name="defregens" v-model.number="defregens"></span><br class="form">
+	</div>
 	<?php if (!$vueData['datesbylti']) { ?>
 	<span class="form"><label for="duedate"><?php echo _('Due'); ?></label> <span class="stem-weekday" data-stem-weekday="duedate" aria-live="polite"></span></span>
 	<span class="formright stem-date-time">
@@ -321,10 +325,11 @@ $vueData = array(
 				</span><br class=form />
 			</div>
 
-			<div v-show="subtype != 'drill'">
+			<div v-show="subtype != 'drill' && !(takesHere && defregens <= 1)">
 				<span class=form><?php echo _('Versions');?></span>
 				<span class=formright>
 
+					<template v-if="!takesHere">
 					<label for="defregens" v-show="subtype == 'by_question'">
 						<?php echo _('Number of versions for each question');?>
 					</label>
@@ -333,8 +338,9 @@ $vueData = array(
 					</label>
 					<input type=number min=1 max=999 size=3 id="defregens"
 						name="defregens" v-model.number="defregens" />
+					</template>
 					<span v-if="defregens > 1">
-						<br/>
+						<br v-if="!takesHere"/>
 						<?php echo _('With a penalty of');?>
 						<label><input type=number min=0 max=100 size=3 id="defregenpenalty"
 							name="defregenpenalty" v-model.number="defregenpenalty" />%
@@ -935,25 +941,22 @@ const { createApp } = Vue;
 createApp({
   data: function() { return <?php echo json_encode($vueData, JSON_INVALID_UTF8_IGNORE); ?>;},
   computed: {
+		// a new quiz has how often it can be taken right under its type, not in More settings
+		takesHere: function() {
+			return <?= $isNewAssessment ? 'true' : 'false' ?> && this.subtype == 'by_assessment' && this.copyfrom == 0;
+		},
 		// what a student does in each type; the numbers stand in More settings (facts). Drill practice is chosen there
 		types: function() {
 			// homework that gives new versions always shows scores as it goes (showscoresOptions)
 			var checks = this.defregens > 1 || this.showscores != 'none';
 			var tries = this.defattempts == 1 ? '<?php echo _('One try for each question.'); ?>'
 				: '<?php echo _('%d tries for each question.'); ?>'.replace('%d', this.defattempts);
-			// a quiz with more than one try always shows scores as it goes (showscoresOptions)
-			var shown = {
-				during: '<?php echo _('They see right or wrong as they go.'); ?>',
-				at_end: '<?php echo _('They see scores once they turn it in.'); ?>',
-				total: '<?php echo _('They see only a total, once they turn it in.'); ?>',
-				none: '<?php echo _('They see no scores.'); ?>'
-			}[this.defattempts > 1 ? 'during' : this.showscores];
 			var takes = this.defregens == 1 ? '<?php echo _('They can take it once.'); ?>'
 				: '<?php echo _('They can take it up to %d times.'); ?>'.replace('%d', this.defregens);
 			var types = [
 				{ value: 'by_question', name: '<?php echo _('Homework'); ?>', note: checks ? '<?php echo _('Students check each answer as they go.'); ?>'
 					: '<?php echo _('Students send in each answer as they go. They see no scores.'); ?>', more: tries },
-				{ value: 'by_assessment', name: '<?php echo _('Quiz'); ?>', note: '<?php echo _('Students answer everything, then turn it in.'); ?>', more: shown + ' ' + takes },
+				{ value: 'by_assessment', name: '<?php echo _('Quiz'); ?>', note: '<?php echo _('Students answer everything, then turn it in.'); ?>', more: takes },
 			];
 			if (this.subtype == 'drill') {
 				types.push({ value: 'drill', name: '<?php echo _('Drill'); ?>', note: '<?php echo _('Questions keep coming until the student reaches the goal.'); ?>' });

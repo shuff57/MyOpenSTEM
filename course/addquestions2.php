@@ -428,12 +428,12 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=10\"></script>";
     }
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261230\"></script>";
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=122903\"></script>";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=123001\"></script>";
     $placeinhead .= "<script src=\"$staticroot/javascript/stem-save-bar.js?v=122910\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=122902\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122902\" type=\"text/css\" />";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=123001\" type=\"text/css\" />";
     if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
         $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122903\" type=\"text/css\" />";
     }
@@ -703,7 +703,7 @@ if ($overwriteBody==1) {
 <?php
     echo '<p id="noqs" class="no-questions"'. (count($jsarr)==0?'':' style="display:none;"') . '>';
     echo _('This assignment has no questions yet.');
-    echo !$beentaken ? ' ' . _('Tick questions in the library below, or write your own.') : '';
+    echo !$beentaken ? ' ' . _('Check questions in the library below, or write your own.') : '';
     echo '</p>';
         
 ?>
@@ -805,7 +805,7 @@ if ($overwriteBody==1) {
 	require_once('../includes/questionsearch.php');
 	outputSearchUI($searchtype, $searchterms, $search_results, 'addquestions', false);
 ?>
-<p class="stem-pick-hint"><?= _('Tick questions to add them') ?><?php if ($aver > 1) { ?><?= _(', or') ?> <a href="#quick-question"><?= _('write your own question') ?></a><?php } ?>.</p>
+<p class="stem-pick-hint"><?= _('Check questions to add them') ?><?php if ($aver > 1) { ?><?= _(', or') ?> <a href="#quick-question"><?= _('write your own question') ?></a><?php } ?>.</p>
 
 <form id="selq">
 	<table cellpadding="5" id="myTable" class="gb potential-question-list stem-pick" style="clear:both; position:relative;" tabindex="-1">
@@ -842,7 +842,7 @@ if ($overwriteBody==1) {
         </ul>
     </div>
     <a class="abutton primary" id="stem-next-assign" href="#stem-assign" hidden><?= _('Next: assign') ?></a>
-    <span id="stem-tick-first"><?= _('Tick a question first') ?></span>
+    <span id="stem-tick-first"><?= _('Check a question first') ?></span>
     <button type="button" class="linkbutton" id="stem-tick-none" onclick="stemTick(false)" hidden><?= _('Clear') ?></button>
 </div>
 

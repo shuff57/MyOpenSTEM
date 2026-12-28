@@ -72,6 +72,11 @@ def plain(locator):
     return re.sub("[" + chr(0x2068) + chr(0x2069) + "]", "", locator.inner_text())
 
 
+def next_student(page, name):
+    """Waits until the page's title is there and names somebody else: while the next page loads it has no title at all."""
+    page.wait_for_function("name => { const said = document.querySelector('h1')?.textContent.trim(); return !!said && said !== name; }", arg=name)
+
+
 def restore():
     subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
 
@@ -947,7 +952,7 @@ COVERED = """root => [...root.querySelectorAll('a[href], button, summary')].filt
 
 
 def check_own_grades(browser):
-    """A student's own grades: what is missing, then what is to do, then what is done, each with its next step."""
+    """A student's own grades: what is to do, then what is missing, then what is done, each with its next step."""
     for size in SIZES:
         context, page = open_page(browser, size, "jprice")
         go(page, "/course/gradebook.php?cid=1")
@@ -955,8 +960,8 @@ def check_own_grades(browser):
         rows.first.wait_for()
         said = [[row.locator("th").inner_text().strip(), *[" ".join(re.findall(r"\S+", text)[:4]) for text in
                  row.locator(".stem-next > :is(a, button)").evaluate_all("all => all.map(a => a.firstChild.textContent)")]] for row in rows.all()]
-        assert said == [["Explain your reasoning", "Ask for more time", "Practice"], ["Slope and intercept quiz", "Start"],
-                        ["Inequalities homework", "Start"], ["Linear equations practice", "Read feedback"]], (size, said)
+        assert said == [["Slope and intercept quiz", "Start"], ["Inequalities homework", "Start"],
+                        ["Explain your reasoning", "Ask for more time", "Practice"], ["Linear equations practice", "Read feedback"]], (size, said)
         for button in rows.locator(".stem-practice").all():
             assert button.bounding_box()["height"] >= 44, "%s: %s is a small target" % (size, button.inner_text())
         box = page.locator(".stem-sofar-box")
@@ -969,7 +974,7 @@ def check_own_grades(browser):
         rows.nth(3).get_by_role("link", name="Read feedback").click()
         page.locator("#qwrap4 .gb-teachersaid").wait_for()
         go(page, "/course/gradebook.php?cid=1")
-        assert "aid=3" in rows.nth(1).get_by_role("link", name="Start").get_attribute("href")
+        assert "aid=3" in rows.nth(0).get_by_role("link", name="Start").get_attribute("href")
         go(page, "/index.php")
         assert page.locator("h1").inner_text() == "To do", page.locator("h1").inner_text()
         assert page.locator(".stem-state").inner_text() == "2 assignments, all due in the next 7 days", page.locator(".stem-state").inner_text()
@@ -2207,7 +2212,7 @@ def check_review_bar(browser):
             box.fill("5")
             page.get_by_role("link", name="Next student").click()
             ask.get_by_role("button", name="Save").click()
-            page.wait_for_function("document.querySelector('h1').textContent !== 'Devon Brooks'")
+            next_student(page, "Devon Brooks")
             assert "uid=6" not in page.url and record(1, 6)[0] == 15, record(1, 6)[0]
             # an emptied box takes the teacher's score away again, and one that never had one shows what it had
             go(page, screen)
@@ -2282,7 +2287,7 @@ def check_student_page(browser):
             assert page.locator("#qform input[type=checkbox]:visible").count() == 0, "Done leaves the boxes"
             page.get_by_role("button", name="Next student").click()
             page.wait_for_url("**stu=*")
-            page.wait_for_function("document.querySelector('h1').textContent !== 'Devon Brooks'")
+            next_student(page, "Devon Brooks")
             context.close()
     finally:
         restore()
@@ -2495,7 +2500,7 @@ def check_add_students(browser):
         names = page.get_by_label("Type or paste")
         assert "Mia" in names.input_value() and "First name" not in names.input_value(), names.input_value()
         chosen.set_input_files({"name": "names.xlsx", "mimeType": "application/zip", "buffer": b"PK\x03\x04"})
-        page.get_by_role("alert").filter(has_text="not a .csv file").wait_for()
+        page.get_by_role("alert").filter(has_text="That file can’t be read here.").wait_for()
         assert "Mia" in names.input_value(), "a file that cannot be read empties the box"
         assert overflow(page) <= 0
 
@@ -2574,9 +2579,13 @@ def check_create_assignment(browser):
             assert facts.locator("li").all_inner_texts() == ["Tries for each question: 3", "Times they can take it: 20", "Scores shown: after each try",
                                                              "Correct answer shown: after the last try"], facts.inner_text()
             assert "Students answer everything, then turn it in." in quiz.inner_text(), quiz.inner_text()
-            assert "They see right or wrong as they go. They can take it up to 20 times." in quiz.inner_text(), quiz.inner_text()
+            assert "They can take it up to 20 times." in quiz.inner_text(), quiz.inner_text()
+            takes = page.get_by_label("Times they can take it")
+            assert takes.count() == 1 and takes.input_value() == "20", "the number of times is not under Type, or not the default"
+            assert 0 < takes.bounding_box()["y"] - quiz.bounding_box()["y"] - quiz.bounding_box()["height"] < 80, "it is not right under Type"
             homework.click()
             page.wait_for_function("!/take it/.test(document.querySelector('.stem-type-facts').innerText)")
+            assert not takes.is_visible(), "homework asks how often it can be taken"
             assert "Students check each answer as they go." in homework.inner_text(), homework.inner_text()
             assert "3 tries for each question." in homework.inner_text(), homework.inner_text()
             later = size == "laptop"
@@ -2639,7 +2648,7 @@ def check_question_picker(browser):
             go(page, "/course/addassessment2.php?cid=2&block=0")
             page.get_by_label("Assignment name").fill("Friday practice")
             page.get_by_role("button", name="Next: pick questions").first.click()
-            rows = page.locator("#selq tbody tr")
+            rows = page.locator("#selq tbody tr:not(.stem-group)")
             rows.first.wait_for()
             boxes = page.locator("#selq tbody input[type=checkbox]")
             assert boxes.first.bounding_box()["y"] < min(SIZES[size][1], 800), "%s: %s" % (size, boxes.first.bounding_box())
@@ -2668,7 +2677,7 @@ def check_question_picker(browser):
             assert overflow(page) <= 0, size
             page.locator("#search").fill("tickets")
             page.get_by_role("button", name="Search", exact=True).click()
-            page.wait_for_function("document.querySelectorAll('#selq tbody tr').length < 5")
+            page.wait_for_function("document.querySelectorAll('#selq tbody tr:not(.stem-group)').length < 5")
             assert "movie tickets" in rows.first.inner_text(), rows.first.inner_text()
             context.close()
 
@@ -2696,7 +2705,7 @@ def check_question_picker(browser):
                 "%s: searching added questions" % size
             page.get_by_role("button", name="Search", exact=True).click()
             ask.get_by_role("button", name="Leave them out").click()
-            page.wait_for_function("document.querySelectorAll('#selq tbody tr').length < 5")
+            page.wait_for_function("document.querySelectorAll('#selq tbody tr:not(.stem-group)').length < 5")
             assert database(ask=holds) == before, "%s: searching added questions" % size
             context.close()
     finally:
@@ -2949,23 +2958,26 @@ def check_join_class(browser):
             go(page, "/forms.php?action=enroll")
             assert page.locator("h1").inner_text() == "Join your class" and page.locator(".stem-workspace-bar a", has_text="Home").is_visible(), \
                 "the page does not say what it is, or has no way back"
-            assert page.get_by_label("Class key").is_visible(), "the class key box is hidden"
-            page.get_by_label("Class ID").fill(cid)
+            assert not page.get_by_label("Class key").is_visible(), "a box is there before anyone needs it"
+            page.get_by_label("Class code or link").fill(cid)
+            assert page.get_by_label("Class key").is_visible(), "a class ID needs its key, and there is no box for it"
             page.get_by_label("Class key").fill(key)
             page.get_by_role("button", name="Join class").click()
             page.get_by_role("alert").filter(has_text=said).wait_for()
-            assert page.get_by_label("Class ID").input_value() == cid and overflow(page) <= 0, said
-            assert page.locator("#cid[aria-invalid=true]").count() == page.locator("#ekey[aria-invalid=true]").count() == 1, \
-                "the typo can be in either box, and one is not marked"
+            assert page.get_by_label("Class code or link").input_value() == cid and overflow(page) <= 0, said
+            assert page.locator("#ekey[aria-invalid=true]").count() == 1 and page.locator("#cid[aria-invalid]").count() == 0, \
+                "the key is the box to look at, and it is not the one that is marked"
+            line = page.locator("#cid-compare")
+            assert line.is_visible() and cid in line.inner_text(), "nothing says that the ID can be the wrong one too"
             assert page.get_by_role("link", name="Grades").count() == 0, "class tabs before joining"
         page.get_by_label("Class key").fill("river42")
         page.get_by_role("button", name="Join class").click()
         page.wait_for_url("**/course/course.php?cid=1*")  # straight to the class, which says so once
-        page.get_by_text("You’re in.").wait_for()
+        page.get_by_text(re.compile("You joined Algebra 1 - Period 3\\.$")).wait_for()
         assert "Algebra 1 - Period 3" in page.locator("h1").inner_text(), "nothing names the class that was joined"
         # what was due before is out of the way, and not counted against someone new
         done = page.locator(".stem-todo-progress")
-        assert re.fullmatch(r"✓\s*You’re in\.\s*0 of 2 done", done.inner_text().strip()), done.inner_text()
+        assert re.fullmatch(r"✓\s*You joined Algebra 1 - Period 3\.\s*0 of 2 done", done.inner_text().strip()), done.inner_text()
         due = page.locator(".stem-todo").first.bounding_box()["y"]
         old = page.locator("details.stem-before")
         assert old.locator("summary").inner_text().strip() == "Due before you joined (2)" and old.get_attribute("open") is None
@@ -2977,13 +2989,13 @@ def check_join_class(browser):
         assert done.inner_text().strip() == "0 of 2 done", done.inner_text()
         assert abs(page.locator(".stem-todo").first.bounding_box()["y"] - due) < 1, "the work moves once the message has gone"
         go(page, "/forms.php?action=enroll")
-        page.get_by_label("Class ID").fill("1")
+        page.get_by_label("Class code or link").fill("1")
         page.get_by_label("Class key").fill("river42")
         page.get_by_role("button", name="Join class").click()
         page.get_by_text("You are already in this class.").wait_for()
         assert "Algebra 1 - Period 3" in page.locator("h1").inner_text()
         go(page, "/forms.php?action=enroll")
-        page.get_by_label("Class ID").fill(" " + BASE + "/directaccess.php?cid=1&ekey=river42 ")
+        page.get_by_label("Class code or link").fill(" " + BASE + "/directaccess.php?cid=1&ekey=river42 ")
         page.get_by_role("button", name="Join class").click()
         page.get_by_text("You are already in this class.").wait_for()
         assert "Algebra 1 - Period 3" in page.locator("h1").inner_text()
@@ -2997,19 +3009,19 @@ def check_join_class(browser):
         assert page.locator("h1").inner_text() == "Join your class", page.locator("h1").inner_text()
         for key, said in (("", no_key % 1), ("river24", bad_key % 1)):
             go(page, "/index.php")
-            page.get_by_label("Class ID").fill("1")
+            page.get_by_label("Class code or link").fill("1")
             page.get_by_label("Class key").fill(key)
             page.get_by_label("Class key").press("Enter")
             page.get_by_role("alert").filter(has_text=said).wait_for()
             assert page.locator("#ekey[aria-invalid=true]").count() == 1, "the wrong box is not marked"
             assert int(database(ask=joined)[0][0]) == 0, "joined without the class key"
         go(page, "/index.php")
-        page.get_by_label("Class ID").fill(BASE + "/join.php?cid=1&ekey=river42")
-        assert page.get_by_label("Class ID").input_value() == "1", "a pasted link stays a link"
+        page.get_by_label("Class code or link").fill(BASE + "/join.php?cid=1&ekey=river42")
+        assert page.get_by_label("Class code or link").input_value() == "1", "a pasted link stays a link"
         assert page.get_by_label("Class key").input_value() == "river42", "a pasted link's key is lost"
-        page.get_by_label("Class ID").press("Enter")
+        page.get_by_label("Class code or link").press("Enter")
         page.wait_for_url("**/course/course.php?cid=1*")
-        page.get_by_text("You’re in.").wait_for()
+        page.get_by_text(re.compile("You joined Algebra 1 - Period 3\\.$")).wait_for()
         assert "Algebra 1 - Period 3" in page.locator("h1").inner_text()
         assert int(database(ask=joined)[0][0]) == 1
         context.close()
@@ -3031,20 +3043,20 @@ def check_join_self_study(browser):
             choose, join = page.get_by_label("Choose a class"), page.get_by_role("button", name="Join class")
             note = page.locator("#selfenrollwarn")
             assert join.count() == 1 and join.is_visible(), size + ": nothing to press"
-            assert page.get_by_label("Class ID").is_visible() and note.inner_text() == "", size
+            assert page.get_by_label("Class code or link").is_visible() and note.inner_text() == "", size
             choose.select_option(label="Algebra 1 - Period 5")
             assert "independent practice" in note.inner_text(), size + ": nothing says what a self-study course is"
-            assert not page.get_by_label("Class ID").is_visible() and not page.get_by_label("Class key").is_visible(), size
+            assert not page.get_by_label("Class code or link").is_visible() and not page.get_by_label("Class key").is_visible(), size
             assert join.is_visible() and overflow(page) <= 0, size + ": nothing to press once a course is chosen"
             choose.select_option(label="Join with a class ID")
-            assert page.get_by_label("Class ID").is_visible() and note.inner_text() == "" and join.is_visible(), size
-            page.get_by_label("Class ID").fill("1")
+            assert page.get_by_label("Class code or link").is_visible() and note.inner_text() == "" and join.is_visible(), size
+            page.get_by_label("Class code or link").fill("1")
             page.get_by_label("Class key").fill("river24")
             join.click()
             page.get_by_role("alert").filter(has_text="That key doesn’t match class 1.").wait_for()
             choose.select_option(label="Algebra 1 - Period 5")
             join.click()
-            page.get_by_text("You’re in.").wait_for()
+            page.get_by_text(re.compile("You joined Algebra 1 - Period 5\\.$")).wait_for()
             assert "Algebra 1 - Period 5" in page.locator("h1").inner_text()
             context.close()
     finally:
@@ -3083,7 +3095,7 @@ def check_join_link(browser):
     link = BASE + "/join.php?cid=2&ekey=maple57"
 
     def filled_in(page, name):
-        assert page.get_by_label("Class ID").input_value() == "2", name + ": the class ID was lost"
+        assert page.get_by_label("Class code or link").input_value() == "2", name + ": the class ID was lost"
         assert page.get_by_label("Class key").input_value() == "maple57", name + ": the class key was lost"
         assert overflow(page) <= 0, name
 
@@ -3105,7 +3117,7 @@ def check_join_link(browser):
         other, new = open_page(browser, "phone", "kmorgan")
         for blank in ("", " "):
             go(new, "/forms.php?action=enroll")
-            new.get_by_label("Class ID").fill("2")
+            new.get_by_label("Class code or link").fill("2")
             new.get_by_label("Class key").fill(blank)
             new.get_by_role("button", name="Join class").click()
             new.get_by_role("alert").filter(has_text="didn’t work without a class key").wait_for()
@@ -3131,7 +3143,7 @@ def check_join_link(browser):
         page.get_by_role("button", name="Join class").wait_for()
         filled_in(page, "signed out")
         page.get_by_role("button", name="Join class").click()
-        page.get_by_text("You’re in.").wait_for()
+        page.get_by_text(re.compile("You joined Algebra 1 - Period 5\\.$")).wait_for()
         assert "Algebra 1 - Period 5" in page.locator("h1").inner_text()
         context.close()
 
@@ -3173,7 +3185,7 @@ def check_roster(browser):
             "...[...row.cells].slice(2).map(cell => cell.innerText)])")}
         assert rows["Sam Whitfield"][3].strip() == "2 missing" and rows["Maya Chen"][3].strip() == "None", rows
         for name, row in rows.items():
-            grade = row[2].replace("so far", "").strip()
+            grade = re.sub(r"\d+ to grade", "", row[2]).strip()
             assert totals[name] == grade, "%s: %s here, %s in the gradebook" % (name, grade, totals[name])
         page.get_by_role("button", name="Missing").click()
         assert "Whitfield" in page.locator("#myTable tbody tr").first.inner_text(), "Missing does not start with the most"
@@ -4153,7 +4165,7 @@ def check_phone_layout(browser):
         page.locator("#selq tbody input[type=checkbox]").last.check()
         page.wait_for_timeout(500)
         add = page.get_by_role("button", name="Add 1 question")
-        for row in (page.locator("#selq tbody tr").first, page.locator("#selq tbody input[type=checkbox]").last):
+        for row in (page.locator("#selq tbody tr:not(.stem-group)").first, page.locator("#selq tbody input[type=checkbox]").last):
             row.scroll_into_view_if_needed()
             box = add.bounding_box()
             assert 0 <= box["y"] and box["y"] + box["height"] <= 844, "the add button does not stay on the screen: %s" % box
@@ -4828,7 +4840,7 @@ def check_wait_says_what_is_true(browser):
 
 
 def check_tried_work_shows(browser):
-    """An answer nobody has marked yet has a mark that is no tick, a wrong try shows on the bar, and a button that waits
+    """An answer nobody has marked yet has a mark that is no tick, a wrong try is told in words and not on the bar, and a button that waits
     for a new answer is as grey as one that is off."""
     try:
         for size, student in (("phone", "jprice"), ("laptop", "abello")):  # neither has started either of the two
@@ -4842,7 +4854,7 @@ def check_tried_work_shows(browser):
             answer_button(page).click()
             page.locator(".scoreresult", has_text="Not right yet").wait_for()
             page.wait_for_timeout(400)
-            assert abs(sum(bar.evaluate(widths)) - 1 / 3) < .02, "%s: the try is not on the bar %s" % (size, bar.evaluate(widths))
+            assert sum(bar.evaluate(widths)) == 0, "%s: a wrong try fills the bar %s" % (size, bar.evaluate(widths))
             assert bar.get_attribute("aria-valuenow") == said_before == "0", "a wrong answer counts as done"
             colours = bar.evaluate("e => [e, e.lastElementChild].map(one => getComputedStyle(one).backgroundColor)")
             assert colours[0] != colours[1], colours
@@ -4990,6 +5002,8 @@ def check_player_for_a_finger(browser):
                     page.locator(".scoreresult", has_text="Not right yet").wait_for()
                     skip, ask = page.get_by_role("link", name=WAY_ON).bounding_box(), page.get_by_role("link", name="Ask your teacher").bounding_box()
                     assert ask["y"] - skip["y"] - skip["height"] >= 8 and ask["height"] >= 44 <= skip["height"], (skip, ask)
+                    above = skip["y"] - answer_button(page).bounding_box()["y"] - answer_button(page).bounding_box()["height"]
+                    assert abs(ask["y"] - skip["y"] - skip["height"] - above) <= 1 and ask["height"] <= 46, "the links stand further apart than the first from the button: %s" % [skip, ask]
                 seen = page.evaluate(FRAME_LOOK)
                 assert 14 <= seen["first"][0] <= 22, "%s: the first line is %s px under the header" % (where, seen["first"])
                 assert not seen["small"], "%s: small text %s" % (where, seen["small"])
@@ -5754,9 +5768,9 @@ def check_class_code(browser):
                                ("/index.php", "2 maple57"), ("/forms.php?action=enroll", BASE + "/join.php?cid=2&ekey=maple57")):
             context, page = open_page(browser, "phone", "kmorgan")
             go(page, start_at)
-            assert page.get_by_label("Class key").is_visible(), "the class key box is hidden"
-            page.get_by_label("Class ID").fill(code)
-            page.get_by_label("Class ID").press("Enter")
+            assert not page.get_by_label("Class key").is_visible(), "a class code brings its own key, and the page asks for one"
+            page.get_by_label("Class code or link").fill(code)
+            page.get_by_label("Class code or link").press("Enter")
             page.wait_for_url("**/course/course.php?cid=2*")
             assert joined(2) == 1, code
             context.close()
@@ -5773,9 +5787,10 @@ def check_class_code(browser):
         restore()
         context, page = open_page(browser, "phone", "kmorgan")
         go(page, "/forms.php?action=enroll")
+        page.get_by_label("Class code or link").fill("2")
         page.get_by_label("Class key").fill("wrong")
-        page.get_by_label("Class ID").fill("2-maple57")
-        page.get_by_label("Class ID").press("Tab")
+        page.get_by_label("Class code or link").fill("2-maple57")
+        page.get_by_label("Class code or link").press("Tab")
         assert page.get_by_label("Class key").input_value() == "maple57", "the page shows another key than it sends"
         page.get_by_label("Class key").press("Enter")
         page.wait_for_url("**/course/course.php?cid=2*")
@@ -5868,7 +5883,7 @@ def check_names_file_dropped(browser):
     context.close()
     context, page = open_page(browser, "phone", "nalvarez")
     go(page, "/course/addstudents.php?cid=2")
-    assert page.locator(".stem-names-file").get_by_role("button", name="Use a .csv file").is_visible(), "no way to a file on a phone"
+    assert page.locator(".stem-names-file").get_by_role("button", name="Use a spreadsheet file").is_visible(), "no way to a file on a phone"
     context.close()
 
 
@@ -5959,6 +5974,416 @@ def check_player_words(browser):
             wrong.append((key, "capitals: " + said))
         wrong += [(key, "long: " + one) for one in re.split(r"[.?!]\s", said) if len(one.split()) > 25]
     assert not wrong, wrong
+
+
+ONE_COLUMN = """() => {
+    const seen = e => e.checkVisibility({visibilityProperty: true, opacityProperty: true}) && !e.closest('.sr-only, [aria-hidden=true]');
+    const box = e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; };
+    const all = pick => [...document.querySelectorAll('.midwrapper ' + pick)].filter(e => seen(e) && e.getBoundingClientRect().width > 1);
+    const title = all('h1')[0].getBoundingClientRect().left;
+    const blocks = all(':is(.stem-todo > h2, .stem-work-group h2, .stem-todo > ul, .item, .stem-help, .stem-who > dt, .stem-who > dd, .stem-trouble > h2,' +
+        ' table.gbstu, .stem-sofar-box, .stem-fold, .stem-bottom-bar, .bigquestionwrap, .block > h2, .enrollment-card, #names)');
+    // how far a button stands from the last words before it, in its own row
+    const far = all(':is(a.abutton, button, .stem-todo-go, .stem-practice)').map(button => {
+        const row = button.closest('li, tr, .stem-who dd > *, .itemhdr, .stem-bottom-bar, .stem-add-do'), edge = button.getBoundingClientRect();
+        if (!row || !edge.width) { return 0; }
+        const words = document.createTreeWalker(row, NodeFilter.SHOW_TEXT), at = document.createRange();
+        let near = Infinity;
+        while (words.nextNode()) {
+            if (!words.currentNode.data.trim() || button.contains(words.currentNode)) { continue; }
+            at.selectNodeContents(words.currentNode);
+            for (const r of at.getClientRects()) {
+                near = r.width < 2 ? near : Math.min(near, Math.max(edge.left - r.right, 0));
+            }
+        }
+        return near === Infinity ? 0 : Math.round(near);
+    });
+    return {title: Math.round(title), blocks: blocks.map(e => [e.id || e.className || e.tagName, ...box(e)]), far: Math.max(0, ...far)};
+}"""
+
+
+def check_one_reading_column(browser):
+    """A list or a form is one column of up to 720 px: what is on it shares the title's left edge, and no button stands far
+    from the words it is for. A wide table keeps its room."""
+    pages = {"jprice": ["/index.php", "/course/course.php?cid=1", "/course/gradebook.php?cid=1", "/forms.php?action=enroll"],
+             "rrivera": ["/index.php", "/course/course.php?cid=1", "/course/addstudents.php?cid=1", "/course/isolateassessgrade.php?cid=1&aid=1",
+                         "/course/gradebook.php?cid=1&stu=6", "/assess2/gbviewassess.php?cid=1&aid=1&uid=6", "/course/report-ungraded.php?cid=1",
+                         "/course/addassessment2.php?cid=1&block=0", "/course/addquestions2.php?cid=1&aid=4"]}
+    for user, paths in pages.items():
+        context, page = open_page(browser, "laptop", user)
+        for width in (1280, 1440):
+            page.set_viewport_size({"width": width, "height": 800})
+            for path in paths:
+                go(page, path)
+                page.locator(".midwrapper h1").first.wait_for()
+                page.wait_for_timeout(400)
+                seen, where = page.evaluate(ONE_COLUMN), "%s at %d" % (path, width)
+                for name, left, right in seen["blocks"]:
+                    assert abs(left - seen["title"]) <= 2, "%s: %s starts at %d, the title at %d" % (where, name, left, seen["title"])
+                    assert right - left <= 722, "%s: %s is %d px wide" % (where, name, right - left)
+                assert seen["far"] <= 450, "%s: a button stands %d px from its words" % (where, seen["far"])
+                assert overflow(page) <= 0, where
+        if user == "rrivera":
+            go(page, "/course/gradebook.php?cid=1")
+            assert page.locator("#myTable").bounding_box()["width"] > 900, "the gradebook lost its room"
+        context.close()
+
+
+def check_one_action_bar(browser):
+    """On every long page the bar with the button stays at the foot of the window, the button first and the words after it,
+    and it covers neither the end of the page nor the box somebody is in."""
+    pages = ["/course/addassessment2.php?cid=1&id=4", "/assess2/gbviewassess.php?cid=1&aid=1&uid=6", "/course/addquestions2.php?cid=1&aid=4",
+             "/course/addassessment2.php?cid=1&block=0"]
+    for size in ("phone", "laptop"):
+        context, page = open_page(browser, size, "rrivera")
+        for path in pages:
+            go(page, path)
+            bar = page.locator(".midwrapper .stem-bottom-bar:visible, .midwrapper .stem-save-bar:visible").first
+            bar.wait_for()
+            page.wait_for_timeout(500)
+            where, tall = "%s %s" % (size, path), page.viewport_size["height"]
+            long = page.evaluate("document.documentElement.scrollHeight") > tall + 100
+            if path.endswith("id=4") or "gbviewassess" in path or "addquestions2" in path:
+                assert long, where + ": not a long page, so nothing is checked"
+            for place in ("0", "document.documentElement.scrollHeight / 2"):
+                if long and not ("addquestions2" in path and place == "0"):  # its bar belongs to the library, further down
+                    page.evaluate("window.scrollTo(0, %s)" % place)
+                    page.wait_for_timeout(150)
+                    if page.evaluate("document.documentElement.scrollHeight - scrollY - innerHeight") < 160:
+                        continue  # the end of the page is in the window, and the bar at its own place there
+                    box = bar.bounding_box()
+                    assert abs(box["y"] + box["height"] - tall) <= 1, "%s: the bar is not at the foot of the window: %s" % (where, box)
+            places = bar.evaluate("""bar => { const at = e => e && e.checkVisibility() && e.textContent.trim() ? e.getBoundingClientRect() : null;
+                const main = at(bar.querySelector(':scope > .primary, :scope > .splitbtn')), edge = bar.getBoundingClientRect();
+                const said = at(bar.querySelector('.stem-save-said, :scope > p')), pad = parseFloat(getComputedStyle(bar).paddingInlineStart);
+                return [main.left - edge.left - pad, said ? said.left - main.right : null, said ? said.top - main.top : null]; }""")
+            assert abs(places[0]) <= 1, "%s: the button is not at the left edge: %s" % (where, places)
+            if size == "laptop" and places[1] is not None:
+                assert 0 <= places[1] <= 170, "%s: the words are not beside the button: %s" % (where, places)
+            # the last thing on the page can be read above the bar, and a box reached with Tab stops above it
+            page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+            page.wait_for_timeout(150)
+            box = bar.bounding_box()
+            under = page.evaluate("""([top, bottom]) => [...document.querySelectorAll('.midwrapper :is(input, select, textarea, button, a)')].filter(e => {
+                if (!e.checkVisibility({visibilityProperty: true}) || e.closest('.stem-bottom-bar, .stem-save-bar, .sr-only')) { return false; }
+                e.focus(); const r = e.getBoundingClientRect(), b = document.querySelector('.midwrapper .stem-bottom-bar, .midwrapper .stem-save-bar').getBoundingClientRect();
+                return document.activeElement === e && r.height && r.height < 200 && r.bottom > b.top + 2 && r.top < b.bottom - 2 && Math.abs(b.bottom - innerHeight) <= 1;
+            }).map(e => (e.innerText || e.name || e.id || e.tagName).slice(0, 40))""", [box["y"], box["y"] + box["height"]])
+            assert not under, "%s: in use, and under the bar: %s" % (where, under)
+        context.close()
+
+
+def check_one_busy_button(browser):
+    """While an answer is checked and while a score is saved the button is the same grey, with a spinner, and says so."""
+    try:
+        looks = {}
+        for user in ("jprice", "rrivera"):
+            context, page = open_page(browser, "laptop", user)
+            if user == "jprice":
+                start(page, 4)
+                page.route("**/scorequestion.php*", lambda route: None)
+                page.locator("#qn0").fill("16")
+                answer_button(page).click()
+                busy = page.locator(".submitbtnwrap .stem-busy")
+            else:
+                go(page, "/assess2/gbviewassess.php?cid=1&aid=1&uid=6")
+                page.route("**/gbsave.php*", lambda route: None)
+                page.locator("#scorebox1").fill("5")
+                page.locator(".gb-savebar button.primary").click()
+                busy = page.locator(".gb-savebar .stem-busy")
+            busy.wait_for()
+            page.wait_for_timeout(400)
+            looks[user] = busy.evaluate("""e => { const s = getComputedStyle(e), b = getComputedStyle(e, '::before'), a = getComputedStyle(e, '::after');
+                return [s.color, s.backgroundColor, s.borderTopColor, [a, b].some(x => x.animationName !== 'none')]; }""")
+            assert busy.is_disabled() and looks[user][3], (user, looks[user])
+            # a slow one says how long it has been, where no screen reader reads it out every second
+            waited = page.locator(".answer-waited" if user == "jprice" else ".gb-saved [aria-hidden]:not(.gb-tick)")
+            stood = busy.bounding_box()["y"]
+            waited.filter(has_text=re.compile(r"\d+\W+seconds so far")).wait_for()
+            assert waited.get_attribute("aria-hidden") == "true"
+            assert abs(busy.bounding_box()["y"] - stood) <= 1, user + ": the button moves when the seconds come"
+            page.unroute_all()
+            context.close()
+        assert looks["jprice"] == looks["rrivera"], looks
+    finally:
+        restore()
+
+
+def check_question_keeps_the_class(browser):
+    """A question has the class's tabs over its one line, and answering is as near as before. Leaving with something typed is
+    still safe: it is saved first or asked about."""
+    try:
+        for size in ("phone", "laptop"):
+            context, page = open_page(browser, size, "jprice")
+            start(page, 4)
+            tabs = page.locator("#navlistcont a:visible, .stem-class-nav a:visible")
+            words = [word.strip() for word in tabs.all_inner_texts()]
+            assert {"Assignments", "Grades", "Messages"} <= set(words), (size, words)
+            assert tabs.first.bounding_box()["y"] < page.locator("#assess-header h1").bounding_box()["y"], size
+            for part in (page.locator("#qn0"), answer_button(page)):
+                box = part.bounding_box()
+                assert box["y"] + box["height"] <= page.viewport_size["height"], "%s: the tabs push the answer off the screen" % size
+            page.locator("#qn0").press_sequentially("4", delay=40)
+            page.get_by_role("link", name="Grades", exact=True).first.click()
+            page.wait_for_url("**/course/gradebook.php?cid=1*")
+            page.go_back()
+            page.wait_for_load_state("networkidle")
+            start(page, 4)
+            assert page.locator("#qn0").input_value() == "4", size + ": what was typed is gone"
+            context.close()
+            restore()
+    finally:
+        restore()
+
+
+def check_answered_mark(browser):
+    """An answered question is marked with a filled dot that is neither a tick nor green, and is called Answered."""
+    try:
+        context, page = open_page(browser, "laptop", "jprice")
+        quiz_answered(page)
+        marks = page.locator(".qsteps .qstep-written")
+        assert marks.count() == 4 and page.locator(".qsteps li[title=Answered]").count() == 4
+        for mark in marks.all():
+            shape = mark.evaluate("e => { const s = getComputedStyle(e); return [s.borderRadius, s.clipPath, s.backgroundColor, e.offsetWidth === e.offsetHeight]; }")
+            red, green, blue = [int(n) for n in re.findall(r"\d+", shape[2])[:3]]
+            assert shape[0] == "50%" and shape[1] == "none" and shape[3] and blue > green, shape
+        context.close()
+    finally:
+        restore()
+
+
+def check_more_about_typing_stays(browser):
+    """The help on typing an answer is still a press away when the answer cannot be read, which is when it is needed."""
+    try:
+        context, page = open_page(browser, "phone", "jprice")
+        start(page, 4)
+        more = page.locator(".answer-note .answer-more")
+        assert more.is_visible()
+        page.locator("#qn0").press_sequentially("4//x", delay=40)
+        page.locator("#qn0").press("Tab")
+        page.get_by_text("We can’t read that.").wait_for()
+        assert more.is_visible(), "the help is gone with the first mistake"
+        more.click()
+        assert page.locator(".answer-more-text").is_visible() and overflow(page) <= 0
+        context.close()
+    finally:
+        restore()
+
+
+def check_phone_tables_have_an_edge(browser):
+    """Where a phone hides a table's headings, its first row closes the frame: rounded corners and a line on every side."""
+    for user, path in (("jprice", "/course/gradebook.php?cid=1"), ("rrivera", "/course/gradebook.php?cid=1&stu=6"),
+                       ("rrivera", "/course/gradebook.php?cid=1"), ("rrivera", "/course/listusers.php?cid=1")):
+        context, page = open_page(browser, "phone", user)
+        go(page, path)
+        edge = page.evaluate("""() => { const table = document.querySelector('#myTable'), row = [...table.querySelectorAll('tbody tr')].find(e => e.checkVisibility());
+            const line = e => { const s = getComputedStyle(e); return [s.borderTopWidth, s.borderLeftWidth, s.borderRightWidth, s.borderBottomWidth].every(w => parseFloat(w) >= 1)
+                && s.borderTopLeftRadius !== '0px' && s.borderTopRightRadius !== '0px'; };
+            const frames = [table, table.tBodies[0], table.parentElement].filter(line), top = row.getBoundingClientRect().top;
+            return frames.map(e => Math.round(top - e.getBoundingClientRect().top)); }""")
+        assert edge and min(edge) <= 3, "%s: the table has no top edge at its first row: %s" % (path, edge)
+        context.close()
+
+
+def check_score_label_whole(browser):
+    """On a phone the score box has its name before it, in the same size as the other words and clear of the box."""
+    context, page = open_page(browser, "phone", "rrivera")
+    for width in (360, 390):
+        page.set_viewport_size({"width": width, "height": 844})
+        go(page, "/assess2/gbviewassess.php?cid=1&aid=1&uid=6")
+        page.locator(".gb-scorename").first.wait_for()
+        for card in page.locator(".bigquestionwrap").all():
+            label, box = card.locator(".gb-scorename"), card.locator(".gb-headbox input").bounding_box()
+            at = label.bounding_box()
+            assert at["x"] + at["width"] <= box["x"] and label.evaluate("e => parseFloat(getComputedStyle(e).fontSize)") >= 15, (width, at, box)
+    context.close()
+
+
+def check_picker_groups(browser):
+    """A long list of questions stands in groups by type, each with how many it holds, in the list's own order inside a group."""
+    for size in ("phone", "laptop"):
+        context, page = open_page(browser, size, "rrivera")
+        go(page, "/course/addquestions2.php?cid=1&aid=4")
+        page.locator("#selq tbody tr.stem-group").first.wait_for()
+        rows, groups = page.locator("#selq tbody tr").evaluate_all("""all => all.map(row => [row.classList.contains('stem-group'),
+            row.innerText.trim().split('\\n')[0], (row.querySelector('.stem-qtype') || {}).textContent, (row.querySelector('input[type=checkbox]') || {}).value])"""), []
+        for heading, words, kind, value in rows:
+            if heading:
+                groups.append((words, []))
+            else:
+                groups[-1][1].append((kind.strip(" ·"), int(value)))
+        assert len(groups) > 1 and len({name for name, _ in groups}) == len(groups), groups
+        for name, inside in groups:
+            assert name == "%s (%d)" % (inside[0][0], len(inside)) and len({kind for kind, _ in inside}) == 1, (name, inside)
+        assert sum(len(inside) for _, inside in groups) == 15 and overflow(page) <= 0, groups
+        context.close()
+
+
+def spreadsheet(rows, hidden=None):
+    """A small .xlsx of these rows, as Excel writes one: shared strings, and a first sheet that may be hidden."""
+    import io
+    import zipfile
+    from xml.sax.saxutils import escape
+    words = [cell for row in rows for cell in row]
+    head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    ties = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    cells, n = [], 0
+    for r, row in enumerate(rows, 1):
+        cells.append('<row r="%d">' % r)
+        for c in range(len(row)):
+            cells.append('<c r="%s%d" t="s"><v>%d</v></c>' % (chr(65 + c), r, n))
+            n += 1
+        cells.append("</row>")
+    data = "<worksheet xmlns='%s'><sheetData>%s</sheetData></worksheet>" % (main, "".join(cells))
+    other = "<worksheet xmlns='%s'><sheetData><row r='1'><c r='A1' t='inlineStr'><is><t>%s</t></is></c></row></sheetData></worksheet>" % (main, hidden or "")
+    sheets = ([(1, ' state="hidden"', other)] if hidden else []) + [(2, "", data)]
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as book:
+        book.writestr("[Content_Types].xml", head + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>')
+        book.writestr("xl/workbook.xml", head + '<workbook xmlns="%s" xmlns:r="%s"><sheets>%s</sheets></workbook>' % (main, ties, "".join(
+            '<sheet name="S%d" sheetId="%d"%s r:id="rId%d"/>' % (at, at, state, at) for at, state, _ in sheets)))
+        book.writestr("xl/_rels/workbook.xml.rels", head + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">%s</Relationships>'
+                      % "".join('<Relationship Id="rId%d" Type="%s/worksheet" Target="worksheets/sheet%d.xml"/>' % (at, ties, at) for at, _, _ in sheets))
+        book.writestr("xl/sharedStrings.xml", head + '<sst xmlns="%s">%s</sst>' % (main, "".join("<si><t>%s</t></si>" % escape(word) for word in words)))
+        for at, _, text in sheets:
+            book.writestr("xl/worksheets/sheet%d.xml" % at, head + text)
+    return out.getvalue()
+
+
+def check_names_from_a_spreadsheet(browser):
+    """An .xlsx is read in the browser: the names of its first sheet that is shown fill the box, as from a .csv, and nothing
+    is sent. An old .xls and a broken file say what to do. The box shows that a file can be dropped on it."""
+    context, page = open_page(browser, "laptop", "nalvarez")
+    go(page, "/course/addstudents.php?cid=2")
+    assert page.locator(".stem-names-drop").is_visible(), "nothing shows where a file can be dropped"
+    room = page.evaluate("""() => { const box = document.querySelector('#names'), s = getComputedStyle(box), drop = document.querySelector('.stem-names-drop');
+        return drop.getBoundingClientRect().top - box.getBoundingClientRect().top - parseFloat(s.paddingTop) - 2 * parseFloat(s.lineHeight); }""")
+    assert room >= 0, "the place to drop a file covers the example names by %d px" % -room
+    sent = []
+    page.on("request", lambda request: sent.append(request.url))
+    names, chosen = page.locator("#names"), page.locator(".stem-names-file input[type=file]")
+    kind = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    for rows, hidden, want in (([["Last name", "First name", "Period"], ["De La Cruz", "Mia", "3"], ["Nguyen", "Theo", "3"]], None, ("Mia", "De La Cruz")),
+                               ([["Student"], ["Lopez, Ana"], ["Smith & Sons, Ben"]], "Not This One", ("Ana", "Smith & Sons"))):
+        names.fill("")
+        chosen.set_input_files({"name": "class.xlsx", "mimeType": kind, "buffer": spreadsheet(rows, hidden)})
+        page.wait_for_function("document.getElementById('names').value !== ''")
+        page.get_by_role("button", name="Add 2 students").wait_for()
+        assert "Not This One" not in names.input_value() and "name" not in names.input_value().lower(), names.input_value()
+        assert all(part in names.input_value() for part in want), names.input_value()
+    before = names.input_value()
+    for name, told in (("old.xls", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\0" * 600), ("cut.xlsx", spreadsheet([["Ana Lopez"]])[:200])):
+        chosen.set_input_files({"name": name, "mimeType": "application/octet-stream", "buffer": told})
+        page.get_by_role("alert").filter(has_text="pick CSV").wait_for()
+        assert names.input_value() == before, name + ": the box was emptied"
+    assert not sent, "a file with names left the browser: %s" % sent
+    context.close()
+
+
+def check_gradebook_sorts_and_shows(browser):
+    """On a laptop too the gradebook shows one assignment and sorts from the lists over it; the headings that sort say so, and
+    an assignment's points come with the pointer."""
+    context, page = open_page(browser, "laptop", "rrivera")
+    go(page, "/course/gradebook.php?cid=1")
+    heads = page.locator("#myTable thead th:visible")
+    assert heads.first.get_attribute("aria-sort") == "ascending", "nothing says that the names are in order"
+    arrows = page.evaluate("""() => [...document.querySelectorAll('#myTable thead th.tsortable')].filter(e => e.checkVisibility()).map(th =>
+        [th, ...th.querySelectorAll('*')].some(e => /[\\u2191\\u2193\\u2195]/.test(getComputedStyle(e, '::after').content)))""")
+    assert len(arrows) == 6 and all(arrows), arrows
+    for head in heads.all()[2:]:
+        assert "pts" not in head.inner_text() and " pts" in head.locator("[title]").first.get_attribute("title"), head.inner_text()
+    assert heads.nth(1).inner_text().split() == ["Grade", "so", "far"], heads.nth(1).inner_text()
+    assert "so far" not in page.locator("#myTable tbody").inner_text(), "said again in the rows"
+    show, sort = page.locator("label:visible > #stem-gb-pick"), page.locator("label:visible > #stem-gb-sort")
+    show.select_option(label="Slope and intercept quiz")
+    assert heads.count() == 3 and "Slope" in heads.nth(2).inner_text() and overflow(page) <= 0, heads.all_inner_texts()
+    show.select_option(index=0)
+    assert heads.count() == 6
+    sort.select_option(label="Lowest first")
+    first = page.locator("#myTable tbody tr").first
+    assert "Whitfield" in first.inner_text() and heads.nth(1).get_attribute("aria-sort") == "ascending", first.inner_text()
+    page.get_by_role("button", name="Name", exact=True).click()
+    page.wait_for_function("document.getElementById('stem-gb-sort').value === 'name'")
+    page.get_by_role("button", name="Sort Slope and intercept quiz").click()
+    page.wait_for_function("document.getElementById('stem-gb-sort').value === ''")
+    context.close()
+
+
+def check_home_has_the_class_tabs(browser):
+    """A student with one class has its Grades and Messages at home too; with more classes, or none, there are none to choose."""
+    try:
+        for size in ("phone", "laptop"):
+            context, page = open_page(browser, size, "jprice")
+            go(page, "/index.php")
+            nav = page.locator("nav a:visible, #navlistcont a:visible")
+            assert {"Assignments", "Grades", "Messages"} <= {word.strip() for word in nav.all_inner_texts()}, nav.all_inner_texts()
+            page.get_by_role("link", name="Grades", exact=True).first.click()
+            page.wait_for_url("**/course/gradebook.php?cid=1*")
+            context.close()
+        database("INSERT INTO imas_students (userid,courseid,section) VALUES (4,2,'')")
+        context, page = open_page(browser, "laptop", "jprice")
+        go(page, "/index.php")
+        assert page.get_by_role("link", name="Grades", exact=True).count() == 0, "with two classes nobody knows whose grades"
+        context.close()
+    finally:
+        restore()
+
+
+def check_setup_steps_and_draft(browser):
+    """The three steps of a new class stay in sight on the pages that finish one, and work nobody can see yet says so on its own
+    pages and in the class."""
+    try:
+        context, page = open_page(browser, "phone", "nalvarez")
+        go(page, "/course/addstudents.php?cid=2")
+        page.locator("#names").fill("Ana Lopez\nCarter, Ben")
+        page.get_by_role("button", name="Add 2 students").click()
+        steps = page.locator(".stem-setup-steps li, ol.stem-steps li")
+        steps.first.wait_for()
+        assert steps.count() == 3 and overflow(page) <= 0, steps.all_inner_texts()
+        clear = """() => { const line = document.querySelector('.stem-steps-line').getBoundingClientRect(), all = [...document.querySelectorAll('.midwrapper :is(a, button, table, p)')]
+            .filter(e => e.checkVisibility() && !e.closest('.stem-steps-line')).map(e => e.getBoundingClientRect());
+            return Math.min(...all.map(r => Math.max(line.top - r.bottom, r.top - line.bottom)).filter(gap => gap > -line.height)); }"""
+        for width in (390, 1280):
+            page.set_viewport_size({"width": width, "height": 844})
+            assert page.evaluate(clear) >= 12, "%d: the steps touch what is beside them: %s" % (width, page.evaluate(clear))
+        context.close()
+        database("UPDATE imas_assessments SET avail=0 WHERE id=4")
+        context, page = open_page(browser, "phone", "rrivera")
+        for path in ("/course/addquestions2.php?cid=1&aid=4", "/course/course.php?cid=1"):
+            go(page, path)
+            tag = page.locator(".stem-draft")
+            assert tag.count() == 1 and tag.inner_text() == "Draft, students can’t see it yet" and tag.is_visible() and overflow(page) <= 0, path
+        context.close()
+        context, page = open_page(browser, "phone", "jprice")
+        go(page, "/course/course.php?cid=1")
+        assert "Draft" not in page.locator(".midwrapper").inner_text(), "a student is told about a draft"
+        context.close()
+    finally:
+        restore()
+
+
+def check_practice_said_on_the_card(browser):
+    """Where a missing assignment can be practised, its card says that this changes no grade."""
+    context, page = open_page(browser, "phone", "jprice")
+    for path in ("/index.php", "/course/course.php?cid=1"):
+        go(page, path)
+        card = page.locator(".midwrapper li", has=page.get_by_role("link", name=re.compile("^Practice")))
+        assert card.count() == 1 and "Practice doesn’t change your grade" in card.inner_text(), (path, card.all_inner_texts())
+    context.close()
+
+
+def check_phone_results_have_both_buttons(browser):
+    """In a list of who has not finished, writing to a student and giving more time are buttons under the name, on a phone too."""
+    context, page = open_page(browser, "phone", "rrivera")
+    for width in (360, 390):
+        page.set_viewport_size({"width": width, "height": 844})
+        go(page, "/course/isolateassessgrade.php?cid=1&aid=1")
+        for name in ("Message", "Give more time"):
+            ways = page.locator(".stem-help-do > *:visible", has_text=name)
+            assert ways.count() == 2 and all(one.bounding_box()["height"] >= 44 for one in ways.all()), (width, name, ways.count())
+        assert overflow(page) <= 0, width
+    context.close()
 
 
 def main():

@@ -333,7 +333,7 @@ $placeinhead .= '<style>
  </style>';	
 if ($canviewall) {
 	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/stemwords.js?v=20261224"></script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gradebook.js?v=20261229"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gradebook.js?v=123001"></script>';
 }
 
 if (isset($studentid) || $stu!=0) { //show student view
@@ -412,6 +412,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 	</script>';
 
 	$stemTabPage = !$isteacher && !$istutor;
+	$stemReading = true; // one student's work is a list to read, not a wide table
 	require_once "../header.php";
 	$stemStuName = $stemFirstName = '';
 	if ($isteacher || $istutor) {
@@ -693,7 +694,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 			echo ' <li><a href="#" onclick="postGBform(\'E-mail\');return false;" title="',_("Send e-mail to the selected students"),'">', _('E-mail'), "</a></li>";
 		}
 		echo ' <li><a href="#" onclick="copyemails();return false;" title="',_("Copy e-mail addresses of the selected students"),'">', _('Copy E-mails'), "</a></li>";
-		echo ' <li><a href="#" onclick="postGBform(\'Make Exception\');return false;" title="',_("Give the ticked students more time"),'">',_('Give more time'), "</a></li>";
+		echo ' <li><a href="#" onclick="postGBform(\'Make Exception\');return false;" title="',_("Give the selected students more time"),'">',_('Give more time'), "</a></li>";
 		echo ' <li><a href="#" onclick="postGBform(\'Print report\');return false;" title="',_("Generate printable grade reports"),'">', _('Print report'), "</a></li>";
 		echo ' <li><a href="#" onclick="postGBform(\'Lock\');return false;" title="',_("Lock selected students out of the course"),'">', _('Lock'), "</a></li>";
 		echo ' <li><a href="#" onclick="postGBform(\'Unlock\');return false;" title="',_("Un-Lock selected students from the course"),'">', _('Un-Lock'), "</a></li>";
@@ -715,7 +716,7 @@ if (isset($studentid) || $stu!=0) { //show student view
 			echo '<button type="submit" name="posted" value="Unenroll" title="',_("Unenroll the selected students"),'">',_('Unenroll'),'</button> ';
 		}
 		echo '<button type="submit" name="posted" value="Lock" title="',_("Lock selected students out of the course"),'">',_('Lock'),'</button> ';
-		echo '<button type="submit" name="posted" value="Make Exception" title="',_("Give the ticked students more time"),'">',_('Give more time'),'</button> ';
+		echo '<button type="submit" name="posted" value="Make Exception" title="',_("Give the selected students more time"),'">',_('Give more time'),'</button> ';
 		*/
 	}
 	echo "</form>";
@@ -1466,8 +1467,8 @@ function gbstudisp($stu) {
 				$stemDue = (int) ($gbt[0][1][$i][11] ?? 0);
 				$stemToDo = $gbt[0][1][$i][6]==0 && (isset($stemOpen[$gbt[0][1][$i][7]])
 					|| ($gbt[0][1][$i][3]==1 && !isset($gbt[1][1][$i][0]) && empty($gbt[1][1][$i][14])));
-				// missing with the latest first, then to do with the next due first, then what was begun and not turned in, then what is done, then what has no score
-				$stemOrder[] = [$stemMissing ? [0, -$stemDue, $i] : ($stemToDo ? [1, $stemDue, $i] : [!isset($gbt[1][1][$i][0]) ? 4 : ($stemBegun ? 2 : 3), 0, $i]), ob_get_clean()];
+				// to do with the next due first, then missing with the latest first, as on the class page, then what was begun and not turned in, then what is done, then what has no score
+				$stemOrder[] = [$stemMissing ? [1, -$stemDue, $i] : ($stemToDo ? [0, $stemDue, $i] : [!isset($gbt[1][1][$i][0]) ? 4 : ($stemBegun ? 2 : 3), 0, $i]), ob_get_clean()];
 			} else if ($stemStaff) {
 				// missing, then the low scores with the lowest first, then what waits for a grade, then the rest as the class has it
 				$stemOrder[] = [!$stemLow ? [$stemUnscored ? 2 : 3, 0, $i] : (!$stemScored ? [0, 0, $i] : [1, $gbt[1][1][$i][0] / $gbt[0][1][$i][2], $i]), ob_get_clean()];
@@ -1477,7 +1478,7 @@ function gbstudisp($stu) {
 		}
 	}
 	sort($stemOrder);
-	$stemGroupNames = $stemStaff ? [_('Missing'), _('Low scores'), _('To grade'), _('Everything else')] : [_('Missing'), _('To do'), _('Not finished'), _('Done'), _('No score')];
+	$stemGroupNames = $stemStaff ? [_('Missing'), _('Low scores'), _('To grade'), _('Everything else')] : [_('To do'), _('Missing'), _('Not finished'), _('Done'), _('No score')];
 	$stemGrouped = count(array_unique(array_map(fn($row) => $row[0][0], $stemOrder))) > 1;
 	$stemGroup = -1;
 	foreach ($stemOrder as [$key, $row]) {
@@ -1665,7 +1666,7 @@ function gbstudisp($stu) {
 
 	if ($hidepast && $isteacher && $stu>0) {
 		echo '<p><button type="submit" value="Save Changes" style="display:none"; id="savechgbtn">', _('Save'), '</button>';
-		echo '<button type="submit" value="Make Exception" name="massexception" >', _('Give more time'), '</button> ', _('on the ticked assignments'), '</p>';
+		echo '<button type="submit" value="Make Exception" name="massexception" >', _('Give more time'), '</button> ', _('on the selected assignments'), '</p>';
 	}
 
 	echo "</form>";
@@ -1795,9 +1796,9 @@ function stemTotalHead($gbt) {
 	if ($catfilter >= 0) {
 		return '';
 	}
-	$points = $gbt[0][4][0] == 0 && $availshow < 3 ? sprintf(_('of %s pts'), $gbt[0][3][$availshow]) : '';
-	return '<th class="stem-gb-total"' . ($availshow == 3 ? ' title="' . _('Work due or started') . '"' : '') . '><div><span class="cattothdr">'
-		. _('Grade') . '</span>' . stemHeadLine($availshow == 3 ? _('so far') : $points) . '</div></th>';
+	$counts = $availshow == 3 ? _('Work due or started') : ($gbt[0][4][0] == 0 ? sprintf(_('of %s pts'), $gbt[0][3][$availshow]) : '');
+	return '<th class="stem-gb-total"' . ($counts === '' ? '' : ' title="' . $counts . '"') . '><div><span class="cattothdr">'
+		. _('Grade') . '</span>' . stemHeadLine(_('so far')) . '</div></th>';
 }
 
 function gbInstrCatHdrs(&$gbt, &$collapsegbcat, &$row1) {
@@ -1843,7 +1844,7 @@ function gbInstrCatHdrs(&$gbt, &$collapsegbcat, &$row1) {
 	}
 	return $n;
 }
-/** A student's overall grade, or the class's. One that some work still waits for says so and is not shaded as low. */
+/** A student's overall grade, or the class's. One with work to grade says so; one that some work still waits for is not shaded as low. */
 function stemOverallCell($row, $total, $toGrade, $open, $byPoints) {
 	global $catfilter, $availshow, $showpercents;
 	if ($catfilter >= 0) {
@@ -1859,7 +1860,7 @@ function stemOverallCell($row, $total, $toGrade, $open, $byPoints) {
 	// a class that counts points says them too, unless the display options ask for percents
 	$points = $byPoints && !$average ? '<span class="stem-gb-points"' . ($showpercents ? ' hidden' : '') . '>'
 		. sprintf(_('%1$s of %2$s'), round((float) $got, 3), round((float) $possible, 3)) . '</span>' : '';
-	$stands = $toGrade > 0 ? sprintf(_('%d to grade'), $toGrade) : ($open ? _('so far') : '');
+	$stands = $toGrade > 0 ? sprintf(_('%d to grade'), $toGrade) : '';
 	return '<td class="r stem-gb-total' . (!$average && !$open && $got < .6*$possible ? ' stem-low' : '') . '" data-sort="' . (100*$got/$possible)
 		. '"><div><span' . $tip . '>' . stemPercent($got, $possible) . '</span>'
 		. ($points . $stands === '' ? '' : '<small class="stem-gb-sub">' . $points . ($stands === '' ? '' : '<span>' . $stands . '</span>') . '</small>') . '</div></td>';
@@ -1953,7 +1954,7 @@ function formatHeaderText($text) {
 }
 
 /**
- * What stands over the scores: which section, where a class has them, and on a phone which assignment to list.
+ * What stands over the scores: which section, where a class has them, which assignment to list, and in what order.
  * @param string $section the select for the section, or ''
  * @param array  $picks   column number => ['name' => of the assignment, 'links' => what its heading leads to, word => address]
  */
@@ -1964,12 +1965,12 @@ function stemGradebookPicks($section, $picks) {
 	if ($section !== '') {
 		echo '<label class="stem-gb-section">', _('Section'), ' ', $section, '</label>';
 	}
-	echo '<label class="stem-gb-phone"><span>', _('Show'), '</span> <select id="stem-gb-pick"><option value="">', _('All assignments'), '</option>';
+	echo '<label><span>', _('Show'), '</span> <select id="stem-gb-pick"><option value="">', _('All assignments'), '</option>';
 	foreach ($picks as $col => $pick) {
 		echo '<option value="', (int) $col, '">', Sanitize::encodeStringForDisplay($pick['name']), '</option>';
 	}
-	echo '</select></label><label class="stem-gb-phone"><span>', _('Sort'), '</span> <select id="stem-gb-sort"><option value="name">', _('By name'),
-		'</option><option value="low">', _('Lowest first'), '</option></select></label>';
+	echo '</select></label><label><span>', _('Sort'), '</span> <select id="stem-gb-sort"><option value="name">', _('By name'),
+		'</option><option value="low">', _('Lowest first'), '</option><option value="" hidden>', _('By a column'), '</option></select></label>';
 	// a phone does not show the headings, so the chosen one's links stand under the choice
 	foreach ($picks as $col => $pick) {
 		if ($pick['links']) {
@@ -2045,6 +2046,11 @@ function gbinstrdisp() {
 	$stemSectionPick = '';
 	$stemPicks = []; // column number => assignment, for the list a phone shows
 	$sortarr = array();
+	// a class with sections may come by section first
+	$stemNames = array_diff(array_column(array_column(array_slice($gbt, 1), 0), 0), ['Averages']);
+	$stemByName = $stemNames;
+	usort($stemByName, 'strcasecmp');
+	$stemByName = $stemByName === array_values($stemNames);
 	for ($i=0;$i<count($gbt[0][0]);$i++) { //biographical headers
 		if ($i==1) {
 			$row1 .= '<th><div>&nbsp;<span class="sr-only">'. _('Pictures'). '</span></div></th>';
@@ -2054,7 +2060,7 @@ function gbinstrdisp() {
 		if ($gbt[0][0][$i]=='Section' || $gbt[0][0][$i]=='Code' || $gbt[0][0][$i]=='Last Login') {
 			$th = '<th class="nocolorize"><div>';
 		} else {
-			$th = '<th><div>';
+			$th = '<th'.($gbt[0][0][$i]=='Name' && $stemByName ? ' aria-sort="ascending"' : '').'><div>';
 		}
 		$th .= $gbt[0][0][$i]=='Last Login' ? _('Last sign-in') : $gbt[0][0][$i];
 		$d2 = '';
@@ -2154,10 +2160,12 @@ function gbinstrdisp() {
 			}
 			$stemWays = $stemAll === '' ? [] : [$gbt[0][1][$i][6]==0 ? _('Who has finished') : _('Everyone\'s scores') => $stemAll];
 			//points, due date, links
-			$d2 = [stemOneLine(sprintf(ngettext('%s pt', '%s pts', (int) ceil($gbt[0][1][$i][2])), $gbt[0][1][$i][2]))];
+			$stemPts = sprintf(ngettext('%s pt', '%s pts', (int) ceil($gbt[0][1][$i][2])), $gbt[0][1][$i][2]);
+			$d2 = [stemOneLine($stemPts)];
 			// an offline grade has no due date: its date is when students get to see it
 			if ($includeduedate && $gbt[0][1][$i][6]!=1 && $gbt[0][1][$i][11]<2000000000 && $gbt[0][1][$i][11]>0) {
-				array_unshift($d2, '<span title="'.stemDate($gbt[0][1][$i][11]).'">'.stemOneLine(sprintf(_('Due %s'), stemDayNarrow($gbt[0][1][$i][11]))).'</span>');
+				// one line under the name: what it is out of comes with the pointer, and stands on the page the name opens
+				$d2 = ['<span title="'.stemDate($gbt[0][1][$i][11]).', '.$stemPts.'">'.stemOneLine(sprintf(_('Due %s'), stemDayNarrow($gbt[0][1][$i][11]))).'</span>'];
 			}
 			$d2 = '<span>' . implode('</span><span>', $d2) . '</span>' . stemColumnNote($gbt[0][1][$i]);
 			//links
@@ -2242,8 +2250,7 @@ function gbinstrdisp() {
 		echo $gbt[$i][0][0]=='Averages' ? _('Class average') : stemNameByLast($gbt[$i][0][0]);
 		echo '</a></label>';
 		if ($catfilter<0 && !$hidepast && !empty($gbt[$i][3][4+$availshow])) {
-			echo ' <span class="stem-row-total', $stemUid > 0 && !$stemOpen && $gbt[$i][3][$availshow] < .6*$gbt[$i][3][4+$availshow] ? ' stem-low' : '', '" hidden>', stemPercent($gbt[$i][3][$availshow], $gbt[$i][3][4+$availshow]),
-				$stemOpen ? ' <small>' . _('so far') . '</small>' : '', '</span>';
+			echo ' <span class="stem-row-total', $stemUid > 0 && !$stemOpen && $gbt[$i][3][$availshow] < .6*$gbt[$i][3][4+$availshow] ? ' stem-low' : '', '" hidden>', stemPercent($gbt[$i][3][$availshow], $gbt[$i][3][4+$availshow]), '</span>';
 		}
 		if (isset($stemHelp[$gbt[$i][4][0]])) {
 			echo ' <span class="stem-help-mark">', _('may need help'), '</span>';

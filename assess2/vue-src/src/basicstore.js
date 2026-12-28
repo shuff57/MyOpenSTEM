@@ -16,6 +16,7 @@ export const store = reactive({
   submittingQns: [],
   turningIn: false, // the whole assignment is on its way, not one answer
   slowReply: false, // what was sent has had no reply for a while
+  waited: 0, // seconds it has been out, counted once it is slow
   unreadable: {}, // questions on screen whose answer box says it can't be read
   errorMsg: null,
   confirmObj: null,
@@ -60,11 +61,20 @@ export const store = reactive({
 // one clock for the whole page, so it runs on when the student goes to another question or leaves this one and comes back
 const SLOW_AFTER = 5000;
 let slowTimer = null;
+let waitTimer = null;
 watch(() => store.submittingQns.length > 0, (sending) => {
   window.clearTimeout(slowTimer);
+  window.clearInterval(waitTimer);
   store.slowReply = false;
+  store.waited = 0;
   if (sending) {
-    slowTimer = window.setTimeout(() => { store.slowReply = true; }, SLOW_AFTER);
+    const since = Date.now();
+    slowTimer = window.setTimeout(() => {
+      store.slowReply = true;
+      const count = () => { store.waited = Math.round((Date.now() - since) / 1000); };
+      count();
+      waitTimer = window.setInterval(count, 1000);
+    }, SLOW_AFTER);
   }
 });
 

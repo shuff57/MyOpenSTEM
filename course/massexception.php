@@ -412,7 +412,7 @@ require_once __DIR__."/../includes/checkdata.php";
 	if (count($existingexceptions)>0) {
 		echo $formtag;
 		echo '<fieldset><legend>'._("Extra time already given").'</legend>';
-		echo _("Tick what you want to take back.") . " ";
+		echo _("Check what you want to take back.") . " ";
 		echo _('Check:') . ' <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'clears[]\',true)">' . _('All') . '</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'clears[]\',false)">' . _('None') . '</button>. ';
 
 		echo '<ul>';
@@ -733,7 +733,7 @@ require_once __DIR__."/../includes/checkdata.php";
 	echo '<p><input type=submit value="' . _('Save') . '"></p>';
 
 	if (!isset($_GET['uid']) && count($_POST['checked'])>1) {
-		echo '<fieldset><legend>'._("Students you ticked").'</legend>';
+		echo '<fieldset><legend>'._("Students you selected").'</legend>';
 		//echo "<h3>Students Selected</h3>";
 		$stm = $DBH->prepare("SELECT iu.LastName,iu.FirstName FROM imas_users AS iu 
 			JOIN imas_students AS istu ON istu.userid=iu.id 

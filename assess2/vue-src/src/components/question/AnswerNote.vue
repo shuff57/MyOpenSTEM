@@ -1,9 +1,11 @@
 <template>
-  <div class="answer-note" :class="{ reserve, warn, wrong: showsUnreadable, kept: showsSaved }">
+  <div class="answer-note" :class="{ reserve, helps: more, warn, wrong: showsUnreadable, kept: showsSaved }">
     <span ref="words" :style="helpShown ? { minHeight: room + 'px' } : null"><!-- one line of words, with what belongs to them -->
       <icons v-if="showsSaved" name="tick" color="currentColor" alt="" class="answer-note-tick" />
       <span role="status">{{ text }}</span>
-      <template v-if="more && (open || text === hint) && !result && hint">
+      <!-- seen only: said aloud, it would be said again every second -->
+      <span v-if="sending && slowReply && waited >= 10" class="answer-waited" aria-hidden="true">{{ ' ' + $t('answer-waited', { n: waited }) }}</span>
+      <template v-if="more && !result && (open || showsUnreadable || (hint && text === hint))">
         {{ ' ' }}<button type="button" class="linkbutton answer-more" :aria-expanded="open ? 'true' : 'false'" @click="open = !open">
           {{ $t('answer-more') }}
         </button>
@@ -45,6 +47,12 @@ export default {
   computed: {
     sending () {
       return store.turningIn || store.submittingQns.includes(this.qn);
+    },
+    slowReply () {
+      return store.slowReply;
+    },
+    waited () {
+      return store.waited;
     },
     otherSending () {
       // the answer to another question is still on its way: the button here waits for it, and so does saving

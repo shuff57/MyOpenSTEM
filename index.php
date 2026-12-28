@@ -70,7 +70,7 @@ $placeinhead = '
    #homefullwidth { clear: both;}
   </style>';
 if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=122906\">\n";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/myopenstem-home.css?v=123001\">\n";
 }
 $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/onboarding/tour.css?v=4\">\n";
 $placeinhead .= "<script defer src=\"$staticroot/javascript/onboarding.js?v=4\"></script>\n";
@@ -523,6 +523,13 @@ if ($stemTodoClasses) {
 		$stemTodo = array_merge($stemTodo, stemOpenWork($todoCid, $userid, false, $stemMissed, $stemComments, 14, $stemProgressIn[$todoCid]));
 	}
 }
+//with one class to go to, its tabs are in the bar above, as they are inside it
+if ($myrights <= 10 && count($page_studentCourseData) === 1 && count($page_tutorCourseData) === 0 && count($stemTodoClasses) === 1) {
+	$stm = $DBH->prepare('SELECT id,msgset,toolset FROM imas_courses WHERE id=?');
+	$stm->execute([array_key_first($stemTodoClasses)]);
+	$stemHomeClass = $stm->fetch(PDO::FETCH_ASSOC);
+}
+$stemReading = true;
 require_once "header.php";
 echo '<div class="stem-home' . ($myrights <= 10 ? ' stem-home-student' : '') . '">';
 $leftHandDevMessage = $_SESSION['lefthanddev_message'] ?? '';
@@ -892,7 +899,7 @@ function stemPrintClassStatus($data, $now) {
 			$next = reset($left);
 			$parts[] = '<a class="abutton" href="course/'.Sanitize::encodeStringForDisplay($next['url']).'">'.$next['button'].'</a>';
 		} else {
-			echo stemSetupRows($steps, 'course/', $filled ? '' : ' primary', false);
+			echo stemSetupRows($steps, 'course/', $filled ? '' : ' primary');
 			$askedForStudents = $filled = true;
 		}
 	} else {

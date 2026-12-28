@@ -620,6 +620,7 @@
                 :floating = "op_floatingSB"
                 :qdata = "qdata[curQver[qn]]"
                 :qn = "qn"
+                :says-enter = "saysEnter"
                 @submitform = "submitForm"
               />
               <!-- GbQuestion moves "Show answer" here when the teacher wrote something: that is read first -->
@@ -683,11 +684,11 @@
           :value = "assessFeedback"
           @update = "updateFeedback"
         />
-        <!-- the shared save bar, there from the start and with the same room whatever it says, so nothing under a finger
-             moves. A review has what is not saved first; while grading the button comes first, since every answer ends with it. -->
+        <!-- the shared save bar: the button, then what it saves. It is there from the start and keeps the same room whatever
+             it says, so nothing under a finger moves. -->
         <div
           v-if="canEdit"
-          :class="['stem-bottom-bar', 'stem-save-bar', 'gb-savebar', { 'stem-save-first': grading }]"
+          class="stem-bottom-bar stem-save-bar gb-savebar"
         >
           <button
             v-if="mainDo"
@@ -714,11 +715,10 @@
             </template>
             <template v-else>
               <span v-if="justSaved && !dirty" class="stem-done-mark gb-tick" aria-hidden="true"></span>
-              <span>{{ barSays }}</span>
+              <span>{{ barSays }}<template v-if="isSaving && savingFor >= 5">{{ ' ' }}<span aria-hidden="true">{{ $t('gradebook-waited', { n: savingFor }) }}</span></template></span>
             </template>
           </span>
           <span v-if="mainDo?.name" class="gb-nextname" aria-hidden="true">{{ $t('gradebook-grade_next', { name: mainDo.name }) }}</span>
-          <span v-if="saysEnter" class="gb-enter">{{ $t('gradebook-enter_saves') }}</span>
           <button v-if="canUndo" type="button" class="linkbutton" @click="undo">{{ $t('gradebook-undo') }}</button>
           <a v-if="!grading && justSaved && !dirty && goesToNextStudent" class="abutton secondary" v-bind="stepTo(aData.nextstu)">{{ $t('gradebook-next_student') }}</a>
         </div>
@@ -2309,18 +2309,6 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 .gbmainview .gb-fbadd {
   min-block-size: 2.75rem;
 }
-@media (max-width: 374px) {
-  .gb-teacher .headerpane:has(> .gb-unfold[aria-expanded="true"]) .gb-verdict {
-    max-inline-size: 2.6rem;
-  }
-}
-/* the narrowest phones: what the menu's dots have around them is room enough, so the line still holds everything */
-@media (max-width: 389px) {
-  .gb-questions.gb-teacher .bigquestionwrap > .headerpane.headerpane:first-child {
-    column-gap: 0;
-    padding-inline-end: 0;
-  }
-}
 /* on a phone the quick scores fill a line */
 @media (max-width: 640px) {
   .gbmainview .gb-scorerow input[type=text] {
@@ -2328,17 +2316,32 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
     margin-inline-end: .3rem;
     padding-inline: .5rem;
   }
-  .gb-teacher .bigquestionwrap > .headerpane:first-child {
-    column-gap: .25rem;
+  /* how it went stands under the question's name, so the score keeps its whole label beside them */
+  .gb-teacher .bigquestionwrap > .headerpane:first-child:has(> .gb-verdict) {
+    display: grid;
+    grid-template: auto auto / minmax(min-content, 1fr) auto auto;
+    column-gap: .5rem;
+    padding-inline-end: 0;
   }
-  /* two words take two lines, so the score box keeps its place on this one */
-  .gb-teacher .gb-verdict {
+  .gb-teacher .headerpane:has(> .gb-verdict) > :not(strong:first-child, .gb-verdict, .gb-headbox, .gb-headmenu, .gb-unfold) {
+    grid-column: 1 / -1;
+  }
+  .gb-teacher .headerpane:has(> .gb-verdict) > strong:first-child {
+    grid-area: 1 / 1;
+    align-self: end;
+  }
+  .gb-teacher .headerpane > .gb-verdict {
+    grid-area: 2 / 1;
+    align-self: start;
     min-inline-size: 0;
-    max-inline-size: 4.75rem;
-    margin-inline: .25rem;
+    margin-inline: 0;
     line-height: 1.25;
-    white-space: normal;
-    overflow-wrap: normal;
+  }
+  .gb-teacher .headerpane:has(> .gb-verdict) > .gb-headbox {
+    grid-area: 1 / 2 / 3 / auto;
+  }
+  .gb-teacher .headerpane:has(> .gb-verdict) > :is(.gb-headmenu, .gb-unfold) {
+    grid-area: 1 / 3 / 3 / auto;
   }
   /* folding again: the whole bar takes the press, so the arrow needs only its own width */
   .gb-teacher .bigquestionwrap > .headerpane > .gb-unfold[aria-expanded="true"] {
@@ -2348,17 +2351,12 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   .gb-unfold[aria-expanded="true"] ~ .gb-headmenu {
     margin-inline-start: 0;
   }
-  /* the box's name stands on its upper edge: beside it there is no room */
-  .gb-headbox .gb-scorename {
-    position: absolute;
-    z-index: 1;
-    inset-block-start: -.35rem;
-    inset-inline-start: .4rem;
-    padding-inline: .2rem;
-    background: var(--stem-surface, #fff);
-    font-size: .75rem;
-    line-height: 1;
-    pointer-events: none;
+  /* the box's name stands before it, as on a laptop, so what is around it comes closer */
+  .gbmainview .gb-headbox .gb-scorerow {
+    gap: .3rem;
+  }
+  .gbmainview .gb-headbox .gb-scorerow input[type=text] {
+    inline-size: 3.25rem;
   }
   .gbmainview .gb-quick {
     flex: 1 1 100%;
@@ -2458,12 +2456,16 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 .gb-nextname {
   color: var(--stem-quiet, inherit);
 }
-.stem-paper-shell .midwrapper .gb-savebar > .gb-enter {
-  margin-inline-start: auto;
+/* beside the box it is about, with its room kept while it does not hold */
+.gb-enter {
+  color: var(--stem-quiet, inherit);
   font-size: .9375rem;
 }
+.gb-enter.gb-not-now {
+  visibility: hidden;
+}
 @media (max-width: 640px), (hover: none) {
-  .stem-paper-shell .midwrapper .gb-savebar > .gb-enter {
+  .gb-enter {
     display: none;
   }
 }
@@ -2486,13 +2488,25 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
   min-inline-size: 0;
   margin: 0;
 }
-.gb-savebar.stem-save-first > .primary {
+.gb-savebar > .primary {
   min-inline-size: 9rem;
 }
 /* the note about the last save breaks beside the buttons rather than taking a line under them */
 @media (min-width: 641px) {
   .stem-paper-shell .midwrapper .gb-savebar > .gb-saved:has(> .gb-change) {
     flex: 1 1 0;
+    min-inline-size: 0;
+    line-height: 1.35;
+  }
+  /* so do the words about a slow save, and the buttons keep their width */
+  .stem-paper-shell .midwrapper .gb-savebar.gb-savebar {
+    flex-wrap: nowrap;
+  }
+  .stem-paper-shell .midwrapper .gb-savebar.gb-savebar > :is(button, a) {
+    flex: none;
+  }
+  .stem-paper-shell .midwrapper .gb-savebar.gb-savebar > .gb-saved:not(:has(> .gb-change)) {
+    flex: 0 1 auto;
     min-inline-size: 0;
     line-height: 1.35;
   }

@@ -430,17 +430,20 @@ function stemGradebook() {
 	stemSelecting(form, 'input[name="checked[]"]');
 
 	// one assignment at a time: its scores stand where the percent stood
+	var works = Array.from(pick.options).map(function (option) { return option.value; });
 	function show() {
 		var col = pick.value;
 		table.classList.toggle("stem-gb-one", col !== "");
 		document.querySelectorAll(".stem-gb-ways").forEach(function (ways) { ways.hidden = ways.dataset.col !== col; });
-		Array.from(table.tBodies[0].rows).forEach(function (row) {
+		Array.from(table.tHead.rows).concat(Array.from(table.tBodies[0].rows)).forEach(function (row) {
 			Array.from(row.cells).forEach(function (cell) {
-				cell.classList.toggle("stem-picked", col !== "" && cell.cellIndex === Number(col));
+				var at = String(cell.cellIndex);
+				cell.classList.toggle("stem-picked", col !== "" && at === col);
+				cell.classList.toggle("stem-unpicked", col !== "" && at !== col && works.indexOf(at) > -1);
 			});
 		});
 	}
-	// the Sort list presses the column's own button, in the heading a phone does not show
+	// the Sort list presses the column's own button, in the heading, which a phone does not show
 	function order() {
 		var cells = Array.from(table.tHead.rows[0].cells);
 		var cell = cells[0];
@@ -494,6 +497,16 @@ function stemGradebook() {
 		if (sort.value === "low") { order(); }
 	});
 	sort.addEventListener("change", order);
+	// a heading sorts too, and the Sort list says how the table stands
+	table.tHead.addEventListener("click", function () {
+		setTimeout(function () {
+			var cells = Array.from(table.tHead.rows[0].cells);
+			var up = cells.find(function (cell) { return cell.getAttribute("aria-sort") === "ascending"; });
+			var low = pick.value !== "" ? cells[pick.value] : cells.find(function (cell) { return cell.classList.contains("stem-gb-total"); });
+			sort.value = !up ? "" : (up === cells[0] ? "name" : (up === low ? "low" : ""));
+		}, 0);
+	});
 	show();
-	if (sort.value !== "name") { order(); }
+	if (sort.value === "low") { order(); }
+	else if (sort.value === "") { sort.value = "name"; }
 }

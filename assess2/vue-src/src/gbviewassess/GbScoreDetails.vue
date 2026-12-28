@@ -67,6 +67,7 @@
         </span>
         <span v-if="!canedit">)</span>
       </span>
+      <span v-if="canedit && !isPractice && waited" class="gb-enter" :class="{ 'gb-not-now': !saysEnter }">{{ $t('gradebook-enter_saves') }}</span>
       <strong v-if="hasBadScore" class="noticetext" role="alert">{{ $t('gradebook-enter_number') }}</strong>
     </div>
     </Teleport>
@@ -215,7 +216,7 @@ import StemGradePreview from '@/components/question/StemGradePreview.vue';
 
 export default {
   name: 'GbScoreDetails',
-  props: ['qdata', 'qn', 'canedit', 'showfull', 'showtimes', 'floating'],
+  props: ['qdata', 'qn', 'canedit', 'showfull', 'showtimes', 'floating', 'saysEnter'],
   components: {
     GbAllTries,
     GbPenalties,

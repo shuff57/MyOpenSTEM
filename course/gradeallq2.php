@@ -1031,7 +1031,7 @@
 	}
 	echo "</form>";
 	if ($page==-1 && $canedit) {
-		$hidden = _('Not saved for students hidden by "Grade one per group". Untick it, then save again.');
+		$hidden = _('Not saved for students hidden by "Grade one per group". Uncheck it, then save again.');
 		echo stemSaveBar(_('Save now'), 'type="button" id="quicksavebtn" data-hidden="' . Sanitize::encodeStringForDisplay($hidden) . '" onclick="quicksave()"', '#mainform', '[name=onepergroup], [name^="os-"]');
 	}
 	echo '<p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p>';

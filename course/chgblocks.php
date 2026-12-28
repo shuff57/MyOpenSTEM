@@ -262,7 +262,7 @@ foreach ($existblocks as $pos=>$name) {
 }
 ?>
 </ul>
-<p><?= _('Tick each setting you want to change.') ?></p>
+<p><?= _('Check each setting you want to change.') ?></p>
 <div class="stem-table-scroll" role="region" aria-label="<?= _('Folder settings') ?>" tabindex="0">
 <table class="gb narrowcards" id="opttable">
 <caption class="sr-only">Settings</caption>

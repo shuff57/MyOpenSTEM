@@ -340,9 +340,24 @@ function displayQuestionList(results) {
     if (typeof itemarray !== 'undefined') {
         getExistingQuestions(itemarray, existingq);
     }
-    for (var i in results['qs']) {
-        // show lib/assess titles
+    // the picker has them by type under a heading each, in the order they came in: a list of one kind needs none
+    var shown = Object.keys(results['qs'] || {}), part = function (i) {
         var q = results['qs'][i];
+        return !headings ? '' : results.type == 'libs' ? q['libid'] : results.type == 'assess' ? q['grp'] : '';
+    };
+    var typeOf = function (i) { return JSON.stringify([part(i), questionTypeWords(results['qs'][i]['qtype'])]); }, groups = {};
+    if (picking) {
+        shown.forEach(function (i) { (groups[typeOf(i)] = groups[typeOf(i)] || []).push(i); });
+        // a library's questions stay under its name
+        var parts = shown.map(part).filter(function (one, n, all) { return all.indexOf(one) === n; });
+        shown = [].concat.apply([], parts.map(function (one) {
+            return [].concat.apply([], Object.keys(groups).filter(function (key) { return JSON.parse(key)[0] === one; }).map(function (key) { return groups[key]; }));
+        }));
+    }
+    var grouped = Object.keys(groups).length > 1;
+    for (var n = 0; n < shown.length; n++) {
+        // show lib/assess titles
+        var i = shown[n], q = results['qs'][i];
         wrongLibState[i] = [q['junkflag'], q['libitemid']];
         if (headings && results.type=='libs' && q['libid'] != lastlib) {
             $tbody.append($('<tr>').append($('<td>').attr('colspan', colcnt).append($('<b>').append(results.names[q['libid']]))));
@@ -350,6 +365,10 @@ function displayQuestionList(results) {
         } else if (headings && results.type=='assess' && q['grp'] != lastlib) {
             $tbody.append($('<tr>').append($('<td>').attr('colspan', colcnt).append($('<b>').append(results.names[q['grp']]))));
             lastlib = q['grp'];
+        }
+        if (grouped && groups[typeOf(i)][0] === i) {
+            $tbody.append($('<tr class="stem-group">').append($('<th scope="rowgroup">').attr('colspan', colcnt)
+                .text(questionTypeWords(q['qtype']) + ' ').append($('<span>').text('(' + groups[typeOf(i)].length + ')'))));
         }
         // build feature icons (static, trusted markup - only translated strings are interpolated)
         var $features = $('<td class="nowrap">');
@@ -484,7 +503,7 @@ function displayQuestionList(results) {
             $checkboxTd.children().attr('aria-labelledby', 'qd'+i);
             $descrTd.append($descricon, $('<button type="button" class="linkbutton stem-qname">').attr({id: 'qd'+i, title: _('Preview this question')})
                 .html(q['description']).on('click', openPreview), ' <span class="stem-added">' + _('Added') + '</span>');
-            // the type leads the question's words instead of having a column; Filters finds one type
+            // the type leads the question's words instead of having a column; under a heading that says it, it is not drawn
             $descrTd.append($('<span class="stem-qtext">').text(q['text'] || '').prepend(
                 $('<span class="stem-qtype">').text(questionTypeWords(q['qtype']) + (q['text'] ? ' · ' : ''))));
         } else {

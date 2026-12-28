@@ -7,6 +7,7 @@
     var said = wrap.querySelector('p');
     var body = wrap.querySelector('tbody');
     var add = box.form.querySelector('button[type="submit"]');
+    var drop = document.querySelector('.stem-names-drop');
     var warn = wrap.querySelector('.stem-names-doubt'), order = document.querySelector('.stem-names-order');
     var tidy = function (s) { return s.replace(/\s+/g, ' ').trim(); };
     var plain = function (s) { return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); };
@@ -58,6 +59,7 @@
             return people.length === 0 ? words.none || '' : people.length === 1 ? words.one : words.many.replace('%d', people.length);
         };
         wrap.hidden = people.length === 0;
+        drop.hidden = !drop.dataset.on || box.value !== '';
         if (people.length === 0) { unsure = {}; guessed = false; }
         said.textContent = count(said.dataset);
         add.textContent = count(add.dataset);
@@ -104,7 +106,7 @@
     box.addEventListener('input', show);
     show();
 
-    // ---- a .csv file, chosen or dropped on the box: its names are typed into the box, where they can be checked ----
+    // ---- a spreadsheet file, chosen or dropped: its names are typed into the box, where they can be checked ----
     var file = document.querySelector('.stem-names-file'), unread = document.querySelector('.stem-names-unread');
     if (!file || !window.Blob || !Blob.prototype.arrayBuffer || !window.TextDecoder) { return; }
     var button = file.querySelector('button'), input = file.querySelector('input');
@@ -148,12 +150,77 @@
         }
     }
 
+    /** One file out of an .xlsx, which is a zip: its text, or '' when it is not there. entries is what zipOf found. */
+    function unzip(bytes, entry) {
+        if (!entry) { return Promise.resolve(''); }
+        var view = new DataView(bytes), from = entry.at + 30 + view.getUint16(entry.at + 26, true) + view.getUint16(entry.at + 28, true);
+        var packed = new Blob([bytes.slice(from, from + entry.size)]).stream();
+        var reader = (entry.method === 8 ? packed.pipeThrough(new DecompressionStream('deflate-raw')) : packed).getReader();
+        var text = new TextDecoder(), out = '';
+        return reader.read().then(function more(part) {
+            if (part.done) { return out + text.decode(); }
+            out += text.decode(part.value, { stream: true });
+            if (out.length > 2e7) { throw new Error('large'); } // a small file can unpack to a very big one
+            return reader.read().then(more);
+        });
+    }
+
+    /** Where each file of a zip is, by name: {at, size, method} */
+    function zipOf(bytes) {
+        var view = new DataView(bytes), end = bytes.byteLength - 22, found = {};
+        while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) { end--; }
+        if (end < 0) { throw new Error('type'); }
+        for (var i = 0, at = view.getUint32(end + 16, true); i < view.getUint16(end + 10, true); i++) {
+            var name = view.getUint16(at + 28, true);
+            found[new TextDecoder().decode(new Uint8Array(bytes, at + 46, name))] = {
+                at: view.getUint32(at + 42, true), size: view.getUint32(at + 20, true), method: view.getUint16(at + 10, true)
+            };
+            at += 46 + name + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+        }
+        return found;
+    }
+
+    /** The rows of the first sheet that shows in an .xlsx file. It is read here in the browser, like a .csv file. */
+    function sheetOf(bytes) {
+        var zip = zipOf(bytes);
+        var part = function (name) {
+            return unzip(bytes, zip[name]).then(function (text) { return new DOMParser().parseFromString(text || '<none/>', 'text/xml'); });
+        };
+        var all = function (node, tag) { return Array.from(node.getElementsByTagNameNS('*', tag)); };
+        var textIn = function (node) { // without the reading aid some languages keep beside a cell's text
+            return all(node, 't').filter(function (t) { return t.parentNode.localName !== 'rPh'; }).map(function (t) { return t.textContent; }).join('');
+        };
+        return Promise.all([part('xl/workbook.xml'), part('xl/_rels/workbook.xml.rels'), part('xl/sharedStrings.xml')]).then(function (parts) {
+            var sheet = all(parts[0], 'sheet').find(function (one) { return !/hidden/i.test(one.getAttribute('state') || ''); });
+            var id = sheet && Array.from(sheet.attributes).find(function (one) { return one.localName === 'id' && one.name !== 'id'; });
+            var link = id && all(parts[1], 'Relationship').find(function (one) { return one.getAttribute('Id') === id.value; });
+            if (!link) { throw new Error('type'); }
+            var words = all(parts[2], 'si').map(textIn), to = link.getAttribute('Target');
+            return part(to[0] === '/' ? to.slice(1) : 'xl/' + to).then(function (page) {
+                return all(page, 'row').map(function (row) {
+                    var cells = [], next = 0;
+                    all(row, 'c').forEach(function (cell) {
+                        var column = (cell.getAttribute('r') || '').replace(/[^A-Z]/g, ''), type = cell.getAttribute('t');
+                        if (column) { next = Array.from(column).reduce(function (n, c) { return n * 26 + c.charCodeAt(0) - 64; }, 0) - 1; }
+                        var value = all(cell, 'v')[0];
+                        value = type === 'inlineStr' ? textIn(cell) : value ? value.textContent : '';
+                        if (next < 200) { cells[next] = tidy(type === 's' ? words[value] || '' : value); }
+                        next++;
+                    });
+                    return Array.from(cells, function (cell) { return cell || ''; });
+                }).filter(function (row) { return row.join('') !== ''; });
+            });
+        });
+    }
+
     /**
      * The lines to type for a file, or null when nothing says which columns are the names.
+     * @param rows its rows
+     * @param text a .csv file as it was typed, or null for a spreadsheet's own file
      * @return {lines, doubts: lines that may not be a student, guessed: the order of the two columns is a guess}
      */
-    function linesOf(text) {
-        var rows = rowsOf(text), wide = 0;
+    function linesOf(rows, text) {
+        var wide = 0;
         rows.forEach(function (row) { row.forEach(function (cell, i) { if (cell !== '') { wide = Math.max(wide, i + 1); } }); }); // columns with something in them
         var head = rows[0].map(function (cell) { return plain(cell).replace(/[^a-z]/g, ''); });
         var find = function (words) { return head.findIndex(function (cell) { return words.indexOf(cell) >= 0; }); };
@@ -178,8 +245,8 @@
         }
         if (first >= 0 || last >= 0 || wide > 2) { return null; }
         // no headings we know: "Last, First" typed with its space is read as typed, two columns as the same two pasted from a spreadsheet
-        var typed = text.split('\n').map(tidy).filter(Boolean);
-        var asTyped = wide === 1 || typed.every(function (each) { return /^[^",;\t]+, [^",;\t]+$/.test(each); });
+        var typed = (text || '').split('\n').map(tidy).filter(Boolean);
+        var asTyped = wide === 1 || text !== null && typed.every(function (each) { return /^[^",;\t]+, [^",;\t]+$/.test(each); });
         var lines = asTyped && wide > 1 ? typed : rows.map(function (row) { return row.filter(Boolean).join('\t'); });
         return { lines: lines, guessed: !asTyped, doubts: lines.slice(0, 1) };
     }
@@ -187,39 +254,56 @@
     function take(chosen) {
         refuse('');
         if (!chosen) { return; }
-        if (chosen.size > 200000) { refuse('large'); return; }
+        if (chosen.size > 5e6) { refuse('large'); return; }
         chosen.arrayBuffer().then(function (bytes) {
+            var start = new Uint8Array(bytes, 0, Math.min(2, bytes.byteLength));
+            if (start[0] === 0x50 && start[1] === 0x4B) {
+                return sheetOf(bytes).then(function (rows) { fill(rows, null); });
+            }
+            if (chosen.size > 200000) { throw new Error('large'); }
             var text = textOf(bytes).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-            if (/[\x00-\x08\x0E-\x1F]|^PK|^%PDF/.test(text) || text.trim() === '') { refuse('type'); return; } // a spreadsheet's own file
-            var found = linesOf(text);
-            if (found === null) { refuse('columns'); return; }
-            box.value = (tidy(box.value) === '' ? '' : box.value.replace(/\s+$/, '') + '\n') + found.lines.filter(function (line) { return tidy(line) !== ''; }).join('\n');
-            found.doubts.forEach(function (line) { unsure[line] = true; });
-            guessed = guessed || found.guessed;
-            show();
-            box.focus();
-        }, function () { refuse('type'); });
+            if (/[\x00-\x08\x0E-\x1F]|^%PDF/.test(text)) { throw new Error('type'); } // an older spreadsheet's own file
+            fill(rowsOf(text), text);
+        }).catch(function (why) { refuse(why.message === 'large' || why.message === 'columns' ? why.message : 'type'); });
+    }
+    function fill(rows, text) {
+        if (rows.length === 0) { throw new Error('type'); }
+        var found = linesOf(rows, text);
+        if (found === null) { throw new Error('columns'); }
+        box.value = (tidy(box.value) === '' ? '' : box.value.replace(/\s+$/, '') + '\n') + found.lines.filter(function (line) { return tidy(line) !== ''; }).join('\n');
+        found.doubts.forEach(function (line) { unsure[line] = true; });
+        guessed = guessed || found.guessed;
+        show();
+        box.focus();
     }
 
     file.hidden = false;
     var how = document.querySelector('.stem-names-how');
-    if (matchMedia('(any-hover: hover)').matches) { how.textContent = how.dataset.drop; } // a phone has nothing to drop
+    if (matchMedia('(any-hover: hover)').matches) { // a phone has nothing to drop
+        how.textContent = how.dataset.drop;
+        drop.dataset.on = '1';
+        show();
+    }
     button.addEventListener('click', function () { input.click(); });
     input.addEventListener('change', function () {
         take(input.files[0]);
         input.value = '';
     });
+    // the box shows that it takes a file from the moment one is over the page, and one let go beside it is taken too:
+    // the browser would otherwise open the file and leave the page
     var over = function (yes) { box.classList.toggle('stem-names-over', yes); };
-    box.addEventListener('dragover', function (event) {
-        if (Array.from(event.dataTransfer.types).indexOf('Files') >= 0) {
+    document.addEventListener('dragover', function (event) {
+        if (event.dataTransfer && Array.from(event.dataTransfer.types).indexOf('Files') >= 0) {
             event.preventDefault();
             over(true);
         }
     });
-    box.addEventListener('dragleave', function () { over(false); });
-    box.addEventListener('drop', function (event) {
+    document.addEventListener('dragleave', function (event) {
+        if (!event.relatedTarget) { over(false); }
+    });
+    document.addEventListener('drop', function (event) {
         over(false);
-        if (event.dataTransfer.files.length) {
+        if (event.dataTransfer && event.dataTransfer.files.length) {
             event.preventDefault();
             take(event.dataTransfer.files[0]);
         }

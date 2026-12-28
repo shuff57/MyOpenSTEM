@@ -5,7 +5,7 @@
         role="navigation" :aria-label="$t('regions-qnav')"
       >
           <ol v-if="useSteps" class="qsteps" :class="{ sending: held }">
-            <li v-for="option in navOptions" :key="option.dispqn">
+            <li v-for="option in navOptions" :key="option.dispqn" :title="stepMark(option) ? $t(STEP_WORDS[stepMark(option)] || 'icons-' + stepMark(option)) : null">
               <router-link
                 :to="option.internallink"
                 class="qstep"
@@ -114,7 +114,7 @@ export default {
   data: function () {
     return {
       // on a number button a mark is small and quiet; the question itself says right or wrong in colour. The tick is
-      // for a right answer only; one with no right or wrong to show fills its button and has a pencil
+      // for a right answer only; one with no right or wrong to show fills its button and has a dot in the lower corner
       STEP_ICONS: { correct: 'tick', incorrect: 'cross', partial: 'partial', partattempted: 'partattempted', waiting: 'timer' },
       STEP_WORDS: { answered: 'qdetails-answered', waiting: 'qdetails-awaiting_grade', again: 'question-try_again' }
     };
@@ -354,14 +354,14 @@ export default {
   margin: 0;
   stroke-width: 3;
 }
-/* a pencil: written, and nobody has said yet whether it is right */
+/* answered, and nobody has said yet whether it is right: a dot in the lower corner, away from where the other marks are */
 .qstep .qstep-written {
-  top: 4px;
-  right: 4px;
-  width: 11px;
-  height: 11px;
+  top: auto;
+  bottom: 4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
   background: currentColor;
-  clip-path: polygon(74% 0, 100% 26%, 90% 36%, 64% 10%, 58% 16%, 84% 42%, 28% 98%, 0 100%, 2% 72%);
 }
 @media (forced-colors: active) {
   .qstep :is(.qstep-again, .qstep-written) {

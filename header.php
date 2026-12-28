@@ -35,7 +35,7 @@ if (empty($_SESSION['tzoffset']) && !empty($CFG['static_server'])) {
 }
 ?>
 <link rel="stylesheet" href="<?php echo $staticroot . "/imascore.css?ver=122323r10";?>" type="text/css">
-<link rel="stylesheet" href="<?php echo $staticroot . "/myopenstem-theme.css?v=122906";?>">
+<link rel="stylesheet" href="<?php echo $staticroot . "/myopenstem-theme.css?v=123001";?>">
 <script src="<?= $staticroot ?>/javascript/stemstudio-labels.js?v=2" defer></script>
 <?php if ($stemIssuesEnabled) { ?>
 <link rel="stylesheet" href="<?= $staticroot ?>/myopenstem-issues.css?v=122323r10">
@@ -71,7 +71,7 @@ $stemEnrollment = (!empty($stemJoinHere) || (($_GET['action'] ?? null) === 'enro
     in_array($_SERVER['SCRIPT_NAME'] ?? '', [$imasroot . '/forms.php', $imasroot . '/actions.php'], true))) &&
     !in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true);
 if ($stemEnrollment) {
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-enrollment.css?v=122802">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-enrollment.css?v=123001">';
 }
 
 echo siteFaviconLinks($installname, $imasroot, $CFG['GEN'] ?? []);
@@ -269,8 +269,8 @@ $stemAccountPage = in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), [
         'chguserinfo', 'addpasskey', 'unenroll', 'adminmfanotice',
     ], true));
 if ($stemPaperShell) {
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=122909">';
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-frame.css?v=122908">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=123001">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-frame.css?v=123001">';
 }
 if (isset($CFG['GEN']['translatewidgetID'])) {
 	echo '<meta name="google-translate-customization" content="'.$CFG['GEN']['translatewidgetID'].'">';
@@ -294,6 +294,10 @@ $stemCourseClass .= $stemHeaderBrand !== null && !empty($cid) && basename($_SERV
     ? ' stem-course-page' : '';
 $stemCourseClass .= !empty($stemTabPage) ? ' stem-tab-page' : ''; // the tab that is lit says where this is
 $stemCourseClass .= $stemPaperShell && $stemAccountPage ? ' stem-account-page' : '';
+// lists and forms stand in a narrower column, so a button is near the words it is for; a table of many columns does not
+$stemCourseClass .= $stemPaperShell && ($stemReading ?? in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), ['course.php', 'report-ungraded.php',
+    'addstudents.php', 'newsignins.php', 'isolateassessgrade.php', 'addassessment.php', 'addassessment2.php', 'addquestions2.php', 'forms.php'], true))
+    ? ' stem-reading' : '';
 if ($isfw!==false) {
 	if (!empty($flexwidth) || !empty($usefullwidth)) {
 		echo "<body data-fw=\"fw$isfw\" class=\"notfw$stemCourseClass\">\n";
@@ -347,12 +351,18 @@ function getactivetab() {
 	}
 	return $a;
 }
-if (!empty($cid) && !isset($flexwidth) && !isset($hideAllHeaderNav) && !isset($nocoursenav)) {
+// a student's home page has the tabs of their class when they have just one; index.php sets $stemHomeClass
+$stemNavCid = !empty($cid) ? $cid : (int) ($stemHomeClass['id'] ?? 0);
+if ($stemNavCid && !isset($flexwidth) && !isset($hideAllHeaderNav) && !isset($nocoursenav)) {
+	if (empty($cid)) {
+		$coursemsgset = $stemHomeClass['msgset'] % 5;
+		$coursetoolset = $stemHomeClass['toolset'];
+	}
 	echo '<div id="navlistcont" role="navigation" aria-label="'._('Class pages').'">';
 	echo '<ul id="navlist">';
 	$stemNavBadges = $stemNavBadges ?? [];
 	$a = array('course'=>'', 'msg'=>'', 'forum'=>'', 'cal'=>'', 'gb'=>'', 'roster'=>'');
-	$c = getactivetab();
+	$c = empty($cid) ? '' : getactivetab();
 	$a[$c] = 'class="activetab" aria-current="page"';
 
 	// the branded bar keeps the everyday tabs in view, on a phone too: the rare ones are in its account menu
@@ -361,22 +371,22 @@ if (!empty($cid) && !isset($flexwidth) && !isset($hideAllHeaderNav) && !isset($n
 		return empty($stemNavBadges[$tab]) ? '' : ' <span class="stem-badge">' . $stemNavBadges[$tab] . '</span>';
 	};
 
-	echo "<li><a {$a['course']} href=\"$imasroot/course/course.php?cid=$cid\">",$stemHeaderBrand !== null ? _('Assignments') : _('Class'),"</a></li> ";
+	echo "<li><a {$a['course']} href=\"$imasroot/course/course.php?cid=$stemNavCid\">",$stemHeaderBrand !== null ? _('Assignments') : _('Class'),"</a></li> ";
 	if (isset($teacherid)) {
-		echo "<li><a {$a['roster']} href=\"$imasroot/course/listusers.php?cid=$cid\">",_('Students'),"</a></li>\n";
+		echo "<li><a {$a['roster']} href=\"$imasroot/course/listusers.php?cid=$stemNavCid\">",_('Students'),"</a></li>\n";
 	}
     if (isset($teacherid) || (isset($coursetoolset) && ($coursetoolset&4)==0)) {
-	    echo "<li><a {$a['gb']} href=\"$imasroot/course/gradebook.php?cid=$cid\">",isset($teacherid) || isset($tutorid) ? _('Gradebook') : _('Grades'),$stemBadge('gb'),"</a></li>";
+	    echo "<li><a {$a['gb']} href=\"$imasroot/course/gradebook.php?cid=$stemNavCid\">",isset($teacherid) || isset($tutorid) ? _('Gradebook') : _('Grades'),$stemBadge('gb'),"</a></li>";
     }
 	// teachers keep every tool, whatever the course hides from students
 	if (isset($teacherid) || (isset($coursemsgset) && $coursemsgset<4)) {
-		$stemMoreLinks['msg'] = [$a['msg'], "$imasroot/msgs/msglist.php?cid=$cid", _('Messages') . $stemBadge('msg')];
+		$stemMoreLinks['msg'] = [$a['msg'], "$imasroot/msgs/msglist.php?cid=$stemNavCid", _('Messages') . $stemBadge('msg')];
 	}
 	if (isset($teacherid) || (isset($coursetoolset) && ($coursetoolset&2)==0)) {
-		$stemMoreLinks['forum'] = [$a['forum'], "$imasroot/forums/forums.php?cid=$cid", _('Forums') . $stemBadge('forum')];
+		$stemMoreLinks['forum'] = [$a['forum'], "$imasroot/forums/forums.php?cid=$stemNavCid", _('Forums') . $stemBadge('forum')];
 	}
 	if (isset($teacherid) || (isset($coursetoolset) && ($coursetoolset&1)==0)) {
-		$stemMoreLinks['cal'] = [$a['cal'], "$imasroot/course/showcalendar.php?cid=$cid", _('Calendar')];
+		$stemMoreLinks['cal'] = [$a['cal'], "$imasroot/course/showcalendar.php?cid=$stemNavCid", _('Calendar')];
 	}
 	foreach ($stemMoreLinks as $stemTab => [$stemActive, $stemHref, $stemLabel]) {
 		if ($stemHeaderBrand === null || $stemTab === 'msg') {

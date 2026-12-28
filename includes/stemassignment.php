@@ -119,6 +119,12 @@ function stemResultsSwitch($cid, $aid, $question, $byQuestion = false)
     return $out . '</nav>';
 }
 
+/** What marks work nobody has been given yet, the same on its own pages and in the class. HTML. */
+function stemDraftTag()
+{
+    return '<span class="stem-tag stem-draft">' . _('Draft, students can’t see it yet') . '</span>';
+}
+
 /** "Open · Due Fri, Dec 25, 11:59 PM · 40 points · 4 of 8 finished · Change due date". HTML. */
 function stemAssignmentState($cid, $aid, $row, $draft = false, $o = [])
 {
@@ -128,7 +134,7 @@ function stemAssignmentState($cid, $aid, $row, $draft = false, $o = [])
     $dated = $row['date_by_lti'] == 0 && $row['avail'] < 2 && $row['enddate'] > 0;
     $past = false; // said once, with its date
     if (!$shown) {
-        $bits[] = '<strong>' . ($draft ? _('Draft') : _('Hidden from students')) . '</strong>';
+        $bits[] = $draft ? stemDraftTag() : '<strong>' . _('Hidden from students') . '</strong>';
     } elseif ($row['avail'] == 1 && $row['startdate'] > $now) {
         $bits[] = '<strong>' . sprintf(_('Opens %s'), stemDate($row['startdate'])) . '</strong>';
     } elseif ($row['avail'] == 1 && $row['enddate'] <= $now) {

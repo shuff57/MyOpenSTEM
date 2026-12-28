@@ -180,13 +180,13 @@ function stemSignInsHtml($students, $className, $next, $setup = '', $more = '', 
         . '" data-site="' . $e(sprintf(_('Sign in at %s'), $GLOBALS['basesiteurl'])) . '">'
         . '<p class="stem-signins-keep stem-why" role="status" data-copied="' . $e(_('Copied, with the address students sign in at. You can leave this page once the list is somewhere safe.'))
         . '" data-printed="' . $e(_('If the cards printed, you can leave this page. If not, print again or copy the list first.')) . '" data-again="' . $e(_('Print again')) . '">'
-        . _('Print or copy these now. The passwords are not shown again. If one is lost, tick the student on the Students page and press New sign-in cards.') . '</p>'
+        . _('Print or copy these now. The passwords are not shown again.') . '</p>'
         . '<div class="stem-added-actions"><button type="button" class="primary stem-signins-print">' . _('Print sign-in cards') . '</button>'
         . '<button type="button" class="stem-signins-copy">' . _('Copy this list') . '</button>'
-        . '<a class="abutton stem-signins-next" href="' . $e($next[0]) . '">' . $next[1] . '</a>' . $setup . '</div>' . $note
+        . '<a class="abutton stem-signins-next" href="' . $e($next[0]) . '">' . $next[1] . '</a></div>' . $setup . $note
         . '<table><thead><tr><th scope="col">' . _('Name') . '</th><th scope="col">' . _('Username') . '</th><th scope="col">'
         . _('Temporary password') . '</th></tr></thead><tbody translate="no">' . $rows . '</tbody></table>'
-        . '<p class="stem-quiet">' . _('Students choose their own password the first time.') . ($more === '' ? '' : ' ' . $more) . '</p>'
+        . '<p class="stem-quiet">' . _('Students choose their own password the first time. If a card is lost, select the student on the Students page and press New sign-in cards.') . ($more === '' ? '' : ' ' . $more) . '</p>'
         . '<ul class="stem-cards" aria-hidden="true">' . $cards . '</ul></div>'
         . '<script src="' . $staticroot . '/javascript/stem-save-bar.js?v=122910" defer></script>'
         . '<script src="' . $staticroot . '/javascript/stem-signins.js?v=5" defer></script>';
@@ -207,18 +207,19 @@ function stemNamesForm($cid, $typed = '', $cancel = '')
     return '<form method="post" action="addstudents.php?cid=' . intval($cid) . '" class="stem-add-students">'
         . '<input type="hidden" name="token" value="' . $_SESSION['stemaddtoken'] . '">'
         . '<label for="names">' . _('Type or paste your students’ names') . '</label>'
-        . '<p id="nameshelp"><span class="stem-names-how" data-drop="' . _('One per line. Paste from a spreadsheet, or drop a .csv file here.') . '">'
-        . _('One per line. Paste from a spreadsheet.') . '</span>'
+        . '<p id="nameshelp"><span class="stem-names-how" data-drop="' . _('One name per line, or drop a spreadsheet file on the box.') . '">'
+        . _('One name per line. You can paste from a spreadsheet.') . '</span>'
         // the browser reads the file into the box; it is not sent
-        . ' <span class="stem-names-file" hidden><button type="button" class="linkbutton">' . _('Use a .csv file') . '</button>'
-        . '<input type="file" accept=".csv,.txt,.tsv,text/csv,text/plain" aria-label="' . _('A .csv file of names') . '" hidden> ' . _('(from Excel: Save as, CSV)') . '</span></p>'
-        . '<p class="noticetext stem-names-unread" role="alert" data-type="' . _('That is not a .csv file. In your spreadsheet, choose Save as or Download and pick CSV.')
-        . '" data-columns="' . _('That file has several columns. Name two of them First name and Last name, then use it again.')
+        . ' <span class="stem-names-file" hidden><button type="button" class="linkbutton">' . _('Use a spreadsheet file') . '</button>'
+        . '<input type="file" accept=".xlsx,.csv,.txt,.tsv,.xls,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="' . _('A spreadsheet file of names') . '" hidden></span></p>'
+        . '<p class="noticetext stem-names-unread" role="alert" data-type="' . _('That file can’t be read here. In your spreadsheet, choose Save as or Download and pick CSV, then use that file.')
+        . '" data-columns="' . _('That file has several columns, and none is named First name or Last name. Name two of them First name and Last name, then use it again.')
         . '" data-large="' . _('That file is too large for a class list.') . '" hidden></p>'
         . '<p class="stem-why stem-names-order" role="status" hidden><span>' . _('Nothing says which column is which, so the first is read as the first name.')
         . ' <button type="button" class="linkbutton">' . _('Swap first and last names') . '</button></span></p>'
-        . '<div class="stem-add-box"><textarea id="names" name="names" rows="4" aria-describedby="nameshelp" placeholder="Ana Lopez&#10;Carter, Ben" autocomplete="off" spellcheck="false" required>'
+        . '<div class="stem-add-box"><div class="stem-names-in"><textarea id="names" name="names" rows="4" aria-describedby="nameshelp" placeholder="Ana Lopez&#10;Carter, Ben" autocomplete="off" spellcheck="false" required>'
         . Sanitize::encodeStringForDisplay($typed) . '</textarea>'
+        . '<span class="stem-names-drop" aria-hidden="true" hidden>' . _('Drop a file here') . '</span></div>'
         // shows how each line will be split, the way stemParseNames reads it, before any account exists
         . '<div class="stem-name-preview" hidden><p role="status" data-one="' . _('1 student') . '" data-many="' . _('%d students')
         . '" data-bad="' . _('needs a first and a last name') . '"></p>'
@@ -229,7 +230,7 @@ function stemNamesForm($cid, $typed = '', $cancel = '')
         . '<div class="stem-add-do stem-bottom-bar">' . $cancel . '<button type="submit" class="primary" data-one="' . _('Add 1 student')
         . '" data-many="' . _('Add %d students') . '" data-none="' . $add . '">' . $add . '</button></div>'
         . '<p class="stem-add-next">' . _('Next you print a username and password for each student.') . '</p></form>'
-        . '<script src="' . $staticroot . '/javascript/stem-name-preview.js?v=4"></script>';
+        . '<script src="' . $staticroot . '/javascript/stem-name-preview.js?v=5"></script>';
 }
 
 /** What to know about the names that were not added */

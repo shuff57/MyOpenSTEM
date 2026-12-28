@@ -295,7 +295,8 @@ a later run may reopen any of it.
   *Sign out*. Changed screen by screen, never by a global replace. Admin and authoring screens keep their terms.
 - **One header.** Logo, "My classes", the class tabs and one labelled **Menu**. The first tab is "Assignments". On a phone the tabs are
   Assignments, Students and Gradebook or Grades, and Messages moves into the Menu; Forums and Calendar are there on both sizes.
-  The home page has no "My classes" tab: the name at the top leads there.
+  The home page has no "My classes" tab: the name at the top leads there. A student with exactly one class has its tabs on
+  the home page too. On a phone "My classes" is the link above the title, so the class tabs are the one bar.
 - **Adding students.** A teacher types or pastes names and gets temporary passwords to hand out. It has its own
   switch, `stem_add_students_by_name`. `allowinstraddstus` stays off: it would let a teacher take over an account.
 - **To do and past due.** To do holds only work that can still be done. Work past due and never turned in is
@@ -312,17 +313,21 @@ a later run may reopen any of it.
   two cases that must never get worse.
 - **Rare tools fold away** behind "More", "Options" and "Tries and points".
   Do not re-expand them.
-- **Grading.** The save bar follows the screen only once something has changed.
+- **One action bar.** Settings, review, the picker, grading and a new assignment end in the same bar at the foot of the
+  window: the button at the left edge, Undo or Skip after it, then the words. The words come last so that no button moves
+  when they change.
+- **One reading width.** Lists and forms stand in a 45rem column (`--stem-reading`; header.php says which pages). The
+  gradebook, the roster and the scores by question keep the full width.
 - **Question picker.** While building an assignment the question type leads each question's text; other columns are a
-  profile setting. A bar at the foot of the window is there only while something is ticked, and says how many it adds.
-  Leaving with ticks asks first.
+  profile setting. The rows stand under headings by type, each with its count, in the list's own order. The bar at the foot of
+  the window says how many it adds. Leaving with questions checked asks first.
 - **A new assignment is one path.** "1 Name, 2 Questions, 3 Assign" stands on each of its pages, in place of the tabs,
   until it is assigned. Settings waits under "…" until then.
-- **Assignment settings.** Due comes first. The save bar shows once something has changed, and leaving asks first.
+- **Assignment settings.** Due comes first. Leaving with something changed asks first.
   Hiding an assignment that students have started says what that does to them.
 - **Assigned with nobody in the class** says the assignment is ready and that students will see it once they are added.
-- **A class list file.** The browser reads a .csv into the names box, where the teacher checks it before anybody is
-  added. The file is never sent. A spreadsheet's own file (.xlsx) is refused with how to save it as .csv.
+- **A class list file.** The browser reads a .csv or .xlsx (its first sheet) into the names box, where the teacher checks it
+  before anybody is added. The file is never sent. An older .xls is refused with how to save it as .csv.
   Two columns without headings are first name, then last name, as when pasted; the page says so and can swap them. A
   line that may be a heading or a total is marked, with "Leave out" beside it.
 - **Translations.** New titles on the server pages have no German strings yet; the player's have.
@@ -365,8 +370,8 @@ Declined after grading 5, with the reason:
 - **A locked assignment** offers "Make a copy to edit". The copy starts hidden from students.
 - **Settings** pages are titled and trailed with the assignment's name.
 - **"Try again" buttons while an answer or score is still being saved:** a resend can use up a second try.
-- **Buttons for more time or excusing before a tick:** they appear when something is ticked.
-- **Answered questions** carry a tick in the corner of their number, a miss a cross; there is no key to read.
+- **Buttons for more time or excusing before a row is checked:** they appear once one is.
+- **Answered questions** fill their number and carry a neutral dot, called "Answered". A check means right, a cross a miss.
 - **Topic headings in the question library:** the questions carry no topic data.
 - **A hint about each question's answer** before or after a mistake is content, written with the question.
 - Declined earlier and still so: removing **Details** from the question header (it holds the points, the licence and the
@@ -382,7 +387,6 @@ From grading 8, ranked by how often the two members named it:
 - The score-review screen has no filled main button, and its Save is small and at the far end (t6-adjust).
 - Grading: Enter saves and stays while the filled button saves and moves on; three ways to save (t6-grade-written).
 - Messages is a tab on a laptop and sits in Menu on a phone.
-- The question picker is one long flat list; grouping needs topic data the questions do not have (t3-library).
 - A slow check offers no "Try again" and leaves "Skip for now" live. Sending again needs the server to refuse older
   saves first (see "Lost replies and stale saves").
 - A question answered wrong with tries left has no mark on its number tab (s4-wrong).
@@ -477,8 +481,8 @@ Choices made while fixing:
 - **New class.** Three steps (students, assignment, assigned) show until all are done, with one filled button.
 - **Unreadable answers** are not sent on the first press, so they use no try. A second press sends the answer as it is,
   because the page can be wrong about what it can read (run 4).
-- **On a phone, an open question has one line above it**: the way back, the name, how it is going and the menu. The
-  class tabs come back on every other page (run 4).
+- **An open question has one line above it**: the way back, the name, how it is going and the menu. The class tabs stay
+  over that line, as on every other page.
 - **A quiz is turned in from under its last question**, or under any once all are answered. Before that, "Turn in early"
   is in the three-dot menu. "See all questions" is there on homework (run 4).
 - **Temporary passwords** are not made reprintable.

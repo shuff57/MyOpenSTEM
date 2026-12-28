@@ -88,14 +88,15 @@ function stemJoinName($joining)
  */
 function stemJoinNoMatch($cid, $key)
 {
-    return trim($key) === '' ? sprintf(_('Class ID %s didn’t work without a class key. Check the ID, and type the key if your teacher gave you one.'), $cid)
-        : sprintf(_('That key doesn’t match class %s. Check the class ID and the key. Capital letters don’t matter.'), $cid);
+    return trim($key) === '' ? sprintf(_('Class ID %s didn’t work without a class key. Type the key your teacher gave you.'), $cid)
+        : sprintf(_('That key doesn’t match class %s. Check it for typos. Capital letters don’t matter.'), $cid);
 }
 
 /**
- * What a student joins a class with, on forms.php and on the home page of a student in no class: a box for the
- * class ID or the link, one for the class key, which a class may not have, the button, and whom to ask. What is wrong
- * is said under the box it is about.
+ * What a student joins a class with, on forms.php and on the home page of a student in no class: a box for the code,
+ * the link or the class ID, one for the class key, the button, and whom to ask. A code and a link bring their key, so
+ * javascript/stem-join.js shows the second box only once the first has an ID alone in it. What is wrong is said under
+ * the box it is about.
  * @param string $why    what went wrong, as actions.php names it; '' for nothing
  * @param string $before HTML between the boxes and the button
  */
@@ -111,29 +112,31 @@ function stemJoinFields($cid = '', $key = '', $why = '', $before = '')
     $cid = Sanitize::encodeStringForDisplay($cid);
     $atKey = in_array($why, ['nokey', 'badkey'], true);
     $wrong = '<p class="enrollment-wrong" id="join-problem" role="alert">' . $said . '</p>';
-    // either box can hold the typo, so both are marked; the one the words stand under is drawn heavier and is ready to type in
-    $mark = function ($note, $here) use ($said, $atKey) {
-        $about = trim(($said !== '' && ($here || $atKey) ? 'join-problem ' : '') . $note);
-        return ($said !== '' && $here ? ' autofocus onfocus="this.select()"' : '') . ($said !== '' && ($here || $atKey) ? ' aria-invalid="true"' : '')
+    // the one that is wrong is marked and ready to type in; the ID can hold the typo too, and a line under it says how to tell
+    $mark = function ($note, $here) use ($said) {
+        $about = trim(($said !== '' && $here ? 'join-problem ' : '') . $note);
+        return ($said !== '' && $here ? ' autofocus onfocus="this.select()" aria-invalid="true"' : '')
             . ($about === '' ? '' : ' aria-describedby="' . $about . '"');
     };
-    return '<div class="enrollment-field"><label for="cid">' . _('Class ID, code or link') . '</label>'
+    $compare = $atKey ? '<p class="enrollment-hint enrollment-compare" id="cid-compare">'
+        . sprintf(_('Is %s the class ID your teacher gave you? If not, change it here.'), $cid) . '</p>' : '';
+    return '<div class="enrollment-field"><label for="cid">' . _('Class code or link') . '</label>'
         . '<span class="enrollment-hint" id="cid-note">' . stemJoinHint() . '</span>'
         . '<input type="text" name="cid" id="cid" autocomplete="off" autocapitalize="none" spellcheck="false" required value="' . $cid . '"'
-        . $mark('cid-note', !$atKey) . '>' . ($said !== '' && !$atKey ? $wrong : '') . '</div>'
-        . '<div class="enrollment-field"><label for="ekey">' . _('Class key (if your teacher gave you one)') . '</label>'
+        . $mark($atKey ? 'cid-note cid-compare' : 'cid-note', !$atKey) . '>' . ($said !== '' && !$atKey ? $wrong : '') . $compare . '</div>'
+        . '<div class="enrollment-field stem-join-key-field"><label for="ekey">' . _('Class key') . '</label>'
         . '<input type="text" name="ekey" id="ekey" autocomplete="off" autocapitalize="none" spellcheck="false" value="'
         . Sanitize::encodeStringForDisplay($key) . '"' . $mark('', $atKey) . '>' . ($atKey ? $wrong : '') . '</div>'
         . $before . '<button class="enrollment-submit" type="submit">' . _('Join class') . '</button>'
         // one that is closed has just been told to ask
-        . ($why === 'closed' ? '' : '<p class="enrollment-help">' . ($said === '' ? _('No class ID? Ask your teacher.') : _('Still stuck? Ask your teacher.')) . '</p>')
-        . '<script src="' . $staticroot . '/javascript/stem-join.js?v=5" defer></script>';
+        . ($why === 'closed' ? '' : '<p class="enrollment-help">' . ($said === '' ? _('No class code? Ask your teacher.') : _('Still stuck? Ask your teacher.')) . '</p>')
+        . '<script src="' . $staticroot . '/javascript/stem-join.js?v=6" defer></script>';
 }
 
 /** What the box for the class takes. The code in it is made up, and it is there for every class, so it gives nothing away. */
 function stemJoinHint()
 {
-    return _('A number like 12, a code like 12-sunny, or the link your teacher sent');
+    return _('A code like 12-sunny, a class ID like 12, or the link your teacher sent');
 }
 
 /** What a student does, for the teacher to paste into a message */

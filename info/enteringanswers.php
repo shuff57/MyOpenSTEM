@@ -9,7 +9,7 @@
 <title><?= Sanitize::encodeStringForDisplay($installname) ?> – Entering answers</title>
 <?= siteFaviconLinks($installname, $imasroot, $CFG['GEN'] ?? []) ?>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="<?php echo $staticroot;?>/myopenstem-theme.css?v=122906">
+<link rel="stylesheet" href="<?php echo $staticroot;?>/myopenstem-theme.css?v=123001">
 <link rel="stylesheet" href="<?php echo $staticroot;?>/infopages.css?v=122906" type="text/css">
 <style type="text/css">
 img {
