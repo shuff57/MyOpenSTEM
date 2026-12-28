@@ -16,6 +16,8 @@ $(document).ready(function () {
         }
     });
 
+    if (window.tinymce) { tinymce.on("AddEditor", keepActiveEditor); }
+
     //attach handler to Edit/Collapse buttons and all that are created in
     // future calls to generateTable()
     $(document).on("click", ".text-segment-button", function (e) {
@@ -164,14 +166,25 @@ function refreshTable() {
         .on("keydown.doblur", function (e) {
             if (e.which == 13) {
                 e.preventDefault();
-                if (this.name.match(/^pts\[/)) { stemSavePoints(); } else { $(this).trigger('change'); }
+                if (this.name.match(/^pts\[/)) { stemSavePoints(); return; }
+                // leaves the box and comes back: the browser tells of the change, and measures the next one against it
+                this.blur();
+                (document.getElementById(this.id) || this).focus();
             }
         });
     $("[id^=pts],[id^=grppts],#defpts")
         .off("change.pts")
         .on("change.pts", updatePts);
     // a box holds something new before it is left, which is when it is saved
-    $("#curqtbl").off(".saved").on("input.saved focusout.saved", function () { setTimeout(saySaved, 0); });
+    $("#curqtbl").off(".saved").on("input.saved focusout.saved", function (e) {
+        setTimeout(function () {
+            // left with something new in it that the browser did not call a change
+            if (e.type === "focusout" && e.target.isConnected && e.target !== document.activeElement && boxDiffers(e.target)) {
+                $(e.target).trigger("change");
+            }
+            saySaved();
+        }, 0);
+    });
     $("[id^=drilldispname]")
         .off("change.drilldispname")
         .on("change.drilldispname", updateDispNames);
@@ -207,8 +220,8 @@ function refreshTable() {
     $("#curqform").toggle(itemarray.length != 0);
     if (typeof stemArrange === "function") { stemArrange(itemarray); }
     if (usingASCIIMath) {
-        if (box) { // what somebody is writing is left as it is typed
-            $("#curqtbl tr").each(function () { if (!this.contains(box)) { rendermathnode(this); } });
+        if (box) { // what is new around it; what somebody is writing is left as it is typed
+            $(box).parentsUntil("#curqtbl").addBack().siblings().each(function () { rendermathnode(this); });
         } else {
             rendermathnode(document.getElementById("curqtbl"));
         }
@@ -218,7 +231,7 @@ function refreshTable() {
 /** The box of the list that the cursor is in: points, a name or instructions, also while a button or window of its editor is used */
 function boxInUse() {
     var at = document.activeElement;
-    if (at && at.closest(".tox") && tinymce.activeEditor) { at = tinymce.activeEditor.getElement(); }
+    if (at && at.closest(".tox") && tinymce.focusedEditor) { at = tinymce.focusedEditor.getElement(); }
     return at && at.closest("#curqtbl :is(input:not([type=checkbox]), .textsegment)");
 }
 /**
@@ -286,6 +299,10 @@ function activateLastEditorIfBlank(at) {
 
 // "dirty" comes only once, and more may be changed after it was saved: "stemedited" comes with every change (editorSetup)
 var EDITS = "dirty undo redo stemedited";
+/** An editor calls itself the active one when it is made, and when it is ready (editorSetup). That stays the one somebody is in: windows write to it */
+function keepActiveEditor() {
+    if (tinymce.focusedEditor) { tinymce.activeEditor = tinymce.focusedEditor; }
+}
 //this is called by tinycme during initialization
 function editorSetup(editor) {
     var i = this.id.match(/[0-9]+$/)[0];
@@ -306,7 +323,7 @@ function editorSetup(editor) {
                 }
             }
             editor.on("NodeChange " + EDITS, updateEnabledState);
-            updateSaveButtonDimming();
+            updateSaveButtonDimming(editor);
         }
     });
     editor.on("init", function () { // no event of its own comes with all of them: typing, bold, a list, a link, cut, a drop
@@ -318,8 +335,12 @@ function editorSetup(editor) {
             }
         }).observe(body, {childList: true, subtree: true, characterData: true, attributes: true});
     });
+    editor.on("NodeChange", function (e) {
+        // ready: this one made itself the active one, which also hid the toolbar of the one somebody is in
+        if (e.initial && tinymce.focusedEditor) { tinymce.focusedEditor.focus(true); }
+    });
     editor.on(EDITS, function () {
-        updateSaveButtonDimming();
+        updateSaveButtonDimming(editor);
         saySaved();
     });
     editor.on("focus", function (e) {
@@ -379,18 +400,18 @@ function highlightSaveButton(leaving) {
 //If any editor is dirty, undim the Save All button and
 // highlight that editor
 var anyEditorDirtyVal = false;
-function updateSaveButtonDimming(dim) {
-    if (tinyMCE.activeEditor && editorIsChanged(tinyMCE.activeEditor)) {
+function updateSaveButtonDimming(editor) {
+    if (editorIsChanged(editor)) {
         anyEditorDirtyVal = true;
-        var editor_id = tinymce.activeEditor.id;
+        var editor_id = editor.id;
         $("#" + editor_id)
             .css("transition", "border 0s")
             .removeClass("intro")
             .parent()
             .addClass("highlightborder");
         $("#collapse-buttonglobal").fadeOut();
-        var i = getIndexForSelector("#" + tinymce.activeEditor.id);
-        var type = getTypeForSelector("#" + tinymce.activeEditor.id);
+        var i = getIndexForSelector("#" + editor_id);
+        var type = getTypeForSelector("#" + editor_id);
         $("#edit-button" + type + i).fadeOut();
     }
 }
@@ -571,7 +592,7 @@ function collapseTextSegment(selector) {
 function showPoints() {
     $("[id^=pts-],[id^=grppts-],#defpts").each(function () {
         var row = this.id === "defpts" ? null : itemarray[this.id.split("-")[1]];
-        if (row && row.length < 6 && !sharesPoints(row) && this.value === "") {
+        if (row && row.length < 6 && !sharesPoints(row) && this.value === "" && this.defaultValue === "") {
             return; // its questions differ, and the box says so by being empty
         }
         var points = row === null ? defpoints : pointsOf(row.length < 6 ? row[2][0] : row);
@@ -1063,6 +1084,7 @@ function updateDispNames() {
             haschg = true;
             $(this).attr("data-lastval", newval);
         }
+        this.defaultValue = newval;
         drillDispNames[qkey] = newval;
     });
     if (haschg) {
@@ -1077,7 +1099,8 @@ function updateGrpN(num, old_num) {
     if (nval < 1 || isNaN(nval)) {
         nval = 1;
     }
-    document.getElementById("grpn" + num).value = nval;
+    var box = document.getElementById("grpn" + num);
+    box.value = box.defaultValue = nval; // the next change is measured against what is in the list
     if (nval != itemarray[num][0]) {
         itemarray[num][0] = nval;
         submitChanges();
@@ -1095,7 +1118,8 @@ function updateGrpT(num, old_type) {
 }
 
 function updateGrpLabel(num) {
-    var grplabelval = document.getElementById("grplabel-" + num).value.replace(/[|'"~,]/g,'');
+    var box = document.getElementById("grplabel-" + num), grplabelval = box.value.replace(/[|'"~,]/g,'');
+    box.value = box.defaultValue = grplabelval;
     takeEditors();
     if (
         grplabelval != itemarray[num][4]
@@ -2324,10 +2348,12 @@ function stopAdding() {
         goOnOnceStored();
     }
 }
+/** Whether a box that saves when it is left holds something the list does not */
+function boxDiffers(box) {
+    return box.matches("input:not([type=checkbox], [type=hidden], .textsegment, [name^='pts['])") && box.value !== box.defaultValue;
+}
 function boxBeingTyped() {
-    var at = document.activeElement;
-    return at && at.matches("#curqtbl input:not([type=checkbox], .textsegment)") && !at.name.match(/^pts\[/) &&
-        at.value !== at.defaultValue ? at : null;
+    return $("#curqtbl input").get().find(boxDiffers) || null;
 }
 function saySaved() {
     var bar = document.getElementById("submitnotice");

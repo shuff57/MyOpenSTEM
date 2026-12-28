@@ -5579,6 +5579,111 @@ def check_list_keeps_the_box_in_use(browser):
         restore()
 
 
+def check_box_changed_back_is_stored(browser):
+    """In every box of the question list Enter saves and the cursor stays; what is typed after that, also the old value, is
+    stored when the box is left. "Saved" is never said while a box holds something else."""
+    said = lambda page: page.locator("#submitnotice").inner_text().strip()
+    until = lambda page, words: page.wait_for_function("words => document.querySelector('#submitnotice').innerText.includes(words)", arg=words)
+    stored = lambda: database(ask="SELECT itemorder,defpoints,drilljson FROM imas_assessments WHERE id=4")[0] + \
+        [row[0] for row in database(ask="SELECT points FROM imas_questions WHERE assessmentid=4 ORDER BY id")]
+    try:
+        for method, order, boxes in (("skip", "1|0|Warmup~11~12,13", (("#pts-1", "7"), ("#defpts", "6"), ("#grppts-0", "8"), ("#grpn0", "2"), ("#grplabel-0", "Review"))),
+                                     ("drill", "11,12,13", (("[id^=drilldispname]", "Slopes"),))):
+            for box, new in boxes:
+                for undo in (False, True):
+                    database("UPDATE imas_assessments SET displaymethod='%s',itemorder='%s'%s WHERE id=4" % (
+                        method, order, ",drilljson='%s'" % json.dumps({"dispnames": {}}) if method == "drill" else ""))
+                    context, page = open_page(browser, "laptop", "rrivera")
+                    go(page, "/course/addquestions2.php?cid=1&aid=4")
+                    field = page.locator("#curqtbl " + box).first
+                    field.wait_for()
+                    before, old = stored(), field.input_value()
+                    field.click()
+                    page.keyboard.press("Control+a")
+                    page.keyboard.type(new)
+                    page.keyboard.press("Enter")
+                    until(page, "✓ Saved")
+                    page.wait_for_timeout(200)
+                    assert stored() != before, (box, stored())
+                    assert field.evaluate("box => box === document.activeElement"), box + ": Enter took the cursor away"
+                    page.keyboard.press("Control+a")
+                    if undo and old:
+                        for _ in range(9):
+                            if field.input_value() != old:
+                                page.keyboard.press("Control+z")
+                    if field.input_value() != old:
+                        page.keyboard.type(old) if old else page.keyboard.press("Delete")
+                    assert field.input_value() == old, (box, field.input_value(), old)
+                    page.wait_for_timeout(100)
+                    assert "✓" not in said(page), "%s: says %r of a box that holds something else" % (box, said(page))
+                    page.keyboard.press("Tab")
+                    until(page, "✓ Saved")
+                    page.wait_for_timeout(200)
+                    now = stored()
+                    assert now[:2] + now[3:] == before[:2] + before[3:] and field.input_value() == old, (box, undo, before, now, field.input_value())
+                    assert not re.search(new, str(now[2])), (box, now)
+                    context.close()
+                    restore()
+    finally:
+        restore()
+
+
+def check_two_blocks_of_instructions(browser):
+    """With more than one block, the one somebody is in stays the one its button and its windows work on when a save comes back."""
+    until = lambda page, words: page.wait_for_function("words => document.querySelector('#submitnotice').innerText.includes(words)", arg=words)
+    intro = lambda: [part for part in json.loads(database(ask="SELECT intro FROM imas_assessments WHERE id=4")[0][0]) if part]
+    try:
+        database("UPDATE imas_assessments SET displaymethod='full' WHERE id=4")
+        context, page = open_page(browser, "laptop", "rrivera")
+        go(page, "/course/addquestions2.php?cid=1&aid=4")
+        page.locator("#curqtbl input[id^='pts']").first.wait_for()
+        page.evaluate("addtextsegment(2)")
+        page.wait_for_function("() => document.activeElement.id === 'textseg2'")
+        page.keyboard.type("Second block")
+        page.evaluate("addtextsegment(0)")
+        page.wait_for_function("() => document.activeElement.id === 'textseg0'")
+        page.keyboard.type("First block")
+        page.get_by_label("New page").first.check()
+        page.locator("#textsegheader0[contenteditable=true]").wait_for()
+        until(page, "✓ Saved")
+        page.locator("#textseg0").click()
+        page.wait_for_timeout(500)
+        save = page.locator(".tox-tinymce-inline:visible").get_by_role("button", name="Save All")
+        for words in (" one", " two"):
+            page.keyboard.press("Control+End")
+            page.keyboard.type(words)
+            until(page, "Press Save All")
+            assert save.is_enabled(), "it says to press a button that is off"
+            save.click()
+            until(page, "✓ Saved")
+            page.wait_for_timeout(700)  # the other editors are made again
+            assert page.evaluate("tinymce.activeEditor.id") == "textseg0", page.evaluate("tinymce.activeEditor.id")
+        # a save comes back while the window for a link is open
+        page.keyboard.type(" and")
+        let_go = held_save(page, r"addquestionssave\.php")
+        save.click()
+        page.keyboard.press("Control+Home")
+        page.keyboard.press("Shift+Control+ArrowRight")
+        page.keyboard.press("Control+k")
+        window = page.get_by_role("dialog")
+        window.get_by_label("URL").fill("https://example.invalid/help")
+        let_go()
+        page.wait_for_timeout(700)
+        assert window.is_visible() and window.get_by_label("URL").first.input_value() == "https://example.invalid/help", "the window is gone"
+        window.get_by_role("button", name="Save", exact=True).click()
+        page.unroute_all()
+        until(page, "Press Save All")
+        save.click()
+        until(page, "✓ Saved")
+        parts = intro()
+        assert len(parts) == 2 and 'href="https://example.invalid/help"' in parts[0]["text"] and "First" in parts[0]["text"], parts
+        assert " one two and" in parts[0]["text"] and "href" not in parts[1]["text"] and "Second block" in parts[1]["text"], parts
+        assert parts[0]["pagetitle"] and "Second" not in parts[0]["pagetitle"], parts
+        context.close()
+    finally:
+        restore()
+
+
 def check_nothing_moves_on_a_tick_or_change(browser):
     """The bar for picked questions and the settings' save bar are there from the start, so nothing jumps when they are used."""
     for size in SIZES:
