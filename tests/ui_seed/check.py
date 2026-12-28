@@ -2586,6 +2586,11 @@ def check_create_assignment(browser):
             homework.click()
             page.wait_for_function("!/take it/.test(document.querySelector('.stem-type-facts').innerText)")
             assert not takes.is_visible(), "homework asks how often it can be taken"
+            quiz.click()
+            takes.fill("")  # stored as 0 it would lock every student out
+            assert not takes.evaluate("box => box.form.checkValidity()"), "a quiz can be made with no number of times"
+            takes.fill("20")
+            homework.click()
             assert "Students check each answer as they go." in homework.inner_text(), homework.inner_text()
             assert "3 tries for each question." in homework.inner_text(), homework.inner_text()
             later = size == "laptop"
@@ -5773,6 +5778,16 @@ def check_class_code(browser):
             page.get_by_label("Class code or link").press("Enter")
             page.wait_for_url("**/course/course.php?cid=2*")
             assert joined(2) == 1, code
+            context.close()
+            restore()
+        # typed by hand, one press of the button is enough: nothing comes up under the pointer as the box is left
+        for size, start_at in (("phone", "/forms.php?action=enroll"), ("laptop", "/forms.php?action=enroll"), ("phone", "/index.php")):
+            context, page = open_page(browser, size, "kmorgan")
+            go(page, start_at)
+            page.get_by_label("Class code or link").press_sequentially("2-maple57")
+            page.get_by_role("button", name="Join class").click()
+            page.wait_for_url("**/course/course.php?cid=2*", timeout=10000)
+            assert joined(2) == 1, "%s %s: one press did not join" % (size, start_at)
             context.close()
             restore()
         # sent whole, with no script to take it apart

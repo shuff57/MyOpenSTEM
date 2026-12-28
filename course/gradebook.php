@@ -1798,7 +1798,7 @@ function stemTotalHead($gbt) {
 	}
 	$counts = $availshow == 3 ? _('Work due or started') : ($gbt[0][4][0] == 0 ? sprintf(_('of %s pts'), $gbt[0][3][$availshow]) : '');
 	return '<th class="stem-gb-total"' . ($counts === '' ? '' : ' title="' . $counts . '"') . '><div><span class="cattothdr">'
-		. _('Grade') . '</span>' . stemHeadLine(_('so far')) . '</div></th>';
+		. _('Grade') . '</span>' . ($availshow == 2 ? '' : stemHeadLine(_('so far'))) . '</div></th>';
 }
 
 function gbInstrCatHdrs(&$gbt, &$collapsegbcat, &$row1) {

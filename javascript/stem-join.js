@@ -33,6 +33,8 @@
         if (!link() && event.inputType === 'insertFromPaste') { code(); }
         show();
     });
-    box.addEventListener('change', function () { code(); show(); });
+    // taking a code apart here would bring up the box for the key and move the button from under the press that left this one,
+    // so with no second box on the page the code is sent whole (the server takes it apart)
+    box.addEventListener('change', function () { if (!keyField || !keyField.hidden) { code(); } show(); });
     show();
 }());

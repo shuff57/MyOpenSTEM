@@ -190,7 +190,7 @@ $vueData = array(
 	</div>
 	<div class="stem-takes" v-if="takesHere">
 		<label class="form" for="defregens"><?php echo _('Times they can take it'); ?></label>
-		<span class="formright"><input type="number" min="1" max="999" id="defregens" name="defregens" v-model.number="defregens"></span><br class="form">
+		<span class="formright"><input type="number" min="1" max="999" required id="defregens" name="defregens" v-model.number="defregens"></span><br class="form">
 	</div>
 	<?php if (!$vueData['datesbylti']) { ?>
 	<span class="form"><label for="duedate"><?php echo _('Due'); ?></label> <span class="stem-weekday" data-stem-weekday="duedate" aria-live="polite"></span></span>
