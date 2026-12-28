@@ -1,5 +1,5 @@
 // The box for the class takes a class link, and the ID and key in one ("12-key"). Both fill in both boxes, so what will be
-// sent can be read before it is; the server takes them apart the same way (stemJoinTyped in includes/joinlink.php).
+// sent can be read before it is. The box for the key comes up with its key, or once an ID is typed alone; the server takes them apart the same way (stemJoinTyped in includes/joinlink.php).
 (function () {
     var box = document.getElementById('cid') || document.getElementById('courseid'), keyBox = document.getElementById('ekey');
     if (!box || !keyBox) { return; }
@@ -24,9 +24,17 @@
             keyBox.value = both[2];
         }
     }
+    var keyField = document.querySelector('.stem-join-key-field'); // joining only: a new account's form shows both
+    function show() {
+        if (keyField) { keyField.hidden = keyBox.value === '' && !/^\s*\d+\s*$/.test(box.value); }
+    }
     box.addEventListener('input', function (event) {
         // typed by hand it is not finished yet, so a code waits until the box is left
         if (!link() && event.inputType === 'insertFromPaste') { code(); }
+        show();
     });
-    box.addEventListener('change', code);
+    // taking a code apart here would bring up the box for the key and move the button from under the press that left this one,
+    // so with no second box on the page the code is sent whole (the server takes it apart)
+    box.addEventListener('change', function () { if (!keyField || !keyField.hidden) { code(); } show(); });
+    show();
 }());

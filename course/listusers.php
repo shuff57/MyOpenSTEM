@@ -552,11 +552,15 @@ if (!isset($teacherid)) { // loaded by a NON-teacher
 			$grades = stemRosterGrades($cid);
 			$tally = stemTally($cid);
 			// a grade is not low yet while some of what it counts is not finished or not graded, as in the gradebook
-			$unsettled = [];
-			foreach ([stemWaiting($cid), stemUnfinished($cid)] as $stemByWork) {
-				foreach ($stemByWork as $stemUids) {
-					$unsettled += $stemUids;
+			$unsettled = $togradeby = [];
+			foreach (stemWaiting($cid) as $stemUids) {
+				$unsettled += $stemUids;
+				foreach (array_keys($stemUids) as $stemUid) {
+					$togradeby[$stemUid] = 1 + ($togradeby[$stemUid] ?? 0);
 				}
+			}
+			foreach (stemUnfinished($cid) as $stemUids) {
+				$unsettled += $stemUids;
 			}
 			$pagetitle = sprintf(_('Students (%d)'), $numunlocked);
 		}
@@ -600,6 +604,7 @@ $stemTabPage = isset($defaultUserList);
 if (!empty($emptyclass)) {
 	require_once "../includes/newstudents.php";
 	$stemFramed = stemInFrame(); // sends headers, so before the page starts
+	$stemReading = true; // the form of addstudents.php, as wide as it is there
 }
 require_once "../header.php";
 $curdir = rtrim(dirname(__FILE__), '/\\');
@@ -766,7 +771,7 @@ if ($overwriteBody==1) {
 		echo '<p class=noticetext style="font-size:150%">'._('Warning').'</p>';
 		echo '<p>'._('A tutor is not a student in the same class. Making these students tutors ');
 		echo '<span class="noticetext">'._('deletes all their work in it').'</span>'._(', with their scores. ');
-		echo _('Tick each student you still want to add.').'</p>';
+		echo _('Check each student you still want to add.').'</p>';
 		echo '<p>'._('Delete their work and make them tutors:').'</p>';
 
 		echo '<table class="gb">
@@ -822,7 +827,7 @@ if ($overwriteBody==1) {
 			$columns[] = [_('Email'), '"S"', ''];
 		}
 		if ($showwork) {
-			$columns[] = [_('Grade'), '"N"', 'c', _('Lowest grade')];
+			$columns[] = [_('Grade').'<small class="stem-gb-sub">'._('so far').'</small>', '"N"', 'c', _('Lowest grade')];
 			$columns[] = [_('Missing'), '"N"', '', _('Most missing'), 'descending'];
 		}
 		$columns[] = [_('Last visit'), '"D"', '', _('Longest away')];
@@ -934,7 +939,7 @@ if ($overwriteBody==1) {
 					$grade = $grades[$uid] ?? null;
 					$low = $grade !== null && $grade[0] < .6 * $grade[1];
 					echo '<td class="c stem-roster-grade', $grade === null ? ' stem-roster-none' : ($low && empty($unsettled[$uid]) ? ' stem-low' : ''), '" data-sort="', $grade === null ? -1 : 100 * $grade[0] / $grade[1], '">',
-						$grade === null ? '–' : stemPercent($grade[0], $grade[1]).(!empty($unsettled[$uid]) ? ' <small class="stem-note">'._('so far').'</small>' : ''), '</td>';
+						$grade === null ? '–' : stemPercent($grade[0], $grade[1]).(!empty($togradeby[$uid]) ? ' <small class="stem-note">'.sprintf(_('%d to grade'), $togradeby[$uid]).'</small>' : ''), '</td>';
 					echo '<td class="', $words ? '' : 'stem-roster-none', '" data-sort="', $missing + $begun / 100, '">',
 						$words ? implode(', ', $words) : ($islocked ? '–<span class="sr-only"> '._('locked out').'</span>' : _('None')), '</td>';
 				}

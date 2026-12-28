@@ -517,7 +517,7 @@ function stemTodoList($work, $root, $classes = [], $missed = [], $title = '')
 function stemProgressWords($progress, $said = '')
 {
     $said = $said === '' ? '' : '<span class="stem-joined" role="status"><span class="stem-done-mark" aria-hidden="true">&#10003;</span>'
-        . $said . '</span> ';
+        . Sanitize::encodeStringForDisplay($said) . '</span> ';
     if (empty($progress['total'])) {
         return $said === '' ? '' : '<p class="stem-todo-progress">' . $said . '</p>';
     }
@@ -615,7 +615,7 @@ function stemMissedList($missed, $root, $classes = [])
     return ($late ? '<section class="stem-todo stem-missed" aria-labelledby="stem-missed-heading"><h2 id="stem-missed-heading">'
             . _('Missing') . '</h2>' . stemMissedRows($late, $root, $classes) . '</section>' : '')
         // nothing here is asked of a new student, so it is out of the way with its count
-        . ($before ? '<details class="stem-todo stem-missed stem-before"><summary>' . sprintf(_('Due before you joined (%d)'), count($before))
+        . ($before ? '<details class="stem-todo stem-missed stem-before stem-fold-group"><summary>' . sprintf(_('Due before you joined (%d)'), count($before))
             . '</summary>' . stemMissedRows($before, $root, $classes) . '</details>' : '');
 }
 
@@ -633,7 +633,8 @@ function stemMissedRows($missed, $root, $classes)
             $meta[] = _('Ask your teacher for more time');
         }
         if (!empty($m['url'])) {
-            $does[] = [$root . $m['url'], _('Practice')]; // the page it opens says that it doesn't change the grade
+            $does[] = [$root . $m['url'], _('Practice')];
+            $meta[] = _('Practice doesn’t change your grade');
         }
         $out .= stemWorkRow($m['name'], stemBits($meta), $does, 'stem-missed-name', count($does) - 1);
     }

@@ -182,9 +182,9 @@ foreach($gbitems as $id=>$name) {
 }
 ?>
 </ul>
-<p><button type="submit" name="submit" value="Delete" class="stem-danger">Delete the ticked ones</button>
+<p><button type="submit" name="submit" value="Delete" class="stem-danger">Delete the checked ones</button>
 <fieldset>
-<legend>Change the ticked ones</legend>
+<legend>Change the checked ones</legend>
 <table class=gb id=options>
 <caption class="sr-only">Settings</caption>
 <thead>

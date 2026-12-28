@@ -9,8 +9,6 @@ body.stem-enrollment {
     border: 1px solid var(--stem-border);
     border-radius: var(--stem-panel-radius);
     background: var(--stem-surface);
-    /* an ID and a key are short, so their card is too */
-    max-inline-size: 33.125rem;
 }
 
 .stem-enrollment .enrollment-card > :first-child {
@@ -49,17 +47,14 @@ body.stem-enrollment {
     font-size: .9375rem;
 }
 
-.stem-enrollment .enrollment-label {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0 .75rem;
+.stem-enrollment .enrollment-compare {
+    margin-block: 0;
+    padding: 0;
 }
 
-.stem-enrollment .enrollment-label > span {
-    color: var(--stem-quiet);
-    font-size: .9375rem;
+/* a code and a key are short, so their boxes are too */
+.stem-enrollment .enrollment-field input[type="text"] {
+    max-inline-size: 24rem;
 }
 
 /* what is wrong stands under the box it is about */
@@ -69,6 +64,10 @@ body.stem-enrollment {
 
 .stem-enrollment .enrollment-field:has(> .enrollment-wrong) input {
     border-width: 2px;
+}
+
+.stem-enrollment .enrollment-field[hidden] {
+    display: none;
 }
 
 .stem-enrollment .enrollment-wrong {

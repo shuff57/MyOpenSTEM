@@ -788,13 +788,12 @@ if ($overwriteBody==1) {
        $stemTodo = stemOpenWork($cid, $userid, isset($_SESSION['stuview']), $stemMissed, $stemComments, 14, $stemProgress);
    }
    $stemJoined = '';
-   if (isset($_SESSION['stemjoined'])) { // said once, by actions.php?action=enroll, in the line that is there on every visit
+   if (isset($_SESSION['stemjoined'])) { // said once, by actions.php?action=enroll, in the line under the title that is there on every visit
        if ($_SESSION['stemjoined']['cid'] == $cid) {
-           $stemJoined = $_SESSION['stemjoined']['new'] ? _('You’re in.') : _('You are already in this class.');
+           $stemJoined = $_SESSION['stemjoined']['new'] ? sprintf(_('You joined %s.'), $coursename) : _('You are already in this class.');
        }
        unset($_SESSION['stemjoined']);
    }
-   echo stemProgressWords($stemProgress, $stemJoined);
    if (isset($teacherid) && $quickview !== 'on') {
        ob_start();
        // one filled button per state: an empty class wants students, then waiting work wants grading
@@ -829,7 +828,7 @@ if ($overwriteBody==1) {
    if ($stemActions . $stemClassTools !== '') {
        echo '<div class="stem-title-actions">' . $stemActions . $stemClassTools . '</div>';
    }
-   echo "</div>\n";
+   echo "</div>\n", stemProgressWords($stemProgress, $stemJoined);
    // a teacher's way to the other views is in Class tools; the way back from them stands on the page
    if ($stemHeaderBrand !== null && ($inInstrStuView || $quickview === 'on')) {
        makeTopMenu();

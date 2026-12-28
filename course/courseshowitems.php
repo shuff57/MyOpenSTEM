@@ -193,7 +193,7 @@ function stemWorkCard($line, $i, $parent, $itemid, $thisaddassess, $assessUrl, $
     $due = $line['enddate'] == 2000000000 ? _('No due date') : sprintf(_('Due %s'), stemDateShort($line['enddate']));
     if ($state === 'draft') {
         // work already in it means a teacher took it back, not that it was never given out
-        $said = [$begun ? _('Hidden from students') : _('Students can’t see it yet')];
+        $said = $begun ? [_('Hidden from students')] : [];
     } else if ($line['date_by_lti'] == 1) {
         $said = [_('Waiting for date to be set via LTI')];
     } else if ($state === 'later') {
@@ -214,7 +214,12 @@ function stemWorkCard($line, $i, $parent, $itemid, $thisaddassess, $assessUrl, $
     if ($line['ver'] > 1) { // on every row, so the lines read down the page
         array_unshift($said, $line['submitby'] === 'by_assessment' ? _('Quiz') : _('Homework'));
     }
-    echo '<p class="stem-work-dates">' . stemBits($said) . '</p>';
+    $said = array_map(fn($words) => Sanitize::encodeStringForDisplay($words), $said);
+    if ($state === 'draft' && !$begun) {
+        require_once __DIR__ . '/../includes/stemassignment.php';
+        $said[] = stemDraftTag();
+    }
+    echo '<p class="stem-work-dates">' . stemBits($said, true) . '</p>';
     echo $preReqNote === '' ? '' : '<p class="stem-work-dates">' . preg_replace('/^<br\/>/', '', $preReqNote) . '</p>';
     echo '</div>';
     if ($groups !== null && ($begun || $state === 'open' || $state === 'past')) { // nobody can start the rest yet
@@ -353,7 +358,7 @@ function stemShowGrouped($items, $parent, $greyitems)
     foreach (array_filter($groups) as $key => $only) {
         if ($key === 'past') {
             $open = $toGrade > 0 || count($groups['open']) + count($groups['later']) == 0;
-            echo '<details class="stem-work-group stem-work-past noborder"' . ($open ? ' open' : '') . '><summary><h2>' . $names[$key]
+            echo '<details class="stem-work-group stem-fold-group noborder"' . ($open ? ' open' : '') . '><summary><h2>' . $names[$key]
                 . ' <span>(' . count($only) . ')</span></h2></summary>';
             showitems($items, $parent, false, $greyitems, $only);
             echo '</details>';

@@ -151,9 +151,6 @@ body:has(#app.assess-player) {
   border-radius: inherit;
   transition: width 0.2s ease;
 }
-#app.assess-player .assess-progress > .assess-progress-tried {
-  background: color-mix(in srgb, var(--ap-accent) 55%, var(--ap-surface));
-}
 /* the same dot as on the number of a question that is to be tried again */
 #app.assess-player .again-says {
   white-space: nowrap;
@@ -678,12 +675,6 @@ body:has(#app.assess-player) {
   padding: 0;
   color: var(--stem-action);
   font: 400 1rem/1.25 var(--stem-ui-font);
-}
-/* it is the button to watch while an answer is checked, so it keeps its colour */
-#app.assess-player :is(.submitbtnwrap, .turn-in-bar) button.primary.stem-busy:disabled {
-  border-color: var(--stem-action);
-  background: var(--stem-action);
-  color: #fff;
 }
 /* what came of the answer: one plain line under it, no box */
 #app.assess-player .scoreresult {
@@ -1400,6 +1391,10 @@ body.stem-paper-shell #app.assess-player .launch-start :is(.launch-summary, .set
     align-items: flex-start;
     min-height: 40px;
   }
+  /* what is wrong with an answer, and the way to the help on typing one, take a line more: the button stays under the finger */
+  #app.assess-player .answer-note.reserve.helps {
+    min-height: 60px;
+  }
   #app.assess-player .turn-in-bar {
     margin: 4px -14px -14px;
     padding: 8px 14px 10px;
@@ -1422,11 +1417,14 @@ body.stem-paper-shell #app.assess-player .launch-start :is(.launch-summary, .set
   #app.assess-player .summary-onward .pane-body {
     order: 1;
   }
-  /* the ways on, one under the other */
+  /* the ways on, one under the other, as far apart as the first is from the button */
   #app.assess-player .submit-links {
     flex-direction: column;
     align-items: flex-start;
     gap: 8px;
+  }
+  #app.assess-player .submit-links a {
+    box-sizing: border-box; /* 44 px with its padding, not beside it */
   }
   #app.assess-player .question ul.nomark > li > input:is([type="radio"], [type="checkbox"]) + label {
     min-height: 46px;
@@ -1560,8 +1558,8 @@ body.stem-paper-shell:has(#app.assess-player .one-box:focus-within :is(.scoreres
   transition: none;
 }
 
-/* While a question is open, one line holds the way back, the name, how it is going and the menu */
-body.assess-working:has(#app.assess-player) :is(.breadcrumb, #navlistcont) {
+/* While a question is open, one line under the class's tabs holds the way back, the name, how it is going and the menu */
+body.assess-working:has(#app.assess-player) .breadcrumb {
   display: none;
 }
 #app.assess-player #assess-header.one-line {

@@ -533,13 +533,13 @@ if ($overwriteBody==1) {
 	echo '<p>' . _('Change one date, then choose Send down to move the ones below by the same number of days.') . '</p>';
 	echo '<details class="stem-more-options"><summary>' . _('More ways to change dates') . '</summary><ul>';
 	echo '<li>' . _('Copy down gives the rows below the same date, time or both.') . '</li>';
-	echo '<li>' . _('Tick rows first to change only those.') . '</li>';
-	echo '<li>' . _('Hidden and Always can’t be sent down. Tick the rows, then use the line above the table.') . '</li></ul></details>';
+	echo '<li>' . _('Check rows first to change only those.') . '</li>';
+	echo '<li>' . _('Hidden and Always can’t be sent down. Check the rows, then use the line above the table.') . '</li></ul></details>';
 	echo "<form id=\"qform\">";
 
 	echo '<p>Check: <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'all\',true)">All</button> <button type="button" class="linkbutton" onclick="return chkAllNone(\'qform\',\'all\',false)">None</button></p><p>';
 
-	echo '' . _('Change the ticked rows:') . ' <select id="swaptype" onchange="chgswaptype(this)" aria-label="attribute to change">
+	echo '' . _('Change the checked rows:') . ' <select id="swaptype" onchange="chgswaptype(this)" aria-label="attribute to change">
 		<option value="a" selected>Show</option>
 		<option value="s">Opens</option>
 		<option value="e">Due</option>

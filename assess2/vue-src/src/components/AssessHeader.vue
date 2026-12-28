@@ -31,8 +31,6 @@
         :aria-label="progressLabel"
       >
         <span :style="{ width: progressPercent + '%' }"></span>
-        <!-- tried, and still to be put right: lighter, after what is done -->
-        <span v-if="triedPercent > 0" class="assess-progress-tried" :style="{ width: triedPercent + '%' }"></span>
       </span>
     </div>
 
@@ -272,11 +270,6 @@ export default {
         return 0;
       }
       return Math.min(100, Math.round(100 * this.progressValue / this.progressMax));
-    },
-    triedPercent () {
-      // the two together never pass the end of the bar
-      return this.isDrill || this.progressMax <= 0 ? 0
-        : Math.min(100 - this.progressPercent, Math.round(100 * this.toRetry / this.progressMax));
     },
     progressLabel () {
       const { said, between, again } = this.standing;

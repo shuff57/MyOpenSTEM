@@ -428,7 +428,7 @@
 		echo ' <li><a href="#" onclick="if (confirm(\'' . Sanitize::encodeStringForJavascript(_('Are you sure you want to excuse these grades?')) . '\')) { postWithSelform(\'Excuse Grade\'); } return false;">', _('Excuse Grade'), "</a></li>";
 		echo ' <li><a href="#" onclick="if (confirm(\'' . Sanitize::encodeStringForJavascript(_('Are you sure you want to un-excuse these grades?')) . '\')) { postWithSelform(\'Un-excuse Grade\'); } return false;">', _('Un-excuse Grade'), "</a></li>";
 		if ($isteacher || ($istutor && $tutoredit == 3)) {
-			echo ' <li><a href="#" onclick="postWithSelform(\'Make Exception\');return false;" title="',_("Give the ticked students more time"),'">',_('Give more time'), "</a></li>";
+			echo ' <li><a href="#" onclick="postWithSelform(\'Make Exception\');return false;" title="',_("Give the selected students more time"),'">',_('Give more time'), "</a></li>";
 		}
 		if ($scoresingb === 'manual') {
 			echo ' <li><a href="#" onclick="if (confirm(\'' . Sanitize::encodeStringForJavascript(_('Are you sure you want to release these grades?')) . '\')) { postWithSelform(\'manualrelease\'); } return false;">',_('Release Grades to Students'), "</a></li>";
