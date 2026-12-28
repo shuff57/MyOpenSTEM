@@ -17,9 +17,9 @@
         if (key) { keyBox.value = decoded(key[1]); }
         return true;
     }
-    function code() { // a key that was typed in its own box is the one that counts
+    function code() { // it brings its own key, so one that was left in the other box gives way
         var both = box.value.trim().match(/^(\d+)(?:\s*[-\u2010-\u2015]\s*|\s+)(.+)$/);
-        if (both && keyBox.value.trim() === '') {
+        if (both) {
             box.value = both[1];
             keyBox.value = both[2];
         }

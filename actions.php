@@ -959,7 +959,7 @@ require_once "includes/sanitize.php";
 		}
 		if (!isset($_GET['cid'])) {
 			require_once "header.php";
-			echo _("Type a class ID."),"  <a href=\"index.php\">",_("Try again"),"</a>\n";
+			echo '<p>',_('You are still in all your classes. This page was not told which one to leave.'),'</p><p><a href="index.php">',_('Go to your classes'),"</a></p>\n";
 			require_once "footer.php";
 			exit;
 		}

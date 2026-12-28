@@ -493,6 +493,8 @@ body.stem-paper-shell .mainbody :is(.dropdown-toggle, summary, button):has(> .st
 .stem-tool-groups {
     display: contents;
 }
+/* four groups stand two by two */
+.stem-tool-panel:has(> .stem-tool-groups > :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 .stem-tool-panel > div:has(> p) {
     grid-column: 1 / -1;

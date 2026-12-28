@@ -186,7 +186,7 @@ $vueData = array(
 	<div class="stem-types" role="radiogroup" aria-labelledby="quick-type-label">
 		<span class="form" id="quick-type-label"><?php echo _('Type'); ?></span>
 		<label v-for="type in types" :key="type.value"><input type="radio" v-model="subtype" :value="type.value">
-			<span><strong>{{ type.name }}</strong> <span class="stem-type-note">{{ type.note }}</span></span></label>
+			<span><strong>{{ type.name }}</strong> <span class="stem-type-note">{{ type.note }}</span> <span class="stem-type-note" v-if="type.more">{{ type.more }}</span></span></label>
 	</div>
 	<?php if (!$vueData['datesbylti']) { ?>
 	<span class="form"><label for="duedate"><?php echo _('Due'); ?></label> <span class="stem-weekday" data-stem-weekday="duedate" aria-live="polite"></span></span>
@@ -939,10 +939,21 @@ createApp({
 		types: function() {
 			// homework that gives new versions always shows scores as it goes (showscoresOptions)
 			var checks = this.defregens > 1 || this.showscores != 'none';
+			var tries = this.defattempts == 1 ? '<?php echo _('One try for each question.'); ?>'
+				: '<?php echo _('%d tries for each question.'); ?>'.replace('%d', this.defattempts);
+			// a quiz with more than one try always shows scores as it goes (showscoresOptions)
+			var shown = {
+				during: '<?php echo _('They see right or wrong as they go.'); ?>',
+				at_end: '<?php echo _('They see scores once they turn it in.'); ?>',
+				total: '<?php echo _('They see only a total, once they turn it in.'); ?>',
+				none: '<?php echo _('They see no scores.'); ?>'
+			}[this.defattempts > 1 ? 'during' : this.showscores];
+			var takes = this.defregens == 1 ? '<?php echo _('They can take it once.'); ?>'
+				: '<?php echo _('They can take it up to %d times.'); ?>'.replace('%d', this.defregens);
 			var types = [
 				{ value: 'by_question', name: '<?php echo _('Homework'); ?>', note: checks ? '<?php echo _('Students check each answer as they go.'); ?>'
-					: '<?php echo _('Students send in each answer as they go. They see no scores.'); ?>' },
-				{ value: 'by_assessment', name: '<?php echo _('Quiz'); ?>', note: '<?php echo _('Students answer everything, then turn it in.'); ?>' },
+					: '<?php echo _('Students send in each answer as they go. They see no scores.'); ?>', more: tries },
+				{ value: 'by_assessment', name: '<?php echo _('Quiz'); ?>', note: '<?php echo _('Students answer everything, then turn it in.'); ?>', more: shown + ' ' + takes },
 			];
 			if (this.subtype == 'drill') {
 				types.push({ value: 'drill', name: '<?php echo _('Drill'); ?>', note: '<?php echo _('Questions keep coming until the student reaches the goal.'); ?>' });

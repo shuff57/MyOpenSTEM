@@ -179,7 +179,7 @@ function stemSignInsHtml($students, $className, $next, $setup = '', $more = '', 
         . '" data-stay="' . $e(_('Stay on this page')) . '" data-leave="' . $e(_('Leave without them'))
         . '" data-site="' . $e(sprintf(_('Sign in at %s'), $GLOBALS['basesiteurl'])) . '">'
         . '<p class="stem-signins-keep stem-why" role="status" data-copied="' . $e(_('Copied, with the address students sign in at. You can leave this page once the list is somewhere safe.'))
-        . '" data-printed="' . $e(_('Sent to your printer. If nothing came out, print or copy again before you leave this page.')) . '">'
+        . '" data-printed="' . $e(_('If the cards printed, you can leave this page. If not, print again or copy the list first.')) . '" data-again="' . $e(_('Print again')) . '">'
         . _('Print or copy these now. The passwords are not shown again. If one is lost, tick the student on the Students page and press New sign-in cards.') . '</p>'
         . '<div class="stem-added-actions"><button type="button" class="primary stem-signins-print">' . _('Print sign-in cards') . '</button>'
         . '<button type="button" class="stem-signins-copy">' . _('Copy this list') . '</button>'
@@ -189,7 +189,7 @@ function stemSignInsHtml($students, $className, $next, $setup = '', $more = '', 
         . '<p class="stem-quiet">' . _('Students choose their own password the first time.') . ($more === '' ? '' : ' ' . $more) . '</p>'
         . '<ul class="stem-cards" aria-hidden="true">' . $cards . '</ul></div>'
         . '<script src="' . $staticroot . '/javascript/stem-save-bar.js?v=122910" defer></script>'
-        . '<script src="' . $staticroot . '/javascript/stem-signins.js?v=4" defer></script>';
+        . '<script src="' . $staticroot . '/javascript/stem-signins.js?v=5" defer></script>';
 }
 
 /**

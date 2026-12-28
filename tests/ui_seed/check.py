@@ -2574,9 +2574,11 @@ def check_create_assignment(browser):
             assert facts.locator("li").all_inner_texts() == ["Tries for each question: 3", "Times they can take it: 20", "Scores shown: after each try",
                                                              "Correct answer shown: after the last try"], facts.inner_text()
             assert "Students answer everything, then turn it in." in quiz.inner_text(), quiz.inner_text()
+            assert "They see right or wrong as they go. They can take it up to 20 times." in quiz.inner_text(), quiz.inner_text()
             homework.click()
             page.wait_for_function("!/take it/.test(document.querySelector('.stem-type-facts').innerText)")
             assert "Students check each answer as they go." in homework.inner_text(), homework.inner_text()
+            assert "3 tries for each question." in homework.inner_text(), homework.inner_text()
             later = size == "laptop"
             if later:  # a teacher who picks a later opening day keeps it
                 page.get_by_label("Right away").uncheck()
@@ -5133,6 +5135,179 @@ def check_questions_save_by_themselves(browser):
         restore()
 
 
+def check_adding_keeps_what_was_changed(browser):
+    """Nothing typed or changed on the Questions tab is lost when questions are added or a save comes back, and "Saved" is
+    only said once all of it is stored."""
+    asks = re.compile(r"addquestionssave\.php")
+    said = lambda page: page.locator("#submitnotice").inner_text().strip()
+    until = lambda page, words: page.wait_for_function("words => document.querySelector('#submitnotice').innerText.includes(words)", arg=words)
+    order = lambda: database(ask="SELECT itemorder FROM imas_assessments WHERE id=4")[0][0].split(",")
+    intro = lambda: database(ask="SELECT intro FROM imas_assessments WHERE id=4")[0][0]
+    points = lambda: float(database(ask="SELECT points FROM imas_questions WHERE id=%s" % re.split(r"[|~]", order()[0])[-1])[0][0])
+    leaving = lambda page: page.evaluate("""() => { const event = document.createEvent('BeforeUnloadEvent');
+        event.initEvent('beforeunload', false, true); return !window.dispatchEvent(event) || event.returnValue !== ''; }""")
+
+    def start(size="laptop"):
+        context, page = open_page(browser, size, "rrivera")
+        go(page, "/course/addquestions2.php?cid=1&aid=4")
+        page.locator("#curqtbl input[id^='pts']").first.wait_for()
+        page.locator("#selq tbody tr:not(.qinassess) input[type=checkbox]").first.wait_for()
+        return context, page, page.locator("#curqtbl input[id^='pts']").first
+
+    def add(page):
+        page.locator("#selq tbody tr:not(.qinassess) input[type=checkbox]").first.check()
+        page.get_by_role("button", name="Add 1 question").click()
+
+    def write(page, words):
+        if page.locator("#textseg0").count() == 0:
+            page.locator("details.stem-menu-button", has=page.locator("#add-text-button")).locator("summary").click()
+            page.locator("#add-text-button").click()
+        page.locator("[id^=textseg]").first.wait_for()
+        page.wait_for_function("() => document.activeElement.closest('[id^=textseg]') !== null")
+        page.keyboard.type(words)
+
+    try:
+        # a save that failed: while it still fails nothing is added and the points stay; then both are stored, with no "Try again"
+        context, page, first = start()
+        had, was = len(order()), points()
+        page.route(asks, lambda route: route.abort())
+        first.fill("17")
+        first.press("Tab")
+        until(page, "Not saved")
+        assert leaving(page), "leaving does not ask"
+        add(page)
+        page.locator("#stem-ticked", has_text="Not added, because your last change is not saved.").wait_for()
+        assert first.input_value() == "17" and "✓" not in said(page), said(page)
+        assert page.locator("#selq tbody input:checked").count() == 1, "the picked question is gone"
+        assert (len(order()), points()) == (had, was), "something was stored"
+        page.unroute_all()
+        page.get_by_role("button", name="Add 1 question").click()
+        page.locator("#curqtbl input[id^='pts']").nth(had).wait_for()
+        until(page, "Saved")
+        assert first.input_value() == "17" and points() == 17 and len(order()) == had + 1, (first.input_value(), points(), order())
+        assert not leaving(page), "everything is stored, and leaving still asks"
+        context.close()
+        restore()
+
+        # the same with a question of one's own, whose button works again after a failure
+        context, page, first = start()
+        page.on("dialog", lambda dialog: (warned.append(dialog.message), dialog.dismiss()))
+        warned = []
+        page.route(asks, lambda route: route.abort())
+        first.fill("18")
+        first.press("Tab")
+        until(page, "Not saved")
+        page.get_by_role("link", name=re.compile("write your own", re.I)).first.click()
+        page.locator("#quick-question-prompt").fill("What is 2 + 2?")
+        page.locator("#quick-question-number").fill("4")
+        own = page.get_by_role("button", name="Add to assignment")
+        own.click()
+        page.locator("#quick-question-status", has_text="Not added, because your last change is not saved.").wait_for()
+        assert page.locator("#quick-question-prompt").input_value() == "What is 2 + 2?" and len(order()) == had
+        page.unroute_all()
+        own.click()
+        page.locator("#curqtbl input[id^='pts']").nth(had).wait_for()
+        until(page, "Saved")
+        assert points() == 18 and len(order()) == had + 1 and not warned, (points(), order(), warned)
+        context.close()
+        restore()
+
+        # instructions typed and not saved: they stay, and are stored with the question
+        for size in ("laptop", "phone"):
+            context, page, first = start(size)
+            write(page, "Show every step")
+            until(page, "not saved")
+            assert leaving(page), "leaving does not ask"
+            add(page)
+            page.locator("#curqtbl input[id^='pts']").nth(had).wait_for()
+            until(page, "Saved")
+            assert "Show every step" in page.locator("#curqtbl").inner_text(), size + ": the words are gone"
+            assert "Show every step" in intro() and len(order()) == had + 1, (size, intro(), order())
+            go(page, "/course/addquestions2.php?cid=1&aid=4")
+            page.locator("#curqtbl", has_text="Show every step").wait_for()
+            context.close()
+            restore()
+
+        # typing on while Save All is on its way: the new words stay in the box, and are not called saved until they are
+        context, page, first = start()
+        write(page, "Show every step")
+        let_go = held_save(page, r"addquestionssave\.php")
+        page.get_by_role("button", name="Save All").first.click()
+        until(page, "Saving")
+        page.locator("[id^=textseg]").first.click()
+        page.keyboard.press("Control+End")
+        page.keyboard.type(" and check it")
+        let_go()
+        box = page.locator("[id^=textseg]").first
+        assert "Show every step and check it" in box.inner_text(), "the new words are gone: %r" % box.inner_text()
+        assert "✓" not in said(page) and leaving(page), "says %r of words that were not sent" % said(page)
+        assert "Show every step" in intro() and "check it" not in intro(), intro()
+        page.get_by_role("button", name="Save All").first.click()
+        let_go()
+        until(page, "Saved")
+        assert "Show every step and check it" in intro() and not leaving(page), intro()
+        # points changed and changed back before the answer: the last number is the one that is kept
+        now = first.input_value()
+        first.fill("3")
+        first.press("Tab")
+        first.fill(now)
+        first.press("Tab")
+        let_go()
+        assert "✓" not in said(page), said(page)
+        let_go()
+        until(page, "Saved")
+        assert first.input_value() == now and points() in (float(now), 9999.0), (now, points())
+        page.unroute_all()
+
+        # stored, but the answer was lost on the way: trying again works, also when more was changed or changed back
+        def lose(route):
+            route.fetch()
+            route.abort()
+        for number, then in (("21", None), ("22", "23"), ("24", "23")):
+            page.route(asks, lose)
+            first.fill(number)
+            first.press("Tab")
+            until(page, "Not saved")
+            assert points() == float(number), points()
+            page.unroute_all()
+            if then:
+                first.fill(then)
+                first.press("Tab")
+            else:
+                page.locator("#submitnotice").get_by_role("button", name="Try again").click()
+            until(page, "Saved")
+            assert points() == float(then or number) and first.input_value() == (then or number), (number, then, points())
+        # a list that somebody else changed is still not written over
+        page.context.request.get(BASE + "/course/addquestions2.php?cid=1&aid=4")
+        database("UPDATE imas_assessments SET itemorder=SUBSTRING_INDEX(itemorder, ',', 1) WHERE id=4")
+        first.fill("25")
+        first.press("Tab")
+        until(page, "changed in another window")
+        assert points() == 23 and len(order()) == 1, (points(), order())
+        context.close()
+        restore()
+
+        # assigning leaves the page, so it waits for the save as well
+        database("UPDATE imas_assessments SET avail=0 WHERE id=4")
+        shown = lambda: int(database(ask="SELECT avail FROM imas_assessments WHERE id=4")[0][0])
+        context, page, first = start()
+        page.route(asks, lambda route: route.abort())
+        first.fill("19")
+        first.press("Tab")
+        until(page, "Not saved")
+        assign = page.locator("form.stem-assign button[type=submit]")
+        assign.click()
+        page.get_by_text("Not assigned, because your last change is not saved.").wait_for()
+        assert shown() == 0 and first.input_value() == "19"
+        page.unroute_all()
+        assign.click()
+        page.locator(".stem-done").wait_for()
+        assert shown() == 1 and points() == 19, (shown(), points())
+        context.close()
+    finally:
+        restore()
+
+
 def check_nothing_moves_on_a_tick_or_change(browser):
     """The bar for picked questions and the settings' save bar are there from the start, so nothing jumps when they are used."""
     for size in SIZES:
@@ -5214,8 +5389,28 @@ def check_class_code(browser):
         context, page = open_page(browser, "phone", "kmorgan")
         post = lambda form: page.context.request.post(BASE + "/actions.php?action=enroll", form=form)
         post({"courseselect": "0", "cid": "2-wrong", "ekey": ""})
-        post({"courseselect": "0", "cid": "2-maple57", "ekey": "wrong"})  # the key's own box is the one that counts
+        post({"courseselect": "0", "cid": "2-wrong", "ekey": "maple57"})  # a code brings its own key, and that one counts
         assert joined(2) == 0, "joined with a wrong key"
+        post({"courseselect": "0", "cid": "2-maple57", "ekey": "wrong"})
+        assert joined(2) == 1, "a key left in the other box wins over the code"
+        context.close()
+        restore()
+        context, page = open_page(browser, "phone", "kmorgan")
+        go(page, "/forms.php?action=enroll")
+        page.get_by_label("Class key").fill("wrong")
+        page.get_by_label("Class ID").fill("2-maple57")
+        page.get_by_label("Class ID").press("Tab")
+        assert page.get_by_label("Class key").input_value() == "maple57", "the page shows another key than it sends"
+        page.get_by_label("Class key").press("Enter")
+        page.wait_for_url("**/course/course.php?cid=2*")
+        assert joined(2) == 1
+        # leaving a class that is not named changes nothing, and says so
+        told = page.context.request.post(BASE + "/actions.php", form={"action": "unenroll"}).text()
+        assert "You are still in all your classes." in told and "Type a class ID" not in told and joined(2) == 1
+        context.close()
+        restore()
+        context, page = open_page(browser, "phone", "kmorgan")
+        post = lambda form: page.context.request.post(BASE + "/actions.php?action=enroll", form=form)
         # a class with a key, one that does not exist, and each way to type it: the same words but for the number
         told = {}
         for typed, key in (("%s", ""), ("%s", "x9"), ("%s-x9", ""), ("%s x9", ""), (BASE + "/join.php?cid=%s&ekey=x9", "")):
@@ -5302,7 +5497,8 @@ def check_names_file_dropped(browser):
 
 
 def check_cards_printed_said(browser):
-    """Print is the filled button at every size, and Print and Copy keep saying that they were done. The width stays."""
+    """Print is the filled button at every size. Copy keeps saying that it was done; after Print, which can be cancelled
+    unseen, the page only says what to do next. The width stays."""
     try:
         for size in ("phone", "laptop"):
             context, page = open_page(browser, size, "nalvarez")
@@ -5315,13 +5511,17 @@ def check_cards_printed_said(browser):
             shown = page.locator(".stem-added-actions :is(button, a)").all()
             assert "primary" in page.locator(".stem-signins-print").get_attribute("class"), size
             assert len([one for one in shown if "primary" in (one.get_attribute("class") or "")]) == 1, size + ": more than one filled button"
-            for button, words in ((page.locator(".stem-signins-print"), "Printed"), (page.get_by_role("button", name="Copy this list"), "Copied")):
+            for button, words in ((page.locator(".stem-signins-print"), "Print again"), (page.get_by_role("button", name="Copy this list"), "Copied")):
                 button = button.element_handle()
                 wide = button.bounding_box()["width"]
                 button.click()
                 page.wait_for_function("([e, words]) => e.innerText.includes(words)", arg=[button, words])
                 page.wait_for_timeout(3000)
-                assert "✓" in button.inner_text() and words in button.inner_text(), "%s: %r a while later" % (size, button.inner_text())
+                assert ("✓" in button.inner_text()) == (words == "Copied") and words in button.inner_text(), \
+                    "%s: %r a while later" % (size, button.inner_text())
+                notice = page.locator(".stem-signins-keep")
+                assert ("If the cards printed" in notice.inner_text()) == (words == "Print again"), notice.inner_text()
+                assert ("stem-done" in notice.get_attribute("class")) == (words == "Copied"), size + ": printing is called done"
                 assert abs(button.bounding_box()["width"] - wide) <= 1, "%s: the button changed its width" % size
             assert overflow(page) <= 0, size
             context.close()
@@ -5340,6 +5540,15 @@ def check_settings_lead_with_the_name(browser):
     page.locator(".stem-title-actions .stem-menu-button > summary").click()
     heads = page.locator(".stem-tool-groups :is(h2, h3):visible").all_inner_texts()
     assert [one.strip().lower() for one in heads] == ["students", "questions", "old tools"], heads
+    try:  # on a draft the settings are in there too, and not as something about the questions
+        database("UPDATE imas_assessments SET avail=0 WHERE id=4")
+        go(page, "/course/addquestions2.php?cid=1&aid=4")
+        page.locator(".stem-title-actions .stem-menu-button > summary").click()
+        group = page.locator(".stem-tool-groups > div", has=page.get_by_role("link", name="Settings", exact=True))
+        assert group.locator("h2").inner_text().strip().lower() == "this assignment", group.inner_text()
+        assert group.is_visible() and overflow(page) <= 0
+    finally:
+        restore()
     context.close()
 
 

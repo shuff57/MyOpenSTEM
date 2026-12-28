@@ -216,32 +216,36 @@ $(function() {
     $(form).on('submit', function(event) {
         event.preventDefault();
         if (submit.disabled) { return; }
-        if (anyEditorIsDirty()) {
-            status.textContent = _('Save the assessment text edits before adding a question.');
-            return;
-        }
-        var fields = new FormData(form);
-        fields.append('lastitemhash', lastitemhash);
         submit.disabled = true;
-        status.textContent = _('Adding question');
-        $.ajax({type: 'POST', url: form.action, data: fields, dataType: 'json', contentType: false, processData: false}).done(function(result) {
-            if (result.error) {
-                status.textContent = result.error;
-                return;
-            }
-            doneadding(result);
-            var previousType = type.value;
-            form.reset();
-            resetParts();
-            scienceLoad.disabled = true;
-            type.value = previousType;
-            updateFields();
-            updateFigurePreview();
-            status.textContent = _('Question added to the assessment.');
-        }).fail(function() {
-            status.textContent = _('Could not add the question.');
-        }).always(function() {
+        saveFirst(function() { // the whole list comes back as the server has it
+            var fields = new FormData(form);
+            fields.append('lastitemhash', lastitemhash);
+            status.textContent = _('Adding question');
+            startAdding();
+            $.ajax({type: 'POST', url: form.action, data: fields, dataType: 'json', contentType: false, processData: false}).done(function(result) {
+                if (result.error) {
+                    stopAdding();
+                    status.textContent = result.error;
+                    return;
+                }
+                doneadding(result);
+                var previousType = type.value;
+                form.reset();
+                resetParts();
+                scienceLoad.disabled = true;
+                type.value = previousType;
+                updateFields();
+                updateFigurePreview();
+                status.textContent = _('Question added to the assessment.');
+            }).fail(function() {
+                stopAdding();
+                status.textContent = _('Could not add the question.');
+            }).always(function() {
+                submit.disabled = false;
+            });
+        }, function() {
             submit.disabled = false;
+            status.textContent = _('Not added, because your last change is not saved.');
         });
     });
 });

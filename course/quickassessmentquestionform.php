@@ -92,7 +92,7 @@ $scienceTemplates['punnett-multipart'] = [
     <summary>
         <h2 id="quick-question-heading"><?php echo _('Write your own question'); ?></h2>
     </summary>
-    <form id="quick-question-form" class="quick-question-form" method="post" enctype="multipart/form-data" action="addquestionssave.php?cid=<?php echo $cid ?>&amp;aid=<?php echo $aid ?>">
+    <form id="quick-question-form" class="quick-question-form nolimit" method="post" enctype="multipart/form-data" action="addquestionssave.php?cid=<?php echo $cid ?>&amp;aid=<?php echo $aid ?>">
         <input type="hidden" name="quicktoken" value="<?php echo $quickToken ?>">
         <div class="quick-start-grid">
             <div class="quick-type-panel">

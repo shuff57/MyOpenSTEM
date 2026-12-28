@@ -51,14 +51,14 @@ function stemAssignmentHead($cid, $aid, $row, $here, $o = [])
     };
 
     $steps = $draft && $here !== 'results';
-    $first = '';
+    $first = $settings = '';
     if ($steps && $here !== 'settings') { // no tab leads there until it is assigned
-        $first .= '<li><a href="addassessment2.php?cid=' . (int) $cid . '&amp;id=' . (int) $aid . '&amp;from=addq2"' . $leave . '>' . _('Settings') . '</a></li>';
+        $settings = '<li><a href="addassessment2.php?cid=' . (int) $cid . '&amp;id=' . (int) $aid . '&amp;from=addq2"' . $leave . '>' . _('Settings') . '</a></li>';
     }
     if (!empty($o['instructions'])) {
         $first .= '<li><button type="button" class="linkbutton" id="add-text-button" onclick="this.closest(\'details\').open = false; addtextsegment()">' . _('Add instructions') . '</button></li>';
     }
-    $groups = [
+    $groups = ($settings === '' ? [] : [_('This assignment') => $settings]) + [
         _('Students') => sprintf($filled, 'li', 'stem-phone-only', '><a' . $preview . '</li>') . $links($students)
             // wipes students' work, so it comes last
             . (empty($o['taken']) ? '' : '<li><a class="stem-danger-link" href="addquestions2.php?' . $at . '&amp;clearattempts=ask"' . $leave . '>'

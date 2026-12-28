@@ -423,9 +423,9 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         var assessver = '$aver';
         var qscolmask = $qscolmask;
 		</script>";
-    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122902\"></script>";
+    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122904\"></script>";
     if (!$beentaken && $aver > 1) {
-        $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=7\"></script>";
+        $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=9\"></script>";
     }
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261230\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=122903\"></script>";
@@ -528,16 +528,27 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
                         save: stemAddWords(n), stay: _("Keep picking"), leave: _("Leave them out"), careful: true };
                 },
                 save: function (to) {
-                    addusingdefaults(false);
-                    if (!stemPicks().length) { stemPickGuard.go(to); } // else the page says what went wrong
+                    addusingdefaults(false, function () { stemPickGuard.go(to); }); // else the page says what went wrong
                 },
                 drop: function () { stemTick(false); }
             });
+            var assigning = false; // pressed twice, it is sent once
+            $(window).on("pageshow", function () { assigning = false; }); // Back can bring this page as it was left
             $("form.stem-assign").on("submit", function (e) {
                 var form = this;
+                var assign = function () {
+                    if (assigning) { return; }
+                    assigning = true;
+                    saveFirst(function () { form.submit(); }, function () {
+                        assigning = false;
+                        $("#stem-assign-hint").text(_("Not assigned, because your last change is not saved.")).prop("hidden", false);
+                    });
+                };
+                e.preventDefault();
                 if (stemPicks().length) {
-                    e.preventDefault();
-                    stemPickGuard.leave(function () { form.submit(); });
+                    stemPickGuard.leave(assign);
+                } else {
+                    assign();
                 }
             });
         });
@@ -719,7 +730,7 @@ if ($overwriteBody==1) {
 			echo '<ul class="dropdown-menu" role="menu" aria-labelledby="dropdownMenuWithsel">';
 			echo ' <li><a href="#" onclick="removeSelected();return false;">', _('Remove'), "</a></li>";
 			echo ' <li><a href="#" onclick="groupSelected();return false;">', _('Group'), "</a></li>";
-			echo ' <li><a href="#" onclick="if (confirm_textseg_dirty()) { modsettings();} return false;">',_('Change settings'), "</a></li>";
+			echo ' <li><a href="#" onclick="modsettings(); return false;">',_('Change settings'), "</a></li>";
 			echo '</ul></span>';
 
 		}
@@ -752,7 +763,7 @@ if ($overwriteBody==1) {
     <?php if ($hiddenFromStudents && $aver > 1) {
         $due = ($stemDue > time() && $stemDue < 2000000000) ? $stemDue : strtotime('+7 days 23:59');
         $why = $_GET['stemassign'] ?? ''; ?>
-    <form class="authoring-card stem-assign" id="stem-assign" method="post" action="stemassign.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>"<?= count($jsarr) == 0 && $why === '' ? ' hidden' : '' ?>>
+    <form class="authoring-card stem-assign nolimit" id="stem-assign" method="post" action="stemassign.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>"<?= count($jsarr) == 0 && $why === '' ? ' hidden' : '' ?>>
         <h2><?= _('Assign') ?></h2>
         <p><?= _('Students can’t see this yet.') ?></p>
         <?php if ($why === 'noquestions') { ?><p class="noticetext" role="alert"><?= _('Add at least one question first.') ?></p><?php } ?>

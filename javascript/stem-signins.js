@@ -14,16 +14,16 @@
 		box.remove();
 		return done ? Promise.resolve() : Promise.reject();
 	}
-	/** A button that has done its work says so, in the room it had */
-	function tick(button, words) {
+	/** New words on a button, in the room it had */
+	function say(button, words) {
 		button.style.minInlineSize = button.getBoundingClientRect().width + 'px';
-		button.textContent = '✓ ' + words;
+		button.textContent = words;
 	}
 	/** then: what follows a copy that must be kept; its button keeps the tick */
 	function copyFrom(button, text, then) {
 		var words = button.dataset.words = button.dataset.words || button.textContent;
 		copy(text).then(function () {
-			tick(button, _('Copied'));
+			say(button, '✓ ' + _('Copied'));
 			if (then) { then(); } else { setTimeout(function () { button.textContent = words; }, 3000); }
 		}, function () { button.textContent = _('Could not copy'); });
 	}
@@ -37,25 +37,25 @@
 		var kept = false;
 		var print = page.querySelector('.stem-signins-print'), copyAll = page.querySelector('.stem-signins-copy');
 		var notice = page.querySelector('.stem-signins-keep'), next = page.querySelector('.stem-signins-next');
-		var keep = function (words) {
+		var keep = function (words, sure) {
 			kept = true;
 			notice.textContent = words;
-			notice.classList.remove('stem-why');
-			notice.classList.add('stem-done');
+			notice.classList.toggle('stem-why', !sure);
+			notice.classList.toggle('stem-done', sure);
 			// the buttons stay where they are; only the filled one changes
 			print.classList.remove('primary');
 			next.classList.add('primary');
 		};
 		print.addEventListener('click', function () {
 			window.print();
-			tick(print, _('Printed'));
-			keep(notice.dataset.printed);
+			say(print, notice.dataset.again); // the browser does not tell whether anything was printed
+			keep(notice.dataset.printed, notice.classList.contains('stem-done')); // a copy made before still stands
 		});
 		copyAll.addEventListener('click', function () {
 			var rows = Array.from(page.querySelectorAll('table tr')).map(function (row) {
 				return Array.from(row.cells).map(function (cell) { return cell.textContent.trim(); }).join('\t');
 			});
-			copyFrom(copyAll, rows.join('\n') + '\n\n' + page.dataset.site, function () { keep(notice.dataset.copied); });
+			copyFrom(copyAll, rows.join('\n') + '\n\n' + page.dataset.site, function () { keep(notice.dataset.copied, true); });
 		});
 		// the passwords cannot be shown again, so leaving without them asks first
 		stemSaveBar.guard({

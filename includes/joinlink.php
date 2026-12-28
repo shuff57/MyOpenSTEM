@@ -29,7 +29,7 @@ function stemJoinCode($cid, $key)
  * What was typed or pasted where a class is asked for: its ID, its code ("12-key" or "12 key") or its whole link. It is
  * only taken apart here. Nothing is looked up, so the answer never tells whether there is such a class.
  * @param string $typed the box for the class
- * @param string $key   the box for the key; what is typed there is the key, whatever the other box holds
+ * @param string $key   the box for the key; it counts when the first box brings no key of its own
  * @return array [ID, or what was typed when it is none of these, key]
  */
 function stemJoinTyped($typed, $key)
@@ -45,7 +45,7 @@ function stemJoinTyped($typed, $key)
     } else {
         return [trim($typed, "\"'"), $key];
     }
-    return [$found[1], trim($key) === '' && $also !== '' ? $also : $key];
+    return [$found[1], $also !== '' ? $also : $key];
 }
 
 /** The class as the end of an address, "&joinid=2&ekey=maple57", or nothing */
@@ -127,7 +127,7 @@ function stemJoinFields($cid = '', $key = '', $why = '', $before = '')
         . $before . '<button class="enrollment-submit" type="submit">' . _('Join class') . '</button>'
         // one that is closed has just been told to ask
         . ($why === 'closed' ? '' : '<p class="enrollment-help">' . ($said === '' ? _('No class ID? Ask your teacher.') : _('Still stuck? Ask your teacher.')) . '</p>')
-        . '<script src="' . $staticroot . '/javascript/stem-join.js?v=4" defer></script>';
+        . '<script src="' . $staticroot . '/javascript/stem-join.js?v=5" defer></script>';
 }
 
 /** What the box for the class takes. The code in it is made up, and it is there for every class, so it gives nothing away. */
