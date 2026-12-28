@@ -197,25 +197,30 @@ beat the best by 0.2, so the run's stop rule ended the rounds. The graded builds
 in the same days (statistics questions and their controls), and one grading of a build cannot separate a change's effect
 from variation between graders.
 
-The three approaches: whole-app sweeps from a fresh auditor's list (GitHub #89 to #101); each fault the graders named
-turned into a rule for every screen (#102, #103, #107, #110); and the shared layout pieces changed once (#111).
+The three approaches: each screen redesigned from the person's job, subtraction first, from a fresh auditor's brief
+(GitHub #89, #90, #91, #93, #95, #96, #100 and #101); each fault the graders named turned into a rule for every screen
+(#102, #103, #107, #110); and the shared layout pieces changed once (#111).
 
 Each grader opened only the 81 pictures and its own prompt; at grading 11 the Opus grader also listed its grading folder,
 which held the two prompt files. No earlier score or target reached either. Every grading used the same two models at
 high effort; grading 11 ran them through another provider instance.
 
-**The last round's layout change brought two faults**, both visible beside grading 10's pictures and both still there:
-course and assignment pages now end well left of the Students, Gradebook and Questions pages, so the right edge jumps
-between tabs; and on a phone the "Add students" button crowds the class name above it.
+**The last round's layout change brought two faults**, both visible beside grading 10's pictures and both still there.
+Most signed-in pages (home, the class and assignment pages with their tabs, Grades, the student page, grading) now end
+about 240 px short of the Gradebook, the filled Students list and the question screens on a laptop, so the right edge
+jumps between tabs. And on a phone the "Add students" button crowds the class name above it.
 
 Checks on b4e0f530b: `tests/ui_seed/check.py` 139 of 140, the one failure being a measurement taken between two draws
-of the player's card (the check now waits for the second, and passed six times in a row); the Vue build with no file
+of the player's card (the check now waits half a second first, and passed six times in a row); the Vue build with no file
 changes; `tests/sims_all.sh` and `tests/sim_pack_roles.sh` passed.
 
 Fresh-user pass on the same build: all 11 journeys reached the right end state with no dead end and no serious wrong turn,
 one new Sonnet 5.6 tester each, in three batches from restored data. T2, T3, T6, S1, S3 and S4 were checked in the
-database. One tester went back once, to pick a student to grade. Testers still named small doubts, so most would fail
-the stricter rule under "How a run is judged". No tester read anything but its task and its own screenshots.
+database. The first testers for T3, T6 and S4 were started before the data had been restored; they were cancelled at once,
+and new testers ran those journeys on restored data. Three testers went back once: one to pick a student to grade, one to
+compare two students, one to check the result. All 11 named something that confused them, so none would pass the stricter
+rule under "How a run is judged". Testers opened only their task and their own screenshots, and used the permitted page
+snapshot; one noted that it showed a hidden label naming the next student to grade.
 
 ## Result, 2026-12-24 (fourth run)
 
@@ -422,8 +427,8 @@ Declined after grading 5, with the reason:
 
 From grading 11 and the fresh users of the fifth run. "Both" means both members named it.
 
-- Fix first, from the last layout change: course and assignment pages are narrower than the other class pages, and on a
-  phone "Add students" crowds the class name.
+- Fix first, from the last layout change: on a laptop most pages are about 240 px narrower than the Gradebook, the filled
+  Students list and the question screens, and on a phone "Add students" crowds the class name.
 - Both: a score changed high on the score-review screen is saved by a button more than a screen lower (t6-adjust).
 - Both: after adding students, the print, copy and next buttons and the setup steps sit between each other and the
   password list; the passwords are still shown only once.
@@ -433,7 +438,11 @@ From grading 11 and the fresh users of the fifth run. "Both" means both members 
 - Both: joining names four things, a code, an ID, a link and a key (s1-join).
 - Both: the drop zone inside the names box reads as a second field (t2-roster-empty).
 - Both: "is ready, students will see it once you add them" reads as half done (t3-published).
-- Both: a slow save or check has no way to stop or send again; left out, since it could count an answer twice.
+- Both: a slow save or check has no way to stop or send again. Left out: a second check could count the answer twice, and
+  moving on before a score is saved could lose it. Both also named having to keep the page open during a slow check.
+- Both: the last row under "Trouble with" is laid out unlike the rest, and after assigning, the setup steps read out of
+  order (t3-published).
+- After a wrong answer the links under the button move up 20 px about 0.2 s after the card appears.
 - Fresh users: "Check answer" does not say it hands the answer in, and stays after "Correct"; due dates in lists carry no
   time; the teacher's note on a question is below the fold on a phone; the ready message offers no join link;
   "Start grading (4)" opens the oldest answer and does not say what the 4 counts.
