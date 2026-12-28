@@ -433,6 +433,7 @@ function expandTextSegment(selector, isglobal) {
     // middle height and avoid race condition
 
     //smoothly set the height to the natural height
+    var at = document.activeElement;
     $(selector)
         .stop(true)
         .animate({ height: natural_height, width: natural_width }, 200, function () {
@@ -457,7 +458,8 @@ function expandTextSegment(selector, isglobal) {
             //TODO remember whether this was a global expand
             //     if available, also scroll to keep global button fixed
             
-            if (!isglobal) {
+            // but not when somebody has gone on to another box by now
+            if (!isglobal && [at, document.body].includes(document.activeElement)) {
                 $("#textseg" + type + i).focus();
             }
         });
@@ -1236,6 +1238,7 @@ function stemSavePoints() {
 
 function generateTable() {
     if (lastStored === null) { lastStored = listAsText(); } // as the page came, or as it was just read again
+    drawnItems = itemarray.slice();
     drawnRows = rowsOf(itemarray);
     itemcount = itemarray.length;
     var alt = 0;
@@ -2162,13 +2165,13 @@ function editorIsChanged(editor) {
     return (useed ? editor.isDirty() : $(editor).data("dirty") === true) && editorText(editor) !== editor.stemTaken;
 }
 /**
- * Puts what stands in the editors in the list. To be called before the list is changed, sent or drawn again, while its rows
- * are still the ones on the screen: that way nothing typed is lost. Returns whether there was anything.
+ * Puts what stands in the editors in the list, each in the item it was drawn for, wherever that is by now. To be called
+ * before the list is changed, sent or drawn again: that way nothing typed is lost. Returns whether there was anything.
  */
 function takeEditors() {
     var changed = changedEditors();
     changed.forEach(function (editor) {
-        var words = editorText(editor), row = itemarray[getIndexForSelector("#" + editor.id)];
+        var words = editorText(editor), row = drawnItems[getIndexForSelector("#" + editor.id)];
         if (getTypeForSelector("#" + editor.id) === "header") {
             row[4] = strip_tags(words);
         } else {
@@ -2190,7 +2193,8 @@ var onItsWay = "";       // what the save on its way holds, as listAsText writes
 var afterSave = [];      // what waits until everything is stored: {then, sorry}
 var everSaved = false;
 var lastStored = null;   // what the server has, as listAsText writes it; null when the list was read from it again
-var drawnRows = "";      // the rows on the page, to tell whether a change moved any
+var drawnItems = [];     // the items on the page, in its order: an editor writes to the one it was drawn for
+var drawnRows = [];      // the same with what is in the groups, to tell whether a change moved any
 
 function listAsText(items) {
     return JSON.stringify([generateOutput(items), beentaken ? 0 : defpoints, typeof drillDispNames === "undefined" ? 0 : drillDispNames]);
@@ -2384,11 +2388,11 @@ function doNotGoOn() {
 }
 
 /**
- * After a save the list is drawn as it was stored, but never over an editor that holds something newer, an empty one waiting for
- * its first words, or the boxes of "Change points". Those stay, and the next save draws the list.
+ * After a save the list is drawn again: words that are only in an editor come along (takeEditors), and say so. It waits for the
+ * next save while somebody is writing in an editor, or has the boxes of "Change points", unless rows moved.
  */
 function redrawUnlessTyping() {
-    if (anyEditorIsDirty() || changingPoints || itemarray.some(isEmptyText)) {
+    if (!rowsMoved() && (changingPoints || (document.activeElement || document.body).closest(".textsegment, .tox"))) {
         anyEditorDirtyVal = unsent();
         saySaved();
         return false;
@@ -2399,14 +2403,19 @@ function redrawUnlessTyping() {
 
 /** Rows that moved are drawn at once: the next press is about the row that is there now */
 function redrawIfMoved() {
-    if (drawnRows !== rowsOf(itemarray)) {
+    if (rowsMoved()) {
         redraw();
     }
 }
+function rowsMoved() {
+    var rows = rowsOf(itemarray);
+    return rows.length !== drawnRows.length || rows.some(function (row, i) { return row !== drawnRows[i]; });
+}
+/** The items themselves, not what is in them: two instructions can read the same. A group ends with null. */
 function rowsOf(items) {
-    return items.map(function (item) {
-        return item[0] == "text" ? "t" : item.length < 6 ? "(" + rowsOf(item[2]) + ")" : item[0];
-    }).join();
+    return items.reduce(function (rows, item) {
+        return rows.concat([item], item[0] != "text" && item.length < 6 ? rowsOf(item[2]).concat(null) : []);
+    }, []);
 }
 /** Draws the list again and puts back what is being typed in one of its boxes */
 function redraw() {
@@ -2433,7 +2442,10 @@ function addusingdefaults(asgroup, then) {
         $("#selq tbody input[type=checkbox]:checked").each(function() {
             checked.push(this.value);
         });
-        if (checked.length == 0) { return; } // pressed twice, and they are in by now
+        if (checked.length == 0) { // pressed twice and in by now, or unticked while it waited
+            document.getElementById("statusmsg").textContent = "";
+            return;
+        }
         if (checked.length == 1) { asgroup = false; }
         startAdding();
         $.ajax({
@@ -2467,7 +2479,8 @@ function notAdded(words) {
     document.getElementById("statusmsg").textContent = words;
 }
 
-function doneadding(newq) {
+/** keepPicks: what was added is not what is ticked in the library */
+function doneadding(newq, keepPicks) {
     takeEditors();
     inTransit = again = false;
     everSaved = true;
@@ -2489,7 +2502,7 @@ function doneadding(newq) {
         redraw();
     }
     updateInAssessMarkers();
-    $("#selq tbody input[type=checkbox]:checked").prop("checked", false);
+    if (!keepPicks) { $("#selq tbody input[type=checkbox]:checked").prop("checked", false); }
     if (typeof stemAddbarState === "function") { stemAddbarState(); }
     // Bring the teacher back to the next step instead of leaving them in the library.
     var stemHint = document.getElementById("stem-assign-hint");

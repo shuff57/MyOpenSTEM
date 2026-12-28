@@ -228,7 +228,7 @@ $(function() {
                     status.textContent = result.error;
                     return;
                 }
-                doneadding(result);
+                doneadding(result, true);
                 var previousType = type.value;
                 form.reset();
                 resetParts();

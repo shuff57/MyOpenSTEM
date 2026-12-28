@@ -5308,6 +5308,124 @@ def check_adding_keeps_what_was_changed(browser):
         restore()
 
 
+def check_question_list_shows_what_is_stored(browser):
+    """The Questions tab draws each change, also with an empty place for instructions in the list, so words typed in one block
+    never land on another. A question picked while another is being added is added after it."""
+    until = lambda page, words: page.wait_for_function("words => document.querySelector('#submitnotice').innerText.includes(words)", arg=words)
+    intro = lambda: [part["text"] for part in json.loads(database(ask="SELECT intro FROM imas_assessments WHERE id=4")[0][0]) if part]
+    blocks = lambda page: [words.strip() for words in page.locator("#curqtbl div.textsegment").all_inner_texts()]
+
+    def start(size="laptop"):
+        context, page = open_page(browser, size, "rrivera")
+        go(page, "/course/addquestions2.php?cid=1&aid=4")
+        page.locator("#curqtbl input[id^='pts']").first.wait_for()
+        page.locator("#selq tbody tr:not(.qinassess) input[type=checkbox]").first.wait_for()
+        return context, page
+
+    def type_in(page, number, words):
+        page.locator("#textseg%d[contenteditable=true]" % number).click()
+        page.wait_for_function("id => document.activeElement.id === id", arg="textseg%d" % number)
+        page.keyboard.type(words)
+
+    try:
+        for size in ("laptop", "phone"):
+            context, page = start(size)
+            page.locator("details.stem-menu-button", has=page.locator("#add-text-button")).locator("summary").click()
+            page.locator("#add-text-button").click()
+            type_in(page, 3, "Show every step")
+            page.get_by_role("button", name="Save All").first.click()
+            until(page, "Saved")
+            page.get_by_label("Move question 4").select_option("1")
+            until(page, "Saved")
+            page.locator("#curqtbl tbody tr:has(input[id^='pts'])").first.locator(".dropdown-toggle").click()
+            page.get_by_role("link", name="Add instructions before").locator("visible=true").click()
+            page.wait_for_function("() => document.activeElement.id === 'textseg1'")
+            assert blocks(page) == ["Show every step", ""], (size, blocks(page))
+            page.get_by_label("Move question 2").select_option("1")
+            page.wait_for_function("() => document.querySelector('#textseg1').innerText.includes('Show every step')")
+            until(page, "Saved")
+            assert blocks(page) == ["", "Show every step"], "%s: the list on the page is not the one that is stored: %s" % (size, blocks(page))
+            type_in(page, 0, "Read this first")
+            page.get_by_role("button", name="Save All").first.click()
+            until(page, "Saved")
+            page.wait_for_timeout(300)
+            stored = intro()
+            assert len(stored) == 2 and "Read this first" in stored[0] and "Show every step" in stored[1], (size, stored)
+            context.close()
+            restore()
+
+        # an empty place that was stored holds nothing back, also after the page is opened again
+        database("UPDATE imas_assessments SET displaymethod='full' WHERE id=4")
+        context, page = start()
+        page.locator("#curqtbl tbody tr:has(input[id^='pts'])").first.locator(".dropdown-toggle").click()
+        page.get_by_role("link", name="Add instructions before").locator("visible=true").click()
+        page.wait_for_function("() => document.activeElement.id === 'textseg0'")
+        page.get_by_label("New page").check()
+        page.locator("#textsegheader0").wait_for()
+        until(page, "Saved")
+        context.close()
+        context, page = start()
+        assert blocks(page) == [""], blocks(page)
+        total = page.locator("#pttotal")
+        assert total.inner_text() == "30", total.inner_text()
+        page.get_by_label("Default").fill("5")
+        page.get_by_label("Default").press("Tab")
+        until(page, "Saved")
+        page.wait_for_function("() => document.querySelector('#pttotal').textContent === '15'")
+        # words that were not sent stay, and are not called saved, when the list is drawn for another change
+        let_go = held_save(page, r"addquestionssave\.php")
+        page.get_by_label("Default").fill("4")
+        page.get_by_label("Default").press("Tab")
+        type_in(page, 0, "Typed meanwhile")
+        page.locator("#search").focus()
+        let_go()
+        page.wait_for_function("() => document.querySelector('#pttotal').textContent === '12'")
+        said = page.locator("#submitnotice").inner_text()
+        assert blocks(page) == ["Typed meanwhile"] and "✓" not in said, (blocks(page), said)
+        page.unroute_all()
+        type_in(page, 0, "")
+        page.get_by_role("button", name="Save All").first.click()
+        until(page, "✓ Saved")
+        assert "Typed meanwhile" in intro()[0], intro()
+        context.close()
+        restore()
+
+        # the box that opens for instructions does not take the cursor back from somebody who went on at once
+        context, page = start()
+        page.evaluate("() => document.getElementById('add-text-button').click()")
+        page.wait_for_function("() => document.activeElement.id === 'textseg3'")
+        page.get_by_label("Default").fill("5")
+        page.wait_for_timeout(500)
+        assert page.evaluate("document.activeElement.id") == "defpts", page.evaluate("document.activeElement.id")
+        page.get_by_label("Default").press("Tab")
+        page.wait_for_function("() => document.querySelector('#pttotal').textContent === '15'")
+        context.close()
+        restore()
+
+        # a question is ticked and added while one's own is still on its way: both come in, one after the other
+        context, page = start()
+        had = page.locator("#curqtbl input[id^='pts']").count()
+        page.get_by_role("link", name=re.compile("write your own", re.I)).first.click()
+        page.locator("#quick-question-prompt").fill("What is 2 + 2?")
+        page.locator("#quick-question-number").fill("4")
+        waiting = []
+        page.route(re.compile(r"addquestionssave\.php"), lambda route: (waiting.append(route), len(waiting) > 1 and route.continue_()))
+        page.get_by_role("button", name="Add to assignment").click()
+        page.locator("#selq tbody tr:not(.qinassess) input[type=checkbox]").first.check()
+        page.get_by_role("button", name="Add 1 question").click()
+        page.wait_for_timeout(300)
+        assert len(waiting) == 1, "two are sent at once"
+        waiting[0].continue_()
+        page.locator("#curqtbl input[id^='pts']").nth(had + 1).wait_for()
+        until(page, "Saved")
+        assert int(database(ask="SELECT COUNT(*) FROM imas_questions WHERE assessmentid=4")[0][0]) == had + 2
+        assert page.locator("#statusmsg").text_content() != "Adding questions", "it says that it is still adding"
+        assert page.locator("#selq tbody input:checked").count() == 0
+        context.close()
+    finally:
+        restore()
+
+
 def check_nothing_moves_on_a_tick_or_change(browser):
     """The bar for picked questions and the settings' save bar are there from the start, so nothing jumps when they are used."""
     for size in SIZES:
