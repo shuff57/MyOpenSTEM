@@ -15,12 +15,6 @@
     padding-block: 0 3rem;
 }
 
-/* A page that is a list or a form (header.php says which), the player before and after its questions, and one student's
-   answers with their scores, stop short of the header's right edge. Everything on it ends there: the headings, the rows and the bar at its foot. */
-.stem-workspace:is(.stem-reading, :has(#app :is(.launch-main, .closed-main, .summary-header)), :has(#app .gbmainview):not(:has(.sidebysideon))) > .mainbody > .midwrapper {
-    padding-inline-end: max(var(--stem-gutter), 100% - var(--stem-reading) - max(var(--stem-gutter), (100% - var(--stem-column)) / 2));
-}
-
 /* Only a wide table of data may be wider than the column. It takes the room it needs, no more, and stays centred. */
 @media (min-width: 641px) {
     .stem-workspace .midwrapper :is(.stem-wide-table, .report-scroll, .stem-table-scroll):not(.stem-wide-table *) {
@@ -33,13 +27,6 @@
         max-inline-size: calc(100vw - var(--stem-gutter) - 1rem);
         margin-inline: 0;
         translate: -50%;
-    }
-
-    /* in the narrower column it grows to the right, so its left edge stays the page's */
-    .stem-workspace.stem-reading .midwrapper :is(.stem-wide-table, .report-scroll, .stem-table-scroll):not(.stem-wide-table *) {
-        inset-inline-start: 0;
-        max-inline-size: calc(100vw - 1rem - 2 * max(var(--stem-gutter), (100vw - var(--stem-column)) / 2));
-        translate: none;
     }
 }
 
@@ -120,6 +107,7 @@
 @media (max-width: 640px) {
     .stem-workspace.stem-tab-page.stem-tab-page .breadcrumb {
         display: flex;
+        margin-block: .5625rem .1875rem; /* this line and a button beside the title stand clear of each other, the title stays put */
     }
 
     .stem-workspace.stem-tab-page .breadcrumb > a[href$="/index.php"] {

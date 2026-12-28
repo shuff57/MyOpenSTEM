@@ -2558,6 +2558,49 @@ def check_add_students(browser):
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
 
 
+def check_one_width(browser):
+    """Every tab of a class ends at the same right edge on a laptop, so nothing jumps sideways between them; on a phone the
+    button beside a tab's title stands clear of the line over it."""
+    context, page = open_page(browser, "laptop", "rrivera")
+    ends = {}
+    for path in ("/index.php", "/course/course.php?cid=1", "/course/listusers.php?cid=1", "/course/gradebook.php?cid=1",
+                 "/course/gradebook.php?cid=1&stu=6", "/course/addassessment2.php?cid=1&id=4", "/course/addquestions2.php?cid=1&aid=4"):
+        go(page, path)
+        ends[path] = page.evaluate("() => { const e = document.querySelector('.mainbody > .midwrapper');"
+                                   " return Math.round(e.getBoundingClientRect().right - parseFloat(getComputedStyle(e).paddingRight)); }")
+    assert len(set(ends.values())) == 1, "pages end at different places: %s" % ends
+    context.close()
+    context, page = open_page(browser, "phone", "rrivera")
+    for width in (360, 390):
+        page.set_viewport_size({"width": width, "height": 844})
+        go(page, "/course/listusers.php?cid=1")
+        words = page.evaluate("() => { const r = document.createRange();"
+                              " r.selectNodeContents([...document.querySelectorAll('.breadcrumb a')].pop()); return r.getBoundingClientRect().bottom; }")
+        button = page.get_by_role("link", name="Add students").bounding_box()
+        assert button["y"] - words >= 4, "%d px: the button is %.1f px under the class name" % (width, button["y"] - words)
+    context.close()
+
+
+def check_quiz_needs_takes(browser):
+    """A quiz saved with no number of takes would lock out everyone who has not started it, so it is not saved."""
+    takes = lambda: database(ask="SELECT defregens FROM imas_assessments WHERE id=3")[0][0]
+    try:
+        was = takes()
+        context, page = open_page(browser, "laptop", "rrivera")
+        go(page, "/course/addassessment2.php?cid=1&id=3")
+        page.get_by_text("More settings").click()
+        page.get_by_text("Display and attempts").click()
+        page.locator("#defregens").fill("")
+        page.get_by_text("Display and attempts").click()  # closed again: the save has to show the field
+        page.get_by_role("button", name="Save", exact=True).click()
+        page.wait_for_timeout(1500)
+        assert takes() == was, "stored %s" % takes()
+        assert page.locator("#defregens").is_visible(), "nothing on screen says why it was not saved"
+        context.close()
+    finally:
+        restore()
+
+
 def check_create_assignment(browser):
     """A teacher goes from the class page to an assigned homework; nobody else can assign it."""
     try:

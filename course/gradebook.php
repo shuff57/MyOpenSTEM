@@ -412,7 +412,6 @@ if (isset($studentid) || $stu!=0) { //show student view
 	</script>';
 
 	$stemTabPage = !$isteacher && !$istutor;
-	$stemReading = true; // one student's work is a list to read, not a wide table
 	require_once "../header.php";
 	$stemStuName = $stemFirstName = '';
 	if ($isteacher || $istutor) {
