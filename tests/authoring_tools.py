@@ -118,7 +118,8 @@ Synthetic fixture
     assert 'Single ____' in blind
     run('sh', TOOLS / 'pack.sh', work)
     pack = (work / 'review/pack.imas').read_text()
-    assert 'Sample, Appendix A questions' in pack
+    assert 'Introduction to Chemistry, Appendix A questions' in pack
+    assert '\nNAME\nIntroduction to Chemistry\n' in pack
     assert '\nNAME\nSection A.1\n' in pack and '\nNAME\nAppendix A\n' in pack
     guided_practice(work, single, ids[1], blind)
 
@@ -334,9 +335,17 @@ if __name__ == '__main__':
         invalid = subprocess.run([sys.executable, TOOLS / 'split.py', folder, 'A.1', '--work', tmp],
                                  capture_output=True, text=True)
         assert invalid.returncode == 2 and 'appendix letter' in invalid.stderr
-        split(folder, 10)
-        split(folder, 'A')
+        work, config, _ = split(folder, 10)
+        assert config['book'] == 'Sample'
+        manifest = folder / 'book_manifest.yaml'
+        manifest.write_text('course: SCI 101\ntitle: "Chemistry: Foundations"\n')
+        assert split(folder, 'A')[1]['book'] == 'Chemistry: Foundations'
+        manifest.write_text('course: SCI 101\ntitle: Foundations\nreader_title: |\n  Introduction to\n  Chemistry\n')
         fixture = split(folder, 'A', appendix=True)
+        assert fixture[1]['book'] == 'Introduction to Chemistry'
+        # A change to the source title cannot rename an existing teacher's bank.
+        run(sys.executable, TOOLS / 'split.py', folder, '10', '--work', work)
+        assert json.loads((work / 'book.json').read_text()) == config
         if args.engine:
             engine(*fixture)
     print('Authoring checks passed')
