@@ -23,6 +23,32 @@ def chapter_id(value):
     raise argparse.ArgumentTypeError('expected a chapter number or an appendix letter')
 
 
+def book_title(folder, fallback):
+    """Use the title readers see even when the project folder is a course code."""
+    path = os.path.join(folder, 'book_manifest.yaml')
+    if not os.path.isfile(path):
+        return fallback
+    try:
+        import yaml
+    except ImportError:
+        sys.exit('Reading book_manifest.yaml requires PyYAML from the bookSHelf requirements.')
+    try:
+        with open(path, encoding='utf-8') as f:
+            manifest = yaml.safe_load(f)
+    except yaml.YAMLError:
+        sys.exit(f'Could not read the book title. Check the YAML in {path}.')
+    if manifest is None:
+        return fallback
+    if not isinstance(manifest, dict):
+        sys.exit(f'Expected book settings in {path}.')
+    for key in ('reader_title', 'title'):
+        title = manifest.get(key)
+        if isinstance(title, str) and title.strip():
+            # The library name and package description each occupy a single line.
+            return ' '.join(title.split())
+    return fallback
+
+
 class Node:
     def __init__(self, tag, attrs=(), parent=None):
         self.tag, self.attrs, self.parent, self.kids = tag, dict(attrs), parent, []
@@ -199,12 +225,14 @@ def main():
     p.add_argument('--work')
     p.add_argument('--slug')
     a = p.parse_args()
-    name = os.path.basename(os.path.normpath(a.book))
+    folder = os.path.basename(os.path.normpath(a.book))
     appendix = isinstance(a.chapter, str)
     suffix = f'-appendix-{a.chapter.lower()}' if appendix else f'-ch{a.chapter}'
-    slug = a.slug or re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-') + suffix
+    slug = a.slug or re.sub(r'[^a-z0-9]+', '-', folder.lower()).strip('-') + suffix
     base = os.environ.get('QUESTION_WORK') or os.path.expanduser('~/question-work')
     work = a.work or os.path.join(base, slug)
+    config = f'{work}/book.json'
+    title_for_new_bank = None if os.path.exists(config) else book_title(a.book, folder)
     for d in ('items', 'concepts', 'q', 'briefs', 'review', 'scratch'):
         os.makedirs(os.path.join(work, d), exist_ok=True)
 
@@ -239,11 +267,10 @@ def main():
         open(f'{work}/items/{i}.md', 'w', encoding='utf-8').write(f'# {i}: {title}\n\n{body}\n')
     with open(f'{work}/manifest.tsv', 'w', encoding='utf-8') as f:
         f.writelines(f'{i}\t{section}\t{html.unescape(title)}\n' for i, section, title, _ in items)
-    config = f'{work}/book.json'
-    if not os.path.exists(config):
-        json.dump({'slug': slug, 'book': name, 'chapter': a.chapter,
-                   'attribution': 'FILL IN: source and licence shown on every question'},
-                  open(config, 'w'), indent=2)
+    if title_for_new_bank is not None:
+        with open(config, 'x', encoding='utf-8') as f:
+            json.dump({'slug': slug, 'book': title_for_new_bank, 'chapter': a.chapter,
+                       'attribution': 'FILL IN: source and licence shown on every question'}, f, indent=2)
     sizes = [len(body) for *_, body in items]
     print(f'{len(items)} items in {work}; average {sum(sizes) // len(sizes) // 4} tokens, largest {max(sizes) // 4}')
     unresolved = [i for i, _, _, body in items if 'UNRESOLVED' in body]

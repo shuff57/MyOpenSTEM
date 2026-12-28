@@ -6,6 +6,11 @@ from tempfile import TemporaryDirectory
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from authoring.tools.brief import guides_for, interaction_guides, plan_brief, write_brief
 
+for topic in ('probability scale', 'percentile slider', 'modernize statistics answer controls', 'stem-responses', 'stem-entry'):
+    assert 'answer-controls' in interaction_guides(topic), topic
+entries = guides_for(['answer-controls'])[0]
+assert 'class="stem-entry"' in entries and 'class="stem-responses"' in entries
+
 for topic in ('guided practice for introductory statistics', 'progressive hints for sample means',
               'stem-curve-pair', 'stem-walkthrough', 'stem-coach'):
     assert 'guided-practice' in interaction_guides(topic), topic

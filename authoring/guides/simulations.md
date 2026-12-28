@@ -340,6 +340,8 @@ For statistics questions, preserve the requested count and types. Use only suppo
 fields and plain-text prompts. Never add HTML, scripts, engine code or new chart or question types.
 For an interval, ask for lower and upper bounds in separate number parts when multipart is allowed.
 For a cutoff, prediction or minimum sample size, ask for the value with units and precision.
+Distinguish proportions from percentages and percentile ranks from cutoffs in the original units.
+For a requested entry scale or choice tool, describe the answer and its unit in plain text.
 For a discrete event, ask which outcomes qualify or ask for its probability. For sampling or coverage,
 ask for the predicted standard error or expected coverage. Never grade a random run. Keep answers
 out of later prompts. For a requested statistics control, draft ordinary inputs with directions

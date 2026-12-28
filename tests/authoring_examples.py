@@ -16,6 +16,7 @@ FORMATS = {'number': 'Number', 'multans': 'Select all that apply', 'multipart': 
 
 # Only fill in the context the writer supplies. Keep the named guide blocks intact.
 SETUP = {
+    'response-tools': '',
     'statistic': '$tailIndex = 1\n$mean = 103\n$mu0 = 100\n$n = 25\n$sigma = 10',
     'df': '$anstypes = array("number","number")\n$answer = array(15,1.753)\n$abstolerance = array(0.5,0.0005)',
     'planning': '$anstypes = array("number")\n$level = 95\n$sigma = 10\n$goal = 2',
@@ -52,7 +53,7 @@ def teacher_examples():
     names = [section.get('id') for section in sections]
     assert sorted(names) == [
         'cdf', 'coins', 'coverage', 'distance', 'estimate', 'events', 'expected', 'grouped', 'histogram',
-        'interval', 'markers', 'observations', 'percentile', 'quartiles', 'refit', 'residual',
+        'interval', 'markers', 'observations', 'percentile', 'quartiles', 'refit', 'residual', 'response-tools',
         'sample-size', 'sampling', 'standard-score', 'statistic', 'trials', 'width',
     ]
     assert set(names) <= links, set(names) - links
@@ -65,13 +66,13 @@ def teacher_examples():
 
 def writer_examples():
     blocks = {'control': {}, 'qtext': {}}
-    for filename in ('simulations.md', 'distributions.md'):
+    for filename in ('simulations.md', 'distributions.md', 'answer-controls.md'):
         guide = (GUIDES / filename).read_text(encoding='utf-8')
         for field, name, code in re.findall(r'^```(control|qtext) ([a-z-]+)\n(.*?)\n```$', guide, re.M | re.S):
             assert name not in blocks[field], (filename, name, field)
             blocks[field][name] = code
     assert blocks['qtext'].keys() == SETUP.keys()
-    assert blocks['control'].keys() == {'statistic', 'planning', 'counts', 'sampling', 'grouped', 'link', 'coverage'}
+    assert blocks['control'].keys() == {'statistic', 'planning', 'counts', 'sampling', 'grouped', 'link', 'coverage', 'response-tools'}
     for name, setup in SETUP.items():
         control = setup + '\n' + blocks['control'].get(name, '')
         yield 'writer-' + name, 'multipart', control, blocks['qtext'][name]
@@ -106,6 +107,7 @@ def check_markup(name, qtype, control, prompt):
     assert re.findall(r'\$answerbox(?:\[\d+\])?', prompt) == expected, name
     # Missing attributes can turn a graph back into plain fields while scoring still works.
     selectors = {
+        'response-tools': "div[@class='stem-responses']/p/span[@class='stem-entry'][@data-mode='probability']",
         'interval': "div[@class='stem-interval'][@data-step]",
         'estimate': "div[@class='stem-interval'][@data-mode='estimate']",
         'width': "div[@class='stem-axis'][@data-widths]",
@@ -148,6 +150,7 @@ def check_teacher_results(keys):
     # Compare the worked examples with independently calculated results.
     # Option letters can shuffle, so the engine checks choice labels separately.
     expected = {
+        'response-tools': [40 - 18 - 14, 14 / 40, 100 * 18 / 40],
         'interval': [31.25, 33.55], 'estimate': [10.5, 2.2], 'width': [25], 'coverage': [20],
         'sampling': [6 / sqrt(20)], 'sample-size': [97], 'statistic': [1.5],
         'percentile': [NormalDist(50, 6).inv_cdf(.90)], 'standard-score': [-1.5],

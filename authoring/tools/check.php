@@ -377,6 +377,11 @@ foreach ($files as $file) {
             $dom = new DOMDocument();
             @$dom->loadHTML('<?xml encoding="utf-8"?><div>' . $html . '</div>');
             $xp = new DOMXPath($dom);
+            foreach ($xp->query('//*[contains(concat(" ", normalize-space(@class), " "), " stem-entry ")]') as $entry) {
+                if (($issue = entryError($xp, $entry, $types, $key, $score)) !== null) {
+                    $errors[] = "$at: $issue";
+                }
+            }
             foreach ($xp->query('//div[contains(@class, "stem-")]') as $g) {
                 $classes = preg_split('/\s+/', $g->getAttribute('class'));
                 if (in_array('stem-events', $classes, true)) {

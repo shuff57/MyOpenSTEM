@@ -358,10 +358,14 @@
     var longest = Math.max.apply(null, options.map(function (o) { return o.textContent.trim().length; }));
     var group = make('span', 'stem-choice ' + (longest <= 28 ? 'stem-choice-pills' : 'stem-choice-rows'));
     group.setAttribute('aria-hidden', 'true');
+    var reversible = ordinaryAnswer(select);
+    if (reversible) { group.classList.add('stem-reversible'); }
     options.forEach(function (o) {
       var pill = make('span', 'stem-pill');
       pill.appendChild(make('span', 'stem-text', o.textContent.trim()));
-      pill.addEventListener('click', function () { choose(select, o.value); });
+      pill.addEventListener('click', function () {
+        choose(select, reversible && select.value === o.value ? 'NA' : o.value);
+      });
       group.appendChild(pill);
     });
     select.classList.add('stem-hidden');
@@ -379,7 +383,9 @@
     function sync() {
       mirror(select, group);
       Array.prototype.forEach.call(group.children, function (pill, k) {
-        pill.classList.toggle('stem-on', select.value === options[k].value);
+        var on = select.value === options[k].value;
+        pill.classList.toggle('stem-on', on);
+        if (reversible) { pill.title = on ? t('Choose again to clear') : ''; }
       });
     }
     watch(select, sync);
@@ -412,6 +418,7 @@
   // numbers line up on the right, words on the left, and each heading sits over its own column
   function alignTable(table) {
     table.setAttribute('data-stem', '1');
+    tableProgress(table);
     var rows = Array.prototype.slice.call(table.rows);
     if (table.querySelector('[colspan], [rowspan]')) { return; }
     var cols = [];
@@ -3231,6 +3238,368 @@
     probabilityWidget(root, sync, fields);
   }
 
+  /* ---------- exact entries and short scales ---------- */
+
+  // Keep the engine's input in place. MathQuill uses this same field and
+  // listens for change, but its own edits can arrive as jQuery-only events.
+  function entryEvents(root, fields, sync) {
+    var observer = new MutationObserver(sync);
+    fields.forEach(function (field) {
+      if (window.jQuery) { window.jQuery(field).on('input.stem change.stem', sync); }
+      else {
+        field.addEventListener('input', sync);
+        field.addEventListener('change', sync);
+      }
+      observer.observe(field, { attributes: true, attributeFilter: ['disabled', 'readonly', 'type'] });
+    });
+    sync();
+    widgets.push({ root: root, sync: sync });
+  }
+
+  function lockedEntry(input) {
+    return input.disabled || input.readOnly || input.matches(':disabled');
+  }
+
+  // A fraction can be shown as a position without replacing the student's
+  // expression with a decimal. Never try to evaluate general expressions.
+  function scaleValue(input) {
+    var n = read(input);
+    if (n !== null) { return n; }
+    var terms = input.value.trim().split('/');
+    if (terms.length !== 2) { return null; }
+    var pair = terms.map(function (term) {
+      var part = term.trim().replace(/^\(([+-]?\d+)\)$/, '$1');
+      return /^[+-]?\d+$/.test(part) ? Number(part) : NaN;
+    });
+    var value = pair[0] / pair[1];
+    return Number.isFinite(value) ? value : null;
+  }
+
+  function entryScale(root, input, mode, places, range) {
+    var lo = range.min;
+    var hi = range.max;
+    var unit = mode === 'percent' ? '%' : '';
+    var factor = Math.pow(10, places);
+    var node = make('span', 'stem-entry-scale');
+    var track = make('span', 'stem-entry-track');
+    var fill = make('span', 'stem-entry-fill');
+    var thumb = make('span', 'stem-entry-thumb');
+    var preview = make('span', 'stem-entry-preview');
+    var axis = make('span', 'stem-entry-ticks');
+    var pointer = null;
+    node.setAttribute('role', 'slider');
+    node.setAttribute('aria-label', range.label + ' · ' + (input.getAttribute('aria-label') || t('Answer')));
+    node.setAttribute('aria-valuemin', String(lo));
+    node.setAttribute('aria-valuemax', String(hi));
+    [lo, (lo + hi) / 2, hi].forEach(function (v) { axis.appendChild(make('span', '', v + unit)); });
+    track.append(fill, thumb, preview);
+    node.append(track, axis);
+    root.prepend(node);
+
+    function ratio(v) { return (v - lo) / (hi - lo); }
+    function paint(v, label) {
+      var pos = ratio(clamp(v === null ? 0 : v, lo, hi));
+      var show = v !== null && v >= lo && v <= hi;
+      var empty = pointer === null && !input.value.trim() && !lockedEntry(input);
+      var middle = empty ? t('Tap or drag') : (lo + hi) / 2 + unit;
+      if (axis.children[1].textContent !== middle) { axis.children[1].textContent = middle; }
+      node.setAttribute('aria-valuenow', String(show ? v : 0));
+      node.setAttribute('aria-valuetext', label);
+      thumb.hidden = fill.hidden = !show;
+      thumb.style.left = (100 * pos) + '%';
+      fill.style.left = (100 * Math.min(pos, ratio(0))) + '%';
+      fill.style.width = (100 * Math.abs(pos - ratio(0))) + '%';
+      preview.hidden = pointer === null;
+      if (pointer !== null) {
+        preview.style.left = 'clamp(3.25rem, ' + thumb.style.left + ', 100% - 3.25rem)';
+        preview.textContent = label;
+      }
+    }
+    function sync() {
+      var locked = lockedEntry(input);
+      var raw = input.value.trim();
+      var v = scaleValue(input);
+      pointer = null;
+      // Standard scores have no fixed endpoints. Expand from zero without
+      // using the expected answer to choose a range or assuming normality.
+      if (mode === 'zscore') {
+        var extent = Math.abs(v) || 0;
+        var edge = 4;
+        while (extent > edge && edge < 65536) { edge *= 2; }
+        if (edge !== hi) {
+          lo = -edge;
+          hi = edge;
+          axis.firstChild.textContent = String(lo);
+          axis.lastChild.textContent = String(hi);
+          node.setAttribute('aria-valuemin', String(lo));
+          node.setAttribute('aria-valuemax', String(hi));
+        }
+      }
+      node.tabIndex = locked ? -1 : 0;
+      node.setAttribute('aria-disabled', String(locked));
+      paint(v, raw ? raw + unit : t('No answer entered'));
+    }
+    function commit(value) {
+      if (mode !== 'zscore') { value = clamp(value, lo, hi); }
+      if (lockedEntry(input) || !Number.isFinite(value)) { return; }
+      write(input, (Math.round(value * factor) / factor).toFixed(places));
+      sync();
+    }
+    function valueAt(e) {
+      var rect = track.getBoundingClientRect();
+      if (!rect.width) { return NaN; }
+      var fraction = clamp((e.clientX - rect.left) / rect.width, 0, 1);
+      return Math.round((lo + fraction * (hi - lo)) * factor) / factor;
+    }
+    function move(e) {
+      if (e.pointerId !== pointer) { return; }
+      var value = valueAt(e);
+      if (Number.isFinite(value)) { paint(value, value.toFixed(places) + unit); }
+    }
+    node.addEventListener('pointerdown', function (e) {
+      if (pointer !== null || e.button !== 0 || lockedEntry(input)) { return; }
+      pointer = e.pointerId;
+      node.setPointerCapture(pointer);
+      move(e);
+    });
+    node.addEventListener('pointermove', move);
+    node.addEventListener('pointerup', function (e) {
+      if (e.pointerId === pointer) { commit(valueAt(e)); }
+    });
+    function cancel(e) { if (pointer === e.pointerId) { sync(); } }
+    node.addEventListener('pointercancel', cancel);
+    node.addEventListener('lostpointercapture', cancel);
+    node.addEventListener('keydown', function (e) {
+      if (lockedEntry(input) || e.altKey || e.ctrlKey || e.metaKey) { return; }
+      var n = scaleValue(input) || 0;
+      var ticks = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10 };
+      if (e.key === 'Home') { n = lo; }
+      else if (e.key === 'End') { n = hi; }
+      else if (Object.prototype.hasOwnProperty.call(ticks, e.key)) { n += ticks[e.key] / factor; }
+      else if (e.key === 'Backspace' || e.key === 'Delete') { n = null; }
+      else { return; }
+      e.preventDefault();
+      if (n === null) { write(input, null); }
+      else { commit(n); }
+    });
+    return sync;
+  }
+
+  function entry(root) {
+    var fields = root.querySelectorAll('input[name^="qn"], select, textarea[name^="qn"]');
+    if (fields.length !== 1 || !fields[0].matches('input.text') || root.querySelector('.stem-entry') ||
+        root.parentElement.closest('.stem-entry')) { return; }
+    var input = fields[0];
+    var mode = root.dataset.mode === undefined ? 'number' : root.dataset.mode;
+    var scales = {
+      probability: { min: 0, max: 1, places: 4, label: t('Scale from 0 to 1') },
+      percent: { min: 0, max: 100, places: 2, label: t('Percent') },
+      percentile: { min: 0, max: 100, places: 0, label: t('Percentile') },
+      correlation: { min: -1, max: 1, places: 4, label: t('Correlation') },
+      zscore: { min: -4, max: 4, places: 2, label: t('Standard score') }
+    };
+    var range = Object.prototype.hasOwnProperty.call(scales, mode) ? scales[mode] : null;
+    if (!range && !['count', 'number', 'term'].includes(mode)) { return; }
+    var places = root.dataset.places;
+    if (places !== undefined && (!/^[0-9]$/.test(places) || mode === 'term' || (mode === 'count' && places !== '0'))) { return; }
+    if (mode === 'count') { places = '0'; }
+    if (range && places === undefined) { places = range.places; }
+    var scale = range ? entryScale(root, input, mode, Number(places), range) : null;
+    var pad = make('span', 'stem-entry-pad');
+    var sync;
+    if (mode === 'term') {
+      var previous = '';
+      var clear = action(pad, t('Clear'), 'stem-entry-clear', function () {
+        if (lockedEntry(input)) { return; }
+        previous = input.value || previous;
+        write(input, input.value ? '' : previous);
+        input.focus();
+      });
+      sync = function () {
+        if (input.value) { previous = ''; }
+        var label = previous ? t('Undo') : t('Clear');
+        if (clear.textContent !== label) { clear.textContent = label; }
+        clear.disabled = lockedEntry(input) || !(input.value || previous);
+      };
+    } else {
+      // With no explicit precision the last decimal place entered sets
+      // the increment. Keep extra typed digits. Do not round on blur.
+      function adjust(direction) {
+        var text = input.value.trim();
+        if (text && !/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(text)) { return null; }
+        var decimals = (text.split('.')[1] || '').length;
+        var precision = Number(places === undefined ? decimals : places);
+        var digits = Math.max(decimals, precision);
+        if (digits > 10) { return null; }
+        var base = Math.pow(10, digits);
+        var value = Math.round(Number(text) * base) + direction * Math.pow(10, digits - precision);
+        if (!Number.isSafeInteger(value) || (mode === 'count' && value < 0)) { return null; }
+        if (range && mode !== 'zscore' && (value < range.min * base || value > range.max * base)) {
+          return null;
+        }
+        return (value / base).toFixed(digits);
+      }
+      function step(direction, label) {
+        var button = action(pad, direction < 0 ? '−' : '+', 'stem-entry-step', function () {
+          var value = adjust(direction);
+          if (!lockedEntry(input) && value !== null) { write(input, value); }
+        });
+        return function () {
+          var digits = places === undefined ? Math.min(10, (input.value.trim().split('.')[1] || '').length) : Number(places);
+          button.title = label + ' ' + Math.pow(10, -digits).toFixed(digits);
+          button.setAttribute('aria-label', button.title + ' · ' + (input.getAttribute('aria-label') || t('Answer')));
+          button.disabled = lockedEntry(input) || adjust(direction) === null;
+        };
+      }
+      var minus = step(-1, t('Decrease by'));
+      var plus = step(1, t('Increase by'));
+      sync = function () {
+        minus();
+        plus();
+        if (scale) { scale(); }
+      };
+    }
+    root.setAttribute('data-stem', '1');
+    // Follow the visible editor and leave answer keys, previews and points intact.
+    var editor = root.querySelector('.mq-editable-field, .mq-math-mode');
+    (editor || input).after(pad);
+    // Keep an authored percentage unit beside the editor even when a scale
+    // occupies its own row. Leave following sentences and punctuation alone.
+    var suffix = root.nextSibling;
+    if (mode === 'percent' && suffix && suffix.nodeType === 3 && /^\s*(%|percent)\s*$/i.test(suffix.data)) {
+      pad.before(make('span', 'stem-entry-unit', suffix.data.trim()));
+      suffix.data = '';
+    }
+    entryEvents(root, [input], sync);
+  }
+
+  /* ---------- tools for ordinary answers ---------- */
+
+  // A response set can contain graphs, hypotheses or other widgets with their
+  // own controls. Leave their choices and tables entirely in their hands.
+  function ordinaryAnswer(node) {
+    for (var el = node.parentElement; el; el = el.parentElement) {
+      if (el.classList.contains('stem-responses')) { return true; }
+      if (el.matches('.question, table, .match, .stem-hypotheses, .stem-case, .stem-options, .stem-model,' +
+          '.stem-axis, .stem-density, .stem-tail, .stem-graph, .stem-scatter, .stem-interval, .stem-coverage,' +
+          '.stem-events, .stem-cells, .stem-venn, .stem-sortvenn, .stem-fillvenn, .stem-bins, .stem-probtree,' +
+          '.stem-sampling, .stem-series, .stem-observations, .stem-marks, .stem-walkthrough, .stem-coach')) { return false; }
+    }
+    return false;
+  }
+
+  function responseStatus(target, message, label, activate) {
+    var bar = make('span', 'stem-response-status');
+    var status = make('span');
+    status.setAttribute('role', 'status');
+    bar.appendChild(status);
+    var button = action(bar, label, 'stem-response-action', activate);
+    target.before(bar);
+    return function (count, available, locked) {
+      var text = message + ' ' + count;
+      if (status.textContent !== text) { status.textContent = text; }
+      bar.hidden = locked;
+      button.disabled = !available;
+    };
+  }
+
+  function tableProgress(table) {
+    if (!ordinaryAnswer(table)) { return; }
+    var cells = Array.from(table.querySelectorAll('td input.text[name^="qn"]'));
+    if (cells.length < 3) { return; }
+    var last = -1;
+    function blank(input) { return !lockedEntry(input) && !input.value.trim(); }
+    cells.forEach(function (input, i) {
+      input.closest('td').addEventListener('focusin', function () { last = i; });
+    });
+    var status = responseStatus(table, t('Filled'), t('Next blank'), function () {
+      var input = cells.slice(last + 1).concat(cells.slice(0, last + 1)).find(blank);
+      if (!input) { return; }
+      var math = document.getElementById('mqinput-' + input.id);
+      if (input.type === 'hidden' && math && window.MQ && window.MQ(math)) { window.MQ(math).focus(); }
+      else { input.focus(); }
+      input.closest('td').scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
+    table.classList.add('stem-response-table');
+    entryEvents(table, cells, function () {
+      status(cells.filter(function (input) { return input.value.trim(); }).length + ' / ' + cells.length,
+        cells.some(blank), cells.every(lockedEntry));
+    });
+  }
+
+  function checkboxStatus(group, fields) {
+    // Click the original checkboxes to keep the player's empty-group marker
+    // and autosave in sync, including when the last selection is removed.
+    var status = responseStatus(group, t('Selected'), t('Clear selections'), function () {
+      fields.forEach(function (field) {
+        if (field.checked && !lockedEntry(field)) { field.click(); }
+      });
+    });
+    entryEvents(group, fields, function () {
+      status(fields.filter(function (field) { return field.checked; }).length,
+        fields.some(function (field) { return field.checked && !lockedEntry(field); }), fields.every(lockedEntry));
+    });
+  }
+
+  function horizontalChecks(group) {
+    if (!ordinaryAnswer(group)) { return; }
+    var fields = Array.from(group.querySelectorAll(':scope > .choice > input[type="checkbox"]'));
+    if (!fields.length) { return; }
+    group.setAttribute('data-stem', '1');
+    if (fields.every(function (field) { return /^\d{1,3}$/.test(field.parentNode.textContent.trim()); })) {
+      group.classList.add('stem-position-grid');
+    }
+    checkboxStatus(group, fields);
+  }
+
+  function responseOptions(ul, items) {
+    if (!ordinaryAnswer(ul)) { return; }
+    var fields = items.map(function (li) { return li.firstElementChild; });
+    var multi = fields[0].type === 'checkbox';
+    var words = items.every(function (li) { return li.querySelector('label') && !li.querySelector('img, svg, canvas, table, embed'); });
+    var short = words && items.every(function (li) { return li.textContent.trim().length <= (items.length === 2 ? 52 : 24); });
+    if (words && (short || items.length === 2) && !ul.classList.contains('stem-chips')) {
+      ul.classList.add('stem-paired');
+      if (!short) { ul.classList.add('stem-statements'); }
+      if (items.length === 2 && items.every(function (li) { return li.textContent.trim().length <= 14; })) {
+        ul.classList.add('stem-binary');
+      }
+    }
+    if (multi) {
+      checkboxStatus(ul, fields);
+    } else if (words && !short && items.length > 2) {
+      // Pencil marks are local to this view. Neither marking nor undoing
+      // selects a response. Picking a marked option always brings it back.
+      ul.classList.add('stem-compare');
+      var buttons = items.map(function (li, i) {
+        var button = action(li, '', 'stem-rule-out', function () {
+          if (!fields[i].checked && !lockedEntry(fields[i])) { markChoice(i, !li.classList.contains('stem-eliminated')); }
+        });
+        button.title = t('Rule out this option');
+        button.setAttribute('aria-label', t('Rule out option') + ' ' + (i + 1));
+        var icon = draw(button, 'svg', { width: 20, height: 20, viewBox: '0 0 20 20', fill: 'none',
+          stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round', 'aria-hidden': 'true' });
+        draw(icon, 'circle', { cx: 10, cy: 10, r: 8 });
+        draw(icon, 'path', { d: 'M6 10h8' });
+        draw(icon, 'path', { d: 'M10 6v8', class: 'stem-restore' });
+        return button;
+      });
+      function markChoice(i, marked) {
+        items[i].classList.toggle('stem-eliminated', marked);
+        buttons[i].setAttribute('aria-pressed', String(marked));
+        buttons[i].title = marked ? t('Restore this option') : t('Rule out this option');
+      }
+      entryEvents(ul, fields, function () {
+        fields.forEach(function (field, i) {
+          var locked = lockedEntry(field);
+          buttons[i].hidden = locked;
+          buttons[i].disabled = field.checked || locked;
+          markChoice(i, !buttons[i].disabled && items[i].classList.contains('stem-eliminated'));
+        });
+      });
+    }
+  }
+
   /* ---------- lists of choices as cards ---------- */
 
   // ASCIIsvg draws in pixels. Give its static graphs a coordinate system so
@@ -3252,6 +3621,7 @@
     if (items.every(function (li) { return li.querySelector('svg, img, canvas, table, embed[type="image/svg+xml"]'); })) {
       ul.classList.add('stem-pictures');
     }
+    responseOptions(ul, items);
     items.forEach(function (li) { // the whole card picks it, not only the words
       li.addEventListener('click', function (e) {
         if (e.target === li) { li.firstElementChild.click(); }
@@ -3274,6 +3644,8 @@
   function enhance() {
     var d = document;
     each(d, '[id^="qnwrap"]:not([data-stem])', buildMatching);
+    each(d, '.question span.stem-entry:not([data-stem])', entry);
+    each(d, '.question .stem-responses [id^=qnwrap].clearfix:not([data-stem])', horizontalChecks);
     each(d, '.question .stem-hypotheses:not([data-stem])', hypotheses);
     each(d, '.question div.stem-scatter:not([data-stem])', scatter);
     each(d, '.question div.stem-curve-pair:not([data-stem])', curvePair);

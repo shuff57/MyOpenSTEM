@@ -14,8 +14,12 @@ Turn a chapter of book pages into one small file per exercise.
 1. `python3 authoring/tools/split.py "<book folder>" <chapter>`
    Use a number for a chapter or a single letter for an appendix. For example, `A` creates a separate
    `-appendix-a` workspace. The splitter also accepts a folder with the appendix pages directly under `html/`.
+   For projects with `book_manifest.yaml`, use a Python environment with PyYAML from the bookSHelf requirements.
 2. Look at what it reports: item count, largest item, unresolved references.
-3. Fill in `attribution` in `$W/book.json`.
+3. Check the book title and fill in `attribution` in `$W/book.json`. A new bank uses `reader_title`,
+   then `title`, then the project folder name. This title appears in the library, review course and
+   import pack. The folder or explicit `--slug` still determines question IDs. Repeating the split
+   preserves an existing `book.json`.
 4. For each unresolved reference, add the missing table to that item file by hand.
 
 ## Outputs
