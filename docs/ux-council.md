@@ -169,6 +169,18 @@ sections higher up:
 | Grading 8, 2026-12-24 | B, decisions and memory | Cognitive Load, Hick, Miller, Serial Position, Tesler | 7.75 | 8.0 | 8.0 | 8.0 | 14a6ff85c |
 | Grading 8, 2026-12-24 | C, familiar patterns and forgiving input | Jakob, Postel | 7.95 | 8.2 | 8.0 | 8.1 | 14a6ff85c |
 | Grading 8, 2026-12-24 | D, time, progress and the end | Doherty, Goal-Gradient, Zeigarnik, Peak-End | 8.25 | 8.3 | 8.3 | 8.3 | 14a6ff85c |
+| Grading 9, 2026-12-27 | A, perception and layout | Aesthetic-Usability, Proximity, Von Restorff, Fitts | 7.95 | 8.1 | 7.9 | 8.0 | 23594f70e |
+| Grading 9, 2026-12-27 | B, decisions and memory | Cognitive Load, Hick, Miller, Serial Position, Tesler | 8.0 | 8.0 | 8.1 | 8.05 | 23594f70e |
+| Grading 9, 2026-12-27 | C, familiar patterns and forgiving input | Jakob, Postel | 8.1 | 8.0 | 8.1 | 8.05 | 23594f70e |
+| Grading 9, 2026-12-27 | D, time, progress and the end | Doherty, Goal-Gradient, Zeigarnik, Peak-End | 8.3 | 8.3 | 8.2 | 8.25 | 23594f70e |
+| Grading 10, 2026-12-28 | A, perception and layout | Aesthetic-Usability, Proximity, Von Restorff, Fitts | 8.0 | 8.2 | 7.7 | 7.95 | e6e0a2451 |
+| Grading 10, 2026-12-28 | B, decisions and memory | Cognitive Load, Hick, Miller, Serial Position, Tesler | 8.05 | 8.3 | 7.9 | 8.1 | e6e0a2451 |
+| Grading 10, 2026-12-28 | C, familiar patterns and forgiving input | Jakob, Postel | 8.05 | 8.3 | 8.2 | 8.25 | e6e0a2451 |
+| Grading 10, 2026-12-28 | D, time, progress and the end | Doherty, Goal-Gradient, Zeigarnik, Peak-End | 8.25 | 8.5 | 8.3 | 8.4 | e6e0a2451 |
+| Grading 11, 2026-12-28 | A, perception and layout | Aesthetic-Usability, Proximity, Von Restorff, Fitts | 7.95 | 7.9 | 7.4 | 7.65 | b4e0f530b |
+| Grading 11, 2026-12-28 | B, decisions and memory | Cognitive Load, Hick, Miller, Serial Position, Tesler | 8.1 | 7.8 | 7.9 | 7.85 | b4e0f530b |
+| Grading 11, 2026-12-28 | C, familiar patterns and forgiving input | Jakob, Postel | 8.25 | 8.3 | 8.3 | 8.3 | b4e0f530b |
+| Grading 11, 2026-12-28 | D, time, progress and the end | Doherty, Goal-Gradient, Zeigarnik, Peak-End | 8.4 | 8.2 | 7.8 | 8.0 | b4e0f530b |
 
 The four baseline rows use the full 81-picture set, and later runs compare with them. A first grading of the same commit on
 34 scenes gave A 4.7, B 4.2, C 4.2, D 5.0; it is not comparable. Seven scenes (the moment after each action, and slow
@@ -176,6 +188,34 @@ saving) were added before any UI change. That first set also showed no warning f
 the capture skipped key events; typed with real keys, the warning appears.
 
 The first Sonnet grading of the 81 pictures was voided: that seat had consulted an advisor model, so its numbers were not its own. It graded again, alone. Every panel, tester and critic brief now forbids outside help, and the session log is checked for it. Eight of the eleven baseline testers had also consulted one; their runs stand as failures, since help could only have made a pass more likely.
+
+## Result, 2026-12-28 (fifth run)
+
+**9.0 was not reached.** The last mean is **7.95** (grading 11, merged build b4e0f530b). The best is 8.18 (grading 10,
+e6e0a2451), an earlier build. Gradings 9, 10 and 11 gave 8.09, 8.18 and 7.95, each after a different approach, and none
+beat the best by 0.2, so the run's stop rule ended the rounds. The graded builds also hold other sessions' work merged
+in the same days (statistics questions and their controls), and one grading of a build cannot separate a change's effect
+from variation between graders.
+
+The three approaches: whole-app sweeps from a fresh auditor's list (GitHub #89 to #101); each fault the graders named
+turned into a rule for every screen (#102, #103, #107, #110); and the shared layout pieces changed once (#111).
+
+Each grader opened only the 81 pictures and its own prompt; at grading 11 the Opus grader also listed its grading folder,
+which held the two prompt files. No earlier score or target reached either. Every grading used the same two models at
+high effort; grading 11 ran them through another provider instance.
+
+**The last round's layout change brought two faults**, both visible beside grading 10's pictures and both still there:
+course and assignment pages now end well left of the Students, Gradebook and Questions pages, so the right edge jumps
+between tabs; and on a phone the "Add students" button crowds the class name above it.
+
+Checks on b4e0f530b: `tests/ui_seed/check.py` 139 of 140, the one failure being a measurement taken between two draws
+of the player's card (the check now waits for the second, and passed six times in a row); the Vue build with no file
+changes; `tests/sims_all.sh` and `tests/sim_pack_roles.sh` passed.
+
+Fresh-user pass on the same build: all 11 journeys reached the right end state with no dead end and no serious wrong turn,
+one new Sonnet 5.6 tester each, in three batches from restored data. T2, T3, T6, S1, S3 and S4 were checked in the
+database. One tester went back once, to pick a student to grade. Testers still named small doubts, so most would fail
+the stricter rule under "How a run is judged". No tester read anything but its task and its own screenshots.
 
 ## Result, 2026-12-24 (fourth run)
 
@@ -379,6 +419,39 @@ Declined after grading 5, with the reason:
 - **Undoing a whole add of students** would delete accounts. Unenroll on the Students page takes a student out of the class.
 
 ## Still open (carry forward)
+
+From grading 11 and the fresh users of the fifth run. "Both" means both members named it.
+
+- Fix first, from the last layout change: course and assignment pages are narrower than the other class pages, and on a
+  phone "Add students" crowds the class name.
+- Both: a score changed high on the score-review screen is saved by a button more than a screen lower (t6-adjust).
+- Both: after adding students, the print, copy and next buttons and the setup steps sit between each other and the
+  password list; the passwords are still shown only once.
+- Both: a student's page lists wrong answers without the question or the right answer (t5-student).
+- Both: gradebook columns stack four lines of heading over mixed points, words and counts, with no totals; Filter and
+  Show look like the same thing (t4-gradebook).
+- Both: joining names four things, a code, an ID, a link and a key (s1-join).
+- Both: the drop zone inside the names box reads as a second field (t2-roster-empty).
+- Both: "is ready, students will see it once you add them" reads as half done (t3-published).
+- Both: a slow save or check has no way to stop or send again; left out, since it could count an answer twice.
+- Fresh users: "Check answer" does not say it hands the answer in, and stays after "Correct"; due dates in lists carry no
+  time; the teacher's note on a question is below the fold on a phone; the ready message offers no join link;
+  "Start grading (4)" opens the oldest answer and does not say what the 4 counts.
+- An existing quiz can still be saved with the number of takes left blank, which stores 0 and locks out students who
+  have not started (More settings; as before this run).
+
+For the owner, seen by reviews and not changed:
+
+- "Grade all" stores an emptied score box as 0.
+- A started quiz not yet due counts as 0 in the gradebook percent.
+- Older group assessments with "Grade one per group": erasing the shown note also erases the partner's; a score typed only
+  in the second partner's box with release can leave the first partner's queued LMS grade old.
+- A stale second tab on the Questions tab can put old points back on other questions and still say saved.
+- The starter question library has no topics to group by.
+
+### From grading 8
+
+The list below is from grading 8 and was not re-checked one by one; several items are fixed.
 
 From grading 8, ranked by how often the two members named it:
 

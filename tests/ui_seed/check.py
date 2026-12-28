@@ -5005,6 +5005,7 @@ def check_player_for_a_finger(browser):
                     page.locator("#qn0").fill("16")
                     answer_button(page).click()
                     page.locator(".scoreresult", has_text="Not right yet").wait_for()
+                    page.wait_for_timeout(500)  # the card is drawn twice; measure the one that stays
                     skip, ask = page.get_by_role("link", name=WAY_ON).bounding_box(), page.get_by_role("link", name="Ask your teacher").bounding_box()
                     assert ask["y"] - skip["y"] - skip["height"] >= 8 and ask["height"] >= 44 <= skip["height"], (skip, ask)
                     above = skip["y"] - answer_button(page).bounding_box()["y"] - answer_button(page).bounding_box()["height"]
