@@ -423,19 +423,19 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         var assessver = '$aver';
         var qscolmask = $qscolmask;
 		</script>";
-    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122901\"></script>";
+    $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/addqsort2.js?v=122902\"></script>";
     if (!$beentaken && $aver > 1) {
         $placeinhead .= "<script src=\"$staticroot/javascript/quickassessmentquestion.js?v=7\"></script>";
     }
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/tablesorter.js?v=20261230\"></script>";
-	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=122902\"></script>";
-    $placeinhead .= "<script src=\"$staticroot/javascript/stem-save-bar.js?v=122909\"></script>";
+	$placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/qsearch.js?v=122903\"></script>";
+    $placeinhead .= "<script src=\"$staticroot/javascript/stem-save-bar.js?v=122910\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/junkflag.js?v=021326\"></script>";
     $placeinhead .= "<script type=\"text/javascript\" src=\"$staticroot/javascript/DatePicker.js?v=122902\"></script>";
 	$placeinhead .= "<script type=\"text/javascript\">var JunkFlagsaveurl = '". $GLOBALS['basesiteurl'] . "/course/savelibassignflag.php';</script>";
-    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122901\" type=\"text/css\" />";
+    $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/addquestions2.css?v=122902\" type=\"text/css\" />";
     if (!in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
-        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122902\" type=\"text/css\" />";
+        $placeinhead .= "<link rel=\"stylesheet\" href=\"$staticroot/course/teacher-authoring.css?v=122903\" type=\"text/css\" />";
     }
     $placeinhead .= '<script>
         // with no questions yet the library comes first; once there is one, assigning comes first
@@ -462,6 +462,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
                 if (!count && formIsFirst) { library.after(form); }
             }
             document.querySelectorAll(".stem-when-filled").forEach(function (el) { el.hidden = !count; });
+            if (document.getElementById("addbar")) { stemAddbarState(); }
         }
         // "Change due date": on a page that already has the date box, it goes there
         $(document).on("click", ".stem-change", function (e) {
@@ -486,7 +487,8 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
             options.appendChild(more);
             menu.parentElement.hidden = true;
         });
-        // what is ticked: the bar at the foot of the window is there only while something is, and leaving asks first
+        // what is ticked stands in the bar at the foot of the window, and leaving asks first. With nothing ticked the bar
+        // says so or, while a new assignment is put together, how much it holds, with the way to the next step
         function stemPicks() { return $("#selq tbody input[type=checkbox]:checked"); }
         function stemAddWords(n) { return n === 1 ? _("Add 1 question") : _("Add %d questions").replace("%d", n); }
         function stemTick(all) {
@@ -495,9 +497,14 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         }
         function stemAddbarState() {
             var boxes = $("#selq tbody input[type=checkbox]"), ticked = stemPicks().length;
-            $("#addbar").prop("hidden", !ticked);
-            $("#addbar .splitbtn > button:first-child").prop("disabled", !ticked).text(stemAddWords(ticked));
-            var said = ticked ? _("%d picked").replace("%d", ticked) : "";
+            var held = document.getElementById("stem-assign") && typeof assignmentTotals !== "undefined" && !ticked ? assignmentTotals : [0, 0];
+            $("#addbar .splitbtn").prop("hidden", held[0] > 0);
+            $("#addbar .splitbtn > button:first-child").prop("disabled", !ticked).text(ticked ? stemAddWords(ticked) : _("Add questions"));
+            $("#addbar .splitbtn li:not(:has(#stem-tick-all)), #stem-tick-none").prop("hidden", !ticked);
+            $("#stem-tick-first").prop("hidden", ticked > 0 || held[0] > 0);
+            $("#stem-next-assign").prop("hidden", !held[0]);
+            var said = ticked ? _("%d picked").replace("%d", ticked) : !held[0] ? _("No questions picked")
+                : (held[0] === 1 ? _("1 question") : _("%d questions").replace("%d", held[0])) + " · " + (held[1] === 1 ? _("1 point") : _("%d points").replace("%d", held[1]));
             if ($("#stem-ticked").text() !== said) { $("#stem-ticked").text(said); }
             $("#stem-tick-all").text(_("Select all %d").replace("%d", boxes.length)).parent().prop("hidden", ticked === boxes.length);
             boxes.each(function () { this.closest("tr").classList.toggle("stem-ticked", this.checked); });
@@ -505,6 +512,13 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
         $(function() {
             if (!document.getElementById("addbar")) { return; }
             stemAddbarState();
+            // one filled button in sight: while "Assign to students" is, the way to it in the bar is not needed
+            var assign = document.querySelector("form.stem-assign button[type=submit]");
+            if (assign && window.IntersectionObserver) {
+                new IntersectionObserver(function (seen) {
+                    document.getElementById("stem-next-assign").classList.toggle("stem-not-needed", seen[seen.length - 1].isIntersecting);
+                }).observe(assign);
+            }
             $(document).on("click change", "#selq", function() { setTimeout(stemAddbarState, 0); });
             window.stemPickGuard = stemSaveBar.guard({
                 dirty: function () { return stemPicks().length > 0; },
@@ -710,7 +724,7 @@ if ($overwriteBody==1) {
 
 		}
 ?>
-		<span id="submitnotice" class=noticetext></span>
+		<span id="submitnotice" data-rest="<?= $beentaken ? '' : _('Changes save by themselves') ?>" data-saving="<?= _('Saving…') ?>" data-saved="✓ <?= _('Saved') ?>" data-offline="<?= _('Not saved. Check your connection, then try again.') ?>"<?= stemSignedOutWords() ?>><span class="stem-save-said"><?= $beentaken ? '' : _('Changes save by themselves') ?></span></span>
 		</div>
 		<div class="authoring-table-wrap"><div id="curqtbl"></div></div>
 
@@ -791,8 +805,8 @@ if ($overwriteBody==1) {
     </p>
 </form>
 
-<div id="addbar" data-always="1" class="stem-bottom-bar stem-save-bar" hidden>
-    <span class="stem-save-said" id="stem-ticked" role="status"></span>
+<div id="addbar" data-always="1" class="stem-bottom-bar stem-save-bar"<?= stemSignedOutWords() ?>>
+    <span class="stem-save-said" id="stem-ticked" role="status"><?= _('No questions picked') ?></span>
     <div class="dropup inlinediv splitbtn">
         <button type="button" class="primary" onclick="addusingdefaults(false)" disabled><?php echo _('Add questions'); ?></button><button type="button" class="primary dropdown-toggle arrow-down" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
             <span class="sr-only"><?php echo _('More for the selected questions'); ?></span>
@@ -809,14 +823,16 @@ if ($overwriteBody==1) {
                 <?php echo _('Preview selected'); ?>
             </a></li>
             <li><a href="#" role="button" onclick="toggleWrongLibFlags(1); return false;">
-                <?php echo _('Mark selected as in wrong library'); ?>
+                <?php echo _('Mark as in the wrong library'); ?>
             </a></li>
             <li><a href="#" role="button" onclick="toggleWrongLibFlags(0); return false;">
-                <?php echo _('Un-mark selected as in wrong library'); ?>
+                <?php echo _('They belong in this library'); ?>
             </a></li>
         </ul>
     </div>
-    <button type="button" class="linkbutton" onclick="stemTick(false)"><?= _('Clear') ?></button>
+    <a class="abutton primary" id="stem-next-assign" href="#stem-assign" hidden><?= _('Next: assign') ?></a>
+    <span id="stem-tick-first"><?= _('Tick a question first') ?></span>
+    <button type="button" class="linkbutton" id="stem-tick-none" onclick="stemTick(false)" hidden><?= _('Clear') ?></button>
 </div>
 
 <script type="text/javascript">

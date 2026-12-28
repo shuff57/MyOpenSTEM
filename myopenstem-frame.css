@@ -489,6 +489,15 @@ body.stem-paper-shell .mainbody :is(.dropdown-toggle, summary, button):has(> .st
     position: relative;
 }
 
+/* named groups in a panel that holds more than links */
+.stem-tool-groups {
+    display: contents;
+}
+
+.stem-tool-panel > div:has(> p) {
+    grid-column: 1 / -1;
+}
+
 .stem-add-row .stem-tool-panel {
     inset-inline: 0 auto;
 }
@@ -515,7 +524,7 @@ body.stem-paper-shell .mainbody :is(.dropdown-toggle, summary, button):has(> .st
     display: flex;
     align-items: center;
     min-block-size: var(--stem-control-row-height);
-    padding-inline: .5rem;
+    padding: .3rem .5rem;
     border-radius: var(--stem-radius);
 }
 
@@ -882,6 +891,11 @@ body.stem-paper-shell .midwrapper details.stem-work-past > summary {
     background: var(--stem-paper);
 }
 
+/* no line between the box of names and its button */
+.stem-paper-shell .midwrapper .stem-add-do.stem-bottom-bar {
+    border-block-start: 0;
+}
+
 /* the save bar (myopenstem-theme.css) has what is not saved first. That keeps its room when the words change, so the
    button stays where it was. */
 .stem-paper-shell .midwrapper .stem-save-bar:not(.stem-save-first) > .stem-save-said {
@@ -916,9 +930,7 @@ body.stem-paper-shell .midwrapper details.stem-work-past > summary {
         background: var(--stem-surface);
     }
 
-    /* more of the page follows this one, so it does not look like the end of it */
     .stem-paper-shell .midwrapper .stem-add-do.stem-bottom-bar {
-        border-block-start: 0;
         background: var(--stem-paper);
     }
 
@@ -1188,7 +1200,7 @@ body.stem-paper-shell .midwrapper details.stem-work-past > summary {
 @media (max-width: 640px) {
     /* room around the words of a link moves nothing on the page; it lies over what is not a link beside it. The ones
        that already fill their row or cell keep their own size. */
-    .stem-paper-shell :is(.midwrapper, .footerwrapper) a:is(:any-link, [role="button"]):where(:not(#skipnav, .stem-class-open, .stem-work-grade, .stem-cancel, .gb-skip, .gb-rightcount *, .gb-sorts *, .stem-join-instead *, .message-folders *, .sr-only, .screenreader, .showonfocus, .headerpane *, .stem-todo *, .stem-waiting *, .stem-roster *, .stem-gb-all *, .stem-stu *, .stem-own *, .abutton, .authoring-button, .stem-button, .stem-tabs *, .stem-switch *, .tablist *, .breadcrumb *, .stem-menu *, .dropdown-menu *, .question *, .introtext *, .tox *, .mce-content-body *, .stem-studio *)) {
+    .stem-paper-shell :is(.midwrapper, .footerwrapper) a:is(:any-link, [role="button"]):where(:not(#skipnav, .stem-class-open, .stem-work-grade, .stem-cancel, .gb-skip, .gb-rightcount *, .gb-sorts *, .message-folders *, .sr-only, .screenreader, .showonfocus, .headerpane *, .stem-todo *, .stem-waiting *, .stem-roster *, .stem-gb-all *, .stem-stu *, .stem-own *, .abutton, .authoring-button, .stem-button, .stem-tabs *, .stem-switch *, .tablist *, .breadcrumb *, .stem-menu *, .dropdown-menu *, .question *, .introtext *, .tox *, .mce-content-body *, .stem-studio *)) {
         position: relative;
         z-index: 1;
         padding-block: .65rem;

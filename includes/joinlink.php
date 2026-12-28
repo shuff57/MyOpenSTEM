@@ -19,6 +19,35 @@ function stemJoining($from = null)
     return ['cid' => is_numeric($cid) && $cid > 0 ? (int) $cid : 0, 'key' => is_string($key) ? mb_substr(trim($key), 0, 100) : ''];
 }
 
+/** The ID and the key in one, as a teacher may say it and as the box for the class ID takes it: "2-maple57", or "2" */
+function stemJoinCode($cid, $key)
+{
+    return intval($cid) . ($key === '' ? '' : '-' . $key);
+}
+
+/**
+ * What was typed or pasted where a class is asked for: its ID, its code ("12-key" or "12 key") or its whole link. It is
+ * only taken apart here. Nothing is looked up, so the answer never tells whether there is such a class.
+ * @param string $typed the box for the class
+ * @param string $key   the box for the key; what is typed there is the key, whatever the other box holds
+ * @return array [ID, or what was typed when it is none of these, key]
+ */
+function stemJoinTyped($typed, $key)
+{
+    $typed = trim($typed);
+    $found = $also = [];
+    if (preg_match('/[?&]cid=(\d+)/', $typed, $found)) {
+        $also = preg_match('/[?&]ekey=([^&#\s"\']+)/', $typed, $also) ? urldecode($also[1]) : '';
+    } elseif (preg_match('/^["\']?(\d+)["\']?$/', $typed, $found)) {
+        $also = '';
+    } elseif (preg_match('/^(\d+)(?:\s*[-\x{2010}-\x{2015}]\s*|\s+)(.*)$/u', $typed, $found)) { // a phone may write a longer dash
+        $also = $found[2];
+    } else {
+        return [trim($typed, "\"'"), $key];
+    }
+    return [$found[1], trim($key) === '' && $also !== '' ? $also : $key];
+}
+
 /** The class as the end of an address, "&joinid=2&ekey=maple57", or nothing */
 function stemJoinQuery($joining)
 {
@@ -60,7 +89,7 @@ function stemJoinName($joining)
 function stemJoinNoMatch($cid, $key)
 {
     return trim($key) === '' ? sprintf(_('Class ID %s didn’t work without a class key. Check the ID, and type the key if your teacher gave you one.'), $cid)
-        : sprintf(_('That key doesn’t match class %s. Check the class ID and the key.'), $cid);
+        : sprintf(_('That key doesn’t match class %s. Check the class ID and the key. Capital letters don’t matter.'), $cid);
 }
 
 /**
@@ -82,14 +111,14 @@ function stemJoinFields($cid = '', $key = '', $why = '', $before = '')
     $cid = Sanitize::encodeStringForDisplay($cid);
     $atKey = in_array($why, ['nokey', 'badkey'], true);
     $wrong = '<p class="enrollment-wrong" id="join-problem" role="alert">' . $said . '</p>';
-    // either box can hold the typo, so both are marked and the one the words stand under is ready to type in
+    // either box can hold the typo, so both are marked; the one the words stand under is drawn heavier and is ready to type in
     $mark = function ($note, $here) use ($said, $atKey) {
         $about = trim(($said !== '' && ($here || $atKey) ? 'join-problem ' : '') . $note);
         return ($said !== '' && $here ? ' autofocus onfocus="this.select()"' : '') . ($said !== '' && ($here || $atKey) ? ' aria-invalid="true"' : '')
             . ($about === '' ? '' : ' aria-describedby="' . $about . '"');
     };
-    return '<div class="enrollment-field"><label for="cid">' . _('Class ID or link') . '</label>'
-        . '<span class="enrollment-hint" id="cid-note">' . _('A number like 12, or the link your teacher sent') . '</span>'
+    return '<div class="enrollment-field"><label for="cid">' . _('Class ID, code or link') . '</label>'
+        . '<span class="enrollment-hint" id="cid-note">' . stemJoinHint() . '</span>'
         . '<input type="text" name="cid" id="cid" autocomplete="off" autocapitalize="none" spellcheck="false" required value="' . $cid . '"'
         . $mark('cid-note', !$atKey) . '>' . ($said !== '' && !$atKey ? $wrong : '') . '</div>'
         . '<div class="enrollment-field"><label for="ekey">' . _('Class key (if your teacher gave you one)') . '</label>'
@@ -98,7 +127,13 @@ function stemJoinFields($cid = '', $key = '', $why = '', $before = '')
         . $before . '<button class="enrollment-submit" type="submit">' . _('Join class') . '</button>'
         // one that is closed has just been told to ask
         . ($why === 'closed' ? '' : '<p class="enrollment-help">' . ($said === '' ? _('No class ID? Ask your teacher.') : _('Still stuck? Ask your teacher.')) . '</p>')
-        . '<script src="' . $staticroot . '/javascript/stem-join.js?v=3" defer></script>';
+        . '<script src="' . $staticroot . '/javascript/stem-join.js?v=4" defer></script>';
+}
+
+/** What the box for the class takes. The code in it is made up, and it is there for every class, so it gives nothing away. */
+function stemJoinHint()
+{
+    return _('A number like 12, a code like 12-sunny, or the link your teacher sent');
 }
 
 /** What a student does, for the teacher to paste into a message */
@@ -111,7 +146,7 @@ function stemJoinInstructions($className, $cid, $key, $lhd)
         _('3. The class ID and key are filled in for you. Press the button at the bottom.'),
         '',
         $key === '' ? sprintf(_('If you are asked for them: class ID %d (no class key needed).'), $cid)
-            : sprintf(_('If you are asked for them: class ID %1$d, class key %2$s.'), $cid, $key),
+            : sprintf(_('If you are asked for a class, type %1$s (class ID %2$d, class key %3$s).'), stemJoinCode($cid, $key), $cid, $key),
     ];
     return implode("\n", $lines);
 }
@@ -129,7 +164,7 @@ function stemJoinSection($cid, $className, $class, $lhd)
     }
     $ways = [];
     foreach ($keys as $key) {
-        $ways[] = ['key' => $key, 'link' => stemJoinUrl($cid, $key), 'say' => stemJoinInstructions($className, $cid, $key, $lhd)];
+        $ways[] = ['key' => $key, 'code' => stemJoinCode($cid, $key), 'link' => stemJoinUrl($cid, $key), 'say' => stemJoinInstructions($className, $cid, $key, $lhd)];
     }
     $first = $ways[0];
     $out .= '<p>' . _('Give students this link. It fills in the class for them.') . '</p>';
@@ -144,8 +179,8 @@ function stemJoinSection($cid, $className, $class, $lhd)
         . '<div class="stem-stack stem-join-do"><button type="button" class="stem-join-copy" data-copy="' . $e($first['link']) . '">' . _('Copy link') . '</button>'
         . '<button type="button" class="stem-join-copy-all" data-copy="' . $e($first['say']) . '">' . _('Copy instructions') . '</button>'
         . '<button type="button" class="stem-join-show">' . _('Show on screen') . '</button></div>'
-        . '<p class="stem-join-typed">' . sprintf(_('To type it in instead: class ID (a number) <strong>%1$d</strong>, %2$s.'), $cid,
-            $first['key'] === '' ? _('no class key needed') : sprintf(_('class key %s'), '<strong class="stem-join-word" translate="no">' . $e($first['key']) . '</strong>')) . '</p>'
+        . '<p class="stem-join-typed">' . sprintf(_('To type it in instead: %s'), '<strong class="stem-join-word" translate="no">' . $e($first['code']) . '</strong>')
+        . ' ' . ($first['key'] === '' ? _('That is the class ID. No class key is needed.') : sprintf(_('That is class ID %d, then the class key.'), $cid)) . '</p>'
         . '<ol class="stem-join-steps"><li>' . _('The student opens the link.') . '</li><li>'
         . ($lhd ? _('They sign in with LeftHandDev.') : _('They sign in, or press “Create a student account”.')) . '</li><li>'
         . _('The class ID and key are already filled in, so they press the button and they are in.') . '</li></ol>'
@@ -153,8 +188,7 @@ function stemJoinSection($cid, $className, $class, $lhd)
         . '<dialog class="stem-join-screen" aria-labelledby="stem-join-title"><h2 id="stem-join-title">' . sprintf(_('Join %s'), $e($className)) . '</h2>'
         . '<div class="stem-join-board"><ol><li>' . _('Go to') . ' <strong translate="no">' . $e(preg_replace('#^https?://#', '', $GLOBALS['basesiteurl'])) . '</strong></li><li>'
         . ($lhd ? _('Press <strong>Join as a student</strong>') : _('Press <strong>Create a student account</strong>, or sign in and choose <strong>Join class</strong>'))
-        . '</li><li>' . _('Type class ID') . ' <strong>' . intval($cid) . '</strong>'
-        . ($first['key'] === '' ? '' : ' ' . _('and class key') . ' <strong class="stem-join-word" translate="no">' . $e($first['key']) . '</strong>')
+        . '</li><li>' . _('For the class, type') . ' <strong class="stem-join-word" translate="no">' . $e($first['code']) . '</strong>'
         . '</li></ol><figure><div class="stem-join-code" role="img" aria-label="' . _('A code that opens the class link') . '"></div><figcaption>'
         . _('Or scan this') . '</figcaption></figure></div>'
         . '<form method="dialog"><button>' . _('Close') . '</button></form></dialog>'

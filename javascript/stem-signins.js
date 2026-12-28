@@ -14,12 +14,17 @@
 		box.remove();
 		return done ? Promise.resolve() : Promise.reject();
 	}
+	/** A button that has done its work says so, in the room it had */
+	function tick(button, words) {
+		button.style.minInlineSize = button.getBoundingClientRect().width + 'px';
+		button.textContent = '✓ ' + words;
+	}
+	/** then: what follows a copy that must be kept; its button keeps the tick */
 	function copyFrom(button, text, then) {
 		var words = button.dataset.words = button.dataset.words || button.textContent;
 		copy(text).then(function () {
-			button.textContent = '✓ ' + _('Copied');
-			setTimeout(function () { button.textContent = words; }, 3000);
-			if (then) { then(); }
+			tick(button, _('Copied'));
+			if (then) { then(); } else { setTimeout(function () { button.textContent = words; }, 3000); }
 		}, function () { button.textContent = _('Could not copy'); });
 	}
 	document.querySelectorAll('button[data-copy]').forEach(function (button) {
@@ -39,16 +44,11 @@
 			notice.classList.add('stem-done');
 			// the buttons stay where they are; only the filled one changes
 			print.classList.remove('primary');
-			copyAll.classList.remove('primary');
 			next.classList.add('primary');
 		};
-		if (matchMedia('(max-width: 600px)').matches) { // a phone copies or shares more often than it prints
-			print.classList.remove('primary');
-			copyAll.classList.add('primary');
-			print.before(copyAll);
-		}
 		print.addEventListener('click', function () {
 			window.print();
+			tick(print, _('Printed'));
 			keep(notice.dataset.printed);
 		});
 		copyAll.addEventListener('click', function () {
@@ -78,7 +78,7 @@
 			join.querySelector('.stem-join-link').textContent = way.link;
 			join.querySelector('.stem-join-copy').dataset.copy = way.link;
 			join.querySelector('.stem-join-copy-all').dataset.copy = way.say;
-			join.querySelectorAll('.stem-join-word').forEach(function (word) { word.textContent = way.key; });
+			join.querySelectorAll('.stem-join-word').forEach(function (word) { word.textContent = way.code; });
 		});
 	}
 	join.querySelector('.stem-join-show').addEventListener('click', function () {

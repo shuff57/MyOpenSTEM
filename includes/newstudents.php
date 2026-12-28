@@ -157,8 +157,9 @@ function stemCreateStudents($cid, $people)
  * @param array  $next  [href, words] for the way on, the main button once the passwords are kept
  * @param string $setup HTML after it: how far the class is
  * @param string $more  a sentence for the end of the page
+ * @param string $note  HTML under the buttons: who was not added
  */
-function stemSignInsHtml($students, $className, $next, $setup = '', $more = '')
+function stemSignInsHtml($students, $className, $next, $setup = '', $more = '', $note = '')
 {
     global $staticroot;
     $e = function ($s) { return Sanitize::encodeStringForDisplay($s); };
@@ -167,7 +168,7 @@ function stemSignInsHtml($students, $className, $next, $setup = '', $more = '')
     foreach ($students as $s) {
         $name = $e($s['first'] . ' ' . $s['last']);
         $rows .= '<tr><th scope="row" class="pii-full-name">' . $name . '</th><td class="pii-username" data-label="' . _('Username')
-            . '">' . $e($s['username']) . '</td><td class="pii-security" data-label="' . _('Temporary password') . '">'
+            . '">' . $e($s['username']) . '</td><td class="pii-security" data-label="' . _('Password') . '">'
             . $e($s['password']) . '</td></tr>';
         $cards .= '<li><p>' . $e($className) . '</p><h2>' . $name . '</h2><dl><dt>' . _('Go to') . '</dt><dd>' . $e($site) . '</dd><dt>'
             . _('Username') . '</dt><dd>' . $e($s['username']) . '</dd><dt>' . _('Temporary password') . '</dt><dd>' . $e($s['password'])
@@ -179,16 +180,16 @@ function stemSignInsHtml($students, $className, $next, $setup = '', $more = '')
         . '" data-site="' . $e(sprintf(_('Sign in at %s'), $GLOBALS['basesiteurl'])) . '">'
         . '<p class="stem-signins-keep stem-why" role="status" data-copied="' . $e(_('Copied, with the address students sign in at. You can leave this page once the list is somewhere safe.'))
         . '" data-printed="' . $e(_('Sent to your printer. If nothing came out, print or copy again before you leave this page.')) . '">'
-        . _('Print or copy these now. You won’t see these passwords again.') . '</p>'
+        . _('Print or copy these now. The passwords are not shown again. If one is lost, tick the student on the Students page and press New sign-in cards.') . '</p>'
         . '<div class="stem-added-actions"><button type="button" class="primary stem-signins-print">' . _('Print sign-in cards') . '</button>'
         . '<button type="button" class="stem-signins-copy">' . _('Copy this list') . '</button>'
-        . '<a class="abutton stem-signins-next" href="' . $e($next[0]) . '">' . $next[1] . '</a>' . $setup . '</div>'
+        . '<a class="abutton stem-signins-next" href="' . $e($next[0]) . '">' . $next[1] . '</a>' . $setup . '</div>' . $note
         . '<table><thead><tr><th scope="col">' . _('Name') . '</th><th scope="col">' . _('Username') . '</th><th scope="col">'
         . _('Temporary password') . '</th></tr></thead><tbody translate="no">' . $rows . '</tbody></table>'
         . '<p class="stem-quiet">' . _('Students choose their own password the first time.') . ($more === '' ? '' : ' ' . $more) . '</p>'
         . '<ul class="stem-cards" aria-hidden="true">' . $cards . '</ul></div>'
-        . '<script src="' . $staticroot . '/javascript/stem-save-bar.js?v=122909" defer></script>'
-        . '<script src="' . $staticroot . '/javascript/stem-signins.js?v=3" defer></script>';
+        . '<script src="' . $staticroot . '/javascript/stem-save-bar.js?v=122910" defer></script>'
+        . '<script src="' . $staticroot . '/javascript/stem-signins.js?v=4" defer></script>';
 }
 
 /**
@@ -206,10 +207,11 @@ function stemNamesForm($cid, $typed = '', $cancel = '')
     return '<form method="post" action="addstudents.php?cid=' . intval($cid) . '" class="stem-add-students">'
         . '<input type="hidden" name="token" value="' . $_SESSION['stemaddtoken'] . '">'
         . '<label for="names">' . _('Type or paste your students’ names') . '</label>'
-        . '<p id="nameshelp">' . _('One per line. Pasting from a spreadsheet works.')
+        . '<p id="nameshelp"><span class="stem-names-how" data-drop="' . _('One per line. Paste from a spreadsheet, or drop a .csv file here.') . '">'
+        . _('One per line. Paste from a spreadsheet.') . '</span>'
         // the browser reads the file into the box; it is not sent
         . ' <span class="stem-names-file" hidden><button type="button" class="linkbutton">' . _('Use a .csv file') . '</button>'
-        . '<input type="file" accept=".csv,.txt,.tsv,text/csv,text/plain" aria-label="' . _('A .csv file of names') . '" hidden></span></p>'
+        . '<input type="file" accept=".csv,.txt,.tsv,text/csv,text/plain" aria-label="' . _('A .csv file of names') . '" hidden> ' . _('(from Excel: Save as, CSV)') . '</span></p>'
         . '<p class="noticetext stem-names-unread" role="alert" data-type="' . _('That is not a .csv file. In your spreadsheet, choose Save as or Download and pick CSV.')
         . '" data-columns="' . _('That file has several columns. Name two of them First name and Last name, then use it again.')
         . '" data-large="' . _('That file is too large for a class list.') . '" hidden></p>'
@@ -227,7 +229,7 @@ function stemNamesForm($cid, $typed = '', $cancel = '')
         . '<div class="stem-add-do stem-bottom-bar">' . $cancel . '<button type="submit" class="primary" data-one="' . _('Add 1 student')
         . '" data-many="' . _('Add %d students') . '" data-none="' . $add . '">' . $add . '</button></div>'
         . '<p class="stem-add-next">' . _('Next you print a username and password for each student.') . '</p></form>'
-        . '<script src="' . $staticroot . '/javascript/stem-name-preview.js?v=3"></script>';
+        . '<script src="' . $staticroot . '/javascript/stem-name-preview.js?v=4"></script>';
 }
 
 /** What to know about the names that were not added */

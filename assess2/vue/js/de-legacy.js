@@ -588,6 +588,7 @@ gradebook-seed = Initialwert\r
 gradebook-msg_owner = Den Eigentümer über Probleme informieren\r
 gradebook-had_help = Hilfe verfügbar\r
 gradebook-save = Speichern\r
+gradebook-enter_saves = Die Eingabetaste im Punktefeld speichert\r
 #checkme\r
 gradebook-savenext = Speichern und zum nächsten Schüler wechseln\r
 gradebook-return = Zurück zur Notenübersicht\r

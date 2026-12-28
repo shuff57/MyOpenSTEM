@@ -64,7 +64,11 @@ body.stem-enrollment {
 
 /* what is wrong stands under the box it is about */
 .stem-enrollment .enrollment-field input[aria-invalid="true"] {
-    border: 2px solid var(--stem-danger);
+    border-color: var(--stem-danger);
+}
+
+.stem-enrollment .enrollment-field:has(> .enrollment-wrong) input {
+    border-width: 2px;
 }
 
 .stem-enrollment .enrollment-wrong {

@@ -753,6 +753,11 @@ body.stem-guide {
     inline-size: 8rem;
 }
 
+/* said once, on the first visit; the line is as tall as on every other */
+.stem-joined > .stem-done-mark {
+    margin-block: -.1rem;
+}
+
 /* level with the class's name */
 .stem-title-row > .stem-todo-progress {
     margin-block-start: calc(var(--stem-title-top, 2.75rem) + (var(--stem-title-size) * 1.2 - .9375rem * 1.4) / 2);
@@ -1292,6 +1297,8 @@ body.stem-paper-shell .mainbody form.stem-add-students textarea { display: block
 .stem-paper-shell .stem-name-preview table { inline-size: 100%; margin-block-start: .25rem; border-collapse: collapse; }
 .stem-paper-shell .stem-name-preview :is(th, td) { padding: .35rem .5rem .35rem 0; border: 0; border-block-end: 1px solid var(--stem-border); background: none; text-align: start; overflow-wrap: anywhere; }
 .stem-add-do { margin-block-start: 1rem; }
+/* a file held over the box: let go and it is read */
+body.stem-paper-shell .mainbody form.stem-add-students textarea.stem-names-over { border: 2px dashed var(--stem-action); background: var(--stem-tint); }
 .stem-new-signins ul { margin: 0 0 1rem; padding-inline-start: 1.25rem; }
 .stem-other-ways { margin-block-start: 2rem; }
 body.stem-paper-shell .midwrapper details.stem-other-ways { max-inline-size: 40rem; }
@@ -1339,14 +1346,15 @@ body.stem-paper-shell .midwrapper details.stem-other-ways { max-inline-size: 40r
     body.stem-paper-shell .mainbody form.stem-add-students textarea { max-block-size: 40vh; }
     .stem-join-board { grid-template-columns: minmax(0, 1fr); }
     .stem-join-board figure { inline-size: min(100%, 16rem); margin-inline: auto; }
-    /* a class of thirty on a phone: two lines for each student, under one heading */
-    .stem-signins :is(thead, tbody) { display: block; }
-    .stem-paper-shell .stem-signins table { display: block; }
-    .stem-signins tr { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: .75rem; padding: .5rem .75rem; }
-    .stem-signins tr:not(:last-child) { border-block-end: 1px solid var(--stem-border); }
-    .stem-paper-shell .stem-signins thead tr { background: var(--stem-tint, #e6edf4); }
-    .stem-paper-shell .stem-signins tr > * { padding: 0; border: 0; background: none; }
-    .stem-signins tr > :first-child { grid-column: 1 / -1; }
+    /* on a phone each student is a card: the name, then each fact with its own word before it. The words of the row at
+       the top are kept for a screen reader. */
+    .stem-paper-shell .stem-signins :is(table, tbody) { display: block; }
+    .stem-signins thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+    .stem-signins tbody tr { display: block; padding: .6rem .75rem; }
+    .stem-signins tbody tr:not(:last-child) { border-block-end: 1px solid var(--stem-border); }
+    .stem-paper-shell .stem-signins tbody tr > * { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); padding: 0; border: 0; background: none; }
+    .stem-paper-shell .stem-signins tbody tr > th { display: block; }
+    .stem-signins td::before { content: attr(data-label); color: var(--stem-quiet); font-family: var(--stem-ui-font); }
 }
 
 /* Assigning */
@@ -1432,6 +1440,7 @@ body.stem-paper-shell details.stem-onboarding[open] > summary { border-bottom: 1
 .stem-paper-shell #addform .stem-types input { flex: none; margin: .1rem 0 0; }
 .stem-types strong { display: block; }
 .stem-type-note { color: var(--stem-quiet); font-size: .9375rem; line-height: 1.4; }
+.stem-paper-shell #addform .stem-type-facts { margin: .75rem 0 1rem; padding: 0; list-style: none; }
 .stem-field-note { display: block; margin-block-start: .35rem; color: var(--stem-quiet); }
 .stem-paper-shell #addform #app .formright.stem-choices { display: flex; flex-wrap: wrap; column-gap: 1.75rem; }
 .stem-paper-shell #addform :is(.stem-choice, .stem-choices > label) { display: flex; align-items: center; gap: .5rem; inline-size: fit-content; min-block-size: 2.75rem; }
@@ -1537,9 +1546,8 @@ body.stem-paper-shell .midwrapper :is(td, th) > input[type="checkbox"]:only-chil
 .stem-roster-locked { margin: -.75rem 0 1rem; color: var(--stem-quiet); }
 .stem-roster-empty { padding: 1rem; border: 1px solid var(--stem-border); border-radius: var(--stem-panel-radius); background: var(--stem-surface); }
 .stem-paper-shell .stem-roster-empty h2 { margin: 0 0 .75rem; }
-.stem-paper-shell .midwrapper :is(.stem-add-next, .stem-join-instead) { max-inline-size: none; margin: .75rem 0 0; padding: 0; }
+.stem-paper-shell .midwrapper .stem-add-next { max-inline-size: none; margin: .75rem 0 0; padding: 0; }
 .stem-add-next { color: var(--stem-quiet); }
-.stem-join-instead > a { display: inline-flex; align-items: center; min-block-size: 2.75rem; }
 
 .stem-roster-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-block-end: .75rem; }
 .stem-roster-tools > label { display: inline-flex; align-items: center; gap: .5rem; font-weight: 600; }

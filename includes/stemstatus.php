@@ -510,10 +510,18 @@ function stemTodoList($work, $root, $classes = [], $missed = [], $title = '')
     return $out . '</ul></section>' . stemMissedList($missed, $root, $classes);
 }
 
-/** "1 of 4 done" with its bar: how far a student is in one class. HTML, '' when nothing has opened yet. */
-function stemProgressWords($progress)
+/**
+ * "1 of 4 done" with its bar: how far a student is in one class. HTML, '' when nothing has opened yet.
+ * @param string $said what has just happened, before it in the same line
+ */
+function stemProgressWords($progress, $said = '')
 {
-    return empty($progress['total']) ? '' : '<p class="stem-todo-progress">'
+    $said = $said === '' ? '' : '<span class="stem-joined" role="status"><span class="stem-done-mark" aria-hidden="true">&#10003;</span>'
+        . $said . '</span> ';
+    if (empty($progress['total'])) {
+        return $said === '' ? '' : '<p class="stem-todo-progress">' . $said . '</p>';
+    }
+    return '<p class="stem-todo-progress">' . $said
         . sprintf(_('%1$d of %2$d done'), $progress['done'], $progress['total'])
         . ' <span class="stem-bar" aria-hidden="true"><span style="inline-size:'
         . round(100 * $progress['done'] / $progress['total']) . '%"></span></span></p>';

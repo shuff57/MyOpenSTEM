@@ -198,12 +198,14 @@ switch($_GET['action']) {
                 }</script>';
             }
 
-			echo '<span class="form"><label for="courseid">',_('Class ID'),':</label></span><input class="form" type="text" size="20" name="courseid" id="courseid" value="',$joining['cid'] ?: '','"/><br class="form"/>';
-			echo '<span class="form"><label for="ekey">',_('Class key'),':</label></span><input class="form" type="text" size="20" name="ekey" id="ekey" value="',Sanitize::encodeStringForDisplay($joining['key']),'"/><br class="form"/>';
+			echo '<span class="form"><label for="courseid">',_('Class ID, code or link'),':</label><br/><span class="small grey" id="courseid-note">',stemJoinHint(),'</span></span>',
+				'<input class="form" type="text" size="20" name="courseid" id="courseid" aria-describedby="courseid-note" autocomplete="off" autocapitalize="none" spellcheck="false" value="',$joining['cid'] ?: '','"/><br class="form"/>';
+			echo '<span class="form"><label for="ekey">',_('Class key'),':</label></span><input class="form" type="text" size="20" name="ekey" id="ekey" autocomplete="off" autocapitalize="none" spellcheck="false" value="',Sanitize::encodeStringForDisplay($joining['key']),'"/><br class="form"/>';
+			echo '<script src="',$staticroot,'/javascript/stem-join.js?v=4" defer></script>';
 			if ($doselfenroll) {
 				echo '</div>';
-				echo '<div id="selfenrollwarn" class="noticetext" role="status" data-msg="',Sanitize::encodeStringForDisplay(_('Warning: You have selected a non-credit self-study class. '));
-				echo Sanitize::encodeStringForDisplay(sprintf(_('If you are using %s with an instructor-led class, this is NOT what you want; nothing you do in the self-study class will be viewable by your instructor or count towards your class.  For an instructor-led class, you need to enter the class ID and key provided by your instructor.'),$installname));
+				echo '<div id="selfenrollwarn" class="noticetext" role="status" data-msg="',Sanitize::encodeStringForDisplay(_('This is a self-study class, for practice on your own.') . ' ');
+				echo Sanitize::encodeStringForDisplay(_('Your teacher cannot see what you do in it, and it does not count for your class. To join your teacher’s class, choose “My teacher gave me a class ID”.'));
 				echo '"></div>';
 			}
 		}

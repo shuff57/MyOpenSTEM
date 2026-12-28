@@ -622,7 +622,7 @@ if ($overwriteBody==1) {
 	<div id="headerlistusers" class="pagetitle stem-title-row"><h1><?php echo $pagetitle ?></h1>
 		<?php if (isset($defaultUserList) && !$emptyclass) { ?><div class="stem-title-actions">
 		<?php if ($stemAddByName) { ?>
-			<a class="abutton" href="addstudents.php?cid=<?= $cid ?>"><?= _('Add students') ?></a>
+			<a class="abutton primary" href="addstudents.php?cid=<?= $cid ?>"><?= _('Add students') ?></a>
 		<?php } ?>
 		<?= stemRosterMore($cid, $rmode, $loginprompt, $haspics) ?></div><?php } ?>
 	</div>

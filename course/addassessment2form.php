@@ -179,7 +179,7 @@ $vueData = array(
 		</div>
 	</div>
 	<?php $opensField = ob_get_clean();
-	echo $isNewAssessment ? $nameField : $dueField . $opensField;
+	echo $nameField, $isNewAssessment ? '' : $dueField . $opensField;
 	?>
 
 	<?php if ($isNewAssessment) { ?>
@@ -198,6 +198,7 @@ $vueData = array(
 	<?php } ?>
     <details class="stem-assessment-advanced">
         <summary><?= _('More settings') ?></summary>
+        <ul class="stem-type-facts" aria-live="polite"><li v-for="fact in facts" :key="fact">{{ fact }}</li></ul>
         <p><button type="submit" name="quickdraft" value="studio" onclick="showinvalid(event)"><?php echo _('Create in assignment studio'); ?></button></p>
 	<?php } ?>
 
@@ -214,8 +215,6 @@ $vueData = array(
 		? stemHidingWords($cid, (int) $_GET['id']) : _('Students have started. Their work and scores are kept, but they can’t open it.') ?></p></div>
 	<?php } ?>
 	</div>
-
-	<?php if (!$isNewAssessment) { echo $nameField; } ?>
 
 	<?= $isNewAssessment ? '<div class="stem-assessment-rest">' : '<details class="stem-assessment-rest"><summary>' . _('More settings') . '</summary>' ?>
     <details class="stem-assessment-description">
@@ -936,34 +935,42 @@ const { createApp } = Vue;
 createApp({
   data: function() { return <?php echo json_encode($vueData, JSON_INVALID_UTF8_IGNORE); ?>;},
   computed: {
-		// what each type means, read from the settings it would be saved with; drill practice is chosen in More settings
+		// what a student does in each type; the numbers stand in More settings (facts). Drill practice is chosen there
 		types: function() {
-			var tries = this.defattempts == 1 ? '<?php echo _('1 try per question.'); ?>' :
-				'<?php echo _('%d tries per question.'); ?>'.replace('%d', this.defattempts);
 			// homework that gives new versions always shows scores as it goes (showscoresOptions)
-			var each = this.defregens > 1 || this.showscores != 'none' ? ' <?php echo _('Students see right or wrong after each try.'); ?>' : '';
-			// a quiz can show as much while it is taken as homework does, so its line says when students see what
-			var many = this.defattempts > 1;
-			var answers = { never: '.', jump_to_answer: '<?php echo _(', and can ask for the correct answer.'); ?>' }[this.showans] ||
-				(/^after_\d+$/.test(this.showans) ? '<?php echo _(', and the correct answer after try %d.'); ?>'.replace('%d', this.showans.slice(6))
-					: '<?php echo _(', then the correct answer.'); ?>');
-			var seen = {
-				during: (many ? '<?php echo _('Students see right or wrong after each of %d tries'); ?>'.replace('%d', this.defattempts)
-					: '<?php echo _('Students see right or wrong after each answer'); ?>') + answers,
-				at_end: this.showans == 'never' ? '<?php echo _('Students see their scores once they turn it in.'); ?>'
-					: '<?php echo _('Students see scores and correct answers once they turn it in.'); ?>',
-				total: '<?php echo _('Students see only a total score, once they turn it in.'); ?>',
-				none: '<?php echo _('Students see no scores while they take it.'); ?>'
-			}[many ? 'during' : this.showscores]; // more than one try always shows scores as it goes (showscoresOptions)
+			var checks = this.defregens > 1 || this.showscores != 'none';
 			var types = [
-				{ value: 'by_question', name: '<?php echo _('Homework'); ?>', note: tries + each },
-				{ value: 'by_assessment', name: '<?php echo _('Quiz'); ?>', note: (this.defregens > 1 ?
-					'<?php echo _('Turned in as a whole, up to %d times.'); ?>'.replace('%d', this.defregens) : '<?php echo _('Turned in as a whole, once.'); ?>') + ' ' + seen },
+				{ value: 'by_question', name: '<?php echo _('Homework'); ?>', note: checks ? '<?php echo _('Students check each answer as they go.'); ?>'
+					: '<?php echo _('Students send in each answer as they go. They see no scores.'); ?>' },
+				{ value: 'by_assessment', name: '<?php echo _('Quiz'); ?>', note: '<?php echo _('Students answer everything, then turn it in.'); ?>' },
 			];
 			if (this.subtype == 'drill') {
 				types.push({ value: 'drill', name: '<?php echo _('Drill'); ?>', note: '<?php echo _('Questions keep coming until the student reaches the goal.'); ?>' });
 			}
 			return types;
+		},
+		// the numbers of the type that is picked, read from the settings it would be saved with
+		facts: function() {
+			if (this.subtype == 'drill') { return []; }
+			var out = ['<?php echo _('Tries for each question:'); ?> ' + this.defattempts];
+			if (this.subtype == 'by_assessment') {
+				out.push('<?php echo _('Times they can take it:'); ?> ' + this.defregens);
+			} else if (this.defregens > 1) {
+				out.push('<?php echo _('New versions of each question:'); ?> ' + this.defregens);
+			}
+			out.push('<?php echo _('Scores shown:'); ?> ' + {
+				during: '<?php echo _('after each try'); ?>',
+				at_end: '<?php echo _('once they turn it in'); ?>',
+				total: '<?php echo _('only a total, once they turn it in'); ?>',
+				none: '<?php echo _('never'); ?>'
+			}[this.showscores]);
+			var asked = /^after_(\d+)$/.exec(this.showans);
+			out.push('<?php echo _('Correct answer shown:'); ?> ' + (asked ? '<?php echo _('after try %d'); ?>'.replace('%d', asked[1]) : {
+				never: '<?php echo _('never'); ?>',
+				jump_to_answer: '<?php echo _('after the last try, or when they ask for it'); ?>',
+				after_take: '<?php echo _('once they turn it in'); ?>'
+			}[this.showans] || '<?php echo _('after the last try'); ?>'));
+			return out;
 		},
 		showscoresOptions: function() {
 			var during = {

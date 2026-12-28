@@ -181,7 +181,7 @@
         exit;
     }
     if (md5($rawitemorder . $current_intro_json) !== $_POST['lastitemhash']) {
-        echo "error: assessment questions have changed elsewhere. Reload the page and try again.";
+        echo 'error: ', _('The questions were changed in another window. Reload the page and try again.');
         exit;
     }
     

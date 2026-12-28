@@ -4,6 +4,7 @@ require_once __DIR__ . '/includes/accessrequests.php';
 $no_session_handler = fn() => startAccessRequest('student');
 require_once __DIR__ . '/init.php';
 require_once __DIR__ . '/includes/studentaccess.php';
+require_once __DIR__ . '/includes/joinlink.php';
 
 if (!LeftHandDevAuth::accessRequestsEnabled($CFG)) {
     header('Location: forms.php?action=enroll', true, 303);
@@ -18,9 +19,11 @@ $joinKey = (string)($_SESSION['stemjoining']['key'] ?? '');
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireAccessRequestToken();
-    $courseId = filter_var($_POST['courseid'] ?? null, FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]) ?: 0;
-    $action = $_POST['course_action'] ?? null;
     $key = $_POST['enrollment_key'] ?? '';
+    // the box for the class also takes the ID and key in one, and the whole link
+    [$courseId, $key] = is_string($_POST['courseid'] ?? null) && is_string($key) ? stemJoinTyped($_POST['courseid'], $key) : [null, $key];
+    $courseId = filter_var($courseId, FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]) ?: 0;
+    $action = $_POST['course_action'] ?? null;
     if (!$eligible || !$courseId || !in_array($action, ['join','request'], true) || !is_string($key) || strlen($key) > 255) {
         $error = _('Enter the class ID your teacher gave you.');
     } else {
@@ -80,8 +83,8 @@ require __DIR__ . '/header.php';
         <p><?= _('Use the class ID and class key from your teacher. If you don’t have a key, request teacher approval.') ?></p>
         <input type="hidden" name="access_token" value="<?= $escape(accessRequestToken()) ?>">
         <div class="stem-request-fields">
-            <label class="stem-request-field"><?= _('Class ID') ?>
-                <input name="courseid" inputmode="numeric" pattern="[0-9]+" required value="<?= $courseId ?: '' ?>">
+            <label class="stem-request-field"><?= _('Class ID, code or link') ?>
+                <input name="courseid" autocomplete="off" autocapitalize="none" spellcheck="false" required value="<?= $courseId ?: '' ?>">
             </label>
             <label class="stem-request-field"><?= _('Class key') ?>
                 <input name="enrollment_key" maxlength="255" autocomplete="off" value="<?= $escape($joinKey) ?>">

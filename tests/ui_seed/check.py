@@ -534,7 +534,7 @@ def check_teacher_facts_stay(browser):
         context, page = open_page(browser, "phone", "rrivera")
         go(page, "/course/gradebook.php?cid=1")
         dots = page.locator("#headergradebook .stem-menu-button:not(#stem-gb-filter) > summary")
-        page.get_by_role("link", name=re.compile("^Grade work")).focus()
+        page.get_by_role("link", name=re.compile("^Start grading")).focus()
         met = []
         while "stem-gb-pick" not in met and len(met) < 12:
             page.keyboard.press("Tab")
@@ -631,7 +631,7 @@ def check_gradebook_readable(browser):
     rows = page.locator("#myTable tbody tr")
     rows.first.wait_for()
     assert rows.count() == 9 and overflow(page) <= 0, "the page itself scrolls sideways"
-    assert page.get_by_role("link", name="Grade work (4 waiting)").count() == 1, "the gradebook does not say what waits"
+    assert page.get_by_role("link", name="Start grading (4 waiting)").count() == 1, "the gradebook does not say what waits"
     # every student's name, percent and what is missing or waiting is on the screen, without scrolling sideways
     for row in rows.all():
         total = row.locator(".stem-row-total")
@@ -666,7 +666,7 @@ def check_gradebook_readable(browser):
     heading.wait_for()
     assert heading.bounding_box()["width"] >= 80, "column headings squeezed"
     assert page.locator("#myTable tbody td .stem-to-grade").count() == 4, "unscored answers look like zeros"
-    assert page.get_by_role("link", name="Grade work (4 waiting)").count() == 1, "the gradebook does not say what waits"
+    assert page.get_by_role("link", name="Start grading (4 waiting)").count() == 1, "the gradebook does not say what waits"
     assert overflow(page) <= 0, "the page itself scrolls sideways"
     sam = page.locator("#myTable tbody tr", has_text="Whitfield")
     assert sam.locator("td .stem-missing").count() == 2, "past-due work not turned in does not say Missing"
@@ -720,7 +720,7 @@ def check_grading_list(browser):
     """The teacher gets a ready list of answers to grade, and each opens with a way back to it."""
     context, page = open_page(browser, "phone", "rrivera")
     go(page, "/course/course.php?cid=1")
-    page.get_by_role("link", name="Grade work (4 waiting)").click()
+    page.get_by_role("link", name="Start grading (4 waiting)").click()
     page.wait_for_url("**/gbviewassess.php?*from=waiting")  # straight to the first answer, and the list is a press away
     page.locator(".breadcrumb a", has_text="Grade work").click()
     rows = page.locator(".stem-waiting li")
@@ -2566,9 +2566,17 @@ def check_create_assignment(browser):
             page.get_by_text("More settings").click()
             assert page.locator("input[name=duedate]:visible, input[name=edate]:visible").count() == 1, "two due dates"
             assert not page.locator("input[name=avail]").first.is_visible()
-            # a new quiz shows scores and answers while it is taken, and its card says so
-            quiz = page.locator(".stem-types label", has_text="Quiz").inner_text()
-            assert "right or wrong after each of 3 tries, then the correct answer" in quiz and "up to 20 times" in quiz, quiz
+            # a new quiz shows scores and answers while it is taken, and the list in More settings says so once it is picked
+            facts, homework = page.locator(".stem-type-facts"), page.locator(".stem-types label", has_text="Homework")
+            quiz = page.locator(".stem-types label", has_text="Quiz")
+            quiz.click()
+            page.wait_for_function("/take it/.test(document.querySelector('.stem-type-facts').innerText)")
+            assert facts.locator("li").all_inner_texts() == ["Tries for each question: 3", "Times they can take it: 20", "Scores shown: after each try",
+                                                             "Correct answer shown: after the last try"], facts.inner_text()
+            assert "Students answer everything, then turn it in." in quiz.inner_text(), quiz.inner_text()
+            homework.click()
+            page.wait_for_function("!/take it/.test(document.querySelector('.stem-type-facts').innerText)")
+            assert "Students check each answer as they go." in homework.inner_text(), homework.inner_text()
             later = size == "laptop"
             if later:  # a teacher who picks a later opening day keeps it
                 page.get_by_label("Right away").uncheck()
@@ -2634,20 +2642,20 @@ def check_question_picker(browser):
             boxes = page.locator("#selq tbody input[type=checkbox]")
             assert boxes.first.bounding_box()["y"] < min(SIZES[size][1], 800), "%s: %s" % (size, boxes.first.bounding_box())
             add = page.locator("#addbar button.primary").first
-            page.get_by_text("Tick questions to add them").wait_for()
-            assert add.is_disabled() and not add.is_visible()
+            page.get_by_text("No questions picked").wait_for()
+            assert add.is_disabled() and add.is_visible(), "the bar is not there before a question is ticked"
             rows.nth(1).locator(".stem-qtext").click()
             page.get_by_text("1 picked").wait_for()
             assert boxes.nth(1).is_checked() and add.is_enabled() and add.inner_text() == "Add 1 question", add.inner_text()
             boxes.nth(1).uncheck()
-            add.wait_for(state="hidden")
-            assert add.is_disabled(), "nothing is ticked, yet it can be added"
+            page.get_by_text("No questions picked").wait_for()
+            assert add.is_disabled() and add.is_visible(), "nothing is ticked, yet it can be added"
             boxes.first.check()
             page.get_by_role("button", name="More for the selected questions").click()
             page.locator("#stem-tick-all").click()
             assert boxes.count() == page.locator("#selq tbody input:checked").count() > 10
             page.locator("#addbar").get_by_role("button", name="Clear").click()
-            assert page.locator("#selq tbody input:checked").count() == 0 and not add.is_visible()
+            assert page.locator("#selq tbody input:checked").count() == 0 and add.is_disabled()
 
             rows.first.locator(".dropdown-toggle").click()
             menu = rows.first.locator(".dropdown-menu").bounding_box()
@@ -2906,8 +2914,9 @@ def check_join_class(browser):
                 "the box to type in again is not marked"
             assert page.locator("#username[aria-invalid]").count() == 0, "the username is marked, though nobody can say it is the wrong one"
             forgot = page.locator("a[href*='action=resetpw']")
-            assert forgot.count() == 1 and forgot.is_visible(), "no way to a new password"
-            assert forgot.bounding_box()["y"] > page.locator(".stem-login-submit").bounding_box()["y"], "the way to it has moved"
+            assert forgot.count() == 2 and forgot.first.is_visible() and forgot.last.is_visible(), "no way to a new password"
+            assert page.get_by_role("alert").get_by_role("link", name="reset your password").count() == 1, "the words of the mistake hold no way out of it"
+            assert forgot.last.bounding_box()["y"] > page.locator(".stem-login-submit").bounding_box()["y"], "the way to it has moved"
             # Caps Lock is said beside the password's name, so nothing under it moves
             before = page.locator("#password").bounding_box()["y"]
             page.locator("#password").evaluate("""box => box.dispatchEvent(new KeyboardEvent('keydown',
@@ -2950,9 +2959,12 @@ def check_join_class(browser):
         page.get_by_label("Class key").fill("river42")
         page.get_by_role("button", name="Join class").click()
         page.wait_for_url("**/course/course.php?cid=1*")  # straight to the class, which says so once
-        page.get_by_text("You’re in Algebra 1 - Period 3.").wait_for()
+        page.get_by_text("You’re in.").wait_for()
+        assert "Algebra 1 - Period 3" in page.locator("h1").inner_text(), "nothing names the class that was joined"
         # what was due before is out of the way, and not counted against someone new
-        assert page.locator(".stem-todo-progress").inner_text().strip() == "0 of 2 done", page.locator(".stem-todo-progress").inner_text()
+        done = page.locator(".stem-todo-progress")
+        assert re.fullmatch(r"✓\s*You’re in\.\s*0 of 2 done", done.inner_text().strip()), done.inner_text()
+        due = page.locator(".stem-todo").first.bounding_box()["y"]
         old = page.locator("details.stem-before")
         assert old.locator("summary").inner_text().strip() == "Due before you joined (2)" and old.get_attribute("open") is None
         assert page.locator("#stem-missed-heading").count() == 0, "a new student is told that work is missing"
@@ -2960,15 +2972,19 @@ def check_join_class(browser):
         assert old.get_by_role("link", name=re.compile("^Practice")).count() == 2, "the older work cannot be practised"
         page.reload()
         assert page.locator(".stem-joined").count() == 0, "said again on the next visit"
+        assert done.inner_text().strip() == "0 of 2 done", done.inner_text()
+        assert abs(page.locator(".stem-todo").first.bounding_box()["y"] - due) < 1, "the work moves once the message has gone"
         go(page, "/forms.php?action=enroll")
         page.get_by_label("Class ID").fill("1")
         page.get_by_label("Class key").fill("river42")
         page.get_by_role("button", name="Join class").click()
-        page.get_by_text("You are already in Algebra 1 - Period 3.").wait_for()
+        page.get_by_text("You are already in this class.").wait_for()
+        assert "Algebra 1 - Period 3" in page.locator("h1").inner_text()
         go(page, "/forms.php?action=enroll")
         page.get_by_label("Class ID").fill(" " + BASE + "/directaccess.php?cid=1&ekey=river42 ")
         page.get_by_role("button", name="Join class").click()
-        page.get_by_text("You are already in Algebra 1 - Period 3.").wait_for()
+        page.get_by_text("You are already in this class.").wait_for()
+        assert "Algebra 1 - Period 3" in page.locator("h1").inner_text()
         context.close()
         restore()
 
@@ -2991,7 +3007,8 @@ def check_join_class(browser):
         assert page.get_by_label("Class key").input_value() == "river42", "a pasted link's key is lost"
         page.get_by_label("Class ID").press("Enter")
         page.wait_for_url("**/course/course.php?cid=1*")
-        page.get_by_text("You’re in Algebra 1 - Period 3.").wait_for()
+        page.get_by_text("You’re in.").wait_for()
+        assert "Algebra 1 - Period 3" in page.locator("h1").inner_text()
         assert int(database(ask=joined)[0][0]) == 1
         context.close()
     finally:
@@ -3025,7 +3042,8 @@ def check_join_self_study(browser):
             page.get_by_role("alert").filter(has_text="That key doesn’t match class 1.").wait_for()
             choose.select_option(label="Algebra 1 - Period 5")
             join.click()
-            page.get_by_text("You’re in Algebra 1 - Period 5.").wait_for()
+            page.get_by_text("You’re in.").wait_for()
+            assert "Algebra 1 - Period 5" in page.locator("h1").inner_text()
             context.close()
     finally:
         restore()
@@ -3111,7 +3129,8 @@ def check_join_link(browser):
         page.get_by_role("button", name="Join class").wait_for()
         filled_in(page, "signed out")
         page.get_by_role("button", name="Join class").click()
-        page.get_by_text("You’re in Algebra 1 - Period 5.").wait_for()
+        page.get_by_text("You’re in.").wait_for()
+        assert "Algebra 1 - Period 5" in page.locator("h1").inner_text()
         context.close()
 
         context, page = open_page(browser, "phone")
@@ -4161,7 +4180,9 @@ def check_assignment_settings(browser):
             due = page.locator("input[name=edate]")
             due.wait_for()
             bar = page.locator("#addform .stem-save-bar")
-            assert not bar.is_visible(), "the save bar shows before anything changed"
+            rest = lambda: "No changes yet" in bar.inner_text() and not bar.get_by_role("button", name="Undo").is_visible()
+            changed = "document.querySelector('#addform .stem-save-said').textContent === 'Changes not saved'"
+            assert bar.is_visible() and rest(), "the save bar does not say that nothing has changed: " + bar.inner_text()
             assert not page.get_by_text("Copy options from").is_visible(), "rare options are on the first screen"
             assert due.is_visible() and overflow(page) <= 0, size
             more = page.locator(".stem-assessment-rest > summary")
@@ -4172,7 +4193,7 @@ def check_assignment_settings(browser):
             more.click()
             page.locator("iframe.tox-edit-area__iframe, .mce-edit-area iframe").first.content_frame \
                 .locator("body").press_sequentially("x")
-            bar.wait_for()  # typing in the editor counts too
+            page.wait_for_function(changed)  # typing in the editor counts too
             page.on("dialog", lambda dialog: dialog.accept())  # the browser's own question, on the way to the address
             go(page, "/course/addassessment.php?cid=1&id=3")
             due.wait_for()
@@ -4184,7 +4205,7 @@ def check_assignment_settings(browser):
             bar.get_by_role("button", name="Undo").click()
             page.wait_for_function("was => document.querySelector('input[name=edate]').value === was", arg=was)
             page.wait_for_load_state("networkidle")
-            assert not bar.is_visible(), "%s: undone, yet it still asks to be saved" % size
+            assert rest(), "%s: undone, yet it still asks to be saved" % size
             wanted = date.today() + timedelta(days=9 + later)
             due.fill(wanted.isoformat())
             due.press("Tab")
@@ -4202,12 +4223,12 @@ def check_assignment_settings(browser):
             page.locator("details:has(input[name=lpdate])").evaluate_all("all => all.forEach(d => d.open = true)")
             limit = page.locator("input[name=lpdate]")
             was = limit.input_value()
-            assert not bar.is_visible()
+            assert rest(), bar.inner_text()
             page.locator("button:has(img[alt=Calendar])").click()
             calendar = page.locator("#datepicker").bounding_box()
             assert calendar["x"] >= 0 and calendar["x"] + calendar["width"] <= SIZES[size][0], "%s: calendar %s" % (size, calendar)
             page.locator("#datepicker .dpTR td[onclick]").first.click()
-            bar.wait_for()
+            page.wait_for_function(changed)
             assert limit.input_value() != was, was
             context.close()
     finally:
@@ -4224,6 +4245,10 @@ FRAME_PAGES = {
 /course/isolateassessgrade.php?cid=1&aid=1
 /course/gb-itemanalysis2.php?cid=1&aid=1
 /course/report-ungraded.php?cid=1
+/course/addstudents.php?cid=1
+/course/addassessment2.php?block=0&cid=1
+/course/addassessment2.php?cid=1&id=4
+/course/addquestions2.php?cid=1&aid=4
 /course/listusers.php?cid=1&massexception=1&uid=6&late=2
 /course/listusers.php?cid=1&chgstuinfo=true&uid=6
 /course/listusers.php?cid=1&assigncode=1
@@ -5032,6 +5057,304 @@ def check_closed_says_why(browser):
         assert "due on or after the day the class ends" in said["end"] and "has ended" not in said["end"], said["end"]
     finally:
         restore()
+
+
+def check_questions_save_by_themselves(browser):
+    """The Questions tab says how its own saving goes, and says "Saved" only of what was stored."""
+    worth = lambda aid: [database(ask="SELECT defpoints FROM imas_assessments WHERE id=%d" % aid)[0][0]] + \
+        [row[0] for row in database(ask="SELECT points FROM imas_questions WHERE assessmentid=%d ORDER BY id" % aid)]
+    said = lambda page: page.locator("#submitnotice").inner_text().strip()
+    until = lambda page, words: page.wait_for_function("words => document.querySelector('#submitnotice').innerText.includes(words)", arg=words)
+    try:
+        context, page = open_page(browser, "laptop", "rrivera")
+        go(page, "/course/addquestions2.php?cid=1&aid=4")
+        default, first = page.get_by_label("Default"), page.locator("#curqtbl input[id^='pts']").first
+        first.wait_for()
+        assert said(page) == "Changes save by themselves", said(page)
+        before = worth(4)
+        # typed and not sent: it says so, and a number typed back is no change
+        default.fill("9")
+        until(page, "Saves when you leave the box")
+        assert worth(4) == before
+        # held: it says that it is saving, and what is typed meanwhile is not called saved with it
+        let_go = held_save(page, r"addquestionssave\.php")
+        default.press("Tab")
+        until(page, "Saving")
+        first.fill("12")
+        let_go()
+        assert "Saved" not in said(page) and first.input_value() == "12", "says %r with a number in the box that was not sent" % said(page)
+        assert worth(4)[0] == 9 and 12 not in worth(4), worth(4)
+        first.press("Tab")
+        let_go()
+        until(page, "Saved")
+        assert worth(4)[:2] == [9, 12], worth(4)
+        # two changes in a row while one save is held: the second goes after it, and only then is it saved
+        default.fill("8")
+        default.press("Tab")
+        first.fill("13")
+        first.press("Tab")
+        let_go()
+        assert "Saved" not in said(page), "says %r before the second change was sent" % said(page)
+        let_go()
+        until(page, "Saved")
+        assert worth(4)[:2] == [8, 13], worth(4)
+        page.unroute_all()
+        # no answer: it says so, offers to try again, and trying again stores it
+        page.route(re.compile(r"addquestionssave\.php"), lambda route: route.abort())
+        default.fill("6")
+        default.press("Tab")
+        until(page, "Not saved. Check your connection")
+        first.click()
+        page.wait_for_timeout(200)
+        assert "Not saved" in said(page) and worth(4)[0] == 8, said(page)
+        page.unroute_all()
+        page.locator("#submitnotice").get_by_role("button", name="Try again").click()
+        until(page, "Saved")
+        assert worth(4)[0] == 6, worth(4)
+        # an answer that is no answer, such as a page of the school's filter
+        page.route(re.compile(r"addquestionssave\.php"), lambda route: route.fulfill(status=200, content_type="text/html", body="<h1>Blocked</h1>"))
+        default.fill("5")
+        default.press("Tab")
+        until(page, "Not saved")
+        assert worth(4)[0] == 6
+        page.unroute_all()
+        # signed out: said in words, with the way back in, and nothing is stored
+        context.clear_cookies()
+        page.locator("#submitnotice").get_by_role("button", name="Try again").click()
+        until(page, "signed out")
+        assert "✓" not in said(page) and worth(4)[0] == 6, said(page)
+        context.close()
+        # reading along after students have started, there is nothing here that saves by itself
+        context, page = open_page(browser, "phone", "rrivera")
+        go(page, "/course/addquestions2.php?cid=1&aid=3")
+        assert said(page) == "" and overflow(page) <= 0, said(page)
+        context.close()
+    finally:
+        restore()
+
+
+def check_nothing_moves_on_a_tick_or_change(browser):
+    """The bar for picked questions and the settings' save bar are there from the start, so nothing jumps when they are used."""
+    for size in SIZES:
+        context, page = open_page(browser, size, "rrivera")
+        go(page, "/course/addquestions2.php?cid=1&aid=4")
+        box = page.locator("#selq tbody tr:not(.qinassess) input[type=checkbox]").first
+        box.wait_for()
+        bar = page.locator("#addbar")
+        where = lambda: [round(one.bounding_box()[k]) for one in (box, bar) for k in ("y", "height")]
+        box.scroll_into_view_if_needed()
+        rest = where()
+        assert bar.is_visible() and page.get_by_text("No questions picked").is_visible(), size + ": a button that waits, and no words why"
+        box.check()
+        page.get_by_text("1 picked").wait_for()
+        assert where() == rest, "%s: %s became %s after a tick" % (size, rest, where())
+        box.uncheck()
+        page.get_by_text("No questions picked").wait_for()
+        assert where() == rest and overflow(page) <= 0, size
+        go(page, "/course/addassessment2.php?cid=1&id=4")
+        name, bar = page.locator("#name"), page.locator("#addform .stem-save-bar")
+        name.wait_for()
+        page.wait_for_function("document.querySelector('#addform .stem-save-said').textContent === 'No changes yet'")
+        seen = lambda: [round(one.bounding_box()[k]) for one in (name, bar) for k in ("y", "height")]
+        rest = seen()
+        name.press_sequentially("x")
+        page.wait_for_function("document.querySelector('#addform .stem-save-said').textContent === 'Changes not saved'")
+        assert seen() == rest, "%s: %s became %s after a change" % (size, rest, seen())
+        page.on("dialog", lambda dialog: dialog.accept())
+        context.close()
+
+
+def check_draft_leads_to_assigning(browser):
+    """A draft with questions leads on to assigning it from the bar, and only one filled button is in sight at a time."""
+    try:
+        for size in SIZES:
+            database("UPDATE imas_assessments SET avail=0 WHERE id=4")
+            context, page = open_page(browser, size, "rrivera")
+            go(page, "/course/addquestions2.php?cid=1&aid=4")
+            page.locator("#selq tbody input[type=checkbox]").first.wait_for()
+            following = page.locator("#stem-next-assign")
+            if page.locator("form.stem-assign").count() == 0:
+                raise AssertionError("a hidden assignment with questions has no way to assign it")
+            assign = page.locator("form.stem-assign button[type=submit]")
+            filled = """() => [...document.querySelectorAll('.midwrapper .primary, #addbar .primary')].filter(e =>
+                e.checkVisibility({visibilityProperty: true}) && !e.disabled && e.getBoundingClientRect().top < innerHeight - 1 &&
+                e.getBoundingClientRect().bottom > 1).map(e => e.innerText.trim())"""
+            page.locator("#selq tbody tr").last.scroll_into_view_if_needed()
+            page.wait_for_timeout(300)
+            assert following.is_visible() and page.evaluate(filled) == ["Next: assign"], (size, page.evaluate(filled))
+            following.click()
+            page.wait_for_timeout(500)
+            assert assign.is_visible() and assign.bounding_box()["y"] < SIZES[size][1], "%s: it does not lead there" % size
+            assert page.evaluate(filled) == ["Assign to students"], (size, page.evaluate(filled))
+            assert overflow(page) <= 0, size
+            context.close()
+            restore()
+    finally:
+        restore()
+
+
+def check_class_code(browser):
+    """The ID and the key in one ("12-key") join a class wherever a class is asked for, and what a stranger reads never tells
+    which classes there are."""
+    joined = lambda cid, who="kmorgan": int(database(ask="SELECT COUNT(*) FROM imas_students AS s JOIN imas_users AS u ON u.id=s.userid "
+                                            "WHERE u.SID='%s' AND s.courseid=%d" % (who, cid))[0][0])
+    try:
+        for start_at, code in (("/forms.php?action=enroll", "2-maple57"), ("/forms.php?action=enroll", " 2 – Maple57 "),
+                               ("/index.php", "2 maple57"), ("/forms.php?action=enroll", BASE + "/join.php?cid=2&ekey=maple57")):
+            context, page = open_page(browser, "phone", "kmorgan")
+            go(page, start_at)
+            assert page.get_by_label("Class key").is_visible(), "the class key box is hidden"
+            page.get_by_label("Class ID").fill(code)
+            page.get_by_label("Class ID").press("Enter")
+            page.wait_for_url("**/course/course.php?cid=2*")
+            assert joined(2) == 1, code
+            context.close()
+            restore()
+        # sent whole, with no script to take it apart
+        context, page = open_page(browser, "phone", "kmorgan")
+        post = lambda form: page.context.request.post(BASE + "/actions.php?action=enroll", form=form)
+        post({"courseselect": "0", "cid": "2-wrong", "ekey": ""})
+        post({"courseselect": "0", "cid": "2-maple57", "ekey": "wrong"})  # the key's own box is the one that counts
+        assert joined(2) == 0, "joined with a wrong key"
+        # a class with a key, one that does not exist, and each way to type it: the same words but for the number
+        told = {}
+        for typed, key in (("%s", ""), ("%s", "x9"), ("%s-x9", ""), ("%s x9", ""), (BASE + "/join.php?cid=%s&ekey=x9", "")):
+            for cid in ("1", "999"):
+                text = post({"courseselect": "0", "cid": typed % cid, "ekey": key}).text()
+                words = re.sub(r"<script.*?</script>|<style.*?</style>|<[^>]*(?:value|content|href|action|data-[\w-]+)=[^>]*>|<[^>]+>", " ", text, flags=re.S)
+                told.setdefault((typed, key), []).append(re.sub(r"\s+", " ", re.sub(r"\b%s\b" % cid, "N", words)))
+        for typed, both in told.items():
+            assert both[0] == both[1], "%s: a stranger can tell which class is real" % (typed,)
+            assert "Algebra" not in both[0], typed
+        assert post({"courseselect": "0", "cid": "2-maple57", "ekey": ""}).ok and joined(2) == 1
+        context.close()
+        restore()
+        # and when an account is made
+        context, page = open_page(browser, "phone")
+        go(page, "/forms.php?action=newuser")
+        assert page.locator("input[name=ekey]").is_visible(), "the class key box is hidden"
+        page.wait_for_timeout(5500)  # sent sooner than a person could, it is refused
+        for name, value in (("SID", "newstudent"), ("pw1", "a-long-passphrase"), ("pw2", "a-long-passphrase"), ("firstname", "Nia"),
+                            ("lastname", "Stone"), ("email", "nstone@example.invalid"), ("courseid", "2-maple57")):
+            page.locator("input[name=%s]" % name).fill(value)
+        if page.locator("input[name=agree]").count():
+            page.locator("input[name=agree]").check()
+        page.get_by_role("button", name="Create student account").click()
+        page.get_by_text("You joined Algebra 1 - Period 5.").wait_for()
+        assert joined(2, "newstudent") == 1
+        context.close()
+        # the teacher's page and the projector give that code, and it is the one that works
+        context, page = open_page(browser, "phone", "nalvarez")
+        go(page, "/course/addstudents.php?cid=2#join")
+        assert page.locator(".stem-join-typed .stem-join-word").inner_text() == "2-maple57", page.locator(".stem-join-typed").inner_text()
+        page.get_by_role("button", name="Show on screen").click()
+        assert page.locator(".stem-join-screen .stem-join-word").inner_text() == "2-maple57"
+        assert overflow(page) <= 0
+        context.close()
+    finally:
+        restore()
+
+
+def one_door(page, at):
+    ways = page.evaluate("""() => [...document.querySelectorAll('.midwrapper :is(a, button)')].filter(e =>
+        e.checkVisibility() && !e.closest('.stem-names-file, .breadcrumb, details, form') &&
+        /add|join|link|import|enroll|file/i.test(e.innerText)).map(e => e.innerText)""")
+    assert ways == [], "%s: more ways to add students stand open: %s" % (at, ways)
+    fold = page.locator("details.stem-other-ways")
+    assert fold.count() == 1 and fold.locator("summary").is_visible(), at
+    if fold.get_attribute("open") is None:
+        fold.locator("summary").click()
+    assert fold.get_by_text("Let students join with a link").first.is_visible(), at + ": the class link cannot be found"
+    assert page.locator(".stem-add-do").evaluate("e => getComputedStyle(e).borderTopWidth") == "0px", at + ": a line cuts the button off from its box"
+    assert page.locator(".stem-names-how").inner_text().count("spreadsheet") == 1 and overflow(page) <= 0, at
+
+
+def check_one_door_to_adding(browser):
+    """Adding students: one box with one line under it, the other ways in one fold, and nothing drawn between box and button."""
+    for size in SIZES:
+        context, page = open_page(browser, size, "nalvarez")
+        for path in ("/course/addstudents.php?cid=2", "/course/listusers.php?cid=2"):
+            go(page, path)
+            one_door(page, "%s %s" % (size, path))
+        context.close()
+
+
+def check_names_file_dropped(browser):
+    """A .csv file dropped on the box fills in its names, the box shows that it takes it, and the line above says so."""
+    context, page = open_page(browser, "laptop", "nalvarez")
+    go(page, "/course/addstudents.php?cid=2")
+    box = page.locator("#names")
+    assert "drop" in page.locator(".stem-names-how").inner_text(), page.locator(".stem-names-how").inner_text()
+    drag = """(box, [kind, text, name]) => { const data = new DataTransfer(); data.items.add(new File([text], name, {type: 'text/csv'}));
+        box.dispatchEvent(new DragEvent(kind, {dataTransfer: data, bubbles: true, cancelable: true})); return getComputedStyle(box).borderTopStyle; }"""
+    names = ["First name,Last name\nAna,Lopez\nBen,Carter\n", "names.csv"]
+    assert box.evaluate(drag, ["dragover"] + names) == "dashed", "nothing shows that the file can be let go here"
+    assert box.evaluate(drag, ["dragleave"] + names) != "dashed"
+    box.evaluate(drag, ["dragover"] + names)
+    assert box.evaluate(drag, ["drop"] + names) != "dashed", "it still waits for a file"
+    page.get_by_role("button", name="Add 2 students").wait_for()
+    assert "Ana" in box.input_value() and "First name" not in box.input_value(), box.input_value()
+    context.close()
+    context, page = open_page(browser, "phone", "nalvarez")
+    go(page, "/course/addstudents.php?cid=2")
+    assert page.locator(".stem-names-file").get_by_role("button", name="Use a .csv file").is_visible(), "no way to a file on a phone"
+    context.close()
+
+
+def check_cards_printed_said(browser):
+    """Print is the filled button at every size, and Print and Copy keep saying that they were done. The width stays."""
+    try:
+        for size in ("phone", "laptop"):
+            context, page = open_page(browser, size, "nalvarez")
+            context.grant_permissions(["clipboard-read", "clipboard-write"])
+            page.add_init_script("window.print = function () {}")
+            go(page, "/course/addstudents.php?cid=2")
+            page.locator("#names").fill("Ana Lopez\nCarter, Ben")
+            page.get_by_role("button", name="Add 2 students").click()
+            page.locator(".stem-added-count").wait_for()
+            shown = page.locator(".stem-added-actions :is(button, a)").all()
+            assert "primary" in page.locator(".stem-signins-print").get_attribute("class"), size
+            assert len([one for one in shown if "primary" in (one.get_attribute("class") or "")]) == 1, size + ": more than one filled button"
+            for button, words in ((page.locator(".stem-signins-print"), "Printed"), (page.get_by_role("button", name="Copy this list"), "Copied")):
+                button = button.element_handle()
+                wide = button.bounding_box()["width"]
+                button.click()
+                page.wait_for_function("([e, words]) => e.innerText.includes(words)", arg=[button, words])
+                page.wait_for_timeout(3000)
+                assert "✓" in button.inner_text() and words in button.inner_text(), "%s: %r a while later" % (size, button.inner_text())
+                assert abs(button.bounding_box()["width"] - wide) <= 1, "%s: the button changed its width" % size
+            assert overflow(page) <= 0, size
+            context.close()
+            restore()
+    finally:
+        restore()
+
+
+def check_settings_lead_with_the_name(browser):
+    """The name is the first field of the settings, for a new assignment and an old one, and More is in three named groups."""
+    context, page = open_page(browser, "laptop", "rrivera")
+    for path in ("/course/addassessment2.php?cid=1&block=0", "/course/addassessment2.php?cid=1&id=4"):
+        go(page, path)
+        first = page.locator("#addform :is(input:not([type=hidden]), select, textarea):visible").first
+        assert first.get_attribute("id") == "name", "%s: %s comes first" % (path, first.get_attribute("name"))
+    page.locator(".stem-title-actions .stem-menu-button > summary").click()
+    heads = page.locator(".stem-tool-groups :is(h2, h3):visible").all_inner_texts()
+    assert [one.strip().lower() for one in heads] == ["students", "questions", "old tools"], heads
+    context.close()
+
+
+def check_no_script_error_on_the_way_out(browser):
+    """No page of an assignment's Questions tab logs a script error, as it opens or as it is left."""
+    context, page = open_page(browser, "laptop", "rrivera")
+    errors = []
+    page.on("pageerror", lambda error: errors.append("%s: %s" % (page.url, error)))
+    page.on("dialog", lambda dialog: dialog.accept())
+    for path in ("/course/addquestions2.php?cid=1&aid=3&clearattempts=ask", "/course/addquestions2.php?cid=1&aid=3",
+                 "/course/addquestions2.php?cid=1&aid=4", "/course/addassessment2.php?cid=1&id=4", "/course/addassessment2.php?cid=1&block=0",
+                 "/course/addstudents.php?cid=1", "/course/manageqset.php?cid=1", "/forms.php?action=enroll", "/index.php"):
+        go(page, path)
+    assert not errors, errors
+    context.close()
 
 
 def check_player_words(browser):

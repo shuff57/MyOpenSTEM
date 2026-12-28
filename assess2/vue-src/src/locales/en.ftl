@@ -786,6 +786,7 @@ gradebook-n_blank = { $n ->
    *[other] { $n } answers still need a score
     }
 gradebook-skip = Skip
+gradebook-enter_saves = Enter in the score box saves
 gradebook-or_type = or type a score
 gradebook-score_for = Score for question { $n }
 gradebook-n_not_saved = { $n ->

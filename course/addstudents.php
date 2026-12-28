@@ -52,14 +52,13 @@ echo '<div class="breadcrumb">' . $curBreadcrumb . '&gt; ' . _('Add students') .
 if ($added > 0) {
     // done is the title, so it does not read as one more step
     echo '<div class="pagetitle"><h1 class="stem-added-count"><span aria-hidden="true">&#10003; </span>' . $pagetitle . '</h1></div>';
-    echo stemNotAddedHtml($result);
     // a class that is still being set up has one next step, and the class page counts them the same way
     $stm = $DBH->prepare('SELECT COUNT(*) FROM imas_assessments WHERE courseid=?');
     $stm->execute([$cid]);
     $settingUp = $stm->fetchColumn(0) == 0;
     $next = $settingUp ? ['addassessment.php?cid=' . $cid . '&block=0&tb=b', _('Next: new assignment')] : ['course.php?cid=' . $cid, _('Go to the class')];
     echo stemSignInsHtml($result['added'], $coursename, $next, $settingUp ? stemSetupSaid(1) : '',
-        _('If a name is wrong, change it on the Students page.'));
+        _('If a name is wrong, change it on the Students page.'), stemNotAddedHtml($result));
     require_once "../footer.php";
     exit;
 }
@@ -70,9 +69,9 @@ if ($result !== null) {
 
 echo stemNamesForm($cid, $typed, '<a class="stem-cancel" href="listusers.php?cid=' . $cid . '">' . _('Cancel') . '</a>');
 
-// folded until it is wanted; the link to join with is here in full, the other ways have pages of their own
+// folded until it is wanted; the link to join with is first and here in full, the other ways have pages of their own
 echo '<details class="stem-other-ways"><summary><h2>' . _('Other ways to add students') . '</h2></summary>'
     . stemJoinSection($cid, $coursename, $course, LeftHandDevAuth::accessRequestsEnabled($CFG))
     . stemWaysHtml(array_slice(stemOtherWaysToAdd($cid), 1)) . '</details>'
-    . '<script src="' . $staticroot . '/javascript/stem-signins.js?v=3" defer></script>';
+    . '<script src="' . $staticroot . '/javascript/stem-signins.js?v=4" defer></script>';
 require_once "../footer.php";

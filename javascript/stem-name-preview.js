@@ -202,15 +202,23 @@
     }
 
     file.hidden = false;
+    var how = document.querySelector('.stem-names-how');
+    if (matchMedia('(any-hover: hover)').matches) { how.textContent = how.dataset.drop; } // a phone has nothing to drop
     button.addEventListener('click', function () { input.click(); });
     input.addEventListener('change', function () {
         take(input.files[0]);
         input.value = '';
     });
+    var over = function (yes) { box.classList.toggle('stem-names-over', yes); };
     box.addEventListener('dragover', function (event) {
-        if (Array.from(event.dataTransfer.types).indexOf('Files') >= 0) { event.preventDefault(); }
+        if (Array.from(event.dataTransfer.types).indexOf('Files') >= 0) {
+            event.preventDefault();
+            over(true);
+        }
     });
+    box.addEventListener('dragleave', function () { over(false); });
     box.addEventListener('drop', function (event) {
+        over(false);
         if (event.dataTransfer.files.length) {
             event.preventDefault();
             take(event.dataTransfer.files[0]);
