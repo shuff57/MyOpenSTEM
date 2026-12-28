@@ -4116,6 +4116,10 @@ class AssessRecord
         }
         $qv = 0;
       }
+      if ($score === '') { // take the override away
+        $out[$av.'-'.$qn.'-'.$qv.'-'.$pn] = '';
+        continue;
+      }
       $qdata = $this->data['assess_versions'][$av]['questions'][$qn]['question_versions'][$qv];
       if ($qptsposs > -1) {
         $ptsposs = $qptsposs;
@@ -4140,6 +4144,26 @@ class AssessRecord
       $out[$av.'-'.$qn.'-'.$qv.'-'.$pn] = $adjscore;
     }
     return $out;
+  }
+
+  /**
+   * Whether these are the score overrides stored now
+   * @param  array $scores  as convertGbScoreOverrides gives them, keys av-qn-qv-pn
+   * @return bool
+   */
+  public function hasGbScoreOverrides($scores) {
+    $this->parseData();
+    foreach ($scores as $key=>$score) {
+      list($av,$qn,$qv,$pn) = array_map('intval', explode('-', $key));
+      $now = $this->data['assess_versions'][$av]['questions'][$qn]['question_versions'][$qv]['scoreoverride'] ?? null;
+      if (is_array($now)) {
+        $now = $now[$pn] ?? null;
+      }
+      if ($now === null || abs($now - floatval($score)) > 1e-6) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /**

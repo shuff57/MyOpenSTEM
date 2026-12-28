@@ -123,6 +123,8 @@
 		$grpscores = array();
 		$grpfeedbacks = array();
 		$onpage = array(); // everyone the page showed, whether or not something of theirs changed
+		$putback = array(); // scores as they were, where a save whose answer got lost may have stored another
+		$grpputback = array();
 		$locs = array();
 		foreach ($_POST as $k=>$v) {
 			if (strpos($k,'-')!==false) {
@@ -130,16 +132,21 @@
 				if ($kp[0]=='ud') {
 					//ud-userid-ver-qn-pn
 					$onpage[$kp[1]] = true;
-					$orig = $_POST['os-'.$kp[1].'-'.$kp[2].'-'.$kp[3].'-'.$kp[4]];
+					$key = $kp[1].'-'.$kp[2].'-'.$kp[3].'-'.$kp[4];
+					$orig = $_POST['os-'.$key];
+					if ($v=='N/A') {
+						// back to not answered, after a score saved from this page: no score again
+						$score = isset($_POST['on-'.$key]) ? '' : -1;
+					} else {
+						$score = floatval($v);
+					}
 					if ($v != $orig) {
-						if ($v=='N/A') {
-							$allscores[$kp[1]][$kp[2].'-'.$kp[3]][$kp[4]] = -1;
-						} else {
-							$allscores[$kp[1]][$kp[2].'-'.$kp[3]][$kp[4]] = floatval($v);
-						}
+						$allscores[$kp[1]][$kp[2].'-'.$kp[3]][$kp[4]] = $score;
+					} else if (isset($_POST['om-'.$key])) {
+						$putback[$kp[1]][$kp[2].'-'.$kp[3].'-'.$kp[4]] = array('to'=>$score, 'from'=>explode('|', $_POST['om-'.$key]));
 					}
 				} else if ($kp[0]=='fb') {
-					//fb-ver-qn-userid; not sent when the note is as it was
+					//fb-ver-qn-userid; not sent when the box holds an older note than a partner's
 					if ($v=='' || $v=='<p></p>') {
 						$v = '';
 					}
@@ -155,6 +162,9 @@
 				}
 				if (isset($allfeedbacks[$uid])) {
 					$grpfeedbacks[$grp] = $allfeedbacks[$uid];
+				}
+				if (isset($putback[$uid])) {
+					$grpputback[$grp] = $putback[$uid];
 				}
 			}
 			$onepergroup = true;
@@ -191,11 +201,6 @@
 			if ((!$onepergroup && isset($onpage[$line['userid']])) ||
 				($onepergroup && isset($_POST['groupuid'][$line['agroupid']]))
 			) {
-				if (isset($savedgroups[$line['agroupid']])) {
-					// saving another member of the group changed this record since it was read
-					$freshstm->execute(array(':assessmentid'=>$aid, ':userid'=>$line['userid']));
-					$line = array_merge($line, $freshstm->fetch(PDO::FETCH_ASSOC));
-				}
 				$assess_record = new AssessRecord($DBH, $assess_info, false);
 				$assess_record->setRecord($line);
 
@@ -237,6 +242,16 @@
 					}
 				}
 
+				$back = $onepergroup ? ($grpputback[$line['agroupid']] ?? array()) : ($putback[$line['userid']] ?? array());
+				foreach ($back as $loc=>$one) {
+					foreach ($one['from'] as $from) {
+						$sent = $assess_record->convertGbScoreOverrides(array($loc=>($from=='N/A' ? -1 : floatval($from))), $ptsposs);
+						if ($assess_record->hasGbScoreOverrides($sent)) {
+							$scoresToSet[$loc] = $one['to'];
+						}
+					}
+				}
+
 				$adjustedScores = $assess_record->convertGbScoreOverrides($scoresToSet, $ptsposs);
 				$adjustedFeedbacks = $assess_record->convertGbFeedbacks($feedbackToSet);
 				$changes = $assess_record->setGbScoreOverrides($adjustedScores);
@@ -246,6 +261,19 @@
 					if ($assess_record->setManuallyReleased(true)) {
 						$changes['manually_released'] = 1;
 						$manuallastchange = $assess_record->getLastChange();
+					}
+				}
+
+				if (!$onepergroup && isset($savedgroups[$line['agroupid']])) {
+					// Saving a partner changed this record since it was read. What is new for this student was judged by the
+					// record as it was; it is stored on top of what the partner got.
+					$freshstm->execute(array(':assessmentid'=>$aid, ':userid'=>$line['userid']));
+					$assess_record = new AssessRecord($DBH, $assess_info, false);
+					$assess_record->setRecord(array_merge($line, $freshstm->fetch(PDO::FETCH_ASSOC)));
+					$assess_record->setGbScoreOverrides($adjustedScores);
+					$assess_record->setGbFeedbacks($adjustedFeedbacks);
+					if (!empty($changes['manually_released'])) {
+						$assess_record->setManuallyReleased(true);
 					}
 				}
 
@@ -391,7 +419,7 @@
 
 	$useeditor='review';
 	$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric_min.js?v=120926"></script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=122910"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=122911"></script>';
 	$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/vue/css/style.css?v='.$lastvueupdate.'" />';
 	$placeinhead .= '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/print.css?v='.$lastvueupdate.'" media="print">';
     if (!empty($CFG['assess2-use-vue-dev'])) {
@@ -743,7 +771,8 @@
                     $classes .= ' groupdup';
                 }
                 $lastchange = Sanitize::encodeStringForDisplay($qdata['lastchange'] ?? '');
-                echo "<div class=\"$classes bigquestionwrap\" data-lastchange=\"$lastchange\">";
+                $shared = $line['agroupid'] > 0 ? ' data-group="' . Sanitize::onlyInt($line['agroupid']) . '"' : '';
+                echo "<div class=\"$classes bigquestionwrap\"$shared data-lastchange=\"$lastchange\">";
                 
                 echo "<div class=headerpane><b>".Sanitize::encodeStringForDisplay($line['LastName'].', '.$line['FirstName']).'</b></div>';
 

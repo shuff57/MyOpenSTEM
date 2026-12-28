@@ -101,9 +101,15 @@
 			}
 		}
 		if (isset($_POST['onepergroup']) && $_POST['onepergroup']==1) {
+			$newnotes = explode(',', $_POST['newnotes'] ?? '');
 			foreach ($_POST['groupasid'] as $grp=>$asid) {
 				$grpscores[$grp] = $allscores[$asid];
-				$grpfeedbacks[$grp] = $allfeedbacks[$asid];
+				// each member has a note of their own, so only one that was written now goes to all of them
+				foreach (($allfeedbacks[$asid] ?? array()) as $loc=>$v) {
+					if (in_array('fb-'.$loc.'-'.$asid, $newnotes)) {
+						$grpfeedbacks[$grp][$loc] = $v;
+					}
+				}
 			}
 			$onepergroup = true;
 		} else {
@@ -156,8 +162,8 @@
 							$scoresToLog[$line['userid']] = ['loc'=>$loc, 'old'=>$oldscore, 'new'=>$scores[$loc]];
 						}
 					}
-					if (isset($grpfeedback[$line['agroupid']])) {
-						foreach ($grpfeedback[$line['agroupid']] as $loc=>$sv) {
+					if (isset($grpfeedbacks[$line['agroupid']])) {
+						foreach ($grpfeedbacks[$line['agroupid']] as $loc=>$sv) {
 							if (trim(strip_tags($sv))=='') {
 								unset($feedback["Q".$loc]);
 							} else {
@@ -295,7 +301,7 @@
 
 	$useeditor='review';
 	$placeinhead = '<script type="text/javascript" src="'.$staticroot.'/javascript/rubric.js?v=120926"></script>';
-	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=122910"></script>';
+	$placeinhead .= '<script type="text/javascript" src="'.$staticroot.'/javascript/gb-scoretools.js?v=122911"></script>';
 	$placeinhead .= "<script type=\"text/javascript\">";
 	$placeinhead .= 'function jumptostu() { ';
 	$placeinhead .= '       var stun = document.getElementById("stusel").value; ';
@@ -470,6 +476,9 @@
 				echo '<div class="groupdup">';
 			}
 			echo "<div ";
+			if ($line['agroupid']>0) {
+				echo 'data-group="' . Sanitize::onlyInt($line['agroupid']) . '" ';
+			}
 			if (getpts($scores[$loc])==$points) {
 				echo 'class="iscorrect bigquestionwrap"';
 			} else if (getpts($scores[$loc])>0) {
@@ -716,7 +725,8 @@
 
 	echo "</form>";
 	if ($page==-1 && $canedit) {
-		echo stemSaveBar(_('Save now'), 'type="button" id="quicksavebtn" onclick="quicksave()"', '#mainform', '[name=onepergroup]');
+		$hidden = _('Not saved for students hidden by "Grade one per group". Untick it, then save again.');
+		echo stemSaveBar(_('Save now'), 'type="button" id="quicksavebtn" data-hidden="' . Sanitize::encodeStringForDisplay($hidden) . '" onclick="quicksave()"', '#mainform', '[name=onepergroup]');
 	}
 	echo '<p>&nbsp;</p>';
 

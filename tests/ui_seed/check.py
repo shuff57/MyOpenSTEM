@@ -1785,6 +1785,168 @@ def check_hidden_group_cards_wait(browser):
         restore()
 
 
+def check_older_assessment_notes_kept(browser):
+    """Grade all in an assessment of the older kind: Save now stores the notes, in an editor or a plain box. Each member of a
+    group has their own there, so only what is given with "Grade one per group" goes to both.
+
+    Makes such an assessment, so it restores the seed data when it's done."""
+    there = "/course/gradeallq.php?stu=0&gbmode=0&cid=1&aid=50&qid=50"
+    try:
+        for editor in (True, False):
+            restore()
+            database("INSERT INTO imas_stugroupset (id,courseid,name) VALUES (1,1,'Pairs')", "INSERT INTO imas_stugroups (id,groupsetid,name) VALUES (1,1,'Pair one')",
+                     "INSERT INTO imas_stugroupmembers (stugroupid,userid) VALUES (1,4),(1,6)",
+                     "INSERT INTO imas_assessments (id,courseid,name,summary,intro,startdate,enddate,displaymethod,defpoints,itemorder,isgroup,groupsetid,ver,ptsposs,deffeedback,endmsg,viddata,ancestors,password,ltisecret,extrefs) "
+                     "VALUES (50,1,'Older practice','','',0,2000000000,'AllAtOnce',10,'50',2,1,1,10,'AsGo','','','','','','')",
+                     "INSERT INTO imas_questions (id,assessmentid,questionsetid) VALUES (50,50,1)",
+                     *["INSERT INTO imas_assessment_sessions (id,userid,assessmentid,agroupid,lti_sourcedid,questions,seeds,scores,attempts,lastanswers,reattempting,starttime,endtime,timeontask,bestseeds,bestscores,bestattempts,bestlastanswers,reviewseeds,reviewscores,reviewattempts,reviewlastanswers,reviewreattempting,feedback,ver) "
+                       "VALUES (%d,%d,50,%d,'','50','1','4','1','5','',1700000000,1700000100,'10','1','4;4;4','1','5','','','','','','%s',1)" % row
+                       for row in ((100, 4, 1, '{"Q0":"Try the first step again"}'), (101, 6, 1, ""), (102, 5, 0, ""))],
+                     "DELETE FROM imas_user_prefs WHERE item='useed' AND userid=(SELECT id FROM imas_users WHERE SID='rrivera')",
+                     "INSERT INTO imas_user_prefs (item,value,userid) SELECT 'useed',%d,id FROM imas_users WHERE SID='rrivera'" % editor)
+            context, page = open_page(browser, "laptop", "rrivera")
+            go(page, there)
+            page.wait_for_timeout(700)
+            assert page.locator("#mainform textarea.fbbox").count() == (0 if editor else 3)
+
+            def write(who, words):
+                page.locator("[id='fb-0-%d']" % who).click()
+                page.keyboard.press("ControlOrMeta+a")
+                page.keyboard.type(words)
+
+            def save():
+                with page.expect_response(re.compile("quick=true")) as answer:
+                    page.locator("#quicksavebtn").click()
+                assert answer.value.text() == "saved"
+                page.wait_for_function("document.querySelector('.stem-save-said').textContent.includes('Saved')")
+                rows = database(ask="SELECT bestscores,feedback FROM imas_assessment_sessions WHERE assessmentid=50 ORDER BY id")
+                return [float(row[0].split(";")[0]) for row in rows], \
+                    [re.sub("<.*?>", "", json.loads(row[1]).get("Q0", "")) if row[1] else "" for row in rows]
+
+            write(102, "Look at the sign")
+            scores, notes = save()
+            assert (scores, notes) == ([4, 4, 4], ["Try the first step again", "", "Look at the sign"]), (scores, notes)
+            # each partner's own note, with the other's left as it is
+            write(101, "Check the last step")
+            page.locator("#mainform input[name^='ud-100-']").fill("3")
+            scores, notes = save()
+            assert (scores, notes) == ([3, 4, 4], ["Try the first step again", "Check the last step", "Look at the sign"]), (scores, notes)
+            # what is given to the group goes to both, and stays after the tick is taken away
+            page.locator("[name=onepergroup]").check()
+            shown = 100 if page.locator("#mainform input[name^='ud-100-']").is_visible() else 101
+            page.locator("#mainform input[name^='ud-%d-']" % shown).fill("2")
+            write(shown, "Well worked as a pair")
+            given = ([2, 2, 4], ["Well worked as a pair", "Well worked as a pair", "Look at the sign"])
+            now = save()
+            assert now == given, now
+            page.locator("[name=onepergroup]").uncheck()
+            write(102, "Look at the last sign")
+            given[1][2] = "Look at the last sign"
+            now = save()
+            assert now == given, now
+            context.close()
+    finally:
+        restore()
+
+
+def given_scores(uid):
+    """The scores a teacher has given in place of the worked-out ones: {question: {part: share of the points}}."""
+    kept = database(ask="SELECT HEX(scoreddata) FROM imas_assessment_records WHERE assessmentid=1 AND userid=%d" % uid)
+    questions = json.loads(zlib.decompress(bytes.fromhex(kept[0][0])))["assess_versions"][0]["questions"]
+    return {n: q["question_versions"][-1]["scoreoverride"] for n, q in enumerate(questions) if q["question_versions"][-1].get("scoreoverride")}
+
+
+def check_group_changes_counted_for_everyone(browser):
+    """Grade all: a score or a release given to a pair is one change for each of the two, in the list of changes too, though
+    they share one record.
+
+    Puts two students in a group, so it restores the seed data when it's done."""
+    try:
+        for together in (False, True):
+            restore()
+            database("INSERT INTO imas_stugroupset (id,courseid,name) VALUES (1,1,'Pairs')", "INSERT INTO imas_stugroups (id,groupsetid,name) VALUES (1,1,'Pair one')",
+                     "INSERT INTO imas_stugroupmembers (stugroupid,userid) VALUES (1,4),(1,6)",
+                     "UPDATE imas_assessments SET isgroup=2,groupsetid=1,scoresingb='manual' WHERE id=1",
+                     "UPDATE imas_assessment_records a JOIN imas_assessment_records b ON b.assessmentid=1 AND b.userid=4 "
+                     "SET a.scoreddata=b.scoreddata,a.score=b.score,a.status=b.status WHERE a.assessmentid=1 AND a.userid=6",
+                     "UPDATE imas_assessment_records SET agroupid=1 WHERE assessmentid=1 AND userid IN (4,6)")
+            context, page = open_page(browser, "laptop", "rrivera")
+            go(page, "/course/gradeallq2.php?stu=0&gbmode=0&cid=1&aid=1&qid=1")
+            page.wait_for_timeout(700)
+            if together:
+                page.get_by_label("Grade one per group").check()
+            shown = 4 if page.locator("#mainform input[name^='ud-4-']").is_visible() else 6
+            for uid in ((shown,) if together else (4, 6)):
+                page.locator("#mainform input[name^='ud-%d-']" % uid).fill("2")
+            page.locator("[name=domanualrelease]").check()
+            with page.expect_response(re.compile("quick=true")) as answer:
+                page.locator("#quicksavebtn").click()
+            assert answer.value.text() == "saved"
+            logged = database(ask="SELECT metadata FROM imas_teacher_audit_log WHERE action='Change Grades' AND itemid=1 ORDER BY id DESC LIMIT 1")
+            changes = json.loads(logged[0][0])["changes"]
+            for uid in ("4", "6"):
+                assert changes.get(uid, {}).get("manually_released") == 1, "together %s: no release for %s: %s" % (together, uid, changes)
+                assert any("new" in one for one in changes[uid].values() if isinstance(one, dict)), "together %s: no score for %s: %s" % (together, uid, changes)
+            assert given_scores(4) == given_scores(6) and given_scores(4)[0], (given_scores(4), given_scores(6))
+            assert database(ask="SELECT COUNT(*) FROM imas_assessment_records WHERE assessmentid=1 AND userid IN (4,6) AND status2&1") == [[2]]
+            context.close()
+    finally:
+        restore()
+
+
+def check_score_after_failed_save(browser):
+    """Grade all after a save that failed: putting the old score back leaves the student with no given score, saving again
+    stores what was never stored, and a save that arrived without an answer can still be taken back.
+
+    Changes scores, so it restores the seed data when it's done."""
+    try:
+        for uid, qid, number in ((5, 1, 0), (11, 4, 3)):  # a worked-out score, and a question not answered
+            there = "/course/gradeallq2.php?stu=0&gbmode=0&cid=1&aid=1&qid=%d" % qid
+            restore()
+            context, page = open_page(browser, "laptop", "rrivera")
+            go(page, there)
+            box = page.locator("#mainform input[name^='ud-%d-']" % uid)
+            was = box.input_value()
+            assert (was == "N/A") == (qid == 4) and was != "4", was
+            untouched = given_scores(uid)
+            assert number not in untouched
+
+            def save(score, answer="Saved", arrives=True):
+                if answer != "Saved":
+                    page.route(re.compile("quick=true"), lambda route: (route.fetch() if arrives else None, route.abort()))
+                box.fill(score)
+                page.wait_for_function("document.querySelector('.stem-save-said').textContent !== 'Saved'")
+                page.locator("#quicksavebtn").click()
+                page.wait_for_function("answer => document.querySelector('.stem-save-said').textContent.includes(answer)", arg=answer)
+                page.unroute_all()
+                return given_scores(uid)
+
+            assert save("4", "Not saved", arrives=False) == untouched
+            assert save(was) == untouched, "question %d: the old score became a given one: %s" % (qid, given_scores(uid))
+            assert save("4", "Not saved", arrives=False) == untouched
+            given = save("4")
+            assert list(given[number].values() if isinstance(given[number], dict) else given[number]) == [0.4], given
+            go(page, there)
+            assert box.input_value() == "4"
+            save("3", "Not saved")
+            save("4")
+            go(page, there)
+            assert box.input_value() == "4", "an answer that was lost leaves %s" % box.input_value()
+            context.close()
+            # not answered: the lost save is taken back altogether
+            restore()
+            context, page = open_page(browser, "laptop", "rrivera")
+            go(page, there)
+            box = page.locator("#mainform input[name^='ud-%d-']" % uid)
+            assert save("4", "Not saved") != untouched
+            save(was)
+            go(page, there)
+            assert box.input_value() == was, "an answer that was lost leaves %s" % box.input_value()
+            context.close()
+    finally:
+        restore()
+
+
 def check_save_after_signed_out(browser):
     """Signed out in between, a save says so in one line with a way to sign in that keeps what was typed; then it saves."""
     try:
