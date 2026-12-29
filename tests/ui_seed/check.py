@@ -13,7 +13,7 @@ import traceback
 import zlib
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode, urlsplit
 from zoneinfo import ZoneInfo
 
 from playwright.sync_api import sync_playwright
@@ -297,7 +297,7 @@ def check_report_dialog_leaves_page_forms_alone(browser):
 
 
 def check_forum_score_is_saved_before_replying(browser):
-    """A score typed on a graded thread is saved when Reply offers to save it, and nothing else is sent instead."""
+    """Open a graded thread directly and save a score before replying or modifying the post."""
     try:
         database("INSERT INTO imas_forums (id,courseid,name,description,postinstr,replyinstr,startdate,enddate,taglist,outcomes,autoscore,points) "
                  "VALUES (900,1,'Graded talk','','','',0,2000000000,'','','',10)",
@@ -305,14 +305,27 @@ def check_forum_score_is_saved_before_replying(browser):
                  "INSERT INTO imas_forum_posts (id,forumid,threadid,userid,postdate,views,parent,posttype,subject,message,files,tag) "
                  "VALUES (900,900,900,4,1,0,0,0,'My answer','Slope is rise over run.','','')")
         context, page = open_page(browser, "laptop", "rrivera")
+        errors = []
+        page.on("pageerror", lambda error: errors.append("%s: %s" % (page.url, error)))
         page.on("dialog", lambda question: question.accept())
-        go(page, "/forums/posts.php?cid=1&forum=900&thread=900&page=1")
-        page.locator("input.scorebox").first.press_sequentially("7")
-        with page.expect_navigation():
-            page.get_by_role("link", name="Reply", exact=True).first.click()
-        page.wait_for_load_state("networkidle")
-        scores = database(ask="SELECT score FROM imas_grades WHERE gradetype='forum' AND gradetypeid=900 AND refid=900")
-        assert [float(row[0]) for row in scores] == [7.0], "stored %s, now on %s" % (scores, page.url)
+        for action, grade, target in (("Reply", 7, "reply"), ("Modify", 8, "900")):
+            # A bookmarked thread has no cached list of neighboring posts.
+            go(page, "/forums/posts.php?cid=1&forum=900&thread=900&page=1")
+            assert not errors, errors
+            score = page.locator("#scorebox900")
+            score.fill("")
+            score.press_sequentially(str(grade))
+            if action == "Modify":
+                page.locator("#dropdownMenu900").click()
+            with page.expect_navigation():
+                page.get_by_role("link", name=action, exact=True).first.click()
+            page.wait_for_load_state("networkidle")
+            scores = database(ask="SELECT userid,score FROM imas_grades "
+                                  "WHERE gradetype='forum' AND gradetypeid=900 AND refid=900")
+            assert [(int(uid), float(value)) for uid, value in scores] == [(4, grade)], \
+                "%s stored %s, now on %s" % (action, scores, page.url)
+            assert parse_qs(urlsplit(page.url).query).get("modify") == [target], page.url
+            assert not errors, errors
         context.close()
     finally:
         restore()
@@ -3526,6 +3539,7 @@ def check_roster(browser):
             page.set_viewport_size({"width": width, "height": 800})
             assert page.locator(".stem-roster-bar").bounding_box()["height"] <= 105, (width, page.locator(".stem-roster-bar").bounding_box())
         page.get_by_role("button", name="New sign-in cards").click()
+        page.wait_for_url("**/course/newsignins.php?*")
         assert page.locator(".stem-new-signins li").count() == 2 and page.locator(".stem-signins").count() == 0, \
             "passwords changed without asking"
         page.get_by_role("button", name="Make new passwords").click()
@@ -3553,7 +3567,7 @@ def check_roster(browser):
         assert "stem-new-signins" not in answer.text(), "a student can make passwords"
         context.close()
     finally:
-        subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
+        restore()
 
 
 def check_new_passwords(browser):
