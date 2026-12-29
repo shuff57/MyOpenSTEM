@@ -15,11 +15,14 @@ Choose a question type and a figure for each item, so a writer is given only the
 3. Name the chart or `table` if the student should read one. For interactive tasks, the figure column
    also accepts `build` for drawing a graph, `probability`, `distributions`, `simulations` and `scatter`.
    Use `answer-controls` for standalone scales, choice comparisons and worksheet navigation.
-   Use `distributions` for interval entry and coverage, `simulations` for exploring sample means, and
+   Use `distributions` for linked statistical bounds and coverage, `simulations` for exploring sample means, and
    `scatter,simulations` for refitting a line or setting a residual band. Check the suggestions
    under `mentions` against what the student needs to do. For a guided practice request, add
    `guided-practice` to the figure column, alone or alongside the graded interaction. Record
    the likely mistake and any verified lesson links in the plan notes.
+   For algebraic expressions use `numfunc`. Use `interval` or `calcinterval` for a set in
+   interval notation. These are response types and need no figure. A formula and its
+   domain can share one setup with `multipart:numfunc,calcinterval`.
 4. Open an item file only when its first lines are not enough to decide.
 
 ## Outputs

@@ -125,6 +125,20 @@ class GateFixture(unittest.TestCase):
 
 
 class TextGateTest(GateFixture):
+    def test_algebra_and_interval_guides_reach_planners_and_writers(self):
+        work = self.selected('10.1:problems')
+        plan = '\n'.join(brief.plan_brief(work, '10.1')[1])
+        for kind in ('numfunc', 'interval', 'calcinterval'):
+            self.assertIn(f'types/{kind}.md', plan)
+            (work / 'plan.tsv').write_text(f'10.1-p01\t{kind}\t-\t\n')
+            output = '\n'.join(brief.write_brief(work, 'single', ['10.1-p01'])[1])
+            self.assertIn(brief.guides_for([f'types/{kind}'])[0], output)
+            self.assertIn('$readerlabel', output)
+        (work / 'plan.tsv').write_text('10.1-p01\tmultipart:numfunc,interval,calcinterval\t-\t\n')
+        output = '\n'.join(brief.write_brief(work, 'combined', ['10.1-p01'])[1])
+        for guide in brief.guides_for(['types/numfunc', 'types/calcinterval']):
+            self.assertEqual(output.count(guide), 1)
+
     def test_qualified_problem_numbers_use_the_complete_section_and_item(self):
         row = self.rows[0]
         path = Path(row['page'])

@@ -168,6 +168,30 @@ class ScoreTest(unittest.TestCase):
         report = self.check()
         self.assertEqual(report['checked'], 10)
 
+    def test_equivalent_expression_and_open_closed_endpoints(self):
+        path = self.fixture('fields', 'multipart',
+                            '$anstypes = array("numfunc","interval","calcinterval")\n'
+                            '$variables[0] = "x"\n$answer[0] = "2*x+4"\n'
+                            '$answer[1] = "(-oo,-1]U[2,oo)"\n$answer[2] = "(-oo,-1/2]U[2,oo)"\n'
+                            '$abstolerance = array(0.00000001,0,0.00000001)\n'
+                            '$readerlabel = array("Expression in x","Domain","Solution set")',
+                            '<p>Expression in x $answerbox[0]</p><p>Domain in interval notation $answerbox[1]</p>'
+                            '<p>Solution set in interval notation $answerbox[2]</p>')
+        path.write_text(path.read_text().replace('=== BOOK', '=== SOLUTION\n'
+                        '<p>Release marker. Both finite endpoints are included.</p>\n=== BOOK'))
+        report = self.check()
+        self.assertEqual(len(report['questions']['fields']['tests']), 6)
+        student = (self.review / 'blind.txt').read_text()
+        self.assertNotIn('Release marker', student)
+        self.assertIn('Solution set in interval notation', student)
+        packet = student.splitlines()[0] + '\n'
+        def responses(formula, domain, interval):
+            return packet + f'fields|0|1|{formula}\nfields|0|2|{domain}\nfields|0|3|{interval}\n'
+        self.assertIn('3 of 3 agree', self.compare(responses('2*(x+2)', '(-oo,-1]U[2,oo)', '(-oo,-2/4]U[2,oo)'), 0))
+        self.assertIn('3 of 3 agree', self.compare(responses('4+2*x', '(-oo,-1]U[2,oo)', '(-oo,-0.5]U[2,oo)'), 0))
+        self.assertIn('0 of 3 agree', self.compare(responses('2*(x-2)', '(-oo,-1)U[2,oo)', '(-oo,-1/2]U(2,oo)'), 1))
+        self.assertIn('0 of 3 agree', self.compare(responses('3*x+4', '(-oo,-1]U(2,oo)', '(-oo,-1/2)U[2,oo)'), 1))
+
 
 if __name__ == '__main__':
     os.umask(0o077)

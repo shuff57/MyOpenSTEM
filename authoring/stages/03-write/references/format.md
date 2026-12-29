@@ -4,7 +4,7 @@ One question per file, `q/<ID>.q`:
 
     ID: 2.2-p01                  (equals the file name)
     TITLE: 2.2 Problem 1: Cars sold per week      (book label, colon, short topic)
-    TYPE: multipart              (number | calculated | choices | multans | matching | string | essay | multipart)
+    TYPE: multipart              (number | calculated | numfunc | interval | calcinterval | choices | multans | matching | string | essay | multipart)
     NOTES: optional, one line: anything the teacher should know
     === CONTROL
     question code (PHP-like; statements on their own lines)

@@ -7,6 +7,9 @@
 | `answer-controls.md` | add a scale or step buttons to a single field, compare choices or navigate empty worksheet cells |
 | `options.md` | the answer is picked from options |
 | `types/number.md` | the answer is a number (`number`, `calculated`) |
+| `types/numfunc.md` | an algebraic expression or equation may have equivalent forms |
+| `types/interval.md` | a set in interval notation has integer or decimal endpoints |
+| `types/calcinterval.md` | interval endpoints can be fractions, radicals or other calculations |
 | `types/choices.md` | one of several options is right |
 | `types/multans.md` | several options are right |
 | `types/matching.md` | items are paired with, or sorted into, options |
