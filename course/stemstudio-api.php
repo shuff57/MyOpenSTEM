@@ -112,7 +112,7 @@ try {
         // Any uploaded picture can later become a graded location. Check
         // known catalog PNGs before GD replaces their content hashes.
         if (str_starts_with($bytes, "\x89PNG\r\n\x1a\n")) {
-            stemStudioCheckActivityPicture('studio-' . hash('sha256', $bytes));
+            stemStudioCheckActivityPicture('studio-' . hash('sha256', $bytes), strlen($bytes));
         }
         stemStudioJson(['id'=>stemStudioSaveImage($bytes)]);
         exit;

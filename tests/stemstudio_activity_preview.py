@@ -250,6 +250,10 @@ def picture_review(browser, html, item):
 
 
 if __name__ == '__main__':
+    for condition in ('missing', 'mismatch'):
+        report = check_output([os.environ.get('PHP_BIN', 'php'), 'tests/stemstudio_activity_upload.php', condition], cwd=ROOT)
+        assert b'Unrelated upload accepted' in report
+        print(condition, 'catalog', report.decode().strip())
     template = page_html().replace(b'</head>', b'<link rel="stylesheet" href="/course/stemstudio-draft.css"></head>')
     images = {}
     for slug in ('leaf-cross-section', 'volume-reading', 'slope-triangle', 'coordinate-grid'):

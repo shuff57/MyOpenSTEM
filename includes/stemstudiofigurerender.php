@@ -22,10 +22,23 @@ function stemStudioFigureCatalog(): array {
     return stemStudioFigureLibrary()['catalog'];
 }
 
+// During a partial refresh either manifest may be missing. Check both
+// surviving indexes and the installed PNGs before accepting an ordinary
+// upload. Never identify a picture by the teacher's filename.
+function stemStudioMatchesLibraryPng(string $digest, int $size, array $catalog, array $lock): bool {
+    if (in_array('vs-' . $digest, (array)($catalog['figureImages'] ?? []), true) ||
+        in_array($digest, (array)($lock['retained'] ?? []), true) ||
+        in_array($digest, array_column((array)($lock['ids'] ?? []), 'png'), true)) return true;
+    foreach (glob(__DIR__ . '/../img/studio/*.png') ?: [] as $path) {
+        if (is_readable($path) && filesize($path) === $size && hash_file('sha256', $path) === $digest) return true;
+    }
+    return false;
+}
+
 // Targets refer to the original pixels. Do not regenerate or reposition
 // them. Check the incoming PNG before GD normalization changes its digest,
 // and check stored IDs again at both exits from the private draft.
-function stemStudioCheckActivityPicture(string $id): void {
+function stemStudioCheckActivityPicture(string $id, ?int $uploadSize = null): void {
     static $marked;
     if (!isset($marked)) {
         $catalog = stemStudioFigureCatalog();
@@ -33,6 +46,9 @@ function stemStudioCheckActivityPicture(string $id): void {
         $lock = is_readable($path) ? json_decode(file_get_contents($path), true) : null;
         if (empty($catalog['vershion']['contract']) || ($lock['source']['contract'] ?? null) !== $catalog['vershion']['contract'] ||
             !is_array($lock['retained'] ?? null) || !is_array($catalog['figureImages'] ?? null)) {
+            // Keep unrelated uploads working. Only the original file upload
+            // supplies a size. Both publication paths require a valid library.
+            if ($uploadSize !== null && !stemStudioMatchesLibraryPng(substr($id, 7), $uploadSize, $catalog, (array)$lock)) return;
             throw new InvalidArgumentException(_('Reload the matching figure library and check the draft again.'));
         }
         $marked = [];
