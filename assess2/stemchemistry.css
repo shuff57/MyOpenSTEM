@@ -410,6 +410,71 @@ html.stemui :is(#app.assess-player, .question) .sc-model .sc-btn.sc-h.sc-connect
 .stem-chem .sc-liquid { fill: none; stroke: #859ba9; stroke-width: 22; }
 .stem-chem .sc-meniscus { stroke: var(--sc-slate); stroke-width: 3; }
 
+/* Matching cylinder heights share a volume scale, even if a label wraps. */
+.stem-chem .sc-rack {
+  display: grid;
+  gap: 6px;
+  text-align: center;
+  max-width: 34rem;
+  margin-inline: auto;
+}
+.stem-chem .sc-vessel-head { grid-row: 1; align-self: end; font-size: .96em; }
+.stem-chem .sc-vessel-head .sc-small, .stem-chem .sc-vessel-value .sc-small { margin-top: 2px; font-weight: 450; }
+.stem-chem .sc-vessel {
+  grid-row: 2;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--sc-rule);
+}
+.stem-chem .sc-vessel.sc-fixed { background: var(--sc-amber); border-style: dashed; }
+.stem-chem .sc-fixed .sc-vapor { fill: color-mix(in srgb, var(--sc-copper) 16%, var(--sc-sheet)); }
+.stem-chem .sc-cylinder { width: min(100%, 132px); margin-inline: auto; }
+.stem-chem .sc-vessel-value { grid-row: 3; color: var(--sc-slate); font-weight: 650; }
+.stem-chem .sc-volume-tools, .stem-chem .sc-quantities {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 8px 16px;
+}
+.stem-chem .sc-volume-edit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  border-top: 1px solid var(--sc-rule);
+  margin-top: 10px;
+  padding-top: 10px;
+}
+.stem-chem .sc-volume-edit .sc-instrument-value { display: none; }
+.stem-chem .sc-volume-edit .sc-fine { margin: 0; }
+.stem-chem .sc-quantity {
+  text-align: center;
+  padding: 10px 0;
+  min-width: 0;
+  border-block: 1px solid var(--sc-rule);
+}
+.stem-chem .sc-quantity .sc-counter { justify-content: center; }
+.stem-chem .sc-quantity .sc-counter-label { flex-basis: 100%; }
+.stem-chem .sc-quantity .sc-note { font-size: 1em; color: var(--sc-slate); }
+.stem-chem .sc-quantity .sc-note:empty, .stem-chem .sc-collection .sc-note:empty { display: none; }
+.stem-chem .sc-ruler { margin-top: 8px; touch-action: pan-y; cursor: ew-resize; }
+.stem-chem .sc-collection { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+.stem-chem .sc-wet-gas {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: var(--sc-wash);
+  border-radius: 10px;
+  padding: 12px;
+}
+.stem-chem .sc-trap { width: min(44%, 134px); }
+.stem-chem .sc-collection .sc-label { margin-bottom: 8px; }
+@container (max-width: 315px) {
+  .stem-chem .sc-rack { gap: 4px; font-size: .875em; }
+  .stem-chem .sc-model .sc-cylinder .sc-tick-text { font-size: 19px; }
+}
+
 /* Liquid measurements and observations */
 .stem-chem .sc-lab-surface, .stem-chem .sc-lab-surface:active { touch-action: auto; cursor: default; }
 .stem-chem .sc-lab-board { margin-inline: auto; position: relative; }

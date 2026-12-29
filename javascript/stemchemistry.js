@@ -61,7 +61,7 @@ window.stemChemistry = function (ui) {
 
   // An explicit zero is a response. The adjacent clear button always restores
   // the unanswered state, even if the value came from a previous session.
-  function counter(parent, name, input, min = 0, max = 999) {
+  function counter(parent, name, input, min = 0, max = 999, offerZero = false) {
     const wrap = group(parent, name, 'sc-counter');
     const title = add(wrap, 'span', 'sc-counter-label', name);
     function change(delta) {
@@ -72,6 +72,7 @@ window.stemChemistry = function (ui) {
     const minus = button(wrap, '−', () => change(-1));
     const amount = add(wrap, 'output', 'sc-readout');
     const plus = button(wrap, '+', () => change(1));
+    const zero = offerZero ? button(wrap, '0', () => enter(input(), 0)) : null;
     const clear = button(wrap, t('Clear'), () => enter(input(), null), 'sc-clear');
     return function sync(current = name) {
       const field = input();
@@ -85,6 +86,10 @@ window.stemChemistry = function (ui) {
       label(clear, t('Clear') + ' ' + current);
       minus.disabled = locked(field) || value === min || (value === null && min > 0);
       plus.disabled = locked(field) || value === max;
+      if (zero) {
+        label(zero, t('Set to zero') + ' · ' + current);
+        zero.disabled = locked(field) || value === 0;
+      }
       clear.disabled = locked(field) || !field.value;
     };
   }
@@ -830,7 +835,7 @@ window.stemChemistry = function (ui) {
   }
 
   // A fixed number of particles stays inside the piston as volume changes.
-  function piston(svg, x, bottom, width, height, proportion) {
+  function piston(svg, x, bottom, width, height, proportion, showParticles = true) {
     const y = bottom - height;
     bar(svg, x, y, width, height, 'sc-glass', 5);
     if (proportion === null) { word(svg, x + width / 2, y + height / 2 + 3, '?'); return; }
@@ -838,7 +843,7 @@ window.stemChemistry = function (ui) {
     const top = bottom - depth;
     if (depth > 0) { bar(svg, x + 2, top, width - 4, depth - 2 > 0 ? depth - 2 : 0, 'sc-vapor'); }
     const radius = Math.min(width / 26, depth / 9, 4);
-    for (let j = 0; j < 18; j++) {
+    for (let j = 0; showParticles && j < 18; j++) {
       const cx = x + width * (0.12 + (j % 6) * 0.15 + 0.03 * Math.sin(j + depth / 31));
       const cy = top + depth * (0.19 + Math.floor(j / 6) * 0.30 + 0.05 * Math.cos(j + depth / 39));
       draw(svg, 'circle', {cx, cy, r:radius, class:'sc-cool'});
@@ -923,6 +928,11 @@ window.stemChemistry = function (ui) {
       draw(svg, 'circle', {cx, cy, r:8, class:'sc-core'});
     } else { word(svg, cx, cy - 10, '?'); }
     word(svg, cx, cy + 24, c.unit);
+  }
+
+  function dialValue({x, y}, lo, hi, cx, cy) {
+    if (Math.hypot(x - cx, cy - y) < 8) { return null; }
+    return hi - Math.atan2(Math.max(0, cy - y), x - cx) * (hi - lo) / Math.PI;
   }
 
   function contact(svg, data, c, v) {
@@ -1010,8 +1020,7 @@ window.stemChemistry = function (ui) {
       function map({x, y}) {
         if (kind === 'gauge' || sample || multi) {
           if (sample && x < 104) { return null; }
-          if (Math.hypot(x - cx, cy - y) < 8) { return null; }
-          return hi - Math.atan2(Math.max(0, cy - y), x - cx) * (hi - lo) / Math.PI;
+          return dialValue({x, y}, lo, hi, cx, cy);
         }
         if (kind === 'manometer') {
           const ref = +data.reference;
@@ -1368,7 +1377,192 @@ window.stemChemistry = function (ui) {
     return sync;
   }
 
+  // These models compare different amounts of gas. Fixed particle counts
+  // would suggest equal amounts, so only the cylinder heights encode volume.
+  function gasVolumes({data, model, numbers, choices, selects}) {
+    const formula = data.kind === 'gas-formula';
+    const names = list(data.labels), elements = list(data.elements), conditions = list(data.conditions);
+    const given = formula ? list(data.volumes) : data.initial === undefined ? [] : [data.initial];
+    const hi = formula ? Math.ceil(Math.max(...given.map(Number))) : Number(data.max);
+    const digits = Number(data.precision);
+    if (choices.length || selects.length || !valid(data.unit) || !names.every(valid) ||
+        new Set(names).size !== names.length || !conditions.every(valid) ||
+        (conditions.length > 1 && conditions.length !== names.length) ||
+        !Number.isFinite(hi) || hi <= 0 || hi > 1000000 ||
+        given.some(v => !Number.isFinite(+v) || +v <= 0 || +v > hi)) { return; }
+    if (formula) {
+      if (given.length !== 3 || names.length !== 3 || numbers.length !== 2 ||
+          elements.length !== 2 || elements[0] === elements[1] ||
+          !elements.every(e => /^[A-Z][a-z]?$/.test(e))) { return; }
+    } else if (elements.length || !numbers.length || numbers.length > 2 || names.length !== given.length + numbers.length ||
+        !/^[0-6]$/.test(data.precision) || +hi.toFixed(digits) !== hi) { return; }
+
+    const heading = panel(model, formula ? t('Measured gas volumes') : t('Gas volumes'),
+      formula ? t('Compare the volumes on the same scale. Set the atom counts for one starting molecule.') :
+        t('Drag a piston to predict a volume. Use the arrow keys or type below for an exact value.'));
+    text(heading, conditions.length === 1 ? conditions[0] : t('Volume') + ' · ' + data.unit);
+    const rack = add(model, 'div', 'sc-rack');
+    rack.style.gridTemplateColumns = 'repeat(' + names.length + ', minmax(0, 1fr))';
+    const controls = add(model, 'div', 'sc-volume-tools');
+    const updates = [];
+    names.forEach((name, i) => {
+      const fixed = i < given.length;
+      const head = add(rack, 'div', 'sc-vessel-head');
+      add(head, 'strong', '', name);
+      if (conditions.length > 1) { add(head, 'div', 'sc-small', conditions[i]); }
+      const surface = add(rack, 'div', fixed ? 'sc-vessel sc-fixed' : 'sc-vessel sc-surface');
+      const svg = svgFrame(surface, 120, 186, 'sc-cylinder');
+      const reading = add(rack, 'div', 'sc-vessel-value');
+      function paint(value) {
+        svg.replaceChildren();
+        piston(svg, 12, 160, 70, 134, value === null ? null : value / hi, false);
+        for (let j = 0; j <= 10; j++) {
+          const y = 160 - 13.4 * j;
+          line(svg, 83, y, j % 5 ? 89 : 95, y);
+        }
+        word(svg, 117, 21, hi, 'end');
+        word(svg, 108, 176, '0');
+      }
+      if (fixed) {
+        paint(+given[i]);
+        text(reading, given[i] + ' ' + data.unit);
+        add(reading, 'div', 'sc-small', t('Given'));
+        return;
+      }
+      reading.setAttribute('role', 'status');
+      const field = numbers[i - given.length];
+      const config = () => ({field, lo:0, hi, digits, step:10 ** -digits, unit:data.unit,
+        title:name + ' · ' + data.unit, map:point => (160 - point.y) * hi / 134});
+      surface.setAttribute('aria-orientation', 'vertical');
+      const tools = add(controls, 'div', 'sc-volume-edit');
+      add(tools, 'span', 'sc-label', name);
+      const adjust = adjustments(tools, config);
+      updates.push(instrument(surface, svg, config, (c, v, display, outside) => {
+        paint(v);
+        text(reading, display);
+        adjust(c, v, display);
+        if (outside) { add(reading, 'div', 'sc-small', t('Outside scale')); }
+      }));
+    });
+    elements.forEach((symbol, i) => {
+      const name = symbol + ' ' + t('atoms');
+      updates.push(counter(controls, name, () => numbers[i], 1));
+    });
+    return () => updates.forEach(sync => sync());
+  }
+
+  // Keep paired amounts, as well as coefficients and powers of ten, fully
+  // independent. The scale for a coefficient never represents absolute volume.
+  function quantities({data, model, numbers, choices, selects}) {
+    const scientific = data.format === 'scientific';
+    const names = list(data.labels), units = list(data.units), places = list(data.precision);
+    if (choices.length || selects.length || names.length < 1 || names.length > 2 ||
+        numbers.length !== names.length * (scientific ? 2 : 1) ||
+        !names.every(valid) || new Set(names).size !== names.length ||
+        units.length !== names.length || !units.every(valid) ||
+        places.length !== names.length || !places.every(v => /^[0-6]$/.test(v)) ||
+        (data.conditions !== undefined && !valid(data.conditions)) ||
+        (scientific ? data.max !== undefined : data.format !== undefined || !Number.isFinite(+data.max) ||
+          +data.max <= 0 || +data.max > 1000000 || places.some(p => +(+data.max).toFixed(+p) !== +data.max))) {
+      return;
+    }
+    const heading = panel(model, scientific ? t('Scientific notation') : t('Compare amounts'), scientific ?
+      t('Move each coefficient on its scale. Set the exponent separately, including zero.') :
+      t('Set each amount independently. Use the boxes below to enter all the requested digits.'));
+    text(heading, data.conditions || '');
+    const row = add(model, 'div', 'sc-quantities');
+    const updates = names.map((name, i) => {
+      const field = numbers[scientific ? 2 * i : i];
+      const digits = +places[i], step = 10 ** -digits;
+      const lo = scientific ? 1 : 0, hi = scientific ? 10 - step : +data.max;
+      const title = name + ' · ' + (scientific ? t('Coefficient') : units[i]);
+      const config = () => ({field, digits, step, lo, hi, title, unit:scientific ? '' : units[i],
+        map:point => lo + (hi - lo) * (point.x - 30) / 240});
+      const item = add(row, 'div', 'sc-quantity');
+      add(item, 'strong', '', name);
+      const surface = add(item, 'div', 'sc-surface sc-ruler');
+      const svg = svgFrame(surface, 300, 60, 'sc-apparatus');
+      line(svg, 30, 21, 270, 21);
+      for (let j = 0; j <= 20; j++) {
+        const x = 30 + 12 * j;
+        line(svg, x, 21, x, j % 5 ? 27 : 33);
+      }
+      word(svg, 30, 51, lo);
+      word(svg, 270, 51, hi);
+      const pointer = draw(svg, 'circle', {cy:21, r:10, class:'sc-warm'});
+      const adjust = adjustments(item, config);
+      const exponent = numbers[2 * i + 1];
+      const power = scientific ? counter(item, name + ' · ' + t('Exponent'), () => exponent, -99, 99, true) : null;
+      const note = add(item, 'div', 'sc-note');
+      return instrument(surface, svg, config, (c, v, display, outside) => {
+        pointer.setAttribute('visibility', v === null ? 'hidden' : 'visible');
+        if (v !== null) { pointer.setAttribute('cx', 30 + (v - lo) * 240 / (hi - lo)); }
+        adjust(c, v, display);
+        if (power) { power(); }
+        const exp = power ? integer(exponent, -99, 99) : null;
+        if (outside || (power && exp === null && exponent.value.trim())) {
+          text(note, t('Outside the drawing range. The typed response is kept.'));
+        } else if (power) {
+          text(note, (v === null ? '—' : display.trim()) + ' × 10');
+          add(note, 'sup', '', exp ?? '—');
+          add(note, 'span', '', ' ' + units[i]);
+        } else {
+          text(note, '');
+        }
+      });
+    });
+    return () => updates.forEach(sync => sync());
+  }
+
+  // Only the dial is editable. Both printed pressures stay visible, including
+  // the water vapor reading, which can be far below the dial's lower limit.
+  function gasCollection({data, model, numbers, choices, selects}) {
+    if (numbers.length !== 1 || choices.length || selects.length || !valid(data.unit) ||
+        !(+data.mixture > +data.vapor && +data.vapor > 0) || !Number.isFinite(+data.mixture)) { return; }
+    const field = numbers[0], axis = field.closest('.stem-axis');
+    if (!axis) { return; }
+    const {min, max, precision, step} = axis.dataset;
+    const lo = Number(min), hi = Number(max), digits = Number(precision);
+    if (![lo, hi, +step].every(Number.isFinite) || lo < 0 || hi <= lo ||
+        !/^[0-6]$/.test(precision) || +step <= 0 || +step > hi - lo) { return; }
+    const name = t('Dry gas pressure');
+    text(panel(model, t('Gas collected over water'),
+      t('Read both pressures. Move the needle to set the pressure of the dry gas.')), data.unit);
+    const box = add(model, 'div', 'sc-instrument sc-collection');
+    const given = add(box, 'div', 'sc-wet-gas');
+    const tube = svgFrame(given, 118, 150, 'sc-trap');
+    bar(tube, 7, 91, 104, 53, 'sc-water', 5);
+    draw(tube, 'path', {d:'M6 80v64h106V80', class:'sc-outline'});
+    bar(tube, 32, 8, 54, 101, 'sc-vapor', 12);
+    bar(tube, 32, 91, 54, 32, 'sc-water');
+    draw(tube, 'path', {d:'M32 122V20Q32 8 44 8H74Q86 8 86 20V122', class:'sc-outline'});
+    line(tube, 7, 91, 111, 91, 'sc-waterline');
+    for (const [x, y] of [[44,25],[67,35],[46,52],[73,64],[54,78],[68,19],[48,39],[60,57],[40,70],[73,79]]) {
+      draw(tube, 'circle', {cx:x, cy:y, r:3, class:'sc-cool'});
+    }
+    const readings = add(given, 'div');
+    for (const [key, value] of [[t('Mixture'), data.mixture], [t('Water vapor'), data.vapor]]) {
+      add(readings, 'div', 'sc-small', key);
+      add(readings, 'strong', '', value + ' ' + data.unit);
+    }
+    const editor = add(box, 'div', 'sc-instrument-edit');
+    add(editor, 'div', 'sc-label', name);
+    const surface = add(editor, 'div', 'sc-surface');
+    const svg = svgFrame(surface, 300, 168, 'sc-apparatus');
+    const config = () => ({field, digits, step:+step, lo, hi, title:name + ' · ' + data.unit, unit:data.unit,
+      map:point => dialValue(point, lo, hi, 150, 130)});
+    const adjust = adjustments(editor, config);
+    const note = add(editor, 'div', 'sc-note');
+    return instrument(surface, svg, config, (c, v, display, outside) => {
+      svg.replaceChildren();
+      dial(svg, c, v, null, 150, 130, 100);
+      adjust(c, v, display);
+      text(note, outside ? t('Outside the drawing range. The typed response is kept.') : '');
+    });
+  }
+
   const builders = {balance, trace, ions, solution:ions, lewis, geometry, pressure:gas, piston:gas,
+    'gas-volumes':gasVolumes, 'gas-formula':gasVolumes, 'gas-collection':gasCollection, quantities,
     gauge:gas, balloon:gas, manometer:gas, contact:gas, samples:gas,
     solubility:aqueous, dilution:aqueous, reagent:aqueous, buret:aqueous, indicator:observationCards};
 

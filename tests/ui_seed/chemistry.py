@@ -99,6 +99,29 @@ def fixture():
              data-colors="clear|blue-flash|blue" data-observations="Clear|Blue fades|Blue stays">
           {choices(55, ['Last', 'Start', 'Later'])}
         </div>
+        <div class="stem-chem" data-kind="gas-volumes" data-labels="A|B|C" id="products"
+             data-conditions="1 atm · 300 K|2 atm · 300 K|1 atm · 310 K"
+             data-initial="3.20" data-unit="L" data-max="12" data-precision="2">
+          {number(59)} {number(60)}
+        </div>
+        <div class="stem-chem" data-kind="quantities" id="amounts" data-max="0.50"
+             data-precision="5|5" data-labels="Used|Formed" data-units="mol|mol">
+          {number(73)} {number(74)}
+        </div>
+        <div class="stem-chem" data-kind="quantities" data-format="scientific" id="powers"
+             data-precision="3|1" data-labels="Amount|Volume" data-units="mol|mL">
+          {number(61)} {number(62)} {number(63)} {number(64)}
+        </div>
+        <div class="stem-chem" data-kind="gas-formula" data-elements="C|H" id="counts"
+             data-volumes="8.00|4.00|2.00" data-labels="A|B|C" data-unit="L">
+          {number(65)} {number(66)}
+        </div>
+        <div class="stem-chem" data-kind="gas-collection" data-unit="kPa"
+             data-mixture="95" data-vapor="2.0" id="collection">
+          <div class="stem-axis" data-min="80" data-max="120" data-step="0.1" data-precision="1">
+            {number(67)}
+          </div>
+        </div>
         <div id="invalid">
           <div class="stem-chem" data-kind="balance" data-equation="Fe( → Fe">{number(36)} {number(37)}</div>
           <div class="stem-chem" data-kind="balance" data-equation="C + O₂ → CO₂">{number(38)}</div>
@@ -110,6 +133,14 @@ def fixture():
                data-observations="Clear|Pink">{choices(57, ['A', 'C'])}</div>
           <div class="stem-chem" data-kind="dilution" data-mode="final" data-stock="20 mL"
                data-unit="mL" data-precision="2">{number(58)}</div>
+          <div class="stem-chem" data-kind="gas-volumes" data-labels="A|B" data-unit="L"
+               data-max="6" data-initial="7" data-precision="1">{number(68)}</div>
+          <div class="stem-chem" data-kind="gas-formula" data-elements="C|C" data-unit="L"
+               data-labels="A|B|C" data-volumes="1|2|3">{number(69)} {number(70)}</div>
+          <div class="stem-chem" data-kind="quantities" data-format="scientific" data-precision="2"
+               data-labels="Amount" data-units="mol">{number(71)}</div>
+          <div class="stem-chem" data-kind="gas-collection" data-mixture="96" data-vapor="3"
+               data-unit="kPa">{number(72)}</div>
         </div>
       </div>"""
 
@@ -268,6 +299,85 @@ def gases(page):
     expect(samples.locator('.sc-surface')).to_have_attribute('aria-valuetext', '5.5 psi')
 
 
+def stoichiometry(page):
+    gases = page.locator('#products')
+    sliders = gases.get_by_role('slider')
+    expect(sliders).to_have_count(2)
+    expect(gases.locator('.sc-vessel-head .sc-small')).to_have_text(['1 atm · 300 K', '2 atm · 300 K', '1 atm · 310 K'])
+    gases.locator('.sc-fixed').tap()
+    assert values(gases) == ['', '']
+    sliders.first.tap()
+    assert abs(float(values(gases)[0]) - 6) < 0.1 and values(gases)[1] == ''
+    gases.locator('input').first.fill('6.00')
+    sliders.last.press('Home')
+    gases.get_by_role('button', name='Increase B').tap()
+    assert values(gases) == ['6.01', '0.00']
+    gases.locator('input').last.fill('12.55')
+    expect(gases.locator('.sc-vessel-value').last).to_contain_text('Outside')
+    expect(gases.locator('.sc-vessel-value').first).to_contain_text('3.20 L')
+    sliders.last.press('Delete')
+    assert values(gases) == ['6.01', '']
+    # Silent form restoration comes from the player, with no input event.
+    gases.locator('input').last.evaluate('e => {e.value = "4.50"; e.readOnly = true}')
+    page.evaluate('window.imathasAssess.init()')
+    expect(sliders.last).to_have_attribute('aria-valuetext', '4.50 L')
+    expect(sliders.last).to_have_attribute('aria-disabled', 'true')
+    sliders.last.press('End')
+    sliders.first.press('Home')
+    assert values(gases) == ['0.00', '4.50']
+
+    amounts = page.locator('#amounts')
+    amount = amounts.locator('input').first
+    warning = amounts.locator('.sc-note').first
+    amount.fill('2')
+    expect(warning).to_contain_text('Outside')
+    assert values(amounts) == ['2', '']
+    amount.fill('0.13000')
+    expect(warning).to_have_text('')
+    amounts.get_by_role('slider').first.press('ArrowRight')
+    assert values(amounts) == ['0.13001', '']
+    amount.fill('-1')
+    expect(warning).to_contain_text('Outside')
+    amounts.get_by_role('slider').first.press('Delete')
+    expect(warning).to_have_text('')
+    assert values(amounts) == ['', '']
+
+    powers = page.locator('#powers')
+    powers.get_by_role('slider').first.press('End')
+    powers.get_by_role('slider').last.press('ArrowUp')
+    powers.get_by_role('button', name='Decrease Amount · Exponent').tap()
+    powers.get_by_role('button', name='Set to zero · Volume').tap()
+    assert values(powers) == ['9.999', '-1', '1.1', '0']
+    expect(powers.locator('.sc-note sup')).to_have_text(['-1', '0'])
+    powers.get_by_role('button', name='Clear Volume · Exponent').tap()
+    powers.locator('input').first.fill('1.234')
+    powers.get_by_role('button', name='Increase Amount · Coefficient').click()
+    assert values(powers) == ['1.235', '-1', '1.1', '']
+    powers.locator('input').first.evaluate('e => e.disabled = true')
+    expect(powers.get_by_role('button', name='Increase Amount · Coefficient')).to_be_disabled()
+    powers.get_by_role('button', name='Increase Amount · Exponent').click()
+    assert values(powers) == ['1.235', '0', '1.1', '']
+
+    counts = page.locator('#counts')
+    expect(counts.locator('.sc-fixed')).to_have_count(3)
+    counts.get_by_role('button', name='Increase H atoms').tap()
+    assert values(counts) == ['', '1']
+    counts.locator('input').first.fill('2')
+    expect(counts.locator('.sc-readout')).to_have_text(['2', '1'])
+
+    wet = page.locator('#collection')
+    wet.locator('.sc-wet-gas').tap()
+    assert values(wet) == ['']
+    wet.locator('.sc-surface').tap()
+    assert abs(float(values(wet)[0]) - 100) < 0.5
+    wet.locator('.sc-surface').press('Home')
+    assert values(wet) == ['80.0']
+    wet.locator('.sc-precision summary').click()
+    wet.locator('input').fill('105.3')
+    expect(wet.locator('.sc-surface')).to_have_attribute('aria-valuetext', '105.3 kPa')
+    expect(wet.locator('.sc-wet-gas strong')).to_have_text(['95 kPa', '2.0 kPa'])
+
+
 def aqueous(page):
     cooling = page.locator('#cooling')
     scale = cooling.get_by_role('slider')
@@ -388,9 +498,9 @@ def run(page, path, student):
         form.innerHTML = html;
         return [...new FormData(form)];
     }""", fixture())
-    expect(page.locator('.sc-model')).to_have_count(23)
+    expect(page.locator('.sc-model')).to_have_count(28)
     expect(page.locator('#invalid .sc-model')).to_have_count(0)
-    expect(page.locator('#invalid input:visible')).to_have_count(11)
+    expect(page.locator('#invalid input:visible')).to_have_count(16)
     page.evaluate('window.imathasAssess.init()')
     assert page.evaluate("[...new FormData(document.querySelector('form'))]") == initial
     expect(page.locator('script[src*="stemchemistry"]')).to_have_count(1)
@@ -399,6 +509,7 @@ def run(page, path, student):
     equations(page)
     structures(page)
     gases(page)
+    stoichiometry(page)
     aqueous(page)
     for width in (1280, 320):
         page.set_viewport_size({'width': width, 'height': 960})

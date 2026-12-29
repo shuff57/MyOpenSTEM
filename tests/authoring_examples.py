@@ -17,6 +17,7 @@ FORMATS = {'number': 'Number', 'multans': 'Select all that apply', 'multipart': 
 # Only fill in the context the writer supplies. Keep the named guide blocks intact.
 SETUP = {
     'response-tools': '', 'balance': '', 'geometry': '', 'piston': '',
+    'gas-volumes': '', 'amounts': '', 'scientific': '', 'gas-formula': '', 'gas-collection': '',
     'solubility': '', 'dilution': '', 'reagent': '', 'buret': '', 'indicator': '',
     'statistic': '$tailIndex = 1\n$mean = 103\n$mu0 = 100\n$n = 25\n$sigma = 10',
     'df': '$anstypes = array("number","number")\n$answer = array(15,1.753)\n$abstolerance = array(0.5,0.0005)',
@@ -75,7 +76,8 @@ def writer_examples():
     assert blocks['qtext'].keys() == SETUP.keys()
     assert blocks['control'].keys() == {'statistic', 'planning', 'counts', 'sampling', 'grouped', 'link', 'coverage', 'response-tools',
                                          'balance', 'geometry', 'piston', 'solubility', 'dilution',
-                                         'reagent', 'buret', 'indicator'}
+                                         'reagent', 'buret', 'indicator', 'gas-volumes', 'amounts',
+                                         'scientific', 'gas-formula', 'gas-collection'}
     for name, setup in SETUP.items():
         control = setup + '\n' + blocks['control'].get(name, '')
         yield 'writer-' + name, 'multipart', control, blocks['qtext'][name]
@@ -118,6 +120,11 @@ def check_markup(name, qtype, control, prompt):
         'buret': "div[@class='stem-chem'][@data-kind='buret'][@data-initial]",
         'indicator': "div[@class='stem-chem'][@data-kind='indicator'][@data-observations]",
         'piston': "div[@class='stem-chem'][@data-kind='piston']/div[@class='stem-axis'][@data-step]",
+        'gas-volumes': "div[@class='stem-chem'][@data-kind='gas-volumes'][@data-initial][@data-conditions]",
+        'amounts': "div[@class='stem-chem'][@data-kind='quantities'][@data-max][@data-units]",
+        'scientific': "div[@class='stem-chem'][@data-kind='quantities'][@data-format='scientific'][@data-precision='3|2']",
+        'gas-formula': "div[@class='stem-chem'][@data-kind='gas-formula'][@data-volumes][@data-elements]",
+        'gas-collection': "div[@class='stem-chem'][@data-kind='gas-collection'][@data-mixture][@data-vapor]",
         'response-tools': "div[@class='stem-responses']/p/span[@class='stem-entry'][@data-mode='probability']",
         'interval': "div[@class='stem-interval'][@data-step]",
         'estimate': "div[@class='stem-interval'][@data-mode='estimate']",
@@ -204,6 +211,9 @@ def grade(examples):
         keys = (work / 'review/keys.txt').read_text(encoding='utf-8')
         check_teacher_results(keys)
         for name, expected in [('balance', [2, 1, 2]), ('geometry', [3, 1, 4]), ('piston', [3]),
+                               ('gas-volumes', [5.60, 5.60 / 2]), ('gas-formula', [1, 3]),
+                               ('amounts', [0.175, 0.175 / 2]), ('scientific', [2.4, -2, 6, -1]),
+                               ('gas-collection', [97.4]),
                                ('solubility', [24, 10, 14]), ('dilution', [50, 200]),
                                ('reagent', [15]), ('buret', [12.54, 12.52])]:
             assert [float(row.split('|')[-1]) for row in keys.splitlines()
