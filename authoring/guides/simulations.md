@@ -253,7 +253,9 @@ $abstolerance[0] = 0.005
 
 ```qtext sampling
 <p>Drying times are normal with mean $mu minutes and standard deviation $sigma minutes.
-  Consider independent random samples of size $n. Predict first, then explore.</p>
+  Consider independent random samples of size $n. Enter your prediction first.
+  As an optional check, simulate 100 samples and compare the standard deviation
+  of the 100 sample means with your prediction.</p>
 <div class="stem-sampling" data-mean="$mu" data-sd="$sigma" data-n="$n" data-step="0.01">
   <div>Standard error of the sample mean in minutes, to 2 decimal places. $answerbox[0]</div>
 </div>
@@ -318,7 +320,7 @@ For a prediction give x and ask for a response in y units.
 
 ```qtext residual
 <p>A model predicts $fit minutes for a trip that took $actual minutes.
-Find the residual in minutes.</p>
+Find the residual (observed time minus predicted time) in minutes.</p>
 <div class="stem-axis" data-precision="1" data-orientation="vertical"
   data-min="-10" data-max="10" data-step="0.1" data-label="Residual" data-marker="0">
   <div>Residual, to one decimal place $answerbox[0]</div>

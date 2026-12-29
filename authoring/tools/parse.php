@@ -5,12 +5,47 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 
+// The shell wrappers check live source evidence on the host. The engine has no
+// access to that evidence, so bind this invocation to exactly the mounted inputs.
+// This digest detects a file swap. It is not an approval or a substitute for the gate.
+function seedRequirePreflight(string $work): void {
+    $path = "$work/book.json";
+    $config = is_file($path) ? json_decode(file_get_contents($path), true) : [];
+    $managed = str_contains((string)realpath($work) . '/', '/banks/')
+        || (is_array($config) && array_key_exists('text_gate', $config));
+    if (!$managed) return;
+    if (!is_array($config['text_gate'] ?? null)) {
+        throw new RuntimeException('HOLD: unbound book workspace');
+    }
+    if (!hash_equals(seedInputDigest($work), (string)getenv('STEM_PREFLIGHT_INPUT'))) {
+        throw new RuntimeException('HOLD: use the wrapper to recheck the current built page and verification evidence');
+    }
+}
+
+function seedInputDigest(string $work): string {
+    $files = ["$work/manifest.tsv", ...glob("$work/q/*.q"), ...glob("$work/probes/*.json")];
+    if (is_file("$work/book.json")) $files[] = "$work/book.json";
+    if (is_file("$work/groups.tsv")) $files[] = "$work/groups.tsv";
+    sort($files, SORT_STRING);
+    $hash = hash_init('sha256');
+    foreach ($files as $file) {
+        if (is_link($file) || !is_file($file)) throw new RuntimeException('HOLD: missing or unsafe input');
+        hash_update($hash, substr($file, strlen($work) + 1) . "\0" . hash_file('sha256', $file) . "\n");
+    }
+    return hash_final($hash);
+}
+
 function seedBook(string $work): array {
     $book = json_decode((string)file_get_contents("$work/book.json"), true);
-    foreach (['slug', 'book', 'chapter', 'attribution'] as $k) {
-        if (empty($book[$k])) {
+    foreach (['slug', 'book', 'attribution'] as $k) {
+        if (!is_string($book[$k] ?? null) || trim($book[$k]) === '') {
             throw new RuntimeException("book.json needs $k");
         }
+    }
+    // Chapter 0 is a real chapter, as is the string "0" in an edited manifest.
+    if ((!is_string($book['chapter'] ?? null) && !is_int($book['chapter'] ?? null))
+        || !preg_match('/^(?:[0-9]+|[A-Z])$/D', (string)$book['chapter'])) {
+        throw new RuntimeException('book.json needs chapter (number or appendix letter)');
     }
     return $book;
 }
@@ -26,8 +61,18 @@ function seedLibraryLabel(string $name): string {
 
 function seedManifest(string $work): array {
     $out = [];
-    foreach (file("$work/manifest.tsv", FILE_IGNORE_NEW_LINES) as $line) {
-        [$id, $section, $title] = explode("\t", $line);
+    $rows = file("$work/manifest.tsv", FILE_IGNORE_NEW_LINES);
+    if ($rows === false) {
+        throw new RuntimeException('Cannot read manifest.tsv');
+    }
+    foreach ($rows as $i => $line) {
+        [$id, $section, $title] = explode("\t", $line, 3) + [1 => '', 2 => ''];
+        if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9_.-]*$/D', $id) || trim($section) === '' || trim($title) === '') {
+            throw new RuntimeException('Invalid manifest.tsv row ' . ($i + 1));
+        }
+        if (isset($out[$id])) {
+            throw new RuntimeException("Duplicate manifest.tsv ID $id on row " . ($i + 1));
+        }
         $out[$id] = ['section' => $section, 'title' => $title];
     }
     return $out;
@@ -52,6 +97,11 @@ function seedResources(string $resources): string {
     return implode('~~', $links);
 }
 
+const SEED_PART_TYPES = [
+    'number', 'calculated', 'choices', 'multans', 'matching', 'string', 'essay',
+    'numfunc', 'interval', 'calcinterval', 'chemeqn',
+];
+
 function seedParse(string $file, array $manifest): array {
     $id = basename($file, '.q');
     $text = str_replace("\r", '', file_get_contents($file));
@@ -63,6 +113,9 @@ function seedParse(string $file, array $manifest): array {
         }
         if (in_array($m[1], ['CONTROL', 'QTEXT', 'SOLUTION', 'RESOURCES', 'BOOK'], true)) {
             throw new RuntimeException("use a === {$m[1]} block");
+        }
+        if (isset($q[$m[1]])) {
+            throw new RuntimeException("duplicate header {$m[1]}");
         }
         $q[$m[1]] = trim($m[2]);
     }
@@ -84,11 +137,11 @@ function seedParse(string $file, array $manifest): array {
     if ($q['ID'] !== $id || !isset($manifest[$id])) {
         throw new RuntimeException('ID must equal the file name and be listed in manifest.tsv');
     }
-    if (!in_array($q['TYPE'], ['number', 'calculated', 'choices', 'multans', 'matching', 'string', 'essay', 'multipart'], true)) {
+    if ($q['TYPE'] !== 'multipart' && !in_array($q['TYPE'], SEED_PART_TYPES, true)) {
         throw new RuntimeException("unsupported TYPE {$q['TYPE']}");
     }
-    $n = preg_match_all('/^\s*\$v\s*=\s*rand\(\s*0\s*,\s*(\d+)\s*\)/m', $q['CONTROL'], $m);
-    if ($n !== 1) {
+    $n = preg_match_all('~^[ \t]*\$v\s*=\s*rand\(\s*0\s*,\s*(\d+)\s*\)[ \t]*;?[ \t]*(?://.*)?$~m', $q['CONTROL'], $m);
+    if ($n !== 1 || preg_match_all('/^\s*\$v\s*=(?!=)/m', $q['CONTROL']) !== 1) {
         throw new RuntimeException('CONTROL needs exactly one line: $v = rand(0,N)');
     }
     $q['versions'] = (int)$m[1][0] + 1;
@@ -115,6 +168,12 @@ function seedParse(string $file, array $manifest): array {
     if (str_contains($q['CONTROL'], '$showanswer')) {
         throw new RuntimeException('do not set $showanswer');
     }
+    if (preg_match('/(?<!\\\\)\$(?:answers?|showanswer|solution|matchlist)\b/i', $q['QTEXT'])) {
+        throw new RuntimeException('QTEXT must not interpolate a key or solution');
+    }
+    if (preg_match('~<(?:style|link)\b~i', $q['QTEXT'])) {
+        throw new RuntimeException('QTEXT cannot add a stylesheet to the student prompt');
+    }
     $q['SOLUTION'] ??= '';
     if (preg_match('/\$(?:answerbox|hintloc|showanswerloc)\b/', $q['SOLUTION'])) {
         throw new RuntimeException('SOLUTION cannot contain response or hint placeholders');
@@ -140,11 +199,14 @@ function seedParse(string $file, array $manifest): array {
     // A part per row of a plot: the count changes with the version, so the checker asks the app what it drew.
     $q['dynamic'] = $q['TYPE'] === 'multipart' && preg_match('/^\s*\$anstypes\[\$\w+\]\s*=/m', $q['CONTROL']) === 1;
     if ($q['TYPE'] === 'multipart' && !$q['dynamic']) {
-        if (!preg_match('/^\s*\$anstypes\s*=\s*(?:array\()?([^)\n]*)\)?\s*$/m', $q['CONTROL'], $m)) {
+        if (!preg_match('~^[ \t]*\$anstypes\s*=\s*(?:array\()?([^)\n;]+?)\)?[ \t]*;?[ \t]*(?://.*)?$~m', $q['CONTROL'], $m)) {
             throw new RuntimeException('multipart needs $anstypes = array("...") on one line, literal types');
         }
         preg_match_all('/[a-z]+/', $m[1], $t);
         $q['anstypes'] = $t[0];
+        if (!$q['anstypes'] || array_diff($q['anstypes'], SEED_PART_TYPES)) {
+            throw new RuntimeException('multipart needs supported literal part types');
+        }
     }
     return $q;
 }
