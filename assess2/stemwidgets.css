@@ -1509,6 +1509,11 @@ html.stemui .question .stem-work table.stem-contingency th small {
   html.stemui .question .stem-work table.stem-contingency tr > * { padding: 6px 4px; }
   html.stemui .question .stem-work table.stem-contingency td :is(input[type=text], .mq-editable-field) { width: 5.5em !important; }
 }
+@media screen and (max-width: 374px) {
+  /* Leave room for the row heading alongside three answer fields. */
+  html.stemui .question .stem-work table.stem-contingency:has(tr > :nth-child(4):last-child)
+    td :is(input[type=text], .mq-editable-field) { width: 4em !important; }
+}
 
 html.stemui .question .stem-options ul.nomark.stem-cards:not(.stem-chips) {
   display: grid;
