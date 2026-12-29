@@ -133,12 +133,99 @@ class TextGateTest(GateFixture):
                     preflight.page_identity(path, f'<h1>{title}</h1>'.encode(), '10.3', review)
         for title in ['10.3 Chapter Review', '10.3 Chapter 10 Review', '10.3 Review']:
             preflight.page_identity(path, f'<h1>{title}</h1>'.encode(), '10.3', True)
+        preflight.page_identity(path, b'<h1>10.3 Review of Functions</h1>', '10.3', False)
+        with self.assertRaises(preflight.Hold):
+            preflight.page_identity(path, b'<h1>10.3 Review of Functions</h1>', '10.3', True)
+        with self.assertRaisesRegex(preflight.Hold, 'filename'):
+            preflight.page_identity(self.root / '11.2 Synthetic.html', b'<h1>10.3 Topic</h1>', '10.3', False)
         self.rows[0]['components']['chapter_review'] = self.decision(self.rows[0], 1)
         self.pin()
         self.check_hold('mixed review')
         self.rows[0]['components'].pop('chapter_review')
         self.publish_fixture()
         self.check_hold('mixed review')
+
+    def test_nested_review_key_and_list_cannot_become_prompt_material(self):
+        row = self.add_review()
+        page = Path(row['page'])
+        for tail in ['<div><h2>Answer key</h2><p><b>1.</b> PRIVATE</p><table></table></div>',
+                     '<ol start="2"><li>Separate item</li></ol>']:
+            page.write_text('<main><h1>Chapter 10 Review</h1><p><b>1.</b> Prompt</p>' + tail + '</main>')
+            self.pin()
+            with self.assertRaisesRegex(ValueError, 'nested review|numbered list'):
+                self.selected('review-10:chapter_review')
+
+    def semantic_fixture(self):
+        """Anonymous renderer layout. Numbered rubrics exercise isolated selection and ordering."""
+        math = (r'<span class="equation"><span class="katex"><span class="katex-mathml"><math><semantics>'
+                r'<mi>duplicateMath</mi><annotation encoding="application/x-tex">\sqrt{u^2+r}</annotation>'
+                r'</semantics></math></span><span class="katex-html" aria-hidden="true">duplicateHTML</span></span></span>')
+        graph = ('<figure class="graph"><svg role="img" aria-labelledby="title info"><title id="title">Synthetic</title>'
+                 '<desc id="info">Point labels in table</desc></svg><figcaption>Diagram</figcaption>'
+                 '<div class="visually-hidden"><table><tr><th>Label</th><td>Datum</td></tr></table></div></figure>')
+        solution = '<details class="solution"><summary>Explanation</summary><p>PRIVATE</p>' + graph + '</details>'
+        page = ['<main><h1>10.1 Review of Functions</h1><article class="reading">'
+                '<section class="inv-panel">EXCLUDED</section><section class="definition">Definition'
+                '<details class="solution values">PRIVATE</details></section>']
+        for i in range(5):
+            page.append(f'<section class="example"><h3 class="example-title">Example 10.1.{2*i+1}: Synthetic</h3>'
+                        '<p>Example task <span hidden>PRIVATE</span><span style="display:/*comment*/none">PRIVATE</span>'
+                        + math + '</p>' + solution + '</section>')
+            page.append(f'<section class="try-it-now"><h3 class="try-it-now-title">Try It Now 10.1.{2*i+2}</h3>'
+                        '<p>Trial</p>' + graph + solution + '</section>')
+        page.append('<section class="problems"><h2>Problem Set 10.1</h2>')
+        for i in range(1, 9):
+            page.append(f'<article class="problem" id="problem-{i}"><h3 class="eyebrow">Practice 10.1.{i}</h3>'
+                        '<p>Practice task</p>' + solution + '</article>')
+        page.append('</section></article></main>')
+        row = self.rows[0]
+        row['components'] = {name: self.decision(row, count)
+                             for name, count in [('examples', 5), ('tins', 5), ('problems', 8)]}
+        path = Path(row['page'])
+        path.write_text(''.join(page))
+        self.pin()
+        return path
+
+    def test_semantic_reader_preserves_numbering_math_and_figure_roles(self):
+        self.semantic_fixture()
+        work = self.prepare()
+        expected = [f'10.1-{("ex" if i % 2 else "tin")}{i:02d}' for i in range(1, 11)]
+        expected.extend(f'10.1-p{i:02d}' for i in range(1, 9))
+        self.assertEqual(list(brief.manifest(work)), expected)
+        ledger = json.loads((work / 'inventory.json').read_text())
+        self.assertEqual([a['role'] for a in ledger['items'][1]['figures']], ['prompt', 'answer'])
+        self.assertTrue(all(row['solutions'] == 1 for row in ledger['items']))
+        self.assertNotIn('PRIVATE', '\n'.join(brief.plan_brief(work, '10.1')[1]))
+        self.assertNotIn('PRIVATE', (work / 'concepts/10.1.md').read_text())
+        trial = (work / 'items/10.1-tin02.md').read_text().split('## Book answer')[0]
+        self.assertIn('Point labels in table', trial)
+        self.assertIn('| Label | Datum |', trial)
+        item = (work / 'items/10.1-ex01.md').read_text()
+        self.assertEqual(item.count(r'\sqrt{u^2+r}'), 1)
+        self.assertNotIn('duplicate', item)
+        self.assertNotIn('PRIVATE', item.split('## Book answer')[0])
+        self.assertNotIn('Point labels', item.split('## Book answer')[0])
+        for component, prefix, count in [('examples', 'ex', 5), ('tins', 'tin', 5), ('problems', 'p', 8)]:
+            selected = self.selected('10.1:' + component)
+            ids = list(brief.manifest(selected))
+            self.assertEqual(len(ids), count)
+            self.assertTrue(all(name.startswith('10.1-' + prefix) for name in ids))
+            self.assertNotIn('EXCLUDED', '\n'.join(brief.plan_brief(selected, '10.1')[1]))
+
+    def test_semantic_reader_rejects_foreign_or_malformed_components(self):
+        path = self.semantic_fixture()
+        source = path.read_text()
+        for old, new in [('Problem Set 10.1', 'Problem Set 10.2'), ('Practice 10.1.1', 'Practice 10.10.1'),
+                         ('problem-2', 'problem-20'), ('<h3 class="eyebrow">', '<h3>'),
+                         ('Try It Now 10.1.2', 'Example 10.1.2'), ('Try It Now 10.1.2', 'Try It Now 10.2.2'),
+                         ('<h3 class="try-it-now-title">', '<h3 class="example-title">'),
+                         ('<article class="problem"', '<article class="try-it-now"')]:
+            with self.subTest(old=old, new=new):
+                path.write_text(source.replace(old, new, 1))
+                self.pin()
+                with self.assertRaises(ValueError):
+                    self.prepare()
+        self.assertFalse((self.root / 'banks').exists())
 
     def test_review_answer_table_cannot_supply_a_prompt_or_a_concept(self):
         row = self.add_review()

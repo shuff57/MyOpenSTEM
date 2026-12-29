@@ -121,7 +121,15 @@ def solution(node):
 
 
 def exercise(node):
-    return any(node.has(c) for c in ('example', 'problem', 'problem-set', 'inv-panel', 'collaborative-exercise'))
+    return any(node.has(c) for c in ('example', 'try-it-now', 'problem', 'problem-set', 'problems',
+                                     'inv-panel', 'collaborative-exercise'))
+
+
+def hidden(node):
+    style = re.sub(r'/\*.*?\*/', '', node.attrs.get('style') or '', flags=re.S)
+    return ('hidden' in node.attrs or node.has('hidden') or
+            (node.attrs.get('aria-hidden') or '').strip().lower() == 'true' or
+            re.search(r'(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*(?:hidden|collapse))\b', style, re.I))
 
 
 def answer_heading(node):
@@ -140,14 +148,24 @@ def visible_material(root):
 def plain(node):
     if isinstance(node, str):
         return node
+    if hidden(node):
+        return ''
     return ''.join(plain(kid) for kid in node.kids)
 
 
 def text(node, hide_answers=False):
     if isinstance(node, str):
         return re.sub(r'\s+', ' ', node)
-    if hide_answers and solution(node):
+    if (hide_answers and solution(node)) or (hidden(node) and not solution(node)):
         return ''
+    if node.has('katex'):
+        # KaTeX includes both an accessible MathML representation and an HTML
+        # drawing. Keep the single original formula, including grouping and powers.
+        labels = [plain(k).strip() for k in node.walk()
+                  if k.tag == 'annotation' and k.attrs.get('encoding') == 'application/x-tex']
+        if len(labels) == 1 and labels[0]:
+            return r'\(' + labels[0] + r'\)'
+        return '[UNRESOLVED: missing or ambiguous formula annotation]'
     if node.has('cs-run'):
         # bookSHelf embeds editable source, a highlighting copy, UI controls and output.
         source = next((n for n in node.walk() if n.tag == 'textarea' and n.has('cs-input')), None)
@@ -159,7 +177,8 @@ def text(node, hide_answers=False):
     if node.tag in ('img', 'svg'):
         alt = node.attrs.get('alt') or node.attrs.get('aria-label')
         if not alt and node.tag == 'svg':
-            alt = next((plain(k) for k in as_nodes(node) if k.tag in ('title', 'desc')), '')
+            alt = ' '.join(dict.fromkeys(plain(k).strip() for k in as_nodes(node)
+                                        if k.tag in ('title', 'desc') and plain(k).strip()))
         if not alt:
             alt = 'UNRESOLVED: missing figure description'
         return f'\n[FIGURE: {alt}]\n'
@@ -211,8 +230,8 @@ def reference_index(pages):
         for n in visible_material(root):
             if n.tag not in ('table', 'figure', 'figcaption') and not n.has('def-figure'):
                 continue
-            if any(solution(p) or ('components' in row and exercise(p))
-                   for p in (*ancestors(n), *n.walk())):
+            if (hidden(n) or any(hidden(p) for p in ancestors(n)) or
+                    any(solution(p) or ('components' in row and exercise(p)) for p in (*ancestors(n), *n.walk()))):
                 continue
             if n.tag == 'table':
                 caption = next((kid for kid in as_nodes(n) if kid.tag == 'caption'), None)
@@ -258,6 +277,8 @@ def assets(nodes, *, answer=False):
     found = []
     for n in dict.fromkeys(n for node in nodes for n in node.walk()):
         if n.tag not in ('img', 'svg'):
+            continue
+        if hidden(n) or any(hidden(p) or p.has('katex') for p in ancestors(n)):
             continue
         item = dict(line=n.line, kind=n.tag, role='answer' if answer or any(solution(a) for a in ancestors(n)) else 'prompt',
                     description='UNRESOLVED:' not in text(n))
@@ -307,6 +328,8 @@ def make_item(row, nodes, kind, number, title, index, *, setup=(), answers=(), i
         issues.append('missing figure description')
     if 'UNRESOLVED: code editor' in prompt:
         issues.append('code editor has no source')
+    if any('UNRESOLVED: missing or ambiguous formula' in s for s in (prompt, *parts)):
+        issues.append('missing or ambiguous formula annotation')
     if re.search(r'\b(?:preceding|previous|above|below|from (?:problem|exercise)|in (?:problem|exercise) \d+)\b',
                  prompt, re.I):
         issues.append('verify dependent context and givens')
@@ -456,23 +479,66 @@ def supplemental(main, row, index, records, serials):
                                      issues=['verify inline prompt boundary and shared context']))
 
 
+def article_problems(group, row, index, records):
+    """The newer reader gives the group and each practice article a full, explicit number."""
+    section = row['section']
+    block = as_nodes(group)
+    if (group.tag != 'section' or group.has('problem-set') or
+            any(isinstance(k, str) and k.strip() for k in group.kids) or
+            len(block) < 2 or block[0].tag != 'h2' or
+            not re.fullmatch(rf'Problem Set\s+{re.escape(section)}[.:]?', line(text(block[0])), re.I)):
+        records.append(ambiguous(row, group, 'problem', 'expected a single matching problem set heading'))
+        return
+    for node in block[1:]:
+        kids = as_nodes(node)
+        if (node.tag != 'article' or not node.has('problem') or hidden(node) or not kids or
+                kids[0].tag != 'h3' or not kids[0].has('eyebrow') or sum(k.has('eyebrow') for k in kids) != 1):
+            records.append(ambiguous(row, node, 'problem', 'expected a numbered practice article'))
+            continue
+        match = re.fullmatch(rf'Practice\s+{re.escape(section)}\.([1-9]\d*)[.:]?', line(text(kids[0])), re.I)
+        if not match or (node.attrs.get('id', '').startswith('problem-') and node.attrs['id'] != 'problem-' + match[1]):
+            records.append(ambiguous(row, node, 'problem', 'practice heading disagrees with section or article ID'))
+            continue
+        if not any(clean(text(k, True)) for k in kids[1:]):
+            records.append(ambiguous(row, node, 'problem', 'practice article has no visible prompt'))
+            continue
+        if sum(solution(k) for k in kids[1:]) > 1:
+            records.append(ambiguous(row, node, 'problem', 'multiple solutions in a single practice article'))
+            continue
+        number = int(match[1])
+        records.append(make_item(row, [node], 'p', number, f'Problem Set {section}, Problem {number}', index))
+
+
 def page_items(main, row, index):
     records, concepts, serials = [], [], Counter()
     section = row['section']
     allowed = {COMPONENTS[c] for c in row.get('components', ())}
     for n in visible_material(main) if allowed else main.walk():
-        if n.tag in SKIP or any(solution(a) or a.tag in SKIP for a in ancestors(n)):
+        if n.tag in SKIP or hidden(n) or any(solution(a) or hidden(a) or a.tag in SKIP for a in ancestors(n)):
             continue
-        if n.has('example'):
+        if n.has('example') or n.has('try-it-now'):
             if allowed and not allowed.intersection(('ex', 'tin')):
                 continue
-            title = next((line(text(k)) for k in n.walk() if k.has('example-title')), '')
-            m = re.match(rf'(Example|Try It Now)\s+({SECTION})\.(\d+)\b', title, re.I)
+            separate = n.has('try-it-now')
+            if separate and allowed and 'tin' not in allowed:
+                continue
+            titles = [k for k in n.walk() if k.has('example-title') or k.has('try-it-now-title')]
+            title = line(text(titles[0])) if len(titles) == 1 else ''
+            m = re.match(rf'(Example|Try It Now)\s+({SECTION})\.(\d+)\b(?!\.\d)', title, re.I)
+            if separate and (n.tag != 'section' or n.has('example') or not m or m[1].lower() != 'try it now'
+                             or not titles[0].has('try-it-now-title') or titles[0].parent is not n or
+                             titles[0].tag != 'h3'):
+                records.append(ambiguous(row, n, 'tin', 'missing or inconsistent Try It Now heading'))
+                continue
             if m and m[2] == section:
                 kind = 'ex' if m[1].lower() == 'example' else 'tin'
                 if not allowed or kind in allowed:
                     require(not allowed or not any(exercise(p) for p in ancestors(n)),
                             f'{section}, line {n.line}: example inside a different exercise')
+                    if n.tag == 'section' and (titles[0].parent is not n or
+                                               not any(clean(text(k, True)) for k in as_nodes(n) if k is not titles[0])):
+                        records.append(ambiguous(row, n, kind, 'missing prompt or nested example heading'))
+                        continue
                     records.append(make_item(row, [n], kind, int(m[3]), title, index))
             elif title.startswith('Concepts in Practice'):
                 if allowed:
@@ -497,14 +563,17 @@ def page_items(main, row, index):
             if not any(solution(k) or (allowed and exercise(k)) for k in ancestors(n)) and not (
                     allowed and any(exercise(k) for k in n.walk())):
                 concepts.append(clean(text(n, True)))
-        elif n.has('problem-set'):
+        elif n.has('problem-set') or n.has('problems'):
             if not allowed or 'p' in allowed:
                 if allowed and (any(exercise(p) for p in ancestors(n)) or
-                                any(k.has('example') or k.has('inv-panel') or k.has('collaborative-exercise')
+                                any(k.has('example') or k.has('try-it-now') or k.has('inv-panel') or k.has('collaborative-exercise')
                                     for k in n.walk())):
                     raise ValueError(f'{section}: mixed exercise families inside problem set')
-                problem_items(n, row, index, records)
-        elif n.has('problem') and not any(p.has('problem-set') for p in ancestors(n)):
+                if n.has('problems'):
+                    article_problems(n, row, index, records)
+                else:
+                    problem_items(n, row, index, records)
+        elif n.has('problem') and not any(p.has('problem-set') or p.has('problems') for p in ancestors(n)):
             if not allowed or 'p' in allowed:
                 records.append(ambiguous(row, n, 'problem', 'problem outside a problem set'))
         elif allowed:
@@ -535,10 +604,18 @@ def built_review(main, row, index):
     A link to a PDF or a source file with no tasks on the page never becomes a review.
     """
     records = []
+    for n in main.walk():
+        if any(solution(p) for p in ancestors(n)):
+            continue
+        require(not (answer_heading(n) and n.parent is not main),
+                f"{row['section']}, line {n.line}: nested review answer key")
+        require(not (n.tag == 'ol' and n.parent is main),
+                f"{row['section']}, line {n.line}: numbered list needs explicit review boundaries")
     visible = [n for n in visible_material(main) if not any(solution(p) for p in ancestors(n))]
     sets = [n for n in visible if n.has('problem-set')]
     for node in visible:
-        require(not (node.has('example') or node.has('inv-panel') or node.has('collaborative-exercise')),
+        require(not (node.has('example') or node.has('try-it-now') or node.has('problems') or
+                     node.has('inv-panel') or node.has('collaborative-exercise')),
                 f"{row['section']}, line {node.line}: mixed exercise families in chapter review")
         in_group = any(p.has('problem-set') for p in ancestors(node))
         if node.has('problem') and not in_group:

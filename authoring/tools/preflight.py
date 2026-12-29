@@ -107,7 +107,7 @@ def selections(sections, components):
 
 def page_identity(path, raw, section, review):
     require(path.suffix.lower() in ('.htm', '.html'), 'page must be built HTML')
-    named = re.match(rf'({SECTION})(?=[_.-]|$)', path.name)
+    named = re.match(rf'({SECTION})(?=[ _.-]|$)', path.name)
     require(not named or named[1] == section, 'page filename disagrees with section')
     parser = PageHeading()
     parser.feed(raw.decode('utf-8-sig'))
@@ -118,6 +118,7 @@ def page_identity(path, raw, section, review):
     chapter = chapter_of(section)
     named_chapters = re.findall(r'\b(?:Chapter|Appendix)\s+(\d+|[A-Z])\b', title, re.I)
     if section.startswith('review-'):
+        require(review, 'unnumbered review cannot supply ordinary items')
         require(not heading and named_chapters == [chapter], 'unnumbered review heading disagrees with chapter')
     else:
         require(heading and heading[1] == section and not title[:heading.start()].strip(' #.:-'),
@@ -130,7 +131,11 @@ def page_identity(path, raw, section, review):
         require(re.match(dedicated, label, re.I) or label.casefold() == 'review',
                 'expected a dedicated built chapter review')
     else:
-        require(not re.search(r'\breview\b', title, re.I), 'review cannot authorize ordinary items')
+        # A lesson may review a topic. A review of a chapter, or a page
+        # whose only role is "review", cannot supply ordinary section items.
+        lesson = title[heading.end():].strip(' #.:-–—')
+        topical = re.match(r'Review\s+of\s+(?!(?:Chapter|Appendix)\b)\w', lesson, re.I)
+        require(topical or not re.search(r'\breview\b', lesson, re.I), 'review cannot authorize ordinary items')
 
 
 def positive_rows(root):
@@ -232,7 +237,7 @@ def verify_section(root, book, section, components):
             page_identity(path, raw, section, review)
             page = raw
         if field == 'source':
-            named = re.match(rf'({SECTION})(?=[_.-]|$)', path.name)
+            named = re.match(rf'({SECTION})(?=[ _.-]|$)', path.name)
             require(not named or named[1] == section, f'{target}: source filename disagrees with section')
             review_source = re.match(r'Chapter_(\d+)_Review\b', path.name, re.I)
             require(not review_source or (review and review_source[1] == chapter),
