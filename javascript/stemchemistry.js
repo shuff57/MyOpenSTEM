@@ -705,9 +705,9 @@ window.stemChemistry = function (ui) {
   }
 
 
-  /* Gas measurements. Only commit on pointer release, so a drag creates
+  /* Chemistry measurements. Only commit on pointer release, so a drag creates
    * one change for autosave. Keyboard edits use the same precision. */
-  function instrument(surface, svg, config, paint) {
+  function instrument(surface, svg, config, paint, dragTarget = surface) {
     let drag = null;
     surface.setAttribute('role', 'slider');
     surface.tabIndex = 0;
@@ -740,7 +740,7 @@ window.stemChemistry = function (ui) {
       paint(c, v === null ? null : clamp(v, c.lo, c.hi), display,
         !!show && (v === null || v < c.lo || v > c.hi));
     }
-    surface.addEventListener('pointerdown', e => {
+    dragTarget.addEventListener('pointerdown', e => {
       const c = config();
       if (e.button !== 0 || drag || locked(c.field)) { return; }
       const value = scale(e, c);
@@ -782,6 +782,29 @@ window.stemChemistry = function (ui) {
       e.stopPropagation();
     });
     return sync;
+  }
+
+  function adjustments(edit, config) {
+    const value = add(edit, 'output', 'sc-instrument-value');
+    const fine = group(edit, t('Fine adjustment'), 'sc-fine');
+    function stepBy(delta) {
+      const c = config();
+      const v = (read(c.field) ?? c.lo) + delta * c.step;
+      enter(c.field, clamp(v, c.lo, c.hi).toFixed(c.digits));
+    }
+    const minus = button(fine, '−', () => stepBy(-1));
+    const plus = button(fine, '+', () => stepBy(1));
+    const clear = button(fine, t('Clear'), () => enter(config().field, null), 'sc-clear');
+    return function (c, v, display) {
+      text(value, display);
+      label(value, c.title);
+      label(minus, t('Decrease') + ' ' + c.title);
+      label(plus, t('Increase') + ' ' + c.title);
+      label(clear, t('Clear') + ' ' + c.title);
+      minus.disabled = locked(c.field) || (v !== null && v <= c.lo);
+      plus.disabled = locked(c.field) || (v !== null && v >= c.hi);
+      clear.disabled = locked(c.field) || !c.field.value.trim();
+    };
   }
 
   function bar(svg, x, y, w, h, cls, r = 0) {
@@ -967,17 +990,8 @@ window.stemChemistry = function (ui) {
     const box = add(model, 'div', 'sc-instrument');
     const surface = add(box, 'div', 'sc-surface');
     const svg = svgFrame(surface, 340, 198, 'sc-apparatus');
-    const edit = add(box, 'div', 'sc-gas-edit');
-    const value = add(edit, 'div', 'sc-gas-value');
-    const groupB = group(edit, t('Fine adjustment'), 'sc-fine');
-    function stepBy(delta) {
-      const c = config();
-      const v = (read(c.field) ?? c.lo) + delta * c.step;
-      enter(c.field, clamp(v, c.lo, c.hi).toFixed(c.digits));
-    }
-    const minus = button(groupB, '−', () => stepBy(-1));
-    const plus = button(groupB, '+', () => stepBy(1));
-    const clear = button(groupB, t('Clear'), () => enter(numbers[active], null), 'sc-clear');
+    const edit = add(box, 'div', 'sc-instrument-edit');
+    const adjust = adjustments(edit, config);
     const exponent = scientific ? counter(edit, t('Exponent'), () => numbers[1], -99, 99) : null;
     const message = add(edit, 'div', 'sc-note');
     const cx = sample ? 221 : 170, cy = sample ? 133 : 151;
@@ -1017,18 +1031,12 @@ window.stemChemistry = function (ui) {
     const sync = instrument(surface, svg, config, (c, v, display, outside) => {
       text(caption, scientific ? t('Coefficient') : sample ? volumes[active] + ' mL' :
         data.initial ? t('Start') + ' ' + data.initial + ' ' + c.unit : t('Your prediction'));
-      text(value, display);
+      adjust(c, v, display);
       if (exponent) { exponent(); }
       tabs.forEach((b, j) => {
         pressed(b, j === active);
         b.classList.toggle('sc-answered', !!numbers[j].value.trim());
       });
-      label(minus, t('Decrease') + ' ' + c.title);
-      label(plus, t('Increase') + ' ' + c.title);
-      label(clear, t('Clear') + ' ' + c.title);
-      minus.disabled = locked(c.field) || (v !== null && v <= c.lo);
-      plus.disabled = locked(c.field) || (v !== null && v >= c.hi);
-      clear.disabled = locked(c.field) || !c.field.value.trim();
       let note = t('Use arrow keys to adjust. Type below for exact entry.');
       if (scientific) {
         const power = integer(numbers[1], -99, 99);
@@ -1054,8 +1062,315 @@ window.stemChemistry = function (ui) {
     return sync;
   }
 
+  /* A vertical scale always sets the requested quantity. The neighboring
+   * readings are givens or the student's own entries, never a computed key. */
+  function measureScale(svg, c, v) {
+    const x = 242, y = 32, width = 26, height = 152;
+    const bottom = y + height;
+    const at = v === null ? null : bottom - height * v / c.hi;
+    word(svg, x + width / 2, 18, c.unit);
+    bar(svg, x, y - 4, width, height + 8, 'sc-glass', 6);
+    if (at !== null && v > 0) {
+      bar(svg, x + 2, at, width - 4, bottom - at + 2, 'sc-fill', 2);
+      line(svg, x + 2, at, x + width - 2, at, 'sc-meniscus');
+    }
+    for (let j = 0; j <= 20; j++) {
+      const ty = bottom - height * j / 20;
+      line(svg, x + width + 2, ty, x + width + (j % 5 ? 8 : 15), ty);
+      if (j % 10 === 0) {
+        word(svg, x + width + 19, ty + 5, +(c.hi * j / 20).toFixed(6), 'start');
+      }
+    }
+    const handle = at ?? y + height / 2;
+    const cls = at === null ? 'sc-unset' : 'sc-cool';
+    draw(svg, 'path', {d:'M210 ' + (handle - 13) + ' h16 l13 13 -13 13 h-16 q-5 0 -5 -5 v-16 q0 -5 5 -5Z', class:cls});
+    for (const dy of [-3, 3]) { line(svg, 213, handle + dy, 224, handle + dy, 'sc-handle'); }
+    if (at === null) { word(svg, x + width / 2, 209, t('Unset')); }
+  }
+
+  // A student sets the mass independently of water level. Dots and crystals
+  // are qualitative, with no conversion from water mass to solution volume.
+  function beaker(svg, x, dissolved, solid, hi) {
+    const glass = draw(svg, 'g', {transform:'translate(' + x + ',49)'});
+    draw(glass, 'path', {d:'M-38 1 H35 L44 -6 H-41Z', class:'sc-rim'});
+    bar(glass, -37, 0, 74, 118, 'sc-glass', 7);
+    draw(glass, 'path', {d:'M-35 29 Q0 35 35 29 V110 Q35 116 29 116 H-29 Q-35 116 -35 110Z', class:'sc-water'});
+    draw(glass, 'path', {d:'M-35 29 Q0 35 35 29', class:'sc-waterline'});
+    for (let k = 0; k < 8; k++) { line(glass, -36, 99 - 11*k, k % 2 ? -29 : -24, 99 - 11*k); }
+    const grains = solid > 0 ? Math.ceil(solid / hi * 24) : 0;
+    const dots = dissolved > 0 ? Math.ceil(dissolved / hi * 31) : 0;
+    for (let k = 0; k < dots; k++) {
+      const index = k * 13 % 35;
+      draw(glass, 'circle', {cx:-19 + index % 5 * 11 + (index % 3),
+        cy:40 + Math.floor(index / 5) * (10.5 - Math.ceil(grains / 8) * 1.25), r:2.65, class:'sc-cool'});
+    }
+    for (let k = 0; k < grains; k++) {
+      const row = Math.floor(k / 8);
+      const left = -29 + (k * 3 % 8) * 8 + (row % 2) * 3;
+      draw(glass, 'path', {d:'M' + left + ' ' + (107 - row * 7) + ' l4 4 -4 4 -4 -4Z', class:'sc-warm'});
+    }
+    line(glass, 30, 9, 30, 107, 'sc-reflection');
+  }
+
+  function soluteScene(svg, data, c, values, active) {
+    const [a, b, crystals] = values;
+    if (data.mode === 'cooling' || data.mode === 'seed') {
+      const cooling = data.mode === 'cooling';
+      const temps = list(data.temperatures);
+      word(svg, 57, 27, cooling ? temps[0] + ' °C' : t('Before'));
+      word(svg, 152, 27, cooling ? temps[1] + ' °C' : t('After'));
+      beaker(svg, 57, cooling ? a : Math.min(+data.added, c.hi), null, c.hi);
+      beaker(svg, 152, cooling ? b : a, cooling ? crystals : b, c.hi);
+      const x = cooling && active === 0 ? 57 : 152;
+      line(svg, x - 34, 175, x + 34, 175, 'sc-active-vessel');
+    } else {
+      const split = data.mode === 'split';
+      const more = !split && active === 1;
+      word(svg, 103, 27, split ? t('At equilibrium') : more ? t('Extra solute') : t('At the limit'));
+      beaker(svg, 103, more ? b : a, split ? b : null, c.hi);
+    }
+    word(svg, 105, 198, data.water + ' g ' + t('water'));
+  }
+
+  // Draw the two fixed buret readings on scales increasing downwards.
+  // The student's prediction uses a separate volume scale increasing upwards.
+  function buretScene(svg, initial, final) {
+    [initial, final].forEach((reading, i) => {
+      const x = i ? 149 : 55;
+      word(svg, x, 18, i ? t('Final') : t('Initial'));
+      bar(svg, x - 12, 27, 24, 135, 'sc-glass', 3);
+      const y = 32 + 116 * Number(reading) / 50;
+      draw(svg, 'path', {d:'M' + (x - 10) + ' ' + (y - 3) + ' q10 6 20 0 V160 h-20Z', class:'sc-fill'});
+      for (let j = 0; j <= 10; j++) {
+        const ty = 32 + 11.6*j;
+        line(svg, x - 12, ty, x - (j % 2 ? 5 : 1), ty);
+        if (j % 5 === 0) { word(svg, x - 17, ty + 4, j * 5, 'end'); }
+      }
+      draw(svg, 'path', {d:'M' + (x - 11) + ' ' + (y - 3) + ' q11 6 22 0', class:'sc-waterline'});
+      draw(svg, 'path', {d:'M' + (x + 13) + ' ' + y + ' l11 -6 v12Z', class:'sc-warm'});
+      bar(svg, x - 4, 162, 8, 17, 'sc-core', 2);
+      bar(svg, x - 13, 165, 26, 6, 'sc-cool', 2);
+      word(svg, x, 200, reading + ' mL');
+    });
+  }
+
+  // The neck and taper here show the shape of the flask. The calibrated
+  // scale alongside it is the precise volume control.
+  function flask(svg, x, y, fill, liquid, swirl) {
+    const g = draw(svg, 'g', {transform:'translate(' + x + ' ' + y + ')'});
+    const profile = 'M-14 0 V44 L-47 106 Q-54 120 -39 120 H39 Q54 120 47 106 L14 44 V0 Z';
+    draw(g, 'path', {d:profile, class:'sc-glass'});
+    if (fill > 0) {
+      // Cross sections in the tapered portion are circular. Invert the
+      // frustum volume so equal changes near the top move the level farther.
+      const radius = Math.cbrt(46**3 - fill * (46**3 - 13**3));
+      const top = 44 + (radius - 13) * 62 / 33;
+      const r = radius.toFixed(2);
+      draw(g, 'path', {d:'M-' + r + ' ' + top + ' q' + r + ' 5 ' + (radius * 2) +
+        ' 0 L45 106 Q51 118 38 118 H-38 Q-51 118 -45 106Z', class:liquid});
+      if (swirl) {
+        draw(g, 'path', {d:'M-26 96 Q-2 106 18 90 Q35 78 7 81 Q-11 83 1 89', class:'sc-streak ' + swirl});
+      }
+    }
+    bar(g, -18, -4, 36, 7, 'sc-glass', 3);
+    line(g, -14, 18, 14, 18, 'sc-mark');
+    line(g, -34, 95, -15, 58, 'sc-reflection');
+    for (let n = 0; n < 4; n++) { line(g, 19 + 5*n, 63 + 10*n, 11 + 5*n, 63 + 10*n); }
+  }
+
+  function volumeScene(svg, data, c, v, active) {
+    const reagent = data.kind === 'reagent';
+    const water = data.mode === 'water' || (data.mode === 'mix' && active === 1);
+    const fraction = v === null ? 0 : v / c.hi;
+    const liquid = water ? 'sc-water' : 'sc-fill';
+    // Show only the quantity being entered. Do not add the proposed stock
+    // and water volumes or fill the other response from their difference.
+    word(svg, 101, 24, reagent ? data.reagent : water ? t('Water') :
+      data.mode === 'final' ? t('Solution') : t('Stock'));
+    flask(svg, 101, 49, fraction, liquid);
+    if (v === null) {
+      word(svg, 101, 147, '?');
+    } else if (v === 0) {
+      word(svg, 101, 147, '0');
+    }
+    line(svg, 43, 171, 159, 171, 'sc-bench');
+    word(svg, 101, 198, reagent ? t('Sample') + ' ' + data.sample + ' mL' :
+      data.mode === 'final' ? t('Stock') + ' ' + data.stock : t('Target') + ' ' + data.mark);
+  }
+
+  function observationCards({data, model, numbers, selects, choices}) {
+    const moments = list(data.labels), observations = list(data.observations), colors = list(data.colors);
+    const count = moments.length;
+    const palette = ['clear', 'pink', 'deep-pink', 'pink-flash', 'blue', 'blue-flash'];
+    if (numbers.length || selects.length || count < 2 || count > 6 || choices.length !== count ||
+        new Set(moments).size !== count || observations.length !== count || colors.length !== count ||
+        moments.some(s => !s) || observations.some(s => !s) || colors.some(s => !palette.includes(s)) ||
+        choices.some(f => f.type !== 'radio' || f.name !== choices[0].name)) { return; }
+    // Chronology is fixed. The same radio labels can be shuffled on each attempt.
+    const fields = moments.map(name => choices.find(f => optionLabel(f) === name));
+    if (fields.some(f => !f)) { return; }
+    const caption = panel(model, t('Indicator observations'),
+      t('Follow the observations in order. Choose the first end point by tapping a flask or its description.'));
+    const tray = group(model, t('Observation in time order'), 'sc-moments');
+    const tiles = fields.map((field, i) => {
+      const tile = button(tray, '', () => { if (!locked(field)) { field.click(); } }, 'sc-moment');
+      add(tile, 'strong', 'sc-moment-name', moments[i]);
+      const figure = svgFrame(tile, 132, 142, 'sc-moment-art');
+      const flash = colors[i].endsWith('-flash');
+      flask(figure, 66, 10, .91, flash ? 'sc-clear-sample' : 'sc-' + colors[i] + '-sample',
+        flash ? 'sc-' + colors[i] : '');
+      add(tile, 'span', 'sc-observation', observations[i]);
+      return tile;
+    });
+    return function sync() {
+      const selected = fields.findIndex(f => f.checked);
+      text(caption, selected === -1 ? t('Unset') : moments[selected]);
+      tiles.forEach((tile, i) => {
+        pressed(tile, i === selected);
+        tile.disabled = locked(fields[i]);
+      });
+    };
+  }
+
+  function labSetup(data, n) {
+    const {kind, mode} = data;
+    const positive = v => valid(v) && Number.isFinite(+v) && +v > 0;
+    const volume = v => valid(v) && /^\d+(?:\.\d+)? (?:mL|L)$/.test(v) && parseFloat(v) > 0;
+    if (kind === 'solubility') {
+      if (!positive(data.water)) { return; }
+      const temps = list(data.temperatures);
+      const stages = {
+        capacity:[t('Dissolving limit'), t('Additional mass')],
+        split:[t('Dissolved'), t('Solid remaining')],
+        seed:[t('Capacity'), t('New solid')],
+        cooling:[temps[0] + ' °C', temps[1] + ' °C', t('Crystals')]
+      };
+      if (!Object.hasOwn(stages, mode) || stages[mode].length !== n) { return; }
+      if (mode === 'cooling') {
+        if (temps.length !== 2 || temps.some(v => !v || !Number.isFinite(+v)) || +temps[0] <= +temps[1]) { return; }
+      } else if (!valid(data.added) || !Number.isFinite(+data.added) || +data.added < 0) { return; }
+      return {
+        title:mode === 'cooling' ? t('Cooling and crystallization') : mode === 'seed' ?
+          t('Seeding a solution') : t('Solubility'),
+        context:mode === 'cooling' ? t('Fixed water mass') : data.added + ' g ' + t('solute'),
+        help:mode === 'cooling' ? t('Select a temperature to set the dissolved mass. Predict the crystals separately.') :
+          t('Choose a quantity and move the mass marker. Each prediction is independent.'),
+        stages:stages[mode], unit:'g', digits:0
+      };
+    }
+    if (kind === 'buret') {
+      const starts = list(data.initial), ends = list(data.final);
+      if (!n || n > 6 || starts.length !== n || ends.length !== n ||
+          starts.some((v, i) => !v || !ends[i] || !Number.isFinite(+v) || !Number.isFinite(+ends[i]) ||
+            +v < 0 || +v > +ends[i] || +ends[i] > 50)) { return; }
+      return {
+        title:t('Buret readings'), context:t('Volume delivered'),
+        help:t('Read each buret from the top down. Move the marker on the separate scale to enter the delivered volume.'),
+        stages:starts.map((v, i) => n === 1 ? t('Delivered') : t('Trial') + ' ' + (i + 1)),
+        starts, ends, unit:'mL', digits:2
+      };
+    }
+    if (!/^[0-6]$/.test(data.precision)) { return; }
+    const digits = +data.precision;
+    if (kind === 'reagent') {
+      if (n !== 1 || !positive(data.sample) || !valid(data.reagent)) { return; }
+      return {
+        title:t('Reagent volume'), context:data.reagent,
+        help:t('Move the marker to predict the volume of reagent needed for the given sample.'),
+        stages:[t('Reagent') + ' · ' + data.reagent], unit:'mL', digits
+      };
+    }
+    const stages = {
+      stock:[t('Stock aliquot')], final:[t('Final volume')], water:[t('Water added')],
+      mix:[t('Stock aliquot'), t('Water added')]
+    };
+    if (!Object.hasOwn(stages, mode) || stages[mode].length !== n || !['L', 'mL'].includes(data.unit) ||
+        (mode !== 'final' && !volume(data.mark)) ||
+        (['final', 'water'].includes(mode) && !volume(data.stock))) { return; }
+    return {
+      title:t('Dilution'), context:mode === 'water' ? t('Stock') + ' ' + data.stock : t('Volume prediction'),
+      help:mode === 'mix' ? t('Measure each volume separately. Switch between the stock sample and the water you would add.') :
+        mode === 'final' ? t('Use the scale to set the final solution volume.') :
+        mode === 'water' ? t('Use the scale to estimate the amount of water added.') :
+        t('Use the scale to measure out the stock sample.'),
+      stages:stages[mode], unit:data.unit, digits
+    };
+  }
+
+  function aqueous({data, model, numbers, choices, selects}) {
+    const lab = labSetup(data, numbers.length);
+    if (!lab || selects.length || (choices.length && (!['capacity', 'seed', 'mix'].includes(data.mode) ||
+        choices.length < 2 || choices.some(f => f.type !== 'radio' || f.name !== choices[0].name)))) { return; }
+    const {kind} = data;
+    const {unit, digits, stages} = lab;
+    const settings = numbers.map((field, i) => {
+      const axis = field.closest('.stem-axis');
+      const max = kind === 'buret' ? '50' : kind === 'solubility' || !axis ? data.max : axis.dataset.max;
+      const hi = Number(max);
+      return {field, lo:0, hi, digits, step:10**(-digits), unit, title:stages[i] + ' · ' + unit,
+        map:point => (184 - point.y) * hi / 152};
+    });
+    if (settings.some(({hi}) => !Number.isFinite(hi) || hi <= 0 || hi > 1000000 ||
+        Math.abs(+hi.toFixed(digits) - hi) > 1e-9)) { return; }
+    text(panel(model, lab.title, lab.help), lab.context);
+    let active = 0;
+    const config = () => settings[active];
+    const tabs = [];
+    if (stages.length > 1) {
+      const controls = group(model, t('Measurement'), 'sc-lab-select');
+      stages.forEach((stage, i) => {
+        const tab = button(controls, '', () => { active = i; sync(); }, 'sc-stage');
+        add(tab, 'span', '', stage);
+        tabs.push({tab, value:add(tab, 'span', 'sc-stage-value')});
+      });
+    }
+    const box = add(model, 'div', 'sc-instrument');
+    const surface = add(box, 'div', 'sc-surface');
+    surface.setAttribute('aria-orientation', 'vertical');
+    surface.classList.add('sc-lab-surface');
+    // Keep a stable HTML touch target over the scale. Repainting the SVG during
+    // a drag must not release the gesture to the browser's page scroller.
+    const board = add(surface, 'div', 'sc-lab-board');
+    const svg = svgFrame(board, 340, 220, 'sc-apparatus');
+    const dragTarget = add(board, 'div', 'sc-measure-hit');
+    const edit = add(box, 'div', 'sc-instrument-edit');
+    const name = add(edit, 'div', 'sc-label');
+    const adjust = adjustments(edit, config);
+    const note = add(edit, 'div', 'sc-note');
+    if (kind === 'solubility') {
+      const legend = add(model, 'div', 'sc-legend sc-substances');
+      add(legend, 'span', '', t('Dissolved solute'));
+      if (data.mode !== 'capacity') { add(legend, 'span', 'sc-grain', t('Solid')); }
+      add(legend, 'span', 'sc-schematic', t('Schematic amounts'));
+    }
+    const sync = instrument(surface, svg, config, (c, v, display, outside) => {
+      text(name, stages[active]);
+      adjust(c, v, display);
+      text(note, outside ? t('Outside the drawing range. The typed response is kept.') :
+        t('Drag or tap the scale on the right. Use the arrow keys for fine adjustments or type below.'));
+      tabs.forEach(({tab, value}, j) => {
+        pressed(tab, j === active);
+        const entry = numbers[j].value.trim();
+        text(value, j === active ? display : entry ? entry + ' ' + unit : t('Unset'));
+      });
+      svg.replaceChildren();
+      if (kind === 'solubility') {
+        const values = numbers.map((f, j) => {
+          const x = j === active ? v : read(f);
+          return x === null ? null : clamp(x, 0, c.hi);
+        });
+        soluteScene(svg, data, c, values, active);
+      } else if (kind === 'buret') { buretScene(svg, lab.starts[active], lab.ends[active]); }
+      else { volumeScene(svg, data, c, v, active); }
+      measureScale(svg, c, v);
+    }, dragTarget);
+    numbers.forEach((field, i) => field.addEventListener('focus', () => { active = i; sync(); }));
+    return sync;
+  }
+
   const builders = {balance, trace, ions, solution:ions, lewis, geometry, pressure:gas, piston:gas,
-    gauge:gas, balloon:gas, manometer:gas, contact:gas, samples:gas};
+    gauge:gas, balloon:gas, manometer:gas, contact:gas, samples:gas,
+    solubility:aqueous, dilution:aqueous, reagent:aqueous, buret:aqueous, indicator:observationCards};
 
   return function attach(root) {
     const data = root.dataset;
@@ -1073,8 +1388,9 @@ window.stemChemistry = function (ui) {
     listen(root, fields, sync);
     // The alternative zoomable scale is still useful for fine adjustments.
     // Fold only its generated duplicate controls, never the submitted fields.
-    const scale = root.querySelector('.stem-axis > .stem-range.stem-editor');
-    if (scale && model.querySelector('.sc-surface') && !scale.querySelector('[name]')) {
+    const scales = root.querySelectorAll('.stem-axis > .stem-range.stem-editor');
+    for (const scale of scales) {
+      if (!model.querySelector('.sc-surface') || scale.querySelector('[name]')) { continue; }
       const advanced = make('details', 'sc-precision');
       add(advanced, 'summary', '', t('Use the precision scale'));
       scale.before(advanced);

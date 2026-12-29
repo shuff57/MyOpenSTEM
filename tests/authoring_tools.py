@@ -323,6 +323,35 @@ Synthetic fixture
     check('<div class="stem-chem" data-kind="piston" data-unit="L">$answerbox</div>',
           error='invalid stem-chem piston')
 
+    buret = '<div class="stem-chem" data-kind="buret" data-initial="1.34" data-final="20.22">$answerbox</div>'
+    check(buret, '$answer = 18.88\n$abstolerance = 0.005')
+    for bad in ['0.71', '50.01', '2.00|3.00']:
+        check(buret.replace('20.22', bad), error='invalid stem-chem buret')
+    reagent = ('<div class="stem-chem" data-kind="reagent" data-reagent="HCl" data-sample="19.0" '
+               'data-max="10" data-precision="2">$answerbox</div>')
+    check(reagent, '$answer = 7.34\n$abstolerance = 0.005')
+    check(reagent.replace('19.0', '-2'), error='invalid stem-chem reagent')
+    check(reagent, '$answer = 11', error='reachable scale')
+    check(reagent, '$answer = 1.234\n$abstolerance = 0.001', error='reachable scale')
+    mix = ('<div class="stem-chem" data-kind="dilution" data-mode="mix" data-unit="mL" '
+           'data-mark="90 mL" data-max="100" data-precision="1">$answerbox[0] $answerbox[1]</div>')
+    pair = '$anstypes = array("number","number")\n$answer = array(20,70)'
+    check(mix, pair, 'multipart')
+    check(mix.replace('90 mL', '90 g'), pair, 'multipart', error='invalid stem-chem dilution')
+    check(mix.replace('mix', 'stock'), pair, 'multipart', error='invalid stem-chem dilution')
+    cooling = ('<div class="stem-chem" data-kind="solubility" data-mode="cooling" data-temperatures="60|10" '
+               'data-water="100" data-max="40">$answerbox[0] $answerbox[1] $answerbox[2]</div>')
+    masses = '$anstypes = array("number","number","number")\n$answer = array(22,18,4)'
+    check(cooling, masses, 'multipart')
+    check(cooling.replace('60|10', '10|60'), masses, 'multipart', error='invalid stem-chem solubility')
+    indicator = ('<div class="stem-chem" data-kind="indicator" data-labels="First|Next|Last" '
+                 'data-observations="Clear|Blue fades|Blue stays" data-colors="clear|blue-flash|blue">'
+                 '$answerbox</div>')
+    moments = '$questions = array("Next","Last","First")\n$answer = 1'
+    check(indicator, moments, 'choices')
+    for old, new in [('Next', 'First'), ('Last', 'Unknown'), ('blue-flash', 'red'), ('Blue fades', '')]:
+        check(indicator.replace(old, new), moments, 'choices', error='invalid stem-chem indicator')
+
     # A label containing the literal zero must survive filtering. Here it is
     # the entire correct selection, distinguishable from an unanswered part.
     events = '<div class="stem-events" data-view="counts">$answerbox</div>'

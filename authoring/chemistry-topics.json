@@ -5,6 +5,9 @@
         "(?:balance|balancing|balanced) (?:the |a |these )?(?:chemical |molecular |ionic )?(?:reactions?|equations? (?:for|of) (?:combustion|precipitation))",
         "(?:chemical|net ionic|complete ionic|molecular) equations?",
         "spectator ions?|Lewis (?:structures?|symbols?|diagrams?)|VSEPR|electron[- ]pair geometry|molecular (?:shapes?|geometry)|lone pairs?",
+        "solubilit(?:y|ies)|(?:super)?saturated solutions?|crystalli[sz](?:e[ds]?|ation|ing)|aqueous solutions?",
+        "dilut(?:e[ds]?|ing|ion) (?:an? |the )?(?:stock|aqueous|solutions?|calculations?|problems?)|stock solutions?|(?:serial|solution) dilutions?",
+        "titra(?:nt|tion)s?|titrating|burett?es?|burets?|(?:indicator|titration) end ?points?|(?:reagent|titrant) volumes?|phenolphthalein",
         "(?:ideal |combined )?gas laws?|(?:Boyle|Charles|Avogadro|Gay-Lussac)['’]s? law|manometers?|(?:torr|mm Hg) (?:to|into|and) (?:kPa|atm|bar)"
     ]
 }

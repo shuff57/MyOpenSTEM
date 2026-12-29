@@ -362,7 +362,7 @@ html.stemui :is(#app.assess-player, .question) .sc-model .sc-btn.sc-h.sc-connect
 .stem-chem .sc-surface[aria-disabled=true] { cursor: default; touch-action: auto; }
 .stem-chem .sc-orbit-guide { fill: none; stroke: var(--sc-rule); stroke-dasharray: 4 5; }
 .stem-chem .sc-space { width: min(100%, 310px); margin: 0 auto; }
-.stem-chem .sc-apparatus { width: min(100%, 394px); margin: 0 auto; }
+.stem-chem .sc-apparatus, .stem-chem .sc-lab-board { width: min(100%, 394px); margin: 0 auto; }
 .stem-chem .sc-surface { padding: 8px 0; }
 .stem-chem .sc-rotate, .stem-chem .sc-fine { justify-content: center; }
 .stem-chem .sc-legend {
@@ -385,10 +385,10 @@ html.stemui :is(#app.assess-player, .question) .sc-model .sc-btn.sc-h.sc-connect
 .stem-chem .sc-legend .sc-lone::before { background: var(--sc-copper); }
 .stem-chem .sc-domains { margin-top: 7px; gap: 4px; }
 .stem-chem .sc-geometry-tools .sc-counter-label { flex-basis: 100%; }
-.stem-chem .sc-gas-edit { text-align: center; min-width: 0; }
-.stem-chem .sc-gas-edit .sc-counter { justify-content: center; }
-.stem-chem .sc-gas-edit .sc-counter-label { flex-basis: 100%; }
-.stem-chem .sc-gas-value { font-weight: 650; font-size: 1.38em; color: var(--sc-slate); }
+.stem-chem .sc-instrument-edit { text-align: center; min-width: 0; }
+.stem-chem .sc-instrument-edit .sc-counter { justify-content: center; }
+.stem-chem .sc-instrument-edit .sc-counter-label { flex-basis: 100%; }
+.stem-chem .sc-instrument-value { font-weight: 650; font-size: 1.38em; color: var(--sc-slate); }
 .stem-chem .sc-core, .stem-chem .sc-plunger { fill: var(--sc-slate); }
 .stem-chem .sc-cool { fill: var(--sc-sea); }
 .stem-chem .sc-warm { fill: var(--sc-copper); }
@@ -410,11 +410,81 @@ html.stemui :is(#app.assess-player, .question) .sc-model .sc-btn.sc-h.sc-connect
 .stem-chem .sc-liquid { fill: none; stroke: #859ba9; stroke-width: 22; }
 .stem-chem .sc-meniscus { stroke: var(--sc-slate); stroke-width: 3; }
 
+/* Liquid measurements and observations */
+.stem-chem .sc-lab-surface, .stem-chem .sc-lab-surface:active { touch-action: auto; cursor: default; }
+.stem-chem .sc-lab-board { margin-inline: auto; position: relative; }
+/* Keep the reference vessels scrollable. The scale occupies x=200..340, y=10..206 in the SVG. */
+.stem-chem .sc-measure-hit {
+  position: absolute;
+  inset: calc(100% * 10 / 220) 0 calc(100% * 14 / 220) calc(100% * 200 / 340);
+}
+.stem-chem .sc-lab-surface[aria-disabled=false] .sc-measure-hit { touch-action: none; cursor: ns-resize; }
+.stem-chem .sc-instrument-value { display: block; margin: 4px 0; line-height: 1.3; }
+.stem-chem .sc-stage-value { font-weight: 480; font-size: .9em; }
+html.stemui :is(#app.assess-player, .question) .sc-model .sc-stage {
+  flex: 1 1 6rem;
+  flex-direction: column;
+  align-items: start;
+  min-width: min(6rem, 100%);
+  padding: 8px 10px;
+  gap: 3px;
+  text-align: start;
+}
+.stem-chem .sc-fill { fill: color-mix(in srgb, var(--sc-sea) 64%, var(--sc-sheet)); }
+.stem-chem .sc-water { fill: color-mix(in srgb, #48a1d7 31%, var(--sc-sheet)); }
+.stem-chem .sc-waterline { fill: none; stroke: var(--sc-sea); stroke-width: 2.5; }
+.stem-chem .sc-reflection { stroke: #fff; stroke-opacity: .65; stroke-width: 5; stroke-linecap: round; }
+.stem-chem .sc-rim { fill: var(--sc-sheet); stroke: var(--sc-slate); stroke-width: 2; stroke-linejoin: round; }
+.stem-chem .sc-mark { stroke: var(--sc-copper); stroke-width: 3; }
+.stem-chem .sc-active-vessel { stroke: var(--sc-sea); stroke-width: 4; stroke-linecap: round; }
+.stem-chem .sc-bench { stroke: var(--sc-slate); stroke-width: 2; stroke-opacity: .4; stroke-linecap: round; }
+.stem-chem .sc-unset { fill: var(--sc-quiet); }
+.stem-chem .sc-legend .sc-grain::before { border-radius: 1px; transform: rotate(45deg); background: var(--sc-copper); }
+.stem-chem .sc-legend .sc-schematic::before { display: none; }
+.stem-chem .sc-schematic { color: var(--sc-quiet); }
+.stem-chem .sc-moments { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); }
+html.stemui :is(#app.assess-player, .question) .sc-model .sc-moment {
+  display: grid;
+  align-self: stretch;
+  align-content: start;
+  grid-template-rows: auto auto 1fr;
+  padding: 12px;
+  gap: 6px;
+}
+.stem-chem .sc-moment-art { display: block; width: min(100%, 96px); justify-self: center; }
+.stem-chem .sc-observation { font-weight: 480; font-size: .93em; line-height: 1.38; }
+.stem-chem .sc-pink-sample { fill: #f29abf; }
+.stem-chem .sc-deep-pink-sample { fill: #d94b8d; }
+.stem-chem .sc-blue-sample { fill: #649cdc; }
+.stem-chem .sc-clear-sample { fill: #e1eef2; }
+.stem-chem .sc-streak { fill: none; stroke-width: 6; stroke-linecap: round; }
+.stem-chem .sc-pink-flash { stroke: #dc5c97; }
+.stem-chem .sc-blue-flash { stroke: #3175c0; }
+@media (prefers-reduced-motion: no-preference) {
+  .stem-chem .sc-moment:is(:hover, :focus-visible) .sc-streak { animation: sc-fade 1.8s ease-out; }
+}
+@keyframes sc-fade {
+  0% { opacity: 1; }
+  72%, 92% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@container (max-width: 525px) {
+  .stem-chem .sc-moments { grid-template-columns: minmax(0, 1fr); }
+  html.stemui :is(#app.assess-player, .question) .sc-model .sc-moment {
+    grid-template-columns: minmax(44px, 24%) 1fr;
+    grid-template-rows: auto 1fr;
+    text-align: start;
+    gap: 4px 12px;
+    padding: 10px;
+  }
+  .stem-chem .sc-moment-art { grid-column: 1; grid-row: 1 / 3; max-width: 72px; }
+  .stem-chem .sc-observation { align-self: start; }
+}
 @container (max-width: 500px) {
   .stem-chem .sc-geometry, .stem-chem .sc-instrument { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .stem-chem .sc-geometry-tools .sc-counter-label { flex-basis: auto; }
   .stem-chem .sc-space { width: min(100%, 246px); }
-  .stem-chem .sc-apparatus { width: min(100%, 300px); }
+  .stem-chem .sc-apparatus, .stem-chem .sc-lab-board { width: min(100%, 300px); }
 }
 @container (max-width: 305px) {
   .stem-chem .sc-counter-label, .stem-chem .sc-geometry-tools .sc-counter-label { flex-basis: 100%; }

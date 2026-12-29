@@ -450,7 +450,7 @@ foreach ($files as $file) {
             @$dom->loadHTML('<?xml encoding="utf-8"?><div>' . $html . '</div>');
             $xp = new DOMXPath($dom);
             foreach ($xp->query('//*[contains(concat(" ", normalize-space(@class), " "), " stem-chem ")]') as $model) {
-                if (($issue = chemistryError($xp, $model, $types)) !== null) {
+                if (($issue = chemistryError($xp, $model, $types, $key, $score)) !== null) {
                     $errors[] = "$at: $issue";
                 }
             }
