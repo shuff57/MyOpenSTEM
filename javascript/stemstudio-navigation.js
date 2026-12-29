@@ -15,6 +15,7 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
     const live = byId('live');
     const nav = byId('question-nav');
     const actions = byId('draft-actions');
+    const editedPrompts = new WeakSet();
     let index = Math.max(0, Number.isInteger(history.state?.studioIndex) ? history.state.studioIndex : 0);
     let part, lastField, lastEdit, drag, filtered = false;
     const items = () => state.draft.questions;
@@ -84,6 +85,15 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
     }
     window.visualViewport?.addEventListener('resize', () => requestAnimationFrame(reveal));
     cards.addEventListener('focusin', () => requestAnimationFrame(reveal));
+    // A late warning can grow the footer over a field that was already focused.
+    if (window.ResizeObserver) {
+        new ResizeObserver(() => {
+            const field = document.activeElement;
+            if (!cards.contains(field)) return;
+            const rect = field.getBoundingClientRect();
+            if (rect.top<innerHeight && rect.bottom>0) requestAnimationFrame(reveal);
+        }).observe(actions);
+    }
 
     function go(n, sub, control) {
         if (picker.open) picker.close();
@@ -200,6 +210,7 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
         if (e.target.matches('input,textarea,select')) lastField = e.target;
     });
     cards.addEventListener('input', e => {
+        if (e.target.matches('[data-prompt]')) editedPrompts.add(e.target);
         if (e.target.matches('input,textarea,select')) lastEdit = {part, field:e.target};
     });
     function resume() {
@@ -208,6 +219,36 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
         // fields. Resume where the teacher typed, not at an incidental stop.
         if (lastEdit?.field.isConnected) go(index, lastEdit.part, lastEdit.field);
         else go(index, part, lastField?.isConnected ? lastField : null);
+    }
+
+    // After a structural change the new prompt has no native text history.
+    // Once the teacher types, leave text undo and redo to the browser.
+    byId('draft').addEventListener('keydown', e => {
+        if (e.defaultPrevented || e.isComposing || e.altKey || !(e.ctrlKey || e.metaKey) ||
+            e.target.closest('dialog, [contenteditable]') || state.busy) return;
+        const key = e.key.toLowerCase();
+        if (key!=='z' && key!=='y') return;
+        if (e.target.matches('input, textarea, select') &&
+            (!e.target.matches('[data-prompt]') || editedPrompts.has(e.target))) return;
+        const action = byId(key==='y' || e.shiftKey ? 'redo-draft' : 'undo-draft');
+        if (action.disabled) return;
+        e.preventDefault();
+        action.click();
+    });
+
+    // Keep Tab within the open dialog. Native Escape and the return control
+    // both close it. Nested dialogs handle their own key events.
+    for (const dialog of [student, picker, byId('move'), byId('conflict')]) {
+        dialog.addEventListener('keydown', e => {
+            if (e.key!=='Tab' || e.altKey || e.metaKey || e.ctrlKey || e.target.closest('dialog')!==dialog) return;
+            const stops = [...dialog.querySelectorAll('button, input, textarea, select, a[href], summary, [tabindex]')]
+                .filter(el=>el.tabIndex>=0 && !el.disabled && el.getClientRects().length);
+            const first = stops[0], last = stops.at(-1);
+            if (first && e.target===(e.shiftKey ? first : last)) {
+                e.preventDefault();
+                (e.shiftKey ? last : first).focus();
+            }
+        });
     }
 
     // Moving directly to a number avoids dragging or repeated taps through a long draft.

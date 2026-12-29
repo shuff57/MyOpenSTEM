@@ -25,13 +25,13 @@ $worksheetSourceReady = StemStudioWorksheetModels::ready() && is_executable(STEM
 $rubricDraftLabel = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude'
     ? _('Draft rubrics with Claude') : _('Draft rubrics with AI');
 $placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=122906">';
-$placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio-draft.css?v=4">';
+$placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio-draft.css?v=5">';
 if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/katex/katex.min.css">';
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=48"></script>';
+$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=49"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -349,9 +349,9 @@ require_once '../header.php';
                 <button type="button" id="studio-review-all" hidden>Review questions</button>
             </div>
             <div class="studio-draft-bar">
-                <button type="button" id="studio-save-draft" class="studio-primary" disabled>Save draft</button>
-                <button type="button" id="studio-undo-draft" disabled>Undo</button>
-                <button type="button" id="studio-redo-draft" disabled>Redo</button>
+                <button type="button" id="studio-save-draft" aria-keyshortcuts="Control+S Meta+S" class="studio-primary" disabled>Save draft</button>
+                <button type="button" id="studio-undo-draft" aria-keyshortcuts="Control+Z Meta+Z" disabled>Undo</button>
+                <button type="button" id="studio-redo-draft" aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z" disabled>Redo</button>
                 <button type="button" id="studio-check" disabled>Check draft</button>
                 <span id="studio-sync" role="status" aria-atomic="true"></span>
             </div>

@@ -8,7 +8,7 @@ import {draftSession} from './stemstudio-session.js?v=4';
 import {draftRecovery} from './stemstudio-recovery.js?v=2';
 import {builder} from './stemstudio-builder.js?v=40';
 import {draftChecks} from './stemstudio-checks.js?v=2';
-import {draftNavigation} from './stemstudio-navigation.js?v=2';
+import {draftNavigation} from './stemstudio-navigation.js?v=3';
 
 (() => {
     const root = document.getElementById('stem-studio');
