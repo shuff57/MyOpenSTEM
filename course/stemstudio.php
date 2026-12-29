@@ -40,7 +40,7 @@ require_once '../header.php';
     &gt; <?= _('Assessment studio') ?></div>
 <div class="stem-studio" id="stem-studio" data-engine="<?= stemStudioFigureReady() ? 1 : 0 ?>"
     data-figure-contract="<?= Sanitize::encodeStringForDisplay(stemStudioFigureCatalog()['vershion']['contract'] ?? '') ?>"
-    data-catalog-version="<?= substr(hash_file('sha256', __DIR__.'/../img/studio/catalog.json'), 0, 16) ?>" data-api="stemstudio-api.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>" data-token="<?= $token ?>" data-root="<?= Sanitize::encodeStringForDisplay($staticroot) ?>"
+    data-catalog-version="<?= stemStudioFigureLibrary()['version'] ?>" data-api="stemstudio-api.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>" data-token="<?= $token ?>" data-root="<?= Sanitize::encodeStringForDisplay($staticroot) ?>"
     data-rubric-draft-label="<?= Sanitize::encodeStringForDisplay($rubricDraftLabel) ?>" data-draft-ready="<?= $draftReady ? '1' : '0' ?>"
     data-pdf-max-range="<?= STEM_STUDIO_PDF_MAX_RANGE ?>" data-pdf-max-bytes="<?= STEM_STUDIO_PDF_MAX_BYTES ?>"
     data-redraw="<?= $worksheetSourceReady && StemStudioWorksheetModels::enabled() && !empty($CFG['GEN']['stem_import_usage_dir']) ? 1 : 0 ?>"

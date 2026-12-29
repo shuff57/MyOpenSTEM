@@ -3,9 +3,23 @@
 // and its private AI configuration never run during preview or editing.
 const STEM_STUDIO_FIGURE_ENGINE = '/opt/vershion-figures/figures';
 
+// Read once so the browser cache key and renderer contract describe the
+// same bytes, including when a reader overlay has just been installed.
+function stemStudioFigureLibrary(): array {
+    static $library;
+    if (isset($library)) return $library;
+    $path = __DIR__.'/../img/studio/catalog.json';
+    $bytes = is_readable($path) ? file_get_contents($path) : false;
+    $catalog = $bytes === false ? null : json_decode($bytes, true, 64);
+    if (!is_array($catalog['figures'] ?? null)) {
+        // A damaged library must not lock teachers out of unrelated drafts.
+        return $library = ['catalog'=>[], 'version'=>''];
+    }
+    return $library = ['catalog'=>$catalog, 'version'=>substr(hash('sha256', $bytes), 0, 16)];
+}
+
 function stemStudioFigureCatalog(): array {
-    static $catalog;
-    return $catalog ??= json_decode(file_get_contents(__DIR__.'/../img/studio/catalog.json'), true, 64, JSON_THROW_ON_ERROR);
+    return stemStudioFigureLibrary()['catalog'];
 }
 
 function stemStudioFigureReady(): bool {
