@@ -1,0 +1,222 @@
+"""Exercise the real JS exporters and PHP reader with structural test markers.
+
+Run PHP_BIN=php python3 tests/stemworksheet_browser.py with Playwright Chromium
+and Poppler's pdftotext.
+No web server, database, account, or student material is used. Every browser
+request is intercepted. Set CHROME_BIN to use an installed Chromium browser.
+"""
+import base64
+from io import BytesIO
+import json
+import mimetypes
+import os
+from pathlib import Path
+import subprocess
+from urllib.parse import urlsplit
+import zipfile
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+URL = 'http://127.0.0.1:4873'
+PRIVATE = 'PRIVATE_FIXTURE_MARKER'
+PHP = """<?php
+$imasroot = '';
+require 'includes/sanitize.php';
+require 'includes/stemstudio.php';
+require 'includes/vendor/vershion/worksheet-package.php';
+$data = json_decode(base64_decode('%s'), true, 512, JSON_THROW_ON_ERROR);
+try {
+    $sheet = isset($data['format']) ? vershionWorksheet($data) : stemStudioValidateWorksheet($data);
+    $result = [];
+    foreach (['print', 'docx', 'vershion', 'key'] as $format) $result[$format] = stemWorksheetOutput($sheet, $format, 0);
+    echo json_encode($result, JSON_THROW_ON_ERROR);
+} catch (InvalidArgumentException $ex) {
+    echo json_encode(['error' => $ex->getMessage()]);
+}
+"""
+
+
+def project(data):
+    encoded = base64.b64encode(json.dumps(data).encode()).decode()
+    output = subprocess.check_output([os.getenv('PHP_BIN', 'php')], cwd=ROOT, input=(PHP % encoded).encode())
+    return json.loads(output)
+
+
+def intercept(route):
+    url = urlsplit(route.request.url)
+    if url.netloc != urlsplit(URL).netloc:
+        return route.abort()
+    if url.path == '/':
+        return route.fulfill(content_type='text/html', body='<!doctype html><script src="/katex/katex.min.js"></script>')
+    file = (ROOT / url.path.lstrip('/')).resolve()
+    if (not file.is_relative_to(ROOT) or not file.is_file() or
+            not url.path.startswith(('/javascript/', '/katex/', '/course/stemworksheet-', '/img/')) or
+            file.suffix not in {'.js', '.wasm', '.css', '.woff', '.woff2', '.ttf', '.png', '.svg'}):
+        return route.abort()
+    return route.fulfill(path=file, content_type=mimetypes.guess_type(str(file))[0])
+
+
+def worksheet(*questions):
+    return {'title': 'Fixture', 'questions': [
+        dict({'id': f'{i:016x}', 'points': 1, 'title': PRIVATE}, **q) for i, q in enumerate(questions, 1)
+    ]}
+
+
+def fixture():
+    # Structural labels exercise engine HTML shapes without authored questions.
+    picture = '<img src="/img/studio/box-plot.png" alt="' + PRIVATE + '">'
+    select = '<div role="group"><p>GROUP_MARK</p><ol type="A"><li>{}</li><li>{}</li></ol></div>'
+    return worksheet(
+        {'html': r'<table><tr><th>H1</th><th>H2</th></tr><tr><td>\(\left|x\right|\)</td>'
+                 r'<td>\(||x||\)</td></tr><tr><td>\(P(A|B)\)</td><td>Z</td></tr></table>',
+         'points': 2, 'parts': [1, 1], 'key': 'Part 1. K1\nPart 2. K2'},
+        {'html': select.format(r'\(x\) , \(y\)', r'\(z\) %<br>u'), 'key': 'A: \\(x\\), \\(y\\)\nB: \\(z\\)% u',
+         'pageBreak': True, 'space': 'grid', 'lines': 7},
+        {'html': select.format(picture, picture + 'BB'), 'key': 'A:\nB: BB'},
+        {'html': '<p>PAIR_MARK</p><div role="group"><div class="match"><p>LEFT_MARK</p>'
+                 '<ol><li>___ L1</li><li>___ L2</li></ol></div><div class="match"><p>RIGHT_MARK</p>'
+                 '<ul class="matchans"><li><span class="matchletter">a.</span> R1</li>'
+                 '<li><span class="matchletter">b.</span> R2</li></ul></div></div>', 'key': 'b a'},
+        {'html': '<u>US$/kg to CA$/kg</u> *Z*<ol type="a" start="2"><li>AA</li><li>BB</li></ol>'
+                 '<ol type="I"><li>II</li></ol><pre>CODE_MARK\n    CODE_INDENT</pre>',
+         'heading': '$H$ *X*', 'key': '    K0\n\n    K1 & <K> $X$'},
+        {'html': select.format('AA', 'BB'), 'key': 'A: XX\nB: YY'},
+        {'html': '<p>FIRST_MARK ____</p><table><tr><td>____</td><td>X<br>Y</td></tr></table>', 'key': 'K0'},
+        {'html': '<div class="question"><strong>Part 1</strong><p>P1</p><strong>Part 2</strong><p>P2</p></div>',
+         'parts': [1, 2], 'points': 3, 'key': 'Part 1. K1\nPart 2. K2'},
+        {'html': 'BLANK_MARK ____', 'key': 'K1'},
+        {'html': '<p>CONTEXT_ITEM ____</p>', 'context': '<p>NAME_MARK ____</p>', 'key': 'K2'},
+    )
+
+
+def exchange(page, data):
+    return page.evaluate("""async sheet => {
+        const {resolveMedia} = await import('/javascript/stemworksheet-media.js');
+        const {vershionPackage} = await import('/javascript/stemstudio-vershion.js');
+        try {
+            return await vershionPackage(await resolveMedia(sheet, true, true));
+        } catch (error) {
+            return {error: error.message};
+        }
+    }""", data)
+
+
+def assert_exchange(page):
+    sheet = project(fixture())['vershion']
+    sheet['label'] = 'B'
+    sheet['endingHtml'] = '<p>END_MARK</p>'
+    for _ in range(2):
+        result = exchange(page, sheet)
+        assert 'file' in result, result.get('error')
+        payload = result['file']
+        assert PRIVATE not in json.dumps(payload)
+        items = payload['questionBanks'][0]['record']['bank']['questions']
+        assert [q['type'] for q in items] == ['short-answer', 'multiple-choice', 'multiple-choice',
+            'matching', 'short-answer', 'short-answer', 'short-answer', 'multipart', 'fill-in-the-blank', 'short-answer']
+        assert [q['points'] for q in items[7]['parts']] == [1, 2]
+        for q in items[1:3]:
+            assert all(c['correct'] and c['locked'] for c in q['choices'])
+            assert 'GROUP_MARK' in json.dumps(q['stem'])
+        assert all('block-image' in json.dumps(c) for c in items[2]['choices'])
+        assert all(title in json.dumps(items[3]['stem']) for title in ('LEFT_MARK', 'RIGHT_MARK'))
+        assert '|' not in json.dumps(items[0]['stem'])
+        notes = ' '.join(result['notes'])
+        assert 'Question 5 has underlined' in notes and 'Question 7 uses line breaks' in notes
+        assert 'before its choices' in notes
+        if sheet.get('label'):
+            assert 'only version B' in notes and 'Question 6 has a choice' in notes
+        opened = project(payload)
+        sheet = opened['vershion']
+        assert not sheet['directionsHtml'] and sheet['endingHtml'].count('END_MARK') == 1
+        q = sheet['questions']
+        assert q[0]['parts'] == [1, 1] and q[0]['key'] == 'Part 1. K1\nPart 2. K2'
+        assert 'Part 1' not in q[0]['html']
+        assert all(token in q[0]['html'] for token in (r'\left\vert{}x\right\vert', r'\Vert{}x\Vert', r'A\vert{}B'))
+        assert q[1]['pageBreak'] and q[1]['lines'] == 7 and q[1]['space'] == 'grid'
+        assert q[3]['key'] == 'b a'
+        assert q[4]['heading'] == '$H$ *X*' and q[4]['key'] == '    K0\n\n    K1 & <K> $X$'
+        assert all(token in q[4]['html'] for token in ('US$/kg to CA$/kg', '*Z*', 'type="a"', 'start="2"',
+                                                       'type="I"', '    CODE_INDENT'))
+        assert q[5]['key'] == 'A: XX\nB: YY'
+        assert q[7]['parts'] == [1, 2] and q[7]['key'] == 'Part 1. K1\nPart 2. K2'
+        assert q[8]['key'] == 'K1'
+    # An answer-only image must never become a student asset or disappear silently.
+    items[0]['suggestedAnswer'] = items[2]['choices'][0]['content']
+    assert 'answer contains a picture' in project(payload)['error']
+    for cell, warning in [('<code>||</code>', 'vertical bar'), ('<pre>A\nB</pre>', 'multiline code'),
+                          (r'\(\begin{array}{r|l}X\end{array}\)', 'vertical bar')]:
+        data = worksheet({'html': '<table><tr><td>' + cell + '</td></tr></table>'})
+        assert warning in exchange(page, project(data)['vershion'])['error']
+    data = worksheet({'html': '<table><tr><td rowspan="2">AA</td><td>BB</td></tr><tr><td>CC</td></tr></table>'})
+    merged = exchange(page, project(data)['vershion'])
+    assert 'Question 1 has merged' in ' '.join(merged['notes'])
+    assert 'rowspan="2"' in project(merged['file'])['print']['questions'][0]['html']
+    other = merged['file']
+    other['questionBanks'][0]['record'].pop('generator')
+    other['exams'][0]['positions'][0]['space'] = 'another-format'
+    assert project(other)['print']['questions'][0]['space'] == 'lines'
+
+
+def assert_documents(page):
+    fixture_data = worksheet(
+        {'html': '<p>VISIBLE_MARK \\(x^2\\)</p><span hidden>' + PRIVATE + '</span>'
+                 '<pre>CODE_MARK\n    CODE_INDENT</pre><img src="/img/studio/box-plot.png" alt="' + PRIVATE + '">',
+         'key': PRIVATE, 'rubric': PRIVATE, 'control': PRIVATE, 'notes': PRIVATE, 'lines': 2},
+        {'html': '<p>' + PRIVATE + '</p>', 'include': False},
+        {'html': '<table><tr><th>HEADER_MARK</th></tr><tr><td>CELL_MARK</td></tr></table>',
+         'pageBreak': True, 'lines': 3, 'space': 'grid'},
+    )
+    outputs = project(fixture_data)
+    for mode in ['docx', 'print']:
+        assert PRIVATE not in json.dumps(outputs[mode])
+    assert PRIVATE in json.dumps(outputs['key'])
+    result = page.evaluate("""async sheet => {
+        const {resolveMedia} = await import('/javascript/stemworksheet-media.js');
+        const {renderPages} = await import('/javascript/stemworksheet-pages.js');
+        const count = await renderPages(document, [await resolveMedia(sheet)], location.origin);
+        const sizes = [...document.querySelectorAll('.sheet-page')].map(p => [p.clientWidth, p.scrollWidth, p.clientHeight, p.scrollHeight]);
+        return {count, sizes, html: document.documentElement.outerHTML};
+    }""", outputs['print'])
+    assert result['count'] == 2
+    assert all(w >= sw and h >= sh for w, sw, h, sh in result['sizes'])
+    assert PRIVATE not in result['html'] and 'data:image/png;' in result['html']
+    pdf = page.pdf(prefer_css_page_size=True, print_background=True)
+    text = subprocess.check_output(['pdftotext', '-layout', '-', '-'], input=pdf)
+    assert all(label in text for label in [b'VISIBLE_MARK', b'    CODE_INDENT', b'CELL_MARK'])
+    assert PRIVATE.encode() not in text + pdf
+    word = page.evaluate("""async sheet => {
+        const {resolveMedia} = await import('/javascript/stemworksheet-media.js');
+        const {studentWord} = await import('/javascript/stemworksheet-word.js');
+        const file = await studentWord(await resolveMedia(sheet), location.origin);
+        return await new Promise((resolve,reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result.split(',')[1]);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(file);
+        });
+    }""", outputs['docx'])
+    with zipfile.ZipFile(BytesIO(base64.b64decode(word))) as archive:
+        for path in archive.namelist():
+            assert PRIVATE.encode() not in archive.read(path) and PRIVATE not in path
+        doc = archive.read('word/document.xml')
+        for token in [b'<m:oMath', b'<w:tbl>', b'<w:pageBreakBefore', b'    CODE_INDENT', b'CELL_MARK', b'<w:drawing>']:
+            assert token in doc, token
+        assert not any(b'TargetMode="External"' in archive.read(name) for name in archive.namelist() if name.endswith('.rels'))
+
+
+def main():
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.getenv('CHROME_BIN'), args=['--disable-background-networking'])
+        page = browser.new_page()
+        page.route('**/*', intercept)
+        page.goto(URL)
+        assert_exchange(page)
+        print('Passed JS → PHP → JS verSHion round trips and explicit unsupported cases')
+        assert_documents(page)
+        print('Passed student PDF, Word and teacher projection checks')
+        browser.close()
+
+
+if __name__ == '__main__':
+    main()

@@ -1,10 +1,12 @@
-import {answerDocument, fragmentOf, parrotWriter} from './stemworksheet-parrot-doc.js?v=1';
+import {answerDocument, fragmentOf, parrotWriter, text} from './stemworksheet-parrot-doc.js?v=2';
 
 // verSHion imports one bank and an exam in the same Test Parrot package.
 // The teacher-only file includes correct choices and suggested answers.
 const bankId = 'worksheet';
 const groupSelector = '[role="radiogroup"], [role="group"]';
-const normalized = text => text.replace(/\s+/gu, ' ').replace(/\\\(\s*/g, '\\(').replace(/\s*\\\)/g, '\\)').trim();
+// Studio surrounds converted TeX with spaces in a prompt, but not in a key.
+// Ignore whitespace only when comparing a key with the visible options.
+const normalized = value => value.replace(/\s+/gu, '');
 const pointLabel = n => '(' + n + (n === 1 ? ' point)' : ' points)');
 
 function sliceBetween(root, start, end) {
@@ -34,25 +36,29 @@ function splitParts(root, count) {
 
 function numberedKeys(key, partLabel) {
     const pattern = partLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('%d', '([1-9]\\d*)');
-    const matches = Array.from(key.matchAll(new RegExp('^(?:' + pattern + '|Part ([1-9]\\d*))\\.[ \\t]*', 'gim')));
+    const matches = Array.from(key.matchAll(new RegExp('^(?:' + pattern + '|Part ([1-9]\\d*))\\.[ \\t]?', 'gim')));
     if (matches[0]?.index !== 0 || !matches.every((match, i) => Number(match[1] ?? match[2]) === i + 1)) return [];
-    return matches.map((match, i) => key.slice(match.index + match[0].length, matches[i + 1]?.index).trim());
+    return matches.map((match, i) => key.slice(match.index + match[0].length, matches[i + 1]?.index).replace(/[\n\r]+$/, ''));
 }
 
 function choiceRecord(group, key, id, write) {
     const multiple = group.getAttribute('role') === 'group';
-    const options = Array.from(group.querySelectorAll(':scope > ol > li, :scope > ul > li'));
+    const lists = group.querySelectorAll(':scope > ol, :scope > ul');
+    if (lists.length !== 1) return null;
+    const options = Array.from(lists[0].children);
     if (options.length < 2 || options.length > 26) return null;
     const labels = options.map(option => normalized(option.textContent));
     const correct = new Set();
     for (const row of multiple ? key.split('\n').filter(Boolean) : [key]) {
         const match = /^([A-Z]):\s*([\s\S]*)$/.exec(row);
-        const value = normalized(match ? match[2] : row);
-        const index = match ? match[1].charCodeAt(0) - 65 : labels.indexOf(value);
-        if (index < 0 || !value || labels[index] !== value || (!match && labels.lastIndexOf(value) !== index)) return null;
+        const index = match ? match[1].charCodeAt(0) - 65 : labels.indexOf(normalized(row));
+        const pictured = match && options[index]?.querySelector('img');
+        const value = normalized(pictured ? match[2].replace(/\[Figure(?::[^\]]*)?\]/g, '') : (match?.[2] ?? row));
+        if (index < 0 || index >= options.length || (!match && labels.lastIndexOf(value) !== index)) return null;
+        if ((!pictured && !value) || value !== labels[index]) return null;
         correct.add(index);
     }
-    if (!correct.size || correct.size === options.length) return null;
+    if (!correct.size) return null;
     const choices = options.map((node, i) => ({
         id: id + '-choice-' + (i + 1), content: write(node), correct: correct.has(i), locked: true
     }));
@@ -60,6 +66,7 @@ function choiceRecord(group, key, id, write) {
 }
 
 function matchingRecord(group, key, id, write) {
+    if (group.querySelectorAll('.match > ol').length !== 1 || group.querySelectorAll('.matchans').length !== 1) return null;
     const left = Array.from(group.querySelectorAll('.match > ol > li'));
     const right = Array.from(group.querySelectorAll('.matchans > li'));
     const order = key.trim().toLowerCase().split(/\s+/);
@@ -80,9 +87,12 @@ function matchingRecord(group, key, id, write) {
 
 function inFlowBlank(stem, key) {
     if (!key || key.includes('\n') || key.includes(' / ') || key === 'Teacher review') return false;
+    const count = node => ((node.text || node.source || '').match(/_{3,}/g)?.length || 0) +
+        (node.content || []).reduce((n, child) => n + count(child), 0);
+    if (count(stem) !== 1) return false;
     const candidates = [];
     for (const block of stem.content) {
-        if (block.type !== 'paragraph') continue;
+        if (block.type !== 'paragraph' || block.worksheetSection) continue;
         for (const node of block.content) {
             if (node.type === 'text' && !node.marks && /_{3,}/.test(node.text)) candidates.push([block, node]);
         }
@@ -91,35 +101,28 @@ function inFlowBlank(stem, key) {
     const [block, node] = candidates[0];
     const sides = node.text.split(/_{3,}/);
     if (sides.length !== 2 || !sides.join('').trim()) return false;
-    block.content.splice(block.content.indexOf(node), 1, {type: 'text', text: sides[0]},
-        {type: 'blank', content: answerDocument(key).content[0].content}, {type: 'text', text: sides[1]});
+    block.content.splice(block.content.indexOf(node), 1, {...node, text: sides[0]},
+        {type: 'blank', content: answerDocument(key).content[0].content}, {...node, text: sides[1]});
     return true;
 }
 
-function answerRecord(fragment, key, id, write, notes, part = false) {
+function answerRecord(fragment, key, id, write, notes, where, part = false) {
     const groups = fragment.querySelectorAll(groupSelector);
     let structured;
     if (groups.length === 1) {
         const group = groups[0];
         structured = group.querySelector('.match') ? !part && matchingRecord(group, key, id, write) :
             choiceRecord(group, key, id, write);
-        if (structured) group.remove();
+        if (structured) {
+            // Keep column headings and any other prose around the lists.
+            const selector = structured.type === 'matching' ? '.match > ol, .matchans' : ':scope > ol, :scope > ul';
+            group.querySelectorAll(selector).forEach(list => list.remove());
+        }
     }
     if (!structured && groups.length) {
-        // Keep the complete list and the teacher's key together. The native
-        // reader renumbers ordered lists, so use explicit option labels here.
-        for (const list of fragment.querySelectorAll('ol[type="A"]')) {
-            const labeled = Array.from(list.children, (li, i) => {
-                const p = document.createElement('div');
-                p.append(String.fromCharCode(65 + i) + '. ', ...li.childNodes);
-                return p;
-            });
-            list.replaceWith(...labeled);
-        }
-        notes.add('Check unrecognized choice or matching keys. These lists remain printable as written responses.');
+        notes.add(where + ' has a choice or matching key that could not be paired. The list stays printable as a written response.');
     }
     const stem = write(fragment);
-    if (!structured && !part && !groups.length && inFlowBlank(stem, key)) structured = {type: 'fill-in-the-blank'};
     return {id, stem, ...(structured || {type: 'short-answer', suggestedAnswer: answerDocument(key || 'Teacher review')})};
 }
 
@@ -130,7 +133,7 @@ function checkImages(record, index, part = false) {
         if (node.type === 'block-image' || node.type === 'inline-image') return 1;
         return (node.content || []).reduce((n, child) => n + count(child), 0);
     }
-    if (count(record.stem) > (part ? 0 : 1) || record.choices?.some(choice => count(choice.content) > 1)) {
+    if (count(record.stem) > (part ? 0 : 1) || record.choices?.some(choice => count(choice.content) > (part ? 0 : 1))) {
         throw new Error('Question ' + (index + 1) + ' has pictures verSHion cannot keep together. Use the editable worksheet, or keep one picture per main prompt and choice.');
     }
     record.parts?.forEach(p => checkImages(p, index, true));
@@ -140,9 +143,11 @@ export async function vershionPackage(sheet, partLabel = 'Part %d') {
     if (!sheet.questions.length) throw new Error('Add a question before exporting to verSHion.');
     const media = new Map();
     const notes = new Set();
-    const write = parrotWriter(sheet.figures, media, notes);
-    const directions = sheet.directionsHtml ? write(fragmentOf(sheet.directionsHtml)) : answerDocument(sheet.directions);
+    const instructions = parrotWriter(sheet.figures, media, notes, 'Directions');
+    const directions = sheet.directionsHtml ? instructions(fragmentOf(sheet.directionsHtml)) : answerDocument(sheet.directions);
     const questions = sheet.questions.map((item, index) => {
+        const where = 'Question ' + (index + 1);
+        const write = parrotWriter(sheet.figures, media, notes, where);
         const body = fragmentOf(item.html);
         body.querySelectorAll('.seqsep, .question-part-points').forEach(node => node.remove());
         if (body.querySelector('.studio-answer-pin')) {
@@ -152,14 +157,18 @@ export async function vershionPackage(sheet, partLabel = 'Part %d') {
         if (!index) lead.push(...directions.content.map(node => ({...node, worksheetSection: 'directions'})));
         if (item.context) lead.push(...write(fragmentOf(item.context)).content.map(node => ({...node, worksheetSection: 'context'})));
         if (item.heading) lead.push({type: 'heading', level: 3, worksheetSection: 'heading',
-            content: [{type: 'text', text: item.heading}]});
+            content: [text(item.heading)]});
         const keys = numberedKeys(item.key, partLabel);
         const count = item.parts.length || keys.length;
+        const key = count <= 1 && keys.length === 1 ? keys[0] : item.key;
         const split = count > 1 && count <= 30 && (!item.key || keys.length === count) ? splitParts(body, count) : null;
+        if (split?.parts.some(part => part.querySelector('[role] img'))) {
+            throw new Error(where + ' has pictures in a part’s choices. Keep the editable worksheet or move those pictures to the main prompt for verSHion.');
+        }
         let question;
         if (split && !split.parts.some(part => part.querySelector('img'))) {
             const parts = split.parts.map((part, i) => {
-                const record = answerRecord(part, keys[i] || '', item.id + '-part-' + (i + 1), write, notes, true);
+                const record = answerRecord(part, keys[i] || '', item.id + '-part-' + (i + 1), write, notes, where, true);
                 if (item.parts.length) {
                     record.points = item.parts[i];
                     record.stem.content.unshift({...answerDocument(pointLabel(record.points)).content[0], worksheetPartPoints: true});
@@ -168,18 +177,26 @@ export async function vershionPackage(sheet, partLabel = 'Part %d') {
             });
             question = {id: item.id, type: 'multipart', stem: write(split.intro), parts};
         } else {
-            question = answerRecord(body, keys.length === 1 ? keys[0] : item.key, item.id, write, notes);
+            question = answerRecord(body, key, item.id, write, notes, where);
             if (count > 1) {
-                if (item.parts.length) lead.push(...answerDocument(item.parts.map((p, i) => partLabel.replace('%d', i + 1) +
-                    ' ' + pointLabel(p)).join(' · ')).content);
-                notes.add('Some multipart prompts stay together as one printable response. Check their scoring in verSHion.');
+                if (item.parts.length) {
+                    const summary = item.parts.map((p, i) => partLabel.replace('%d', i + 1) + ' ' + pointLabel(p)).join(' · ');
+                    lead.push({...answerDocument(summary).content[0], worksheetPointSummary: item.parts});
+                }
+                notes.add(where + ' stays together as one printable response. Check its part scoring in verSHion.');
             }
         }
         question.stem.content.unshift(...lead);
         if (index === sheet.questions.length - 1 && sheet.endingHtml) {
-            question.stem.content.push(...write(fragmentOf(sheet.endingHtml)).content.map(node => ({...node, worksheetSection: 'ending'})));
-            notes.add('Closing directions are included in the last prompt in verSHion.');
+            question.stem.content.push(...instructions(fragmentOf(sheet.endingHtml)).content.map(node => ({...node, worksheetSection: 'ending'})));
+            notes.add('Closing directions appear at the end of the last prompt, before its choices, parts or answer space in verSHion.');
         }
+        if (question.type === 'short-answer' && count <= 1 && !body.querySelector(groupSelector) &&
+            inFlowBlank(question.stem, key)) {
+            question.type = 'fill-in-the-blank';
+            delete question.suggestedAnswer;
+        }
+        if (!item.points) notes.add(where + ' is ungraded. Check its point value in verSHion.');
         checkImages(question, index);
         return {...question, points: item.points};
     });
@@ -187,6 +204,7 @@ export async function vershionPackage(sheet, partLabel = 'Part %d') {
         notes.add('verSHion imports question order. Keep the editable worksheet for exact work space and page breaks.');
     }
     if (media.size) notes.add('Figures transfer to verSHion as embedded pictures.');
+    if (sheet.label) notes.add('This package contains only version ' + sheet.label + '. Save the editable worksheet to keep all versions.');
     const generator = {name: 'MyOpenSTEM', version: '3'};
     const label = sheet.label ? ' · Version ' + sheet.label : '';
     const name = [...sheet.title].slice(0, 254 - label.length).join('') + label;
