@@ -71,7 +71,7 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
     $plane = $type === 'draw' && str_contains($control, '$grid = "-10,10,-10,10,1,1,440,440"')
         && str_contains($control, '$snaptogrid = "1:1"')
         && preg_match('~\bscript=[\'"]setBorder\(5\);\s*initPicture\(-10,10,-10,10\);axes\(1,1,1,1,1\);[\'"]~', $raw);
-    $html = stemStudioWorksheetHtml($raw, str_contains($control, '$gridchoices ='), $plane, 'native');
+    $html = stemStudioWorksheetHtml($raw, str_contains($control, '$gridchoices ='), $plane, $pie ? 'native-pie' : 'native');
     $issue = '';
     if (($scripts && (!$pie || !str_contains($html, 'worksheet-pie'))) || str_contains($html, 'worksheet-unsupported') ||
         in_array($type, ['file', 'fileupload', 'video', 'audio'], true) ||
