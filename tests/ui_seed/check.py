@@ -2146,6 +2146,90 @@ def check_change_same_attempt(browser):
         restore()
 
 
+def check_review_save_in_reach(browser):
+    """Save is reachable from the first edit, including while writing feedback above a phone keyboard."""
+    def reachable(page, bar):
+        # A locator click scrolls first, which would hide a regression here.
+        assert overflow(page) <= 0 and bar.count() == 1
+        assert bar.evaluate("""bar => {
+            const b = bar.getBoundingClientRect(), button = bar.querySelector('button.primary');
+            const r = button.getBoundingClientRect();
+            return b.top >= 0 && b.bottom <= innerHeight + 1 && r.height >= 44 &&
+                [r.top + 2, r.bottom - 2].every(y => button.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+        }"""), (page.viewport_size, bar.bounding_box(), plain(bar))
+
+    try:
+        for size in ("laptop", "phone"):
+            restore()
+            context, page = open_page(browser, size, "rrivera")
+            held = []
+            page.route("**/gbsave.php*", lambda route: held.append(route))
+            go(page, "/assess2/gbviewassess.php?cid=1&aid=1&uid=6")
+            bar = page.locator(".gb-savebar")
+            main, status = bar.locator("button.primary"), bar.get_by_role("status")
+            box = page.locator("#scorebox1")
+            box.fill("5")
+            assert page.evaluate("document.documentElement.scrollHeight > 2 * innerHeight")
+            assert "1 change not saved" in plain(status) and main.is_enabled()
+            if size == "phone":
+                page.set_viewport_size({"width": 320, "height": 360})
+                page.wait_for_function("""() => {
+                    const r = document.querySelector('#scorebox1').getBoundingClientRect();
+                    return r.top >= 0 && r.bottom < document.querySelector('.gb-savebar').getBoundingClientRect().top;
+                }""")
+            else:
+                assert page.locator("#qwrap2 .gb-enter").is_visible()
+            reachable(page, bar)
+            page.locator("#qwrap2").get_by_role("button", name="Add feedback").click()
+            comment = page.locator("#fb1.mce-content-body")
+            comment.click()
+            for line in range(8):
+                page.keyboard.type("Step %d" % (line + 1))
+                page.keyboard.press("Enter")
+            page.keyboard.type("Check the signs.")
+            assert "2 changes not saved" in plain(status) and not held
+            page.wait_for_function("""() => {
+                const tools = [...document.querySelectorAll('.tox-tinymce-inline')].find(e => e.checkVisibility());
+                return document.activeElement.id === 'fb1' && tools &&
+                    tools.getBoundingClientRect().bottom <= document.querySelector('.gb-savebar').getBoundingClientRect().top;
+            }""")
+            reachable(page, bar)
+            r = main.bounding_box()
+            tap = page.touchscreen.tap if size == "phone" else page.mouse.click
+            with page.expect_request("**/gbsave.php*"):
+                tap(r["x"] + r["width"] / 2, r["y"] + r["height"] / 2)
+            assert main.is_disabled() and "Saving Devon Brooks" in plain(status) and len(held) == 1
+            reachable(page, bar)
+            held[0].abort()
+            bar.get_by_role("button", name="Try again").wait_for()
+            assert "Not saved" in plain(status) and box.input_value() == "5" and "Check the signs." in comment.inner_text()
+            reachable(page, bar)
+            page.unroute_all()
+            main.press("Enter")
+            status.filter(has_text=SAVED).wait_for()
+            score, _, work, writes = record(1, 6)
+            assert "15 of 50" in plain(status) and score == 15 and writes == 1 and "Check the signs." in json.dumps(work)
+            reachable(page, bar)
+            context.close()
+
+        # All right and folded up. The single bar follows the work on a short page.
+        context, page = open_page(browser, "laptop", "rrivera")
+        page.set_viewport_size({"width": 1280, "height": 1100})
+        go(page, "/assess2/gbviewassess.php?cid=1&aid=1&uid=5")
+        bar, box = page.locator(".gb-savebar"), page.locator("#scorebox0")
+        box.fill("9")
+        reachable(page, bar)
+        last = page.locator("#qwrap5").bounding_box()
+        assert last["y"] + last["height"] <= bar.bounding_box()["y"]
+        assert bar.evaluate("e => document.documentElement.scrollHeight <= innerHeight && e.getBoundingClientRect().bottom < innerHeight")
+        box.press("Enter")
+        bar.get_by_role("status").filter(has_text=SAVED).wait_for()
+        assert "49 of 50" in plain(bar) and "uid=5" in page.url
+        context.close()
+    finally:
+        restore()
+
+
 def check_review_bar(browser):
     """Reviewing scored work: a save bar that says how things stand from the start, Undo, and a question before anything is lost.
 
