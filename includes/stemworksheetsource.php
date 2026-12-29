@@ -2,7 +2,45 @@
 
 // Source snapshots are teacher documents. They never read a student's attempt.
 // Use the same native seed to render both the prompt and the teacher's answer.
-function stemWorksheetAnswer(array $answers, string $control): string {
+// A select-all key normally lists the correct options without letters. Taking
+// plain text first can drop an entire picture-only answer. Compare each option
+// with the rendered order, including its image sources but never its alt text.
+function stemWorksheetPictureKey(DOMXPath $xp, int $index, string $answer): ?string {
+    $id = 1000 + $index;
+    $selector = $index === 0 ? '@id="qnwrap0" or @id="qnwrap1000"' : '@id="qnwrap' . $id . '"';
+    $groups = $xp->query('//*[' . $selector . '][@role="group" or @role="radiogroup"][.//img]');
+    if (!$groups->length) return null;
+    $group = $groups->item(0);
+    $options = $xp->query('./ol/li/label | ./ul/li/label', $group);
+    if ($groups->length !== 1 || $options->length < 2 || $options->length > 26) return _('Teacher review');
+    $signature = static function (string $html): ?array {
+        $clean = stemStudioWorksheetHtml($html, origin: 'file');
+        if (str_contains($clean, 'worksheet-unsupported') || str_contains($clean, 'worksheet-missing-figure')) return null;
+        $doc = stemWorksheetDom($clean);
+        $images = [];
+        foreach ($doc->getElementsByTagName('img') as $img) $images[] = $img->getAttribute('src');
+        return [$images, stemStudioPlain($clean)];
+    };
+    $labels = [];
+    foreach ($options as $label) $labels[] = $signature($label->ownerDocument->saveHTML($label));
+    $multiple = $group->getAttribute('role') === 'group';
+    $rows = $multiple ? preg_split('~<br\s*/?>~i', preg_replace('~^\s*<br\s*/?>~i', '', $answer)) : [$answer];
+    $keys = [];
+    foreach ($rows as $row) {
+        $key = $signature($row);
+        $matches = $key === null ? [] : array_keys($labels, $key, true);
+        if (!$matches && preg_match('/^([A-Z]):\s*(.*)$/s', $row, $letter)) {
+            $key = $signature($letter[2]);
+            $option = ord($letter[1]) - 65;
+            if ($key !== null && ($labels[$option] ?? null) === $key) $matches = [$option];
+        }
+        if (count($matches) !== 1 || $key === [[], '']) return _('Teacher review');
+        $keys[] = rtrim(chr(65 + $matches[0]) . ': ' . ($key[0] ? '[Figure] ' : '') . $key[1]);
+    }
+    return rtrim(implode("\n", $keys));
+}
+
+function stemWorksheetAnswer(array $answers, string $control, string $prompt = ''): string {
     if (str_contains($control, '$grid = "-10,10,-10,10,1,1,440,440"') &&
         preg_match('/^\$answers = (\[.*\])$/m', $control, $match)) {
         $objects = json_decode($match[1], true);
@@ -11,9 +49,15 @@ function stemWorksheetAnswer(array $answers, string $control): string {
         }
     }
     $parts = [];
+    $pictures = str_contains($prompt, '<img') && str_contains($prompt, 'qnwrap') ? new DOMXPath(stemWorksheetDom($prompt)) : null;
     foreach (array_values($answers) as $i => $answer) {
         if (is_array($answer)) $answer = implode(' / ', array_filter($answer, 'is_scalar'));
         $text = is_scalar($answer) ? (string)$answer : '';
+        $pictureKey = $pictures ? stemWorksheetPictureKey($pictures, $i, $text) : null;
+        if ($pictureKey !== null || preg_match('~<img\b~i', $text)) {
+            $parts[] = sprintf(_('Part %d'), $i + 1) . '. ' . ($pictureKey ?? _('Teacher review'));
+            continue;
+        }
         $text = preg_replace('~<(script|style)\b[^>]*>.*?</\1>~is', '', $text);
         $text = preg_replace('~<br\s*/?>|</(?:p|li|tr)>~i', "\n", $text);
         $text = trim(html_entity_decode(strip_tags($text), ENT_QUOTES, 'UTF-8'));
@@ -84,7 +128,7 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
     if (str_contains($html, 'worksheet-missing-figure')) $issue = 'figure';
     if (trim(str_replace('_', '', stemStudioPlain($html))) === '' && !str_contains($html, '<img')) $issue = 'preview';
     return ['html' => $html, 'parts' => $parts, 'points' => $points, 'issue' => $issue,
-        'key' => $issue || !empty($key['errors']) ? '' : stemWorksheetAnswer((array)($key['jsparams']['ans'] ?? []), $control),
+        'key' => $issue || !empty($key['errors']) ? '' : stemWorksheetAnswer((array)($key['jsparams']['ans'] ?? []), $control, $raw),
         'lines' => match ($type) {
             'essay' => 6, 'choices', 'multans', 'matching', 'draw', 'string' => 0,
             'multipart', 'conditional' => 0,

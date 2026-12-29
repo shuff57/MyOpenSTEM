@@ -49,8 +49,10 @@ function choiceRecord(group, key, id, write) {
     if (options.length < 2 || options.length > 26) return null;
     const labels = options.map(option => normalized(option.textContent));
     const correct = new Set();
-    for (const row of multiple ? key.split('\n').filter(Boolean) : [key]) {
+    const hasPictures = !!lists[0].querySelector('img');
+    for (const row of multiple ? key.split('\n') : [key]) {
         const match = /^([A-Z]):\s*([\s\S]*)$/.exec(row);
+        if (multiple && hasPictures && !match) return null;
         const index = match ? match[1].charCodeAt(0) - 65 : labels.indexOf(normalized(row));
         const pictured = match && options[index]?.querySelector('img');
         const value = normalized(pictured ? match[2].replace(/\[Figure(?::[^\]]*)?\]/g, '') : (match?.[2] ?? row));

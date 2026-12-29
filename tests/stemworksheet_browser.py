@@ -156,6 +156,11 @@ def assert_exchange(page):
     other['questionBanks'][0]['record'].pop('generator')
     other['exams'][0]['positions'][0]['space'] = 'another-format'
     assert project(other)['print']['questions'][0]['space'] == 'lines'
+    partial = worksheet({'html': '<div role="group"><ol type="A"><li><img src="/img/studio/box-plot.png">'
+                                 '</li><li>CC</li><li>DD</li></ol></div>', 'key': 'CC'})
+    partial = exchange(page, project(partial)['vershion'])
+    assert partial['file']['questionBanks'][0]['record']['bank']['questions'][0]['type'] == 'short-answer'
+    assert 'could not be paired' in ' '.join(partial['notes'])
 
 
 def assert_pins(page):

@@ -6,6 +6,15 @@ require __DIR__ . '/stemstudio_tests.php';
 require_once 'includes/stemstudioconversion.php';
 $initial = $checks;
 $private = 'PRIVATE_FIXTURE_MARKER';
+$picture = '<img src="/img/studio/box-plot.png" alt="' . $private . '">';
+$options = '<div role="group" id="qnwrap0"><ol><li><label>AA</label></li><li><label>' . $picture .
+    '</label></li><li><label>CC</label></li></ol></div>';
+verifyStudio(stemWorksheetAnswer(['<br/>' . $picture . '<br/>CC'], '', $options) === "Part 1. B: [Figure]\nC: CC",
+    'A picture-only answer keeps its letter before the key becomes plain text');
+verifyStudio(stemWorksheetAnswer(['<br/>' . $picture . '<br/>CC'], '', str_replace('AA', $picture, $options)) ===
+    'Part 1. ' . _('Teacher review'), 'Do not infer an answer letter when two pictures look the same');
+verifyStudio(stemWorksheetAnswer(['B: ' . $picture], '', str_replace('role="group"', 'role="radiogroup"', $options)) ===
+    'Part 1. B: [Figure]', 'Use the supplied letter for a matching picture');
 $draft = ['title' => 'Fixture', 'reviewNotes' => $private, 'questions' => [
     ['title' => $private] + $wave, $chemistry, $blank, ['rubric' => $private] + $essay,
 ]];
