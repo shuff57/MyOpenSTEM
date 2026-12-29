@@ -157,7 +157,7 @@ def keyboard(browser, html):
     expect(p('#studio-live')).to_contain_text('Slope triangle?')
     tab_to(page, p('#studio-undo-draft'))
     press('Enter')
-    focused(page, prompt)
+    focused(page, p('#studio-undo-draft'))
     expect(prompt).to_have_value('Slope triangle?')
     tab_to(page, p('#studio-redo-draft'))
     press('Enter')
@@ -250,8 +250,7 @@ def touch(browser, html):
     expect(picture).to_have_attribute('alt', description.input_value())
     page.wait_for_function("document.querySelector('#studio-student img')?.naturalWidth>0")
     assert picture.evaluate("""e=>Math.abs(e.width/e.height-e.naturalWidth/e.naturalHeight)<0.01""")
-    p('#studio-student summary').tap()
-    expect(p('#studio-student details')).to_contain_text(description.input_value())
+    expect(p('#studio-student .studio-image-description')).to_contain_text(description.input_value())
     p('#studio-preview-back').tap()
     focused(page, description)
     p('#studio-save-draft').tap()
@@ -365,6 +364,8 @@ def recovery(browser, html):
     prompt.fill('Read a graph')
     save.tap()
     focused(page, p('#studio-review-draft'))
+    expect(save).to_be_disabled()
+    expect(p('#studio-check')).to_be_disabled()
     p('#studio-review-draft').tap()
     expect(p('#studio-open-saved')).to_be_visible()
     expect(choose).to_be_hidden()
@@ -384,11 +385,38 @@ def long_draft(browser, html):
     cards = p(CARDS)
     expect(p(CARDS+':visible')).to_have_count(1)
     expect(p('#studio-new')).to_be_disabled()
+    # Revealing 99 hidden forms to refresh the review filter on each key
+    # forces a full layout. Assert the underlying behavior, not CPU time.
+    assert cards.first.locator('[data-prompt]').evaluate('''e=>{
+        const listener=new MutationObserver(()=>{});
+        const cards=document.getElementById('studio-draft-questions');
+        listener.observe(cards,{attributes:true,attributeFilter:['hidden'],subtree:true});
+        e.value+='?';
+        e.dispatchEvent(new Event('input',{bubbles:true}));
+        const changes=listener.takeRecords().filter(change=>change.target.parentElement===cards);
+        listener.disconnect();
+        return changes.length===0;
+    }''')
+    p('#studio-undo-draft').click()
     find = p('#studio-find')
+    find.press('Tab')
+    focused(page, p('#studio-order button').first)
+    page.keyboard.press('Tab')
+    focused(page, p('#studio-show-all'))
     find.fill('100')
     find.press('Enter')
     focused(page, cards.last.locator('[data-prompt]'))
     expect(p('#studio-position')).to_have_text('100 of 100')
+    p('#studio-move-to').click()
+    expect(p('#studio-move-position')).to_have_value('100')
+    p('#studio-move-position').fill('101')
+    expect(p('#studio-confirm-move')).to_be_disabled()
+    p('#studio-move-position').fill('1')
+    p('#studio-move-position').press('Enter')
+    focused(page, cards.first.locator('[data-prompt]'))
+    expect(cards.first.get_by_label('Title', exact=True)).to_have_value('Item 100')
+    p('#studio-undo-draft').click()
+    expect(cards.last.get_by_label('Title', exact=True)).to_have_value('Item 100')
     p('#studio-show-all').check()
     expect(p(CARDS+':visible')).to_have_count(100)
     focused(page, cards.last.locator('[data-prompt]'))
@@ -418,6 +446,108 @@ def long_draft(browser, html):
     studio.close()
 
 
+def repeat(browser, html):
+    for width in [390, 1280]:
+        studio = Studio(browser, html, width)
+        page = studio.open()
+        p = page.locator
+        press = page.keyboard.press
+        mobile = width < 600
+        cards = p(CARDS)
+        if mobile:
+            p('#studio-questions-toggle').tap()
+            p('#studio-order button').nth(4).tap()
+        else:
+            tab_to(page,p('#studio-find'))
+            page.keyboard.type('#5')
+            press('Enter')
+        expect(p('#studio-position')).to_have_text('5 of 8')
+        for cancel in (True, False):
+            if mobile:
+                p('#studio-questions-toggle').tap()
+                p('#studio-move-to').tap()
+            else:
+                tab_to(page,p('#studio-move-to'),reverse=True)
+                press('Enter')
+            modal = p('#studio-move')
+            focused(page,p('#studio-move-position'))
+            expect(modal).to_contain_text('Slope triangle')
+            if cancel:
+                if mobile:
+                    p('#studio-cancel-move').tap()
+                    p('#studio-close-questions').tap()
+                else:
+                    press('Escape')
+                    focused(page,p('#studio-move-to'))
+                expect(p('#studio-position')).to_have_text('5 of 8')
+                assert not prevents_unload(page)
+                continue
+            if mobile:
+                p('#studio-move-position').fill('3')
+                p('#studio-confirm-move').tap()
+            else:
+                press('Control+a')
+                press('3')
+                press('Enter')
+            expect(modal).to_be_hidden()
+        focused(page,cards.nth(2).locator('[data-prompt]'))
+        expect(p('#studio-position')).to_have_text('3 of 8')
+        move = cards.nth(2).get_by_role('button',name='Move up',exact=True)
+        if mobile:
+            move.tap()
+        else:
+            tab_to(page,move)
+            press('Enter')
+        expect(p('#studio-position')).to_have_text('2 of 8')
+        undo = p('#studio-undo-draft')
+        if mobile:
+            undo.tap()
+        else:
+            tab_to(page,undo)
+            press('Enter')
+        focused(page,undo)
+        expect(cards.nth(2).get_by_label('Title',exact=True)).to_have_value('Slope triangle')
+        if mobile:
+            undo.tap()
+        else:
+            press('Enter')
+        expect(undo).to_be_disabled()
+        expect(p('#studio-position')).to_have_text('5 of 8')
+        focused(page, cards.nth(4).locator('[data-prompt]'))
+        expect(cards.nth(4).get_by_label('Title',exact=True)).to_have_value('Slope triangle')
+        expect(p('#studio-sync')).to_have_text('Saved')
+        assert studio.document == example() and not prevents_unload(page)
+        studio.close()
+
+
+def stale_preview(browser, html):
+    studio = Studio(browser, html, 1280)
+    held = []
+    studio.once['previewItem'] = held.append
+    page = studio.open()
+    p = page.locator
+    if not held:
+        page.wait_for_event('request', predicate=lambda r: 'action=previewItem' in r.url)
+    p('#studio-next-question').click()
+    expect(p('#studio-live')).to_contain_text('Two routes')
+    assert len(held)==1
+    req = held.pop()
+    with page.expect_response(lambda r:'action=previewItem' in r.url):
+        req.fulfill(json={'check':rendered(req.request.post_data_json['item'])})
+    p('#studio-preview-question').click()
+    expect(p('#studio-student')).to_contain_text('Two routes')
+    expect(p('#studio-student')).not_to_contain_text('Read a graph')
+    page.keyboard.press('Escape')
+    p('#studio-live-toggle').uncheck()
+    expect(p('#studio-live')).to_be_hidden()
+    p('#studio-previous-question').click()
+    p('#studio-preview-question').click()
+    expect(p('#studio-student')).to_contain_text('Read a graph')
+    page.keyboard.press('Escape')
+    expect(p('#studio-live')).to_be_hidden()
+    studio.close()
+
+
 def last_question(browser, html):
     studio = Studio(browser, html, 390, dict(title='Draft', questions=[example()['questions'][0]]))
     page = studio.open()
@@ -438,6 +568,6 @@ def last_question(browser, html):
 if __name__ == '__main__':
     html = page_html().replace(b'</head>', b'<link rel="stylesheet" href="/course/stemstudio-draft.css"></head>')
     with sync_playwright() as pw, pw.chromium.launch() as browser:
-        for test in (keyboard, touch, checks, recovery, long_draft, last_question):
+        for test in (keyboard, touch, checks, recovery, long_draft, repeat, stale_preview, last_question):
             test(browser, html)
             print(test.__name__, 'passed')

@@ -1001,7 +1001,10 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         const items=state.draft.questions;
         const imports=items.filter(q=>q.worksheetImport);
         const verified=imports.filter(q=>q.answerVerified ?? q.verified).length;
-        const {active,pending}=reviewFilter(items,onlyFlagged,byId('draft-questions').children);
+        // Review filtering owns visibility only when there are imports.
+        // Otherwise it would reveal every hidden question on each keystroke.
+        const {active,pending}=imports.length
+            ? reviewFilter(items,onlyFlagged,byId('draft-questions').children) : {active:false,pending:0};
         onlyFlagged=active;
         toggle.hidden=!pending;
         toggle.setAttribute('aria-pressed',String(active));

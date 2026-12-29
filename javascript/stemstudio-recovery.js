@@ -32,8 +32,10 @@ export function draftRecovery({byId, api, state, session, renderDraft, invalidat
     function report(error) {
         warning.hidden = !error;
         byId('draft-alert').hidden = !error;
+        const conflict = error?.status === 409;
+        byId('save-draft').disabled = conflict || !state.draft.questions.length || Boolean(state.draft.published);
+        byId('check').disabled = conflict || !state.draft.questions.length;
         if (!error) return;
-        const conflict = error.status === 409;
         review.hidden = !conflict;
         retry.hidden = conflict;
         byId('save-reason').textContent = conflict
@@ -72,7 +74,7 @@ export function draftRecovery({byId, api, state, session, renderDraft, invalidat
             const identical = JSON.stringify(merged) === JSON.stringify(latest.document);
             const title = merged.title !== state.draft.title ? ' The saved title is “' + merged.title + '”.' : '';
             explanation.textContent = identical
-                ? 'The saved version already includes your changes. You can continue with that copy.'
+                ? 'The saved version already includes your changes. Continuing with it starts a new undo history.'
                 : 'The changes are in different parts of the draft.' + title + ' You can save both in one draft. This starts a new undo history.';
             combine.textContent = identical ? 'Continue with saved copy' : 'Save both changes';
             combine.hidden = false;
@@ -92,6 +94,9 @@ export function draftRecovery({byId, api, state, session, renderDraft, invalidat
                     session.reset();
                     invalidateDraft();
                     renderDraft();
+                    const title = merged.title || 'Untitled draft';
+                    const name = title.length>52 ? title.slice(0,52)+'…' : title;
+                    byId('check-note').textContent = (identical ? 'Using the saved copy of “' : 'Both edits saved in “')+name+'”.';
                     dialog.close();
                     byId('save-draft').focus({preventScroll:true});
                 } catch (error) {

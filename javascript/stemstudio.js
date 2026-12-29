@@ -4,11 +4,11 @@ import {optionalScoring} from './stemstudio-optional.js?v=1';
 import {activityTools,isActivity} from './stemstudio-activities.js?v=4';
 import {progressText,reviewMessage} from './stemstudio-review.js?v=2';
 import {costLabels, importCounter} from './stemstudio-cost.js?v=4';
-import {draftSession} from './stemstudio-session.js?v=3';
-import {draftRecovery} from './stemstudio-recovery.js?v=1';
-import {builder} from './stemstudio-builder.js?v=39';
-import {draftChecks} from './stemstudio-checks.js?v=1';
-import {draftNavigation} from './stemstudio-navigation.js?v=1';
+import {draftSession} from './stemstudio-session.js?v=4';
+import {draftRecovery} from './stemstudio-recovery.js?v=2';
+import {builder} from './stemstudio-builder.js?v=40';
+import {draftChecks} from './stemstudio-checks.js?v=2';
+import {draftNavigation} from './stemstudio-navigation.js?v=2';
 
 (() => {
     const root = document.getElementById('stem-studio');
@@ -160,7 +160,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=1';
         delete state.draft.published;
         session.change();
         editor.summary();
-        byId('save-draft').disabled = state.draft.questions.length===0;
+        byId('save-draft').disabled = session.conflict() || state.draft.questions.length===0;
         byId('publish').textContent = 'Add checked draft to assignment';
         checked.clear();
     }
@@ -502,7 +502,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=1';
         byId('draft-content').hidden = items.length === 0;
         items.forEach((item, index) => editQuestion(item, byId('draft-questions'), index, items));
         editor.summary();
-        byId('check').disabled = byId('save-draft').disabled = items.length === 0;
+        byId('check').disabled = byId('save-draft').disabled = session.conflict() || items.length === 0;
         checked.clear();
         byId('save-draft').disabled ||= Boolean(state.draft.published);
         if (state.draft.published) byId('publish').textContent = 'Draft added';
@@ -1833,9 +1833,10 @@ import {draftNavigation} from './stemstudio-navigation.js?v=1';
     document.addEventListener('keydown', event => {
         if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey ||
             !(event.metaKey || event.ctrlKey) || event.key.toLowerCase()!=='s' || byId('draft').hidden ||
-            root.querySelector('dialog[open]') || byId('save-draft').disabled) return;
+            root.querySelector('dialog[open]') || !state.draft.questions.length) return;
         event.preventDefault();
-        checkDraft(true, event.target.closest('#studio-draft-questions :is(input, textarea, select)'));
+        if (session.conflict()) byId('review-draft').focus();
+        else if (!byId('save-draft').disabled) checkDraft(true, event.target.closest('#studio-draft-questions :is(input, textarea, select)'));
     });
     byId('library-form').oninput = event => {
         state.draft.library ??= {};

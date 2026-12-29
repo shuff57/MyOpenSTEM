@@ -25,13 +25,13 @@ $worksheetSourceReady = StemStudioWorksheetModels::ready() && is_executable(STEM
 $rubricDraftLabel = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude'
     ? _('Draft rubrics with Claude') : _('Draft rubrics with AI');
 $placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=122906">';
-$placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio-draft.css?v=3">';
+$placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio-draft.css?v=4">';
 if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/katex/katex.min.css">';
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=47"></script>';
+$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=48"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -91,12 +91,15 @@ require_once '../header.php';
                     <h2>Questions <span id="studio-question-count"></span></h2>
                     <span id="studio-totals"></span>
                 </div>
-                <input type="search" id="studio-find" aria-label="Find a question" placeholder="Find a question" aria-controls="studio-order">
+                <input type="search" id="studio-find" aria-label="Find a question" placeholder="Find by number or words" aria-controls="studio-order">
                 <p id="studio-found" role="status" hidden></p>
-                <div id="studio-order"></div>
-                <label class="studio-inline" id="studio-show-all-label">
-                    <input type="checkbox" id="studio-show-all"> Edit all on one page
-                </label>
+                <div id="studio-order" role="toolbar" aria-label="Question list" aria-orientation="vertical"></div>
+                <div class="studio-order-actions">
+                    <label class="studio-inline" id="studio-show-all-label">
+                        <input type="checkbox" id="studio-show-all"> Edit all on one page
+                    </label>
+                    <button type="button" id="studio-move-to" aria-haspopup="dialog" hidden></button>
+                </div>
             </div>
             <label class="studio-inline"><input type="checkbox" id="studio-live-toggle" checked> Live preview</label>
             <section id="studio-live" hidden></section>
@@ -304,7 +307,7 @@ require_once '../header.php';
                 <button type="button" id="studio-previous-question" aria-label="Previous question" title="Previous question">‹</button>
                 <span id="studio-position" role="status" aria-atomic="true"></span>
                 <button type="button" id="studio-next-question" aria-label="Next question" title="Next question">›</button>
-                <button type="button" id="studio-preview-question" aria-haspopup="dialog">Preview<span> as student</span></button>
+                <button type="button" id="studio-preview-question" aria-label="Preview as student" aria-haspopup="dialog">Preview<span> as student</span></button>
             </div>
             <div id="studio-draft-questions"></div>
         </div>
@@ -337,13 +340,13 @@ require_once '../header.php';
             <div id="studio-save-warning" hidden>
                 <span id="studio-save-reason" role="alert"></span>
                 <button type="button" id="studio-retry-draft">Try again</button>
-                <button type="button" id="studio-review-draft" hidden>Review changes</button>
+                <button type="button" id="studio-review-draft" class="studio-primary" hidden>Review changes</button>
             </div>
             <div id="studio-check-feedback">
                 <span id="studio-check-progress" role="status"></span>
                 <span id="studio-check-note" role="status"></span>
                 <button type="button" id="studio-next-issue" hidden>Next issue</button>
-                <button type="button" id="studio-review-all" hidden>Review draft</button>
+                <button type="button" id="studio-review-all" hidden>Review questions</button>
             </div>
             <div class="studio-draft-bar">
                 <button type="button" id="studio-save-draft" class="studio-primary" disabled>Save draft</button>
@@ -355,6 +358,18 @@ require_once '../header.php';
         </div>
         <dialog id="studio-questions-picker" aria-label="Choose a question">
             <button type="button" id="studio-close-questions">Close</button>
+        </dialog>
+        <dialog id="studio-move" aria-labelledby="studio-move-heading">
+            <h2 id="studio-move-heading"></h2>
+            <form id="studio-move-form">
+                <label><span id="studio-move-range"></span>
+                    <input type="number" id="studio-move-position" required min="1" step="1" inputmode="numeric" autofocus>
+                </label>
+                <div class="studio-actions">
+                    <button type="submit" id="studio-confirm-move" class="studio-primary" disabled>Move question</button>
+                    <button type="button" id="studio-cancel-move">Cancel</button>
+                </div>
+            </form>
         </dialog>
         <dialog id="studio-student" aria-label="Student preview">
             <button type="button" id="studio-preview-back" autofocus>Back to editing</button>
