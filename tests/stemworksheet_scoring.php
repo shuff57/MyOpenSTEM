@@ -99,6 +99,20 @@ CONTROL, $firstChoice['control']);
 $explained = stemWorksheetRenderItem($DBH, $firstChoice, 7, 0, true, 10);
 checkPaper($explained['key'] === 'Select ALPHA and GAMMA. Then enter 77232.' && !isset($explained['choiceSets']),
     'Preserve the combined explanation instead of matching it to the first option list');
+$text = "Part 1. A: ALPHA\nB: or\nC: GAMMA\nPart 2. 77232";
+$firstChoice['control'] = str_replace(['"BETA"', $explained['key']], ['"or"', str_replace("\n", '<br>', $text)],
+    $firstChoice['control']);
+$numbered = stemWorksheetRenderItem($DBH, $firstChoice, 7, 0, true, 10);
+$manual = stemStudioValidateWorksheet(['title' => 'Fixture', 'questions' => [
+    $numbered + stemWorksheetItem(0, 'Fixture', 10, 0, 7),
+]]);
+foreach (['key', 'vershion'] as $format) {
+    checkPaper(stemWorksheetOutput($manual, $format, 0)['questions'][0]['key'] === $text,
+        'Keep a literal or inside a numbered combined explanation');
+}
+unset($numbered['wholeScoreParts']);
+$numbered['parts'] = [5, 5];
+checkPaper(str_contains(stemWorksheetTeacherKey($numbered), 'Teacher review'), 'Keep the legacy checkbox safeguard');
 
 // All standalone fixtures reuse the same question number.
 unset($_SESSION['choicemap']);

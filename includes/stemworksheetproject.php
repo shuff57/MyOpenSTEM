@@ -234,6 +234,10 @@ function stemWorksheetKeySections(string $key, string $heading, int $count): arr
 // option. Preserve each unambiguous part and leave the editable key intact.
 function stemWorksheetTeacherKey(array $form, bool $reviewPictures = false): string {
     $key = $form['key'];
+    // Only new snapshots have this count. They always transfer as a single
+    // manually graded answer. Even a numbered explanation containing "B: or"
+    // is teacher text, not a legacy list of automatic checkbox selections.
+    if (isset($form['wholeScoreParts'])) return $key;
     $pad = STEM_WORKSHEET_KEY_SPACE . '*';
     $ambiguous = '/\n' . $pad . '([A-Z]):' . $pad . '(?:or|' . preg_quote(_('or'), '/') . ')' . $pad . '(?=\n)/iu';
     if (!str_contains($form['html'], 'role="group"') || !preg_match_all($ambiguous, $key, $matches)) return $key;
@@ -246,8 +250,7 @@ function stemWorksheetTeacherKey(array $form, bool $reviewPictures = false): str
     // Only a teacher exporter with a confirmation step can resolve a
     // caption that looks like a separator. It must check every letter
     // and caption against a single top-level list before asking.
-    $count = $form['wholeScoreParts'] ?? count($form['parts']);
-    if ($reviewPictures && $count <= 1 &&
+    if ($reviewPictures && count($form['parts']) <= 1 &&
         $xp->query('//*[@role="group" or @role="radiogroup"]')->length === 1) {
         $pictured = [];
         foreach ($xp->query('//*[@role="group"]/*[self::ol or self::ul]/li') as $i => $option) {
@@ -265,7 +268,7 @@ function stemWorksheetTeacherKey(array $form, bool $reviewPictures = false): str
             $part = (int)($match[1] ?: $match[2]) - 1;
         }
     }
-    $parts = stemWorksheetKeySections($key, $heading, $count);
+    $parts = stemWorksheetKeySections($key, $heading, count($form['parts']));
     if (!$parts) return $key;
     foreach ($parts as $part => $text) {
         if (isset($select[$part]) && empty($form['choiceSets'][$part]) && preg_match($ambiguous, $text)) {
