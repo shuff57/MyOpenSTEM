@@ -49,7 +49,9 @@ if (!empty($stemIssuesEnabled) && ($stemIssueDialog ?? true)) {
     $stemIssueUseDialog = true;
     $stemIssueForm = ['key' => bin2hex(random_bytes(16)), 'kind' => 'bug', 'title' => '', 'description' => ''] +
         stemIssueContext($_SERVER['SCRIPT_NAME'] ?? '', $cid ?? 0);
+    // in a template, so that its form stays its own even where the page's form is still open here
     ?>
+    <template id="stem-issue-template">
     <dialog id="stem-issue-dialog" class="stem-issue-dialog" aria-labelledby="stem-issue-dialog-title"
         data-send-error="<?= Sanitize::encodeStringForDisplay(_('The report couldn’t be saved. Try again.')) ?>">
         <div class="stem-issues-heading">
@@ -65,6 +67,7 @@ if (!empty($stemIssuesEnabled) && ($stemIssueDialog ?? true)) {
             </div>
         </div>
     </dialog>
+    </template>
     <?php
 }
 ?>

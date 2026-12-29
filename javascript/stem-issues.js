@@ -1,4 +1,6 @@
 (() => {
+    const held = document.getElementById('stem-issue-template');
+    if (held) document.body.append(held.content);
     const dialog = document.getElementById('stem-issue-dialog');
     if (!dialog || typeof dialog.showModal !== 'function') return;
 

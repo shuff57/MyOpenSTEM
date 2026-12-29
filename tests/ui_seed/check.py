@@ -258,6 +258,39 @@ def check_student_keeps_course_map(browser):
     context.close()
 
 
+def check_report_dialog_leaves_page_forms_alone(browser):
+    """"Report an issue" keeps its own form on every page, so a page's Submit is not blocked and a report can be sent."""
+    context, page = open_page(browser, "laptop", "rrivera")
+    for path in ("/admin/importitems2.php?cid=1", "/course/chgforums.php?cid=1", "/course/chgoffline.php?cid=1",
+                 "/course/report-recentchg.php?cid=1", "/course/course.php?cid=1"):
+        go(page, path)
+        assert page.evaluate("""() => { const field = document.querySelector('#stem-issue-title');
+            return !!field && !!field.form && document.querySelector('#stem-issue-dialog').contains(field.form); }"""), path
+    go(page, "/admin/importitems2.php?cid=1")
+    with page.expect_navigation(timeout=10000):
+        page.get_by_role("button", name="Submit", exact=True).click()
+    context.close()
+
+    try:
+        context, page = open_page(browser, "phone", "rrivera")
+        go(page, "/course/report-recentchg.php?cid=1")
+        alerts = []
+        page.on("dialog", lambda alert: (alerts.append(alert.message), alert.dismiss()))
+        page.locator("details.stem-menu > summary").click()
+        for report in ("Test report", "Second report"):  # a second one is not told it was already submitted
+            page.locator("details.stem-menu [data-stem-issue-open]").click()
+            page.locator("#stem-issue-dialog input[name=kind]").first.check()
+            page.locator("#stem-issue-title").fill(report)
+            page.locator("#stem-issue-description").fill("Sent from the recent changes page.")
+            page.locator("#stem-issue-dialog [type=submit]").click()
+            page.locator("#stem-issue-dialog [data-stem-issue-sent]").wait_for(timeout=10000)
+            page.locator("#stem-issue-dialog button[data-stem-issue-close]:visible").last.click()
+        assert not alerts, alerts
+        context.close()
+    finally:
+        restore()
+
+
 def check_menu_stays_for_a_dialog(browser):
     """Closing "Report an issue" returns to the link it was opened from."""
     context, page = open_page(browser, "phone", "jprice")
