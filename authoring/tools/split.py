@@ -645,18 +645,44 @@ def review_number(node):
             if first and first.tag in ('strong', 'b') else None)
 
 
-def review_block_has_label(node, section):
-    """Check complete visible lines, never individual spans in a formula or hidden drawing."""
-    if any(review_number(k) for k in prompt_nodes(node)):
+REVIEW_BREAKS = {
+    'address', 'article', 'aside', 'blockquote', 'br', 'caption', 'dd', 'details', 'dialog', 'div', 'dl', 'dt',
+    'fieldset', 'figcaption', 'figure', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hgroup',
+    'hr', 'legend', 'li', 'main', 'menu', 'ol', 'p', 'section', 'summary', 'table', 'td', 'th', 'tr', 'ul',
+}
+
+
+def review_fragments(node):
+    """Keep HTML block boundaries for label checks without changing exported item text."""
+    if isinstance(node, str):
+        yield re.sub(r'\s+', ' ', node)
+    elif not (solution(node) or hidden(node) or node.tag in SKIP):
+        if node.tag in ('pre', 'textarea') or node.has('cs-run'):
+            yield '\n\ufffc\n'
+        elif node.has('katex') or node.tag in ('math', 'code', 'img'):
+            yield '\ufffc'  # Opaque inline object, never part of a label.
+        else:
+            if node.tag in REVIEW_BREAKS:
+                yield '\n'
+            for child in node.kids:
+                yield from review_fragments(child)
+            if node.tag in REVIEW_BREAKS:
+                yield '\n'
+
+
+def review_block_has_label(node, section, *, first=False, choices=False):
+    """Flag named problems anywhere. Plain numbered steps can be subparts outside a choice list."""
+    if any(review_number(k) for k in prompt_nodes(node) if not first or k is not node):
         return True
-    content = clean(text(node, True))
-    # A code listing may contain arbitrary numbered lines.
-    content = re.sub(r'(?ms)^(?:- )?(~{3,})\n.*?^\1$', '', content)
-    for raw in content.splitlines():
-        value = raw.removeprefix('- ').strip()  # text() adds bullets to list items
+    lines = (line(s) for s in ''.join(review_fragments(node)).splitlines() if s.strip())
+    if first:
+        next(lines, None)
+    for value in lines:
         if problem_label(value, section) is not None:
             return True
-        if re.match(r'^(?:(?:Practice|Exercise)\s+(?:[A-Z]\.)?(?:\d+\.)*\d+[.:)]|\d+[.)])\s+\S', value, re.I):
+        if re.match(r'^(?:Practice|Exercise)\s+(?:[A-Z]\.)?(?:\d+\.)*\d+[.:)]\s+\S', value, re.I):
+            return True
+        if choices and re.match(r'^\d+[.)]\s+\S', value):
             return True
     return False
 
@@ -683,12 +709,8 @@ def built_review(main, row, index):
                     f"{row['section']}, line {n.line}: numbered list needs explicit review boundaries")
         if n.tag in ('ol', 'ul'):
             require(not any(solution(k) or exercise(k) for k in n.walk())
-                    and not review_block_has_label(n, row['section']),
+                    and not review_block_has_label(n, row['section'], choices=True),
                     f"{row['section']}, line {n.line}: another task or solution inside review list")
-        elif (n.tag in ('div', 'section', 'article') and n.parent and n.parent.has('problem-set')
-              and not n.has('problem')):
-            require(not review_block_has_label(n, row['section']),
-                    f"{row['section']}, line {n.line}: another task inside review block")
     sets = [n for n in visible if n.has('problem-set')]
     for node in visible:
         require(not (node.has('example') or node.has('try-it-now') or node.has('problems') or
@@ -699,6 +721,18 @@ def built_review(main, row, index):
             raise ValueError(f"{row['section']}, line {node.line}: review problem outside a problem set")
         if review_number(node) and not in_group and (sets or node.parent is not main):
             raise ValueError(f"{row['section']}, line {node.line}: mixed or nested numbered review layout")
+    # Check every block before assembling items. Otherwise a second task could
+    # join a continuation, or be discarded as trailing setup after a solution.
+    containers = {p for group in sets for p in (group, *ancestors(group))}
+    for node in visible:
+        if node.parent is main and node not in containers:
+            first = bool(review_number(node))
+        elif node.parent and node.parent.has('problem-set'):
+            first = node.has('problem') or (node.tag == 'p' and problem_number(node, row['section']) is not None)
+        else:
+            continue
+        require(not review_block_has_label(node, row['section'], first=first),
+                f"{row['section']}, line {node.line}: another task inside review block")
     if sets:
         require(not in_answers,
                 f"{row['section']}: separate answer key with problem sets needs explicit association")

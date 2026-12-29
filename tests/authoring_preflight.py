@@ -269,6 +269,7 @@ class TextGateTest(GateFixture):
         end = '<details class="solution">PRIVATE</details></div></main>'
         for body in ['<ol type="a"><li>10.3.2. Separate task</li></ol>',
                      '<ul><li>Orange<br>Problem 2. Separate task</li></ul>',
+                     '<div><p><strong>2.</strong> Another task</p></div>',
                      '<div><p>10.3.2. Another task</p></div>']:
             with self.subTest(body=body):
                 page.write_text(start + body + end)
@@ -302,6 +303,41 @@ class TextGateTest(GateFixture):
                 with self.assertRaisesRegex(ValueError, 'mixed or nested'):
                     self.selected('review-10:chapter_review')
         self.assertFalse((self.root / 'banks').exists())
+
+    def test_review_labels_after_html_boundaries_cannot_join_an_earlier_task(self):
+        page = Path(self.add_review()['page'])
+        start = '<main><h1>Chapter 10 Review</h1>'
+        group = '<div class="problem-set"><p>Problem 1. Choose.</p>'
+        for tag in ('h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'aside', 'section', 'blockquote', 'header', 'dt'):
+            with self.subTest(tag=tag):
+                page.write_text(start + group + '<ol type="a"><li>Orange'
+                                f'<{tag}>Pro<em>blem</em> 2. Separate task</{tag}></li></ol></div></main>')
+                self.pin()
+                expected = 'unambiguous section heading' if tag == 'h1' else 'review list'
+                with self.assertRaisesRegex(ValueError, expected):
+                    self.selected('review-10:chapter_review')
+        for body in ['<p><strong>1.</strong> Prompt<br>Problem 2. Separate task</p>',
+                     '<p><strong>1.</strong> Prompt</p><p>More<hr>Problem 2. Separate task</p>',
+                     '<p><strong>1.</strong> Prompt</p><h5>Problem 2. Separate task</h5>',
+                     group.replace('Choose.', 'Choose.<br>Problem 2. Separate task') + '</div>',
+                     group + '<details class="solution">PRIVATE</details><h5>Problem 2. Separate task</h5></div>',
+                     '<div class="problem-set"><div class="problem"><h3>Problem 1.</h3>'
+                     '<p>Prompt<br>Problem 2. Separate task</p></div></div>']:
+            with self.subTest(body=body):
+                page.write_text(start + body + '</main>')
+                self.pin()
+                with self.assertRaisesRegex(ValueError, 'review block'):
+                    self.selected('review-10:chapter_review')
+        self.assertFalse((self.root / 'banks').exists())
+        page.write_text(start + '<div class="problem-set"><div class="problem"><h3>Problem 1.</h3>'
+                        '<p>Prompt<br>1) First step<br>2) Next step</p>'
+                        '<details class="solution"><h5>Problem 1. PRIVATE</h5></details></div></div></main>')
+        self.pin()
+        work = self.selected('review-10:chapter_review')
+        prompt, answer = (work / 'items/R-01.md').read_text().split('## Book answer')
+        self.assertIn('2) Next step', prompt)
+        self.assertNotIn('PRIVATE', prompt)
+        self.assertIn('PRIVATE', answer)
 
     def semantic_fixture(self):
         """Anonymous renderer layout. Numbered rubrics exercise isolated selection and ordering."""
