@@ -9,10 +9,12 @@ const root=process.argv[2];
 assert.ok(root,'Usage: node tests/stemstudio_figure_runtime.mjs RUNTIME_DIR');
 const binary=resolve(root,'figures');
 const studio=new URL('../img/studio/',import.meta.url);
-const {figures,vershion}=JSON.parse(readFileSync(new URL('catalog.json',studio)));
+const {figures,vershion,figureImages}=JSON.parse(readFileSync(new URL('catalog.json',studio)));
 assert.deepEqual(JSON.parse(readFileSync(resolve(root,'source.json'))),vershion);
 const {contract}=vershion;
 const options={env:{CHEAPIMPORT_CLIP_CHECK:'1'},maxBuffer:8*1024*1024,timeout:15000};
+execFileSync(binary,['verify',contract],options);
+assert.equal(spawnSync(binary,['verify','different-contract'],options).status,1);
 const engine=JSON.parse(execFileSync(binary,['catalog'],options));
 assert.equal(engine.contract,contract);
 assert.deepEqual(engine.figures.map(row=>row.id),Object.keys(figures).filter(id=>Object.keys(figures[id][3]).length));
@@ -24,7 +26,7 @@ for (const {id,student} of engine.figures) {
     const settings=figures[id][3];
     const defaults=Object.fromEntries(Object.entries(settings).map(([key,field])=>[key,field[3]]));
     parameters+=Object.keys(defaults).length;
-    const thumbnail=readFileSync(new URL(id+'.png',studio));
+    const thumbnail=readFileSync(new URL(figureImages[id]+'.png',studio));
     if (!thumbnail.equals(draw(id,{}))) failures.push(id+' thumbnail');
     if (!thumbnail.equals(draw(id,defaults))) failures.push(id+' explicit opening settings');
     if (student.length) {
@@ -36,6 +38,11 @@ for (const {id,student} of engine.figures) {
 }
 console.log(engine.figures.length+' PNGs, '+parameters+' explicit opening settings, '+paired+' student copies checked');
 assert.deepEqual(failures,[]);
+for (const id of ['scatterplot','residual-plot']) {
+    const ordinary=draw(id,{pts:'6,8\n7,9\n8,12'});
+    assert.deepEqual(draw(id,{pts:'Hours,Score\n6,8\n7,9\n8,12'}),ordinary);
+    if (id==='scatterplot') assert.deepEqual(draw(id,{pts:'x,y\n(6,8), (7,9), (8,12)'}),ordinary);
+}
 
 // An invalid request must fail before writing even a partial image to stdout.
 for (const [id,params,token=contract] of [
@@ -47,7 +54,10 @@ for (const [id,params,token=contract] of [
     ['titration-curve',{curve_color:'invalid'}],['bar-chart',[]],['bar-chart','{'],
     ['coordinate-grid',{polygons:'A: 1,1 5,1'}],['geometry-diagram',{diagram:'{'}],
     ['coordinate-grid',{xmin:12,xmax:9}],['scatterplot',{axes_mode:'Manual',ymin:5,ymax:3}],
-    ['scatterplot',{pts:'bad'}],
+    ['scatterplot',{pts:'bad'}],['scatterplot',{pts:'6,8\n9,broken'}],
+    ['scatterplot',{pts:'6,broken\n9,3'}],['scatterplot',{pts:'x,y\n5,2\n7,a'}],
+    ['scatterplot',{pts:'x,y\n(1,2), (2,3,4)'}],['scatterplot',{pts:'1,2\n'.repeat(5001)}],
+    ['residual-plot',{pts:'6,8\n7,9\n9,broken'}],['bar-chart',{data:'Red, twelve\nBlue, 3'}],
     ['molecular-structure',{source:'N',drawing:''}]
 ]) {
     const proc=spawnSync(binary,['render',id,token],{...options,input:typeof params==='string'?params:JSON.stringify(params)});

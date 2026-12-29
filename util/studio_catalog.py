@@ -41,7 +41,7 @@ GROUPS = {
 SUBJECT = {key: group for group, keys in GROUPS.items() for key in keys.split()}
 EDITOR = dict(float='number', int='integer', bool='bool', text='text', choice='choice', color='color',
               long='multiline', list='multiline', data='multiline')
-RESERVED = ('shelf-', 'native-', 'studio-')
+RESERVED = ('shelf-', 'native-', 'studio-', 'vs-')
 
 
 def encode(data):

@@ -21,7 +21,8 @@ $token = $_SESSION['stem_studio_token'] ??= bin2hex(random_bytes(32));
 $draftReady = stemStudioModelReady('draft');
 $composerOptions = stemStudioComposerOptions();
 $pdfUploadReady = stemStudioPdfAvailable() && ini_get('file_uploads');
-$worksheetSourceReady = StemStudioWorksheetModels::ready() && is_executable(STEM_STUDIO_ENGINE);
+$figuresReady = stemStudioFigureReady();
+$worksheetSourceReady = $figuresReady && StemStudioWorksheetModels::ready() && is_executable(STEM_STUDIO_ENGINE);
 $rubricDraftLabel = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude'
     ? _('Draft rubrics with Claude') : _('Draft rubrics with AI');
 $placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=122907">';
@@ -32,13 +33,13 @@ if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=52"></script>';
+$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=53"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
     &gt; <a href="addquestions2.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>"><?= Sanitize::encodeStringForDisplay($name) ?></a>
     &gt; <?= _('Assessment studio') ?></div>
-<div class="stem-studio" id="stem-studio" data-engine="<?= stemStudioFigureReady() ? 1 : 0 ?>"
+<div class="stem-studio" id="stem-studio" data-engine="<?= $figuresReady ? 1 : 0 ?>"
     data-figure-contract="<?= Sanitize::encodeStringForDisplay(stemStudioFigureCatalog()['vershion']['contract'] ?? '') ?>"
     data-catalog-version="<?= stemStudioFigureLibrary()['version'] ?>" data-api="stemstudio-api.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>" data-token="<?= $token ?>" data-root="<?= Sanitize::encodeStringForDisplay($staticroot) ?>"
     data-rubric-draft-label="<?= Sanitize::encodeStringForDisplay($rubricDraftLabel) ?>" data-draft-ready="<?= $draftReady ? '1' : '0' ?>"
@@ -261,7 +262,7 @@ require_once '../header.php';
                     <button type="submit" <?= $worksheetSourceReady ? '' : 'disabled' ?>>Draft questions from worksheet</button>
                     <button type="button" id="studio-last-import">Check latest import</button>
                     <div id="studio-import-status" role="status"></div>
-                    <?php if (!$worksheetSourceReady) { ?><p>An administrator must configure the drafting model and verSHion runtime.</p><?php } ?>
+                    <?php if (!$worksheetSourceReady) { ?><p>An administrator must configure the drafting model and install both the worksheet and figure runtimes.</p><?php } ?>
                 </form>
 
             </div>

@@ -1,13 +1,13 @@
 'use strict';
 
-import {worksheetStudio} from './stemworksheet.js?v=1';
+import {worksheetStudio} from './stemworksheet.js?v=2';
 import {optionalScoring} from './stemstudio-optional.js?v=1';
 import {activityTools,isActivity} from './stemstudio-activities.js?v=4';
 import {progressText,reviewMessage} from './stemstudio-review.js?v=2';
 import {costLabels, importCounter} from './stemstudio-cost.js?v=4';
 import {draftSession} from './stemstudio-session.js?v=4';
 import {draftRecovery} from './stemstudio-recovery.js?v=2';
-import {builder} from './stemstudio-builder.js?v=43';
+import {builder} from './stemstudio-builder.js?v=44';
 import {draftChecks} from './stemstudio-checks.js?v=2';
 import {draftNavigation} from './stemstudio-navigation.js?v=2';
 

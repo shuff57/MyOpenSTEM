@@ -102,6 +102,27 @@ fn read_params(def: &FigureDef) -> Result<Params, String> {
     Ok(figures::params_from_json(def, &values))
 }
 
+// The upstream interactive plotter tolerates partially typed rows. Applying
+// a diagram must account for every pair, including rows pasted after a header.
+fn check_pairs(text: &str) -> Result<(), String> {
+    use figures::data;
+    let parsed = data::read(text, 2);
+    let rows = data::parse_table(text);
+    let header = rows.first().is_some_and(|cells| {
+        cells.len() == 2 && cells.iter().all(|s| {
+            s.chars().any(char::is_alphabetic) && s.trim_end_matches('%').parse::<f64>().is_err()
+        })
+    });
+    if parsed.truncated
+        || rows.iter().any(|cells| cells.len() != 2)
+        || (header && parsed.rows.is_empty())
+        || rows.len() != parsed.rows.len() + usize::from(header)
+    {
+        return Err("Use one pair per row, optionally preceded by column headings".into());
+    }
+    Ok(())
+}
+
 fn render(id: &str, mode: &str) -> Result<(), String> {
     let def = figures::registry()
         .into_iter()
@@ -119,6 +140,9 @@ fn render(id: &str, mode: &str) -> Result<(), String> {
         }
         "polar-grid" => figures::polar::validate(&p)?,
         "direction-field" => figures::direction_field::validate(&p)?,
+        "bar-chart" => figures::stats::studio_bar_data(p.s("data"))?,
+        "scatterplot" => check_pairs(&figures::stats::scatter::point_rows(p.s("pts")))?,
+        "residual-plot" => check_pairs(p.s("pts"))?,
         _ => {}
     }
     let svg = match mode {
@@ -148,6 +172,7 @@ fn render(id: &str, mode: &str) -> Result<(), String> {
 fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.as_slice() {
+        [mode, contract] if mode == "verify" && contract == CONTRACT => Ok(()),
         [mode] if mode == "catalog" => {
             println!("{}", catalog());
             Ok(())

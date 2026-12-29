@@ -101,6 +101,14 @@ if (stemStudioFigureSettings('dot-plot',['dot_layout'=>true]) !== '{}') {
 }
 
 // A renderer diagnostic is an editor message, never a student-facing image.
+if (!stemStudioFigureReady()) throw new RuntimeException('Expected a matching renderer');
+stemStudioRequireFigureContract(['contract'=>stemStudioFigureCatalog()['vershion']['contract']]);
+foreach ([[],['contract'=>null],['contract'=>'stale']] as $request) {
+    try {
+        stemStudioRequireFigureContract($request);
+        throw new RuntimeException('Stale public figure request was accepted');
+    } catch (InvalidArgumentException $expected) {}
+}
 $before = glob(__DIR__.'/../assessment/qimages/studio-*.png');
 foreach ([
     ['id'=>'molecular-structure','params'=>['source'=>'N','drawing'=>'']],
@@ -109,6 +117,8 @@ foreach ([
     ['id'=>'coordinate-grid','params'=>['xmin'=>12,'xmax'=>9]],
     ['id'=>'scatterplot','params'=>['axes_mode'=>'Manual','ymin'=>5,'ymax'=>3]],
     ['id'=>'scatterplot','params'=>['pts'=>'bad']],
+    ['id'=>'scatterplot','params'=>['pts'=>"x,y\n1,2\n4,broken"]],
+    ['id'=>'bar-chart','params'=>['data'=>"Red, twelve\nBlue, 3"]],
     ['id'=>'dot-plot','params'=>['dot_layout'=>false]],
     ['id'=>'spring','params'=>['unknown_setting'=>12]],
     ['id'=>'spring','params'=>['extension'=>INF]],

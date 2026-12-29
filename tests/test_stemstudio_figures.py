@@ -13,8 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / 'util'))
 from studio_catalog import compatible, encode, field, project, read
-from studio_figure_build import provenance
-from studio_figures import LOCK, STUDIO, snapshot, update, verify
+from studio_figure_build import TARGET, executable, provenance
+from studio_figures import LOCK, STUDIO, image_ids, snapshot, update, verify
 
 
 def registry():
@@ -46,7 +46,7 @@ class FigureProjection(unittest.TestCase):
 
     def test_reject_bad_metadata(self):
         row = registry()
-        for rows in ([], [row, row], [dict(row, version=3)], [dict(row, id='shelf-a')],
+        for rows in ([], [row, row], [dict(row, version=3)], [dict(row, id='shelf-a')], [dict(row, id='vs-a')],
                      [dict(row, id='../x')], [dict(row, params=[])],
                      [dict(row, params=row['params'] * 2)], [dict(row, student=[['style', [], 'not-a-choice']])],
                      [dict(row, labels={'missing': 'Absent'})]):
@@ -92,7 +92,8 @@ class FigureProjection(unittest.TestCase):
             lock = snapshot(figures, source)
             update(studio, source, figures, lock)
             result = read(studio / 'catalog.json')
-            self.assertEqual(result, dict(initial, figures={**figures, **other}, vershion=provenance()))
+            self.assertEqual(result, dict(initial, figures={**figures, **other}, vershion=provenance(),
+                                          figureImages=image_ids(lock)))
             before = {p.name: p.stat().st_mtime_ns for p in studio.iterdir() if p.is_file()}
             update(studio, source, figures, lock)
             self.assertEqual(before, {p.name: p.stat().st_mtime_ns for p in studio.iterdir() if p.is_file()})
@@ -100,6 +101,42 @@ class FigureProjection(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'previously installed'):
                 update(studio, source, {}, lock)
             self.assertEqual(read(studio / 'catalog.json'), result)
+
+    def test_updated_picker_preserves_prior_published_pixels(self):
+        with tempfile.TemporaryDirectory() as directory, redirect_stdout(io.StringIO()):
+            studio = Path(directory)
+            source = studio / 'generated'
+            source.mkdir()
+            (studio / 'catalog.json').write_bytes(encode(dict(figures={}, sections=[])))
+            figures = project([registry()])
+            history = {}
+            for slug in ['spring', 'bar-chart', 'triangle', 'bar-chart']:
+                data = (STUDIO / f'{slug}.png').read_bytes()
+                (source / 'new-example.png').write_bytes(data)
+                lock = snapshot(figures, source)
+                update(studio, source, figures, lock)
+                current = read(studio / 'catalog.json')['figureImages']['new-example']
+                self.assertEqual(current, 'vs-' + lock['ids']['new-example']['png'])
+                history[current] = data
+                history.setdefault('new-example', data)
+                for name, expected in history.items():
+                    self.assertEqual((studio / f'{name}.png').read_bytes(), expected)
+                verify(studio, lock)
+            (studio / f'{next(iter(history))}.png').unlink()
+            with self.assertRaises(FileNotFoundError):
+                verify(studio)
+
+    def test_cargo_reports_the_target_executable(self):
+        root = Path('/cache')
+        def report(path):
+            return encode(dict(reason='compiler-artifact', target=dict(name='studio-figures'), executable=path))
+        artifact = f'{TARGET}/debug/studio-figures'
+        self.assertEqual(executable(report('/target/' + artifact), root, True), root / 'target' / artifact)
+        self.assertEqual(executable(report('/cache/target/' + artifact), root, False), root / 'target' / artifact)
+        for bad in ('/target/debug/studio-figures', '/target/arm-unknown-linux-gnu/debug/studio-figures',
+                    '/target/' + TARGET + '/../../stale', '/other/' + artifact):
+            with self.assertRaises(ValueError):
+                executable(report(bad), root, True)
 
 
 class InstalledCatalog(unittest.TestCase):
@@ -111,7 +148,7 @@ class InstalledCatalog(unittest.TestCase):
         self.lock = read(STUDIO / LOCK)
         # Share only read-only fixtures. Replace a symlink before damaging the
         # private test copy. No credential, Rust toolchain or network required.
-        for key in self.lock['ids']:
+        for key in set(self.catalog['figureImages'].values()) | self.lock['retained'].keys():
             name = key + '.png'
             (self.studio / name).symlink_to(STUDIO / name)
         self.write_input()
@@ -153,13 +190,22 @@ class InstalledCatalog(unittest.TestCase):
         self.assertNotEqual(self.check().returncode, 0)
 
     def test_png_drift_and_missing_image(self):
-        path = self.studio / 'spring.png'
+        path = self.studio / (self.catalog['figureImages']['spring'] + '.png')
         path.unlink()
         self.assertNotEqual(self.check().returncode, 0)
         path.write_bytes((STUDIO / 'bar-chart.png').read_bytes())
         self.assertIn('changed spring', self.check().stdout)
         path.write_bytes(b'broken')
         self.assertIn('Invalid PNG', self.check().stderr)
+
+    def test_published_image_and_picker_id_drift(self):
+        path = self.studio / 'spring.png'
+        path.unlink()
+        path.write_bytes((STUDIO / 'bar-chart.png').read_bytes())
+        self.assertIn('Changed retained image spring', self.check().stderr)
+        self.catalog['figureImages']['spring'] = self.catalog['figureImages']['triangle']
+        self.write_input()
+        self.assertIn('image IDs', self.check().stderr)
 
     def test_lock_and_revision_mismatch(self):
         for key in ('generator', 'cargoLock'):

@@ -14,7 +14,7 @@ import tempfile
 
 sys.dont_write_bytecode = True
 from studio_catalog import compatible, editable, encode, project, read
-from studio_figure_build import ROOT, SCHEMA, archive, build, cargo, locked_hash, provenance, sha
+from studio_figure_build import ROOT, SCHEMA, archive, build, cargo, locked_hash, manifest, provenance, sha
 
 STUDIO = ROOT / 'img/studio'
 LOCK = 'vershion.lock.json'
@@ -27,12 +27,15 @@ def png_hash(data, slug):
     return sha(data)
 
 
-def snapshot(figures, images):
+def snapshot(figures, images, names=None):
     ids = {}
     for key, row in figures.items():
         if not re.fullmatch('[a-z0-9-]{1,90}', key):
             raise ValueError(f'Invalid ID {key}')
-        ids[key] = dict(row=sha(encode(row)), png=png_hash((images / f'{key}.png').read_bytes(), key))
+        name = names[key] if names is not None else key
+        if names is not None and not re.fullmatch('vs-[a-f0-9]{64}', name):
+            raise ValueError(f'Invalid current image for {key}')
+        ids[key] = dict(row=sha(encode(row)), png=png_hash((images / f'{name}.png').read_bytes(), key))
     generator = sha(Path(__file__).read_bytes() + Path(__file__).with_name('studio_catalog.py').read_bytes())
     return dict(source=provenance(), generator=generator, cargoLock=locked_hash(), ids=ids)
 
@@ -46,17 +49,43 @@ def changes(before, after):
     return added or changed or missing
 
 
+def image_ids(snapshot):
+    ids = {}
+    for slug, item in snapshot['ids'].items():
+        if not re.fullmatch('[a-f0-9]{64}', item['png']):
+            raise ValueError(f'Invalid image hash for {slug}')
+        ids[slug] = 'vs-' + item['png']
+    return ids
+
+
+def check_retained(studio, figures, retained):
+    # Existing assessment HTML and location grades must keep the original
+    # pixels. Keep the first bare path and every earlier published hash.
+    if set(figures) - retained.keys():
+        raise ValueError('Missing original figure references')
+    for name, digest in retained.items():
+        if not re.fullmatch('[a-z0-9-]{1,90}', name) or (name not in figures and name != 'vs-' + digest):
+            raise ValueError(f'Invalid retained image {name}')
+        if png_hash((studio / f'{name}.png').read_bytes(), name) != digest:
+            raise ValueError(f'Changed retained image {name}')
+
+
 def verify(studio, expected=None):
     catalog, lock = read(studio / 'catalog.json'), read(studio / LOCK)
     if catalog.get('vershion') != provenance() or lock['source'] != provenance():
         raise ValueError('Stale verSHion revision, schema or renderer contract')
     figures = editable(catalog)
-    actual = snapshot(figures, studio)
+    names = catalog['figureImages']
+    if names != image_ids(lock):
+        raise ValueError('Catalog image IDs and renderer snapshot disagree')
+    actual = snapshot(figures, studio, names)
+    retained = lock.pop('retained')
     if changes(lock['ids'], actual['ids']) or encode(lock) != encode(actual):
         raise ValueError('Catalog, parameter order, generator or PNG drift')
     if expected is not None and encode(expected) != encode(actual):
         changes(actual['ids'], expected['ids'])
         raise ValueError('Installed catalog and renderer disagree')
+    check_retained(studio, figures, retained)
     summary(figures)
 
 
@@ -75,6 +104,8 @@ def generate(package, dest):
         raise ValueError('Invalid package license')
     if sha((package / 'Cargo.lock').read_bytes()) != locked_hash():
         raise ValueError('Runtime Cargo.lock does not match the reviewed lockfile')
+    if read(package / 'build.json') != manifest(package):
+        raise ValueError('Runtime executable, build environment or licensing notices changed')
     binary = package / 'figures'
     env = {'CHEAPIMPORT_CLIP_CHECK': '1'}
     exported = json.loads(subprocess.check_output([binary, 'catalog'], env=env, timeout=30))
@@ -105,28 +136,51 @@ def update(studio, dest, figures, lock, runtime=None):
     print('Comparing editable catalog entries')
     changes(old, figures)
     compatible(old, figures)
-    images = {key: sha(path.read_bytes()) for key in old if (path := studio / f'{key}.png').is_file()}
+    names = image_ids(lock)
+    if 'figureImages' in catalog:
+        previous = read(studio / LOCK)
+        retained = previous['retained']
+        check_retained(studio, old, retained)
+        if image_ids(previous) != catalog['figureImages']:
+            raise ValueError('Restore the prior image mapping before refreshing')
+        images = {key: item['png'] for key, item in previous['ids'].items()}
+        for name in set(catalog['figureImages'].values()) - set(names.values()):
+            retained[name] = name[3:]
+    else:
+        images = {key: png_hash((studio / f'{key}.png').read_bytes(), key) for key in old}
+        retained = images.copy()
     print('Comparing default PNGs')
     changes(images, {key: data['png'] for key, data in lock['ids'].items()})
     others = {k: v for k, v in catalog['figures'].items() if k not in old}
-    catalog.update(figures={**figures, **others}, vershion=lock['source'])
-    (dest / 'catalog.json').write_bytes(encode(catalog))
-    (dest / LOCK).write_text(json.dumps(lock, ensure_ascii=False, indent=2) + '\n')
-    # Validate the complete generation before replacing any public file.
-    verify(dest, lock)
+    catalog.update(figures={**figures, **others}, vershion=lock['source'], figureImages=names)
     with tempfile.TemporaryDirectory(dir=studio) as folder:
         stage = Path(folder)
-        names = [f'{key}.png' for key in figures] + ['catalog.json', LOCK]
-        for name in names:
-            shutil.copyfile(dest / name, stage / name)
-            (stage / name).chmod(0o644)
+        for name in retained:
+            shutil.copyfile(studio / f'{name}.png', stage / f'{name}.png')
+        for slug, name in names.items():
+            source = dest / f'{slug}.png'
+            if slug not in retained:
+                retained[slug] = lock['ids'][slug]['png']
+                shutil.copyfile(source, stage / f'{slug}.png')
+            retained.pop(name, None)
+            shutil.copyfile(source, stage / f'{name}.png')
+        (stage / 'catalog.json').write_bytes(encode(catalog))
+        history = dict(sorted(retained.items()))
+        (stage / LOCK).write_text(json.dumps(dict(lock, retained=history), ensure_ascii=False, indent=2) + '\n')
+        verify(stage, lock)
+        files = sorted(stage.glob('*.png')) + [stage / LOCK, stage / 'catalog.json']
+        for path in files:
+            path.chmod(0o644)
+            target = studio / path.name
+            if path.suffix == '.png' and target.exists() and target.read_bytes() != path.read_bytes():
+                raise ValueError(f'Refusing to overwrite published image {path.name}')
         # A missing or unwritable package destination must not change the site.
         if runtime is not None:
             publish(dest / 'runtime', runtime)
-        for name in names:
-            target = studio / name
-            if not target.exists() or target.read_bytes() != (stage / name).read_bytes():
-                (stage / name).replace(target)
+        for path in files:
+            target = studio / path.name
+            if not target.exists() or target.read_bytes() != path.read_bytes():
+                path.replace(target)
 
 
 def main():
