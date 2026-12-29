@@ -1612,7 +1612,7 @@ body.stem-paper-shell .midwrapper .stem-roster .stem-roster-tick > label > input
     .stem-paper-shell table#myTable.stem-roster > tbody > tr > td.stem-low { align-self: center; margin-inline-end: -.25rem; padding: .1rem .35rem; border-radius: var(--stem-radius); }
     .stem-roster-name > .stem-help-mark { display: inline-block; margin: 0 0 .5rem; } /* also when a long name sends it to the next line */
     /* the title keeps both its buttons beside it */
-    .stem-paper-shell .midwrapper #headerlistusers .stem-title-actions { display: flex; flex-flow: row nowrap; inline-size: auto; margin-block: calc((var(--stem-title-size) * 1.2 - var(--stem-control-height)) / 2) 0; gap: .5rem; }
+    .stem-paper-shell .midwrapper #headerlistusers .stem-title-actions { display: flex; flex-flow: row nowrap; inline-size: auto; margin-block: -.25rem 0; gap: .5rem; }
     .stem-paper-shell .midwrapper #headerlistusers .stem-title-actions > :is(a.abutton, details) { order: 0; inline-size: auto; margin: 0; }
     .stem-paper-shell #headerlistusers > h1 { flex-basis: 8rem; white-space: nowrap; }
     .stem-paper-shell .midwrapper .stem-selecting .stem-select-all { display: inline-flex; flex-basis: 100%; align-items: center; min-block-size: 2.75rem; }

@@ -1055,6 +1055,9 @@ function stemWeekdays() {
 document.addEventListener("DOMContentLoaded", function () {
 	var form = document.getElementById("addform");
 	if (!form) { return; }
+	form.addEventListener("invalid", function (e) { // a closed section would hide why nothing was saved
+		for (var section = e.target.closest("details"); section; section = section.parentElement.closest("details")) { section.open = true; }
+	}, true);
 	setTimeout(function () {
 		stemWeekdays();
 		var name = document.getElementById("name"); // a new assignment starts with its name; a phone would open its keyboard

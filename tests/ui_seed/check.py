@@ -2558,6 +2558,50 @@ def check_add_students(browser):
         subprocess.run(["sh", str(Path(__file__).with_name("reset.sh"))], check=True, stdout=subprocess.DEVNULL)
 
 
+def check_one_width(browser):
+    """Every tab of a class ends at the same right edge on a laptop, so nothing jumps sideways between them; on a phone the
+    button beside a tab's title stands clear of the line over it."""
+    context, page = open_page(browser, "laptop", "rrivera")
+    ends = {}
+    for path in ("/index.php", "/course/course.php?cid=1", "/course/listusers.php?cid=1", "/course/gradebook.php?cid=1",
+                 "/course/gradebook.php?cid=1&stu=6", "/course/addassessment2.php?cid=1&id=4", "/course/addquestions2.php?cid=1&aid=4",
+                 "/course/addstudents.php?cid=1", "/assess2/gbviewassess.php?cid=1&aid=1&uid=6", "/forms.php?action=enroll"):
+        go(page, path)
+        ends[path] = page.evaluate("() => { const e = document.querySelector('.mainbody > .midwrapper');"
+                                   " return Math.round(e.getBoundingClientRect().right - parseFloat(getComputedStyle(e).paddingRight)); }")
+    assert len(set(ends.values())) == 1, "pages end at different places: %s" % ends
+    context.close()
+    context, page = open_page(browser, "phone", "rrivera")
+    for width in (360, 390):
+        page.set_viewport_size({"width": width, "height": 844})
+        go(page, "/course/listusers.php?cid=1")
+        words = page.evaluate("() => { const r = document.createRange();"
+                              " r.selectNodeContents([...document.querySelectorAll('.breadcrumb a')].pop()); return r.getBoundingClientRect().bottom; }")
+        button = page.get_by_role("link", name="Add students").bounding_box()
+        assert button["y"] - words >= 4, "%d px: the button is %.1f px under the class name" % (width, button["y"] - words)
+    context.close()
+
+
+def check_quiz_needs_takes(browser):
+    """A quiz saved with no number of takes would lock out everyone who has not started it, so it is not saved."""
+    takes = lambda: database(ask="SELECT defregens FROM imas_assessments WHERE id=3")[0][0]
+    try:
+        was = takes()
+        context, page = open_page(browser, "laptop", "rrivera")
+        go(page, "/course/addassessment2.php?cid=1&id=3")
+        page.get_by_text("More settings").click()
+        page.get_by_text("Display and attempts").click()
+        page.locator("#defregens").fill("")
+        page.get_by_text("Display and attempts").click()  # closed again: the save has to show the field
+        page.get_by_role("button", name="Save", exact=True).click()
+        page.wait_for_timeout(1500)
+        assert takes() == was, "stored %s" % takes()
+        assert page.locator("#defregens").is_visible(), "nothing on screen says why it was not saved"
+        context.close()
+    finally:
+        restore()
+
+
 def check_create_assignment(browser):
     """A teacher goes from the class page to an assigned homework; nobody else can assign it."""
     try:
@@ -5999,28 +6043,13 @@ ONE_COLUMN = """() => {
     const title = all('h1')[0].getBoundingClientRect().left;
     const blocks = all(':is(.stem-todo > h2, .stem-work-group h2, .stem-todo > ul, .item, .stem-help, .stem-who > dt, .stem-who > dd, .stem-trouble > h2,' +
         ' table.gbstu, .stem-sofar-box, .stem-fold, .stem-bottom-bar, .bigquestionwrap, .block > h2, .enrollment-card, #names)');
-    // how far a button stands from the last words before it, in its own row
-    const far = all(':is(a.abutton, button, .stem-todo-go, .stem-practice)').map(button => {
-        const row = button.closest('li, tr, .stem-who dd > *, .itemhdr, .stem-bottom-bar, .stem-add-do'), edge = button.getBoundingClientRect();
-        if (!row || !edge.width) { return 0; }
-        const words = document.createTreeWalker(row, NodeFilter.SHOW_TEXT), at = document.createRange();
-        let near = Infinity;
-        while (words.nextNode()) {
-            if (!words.currentNode.data.trim() || button.contains(words.currentNode)) { continue; }
-            at.selectNodeContents(words.currentNode);
-            for (const r of at.getClientRects()) {
-                near = r.width < 2 ? near : Math.min(near, Math.max(edge.left - r.right, 0));
-            }
-        }
-        return near === Infinity ? 0 : Math.round(near);
-    });
-    return {title: Math.round(title), blocks: blocks.map(e => [e.id || e.className || e.tagName, ...box(e)]), far: Math.max(0, ...far)};
+    return {title: Math.round(title), blocks: blocks.map(e => [e.id || e.className || e.tagName, ...box(e)])};
 }"""
 
 
-def check_one_reading_column(browser):
-    """A list or a form is one column of up to 720 px: what is on it shares the title's left edge, and no button stands far
-    from the words it is for. A wide table keeps its room."""
+def check_one_column(browser):
+    """A list or a form is the page's own column: what is on it shares the title's left edge and stays inside the 960 px. A wide
+    table keeps its room."""
     pages = {"jprice": ["/index.php", "/course/course.php?cid=1", "/course/gradebook.php?cid=1", "/forms.php?action=enroll"],
              "rrivera": ["/index.php", "/course/course.php?cid=1", "/course/addstudents.php?cid=1", "/course/isolateassessgrade.php?cid=1&aid=1",
                          "/course/gradebook.php?cid=1&stu=6", "/assess2/gbviewassess.php?cid=1&aid=1&uid=6", "/course/report-ungraded.php?cid=1",
@@ -6036,8 +6065,7 @@ def check_one_reading_column(browser):
                 seen, where = page.evaluate(ONE_COLUMN), "%s at %d" % (path, width)
                 for name, left, right in seen["blocks"]:
                     assert abs(left - seen["title"]) <= 2, "%s: %s starts at %d, the title at %d" % (where, name, left, seen["title"])
-                    assert right - left <= 722, "%s: %s is %d px wide" % (where, name, right - left)
-                assert seen["far"] <= 450, "%s: a button stands %d px from its words" % (where, seen["far"])
+                    assert right - left <= 962, "%s: %s is %d px wide" % (where, name, right - left)
                 assert overflow(page) <= 0, where
         if user == "rrivera":
             go(page, "/course/gradebook.php?cid=1")

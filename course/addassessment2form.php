@@ -337,7 +337,7 @@ $vueData = array(
 						<?php echo _('Number of times assessment can be taken');?>:
 					</label>
 					<input type=number min=1 max=999 size=3 id="defregens"
-						name="defregens" v-model.number="defregens" />
+						name="defregens" v-model.number="defregens" :required="subtype == 'by_assessment' && copyfrom == 0" />
 					</template>
 					<span v-if="defregens > 1">
 						<br v-if="!takesHere"/>

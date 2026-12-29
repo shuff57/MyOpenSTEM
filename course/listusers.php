@@ -604,7 +604,6 @@ $stemTabPage = isset($defaultUserList);
 if (!empty($emptyclass)) {
 	require_once "../includes/newstudents.php";
 	$stemFramed = stemInFrame(); // sends headers, so before the page starts
-	$stemReading = true; // the form of addstudents.php, as wide as it is there
 }
 require_once "../header.php";
 $curdir = rtrim(dirname(__FILE__), '/\\');

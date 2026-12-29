@@ -35,7 +35,7 @@ if (empty($_SESSION['tzoffset']) && !empty($CFG['static_server'])) {
 }
 ?>
 <link rel="stylesheet" href="<?php echo $staticroot . "/imascore.css?ver=122323r10";?>" type="text/css">
-<link rel="stylesheet" href="<?php echo $staticroot . "/myopenstem-theme.css?v=123001";?>">
+<link rel="stylesheet" href="<?php echo $staticroot . "/myopenstem-theme.css?v=123002";?>">
 <script src="<?= $staticroot ?>/javascript/stemstudio-labels.js?v=2" defer></script>
 <?php if ($stemIssuesEnabled) { ?>
 <link rel="stylesheet" href="<?= $staticroot ?>/myopenstem-issues.css?v=122323r10">
@@ -269,8 +269,8 @@ $stemAccountPage = in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), [
         'chguserinfo', 'addpasskey', 'unenroll', 'adminmfanotice',
     ], true));
 if ($stemPaperShell) {
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=123001">';
-    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-frame.css?v=123001">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-paper.css?v=123002">';
+    echo '<link rel="stylesheet" media="screen" href="' . $staticroot . '/myopenstem-frame.css?v=123002">';
 }
 if (isset($CFG['GEN']['translatewidgetID'])) {
 	echo '<meta name="google-translate-customization" content="'.$CFG['GEN']['translatewidgetID'].'">';
@@ -294,10 +294,6 @@ $stemCourseClass .= $stemHeaderBrand !== null && !empty($cid) && basename($_SERV
     ? ' stem-course-page' : '';
 $stemCourseClass .= !empty($stemTabPage) ? ' stem-tab-page' : ''; // the tab that is lit says where this is
 $stemCourseClass .= $stemPaperShell && $stemAccountPage ? ' stem-account-page' : '';
-// lists and forms stand in a narrower column, so a button is near the words it is for; a table of many columns does not
-$stemCourseClass .= $stemPaperShell && ($stemReading ?? in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), ['course.php', 'report-ungraded.php',
-    'addstudents.php', 'newsignins.php', 'isolateassessgrade.php', 'addassessment.php', 'addassessment2.php', 'addquestions2.php', 'forms.php'], true))
-    ? ' stem-reading' : '';
 if ($isfw!==false) {
 	if (!empty($flexwidth) || !empty($usefullwidth)) {
 		echo "<body data-fw=\"fw$isfw\" class=\"notfw$stemCourseClass\">\n";

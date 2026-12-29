@@ -210,6 +210,9 @@ Most signed-in pages (home, the class and assignment pages with their tabs, Grad
 about 240 px short of the Gradebook, the filled Students list and the question screens on a laptop, so the right edge
 jumps between tabs. And on a phone the "Add students" button crowds the class name above it.
 
+Both were fixed after the grading, at the owner's request, by going back to one width; an existing quiz can also no longer
+be saved with its number of takes left blank. That build has not been graded.
+
 Checks on b4e0f530b: `tests/ui_seed/check.py` 139 of 140, the one failure being a measurement taken between two draws
 of the player's card (the check now waits half a second first, and passed six times in a row); the Vue build with no file
 changes; `tests/sims_all.sh` and `tests/sim_pack_roles.sh` passed.
@@ -361,8 +364,8 @@ a later run may reopen any of it.
 - **One action bar.** Settings, review, the picker, grading and a new assignment end in the same bar at the foot of the
   window: the button at the left edge, Undo or Skip after it, then the words. The words come last so that no button moves
   when they change.
-- **One reading width.** Lists and forms stand in a 45rem column (`--stem-reading`; header.php says which pages). The
-  gradebook, the roster and the scores by question keep the full width.
+- **One width.** Every class page is the same 60rem column (`--stem-column`), so no edge jumps between tabs; only a wide
+  table of data may go past it. A narrower column for lists and forms was tried and reversed at the owner's request.
 - **Question picker.** While building an assignment the question type leads each question's text; other columns are a
   profile setting. The rows stand under headings by type, each with its count, in the list's own order. The bar at the foot of
   the window says how many it adds. Leaving with questions checked asks first.
@@ -427,8 +430,8 @@ Declined after grading 5, with the reason:
 
 From grading 11 and the fresh users of the fifth run. "Both" means both members named it.
 
-- Fix first, from the last layout change: on a laptop most pages are about 240 px narrower than the Gradebook, the filled
-  Students list and the question screens, and on a phone "Add students" crowds the class name.
+- With one width again, a button on a wide row sits far from the words it is for, which the narrow column was meant to
+  cure.
 - Both: a score changed high on the score-review screen is saved by a button more than a screen lower (t6-adjust).
 - Both: after adding students, the print, copy and next buttons and the setup steps sit between each other and the
   password list; the passwords are still shown only once.
@@ -446,8 +449,6 @@ From grading 11 and the fresh users of the fifth run. "Both" means both members 
 - Fresh users: "Check answer" does not say it hands the answer in, and stays after "Correct"; due dates in lists carry no
   time; the teacher's note on a question is below the fold on a phone; the ready message offers no join link;
   "Start grading (4)" opens the oldest answer and does not say what the 4 counts.
-- An existing quiz can still be saved with the number of takes left blank, which stores 0 and locks out students who
-  have not started (More settings; as before this run).
 
 For the owner, seen by reviews and not changed:
 

@@ -30,7 +30,6 @@
 
     /* The frame every signed-in screen shares; myopenstem-frame.css puts these to work. */
     --stem-column: 60rem;
-    --stem-reading: 45rem; /* a list or a form: a button is never far from the words it is for */
     --stem-title-size: 2rem;
     --stem-control-height: 2.75rem;
     --stem-control-row-height: 2.25rem;

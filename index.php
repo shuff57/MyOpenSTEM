@@ -529,7 +529,6 @@ if ($myrights <= 10 && count($page_studentCourseData) === 1 && count($page_tutor
 	$stm->execute([array_key_first($stemTodoClasses)]);
 	$stemHomeClass = $stm->fetch(PDO::FETCH_ASSOC);
 }
-$stemReading = true;
 require_once "header.php";
 echo '<div class="stem-home' . ($myrights <= 10 ? ' stem-home-student' : '') . '">';
 $leftHandDevMessage = $_SESSION['lefthanddev_message'] ?? '';
