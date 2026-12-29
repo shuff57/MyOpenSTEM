@@ -331,6 +331,26 @@ def check_forum_score_is_saved_before_replying(browser):
         restore()
 
 
+def check_report_dialog_survives_closing_and_reopening(browser):
+    """A draft is still there on reopening, even straight after closing, and the dialog never goes missing."""
+    context, page = open_page(browser, "laptop", "rrivera")
+    go(page, "/course/course.php?cid=1")
+    page.locator("details.stem-menu > summary").click()
+    opener, title = page.locator("details.stem-menu [data-stem-issue-open]"), page.locator("#stem-issue-title")
+    opener.click()
+    title.fill("Half written")
+    page.locator("#stem-issue-dialog button[data-stem-issue-close]:visible").first.click()
+    title.wait_for(state="detached")  # the Close button takes it off the page, as Escape does
+    opener.click()
+    assert title.input_value() == "Half written", "the draft was lost"
+    # reopened before the browser has said the dialog closed
+    page.evaluate("""() => { document.querySelector('#stem-issue-dialog button[data-stem-issue-close]').click();
+                             document.querySelector('details.stem-menu [data-stem-issue-open]').click(); }""")
+    page.wait_for_timeout(300)
+    assert page.locator("#stem-issue-dialog[open]").count() == 1, "the reopened dialog was taken off the page"
+    context.close()
+
+
 def check_menu_stays_for_a_dialog(browser):
     """Closing "Report an issue" returns to the link it was opened from."""
     context, page = open_page(browser, "phone", "jprice")

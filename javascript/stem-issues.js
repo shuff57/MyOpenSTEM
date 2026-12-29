@@ -25,6 +25,7 @@
         button.addEventListener('click', () => dialog.close());
     });
     dialog.addEventListener('close', () => {
+        if (dialog.open) return; // reopened before the close was reported: leave it on the page
         sent.hidden = true;
         form.hidden = false;
         error.hidden = true;
