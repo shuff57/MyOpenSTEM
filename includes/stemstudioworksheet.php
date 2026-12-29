@@ -10,15 +10,21 @@ require_once __DIR__ . '/questionpartpoints.php';
 function stemStudioWorksheetWithTex(array $sheet, bool $includeKey = false): array {
     require_once __DIR__ . '/../filter/math/ASCIIMath2TeX.php';
     $converter = new AMtoTeX();
+    $convert = static function (string $html) use ($converter): string {
+        if (!str_contains($html, chr(96))) return $html;
+        $doc = stemWorksheetDom($html);
+        $xp = new DOMXPath($doc);
+        // Program literals and attribute values are not ASCIIMath, even when
+        // they contain paired backticks. Only rewrite visible prose nodes.
+        foreach ($xp->query('//body//text()[not(ancestor::pre or ancestor::code or ancestor::kbd or ancestor::samp)]') as $node) {
+            $node->nodeValue = preg_replace_callback('~(?<!\\\\)\x60([^\x60\r\n]+)\x60~u', static function ($match) use ($converter) {
+                $tex = $converter->convert($match[1]);
+                return $tex === '' ? $match[0] : ' \\(' . $tex . '\\) ';
+            }, $node->nodeValue);
+        }
+        return stemWorksheetBody($doc);
+    };
     foreach ($sheet['questions'] as &$item) {
-        // Restrict conversion to text nodes so image attributes and teacher markup stay intact.
-        $convert = static fn(string $text) => preg_replace_callback('~<[^>]+>|\x60([^\x60<]*)\x60~u', function ($match) use ($converter) {
-            if (!isset($match[1])) {
-                return $match[0];
-            }
-            $tex = $converter->convert(html_entity_decode($match[1], ENT_QUOTES, 'UTF-8'));
-            return $tex === '' ? $match[0] : ' \\(' . htmlspecialchars($tex, ENT_NOQUOTES, 'UTF-8') . '\\) ';
-        }, $text);
         $item['html'] = $convert($item['html']);
         if (isset($item['context'])) $item['context'] = $convert($item['context']);
         if ($includeKey) {
@@ -29,9 +35,8 @@ function stemStudioWorksheetWithTex(array $sheet, bool $includeKey = false): arr
         }
     }
     unset($item);
-    if (isset($convert)) {
-        $sheet['directionsHtml'] = $convert(($sheet['directionsHtml'] ?? '') ?: nl2br(htmlspecialchars($sheet['directions'], ENT_QUOTES), false));
-    }
+    $sheet['directionsHtml'] = $convert(($sheet['directionsHtml'] ?? '') ?: nl2br(htmlspecialchars($sheet['directions'], ENT_QUOTES), false));
+    $sheet['endingHtml'] = $convert($sheet['endingHtml'] ?? '');
     return $sheet;
 }
 

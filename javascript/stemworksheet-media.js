@@ -130,6 +130,7 @@ export async function resolveMedia(sheet, portable = false) {
         return template.innerHTML;
     }
     sheet.directionsHtml = await rewrite(sheet.directionsHtml, 'the directions');
+    sheet.endingHtml = await rewrite(sheet.endingHtml, 'the closing directions');
     for (const [index, item] of sheet.questions.entries()) {
         for (const variant of [item, ...(item.versions || [])]) {
             const label = 'question ' + (index + 1);

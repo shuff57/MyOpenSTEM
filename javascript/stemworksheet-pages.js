@@ -252,6 +252,12 @@ export async function renderPages(doc, sheets, root, {key = false, popup = false
         sheet.questions.forEach((item, index) => {
             sections.push({section: question(source, item, index, key), newPage: item.pageBreak && !key});
         });
+        if (sheet.endingHtml && !key) {
+            const ending = add(source, 'div', 'sheet-directions');
+            ending.innerHTML = sheet.endingHtml;
+            math(ending);
+            sections.push({section: ending});
+        }
         await Promise.all([...stage.querySelectorAll('img')].map(img => img.decode()));
         stage.getBoundingClientRect();
         await doc.fonts.ready;

@@ -32,9 +32,14 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
             fn() => '$pick = ' . ($version % (1 + (int)$m[1])), $control);
     }
     $type = $source[$draft ? 'type' : 'qtype'];
-    $graph = $_SESSION['graphdisp'] ?? 1;
+    // A paper export represents the chosen question for every teacher. Never
+    // substitute an alternate question based on the current viewer's settings.
+    if (!$draft) $source['a11yalttype'] = 0;
+    $graph = $_SESSION['graphdisp'] ?? null;
+    $prefs = $_SESSION['userprefs'] ?? null;
     try {
         $_SESSION['graphdisp'] = 1;
+        $_SESSION['userprefs'] = ['graphdisp' => 1, 'drawentry' => 1] + ($prefs ?? []);
         $render = stemStudioRender($db, $source, $seed, $draft, false);
         if (!empty($render['errors'])) throw new InvalidArgumentException(_('Preview this question first.'));
         $raw = $render['html'];
@@ -43,7 +48,10 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
         require_once __DIR__ . '/../filter/graph/sscrtotext.php';
         $key = stemStudioRender($db, $source, $seed, $draft);
     } finally {
-        $_SESSION['graphdisp'] = $graph;
+        if ($graph === null) unset($_SESSION['graphdisp']);
+        else $_SESSION['graphdisp'] = $graph;
+        if ($prefs === null) unset($_SESSION['userprefs']);
+        else $_SESSION['userprefs'] = $prefs;
     }
     $weights = resolveQuestionPartWeights($render['weights'] ?? [], $override);
     $sum = array_sum($weights);
@@ -56,7 +64,8 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
         && preg_match('~\bscript=[\'"]setBorder\(5\);\s*initPicture\(-10,10,-10,10\);axes\(1,1,1,1,1\);[\'"]~', $raw);
     $html = stemStudioWorksheetHtml($problem, str_contains($control, '$gridchoices ='), $plane);
     $issue = '';
-    if (in_array($type, ['file', 'fileupload', 'video', 'audio'], true) ||
+    if (!empty($render['jsparams']['scripts']) || str_contains($html, 'worksheet-unsupported') ||
+        in_array($type, ['file', 'fileupload', 'video', 'audio'], true) ||
         preg_match('/\b(?:plantcellsetup|figureviewssetup|figuretargetsetup|loadlibrary\(["\'](?:figuretarget|figureviews|plantcell)["\'])/i', $control) ||
         preg_match('~<(?:iframe|video|audio|object|applet)\b|<input[^>]*type=["\']?file\b~i', $raw) ||
         (str_contains($raw, '<canvas') && !str_contains($raw, 'drawcanvas')) ||
@@ -105,11 +114,80 @@ function stemWorksheetDraft(PDO $db, array $draft, bool $canGradeAxes, int $vers
     return ['title' => stemStudioText($draft['title'] ?? '', 254) ?: $name, 'directions' => '', 'questions' => $items];
 }
 
-function stemStudioWorksheetSeed(PDO $db, int $cid, int $aid, ?int $version = null): array {
+// Resolve the same introduction references as AssessInfo::processIntro, with
+// a course check on each lookup and a bound on nested references.
+function stemWorksheetLinkedText(PDO $db, int $cid, string $text): string {
+    for ($pass = 0; $pass < 8; $pass++) {
+        if (!preg_match('/ImportFrom:\s*([a-z]+)(\d+)/i', $text, $match)) return $text;
+        $type = strtolower($match[1]);
+        $sql = match ($type) {
+            'link' => 'SELECT text FROM imas_linkedtext WHERE id=? AND courseid=?',
+            'assessment' => 'SELECT intro FROM imas_assessments WHERE id=? AND courseid=?',
+            default => null,
+        };
+        if (!$sql) break;
+        $stmt = $db->prepare($sql);
+        $stmt->execute([(int)$match[2], $cid]);
+        $replacement = $stmt->fetchColumn();
+        if (!is_string($replacement)) break;
+        if ($type === 'assessment') {
+            $intro = json_decode($replacement, true);
+            if (is_array($intro) && is_string($intro[0] ?? null)) $replacement = $intro[0];
+        }
+        if (strlen($text) + strlen($replacement) > 240000) break;
+        $text = substr_replace($text, $replacement, strpos($text, $match[0]), strlen($match[0]));
+    }
+    throw new InvalidArgumentException(_('Cannot load linked directions. Check that they are available in this course.'));
+}
+
+// Read settings, fixed seeds, part weights and question code once. All paper
+// versions use these cached inputs even if the online assignment is edited.
+function stemWorksheetAssessment(PDO $db, int $cid, int $aid): AssessInfo {
     require_once __DIR__ . '/../assess2/AssessInfo.php';
+    $ownTransaction = !$db->inTransaction();
+    if ($ownTransaction) $db->beginTransaction();
+    try {
+        $info = new AssessInfo($db, $aid, $cid, false);
+        $info->loadQuestionSettings('all', true, false);
+        $info->overrideSetting('intro', stemWorksheetLinkedText($db, $cid, (string)$info->getSetting('intro')));
+        $sections = $info->getSetting('interquestion_text') ?: [];
+        foreach ($sections as &$section) {
+            if (!empty($section['text'])) $section['text'] = stemWorksheetLinkedText($db, $cid, $section['text']);
+        }
+        unset($section);
+        $info->overrideSetting('interquestion_text', $sections);
+        if ($ownTransaction) $db->commit();
+        return $info;
+    } catch (Throwable $e) {
+        if ($ownTransaction && $db->inTransaction()) $db->rollBack();
+        throw $e;
+    }
+}
+
+function stemWorksheetSeeds(array $seeds, array $fixed, bool $same, int $version): array {
+    // Fixed seed lists are intentional limits. Cycle them in their given
+    // order. A single allowed seed or an invariant prompt can repeat.
+    if ($same) {
+        $common = null;
+        foreach ($fixed as $pool) {
+            if (!$pool) continue;
+            $common = $common === null ? $pool : array_values(array_intersect($common, $pool));
+        }
+        if ($common === []) {
+            throw new InvalidArgumentException(_('These questions require the same seed but their fixed seed lists do not overlap.'));
+        }
+        $seed = $common ? $common[$version % count($common)] : $seeds[0] + $version * 1009;
+        return array_fill(0, count($seeds), (int)$seed);
+    }
+    foreach ($fixed as $slot => $pool) {
+        if ($pool) $seeds[$slot] = $pool[$version % count($pool)];
+    }
+    return $seeds;
+}
+
+function stemStudioWorksheetSeed(PDO $db, int $cid, int $aid, ?int $version = null, ?AssessInfo $snapshot = null): array {
     $version ??= 0;
-    $info = new AssessInfo($db, $aid, $cid, false);
-    $info->loadQuestionSettings('all', false, false);
+    $info = $snapshot ?? stemWorksheetAssessment($db, $cid, $aid);
     // Use AssessInfo's fixed-seed mode on this local instance only. It handles
     // pools, replacement, page groups and ordering with no global RNG changes.
     $shuffle = (int)$info->getSetting('shuffle');
@@ -117,9 +195,17 @@ function stemStudioWorksheetSeed(PDO $db, int $cid, int $aid, ?int $version = nu
     [$ids, $seeds] = $info->assignQuestionsAndSeeds(false, $version * 1009);
     if (!$ids) throw new InvalidArgumentException(_('Add questions to the assignment or use the current draft.'));
     if (count($ids) > 150) throw new InvalidArgumentException(_('Choose an assignment with at most 150 questions.'));
-    $between = $info->getSetting('interquestion_text') ?: [];
+    $fixed = array_map(fn($qid) => $info->getQuestionSetting($qid, 'fixedseeds') ?: [], $ids);
+    $seeds = stemWorksheetSeeds($seeds, $fixed, (bool)($shuffle & 2), $version);
+    $between = $info->extractSettings(['interquestion_text'])['interquestion_text'] ?? [];
     $items = [];
-    $stmt = $db->prepare('SELECT partpoints FROM imas_questions WHERE id=? AND assessmentid=?');
+    $ending = '';
+    foreach ($between as $index => $section) {
+        if (empty($section['atend']) && (int)($section['displayBefore'] ?? -1) < count($ids)) continue;
+        if (!empty($section['pagetitle'])) $ending .= '<h3>' . htmlspecialchars($section['pagetitle']) . '</h3>';
+        if (!empty($section['text'])) $ending .= stemStudioWorksheetHtml(forcefiltergraph($section['text']));
+        unset($between[$index]);
+    }
     foreach ($ids as $slot => $qid) {
         $setting = $info->getQuestionSettings($qid);
         $seed = (int)$seeds[$slot];
@@ -141,8 +227,7 @@ function stemStudioWorksheetSeed(PDO $db, int $cid, int $aid, ?int $version = nu
             if (!$setting) throw new InvalidArgumentException();
             $source = $info->getQuestionSetData($setting['questionsetid']);
             $item['title'] = mb_substr((string)$source['description'], 0, 254);
-            $stmt->execute([$qid, $aid]);
-            $override = decodeQuestionPartPoints($stmt->fetchColumn() ?: null);
+            $override = $info->getQuestionSetting($qid, 'partpoints') ?: null;
             $item = stemWorksheetRenderItem($db, $source, $seed, $version, false, $points, $override) + $item;
         } catch (InvalidArgumentException | RuntimeException | TypeError $error) {
             if ($error instanceof PDOException) throw $error;
@@ -152,5 +237,6 @@ function stemStudioWorksheetSeed(PDO $db, int $cid, int $aid, ?int $version = nu
     }
     $intro = stemStudioWorksheetHtml(forcefiltergraph((string)$info->getSetting('intro')));
     $directions = trim(html_entity_decode(strip_tags(preg_replace('~<br\s*/?>|</(?:div|p|li)>~i', "\n", $intro)), ENT_QUOTES, 'UTF-8'));
-    return ['title' => $info->getSetting('name'), 'directions' => $directions, 'directionsHtml' => $intro, 'questions' => $items];
+    return ['title' => $info->getSetting('name'), 'directions' => $directions, 'directionsHtml' => $intro,
+        'endingHtml' => $ending, 'questions' => $items];
 }
