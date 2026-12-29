@@ -122,6 +122,25 @@ def fixture():
             {number(67)}
           </div>
         </div>
+        <div class="stem-chem" id="count-group" data-kind="formula-count" data-formula="Fe(NO₃)₃" data-group="NO₃">
+          {number(101)}
+        </div>
+        <div class="stem-chem" id="count-symbol" data-kind="formula-count" data-formula="H₂O" data-element="H">
+          {number(102)}
+        </div>
+        <div class="stem-chem" id="mass" data-kind="formula-mass" data-formula="Ca(OH)₂"
+             data-labels="H|Ca|O" data-masses="1.008|40.08|16.00" data-max="100" data-precision="3">
+          {number(103)} {number(104)} {number(105)} {number(106)} {number(107)} {number(108)}
+        </div>
+        <div class="stem-chem" id="chain" data-kind="formula-mass" data-element="C"
+             data-labels="C₂H₆|CH₃CH₂CH₃" data-masses="12.01" data-max="100" data-precision="2">
+          {number(109)} {number(110)} {number(111)} {number(112)}
+        </div>
+        <div class="stem-chem" id="convert" data-kind="mole-conversion" data-samples="O₂|Ne"
+             data-order="columns" data-labels="O₂ molar mass|Ne molar mass|O₂ mass|Ne amount"
+             data-units="g/mol|g/mol|g|mol" data-max="100|50|20|1" data-precision="2|2|2|4">
+          {number(113)} {number(114)} {number(115)} {number(116)}
+        </div>
         <div class="stem-chem" id="ratio" data-kind="mole-ratio" data-labels="B|A">
           {number(75)} {number(76)}
         </div>
@@ -147,6 +166,12 @@ def fixture():
             <li><span class="matchletter">b.</span> Limiting</li></ul></div>
         </div>
         <div id="invalid">
+          <div class="stem-chem" data-kind="formula-count" data-formula="Ca(NO₃)₂" data-group="O₃">{number(117)}</div>
+          <div class="stem-chem" data-kind="formula-count" data-formula="Cl₂" data-element="C">{number(118)}</div>
+          <div class="stem-chem" data-kind="formula-mass" data-formula="C(OH" data-labels="C"
+               data-masses="12" data-max="50" data-precision="1">{number(119)} {number(120)}</div>
+          <div class="stem-chem" data-kind="mole-conversion" data-samples="A" data-labels="A|B"
+               data-units="g|L" data-max="20|20" data-precision="2|2">{number(121)} {number(122)}</div>
           <div class="stem-chem" data-kind="mole-ratio" data-labels="A|A">{number(85)} {number(86)}</div>
           <div class="stem-chem" data-kind="reactant-comparison" data-labels="A|B"
                data-max="3.25" data-precision="1">{number(87)} {number(88)}</div>
@@ -410,6 +435,66 @@ def stoichiometry(page):
     expect(wet.locator('.sc-wet-gas strong')).to_have_text(['95 kPa', '2.0 kPa'])
 
 
+def moles(page):
+    group = page.locator('#count-group')
+    group.locator('.sc-formula button').tap()
+    assert values(group) == ['1']
+    group.get_by_role('button', name='Clear').click()
+    assert values(group) == ['']
+    hydrogen = page.locator('#count-symbol')
+    hydrogen.locator('.sc-formula button').press('Enter')
+    assert values(hydrogen) == ['1']
+    hydrogen.locator('input').evaluate('e => e.disabled = true')
+    expect(hydrogen.locator('.sc-formula button')).to_be_disabled()
+
+    mass = page.locator('#mass')
+    mass.locator('.sc-scope button').first.tap()
+    expect(mass.locator('.sc-caption')).to_have_text('O · 16.00 u per atom')
+    mass.get_by_role('button', name='Increase O · Atoms').press('Enter')
+    mass.get_by_role('slider').press('ArrowUp')
+    mass.locator('.sc-formula button').first.tap()
+    assert values(mass) == ['', '', '', '', '1', '0.001']
+    mass.locator('input').nth(1).fill('2.016')
+    expect(mass.get_by_role('slider')).to_have_attribute('aria-valuetext', '2.016 u')
+    expect(mass.locator('.sc-scope button').last).to_have_attribute('aria-pressed', 'true')
+    mass.get_by_role('button', name='Set to zero').click()
+    assert values(mass) == ['0', '2.016', '', '', '1', '0.001']
+
+    chain = page.locator('#chain')
+    chain.locator('.sc-samples button').last.tap()
+    marks = chain.locator('.sc-formula button:visible')
+    marks.last.tap()
+    marks.first.tap()
+    expect(marks.last).to_have_attribute('aria-pressed', 'true')
+    expect(marks.nth(1)).to_have_attribute('aria-pressed', 'false')
+    marks.last.tap()
+    chain.get_by_role('slider').press('End')
+    chain.locator('.sc-samples button').first.tap()
+    assert values(chain) == ['', '', '1', '100.00']
+    expect(chain.locator('.sc-readout')).to_have_text('—')
+
+    convert = page.locator('#convert')
+    sliders = convert.get_by_role('slider')
+    sliders.last.press('End')
+    convert.locator('.sc-samples button').last.tap()
+    sliders.last.press('ArrowRight')
+    sliders.first.press('End')
+    assert values(convert) == ['', '50.00', '20.00', '0.0001']
+    convert.locator('input').last.fill('2.001')
+    expect(convert.locator('.sc-note').last).to_contain_text('Outside')
+    convert.locator('input').first.fill('32.00')
+    expect(sliders.last).to_have_attribute('aria-valuetext', '20.00 g')
+    expect(convert.locator('.sc-note').last).to_have_text('')
+    convert.locator('input').last.evaluate('e => { e.value = "0.2500"; e.readOnly = true; }')
+    page.evaluate('window.imathasAssess.init()')
+    convert.locator('.sc-samples button').last.click()
+    expect(sliders.last).to_have_attribute('aria-valuetext', '0.2500 mol')
+    expect(sliders.last).to_have_attribute('aria-disabled', 'true')
+    sliders.last.press('Delete')
+    sliders.first.press('Delete')
+    assert values(convert) == ['32.00', '', '20.00', '0.2500']
+
+
 def reactions(page):
     ratio = page.locator('#ratio')
     ratio.get_by_role('button', name='Increase mol B').tap()
@@ -599,9 +684,9 @@ def run(page, path, student):
         form.innerHTML = html;
         return [...new FormData(form)];
     }""", fixture())
-    expect(page.locator('.sc-model')).to_have_count(33)
+    expect(page.locator('.sc-model')).to_have_count(38)
     expect(page.locator('#invalid .sc-model')).to_have_count(0)
-    expect(page.locator('#invalid input:visible')).to_have_count(24)
+    expect(page.locator('#invalid input:visible')).to_have_count(30)
     page.evaluate('window.imathasAssess.init()')
     assert page.evaluate("[...new FormData(document.querySelector('form'))]") == initial
     expect(page.locator('script[src*="stemchemistry"]')).to_have_count(1)
@@ -611,6 +696,7 @@ def run(page, path, student):
     structures(page)
     gases(page)
     stoichiometry(page)
+    moles(page)
     reactions(page)
     aqueous(page)
     for width in (1280, 320):

@@ -377,6 +377,31 @@ Synthetic fixture
     check(wet, '$answer = 92')
     check(wet.replace('"3"', '"95"'), '$answer = 92', error='invalid stem-chem gas-collection')
 
+    tally = '<div class="stem-chem" data-kind="formula-count" data-formula="Fe(NO₃)₃" data-group="NO₃">$answerbox</div>'
+    check(tally, '$answer = 3')
+    check(tally.replace('data-group="NO₃"', 'data-element="O"'), '$answer = 9')
+    for invalid in [tally.replace('NO₃"', 'NO"'), tally.replace('Fe(', 'Fe(('), tally.replace('₃)', '₀)'),
+                    tally.replace('Fe(', 'Fe1000('), tally.replace('data-group', 'data-element="O" data-group')]:
+        check(invalid, error='invalid stem-chem formula-count')
+    check(tally, '$answer = 1.5' + '\n$abstolerance = 0', error='reachable scale')
+    mass = ('<div class="stem-chem" data-kind="formula-mass" data-formula="O₂" data-labels="O" '
+            'data-masses="16.00" data-max="100" data-precision="2">$answerbox[0] $answerbox[1]</div>')
+    check(mass, pair, 'multipart')
+    chains = mass.replace('data-formula="O₂" data-labels="O"', 'data-element="O" data-labels="H₂O"')
+    check(chains, pair, 'multipart')
+    for invalid in [mass.replace('O₂', 'H₂O'), mass.replace('O₂', '(O₂)₀'), mass.replace('O₂', 'O₂⁻'),
+                    mass.replace('16.00', '0'), mass.replace('16.00', '16|12'), chains.replace('H₂O', 'H₂')]:
+        check(invalid, pair, 'multipart', error='invalid stem-chem formula-mass')
+    check(mass.replace('"100"', '"50"'), pair, 'multipart', error='reachable scale')
+    convert = ('<div class="stem-chem" data-kind="mole-conversion" data-samples="O₂" data-labels="Molar mass|Mass" '
+               'data-units="g/mol|g" data-max="50|100" data-precision="2|3">$answerbox[0] $answerbox[1]</div>')
+    check(convert, pair, 'multipart')
+    for old, new in [('2|3', '2'), ('g/mol|g', 'g/mol|mL'), ('50|100', '50'), ('O₂', 'O₂|Ne'),
+                     ('data-samples', 'data-order="other" data-samples'), ('Molar mass|Mass', 'Mass|Mass')]:
+        check(convert.replace(old, new), pair, 'multipart', error='invalid stem-chem mole-conversion')
+    check(convert.replace('50|100', '10|100'), pair, 'multipart', error='reachable scale')
+    check(convert, pair.replace('20,70', '20,0.0001') + '\n$abstolerance = 0', 'multipart', error='reachable scale')
+
     fraction = '<div class="stem-chem" data-kind="mole-ratio" data-labels="A|B">$answerbox[0] $answerbox[1]</div>'
     check(fraction, pair, 'multipart')
     check(fraction.replace('A|B', 'A|A'), pair, 'multipart', error='invalid stem-chem mole-ratio')

@@ -17,6 +17,7 @@ FORMATS = {'number': 'Number', 'multans': 'Select all that apply', 'multipart': 
 # Only fill in the context the writer supplies. Keep the named guide blocks intact.
 SETUP = {
     'response-tools': '', 'balance': '', 'geometry': '', 'piston': '',
+    'formula-count': '', 'formula-mass': '', 'element-mass': '', 'mole-conversion': '',
     'mole-ratio': '', 'reactant-comparison': '', 'reactant-roles': '', 'particle-pairs': '', 'yield': '',
     'gas-volumes': '', 'amounts': '', 'scientific': '', 'gas-formula': '', 'gas-collection': '',
     'solubility': '', 'dilution': '', 'reagent': '', 'buret': '', 'indicator': '',
@@ -78,6 +79,7 @@ def writer_examples():
     assert blocks['control'].keys() == {'statistic', 'planning', 'counts', 'sampling', 'grouped', 'link', 'coverage', 'response-tools',
                                          'balance', 'geometry', 'piston', 'solubility', 'dilution',
                                          'reagent', 'buret', 'indicator', 'gas-volumes', 'amounts',
+                                         'formula-count', 'formula-mass', 'element-mass', 'mole-conversion',
                                          'scientific', 'gas-formula', 'gas-collection', 'mole-ratio',
                                          'reactant-comparison', 'reactant-roles', 'particle-pairs', 'yield'}
     for name, setup in SETUP.items():
@@ -122,6 +124,10 @@ def check_markup(name, qtype, control, prompt):
         'buret': "div[@class='stem-chem'][@data-kind='buret'][@data-initial]",
         'indicator': "div[@class='stem-chem'][@data-kind='indicator'][@data-observations]",
         'piston': "div[@class='stem-chem'][@data-kind='piston']/div[@class='stem-axis'][@data-step]",
+        'formula-count': "div[@class='stem-chem'][@data-kind='formula-count'][@data-formula][@data-group]",
+        'formula-mass': "div[@class='stem-chem'][@data-kind='formula-mass'][@data-formula][@data-masses]",
+        'element-mass': "div[@class='stem-chem'][@data-kind='formula-mass'][@data-element][@data-labels]",
+        'mole-conversion': "div[@class='stem-chem'][@data-kind='mole-conversion'][@data-samples][@data-units]",
         'mole-ratio': "div[@class='stem-chem'][@data-kind='mole-ratio'][@data-labels]",
         'reactant-comparison': "div[@class='stem-chem'][@data-kind='reactant-comparison'][@data-max][@data-precision]",
         'reactant-roles': "div[@class='stem-chem'][@data-kind='reactant-roles'][@data-labels][@data-amounts]",
@@ -220,6 +226,9 @@ def grade(examples):
         for name, expected in [('balance', [2, 1, 2]), ('geometry', [3, 1, 4]), ('piston', [3]),
                                ('gas-volumes', [5.60, 5.60 / 2]), ('gas-formula', [1, 3]),
                                ('amounts', [0.175, 0.175 / 2]), ('scientific', [2.4, -2, 6, -1]),
+                               ('formula-count', [3, 9]), ('element-mass', [3, 36.03, 2, 24.02]),
+                               ('formula-mass', [1, 40.08, 2, 32, 2, 2.016, 74.10]),
+                               ('mole-conversion', [32, 16, 20.18, 0.250]),
                                ('gas-collection', [97.4]), ('mole-ratio', [2, 1, 1.5]),
                                ('reactant-comparison', [0.375, 0.420]), ('yield', [94.5, 103]),
                                ('solubility', [24, 10, 14]), ('dilution', [50, 200]),

@@ -125,6 +125,24 @@ def question(page, root, fixture, html, prompt, layout, case):
         page.locator('.sc-surface').press('ArrowUp')
         assert fields.input_value() == '0.01', case
         assert page.locator('.stem-editor').is_visible(), case
+    if page.locator('.stem-chem[data-kind=formula-count]').count():
+        page.locator('.sc-formula button').press('Space')
+        assert fields.evaluate_all('els => els.map(e => e.value)') == ['1', ''], case
+    if page.locator('.stem-chem[data-kind=formula-mass]').count():
+        if page.locator('.sc-samples').count():
+            page.locator('.sc-formula button:visible').last.press('Enter')
+            page.locator('.sc-samples button').last.click()
+            page.locator('.sc-beam .sc-ruler').press('ArrowRight')
+            assert fields.evaluate_all('els => els.map(e => e.value)') == ['1', '', '', '0.01'], case
+        else:
+            page.locator('.sc-scope button').last.press('Enter')
+            page.locator('.sc-counter').get_by_role('button', name='Increase').press('Space')
+            page.locator('.sc-beam .sc-ruler').press('ArrowRight')
+            assert fields.evaluate_all('els => els.map(e => e.value)') == ['', '', '', '', '1', '0.001', ''], case
+    if page.locator('.stem-chem[data-kind=mole-conversion]').count():
+        page.locator('.sc-samples button').last.press('Space')
+        page.locator('.sc-beam .sc-ruler').last.press('End')
+        assert fields.evaluate_all('els => els.map(e => e.value)') == ['', '', '', '1.000'], case
     if page.locator('.sc-factor').count():
         page.locator('.sc-factor .sc-counter').last.get_by_role('button', name='Increase').press('Space')
         assert fields.evaluate_all('els => els.map(e => e.value)') == ['', '1', ''], case

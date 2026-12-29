@@ -38,12 +38,14 @@ foreach (['confidence intervals', 'interval coverage', "sampling\ndistributions"
 $chemistry = stemStudioGuideSections(stemStudioGuide('chemistry'), ['App fields']);
 checkGuide($chemistry !== '' && !str_contains($chemistry, '$answerbox'), 'Expected plain chemistry drafting rules');
 foreach (['solubility', 'reagent', 'buret', 'indicator', 'stock', 'gas stoichiometry',
+          'molar mass', 'atom count', 'mass contribution', 'amount in mol', 'Avogadro constant',
           'significant figures', 'water vapor', 'atom counts per molecule', 'mole ratio', 'limiting reactant', 'percent yield'] as $term) {
     checkGuide(str_contains($chemistry, $term), "Missing chemistry guidance for $term");
 }
 foreach (['Lewis structures', 'VSEPR', 'ideal gas law', 'net ionic equation', 'manometer', 'bonded lone pairs',
           'solubility', 'stock solution', 'burette', 'indicator endpoint', 'reagent volume',
           'gas stoichiometry', 'gas collected over water', 'dry gas pressure', 'gas volume ratios',
+          'molar masses', 'count atoms', 'Avogadro’s constant', 'moles to grams', 'formula mass',
           'limiting reactants', 'reaction stoichiometry', 'mole ratio', 'theoretical yield'] as $topic) {
     $draft = stemStudioGenerateDraft($topic, 1);
     checkGuide($draft['instruction'] === $plain . "\n\nChemistry rules:\n" . $chemistry, "Wrong guide for $topic");

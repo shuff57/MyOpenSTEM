@@ -1,4 +1,17 @@
 <?php
+// The formula picker handles neutral formulas with at most one level of
+// parentheses. Validate the printed tokens without inferring a student answer.
+function chemistrySymbols(string $formula): array {
+    $plain = strtr($formula, array_combine(mb_str_split('₀₁₂₃₄₅₆₇₈₉'), range(0, 9)));
+    $atom = '[A-Z][a-z]?[0-9]{0,3}';
+    if (mb_strlen($formula) > 64 || !preg_match("/^(?:$atom|\\((?:$atom)+\\)[0-9]{0,3})+$/D", $plain)
+            || preg_match('/(?<![0-9])0+(?![0-9])/', $plain)) {
+        return [];
+    }
+    preg_match_all('/[A-Z][a-z]?/', $plain, $symbols);
+    return array_unique($symbols[0]);
+}
+
 // One [minimum, maximum, decimal places] per submitted field, in DOM order.
 // The wet-gas dial uses its native axis, which check.php scores separately.
 function chemistryRanges(DOMElement $g, int $numbers): ?array {
@@ -10,10 +23,66 @@ function chemistryRanges(DOMElement $g, int $numbers): ?array {
     $unit = $g->getAttribute('data-unit');
     $places = plotList($g, 'data-precision');
     $hi = plotValue($g, 'data-max');
+    $decimal = '/^(?:\d+\.?\d*|\.\d+)$/D';
+    if ($kind === 'formula-count') {
+        $formula = $g->getAttribute('data-formula');
+        $symbols = chemistrySymbols($formula);
+        $element = $g->getAttribute('data-element');
+        $group = $g->getAttribute('data-group');
+        if ($numbers !== 1 || !$symbols || ($element !== '') === ($group !== '')) {
+            return null;
+        }
+        $found = $element !== '' ? in_array($element, $symbols, true)
+            : !preg_match('/[()]/', $group) && str_contains($formula, '(' . $group . ')');
+        return $found ? [[0, 999, 0]] : null;
+    }
     if (!$size || count(array_unique($names)) !== $size
             || array_filter(array_merge($names, $conditions, $units), fn($x) => $x === '' || mb_strlen($x) > 64)
             || array_filter($places, fn($x) => !preg_match('/^[0-6]$/D', $x))) {
         return null;
+    }
+    if ($kind === 'formula-mass') {
+        $formula = $g->getAttribute('data-formula');
+        $element = $g->getAttribute('data-element');
+        $masses = plotList($g, 'data-masses');
+        if ($size > 8 || $numbers !== 2 * $size || !preg_match('/^[0-6]$/D', $g->getAttribute('data-precision'))
+                || !preg_match($decimal, $g->getAttribute('data-max')) || !($hi > 0)
+                || ($element !== '') === ($formula !== '') || count($masses) !== ($element !== '' ? 1 : $size)
+                || array_filter($masses, fn($m) => strlen($m) > 64 || !preg_match($decimal, $m) || $m <= 0)) {
+            return null;
+        }
+        if ($element !== '') {
+            foreach ($names as $name) {
+                if (!in_array($element, chemistrySymbols($name), true)) {
+                    return null;
+                }
+            }
+        } else {
+            $symbols = chemistrySymbols($formula);
+            if (count($symbols) !== $size || array_diff($names, $symbols)) {
+                return null;
+            }
+        }
+        $ranges = [];
+        foreach ($names as $name) {
+            $ranges[] = [0, 999, 0];
+            $ranges[] = [0, $hi, (int)$places[0]];
+        }
+        return $ranges;
+    }
+    if ($kind === 'mole-conversion') {
+        $samples = plotList($g, 'data-samples');
+        $limits = plotNumbers($g, 'data-max');
+        if (!in_array($size, [2, 4, 6], true) || $numbers !== $size || count($places) !== $size
+                || count($limits) !== $size || array_filter(plotList($g, 'data-max'), fn($v) => !preg_match($decimal, $v))
+                || count($units) !== $size || count($samples) * 2 !== $size
+                || count(array_unique($samples)) !== count($samples)
+                || array_filter($samples, fn($s) => $s === '' || mb_strlen($s) > 64)
+                || array_diff($units, ['u', 'mol', 'g', 'g/mol'])
+                || ($g->hasAttribute('data-order') && $g->getAttribute('data-order') !== 'columns')) {
+            return null;
+        }
+        return array_map(fn($limit, $p) => [0, $limit, (int)$p], $limits, $places);
     }
     if ($kind === 'mole-ratio') {
         return $size === 2 && $numbers === 2 ? [[1, 999, 0], [1, 999, 0]] : null;
@@ -289,6 +358,9 @@ function chemistryError(DOMXPath $xp, DOMElement $g, array $types, array $key, c
                     && round($hi, (int)$precision) == $hi && abs(plotValue($axis, 'data-step') * 10 ** (int)$precision - 1) <= 1e-9;
             }
             break;
+        case 'formula-count':
+        case 'formula-mass':
+        case 'mole-conversion':
         case 'mole-ratio':
         case 'reactant-comparison':
         case 'gas-volumes':
