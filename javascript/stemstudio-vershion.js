@@ -1,4 +1,4 @@
-import {answerDocument, checkPipeRows, fragmentOf, parrotWriter, text} from './stemworksheet-parrot-doc.js?v=5';
+import {answerDocument, checkPipeRows, fragmentOf, parrotWriter, text} from './stemworksheet-parrot-doc.js?v=6';
 
 // verSHion imports one bank and an exam in the same Test Parrot package.
 // The teacher-only file includes correct choices and suggested answers.

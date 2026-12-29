@@ -84,6 +84,10 @@ function protectTable(node, where) {
     for (const child of node.content || []) protectTable(child, where);
 }
 
+// The desktop reader removes divider and panel-control lines when it joins
+// blocks inside a single table cell or list item (formats.rs, one_line).
+const controlLine = line => ['---', ':::', '::: side', '::: next', '::: center'].includes(line.trim());
+
 // Keep literal source code intact. Adjacent lines of code or options with
 // bars can be interpreted as a table, including inside a multipart question.
 export function checkPipeRows(documents, where) {
@@ -92,7 +96,10 @@ export function checkPipeRows(documents, where) {
         // so we can detect an unrelated row abutting either edge.
         if (node.type === 'table') {
             if (node.content.some(row => row.content.length > 1 || row.content.some(cell => cell.colspan > 1))) return '|';
-            return node.content.some(row => lines(row).trim()) ? 'cell' : '';
+            // A one-column table of empty or divider-only blocks disappears.
+            // Do not let it hide adjacent bar rows on either side of the table.
+            const visible = block => lines(block).split('\n').some(line => line.trim() && !controlLine(line));
+            return node.content.some(row => row.content.some(cell => cell.content.some(visible))) ? 'cell' : '';
         }
         if (node.type === 'hard-break') return '\n';
         if (node.type === 'rule') return '---';
@@ -109,7 +116,7 @@ export function checkPipeRows(documents, where) {
         if (node.type === 'list-item') {
             const list = child => ['bullet-list', 'ordered-list'].includes(child.type);
             const first = node.content.filter(child => !list(child)).map(lines).join(' ').replaceAll('\n', ' ');
-            return [first.trim() || '•', ...node.content.filter(list).map(lines)].join('\n');
+            return [first.trim() || '•', ...node.content.filter(list).map(lines).filter(Boolean)].join('\n');
         }
         const join = ['bullet-list', 'ordered-list'].includes(node.type) ? '\n' : '';
         return (node.content || []).map(lines).join(join);
@@ -150,6 +157,9 @@ export function parrotWriter(figures, media, notes, where) {
         const parts = entry.content.filter(n => entry.type === 'table-cell' || !['ordered-list', 'bullet-list'].includes(n.type));
         let joined = parts.length > 1;
         function inspect(node) {
+            if (node.type === 'rule' || node.text?.split('\n').some(controlLine)) {
+                notes.add(where + ' includes a divider or panel marker in a cell or list. verSHion can omit that line.');
+            }
             if (node.type === 'code-block' && node.content.some(c => c.type === 'hard-break') ||
                 node.marks?.includes('inline-code') && node.text.includes('\n')) {
                 throw new Error(where + ' has multiline code inside a table or list. Move it outside for verSHion.');

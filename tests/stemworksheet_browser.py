@@ -215,6 +215,8 @@ def assert_exchange(page):
     joined = '<div class="question">{}<strong>Part 1</strong>{}<strong>Part 2</strong>{}</div>'
     for body in [joined.format('', 'A|B', 'C|D'), joined.format('A|B', 'C|D', 'Z'),
                  joined.format('', table + choice.replace('C|D', 'CD'), 'Z'),
+                 '<ul><li>A|B<ul></ul></li><li>C|D</li></ul>',
+                 '<ol><li>A|B<ol></ol></li><li>C|D</li></ol>',
                  '<blockquote><ol type="A"><li>A|B</li><li>C|D</li></ol></blockquote>',
                  '<blockquote><pre>A|B\n\nC|D</pre></blockquote>', '<ol><li>' + table + '</li><li>' + table + '</li></ol>']:
         data = project(worksheet({'html': body, 'key': 'Part 1. A|B\nPart 2. K2'}))['vershion']
@@ -231,7 +233,18 @@ def assert_exchange(page):
                           'key': 'Part 1. A|B\nPart 2. K2'})
         assert 'adjacent lines' in exchange(page, project(case)['vershion']).get('error', ''), field
     quote = '<blockquote><p>A|B</p>{}<p>C|D</p></blockquote>'
-    assert 'adjacent lines' in exchange(page, project(worksheet({'html': quote.format(one_cell)}))['vershion'])['error']
+    edge_rows = []
+    for content in ['', '<hr>', '<hr><hr>', '---', '::: next']:
+        divider = one_cell.replace('<td>', '<td>' + content)
+        edge_rows.extend([{'html': quote.format(divider)},
+                          {'html': joined.format('', 'A|B' + divider, 'C|D'), 'key': 'Part 1. K1\nPart 2. K2'}])
+    batch = project(worksheet(*edge_rows))['vershion']
+    for item in batch['questions']:
+        result = exchange(page, {**batch, 'questions': [item]})
+        assert 'adjacent lines' in result.get('error', ''), (item['html'], result.get('notes'))
+    retained = one_cell.replace('<td>', '<td><hr>MARK')
+    result = exchange(page, project(worksheet({'html': quote.format(retained)}))['vershion'])
+    assert 'file' in result and 'divider' in ' '.join(result['notes'])
     assert 'file' in exchange(page, project(worksheet({'html': quote.format('<hr>')}))['vershion'])
 
 
