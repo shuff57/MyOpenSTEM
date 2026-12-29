@@ -170,6 +170,25 @@ def assert_choice_reopen(page, package):
         first, second = data['questionBanks'][0]['record']['bank']['questions'][0]['parts']
         assert [first['points'], second['points']] == [1, 2] and first['allowMultiple']
         assert all(line in json.dumps(second['suggestedAnswer']) for line in written.splitlines())
+    # A copied heading can follow a blank line containing non-ASCII spaces.
+    # Exercise every whitespace class accepted by JavaScript trim().
+    spaces = '\t\v\f \u00a0\u1680' + ''.join(chr(i) for i in range(0x2000, 0x200b)) + '\u2028\u2029\u202f\u205f\u3000\ufeff'
+    keys = [prefix + '\n' + literal_choice()['key'] + '\nPart 2. K2' for prefix in spaces]
+    legacy.pop('id')  # Have worksheet() number each fixture copy independently.
+    copied = project(worksheet(*[{**legacy, 'key': key} for key in keys]))
+    for kind in ('key', 'vershion'):
+        assert all(row['key'] == 'Part 1. Teacher review\nPart 2. K2' for row in copied[kind]['questions'])
+    for kind in ('print', 'docx'):
+        assert all('key' not in row and 'choiceSets' not in row for row in copied[kind]['questions'])
+    # Even an old server response that skipped the warning must not let
+    # the client infer an explicit correct choice from a legacy separator.
+    for row, raw in zip(copied['vershion']['questions'], keys):
+        row['key'] = raw
+    reviewed = exchange(page, copied['vershion'])
+    assert 'could not be paired' in ' '.join(reviewed['notes'])
+    for row in reviewed['file']['questionBanks'][0]['record']['bank']['questions']:
+        assert row['parts'][0]['type'] == 'short-answer'
+        assert [part['points'] for part in row['parts']] == [1, 2]
 
 
 def assert_exchange(page):

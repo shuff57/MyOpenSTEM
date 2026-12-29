@@ -1,4 +1,4 @@
-import {numberedKeys, splitParts} from './stemworksheet-parts.js?v=4';
+import {numberedKeys, splitParts} from './stemworksheet-parts.js?v=5';
 import {answerDocument, checkPipeRows, fragmentOf, parrotWriter, text} from './stemworksheet-parrot-doc.js?v=7';
 
 // verSHion imports one bank and an exam in the same Test Parrot package.
@@ -24,7 +24,9 @@ function choiceRecord(group, key, id, write, sets) {
     // A structured verSHion choice stores one correct set. Preserve every
     // alternative in a written-response key, including older unmarked keys.
     if (sets && (!multiple || sets.length !== 1 || sets[0].length !== rows.length)) return null;
-    if (!sets && rows.length > 1 && rows.some(row => /^(?:or|— .+ —)$/i.test(row.trim()))) return null;
+    if (!sets && rows.length > 1 && rows.some((row, i) =>
+        /^(?:or|— .+ —)$/i.test(row.trim()) ||
+        (i > 0 && i < rows.length - 1 && /^[A-Z]:or$/i.test(normalized(row))))) return null;
     for (const [position, row] of rows.entries()) {
         if (multiple && !hasPictures && !row.trim()) continue;
         const match = /^([A-Z]):\s*([\s\S]*)$/.exec(row);

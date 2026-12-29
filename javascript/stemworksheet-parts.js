@@ -30,7 +30,10 @@ export function numberedKeys(key, partLabel = 'Part %d', count = 0) {
     // preceding answer. Preserve significant spaces inside written keys.
     const number = match => Number(match[1] ?? match[2]);
     const headers = new RegExp('^[^\\S\\r\\n]*(?:' + pattern + '|Part ([1-9]\\d*))\\.[ \\t]?', 'gim');
-    const matches = Array.from(key.matchAll(headers)).filter(match => !count || number(match) <= count);
+    // The server normalizes CRLF and CR to LF. JavaScript multiline
+    // anchors also match Unicode separators inside a written paragraph.
+    const matches = Array.from(key.matchAll(headers)).filter(match =>
+        (!match.index || key[match.index - 1] === '\n') && (!count || number(match) <= count));
     if (!matches.length || key.slice(0, matches[0].index).trim()) return [];
     const complete = rows => (!count || rows.length === count) &&
         rows.every((match, i) => number(match) === i + 1);

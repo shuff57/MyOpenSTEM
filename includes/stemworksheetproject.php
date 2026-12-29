@@ -188,17 +188,22 @@ function stemWorksheetReferences(array $sheet): array {
     return array_unique($matches[1]);
 }
 
+// ECMAScript whitespace except CR and LF. A pasted heading can include
+// nonbreaking spaces or a byte order mark, which PHP trim() leaves intact.
+const STEM_WORKSHEET_KEY_SPACE = '[\x09\x0b\x0c\p{Z}\x{feff}]';
+
 // Match numberedKeys() in the worksheet editor. Split only on a complete
 // sequence of real headings. Text mentioning other parts stays verbatim.
 function stemWorksheetKeySections(string $key, string $heading, int $count): array {
-    preg_match_all('/^\h*' . $heading . '\./imu', $key, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+    $space = STEM_WORKSHEET_KEY_SPACE;
+    preg_match_all('/^' . $space . '*' . $heading . '\./imu', $key, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
     $all = $aligned = [];
     foreach ($matches as $match) {
         $number = (int)($match[1][0] ?: $match[2][0]);
         if ($count && $number > $count) continue;
         [$text, $offset] = $match[0];
-        if (!$all && trim(substr($key, 0, $offset)) !== '') return [];
-        if (!$all || !preg_match('/^\h/u', $text)) $aligned[] = [$number, $offset];
+        if (!$all && preg_match('/[^\x09-\x0d\p{Z}\x{feff}]/u', substr($key, 0, $offset))) return [];
+        if (!$all || !preg_match('/^' . $space . '/u', $text)) $aligned[] = [$number, $offset];
         $all[] = [$number, $offset];
     }
     if (!$all) return $count > 1 ? [] : [$key];
@@ -219,7 +224,8 @@ function stemWorksheetKeySections(string $key, string $heading, int $count): arr
 // option. Preserve each unambiguous part and leave the editable key intact.
 function stemWorksheetTeacherKey(array $form): string {
     $key = $form['key'];
-    $ambiguous = '/\n[A-Z]:\h*(?:or|' . preg_quote(_('or'), '/') . ')\h*\n/iu';
+    $pad = STEM_WORKSHEET_KEY_SPACE . '*';
+    $ambiguous = '/\n' . $pad . '[A-Z]:' . $pad . '(?:or|' . preg_quote(_('or'), '/') . ')' . $pad . '\n/iu';
     if (!str_contains($form['html'], 'role="group"') || !preg_match($ambiguous, $key)) return $key;
 
     // A written answer can contain those same lines. Associate only real
