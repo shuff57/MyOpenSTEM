@@ -37,7 +37,7 @@ function promptDifference(base, local, remote) {
     return [local,remote].every(draft=>exceptPrompt(draft)===otherFields) ? index : -1;
 }
 
-export function draftRecovery({byId, api, state, session, renderDraft, invalidateDraft}) {
+export function draftRecovery({byId, api, state, session, navigation, renderDraft, invalidateDraft}) {
     const warning = byId('save-warning');
     const retry = byId('retry-draft');
     const review = byId('review-draft');
@@ -89,7 +89,7 @@ export function draftRecovery({byId, api, state, session, renderDraft, invalidat
     }
     wording.onchange = () => { saveWording.disabled = !wording.querySelector(':checked'); };
 
-    async function accept(latest, draft, message, alreadySaved=false) {
+    async function accept(latest, draft, message, {alreadySaved=false, otherWording}={}) {
         // Even an explicit choice of wording is conditional on the exact
         // revision the teacher saw. A third writer may have saved since then.
         combine.disabled = saveWording.disabled = wording.disabled = close.disabled = true;
@@ -102,12 +102,13 @@ export function draftRecovery({byId, api, state, session, renderDraft, invalidat
             }
             state.draft = draft;
             state.draftRev = revision;
-            session.reset();
+            session.reset(otherWording);
             invalidateDraft();
             renderDraft();
             byId('check-note').textContent = message;
             dialog.close();
-            byId('save-draft').focus({preventScroll:true});
+            if (otherWording) navigation.go(otherWording.index);
+            else byId('save-draft').focus({preventScroll:true});
         } catch (error) {
             clearChoices();
             explanation.textContent = error.status === 409
@@ -122,18 +123,21 @@ export function draftRecovery({byId, api, state, session, renderDraft, invalidat
 
     function choosePrompt(latest, index) {
         const saved = latest.document.questions[index].prompt;
-        explanation.textContent = 'Only this prompt differs. Choose one version to keep. Saving starts a new undo history.';
+        explanation.textContent = 'Only this prompt differs. Choose one version to keep. Undo can restore the other wording in this tab.';
         byId('wording-title').textContent = 'Question '+(index+1);
         byId('wording-mine').textContent = state.draft.questions[index].prompt;
         byId('wording-saved').textContent = saved;
         wording.hidden = saveWording.hidden = separate.hidden = false;
+        if (document.activeElement===close) wording.querySelector('input').focus();
         saveWording.onclick = () => {
             const choice = wording.querySelector(':checked');
             if (!choice) return;
             const questions = state.draft.questions.slice();
-            if (choice.value==='saved') questions[index] = {...questions[index],prompt:saved};
-            const message = (choice.value==='saved' ? 'Kept the saved wording' : 'Saved your wording')+' for question '+(index+1)+'.';
-            accept(latest,{...state.draft,questions},message);
+            const keepSaved = choice.value==='saved';
+            const otherWording = {index,prompt:keepSaved ? questions[index].prompt : saved};
+            if (keepSaved) questions[index] = {...questions[index],prompt:saved};
+            const message = (keepSaved ? 'Kept the saved wording' : 'Saved your wording')+' for question '+(index+1)+'.';
+            accept(latest,{...state.draft,questions},message,{otherWording});
         };
     }
 
@@ -166,7 +170,7 @@ export function draftRecovery({byId, api, state, session, renderDraft, invalidat
             const name = merged.title || 'Untitled draft';
             const short = name.length>52 ? name.slice(0,52)+'…' : name;
             const message = (identical ? 'Using the saved copy of “' : 'Both edits saved in “')+short+'”.';
-            combine.onclick = () => accept(latest,merged,message,identical);
+            combine.onclick = () => accept(latest,merged,message,{alreadySaved:identical});
         } catch {
             if (ticket === request) explanation.textContent = 'Couldn’t open the saved version. Check your connection and review again.';
         }
