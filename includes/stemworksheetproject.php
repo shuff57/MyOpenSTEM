@@ -3,15 +3,26 @@
 // Layout belongs to a position. Each version has its own frozen prompt and
 // teacher key, so a reopened file does not depend on a live question bank.
 function stemWorksheetDiagram($diagram): ?array {
-    if ($diagram === null) return null;
+    if (!is_array($diagram)) return null;
+    // Studio asks for this text explicitly in the student description field.
+    // Keep it separate from arbitrary image metadata and generator settings.
+    $alt = stemStudioText($diagram['alt'] ?? '', 500);
+    $description = $alt === '' ? [] : ['alt' => $alt];
     $source = $diagram['source'] ?? $diagram['id'] ?? null;
+    if ($source === null || (is_string($source) && preg_match('/^studio-[a-f0-9]{64}$/D', $source))) {
+        return $description ?: null; // An uploaded image has no generator.
+    }
     if (!is_string($source) || !preg_match('/^[a-z0-9-]{1,90}$/D', $source) || str_starts_with($source, 'studio-')) return null;
     $params = $diagram['params'] ?? [];
     if (!is_array($params) || strlen(json_encode($params)) > 60000) throw new InvalidArgumentException(_('Check the figure settings.'));
+    $illustration = preg_match('/^(?:shelf-[a-f0-9]{20}|native-(?:wave|heating|punnett))$/D', $source);
     foreach ($params as $key => $value) {
+        // The SVG editor records a replacement by its original paint color.
+        if ($illustration && preg_match('/^#[a-f0-9]{6}$/iD', (string)$key) &&
+            is_string($value) && preg_match('/^#[a-f0-9]{6}$/iD', $value)) continue;
         if (!is_scalar($value) || !preg_match('/^[a-zA-Z0-9_-]{1,90}$/D', (string)$key)) throw new InvalidArgumentException(_('Check the figure settings.'));
     }
-    return ['source' => $source, 'params' => $params];
+    return ['source' => $source, 'params' => $params] + $description;
 }
 
 function stemWorksheetContent(array $item): array {
@@ -26,7 +37,9 @@ function stemWorksheetContent(array $item): array {
     }
     $issue = $item['issue'] ?? '';
     if (!in_array($issue, ['', 'interactive', 'preview', 'review', 'figure'], true)) throw new InvalidArgumentException(_('Unknown worksheet warning.'));
-    $html = stemStudioWorksheetHtml(stemStudioText($item['html'] ?? '', 60000), origin: 'file');
+    $diagram = stemWorksheetDiagram($item['diagram'] ?? null);
+    $html = stemStudioWorksheetHtml(stemStudioText($item['html'] ?? '', 60000), origin: 'file',
+        studentAlt: $diagram['alt'] ?? null);
     $context = stemStudioWorksheetHtml(stemStudioText($item['context'] ?? '', 60000), origin: 'file');
     if (str_contains($html, 'worksheet-missing-figure')) $issue = 'figure';
     if (str_contains($html, 'worksheet-unsupported')) $issue = 'interactive';
@@ -34,7 +47,6 @@ function stemWorksheetContent(array $item): array {
     $clean = ['qid' => (int)($item['qid'] ?? 0), 'seed' => (int)($item['seed'] ?? 0),
         'title' => stemStudioText($item['title'] ?? '', 254), 'points' => $points, 'parts' => array_values($parts),
         'context' => $context, 'html' => $html, 'issue' => $issue, 'key' => stemStudioText($item['key'] ?? '', 10000)];
-    $diagram = stemWorksheetDiagram($item['diagram'] ?? null);
     if ($diagram && str_contains($html, '<img')) $clean['diagram'] = $diagram;
     return $clean;
 }

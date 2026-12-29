@@ -110,7 +110,8 @@ function stemWorksheetPie(DOMElement $node): ?DOMElement {
     return abs(100 - $total) <= 0.41 ? $table : null;
 }
 
-function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $coordinatePlane = false, string $origin = 'preview'): string {
+function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $coordinatePlane = false,
+    string $origin = 'preview', ?string $studentAlt = null): string {
     global $imasroot;
     if (trim($html) === '') return '';
     // Inspect the original nodes before stripping attributes. Sanitizing first
@@ -213,6 +214,7 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
     $allowed = explode(' ', 'div p h1 h2 h3 h4 h5 h6 blockquote pre code kbd samp span br hr b strong i em u sub sup s small mark label ol ul li dl dt dd table thead tbody tfoot tr td th caption img');
     $classes = ['question', 'afterquestion', 'seqsep', 'seqsepwrap', 'match', 'matchans', 'matchletter',
         'studio-diagram', 'studio-chart', 'studio-answer-pin', 'worksheet-missing-figure', 'worksheet-unsupported', 'worksheet-pie'];
+    if ($studentAlt !== null && $xp->query('//body//img')->length !== 1) $studentAlt = null;
     foreach ($xp->query('//body//*') as $node) {
         $tag = strtolower($node->tagName);
         if (!in_array($tag, $allowed, true)) {
@@ -225,16 +227,17 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
         if ($classList) $attrs['class'] = implode(' ', $classList);
         if ($tag === 'img') {
             $src = $node->getAttribute('src');
-            if (stemWorksheetImagePath($src) === null) {
+            $path = stemWorksheetImagePath($src);
+            if ($path === null) {
                 $warning = $doc->createElement('span', _('Missing figure'));
                 $warning->setAttribute('class', 'worksheet-missing-figure');
                 $node->parentNode->replaceChild($warning, $node);
                 continue;
             }
             $attrs['src'] = $src;
-            // Engine descriptions can name the answer. Only recognized print
-            // assets get a built-in description, including after embedding.
-            $kind = match (stemWorksheetImagePath($src)) {
+            // Never copy an HTML alt attribute. Engine descriptions can name the
+            // answer. Restore a Studio description only for its single picture.
+            $kind = match ($path) {
                 '/img/stem-worksheet-coordinates.svg' => 'worksheet-plane',
                 '/img/stem-worksheet-grid.svg' => 'worksheet-grid',
                 '/img/quickscience/waves.png' => 'worksheet-wave',
@@ -252,6 +255,10 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
                 'worksheet-punnett' => _('Two by two Punnett square with capital T and lowercase t along both sides.'),
                 default => _('Figure'),
             };
+            if (!$kind && $studentAlt !== null && (str_starts_with($path, '/img/studio/') ||
+                str_starts_with($path, '/assessment/qimages/studio-') || str_starts_with($path, '#stem-worksheet-figure-'))) {
+                $attrs['alt'] = $studentAlt;
+            }
         }
         if ($tag === 'ol') {
             $type = $node->getAttribute('type');

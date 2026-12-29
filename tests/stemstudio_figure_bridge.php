@@ -29,7 +29,9 @@ while (($line = fgets(STDIN)) !== false) {
             $id = stemStudioRenderFigure(['id'=>$diagram['source'], 'params'=>$diagram['params']]);
             if ($id !== $diagram['id']) throw new RuntimeException('Changed figure on reload');
             $student = stemStudioCompileQuestion($item, true)['text'];
-            $result = ['draft'=>$loaded['document'], 'student'=>$student, 'worksheet'=>stemStudioWorksheetHtml($student)];
+            $paper = stemWorksheetContent(['points'=>$item['points'] ?? 1, 'diagram'=>$diagram,
+                'html'=>stemStudioWorksheetHtml($student)]);
+            $result = ['draft'=>$loaded['document'], 'student'=>$student, 'worksheet'=>$paper['html']];
         } elseif ($action === 'renderFigure' && ($body['preview'] ?? false) === true) {
             $pattern = __DIR__.'/../assessment/qimages/studio-*.png';
             $before = glob($pattern);
