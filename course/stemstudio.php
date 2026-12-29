@@ -25,13 +25,13 @@ $worksheetSourceReady = StemStudioWorksheetModels::ready() && is_executable(STEM
 $rubricDraftLabel = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude'
     ? _('Draft rubrics with Claude') : _('Draft rubrics with AI');
 $placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=122906">';
-$placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio-draft.css?v=1">';
+$placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio-draft.css?v=2">';
 if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/katex/katex.min.css">';
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=45"></script>';
+$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=46"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -57,14 +57,20 @@ require_once '../header.php';
     </nav>
     <p id="studio-message" role="status" aria-live="polite"></p>
     <section id="studio-draft" class="studio-panel">
+        <button type="button" id="studio-jump" hidden>Skip to the current question</button>
         <div class="studio-start studio-actions">
             <button type="button" id="studio-new" class="studio-primary">Write a question</button>
             <button type="button" id="studio-browse">Templates &amp; figures</button>
             <button type="button" id="studio-activity">Import figure activity</button>
             <input hidden type="file" id="studio-activity-file" accept=".json,application/json">
-            <button type="button" id="studio-upload">Import worksheet</button>
-            <button type="button" id="studio-ask">Create with AI</button>
-            <a href="addquestions2.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>" target="_blank" rel="noopener">Question library ↗</a>
+            <details id="studio-more-tools">
+                <summary>More</summary>
+                <div class="studio-actions">
+                    <button type="button" id="studio-upload">Import worksheet</button>
+                    <button type="button" id="studio-ask">Create with AI</button>
+                    <a href="addquestions2.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>" target="_blank" rel="noopener">Question library</a>
+                </div>
+            </details>
         </div>
         <dialog id="studio-picker" aria-labelledby="studio-picker-title">
             <div class="studio-section-heading"><h2 id="studio-picker-title">Templates &amp; figures</h2>
@@ -76,9 +82,20 @@ require_once '../header.php';
         </dialog>
         <div class="studio-authoring-layout">
         <aside id="studio-outline" aria-label="Assignment outline">
+            <div id="studio-question-index">
+                <div class="studio-section-heading">
+                    <h2>Questions <span id="studio-question-count"></span></h2>
+                    <span id="studio-totals"></span>
+                </div>
+                <input type="search" id="studio-find" aria-label="Find a question" placeholder="Find a question" aria-controls="studio-order">
+                <p id="studio-found" role="status" hidden></p>
+                <div id="studio-order"></div>
+                <label class="studio-inline" id="studio-show-all-label">
+                    <input type="checkbox" id="studio-show-all"> Edit all on one page
+                </label>
+            </div>
             <label class="studio-inline"><input type="checkbox" id="studio-live-toggle" checked> Live preview</label>
             <section id="studio-live" hidden></section>
-            <div id="studio-order"></div>
         </aside>
         <aside hidden id="studio-source-panel" aria-label="Source comparison">
             <button type="button" id="studio-close-compare">Back to outline</button>
@@ -264,11 +281,11 @@ require_once '../header.php';
         <p><a href="moddataset.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>&amp;from=addq2&amp;dad=1">Open a DAD question file</a></p>
         </section>
         <section class="studio-draft-column" aria-labelledby="studio-your-draft">
-        <div class="studio-section-heading">
+        <div class="studio-draft-name">
             <h2 id="studio-your-draft">Your draft</h2>
-            <button type="button" id="studio-add-draft">Write a question</button>
+            <input type="text" aria-label="Draft title" id="studio-draft-title" maxlength="254" placeholder="Draft title">
         </div>
-        <p id="studio-draft-empty">Start with a template, write your own question or import an existing worksheet.</p>
+        <p id="studio-draft-empty">Write a question or choose a template to start. Your draft saves automatically. Students see it only after you add the questions to the assignment and make it available.</p>
         <div id="studio-draft-content" hidden>
         <div class="studio-actions" id="studio-review-tools">
             <button type="button" id="studio-filter-review" aria-pressed="false" hidden>Needs review only</button>
@@ -277,7 +294,13 @@ require_once '../header.php';
             <button type="button" id="studio-next-review" hidden>Next flagged question</button>
         </div>
         <p id="studio-draft-source-note" hidden></p>
-        <label>Draft title <input type="text" id="studio-draft-title" maxlength="254"></label>
+        <div id="studio-question-nav" role="group" aria-label="Question navigation">
+            <button type="button" id="studio-questions-toggle" aria-haspopup="dialog">Questions</button>
+            <button type="button" id="studio-previous-question" aria-label="Previous question" title="Previous question">‹</button>
+            <span id="studio-position" role="status" aria-atomic="true"></span>
+            <button type="button" id="studio-next-question" aria-label="Next question" title="Next question">›</button>
+            <button type="button" id="studio-preview-question" aria-haspopup="dialog">Preview<span> as student</span></button>
+        </div>
         <div id="studio-draft-questions"></div>
         <div id="studio-checked-actions" class="studio-actions">
             <button type="button" id="studio-repair" disabled>Repair flagged questions with AI</button>
@@ -318,6 +341,14 @@ require_once '../header.php';
                 <span id="studio-sync" role="status" aria-atomic="true"></span>
             </div>
         </div>
+        <dialog id="studio-questions-picker" aria-label="Choose a question">
+            <button type="button" id="studio-close-questions">Close</button>
+        </dialog>
+        <dialog id="studio-student" aria-label="Student preview">
+            <button type="button" id="studio-preview-back" autofocus>Back to editing</button>
+            <div id="studio-preview-body"></div>
+            <p>This preview does not save answers.</p>
+        </dialog>
         <dialog id="studio-conflict" aria-labelledby="studio-conflict-title" aria-describedby="studio-conflict-note">
             <h2 id="studio-conflict-title">Two versions of this draft</h2>
             <p id="studio-conflict-note" role="status"></p>

@@ -37,7 +37,7 @@ function diagramLabels(item) {
     return parts;
 }
 
-export function builder({root, byId, node, field, button, state, run, api, message, invalidateDraft, renderDraft, cropSources, importMeter}) {
+export function builder({root, byId, node, field, button, state, run, api, message, invalidateDraft, renderDraft, cropSources, importMeter, navigation}) {
     const picker = byId('picker');
     const tools = root.querySelector('.studio-compose-column');
     const outline = byId('outline');
@@ -70,8 +70,8 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         if (state.draft.questions.length>=100) return message('Start another draft after 100 questions.', true);
         onlyFlagged=false;
         state.draft.questions.push(question);
-        changed();
-        byId('draft-questions').lastElementChild.scrollIntoView({block:'start'});
+        invalidateDraft();
+        renderDraft({index:state.draft.questions.length-1});
     }
     function openTools(open) {
         byId('source-panel').hidden=true;
@@ -79,7 +79,6 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         outline.hidden = open;
     }
     byId('hide-tools').onclick = () => openTools(false);
-    byId('new').onclick = () => byId('add-draft').click();
     byId('ask').onclick = () => {
         openTools(true);
         byId('compose').elements.brief.focus();
@@ -993,16 +992,12 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             const q=items[index];
             if (q.worksheetImport && !q.verified && !q.approved) {
                 lastReview=index;
-                const card=byId('draft-questions').children[index];
-                card.scrollIntoView({block:'start'});
-                card.querySelector('textarea')?.focus({preventScroll:true});
+                navigation.go(index);
                 return;
             }
         }
     };
     function summary() {
-        const outline=byId('order');
-        outline.replaceChildren();
         const items=state.draft.questions;
         const imports=items.filter(q=>q.worksheetImport);
         const verified=imports.filter(q=>q.answerVerified ?? q.verified).length;
@@ -1015,33 +1010,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         byId('compare').hidden=!imports.length;
         byId('next-review').hidden=!pending;
         byId('review-count').textContent=imports.length?verified+' of '+imports.length+' answers checked · '+imports.filter(q=>q.verified).length+' automatically approved · '+pending+(pending===1?' question needs review':' questions need review'):'';
-        node('h2','Assignment outline',outline);
-        node('p',items.length+' questions · '+items.reduce((n,q)=>n+Number(q.points||0),0)+' points',outline);
-        items.forEach((q,i)=>button((i+1)+'. '+(q.title||q.prompt||'Untitled question').slice(0,70),outline,()=>{
-            const card=byId('draft-questions').children[i];
-            if (card.hidden) {onlyFlagged=false;summary();}
-            card.scrollIntoView({block:'start'});
-            card.querySelector('select')?.focus({preventScroll:true});
-        }));
-        let start;
-        [...outline.querySelectorAll('button')].forEach((row,i)=>{
-            row.draggable=true;
-            row.title='Drag to reorder or click to edit';
-            row.ondragstart=e=>{ start=i; e.dataTransfer.setData('text/plain',String(i)); };
-            row.ondragend=()=>{start=undefined; row.classList.remove('drop');};
-            row.ondragover=e=>{ if (start!==undefined) {e.preventDefault();row.classList.add('drop');} };
-            row.ondragleave=()=>row.classList.remove('drop');
-            row.ondrop=e=>{
-                if (start===undefined) return;
-                e.preventDefault();
-                row.classList.remove('drop');
-                if (start!==i) {
-                    items.splice(i,0,items.splice(start,1)[0]);
-                    changed();
-                }
-            };
-        });
-        if (!items.length) button('Explore templates',outline,()=>browse());
+        navigation.update(active);
         byId('finish').hidden=!state.draft.published;
         byId('new').disabled=items.length>=100 && !state.draft.published;
     }
