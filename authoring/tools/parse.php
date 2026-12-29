@@ -7,10 +7,15 @@ if (PHP_SAPI !== 'cli') {
 
 function seedBook(string $work): array {
     $book = json_decode((string)file_get_contents("$work/book.json"), true);
-    foreach (['slug', 'book', 'chapter', 'attribution'] as $k) {
-        if (empty($book[$k])) {
+    foreach (['slug', 'book', 'attribution'] as $k) {
+        if (!is_string($book[$k] ?? null) || trim($book[$k]) === '') {
             throw new RuntimeException("book.json needs $k");
         }
+    }
+    // Chapter 0 is a real chapter, as is the string "0" in an edited manifest.
+    if ((!is_string($book['chapter'] ?? null) && !is_int($book['chapter'] ?? null))
+        || !preg_match('/^(?:[0-9]+|[A-Z])$/D', (string)$book['chapter'])) {
+        throw new RuntimeException('book.json needs chapter (number or appendix letter)');
     }
     return $book;
 }
@@ -26,8 +31,18 @@ function seedLibraryLabel(string $name): string {
 
 function seedManifest(string $work): array {
     $out = [];
-    foreach (file("$work/manifest.tsv", FILE_IGNORE_NEW_LINES) as $line) {
-        [$id, $section, $title] = explode("\t", $line);
+    $rows = file("$work/manifest.tsv", FILE_IGNORE_NEW_LINES);
+    if ($rows === false) {
+        throw new RuntimeException('Cannot read manifest.tsv');
+    }
+    foreach ($rows as $i => $line) {
+        [$id, $section, $title] = explode("\t", $line, 3) + [1 => '', 2 => ''];
+        if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9_.-]*$/D', $id) || trim($section) === '' || trim($title) === '') {
+            throw new RuntimeException('Invalid manifest.tsv row ' . ($i + 1));
+        }
+        if (isset($out[$id])) {
+            throw new RuntimeException("Duplicate manifest.tsv ID $id on row " . ($i + 1));
+        }
         $out[$id] = ['section' => $section, 'title' => $title];
     }
     return $out;
@@ -63,6 +78,9 @@ function seedParse(string $file, array $manifest): array {
         }
         if (in_array($m[1], ['CONTROL', 'QTEXT', 'SOLUTION', 'RESOURCES', 'BOOK'], true)) {
             throw new RuntimeException("use a === {$m[1]} block");
+        }
+        if (isset($q[$m[1]])) {
+            throw new RuntimeException("duplicate header {$m[1]}");
         }
         $q[$m[1]] = trim($m[2]);
     }
