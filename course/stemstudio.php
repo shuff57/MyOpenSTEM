@@ -26,14 +26,14 @@ $worksheetSourceReady = $figuresReady && StemStudioWorksheetModels::ready() && i
 $rubricDraftLabel = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude'
     ? _('Draft rubrics with Claude') : _('Draft rubrics with AI');
 $placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=122907">';
-$placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio-draft.css?v=5">';
+$placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio-draft.css?v=6">';
 $placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/course/stemworksheet.css?v=1">';
 if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/katex/katex.min.css">';
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=57"></script>';
+$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=58"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -383,7 +383,19 @@ require_once '../header.php';
         <dialog id="studio-conflict" aria-labelledby="studio-conflict-title" aria-describedby="studio-conflict-note">
             <h2 id="studio-conflict-title">Two versions of this draft</h2>
             <p id="studio-conflict-note" role="status"></p>
+            <fieldset id="studio-wording" class="skipmathrender" hidden>
+                <legend id="studio-wording-title"></legend>
+                <label>
+                    <input type="radio" name="studio-wording" value="mine">
+                    <span>My wording<span id="studio-wording-mine"></span></span>
+                </label>
+                <label>
+                    <input type="radio" name="studio-wording" value="saved">
+                    <span>Saved wording<span id="studio-wording-saved"></span></span>
+                </label>
+            </fieldset>
             <div class="studio-actions">
+                <button type="button" id="studio-save-wording" class="studio-primary" hidden disabled>Save selected wording</button>
                 <button type="button" id="studio-keep-editing" autofocus>Keep editing here</button>
                 <button type="button" id="studio-combine" class="studio-primary" hidden>Save both changes</button>
                 <a id="studio-open-saved" target="_blank" rel="noopener" hidden>Open saved draft in a new tab</a>

@@ -25,7 +25,8 @@ The editor saves changes automatically after a short pause. You can switch quest
 | --- | --- |
 | **Not saved** after an interruption | Keep the tab open. Check your connection and use **Try again**. Wait for **Saved** before leaving. |
 | Another tab saved a different version | Choose **Review changes**. If one tab changed the draft title and the other changed a question, you can choose **Save both changes**. This checks the saved revision again and starts a new undo history. |
-| Both tabs changed the question list | Open the saved draft in a new tab. Copy over the edits you want to keep and confirm they saved there before closing the original tab. The editor treats question order, parts and source checks as one unit. |
+| Both tabs changed only the same prompt | If the editor can identify one question unambiguously, compare **My wording** and **Saved wording**. Select one, then choose **Save selected wording**. This replaces the prompt and starts a new undo history. **Keep editing here** leaves both versions as they are. |
+| Both tabs changed the question list and no choice is offered | Open the saved draft in a new tab. Copy over the edits you want to keep and confirm they saved there before closing the original tab. The editor treats question order, parts and source checks as one unit. |
 | The server already received your changes | **Continue with saved copy** uses that version without another write. |
 | The draft could not be opened | Check the connection and choose **Reload draft**. Editing stays unavailable until the draft loads. |
 

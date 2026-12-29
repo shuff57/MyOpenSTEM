@@ -45,6 +45,28 @@
     max-height: 90dvh;
 }
 #studio-draft > dialog::backdrop { background: rgb(24 36 56 / .4); }
+#studio-conflict #studio-wording {
+    margin: 0 0 .75rem;
+    padding: 0;
+    border: 0;
+}
+#studio-wording label {
+    display: flex;
+    align-items: flex-start;
+    gap: .65rem;
+    padding: .6rem;
+    margin: .4rem 0;
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-radius);
+    cursor: pointer;
+}
+#studio-wording label:has(:checked) {
+    background: var(--stem-tint, #e6edf4);
+    border-color: var(--stem-action);
+}
+#studio-wording input[type=radio] { width: 1.15rem; height: 1.15rem; flex-shrink: 0; margin: .2rem 0 0; }
+#studio-wording span span { display: block; font-weight: 400; white-space: pre-wrap; overflow-wrap: anywhere; }
+#studio-open-saved { display: inline-flex; align-items: center; min-height: 2.75rem; }
 #studio-draft :is(input, textarea, select, button, summary, [tabindex]) { scroll-margin-block: 1rem 7rem; }
 @media (max-width: 600px) {
     #studio-draft-actions { padding-inline: .25rem; }
