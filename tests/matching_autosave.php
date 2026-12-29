@@ -26,17 +26,20 @@ $_POST = ['qn3-0' => '0'] + $blank;
 $record->setAutoSave(102, 2, 3, 0);
 $partial = $record->getAutoSaves(3);
 checkMatching($partial['stuans'] === ['||1'], 'First option or shuffled row lost');
-foreach ([[], ['qn3-0' => '-'], ['qn3-1' => '-'], ['qn3-0' => 'invalid'] + $blank] as $post) {
-    $_POST = $post;
-    $record->setAutoSave(103, 3, 3, 0);
-    $saved = $record->getAutoSaves(3);
-    checkMatching($saved['stuans'] === $partial['stuans'] && $saved['post'] === $partial['post'],
-        'Omitted or invalid rows erased the draft');
-}
 $_POST = $blank;
 $record->setAutoSave(104, 4, 3, 0);
 $saved = $record->getAutoSaves(3);
 checkMatching($saved['stuans'] === [''] && $saved['post'] === $blank, 'Clearing left a stale match');
+
+$_POST = $partial['post'];
+$record->setAutoSave(104, 4, 3, 0);
+foreach ([[], ['qn3-0' => '-'], ['qn3-1' => '-'], ['qn3-0' => 'invalid'] + $blank] as $post) {
+    $_POST = $post;
+    $record->setAutoSave(104, 4, 3, 0);
+    $saved = $record->getAutoSaves(3);
+    checkMatching($saved['stuans'] === $partial['stuans'] && $saved['post'] === $partial['post'],
+        'Omitted or invalid rows erased the draft');
+}
 
 // Save two matching parts and a numeric neighbor together, then clear just one.
 $_POST = ['qn5000-0' => '-', 'qn5000-1' => '1', 'qn5000-2' => '0', 'qn5001' => '0',
@@ -54,14 +57,55 @@ $_POST = ['qn5002-0' => '-', 'qn5002-1' => '1', 'qn5002-2' => '-'];
 $record->setAutoSave(107, 7, 4, 2);
 checkMatching($record->getAutoSaves(4)['stuans'] === ['0|1|', '0', '0||'], 'Reselection lost mapped zero');
 
-// A blank draft must also override a previous submission without changing it.
-$version = ['answeights' => [1], 'tries' => [[['stuans' => '0|1|2', 'raw' => 1]]]];
-$data = ['assess_versions' => [['questions' => [['question_versions' => [$version]]]]]];
-$record = new AssessRecord(null, $settings);
-$record->setRecord(['userid' => 1, 'starttime' => 100, 'scoreddata' => gzcompress(json_encode($data))]);
-$_SESSION['choicemap'][42][0] = $map;
-$_POST = ['qn0-0' => '-', 'qn0-1' => '-', 'qn0-2' => '-'];
-$record->setAutoSave(108, 8, 0, 0);
-checkMatching($record->getAutoSaves(0)['stuans'] === [''] && $record->getStuanswers()[0][1] === '0|1|2' &&
-    $record->getScoreIsCorrect()[1][1] === 1, 'Clearing failed to mask a submission or changed its credit');
+// With scores hidden, an extra blank try would replace the previously earned point.
+$_SERVER['REQUEST_METHOD'] = 'POST';
+$myrights = 100;
+$isstudent = false;
+$CFG = [];
+$_SESSION['userprefs'] = ['graphdisp' => 1, 'drawentry' => 1, 'mathdisp' => 2];
+require_once __DIR__ . '/../assessment/interpret5.php';
+require_once __DIR__ . '/../assessment/macros.php';
+$settings = new class {
+    public function getSetting($name) {
+        return ['id' => 42, 'submitby' => 'by_question', 'showscores' => 'after', 'original_enddate' => 1000,
+            'earlybonus' => [0, 0], 'retake_penalty' => ['penalty' => 0, 'n' => 1]][$name] ?? false;
+    }
+    public function getAllQuestionPoints() { return [1 => 2]; }
+    public function loadQuestionSettings($ids, $load, $reload) {}
+    public function getLatePenaltyParams() { return []; }
+    public function getQuestionSettings($id) {
+        return ['questionsetid' => 1, 'points_possible' => 2, 'retry_penalty' => 0, 'retry_penalty_after' => 1];
+    }
+    public function getQuestionSetting($id, $name) { return $this->getQuestionSettings($id)[$name] ?? false; }
+    public function getQuestionSetData($id) {
+        return ['id' => 1, 'qtype' => 'multipart', 'hasimg' => 0, 'answer' => '', 'control' =>
+            '$anstypes=array("number","matching")
+$answer[0]=0
+$questions[1]=array("A","B","C")
+$answers[1]=array("X","Y","Z")
+$noshuffle[1]="all"'];
+    }
+};
+$version = ['qid' => 1, 'seed' => 7, 'answeights' => [1, 1],
+    'tries' => [1 => [['stuans' => '0|1|2', 'raw' => 1, 'sub' => 0, 'time' => 2]]]];
+$data = ['submissions' => [1], 'assess_versions' => [['lastchange' => 101,
+    'questions' => [['question_versions' => [$version]]]]]];
+$_SESSION['choicemap'][42][1001] = [[0, 1, 2], [0, 1, 2]];
+foreach ([false, true] as $reselect) {
+    $record = new AssessRecord(new PDO('sqlite::memory:'), $settings);
+    $record->setRecord(['userid' => 1, 'starttime' => 100, 'agroupid' => 0, 'status' => 0,
+        'scoreddata' => gzcompress(json_encode($data))]);
+    $_POST = ['qn1000' => '0', 'qn1001-0' => '-', 'qn1001-1' => '-', 'qn1001-2' => '-'];
+    foreach ([0, 1] as $pn) $record->setAutoSave(108, 8, 0, $pn);
+    checkMatching($record->getAutoSaves(0)['stuans'] === ['0', ''], 'Previous submission was not masked');
+    if ($reselect) {
+        $_POST['qn1001-0'] = '0';
+        $record->setAutoSave(109, 9, 0, 1);
+    }
+    $_POST = [];
+    $record->scoreAutosaves();
+    [$score, , $parts] = $record->getQuestionPartScores(0);
+    checkMatching($parts[0]['score'] == 1 && $parts[1]['try'] === ($reselect ? 2 : 1) &&
+        $score == ($reselect ? 1.33 : 2), 'Finalizing a clear lost credit or ignored a new selection');
+}
 echo "Matching autosave passed\n";

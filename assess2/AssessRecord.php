@@ -1264,11 +1264,13 @@ class AssessRecord
         $data[$qn]['post'] = array_replace($data[$qn]['post'], $rows);
         ksort($mapped);
         $val = implode('|', $mapped);
+        unset($data[$qn]['clearedMatching'][$pn]);
         if (trim($val, '|') === '') {
-          // Mask a previous draft or submission without marking untouched parts entered.
-          if (!isset($data[$qn]['stuans'][$pn]) &&
-              (empty($this->data['assess_versions']) || empty($this->getQuestionVer($qn)['tries'][$pn]))) {
-            continue;
+          if (!empty($this->data['assess_versions']) && !empty($this->getQuestionVer($qn)['tries'][$pn])) {
+            // Hide the submitted answer on resume without charging another try.
+            $data[$qn]['clearedMatching'][$pn] = true;
+          } else if (!isset($data[$qn]['stuans'][$pn])) {
+            continue; // untouched part
           }
           $val = '';
         }
@@ -1388,7 +1390,7 @@ class AssessRecord
       if (count($data[$qn]['stuans']) === 1) {
         unset($data[$qn]);
       } else {
-        unset($data[$qn]['stuans'][$pn]);
+        unset($data[$qn]['stuans'][$pn], $data[$qn]['clearedMatching'][$pn]);
       }
     }
     $this->need_to_record = true;
@@ -1430,6 +1432,11 @@ class AssessRecord
 
     // score the questions
     foreach ($autosaves as $qn=>$qdata) {
+      if (!empty($qdata['clearedMatching'])) {
+        // These blanks only override the displayed answer. Keep prior credit on finalization.
+        $qdata['stuans'] = array_diff_key($qdata['stuans'], $qdata['clearedMatching']);
+        if (!$qdata['stuans']) { continue; }
+      }
       $parts_to_score = array();
       foreach (array_keys($qdata['stuans']) as $pn) {
         $parts_to_score[$pn] = true;
