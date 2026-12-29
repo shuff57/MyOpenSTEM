@@ -5,6 +5,8 @@ The optional directory contains plant-cell-3d.activity.json and slope-triangle.a
 If present, volume-reading.activity.json exercises the exported five-position slider.
 """
 import base64
+from email import policy
+from email.parser import BytesParser
 import hashlib
 import json
 import os
@@ -16,6 +18,17 @@ from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def activity_upload(request):
+    """Read the file part independently of field order and boundary strings."""
+    content_type = request.headers['content-type'].encode()
+    message = BytesParser(policy=policy.default).parsebytes(
+        b'Content-Type: ' + content_type + b'\r\n\r\n' + request.post_data_buffer)
+    parts = {part.get_param('name', header='content-disposition'): part for part in message.iter_parts()}
+    assert parts['activity'].get_payload(decode=True) == b'1'
+    assert parts['file'].get_content_type() == 'image/png'
+    return parts['file'].get_payload(decode=True)
 
 
 def page_html():
@@ -87,8 +100,7 @@ def exercise(browser, width, html, exports):
             if action == 'previewItem':
                 return route.fulfill(json={'check': {'points': 1, 'seeds': [1], 'html': 'Question preview'}})
             if action == 'saveIllustration':
-                body = req.post_data_buffer
-                data = body.split(b'\r\n\r\n', 1)[1].rsplit(b'\r\n--', 1)[0]
+                data = activity_upload(req)
                 assert data.startswith(b'\x89PNG')
                 name = 'studio-' + hashlib.sha256(data).hexdigest()
                 images[name+'.png'] = data

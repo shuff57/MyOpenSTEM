@@ -13,7 +13,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
-from stemstudio_activity_browser import ROOT, page_html
+from stemstudio_activity_browser import ROOT, activity_upload, page_html
 
 
 def example():
@@ -44,8 +44,7 @@ def exercise(browser, width, html, activity):
                     'settings':{'revision':0,'document':{'grading':False,'rubricOverrides':{},
                     'hints':'none','rubric':'','hintNotes':''}}})
             if action == 'saveIllustration':
-                payload = route.request.post_data_buffer
-                png = payload.split(b'\r\n\r\n',1)[1].rsplit(b'\r\n--',1)[0]
+                png = activity_upload(route.request)
                 name = 'studio-'+hashlib.sha256(png).hexdigest()
                 assert name not in images
                 images[name] = png
