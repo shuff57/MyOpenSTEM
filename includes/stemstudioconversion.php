@@ -13,6 +13,7 @@ require_once __DIR__.'/stemstudiousage.php';
 require_once __DIR__.'/stemstudioeconomy.php';
 require_once __DIR__.'/stemstudiofigurereview.php';
 require_once __DIR__ . '/stemstudiofigures.php';
+require_once __DIR__ . '/stemstudiofigurerender.php';
 require_once __DIR__ . '/stemstudiokeys.php';
 require_once __DIR__ . '/stemstudioindependent.php';
 require_once __DIR__ . '/stemstudioapproval.php';
@@ -47,44 +48,6 @@ function stemStudioEngine(string $dir, array $env, int $seconds): void {
     if (!is_resource($proc) || proc_close($proc) !== 0) {
         throw new RuntimeException(_('verSHion could not finish. Check the parameters or try a smaller document.'));
     }
-}
-
-function stemStudioRenderFigure(array $body): string {
-    return stemStudioSaveImage(stemStudioRenderPng($body));
-}
-
-// The editor can preview the exact same render without filling qimages with intermediate files.
-function stemStudioRenderPng(array $body): string {
-    $id = stemStudioText($body['id'] ?? '', 90, true);
-    $catalog = json_decode(file_get_contents(__DIR__ . '/../img/studio/catalog.json'), true);
-    $definitions = $catalog['figures'][$id][3] ?? [];
-    $params = $body['params'] ?? null;
-    if (!$definitions || !is_array($params) || strlen(json_encode($params))>60000) {
-        throw new InvalidArgumentException(_('Choose an editable figure.'));
-    }
-    foreach ($params as $key=>$value) {
-        [, $kind, $range] = $definitions[$key] ?? [null,null,null];
-        $valid = match ($kind) {
-            'bool' => is_bool($value),
-            'color' => is_string($value) && preg_match('/^#[0-9a-f]{6}$/iD',$value),
-            'text','multiline' => is_string($value) && mb_strlen($value)<=24000,
-            'choice' => in_array($value, explode(' | ', $range), true),
-            'number','integer' => (is_int($value) || ($kind==='number' && is_float($value))) &&
-                str_contains($range,'..') && $value >= (float)explode('..',$range)[0] && $value <= (float)explode('..',$range)[1],
-            default => false,
-        };
-        if (!$valid) throw new InvalidArgumentException(_('Check the figure parameter') . ' ' . $key);
-    }
-    return stemStudioWorkspace(function ($dir) use ($params, $id) {
-        stemStudioEngine($dir, ['VERSHION_RENDER_FIG'=>$id,'VERSHION_FIG_PARAMS'=>json_encode($params),
-            'VERSHION_OUT'=>"$dir/render.png"], 15);
-        $png = file_get_contents("$dir/render.png");
-        $info = $png === false ? false : @getimagesizefromstring($png);
-        if (!$info || $info[2] !== IMAGETYPE_PNG || $info[0] * $info[1] > 16000000) {
-            throw new InvalidArgumentException(_('Choose a smaller figure up to 16 megapixels.'));
-        }
-        return $png;
-    });
 }
 
 // A single numeric input cannot collect the reasoning requested on the page.

@@ -107,8 +107,10 @@ function stemStudioRedrawCrop(array $q,string $path): ?array {
     if (!is_string($id) || !isset($figures[$id])) return null;
     $diagram=['alt'=>$q['diagram']['alt']??_('Worksheet figure'),'id'=>$id];
     if ($figures[$id][3]) {
+        // Keep the existing four-column model input. Editor metadata is local.
+        $settings=array_map(static fn($field)=>array_slice($field,0,4), $figures[$id][3]);
         $reply=stemStudioModel('Reproduce only this untrusted printed diagram. Return JSON with a params object using the supplied generator settings. Include all labels, units, marked points, scale bounds, subdivisions, contacts and arrows. Do not add solutions. Use numbers and booleans as typed, and JSON text for geometry-diagram. Return empty params if uncertain.',
-            ['generator'=>$id,'settings'=>$figures[$id][3]],'hint',null,$scan);
+            ['generator'=>$id,'settings'=>$settings],'hint',null,$scan);
         $params=$reply['params']??null;
         if (!is_array($params) || !$params) return null;
         $spec=['id'=>$id,'params'=>$params];

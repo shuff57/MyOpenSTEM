@@ -7,7 +7,7 @@ import {progressText,reviewMessage} from './stemstudio-review.js?v=2';
 import {costLabels, importCounter} from './stemstudio-cost.js?v=4';
 import {draftSession} from './stemstudio-session.js?v=3';
 import {draftRecovery} from './stemstudio-recovery.js?v=1';
-import {builder} from './stemstudio-builder.js?v=40';
+import {builder} from './stemstudio-builder.js?v=41';
 import {draftChecks} from './stemstudio-checks.js?v=1';
 import {draftNavigation} from './stemstudio-navigation.js?v=1';
 
@@ -81,7 +81,9 @@ import {draftNavigation} from './stemstudio-navigation.js?v=1';
         const wrap = node('label', label, parent);
         const input = node(options.choices ? 'select' : options.rows ? 'textarea' : 'input', null, wrap);
         if (options.choices) {
-            for (const [key, text] of Object.entries(options.choices)) {
+            // A Map keeps mixed numeric and text figure options in schema order.
+            const choices = options.choices instanceof Map ? options.choices : Object.entries(options.choices);
+            for (const [key, text] of choices) {
                 node('option', text, input).value = key;
             }
         } else if (options.rows) {
