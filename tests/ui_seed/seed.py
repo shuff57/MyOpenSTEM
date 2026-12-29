@@ -182,7 +182,7 @@ def teacher(browser):
 
     # Jordan's graded assignment: a note on the missed question and one on the whole assignment
     review(page, "linear", "jprice")
-    page.get_by_role("button", name="Add feedback").nth(3).click()
+    page.locator("#qwrap4").get_by_role("button", name="Add feedback").click()
     type_in(page, page.locator("#fb3"), "Check this one by putting your value back in: 2(2 - 3) is -2, not 10. "
                                "Divide both sides by 2 first, then add 3.")
     type_in(page, page.locator("#fbgen"), "Nice work, Jordan. Your two-step equations are solid. Before the next quiz, "
