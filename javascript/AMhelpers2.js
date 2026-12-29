@@ -578,45 +578,36 @@ function initShowAnswer2() {
     parel.empty().append(key);
   });
 
-  // setup detailed solutions button the old way
-  $("input.dsbtn + div.hidden").attr("aria-hidden",true).attr("aria-expanded",false);
-	$("input.dsbtn").each(function() {
-		var idnext = $(this).siblings("div:first-of-type").attr("id");
-		$(this).attr("aria-expanded",false).attr("aria-controls",idnext)
-		  .off("click.sashow").on("click.sashow", function() {
-            var curstate = ($(this).attr("aria-expanded") == 'true');
-			$(this).attr("aria-expanded",!curstate)
-		  	  .siblings("div:first-of-type")
-				.attr("aria-expanded",!curstate).attr("aria-hidden",curstate)
-				.toggleClass("hidden",curstate);
-            sendLTIresizemsg();
-		});
-	});
+  initAnswerButtons("input.dsbtn", "div", true);
 }
 
 function initShowAnswer() {
-	$("input.sabtn + span.hidden").attr("aria-hidden",true).attr("aria-expanded",false);
-	$("input.sabtn").each(function() {
-		var idnext = $(this).siblings("span:first-of-type").attr("id");
-		$(this).attr("aria-expanded",false).attr("aria-controls",idnext)
-		  .off("click.sashow").on("click.sashow", function() {
-			$(this).attr("aria-expanded",true)
-		  	  .siblings("span:first-of-type")
-				.attr("aria-expanded",true).attr("aria-hidden",false)
-				.removeClass("hidden");
-		});
-	});
-	$("input.dsbtn + div.hidden").attr("aria-hidden",true).attr("aria-expanded",false);
-	$("input.dsbtn").each(function() {
-		var idnext = $(this).siblings("div:first-of-type").attr("id");
-		$(this).attr("aria-expanded",false).attr("aria-controls",idnext)
-		  .off("click.sashow").on("click.sashow", function() {
-			$(this).attr("aria-expanded",true)
-		  	  .siblings("div:first-of-type")
-				.attr("aria-expanded",true).attr("aria-hidden",false)
-				.removeClass("hidden");
-		});
-	});
+  initAnswerButtons("input.sabtn", "span", false);
+  initAnswerButtons("input.dsbtn", "div", false);
+}
+
+function initAnswerButtons(selector, panelType, toggle) {
+  $(selector).each(function() {
+    var button = $(this).off("click.sashow");
+    var panel = button.next(panelType);
+    if (!panel.attr("id")) {
+      button.removeAttr("aria-controls aria-expanded");
+      return;
+    }
+
+    // Initializing another question can revisit a solution that's already open.
+    var hidden = panel.hasClass("hidden");
+    button.attr("aria-controls", panel.attr("id")).attr("aria-expanded", !hidden);
+    panel.attr("aria-hidden", hidden);
+    button.on("click.sashow", function() {
+      var hide = toggle && !panel.hasClass("hidden");
+      button.attr("aria-expanded", !hide);
+      panel.attr("aria-hidden", hide).toggleClass("hidden", hide);
+      if (toggle) {
+        sendLTIresizemsg();
+      }
+    });
+  });
 }
 
 // Select dropdowns (choices parts with displayformat "select") can be used in

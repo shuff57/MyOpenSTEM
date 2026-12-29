@@ -48,14 +48,15 @@ function hideNA() {
 function showallans(el) {
     if (el) { el.disabled = true; }
 	$("span[id^='ans']").show();
+    // Legacy pages retire the individual buttons, so clear their hidden state too.
+    $("input.sabtn + span[id^='ans']").removeAttr("aria-hidden");
     $(".sabtn").replaceWith("<span>Answer: </span>");
     toggleshowallans(true);
 }
 function toggleshowallans(state, base) {
     if (typeof base === 'undefined') { base = 'body'; }
     $(base).find("span[id^='ans']").toggleClass("hidden", !state);
-    $(base).find("div[id^=dsbox]").toggleClass("hidden", !state).attr("aria-hidden", !state)
-        .attr("aria-expanded", state);
+    $(base).find("div[id^=dsbox]").toggleClass("hidden", !state).attr("aria-hidden", !state);
     $(base).find("button[aria-controls^=ans],input[aria-controls^=dsbox]").attr('aria-expanded', state);
 }
 function previewall() {
@@ -123,6 +124,7 @@ function toggleWork(el, state) {
 }
 function preprint() {
 	$("span[id^='ans']").show().removeClass("hidden");
+	$("input.sabtn + span[id^='ans']").removeAttr("aria-hidden");
 	$(".sabtn,.keybtn").replaceWith("<span>Answer: </span>");
 	$('input[value="Preview"]').trigger('click').remove();
 	document.getElementById("preprint").style.display = "none";
