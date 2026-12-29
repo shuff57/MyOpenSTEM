@@ -188,6 +188,22 @@ function stemWorksheetReferences(array $sheet): array {
     return array_unique($matches[1]);
 }
 
+// An older snapshot could encode an alternative separator as a selected
+// option. Preserve each unambiguous part and leave the editable key intact.
+function stemWorksheetTeacherKey(array $form): string {
+    $key = $form['key'];
+    if (!str_contains($form['html'], 'role="group"') || !str_contains($key, "\n")) return $key;
+    $label = str_replace('%d', '[1-9]\d*', preg_quote(_('Part %d'), '/'));
+    $parts = preg_split('/\n(?=(?:' . $label . '|Part [1-9]\d*)\.)/iu', $key);
+    foreach ($parts as $index => $text) {
+        if (empty($form['choiceSets'][$index]) &&
+            preg_match('/\n[A-Z]:\h*(?:or|' . preg_quote(_('or'), '/') . ')\h*\n/iu', $text)) {
+            $parts[$index] = (count($parts) > 1 ? sprintf(_('Part %d'), $index + 1) . '. ' : '') . _('Teacher review');
+        }
+    }
+    return implode("\n", $parts);
+}
+
 // A fresh allowlist, not a clone of the teacher record. No internal description,
 // question ID, code, source, unselected version, rubric or key goes to students.
 function stemWorksheetOutput(array $sheet, string $output, int $version): array {
@@ -210,15 +226,7 @@ function stemWorksheetOutput(array $sheet, string $output, int $version): array 
             'html' => $form['html'], 'context' => $form['context']];
         // Used only to erase the original label during image composition.
         if (!empty($form['masks'])) $item['masks'] = $form['masks'];
-        if ($key) {
-            $item['key'] = $form['key'];
-            // An older snapshot could encode a separator as a selected
-            // option. Leave the editable original intact for comparison.
-            if (empty($form['choiceSets']) && str_contains($form['html'], 'role="group"') &&
-                preg_match('/\n[A-Z]:\h*(?:or|' . preg_quote(_('or'), '/') . ')\h*\n/i', $item['key'])) {
-                $item['key'] = _('Teacher review');
-            }
-        }
+        if ($key) $item['key'] = stemWorksheetTeacherKey($form);
         if ($output === 'vershion') {
             if (!empty($form['choiceSets'])) $item['choiceSets'] = $form['choiceSets'];
             $item['id'] = $question['id'];

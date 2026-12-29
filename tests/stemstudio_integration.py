@@ -79,6 +79,7 @@ def enter(page, origin):
     for asset in ('stemstudio.js', 'stemstudio-builder.js', 'stemstudio-session.js', 'stemstudio-recovery.js',
                   'stemstudio-navigation.js', 'stemstudio-figure-controls.js', 'stemstudio-figure-preview.js',
                   'stemworksheet.js', 'stemworksheet-media.js', 'stemworksheet-pages.js', 'stemworksheet-figures.js',
+                  'stemworksheet-parts.js',
                   'stemstudio.css', 'stemstudio-draft.css', 'stemworksheet.css'):
         assert asset in loaded, asset
 
@@ -382,16 +383,56 @@ def check_choice_edit(page, out):
     assert row['choiceSets'] == item['choiceSets'] and row['key'] == item['key']
     exported = out / 'edited-prompt.parrot.json'
     download(page, 'vershion', exported)
-    record, = json.loads(exported.read_bytes())['questionBanks'][0]['record']['bank']['questions']
+    package = json.loads(exported.read_bytes())
+    record, = package['questionBanks'][0]['record']['bank']['questions']
     assert record['allowMultiple'] and all(option['correct'] for option in record['choices'])
     # Changing the choices themselves must invalidate the saved indices.
-    editor.locator('li').first.evaluate("""option => {
+    edit_option = """option => {
         option.textContent = 'BB';
         option.dispatchEvent(new InputEvent('input', {bubbles:true}));
-    }""")
+    }"""
+    editor.locator('li').first.evaluate(edit_option)
     changed = out / 'edited-options.json'
     download(page, 'download', changed)
     assert 'choiceSets' not in json.loads(changed.read_bytes())['worksheet']['questions'][0]
+
+    # Reopen the same fixture as two parts with a correct literal "or"
+    # between other answers. Editing part one must leave part two intact.
+    choices = record.pop('choices')
+    choices[1], choices[2] = choices[2], choices[1]
+    record.update(type='multipart', parts=[
+        dict(type='multiple-choice', choices=choices, stem=record['stem'], points=1, allowMultiple=True)
+        for _ in range(2)])
+    package['exams'][0]['positions'][0]['points'] = 2
+    page.once('dialog', lambda dialog: dialog.accept() if dialog.type == 'confirm' else dialog.dismiss())
+    request(page, 'openWorksheet', lambda: page.locator('#studio-import').set_input_files({
+        'name': 'parts.json', 'mimeType': 'application/json', 'buffer': json.dumps(package).encode()}))
+    page.locator('#studio-sheet-items .ws-item-name').click()
+    editor.locator('li').first.evaluate(edit_option)
+    for action in ['options', 'key']:
+        if action == 'key':
+            page.locator('#studio-undo').click()
+            page.locator('#studio-sheet-items summary').filter(has_text='Teacher key').click()
+            key = page.get_by_label('Answer for this version', exact=True)
+            key.fill(key.input_value().replace('A: AA', 'A: BB', 1))
+        path = out / ('part-' + action + '.json')
+        download(page, 'download', path)
+        saved, = json.loads(path.read_bytes())['worksheet']['questions']
+        assert saved['choiceSets'] == {'1': ['ABC']}
+        assert 'Part 2. A: AA\nB: or\nC: BB' in saved['key']
+        with page.expect_popup() as window:
+            page.locator('#studio-key').click()
+        tab = window.value
+        tab.locator('.sheet-toolbar button').wait_for()
+        wait_ready(page)
+        expect(tab.locator('.sheet-answer')).to_contain_text('Part 1. Teacher review Part 2. A: AA B: or C: BB')
+        tab.close()
+        path = out / ('part-' + action + '.parrot.json')
+        download(page, 'vershion', path)
+        again, = json.loads(path.read_bytes())['questionBanks'][0]['record']['bank']['questions']
+        first, second = again['parts']
+        assert first['type'] == 'short-answer' and 'Teacher review' in json.dumps(first['suggestedAnswer'])
+        assert second['allowMultiple'] and all(option['correct'] for option in second['choices'])
 
 
 def exercise(page, origin, out):
@@ -464,7 +505,7 @@ def exercise(page, origin, out):
     check_pictures(page, out, saved['document'])
     print('Uploaded image review, independent private backup and restored stock label guard passed')
     check_choice_edit(page, out)
-    print('Prompt edits preserved the private select-all key. Editing a choice cleared the saved indices.')
+    print('Prompt edits kept the select-all key. Changing part one preserved part two in print and both private formats.')
     other = page.context.new_page()
     unchanged = request(other, 'load', lambda: other.goto(page.url))
     assert all(unchanged[k] == loaded[k] for k in ('draft', 'worksheet'))

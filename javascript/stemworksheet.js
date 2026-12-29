@@ -1,3 +1,4 @@
+import {numberedKeys, splitParts} from './stemworksheet-parts.js?v=1';
 import {renderPages} from './stemworksheet-pages.js?v=5';
 import {editableContent, editedHtml, resolveMedia} from './stemworksheet-media.js?v=7';
 import {checkWorksheetFigures, figureActions, restoreWorksheetCovers, unverifiedPictures, WorksheetFigureWarning} from './stemworksheet-figures.js?v=9';
@@ -20,6 +21,38 @@ const shortText = item => {
     template.innerHTML = item.html;
     return template.content.textContent.replace(/\s+/gu, ' ').trim().slice(0, 110) || item.title || 'Untitled question';
 };
+
+// Keep the native indices for unchanged parts, even while the teacher
+// types in another part. Dropping one index from a JS array would write
+// a null into JSON, so use a sparse object when only some parts remain.
+function trackChoices(data, partLabel) {
+    if (!data.choiceSets) return () => {};
+    const sets = data.choiceSets;
+    const keys = numberedKeys(data.key, partLabel);
+    const count = data.parts?.length || keys.length || 1;
+    function lists() {
+        const template = document.createElement('template');
+        template.innerHTML = data.html;
+        const root = template.content;
+        const parts = count === 1 ? [root] : splitParts(root, count)?.parts;
+        const options = node => Array.from(node.querySelectorAll('[role="group"] > ol, [role="group"] > ul'),
+            list => list.outerHTML).join('');
+        // Some native prompts group multiple parts in one table. They
+        // have no reliable boundaries, so track their lists together.
+        return parts ? parts.map(options) : Array(count).fill(options(root));
+    }
+    const original = lists();
+    const key = data.key;
+    return () => {
+        const current = lists();
+        const updated = numberedKeys(data.key, partLabel);
+        const keep = Object.keys(sets).filter(i => original[i] && original[i] === current[i] &&
+            (key === data.key || (keys[i] !== undefined && keys[i] === updated[i])));
+        if (!keep.length) delete data.choiceSets;
+        else if (keep.length === Object.keys(sets).length) data.choiceSets = sets;
+        else data.choiceSets = Object.fromEntries(keep.map(i => [i, sets[i]]));
+    };
+}
 
 function download(blob, name) {
     const a = document.createElement('a');
@@ -293,21 +326,12 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         editable.setAttribute('aria-label', label);
         editable.setAttribute('aria-multiline', 'true');
         editableContent(editable, data[property], sheet.figures);
-        // A sentence above the options can change without changing the key.
-        // Keep the selected letters only while their lists still match.
-        const lists = () => editable.querySelectorAll('[role="group"] > ol, [role="group"] > ul');
-        const original = property === 'html' && data.choiceSets ? Array.from(lists(), list => list.cloneNode(true)) : null;
         editable.onpaste = event => {
             event.preventDefault();
             document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
         };
         editable.ondrop = event => event.preventDefault();
         editable.oninput = () => {
-            if (original && data.choiceSets) {
-                const current = lists();
-                if (!current.length || original.length !== current.length ||
-                    original.some((list, i) => !list.isEqualNode(current[i]))) delete data.choiceSets;
-            }
             data[property] = editedHtml(editable);
             onChange(editable);
         };
@@ -396,7 +420,9 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                 change(true);
             });
         } else {
+            const checkChoices = trackChoices(data, root.dataset.worksheetPartLabel);
             editPrompt(parent, data, 'html', 'Question text', () => {
+                checkChoices();
                 label.textContent = shortText(data);
                 change();
             });
@@ -406,7 +432,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
             node('summary', 'Teacher key', answer);
             field(answer, 'Answer for this version', data.key, value => {
                 data.key = value;
-                delete data.choiceSets;
+                checkChoices();
                 remember();
             }, {rows: 3}).maxLength = 10000;
         }
@@ -576,7 +602,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                 download(jsonFile(file), fileName + ' - TEACHER.worksheet.json');
                 return 'Editable teacher worksheet downloaded. Keep it private.';
             }
-            const {vershionPackage} = await import('./stemstudio-vershion.js?v=13');
+            const {vershionPackage} = await import('./stemstudio-vershion.js?v=14');
             const {file, notes} = await vershionPackage(project, root.dataset.worksheetPartLabel);
             requireSize(file);
             download(jsonFile(file), fileName + ' - TEACHER.parrot.json');

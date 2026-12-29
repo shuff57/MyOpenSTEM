@@ -1,3 +1,4 @@
+import {numberedKeys, splitParts} from './stemworksheet-parts.js?v=1';
 import {answerDocument, checkPipeRows, fragmentOf, parrotWriter, text} from './stemworksheet-parrot-doc.js?v=7';
 
 // verSHion imports one bank and an exam in the same Test Parrot package.
@@ -8,38 +9,6 @@ const groupSelector = '[role="radiogroup"], [role="group"]';
 // Ignore whitespace only when comparing a key with the visible options.
 const normalized = value => value.replace(/\s+/gu, '');
 const pointLabel = n => '(' + n + (n === 1 ? ' point)' : ' points)');
-
-function sliceBetween(root, start, end) {
-    const range = document.createRange();
-    range.selectNodeContents(root);
-    if (start) range.setStartAfter(start);
-    if (end) range.setEndBefore(end);
-    return range.cloneContents();
-}
-
-function splitParts(root, count) {
-    const headings = Array.from(root.querySelectorAll('.question > strong, .question > b'))
-        .filter(node => /^Part\s+\d+$/i.test(node.textContent.trim()));
-    if (headings.length === count && headings.every((heading, i) => Number(heading.textContent.trim().match(/\d+$/)[0]) === i + 1)) {
-        return {intro: sliceBetween(root, null, headings[0]),
-            parts: headings.map((heading, i) => sliceBetween(root, heading, headings[i + 1]))};
-    }
-    // Do not guess where a part ends in a table or pinned diagram. Its cells
-    // are meaningful together, even when there is one answer box per cell.
-    if (root.querySelector('table, .studio-answer-pin')) return null;
-    const ends = Array.from(root.querySelectorAll('.afterquestion'));
-    if (ends.length !== count) return null;
-    const parts = ends.map((end, i) => sliceBetween(root, ends[i - 1], i === count - 1 ? null : end));
-    if (parts.some(part => !part.textContent.replaceAll('_', '').trim())) return null;
-    return {intro: fragmentOf(''), parts};
-}
-
-function numberedKeys(key, partLabel) {
-    const pattern = partLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('%d', '([1-9]\\d*)');
-    const matches = Array.from(key.matchAll(new RegExp('^(?:' + pattern + '|Part ([1-9]\\d*))\\.[ \\t]?', 'gim')));
-    if (matches[0]?.index !== 0 || !matches.every((match, i) => Number(match[1] ?? match[2]) === i + 1)) return [];
-    return matches.map((match, i) => key.slice(match.index + match[0].length, matches[i + 1]?.index).replace(/[\n\r]+$/, ''));
-}
 
 function choiceRecord(group, key, id, write, sets) {
     if (!key || key === 'Teacher review') return null;
