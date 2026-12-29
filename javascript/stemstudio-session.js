@@ -1,5 +1,5 @@
 import {zoomControl} from './stemstudio-figure-preview.js?v=2';
-import {isActivity, startActivityPreview} from './stemstudio-activities.js?v=7';
+import {isActivity, startActivityPreview} from './stemstudio-activities.js?v=8';
 
 // Only the server stores a durable copy. Keep undo history private to this tab.
 export function draftSession({state, cropSources, byId, node, button, api, renderDraft, invalidateDraft, renderEngineCheck, navigation, onSaveIssue}) {

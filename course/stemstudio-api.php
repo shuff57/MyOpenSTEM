@@ -109,7 +109,11 @@ try {
         }
         stemStudioUseModelBudget('render',120);
         $bytes = file_get_contents($file['tmp_name']);
-        if (($_POST['activity'] ?? '') === '1') stemStudioCheckActivityPicture('studio-' . hash('sha256', $bytes));
+        // Any uploaded picture can later become a graded location. Check
+        // known catalog PNGs before GD replaces their content hashes.
+        if (str_starts_with($bytes, "\x89PNG\r\n\x1a\n")) {
+            stemStudioCheckActivityPicture('studio-' . hash('sha256', $bytes));
+        }
         stemStudioJson(['id'=>stemStudioSaveImage($bytes)]);
         exit;
     }

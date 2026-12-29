@@ -140,7 +140,6 @@ async function activityPng(png) {
 async function uploadPng(image, api) {
     const data = new FormData();
     data.append('file',image,'figure.png');
-    data.append('activity','1');
     const {id} = await api('saveIllustration',data);
     if (typeof id!=='string' || !/^studio-[0-9a-f]{64}$/.test(id)) throw Error('Image upload failed. Please retry.');
     return id;

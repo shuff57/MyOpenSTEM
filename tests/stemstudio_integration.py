@@ -96,11 +96,22 @@ def worksheet(page, source):
 
 def draft(page, out):
     page.locator('[data-tab=draft]').press('Enter')
-    for title in ('Solve a linear equation', 'Read a metric ruler', 'Rate of change'):
+    pick(page, 'Solve a linear equation')
+    # A regular upload can be reused by Grade a location. Refuse the same
+    # labeled fixture as the activity importer before it gets a new PNG ID.
+    card = page.locator('#studio-draft-questions > .studio-current')
+    image_file = Path(__file__).resolve().parents[1] / 'img/studio/cell-diagram.png'
+    with page.expect_response('**/stemstudio-api.php?*action=saveIllustration') as uploaded:
+        card.get_by_label('Use your own PNG, JPEG or WebP').set_input_files(image_file)
+    result = uploaded.value.json()
+    assert uploaded.value.status == 422 and 'answer labels enabled' in result['error'] and 'id' not in result
+    wait_ready(page)
+    expect(card.get_by_role('button', name='Grade a location…')).to_have_count(0)
+    expect(card.locator('.studio-board img')).to_have_count(0)
+    for title in ('Read a metric ruler', 'Rate of change'):
         pick(page, title)
     page.locator('#studio-draft-title').fill('Measurement and algebra')
     page.locator('#studio-previous-question').press('Enter')
-    card = page.locator('#studio-draft-questions > .studio-current')
     card.get_by_role('button', name='Move up', exact=True).press('Enter')
     expect(page.locator('#studio-position')).to_have_text('1 of 3')
     expect(card.locator('[data-prompt]').first).to_be_focused()

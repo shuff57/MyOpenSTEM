@@ -52,7 +52,7 @@ function stemStudioCheckActivityPicture(string $id): void {
         }
     }
     if (isset($marked[$id])) {
-        throw new InvalidArgumentException(_('This activity picture has answer labels enabled. Hide answers on a student copy before using it.'));
+        throw new InvalidArgumentException(_('This picture has answer labels enabled. Hide answers on a student copy before using it.'));
     }
 }
 

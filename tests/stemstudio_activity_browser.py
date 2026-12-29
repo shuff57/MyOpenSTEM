@@ -26,7 +26,7 @@ def activity_upload(request):
     message = BytesParser(policy=policy.default).parsebytes(
         b'Content-Type: ' + content_type + b'\r\n\r\n' + request.post_data_buffer)
     parts = {part.get_param('name', header='content-disposition'): part for part in message.iter_parts()}
-    assert parts['activity'].get_payload(decode=True) == b'1'
+    assert set(parts) == {'file'}
     assert parts['file'].get_content_type() == 'image/png'
     return parts['file'].get_payload(decode=True)
 
