@@ -21,6 +21,15 @@ verifyStudio(stemWorksheetAnswer(['<br/>A: AA<br/>CC'], '', $checkboxes) === "Pa
     'A literal prefix on a select-all label must keep the rendered option index');
 verifyStudio(stemWorksheetAnswer(['A: AA'], '$showanswer = $questions[1]', $checkboxes) === 'Part 1. ' . _('Teacher review'),
     'Do not guess between a literal checkbox label and a custom key with the same prefix');
+// Exercise the native answer box with the same structural labels as above.
+foreach ([['CC', '0 or 1'], ['or', '0 or 1'], ['or', '2'], ['A: AA', '2']] as [$last, $set]) {
+    $control = '$questions = array("AA","BB","' . $last . '")' . "\n" .
+        '$noshuffle = "all"' . "\n" . '$answers = "' . $set . '"';
+    $native = stemWorksheetRenderItem($DBH, ['type' => 'multans', 'description' => 'Fixture', 'control' => $control,
+        'text' => '$answerbox'], 7, 0, true, 1);
+    $expected = $set === '2' ? 'C: ' . $last : "A: AA\n— " . _('or') . " —\nB: BB";
+    verifyStudio($native['key'] === 'Part 1. ' . $expected, 'Separate alternatives from literal checkbox labels');
+}
 verifyStudio(stemWorksheetAnswer(['<br/>' . $picture . '<br/>CC'], '', $options) === "Part 1. B: [Figure]\nC: CC",
     'A picture-only answer keeps its letter before the key becomes plain text');
 verifyStudio(stemWorksheetAnswer(['<br/>' . $picture . '<br/>CC'], '', str_replace('AA', $picture, $options)) ===

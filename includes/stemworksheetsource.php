@@ -32,7 +32,14 @@ function stemWorksheetChoiceKey(DOMXPath $xp, int $index, string $answer, bool $
     $multiple = $group->getAttribute('role') === 'group';
     $rows = $multiple ? preg_split('~<br\s*/?>~i', preg_replace('~^\s*<br\s*/?>~i', '', $answer)) : [$answer];
     $keys = [];
-    foreach ($rows as $row) {
+    foreach ($rows as $position => $row) {
+        // The native select-all renderer separates acceptable sets with
+        // an emphasized, localized "or". This is not another chosen option,
+        // even when the word itself also appears among the choices.
+        if ($multiple && $position > 0 && $position < count($rows) - 1 && trim($row) === '<em>' . _('or') . '</em>') {
+            $keys[] = '— ' . _('or') . ' —';
+            continue;
+        }
         $key = $signature($row);
         $matches = $key === null ? [] : array_keys($labels, $key, true);
         // The engine prefixes a single-choice key with its printed letter.

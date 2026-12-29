@@ -51,14 +51,23 @@ function choiceRecord(group, key, id, write) {
     const labels = options.map(option => normalized(option.textContent));
     const correct = new Set();
     const hasPictures = !!lists[0].querySelector('img');
-    for (const row of multiple ? key.split('\n') : [key]) {
+    const rows = multiple ? key.split('\n') : [key];
+    // A structured verSHion choice stores one correct set. Preserve every
+    // alternative in a written-response key, including older unmarked keys.
+    if (rows.length > 1 && rows.some(row => /^(?:or|— .+ —)$/.test(row.trim()))) return null;
+    for (const row of rows) {
         if (multiple && !hasPictures && !row.trim()) continue;
         const match = /^([A-Z]):\s*([\s\S]*)$/.exec(row);
         if (multiple && hasPictures && !match) return null;
         // Older select-all keys stored literal text. If the complete line is
         // an option too, its letter could falsely identify a different one.
-        if (multiple && match && labels.includes(normalized(row))) return null;
-        const index = match ? match[1].charCodeAt(0) - 65 : labels.indexOf(normalized(row));
+        const literal = labels.indexOf(normalized(row));
+        const index = match ? match[1].charCodeAt(0) - 65 : literal;
+        if (multiple && match && literal >= 0) {
+            if (hasPictures || labels[index] === normalized(match[2]) || labels.lastIndexOf(normalized(row)) !== literal) return null;
+            correct.add(literal);
+            continue;
+        }
         const pictured = match && options[index]?.querySelector('img');
         const value = normalized(pictured ? match[2].replace(/\[Figure(?::[^\]]*)?\]/g, '') : (match?.[2] ?? row));
         if (index < 0 || index >= options.length || (!match && labels.lastIndexOf(value) !== index)) return null;

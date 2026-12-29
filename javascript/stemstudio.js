@@ -1,6 +1,6 @@
 'use strict';
 
-import {worksheetStudio} from './stemworksheet.js?v=9';
+import {worksheetStudio} from './stemworksheet.js?v=10';
 import {optionalScoring} from './stemstudio-optional.js?v=1';
 import {activityTools,isActivity} from './stemstudio-activities.js?v=5';
 import {progressText,reviewMessage} from './stemstudio-review.js?v=2';

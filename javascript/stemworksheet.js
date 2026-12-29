@@ -1,6 +1,6 @@
 import {renderPages} from './stemworksheet-pages.js?v=5';
 import {editableContent, editedHtml, resolveMedia} from './stemworksheet-media.js?v=7';
-import {checkWorksheetFigures, figureActions, restoreWorksheetCovers, unverifiedPictures, WorksheetFigureWarning} from './stemworksheet-figures.js?v=7';
+import {checkWorksheetFigures, figureActions, restoreWorksheetCovers, unverifiedPictures, WorksheetFigureWarning} from './stemworksheet-figures.js?v=8';
 
 const issues = {
     interactive: 'This activity needs an interactive tool.',
@@ -53,8 +53,21 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
     const pictureLocations = node('p', '', pictureNotice);
     pictureLocations.className = 'ws-warning';
     pictureLocations.setAttribute('role', 'status');
-    const picturesChecked = field(pictureNotice, 'I checked these pictures for visible answers.', false, () => refresh(0), {type: 'checkbox'});
-    let pictureSources;
+    const reviewed = new Set();
+    let pictureSources, shown = [];
+    const picturesChecked = field(pictureNotice, 'I checked these pictures for visible answers.', false, checked => {
+        for (const picture of shown) {
+            if (checked) reviewed.add(picture.version);
+            else reviewed.delete(picture.version);
+        }
+        refresh(0);
+    }, {type: 'checkbox'});
+    const reviewNext = button('', pictureNotice, () => {
+        const selector = byId('sheet-version');
+        selector.value = reviewNext.dataset.version;
+        selector.onchange();
+        selector.focus();
+    });
     pictureNotice.hidden = true;
     const matchingNotice = node('p', 'Older verSHion releases can omit matching directions and put choices in answer order. Print from Studio unless verSHion supports MyOpenSTEM worksheet layout.');
     matchingNotice.className = 'ws-warning';
@@ -90,7 +103,11 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         viewport.scrollTo(0, 0);
     }
 
-    async function output(format, which = version, imageUses = new Map()) {
+    async function output(format, which = version, imageUses = new Map(), previewOnly = false) {
+        if (!previewOnly && format !== 'json' && format !== 'key' && unverifiedPictures(sheet).some(picture =>
+            (picture.version === null || picture.version === which) && !reviewed.has(picture.version))) {
+            throw new WorksheetFigureWarning('Check the pictures in the student preview before exporting.');
+        }
         const body = {worksheet: sheet, output: format, version: which};
         requireSize(body);
         if (figureTools && format !== 'key') await checkWorksheetFigures(figureTools, sheet, which, format === 'json', imageUses);
@@ -102,7 +119,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
     async function preview(request) {
         let stage;
         try {
-            const project = await output('print');
+            const project = await output('print', version, new Map(), true);
             if (request !== ticket || panel.hidden) return;
             stage = node('div', null, viewport);
             stage.className = 'ws-stage';
@@ -117,6 +134,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
             frame = iframe;
             count = total;
             previewState.textContent = '';
+            picturesChecked.disabled = false;
             byId('sheet-pages').hidden = false;
             viewPage();
             stage = null;
@@ -157,15 +175,30 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         // Keep the student preview available for inspection. This check is
         // local to the open file and is never saved as a review decision.
         const unknown = unverifiedPictures(sheet);
-        pictureNotice.hidden = !unknown.length;
         const sources = JSON.stringify(unknown);
         if (pictureSources !== sources) {
             pictureSources = sources;
-            const locations = [...new Set(unknown.map(picture => picture.where))];
-            pictureLocations.textContent = locations.length ? 'These pictures have no editable settings. Check the student preview before exporting. See ' + locations.join(', ') + '.' : '';
-            picturesChecked.checked = false;
+            reviewed.clear();
         }
-        if (unknown.length && !picturesChecked.checked) {
+        // A check covers only the visible version and shared directions.
+        // Never let someone confirm unseen versions from the first preview.
+        shown = unknown.filter(picture => picture.version === null || picture.version === version);
+        const other = byId('sheet-all-versions').checked && unknown.find(picture =>
+            picture.version !== null && picture.version !== version && !reviewed.has(picture.version));
+        pictureNotice.hidden = !shown.length && !other;
+        picturesChecked.parentElement.hidden = !shown.length;
+        picturesChecked.checked = !!shown.length && shown.every(picture => reviewed.has(picture.version));
+        picturesChecked.disabled = true; // Wait for this version's preview.
+        const locations = [...new Set(shown.map(picture => picture.where))];
+        const caution = locations.length ? 'Check the pictures for visible answers in ' + locations.join(', ') + '.' : '';
+        pictureLocations.textContent = [caution, other ? 'Review each version before printing all versions.' : ''].filter(Boolean).join(' ');
+        reviewNext.hidden = !other;
+        if (other) {
+            reviewNext.textContent = 'Review version ' + String.fromCharCode(65 + other.version);
+            reviewNext.dataset.version = other.version;
+            byId('print').disabled = true;
+        }
+        if (shown.length && !picturesChecked.checked) {
             for (const name of ['print', 'docx', 'vershion']) byId(name).disabled = true;
         }
         if (blocked) {
@@ -190,7 +223,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
     function setProject(project, fromServer = false) {
         if (project) restoreWorksheetCovers(project);
         sheet = project;
-        picturesChecked.checked = false;
+        reviewed.clear();
         version = page = 0;
         typing = null;
         if (fromServer) {
@@ -474,14 +507,15 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         for (const item of sheet.questions) item.include = event.target.checked;
         change(true);
     };
-    byId('sheet-version').onchange = event => {
-        version = Number(event.target.value);
+    byId('sheet-all-versions').onchange = () => refresh(0);
+    byId('sheet-version').onchange = () => {
+        version = Number(byId('sheet-version').value);
         page = 0;
         render();
     };
     byId('undo').onclick = () => {
         const previous = undo.pop();
-        picturesChecked.checked = false;
+        reviewed.clear();
         sheet = JSON.parse(previous.snapshot);
         version = Math.min(previous.version, sheet.versionCount - 1);
         last = previous.snapshot;
@@ -519,7 +553,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                 download(jsonFile(file), fileName + ' - TEACHER.worksheet.json');
                 return 'Editable teacher worksheet downloaded. Keep it private.';
             }
-            const {vershionPackage} = await import('./stemstudio-vershion.js?v=11');
+            const {vershionPackage} = await import('./stemstudio-vershion.js?v=12');
             const {file, notes} = await vershionPackage(project, root.dataset.worksheetPartLabel);
             requireSize(file);
             download(jsonFile(file), fileName + ' - TEACHER.parrot.json');

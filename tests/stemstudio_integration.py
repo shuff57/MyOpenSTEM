@@ -285,6 +285,27 @@ def check_pictures(page, out, saved):
         page.once('dialog', lambda dialog: dialog.accept() if dialog.type == 'confirm' else dialog.dismiss())
         return request(page, 'openWorksheet', lambda: picker.set_input_files(source))['worksheet']
 
+    # Only B contains an unverified upload. A cannot approve B, even when the
+    # default print action would produce both versions.
+    versions = deepcopy(saved)
+    versions['questions'][1]['versions'][0].pop('diagram')
+    pair = {**file, 'worksheet': versions}
+    open_copy({'name': 'versions.json', 'mimeType': 'application/json', 'buffer': json.dumps(pair).encode()})
+    expect(review).to_be_hidden()
+    expect(page.locator('#studio-print')).to_be_disabled()
+    expect(page.locator('#studio-docx')).to_be_enabled()
+    every = page.locator('#studio-sheet-all-versions')
+    every.uncheck()
+    expect(page.locator('#studio-print')).to_be_enabled()
+    every.check()
+    page.get_by_role('button', name='Review version B', exact=True).press('Enter')
+    expect(page.locator('#studio-sheet-version')).to_have_value('1')
+    expect(page.locator('#studio-docx')).to_be_disabled()
+    review.check()
+    expect(page.locator('#studio-print')).to_be_enabled()
+    page.locator('#studio-sheet-version').select_option('0')
+    expect(page.locator('#studio-print')).to_be_enabled()
+
     open_copy({'name': 'review.json', 'mimeType': 'application/json', 'buffer': json.dumps(file).encode()})
     expect(review).to_be_visible()
     expect(review).not_to_be_checked()

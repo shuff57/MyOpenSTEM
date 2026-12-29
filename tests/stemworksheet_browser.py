@@ -182,6 +182,18 @@ def assert_exchange(page):
             assert item['type'] == 'short-answer' and 'could not be paired' in ' '.join(choice['notes'])
         else:
             assert item['allowMultiple'] and [option['correct'] for option in item['choices']] == [False, True]
+    for last in ('CC', 'or'):
+        choices = fixture()['questions'][5]['html'].replace('</ol>', '<li>' + last + '</li></ol>')
+        for separator in ('— or —', 'or'):
+            key = 'Part 1. A: AA\n' + separator + '\nB: BB'
+            output = exchange(page, project(worksheet({'html': choices, 'key': key}))['vershion'])
+            item = output['file']['questionBanks'][0]['record']['bank']['questions'][0]
+            assert item['type'] == 'short-answer' and 'could not be paired' in ' '.join(output['notes'])
+            assert all(token in json.dumps(item['suggestedAnswer']) for token in ('A: AA', 'or', 'B: BB'))
+    unique = fixture()['questions'][5]['html'].replace('BB', 'A: ZZ')
+    output = exchange(page, project(worksheet({'html': unique, 'key': 'A: ZZ'}))['vershion'])
+    item = output['file']['questionBanks'][0]['record']['bank']['questions'][0]
+    assert [option['correct'] for option in item['choices']] == [False, True]
     for body, warning in [('<pre>A || B\nB || C</pre>', 'adjacent lines'),
                           ('<ol><li>X|Y</li><li>A|B</li></ol>', 'adjacent lines'),
                           ('\\[x %A\ny\\]', 'TeX comment')]:

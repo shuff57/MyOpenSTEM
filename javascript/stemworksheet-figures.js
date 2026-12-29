@@ -59,14 +59,14 @@ function nativeSource(img) {
 // position cannot inherit the teacher's check.
 export function unverifiedPictures(sheet) {
     const pictures = [];
-    function inspect(html, where, diagram) {
+    function inspect(html, where, version = null, diagram) {
         if (!html?.includes('<img')) return;
         const images = fragment(html).querySelectorAll('img');
         for (const img of images) {
             const src = img.getAttribute('src') || '';
             if (stockImage(src, sheet.figures) || nativeSource(img) || img.matches('.worksheet-plane, .worksheet-grid') ||
                 images.length === 1 && diagram?.source) continue;
-            pictures.push({where, src});
+            pictures.push({where, src, version});
         }
     }
     inspect(sheet.directionsHtml, 'introduction');
@@ -74,8 +74,8 @@ export function unverifiedPictures(sheet) {
         if (!item.include) continue;
         for (const [which, form] of [item, ...(item.versions || [])].entries()) {
             const where = 'question ' + (index + 1) + (sheet.versionCount > 1 ? ' ' + String.fromCharCode(65 + which) : '');
-            inspect(form.context, where);
-            inspect(form.html, where, form.diagram);
+            inspect(form.context, where, which);
+            inspect(form.html, where, which, form.diagram);
         }
     }
     inspect(sheet.endingHtml, 'closing section');
