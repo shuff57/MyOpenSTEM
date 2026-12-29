@@ -69,6 +69,9 @@ unaffected directories can still be opened on their own in a fresh stack.
 
 Every refresh checks all inputs, runs offline scoring and draft roundtrips, then checks
 the evidence and all named files again before committing a single local transaction.
+The wrappers use `--validate-only` during a signed seed. The pending reader packet,
+check report and last explicit draft stay untouched, even during a full review of a
+larger selection. Use stage 04 to generate a new packet and stage 06 for a new draft.
 Teacher-edited questions stay in place and appear in `keptYourEdits`. A teacher
 removal or a changed block structure stops the refresh and preserves the prior order.
 Review the differences manually. A database edit never changes the draft pack. A successful

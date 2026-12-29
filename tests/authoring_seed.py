@@ -115,6 +115,11 @@ class LocalSeedTest(GateFixture):
         second = batch.prepare(self.root, 'demo', {'10.2': ['problems']}, BOOK['book'], 'Section-specific credit', 4)[0]
         self.write_fixtures(first)
         self.write_fixtures(second)
+        # Another reader is working on just one item. A full seed must not
+        # invalidate their packet or touch the last explicit draft.
+        self.invoke('sh', TOOLS / 'check.sh', first, '--blind', '10.1-ex01', ok=True)
+        self.invoke('sh', TOOLS / 'pack.sh', first, '--draft', ok=True)
+        evidence = {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in (first / 'review').iterdir()}
         works, identity, _ = seed_review.selection([second, first])
         self.launch(identity)
         with patch.dict(os.environ, {'REVIEW_APP': self.app}):
@@ -122,6 +127,9 @@ class LocalSeedTest(GateFixture):
             self.assertEqual(result['assignments'], {'10.1 Examples and Try It Now': 2,
                                                     '10.1 Problem Set': 2, '10.2 Problem Set': 2})
             self.assertEqual(result['questions'], 6)
+            self.assertEqual({p: (p.stat().st_mtime_ns, p.read_bytes()) for p in evidence}, evidence)
+            self.assertFalse((second / 'review/packet.json').exists())
+            self.assertFalse((second / 'review/draft.imas').exists())
             self.assertEqual(self.query("SELECT COUNT(*) FROM imas_questionset WHERE license=4 AND "
                                         "otherattribution='Section-specific credit'"), '2')
             self.assertEqual(self.query("SELECT COUNT(*) FROM imas_questionset WHERE license=0 AND "

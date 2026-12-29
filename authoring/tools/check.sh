@@ -7,6 +7,12 @@ unset SSLKEYLOGFILE
 repo=$(CDPATH= cd -P -- "$(dirname "$0")/../.." && pwd)
 work=$(CDPATH= cd -P -- "$1" && pwd)
 shift
+validate_only=0
+if [ "$#" -eq 1 ] && [ "$1" = --validate-only ]; then
+    # A seed recheck must not replace the packet a reader is still solving.
+    validate_only=1
+    set -- --blind
+fi
 case "$work" in "$repo"|"$repo"/*) echo 'Keep question data outside the repository' >&2; exit 1;; esac
 preflight() {
     python3 "$repo/authoring/tools/preflight.py" --work "$work" --stage check --receipt
@@ -34,6 +40,7 @@ for arg in "$@"; do
     case "$arg" in
         --reader) stdin=-i ;;
         --blind)
+            [ "$validate_only" = 0 ] || continue
             # An interrupted or failed attempt cannot leave an older packet current.
             printf '%s\n' '{"status":"incomplete"}' > "$stage/incomplete"
             mv -fT -- "$stage/incomplete" "$review/packet.json"
@@ -44,6 +51,7 @@ done
     -v "$repo":/app:ro -v "$work":/work:ro -v "$stage":/work/review -e "STEM_PREFLIGHT_INPUT=$receipt" \
     --entrypoint php "${CHECK_IMAGE:-localhost/studio-release-app:latest}" /app/authoring/tools/check.php /work "$@" || status=$?
 [ "$receipt" = "$(preflight)" ] || { echo 'HOLD: inputs changed during checking' >&2; exit 1; }
+[ "$validate_only" = 0 ] || exit "$status"
 for file in check.json keys.txt blind.txt packet.json; do
     if [ -f "$stage/$file" ] && { [ "$status" = 0 ] || [ "$file" = check.json ]; }; then
         mv -fT -- "$stage/$file" "$review/$file"

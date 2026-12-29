@@ -4,6 +4,12 @@ set -eu
 umask 077
 unset SSLKEYLOGFILE
 fail() { printf 'pack: %s\n' "$1" >&2; exit 1; }
+validate_only=0
+if [ "$#" -eq 2 ] && [ "$2" = --validate-only ]; then
+    # A disposable review needs a fresh import check, not a new draft artifact.
+    validate_only=1
+    set -- "$1" --draft
+fi
 if [ "$#" -ne 1 ] && { [ "$#" -ne 2 ] || [ "$2" != --draft ]; }; then
     fail 'usage: sh pack.sh <work dir> [--draft]'
 fi
@@ -63,6 +69,7 @@ run_php pack.php /work > "$stage/candidate.imas"
 run_php roundtrip.php /work "/work/review/${stage##*/}/candidate.imas" "$@" > "$stage/report.json"
 [ -s "$stage/candidate.imas" ] && [ "$(tail -n 1 "$stage/report.json")" = '}' ] || fail 'incomplete pack or report'
 [ "$receipt" = "$(preflight)" ] || fail 'source, evidence or question files changed during packing'
+[ "$validate_only" = 0 ] || exit 0
 
 chmod 600 "$stage/candidate.imas" "$stage/report.json"
 

@@ -177,9 +177,9 @@ def seed(*workspaces, app=None):
     before = receipts()
     for work in works:
         # This is still the six-stage local sample. These checks never signify an independent review.
-        for name, args in [('check', ['--blind', '--report']), ('pack', ['--draft'])]:
-            result = subprocess.run(['sh', TOOLS / (name + '.sh'), work, *args], stdout=subprocess.DEVNULL)
-            preflight.require(result.returncode == 0, f'offline {name} failed, inspect the private review directory')
+        for name in ('check', 'pack'):
+            result = subprocess.run(['sh', TOOLS / (name + '.sh'), work, '--validate-only'], stdout=subprocess.DEVNULL)
+            preflight.require(result.returncode == 0, f'offline {name} failed, rerun {name}.sh privately for details')
     with ExitStack() as locks:
         for work in works:
             locks.enter_context(batch.exclusive(batch.private_directory(work / 'review')))
