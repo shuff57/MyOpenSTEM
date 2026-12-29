@@ -36,9 +36,11 @@
 #studio-draft #studio-checked-actions button:disabled { display: none; }
 #studio-draft > dialog:not(#studio-picker) {
     color: inherit;
-    background: var(--stem-surface);
-    border: 1px solid var(--stem-border);
-    border-radius: var(--stem-panel-radius);
+    /* Keep the editor and its private fields behind an opaque dialog even
+       when the site's theme is unavailable. */
+    background: var(--stem-surface, #fffcf7);
+    border: 1px solid var(--stem-border, #d8d5cb);
+    border-radius: var(--stem-panel-radius, 12px);
     padding: clamp(.8rem, 3vw, 1.5rem);
     box-sizing: border-box;
     width: min(94vw, 38rem);
@@ -258,9 +260,11 @@
     padding-block: .65rem;
 }
 #studio-student .studio-image-description p { margin: 0; white-space: pre-line; }
-#studio-student .question:has(.studio-preview-image) :is(input[type=text],input[type=number],input:not([type])) {
-    min-height: 2.75rem;
+#studio-student .question:has(.studio-preview-image, [data-ready="1"]) :is(input[type=text],input[type=number],input:not([type])) {
+    height: 2.75rem;
     font-size: 1rem;
+    max-width: 100%;
+    box-sizing: border-box;
 }
 #studio-student #studio-live h3 { margin-bottom: 1rem; }
 #studio-preview-body .studio-question-preview { clear: both; }

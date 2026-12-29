@@ -48,6 +48,8 @@ def exercise(browser, html, item, check, images, fail=False):
     studio.open()
     page.locator('#studio-preview-question').press('Enter')
     modal = page.locator('#studio-student')
+    # The fixture deliberately omits the site theme and its CSS variables.
+    assert modal.evaluate("el => getComputedStyle(el).backgroundColor.startsWith('rgb(')")
     answer = modal.locator('input[name=qn0]')
     expect(answer).to_have_value('')
 
@@ -85,6 +87,8 @@ def exercise(browser, html, item, check, images, fail=False):
         expect(answer).to_have_value('')
         assert '37%' not in modal.inner_html()
     assert modal.evaluate('el => el.scrollWidth <= el.clientWidth + 1')
+    if not fail:
+        assert answer.bounding_box()['height'] >= 44
     assert modal.locator('script').count() == 0
     page.keyboard.press('Escape')
     expect(modal).to_be_hidden()
