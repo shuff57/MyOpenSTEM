@@ -313,25 +313,28 @@ class Catalog:
         artwork = []
         skipped = Counter()
         row["images"] = len(soup.find_all("img"))
-        for svg in soup.find_all("svg"):
-            if svg.find_parent("svg") is not None:
-                continue
+        row["illustrations"] = []
+        top_level = (node for node in soup.find_all("svg") if node.find_parent("svg") is None)
+        for position, svg in enumerate(top_level, start=1):
             if svg.get("role") != "img":
                 skipped["not-illustration"] += 1
                 continue
-            failure = context(svg)
-            if failure:
-                skipped[failure] += 1
-                continue
+            record = {"position": position}
+            row["illustrations"].append(record)
             try:
+                failure = context(svg)
+                if failure:
+                    raise Skip(failure)
                 key = self.add(svg, course, section)
+                record["id"] = key
+                if key in artwork:
+                    raise Skip("duplicate-svg")
             except Skip as error:
+                record["status"] = str(error)
                 skipped[str(error)] += 1
                 continue
-            if key in artwork:
-                skipped["duplicate-svg"] += 1
-            else:
-                artwork.append(key)
+            record["status"] = "indexed"
+            artwork.append(key)
         row["svg_skips"] = dict(skipped)
         row["figures"] = artwork
         if not goals and not artwork:

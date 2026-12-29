@@ -109,12 +109,22 @@ class ReaderTests(unittest.TestCase):
 
     def test_nested_hiding_rules_and_grouped_pseudo_elements(self):
         for css in (".learning-objectives { & li { display:none } }",
-                    ".learning-objectives { @media screen { opacity: 0 } }"):
+                    ".learning-objectives { @media screen { opacity: 0 } }",
+                    ":is(.learning-objectives li, ::before) {display:none}"):
             with self.subTest(css=css), self.assertRaisesRegex(Skip, "unsupported-visibility-rule"):
                 hide_styled_content(BeautifulSoup(GOALS, "html.parser"), [css])
         doc = BeautifulSoup(GOALS, "html.parser")
+        hide_styled_content(doc, [":is(details.fold, details.more) > summary::before {opacity:0}"])
+        self.assertEqual(len(shelf.objectives(doc, {})), 2)
         hide_styled_content(doc, [".empty::before, :is(.learning-objectives, .lesson) li {display:none}"])
         self.assertEqual(shelf.objectives(doc, {}), [])
+
+    def test_reader_style_can_cross_illustration_boundaries(self):
+        other = '<svg><style>.withheld{display:none}</style></svg>'
+        doc = BeautifulSoup(other + SVG.replace("<text ", '<text class="withheld" '), "html.parser")
+        hide_styled_content(doc, [])
+        self.assertEqual(context(doc.find_all("svg")[1]), "restricted-context")
+        self.assertIsNone(context(doc.svg))
 
     def test_inert_styles_do_not_skip_a_reader(self):
         for wrapper in ("template", "noscript"):
@@ -155,6 +165,8 @@ class SafetyTests(unittest.TestCase):
             '<linearGradient id="abcdef"/><rect fill="url(#abcdef)"/>',
             '<path id="abcdef"/><use href="#abcdef"/>',
             '<g class="exercise"><text>Later step</text></g>',
+            '<g id="exercise"><text>Later step</text></g>',
+            '<g role="assessment"><text>Later step</text></g>',
             '<g>Internal note</g>',
             '<text data-position="later">Later step</text><style>text[data-position]{display:none}</style>',
             '<style>#abcdef{text-anchor:middle}</style><text id="abcdef">Label</text>',
@@ -175,6 +187,8 @@ class SafetyTests(unittest.TestCase):
             illustration(tag(raw))
         css = "text{--ink:#abcdef;fill:var(--ink)}"
         illustration(tag(raw.replace("#abcdef{text-anchor:middle}", css)))
+        for style in ('fill="var(--ink,#abcdef)"', 'style="fill:var(--ink,#abcdef)"'):
+            illustration(tag(SVG.replace('fill="#ffffff"', style)))
 
     def test_scope_rejects_keys_and_exercises(self):
         for outer in ("<details>", '<div id="answerKey">', '<section class="teacher-only">',
@@ -264,6 +278,8 @@ class SafetyTests(unittest.TestCase):
             hide_styled_content(document, [])
             self.assertIsNone(context(document.svg))
             renderer.render(illustration(document.svg))
+            wrapper = SVG.replace('fill="#ffffff">Lemon &amp; <tspan>', 'fill="none"><tspan fill="#abcdef">')
+            self.assertEqual(renderer.render(illustration(tag(wrapper)))[2]["labels"], 1)
         no_preference = source.replace(".box{animation:a 4s infinite}",
                                        "@media (prefers-reduced-motion:no-preference){.box{animation:a 4s infinite}}")
         self.assertEqual(illustration(tag(no_preference)).motion, "motion-disabled")
@@ -371,6 +387,12 @@ class StageTests(unittest.TestCase):
         })
         self.assertEqual(report["pages"][1]["svg_skips"],
                          {"duplicate-svg": 1, "restricted-context": 1, "missing-viewbox": 1})
+        self.assertEqual(report["pages"][1]["illustrations"], [
+            {"position": 1, "id": key, "status": "indexed"},
+            {"position": 2, "id": key, "status": "duplicate-svg"},
+            {"position": 3, "status": "restricted-context"},
+            {"position": 4, "status": "missing-viewbox"},
+        ])
         hashes = sha_files(self.out)
         self.assertIn("clean:", self.invoke("--check"))
         self.assertEqual(sha_files(self.out), hashes)

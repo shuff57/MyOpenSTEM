@@ -1,7 +1,7 @@
 """Allow only self-contained, labelled illustrations in the private Studio index."""
 
 import base64
-from collections import Counter
+from collections import Counter, defaultdict
 import hashlib
 import math
 import os
@@ -90,11 +90,11 @@ def split_selectors(tokens):
     group = []
     for token in tokens:
         if token == ",":
-            yield tinycss2.serialize(group).strip()
+            yield group
             group = []
         else:
             group.append(token)
-    yield tinycss2.serialize(group).strip()
+    yield group
 
 
 @lru_cache(maxsize=256)
@@ -118,21 +118,36 @@ def hiding_selectors(css):
                 if nested:
                     # Resolving CSS nesting without a cascade can expose text.
                     raise Skip("unsupported-visibility-rule")
-                for selector in split_selectors(rule.prelude):
-                    if "::" not in selector:
-                        selectors.append(selector)
+                for group in split_selectors(rule.prelude):
+                    # A top-level pseudo-element cannot select a reader
+                    # node, even after :is(). Inside a forgiving selector
+                    # list, however, a different arm may select real content.
+                    if any(a == ":" and b == ":" for a, b in zip(group, group[1:])):
+                        continue
+                    selector = tinycss2.serialize(group).strip()
+                    if "::" in selector:
+                        raise Skip("unsupported-visibility-rule")
+                    selectors.append(selector)
             rules.extend((r, True) for r in body if r.type in {"at-rule", "qualified-rule"})
     return selectors
 
 
 def hide_styled_content(soup, styles):
     """Exclude hidden content, even if a rule is loaded from a local reader stylesheet."""
-    outer = {selector for css in styles for selector in hiding_selectors(css)}
-    inner = {sel for tag in soup.select("svg style") if not tag.find_parent(["template", "noscript"])
-             for sel in hiding_selectors(tag.get_text())}
-    for selectors, internal in ((outer, False), (inner - outer, True)):
-        if not selectors:
+    owners = {selector: None for css in styles for selector in hiding_selectors(css)}
+    # An inline SVG's stylesheet also applies to its siblings and the reader.
+    # Defer a rule to the standalone still only within its unique owning SVG.
+    for style in soup.select("svg style"):
+        if style.find_parent(["template", "noscript"]):
             continue
+        owner = id(style.find_parent("svg"))
+        for selector in hiding_selectors(style.get_text()):
+            owners[selector] = owner if owners.get(selector, owner) == owner else None
+    groups = defaultdict(list)
+    for selector, owner in owners.items():
+        groups[owner].append(selector)
+    restricted = {}
+    for owner, selectors in groups.items():
         try:
             hidden = soupsieve.select(",".join(sorted(selectors)), soup)
         except (soupsieve.SelectorSyntaxError, NotImplementedError):
@@ -140,11 +155,13 @@ def hide_styled_content(soup, styles):
         for tag in hidden:
             root = tag if tag.name == "svg" else tag.find_parent("svg")
             if not root:
-                tag["hidden"] = ""
-            elif not internal and (tag.name in {"text", "tspan", "title", "desc"} or tag.find(["text", "tspan"])):
-                root["hidden"] = ""
-            # A diagram's own rules can hide initial labels that become visible
-            # in the author's still. Inspect the actual still in the renderer.
+                restricted[id(tag)] = tag
+            elif id(root) != owner and (tag.name in {"text", "tspan", "title", "desc"}
+                                        or tag.find(["text", "tspan"])):
+                restricted[id(root)] = root
+    # Do not mutate the document until all selectors have run.
+    for tag in restricted.values():
+        tag["hidden"] = ""
 
 
 def marked(tag):
@@ -164,8 +181,9 @@ def marked(tag):
 
 
 def exercise(tag):
-    return re.search(r"\b(?:problem|exercise|quiz|assessment|practice|question)(?:s|\b)",
-                     " ".join(tag.get("class", [])), re.I)
+    markers = " ".join(str(tag.get(k, "")) for k in ("class", "id", "role", "data-type", "data-kind"))
+    return re.search(r"(?<![a-z])(?:problem|exercise|quiz(?:ze)?|assessment|practice|question)s?(?![a-z])",
+                     markers, re.I)
 
 
 def context(tag):
@@ -211,11 +229,19 @@ def validate_css(css, ids):
 def paint_colors(svg, elements):
     """The editor replaces hex strings globally. Only count real paint tokens."""
     colors = Counter()
+
+    def collect(tokens):
+        tokens = list(tokens)
+        while tokens:
+            token = tokens.pop()
+            if token.type == "hash" and COLOR.fullmatch("#" + token.value):
+                colors["#" + token.value] += 1
+            elif token.type == "function":
+                tokens.extend(token.arguments)
+
     for tag in [svg, *elements]:
         for name in COLOR_PROPERTIES & tag.attrs.keys():
-            for token in tinycss2.parse_component_value_list(tag[name], skip_comments=True):
-                if token.type == "hash" and COLOR.fullmatch("#" + token.value):
-                    colors["#" + token.value] += 1
+            collect(tinycss2.parse_component_value_list(tag[name], skip_comments=True))
         rules = declarations(tag["style"]) if tag.has_attr("style") else []
         if tag.name == "style":
             rules.extend(tinycss2.parse_stylesheet(str(tag.string or ""), skip_comments=True, skip_whitespace=True))
@@ -225,13 +251,7 @@ def paint_colors(svg, elements):
                 rules.extend(declarations(rule.content))
             elif rule.type == "declaration" and (
                     rule.lower_name in COLOR_PROPERTIES or rule.name.startswith("--")):
-                tokens = list(rule.value)
-                while tokens:
-                    token = tokens.pop()
-                    if token.type == "hash" and COLOR.fullmatch("#" + token.value):
-                        colors["#" + token.value] += 1
-                    elif token.type == "function":
-                        tokens.extend(token.arguments)
+                collect(rule.value)
     return colors
 
 
@@ -424,7 +444,10 @@ RENDER = """async ([raw, height, existing]) => {
     try {
         const bounds = parsed.getBoundingClientRect();
         for (const text of parsed.querySelectorAll('text,tspan')) {
-            if (!text.textContent.trim()) continue;
+            // A wrapper may have no ink of its own and visible child tspans.
+            // Test the same direct label nodes that Studio actually edits.
+            if (![...text.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim()))
+                continue;
             const box = text.getBoundingClientRect();
             if (text.closest('defs,mask,clipPath,marker,pattern') || !box.width || !box.height ||
                 box.bottom <= bounds.top || box.top >= bounds.bottom ||
