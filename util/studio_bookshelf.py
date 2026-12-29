@@ -49,6 +49,26 @@ def digest(data):
     return sha256(data).hexdigest()
 
 
+def read_descriptions(path, revision):
+    """Private corrections to picker defaults, never new images or saved draft edits."""
+    if path is None:
+        return {}, None
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 2_000_000:
+        raise ValueError("invalid description file")
+    raw = path.read_bytes()
+    data = decode(raw)
+    if (not isinstance(data, dict) or set(data) != {"revision", "descriptions"}
+            or data["revision"] != revision or not isinstance(data["descriptions"], dict)
+            or not data["descriptions"]):
+        raise ValueError("expected descriptions pinned to the selected reader revision")
+    for key, value in data["descriptions"].items():
+        if (not SHELF.fullmatch(key) or not isinstance(value, str) or not clean(value)
+                or utf16_length(value) > 500 or SENSITIVE_TEXT.search(clean(value))
+                or re.search(r"[<>]|(?:https?|javascript|data|file):", value, re.I)):
+            raise ValueError("invalid private description")
+    return data["descriptions"], digest(raw)
+
+
 INDEX = re.compile(r"docs/shelf/([a-z0-9]+(?:-[a-z0-9]+)*)/index\.html")
 SHELF = re.compile(r"shelf-[a-f0-9]{20}")
 NUMBER = re.compile(r"(?:[0-9]+|[A-Z])\.[0-9]+")
@@ -398,9 +418,15 @@ class Catalog:
         if not self.sections:
             raise ValueError("nothing eligible to index")
 
-    def stage(self):
+    def stage(self, descriptions, description_digest):
         old = set(self.catalog["figures"]) & self.history
         current = set(self.controls)
+        if descriptions.keys() - current:
+            raise ValueError("private description refers to an unavailable illustration")
+        for key, value in descriptions.items():
+            self.figures[key][0] = value
+            self.controls[key]["original_alt"] = self.controls[key]["alt"]
+            self.controls[key]["alt"] = "private-description"
         courses = {}
         for slug in sorted({r["course"] for r in self.rows}):
             rows = [r for r in self.rows if r["course"] == slug]
@@ -435,6 +461,8 @@ class Catalog:
                        else self.base_hashes[value.relative_to(self.base).as_posix()]
                        for name, value in sorted(files.items())},
         }
+        if description_digest is not None:
+            manifest["inputs"]["descriptions"] = description_digest
         files["manifest.json"] = encode(manifest)
         return files, report, manifest
 
@@ -495,11 +523,16 @@ def run(args):
     dest = safe_destination(args.output, base, args.bookshelf.resolve())
     if args.write and dest.exists():
         raise ValueError("destination exists, choose a fresh private stage")
+    if args.descriptions:
+        source = safe_destination(args.descriptions, base, args.bookshelf.resolve())
+        if source.is_relative_to(dest):
+            raise ValueError("keep private description input outside the output")
+    descriptions, description_digest = read_descriptions(args.descriptions, args.revision)
     reader = Reader(args.bookshelf, args.revision)
     with Renderer() as renderer:
         build = Catalog(base, reader, renderer)
         build.scan()
-        files, report, manifest = build.stage()
+        files, report, manifest = build.stage(descriptions, description_digest)
     hashes = {**manifest["sha256"], "manifest.json": digest(files["manifest.json"])}
     mode = "check" if args.check else "write" if args.write else "dry run"
     print(f"{mode} {args.revision[:12]} | {len(report['courses'])} shelves | "
@@ -533,6 +566,7 @@ def main():
     parser.add_argument("--revision", required=True, help="full commit hash")
     parser.add_argument("--base", type=Path, required=True, help="complete input img/studio directory")
     parser.add_argument("--output", type=Path, required=True, help="private stage outside Git")
+    parser.add_argument("--descriptions", type=Path, help="optional private description JSON for this commit")
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--dry-run", action="store_true", help="report without writing (default)")
     action.add_argument("--write", action="store_true", help="create a new verified private stage")

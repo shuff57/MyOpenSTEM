@@ -157,6 +157,7 @@ class SafetyTests(unittest.TestCase):
             '<text data-secret="omit">Label</text>', '<g aria-hidden="true"><text>hidden</text></g>',
             '<text class="answer">Hidden</text>', '<text>Answer key</text>',
             '<desc>Student submitted a diagram.</desc>', '<desc>Mermaid source: placeholder</desc>',
+            '<desc>Student-submitted diagram.</desc>', '<desc>Submission note: placeholder</desc>',
             '<text style="display:none">Hidden</text>', '<g data-student-id="1"/>',
             '<style>@import "site";</style>', '<style>@font-face { font-family: other }</style>',
             '<style>.x { background: image-set("x" 1x) }</style>',
@@ -192,7 +193,8 @@ class SafetyTests(unittest.TestCase):
             illustration(tag(raw))
         css = "text{--ink:#abcdef;fill:var(--ink)}"
         illustration(tag(raw.replace("#abcdef{text-anchor:middle}", css)))
-        for style in ('fill="var(--ink,#abcdef)"', 'style="fill:var(--ink,#abcdef)"'):
+        for style in ('fill="var(--ink,#abcdef)"', 'style="fill:var(--ink,#abcdef)"',
+                      'fill="rgb(from #abcdef r g b)"', 'fill="hsl(from #abcdef h s l)"'):
             illustration(tag(SVG.replace('fill="#ffffff"', style)))
         for style in ('fill="rgb(#abcdef)"', 'fill="var(ink,#abcdef)"', 'style="fill:rgba(#abcdef)"'):
             with self.subTest(style=style), self.assertRaisesRegex(Skip, "ambiguous-color-reference"):
@@ -245,6 +247,8 @@ class SafetyTests(unittest.TestCase):
             illustration(tag('<svg viewBox="0 0 200 110"></svg>'))
 
     def test_still_descriptions_retain_source_without_playback_instructions(self):
+        pulse = tag(SVG.replace("Lemon &amp; lime", "Pulse width is 4 ms."))
+        self.assertEqual(illustration(pulse).label, "Pulse width is 4 ms.")
         visible = '<text>Length</text><text>Width</text>' + '<text>42</text>' * 4
         svg = tag(SVG.replace("Lemon &amp; lime", "Two axes. The line fades in.")
                   .replace("Two shapes", "A chart. The arrow sweeps across.")
@@ -446,6 +450,45 @@ class StageTests(unittest.TestCase):
         (self.base / "other.png").unlink()
         (self.base / f"{HISTORICAL}.png").unlink()
         self.assertRaises(ValueError, shelf.base_files, self.base)
+
+    def test_private_descriptions_are_pinned_and_do_not_modify_artwork(self):
+        self.invoke("--write")
+        original = self.out / "studio"
+        catalog = json.loads((original / "catalog.json").read_bytes())
+        key = catalog["sections"][0][4][0]
+        corrections = self.root / "labels.json"
+        updated = self.root / "with-descriptions"
+        description = "Two shapes side by side, shaded green and yellow."
+        save(corrections, json.dumps({"revision": self.rev, "descriptions": {key: description}}))
+        self.invoke("--write", "--descriptions", corrections, out=updated)
+        self.invoke("--check", "--descriptions", corrections, out=updated)
+        images = sha_files(original)
+        changed = sha_files(updated / "studio")
+        self.assertEqual(images.keys(), changed.keys())
+        self.assertEqual([p.name for p in images if images[p] != changed[p]], ["catalog.json"])
+        catalog["figures"][key][0] = description
+        self.assertEqual(json.loads((updated / "studio/catalog.json").read_bytes()), catalog)
+        report = json.loads((updated / "report.json").read_bytes())
+        self.assertEqual(report["controls"][key]["alt"], "private-description")
+        self.assertEqual(report["controls"][key]["original_alt"], "aria-label")
+        self.assertNotIn(description, str(report))
+        manifest = json.loads((updated / "manifest.json").read_bytes())
+        self.assertEqual(manifest["inputs"]["descriptions"], hashlib.sha256(corrections.read_bytes()).hexdigest())
+        save(corrections, json.dumps({"revision": self.rev, "descriptions": {key: "Two shapes."}}))
+        self.invoke("--check", "--descriptions", corrections, out=updated, result=1)
+        save(corrections, json.dumps({"revision": self.rev, "descriptions": {HISTORICAL: "Unavailable"}}))
+        self.invoke("--descriptions", corrections, result=2)
+
+    def test_description_file_requires_safe_current_strings(self):
+        path = self.root / "labels.json"
+        for value in ("", "   ", "PRIVATE <img>", "Submission note: PRIVATE", "Student-submitted diagram",
+                      "student name PRIVATE", "http://invalid.test", "a" * 501, None, [], "\N{LEMON}" * 251):
+            save(path, json.dumps({"revision": self.rev, "descriptions": {HISTORICAL: value}}))
+            with self.assertRaises(ValueError):
+                shelf.read_descriptions(path, self.rev)
+        save(path, json.dumps({"revision": "1" * 40, "descriptions": {HISTORICAL: "Two shapes."}}))
+        self.invoke("--write", "--descriptions", path, result=2)
+        self.assertFalse(self.out.exists())
 
     def test_invalid_index_fails_without_stage(self):
         save(self.book / INDEX, "const UNITS = runReader();")

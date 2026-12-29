@@ -47,6 +47,21 @@ The filters reduce accidental inclusion. Diagrams with identifiable submission m
 
 The student field allows 500 UTF-16 code units. A shorter alternative can use complete opening sentences from the source. For stills, the importer favors wording before playback instructions. Where a caption is brief, it can include compact visible labels in document order. It does not reconstruct chart values, arrow directions or spatial relationships from the drawing. The original description stays in the SVG. Check that all information needed for the task is available to a student using a screen reader. A teacher should review a changed illustration and its description together.
 
+### Correct a default description privately
+
+To edit a single assignment, use **Image description for students** in Studio. To retain a better default for future selections across private refreshes, inspect the actual PNG and put a JSON file outside Git, the inputs, the stage and the app. Use the exact reader commit and IDs from the private report. This example uses synthetic identifiers.
+
+```json
+{
+  "revision": "1111111111111111111111111111111111111111",
+  "descriptions": {
+    "shelf-22222222222222222222": "Two panels show the same shapes. The right panel reverses their order."
+  }
+}
+```
+
+Add `--descriptions "$private/descriptions.json"` to the dry run, write and check commands. Keep using the same file for subsequent builds from that revision. The importer rejects mismatched revisions, unavailable or retired IDs, blank or oversized values, markup, links and recognized sensitive text. The private description changes only the picker default. It cannot reinstate an excluded diagram or alter pixels, SVG source, descriptions in earlier assignments or approval records. The report records the original label source and marks each correction as `private-description`. The manifest includes the input file digest. Review the picture again before using the correction on another reader revision.
+
 ## Try a private app copy
 
 Use a fresh disposable app copy and keep its original asset tree for rollback. For example, with `app` pointing to that offline copy and `backup` pointing to a fresh path outside its web root, stop the copy, then run
