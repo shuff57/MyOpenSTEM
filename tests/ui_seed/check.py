@@ -2733,6 +2733,82 @@ def check_quiz_needs_takes(browser):
         restore()
 
 
+def assignment_settings(page, aid):
+    go(page, "/course/addassessment2.php?cid=1&id=%d" % aid)
+    page.get_by_text("More settings").click()
+    page.get_by_text("Display and attempts").click()
+    return page.get_by_role("button", name="Save", exact=True)
+
+
+def check_copied_counts_are_never_zero(browser):
+    """Options copied from an assignment that holds no takes or tries do not bring the zeros along."""
+    try:
+        database("UPDATE imas_assessments SET defregens=0, defattempts=0 WHERE id=2",
+                 "UPDATE imas_assessments SET defregens=2, defattempts=2 WHERE id=3")
+        context, page = open_page(browser, "laptop", "rrivera")
+        save = assignment_settings(page, 3)
+        page.locator("#copyfrom").select_option(value="2")
+        with page.expect_navigation():
+            save.click()
+        stored = database(ask="SELECT defregens,defattempts FROM imas_assessments WHERE id=3")[0]
+        assert stored == [1, 1], "stored %s" % stored
+        context.close()
+    finally:
+        restore()
+
+
+def check_copying_ignores_the_put_away_settings(browser):
+    """A stored value outside a field's limits does not stop the save once copying puts the field away."""
+    try:
+        context, page = open_page(browser, "laptop", "rrivera")
+        for column, bad in (("defattempts", 200), ("defregens", 2000), ("earlybonus", 65535)):
+            database("UPDATE imas_assessments SET %s=%d WHERE id=3" % (column, bad))
+            save = assignment_settings(page, 3)
+            page.locator("#copyfrom").select_option(value="2")
+            save.click()
+            page.wait_for_timeout(1500)
+            stored = database(ask="SELECT %s FROM imas_assessments WHERE id=3" % column)[0][0]
+            assert stored != bad, "%s %d: it was not saved" % (column, bad)
+        context.close()
+    finally:
+        restore()
+
+
+def check_copying_group_work_makes_a_group_set(browser):
+    """An imported assignment is for groups but has no group set; copying its options still makes one."""
+    try:
+        database("UPDATE imas_assessments SET isgroup=3, groupsetid=0 WHERE id=2")
+        context, page = open_page(browser, "laptop", "rrivera")
+        save = assignment_settings(page, 5)
+        page.locator("#copyfrom").select_option(value="2")
+        with page.expect_navigation():
+            save.click()
+        isgroup, sets = database(ask="SELECT a.isgroup, COUNT(s.id) FROM imas_assessments AS a LEFT JOIN imas_stugroupset "
+                                     "AS s ON s.id=a.groupsetid WHERE a.id=5 GROUP BY a.id, a.isgroup")[0]
+        assert isgroup == 3 and sets == 1, "group assignment %s with %s group sets" % (isgroup, sets)
+        context.close()
+    finally:
+        restore()
+
+
+def check_homework_needs_versions(browser):
+    """A homework saved with the number of versions blank is sent back, not quietly given one."""
+    try:
+        database("UPDATE imas_assessments SET defregens=2 WHERE id=1")
+        context, page = open_page(browser, "laptop", "rrivera")
+        save = assignment_settings(page, 1)
+        page.locator("#defregens").fill("")
+        page.get_by_text("Display and attempts").click()  # closed again: the save has to show the field
+        save.click()
+        page.wait_for_timeout(1500)
+        stored = database(ask="SELECT defregens FROM imas_assessments WHERE id=1")[0][0]
+        assert stored == 2, "stored %s" % stored
+        assert page.locator("#defregens").is_visible(), "nothing on screen says why it was not saved"
+        context.close()
+    finally:
+        restore()
+
+
 def check_create_assignment(browser):
     """A teacher goes from the class page to an assigned homework; nobody else can assign it."""
     try:

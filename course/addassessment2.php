@@ -216,6 +216,8 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				foreach ($row as $k=>$v) {
 					$toset[$k] = $v;
 				}
+				$toset['defregens'] = max(1, (int) $toset['defregens']);
+				$toset['defattempts'] = max(1, (int) $toset['defattempts']);
 			}
 			if (isset($_POST['copysummary']) || isset($_POST['copyinstr']) ||
 				isset($_POST['copydates']) || isset($_POST['copyendmsg'])

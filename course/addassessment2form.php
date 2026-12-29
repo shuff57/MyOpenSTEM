@@ -268,8 +268,11 @@ $vueData = array(
 				<label><input type=checkbox name="copyendmsg" value=1 /> <?php echo _('Messages at the end');?></label>
 			</span><br class=form />
 		</div>
-		<div v-show="copyfrom == 0">
-			<hr v-if="reqscoreOptions.length > 0" />
+		<hr v-if="reqscoreOptions.length > 0" v-show="copyfrom == 0" />
+		<?php // disabled while copying: nothing in it is read then, and a put-away field must not stop Save ?>
+		<?php // except this one: copying group work that has no group set makes one only if a group set is sent ?>
+		<input type="hidden" name="groupsetid" value="0" v-if="copyfrom > 0 && canchangegroup">
+		<fieldset v-show="copyfrom == 0" :disabled="copyfrom > 0" style="border:0;background:none;margin:0;padding:0">
 		<div>
 			<button type="button" class="linkbutton" onclick="setAssessmentSections(true)"><?php echo _('Open all');?></button>&nbsp;
 			<button type="button" class="linkbutton" onclick="setAssessmentSections(false)"><?php echo _('Close all');?></button>
@@ -336,8 +339,8 @@ $vueData = array(
 					<label for="defregens" v-show="subtype == 'by_assessment'">
 						<?php echo _('Number of times assessment can be taken');?>:
 					</label>
-					<input type=number :min="subtype != 'drill' && copyfrom == 0 ? 1 : 0" max=999 size=3 id="defregens"
-						name="defregens" v-model.number="defregens" :required="subtype == 'by_assessment' && copyfrom == 0" />
+					<input type=number :min="subtype != 'drill' ? 1 : 0" max=999 size=3 id="defregens"
+						name="defregens" v-model.number="defregens" :required="subtype != 'drill'" />
 					</template>
 					<span v-if="defregens > 1">
 						<br v-if="!takesHere"/>
@@ -378,8 +381,8 @@ $vueData = array(
 				<label for="defattempts">
 					<?php echo _('Number of tries on each version of a question');?>
 				</label>
-				<input type=number :min="copyfrom == 0 ? 1 : 0" max=100 size=3 id="defattempts"
-					name="defattempts" v-model.number="defattempts" :required="copyfrom == 0" />
+				<input type=number min=1 max=100 size=3 id="defattempts"
+					name="defattempts" v-model.number="defattempts" required />
 				<span v-if="defattempts>1">
 					<br/>
 					<?php echo _('With a penalty of');?>
@@ -894,7 +897,7 @@ $vueData = array(
 			</div>
 		</div>
 		</details>
-		</div>
+		</fieldset>
 	</fieldset>
 	<?= $isNewAssessment ? '</div>' : '</details>' ?>
 
