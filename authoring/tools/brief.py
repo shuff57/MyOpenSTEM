@@ -7,7 +7,7 @@
 
 W/groups.tsv, if present, lists runs of items that become one question: `first<TAB>first,next,...`.
 """
-import argparse, json, os, re, sys
+import argparse, json, os, re, shlex, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIGURE_WORDS = {'stem': r'stem[- ]?(and[- ]leaf|plot)|stemplot', 'histogram': r'histogram', 'bar': r'bar (graph|chart)',
@@ -34,6 +34,8 @@ def read(path):
 
 def guide(name, sections):
     """The named '## ' sections of guides/<name>.md, plus whatever its 'Needs:' line names."""
+    if not re.fullmatch(r'(?:types/|figures/)?[a-z0-9-]+', name):
+        sys.exit(f'invalid guide: {name}')
     path = os.path.join(ROOT, 'guides', name + '.md')
     if not os.path.exists(path):
         sys.exit(f'no guide: {name}')
@@ -67,8 +69,15 @@ def blank_table(text):
 
 
 def manifest(work):
-    rows = (line.rstrip('\n').split('\t') for line in open(f'{work}/manifest.tsv', encoding='utf-8'))
-    return {r[0]: r[1] for r in rows}
+    known = {}
+    for n, line in enumerate(read(f'{work}/manifest.tsv').splitlines(), 1):
+        r = line.split('\t', 2)
+        if len(r) < 2 or not all(re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_.-]*', t) for t in r[:2]):
+            sys.exit(f'manifest.tsv: invalid row {n}')
+        if r[0] in known:
+            sys.exit(f'manifest.tsv: duplicate ID {r[0]} on row {n}')
+        known[r[0]] = r[1]
+    return known
 
 
 LINKED = """# Linked runs
@@ -88,13 +97,17 @@ def groups(work):
     if not os.path.exists(path):
         return {}
     known, seen, out = manifest(work), set(), {}
-    for line in open(path, encoding='utf-8'):
+    positions = {name: i for i, name in enumerate(known)}
+    for n, line in enumerate(read(path).splitlines(), 1):
         if not line.strip() or line.startswith('#'):
             continue
-        head, members = line.rstrip('\n').split('\t')[:2]
+        if '\t' not in line:
+            sys.exit(f'groups.tsv: invalid row {n}')
+        head, members = line.split('\t')[:2]
         members = members.split(',')
         bad = [i for i in members if i not in known or i in seen]
-        if head != members[0] or len(members) < 2 or len(members) > 8 or bad:
+        if (head != members[0] or not 2 <= len(members) <= 8 or bad
+                or any(positions[m] != positions[head] + i or known[m] != known[head] for i, m in enumerate(members))):
             sys.exit(f'groups.tsv: bad run {head}: {",".join(members)}')
         seen.update(members)
         out[head] = members
@@ -123,7 +136,7 @@ def plan_brief(work, section):
         sys.exit(f'no items in section {section}')
     out = [read(f'{ROOT}/stages/02-plan/CONTEXT.md'), read(f'{ROOT}/guides/INDEX.md'), '# Items']
     for i in ids:
-        body = read(f'{work}/items/{i}.md').split('[Solution]')[0]
+        body = read(f'{work}/items/{i}.md').split('\n## Book answer\n')[0].split('[Solution]')[0]
         body = re.sub(r'\s+', ' ', body.split('\n', 1)[1]).strip()
         mentions = [f for f, rx in FIGURE_WORDS.items() if re.search(rx, body, re.I)]
         found = ','.join(mentions + interaction_guides(body)) or '-'
@@ -139,10 +152,15 @@ def interaction_guides(source):
 def write_brief(work, writer, ids):
     if not re.fullmatch(r'[a-z0-9-]+', writer):
         sys.exit('writer name: lower case letters, digits, dashes')
+    known = manifest(work)
+    if len(set(ids)) != len(ids):
+        sys.exit('duplicate writer IDs')
     plan = {}
-    for line in open(f'{work}/plan.tsv', encoding='utf-8'):
+    for n, line in enumerate(read(f'{work}/plan.tsv').splitlines(), 1):
         if line.strip() and not line.startswith('#'):
             r = (line.rstrip('\n').split('\t') + ['-', '-', ''])[:4]
+            if r[0] not in known or r[0] in plan:
+                sys.exit(f'plan.tsv: unknown or duplicate ID on row {n}')
             plan[r[0]] = r[1:]
     runs = groups(work)
     inside = [i for members in runs.values() for i in members[1:] if i in ids]
@@ -169,10 +187,10 @@ def write_brief(work, writer, ids):
     figures += interaction_guides(source)
     scratch = f'{work}/scratch/{writer}'
     os.makedirs(scratch, exist_ok=True)
-    sections = sorted({manifest(work)[i] for i in ids})
+    sections = list(dict.fromkeys(s for i, s in known.items() if i in ids))
     out = [f'# Writing brief: {writer}\n\nWrite `{work}/q/<ID>.q` for: {" ".join(ids)}\n'
            f'Scratch files go only in `{scratch}/`.\n'
-           f'Check: `sh {ROOT}/tools/check.sh {work} --dump {" ".join(ids)}`\n'
+           f'Check: `sh {shlex.quote(ROOT + "/tools/check.sh")} {shlex.quote(str(work))} --dump {" ".join(ids)}`\n'
            'This brief is all you need. Your only actions are: read it, write your question files, run the check, '
            'and write scratch notes.\n'
            'Do not open anything under authoring/, engine or library source, other items or book files, and do '
@@ -198,6 +216,7 @@ def write_brief(work, writer, ids):
 
 
 def main():
+    os.umask(0o077)
     p = argparse.ArgumentParser()
     p.add_argument('mode', choices=['plan', 'write'])
     p.add_argument('name')

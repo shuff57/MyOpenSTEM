@@ -5,12 +5,22 @@
 
 Writes items/<ID>.md, concepts/<section>.md (the section's definitions and rules), manifest.tsv and,
 if missing, book.json into the work folder."""
-import argparse, glob, html, json, os, re, sys
+import argparse
+from collections import Counter, defaultdict
 from html.parser import HTMLParser
+import json
+import os
+from pathlib import Path
+import re
+import sys
+
+if __package__:
+    from .sources import SECTION, digest, discover, read_source
+else:
+    from sources import SECTION, digest, discover, read_source
 
 VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'}
 SKIP = {'script', 'style', 'svg', 'nav', 'video', 'audio'}
-SECTION = r'(?:\d+|[A-Z])\.\d+'
 REFERENCE = rf'({SECTION}(?:\.\d+)*)'
 
 
@@ -50,7 +60,8 @@ def book_title(folder, fallback):
 
 
 class Node:
-    def __init__(self, tag, attrs=(), parent=None):
+    def __init__(self, tag, attrs=(), parent=None, line=0):
+        self.line = line
         self.tag, self.attrs, self.parent, self.kids = tag, dict(attrs), parent, []
 
     def has(self, cls):
@@ -70,15 +81,17 @@ class Tree(HTMLParser):
         self.at: Node = self.root
 
     def handle_starttag(self, tag, attrs):
-        if tag == 'p' and self.at.tag == 'p':
+        # Match the browser's implicit end of a paragraph. In particular, a
+        # cluster heading may follow an empty unclosed paragraph.
+        if self.at.tag == 'p' and tag in ('p', 'div', 'h1', 'h2', 'h3', 'h4', 'table', 'ul', 'ol', 'section', 'details'):
             self.at = self.at.parent
-        node = Node(tag, attrs, self.at)
+        node = Node(tag, attrs, self.at, self.getpos()[0])
         self.at.kids.append(node)
         if tag not in VOID:
             self.at = node
 
     def handle_startendtag(self, tag, attrs):
-        self.at.kids.append(Node(tag, attrs, self.at))
+        self.at.kids.append(Node(tag, attrs, self.at, self.getpos()[0]))
 
     def handle_endtag(self, tag):
         node = self.at
@@ -91,18 +104,49 @@ class Tree(HTMLParser):
         self.at.kids.append(data)
 
 
-def text(node):
+def as_nodes(node):
+    return [kid for kid in node.kids if isinstance(kid, Node)]
+
+
+def ancestors(node):
+    while node.parent:
+        node = node.parent
+        yield node
+
+
+def solution(node):
+    return node.has('solution') or node.has('cluster-solution') or node.has('solution-content')
+
+
+def plain(node):
+    if isinstance(node, str):
+        return node
+    return ''.join(plain(kid) for kid in node.kids)
+
+
+def text(node, hide_answers=False):
     if isinstance(node, str):
         return re.sub(r'\s+', ' ', node)
-    # A drawn figure is kept as its description, which holds the values a question may need.
-    if node.tag == 'svg' and node.attrs.get('aria-label'):
-        return f"\n[FIGURE: {node.attrs['aria-label']}]\n"
-    if node.tag in SKIP:
+    if hide_answers and solution(node):
         return ''
-    if node.tag == 'img':
-        alt = node.attrs.get('alt') or ''
-        return f"\n[FIGURE: {alt or os.path.basename(node.attrs.get('src', ''))}]\n"
-    inner = ''.join(text(k) for k in node.kids)
+    if node.has('cs-run'):
+        # bookSHelf embeds editable source, a highlighting copy, UI controls and output.
+        source = next((n for n in node.walk() if n.tag == 'textarea' and n.has('cs-input')), None)
+        return text(source) if source else '\n[UNRESOLVED: code editor has no source]\n'
+    if node.tag in ('pre', 'textarea'):
+        body = plain(node).strip('\r\n')
+        fence = '~' * max([3] + [len(m) + 1 for m in re.findall(r'~{3,}', body)])
+        return f'\n{fence}\n{body}\n{fence}\n'
+    if node.tag in ('img', 'svg'):
+        alt = node.attrs.get('alt') or node.attrs.get('aria-label')
+        if not alt and node.tag == 'svg':
+            alt = next((plain(k) for k in as_nodes(node) if k.tag in ('title', 'desc')), '')
+        if not alt:
+            alt = 'UNRESOLVED: missing figure description'
+        return f'\n[FIGURE: {alt}]\n'
+    if node.tag in SKIP or node.tag in ('button', 'iframe'):
+        return ''
+    inner = ''.join(text(k, hide_answers) for k in node.kids)
     if node.tag in ('td', 'th'):
         return f'| {inner.strip()} '
     if node.tag == 'tr':
@@ -120,162 +164,488 @@ def text(node):
     return inner
 
 
-def clean(s):
-    s = re.sub(r'[ \t]+', ' ', s)
-    s = re.sub(r' *\n *', '\n', s)
-    return re.sub(r'\n{2,}', '\n\n', s).strip()
+def clean(value):
+    """Normalize prose without changing indentation, newlines or double spaces in code."""
+    chunks = re.split(r'(?ms)(^(~{3,})\n.*?^\2$)', value)
+    for i in range(0, len(chunks), 3):
+        s = re.sub(r'[ \t]+', ' ', chunks[i])
+        s = re.sub(r' *\n *', '\n', s)
+        chunks[i] = re.sub(r'\n{2,}', '\n\n', s)
+    return ''.join(c for i, c in enumerate(chunks) if i % 3 != 2).strip()
 
 
-def table_captions(root):
-    """'2.2.1' -> table node, for items that point at a table elsewhere on the page."""
-    out = {}
-    for n in root.walk():
-        if n.tag != 'table':
-            continue
-        for k in n.kids:
-            if isinstance(k, Node) and k.tag == 'caption':
-                m = re.search('Table ' + REFERENCE, clean(text(k)))
-                if m:
-                    out.setdefault(m[1], n)
-    return out
+def line(value):
+    return ' '.join(value.split())
 
 
-def with_references(body, node, tables):
-    """Appends tables the item names but does not contain; flags what cannot be attached."""
-    inside = {id(n) for n in node.walk()}
-    for number in dict.fromkeys(re.findall('Table ' + REFERENCE, body)):
-        table = tables.get(number)
-        if table is None:
-            body += f'\n\n> UNRESOLVED: Table {number} is referenced but not in this chapter.'
-        elif id(table) not in inside:
-            body += f'\n\n## Table {number} (from elsewhere in the chapter)\n{clean(text(table))}'
-    for number in dict.fromkeys(re.findall('Figure ' + REFERENCE, body)):
-        body += f'\n\n> NOTE: Figure {number} is referenced. The question must not depend on the picture.'
-    return body
-
-
-def load(path):
+def load(source):
     tree = Tree()
-    tree.feed(open(path, encoding='utf-8').read())
+    tree.feed(source)
+    tree.close()
     return next((n for n in tree.root.walk() if n.tag == 'main'), tree.root)
 
 
-def page_items(main, section, tables, path):
-    items, concepts = [], []
-    for node in main.walk():
-        if node.tag != 'div':
+def reference_index(pages):
+    """Only index visible material. Never borrow a table from a solution as a given."""
+    index = defaultdict(list)
+    for row, root in pages:
+        for n in root.walk():
+            if any(solution(p) for p in ancestors(n)):
+                continue
+            if n.tag == 'table':
+                caption = next((kid for kid in as_nodes(n) if kid.tag == 'caption'), None)
+                label = line(text(caption)) if caption else (n.attrs.get('aria-label') or '')
+                m = re.match(r'Table\s+' + REFERENCE, label, re.I)
+                if m:
+                    index['Table', m[1]].append((row, n))
+            elif n.tag in ('figure', 'figcaption') or n.has('def-figure'):
+                if n.tag == 'figcaption' and n.parent.tag == 'figure':
+                    continue
+                label = next((text(k) for k in as_nodes(n) if k.tag == 'figcaption'), text(n))
+                m = re.search(r'\bFigure\s+' + REFERENCE, line(label), re.I)
+                if m:
+                    index['Figure', m[1]].append((row, n))
+    return index
+
+
+def references(body, nodes, index, issues):
+    contained = {n for node in nodes for n in node.walk()}
+    links = []
+    for kind in ('Table', 'Figure'):
+        for number in dict.fromkeys(re.findall(rf'\b{kind}\s+' + REFERENCE, body, re.I)):
+            label = f'{kind} {number}'
+            refs = index.get((kind, number), [])
+            if any(node in contained for _, node in refs):
+                continue
+            if len(refs) == 1:
+                row, node = refs[0]
+                body += f'\n\n## {label} (from elsewhere in the chapter)\n{clean(text(node, True))}'
+                links.append(dict(label=label, path=row['path'], line=node.line))
+                nodes.append(node)
+            else:
+                reason = 'multiple visible matches' if refs else 'no matching caption in this chapter'
+                issues.append(f'{label}: {reason}')
+                if kind == 'Table':
+                    body += f'\n\n> UNRESOLVED: {label} ({reason}).'
+            if kind == 'Figure':
+                body += f'\n\n> NOTE: {label} is referenced. Verify a complete accessible rendition.'
+    return body, links
+
+
+def assets(nodes):
+    found = []
+    for n in dict.fromkeys(n for node in nodes for n in node.walk()):
+        if n.tag not in ('img', 'svg'):
             continue
-        if node.has('example'):
-            title = next((clean(text(n)) for n in node.walk() if n.has('example-title')), '')
-            m = re.match(rf'(Example|Try It Now)\s+{SECTION}\.(\d+)', title)
-            if m:
-                kind = 'ex' if m[1] == 'Example' else 'tin'
-                items.append((f'{section}-{kind}{int(m[2]):02d}', title,
-                              with_references(clean(text(node)), node, tables)))
-        elif node.has('definition') or node.has('important-rule'):
-            concepts.append(clean(text(node)))
-        elif node.has('problem-set'):
-            setup = []
-            after_problem = False
-            for kid in node.kids:
-                if not isinstance(kid, Node):
-                    continue
-                if not kid.has('problem'):
-                    if after_problem:
-                        setup, after_problem = [], False
-                    if clean(text(kid)):
-                        setup.append(kid)
-                    continue
-                after_problem = True
-                body = clean(text(kid))
-                m = re.search(r'Problem (\d+)\.', body)
-                if not m:
-                    sys.exit(f'{path}: a problem without a number: {body[:80]}')
-                body = with_references(body, kid, tables)
-                if setup:
-                    shared = '\n\n'.join(clean(text(n)) for n in setup)
-                    body = f'## Shared text before this problem (use it only if the problem needs it)\n{shared}\n\n## Problem\n{body}'
-                items.append((f'{section}-p{int(m[1]):02d}', f'Problem Set {section}, Problem {int(m[1])}', body))
-    return items, concepts
+        item = dict(line=n.line, kind=n.tag, role='answer' if any(solution(a) for a in ancestors(n)) else 'prompt',
+                    description='UNRESOLVED:' not in text(n))
+        if n.tag == 'img':
+            item['src'] = n.attrs.get('src') or ''
+        else:
+            item['id'] = n.attrs.get('id') or ''
+        found.append(item)
+    return found
 
 
-def review_items(path, chapter):
-    """Chapter_N_Review.md: **n.** blocks, then an answer key numbered the same way."""
-    raw = open(path, encoding='utf-8').read()
-    parts = re.split(r'^#+\s*Answer key.*$', raw, maxsplit=1, flags=re.M | re.I)
+def entry(row, node, kind, **extra):
+    return dict(path=row['path'], section=row['section'], line=node.line, kind=kind, **extra)
 
-    def blocks(chunk):
-        pieces = re.split(r'^\*\*(\d+)\.\*\*', chunk, flags=re.M)
-        return {int(pieces[i]): re.split(r'^(?:---|#)', pieces[i + 1], maxsplit=1, flags=re.M)[0].strip()
-                for i in range(1, len(pieces), 2)}
 
-    answers = blocks(parts[1]) if len(parts) > 1 else {}
-    label = 'Appendix' if isinstance(chapter, str) else 'Chapter'
-    out = []
-    for n, body in blocks(parts[0]).items():
-        answer = answers.get(n, 'UNRESOLVED: no answer in the key.')
-        out.append((f'R-{n:02d}', f'{label} {chapter} Review, Problem {n}', f'{body}\n\n## Book answer\n{answer}'))
-    return out
+def ambiguous(row, node, kind, reason):
+    return entry(row, node, kind, status='ambiguous', reason=reason)
+
+
+def make_item(row, nodes, kind, number, title, index, *, setup=(), answers=(), issues=()):
+    """Keep the private answer separate from the prompt, including inline and shared solutions."""
+    nodes = list(nodes)
+    problems = [n for node in nodes for n in node.walk() if n.has('solution')]
+    parts = [clean(text(n)) for n in problems] + [clean(text(n)) for n in answers]
+    prompt = clean(''.join(text(n, True) for n in nodes))
+    shared = clean(''.join(text(n, True) for n in setup))
+    issues = list(issues)
+    if not prompt:
+        return ambiguous(row, nodes[0], kind, 'empty prompt after removing solutions')
+    if shared:
+        prompt = f'## Shared text before this problem (use it only if the problem needs it)\n{shared}\n\n## Problem\n{prompt}'
+    all_nodes = [*setup, *nodes]
+    prompt, links = references(prompt, all_nodes, index, issues)
+    for obj, label in re.findall(r'\b(Table|Figure)\s+' + REFERENCE, '\n'.join(parts), re.I):
+        if (obj.title(), label) not in index and f'{obj} {label}' not in prompt:
+            issues.append(f'{obj.title()} {label}: verify solution-only reference')
+    figures = assets([*all_nodes, *answers])
+    if any(obj['role'] == 'prompt' for obj in figures):
+        issues.append('verify the student figure and its text alternative')
+    if any(not obj['description'] for obj in figures):
+        issues.append('missing figure description')
+    if 'UNRESOLVED: code editor' in prompt:
+        issues.append('code editor has no source')
+    if re.search(r'\b(?:preceding|previous|above|below|from (?:problem|exercise)|in (?:problem|exercise) \d+)\b',
+                 prompt, re.I):
+        issues.append('verify dependent context and givens')
+    if not any(parts):
+        issues.append('no explicit solution in source')
+    body = prompt
+    if any(parts):
+        body += '\n\n## Book answer\n' + '\n\n'.join(parts)
+    identifier = f"{row['section']}-{kind}{number:02d}"
+    return entry(row, nodes[0], kind, id=identifier, title=line(title), status='extracted', issues=issues,
+                 references=links, figures=figures, solutions=len(parts), body=body)
+
+
+def cluster_answers(problem_set, row, records):
+    answers = defaultdict(list)
+    for block in as_nodes(problem_set):
+        if not block.has('cluster-solution'):
+            continue
+        headings = [n for n in block.walk() if n.has('cluster-solution-heading')]
+        if not headings:
+            records.append(ambiguous(row, block, 'solution', 'cluster has no numbered headings'))
+        for heading in headings:
+            label = re.fullmatch(r'Problem\s+(\d+)[.:]?', line(text(heading)), re.I)
+            if not label:
+                records.append(ambiguous(row, heading, 'solution', 'unrecognized cluster heading'))
+                continue
+            answer = Node('div', line=heading.line)
+            siblings = heading.parent.kids
+            for child in siblings[siblings.index(heading) + 1:]:
+                if isinstance(child, Node) and child.has('cluster-solution-heading'):
+                    break
+                answer.kids.append(child)
+            if clean(text(answer)):
+                answers[int(label[1])].append(answer)
+            else:
+                records.append(ambiguous(row, heading, 'solution', 'empty cluster answer'))
+    return answers
+
+
+def problem_number(node, section):
+    prefix = line(text(node, True))
+    match = re.match(rf'^(?:Problem\s+|{re.escape(section)}\.)(\d+)(?:[.:)]|\s|$)', prefix, re.I)
+    return int(match[1]) if match else None
+
+
+def problem_items(group, row, index, records):
+    section = row['section']
+    answers = cluster_answers(group, row, records)
+    children = as_nodes(group)
+    setup, prior, ranges = [], False, []
+    i = 0
+    while i < len(children):
+        node = children[i]
+        i += 1
+        if node.has('cluster-solution'):
+            continue
+        number = problem_number(node, section) if node.has('problem') or node.tag == 'p' else None
+        if number is None:
+            if node.has('problem') or solution(node) or any(n.has('problem') for n in node.walk()):
+                reason = 'problem has no recognized number' if node.has('problem') else 'unassociated answer or nested problems'
+                records.append(ambiguous(row, node, 'problem', reason))
+                continue
+            if prior:
+                setup, prior = [], False
+            if clean(text(node)):
+                setup.append(node)
+            continue
+        prior = True
+        nodes = [node]
+        if not node.has('problem'):
+            # An unwrapped paragraph may have starter code, choices and continuation text before its answer.
+            while i < len(children):
+                kid = children[i]
+                if kid.has('problem') or kid.has('cluster-solution') or (kid.tag == 'p' and problem_number(kid, section) is not None):
+                    break
+                i += 1
+                nodes.append(kid)
+                if solution(kid):
+                    break
+        shared = list(setup)
+        issues = []
+        for first, last, content in ranges:
+            if first <= number <= last:
+                shared.extend(content)
+                issues.append('verify shared setup embedded in an earlier problem')
+        # Some problem sets introduce a run inside a previous .problem element.
+        for j, kid in enumerate(as_nodes(node)):
+            span = re.search(rf'\b(?:problems|exercises)\s+(?:{SECTION}\.)?(\d+)\s*(?:to|through|and|[-–—])\s*(?:{SECTION}\.)?(\d+)\b',
+                             line(text(kid, True)), re.I)
+            if span:
+                first, last = int(span[1]), int(span[2])
+                if first >= number and last > number:
+                    content = [el for el in as_nodes(node)[j:] if not solution(el)]
+                    ranges.append((max(first, number + 1), last, content))
+        extra = answers.pop(number, [])
+        if len(extra) > 1 or (extra and any(k.has('solution') for n in nodes for k in n.walk())):
+            records.append(ambiguous(row, node, 'problem', f'multiple answers for problem {number}'))
+            continue
+        records.append(make_item(row, nodes, 'p', number, f'Problem Set {section}, Problem {number}', index,
+                                 setup=shared, answers=extra, issues=issues))
+    for number, blocks in answers.items():
+        for block in blocks:
+            records.append(ambiguous(row, block, 'solution', f'cluster answer for unknown problem {number}'))
+
+
+def supplemental(main, row, index, records, serials):
+    """Collect self-contained supplemental tasks and flag uncertain boundaries for a person."""
+    nodes = as_nodes(main)
+    labels = [line(text(n)) for n in nodes if n.tag in ('h1', 'h2')]
+    lab = any(re.search(r'\b(?:Stats Lab|Lab \d+:|Collect the Data|Discussion Questions)\b', s, re.I)
+              for s in labels) and not any('What to Record' in s for s in labels)
+    attached = set()
+    for i, n in enumerate(nodes):
+        if n.tag not in ('h2', 'h3'):
+            continue
+        label = re.sub(rf'^{SECTION}\.\d+\s+', '', line(text(n)))
+        if re.match(r'^Challenge\b', label):
+            kind = 'challenge'
+        elif re.match(r'^(?:What to Record|The Requirements|The Five Parts)$', label, re.I):
+            kind = 'lab' if label.lower() == 'what to record' else 'project'
+        elif lab and n.tag == 'h2' and re.match(rf'^{SECTION}\.\d+\s+', line(text(n))):
+            kind = 'lab'
+        else:
+            continue
+        group = [n]
+        for kid in nodes[i + 1:]:
+            if kid.tag in ('h1', 'h2') or (kid.tag == 'h3' and n.tag == 'h3') or kid.has('problem-set'):
+                break
+            if not any(kid.has(c) for c in ('example', 'inv-panel', 'collaborative-exercise')):
+                group.append(kid)
+                attached.add(kid)
+        if len(group) > 1 and not re.match(r'Student Learning Outcomes?|Supplies$', label, re.I):
+            serials[kind] += 1
+            records.append(make_item(row, group, kind, serials[kind], line(text(n)), index,
+                                     issues=['supplemental activity: verify boundaries, evidence and scoring']))
+        else:
+            records.append(entry(row, n, kind, status='skipped', reason='context heading without a standalone task'))
+    for i, n in enumerate(nodes):
+        if not n.has('solution') or n in attached:
+            continue
+        prev = nodes[i - 1] if i else None
+        if prev is None or prev.tag not in ('p', 'ul', 'ol') or prev.has('def-figure') or prev in attached:
+            records.append(ambiguous(row, n, 'solution', 'standalone solution needs prompt association'))
+        else:
+            serials['check'] += 1
+            records.append(make_item(row, [prev, n], 'check', serials['check'], 'Inline check', index,
+                                     issues=['verify inline prompt boundary and shared context']))
+
+
+def page_items(main, row, index):
+    records, concepts, serials = [], [], Counter()
+    section = row['section']
+    for n in main.walk():
+        if n.tag in SKIP or any(solution(a) or a.tag in SKIP for a in ancestors(n)):
+            continue
+        if n.has('example'):
+            title = next((line(text(k)) for k in n.walk() if k.has('example-title')), '')
+            m = re.match(rf'(Example|Try It Now)\s+({SECTION})\.(\d+)\b', title, re.I)
+            if m and m[2] == section:
+                kind = 'ex' if m[1].lower() == 'example' else 'tin'
+                records.append(make_item(row, [n], kind, int(m[3]), title, index))
+            elif title.startswith('Concepts in Practice'):
+                # Each solution terminates one scenario, not the entire callout.
+                block = []
+                for kid in as_nodes(n):
+                    if kid.has('example-title'):
+                        continue
+                    block.append(kid)
+                    if kid.has('solution'):
+                        serials['cp'] += 1
+                        records.append(make_item(row, block, 'cp', serials['cp'], title, index,
+                                                 issues=['verify scenario boundaries and shared context']))
+                        block = []
+                if block:
+                    records.append(ambiguous(row, block[0], 'cp', 'practice text without a matching solution'))
+            else:
+                reason = 'example label disagrees with section' if m else 'unrecognized example title'
+                records.append(ambiguous(row, n, 'example', reason))
+        elif n.has('definition') or n.has('important-rule') or n.has('theorem'):
+            if not any(solution(k) for k in ancestors(n)):
+                concepts.append(clean(text(n, True)))
+        elif n.has('problem-set'):
+            problem_items(n, row, index, records)
+        elif n.has('problem') and not any(p.has('problem-set') for p in ancestors(n)):
+            records.append(ambiguous(row, n, 'problem', 'problem outside a problem set'))
+        elif n.has('inv-panel') or n.has('collaborative-exercise'):
+            kind = 'inv' if n.has('inv-panel') else 'co'
+            serials[kind] += 1
+            title = next((line(text(k)) for k in as_nodes(n) if k.tag in ('h2', 'h3')), '')
+            records.append(make_item(row, [n], kind, serials[kind], title or 'Collaborative exercise', index,
+                                     issues=['supplemental activity: verify boundaries, evidence and scoring']))
+        elif n.has('sim-inline'):
+            records.append(entry(row, n, 'simulation', status='skipped', reason='embedded simulation requires manual adaptation'))
+    supplemental(main, row, index, records, serials)
+    return sorted(records, key=lambda r: r['line']), concepts
+
+
+def review_items(raw, row):
+    """Parse numbered review blocks without overwriting duplicate answers or losing part introductions."""
+    chapter = row['chapter']
+    label = 'Chapter' if chapter.isdigit() else 'Appendix'
+    records = []
+    prompts, answers = [], defaultdict(list)
+    in_key = False
+    current = None
+    setup, active = [], []
+    for lineno, value in enumerate(raw.splitlines(), 1):
+        node = Node('line', line=lineno)
+        if re.match(r'^#+\s*Answer key\b', value, re.I):
+            in_key, current = True, None
+            continue
+        if re.match(r'^(?:---+\s*$|#+\s+)', value):
+            current, setup, active = None, [], []
+            continue
+        m = re.match(r'^\*\*(\d+)\.\*\*\s*(.*)', value)
+        if m:
+            number, current = int(m[1]), [m[2]]
+            if in_key:
+                answers[number].append((node, current))
+            else:
+                if any(setup):
+                    active = setup
+                setup = []
+                prompts.append((node, number, current, active))
+        elif re.match(r'^\*\*\d+[.)]\s+', value) or (current is None and re.match(r'^\d+[.)]\s+', value)):
+            records.append(ambiguous(row, node, 'review', 'unrecognized review numbering, verify block boundaries'))
+            if current is not None:
+                current.append(value)
+        elif current is not None:
+            current.append(value)
+        elif not in_key:
+            setup.append(value)
+    known = set()
+    for node, number, lines, shared in prompts:
+        known.add(number)
+        if len(answers[number]) > 1:
+            records.append(ambiguous(row, node, 'review', f'duplicate review answer {number}'))
+            continue
+        body = '\n'.join(lines).strip()
+        if not body:
+            records.append(ambiguous(row, node, 'review', f'empty review problem {number}'))
+            continue
+        setup = '\n'.join(shared).strip()
+        if setup:
+            body = f'## Shared text before this problem\n{setup}\n\n## Problem\n{body}'
+        answer = '\n'.join(answers[number][0][1]).strip() if answers[number] else ''
+        issues = [] if answer else ['no answer in the review key']
+        body += '\n\n## Book answer\n' + (answer or 'UNRESOLVED: no answer in the key.')
+        records.append(entry(row, node, 'review', id=f'R-{number:02d}', status='extracted', body=body,
+                             title=f'{label} {chapter} Review, Problem {number}', issues=issues, solutions=int(bool(answer))))
+    for number in set(answers) - known:
+        for node, _ in answers[number]:
+            records.append(ambiguous(row, node, 'solution', f'answer for missing review problem {number}'))
+    if not prompts:
+        records.append(ambiguous(row, Node('line', line=1), 'review', 'no recognized review problems'))
+    return sorted(records, key=lambda r: r['line'])
+
+
+def extract(book, sources):
+    """Return a deterministic ledger plus private files. Ambiguities stay in the ledger, never in the ID map."""
+    pages, reviews, records, files = [], [], [], {}
+    sources = [dict(r) for r in sources]
+    for row in sources:
+        try:
+            if row['status'] == 'reader':
+                pages.append((row, load(read_source(book, row))))
+            elif row['status'] == 'review':
+                reviews.append((row, read_source(book, row)))
+        except (ValueError, OSError, RecursionError) as error:
+            row.update(status='failed', reason=str(error))
+    index = reference_index(pages)
+    for row, root in pages:
+        found, concepts = page_items(root, row, index)
+        files[f"concepts/{row['section']}.md"] = '\n\n'.join(concepts) + '\n'
+        records.extend(found)
+        if not found:
+            row.update(status='skipped', reason='no recognized exercise markup in reader')
+    for row, raw in reviews:
+        records.extend(review_items(raw, row))
+    counts = Counter(rec['id'] for rec in records if 'id' in rec)
+    manifest = []
+    for rec in records:
+        body = rec.pop('body', None)
+        title = rec.pop('title', None)
+        if body is None:
+            continue
+        identifier = rec['id']
+        if counts[identifier] > 1:
+            rec.update(status='ambiguous', reason=f'duplicate item ID {identifier}')
+            continue
+        files[f'items/{identifier}.md'] = f'# {identifier}: {title}\n\n{body}\n'
+        manifest.append(f"{identifier}\t{rec['section']}\t{title}\n")
+    files['manifest.tsv'] = ''.join(manifest)
+    ledger = {'sources': sources, 'items': records,
+              'generated': {key: digest(value.encode()) for key, value in files.items()}}
+    return ledger, files
+
+
+def write_split(work, config, ledger, files):
+    """Refuse conflicting output. A writer may already have amended any of these files."""
+    work = Path(work)
+    if work.resolve().is_relative_to(Path(__file__).resolve().parents[2]):
+        raise ValueError('Choose an authoring workspace outside the repository')
+    book = work / 'book.json'
+    if book.exists():
+        settings = json.loads(book.read_text(encoding='utf-8'))
+        if str(settings.get('chapter')) != str(config['chapter']) or settings.get('slug') != config['slug']:
+            raise ValueError('The chapter or slug changed. Choose a fresh workspace.')
+    files = dict(files, **{'inventory.json': json.dumps(ledger, ensure_ascii=False, indent=2) + '\n'})
+    for filename, body in files.items():
+        path = work / filename
+        if not path.resolve().is_relative_to(work.resolve()):
+            raise ValueError(f'{filename} points outside the workspace')
+        if path.exists() and path.read_bytes() != body.encode():
+            raise ValueError(f'{filename} differs. Keep the existing workspace and select a fresh --work directory.')
+    for folder in ('items', 'concepts', 'q', 'briefs', 'review', 'scratch'):
+        (work / folder).mkdir(parents=True, exist_ok=True, mode=0o700)
+    if not book.exists():
+        files['book.json'] = json.dumps(config, ensure_ascii=False, indent=2) + '\n'
+    for filename, body in files.items():
+        path = work / filename
+        if not path.exists():
+            with path.open('x', encoding='utf-8') as stream:
+                stream.write(body)
 
 
 def main():
+    os.umask(0o077)
     p = argparse.ArgumentParser()
-    p.add_argument('book')
+    p.add_argument('book', type=Path)
     p.add_argument('chapter', type=chapter_id, help='chapter number or appendix letter')
-    p.add_argument('--work')
+    p.add_argument('--work', type=Path)
     p.add_argument('--slug')
     a = p.parse_args()
-    folder = os.path.basename(os.path.normpath(a.book))
-    appendix = isinstance(a.chapter, str)
-    suffix = f'-appendix-{a.chapter.lower()}' if appendix else f'-ch{a.chapter}'
+    folder = a.book.resolve().name
+    suffix = f'-appendix-{a.chapter.lower()}' if isinstance(a.chapter, str) else f'-ch{a.chapter}'
     slug = a.slug or re.sub(r'[^a-z0-9]+', '-', folder.lower()).strip('-') + suffix
     base = os.environ.get('QUESTION_WORK') or os.path.expanduser('~/question-work')
-    work = a.work or os.path.join(base, slug)
-    config = f'{work}/book.json'
-    title_for_new_bank = None if os.path.exists(config) else book_title(a.book, folder)
-    for d in ('items', 'concepts', 'q', 'briefs', 'review', 'scratch'):
-        os.makedirs(os.path.join(work, d), exist_ok=True)
-
-    pages = []
-    source = a.book
-    if appendix and os.path.isdir(os.path.join(a.book, 'appendix', 'html')):
-        source = os.path.join(a.book, 'appendix')
-    for path in sorted(glob.glob(f'{glob.escape(source)}/html/{a.chapter}.*.html')):
-        m = re.match(SECTION, os.path.basename(path))
-        if m:
-            pages.append((m[0], path, load(path)))
-    # One index for the whole chapter: a problem may use a table from an earlier section.
-    tables = {}
-    for _, _, main_node in pages:
-        for number, table in table_captions(main_node).items():
-            tables.setdefault(number, table)
-    items = []
-    for section, path, main_node in pages:
-        found, concepts = page_items(main_node, section, tables, path)
-        items += [(i, section, t, body) for i, t, body in found]
-        open(f'{work}/concepts/{section}.md', 'w', encoding='utf-8').write('\n\n'.join(concepts) + '\n')
-    label = 'Appendix' if appendix else 'Chapter'
-    review = f'{source}/{label}_{a.chapter}_Review.md'
-    if os.path.exists(review):
-        items += [(i, 'Review', t, body) for i, t, body in review_items(review, a.chapter)]
-    if not items:
-        sys.exit('No exercises found. Is this a bookSHelf project folder with that chapter?')
-    ids = [i[0] for i in items]
-    if len(ids) != len(set(ids)):
-        sys.exit('Duplicate ids: ' + ' '.join(sorted({i for i in ids if ids.count(i) > 1})))
-    for i, section, title, body in items:
-        open(f'{work}/items/{i}.md', 'w', encoding='utf-8').write(f'# {i}: {title}\n\n{body}\n')
-    with open(f'{work}/manifest.tsv', 'w', encoding='utf-8') as f:
-        f.writelines(f'{i}\t{section}\t{html.unescape(title)}\n' for i, section, title, _ in items)
-    if title_for_new_bank is not None:
-        with open(config, 'x', encoding='utf-8') as f:
-            json.dump({'slug': slug, 'book': title_for_new_bank, 'chapter': a.chapter,
-                       'attribution': 'FILL IN: source and licence shown on every question'}, f, indent=2)
-    sizes = [len(body) for *_, body in items]
-    print(f'{len(items)} items in {work}; average {sum(sizes) // len(sizes) // 4} tokens, largest {max(sizes) // 4}')
-    unresolved = [i for i, _, _, body in items if 'UNRESOLVED' in body]
+    work = a.work or Path(base) / slug
+    try:
+        sources = [r for r in discover(a.book) if r.get('chapter') == str(a.chapter)]
+        ledger, files = extract(a.book, sources)
+        if (work / 'book.json').is_file():
+            old = json.loads((work / 'book.json').read_text(encoding='utf-8'))
+            title = old['book']
+            slug = a.slug or old['slug']
+        else:
+            title = book_title(a.book, folder)
+        config = dict(slug=slug, book=title, chapter=a.chapter,
+                      attribution='FILL IN: source and licence shown on every question')
+        write_split(work, config, ledger, files)
+    except (ValueError, OSError) as error:
+        sys.exit(str(error))
+    sizes = [len(data) for filename, data in files.items() if filename.startswith('items/')]
+    if not sizes:
+        sys.exit(f'No exercises found. See {work}/inventory.json for coverage and source issues.')
+    print(f'{len(sizes)} items in {work}; average {sum(sizes) // len(sizes) // 4} tokens, largest {max(sizes) // 4}')
+    unresolved = [r['id'] for r in ledger['items'] if r['status'] == 'extracted' and
+                  ('UNRESOLVED' in files[f"items/{r['id']}.md"] or any('Figure ' in s for s in r['issues']))]
     if unresolved:
         print('unresolved references:', ' '.join(unresolved))
+    for status in ('ambiguous', 'skipped', 'failed'):
+        count = sum(r['status'] == status for r in ledger['sources'] + ledger['items'])
+        if count:
+            print(f'{status}: {count} (see inventory.json)')
+    if any(r['status'] in ('ambiguous', 'failed') for r in ledger['sources'] + ledger['items']):
+        sys.exit(1)
 
 
 if __name__ == '__main__':
