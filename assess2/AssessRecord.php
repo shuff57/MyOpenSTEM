@@ -1387,7 +1387,9 @@ class AssessRecord
     } else if ($pn === 'work') {
       unset($data[$qn]['work']);
     } else if (isset(($data[$qn]['stuans']))) {
-      if (count($data[$qn]['stuans']) === 1) {
+      // A neighbor can be submitted directly while the only saved part is a cleared match.
+      if (count($data[$qn]['stuans']) === 1 &&
+          (empty($data[$qn]['clearedMatching']) || isset($data[$qn]['stuans'][$pn]))) {
         unset($data[$qn]);
       } else {
         unset($data[$qn]['stuans'][$pn], $data[$qn]['clearedMatching'][$pn]);
@@ -2584,7 +2586,11 @@ class AssessRecord
         } else {
           $autosaves[$qn+1][$pn] = $autosave['stuans'][$pn];
         }
-        $usedAutosave[] = $pn;
+        // Let the player record these blank rows as initial values. Otherwise
+        // submitting a neighbor also submits the cleared part as a new try.
+        if (empty($autosave['clearedMatching'][$pn])) {
+          $usedAutosave[] = $pn;
+        }
       }
     }
 

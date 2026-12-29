@@ -60,8 +60,13 @@ checkMatching($record->getAutoSaves(4)['stuans'] === ['0|1|', '0', '0||'], 'Rese
 // With scores hidden, an extra blank try would replace the previously earned point.
 $_SERVER['REQUEST_METHOD'] = 'POST';
 $myrights = 100;
+$userid = 1;
+$imasroot = '';
+$courseUIver = $assessUIver = $assessver = 2;
 $isstudent = false;
 $CFG = [];
+$_SESSION['graphdisp'] = 1;
+$_SESSION['mathdisp'] = 2;
 $_SESSION['userprefs'] = ['graphdisp' => 1, 'drawentry' => 1, 'mathdisp' => 2];
 require_once __DIR__ . '/../assessment/interpret5.php';
 require_once __DIR__ . '/../assessment/macros.php';
@@ -74,11 +79,15 @@ $settings = new class {
     public function loadQuestionSettings($ids, $load, $reload) {}
     public function getLatePenaltyParams() { return []; }
     public function getQuestionSettings($id) {
-        return ['questionsetid' => 1, 'points_possible' => 2, 'retry_penalty' => 0, 'retry_penalty_after' => 1];
+        return ['questionsetid' => 1, 'points_possible' => 2, 'tries_max' => 5, 'showans' => 'never',
+            'retry_penalty' => 0, 'retry_penalty_after' => 1];
     }
     public function getQuestionSetting($id, $name) { return $this->getQuestionSettings($id)[$name] ?? false; }
     public function getQuestionSetData($id) {
-        return ['id' => 1, 'qtype' => 'multipart', 'hasimg' => 0, 'answer' => '', 'control' =>
+        return ['id' => 1, 'qtype' => 'multipart', 'hasimg' => 0, 'answer' => '', 'qcontrol' => '',
+            'qtext' => '$answerbox[0] $answerbox[1]', 'solution' => '', 'solutionopts' => 0, 'extref' => '',
+            'ownerid' => 1, 'license' => 1, 'userights' => 0, 'deleted' => 0, 'a11yalt' => 0, 'a11yalttype' => 0,
+            'avgtime' => 0, 'broken' => 0, 'lastmoddate' => 0, 'control' =>
             '$anstypes=array("number","matching")
 $answer[0]=0
 $questions[1]=array("A","B","C")
@@ -91,13 +100,26 @@ $version = ['qid' => 1, 'seed' => 7, 'answeights' => [1, 1],
 $data = ['submissions' => [1], 'assess_versions' => [['lastchange' => 101,
     'questions' => [['question_versions' => [$version]]]]]];
 $_SESSION['choicemap'][42][1001] = [[0, 1, 2], [0, 1, 2]];
-foreach ([false, true] as $reselect) {
+foreach (['clear', 'reselect', 'neighbor'] as $action) {
     $record = new AssessRecord(new PDO('sqlite::memory:'), $settings);
     $record->setRecord(['userid' => 1, 'starttime' => 100, 'agroupid' => 0, 'status' => 0,
         'scoreddata' => gzcompress(json_encode($data))]);
     $_POST = ['qn1000' => '0', 'qn1001-0' => '-', 'qn1001-1' => '-', 'qn1001-2' => '-'];
-    foreach ([0, 1] as $pn) $record->setAutoSave(108, 8, 0, $pn);
-    checkMatching($record->getAutoSaves(0)['stuans'] === ['0', ''], 'Previous submission was not masked');
+    $record->setAutoSave(108, 8, 0, 1);
+    if ($action === 'neighbor') {
+        // The player skips initial values for usedautosave parts, so even '-' would look changed.
+        $out = $record->getQuestionHtml(0);
+        checkMatching($out['usedautosave'] === [] && substr_count($out['html'], 'value="-" selected="1"') === 3,
+            'Reload marked cleared rows for resubmission');
+        $record->scoreQuestion(0, 1000, $record->addSubmission(110), [0 => true]);
+        $out = $record->getQuestionHtml(0);
+        checkMatching(substr_count($out['html'], 'value="-" selected="1"') === 3 &&
+            $record->getQuestionPartScores(0)[0] == 2, 'Submitting a neighbor lost the clear or prior credit');
+        continue;
+    }
+    $record->setAutoSave(108, 8, 0, 0);
+    checkMatching($record->getAutoSaves(0)['stuans'] === [1 => '', 0 => '0'], 'Previous submission was not masked');
+    $reselect = $action === 'reselect';
     if ($reselect) {
         $_POST['qn1001-0'] = '0';
         $record->setAutoSave(109, 9, 0, 1);
