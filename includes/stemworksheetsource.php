@@ -45,6 +45,12 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
         $render = stemStudioRender($db, $source, $seed, $draft, false);
         if (!empty($render['errors'])) throw new InvalidArgumentException(_('Preview this question first.'));
         $raw = $render['html'];
+        $scripts = $render['jsparams']['scripts'] ?? [];
+        // Recognize only the exact native pie renderer. It normally relies on
+        // a third-party script. Never run it or copy it into a worksheet.
+        $pie = $scripts && str_contains($control, '$stemchart = piechart(') && function_exists('piechart') &&
+            preg_match('~<script[^>]*>(.*?)</script>~s', piechart([], [], 340, 210), $match) &&
+            $scripts === [['code', trim($match[1])]];
         $_SESSION['graphdisp'] = 0;
         require_once __DIR__ . '/../filter/graph/sscrtotext.php';
         $key = stemStudioRender($db, $source, $seed, $draft);
@@ -67,7 +73,7 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
         && preg_match('~\bscript=[\'"]setBorder\(5\);\s*initPicture\(-10,10,-10,10\);axes\(1,1,1,1,1\);[\'"]~', $raw);
     $html = stemStudioWorksheetHtml($raw, str_contains($control, '$gridchoices ='), $plane, 'native');
     $issue = '';
-    if (!empty($render['jsparams']['scripts']) || str_contains($html, 'worksheet-unsupported') ||
+    if (($scripts && (!$pie || !str_contains($html, 'worksheet-pie'))) || str_contains($html, 'worksheet-unsupported') ||
         in_array($type, ['file', 'fileupload', 'video', 'audio'], true) ||
         preg_match('/\b(?:plantcellsetup|figureviewssetup|figuretargetsetup|loadlibrary\(["\'](?:figuretarget|figureviews|plantcell)["\'])/i', $control) ||
         preg_match('~<(?:iframe|video|audio|object|applet)\b|<input[^>]*type=["\']?file\b~i', $raw) ||

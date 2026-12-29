@@ -102,29 +102,98 @@ async function readPicture(src, figures) {
     return picture(await response.blob());
 }
 
+// Render the editable sector table offline. Leader lines end outside the
+// circle and use separate rows, so even narrow slices remain identifiable.
+function piePicture(table, where) {
+    const rows = Array.from(table.rows).slice(1).map(row => ({
+        label: row.cells[0]?.textContent.trim(),
+        value: Number(row.cells[2]?.textContent.trim().replace(/%$/, ''))
+    }));
+    const sum = rows.reduce((n, row) => n + row.value, 0);
+    if (rows.length < 2 || rows.length > 8 || !Number.isFinite(sum) || Math.abs(sum - 100) > 0.41 ||
+        rows.some((row, i) => row.value < 0 || row.value > 100 || row.label !== String.fromCharCode(65 + i))) {
+        throw new Error('Check the sector letters and percentages in ' + where + '. Percentages should total 100.');
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = 760;
+    canvas.height = 600;
+    const ctx = canvas.getContext('2d', {alpha: false});
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, 760, 600);
+    ctx.translate(380, 300);
+    ctx.strokeStyle = '#172028';
+    ctx.lineWidth = 3;
+    let angle = -Math.PI / 2;
+    const labels = [];
+    rows.forEach(({label, value}, i) => {
+        if (!value) return;
+        const end = angle + value / sum * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, 235, angle, end);
+        ctx.closePath();
+        ctx.fillStyle = ['#e2ebf2', '#9aafbf', '#faf9f1', '#bed1d2'][i % 4];
+        ctx.fill();
+        ctx.stroke();
+        const a = (angle + end) / 2;
+        labels.push({label, x: Math.cos(a), y: Math.sin(a)});
+        angle = end;
+    });
+    ctx.font = 'bold 40px Arial, sans-serif';
+    ctx.fillStyle = '#172028';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const side of [-1, 1]) {
+        const group = labels.filter(p => Math.sign(p.x) === side).sort((a, b) => a.y - b.y);
+        let last = -320;
+        group.forEach(({label, x, y}, i) => {
+            const baseline = Math.min(270 - (group.length - i - 1) * 52, Math.max(last + 52, y * 265));
+            ctx.beginPath();
+            ctx.moveTo(215 * x, 215 * y);
+            ctx.lineTo(265 * x, 265 * y);
+            ctx.lineTo(side * 316, baseline);
+            ctx.stroke();
+            ctx.fillText(label, side * 343, baseline);
+            last = baseline;
+        });
+    }
+    return {mimeType: 'image/png', data: canvas.toDataURL('image/png').split(',')[1]};
+}
+
 // Called only with a validated copy, never the live editor state. Student
 // documents use data URLs. Teacher projects deduplicate by content hash.
-export async function resolveMedia(sheet, portable = false) {
+export async function resolveMedia(sheet, portable = false, exchange = false) {
     const cache = new Map();
     const figures = {};
+    async function embed(figure) {
+        if (!portable) return 'data:image/png;base64,' + figure.data;
+        const id = await mediaId(figure);
+        figures[id] = figure;
+        return marker + id;
+    }
     async function rewrite(html, where) {
-        if (!html?.includes('<img')) return html;
+        if (!html || !html.includes('<img') && !html.includes('worksheet-pie')) return html;
         const template = templateOf(html);
         for (const img of template.content.querySelectorAll('img')) {
             const src = img.getAttribute('src');
             try {
                 if (!cache.has(src)) {
                     const figure = await readPicture(src, sheet.figures);
-                    if (portable) {
-                        const id = await mediaId(figure);
-                        figures[id] = figure;
-                        cache.set(src, marker + id);
-                    } else cache.set(src, 'data:image/png;base64,' + figure.data);
+                    cache.set(src, await embed(figure));
                 }
                 img.setAttribute('src', cache.get(src));
                 if (!portable && img.classList.contains('worksheet-wave')) img.alt = waveDescription();
             } catch (error) {
                 throw new Error('Cannot include the image in ' + where + '. Replace it or leave the question out.', {cause: error});
+            }
+        }
+        if (!portable || exchange) {
+            for (const table of template.content.querySelectorAll('table.worksheet-pie')) {
+                const image = document.createElement('img');
+                image.setAttribute('src', await embed(piePicture(table, where)));
+                image.alt = 'Pie chart. Sector labels and percentages follow in the table.';
+                image.className = 'worksheet-pie-picture';
+                table.before(image);
             }
         }
         return template.innerHTML;

@@ -83,6 +83,32 @@ function stemWorksheetUnavailable(): string {
     return '<span class="worksheet-unsupported">' . htmlspecialchars(_('Paper replacement needed')) . '</span>';
 }
 
+// Keep the visible sector labels and shares as an editable, accessible table.
+// The browser draws a printable chart from those rows, without network calls.
+function stemWorksheetPie(DOMElement $node): ?DOMElement {
+    $data = json_decode($node->getAttribute('data-pie'), true);
+    if (!is_array($data) || !array_is_list($data) || count($data) < 2 || count($data) > 8) return null;
+    $doc = $node->ownerDocument;
+    $table = $doc->createElement('table');
+    $table->setAttribute('class', 'worksheet-pie');
+    $head = $table->appendChild($doc->createElement('thead'))->appendChild($doc->createElement('tr'));
+    foreach ([_('Sector'), _('Label'), _('Percent')] as $title) {
+        $head->appendChild($doc->createElement('th'))->appendChild($doc->createTextNode($title));
+    }
+    $body = $table->appendChild($doc->createElement('tbody'));
+    $total = 0;
+    foreach ($data as $index => $values) {
+        if (!is_array($values) || !is_string($values[0] ?? null) || !is_numeric($values[1] ?? null) ||
+            mb_strlen($values[0]) > 120 || $values[1] < 0 || $values[1] > 100) return null;
+        $total += $values[1];
+        $row = $body->appendChild($doc->createElement('tr'));
+        foreach ([chr(65 + $index), $values[0], $values[1] . '%'] as $label) {
+            $row->appendChild($doc->createElement('td'))->appendChild($doc->createTextNode($label));
+        }
+    }
+    return abs(100 - $total) <= 0.41 ? $table : null;
+}
+
 function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $coordinatePlane = false, string $origin = 'preview'): string {
     global $imasroot;
     if (trim($html) === '') return '';
@@ -111,6 +137,13 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
     }
     foreach ($xp->query('//body//*[@style]') as $node) {
         if (!stemWorksheetSafeFormatting($node)) return stemWorksheetUnavailable();
+    }
+    if ($origin !== 'preview') {
+        foreach ($xp->query('//*[@data-pie]') as $node) {
+            if ($origin !== 'native' || $node->getAttribute('class') !== 'piechart' ||
+                !($table = stemWorksheetPie($node))) return stemWorksheetUnavailable();
+            $node->parentNode->replaceChild($table, $node);
+        }
     }
     // Converting an embed discards its source visibility attributes. Convert
     // only after removing hidden content and only for native engine output.
@@ -168,7 +201,7 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
     }
     $allowed = explode(' ', 'div p h1 h2 h3 h4 h5 h6 blockquote pre code kbd samp span br hr b strong i em u sub sup s small mark label ol ul li dl dt dd table thead tbody tfoot tr td th caption img');
     $classes = ['question', 'afterquestion', 'seqsep', 'seqsepwrap', 'match', 'matchans', 'matchletter',
-        'studio-diagram', 'studio-chart', 'studio-answer-pin', 'worksheet-missing-figure', 'worksheet-unsupported'];
+        'studio-diagram', 'studio-chart', 'studio-answer-pin', 'worksheet-missing-figure', 'worksheet-unsupported', 'worksheet-pie'];
     foreach ($xp->query('//body//*') as $node) {
         $tag = strtolower($node->tagName);
         if (!in_array($tag, $allowed, true)) {

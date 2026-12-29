@@ -83,7 +83,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         requireSize(body);
         const {worksheet} = await api('checkWorksheet', body);
         if (!worksheet?.questions) throw new Error('Could not verify this worksheet.');
-        return resolveMedia(worksheet, format === 'json' || format === 'vershion');
+        return resolveMedia(worksheet, format === 'json' || format === 'vershion', format === 'vershion');
     }
 
     async function preview(request) {

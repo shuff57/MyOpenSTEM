@@ -172,4 +172,11 @@ try {
     verifyStudio(str_contains($e->getMessage(), 'cannot be printed'), 'Explain unsupported package content');
 }
 unset($stem, $bank);
+$chart = $blank + ['chart' => 'pie', 'chartlabels' => 'A|B', 'chartdata' => '12,8'];
+$paperChart = stemWorksheetSource($DBH, 0, 0, ['source' => 'draft', 'draft' => ['questions' => [$chart]]], true, 'Fixture');
+$display = stemWorksheetOutput($paperChart, 'print', 0)['questions'][0]['html'];
+verifyStudio(str_contains($display, 'worksheet-pie') && str_contains($display, '60%') && str_contains($display, '40%') &&
+    !str_contains($display, 'script') && !str_contains($display, 'data-pie'), 'Represent the native pie without a network script');
+verifyStudio(str_contains(stemStudioWorksheetHtml('<div class="piechart" data-pie="[]"></div>', origin: 'file'),
+    'worksheet-unsupported'), 'Imported scripts cannot claim to be native chart data');
 echo ($checks - $initial) . " worksheet export checks passed\n";
