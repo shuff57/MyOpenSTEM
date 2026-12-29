@@ -68,11 +68,15 @@ export async function mediaId(figure) {
 
 // The default wave's tick labels touch the curve. Use Studio's own editable
 // plot for paper and position its distance labels below the plotting area.
+export function positionWaveTicks(svg) {
+    for (const tick of svg.querySelectorAll('text[y="284"]')) tick.setAttribute('y', '521');
+}
+
 export function nativePicture(id, params = {}) {
     let source = nativeIllustration(id, params);
     if (id === 'native-wave') {
         const svg = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement;
-        for (const tick of svg.querySelectorAll('text[y="284"]')) tick.setAttribute('y', '521');
+        positionWaveTicks(svg);
         source = new XMLSerializer().serializeToString(svg);
     }
     return picture(new Blob([source], {type: 'image/svg+xml'}));

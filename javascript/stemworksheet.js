@@ -1,5 +1,6 @@
 import {renderPages} from './stemworksheet-pages.js?v=2';
-import {editableContent, editedHtml, resolveMedia} from './stemworksheet-media.js?v=3';
+import {editableContent, editedHtml, resolveMedia} from './stemworksheet-media.js?v=4';
+import {checkWorksheetFigures, figureActions, WorksheetFigureWarning} from './stemworksheet-figures.js?v=1';
 
 const issues = {
     interactive: 'This activity needs an interactive tool.',
@@ -34,7 +35,7 @@ function requireSize(data) {
     if (jsonFile(data).size > 2500000) throw new Error('This worksheet exceeds 2.5 MB. Use fewer versions, questions or images.');
 }
 
-export function worksheetStudio({root, byId, node, button, field, run, api, message, getDraft, busy}) {
+export function worksheetStudio({root, byId, node, button, field, run, api, message, getDraft, busy, figureTools}) {
     let sheet = null, revision = 0, version = 0, saved = '', last = '';
     let page = 0, count = 0, actual = false, frame, ticket = 0, timer, typing;
     const undo = [];
@@ -85,6 +86,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
     async function output(format, which = version, imageUses) {
         const body = {worksheet: sheet, output: format, version: which};
         requireSize(body);
+        if (figureTools && format !== 'key') await checkWorksheetFigures(figureTools, sheet, which, format === 'json');
         const {worksheet} = await api('checkWorksheet', body);
         if (!worksheet?.questions) throw new Error('Could not verify this worksheet.');
         return resolveMedia(worksheet, format === 'json' || format === 'vershion', format === 'vershion', imageUses);
@@ -114,6 +116,9 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         } catch (error) {
             if (request !== ticket) return;
             previewState.textContent = error.message;
+            if (error instanceof WorksheetFigureWarning) {
+                for (const name of ['print', 'docx', 'vershion']) byId(name).disabled = true;
+            }
             viewport.replaceChildren();
             frame = null;
             byId('sheet-pages').hidden = true;
@@ -254,6 +259,37 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         });
     }
 
+    async function updatePicture(index, {id, figure, ...changes}, dialog) {
+        const original = last;
+        const which = version;
+        const copy = structuredClone(sheet);
+        const updated = formOf(copy.questions[index], which);
+        Object.assign(updated, changes);
+        if (figure) {
+            copy.figures ??= {};
+            copy.figures[id] = figure;
+            // Replacing a large picture should not require room for both
+            // copies. Keep an attachment still used by any other position.
+            const references = JSON.stringify({...copy, figures: null});
+            for (const key of Object.keys(copy.figures)) {
+                if (!references.includes('#stem-worksheet-figure-' + key)) delete copy.figures[key];
+            }
+        }
+        const body = {worksheet: copy, output: 'json'};
+        requireSize(body);
+        const {worksheet} = await api('checkWorksheet', body);
+        const current = formOf(worksheet.questions[index], which);
+        if (current.issue) throw new Error('The updated figure cannot be printed. The previous figure is unchanged.');
+        if (current.html.includes('studio-answer-pin')) {
+            await resolveMedia({questions: [{html: current.html}], figures: worksheet.figures});
+        }
+        if (!dialog.open || version !== which || last !== original) return false;
+        sheet = worksheet;
+        change(true);
+        requestAnimationFrame(() => list.children[index]?.querySelector('.ws-item-name')?.focus({preventScroll: true}));
+        return true;
+    }
+
     function itemControls(parent, item, index, label) {
         const data = formOf(item, version);
         const fields = node('div', null, parent);
@@ -289,6 +325,8 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                 label.textContent = shortText(data);
                 change();
             });
+            figureActions({root, tools: figureTools, node, field, button, run, parent, data, figures: sheet.figures,
+                where: 'question ' + (index + 1), change, update: (changes, dialog) => updatePicture(index, changes, dialog)});
             const answer = node('details', null, parent);
             node('summary', 'Teacher key', answer);
             field(answer, 'Answer for this version', data.key, value => { data.key = value; remember(); }, {rows: 3}).maxLength = 10000;

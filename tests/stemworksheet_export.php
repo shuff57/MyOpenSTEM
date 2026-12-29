@@ -104,6 +104,30 @@ verifyStudio(!str_contains(stemStudioWorksheetHtml('<a href="/private">' . $blan
 verifyStudio(!str_contains(stemStudioWorksheetHtml('<textarea>' . $private . '</textarea>'), $private), 'No submitted responses');
 verifyStudio(stemWorksheetImagePath('/assessment/qimages/../getfile.php') === null &&
     stemWorksheetImagePath('/img/studio/sample.png?key=private') === null, 'Only static local artwork');
+$artwork = ['waves' => 'native-wave', 'heating-curve' => 'native-heating', 'punnett-square' => 'native-punnett'];
+foreach ($artwork as $file => $name) {
+    $content = stemWorksheetContent(['points' => 1, 'html' => '<img src="/img/quickscience/' . $file . '.png">']);
+    verifyStudio($content['diagram'] === ['source' => $name, 'params' => []], 'Recover editable native artwork');
+}
+$alias = 'vs-' . str_repeat('a', 64);
+foreach (['box-plot', $alias] as $id) {
+    $ref = '<img src="/img/studio/' . $id . '.png" />';
+    $content = stemWorksheetContent(['points' => 1, 'html' => $ref]);
+    verifyStudio($content['diagram']['source'] === $id, 'Recover the stable catalog reference');
+    $recipe = ['source' => 'box-plot', 'params' => ['setting' => $private]];
+    $saved = stemWorksheetContent(['points' => 1, 'html' => $ref, 'diagram' => $recipe]);
+    verifyStudio($saved['diagram'] === $recipe, 'Retain the original settings when already provided');
+    $withArt = stemStudioValidateWorksheet(['title' => 'Fixture', 'questions' => [['id' => str_repeat('d', 16)] + $saved]]);
+    foreach (['docx', 'print'] as $mode) {
+        $public = stemWorksheetOutput($withArt, $mode, 0);
+        verifyStudio(!isset($public['questions'][0]['diagram']) && !str_contains(json_encode($public), $private),
+            'No private settings in a student file');
+    }
+}
+foreach ([$options, $picture . $picture, '<img src="/assessment/qimages/studio-' . str_repeat('e', 64) . '.png">',
+    '<img src="/img/quickscience/other.png">', '<img src="#stem-worksheet-figure-' . str_repeat('a', 64) . '">'] as $html) {
+    verifyStudio(stemWorksheetArtwork($html) === null, 'Do not guess recipes for options, uploaded or unrelated images');
+}
 $paper = ['title' => 'Fixture', 'questions' => [stemWorksheetItem(0, '', 1, 0, 1)]];
 $paper['questions'][0]['html'] = $blank['prompt'];
 $paper['questions'][0]['issue'] = '';

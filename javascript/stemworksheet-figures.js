@@ -1,0 +1,204 @@
+import {editableContent, mediaId, picture, positionWaveTicks, waveDescription} from './stemworksheet-media.js?v=4';
+import {answerPins} from './stemworksheet-pins.js?v=1';
+import {nativeSettings} from './stemstudio-native.js';
+
+const illustration = id => Object.hasOwn(nativeSettings, id) || /^shelf-[a-f0-9]{20}$/.test(id);
+const fragment = html => {
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    return template.content;
+};
+
+async function settings(tools, source) {
+    const library = await tools.load();
+    // Current picker artwork has a content ID. Older assignments use a slug.
+    const id = source.startsWith('vs-') ?
+        Object.keys(library.figureImages || {}).find(key => library.figureImages[key] === source) : source;
+    const params = id && Object.hasOwn(library.figures, id) && library.figures[id][3];
+    if (!params || !Object.keys(params).length) return null;
+    return {id, params, needsStudentCopy: values => Object.keys(tools.studentEdits(id, params, values)).length > 0};
+}
+
+export class WorksheetFigureWarning extends Error {}
+
+// Use the builder's switches, including for catalog pictures inside choices
+// or instructions. A stock image always shows its catalog defaults. Only an
+// applied rendering can reflect a change to those settings.
+export async function checkWorksheetFigures(tools, sheet, version, privateFile = false) {
+    async function inspect(html, where, diagram) {
+        if (!html?.includes('<img')) return;
+        const images = fragment(html).querySelectorAll('img');
+        for (const img of images) {
+            const stock = /\/img\/studio\/([a-z0-9-]+)\.png$/.exec(img.getAttribute('src'))?.[1];
+            const source = stock || (images.length === 1 && diagram?.source);
+            if (!source || illustration(source)) continue;
+            const entry = await settings(tools, source);
+            if (!entry?.needsStudentCopy(stock ? {} : diagram.params)) continue;
+            const editable = images.length === 1 && (diagram?.source === entry.id || diagram?.source === source);
+            // A portable teacher project must retain the switch after it
+            // replaces a stock URL with an embedded picture. A group of
+            // separate pictures has no per-image recipe to carry it.
+            if (privateFile && editable && entry.needsStudentCopy(diagram.params)) continue;
+            const help = editable ? 'Edit the figure, use Hide answers and apply the changes, or leave it out.' :
+                'Replace the picture with a student version before exporting.';
+            throw new WorksheetFigureWarning(where + ' has answer labels enabled. ' + help);
+        }
+    }
+    await inspect(sheet.directionsHtml, 'The introduction');
+    for (const [index, item] of sheet.questions.entries()) {
+        if (!privateFile && !item.include) continue;
+        const forms = [item, ...(item.versions || [])];
+        for (const [which, {diagram, html, context}] of forms.entries()) {
+            if (!privateFile && which !== version) continue;
+            const where = 'Question ' + (index + 1) + (forms.length > 1 ? ' (version ' + String.fromCharCode(65 + which) + ')' : '');
+            await inspect(context, where + ' directions');
+            await inspect(html, where, diagram);
+        }
+    }
+    await inspect(sheet.endingHtml, 'The closing section');
+}
+
+export function figureActions({root, tools, node, field, button, run, parent, data, figures, where, update, change}) {
+    if (!tools || !data.html.includes('<img')) return;
+    const source = data.diagram?.source;
+    const pins = data.html.includes('studio-answer-pin');
+    const content = fragment(data.html);
+    if (content.querySelectorAll('img').length !== 1 || (!pins && !source)) return;
+    const actions = node('div', null, parent);
+    actions.className = 'ws-actions';
+    if (source) button('Edit figure', actions, () => open(false));
+    if (pins) button('Move numbered spaces', actions, () => open(true));
+    const predefined = content.querySelector('img[class*="worksheet-"]');
+    if (data.diagram && root.dataset.figureContract && !pins && !predefined) {
+        const description = field(parent, 'Image description for students', data.diagram.alt || '', value => {
+            data.diagram.alt = value;
+            change();
+        }, {rows: 2});
+        description.maxLength = 500;
+        description.placeholder = 'Describe visible information without giving the answer.';
+    }
+
+    async function open(positions) {
+        const dialog = node('dialog', null, root);
+        dialog.className = 'studio-figure-file studio-art ws-figure-dialog';
+        const title = positions ? 'Move numbered spaces' : 'Edit worksheet figure';
+        dialog.setAttribute('aria-label', title);
+        const header = node('div', null, dialog);
+        header.className = 'studio-section-heading';
+        node('h2', title, header);
+        button('Cancel', header, () => dialog.close());
+        const info = node('p', 'Changes affect this worksheet version only. Check the prompt and teacher key after editing.', dialog);
+        const status = node('p', '', dialog);
+        status.setAttribute('role', 'status');
+        const showError = error => {
+            status.className = 'studio-error';
+            status.textContent = error.message;
+            status.scrollIntoView({block: 'nearest'});
+        };
+        dialog.addEventListener('close', () => dialog.remove(), {once: true});
+        dialog.showModal();
+        const original = data.html;
+        const pending = fragment(original);
+        const image = pending.querySelector('img');
+        if (!image || pending.querySelectorAll('img').length !== 1) {
+            showError(new Error('This prompt no longer has one picture. Undo the edit to restore the original.'));
+            return;
+        }
+        const display = node('div');
+        editableContent(display, original, figures);
+        const img = display.querySelector('img');
+        const finish = async changes => {
+            if (!dialog.open || !parent.isConnected || data.html !== original) return 'Question changed. The figure was kept.';
+            const applied = await update({html: serialize(pending), ...changes}, dialog);
+            if (!applied) return 'The figure was kept.';
+            dialog.close();
+            return 'Worksheet figure updated. Check the printed result and teacher key.';
+        };
+        try {
+            if (positions) {
+                const frame = image.parentElement;
+                const parts = answerPins(frame, where).map(pin => ({pin}));
+                if (!parts.length) throw new Error('Restore the numbered fields before moving them.');
+                const board = node('div', null, dialog);
+                board.className = 'studio-board';
+                board.append(img);
+                tools.answerPositions(board, img, parts, () => {}, null, () => {});
+                const controls = node('div', null, dialog);
+                controls.className = 'studio-actions';
+                button('Apply positions', controls, () => run('Checking answer positions…', async () => {
+                    const nodes = frame.querySelectorAll(':scope > .studio-answer-pin');
+                    nodes.forEach((el, i) => {
+                        el.style.left = parts[i].pin.x + '%';
+                        el.style.top = parts[i].pin.y + '%';
+                    });
+                    try {
+                        return await finish({});
+                    } catch (error) {
+                        showError(error);
+                        throw error;
+                    }
+                })).className = 'studio-primary';
+                return;
+            }
+            const details = node('details', null, dialog);
+            details.open = true;
+            const recipe = structuredClone(data.diagram);
+            const apply = async (src, params, preview) => {
+                try {
+                    if (!/^data:image\/(?:png;base64,|svg\+xml;charset=utf-8,)/.test(src)) throw new Error('The figure preview is unavailable.');
+                    const figure = await picture(await (await fetch(src)).blob());
+                    const id = await mediaId(figure);
+                    image.setAttribute('src', '#stem-worksheet-figure-' + id);
+                    image.removeAttribute('class');
+                    const diagram = {source: recipe.source, params, alt: recipe.alt || ''};
+                    if (recipe.source === 'native-wave' && (!recipe.alt || recipe.alt === waveDescription(recipe.params))) {
+                        // A renamed axis invalidates the standard measurement units.
+                        diagram.alt = Object.keys(params).some(k => /^\d+$/.test(k)) ? '' : waveDescription(params);
+                    }
+                    const message = await finish({diagram, id, figure});
+                    preview.clear();
+                    return message;
+                } catch (error) {
+                    showError(error);
+                    throw error;
+                }
+            };
+            if (illustration(source)) {
+                const prepare = source === 'native-wave' ? positionWaveTicks : null;
+                await tools.illustrationEditor(source, recipe, details, img, null, null, apply, prepare);
+                return;
+            }
+            const entry = await settings(tools, source);
+            if (!dialog.open) return;
+            if (!entry || root.dataset.engine !== '1') {
+                details.remove();
+                info.textContent = entry ? 'The verSHion figure renderer is unavailable. The saved picture and settings are unchanged.' :
+                    'This catalog has no editable settings for the saved picture. The original has been kept.';
+                return;
+            }
+            recipe.source = entry.id;
+            node('summary', 'Edit figure parameters', details);
+            tools.parameterEditor(entry.id, recipe, details, img, {
+                async applyToCopy(params, preview) {
+                    let src;
+                    try {
+                        if (entry.needsStudentCopy(params)) throw new Error('Use Hide answers before applying this picture to a worksheet.');
+                        src = await tools.previewImage(entry.id, params);
+                    } catch (error) {
+                        showError(error);
+                        throw error;
+                    }
+                    return apply(src, params, preview);
+                }
+            });
+        } catch (error) {
+            showError(error);
+        }
+    }
+}
+
+function serialize(fragment) {
+    const copy = document.createElement('div');
+    copy.append(fragment.cloneNode(true));
+    return copy.innerHTML;
+}
