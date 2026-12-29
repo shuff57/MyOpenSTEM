@@ -244,8 +244,25 @@
 #studio-draft .studio-question-preview :is(textarea,input,select) { max-width: 100%; box-sizing: border-box; }
 #studio-live h3 { font-size: 1rem; margin: 0 0 .65rem; }
 #studio-draft #studio-live { margin: 0; }
-#studio-student #studio-live { border: 0; max-height: none; padding-top: .6rem; overflow: visible; }
-#studio-student #studio-preview-back { position: sticky; top: 0; }
+/* Keep the exit and the preview disclaimer out of the scrollable question.
+   The live preview returns to its normal layout when the dialog closes. */
+#studio-student[open] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: .5rem;
+    overflow: hidden;
+}
+#studio-student #studio-preview-back { grid-area: 1 / 2; align-self: center; margin: 0; }
+#studio-student #studio-preview-body, #studio-student #studio-live { display: contents; }
+#studio-student #studio-live > h3 { grid-area: 1 / 1; align-self: center; margin: 0; }
+#studio-student #studio-live > div {
+    grid-area: 2 / 1 / 3 / -1;
+    overflow: auto;
+    padding: 6px;
+    margin-inline: -6px;
+}
+#studio-student :is(.fv-bar input[type=range], .fl-plant-parts button):focus-visible { outline-offset: -3px; }
 #studio-outline .studio-image-description { display: none; }
 #studio-student .studio-image-description {
     border-block-start: 1px solid var(--stem-border);
@@ -266,9 +283,8 @@
     max-width: 100%;
     box-sizing: border-box;
 }
-#studio-student #studio-live h3 { margin-bottom: 1rem; }
 #studio-preview-body .studio-question-preview { clear: both; }
-#studio-student > p { color: var(--stem-quiet); font-size: .9rem; margin-bottom: 0; }
+#studio-student > p { grid-column: 1 / -1; grid-row: 3; color: var(--stem-quiet); font-size: .9rem; margin: 0; }
 
 @media (min-width: 931px) {
     #studio-draft .studio-authoring-layout:has(#studio-outline:not([hidden])) {

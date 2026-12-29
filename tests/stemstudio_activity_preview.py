@@ -3,6 +3,7 @@
 Run in the disposable app with PHP_BIN=php python3 -B tests/stemstudio_activity_preview.py.
 The figure views fixture uses temporary links in assessment/qimages.
 """
+from copy import deepcopy
 from hashlib import sha256
 import json
 import os
@@ -44,7 +45,8 @@ def exercise(browser, html, item, check, images, fail=False):
     page.route('https://studio.test/assessment/qimages/*.png', lambda route:
                route.fulfill(path=images[Path(urlsplit(route.request.url).path).stem]))
     if fail:
-        page.route('**/figureviews.js?*', lambda route: route.abort())
+        asset = 'plantcell/parts.json' if item['type'] == 'plantcell' else 'figureviews.js?*'
+        page.route('**/' + asset, lambda route: route.abort())
     studio.open()
     page.locator('#studio-preview-question').press('Enter')
     modal = page.locator('#studio-student')
@@ -89,10 +91,69 @@ def exercise(browser, html, item, check, images, fail=False):
     assert modal.evaluate('el => el.scrollWidth <= el.clientWidth + 1')
     if not fail:
         assert answer.bounding_box()['height'] >= 44
+    # Scrolling the preview must never put its prompt underneath the exit.
+    panel = modal.locator('#studio-live > div')
+    panel.evaluate('el => el.scrollTop = el.scrollHeight')
+    assert button('Back to editing').evaluate("""el => el.getBoundingClientRect().bottom <=
+        document.querySelector('#studio-live > div').getBoundingClientRect().top + 1""")
+    assert panel.evaluate('el => el.scrollWidth <= el.clientWidth + 1')
     assert modal.locator('script').count() == 0
     page.keyboard.press('Escape')
     expect(modal).to_be_hidden()
     assert studio.revision == 1 and not prevents_unload(page)
+    if not fail:
+        page.locator('#studio-check').press('Enter')
+        add = page.locator('#studio-publish')
+        if item['type'] == 'plantcell':
+            expect(add).to_be_enabled()
+        else:
+            # The historic target and the byte-identical leaf upload in the
+            # native fixtures contain printed grading notes. Keep the saved
+            # artwork visible for repair, but block adding it to a class.
+            notice = page.locator('#studio-activity-review')
+            expect(notice).to_contain_text('has answer labels enabled')
+            page.locator('#studio-review-all').press('Enter')
+            expect(notice).to_be_focused()
+            expect(add).to_be_disabled()
+        assert studio.revision == 1 and studio.document['questions'] == [item]
+    studio.close()
+
+
+def picture_review(browser, html, item):
+    # Stand in for a local upload with the existing unmarked waves fixture.
+    picture = ROOT / 'img/quickscience/waves.png'
+    local = deepcopy(item)
+    local['targetImage']['id'] = 'studio-' + sha256(picture.read_bytes()).hexdigest()
+    studio = Studio(browser, html, 360, {'title': 'Activity', 'questions': [local]})
+    page = studio.page
+    page.route('https://studio.test/assessment/qimages/*.png', lambda route: route.fulfill(path=picture))
+    studio.open()
+    check = page.locator('#studio-check')
+    add = page.locator('#studio-publish')
+    review = page.get_by_label('I checked the activity pictures for visible answers and teacher notes.', exact=True)
+    check.press('Enter')
+    expect(review).to_be_visible()
+    expect(add).to_be_disabled()
+    review.press('Space')
+    expect(add).to_be_enabled()
+    page.keyboard.press('Tab')
+    expect(add).to_be_focused()
+    review.uncheck()
+    expect(add).to_be_disabled()
+    review.check()
+    check.press('Enter')
+    expect(review).to_be_visible()
+    expect(review).not_to_be_checked()
+    expect(add).to_be_disabled()
+    review.check()
+    page.locator('#studio-draft-title').fill('Activity 2')
+    expect(review).to_have_count(0)
+    expect(add).to_be_disabled()
+    page.route('**/vershion.lock.json?*', lambda route: route.abort())
+    check.press('Enter')
+    expect(page.locator('#studio-activity-review')).to_contain_text('Could not check activity pictures')
+    expect(add).to_be_disabled()
+    assert studio.document['questions'] == [local]
     studio.close()
 
 
@@ -105,6 +166,8 @@ if __name__ == '__main__':
     with sync_playwright() as pw, pw.chromium.launch() as browser:
         for item, check in examples():
             exercise(browser, template, item, check, images)
-            if item['type'] == 'figureviews' and not item.get('slider'):
+            if item['type'] in ('figureviews', 'plantcell') and not item.get('slider'):
                 exercise(browser, template, item, check, images, fail=True)
+            if item['type'] == 'figuretarget':
+                picture_review(browser, template, item)
             print(item['type'], 'slider' if item.get('slider') else '', 'preview passed')

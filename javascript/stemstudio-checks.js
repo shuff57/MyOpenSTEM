@@ -25,6 +25,7 @@ export function draftChecks({byId, state, navigation, node, renderEngineCheck}) 
         note.classList.remove('studio-error');
         next.hidden = review.hidden = true;
         review.onclick = null;
+        byId('activity-review')?.remove();
         preview.replaceChildren();
         byId('publish').disabled = byId('save-library').disabled = byId('repair').disabled = true;
     }
@@ -79,8 +80,9 @@ export function draftChecks({byId, state, navigation, node, renderEngineCheck}) 
         review.onclick = () => {
             details.open = true;
             renderAll();
-            summary.focus({preventScroll:true});
-            summary.scrollIntoView({block:'start'});
+            const target = byId('activity-review') || summary;
+            target.focus({preventScroll:true});
+            target.scrollIntoView({block:'start'});
         };
         // Large drafts should only lay out the full review on request.
         details.ontoggle = renderAll;

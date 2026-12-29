@@ -142,7 +142,7 @@ def draft(page, out):
     toggle.press('Enter')
     expect(explanation).to_be_hidden()
     assert view.locator('input:visible').first.bounding_box()['height'] >= 44
-    view.evaluate('el => el.scrollTop = 0')
+    view.locator('#studio-live > div').evaluate('el => el.scrollTop = 0')
     view.screenshot(path=out / 'student-phone.png')
     view.get_by_role('button', name='Zoom in', exact=True).press('Enter')
     viewer = view.get_by_role('region', name='Figure preview', exact=True)
@@ -155,7 +155,7 @@ def draft(page, out):
     page.wait_for_function("x => document.querySelector('#studio-student .studio-figure-window').scrollLeft < x", arg=initial)
     viewer.evaluate('el => el.scrollTo(0, 0)')
     assert viewer.evaluate('el => el.scrollHeight <= el.clientHeight + 1')
-    view.evaluate('el => el.scrollTop = 0')
+    view.locator('#studio-live > div').evaluate('el => el.scrollTop = 0')
     view.screenshot(path=out / 'student-zoom.png')
     view.get_by_role('button', name='Fit figure', exact=True).press('Enter')
     expect(view.locator('.studio-pan-help')).to_be_hidden()

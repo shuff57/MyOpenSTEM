@@ -2,13 +2,13 @@
 
 import {worksheetStudio} from './stemworksheet.js?v=10';
 import {optionalScoring} from './stemstudio-optional.js?v=1';
-import {activityTools,isActivity} from './stemstudio-activities.js?v=5';
+import {activityTools,isActivity,reviewActivityPictures} from './stemstudio-activities.js?v=6';
 import {progressText,reviewMessage} from './stemstudio-review.js?v=2';
 import {costLabels, importCounter} from './stemstudio-cost.js?v=4';
-import {draftSession} from './stemstudio-session.js?v=10';
+import {draftSession} from './stemstudio-session.js?v=11';
 import {draftRecovery} from './stemstudio-recovery.js?v=5';
 import {builder} from './stemstudio-builder.js?v=49';
-import {draftChecks} from './stemstudio-checks.js?v=2';
+import {draftChecks} from './stemstudio-checks.js?v=3';
 import {draftNavigation} from './stemstudio-navigation.js?v=6';
 
 (() => {
@@ -559,6 +559,8 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
         });
         byId('repair').disabled = !draftReady || !hasErrors || manualReview || state.draft.questions.length > 10;
         byId('publish').disabled = hasErrors || Boolean(state.draft.published) || session.conflict();
+        if (!byId('publish').disabled) reviewActivityPictures({questions:state.draft.questions,
+            tools:editor.worksheetFigures,root,byId,node,field,conflict:session.conflict});
         byId('save-library').disabled = hasErrors;
     }
 

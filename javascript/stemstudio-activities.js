@@ -4,6 +4,64 @@ const parts = {vacuole:'Central vacuole',chloroplast:'Chloroplast',nucleus:'Nucl
 const text = (s, max) => typeof s === 'string' && s.trim() && s.length <= max;
 export const isActivity = item => ['plantcell','figureviews','figuretarget'].includes(item?.type);
 
+// A target's grading coordinates belong to its exact pixels. Never silently
+// replace a saved picture to remove labels. Detect original catalog images
+// (including byte-identical uploads) and ask about other local pictures.
+export async function reviewActivityPictures({questions, tools, root, byId, node, field, conflict}) {
+    const pictures = [];
+    questions.forEach((item,index) => {
+        if (item.type === 'figuretarget') pictures.push({id:item.targetImage.id,index});
+        if (item.type === 'figureviews') item.views.forEach((view,i) => pictures.push({id:view.id,index,choice:i+1}));
+    });
+    if (!pictures.length) return;
+    const add = byId('publish');
+    add.disabled = true;
+    const notice = node('div');
+    notice.id = 'studio-activity-review';
+    notice.tabIndex = -1;
+    byId('checked-actions').before(notice);
+    byId('check-note').textContent += ' Review activity pictures before adding the draft.';
+    const note = node('p','Checking activity pictures…',notice);
+    note.setAttribute('role','status');
+    try {
+        const [catalog,lock] = await Promise.all([tools.load(),
+            fetch(root.dataset.root + '/img/studio/vershion.lock.json?v=' + root.dataset.catalogVersion)
+                .then(response => response.ok ? response.json() : null)]);
+        if (!notice.isConnected) return;
+        if (!lock?.retained || !lock.source?.contract || lock.source.contract !== catalog.vershion?.contract) throw new Error();
+        const sources = new Map();
+        for (const [name,asset] of Object.entries(catalog.figureImages)) {
+            sources.set(name,name);
+            sources.set(asset,name);
+            sources.set('studio-'+asset.slice(3),name);
+        }
+        for (const [name,digest] of Object.entries(lock.retained)) sources.set('studio-'+digest,name);
+        const unsafe = pictures.find(({id}) => {
+            const name = sources.get(id);
+            if (!name) return false;
+            const params = catalog.figures[name]?.[3];
+            return !params || Object.keys(tools.studentEdits(name,params)).length;
+        });
+        if (unsafe) {
+            note.className = 'studio-error';
+            note.textContent = 'Question '+(unsafe.index+1)+(unsafe.choice ? ', figure '+unsafe.choice : '')+
+                ' has answer labels enabled. The draft is unchanged. '+(unsafe.choice ?
+                'Import a new comparison with student pictures before adding it to the assignment.' :
+                'Hide answers on a copy of the original picture, then place the target again on that copy.');
+            return;
+        }
+        const numbers = [...new Set(pictures.map(({index}) => index+1))];
+        note.textContent = 'Review the pictures and descriptions at full size in '+(numbers.length===1 ? 'question ' : 'questions ')+
+            numbers.join(', ')+'. Check the small print below each drawing for grading notes.';
+        field(notice,'I checked the activity pictures for visible answers and teacher notes.',false,checked => {
+            if (notice.isConnected) add.disabled = !checked || conflict();
+        },{type:'checkbox'});
+    } catch {
+        note.className = 'studio-error';
+        note.textContent = 'Could not check activity pictures against the library. Reload the matching figure library and check the draft again.';
+    }
+}
+
 const hasFields = (value, fields) => value && typeof value === 'object' && !Array.isArray(value) &&
     Object.keys(value).length === fields.length && fields.every(field=>Object.hasOwn(value, field));
 
