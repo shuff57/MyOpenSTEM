@@ -5,7 +5,7 @@ from http.client import HTTPConnection
 import unittest
 from unittest.mock import patch
 
-from authoring_preflight import ENGINE as ENABLED, GateFixture, TOOLS, brief, preflight, question
+from authoring_preflight import ENGINE as ENABLED, BOOK, GateFixture, TOOLS, batch, brief, preflight, question
 import seed_review
 import review_stack
 
@@ -87,7 +87,7 @@ class LocalSeedTest(GateFixture):
     @unittest.skipUnless(ENABLED, 'use --engine and locally available PHP/MySQL images')
     def test_disjoint_samples_reviewed_together(self):
         first = self.selected('10.1:examples,tins,problems')
-        second = self.selected('10.2:problems')
+        second = batch.prepare(self.root, 'demo', {'10.2': ['problems']}, BOOK['book'], 'Section-specific credit', 4)[0]
         self.write_fixtures(first)
         self.write_fixtures(second)
         works, identity, _ = seed_review.selection([second, first])
@@ -97,6 +97,10 @@ class LocalSeedTest(GateFixture):
             self.assertEqual(result['assignments'], {'10.1 Examples and Try It Now': 2,
                                                     '10.1 Problem Set': 2, '10.2 Problem Set': 2})
             self.assertEqual(result['questions'], 6)
+            self.assertEqual(self.query("SELECT COUNT(*) FROM imas_questionset WHERE license=4 AND "
+                                        "otherattribution='Section-specific credit'"), '2')
+            self.assertEqual(self.query("SELECT COUNT(*) FROM imas_questionset WHERE license=0 AND "
+                                        "otherattribution LIKE 'Synthetic attribution%'"), '4')
             self.assertTrue(seed_review.password_path(works, identity).is_file())
             self.assertIn('labeled', self.invoke('sh', TOOLS / 'seed.sh', second).stderr)
             self.assertEqual(self.query('SELECT COUNT(*) FROM imas_questions'), '6')
@@ -108,6 +112,8 @@ class LocalSeedTest(GateFixture):
             self.assertEqual(self.query('SELECT itemorder FROM imas_courses WHERE id=' + str(result['cid'])), current)
             (self.root / 'removed.q').rename(target)
             self.assertEqual(json.loads(self.invoke('sh', TOOLS / 'seed.sh', first, second, ok=True).stdout), result)
+            self.assertEqual(self.query("SELECT COUNT(*) FROM imas_questionset WHERE license=4 AND "
+                                        "otherattribution='Section-specific credit'"), '2')
             self.cleared.pop()
             self.publish_fixture()
             self.assertIn('no explicit', self.invoke('sh', TOOLS / 'seed.sh', first, second).stderr)

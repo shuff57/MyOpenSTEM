@@ -53,8 +53,9 @@ list in a second terminal. Set `APP` to the printed container ID.
 REVIEW_APP="$APP" sh authoring/tools/seed.sh "$W" "$W2"
 ```
 
-Each directory must have its own matching signed components, title, attribution and
-license. The split directories remain separate. Supplying the list in a different order
+Each directory must have its own matching signed components and the same book title
+and chapter. Each question keeps its own workspace's attribution and license. The
+split directories remain separate. Supplying the list in a different order
 has no effect. The seeder rejects overlaps, mismatched revisions, a different list and
 any update that would hide previously visible items. Use a new disposable stack for a
 different selection. A hold on one directory blocks that combined request. Current

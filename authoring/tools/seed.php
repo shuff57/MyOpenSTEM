@@ -118,6 +118,11 @@ $sets = $kept = $helps = [];
 $previous = $book['text_gate']['previous'] ?? [];
 $digests = [];
 foreach ($questions as $id => $q) {
+    $credit = $managed ? ($book['text_gate']['credits'][$id] ?? []) : $book;
+    if ($managed && (!is_int($credit['license'] ?? null) || $credit['license'] < 0 || $credit['license'] > 5
+            || !is_string($credit['attribution'] ?? null) || trim($credit['attribution']) === '')) {
+        throw new RuntimeException('HOLD: missing per-question attribution or license');
+    }
     $row = ['description' => $q['TITLE'], 'qtype' => $q['TYPE'], 'control' => $q['CONTROL'], 'qtext' => $q['QTEXT'],
         'solution' => $q['SOLUTION'], 'solutionopts' => $q['solutionopts'], 'extref' => $q['extref']];
     $qsid = (int)one('SELECT id FROM imas_questionset WHERE uniqueid=?', [seedUid($book, $id)]);
@@ -127,11 +132,11 @@ foreach ($questions as $id => $q) {
         $kept[] = $id;
     } else if ($qsid) {
         $DBH->prepare('UPDATE imas_questionset SET description=?,qtype=?,control=?,qtext=?,solution=?,solutionopts=?,extref=?,license=?,otherattribution=?,adddate=?,lastmoddate=?,deleted=0 WHERE id=?')
-            ->execute([...array_values($row), $book['license'] ?? 3, $book['attribution'], $now, $now, $qsid]);
+            ->execute([...array_values($row), $credit['license'] ?? 3, $credit['attribution'], $now, $now, $qsid]);
     } else {
         $qsid = ins('imas_questionset', $row + ['uniqueid' => seedUid($book, $id), 'adddate' => $now, 'lastmoddate' => $now, 'ownerid' => $owner,
-            'author' => 'MyOpenSTEM', 'userights' => 0, 'license' => $book['license'] ?? 3, 'qcontrol' => '', 'answer' => '',
-            'ancestors' => '', 'ancestorauthors' => '', 'otherattribution' => $book['attribution'], 'isrand' => 1, 'deleted' => 0]);
+            'author' => 'MyOpenSTEM', 'userights' => 0, 'license' => $credit['license'] ?? 3, 'qcontrol' => '', 'answer' => '',
+            'ancestors' => '', 'ancestorauthors' => '', 'otherattribution' => $credit['attribution'], 'isrand' => 1, 'deleted' => 0]);
     }
     if ($managed && (!$keep || isset($previous[$id]))) {
         $digests[$id] = $keep ? $previous[$id] : reviewRowDigest($qsid);

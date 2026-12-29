@@ -65,8 +65,8 @@ def selection(works):
         preflight.require(identity, 'use seed.sh for an ordinary unmanaged workspace')
         config = preflight.read_json(work / 'book.json')
         gate = config.pop('text_gate')
-        preflight.require(settings is None or settings == config,
-                          'review together only one chapter with matching title, attribution and license')
+        preflight.require(settings is None or all(settings[k] == config[k] for k in ('slug', 'book', 'chapter')),
+                          'review together only one chapter with matching book title and slug')
         settings = config
         for section, evidence in gate['sections'].items():
             source = {k: v for k, v in evidence.items() if k != 'components'}
@@ -95,11 +95,12 @@ def document_order(works):
 
 def stage_inputs(works, settings, identity, prior=None):
     """Join disjoint samples in memory. Keep each SOURCE header. No keys, proofs or passwords outside the app."""
-    files = {}
+    files, credits = {}, {}
     rows = []
     seen = set()
     positions = document_order(works) if len(works) > 1 else None
     for work in works:
+        config = preflight.read_json(work / 'book.json')
         for line in (work / 'manifest.tsv').read_text(encoding='utf-8').splitlines():
             ident = line.split('\t', 1)[0]
             preflight.require(ident not in seen, f'duplicate review ID {ident}')
@@ -108,9 +109,11 @@ def stage_inputs(works, settings, identity, prior=None):
             path = work / 'q' / (ident + '.q')
             if path.exists():
                 files['q/' + path.name] = preflight.current_bytes(path, 'native question')
+                credits[ident] = dict(attribution=config['attribution'], license=config['license'])
     preflight.require(files, 'no native questions to seed')
     preflight.require(positions is None or set(positions) == seen, 'inconsistent combined manifest coverage')
-    files['book.json'] = batch.as_json(dict(settings, text_gate=dict(binding=identity, previous=prior or {})))
+    files['book.json'] = batch.as_json(dict(settings, text_gate=dict(binding=identity, previous=prior or {},
+                                                                     credits=credits)))
     files['manifest.tsv'] = ''.join(row[-1] + '\n' for row in sorted(rows)).encode()
     payload = hashlib.sha256()
     data = io.BytesIO()
