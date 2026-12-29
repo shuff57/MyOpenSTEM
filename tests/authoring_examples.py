@@ -17,6 +17,7 @@ FORMATS = {'number': 'Number', 'multans': 'Select all that apply', 'multipart': 
 # Only fill in the context the writer supplies. Keep the named guide blocks intact.
 SETUP = {
     'response-tools': '', 'balance': '', 'geometry': '', 'piston': '',
+    'solubility': '', 'dilution': '', 'reagent': '', 'buret': '', 'indicator': '',
     'statistic': '$tailIndex = 1\n$mean = 103\n$mu0 = 100\n$n = 25\n$sigma = 10',
     'df': '$anstypes = array("number","number")\n$answer = array(15,1.753)\n$abstolerance = array(0.5,0.0005)',
     'planning': '$anstypes = array("number")\n$level = 95\n$sigma = 10\n$goal = 2',
@@ -73,7 +74,8 @@ def writer_examples():
             blocks[field][name] = code
     assert blocks['qtext'].keys() == SETUP.keys()
     assert blocks['control'].keys() == {'statistic', 'planning', 'counts', 'sampling', 'grouped', 'link', 'coverage', 'response-tools',
-                                         'balance', 'geometry', 'piston'}
+                                         'balance', 'geometry', 'piston', 'solubility', 'dilution',
+                                         'reagent', 'buret', 'indicator'}
     for name, setup in SETUP.items():
         control = setup + '\n' + blocks['control'].get(name, '')
         yield 'writer-' + name, 'multipart', control, blocks['qtext'][name]
@@ -110,6 +112,11 @@ def check_markup(name, qtype, control, prompt):
     selectors = {
         'balance': "div[@class='stem-chem'][@data-kind='balance'][@data-equation]",
         'geometry': "div[@class='stem-chem'][@data-kind='geometry'][@data-model='build']",
+        'solubility': "div[@class='stem-chem'][@data-kind='solubility'][@data-temperatures]",
+        'dilution': "div[@class='stem-chem'][@data-kind='dilution'][@data-mark]",
+        'reagent': "div[@class='stem-chem'][@data-kind='reagent'][@data-reagent]",
+        'buret': "div[@class='stem-chem'][@data-kind='buret'][@data-initial]",
+        'indicator': "div[@class='stem-chem'][@data-kind='indicator'][@data-observations]",
         'piston': "div[@class='stem-chem'][@data-kind='piston']/div[@class='stem-axis'][@data-step]",
         'response-tools': "div[@class='stem-responses']/p/span[@class='stem-entry'][@data-mode='probability']",
         'interval': "div[@class='stem-interval'][@data-step]",
@@ -196,7 +203,9 @@ def grade(examples):
         subprocess.run(['sh', ROOT / 'authoring/tools/check.sh', work, '--blind'], check=True)
         keys = (work / 'review/keys.txt').read_text(encoding='utf-8')
         check_teacher_results(keys)
-        for name, expected in [('balance', [2, 1, 2]), ('geometry', [3, 1, 4]), ('piston', [3])]:
+        for name, expected in [('balance', [2, 1, 2]), ('geometry', [3, 1, 4]), ('piston', [3]),
+                               ('solubility', [24, 10, 14]), ('dilution', [50, 200]),
+                               ('reagent', [15]), ('buret', [12.54, 12.52])]:
             assert [float(row.split('|')[-1]) for row in keys.splitlines()
                     if row.startswith('writer-' + name + '|')] == expected
         assert [float(line.split('|')[-1]) for line in keys.splitlines()

@@ -120,6 +120,24 @@ def question(page, root, fixture, html, prompt, layout, case):
         page.locator('.sc-surface').press('ArrowUp')
         assert fields.input_value() == '0.01', case
         assert page.locator('.stem-editor').is_visible(), case
+    if page.locator('.sc-lab-surface').count():
+        slider = page.get_by_role('slider')
+        assert slider.get_attribute('aria-orientation') == 'vertical', case
+        assert slider.get_attribute('aria-valuetext') == 'Unset', case
+        if numbers > 1:
+            page.locator('.sc-stage').last.press('Space')
+        slider.press('Home')
+        assert float(fields.last.input_value()) == 0, case
+        slider.press('ArrowUp')
+        assert float(fields.last.input_value()) > 0, case
+        if numbers > 1:
+            assert fields.first.input_value() == '', case
+        slider.press('Delete')
+        assert fields.last.input_value() == '', case
+    if page.locator('.sc-moment').count():
+        page.locator('.sc-moment').last.press('Space')
+        selected = fields.evaluate_all('els => els.filter(e => e.checked).map(e => e.labels[0].textContent.trim())')
+        assert selected == ['C'], case
     if page.locator('.stem-responses').count():
         entry = page.locator('.stem-entry[data-mode=probability]')
         field = entry.locator('input.text')

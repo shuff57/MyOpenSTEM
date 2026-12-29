@@ -1,7 +1,7 @@
 <?php
 // Check the rendered field order and per-version metadata needed by
 // stemchemistry.js. The ordinary answer key and score still belong to check.php.
-function chemistryError(DOMXPath $xp, DOMElement $g, array $types): ?string {
+function chemistryError(DOMXPath $xp, DOMElement $g, array $types, array $key, callable $score): ?string {
     $nested = '*[contains(concat(" ", normalize-space(@class), " "), " stem-chem ")]';
     if ($g->tagName !== 'div' || $xp->query("ancestor::$nested | .//$nested", $g)->length) {
         return 'use a separate div.stem-chem around each model';
@@ -94,6 +94,84 @@ function chemistryError(DOMXPath $xp, DOMElement $g, array $types): ?string {
                     'directions' => $numbers === 2 && count($centers) === 1,
                     default => false
                 };
+            break;
+        case 'indicator':
+            $moments = $labels('labels');
+            $colors = $labels('colors');
+            $printed = [];
+            foreach ($xp->query('.//label[@for]', $g) as $label) {
+                $printed[] = trim($label->textContent);
+            }
+            sort($printed);
+            sort($moments);
+            $valid = $radios === $fields->length && count($groups) === 1 && $radios >= 2 && $radios <= 6
+                && count(array_unique($moments)) === $radios && $printed === $moments
+                && count($labels('observations')) === $radios && count($colors) === $radios
+                && !array_diff($colors, ['clear', 'pink', 'deep-pink', 'pink-flash', 'blue', 'blue-flash']);
+            break;
+        case 'solubility':
+        case 'dilution':
+        case 'reagent':
+        case 'buret':
+            // One independent choice (e.g. the solution state) can sit between two measurements.
+            $mode = $g->getAttribute('data-mode');
+            $valid = $plain || ($numbers === 2 && $numbers + $radios === $fields->length
+                && $radios >= 2 && count($groups) === 1 && in_array($mode, ['capacity', 'seed', 'mix'], true));
+            if (!$valid) {
+                break;
+            }
+            $precision = $g->getAttribute('data-precision');
+            if ($kind === 'solubility') {
+                $precision = '0';
+                $temps = plotNumbers($g, 'data-temperatures');
+                $valid = plotValue($g, 'data-water') > 0 && in_array($mode, ['capacity', 'split', 'seed', 'cooling'], true)
+                    && ($mode === 'cooling' ? $numbers === 3 && count($temps) === 2 && $temps[0] > $temps[1]
+                        : $numbers === 2 && plotValue($g, 'data-added') !== null && plotValue($g, 'data-added') >= 0);
+            } elseif ($kind === 'buret') {
+                $precision = '2';
+                $starts = plotNumbers($g, 'data-initial');
+                $ends = plotNumbers($g, 'data-final');
+                $valid = $plain && $numbers <= 6 && count($starts) === $numbers && count($ends) === $numbers;
+                for ($i = 0; $valid && $i < $numbers; $i++) {
+                    $valid = $starts[$i] >= 0 && $starts[$i] <= $ends[$i] && $ends[$i] <= 50;
+                }
+            } elseif ($kind === 'reagent') {
+                $valid = $plain && $numbers === 1 && $labels('reagent') && plotValue($g, 'data-sample') > 0;
+            } else {
+                $volume = static function ($k) use ($g) {
+                    $s = $g->getAttribute("data-$k");
+                    return preg_match('/^[0-9]+(?:\.[0-9]+)? (?:mL|L)$/D', $s) && (float)$s > 0;
+                };
+                $valid = in_array($mode, ['stock', 'final', 'mix', 'water'], true)
+                    && in_array($g->getAttribute('data-unit'), ['mL', 'L'], true)
+                    && $numbers === ($mode === 'mix' ? 2 : 1)
+                    && ($mode === 'final' || $volume('mark'))
+                    && (!in_array($mode, ['final', 'water'], true) || $volume('stock'));
+            }
+            if (!$valid || !preg_match('/^[0-6]$/D', $precision)) {
+                $valid = false;
+                break;
+            }
+            foreach ($fields as $field) {
+                if ($field->getAttribute('type') !== 'text') {
+                    continue;
+                }
+                $axis = $xp->query('ancestor::div[contains(concat(" ", normalize-space(@class), " "), " stem-axis ")]',
+                    $field)->item(0);
+                $hi = match ($kind) {
+                    'buret' => 50,
+                    'solubility' => plotValue($g, 'data-max'),
+                    default => plotValue($axis ?? $g, 'data-max')
+                };
+                $name = $field->getAttribute('name');
+                $i = $name === 'qn0' ? 0 : (int)substr($name, 2) - 1000;
+                $value = trim($key[$i][$name] ?? '', '`');
+                if (!($hi > 0) || $hi > 1000000 || abs(round($hi, (int)$precision) - $hi) > 1e-9
+                    || !is_numeric($value) || $value < 0 || $value > $hi
+                    || ($score($i, [$name => number_format((float)$value, (int)$precision, '.', '')]) ?? 0) < 0.999) {
+                    return "stem-chem $kind needs a reachable scale and precision for part " . ($i + 1);
+                }
+            }
             break;
         case 'pressure':
             $units = $labels('units');

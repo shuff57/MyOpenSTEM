@@ -5,7 +5,7 @@
 | `writing.md` | writing any question |
 | `guided-practice.md` | add hints, feedback on a previous try, lesson links or a worked solution using the student's values |
 | `answer-controls.md` | add a scale or step buttons to a single field, compare choices or navigate empty worksheet cells |
-| `chemistry.md` | balance an equation, explore ions, edit a Lewis structure, rotate a molecule or submit a gas reading |
+| `chemistry.md` | balance an equation, explore ions, edit a Lewis structure, rotate a molecule, submit a gas reading, model solubility or dilution, set a reagent volume, read burets or choose a titration end point |
 | `options.md` | the answer is picked from options |
 | `types/number.md` | the answer is a number (`number`, `calculated`) |
 | `types/numfunc.md` | an algebraic expression or equation may have equivalent forms |

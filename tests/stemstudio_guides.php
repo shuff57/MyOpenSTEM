@@ -37,7 +37,11 @@ foreach (['confidence intervals', 'interval coverage', "sampling\ndistributions"
 
 $chemistry = stemStudioGuideSections(stemStudioGuide('chemistry'), ['App fields']);
 checkGuide($chemistry !== '' && !str_contains($chemistry, '$answerbox'), 'Expected plain chemistry drafting rules');
-foreach (['Lewis structures', 'VSEPR', 'ideal gas law', 'net ionic equation', 'manometer', 'bonded lone pairs'] as $topic) {
+foreach (['solubility', 'reagent', 'buret', 'indicator', 'stock'] as $term) {
+    checkGuide(str_contains($chemistry, $term), "Missing chemistry guidance for $term");
+}
+foreach (['Lewis structures', 'VSEPR', 'ideal gas law', 'net ionic equation', 'manometer', 'bonded lone pairs',
+          'solubility', 'stock solution', 'burette', 'indicator endpoint', 'reagent volume'] as $topic) {
     $draft = stemStudioGenerateDraft($topic, 1);
     checkGuide($draft['instruction'] === $plain . "\n\nChemistry rules:\n" . $chemistry, "Wrong guide for $topic");
 }

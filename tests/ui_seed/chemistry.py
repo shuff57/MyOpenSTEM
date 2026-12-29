@@ -80,12 +80,36 @@ def fixture():
             {choices(43, ['Atom count', 'Term count'], 'checkbox')}
           </fieldset>
         </div>
+        <div class="stem-chem" data-kind="solubility" data-mode="cooling" data-temperatures="70|25"
+             data-water="200" data-max="120" id="cooling">{number(44)} {number(45)} {number(46)}</div>
+        <div class="stem-chem" data-kind="solubility" data-mode="split" id="split"
+             data-added="20" data-water="125" data-max="30">{number(47)} {number(48)}</div>
+        <div class="stem-chem" data-kind="dilution" data-mode="mix" data-unit="L" id="mix"
+             data-mark="500 mL" data-precision="4" data-max="1">
+          <div class="stem-axis" data-min="0" data-max="0.25" data-step="0.0001"
+               data-precision="4">{number(49)}</div>
+          {choices(50, ['Add slowly', 'Mix at once'])}
+          {number(51)}
+        </div>
+        <div class="stem-chem" data-kind="reagent" data-sample="25.0" data-reagent="NaOH"
+             data-precision="2" data-max="40" id="reagent">{number(52)}</div>
+        <div class="stem-chem" data-kind="buret" data-initial="0.65|1.92" data-final="20.33|21.50"
+             id="buret">{number(53)} {number(54)}</div>
+        <div class="stem-chem" data-kind="indicator" data-labels="Start|Later|Last" id="moments"
+             data-colors="clear|blue-flash|blue" data-observations="Clear|Blue fades|Blue stays">
+          {choices(55, ['Last', 'Start', 'Later'])}
+        </div>
         <div id="invalid">
           <div class="stem-chem" data-kind="balance" data-equation="Fe( → Fe">{number(36)} {number(37)}</div>
           <div class="stem-chem" data-kind="balance" data-equation="C + O₂ → CO₂">{number(38)}</div>
           <div class="stem-chem" data-kind="pressure" data-units="atm|km">{number(39)} {number(40)}</div>
           <div class="stem-chem" data-kind="constructor">{number(41)}</div>
           <div class="stem-chem" data-kind="lewis" data-atoms="C|O">{number(42)}</div>
+          <div class="stem-chem" data-kind="buret" data-initial="12" data-final="4">{number(56)}</div>
+          <div class="stem-chem" data-kind="indicator" data-labels="A|B" data-colors="clear|pink"
+               data-observations="Clear|Pink">{choices(57, ['A', 'C'])}</div>
+          <div class="stem-chem" data-kind="dilution" data-mode="final" data-stock="20 mL"
+               data-unit="mL" data-precision="2">{number(58)}</div>
         </div>
       </div>"""
 
@@ -244,6 +268,107 @@ def gases(page):
     expect(samples.locator('.sc-surface')).to_have_attribute('aria-valuetext', '5.5 psi')
 
 
+def aqueous(page):
+    cooling = page.locator('#cooling')
+    scale = cooling.get_by_role('slider')
+    expect(scale).to_have_attribute('aria-valuetext', 'Unset')
+    cooling.locator('.sc-stage').last.press('Enter')
+    scale.press('Home')
+    assert values(cooling) == ['', '', '0']
+    scale.press('ArrowRight')
+    expect(cooling.locator('.sc-warm')).to_have_count(1)
+    cooling.locator('input').first.fill('13')
+    expect(scale).to_have_attribute('aria-valuetext', '13 g')
+    scale.press('Delete')
+    assert values(cooling) == ['', '', '1']
+    split = page.locator('#split')
+    split.locator('input').last.fill('7')
+    expect(split.locator('.sc-stage').last).to_have_attribute('aria-pressed', 'true')
+    assert values(split) == ['', '7']
+
+    mix = page.locator('#mix')
+    scale = mix.locator('.sc-surface')
+    expect(mix.locator('.sc-precision')).to_have_count(1)
+    scale.press('End')
+    mix.locator('.sc-stage').last.tap()
+    scale.press('ArrowUp')
+    assert values(mix) == ['0.2500', '0.0001']
+    expect(mix.locator('input:checked')).to_have_count(0)
+    scale.press('End')
+    assert values(mix) == ['0.2500', '1.0000']
+    mix.locator('input.text').last.fill('1/3')
+    expect(scale).to_have_attribute('aria-valuetext', '1/3 L')
+    assert abs(float(scale.get_attribute('aria-valuenow')) - 1/3) < 1e-6
+    assert values(mix) == ['0.2500', '1/3']
+    mix.locator('input.text').last.fill('1.50')
+    expect(mix.locator('.sc-note')).to_contain_text('Outside')
+    assert values(mix) == ['0.2500', '1.50']
+
+    reagent = page.locator('#reagent')
+    reagent.locator('.sc-fine button').nth(1).tap()
+    assert values(reagent) == ['0.01']
+    reagent.locator('.sc-clear').tap()
+    assert values(reagent) == ['']
+
+    buret = page.locator('#buret')
+    buret.locator('.sc-stage').last.tap()
+    expect(buret.locator('svg')).to_contain_text('1.92 mL')
+    expect(buret.locator('svg')).to_contain_text('21.50 mL')
+    svg = buret.locator('svg')
+    svg.scroll_into_view_if_needed()
+    box = svg.bounding_box()
+    y = box['y'] + box['height'] / 2
+    x = box['x'] + box['width'] * .75
+    # The fixed readings cannot set an answer. A drag commits once on release.
+    page.touchscreen.tap(box['x'] + box['width'] * .2, y)
+    assert values(buret) == ['', '']
+    buret.evaluate("""el => {
+        el.dataset.changes = 0;
+        el.addEventListener('change', () => el.dataset.changes++);
+    }""")
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x, y + 18)
+    assert values(buret) == ['', '']
+    page.keyboard.press('Escape')
+    page.mouse.up()
+    expect(buret).to_have_attribute('data-changes', '0')
+    # A real moving touch can start scrolling even when a simple tap works.
+    # Exercise both cancellation and release while the SVG is being redrawn.
+    session = page.context.new_cdp_session(page)
+    try:
+        for end in ('touchCancel', 'touchEnd'):
+            for offset in (0, 15, 30, 45):
+                session.send('Input.dispatchTouchEvent', {
+                    'type': 'touchMove' if offset else 'touchStart',
+                    'touchPoints': [{'x': x, 'y': y - offset}],
+                })
+            assert values(buret) == ['', '']
+            assert float(buret.get_by_role('slider').get_attribute('aria-valuenow')) > 25
+            session.send('Input.dispatchTouchEvent', {'type': end, 'touchPoints': []})
+            if end == 'touchCancel':
+                expect(buret).to_have_attribute('data-changes', '0')
+                expect(buret.get_by_role('slider')).to_have_attribute('aria-valuetext', 'Unset')
+    finally:
+        session.detach()
+    expect(buret).to_have_attribute('data-changes', '1')
+    assert values(buret)[0] == '' and float(values(buret)[1]) > 0
+    buret.locator('input').last.evaluate('e => e.readOnly = true')
+    expect(buret.get_by_role('slider')).to_have_attribute('aria-disabled', 'true')
+    buret.get_by_role('slider').press('Delete')
+    expect(buret).to_have_attribute('data-changes', '1')
+
+    moments = page.locator('#moments')
+    tiles = moments.locator('.sc-moment')
+    tiles.last.tap()
+    expect(moments.locator('input').first).to_be_checked()
+    moments.locator('input').last.check()
+    expect(tiles.nth(1)).to_have_attribute('aria-pressed', 'true')
+    expect(tiles.last).to_have_attribute('aria-pressed', 'false')
+    moments.locator('input').first.evaluate('e => e.disabled = true')
+    expect(tiles.last).to_be_disabled()
+
+
 def run(page, path, student):
     layout = 'id="app" class="assess-player"' if student else 'class="questionwrap"'
     css = ('imascore.css', 'myopenstem-theme.css', 'myopenstem-paper.css', 'myopenstem-frame.css',
@@ -263,9 +388,9 @@ def run(page, path, student):
         form.innerHTML = html;
         return [...new FormData(form)];
     }""", fixture())
-    expect(page.locator('.sc-model')).to_have_count(17)
+    expect(page.locator('.sc-model')).to_have_count(23)
     expect(page.locator('#invalid .sc-model')).to_have_count(0)
-    expect(page.locator('#invalid input:visible')).to_have_count(7)
+    expect(page.locator('#invalid input:visible')).to_have_count(11)
     page.evaluate('window.imathasAssess.init()')
     assert page.evaluate("[...new FormData(document.querySelector('form'))]") == initial
     expect(page.locator('script[src*="stemchemistry"]')).to_have_count(1)
@@ -274,6 +399,7 @@ def run(page, path, student):
     equations(page)
     structures(page)
     gases(page)
+    aqueous(page)
     for width in (1280, 320):
         page.set_viewport_size({'width': width, 'height': 960})
         assert page.evaluate('document.documentElement.scrollWidth') <= width

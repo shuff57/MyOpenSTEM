@@ -108,7 +108,8 @@ The simulations check covers student-selected distributions, linked fields, samp
 predictions and experimental runs, probability tables, overlapping marks, relabeled outcomes,
 observations, histograms, and refitting a line. It checks that exploration leaves graded fields intact.
 The chemistry check exercises lazy loading, atom and charge counts, shuffled options, molecular rotation,
-pressure and volume inputs, locked and restored responses and ordinary-field fallback. The three
+gas and liquid measurements, independent solubility and dilution entries, fixed buret readings,
+chronological indicator choices, locked and restored responses and ordinary-field fallback. The
 [chemistry examples](../../authoring/guides/chemistry.md) also run in the authoring example tests.
 
 Run `python3 tests/authoring_tools.py` to check splitting and brief generation.

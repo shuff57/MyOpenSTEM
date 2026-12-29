@@ -105,6 +105,107 @@ Drag, tap or focus the instrument and use the arrow keys. Page Up and Page Down 
 | `contact` | Use `data-areas="2\|6"` for two given areas in mm² at equal force. Submit the first pressure divided by the second as one numeric value, from 0 through 12, with the required `stem-entry` precision. |
 | `samples` | Wrap an editable `stem-scatter` with pressure on the vertical axis. Give `data-unit` for pressure and `data-volumes` in mL in the **same order as the answer fields**. For reciprocal volume this can reverse the source table. Use steps representable to two decimals. |
 
+### Dissolving and cooling
+
+Choose **solubility** when the student predicts masses in grams. Keep the water mass fixed. The dots and diamonds illustrate dissolved and solid material. Students use the scale on the right or type an exact mass. Each box stays blank until the student acts on it.
+
+```control solubility
+$anstypes = array("number","number","number")
+$answer = array(24,10,14)
+$abstolerance = 0
+```
+
+```qtext solubility
+<p>In 100 g of water, at most 48 g of salt dissolves at 50 °C and 20 g at 10 °C. A saturated solution made with 50 g of water cools from 50 °C to 10 °C. No water evaporates. Give the masses at equilibrium in whole grams.</p>
+<div class="stem-chem" data-kind="solubility" data-mode="cooling" data-water="50" data-temperatures="50|10" data-max="40">
+  <p>Salt dissolved at 50 °C (g) $answerbox[0]</p>
+  <p>Salt dissolved at 10 °C (g) $answerbox[1]</p>
+  <p>Salt crystallized (g) $answerbox[2]</p>
+</div>
+```
+
+Use `data-water` in grams and a positive whole `data-max` that fits every response and the added mass. For `cooling` give the two temperatures in descending order in °C. For these other modes replace `data-temperatures` with `data-added`, the stated mass of solute in grams.
+
+| Mode | First mass | Second mass |
+|---|---|---|
+| `capacity` | Maximum mass that can dissolve | Additional mass that can still dissolve |
+| `split` | Dissolved mass | Solid remaining |
+| `seed` | Equilibrium capacity | New solid after seeding |
+
+### Diluting a stock solution
+
+Use `mix` when the student must work out **both** volumes. Include any assumption about additive volumes. A single answer can use `stock` for the aliquot, `water` for water added, or `final` for the final volume. Use `data-mark` for a given final volume and `data-stock` for a given aliquot. Include the printed units on those givens. Omit the unknown quantities.
+
+```control dilution
+$anstypes = array("number","number")
+$answer = array(50,200)
+$abstolerance = 0.05
+```
+
+```qtext dilution
+<p>Prepare 250.0 mL of 0.160 M solution from 0.800 M stock. Assume volumes add. Give both volumes in mL to one decimal place.</p>
+<div class="stem-chem" data-kind="dilution" data-mode="mix" data-mark="250.0 mL" data-unit="mL" data-precision="1" data-max="300">
+  <p>Stock solution (mL) $answerbox[0]</p>
+  <p>Water added (mL) $answerbox[1]</p>
+</div>
+```
+
+For dilution use `data-unit="mL"` or `data-unit="L"` for the submitted volumes. For dilution and reagent volumes use `data-precision` from 0 to 6 for the scale's decimal places. Check that one step can reach a value accepted by your tolerance. Choose a positive `data-max` suited to the apparatus, never the keyed result. If a field already has a `stem-axis`, its maximum sets that field's range. Use a zero minimum and consistent units and steps. The student can expand the extra scale for finer control.
+
+### Measuring a reagent
+
+Use one volume in mL. Keep any mole calculations and the balanced reaction outside this control. The flask shows the student's proposed reagent volume. `data-sample` is the given sample volume in mL and `data-reagent` is its partner's short formula.
+
+```control reagent
+$anstypes = array("number")
+$answer = array(15)
+$abstolerance = 0.05
+```
+
+```qtext reagent
+<p>HCl and NaOH react in a 1 to 1 mole ratio. What volume of 0.200 M NaOH neutralizes 25.00 mL of 0.120 M HCl?</p>
+<div class="stem-chem" data-kind="reagent" data-reagent="NaOH" data-sample="25.00" data-precision="1" data-max="50">
+  <p>NaOH solution in mL to one decimal place $answerbox[0]</p>
+</div>
+```
+
+### Reading a buret
+
+Use one through six pairs of readings in mL from the same version as the question. The two fixed scales increase downward from 0 to 50 mL. A separate scale records the student's delivered volume to 0.01 mL. Match each pair to one box in trial order. Keep averages, concentrations and decisions about which trials to use outside the wrapper.
+
+```control buret
+$anstypes = array("number","number")
+$answer = array(12.54,12.52)
+$abstolerance = 0.005
+```
+
+```qtext buret
+<p>Trial 1 went from 1.34 to 13.88 mL. Trial 2 went from 2.03 to 14.55 mL. Find the volume delivered in each trial to two decimal places.</p>
+<div class="stem-chem" data-kind="buret" data-initial="1.34|2.03" data-final="13.88|14.55">
+  <p>Trial 1 delivered (mL) $answerbox[0]</p>
+  <p>Trial 2 delivered (mL) $answerbox[1]</p>
+</div>
+```
+
+### Choosing the first indicator end point
+
+Give two through six chronological observations. Write out every observation in the prompt for students working without the drawing. Match `data-labels` exactly to distinct radio option labels, even if choices shuffle. Separate each list with vertical bars. Use `clear`, `pink-flash`, `pink`, `deep-pink`, `blue-flash` or `blue`. Include time or persistence in the text so color and animation are optional. Leave any explanation or teacher-graded response outside the model.
+
+```control indicator
+$anstypes = array("choices")
+$questions[0] = array("A","B","C")
+$answer = array(2)
+```
+
+```qtext indicator
+<p>The end point requires blue to remain for 30 seconds after swirling. At A the liquid is clear. At B a blue streak disappears. At C the blue remains for 30 seconds.</p>
+<div class="stem-chem" data-kind="indicator" data-labels="A|B|C" data-observations="Clear liquid|Blue disappears on swirling|Blue remains for 30 seconds" data-colors="clear|blue-flash|blue">
+  <p>Choose the first end point. $answerbox[0]</p>
+</div>
+```
+
 ## App fields
 
 For chemistry tasks draft ordinary numeric, choice and multipart fields. Keep a single submitted value for each measurement. Label the units, precision, chemical species and order explicitly. Balance whole coefficients in formula order, including ones. Use distinct fields for bond order, neighbors, central lone pairs and domain count when requested. For gas questions keep each prediction independent, including separate coefficient and exponent fields when required. Check charges, atom counts, central atoms, reciprocal-volume ordering and absolute temperatures. Keep all keys and intermediate results out of the prompt. Use the supplied draft schema. The interactive drawings are added in the HTML question editor or the book authoring workflow.
+
+For solubility, separate capacity, dissolved mass, remaining solid and crystals as requested. Keep stock, water, final and reagent volumes independent. For a buret, print the initial and final readings in trial order and ask for delivered mL to two decimal places. Ask for a mean separately. For an indicator end point, describe every observation and its persistence in time order. Give each moment a unique label and keep the written justification separate. Include only the stated givens.
