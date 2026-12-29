@@ -13,7 +13,7 @@ Open **Assessment studio → Build assignment**. Choose **Write a question** for
 
 Select an expression in a prompt and choose **Insert math**, or use the button first and type between the two backticks. For example, typing `` `x^2` `` shows a squared variable in the preview.
 
-Choose **Preview as student** (**Preview** on a phone). For a picture, check the image description as well as the drawing. **Back to editing** or Escape returns you to the editor. Answers entered in this preview are temporary.
+Choose **Preview as student** (**Preview** on a phone). For a plain picture, choose **Zoom in**, pan with a swipe or the arrow keys and choose **Fit figure** to see the whole picture again. Open **Image description for screen readers** to check that the description matches the drawing and gives no extra hints. **Back to editing** or Escape returns you to the editor. Answers entered in this preview are temporary.
 
 Use **Check draft** for the whole draft. A problem takes you to the affected question. **Next issue** visits other questions with problems. After an edit, check again. **Review questions** opens all the checked renderings and lets you go straight back to a question.
 

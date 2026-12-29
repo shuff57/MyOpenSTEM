@@ -252,7 +252,16 @@
     font-size: .94rem;
     overflow-wrap: anywhere;
 }
-#studio-student .studio-image-description strong { display: block; }
+#studio-student .studio-image-description summary {
+    cursor: pointer;
+    font-weight: 600;
+    padding-block: .65rem;
+}
+#studio-student .studio-image-description p { margin: 0; white-space: pre-line; }
+#studio-student .question:has(.studio-preview-image) :is(input[type=text],input[type=number],input:not([type])) {
+    min-height: 2.75rem;
+    font-size: 1rem;
+}
 #studio-student #studio-live h3 { margin-bottom: 1rem; }
 #studio-preview-body .studio-question-preview { clear: both; }
 #studio-student > p { color: var(--stem-quiet); font-size: .9rem; margin-bottom: 0; }
@@ -390,9 +399,15 @@
     margin-bottom: .25rem;
 }
 #studio-live .studio-figure-window.studio-enlarged img.studio-preview-image {
-    width: max(200%, 840px) !important;
+    width: max(205%, min(840px, 85dvh)) !important;
     max-width: none;
     max-height: none;
+}
+#studio-live .studio-pan-help { display: none; }
+#studio-live .studio-enlarged ~ .studio-pan-help {
+    display: inline-block;
+    margin: .25rem .35rem;
+    font-size: .9rem;
 }
 /* Spend the renderer's two spacer lines on the thumbnail in the narrow
    outline. Keep the full student rendering and interactive overlays intact. */

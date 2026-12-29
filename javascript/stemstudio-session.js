@@ -148,13 +148,17 @@ export function draftSession({state, cropSources, byId, node, button, api, rende
                             const viewer=node('div');
                             picture.replaceWith(viewer);
                             zoomControl(viewer,picture,node,button);
+                            const help=node('span','Swipe or use arrow keys to pan.',viewer);
+                            help.className='studio-pan-help';
+                            help.id='studio-pan-help';
+                            viewer.querySelector('[role=region]').setAttribute('aria-describedby',help.id);
                         }
-                        const info=document.createElement('p');
+                        // The image already has its accessible name. Keep the
+                        // teacher's text check available outside the question.
+                        const info=node('details',null,content);
                         info.className='studio-image-description';
-                        const label=document.createElement('strong');
-                        label.textContent='Image description for screen readers';
-                        info.append(label, ' ', picture.alt);
-                        content.append(info);
+                        node('summary','Image description for screen readers',info);
+                        node('p',picture.alt,info);
                     }
                 }
             } catch(error) { if (ticket===request) content.textContent=error.message; }
