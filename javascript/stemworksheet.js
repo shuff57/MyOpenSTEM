@@ -1,4 +1,4 @@
-import {renderPages} from './stemworksheet-pages.js?v=1';
+import {renderPages} from './stemworksheet-pages.js?v=2';
 import {editableContent, editedHtml, resolveMedia} from './stemworksheet-media.js?v=2';
 
 const issues = {
@@ -443,7 +443,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
             const project = await output(format);
             const fileName = baseName(project.title) + (project.label ? ' - ' + project.label : '');
             if (format === 'docx') {
-                const {studentWord} = await import('./stemworksheet-word.js?v=2');
+                const {studentWord} = await import('./stemworksheet-word.js?v=3');
                 download(await studentWord(project, root.dataset.root), fileName + ' - Student.docx');
                 return 'Student Word file downloaded. Check page flow in Word before printing.';
             }
