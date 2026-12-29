@@ -82,6 +82,8 @@ foreach (['<style>.qscope1 .x {display:none}</style><b class="x">' . $private . 
     '<script>' . $private . '</script>', '<embed src="activity">', '<iframe></iframe>', '<canvas></canvas>',
     '<input type="button" value="' . $private . '">', '<div style="filter:opacity(0)">' . $private . '</div>',
     '<span style="font-size:00px">' . $private . '</span>',
+    '<button class="drawcanvas"><img src="/img/quickscience/waves.png"></button>',
+    '<div class="drawcanvas"><img src="/img/quickscience/waves.png"></div>',
     '<div class="drawcanvas"><img src="/img/quickscience/waves.png"><input type="button" value="' . $private . '"></div>',
     '<input id="qn0"><button id="pbtn0">' . $private . '</button>',
     '<div class="studio-chart"><span class="sr-only private">' . $private . '</span><embed src="activity"></div>'] as $unprintable) {
@@ -187,4 +189,18 @@ verifyStudio(stemStudioWorksheetHtml('<input type="hidden" ' . $metadata . '>', 
     'Remove hidden inputs before looking at chart metadata');
 verifyStudio(str_contains(stemStudioWorksheetHtml('<div ' . $metadata . '></div>', origin: 'native'), 'worksheet-unsupported'),
     'An unverified chart in directions cannot promote metadata to student text');
+$previewButton = '<input id="qn0"><button class="btn" type="button" id="pbtn0">' . _('Preview') . '</button>';
+verifyStudio(str_contains(stemStudioWorksheetHtml($previewButton, origin: 'directions'), 'worksheet-unsupported'),
+    'A visible button in assignment directions is never an engine-generated equation preview');
+verifyStudio(str_contains(stemStudioWorksheetHtml(str_replace(_('Preview'), 'MARK', $previewButton), origin: 'native'),
+    'worksheet-unsupported'), 'Require the native preview label as well as adjacent IDs');
+$nativeChart = stemStudioCompileQuestion($chart, true);
+$pieRender = stemStudioRender($DBH, $nativeChart, 311, true, false);
+$unverified = '<div class="studio-chart"><div ' . $metadata . '></div></div>';
+foreach ([$unverified, '<div hidden>' . $pieRender['html'] . '</div>' . $unverified,
+    '<div hidden>' . $pieRender['html'] . '</div>'] as $case) {
+    $checked = stemStudioWorksheetHtml($case, origin: 'native', pieControl: $nativeChart['control']);
+    verifyStudio(!str_contains($checked, $private) && str_contains($checked, 'worksheet-unsupported'),
+        'Require one visible chart matching the generated sector data');
+}
 echo ($checks - $initial) . " worksheet export checks passed\n";
