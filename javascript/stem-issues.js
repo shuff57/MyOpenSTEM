@@ -1,7 +1,6 @@
 (() => {
-    const held = document.getElementById('stem-issue-template');
-    if (held) document.body.append(held.content);
-    const dialog = document.getElementById('stem-issue-dialog');
+    // The dialog is on the page only while it is open: page scripts submit and change every form they find.
+    const dialog = document.getElementById('stem-issue-template')?.content.querySelector('dialog');
     if (!dialog || typeof dialog.showModal !== 'function') return;
 
     let opener;
@@ -18,6 +17,7 @@
             if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || dialog.open) return;
             event.preventDefault();
             opener = link;
+            document.body.append(dialog);
             dialog.showModal();
         });
     });
@@ -28,6 +28,7 @@
         sent.hidden = true;
         form.hidden = false;
         error.hidden = true;
+        dialog.remove();
         opener?.focus();
     });
 
