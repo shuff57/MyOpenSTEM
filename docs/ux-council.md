@@ -364,8 +364,8 @@ a later run may reopen any of it.
 - **One action bar.** Settings, review, the picker, grading and a new assignment end in the same bar at the foot of the
   window: the button at the left edge, Undo or Skip after it, then the words. The words come last so that no button moves
   when they change.
-- **One reading width.** Lists and forms stand in a 45rem column (`--stem-reading`; header.php says which pages). The
-  gradebook, the roster and the scores by question keep the full width.
+- **One width.** Every class page is the same 60rem column (`--stem-column`), so no edge jumps between tabs; only a wide
+  table of data may go past it. A narrower column for lists and forms was tried and reversed at the owner's request.
 - **Question picker.** While building an assignment the question type leads each question's text; other columns are a
   profile setting. The rows stand under headings by type, each with its count, in the list's own order. The bar at the foot of
   the window says how many it adds. Leaving with questions checked asks first.

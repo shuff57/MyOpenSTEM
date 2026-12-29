@@ -2564,7 +2564,8 @@ def check_one_width(browser):
     context, page = open_page(browser, "laptop", "rrivera")
     ends = {}
     for path in ("/index.php", "/course/course.php?cid=1", "/course/listusers.php?cid=1", "/course/gradebook.php?cid=1",
-                 "/course/gradebook.php?cid=1&stu=6", "/course/addassessment2.php?cid=1&id=4", "/course/addquestions2.php?cid=1&aid=4"):
+                 "/course/gradebook.php?cid=1&stu=6", "/course/addassessment2.php?cid=1&id=4", "/course/addquestions2.php?cid=1&aid=4",
+                 "/course/addstudents.php?cid=1", "/assess2/gbviewassess.php?cid=1&aid=1&uid=6", "/forms.php?action=enroll"):
         go(page, path)
         ends[path] = page.evaluate("() => { const e = document.querySelector('.mainbody > .midwrapper');"
                                    " return Math.round(e.getBoundingClientRect().right - parseFloat(getComputedStyle(e).paddingRight)); }")
