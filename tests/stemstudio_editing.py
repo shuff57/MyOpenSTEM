@@ -211,6 +211,12 @@ def touch(browser, html):
     cards = p(CARDS)
     p('#studio-questions-toggle').tap()
     expect(p('#studio-find')).not_to_be_focused()
+    p('#studio-questions-picker').evaluate("""dialog => new Promise(resolve => {
+        dialog.addEventListener('close', () => resolve(), {once:true});
+        dialog.close();
+        document.getElementById('studio-questions-toggle').click();
+    })""")
+    expect(p('#studio-questions-picker #studio-order')).to_be_visible()
     p('#studio-order button').nth(2).tap()
     parts = cards.nth(2).locator('fieldset')
     parts.last.get_by_role('button', name='Move up', exact=True).tap()
@@ -580,6 +586,13 @@ def stale_preview(browser, html):
     p('#studio-preview-question').click()
     expect(p('#studio-student')).to_contain_text('Two routes')
     expect(p('#studio-student')).not_to_contain_text('Read a graph')
+    # Close and reopen within one frame, before the native close event.
+    p('#studio-student').evaluate("""dialog => new Promise(resolve => {
+        dialog.addEventListener('close', () => resolve(), {once:true});
+        dialog.close();
+        document.getElementById('studio-preview-question').click();
+    })""")
+    expect(p('#studio-student #studio-live')).to_contain_text('Two routes')
     page.keyboard.press('Escape')
     p('#studio-live-toggle').uncheck()
     expect(p('#studio-live')).to_be_hidden()

@@ -317,7 +317,11 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
         showCurrent();
     };
     byId('close-questions').onclick = () => picker.close();
-    picker.onclose = () => byId('outline').prepend(indexPanel);
+    // The browser queues the close event. Enter can reopen the dialog before
+    // that event runs, in which case its contents still belong in the dialog.
+    picker.onclose = () => {
+        if (!picker.open) byId('outline').prepend(indexPanel);
+    };
     byId('preview-question').onclick = () => {
         byId('preview-body').append(live);
         student.showModal();
@@ -325,6 +329,7 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
     };
     byId('preview-back').onclick = () => student.close();
     student.onclose = () => {
+        if (student.open) return;
         byId('outline').append(live);
         if (!byId('live-toggle').checked) preview();
         resume();
