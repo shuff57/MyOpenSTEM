@@ -198,11 +198,31 @@ class TextGateTest(GateFixture):
         row = self.add_review()
         page = Path(row['page'])
         for tail in ['<div><h2>Answer key</h2><p><b>1.</b> PRIVATE</p><table></table></div>',
+                     '<div><ol start="2"><li>Separate item</li></ol></div>',
                      '<ol start="2"><li>Separate item</li></ol>']:
             page.write_text('<main><h1>Chapter 10 Review</h1><p><b>1.</b> Prompt</p>' + tail + '</main>')
             self.pin()
             with self.assertRaisesRegex(ValueError, 'nested review|numbered list'):
                 self.selected('review-10:chapter_review')
+
+    def test_signed_labels_without_visible_tasks_are_not_questions(self):
+        row = self.rows[0]
+        for component, body, why in [
+                ('problems', '<div class="problem-set"><div class="problem">Problem 1.'
+                 '<details class="solution">PRIVATE</details></div></div>', 'only a problem number'),
+                ('problems', '<div class="problem-set"><p>10.1.1. <span style="opacity:0">PRIVATE</span></p>'
+                 '<details class="solution">PRIVATE</details></div>', 'only a problem number'),
+                ('tins', '<div class="example"><div class="example-title">Try It Now 10.1.2</div>'
+                 '<details class="solution">PRIVATE</details></div>', 'missing prompt'),
+                ('examples', '<div class="example"><h3 class="example-title">Example 10.1.1</h3>'
+                 '<p style="opacity:/* blank */.00% !important">PRIVATE</p></div>', 'missing prompt')]:
+            with self.subTest(component=component, body=body):
+                row['components'] = {component: self.decision(row, 1)}
+                Path(row['page']).write_text('<main><h1>10.1 Synthetic</h1>' + body + '</main>')
+                self.pin()
+                with self.assertRaisesRegex(ValueError, why):
+                    self.selected('10.1:' + component)
+        self.assertFalse((self.root / 'banks').exists())
 
     def semantic_fixture(self):
         """Anonymous renderer layout. Numbered rubrics exercise isolated selection and ordering."""

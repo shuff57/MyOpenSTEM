@@ -129,7 +129,8 @@ def hidden(node):
     style = re.sub(r'/\*.*?\*/', '', node.attrs.get('style') or '', flags=re.S)
     return ('hidden' in node.attrs or node.has('hidden') or
             (node.attrs.get('aria-hidden') or '').strip().lower() == 'true' or
-            re.search(r'(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*(?:hidden|collapse))\b', style, re.I))
+            re.search(r'(?:^|;)\s*(?:display\s*:\s*none\b|visibility\s*:\s*(?:hidden|collapse)\b|'
+                      r'opacity\s*:\s*(?:0+(?:\.0*)?|\.0+)%?\s*(?:!important\s*)?(?:;|$))', style, re.I))
 
 
 def answer_heading(node):
@@ -314,6 +315,9 @@ def make_item(row, nodes, kind, number, title, index, *, setup=(), answers=(), i
     issues = list(issues)
     if not prompt:
         return ambiguous(row, nodes[0], kind, 'empty prompt after removing solutions')
+    if ('components' in row and kind == 'p' and
+            re.fullmatch(rf'(?:(?:Problem|Practice)\s+)?(?:{SECTION}\.)?\d+[.:)]?', line(prompt), re.I)):
+        return ambiguous(row, nodes[0], kind, 'only a problem number remains after removing solutions')
     if shared:
         prompt = f'## Shared text before this problem (use it only if the problem needs it)\n{shared}\n\n## Problem\n{prompt}'
     all_nodes = [*setup, *nodes]
@@ -569,8 +573,8 @@ def page_items(main, row, index):
                 if not allowed or kind in allowed:
                     require(not allowed or not any(exercise(p) for p in ancestors(n)),
                             f'{section}, line {n.line}: example inside a different exercise')
-                    if n.tag == 'section' and (titles[0].parent is not n or
-                                               not any(clean(text(k, True)) for k in as_nodes(n) if k is not titles[0])):
+                    if ((n.tag == 'section' and titles[0].parent is not n) or
+                            ((allowed or n.tag == 'section') and not line(text(n, True)).replace(title, '', 1).strip())):
                         records.append(ambiguous(row, n, kind, 'missing prompt or nested example heading'))
                         continue
                     records.append(make_item(row, [n], kind, int(m[3]), title, index))
@@ -643,7 +647,7 @@ def built_review(main, row, index):
             continue
         require(not (answer_heading(n) and n.parent is not main),
                 f"{row['section']}, line {n.line}: nested review answer key")
-        require(not (n.tag == 'ol' and n.parent is main),
+        require(n.tag != 'ol' or any(p.has('problem') for p in ancestors(n)),
                 f"{row['section']}, line {n.line}: numbered list needs explicit review boundaries")
     visible = [n for n in visible_material(main) if not any(solution(p) for p in ancestors(n))]
     sets = [n for n in visible if n.has('problem-set')]
