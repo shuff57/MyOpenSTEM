@@ -29,7 +29,8 @@ checkMatching($partial['stuans'] === ['||1'], 'First option or shuffled row lost
 $_POST = $blank;
 $record->setAutoSave(104, 4, 3, 0);
 $saved = $record->getAutoSaves(3);
-checkMatching($saved['stuans'] === [''] && $saved['post'] === $blank, 'Clearing left a stale match');
+checkMatching($saved['stuans'] === [] && $saved['post'] === $blank &&
+    $record->getPartsEntered(3, [], [1]) === [], 'Cleared draft still counts as an answer');
 
 $_POST = $partial['post'];
 $record->setAutoSave(104, 4, 3, 0);
@@ -50,7 +51,7 @@ checkMatching($before['stuans'] === ['0|1|', '0', '||1'], 'Shuffled answer zero 
 $_POST = ['qn5002-0' => '-', 'qn5002-1' => " \t", 'qn5002-2' => ''];
 $record->setAutoSave(106, 6, 4, 2);
 $saved = $record->getAutoSaves(4);
-checkMatching($saved['stuans'] === ['0|1|', '0', ''] &&
+checkMatching($saved['stuans'] === ['0|1|', '0'] &&
     $saved['post'] === array_replace($before['post'], ['qn5002-0' => '-', 'qn5002-1' => '-', 'qn5002-2' => '-']),
     'Clearing one part changed a neighbor or left nonblank scoring fields');
 $_POST = ['qn5002-0' => '-', 'qn5002-1' => '1', 'qn5002-2' => '-'];
@@ -71,6 +72,7 @@ $_SESSION['userprefs'] = ['graphdisp' => 1, 'drawentry' => 1, 'mathdisp' => 2];
 require_once __DIR__ . '/../assessment/interpret5.php';
 require_once __DIR__ . '/../assessment/macros.php';
 $settings = new class {
+    public $single = false;
     public function getSetting($name) {
         return ['id' => 42, 'submitby' => 'by_question', 'showscores' => 'after', 'original_enddate' => 1000,
             'earlybonus' => [0, 0], 'retake_penalty' => ['penalty' => 0, 'n' => 1]][$name] ?? false;
@@ -84,7 +86,7 @@ $settings = new class {
     }
     public function getQuestionSetting($id, $name) { return $this->getQuestionSettings($id)[$name] ?? false; }
     public function getQuestionSetData($id) {
-        return ['id' => 1, 'qtype' => 'multipart', 'hasimg' => 0, 'answer' => '', 'qcontrol' => '',
+        $row = ['id' => 1, 'qtype' => 'multipart', 'hasimg' => 0, 'answer' => '', 'qcontrol' => '',
             'qtext' => '$answerbox[0] $answerbox[1]', 'solution' => '', 'solutionopts' => 0, 'extref' => '',
             'ownerid' => 1, 'license' => 1, 'userights' => 0, 'deleted' => 0, 'a11yalt' => 0, 'a11yalttype' => 0,
             'avgtime' => 0, 'broken' => 0, 'lastmoddate' => 0, 'control' =>
@@ -93,41 +95,92 @@ $answer[0]=0
 $questions[1]=array("A","B","C")
 $answers[1]=array("X","Y","Z")
 $noshuffle[1]="all"'];
+        if ($this->single) {
+            $row['qtype'] = 'matching';
+            $row['qtext'] = '$answerbox';
+            $row['control'] = '$questions=array("A","B","C")
+$answers=array("X","Y","Z")
+$noshuffle="all"';
+        }
+        return $row;
     }
 };
-$version = ['qid' => 1, 'seed' => 7, 'answeights' => [1, 1],
-    'tries' => [1 => [['stuans' => '0|1|2', 'raw' => 1, 'sub' => 0, 'time' => 2]]]];
-$data = ['submissions' => [1], 'assess_versions' => [['lastchange' => 101,
-    'questions' => [['question_versions' => [$version]]]]]];
-$_SESSION['choicemap'][42][1001] = [[0, 1, 2], [0, 1, 2]];
-foreach (['clear', 'reselect', 'neighbor'] as $action) {
+
+function matchingRecord($settings, $tries = []) {
+    $version = ['qid' => 1, 'seed' => 7, 'answeights' => $settings->single ? [1] : [1, 1], 'tries' => $tries];
+    $data = ['submissions' => $tries ? [1] : [], 'assess_versions' => [['lastchange' => 101,
+        'questions' => [['question_versions' => [$version]]]]]];
     $record = new AssessRecord(new PDO('sqlite::memory:'), $settings);
     $record->setRecord(['userid' => 1, 'starttime' => 100, 'agroupid' => 0, 'status' => 0,
         'scoreddata' => gzcompress(json_encode($data))]);
-    $_POST = ['qn1000' => '0', 'qn1001-0' => '-', 'qn1001-1' => '-', 'qn1001-2' => '-'];
-    $record->setAutoSave(108, 8, 0, 1);
-    if ($action === 'neighbor') {
-        // The player skips initial values for usedautosave parts, so even '-' would look changed.
+    return $record;
+}
+
+// An end-of-attempt submission with no changed fields finalizes the saved answers.
+$settings->single = true;
+foreach (['auto', 'submit', 'wrong'] as $action) {
+    $record = matchingRecord($settings);
+    $initial = $record->getQuestionHtml(0);
+    checkMatching($initial['usedautosave'] === [] && $record->getPartsEntered(0, [], [1]) === [],
+        'New matching question started with an answer');
+    $_POST = ['qn0-0' => '0', 'qn0-1' => '-', 'qn0-2' => '-'];
+    $record->setAutoSave(107, 7, 0, 0);
+    $_POST['qn0-0'] = '-';
+    $record->setAutoSave(108, 8, 0, 0);
+    $out = $record->getQuestionHtml(0);
+    checkMatching($out['usedautosave'] === [] && substr_count($out['html'], 'value="-" selected="1"') === 3,
+        'Cleared single match would be submitted after reload');
+    if ($action === 'wrong') {
+        $_POST = ['qn0-0' => '1', 'qn0-1' => '2', 'qn0-2' => '0'];
+        $record->setAutoSave(109, 9, 0, 0);
+    }
+    $_POST = [];
+    $record->scoreAutosaves($action === 'submit' ? $record->addSubmission(110) : false);
+    [$score, , $parts] = $record->getQuestionPartScores(0);
+    checkMatching($score == 0 && $parts[0]['try'] === ($action === 'wrong' ? 1 : 0),
+        'Only a real wrong answer should use a zero-credit try');
+    if ($action === 'wrong') {
+        checkMatching($record->getStuanswers()[0][1] === '1|2|0', 'Wrong selection was discarded');
+    }
+}
+
+// Exercise automatic grading and direct submission of a numeric neighbor after reload.
+$settings->single = false;
+foreach ([false, true] as $prior) {
+    $tries = $prior ? [1 => [['stuans' => '0|1|2', 'raw' => 1, 'sub' => 0, 'time' => 2]]] : [];
+    foreach (['auto', 'neighbor', 'reselect'] as $action) {
+        $record = matchingRecord($settings, $tries);
+        $record->getQuestionHtml(0);
+        $_POST = ['qn1001-0' => '-', 'qn1001-1' => '-', 'qn1001-2' => '-'];
+        if (!$prior) {
+            $_POST['qn1001-0'] = '0';
+            $record->setAutoSave(107, 7, 0, 1);
+            $_POST['qn1001-0'] = '-';
+        }
+        $record->setAutoSave(108, 8, 0, 1);
         $out = $record->getQuestionHtml(0);
         checkMatching($out['usedautosave'] === [] && substr_count($out['html'], 'value="-" selected="1"') === 3,
             'Reload marked cleared rows for resubmission');
-        $record->scoreQuestion(0, 1000, $record->addSubmission(110), [0 => true]);
-        $out = $record->getQuestionHtml(0);
-        checkMatching(substr_count($out['html'], 'value="-" selected="1"') === 3 &&
-            $record->getQuestionPartScores(0)[0] == 2, 'Submitting a neighbor lost the clear or prior credit');
-        continue;
+        $_POST['qn1000'] = '0';
+        if ($action === 'neighbor') {
+            $record->scoreQuestion(0, 1000, $record->addSubmission(110), [0 => true]);
+            $out = $record->getQuestionHtml(0);
+            checkMatching(substr_count($out['html'], 'value="-" selected="1"') === 3,
+                'Submitting a neighbor lost the clear');
+        } else {
+            $record->setAutoSave(109, 9, 0, 0);
+            if ($action === 'reselect') {
+                $_POST['qn1001-0'] = '0';
+                $record->setAutoSave(110, 10, 0, 1);
+            }
+            $_POST = [];
+            $record->scoreAutosaves();
+        }
+        [$score, , $parts] = $record->getQuestionPartScores(0);
+        $expectedTries = (int)$prior + (int)($action === 'reselect');
+        $expectedScore = $action === 'reselect' ? 1.33 : ($prior ? 2 : 1);
+        checkMatching($parts[0]['score'] == 1 && $parts[1]['try'] === $expectedTries && $score == $expectedScore,
+            "Unexpected matching tries or credit after $action");
     }
-    $record->setAutoSave(108, 8, 0, 0);
-    checkMatching($record->getAutoSaves(0)['stuans'] === [1 => '', 0 => '0'], 'Previous submission was not masked');
-    $reselect = $action === 'reselect';
-    if ($reselect) {
-        $_POST['qn1001-0'] = '0';
-        $record->setAutoSave(109, 9, 0, 1);
-    }
-    $_POST = [];
-    $record->scoreAutosaves();
-    [$score, , $parts] = $record->getQuestionPartScores(0);
-    checkMatching($parts[0]['score'] == 1 && $parts[1]['try'] === ($reselect ? 2 : 1) &&
-        $score == ($reselect ? 1.33 : 2), 'Finalizing a clear lost credit or ignored a new selection');
 }
 echo "Matching autosave passed\n";

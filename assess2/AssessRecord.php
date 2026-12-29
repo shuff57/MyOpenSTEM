@@ -1266,12 +1266,13 @@ class AssessRecord
         $val = implode('|', $mapped);
         unset($data[$qn]['clearedMatching'][$pn]);
         if (trim($val, '|') === '') {
-          if (!empty($this->data['assess_versions']) && !empty($this->getQuestionVer($qn)['tries'][$pn])) {
-            // Hide the submitted answer on resume without charging another try.
-            $data[$qn]['clearedMatching'][$pn] = true;
-          } else if (!isset($data[$qn]['stuans'][$pn])) {
-            continue; // untouched part
+          if (empty($this->data['assess_versions']) || empty($this->getQuestionVer($qn)['tries'][$pn])) {
+            // A cleared, never-submitted draft must not consume a first try.
+            unset($data[$qn]['stuans'][$pn]);
+            continue;
           }
+          // Hide the submitted answer on resume without charging another try.
+          $data[$qn]['clearedMatching'][$pn] = true;
           $val = '';
         }
         $data[$qn]['stuans'][$pn] = $val;
