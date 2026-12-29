@@ -226,7 +226,8 @@ class TextGateTest(GateFixture):
 
     def test_review_choices_navigation_and_answer_steps_have_separate_roles(self):
         page = Path(self.add_review()['page'])
-        start = '<main><h1>Chapter 10 Review</h1><nav><ol><li>Navigation</li></ol></nav>'
+        start = ('<main><h1>Chapter 10 Review</h1><nav><h2>Solutions</h2><ol><li>Navigation</li></ol></nav>'
+                 '<div hidden><h2>Answer key</h2></div>')
         options = ('<div class="problem-set"><p>Problem 1. Pick one.</p>'
                    '<ol type="a"><li>Blue</li><li>Orange</li></ol>'
                    '<details class="solution">PRIVATE</details></div>')
@@ -245,6 +246,32 @@ class TextGateTest(GateFixture):
         self.pin()
         with self.assertRaisesRegex(ValueError, 'numbered list'):
             self.selected('review-10:chapter_review')
+
+    def test_lettered_review_list_must_not_absorb_another_prompt_or_key(self):
+        page = Path(self.add_review()['page'])
+        for item in ['Problem 2. Separate task', '<p><strong>2.</strong> Another prompt</p>',
+                     '<span>Choice</span><details class="solution">PRIVATE</details>',
+                     '<p>Problem 2. Separate task</p><details class="solution">PRIVATE</details>']:
+            with self.subTest(item=item):
+                page.write_text('<main><h1>Chapter 10 Review</h1><div class="problem-set">'
+                                '<p>Problem 1. Pick one.</p><ol type="A"><li>Blue</li><li>' + item + '</li></ol>'
+                                '<details class="solution">First response</details></div></main>')
+                self.pin()
+                with self.assertRaisesRegex(ValueError, 'review list'):
+                    self.selected('review-10:chapter_review')
+        self.assertFalse((self.root / 'banks').exists())
+
+    def test_skipped_headings_do_not_stop_review_validation(self):
+        page = Path(self.add_review()['page'])
+        for container in ['nav', 'div hidden', 'div style="display:none"']:
+            with self.subTest(container=container):
+                page.write_text(f'<main><h1>Chapter 10 Review</h1><{container}><h2>Solutions</h2>'
+                                f'</{container.split()[0]}><p><strong>1.</strong> First prompt</p>'
+                                '<div><p><strong>2.</strong> Separate prompt</p></div></main>')
+                self.pin()
+                with self.assertRaisesRegex(ValueError, 'mixed or nested'):
+                    self.selected('review-10:chapter_review')
+        self.assertFalse((self.root / 'banks').exists())
 
     def semantic_fixture(self):
         """Anonymous renderer layout. Numbered rubrics exercise isolated selection and ordering."""

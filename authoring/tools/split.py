@@ -138,10 +138,19 @@ def answer_heading(node):
         r'^(?:(?:chapter\s+\d+\s+)?(?:review\s+)?answer(?:s|\s+key)|solutions)\b', line(text(node)), re.I)
 
 
+def prompt_nodes(root):
+    """Prune non-content subtrees before interpreting headings or exercise boundaries."""
+    if root.tag in SKIP or hidden(root) or solution(root):
+        return
+    yield root
+    for child in as_nodes(root):
+        yield from prompt_nodes(child)
+
+
 def visible_material(root):
     """A review key may be ordinary paragraphs and tables following a heading."""
-    for node in root.walk():
-        if answer_heading(node) and not any(exercise(p) or solution(p) for p in ancestors(node)):
+    for node in prompt_nodes(root):
+        if answer_heading(node) and not any(exercise(p) for p in ancestors(node)):
             break
         yield node
 
@@ -641,23 +650,31 @@ def built_review(main, row, index):
 
     A link to a PDF or a source file with no tasks on the page never becomes a review.
     """
-    records = []
+    records, visible = [], []
     in_answers = False
-    for n in main.walk():
-        if n.tag in SKIP or hidden(n) or any(solution(p) or p.tag in SKIP or hidden(p) for p in ancestors(n)):
-            continue
-        require(not (answer_heading(n) and n.parent is not main),
-                f"{row['section']}, line {n.line}: nested review answer key")
+    for n in prompt_nodes(main):
         if answer_heading(n):
+            require(n.parent is main, f"{row['section']}, line {n.line}: nested review answer key")
             in_answers = True
-        if n.tag != 'ol' or in_answers or solution(n):
+        if in_answers:
+            continue
+        visible.append(n)
+        if n.tag != 'ol':
             continue
         # Lettered choices can follow a numbered paragraph in a problem set.
         # A nested numeric list in the prompt may instead be additional tasks.
         options = n.attrs.get('type') in ('a', 'A') and any(p.has('problem-set') for p in ancestors(n))
         require(options or any(p.has('problem') for p in ancestors(n)),
                 f"{row['section']}, line {n.line}: numbered list needs explicit review boundaries")
-    visible = [n for n in visible_material(main) if not any(solution(p) for p in ancestors(n))]
+        for child in n.walk():
+            if child is n:
+                continue
+            # Read the original label before text() adds the list's bullet.
+            content = ''.join(text(k, True) for k in child.kids)
+            label = re.match(r'^(?:(?:Problem|Practice|Exercise)\s+(?:[A-Z]\.)?\d+\b|\d+[.)](?:\s|$))',
+                             line(content), re.I)
+            require(not (label or review_number(child) or exercise(child) or solution(child)),
+                    f"{row['section']}, line {child.line}: another task or solution inside review list")
     sets = [n for n in visible if n.has('problem-set')]
     for node in visible:
         require(not (node.has('example') or node.has('try-it-now') or node.has('problems') or
@@ -669,7 +686,7 @@ def built_review(main, row, index):
         if review_number(node) and not in_group and (sets or node.parent is not main):
             raise ValueError(f"{row['section']}, line {node.line}: mixed or nested numbered review layout")
     if sets:
-        require(not any(answer_heading(n) and not any(exercise(p) for p in ancestors(n)) for n in main.walk()),
+        require(not in_answers,
                 f"{row['section']}: separate answer key with problem sets needs explicit association")
         for group in sets:
             problem_items(group, row, index, records)
@@ -683,6 +700,8 @@ def built_review(main, row, index):
         destination = parts
         current = None
         for node in as_nodes(main):
+            if node.tag == 'nav' or (hidden(node) and not solution(node)):
+                continue
             if node.tag in ('h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr'):
                 if answer_heading(node):
                     destination = answers

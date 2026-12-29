@@ -74,10 +74,12 @@ function renderedParts(array $q, array $params, string $html): array {
 }
 
 function roundedProbe(float $value, int $places, ?int $significant): string {
-    // Expanding a large binary float as an integer introduces spurious
-    // nonzero digits. The native significant-figure counter understands E.
+    // Round the significant digits first. Formatting the original binary
+    // float can append spurious digits, while an E mantissa with a decimal
+    // point can fail the engine's integer-only guard.
     if ($significant !== null && $places < 0) {
-        return sprintf('%.*E', $significant - 1, $value);
+        $digits = round($value / (10 ** -$places));
+        return number_format($digits, 0, '.', '') . str_repeat('0', -$places);
     }
     return number_format(round($value, $places), max(0, $places), '.', '');
 }

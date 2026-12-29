@@ -782,13 +782,19 @@ foreach ($files as $file) {
                 // the wrong precision, without inferring a rule from CONTROL.
                 if ($significant !== null && $types[$i] === 'number') {
                     $precisionProbes = [];
-                    [$mantissa, $exponent] = explode('E', $good, 2) + [1 => null];
-                    $suffix = $exponent === null ? '' : 'E' . $exponent;
-                    if (str_contains($mantissa, '.') && str_ends_with($mantissa, '0')) {
-                        $precisionProbes[] = rtrim(substr($mantissa, 0, -1), '.') . $suffix;
+                    if ($places < 0) {
+                        // Plain integers do not say which final zeros count.
+                        // Use an integer coefficient for an unambiguous short probe.
+                        $power = strlen(ltrim($good, '-')) - $significant;
+                        $digits = substr($good, 0, -$power);
+                        if (str_ends_with($digits, '0')) {
+                            $precisionProbes[] = substr($digits, 0, -1) . 'E' . ($power + 1);
+                        }
+                    } elseif (str_contains($good, '.') && str_ends_with($good, '0')) {
+                        $precisionProbes[] = rtrim(substr($good, 0, -1), '.');
                     }
                     if (!preg_match('/\bat least\b/i', $segment)) {
-                        $precisionProbes[] = $mantissa . (str_contains($mantissa, '.') ? '0' : '.0') . $suffix;
+                        $precisionProbes[] = $good . (str_contains($good, '.') ? '0' : '.0');
                     }
                     foreach ($precisionProbes as $probe) {
                         if (($score($i, [$name => $probe]) ?? 0) > 0.999) {

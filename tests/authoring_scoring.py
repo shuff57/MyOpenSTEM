@@ -192,6 +192,15 @@ class ScoreTest(unittest.TestCase):
         self.assertIn('3 of 3 agree', self.compare(packet + correct, 0))
         self.assertIn('0 of 3 agree', self.compare(packet + wrong, 1))
 
+    def test_significant_integer_probes_respect_the_native_integer_constraint(self):
+        for name, value in [('integer', '12300'), ('negative', '-62000')]:
+            self.fixture(name, 'number', '$answer = ' + value + '\n$reqsigfigs = "=3"\n$answerformat = "integer"',
+                         '<p>Report three significant figures $answerbox</p>')
+        self.check()
+        packet = (self.review / 'blind.txt').read_text().splitlines()[0] + '\n'
+        self.assertIn('2 of 2 agree', self.compare(packet + 'integer|0|1|12300\nnegative|0|1|-62000\n', 0))
+        self.assertIn('0 of 2 agree', self.compare(packet + 'integer|0|1|12400\nnegative|0|1|-62100\n', 1))
+
     def test_algebra_chemistry_intervals_and_sentinel_collisions(self):
         for name, kind, control in [
             ('function', 'numfunc', '$answer = "2*x+4"\n$variables = "x"'),
