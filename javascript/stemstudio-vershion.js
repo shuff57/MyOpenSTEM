@@ -149,6 +149,9 @@ export async function vershionPackage(sheet, partLabel = 'Part %d') {
         const where = 'Question ' + (index + 1);
         const write = parrotWriter(sheet.figures, media, notes, where);
         const body = fragmentOf(item.html);
+        if (body.querySelector('.worksheet-pinned')) {
+            notes.add('Numbered spaces are embedded in their pictures. Keep the editable worksheet to reposition them.');
+        }
         body.querySelectorAll('.seqsep, .question-part-points').forEach(node => node.remove());
         if (body.querySelector('.studio-answer-pin')) {
             throw new Error('Question ' + (index + 1) + ' has answer fields on a picture. Use the editable worksheet to preserve their positions.');

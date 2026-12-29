@@ -56,8 +56,7 @@ body { color: #172028; background: #e4e7e9; font: 12pt/1.38 Georgia, "Liberation
 .sheet-page .studio-chart:has(> .worksheet-pie-picture) { display: flex; gap: 12pt; align-items: center; flex-wrap: wrap; }
 .sheet-page img.worksheet-pie-picture { width: 3.2in; margin: 5pt 0; }
 .sheet-page td img, .sheet-page li img { max-height: 1.6in; }
-.sheet-page .studio-diagram div:has(> .studio-answer-pin) { width: fit-content; position: relative; margin: 0 auto; }
-.sheet-page .studio-answer-pin { position: absolute; transform: translate(-50%, -50%); background: white; padding: 1pt; white-space: nowrap; }
+.sheet-page img.worksheet-pinned { max-height: 3.5in; }
 .sheet-page .katex { font-size: 1.06em; }
 .sheet-page .katex-display { margin: 6pt 0; }
 .sheet-space { height: .32in; }

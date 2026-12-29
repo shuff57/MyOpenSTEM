@@ -158,6 +158,33 @@ def assert_exchange(page):
     assert project(other)['print']['questions'][0]['space'] == 'lines'
 
 
+def assert_pins(page):
+    def position(n, x):
+        return (f'<span class="studio-answer-pin" style="left:{x}%;top:50%">'
+                f'<strong>{n}</strong> __________</span>')
+
+    def data(x):
+        return project(worksheet({'html': '<div class="studio-diagram">MARK<div>'
+                                  '<img src="/img/quickscience/punnett-square.png">' +
+                                  position(1, 46) + position(2, x) + '</div></div>'}))
+
+    item = data(79)
+    images = page.evaluate("""async sheet => {
+        const {resolveMedia} = await import('/javascript/stemworksheet-media.js');
+        const saved = await resolveMedia(structuredClone(sheet), true);
+        const printed = await resolveMedia(structuredClone(saved));
+        const transfer = await resolveMedia(structuredClone(saved), true, true);
+        return {html: saved.questions[0].html, output: printed.questions[0].html,
+            raw: Object.keys(saved.figures), files: Object.keys(transfer.figures),
+            publicData: Object.values(transfer.figures)[0].data};
+    }""", item['print'])
+    assert images['html'].count('studio-answer-pin') == 2
+    assert len(images['files']) == 1 and images['files'] != images['raw']
+    assert 'studio-answer-pin' not in images['output'] and images['publicData'] in images['output']
+    assert '79% across' in images['output']
+    assert 'overlap' in exchange(page, data(47)['vershion'])['error']
+
+
 def assert_documents(page):
     fixture_data = worksheet(
         {'html': '<p>VISIBLE_MARK \\(x^2\\)</p><span hidden>' + PRIVATE + '</span>'
@@ -213,6 +240,8 @@ def main():
         page.goto(URL)
         assert_exchange(page)
         print('Passed JS → PHP → JS verSHion round trips and explicit unsupported cases')
+        assert_pins(page)
+        print('Passed embedded answer positions, original image exclusion and overlap checks')
         assert_documents(page)
         print('Passed student PDF, Word and teacher projection checks')
         browser.close()
