@@ -1,0 +1,368 @@
+"""Exercise the teacher-to-print path on an isolated, freshly seeded UI test site.
+
+Requires the matching figure runtime. Only the local synthetic class and Studio
+starter fixtures are used. The draft and worksheet stay in the disposable DB.
+See docs/studio-integration.md for setup and cleanup.
+"""
+import argparse
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+import socket
+from urllib.parse import urlsplit
+from xml.etree import ElementTree
+from zipfile import ZipFile
+
+from playwright.sync_api import expect, sync_playwright
+
+
+def wait_ready(page):
+    page.wait_for_function("document.querySelector('#stem-studio') && !document.querySelector('.studio-panel[aria-busy]')")
+
+
+def request(page, action, click):
+    with page.expect_response('**/stemstudio-api.php?*action=' + action) as result:
+        click()
+    assert result.value.ok, (action, result.value.status)
+    wait_ready(page)
+    return result.value.json()
+
+
+def pick(page, title):
+    page.locator('#studio-browse').click()
+    page.locator('#studio-filter input[type=search]').fill(title)
+    page.locator('#studio-results button').filter(has=page.get_by_text(title, exact=True)).click()
+    expect(page.locator('#studio-picker')).to_be_hidden()
+
+
+def pixels(image):
+    # Normalize transparent pixels against the same paper surface as the exporter.
+    return image.evaluate("""async img => {
+        await img.decode();
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth; c.height = img.naturalHeight;
+        const ctx = c.getContext('2d', {alpha:false});
+        ctx.fillStyle = 'white'; ctx.fillRect(0,0,c.width,c.height);
+        ctx.drawImage(img,0,0);
+        return c.toDataURL();
+    }""")
+
+
+def enter(page, origin):
+    page.goto(origin + '/index.php')
+    page.locator('input[name=username]').fill('rrivera')
+    page.locator('input[name=password]').fill(os.environ['ROLEPW'])
+    page.locator('input[name=password]').press('Enter')
+    page.locator('input[name=password]').wait_for(state='detached')
+    page.goto(origin + '/course/course.php?cid=1')
+    page.get_by_role('link', name='Inequalities homework', exact=True).click()
+    expect(page.locator('#assignment-title')).to_have_text('Inequalities homework')
+    page.locator('.stem-title-actions .stem-menu-button > summary').press('Enter')
+    initial = request(page, 'load', page.get_by_role('link', name='Assignment studio').click)
+    assert all(initial[k]['revision'] == 0 for k in ('draft', 'worksheet')), 'Use a fresh UI fixture'
+    expect(page.locator('#stem-studio')).to_have_attribute('data-engine', '1')
+    root = page.locator('#stem-studio')
+    version = root.get_attribute('data-catalog-version')
+    assert re.fullmatch('[0-9a-f]{16}', version)
+    response = page.request.get(origin + '/img/studio/catalog.json?v=' + version, max_redirects=0)
+    assert response.ok and sha256(response.body()).hexdigest()[:16] == version
+    catalog = response.json()
+    assert root.get_attribute('data-figure-contract') == catalog['vershion']['contract']
+    lock = json.loads((Path(__file__).resolve().parents[1] / 'img/studio/vershion.lock.json').read_bytes())
+    assert catalog['vershion'] == lock['source']
+    assert catalog['figureImages'].keys() == lock['ids'].keys()
+    resources = page.evaluate("performance.getEntriesByType('resource').map(entry => entry.name)")
+    loaded = {Path(urlsplit(url).path).name for url in resources if urlsplit(url).query.startswith('v=')}
+    for asset in ('stemstudio.js', 'stemstudio-builder.js', 'stemstudio-session.js', 'stemstudio-recovery.js',
+                  'stemstudio-navigation.js', 'stemstudio-figure-controls.js', 'stemstudio-figure-preview.js',
+                  'stemworksheet.js', 'stemworksheet-media.js', 'stemworksheet-pages.js', 'stemworksheet-figures.js',
+                  'stemstudio.css', 'stemstudio-draft.css', 'stemworksheet.css'):
+        assert asset in loaded, asset
+
+
+def worksheet(page, source):
+    page.locator('[data-tab=worksheet]').click()
+    page.locator('#studio-sheet-source').select_option(source)
+    page.locator('#studio-version-count').select_option('2')
+    project = request(page, 'worksheetSource', page.locator('#studio-load-sheet').click)['worksheet']
+    assert project['versionCount'] == 2 and len(project['questions']) == 3
+    assert all(not q['issue'] and not q['versions'][0]['issue'] for q in project['questions'])
+    expect(page.locator('#studio-sheet-viewport .ws-paper iframe')).to_be_visible()
+    return project
+
+
+def draft(page, out):
+    page.locator('[data-tab=draft]').press('Enter')
+    for title in ('Solve a linear equation', 'Read a metric ruler', 'Rate of change'):
+        pick(page, title)
+    page.locator('#studio-draft-title').fill('Measurement and algebra')
+    page.locator('#studio-previous-question').press('Enter')
+    card = page.locator('#studio-draft-questions > .studio-current')
+    card.get_by_role('button', name='Move up', exact=True).press('Enter')
+    expect(page.locator('#studio-position')).to_have_text('1 of 3')
+    expect(card.locator('[data-prompt]').first).to_be_focused()
+    board = card.locator('.studio-board img')
+    original = pixels(board)
+    card.get_by_text('Edit figure parameters', exact=True).click()
+    color = card.locator('[data-figure-setting=obj_color]')
+    color.fill('#87cdb6')
+    card.get_by_text('Preview · not applied', exact=True).wait_for()
+    changed = pixels(card.locator('.studio-edit-preview img'))
+    assert changed != original and pixels(board) == original
+    request(page, 'renderFigure', card.get_by_role('button', name='Apply figure changes').click)
+    expect(card.locator('.studio-description-check')).to_be_visible()
+    assert pixels(board) == changed
+    description = card.get_by_label('Image description for students', exact=True)
+    # Positions measured in the inset of the pinned 1020 px starter. Give
+    # the same scale and edge to a nonvisual reader without counting spaces
+    # for the reader or saying which tick to choose.
+    description.fill('A green bar starts at zero. Inset positions in pixels from the left of the picture. '
+                     'Ruler ticks from left to right: 275 (4 cm), 286, 297, 307, 318, 328, 339, 350, '
+                     '360, 371, 381 (5 cm). The right edge of the bar is at pixel 314.')
+    prompt = card.locator('[data-prompt]').first
+    prompt.fill(prompt.input_value() + ' Use the pictured scale. Round to the nearest tenth.')
+    page.locator('#studio-preview-question').press('Enter')
+    view = page.locator('#studio-student')
+    expect(view.locator('h3')).to_contain_text('Question 1')
+    image = view.locator('.studio-question-preview img').first
+    expect(image).to_have_attribute('alt', description.input_value())
+    assert pixels(image) == changed
+    page.set_viewport_size({'width': 390, 'height': 820})
+    content = view.locator('.studio-question-preview')
+    assert content.evaluate('el => el.scrollWidth <= el.clientWidth + 1')
+    explanation = view.locator('.studio-image-description p')
+    expect(explanation).to_be_hidden()
+    toggle = view.locator('.studio-image-description summary')
+    toggle.press('Enter')
+    expect(explanation).to_be_visible()
+    expect(explanation).to_have_text(description.input_value())
+    toggle.press('Enter')
+    expect(explanation).to_be_hidden()
+    assert view.locator('input:visible').first.bounding_box()['height'] >= 44
+    view.evaluate('el => el.scrollTop = 0')
+    view.screenshot(path=out / 'student-phone.png')
+    view.get_by_role('button', name='Zoom in', exact=True).press('Enter')
+    viewer = view.get_by_role('region', name='Figure preview', exact=True)
+    expect(viewer).to_be_focused()
+    assert viewer.evaluate('el => el.scrollWidth > el.clientWidth * 2 && el.scrollLeft > 0')
+    assert view.evaluate('el => el.scrollWidth <= el.clientWidth + 1')
+    expect(view.locator('.studio-pan-help')).to_be_visible()
+    initial = viewer.evaluate('el => el.scrollLeft')
+    viewer.press('ArrowLeft')
+    page.wait_for_function("x => document.querySelector('#studio-student .studio-figure-window').scrollLeft < x", arg=initial)
+    viewer.evaluate('el => el.scrollTo(0, 0)')
+    assert viewer.evaluate('el => el.scrollHeight <= el.clientHeight + 1')
+    view.evaluate('el => el.scrollTop = 0')
+    view.screenshot(path=out / 'student-zoom.png')
+    view.get_by_role('button', name='Fit figure', exact=True).press('Enter')
+    expect(view.locator('.studio-pan-help')).to_be_hidden()
+    assert viewer.evaluate('el => el.scrollWidth <= el.clientWidth + 1')
+    assert pixels(image) == changed
+    page.set_viewport_size({'width': 1280, 'height': 850})
+    view.locator('input:visible').first.fill('0')
+    page.keyboard.press('Escape')
+    result = request(page, 'saveDraft', page.locator('#studio-save-draft').click)
+    assert all('error' not in item for item in result['checks'])
+    loaded = request(page, 'load', page.reload)
+    assert loaded['draft'] == result['saved']
+    diagram = loaded['draft']['document']['questions'][0]['diagram']
+    assert diagram['source'] == 'ruler-reading' and diagram['params']['obj_color'] == '#87cdb6'
+    assert pixels(board) == changed
+    card.get_by_text('Edit figure parameters', exact=True).click()
+    expect(color).to_have_value('#87cdb6')
+    return changed, diagram['alt']
+
+
+def print_view(page, out, key, image, description):
+    with page.expect_popup() as window:
+        page.locator('#studio-key' if key else '#studio-print').click()
+    tab = window.value
+    tab.locator('.sheet-toolbar button').wait_for()
+    wait_ready(page)
+    pages = tab.locator('.sheet-page')
+    assert pages.count() >= 2
+    assert all(('TEACHER KEY' in header) == key for header in pages.locator('header').all_inner_texts())
+    assert tab.locator('.sheet-answer').count() == (4 if key else 0)
+    assert not tab.locator('script, input, textarea, [data-figure-setting]').count()
+    assert tab.locator('.sheet-question img').count() == (0 if key else 2)
+    for item in tab.locator('.sheet-question img').all():
+        expect(item).to_have_attribute('alt', description)
+        assert pixels(item) == image
+    assert all(tab.get_by_text('Version ' + letter, exact=False).count() for letter in 'AB')
+    target = out / ('teacher-key.pdf' if key else 'student.pdf')
+    tab.pdf(path=target, tagged=True, print_background=True, prefer_css_page_size=True)
+    assert target.read_bytes().startswith(b'%PDF-')
+    print(target.name, pages.count(), 'pages')
+    tab.close()
+
+
+def download(page, button, path):
+    with page.expect_download(timeout=60000) as result:
+        page.locator('#studio-' + button).click()
+    result.value.save_as(path)
+    assert ('TEACHER' in result.value.suggested_filename) == (button != 'docx')
+    wait_ready(page)
+
+
+def edit_copy(page, out, original):
+    """Change only the second worksheet version, then undo the change."""
+    page.locator('#studio-sheet-version').select_option('1')
+    row = page.locator('#studio-sheet-items > li').nth(1)
+    title = row.locator('.ws-item-name')
+    if title.get_attribute('aria-expanded') != 'true':
+        title.press('Enter')
+    edit = row.get_by_role('button', name='Edit figure', exact=True)
+    dialog = page.get_by_role('dialog', name='Edit worksheet figure')
+    color = dialog.locator('[data-figure-setting=obj_color]')
+    preview = page.frame_locator('#studio-sheet-viewport .ws-paper iframe').locator('.sheet-question img')
+    before = original['worksheet']['questions'][1]
+    original_alt = before['diagram']['alt']
+    expect(preview).to_have_attribute('alt', original_alt)
+    original_src = preview.get_attribute('src')
+    for cancel in (True, False):
+        edit.press('Enter')
+        expect(dialog).to_contain_text('Check the image description')
+        expect(color).to_have_value('#87cdb6')
+        color.fill('#6cb297')
+        dialog.get_by_text('Preview · not applied', exact=True).wait_for()
+        if cancel:
+            dialog.get_by_role('button', name='Cancel').press('Enter')
+        else:
+            proposed = pixels(dialog.locator('.studio-edit-preview img'))
+            dialog.get_by_role('button', name='Apply figure changes').press('Enter')
+        expect(dialog).to_be_hidden()
+    expect(page.locator('#studio-sheet-version')).to_have_value('1')
+    expect(preview).not_to_have_attribute('src', original_src)
+    assert pixels(preview) == proposed
+    alt = row.get_by_label('Image description for students', exact=True)
+    expect(alt).to_have_value(original_alt)
+    new_alt = original_alt.replace('green', 'darker green')
+    alt.fill(new_alt)
+    expect(preview).to_have_attribute('alt', new_alt)
+    download(page, 'download', out / 'edited-copy.json')
+    copy = json.loads((out / 'edited-copy.json').read_bytes())['worksheet']
+    after = copy['questions'][1]
+    assert after['html'] == before['html'] and after['diagram'] == before['diagram']
+    assert after['versions'][0]['diagram']['params']['obj_color'] == '#6cb297'
+    assert after['versions'][0]['diagram']['alt'] == new_alt
+    assert len(copy['figures']) == 2
+    page.locator('#studio-undo').press('Enter')
+    expect(alt).to_have_value(original_alt)
+    page.locator('#studio-undo').press('Enter')
+    expect(preview).to_have_attribute('src', original_src)
+    download(page, 'download', out / 'undone.json')
+    assert original == json.loads((out / 'undone.json').read_bytes())
+
+
+def exercise(page, origin, out):
+    enter(page, origin)
+    worksheet(page, 'assessment')
+    print('Teacher assignment and two assessment versions passed')
+    changed, description = draft(page, out)
+    print('Keyboard reorder, figure preview, student view, save and reopen passed')
+    project = worksheet(page, 'draft')
+    assert project['questions'][1]['html'] != project['questions'][1]['versions'][0]['html']
+    rows = page.locator('#studio-sheet-items > li')
+    rows.last.get_by_role('checkbox').first.uncheck()
+    rows.nth(1).get_by_role('button', name='Move question 2 up').press('Enter')
+    rows.first.locator('.ws-item-name').press('Enter')
+    rows.first.get_by_label('Lines', exact=True).fill('4')
+    page.locator('#studio-sheet-directions').fill('Show your work.')
+    saved = request(page, 'saveWorksheet', page.locator('#studio-save-sheet').click)['saved']
+    loaded = request(page, 'load', page.reload)
+    assert loaded['worksheet'] == saved
+    page.locator('[data-tab=worksheet]').press('Enter')
+    expect(page.locator('#studio-sheet-count')).to_contain_text('2 of 3')
+    expect(page.locator('#studio-print')).to_be_enabled()
+    print_view(page, out, False, changed, description)
+    download(page, 'docx', out / 'student.docx')
+    with ZipFile(out / 'student.docx') as doc:
+        assert doc.testzip() is None and any(n.startswith('word/media/') for n in doc.namelist())
+        assert not any(b'TEACHER KEY' in doc.read(n) or b'obj_color' in doc.read(n) for n in doc.namelist())
+        xml = ElementTree.fromstring(doc.read('word/document.xml'))
+        assert any(el.get('descr') == description for el in xml.iter() if el.tag.endswith('}docPr'))
+    page.locator('#studio-sheet-private summary').click()
+    print_view(page, out, True, changed, description)
+    download(page, 'download', out / 'editable.json')
+    download(page, 'vershion', out / 'worksheet.parrot.json')
+    first = json.loads((out / 'editable.json').read_bytes())
+    items = first['worksheet']['questions']
+    assert items[0]['lines'] == 4 and not items[2]['include']
+    assert items[1]['diagram']['params']['obj_color'] == '#87cdb6'
+    assert items[1]['diagram']['alt'] == description
+    assert all(q['key'] and q['versions'][0]['key'] for q in items)
+    selected = [item for item in items if item['include']]
+    package = json.loads((out / 'worksheet.parrot.json').read_bytes())
+    positions = package['exams'][0]['positions']
+    assert [pos['workLines'] for pos in positions] == [item['lines'] for item in selected]
+    media, = package['questionBanks'][0]['record']['media']
+    figure, = first['worksheet']['figures'].values()
+    assert media['data'] == figure['data']
+    confirmations = []
+
+    def replace(dialog):
+        confirmations.append(dialog.type == 'confirm' and dialog.message.startswith('Replace this worksheet'))
+        dialog.accept() if confirmations[-1] else dialog.dismiss()
+
+    page.on('dialog', replace)
+    for name in ('worksheet.parrot.json', 'editable.json'):
+        opened = request(page, 'openWorksheet', lambda: page.locator('#studio-import').set_input_files(out / name))
+        if name == 'worksheet.parrot.json':
+            imported = opened['worksheet']
+            assert [q['lines'] for q in imported['questions']] == [item['lines'] for item in selected]
+            assert imported['figures'] == first['worksheet']['figures']
+        expect(page.locator('#studio-sheet-viewport .ws-paper iframe')).to_be_visible()
+        expect(rows).to_have_count(3 if name == 'editable.json' else 2)
+    page.remove_listener('dialog', replace)
+    assert confirmations == [True, True]
+    # The PHP validator uses XHTML-style void tags. Compare both projects
+    # after the same browser serialization, including all excluded content.
+    download(page, 'download', out / 'reopened.json')
+    assert first == json.loads((out / 'reopened.json').read_bytes()), 'Editable file changed on reopen'
+    print('Student DOCX, separate teacher key, verSHion import and full editable round trip passed')
+    edit_copy(page, out, first)
+    other = page.context.new_page()
+    unchanged = request(other, 'load', lambda: other.goto(page.url))
+    assert all(unchanged[k] == loaded[k] for k in ('draft', 'worksheet'))
+    other.close()
+    print('Worksheet-only preview, cancel, apply, description, undo and saved version isolation passed')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('origin', help='http://127.0.0.1:PORT of the disposable UI fixture')
+    parser.add_argument('out', type=Path, help='New private directory outside Git')
+    args = parser.parse_args()
+    if (not re.fullmatch(r'http://127\.0\.0\.1:[1-9][0-9]{3,4}', args.origin)
+            or int(args.origin.rsplit(':', 1)[1]) > 65535 or not os.environ.get('ROLEPW')):
+        parser.error('Use the disposable loopback site and set ROLEPW to its fixture password')
+    target = args.out.resolve()
+    if any((p / '.git').exists() for p in target.parents):
+        parser.error('Keep teacher documents outside Git')
+    os.umask(0o077)
+    target.mkdir(mode=0o700)
+    # Chromium's request interception can stall stylesheet and font requests
+    # in the initial about:blank print window. Send all other destinations to
+    # a bound, non-listening loopback socket instead. No external DNS is needed.
+    with socket.socket() as denied, sync_playwright() as pw:
+        denied.bind(('127.0.0.1', 0))
+        browser = pw.chromium.launch(executable_path=os.getenv('STUDIO_CHROMIUM'), args=[
+            '--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+            '--proxy-server=http://127.0.0.1:' + str(denied.getsockname()[1]),
+            '--proxy-bypass-list=<-loopback>;' + urlsplit(args.origin).netloc,
+        ])
+        context = browser.new_context(viewport={'width': 1280, 'height': 850}, service_workers='block')
+        context.set_default_timeout(20000)
+        expect.set_options(timeout=15000)
+        errors = []
+        context.on('request', lambda r: errors.append('Off-site request blocked')
+                   if urlsplit(r.url).scheme in ('http', 'https') and not r.url.startswith(args.origin + '/') else None)
+        context.on('page', lambda p: p.on('pageerror', lambda error: errors.append(str(error))))
+        context.on('response', lambda res: errors.append((res.status, urlsplit(res.url).path))
+                   if res.status >= 400 and res.request.resource_type in ('script', 'stylesheet', 'image', 'font') else None)
+        exercise(context.new_page(), args.origin, target)
+        assert not errors, errors
+        context.close()
+        browser.close()
