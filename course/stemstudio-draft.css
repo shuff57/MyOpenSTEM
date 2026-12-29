@@ -294,3 +294,50 @@
     #studio-question-nav { position: static; }
     #studio-draft-actions:has(#studio-save-warning:not([hidden])) { position: static; }
 }
+
+/* Check results are separate from whether the teacher's changes are saved. */
+#studio-draft[data-unavailable] > :not(#studio-load-issue) { display: none; }
+#studio-draft-alert, #studio-draft .studio-error, #studio-draft .studio-issue {
+    color: var(--stem-rust, #8a361d);
+    font-weight: 600;
+}
+#studio-check-feedback {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+}
+#studio-check-feedback span:empty,
+#studio-check-feedback:not(:has(span:not(:empty))),
+#studio-checked-actions:not(:has(button:enabled)),
+#studio-preview:empty { display: none; }
+#studio-check-feedback { margin-bottom: .5rem; }
+#studio-check-feedback > span { flex: 1 1 auto; font-size: .94rem; }
+#studio-check-feedback button { flex: 0 0 auto; }
+#studio-draft-questions .studio-issue {
+    margin: .4rem 0 .75rem;
+    padding-inline-start: .75rem;
+    border-inline-start: 3px solid var(--stem-warm);
+    overflow-wrap: anywhere;
+}
+#studio-draft-questions [aria-invalid=true] { border-color: var(--stem-rust, #8a361d); }
+#studio-draft #studio-order .studio-has-issue::after {
+    content: ' · Check';
+    font-weight: 700;
+    color: var(--stem-rust, #8a361d);
+}
+#studio-preview details { background: var(--stem-surface); padding: .75rem; }
+#studio-preview summary { cursor: pointer; font-weight: 600; padding: .7rem .4rem; }
+#studio-preview article { border-top: 1px solid var(--stem-border); padding-block: .75rem; }
+#studio-preview h3 { font-size: 1.1rem; margin-block: .25rem .8rem; }
+
+#studio-student .studio-question-preview .studio-preview-image {
+    width: auto !important;
+    max-width: 100%;
+    max-height: 40dvh;
+    height: auto;
+    margin-inline: auto;
+}
+#studio-draft-content > .studio-source > summary { min-height: 2.75rem; box-sizing: border-box; }
+#studio-draft-questions input[data-points]:invalid { background: var(--stem-surface); }
+#studio-order { scroll-padding-block: .25rem; scroll-snap-type: y proximity; }
+#studio-order button { scroll-snap-align: start; scroll-margin: 0; }

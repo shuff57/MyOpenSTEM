@@ -14,7 +14,7 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
     const nav = byId('question-nav');
     const actions = byId('draft-actions');
     let index = history.state?.studioIndex ?? 0;
-    let part, lastField, drag, filtered = false;
+    let part, lastField, lastEdit, drag, filtered = false;
     const items = () => state.draft.questions;
 
     function position() {
@@ -52,7 +52,7 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
     function select(n) {
         if (index === n) return;
         index = n;
-        part = lastField = undefined;
+        part = lastField = lastEdit = undefined;
         showCurrent();
         preview();
     }
@@ -174,9 +174,15 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
         part = sub < 0 ? undefined : sub;
         if (e.target.matches('input,textarea,select')) lastField = e.target;
     });
+    cards.addEventListener('input', e => {
+        if (e.target.matches('input,textarea,select')) lastEdit = {part, field:e.target};
+    });
     function resume() {
         if (!items().length || state.busy) return;
-        go(index, part, lastField?.isConnected ? lastField : null);
+        // Tabbing from an edited prompt to Preview passes through other
+        // fields. Resume where the teacher typed, not at an incidental stop.
+        if (lastEdit?.field.isConnected) go(index, lastEdit.part, lastEdit.field);
+        else go(index, part, lastField?.isConnected ? lastField : null);
     }
 
     previous.onclick = () => go(index-1);
@@ -214,7 +220,8 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
     byId('questions-toggle').onclick = () => {
         picker.append(indexPanel);
         picker.showModal();
-        find.focus();
+        // Don't open a phone keyboard over the list until the teacher searches.
+        if (!matchMedia('(pointer: coarse)').matches) find.focus();
         showCurrent();
     };
     byId('close-questions').onclick = () => picker.close();

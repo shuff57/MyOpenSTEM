@@ -8,6 +8,7 @@ import {costLabels, importCounter} from './stemstudio-cost.js?v=4';
 import {draftSession} from './stemstudio-session.js?v=3';
 import {draftRecovery} from './stemstudio-recovery.js?v=1';
 import {builder} from './stemstudio-builder.js?v=39';
+import {draftChecks} from './stemstudio-checks.js?v=1';
 import {draftNavigation} from './stemstudio-navigation.js?v=1';
 
 (() => {
@@ -43,7 +44,11 @@ import {draftNavigation} from './stemstudio-navigation.js?v=1';
     const editor = builder({root, byId, navigation, node, field, button, state, run, api, message, invalidateDraft, renderDraft:editAt, cropSources, importMeter:()=>counter});
     const editActivity = activityTools({byId,node,button,field,api,run,editor,state,invalidateDraft});
     const session=draftSession({state,navigation,cropSources,byId,api,renderDraft:editAt,invalidateDraft,renderEngineCheck,
-        onSaveIssue:error=>reportSaveIssue(error)});
+        onSaveIssue:error=>{
+            reportSaveIssue(error);
+            if (error) checked.clear();
+        }});
+    const checked = draftChecks({byId, state, navigation, node, renderEngineCheck});
     const reportSaveIssue=draftRecovery({byId,api,state,session,renderDraft,invalidateDraft});
     const fields = {
         number: {number: 'Correct number'},
@@ -158,10 +163,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=1';
         editor.summary();
         byId('save-draft').disabled = state.draft.questions.length===0;
         byId('publish').textContent = 'Add checked draft to assignment';
-        byId('publish').disabled = true;
-        byId('save-library').disabled = true;
-        byId('repair').disabled = true;
-        byId('preview').replaceChildren();
+        checked.clear();
     }
 
     // A table keeps its layout. Given cells are text. An answer cell holds the
@@ -502,9 +504,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=1';
         items.forEach((item, index) => editQuestion(item, byId('draft-questions'), index, items));
         editor.summary();
         byId('check').disabled = byId('save-draft').disabled = items.length === 0;
-        byId('publish').disabled = true;
-        byId('save-library').disabled = true;
-        byId('repair').disabled = true;
+        checked.clear();
         byId('save-draft').disabled ||= Boolean(state.draft.published);
         if (state.draft.published) byId('publish').textContent = 'Draft added';
         else byId('publish').textContent = 'Add checked draft to assignment';
@@ -544,22 +544,15 @@ import {draftNavigation} from './stemstudio-navigation.js?v=1';
 
     function showChecks(checks, requireWrittenRubrics = false) {
         state.requireWrittenRubrics = requireWrittenRubrics;
-        const preview = byId('preview');
-        preview.replaceChildren();
+        checked.show(checks);
         const hasErrors = checks.some(item => item.error);
         const manualReview = checks.some(check => {
             const item = state.draft.questions[check.index];
             return check.error && item && (isActivity(item) || item.worksheetImport || item.diagram || item.variants || item.type === 'plot');
         });
         byId('repair').disabled = !draftReady || !hasErrors || manualReview || state.draft.questions.length > 10;
-        byId('publish').disabled = hasErrors || Boolean(state.draft.published);
+        byId('publish').disabled = hasErrors || Boolean(state.draft.published) || session.conflict();
         byId('save-library').disabled = hasErrors;
-        node('h3', 'Native engine preview', preview);
-        for (const item of checks) {
-            const card = node('article', null, preview);
-            node('h4', 'Question ' + (item.index + 1), card);
-            renderEngineCheck(card, item);
-        }
     }
 
     function composerTargetsCurrent() {
@@ -915,7 +908,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=1';
         composer.proposal = null;
         invalidateDraft();
         renderDraft();
-        message('Changes are in your draft. Use Check and preview before adding them to the assessment.', false, 'compose-message');
+        message('Changes are in your draft. Use Check draft before adding them to the assignment.', false, 'compose-message');
         byId('compose').elements.brief.focus();
     }
 
@@ -1333,6 +1326,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=1';
         state.draft.sourceLabel=draft.sourceLabel;
         state.draft.reviewNotes=[state.draft.reviewNotes,draft.reviewNotes].filter(Boolean).join(' · ').slice(0,2000);
         state.draft.questions.push(...draft.questions);
+        byId('show-all').checked = true;
         invalidateDraft();
         renderDraft();
     }
@@ -1458,9 +1452,60 @@ import {draftNavigation} from './stemstudio-navigation.js?v=1';
             return (reused ? 'Reused the latest verified import at no additional cost. ' : '')+draft.questions.length+' questions imported. Compare the source and review flagged answers.';
         });
     };
-    byId('check').onclick = () => run('Checking the draft…', async () => {
-        showChecks((await api('check', {draft: state.draft})).checks);
-        return 'Review the engine checks below.';
+    async function checkDraft(save, field) {
+        if (state.busy) return;
+        const origin = byId(save ? 'save-draft' : 'check');
+        checked.clear();
+        await run(save ? 'Saving and checking the draft…' : 'Checking the draft…', async () => {
+            if (session.conflict()) return;
+            if (!save) {
+                try {
+                    showChecks((await api('check', {draft:state.draft})).checks);
+                } catch (error) {
+                    if (error instanceof TypeError) throw new Error('Couldn’t check the draft. Check your connection and try again.');
+                    throw error;
+                }
+                return;
+            }
+            let result;
+            try {
+                result = await api('saveDraft', {draft:state.draft, revision:state.draftRev});
+                const saved = result.saved;
+                if (saved?.revision!==state.draftRev+1 || !Array.isArray(saved.document?.questions) ||
+                    saved.document.questions.length!==state.draft.questions.length) throw new Error('Save not confirmed.');
+            } catch (error) {
+                session.failed(error);
+                return;
+            }
+            const {document:saved, revision} = result.saved;
+            // Keep focus, text selections, open tools and local files when the
+            // server accepts the existing document without normalizing it.
+            const normalized = JSON.stringify(saved)!==JSON.stringify(state.draft);
+            if (normalized) {
+                saved.questions.forEach((item,i) => {
+                    const previous = state.draft.questions[i];
+                    if (cropSources.has(previous)) cropSources.set(item,cropSources.get(previous));
+                });
+                state.draft = saved;
+            }
+            state.draftRev = revision;
+            session.acknowledge();
+            if (normalized) renderDraft();
+            showChecks(result.checks);
+        }, 'check-progress');
+        if (byId('draft').hidden) return;
+        if (!byId('save-warning').hidden) {
+            byId(session.conflict() ? 'review-draft' : 'retry-draft').focus({preventScroll:true});
+        } else checked.focus(field?.isConnected ? field : origin);
+    }
+    byId('check').onclick = () => checkDraft(false);
+    byId('save-draft').onclick = () => checkDraft(true);
+    document.addEventListener('keydown', event => {
+        if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey ||
+            !(event.metaKey || event.ctrlKey) || event.key.toLowerCase()!=='s' || byId('draft').hidden ||
+            root.querySelector('dialog[open]') || byId('save-draft').disabled) return;
+        event.preventDefault();
+        checkDraft(true, event.target.closest('#studio-draft-questions :is(input, textarea, select)'));
     });
     byId('library-form').oninput = event => {
         state.draft.library ??= {};
@@ -1482,19 +1527,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=1';
         session.change();
         renderDraft();
         showChecks(checks, state.requireWrittenRubrics);
-        return 'Review the revised questions and engine checks.';
-    });
-    byId('save-draft').onclick = () => run('Saving and checking the draft…', async () => {
-        if (session.conflict()) return 'Review the changes in the other tab before saving.';
-        const {saved, checks} = await api('saveDraft', {draft: state.draft, revision: state.draftRev})
-            .catch(error=>{ session.failed(error); throw error; });
-        state.draft = saved.document;
-        state.draftRev = saved.revision;
-        if (state.draft.published) session.reset(); else session.acknowledge();
-        renderDraft();
-        showChecks(checks);
-        byId('publish').textContent = 'Add checked draft to assignment';
-        return byId('publish').disabled ? 'Draft saved. Correct the highlighted questions before adding them.' : 'Checked draft saved.';
+        return 'Review the revised questions.';
     });
     byId('publish').onclick = () => run('Adding questions to the assessment…', async () => {
         const {saved, settings, questionsWithRubrics} = await api('publish', {revision: state.draftRev, draft: state.draft});
@@ -1589,8 +1622,13 @@ import {draftNavigation} from './stemstudio-navigation.js?v=1';
         renderGrades();
         return applied + ' scores applied.' + (skipped.length ? ' ' + skipped.join(' ') : '');
     }, 'grade-message');
+    let draftLoaded = false;
+    byId('reload').onclick = () => location.reload();
     run('Loading assessment studio…', async () => {
         const {draft, worksheet, settings, courseBooks, coursePdfs, usage} = await api('load');
+        if (!Number.isInteger(draft?.revision) || (draft.document!==null && !Array.isArray(draft.document?.questions))) {
+            throw new Error('Couldn’t open the draft.');
+        }
         counter.update(usage);
         state.courseBooks = courseBooks;
         state.coursePdfs = coursePdfs;
@@ -1611,8 +1649,13 @@ import {draftNavigation} from './stemstudio-navigation.js?v=1';
         form.rubric.value = settings.document.rubric;
         form.hintNotes.value = settings.document.hintNotes;
         renderDraft();
+        draftLoaded = true;
         updateGradeProgress();
         if (!byId('ai').hidden && state.gradingEnabled) await loadGradeItems();
         if (openGradeReview && window.location.hash === '#studio-grade-review') byId('grade-review').scrollIntoView();
+    }).then(() => {
+        // A failed load must never turn into an editable, untracked empty draft.
+        if (!draftLoaded) byId('draft').dataset.unavailable = 'true';
+        byId('load-issue').hidden = draftLoaded;
     });
 })();
