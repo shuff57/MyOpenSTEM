@@ -7,7 +7,7 @@ import {progressText,reviewMessage} from './stemstudio-review.js?v=2';
 import {costLabels, importCounter} from './stemstudio-cost.js?v=4';
 import {draftSession} from './stemstudio-session.js?v=3';
 import {draftRecovery} from './stemstudio-recovery.js?v=1';
-import {builder} from './stemstudio-builder.js?v=39';
+import {builder} from './stemstudio-builder.js?v=40';
 import {draftChecks} from './stemstudio-checks.js?v=1';
 import {draftNavigation} from './stemstudio-navigation.js?v=1';
 

@@ -141,7 +141,6 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             const context = {course,chapter,section,subject:course,source:'bookSHelf'};
             for (const objective of objectives) curriculum.push({...context,title:objective,objective});
             for (const id of ids) curriculum.push({...context,id,title:catalog.figures[id][0]});
-            if (!ids.length && !objectives.length) curriculum.push({...context,title:section,objective:'apply '+section});
         }
         let matches, limit, query='', mode=item?'figures':'questions';
         const selected = {};
@@ -286,7 +285,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         let svg;
         if (native) svg=parse(nativeIllustration(source,values));
         else {
-            const response=await fetch(root.dataset.root+'/img/studio/sources/'+source+'.json');
+            const response=await fetch(root.dataset.root+'/img/studio/sources/'+source+'.json?v='+(root.dataset.catalogVersion || '5'));
             if (!response.ok) throw new Error('Source illustration unavailable.');
             svg=parse(await response.json());
         }
@@ -349,7 +348,10 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             const canvas=document.createElement('canvas');
             canvas.width=image.naturalWidth;
             canvas.height=image.naturalHeight;
-            canvas.getContext('2d').drawImage(image,0,0);
+            const context=canvas.getContext('2d');
+            context.fillStyle='white';
+            context.fillRect(0,0,canvas.width,canvas.height);
+            context.drawImage(image,0,0);
             const form=new FormData();
             form.set('file',await new Promise(resolve=>canvas.toBlob(resolve)),'illustration.png');
             const {id}=await api('saveIllustration',form);
@@ -795,14 +797,34 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         const img=node('img',null,board);
         img.alt=figure.alt;
         img.src=imageUrl(figure.id);
-        field(panel,'Image description for students',figure.alt,value=>{img.alt=figure.alt=value;invalidateDraft();}).maxLength=500;
+        const source = figure.source || figure.id;
+        const description=field(panel,'Image description for students',figure.alt,value=>{
+            img.alt=figure.alt=value;
+            reminder.hidden=true;
+            description.removeAttribute('aria-describedby');
+            invalidateDraft();
+        });
+        description.maxLength=500;
+        // The original description can still give away labels that were
+        // removed from the picture. Keep teacher wording until they edit it.
+        const reminder=node('p','Check that the description matches the picture and neither reveals an answer.',panel);
+        reminder.className='studio-description-check';
+        reminder.id='studio-description-check-'+state.draft.questions.indexOf(item);
+        reminder.setAttribute('role','status');
+        reminder.hidden=!source.startsWith('shelf-') && !figure.source;
+        if (!reminder.hidden) description.setAttribute?.('aria-describedby',reminder.id);
+        const reviewChange=()=>{
+            review();
+            reminder.hidden=false;
+            description.setAttribute?.('aria-describedby',reminder.id);
+            reminder.textContent='Image changed. Check the description and visible labels for outdated details or answers.';
+        };
         const details=node('details',null,panel);
         details.hidden=true;
-        const source = figure.source || figure.id;
         load().then(()=>{
             if (Object.hasOwn(nativeSettings,source) || /^shelf-[0-9a-f]{20}$/.test(source)) {
                 identity.textContent='Editable illustration · labels and colors';
-                return illustrationEditor(source,figure,details,img,review,item);
+                return illustrationEditor(source,figure,details,img,reviewChange,item);
             }
             const params=catalog.figures[source]?.[3];
             if (!params || !Object.keys(params).length) return;
@@ -819,9 +841,9 @@ export function builder({root, byId, node, field, button, state, run, api, messa
                 img.src=imageUrl(id);
                 preview.clear();
                 details.open=false;
-                review();
+                reviewChange();
                 invalidateDraft();
-                return 'Figure updated. Check the answer positions and key.';
+                return 'Figure updated. Check the description, answer positions and key.';
             });
             button('Regenerate figure',actions,regenerate);
         }).catch(()=>message('The figure controls could not load.',true));
