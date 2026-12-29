@@ -2761,7 +2761,7 @@ def check_copying_ignores_the_put_away_settings(browser):
     """A stored value outside a field's limits does not stop the save once copying puts the field away."""
     try:
         context, page = open_page(browser, "laptop", "rrivera")
-        for column, bad in (("defattempts", 200), ("defregens", 2000), ("earlybonus", 70005)):
+        for column, bad in (("defattempts", 200), ("defregens", 2000), ("earlybonus", 65535)):
             database("UPDATE imas_assessments SET %s=%d WHERE id=3" % (column, bad))
             save = assignment_settings(page, 3)
             page.locator("#copyfrom").select_option(value="2")
@@ -2769,6 +2769,23 @@ def check_copying_ignores_the_put_away_settings(browser):
             page.wait_for_timeout(1500)
             stored = database(ask="SELECT %s FROM imas_assessments WHERE id=3" % column)[0][0]
             assert stored != bad, "%s %d: it was not saved" % (column, bad)
+        context.close()
+    finally:
+        restore()
+
+
+def check_copying_group_work_makes_a_group_set(browser):
+    """An imported assignment is for groups but has no group set; copying its options still makes one."""
+    try:
+        database("UPDATE imas_assessments SET isgroup=3, groupsetid=0 WHERE id=2")
+        context, page = open_page(browser, "laptop", "rrivera")
+        save = assignment_settings(page, 5)
+        page.locator("#copyfrom").select_option(value="2")
+        with page.expect_navigation():
+            save.click()
+        isgroup, sets = database(ask="SELECT a.isgroup, COUNT(s.id) FROM imas_assessments AS a LEFT JOIN imas_stugroupset "
+                                     "AS s ON s.id=a.groupsetid WHERE a.id=5 GROUP BY a.id, a.isgroup")[0]
+        assert isgroup == 3 and sets == 1, "group assignment %s with %s group sets" % (isgroup, sets)
         context.close()
     finally:
         restore()
