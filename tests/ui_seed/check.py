@@ -271,6 +271,19 @@ def check_report_dialog_leaves_page_forms_alone(browser):
         page.get_by_role("button", name="Submit", exact=True).click()
     context.close()
 
+    try:
+        context, page = open_page(browser, "phone", "rrivera")
+        go(page, "/course/report-recentchg.php?cid=1")
+        page.locator("details.stem-menu > summary").click()
+        page.locator("details.stem-menu [data-stem-issue-open]").click()
+        page.locator("#stem-issue-title").fill("Test report")
+        page.locator("#stem-issue-description").fill("Sent from the recent changes page.")
+        page.locator("#stem-issue-dialog [type=submit]").click()
+        page.locator("#stem-issue-dialog [data-stem-issue-sent]").wait_for(timeout=10000)
+        context.close()
+    finally:
+        restore()
+
 
 def check_menu_stays_for_a_dialog(browser):
     """Closing "Report an issue" returns to the link it was opened from."""
