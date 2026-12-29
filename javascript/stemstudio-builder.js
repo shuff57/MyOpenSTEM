@@ -294,7 +294,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         form.querySelector('input').focus();
     }
 
-    async function illustrationEditor(source,figure,details,img,review,item,applyToCopy=null) {
+    async function illustrationEditor(source,figure,details,img,review,item,applyToCopy=null,prepareCopy=null) {
         const native=Object.hasOwn(nativeSettings,source);
         const values={...figure.params};
         const parse=data=>new DOMParser().parseFromString(data,'image/svg+xml').documentElement;
@@ -357,6 +357,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             const texts=[...edited.querySelectorAll('text,tspan')].flatMap(el=>[...el.childNodes])
                 .filter(n=>n.nodeType===Node.TEXT_NODE && n.textContent.trim());
             texts.forEach((t,i)=>{ if (Object.hasOwn(params,i)) t.textContent=params[i]; });
+            prepareCopy?.(edited);
             // Only decode the drawing as an image. Never mount source markup in the editor.
             // Use the same opaque raster for preview and Apply. Direct SVG
             // display can change text antialiasing on a scaled phone preview.
