@@ -1,6 +1,7 @@
 """Allow only self-contained, labelled illustrations in the private Studio index."""
 
 import base64
+from collections import Counter
 import hashlib
 import math
 import os
@@ -8,7 +9,7 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache
 
-from bs4 import Comment
+from bs4 import Comment, NavigableString
 from playwright.sync_api import sync_playwright
 import soupsieve
 import tinycss2
@@ -35,6 +36,7 @@ ATTRS = set("""
     dominant-baseline textlength lengthadjust pathlength xml:space href
 """.split())
 PAINT = set("fill stroke clip-path mask marker-end marker-start marker-mid".split())
+COLOR_PROPERTIES = set("fill stroke color stop-color background background-color".split())
 FRAGMENT = re.compile(r"#[A-Za-z_][A-Za-z0-9_.-]*\Z")
 COLOR = re.compile(r"#[a-f0-9]{6}\b", re.I | re.ASCII)
 REDUCE = re.compile(r"@media\s*\(prefers-reduced-motion:\s*reduce\)")
@@ -60,9 +62,13 @@ def utf16_length(value):
     return len(value.encode("utf-16-le")) // 2
 
 
-def hidden_style(declarations):
+def declarations(css):
+    return tinycss2.parse_blocks_contents(css, skip_comments=True, skip_whitespace=True)
+
+
+def hides(nodes):
     """Look through CSS comments and escapes, including hidden CSS variables."""
-    for decl in tinycss2.parse_declaration_list(declarations, skip_comments=True, skip_whitespace=True):
+    for decl in nodes:
         if decl.type != "declaration":
             continue
         prop = decl.lower_name
@@ -79,29 +85,51 @@ def hidden_style(declarations):
     return False
 
 
+def split_selectors(tokens):
+    """Split only at top-level commas, keeping groups inside :is(...) intact."""
+    group = []
+    for token in tokens:
+        if token == ",":
+            yield tinycss2.serialize(group).strip()
+            group = []
+        else:
+            group.append(token)
+    yield tinycss2.serialize(group).strip()
+
+
 @lru_cache(maxsize=256)
 def hiding_selectors(css):
     """Collect potentially hiding rules from any media mode. No CSS is loaded in a page."""
     selectors = []
-    rules = tinycss2.parse_stylesheet(css, skip_comments=True, skip_whitespace=True)
+    rules = [(r, False) for r in tinycss2.parse_stylesheet(css, skip_comments=True, skip_whitespace=True)]
     while rules:
-        rule = rules.pop()
+        rule, nested = rules.pop()
         if rule.type == "at-rule":
             if rule.lower_at_keyword == "import":
                 raise Skip("unsupported-stylesheet")
-            if rule.lower_at_keyword in {"media", "supports", "layer", "container"} and rule.content:
-                rules.extend(tinycss2.parse_rule_list(rule.content, skip_comments=True, skip_whitespace=True))
-        elif rule.type == "qualified-rule" and hidden_style(rule.content):
-            selector = tinycss2.serialize(rule.prelude).strip()
-            if "::" not in selector:
-                selectors.append(selector)
+            if rule.content and rule.lower_at_keyword not in {"keyframes", "-webkit-keyframes", "font-face"}:
+                body = declarations(rule.content)
+                if nested and hides(body):
+                    raise Skip("unsupported-visibility-rule")
+                rules.extend((r, nested) for r in body if r.type in {"at-rule", "qualified-rule"})
+        elif rule.type == "qualified-rule":
+            body = declarations(rule.content)
+            if hides(body):
+                if nested:
+                    # Resolving CSS nesting without a cascade can expose text.
+                    raise Skip("unsupported-visibility-rule")
+                for selector in split_selectors(rule.prelude):
+                    if "::" not in selector:
+                        selectors.append(selector)
+            rules.extend((r, True) for r in body if r.type in {"at-rule", "qualified-rule"})
     return selectors
 
 
 def hide_styled_content(soup, styles):
     """Exclude hidden content, even if a rule is loaded from a local reader stylesheet."""
     outer = {selector for css in styles for selector in hiding_selectors(css)}
-    inner = {sel for tag in soup.select("svg style") for sel in hiding_selectors(tag.get_text())}
+    inner = {sel for tag in soup.select("svg style") if not tag.find_parent(["template", "noscript"])
+             for sel in hiding_selectors(tag.get_text())}
     for selectors, internal in ((outer, False), (inner - outer, True)):
         if not selectors:
             continue
@@ -110,7 +138,7 @@ def hide_styled_content(soup, styles):
         except (soupsieve.SelectorSyntaxError, NotImplementedError):
             raise Skip("unsupported-visibility-rule") from None
         for tag in hidden:
-            root = tag.find_parent("svg")
+            root = tag if tag.name == "svg" else tag.find_parent("svg")
             if not root:
                 tag["hidden"] = ""
             elif not internal and (tag.name in {"text", "tspan", "title", "desc"} or tag.find(["text", "tspan"])):
@@ -126,7 +154,7 @@ def marked(tag):
         return True
     if tag.has_attr("hidden") or tag.has_attr("inert") or tag.get("aria-hidden", "").lower() == "true":
         return True
-    if "style" in tag.attrs and hidden_style(tag["style"]):
+    if "style" in tag.attrs and hides(declarations(tag["style"])):
         return True
     if tag.get("opacity") == "0" and (tag.name in {"text", "tspan", "svg"} or tag.find("text")):
         return True
@@ -135,13 +163,17 @@ def marked(tag):
                for k, v in tag.attrs.items())
 
 
+def exercise(tag):
+    return re.search(r"\b(?:problem|exercise|quiz|assessment|practice|question)(?:s|\b)",
+                     " ".join(tag.get("class", [])), re.I)
+
+
 def context(tag):
     """Do not promote material from answers, exercises, or hidden reader panels."""
     for node in (tag, *tag.parents):
         if marked(node):
             return "restricted-context"
-        if re.search(r"\b(?:problem|exercise|quiz|assessment|practice|question)(?:s|\b)",
-                     " ".join(node.get("class", [])), re.I):
+        if exercise(node):
             return "exercise-context"
     return None
 
@@ -174,6 +206,33 @@ def validate_css(css, ids):
             tokens.extend(token.arguments)
         elif hasattr(token, "content"):
             tokens.extend(token.content)
+
+
+def paint_colors(svg, elements):
+    """The editor replaces hex strings globally. Only count real paint tokens."""
+    colors = Counter()
+    for tag in [svg, *elements]:
+        for name in COLOR_PROPERTIES & tag.attrs.keys():
+            for token in tinycss2.parse_component_value_list(tag[name], skip_comments=True):
+                if token.type == "hash" and COLOR.fullmatch("#" + token.value):
+                    colors["#" + token.value] += 1
+        rules = declarations(tag["style"]) if tag.has_attr("style") else []
+        if tag.name == "style":
+            rules.extend(tinycss2.parse_stylesheet(str(tag.string or ""), skip_comments=True, skip_whitespace=True))
+        while rules:
+            rule = rules.pop()
+            if rule.type in {"qualified-rule", "at-rule"} and rule.content:
+                rules.extend(declarations(rule.content))
+            elif rule.type == "declaration" and (
+                    rule.lower_name in COLOR_PROPERTIES or rule.name.startswith("--")):
+                tokens = list(rule.value)
+                while tokens:
+                    token = tokens.pop()
+                    if token.type == "hash" and COLOR.fullmatch("#" + token.value):
+                        colors["#" + token.value] += 1
+                    elif token.type == "function":
+                        tokens.extend(token.arguments)
+    return colors
 
 
 @dataclass(frozen=True)
@@ -243,9 +302,16 @@ def illustration(svg):
                 raise Skip("duplicate-svg-id")
             ids[tag["id"]] = tag
 
+    annotations = set()
     for tag in [svg, *elements]:
         if tag is not svg and marked(tag):
             raise Skip("restricted-svg")
+        if exercise(tag):
+            raise Skip("exercise-context")
+        if tag.name not in {"title", "desc", "style", "text", "tspan"} and any(
+                isinstance(c, NavigableString) and not isinstance(c, Comment) and c.strip()
+                for c in tag.children):
+            raise Skip("unexpected-svg-text")
         for name, value in tag.attrs.items():
             if name.startswith("data-"):
                 if name not in {"data-ellipse", "data-explicit-path", "data-f", "data-figure",
@@ -254,6 +320,7 @@ def illustration(svg):
                                 "data-position", "data-projection-bounds", "data-projection-panel",
                                 "data-symbol", "data-z"}:
                     raise Skip("unsupported-metadata")
+                annotations.add(name)
             elif name not in ATTRS:
                 raise Skip("unsupported-attribute")
             if name == "xmlns" and value != "http://www.w3.org/2000/svg":
@@ -269,7 +336,7 @@ def illustration(svg):
                     raise Skip("external-or-missing-reference")
                 if COLOR.match(value):
                     raise Skip("ambiguous-color-reference")
-            elif name == "style" or name in PAINT:
+            elif name == "style" or name in PAINT or name in COLOR_PROPERTIES:
                 validate_css(value, ids)
             elif name != "xmlns" and SENSITIVE_TEXT.search(str(value)):
                 raise Skip("sensitive-attribute")
@@ -308,6 +375,10 @@ def illustration(svg):
     # of one iteration so arrows and labels are not lost at time zero. A
     # changed rendering gets a distinct ID, preserving the original files.
     css = "\n".join(str(s.string or "") for s in svg.find_all("style"))
+    if annotations.intersection(re.findall(r"\[\s*(?:\*?\|\s*)?(data-[\w-]+)", css.lower())):
+        raise Skip("metadata-dependent-style")
+    if Counter(COLOR.findall(raw)) != paint_colors(svg, elements):
+        raise Skip("ambiguous-color-reference")
     motion = "static"
     identity = raw
     if REDUCE.search(css):
@@ -345,12 +416,26 @@ RENDER = """async ([raw, height, existing]) => {
     const frame = document.querySelector('iframe');
     frame.width = 900;
     frame.height = height;
-    const body = frame.contentDocument.body;
-    body.replaceChildren(parsed);
+    // Use an actual SVG document root. The image decoder matches :root
+    // against the SVG, which would fail inside an HTML wrapper.
+    const doc = frame.contentDocument;
+    const previous = doc.documentElement;
+    doc.replaceChild(parsed, previous);
     try {
+        const bounds = parsed.getBoundingClientRect();
         for (const text of parsed.querySelectorAll('text,tspan')) {
             if (!text.textContent.trim()) continue;
-            for (let el = text; el !== body; el = el.parentElement) {
+            const box = text.getBoundingClientRect();
+            if (text.closest('defs,mask,clipPath,marker,pattern') || !box.width || !box.height ||
+                box.bottom <= bounds.top || box.top >= bounds.bottom ||
+                box.right <= bounds.left || box.left >= bounds.right)
+                return {skip:'hidden-svg-label'};
+            const paint = frame.contentWindow.getComputedStyle(text);
+            const absent = color => color === 'none' || color.endsWith(', 0)');
+            if ((absent(paint.fill) || Number(paint.fillOpacity) === 0) &&
+                (absent(paint.stroke) || Number(paint.strokeOpacity) === 0 || paint.strokeWidth === '0px'))
+                return {skip:'hidden-svg-label'};
+            for (let el = text; el; el = el.parentElement) {
                 const s = frame.contentWindow.getComputedStyle(el);
                 if (s.display === 'none' || s.visibility !== 'visible' || Number(s.opacity) === 0 ||
                     s.contentVisibility === 'hidden' || s.fontSize === '0px')
@@ -358,7 +443,7 @@ RENDER = """async ([raw, height, existing]) => {
             }
         }
     } finally {
-        body.replaceChildren();
+        doc.replaceChild(previous, parsed);
     }
     if (existing !== null) return {xml};
     const img = new Image();

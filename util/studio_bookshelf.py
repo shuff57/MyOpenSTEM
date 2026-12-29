@@ -144,6 +144,8 @@ class Reader:
 
     def styles(self, soup, path):
         for link in soup.select('link[rel~="stylesheet"]'):
+            if link.find_parent(["template", "noscript"]):
+                continue
             href = link.get("href", "").split("?")[0]
             if not re.fullmatch(r"[a-zA-Z0-9._/-]+\.css", href) or href.startswith("//"):
                 raise Skip("unsupported-stylesheet")
@@ -153,7 +155,7 @@ class Reader:
                 raise Skip("missing-stylesheet")
             yield self.stylesheet(css)
         for tag in soup.find_all("style"):
-            if tag.find_parent("svg"):
+            if tag.find_parent(["svg", "template", "noscript"]):
                 continue
             yield tag.get_text()
 
@@ -162,7 +164,7 @@ class Reader:
         soup = BeautifulSoup(self.read(index), "html.parser")
         blocks = []
         for script in soup.find_all("script", src=False):
-            if (script.find_parent(["template", "noscript"])
+            if (script.has_attr("nomodule") or script.find_parent(["template", "noscript"])
                     or script.get("type", "") not in {"", "text/javascript", "application/javascript", "module"}):
                 continue
             text = script.string or ""
