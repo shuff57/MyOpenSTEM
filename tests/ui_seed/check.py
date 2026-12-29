@@ -2172,6 +2172,28 @@ def check_review_save_in_reach(browser):
             assert page.evaluate("document.documentElement.scrollHeight > 2 * innerHeight")
             assert "1 change not saved" in plain(status) and main.is_enabled()
             if size == "phone":
+                # Some keyboards pan and shrink only the visual viewport. The field
+                # starts above its new top, while Save would be below its bottom.
+                assert box.evaluate("""box => {
+                    window.scrollBy(0, box.getBoundingClientRect().top - 40);
+                    const view = window.visualViewport;
+                    Object.defineProperties(view, {
+                        offsetTop: {value: 120, configurable: true},
+                        height: {value: 360, configurable: true}
+                    });
+                    try {
+                        view.dispatchEvent(new Event('resize'));
+                        const r = box.getBoundingClientRect(), b = document.querySelector('.gb-savebar').getBoundingClientRect();
+                        return document.activeElement === box && r.top >= view.offsetTop && r.bottom < b.top &&
+                            Math.abs(b.bottom - view.offsetTop - view.height) <= 1;
+                    } finally {
+                        delete view.offsetTop;
+                        delete view.height;
+                        view.dispatchEvent(new Event('resize'));
+                    }
+                }"""), "the keyboard hides the score or Save"
+                # Other keyboards resize the layout viewport too.
+                page.evaluate("scrollTo(0, 0)")
                 page.set_viewport_size({"width": 320, "height": 360})
                 page.wait_for_function("""() => {
                     const r = document.querySelector('#scorebox1').getBoundingClientRect();

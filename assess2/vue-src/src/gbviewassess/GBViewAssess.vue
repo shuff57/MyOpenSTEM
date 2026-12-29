@@ -1369,22 +1369,31 @@ export default {
       if (event.type === 'scroll') { return; } // let the teacher pan away from the box
       const box = document.activeElement;
       if (!box?.matches('.gb-scorerow input, .fbbox')) { return; }
+      const top = (view?.scale === 1 ? view.offsetTop : 0) + 8;
       const room = window.innerHeight - inset - bar.offsetHeight - 8;
       const rect = box.getBoundingClientRect();
+      let start = rect.top;
       let edge = rect.bottom;
       if (box.isContentEditable) {
         // The inline feedback toolbar sits in the margin below the editor. For a comment
         // taller than the screen, follow the caret instead of jumping to the last line.
         const toolbar = parseFloat(getComputedStyle(box).marginBottom);
-        if (rect.height + toolbar > room) {
+        if (rect.height + toolbar > room - top) {
           const selection = window.getSelection();
           if (!selection?.rangeCount || !box.contains(selection.focusNode)) { return; }
           const caret = selection.getRangeAt(0).getBoundingClientRect();
-          if (caret.height) { edge = Math.min(rect.bottom, caret.bottom + 24); }
+          if (caret.height) {
+            start = caret.top;
+            edge = Math.min(rect.bottom, caret.bottom + 24);
+          } else {
+            start = top; // no caret bounds on an empty line
+          }
         }
         edge += toolbar;
       }
-      if (edge > room) {
+      if (start < top) {
+        window.scrollBy(0, start - top);
+      } else if (edge > room) {
         window.scrollBy(0, edge - room);
       }
     },
