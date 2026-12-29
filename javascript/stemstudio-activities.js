@@ -4,6 +4,74 @@ const parts = {vacuole:'Central vacuole',chloroplast:'Chloroplast',nucleus:'Nucl
 const text = (s, max) => typeof s === 'string' && s.trim() && s.length <= max;
 export const isActivity = item => ['plantcell','figureviews','figuretarget'].includes(item?.type);
 
+// A target's grading coordinates belong to its exact pixels. Never silently
+// replace a saved picture to remove labels. Detect original catalog images
+// (including byte-identical uploads) and ask about other local pictures.
+export async function reviewActivityPictures({questions, tools, root, byId, node, field, conflict}) {
+    const pictures = [];
+    questions.forEach((item,index) => {
+        if (item.type === 'figuretarget') pictures.push({id:item.targetImage.id,index});
+        if (item.type === 'figureviews') item.views.forEach((view,i) => pictures.push({id:view.id,index,choice:i+1}));
+    });
+    if (!pictures.length) return;
+    const add = byId('publish');
+    const save = byId('save-library');
+    const canAdd = !add.disabled;
+    add.disabled = save.disabled = true;
+    const reminder = node('p','Choose Review questions and check the activity pictures before saving to the library.');
+    reminder.id = 'studio-activity-library-note';
+    save.before(reminder);
+    const notice = node('div');
+    notice.id = 'studio-activity-review';
+    notice.tabIndex = -1;
+    byId('checked-actions').before(notice);
+    byId('check-note').textContent += ' Review activity pictures before adding or sharing questions.';
+    const note = node('p','Checking activity pictures…',notice);
+    note.setAttribute('role','status');
+    try {
+        const [catalog,lock] = await Promise.all([tools.load(),
+            fetch(root.dataset.root + '/img/studio/vershion.lock.json?v=' + root.dataset.catalogVersion)
+                .then(response => response.ok ? response.json() : null)]);
+        if (!notice.isConnected) return;
+        if (!lock?.retained || !lock.source?.contract || lock.source.contract !== catalog.vershion?.contract) throw new Error();
+        const sources = new Map();
+        for (const [name,asset] of Object.entries(catalog.figureImages)) {
+            sources.set(name,name);
+            sources.set(asset,name);
+            sources.set('studio-'+asset.slice(3),name);
+        }
+        for (const [name,digest] of Object.entries(lock.retained)) {
+            if (Object.hasOwn(catalog.figures,name)) sources.set('studio-'+digest,name);
+        }
+        const unsafe = pictures.find(({id}) => {
+            const name = sources.get(id);
+            if (!name) return false;
+            const params = catalog.figures[name]?.[3];
+            return !params || Object.keys(tools.studentEdits(name,params)).length;
+        });
+        if (unsafe) {
+            note.className = 'studio-error';
+            note.textContent = 'Question '+(unsafe.index+1)+(unsafe.choice ? ', figure '+unsafe.choice : '')+
+                ' has answer labels enabled. The draft is unchanged. '+(unsafe.choice ?
+                'Import a new comparison with student pictures before adding it to the assignment.' :
+                'Hide answers on a copy of the original picture, then place the target again on that copy.');
+            return;
+        }
+        const numbers = [...new Set(pictures.map(({index}) => index+1))];
+        note.textContent = 'Review the pictures and descriptions at full size in '+(numbers.length===1 ? 'question ' : 'questions ')+
+            numbers.join(', ')+'. Check the small print below each drawing for grading notes.';
+        field(notice,'I checked the activity pictures for visible answers and teacher notes.',false,checked => {
+            if (!notice.isConnected) return;
+            save.disabled = !checked || conflict();
+            add.disabled = !canAdd || save.disabled;
+            reminder.hidden = !save.disabled;
+        },{type:'checkbox'}).id = 'studio-activity-pictures-checked';
+    } catch {
+        note.className = 'studio-error';
+        note.textContent = 'Could not check activity pictures against the library. Reload the matching figure library and check the draft again.';
+    }
+}
+
 const hasFields = (value, fields) => value && typeof value === 'object' && !Array.isArray(value) &&
     Object.keys(value).length === fields.length && fields.every(field=>Object.hasOwn(value, field));
 
@@ -246,28 +314,69 @@ export function activityTools({byId, node, button, field, api, run, editor, stat
 }
 
 // This teacher-only rehearsal never submits an answer or writes to a draft.
+// Load only the same local initializers the assessment engine uses. Never
+// execute scripts from rendered question HTML or imported activity files.
+const activityScripts = new Map();
+function activityScript(file, name) {
+    if (typeof window[name] === 'function') return Promise.resolve(window[name]);
+    if (!activityScripts.has(file)) {
+        const pending = new Promise((resolve,reject) => {
+            const script = document.createElement('script');
+            script.src = new URL('../assessment/libs/' + file, document.baseURI);
+            script.onload = () => typeof window[name] === 'function' ? resolve(window[name]) : reject();
+            script.onerror = reject;
+            document.head.append(script);
+        });
+        activityScripts.set(file,pending);
+        pending.catch(() => activityScripts.delete(file));
+    }
+    return activityScripts.get(file);
+}
+
 let plantAssets;
 function loadPlant() {
     if (!plantAssets) {
         const folder = new URL('../assessment/libs/plantcell/', document.baseURI);
         plantAssets = Promise.all([
-            new Promise((resolve,reject)=>{
-                if (typeof window.plantcellModel === 'function') return resolve();
-                const script = document.createElement('script');
-                script.src = new URL('model.js?v=1',folder);
-                script.onload = resolve;
-                script.onerror = reject;
-                document.head.append(script);
-            }),
+            activityScript('plantcell/model.js?v=1','plantcellModel'),
             fetch(new URL('parts.json',folder)).then(r=>r.json())
         ]).then(([,data])=>{
             // The student renderer uses positional IDs so answer names never enter graded markup.
             const ids = new Map(data.map((p,i)=>['p'+(i+1),p.id]));
-            const mount = window.plantcellModel(data.map((p,i)=>({...p,id:'p'+(i+1)})));
-            return {mount, ids};
+            const parts = data.map((p,i)=>({...p,id:'p'+(i+1)}));
+            const mount = window.plantcellModel(parts);
+            return {mount, ids, parts};
         }).catch(err=>{plantAssets=null; throw err;});
     }
     return plantAssets;
+}
+
+// The HTML sanitizer removes generated IDs. Give this rendering its own
+// IDs rather than binding to another preview's answer field on the page.
+let previewNumber = 0;
+export async function startActivityPreview(rendered, {type, slider, count}) {
+    const answer = rendered.querySelector('input[name="qn0"]');
+    const id = 'studio_activity_' + (++previewNumber);
+    let host, start;
+    if (type === 'figuretarget') {
+        host = rendered.querySelector('.question > div > img')?.parentElement;
+        await import('../assessment/libs/figuretarget.js?v=1');
+        start = () => window.figuretargetStart(id,id);
+    } else if (type === 'figureviews') {
+        host = rendered.querySelector('.fv-root');
+        const views = await activityScript('figureviews.js?v=1','figureviewsStart');
+        start = () => views({id,qn:id,slider});
+    } else if (type === 'plantcell') {
+        host = rendered.querySelector('.question > div > div > ul')?.parentElement;
+        const [{parts}, plant] = await Promise.all([loadPlant(), activityScript('plantcell/answer.js?v=1','plantcellStart')]);
+        start = () => plant({id,qn:id,count,saved:[],parts:parts.map(({name,description,...part}) => part)});
+    }
+    if (!rendered.isConnected) return;
+    if (!host || !answer) throw new Error('Activity preview unavailable.');
+    host.id = id;
+    answer.id = 'qn' + id;
+    start();
+    if (!host.dataset.ready) throw new Error('Activity preview unavailable.');
 }
 
 async function tryActivity(item, node, button) {

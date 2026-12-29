@@ -1,0 +1,475 @@
+/* The draft shares the class column. Keep its actions available even when
+   working at the end of a long question or after removing the last one. */
+#studio-draft-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    background: var(--stem-surface, #fffcf7);
+    border-block-start: 1px solid var(--stem-border);
+    padding: .5rem .75rem calc(.5rem + env(safe-area-inset-bottom));
+    margin-block-start: 1rem;
+}
+#studio-draft:has(#studio-draft-content[hidden]) #studio-draft-actions:has(#studio-undo-draft:disabled):has(#studio-redo-draft:disabled):has(#studio-save-warning[hidden]) {
+    display: none;
+}
+.studio-draft-bar, #studio-save-warning {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    flex-wrap: wrap;
+}
+#studio-draft-actions button { margin: 0; }
+#studio-sync { color: var(--stem-quiet); }
+#studio-save-warning {
+    margin-bottom: .5rem;
+    border-inline-start: 3px solid var(--stem-warm);
+    padding-inline-start: .75rem;
+    line-height: 1.4;
+}
+#studio-save-reason { flex: 1 1 14rem; color: var(--stem-rust, #8a361d); font-weight: 600; }
+#studio-draft #studio-checked-actions, #studio-draft #studio-review-tools {
+    position: static;
+    background: transparent;
+    border: 0;
+    padding: 0;
+}
+#studio-draft #studio-checked-actions button:disabled { display: none; }
+#studio-draft > dialog:not(#studio-picker) {
+    color: inherit;
+    /* Keep the editor and its private fields behind an opaque dialog even
+       when the site's theme is unavailable. */
+    background: var(--stem-surface, #fffcf7);
+    border: 1px solid var(--stem-border, #d8d5cb);
+    border-radius: var(--stem-panel-radius, 12px);
+    padding: clamp(.8rem, 3vw, 1.5rem);
+    box-sizing: border-box;
+    width: min(94vw, 38rem);
+    max-height: 90dvh;
+}
+#studio-draft > dialog::backdrop { background: rgb(24 36 56 / .4); }
+#studio-conflict #studio-wording {
+    margin: 0 0 .75rem;
+    padding: 0;
+    border: 0;
+}
+#studio-wording label {
+    display: flex;
+    align-items: flex-start;
+    gap: .65rem;
+    padding: .6rem;
+    margin: .4rem 0;
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-radius);
+    cursor: pointer;
+}
+#studio-wording label:has(:checked) {
+    background: var(--stem-tint, #e6edf4);
+    border-color: var(--stem-action);
+}
+#studio-wording input[type=radio] { width: 1.15rem; height: 1.15rem; flex-shrink: 0; margin: .2rem 0 0; }
+#studio-wording span span { display: block; font-weight: 400; white-space: pre-wrap; overflow-wrap: anywhere; }
+#studio-open-saved { display: inline-flex; align-items: center; min-height: 2.75rem; }
+#studio-draft :is(input, textarea, select, button, summary, [tabindex]) { scroll-margin-block: 1rem 7rem; }
+@media (max-width: 600px) {
+    #studio-draft-actions { padding-inline: .25rem; }
+    .studio-draft-bar { gap: .25rem; }
+    #studio-draft-actions button { flex: 1 1 auto; padding-inline: .4rem; }
+    #studio-sync { flex-basis: 100%; padding-inline-start: .25rem; }
+    #studio-save-warning { font-size: .9rem; }
+}
+
+/* Creation tools stay above the editor. The same outline moves into a
+   dialog on a narrow screen, so there is only one set of jump targets. */
+#studio-draft { padding-block-start: 0; }
+#studio-jump:not(:focus) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    padding: 0;
+    clip-path: inset(50%);
+}
+#studio-draft:has(#studio-draft-content[hidden]) #studio-outline { display: none; }
+#studio-draft:has(#studio-draft-content[hidden]) .studio-authoring-layout:has(#studio-outline:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr);
+}
+#studio-draft .studio-start {
+    margin: 0 0 1rem;
+    padding: 0;
+    gap: .5rem;
+    background: transparent;
+    border: 0;
+}
+#studio-draft .studio-start button, #studio-draft .studio-structure button { margin: 0; }
+#studio-more-tools { position: relative; }
+#studio-more-tools summary {
+    display: list-item;
+    box-sizing: border-box;
+    min-height: 2.75rem;
+    padding: .65rem .75rem;
+    font-size: .9rem;
+    line-height: 1.45;
+    border: 1px solid var(--stem-border);
+    background: var(--stem-surface);
+    border-radius: var(--stem-radius);
+}
+#studio-more-tools .studio-actions {
+    position: absolute;
+    inset-inline-end: 0;
+    top: 100%;
+    z-index: 6;
+    margin: .3rem 0;
+    background: var(--stem-surface);
+    padding: .75rem;
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-panel-radius);
+    width: 14rem;
+    box-shadow: 0 5px 14px rgb(24 36 56 / .1);
+}
+#studio-more-tools .studio-actions > * { width: 100%; }
+#studio-more-tools a { display: flex; min-height: 2.75rem; align-items: center; justify-content: center; }
+#studio-draft .studio-authoring-layout { gap: 1.25rem; }
+#studio-draft .studio-draft-column { padding: 0; border: 0; }
+.studio-draft-name, #studio-question-index .studio-section-heading, #studio-question-nav {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+}
+#studio-draft .studio-draft-name h2, #studio-question-index h2 { margin: 0; }
+#studio-draft-title, #studio-find {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: .5rem .75rem;
+    min-height: 2.75rem;
+    font: inherit;
+    border: 1px solid var(--stem-field-border, #888e93);
+    border-radius: var(--stem-radius, 6px);
+    color: inherit;
+    background: var(--stem-surface, white);
+}
+#studio-draft-title { flex: 1 1 0; }
+#studio-totals { color: var(--stem-quiet); font-size: .92rem; font-variant-numeric: tabular-nums; }
+#studio-draft #studio-outline { max-height: none; overflow: visible; }
+#studio-question-index { min-width: 0; }
+#studio-question-index .studio-section-heading { min-height: 2.75rem; justify-content: space-between; }
+#studio-found { margin: .25rem 0; }
+#studio-order {
+    max-height: min(40dvh, 22rem);
+    overflow: auto;
+    padding: .25rem;
+    margin: .25rem -.25rem;
+    overscroll-behavior: contain;
+}
+#studio-draft #studio-order button {
+    display: block;
+    width: 100%;
+    margin: .125rem 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--stem-ink);
+    line-height: 1.4;
+    padding-inline: .625rem;
+    font-weight: 500;
+}
+#studio-draft #studio-order button:hover { border-color: var(--stem-field-border); }
+#studio-draft #studio-order [aria-current=step] {
+    color: var(--stem-action);
+    background: var(--stem-tint, #e6edf4);
+    box-shadow: inset 4px 0 var(--stem-action);
+    font-weight: 700;
+}
+#studio-draft #studio-questions-picker { width: min(92vw, 30rem); }
+#studio-questions-picker #studio-order { max-height: 50dvh; }
+#studio-close-questions, #studio-preview-back { float: right; margin: 0 0 .5rem .5rem; }
+#studio-questions-picker .studio-section-heading { display: block; }
+#studio-questions-picker #studio-find { margin-top: .75rem; }
+#studio-question-index .studio-inline, #studio-outline > .studio-inline {
+    min-height: 2.75rem;
+    margin: 0;
+    font-size: .9rem;
+    cursor: pointer;
+}
+#studio-question-nav {
+    gap: .5rem;
+    flex-wrap: wrap;
+    margin-block: .8rem .25rem;
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: var(--stem-paper, #f4f2eb);
+    padding-block: .45rem;
+}
+#studio-question-nav button { margin: 0; }
+/* While reviewing the whole draft, let the editor toolbar scroll away
+   with its own question, clear of the last row of editing controls. */
+#studio-draft:has(#studio-preview details[open]) .studio-current-editor:not(:focus-within) #studio-question-nav {
+    position: static;
+}
+#studio-question-nav :is(#studio-previous-question,#studio-next-question) {
+    min-width: 2.75rem;
+    padding: .15rem;
+    font-size: 1.6rem;
+    line-height: 1;
+}
+#studio-position { font-variant-numeric: tabular-nums; font-weight: 600; }
+#studio-preview-question { margin-inline-start: auto !important; }
+#studio-draft-questions fieldset, #studio-draft #studio-draft-questions :is(input, textarea, select, button, summary, [tabindex]) {
+    scroll-margin-block-start: 4.5rem;
+}
+#studio-draft .studio-current { border-color: var(--stem-field-border); }
+#studio-draft #studio-review-tools[hidden] { display: none; }
+#studio-draft .studio-structure { margin: .5rem 0 0; border-top: 1px solid var(--stem-border); padding-top: .75rem; }
+#studio-draft .studio-structure button:last-child { color: var(--stem-rust, #8a361d); }
+#studio-draft:has(#studio-move-to[hidden]) [data-move-question] { display: none; }
+#studio-draft-questions :is(.studio-question-title, .studio-question-fields, fieldset) > label > :is(input:not([type=checkbox]), select, textarea) {
+    font-weight: 400;
+    color: inherit;
+    min-height: 2.75rem;
+}
+
+/* Keep a picture's native aspect ratio, including a graph with a square grid.
+   The renderer's response space should fit the preview pane. */
+#studio-draft .studio-question-preview { overflow-x: auto; }
+#studio-draft .studio-question-preview .question {
+    background: transparent;
+    border: 0;
+    color: inherit;
+    margin: 0;
+    padding: 0;
+}
+#studio-draft .studio-question-preview :is(img,svg) { max-width: 100%; height: auto; max-height: none; }
+#studio-draft .studio-question-preview :is(textarea,input,select) { max-width: 100%; box-sizing: border-box; }
+#studio-live h3 { font-size: 1rem; margin: 0 0 .65rem; }
+#studio-draft #studio-live { margin: 0; }
+/* Keep the exit and the preview disclaimer out of the scrollable question.
+   The live preview returns to its normal layout when the dialog closes. */
+#studio-student[open] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: .5rem;
+    overflow: hidden;
+}
+#studio-student #studio-preview-back { grid-area: 1 / 2; align-self: center; margin: 0; }
+#studio-student #studio-preview-body, #studio-student #studio-live { display: contents; }
+#studio-student #studio-live > h3 { grid-area: 1 / 1; align-self: center; margin: 0; }
+#studio-student #studio-live > div {
+    grid-area: 2 / 1 / 3 / -1;
+    overflow: auto;
+    padding: 6px;
+    margin-inline: -6px;
+}
+/* The dialog already scrolls. A second clipping box would cut the focus
+   ring off the first and last controls of each interactive row. */
+#studio-student .studio-question-preview:has([data-ready="1"]) { overflow: visible; }
+#studio-student .fv-bar input[type=range]:focus-visible { outline-offset: -3px; }
+#studio-live [data-ready="1"]:has(.fl-plant) > [role=status]:not(:empty) {
+    border-inline-start: 3px solid var(--stem-rust, #8a361d);
+    padding-inline-start: .6rem;
+    font-weight: 600;
+}
+#studio-outline .studio-image-description { display: none; }
+#studio-student .studio-image-description {
+    border-block-start: 1px solid var(--stem-border);
+    margin: .6rem 0 0;
+    padding-top: .5rem;
+    font-size: .94rem;
+    overflow-wrap: anywhere;
+}
+#studio-student .studio-image-description summary {
+    cursor: pointer;
+    font-weight: 600;
+    padding-block: .65rem;
+}
+#studio-student .studio-image-description p { margin: 0; white-space: pre-line; }
+#studio-student .question:has(.studio-preview-image, [data-ready="1"]) :is(input[type=text],input[type=number],input:not([type])) {
+    height: 2.75rem;
+    font-size: 1rem;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+#studio-preview-body .studio-question-preview { clear: both; }
+#studio-student > p { grid-column: 1 / -1; grid-row: 3; color: var(--stem-quiet); font-size: .9rem; margin: 0; }
+
+@media (min-width: 931px) {
+    #studio-draft .studio-authoring-layout:has(#studio-outline:not([hidden])) {
+        grid-template-columns: minmax(17rem, 1fr) minmax(0, 2fr);
+    }
+    #studio-draft #studio-outline {
+        display: flex;
+        flex-direction: column;
+        max-height: calc(100dvh - 6.5rem);
+        overflow-y: auto;
+        padding-inline: .375rem;
+        margin-inline: -.375rem;
+    }
+    #studio-outline:has(#studio-live:not([hidden])) #studio-order { max-height: clamp(9rem, 23dvh, 20rem); }
+    #studio-outline #studio-live { min-height: 9rem; }
+    #studio-outline:not([hidden]) ~ .studio-draft-column #studio-questions-toggle { display: none; }
+}
+@media (max-width: 930px) {
+    #studio-draft #studio-outline { display: none; }
+    #studio-draft #studio-live { max-height: none; }
+}
+@media (max-width: 600px) {
+    #studio-draft .studio-start { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
+    #studio-more-tools summary { text-align: center; }
+    #studio-draft .studio-start button, #studio-question-nav button { padding-inline: .4rem; }
+    #studio-question-nav { gap: .375rem; }
+    #studio-position { font-size: .9rem; }
+    #studio-preview-question span { display: none; }
+    #studio-draft .studio-structure { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); }
+    #studio-draft .studio-structure button { grid-column: span 3; padding-inline: .25rem; }
+    #studio-draft:has(#studio-move-to:not([hidden])) .studio-structure:has([data-move-question]) button:nth-child(-n+3) {
+        grid-column: span 2;
+    }
+}
+
+#studio-more-tools, #studio-draft .studio-options { padding: 0; border: 0; margin: 0; }
+#studio-draft .studio-options > summary { min-height: 2.75rem; box-sizing: border-box; padding-block: .65rem; }
+#studio-draft .studio-question-title {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(5rem, 7rem);
+    gap: .75rem;
+}
+#studio-draft .studio-question-title label { min-width: 0; margin: 0; }
+#studio-draft :is(.studio-question-title, .studio-question-fields) strong { align-self: center; }
+#studio-draft .studio-question-title:empty { display: none; }
+#studio-draft .studio-math {
+    display: flex;
+    gap: .6rem;
+    align-items: center;
+    flex-wrap: wrap;
+    color: var(--stem-quiet);
+    font-size: .89rem;
+    margin-top: -.3rem;
+}
+#studio-draft .studio-math button {
+    min-height: 2.75rem;
+    margin: 0;
+    border-color: transparent;
+    padding: .4rem .25rem;
+    color: var(--stem-action);
+    text-decoration: underline;
+    text-underline-offset: .2em;
+}
+#studio-draft .studio-math span { flex: 1 1 10rem; }
+#studio-draft .studio-current > legend { color: var(--stem-action); }
+#studio-draft #studio-draft-questions > fieldset { margin-top: .5rem; }
+@media (max-width: 600px) {
+    #studio-draft .studio-question-title { grid-template-columns: minmax(0, 1fr) 5.5rem; }
+}
+
+@media (max-height: 450px) {
+    #studio-question-nav { position: static; }
+    /* Keep both decision buttons in reach on a short screen. The dialog
+       can still scroll as a whole for long prompts or larger text. */
+    #studio-draft > dialog#studio-conflict { max-height: 96dvh; padding: .5rem .7rem; }
+    #studio-conflict h2 { font-size: 1.1rem; line-height: 1.25; margin: 0; }
+    #studio-conflict-note { font-size: .94rem; line-height: 1.3; margin-block: .25rem; }
+    #studio-conflict #studio-wording { font-size: .94rem; margin: 0; }
+    #studio-wording label { padding: .3rem .45rem; margin: .25rem 0; line-height: 1.3; }
+    #studio-conflict .studio-actions { gap: .35rem; margin: .25rem 0 0; }
+    #studio-conflict .studio-actions button { flex: 1 1 7rem; padding: .25rem; margin: 0; }
+    #studio-open-saved { font-size: .94rem; }
+    #studio-save-warning { flex-wrap: nowrap; font-size: .85rem; line-height: 1.3; }
+    #studio-draft-actions:has(#studio-save-warning:not([hidden])) #studio-sync { flex: 0 0 auto; }
+    #studio-draft-actions:has(#studio-save-warning:not([hidden])) :is(#studio-save-draft:disabled,#studio-check:disabled) {
+        display: none;
+    }
+}
+
+/* Check results are separate from whether the teacher's changes are saved. */
+#studio-draft[data-unavailable] > :not(#studio-load-issue) { display: none; }
+#studio-draft-alert, #studio-draft .studio-error, #studio-draft .studio-issue {
+    color: var(--stem-rust, #8a361d);
+    font-weight: 600;
+}
+#studio-check-feedback {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+}
+#studio-check-feedback span:empty,
+#studio-check-feedback:not(:has(span:not(:empty))),
+#studio-checked-actions:not(:has(button:enabled)),
+#studio-preview:empty { display: none; }
+#studio-check-feedback { margin-bottom: .5rem; }
+#studio-check-feedback > span { flex: 1 1 auto; font-size: .94rem; }
+#studio-check-feedback button { flex: 0 0 auto; }
+#studio-draft-questions .studio-issue {
+    margin: .4rem 0 .75rem;
+    padding-inline-start: .75rem;
+    border-inline-start: 3px solid var(--stem-warm);
+    overflow-wrap: anywhere;
+}
+#studio-draft-questions [aria-invalid=true] { border-color: var(--stem-rust, #8a361d); }
+#studio-draft #studio-order .studio-has-issue::after {
+    content: ' · Check';
+    font-weight: 700;
+    color: var(--stem-rust, #8a361d);
+}
+#studio-preview details { background: var(--stem-surface); padding: .75rem; }
+#studio-preview summary { cursor: pointer; font-weight: 600; padding: .7rem .4rem; }
+#studio-preview article { border-top: 1px solid var(--stem-border); padding-block: .75rem; }
+#studio-preview h3 { font-size: 1.1rem; margin-block: .25rem .8rem; }
+
+#studio-student .studio-question-preview .studio-preview-image {
+    width: auto !important;
+    max-width: 100%;
+    max-height: 36dvh;
+    height: auto;
+    margin-inline: auto;
+}
+#studio-draft-content > .studio-source > summary { min-height: 2.75rem; box-sizing: border-box; }
+#studio-draft-questions input[data-points]:invalid { background: var(--stem-surface); }
+#studio-order { scroll-padding-block: .25rem; scroll-snap-type: y proximity; }
+#studio-order button { scroll-snap-align: start; scroll-margin: 0; }
+
+#studio-outline .studio-question-preview .studio-preview-image {
+    width: auto !important;
+    max-width: 100%;
+    max-height: 25dvh;
+    margin-inline: auto;
+    margin-bottom: .25rem;
+}
+#studio-live .studio-figure-window.studio-enlarged img.studio-preview-image {
+    width: max(205%, min(840px, 85dvh)) !important;
+    max-width: none;
+    max-height: none;
+}
+/* Keep the focus ring inside the scrollable preview on narrow phones. */
+#studio-live .studio-enlarged:focus-visible { outline-offset: -3px; }
+#studio-live .studio-pan-help { display: none; }
+#studio-live .studio-enlarged ~ .studio-pan-help {
+    display: inline-block;
+    margin: .25rem .35rem;
+    font-size: .9rem;
+}
+/* Spend the renderer's two spacer lines on the thumbnail in the narrow
+   outline. Keep the full student rendering and interactive overlays intact. */
+#studio-outline .question > div:has(.studio-preview-image) + br:has(+ br),
+#studio-outline .question > div:has(.studio-preview-image) + br + br { display: none; }
+#studio-draft #studio-outline .studio-question-preview .question { min-height: 0; }
+#studio-draft-actions #studio-check-note { overflow-wrap: anywhere; }
+
+#studio-question-index .studio-order-actions {
+    display: flex;
+    gap: .25rem;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+}
+#studio-question-index #studio-move-to {
+    width: auto;
+    padding-inline: .32rem;
+    margin: 0;
+}
+#studio-draft #studio-move { width: min(92vw, 27rem); }
+#studio-move h2 { overflow-wrap: anywhere; font-size: 1.2rem; }
+#studio-move input { min-height: 2.75rem; }
+#studio-move-context { margin: 0 0 .8rem; overflow-wrap: anywhere; }
+#studio-move .studio-actions { margin-bottom: 0; }

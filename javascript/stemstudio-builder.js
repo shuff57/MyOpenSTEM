@@ -1,11 +1,12 @@
 import {nativeIllustration,nativeSettings} from './stemstudio-native.js';
+import {hiddenFigureDetails} from './stemstudio-figure-description.js?v=1';
 import {reviewFilter,suggestFigures} from './stemstudio-review.js';
-import {figureControlVisible,prepareFigureControls,prepareFigureCatalog} from './stemstudio-figure-controls.js?v=4';
+import {figureControlVisible,prepareFigureControls,prepareFigureCatalog,figureDisplayLabels,figureInput} from './stemstudio-figure-controls.js?v=6';
 import {templates} from './stemstudio-templates.js';
 import {openCrop} from './stemstudio-crop.js?v=1';
 import {targetEditor} from './stemstudio-target.js?v=3';
 import {markImage} from './stemstudio-markup.js?v=1';
-import {matchesFigure, studentEdits, figurePreview, readFigureSpec, saveFigureSpec, zoomControl} from './stemstudio-figure-preview.js?v=1';
+import {matchesFigure, studentEdits, figurePreview, readFigureSpec, checkedFigureParams, saveFigureSpec, zoomControl} from './stemstudio-figure-preview.js?v=2';
 
 // A teacher reference can contain prose, worked solutions or diagrams. Only split a complete
 // list of spatial labels, with a unique position on each line and one short answer per label.
@@ -37,16 +38,27 @@ function diagramLabels(item) {
     return parts;
 }
 
-export function builder({root, byId, node, field, button, state, run, api, message, invalidateDraft, renderDraft, cropSources, importMeter}) {
+export function builder({root, byId, node, field, button, state, run, api, message, invalidateDraft, renderDraft, cropSources, importMeter, navigation}) {
     const picker = byId('picker');
     const tools = root.querySelector('.studio-compose-column');
     const outline = byId('outline');
-    let catalog, loading, target;
+    let catalog, loading, target, paletteId=0;
+    const catalogVersion = root.dataset.catalogVersion || '5';
+    const contract = root.dataset.figureContract;
+    function renderFigure(id, params, preview=false) {
+        const body={id,params};
+        if (contract) body.contract=contract;
+        if (preview) body.preview=true;
+        return api('renderFigure',body);
+    }
     function load() {
-        loading ??= fetch(root.dataset.root + '/img/studio/catalog.json?v=4').then(async response => {
+        loading ??= fetch(root.dataset.root + '/img/studio/catalog.json?v='+catalogVersion).then(async response => {
             if (!response.ok) throw new Error('Could not open the catalog.');
             catalog = await response.json();
-            prepareFigureCatalog(catalog.figures);
+            if (contract && (!catalog.figureImages || catalog.vershion?.schema!==2 || catalog.vershion?.contract!==contract)) {
+                throw new Error('The figure library has changed. Reload Studio to continue.');
+            }
+            prepareFigureCatalog(catalog.figures, catalog.figureImages);
             for (const [id, name, subject] of [['wave','Wave graph','Physics'],['punnett','Blank Punnett square','Biology'],['heating','Heating curve','Chemistry']]) {
                 catalog.figures['native-'+id]=[name,subject,'MyOpenSTEM',{}];
             }
@@ -58,9 +70,12 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         if (id.startsWith('native-')) return root.dataset.root+'/img/quickscience/'+
             ({'native-wave':'waves','native-punnett':'punnett-square','native-heating':'heating-curve'})[id]+'.png';
         if (!/^[a-z0-9-]+$/.test(id)) return '';
-        return (id.startsWith('studio-') ? '../assessment/qimages/' :
-            root.dataset.root+'/img/studio/') + id + '.png';
+        if (id.startsWith('studio-')) return '../assessment/qimages/'+id+'.png';
+        return root.dataset.root+'/img/studio/'+id+'.png?v='+catalogVersion;
     };
+    // Preserve old draft IDs verbatim, including pre-positioned template
+    // answers. Only new picker selections use the current rendered pixels.
+    const pickerImage = id => catalog.figureImages?.[id] || id;
     function changed() {
         invalidateDraft();
         renderDraft();
@@ -70,8 +85,8 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         if (state.draft.questions.length>=100) return message('Start another draft after 100 questions.', true);
         onlyFlagged=false;
         state.draft.questions.push(question);
-        changed();
-        byId('draft-questions').lastElementChild.scrollIntoView({block:'start'});
+        invalidateDraft();
+        renderDraft({index:state.draft.questions.length-1});
     }
     function openTools(open) {
         byId('source-panel').hidden=true;
@@ -79,7 +94,6 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         outline.hidden = open;
     }
     byId('hide-tools').onclick = () => openTools(false);
-    byId('new').onclick = () => byId('add-draft').click();
     byId('ask').onclick = () => {
         openTools(true);
         byId('compose').elements.brief.focus();
@@ -96,7 +110,9 @@ export function builder({root, byId, node, field, button, state, run, api, messa
     function select(entry, edited) {
         picker.close();
         if (entry.question) return append(structuredClone(entry.question));
-        const diagram = edited || (entry.id ? {id:entry.id,alt:entry.title} : null);
+        const id=entry.id && pickerImage(entry.id);
+        const diagram = edited || (id ? {id,alt:entry.title} : null);
+        if (!edited && id && id!==entry.id) diagram.source=entry.id;
         if (target) {
             delete target.pin;
             for (const part of target.parts || []) delete part.pin;
@@ -124,9 +140,9 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         append(question);
     }
     async function previewImage(id,params) {
-        const {png}=await api('renderFigure',{id,params,preview:true});
+        const {png,labels}=await renderFigure(id,params,true);
         if (!png) throw new Error('Try again after refreshing the page.');
-        return 'data:image/png;base64,'+png;
+        return {src:'data:image/png;base64,'+png,labels};
     }
     async function browse(item = null) {
         target = item;
@@ -142,7 +158,6 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             const context = {course,chapter,section,subject:course,source:'bookSHelf'};
             for (const objective of objectives) curriculum.push({...context,title:objective,objective});
             for (const id of ids) curriculum.push({...context,id,title:catalog.figures[id][0]});
-            if (!ids.length && !objectives.length) curriculum.push({...context,title:section,objective:'apply '+section});
         }
         let matches, limit, query='', mode=item?'figures':'questions';
         const selected = {};
@@ -169,7 +184,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             const image=node('img');
             zoomControl(view,image,node,button);
             image.alt=entry.title;
-            image.src=imageUrl(entry.id);
+            image.src=imageUrl(pickerImage(entry.id));
             const caption=node('p',entry.description || entry.section,view);
             const params=catalog.figures[entry.id][3];
             const hiddenParams=studentEdits(entry.id,params);
@@ -183,12 +198,12 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             if (canHide) {
                 choice=field(view,'Hide answer labels for students',false,async checked=>{
                     note.textContent='';
-                    image.src=imageUrl(entry.id);
+                    image.src=imageUrl(pickerImage(entry.id));
                     if (!checked) return;
                     use.disabled=choice.disabled=true;
                     note.textContent='Preparing a student copy…';
                     try {
-                        image.src=await previewImage(entry.id,hiddenParams);
+                        image.src=(await previewImage(entry.id,hiddenParams)).src;
                         note.textContent='Check the picture and its description before assigning.';
                     } catch (error) {
                         choice.checked=false;
@@ -204,7 +219,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
                 back.disabled=use.disabled=choice.disabled=true;
                 note.textContent='Saving student copy…';
                 try {
-                    const {id}=await api('renderFigure',{id:entry.id,params:hiddenParams});
+                    const {id}=await renderFigure(entry.id,hiddenParams);
                     if (picker.open && view.isConnected) select(entry,{id,source:entry.id,params:hiddenParams,alt:entry.title});
                 } catch (error) {
                     note.textContent='Figure not added. '+error.message+' Try again or choose another figure.';
@@ -224,7 +239,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
                     const img = node('img',null,tile);
                     img.alt = '';
                     img.loading = 'lazy';
-                    img.src = imageUrl(id);
+                    img.src = imageUrl(entry.question ? id : pickerImage(id));
                 }
                 node('small',[entry.subject,entry.unit,entry.level,entry.source,entry.section].filter(Boolean).join(' · '),tile);
                 node('strong',entry.title,tile);
@@ -280,14 +295,14 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         form.querySelector('input').focus();
     }
 
-    async function illustrationEditor(source,figure,details,img,review,item) {
+    async function illustrationEditor(source,figure,details,img,review,item,applyToCopy=null,prepareCopy=null) {
         const native=Object.hasOwn(nativeSettings,source);
         const values={...figure.params};
         const parse=data=>new DOMParser().parseFromString(data,'image/svg+xml').documentElement;
         let svg;
         if (native) svg=parse(nativeIllustration(source,values));
         else {
-            const response=await fetch(root.dataset.root+'/img/studio/sources/'+source+'.json');
+            const response=await fetch(root.dataset.root+'/img/studio/sources/'+source+'.json?v='+catalogVersion);
             if (!response.ok) throw new Error('Source illustration unavailable.');
             svg=parse(await response.json());
         }
@@ -302,7 +317,8 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             for (const [input,key,initial] of fields) input.value=values[key]??initial;
         };
         const fields=[];
-        const preview=figurePreview({details,node,button,img,reset,render:draw,local:true});
+        const preview=figurePreview({details,node,button,img,reset,local:true,
+            render:async params=>(await draw(params)).toDataURL()});
         const controls=node('div',null,preview.body);
         controls.className='studio-fields studio-params';
         if (native) for (const [key,title,initial,min,max] of nativeSettings[source]) {
@@ -333,24 +349,38 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             fields.push([input,color,color]);
         });
         node('p','Clear a label to leave a blank. Place an answer field over it after applying changes.',details);
-        function draw(params) {
-            const edited=native?parse(nativeIllustration(source,params)):svg.cloneNode(true);
+        async function draw(params) {
+            // Recolor the source before inserting text. A label that contains
+            // a color code must remain exactly as the teacher entered it.
+            const xml=native?nativeIllustration(source,params):new XMLSerializer().serializeToString(svg);
+            const edited=parse(xml.replace(/#[a-f0-9]{6}\b/ig,
+                color=>/^#[a-f0-9]{6}$/i.test(params[color])?params[color]:color));
             const texts=[...edited.querySelectorAll('text,tspan')].flatMap(el=>[...el.childNodes])
                 .filter(n=>n.nodeType===Node.TEXT_NODE && n.textContent.trim());
             texts.forEach((t,i)=>{ if (Object.hasOwn(params,i)) t.textContent=params[i]; });
+            prepareCopy?.(edited);
             // Only decode the drawing as an image. Never mount source markup in the editor.
-            const data=new XMLSerializer().serializeToString(edited).replace(/#[a-f0-9]{6}\b/ig,
-                color=>/^#[a-f0-9]{6}$/i.test(params[color])?params[color]:color);
-            return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(data);
-        }
-        async function save() {
+            // Use the same opaque raster for preview and Apply. Direct SVG
+            // display can change text antialiasing on a scaled phone preview.
+            const data=new XMLSerializer().serializeToString(edited);
             const image=new Image();
-            image.src=draw(values);
+            image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(data);
             await image.decode();
+            if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth*image.naturalHeight>16000000) {
+                throw new Error('Choose an illustration up to 16 megapixels.');
+            }
             const canvas=document.createElement('canvas');
             canvas.width=image.naturalWidth;
             canvas.height=image.naturalHeight;
-            canvas.getContext('2d').drawImage(image,0,0);
+            const context=canvas.getContext('2d');
+            context.fillStyle='white';
+            context.fillRect(0,0,canvas.width,canvas.height);
+            context.drawImage(image,0,0);
+            return canvas;
+        }
+        async function save() {
+            const canvas=await draw(values);
+            if (applyToCopy) return applyToCopy(canvas.toDataURL(),{...values},preview);
             const form=new FormData();
             form.set('file',await new Promise(resolve=>canvas.toBlob(resolve)),'illustration.png');
             const {id}=await api('saveIllustration',form);
@@ -369,20 +399,49 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         })).className='studio-primary';
     }
 
-    function parameterEditor(source,figure,details,img,commit,dialog=null) {
+    function studentDescription(panel,img,change) {
+        const description=field(panel,'Image description for students',img.alt,value=>{
+            img.alt=value;
+            const preview=panel.querySelector('.studio-edit-preview img');
+            if (preview) preview.alt=value;
+            description.setCustomValidity('');
+            change?.(value);
+        },{rows:3});
+        description.maxLength=500;
+        description.className='studio-image-alt';
+        return description;
+    }
+
+    function parameterEditor(source,figure,details,img,commit,dialog=null,originalLabels) {
         const params=catalog.figures[source][3];
-        const values=Object.fromEntries(Object.entries(figure.params || {}).filter(([key])=>Object.hasOwn(params,key)));
+        let values;
+        try { values=checkedFigureParams(source,figure.params ?? {},params); }
+        catch (error) {
+            node('p',error.message+' The saved image and settings have been kept. Open a compatible file or replace the figure.',details).className='studio-error';
+            button('Download original figure JSON',details,()=>saveFigureSpec(source,figure.params));
+            return;
+        }
         prepareFigureControls(source,values);
         const inputs=new Map();
-        let apply;
+        let apply, captions=figureDisplayLabels(params,originalLabels);
+        function relabel(labels, original=false) {
+            if (original) originalLabels=labels;
+            captions=figureDisplayLabels(params,labels);
+            for (const [key,input] of inputs) {
+                const text=input.parentElement.firstChild;
+                if (text?.nodeType===3) text.data=captions[key];
+            }
+            updateVisibility();
+        }
         const preview=figurePreview({details,node,button,img,reset,render:v=>previewImage(source,v),
             onReady:ready=>{if (dialog && apply) apply.disabled=!ready;},
+            onLabels:relabel, savedParams:dialog ? null : ()=>figure.params,
             initial:dialog?'File preview · not applied':'Current figure'});
         const answerNote=node('div',null,preview.body);
         answerNote.className='studio-answer-notice';
         node('span','Answer labels are enabled. Check what students will see.',answerNote);
-        button('Hide answers',answerNote,()=>{
-            for (const [key,value] of Object.entries(studentEdits(source,params,values))) {
+        function editSettings(edits) {
+            for (const [key,value] of Object.entries(edits)) {
                 values[key]=value;
                 const input=inputs.get(key);
                 if (input.type==='checkbox') input.checked=value;
@@ -390,7 +449,33 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             }
             updateVisibility();
             preview.changed(values);
-        });
+        }
+        button('Hide answers',answerNote,()=>editSettings(studentEdits(source,params,values)));
+        // These guides can be givens or the very thing a student must find.
+        // The renderer's student copy switches off the key, not the guides.
+        // Older weak-acid/base diagrams use half=true as a fallback when
+        // half_mark is 'Not marked'. Preserve that flag on unrelated edits.
+        const titration=source==='titration-curve';
+        const shownValue=key=>{
+            const value=values[key]??params[key][3];
+            return titration && key==='half_mark' && values.half && value==='Not marked'
+                ? 'Dot and lines to the axes' : value;
+        };
+        function unmark() {
+            const edits={};
+            for (const key of ['equiv','half_mark']) {
+                if (shownValue(key)!=='Not marked') edits[key]='Not marked';
+            }
+            if (values.half) edits.half=false;
+            return edits;
+        }
+        let guideNote;
+        if (titration) {
+            guideNote=node('div',null,preview.body);
+            guideNote.className='studio-answer-notice';
+            node('span','The student copy includes marked points. Hide them if students should locate them.',guideNote);
+            button('Hide marked points',guideNote,()=>editSettings(unmark()));
+        }
         if (source==='molecular-structure') {
             node('p','After changing a molecule, supply the matching RDKit drawing. Check the bonds and charges before assigning.',preview.body);
         }
@@ -402,7 +487,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             let count=0;
             for (const [key,input] of inputs) {
                 const [title,kind,range]=params[key];
-                const keywords=(key.replaceAll('_',' ')+' '+title+' '+(kind==='choice'?range:'')).toLowerCase();
+                const keywords=(key.replaceAll('_',' ')+' '+title+' '+captions[key]+' '+(kind==='choice'?range:'')).toLowerCase();
                 // An invalid value must remain reachable after a filter or mode change.
                 input.parentElement.hidden=input.validity?.valid!==false &&
                     (!figureControlVisible(source,key,values) || !terms.every(t=>keywords.includes(t)));
@@ -410,6 +495,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             }
             empty.hidden=count>0;
             answerNote.hidden=!Object.keys(studentEdits(source,params,values)).length;
+            if (guideNote) guideNote.hidden=!Object.keys(unmark()).length;
         };
         function reset() {
             for (const key of Object.keys(values)) delete values[key];
@@ -418,13 +504,14 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             }
             prepareFigureControls(source,values);
             for (const [key,input] of inputs) {
-                const value=values[key]??params[key][3];
+                const value=shownValue(key);
+                input.setCustomValidity?.('');
                 if (input.type==='checkbox') input.checked=value;
                 else input.value=value;
             }
             if (search) search.value='';
             syncDrawing();
-            updateVisibility();
+            relabel(originalLabels);
         }
         // Surface common edits without making teachers rewrite the
         // drawing. Always rebuild from the current JSON after a raw edit.
@@ -467,14 +554,20 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         }
         const controls=node('div',null,preview.body);
         controls.className='studio-fields studio-params';
-        for (const [key,[label,kind,range,initial]] of Object.entries(params)) {
+        for (const [key,setting] of Object.entries(params)) {
+            const [,kind,,,meta]=setting;
             const numeric=['integer','number'].includes(kind);
-            const [min,max]=range.split('..');
-            const options=numeric?{type:'number',min,max,step:kind==='integer'?1:'any'}:
-                kind==='choice'?{choices:Object.fromEntries(range.split(' | ').map(s=>[s,s]))}:
-                kind==='bool'?{type:'checkbox'}:kind==='color'?{type:'color'}:kind==='multiline'?{rows:5}:{};
-            const input=field(controls,label,values[key]??initial,v=>{
+            const options=figureInput(setting);
+            const input=field(controls,captions[key],shownValue(key),v=>{
                 values[key]=numeric?Number(v):v;
+                if (titration && key==='half_mark' && v==='Not marked' && values.half) {
+                    values.half=false;
+                    inputs.get('half').checked=false;
+                }
+                if (kind==='text' || kind==='multiline') {
+                    const limit=kind==='text'?500:24000;
+                    input.setCustomValidity?.(Array.from(v).length>limit?'Enter up to '+limit+' characters.':'');
+                }
                 if (key==='diagram') syncDrawing();
                 if (kind==='choice' || kind==='bool' || ['xmin','ymin','x_from','y_from'].includes(key)) {
                     if (key==='axes_mode') {
@@ -488,6 +581,17 @@ export function builder({root, byId, node, field, button, state, run, api, messa
                 preview.changed(values);
             },options);
             if (numeric) input.required=true;
+            input.setAttribute?.('data-figure-setting',key);
+            if (meta.hint) {
+                input.title=meta.hint;
+                input.setAttribute?.('aria-description',meta.hint);
+            }
+            if (meta.palette?.length) {
+                const palette=node('datalist',null,controls);
+                palette.id='studio-palette-'+ ++paletteId;
+                for (const color of meta.palette) node('option',null,palette).value=color;
+                input.setAttribute?.('list',palette.id);
+            }
             inputs.set(key,input);
         }
         syncDrawing();
@@ -496,7 +600,8 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             if (search) { search.value='';updateVisibility(); }
             if (!preview.validate()) return;
             if (dialog) {
-                const alt=dialog.querySelector('input[required]');
+                const alt=dialog.querySelector('.studio-image-alt');
+                alt.setCustomValidity(alt.value.trim()?'':'Enter a description for students.');
                 if (!alt.reportValidity()) return;
             }
             return run('Rendering figure…',save);
@@ -506,7 +611,10 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             if (dialog) details.inert=true;
             const params={...values};
             let result;
-            try { result=await api('renderFigure',{id:source,params}); }
+            try {
+                if (commit.applyToCopy) return await commit.applyToCopy(params,preview);
+                result=await renderFigure(source,params);
+            }
             catch (error) { preview.failure(error);throw error; }
             finally { if (dialog) details.inert=false; }
             return commit(result.id,params,preview);
@@ -553,17 +661,16 @@ export function builder({root, byId, node, field, button, state, run, api, messa
                 if (!dialog.open) return;
                 prepareFigureControls(id,params);
                 const img=node('img');
-                img.src=await previewImage(id,params);
+                const result=await previewImage(id,params);
+                img.src=result.src;
                 if (!dialog.open) return;
                 if (!active()) throw new Error('The question changed. Reopen the file on the current question.');
                 img.alt=title.textContent=catalog.figures[id][0];
                 note.textContent='Check the student view and answer key before assigning.'+
                     (item.pin || item.parts?.some(p=>p.pin)?' Applying clears answer positions.':'')+
                     (hasViews?' Only the current figure is imported. Book views stay in the draft file.':'');
-                const alt=field(dialog,'Image description for students',img.alt,null);
-                alt.maxLength=500;
+                const alt=studentDescription(dialog,img);
                 alt.required=true;
-                alt.pattern='.*\\S.*';
                 const details=node('details',null,dialog);
                 node('summary','Edit figure parameters',details);
                 details.open=true;
@@ -581,7 +688,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
                     dialog.close();
                     changed();
                     return 'Figure imported. Check the answer key and any answer positions.';
-                },dialog);
+                },dialog,result.labels);
             } catch (error) {
                 if (!dialog) return message(error.message,true);
                 if (dialog.open) {
@@ -768,7 +875,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
                     options.inert=true;
                     note.textContent='Preparing a student drawing…';
                     try {
-                        const {id}=await api('renderFigure',{id:source,params:{...figure.params,...hide}});
+                        const {id}=await renderFigure(source,{...figure.params,...hide});
                         if (!dialog.open) return;
                         if (!/^studio-[0-9a-f]{64}$/.test(id)) throw Error('Check the figure and try again.');
                         dialog.close();
@@ -796,14 +903,33 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         const img=node('img',null,board);
         img.alt=figure.alt;
         img.src=imageUrl(figure.id);
-        field(panel,'Image description for students',figure.alt,value=>{img.alt=figure.alt=value;invalidateDraft();}).maxLength=500;
+        const source = figure.source || figure.id;
+        const description=studentDescription(panel,img,value=>{
+            figure.alt=value;
+            reminder.hidden=true;
+            description.removeAttribute('aria-describedby');
+            invalidateDraft();
+        });
+        // The original description can still give away labels that were
+        // removed from the picture. Keep teacher wording until they edit it.
+        const reminder=node('p','Check that the description matches the picture and neither reveals an answer.',panel);
+        reminder.className='studio-description-check';
+        reminder.id='studio-description-check-'+state.draft.questions.indexOf(item);
+        reminder.setAttribute('role','status');
+        reminder.hidden=!source.startsWith('shelf-') && !figure.source;
+        if (!reminder.hidden) description.setAttribute?.('aria-describedby',reminder.id);
+        const reviewChange=()=>{
+            review();
+            reminder.hidden=false;
+            description.setAttribute?.('aria-describedby',reminder.id);
+            reminder.textContent='Image changed. Describe the labels, scale and positions students need. Check that the picture and description still match and neither gives away an answer.';
+        };
         const details=node('details',null,panel);
         details.hidden=true;
-        const source = figure.source || figure.id;
         load().then(()=>{
             if (Object.hasOwn(nativeSettings,source) || /^shelf-[0-9a-f]{20}$/.test(source)) {
                 identity.textContent='Editable illustration · labels and colors';
-                return illustrationEditor(source,figure,details,img,review,item);
+                return illustrationEditor(source,figure,details,img,reviewChange,item);
             }
             const params=catalog.figures[source]?.[3];
             if (!params || !Object.keys(params).length) return;
@@ -816,15 +942,24 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             }
             const regenerate=parameterEditor(source,figure,details,img,(id,params,preview)=>{
                 if (item.diagram!==figure || !state.draft.questions.includes(item)) return 'Question changed. Figure was not replaced.';
+                // A description of the old picture can reveal an answer that
+                // was just hidden. Keep its wording only as a teacher hint.
+                const definitions=catalog.figures[source][3];
+                const hidden=hiddenFigureDetails(studentEdits,source,definitions,figure.params,params);
+                if (hidden) {
+                    description.placeholder=description.value;
+                    description.value=img.alt=figure.alt='';
+                    description.required=true;
+                }
                 Object.assign(figure,{id,source,params});
                 img.src=imageUrl(id);
                 preview.clear();
                 details.open=false;
-                review();
+                reviewChange();
                 invalidateDraft();
-                return 'Figure updated. Check the answer positions and key.';
+                return hidden ? 'Labels hidden. Enter a fresh description for students before using this figure.' : 'Figure updated. Check the description, answer positions and key.';
             });
-            button('Regenerate figure',actions,regenerate);
+            if (regenerate) button('Regenerate figure',actions,regenerate);
         }).catch(()=>message('The figure controls could not load.',true));
         if (!parts.length || parts.some(p=>!['number','string','numfunc'].includes(p.type))) {
             node('p','Choose number, text or expression for each field you want on this image.',panel);
@@ -850,7 +985,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         answerPositions(board,img,parts,review,clear);
         field(panel,'Optional draggable labels, separated by commas',figure.labels,v=>{figure.labels=v;invalidateDraft();}).maxLength=400;
     }
-    function answerPositions(board,img,parts,review,clear) {
+    function answerPositions(board,img,parts,review,clear,changed=invalidateDraft) {
         const missing=()=>parts.findIndex(part=>!part.pin);
         let current=Math.max(0,missing());
         const status=node('p');
@@ -888,8 +1023,9 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             clear();
             select(0);
             partChoice.focus();
-            invalidateDraft();
+            changed();
         });
+        if (!clear) below.hidden=true;
         const clamp=n=>Math.min(100,Math.max(0,Math.round(n*100)/100));
         function move({x,y},advance=false) {
             const pin=parts[current].pin;
@@ -900,7 +1036,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             review();
             const unplaced=missing();
             select(advance && unplaced!==-1 ? unplaced : current);
-            invalidateDraft();
+            changed();
         }
         function select(index) {
             current=index;
@@ -993,20 +1129,19 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             const q=items[index];
             if (q.worksheetImport && !q.verified && !q.approved) {
                 lastReview=index;
-                const card=byId('draft-questions').children[index];
-                card.scrollIntoView({block:'start'});
-                card.querySelector('textarea')?.focus({preventScroll:true});
+                navigation.go(index);
                 return;
             }
         }
     };
     function summary() {
-        const outline=byId('order');
-        outline.replaceChildren();
         const items=state.draft.questions;
         const imports=items.filter(q=>q.worksheetImport);
         const verified=imports.filter(q=>q.answerVerified ?? q.verified).length;
-        const {active,pending}=reviewFilter(items,onlyFlagged,byId('draft-questions').children);
+        // Review filtering owns visibility only when there are imports.
+        // Otherwise it would reveal every hidden question on each keystroke.
+        const {active,pending}=imports.length
+            ? reviewFilter(items,onlyFlagged,byId('draft-questions').children) : {active:false,pending:0};
         onlyFlagged=active;
         toggle.hidden=!pending;
         toggle.setAttribute('aria-pressed',String(active));
@@ -1015,35 +1150,13 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         byId('compare').hidden=!imports.length;
         byId('next-review').hidden=!pending;
         byId('review-count').textContent=imports.length?verified+' of '+imports.length+' answers checked · '+imports.filter(q=>q.verified).length+' automatically approved · '+pending+(pending===1?' question needs review':' questions need review'):'';
-        node('h2','Assignment outline',outline);
-        node('p',items.length+' questions · '+items.reduce((n,q)=>n+Number(q.points||0),0)+' points',outline);
-        items.forEach((q,i)=>button((i+1)+'. '+(q.title||q.prompt||'Untitled question').slice(0,70),outline,()=>{
-            const card=byId('draft-questions').children[i];
-            if (card.hidden) {onlyFlagged=false;summary();}
-            card.scrollIntoView({block:'start'});
-            card.querySelector('select')?.focus({preventScroll:true});
-        }));
-        let start;
-        [...outline.querySelectorAll('button')].forEach((row,i)=>{
-            row.draggable=true;
-            row.title='Drag to reorder or click to edit';
-            row.ondragstart=e=>{ start=i; e.dataTransfer.setData('text/plain',String(i)); };
-            row.ondragend=()=>{start=undefined; row.classList.remove('drop');};
-            row.ondragover=e=>{ if (start!==undefined) {e.preventDefault();row.classList.add('drop');} };
-            row.ondragleave=()=>row.classList.remove('drop');
-            row.ondrop=e=>{
-                if (start===undefined) return;
-                e.preventDefault();
-                row.classList.remove('drop');
-                if (start!==i) {
-                    items.splice(i,0,items.splice(start,1)[0]);
-                    changed();
-                }
-            };
-        });
-        if (!items.length) button('Explore templates',outline,()=>browse());
+        navigation.update(active);
         byId('finish').hidden=!state.draft.published;
         byId('new').disabled=items.length>=100 && !state.draft.published;
     }
-    return {figureEditor,editTarget,summary,append};
+    // A worksheet uses these same controls on a detached snapshot. Its Apply
+    // callback collects the rendered pixels without saving an assignment asset.
+    const worksheetFigures={load,illustrationEditor,parameterEditor,answerPositions,studentEdits,
+        previewImage:async (id,params)=>(await previewImage(id,params)).src};
+    return {figureEditor,editTarget,summary,append,worksheetFigures};
 }

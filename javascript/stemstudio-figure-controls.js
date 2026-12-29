@@ -1,66 +1,62 @@
-// The PNG renderer begins with verSHion start_params(), whereas catalog.json
-// lists each field's raw default. Keep only the differences for the renderer
-// pinned by deploy/nas/prepare-vershion.sh. Never replace an explicit edit.
-const opening = {
-    'angles': {"letters": false, "shade": false},
-    'bar-chart': {"cat_title": "Way to school", "title": "How we get to school"},
-    'bohr-model': {"nucleus": "Balls"},
-    'box-plot': {"data": ""},
-    'cell-cycle': {"pointer": "S", "readout": "DNA amount"},
-    'cell-diagram': {"cell": "Plant cell"},
-    'cone': {"fill": "White"},
-    'coordinate-grid': {"equations": ""},
-    'cylinder': {"fill": "White"},
-    'gas-syringe': {"mag_show": "Instrument and magnifier"},
-    'heating-cooling-curve': {"curve_color": "#c0392b", "plateau_labels": "The change (Melting)", "scale": "To scale"},
-    'kite': {"fill": "#ffffff", "flip": true},
-    'leaf-cross-section': {"label_size": "Large"},
-    'length-reading': {"mag_show": "Ruler and one magnifier above"},
-    'line-spectrum': {"strips": "Hydrogen; Helium; Sodium; Unknown = Hydrogen + Sodium"},
-    'mapping-diagram': {"fill": "White", "inputs": "", "outputs": "", "pairs": ""},
-    'mass-reading': {"mag_show": "Instrument and magnifier"},
-    'mass-spectrum': {"element": "Magnesium", "relative": false, "values": true},
-    'micropipette-reading': {"shape": "Short body, long shaft and tip"},
-    'number-line': {"inequality": ""},
-    'ogive': {"read": "Value at a percentile"},
-    'orbital-diagram': {"config": false, "element": "8 O - Oxygen"},
-    'osmosis': {"answer_key": true},
-    'parallel-lines': {"marked": "", "unknown": ""},
-    'parallelogram': {"fill": "#ffffff"},
-    'particle-diagram': {"a_charge": "−", "b_charge": "+", "b_count": 4, "b_shade": "White", "b_size": "S"},
-    'ph-reading': {"meter": "Probe in a beaker"},
-    'photoelectron-spectrum': {"element": "11 Na - Sodium"},
-    'photosynthesis': {"show_graph": true},
-    'pie-chart': {"key": "Right", "labels": "Name and percent", "title": "How we get to school", "title_kind": "Chart title"},
-    'prism': {"fill": "White"},
-    'projectile-motion': {"ball_at": "Is centred on the ground line"},
-    'pyramid': {"fill": "White"},
-    'rectangle': {"fill": "#ffffff"},
-    'regular-polygon': {"fill": "#ffffff"},
-    'ruler-reading': {"magnify": "Ruler and magnifiers"},
-    'soil-texture': {"guides": true},
-    'sphere': {"fill": "White"},
-    'temperature-reading': {"mag_show": "Instrument and magnifier"},
-    'trapezoid': {"fill": "#ffffff"},
-    'triangle': {"fill": "#ffffff"},
-    'vector-diagram': {"bold": true, "res_style": "Dashed"},
-    'venn-diagram': {"fill": "Blue"},
-    'volume-by-displacement': {"arrow": false, "marble_color": "Gray"},
-    'volume-reading': {"mag_show": "Instrument and magnifier"},
-    'xylem-phloem': {"label_size": "Large", "view": "Stem"},
-};
-
-export function prepareFigureCatalog(figures) {
-    for (const [id,overrides] of Object.entries(opening)) {
-        const params=figures[id]?.[3];
-        for (const [key,value] of Object.entries(overrides)) {
-            if (params?.[key]) params[key][3]=value;
+// v2 settings contain the opening values actually used by the renderer.
+// Reject an old cached catalog instead of mixing it with current controls.
+export function prepareFigureCatalog(figures, images) {
+    for (const [id,[,,,settings]] of Object.entries(figures)) {
+        if (images && Object.keys(settings).length && !/^vs-[a-f0-9]{64}$/.test(images[id])) {
+            throw new Error('Reload Studio to get the current figure images.');
+        }
+        for (const field of Object.values(settings)) {
+            if (!field[4]?.type) throw new Error('Reload Studio to get the current figure settings.');
         }
     }
 }
 
+// Some verSHion desktop controls get their label from the surrounding
+// card. Flat forms need a standalone caption and distinct accessible names.
+const words = {
+    obj:'Object 1', obj2:'Object 2', obj3:'Object 3', ang:'Angle', cont:'Contact force',
+    ten:'Tension', grav:'Gravity', norm:'Normal force', fric:'Friction', app:'Applied force',
+    vel:'Velocity', acc:'Acceleration', len:'Length', h:'Height', lab:'label',
+    xlabel:'Horizontal axis title', ytitle:'Vertical axis title', eq:'Equivalence point',
+    half:'Half-equivalence point',
+};
+function caption(key) {
+    const name=key.split('_').map(word=>Object.hasOwn(words,word)?words[word]:word).join(' ');
+    return name.charAt(0).toUpperCase()+name.slice(1);
+}
+
+export function figureDisplayLabels(params, live) {
+    const labels={}, counts=new Map();
+    for (const [key,[raw,,,,meta]] of Object.entries(params)) {
+        // A fresh preview might switch a contextual caption back to the raw label.
+        const text=(live ? live[key] : meta.display) || raw || caption(key);
+        // A short desktop caption and subtitle share a separator. Preserve
+        // spaced pipes used in multiline syntax examples.
+        const label=text.replace(/^([^|]*\S)\|(\S[^|]*)$/, '$1 ($2)');
+        labels[key]=label;
+        counts.set(label,(counts.get(label)||0)+1);
+    }
+    for (const [key,label] of Object.entries(labels)) {
+        if (counts.get(label)>1) labels[key]=label+' ('+key.replaceAll('_',' ')+')';
+    }
+    return labels;
+}
+
+export function figureInput([,kind,,,meta]) {
+    if (kind==='number' || kind==='integer') {
+        // A float step is a slider increment. Typed values need not fall on its grid.
+        return {type:'number',min:meta.min,max:meta.max,step:kind==='integer'?1:'any'};
+    }
+    if (kind==='choice') return {choices:new Map(meta.options.map(value=>[value,value]))};
+    if (kind==='bool') return {type:'checkbox'};
+    if (kind==='color') return {type:'color'};
+    return kind==='multiline' ? {rows:5} : {};
+}
+
 // Hide inactive controls without discarding values when a teacher switches modes.
 export function figureControlVisible(source, key, values) {
+    // The Half-equivalence point menu supersedes the old checkbox.
+    if (source === 'titration-curve' && key === 'half') return false;
     if (source === 'lab-apparatus') {
         const instrument = values.instrument ?? 'Cylinder';
         if (key === 'mass') return instrument === 'Balance';

@@ -56,7 +56,7 @@ foreach ($rows as $row) {
     }
 }
 $report = ['attemptsSha256'=>hash('sha256',$input),
-    'engineSha256'=>hash_file('sha256',dirname(STEM_STUDIO_ENGINE).'/engine'),'cases'=>$results];
+    'engineSha256'=>hash_file('sha256',STEM_STUDIO_FIGURE_ENGINE),'cases'=>$results];
 if (file_put_contents($argv[2].'/replay.json',json_encode($report,JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR))===false) exit(2);
 echo count($rows)." cases, $errors failures\n";
 exit($errors ? 1 : 0);

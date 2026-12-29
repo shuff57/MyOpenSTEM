@@ -14,7 +14,9 @@ function stemStudioFigurePath(string $id): string {
     throw new InvalidArgumentException(_('Choose an available figure.'));
 }
 
-function stemStudioSaveImage(string $bytes): string {
+// Share the exact GD conversion between preview and Apply. PNGs can have
+// partially transparent edges, and GD stores alpha with seven bits.
+function stemStudioEncodePng(string $bytes): string {
     $info = @getimagesizefromstring($bytes);
     if (!$info || $info[0] * $info[1] > 16000000 || !in_array($info[2], [IMAGETYPE_PNG, IMAGETYPE_JPEG, IMAGETYPE_WEBP], true)
         || !($image = @imagecreatefromstring($bytes))) {
@@ -23,7 +25,11 @@ function stemStudioSaveImage(string $bytes): string {
     imagesavealpha($image, true);
     ob_start();
     imagepng($image);
-    $png = ob_get_clean();
+    return ob_get_clean();
+}
+
+function stemStudioSaveImage(string $bytes): string {
+    $png = stemStudioEncodePng($bytes);
     $id = 'studio-' . hash('sha256', $png);
     $path = __DIR__ . "/../assessment/qimages/$id.png";
     if (!is_file($path) && file_put_contents($path, $png, LOCK_EX) !== strlen($png)) {
@@ -37,7 +43,7 @@ function stemStudioFigureHtml(array $item, array $question): string {
     $diagram = $item['diagram'];
     $path = stemStudioFigurePath($diagram['id'] ?? '');
     $alt = encodeQuickQuestionText(stemStudioText($diagram['alt'] ?? '', 500, true));
-    $image = '<img src="' . $imasroot . $path . '" alt="' . $alt . '" style="display:block;width:100%;height:auto">';
+    $image = '<img src="' . $imasroot . $path . '" alt="' . $alt . '" style="display:block;width:100%;height:auto;background:white">';
     // Pinned answers need a minimum canvas inside their scrollable wrapper.
     // A plain reference image must fit even a narrow phone or split pane.
     $pinned = !empty($item['pin']) || !empty($item['parts'][0]['pin']);

@@ -1,0 +1,894 @@
+"""Exercise the real JS exporters and PHP reader with structural test markers.
+
+Run PHP_BIN=php python3 tests/stemworksheet_browser.py with Playwright Chromium
+and Poppler's pdftotext.
+No web server, database, account, or student material is used. Every browser
+request is intercepted. Set CHROME_BIN to use an installed Chromium browser.
+"""
+import base64
+from io import BytesIO
+import json
+import mimetypes
+import os
+from pathlib import Path
+import re
+import subprocess
+from urllib.parse import urlsplit
+import zipfile
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+URL = 'http://127.0.0.1:4873'
+PRIVATE = 'PRIVATE_FIXTURE_MARKER'
+PHP = """<?php
+$imasroot = '';
+require 'includes/sanitize.php';
+require 'includes/stemstudio.php';
+require 'includes/vendor/vershion/worksheet-package.php';
+$data = json_decode(base64_decode('%s'), true, 512, JSON_THROW_ON_ERROR);
+try {
+    $sheet = isset($data['format']) ? vershionWorksheet($data) : stemStudioValidateWorksheet($data);
+    $result = [];
+    foreach (['print', 'docx', 'vershion', 'key'] as $format) {
+        $result[$format] = stemWorksheetCheck($sheet, ['output' => $format, 'reviewPictureChoices' => %s]);
+    }
+    echo json_encode($result, JSON_THROW_ON_ERROR);
+} catch (InvalidArgumentException $ex) {
+    echo json_encode(['error' => $ex->getMessage()]);
+}
+"""
+
+
+def project(data, *, review_pictures=True):
+    encoded = base64.b64encode(json.dumps(data).encode()).decode()
+    script = PHP % (encoded, json.dumps(review_pictures))
+    output = subprocess.check_output([os.getenv('PHP_BIN', 'php')], cwd=ROOT, input=script.encode())
+    return json.loads(output)
+
+
+def intercept(route):
+    url = urlsplit(route.request.url)
+    if url.netloc != urlsplit(URL).netloc:
+        return route.abort()
+    if url.path == '/':
+        return route.fulfill(content_type='text/html', body='<!doctype html><script src="/katex/katex.min.js"></script>')
+    file = (ROOT / url.path.lstrip('/')).resolve()
+    if file.is_file() and file.parent == ROOT / 'javascript/mathjax4/sre/mathmaps' and file.suffix == '.json':
+        return route.fulfill(path=file, content_type='application/json')
+    if (not file.is_relative_to(ROOT) or not file.is_file() or
+            not (url.path.startswith(('/javascript/', '/katex/', '/course/stemworksheet-', '/img/')) or
+                 url.path in {'/course/stemstudio.css', '/course/stemworksheet.css', '/assessment/libs/figuretarget.js'}) or
+            file.suffix not in {'.js', '.wasm', '.css', '.woff', '.woff2', '.ttf', '.png', '.svg'}):
+        return route.abort()
+    return route.fulfill(path=file, content_type=mimetypes.guess_type(str(file))[0])
+
+
+def worksheet(*questions):
+    return {'title': 'Fixture', 'questions': [
+        dict({'id': f'{i:016x}', 'points': 1, 'title': PRIVATE}, **q) for i, q in enumerate(questions, 1)
+    ]}
+
+
+def fixture():
+    # Structural labels exercise engine HTML shapes without authored questions.
+    picture = '<img src="/img/studio/box-plot.png" alt="' + PRIVATE + '">'
+    select = '<div role="group"><p>GROUP_MARK</p><ol type="A"><li>{}</li><li>{}</li></ol></div>'
+    return worksheet(
+        {'html': r'<table><tr><th>H1</th><th>H2</th></tr><tr><td>\(\left|x\right|\)</td>'
+                 r'<td>\(||x||\)</td></tr><tr><td>\(P(A|B)\)</td><td>Z</td></tr></table>',
+         'points': 2, 'parts': [1, 1], 'key': 'Part 1. K1\nPart 2. K2'},
+        {'html': select.format(r'\(x\) , \(y\)', r'\(z\) %<br>u'), 'key': 'A: \\(x\\), \\(y\\)\nB: \\(z\\)% u',
+         'pageBreak': True, 'space': 'grid', 'lines': 7},
+        {'html': select.format(picture, picture + 'BB'), 'key': 'A:\nB: BB'},
+        {'html': '<p>PAIR_MARK</p><div role="group"><div class="match"><p>LEFT_MARK</p>'
+                 '<ol><li>___ L1</li><li>___ L2</li></ol></div><div class="match"><p>RIGHT_MARK</p>'
+                 '<ul class="matchans"><li><span class="matchletter">a.</span> R1</li>'
+                 '<li><span class="matchletter">b.</span> R2</li></ul></div></div>', 'key': 'b a'},
+        {'html': '<u>US$/kg to CA$/kg</u> *Z*<ol type="a" start="2"><li>AA</li><li>BB</li></ol>'
+                 '<ol type="I"><li>II</li></ol><pre>CODE_MARK\n    CODE_INDENT</pre>',
+         'heading': '$H$ *X*', 'key': '    K0\n\n    K1 & <K> $X$'},
+        {'html': select.format('AA', 'BB'), 'key': 'A: XX\nB: YY'},
+        {'html': '<p>FIRST_MARK ____</p><table><tr><td>____</td><td>X<br>Y</td></tr></table>', 'key': 'K0'},
+        {'html': '<div class="question"><strong>Part 1</strong><p>P1</p><strong>Part 2</strong><p>P2</p></div>',
+         'parts': [1, 2], 'points': 3, 'key': 'Part 1. K1\nPart 2. K2'},
+        {'html': 'BLANK_MARK ____', 'key': 'K1'},
+        {'html': '<p>CONTEXT_ITEM ____</p>', 'context': '<p>NAME_MARK ____</p>', 'key': 'K2'},
+    )
+
+
+def literal_choice():
+    html = fixture()['questions'][5]['html'].replace('</ol>', '<li><em>or</em></li></ol>')
+    return {'html': html, 'key': 'Part 1. A: AA\nC: or\nB: BB', 'choiceSets': [['ACB']]}
+
+
+def legacy_picture_choice(caption='BB'):
+    item = fixture()['questions'][2]
+    return {'html': item['html'].replace('BB', caption).replace('</ol>', '<li>AA</li></ol>'),
+            'key': item['key'].replace('BB', caption) + '\nC: AA'}
+
+
+def exchange(page, data, interactive=False):
+    return page.evaluate("""async ([sheet, interactive]) => {
+        const {resolveMedia} = await import('/javascript/stemworksheet-media.js');
+        const {vershionPackage} = await import('/javascript/stemstudio-vershion.js');
+        try {
+            const ask = interactive ? message => window.confirm(message) : undefined;
+            return await vershionPackage(await resolveMedia(sheet, true, true), undefined, ask);
+        } catch (error) {
+            return {error: error.message};
+        }
+    }""", [data, interactive])
+
+
+def assert_choice_reopen(page, package):
+    # Move the literal "or" between two other correct options. Repeat as
+    # part two after a written response to exercise a sparse list of keys.
+    choice = package['questionBanks'][0]['record']['bank']['questions'][0]
+    options = choice['choices']
+    options[1], options[2] = options[2], options[1]
+    mixed = exchange(page, project(worksheet(fixture()['questions'][7]))['vershion'])['file']
+    second = mixed['questionBanks'][0]['record']['bank']['questions'][0]['parts'][1]
+    second.update(type=choice['type'], choices=options, allowMultiple=True)
+    second.pop('suggestedAnswer')
+    for file, expected in [(package, [['ABC']]), (mixed, {'1': ['ABC']})]:
+        reopened = project(file)
+        assert reopened['vershion']['questions'][0]['choiceSets'] == expected
+        assert 'B: or' in reopened['key']['questions'][0]['key']
+        assert all('choiceSets' not in reopened[kind]['questions'][0] for kind in ('print', 'docx'))
+        again = exchange(page, reopened['vershion'])['file']['questionBanks'][0]['record']['bank']['questions'][0]
+        if file is mixed:
+            assert again['parts'][0]['type'] == 'short-answer'
+            again = again['parts'][1]
+        assert again['allowMultiple'] and all(c['correct'] for c in again['choices'])
+    # A written response can contain exactly the same lines as a select-all
+    # key. A group in a different part must never cause it to be rewritten.
+    parts = mixed['questionBanks'][0]['record']['bank']['questions'][0]['parts']
+    lines = literal_choice()['key'].removeprefix('Part 1. ').splitlines()
+    parts[0]['suggestedAnswer']['content'] = [
+        {'type': 'paragraph', 'content': [{'type': 'text', 'text': text}]} for text in lines]
+    for written in (0, 1):
+        if written:
+            parts.reverse()
+        opened = project(mixed)
+        for kind in ('key', 'vershion'):
+            key = opened[kind]['questions'][0]['key']
+            assert 'Teacher review' not in key and all(line in key for line in lines)
+        exported = exchange(page, opened['vershion'])['file']['questionBanks'][0]['record']['bank']['questions'][0]
+        assert exported['parts'][1 - written]['allowMultiple']
+        answer = exported['parts'][written]['suggestedAnswer']
+        assert all(line in json.dumps(answer) for line in lines)
+    # Indented quotations in prose belong to the first part, even when
+    # the next part really has an ambiguous old select-all key.
+    legacy = fixture()['questions'][7]
+    legacy['html'] = legacy['html'].replace('<p>P2</p>', literal_choice()['html'])
+    prose = 'Part 1. K1\n    Part 2. GROUP_MARK\n' + '\n'.join(lines)
+    legacy['key'] = prose + '\nPart 2. ' + '\n'.join(lines)
+    forms = project(worksheet(legacy))
+    for kind in ('key', 'vershion'):
+        assert forms[kind]['questions'][0]['key'] == prose + '\nPart 2. Teacher review'
+    # Scored parts 1 and 2 cannot be delimited by headings numbered 1
+    # and 3. A quoted third heading belongs to the written reply.
+    legacy['html'] = fixture()['questions'][7]['html'].replace('<p>P1</p>', literal_choice()['html'])
+    written = '\n'.join(lines) + '\nPart 3. GROUP_MARK'
+    for indent in ('', '  ', '\t'):
+        legacy['key'] = 'Part 1. A: AA\n' + indent + 'Part 2. ' + written
+        forms = project(worksheet(legacy))
+        for kind in ('key', 'vershion'):
+            assert forms[kind]['questions'][0]['key'] == legacy['key']
+        data = exchange(page, forms['vershion'])['file']
+        first, second = data['questionBanks'][0]['record']['bank']['questions'][0]['parts']
+        assert [first['points'], second['points']] == [1, 2] and first['allowMultiple']
+        assert all(line in json.dumps(second['suggestedAnswer']) for line in written.splitlines())
+    # A copied heading can follow a blank line containing non-ASCII spaces.
+    # Exercise every whitespace class accepted by JavaScript trim().
+    spaces = '\t\v\f \u00a0\u1680' + ''.join(chr(i) for i in range(0x2000, 0x200b)) + '\u2028\u2029\u202f\u205f\u3000\ufeff'
+    keys = [prefix + '\n' + literal_choice()['key'] + '\nPart 2. K2' for prefix in spaces]
+    legacy.pop('id')  # Have worksheet() number each fixture copy independently.
+    copied = project(worksheet(*[{**legacy, 'key': key} for key in keys]))
+    for kind in ('key', 'vershion'):
+        assert all(row['key'] == 'Part 1. Teacher review\nPart 2. K2' for row in copied[kind]['questions'])
+    for kind in ('print', 'docx'):
+        assert all('key' not in row and 'choiceSets' not in row for row in copied[kind]['questions'])
+    # Even an old server response that skipped the warning must not let
+    # the client infer an explicit correct choice from a legacy separator.
+    for row, raw in zip(copied['vershion']['questions'], keys):
+        row['key'] = raw
+    reviewed = exchange(page, copied['vershion'])
+    assert 'could not be paired' in ' '.join(reviewed['notes'])
+    for row in reviewed['file']['questionBanks'][0]['record']['bank']['questions']:
+        assert row['parts'][0]['type'] == 'short-answer'
+        assert [part['points'] for part in row['parts']] == [1, 2]
+    # An old response carries no locale. The same word could be an
+    # alternative separator or a selected option in a structured file.
+    sheet = copied['vershion']
+    original = sheet['questions'][spaces.index('\u00a0')]
+    for word in ('ou', 'oder'):
+        row = {**original, 'html': original['html'].replace('>or<', f'>{word}<'),
+               'key': original['key'].replace('C: or', 'C: ' + word)}
+        for verified in (False, True):
+            if verified:
+                row['choiceSets'] = literal_choice()['choiceSets']
+            result = exchange(page, {**sheet, 'questions': [row]})
+            first, second = result['file']['questionBanks'][0]['record']['bank']['questions'][0]['parts']
+            assert [first['points'], second['points']] == [1, 2] and 'K2' in json.dumps(second['suggestedAnswer'])
+            if verified:
+                assert first['allowMultiple'] and all(c['correct'] for c in first['choices'])
+            else:
+                assert 'could not be paired' in ' '.join(result['notes'])
+                assert first['type'] == 'short-answer'
+                for label in ('AA', 'BB', word):
+                    assert f'"{label}"' in json.dumps(first['stem'])
+                    assert ': ' + label in json.dumps(first['suggestedAnswer'])
+
+
+def assert_exchange(page):
+    sheet = project(fixture())['vershion']
+    sheet['label'] = 'B'
+    sheet['endingHtml'] = '<p>END_MARK</p>'
+    for _ in range(2):
+        result = exchange(page, sheet)
+        assert 'file' in result, result.get('error')
+        payload = result['file']
+        assert PRIVATE not in json.dumps(payload)
+        items = payload['questionBanks'][0]['record']['bank']['questions']
+        assert [q['type'] for q in items] == ['short-answer', 'multiple-choice', 'multiple-choice',
+            'matching', 'short-answer', 'short-answer', 'short-answer', 'multipart', 'fill-in-the-blank', 'short-answer']
+        assert [q['points'] for q in items[7]['parts']] == [1, 2]
+        for q in items[1:3]:
+            assert all(c['correct'] and c['locked'] for c in q['choices'])
+            assert 'GROUP_MARK' in json.dumps(q['stem'])
+        assert all('block-image' in json.dumps(c) for c in items[2]['choices'])
+        assert all(title in json.dumps(items[3]['stem']) for title in ('LEFT_MARK', 'RIGHT_MARK'))
+        assert '|' not in json.dumps(items[0]['stem'])
+        notes = ' '.join(result['notes'])
+        assert 'Question 5 has underlined' in notes and 'Question 7 uses line breaks' in notes
+        assert 'before its choices' in notes
+        assert 'matching directions' in notes and 'answer order' in notes
+        assert 'Question 2 uses line breaks' not in notes
+        if sheet.get('label'):
+            assert 'only version B' in notes and 'Question 6 has a choice' in notes
+        opened = project(payload)
+        sheet = opened['vershion']
+        assert not sheet['directionsHtml'] and sheet['endingHtml'].count('END_MARK') == 1
+        q = sheet['questions']
+        assert q[0]['parts'] == [1, 1] and q[0]['key'] == 'Part 1. K1\nPart 2. K2'
+        assert 'Part 1' not in q[0]['html']
+        assert all(token in q[0]['html'] for token in (r'\left\vert{}x\right\vert', r'\Vert{}x\Vert', r'A\vert{}B'))
+        assert q[1]['pageBreak'] and q[1]['lines'] == 7 and q[1]['space'] == 'grid'
+        assert q[3]['key'] == 'b a'
+        assert q[4]['heading'] == '$H$ *X*' and q[4]['key'] == '    K0\n\n    K1 & <K> $X$'
+        assert all(token in q[4]['html'] for token in ('US$/kg to CA$/kg', '*Z*', 'type="a"', 'start="2"',
+                                                       'type="I"', '    CODE_INDENT'))
+        assert q[5]['key'] == 'A: XX\nB: YY'
+        assert q[7]['parts'] == [1, 2] and q[7]['key'] == 'Part 1. K1\nPart 2. K2'
+        assert q[8]['key'] == 'K1'
+    # An answer-only image must never become a student asset or disappear silently.
+    items[0]['suggestedAnswer'] = items[2]['choices'][0]['content']
+    assert 'answer contains a picture' in project(payload)['error']
+    for cell, warning in [('<code>||</code>', 'vertical bar'), ('<pre>A\nB</pre>', 'multiline code'),
+                          (r'\(\begin{array}{r|l}X\end{array}\)', 'vertical bar')]:
+        data = worksheet({'html': '<table><tr><td>' + cell + '</td></tr></table>'})
+        assert warning in exchange(page, project(data)['vershion'])['error']
+    data = worksheet({'html': '<table><tr><td rowspan="2">AA</td><td>BB</td></tr><tr><td>CC</td></tr></table>'})
+    merged = project(data)
+    assert 'rowspan="2"' in merged['print']['questions'][0]['html']
+    assert 'Question 1 has merged' in exchange(page, merged['vershion'])['error']
+    nested = '<table><tr><td><table><tr><td>MARK</td></tr></table></td></tr></table>'
+    assert 'nested table' in exchange(page, project(worksheet({'html': nested}))['vershion'])['error']
+    other = exchange(page, project(worksheet({'html': '<p>MARK</p>'}))['vershion'])['file']
+    other['questionBanks'][0]['record'].pop('generator')
+    other['exams'][0]['positions'][0]['space'] = 'another-format'
+    assert project(other)['print']['questions'][0]['space'] == 'lines'
+    partial = worksheet({'html': '<div role="group"><ol type="A"><li><img src="/img/studio/box-plot.png">'
+                                 '</li><li>CC</li><li>DD</li></ol></div>', 'key': 'CC'})
+    partial = exchange(page, project(partial)['vershion'])
+    assert 'nested picture' in partial['error']
+    repeated = fixture()['questions'][3]
+    repeated['html'] = repeated['html'].replace('R2', 'R1')
+    fallback = exchange(page, project(worksheet(repeated))['vershion'])
+    assert fallback['file']['questionBanks'][0]['record']['bank']['questions'][0]['type'] == 'short-answer'
+    assert 'could not be paired' in ' '.join(fallback['notes'])
+    # A native checkbox label can itself look like the key for another option.
+    labels = fixture()['questions'][5]['html'].replace('BB', 'A: AA')
+    for key, legacy in [('Part 1. B: A: AA', False), ('Part 1. A: AA', True)]:
+        choice = exchange(page, project(worksheet({'html': labels, 'key': key}))['vershion'])
+        item = choice['file']['questionBanks'][0]['record']['bank']['questions'][0]
+        if legacy:
+            assert item['type'] == 'short-answer' and 'could not be paired' in ' '.join(choice['notes'])
+        else:
+            assert item['allowMultiple'] and [option['correct'] for option in item['choices']] == [False, True]
+    for last in ('CC', 'or'):
+        choices = fixture()['questions'][5]['html'].replace('</ol>', '<li>' + last + '</li></ol>')
+        for separator in ('— or —', 'or'):
+            key = 'Part 1. A: AA\n' + separator + '\nB: BB'
+            output = exchange(page, project(worksheet({'html': choices, 'key': key}))['vershion'])
+            item = output['file']['questionBanks'][0]['record']['bank']['questions'][0]
+            assert item['type'] == 'short-answer' and 'could not be paired' in ' '.join(output['notes'])
+            assert all(token in json.dumps(item['suggestedAnswer']) for token in ('A: AA', 'or', 'B: BB'))
+    # An old exporter could write the separator itself as a lettered choice.
+    # Native indices distinguish the same visible key for a literal option.
+    literal = literal_choice()
+    for metadata in ({}, {'choiceSets': [['ACB']]}, {'choiceSets': [['A', 'B']]}):
+        forms = project(worksheet({'html': literal['html'], 'key': literal['key'], **metadata}))
+        assert all('choiceSets' not in forms[kind]['questions'][0] for kind in ('print', 'docx'))
+        output = exchange(page, forms['vershion'])
+        item = output['file']['questionBanks'][0]['record']['bank']['questions'][0]
+        if metadata.get('choiceSets') == [['ACB']]:
+            assert item['allowMultiple'] and all(option['correct'] for option in item['choices'])
+            assert_choice_reopen(page, output['file'])
+        else:
+            assert item['type'] == 'short-answer' and 'could not be paired' in ' '.join(output['notes'])
+            if not metadata:
+                assert forms['key']['questions'][0]['key'] == 'Teacher review'
+                assert 'Teacher review' in json.dumps(item['suggestedAnswer'])
+    unique = fixture()['questions'][5]['html'].replace('BB', 'A: ZZ')
+    output = exchange(page, project(worksheet({'html': unique, 'key': 'A: ZZ'}))['vershion'])
+    item = output['file']['questionBanks'][0]['record']['bank']['questions'][0]
+    assert [option['correct'] for option in item['choices']] == [False, True]
+    for body, warning in [('<pre>A || B\nB || C</pre>', 'adjacent lines'),
+                          ('<ol><li>X|Y</li><li>A|B</li></ol>', 'adjacent lines'),
+                          ('\\[x %A\ny\\]', 'TeX comment')]:
+        assert warning in exchange(page, project(worksheet({'html': body}))['vershion'])['error']
+    rich = worksheet({'html': r'<ol><li>AA<ol type="a"><li>\(|x|\)</li><li>\(|y|\)</li></ol></li></ol>'
+                      '<p>\\[x+\ny\\]</p>'
+                      '<table><tr><td><div>AA</div><div>BB</div></td><td>CC</td></tr></table>'})
+    rich = exchange(page, project(rich)['vershion'])
+    assert 'uses line breaks' in ' '.join(rich['notes'])
+    blocks = rich['file']['questionBanks'][0]['record']['bank']['questions'][0]['stem']['content']
+    assert blocks[0]['content'][0]['content'][1]['type'] == 'ordered-list'
+    assert blocks[1]['content'][0]['source'] == 'x+ y'
+    assert '|' not in json.dumps(blocks)
+    choice = '<div role="group"><ol type="A"><li>A|B</li><li>C|D</li></ol></div>'
+    # A bare caption in a legacy key can itself be a translated separator.
+    # Do not silently confirm a selection or move both images to one stem.
+    for caption in ('or', 'ou', 'oder', 'BB'):
+        legacy = project(worksheet(legacy_picture_choice(caption)))['vershion']
+        assert 'pictures verSHion cannot keep' in exchange(page, legacy)['error']
+    # Explicit picture markers and structured selections need no inference.
+    for caption in ('BB', 'or', 'ou'):
+        row = legacy_picture_choice(caption)
+        for verified in ({'key': row['key'].replace('B: ', 'B: [Figure] ')},
+                         {'key': row['key'].replace('\nC:', ' [Figure]\nC:')}, {'choiceSets': [['ABC']]}):
+            legacy = project(worksheet({**row, **verified}))['vershion']
+            assert 'file' in exchange(page, legacy)
+    # Keep each choice separate when the teacher confirms the pictured
+    # choices, or when the middle line is a mathematical expression.
+    bars = {'html': choice.replace('</ol>', '<li>AA</li></ol>'), 'key': 'A|B\nC|D\nAA'}
+    for row in (legacy_picture_choice(), legacy_picture_choice('or'), legacy_picture_choice('ou'), bars):
+        forms = project(worksheet(row))
+        if 'B: or' in row['key']:
+            older = project(worksheet(row), review_pictures=False)
+            assert older['vershion']['questions'][0]['key'] == forms['key']['questions'][0]['key'] == 'Teacher review'
+            assert forms['vershion']['questions'][0]['key'] == row['key']
+        for kind in ('print', 'docx'):
+            assert 'key' not in forms[kind]['questions'][0] and 'choiceSets' not in forms[kind]['questions'][0]
+        if row is not bars:
+            page.once('dialog', lambda dialog: dialog.accept() if dialog.type == 'confirm' else dialog.dismiss())
+        output = exchange(page, forms['vershion'], interactive=True)
+        assert 'file' in output, output.get('error')
+        item = output['file']['questionBanks'][0]['record']['bank']['questions'][0]
+        assert item['type'] == 'multiple-choice' and item['allowMultiple']
+        assert len(item['choices']) == 3 and all(c['correct'] for c in item['choices'])
+        assert 'Check the selected choices' in ' '.join(output['notes'])
+        if row is bars:
+            assert all(label in json.dumps(c) for label, c in zip(('A|B', 'C|D', 'AA'), item['choices']))
+        else:
+            assert all('block-image' in json.dumps(c) for c in item['choices'][:2])
+        reopened = project(output['file'])
+        assert reopened['vershion']['questions'][0]['choiceSets'] == [['ABC']]
+        for kind in ('print', 'docx'):
+            assert 'choiceSets' not in reopened[kind]['questions'][0]
+    # Pictures elsewhere in the list do not verify a plain-text separator.
+    # A written response cannot hold both images. Refuse to drop either one.
+    pictures = fixture()['questions'][2]
+    mixed = worksheet({'html': pictures['html'].replace('</ol>', '<li>ou</li></ol>'),
+                       'key': pictures['key'].replace('\n', '\nC: ou\n')})
+    assert 'pictures verSHion cannot keep' in exchange(page, project(mixed)['vershion'])['error']
+    units = r'\(|v|=3\text{ m/s}\) \(P(\text{A}|\text{B})\)'
+    cases = worksheet({'html': units, 'key': units}, {'html': choice, 'key': 'A|B\n\nC|D'},
+                      {'html': '<table><tr><td><ol><li>AA</li><li>BB</li></ol></td></tr></table>'},
+                      {'html': '<table><tr><td><blockquote>AA<br>BB</blockquote></td></tr></table>'},
+                      {'html': '<ul><li>A<ol type="a" start="3"><li>B</li></ol></li></ul>'})
+    result = exchange(page, project(cases)['vershion'])
+    assert 'file' in result, result.get('error')
+    items = result['file']['questionBanks'][0]['record']['bank']['questions']
+    assert '|' not in json.dumps(items[0]) and items[1]['type'] == 'multiple-choice'
+    notes = ' '.join(result['notes'])
+    assert all('Question ' + n + ' uses line breaks' in notes for n in ['3', '4'])
+    assert 'Question 5 has a nested list' in notes
+    for body in ['<blockquote><p>A|B</p><p>C|D</p></blockquote>',
+                 '<ol><li>A|B<ol type="a"><li>C|D</li></ol></li></ol>']:
+        assert 'adjacent lines' in exchange(page, project(worksheet({'html': body}))['vershion'])['error']
+    part = worksheet({'html': '<div class="question"><strong>Part 1</strong><p>X|Y</p>' + choice +
+                      '<strong>Part 2</strong><p>P2</p></div>', 'parts': [1, 1], 'points': 2,
+                      'key': 'Part 1. A|B\nPart 2. K2'})
+    assert 'adjacent lines' in exchange(page, project(part)['vershion'])['error']
+    rows = [r'\begin{aligned}|x|&=3\\|y|&=4\end{aligned}', r'\begin{cases}|x|\\|y|\end{cases}',
+            r'\begin{cases}|x|\\\|y\|\end{cases}', r'\begin{cases}|x|\\||y||\end{cases}']
+    source = worksheet(*[{'html': r'\[' + row + r'\]', 'key': r'\[' + row + r'\]'} for row in rows])
+    result = exchange(page, project(source)['vershion'])
+    items = result['file']['questionBanks'][0]['record']['bank']['questions']
+    expect_rows = [r'\\\vert{}y\vert', r'\\\vert{}y\vert', r'\\\Vert{}y\Vert', r'\\\Vert{}y\Vert']
+    for item, expected in zip(items, expect_rows):
+        for field in ['stem', 'suggestedAnswer']:
+            node = item[field]['content'][0]['content'][0]
+            assert expected in node['source'] and '|' not in node['source']
+            assert page.evaluate("s => !!katex.renderToString(s, {displayMode:true, throwOnError:true})", node['source'])
+    for unsafe in [r'\begin{darray}{c|c}x&y\end{darray}', r'\hbox{X|Y}']:
+        assert 'vertical bar' in exchange(page, project(worksheet({'html': r'\[' + unsafe + r'\]'}))['vershion'])['error']
+    table = '<table><tr><td>X</td><td>Y</td></tr><tr><td>Z</td><td>W</td></tr></table>'
+    joined = '<div class="question">{}<strong>Part 1</strong>{}<strong>Part 2</strong>{}</div>'
+    for body in [joined.format('', 'A|B', 'C|D'), joined.format('A|B', 'C|D', 'Z'),
+                 joined.format('', table + choice.replace('C|D', 'CD'), 'Z'),
+                 '<ul><li>A|B<ul></ul></li><li>C|D</li></ul>',
+                 '<ol><li>A|B<ol></ol></li><li>C|D</li></ol>',
+                 '<blockquote><ol type="A"><li>A|B</li><li>C|D</li></ol></blockquote>',
+                 '<blockquote><pre>A|B\n\nC|D</pre></blockquote>', '<ol><li>' + table + '</li><li>' + table + '</li></ol>']:
+        data = project(worksheet({'html': body, 'key': 'Part 1. A|B\nPart 2. K2'}))['vershion']
+        assert 'adjacent lines' in exchange(page, data).get('error', ''), body
+    separated = worksheet({'html': joined.format('', 'A|B', 'C|D'), 'parts': [1, 1], 'points': 2},
+                          {'html': '<ol><li>' + table + '</li></ol>'})
+    result = exchange(page, project(separated)['vershion'])
+    assert 'file' in result and 'Question 2 uses line breaks' in ' '.join(result['notes'])
+    partial = '<pre>A|B\n</pre>'
+    one_cell = '<table><tr><td></td></tr></table>'
+    for field, points in [(partial + choice.replace('C|D', 'EE'), [1, 1]), (partial, []),
+                          ('A|B<blockquote></blockquote>', []), ('A|B' + one_cell, [])]:
+        case = worksheet({'html': joined.format('', field, 'C|D'), 'parts': points,
+                          'key': 'Part 1. A|B\nPart 2. K2'})
+        assert 'adjacent lines' in exchange(page, project(case)['vershion']).get('error', ''), field
+    quote = '<blockquote><p>A|B</p>{}<p>C|D</p></blockquote>'
+    edge_rows = []
+    for content in ['', '<hr>', '<hr><hr>', '---', '::: next']:
+        divider = one_cell.replace('<td>', '<td>' + content)
+        edge_rows.extend([{'html': quote.format(divider)},
+                          {'html': joined.format('', 'A|B' + divider, 'C|D'), 'key': 'Part 1. K1\nPart 2. K2'}])
+    batch = project(worksheet(*edge_rows))['vershion']
+    for item in batch['questions']:
+        result = exchange(page, {**batch, 'questions': [item]})
+        assert 'adjacent lines' in result.get('error', ''), (item['html'], result.get('notes'))
+    retained = one_cell.replace('<td>', '<td><hr>MARK')
+    result = exchange(page, project(worksheet({'html': quote.format(retained)}))['vershion'])
+    assert 'file' in result and 'divider' in ' '.join(result['notes'])
+    assert 'file' in exchange(page, project(worksheet({'html': quote.format('<hr>')}))['vershion'])
+
+
+def assert_artwork(page):
+    entries = json.loads((ROOT / 'img/studio/catalog.json').read_text())['figures']
+    result = page.evaluate("""async ([entry, guides]) => {
+        const {checkWorksheetFigures, WorksheetFigureWarning, figureActions, unverifiedPictures} = await import('/javascript/stemworksheet-figures.js');
+        const {studentEdits} = await import('/javascript/stemstudio-figure-preview.js');
+        const {nativeIllustration} = await import('/javascript/stemstudio-native.js');
+        const alias = 'vs-' + 'b'.repeat(64);
+        const catalog = {figures: {'periodic-table': entry}, figureImages: {'periodic-table': alias}};
+        const tools = {load: async () => catalog, studentEdits};
+        const stock = '<img src="/img/studio/' + alias + '.png">';
+        const html = '<img src="#stem-worksheet-figure-' + 'a'.repeat(64) + '">';
+        const visible = {include:true, html, diagram:{source:'periodic-table', params:{}}};
+        const hidden = {include:true, html, diagram:{source:'periodic-table', params:{show_answers:false}}};
+        async function inspect(item, copy = false, version = 0, extra = {}) {
+            try {
+                await checkWorksheetFigures(tools, {questions:[item], ...extra}, version, copy);
+                return '';
+            } catch (error) {
+                if (!(error instanceof WorksheetFigureWarning)) throw error;
+                return error.message;
+            }
+        }
+        const cases = await Promise.all([
+            inspect(visible), inspect(visible, true), inspect(hidden), inspect({...hidden, html:stock}),
+            inspect({...visible, include:false}), inspect({...hidden, versions:[visible]}, false, 1),
+            inspect({...hidden, versions:[visible]}), inspect(hidden, false, 0, {directionsHtml:stock}),
+            inspect({...hidden, context:stock}), inspect({include:true, html:stock+stock}, true),
+            inspect({include:true, html:stock, diagram:{source:alias, params:{}}}, true),
+            inspect({include:true, html}, false, 0, {figures:{['a'.repeat(64)]:{stock:alias}}}),
+        ]);
+        const legacy = unverifiedPictures({questions:[{include:true, html}]}).map(picture => picture.where);
+        const upload = label => '<img src="/assessment/qimages/studio-' + label.repeat(64) + '.png">';
+        const local = unverifiedPictures({directionsHtml:upload('a'), endingHtml:upload('b'), versionCount:2,
+            questions:[{include:true, html:upload('a'), diagram:{alt:'MARK'}, versions:[{html:upload('b')}]},
+                {include:false, html:upload('c')}]});
+        const known = unverifiedPictures({questions:[{include:true, html}], figures:{['a'.repeat(64)]:{stock:alias}}}, catalog);
+        const superseded = 'vs-' + 'd'.repeat(64);
+        const retained = unverifiedPictures({versionCount:2, questions:[{include:true,
+            html:stock.replace(alias,superseded), diagram:{source:superseded}, versions:[{html}]}],
+            figures:{['a'.repeat(64)]:{stock:superseded}}}, catalog);
+        const pinned = '<div>' + html + '<span class="studio-answer-pin" style="left:25%;top:20%">1 __________</span></div>';
+        let conflict = '';
+        try {
+            await checkWorksheetFigures(tools, {directionsHtml:'<img src="/img/quickscience/waves.png">',
+                questions:[{include:true,html:pinned,diagram:{source:'native-wave'}}]}, 0);
+        } catch (error) { conflict = error.message; }
+        // Use the real detached dialog with a local renderer callback. Sending
+        // this to the online draft or picking a file is never necessary.
+        const node = (tag,text,parent) => {
+            const element = document.createElement(tag);
+            element.textContent = text || '';
+            parent?.append(element);
+            return element;
+        };
+        const button = (text,parent,action) => {
+            const btn = node('button',text,parent);
+            btn.onclick = action;
+            return btn;
+        };
+        const root = node('section', '', document.body);
+        const data = {html:'<img src="/img/quickscience/waves.png">',diagram:{source:'native-wave',params:{}}};
+        let apply, prepare, result;
+        tools.illustrationEditor = (id,copy,details,img,review,item,save,layout) => {
+            copy.params.amplitude = 2;
+            apply = save;
+            prepare = layout;
+        };
+        figureActions({root,tools,node,button,parent:root,data,update:async changes => {
+            result = changes;
+            return true;
+        }});
+        const edit = root.querySelector('button');
+        edit.click();
+        root.querySelector('dialog').close();
+        const params = {amplitude:2};
+        const svg = new DOMParser().parseFromString(nativeIllustration('native-wave', params), 'image/svg+xml').documentElement;
+        prepare(svg);
+        const ticks = [svg.querySelectorAll('text[y="284"]').length, svg.querySelectorAll('text[y="521"]').length];
+        const src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+        const save = () => apply(src, params, {clear() {}});
+        await save();
+        const cancelled = !result && !Object.keys(data.diagram.params).length;
+        edit.click();
+        await save();
+        root.remove();
+        const board = node('section','',document.body);
+        let movement;
+        tools.answerPositions = (parent,img,fields) => {fields[0].pin.x=80};
+        const restored = {html:pinned.replace(html,'<img src="/img/quickscience/waves.png">')};
+        figureActions({root:board,tools,node,button,parent:board,data:restored,run:(_,action)=>action(),
+            update:async changes => {movement=changes; return true;}});
+        board.querySelector('button').click();
+        await board.querySelector('.studio-primary').onclick();
+        board.remove();
+        const panel = node('section', '', document.body);
+        panel.dataset.engine = '1';
+        const source = 'titration-curve';
+        catalog.figures[source] = guides;
+        tools.previewImage = async () => src;
+        let applied;
+        const ready = new Promise(resolve => {tools.parameterEditor = (id,copy,details,img,action) => resolve(action)});
+        figureActions({root:panel,tools,node,button,parent:panel,run:(_,action)=>action(),
+            data:{html:'<img src="/img/studio/titration-curve.png">',diagram:{source,params:{answer:false},alt:'OLD_MARK'}},
+            update:async changes => {applied=changes; return true;}});
+        panel.querySelector('button').click();
+        await (await ready).applyToCopy({answer:false,equiv:'Not marked'}, {clear() {}});
+        panel.remove();
+        return {cases, legacy, local, known, retained, conflict, movement, cancelled, ticks, cleared:applied.diagram.alt === '',
+            edited:result.diagram.params.amplitude, mime:result.figure.mimeType,
+            embedded:result.html.includes('#stem-worksheet-figure-' + result.id), original:data.html};
+    }""", [entries['periodic-table'], entries['titration-curve']])
+    assert result['cleared']
+    assert [bool(value) for value in result['cases']] == [True, False, False, True, False, True, False, True, True, False, False, True]
+    assert result['legacy'] == ['question 1'] and not result['known']
+    assert [item['where'] for item in result['retained']] == ['question 1 A', 'question 1 B']
+    assert [item['where'] for item in result['local']] == ['introduction', 'question 1 A', 'question 1 B', 'closing section']
+    assert result['local'][1]['src'] != result['local'][2]['src']
+    assert 'different answer positions' in result['conflict']
+    assert result['movement']['masks'] == [{'x': 25, 'y': 20}] and '80%' in result['movement']['html']
+    assert 'version B' in result['cases'][5] and 'Hide answers' in result['cases'][0]
+    assert result['ticks'] == [0, 9] and result['cancelled'] and result['edited'] == 2
+    assert result['embedded'] and result['mime'] == 'image/png' and '/img/quickscience/waves.png' in result['original']
+
+
+def assert_draft_description(page):
+    # The existing Studio test shell provides the real draft editor with an
+    # in-memory item. No rendered image or draft ever leaves this page.
+    from stemstudio_figure_browser import HTML, PNG
+
+    def render(route):
+        if route.request.post_data_json.get('preview'):
+            return route.fulfill(json={'png': base64.b64encode(PNG).decode()})
+        return route.fulfill(json={'id': 'studio-' + 'd' * 64})
+
+    page.route('**/draft-test', lambda r: r.fulfill(content_type='text/html', body=HTML))
+    page.route('**/img/studio/catalog.json*', lambda r: r.fulfill(path=ROOT / 'img/studio/catalog.json'))
+    page.route('**/renderFigure', render)
+    page.route('**/studio-' + 'd' * 64 + '.png', lambda r: r.fulfill(content_type='image/png', body=PNG))
+    page.goto(URL + '/draft-test')
+    page.set_default_timeout(6000)
+    page.get_by_text('Edit figure parameters', exact=True).click()
+    description = page.get_by_label('Image description for students', exact=True)
+    description.fill(PRIVATE)
+    page.get_by_role('button', name='Hide answers', exact=True).click()
+    page.get_by_role('button', name='Apply figure changes', exact=True).click()
+    page.wait_for_function("item.diagram.params?.show_answers === false")
+    assert not page.evaluate("item.diagram.alt") and not description.input_value()
+    assert PRIVATE not in page.evaluate('JSON.stringify(item)')
+    description.fill('STUDENT_DESCRIPTION')
+    assert page.evaluate('item.diagram.alt') == 'STUDENT_DESCRIPTION'
+    # These optional guides are independent of the answer-key switch. Exercise
+    # both the original selector and the new catalog shortcut where available.
+    page.evaluate("""marker => {
+        item.diagram={id:'titration-curve',source:'titration-curve',alt:marker,params:{answer:false}};
+        startMultipart();
+    }""", PRIVATE)
+    page.get_by_text('Edit figure parameters', exact=True).click()
+    button = page.get_by_role('button', name='Hide marked points', exact=True)
+    if button.is_visible():
+        button.click()
+    else:
+        page.locator('select:has(option[value="Not marked"])').first.select_option('Not marked')
+    page.get_by_role('button', name='Apply figure changes', exact=True).click()
+    page.wait_for_function("item.diagram.params?.equiv === 'Not marked'")
+    assert not description.input_value() and PRIVATE not in page.evaluate('JSON.stringify(item)')
+    levels = page.evaluate("""async () => {
+        const {hiddenFigureDetails} = await import('/javascript/stemstudio-figure-description.js');
+        const {studentEdits} = await import('/javascript/stemstudio-figure-preview.js');
+        const source='titration-curve';
+        const defs=(await (await fetch('/img/studio/catalog.json')).json()).figures[source][3];
+        const hidden=(from,to)=>hiddenFigureDetails(studentEdits,source,defs,from,to);
+        return [hidden({half:true},{half:false}), hidden({}, {equiv:'Dot'}),
+                hidden({}, {equiv:defs.equiv[3]}), hidden({half:false}, {half:true})];
+    }""")
+    assert levels == [True, True, False, False]
+
+
+def assert_pins(page):
+    def position(n, x):
+        return (f'<span class="studio-answer-pin" style="left:{x}%;top:50%">'
+                f'<strong>{n}</strong> __________</span>')
+
+    def data(x):
+        return project(worksheet({'html': '<div class="studio-diagram">MARK<div>'
+                                  '<img src="/img/quickscience/punnett-square.png">' +
+                                  position(1, 46) + position(2, x) + '</div></div>'}))
+
+    item = data(79)
+    images = page.evaluate("""async sheet => {
+        const {resolveMedia} = await import('/javascript/stemworksheet-media.js');
+        const saved = await resolveMedia(structuredClone(sheet), true);
+        const printed = await resolveMedia(structuredClone(saved));
+        const transfer = await resolveMedia(structuredClone(saved), true, true);
+        return {html: saved.questions[0].html, output: printed.questions[0].html,
+            raw: Object.keys(saved.figures), files: Object.keys(transfer.figures),
+            publicData: Object.values(transfer.figures)[0].data};
+    }""", item['print'])
+    assert images['html'].count('studio-answer-pin') == 2
+    assert len(images['files']) == 1 and images['files'] != images['raw']
+    assert 'studio-answer-pin' not in images['output'] and images['publicData'] in images['output']
+    assert '79% across' in images['output']
+    assert 'capital T' not in images['output'] and 'lowercase t' not in images['output']
+    cues = page.evaluate("""async html => {
+        const {formatPrompt} = await import('/javascript/stemworksheet-pages.js');
+        const {spaceVariable, pinDescription} = await import('/javascript/stemworksheet-pins.js');
+        const div=document.createElement('div');
+        div.innerHTML=html;
+        formatPrompt(div, {parts:[1,1]});
+        const symbol = spaceVariable('1. Find x.');
+        return [div.querySelector('.sheet-part-points').textContent, symbol,
+            pinDescription([{x:50,y:25}], symbol), spaceVariable('1. Find x + y.'),
+            spaceVariable('1. Find x and y.'), spaceVariable('2. Find x.')];
+    }""", images['output'])
+    assert cues[:2] == ['2 spaces · 1 pt each', 'x'] and '1 for x at 50%' in cues[2]
+    assert cues[3:] == ['', '', '']
+    # A normal Studio restore can precede the first server validation. Delete
+    # all the protected fields from an old prompt without moving any of them.
+    restored = page.evaluate("""async html => {
+        const {restoreWorksheetCovers} = await import('/javascript/stemworksheet-figures.js');
+        const {editableContent, editedHtml} = await import('/javascript/stemworksheet-media.js');
+        const item={html, versions:[{html, masks:[{x:12, y:20}]},{html},{html:html.replace('46%', 'bad')}]};
+        restoreWorksheetCovers({questions:[item]});
+        const div=document.createElement('div');
+        editableContent(div, item.html);
+        div.querySelectorAll('.studio-answer-pin').forEach(el=>el.remove());
+        item.html=editedHtml(div);
+        return item;
+    }""", item['print']['questions'][0]['html'])
+    versions = restored.pop('versions')
+    assert restored['masks'] == versions[1]['masks'] == [{'x': 46, 'y': 50}, {'x': 79, 'y': 50}]
+    assert versions[0]['masks'] == [{'x': 12, 'y': 20}] and versions[2]['issue'] == 'figure'
+    removed = project(worksheet(restored))
+    for mode in ['print', 'docx', 'vershion']:
+        blocked = page.evaluate("""async ([sheet, transfer]) => {
+            const {resolveMedia} = await import('/javascript/stemworksheet-media.js');
+            try { await resolveMedia(sheet, transfer, transfer); return ''; }
+            catch (e) { return e.message; }
+        }""", [removed[mode], mode == 'vershion'])
+        assert 'original numbered spaces' in blocked
+    assert 'overlap' in exchange(page, data(47)['vershion'])['error']
+    disclosed = item['vershion']
+    disclosed['directionsHtml'] = '<img src="/img/quickscience/punnett-square.png">'
+    assert 'different answer positions' in exchange(page, disclosed)['error']
+    # Moving a field must never uncover a previously concealed mark. Inspect
+    # actual pixels in the flattened picture, not just its reference or size.
+    marked = worksheet({'html': '<div><img src="/img/quickscience/waves.png">' + position(1, 75) + '</div>',
+                        'masks': [{'x': 25, 'y': 50, 'text': PRIVATE}]})
+    form = project(marked)['print']
+    assert form['questions'][0]['masks'] == [{'x': 25, 'y': 50}]
+    proof = page.evaluate("""async sheet => {
+        const {resolveMedia, mediaId} = await import('/javascript/stemworksheet-media.js');
+        const canvas = document.createElement('canvas');
+        canvas.width=canvas.height=500;
+        const ctx=canvas.getContext('2d');
+        ctx.fillRect(0,0,500,500);
+        const source={mimeType:'image/png',data:canvas.toDataURL().split(',')[1]};
+        const hash=await mediaId(source);
+        sheet.figures={[hash]:source};
+        sheet.questions[0].html=sheet.questions[0].html.replace('/img/quickscience/waves.png','#stem-worksheet-figure-'+hash);
+        const printed = await resolveMedia(sheet);
+        const field = printed.questions[0];
+        const div=document.createElement('div');
+        div.innerHTML=field.html;
+        const img=div.querySelector('img');
+        await img.decode();
+        ctx.drawImage(img,0,0,500,500);
+        const sample=x=>[...ctx.getImageData(x,250,1,1).data];
+        return {old:sample(125), now:sample(375), outside:sample(250), leaked:'masks' in field ||
+            JSON.stringify(printed).includes(source.data) || !!div.querySelector('.studio-answer-pin')};
+    }""", form)
+    assert proof['old'] == proof['now'] == [255, 255, 255, 255] and proof['outside'] == [0, 0, 0, 255]
+    assert not proof['leaked']
+    marked['questions'][0]['masks'][0]['x'] = -2
+    assert 'position' in project(marked)['error']
+
+
+def word_archive(page, sheet):
+    word = page.evaluate("""async sheet => {
+        const {resolveMedia} = await import('/javascript/stemworksheet-media.js');
+        const {studentWord} = await import('/javascript/stemworksheet-word.js');
+        const file = await studentWord(await resolveMedia(sheet), location.origin);
+        return await new Promise((resolve,reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result.split(',')[1]);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(file);
+        });
+    }""", sheet)
+    return zipfile.ZipFile(BytesIO(base64.b64decode(word)))
+
+
+def assert_documents(page):
+    fixture_data = worksheet(
+        {'html': '<p>VISIBLE_MARK \\(x^2\\)</p><span hidden>' + PRIVATE + '</span>'
+                 '<pre>CODE_MARK\n    CODE_INDENT</pre><img src="/img/studio/box-plot.png" alt="' + PRIVATE + '">',
+         'key': PRIVATE, 'rubric': PRIVATE, 'control': PRIVATE, 'notes': PRIVATE, 'lines': 2},
+        {'html': '<p>' + PRIVATE + '</p>', 'include': False},
+        {'html': '<table><tr><th>HEADER_MARK</th></tr><tr><td>CELL_MARK</td></tr></table>',
+         'pageBreak': True, 'lines': 3, 'space': 'grid'},
+    )
+    outputs = project(fixture_data)
+    for mode in ['docx', 'print']:
+        assert PRIVATE not in json.dumps(outputs[mode])
+    assert PRIVATE in json.dumps(outputs['key'])
+    result = page.evaluate("""async sheet => {
+        const {resolveMedia} = await import('/javascript/stemworksheet-media.js');
+        const {renderPages} = await import('/javascript/stemworksheet-pages.js');
+        const count = await renderPages(document, [await resolveMedia(sheet)], location.origin, {popup:true});
+        const sizes = [...document.querySelectorAll('.sheet-page')].map(p => [p.clientWidth, p.scrollWidth, p.clientHeight, p.scrollHeight]);
+        return {count, sizes, html: document.documentElement.outerHTML};
+    }""", outputs['print'])
+    assert result['count'] == 2
+    assert all(w >= sw and h >= sh for w, sw, h, sh in result['sizes'])
+    assert PRIVATE not in result['html'] and 'data:image/png;' in result['html']
+    pdf = page.pdf(prefer_css_page_size=True, print_background=True, tagged=True)
+    # Inspect a real PDF label and confirm the screen math returns afterwards.
+    assert re.search(rb'/Alt\s*\([^)]*x squared', pdf)
+    assert page.locator('.katex-mathml:not([aria-hidden]) math').count() == 1
+    assert not page.locator('.katex-html[aria-label]').count()
+    text = subprocess.check_output(['pdftotext', '-layout', '-', '-'], input=pdf)
+    assert all(label in text for label in [b'VISIBLE_MARK', b'    CODE_INDENT', b'CELL_MARK'])
+    assert PRIVATE.encode() not in text + pdf
+    with word_archive(page, outputs['docx']) as archive:
+        for path in archive.namelist():
+            assert PRIVATE.encode() not in archive.read(path) and PRIVATE not in path
+        doc = archive.read('word/document.xml')
+        for token in [b'<m:oMath', b'<w:tbl>', b'<w:pageBreakBefore', b'    CODE_INDENT', b'CELL_MARK', b'<w:drawing>']:
+            assert token in doc, token
+        assert doc.count(b'<w:pStyle w:val="Heading2"') == 2
+        assert not any(b'TargetMode="External"' in archive.read(name) for name in archive.namelist() if name.endswith('.rels'))
+    keyboard = project(worksheet(
+        {'html': '<div role="radiogroup"><ol type="A"><li>MARK_A</li><li>MARK_B</li></ol></div>'},
+        {'html': '<div role="group"><ol type="A"><li>MARK_C</li><li>MARK_D</li></ol></div>'},
+        {'html': '<p>(−1, 2) (2, −1)</p><img src="/img/stem-worksheet-coordinates.svg">'},
+    ))
+    with word_archive(page, keyboard['docx']) as archive:
+        doc = archive.read('word/document.xml')
+        assert b'type the letter here' in doc and b'type the letters here' in doc
+        assert b'Entry 1' in doc and b'Entry 2' in doc and b'Entry 3' not in doc
+
+
+def assert_pagination(page):
+    # Every item exceeds a full page. Markers let us check sequence and
+    # completeness independently of exact local font metrics.
+    rows = ''.join(f'<tr><td rowspan="2">{i}</td><td>R{i:03}</td></tr><tr><td>R{i+1:03}</td></tr>'
+                   for i in range(0, 100, 2))
+    table = '<table><tr><th>HEADMARK</th><th>VALUE</th></tr>' + rows + '</table>'
+    code = '\n'.join(f'    C{i:03} + 2' for i in range(100))
+    parts = ''.join(f'<strong>Part {i+1}</strong><p>P{i:03}</p><p>__________</p><span class="afterquestion"></span>'
+                    for i in range(58))
+    prose = ' '.join(f'W{i:03}' for i in range(900))
+    options = ''.join(f'<li>L{i:03}</li>' for i in range(90))
+    data = worksheet(*[{'html': html, 'pageBreak': True, 'lines': 6, 'key': PRIVATE} for html in [
+        table, f'<pre><code>{code}</code></pre>', f'<div class="question">{parts}</div>',
+        f'<p>{prose}</p>', f'<div role="radiogroup"><ol start="3" type="A">{options}</ol></div>']])
+    data['questions'][2].update(parts=[1] * 58, points=58, lines=20, space='grid')
+    data['questions'][1]['key'] = '\n'.join(f'K{i:03}' for i in range(106))
+    data['directionsHtml'] = '<p>INTRO_MARK</p>'
+    outputs = project(data)
+    details = page.evaluate("""async sheet => {
+        const {renderPages} = await import('/javascript/stemworksheet-pages.js');
+        const pages = await renderPages(document, [sheet], location.origin);
+        const all = selector => [...document.querySelectorAll(selector)];
+        return {pages, scores:all('.sheet-points').length, grids:all('main').map(m=>m.querySelectorAll('.grid').length),
+            spaces:all('.sheet-space').length, code:all('pre').map(el=>el.textContent).join(''),
+            lists:all('ol').map(el=>[el.start,el.children.length]),
+            valid:all('main').every(m=>m.scrollHeight<=m.clientHeight+1 && m.scrollWidth<=m.clientWidth+1),
+            rows:all('table').map(el=>[el.rows[0].textContent, el.rows[1].cells[0].rowSpan,el.rows.length-1])};
+    }""", outputs['print'])
+    assert details['pages'] >= 10 and details['scores'] == 5 and details['valid']
+    assert details['spaces'] == 44 and [n for n in details['grids'] if n] == [20]
+    assert details['code'] == code
+    assert all(title == 'HEADMARKVALUE' and span == 2 and count % 2 == 0 for title, span, count in details['rows'])
+    expected = 3
+    for start, size in details['lists']:
+        assert start == expected
+        expected += size
+    assert expected == 93
+    pdf = page.pdf(prefer_css_page_size=True, print_background=True)
+    printed = subprocess.check_output(['pdftotext', '-layout', '-', '-'], input=pdf).decode()
+    assert printed.count('\f') == details['pages'] and PRIVATE not in printed
+    assert printed.count('HEADMARK') == len(details['rows']) and printed.count('INTRO_MARK') == 1
+    for prefix, count in [('R', 100), ('C', 100), ('P', 58), ('W', 900), ('L', 90)]:
+        assert re.findall(prefix + r'\d{3}', printed) == [f'{prefix}{i:03}' for i in range(count)]
+    with word_archive(page, outputs['docx']) as archive:
+        doc = archive.read('word/document.xml')
+        assert PRIVATE.encode() not in doc and doc.count(b'Work for question ') == 5
+        assert doc.count(b'<w:pageBreakBefore') == 4 and b'    C099' in doc
+    page.evaluate("""async sheet => {
+        const {renderPages} = await import('/javascript/stemworksheet-pages.js');
+        return renderPages(document, [sheet], location.origin, {key:true});
+    }""", outputs['key'])
+    answers = page.locator('.sheet-answer').all_text_contents()
+    assert re.findall(r'K\d{3}', ''.join(answers)) == [f'K{i:03}' for i in range(106)]
+    assert page.locator('.sheet-page:not(.key)').count() == 0
+    unsafe = project(worksheet({'html': '<table><tr><td>' + 'X<br>' * 90 + '</td></tr></table>'}))
+    message = page.evaluate("""async sheet => {
+        const {renderPages} = await import('/javascript/stemworksheet-pages.js');
+        try { await renderPages(document, [sheet], location.origin); } catch(error) { return error.message; }
+    }""", unsafe['print'])
+    assert 'Question 1' in message and 'too tall' in message
+
+
+def assert_private_editor(page):
+    page.set_content('<link rel="stylesheet" href="/course/stemworksheet.css">'
+                     '<section id="studio-worksheet"><details open><summary>Teacher key</summary>' +
+                     PRIVATE + '</details></section>')
+    assert PRIVATE in page.locator('body').inner_text()
+    pdf = page.pdf(prefer_css_page_size=True)
+    text = subprocess.check_output(['pdftotext', '-', '-'], input=pdf)
+    assert PRIVATE.encode() not in text + pdf and b'Print student sheet' in text
+
+
+def main():
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.getenv('CHROME_BIN'), args=['--disable-background-networking'])
+        page = browser.new_page()
+        page.route('**/*', intercept)
+        page.goto(URL)
+        assert_exchange(page)
+        print('Passed JS → PHP → JS verSHion round trips and explicit unsupported cases')
+        assert_artwork(page)
+        print('Passed detached figure edits and version, choice and direction label safeguards')
+        assert_pins(page)
+        print('Passed embedded answer positions, original image exclusion and overlap checks')
+        assert_documents(page)
+        print('Passed student PDF, Word and teacher projection checks')
+        assert_pagination(page)
+        print('Passed long prompts, response grids, merged rows, code, multipart, ordered options and key pagination')
+        assert_private_editor(page)
+        print('Passed private editor print shortcut check')
+        assert_draft_description(page)
+        print('Passed draft description reset after hiding answer labels')
+        browser.close()
+
+
+if __name__ == '__main__':
+    main()

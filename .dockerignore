@@ -4,3 +4,4 @@
 config.php
 **/node_modules
 deploy/nas/vershion-runtime
+deploy/nas/vershion-figures-runtime

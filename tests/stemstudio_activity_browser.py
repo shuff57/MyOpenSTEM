@@ -5,6 +5,8 @@ The optional directory contains plant-cell-3d.activity.json and slope-triangle.a
 If present, volume-reading.activity.json exercises the exported five-position slider.
 """
 import base64
+from email import policy
+from email.parser import BytesParser
 import hashlib
 import json
 import os
@@ -18,9 +20,23 @@ from playwright.sync_api import expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def activity_upload(request):
+    """Read the file part independently of field order and boundary strings."""
+    content_type = request.headers['content-type'].encode()
+    message = BytesParser(policy=policy.default).parsebytes(
+        b'Content-Type: ' + content_type + b'\r\n\r\n' + request.post_data_buffer)
+    parts = {part.get_param('name', header='content-disposition'): part for part in message.iter_parts()}
+    assert set(parts) == {'file'}
+    assert parts['file'].get_content_type() == 'image/png'
+    return parts['file'].get_payload(decode=True)
+
+
 def page_html():
     template = (ROOT / "course/stemstudio.php").read_text().split('<div class="stem-studio"', 1)[1]
     template = '<div class="stem-studio"' + template.split("<?php require_once '../footer.php'")[0]
+    # PHP reads this fragment from stdin at the site root. Resolve any
+    # template-relative paths as if running the original course file.
+    template = template.replace("__DIR__", "(__DIR__.'/course')")
     setup = """<?php
 require 'includes/sanitize.php';
 require 'includes/stemstudio.php';
@@ -28,12 +44,15 @@ require 'includes/stemstudioauthor.php';
 require 'includes/stemstudioconversion.php';
 $composerOptions=stemStudioComposerOptions();
 $aid=$cid=1; $name='Figure assignment'; $staticroot=''; $token='local-test';
-$worksheetSourceReady=$pdfUploadReady=$draftReady=false; $rubricDraftLabel='Draft rubrics';
+$figuresReady=$worksheetSourceReady=$pdfUploadReady=$draftReady=false; $rubricDraftLabel='Draft rubrics';
 ?><!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="/course/stemstudio.css"></head><body>"""
     end = '<script type="module" src="/javascript/stemstudio.js"></script></body></html>'
-    return check_output([os.environ.get('PHP_BIN', 'php')], cwd=ROOT, input=(setup+template+end).encode())
+    html = check_output([os.environ.get('PHP_BIN', 'php')], cwd=ROOT, input=(setup+template+end).encode())
+    version = hashlib.sha256((ROOT / 'img/studio/catalog.json').read_bytes()).hexdigest()[:16]
+    assert f'data-catalog-version="{version}"'.encode() in html
+    return html
 
 
 def examples():
@@ -81,8 +100,7 @@ def exercise(browser, width, html, exports):
             if action == 'previewItem':
                 return route.fulfill(json={'check': {'points': 1, 'seeds': [1], 'html': 'Question preview'}})
             if action == 'saveIllustration':
-                body = req.post_data_buffer
-                data = body.split(b'\r\n\r\n', 1)[1].rsplit(b'\r\n--', 1)[0]
+                data = activity_upload(req)
                 assert data.startswith(b'\x89PNG')
                 name = 'studio-' + hashlib.sha256(data).hexdigest()
                 images[name+'.png'] = data

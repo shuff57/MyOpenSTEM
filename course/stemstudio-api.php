@@ -108,7 +108,13 @@ try {
             throw new InvalidArgumentException(_('Choose a figure up to 4 MB.'));
         }
         stemStudioUseModelBudget('render',120);
-        stemStudioJson(['id'=>stemStudioSaveImage(file_get_contents($file['tmp_name']))]);
+        $bytes = file_get_contents($file['tmp_name']);
+        // Any uploaded picture can later become a graded location. Check
+        // known catalog PNGs before GD replaces their content hashes.
+        if (str_starts_with($bytes, "\x89PNG\r\n\x1a\n")) {
+            stemStudioCheckActivityPicture('studio-' . hash('sha256', $bytes), strlen($bytes));
+        }
+        stemStudioJson(['id'=>stemStudioSaveImage($bytes)]);
         exit;
     }
     if ($action === 'convertWorksheet' && isset($_FILES['file'])) {
@@ -132,6 +138,7 @@ try {
                 'previewPdf'=>$word ? base64_encode(stemStudioWordPdf($file['tmp_name'])) : null]);
             exit;
         }
+        stemStudioRequireWorksheetRuntimes();
         if (!StemStudioWorksheetModels::ready()) throw new InvalidArgumentException(_('Configure a drafting model first.'));
         stemStudioUseModelBudget('worksheet',12);
         $job = ['title'=>$title,'started'=>time(),'state'=>'running','fingerprint'=>$fingerprint,
@@ -186,8 +193,7 @@ try {
             } else {
                 $draft = stemStudioNormalizeDraft($draft);
             }
-            $saved = stemStudioSave($DBH,$aid,$userid,'draft',$revision,$draft);
-            $result = ['revision'=>$saved['revision']];
+            $result = stemStudioSave($DBH,$aid,$userid,'draft',$revision,$draft);
             break;
         case 'previewItem':
             $item = $body['item'] ?? null;
@@ -283,6 +289,7 @@ try {
             };
             break;
         case 'redrawCrop':
+            stemStudioRequireWorksheetRuntimes();
             if (!$usageDir || !StemStudioWorksheetModels::enabled() || !StemStudioWorksheetModels::ready()) {
                 throw new InvalidArgumentException(_('Configure worksheet inference and cost tracking first.'));
             }
@@ -315,13 +322,15 @@ try {
             $result=['diagram'=>$diagram,'usage'=>stemStudioImportStatus($job,$usageDir)];
             break;
         case 'renderFigure':
+            stemStudioRequireFigureContract($body);
             $preview = ($body['preview'] ?? false) === true;
             // Leave some of the shared rendering budget for applying edits.
             if ($preview) stemStudioUseModelBudget('render-preview', 90);
             stemStudioUseModelBudget('render', 120);
-            $result = $preview ? ['png'=>base64_encode(stemStudioRenderPng($body))] : ['id'=>stemStudioRenderFigure($body)];
+            $result = $preview ? stemStudioFigurePreview($body) : ['id'=>stemStudioRenderFigure($body)];
             break;
         case 'convertWorksheet':
+            stemStudioRequireWorksheetRuntimes();
             stemStudioUseModelBudget('worksheet',12);
             $result = ['draft'=>stemStudioConvertDocument(stemStudioWorksheetAttachment($body['data'] ?? null),
                 stemStudioText($body['filename'] ?? '',254,true))];
@@ -404,21 +413,20 @@ try {
             break;
         case 'saveLibrary':
             $draft = stemStudioNormalizeDraft($body['draft'] ?? []);
+            stemStudioRequireActivityReview($draft, ($body['picturesReviewed'] ?? false) === true);
             $result = stemStudioSaveLibrary($DBH, (int)$userid, stemStudioLibraryEntries($DBH, $draft, $canGradeAxes));
             break;
         case 'publish':
             $draft = array_key_exists('draft', $body) ? stemStudioNormalizeDraft($body['draft']) : null;
+            stemStudioRequireActivityReview($draft ?? stemStudioLoad($DBH, $aid, $userid, 'draft')['document'] ?? [],
+                ($body['picturesReviewed'] ?? false) === true);
             $result = stemStudioPublishDraft($DBH, $cid, $aid, $userid, $revision, $draft);
             break;
         case 'worksheetSource':
-            $version = $body['version'] ?? null;
-            if ($version !== null && (!is_int($version) || $version < 0 || $version > 7)) {
-                throw new InvalidArgumentException(_('Choose a valid worksheet version.'));
-            }
-            $result = ['worksheet' => stemStudioWorksheetSeed($DBH, $cid, $aid, $version)];
+            $result = ['worksheet' => stemWorksheetSource($DBH, $cid, $aid, $body, $canGradeAxes, $assessment['name'])];
             break;
         case 'openWorksheet':
-            if (($body['format'] ?? '') === 'myopenstem/worksheet' && ($body['version'] ?? null) === 1 &&
+            if (($body['format'] ?? '') === 'myopenstem/worksheet' && in_array($body['version'] ?? null, [1, 2], true) &&
                 is_array($body['worksheet'] ?? null)) {
                 $result = ['worksheet' => stemStudioValidateWorksheet($body['worksheet'])];
             } elseif (in_array($body['format'] ?? '', ['test-parrot/package', 'test-parrot/question-bank'], true)) {
@@ -436,11 +444,7 @@ try {
             $worksheet = stemStudioValidateWorksheet($body['worksheet']);
             $result = $action === 'saveWorksheet'
                 ? ['saved' => stemStudioSave($DBH, $aid, $userid, 'worksheet', $revision, $worksheet)]
-                : ['worksheet' => match ($body['output'] ?? '') {
-                    'docx' => stemStudioWorksheetWithTex($worksheet),
-                    'vershion' => stemStudioWorksheetWithTex($worksheet, true),
-                    default => $worksheet,
-                }];
+                : ['worksheet' => stemWorksheetCheck($worksheet, $body)];
             break;
         case 'settings':
             $hints = $body['hints'] ?? 'off';
