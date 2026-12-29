@@ -15,4 +15,8 @@
 
 - Fractions or percents with several correct forms use `calculated`, and the prompt says so.
 - Compute answers in code from the version's data. Never type a computed result by hand.
+- For a measurement that needs exactly two decimal places, use `$reqdecimals = "=2"`.
+  For exactly three significant figures, use `$reqsigfigs = "=3"`. Keep the instruction
+  and the grading rule consistent. Check versions ending in zero. The checker keeps
+  the zero in a response such as `2.10` and probes the next place in both directions.
 - `calculated` accepts `3/9` and `0.3333`; set `$answerformat` only when one form is required.

@@ -376,6 +376,11 @@ foreach ($files as $file) {
                 } else {
                     $value = html_entity_decode(strip_tags((string)$a), ENT_QUOTES, 'UTF-8');
                     $first = trim(preg_split('/\s+(?:or|\*or\*)\s+/', $value)[0]);
+                    // prettyreal() inserts thousands separators and preserves
+                    // trailing zeros needed by exact reqdecimals/reqsigfigs.
+                    if ($type === 'number' && preg_match('/^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/D', $first)) {
+                        $first = str_replace(',', '', $first);
+                    }
                     $key[$i] = [$name => $first];
                     $keyText[$i] = $blindKey[$i] = $value;
                     if ($type !== 'string') {
@@ -728,9 +733,13 @@ foreach ($files as $file) {
                 while ($exact < 7 && abs(round($value, $exact) - $value) > 1e-9) {
                     $exact++;
                 }
-                // A count: one off is the near miss that matters.
-                if ($exact === 0 && ($q['TYPE'] === 'multipart' ? $q['anstypes'][$i] : $q['TYPE']) === 'number') {
-                    $places = 0;
+                // A measurement can be integral and still require a decimal
+                // point and trailing zeros. An explicit prompt takes precedence,
+                // so a conflict between its precision and the scorer still fails.
+                if ($places === null && $types[$i] === 'number'
+                        && preg_match('/^[+-]?\d+\.(\d+)$/D', $text, $decimal)
+                        && (str_ends_with($text, '0') || preg_match('/\$req(?:decimals|sigfigs)\b/', $q['CONTROL']))) {
+                    $places = strlen($decimal[1]);
                 }
                 if ($places === null) {
                     if ($exact > 4) {
