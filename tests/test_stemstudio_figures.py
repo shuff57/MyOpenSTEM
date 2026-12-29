@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / 'util'))
 from studio_catalog import compatible, encode, field, project, read
-from studio_figure_build import TARGET, executable, provenance
+from studio_figure_build import TARGET, cargo, executable, provenance
 from studio_figures import LOCK, STUDIO, image_ids, snapshot, update, verify
 
 
@@ -125,6 +125,17 @@ class FigureProjection(unittest.TestCase):
             (studio / f'{next(iter(history))}.png').unlink()
             with self.assertRaises(FileNotFoundError):
                 verify(studio)
+
+    def test_private_cache_cannot_redirect_rustc(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            (cache / 'cargo').mkdir()
+            for name in ['config', 'config.toml']:
+                config = cache / 'cargo' / name
+                config.write_text('[build]\nrustc = "/bin/false"\n')
+                with self.assertRaisesRegex(ValueError, 'Cargo configuration overrides'):
+                    cargo(cache, cache, None, 'build')
+                config.unlink()
 
     def test_cargo_reports_the_target_executable(self):
         root = Path('/cache')

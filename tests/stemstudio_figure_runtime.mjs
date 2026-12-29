@@ -38,6 +38,7 @@ for (const {id,student} of engine.figures) {
 }
 console.log(engine.figures.length+' PNGs, '+parameters+' explicit opening settings, '+paired+' student copies checked');
 assert.deepEqual(failures,[]);
+assert.ok(draw('scatterplot',{axes_mode:'Manual',pts:''}).length);
 for (const id of ['scatterplot','residual-plot']) {
     const ordinary=draw(id,{pts:'6,8\n7,9\n8,12'});
     assert.deepEqual(draw(id,{pts:'Hours,Score\n6,8\n7,9\n8,12'}),ordinary);
@@ -58,6 +59,14 @@ for (const [id,params,token=contract] of [
     ['scatterplot',{pts:'6,broken\n9,3'}],['scatterplot',{pts:'x,y\n5,2\n7,a'}],
     ['scatterplot',{pts:'x,y\n(1,2), (2,3,4)'}],['scatterplot',{pts:'1,2\n'.repeat(5001)}],
     ['residual-plot',{pts:'6,8\n7,9\n9,broken'}],['bar-chart',{data:'Red, twelve\nBlue, 3'}],
+    ['residual-plot',{pts:'1,2'}],['residual-plot',{pts:'1,2\n1,3'}],
+    ['residual-plot',{pts:'0.1,2\n0.1,3\n0.1,4'}],
+    ['scatterplot',{axes_mode:'Manual',pts:'1,2\n20,3'}],
+    ['scatterplot',{x_to:'10',pts:'1,2\n20,3'}],
+    ['histogram',{data:''}],['stem-and-leaf',{data:''}],
+    ['graph-diagram',{spec:'?'}],['tree-diagram',{values:''}],['logic-circuit',{spec:'?'}],
+    ['energy-pyramid',{levels:'not data'}],['action-potential',{resting:'bad'}],
+    ['soil-texture',{sand:'90',silt:'20',clay:'40'}],['cell-cycle',{g1:'?'}],
     ['molecular-structure',{source:'N',drawing:''}]
 ]) {
     const proc=spawnSync(binary,['render',id,token],{...options,input:typeof params==='string'?params:JSON.stringify(params)});

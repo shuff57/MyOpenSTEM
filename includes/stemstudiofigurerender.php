@@ -116,8 +116,11 @@ function stemStudioRenderPng(array $body, ?array &$labels = null): string {
             if ($id === 'bar-chart') {
                 throw new InvalidArgumentException(_('Check each category and enter its count in digits.'));
             }
-            if (in_array($id, ['scatterplot','residual-plot'], true)) {
-                throw new InvalidArgumentException(_('Check the axis bounds and enter one pair of numbers per row. Only the first row may contain column headings.'));
+            if ($id === 'scatterplot') {
+                throw new InvalidArgumentException(_('Include every point in the axis ranges. Enter one pair of numbers per row or clear the data for a blank plot.'));
+            }
+            if ($id === 'residual-plot') {
+                throw new InvalidArgumentException(_('Enter one pair of numbers per row and use at least two different x values.'));
             }
             throw new RuntimeException(_('Could not draw the figure. Check the settings and try again.'));
         }

@@ -28,7 +28,7 @@ require 'includes/stemstudioauthor.php';
 require 'includes/stemstudioconversion.php';
 $composerOptions=stemStudioComposerOptions();
 $aid=$cid=1; $name='Figure assignment'; $staticroot=''; $token='local-test';
-$worksheetSourceReady=$pdfUploadReady=$draftReady=false; $rubricDraftLabel='Draft rubrics';
+$figuresReady=$worksheetSourceReady=$pdfUploadReady=$draftReady=false; $rubricDraftLabel='Draft rubrics';
 ?><!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="/course/stemstudio.css"></head><body>"""
