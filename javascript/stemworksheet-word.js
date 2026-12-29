@@ -49,6 +49,10 @@ export async function studentWord(sheet, root) {
         if (prompt.querySelector('img.worksheet-plane')) {
             add(block, 'p', 'For keyboard entry, describe the positions relative to the origin. ___________________');
         }
+        for (const image of prompt.querySelectorAll('img[data-answer-spaces]')) {
+            const positions = Array.from({length: Number(image.dataset.answerSpaces)}, (_, i) => (i + 1) + '. __________');
+            add(block, 'p', 'For keyboard entry    ' + positions.join('     '));
+        }
         if (item.lines && item.parts.length > 1) add(block, 'p', 'Work for all parts');
         blocks.push(block);
     }
@@ -70,7 +74,7 @@ export async function studentWord(sheet, root) {
         const image = new Image();
         image.src = img.src;
         await image.decode();
-        const maxHeight = img.classList.contains('worksheet-plane') ? 452 : 270;
+        const maxHeight = img.classList.contains('worksheet-plane') ? 452 : img.classList.contains('worksheet-pinned') ? 333 : 270;
         const scale = Math.min(1, 530 / image.naturalWidth, maxHeight / image.naturalHeight);
         img.width = Math.round(image.naturalWidth * scale);
         img.height = Math.round(image.naturalHeight * scale);

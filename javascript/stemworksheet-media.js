@@ -1,4 +1,5 @@
 import {nativeIllustration} from './stemstudio-native.js';
+import {answerPins, markedPicture, pinDescription} from './stemworksheet-pins.js?v=1';
 
 // Worksheet media is resolved in a detached template. Only the server-approved
 // public image paths and content-addressed PNG/JPEG attachments are supported.
@@ -20,6 +21,7 @@ export function editableContent(element, html, figures) {
         img.dataset.worksheetFigure = id;
         img.src = 'data:' + figure.mimeType + ';base64,' + figure.data;
     }
+    for (const pin of template.content.querySelectorAll('.studio-answer-pin')) pin.contentEditable = 'false';
     element.replaceChildren(template.content);
 }
 
@@ -29,6 +31,7 @@ export function editedHtml(element) {
         img.setAttribute('src', marker + img.dataset.worksheetFigure);
         delete img.dataset.worksheetFigure;
     }
+    for (const pin of copy.querySelectorAll('.studio-answer-pin')) pin.removeAttribute('contenteditable');
     return copy.innerHTML;
 }
 
@@ -172,22 +175,40 @@ export async function resolveMedia(sheet, portable = false, exchange = false) {
         return marker + id;
     }
     async function rewrite(html, where) {
-        if (!html || !html.includes('<img') && !html.includes('worksheet-pie')) return html;
+        if (!html || !html.includes('<img') && !html.includes('worksheet-pie') && !html.includes('studio-answer-pin')) return html;
         const template = templateOf(html);
         for (const img of template.content.querySelectorAll('img')) {
             const src = img.getAttribute('src');
             try {
-                if (!cache.has(src)) {
-                    const figure = await readPicture(src, sheet.figures);
-                    cache.set(src, await embed(figure));
-                }
-                img.setAttribute('src', cache.get(src));
-                if (!portable && img.classList.contains('worksheet-wave')) img.alt = waveDescription();
+                if (!cache.has(src)) cache.set(src, await readPicture(src, sheet.figures));
             } catch (error) {
                 throw new Error('Cannot include the image in ' + where + '. Replace it or leave the question out.', {cause: error});
             }
+            let image = cache.get(src);
+            const pins = (!portable || exchange) && img.parentElement ? answerPins(img.parentElement, where) : [];
+            if (pins.length) {
+                image = await markedPicture(image, pins, where);
+                img.alt += pinDescription(pins);
+                img.className = 'worksheet-pinned';
+                img.dataset.answerSpaces = pins.length;
+                img.parentElement.querySelectorAll(':scope > .studio-answer-pin').forEach(el => el.remove());
+                const diagram = img.closest('.studio-diagram');
+                const initial = diagram?.firstChild;
+                if (pins.length === 1 && initial?.nodeType === Node.TEXT_NODE) {
+                    initial.data = initial.data.replace(/^\s*1\.\s+/, 'Field 1 · ');
+                }
+                if (diagram && pins.length > 1) {
+                    const instruction = document.createElement('p');
+                    instruction.textContent = 'On paper, write in the numbered spaces.';
+                    img.parentElement.before(instruction);
+                }
+            } else if (!portable && img.classList.contains('worksheet-wave')) img.alt = waveDescription();
+            img.setAttribute('src', await embed(image));
         }
         if (!portable || exchange) {
+            if (template.content.querySelector('.studio-answer-pin')) {
+                throw new Error('A numbered answer field in ' + where + ' has lost its picture. Restore it before exporting.');
+            }
             for (const table of template.content.querySelectorAll('table.worksheet-pie')) {
                 const image = document.createElement('img');
                 image.setAttribute('src', await embed(piePicture(table, where)));

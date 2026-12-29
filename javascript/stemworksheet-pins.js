@@ -1,0 +1,67 @@
+// Worksheet projects keep the original picture and the editable coordinates.
+// Student files get a single flattened picture. A label covered by a writing
+// space must not be recoverable by moving a shape or extracting the image.
+export function answerPins(frame, where) {
+    const pins = Array.from(frame.querySelectorAll(':scope > .studio-answer-pin'));
+    if (!pins.length) return [];
+    const positions = pins.map((pin, i) => {
+        const x = parseFloat(pin.style.left);
+        const y = parseFloat(pin.style.top);
+        if (![x, y].every(n => Number.isFinite(n) && n >= 0 && n <= 100) ||
+            !pin.style.left.endsWith('%') || !pin.style.top.endsWith('%') ||
+            pin.textContent.trim().replace(/\s+/g, ' ') !== (i + 1) + ' __________') {
+            throw new Error('Check answer position ' + (i + 1) + ' in ' + where + '. Restore its number and blank or use a paper replacement.');
+        }
+        return {x, y};
+    });
+    if (frame.querySelectorAll(':scope > img').length !== 1 || frame.querySelector('img, .studio-answer-pin').tagName !== 'IMG') {
+        throw new Error('Keep one picture with the numbered answer fields in ' + where + '.');
+    }
+    return positions;
+}
+
+// The same normalized field dimensions and edge clamping are used for the
+// drag handles in the teacher editor and all printable pictures.
+export function pinBounds({x, y}, width, height) {
+    const w = Math.min(width * .25, height * .245);
+    const h = Math.min(width * .1, height * .091);
+    return {left: Math.min(width - w, Math.max(0, width * x / 100 - w / 2)),
+        top: Math.min(height - h, Math.max(0, height * y / 100 - h / 2)), w, h};
+}
+
+export async function markedPicture(figure, pins, where) {
+    const img = new Image();
+    img.src = 'data:image/png;base64,' + figure.data;
+    await img.decode();
+    const scale = Math.max(1, 1250 / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement('canvas');
+    const width = canvas.width = Math.round(img.naturalWidth * scale);
+    const height = canvas.height = Math.round(img.naturalHeight * scale);
+    const ctx = canvas.getContext('2d', {alpha: false});
+    ctx.drawImage(img, 0, 0, width, height);
+    const boxes = pins.map(pin => pinBounds(pin, width, height));
+    for (const [i, {left, top, w, h}] of boxes.entries()) {
+        if (boxes.slice(0, i).some(b => Math.abs(b.left - left) < w && Math.abs(b.top - top) < h)) {
+            throw new Error('Two answer fields overlap in ' + where + '. Edit the figure to move them apart.');
+        }
+        ctx.fillStyle = 'white';
+        ctx.fillRect(left, top, w, h);
+        ctx.strokeStyle = '#273d4d';
+        ctx.fillStyle = '#273d4d';
+        ctx.lineWidth = h * .044;
+        ctx.font = 'bold ' + h * .56 + 'px Arial, sans-serif';
+        ctx.textBaseline = 'middle';
+        const number = String(i + 1);
+        ctx.fillText(number, left + h * .12, top + h / 2);
+        ctx.beginPath();
+        ctx.moveTo(left + h * .25 + ctx.measureText(number).width, top + h * .81);
+        ctx.lineTo(left + w - h * .11, top + h * .81);
+        ctx.stroke();
+    }
+    return {mimeType: 'image/png', data: canvas.toDataURL('image/png').split(',')[1]};
+}
+
+export function pinDescription(pins) {
+    return ' Numbered answer spaces, measured from the left and top of the image. ' +
+        pins.map(({x, y}, i) => (i + 1) + ' at ' + x + '% across and ' + y + '% down.').join(' ');
+}
