@@ -13,10 +13,18 @@ export function draftSession({state, cropSources, byId, api, renderDraft, invali
         byId('undo-draft').disabled=!undo.length;
         byId('redo-draft').disabled=!redo.length;
     }
-    function reset() {
+    function reset(otherWording) {
         undo.length=redo.length=0;
         lastInput=null;
         acknowledge();
+        if (otherWording) {
+            // Start from the confirmed revision. Never bring back unrelated
+            // history from before the conflict, even when undoing a choice.
+            const {index,prompt} = otherWording;
+            const previous = JSON.parse(current);
+            previous.questions[index].prompt = prompt;
+            undo.push({...remember(), json:JSON.stringify(previous), place:{index}});
+        }
         controls();
     }
     function acknowledge() {

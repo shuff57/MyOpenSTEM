@@ -4,8 +4,8 @@ import {optionalScoring} from './stemstudio-optional.js?v=1';
 import {activityTools,isActivity} from './stemstudio-activities.js?v=4';
 import {progressText,reviewMessage} from './stemstudio-review.js?v=2';
 import {costLabels, importCounter} from './stemstudio-cost.js?v=4';
-import {draftSession} from './stemstudio-session.js?v=5';
-import {draftRecovery} from './stemstudio-recovery.js?v=3';
+import {draftSession} from './stemstudio-session.js?v=6';
+import {draftRecovery} from './stemstudio-recovery.js?v=4';
 import {builder} from './stemstudio-builder.js?v=40';
 import {draftChecks} from './stemstudio-checks.js?v=2';
 import {draftNavigation} from './stemstudio-navigation.js?v=5';
@@ -48,7 +48,7 @@ import {draftNavigation} from './stemstudio-navigation.js?v=5';
             if (error) checked.clear();
         }});
     const checked = draftChecks({byId, state, navigation, node, renderEngineCheck});
-    const reportSaveIssue=draftRecovery({byId,api,state,session,renderDraft,invalidateDraft});
+    const reportSaveIssue=draftRecovery({byId,api,state,session,navigation,renderDraft,invalidateDraft});
     const fields = {
         number: {number: 'Correct number'},
         numfunc: {expression: 'Correct expression', variables: 'Variables', domainmin: 'Domain minimum', domainmax: 'Domain maximum'},

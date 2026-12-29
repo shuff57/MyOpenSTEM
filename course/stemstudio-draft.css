@@ -201,6 +201,11 @@
     padding-block: .45rem;
 }
 #studio-question-nav button { margin: 0; }
+/* While reviewing the whole draft, let the editor toolbar scroll away
+   with its own question, clear of the last row of editing controls. */
+#studio-draft:has(#studio-preview details[open]) .studio-current-editor:not(:focus-within) #studio-question-nav {
+    position: static;
+}
 #studio-question-nav :is(#studio-previous-question,#studio-next-question) {
     min-width: 2.75rem;
     padding: .15rem;

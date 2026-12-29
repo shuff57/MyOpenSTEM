@@ -307,6 +307,14 @@ def checks(browser, html):
     check.click()
     expect(publish).to_be_enabled()
     expect(p('#studio-check-progress')).to_be_empty()
+    p('#studio-review-all').click()
+    focused(page, p('#studio-preview summary'))
+    assert page.evaluate("""() => {
+        const nav = document.querySelector('#studio-question-nav').getBoundingClientRect();
+        const row = document.querySelector('.studio-current > .studio-structure').getBoundingClientRect();
+        return nav.bottom<=row.top;
+    }"""), 'Question navigation covers the last editing actions during review'
+    tab_to(page, cards.first.get_by_role('button', name='Remove question'), reverse=True)
     cards.first.locator('[data-prompt]').fill('First')
     expect(publish).to_be_disabled()
     expect(p('#studio-review-all')).to_be_hidden()
@@ -385,6 +393,46 @@ def recovery(browser, html):
     studio.close()
 
 
+def queued_questions(browser, html):
+    for interrupted in [False, True]:
+        studio = Studio(browser, html, 390)
+        page = studio.open()
+        p = page.locator
+        held = []
+        studio.once['autosave'] = held.append
+        first = p(CARDS).first.locator('[data-prompt]')
+        second = p(CARDS).nth(1).locator('[data-prompt]')
+        with page.expect_request('**/*action=autosave'):
+            first.fill('Read a graph?')
+        p('#studio-next-question').tap()
+        p('[data-tab=worksheet]').tap()
+        p('[data-tab=draft]').tap()
+        second.fill('Two routes?')
+        assert prevents_unload(page) and len(held) == 1
+        first_request = held.pop()
+        assert first_request.request.post_data_json['draft']['questions'][1]['prompt'] == 'Two routes'
+        if interrupted:
+            first_request.abort()
+            expect(p('#studio-sync')).to_have_text('Not saved')
+            assert studio.document == example() and prevents_unload(page)
+            p('#studio-retry-draft').tap()
+        else:
+            studio.respond(first_request)
+            expect(p('#studio-sync')).to_contain_text('Unsaved changes')
+            assert studio.document['questions'][1]['prompt'] == 'Two routes'
+            assert prevents_unload(page)
+        expect(p('#studio-sync')).to_have_text('Saved')
+        wanted = example()
+        wanted['questions'][0]['prompt'] = 'Read a graph?'
+        wanted['questions'][1]['prompt'] = 'Two routes?'
+        assert studio.document == wanted and not prevents_unload(page)
+        assert studio.revision == (2 if interrupted else 3)
+        page.reload()
+        expect(first).to_have_value('Read a graph?')
+        expect(second).to_have_value('Two routes?')
+        studio.close()
+
+
 def wording(browser, html):
     for width, keep in [(1280, 'mine'), (390, 'saved')]:
         studio = Studio(browser, html, width)
@@ -408,11 +456,10 @@ def wording(browser, html):
         expect(choices.locator(':checked')).to_have_count(0)
         expect(confirm).to_be_disabled()
         selected = choices.locator(f'[value={keep}]')
+        focused(page, choices.locator('[value=mine]'))
         if width==390:
             selected.tap()
         else:
-            press('Shift+Tab')
-            focused(page, choices.locator('[value=saved]'))
             press('Shift+Tab')
             focused(page, p('#studio-open-saved'))
             press('Tab')
@@ -440,13 +487,34 @@ def wording(browser, html):
             press('Enter')
         expect(p('#studio-sync')).to_have_text('Saved')
         expect(p('#studio-check-note')).to_contain_text('wording for question 1')
-        expect(p('#studio-undo-draft')).to_be_disabled()
+        focused(page, prompt)
+        expect(p('#studio-undo-draft')).to_be_enabled()
         assert not prevents_unload(page)
         wanted = example()
         wanted['questions'][0]['prompt'] = local if keep=='mine' else remote
         assert studio.document == wanted and studio.revision == 3
+        # Only the other wording is available. Nothing from the stale
+        # document can be restored over newer work.
+        if width==390:
+            p('#studio-undo-draft').tap()
+        else:
+            press('Control+z')
+        focused(page, prompt)
+        expect(p('#studio-undo-draft')).to_be_disabled()
+        other = deepcopy(wanted)
+        other['questions'][0]['prompt'] = remote if keep=='mine' else local
+        expect(prompt).to_have_value(other['questions'][0]['prompt'])
+        expect(p('#studio-sync')).to_have_text('Saved')
+        assert studio.document == other and studio.revision == 4
+        if width==390:
+            p('#studio-redo-draft').tap()
+        else:
+            press('Control+Shift+z')
+        expect(p('#studio-sync')).to_have_text('Saved')
+        assert studio.document == wanted and studio.revision == 5
         page.reload()
         expect(prompt).to_have_value(wanted['questions'][0]['prompt'])
+        expect(p('#studio-undo-draft')).to_be_disabled()
         studio.close()
 
 
@@ -744,7 +812,7 @@ def last_question(browser, html):
 if __name__ == '__main__':
     html = page_html().replace(b'</head>', b'<link rel="stylesheet" href="/course/stemstudio-draft.css"></head>')
     with sync_playwright() as pw, pw.chromium.launch() as browser:
-        for test in (keyboard, touch, checks, recovery, wording, wording_race, long_draft,
+        for test in (keyboard, touch, checks, recovery, queued_questions, wording, wording_race, long_draft,
                      repeat, move_across, shortcuts, stale_preview, last_question):
             test(browser, html)
             print(test.__name__, 'passed')
