@@ -37,10 +37,14 @@ body { color: #172028; background: #e4e7e9; font: 12pt/1.38 Georgia, "Liberation
 .sheet-heading { font-weight: bold; margin-bottom: 4pt; }
 .sheet-points { font-size: 9pt; margin-top: 2pt; color: #455a67; flex: 0 0 auto; }
 .sheet-part-points { font-size: 9pt; color: #455a67; margin-bottom: 5pt; }
+.sheet-choice-hint { font-size: 11pt; }
 .sheet-page :is(p, h3, h4, pre, ul, ol, blockquote) { margin: 4pt 0; }
+.sheet-page .sheet-part { margin: 10pt 0 2pt; }
 .sheet-page :is(p, h3, h4, pre, ul, ol, blockquote):first-child { margin-top: 0; }
 .sheet-page :is(ol,ul) { padding-left: 19pt; }
 .sheet-page li { padding-left: 2pt; margin: 3pt 0; }
+.sheet-page .sheet-short-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24pt; }
+.sheet-page .sheet-short-choices li { margin: 2pt 0; }
 .sheet-page .matchans { list-style: none; padding-left: 0; }
 .sheet-page pre, .sheet-page code { white-space: pre-wrap; font: 10.8pt/1.43 "Liberation Mono", Consolas, monospace; }
 .sheet-page pre { border-left: 2pt solid #687986; padding: 4pt 9pt; tab-size: 4; }
@@ -48,6 +52,7 @@ body { color: #172028; background: #e4e7e9; font: 12pt/1.38 Georgia, "Liberation
 .sheet-page td, .sheet-page th { padding: 4pt 7pt; border: .7pt solid #6c747d; text-align: start; }
 .sheet-page th { background: #edf1f4; }
 .sheet-page img { display: block; max-height: 3.1in; max-width: 100%; margin: 5pt auto; object-fit: contain; }
+.sheet-page img.worksheet-plane { max-height: 4.7in; }
 .sheet-page td img, .sheet-page li img { max-height: 1.6in; }
 .sheet-page .studio-diagram div:has(> .studio-answer-pin) { width: fit-content; position: relative; margin: 0 auto; }
 .sheet-page .studio-answer-pin { position: absolute; transform: translate(-50%, -50%); background: white; padding: 1pt; white-space: nowrap; }

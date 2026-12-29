@@ -1,4 +1,4 @@
-import {formatPrompt} from './stemworksheet-pages.js?v=1';
+import {formatPrompt, pointsTotal} from './stemworksheet-pages.js?v=1';
 
 function add(parent, tag, text) {
     const el = parent.ownerDocument.createElement(tag);
@@ -37,18 +37,28 @@ export async function studentWord(sheet, root) {
     const doc = document.implementation.createHTMLDocument();
     const body = doc.body;
     add(body, 'h1', sheet.title + (sheet.label ? ' · Version ' + sheet.label : ''));
-    add(body, 'p', 'Name ___________________________________      Date _________________');
+    add(body, 'p', 'Name __________________________   Date ______________   Total ' + pointsTotal(sheet) + ' pts');
     if (sheet.directionsHtml) add(body, 'div').innerHTML = sheet.directionsHtml;
     const blocks = [];
     for (const item of sheet.questions) {
         const block = add(body, 'section');
         if (item.context) add(block, 'div').innerHTML = item.context;
-        if (item.parts.length > 1 && item.parts.length <= 8) add(block, 'p',
-            item.parts.map((n, i) => 'Part ' + (i + 1) + ' · ' + n + ' pt').join('    /    '));
         const prompt = add(block, 'div');
         prompt.innerHTML = item.html;
         formatPrompt(prompt, item);
+        if (prompt.querySelector('img.worksheet-plane')) {
+            add(block, 'p', 'For keyboard entry, describe the positions relative to the origin. ___________________');
+        }
+        if (item.lines && item.parts.length > 1) add(block, 'p', 'Work for all parts');
         blocks.push(block);
+    }
+    // Weavon reads bare pre as formatted prose with nonbreaking spaces.
+    // The explicit code element preserves copied indentation as ordinary spaces.
+    for (const pre of doc.querySelectorAll('pre:not(:has(img, table))')) {
+        for (const br of pre.querySelectorAll('br')) br.replaceWith('\n');
+        const text = pre.textContent;
+        pre.replaceChildren();
+        add(pre, 'code', text);
     }
     const media = {};
     for (const [i, img] of Array.from(doc.images).entries()) {
@@ -58,7 +68,8 @@ export async function studentWord(sheet, root) {
         const image = new Image();
         image.src = img.src;
         await image.decode();
-        const scale = Math.min(1, 530 / image.naturalWidth, 270 / image.naturalHeight);
+        const maxHeight = img.classList.contains('worksheet-plane') ? 452 : 270;
+        const scale = Math.min(1, 530 / image.naturalWidth, maxHeight / image.naturalHeight);
         img.width = Math.round(image.naturalWidth * scale);
         img.height = Math.round(image.naturalHeight * scale);
         img.setAttribute('src', path);

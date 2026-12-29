@@ -43,18 +43,70 @@ function math(element) {
     }
 }
 
+const points = n => n + (n === 1 ? ' pt' : ' pts');
+export const pointsTotal = sheet => Number(sheet.questions.reduce((total, q) => total + q.points, 0).toFixed(4));
+
 // Remove redundant engine spacing only where a table, figure, answer area or
 // choice group already supplies it. Preserve code, inline blanks and part breaks.
 export function formatPrompt(element, item) {
     for (const empty of element.querySelectorAll('span:empty:not(.afterquestion), div:empty')) empty.remove();
     element.normalize();
     for (const br of element.querySelectorAll('br')) {
+        if (br.closest('pre, code, kbd, samp')) continue;
         let next = br.nextSibling;
         while (next && (next.nodeName === 'BR' || next.nodeType === 3 && !next.textContent.trim())) next = next.nextSibling;
         let prev = br.previousSibling;
         while (prev && (prev.nodeName === 'BR' || prev.nodeType === 3 && !prev.textContent.trim())) prev = prev.previousSibling;
         const block = /^(IMG|PRE|TABLE|OL|UL|DIV|P|H[1-6])$/;
         if (block.test(next?.nodeName) || block.test(prev?.nodeName) || !next || !prev) br.remove();
+    }
+    for (const choices of element.querySelectorAll('[role="radiogroup"], [role="group"]')) {
+        if (!choices.querySelector(':scope > ol, :scope > ul') || choices.querySelector('.match')) continue;
+        const hint = element.ownerDocument.createElement('p');
+        hint.className = 'sheet-choice-hint';
+        add(hint, 'em', '', choices.getAttribute('role') === 'group' ? 'Circle all that apply.' : 'Circle one.');
+        choices.prepend(hint);
+        const list = choices.querySelector(':scope > ol, :scope > ul');
+        if (list.children.length >= 4 && !list.querySelector('img, table, br, ul, ol, pre') &&
+            [...list.children].every(li => li.textContent.trim().length < 72)) list.classList.add('sheet-short-choices');
+    }
+    const headings = [...element.querySelectorAll('.question > strong, .question > b')]
+        .filter(node => /^Part \d+$/.test(node.textContent.trim()));
+    if (item.parts.length > 1 && headings.length === item.parts.length &&
+        headings.every((node, i) => node.textContent.trim() === 'Part ' + (i + 1))) {
+        headings.forEach((node, i) => {
+            add(node, 'small', 'sheet-part-points', ' (' + points(item.parts[i]) + ')');
+            // Studio inserts two breaks on either side of an answer box. A
+            // short part can keep its label, prompt and blank on the same line.
+            const content = [];
+            let end = node.nextSibling;
+            while (end && end !== headings[i + 1] && !end.classList?.contains('afterquestion')) {
+                content.push(end);
+                end = end.nextSibling;
+            }
+            if (!end?.classList?.contains('afterquestion') ||
+                content.some(n => /^(IMG|DIV|TABLE|P|PRE|UL|OL)$/.test(n.nodeName)) ||
+                !/_{8,}\s*$/.test(content.map(n => n.textContent).join(''))) return;
+            const part = element.ownerDocument.createElement('p');
+            part.className = 'sheet-part';
+            while (node.previousSibling?.nodeName === 'BR' || node.previousSibling?.nodeType === 3 &&
+                !node.previousSibling.textContent.trim()) node.previousSibling.remove();
+            node.before(part);
+            part.append(node, '  ', ...content);
+            part.querySelector('strong + br, b + br')?.remove();
+            for (const br of part.querySelectorAll('br')) {
+                let next = br.nextSibling;
+                while (next?.nodeName === 'BR') next = next.nextSibling;
+                if (next?.nodeType === 3 && /^\s*_{8,}\s*$/.test(next.data)) br.replaceWith(' ');
+            }
+            while (end.nextSibling?.nodeName === 'BR') end.nextSibling.remove();
+            end.remove();
+        });
+    } else if (item.parts.length > 1) {
+        const summary = element.ownerDocument.createElement('p');
+        summary.className = 'sheet-part-points';
+        summary.textContent = item.parts.map((n, i) => 'Part ' + (i + 1) + ' · ' + points(n)).join('  /  ');
+        element.prepend(summary);
     }
     const question = element.querySelector('.question') || element;
     if (item.lines > 0 && !item.parts.length && !question.querySelector('table td input, .studio-answer-pin')) {
@@ -68,7 +120,9 @@ export function formatPrompt(element, item) {
     // Preserve leading indentation in text that the native renderer turned into br lines.
     for (const br of element.querySelectorAll('br')) {
         const text = br.nextSibling;
-        if (text?.nodeType === 3) text.data = text.data.replace(/^\r?\n([ \t]+)/, (_, indent) => indent.replaceAll('\t', '    ').replaceAll(' ', '\u00a0'));
+        if (!br.closest('pre, code, kbd, samp') && text?.nodeType === 3) {
+            text.data = text.data.replace(/^\r?\n([ \t]+)/, (_, indent) => indent.replaceAll('\t', '    ').replaceAll(' ', '\u00a0'));
+        }
     }
 }
 
@@ -80,10 +134,10 @@ function question(parent, item, index, key) {
     const body = add(section, 'div', 'sheet-body');
     if (item.context) add(body, 'div', 'sheet-context').innerHTML = item.context;
     if (item.heading) add(body, 'div', 'sheet-heading', item.heading);
-    if (item.parts.length > 1 && item.parts.length <= 8) {
-        add(body, 'div', 'sheet-part-points', item.parts.map((n, i) => 'Part ' + (i + 1) + ' · ' + n + ' pt').join('     /     '));
-    }
     if (key) {
+        if (item.parts.length > 1) {
+            add(body, 'div', 'sheet-part-points', item.parts.map((n, i) => 'Part ' + (i + 1) + ' · ' + points(n)).join('  /  '));
+        }
         const answer = add(body, 'div', 'sheet-answer');
         const text = item.parts.length > 1 ? item.key : item.key.replace(/^Part 1\.\s*/, '');
         add(answer, 'strong', '', 'Answer   ');
@@ -92,13 +146,14 @@ function question(parent, item, index, key) {
         const prompt = add(body, 'div', 'sheet-prompt');
         prompt.innerHTML = item.html;
         formatPrompt(prompt, item);
+        if (item.lines && item.parts.length > 1) add(body, 'div', 'sheet-part-points', 'Work for all parts');
         const work = add(body, 'div', 'sheet-work');
         for (let i = 0; i < item.lines; i++) {
             const row = add(work, 'div', 'sheet-space ' + item.space);
             if (item.space === 'grid') for (let j = 0; j < 25; j++) add(row, 'span');
         }
     }
-    add(section, 'div', 'sheet-points', item.points + (item.points === 1 ? ' pt' : ' pts'));
+    add(section, 'div', 'sheet-points', points(item.points));
     math(section);
     return section;
 }
@@ -108,12 +163,15 @@ function page(parent, sheet, number, key) {
     const header = add(paper, 'header');
     const row = add(header, 'div', 'sheet-row');
     add(row, number === 1 ? 'h1' : 'h2', '', sheet.title);
-    const label = [key ? 'TEACHER KEY' : '', sheet.label ? 'Version ' + sheet.label : ''].filter(Boolean).join('  ·  ');
+    const label = [key ? 'TEACHER KEY' : '', sheet.label ? 'Version ' + sheet.label : '',
+        number === 1 ? points(pointsTotal(sheet)) + ' total' : ''].filter(Boolean).join('  ·  ');
     if (label) add(row, 'span', 'sheet-label', label);
     if (number === 1 && !key) {
         const fields = add(header, 'div', 'sheet-id');
         add(fields, 'span', '', 'Name');
         add(fields, 'span', '', 'Date');
+    } else if (!key) {
+        add(row, 'span', 'sheet-label', 'Name ________________________');
     }
     const main = add(paper, 'main');
     const footer = add(paper, 'footer');

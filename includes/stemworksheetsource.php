@@ -49,7 +49,12 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
     $sum = array_sum($weights);
     $parts = $sum > 0 && count($weights) > 1
         ? array_map(fn($weight) => round($points * $weight / $sum, 4), $weights) : [];
-    $html = stemStudioWorksheetHtml($problem, str_contains($control, '$gridchoices ='));
+    // Only Studio's unannotated, fixed-range plot gets the large paper grid.
+    // Custom bounds, background curves and other diagrams must stay intact.
+    $plane = $type === 'draw' && str_contains($control, '$grid = "-10,10,-10,10,1,1,440,440"')
+        && str_contains($control, '$snaptogrid = "1:1"')
+        && preg_match('~\bscript=[\'"]setBorder\(5\);\s*initPicture\(-10,10,-10,10\);axes\(1,1,1,1,1\);[\'"]~', $raw);
+    $html = stemStudioWorksheetHtml($problem, str_contains($control, '$gridchoices ='), $plane);
     $issue = '';
     if (in_array($type, ['file', 'fileupload', 'video', 'audio'], true) ||
         preg_match('/\b(?:plantcellsetup|figureviewssetup|figuretargetsetup|loadlibrary\(["\'](?:figuretarget|figureviews|plantcell)["\'])/i', $control) ||
@@ -64,8 +69,9 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
     return ['html' => $html, 'parts' => $parts, 'points' => $points, 'issue' => $issue,
         'key' => $issue || !empty($key['errors']) ? '' : stemWorksheetAnswer((array)($key['jsparams']['ans'] ?? []), $control),
         'lines' => match ($type) {
-            'essay' => 5, 'choices', 'multans', 'matching', 'draw', 'string' => 0,
-            default => 2,
+            'essay' => 6, 'choices', 'multans', 'matching', 'draw', 'string' => 0,
+            'multipart', 'conditional' => 0,
+            default => min(6, max(3, 1 + (int)ceil($points))),
         }];
 }
 

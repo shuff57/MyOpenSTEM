@@ -1,3 +1,5 @@
+import {nativeIllustration} from './stemstudio-native.js';
+
 // Worksheet media is resolved in a detached template. Only the server-approved
 // public image paths and content-addressed PNG/JPEG attachments are supported.
 const marker = '#stem-worksheet-figure-';
@@ -61,6 +63,28 @@ export async function mediaId(figure) {
     return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
+// The default wave's tick labels touch the curve. Use Studio's own editable
+// plot for paper and position its distance labels below the plotting area.
+export function nativePicture(id, params = {}) {
+    let source = nativeIllustration(id, params);
+    if (id === 'native-wave') {
+        const svg = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement;
+        for (const tick of svg.querySelectorAll('text[y="284"]')) tick.setAttribute('y', '521');
+        source = new XMLSerializer().serializeToString(svg);
+    }
+    return picture(new Blob([source], {type: 'image/svg+xml'}));
+}
+
+// Describe the same measurements that a reader can take from the curve.
+// Do not reuse source alt text, which sometimes states the requested result.
+export function waveDescription({amplitude = 3, wavelength = 4} = {}) {
+    const step = Math.min(0.5, wavelength / 4);
+    const values = Array.from({length: Math.floor(8 / step) + 1}, (_, i) =>
+        Number((amplitude * Math.sin(2 * Math.PI * i * step / wavelength)).toFixed(2)));
+    return 'Displacement in centimeters at distances starting at zero meters, every ' +
+        Number(step.toFixed(4)) + ' m in order: ' + values.join(', ') + '. The smooth curve connects the samples.';
+}
+
 async function readPicture(src, figures) {
     const id = assetId(src);
     if (id) {
@@ -68,10 +92,11 @@ async function readPicture(src, figures) {
         if (!image) throw new Error();
         return picture(new Blob([Uint8Array.from(atob(image.data), c => c.charCodeAt(0))], {type: image.mimeType}));
     }
+    if (src.endsWith('/img/quickscience/waves.png')) return nativePicture('native-wave');
     const url = new URL(src, location.href);
     if (url.origin !== location.origin || url.search || url.hash ||
         !/\/(?:img\/(?:studio|quickscience)|assessment\/qimages|filter\/graph\/imgs)\/[\w.-]+\.(?:png|jpe?g|webp|gif)$/i.test(url.pathname) &&
-        !url.pathname.endsWith('/img/stem-worksheet-grid.svg')) throw new Error();
+        !/\/img\/stem-worksheet-(?:coordinates|grid)\.svg$/.test(url.pathname)) throw new Error();
     const response = await fetch(url, {mode: 'same-origin', redirect: 'error'});
     if (!response.ok) throw new Error();
     return picture(await response.blob());
@@ -97,8 +122,7 @@ export async function resolveMedia(sheet, portable = false) {
                     } else cache.set(src, 'data:image/png;base64,' + figure.data);
                 }
                 img.setAttribute('src', cache.get(src));
-                // Alt text from old graphs may contain the values to be read.
-                if (!portable) img.alt = 'Figure';
+                if (!portable && img.classList.contains('worksheet-wave')) img.alt = waveDescription();
             } catch (error) {
                 throw new Error('Cannot include the image in ' + where + '. Replace it or leave the question out.', {cause: error});
             }

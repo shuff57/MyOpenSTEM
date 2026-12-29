@@ -25,7 +25,7 @@ function stemWorksheetImagePath(string $url): ?string {
     if (preg_match('/^#stem-worksheet-figure-[a-f0-9]{64}$/D', $url)) return $url;
     if (!str_starts_with($url, $base . '/')) return null;
     $path = substr($url, strlen($base));
-    if ($path === '/img/stem-worksheet-grid.svg' ||
+    if (in_array($path, ['/img/stem-worksheet-grid.svg', '/img/stem-worksheet-coordinates.svg'], true) ||
         preg_match('~^/(?:img/(?:studio|quickscience)|assessment/qimages|filter/graph/imgs)/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.(?:png|jpe?g|gif|webp)$~iD', $path)) {
         return $path;
     }
@@ -41,7 +41,7 @@ function stemWorksheetHidden(DOMElement $node): bool {
             $node->getAttribute('class'));
 }
 
-function stemStudioWorksheetHtml(string $html, bool $blankGraph = false): string {
+function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $coordinatePlane = false): string {
     global $imasroot;
     // Inspect the original nodes before stripping attributes. Sanitizing first
     // would turn aria-hidden, for example, into visible text.
@@ -67,10 +67,9 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false): string
     }
     foreach ($xp->query('//*[' . sprintf($class, ' drawcanvas ') . '] | //embed') as $element) {
         $background = $element->getElementsByTagName('img')->item(0);
-        $image = $background && !$blankGraph ? $background->cloneNode(true) : $doc->createElement('img');
+        $image = $background && !$blankGraph && !$coordinatePlane ? $background->cloneNode(true) : $doc->createElement('img');
         if (!$image->hasAttribute('src')) {
-            $image->setAttribute('src', $imasroot . '/img/stem-worksheet-grid.svg');
-            $image->setAttribute('alt', _('Blank grid for plotting'));
+            $image->setAttribute('src', $imasroot . ($coordinatePlane ? '/img/stem-worksheet-coordinates.svg' : '/img/stem-worksheet-grid.svg'));
         }
         $element->parentNode->replaceChild($image, $element);
     }
@@ -114,7 +113,26 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false): string
                 continue;
             }
             $attrs['src'] = $src;
-            $attrs['alt'] = mb_substr($node->getAttribute('alt'), 0, 500);
+            // Engine descriptions can name the answer. Only recognized print
+            // assets get a built-in description, including after embedding.
+            $kind = match (stemWorksheetImagePath($src)) {
+                '/img/stem-worksheet-coordinates.svg' => 'worksheet-plane',
+                '/img/stem-worksheet-grid.svg' => 'worksheet-grid',
+                '/img/quickscience/waves.png' => 'worksheet-wave',
+                '/img/quickscience/heating-curve.png' => 'worksheet-heating',
+                '/img/quickscience/punnett-square.png' => 'worksheet-punnett',
+                default => str_starts_with($src, '#') && preg_match('/^worksheet-(?:plane|grid|wave|heating|punnett)$/D', $node->getAttribute('class'))
+                    ? $node->getAttribute('class') : '',
+            };
+            if ($kind) $attrs['class'] = $kind;
+            $attrs['alt'] = match ($kind) {
+                'worksheet-plane' => _('Blank coordinate plane with unit squares. The horizontal x and vertical y axes both run from negative ten to ten.'),
+                'worksheet-grid' => _('Blank rectangular grid, twenty columns and ten rows.'),
+                'worksheet-wave' => _('Wave graph of displacement in centimeters against distance in meters.'),
+                'worksheet-heating' => _('Heating curve of temperature in degrees Celsius against time in minutes.'),
+                'worksheet-punnett' => _('Two by two Punnett square with capital T and lowercase t along both sides.'),
+                default => _('Figure'),
+            };
         }
         if ($tag === 'ol') {
             $type = $node->getAttribute('type');
