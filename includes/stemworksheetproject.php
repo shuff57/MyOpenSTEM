@@ -26,8 +26,8 @@ function stemWorksheetContent(array $item): array {
     }
     $issue = $item['issue'] ?? '';
     if (!in_array($issue, ['', 'interactive', 'preview', 'review', 'figure'], true)) throw new InvalidArgumentException(_('Unknown worksheet warning.'));
-    $html = stemStudioWorksheetHtml(stemStudioText($item['html'] ?? '', 60000));
-    $context = stemStudioWorksheetHtml(stemStudioText($item['context'] ?? '', 60000));
+    $html = stemStudioWorksheetHtml(stemStudioText($item['html'] ?? '', 60000), origin: 'file');
+    $context = stemStudioWorksheetHtml(stemStudioText($item['context'] ?? '', 60000), origin: 'file');
     if (str_contains($html, 'worksheet-missing-figure')) $issue = 'figure';
     if (str_contains($html, 'worksheet-unsupported')) $issue = 'interactive';
     if (trim(str_replace('_', '', stemStudioPlain($html))) === '' && !str_contains($html, '<img')) $issue = $issue ?: 'preview';
@@ -57,8 +57,8 @@ function stemStudioValidateWorksheet(array $sheet): array {
     }
     $clean = ['title' => stemStudioText($sheet['title'] ?? '', 254, true),
         'directions' => stemStudioText($sheet['directions'] ?? '', 10000),
-        'directionsHtml' => stemStudioWorksheetHtml(stemStudioText($sheet['directionsHtml'] ?? '', 60000)),
-        'endingHtml' => stemStudioWorksheetHtml(stemStudioText($sheet['endingHtml'] ?? '', 60000)),
+        'directionsHtml' => stemStudioWorksheetHtml(stemStudioText($sheet['directionsHtml'] ?? '', 60000), origin: 'file'),
+        'endingHtml' => stemStudioWorksheetHtml(stemStudioText($sheet['endingHtml'] ?? '', 60000), origin: 'file'),
         'versionCount' => $count, 'questions' => []];
     $seen = [];
     foreach ($sheet['questions'] as $item) {
@@ -143,10 +143,29 @@ function stemWorksheetSource(PDO $db, int $cid, int $aid, array $body, bool $can
     if ($source !== 'assessment' && ($source !== 'draft' || !is_array($body['draft'] ?? null))) {
         throw new InvalidArgumentException(_('Choose an assignment or current draft.'));
     }
-    $snapshot = $source === 'assessment' ? stemWorksheetAssessment($db, $cid, $aid) : null;
+    // Imported control and prompt dependencies are resolved by the engine
+    // during rendering. Keep their reads in the same snapshot as the assignment.
+    $ownTransaction = $source === 'assessment' && !$db->inTransaction();
+    if ($ownTransaction) {
+        if ($db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql') $db->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+        $db->beginTransaction();
+    }
+    try {
+        $snapshot = $source === 'assessment' ? stemWorksheetAssessment($db, $cid, $aid) : null;
+        $sheet = stemWorksheetForms($db, $cid, $aid, $body['draft'] ?? [], $canGradeAxes, $name, $snapshot, $version, $count);
+        if ($ownTransaction) $db->commit();
+    } catch (Throwable $e) {
+        if ($ownTransaction && $db->inTransaction()) $db->rollBack();
+        throw $e;
+    }
+    return stemStudioValidateWorksheet($sheet);
+}
+
+function stemWorksheetForms(PDO $db, int $cid, int $aid, array $draft, bool $canGradeAxes, string $name,
+    ?AssessInfo $snapshot, int $version, int $count): array {
     for ($i = 0; $i < $count; $i++) {
         $form = $snapshot ? stemStudioWorksheetSeed($db, $cid, $aid, $version + $i, $snapshot) :
-            stemWorksheetDraft($db, $body['draft'], $canGradeAxes, $version + $i, $name);
+            stemWorksheetDraft($db, $draft, $canGradeAxes, $version + $i, $name);
         if (!$i) {
             $sheet = $form;
             $sheet['versionCount'] = $count;
@@ -157,7 +176,7 @@ function stemWorksheetSource(PDO $db, int $cid, int $aid, array $body, bool $can
             foreach ($form['questions'] as $slot => $question) $sheet['questions'][$slot]['versions'][] = $question;
         }
     }
-    return stemStudioValidateWorksheet($sheet);
+    return $sheet;
 }
 
 function stemWorksheetCheck(array $worksheet, array $body): array {
