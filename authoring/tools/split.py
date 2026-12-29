@@ -642,12 +642,20 @@ def built_review(main, row, index):
     A link to a PDF or a source file with no tasks on the page never becomes a review.
     """
     records = []
+    in_answers = False
     for n in main.walk():
-        if any(solution(p) for p in ancestors(n)):
+        if n.tag in SKIP or hidden(n) or any(solution(p) or p.tag in SKIP or hidden(p) for p in ancestors(n)):
             continue
         require(not (answer_heading(n) and n.parent is not main),
                 f"{row['section']}, line {n.line}: nested review answer key")
-        require(n.tag != 'ol' or any(p.has('problem') for p in ancestors(n)),
+        if answer_heading(n):
+            in_answers = True
+        if n.tag != 'ol' or in_answers or solution(n):
+            continue
+        # Lettered choices can follow a numbered paragraph in a problem set.
+        # A nested numeric list in the prompt may instead be additional tasks.
+        options = n.attrs.get('type') in ('a', 'A') and any(p.has('problem-set') for p in ancestors(n))
+        require(options or any(p.has('problem') for p in ancestors(n)),
                 f"{row['section']}, line {n.line}: numbered list needs explicit review boundaries")
     visible = [n for n in visible_material(main) if not any(solution(p) for p in ancestors(n))]
     sets = [n for n in visible if n.has('problem-set')]

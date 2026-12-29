@@ -724,6 +724,11 @@ foreach ($files as $file) {
                 $segment = preg_split('/\$answerbox\[\d+\]/', $before);
                 $after = $box ? substr($q['QTEXT'], $box[0][1] + strlen($box[0][0])) : ($segments[1] ?? '');
                 $segment = end($segment) . ' ' . preg_split('~\$answerbox|</(?:p|div|td|li)>|\n~i', $after, 2)[0];
+                $tip = $r['jsparams'][(int)substr($name, 2)]['tip'] ?? '';
+                if (!preg_match('/\b(?:places?|nearest|whole|significant|sig)\b/i', $segment)
+                        && preg_match('/\bexactly \d+ significant figures\b/i', $tip, $precision)) {
+                    $segment .= ' ' . $precision[0];
+                }
                 $places = null;
                 $significant = null;
                 if (preg_match('/\b(\d+|one|two|three|four|five|six|seven|eight|nine)\s+'
@@ -768,7 +773,7 @@ foreach ($files as $file) {
                     }
                     $places = $exact;
                 }
-                $good = number_format(round($value, $places), max(0, $places), '.', '');
+                $good = roundedProbe($value, $places, $significant);
                 if (($score($i, [$name => $good]) ?? 1) < 0.999) {
                     $errors[] = "$at: part " . ($i + 1) . " rejects the correctly rounded answer $good (key $text)";
                 }
@@ -777,11 +782,13 @@ foreach ($files as $file) {
                 // the wrong precision, without inferring a rule from CONTROL.
                 if ($significant !== null && $types[$i] === 'number') {
                     $precisionProbes = [];
-                    if (str_contains($good, '.') && str_ends_with($good, '0')) {
-                        $precisionProbes[] = rtrim(substr($good, 0, -1), '.');
+                    [$mantissa, $exponent] = explode('E', $good, 2) + [1 => null];
+                    $suffix = $exponent === null ? '' : 'E' . $exponent;
+                    if (str_contains($mantissa, '.') && str_ends_with($mantissa, '0')) {
+                        $precisionProbes[] = rtrim(substr($mantissa, 0, -1), '.') . $suffix;
                     }
                     if (!preg_match('/\bat least\b/i', $segment)) {
-                        $precisionProbes[] = $good . (str_contains($good, '.') ? '0' : '.0');
+                        $precisionProbes[] = $mantissa . (str_contains($mantissa, '.') ? '0' : '.0') . $suffix;
                     }
                     foreach ($precisionProbes as $probe) {
                         if (($score($i, [$name => $probe]) ?? 0) > 0.999) {
@@ -790,7 +797,7 @@ foreach ($files as $file) {
                     }
                 }
                 foreach ([1, -1] as $dir) {
-                    $near = number_format(round($value, $places) + $dir * 10 ** -$places, max(0, $places), '.', '');
+                    $near = roundedProbe((float)$good + $dir * 10 ** -$places, $places, $significant);
                     if (($score($i, [$name => $near]) ?? 0) > 0.999) {
                         $errors[] = "$at: part " . ($i + 1) . " accepts the near miss $near (key $text)";
                     }

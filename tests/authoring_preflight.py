@@ -224,6 +224,28 @@ class TextGateTest(GateFixture):
                     self.selected('10.1:' + component)
         self.assertFalse((self.root / 'banks').exists())
 
+    def test_review_choices_navigation_and_answer_steps_have_separate_roles(self):
+        page = Path(self.add_review()['page'])
+        start = '<main><h1>Chapter 10 Review</h1><nav><ol><li>Navigation</li></ol></nav>'
+        options = ('<div class="problem-set"><p>Problem 1. Pick one.</p>'
+                   '<ol type="a"><li>Blue</li><li>Orange</li></ol>'
+                   '<details class="solution">PRIVATE</details></div>')
+        steps = ('<p><strong>1.</strong> Prompt</p><h2>Answer key</h2>'
+                 '<p><strong>1.</strong> Explanation</p><div><ol><li>PRIVATE</li></ol></div>')
+        for body, expected in [(options, 'Blue'), (steps, 'Prompt')]:
+            page.write_text(start + body + '</main>')
+            self.pin()
+            work = self.selected('review-10:chapter_review')
+            prompt, solution = (work / 'items/R-01.md').read_text().split('## Book answer')
+            self.assertIn(expected, prompt)
+            self.assertNotIn('Navigation', prompt)
+            self.assertNotIn('PRIVATE', prompt)
+            self.assertIn('PRIVATE', solution)
+        page.write_text(start + options.replace('type="a"', 'start="2"') + '</main>')
+        self.pin()
+        with self.assertRaisesRegex(ValueError, 'numbered list'):
+            self.selected('review-10:chapter_review')
+
     def semantic_fixture(self):
         """Anonymous renderer layout. Numbered rubrics exercise isolated selection and ordering."""
         math = (r'<span class="equation"><span class="katex"><span class="katex-mathml"><math><semantics>'

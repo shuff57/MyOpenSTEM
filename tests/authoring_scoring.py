@@ -179,6 +179,19 @@ class ScoreTest(unittest.TestCase):
         self.assertTrue(any('accepts 2.1 with the wrong number of significant figures' in e
                             for e in report['questions']['unforced']['errors']))
 
+    def test_scientific_precision_probes_keep_mantissa_and_exponent_separate(self):
+        self.fixture('large', 'number', '$answer = 6.02*10^23\n$reqsigfigs = "=3"',
+                     '<p>Report three significant figures $answerbox</p>')
+        self.fixture('trailing', 'number', '$answer = 6.2*10^20\n$reqsigfigs = "=3"',
+                     '<p>Report 3 significant figures $answerbox</p>')
+        self.fixture('implicit', 'number', '$answer = -6.02*10^23\n$reqsigfigs = "=3"')
+        self.check()
+        packet = (self.review / 'blind.txt').read_text().splitlines()[0] + '\n'
+        correct = 'large|0|1|6.02E23\ntrailing|0|1|6.20E20\nimplicit|0|1|-6.02E23\n'
+        wrong = 'large|0|1|6.03E23\ntrailing|0|1|6.2E20\nimplicit|0|1|-6.02E22\n'
+        self.assertIn('3 of 3 agree', self.compare(packet + correct, 0))
+        self.assertIn('0 of 3 agree', self.compare(packet + wrong, 1))
+
     def test_algebra_chemistry_intervals_and_sentinel_collisions(self):
         for name, kind, control in [
             ('function', 'numfunc', '$answer = "2*x+4"\n$variables = "x"'),

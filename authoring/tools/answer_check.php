@@ -73,6 +73,15 @@ function renderedParts(array $q, array $params, string $html): array {
     return $rendered;
 }
 
+function roundedProbe(float $value, int $places, ?int $significant): string {
+    // Expanding a large binary float as an integer introduces spurious
+    // nonzero digits. The native significant-figure counter understands E.
+    if ($significant !== null && $places < 0) {
+        return sprintf('%.*E', $significant - 1, $value);
+    }
+    return number_format(round($value, $places), max(0, $places), '.', '');
+}
+
 function alternativeProbe(string $type, string $value): string {
     if ($type === 'numfunc') {
         return preg_match('/[<>=]/', $value) ? $value . '+7' : "($value)+7";
