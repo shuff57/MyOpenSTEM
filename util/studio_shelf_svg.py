@@ -57,7 +57,7 @@ SENSITIVE_TEXT = re.compile(
 )
 MOTION_CUE = re.compile(
     r"\b(?:animation|animated|fades? (?:in|out|from|to)|sweeps? (?:over|across|from)|"
-    r"(?:arrow|point|highlight|line|box|label|ring) (?:pulses|flashes|appears|moves)|"
+    r"(?:arrow|point|highlight|line|box|label) (?:pulses|flashes|appears|moves)|ring pulses|"
     r"lights? up|playback|replays?|reduced.motion|slides? (?:across|into))\b", re.I,
 )
 
