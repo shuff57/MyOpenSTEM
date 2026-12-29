@@ -381,6 +381,19 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         })).className='studio-primary';
     }
 
+    function studentDescription(panel,img,change) {
+        const description=field(panel,'Image description for students',img.alt,value=>{
+            img.alt=value;
+            const preview=panel.querySelector('.studio-edit-preview img');
+            if (preview) preview.alt=value;
+            description.setCustomValidity('');
+            change?.(value);
+        },{rows:3});
+        description.maxLength=500;
+        description.className='studio-image-alt';
+        return description;
+    }
+
     function parameterEditor(source,figure,details,img,commit,dialog=null,originalLabels) {
         const params=catalog.figures[source][3];
         let values;
@@ -551,7 +564,8 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             if (search) { search.value='';updateVisibility(); }
             if (!preview.validate()) return;
             if (dialog) {
-                const alt=dialog.querySelector('input[required]');
+                const alt=dialog.querySelector('.studio-image-alt');
+                alt.setCustomValidity(alt.value.trim()?'':'Enter a description for students.');
                 if (!alt.reportValidity()) return;
             }
             return run('Rendering figure…',save);
@@ -616,10 +630,8 @@ export function builder({root, byId, node, field, button, state, run, api, messa
                 note.textContent='Check the student view and answer key before assigning.'+
                     (item.pin || item.parts?.some(p=>p.pin)?' Applying clears answer positions.':'')+
                     (hasViews?' Only the current figure is imported. Book views stay in the draft file.':'');
-                const alt=field(dialog,'Image description for students',img.alt,null);
-                alt.maxLength=500;
+                const alt=studentDescription(dialog,img);
                 alt.required=true;
-                alt.pattern='.*\\S.*';
                 const details=node('details',null,dialog);
                 node('summary','Edit figure parameters',details);
                 details.open=true;
@@ -853,13 +865,12 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         img.alt=figure.alt;
         img.src=imageUrl(figure.id);
         const source = figure.source || figure.id;
-        const description=field(panel,'Image description for students',figure.alt,value=>{
-            img.alt=figure.alt=value;
+        const description=studentDescription(panel,img,value=>{
+            figure.alt=value;
             reminder.hidden=true;
             description.removeAttribute('aria-describedby');
             invalidateDraft();
         });
-        description.maxLength=500;
         // The original description can still give away labels that were
         // removed from the picture. Keep teacher wording until they edit it.
         const reminder=node('p','Check that the description matches the picture and neither reveals an answer.',panel);

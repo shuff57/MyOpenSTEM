@@ -43,7 +43,7 @@ function stemStudioFigureHtml(array $item, array $question): string {
     $diagram = $item['diagram'];
     $path = stemStudioFigurePath($diagram['id'] ?? '');
     $alt = encodeQuickQuestionText(stemStudioText($diagram['alt'] ?? '', 500, true));
-    $image = '<img src="' . $imasroot . $path . '" alt="' . $alt . '" style="display:block;width:100%;height:auto">';
+    $image = '<img src="' . $imasroot . $path . '" alt="' . $alt . '" style="display:block;width:100%;height:auto;background:white">';
     // Pinned answers need a minimum canvas inside their scrollable wrapper.
     // A plain reference image must fit even a narrow phone or split pane.
     $pinned = !empty($item['pin']) || !empty($item['parts'][0]['pin']);
