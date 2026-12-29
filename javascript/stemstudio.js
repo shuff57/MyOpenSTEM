@@ -1,5 +1,6 @@
 'use strict';
 
+import {worksheetStudio} from './stemworksheet.js?v=1';
 import {optionalScoring} from './stemstudio-optional.js?v=1';
 import {activityTools,isActivity} from './stemstudio-activities.js?v=4';
 import {progressText,reviewMessage} from './stemstudio-review.js?v=2';
@@ -16,8 +17,8 @@ import {builder} from './stemstudio-builder.js?v=38';
     const maxPdfRange = Number(root.dataset.pdfMaxRange);
     const maxPdfBytes = Number(root.dataset.pdfMaxBytes);
     const state = {
-        draft: {title: '', questions: []}, draftRev: 0, settingsRev: 0, sheetRev: 0,
-        sheet: null, shelf: [], history: [], grades: [], gradeRevision: 0, gradingEnabled: false, busy: false,
+        draft: {title: '', questions: []}, draftRev: 0, settingsRev: 0,
+        grades: [], gradeRevision: 0, gradingEnabled: false, busy: false,
         rubricOverrides: {}, rubricEditors: null, requireWrittenRubrics: false, courseBooks: [], coursePdfs: []
     };
     let gradePoll;
@@ -880,311 +881,8 @@ import {builder} from './stemstudio-builder.js?v=38';
         return JSON.parse(JSON.stringify(value));
     }
 
-    function layoutChange(change) {
-        state.history.push(copy(state.sheet));
-        if (state.history.length > 25) state.history.shift();
-        change();
-        renderSheet();
-    }
-
-    function freshId() {
-        return Array.from(crypto.getRandomValues(new Uint8Array(8)), value => value.toString(16).padStart(2, '0')).join('');
-    }
-
-    function placeQuestion(origin, id, before) {
-        if (!state.sheet || id === before) return;
-        const items = state.sheet.questions;
-        if (origin === 'shelf') {
-            const source = state.shelf.find(item => item.id === id);
-            if (source && items.length < 150) {
-                layoutChange(() => {
-                    const index = items.findIndex(item => item.id === before);
-                    items.splice(index < 0 ? items.length : index, 0, {...copy(source), id: freshId()});
-                });
-            }
-        } else if (origin === 'sheet') {
-            const index = items.findIndex(item => item.id === id);
-            if (index >= 0) {
-                layoutChange(() => {
-                    const [item] = items.splice(index, 1);
-                    const dest = items.findIndex(item => item.id === before);
-                    items.splice(dest < 0 ? items.length : dest, 0, item);
-                });
-            }
-        }
-    }
-
-    function draggable(el, origin, id) {
-        el.draggable = true;
-        el.addEventListener('dragstart', event => {
-            event.dataTransfer.setData('application/x-myopenstem-question', origin + '/' + id);
-            event.dataTransfer.effectAllowed = origin === 'shelf' ? 'copy' : 'move';
-        });
-    }
-
-    function droppable(el, before) {
-        el.ondragover = event => {
-            if (event.dataTransfer.types.includes('application/x-myopenstem-question')) {
-                event.preventDefault();
-                event.stopPropagation();
-                el.classList.add('studio-drag-over');
-            }
-        };
-        el.ondragleave = event => {
-            if (!el.contains(event.relatedTarget)) el.classList.remove('studio-drag-over');
-        };
-        el.ondrop = event => {
-            el.classList.remove('studio-drag-over');
-            const [origin, id] = event.dataTransfer.getData('application/x-myopenstem-question').split('/');
-            if (id) {
-                event.preventDefault();
-                event.stopPropagation();
-                placeQuestion(origin, id, before);
-            }
-        };
-    }
-
-    function worksheetContent(element, html, figures) {
-        const template = element.ownerDocument.createElement('template');
-        template.innerHTML = html;
-        for (const img of template.content.querySelectorAll('img')) {
-            const id = /^#stem-worksheet-figure-([a-f0-9]{64})$/.exec(img.getAttribute('src'))?.[1];
-            if (id) {
-                const figure = figures?.[id];
-                if (!figure) {
-                    img.replaceWith(element.ownerDocument.createTextNode(img.alt || 'Missing figure'));
-                    continue;
-                }
-                img.dataset.worksheetFigure = id;
-                img.src = 'data:' + figure.mimeType + ';base64,' + figure.data;
-            }
-        }
-        element.replaceChildren(template.content);
-    }
-
-    function renderWorksheetPreview(element, html) {
-        worksheetContent(element, html, state.sheet.figures);
-        renderWorksheetTex?.(element);
-        window.rendermathnode?.(element);
-    }
-
-    function renderSheet() {
-        const shelf = byId('shelf');
-        const list = byId('sheet-items');
-        shelf.replaceChildren();
-        list.replaceChildren();
-        byId('desk').hidden = byId('worksheet-tools').hidden = !state.sheet;
-        byId('sheet-empty').hidden = Boolean(state.sheet);
-        for (const action of ['save-sheet', 'download', 'print', 'key', 'docx']) byId(action).disabled = !state.sheet;
-        byId('vershion').disabled = !state.sheet?.questions.length;
-        byId('undo').disabled = state.history.length === 0;
-        byId('sheet-title').disabled = byId('sheet-directions').disabled = !state.sheet;
-        if (!state.sheet) return;
-        byId('sheet-title').value = state.sheet.title;
-        byId('sheet-directions').value = state.sheet.directions;
-        droppable(list);
-        for (const item of state.shelf) {
-            const entry = node('div', null, shelf);
-            entry.className = 'studio-shelf-item';
-            node('span', item.title, entry);
-            draggable(entry, 'shelf', item.id);
-            button('Add', entry, () => placeQuestion('shelf', item.id));
-        }
-        const items = state.sheet.questions;
-        items.forEach((item, index) => {
-            const row = node('li', null, list);
-            droppable(row, item.id);
-            const bar = node('div', null, row);
-            bar.className = 'studio-actions';
-            const handle = node('strong', 'Drag to move', bar);
-            handle.className = 'studio-handle';
-            draggable(handle, 'sheet', item.id);
-            button('Move up', bar, () => placeQuestion('sheet', item.id, items[index - 1].id)).disabled = index === 0;
-            button('Move down', bar, () => placeQuestion('sheet', item.id, items[index + 2]?.id)).disabled = index === items.length - 1;
-            button('Remove', bar, () => layoutChange(() => items.splice(index, 1)));
-            field(row, 'Question title', item.title, value => { item.title = value; });
-            node('p', item.points + ' points' + (item.parts.length ? ' · ' +
-                item.parts.map((points, part) => 'Part ' + (part + 1) + ': ' + points).join(' · ') : ''), row);
-            const content = node('div', null, row);
-            content.className = 'studio-question-html';
-            renderWorksheetPreview(content, item.html);
-            const editing = node('details', null, row);
-            node('summary', 'Edit question text and answer key', editing);
-            const editable = node('div', null, editing);
-            editable.className = 'studio-editable';
-            editable.setAttribute('contenteditable', 'true');
-            editable.setAttribute('role', 'textbox');
-            editable.setAttribute('aria-label', 'Question text');
-            editable.setAttribute('aria-multiline', 'true');
-            worksheetContent(editable, item.html, state.sheet.figures);
-            editable.addEventListener('paste', event => {
-                event.preventDefault();
-                document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
-            });
-            editable.addEventListener('drop', event => event.preventDefault());
-            editable.addEventListener('input', () => {
-                const copy = editable.cloneNode(true);
-                for (const img of copy.querySelectorAll('img[data-worksheet-figure]')) {
-                    img.setAttribute('src', '#stem-worksheet-figure-' + img.dataset.worksheetFigure);
-                    delete img.dataset.worksheetFigure;
-                }
-                item.html = copy.innerHTML;
-                renderWorksheetPreview(content, item.html);
-            });
-            field(editing, 'Answer key', item.key, value => { item.key = value; }, {rows: 2});
-            field(row, 'Work lines', item.lines, value => { item.lines = Number(value); }, {type: 'number', max: 20, step: '1'});
-            field(row, 'Start on a new page', item.pageBreak, value => { item.pageBreak = value; }, {type: 'checkbox'});
-        });
-        const end = node('li', 'Drop questions here to move them to the end', list);
-        end.className = 'studio-drop';
-    }
-
-    function download(blob, name) {
-        const url = URL.createObjectURL(blob);
-        const link = node('a', null, document.body);
-        link.href = url;
-        link.download = name;
-        link.click();
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 5000);
-    }
-
-    function worksheetDocument(sheet, answerKey, print) {
-        const doc = document.implementation.createHTMLDocument(sheet.title);
-        const body = doc.body;
-        node('h1', sheet.title + (answerKey ? ' · Answer key' : ''), body);
-        if (sheet.directions) node('p', sheet.directions, body).className = 'worksheet-directions';
-        if (!answerKey) node('p', 'Name _________________________    Date ______________', body);
-        sheet.questions.forEach((item, index) => {
-            const section = node('div', null, body);
-            section.className = 'worksheet-question';
-            if (item.pageBreak && index > 0) section.classList.add('worksheet-page-break');
-            node('h2', (index + 1) + '. ' + item.title + ' (' + item.points + ' points)', section);
-            if (item.parts.length) {
-                node('p', item.parts.map((points, part) => 'Part ' + (part + 1) + ': ' + points + ' pts').join(' · '), section);
-            }
-            worksheetContent(node('div', null, section), item.html, sheet.figures);
-            if (answerKey) node('p', item.key || 'Teacher-scored response', section).className = 'worksheet-answer';
-            else for (let line = 0; line < item.lines; line++) node('p', '____________________________________________________________', section);
-        });
-        body.querySelectorAll('img').forEach(img => {
-            // The print document has a separate URL.
-            img.src = new URL(img.getAttribute('src'), location.href).href;
-        });
-        if (print) {
-            const katexStyle = node('link', null, doc.head);
-            katexStyle.rel = 'stylesheet';
-            katexStyle.href = root.dataset.root + '/katex/katex.min.css';
-            const scripts = ['javascript/mathjaxconfig.js', 'javascript/mathjax4/startup.js',
-                'katex/katex.min.js', 'katex/auto-render.js?v=121426'];
-            node('script', 'var mathjaxdisp=9; var uselocaljs=true; var staticroot=' + JSON.stringify(root.dataset.root) +
-                '; function sendLTIresizemsg() {}' +
-                ' document.addEventListener("DOMContentLoaded", function () { setupKatexTexRenderer()(document.body); });', doc.head);
-            for (const name of scripts) {
-                const script = node('script', null, doc.head);
-                if (name.includes('/mathjax4/')) {
-                    script.type = 'module';
-                    script.id = 'MathJax-script';
-                }
-                if (name.startsWith('katex/')) script.defer = true;
-                script.src = root.dataset.root + '/' + name;
-            }
-        }
-        return doc;
-    }
-
-    async function exportSheet(output, printWindow) {
-        try {
-            const {worksheet} = await api('checkWorksheet', {worksheet: state.sheet, output});
-            const name = worksheet.title.replace(/[^\p{L}\p{N} -]/gu, '').trim() || 'Worksheet';
-            if (output === 'json') {
-                download(new Blob([JSON.stringify({format: 'myopenstem/worksheet', version: 1, worksheet}, null, 2)],
-                    {type: 'application/json'}), name + '.worksheet.json');
-                return 'Editable worksheet downloaded.';
-            }
-            if (output === 'vershion') {
-                const {vershionPackage} = await import('./stemstudio-vershion.js?v=3');
-                const {file, notes} = await vershionPackage(worksheet, root.dataset.worksheetPartLabel);
-                download(new Blob([JSON.stringify(file)], {type: 'application/json'}), name + '.parrot.json');
-                return ['verSHion package downloaded.', ...notes].join(' ');
-            }
-            const doc = worksheetDocument(worksheet, output === 'key', !!printWindow);
-            if (printWindow) {
-                node('style', `
-                    body { max-width: 49rem; margin: 2rem auto; padding: 0 1.5rem; font: 12pt/1.4 Georgia, serif; color: #25231f; }
-                    h1, h2 { line-height: 1.18; } h2 { font-size: 14pt; } .worksheet-question { margin-block: 1.4rem; }
-                    img, svg { max-width: 100%; object-fit: contain; }
-                    .worksheet-directions, .worksheet-answer { white-space: pre-wrap; }
-                    .worksheet-page-break { break-before: page; }
-                    @media print { button { display: none; } .worksheet-question { break-inside: avoid; } .worksheet-question img { max-height: 2.75in; width: auto; } .studio-diagram img { max-height: none; } }
-                `, doc.head);
-                const print = node('button', 'Print or save as PDF');
-                print.type = 'button';
-                print.id = 'stem-worksheet-print';
-                doc.body.prepend(print);
-                node('script', "document.getElementById('stem-worksheet-print').onclick = function () { window.print(); };", doc.body);
-                printWindow.document.open();
-                printWindow.document.write('<!doctype html>' + doc.documentElement.outerHTML);
-                printWindow.document.close();
-                return 'Print preview opened.';
-            }
-            const media = {};
-            let count = 0;
-            for (const img of doc.images) {
-                const url = new URL(img.src);
-                const embedded = worksheet.figures?.[img.dataset.worksheetFigure];
-                if (!embedded && url.origin !== location.origin) {
-                    img.replaceWith(doc.createTextNode(img.alt || 'External figure'));
-                    continue;
-                }
-                const response = await fetch(url);
-                if (!response.ok) throw new Error('Unable to include the figure ' + (img.alt || url.pathname) + '.');
-                const extension = embedded ? (embedded.mimeType === 'image/jpeg' ? 'jpg' : 'png') :
-                    /\.(png|jpg|jpeg|gif|svg|webp)$/i.exec(url.pathname)?.[1] || 'png';
-                const path = 'media/figure-' + (++count) + '.' + extension;
-                const figure = await response.blob();
-                media[path] = new Uint8Array(await figure.arrayBuffer());
-                const figureUrl = URL.createObjectURL(figure);
-                try {
-                    const image = new Image();
-                    image.src = figureUrl;
-                    await image.decode();
-                    // Limit the printed figure to 5.5 by 2.75 inches at 96 pixels per inch.
-                    const scale = Math.min(1, 528 / image.naturalWidth, 264 / image.naturalHeight);
-                    img.width = Math.max(1, Math.round(image.naturalWidth * scale));
-                    img.height = Math.max(1, Math.round(image.naturalHeight * scale));
-                } catch {
-                    // Leave sizing to the DOCX converter for figures the browser cannot decode.
-                } finally {
-                    URL.revokeObjectURL(figureUrl);
-                }
-                img.setAttribute('src', path);
-            }
-            const base = root.dataset.root + '/javascript/weavon/';
-            const {createWeavon} = await import(base + 'weavon.js');
-            const weavon = await createWeavon(fetch(base + 'weavon_wasm.wasm'));
-            doc.querySelector('title').remove();
-            const ast = JSON.parse(weavon.convert({input: doc.documentElement.outerHTML, from: 'html+tex_math_single_backslash', to: 'json'}));
-            const pageHeadings = Array.from(doc.body.querySelectorAll(':scope > .worksheet-page-break > h2'));
-            ast.blocks = ast.blocks.flatMap(block => {
-                if (block.t === 'Div' && block.c[0][1].includes('worksheet-page-break')) {
-                    // A separate break paragraph can create a blank page when the previous question fills its page.
-                    const title = pageHeadings.shift().textContent.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '')
-                        .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-                    const heading = '<w:p><w:pPr><w:pStyle w:val="Heading2"/><w:pageBreakBefore/></w:pPr>' +
-                        '<w:r><w:t xml:space="preserve">' + title + '</w:t></w:r></w:p>';
-                    return [{t: 'RawBlock', c: ['openxml', heading]}, ...block.c[1].slice(1)];
-                }
-                return [block];
-            });
-            const result = weavon.convertBytesWithLog({input: JSON.stringify(ast), from: 'json', to: 'docx', media});
-            download(new Blob([result.output], {type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}), name + '.docx');
-            return 'Student DOCX downloaded.';
-        } catch (error) {
-            if (printWindow) printWindow.close();
-            throw error;
-        }
-    }
+    const worksheets = worksheetStudio({root, byId, node, button, field, run, api, message,
+        getDraft: () => state.draft, busy: () => state.busy});
 
     function validGrade({points, maxPoints, feedback}) {
         return points !== '' && Number.isFinite(Number(points)) && Number(points) >= 0 && Number(points) <= maxPoints &&
@@ -1719,34 +1417,6 @@ import {builder} from './stemstudio-builder.js?v=38';
             return (reused ? 'Reused the latest verified import at no additional cost. ' : '')+draft.questions.length+' questions imported. Compare the source and review flagged answers.';
         });
     };
-    byId('versions').onclick=()=>{
-        const count=Number(byId('version-count').value);
-        if (!Number.isInteger(count)||count<2||count>8) return message('Choose 2 to 8 versions.',true);
-        const tab=window.open('','_blank');
-        if (!tab) return message('Allow print previews in your browser.',true);
-        run('Preparing student copies and matching keys…',async()=>{
-            try {
-                const sheets=[];
-                for (let i=0;i<count;i++) {
-                    const {worksheet}=await api('worksheetSource',{version:i});
-                    worksheet.title+=' · Version '+String.fromCharCode(65+i);
-                    sheets.push(worksheet);
-                }
-                const doc=worksheetDocument(sheets[0],false,true);
-                for (const key of [false,true]) for (const sheet of sheets) {
-                    if (!key && sheet===sheets[0]) continue;
-                    const page=worksheetDocument(sheet,key,false);
-                    page.body.firstElementChild.style.breakBefore='page';
-                    doc.body.append(...page.body.children);
-                }
-                node('style','body{max-width:48rem;margin:auto}img{max-width:100%}.worksheet-answer,.worksheet-directions{white-space:pre-wrap}.worksheet-page-break{break-before:page}.worksheet-question{break-inside:avoid}',doc.head);
-                tab.document.open();
-                tab.document.write('<!doctype html>'+doc.documentElement.outerHTML);
-                tab.document.close();
-                return 'Student copies first, then answer keys. Fixed questions stay the same. Check versions before printing.';
-            } catch(error) { tab.close(); throw error; }
-        });
-    };
     byId('check').onclick = () => run('Checking the draft…', async () => {
         showChecks((await api('check', {draft: state.draft})).checks);
         return 'Review the engine checks below.';
@@ -1808,54 +1478,6 @@ import {builder} from './stemstudio-builder.js?v=38';
         }
         return summary;
     });
-    byId('load-sheet').onclick = () => run('Rendering the assignment questions…', async () => {
-        const {worksheet} = await api('worksheetSource', {});
-        const isNew = !state.sheet;
-        state.shelf = worksheet.questions;
-        if (isNew) state.sheet = copy(worksheet);
-        renderSheet();
-        return isNew ? 'Worksheet started with the assessment questions.' : 'Question shelf refreshed. Your worksheet is ready to edit.';
-    });
-    byId('sheet-title').oninput = event => { state.sheet.title = event.target.value; };
-    byId('sheet-directions').oninput = event => { state.sheet.directions = event.target.value; };
-    byId('undo').onclick = () => {
-        state.sheet = state.history.pop();
-        renderSheet();
-    };
-    byId('save-sheet').onclick = () => run('Saving the editable worksheet…', async () => {
-        const {saved} = await api('saveWorksheet', {worksheet: state.sheet, revision: state.sheetRev});
-        state.sheet = saved.document;
-        state.sheetRev = saved.revision;
-        renderSheet();
-        return 'Editable worksheet saved.';
-    });
-    byId('import').onchange = event => {
-        const [file] = event.target.files;
-        event.target.value = '';
-        if (!file) return;
-        run('Opening worksheet…', async () => {
-            if (file.size > 2500000) throw new Error('The worksheet exceeds the file size limit.');
-            const data = JSON.parse(await file.text());
-            const {worksheet} = await api('openWorksheet', data);
-            layoutChange(() => { state.sheet = worksheet; });
-            return 'Worksheet opened. Save it to keep your edits here.';
-        });
-    };
-    for (const [id, output] of [['download', 'json'], ['docx', 'docx'], ['vershion', 'vershion']]) {
-        byId(id).onclick = () => run('Preparing worksheet download…', () => exportSheet(output));
-    }
-    for (const output of ['print', 'key']) {
-        byId(output).onclick = () => {
-            if (state.busy) return;
-            const popup = window.open('', '_blank');
-            if (!popup) {
-                message('Allow popups for this site to open the print view.', true);
-                return;
-            }
-            popup.opener = null;
-            run('Preparing the print view…', () => exportSheet(output, popup));
-        };
-    }
     byId('rubric-overrides').ontoggle = event => {
         if (event.target.open && state.rubricEditors === null) {
             run('Loading written questions…', async () => {
@@ -1933,8 +1555,7 @@ import {builder} from './stemstudio-builder.js?v=38';
         if (draft.document) state.draft = draft.document;
         state.draftRev = draft.revision;
         session.reset();
-        state.sheet = worksheet.document;
-        state.sheetRev = worksheet.revision;
+        worksheets.restore(worksheet);
         state.settingsRev = settings.revision;
         state.gradeRevision = settings.revision;
         state.gradingEnabled = settings.document.grading;
@@ -1945,7 +1566,6 @@ import {builder} from './stemstudio-builder.js?v=38';
         form.rubric.value = settings.document.rubric;
         form.hintNotes.value = settings.document.hintNotes;
         renderDraft();
-        renderSheet();
         updateGradeProgress();
         if (!byId('ai').hidden && state.gradingEnabled) await loadGradeItems();
         if (openGradeReview && window.location.hash === '#studio-grade-review') byId('grade-review').scrollIntoView();

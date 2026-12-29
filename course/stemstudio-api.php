@@ -411,14 +411,10 @@ try {
             $result = stemStudioPublishDraft($DBH, $cid, $aid, $userid, $revision, $draft);
             break;
         case 'worksheetSource':
-            $version = $body['version'] ?? null;
-            if ($version !== null && (!is_int($version) || $version < 0 || $version > 7)) {
-                throw new InvalidArgumentException(_('Choose a valid worksheet version.'));
-            }
-            $result = ['worksheet' => stemStudioWorksheetSeed($DBH, $cid, $aid, $version)];
+            $result = ['worksheet' => stemWorksheetSource($DBH, $cid, $aid, $body, $canGradeAxes, $assessment['name'])];
             break;
         case 'openWorksheet':
-            if (($body['format'] ?? '') === 'myopenstem/worksheet' && ($body['version'] ?? null) === 1 &&
+            if (($body['format'] ?? '') === 'myopenstem/worksheet' && in_array($body['version'] ?? null, [1, 2], true) &&
                 is_array($body['worksheet'] ?? null)) {
                 $result = ['worksheet' => stemStudioValidateWorksheet($body['worksheet'])];
             } elseif (in_array($body['format'] ?? '', ['test-parrot/package', 'test-parrot/question-bank'], true)) {
@@ -436,11 +432,7 @@ try {
             $worksheet = stemStudioValidateWorksheet($body['worksheet']);
             $result = $action === 'saveWorksheet'
                 ? ['saved' => stemStudioSave($DBH, $aid, $userid, 'worksheet', $revision, $worksheet)]
-                : ['worksheet' => match ($body['output'] ?? '') {
-                    'docx' => stemStudioWorksheetWithTex($worksheet),
-                    'vershion' => stemStudioWorksheetWithTex($worksheet, true),
-                    default => $worksheet,
-                }];
+                : ['worksheet' => stemWorksheetCheck($worksheet, $body)];
             break;
         case 'settings':
             $hints = $body['hints'] ?? 'off';
