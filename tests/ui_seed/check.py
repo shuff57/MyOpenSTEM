@@ -2596,6 +2596,7 @@ def check_quiz_needs_takes(browser):
         for column in ("defregens", "defattempts"):
             stored = lambda: database(ask="SELECT %s FROM imas_assessments WHERE id=3" % column)[0][0]
             field = page.locator("#" + column)
+            database("UPDATE imas_assessments SET %s=2 WHERE id=3" % column)  # 2, so that a saved blank (1) would show
             was = stored()
 
             opened()
