@@ -41,7 +41,7 @@ export function draftSession({state, cropSources, byId, api, renderDraft, invali
         // is still in flight. Wait for its revision before promising "Saved".
         if (pending || issue?.status===409) return;
         if (current===saved && !issue) { status.textContent='Saved'; return; }
-        status.textContent='Unsaved changes';
+        status.textContent='Unsaved changes · Autosaves shortly';
         timer=setTimeout(save,1100);
     }
     function save() {
@@ -84,7 +84,7 @@ export function draftSession({state, cropSources, byId, api, renderDraft, invali
         schedule();
         preview();
     }
-    function restore(from,to) {
+    function restore(from,to,event) {
         if (!from.length || state.busy) return;
         to.push(remember());
         const {json,files,place}=from.pop();
@@ -94,8 +94,11 @@ export function draftSession({state, cropSources, byId, api, renderDraft, invali
         refs.forEach((item,i)=>{if (files[i]) cropSources.set(item,files[i]);});
         lastInput=null;
         invalidateDraft();
-        renderDraft(place);
         controls();
+        // Keep the same history action under the teacher's fingers as long
+        // as it can be repeated. Never switch Enter to the opposite action.
+        const repeat=from.length && event?.currentTarget;
+        renderDraft(repeat ? {...place,control:repeat} : place);
         schedule();
         preview();
     }
@@ -130,13 +133,11 @@ export function draftSession({state, cropSources, byId, api, renderDraft, invali
                         // Only scale plain images. Interactive overlays position
                         // their controls relative to the whole image.
                         if (!item.pin && !item.parts && item.type!=='figuretarget') picture.classList.add('studio-preview-image');
-                        const info=document.createElement('details');
+                        const info=document.createElement('p');
                         info.className='studio-image-description';
-                        const label=document.createElement('summary');
+                        const label=document.createElement('strong');
                         label.textContent='Image description';
-                        const description=document.createElement('p');
-                        description.textContent=picture.alt;
-                        info.append(label,description);
+                        info.append(label, ' ', picture.alt);
                         content.append(info);
                     }
                 }
@@ -144,8 +145,8 @@ export function draftSession({state, cropSources, byId, api, renderDraft, invali
         },480);
     }
     byId('live-toggle').onchange=preview;
-    byId('undo-draft').onclick=()=>restore(undo,redo);
-    byId('redo-draft').onclick=()=>restore(redo,undo);
+    byId('undo-draft').onclick=event=>restore(undo,redo,event);
+    byId('redo-draft').onclick=event=>restore(redo,undo,event);
     window.addEventListener('beforeunload',e=>{
         if (saved!==current || pending || issue) { e.preventDefault(); e.returnValue=''; }
     });

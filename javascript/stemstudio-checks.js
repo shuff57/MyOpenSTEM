@@ -24,6 +24,7 @@ export function draftChecks({byId, state, navigation, node, renderEngineCheck}) 
         note.textContent = '';
         note.classList.remove('studio-error');
         next.hidden = review.hidden = true;
+        review.onclick = null;
         preview.replaceChildren();
         byId('publish').disabled = byId('save-library').disabled = byId('repair').disabled = true;
     }
@@ -100,8 +101,8 @@ export function draftChecks({byId, state, navigation, node, renderEngineCheck}) 
         }
         checks.filter(check=>check.error).forEach(flag);
         if (issues.length) {
-            note.textContent = issues.length===1 ? 'Question '+(issues[0].index+1)+' needs attention.'
-                : issues.length+' questions need attention.';
+            note.textContent = issues.length===1 ? 'Question '+(issues[0].index+1)+' needs attention before adding the draft.'
+                : issues.length+' questions need attention before adding the draft.';
             note.classList.add('studio-error');
             next.hidden = issues.length===1;
         } else {

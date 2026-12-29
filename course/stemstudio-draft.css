@@ -217,9 +217,14 @@
 #studio-student #studio-live { border: 0; max-height: none; padding-top: .6rem; overflow: visible; }
 #studio-student #studio-preview-back { position: sticky; top: 0; }
 #studio-outline .studio-image-description { display: none; }
-#studio-student .studio-image-description { padding: 0; border: 0; margin: 0; }
-#studio-student .studio-image-description summary { padding-block: .75rem; cursor: pointer; }
-#studio-student .studio-image-description p { margin: .25rem 0; overflow-wrap: anywhere; }
+#studio-student .studio-image-description {
+    border-block-start: 1px solid var(--stem-border);
+    margin: .6rem 0 0;
+    padding-top: .5rem;
+    font-size: .94rem;
+    overflow-wrap: anywhere;
+}
+#studio-student .studio-image-description strong { display: block; }
 #studio-student #studio-live h3 { margin-bottom: 1rem; }
 #studio-preview-body .studio-question-preview { clear: both; }
 #studio-student > p { color: var(--stem-quiet); font-size: .9rem; margin-bottom: 0; }
@@ -333,7 +338,7 @@
 #studio-student .studio-question-preview .studio-preview-image {
     width: auto !important;
     max-width: 100%;
-    max-height: 40dvh;
+    max-height: 36dvh;
     height: auto;
     margin-inline: auto;
 }
@@ -341,3 +346,29 @@
 #studio-draft-questions input[data-points]:invalid { background: var(--stem-surface); }
 #studio-order { scroll-padding-block: .25rem; scroll-snap-type: y proximity; }
 #studio-order button { scroll-snap-align: start; scroll-margin: 0; }
+
+#studio-outline .studio-question-preview .studio-preview-image {
+    width: auto !important;
+    max-width: 100%;
+    max-height: 20dvh;
+    margin-inline: auto;
+}
+#studio-draft #studio-outline .studio-question-preview .question { min-height: 0; }
+#studio-draft-actions #studio-check-note { overflow-wrap: anywhere; }
+
+#studio-question-index .studio-order-actions {
+    display: flex;
+    gap: .25rem;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+}
+#studio-question-index #studio-move-to {
+    width: auto;
+    padding-inline: .45rem;
+    margin: 0;
+}
+#studio-draft #studio-move { width: min(92vw, 27rem); }
+#studio-move h2 { overflow-wrap: anywhere; font-size: 1.2rem; }
+#studio-move input { min-height: 2.75rem; }
+#studio-move .studio-actions { margin-bottom: 0; }

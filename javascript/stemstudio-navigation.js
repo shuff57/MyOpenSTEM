@@ -9,11 +9,13 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
     const all = byId('show-all');
     const previous = byId('previous-question');
     const next = byId('next-question');
+    const move = byId('move-to');
+    const destination = byId('move-position');
     const student = byId('student');
     const live = byId('live');
     const nav = byId('question-nav');
     const actions = byId('draft-actions');
-    let index = history.state?.studioIndex ?? 0;
+    let index = Math.max(0, Number.isInteger(history.state?.studioIndex) ? history.state.studioIndex : 0);
     let part, lastField, lastEdit, drag, filtered = false;
     const items = () => state.draft.questions;
 
@@ -26,6 +28,12 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
         const position = byId('position');
         const progress = total ? (index+1)+' of '+total : '';
         if (position.textContent !== progress) position.textContent = progress;
+        const moveLabel = 'Move #'+(index+1)+'…';
+        if (move.textContent !== moveLabel) {
+            move.textContent = moveLabel;
+            move.setAttribute('aria-label','Move question '+(index+1)+' to a new position');
+        }
+        move.hidden = total<3 || filtered;
         previous.disabled = !index;
         next.disabled = index >= total-1;
         const row = list.children[index];
@@ -34,7 +42,8 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
             current?.removeAttribute('aria-current');
             row?.setAttribute('aria-current','step');
         }
-        if (row && !row.hidden && list.clientHeight && !list.contains(document.activeElement)) {
+        if (row && !row.hidden) tabStop(row);
+        if (row && !row.hidden && !list.contains(document.activeElement) && list.clientHeight) {
             const top = row.getBoundingClientRect().top - list.getBoundingClientRect().top;
             if (top < 5 || top+row.offsetHeight > list.clientHeight-5) {
                 list.scrollTop += top - (list.clientHeight-row.offsetHeight)/2;
@@ -42,7 +51,8 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
         }
         for (const [n, card] of Array.from(cards.children).entries()) {
             card.classList.toggle('studio-current', n===index);
-            if (!filtered) card.hidden = !all.checked && n!==index;
+            const hide = !all.checked && n!==index;
+            if (!filtered && card.hidden!==hide) card.hidden = hide;
         }
         if (total && history.state?.studioIndex !== index) {
             history.replaceState({...history.state, studioIndex:index}, '');
@@ -77,6 +87,10 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
 
     function go(n, sub, control) {
         if (picker.open) picker.close();
+        if (find.value) {
+            find.value = '';
+            filter();
+        }
         if (filtered && cards.children[n]?.hidden) byId('filter-review').click();
         if (!items().length) {
             byId('new').focus();
@@ -85,6 +99,7 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
         select(Math.max(0, Math.min(n, items().length-1)));
         const card = cards.children[index];
         const target = card.querySelectorAll('fieldset')[sub] || card;
+        part = target===card ? undefined : sub;
         const field = (typeof control==='string' ? target.querySelector(control) : control)
             || target.querySelector('[data-prompt]') || target.querySelector('textarea');
         if (!field) return;
@@ -95,16 +110,27 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
         reveal();
     }
 
+    // One Tab stop in the vertical list, even on the 100-question limit.
+    function tabStop(row) {
+        const prior = list.querySelector('[tabindex="0"]');
+        if (prior===row) return;
+        if (prior) prior.tabIndex = -1;
+        if (row) row.tabIndex = 0;
+    }
+
     function filter() {
         const term = find.value.trim().toLowerCase();
         let count = 0;
         items().forEach((q, i) => {
             const row = list.children[i];
-            const text = [q.title,q.prompt,...(q.parts || []).map(p=>p.prompt)].join(' ').toLowerCase();
-            const match = !term || term === String(i+1) || text.includes(term);
-            row.hidden = !match;
+            const match = !term || term === String(i+1) || term === '#'+(i+1) ||
+                [q.title,q.prompt,...(q.parts || []).map(p=>p.prompt)].join(' ').toLowerCase().includes(term);
+            const hidden = !match;
+            if (row.hidden!==hidden) row.hidden = hidden;
             if (match) count++;
         });
+        tabStop(list.querySelector('[aria-current]:not([hidden])') || list.querySelector('button:not([hidden])'));
+        move.disabled = Boolean(term);
         const found = byId('found');
         found.hidden = !term;
         found.textContent = count ? count+(count===1?' match':' matches') : 'No matches. Try a number or a word in the question.';
@@ -113,12 +139,11 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
     function rowFor(i) {
         const row = document.createElement('button');
         row.type = 'button';
+        row.tabIndex = -1;
+        row.onfocus = () => tabStop(row);
         row.draggable = true;
-        row.onclick = () => {
-            find.value = '';
-            filter();
-            go(i);
-        };
+        row.title = 'Edit this question or drag to reorder';
+        row.onclick = () => go(i);
         row.ondragstart = e => {
             drag = i;
             e.dataTransfer.setData('text/plain',String(i));
@@ -178,12 +203,36 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
         if (e.target.matches('input,textarea,select')) lastEdit = {part, field:e.target};
     });
     function resume() {
-        if (!items().length || state.busy) return;
+        if (!items().length || state.busy || (!lastField && !lastEdit)) return;
         // Tabbing from an edited prompt to Preview passes through other
         // fields. Resume where the teacher typed, not at an incidental stop.
         if (lastEdit?.field.isConnected) go(index, lastEdit.part, lastEdit.field);
         else go(index, part, lastField?.isConnected ? lastField : null);
     }
+
+    // Moving directly to a number avoids dragging or repeated taps through a long draft.
+    move.onclick = () => {
+        const item = items()[index];
+        const title = (item.title || item.prompt || '').trim().slice(0,80);
+        byId('move-heading').textContent = 'Move question '+(index+1)+(title ? ' · '+title : '');
+        byId('move-range').textContent = 'New position (1 to '+items().length+')';
+        destination.max = items().length;
+        destination.value = index+1;
+        byId('confirm-move').disabled = true;
+        byId('move').showModal();
+        destination.select();
+    };
+    destination.oninput = () => {
+        byId('confirm-move').disabled = !destination.validity.valid || destination.valueAsNumber===index+1;
+    };
+    byId('cancel-move').onclick = () => byId('move').close();
+    byId('move-form').onsubmit = event => {
+        event.preventDefault();
+        const to = destination.valueAsNumber-1;
+        if (!destination.validity.valid || to===index) return;
+        byId('move').close();
+        reorder(index,to);
+    };
 
     previous.onclick = () => go(index-1);
     next.onclick = () => go(index+1);
@@ -197,7 +246,9 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
         if (e.isComposing) return;
         if (e.key==='Enter') {
             e.preventDefault();
-            list.querySelector('button:not([hidden])')?.click();
+            const number = find.value.trim().replace(/^#/,'');
+            const exact = /^\d+$/.test(number) ? list.children[Number(number)-1] : null;
+            (exact || list.querySelector('button:not([hidden])'))?.click();
         } else if (e.key==='ArrowDown') {
             e.preventDefault();
             list.querySelector('button:not([hidden])')?.focus();
