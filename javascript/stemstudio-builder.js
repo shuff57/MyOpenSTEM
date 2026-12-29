@@ -799,7 +799,8 @@ export function builder({root, byId, node, field, button, state, run, api, messa
         const img=node('img',null,board);
         img.alt=figure.alt;
         img.src=imageUrl(figure.id);
-        field(panel,'Image description for students',figure.alt,value=>{img.alt=figure.alt=value;invalidateDraft();}).maxLength=500;
+        const description=field(panel,'Image description for students',figure.alt,value=>{img.alt=figure.alt=value;invalidateDraft();});
+        description.maxLength=500;
         const details=node('details',null,panel);
         details.hidden=true;
         const source = figure.source || figure.id;
@@ -819,13 +820,24 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             }
             const regenerate=parameterEditor(source,figure,details,img,(id,params,preview)=>{
                 if (item.diagram!==figure || !state.draft.questions.includes(item)) return 'Question changed. Figure was not replaced.';
+                // A description of the old picture can reveal an answer that
+                // was just hidden. Keep its wording only as a teacher hint.
+                const definitions=catalog.figures[source][3];
+                const remaining=studentEdits(source,definitions,params);
+                const hidden=Object.keys(studentEdits(source,definitions,figure.params)).some(key=>!Object.hasOwn(remaining,key));
+                if (hidden) {
+                    description.placeholder=description.value;
+                    description.value=img.alt=figure.alt='';
+                    description.required=true;
+                }
                 Object.assign(figure,{id,source,params});
                 img.src=imageUrl(id);
                 preview.clear();
                 details.open=false;
                 review();
                 invalidateDraft();
-                return 'Figure updated. Check the answer positions and key.';
+                return hidden ? 'Labels hidden. Enter a fresh description for students before using this figure.' :
+                    'Figure updated. Check the answer positions and key.';
             });
             button('Regenerate figure',actions,regenerate);
         }).catch(()=>message('The figure controls could not load.',true));
