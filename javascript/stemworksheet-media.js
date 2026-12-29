@@ -1,10 +1,11 @@
 import {nativeIllustration} from './stemstudio-native.js';
-import {answerPins, markedPicture, pinDescription} from './stemworksheet-pins.js?v=1';
+import {answerPins, checkPictureUse, markedPicture, pinDescription} from './stemworksheet-pins.js?v=2';
 
 // Worksheet media is resolved in a detached template. Only the server-approved
 // public image paths and content-addressed PNG/JPEG attachments are supported.
 const marker = '#stem-worksheet-figure-';
 const assetId = src => /^#stem-worksheet-figure-([a-f0-9]{64})$/.exec(src)?.[1];
+export const stockImage = (src, figures) => /\/img\/studio\/([a-z0-9-]+)\.png$/.exec(src)?.[1] || figures?.[assetId(src)]?.stock;
 const templateOf = html => {
     const template = document.createElement('template');
     template.innerHTML = html;
@@ -172,13 +173,14 @@ function piePicture(table, where) {
 export async function resolveMedia(sheet, portable = false, exchange = false, imageUses = new Map()) {
     const cache = new Map();
     const figures = {};
-    async function embed(figure) {
+    async function embed(figure, stock) {
         if (!portable) return 'data:image/png;base64,' + figure.data;
         const id = await mediaId(figure);
-        figures[id] = figure;
+        if (stock && !exchange) figures[id] = {...figure, stock};
+        else figures[id] ??= figure;
         return marker + id;
     }
-    async function rewrite(html, where) {
+    async function rewrite(html, where, masks) {
         if (!html || !html.includes('<img') && !html.includes('worksheet-pie') && !html.includes('studio-answer-pin')) return html;
         const template = templateOf(html);
         for (const img of template.content.querySelectorAll('img')) {
@@ -193,16 +195,13 @@ export async function resolveMedia(sheet, portable = false, exchange = false, im
             if (!portable || exchange) {
                 // Compare decoded pixels, including a photo reused through
                 // different local paths, attachments or worksheet versions.
-                const layout = JSON.stringify(pins);
-                const prior = imageUses.get(image.data);
-                if (prior && prior.layout !== layout) {
-                    throw new Error('The same picture in ' + prior.where + ' and ' + where +
-                        ' has different answer positions. Use the same positions or print the copies separately to keep covered labels hidden.');
+                if (masks && masks.length !== pins.length) {
+                    throw new Error('The original numbered spaces in ' + where + ' changed. Restore the fields or replace the picture.');
                 }
-                imageUses.set(image.data, {layout, where});
+                checkPictureUse(imageUses, image.data, pins, masks, where);
             }
             if (pins.length) {
-                image = await markedPicture(image, pins, where);
+                image = await markedPicture(image, pins, where, masks);
                 // Descriptions of the original may name a now-covered label.
                 img.alt = (img.classList.contains('worksheet-punnett') ? 'Two by two Punnett square.' : 'Diagram.') + pinDescription(pins);
                 img.className = 'worksheet-pinned';
@@ -219,7 +218,7 @@ export async function resolveMedia(sheet, portable = false, exchange = false, im
                     img.parentElement.before(instruction);
                 }
             } else if (!portable && img.classList.contains('worksheet-wave')) img.alt = waveDescription();
-            img.setAttribute('src', await embed(image));
+            img.setAttribute('src', await embed(image, stockImage(src, sheet.figures)));
         }
         if (!portable || exchange) {
             if (template.content.querySelector('.studio-answer-pin')) {
@@ -240,7 +239,8 @@ export async function resolveMedia(sheet, portable = false, exchange = false, im
     for (const [index, item] of sheet.questions.entries()) {
         for (const variant of [item, ...(item.versions || [])]) {
             const label = 'question ' + (index + 1);
-            variant.html = await rewrite(variant.html, label);
+            variant.html = await rewrite(variant.html, label, variant.masks);
+            if (!portable || exchange) delete variant.masks;
             variant.context = await rewrite(variant.context, label);
         }
     }

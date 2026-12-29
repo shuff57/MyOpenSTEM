@@ -30,6 +30,40 @@ function stemWorksheetArtwork(string $html): ?array {
     return $source === null ? null : stemWorksheetDiagram(['source' => $source]);
 }
 
+// The original blanks continue to cover the same pixels if a teacher moves
+// a writing field. Keep only geometry, never the labels under the blanks.
+function stemWorksheetMasks(string $html, $saved): array {
+    if (substr_count($html, '<img ') !== 1) {
+        if ($saved && str_contains($html, '<img')) throw new InvalidArgumentException(_('Keep the numbered spaces with one picture.'));
+        return [];
+    }
+    if ($saved === null) {
+        if (!str_contains($html, 'studio-answer-pin')) return [];
+        $doc = stemWorksheetDom($html);
+        $saved = [];
+        foreach ((new DOMXPath($doc))->query('//*[contains(concat(" ",normalize-space(@class)," ")," studio-answer-pin ")]') as $pin) {
+            if (!preg_match('/^left:([\d.]+)%;top:([\d.]+)%$/D', $pin->getAttribute('style'), $pos)) {
+                return []; // The media renderer explains how to repair malformed fields.
+            }
+            $saved[] = ['x' => (float)$pos[1], 'y' => (float)$pos[2]];
+        }
+    }
+    if (!is_array($saved) || !array_is_list($saved) || count($saved) > 100) {
+        throw new InvalidArgumentException(_('Invalid worksheet answer positions.'));
+    }
+    $clean = [];
+    foreach ($saved as $pin) {
+        foreach (['x', 'y'] as $axis) {
+            $v = $pin[$axis] ?? null;
+            if (!is_numeric($v) || !is_finite((float)$v) || $v < 0 || $v > 100) {
+                throw new InvalidArgumentException(_('Invalid worksheet answer position.'));
+            }
+        }
+        $clean[] = ['x' => (float)$pin['x'], 'y' => (float)$pin['y']];
+    }
+    return $clean;
+}
+
 function stemWorksheetContent(array $item): array {
     $points = is_numeric($item['points'] ?? null) ? (float)$item['points'] : -1;
     if (!is_finite($points) || $points < 0 || $points > 9998) throw new InvalidArgumentException(_('Worksheet points are out of range.'));
@@ -57,6 +91,8 @@ function stemWorksheetContent(array $item): array {
     $diagram = stemWorksheetDiagram($item['diagram'] ?? null);
     if ($diagram && str_contains($html, '<img')) $clean['diagram'] = $diagram;
     elseif (!$diagram && ($artwork = stemWorksheetArtwork($html))) $clean['diagram'] = $artwork;
+    $masks = stemWorksheetMasks($html, $item['masks'] ?? null);
+    if ($masks) $clean['masks'] = $masks;
     return $clean;
 }
 
@@ -103,6 +139,8 @@ function stemStudioValidateWorksheet(array $sheet): array {
     $bytes = 0;
     foreach (stemWorksheetReferences($clean) as $id) {
         $clean['figures'][$id] = stemStudioWorksheetFigure($id, $figures[$id]['data'] ?? null);
+        $stock = $figures[$id]['stock'] ?? null;
+        if (is_string($stock) && preg_match('/^[a-z0-9-]{1,90}$/D', $stock)) $clean['figures'][$id]['stock'] = $stock;
         $bytes += strlen($clean['figures'][$id]['data']);
         if ($bytes > 2000000) throw new InvalidArgumentException(_('The worksheet exceeds the embedded figure size limit.'));
     }
@@ -141,6 +179,8 @@ function stemWorksheetOutput(array $sheet, string $output, int $version): array 
         $item = ['heading' => $question['heading'], 'space' => $question['space'], 'lines' => $question['lines'],
             'pageBreak' => $question['pageBreak'], 'points' => $form['points'], 'parts' => array_map('floatval', $form['parts']),
             'html' => $form['html'], 'context' => $form['context']];
+        // Used only to erase the original label during image composition.
+        if (!empty($form['masks'])) $item['masks'] = $form['masks'];
         if ($key) $item['key'] = $form['key'];
         if ($output === 'vershion') {
             $item['id'] = $question['id'];
@@ -150,7 +190,9 @@ function stemWorksheetOutput(array $sheet, string $output, int $version): array 
     }
     if (!$out['questions']) throw new InvalidArgumentException(_('Choose at least one question to export.'));
     $refs = stemWorksheetReferences($out);
-    if ($refs) $out['figures'] = array_intersect_key($sheet['figures'], array_flip($refs));
+    foreach ($refs as $id) {
+        $out['figures'][$id] = array_intersect_key($sheet['figures'][$id], ['mimeType' => true, 'data' => true]);
+    }
     return stemStudioWorksheetWithTex($out, $key);
 }
 

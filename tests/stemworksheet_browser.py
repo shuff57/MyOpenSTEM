@@ -226,7 +226,7 @@ def assert_exchange(page):
 def assert_artwork(page):
     entry = json.loads((ROOT / 'img/studio/catalog.json').read_text())['figures']['periodic-table']
     result = page.evaluate("""async entry => {
-        const {checkWorksheetFigures, WorksheetFigureWarning, figureActions} = await import('/javascript/stemworksheet-figures.js');
+        const {checkWorksheetFigures, WorksheetFigureWarning, figureActions, unverifiedPictures} = await import('/javascript/stemworksheet-figures.js');
         const {studentEdits} = await import('/javascript/stemstudio-figure-preview.js');
         const {nativeIllustration} = await import('/javascript/stemstudio-native.js');
         const alias = 'vs-' + 'b'.repeat(64);
@@ -251,7 +251,16 @@ def assert_artwork(page):
             inspect({...hidden, versions:[visible]}), inspect(hidden, false, 0, {directionsHtml:stock}),
             inspect({...hidden, context:stock}), inspect({include:true, html:stock+stock}, true),
             inspect({include:true, html:stock, diagram:{source:alias, params:{}}}, true),
+            inspect({include:true, html}, false, 0, {figures:{['a'.repeat(64)]:{stock:alias}}}),
         ]);
+        const legacy = unverifiedPictures({questions:[{include:true, html}]});
+        const known = unverifiedPictures({questions:[{include:true, html}], figures:{['a'.repeat(64)]:{stock:alias}}});
+        const pinned = '<div>' + html + '<span class="studio-answer-pin" style="left:25%;top:20%">1 __________</span></div>';
+        let conflict = '';
+        try {
+            await checkWorksheetFigures(tools, {directionsHtml:'<img src="/img/quickscience/waves.png">',
+                questions:[{include:true,html:pinned,diagram:{source:'native-wave'}}]}, 0);
+        } catch (error) { conflict = error.message; }
         // Use the real detached dialog with a local renderer callback. Sending
         // this to the online draft or picking a file is never necessary.
         const node = (tag,text,parent) => {
@@ -291,10 +300,12 @@ def assert_artwork(page):
         edit.click();
         await save();
         root.remove();
-        return {cases, cancelled, ticks, edited:result.diagram.params.amplitude, mime:result.figure.mimeType,
+        return {cases, legacy, known, conflict, cancelled, ticks, edited:result.diagram.params.amplitude, mime:result.figure.mimeType,
             embedded:result.html.includes('#stem-worksheet-figure-' + result.id), original:data.html};
     }""", entry)
-    assert [bool(value) for value in result['cases']] == [True, False, False, True, False, True, False, True, True, True, False]
+    assert [bool(value) for value in result['cases']] == [True, False, False, True, False, True, False, True, True, True, False, True]
+    assert result['legacy'] == ['question 1'] and not result['known']
+    assert 'different answer positions' in result['conflict']
     assert 'version B' in result['cases'][5] and 'Hide answers' in result['cases'][0]
     assert result['ticks'] == [0, 9] and result['cancelled'] and result['edited'] == 2
     assert result['embedded'] and result['mime'] == 'image/png' and '/img/quickscience/waves.png' in result['original']
@@ -329,6 +340,37 @@ def assert_pins(page):
     disclosed = item['vershion']
     disclosed['directionsHtml'] = '<img src="/img/quickscience/punnett-square.png">'
     assert 'different answer positions' in exchange(page, disclosed)['error']
+    # Moving a field must never uncover a previously concealed mark. Inspect
+    # actual pixels in the flattened picture, not just its reference or size.
+    marked = worksheet({'html': '<div><img src="/img/quickscience/waves.png">' + position(1, 75) + '</div>',
+                        'masks': [{'x': 25, 'y': 50, 'text': PRIVATE}]})
+    form = project(marked)['print']
+    assert form['questions'][0]['masks'] == [{'x': 25, 'y': 50}]
+    proof = page.evaluate("""async sheet => {
+        const {resolveMedia, mediaId} = await import('/javascript/stemworksheet-media.js');
+        const canvas = document.createElement('canvas');
+        canvas.width=canvas.height=500;
+        const ctx=canvas.getContext('2d');
+        ctx.fillRect(0,0,500,500);
+        const source={mimeType:'image/png',data:canvas.toDataURL().split(',')[1]};
+        const hash=await mediaId(source);
+        sheet.figures={[hash]:source};
+        sheet.questions[0].html=sheet.questions[0].html.replace('/img/quickscience/waves.png','#stem-worksheet-figure-'+hash);
+        const printed = await resolveMedia(sheet);
+        const field = printed.questions[0];
+        const div=document.createElement('div');
+        div.innerHTML=field.html;
+        const img=div.querySelector('img');
+        await img.decode();
+        ctx.drawImage(img,0,0,500,500);
+        const sample=x=>[...ctx.getImageData(x,250,1,1).data];
+        return {old:sample(125), now:sample(375), outside:sample(250), leaked:'masks' in field ||
+            JSON.stringify(printed).includes(source.data) || !!div.querySelector('.studio-answer-pin')};
+    }""", form)
+    assert proof['old'] == proof['now'] == [255, 255, 255, 255] and proof['outside'] == [0, 0, 0, 255]
+    assert not proof['leaked']
+    marked['questions'][0]['masks'][0]['x'] = -2
+    assert 'position' in project(marked)['error']
 
 
 def assert_documents(page):
