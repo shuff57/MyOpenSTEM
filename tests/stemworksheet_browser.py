@@ -157,6 +157,19 @@ def assert_choice_reopen(page, package):
     forms = project(worksheet(legacy))
     for kind in ('key', 'vershion'):
         assert forms[kind]['questions'][0]['key'] == prose + '\nPart 2. Teacher review'
+    # Scored parts 1 and 2 cannot be delimited by headings numbered 1
+    # and 3. A quoted third heading belongs to the written reply.
+    legacy['html'] = fixture()['questions'][7]['html'].replace('<p>P1</p>', literal_choice()['html'])
+    written = '\n'.join(lines) + '\nPart 3. GROUP_MARK'
+    for indent in ('', '  ', '\t'):
+        legacy['key'] = 'Part 1. A: AA\n' + indent + 'Part 2. ' + written
+        forms = project(worksheet(legacy))
+        for kind in ('key', 'vershion'):
+            assert forms[kind]['questions'][0]['key'] == legacy['key']
+        data = exchange(page, forms['vershion'])['file']
+        first, second = data['questionBanks'][0]['record']['bank']['questions'][0]['parts']
+        assert [first['points'], second['points']] == [1, 2] and first['allowMultiple']
+        assert all(line in json.dumps(second['suggestedAnswer']) for line in written.splitlines())
 
 
 def assert_exchange(page):

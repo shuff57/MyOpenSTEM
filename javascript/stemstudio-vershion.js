@@ -1,4 +1,4 @@
-import {numberedKeys, splitParts} from './stemworksheet-parts.js?v=3';
+import {numberedKeys, splitParts} from './stemworksheet-parts.js?v=4';
 import {answerDocument, checkPipeRows, fragmentOf, parrotWriter, text} from './stemworksheet-parrot-doc.js?v=7';
 
 // verSHion imports one bank and an exam in the same Test Parrot package.

@@ -28,10 +28,12 @@ export function numberedKeys(key, partLabel = 'Part %d', count = 0) {
     const pattern = partLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('%d', '([1-9]\\d*)');
     // Indentation before a heading belongs to the layout, not to the
     // preceding answer. Preserve significant spaces inside written keys.
-    const matches = Array.from(key.matchAll(new RegExp('^[^\\S\\r\\n]*(?:' + pattern + '|Part ([1-9]\\d*))\\.[ \\t]?', 'gim')));
+    const number = match => Number(match[1] ?? match[2]);
+    const headers = new RegExp('^[^\\S\\r\\n]*(?:' + pattern + '|Part ([1-9]\\d*))\\.[ \\t]?', 'gim');
+    const matches = Array.from(key.matchAll(headers)).filter(match => !count || number(match) <= count);
     if (!matches.length || key.slice(0, matches[0].index).trim()) return [];
     const complete = rows => (!count || rows.length === count) &&
-        rows.every((match, i) => Number(match[1] ?? match[2]) === i + 1);
+        rows.every((match, i) => number(match) === i + 1);
     // An indented line within a written response may quote a heading.
     // Keep it in the response if the original flush-left headings already
     // give a complete numbered sequence with the expected part count.

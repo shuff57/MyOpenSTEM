@@ -1,4 +1,4 @@
-import {numberedKeys, splitParts} from './stemworksheet-parts.js?v=3';
+import {numberedKeys, splitParts} from './stemworksheet-parts.js?v=4';
 import {renderPages} from './stemworksheet-pages.js?v=5';
 import {editableContent, editedHtml, resolveMedia} from './stemworksheet-media.js?v=7';
 import {checkWorksheetFigures, figureActions, restoreWorksheetCovers, unverifiedPictures, WorksheetFigureWarning} from './stemworksheet-figures.js?v=9';
@@ -602,7 +602,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                 download(jsonFile(file), fileName + ' - TEACHER.worksheet.json');
                 return 'Editable teacher worksheet downloaded. Keep it private.';
             }
-            const {vershionPackage} = await import('./stemstudio-vershion.js?v=16');
+            const {vershionPackage} = await import('./stemstudio-vershion.js?v=17');
             const {file, notes} = await vershionPackage(project, root.dataset.worksheetPartLabel);
             requireSize(file);
             download(jsonFile(file), fileName + ' - TEACHER.parrot.json');

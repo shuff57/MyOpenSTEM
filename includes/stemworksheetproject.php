@@ -188,6 +188,33 @@ function stemWorksheetReferences(array $sheet): array {
     return array_unique($matches[1]);
 }
 
+// Match numberedKeys() in the worksheet editor. Split only on a complete
+// sequence of real headings. Text mentioning other parts stays verbatim.
+function stemWorksheetKeySections(string $key, string $heading, int $count): array {
+    preg_match_all('/^\h*' . $heading . '\./imu', $key, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+    $all = $aligned = [];
+    foreach ($matches as $match) {
+        $number = (int)($match[1][0] ?: $match[2][0]);
+        if ($count && $number > $count) continue;
+        [$text, $offset] = $match[0];
+        if (!$all && trim(substr($key, 0, $offset)) !== '') return [];
+        if (!$all || !preg_match('/^\h/u', $text)) $aligned[] = [$number, $offset];
+        $all[] = [$number, $offset];
+    }
+    if (!$all) return $count > 1 ? [] : [$key];
+    foreach ([$all, $aligned] as $rows) {
+        if (array_column($rows, 0) !== range(1, $count ?: count($rows))) continue;
+        $parts = [];
+        foreach ($rows as $i => [, $offset]) {
+            $start = $i ? $offset : 0;
+            $end = isset($rows[$i + 1]) ? $rows[$i + 1][1] - 1 : strlen($key);
+            $parts[] = substr($key, $start, $end - $start);
+        }
+        return $parts;
+    }
+    return [];
+}
+
 // An older snapshot could encode an alternative separator as a selected
 // option. Preserve each unambiguous part and leave the editable key intact.
 function stemWorksheetTeacherKey(array $form): string {
@@ -210,20 +237,12 @@ function stemWorksheetTeacherKey(array $form): string {
             $part = (int)($match[1] ?: $match[2]) - 1;
         }
     }
-    $parts = preg_split('/\n(?=\h*' . $heading . '\.)/iu', $key);
-    // Preserve indented quotations in prose when the unindented headings
-    // already account for every scored part.
-    $count = count($form['parts']);
-    if ($count > 1 && count($parts) > $count) {
-        $aligned = preg_split('/\n(?=' . $heading . '\.)/iu', $key);
-        if (count($aligned) === $count) $parts = $aligned;
-    }
-    foreach ($parts as $index => $text) {
-        if (!preg_match($ambiguous, $text)) continue;
-        $part = preg_match('/^\h*' . $heading . '\./iu', $text, $match) ? (int)($match[1] ?: $match[2]) - 1 : 0;
-        if (isset($select[$part]) && empty($form['choiceSets'][$part])) {
+    $parts = stemWorksheetKeySections($key, $heading, count($form['parts']));
+    if (!$parts) return $key;
+    foreach ($parts as $part => $text) {
+        if (isset($select[$part]) && empty($form['choiceSets'][$part]) && preg_match($ambiguous, $text)) {
             $prefix = count($parts) > 1 ? sprintf(_('Part %d'), $part + 1) . '. ' : '';
-            $parts[$index] = $prefix . _('Teacher review');
+            $parts[$part] = $prefix . _('Teacher review');
         }
     }
     return implode("\n", $parts);
