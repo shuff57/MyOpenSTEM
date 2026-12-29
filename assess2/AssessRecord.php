@@ -1250,20 +1250,15 @@ class AssessRecord
       if ($subref !== '' && $subref !== '-val' && is_array($_SESSION['choicemap'][$this->curAid][$thisref][0] ?? null)) {
         // Matching posts all rows together. Only a complete set can clear a draft.
         if ($key !== "qn$thisref-0") { continue; }
-        list($randqkeys, $randakeys) = $_SESSION['choicemap'][$this->curAid][$thisref];
-        $rows = $mapped = [];
-        foreach ($randqkeys as $row=>$original) {
-          $field = "qn$thisref-$row";
-          if (!is_scalar($_POST[$field] ?? null)) { continue 2; }
-          $choice = trim($_POST[$field]);
-          if ($choice === '') { $choice = '-'; }
-          if ($choice !== '-' && !isset($randakeys[$choice])) { continue 2; }
-          $rows[$field] = $choice;
-          $mapped[$original] = $randakeys[$choice] ?? '';
+        $match = $this->postedMatching($thisref);
+        if (!$match) { continue; }
+        list($rows, $val) = $match;
+        // Navigation and timed turn-in can save a restored part without
+        // submitting this question. Don't queue the old answer as a new try.
+        if ($thisref == $qref && $this->restoreMatching($qn, $pn, $rows, $val)) {
+          continue;
         }
         $data[$qn]['post'] = array_replace($data[$qn]['post'], $rows);
-        ksort($mapped);
-        $val = implode('|', $mapped);
         unset($data[$qn]['clearedMatching'][$pn]);
         if (trim($val, '|') === '') {
           if (empty($this->data['assess_versions']) || empty($this->getQuestionVer($qn)['tries'][$pn])) {
@@ -1274,6 +1269,14 @@ class AssessRecord
           // Hide the submitted answer on resume without charging another try.
           $data[$qn]['clearedMatching'][$pn] = true;
           $val = '';
+        }
+        $origin = $this->matchingOrigin($qn, $pn);
+        if ($origin !== null && $thisref == $qref) {
+          $_SESSION['matchingEdits'][$this->curAid][$thisref] = [
+            'try' => $origin, 'draft' => $val, 'page' => $this->matchingPage($qn)
+          ];
+        } else {
+          unset($_SESSION['matchingEdits'][$this->curAid][$thisref]);
         }
         $data[$qn]['stuans'][$pn] = $val;
         continue;
@@ -1331,6 +1334,83 @@ class AssessRecord
 
     $this->need_to_record = true;
     return $err;
+  }
+
+  // Decode a complete row set in the same order as the recorded try.
+  private function postedMatching($ref) {
+    $map = $_SESSION['choicemap'][$this->curAid][$ref] ?? [];
+    if (empty($map[0]) || !is_array($map[0]) || !is_array($map[1] ?? null)) { return null; }
+    $rows = $mapped = [];
+    foreach ($map[0] as $row=>$original) {
+      $field = "qn$ref-$row";
+      if (!is_scalar($_POST[$field] ?? null)) { return null; }
+      $choice = trim($_POST[$field]);
+      if ($choice === '') { $choice = '-'; }
+      if ($choice !== '-' && !isset($map[1][$choice])) { return null; }
+      $rows[$field] = $choice;
+      $mapped[$original] = $map[1][$choice] ?? '';
+    }
+    ksort($mapped);
+    return [$rows, implode('|', $mapped)];
+  }
+
+  private function matchingTry($qver, $pn) {
+    $tries = $qver['tries'][$pn] ?? [];
+    return [(string)$this->curUid, (int)$this->assessRecord['starttime'], $this->is_practice,
+      $qver['qid'], $qver['seed'], count($tries), end($tries)['sub'] ?? null];
+  }
+
+  // Only a correlation value for successive autosaves, never proof of a try.
+  private function matchingPage($qn) {
+    $loads = $_POST['autosave-lastloaded'] ?? null;
+    $page = is_string($loads) ? (json_decode($loads, true)[$qn] ?? null) : null;
+    return is_int($page) && $page > 0 ? $page : null;
+  }
+
+  // A second render replaces the choice map. Keep following edits from
+  // the original page only while its own server-recorded draft is current.
+  private function matchingOrigin($qn, $pn) {
+    $ref = ($qn + 1) * 1000 + $pn;
+    $origin = $_SESSION['choicemap'][$this->curAid][$ref]['submitted'] ?? null;
+    if ($origin !== null) { return $origin; }
+    $edit = $_SESSION['matchingEdits'][$this->curAid][$ref] ?? null;
+    if (isset($edit['page']) && $edit['page'] === $this->matchingPage($qn) &&
+        ($this->data['autosaves'][$qn]['stuans'][$pn] ?? null) === $edit['draft']) {
+      return $edit['try'];
+    }
+    return null;
+  }
+
+  private function restoreMatching($qn, $pn, $rows, $answer, $omitted = false) {
+    if (trim($answer, '|') === '') { return false; }
+    $ref = ($qn + 1) * 1000 + $pn;
+    $origin = $this->matchingOrigin($qn, $pn);
+    $edit = $_SESSION['matchingEdits'][$this->curAid][$ref] ?? null;
+    $saved = &$this->data['autosaves'][$qn];
+    if ($origin === null && (!$omitted || !empty($this->assessRecord['agroupid']))) {
+      return false;
+    }
+    $qver = $this->getQuestionVer($qn);
+    $tries = $qver['tries'][$pn] ?? [];
+    if ($origin !== null && ($origin !== $this->matchingTry($qver, $pn) ||
+        ($saved['stuans'][$pn] ?? null) !== ($edit['draft'] ?? null))) {
+      return false;
+    }
+    if ($answer !== (end($tries)['stuans'] ?? null) ||
+        (!$omitted && !$this->isSubmissionAllowed($qn, $qver['qid'], [$pn])[$pn])) {
+      return false;
+    }
+    if ($edit !== null) {
+      // The original page can keep editing after this restore.
+      $_SESSION['matchingEdits'][$this->curAid][$ref]['draft'] = null;
+    }
+    unset($saved['stuans'][$pn], $saved['clearedMatching'][$pn]);
+    $saved['post'] = array_diff_key($saved['post'], $rows);
+    if (!$saved['stuans'] && !isset($saved['work'])) {
+      unset($this->data['autosaves'][$qn]);
+    }
+    $this->need_to_record = true;
+    return true;
   }
 
   /**
@@ -2735,6 +2815,22 @@ class AssessRecord
 
     list($qout,$scripts) = $this->parseScripts($question->getQuestionContent());
     $jsparams = $question->getJsParams();
+    // The player compares edits with the page as loaded. Only a page
+    // showing the submitted match can revert to it without a new try.
+    // A fresh render replaces the session choice map, including this marker.
+    if (!$this->inGb && !$clearans && $ver === 'last' && $tryToShow === 'last' &&
+        $this->assess_info->getSetting('submitby') === 'by_question' &&
+        ($questionParams->getQuestionData()['qtype'] ?? '') === 'multipart' && empty($jsparams['submitall'])) {
+      foreach ($qver['tries'] ?? [] as $pn=>$tries) {
+        $ref = ($qn + 1) * 1000 + $pn;
+        if (($jsparams[$ref]['qtype'] ?? '') === 'matching' && !isset($autosave['stuans'][$pn]) &&
+            empty($jsparams[$ref]['disableoncorrect']) && trim(end($tries)['stuans'] ?? '', '|') !== '' &&
+            ($_SESSION['choicemap'][$this->curAid][$ref]['displayed'] ?? null) === end($tries)['stuans']) {
+          unset($_SESSION['matchingEdits'][$this->curAid][$ref]);
+          $_SESSION['choicemap'][$this->curAid][$ref]['submitted'] = $this->matchingTry($qver, $pn);
+        }
+      }
+    }
     $jsparams['helps'] = $question->getExternalReferences();
     $answeights = $question->getAnswerPartWeights();
     if (count($scripts) > 0) {
@@ -2904,6 +3000,12 @@ class AssessRecord
     // either case, except when the question requires scoring all parts.
     $independentParts = is_array($parts_to_score) && !$processed_stuans &&
       empty($scoreResult['scoreMethod']) && $scoreQuestionParams->getQuestionData()['qtype'] === 'multipart';
+    $options = $independentParts && $this->assess_info->getSetting('submitby') === 'by_question'
+      ? $scoreQuestionParams->getVarsForScorePart() : [];
+    $matching = array_keys($options['anstypes'] ?? [], 'matching', true);
+    if ($matching) {
+      $matching = array_keys(array_filter($this->isSubmissionAllowed($qn, $qver['qid'], $matching)));
+    }
     foreach ($partla as $k=>$v) {
       if ($independentParts && $this->isMatchingClear($qn, $k, $scoreQuestionParams)) {
         $tries = $qver['tries'][$k] ?? [];
@@ -2931,7 +3033,13 @@ class AssessRecord
         if (!empty($scoreResult['correctAnswerWrongFormat'][$k])) {
           $data[$k]['wrongfmt'] = 1;
         }
-        $this->clearAutoSave($qn, $k);
+        // clearAutoSave normally drops a sole draft even for a different
+        // part. Leave a pending match for the row check below.
+        $pending = $this->data['autosaves'][$qn]['stuans'] ?? [];
+        if (!$matching || count($pending) !== 1 || isset($pending[$k]) ||
+            !in_array(array_key_first($pending), $matching, true)) {
+          $this->clearAutoSave($qn, $k);
+        }
       } else if (isset($rawparts[$k]) && $v!=='' && $v!==null && !empty($qver['tries'][$k])) {
         // check to see if score on an unsubmitted part has changed
         // can happen in some pseudo-conditional questions
@@ -2941,6 +3049,18 @@ class AssessRecord
           // score has changed
           $qver['tries'][$k][count($qver['tries'][$k])-1]['raw'] = $rawparts[$k];
         }
+      }
+    }
+
+    // Omitted parts are rescored from history for dependencies, so $partla
+    // cannot tell us what was on the form. Check every posted row against
+    // the last try. Never suppress a part requested for grading.
+    foreach ($matching as $pn) {
+      if (isset($parts_to_score[$pn]) || !isset($this->data['autosaves'][$qn]['stuans'][$pn])) { continue; }
+      $match = $this->postedMatching(($qn + 1) * 1000 + $pn);
+      $questions = getOptionVal($options, 'questions', true, $pn, 2);
+      if ($match && is_array($questions) && count($match[0]) === count($questions)) {
+        $this->restoreMatching($qn, $pn, $match[0], $match[1], true);
       }
     }
 

@@ -73,6 +73,9 @@ require_once __DIR__ . '/../assessment/interpret5.php';
 require_once __DIR__ . '/../assessment/macros.php';
 $settings = new class {
     public $single = false;
+    public $paired = false;
+    public $reset = false;
+    public $twoNumbers = false;
     public $required = false;
     public $scoreOnClear = false;
     public function getSetting($name) {
@@ -97,8 +100,22 @@ $answer[0]=0
 $questions[1]=array("A","B","C")
 $answers[1]=array("X","Y","Z")
 $noshuffle[1]="all"'];
+        if ($this->reset) $row['control'] .= "\n" . '$requestclearla=true';
         if ($this->scoreOnClear) $row['control'] .= "\n" . '$scoremethod[1]="submitblank"';
         if ($this->required) $row['control'] .= "\n" . '$scoremethod["whole"]="allornothing"';
+        if ($this->twoNumbers) {
+            $row['qtext'] .= ' $answerbox[2]';
+            $row['control'] .= "\n" . '$anstypes[2]="number"
+$answer[0]=5
+$answer[2]=0';
+        }
+        if ($this->paired) {
+            $row['qtext'] = '$answerbox[0] $answerbox[1] $answerbox[2]';
+            $row['control'] = '$anstypes=array("matching","number","matching")
+$questions[0]=$questions[2]=array("A","B","C")
+$answers[0]=$answers[2]=array("X","Y","Z")
+$answer[1]=0';
+        }
         if ($this->single) {
             $row['qtype'] = 'matching';
             $row['qtext'] = '$answerbox';
@@ -111,7 +128,9 @@ $noshuffle="all"';
 };
 
 function matchingRecord($settings, $tries = []) {
-    $version = ['qid' => 1, 'seed' => 7, 'answeights' => $settings->single ? [1] : [1, 1], 'tries' => $tries];
+    $weights = $settings->single ? [1] : [1, 1];
+    if ($settings->paired || $settings->twoNumbers) $weights[] = 1;
+    $version = ['qid' => 1, 'seed' => 7, 'answeights' => $weights, 'tries' => $tries];
     $data = ['submissions' => $tries ? [1] : [], 'assess_versions' => [['lastchange' => 101,
         'questions' => [['question_versions' => [$version]]]]]];
     $record = new AssessRecord(new PDO('sqlite::memory:'), $settings);
@@ -228,6 +247,161 @@ foreach ([false, true] as $prior) {
             'A pending clear used a try or changed credit');
     }
 }
+
+// A matching edit can be saved before the learner returns to the last
+// submission. A neighbor posts those rows but is the only requested try.
+$correct = ['qn1001-0' => '0', 'qn1001-1' => '1', 'qn1001-2' => '2'];
+$wrong = ['qn1001-0' => '1', 'qn1001-1' => '2', 'qn1001-2' => '0'];
+$clear = array_fill_keys(array_keys($correct), '-');
+$submitted = [1 => [['stuans' => '0|1|2', 'raw' => 1, 'sub' => 0, 'time' => 2]]];
+foreach ([$wrong, $clear] as $edit) {
+    foreach (['direct', 'wait', 'navigate'] as $action) {
+        $record = matchingRecord($settings, $submitted);
+        $record->getQuestionHtml(0);
+        $_POST = $edit;
+        $record->setAutoSave(107, 7, 0, 1);
+        $_POST = ['qn1000' => '0'] + $correct;
+        if ($action !== 'direct') $record->setAutoSave(108, 8, 0, 1);
+        if ($action === 'navigate') {
+            $record->setAutoSave(108, 8, 0, 0);
+            $saved = $record->getAutoSaves(0);
+            checkMatching($saved['stuans'] === ['0'] && $saved['post'] === ['qn1000' => '0'],
+                'Navigation lost numeric zero or retained matching rows');
+        } else {
+            $record->scoreQuestion(0, 1000, $record->addSubmission(109), [0 => true]);
+            checkMatching(!$record->getAutoSaves(0), 'Restored match still queued for grading');
+        }
+        $out = $record->getQuestionHtml(0);
+        checkMatching(!in_array(1, $out['usedautosave'], true) && !str_contains($out['html'], 'value="-" selected'),
+            'Restored match redisplayed as a draft or blank');
+        $_POST = [];
+        $record->scoreAutosaves();
+        $record->regradeQuestion(1, 'last');
+        [$score, , $parts] = $record->getQuestionPartScores(0);
+        checkMatching($score == 2 && $parts[0]['try'] === 1 && $parts[1]['try'] === 1,
+            "Restoring before $action lost credit or spent a try");
+    }
+}
+
+// The engine returns the historic answer even for incomplete or different
+// omitted rows. Neither that value nor the mere omission cancels a draft.
+foreach ([$wrong, ['qn1001-0' => '0'], ['qn1001-0' => 'bad'] + $correct, []] as $post) {
+    $record = matchingRecord($settings, $submitted);
+    $record->getQuestionHtml(0);
+    $_POST = $wrong;
+    $record->setAutoSave(107, 7, 0, 1);
+    $_POST = ['qn1000' => '0'] + $post;
+    $record->scoreQuestion(0, 1000, $record->addSubmission(109), [0 => true]);
+    checkMatching($record->getAutoSaves(0)['stuans'] === [1 => '1|2|0'], 'Discarded a genuine revision');
+}
+
+// A draft already present at page load is itself a change. Selecting the
+// old values now is a permitted new answer, even if saved before turn-in.
+foreach (['direct', 'navigate'] as $action) {
+    $record = matchingRecord($settings, $submitted);
+    $record->getQuestionHtml(0);
+    $_POST = $wrong;
+    $record->setAutoSave(107, 7, 0, 1);
+    checkMatching($record->getQuestionHtml(0)['usedautosave'] === [1], 'Expected a resumed revision');
+    $_POST = $correct;
+    $record->setAutoSave(108, 8, 0, 1);
+    if ($action === 'direct') $record->scoreQuestion(0, 1000, $record->addSubmission(109), [1 => true]);
+    $_POST = [];
+    $record->scoreAutosaves();
+    checkMatching($record->getQuestionPartScores(0)[2][1]['try'] === 2, 'Canceled a permitted submission');
+}
+
+// A second render (e.g. in another tab) replaces the session choice map.
+// The direct submit still supplies the complete rows and only requests zero.
+$record = matchingRecord($settings, $submitted);
+$record->getQuestionHtml(0);
+$_POST = $wrong;
+$record->setAutoSave(107, 7, 0, 1);
+$record->getQuestionHtml(0);
+$_POST = ['qn1000' => '0'] + $correct;
+$record->scoreQuestion(0, 1000, $record->addSubmission(109), [0 => true]);
+checkMatching(!$record->getAutoSaves(0), 'Intervening render brought back a stale match');
+
+// Two tabs may share a session. Only the one that started with the
+// submitted answer is reverting its own interim save.
+foreach ([101, 102] as $page) {
+    $record = matchingRecord($settings, $submitted);
+    $record->getQuestionHtml(0);
+    $_POST = $wrong + ['autosave-lastloaded' => '[101]'];
+    $record->setAutoSave(107, 7, 0, 1);
+    $record->getQuestionHtml(0);
+    // The first tab makes another edit after the second one opens.
+    $_POST = $clear + ['autosave-lastloaded' => '[101]'];
+    $record->setAutoSave(108, 8, 0, 1);
+    $_POST = $correct + ['autosave-lastloaded' => '[101]'];
+    $record->setAutoSave(109, 9, 0, 1);
+    checkMatching(!$record->getAutoSaves(0), 'Second interim save broke the original page restore');
+    $_POST = $wrong + ['autosave-lastloaded' => '[101]'];
+    $record->setAutoSave(110, 10, 0, 1);
+    $_POST = $correct + ['autosave-lastloaded' => "[$page]"];
+    $record->setAutoSave(111, 11, 0, 1);
+    $_POST = [];
+    $record->scoreAutosaves();
+    checkMatching($record->getQuestionPartScores(0)[2][1]['try'] === ($page === 101 ? 1 : 2),
+        'Intervening render confused a restore with a new answer');
+}
+
+// A retry can deliberately start blank despite a nonblank submission.
+$settings->reset = true;
+$record = matchingRecord($settings, $submitted);
+$out = $record->getQuestionHtml(0);
+checkMatching(substr_count($out['html'], 'value="-" selected="1"') === 3, 'Expected a reset on retry');
+$_POST = $correct;
+$record->setAutoSave(108, 8, 0, 1);
+$_POST = [];
+$record->scoreAutosaves();
+checkMatching($record->getQuestionPartScores(0)[2][1]['try'] === 2, 'Canceled an answer after a required reset');
+$settings->reset = false;
+
+// Keep the preexisting handling of a lone nonmatching autosave, even
+// when there is a matching part elsewhere on the same question.
+$settings->twoNumbers = true;
+$record = matchingRecord($settings, [[['stuans' => '5', 'raw' => 1, 'sub' => 0, 'time' => 2]]]);
+$record->getQuestionHtml(0);
+$_POST = ['qn1000' => '4'];
+$record->setAutoSave(107, 7, 0, 0);
+$_POST = ['qn1000' => '5', 'qn1002' => '0'] + $clear;
+$record->scoreQuestion(0, 1000, $record->addSubmission(109), [2 => true]);
+checkMatching(!$record->getAutoSaves(0), 'A stale numeric draft reappeared');
+$settings->twoNumbers = false;
+
+// Two independently shuffled matches can bracket a submitted neighbor.
+// Removing one must not disturb the other, including a partial revision.
+$settings->paired = true;
+foreach ([false, true] as $revise) {
+    $record = matchingRecord($settings, [0 => $submitted[1], 2 => $submitted[1]]);
+    $record->getQuestionHtml(0);
+    $original = $changed = [];
+    foreach ([1000, 1002] as $ref) {
+        [$rows, $choices] = $_SESSION['choicemap'][42][$ref];
+        foreach ($rows as $row => $key) {
+            $original["qn$ref-$row"] = (string)array_search($key, $choices, true);
+            $changed["qn$ref-$row"] = $key === 0 ? '-' : (string)array_search(($key + 1) % 3, $choices, true);
+        }
+    }
+    $_POST = $changed;
+    foreach ([0, 2] as $pn) $record->setAutoSave(107, 7, 0, $pn);
+    $_POST = ['qn1001' => '0'] + $original;
+    if ($revise) {
+        foreach ($changed as $key => $choice) {
+            if (str_starts_with($key, 'qn1002-')) $_POST[$key] = $choice;
+        }
+    }
+    $record->scoreQuestion(0, 1000, $record->addSubmission(109), [1 => true]);
+    $saved = $record->getAutoSaves(0);
+    checkMatching(($saved['stuans'] ?? []) === ($revise ? [2 => '|2|0'] : []) &&
+        !isset($saved['post']['qn1000-0']), 'Paired restore lost a draft or retained stale fields');
+    $_POST = [];
+    $record->scoreAutosaves();
+    [, , $parts] = $record->getQuestionPartScores(0);
+    checkMatching(array_column($parts, 'try') === [1, 1, $revise ? 2 : 1], 'Wrong paired attempts');
+}
+$settings->paired = false;
 
 // An older blank try may be posted untouched. Do not make it look like a new draft.
 $record = matchingRecord($settings, [1 => [['stuans' => '||', 'raw' => 0, 'sub' => 0, 'time' => 2]]]);

@@ -83,6 +83,10 @@ class MatchingAnswerBox implements AnswerBox
             $RND->shuffle($randakeys);
         }
         $_SESSION['choicemap'][$assessmentId][$qn] = array($randqkeys, $randakeys);
+        if ($multi && !$isConditional && is_string($la) && $la !== '') {
+            // A question can deliberately reset the displayed answer on a retry.
+            $_SESSION['choicemap'][$assessmentId][$qn]['displayed'] = $la;
+        }
         if (!empty($GLOBALS['inline_choicemap'])) {
             $params['choicemap'] = encryptval(array($randqkeys, $randakeys), $GLOBALS['inline_choicemap']);
         }
