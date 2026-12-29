@@ -93,7 +93,7 @@ function stemWorksheetChoiceKey(DOMXPath $xp, int $index, string $answer, bool $
 }
 
 function stemWorksheetAnswer(array $answers, string $control, string $prompt = '', string $otherCode = '',
-    array $params = [], ?array &$choiceSets = null): string {
+    array $params = [], ?array &$choiceSets = null, bool $wholeScore = false): string {
     if (str_contains($control, '$grid = "-10,10,-10,10,1,1,440,440"') &&
         preg_match('/^\$answers = (\[.*\])$/m', $control, $match)) {
         $objects = json_decode($match[1], true);
@@ -102,26 +102,30 @@ function stemWorksheetAnswer(array $answers, string $control, string $prompt = '
         }
     }
     $parts = [];
-    $choices = str_contains($prompt, 'qnwrap') && (str_contains($prompt, '<img') || str_contains($prompt, 'checkbox'))
+    // A scalar showanswer describes all responses. Its index zero does
+    // not identify the first choice group or any individual part.
+    $combined = $wholeScore && count($answers) === 1;
+    $choices = !$combined && str_contains($prompt, 'qnwrap') && (str_contains($prompt, '<img') || str_contains($prompt, 'checkbox'))
         ? new DOMXPath(stemWorksheetDom($prompt)) : null;
     // Included Common Control can set an override too. Treat ambiguous keys
     // conservatively without fetching or evaluating another copy of its code.
     // Match the name only. A line continuation can precede the opening '('.
     $custom = $choices && preg_match('/\$showanswer\b|\b(?:include|import)codefrom\b/i', $control . "\n" . $otherCode);
     foreach (array_values($answers) as $i => $answer) {
+        $prefix = $combined ? '' : sprintf(_('Part %d'), $i + 1) . '. ';
         if (is_array($answer)) $answer = implode(' / ', array_filter($answer, 'is_scalar'));
         $text = is_scalar($answer) ? (string)$answer : '';
         $sets = null;
         $choiceKey = $choices ? stemWorksheetChoiceKey($choices, $i, $text, $custom, $params, $sets) : null;
         if ($sets) $choiceSets[$i] = $sets;
         if ($choiceKey !== null || preg_match('~<img\b~i', $text)) {
-            $parts[] = sprintf(_('Part %d'), $i + 1) . '. ' . ($choiceKey ?? _('Teacher review'));
+            $parts[] = $prefix . ($choiceKey ?? _('Teacher review'));
             continue;
         }
         $text = preg_replace('~<(script|style)\b[^>]*>.*?</\1>~is', '', $text);
         $text = preg_replace('~<br\s*/?>|</(?:p|li|tr)>~i', "\n", $text);
         $text = trim(html_entity_decode(strip_tags($text), ENT_QUOTES, 'UTF-8'));
-        $parts[] = sprintf(_('Part %d'), $i + 1) . '. ' . ($text !== '' ? $text : _('Teacher review'));
+        $parts[] = $prefix . ($text !== '' ? $text : _('Teacher review'));
     }
     return implode("\n", $parts);
 }
@@ -166,7 +170,17 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
         if ($prefs === null) unset($_SESSION['userprefs']);
         else $_SESSION['userprefs'] = $prefs;
     }
-    $weights = resolveQuestionPartWeights($render['weights'] ?? [], $override);
+    // In the native print renderer submitall reflects the evaluated whole
+    // method (including scoremethod['whole']) or a multi-input conditional.
+    // Conditionals have just one weight, even with several answer boxes.
+    $params = $render['jsparams'];
+    $wholeScoreParts = 0;
+    if (!empty($params['submitall'])) {
+        $wholeScoreParts = $type === 'conditional'
+            ? count(array_filter($params, fn($param) => isset($param['qtype'])))
+            : count($render['weights']);
+    }
+    $weights = $wholeScoreParts ? [] : resolveQuestionPartWeights($render['weights'] ?? [], $override);
     $sum = array_sum($weights);
     $parts = $sum > 0 && count($weights) > 1
         ? array_map(fn($weight) => round($points * $weight / $sum, 4), $weights) : [];
@@ -189,8 +203,9 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
     if (trim(str_replace('_', '', stemStudioPlain($html))) === '' && !str_contains($html, '<img')) $issue = 'preview';
     $choiceSets = [];
     $answer = $issue || !empty($key['errors']) ? '' : stemWorksheetAnswer((array)($key['jsparams']['ans'] ?? []),
-        $control, $raw, ($source['qcontrol'] ?? '') . "\n" . ($source['answer'] ?? ''), $key['jsparams'] ?? [], $choiceSets);
+        $control, $raw, ($source['qcontrol'] ?? '') . "\n" . ($source['answer'] ?? ''), $key['jsparams'] ?? [], $choiceSets, $wholeScoreParts > 1);
     return ['html' => $html, 'parts' => $parts, 'points' => $points, 'issue' => $issue, 'key' => $answer,
+        ...($wholeScoreParts > 1 ? ['wholeScoreParts' => $wholeScoreParts] : []),
         ...($choiceSets ? ['choiceSets' => $choiceSets] : []),
         'lines' => match ($type) {
             'essay' => 6, 'choices', 'multans', 'matching', 'draw', 'string' => 0,

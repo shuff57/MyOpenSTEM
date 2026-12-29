@@ -1,3 +1,29 @@
+// Whole-question scoring has response slots but no part awards.
+export const partCount = item => item.wholeScoreParts ?? item.parts?.length ?? 0;
+
+// A written response in a teacher package also needs the selection
+// instructions, since its lists no longer have native choice controls.
+export function addChoiceHints(element, format) {
+    for (const choices of element.querySelectorAll('[role="radiogroup"], [role="group"]')) {
+        if (!choices.querySelector(':scope > ol, :scope > ul') || choices.querySelector('.match')) continue;
+        const list = choices.querySelector(':scope > ol, :scope > ul');
+        const hint = element.ownerDocument.createElement('p');
+        hint.className = 'sheet-choice-hint';
+        const multiple = choices.getAttribute('role') === 'group';
+        const instruction = element.ownerDocument.createElement('em');
+        instruction.textContent = multiple ? 'Circle all that apply.' : 'Circle one.';
+        hint.append(instruction);
+        if (format === 'word' && list.matches('ol[type="A" i]')) {
+            hint.append(multiple ? '   Or type the letters here. __________________' : '   Or type the letter here. ______');
+        } else if (format === 'written') {
+            hint.append('   Answer __________________');
+        }
+        choices.prepend(hint);
+        if (list.children.length >= 4 && !list.querySelector('img, table, br, ul, ol, pre') &&
+            [...list.children].every(li => li.textContent.trim().length < 72)) list.classList.add('sheet-short-choices');
+    }
+}
+
 // The editor and the verSHion writer must agree on which key and choice list belong to each part.
 function sliceBetween(root, start, end) {
     const range = document.createRange();

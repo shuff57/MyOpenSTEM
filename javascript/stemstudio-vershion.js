@@ -1,5 +1,5 @@
-import {numberedKeys, splitParts} from './stemworksheet-parts.js?v=5';
-import {answerDocument, checkPipeRows, fragmentOf, parrotWriter, text} from './stemworksheet-parrot-doc.js?v=7';
+import {addChoiceHints, numberedKeys, partCount, splitParts} from './stemworksheet-parts.js?v=6';
+import {answerDocument, checkPipeRows, fragmentOf, parrotWriter, text} from './stemworksheet-parrot-doc.js?v=8';
 
 // verSHion imports one bank and an exam in the same Test Parrot package.
 // The teacher-only file includes correct choices and suggested answers.
@@ -171,7 +171,7 @@ export async function vershionPackage(sheet, partLabel = 'Part %d', confirmSelec
     const directions = sheet.directionsHtml ? instructions(fragmentOf(sheet.directionsHtml)) : answerDocument(sheet.directions);
     const questions = sheet.questions.map((item, index) => {
         const where = 'Question ' + (index + 1);
-        const write = parrotWriter(sheet.figures, media, notes, where);
+        const write = parrotWriter(sheet.figures, media, notes, where, !!item.wholeScoreParts);
         const body = fragmentOf(item.html);
         if (body.querySelector('.worksheet-pinned')) {
             notes.add('Numbered spaces are embedded in their pictures. Keep the editable worksheet to reposition them.');
@@ -185,15 +185,25 @@ export async function vershionPackage(sheet, partLabel = 'Part %d', confirmSelec
         if (item.context) lead.push(...write(fragmentOf(item.context)).content.map(node => ({...node, worksheetSection: 'context'})));
         if (item.heading) lead.push({type: 'heading', level: 3, worksheetSection: 'heading',
             content: [text(item.heading)]});
-        const keys = numberedKeys(item.key, partLabel, item.parts.length);
-        const count = item.parts.length || keys.length;
+        const keys = numberedKeys(item.key, partLabel, partCount(item));
+        const count = partCount(item) || keys.length;
         const key = count <= 1 && keys.length === 1 ? keys[0] : item.key;
-        const split = count > 1 && count <= 30 && (!item.key || keys.length === count) ? splitParts(body, count) : null;
+        const split = !item.wholeScoreParts && count > 1 && count <= 30 && (!item.key || keys.length === count)
+            ? splitParts(body, count) : null;
         if (split?.parts.some(part => part.querySelector('[role] img'))) {
             throw new Error(where + ' has pictures in a part’s choices. Keep the editable worksheet or move those pictures to the main prompt for verSHion.');
         }
         let question;
-        if (split && !split.parts.some(part => part.querySelector('img'))) {
+        if (item.wholeScoreParts) {
+            // A multipart record could assign independent credit. Keep every
+            // prompt and blank together, even if just one part has choices.
+            addChoiceHints(body, 'written');
+            question = {id: item.id, type: 'short-answer', stem: write(body), worksheetWholeScoreParts: item.wholeScoreParts,
+                suggestedAnswer: answerDocument(item.key || 'Teacher review', where + ' answer')};
+            const instruction = 'Manual grading required. Use the original scoring rule for one overall score.';
+            question.suggestedAnswer.content.unshift({type: 'paragraph', content: [text(instruction)], worksheetManualGrading: true});
+            notes.add(where + ' needs manual grading in verSHion. Use the original scoring rule for one overall score.');
+        } else if (split && !split.parts.some(part => part.querySelector('img'))) {
             const parts = split.parts.map((part, i) => {
                 const record = answerRecord(part, keys[i] || '', item.id + '-part-' + (i + 1), write, notes, where,
                     {part: true, sets: item.choiceSets?.[i]});
@@ -237,6 +247,8 @@ export async function vershionPackage(sheet, partLabel = 'Part %d', confirmSelec
             question.type = 'fill-in-the-blank';
             delete question.suggestedAnswer;
         }
+        // The desktop reader checks generated point labels verbatim.
+        if (item.roundedParts) notes.add(where + ' has part values rounded to four decimal places. Use the question total.');
         if (!item.points) notes.add(where + ' is ungraded. Check its point value in verSHion.');
         if (question.type === 'matching') {
             notes.add('Older verSHion releases omit matching directions and put the choices in answer order. Print from Studio unless your verSHion build supports MyOpenSTEM worksheet layout.');

@@ -1,5 +1,5 @@
-import {numberedKeys, splitParts} from './stemworksheet-parts.js?v=5';
-import {renderPages} from './stemworksheet-pages.js?v=5';
+import {numberedKeys, partCount, splitParts} from './stemworksheet-parts.js?v=6';
+import {renderPages} from './stemworksheet-pages.js?v=6';
 import {editableContent, editedHtml, resolveMedia} from './stemworksheet-media.js?v=7';
 import {checkWorksheetFigures, figureActions, restoreWorksheetCovers, unverifiedPictures, WorksheetFigureWarning} from './stemworksheet-figures.js?v=9';
 
@@ -28,8 +28,8 @@ const shortText = item => {
 function trackChoices(data, partLabel) {
     if (!data.choiceSets) return () => {};
     const sets = data.choiceSets;
-    const keys = numberedKeys(data.key, partLabel, data.parts?.length);
-    const count = data.parts?.length || keys.length || 1;
+    const keys = numberedKeys(data.key, partLabel, partCount(data));
+    const count = partCount(data) || keys.length || 1;
     function lists() {
         const template = document.createElement('template');
         template.innerHTML = data.html;
@@ -415,6 +415,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                 data.html = p.outerHTML.replaceAll('\n', '<br>');
                 data.key = '';
                 delete data.choiceSets;
+                delete data.wholeScoreParts;
                 data.issue = '';
                 delete data.diagram;
                 item.lines ||= 2;
@@ -589,7 +590,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
             const project = await output(format);
             const fileName = baseName(project.title) + (project.label ? ' - ' + project.label : '');
             if (format === 'docx') {
-                const {studentWord} = await import('./stemworksheet-word.js?v=6');
+                const {studentWord} = await import('./stemworksheet-word.js?v=7');
                 download(await studentWord(project, root.dataset.root), fileName + ' - Student.docx');
                 return 'Student Word file downloaded. Check page flow in Word before printing.';
             }
@@ -603,7 +604,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                 download(jsonFile(file), fileName + ' - TEACHER.worksheet.json');
                 return 'Editable teacher worksheet downloaded. Keep it private.';
             }
-            const {vershionPackage} = await import('./stemstudio-vershion.js?v=22');
+            const {vershionPackage} = await import('./stemstudio-vershion.js?v=23');
             const {file, notes} = await vershionPackage(project, root.dataset.worksheetPartLabel, message => window.confirm(message));
             requireSize(file);
             download(jsonFile(file), fileName + ' - TEACHER.parrot.json');

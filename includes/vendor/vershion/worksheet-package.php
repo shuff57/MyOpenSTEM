@@ -130,6 +130,17 @@ function vershionWorksheet(array $package): array {
             }
             $question['stem']['content'] = $body;
         }
+        $wholeScoreParts = $own && ($question['type'] ?? '') === 'short-answer'
+            ? ($question['worksheetWholeScoreParts'] ?? null) : null;
+        // Keep an edited teacher note. Only the exact generated instruction
+        // is redundant when we restore the one-score setting in Studio.
+        $note = $question['suggestedAnswer']['content'][0] ?? null;
+        if ($wholeScoreParts !== null && ($note['worksheetManualGrading'] ?? false) === true &&
+            ($note['type'] ?? '') === 'paragraph' && is_array($note['content'] ?? null) && count($note['content']) === 1 &&
+            ($note['content'][0]['type'] ?? '') === 'text' && ($note['content'][0]['text'] ?? '') ===
+                'Manual grading required. Use the original scoring rule for one overall score.') {
+            array_shift($question['suggestedAnswer']['content']);
+        }
         $render = vershionWorksheetQuestion($question, $figures, $sheet['figures'], $partPoints, $own);
         $sheet['questions'][] = [
             'id' => bin2hex(random_bytes(8)),
@@ -137,6 +148,7 @@ function vershionWorksheet(array $package): array {
             'heading' => $heading, 'context' => $context, 'space' => $own ? ($position['space'] ?? 'lines') : 'lines',
             'html' => $render['html'], 'key' => $render['key'],
             'choiceSets' => $render['choiceSets'],
+            ...($wholeScoreParts !== null ? ['wholeScoreParts' => $wholeScoreParts] : []),
             'points' => $position['points'] ?? $question['points'] ?? ($partPoints ? array_sum($partPoints) : 1),
             'parts' => $partPoints, 'lines' => $position['workLines'] ?? 2, 'pageBreak' => $position['pageBreak'] ?? false,
         ];

@@ -101,6 +101,15 @@ function stemWorksheetContent(array $item): array {
     $clean = ['qid' => (int)($item['qid'] ?? 0), 'seed' => (int)($item['seed'] ?? 0),
         'title' => stemStudioText($item['title'] ?? '', 254), 'points' => $points, 'parts' => array_values($parts),
         'context' => $context, 'html' => $html, 'issue' => $issue, 'key' => rtrim(str_replace(["\r\n", "\r"], "\n", $key), "\n")];
+    if (isset($item['wholeScoreParts'])) {
+        $count = $item['wholeScoreParts'];
+        // Conditional inputs use the engine's 1000 slots per question,
+        // independently of the limit on explicit part allocations.
+        if ($parts || !is_int($count) || $count < 2 || $count > 1000) {
+            throw new InvalidArgumentException(_('Invalid worksheet part count for a single score.'));
+        }
+        $clean['wholeScoreParts'] = $count;
+    }
     if ($diagram && str_contains($html, '<img')) $clean['diagram'] = $diagram;
     elseif (!$diagram && ($artwork = stemWorksheetArtwork($html))) $clean['diagram'] = $artwork;
     // A teacher-only list of accepted letter sets for each select-all part.
@@ -109,7 +118,8 @@ function stemWorksheetContent(array $item): array {
     $choiceSets = $item['choiceSets'] ?? [];
     if (!is_array($choiceSets)) throw new InvalidArgumentException(_('Check the worksheet answer choices.'));
     foreach ($choiceSets as $part => $sets) {
-        if (!is_int($part) || $part < 0 || $part >= 100 || !is_array($sets) || !array_is_list($sets) || !$sets) {
+        if (!is_int($part) || $part < 0 || $part >= ($clean['wholeScoreParts'] ?? 100) ||
+            !is_array($sets) || !array_is_list($sets) || !$sets) {
             throw new InvalidArgumentException(_('Check the worksheet answer choices.'));
         }
         foreach ($sets as $letters) {
@@ -224,6 +234,10 @@ function stemWorksheetKeySections(string $key, string $heading, int $count): arr
 // option. Preserve each unambiguous part and leave the editable key intact.
 function stemWorksheetTeacherKey(array $form, bool $reviewPictures = false): string {
     $key = $form['key'];
+    // Only new snapshots have this count. They always transfer as a single
+    // manually graded answer. Even a numbered explanation containing "B: or"
+    // is teacher text, not a legacy list of automatic checkbox selections.
+    if (isset($form['wholeScoreParts'])) return $key;
     $pad = STEM_WORKSHEET_KEY_SPACE . '*';
     $ambiguous = '/\n' . $pad . '([A-Z]):' . $pad . '(?:or|' . preg_quote(_('or'), '/') . ')' . $pad . '(?=\n)/iu';
     if (!str_contains($form['html'], 'role="group"') || !preg_match_all($ambiguous, $key, $matches)) return $key;
@@ -285,6 +299,15 @@ function stemWorksheetOutput(array $sheet, string $output, int $version, bool $r
         $item = ['heading' => $question['heading'], 'space' => $question['space'], 'lines' => $question['lines'],
             'pageBreak' => $question['pageBreak'], 'points' => $form['points'], 'parts' => array_map('floatval', $form['parts']),
             'html' => $form['html'], 'context' => $form['context']];
+        if (isset($form['wholeScoreParts'])) $item['wholeScoreParts'] = $form['wholeScoreParts'];
+        // Identical four-place values can also come from very close
+        // weights. Flag the rounding without inferring a grading rule.
+        $parts = $item['parts'];
+        if (count($parts) > 1 && min($parts) === max($parts) &&
+            round($item['points'] / count($parts), 4) === $parts[0] &&
+            abs(array_sum($parts) - $item['points']) > 1e-8) {
+            $item['roundedParts'] = true;
+        }
         // Used only to erase the original label during image composition.
         if (!empty($form['masks'])) $item['masks'] = $form['masks'];
         if ($key) $item['key'] = stemWorksheetTeacherKey($form, $output === 'vershion' && $reviewPictures);

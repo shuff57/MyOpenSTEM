@@ -1,3 +1,4 @@
+import {addChoiceHints, partCount} from './stemworksheet-parts.js?v=6';
 import {overflows, splitPageSection} from './stemworksheet-flow.js?v=1';
 
 function add(parent, tag, name, text) {
@@ -46,6 +47,8 @@ function math(element) {
 }
 
 const points = n => n + (n === 1 ? ' pt' : ' pts');
+const partPoints = (item, n) => (item.roundedParts ? '≈ ' : '') + points(n);
+const partSummary = item => item.parts.map((n, i) => 'Part ' + (i + 1) + ' · ' + partPoints(item, n)).join('  /  ');
 export const pointsTotal = sheet => Number(sheet.questions.reduce((total, q) => total + q.points, 0).toFixed(4));
 
 // A tagged Chromium PDF can lose exponent and grouping relationships when
@@ -117,26 +120,13 @@ export function formatPrompt(element, item, keyboard = false) {
         const block = /^(IMG|PRE|TABLE|OL|UL|DIV|P|H[1-6])$/;
         if (block.test(next?.nodeName) || block.test(prev?.nodeName) || !next || !prev) br.remove();
     }
-    for (const choices of element.querySelectorAll('[role="radiogroup"], [role="group"]')) {
-        if (!choices.querySelector(':scope > ol, :scope > ul') || choices.querySelector('.match')) continue;
-        const list = choices.querySelector(':scope > ol, :scope > ul');
-        const hint = element.ownerDocument.createElement('p');
-        hint.className = 'sheet-choice-hint';
-        const multiple = choices.getAttribute('role') === 'group';
-        add(hint, 'em', '', multiple ? 'Circle all that apply.' : 'Circle one.');
-        if (keyboard && list.matches('ol[type="A" i]')) {
-            hint.append(multiple ? '   Or type the letters here. __________________' : '   Or type the letter here. ______');
-        }
-        choices.prepend(hint);
-        if (list.children.length >= 4 && !list.querySelector('img, table, br, ul, ol, pre') &&
-            [...list.children].every(li => li.textContent.trim().length < 72)) list.classList.add('sheet-short-choices');
-    }
+    addChoiceHints(element, keyboard ? 'word' : 'print');
     const headings = [...element.querySelectorAll('.question > strong, .question > b')]
         .filter(node => /^Part \d+$/.test(node.textContent.trim()));
-    if (item.parts.length > 1 && headings.length === item.parts.length &&
+    if (partCount(item) > 1 && headings.length === partCount(item) &&
         headings.every((node, i) => node.textContent.trim() === 'Part ' + (i + 1))) {
         headings.forEach((node, i) => {
-            add(node, 'small', 'sheet-part-points', ' (' + points(item.parts[i]) + ')');
+            if (item.parts.length) add(node, 'small', 'sheet-part-points', ' (' + partPoints(item, item.parts[i]) + ')');
             // Studio inserts two breaks on either side of an answer box. A
             // short part can keep its label, prompt and blank on the same line.
             const content = [];
@@ -178,12 +168,12 @@ export function formatPrompt(element, item, keyboard = false) {
         summary.className = 'sheet-part-points';
         const spaces = element.querySelector('img[data-answer-spaces]')?.dataset.answerSpaces;
         summary.textContent = Number(spaces) === item.parts.length && item.parts.every(n => n === item.parts[0])
-            ? spaces + ' spaces · ' + points(item.parts[0]) + ' each'
-            : item.parts.map((n, i) => 'Part ' + (i + 1) + ' · ' + points(n)).join('  /  ');
+            ? spaces + ' spaces · ' + partPoints(item, item.parts[0]) + ' each'
+            : partSummary(item);
         element.prepend(summary);
     }
     const question = element.querySelector('.question') || element;
-    if (item.lines > 0 && !item.parts.length && !question.querySelector('table td input, .studio-answer-pin')) {
+    if (item.lines > 0 && !partCount(item) && !question.querySelector('table td input, .studio-answer-pin')) {
         const last = question.lastChild;
         if ((last?.nodeType === 3 || last?.nodeName === 'P' && !last.children.length) &&
             /^\s*_{8,}\s*$/.test(last.textContent)) {
@@ -222,18 +212,20 @@ function question(parent, item, index, key) {
     if (item.heading) add(body, 'div', 'sheet-heading', item.heading);
     if (key) {
         if (item.parts.length > 1) {
-            add(body, 'div', 'sheet-part-points', item.parts.map((n, i) => 'Part ' + (i + 1) + ' · ' + points(n)).join('  /  '));
+            add(body, 'div', 'sheet-part-points', partSummary(item));
+        } else if (item.wholeScoreParts) {
+            add(body, 'div', 'sheet-part-points', 'One score for all parts');
         }
         const answer = add(body, 'div', 'sheet-answer');
-        const text = item.parts.length > 1 ? item.key : item.key.replace(/^Part 1\.\s*/, '');
+        const text = partCount(item) > 1 ? item.key : item.key.replace(/^Part 1\.\s*/, '');
         add(answer, 'strong', '', 'Answer   ');
         answer.append(text || 'Teacher review');
     } else {
         const prompt = add(body, 'div', 'sheet-prompt');
         prompt.innerHTML = item.html;
         formatPrompt(prompt, item);
-        if (item.lines && (item.parts.length > 1 || prompt.querySelector('img[data-answer-spaces]'))) {
-            add(body, 'div', 'sheet-part-points', item.parts.length > 1 ? 'Work for all parts' : 'Work');
+        if (item.lines && (partCount(item) > 1 || prompt.querySelector('img[data-answer-spaces]'))) {
+            add(body, 'div', 'sheet-part-points', partCount(item) > 1 ? 'Work for all parts' : 'Work');
         }
         const work = add(body, 'div', 'sheet-work');
         for (let i = 0; i < item.lines; i++) {
