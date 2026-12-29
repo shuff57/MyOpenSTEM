@@ -2,13 +2,13 @@
 
 // Source snapshots are teacher documents. They never read a student's attempt.
 // Use the same native seed to render both the prompt and the teacher's answer.
-// A select-all key normally lists the correct options without letters. Taking
-// plain text first can drop an entire picture-only answer. Compare each option
-// with the rendered order, including its image sources but never its alt text.
-function stemWorksheetPictureKey(DOMXPath $xp, int $index, string $answer, bool $custom): ?string {
+// Select-all supplies literal option text, even when the text starts with
+// "A: ". Resolve the printed index before flattening the answer. Include image
+// sources in the comparison, since some options have no text at all.
+function stemWorksheetChoiceKey(DOMXPath $xp, int $index, string $answer, bool $custom): ?string {
     $id = 1000 + $index;
     $selector = $index === 0 ? '@id="qnwrap0" or @id="qnwrap1000"' : '@id="qnwrap' . $id . '"';
-    $groups = $xp->query('//*[' . $selector . '][@role="group" or @role="radiogroup"][.//img]');
+    $groups = $xp->query('//*[' . $selector . '][@role="group" or @role="radiogroup"][.//img or .//input[@type="checkbox"]]');
     if (!$groups->length) return null;
     $group = $groups->item(0);
     // Matching already supplies letters for the printed order. Its labels
@@ -37,7 +37,7 @@ function stemWorksheetPictureKey(DOMXPath $xp, int $index, string $answer, bool 
         $matches = $key === null ? [] : array_keys($labels, $key, true);
         // The engine prefixes a single-choice key with its printed letter.
         // A different option may itself begin with that same literal text.
-        if ((!$multiple || !$matches) && preg_match('/^([A-Z]):\s*(.*)$/s', $row, $letter)) {
+        if ((!$multiple || $custom) && preg_match('/^([A-Z]):\s*(.*)$/s', $row, $letter)) {
             $short = $signature($letter[2]);
             $option = ord($letter[1]) - 65;
             $prefixed = $short !== null && ($labels[$option] ?? null) === $short ? [$option] : [];
@@ -64,17 +64,18 @@ function stemWorksheetAnswer(array $answers, string $control, string $prompt = '
         }
     }
     $parts = [];
-    $pictures = str_contains($prompt, '<img') && str_contains($prompt, 'qnwrap') ? new DOMXPath(stemWorksheetDom($prompt)) : null;
+    $choices = str_contains($prompt, 'qnwrap') && (str_contains($prompt, '<img') || str_contains($prompt, 'checkbox'))
+        ? new DOMXPath(stemWorksheetDom($prompt)) : null;
     // Included Common Control can set an override too. Treat ambiguous keys
     // conservatively without fetching or evaluating another copy of its code.
     // Match the name only. A line continuation can precede the opening '('.
-    $custom = $pictures && preg_match('/\$showanswer\b|\b(?:include|import)codefrom\b/i', $control . "\n" . $otherCode);
+    $custom = $choices && preg_match('/\$showanswer\b|\b(?:include|import)codefrom\b/i', $control . "\n" . $otherCode);
     foreach (array_values($answers) as $i => $answer) {
         if (is_array($answer)) $answer = implode(' / ', array_filter($answer, 'is_scalar'));
         $text = is_scalar($answer) ? (string)$answer : '';
-        $pictureKey = $pictures ? stemWorksheetPictureKey($pictures, $i, $text, $custom) : null;
-        if ($pictureKey !== null || preg_match('~<img\b~i', $text)) {
-            $parts[] = sprintf(_('Part %d'), $i + 1) . '. ' . ($pictureKey ?? _('Teacher review'));
+        $choiceKey = $choices ? stemWorksheetChoiceKey($choices, $i, $text, $custom) : null;
+        if ($choiceKey !== null || preg_match('~<img\b~i', $text)) {
+            $parts[] = sprintf(_('Part %d'), $i + 1) . '. ' . ($choiceKey ?? _('Teacher review'));
             continue;
         }
         $text = preg_replace('~<(script|style)\b[^>]*>.*?</\1>~is', '', $text);

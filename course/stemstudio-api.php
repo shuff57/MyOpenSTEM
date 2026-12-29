@@ -187,8 +187,7 @@ try {
             } else {
                 $draft = stemStudioNormalizeDraft($draft);
             }
-            $saved = stemStudioSave($DBH,$aid,$userid,'draft',$revision,$draft);
-            $result = ['revision'=>$saved['revision']];
+            $result = stemStudioSave($DBH,$aid,$userid,'draft',$revision,$draft);
             break;
         case 'previewItem':
             $item = $body['item'] ?? null;

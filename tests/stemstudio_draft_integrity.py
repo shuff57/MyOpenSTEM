@@ -32,8 +32,11 @@ def exercise(browser, html, scenario):
         if payload['revision'] != len(versions):
             return route.fulfill(status=409, json={
                 'error': 'This document changed in another tab. Reload before saving again.'})
-        versions.append(payload['draft'])
-        return route.fulfill(json={'revision': len(versions)})
+        saved = payload['draft']
+        if 'library' in saved:
+            saved = {**saved, 'library': {'book': '', 'chapter': '', 'section': '', **saved['library']}}
+        versions.append(saved)
+        return route.fulfill(json={'revision': len(versions), 'document': saved})
 
     def respond(route):
         url = urlsplit(route.request.url)
@@ -72,6 +75,38 @@ def exercise(browser, html, scenario):
     sync = page.locator('#studio-sync')
     expect(prompt).to_have_value(ORIGINAL)
     assert not prevents_unload(page)
+    if scenario in ('normalized base', 'normalized local'):
+        page.get_by_text('Save to a book library', exact=True).press('Enter')
+        form = page.locator('#studio-library-form')
+        book = form.locator('[name=book]')
+        chapter = form.locator('[name=chapter]')
+        title = page.locator('#studio-draft-title')
+        with page.expect_request(AUTOSAVE):
+            book.fill('MARK')
+        # Keep editing while the server adds the missing empty fields.
+        if scenario == 'normalized base':
+            chapter.fill('1')
+        else:
+            title.fill('Number sense')
+        with page.expect_response(AUTOSAVE):
+            save(held.pop())
+        assert versions[-1]['library'] == {'book': 'MARK', 'chapter': '', 'section': ''}
+        combined = {**draft(ORIGINAL), 'title': 'Number sense',
+                    'library': {'book': 'MARK', 'chapter': '1', 'section': ''}}
+        remote = {**versions[-1], 'title': combined['title']} if scenario == 'normalized base' else {
+            **versions[-1], 'library': combined['library']}
+        versions.append(remote)
+        expect(sync).to_have_text('Not saved')
+        assert prevents_unload(page)
+        page.get_by_role('button', name='Review changes').press('Enter')
+        page.get_by_role('button', name='Save both changes').press('Enter')
+        expect(sync).to_have_text('Saved')
+        assert versions[-1] == combined and len(versions) == 4
+        expect(chapter).to_have_value('1')
+        expect(title).to_have_value('Number sense')
+        assert not prevents_unload(page) and not errors
+        page.close()
+        return
     prompt.click()
     prompt.press('End')
     with page.expect_request(AUTOSAVE):
@@ -170,7 +205,8 @@ if __name__ == '__main__':
     html = page_html()
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
-        for scenario in ('edit', 'conflict', 'undo', 'interrupted', 'merge', 'third writer'):
+        for scenario in ('edit', 'conflict', 'undo', 'interrupted', 'merge', 'third writer',
+                         'normalized base', 'normalized local'):
             exercise(browser, html, scenario)
             print(scenario, 'draft integrity passed')
         browser.close()

@@ -4,7 +4,7 @@ import {zoomControl} from './stemstudio-figure-preview.js?v=2';
 export function draftSession({state, cropSources, byId, node, button, api, renderDraft, invalidateDraft, renderEngineCheck, navigation, onSaveIssue}) {
     const undo=[], redo=[];
     const status=byId('sync');
-    let current, saved, timer, pending, lastInput, lastTime, previewTimer, request=0;
+    let current, saved, stored, timer, pending, lastInput, lastTime, previewTimer, request=0;
     let issue;
     // Keep the source associations for the previous order, including after
     // deletion or reorder. Local files never enter serialized draft data.
@@ -34,7 +34,7 @@ export function draftSession({state, cropSources, byId, node, button, api, rende
         lastInput=null;
         issue=null;
         onSaveIssue?.(null);
-        current=saved=snapshot();
+        current=saved=stored=snapshot();
         refs=state.draft.questions.slice();
         status.textContent=state.draft.published?'Added to assignment':state.draftRev?'Saved':'';
         preview();
@@ -63,7 +63,10 @@ export function draftSession({state, cropSources, byId, node, button, api, rende
         pending=api('autosave',{draft:JSON.parse(sent),revision:state.draftRev}).then(result=>{
             if (!Number.isInteger(result.revision) || result.revision!==state.draftRev+1) throw new Error('Save not confirmed.');
             state.draftRev=result.revision;
+            // Keep both sides of this save. The server trims text and fills
+            // missing fields. Do not replace the teacher's in-flight edits.
             saved=sent;
+            stored=result.document ? JSON.stringify(result.document) : sent;
             issue=null;
             onSaveIssue?.(null);
             pending=null;
@@ -73,6 +76,20 @@ export function draftSession({state, cropSources, byId, node, button, api, rende
             failed(error);
         });
         return pending;
+    }
+    function recoveryCopies() {
+        const base=JSON.parse(stored);
+        if (saved===stored) return {base,local:state.draft};
+        const sent=JSON.parse(saved);
+        const local={...state.draft};
+        // Compare untouched fields with the normalized copy another tab saw.
+        // A changed question list still has to be reviewed as one unit.
+        for (const field of new Set([...Object.keys(sent),...Object.keys(base)])) {
+            if (JSON.stringify(sent[field])!==JSON.stringify(local[field])) continue;
+            if (Object.hasOwn(base,field)) local[field]=base[field];
+            else delete local[field];
+        }
+        return {base,local};
     }
     function change() {
         if (current===undefined) return;
@@ -171,6 +188,6 @@ export function draftSession({state, cropSources, byId, node, button, api, rende
         if (saved!==current || pending || issue) { e.preventDefault(); e.returnValue=''; }
     });
     document.addEventListener('visibilitychange',()=>{ if (document.hidden && current!==saved && !issue) save(); });
-    return {change,reset,acknowledge,preview,settle:()=>pending,save,failed,
-        savedDraft:()=>JSON.parse(saved),conflict:()=>issue?.status===409};
+    return {change,reset,acknowledge,preview,settle:()=>pending,save,failed,recoveryCopies,
+        conflict:()=>issue?.status===409};
 }

@@ -173,6 +173,15 @@ def assert_exchange(page):
     fallback = exchange(page, project(worksheet(repeated))['vershion'])
     assert fallback['file']['questionBanks'][0]['record']['bank']['questions'][0]['type'] == 'short-answer'
     assert 'could not be paired' in ' '.join(fallback['notes'])
+    # A native checkbox label can itself look like the key for another option.
+    labels = fixture()['questions'][5]['html'].replace('BB', 'A: AA')
+    for key, legacy in [('Part 1. B: A: AA', False), ('Part 1. A: AA', True)]:
+        choice = exchange(page, project(worksheet({'html': labels, 'key': key}))['vershion'])
+        item = choice['file']['questionBanks'][0]['record']['bank']['questions'][0]
+        if legacy:
+            assert item['type'] == 'short-answer' and 'could not be paired' in ' '.join(choice['notes'])
+        else:
+            assert item['allowMultiple'] and [option['correct'] for option in item['choices']] == [False, True]
     for body, warning in [('<pre>A || B\nB || C</pre>', 'adjacent lines'),
                           ('<ol><li>X|Y</li><li>A|B</li></ol>', 'adjacent lines'),
                           ('\\[x %A\ny\\]', 'TeX comment')]:
@@ -286,7 +295,11 @@ def assert_artwork(page):
             inspect({include:true, html:stock, diagram:{source:alias, params:{}}}, true),
             inspect({include:true, html}, false, 0, {figures:{['a'.repeat(64)]:{stock:alias}}}),
         ]);
-        const legacy = unverifiedPictures({questions:[{include:true, html}]});
+        const legacy = unverifiedPictures({questions:[{include:true, html}]}).map(picture => picture.where);
+        const upload = label => '<img src="/assessment/qimages/studio-' + label.repeat(64) + '.png">';
+        const local = unverifiedPictures({directionsHtml:upload('a'), endingHtml:upload('b'), versionCount:2,
+            questions:[{include:true, html:upload('a'), diagram:{alt:'MARK'}, versions:[{html:upload('b')}]},
+                {include:false, html:upload('c')}]});
         const known = unverifiedPictures({questions:[{include:true, html}], figures:{['a'.repeat(64)]:{stock:alias}}});
         const pinned = '<div>' + html + '<span class="studio-answer-pin" style="left:25%;top:20%">1 __________</span></div>';
         let conflict = '';
@@ -355,13 +368,15 @@ def assert_artwork(page):
         panel.querySelector('button').click();
         await (await ready).applyToCopy({answer:false,equiv:'Not marked'}, {clear() {}});
         panel.remove();
-        return {cases, legacy, known, conflict, movement, cancelled, ticks, cleared:applied.diagram.alt === '',
+        return {cases, legacy, local, known, conflict, movement, cancelled, ticks, cleared:applied.diagram.alt === '',
             edited:result.diagram.params.amplitude, mime:result.figure.mimeType,
             embedded:result.html.includes('#stem-worksheet-figure-' + result.id), original:data.html};
     }""", [entries['periodic-table'], entries['titration-curve']])
     assert result['cleared']
-    assert [bool(value) for value in result['cases']] == [True, False, False, True, False, True, False, True, True, True, False, True]
+    assert [bool(value) for value in result['cases']] == [True, False, False, True, False, True, False, True, True, False, False, True]
     assert result['legacy'] == ['question 1'] and not result['known']
+    assert [item['where'] for item in result['local']] == ['introduction', 'question 1 A', 'question 1 B', 'closing section']
+    assert result['local'][1]['src'] != result['local'][2]['src']
     assert 'different answer positions' in result['conflict']
     assert result['movement']['masks'] == [{'x': 25, 'y': 20}] and '80%' in result['movement']['html']
     assert 'version B' in result['cases'][5] and 'Hide answers' in result['cases'][0]

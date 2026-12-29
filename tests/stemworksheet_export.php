@@ -16,6 +16,11 @@ verifyStudio(str_contains($bank, '<strong>' . _('Word bank') . '</strong>') &&
 $picture = '<img src="/img/studio/box-plot.png" alt="' . $private . '">';
 $options = '<div role="group" id="qnwrap0"><ol><li><label>AA</label></li><li><label>' . $picture .
     '</label></li><li><label>CC</label></li></ol></div>';
+$checkboxes = str_replace([$picture, '<label>'], ['A: AA', '<input type="checkbox"><label>'], $options);
+verifyStudio(stemWorksheetAnswer(['<br/>A: AA<br/>CC'], '', $checkboxes) === "Part 1. B: A: AA\nC: CC",
+    'A literal prefix on a select-all label must keep the rendered option index');
+verifyStudio(stemWorksheetAnswer(['A: AA'], '$showanswer = $questions[1]', $checkboxes) === 'Part 1. ' . _('Teacher review'),
+    'Do not guess between a literal checkbox label and a custom key with the same prefix');
 verifyStudio(stemWorksheetAnswer(['<br/>' . $picture . '<br/>CC'], '', $options) === "Part 1. B: [Figure]\nC: CC",
     'A picture-only answer keeps its letter before the key becomes plain text');
 verifyStudio(stemWorksheetAnswer(['<br/>' . $picture . '<br/>CC'], '', str_replace('AA', $picture, $options)) ===

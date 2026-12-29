@@ -48,25 +48,25 @@ async function settings(tools, source) {
 export class WorksheetFigureWarning extends Error {}
 
 function nativeSource(img) {
-    const src = img.getAttribute('src');
+    const src = img.getAttribute('src') || '';
     for (const [name, path] of [['wave', 'waves'], ['heating', 'heating-curve'], ['punnett', 'punnett-square']]) {
         if (img.classList.contains('worksheet-' + name) || src.endsWith('/img/quickscience/' + path + '.png')) return 'native-' + name;
     }
 }
 
-// Older projects and imported packages can contain a picture without any
-// recipe. No generator can verify what is visible in an arbitrary bitmap.
+// A local upload needs the same review as the embedded copy in a reopened
+// project. Keep the source with its location so a replacement in the same
+// position cannot inherit the teacher's check.
 export function unverifiedPictures(sheet) {
-    const locations = new Set();
+    const pictures = [];
     function inspect(html, where, diagram) {
-        if (!html?.includes('#stem-worksheet-figure-')) return;
+        if (!html?.includes('<img')) return;
         const images = fragment(html).querySelectorAll('img');
         for (const img of images) {
-            const src = img.getAttribute('src');
-            if (!src.startsWith('#stem-worksheet-figure-') || stockImage(src, sheet.figures) ||
-                nativeSource(img) || img.matches('.worksheet-plane, .worksheet-grid') ||
+            const src = img.getAttribute('src') || '';
+            if (stockImage(src, sheet.figures) || nativeSource(img) || img.matches('.worksheet-plane, .worksheet-grid') ||
                 images.length === 1 && diagram?.source) continue;
-            locations.add(where);
+            pictures.push({where, src});
         }
     }
     inspect(sheet.directionsHtml, 'introduction');
@@ -79,13 +79,17 @@ export function unverifiedPictures(sheet) {
         }
     }
     inspect(sheet.endingHtml, 'closing section');
-    return [...locations];
+    return pictures;
 }
 
 // Use the builder's switches, including for catalog pictures inside choices
 // or instructions. A stock image always shows its catalog defaults. Only an
 // applied rendering can reflect a change to those settings.
 export async function checkWorksheetFigures(tools, sheet, version, privateFile = false, uses = new Map()) {
+    // A private backup includes every version and excluded row. resolveMedia
+    // retains each stock ID on its attachment, even for a group of pictures.
+    // Verify the selected pictures whenever producing student-facing output.
+    if (privateFile) return;
     async function inspect(html, where, diagram, masks) {
         if (!html?.includes('<img')) return;
         const images = fragment(html).querySelectorAll('img');
@@ -94,18 +98,12 @@ export async function checkWorksheetFigures(tools, sheet, version, privateFile =
             const source = stock || nativeSource(img) || (images.length === 1 && diagram?.source);
             if (!source) continue;
             const entry = illustration(source) ? null : await settings(tools, source);
-            if (!privateFile) {
-                // The same source can be rasterized at different resolutions,
-                // e.g. the stock and freshly edited copies of a native graph.
-                const pins = img.parentElement ? answerPins(img.parentElement, where) : [];
-                checkPictureUse(uses, 'source:' + (entry?.id || source), pins, masks, where);
-            }
+            // The same source can be rasterized at different resolutions,
+            // e.g. the stock and freshly edited copies of a native graph.
+            const pins = img.parentElement ? answerPins(img.parentElement, where) : [];
+            checkPictureUse(uses, 'source:' + (entry?.id || source), pins, masks, where);
             if (!entry?.needsStudentCopy(stock ? {} : diagram.params)) continue;
             const editable = images.length === 1 && (diagram?.source === entry.id || diagram?.source === source);
-            // A portable teacher project must retain the switch after it
-            // replaces a stock URL with an embedded picture. A group of
-            // separate pictures has no per-image recipe to carry it.
-            if (privateFile && editable && entry.needsStudentCopy(diagram.params)) continue;
             const help = editable ? 'Edit the figure, use Hide answers and apply the changes, or leave it out.' :
                 'Replace the picture with a student version before exporting.';
             throw new WorksheetFigureWarning(where + ' has answer labels enabled. ' + help);
@@ -113,10 +111,10 @@ export async function checkWorksheetFigures(tools, sheet, version, privateFile =
     }
     await inspect(sheet.directionsHtml, 'The introduction');
     for (const [index, item] of sheet.questions.entries()) {
-        if (!privateFile && !item.include) continue;
+        if (!item.include) continue;
         const forms = [item, ...(item.versions || [])];
         for (const [which, {diagram, html, context, masks}] of forms.entries()) {
-            if (!privateFile && which !== version) continue;
+            if (which !== version) continue;
             const where = 'Question ' + (index + 1) + (forms.length > 1 ? ' (version ' + String.fromCharCode(65 + which) + ')' : '');
             await inspect(context, where + ' directions');
             await inspect(html, where, diagram, masks);

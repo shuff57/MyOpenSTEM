@@ -42,6 +42,7 @@ function numberedKeys(key, partLabel) {
 }
 
 function choiceRecord(group, key, id, write) {
+    if (!key || key === 'Teacher review') return null;
     const multiple = group.getAttribute('role') === 'group';
     const lists = group.querySelectorAll(':scope > ol, :scope > ul');
     if (lists.length !== 1) return null;
@@ -54,6 +55,9 @@ function choiceRecord(group, key, id, write) {
         if (multiple && !hasPictures && !row.trim()) continue;
         const match = /^([A-Z]):\s*([\s\S]*)$/.exec(row);
         if (multiple && hasPictures && !match) return null;
+        // Older select-all keys stored literal text. If the complete line is
+        // an option too, its letter could falsely identify a different one.
+        if (multiple && match && labels.includes(normalized(row))) return null;
         const index = match ? match[1].charCodeAt(0) - 65 : labels.indexOf(normalized(row));
         const pictured = match && options[index]?.querySelector('img');
         const value = normalized(pictured ? match[2].replace(/\[Figure(?::[^\]]*)?\]/g, '') : (match?.[2] ?? row));

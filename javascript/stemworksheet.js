@@ -1,6 +1,6 @@
 import {renderPages} from './stemworksheet-pages.js?v=5';
 import {editableContent, editedHtml, resolveMedia} from './stemworksheet-media.js?v=7';
-import {checkWorksheetFigures, figureActions, restoreWorksheetCovers, unverifiedPictures, WorksheetFigureWarning} from './stemworksheet-figures.js?v=6';
+import {checkWorksheetFigures, figureActions, restoreWorksheetCovers, unverifiedPictures, WorksheetFigureWarning} from './stemworksheet-figures.js?v=7';
 
 const issues = {
     interactive: 'This activity needs an interactive tool.',
@@ -54,6 +54,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
     pictureLocations.className = 'ws-warning';
     pictureLocations.setAttribute('role', 'status');
     const picturesChecked = field(pictureNotice, 'I checked these pictures for visible answers.', false, () => refresh(0), {type: 'checkbox'});
+    let pictureSources;
     pictureNotice.hidden = true;
     const matchingNotice = node('p', 'Older verSHion releases can omit matching directions and put choices in answer order. Print from Studio unless verSHion supports MyOpenSTEM worksheet layout.');
     matchingNotice.className = 'ws-warning';
@@ -157,9 +158,11 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         // local to the open file and is never saved as a review decision.
         const unknown = unverifiedPictures(sheet);
         pictureNotice.hidden = !unknown.length;
-        const caution = unknown.length ? 'These pictures have no editable settings. Check the student preview before exporting. See ' + unknown.join(', ') + '.' : '';
-        if (pictureLocations.textContent !== caution) {
-            pictureLocations.textContent = caution;
+        const sources = JSON.stringify(unknown);
+        if (pictureSources !== sources) {
+            pictureSources = sources;
+            const locations = [...new Set(unknown.map(picture => picture.where))];
+            pictureLocations.textContent = locations.length ? 'These pictures have no editable settings. Check the student preview before exporting. See ' + locations.join(', ') + '.' : '';
             picturesChecked.checked = false;
         }
         if (unknown.length && !picturesChecked.checked) {
@@ -509,10 +512,14 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
             if (format === 'json') {
                 const file = {format: 'myopenstem/worksheet', version: 2, worksheet: project};
                 requireSize(file);
+                // Local images became attachments after the first validation.
+                // Check the exact package with the reader, including its image
+                // count, combined base64 budget and rewritten prompt lengths.
+                await api('openWorksheet', file);
                 download(jsonFile(file), fileName + ' - TEACHER.worksheet.json');
                 return 'Editable teacher worksheet downloaded. Keep it private.';
             }
-            const {vershionPackage} = await import('./stemstudio-vershion.js?v=10');
+            const {vershionPackage} = await import('./stemstudio-vershion.js?v=11');
             const {file, notes} = await vershionPackage(project, root.dataset.worksheetPartLabel);
             requireSize(file);
             download(jsonFile(file), fileName + ' - TEACHER.parrot.json');

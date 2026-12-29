@@ -95,8 +95,9 @@ export function draftRecovery({byId, api, state, session, navigation, renderDraf
         combine.disabled = saveWording.disabled = wording.disabled = close.disabled = true;
         dialog.oncancel = event => event.preventDefault();
         try {
-            const {revision} = alreadySaved ? latest : await api('autosave', {draft, revision:latest.revision});
+            const {revision, document:stored} = alreadySaved ? latest : await api('autosave', {draft, revision:latest.revision});
             if (revision !== latest.revision + (alreadySaved ? 0 : 1)) throw new Error();
+            draft = stored ?? draft;
             if (JSON.stringify(draft.questions) === JSON.stringify(state.draft.questions)) {
                 draft.questions = state.draft.questions; // retain tab-only crop sources
             }
@@ -151,10 +152,10 @@ export function draftRecovery({byId, api, state, session, navigation, renderDraf
             const {draft: latest} = await api('load');
             if (ticket !== request || !dialog.open) return;
             if (!Number.isInteger(latest?.revision) || !Array.isArray(latest.document?.questions)) throw new Error();
-            const base = session.savedDraft();
-            const merged = combineDrafts(base, state.draft, latest.document);
+            const {base,local} = session.recoveryCopies();
+            const merged = combineDrafts(base, local, latest.document);
             if (!merged) {
-                const index = promptDifference(base,state.draft,latest.document);
+                const index = promptDifference(base,local,latest.document);
                 if (index>=0) return choosePrompt(latest,index);
                 explanation.textContent = 'These versions need a closer look. Open the saved draft in a new tab and copy over the edits you want to keep. This tab will keep your version.';
                 separate.hidden = false;
