@@ -120,7 +120,7 @@ export function formatPrompt(element, item, keyboard = false) {
         const block = /^(IMG|PRE|TABLE|OL|UL|DIV|P|H[1-6])$/;
         if (block.test(next?.nodeName) || block.test(prev?.nodeName) || !next || !prev) br.remove();
     }
-    addChoiceHints(element, keyboard);
+    addChoiceHints(element, keyboard ? 'word' : 'print');
     const headings = [...element.querySelectorAll('.question > strong, .question > b')]
         .filter(node => /^Part \d+$/.test(node.textContent.trim()));
     if (partCount(item) > 1 && headings.length === partCount(item) &&

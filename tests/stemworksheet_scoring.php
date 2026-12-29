@@ -92,6 +92,14 @@ $optional = stemWorksheetRenderItem($DBH, $conditional, 7, 0, true, 10, $overrid
 checkPaper($result['scores'] == [.5] && !$result['errors'] && $optional['parts'] === [] &&
     $optional['wholeScoreParts'] === 3 && str_contains($optional['html'], 'any 2 of 3'), 'Best-of scoring');
 
+checkPaper($optional['key'] === '1. 77231 · 2. 77232 · 3. 77233', 'One combined answer has no Part 1 prefix');
+$large = ['type' => 'conditional', 'description' => 'Fixture',
+    'control' => '$anstypes = "' . implode(',', array_fill(0, 101, 'number')) . '"' . "\n" . '$answer = 0',
+    'text' => 'Inputs ' . implode(' ', array_map(fn($i) => '$answerbox[' . $i . ']', range(0, 100)))];
+$largeItem = stemWorksheetContent(stemWorksheetRenderItem($DBH, $large, 7, 0, true, 10));
+checkPaper($largeItem['wholeScoreParts'] === 101 && substr_count($largeItem['html'], '__________') === 101,
+    'The part allocation limit does not apply to conditional input counts');
+
 $sheet = ['title' => 'Fixture', 'questions' => []];
 foreach ([$combined, $unheaded, $mixed, $optional, $equal, $unequal] as $i => $item) {
     $sheet['questions'][] = ['lines' => 2] + $item + stemWorksheetItem($i, 'PRIVATE_FIXTURE_MARKER', 10, 0, 7);
@@ -100,7 +108,7 @@ $saved = stemStudioValidateWorksheet($sheet);
 $reopened = stemStudioValidateWorksheet(json_decode(json_encode($saved), true));
 checkPaper($reopened == $saved, 'Private JSON round trip');
 foreach ([['wholeScoreParts' => 3, 'parts' => $override], ['wholeScoreParts' => 1],
-    ['wholeScoreParts' => 101], ['wholeScoreParts' => '3']] as $invalid) {
+    ['wholeScoreParts' => 1001], ['wholeScoreParts' => '3']] as $invalid) {
     try {
         stemWorksheetContent($invalid + $combined);
         throw new RuntimeException('Accepted invalid whole-score data');

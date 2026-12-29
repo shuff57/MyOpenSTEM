@@ -750,7 +750,7 @@ def assert_scoring(page):
         [os.getenv('PHP_BIN', 'php'), 'tests/stemworksheet_scoring.php', '--json'], cwd=ROOT))
     outputs = project(source)
     keys = [q['key'] for q in source['questions']]
-    private = re.compile(rb'7723[123]|PRIVATE_FIXTURE_MARKER|A: ALPHA|C: GAMMA')
+    private = re.compile(rb'7723[123]|PRIVATE_FIXTURE_MARKER|A: ALPHA|C: GAMMA|Manual grading')
     package = exchange(page, outputs['vershion'])
     assert sum('manual grading' in note for note in package['notes']) == 4
     records = package['file']['questionBanks'][0]['record']['bank']['questions']
@@ -758,11 +758,25 @@ def assert_scoring(page):
     for q in records[:4]:
         assert q['type'] == 'short-answer' and 'parts' not in q and 'choices' not in q
         assert q['worksheetWholeScoreParts'] == 3 and 'suggestedAnswer' in q
+        assert 'Manual grading required' in json.dumps(q['suggestedAnswer'])
         assert not private.search(json.dumps(q['stem']).encode())
     for i in (4, 5):
         assert [p['points'] for p in records[i]['parts']] == source['questions'][i]['parts']
-    assert json.dumps(records, ensure_ascii=False).count('≈ 3.3333') == 3
-    reopened = project(package['file'])
+    # Standard paper checks the tagged first paragraph against its exact
+    # point label. An approximation sign here would invalidate the file.
+    def labels(record):
+        first = [p['stem']['content'][0] for p in record['parts']]
+        assert all(block['worksheetPartPoints'] for block in first)
+        return [block['content'][0]['text'] for block in first]
+
+    assert labels(records[4]) == ['(3.3333 points)'] * 3
+    decimal = worksheet(dict(source['questions'][4], parts=[0.125, 1, 8.875]))
+    decimal_file = exchange(page, project(decimal)['vershion'])['file']
+    assert labels(decimal_file['questionBanks'][0]['record']['bank']['questions'][0]) == [
+        '(0.125 points)', '(1 point)', '(8.875 points)']
+    assert project(decimal_file)['print']['questions'][0]['parts'] == [0.125, 1, 8.875]
+    assert any('rounded' in note for note in package['notes'])
+    reopened = project(json.loads(json.dumps(package['file'], sort_keys=True)))
     again = exchange(page, reopened['vershion'])
     assert [q['type'] for q in again['file']['questionBanks'][0]['record']['bank']['questions']] == [
         q['type'] for q in records]
@@ -782,7 +796,7 @@ def assert_scoring(page):
             assert '60 pts total' in body and body.count('≈ 3.3333 pts') == 3 and body.count('3.3333') == 3
             pdf = page.pdf(prefer_css_page_size=True, print_background=True)
             printed = subprocess.check_output(['pdftotext', '-layout', '-', '-'], input=pdf)
-            assert printed.count(b'3.3333') == 3 and b'60 pts total' in printed
+            assert printed.count('≈ 3.3333 pts'.encode()) == 3 and b'60 pts total' in printed
             if mode == 'key':
                 assert body.count('One score for all parts') == 4
                 assert page.locator('.sheet-answer').all_text_contents() == ['Answer   ' + k for k in keys]
@@ -800,17 +814,32 @@ def assert_scoring(page):
             assert all(not private.search(archive.read(path)) for path in archive.namelist())
             doc = archive.read('word/document.xml')
             assert doc.count(b'(10 points)') == 6 and doc.count(b'<w:pBdr>') == 12
-            assert doc.count(b'Work for all parts') == 6 and b'type the letters here' in doc
+            assert doc.count(b'Work for all parts') == 6
+            assert (b'type the letters here' if data is outputs else b'Answer __________________') in doc
             assert len(re.findall(rb'(?<!_)_{10}(?!_)', doc)) == 17
             assert doc.count('≈ 3.3333 pts'.encode()) == doc.count(b'3.3333') == 3
             assert re.findall(rb'FIRST|SECOND|THIRD', doc) == [b'FIRST', b'SECOND', b'THIRD'] * 5
             assert re.findall(rb'ALPHA|BETA|GAMMA', doc) == [b'ALPHA', b'BETA', b'GAMMA']
 
-    # A shared table cannot be split into part records. The generated rounded
+    records[0]['suggestedAnswer']['content'][0]['content'][0]['text'] = 'Teacher edit'
+    assert project(package['file'])['key']['questions'][0]['key'] == 'Teacher edit\n' + keys[0]
+
+    # Desktop numbers complex lists, so the written key needs explicit letters.
+    mixed = source['questions'][2].copy()
+    mixed['html'] = mixed['html'].replace('<label>BETA</label>', '<p>BETA</p><p>CONTINUED</p>')
+    complex_file = exchange(page, project(worksheet(mixed))['vershion'])['file']
+    stem = complex_file['questionBanks'][0]['record']['bank']['questions'][0]['stem']
+    assert 'ordered-list' not in json.dumps(stem)
+    assert [p['content'][0]['text'] for p in stem['content'] if p['content'][0].get('text') in
+            ('A. ', 'B. ', 'CONTINUED', 'C. ')] == ['A. ', 'B. ', 'CONTINUED', 'C. ']
+    assert project(complex_file)['key']['questions'][0]['key'] == mixed['key']
+
+    # A shared table cannot be split into part records. The generated point
     # summary must come back as part values, never as additional prompt text.
     table = worksheet(dict(fixture()['questions'][0], points=10, parts=[3.3333] * 3,
                            key='Part 1. A\nPart 2. B\nPart 3. C'))
     packed = exchange(page, project(table)['vershion'])['file']
+    assert '≈' not in json.dumps(packed, ensure_ascii=False)
     item = project(packed)['print']['questions'][0]
     assert item['parts'] == [3.3333] * 3 and '3.3333' not in item['html']
 

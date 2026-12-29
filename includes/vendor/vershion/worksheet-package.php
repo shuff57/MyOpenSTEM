@@ -118,12 +118,8 @@ function vershionWorksheet(array $package): array {
                         if (!is_numeric($points)) throw new InvalidArgumentException(_('Check the verSHion part points.'));
                         $labels[] = sprintf(_('Part %d'), $i + 1) . ' (' . $points . ($points == 1 ? ' point)' : ' points)');
                     }
-                    $summary = implode(' · ', $labels);
-                    if (in_array($node['content'][0]['text'], [$summary, str_replace(' (', ' (≈ ', $summary)], true)) {
-                        $partPoints = $node['worksheetPointSummary'];
-                    } else {
-                        $body[] = $node;
-                    }
+                    if (implode(' · ', $labels) === $node['content'][0]['text']) $partPoints = $node['worksheetPointSummary'];
+                    else $body[] = $node;
                 } elseif (in_array($section, ['directions', 'context', 'ending'], true)) {
                     $html = vershionWorksheetDocument($node, $figures, $sheet['figures'], $unused, own: true);
                     if ($section === 'context') $context .= $html;
@@ -134,6 +130,17 @@ function vershionWorksheet(array $package): array {
             }
             $question['stem']['content'] = $body;
         }
+        $wholeScoreParts = $own && ($question['type'] ?? '') === 'short-answer'
+            ? ($question['worksheetWholeScoreParts'] ?? null) : null;
+        // Keep an edited teacher note. Only the exact generated instruction
+        // is redundant when we restore the one-score setting in Studio.
+        $note = $question['suggestedAnswer']['content'][0] ?? null;
+        if ($wholeScoreParts !== null && ($note['worksheetManualGrading'] ?? false) === true &&
+            ($note['type'] ?? '') === 'paragraph' && is_array($note['content'] ?? null) && count($note['content']) === 1 &&
+            ($note['content'][0]['type'] ?? '') === 'text' && ($note['content'][0]['text'] ?? '') ===
+                'Manual grading required. Use the original scoring rule for one overall score.') {
+            array_shift($question['suggestedAnswer']['content']);
+        }
         $render = vershionWorksheetQuestion($question, $figures, $sheet['figures'], $partPoints, $own);
         $sheet['questions'][] = [
             'id' => bin2hex(random_bytes(8)),
@@ -141,8 +148,7 @@ function vershionWorksheet(array $package): array {
             'heading' => $heading, 'context' => $context, 'space' => $own ? ($position['space'] ?? 'lines') : 'lines',
             'html' => $render['html'], 'key' => $render['key'],
             'choiceSets' => $render['choiceSets'],
-            ...($own && ($question['type'] ?? '') === 'short-answer' && isset($question['worksheetWholeScoreParts'])
-                ? ['wholeScoreParts' => $question['worksheetWholeScoreParts']] : []),
+            ...($wholeScoreParts !== null ? ['wholeScoreParts' => $wholeScoreParts] : []),
             'points' => $position['points'] ?? $question['points'] ?? ($partPoints ? array_sum($partPoints) : 1),
             'parts' => $partPoints, 'lines' => $position['workLines'] ?? 2, 'pageBreak' => $position['pageBreak'] ?? false,
         ];
@@ -170,11 +176,9 @@ function vershionWorksheetQuestion(array $question, array $media, ?array &$figur
                     throw new InvalidArgumentException(_('Open a verSHion worksheet with a single level of question parts.'));
                 }
                 $points = $part['points'] ?? null;
-                if ($own && is_numeric($points) && ($part['stem']['content'][0]['worksheetPartPoints'] ?? false) === true) {
-                    $label = $points . ($points == 1 ? ' point)' : ' points)');
-                    if (in_array($part['stem']['content'][0]['content'][0]['text'] ?? '', ['(' . $label, '(≈ ' . $label], true)) {
-                        array_shift($part['stem']['content']);
-                    }
+                if ($own && is_numeric($points) && ($part['stem']['content'][0]['worksheetPartPoints'] ?? false) === true &&
+                    ($part['stem']['content'][0]['content'][0]['text'] ?? '') === '(' . $points . ($points == 1 ? ' point)' : ' points)')) {
+                    array_shift($part['stem']['content']);
                 }
                 $render = vershionWorksheetQuestion($part, $media, $figures, $unused, $own);
                 if ($render['choiceSets']) $choiceSets[$index] = $render['choiceSets'][0];

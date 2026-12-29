@@ -152,7 +152,7 @@ function imageNode(node, media, figures) {
     return asset;
 }
 
-export function parrotWriter(figures, media, notes, where) {
+export function parrotWriter(figures, media, notes, where, writtenChoices = false) {
     const flattened = entry => {
         const parts = entry.content.filter(n => entry.type === 'table-cell' || !['ordered-list', 'bullet-list'].includes(n.type));
         let joined = parts.length > 1;
@@ -252,6 +252,16 @@ export function parrotWriter(figures, media, notes, where) {
                             return paragraph([{...text(label), worksheetLabel: true}, ...li.content[0].content]);
                         });
                         content.push({type: 'panel', worksheetList: list.listType, start: list.start || 1, content: items});
+                        return;
+                    }
+                    if (writtenChoices && node.parentElement?.matches('[role="group"], [role="radiogroup"]')) {
+                        // The desktop reader numbers complex lists. Keep each
+                        // letter with the blocks referenced by the written key.
+                        list.content.forEach((li, i) => {
+                            if (li.content[0]?.type !== 'paragraph') li.content.unshift(paragraph([]));
+                            li.content[0].content.unshift(text(listLabel((list.start || 1) + i, list.listType)));
+                            content.push(...li.content);
+                        });
                         return;
                     }
                     notes.add(where + ' has a complex lettered list. Check its numbering in verSHion.');

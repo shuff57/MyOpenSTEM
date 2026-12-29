@@ -103,7 +103,9 @@ function stemWorksheetContent(array $item): array {
         'context' => $context, 'html' => $html, 'issue' => $issue, 'key' => rtrim(str_replace(["\r\n", "\r"], "\n", $key), "\n")];
     if (isset($item['wholeScoreParts'])) {
         $count = $item['wholeScoreParts'];
-        if ($parts || !is_int($count) || $count < 2 || $count > 100) {
+        // Conditional inputs use the engine's 1000 slots per question,
+        // independently of the limit on explicit part allocations.
+        if ($parts || !is_int($count) || $count < 2 || $count > 1000) {
             throw new InvalidArgumentException(_('Invalid worksheet part count for a single score.'));
         }
         $clean['wholeScoreParts'] = $count;

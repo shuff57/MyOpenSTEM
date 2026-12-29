@@ -1,5 +1,5 @@
 import {addChoiceHints, numberedKeys, partCount, splitParts} from './stemworksheet-parts.js?v=6';
-import {answerDocument, checkPipeRows, fragmentOf, parrotWriter, text} from './stemworksheet-parrot-doc.js?v=7';
+import {answerDocument, checkPipeRows, fragmentOf, parrotWriter, text} from './stemworksheet-parrot-doc.js?v=8';
 
 // verSHion imports one bank and an exam in the same Test Parrot package.
 // The teacher-only file includes correct choices and suggested answers.
@@ -9,7 +9,7 @@ const groupSelector = '[role="radiogroup"], [role="group"]';
 // Ignore whitespace only when comparing a key with the visible options.
 const normalized = value => value.replace(/\s+/gu, '');
 const simpleMath = /^(?:\p{N}+|[\p{L}\p{N}]+\p{Sm}[\p{L}\p{N}]+)$/u;
-const pointLabel = (item, n) => (item.roundedParts ? '(≈ ' : '(') + n + (n === 1 ? ' point)' : ' points)');
+const pointLabel = n => '(' + n + (n === 1 ? ' point)' : ' points)');
 
 function choiceRecord(group, key, id, write, sets, reviewPictures) {
     if (!key || key === 'Teacher review') return null;
@@ -171,7 +171,7 @@ export async function vershionPackage(sheet, partLabel = 'Part %d', confirmSelec
     const directions = sheet.directionsHtml ? instructions(fragmentOf(sheet.directionsHtml)) : answerDocument(sheet.directions);
     const questions = sheet.questions.map((item, index) => {
         const where = 'Question ' + (index + 1);
-        const write = parrotWriter(sheet.figures, media, notes, where);
+        const write = parrotWriter(sheet.figures, media, notes, where, !!item.wholeScoreParts);
         const body = fragmentOf(item.html);
         if (body.querySelector('.worksheet-pinned')) {
             notes.add('Numbered spaces are embedded in their pictures. Keep the editable worksheet to reposition them.');
@@ -197,17 +197,19 @@ export async function vershionPackage(sheet, partLabel = 'Part %d', confirmSelec
         if (item.wholeScoreParts) {
             // A multipart record could assign independent credit. Keep every
             // prompt and blank together, even if just one part has choices.
-            addChoiceHints(body, true);
+            addChoiceHints(body, 'written');
             question = {id: item.id, type: 'short-answer', stem: write(body), worksheetWholeScoreParts: item.wholeScoreParts,
                 suggestedAnswer: answerDocument(item.key || 'Teacher review', where + ' answer')};
-            notes.add(where + ' needs manual grading in verSHion. Use the original scoring rule and the suggested answer for one overall score.');
+            const instruction = 'Manual grading required. Use the original scoring rule for one overall score.';
+            question.suggestedAnswer.content.unshift({type: 'paragraph', content: [text(instruction)], worksheetManualGrading: true});
+            notes.add(where + ' needs manual grading in verSHion. Use the original scoring rule for one overall score.');
         } else if (split && !split.parts.some(part => part.querySelector('img'))) {
             const parts = split.parts.map((part, i) => {
                 const record = answerRecord(part, keys[i] || '', item.id + '-part-' + (i + 1), write, notes, where,
                     {part: true, sets: item.choiceSets?.[i]});
                 if (item.parts.length) {
                     record.points = item.parts[i];
-                    record.stem.content.unshift({...answerDocument(pointLabel(item, record.points)).content[0], worksheetPartPoints: true});
+                    record.stem.content.unshift({...answerDocument(pointLabel(record.points)).content[0], worksheetPartPoints: true});
                 }
                 return record;
             });
@@ -229,7 +231,7 @@ export async function vershionPackage(sheet, partLabel = 'Part %d', confirmSelec
             question = answerRecord(body, key, item.id, write, notes, where, {sets: item.choiceSets?.[0], reviewPictures});
             if (count > 1) {
                 if (item.parts.length) {
-                    const summary = item.parts.map((p, i) => partLabel.replace('%d', i + 1) + ' ' + pointLabel(item, p)).join(' · ');
+                    const summary = item.parts.map((p, i) => partLabel.replace('%d', i + 1) + ' ' + pointLabel(p)).join(' · ');
                     lead.push({...answerDocument(summary).content[0], worksheetPointSummary: item.parts});
                 }
                 notes.add(where + ' stays together as one printable response. Check its part scoring in verSHion.');
@@ -245,6 +247,8 @@ export async function vershionPackage(sheet, partLabel = 'Part %d', confirmSelec
             question.type = 'fill-in-the-blank';
             delete question.suggestedAnswer;
         }
+        // The desktop reader checks generated point labels verbatim.
+        if (item.roundedParts) notes.add(where + ' has equal shares rounded to four decimal places. Use the question total.');
         if (!item.points) notes.add(where + ' is ungraded. Check its point value in verSHion.');
         if (question.type === 'matching') {
             notes.add('Older verSHion releases omit matching directions and put the choices in answer order. Print from Studio unless your verSHion build supports MyOpenSTEM worksheet layout.');

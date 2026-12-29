@@ -415,6 +415,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                 data.html = p.outerHTML.replaceAll('\n', '<br>');
                 data.key = '';
                 delete data.choiceSets;
+                delete data.wholeScoreParts;
                 data.issue = '';
                 delete data.diagram;
                 item.lines ||= 2;
