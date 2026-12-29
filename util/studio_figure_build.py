@@ -27,6 +27,11 @@ PATCHES = {
     'vershion-holdout.patch': ['math.rs', 'stats/scatter.rs'],
     'vershion-science.patch': ['chemistry/periodic.rs'],
     'figures/worksheet.patch': ['stats.rs', 'stats/scatter.rs', 'math.rs', 'science/chemistry.rs', 'mod.rs'],
+    'figures/diagnostics.patch': [
+        'chart.rs', 'stats/bar.rs', 'biology/actionpotential.rs', 'biology/energypyramid.rs',
+        'biology/soiltexture.rs', 'biology/cellcycle.rs', 'computing/tree_diagram.rs',
+        'computing/graph_diagram.rs', 'computing/logic_circuit.rs',
+    ],
 }
 
 
@@ -100,7 +105,12 @@ def cargo(dest, cache, image, *args, network=False, program='cargo'):
     home, target = cache / 'cargo', cache / 'target'
     for folder in (home, target):
         folder.mkdir(exist_ok=True)
+    if any((home / file).exists() for file in ['config', 'config.toml']):
+        raise ValueError('Use a dedicated figure cache without Cargo configuration overrides')
+    # Bind Cargo to the same rustc on PATH as the explicit version probe.
+    # Empty wrapper settings disable inherited build.rustc-*-wrapper entries.
     env = dict(CARGO_HOME=str(home), CARGO_TARGET_DIR=str(target), CARGO_BUILD_TARGET=TARGET, CARGO_BUILD_JOBS='1',
+               RUSTC='rustc', RUSTC_WRAPPER='', RUSTC_WORKSPACE_WRAPPER='', CARGO_ENCODED_RUSTFLAGS='',
                CARGO_PROFILE_DEV_DEBUG='0', CARGO_PROFILE_DEV_OPT_LEVEL='1',
                CARGO_PROFILE_DEV_INCREMENTAL='false', CARGO_PROFILE_DEV_STRIP='symbols',
                STUDIO_FIGURE_CONTRACT=provenance()['contract'])

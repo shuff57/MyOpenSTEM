@@ -79,7 +79,7 @@ CASES = [
      {'unloaded_length': '12 cm', 'loaded_length': '15 cm', 'no_load_label': 'Unloaded',
       'object_label': '3 N', 'extension': 25, 'show_extension': False, 'label_size': 'Large'},
      {'loaded_length': '18 cm', 'object_label': '6 N', 'extension': 50}),
-    ('doppler-effect', 'Wavefronts from two sources',
+    ('doppler-effect', 'Wavefronts for a source at rest and in motion with a fixed observer',
      {'source_speed': 170, 'direction': 'Left'}, {'direction': 'Right', 'frequency': 440}),
 ]
 
@@ -105,6 +105,22 @@ def save_draft(bridge, draft):
         assert f'{directory}{diagram["id"]}.png' in html
         assert diagram['alt'] in html and 'show_answers' not in html and 'params' not in html
     return result['draft']
+
+
+def reject_rows(page, key, valid, invalid):
+    details = page.locator('.studio-art details')
+    control = details.locator(f'[data-figure-setting="{key}"]')
+    board = page.locator('.studio-board img')
+    original, image = page.evaluate('state'), pixels(board)
+    for text in invalid:
+        control.fill(text)
+        details.get_by_text('Preview unavailable.', exact=False).wait_for()
+        assert page.evaluate('state') == original and pixels(board) == image
+        details.get_by_role('button', name='Apply figure changes').click()
+        details.get_by_text('Changes not applied.', exact=False).wait_for()
+        assert page.evaluate('state') == original and pixels(board) == image
+        details.get_by_role('button', name='Reset changes').click()
+        expect(control).to_have_value(valid)
 
 
 def exercise(page, bridge, saved, slug, alt, first, second):
@@ -230,19 +246,12 @@ def exercise(page, bridge, saved, slug, alt, first, second):
             else:
                 expect(control(key)).to_have_value(str(value))
 
-    if slug in ('bar-chart', 'scatterplot'):
-        # A valid row must not mask a bad row, even when the generator could
-        # return a partial chart. Exercise both web actions on the saved draft.
-        key, broken = ('data', 'Red, twelve\nBlue, 3') if slug == 'bar-chart' else ('pts', '6,8\n9,broken')
-        original = page.evaluate('state')
-        control(key).fill(broken)
-        details.get_by_text('Preview unavailable.', exact=False).wait_for()
-        assert page.evaluate('state') == original and pixels(board) == candidate
-        details.get_by_role('button', name='Apply figure changes').click()
-        details.get_by_text('Changes not applied.', exact=False).wait_for()
-        assert page.evaluate('state') == original and pixels(board) == candidate
-        details.get_by_role('button', name='Reset changes').click()
-        expect(control(key)).to_have_value(expected[key])
+    # A valid row must not mask a bad row, even when the generator could
+    # return a partial chart. Exercise both web actions on the saved draft.
+    if slug == 'bar-chart':
+        reject_rows(page, 'data', expected['data'], ['Red, twelve\nBlue, 3'])
+    if slug == 'scatterplot':
+        reject_rows(page, 'pts', expected['pts'], ['6,8\n9,broken', '6,8\n20,3'])
 
     # A newer file with an unknown setting must not replace the last saved art.
     bad = {'id': slug, 'params': {**expected, 'unrecognized_setting': True}}
@@ -390,6 +399,14 @@ def run(browser, process, output):
     legacy_titration(page, bridge)
     assert not errors, errors
     print('Legacy catalog IDs and both ways to clear titration guides passed')
+    page.evaluate('loadDraft', {'title': 'Residuals', 'questions': [{
+        'type': 'essay', 'points': 2, 'prompt': 'Explain the result.', 'rubric': 'Uses evidence | 2',
+        'diagram': {'id': LIBRARY['figureImages']['residual-plot'], 'source': 'residual-plot', 'alt': 'Residuals'},
+    }]})
+    page.get_by_text('Edit figure parameters', exact=True).click()
+    reject_rows(page, 'pts', CATALOG['residual-plot'][3]['pts'][3], ['1,2', '1,2\n1,3'])
+    assert not errors, errors
+    print('Invalid residual data left the saved image and draft unchanged')
 
 
 if __name__ == '__main__':

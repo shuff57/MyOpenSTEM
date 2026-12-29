@@ -142,7 +142,15 @@ fn render(id: &str, mode: &str) -> Result<(), String> {
         "direction-field" => figures::direction_field::validate(&p)?,
         "bar-chart" => figures::stats::studio_bar_data(p.s("data"))?,
         "scatterplot" => check_pairs(&figures::stats::scatter::point_rows(p.s("pts")))?,
-        "residual-plot" => check_pairs(p.s("pts"))?,
+        "residual-plot" => {
+            check_pairs(p.s("pts"))?;
+            let points = figures::data::pairs(p.s("pts"));
+            if figures::stats::scatter::fit(&points).is_none()
+                || !points.iter().any(|point| point.0 != points[0].0)
+            {
+                return Err("Residuals require at least two distinct x values".into());
+            }
+        }
         _ => {}
     }
     let svg = match mode {
@@ -153,11 +161,17 @@ fn render(id: &str, mode: &str) -> Result<(), String> {
             if report["status"] == "not_a_plot" {
                 return Err("Check the pairs and the axis ranges".into());
             }
+            if report["counts"]["skipped_manual_out_of_range"] != 0 {
+                return Err("Expand the axis ranges to include every point".into());
+            }
             svg
         }
         "render" | "preview" => (def.render)(&p),
         _ => return Err("Unknown mode".into()),
     };
+    if figures::chart::STUDIO_PLACEHOLDER.get() {
+        return Err("The figure only contains an editor diagnostic".into());
+    }
     figures::science::validate_output(id, &p, &svg)?;
     let measured_pair = id == "spring"
         && p.s("picture") == "Before and after"

@@ -13,6 +13,9 @@ function stemStudioRepairAxes(array $spec): ?array {
         $span=$p[$axis.'max']-$p[$axis.'min'];
         if ($span<=0 || $p[$axis.'step']<=0 || $span/$p[$axis.'step']>200) return null;
     }
+    // A worksheet specifying just axes must not inherit the picker's
+    // example scores. Keep any actual observations supplied by the source.
+    if (!array_key_exists('pts', $p)) $p['pts']='';
     return $spec;
 }
 
