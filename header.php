@@ -240,7 +240,9 @@ if (isset($placeinhead)) {
 if (strpos($placeinhead ?? '', 'assess2_min.js') !== false
 	&& !in_array($coursetheme ?? '', ['highcontrast.css', 'highcontrast_dark.css'], true)) {
 	echo '<link rel="stylesheet" type="text/css" href="'.$staticroot.'/assess2/stemwidgets.css?v='.filemtime(__DIR__.'/assess2/stemwidgets.css').'">';
-	echo '<script type="text/javascript" src="'.$staticroot.'/javascript/stemwidgets.js?v='.filemtime(__DIR__.'/javascript/stemwidgets.js').'"></script>';
+	echo '<script type="text/javascript" src="'.$staticroot.'/javascript/stemwidgets.js?v='.filemtime(__DIR__.'/javascript/stemwidgets.js').'"'
+        .' data-chem-js="'.$staticroot.'/javascript/stemchemistry.js?v='.filemtime(__DIR__.'/javascript/stemchemistry.js').'"'
+        .' data-chem-css="'.$staticroot.'/assess2/stemchemistry.css?v='.filemtime(__DIR__.'/assess2/stemchemistry.css').'"></script>';
 }
 $curdir = rtrim(dirname(__FILE__), '/\\');
 if (isset($CFG['GEN']['headerscriptinclude'])) {

@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 
 WIDTHS = (1280, 320)
 STYLES = ('imascore.css', 'myopenstem-theme.css', 'myopenstem-paper.css', 'myopenstem-frame.css',
-          'assess2/stemwidgets.css', 'assess2/vue-src/src/player.css')
+          'assess2/stemwidgets.css', 'assess2/vue-src/src/player.css', 'assess2/stemchemistry.css')
 
 
 def render(root, examples):
@@ -81,6 +81,8 @@ def mount(page, root, fixture, html, layout, case):
     assert fields.count() and fields.evaluate_all('els => els.every(e => e.getClientRects().length)'), case
     assert page.locator('.question input[type="text"]:not([value=""]), .question input:checked').count() == 0, case
     numbers = page.locator('.question input[type="text"][name^="qn"]').count()
+    if 'stem-chem' in html:
+        page.add_script_tag(path=root / 'javascript/stemchemistry.js')
     page.add_script_tag(path=root / 'javascript/stemwidgets.js')
     return fields, numbers
 
@@ -95,6 +97,9 @@ def question(page, root, fixture, html, prompt, layout, case):
         assert page.locator('.stem-responses .stem-entry[data-stem]').count() == numbers, case
         assert page.locator('.stem-entry-step').count() == 2 * numbers, case
         assert page.get_by_role('button', name='Clear selections').is_disabled(), case
+    if page.locator('.stem-chem[data-kind=piston]').count():
+        assert not page.locator('.stem-editor').is_visible(), case
+        page.locator('.sc-precision summary').click()
     for cls in widgets:
         widget = page.locator(f'.question div.{cls}[data-stem="1"]')
         assert widget.is_visible() and widget.locator('svg:visible, button:visible').count(), (case, cls)
@@ -102,6 +107,19 @@ def question(page, root, fixture, html, prompt, layout, case):
         page.set_viewport_size({'width': width, 'height': 900})
         check_width(page, case)
         assert page.locator('.question input[type="text"][name^="qn"]:visible').count() == numbers, case
+    if page.locator('.stem-chem[data-kind=balance]').count():
+        page.locator('.sc-term').nth(1).press('Space')
+        page.locator('.sc-counter button').nth(1).click()
+        assert fields.evaluate_all('els => els.map(e => e.value)') == ['', '1', ''], case
+    if page.locator('.stem-chem[data-kind=geometry]').count():
+        for counter in page.locator('.sc-counter').all():
+            counter.locator('button').nth(1).click()
+        assert page.locator('.sc-stick').count() == page.locator('.sc-lobe').count() == 1, case
+        assert fields.last.input_value() == '', case
+    if page.locator('.stem-chem[data-kind=piston]').count():
+        page.locator('.sc-surface').press('ArrowUp')
+        assert fields.input_value() == '0.01', case
+        assert page.locator('.stem-editor').is_visible(), case
     if page.locator('.stem-responses').count():
         entry = page.locator('.stem-entry[data-mode=probability]')
         field = entry.locator('input.text')

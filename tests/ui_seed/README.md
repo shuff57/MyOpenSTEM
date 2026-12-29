@@ -97,6 +97,7 @@ python3 tests/ui_seed/distributions.py
 python3 tests/ui_seed/worksheets.py
 python3 tests/ui_seed/intervals.py
 python3 tests/ui_seed/simulations.py
+python3 tests/ui_seed/chemistry.py
 ```
 
 The second check covers curve shading, test tails, number lines, intervals, scatter plots, residuals
@@ -106,6 +107,10 @@ fine steps and zoom, linked curves, restoring a response and comparing repeated 
 The simulations check covers student-selected distributions, linked fields, sample size,
 predictions and experimental runs, probability tables, overlapping marks, relabeled outcomes,
 observations, histograms, and refitting a line. It checks that exploration leaves graded fields intact.
+The chemistry check exercises lazy loading, atom and charge counts, shuffled options, molecular rotation,
+pressure and volume inputs, locked and restored responses and ordinary-field fallback. The three
+[chemistry examples](../../authoring/guides/chemistry.md) also run in the authoring example tests.
+
 Run `python3 tests/authoring_tools.py` to check splitting and brief generation.
 Add `--engine` with the same `ENGINE` and `CHECK_IMAGE` used by `authoring/tools/check.sh` to
 test the PHP grader and the library export.

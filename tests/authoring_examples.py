@@ -1,4 +1,4 @@
-"""Check the public statistics examples. Optionally grade them or open local browser previews."""
+"""Check the public authoring examples. Optionally grade them or open local browser previews."""
 import argparse
 import re
 import subprocess
@@ -16,7 +16,7 @@ FORMATS = {'number': 'Number', 'multans': 'Select all that apply', 'multipart': 
 
 # Only fill in the context the writer supplies. Keep the named guide blocks intact.
 SETUP = {
-    'response-tools': '',
+    'response-tools': '', 'balance': '', 'geometry': '', 'piston': '',
     'statistic': '$tailIndex = 1\n$mean = 103\n$mu0 = 100\n$n = 25\n$sigma = 10',
     'df': '$anstypes = array("number","number")\n$answer = array(15,1.753)\n$abstolerance = array(0.5,0.0005)',
     'planning': '$anstypes = array("number")\n$level = 95\n$sigma = 10\n$goal = 2',
@@ -66,13 +66,14 @@ def teacher_examples():
 
 def writer_examples():
     blocks = {'control': {}, 'qtext': {}}
-    for filename in ('simulations.md', 'distributions.md', 'answer-controls.md'):
+    for filename in ('simulations.md', 'distributions.md', 'answer-controls.md', 'chemistry.md'):
         guide = (GUIDES / filename).read_text(encoding='utf-8')
         for field, name, code in re.findall(r'^```(control|qtext) ([a-z-]+)\n(.*?)\n```$', guide, re.M | re.S):
             assert name not in blocks[field], (filename, name, field)
             blocks[field][name] = code
     assert blocks['qtext'].keys() == SETUP.keys()
-    assert blocks['control'].keys() == {'statistic', 'planning', 'counts', 'sampling', 'grouped', 'link', 'coverage', 'response-tools'}
+    assert blocks['control'].keys() == {'statistic', 'planning', 'counts', 'sampling', 'grouped', 'link', 'coverage', 'response-tools',
+                                         'balance', 'geometry', 'piston'}
     for name, setup in SETUP.items():
         control = setup + '\n' + blocks['control'].get(name, '')
         yield 'writer-' + name, 'multipart', control, blocks['qtext'][name]
@@ -107,6 +108,9 @@ def check_markup(name, qtype, control, prompt):
     assert re.findall(r'\$answerbox(?:\[\d+\])?', prompt) == expected, name
     # Missing attributes can turn a graph back into plain fields while scoring still works.
     selectors = {
+        'balance': "div[@class='stem-chem'][@data-kind='balance'][@data-equation]",
+        'geometry': "div[@class='stem-chem'][@data-kind='geometry'][@data-model='build']",
+        'piston': "div[@class='stem-chem'][@data-kind='piston']/div[@class='stem-axis'][@data-step]",
         'response-tools': "div[@class='stem-responses']/p/span[@class='stem-entry'][@data-mode='probability']",
         'interval': "div[@class='stem-interval'][@data-step]",
         'estimate': "div[@class='stem-interval'][@data-mode='estimate']",
@@ -192,6 +196,9 @@ def grade(examples):
         subprocess.run(['sh', ROOT / 'authoring/tools/check.sh', work, '--blind'], check=True)
         keys = (work / 'review/keys.txt').read_text(encoding='utf-8')
         check_teacher_results(keys)
+        for name, expected in [('balance', [2, 1, 2]), ('geometry', [3, 1, 4]), ('piston', [3])]:
+            assert [float(row.split('|')[-1]) for row in keys.splitlines()
+                    if row.startswith('writer-' + name + '|')] == expected
         assert [float(line.split('|')[-1]) for line in keys.splitlines()
                 if line.startswith('guided|')] == [4, 3, 2, 1]
 
@@ -205,7 +212,7 @@ if __name__ == '__main__':
     guided_example()
     for example in examples:
         check_markup(*example)
-    print(f'Checked {len(examples)} statistics guide examples', flush=True)
+    print(f'Checked {len(examples)} authoring guide examples', flush=True)
     if args.engine:
         grade(examples)
     if args.browser:
