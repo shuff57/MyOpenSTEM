@@ -7,7 +7,7 @@ Open **Assessment studio → Build assignment**. Choose **Write a question** for
 - On a laptop, use **Find by number or words** above the question list. On a phone, open **Questions** first. A title, words from a prompt, a part’s wording or a position such as `#5` can locate a question. Press Enter to open a match. The arrow keys, Home and End also navigate the list.
 - Choosing a question moves focus to its prompt. The arrows next to the position move between questions. Choose **Edit all on one page** to scan the whole draft. Imported drafts and figure activities can start in this view so their review information stays together.
 - Use **Move up** or **Move down** under a question or part. For a longer draft, select a question and choose **Move #…** in the question list. Enter its new position and choose **Move question**. The list also supports dragging.
-- **Undo** and **Redo** work on changes within this tab, including moves and removals. They retain up to 40 changes, fewer for large drafts. Opening a fresh copy starts a new history. A reload cannot bring back a local file selected for cropping.
+- **Undo** and **Redo** work on changes within this tab, including moves and removals. After a move, Ctrl+Z or Command+Z undoes it and Ctrl+Shift+Z or Command+Shift+Z redoes it. While typing, these shortcuts edit the text in that field. The draft retains up to 40 changes, fewer for large drafts. Opening a fresh copy starts a new history. A reload cannot bring back a local file selected for cropping.
 
 ## Check what students see
 

@@ -297,7 +297,11 @@
 
 @media (max-height: 450px) {
     #studio-question-nav { position: static; }
-    #studio-draft-actions:has(#studio-save-warning:not([hidden])) { position: static; }
+    #studio-save-warning { flex-wrap: nowrap; font-size: .85rem; line-height: 1.3; }
+    #studio-draft-actions:has(#studio-save-warning:not([hidden])) #studio-sync { flex: 0 0 auto; }
+    #studio-draft-actions:has(#studio-save-warning:not([hidden])) :is(#studio-save-draft:disabled,#studio-check:disabled) {
+        display: none;
+    }
 }
 
 /* Check results are separate from whether the teacher's changes are saved. */

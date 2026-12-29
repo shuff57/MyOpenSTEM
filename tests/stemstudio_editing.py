@@ -146,6 +146,9 @@ def keyboard(browser, html):
     expect(preview.get_by_role('img', name='A line with a triangle.')).to_be_visible()
     expect(preview).to_contain_text('Slope triangle?')
     expect(preview).not_to_contain_text('seeds')
+    for key in ['Tab'] * 5 + ['Shift+Tab'] * 5:
+        press(key)
+        assert preview.evaluate('(dialog)=>document.hasFocus() && dialog.contains(document.activeElement)')
     press('Escape')
     focused(page, prompt)
     tab_to(page, cards.nth(4).get_by_role('button', name='Move up', exact=True))
@@ -366,6 +369,11 @@ def recovery(browser, html):
     focused(page, p('#studio-review-draft'))
     expect(save).to_be_disabled()
     expect(p('#studio-check')).to_be_disabled()
+    page.set_viewport_size({'width':390, 'height':410})
+    prompt.tap()
+    focused(page, prompt)
+    expect(p('#studio-review-draft')).to_be_in_viewport(ratio=1)
+    page.set_viewport_size({'width':390, 'height':844})
     p('#studio-review-draft').tap()
     expect(p('#studio-open-saved')).to_be_visible()
     expect(choose).to_be_hidden()
@@ -520,6 +528,41 @@ def repeat(browser, html):
         studio.close()
 
 
+def shortcuts(browser, html):
+    studio = Studio(browser, html, 1280)
+    page = studio.open()
+    press = page.keyboard.press
+    p = page.locator
+    cards = p(CARDS)
+    tab_to(page, p('#studio-find'))
+    page.keyboard.type('#5')
+    press('Enter')
+    tab_to(page, cards.nth(4).get_by_role('button', name='Move up', exact=True))
+    press('Enter')
+    moved = cards.nth(3).locator('[data-prompt]')
+    focused(page, moved)
+    for redo in ('Control+Shift+z', 'Control+y'):
+        press('Control+z')
+        focused(page, cards.nth(4).locator('[data-prompt]'))
+        expect(p('#studio-position')).to_have_text('5 of 8')
+        press(redo)
+        focused(page, moved)
+        expect(p('#studio-position')).to_have_text('4 of 8')
+    # Native undo and redo still belong to an edited field, even if its text
+    # matches the old value again. They must not move the question.
+    press('End')
+    page.keyboard.type('?')
+    press('Control+z')
+    expect(moved).to_have_value('Slope triangle')
+    press('Control+y')
+    expect(moved).to_have_value('Slope triangle?')
+    focused(page, moved)
+    press('Control+s')
+    expect(p('#studio-sync')).to_have_text('Saved')
+    assert studio.document['questions'][3]['prompt'] == 'Slope triangle?'
+    studio.close()
+
+
 def stale_preview(browser, html):
     studio = Studio(browser, html, 1280)
     held = []
@@ -568,6 +611,6 @@ def last_question(browser, html):
 if __name__ == '__main__':
     html = page_html().replace(b'</head>', b'<link rel="stylesheet" href="/course/stemstudio-draft.css"></head>')
     with sync_playwright() as pw, pw.chromium.launch() as browser:
-        for test in (keyboard, touch, checks, recovery, long_draft, repeat, stale_preview, last_question):
+        for test in (keyboard, touch, checks, recovery, long_draft, repeat, shortcuts, stale_preview, last_question):
             test(browser, html)
             print(test.__name__, 'passed')
