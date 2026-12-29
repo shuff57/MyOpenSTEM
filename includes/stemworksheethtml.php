@@ -191,6 +191,12 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
             $node->parentNode->replaceChild($table, $node);
         }
     }
+    // A graph conversion also strips roles and event handlers. Check the
+    // original drawing, including each embed, while those are still visible.
+    $drawing = '//*[' . sprintf($class, ' drawcanvas ') . ']';
+    if ($xp->query($drawing . '/descendant-or-self::*[@role or @contenteditable or @tabindex or @*[starts-with(name(),"on")]]')->length) {
+        return stemWorksheetUnavailable();
+    }
     // Converting an embed discards its source visibility attributes. Convert
     // only after removing hidden content and only for native engine output.
     if ($native) {
@@ -211,10 +217,9 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
             $button->parentNode->removeChild($button);
         }
     }
-    foreach ($xp->query('//*[' . sprintf($class, ' drawcanvas ') . ']') as $element) {
+    foreach ($xp->query($drawing) as $element) {
         $background = $element->getElementsByTagName('img')->item(0);
         if ($element->tagName !== 'div' || $element->getAttribute('class') !== 'drawcanvas' ||
-            $xp->query('descendant-or-self::*[@role or @contenteditable or @tabindex or @*[starts-with(name(),"on")]]', $element)->length ||
             $xp->query('.//*[not(self::div or self::span or self::img or self::canvas or self::embed)]', $element)->length ||
             $xp->query('.//text()[normalize-space()]', $element)->length ||
             $element->getElementsByTagName('img')->length > 1 ||

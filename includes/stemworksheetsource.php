@@ -5,7 +5,7 @@
 // A select-all key normally lists the correct options without letters. Taking
 // plain text first can drop an entire picture-only answer. Compare each option
 // with the rendered order, including its image sources but never its alt text.
-function stemWorksheetPictureKey(DOMXPath $xp, int $index, string $answer): ?string {
+function stemWorksheetPictureKey(DOMXPath $xp, int $index, string $answer, bool $custom): ?string {
     $id = 1000 + $index;
     $selector = $index === 0 ? '@id="qnwrap0" or @id="qnwrap1000"' : '@id="qnwrap' . $id . '"';
     $groups = $xp->query('//*[' . $selector . '][@role="group" or @role="radiogroup"][.//img]');
@@ -38,9 +38,16 @@ function stemWorksheetPictureKey(DOMXPath $xp, int $index, string $answer): ?str
         // The engine prefixes a single-choice key with its printed letter.
         // A different option may itself begin with that same literal text.
         if ((!$multiple || !$matches) && preg_match('/^([A-Z]):\s*(.*)$/s', $row, $letter)) {
-            $key = $signature($letter[2]);
+            $short = $signature($letter[2]);
             $option = ord($letter[1]) - 65;
-            $matches = $key !== null && ($labels[$option] ?? null) === $key ? [$option] : [];
+            $prefixed = $short !== null && ($labels[$option] ?? null) === $short ? [$option] : [];
+            // An author's $showanswer can be an option itself instead of
+            // the engine's prefixed representation of a different option.
+            if ($custom && $matches && $prefixed && $matches !== $prefixed) return _('Teacher review');
+            if (!$custom || !$matches) {
+                $matches = $prefixed;
+                $key = $short;
+            }
         }
         if (count($matches) !== 1 || $key === [[], '']) return _('Teacher review');
         $keys[] = rtrim(chr(65 + $matches[0]) . ': ' . ($key[0] ? '[Figure] ' : '') . $key[1]);
@@ -48,7 +55,7 @@ function stemWorksheetPictureKey(DOMXPath $xp, int $index, string $answer): ?str
     return rtrim(implode("\n", $keys));
 }
 
-function stemWorksheetAnswer(array $answers, string $control, string $prompt = ''): string {
+function stemWorksheetAnswer(array $answers, string $control, string $prompt = '', string $otherCode = ''): string {
     if (str_contains($control, '$grid = "-10,10,-10,10,1,1,440,440"') &&
         preg_match('/^\$answers = (\[.*\])$/m', $control, $match)) {
         $objects = json_decode($match[1], true);
@@ -58,10 +65,11 @@ function stemWorksheetAnswer(array $answers, string $control, string $prompt = '
     }
     $parts = [];
     $pictures = str_contains($prompt, '<img') && str_contains($prompt, 'qnwrap') ? new DOMXPath(stemWorksheetDom($prompt)) : null;
+    $custom = $pictures && preg_match('/\$showanswer\b/', $control . "\n" . $otherCode);
     foreach (array_values($answers) as $i => $answer) {
         if (is_array($answer)) $answer = implode(' / ', array_filter($answer, 'is_scalar'));
         $text = is_scalar($answer) ? (string)$answer : '';
-        $pictureKey = $pictures ? stemWorksheetPictureKey($pictures, $i, $text) : null;
+        $pictureKey = $pictures ? stemWorksheetPictureKey($pictures, $i, $text, $custom) : null;
         if ($pictureKey !== null || preg_match('~<img\b~i', $text)) {
             $parts[] = sprintf(_('Part %d'), $i + 1) . '. ' . ($pictureKey ?? _('Teacher review'));
             continue;
@@ -136,7 +144,8 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
     if (str_contains($html, 'worksheet-missing-figure')) $issue = 'figure';
     if (trim(str_replace('_', '', stemStudioPlain($html))) === '' && !str_contains($html, '<img')) $issue = 'preview';
     return ['html' => $html, 'parts' => $parts, 'points' => $points, 'issue' => $issue,
-        'key' => $issue || !empty($key['errors']) ? '' : stemWorksheetAnswer((array)($key['jsparams']['ans'] ?? []), $control, $raw),
+        'key' => $issue || !empty($key['errors']) ? '' : stemWorksheetAnswer((array)($key['jsparams']['ans'] ?? []),
+            $control, $raw, ($source['qcontrol'] ?? '') . "\n" . ($source['answer'] ?? '')),
         'lines' => match ($type) {
             'essay' => 6, 'choices', 'multans', 'matching', 'draw', 'string' => 0,
             'multipart', 'conditional' => 0,
