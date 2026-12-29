@@ -44,9 +44,13 @@ function stemWorksheetContent(array $item): array {
     if (str_contains($html, 'worksheet-missing-figure')) $issue = 'figure';
     if (str_contains($html, 'worksheet-unsupported')) $issue = 'interactive';
     if (trim(str_replace('_', '', stemStudioPlain($html))) === '' && !str_contains($html, '<img')) $issue = $issue ?: 'preview';
+    // Keys can contain code samples. Validate the same size limit as other
+    // fields, without trimming significant spaces at the start of a line.
+    $key = $item['key'] ?? '';
+    stemStudioText($key, 10000);
     $clean = ['qid' => (int)($item['qid'] ?? 0), 'seed' => (int)($item['seed'] ?? 0),
         'title' => stemStudioText($item['title'] ?? '', 254), 'points' => $points, 'parts' => array_values($parts),
-        'context' => $context, 'html' => $html, 'issue' => $issue, 'key' => stemStudioText($item['key'] ?? '', 10000)];
+        'context' => $context, 'html' => $html, 'issue' => $issue, 'key' => rtrim(str_replace(["\r\n", "\r"], "\n", $key), "\n")];
     if ($diagram && str_contains($html, '<img')) $clean['diagram'] = $diagram;
     return $clean;
 }

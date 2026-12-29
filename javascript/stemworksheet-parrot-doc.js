@@ -3,7 +3,16 @@
 const mark = {B: 'bold', STRONG: 'bold', EM: 'italic', I: 'italic', SUB: 'subscript', SUP: 'superscript',
     CODE: 'inline-code', KBD: 'inline-code', SAMP: 'inline-code', S: 'strike', U: 'underline'};
 const paragraph = content => ({type: 'paragraph', content});
-const text = (value, marks = []) => marks.length ? {type: 'text', text: value, marks} : {type: 'text', text: value};
+export function text(value, marks = []) {
+    const node = {type: 'text', text: value};
+    if (marks.length) node.marks = marks;
+    // The desktop reader treats paired dollars and stars as markup.
+    if (!marks.includes('inline-code') && /[$*]/.test(value)) {
+        node.text = value.replace(/[$*]/g, '\\$&');
+        node.worksheetEscaped = true;
+    }
+    return node;
+}
 
 export function fragmentOf(html) {
     const template = document.createElement('template');
@@ -11,17 +20,43 @@ export function fragmentOf(html) {
     return template.content;
 }
 
-function tokens(value, marks = []) {
+function tokens(value, marks = [], keepWhitespace = false) {
     if (marks.includes('inline-code')) return [text(value, marks)];
     return value.split(/(\\\(.+?\\\)|\\\[.+?\\\])/su).filter(Boolean).map(token => {
         if (token.startsWith('\\(') && token.endsWith('\\)')) return {type: 'inline-math', source: token.slice(2, -2)};
         if (token.startsWith('\\[') && token.endsWith('\\]')) return {type: 'display-math', source: token.slice(2, -2)};
-        return text(token.replace(/\s+/gu, ' '), marks);
+        return text(keepWhitespace ? token : token.replace(/\s+/gu, ' '), marks);
     });
 }
 
 export function answerDocument(value) {
-    return {type: 'document', content: value.split(/\r?\n/).map(line => paragraph(tokens(line)))};
+    return {type: 'document', content: value ? value.split(/\r?\n/).map(line => paragraph(tokens(line, [], true))) : []};
+}
+
+// verSHion flattens tables to pipe-delimited rows, replacing pipes in cell
+// content with slashes. Its equation parser accepts the TeX bar commands.
+function protectTable(node, where) {
+    if (node.text?.includes('|') || node.source?.includes('|') && /\\(?:begin|verb|text|operatorname)\b/.test(node.source)) {
+        throw new Error(where + ' has a vertical bar in a table that verSHion would change. Use the editable worksheet or move it outside the table.');
+    }
+    if (node.source?.includes('|')) {
+        node.source = node.source.replace(/\\\||\|\||\|/g, (bar, offset, source) =>
+            (bar === '|' ? '\\vert' : '\\Vert') + (/[A-Za-z]/.test(source[offset + bar.length] || '') ? '{}' : ''));
+    }
+    for (const child of node.content || []) protectTable(child, where);
+}
+
+function listLabel(index, kind) {
+    let s = '';
+    if (kind.toLowerCase() === 'a') {
+        for (let i = index; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s;
+    } else {
+        for (const [n, token] of [[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],
+            [40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']]) {
+            while (index >= n) { s += token; index -= n; }
+        }
+    }
+    return (kind === kind.toLowerCase() ? s.toLowerCase() : s) + '. ';
 }
 
 function imageNode(node, media, figures) {
@@ -36,7 +71,7 @@ function imageNode(node, media, figures) {
     return asset;
 }
 
-export function parrotWriter(figures, media, notes) {
+export function parrotWriter(figures, media, notes, where) {
     function blocks(element) {
         const content = [];
         let line = [];
@@ -57,6 +92,7 @@ export function parrotWriter(figures, media, notes) {
                 return;
             }
             const tag = node.tagName;
+            if (tag === 'U') notes.add(where + ' has underlined text. Check its emphasis in verSHion.');
             if (tag === 'BR') {
                 if (line.at(-1)?.type === 'hard-break') flush();
                 else if (line.length) line.push({type: 'hard-break'});
@@ -77,6 +113,9 @@ export function parrotWriter(figures, media, notes) {
                 if (node.querySelector('img, table')) throw new Error('Move pictures or tables outside the code block for verSHion.');
                 const code = node.cloneNode(true);
                 for (const br of code.querySelectorAll('br')) br.replaceWith('\n');
+                if (node.closest('td, th, li') && code.textContent.includes('\n')) {
+                    throw new Error(where + ' has multiline code inside a table or list. Move it outside for verSHion.');
+                }
                 const lines = code.textContent.split('\n').flatMap((s, i) =>
                     [...(i ? [{type: 'hard-break'}] : []), text(s, ['inline-code'])]);
                 content.push({type: 'code-block', content: lines});
@@ -86,7 +125,7 @@ export function parrotWriter(figures, media, notes) {
                 flush();
                 if (node.caption) content.push(...blocks(node.caption));
                 if (node.querySelector('table, [rowspan], [colspan]')) {
-                    notes.add('Check merged or nested table cells after importing into verSHion.');
+                    notes.add(where + ' has merged or nested table cells. Check the result in verSHion.');
                 }
                 const rows = Array.from(node.rows, row => {
                     const cells = Array.from(row.cells, cell => ({
@@ -95,7 +134,9 @@ export function parrotWriter(figures, media, notes) {
                     }));
                     return {type: 'table-row', header: cells.every(cell => cell.header), content: cells};
                 });
-                content.push({type: 'table', content: rows});
+                const table = {type: 'table', content: rows};
+                protectTable(table, where);
+                content.push(table);
                 return;
             }
             if (tag === 'OL' || tag === 'UL') {
@@ -104,6 +145,19 @@ export function parrotWriter(figures, media, notes) {
                     content: Array.from(node.children, li => ({type: 'list-item', content: blocks(li)}))};
                 if (tag === 'OL' && node.type) list.listType = node.type;
                 if (node.start > 1) list.start = node.start;
+                if (/^[aAiI]$/.test(list.listType || '')) {
+                    if (list.content.every(li => li.content.length === 1 && li.content[0].type === 'paragraph')) {
+                        // The desktop parser numbers every ordered list. Put
+                        // custom labels in visible text and restore on reopen.
+                        const items = list.content.map((li, i) => {
+                            const label = listLabel((list.start || 1) + i, list.listType);
+                            return paragraph([{...text(label), worksheetLabel: true}, ...li.content[0].content]);
+                        });
+                        content.push({type: 'panel', worksheetList: list.listType, start: list.start || 1, content: items});
+                        return;
+                    }
+                    notes.add(where + ' has a complex lettered list. Check its numbering in verSHion.');
+                }
                 content.push(list);
                 return;
             }
@@ -123,5 +177,10 @@ export function parrotWriter(figures, media, notes) {
         flush();
         return content;
     }
-    return element => ({type: 'document', content: blocks(element)});
+    return element => {
+        if (element.querySelector('td br, th br, li br, td p + p, th p + p, li p + p')) {
+            notes.add(where + ' uses line breaks in cells or lists. verSHion joins those lines.');
+        }
+        return {type: 'document', content: blocks(element)};
+    };
 }
