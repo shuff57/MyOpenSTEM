@@ -37,6 +37,28 @@ function ins(string $table, array $row): int {
     return (int)$DBH->lastInsertId();
 }
 
+// A partial rerun must never make an earlier assignment or question invisible.
+// Preserve a teacher's ordering. An edited block structure needs manual review.
+function reviewOrder(array $wanted, $previous): array {
+    if (!is_array($previous)) {
+        throw new RuntimeException('HOLD: invalid or edited review order');
+    }
+    $old = [];
+    foreach ($previous as $id) {
+        if ((!is_string($id) && !is_int($id)) || !ctype_digit((string)$id) || (int)$id <= 0) {
+            throw new RuntimeException('HOLD: cannot overwrite an edited review block');
+        }
+        $old[] = (int)$id;
+    }
+    if (array_diff($old, $wanted) || count($old) !== count(array_unique($old))) {
+        throw new RuntimeException('HOLD: would hide an existing review item, supply the complete set or start a fresh stack');
+    }
+    if ($old === array_values(array_intersect($wanted, $old))) {
+        return $wanted;
+    }
+    return array_merge($old, array_diff($wanted, $old));
+}
+
 $chapterLabel = seedChapterLabel($book);
 $courseName = "{$book['book']} - $chapterLabel review";
 $pw = trim((string)fgets(STDIN));
@@ -50,6 +72,8 @@ $owner = (int)one('SELECT id FROM imas_users WHERE SID=?', ['reviewer']);
 if (!$owner) {
     $owner = ins('imas_users', ['SID' => 'reviewer', 'password' => password_hash($pw, PASSWORD_DEFAULT), 'rights' => 40,
         'FirstName' => 'Review', 'LastName' => 'Teacher', 'email' => 'reviewer@example.invalid']);
+} elseif ($managed && !password_verify($pw, (string)one('SELECT password FROM imas_users WHERE id=?', [$owner]))) {
+    throw new RuntimeException('HOLD: reviewer account does not belong to this private stack');
 }
 $cid = (int)one('SELECT id FROM imas_courses WHERE name=? AND ownerid=?', [$courseName, $owner]);
 if (!$cid) {
@@ -59,6 +83,8 @@ if (!$cid) {
         'jsondata' => '', 'level' => '', 'UIver' => 2]);
     ins('imas_teachers', ['userid' => $owner, 'courseid' => $cid]);
     ins('imas_gbscheme', ['courseid' => $cid, 'useweights' => 0, 'orderby' => 0, 'defgbmode' => gbmodeDefault(), 'usersort' => 0]);
+} elseif ($managed && one('SELECT available FROM imas_courses WHERE id=?', [$cid])) {
+    throw new RuntimeException('HOLD: existing course is not private');
 }
 
 function library(string $name, int $parent, int $owner): int {
@@ -131,9 +157,21 @@ foreach ($sets as $name => $qsids) {
         $order[] = (int)one('SELECT id FROM imas_questions WHERE assessmentid=? AND questionsetid=?', [$aid, $qsid])
             ?: ins('imas_questions', ['assessmentid' => $aid, 'questionsetid' => $qsid, 'category' => '0', 'showhints' => -1]);
     }
+    $points = 10 * count($order);
+    if ($managed) {
+        $saved = (string)one('SELECT itemorder FROM imas_assessments WHERE id=?', [$aid]);
+        $prior = $saved === '' ? [] : explode(',', $saved);
+        $order = reviewOrder($order, $prior);
+        $points = (float)one('SELECT ptsposs FROM imas_assessments WHERE id=?', [$aid])
+            + (count($order) - count($prior)) * (float)one('SELECT defpoints FROM imas_assessments WHERE id=?', [$aid]);
+    }
     $DBH->prepare('UPDATE imas_assessments SET itemorder=?, ptsposs=? WHERE id=?')
-        ->execute([implode(',', $order), 10 * count($order), $aid]);
+        ->execute([implode(',', $order), $points, $aid]);
     $items[] = (int)one("SELECT id FROM imas_items WHERE courseid=? AND itemtype='Assessment' AND typeid=?", [$cid, $aid]);
+}
+if ($managed) {
+    $prior = unserialize((string)one('SELECT itemorder FROM imas_courses WHERE id=?', [$cid]), ['allowed_classes' => false]);
+    $items = reviewOrder($items, $prior);
 }
 $DBH->prepare('UPDATE imas_courses SET itemorder=? WHERE id=?')->execute([serialize($items), $cid]);
 if ($managed) {
@@ -143,7 +181,8 @@ if ($managed) {
     flush();
     if (!hash_equals((string)getenv('STEM_PREFLIGHT_INPUT'), trim((string)fgets(STDIN)))) {
         $DBH->rollBack();
-        throw new RuntimeException('HOLD: review inputs changed during seeding');
+        fwrite(STDERR, "HOLD: review inputs changed, transaction rolled back\n");
+        exit(1);
     }
     $DBH->commit();
 }

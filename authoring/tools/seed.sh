@@ -9,8 +9,9 @@ here=$(cd "$(dirname "$0")" && pwd)
 work=$(cd "$1" && pwd)
 receipt=$(python3 "$here/preflight.py" --work "$work" --stage seed --receipt)
 if [ "$receipt" != unmanaged ]; then
-    exec python3 "$here/seed_review.py" "$work"
+    exec python3 "$here/seed_review.py" "$@"
 fi
+[ "$#" = 1 ] || { echo 'Only signed chapter samples may be reviewed together.' >&2; exit 1; }
 app=${REVIEW_APP:?set REVIEW_APP to the app container of your review stack}
 pw="$HOME/.cache/question-review/password"
 [ -s "$pw" ] || (umask 077; mkdir -p "$(dirname "$pw")"; openssl rand -hex 12 > "$pw")

@@ -1,0 +1,153 @@
+"""Offline, disposable local integration test of the guarded seed path. Uses no existing service or database."""
+import json
+import os
+from http.client import HTTPConnection
+import unittest
+from unittest.mock import patch
+
+from authoring_preflight import ENGINE as ENABLED, GateFixture, TOOLS, brief, preflight, question
+import seed_review
+import review_stack
+
+
+class LocalSeedTest(GateFixture):
+    def write_fixtures(self, work):
+        identity = preflight.workspace(work, 'write')
+        for ident in brief.manifest(work):
+            (work / 'q' / (ident + '.q')).write_text(question(ident, guided=True).replace(
+                '=== CONTROL', f'SOURCE: {identity}\n=== CONTROL'))
+        return identity
+
+    def test_ambiguous_scope_never_starts_an_app(self):
+        first = self.selected('10.1:problems')
+        other = self.selected('10.1:examples,problems')
+        extra = self.selected('10.1:examples')
+        for request in [(first, first), (first, other)]:
+            with self.assertRaises(preflight.Hold):
+                seed_review.selection(request)
+        self.assertEqual(seed_review.selection([first, extra]), seed_review.selection([extra, first]))
+        self.assertNotEqual(seed_review.selection([first])[1], seed_review.selection([first, extra])[1])
+
+    def test_safeguards(self):
+        with self.assertRaisesRegex(preflight.Hold, 'REVIEW_APP'):
+            seed_review.target('podman', '', 'abc')
+        with patch.dict(os.environ, {'CONTAINER_HOST': 'unreachable'}):
+            with self.assertRaisesRegex(preflight.Hold, 'remote'):
+                seed_review.target('podman', 'demo', 'abc')
+        for values, expected in [
+            (['other'], 'labeled'),
+            (['abc', '{"80/tcp":[{"HostIp":"0.0.0.0"}]}'], 'loopback'),
+            (['abc', '{}', '{}'], 'internal'),
+            (['abc', '{}', '{"test":{}}', 'false'], 'internal'),
+        ]:
+            with patch('seed_review.subprocess.check_output', side_effect=values):
+                with self.assertRaisesRegex(preflight.Hold, expected):
+                    seed_review.target('podman', 'demo', 'abc')
+
+    def launch(self, identity):
+        port = os.getenv('REVIEW_TEST_PORT')
+        self.app, self.db = self.enterContext(review_stack.disposable(identity, int(port) if port else None))
+        if port:
+            local = HTTPConnection('127.0.0.1', int(port), timeout=10)
+            try:
+                local.request('GET', '/index.php')
+                self.assertIn(local.getresponse().status, (200, 302, 303))
+            finally:
+                local.close()
+
+    def query(self, sql, check=True):
+        return review_stack.engine('exec', '-i', self.db, 'sh', '-c',
+                           'MYSQL_PWD="$MYSQL_PASSWORD" mysql --protocol=tcp -h 127.0.0.1 -u imathas -D imathas -Ns',
+                           data=sql + ';\n', check=check).stdout.strip()
+
+    @unittest.skipUnless(ENABLED, 'use --engine and locally available PHP/MySQL images')
+    def test_disjoint_samples_reviewed_together(self):
+        first = self.selected('10.1:examples,tins,problems')
+        second = self.selected('10.2:problems')
+        self.write_fixtures(first)
+        self.write_fixtures(second)
+        works, identity, _ = seed_review.selection([second, first])
+        self.launch(identity)
+        with patch.dict(os.environ, {'REVIEW_APP': self.app}):
+            result = json.loads(self.invoke('sh', TOOLS / 'seed.sh', second, first, ok=True).stdout)
+            self.assertEqual(result['assignments'], {'10.1 Examples and Try It Now': 2,
+                                                    '10.1 Problem Set': 2, '10.2 Problem Set': 2})
+            self.assertEqual(result['questions'], 6)
+            self.assertTrue(seed_review.password_path(works, identity).is_file())
+            self.assertIn('labeled', self.invoke('sh', TOOLS / 'seed.sh', second).stderr)
+            self.assertEqual(self.query('SELECT COUNT(*) FROM imas_questions'), '6')
+            current = self.query('SELECT itemorder FROM imas_courses WHERE id=' + str(result['cid']))
+            # A missing file within a still-current workspace cannot hide a previously visible row.
+            target = second / 'q/10.2-p01.q'
+            target.rename(self.root / 'removed.q')
+            self.assertIn('would hide', self.invoke('sh', TOOLS / 'seed.sh', first, second).stderr)
+            self.assertEqual(self.query('SELECT itemorder FROM imas_courses WHERE id=' + str(result['cid'])), current)
+            (self.root / 'removed.q').rename(target)
+            self.assertEqual(json.loads(self.invoke('sh', TOOLS / 'seed.sh', first, second, ok=True).stdout), result)
+            self.cleared.pop()
+            self.publish_fixture()
+            self.assertIn('no explicit', self.invoke('sh', TOOLS / 'seed.sh', first, second).stderr)
+            self.assertTrue(preflight.workspace(first, 'seed'))
+            self.assertEqual(self.query('SELECT COUNT(*) FROM imas_questions'), '6')
+
+    @unittest.skipUnless(ENABLED, 'use --engine and locally available PHP/MySQL images')
+    def test_isolated_seed_and_repeat(self):
+        self.add_review()
+        work = self.selected('10.1:problems,examples,tins', 'review-10:chapter_review')
+        self.launch(self.write_fixtures(work))
+
+        def seed():
+            run = self.invoke('sh', TOOLS / 'seed.sh', work, ok=True)
+            return json.loads(run.stdout)
+
+        different = self.selected('10.2:problems')
+        self.write_fixtures(different)
+        with patch.dict(os.environ, {'REVIEW_APP': self.app, 'ENGINE': 'podman'}):
+            first = seed()
+            self.assertEqual(first['questions'], 5)
+            self.assertEqual(first['assignments'], {'10.1 Examples and Try It Now': 2, '10.1 Problem Set': 2,
+                                                    'Chapter 10 Review': 1})
+            self.assertEqual(first['keptYourEdits'], [])
+            self.assertEqual(self.query('SELECT available FROM imas_courses WHERE id=' + str(first['cid'])), '0')
+            self.assertEqual(self.query('SELECT COUNT(*) FROM imas_questionset WHERE license=0 AND '
+                                        "otherattribution LIKE 'Synthetic attribution%' AND solutionopts=5"), '5')
+            self.assertEqual((work / 'review/reviewer-password').stat().st_mode & 0o777, 0o600)
+            with self.subTest('another binding must fail before writing to this course'):
+                rejected = self.invoke('sh', TOOLS / 'seed.sh', different)
+                self.assertIn('labeled', rejected.stderr)
+                self.assertEqual(self.query('SELECT COUNT(*) FROM imas_questions'), '5')
+            self.assertEqual(seed(), first)
+            self.assertEqual(self.query('SELECT COUNT(*) FROM imas_questions'), '5')
+            self.query("UPDATE imas_questionset SET lastmoddate=adddate+20,description='Hand edit' "
+                       "WHERE description='Synthetic title 10.1-p01'")
+            assignment = " WHERE name='10.1 Problem Set'"
+            order = self.query('SELECT itemorder FROM imas_assessments' + assignment)
+            edited_order = ','.join(reversed(order.split(',')))
+            self.query(f"UPDATE imas_assessments SET ptsposs=27,showhints=0,itemorder='{edited_order}'" + assignment)
+            self.assertEqual(seed()['keptYourEdits'], ['10.1-p01'])
+            self.assertEqual(self.query("SELECT COUNT(*) FROM imas_questionset WHERE description='Hand edit'"), '1')
+            self.assertEqual(self.query('SELECT itemorder FROM imas_assessments' + assignment), edited_order)
+            self.assertEqual(self.query('SELECT ptsposs=27 AND showhints=0 FROM imas_assessments' + assignment), '1')
+
+            # Simulate evidence revocation after all INSERT/UPDATE statements but before COMMIT.
+            path = work / 'q/R-01.q'
+            path.write_text(path.read_text().replace('TITLE: Synthetic title', 'TITLE: Must rollback'))
+            original = preflight.receipt
+            calls = []
+
+            def revoke(*args):
+                calls.append(1)
+                if len(calls) == 3:
+                    self.listing.unlink()
+                return original(*args)
+
+            with patch.object(preflight, 'receipt', side_effect=revoke):
+                with self.assertRaisesRegex(preflight.Hold, 'eligible.json'):
+                    seed_review.seed(work)
+            self.assertEqual(self.query("SELECT COUNT(*) FROM imas_questionset WHERE description LIKE 'Must rollback%'"), '0')
+            self.assertEqual(self.query("SELECT COUNT(*) FROM imas_questionset WHERE description='Synthetic title R-01'"), '1')
+
+
+if __name__ == '__main__':
+    os.umask(0o077)
+    unittest.main()
