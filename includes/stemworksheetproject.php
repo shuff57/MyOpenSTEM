@@ -28,7 +28,8 @@ function stemWorksheetContent(array $item): array {
     if (!in_array($issue, ['', 'interactive', 'preview', 'review', 'figure'], true)) throw new InvalidArgumentException(_('Unknown worksheet warning.'));
     $html = stemStudioWorksheetHtml(stemStudioText($item['html'] ?? '', 60000));
     $context = stemStudioWorksheetHtml(stemStudioText($item['context'] ?? '', 60000));
-    if (str_contains($html . $context, 'worksheet-missing-figure')) $issue = 'figure';
+    if (str_contains($html, 'worksheet-missing-figure')) $issue = 'figure';
+    if (str_contains($html, 'worksheet-unsupported')) $issue = 'interactive';
     if (trim(str_replace('_', '', stemStudioPlain($html))) === '' && !str_contains($html, '<img')) $issue = $issue ?: 'preview';
     $clean = ['qid' => (int)($item['qid'] ?? 0), 'seed' => (int)($item['seed'] ?? 0),
         'title' => stemStudioText($item['title'] ?? '', 254), 'points' => $points, 'parts' => array_values($parts),
@@ -57,6 +58,7 @@ function stemStudioValidateWorksheet(array $sheet): array {
     $clean = ['title' => stemStudioText($sheet['title'] ?? '', 254, true),
         'directions' => stemStudioText($sheet['directions'] ?? '', 10000),
         'directionsHtml' => stemStudioWorksheetHtml(stemStudioText($sheet['directionsHtml'] ?? '', 60000)),
+        'endingHtml' => stemStudioWorksheetHtml(stemStudioText($sheet['endingHtml'] ?? '', 60000)),
         'versionCount' => $count, 'questions' => []];
     $seen = [];
     foreach ($sheet['questions'] as $item) {
@@ -87,7 +89,7 @@ function stemStudioValidateWorksheet(array $sheet): array {
 }
 
 function stemWorksheetReferences(array $sheet): array {
-    $html = [$sheet['directionsHtml']];
+    $html = [$sheet['directionsHtml'], $sheet['endingHtml'] ?? ''];
     foreach ($sheet['questions'] as $question) {
         foreach ([$question, ...($question['versions'] ?? [])] as $item) {
             $html[] = $item['html'];
@@ -104,12 +106,15 @@ function stemWorksheetOutput(array $sheet, string $output, int $version): array 
     if ($version < 0 || $version >= $sheet['versionCount']) throw new InvalidArgumentException(_('Choose a valid worksheet version.'));
     $key = $output === 'key' || $output === 'vershion';
     $out = ['title' => $sheet['title'], 'directions' => $sheet['directions'], 'directionsHtml' => $sheet['directionsHtml'],
-        'label' => $sheet['versionCount'] > 1 ? chr(65 + $version) : '', 'questions' => []];
-    if (str_contains($out['directionsHtml'], 'worksheet-missing-figure')) throw new InvalidArgumentException(_('Edit the directions to replace a missing figure.'));
+        'endingHtml' => $sheet['endingHtml'], 'label' => $sheet['versionCount'] > 1 ? chr(65 + $version) : '', 'questions' => []];
+    $instructions = $out['directionsHtml'] . $out['endingHtml'];
+    if (str_contains($instructions, 'worksheet-missing-figure')) throw new InvalidArgumentException(_('Edit the directions to replace a missing figure.'));
+    if (str_contains($instructions, 'worksheet-unsupported')) throw new InvalidArgumentException(_('Replace the interactive or styled directions with printable instructions.'));
     foreach ($sheet['questions'] as $index => $question) {
         if (!$question['include']) continue;
         $form = $version ? $question['versions'][$version - 1] : $question;
-        if ($form['issue']) {
+        if ($form['issue'] || str_contains($form['context'], 'worksheet-missing-figure') ||
+            str_contains($form['context'], 'worksheet-unsupported')) {
             throw new InvalidArgumentException(sprintf(_('Question %d needs a paper version. Edit it or leave it out before exporting.'), $index + 1));
         }
         $item = ['heading' => $question['heading'], 'space' => $question['space'], 'lines' => $question['lines'],
@@ -130,14 +135,27 @@ function stemWorksheetOutput(array $sheet, string $output, int $version): array 
 
 function stemWorksheetSource(PDO $db, int $cid, int $aid, array $body, bool $canGradeAxes, string $name): array {
     $version = $body['version'] ?? 0;
-    if (!is_int($version) || $version < 0 || $version > 7) throw new InvalidArgumentException(_('Choose a valid worksheet version.'));
+    $count = $body['versionCount'] ?? 1;
+    if (!is_int($version) || !is_int($count) || $version < 0 || $count < 1 || $version + $count > 8) {
+        throw new InvalidArgumentException(_('Choose 1 to 8 worksheet versions.'));
+    }
     $source = $body['source'] ?? 'assessment';
-    if ($source === 'draft' && is_array($body['draft'] ?? null)) {
-        $sheet = stemWorksheetDraft($db, $body['draft'], $canGradeAxes, $version, $name);
-    } elseif ($source === 'assessment') {
-        $sheet = stemStudioWorksheetSeed($db, $cid, $aid, $version);
-    } else {
+    if ($source !== 'assessment' && ($source !== 'draft' || !is_array($body['draft'] ?? null))) {
         throw new InvalidArgumentException(_('Choose an assignment or current draft.'));
+    }
+    $snapshot = $source === 'assessment' ? stemWorksheetAssessment($db, $cid, $aid) : null;
+    for ($i = 0; $i < $count; $i++) {
+        $form = $snapshot ? stemStudioWorksheetSeed($db, $cid, $aid, $version + $i, $snapshot) :
+            stemWorksheetDraft($db, $body['draft'], $canGradeAxes, $version + $i, $name);
+        if (!$i) {
+            $sheet = $form;
+            $sheet['versionCount'] = $count;
+        } else {
+            if (count($form['questions']) !== count($sheet['questions'])) {
+                throw new InvalidArgumentException(_('These versions do not have the same number of question positions.'));
+            }
+            foreach ($form['questions'] as $slot => $question) $sheet['questions'][$slot]['versions'][] = $question;
+        }
     }
     return stemStudioValidateWorksheet($sheet);
 }

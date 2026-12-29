@@ -52,6 +52,8 @@ export async function studentWord(sheet, root) {
         if (item.lines && item.parts.length > 1) add(block, 'p', 'Work for all parts');
         blocks.push(block);
     }
+    const ending = sheet.endingHtml ? add(body, 'div') : null;
+    if (ending) ending.innerHTML = sheet.endingHtml;
     // Weavon reads bare pre as formatted prose with nonbreaking spaces.
     // The explicit code element preserves copied indentation as ordinary spaces.
     for (const pre of doc.querySelectorAll('pre:not(:has(img, table))')) {
@@ -81,6 +83,7 @@ export async function studentWord(sheet, root) {
     }
     const read = input => JSON.parse(weavon.convert({input, from: 'html+tex_math_single_backslash', to: 'json'}));
     blocks.forEach(block => block.remove());
+    ending?.remove();
     const ast = read(body.innerHTML);
     blocks.forEach((block, i) => {
         const item = sheet.questions[i];
@@ -97,6 +100,7 @@ export async function studentWord(sheet, root) {
             ...read(block.innerHTML).blocks, ...workLines(item),
             raw('<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="10" w:lineRule="exact"/></w:pPr></w:p></w:tc></w:tr></w:tbl>'));
     });
+    if (ending) ast.blocks.push(...read(ending.innerHTML).blocks);
     const result = weavon.convertBytesWithLog({input: JSON.stringify(ast), from: 'json', to: 'docx', media});
     return new Blob([result.output], {type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
 }

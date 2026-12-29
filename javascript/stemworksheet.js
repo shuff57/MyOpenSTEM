@@ -12,6 +12,8 @@ const id = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), n => n.to
 const jsonFile = data => new Blob([JSON.stringify(data)], {type: 'application/json'});
 const baseName = title => title.replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 100) || 'Worksheet';
 const formOf = (item, version) => version ? item.versions[version - 1] : item;
+const blockedText = html => /class="[^"]*\bworksheet-(?:unsupported|missing-figure)\b/.test(html || '');
+const needsPaper = item => item.issue || blockedText(item.context);
 const shortText = item => {
     const template = document.createElement('template');
     template.innerHTML = item.html;
@@ -40,6 +42,11 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
     const viewport = byId('sheet-viewport');
     const status = byId('sheet-status');
     const list = byId('sheet-items');
+    const directions = byId('sheet-directions');
+    const richDirections = node('div');
+    const closing = node('div');
+    directions.parentElement.after(richDirections);
+    list.after(closing);
     const previewState = byId('preview-state');
     const action = (label, fn) => run(label, fn);
     const dirty = () => sheet && last !== saved;
@@ -116,7 +123,8 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         clearTimeout(timer);
         if (!sheet || panel.hidden) return;
         const selected = sheet.questions.filter(q => q.include);
-        const problems = selected.filter(q => [q, ...(q.versions || [])].some(v => v.issue));
+        const problems = selected.filter(q => [q, ...(q.versions || [])].some(needsPaper));
+        const instructions = blockedText(sheet.directionsHtml) || blockedText(sheet.endingHtml);
         const issue = byId('sheet-issues');
         issue.hidden = !problems.length;
         issue.textContent = problems.length ? problems.length + (problems.length === 1 ? ' question needs' : ' questions need') +
@@ -125,13 +133,14 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         all.checked = selected.length > 0 && selected.length === sheet.questions.length;
         all.indeterminate = selected.length > 0 && !all.checked;
         byId('sheet-count').textContent = selected.length + ' of ' + sheet.questions.length + ' selected';
-        const blocked = !selected.length || problems.length || !sheet.title.trim();
+        const blocked = !selected.length || problems.length || !sheet.title.trim() || instructions;
         for (const name of ['print', 'key', 'docx', 'vershion']) byId(name).disabled = !!blocked;
         if (blocked) {
             viewport.replaceChildren();
             frame = null;
             byId('sheet-pages').hidden = true;
-            previewState.textContent = !sheet.title.trim() ? 'Enter a worksheet title.' :
+            previewState.textContent = instructions ? 'Replace the flagged directions to preview and print.' :
+                !sheet.title.trim() ? 'Enter a worksheet title.' :
                 !selected.length ? 'Select at least one question.' : 'Resolve the flagged items to preview and print.';
             return;
         }
@@ -214,8 +223,28 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         editable.ondrop = event => event.preventDefault();
         editable.oninput = () => {
             data[property] = editedHtml(editable);
-            onChange();
+            onChange(editable);
         };
+    }
+
+    function editDirections(parent, data, property, label) {
+        const update = element => {
+            if (property === 'directionsHtml') data.directions = element.innerText.trim();
+            change();
+        };
+        if (!blockedText(data[property])) {
+            editPrompt(parent, data, property, label, update);
+            return;
+        }
+        node('p', label + ' need a printable replacement. The original contains unavailable or interactive content.',
+            parent).className = 'ws-warning';
+        const input = field(parent, 'Paper directions', '', () => {}, {rows: 3});
+        button('Use paper directions', parent, () => {
+            if (!input.value.trim()) return input.focus();
+            data[property] = node('p', input.value).outerHTML.replaceAll('\n', '<br>');
+            if (property === 'directionsHtml') data.directions = input.value;
+            change(true);
+        });
     }
 
     function itemControls(parent, item, index, label) {
@@ -232,7 +261,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
             change();
         }).maxLength = 254;
         if (sheet.versionCount > 1) node('small', 'Text and key below apply to version ' + String.fromCharCode(65 + version) + ' only.', parent);
-        if (data.context) editPrompt(parent, data, 'context', 'Shared directions', () => change());
+        if (data.context) editDirections(parent, data, 'context', 'Shared directions');
         if (data.issue) {
             const warning = node('p', issues[data.issue] + ' Leave it out or write a complete paper replacement here.', parent);
             warning.className = 'ws-warning';
@@ -276,7 +305,12 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         byId('load-sheet').textContent = sheet ? 'Reload questions' : 'Load questions';
         if (!sheet) return;
         byId('sheet-title').value = sheet.title;
-        byId('sheet-directions').value = sheet.directions;
+        directions.value = sheet.directions;
+        directions.parentElement.hidden = !!sheet.directionsHtml;
+        richDirections.replaceChildren();
+        closing.replaceChildren();
+        if (sheet.directionsHtml) editDirections(richDirections, sheet, 'directionsHtml', 'Directions');
+        if (sheet.endingHtml) editDirections(closing, sheet, 'endingHtml', 'Closing directions');
         byId('sheet-versions').hidden = sheet.versionCount <= 1;
         const selector = byId('sheet-version');
         selector.replaceChildren();
@@ -304,7 +338,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
             title.className = 'ws-item-name';
             title.dataset.id = item.id;
             title.setAttribute('aria-expanded', 'false');
-            const unresolved = [item, ...(item.versions || [])].findIndex(v => v.issue);
+            const unresolved = [item, ...(item.versions || [])].findIndex(needsPaper);
             const subtitle = unresolved >= 0 ? 'Needs paper version' + (sheet.versionCount > 1 ? ' · ' + String.fromCharCode(65 + unresolved) : '') :
                 data.points + (data.points === 1 ? ' pt' : ' pts') + ' · Edit';
             node('small', subtitle, info).className = unresolved >= 0 ? 'ws-warning' : '';
@@ -341,17 +375,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
             const count = Number(byId('version-count').value);
             const draft = source === 'draft' ? getDraft() : undefined;
             if (draft && !draft.questions.length) throw new Error('Add a question to the draft first.');
-            let project;
-            for (let i = 0; i < count; i++) {
-                const {worksheet} = await api('worksheetSource', {source, draft, version: i});
-                if (!i) {
-                    project = worksheet;
-                    project.versionCount = count;
-                } else {
-                    if (worksheet.questions.length !== project.questions.length) throw new Error('The source changed while loading. Try again.');
-                    worksheet.questions.forEach((q, slot) => { (project.questions[slot].versions ??= []).push(q); });
-                }
-            }
+            const {worksheet: project} = await api('worksheetSource', {source, draft, versionCount: count});
             requireSize(project);
             setProject(project);
             return 'Questions loaded. Uncheck any to leave out. Select a prompt to edit its text and response space.';

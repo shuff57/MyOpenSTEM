@@ -35,10 +35,15 @@ function stemWorksheetImagePath(string $url): ?string {
 function stemWorksheetHidden(DOMElement $node): bool {
     $styles = preg_replace('/\s+|\/\*.*?\*\//s', '', strtolower($node->getAttribute('style')));
     return $node->hasAttribute('hidden') || $node->hasAttribute('inert') ||
-        strtolower($node->getAttribute('aria-hidden')) === 'true' ||
-        preg_match('/(?:^|;)(?:display:none|visibility:(?:hidden|collapse)|content-visibility:hidden|opacity:0(?:\.0+)?(?:!important)?(?:;|$)|font-size:0(?:px|pt|em|%)?(?:;|$)|color:transparent|text-indent:-|clip:|clip-path:)/', $styles) ||
-        preg_match('/(?:^|\s)(?:sr-only|visually-hidden|hidden|d-none|screenreader|drawtools|seqscoreresult|hint|showhint|solution|answerkey|answer-key|correctanswer|teacher(?:-only)?|private|feedback|scoring|question-part-points)(?:\s|$)/i',
+        $node->hasAttribute('popover') || strtolower(trim($node->getAttribute('aria-hidden'))) === 'true' ||
+        in_array($node->tagName, ['details', 'dialog'], true) && !$node->hasAttribute('open') ||
+        preg_match('/(?:^|;)(?:display:none|visibility:(?:hidden|collapse)|content-visibility:hidden|opacity:0*(?:\.0+)?(?:!important)?(?:;|$)|font-size:0(?:px|pt|em|%)?(?:!important)?(?:;|$)|color:(?:transparent|white\b|#fff(?:fff)?\b|rgba\([^\)]*,0\))|text-indent:-|clip:|clip-path:|(?:top|left):-\d{3,}|transform:scale\(0\))/', $styles) ||
+        preg_match('/(?:^|\s)(?:sr-only|visually-hidden|hidden|d-none|screenreader|drawtools|seqscoreresult|hint|showhint|solution|answerkey|answer-key|correctanswer|teacher(?:-only)?|teacher-notes?|private|feedback|scoring|question-part-points)(?:\s|$)/i',
             $node->getAttribute('class'));
+}
+
+function stemWorksheetUnavailable(): string {
+    return '<span class="worksheet-unsupported">' . htmlspecialchars(_('Paper replacement needed')) . '</span>';
 }
 
 function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $coordinatePlane = false): string {
@@ -48,7 +53,10 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
     $doc = stemWorksheetDom($html);
     $xp = new DOMXPath($doc);
     $class = 'contains(concat(" ", normalize-space(@class), " "), "%s")';
-    foreach ($xp->query('//comment() | //processing-instruction() | //script | //style | //template | //noscript | //iframe | //canvas | //object | //svg | //audio | //video | //button[not(@class="studio-label")]') as $node) {
+    // A question stylesheet can hide arbitrary answer-bearing nodes. Removing
+    // the stylesheet alone would reveal them. Require a paper replacement.
+    if ($xp->query('//style | //link[@rel]')->length) return stemWorksheetUnavailable();
+    foreach ($xp->query('//comment() | //processing-instruction() | //template | //noscript | //title | //head//script') as $node) {
         $node->parentNode->removeChild($node);
     }
     // Keep the alternative only for a chart with no rendered picture. Source
@@ -65,13 +73,26 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
     foreach ($xp->query('//body//*') as $node) {
         if (stemWorksheetHidden($node)) $node->parentNode->removeChild($node);
     }
-    foreach ($xp->query('//*[' . sprintf($class, ' drawcanvas ') . '] | //embed') as $element) {
+    // The native equation editor places a Preview button after its text input.
+    // A paper response still has that input's blank and needs no button.
+    foreach ($xp->query('//button[starts-with(@id, "pbtn")]') as $button) {
+        if (preg_match('/^pbtn(\d+)$/D', $button->getAttribute('id'), $match) &&
+            $xp->query('//input[@id="qn' . $match[1] . '"]')->length) $button->parentNode->removeChild($button);
+    }
+    foreach ($xp->query('//*[' . sprintf($class, ' drawcanvas ') . ']') as $element) {
         $background = $element->getElementsByTagName('img')->item(0);
         $image = $background && !$blankGraph && !$coordinatePlane ? $background->cloneNode(true) : $doc->createElement('img');
         if (!$image->hasAttribute('src')) {
             $image->setAttribute('src', $imasroot . ($coordinatePlane ? '/img/stem-worksheet-coordinates.svg' : '/img/stem-worksheet-grid.svg'));
         }
         $element->parentNode->replaceChild($image, $element);
+    }
+    // Never substitute a blank grid for a movie, foreign embed or other media.
+    // Keep a durable marker so reopening the sanitized project stays blocked.
+    foreach ($xp->query('//body//script | //iframe | //canvas | //object | //embed | //applet | //svg | //audio | //video | //math | //button[not(@class="studio-label")] | //input[translate(@type,"FILE","file")="file"]') as $node) {
+        $warning = $doc->createElement('span', _('Paper replacement needed'));
+        $warning->setAttribute('class', 'worksheet-unsupported');
+        $node->parentNode->replaceChild($warning, $node);
     }
     foreach ($xp->query('//button[@class="studio-label"]') as $label) {
         $label->parentNode->replaceChild($doc->createTextNode(' ' . $label->textContent . ' '), $label);
@@ -93,7 +114,7 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
     }
     $allowed = explode(' ', 'div p h1 h2 h3 h4 h5 h6 blockquote pre code kbd samp span br hr b strong i em u sub sup s small mark label ol ul li dl dt dd table thead tbody tfoot tr td th caption img');
     $classes = ['question', 'afterquestion', 'seqsep', 'seqsepwrap', 'match', 'matchans', 'matchletter',
-        'studio-diagram', 'studio-chart', 'studio-answer-pin', 'worksheet-missing-figure'];
+        'studio-diagram', 'studio-chart', 'studio-answer-pin', 'worksheet-missing-figure', 'worksheet-unsupported'];
     foreach ($xp->query('//body//*') as $node) {
         $tag = strtolower($node->tagName);
         if (!in_array($tag, $allowed, true)) {
