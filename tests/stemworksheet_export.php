@@ -6,6 +6,13 @@ require __DIR__ . '/stemstudio_tests.php';
 require_once 'includes/stemstudioconversion.php';
 $initial = $checks;
 $private = 'PRIVATE_FIXTURE_MARKER';
+$chips = '<div class="studio-diagram"><button class="studio-label">CHIP_1</button>' .
+    '<button class="studio-label">CHIP_2</button></div>';
+$bank = stemStudioWorksheetHtml($chips, origin: 'native');
+verifyStudio(str_contains($bank, '<strong>' . _('Word bank') . '</strong>') &&
+    preg_match('/CHIP_1\s+·\s+CHIP_2/', $bank) && !str_contains($bank, 'button') &&
+    stemStudioWorksheetHtml($bank, origin: 'file') === $bank,
+    'One printable word bank survives a project reopen with labels kept apart');
 $picture = '<img src="/img/studio/box-plot.png" alt="' . $private . '">';
 $options = '<div role="group" id="qnwrap0"><ol><li><label>AA</label></li><li><label>' . $picture .
     '</label></li><li><label>CC</label></li></ol></div>';

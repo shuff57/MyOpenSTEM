@@ -1,6 +1,6 @@
-import {renderPages} from './stemworksheet-pages.js?v=3';
-import {editableContent, editedHtml, resolveMedia} from './stemworksheet-media.js?v=5';
-import {checkWorksheetFigures, figureActions, unverifiedPictures, WorksheetFigureWarning} from './stemworksheet-figures.js?v=3';
+import {renderPages} from './stemworksheet-pages.js?v=4';
+import {editableContent, editedHtml, resolveMedia} from './stemworksheet-media.js?v=6';
+import {checkWorksheetFigures, figureActions, unverifiedPictures, WorksheetFigureWarning} from './stemworksheet-figures.js?v=4';
 
 const issues = {
     interactive: 'This activity needs an interactive tool.',
@@ -501,7 +501,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
             const project = await output(format);
             const fileName = baseName(project.title) + (project.label ? ' - ' + project.label : '');
             if (format === 'docx') {
-                const {studentWord} = await import('./stemworksheet-word.js?v=4');
+                const {studentWord} = await import('./stemworksheet-word.js?v=5');
                 download(await studentWord(project, root.dataset.root), fileName + ' - Student.docx');
                 return 'Student Word file downloaded. Check page flow in Word before printing.';
             }

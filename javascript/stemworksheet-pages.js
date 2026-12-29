@@ -50,7 +50,7 @@ export const pointsTotal = sheet => Number(sheet.questions.reduce((total, q) => 
 
 // Remove redundant engine spacing only where a table, figure, answer area or
 // choice group already supplies it. Preserve code, inline blanks and part breaks.
-export function formatPrompt(element, item) {
+export function formatPrompt(element, item, keyboard = false) {
     for (const empty of element.querySelectorAll('span:empty:not(.afterquestion), div:empty')) empty.remove();
     element.normalize();
     for (const br of element.querySelectorAll('br')) {
@@ -64,11 +64,15 @@ export function formatPrompt(element, item) {
     }
     for (const choices of element.querySelectorAll('[role="radiogroup"], [role="group"]')) {
         if (!choices.querySelector(':scope > ol, :scope > ul') || choices.querySelector('.match')) continue;
+        const list = choices.querySelector(':scope > ol, :scope > ul');
         const hint = element.ownerDocument.createElement('p');
         hint.className = 'sheet-choice-hint';
-        add(hint, 'em', '', choices.getAttribute('role') === 'group' ? 'Circle all that apply.' : 'Circle one.');
+        const multiple = choices.getAttribute('role') === 'group';
+        add(hint, 'em', '', multiple ? 'Circle all that apply.' : 'Circle one.');
+        if (keyboard && list.matches('ol[type="A" i]')) {
+            hint.append(multiple ? '   Or type the letters here. __________________' : '   Or type the letter here. ______');
+        }
         choices.prepend(hint);
-        const list = choices.querySelector(':scope > ol, :scope > ul');
         if (list.children.length >= 4 && !list.querySelector('img, table, br, ul, ol, pre') &&
             [...list.children].every(li => li.textContent.trim().length < 72)) list.classList.add('sheet-short-choices');
     }
@@ -117,7 +121,10 @@ export function formatPrompt(element, item) {
     } else if (item.parts.length > 1) {
         const summary = element.ownerDocument.createElement('p');
         summary.className = 'sheet-part-points';
-        summary.textContent = item.parts.map((n, i) => 'Part ' + (i + 1) + ' · ' + points(n)).join('  /  ');
+        const spaces = element.querySelector('img[data-answer-spaces]')?.dataset.answerSpaces;
+        summary.textContent = Number(spaces) === item.parts.length && item.parts.every(n => n === item.parts[0])
+            ? spaces + ' spaces · ' + points(item.parts[0]) + ' each'
+            : item.parts.map((n, i) => 'Part ' + (i + 1) + ' · ' + points(n)).join('  /  ');
         element.prepend(summary);
     }
     const question = element.querySelector('.question') || element;
@@ -129,6 +136,17 @@ export function formatPrompt(element, item) {
             while (question.lastChild && (question.lastChild.nodeName === 'BR' ||
                 question.lastChild.nodeType === 3 && !question.lastChild.textContent.trim())) question.lastChild.remove();
         }
+    }
+    // Read a standalone instruction before a leading stimulus, especially
+    // a graph with long alt text. Keep references to the source order intact.
+    const [stimulus, lead, next] = [...question.childNodes].filter(node =>
+        node.nodeType !== 3 || node.textContent.trim());
+    if (stimulus?.matches?.('img.worksheet-wave, pre, table') && lead?.nodeType === 3 &&
+        /^\s*(?:use|trace|find|calculate|determine|read|consider|examine|identify)\b/i.test(lead.data) &&
+        !/\b(?:above|below|before|after|previous|following|preceding|earlier|later)\b|_{3,}/i.test(lead.data) &&
+        lead.data.length <= 300 && (!next || next.matches?.('.sheet-part')) &&
+        question.querySelectorAll('img, table, pre').length === 1) {
+        stimulus.before(lead);
     }
     // Preserve leading indentation in text that the native renderer turned into br lines.
     for (const br of element.querySelectorAll('br')) {
@@ -159,7 +177,9 @@ function question(parent, item, index, key) {
         const prompt = add(body, 'div', 'sheet-prompt');
         prompt.innerHTML = item.html;
         formatPrompt(prompt, item);
-        if (item.lines && item.parts.length > 1) add(body, 'div', 'sheet-part-points', 'Work for all parts');
+        if (item.lines && (item.parts.length > 1 || prompt.querySelector('img[data-answer-spaces]'))) {
+            add(body, 'div', 'sheet-part-points', item.parts.length > 1 ? 'Work for all parts' : 'Work');
+        }
         const work = add(body, 'div', 'sheet-work');
         for (let i = 0; i < item.lines; i++) {
             const row = add(work, 'div', 'sheet-space ' + item.space);

@@ -1,5 +1,5 @@
 import {nativeIllustration} from './stemstudio-native.js';
-import {answerPins, checkPictureUse, markedPicture, pinDescription} from './stemworksheet-pins.js?v=2';
+import {answerPins, checkPictureUse, markedPicture, pinDescription, spaceVariable} from './stemworksheet-pins.js?v=3';
 
 // Worksheet media is resolved in a detached template. Only the server-approved
 // public image paths and content-addressed PNG/JPEG attachments are supported.
@@ -201,17 +201,18 @@ export async function resolveMedia(sheet, portable = false, exchange = false, im
                 checkPictureUse(imageUses, image.data, pins, masks, where);
             }
             if (pins.length) {
-                image = await markedPicture(image, pins, where, masks);
+                const diagram = img.closest('.studio-diagram');
+                const initial = diagram?.firstChild;
+                const single = pins.length === 1 && initial?.nodeType === Node.TEXT_NODE;
+                const variable = single ? spaceVariable(initial.data) : '';
+                image = await markedPicture(image, pins, where, masks, variable);
                 // Descriptions of the original may name a now-covered label.
-                img.alt = (img.classList.contains('worksheet-punnett') ? 'Two by two Punnett square.' : 'Diagram.') + pinDescription(pins);
+                img.alt = (img.classList.contains('worksheet-punnett') ? 'Two by two Punnett square.' : 'Diagram.') +
+                    pinDescription(pins, variable);
                 img.className = 'worksheet-pinned';
                 img.dataset.answerSpaces = pins.length;
                 img.parentElement.querySelectorAll(':scope > .studio-answer-pin').forEach(el => el.remove());
-                const diagram = img.closest('.studio-diagram');
-                const initial = diagram?.firstChild;
-                if (pins.length === 1 && initial?.nodeType === Node.TEXT_NODE) {
-                    initial.data = initial.data.replace(/^\s*1\.\s+/, 'Field 1 · ');
-                }
+                if (single) initial.data = initial.data.replace(/^\s*1\.\s+/, 'Space 1 · ');
                 if (diagram && pins.length > 1) {
                     const instruction = document.createElement('p');
                     instruction.textContent = 'On paper, write in the numbered spaces.';

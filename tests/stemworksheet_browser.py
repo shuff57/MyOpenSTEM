@@ -386,6 +386,19 @@ def assert_pins(page):
     assert 'studio-answer-pin' not in images['output'] and images['publicData'] in images['output']
     assert '79% across' in images['output']
     assert 'capital T' not in images['output'] and 'lowercase t' not in images['output']
+    cues = page.evaluate("""async html => {
+        const {formatPrompt} = await import('/javascript/stemworksheet-pages.js');
+        const {spaceVariable, pinDescription} = await import('/javascript/stemworksheet-pins.js');
+        const div=document.createElement('div');
+        div.innerHTML=html;
+        formatPrompt(div, {parts:[1,1]});
+        const symbol = spaceVariable('1. Find x.');
+        return [div.querySelector('.sheet-part-points').textContent, symbol,
+            pinDescription([{x:50,y:25}], symbol), spaceVariable('1. Find x + y.'),
+            spaceVariable('1. Find x and y.'), spaceVariable('2. Find x.')];
+    }""", images['output'])
+    assert cues[:2] == ['2 spaces · 1 pt each', 'x'] and '1 for x at 50%' in cues[2]
+    assert cues[3:] == ['', '', '']
     assert 'overlap' in exchange(page, data(47)['vershion'])['error']
     disclosed = item['vershion']
     disclosed['directionsHtml'] = '<img src="/img/quickscience/punnett-square.png">'
@@ -471,7 +484,17 @@ def assert_documents(page):
         doc = archive.read('word/document.xml')
         for token in [b'<m:oMath', b'<w:tbl>', b'<w:pageBreakBefore', b'    CODE_INDENT', b'CELL_MARK', b'<w:drawing>']:
             assert token in doc, token
+        assert doc.count(b'<w:pStyle w:val="Heading2"') == 2
         assert not any(b'TargetMode="External"' in archive.read(name) for name in archive.namelist() if name.endswith('.rels'))
+    keyboard = project(worksheet(
+        {'html': '<div role="radiogroup"><ol type="A"><li>MARK_A</li><li>MARK_B</li></ol></div>'},
+        {'html': '<div role="group"><ol type="A"><li>MARK_C</li><li>MARK_D</li></ol></div>'},
+        {'html': '<p>(−1, 2) (2, −1)</p><img src="/img/stem-worksheet-coordinates.svg">'},
+    ))
+    with word_archive(page, keyboard['docx']) as archive:
+        doc = archive.read('word/document.xml')
+        assert b'type the letter here' in doc and b'type the letters here' in doc
+        assert b'Entry 1' in doc and b'Entry 2' in doc and b'Entry 3' not in doc
 
 
 def assert_pagination(page):

@@ -1,4 +1,4 @@
-import {formatPrompt, pointsTotal} from './stemworksheet-pages.js?v=3';
+import {formatPrompt, pointsTotal} from './stemworksheet-pages.js?v=4';
 
 function add(parent, tag, text) {
     const el = parent.ownerDocument.createElement(tag);
@@ -78,9 +78,14 @@ export async function studentWord(sheet, root) {
         if (item.context) add(block, 'div').innerHTML = item.context;
         const prompt = add(block, 'div');
         prompt.innerHTML = item.html;
-        formatPrompt(prompt, item);
+        formatPrompt(prompt, item, true);
         if (prompt.querySelector('img.worksheet-plane')) {
-            add(block, 'p', 'For keyboard entry, describe the positions relative to the origin. ___________________');
+            // Only the public prompt can suggest the number of entries. A
+            // graph's grading data or required object count is private.
+            const pairs = prompt.textContent.match(/\(\s*[−+-]?\d+\s*,\s*[−+-]?\d+\s*\)/g);
+            const count = Math.min(12, pairs?.length || 1);
+            add(block, 'p', 'For keyboard entry, describe positions relative to the origin. Add lines as needed.');
+            for (let i = 1; i <= count; i++) add(block, 'p', 'Entry ' + i + '   _______________________________________');
         }
         for (const image of prompt.querySelectorAll('img[data-answer-spaces]')) {
             const positions = Array.from({length: Number(image.dataset.answerSpaces)}, (_, i) => (i + 1) + '. __________');
@@ -138,9 +143,11 @@ export async function studentWord(sheet, root) {
             work.unshift(raw(row(true) + '<w:p><w:r><w:t>' + label + '</w:t></w:r></w:p>'));
             work.push(raw(endRow));
         } else if (work.length && item.parts.length > 1) add(block, 'p', 'Work for all parts');
+        else if (work.length && block.querySelector('img[data-answer-spaces]')) add(block, 'p', 'Work');
         // Keep compact questions together and let very tall prompts reflow.
-        ast.blocks.push(raw('<w:p><w:pPr><w:keepNext/><w:keepLines/>' + start +
-            '<w:spacing w:before="200" w:after="70"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>' +
+        ast.blocks.push(raw('<w:p><w:pPr><w:pStyle w:val="Heading2"/><w:keepNext/><w:keepLines/>' + start +
+            '<w:spacing w:before="200" w:after="70"/><w:outlineLvl w:val="1"/></w:pPr>' +
+            '<w:r><w:rPr><w:b/><w:color w:val="1B374B"/><w:sz w:val="24"/></w:rPr><w:t>' +
             xml(heading) + '</w:t></w:r></w:p>' + row(!flow[i])),
             ...read(block.innerHTML).blocks, ...work, raw(endRow));
     });

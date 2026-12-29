@@ -245,11 +245,21 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
         $warning->setAttribute('class', 'worksheet-unsupported');
         $node->parentNode->replaceChild($warning, $node);
     }
+    $bank = null;
     foreach ($xp->query('//button[@class="studio-label"]') as $label) {
         if ((!$native && $origin !== 'preview') || !$xp->query('ancestor::*[' . sprintf($class, ' studio-diagram ') . ']', $label)->length) {
             return stemWorksheetUnavailable();
         }
-        $label->parentNode->replaceChild($doc->createTextNode(' ' . $label->textContent . ' '), $label);
+        // The native diagram renders draggable choices after the numbered
+        // positions. Label this group before the button boundaries are lost.
+        $first = $bank !== $label->parentNode;
+        if ($first) {
+            $bank = $label->parentNode;
+            $title = $doc->createElement('strong');
+            $title->appendChild($doc->createTextNode(_('Word bank')));
+            $bank->insertBefore($title, $label);
+        }
+        $bank->replaceChild($doc->createTextNode(($first ? '   ' : '  ·  ') . $label->textContent), $label);
     }
     if ($native) stemWorksheetChoiceLists($xp);
     foreach ($xp->query('//input | //select | //textarea | //button') as $element) {

@@ -1,5 +1,5 @@
-import {editableContent, mediaId, picture, positionWaveTicks, stockImage, waveDescription} from './stemworksheet-media.js?v=5';
-import {answerPins, checkPictureUse} from './stemworksheet-pins.js?v=2';
+import {editableContent, mediaId, picture, positionWaveTicks, stockImage, waveDescription} from './stemworksheet-media.js?v=6';
+import {answerPins, checkPictureUse} from './stemworksheet-pins.js?v=3';
 import {nativeSettings} from './stemstudio-native.js';
 
 const illustration = id => Object.hasOwn(nativeSettings, id) || /^shelf-[a-f0-9]{20}$/.test(id);

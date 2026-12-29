@@ -39,7 +39,15 @@ export function checkPictureUse(uses, identity, pins, masks, where) {
     uses.set(identity, {layout, where});
 }
 
-export async function markedPicture(figure, pins, where, masks = pins) {
+// A cover may obscure the symbol that identifies an unknown in a drawing.
+// Echo a single, explicit symbol from the visible task only. Never consult
+// the answer, figure parameters, original pixels or a private description.
+export function spaceVariable(instruction) {
+    return /^\s*1\.\s+(?:find|solve for|determine)\s+([a-z])(?:\s+to the nearest [a-z-]+)?[.?!]?\s*$/i
+        .exec(instruction)?.[1] || '';
+}
+
+export async function markedPicture(figure, pins, where, masks = pins, variable = '') {
     const img = new Image();
     img.src = 'data:image/png;base64,' + figure.data;
     await img.decode();
@@ -65,10 +73,15 @@ export async function markedPicture(figure, pins, where, masks = pins) {
         ctx.fillRect(left, top, w, h);
         ctx.strokeStyle = '#273d4d';
         ctx.fillStyle = '#273d4d';
+        if (pins.length === 1) {
+            // A boundary crossing a white field should end at a visible box.
+            ctx.lineWidth = h * .034;
+            ctx.strokeRect(left + 1, top + 1, w - 2, h - 2);
+        }
         ctx.lineWidth = h * .044;
-        ctx.font = 'bold ' + h * .56 + 'px Arial, sans-serif';
+        ctx.font = 'bold ' + h * (variable ? .49 : .56) + 'px Arial, sans-serif';
         ctx.textBaseline = 'middle';
-        const number = String(i + 1);
+        const number = variable ? '1. ' + variable + ' =' : String(i + 1);
         ctx.fillText(number, left + h * .12, top + h / 2);
         ctx.beginPath();
         ctx.moveTo(left + h * .25 + ctx.measureText(number).width, top + h * .81);
@@ -78,7 +91,8 @@ export async function markedPicture(figure, pins, where, masks = pins) {
     return {mimeType: 'image/png', data: canvas.toDataURL('image/png').split(',')[1]};
 }
 
-export function pinDescription(pins) {
+export function pinDescription(pins, variable = '') {
     return ' Numbered answer spaces, measured from the left and top of the image. ' +
-        pins.map(({x, y}, i) => (i + 1) + ' at ' + x + '% across and ' + y + '% down.').join(' ');
+        pins.map(({x, y}, i) => (i + 1) + (variable ? ' for ' + variable : '') +
+            ' at ' + x + '% across and ' + y + '% down.').join(' ');
 }
