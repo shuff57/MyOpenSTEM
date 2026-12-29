@@ -48,9 +48,15 @@ PRIVATE = re.compile(
 # Match explicit marking, not legitimate subject terms such as "chemical solution".
 SENSITIVE_TEXT = re.compile(
     r"\b(?:answer\s*key|teacher[- ]only|model answer|correct answer|worked solution|"
-    r"student (?:id|name|email)|(?:solution|answer)\s*[:=])|"
+    r"(?:student|learner|user)\s+(?:id|name|email|submission|submitted|uploaded)\b|"
+    r"(?:submitted|uploaded) by\b|mermaid source\s*:|(?:solution|answer)\s*[:=])|"
     r"[\w.+-]+@[\w.-]+\.[a-z]{2,}|<\s*/?\s*[a-z][^<>]*>|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f"
     r"\u202a-\u202e\u2066-\u2069]", re.I,
+)
+MOTION_CUE = re.compile(
+    r"\b(?:animat\w*|fad(?:e[sd]?|ing)|sweep\w*|puls(?:e[sd]?|ing)|lights? up|playback|"
+    r"flash(?:es|ing)|replays?|reduced.motion|highlight moves|slides? (?:across|into)|"
+    r"\d+(?:\.\d+)?[ -](?:second|seconds|sec))\b", re.I,
 )
 
 
@@ -124,10 +130,9 @@ def hiding_selectors(css):
                     # list, however, a different arm may select real content.
                     if any(a == ":" and b == ":" for a, b in zip(group, group[1:])):
                         continue
-                    selector = tinycss2.serialize(group).strip()
-                    if "::" in selector:
-                        raise Skip("unsupported-visibility-rule")
-                    selectors.append(selector)
+                    # Let the selector parser distinguish quoted strings
+                    # from unsupported selectors inside functions.
+                    selectors.append(tinycss2.serialize(group).strip())
             rules.extend((r, True) for r in body if r.type in {"at-rule", "qualified-rule"})
     return selectors
 
@@ -182,8 +187,8 @@ def marked(tag):
 
 def exercise(tag):
     markers = " ".join(str(tag.get(k, "")) for k in ("class", "id", "role", "data-type", "data-kind"))
-    return re.search(r"(?<![a-z])(?:problem|exercise|quiz(?:ze)?|assessment|practice|question)s?(?![a-z])",
-                     markers, re.I)
+    # Readers also use compound markers such as problemset and exerciseSection.
+    return re.search(r"(?<![a-z])(?:problem|exercise|quiz|assessment|practice|question)", markers, re.I)
 
 
 def context(tag):
@@ -236,7 +241,12 @@ def paint_colors(svg, elements):
             token = tokens.pop()
             if token.type == "hash" and COLOR.fullmatch("#" + token.value):
                 colors["#" + token.value] += 1
-            elif token.type == "function":
+            elif token.type == "function" and token.lower_name == "var":
+                args = [a for a in token.arguments if a.type not in {"whitespace", "comment"}]
+                if (len(args) >= 3 and args[0].type == "ident" and args[0].value.startswith("--")
+                        and args[1] == ","):
+                    tokens.extend(args[2:])
+            elif token.type == "function" and token.lower_name == "color-mix":
                 tokens.extend(token.arguments)
 
     for tag in [svg, *elements]:
@@ -291,6 +301,45 @@ def alternative(svg, limit=500):
     if title and utf16_length(title) <= limit:
         return title, "title"
     raise Skip("missing-safe-label")
+
+
+def still_description(svg, motion):
+    """Use source wording and visible labels. Never infer relations from pixel positions."""
+    prefix = "Final frame. " if motion == "final-frame" else ""
+    limit = 500 - len(prefix)
+    label, source = alternative(svg, limit)
+    if motion != "static" and MOTION_CUE.search(label):
+        # Preserve only complete opening sentences before playback instructions.
+        # The original accessible text remains in the editable SVG.
+        choices = []
+        originals = [(label, source)]
+        originals.extend((clean(tag.get_text()), tag.name) for tag in svg.find_all(["title", "desc"]))
+        for text, basis in originals:
+            match = MOTION_CUE.search(text)
+            if match or utf16_length(text) > limit:
+                end = min(match.start() if match else len(text), limit)
+                sentences = [text[:m.end()] for m in re.finditer(r"[.!?](?=\s|$)", text)
+                             if m.end() <= end and utf16_length(text[:m.end()]) <= limit]
+                text = sentences[-1] if sentences else ""
+            if text:
+                choices.append((text, basis + "-still"))
+        if not choices:
+            raise Skip("missing-still-description")
+        label, source = max(choices, key=lambda item: len(item[0]))
+    # A short caption can omit both axes of a plot or all the stage names.
+    # Include compact literal labels in document order when they fit. Omit
+    # isolated numbers, which could be mistaken for a series of data points.
+    texts = [clean(t.get_text()) for t in svg.find_all("text")]
+    if len(texts) >= 6 and (len(label) < 100 or source.endswith("-still")):
+        extra = list(dict.fromkeys(t for t in texts if 3 <= len(t) <= 40 and any(c.isalpha() for c in t)
+                                  and t.casefold() not in label.casefold() and not MOTION_CUE.search(t)))
+        if len(extra) >= 2:
+            labels = ", ".join(extra[:-1]) + " and " + extra[-1]
+            extended = label + ("" if label.endswith((".", "!", "?")) else ".")
+            extended += " Visible labels include " + labels.rstrip(".") + "."
+            if utf16_length(extended) <= limit:
+                label, source = extended, source + "-with-labels"
+    return prefix + label, source
 
 
 def illustration(svg):
@@ -414,9 +463,8 @@ def illustration(svg):
                     "animation-fill-mode:both!important")
         identity = raw = raw.removesuffix("</svg>") + "<style>*{" + rule + "}</style></svg>"
     key = "shelf-" + hashlib.sha256(identity.encode()).hexdigest()[:20]
-    prefix = "Final frame. " if motion == "final-frame" else ""
-    label, source = alternative(svg, 500 - len(prefix))
-    return Illustration(key, prefix + label, source, raw, math.floor(900 * (h / w) + 0.5), motion)
+    label, source = still_description(svg, motion)
+    return Illustration(key, label, source, raw, math.floor(900 * (h / w) + 0.5), motion)
 
 
 # No reader page ever runs. Inspect the filtered XML in a separate, sandboxed
