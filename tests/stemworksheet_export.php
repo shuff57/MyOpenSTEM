@@ -18,6 +18,11 @@ verifyStudio(stemWorksheetAnswer(['B: ' . $picture], '', str_replace('role="grou
 verifyStudio(stemWorksheetAnswer(['B: ' . $picture], '', str_replace(['role="group"', 'AA'],
     ['role="radiogroup"', 'B: ' . $picture], $options)) === 'Part 1. B: [Figure]',
     'An explicit letter takes priority over an option containing the letter itself');
+$ambiguous = str_replace(['role="group"', 'AA'], ['role="radiogroup"', 'B: ' . $picture], $options);
+foreach ([['$showanswer = $questions[0]', ''], ['', '$showanswer[0] = $questions[0]']] as [$control, $otherCode]) {
+    verifyStudio(stemWorksheetAnswer(['B: ' . $picture], $control, $ambiguous, $otherCode) === 'Part 1. ' . _('Teacher review'),
+        'Do not choose between conflicting custom and prefixed keys');
+}
 $matching = '<div role="group" id="qnwrap0"><div class="match"><ul class="matchans"><li>' . $picture . '</li></ul></div></div>';
 verifyStudio(stemWorksheetAnswer(['b a'], '', $matching) === 'Part 1. b a', 'Retain a matching key when the word bank has a picture');
 foreach (['horiz', 'inline', 'column'] as $layout) {
@@ -42,6 +47,9 @@ foreach (['role="button"', 'tabindex="0"', 'onclick="void(0)"'] as $attrs) {
     $markup = '<div class="drawcanvas" ' . $attrs . '><img src="/img/quickscience/waves.png"></div>';
     verifyStudio(str_contains(stemStudioWorksheetHtml($markup, origin: 'native'), 'worksheet-unsupported'),
         'Do not replace a control that uses a drawing wrapper');
+    $embed = '<div class="drawcanvas"><embed type="image/svg+xml" script="initPicture(-1,1,-1,1);" ' . $attrs . '></div>';
+    verifyStudio(str_contains(stemStudioWorksheetHtml($embed, origin: 'native'), 'worksheet-unsupported'),
+        'Check original graph controls before converting the embed to a picture');
 }
 $draft = ['title' => 'Fixture', 'reviewNotes' => $private, 'questions' => [
     ['title' => $private] + $wave, $chemistry, $blank, ['rubric' => $private] + $essay,
