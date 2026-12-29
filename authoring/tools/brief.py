@@ -26,9 +26,10 @@ INTERACTIONS = {
                 r're[- ]?fit(?:ting)? (?:a |the )?lines?|line re[- ]?fitting|data-refit'),
 }
 # Studio uses these same topics for plain-text guidance. Writers also get each guide's question code.
-with open(os.path.join(ROOT, 'stats-topics.json'), encoding='utf-8') as f:
-    for name, patterns in json.load(f).items():
-        INTERACTIONS[name] = '|'.join(filter(None, [INTERACTIONS.get(name), *patterns]))
+for topic_file in ('stats-topics.json', 'chemistry-topics.json'):
+    with open(os.path.join(ROOT, topic_file), encoding='utf-8') as f:
+        for name, patterns in json.load(f).items():
+            INTERACTIONS[name] = '|'.join(filter(None, [INTERACTIONS.get(name), *patterns]))
 
 
 def read(path):

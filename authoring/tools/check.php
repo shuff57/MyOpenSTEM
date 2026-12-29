@@ -17,6 +17,7 @@ $statsMacros = $GLOBALS['allowedmacros'];
 require __DIR__ . '/parse.php';
 require __DIR__ . '/answer_check.php';
 require __DIR__ . '/interactive.php';
+require __DIR__ . '/chemistry.php';
 $_SESSION['mathdisp'] = $_SESSION['userprefs']['mathdisp'] = 9;
 
 $args = array_slice($argv, 1);
@@ -448,6 +449,11 @@ foreach ($files as $file) {
             $dom = new DOMDocument();
             @$dom->loadHTML('<?xml encoding="utf-8"?><div>' . $html . '</div>');
             $xp = new DOMXPath($dom);
+            foreach ($xp->query('//*[contains(concat(" ", normalize-space(@class), " "), " stem-chem ")]') as $model) {
+                if (($issue = chemistryError($xp, $model, $types)) !== null) {
+                    $errors[] = "$at: $issue";
+                }
+            }
             foreach ($xp->query('//*[contains(concat(" ", normalize-space(@class), " "), " stem-entry ")]') as $entry) {
                 if (($issue = entryError($xp, $entry, $types, $key, $score)) !== null) {
                     $errors[] = "$at: $issue";

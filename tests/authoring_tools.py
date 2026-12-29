@@ -311,6 +311,18 @@ Synthetic fixture
     check(entry.format('data-places="10"'), error='0 to 9 decimal places')
     check(entry.format('').replace('$answerbox', entry.format('')), error='one text answer box')
 
+    model = '<div class="stem-chem" data-kind="geometry" data-species="CO₂" data-centers="C">$answerbox</div>'
+    check(model, '$answer = 2')
+    check(model.replace('data-centers="C"', 'data-centers="C|O"'), error='invalid stem-chem geometry')
+    check(model.replace('geometry', 'unknown'), error='unknown stem-chem model')
+    check(model.replace('$answerbox', model), error='separate div.stem-chem')
+    reaction = '<div class="stem-chem" data-kind="balance" data-equation="H₂ + O₂ → H₂O">$answerbox</div>'
+    check(reaction, error='invalid stem-chem balance')
+    check('<div class="stem-chem" data-kind="pressure" data-units="km">$answerbox</div>',
+          error='invalid stem-chem pressure')
+    check('<div class="stem-chem" data-kind="piston" data-unit="L">$answerbox</div>',
+          error='invalid stem-chem piston')
+
     # A label containing the literal zero must survive filtering. Here it is
     # the entire correct selection, distinguishable from an unanswered part.
     events = '<div class="stem-events" data-view="counts">$answerbox</div>'

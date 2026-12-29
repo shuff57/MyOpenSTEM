@@ -1,0 +1,1086 @@
+/* Interactive chemistry models for ordinary MyOpenSTEM answers. The model
+ * never owns the response. Its state comes from the original controls after
+ * every edit, attempt, or restoration of a saved question. */
+window.stemChemistry = function (ui) {
+  'use strict';
+
+  const {t, make, draw, action, choose, optionLabel, locked, listen, read, write, clamp} = ui;
+
+  function add(parent, tag, cls, text) {
+    const node = make(tag, cls, text);
+    parent.appendChild(node);
+    return node;
+  }
+
+  function text(node, value) {
+    if (node.textContent !== String(value)) { node.textContent = value; }
+  }
+
+  function label(el, name) { el.setAttribute('aria-label', name); }
+  function pressed(el, active) { el.setAttribute('aria-pressed', String(active)); }
+  function list(value) { return value ? value.split('|').map(s => s.trim()) : []; }
+  function valid(value) {
+    return typeof value === 'string' && value.trim() && value.length <= 64;
+  }
+
+  function button(parent, name, callback, cls = '') {
+    return action(parent, name, 'sc-btn ' + cls, callback);
+  }
+
+  function panel(model, title, help) {
+    const head = add(model, 'div', 'sc-head');
+    add(head, 'strong', 'sc-title', title);
+    const indicator = add(head, 'span', 'sc-caption');
+    label(model, title);
+    add(model, 'div', 'sc-help', help);
+    return indicator;
+  }
+
+  function svgFrame(parent, w, h, cls) {
+    const svg = draw(parent, 'svg', {viewBox: '0 0 ' + w + ' ' + h, class: cls, 'aria-hidden': 'true'});
+    svg.setAttribute('focusable', 'false');
+    return svg;
+  }
+
+  function group(parent, name, cls = '') {
+    const g = add(parent, 'div', 'sc-tools ' + cls);
+    g.setAttribute('role', 'group');
+    label(g, name);
+    return g;
+  }
+
+  function integer(input, lo, hi) {
+    const n = read(input);
+    return Number.isInteger(n) && n >= lo && n <= hi ? n : null;
+  }
+
+  // Write strings to preserve precision beyond the default graph rounding.
+  function enter(input, value) {
+    if (!locked(input)) { write(input, value === null ? null : String(value)); }
+  }
+
+  // An explicit zero is a response. The adjacent clear button always restores
+  // the unanswered state, even if the value came from a previous session.
+  function counter(parent, name, input, min = 0, max = 999) {
+    const wrap = group(parent, name, 'sc-counter');
+    const title = add(wrap, 'span', 'sc-counter-label', name);
+    function change(delta) {
+      const field = input();
+      const v = integer(field, min, max);
+      enter(field, clamp((v ?? 0) + delta, min, max));
+    }
+    const minus = button(wrap, '−', () => change(-1));
+    const amount = add(wrap, 'output', 'sc-readout');
+    const plus = button(wrap, '+', () => change(1));
+    const clear = button(wrap, t('Clear'), () => enter(input(), null), 'sc-clear');
+    return function sync(current = name) {
+      const field = input();
+      text(title, current);
+      label(wrap, current);
+      label(amount, current);
+      const value = integer(field, min, max);
+      text(amount, value === null ? (field.value.trim() ? '?' : '—') : value);
+      label(minus, t('Decrease') + ' ' + current);
+      label(plus, t('Increase') + ' ' + current);
+      label(clear, t('Clear') + ' ' + current);
+      minus.disabled = locked(field) || value === min || (value === null && min > 0);
+      plus.disabled = locked(field) || value === max;
+      clear.disabled = locked(field) || !field.value;
+    };
+  }
+
+  /* Parse the printed formula, including nested groups and ionic charges.
+   * Coefficients come exclusively from the student. Unsupported notation
+   * leaves the original question intact instead of displaying partial counts. */
+  function composition(raw) {
+    const atoms = Object.create(null);
+    const formula = raw.replace(/\((aq|g|s|l)\)$/, '').replace(/[\u2080-\u2089]/g, c => c.charCodeAt(0) - 8320);
+    const suffix = formula.match(/([⁰¹²³⁴⁵⁶⁷⁸⁹]*)([⁺⁻])$/);
+    const body = suffix ? formula.slice(0, suffix.index) : formula;
+    const tokens = body.match(/[A-Z][a-z]?|\d+|[()]/g);
+    if (!tokens || tokens.join('') !== body || tokens.length > 80) { return null; }
+    const stack = [atoms];
+    for (let i = 0; i < tokens.length; i++) {
+      const token = tokens[i];
+      if (token === '(') { stack.push(Object.create(null)); continue; }
+      let parts;
+      if (token === ')') {
+        if (stack.length === 1) { return null; }
+        parts = stack.pop();
+        if (!Object.keys(parts).length) { return null; }
+      } else {
+        if (!/^[A-Z]/.test(token)) { return null; }
+        parts = {[token]: 1};
+      }
+      const factor = /^\d+$/.test(tokens[i + 1]) ? Number(tokens[++i]) : 1;
+      if (factor < 1 || factor > 999) { return null; }
+      const target = stack[stack.length - 1];
+      for (const atom of Object.keys(parts)) {
+        target[atom] = (target[atom] || 0) + parts[atom] * factor;
+        if (target[atom] > 1000000) { return null; }
+      }
+    }
+    if (stack.length !== 1 || !Object.keys(atoms).length) { return null; }
+    if (suffix) {
+      const magnitude = Number([...suffix[1]].map(c => '⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c)).join('') || '1');
+      if (!magnitude || magnitude > 99) { return null; }
+      atoms.charge = (suffix[2] === '⁻' ? -1 : 1) * magnitude;
+    }
+    return atoms;
+  }
+
+  function equation(value, printed = false) {
+    const sides = (value || '').split(/\s*→\s*/);
+    if (sides.length !== 2) { return null; }
+    const terms = [];
+    for (let side = 0; side < 2; side++) {
+      for (const term of sides[side].split(/\s*\+\s*/)) {
+        const formula = printed ? term.replace(/^\d+\s*/, '') : term;
+        if (!valid(formula)) { return null; }
+        const atoms = composition(formula);
+        if (!atoms || terms.length >= 12) { return null; }
+        terms.push({side, term, formula, atoms});
+      }
+    }
+    return terms;
+  }
+
+  function symbols(terms) {
+    return [...new Set(terms.flatMap(term => Object.keys(term.atoms)))];
+  }
+
+  function separator(parent, terms, index) {
+    if (index > 0) {
+      add(parent, 'span', 'sc-operator', terms[index - 1].side === terms[index].side ? '+' : '→');
+    }
+  }
+
+  function balance({data, model, numbers}) {
+    const terms = equation(data.equation);
+    if (!terms || terms.length !== numbers.length) { return; }
+    const compare = data.display === 'compare';
+    const caption = panel(model, t('Atom balance'), t('Choose a formula and change its coefficient. The subscripts stay fixed.'));
+    let active = 0;
+    const strip = group(model, t('Equation'), 'sc-equation');
+    const tokens = terms.map((term, i) => {
+      separator(strip, terms, i);
+      const pick = button(strip, '', () => { active = i; sync(); }, 'sc-term');
+      const count = add(pick, 'span', 'sc-coefficient');
+      add(pick, 'span', '', term.formula);
+      return {pick, count};
+    });
+    const step = counter(model, t('Coefficient'), () => numbers[active], 1);
+    const chart = add(model, 'div', 'sc-ledger');
+    const legend = add(chart, 'div', 'sc-sides');
+    add(legend, 'span', '', t('Reactants'));
+    add(legend, 'span', '', t('Products'));
+    const elements = symbols(terms).filter(e => e !== 'charge');
+    if (terms.some(term => term.atoms.charge)) { elements.push('charge'); }
+    const rows = elements.map(element => {
+      const row = add(chart, 'div', 'sc-row');
+      const left = add(row, 'span', 'sc-n');
+      const lbar = add(row, 'span', 'sc-measure');
+      add(row, 'strong', 'sc-element', element === 'charge' ? t('Charge') : element);
+      const rbar = add(row, 'span', 'sc-measure sc-product');
+      const right = add(row, 'span', 'sc-n');
+      return {element, row, left, lbar, rbar, right};
+    });
+    const summary = add(model, 'div', 'sc-note');
+    summary.setAttribute('role', 'status');
+    function sync() {
+      const values = numbers.map(f => integer(f, 1, 999));
+      const filled = values.filter(v => v !== null).length;
+      const complete = filled === numbers.length;
+      tokens.forEach(({pick, count}, i) => {
+        const empty = !numbers[i].value.trim();
+        const v = values[i] ?? (empty ? '□' : '?');
+        text(count, v);
+        label(pick, (terms[i].side ? t('Product') : t('Reactant')) + ' ' + terms[i].term + ', ' + t('coefficient') + ' ' + (empty ? t('unset') : v));
+        pressed(pick, active === i);
+      });
+      step(terms[active].formula);
+      let equal = true;
+      rows.forEach(({element, row, left, lbar, rbar, right}) => {
+        const totals = [0, 0], known = [true, true];
+        terms.forEach(({atoms, side}, i) => {
+          if (!atoms[element]) { return; }
+          if (values[i] === null) { known[side] = false; }
+          else { totals[side] += atoms[element] * values[i]; }
+        });
+        const ready = known.every(Boolean);
+        const match = ready && totals[0] === totals[1];
+        equal = equal && match;
+        row.classList.toggle('sc-even', match);
+        // When a separate question asks for totals, show equality only.
+        const masked = compare || element === 'charge';
+        [left, right].forEach((target, side) => {
+          const v = totals[side];
+          text(target, !known[side] ? '–' : masked ? (match ? '=' : '•') : v);
+          const ratio = Math.abs(v) / Math.max(1, ...totals.map(Math.abs));
+          const pct = !known[side] ? 0 : masked ? (match ? 100 : 45) : 100 * ratio;
+          [lbar, rbar][side].style.setProperty('--sc-fill', pct + '%');
+        });
+        label(row, (element === 'charge' ? t('Charge') : element) + ' · ' +
+          (ready ? (match ? t('equal') : t('unequal')) : t('incomplete')));
+      });
+      text(caption, filled + ' / ' + numbers.length);
+      text(summary, numbers.some((f, i) => f.value.trim() && values[i] === null) ?
+        t('Use positive whole coefficients up to 999 for this model.') :
+        !complete ? t('Include a 1 for any unchanged formula.') :
+        equal ? t('Both sides agree. Check the smallest whole-number ratio.') : t('The two sides still differ.'));
+    }
+    numbers.forEach((f, i) => f.addEventListener('focus', () => { active = i; sync(); }));
+    return sync;
+  }
+
+
+  // Highlight complete element symbols in an equation without disclosing
+  // the requested atom totals. A selected equation can itself be incorrect.
+  function trace({data, model, numbers, choices}) {
+    const elements = list(data.elements);
+    const sides = data.display === 'sides';
+    const fixed = list(data.equation);
+    const checklist = fixed.length && !numbers.length && choices.length &&
+      choices.every(f => f.type === 'checkbox' && f.name.split('[')[0] === choices[0].name.split('[')[0]);
+    const equations = (fixed.length ? fixed : choices.map(optionLabel)).map(s => equation(s, true));
+    if (!equations.length || equations.some(terms => !terms) ||
+        (sides ? numbers.length !== 2 : elements.length !== numbers.length)) { return; }
+    const symbolsHere = [...new Set(equations.flatMap(symbols))].filter(e => e !== 'charge');
+    if (elements.some(e => !symbolsHere.includes(e)) ||
+        (!fixed.length && (!choices.every(f => f.type === 'radio' && f.name === choices[0].name) ||
+          equations.some(terms => elements.some(e => !symbols(terms).includes(e)))))) { return; }
+    const caption = panel(model, t('Trace an element'), !fixed.length ?
+      t('Pick an equation below. Highlight a symbol and record your count for one side.') :
+      sides ? t('Switch equations and follow one symbol. Record your counts for the unequal pair.') :
+      numbers.length ? t('Follow a symbol from left to right. Tally the atoms on one side.') :
+        t('Pick a symbol to follow its atoms through the change. Use the printed coefficients in your explanation.'));
+    if (checklist) {
+      model.classList.add('sc-checklist');
+      caption.setAttribute('aria-live', 'polite');
+    }
+    const tabs = group(model, t('Equation'));
+    let index = 0, active = 0;
+    const tabButtons = fixed.length > 1 ? fixed.map((s, j) =>
+      button(tabs, String.fromCharCode(65 + j), () => { index = j; sync(); })) : [];
+    tabs.hidden = !tabButtons.length;
+    const formula = add(model, 'div', 'sc-equation sc-trace');
+    const picks = group(model, t('Highlight an element'));
+    const options = elements.length ? elements : symbolsHere;
+    const keys = options.map((e, j) => button(picks, e, () => { active = j; sync(); }, 'sc-symbol'));
+    const counters = sides ?
+      [counter(model, t('Left'), () => numbers[0]), counter(model, t('Right'), () => numbers[1])] :
+      numbers.length ? [counter(model, '', () => numbers[active])] : [];
+    let last = '';
+    function sync() {
+      if (!fixed.length) { index = choices.findIndex(f => f.checked); }
+      const terms = equations[index];
+      tabButtons.forEach((b, j) => pressed(b, j === index));
+      const available = terms ? symbols(terms) : [];
+      if (terms && !available.includes(options[active])) {
+        const next = options.findIndex(el => available.includes(el));
+        if (next >= 0) { active = next; }
+      }
+      const symbol = options[active];
+      text(caption, checklist ? symbol + ' · ' + choices.filter(f => f.checked).length + ' ' + t('selected') : symbol || '');
+      keys.forEach((b, j) => {
+        b.hidden = !!terms && !available.includes(options[j]);
+        pressed(b, active === j);
+      });
+      const token = index + '/' + active;
+      if (last !== token) {
+        formula.replaceChildren();
+        if (!terms) { text(formula, t('Your selected equation will appear here.')); }
+        else {
+          terms.forEach(({term}, j) => {
+            separator(formula, terms, j);
+            const piece = add(formula, 'span', 'sc-molecule');
+            term.split(/([A-Z][a-z]?[₀-₉0-9]*)/).filter(Boolean).forEach(part => {
+              const selected = part.replace(/[₀-₉0-9]+$/, '') === symbol;
+              add(piece, selected ? 'mark' : 'span', '', part);
+            });
+          });
+        }
+        last = token;
+      }
+      if (sides) { counters.forEach(show => show()); }
+      else if (counters.length) { counters[0](symbol + ' · ' + t('atoms')); }
+    }
+    if (!sides) {
+      numbers.forEach((input, j) => input.addEventListener('focus', () => { active = j; sync(); }));
+    }
+    return sync;
+  }
+
+  // Interpret only the printed alternatives. Use whole formula units for
+  // the counts, so a 2:1 salt never looks like equal numbers of ions.
+  function particleView(parent, solute, value) {
+    const svg = svgFrame(parent, 128, 76, 'sc-solution');
+    draw(svg, 'path', {d:'M3 4 V64 Q3 73 12 73 H116 Q125 73 125 64 V4', class:'sc-outline'});
+    if (/solid/i.test(value)) {
+      bar(svg, 16, 39, 96, 30, 'sc-core', 3);
+      draw(svg, 'text', {x:64, y:58, class:'sc-sign'}, solute);
+      return;
+    }
+    const particles = [];
+    if (/[⁻⁺]/.test(value)) {
+      for (const piece of value.split(/\s*\+\s*/)) {
+        const match = piece.match(/^(\d*)([^\s]+?)([⁰¹²³⁴⁵⁶⁷⁸⁹]*[⁺⁻])(?:\(aq\))?$/);
+        if (!match || +match[1] > 6 || !composition(match[2])) { return; }
+        const sign = match[3].replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, c => '⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c))
+          .replace('⁺', '+').replace('⁻', '−');
+        for (let i = 0; i < +(match[1] || 1); i++) { particles.push(sign); }
+      }
+    } else if (/neutral/i.test(value)) {
+      const atoms = composition(solute);
+      if (!atoms) { return; }
+      for (const [element, count] of Object.entries(atoms)) {
+        if (element === 'charge' || count > 6) { return; }
+        for (let i = 0; i < count; i++) { particles.push(element); }
+      }
+    }
+    if (!particles.length || particles.length > 6) { return; }
+    const sites = [[22, 17], [104, 19], [64, 25], [32, 51], [97, 51], [65, 57]];
+    const count = Math.floor(6 / particles.length) * particles.length;
+    for (let i = 0; i < count; i++) {
+      const mark = particles[i % particles.length], [cx, cy] = sites[i];
+      const color = mark.endsWith('−') ? 'sc-warm' : mark.endsWith('+') ? 'sc-cool' : 'sc-core';
+      draw(svg, 'circle', {cx, cy, r:11, class:color});
+      draw(svg, 'text', {x:cx, y:cy + 4, class:'sc-sign'}, mark);
+    }
+  }
+
+  function ions({data, model, choices}) {
+    const spectator = data.kind === 'ions';
+    if (choices.length < 2 || choices.some(f => f.type !== (spectator ? 'checkbox' : 'radio'))) { return; }
+    if (!spectator && !valid(data.solute)) { return; }
+    if (choices.some(f => !valid(optionLabel(f)) || f.name.split('[')[0] !== choices[0].name.split('[')[0])) { return; }
+    const caption = panel(model, spectator ? t('Spectator ions') : data.solute,
+      spectator ? t('Tap an ion to cross it out as a spectator. Tap again to bring it back.') :
+        t('Choose a particle view for the dissolved salt. Your selection also marks the answer below.'));
+    const tray = group(model, spectator ? t('Cross out spectator ions') : t('Particle views'), 'sc-particles');
+    const tiles = choices.map(field => {
+      const value = optionLabel(field);
+      const pick = button(tray, '', () => { if (!locked(field)) { field.click(); } }, 'sc-particle');
+      if (!spectator) { particleView(pick, data.solute, value); }
+      add(pick, 'span', 'sc-ion', value);
+      return pick;
+    });
+    if (!spectator) { add(model, 'div', 'sc-note', t('The labels show charges or neutral atom symbols. Particle sizes are schematic.')); }
+    return function sync() {
+      tiles.forEach((b, i) => {
+        b.disabled = locked(choices[i]);
+        pressed(b, choices[i].checked);
+        b.classList.toggle('sc-crossed', spectator && choices[i].checked);
+      });
+      const count = choices.filter(f => f.checked).length;
+      text(caption, spectator ? count + ' ' + t('crossed out') : count ? t('Selected') : t('Choose one'));
+    };
+  }
+
+
+  /* Lewis structures. The answer list may shuffle independently of the
+   * printed skeleton, so associate each line count with the visible option. */
+  function lewis({data, model, numbers, selects, choices}) {
+    const atoms = list(data.atoms);
+    const hydrogen = data.layout === 'hydrogen';
+    const mirror = data.layout === 'symmetric';
+    const radio = choices.length === 3 && choices.every(f => f.type === 'radio' && f.name === choices[0].name);
+    if (!valid(data.species) || !['', 'symmetric', 'hydrogen'].includes(data.layout || '') ||
+        !atoms.every(valid) || numbers.length !== 3 ||
+        atoms.length !== (hydrogen ? 1 : 2) || selects.length !== (hydrogen || radio ? 0 : 1) ||
+        (choices.length && (!radio || hydrogen))) { return; }
+    const bond = hydrogen ? numbers[1] : selects[0];
+    const pairs = hydrogen ? numbers.slice(2) : numbers.slice(1);
+    const orders = [radio ? '' : null, null, null, null];
+    if (!hydrogen) {
+      for (const opt of radio ? choices : bond.options) {
+        const s = radio ? optionLabel(opt) : opt.text.trim();
+        const n = /^[–—-]|^single\b/i.test(s) ? 1 : /^=|^double\b/i.test(s) ? 2 : /^≡|^triple\b/i.test(s) ? 3 : 0;
+        if (orders[n] !== null) { return; }
+        orders[n] = opt.value;
+      }
+      if (orders.includes(null) || !['NA', '-', ''].includes(orders[0])) { return; }
+    }
+    const caption = panel(model, data.species, hydrogen ?
+      t('Tap an H to add or remove its bond. Tap the center to place lone pairs.') : mirror ?
+        t('Tap either bond to change both. The two outer atoms share a lone-pair setting.') :
+        t('Tap the bond to change its order. Tap an atom to add a lone pair.'));
+    const board = group(model, data.species, 'sc-lewis' + (mirror ? ' sc-symmetric' : ''));
+    const tokens = [];
+    const lines = [];
+
+    function orderOfBond() {
+      if (hydrogen) { return integer(bond, 0, 4); }
+      const current = radio ? choices.find(f => f.checked) : bond;
+      return current ? orders.indexOf(current.value) || null : null;
+    }
+    function bondLocked() {
+      return radio ? choices.some(locked) : locked(bond);
+    }
+    function changeOrder() {
+      if (bondLocked()) { return; }
+      const current = orderOfBond() || 0;
+      if (radio) {
+        // Native radio groups allow moving to another choice, not clearing.
+        choices.find(f => f.value === orders[current % 3 + 1]).click();
+      } else { choose(bond, orders[(current + 1) % 4]); }
+    }
+
+    function atom(index, side) {
+      const field = pairs[index];
+      const token = button(board, '', () => {
+        const n = integer(field, 0, 4);
+        enter(field, n === 4 ? 0 : (n || 0) + 1);
+      }, 'sc-atom');
+      const symbol = atoms[index];
+      add(token, 'span', 'sc-atom-name', symbol);
+      const slots = [0, 1, 2, 3].map(j => {
+        const slot = add(token, 'span', 'sc-pair sc-slot-' + j);
+        slot.setAttribute('aria-hidden', 'true');
+        return slot;
+      });
+      tokens.push({token, field, slots, side, symbol});
+    }
+
+    function connector() {
+      const pick = button(board, '', changeOrder, 'sc-bond');
+      const lineset = [1, 2, 3].map(() => add(pick, 'span', 'sc-line'));
+      lines.push({pick, lineset});
+    }
+
+    // The count is the submitted answer. Keep a student's choice of
+    // equivalent sites locally as long as it agrees with the saved count.
+    const hydrogens = [];
+    const slots = [0, 2, 1, 3];
+    const attached = new Set();
+    if (hydrogen) {
+      board.classList.add('sc-hydride');
+      atom(0, t('Center'));
+      slots.forEach(site => {
+        hydrogens.push(button(board, 'H', () => {
+          if (locked(bond)) { return; }
+          if (!attached.delete(site)) { attached.add(site); }
+          enter(bond, attached.size);
+        }, 'sc-h sc-slot-' + site));
+      });
+    } else {
+      atom(mirror ? 1 : 0, t('Left'));
+      connector();
+      atom(mirror ? 0 : 1, mirror ? t('Center') : t('Right'));
+      if (mirror) { connector(); atom(1, t('Right')); }
+    }
+
+    const key = group(model, t('Edit structure'), 'sc-lewis-key');
+    const erase = radio ? null : button(key, t('Clear bonds'), () => {
+      if (locked(bond)) { return; }
+      if (hydrogen) { enter(bond, null); }
+      else { choose(bond, orders[0]); }
+    }, 'sc-clear');
+    const controls = pairs.map((field, i) => {
+      const name = hydrogen ? atoms[0] : mirror ? (i ? t('Outer') : t('Center')) : (i ? t('Right') : t('Left'));
+      const control = button(key, '', () => {
+        const n = integer(field, 0, 4);
+        enter(field, n === 0 ? null : 0);
+      }, 'sc-pair-control');
+      return {field, name, control};
+    });
+    const message = add(model, 'div', 'sc-note');
+    message.setAttribute('role', 'status');
+
+    return function sync() {
+      const order = orderOfBond();
+      const count = Math.max(0, order || 0);
+      if (erase) { erase.disabled = locked(bond) || (hydrogen ? !bond.value : order === null); }
+      const description = order === null ? t('Bond unset') : hydrogen ? count + ' ' + t('bonded H') :
+        [null, t('Single bond'), t('Double bond'), t('Triple bond')][count];
+      text(caption, description);
+      lines.forEach(({pick, lineset}) => {
+        pick.disabled = bondLocked();
+        pick.classList.toggle('sc-empty', order === null);
+        label(pick, description + '. ' + t('Change bond order'));
+        lineset.forEach((el, j) => { el.hidden = j >= count; });
+      });
+      if (hydrogen && attached.size !== count) {
+        attached.clear();
+        slots.slice(0, count).forEach(site => attached.add(site));
+      }
+      hydrogens.forEach((el, j) => {
+        el.disabled = locked(bond);
+        const site = slots[j], on = attached.has(site);
+        el.classList.toggle('sc-connected', on);
+        pressed(el, on);
+        label(el, [t('Top'), t('Right'), t('Bottom'), t('Left')][site] + ' H · ' + t('Single bond'));
+      });
+      tokens.forEach(({token, field, slots, side, symbol}) => {
+        const n = integer(field, 0, 4);
+        const position = hydrogen ? [0, 2, 1, 3].filter(site => !attached.has(site)) :
+          side === t('Left') ? [3, 0, 2] : side === t('Right') ? [1, 0, 2] : [0, 2];
+        token.disabled = locked(field);
+        token.classList.toggle('sc-empty', n === null);
+        label(token, side + ' ' + symbol + ', ' + t('lone pairs') + ' ' +
+          (n === null ? t('unset') : n) + '. ' + t('Change lone pairs'));
+        slots.forEach((slot, j) => { slot.hidden = !position.slice(0, n || 0).includes(j); });
+      });
+      controls.forEach(({field, name, control}) => {
+        const n = integer(field, 0, 4);
+        control.disabled = locked(field);
+        text(control, name + ' · ' + (n === 0 ? t('Clear zero') : t('Set zero')));
+        label(control, control.textContent + ' ' + t('lone pairs'));
+      });
+      const counts = pairs.map(f => integer(f, 0, 4));
+      const overflow = counts.some((n, j) => n !== null && n > (hydrogen ? 4 - count : mirror && !j ? 2 : 3));
+      const tally = counts.map((n, j) => (controls[j].name + ' ' + (n === null ? '—' : n))).join(' · ');
+      text(message, overflow ? t('Some pairs have no free position. Check your entries below.') : t('Lone pairs') + ' · ' + tally);
+    };
+  }
+
+
+  /* Unit directions for ideal electron domains. For five domains the
+   * equatorial sites go first. For six, put the first two lone pairs
+   * opposite one another. Their positions are never read from the key. */
+  function directions(n) {
+    const x = [1, 0, 0], y = [0, 1, 0], z = [0, 0, 1];
+    const neg = v => v.map(a => -a);
+    const plane = [x, [-0.5, Math.sqrt(3) / 2, 0], [-0.5, -Math.sqrt(3) / 2, 0]];
+    switch (n) {
+      case 2: return [x, neg(x)];
+      case 3: return plane;
+      case 4: return [[-1, 1, -1], [1, 1, 1], [-1, -1, 1], [1, -1, -1]]
+        .map(v => v.map(a => a / Math.sqrt(3)));
+      case 5: return [...plane, z, neg(z)];
+      case 6: return [z, neg(z), y, neg(y), x, neg(x)];
+      default: return [];
+    }
+  }
+
+  function orbit(surface, redraw) {
+    let pointer = null;
+    surface.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || pointer) { return; }
+      surface.setPointerCapture(e.pointerId);
+      pointer = {x:e.clientX, y:e.clientY, id:e.pointerId};
+    });
+    surface.addEventListener('pointermove', e => {
+      if (!pointer || pointer.id !== e.pointerId) { return; }
+      redraw((e.clientX - pointer.x) * 0.015, (e.clientY - pointer.y) * 0.015);
+      pointer.x = e.clientX;
+      pointer.y = e.clientY;
+    });
+    surface.addEventListener('lostpointercapture', e => {
+      if (pointer && pointer.id === e.pointerId) { pointer = null; }
+    });
+    surface.addEventListener('keydown', e => {
+      const delta = {ArrowLeft:[-1, 0], ArrowRight:[1, 0], ArrowUp:[0, -1], ArrowDown:[0, 1]}[e.key];
+      if (!delta || e.altKey || e.ctrlKey || e.metaKey) { return; }
+      e.preventDefault();
+      redraw(delta[0] * 0.28, delta[1] * 0.28);
+    });
+  }
+
+  function geometry({data, model, numbers}) {
+    const species = list(data.species), centers = list(data.centers);
+    const build = data.model === 'build', directed = data.model === 'directions';
+    const fixed = data.pairs === undefined ? 0 : Number(data.pairs);
+    if (!['', 'build', 'directions'].includes(data.model || '') || (build && data.pairs !== undefined) ||
+        !species.length || species.length !== centers.length ||
+        !species.every(valid) || !centers.every(c => /^[A-Z][a-z]?$/.test(c)) ||
+        !Number.isInteger(fixed) || fixed < 0 || fixed > 4 ||
+        (build || directed ? numbers.length !== (build ? 3 : 2) || centers.length !== 1 :
+          numbers.length !== centers.length)) { return; }
+
+    let selected = 0;
+    let showPairs = true;
+    const badge = panel(model, t('Explore the shape'), build ?
+      t('Set the neighbor and lone-pair counts. Rotate your model and compare the two views.') :
+      t('Set a count for your model. Drag or use the arrow keys to rotate it.'));
+    const choices = group(model, t('Species'));
+    const tabs = species.map((name, j) => button(choices, name, () => { selected = j; sync(); }));
+    choices.hidden = species.length === 1;
+    const body = add(model, 'div', 'sc-geometry');
+    const figure = add(body, 'div', 'sc-figure');
+    const sphere = add(figure, 'div', 'sc-orbit');
+    sphere.tabIndex = 0;
+    sphere.setAttribute('role', 'group');
+    label(sphere, t('Rotate the model with the arrow keys'));
+    const plot = svgFrame(sphere, 300, 232, 'sc-space');
+    const view = group(figure, t('View controls'), 'sc-rotate');
+    const reset = button(view, '↺', () => { spin = pitch = 0; render(); });
+    label(reset, t('Reset rotation'));
+    const pairToggle = button(view, t('Lone pairs'), () => { showPairs = !showPairs; render(); });
+    const control = add(body, 'div', 'sc-geometry-tools');
+    const adjust = [];
+    if (build) {
+      adjust.push(counter(control, t('Neighbors'), () => numbers[0], 0, 6));
+      adjust.push(counter(control, t('Lone pairs'), () => numbers[1], 0, 4));
+    } else {
+      add(control, 'strong', 'sc-label', directed ? t('Bonding directions') : t('Electron domains'));
+      const groupN = group(control, directed ? t('Bonding directions') : t('Electron domains'), 'sc-domains');
+      const buttons = [2, 3, 4, 5, 6].map(n => button(groupN, String(n), () => {
+        const field = numbers[selected];
+        enter(field, integer(field, 2, 6) === n ? null : n);
+      }));
+      adjust.push(() => {
+        const field = numbers[selected];
+        buttons.forEach((b, j) => {
+          b.disabled = locked(field);
+          pressed(b, integer(field, 2, 6) === j + 2);
+        });
+      });
+    }
+    const legend = add(control, 'div', 'sc-legend');
+    add(legend, 'span', 'sc-neighbor', t('Bonded neighbor'));
+    const pairKey = add(legend, 'span', 'sc-lone', t('Lone pair'));
+    const status = add(control, 'div', 'sc-note');
+    status.setAttribute('role', 'status');
+    add(model, 'div', 'sc-small', t('Ideal directions around the center. Bond lengths and angles are schematic.'));
+
+    let spin = 0, pitch = 0;
+    // Orthographic projection keeps opposite bonds collinear. Sort by
+    // rotated depth so the front bonds can pass in front of the center.
+    function render() {
+      const count = integer(numbers[selected], 0, 6);
+      const pairs = build ? integer(numbers[1], 0, 4) : fixed;
+      const n = count === null || pairs === null ? null : count + (build || directed ? pairs : 0);
+      const vectors = n === null || n - pairs < 1 ? [] : directions(n);
+      // Keep the center and each direction visible on first inspection.
+      const yaw = spin + (n === 6 ? 0.68 : n === 5 ? 0.33 : 0.12);
+      const tilt = pitch + (n >= 5 ? 0.55 : 0.19);
+      const cx = 150, cy = 116;
+      plot.replaceChildren();
+      draw(plot, 'circle', {cx, cy, r:96, class:'sc-orbit-guide'});
+      draw(plot, 'ellipse', {cx, cy, rx:96, ry:32, class:'sc-orbit-guide'});
+      const points = vectors.map(([x, y, z], j) => {
+        const u = x * Math.cos(yaw) + z * Math.sin(yaw);
+        const w = z * Math.cos(yaw) - x * Math.sin(yaw);
+        const v = y * Math.cos(tilt) + w * Math.sin(tilt);
+        const depth = w * Math.cos(tilt) - y * Math.sin(tilt);
+        const lone = j < pairs;
+        const radius = lone ? 63 : 89;
+        return {x:cx + u * radius, y:cy - v * radius, depth, lone};
+      });
+      points.push({x:cx, y:cy, depth:0, center:true});
+      points.sort((a, b) => a.depth - b.depth);
+      for (const p of points) {
+        if (p.lone && !showPairs) { continue; }
+        const r = p.center ? 21 : 15 + 4 * p.depth;
+        const g = draw(plot, 'g', {opacity:p.depth < -0.2 ? 0.76 : 1});
+        if (p.lone) {
+          const angle = Math.atan2(p.y - cy, p.x - cx) * 180 / Math.PI;
+          const length = Math.hypot(p.x - cx, p.y - cy);
+          const lobe = draw(g, 'g', {transform:'translate(' + cx + ' ' + cy + ') rotate(' + angle + ')'});
+          draw(lobe, 'ellipse', {cx:(length + 30) / 2, cy:0, rx:Math.max(8, (length - 6) / 2), ry:15, class:'sc-lobe'});
+          for (const y of [-5, 5]) { draw(lobe, 'circle', {cx:length, cy:y, r:3.7, class:'sc-warm'}); }
+        } else {
+          if (!p.center) {
+            const length = Math.max(1, Math.hypot(p.x - cx, p.y - cy));
+            const start = Math.min(1, 19 / length);
+            draw(g, 'line', {x1:cx + (p.x - cx) * start, y1:cy + (p.y - cy) * start,
+              x2:p.x, y2:p.y, class:'sc-stick', 'stroke-width':6 + p.depth * 2});
+          }
+          draw(g, 'circle', {cx:p.x, cy:p.y, r, class:p.center ? 'sc-core' : 'sc-cool'});
+          draw(g, 'circle', {cx:p.x - r * 0.29, cy:p.y - r * 0.35, r:r * 0.38, class:'sc-glint'});
+        }
+      }
+      draw(plot, 'text', {x:cx, y:cy + 5.5, class:'sc-center-label'}, centers[selected]);
+      pressed(pairToggle, showPairs);
+      pairToggle.hidden = pairKey.hidden = pairs === 0 || pairs === null;
+      text(status, n === null ? t('Enter the counts to build your model.') :
+        !vectors.length ? t('This model needs 2 to 6 directions and a bonded neighbor.') :
+        (pairs && !showPairs ? t('Only the atom positions are shown.') : t('Showing your proposed arrangement.')));
+      const description = vectors.length ? (n - pairs) + ' ' + t('bonded neighbors') + ', ' +
+        (showPairs ? pairs : 0) + ' ' + t('visible lone pairs') + '. ' : '';
+      label(sphere, species[selected] + ' · ' + description + status.textContent + ' ' + t('Rotate with arrow keys.'));
+    }
+    orbit(sphere, (dx, dy) => { spin += dx; pitch += dy; render(); });
+    function sync() {
+      text(badge, species[selected]);
+      tabs.forEach((b, j) => pressed(b, j === selected));
+      adjust.forEach(update => update());
+      render();
+    }
+    if (tabs.length > 1) {
+      numbers.forEach((input, j) => input.addEventListener('focus', () => { selected = j; sync(); }));
+    }
+    return sync;
+  }
+
+
+  /* Gas measurements. Only commit on pointer release, so a drag creates
+   * one change for autosave. Keyboard edits use the same precision. */
+  function instrument(surface, svg, config, paint) {
+    let drag = null;
+    surface.setAttribute('role', 'slider');
+    surface.tabIndex = 0;
+    function send(c, v) {
+      const decimals = c.digits;
+      const next = c.lo + Math.round((v - c.lo) / c.step) * c.step;
+      enter(c.field, clamp(next, c.lo, c.hi).toFixed(decimals));
+    }
+    function scale(e, c) {
+      const matrix = svg.getScreenCTM();
+      if (!matrix) { return null; }
+      const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse());
+      const v = c.map(point);
+      if (!Number.isFinite(v)) { return null; }
+      return clamp(c.lo + Math.round((v - c.lo) / c.step) * c.step, c.lo, c.hi);
+    }
+    function sync() {
+      const c = config();
+      const disabled = locked(c.field);
+      if (disabled || (drag && c.field !== drag.field)) { drag = null; }
+      const v = drag ? drag.value : read(c.field);
+      const show = drag ? v.toFixed(c.digits) : c.field.value.trim();
+      const display = show ? show + ' ' + c.unit : t('Unset');
+      label(surface, c.title);
+      surface.setAttribute('aria-disabled', String(disabled));
+      surface.setAttribute('aria-valuemin', c.lo);
+      surface.setAttribute('aria-valuemax', c.hi);
+      surface.setAttribute('aria-valuenow', v === null ? c.lo : clamp(v, c.lo, c.hi));
+      surface.setAttribute('aria-valuetext', display);
+      paint(c, v === null ? null : clamp(v, c.lo, c.hi), display,
+        !!show && (v === null || v < c.lo || v > c.hi));
+    }
+    surface.addEventListener('pointerdown', e => {
+      const c = config();
+      if (e.button !== 0 || drag || locked(c.field)) { return; }
+      const value = scale(e, c);
+      if (value === null) { return; }
+      surface.setPointerCapture(e.pointerId);
+      surface.focus({preventScroll:true});
+      drag = {id:e.pointerId, field:c.field, value};
+      sync();
+    });
+    surface.addEventListener('pointermove', e => {
+      if (!drag || drag.id !== e.pointerId) { return; }
+      const value = scale(e, config());
+      if (value !== null && value !== drag.value) { drag.value = value; sync(); }
+    });
+    surface.addEventListener('pointerup', e => {
+      if (!drag || drag.id !== e.pointerId) { return; }
+      const c = config(), v = scale(e, c) ?? drag.value;
+      const field = drag.field;
+      drag = null;
+      if (field === c.field && !locked(field)) { send(c, v); }
+      sync();
+    });
+    function cancel(e) {
+      if (drag && drag.id === e.pointerId) { drag = null; sync(); }
+    }
+    surface.addEventListener('pointercancel', cancel);
+    surface.addEventListener('lostpointercapture', cancel);
+    surface.addEventListener('keydown', e => {
+      const c = config();
+      if (locked(c.field) || e.altKey || e.metaKey || e.ctrlKey) { return; }
+      const steps = {ArrowUp:1, ArrowRight:1, ArrowDown:-1, ArrowLeft:-1, PageUp:10, PageDown:-10};
+      if (e.key === 'Escape' && drag) { drag = null; sync(); }
+      else if (['Delete', 'Backspace'].includes(e.key)) { enter(c.field, null); }
+      else if (e.key === 'Home') { send(c, c.lo); }
+      else if (e.key === 'End') { send(c, c.hi); }
+      else if (steps[e.key]) { send(c, (read(c.field) ?? c.lo) + steps[e.key] * c.step); }
+      else { return; }
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    return sync;
+  }
+
+  function bar(svg, x, y, w, h, cls, r = 0) {
+    draw(svg, 'rect', {x, y, width:w, height:h, rx:r, class:cls});
+  }
+  function line(svg, x1, y1, x2, y2, cls = 'sc-tick') {
+    draw(svg, 'line', {x1, y1, x2, y2, class:cls});
+  }
+  function word(svg, x, y, caption, align = 'middle') {
+    draw(svg, 'text', {x, y, 'text-anchor':align, class:'sc-tick-text'}, caption);
+  }
+  function level(svg, config, value, x, top, height) {
+    const {lo, hi} = config;
+    for (let k = 0; k <= 10; k++) {
+      const y = top + (1 - k / 10) * height;
+      line(svg, x, y, x + (k % 5 ? 6 : 13), y);
+      if (k % 5 === 0) { word(svg, x + 18, y + 4, +((hi - lo) * k / 10 + lo).toFixed(3), 'start'); }
+    }
+    if (value !== null) {
+      const y = top + height * (1 - (value - lo) / (hi - lo));
+      draw(svg, 'path', {d:'M' + (x - 11) + ' ' + (y - 6) + ' l10 6 -10 6 Z', class:'sc-warm'});
+    }
+  }
+
+  // A fixed number of particles stays inside the piston as volume changes.
+  function piston(svg, x, bottom, width, height, proportion) {
+    const y = bottom - height;
+    bar(svg, x, y, width, height, 'sc-glass', 5);
+    if (proportion === null) { word(svg, x + width / 2, y + height / 2 + 3, '?'); return; }
+    const depth = proportion * height;
+    const top = bottom - depth;
+    if (depth > 0) { bar(svg, x + 2, top, width - 4, depth - 2 > 0 ? depth - 2 : 0, 'sc-vapor'); }
+    const radius = Math.min(width / 26, depth / 9, 4);
+    for (let j = 0; j < 18; j++) {
+      const cx = x + width * (0.12 + (j % 6) * 0.15 + 0.03 * Math.sin(j + depth / 31));
+      const cy = top + depth * (0.19 + Math.floor(j / 6) * 0.30 + 0.05 * Math.cos(j + depth / 39));
+      draw(svg, 'circle', {cx, cy, r:radius, class:'sc-cool'});
+    }
+    bar(svg, x + width * 0.45, y - 13, width * 0.1, top - y + 13, 'sc-plunger');
+    bar(svg, x + width * 0.31, y - 16, width * 0.38, 6, 'sc-plunger', 3);
+    bar(svg, x + 1, top - 6, width - 2, 9, 'sc-core', 3);
+    line(svg, x + width * 0.36, top - 2, x + width * 0.64, top - 2, 'sc-handle');
+  }
+
+  function volume(svg, data, c, v) {
+    const fraction = v === null ? null : v / c.hi;
+    if (data.kind === 'piston') {
+      piston(svg, 84, 169, 138, 138, fraction);
+      const initial = Number(data.initial);
+      if (initial > 0 && initial <= c.hi) {
+        const y = 169 - 138 * initial / c.hi;
+        line(svg, 68, y, 238, y, 'sc-reference');
+        word(svg, 62, y + 4, t('Start'), 'end');
+      }
+    } else {
+      // Display volume as a sphere. Using a linear radius would exaggerate
+      // the change in volume by a factor that depends on the current value.
+      const r = 67 * Math.cbrt(fraction || 0);
+      draw(svg, 'circle', {cx:147, cy:98, r:67, class:'sc-orbit-guide'});
+      if (r) {
+        const cy = 165 - r;
+        draw(svg, 'circle', {cx:147, cy, r, class:'sc-balloon'});
+        draw(svg, 'ellipse', {cx:147 - r * 0.34, cy:cy - r * 0.45, rx:r * 0.17, ry:r * 0.23, class:'sc-glint'});
+        draw(svg, 'path', {d:'M147 163l-5 9h10Z', class:'sc-cool'});
+        draw(svg, 'path', {d:'M147 172q-5 6 0 12', class:'sc-outline'});
+      } else { word(svg, 147, 105, v === null ? '?' : '0'); }
+    }
+    level(svg, c, v, 250, 31, 138);
+  }
+
+  function manometer(svg, data, c, v) {
+    const reference = +data.reference;
+    const half = 49 / Math.max(reference - c.lo, c.hi - reference);
+    const delta = v === null ? 0 : (v - reference) * half;
+    const x = 90, end = 238, mid = 91;
+    word(svg, x, 17, t('Sample'));
+    word(svg, end, 17, reference ? t('Room') : t('Closed'));
+    const tube = (a, b) => 'M90 ' + a + ' V144 Q90 171 119 171 H209 Q238 171 238 144 V' + b;
+    draw(svg, 'path', {d:tube(29, 29), class:'sc-tube'});
+    draw(svg, 'path', {d:tube(29, 29), class:'sc-bore'});
+    if (!reference) { line(svg, end - 13, 30, end + 13, 30, 'sc-outline'); }
+    if (v !== null) {
+      const a = mid + delta, b = mid - delta;
+      draw(svg, 'path', {d:tube(a, b), class:'sc-liquid'});
+      line(svg, x - 11, a, x + 11, a, 'sc-meniscus');
+      line(svg, end - 11, b, end + 11, b, 'sc-meniscus');
+      line(svg, x + 13, a, 160, a, 'sc-reference');
+      line(svg, 168, b, end - 13, b, 'sc-reference');
+      line(svg, 164, a, 164, b, 'sc-outline');
+    } else { word(svg, 164, 102, '?'); }
+    for (let j = 0; j <= 12; j++) {
+      line(svg, 61 - (j % 3 ? 5 : 11), 38 + j * 10, 61, 38 + j * 10);
+    }
+    word(svg, 286, 93, reference || '0');
+    word(svg, 286, 111, 'torr');
+  }
+
+  function dial(svg, c, v, initial, cx, cy, r) {
+    const point = (fraction, distance) => {
+      const theta = Math.PI * (1 - fraction);
+      return [cx + Math.cos(theta) * distance, cy - Math.sin(theta) * distance];
+    };
+    const ratio = value => (value - c.lo) / (c.hi - c.lo);
+    draw(svg, 'path', {d:'M' + (cx - r) + ' ' + cy + ' a' + r + ' ' + r + ' 0 0 1 ' + 2 * r + ' 0', class:'sc-gauge'});
+    for (let i = 0; i <= 20; i++) {
+      line(svg, ...point(i / 20, r - (i % 5 ? 5 : 11)), ...point(i / 20, r + 4));
+    }
+    word(svg, cx - r, cy + 23, c.lo);
+    word(svg, cx + r, cy + 23, c.hi);
+    word(svg, cx, cy - r - 13, (c.lo + c.hi) / 2);
+    if (initial > c.lo && initial <= c.hi) {
+      line(svg, ...point(ratio(initial), r - 17), ...point(ratio(initial), r + 7), 'sc-reference');
+    }
+    if (v !== null) {
+      line(svg, cx, cy, ...point(ratio(v), r - 10), 'sc-needle');
+      draw(svg, 'circle', {cx, cy, r:8, class:'sc-core'});
+    } else { word(svg, cx, cy - 10, '?'); }
+    word(svg, cx, cy + 24, c.unit);
+  }
+
+  function contact(svg, data, c, v) {
+    const areas = list(data.areas).map(Number);
+    const max = Math.max(...areas);
+    areas.forEach((area, j) => {
+      const x = 76 + j * 120;
+      const width = 82 * area / max;
+      word(svg, x, 25, area + ' mm²');
+      line(svg, x, 37, x, 64, 'sc-needle');
+      draw(svg, 'path', {d:'M' + x + ' 72l-8 -12h16Z', class:'sc-warm'});
+      bar(svg, x - width / 2, 77, width, 17, 'sc-core', 2);
+      line(svg, x - 49, 96, x + 49, 96, 'sc-outline');
+      if (j || v !== null) {
+        bar(svg, x - 34, 105, 68, 64 * (j ? 1 : v) / c.hi, 'sc-vapor');
+      }
+      word(svg, x, 187, j ? t('Reference') : t('Prediction'));
+    });
+    level(svg, c, v, 282, 28, 134);
+  }
+
+
+  function gas({data, root, model, numbers}) {
+    const kind = data.kind, scientific = data.format === 'scientific';
+    const sample = kind === 'samples', multi = kind === 'pressure';
+    const units = list(data.units), volumes = list(data.volumes).map(Number);
+    const axes = root.querySelector('.stem-axis, .stem-scatter');
+    const limits = {torr:1200, 'mm Hg':1200, atm:1.6, kPa:160, mbar:1600, bar:1.6, Pa:160000, psi:24};
+    const title = {piston:t('Gas piston'), balloon:t('Balloon volume'), gauge:t('Pressure gauge'),
+      manometer:t('Mercury levels'), contact:t('Equal force'), samples:t('Pressure by volume'),
+      pressure:t('Pressure scales')};
+    if (multi) {
+      if (units.length !== numbers.length || units.some(u => !Object.hasOwn(limits, u))) { return; }
+    } else if (sample) {
+      if (!axes || volumes.length !== numbers.length || volumes.some(v => !Number.isFinite(v) || v <= 0)) { return; }
+    } else if (kind === 'contact') {
+      const values = list(data.areas).map(Number);
+      if (values.length !== 2 || values.some(v => !Number.isFinite(v) || v <= 0) || numbers.length !== 1) { return; }
+    } else if (scientific) {
+      if (numbers.length !== 2 || !['piston','balloon'].includes(kind)) { return; }
+    } else if (!axes || numbers.length !== 1) { return; }
+    if (!numbers.length || !title[kind] || (data.format !== undefined && !scientific) ||
+        (scientific && !['piston', 'balloon'].includes(kind)) ||
+        (kind === 'manometer' && (!valid(data.reference) || !Number.isFinite(+data.reference) || +data.reference < 0)) ||
+        (!multi && !['manometer', 'contact'].includes(kind) && !valid(data.unit)) ||
+        (data.initial !== undefined && (!Number.isFinite(+data.initial) || +data.initial <= 0))) { return; }
+
+    const help = {
+      piston:t('Slide the piston up or down to set the volume.'),
+      balloon:t('Drag up to inflate the balloon or down to reduce its volume.'),
+      gauge:data.initial ? t('Move the needle to predict the final pressure. The dashed mark shows the starting pressure.') :
+        t('Move the needle to predict the final pressure.'),
+      manometer:t('Move the sample surface on the left. Compare your prediction with the levels given in the problem.'),
+      contact:t('The two arrows show equal force. Slide up or down to set your predicted pressure ratio.'),
+      samples:t('Choose a volume. Set the pressure on the dial or move its point on the graph below.'),
+      pressure:t('Choose a unit and move its needle. Each reading is independent. Use the boxes below for exact values.')
+    };
+    const caption = panel(model, title[kind], scientific ?
+      t('Drag up or down to set the coefficient. Set the power of ten separately.') : help[kind]);
+    const select = group(model, sample ? t('Volume in mL') : t('Unit'), 'sc-units');
+    let active = 0;
+    const tabs = (multi ? units : volumes).map((unit, j) =>
+      button(select, unit + (sample ? ' mL' : ''), () => { active = j; sync(); }));
+    select.hidden = !tabs.length;
+    const box = add(model, 'div', 'sc-instrument');
+    const surface = add(box, 'div', 'sc-surface');
+    const svg = svgFrame(surface, 340, 198, 'sc-apparatus');
+    const edit = add(box, 'div', 'sc-gas-edit');
+    const value = add(edit, 'div', 'sc-gas-value');
+    const groupB = group(edit, t('Fine adjustment'), 'sc-fine');
+    function stepBy(delta) {
+      const c = config();
+      const v = (read(c.field) ?? c.lo) + delta * c.step;
+      enter(c.field, clamp(v, c.lo, c.hi).toFixed(c.digits));
+    }
+    const minus = button(groupB, '−', () => stepBy(-1));
+    const plus = button(groupB, '+', () => stepBy(1));
+    const clear = button(groupB, t('Clear'), () => enter(numbers[active], null), 'sc-clear');
+    const exponent = scientific ? counter(edit, t('Exponent'), () => numbers[1], -99, 99) : null;
+    const message = add(edit, 'div', 'sc-note');
+    const cx = sample ? 221 : 170, cy = sample ? 133 : 151;
+    const range = axes ? axes.dataset : {};
+    function config(index = active) {
+      const field = numbers[index];
+      const places = field.closest('.stem-entry')?.dataset.places;
+      const digits = sample ? 2 : scientific ? 2 : Number(range.precision ?? places ?? 0);
+      const step = Number(range.step || Math.pow(10, -digits));
+      const unit = sample ? data.unit : multi ? units[index] : kind === 'manometer' ? 'torr' :
+        kind === 'contact' ? '×' : scientific ? '' : data.unit;
+      const lo = scientific ? 1 : Number(range.min || range.ymin || 0);
+      const hi = scientific ? 10 - step : multi ? limits[unit] : kind === 'contact' ? 12 : Number(range.max || range.ymax);
+      const fieldTitle = scientific ? t('Volume coefficient') :
+        (sample ? volumes[index] + ' mL' : title[kind]) + ' · ' + unit;
+      function map({x, y}) {
+        if (kind === 'gauge' || sample || multi) {
+          if (sample && x < 104) { return null; }
+          if (Math.hypot(x - cx, cy - y) < 8) { return null; }
+          return hi - Math.atan2(Math.max(0, cy - y), x - cx) * (hi - lo) / Math.PI;
+        }
+        if (kind === 'manometer') {
+          const ref = +data.reference;
+          return ref + (x < 164 ? y - 91 : 91 - y) * Math.max(ref - lo, hi - ref) / 49;
+        }
+        if (kind === 'contact') { return hi * (162 - y) / 134; }
+        return hi * (169 - y) / 138;
+      }
+      return {field, lo, hi, step, digits, map, title:fieldTitle, unit};
+    }
+    for (let index = 0; index < Math.max(1, tabs.length); index++) {
+      const {lo, hi, step, digits} = config(index);
+      if (![lo, hi, step].every(Number.isFinite) || step <= 0 || lo < 0 || lo >= hi ||
+          !Number.isInteger(digits) || digits < 0 || digits > 9 ||
+          (kind === 'manometer' && (+data.reference < lo || +data.reference > hi))) { return; }
+    }
+    const sync = instrument(surface, svg, config, (c, v, display, outside) => {
+      text(caption, scientific ? t('Coefficient') : sample ? volumes[active] + ' mL' :
+        data.initial ? t('Start') + ' ' + data.initial + ' ' + c.unit : t('Your prediction'));
+      text(value, display);
+      if (exponent) { exponent(); }
+      tabs.forEach((b, j) => {
+        pressed(b, j === active);
+        b.classList.toggle('sc-answered', !!numbers[j].value.trim());
+      });
+      label(minus, t('Decrease') + ' ' + c.title);
+      label(plus, t('Increase') + ' ' + c.title);
+      label(clear, t('Clear') + ' ' + c.title);
+      minus.disabled = locked(c.field) || (v !== null && v <= c.lo);
+      plus.disabled = locked(c.field) || (v !== null && v >= c.hi);
+      clear.disabled = locked(c.field) || !c.field.value.trim();
+      let note = t('Use arrow keys to adjust. Type below for exact entry.');
+      if (scientific) {
+        const power = integer(numbers[1], -99, 99);
+        note = t('Volume') + ' · ' + (v === null ? '—' : display.trim()) + ' × 10^(' + (power ?? '—') + ') ' + data.unit;
+      }
+      if (outside) { note = t('Outside the drawing range. The typed response is kept.'); }
+      text(message, note);
+      svg.replaceChildren();
+      if (kind === 'piston' || kind === 'balloon') { volume(svg, data, c, v); }
+      else if (kind === 'manometer') { manometer(svg, data, c, v); }
+      else if (kind === 'contact') { contact(svg, data, c, v); }
+      else {
+        if (sample) {
+          piston(svg, 12, 156, 77, 117, volumes[active] / Math.max(...volumes));
+          word(svg, 50, 179, volumes[active] + ' mL');
+        }
+        dial(svg, c, v, Number(data.initial), cx, cy, sample ? 85 : 112);
+      }
+    });
+    if (tabs.length) {
+      numbers.forEach((input, j) => input.addEventListener('focus', () => { active = j; sync(); }));
+    }
+    return sync;
+  }
+
+  const builders = {balance, trace, ions, solution:ions, lewis, geometry, pressure:gas, piston:gas,
+    gauge:gas, balloon:gas, manometer:gas, contact:gas, samples:gas};
+
+  return function attach(root) {
+    const data = root.dataset;
+    if (!Object.hasOwn(builders, data.kind) || root.querySelector('.stem-chem') ||
+        root.parentElement.closest('.stem-chem')) { return; }
+    const numbers = [...root.querySelectorAll('input.text[name^="qn"]')];
+    const choices = [...root.querySelectorAll('input[type="radio"][name^="qn"],input[type="checkbox"][name^="qn"]')];
+    const selects = [...root.querySelectorAll('select[name^="qn"]')];
+    const fields = [...numbers, ...choices, ...selects];
+    if (!fields.length || numbers.some(f => f.type !== 'text' || f.hasAttribute('data-mq')) ||
+        fields.some(f => f.closest('.question') !== root.closest('.question'))) { return; }
+    const model = make('section', 'sc-model');
+    const sync = builders[data.kind]({data, root, model, numbers, choices, selects});
+    if (!sync) { return; }
+    listen(root, fields, sync);
+    // The alternative zoomable scale is still useful for fine adjustments.
+    // Fold only its generated duplicate controls, never the submitted fields.
+    const scale = root.querySelector('.stem-axis > .stem-range.stem-editor');
+    if (scale && model.querySelector('.sc-surface') && !scale.querySelector('[name]')) {
+      const advanced = make('details', 'sc-precision');
+      add(advanced, 'summary', '', t('Use the precision scale'));
+      scale.before(advanced);
+      advanced.appendChild(scale);
+    }
+    root.prepend(model);
+    root.dataset.stem = '1';
+  };
+};

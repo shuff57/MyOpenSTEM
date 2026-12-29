@@ -3641,6 +3641,34 @@
     });
   }
 
+  // Only load the optional models for a question that uses them. Asset URLs
+  // come from the app header, never from the HTML supplied by an author.
+  var loader = document.currentScript;
+  var loadingChemistry = false;
+  var chemistry;
+  function enhanceChemistry(d) {
+    var selector = '.question div.stem-chem:not([data-stem])';
+    if (!d.querySelector(selector)) { return; }
+    if (!chemistry && typeof window.stemChemistry === 'function') {
+      chemistry = window.stemChemistry({
+        t: t, make: make, draw: draw, action: action, choose: choose, optionLabel: optionLabel,
+        locked: lockedEntry, listen: entryEvents, read: scaleValue, write: write, clamp: clamp
+      });
+    }
+    if (chemistry) {
+      each(d, selector, chemistry);
+    } else if (!loadingChemistry && loader && loader.dataset.chemJs && loader.dataset.chemCss) {
+      loadingChemistry = true;
+      var style = make('link');
+      style.rel = 'stylesheet';
+      style.href = loader.dataset.chemCss;
+      var script = make('script');
+      script.src = loader.dataset.chemJs;
+      script.onload = soon;
+      d.head.append(style, script);
+    }
+  }
+
   function enhance() {
     var d = document;
     each(d, '[id^="qnwrap"]:not([data-stem])', buildMatching);
@@ -3672,6 +3700,7 @@
     each(d, '.question ul.nomark:not([data-stem])', chipList);
     each(d, 'table.stats:not([data-stem])', alignTable);
     each(d, '.question-part-points:not([data-stem])', placeUnit);
+    enhanceChemistry(d);
   }
 
   function syncAll() {

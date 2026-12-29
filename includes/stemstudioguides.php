@@ -20,12 +20,7 @@ function stemStudioGuideSections(string $guide, array $wanted): string {
 
 // Match the same topics as the local planner, including on revisions and source-based drafts.
 // Only the guide's JSON advice may enter the instruction. The source and draft stay in user content.
-function stemStudioStatsGuide(array $content): string {
-    $path = __DIR__ . '/../authoring/stats-topics.json';
-    $topics = is_file($path) ? json_decode((string)file_get_contents($path), true) : null;
-    if (!is_array($topics) || !$topics) {
-        return '';
-    }
+function stemStudioSubjectGuides(array $content): array {
     $source = $content['source'] ?? [];
     $text = [$content['brief'] ?? '', $source['title'] ?? '', $source['chapterTitle'] ?? ''];
     foreach ($source['sections'] ?? $source['pages'] ?? [] as $section) {
@@ -39,10 +34,20 @@ function stemStudioStatsGuide(array $content): string {
             $text[] = $part['prompt'] ?? '';
         }
     }
-    $words = implode('|', array_merge(...array_values($topics)));
     $subject = preg_replace('/\s+/u', ' ', implode(' | ', $text));
-    return preg_match('~\b(?:' . $words . ')\b~iu', $subject)
-        ? stemStudioGuideSections(stemStudioGuide('simulations'), ['App fields']) : '';
+    $rules = [];
+    foreach (['statistics' => ['stats', 'simulations'], 'chemistry' => ['chemistry', 'chemistry']] as $name => [$file, $guide]) {
+        $path = __DIR__ . "/../authoring/$file-topics.json";
+        $topics = is_file($path) ? json_decode((string)file_get_contents($path), true) : null;
+        if (!is_array($topics) || !$topics) {
+            continue;
+        }
+        $words = implode('|', array_merge(...array_values($topics)));
+        if (preg_match('~\b(?:' . $words . ')\b~iu', $subject)) {
+            $rules[$name] = stemStudioGuideSections(stemStudioGuide($guide), ['App fields']);
+        }
+    }
+    return $rules;
 }
 
 // $types and $charts are the ones this request is about; unknown names are ignored.
@@ -78,7 +83,7 @@ function stemStudioGuideInstruction(array $types, array $charts, array $content 
         }
     }
     if ($content) {
-        $rules['statistics'] = stemStudioStatsGuide($content);
+        $rules += stemStudioSubjectGuides($content);
     }
     foreach (array_filter($rules + $seen) as $name => $text) {
         $out[] = ucfirst($name) . " rules:\n" . $text;

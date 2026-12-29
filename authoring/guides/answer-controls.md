@@ -8,6 +8,8 @@
 - Keep an exact typing path, a short reader label and instructions that work with a keyboard or without the extra controls. Keep correctness feedback, hints and the worked solution separate from the submission.
 - Use `answer-controls` in the plan's interaction column. For hints and worked steps also use `guided-practice`. In Assessment Studio, draft ordinary supported fields. Add the markup below in the question editor's HTML mode.
 
+For coefficients, Lewis structures, molecular geometry and gas measurements, see [Chemistry](chemistry.md). Those models can share the original fields and their exact entry controls.
+
 ## Question code
 
 Wrap a single `number` or `calculated` box in `<span class="stem-entry">…</span>`. For a single-part question use `$answerbox`. The optional `data-mode` and `data-places` attributes belong on that span. Choose between 0 and 9 places. For example, 3 places gives a step of 0.001. Preserve all meaningful digits the student types.

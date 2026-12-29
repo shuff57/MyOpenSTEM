@@ -1,0 +1,10 @@
+{
+    "chemistry": [
+        "stem-chem",
+        "(?:intro(?:duction)? to )?chemistry",
+        "(?:balance|balancing|balanced) (?:the |a |these )?(?:chemical |molecular |ionic )?(?:reactions?|equations? (?:for|of) (?:combustion|precipitation))",
+        "(?:chemical|net ionic|complete ionic|molecular) equations?",
+        "spectator ions?|Lewis (?:structures?|symbols?|diagrams?)|VSEPR|electron[- ]pair geometry|molecular (?:shapes?|geometry)|lone pairs?",
+        "(?:ideal |combined )?gas laws?|(?:Boyle|Charles|Avogadro|Gay-Lussac)['’]s? law|manometers?|(?:torr|mm Hg) (?:to|into|and) (?:kPa|atm|bar)"
+    ]
+}

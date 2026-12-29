@@ -35,6 +35,17 @@ foreach (['confidence intervals', 'interval coverage', "sampling\ndistributions"
     checkGuide($draft['instruction'] === $plain . "\n\nStatistics rules:\n" . $app, "Wrong guide sections for $topic");
 }
 
+$chemistry = stemStudioGuideSections(stemStudioGuide('chemistry'), ['App fields']);
+checkGuide($chemistry !== '' && !str_contains($chemistry, '$answerbox'), 'Expected plain chemistry drafting rules');
+foreach (['Lewis structures', 'VSEPR', 'ideal gas law', 'net ionic equation', 'manometer', 'bonded lone pairs'] as $topic) {
+    $draft = stemStudioGenerateDraft($topic, 1);
+    checkGuide($draft['instruction'] === $plain . "\n\nChemistry rules:\n" . $chemistry, "Wrong guide for $topic");
+}
+$source = ['mode' => 'book-reference', 'sections' => [['text' => 'source-marker spectator ions']]];
+$draft = stemStudioGenerateDraft('Practice', 1, source: $source);
+checkGuide(str_contains($draft['instruction'], $chemistry) && !str_contains($draft['instruction'], 'source-marker'),
+    'Only trusted chemistry rules belong in the instructions');
+
 $composer = ['history' => [], 'setup' => ['type' => 'number', 'figure' => 'box']];
 $draft = stemStudioGenerateDraft('sample size planning and quartiles', 1, composer: $composer);
 checkGuide(substr_count($draft['instruction'], $app) === 1 && str_contains($draft['instruction'], 'Box chart rules:')

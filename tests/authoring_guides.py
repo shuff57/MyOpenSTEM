@@ -8,6 +8,14 @@ from authoring.tools.brief import guides_for, interaction_guides, plan_brief, wr
 
 for topic in ('probability scale', 'percentile slider', 'modernize statistics answer controls', 'stem-responses', 'stem-entry'):
     assert 'answer-controls' in interaction_guides(topic), topic
+for topic in ('stem-chem', 'Lewis structures', 'ideal gas law', 'balance the chemical equation',
+              'VSEPR', 'spectator ions', 'manometers', 'electron-pair geometry'):
+    assert 'chemistry' in interaction_guides(topic), topic
+for other in ('balance a budget', 'pressure to perform', 'mass of a sample'):
+    assert 'chemistry' not in interaction_guides(other), other
+chemistry = guides_for(['chemistry'])[0]
+assert all(word in chemistry for word in ('stem-chem', 'data-centers', 'data-equation', 'data-volumes'))
+assert '### App fields' not in chemistry
 entries = guides_for(['answer-controls'])[0]
 assert 'class="stem-entry"' in entries and 'class="stem-responses"' in entries
 
