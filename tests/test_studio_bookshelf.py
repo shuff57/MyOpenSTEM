@@ -115,6 +115,7 @@ class ReaderTests(unittest.TestCase):
                 hide_styled_content(BeautifulSoup(GOALS, "html.parser"), [css])
         doc = BeautifulSoup(GOALS, "html.parser")
         hide_styled_content(doc, [":is(details.fold, details.more) > summary::before {opacity:0}"])
+        hide_styled_content(doc, ['.unused[data-id="unit::description"] {display:none}'])
         self.assertEqual(len(shelf.objectives(doc, {})), 2)
         hide_styled_content(doc, [".empty::before, :is(.learning-objectives, .lesson) li {display:none}"])
         self.assertEqual(shelf.objectives(doc, {}), [])
@@ -155,6 +156,7 @@ class SafetyTests(unittest.TestCase):
             '<animate attributeName="x"/>', '<rect onclick="x"/>', '<path fill="url(//invalid.test)"/>',
             '<text data-secret="omit">Label</text>', '<g aria-hidden="true"><text>hidden</text></g>',
             '<text class="answer">Hidden</text>', '<text>Answer key</text>',
+            '<desc>Student submitted a diagram.</desc>', '<desc>Mermaid source: placeholder</desc>',
             '<text style="display:none">Hidden</text>', '<g data-student-id="1"/>',
             '<style>@import "site";</style>', '<style>@font-face { font-family: other }</style>',
             '<style>.x { background: image-set("x" 1x) }</style>',
@@ -166,6 +168,9 @@ class SafetyTests(unittest.TestCase):
             '<path id="abcdef"/><use href="#abcdef"/>',
             '<g class="exercise"><text>Later step</text></g>',
             '<g id="exercise"><text>Later step</text></g>',
+            '<g class="problemset"><text>Later step</text></g>',
+            '<g class="questionSet"><text>Later step</text></g>',
+            '<g class="exerciseSection"><text>Later step</text></g>',
             '<g role="assessment"><text>Later step</text></g>',
             '<g>Internal note</g>',
             '<text data-position="later">Later step</text><style>text[data-position]{display:none}</style>',
@@ -189,6 +194,9 @@ class SafetyTests(unittest.TestCase):
         illustration(tag(raw.replace("#abcdef{text-anchor:middle}", css)))
         for style in ('fill="var(--ink,#abcdef)"', 'style="fill:var(--ink,#abcdef)"'):
             illustration(tag(SVG.replace('fill="#ffffff"', style)))
+        for style in ('fill="rgb(#abcdef)"', 'fill="var(ink,#abcdef)"', 'style="fill:rgba(#abcdef)"'):
+            with self.subTest(style=style), self.assertRaisesRegex(Skip, "ambiguous-color-reference"):
+                illustration(tag(SVG.replace('fill="#ffffff"', style)))
 
     def test_scope_rejects_keys_and_exercises(self):
         for outer in ("<details>", '<div id="answerKey">', '<section class="teacher-only">',
@@ -235,6 +243,20 @@ class SafetyTests(unittest.TestCase):
         self.assertGreater(utf16_length(svg["aria-label"]), 500)
         with self.assertRaises(Skip):
             illustration(tag('<svg viewBox="0 0 200 110"></svg>'))
+
+    def test_still_descriptions_retain_source_without_playback_instructions(self):
+        visible = '<text>Length</text><text>Width</text>' + '<text>42</text>' * 4
+        svg = tag(SVG.replace("Lemon &amp; lime", "Two axes. The line fades in.")
+                  .replace("Two shapes", "A chart. The arrow sweeps across.")
+                  .replace("</svg>", visible + "</svg>"))
+        art = illustration(svg)
+        self.assertTrue(art.label.startswith("Two axes."))
+        self.assertIn("Length and Width", art.label)
+        self.assertNotIn("42", art.label)
+        self.assertNotIn("fades", art.label)
+        self.assertIn("fades", art.markup)
+        self.assertTrue(art.label_source.endswith("-still-with-labels"))
+        self.assertLessEqual(utf16_length(art.label), 500)
 
     def test_motion_has_its_own_id_and_editor_still(self):
         source = SVG.replace("@media (prefers-reduced-motion: reduce) {.box{opacity:1}}",
@@ -329,11 +351,17 @@ class StageTests(unittest.TestCase):
         catalog = {**self.metadata, "sections": [["STALE", "", "", [], []]],
                    "figures": {HISTORICAL: ["OLD", "Demo", "STALE", {}], "beam": self.generator,
                                "native-light": self.native}}
-        save(self.base / "catalog.json", json.dumps(catalog))
         save(self.base / "vershion.lock.json", '{"ids": {}}\n')
         save(self.base / f"sources/{HISTORICAL}.json", json.dumps(SVG))
         for name in (HISTORICAL, "beam"):
             Image.new("RGB", (4, 4), color="white").save(self.base / f"{name}.png")
+        payload = BytesIO()
+        Image.new("RGB", (4, 4), color="orange").save(payload, format="PNG")
+        identity = "vs-" + hashlib.sha256(payload.getvalue()).hexdigest()
+        self.current = self.base / (identity + ".png")
+        self.current.write_bytes(payload.getvalue())
+        self.metadata["figureImages"] = {"beam": identity}
+        save(self.base / "catalog.json", json.dumps({**catalog, **self.metadata}))
 
     def invoke(self, *flags, result=0, out=None, base=None, rev=None):
         cmd = [sys.executable, ROOT / "util/studio_bookshelf.py",
@@ -469,6 +497,14 @@ class StageTests(unittest.TestCase):
         raw[pos + size + 4:pos + size + 8] = struct.pack(">I", crc)
         path.write_bytes(raw)
         with self.assertRaises(OSError):
+            shelf.base_files(self.base)
+
+    def test_mapped_images_must_exist_and_match_their_digest(self):
+        self.current.write_bytes((self.base / "beam.png").read_bytes())
+        with self.assertRaisesRegex(ValueError, "immutable figure image"):
+            shelf.base_files(self.base)
+        self.current.unlink()
+        with self.assertRaisesRegex(ValueError, "immutable figure image"):
             shelf.base_files(self.base)
 
 

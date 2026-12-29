@@ -268,6 +268,16 @@ def base_files(base):
             raise ValueError("invalid figure in base")
         if not key.startswith("native-") and key + ".png" not in files:
             raise ValueError("missing base PNG: " + key)
+    # Newer installations keep original filenames for saved placements and
+    # map picker choices to immutable images. Verify both sides of that map.
+    images = catalog.get("figureImages", {})
+    if not isinstance(images, dict):
+        raise ValueError("invalid figure image map")
+    for key, name in images.items():
+        if (key not in catalog["figures"] or key.startswith(("shelf-", "native-"))
+                or not isinstance(name, str) or not re.fullmatch(r"vs-[a-f0-9]{64}", name)
+                or name + ".png" not in files or digest(files[name + ".png"].read_bytes()) != name[3:]):
+            raise ValueError("invalid immutable figure image")
     for name in files:
         key = PurePosixPath(name).stem
         if key.startswith("shelf-") and (not SHELF.fullmatch(key) or key + ".png" not in files
