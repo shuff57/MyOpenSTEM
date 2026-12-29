@@ -56,13 +56,31 @@ Compose runs `grade-worker` alongside the web app. It generates class-wide sugge
 
 ## Assignment studio runtime
 
-For worksheet conversion and parametric rendering, prepare the runtime before starting Compose. Use a trusted Linux x86-64 glibc build host with Git, Rust/Cargo, patch, binutils, build tools and the pinned verSHion checkout. Run from the MyOpenSTEM root with a new output directory.
+Studio uses two independent local packages. Install both for worksheet upload and redraw. Figure editing alone needs only the second package. Keep both outside the public site, preserve executable permissions and recreate the app with read-only mounts after changing packages. Existing question images and saved drafts must remain available.
+
+### Worksheet conversion
+
+Use a trusted Linux x86-64 glibc build host with Git, Rust/Cargo, patch, binutils, build tools and the document converter's pinned verSHion checkout. Run from the MyOpenSTEM root with a new output directory.
 
 ```sh
 sh deploy/nas/prepare-vershion.sh /path/to/verSHion deploy/nas/vershion-runtime
 ```
 
-The script checks revision `62265c89be5876162f9a3f2b6428035ca9e2375a`, builds an archived copy with the Claude compatibility patch and configurable page deadline and tests the figure catalog. It leaves the upstream checkout unchanged. The generated runtime is ignored by Git. Transfer the directory with its executable bits to the deployment host or set `IMATHAS_VERSHION_DIR` to its absolute path there. Keep it outside the public site. Compose mounts it read-only at `/opt/vershion`.
+The script checks revision `62265c89be5876162f9a3f2b6428035ca9e2375a`, builds an archived copy with the Claude compatibility patch and configurable page deadline and tests the converter's own catalog. It leaves the upstream checkout unchanged. The generated runtime is ignored by Git. Transfer the directory with its executable bits to the deployment host or set `IMATHAS_VERSHION_DIR` to its absolute path there. Compose mounts it read-only at `/opt/vershion`.
+
+### Editable figures
+
+Use a separate trusted checkout at the full commit in [figures/revision](figures/revision). The [build guide](../../docs/studio-figures.md) lists the exact compiler, target, optional local Podman image flags and cache requirements. Run from the repository root. Skip the first command if the private Cargo cache is ready. Only `fetch` requests network access for locked dependencies.
+
+```sh
+python3 -B util/studio_figures.py fetch --source /path/to/figure-checkout
+python3 -B util/studio_figures.py build --source /path/to/figure-checkout --runtime deploy/nas/vershion-figures-runtime
+python3 -B util/studio_figures.py check --runtime deploy/nas/vershion-figures-runtime
+```
+
+Use a new output directory. `build` verifies the checked-in catalog and images before writing the package. Transfer the entire directory, including licenses and metadata, to the Compose host. Set `IMATHAS_FIGURES_DIR` to the absolute package path there or use the default `deploy/nas/vershion-figures-runtime`. Compose mounts it at `/opt/vershion-figures`. A missing or mismatched renderer disables editing and blocks new worksheet imports before model work. Existing art stays readable. Test the new app and package together on a disposable instance first. Preserve all older `img/studio` files and the question-image volume when rolling forward or back.
+
+### App and document service
 
 Rebuild the app and start the full stack including `studio-documents`. That service converts Word files on an internal network. It needs no published port or credentials. Keep MyOpenSTEM's drafting model configured for image input. Check the proxy upload limit allows 20 MB plus form overhead. Conversion can run for several minutes. A proxy timeout can be recovered through **Check latest import** if the PHP process continued. Test with a non-sensitive worksheet before opening access. See [teacher workflow and regression tests](../../docs/native-teacher-imports.md).
 

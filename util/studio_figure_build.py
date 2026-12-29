@@ -105,8 +105,19 @@ def cargo(dest, cache, image, *args, network=False, program='cargo'):
     home, target = cache / 'cargo', cache / 'target'
     for folder in (home, target):
         folder.mkdir(exist_ok=True)
-    if any((home / file).exists() for file in ['config', 'config.toml']):
-        raise ValueError('Use a dedicated figure cache without Cargo configuration overrides')
+    workspace = 'crates/figures-wasm'
+    # Cargo merges configuration from CARGO_HOME and every ancestor of
+    # its working directory. Even [env] can redirect a rustup proxy after
+    # the version probe. The container sees only the staged subtree.
+    cwd = (dest / workspace).resolve()
+    configs = [home]
+    for directory in (cwd, *cwd.parents):
+        configs.append(directory / '.cargo')
+        if image and directory == dest.resolve():
+            break
+    for directory in configs:
+        if any((directory / name).exists() for name in ('config', 'config.toml')):
+            raise ValueError(f'Use a dedicated figure cache without Cargo configuration overrides in {directory}')
     # Bind Cargo to the same rustc on PATH as the explicit version probe.
     # Empty wrapper settings disable inherited build.rustc-*-wrapper entries.
     env = dict(CARGO_HOME=str(home), CARGO_TARGET_DIR=str(target), CARGO_BUILD_TARGET=TARGET, CARGO_BUILD_JOBS='1',
@@ -114,7 +125,6 @@ def cargo(dest, cache, image, *args, network=False, program='cargo'):
                CARGO_PROFILE_DEV_DEBUG='0', CARGO_PROFILE_DEV_OPT_LEVEL='1',
                CARGO_PROFILE_DEV_INCREMENTAL='false', CARGO_PROFILE_DEV_STRIP='symbols',
                STUDIO_FIGURE_CONTRACT=provenance()['contract'])
-    workspace = 'crates/figures-wasm'
     prefix = []
     if image:
         env.update(CARGO_HOME='/cargo', CARGO_TARGET_DIR='/target')
@@ -129,7 +139,7 @@ def cargo(dest, cache, image, *args, network=False, program='cargo'):
     # Do not inherit build flags, wrappers, Cargo profile overrides or linker
     # settings. A private, reused cache must never pick up a stray executable.
     host = {k: os.environ[k] for k in ('PATH', 'HOME', 'RUSTUP_HOME', 'RUSTUP_TOOLCHAIN') if k in os.environ}
-    return subprocess.check_output([*prefix, program, *args], cwd=dest / workspace,
+    return subprocess.check_output([*prefix, program, *args], cwd=cwd,
                                    env=dict(host, **env) if not image else None)
 
 

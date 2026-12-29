@@ -21,6 +21,9 @@ ROOT = Path(__file__).resolve().parents[1]
 def page_html():
     template = (ROOT / "course/stemstudio.php").read_text().split('<div class="stem-studio"', 1)[1]
     template = '<div class="stem-studio"' + template.split("<?php require_once '../footer.php'")[0]
+    # PHP reads this fragment from stdin at the site root. Resolve any
+    # template-relative paths as if running the original course file.
+    template = template.replace("__DIR__", "(__DIR__.'/course')")
     setup = """<?php
 require 'includes/sanitize.php';
 require 'includes/stemstudio.php';
@@ -33,7 +36,10 @@ $figuresReady=$worksheetSourceReady=$pdfUploadReady=$draftReady=false; $rubricDr
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="/course/stemstudio.css"></head><body>"""
     end = '<script type="module" src="/javascript/stemstudio.js"></script></body></html>'
-    return check_output([os.environ.get('PHP_BIN', 'php')], cwd=ROOT, input=(setup+template+end).encode())
+    html = check_output([os.environ.get('PHP_BIN', 'php')], cwd=ROOT, input=(setup+template+end).encode())
+    version = hashlib.sha256((ROOT / 'img/studio/catalog.json').read_bytes()).hexdigest()[:16]
+    assert f'data-catalog-version="{version}"'.encode() in html
+    return html
 
 
 def examples():

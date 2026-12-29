@@ -1,8 +1,9 @@
 // Offline. Pass the path of a local package. No web app or question files are used.
 import assert from 'node:assert/strict';
 import {execFileSync,spawnSync} from 'node:child_process';
-import {readFileSync} from 'node:fs';
-import {resolve} from 'node:path';
+import {mkdtempSync,readFileSync,readdirSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
 import {studentEdits} from '../javascript/stemstudio-figure-preview.js';
 
 const root=process.argv[2];
@@ -45,8 +46,8 @@ for (const id of ['scatterplot','residual-plot']) {
     if (id==='scatterplot') assert.deepEqual(draw(id,{pts:'x,y\n(6,8), (7,9), (8,12)'}),ordinary);
 }
 
-// An invalid request must fail before writing even a partial image to stdout.
-for (const [id,params,token=contract] of [
+// An invalid request must fail before writing a partial image or label file.
+const invalid=[
     ['unknown-figure',{}],['lab-apparatus',{amount:10}],['lab-apparatus',{volume:51}],
     ['lab-apparatus',{volume:'2'}],['lab-apparatus',{instrument:'unknown'}],
     ['lab-apparatus',{show_answers:1}],['lab-apparatus',{},'old-contract'],
@@ -68,10 +69,25 @@ for (const [id,params,token=contract] of [
     ['energy-pyramid',{levels:'not data'}],['action-potential',{resting:'bad'}],
     ['soil-texture',{sand:'90',silt:'20',clay:'40'}],['cell-cycle',{g1:'?'}],
     ['molecular-structure',{source:'N',drawing:''}]
-]) {
-    const proc=spawnSync(binary,['render',id,token],{...options,input:typeof params==='string'?params:JSON.stringify(params)});
-    assert.ifError(proc.error);
-    assert.equal(proc.status,1,id+' expected rejection');
-    assert.equal(proc.stdout.length,0,id+' no partial PNG');
+];
+const cwd=mkdtempSync(join(tmpdir(),'studio-invalid-'));
+let rejected=0;
+try {
+    for (const [id,params,token=contract] of invalid) {
+        for (const mode of id==='scatterplot'?['render','preview','student']:['render']) {
+            const input=typeof params==='string'?params:JSON.stringify(params);
+            const proc=spawnSync(binary,[mode,id,token],{...options,cwd,input});
+            assert.ifError(proc.error);
+            assert.equal(proc.status,1,mode+' '+id+' expected rejection');
+            assert.equal(proc.stdout.length,0,mode+' '+id+' no partial PNG');
+            if (id==='scatterplot' && params.pts==='1,2\n20,3') {
+                assert.match(proc.stderr.toString(),/include every point/);
+            }
+            rejected++;
+        }
+    }
+    assert.deepEqual(readdirSync(cwd),[],'Invalid previews must not leave label overrides');
+} finally {
+    rmSync(cwd,{recursive:true,force:true});
 }
-console.log('Invalid settings, IDs, contracts and malformed drawings rejected');
+console.log(rejected+' invalid settings, IDs, contracts and malformed drawings rejected');

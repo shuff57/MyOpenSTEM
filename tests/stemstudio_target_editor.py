@@ -1,4 +1,5 @@
 """Teacher location editor, student preview and restore with the real Studio page and a local API fixture."""
+import json
 from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
@@ -113,7 +114,9 @@ def exercise(browser, width, html):
     expect(page.locator('#studio-sync')).to_have_text('Saved')
     original, target = saves[-1]['questions']
     assert original == item, original
-    assert renders == ([{'id':'cell-diagram','params':{'show_answers':False}}] if width<500 else [])
+    contract=json.loads((ROOT/'img/studio/catalog.json').read_bytes())['vershion']['contract']
+    hidden={'id':'cell-diagram','params':{'show_answers':False},'contract':contract}
+    assert renders == ([hidden] if width<500 else [])
     expected={**item['diagram'],'id':hidden_id} if width<500 else item['diagram']
     assert target['type']=='figuretarget' and target['targetImage']==expected
     assert target['zones']==[dict(x=55,y=49,rx=10,ry=10,credit=100),
