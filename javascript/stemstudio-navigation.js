@@ -10,6 +10,7 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
     const previous = byId('previous-question');
     const next = byId('next-question');
     const move = byId('move-to');
+    const moveDialog = byId('move');
     const destination = byId('move-position');
     const student = byId('student');
     const live = byId('live');
@@ -29,7 +30,7 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
         const position = byId('position');
         const progress = total ? (index+1)+' of '+total : '';
         if (position.textContent !== progress) position.textContent = progress;
-        const moveLabel = 'Move #'+(index+1)+'…';
+        const moveLabel = 'Move question '+(index+1);
         if (move.textContent !== moveLabel) {
             move.textContent = moveLabel;
             move.setAttribute('aria-label','Move question '+(index+1)+' to a new position');
@@ -238,7 +239,7 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
 
     // Keep Tab within the open dialog. Native Escape and the return control
     // both close it. Nested dialogs handle their own key events.
-    for (const dialog of [student, picker, byId('move'), byId('conflict')]) {
+    for (const dialog of [student, picker, moveDialog, byId('conflict')]) {
         dialog.addEventListener('keydown', e => {
             if (e.key!=='Tab' || e.altKey || e.metaKey || e.ctrlKey || e.target.closest('dialog')!==dialog) return;
             const stops = [...dialog.querySelectorAll('button, input, textarea, select, a[href], summary, [tabindex]')]
@@ -255,27 +256,55 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
         });
     }
 
-    // Moving directly to a number avoids dragging or repeated taps through a long draft.
-    move.onclick = () => {
+    // Preview the neighbors after removal from the old position, especially
+    // on a phone where the teacher can no longer see the question list.
+    let returnToList = false;
+    function moveContext() {
+        const to = destination.valueAsNumber-1;
+        const hint = byId('move-context');
+        byId('confirm-move').disabled = !destination.validity.valid || to===index;
+        if (!destination.validity.valid) {
+            hint.textContent = 'Enter a whole number from 1 to '+items().length+'.';
+            return;
+        }
+        const others = items().filter((_,n)=>n!==index);
+        const name = q => {
+            const text = q.title?.trim() || q.prompt?.trim() || 'Untitled question';
+            return '“'+(text.length>48 ? text.slice(0,48)+'…' : text)+'”';
+        };
+        const before = others[to-1], after = others[to];
+        hint.textContent = before && after ? 'After '+name(before)+' and before '+name(after)+'.'
+            : before ? 'Last, after '+name(before)+'.' : 'First, before '+name(after)+'.';
+    }
+    function openMove(n) {
+        if (filtered || items().length<3) return;
+        select(n);
+        returnToList = picker.open;
+        if (returnToList) picker.close();
         const item = items()[index];
         const title = (item.title || item.prompt || '').trim().slice(0,80);
         byId('move-heading').textContent = 'Move question '+(index+1)+(title ? ' · '+title : '');
         byId('move-range').textContent = 'New position (1 to '+items().length+')';
         destination.max = items().length;
         destination.value = index+1;
-        byId('confirm-move').disabled = true;
-        byId('move').showModal();
+        moveContext();
+        moveDialog.showModal();
         destination.select();
+    }
+    move.onclick = () => openMove(index);
+    destination.oninput = moveContext;
+    moveDialog.onclose = () => {
+        if (!returnToList) return;
+        byId('questions-toggle').click();
+        move.focus();
     };
-    destination.oninput = () => {
-        byId('confirm-move').disabled = !destination.validity.valid || destination.valueAsNumber===index+1;
-    };
-    byId('cancel-move').onclick = () => byId('move').close();
+    byId('cancel-move').onclick = () => moveDialog.close();
     byId('move-form').onsubmit = event => {
         event.preventDefault();
         const to = destination.valueAsNumber-1;
         if (!destination.validity.valid || to===index) return;
-        byId('move').close();
+        returnToList = false;
+        moveDialog.close();
         reorder(index,to);
     };
 
@@ -321,7 +350,7 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
         showCurrent();
     };
     byId('close-questions').onclick = () => picker.close();
-    picker.onclose = () => byId('outline').prepend(indexPanel);
+    picker.onclose = () => { if (!picker.open) byId('outline').prepend(indexPanel); };
     byId('preview-question').onclick = () => {
         byId('preview-body').append(live);
         student.showModal();
@@ -331,7 +360,9 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
     student.onclose = () => {
         byId('outline').append(live);
         if (!byId('live-toggle').checked) preview();
-        resume();
+        // If the keyboard only passed through fields while inspecting the
+        // question, keep the native return to the preview button.
+        if (lastEdit?.field.isConnected || matchMedia('(pointer: coarse)').matches) resume();
     };
     const tools = byId('more-tools');
     root.addEventListener('click', e=>{
@@ -344,5 +375,5 @@ export function draftNavigation({root, byId, state, preview, reorder}) {
         }
     };
 
-    return {position, update, go, resume};
+    return {position, update, go, resume, openMove};
 }

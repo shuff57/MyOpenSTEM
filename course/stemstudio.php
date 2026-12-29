@@ -25,13 +25,13 @@ $worksheetSourceReady = StemStudioWorksheetModels::ready() && is_executable(STEM
 $rubricDraftLabel = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude'
     ? _('Draft rubrics with Claude') : _('Draft rubrics with AI');
 $placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=122906">';
-$placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio-draft.css?v=6">';
+$placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio-draft.css?v=7">';
 if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/katex/katex.min.css">';
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=50"></script>';
+$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=51"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -363,8 +363,9 @@ require_once '../header.php';
             <h2 id="studio-move-heading"></h2>
             <form id="studio-move-form">
                 <label><span id="studio-move-range"></span>
-                    <input type="number" id="studio-move-position" required min="1" step="1" inputmode="numeric" autofocus>
+                    <input type="number" id="studio-move-position" required min="1" step="1" inputmode="numeric" aria-describedby="studio-move-context" autofocus>
                 </label>
+                <p id="studio-move-context" role="status"></p>
                 <div class="studio-actions">
                     <button type="submit" id="studio-confirm-move" class="studio-primary" disabled>Move question</button>
                     <button type="button" id="studio-cancel-move">Cancel</button>
