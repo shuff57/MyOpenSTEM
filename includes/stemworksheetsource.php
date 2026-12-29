@@ -71,7 +71,7 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
     $plane = $type === 'draw' && str_contains($control, '$grid = "-10,10,-10,10,1,1,440,440"')
         && str_contains($control, '$snaptogrid = "1:1"')
         && preg_match('~\bscript=[\'"]setBorder\(5\);\s*initPicture\(-10,10,-10,10\);axes\(1,1,1,1,1\);[\'"]~', $raw);
-    $html = stemStudioWorksheetHtml($raw, str_contains($control, '$gridchoices ='), $plane, $pie ? 'native-pie' : 'native');
+    $html = stemStudioWorksheetHtml($raw, str_contains($control, '$gridchoices ='), $plane, 'native', $pie ? $control : null);
     $issue = '';
     if (($scripts && (!$pie || !str_contains($html, 'worksheet-pie'))) || str_contains($html, 'worksheet-unsupported') ||
         in_array($type, ['file', 'fileupload', 'video', 'audio'], true) ||
@@ -203,7 +203,7 @@ function stemStudioWorksheetSeed(PDO $db, int $cid, int $aid, ?int $version = nu
     foreach ($between as $index => $section) {
         if (empty($section['atend']) && (int)($section['displayBefore'] ?? -1) < count($ids)) continue;
         if (!empty($section['pagetitle'])) $ending .= '<h3>' . htmlspecialchars($section['pagetitle']) . '</h3>';
-        if (!empty($section['text'])) $ending .= stemStudioWorksheetHtml($section['text'], origin: 'native');
+        if (!empty($section['text'])) $ending .= stemStudioWorksheetHtml($section['text'], origin: 'directions');
         unset($between[$index]);
     }
     foreach ($ids as $slot => $qid) {
@@ -220,7 +220,7 @@ function stemStudioWorksheetSeed(PDO $db, int $cid, int $aid, ?int $version = nu
             $mapped = is_array($setting['text'] ?? null) && in_array($index, $setting['text'], true);
             $positioned = $slot >= $before && $slot <= (int)($section['displayUntil'] ?? $before);
             if (($mapped || (!($shuffle & 49) && $positioned) || (!empty($section['ispage']) && $before === $slot)) && !empty($section['text'])) {
-                $item['context'] .= stemStudioWorksheetHtml($section['text'], origin: 'native');
+                $item['context'] .= stemStudioWorksheetHtml($section['text'], origin: 'directions');
             }
         }
         try {
@@ -237,7 +237,7 @@ function stemStudioWorksheetSeed(PDO $db, int $cid, int $aid, ?int $version = nu
         }
         $items[] = $item;
     }
-    $intro = stemStudioWorksheetHtml((string)$info->getSetting('intro'), origin: 'native');
+    $intro = stemStudioWorksheetHtml((string)$info->getSetting('intro'), origin: 'directions');
     $directions = trim(html_entity_decode(strip_tags(preg_replace('~<br\s*/?>|</(?:div|p|li)>~i', "\n", $intro)), ENT_QUOTES, 'UTF-8'));
     return ['title' => $info->getSetting('name'), 'directions' => $directions, 'directionsHtml' => $intro,
         'endingHtml' => $ending, 'questions' => $items];
