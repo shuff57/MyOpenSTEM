@@ -1438,8 +1438,10 @@ class AssessRecord
       if (!empty($qdata['clearedMatching'])) {
         // These blanks only override the displayed answer. Keep prior credit on finalization.
         $qdata['stuans'] = array_diff_key($qdata['stuans'], $qdata['clearedMatching']);
-        if (!$qdata['stuans']) { continue; }
       }
+      // A cleared draft can still contain blank POST rows after a direct submission.
+      // Replaying them with no answers to score can overwrite the submitted credit.
+      if (!$qdata['stuans'] && !isset($qdata['work'])) { continue; }
       $parts_to_score = array();
       foreach (array_keys($qdata['stuans']) as $pn) {
         $parts_to_score[$pn] = true;

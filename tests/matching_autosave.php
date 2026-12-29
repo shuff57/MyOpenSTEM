@@ -118,7 +118,7 @@ function matchingRecord($settings, $tries = []) {
 
 // An end-of-attempt submission with no changed fields finalizes the saved answers.
 $settings->single = true;
-foreach (['auto', 'submit', 'wrong'] as $action) {
+foreach (['auto', 'submit', 'wrong', 'immediate'] as $action) {
     $record = matchingRecord($settings);
     $initial = $record->getQuestionHtml(0);
     checkMatching($initial['usedautosave'] === [] && $record->getPartsEntered(0, [], [1]) === [],
@@ -130,6 +130,17 @@ foreach (['auto', 'submit', 'wrong'] as $action) {
     $out = $record->getQuestionHtml(0);
     checkMatching($out['usedautosave'] === [] && substr_count($out['html'], 'value="-" selected="1"') === 3,
         'Cleared single match would be submitted after reload');
+    if ($action === 'immediate') {
+        // Submit a correct answer before the next autosave can replace the blank rows.
+        $_POST = ['qn0-0' => '0', 'qn0-1' => '1', 'qn0-2' => '2'];
+        $record->scoreQuestion(0, 1000, $record->addSubmission(109), [0 => true]);
+        checkMatching($record->getQuestionPartScores(0)[0] == 2, 'Correct direct submission lost credit');
+        $_POST = [];
+        $record->scoreAutosaves();
+        [$score, , $parts] = $record->getQuestionPartScores(0);
+        checkMatching($score == 2 && $parts[0]['try'] === 1, 'Old blank rows overwrote the correct try');
+        continue;
+    }
     if ($action === 'wrong') {
         $_POST = ['qn0-0' => '1', 'qn0-1' => '2', 'qn0-2' => '0'];
         $record->setAutoSave(109, 9, 0, 0);
