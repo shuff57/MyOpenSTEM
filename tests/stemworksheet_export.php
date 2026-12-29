@@ -19,7 +19,8 @@ verifyStudio(stemWorksheetAnswer(['B: ' . $picture], '', str_replace(['role="gro
     ['role="radiogroup"', 'B: ' . $picture], $options)) === 'Part 1. B: [Figure]',
     'An explicit letter takes priority over an option containing the letter itself');
 $ambiguous = str_replace(['role="group"', 'AA'], ['role="radiogroup"', 'B: ' . $picture], $options);
-foreach ([['$showanswer = $questions[0]', ''], ['', '$showanswer[0] = $questions[0]']] as [$control, $otherCode]) {
+foreach ([['$showanswer = $questions[0]', ''], ['', '$showanswer[0] = $questions[0]'],
+    ['includecodefrom(1)', ''], ['', 'importcodefrom (2)']] as [$control, $otherCode]) {
     verifyStudio(stemWorksheetAnswer(['B: ' . $picture], $control, $ambiguous, $otherCode) === 'Part 1. ' . _('Teacher review'),
         'Do not choose between conflicting custom and prefixed keys');
 }

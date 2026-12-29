@@ -158,7 +158,8 @@ export function figureActions({root, tools, node, field, button, run, parent, da
         try {
             if (positions) {
                 const frame = image.parentElement;
-                const parts = answerPins(frame, where).map(pin => ({pin}));
+                const before = answerPins(frame, where);
+                const parts = structuredClone(before).map(pin => ({pin}));
                 if (!parts.length) throw new Error('Restore the numbered fields before moving them.');
                 const board = node('div', null, dialog);
                 board.className = 'studio-board';
@@ -173,7 +174,9 @@ export function figureActions({root, tools, node, field, button, run, parent, da
                         el.style.top = parts[i].pin.y + '%';
                     });
                     try {
-                        return await finish({});
+                        // A private project saved before masks were introduced
+                        // can restore directly from Studio without file parsing.
+                        return await finish({masks: data.masks?.length ? data.masks : before});
                     } catch (error) {
                         showError(error);
                         throw error;

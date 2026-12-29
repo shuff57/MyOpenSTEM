@@ -51,7 +51,8 @@ def intercept(route):
         return route.fulfill(content_type='text/html', body='<!doctype html><script src="/katex/katex.min.js"></script>')
     file = (ROOT / url.path.lstrip('/')).resolve()
     if (not file.is_relative_to(ROOT) or not file.is_file() or
-            not url.path.startswith(('/javascript/', '/katex/', '/course/stemworksheet-', '/img/')) or
+            not (url.path.startswith(('/javascript/', '/katex/', '/course/stemworksheet-', '/img/')) or
+                 url.path in {'/course/stemstudio.css', '/assessment/libs/figuretarget.js'}) or
             file.suffix not in {'.js', '.wasm', '.css', '.woff', '.woff2', '.ttf', '.png', '.svg'}):
         return route.abort()
     return route.fulfill(path=file, content_type=mimetypes.guess_type(str(file))[0])
@@ -310,15 +311,53 @@ def assert_artwork(page):
         edit.click();
         await save();
         root.remove();
-        return {cases, legacy, known, conflict, cancelled, ticks, edited:result.diagram.params.amplitude, mime:result.figure.mimeType,
+        const board = node('section','',document.body);
+        let movement;
+        tools.answerPositions = (parent,img,fields) => {fields[0].pin.x=80};
+        const restored = {html:pinned.replace(html,'<img src="/img/quickscience/waves.png">')};
+        figureActions({root:board,tools,node,button,parent:board,data:restored,run:(_,action)=>action(),
+            update:async changes => {movement=changes; return true;}});
+        board.querySelector('button').click();
+        await board.querySelector('.studio-primary').onclick();
+        board.remove();
+        return {cases, legacy, known, conflict, movement, cancelled, ticks, edited:result.diagram.params.amplitude, mime:result.figure.mimeType,
             embedded:result.html.includes('#stem-worksheet-figure-' + result.id), original:data.html};
     }""", entry)
     assert [bool(value) for value in result['cases']] == [True, False, False, True, False, True, False, True, True, True, False, True]
     assert result['legacy'] == ['question 1'] and not result['known']
     assert 'different answer positions' in result['conflict']
+    assert result['movement']['masks'] == [{'x': 25, 'y': 20}] and '80%' in result['movement']['html']
     assert 'version B' in result['cases'][5] and 'Hide answers' in result['cases'][0]
     assert result['ticks'] == [0, 9] and result['cancelled'] and result['edited'] == 2
     assert result['embedded'] and result['mime'] == 'image/png' and '/img/quickscience/waves.png' in result['original']
+
+
+def assert_draft_description(page):
+    # The existing Studio test shell provides the real draft editor with an
+    # in-memory item. No rendered image or draft ever leaves this page.
+    from stemstudio_figure_browser import HTML, PNG
+
+    def render(route):
+        if route.request.post_data_json.get('preview'):
+            return route.fulfill(json={'png': base64.b64encode(PNG).decode()})
+        return route.fulfill(json={'id': 'studio-' + 'd' * 64})
+
+    page.route('**/draft-test', lambda r: r.fulfill(content_type='text/html', body=HTML))
+    page.route('**/img/studio/catalog.json*', lambda r: r.fulfill(path=ROOT / 'img/studio/catalog.json'))
+    page.route('**/renderFigure', render)
+    page.route('**/studio-' + 'd' * 64 + '.png', lambda r: r.fulfill(content_type='image/png', body=PNG))
+    page.goto(URL + '/draft-test')
+    page.set_default_timeout(6000)
+    page.get_by_text('Edit figure parameters', exact=True).click()
+    description = page.get_by_label('Image description for students', exact=True)
+    description.fill(PRIVATE)
+    page.get_by_role('button', name='Hide answers', exact=True).click()
+    page.get_by_role('button', name='Apply figure changes', exact=True).click()
+    page.wait_for_function("item.diagram.params?.show_answers === false")
+    assert not page.evaluate("item.diagram.alt") and not description.input_value()
+    assert PRIVATE not in page.evaluate('JSON.stringify(item)')
+    description.fill('STUDENT_DESCRIPTION')
+    assert page.evaluate('item.diagram.alt') == 'STUDENT_DESCRIPTION'
 
 
 def assert_pins(page):
@@ -444,6 +483,8 @@ def main():
         print('Passed embedded answer positions, original image exclusion and overlap checks')
         assert_documents(page)
         print('Passed student PDF, Word and teacher projection checks')
+        assert_draft_description(page)
+        print('Passed draft description reset after hiding answer labels')
         browser.close()
 
 
