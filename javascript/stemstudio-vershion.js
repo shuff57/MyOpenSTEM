@@ -1,53 +1,17 @@
-// verSHion's Test Parrot import creates an exam and a question bank from one package.
+import {answerDocument, fragmentOf, parrotWriter} from './stemworksheet-parrot-doc.js?v=1';
+
+// verSHion imports one bank and an exam in the same Test Parrot package.
+// The teacher-only file includes correct choices and suggested answers.
 const bankId = 'worksheet';
-const blockTags = new Set(['P', 'DIV', 'SECTION', 'H1', 'H2', 'H3', 'H4', 'BLOCKQUOTE', 'TR']);
-const choiceGroup = '[role="radiogroup"], [role="group"]';
+const groupSelector = '[role="radiogroup"], [role="group"]';
+const normalized = text => text.replace(/\s+/gu, ' ').replace(/\\\(\s*/g, '\\(').replace(/\s*\\\)/g, '\\)').trim();
+const pointLabel = n => '(' + n + (n === 1 ? ' point)' : ' points)');
 
-function textOf(node) {
-    if (node.nodeType === Node.TEXT_NODE) return node.textContent.replace(/\s+/gu, ' ');
-    const content = () => Array.from(node.childNodes, textOf).join('');
-    if (node.tagName === 'BR') return '\n';
-    if (node.tagName === 'TD' || node.tagName === 'TH') return content() + ' | ';
-    if (node.tagName === 'SUP' || node.tagName === 'SUB') {
-        return (node.tagName === 'SUP' ? '^{' : '_{') + content() + '}';
-    }
-    if (node.tagName === 'OL' || node.tagName === 'UL') {
-        const labels = node.tagName === 'OL' && node.style.listStyleType === 'upper-alpha';
-        return '\n' + Array.from(node.children, (li, i) => {
-            const label = labels ? String.fromCharCode(65 + i) + '.' : node.tagName === 'OL' ? (i + 1) + '.' : '•';
-            return label + ' ' + contentOf(li);
-        }).join('\n') + '\n';
-    }
-    return blockTags.has(node.tagName) ? '\n' + content() + '\n' : content();
-}
-
-function contentOf(node) {
-    return textOf(node).split('\n').map(line => line.trim()).filter(Boolean).join('\n');
-}
-
-function documentOf(text, figure) {
-    const content = text.trim().split(/\n\s*\n/).filter(Boolean).map(paragraph => {
-        const inlines = paragraph.split(/(\\\(.+?\\\)|\\\[.+?\\\]|\n)/su).filter(Boolean).map(token => {
-            if (token === '\n') return {type: 'hard-break'};
-            if (/^(?:\\\(.+?\\\)|\\\[.+?\\\])$/su.test(token)) {
-                return {type: 'inline-math', source: token.slice(2, -2)};
-            }
-            return {type: 'text', text: token};
-        });
-        return {type: 'paragraph', content: inlines};
-    });
-    if (figure) content.push({type: 'block-image', asset: figure.id, alt: figure.alt});
-    return {type: 'document', content};
-}
-
-function sliceBetween(root, start, end, includeEnd = false) {
+function sliceBetween(root, start, end) {
     const range = document.createRange();
     range.selectNodeContents(root);
     if (start) range.setStartAfter(start);
-    if (end) {
-        if (includeEnd) range.setEndAfter(end);
-        else range.setEndBefore(end);
-    }
+    if (end) range.setEndBefore(end);
     return range.cloneContents();
 }
 
@@ -55,22 +19,17 @@ function splitParts(root, count) {
     const headings = Array.from(root.querySelectorAll('.question > strong, .question > b'))
         .filter(node => /^Part\s+\d+$/i.test(node.textContent.trim()));
     if (headings.length === count && headings.every((heading, i) => Number(heading.textContent.trim().match(/\d+$/)[0]) === i + 1)) {
-        return {
-            intro: contentOf(sliceBetween(root, null, headings[0])),
-            parts: headings.map((heading, i) => sliceBetween(root, heading, headings[i + 1]))
-        };
+        return {intro: sliceBetween(root, null, headings[0]),
+            parts: headings.map((heading, i) => sliceBetween(root, heading, headings[i + 1]))};
     }
-    // Older worksheets and sequential questions mark the end of each engine answer box.
+    // Do not guess where a part ends in a table or pinned diagram. Its cells
+    // are meaningful together, even when there is one answer box per cell.
+    if (root.querySelector('table, .studio-answer-pin')) return null;
     const ends = Array.from(root.querySelectorAll('.afterquestion'));
     if (ends.length !== count) return null;
-    const firstBreak = root.querySelector('.seqsepwrap > div br + br');
-    const firstChoice = root.querySelector('[role="radiogroup"]');
-    const start = firstChoice && (firstBreak?.compareDocumentPosition(firstChoice) & Node.DOCUMENT_POSITION_FOLLOWING)
-        ? firstBreak : null;
-    return {
-        intro: start ? contentOf(sliceBetween(root, null, start)) : '',
-        parts: ends.map((end, i) => sliceBetween(root, ends[i - 1] ?? start, i === count - 1 ? null : end, true))
-    };
+    const parts = ends.map((end, i) => sliceBetween(root, ends[i - 1], i === count - 1 ? null : end));
+    if (parts.some(part => !part.textContent.replaceAll('_', '').trim())) return null;
+    return {intro: fragmentOf(''), parts};
 }
 
 function numberedKeys(key, partLabel) {
@@ -80,133 +39,166 @@ function numberedKeys(key, partLabel) {
     return matches.map((match, i) => key.slice(match.index + match[0].length, matches[i + 1]?.index).trim());
 }
 
-function answerRecord(fragment, key, id, points, prefix = '') {
-    const groups = fragment.querySelectorAll(choiceGroup);
-    const group = groups.length === 1 ? groups[0] : null;
-    const options = Array.from(group?.querySelectorAll('label') ?? [], contentOf);
-    const match = /^([A-Z]):\s*([\s\S]*)$/.exec(key);
-    const normalize = text => text.replace(/\s+/gu, ' ').replace(/\\\(\s*/g, '\\(').replace(/\s*\\\)/g, '\\)').trim();
-    const matching = options.flatMap((option, i) => normalize(option) === normalize(match?.[2] ?? key) ? [i] : []);
-    const correct = match ? match[1].charCodeAt(0) - 65 : matching.length === 1 ? matching[0] : -1;
-    const choice = group?.matches('[role="radiogroup"]') && options.length >= 2 && options.every(Boolean) && matching.includes(correct);
-    if (choice) group.remove();
-    let prompt = contentOf(fragment);
-    if (points !== undefined) {
-        const value = Number(points);
-        const label = '(' + value + (value === 1 ? ' point)' : ' points)');
-        if (choice) prompt += (prompt ? ' ' : '') + label;
-        else if (prompt.includes('\n')) prompt = label + '\n' + prompt;
-        else prompt += (prompt ? ' ' : '') + label;
+function choiceRecord(group, key, id, write) {
+    const multiple = group.getAttribute('role') === 'group';
+    const options = Array.from(group.querySelectorAll(':scope > ol > li, :scope > ul > li'));
+    if (options.length < 2 || options.length > 26) return null;
+    const labels = options.map(option => normalized(option.textContent));
+    const correct = new Set();
+    for (const row of multiple ? key.split('\n').filter(Boolean) : [key]) {
+        const match = /^([A-Z]):\s*([\s\S]*)$/.exec(row);
+        const value = normalized(match ? match[2] : row);
+        const index = match ? match[1].charCodeAt(0) - 65 : labels.indexOf(value);
+        if (index < 0 || !value || labels[index] !== value || (!match && labels.lastIndexOf(value) !== index)) return null;
+        correct.add(index);
     }
-    const record = {id, stem: documentOf([prefix, prompt].filter(Boolean).join('\n\n'))};
-    if (points !== undefined) record.points = Number(points);
-    if (choice) return {...record, type: 'multiple-choice', choices: options.map((text, i) => ({
-        id: id + '-choice-' + (i + 1), content: documentOf(text), correct: i === correct
-    }))};
-    return {...record, type: 'short-answer', suggestedAnswer: documentOf(key || 'Teacher review')};
+    if (!correct.size || correct.size === options.length) return null;
+    const choices = options.map((node, i) => ({
+        id: id + '-choice-' + (i + 1), content: write(node), correct: correct.has(i), locked: true
+    }));
+    return {type: 'multiple-choice', choices, allowMultiple: multiple};
 }
 
-async function figureAsset(url, label) {
-    try {
-        const response = await fetch(url, {mode: 'same-origin'});
-        if (!response.ok) throw new Error();
-        const objectUrl = URL.createObjectURL(await response.blob());
-        let png;
-        try {
-            const image = new Image();
-            image.src = objectUrl;
-            await image.decode();
-            // Print on white, including transparent PNGs and the SVG plotting grid.
-            const scale = Math.min(url.pathname.endsWith('.svg') ? 2 : 1, 1800 / Math.max(image.naturalWidth, image.naturalHeight));
-            const canvas = document.createElement('canvas');
-            canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-            canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-            const ctx = canvas.getContext('2d', {alpha: false});
-            ctx.fillStyle = '#fff';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-            png = canvas.toDataURL('image/png').split(',')[1];
-        } finally {
-            URL.revokeObjectURL(objectUrl);
+function matchingRecord(group, key, id, write) {
+    const left = Array.from(group.querySelectorAll('.match > ol > li'));
+    const right = Array.from(group.querySelectorAll('.matchans > li'));
+    const order = key.trim().toLowerCase().split(/\s+/);
+    if (group.querySelector('img') || !right.length || order.length !== left.length ||
+        !order.every(value => /^[a-z]$/.test(value) && value.charCodeAt(0) - 97 < right.length)) return null;
+    const wordBank = right.map((option, i) => {
+        const clone = option.cloneNode(true);
+        clone.querySelector('.matchletter')?.remove();
+        return {id: id + '-option-' + (i + 1), content: write(clone)};
+    });
+    const prompts = left.map((prompt, i) => {
+        const copy = prompt.cloneNode(true);
+        if (copy.firstChild?.nodeType === Node.TEXT_NODE) copy.firstChild.data = copy.firstChild.data.replace(/^\s*_{3,}\s*/, '');
+        return {id: id + '-prompt-' + (i + 1), content: write(copy), answer: wordBank[order[i].charCodeAt(0) - 97].id};
+    });
+    return {type: 'matching', prompts, wordBank};
+}
+
+function inFlowBlank(stem, key) {
+    if (!key || key.includes('\n') || key.includes(' / ') || key === 'Teacher review') return false;
+    const candidates = [];
+    for (const block of stem.content) {
+        if (block.type !== 'paragraph') continue;
+        for (const node of block.content) {
+            if (node.type === 'text' && !node.marks && /_{3,}/.test(node.text)) candidates.push([block, node]);
         }
-        const bytes = Uint8Array.from(atob(png), char => char.charCodeAt(0));
-        const digest = await crypto.subtle.digest('SHA-256', bytes);
-        const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-        return {id: 'sha256:' + hash, filename: hash + '.png', mimeType: 'image/png', data: png};
-    } catch (error) {
-        throw new Error('Unable to include the figure ' + label + '.', {cause: error});
     }
+    if (candidates.length !== 1) return false;
+    const [block, node] = candidates[0];
+    const sides = node.text.split(/_{3,}/);
+    if (sides.length !== 2 || !sides.join('').trim()) return false;
+    block.content.splice(block.content.indexOf(node), 1, {type: 'text', text: sides[0]},
+        {type: 'blank', content: answerDocument(key).content[0].content}, {type: 'text', text: sides[1]});
+    return true;
+}
+
+function answerRecord(fragment, key, id, write, notes, part = false) {
+    const groups = fragment.querySelectorAll(groupSelector);
+    let structured;
+    if (groups.length === 1) {
+        const group = groups[0];
+        structured = group.querySelector('.match') ? !part && matchingRecord(group, key, id, write) :
+            choiceRecord(group, key, id, write);
+        if (structured) group.remove();
+    }
+    if (!structured && groups.length) {
+        // Keep the complete list and the teacher's key together. The native
+        // reader renumbers ordered lists, so use explicit option labels here.
+        for (const list of fragment.querySelectorAll('ol[type="A"]')) {
+            const labeled = Array.from(list.children, (li, i) => {
+                const p = document.createElement('div');
+                p.append(String.fromCharCode(65 + i) + '. ', ...li.childNodes);
+                return p;
+            });
+            list.replaceWith(...labeled);
+        }
+        notes.add('Check unrecognized choice or matching keys. These lists remain printable as written responses.');
+    }
+    const stem = write(fragment);
+    if (!structured && !part && !groups.length && inFlowBlank(stem, key)) structured = {type: 'fill-in-the-blank'};
+    return {id, stem, ...(structured || {type: 'short-answer', suggestedAnswer: answerDocument(key || 'Teacher review')})};
+}
+
+// The package reader keeps one picture per stem or answer and no pictures
+// inside part stems. A failed handoff must never turn into a missing figure.
+function checkImages(record, index, part = false) {
+    function count(node) {
+        if (node.type === 'block-image' || node.type === 'inline-image') return 1;
+        return (node.content || []).reduce((n, child) => n + count(child), 0);
+    }
+    if (count(record.stem) > (part ? 0 : 1) || record.choices?.some(choice => count(choice.content) > 1)) {
+        throw new Error('Question ' + (index + 1) + ' has pictures verSHion cannot keep together. Use the editable worksheet, or keep one picture per main prompt and choice.');
+    }
+    record.parts?.forEach(p => checkImages(p, index, true));
 }
 
 export async function vershionPackage(sheet, partLabel = 'Part %d') {
     if (!sheet.questions.length) throw new Error('Add a question before exporting to verSHion.');
     const media = new Map();
-    const assets = new Map();
     const notes = new Set();
-    const questions = [];
-    for (const [index, item] of sheet.questions.entries()) {
-        const template = document.createElement('template');
-        template.innerHTML = item.html;
-        const body = template.content;
+    const write = parrotWriter(sheet.figures, media, notes);
+    const directions = sheet.directionsHtml ? write(fragmentOf(sheet.directionsHtml)) : answerDocument(sheet.directions);
+    const questions = sheet.questions.map((item, index) => {
+        const body = fragmentOf(item.html);
         body.querySelectorAll('.seqsep, .question-part-points').forEach(node => node.remove());
-        let figure;
-        for (const img of body.querySelectorAll('img')) {
-            const alt = img.alt.trim();
-            const src = img.getAttribute('src');
-            const url = src && URL.canParse(src, location.href) ? new URL(src, location.href) : null;
-            const id = /^#stem-worksheet-figure-([a-f0-9]{64})$/.exec(src)?.[1];
-            const embedded = sheet.figures?.[id];
-            if (!figure && (embedded || (!id && url?.origin === location.origin)) && !img.closest(choiceGroup)) {
-                let asset;
-                if (embedded) {
-                    const extension = embedded.mimeType === 'image/jpeg' ? 'jpg' : 'png';
-                    asset = {id: 'sha256:' + id, filename: id + '.' + extension, ...embedded};
-                } else {
-                    if (!assets.has(url.href)) assets.set(url.href, await figureAsset(url, alt || url.pathname));
-                    asset = assets.get(url.href);
-                }
-                media.set(asset.id, asset);
-                figure = {id: asset.id, alt};
-                img.remove();
-            } else {
-                img.replaceWith(document.createTextNode(' [Figure: ' + (alt || 'See the original worksheet') + '] '));
-                notes.add('Some figures were included as descriptions.');
-            }
+        if (body.querySelector('.studio-answer-pin')) {
+            throw new Error('Question ' + (index + 1) + ' has answer fields on a picture. Use the editable worksheet to preserve their positions.');
         }
-        const leadIn = index === 0 ? documentOf(sheet.directions).content : [];
-        if (item.title) {
-            leadIn.push({type: 'heading', level: 3, content: [{type: 'text', text: item.title}]});
-        }
+        const lead = [];
+        if (!index) lead.push(...directions.content.map(node => ({...node, worksheetSection: 'directions'})));
+        if (item.context) lead.push(...write(fragmentOf(item.context)).content.map(node => ({...node, worksheetSection: 'context'})));
+        if (item.heading) lead.push({type: 'heading', level: 3, worksheetSection: 'heading',
+            content: [{type: 'text', text: item.heading}]});
         const keys = numberedKeys(item.key, partLabel);
         const count = item.parts.length || keys.length;
-        const split = count > 1 && (!item.key || keys.length === count) ? splitParts(body, count) : null;
+        const split = count > 1 && count <= 30 && (!item.key || keys.length === count) ? splitParts(body, count) : null;
         let question;
-        if (split) {
-            const stem = documentOf(split.intro, figure);
-            const parts = split.parts.map((part, i) => answerRecord(part, keys[i] ?? '', item.id + '-part-' + (i + 1), item.parts[i]));
-            question = {id: item.id, type: 'multipart', stem, parts};
+        if (split && !split.parts.some(part => part.querySelector('img'))) {
+            const parts = split.parts.map((part, i) => {
+                const record = answerRecord(part, keys[i] || '', item.id + '-part-' + (i + 1), write, notes, true);
+                if (item.parts.length) {
+                    record.points = item.parts[i];
+                    record.stem.content.unshift({...answerDocument(pointLabel(record.points)).content[0], worksheetPartPoints: true});
+                }
+                return record;
+            });
+            question = {id: item.id, type: 'multipart', stem: write(split.intro), parts};
         } else {
-            const pointSummary = item.parts.map((points, i) => partLabel.replace('%d', i + 1) + ': ' + points).join(' · ');
-            question = answerRecord(body, keys.length === 1 ? keys[0] : item.key, item.id, undefined, pointSummary);
-            if (figure) question.stem.content.push({type: 'block-image', asset: figure.id, alt: figure.alt});
-            if (count > 1) notes.add('Some multipart questions were exported as a single printable question.');
+            question = answerRecord(body, keys.length === 1 ? keys[0] : item.key, item.id, write, notes);
+            if (count > 1) {
+                if (item.parts.length) lead.push(...answerDocument(item.parts.map((p, i) => partLabel.replace('%d', i + 1) +
+                    ' ' + pointLabel(p)).join(' · ')).content);
+                notes.add('Some multipart prompts stay together as one printable response. Check their scoring in verSHion.');
+            }
         }
-        question.stem.content.unshift(...leadIn);
-        questions.push({...question, points: item.points});
-    }
+        question.stem.content.unshift(...lead);
+        if (index === sheet.questions.length - 1 && sheet.endingHtml) {
+            question.stem.content.push(...write(fragmentOf(sheet.endingHtml)).content.map(node => ({...node, worksheetSection: 'ending'})));
+            notes.add('Closing directions are included in the last prompt in verSHion.');
+        }
+        checkImages(question, index);
+        return {...question, points: item.points};
+    });
     if (sheet.questions.some(item => item.lines || item.pageBreak)) {
-        notes.add('The package carries the questions. Use the MyOpenSTEM worksheet export to include work lines and page breaks.');
+        notes.add('verSHion imports question order. Keep the editable worksheet for exact work space and page breaks.');
     }
-    const generator = {name: 'MyOpenSTEM', version: '2'};
-    const name = sheet.title;
-    return {notes: Array.from(notes), file: {
+    if (media.size) notes.add('Figures transfer to verSHion as embedded pictures.');
+    const generator = {name: 'MyOpenSTEM', version: '3'};
+    const label = sheet.label ? ' · Version ' + sheet.label : '';
+    const name = [...sheet.title].slice(0, 254 - label.length).join('') + label;
+    return {notes: [...notes], file: {
         format: 'test-parrot/package', formatVersion: '0.1.0', generator, requiredFeatures: [],
         questionBanks: [{id: bankId, record: {
             format: 'test-parrot/question-bank', formatVersion: '0.10.0', generator, requiredFeatures: [],
-            bank: {name, questions}, media: Array.from(media.values())
+            bank: {name, questions}, media: [...media.values()]
         }}],
-        exams: [{format: 'test-parrot/exam', formatVersion: '0.5.0', name,
+        exams: [{format: 'test-parrot/exam', formatVersion: '0.5.0', name, directions: sheet.directions,
             header: {first: 'Name: ___________________ Date: ___________'},
-            positions: questions.map(({id}) => ({question: {bank: bankId, question: id}}))}]
+            positions: sheet.questions.map(item => ({question: {bank: bankId, question: item.id},
+                workLines: item.lines, pageBreak: item.pageBreak, space: item.space}))}]
     }};
 }
