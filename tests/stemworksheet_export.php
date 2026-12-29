@@ -162,6 +162,34 @@ foreach ([$options, $picture . $picture, '<img src="/assessment/qimages/studio-'
 $paper = ['title' => 'Fixture', 'questions' => [stemWorksheetItem(0, '', 1, 0, 1)]];
 $paper['questions'][0]['html'] = $blank['prompt'];
 $paper['questions'][0]['issue'] = '';
+// A small project file can still exceed either limit applied by openWorksheet.
+// Use different pixels at compression level zero for predictable encoded sizes.
+foreach ([[1, 151, 'Invalid worksheet figure list.'], [500, 2, 'The worksheet exceeds the embedded figure size limit.']]
+    as [$size, $total, $message]) {
+    $packed = $paper;
+    $image = imagecreatetruecolor($size, $size);
+    for ($i = 1; $i <= $total; $i++) {
+        imagesetpixel($image, 0, 0, $i);
+        ob_start();
+        imagepng($image, null, 0);
+        $bytes = ob_get_clean();
+        $id = hash('sha256', $bytes);
+        $packed['questions'][0]['html'] .= '<img src="#stem-worksheet-figure-' . $id . '">';
+        $packed['figures'][$id] = ['data' => base64_encode($bytes)];
+        if ($i === $total - 1) {
+            verifyStudio(count(stemStudioValidateWorksheet($packed)['figures']) === $i, 'Reopen every embedded picture below the limit');
+        }
+    }
+    verifyStudio(strlen(json_encode($packed, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)) < 2500000,
+        'Keep each attachment boundary case below the overall file limit');
+    try {
+        stemStudioValidateWorksheet($packed);
+        verifyStudio(false, 'The reader accepted an oversized collection of embedded pictures');
+    } catch (InvalidArgumentException $e) {
+        verifyStudio($e->getMessage() === _($message), 'Report the specific embedded picture limit');
+    }
+    unset($packed, $bytes, $image);
+}
 $blocked = static function (array $input, string $format): bool {
     try {
         stemWorksheetOutput(stemStudioValidateWorksheet(stemStudioValidateWorksheet($input)), $format, 0);
