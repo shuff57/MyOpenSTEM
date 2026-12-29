@@ -99,16 +99,23 @@ def literal_choice():
     return {'html': html, 'key': 'Part 1. A: AA\nC: or\nB: BB', 'choiceSets': [['ACB']]}
 
 
-def exchange(page, data):
-    return page.evaluate("""async sheet => {
+def legacy_picture_choice(caption='BB'):
+    item = fixture()['questions'][2]
+    return {'html': item['html'].replace('BB', caption).replace('</ol>', '<li>AA</li></ol>'),
+            'key': item['key'].replace('BB', caption) + '\nC: AA'}
+
+
+def exchange(page, data, interactive=False):
+    return page.evaluate("""async ([sheet, interactive]) => {
         const {resolveMedia} = await import('/javascript/stemworksheet-media.js');
         const {vershionPackage} = await import('/javascript/stemstudio-vershion.js');
         try {
-            return await vershionPackage(await resolveMedia(sheet, true, true));
+            const ask = interactive ? message => window.confirm(message) : undefined;
+            return await vershionPackage(await resolveMedia(sheet, true, true), undefined, ask);
         } catch (error) {
             return {error: error.message};
         }
-    }""", data)
+    }""", [data, interactive])
 
 
 def assert_choice_reopen(page, package):
@@ -330,18 +337,30 @@ def assert_exchange(page):
     assert blocks[1]['content'][0]['source'] == 'x+ y'
     assert '|' not in json.dumps(blocks)
     choice = '<div role="group"><ol type="A"><li>A|B</li><li>C|D</li></ol></div>'
-    # A pictured option or an expression between two selections cannot
-    # be the native translated conjunction. Keep each option separate.
-    pictures = fixture()['questions'][2]
-    for html, key in ((pictures['html'], pictures['key'] + '\nC: AA'), (choice, 'A|B\nC|D\nAA')):
-        legacy = worksheet({'html': html.replace('</ol>', '<li>AA</li></ol>'), 'key': key})
-        output = exchange(page, project(legacy)['vershion'])
+    # A bare caption in a legacy key can itself be a translated separator.
+    # Do not silently confirm a selection or move both images to one stem.
+    for caption in ('ou', 'oder', 'BB'):
+        legacy = project(worksheet(legacy_picture_choice(caption)))['vershion']
+        assert 'pictures verSHion cannot keep' in exchange(page, legacy)['error']
+    # Explicit picture markers and structured selections need no inference.
+    for caption in ('BB', 'or', 'ou'):
+        row = legacy_picture_choice(caption)
+        for verified in ({'key': row['key'].replace('B: ', 'B: [Figure] ')}, {'choiceSets': [['ABC']]}):
+            legacy = project(worksheet({**row, **verified}))['vershion']
+            assert 'file' in exchange(page, legacy)
+    # Keep each choice separate when the teacher confirms the pictured
+    # choices, or when the middle line is a mathematical expression.
+    bars = {'html': choice.replace('</ol>', '<li>AA</li></ol>'), 'key': 'A|B\nC|D\nAA'}
+    for row in (legacy_picture_choice(), bars):
+        if row is not bars:
+            page.once('dialog', lambda dialog: dialog.accept() if dialog.type == 'confirm' else dialog.dismiss())
+        output = exchange(page, project(worksheet(row))['vershion'], interactive=True)
         assert 'file' in output, output.get('error')
         item = output['file']['questionBanks'][0]['record']['bank']['questions'][0]
         assert item['type'] == 'multiple-choice' and item['allowMultiple']
         assert len(item['choices']) == 3 and all(c['correct'] for c in item['choices'])
         assert 'Check the selected choices' in ' '.join(output['notes'])
-        if html == choice:
+        if row is bars:
             assert all(label in json.dumps(c) for label, c in zip(('A|B', 'C|D', 'AA'), item['choices']))
         else:
             assert all('block-image' in json.dumps(c) for c in item['choices'][:2])
@@ -351,6 +370,7 @@ def assert_exchange(page):
             assert 'choiceSets' not in reopened[kind]['questions'][0]
     # Pictures elsewhere in the list do not verify a plain-text separator.
     # A written response cannot hold both images. Refuse to drop either one.
+    pictures = fixture()['questions'][2]
     mixed = worksheet({'html': pictures['html'].replace('</ol>', '<li>ou</li></ol>'),
                        'key': pictures['key'].replace('\n', '\nC: ou\n')})
     assert 'pictures verSHion cannot keep' in exchange(page, project(mixed)['vershion'])['error']

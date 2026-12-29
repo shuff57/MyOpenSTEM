@@ -475,6 +475,54 @@ def check_choice_edit(page, out):
     assert second['allowMultiple'] and all(option['correct'] for option in second['choices'])
 
 
+def check_picture_key(page, out):
+    from stemworksheet_browser import legacy_picture_choice, worksheet
+    original = legacy_picture_choice('ou')
+    file = {'format': 'myopenstem/worksheet', 'version': 2, 'worksheet': worksheet(original)}
+    page.once('dialog', lambda dialog: dialog.accept() if dialog.type == 'confirm' else dialog.dismiss())
+    request(page, 'openWorksheet', lambda: page.locator('#studio-import').set_input_files({
+        'name': 'captions.json', 'mimeType': 'application/json', 'buffer': json.dumps(file).encode()}))
+    review = page.get_by_label('I checked these pictures for visible answers.', exact=True)
+    if review.is_visible():
+        review.check()
+    export = page.locator('#studio-vershion')
+    expect(export).to_be_enabled()
+    prompts, downloads = [], []
+
+    def decide(dialog):
+        prompts.append(dialog.message)
+        if len(prompts) == 2 and dialog.type == 'confirm':
+            dialog.accept()
+        else:
+            dialog.dismiss()
+
+    page.on('dialog', decide)
+    page.on('download', downloads.append)
+    export.press('Enter')
+    expect(page.locator('#studio-message')).to_contain_text('Export canceled. Check Question 1, pictured choice B')
+    expect(export).to_be_enabled()
+    assert len(prompts) == 1 and not downloads
+    assert 'pictured choice B' in prompts[0] and 'Must students select A, B, C together?' in prompts[0]
+    assert 'OK means yes' in prompts[0] and 'Cancel means no or unsure' in prompts[0]
+    path = out / 'captions.parrot.json'
+    download(page, 'vershion', path)
+    page.remove_listener('dialog', decide)
+    page.remove_listener('download', downloads.append)
+    assert len(downloads) == 1 and prompts == [prompts[0]] * 2
+    exported, = json.loads(path.read_bytes())['questionBanks'][0]['record']['bank']['questions']
+    assert exported['allowMultiple'] and len(exported['choices']) == 3
+    assert all(c['correct'] for c in exported['choices'])
+    assert all('block-image' in json.dumps(c) for c in exported['choices'][:2])
+    saved = out / 'captions.worksheet.json'
+    download(page, 'download', saved)
+    item, = json.loads(saved.read_bytes())['worksheet']['questions']
+    assert item['key'] == original['key'] and 'choiceSets' not in item
+    page.once('dialog', lambda dialog: dialog.accept() if dialog.type == 'confirm' else dialog.dismiss())
+    opened = request(page, 'openWorksheet', lambda: page.locator('#studio-import').set_input_files(path))
+    item, = opened['worksheet']['questions']
+    assert item['choiceSets'] == [['ABC']] and item['html'].count('<img') == 2
+
+
 def exercise(page, origin, out):
     enter(page, origin)
     worksheet(page, 'assessment')
@@ -546,6 +594,8 @@ def exercise(page, origin, out):
     print('Uploaded image review, independent private backup and restored stock label guard passed')
     check_choice_edit(page, out)
     print('Prompt edits kept the select-all key. Changing part one preserved part two in print and both private formats.')
+    check_picture_key(page, out)
+    print('Pictured choices required confirmation. Cancel, retry, unchanged project and structured reopen passed.')
     other = page.context.new_page()
     unchanged = request(other, 'load', lambda: other.goto(page.url))
     assert all(unchanged[k] == loaded[k] for k in ('draft', 'worksheet'))

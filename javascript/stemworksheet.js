@@ -602,8 +602,8 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                 download(jsonFile(file), fileName + ' - TEACHER.worksheet.json');
                 return 'Editable teacher worksheet downloaded. Keep it private.';
             }
-            const {vershionPackage} = await import('./stemstudio-vershion.js?v=20');
-            const {file, notes} = await vershionPackage(project, root.dataset.worksheetPartLabel);
+            const {vershionPackage} = await import('./stemstudio-vershion.js?v=21');
+            const {file, notes} = await vershionPackage(project, root.dataset.worksheetPartLabel, message => window.confirm(message));
             requireSize(file);
             download(jsonFile(file), fileName + ' - TEACHER.parrot.json');
             return ['Teacher package downloaded.', ...notes].join(' ');

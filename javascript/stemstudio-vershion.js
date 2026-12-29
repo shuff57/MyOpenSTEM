@@ -11,7 +11,7 @@ const normalized = value => value.replace(/\s+/gu, '');
 const simpleMath = /^(?:\p{N}+|[\p{L}\p{N}]+\p{Sm}[\p{L}\p{N}]+)$/u;
 const pointLabel = n => '(' + n + (n === 1 ? ' point)' : ' points)');
 
-function choiceRecord(group, key, id, write, sets) {
+function choiceRecord(group, key, id, write, sets, reviewPictures) {
     if (!key || key === 'Teacher review') return null;
     const multiple = group.getAttribute('role') === 'group';
     const lists = group.querySelectorAll(':scope > ol, :scope > ul');
@@ -20,6 +20,7 @@ function choiceRecord(group, key, id, write, sets) {
     if (options.length < 2 || options.length > 26) return null;
     const labels = options.map(option => normalized(option.textContent));
     const correct = new Set();
+    const captions = [];
     const hasPictures = !!lists[0].querySelector('img');
     let rows = multiple ? key.trim().split('\n') : [key];
     // A structured verSHion choice stores one correct set. Preserve every
@@ -38,10 +39,11 @@ function choiceRecord(group, key, id, write, sets) {
         const pictured = match && options[index]?.querySelector('img');
         const value = normalized(pictured ? match[2].replace(/\[Figure(?::[^\]]*)?\]/g, '') : (match?.[2] ?? row));
         // Old keys omit the locale. A word between selections might be
-        // a translated separator, even with a letter. The native separator
-        // cannot match a picture, a number or a binary math expression.
+        // a translated separator, even with a letter. The option can have
+        // a picture while the old key names only its caption.
         if (!sets && position > 0 && position < rows.length - 1) {
-            if (/^or$/i.test(value) || (!pictured && !simpleMath.test(value))) return null;
+            if (!pictured && !simpleMath.test(value)) return null;
+            if (pictured && value && !/^\[Figure(?::[^\]]*)?\](?:\s|$)/.test(match[2])) captions.push(match[1]);
         }
         if (multiple && !sets && match && literal >= 0) {
             if (hasPictures || labels[index] === normalized(match[2]) || labels.lastIndexOf(normalized(row)) !== literal) return null;
@@ -53,6 +55,10 @@ function choiceRecord(group, key, id, write, sets) {
         correct.add(index);
     }
     if (!correct.size) return null;
+    if (captions.length) {
+        if (!reviewPictures) return null;
+        reviewPictures([...correct].map(i => String.fromCharCode(65 + i)), captions);
+    }
     const choices = options.map((node, i) => ({
         id: id + '-choice-' + (i + 1), content: write(node), correct: correct.has(i), locked: true
     }));
@@ -102,13 +108,13 @@ function inFlowBlank(stem, key) {
     return true;
 }
 
-function answerRecord(fragment, key, id, write, notes, where, part = false, sets) {
+function answerRecord(fragment, key, id, write, notes, where, {part = false, sets, reviewPictures}) {
     const groups = fragment.querySelectorAll(groupSelector);
     let structured;
     if (groups.length === 1) {
         const group = groups[0];
         structured = group.querySelector('.match') ? !part && matchingRecord(group, key, id, write) :
-            choiceRecord(group, key, id, write, sets);
+            choiceRecord(group, key, id, write, sets, reviewPictures);
         if (structured) {
             if (!sets && structured.allowMultiple && structured.choices.filter(choice => choice.correct).length > 2) {
                 notes.add(where + ' uses an older key without saved selections. Check the selected choices in verSHion.');
@@ -155,7 +161,7 @@ function checkTransfer(record, index, part = false) {
     record.parts?.forEach(p => checkTransfer(p, index, true));
 }
 
-export async function vershionPackage(sheet, partLabel = 'Part %d') {
+export async function vershionPackage(sheet, partLabel = 'Part %d', confirmSelections) {
     if (!sheet.questions.length) throw new Error('Add a question before exporting to verSHion.');
     const media = new Map();
     const notes = new Set();
@@ -187,7 +193,8 @@ export async function vershionPackage(sheet, partLabel = 'Part %d') {
         let question;
         if (split && !split.parts.some(part => part.querySelector('img'))) {
             const parts = split.parts.map((part, i) => {
-                const record = answerRecord(part, keys[i] || '', item.id + '-part-' + (i + 1), write, notes, where, true, item.choiceSets?.[i]);
+                const record = answerRecord(part, keys[i] || '', item.id + '-part-' + (i + 1), write, notes, where,
+                    {part: true, sets: item.choiceSets?.[i]});
                 if (item.parts.length) {
                     record.points = item.parts[i];
                     record.stem.content.unshift({...answerDocument(pointLabel(record.points)).content[0], worksheetPartPoints: true});
@@ -196,7 +203,20 @@ export async function vershionPackage(sheet, partLabel = 'Part %d') {
             });
             question = {id: item.id, type: 'multipart', stem: write(split.intro), parts};
         } else {
-            question = answerRecord(body, key, item.id, write, notes, where, false, item.choiceSets?.[0]);
+            const reviewPictures = confirmSelections && ((letters, captions) => {
+                const location = where + (sheet.label ? ' in version ' + sheet.label : '');
+                const pictured = (captions.length === 1 ? 'pictured choice ' : 'pictured choices ') + captions.join(', ');
+                const list = letters.join(', ');
+                const prompt = location + '\nA caption for ' + pictured + ' may mean “or” in the key.\n\n' +
+                    'Must students select ' + list + ' together?\n\n' +
+                    'OK means yes. This file will require exactly ' + list + ' together.\n' +
+                    'Cancel means no or unsure. No file will be downloaded.';
+                if (confirmSelections(prompt) !== true) {
+                    throw new Error('Export canceled. Check ' + location + ', ' + pictured +
+                        '. For alternative answers, reload the original assignment item or check the key and print from Studio.');
+                }
+            });
+            question = answerRecord(body, key, item.id, write, notes, where, {sets: item.choiceSets?.[0], reviewPictures});
             if (count > 1) {
                 if (item.parts.length) {
                     const summary = item.parts.map((p, i) => partLabel.replace('%d', i + 1) + ' ' + pointLabel(p)).join(' · ');
