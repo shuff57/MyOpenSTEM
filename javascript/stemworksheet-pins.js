@@ -81,7 +81,7 @@ export async function markedPicture(figure, pins, where, masks = pins, variable 
         ctx.lineWidth = h * .044;
         ctx.font = 'bold ' + h * (variable ? .49 : .56) + 'px Arial, sans-serif';
         ctx.textBaseline = 'middle';
-        const number = variable ? '1. ' + variable + ' =' : String(i + 1);
+        const number = variable ? '1. ' + variable + ' =' : (i + 1) + '.';
         ctx.fillText(number, left + h * .12, top + h / 2);
         ctx.beginPath();
         ctx.moveTo(left + h * .25 + ctx.measureText(number).width, top + h * .81);

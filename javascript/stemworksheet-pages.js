@@ -48,6 +48,61 @@ function math(element) {
 const points = n => n + (n === 1 ? ' pt' : ' pts');
 export const pointsTotal = sheet => Number(sheet.questions.reduce((total, q) => total + q.points, 0).toFixed(4));
 
+// A tagged Chromium PDF can lose exponent and grouping relationships when
+// it flattens math. Supply speech for the printed glyphs, leaving navigable
+// MathML in place on screen. Never use the source annotation as a label.
+async function printMathLabels(doc) {
+    const formulas = new Map();
+    for (const equation of doc.querySelectorAll('.katex')) {
+        const semantic = equation.querySelector('.katex-mathml');
+        const visible = equation.querySelector('.katex-html');
+        const math = semantic?.querySelector('math')?.cloneNode(true);
+        if (!math || !visible || math.querySelector('mphantom, [mathcolor], [mathbackground]')) continue;
+        math.querySelectorAll('annotation, annotation-xml').forEach(node => node.remove());
+        const xml = math.outerHTML;
+        if (!formulas.has(xml)) formulas.set(xml, []);
+        formulas.get(xml).push({semantic, visible});
+    }
+    if (!formulas.size) return;
+    let worker;
+    try {
+        worker = new Worker(new URL('./stemworksheet-speech.js?v=1', import.meta.url));
+        const labels = await new Promise(resolve => {
+            const timer = setTimeout(() => resolve([]), 3500);
+            const finish = speech => { clearTimeout(timer); resolve(speech); };
+            worker.onerror = () => finish([]);
+            worker.onmessage = ({data}) => {
+                if (data.cmd === 'Ready') worker.postMessage([...formulas.keys()]);
+                if (data.cmd === 'Worksheet') finish(data.speech);
+            };
+        });
+        if (!labels.length) return;
+        const groups = [...formulas.values()];
+        const switchLabels = printing => labels.forEach((label, i) => {
+            if (!label) return;
+            for (const {semantic, visible} of groups[i]) {
+                if (printing) {
+                    semantic.setAttribute('aria-hidden', 'true');
+                    visible.removeAttribute('aria-hidden');
+                    visible.setAttribute('role', 'img');
+                    visible.setAttribute('aria-label', label);
+                } else {
+                    semantic.removeAttribute('aria-hidden');
+                    visible.setAttribute('aria-hidden', 'true');
+                    visible.removeAttribute('role');
+                    visible.removeAttribute('aria-label');
+                }
+            }
+        });
+        doc.defaultView.addEventListener('beforeprint', () => switchLabels(true));
+        doc.defaultView.addEventListener('afterprint', () => switchLabels(false));
+    } catch {
+        // A browser blocking local workers can still print the original math.
+    } finally {
+        worker?.terminate();
+    }
+}
+
 // Remove redundant engine spacing only where a table, figure, answer area or
 // choice group already supplies it. Preserve code, inline blanks and part breaks.
 export function formatPrompt(element, item, keyboard = false) {
@@ -291,6 +346,7 @@ export async function renderPages(doc, sheets, root, {key = false, popup = false
     // Pagination may clone a table header or picture into a continuation.
     await Promise.all([...doc.images].map(img => img.decode()));
     if (popup) {
+        if (!key) await printMathLabels(doc);
         const bar = doc.querySelector('.sheet-toolbar');
         bar.textContent = (key ? 'Teacher key only' : 'Student copies only') + ' · ' + count +
             (count === 1 ? ' page' : ' pages') + ' · Letter, 100% scale, headers and footers off';

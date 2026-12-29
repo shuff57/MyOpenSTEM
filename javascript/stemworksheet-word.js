@@ -1,4 +1,4 @@
-import {formatPrompt, pointsTotal} from './stemworksheet-pages.js?v=4';
+import {formatPrompt, pointsTotal} from './stemworksheet-pages.js?v=5';
 
 function add(parent, tag, text) {
     const el = parent.ownerDocument.createElement(tag);

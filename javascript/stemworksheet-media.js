@@ -1,5 +1,5 @@
 import {nativeIllustration} from './stemstudio-native.js';
-import {answerPins, checkPictureUse, markedPicture, pinDescription, spaceVariable} from './stemworksheet-pins.js?v=3';
+import {answerPins, checkPictureUse, markedPicture, pinDescription, spaceVariable} from './stemworksheet-pins.js?v=4';
 
 // Worksheet media is resolved in a detached template. Only the server-approved
 // public image paths and content-addressed PNG/JPEG attachments are supported.

@@ -51,6 +51,8 @@ def intercept(route):
     if url.path == '/':
         return route.fulfill(content_type='text/html', body='<!doctype html><script src="/katex/katex.min.js"></script>')
     file = (ROOT / url.path.lstrip('/')).resolve()
+    if file.is_file() and file.parent == ROOT / 'javascript/mathjax4/sre/mathmaps' and file.suffix == '.json':
+        return route.fulfill(path=file, content_type='application/json')
     if (not file.is_relative_to(ROOT) or not file.is_file() or
             not (url.path.startswith(('/javascript/', '/katex/', '/course/stemworksheet-', '/img/')) or
                  url.path in {'/course/stemstudio.css', '/course/stemworksheet.css', '/assessment/libs/figuretarget.js'}) or
@@ -550,14 +552,18 @@ def assert_documents(page):
     result = page.evaluate("""async sheet => {
         const {resolveMedia} = await import('/javascript/stemworksheet-media.js');
         const {renderPages} = await import('/javascript/stemworksheet-pages.js');
-        const count = await renderPages(document, [await resolveMedia(sheet)], location.origin);
+        const count = await renderPages(document, [await resolveMedia(sheet)], location.origin, {popup:true});
         const sizes = [...document.querySelectorAll('.sheet-page')].map(p => [p.clientWidth, p.scrollWidth, p.clientHeight, p.scrollHeight]);
         return {count, sizes, html: document.documentElement.outerHTML};
     }""", outputs['print'])
     assert result['count'] == 2
     assert all(w >= sw and h >= sh for w, sw, h, sh in result['sizes'])
     assert PRIVATE not in result['html'] and 'data:image/png;' in result['html']
-    pdf = page.pdf(prefer_css_page_size=True, print_background=True)
+    pdf = page.pdf(prefer_css_page_size=True, print_background=True, tagged=True)
+    # Inspect a real PDF label and confirm the screen math returns afterwards.
+    assert re.search(rb'/Alt\s*\([^)]*x squared', pdf)
+    assert page.locator('.katex-mathml:not([aria-hidden]) math').count() == 1
+    assert not page.locator('.katex-html[aria-label]').count()
     text = subprocess.check_output(['pdftotext', '-layout', '-', '-'], input=pdf)
     assert all(label in text for label in [b'VISIBLE_MARK', b'    CODE_INDENT', b'CELL_MARK'])
     assert PRIVATE.encode() not in text + pdf
