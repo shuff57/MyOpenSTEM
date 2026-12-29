@@ -91,21 +91,27 @@ export function checkPipeRows(documents, where) {
         // A table's own rows belong together. Represent them as one line
         // so we can detect an unrelated row abutting either edge.
         if (node.type === 'table') {
-            return node.content.some(row => row.content.length > 1 || row.content.some(cell => cell.colspan > 1)) ? '|' : 'cell';
+            if (node.content.some(row => row.content.length > 1 || row.content.some(cell => cell.colspan > 1))) return '|';
+            return node.content.some(row => lines(row).trim()) ? 'cell' : '';
         }
         if (node.type === 'hard-break') return '\n';
+        if (node.type === 'rule') return '---';
         if (node.type === 'text') return node.text;
         if (node.type.endsWith('-math') || node.type.endsWith('-image')) return 'item';
+        if (node.type === 'document' || node.type === 'panel') {
+            // flatten_block trims each block and skips empty ones before
+            // flatten_doc joins the retained chunks with a blank line.
+            return node.content.map(child => lines(child).trimEnd()).filter(Boolean).join('\n\n');
+        }
         if (node.type === 'blockquote') {
             return node.content.map(lines).join('\n').split('\n').filter(line => line.trim()).join('\n');
         }
         if (node.type === 'list-item') {
             const list = child => ['bullet-list', 'ordered-list'].includes(child.type);
             const first = node.content.filter(child => !list(child)).map(lines).join(' ').replaceAll('\n', ' ');
-            return [first, ...node.content.filter(list).map(lines)].join('\n');
+            return [first.trim() || '•', ...node.content.filter(list).map(lines)].join('\n');
         }
-        const join = ['document', 'panel'].includes(node.type) ? '\n\n' :
-            ['bullet-list', 'ordered-list'].includes(node.type) ? '\n' : '';
+        const join = ['bullet-list', 'ordered-list'].includes(node.type) ? '\n' : '';
         return (node.content || []).map(lines).join(join);
     }
     const rows = documents.map(lines).join('\n').split('\n');

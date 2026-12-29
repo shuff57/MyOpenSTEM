@@ -221,6 +221,16 @@ def assert_exchange(page):
                           {'html': '<ol><li>' + table + '</li></ol>'})
     result = exchange(page, project(separated)['vershion'])
     assert 'file' in result and 'Question 2 uses line breaks' in ' '.join(result['notes'])
+    partial = '<pre>A|B\n</pre>'
+    one_cell = '<table><tr><td></td></tr></table>'
+    for field, points in [(partial + choice.replace('C|D', 'EE'), [1, 1]), (partial, []),
+                          ('A|B<blockquote></blockquote>', []), ('A|B' + one_cell, [])]:
+        case = worksheet({'html': joined.format('', field, 'C|D'), 'parts': points,
+                          'key': 'Part 1. A|B\nPart 2. K2'})
+        assert 'adjacent lines' in exchange(page, project(case)['vershion']).get('error', ''), field
+    quote = '<blockquote><p>A|B</p>{}<p>C|D</p></blockquote>'
+    assert 'adjacent lines' in exchange(page, project(worksheet({'html': quote.format(one_cell)}))['vershion'])['error']
+    assert 'file' in exchange(page, project(worksheet({'html': quote.format('<hr>')}))['vershion'])
 
 
 def assert_artwork(page):
