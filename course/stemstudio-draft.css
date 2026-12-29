@@ -1,0 +1,55 @@
+/* The draft shares the class column. Keep its actions available even when
+   working at the end of a long question or after removing the last one. */
+#studio-draft-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    background: var(--stem-surface, #fffcf7);
+    border-block-start: 1px solid var(--stem-border);
+    padding: .5rem .75rem calc(.5rem + env(safe-area-inset-bottom));
+    margin-block-start: 1rem;
+}
+#studio-draft:has(#studio-draft-content[hidden]) #studio-draft-actions:has(#studio-undo-draft:disabled):has(#studio-redo-draft:disabled):has(#studio-save-warning[hidden]) {
+    display: none;
+}
+.studio-draft-bar, #studio-save-warning {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    flex-wrap: wrap;
+}
+#studio-draft-actions button { margin: 0; }
+#studio-sync { color: var(--stem-quiet); }
+#studio-save-warning {
+    margin-bottom: .5rem;
+    border-inline-start: 3px solid var(--stem-warm);
+    padding-inline-start: .75rem;
+    line-height: 1.4;
+}
+#studio-save-reason { flex: 1 1 14rem; color: var(--stem-rust, #8a361d); font-weight: 600; }
+#studio-draft #studio-checked-actions, #studio-draft #studio-review-tools {
+    position: static;
+    background: transparent;
+    border: 0;
+    padding: 0;
+}
+#studio-draft #studio-checked-actions button:disabled { display: none; }
+#studio-draft > dialog:not(#studio-picker) {
+    color: inherit;
+    background: var(--stem-surface);
+    border: 1px solid var(--stem-border);
+    border-radius: var(--stem-panel-radius);
+    padding: clamp(.8rem, 3vw, 1.5rem);
+    box-sizing: border-box;
+    width: min(94vw, 38rem);
+    max-height: 90dvh;
+}
+#studio-draft > dialog::backdrop { background: rgb(24 36 56 / .4); }
+#studio-draft :is(input, textarea, select, button, summary, [tabindex]) { scroll-margin-block: 1rem 7rem; }
+@media (max-width: 600px) {
+    #studio-draft-actions { padding-inline: .25rem; }
+    .studio-draft-bar { gap: .25rem; }
+    #studio-draft-actions button { flex: 1 1 auto; padding-inline: .4rem; }
+    #studio-sync { flex-basis: 100%; padding-inline-start: .25rem; }
+    #studio-save-warning { font-size: .9rem; }
+}

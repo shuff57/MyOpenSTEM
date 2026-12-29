@@ -25,12 +25,13 @@ $worksheetSourceReady = StemStudioWorksheetModels::ready() && is_executable(STEM
 $rubricDraftLabel = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude'
     ? _('Draft rubrics with Claude') : _('Draft rubrics with AI');
 $placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=122906">';
+$placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio-draft.css?v=1">';
 if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/katex/katex.min.css">';
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=44"></script>';
+$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=45"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -265,9 +266,6 @@ require_once '../header.php';
         <section class="studio-draft-column" aria-labelledby="studio-your-draft">
         <div class="studio-section-heading">
             <h2 id="studio-your-draft">Your draft</h2>
-            <span id="studio-sync" role="status"></span>
-            <button type="button" id="studio-undo-draft" disabled>Undo</button>
-            <button type="button" id="studio-redo-draft" disabled>Redo</button>
             <button type="button" id="studio-add-draft">Write a question</button>
         </div>
         <p id="studio-draft-empty">Start with a template, write your own question or import an existing worksheet.</p>
@@ -281,11 +279,9 @@ require_once '../header.php';
         <p id="studio-draft-source-note" hidden></p>
         <label>Draft title <input type="text" id="studio-draft-title" maxlength="254"></label>
         <div id="studio-draft-questions"></div>
-        <div class="studio-actions">
-            <button type="button" id="studio-check">Check and preview</button>
+        <div id="studio-checked-actions" class="studio-actions">
             <button type="button" id="studio-repair" disabled>Repair flagged questions with AI</button>
-            <button type="button" id="studio-save-draft">Save draft</button>
-            <button type="button" class="studio-primary" id="studio-publish" disabled>Add checked draft to assessment</button>
+            <button type="button" id="studio-publish" disabled>Add checked draft to assignment</button>
         </div>
         <div id="studio-preview"></div>
         <div class="studio-actions" id="studio-finish" hidden>
@@ -308,6 +304,29 @@ require_once '../header.php';
         </div>
         </section>
         </div>
+        <div id="studio-draft-actions">
+            <div id="studio-save-warning" hidden>
+                <span id="studio-save-reason" role="alert"></span>
+                <button type="button" id="studio-retry-draft">Try again</button>
+                <button type="button" id="studio-review-draft" hidden>Review changes</button>
+            </div>
+            <div class="studio-draft-bar">
+                <button type="button" id="studio-save-draft" class="studio-primary" disabled>Save draft</button>
+                <button type="button" id="studio-undo-draft" disabled>Undo</button>
+                <button type="button" id="studio-redo-draft" disabled>Redo</button>
+                <button type="button" id="studio-check" disabled>Check draft</button>
+                <span id="studio-sync" role="status" aria-atomic="true"></span>
+            </div>
+        </div>
+        <dialog id="studio-conflict" aria-labelledby="studio-conflict-title" aria-describedby="studio-conflict-note">
+            <h2 id="studio-conflict-title">Two versions of this draft</h2>
+            <p id="studio-conflict-note" role="status"></p>
+            <div class="studio-actions">
+                <button type="button" id="studio-keep-editing" autofocus>Keep editing here</button>
+                <button type="button" id="studio-combine" class="studio-primary" hidden>Save both changes</button>
+                <a id="studio-open-saved" target="_blank" rel="noopener" hidden>Open saved draft in a new tab</a>
+            </div>
+        </dialog>
     </section>
     <section id="studio-worksheet" class="studio-panel" hidden>
         <h2>Worksheet</h2>

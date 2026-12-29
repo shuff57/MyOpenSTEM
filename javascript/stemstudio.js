@@ -4,7 +4,8 @@ import {optionalScoring} from './stemstudio-optional.js?v=1';
 import {activityTools,isActivity} from './stemstudio-activities.js?v=4';
 import {progressText,reviewMessage} from './stemstudio-review.js?v=2';
 import {costLabels, importCounter} from './stemstudio-cost.js?v=4';
-import {draftSession} from './stemstudio-session.js?v=2';
+import {draftSession} from './stemstudio-session.js?v=3';
+import {draftRecovery} from './stemstudio-recovery.js?v=1';
 import {builder} from './stemstudio-builder.js?v=38';
 
 (() => {
@@ -33,7 +34,9 @@ import {builder} from './stemstudio-builder.js?v=38';
     const cropSources = new WeakMap();
     const editor = builder({root, byId, node, field, button, state, run, api, message, invalidateDraft, renderDraft, cropSources, importMeter:()=>counter});
     const editActivity = activityTools({byId,node,button,field,api,run,editor,state,invalidateDraft});
-    const session=draftSession({state,cropSources,byId,api,renderDraft,invalidateDraft,renderEngineCheck});
+    const session=draftSession({state,cropSources,byId,api,renderDraft,invalidateDraft,renderEngineCheck,
+        onSaveIssue:error=>reportSaveIssue(error)});
+    const reportSaveIssue=draftRecovery({byId,api,state,session,renderDraft,invalidateDraft});
     const fields = {
         number: {number: 'Correct number'},
         numfunc: {expression: 'Correct expression', variables: 'Variables', domainmin: 'Domain minimum', domainmax: 'Domain maximum'},
@@ -107,7 +110,7 @@ import {builder} from './stemstudio-builder.js?v=38';
         }
         const res = await fetch(root.dataset.api + '&action=' + action, request);
         const data = await res.json().catch(() => ({}));
-        if (!res.ok || data.error) throw new Error(data.error || 'The request could not be completed.');
+        if (!res.ok || data.error) throw Object.assign(new Error(data.error || 'The request could not be completed.'), {status:res.status});
         return data;
     }
 
@@ -146,7 +149,7 @@ import {builder} from './stemstudio-builder.js?v=38';
         session.change();
         editor.summary();
         byId('save-draft').disabled = state.draft.questions.length===0;
-        byId('publish').textContent = 'Add checked draft to assessment';
+        byId('publish').textContent = 'Add checked draft to assignment';
         byId('publish').disabled = true;
         byId('save-library').disabled = true;
         byId('repair').disabled = true;
@@ -470,7 +473,7 @@ import {builder} from './stemstudio-builder.js?v=38';
         byId('repair').disabled = true;
         byId('save-draft').disabled ||= Boolean(state.draft.published);
         if (state.draft.published) byId('publish').textContent = 'Draft added';
-        else byId('publish').textContent = 'Add checked draft to assessment';
+        else byId('publish').textContent = 'Add checked draft to assignment';
         renderComposer();
     }
 
@@ -1774,13 +1777,15 @@ import {builder} from './stemstudio-builder.js?v=38';
         return 'Review the revised questions and engine checks.';
     });
     byId('save-draft').onclick = () => run('Saving and checking the draft…', async () => {
-        const {saved, checks} = await api('saveDraft', {draft: state.draft, revision: state.draftRev});
+        if (session.conflict()) return 'Review the changes in the other tab before saving.';
+        const {saved, checks} = await api('saveDraft', {draft: state.draft, revision: state.draftRev})
+            .catch(error=>{ session.failed(error); throw error; });
         state.draft = saved.document;
         state.draftRev = saved.revision;
         if (state.draft.published) session.reset(); else session.acknowledge();
         renderDraft();
         showChecks(checks);
-        byId('publish').textContent = 'Add checked draft to assessment';
+        byId('publish').textContent = 'Add checked draft to assignment';
         return byId('publish').disabled ? 'Draft saved. Correct the highlighted questions before adding them.' : 'Checked draft saved.';
     });
     byId('publish').onclick = () => run('Adding questions to the assessment…', async () => {
