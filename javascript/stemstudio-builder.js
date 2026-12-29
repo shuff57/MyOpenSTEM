@@ -1,4 +1,5 @@
 import {nativeIllustration,nativeSettings} from './stemstudio-native.js';
+import {hiddenFigureDetails} from './stemstudio-figure-description.js?v=1';
 import {reviewFilter,suggestFigures} from './stemstudio-review.js';
 import {figureControlVisible,prepareFigureControls,prepareFigureCatalog} from './stemstudio-figure-controls.js?v=4';
 import {templates} from './stemstudio-templates.js';
@@ -823,8 +824,7 @@ export function builder({root, byId, node, field, button, state, run, api, messa
                 // A description of the old picture can reveal an answer that
                 // was just hidden. Keep its wording only as a teacher hint.
                 const definitions=catalog.figures[source][3];
-                const remaining=studentEdits(source,definitions,params);
-                const hidden=Object.keys(studentEdits(source,definitions,figure.params)).some(key=>!Object.hasOwn(remaining,key));
+                const hidden=hiddenFigureDetails(studentEdits,source,definitions,figure.params,params);
                 if (hidden) {
                     description.placeholder=description.value;
                     description.value=img.alt=figure.alt='';
