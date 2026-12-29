@@ -83,6 +83,25 @@ $mixed = stemWorksheetRenderItem($DBH, $choice, 7, 0, true, 10);
 checkPaper($mixed['parts'] === [] && $mixed['choiceSets'] === [1 => ['AC']] &&
     $mixed['key'] === "Part 1. 77231\nPart 2. A: ALPHA\nC: GAMMA\nPart 3. 77233", 'Mixed response key');
 
+// A single native key must survive even when part one has its own
+// checkbox metadata. A conditional may only have the default explanation.
+$firstChoice = ['type' => 'conditional', 'description' => 'Fixture', 'text' => 'FIRST $answerbox[0] SECOND $answerbox[1]',
+    'control' => '$anstypes = "multans,number"' . "\n" . '$questions[0] = array("ALPHA","BETA","GAMMA")' . "\n" . '$answer = 0'];
+$varies = stemWorksheetRenderItem($DBH, $firstChoice, 7, 0, true, 10);
+checkPaper($varies['key'] === _('Answers may vary') && !isset($varies['choiceSets']), 'Conditional combined key');
+$firstChoice['type'] = 'multipart';
+$firstChoice['control'] = str_replace('$answer = 0', <<<'CONTROL'
+$answers[0] = "0,2"
+$answer[1] = 77232
+$scoremethod = "singlescore"
+$showanswer = "Select ALPHA and GAMMA. Then enter 77232."
+CONTROL, $firstChoice['control']);
+$explained = stemWorksheetRenderItem($DBH, $firstChoice, 7, 0, true, 10);
+checkPaper($explained['key'] === 'Select ALPHA and GAMMA. Then enter 77232.' && !isset($explained['choiceSets']),
+    'Preserve the combined explanation instead of matching it to the first option list');
+
+// All standalone fixtures reuse the same question number.
+unset($_SESSION['choicemap']);
 $conditional = stemStudioCompileQuestion(['type' => 'multipart', 'points' => 10, 'prompt' => 'Fixture', 'bestOf' => 2,
     'parts' => array_map(fn($i) => ['type' => 'number', 'prompt' => 'Input ' . $i, 'number' => '7723' . $i], [1, 2, 3])], true);
 $_POST = ['qn1000' => '77231', 'qn1001' => '0'];
@@ -99,6 +118,15 @@ $large = ['type' => 'conditional', 'description' => 'Fixture',
 $largeItem = stemWorksheetContent(stemWorksheetRenderItem($DBH, $large, 7, 0, true, 10));
 checkPaper($largeItem['wholeScoreParts'] === 101 && substr_count($largeItem['html'], '__________') === 101,
     'The part allocation limit does not apply to conditional input counts');
+$large['type'] = 'multipart';
+$large['control'] = '$anstypes = "' . str_repeat('number,', 100) . 'multans"' . "\n" . <<<'CONTROL'
+$scoremethod = "singlescore"
+$questions[100] = array("ALPHA","BETA","GAMMA")
+$noshuffle[100] = "all"
+$answers[100] = "0,2"
+CONTROL;
+$lateChoice = stemWorksheetContent(stemWorksheetRenderItem($DBH, $large, 7, 0, true, 10));
+checkPaper($lateChoice['choiceSets'] === [100 => ['AC']], 'Late choices follow the native response count');
 
 $sheet = ['title' => 'Fixture', 'questions' => []];
 foreach ([$combined, $unheaded, $mixed, $optional, $equal, $unequal] as $i => $item) {

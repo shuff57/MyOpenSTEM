@@ -102,15 +102,17 @@ function stemWorksheetAnswer(array $answers, string $control, string $prompt = '
         }
     }
     $parts = [];
-    $choices = str_contains($prompt, 'qnwrap') && (str_contains($prompt, '<img') || str_contains($prompt, 'checkbox'))
+    // A scalar showanswer describes all responses. Its index zero does
+    // not identify the first choice group or any individual part.
+    $combined = $wholeScore && count($answers) === 1;
+    $choices = !$combined && str_contains($prompt, 'qnwrap') && (str_contains($prompt, '<img') || str_contains($prompt, 'checkbox'))
         ? new DOMXPath(stemWorksheetDom($prompt)) : null;
     // Included Common Control can set an override too. Treat ambiguous keys
     // conservatively without fetching or evaluating another copy of its code.
     // Match the name only. A line continuation can precede the opening '('.
     $custom = $choices && preg_match('/\$showanswer\b|\b(?:include|import)codefrom\b/i', $control . "\n" . $otherCode);
     foreach (array_values($answers) as $i => $answer) {
-        // A scalar showanswer can describe every response in a single key.
-        $prefix = $wholeScore && count($answers) === 1 ? '' : sprintf(_('Part %d'), $i + 1) . '. ';
+        $prefix = $combined ? '' : sprintf(_('Part %d'), $i + 1) . '. ';
         if (is_array($answer)) $answer = implode(' / ', array_filter($answer, 'is_scalar'));
         $text = is_scalar($answer) ? (string)$answer : '';
         $sets = null;

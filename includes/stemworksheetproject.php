@@ -118,7 +118,8 @@ function stemWorksheetContent(array $item): array {
     $choiceSets = $item['choiceSets'] ?? [];
     if (!is_array($choiceSets)) throw new InvalidArgumentException(_('Check the worksheet answer choices.'));
     foreach ($choiceSets as $part => $sets) {
-        if (!is_int($part) || $part < 0 || $part >= 100 || !is_array($sets) || !array_is_list($sets) || !$sets) {
+        if (!is_int($part) || $part < 0 || $part >= ($clean['wholeScoreParts'] ?? 100) ||
+            !is_array($sets) || !array_is_list($sets) || !$sets) {
             throw new InvalidArgumentException(_('Check the worksheet answer choices.'));
         }
         foreach ($sets as $letters) {
@@ -296,8 +297,8 @@ function stemWorksheetOutput(array $sheet, string $output, int $version, bool $r
             'pageBreak' => $question['pageBreak'], 'points' => $form['points'], 'parts' => array_map('floatval', $form['parts']),
             'html' => $form['html'], 'context' => $form['context']];
         if (isset($form['wholeScoreParts'])) $item['wholeScoreParts'] = $form['wholeScoreParts'];
-        // Flag equal shares rounded to four places for display only. Keep
-        // the saved numbers and the question total independent of the label.
+        // Identical four-place values can also come from very close
+        // weights. Flag the rounding without inferring a grading rule.
         $parts = $item['parts'];
         if (count($parts) > 1 && min($parts) === max($parts) &&
             round($item['points'] / count($parts), 4) === $parts[0] &&

@@ -13,7 +13,7 @@ Open the assignment in **Assessment Studio → Worksheet**. Only **Print student
 
 **Versions** use the assignment's seed and grouping rules or the draft's available variants. Short lists may repeat. Selection, order, printed headings, extra space and page breaks apply across versions. The question text, figure and answer belong to the version shown. Review each version before printing. Clear **Print all versions** to print only the one on screen.
 
-**Part points** appear when the assignment grades parts separately. In Studio, PDF and Word, the ≈ sign marks rounded equal shares. For example, three equal shares of 10 points display as ≈ 3.3333 points each. The verSHion download notice flags rounding separately. Use the question total when adding scores.
+**Part points** appear when the assignment grades parts separately. In Studio, PDF and Word, the ≈ sign marks repeated values rounded for display. For example, three equal shares of 10 points display as ≈ 3.3333 points each. The verSHion download notice flags rounding separately. Use the question total when adding scores.
 
 When the key says **One score for all parts**, follow the original question's scoring rule. Some questions allow partial credit. Others require every answer to be correct. The verSHion package keeps these parts together as one written response with a suggested answer for manual grading. Older saved worksheets keep their existing allocations. Use **Reload questions** to take a fresh copy from the assignment after saving any edits you want to keep.
 

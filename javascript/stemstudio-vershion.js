@@ -248,7 +248,7 @@ export async function vershionPackage(sheet, partLabel = 'Part %d', confirmSelec
             delete question.suggestedAnswer;
         }
         // The desktop reader checks generated point labels verbatim.
-        if (item.roundedParts) notes.add(where + ' has equal shares rounded to four decimal places. Use the question total.');
+        if (item.roundedParts) notes.add(where + ' has part values rounded to four decimal places. Use the question total.');
         if (!item.points) notes.add(where + ' is ungraded. Check its point value in verSHion.');
         if (question.type === 'matching') {
             notes.add('Older verSHion releases omit matching directions and put the choices in answer order. Print from Studio unless your verSHion build supports MyOpenSTEM worksheet layout.');
