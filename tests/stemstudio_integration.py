@@ -337,6 +337,21 @@ def check_pictures(page, out, saved):
     expect(page.locator('#studio-docx')).to_be_disabled()
     expect(page.locator('#studio-download')).to_be_enabled()
 
+    # A later library refresh may retain a PNG without its generator mapping.
+    # Simulate that state using this run's already embedded fixture picture.
+    retained = deepcopy(restored)
+    photo, = [key for key, image in retained['figures'].items() if 'stock' not in image]
+    retained['figures'][photo]['stock'] = 'vs-' + photo
+    recovered = open_copy({'name': 'retained.json', 'mimeType': 'application/json',
+                           'buffer': json.dumps({**file, 'worksheet': retained}).encode()})
+    assert recovered['figures'][photo]['stock'] == 'vs-' + photo
+    expect(review).to_be_visible()
+    expect(review).not_to_be_checked()
+    for name in ('print', 'docx', 'vershion'):
+        expect(page.locator('#studio-' + name)).to_be_disabled()
+    review.check()
+    expect(page.locator('#studio-print')).to_be_enabled()
+
 
 def exercise(page, origin, out):
     enter(page, origin)

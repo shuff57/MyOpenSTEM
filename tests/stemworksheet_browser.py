@@ -328,7 +328,11 @@ def assert_artwork(page):
         const local = unverifiedPictures({directionsHtml:upload('a'), endingHtml:upload('b'), versionCount:2,
             questions:[{include:true, html:upload('a'), diagram:{alt:'MARK'}, versions:[{html:upload('b')}]},
                 {include:false, html:upload('c')}]});
-        const known = unverifiedPictures({questions:[{include:true, html}], figures:{['a'.repeat(64)]:{stock:alias}}});
+        const known = unverifiedPictures({questions:[{include:true, html}], figures:{['a'.repeat(64)]:{stock:alias}}}, catalog);
+        const superseded = 'vs-' + 'd'.repeat(64);
+        const retained = unverifiedPictures({versionCount:2, questions:[{include:true,
+            html:stock.replace(alias,superseded), diagram:{source:superseded}, versions:[{html}]}],
+            figures:{['a'.repeat(64)]:{stock:superseded}}}, catalog);
         const pinned = '<div>' + html + '<span class="studio-answer-pin" style="left:25%;top:20%">1 __________</span></div>';
         let conflict = '';
         try {
@@ -396,13 +400,14 @@ def assert_artwork(page):
         panel.querySelector('button').click();
         await (await ready).applyToCopy({answer:false,equiv:'Not marked'}, {clear() {}});
         panel.remove();
-        return {cases, legacy, local, known, conflict, movement, cancelled, ticks, cleared:applied.diagram.alt === '',
+        return {cases, legacy, local, known, retained, conflict, movement, cancelled, ticks, cleared:applied.diagram.alt === '',
             edited:result.diagram.params.amplitude, mime:result.figure.mimeType,
             embedded:result.html.includes('#stem-worksheet-figure-' + result.id), original:data.html};
     }""", [entries['periodic-table'], entries['titration-curve']])
     assert result['cleared']
     assert [bool(value) for value in result['cases']] == [True, False, False, True, False, True, False, True, True, False, False, True]
     assert result['legacy'] == ['question 1'] and not result['known']
+    assert [item['where'] for item in result['retained']] == ['question 1 A', 'question 1 B']
     assert [item['where'] for item in result['local']] == ['introduction', 'question 1 A', 'question 1 B', 'closing section']
     assert result['local'][1]['src'] != result['local'][2]['src']
     assert 'different answer positions' in result['conflict']

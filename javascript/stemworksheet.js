@@ -1,6 +1,6 @@
 import {renderPages} from './stemworksheet-pages.js?v=5';
 import {editableContent, editedHtml, resolveMedia} from './stemworksheet-media.js?v=7';
-import {checkWorksheetFigures, figureActions, restoreWorksheetCovers, unverifiedPictures, WorksheetFigureWarning} from './stemworksheet-figures.js?v=8';
+import {checkWorksheetFigures, figureActions, restoreWorksheetCovers, unverifiedPictures, WorksheetFigureWarning} from './stemworksheet-figures.js?v=9';
 
 const issues = {
     interactive: 'This activity needs an interactive tool.',
@@ -54,7 +54,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
     pictureLocations.className = 'ws-warning';
     pictureLocations.setAttribute('role', 'status');
     const reviewed = new Set();
-    let pictureSources, shown = [];
+    let pictureSources, shown = [], library, loadingLibrary = false;
     const picturesChecked = field(pictureNotice, 'I checked these pictures for visible answers.', false, checked => {
         for (const picture of shown) {
             if (checked) reviewed.add(picture.version);
@@ -104,7 +104,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
     }
 
     async function output(format, which = version, imageUses = new Map(), previewOnly = false) {
-        if (!previewOnly && format !== 'json' && format !== 'key' && unverifiedPictures(sheet).some(picture =>
+        if (!previewOnly && format !== 'json' && format !== 'key' && unverifiedPictures(sheet, library).some(picture =>
             (picture.version === null || picture.version === which) && !reviewed.has(picture.version))) {
             throw new WorksheetFigureWarning('Check the pictures in the student preview before exporting.');
         }
@@ -174,7 +174,16 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         for (const name of ['print', 'key', 'docx', 'vershion']) byId(name).disabled = !!blocked;
         // Keep the student preview available for inspection. This check is
         // local to the open file and is never saved as a review decision.
-        const unknown = unverifiedPictures(sheet);
+        const unknown = unverifiedPictures(sheet, library);
+        if (!library && !loadingLibrary && figureTools && unknown.some(picture => picture.source)) {
+            // Start conservatively. Reclassify only after the matching
+            // catalog is available. The preview reports any load failure.
+            loadingLibrary = true;
+            figureTools.load().then(catalog => {
+                library = catalog;
+                refresh(0);
+            }, () => { loadingLibrary = false; });
+        }
         const sources = JSON.stringify(unknown);
         if (pictureSources !== sources) {
             pictureSources = sources;

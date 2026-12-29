@@ -57,16 +57,21 @@ function nativeSource(img) {
 // A local upload needs the same review as the embedded copy in a reopened
 // project. Keep the source with its location so a replacement in the same
 // position cannot inherit the teacher's check.
-export function unverifiedPictures(sheet) {
+export function unverifiedPictures(sheet, library) {
     const pictures = [];
+    // A refresh keeps old vs-* PNGs readable. A superseded digest no
+    // longer has a trusted mapping to the generator's current switches.
+    const known = new Set([...Object.keys(library?.figures || {}), ...Object.values(library?.figureImages || {})]);
     function inspect(html, where, version = null, diagram) {
         if (!html?.includes('<img')) return;
         const images = fragment(html).querySelectorAll('img');
         for (const img of images) {
             const src = img.getAttribute('src') || '';
-            if (stockImage(src, sheet.figures) || nativeSource(img) || img.matches('.worksheet-plane, .worksheet-grid') ||
-                images.length === 1 && diagram?.source) continue;
-            pictures.push({where, src, version});
+            const stock = stockImage(src, sheet.figures);
+            if (!stock && (nativeSource(img) || img.matches('.worksheet-plane, .worksheet-grid'))) continue;
+            const source = stock || (images.length === 1 ? diagram?.source : undefined);
+            if (source && (known.has(source) || Object.hasOwn(nativeSettings, source))) continue;
+            pictures.push({where, src, version, source});
         }
     }
     inspect(sheet.directionsHtml, 'introduction');
