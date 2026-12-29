@@ -6,9 +6,11 @@ import math
 import os
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 
 from bs4 import Comment
 from playwright.sync_api import sync_playwright
+import soupsieve
 import tinycss2
 
 
@@ -22,7 +24,7 @@ TAGS = set("""
     polyline clippath lineargradient radialgradient stop mask pattern marker use
 """.split())
 ATTRS = set("""
-    class id role xmlns aria-label aria-describedby viewbox width height style
+    class id role xmlns aria-label aria-labelledby aria-describedby viewbox width height style
     preserveaspectratio x y x1 y1 x2 y2 cx cy r rx ry dx dy d points transform
     fill fill-opacity fill-rule stroke stroke-width stroke-linecap stroke-linejoin
     stroke-opacity stroke-dasharray stroke-dashoffset opacity color clip-path
@@ -58,6 +60,65 @@ def utf16_length(value):
     return len(value.encode("utf-16-le")) // 2
 
 
+def hidden_style(declarations):
+    """Look through CSS comments and escapes, including hidden CSS variables."""
+    for decl in tinycss2.parse_declaration_list(declarations, skip_comments=True, skip_whitespace=True):
+        if decl.type != "declaration":
+            continue
+        prop = decl.lower_name
+        if prop not in {"display", "visibility", "content-visibility", "opacity", "font-size"}:
+            continue
+        tokens = [t for t in decl.value if t.type not in {"whitespace", "comment"}]
+        if any(t.type == "function" and t.lower_name == "var" for t in tokens):
+            return True
+        if prop in {"display", "visibility", "content-visibility"}:
+            if any(t.type == "ident" and t.lower_value in {"none", "hidden", "collapse"} for t in tokens):
+                return True
+        elif any(t.type in {"number", "percentage", "dimension"} and t.value <= 0 for t in tokens):
+            return True
+    return False
+
+
+@lru_cache(maxsize=256)
+def hiding_selectors(css):
+    """Collect potentially hiding rules from any media mode. No CSS is loaded in a page."""
+    selectors = []
+    rules = tinycss2.parse_stylesheet(css, skip_comments=True, skip_whitespace=True)
+    while rules:
+        rule = rules.pop()
+        if rule.type == "at-rule":
+            if rule.lower_at_keyword == "import":
+                raise Skip("unsupported-stylesheet")
+            if rule.lower_at_keyword in {"media", "supports", "layer", "container"} and rule.content:
+                rules.extend(tinycss2.parse_rule_list(rule.content, skip_comments=True, skip_whitespace=True))
+        elif rule.type == "qualified-rule" and hidden_style(rule.content):
+            selector = tinycss2.serialize(rule.prelude).strip()
+            if "::" not in selector:
+                selectors.append(selector)
+    return selectors
+
+
+def hide_styled_content(soup, styles):
+    """Exclude hidden content, even if a rule is loaded from a local reader stylesheet."""
+    outer = {selector for css in styles for selector in hiding_selectors(css)}
+    inner = {sel for tag in soup.select("svg style") for sel in hiding_selectors(tag.get_text())}
+    for selectors, internal in ((outer, False), (inner - outer, True)):
+        if not selectors:
+            continue
+        try:
+            hidden = soupsieve.select(",".join(sorted(selectors)), soup)
+        except (soupsieve.SelectorSyntaxError, NotImplementedError):
+            raise Skip("unsupported-visibility-rule") from None
+        for tag in hidden:
+            root = tag.find_parent("svg")
+            if not root:
+                tag["hidden"] = ""
+            elif not internal and (tag.name in {"text", "tspan", "title", "desc"} or tag.find(["text", "tspan"])):
+                root["hidden"] = ""
+            # A diagram's own rules can hide initial labels that become visible
+            # in the author's still. Inspect the actual still in the renderer.
+
+
 def marked(tag):
     """Check an individual element, including reader controls outside the SVG."""
     if tag.name in {"details", "summary", "template", "script", "noscript", "nav",
@@ -65,8 +126,9 @@ def marked(tag):
         return True
     if tag.has_attr("hidden") or tag.has_attr("inert") or tag.get("aria-hidden", "").lower() == "true":
         return True
-    if re.search(r"(?:display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?:\s|;|$))",
-                 tag.get("style", ""), re.I):
+    if "style" in tag.attrs and hidden_style(tag["style"]):
+        return True
+    if tag.get("opacity") == "0" and (tag.name in {"text", "tspan", "svg"} or tag.find("text")):
         return True
     return any(PRIVATE.search(k) or (k in {"class", "id", "role", "data-type", "data-kind"}
                                     and PRIVATE.search(str(v)))
@@ -99,6 +161,8 @@ def validate_css(css, ids):
         if token.type == "url":
             if not FRAGMENT.fullmatch(token.value) or token.value[1:] not in ids:
                 raise Skip("external-or-missing-reference")
+            if COLOR.match(token.value):
+                raise Skip("ambiguous-color-reference")
         if token.type == "function":
             if token.lower_name not in {
                 "var", "translate", "translatex", "translatey", "scale", "scalex", "scaley",
@@ -125,6 +189,10 @@ class Illustration:
 def alternative(svg, limit=500):
     """Prefer a description over a numbered title, within the student field limit."""
     aria = clean(svg.get("aria-label", ""))
+    if svg.get("aria-labelledby"):
+        aria = clean(" ".join(svg.find(id=key).get_text() for key in svg["aria-labelledby"].split()))
+        if aria and utf16_length(aria) <= limit:
+            return aria, "aria-labelledby"
     title = clean(svg.title.get_text()) if svg.title else ""
     desc = clean(svg.desc.get_text()) if svg.desc else ""
     if (aria == title and title.endswith((".", "!", "?")) and desc
@@ -190,11 +258,17 @@ def illustration(svg):
                 raise Skip("unsupported-attribute")
             if name == "xmlns" and value != "http://www.w3.org/2000/svg":
                 raise Skip("unsupported-namespace")
+            if name in {"aria-labelledby", "aria-describedby"} and any(
+                    key not in ids or ids[key].name not in {"title", "desc", "text", "tspan"}
+                    for key in value.split()):
+                raise Skip("unresolved-accessible-label")
             if name == "href":
                 target = ids.get(value[1:])
                 if (tag.name != "use" or not FRAGMENT.fullmatch(value) or target is None
                         or target.name not in {"path", "g", "circle", "rect"} or target.find("use")):
                     raise Skip("external-or-missing-reference")
+                if COLOR.match(value):
+                    raise Skip("ambiguous-color-reference")
             elif name == "style" or name in PAINT:
                 validate_css(value, ids)
             elif name != "xmlns" and SENSITIVE_TEXT.search(str(value)):
@@ -212,16 +286,28 @@ def illustration(svg):
     svg["viewBox"] = svg.attrs.pop("viewbox")
     for el in elements:
         el.name = {"lineargradient": "linearGradient", "clippath": "clipPath"}.get(el.name, el.name)
-    raw = str(svg)
-    if len(raw.encode()) > 512000:
+    original = str(svg)
+    if len(original.encode()) > 512000:
         raise Skip("oversize-svg")
-    if SENSITIVE_TEXT.search(" ".join(str(t) for t in svg.find_all(string=lambda s: isinstance(s, Comment)))):
-        raise Skip("sensitive-comment")
+    # Strip internal annotations before hashing or looking up a legacy pair.
+    # A previously published, annotated version must remain intact for drafts,
+    # but it must not be promoted back into search by a compatibility shortcut.
+    for comment in svg.find_all(string=lambda s: isinstance(s, Comment)):
+        comment.extract()
+    for tag in [svg, *elements]:
+        for attr in list(tag.attrs):
+            if attr.startswith("data-"):
+                del tag[attr]
+        if tag.name == "style":
+            tag.string = re.sub(r"/\*.*?\*/", " ", tag.get_text(), flags=re.S)
+        if tag.has_attr("style"):
+            tag["style"] = re.sub(r"/\*.*?\*/", " ", tag["style"], flags=re.S)
+    raw = str(svg)
     # The picker and student view cannot depend on a reader playback script.
     # Keep authored stills. For cumulative loops without one, hold the end
     # of one iteration so arrows and labels are not lost at time zero. A
     # changed rendering gets a distinct ID, preserving the original files.
-    css = "\n".join(s.get_text() for s in svg.find_all("style"))
+    css = "\n".join(str(s.string or "") for s in svg.find_all("style"))
     motion = "static"
     identity = raw
     if REDUCE.search(css):
@@ -242,8 +328,9 @@ def illustration(svg):
     return Illustration(key, prefix + label, source, raw, math.floor(900 * (h / w) + 0.5), motion)
 
 
-# Never attach source nodes to the live page. Use the same HTML-to-SVG
-# namespace conversion and 900px canvas as Studio's original catalog builder.
+# No reader page ever runs. Inspect the filtered XML in a separate, sandboxed
+# document with scripts and networking disabled. Rasterize as an image, using
+# Studio's HTML-to-SVG namespace conversion and 900px canvas.
 RENDER = """async ([raw, height, existing]) => {
     const svg = new DOMParser().parseFromString(raw, 'text/html').querySelector('svg');
     if (!svg || [...svg.querySelectorAll('*')].some(e => e.namespaceURI !== svg.namespaceURI))
@@ -251,21 +338,28 @@ RENDER = """async ([raw, height, existing]) => {
     svg.setAttribute('width', 900);
     svg.setAttribute('height', height);
     const encode = () => new XMLSerializer().serializeToString(svg);
-    if (existing !== null && existing === encode()) return {xml:existing};
-    svg.style.backgroundColor = 'white';
-    const comments = document.createTreeWalker(svg, NodeFilter.SHOW_COMMENT);
-    const remove = [];
-    while (comments.nextNode()) remove.push(comments.currentNode);
-    remove.forEach(n => n.remove());
-    for (const node of [svg, ...svg.querySelectorAll('*')]) {
-        for (const attr of node.getAttributeNames()) {
-            if (attr.startsWith('data-')) node.removeAttribute(attr);
-        }
-    }
-    for (const style of svg.querySelectorAll('style')) {
-        style.textContent = style.textContent.replace(/\\/\\*[\\s\\S]*?\\*\\//g, ' ');
-    }
+    if (existing !== encode()) svg.style.backgroundColor = 'white';
     const xml = encode();
+    const parsed = new DOMParser().parseFromString(xml,'image/svg+xml').documentElement;
+    if (parsed.localName !== 'svg') return {skip:'invalid-xml'};
+    const frame = document.querySelector('iframe');
+    frame.width = 900;
+    frame.height = height;
+    const body = frame.contentDocument.body;
+    body.replaceChildren(parsed);
+    try {
+        for (const text of parsed.querySelectorAll('text,tspan')) {
+            if (!text.textContent.trim()) continue;
+            for (let el = text; el !== body; el = el.parentElement) {
+                const s = frame.contentWindow.getComputedStyle(el);
+                if (s.display === 'none' || s.visibility !== 'visible' || Number(s.opacity) === 0 ||
+                    s.contentVisibility === 'hidden' || s.fontSize === '0px')
+                    return {skip:'hidden-svg-label'};
+            }
+        }
+    } finally {
+        body.replaceChildren();
+    }
     if (existing !== null) return {xml};
     const img = new Image();
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
@@ -289,7 +383,8 @@ class Renderer:
                                               reduced_motion="reduce", color_scheme="light")
             self.page.route("**/*", lambda route: route.abort())
             self.page.set_content("""<meta http-equiv="Content-Security-Policy"
-                content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">""")
+                content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
+                <iframe sandbox="allow-same-origin" title="Isolated still"></iframe>""")
         except Exception:
             self.play.stop()
             raise

@@ -4,18 +4,20 @@ import hashlib
 import json
 from io import BytesIO
 from pathlib import Path
+import struct
 import subprocess
 import sys
 import tempfile
 import unittest
+import zlib
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Comment
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "util"))
 import studio_bookshelf as shelf
-from studio_shelf_svg import Skip, alternative, context, illustration, utf16_length
+from studio_shelf_svg import Skip, alternative, context, hide_styled_content, illustration, utf16_length
 
 PAGE = "docs/demo/chapter-0-lab/0.1_private_fields.html"
 LINK = "../../demo/chapter-0-lab/0.1_private_fields.html"
@@ -64,13 +66,17 @@ class ReaderTests(unittest.TestCase):
                      LINK.replace("private", "%70rivate")):
             with self.subTest(link=link):
                 self.assertEqual(self.reader.resolve("demo", link), PAGE)
+        path = "docs/student-success/0.1.html"
+        self.reader.blobs[path] = ("oid", 0)
+        self.assertEqual(self.reader.resolve("student-success", "/student-success/0.1"), path)
 
     def test_path_boundary(self):
         for link in ("", None, 3, "https://invalid.test/book", "//invalid.test/book", "file:/etc/passwd",
                      "../../other/0.1.html", "../../../demo/0.1.html", "../../demo/../other/0.1.html",
                      "../../demo/%2e%2e/other/0.1.html", "../../demo/a%2fb.html", "../../demo/x\\y",
                      "../../demo/%255csecret", "../../demo/./x", "../../demo//x", "../../demo/.x",
-                     LINK + "?preview=yes", LINK.replace("lab", "\0"), LINK.replace("lab", "\n"),
+                     LINK + "?preview=yes", LINK + "?%70review=yes", LINK.replace("lab", "\0"),
+                     LINK.replace("lab", "\n"), "../../demo/0.1_solutions_v2.html",
                      "../../demo/0.1_solutions.html", "../../demo/drafts/0.1.html", "../../demo/404.html"):
             with self.subTest(link=link), self.assertRaises(Skip):
                 self.reader.resolve("demo", link)
@@ -86,9 +92,20 @@ class ReaderTests(unittest.TestCase):
                          ["Compare x, y & z.", "Line break"])
         self.assertEqual(sum(row["objective_skips"].values()), 6)
         for hidden in ('hidden', 'aria-hidden="true"', 'inert', 'style="display:none"',
+                       'style="display:/**/none"', 'style="opacity:0.0"', r'style="d\69 splay:none"',
                        'class="solution-content"', 'id="answer-key"', 'data-solution="true"'):
             soup = BeautifulSoup(f"<section {hidden}>{GOALS}</section>", "html.parser")
             self.assertEqual(shelf.objectives(soup, {}), [], hidden)
+        nested = '<div class="learning-objectives"><li>Visible<span class="exercise">Hidden</span></li></div>'
+        self.assertEqual(shelf.objectives(BeautifulSoup(nested, "html.parser"), {}), [])
+
+    def test_stylesheet_hidden_content(self):
+        doc = BeautifulSoup('<div class="folded">' + GOALS + "</div>" + SVG, "html.parser")
+        hide_styled_content(doc, ["@media screen {.folded,svg text { display:/**/none }}"])
+        self.assertEqual(shelf.objectives(doc, {}), [])
+        self.assertEqual(context(doc.svg), "restricted-context")
+        with self.assertRaises(Skip):
+            hide_styled_content(doc, ["@import 'separate.css';"])
 
     def test_reject_ambiguous_json(self):
         for data in ('{"version":1,"version":2}', '[Infinity]', '[NaN]'):
@@ -119,6 +136,9 @@ class SafetyTests(unittest.TestCase):
             '<style>.x { --mix:url("//invalid.test") }</style>',
             '<rect style="fill:url(&quot;https://invalid.test&quot;)"/>',
             '<svg><title>nested</title></svg>',
+            '<linearGradient id="abcdef"/><rect fill="url(#abcdef)"/>',
+            '<path id="abcdef"/><use href="#abcdef"/>',
+            '<g aria-labelledby="absent"/>',
         ):
             with self.subTest(extra=extra), self.assertRaises(Skip):
                 illustration(tag(SVG.replace("</svg>", extra + "</svg>")))
@@ -134,8 +154,10 @@ class SafetyTests(unittest.TestCase):
                 self.assertTrue(context(tag(outer + SVG)))
 
     def test_dimensions_and_legacy_identity(self):
-        image = illustration(tag())
         legacy = tag()
+        for comment in legacy.find_all(string=lambda x: isinstance(x, Comment)):
+            comment.extract()
+        image = illustration(tag())
         legacy["viewBox"] = legacy.attrs.pop("viewbox")
         self.assertEqual(image.key, "shelf-" + hashlib.sha256(str(legacy).encode()).hexdigest()[:20])
         self.assertEqual(image.height, 413)  # Math.round(412.5), not Python's round-to-even
@@ -144,6 +166,21 @@ class SafetyTests(unittest.TestCase):
         for box in ("NaN 0 700 300", "0 0 100 40", "0 0 inf 12", "0 0 120 490", "0 0 500 0", "0 0 300"):
             with self.subTest(box=box), self.assertRaises(Skip):
                 illustration(tag(SVG.replace("0 0 720 330", box)))
+
+    def test_internal_annotations_do_not_reuse_a_privileged_source(self):
+        svg = tag(SVG.replace("<rect", '<rect data-figure="private note"'))
+        legacy = tag(str(svg))
+        legacy["viewBox"] = legacy.attrs.pop("viewbox")
+        art = illustration(svg)
+        self.assertNotEqual(art.key, "shelf-" + hashlib.sha256(str(legacy).encode()).hexdigest()[:20])
+        self.assertEqual(art.key, illustration(tag()).key)
+        self.assertNotIn("private note", art.markup)
+        self.assertNotIn("discarded annotation", art.markup)
+
+    def test_aria_labelledby(self):
+        svg = tag(SVG.replace("<title>", '<title id="name">').replace("<desc>", '<desc id="extra">'))
+        svg["aria-labelledby"] = "name extra"
+        self.assertEqual(illustration(svg).label, "Fruit Two shapes")
 
     def test_alt_fallback_is_not_a_cut_off_word(self):
         svg = tag()
@@ -173,6 +210,16 @@ class SafetyTests(unittest.TestCase):
             self.assertEqual(renderer.render(art, xml)[:2], (xml, None))
             with self.assertRaisesRegex(ValueError, "source mismatch"):
                 renderer.render(art, "<svg/>")
+            hidden = illustration(tag(SVG.replace(".box {", "text {display:none} .box {")))
+            with self.assertRaisesRegex(Skip, "hidden-svg-label"):
+                renderer.render(hidden)
+            # An initial hidden animation state that is visible in the
+            # authored still should be accepted.
+            revealed = illustration(tag(SVG.replace(".box {", "text {opacity:0} .box {")
+                                        .replace(".box{opacity:1}", "text{opacity:1}")))
+            xml, _, controls = renderer.render(revealed)
+            self.assertEqual(controls["labels"], 2)
+            self.assertIn("@media all", xml)
         no_preference = source.replace(".box{animation:a 4s infinite}",
                                        "@media (prefers-reduced-motion:no-preference){.box{animation:a 4s infinite}}")
         self.assertEqual(illustration(tag(no_preference)).motion, "motion-disabled")
@@ -203,7 +250,7 @@ class StageTests(unittest.TestCase):
         save(self.book / "docs/demo/attribution.html", GOALS + SVG)
         save(self.book / "docs/demo/A.1_appendix.html", GOALS + SVG)
         rows = [
-            [0, "Lab", [entry(), entry(), entry("0.2", "../../demo/0.2_chapter_review.html"),
+            [0, "Lab", [entry("", LINK[:-5]), entry(), entry(), entry("0.2", "../../demo/0.2_chapter_review.html"),
                         entry("0.3", "../../demo/0.3.html"), entry("0.4", "/demo/private/0.4.html"),
                         entry("0.5", "https://invalid.example/PRIVATE8"), entry("0.6", None),
                         entry("0.7", "/demo/0.7.html", built=False),
@@ -276,9 +323,9 @@ class StageTests(unittest.TestCase):
         self.assertEqual(report["courses"]["demo"]["status"], {
             "indexed": 2, "duplicate-link": 1, "no-objective-or-illustration": 1,
             "missing-or-nonregular": 2, "restricted-path": 1, "unsafe-link": 1,
-            "no-read-link": 1, "not-built-or-private": 1, "reference-only": 1,
+            "no-read-link": 1, "not-built-or-private": 1, "reference-only": 2,
         })
-        self.assertEqual(report["pages"][0]["svg_skips"],
+        self.assertEqual(report["pages"][1]["svg_skips"],
                          {"duplicate-svg": 1, "restricted-context": 1, "missing-viewbox": 1})
         hashes = sha_files(self.out)
         self.assertIn("clean:", self.invoke("--check"))
@@ -311,6 +358,51 @@ class StageTests(unittest.TestCase):
         self.git("commit", "-qam", "Invalid literal")
         self.invoke("--write", rev=self.git("rev-parse", "HEAD"), result=2)
         self.assertFalse(self.out.exists())
+
+    def test_only_executable_index_literals(self):
+        index = self.book / INDEX
+        valid = index.read_text()
+        for data in ("<!--" + valid + "-->", valid.replace("<script>", "<script>/*").replace("</script>", "*/</script>"),
+                     valid.replace("<script>", '<script type="text/plain">'), f"<template>{valid}</template>"):
+            save(index, data)
+            self.git("commit", "-qam", "Inactive index")
+            reader = shelf.Reader(self.book, self.git("rev-parse", "HEAD"))
+            with self.assertRaises(ValueError):
+                list(reader.units(INDEX))
+
+    def test_committed_stylesheet_not_dirty_checkout(self):
+        css = self.book / "docs/data.css"
+        save(css, ".folded {display:none}")
+        self.git("add", "docs/data.css")
+        self.git("commit", "-qm", "Add reader stylesheet")
+        css.write_text("")
+        reader = shelf.Reader(self.book, self.git("rev-parse", "HEAD"))
+        document = BeautifulSoup('<link rel="stylesheet" href="../../data.css?v=3">'
+                                 '<section class="folded">' + GOALS + "</section>", "html.parser")
+        hide_styled_content(document, reader.styles(document, PAGE))
+        self.assertEqual(shelf.objectives(document, {}), [])
+        for href in ("https://invalid.example/data.css", "../../missing.css", "../../../../other.css"):
+            document.link["href"] = href
+            with self.assertRaises(Skip):
+                list(reader.styles(document, PAGE))
+
+    def test_wrong_length_hex_ref_not_a_pin(self):
+        ref = "d" * (64 if len(self.rev) == 40 else 40)
+        self.git("branch", ref)
+        with self.assertRaisesRegex(ValueError, "object format"):
+            shelf.Reader(self.book, ref)
+
+    def test_decode_legacy_png_payload(self):
+        path = self.base / f"{HISTORICAL}.png"
+        raw = bytearray(path.read_bytes())
+        pos = raw.index(b"IDAT")
+        size = int.from_bytes(raw[pos - 4:pos])
+        raw[pos + 4] = 0
+        crc = zlib.crc32(raw[pos:pos + size + 4])
+        raw[pos + size + 4:pos + size + 8] = struct.pack(">I", crc)
+        path.write_bytes(raw)
+        with self.assertRaises(OSError):
+            shelf.base_files(self.base)
 
 
 if __name__ == "__main__":

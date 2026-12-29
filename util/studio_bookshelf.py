@@ -5,23 +5,26 @@ refresh, authoring, approval or publishing. The default is a dry run.
 """
 import argparse
 from collections import Counter
+from functools import lru_cache
 from hashlib import sha256
 from importlib.metadata import version
 import json
 import os
 from pathlib import Path, PurePosixPath
+import posixpath
 import re
 import shutil
 import subprocess
 import sys
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qsl, unquote, urlsplit
 
 from bs4 import BeautifulSoup
 from PIL import Image
 from playwright.sync_api import Error as BrowserError
 
 from studio_shelf_svg import (
-    Renderer, Skip, SENSITIVE_TEXT, clean, context, illustration, marked, utf16_length,
+    Renderer, Skip, SENSITIVE_TEXT, clean, context, hide_styled_content, illustration,
+    utf16_length,
 )
 
 
@@ -58,7 +61,7 @@ PRIVATE_PATH = re.compile(
     r"(?:^|/)(?:drafts?|preview|staging|private|teachers?|instructors?|students?|"
     r"keys?|solutions?|answers?|practice|tutor|teach|notes|admin)(?:/|[._-]|$)"
     r"|[._-](?:answer[-_]?key|solutions?|answers?|keys?|teacher|draft|preview|private|notes)"
-    r"(?:\.html)?$", re.I,
+    r"(?:[-_.](?:v|rev)?[0-9]+)*(?:\.html)?$", re.I,
 )
 
 
@@ -70,14 +73,16 @@ class Reader:
             raise ValueError("supply a full local commit hash")
         self.repo = repo.resolve(strict=True)
         self.revision = revision
-        if self.git("cat-file", "-t", revision).strip() != b"commit":
-            raise ValueError("revision is not a commit")
+        size = {b"sha1": 40, b"sha256": 64}.get(self.git("rev-parse", "--show-object-format").strip())
+        if (len(revision) != size
+                or self.git("rev-parse", "--verify", revision + "^{commit}").strip() != revision.encode()):
+            raise ValueError("revision must be the commit ID in this repository's object format")
         self.blobs = {}
         for record in self.git("ls-tree", "-rzl", revision, "--", "docs").split(b"\0"):
             if not record:
                 continue
             fields, name = record.split(b"\t", 1)
-            if not name.endswith(b".html"):
+            if not name.endswith((b".html", b".css")):
                 continue
             mode, kind, oid, size = fields.split()
             if kind == b"blob" and mode in (b"100644", b"100755"):
@@ -123,7 +128,8 @@ class Reader:
         if not path.startswith(slug + "/") or any(
                 not part or part.startswith(".") or part != part.strip() for part in path.split("/")):
             raise Skip("unsafe-link")
-        if PRIVATE_PATH.search(path) or re.search(r"(draft|private|preview|answer|solution)", url.query, re.I):
+        if (PRIVATE_PATH.search(path[len(slug) + 1:]) or
+                any(k.lower() not in {"v", "version"} for k, v in parse_qsl(url.query, keep_blank_values=True))):
             raise Skip("restricted-path")
         full = "docs/" + path
         if not full.endswith(".html"):
@@ -132,9 +138,43 @@ class Reader:
             raise Skip("missing-or-nonregular")
         return full
 
+    @lru_cache(maxsize=64)
+    def stylesheet(self, path):
+        return self.read(path)
+
+    def styles(self, soup, path):
+        for link in soup.select('link[rel~="stylesheet"]'):
+            href = link.get("href", "").split("?")[0]
+            if not re.fullmatch(r"[a-zA-Z0-9._/-]+\.css", href) or href.startswith("//"):
+                raise Skip("unsupported-stylesheet")
+            folder = "docs" if href.startswith("/") else posixpath.dirname(path)
+            css = posixpath.normpath(posixpath.join(folder, href.lstrip("/")))
+            if not css.startswith("docs/") or css not in self.blobs:
+                raise Skip("missing-stylesheet")
+            yield self.stylesheet(css)
+        for tag in soup.find_all("style"):
+            if tag.find_parent("svg"):
+                continue
+            yield tag.get_text()
+
     def units(self, index):
         # Parse the single JSON literal, never execute inline reader JS.
-        blocks = re.findall(r"(?m)^\s*const\s+UNITS\s*=\s*(\[.*?\])\s*;\s*$", self.read(index))
+        soup = BeautifulSoup(self.read(index), "html.parser")
+        blocks = []
+        for script in soup.find_all("script", src=False):
+            if (script.find_parent(["template", "noscript"])
+                    or script.get("type", "") not in {"", "text/javascript", "application/javascript", "module"}):
+                continue
+            text = script.string or ""
+            if not re.search(r"(?m)^\s*const\s+UNITS\s*=", text):
+                continue
+            # Allow only the reader's strict-mode preamble and single-line
+            # comments before the literal. Never accept a commented-out index.
+            match = re.match(r"""\s*(?:['"]use strict['"]\s*;\s*)?(?://[^\n]*\n\s*)*"""
+                             r"const\s+UNITS\s*=\s*(\[.*?\])\s*;[ \t]*$", text, re.M)
+            if not match or len(re.findall(r"(?m)^\s*const\s+UNITS\s*=", text)) != 1:
+                raise ValueError("ambiguous or unsupported UNITS declaration")
+            blocks.append(match[1])
         if len(blocks) != 1:
             raise ValueError("expected one JSON UNITS array per shelf")
         units = decode(blocks[0])
@@ -157,7 +197,7 @@ def objectives(soup, row):
     for li in soup.select(".learning-objectives li"):
         # Never let a hidden child, script, form value or model answer become
         # part of a visible item's text. Keep punctuation next to inline code.
-        if context(li) or any(marked(child) or child.name not in {
+        if context(li) or any(context(child) or child.name not in {
                 "b", "i", "em", "strong", "sup", "sub", "span", "code", "br", "small",
             } for child in li.find_all(True)):
             skipped["restricted-objective"] += 1
@@ -195,6 +235,8 @@ def check_png(path):
         if image.width * image.height > 16_000_000:
             raise ValueError("base image exceeds Studio limits")
         image.verify()
+    with Image.open(path, formats=["PNG"]) as image:
+        image.load()
 
 
 def base_files(base):
@@ -264,6 +306,7 @@ class Catalog:
     def page(self, row, title, chapter, course, path):
         section = row["number"] + " " + title
         soup = BeautifulSoup(self.reader.read(path), "html.parser")
+        hide_styled_content(soup, self.reader.styles(soup, path))
         goals = objectives(soup, row)
         artwork = []
         skipped = Counter()
@@ -314,16 +357,10 @@ class Catalog:
                         raise Skip("not-built-or-private")
                     path = self.reader.resolve(slug, entry.get("read"))
                     row.update(path=path, blob=self.reader.blobs[path][0], kind=kind(number, path))
-                    if path in paths:
-                        raise Skip("duplicate-link")
-                    paths.add(path)
                     if not number:
                         raise Skip("reference-only")
                     if not re.fullmatch(re.escape(number) + r"(?:_[^/]+)?\.html", PurePosixPath(path).name):
                         raise Skip("inconsistent-page")
-                    if number in seen:
-                        raise ValueError("conflicting section numbers in " + slug)
-                    seen[number] = path
                     if (not ch and number[0].isdigit()) or (ch and ch != number.split(".")[0]):
                         raise Skip("inconsistent-chapter")
                     title = entry.get("title")
@@ -333,7 +370,13 @@ class Catalog:
                     chapter = clean(f"{ch} · {name}" if ch else name)
                     if len(chapter) > 160 or len(number) + len(title) + 1 > 160:
                         raise Skip("oversize-title")
+                    if path in paths:
+                        raise Skip("duplicate-link")
+                    if number in seen:
+                        raise ValueError("conflicting section numbers in " + slug)
                     self.page(row, clean(title), chapter, course, path)
+                    paths.add(path)
+                    seen[number] = path
                     row["status"] = "indexed"
                 except Skip as error:
                     row["status"] = str(error)
