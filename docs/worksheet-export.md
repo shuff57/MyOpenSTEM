@@ -1,0 +1,39 @@
+# Print an assignment as a worksheet
+
+Open the assignment in **Assessment Studio → Worksheet**. Only **Print student sheet / PDF** and **Student DOCX** produce files to share with students. Everything under **Teacher files** can contain answers.
+
+## Make a copy for paper
+
+1. Choose **Assessment questions** for the existing assignment or **Current draft** for the questions currently in the builder. Pick one to eight **Versions**, then **Load questions**. The worksheet is a separate copy. Loading or saving it leaves the online assignment, scores and student attempts unchanged.
+2. Check the worksheet title and directions. Uncheck questions to leave them out. Drag selected questions or use the up and down arrows to reorder them. Check section directions after moving questions. They travel with the question they introduce.
+3. Open a question to edit its printed wording or optional heading. Choose ruled lines, blank space or a square grid and set **Lines** from 0 to 20. Zero removes extra working space. Inline blanks and diagram fields remain. Use **Set space for selected questions → Apply** for a group. Choose **Start on a new page** before a question that needs its own page.
+4. Resolve each flagged item. An interactive tool may need a paper equivalent. Enter the complete task in **Paper replacement**, choose **Use replacement**, then enter a new answer under **Teacher key**. Alternatively, uncheck the item. A replacement clears its previous key. Selected questions must be printable in every version.
+5. Use **Actual size**, **Previous** and **Next** to check the student pages. Check the order, units, captions, equations, part scores and room to write. Open **Teacher key** for each changed question. **Editing a prompt or figure does not recalculate its answer.** Replace any “Teacher review” placeholder before using the key.
+6. Choose **Save worksheet** to return to this private copy in Studio. **Reload questions** replaces the current layout with a new snapshot. Download an editable copy first if you want to keep both.
+
+**Versions** use the assignment's seed and grouping rules or the draft's available variants. Short lists may repeat. Selection, order, printed headings, extra space and page breaks apply across versions. The question text, figure and answer belong to the version shown. Review each version before printing. Clear **Print all versions** to print only the one on screen.
+
+## Choose an output
+
+| Control | Result |
+| --- | --- |
+| **Print student sheet / PDF** | Opens a separate print view. Allow the popup, choose **Print or save as PDF**, then select the printer or **Save as PDF**. Use Letter paper, 100% scale and turn browser headers and footers off. Inspect print preview before saving. |
+| **Student DOCX** | Downloads the version shown, with editable text, Word equations, table cells and space for work. Use this file for typing or copying code. Check page breaks in the word processor because fonts and spacing can change the layout. |
+| **Teacher files → Print teacher key / PDF** | Opens a separate, labeled key for the chosen versions. Check the version letter and question numbers against the student sheet. |
+| **Teacher files → Editable worksheet JSON** | Downloads a private `.worksheet.json` project with the versions, unchecked items, answer text, layout, pictures and available editing settings. |
+| **Teacher files → verSHion package** | Downloads a private `.parrot.json` file for the selected questions and the version shown. It includes a question bank, a test with ordered positions and the answers. |
+
+Use **Open worksheet file** to reopen the editable project or a supported verSHion JSON bank or single-test package. Change the layout or answers, save and export again. Keep the editable project for future work. A Word document or PDF cannot restore the worksheet settings. A project can contain up to 150 questions. If the file exceeds 2.5 MB, use fewer versions, questions or pictures.
+
+## Review pictures and accessibility
+
+- **Edit figure** uses the available Studio controls for that picture. Apply changes to the worksheet copy and recheck its description and answer. Hiding answer labels or guides can clear an outdated description. For a picture without editable settings, inspect the student preview for visible answers before confirming the picture check. A check in this editor does not approve the original question.
+- **Move numbered spaces** changes where students write. Numbered fields must stay with their picture and cannot overlap. The original covered region stays opaque when a space moves. Use **Undo** if an edit separates a field from its picture. Word and verSHion receive a single flattened picture. The private editable project keeps the positions.
+- Keep student directions, public descriptions and visible picture labels free of hints, answer text and private notes. For a measurement task, check whether the description supplies information students should estimate. Offer an equivalent accessible task if a student cannot read the diagram.
+- The print view keeps MathML on screen. Where the browser supports local workers and tagged PDFs, the print view supplies spoken math labels. Check the saved PDF with the student's reading software. Other PDF writers may drop labels or separate exponents from their bases. The Word file keeps native equations.
+
+## Open the package in verSHion
+
+Import the package and select the **test** to see the ordered questions and response space. Builds with MyOpenSTEM worksheet support retain writing rows, grid or blank space, explicit page breaks and matching order. Check the prepared PDF because automatic page breaks depend on local paper settings. Older versions can reset space or display matching choices in answer order. Use the Studio student printout if the desktop version lacks worksheet support.
+
+Keep pictures in their own paragraphs, with at most one in the main prompt and one per top-level choice. Use simple tables. If verSHion cannot preserve a nested picture, a merged cell or lines of code that look like a table, Studio identifies the question. Save the editable project and print directly, or simplify the affected part for transfer. Review any notices about choices converted to written responses, part scoring or text formatting.
