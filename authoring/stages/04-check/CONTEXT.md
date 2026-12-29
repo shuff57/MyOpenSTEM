@@ -28,6 +28,10 @@ disagreement or missing or extra responses. Status 2 requires fixing the input
 or regenerating the packet. Status 3 means a teacher-only packet. A mixed packet
 still reports any teacher parts that need review.
 
+The opaque Packet line changes when any checked input changes, including a
+scoring tolerance or invisible help. Always use the current line. Never copy
+an old response into a new packet. Keep the previous reply for comparison.
+
 The private `review/packet.json`, `review/keys.txt`, `review/check.json` and
 teacher files contain sensitive information. Keep them away from blind readers.
 A failed packet generation invalidates the previous packet even if older files are

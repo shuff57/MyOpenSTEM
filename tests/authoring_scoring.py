@@ -112,6 +112,13 @@ class ScoreTest(unittest.TestCase):
         self.assertNotEqual(blind.read_text().splitlines()[0], original.splitlines()[0])
         self.assertEqual(blind.read_text().splitlines()[1:], original.splitlines()[1:])
         self.assertIn('Packet', self.compare(original.splitlines()[0] + '\nalpha|0|1|5\n', 2))
+        receipt = blind.read_text().splitlines()[0] + '\nalpha|0|1|5.3\n'
+        self.assertIn('0 of 1 agree', self.compare(receipt, 1))
+        field.write_text(field.read_text().replace('tolerance = 0.1', 'tolerance = 0.4'))
+        self.check()
+        self.assertIn('Packet', self.compare(receipt, 2))
+        updated = blind.read_text().splitlines()[0] + '\nalpha|0|1|5.3\n'
+        self.assertIn('1 of 1 agree', self.compare(updated, 0))
 
     def test_rendered_precision_does_not_strip_measured_zeros(self):
         for label, value, setting in [('integral', '12', 'decimals = "=2"'),
@@ -138,7 +145,9 @@ class ScoreTest(unittest.TestCase):
                      '<p>First $answerbox[0] Second $answerbox[1]</p><pre>if (x &lt; 3) {\n  record(x)\n}</pre>'
                      '<p>Notes $answerbox[2]</p><span hidden><strong>PRIVATE</strong></span>'
                      '<div style="display: none">PRIVATE</div><aside aria-hidden="true">PRIVATE</aside>'
-                     '<span style="DISPLAY: /* comment */ none !important">PRIVATE</span>')
+                     '<span style="DISPLAY: /* comment */ none !important">PRIVATE</span>'
+                     '<div style="opacity:0"><b>PRIVATE</b></div><p style="opacity:0.5">Visible</p>'
+                     '<span style="color:blue;opacity: .00% !important;">PRIVATE</span>')
         report = self.check()
         tests = report['questions']['extended']['tests']
         self.assertEqual(len(tests), 6)
@@ -146,10 +155,29 @@ class ScoreTest(unittest.TestCase):
         blind = (self.review / 'blind.txt').read_text()
         self.assertIn('if (x < 3) {\n  record(x)\n}', blind)
         self.assertNotIn('PRIVATE', blind)
+        self.assertIn('Visible', blind)
         self.assertIn('Part 3 needs a written response', blind)
+        self.fixture('styled', 'number', '$answer = 1',
+                     '<style>.hide-key { opacity: 0 }</style><span class="hide-key">PRIVATE</span>$answerbox')
+        report = self.check('styled', ok=False)
+        self.assertIn('stylesheet', report['questions']['styled']['errors'][0])
         self.fixture('missing', 'multipart', '$anstypes = array("number","essay")\n$answer = array(1,"")',
                      '<p>Only one $answerbox[0]</p>')
         self.check('missing', ok=False)
+
+    def test_significant_figures_in_prompt_require_matching_scoring(self):
+        for name, value in [('decimal', '2.1'), ('small', '0.00321'), ('large', '12300'), ('integer', '13')]:
+            self.fixture(name, 'number', '$answer = ' + value + '\n$reqsigfigs = "=3"',
+                         '<p>Give three significant figures. $answerbox</p>')
+        self.fixture('mixed', 'multipart', '$anstypes = array("number","number")\n$answer = array(4,2.1)\n'
+                     '$abstolerance[0] = 0.5\n$reqsigfigs[1] = "=3"',
+                     '<p>Count $answerbox[0]</p><p>Value to 3 sig figs $answerbox[1]</p>')
+        self.check()
+        self.fixture('unforced', 'number', '$answer = 2.1',
+                     '<p>Enter $answerbox to three significant figures.</p>')
+        report = self.check('unforced', ok=False)
+        self.assertTrue(any('accepts 2.1 with the wrong number of significant figures' in e
+                            for e in report['questions']['unforced']['errors']))
 
     def test_algebra_chemistry_intervals_and_sentinel_collisions(self):
         for name, kind, control in [

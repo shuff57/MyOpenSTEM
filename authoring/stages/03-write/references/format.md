@@ -43,7 +43,8 @@ to open during a try in RESOURCES. See `guided-practice.md` for an example.
 - A literal dollar sign is `\$` in both CONTROL strings and QTEXT.
 - Math goes in backticks as AsciiMath (`` `bar x = 3.2` ``).
 - Join a list for display with `arraytolist($a,true)`; `implode` and `array_slice` are rejected.
-- Only `loadlibrary("stats")` may be loaded. Do not set `$showanswer`. No JavaScript, no outside images.
+- Only `loadlibrary("stats")` may be loaded. Do not set `$showanswer`. No JavaScript, custom stylesheets or outside images.
+  Keep keys and worked steps out of the prompt, including hidden elements.
 
 ## Done means
 

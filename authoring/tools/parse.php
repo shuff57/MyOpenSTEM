@@ -171,6 +171,9 @@ function seedParse(string $file, array $manifest): array {
     if (preg_match('/(?<!\\\\)\$(?:answers?|showanswer|solution|matchlist)\b/i', $q['QTEXT'])) {
         throw new RuntimeException('QTEXT must not interpolate a key or solution');
     }
+    if (preg_match('~<(?:style|link)\b~i', $q['QTEXT'])) {
+        throw new RuntimeException('QTEXT cannot add a stylesheet to the student prompt');
+    }
     $q['SOLUTION'] ??= '';
     if (preg_match('/\$(?:answerbox|hintloc|showanswerloc)\b/', $q['SOLUTION'])) {
         throw new RuntimeException('SOLUTION cannot contain response or hint placeholders');

@@ -722,10 +722,28 @@ foreach ($files as $file) {
                 preg_match('/\$answerbox\[' . $at_part . '\]/', $q['QTEXT'], $box, PREG_OFFSET_CAPTURE);
                 $before = $box ? substr($q['QTEXT'], 0, $box[0][1]) : ($segments[0] ?? '');
                 $segment = preg_split('/\$answerbox\[\d+\]/', $before);
-                $segment = end($segment) . ' ' . ($box ? strtok(substr($q['QTEXT'], $box[0][1]), "\n") : '');
+                $after = $box ? substr($q['QTEXT'], $box[0][1] + strlen($box[0][0])) : ($segments[1] ?? '');
+                $segment = end($segment) . ' ' . preg_split('~\$answerbox|</(?:p|div|td|li)>|\n~i', $after, 2)[0];
                 $places = null;
-                if (preg_match('/(\d+|one|two|three|four)\s+(?:decimal\s+)?(?:decimal )?places?/i', $segment, $m)) {
-                    $places = ['one' => 1, 'two' => 2, 'three' => 3, 'four' => 4][strtolower($m[1])] ?? (int)$m[1];
+                $significant = null;
+                if (preg_match('/\b(\d+|one|two|three|four|five|six|seven|eight|nine)\s+'
+                        . '((?:decimal\s+)?places?|significant\s+(?:figures?|digits?)|sig\.?\s*figs?)\b/i', $segment, $m)) {
+                    $count = ['one' => 1, 'two' => 2, 'three' => 3, 'four' => 4, 'five' => 5,
+                              'six' => 6, 'seven' => 7, 'eight' => 8, 'nine' => 9][strtolower($m[1])] ?? (int)$m[1];
+                    if ($count > 15) {
+                        $errors[] = "$at: part " . ($i + 1) . ' precision exceeds numeric probe limits';
+                        continue;
+                    }
+                    if (stripos($m[2], 'sig') === 0) {
+                        if (!$count || !$value) {
+                            $errors[] = "$at: part " . ($i + 1) . ' cannot verify significant figures for zero';
+                            continue;
+                        }
+                        $significant = $count;
+                        $places = $count - 1 - (int)floor(log10(abs($value)));
+                    } else {
+                        $places = $count;
+                    }
                 } else if (preg_match('/nearest (tenth|hundredth|thousandth|whole)/i', $segment, $m)) {
                     $places = ['whole' => 0, 'tenth' => 1, 'hundredth' => 2, 'thousandth' => 3][strtolower($m[1])];
                 } else if (preg_match('/whole (number|percent)/i', $segment)) {
@@ -750,12 +768,29 @@ foreach ($files as $file) {
                     }
                     $places = $exact;
                 }
-                $good = number_format(round($value, $places), $places, '.', '');
+                $good = number_format(round($value, $places), max(0, $places), '.', '');
                 if (($score($i, [$name => $good]) ?? 1) < 0.999) {
                     $errors[] = "$at: part " . ($i + 1) . " rejects the correctly rounded answer $good (key $text)";
                 }
+                // Changing the last digit probes value, not a requirement to
+                // report significant zeros. Also submit the same value with
+                // the wrong precision, without inferring a rule from CONTROL.
+                if ($significant !== null && $types[$i] === 'number') {
+                    $precisionProbes = [];
+                    if (str_contains($good, '.') && str_ends_with($good, '0')) {
+                        $precisionProbes[] = rtrim(substr($good, 0, -1), '.');
+                    }
+                    if (!preg_match('/\bat least\b/i', $segment)) {
+                        $precisionProbes[] = $good . (str_contains($good, '.') ? '0' : '.0');
+                    }
+                    foreach ($precisionProbes as $probe) {
+                        if (($score($i, [$name => $probe]) ?? 0) > 0.999) {
+                            $errors[] = "$at: part " . ($i + 1) . " accepts $probe with the wrong number of significant figures";
+                        }
+                    }
+                }
                 foreach ([1, -1] as $dir) {
-                    $near = number_format(round($value, $places) + $dir * 10 ** -$places, $places, '.', '');
+                    $near = number_format(round($value, $places) + $dir * 10 ** -$places, max(0, $places), '.', '');
                     if (($score($i, [$name => $near]) ?? 0) > 0.999) {
                         $errors[] = "$at: part " . ($i + 1) . " accepts the near miss $near (key $text)";
                     }
@@ -889,10 +924,11 @@ if ($blind && !$failed && $checked) {
         . "Choices: the option letter. Select all: letters joined by commas. Matching: the option letter for each row, "
         . "top to bottom, joined by commas. Otherwise enter the requested value, expression or term.\n" . $blindText;
     // An opaque ID is safe for the reader. Only the private receipt knows
-    // whether the visible content, answer key and requested scope are unchanged.
+    // whether the visible content, full scoring inputs and requested scope are unchanged.
     $priorFile = "$work/review/previous-packet.json";
     $prior = is_file($priorFile) ? json_decode(file_get_contents($priorFile), true) : [];
     $same = is_array($prior) && preg_match('/^[a-f0-9]{64}$/D', $prior['packet'] ?? '')
+        && ($prior['input_sha256'] ?? null) === $inputDigest
         && ($prior['body_sha256'] ?? $prior['packet']) === hash('sha256', $body)
         && ($prior['keys_sha256'] ?? null) === hash('sha256', $keyFile)
         && ($prior['requested'] ?? null) === $only;

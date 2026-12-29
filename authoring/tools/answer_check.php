@@ -4,7 +4,7 @@ if (PHP_SAPI !== 'cli') exit;
 
 // DOM removal handles nesting. Stripping the tags alone would retain private text.
 function visibleMarkup(string $html): string {
-    if (!preg_match('~\bhidden\b|/\*|\bdisplay\s*:\s*none|\bvisibility\s*:\s*collapse|<(?:script|style|template|noscript)\b~i', $html)) {
+    if (!preg_match('~\bhidden\b|/\*|\b(?:opacity|display|visibility)\s*:|<(?:script|style|template|noscript)\b~i', $html)) {
         return $html;
     }
     $dom = new DOMDocument();
@@ -15,7 +15,8 @@ function visibleMarkup(string $html): string {
         if (in_array($node->nodeName, ['script', 'style', 'template', 'noscript'], true)
                 || $node->hasAttribute('hidden') || strtolower(trim($node->getAttribute('aria-hidden'))) === 'true'
                 || preg_match('/(?:^|\s)hidden(?:\s|$)/i', $node->getAttribute('class'))
-                || preg_match('/(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*(?:hidden|collapse))\b/i',
+                || preg_match('/(?:^|;)\s*(?:display\s*:\s*none\b|visibility\s*:\s*(?:hidden|collapse)\b|'
+                              . 'opacity\s*:\s*(?:0+(?:\.0*)?|\.0+)%?\s*(?:!important\s*)?(?:;|$))/i',
                               preg_replace('~/\*.*?\*/~s', '', $node->getAttribute('style')))) {
             $remove[] = $node;
         }
@@ -33,6 +34,11 @@ function visibleMarkup(string $html): string {
 // Every actual engine part needs a visible response field and a scoring probe.
 // A literal array can be extended by $anstypes[2] just as a loop can add parts.
 function renderedParts(array $q, array $params, string $html): array {
+    // A stylesheet can hide any element. Do not try to reproduce the CSS
+    // cascade in a plain-text export, including CSS built by question code.
+    if (preg_match('~<(?:style|link)\b~i', $html)) {
+        throw new RuntimeException('cannot isolate student content with a custom stylesheet');
+    }
     $multipart = $q['TYPE'] === 'multipart';
     $base = $multipart ? 1000 : 0;
     $rendered = [];
