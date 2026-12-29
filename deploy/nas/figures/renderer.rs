@@ -153,20 +153,24 @@ fn render(id: &str, mode: &str) -> Result<(), String> {
         }
         _ => {}
     }
+    // Check the complete observation set for every output mode. Student
+    // copies hide the answer without changing any point or axis setting.
+    let scatter = if id == "scatterplot" {
+        let (svg, report) = figures::stats::scatter::render_with_diagnostics(&p);
+        if report["status"] == "not_a_plot" {
+            return Err("Check the pairs and the axis ranges".into());
+        }
+        if report["counts"]["skipped_manual_out_of_range"] != 0 {
+            return Err("Expand the axis ranges to include every point".into());
+        }
+        Some(svg)
+    } else {
+        None
+    };
     let svg = match mode {
         // Independent reference for the browser's student controls in tests.
         "student" => figures::answer_pair(&def, &p).ok_or("No student copy")?.0,
-        "render" | "preview" if id == "scatterplot" => {
-            let (svg, report) = figures::stats::scatter::render_with_diagnostics(&p);
-            if report["status"] == "not_a_plot" {
-                return Err("Check the pairs and the axis ranges".into());
-            }
-            if report["counts"]["skipped_manual_out_of_range"] != 0 {
-                return Err("Expand the axis ranges to include every point".into());
-            }
-            svg
-        }
-        "render" | "preview" => (def.render)(&p),
+        "render" | "preview" => scatter.unwrap_or_else(|| (def.render)(&p)),
         _ => return Err("Unknown mode".into()),
     };
     if figures::chart::STUDIO_PLACEHOLDER.get() {

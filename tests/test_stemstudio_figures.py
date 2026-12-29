@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
@@ -136,6 +137,25 @@ class FigureProjection(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'Cargo configuration overrides'):
                     cargo(cache, cache, None, 'build')
                 config.unlink()
+
+    def test_cargo_rejects_inherited_rustup_overrides_before_invocation(self):
+        with tempfile.TemporaryDirectory() as tmp, patch('subprocess.check_output') as run:
+            root = Path(tmp)
+            cache = root / 'cache'
+            stage = cache / 'stage'
+            workspace = stage / 'crates/figures-wasm'
+            workspace.mkdir(parents=True)
+            for directory in (root, cache, stage, stage / 'crates', workspace):
+                (directory / '.cargo').mkdir()
+                for name in ('config', 'config.toml'):
+                    override = directory / '.cargo' / name
+                    override.write_text('[env]\nRUSTUP_TOOLCHAIN = { value = "stable", force = true }\n')
+                    for image in ([None, 'local'] if directory.is_relative_to(stage) else [None]):
+                        with self.subTest(override=override, image=image), self.assertRaisesRegex(
+                                ValueError, 'Cargo configuration overrides'):
+                            cargo(stage, cache, image, 'build')
+                    override.unlink()
+            run.assert_not_called()
 
     def test_cargo_reports_the_target_executable(self):
         root = Path('/cache')
