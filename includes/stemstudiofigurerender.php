@@ -1,0 +1,92 @@
+<?php
+// Editable figures have their own locked runtime. The worksheet converter
+// and its private AI configuration never run during preview or editing.
+const STEM_STUDIO_FIGURE_ENGINE = '/opt/vershion-figures/figures';
+
+function stemStudioFigureCatalog(): array {
+    static $catalog;
+    return $catalog ??= json_decode(file_get_contents(__DIR__.'/../img/studio/catalog.json'), true, 64, JSON_THROW_ON_ERROR);
+}
+
+function stemStudioFigureReady(): bool {
+    $source = dirname(STEM_STUDIO_FIGURE_ENGINE).'/source.json';
+    if (!is_executable(STEM_STUDIO_FIGURE_ENGINE) || !is_readable($source)) return false;
+    $package = json_decode(file_get_contents($source), true);
+    $expected = stemStudioFigureCatalog()['vershion'] ?? null;
+    if (!is_array($package) || !is_array($expected)) return false;
+    ksort($package);
+    ksort($expected);
+    return ($expected['schema'] ?? null) === 2 && !empty($expected['contract']) && $package === $expected;
+}
+
+function stemStudioFigureSettings(string $id, $params): string {
+    $definitions = stemStudioFigureCatalog()['figures'][$id][3] ?? [];
+    if (!$definitions || !is_array($params) || ($params && array_is_list($params))) {
+        throw new InvalidArgumentException(_('Choose an editable figure.'));
+    }
+    // Current dot plots include this internal marker even when omitted.
+    if ($id === 'dot-plot' && ($params['dot_layout'] ?? null) === true) unset($params['dot_layout']);
+    foreach ($params as $key => $value) {
+        $meta = $definitions[$key][4] ?? [];
+        $valid = match ($meta['type'] ?? '') {
+            'bool' => is_bool($value),
+            'color' => is_string($value) && preg_match('/^#[0-9a-f]{6}$/iD', $value),
+            'text' => is_string($value) && mb_strlen($value) <= 500,
+            'long','list','data' => is_string($value) && mb_strlen($value) <= 24000,
+            'choice' => is_string($value) && in_array($value, $meta['options'], true),
+            'float','int' => (is_int($value) || ($meta['type'] === 'float' && is_float($value))) &&
+                is_finite($value) && $value >= $meta['min'] && $value <= $meta['max'],
+            default => false,
+        };
+        if (!$valid) {
+            throw new InvalidArgumentException(_('Check the figure parameter').' '.mb_substr((string)$key, 0, 80));
+        }
+    }
+    // JSON objects without entries decode as [] in PHP. The engine always
+    // takes an object, including for the unedited opening state.
+    $json = json_encode((object)$params, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if (strlen($json) > 60000) throw new InvalidArgumentException(_('Choose a smaller set of figure settings.'));
+    return $json;
+}
+
+function stemStudioRenderFigure(array $body): string {
+    return stemStudioSaveImage(stemStudioRenderPng($body));
+}
+
+function stemStudioFigurePreview(array $body): array {
+    $labels = [];
+    $png = stemStudioEncodePng(stemStudioRenderPng($body, $labels));
+    return ['png'=>base64_encode($png), 'labels'=>(object)$labels];
+}
+
+// Only Apply writes to qimages. The preview also returns the current field
+// labels for controls whose meaning depends on the selected setup.
+function stemStudioRenderPng(array $body, ?array &$labels = null): string {
+    $id = stemStudioText($body['id'] ?? '', 90, true);
+    $json = stemStudioFigureSettings($id, $body['params'] ?? null);
+    $contract = stemStudioFigureCatalog()['vershion']['contract'] ?? '';
+    if (!stemStudioFigureReady() || ($body['contract'] ?? $contract) !== $contract) {
+        throw new RuntimeException(_('The figure library and renderer must match. Reload Studio or ask the administrator to check the installation.'));
+    }
+    return stemStudioWorkspace(function ($dir) use ($id, $json, $contract, &$labels) {
+        if (file_put_contents("$dir/params.json", $json) !== strlen($json)) {
+            throw new RuntimeException(_('Could not prepare the figure settings.'));
+        }
+        $proc = proc_open(['/usr/bin/timeout','-k','3','15', '/usr/bin/prlimit', '--as=4294967296',
+            '--fsize=67108864', '--', STEM_STUDIO_FIGURE_ENGINE, $labels === null ? 'render' : 'preview', $id, $contract],
+            [['file',"$dir/params.json",'r'], ['file',"$dir/render.png",'w'], ['file','/dev/null','w']],
+            $pipes, $dir, ['CHEAPIMPORT_CLIP_CHECK'=>'1', 'PATH'=>'/usr/bin:/bin', 'HOME'=>$dir]);
+        if (!is_resource($proc) || proc_close($proc) !== 0) {
+            throw new RuntimeException(_('Could not draw the figure. Check the settings and try again.'));
+        }
+        $png = file_get_contents("$dir/render.png");
+        $info = $png === false ? false : @getimagesizefromstring($png);
+        if (!$info || $info[2] !== IMAGETYPE_PNG || $info[0] * $info[1] > 16000000) {
+            throw new InvalidArgumentException(_('Choose a smaller figure up to 16 megapixels.'));
+        }
+        if ($labels !== null) {
+            $labels = json_decode(file_get_contents("$dir/labels.json"), true, 8, JSON_THROW_ON_ERROR);
+        }
+        return $png;
+    });
+}

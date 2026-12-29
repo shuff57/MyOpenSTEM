@@ -53,6 +53,7 @@ services:
       - "${IMATHAS_BIND:-127.0.0.1}:${IMATHAS_PORT:-8176}:80"
     volumes:
       - ${IMATHAS_VERSHION_DIR:-./vershion-runtime}:/opt/vershion:ro
+      - ${IMATHAS_FIGURES_DIR:-./vershion-figures-runtime}:/opt/vershion-figures:ro
       - question-images:/var/www/html/assessment/qimages
       - import-files:/var/www/html/admin/import
       - course-files:/var/www/html/course/files

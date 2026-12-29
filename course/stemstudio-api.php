@@ -319,7 +319,7 @@ try {
             // Leave some of the shared rendering budget for applying edits.
             if ($preview) stemStudioUseModelBudget('render-preview', 90);
             stemStudioUseModelBudget('render', 120);
-            $result = $preview ? ['png'=>base64_encode(stemStudioRenderPng($body))] : ['id'=>stemStudioRenderFigure($body)];
+            $result = $preview ? stemStudioFigurePreview($body) : ['id'=>stemStudioRenderFigure($body)];
             break;
         case 'convertWorksheet':
             stemStudioUseModelBudget('worksheet',12);

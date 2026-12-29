@@ -30,13 +30,15 @@ if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=44"></script>';
+$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=45"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
     &gt; <a href="addquestions2.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>"><?= Sanitize::encodeStringForDisplay($name) ?></a>
     &gt; <?= _('Assessment studio') ?></div>
-<div class="stem-studio" id="stem-studio" data-engine="<?= is_executable(STEM_STUDIO_ENGINE) ? 1 : 0 ?>" data-api="stemstudio-api.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>" data-token="<?= $token ?>" data-root="<?= Sanitize::encodeStringForDisplay($staticroot) ?>"
+<div class="stem-studio" id="stem-studio" data-engine="<?= stemStudioFigureReady() ? 1 : 0 ?>"
+    data-figure-contract="<?= Sanitize::encodeStringForDisplay(stemStudioFigureCatalog()['vershion']['contract'] ?? '') ?>"
+    data-catalog-version="<?= substr(hash_file('sha256', __DIR__.'/../img/studio/catalog.json'), 0, 16) ?>" data-api="stemstudio-api.php?cid=<?= $cid ?>&amp;aid=<?= $aid ?>" data-token="<?= $token ?>" data-root="<?= Sanitize::encodeStringForDisplay($staticroot) ?>"
     data-rubric-draft-label="<?= Sanitize::encodeStringForDisplay($rubricDraftLabel) ?>" data-draft-ready="<?= $draftReady ? '1' : '0' ?>"
     data-pdf-max-range="<?= STEM_STUDIO_PDF_MAX_RANGE ?>" data-pdf-max-bytes="<?= STEM_STUDIO_PDF_MAX_BYTES ?>"
     data-redraw="<?= $worksheetSourceReady && StemStudioWorksheetModels::enabled() && !empty($CFG['GEN']['stem_import_usage_dir']) ? 1 : 0 ?>"
