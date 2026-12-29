@@ -285,7 +285,7 @@
         {{ $t('gradebook-no_versions') }}
         <div v-if="ownWork" id="gb-more-last"></div><!-- Details goes here too when there is nothing to show -->
       </div>
-      <div v-else class="gbmainview">
+      <div v-else class="gbmainview" @focusin="fitReview" @input="fitReview">
         <div>
           <span v-if="aData.assess_versions.length > 1">{{ scoreCalc }}</span>
           <div>
@@ -567,6 +567,7 @@
                 ></button>
                 <!-- the score box and the question's menu come here from GbScoreDetails -->
                 <div v-if="canEdit" :id="'qscore' + qn" class="gb-headbox"></div>
+                <span v-if="canEdit && !grading && dirty && canSave && !isFailed" class="gb-enter">{{ $t('gradebook-enter_saves') }}</span>
                 <div v-if="canEdit" :id="'qmenu' + qn" class="gb-headmenu"></div>
               </div>
               <div
@@ -688,7 +689,9 @@
              it says, so nothing under a finger moves. -->
         <div
           v-if="canEdit"
+          ref="saveBar"
           class="stem-bottom-bar stem-save-bar gb-savebar"
+          :class="{ 'gb-review-bar': !grading, 'gb-save-failed': isFailed }"
         >
           <button
             v-if="mainDo"
@@ -1355,6 +1358,45 @@ export default {
     }
   },
   methods: {
+    // A phone keyboard may shrink just the visible part of the page. Keep the same sticky
+    // bar above it, and leave the score (or the line being typed) clear of the bar.
+    fitReview (event) {
+      const bar = this.$refs.saveBar;
+      if (!bar || this.grading) { return; }
+      const view = window.visualViewport;
+      const inset = view?.scale === 1 ? Math.max(0, window.innerHeight - view.offsetTop - view.height) : 0;
+      bar.style.insetBlockEnd = inset ? inset + 'px' : '';
+      if (event.type === 'scroll') { return; } // let the teacher pan away from the box
+      const box = document.activeElement;
+      if (!box?.matches('.gb-scorerow input, .fbbox')) { return; }
+      const top = (view?.scale === 1 ? view.offsetTop : 0) + 8;
+      const room = window.innerHeight - inset - bar.offsetHeight - 8;
+      const rect = box.getBoundingClientRect();
+      let start = rect.top;
+      let edge = rect.bottom;
+      if (box.isContentEditable) {
+        // The inline feedback toolbar sits in the margin below the editor. For a comment
+        // taller than the screen, follow the caret instead of jumping to the last line.
+        const toolbar = parseFloat(getComputedStyle(box).marginBottom);
+        if (rect.height + toolbar > room - top) {
+          const selection = window.getSelection();
+          if (!selection?.rangeCount || !box.contains(selection.focusNode)) { return; }
+          const caret = selection.getRangeAt(0).getBoundingClientRect();
+          if (caret.height) {
+            start = caret.top;
+            edge = Math.min(rect.bottom, caret.bottom + 24);
+          } else {
+            start = top; // no caret bounds on an empty line
+          }
+        }
+        edge += toolbar;
+      }
+      if (start < top) {
+        window.scrollBy(0, start - top);
+      } else if (edge > room) {
+        window.scrollBy(0, edge - room);
+      }
+    },
     changeAssessVersion (val) {
       if (val === store.curAver) {
         return; // not a change - abort
@@ -1741,6 +1783,8 @@ export default {
     }
   },
   mounted () {
+    window.visualViewport?.addEventListener('resize', this.fitReview);
+    window.visualViewport?.addEventListener('scroll', this.fitReview);
     const filtercookie = window.readCookie('gvaf' + store.aid);
     if (filtercookie !== null && filtercookie.length > 0) {
       const cookieparts = filtercookie.split(',');
@@ -1749,6 +1793,10 @@ export default {
       }
       this.$nextTick(window.sendLTIresizemsg);
     }
+  },
+  beforeUnmount () {
+    window.visualViewport?.removeEventListener('resize', this.fitReview);
+    window.visualViewport?.removeEventListener('scroll', this.fitReview);
   },
   updated () {
     this.$nextTick(window.sendLTIresizemsg);
@@ -2397,10 +2445,17 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 .gbmainview .keywrap[data-label]:has(> [id^=ans]:not(.hidden)) > button {
   display: none;
 }
-/* a long comment grows down the screen, so the save bar waits in its place while one is being typed */
-.gbmainview:has(.gb-fbedit.mce-edit-focus) .gb-savebar {
+/* In the grading queue a long comment still grows down to the bar. On a review the
+   bar stays in reach, above the inline editor toolbar even when scrolling past it. */
+.gbmainview:has(.gb-fbedit.mce-edit-focus) .gb-savebar:not(.gb-review-bar) {
   position: relative; /* what stands in it keeps to it */
-    inset: auto;
+  inset: auto;
+}
+.gbmainview:has(.gb-fbedit.mce-edit-focus) .gb-review-bar {
+  z-index: 31;
+}
+.stem-paper-shell .midwrapper .gb-review-bar.gb-save-failed > .gb-saved {
+  color: var(--stem-danger);
 }
 .gbmainview .scoredetails > div:not(.gb-scorerow, :first-child) {
   margin-block-start: .75rem;
@@ -2463,6 +2518,14 @@ body.stem-paper-shell .mainbody .gb-group > button.gb-rightall {
 }
 .gb-enter.gb-not-now {
   visibility: hidden;
+}
+.gb-headbox + .gb-enter {
+  display: none;
+}
+@media (min-width: 55rem) and (hover: hover) {
+  .gb-headbox:has(input:focus) + .gb-enter {
+    display: inline;
+  }
 }
 @media (max-width: 640px), (hover: none) {
   .gb-enter {
