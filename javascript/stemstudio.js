@@ -881,7 +881,7 @@ import {builder} from './stemstudio-builder.js?v=38';
         return JSON.parse(JSON.stringify(value));
     }
 
-    const worksheets = worksheetStudio({root, byId, node, button, field, run, api, message,
+    const worksheets = worksheetStudio({root, byId, node, button, field, run, api, message, figureTools: editor.worksheetFigures,
         getDraft: () => state.draft, busy: () => state.busy});
 
     function validGrade({points, maxPoints, feedback}) {
