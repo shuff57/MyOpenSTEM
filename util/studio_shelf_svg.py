@@ -49,14 +49,15 @@ PRIVATE = re.compile(
 SENSITIVE_TEXT = re.compile(
     r"\b(?:answer\s*key|teacher[- ]only|model answer|correct answer|worked solution|"
     r"(?:student|learner|user)[\s_\u2010-\u2015-]+(?:id|name|email|submission|submitted|uploaded)\b|"
-    r"(?:submitted|uploaded)[\s_-]+by\b|submission[\s_-]+notes?\b|mermaid source\s*:|"
+    r"(?:submitted|uploaded)[\s_\u2010-\u2015-]+by\b|submission[\s_\u2010-\u2015-]+notes?\b|"
+    r"mermaid source\s*:|"
     r"(?:solution|answer)\s*[:=])|"
     r"[\w.+-]+@[\w.-]+\.[a-z]{2,}|<\s*/?\s*[a-z][^<>]*>|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f"
     r"\u202a-\u202e\u2066-\u2069]", re.I,
 )
 MOTION_CUE = re.compile(
     r"\b(?:animation|animated|fades? (?:in|out|from|to)|sweeps? (?:over|across|from)|"
-    r"(?:arrow|point|highlight|line|box|label) (?:pulses|flashes|appears|moves)|"
+    r"(?:arrow|point|highlight|line|box|label|ring) (?:pulses|flashes|appears|moves)|"
     r"lights? up|playback|replays?|reduced.motion|slides? (?:across|into))\b", re.I,
 )
 
@@ -419,7 +420,9 @@ def illustration(svg):
         if tag.name == "style":
             validate_css(tag.get_text(), ids)
         elif tag.name in {"title", "desc", "text", "tspan"}:
-            if SENSITIVE_TEXT.search(clean(tag.get_text())):
+            # Studio edits literal text nodes. A description can also join
+            # adjacent spans with spaces, making a different phrase visible.
+            if any(SENSITIVE_TEXT.search(clean(tag.get_text(sep))) for sep in ("", " ")):
                 raise Skip("sensitive-label")
             if tag.name in {"text", "tspan"} and any(utf16_length(t) > 300 for t in tag.strings):
                 raise Skip("oversize-label")
@@ -471,6 +474,9 @@ def illustration(svg):
         identity = raw = raw.removesuffix("</svg>") + "<style>*{" + rule + "}</style></svg>"
     key = "shelf-" + hashlib.sha256(identity.encode()).hexdigest()[:20]
     label, source = still_description(svg, motion)
+    # Accessible references can combine words from separate elements.
+    if SENSITIVE_TEXT.search(label):
+        raise Skip("sensitive-label")
     return Illustration(key, label, source, raw, math.floor(900 * (h / w) + 0.5), motion)
 
 

@@ -147,6 +147,20 @@ class ReaderTests(unittest.TestCase):
 
 
 class SafetyTests(unittest.TestCase):
+    def test_sensitive_phrases_split_across_nodes(self):
+        extra = ('<text><tspan>Submission</tspan><tspan>note: placeholder</tspan></text>'
+                 + '<text>Shape</text>' * 4)
+        with self.assertRaisesRegex(Skip, "sensitive-label"):
+            illustration(tag(SVG.replace("</svg>", extra + "</svg>")))
+        svg = tag(SVG.replace("<title>Fruit", '<title id="a">Student')
+                  .replace("<desc>Two shapes", '<desc id="b">name'))
+        svg["aria-labelledby"] = "a b"
+        with self.assertRaisesRegex(Skip, "sensitive-label"):
+            illustration(svg)
+        soup = BeautifulSoup('<div class="learning-objectives"><li><b>Uploaded</b><i>by</i> X</li></div>',
+                             "html.parser")
+        self.assertEqual(shelf.objectives(soup, {}), [])
+
     def test_reject_active_and_failed_art(self):
         for extra in (
             '<script>1</script>', '<foreignObject><span>Hidden</span></foreignObject>',
@@ -249,6 +263,8 @@ class SafetyTests(unittest.TestCase):
     def test_still_descriptions_retain_source_without_playback_instructions(self):
         pulse = tag(SVG.replace("Lemon &amp; lime", "Pulse width is 4 ms."))
         self.assertEqual(illustration(pulse).label, "Pulse width is 4 ms.")
+        ring = tag(SVG.replace("Lemon &amp; lime", "Two rings. The ring pulses."))
+        self.assertEqual(illustration(ring).label, "Two rings.")
         visible = '<text>Length</text><text>Width</text>' + '<text>42</text>' * 4
         svg = tag(SVG.replace("Lemon &amp; lime", "Two axes. The line fades in.")
                   .replace("Two shapes", "A chart. The arrow sweeps across.")
@@ -482,10 +498,16 @@ class StageTests(unittest.TestCase):
     def test_description_file_requires_safe_current_strings(self):
         path = self.root / "labels.json"
         for value in ("", "   ", "PRIVATE <img>", "Submission note: PRIVATE", "Student-submitted diagram",
+                      "Submission\u2011note: PRIVATE", "Uploaded\u2013by X", "Submitted\u2014by X",
+                      "//example.invalid/path", "ftp://example.invalid/path", "See www.example.invalid",
+                      "See (//example.invalid)", "mailto:private", "X\x1fY",
                       "student name PRIVATE", "http://invalid.test", "a" * 501, None, [], "\N{LEMON}" * 251):
             save(path, json.dumps({"revision": self.rev, "descriptions": {HISTORICAL: value}}))
-            with self.assertRaises(ValueError):
+            with self.subTest(value=value), self.assertRaises(ValueError):
                 shelf.read_descriptions(path, self.rev)
+        valid = "Using integer division, a//b and a // b show the same result."
+        save(path, json.dumps({"revision": self.rev, "descriptions": {HISTORICAL: valid}}))
+        self.assertEqual(shelf.read_descriptions(path, self.rev)[0], {HISTORICAL: valid})
         save(path, json.dumps({"revision": "1" * 40, "descriptions": {HISTORICAL: "Two shapes."}}))
         self.invoke("--write", "--descriptions", path, result=2)
         self.assertFalse(self.out.exists())

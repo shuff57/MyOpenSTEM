@@ -49,6 +49,11 @@ def digest(data):
     return sha256(data).hexdigest()
 
 
+DESCRIPTION_LINK = re.compile(
+    r"\b(?:https?|ftp|file|javascript|data|mailto|tel):|\bwww\.|(?<![\w/])//[^\s/]", re.I,
+)
+
+
 def read_descriptions(path, revision):
     """Private corrections to picker defaults, never new images or saved draft edits."""
     if path is None:
@@ -63,8 +68,9 @@ def read_descriptions(path, revision):
         raise ValueError("expected descriptions pinned to the selected reader revision")
     for key, value in data["descriptions"].items():
         if (not SHELF.fullmatch(key) or not isinstance(value, str) or not clean(value)
-                or utf16_length(value) > 500 or SENSITIVE_TEXT.search(clean(value))
-                or re.search(r"[<>]|(?:https?|javascript|data|file):", value, re.I)):
+                or utf16_length(value) > 500 or SENSITIVE_TEXT.search(value)
+                or SENSITIVE_TEXT.search(clean(value)) or re.search(r"[<>]", value)
+                or DESCRIPTION_LINK.search(value)):
             raise ValueError("invalid private description")
     return data["descriptions"], digest(raw)
 
@@ -227,7 +233,8 @@ def objectives(soup, row):
         for br in li.find_all("br"):
             br.replace_with(" ")
         value = clean(li.get_text())
-        if not value or utf16_length(value) > 500 or SENSITIVE_TEXT.search(value):
+        if (not value or utf16_length(value) > 500 or SENSITIVE_TEXT.search(value)
+                or SENSITIVE_TEXT.search(clean(li.get_text(" ")))):
             skipped["invalid-objective"] += 1
         elif value in found:
             skipped["duplicate-objective"] += 1
