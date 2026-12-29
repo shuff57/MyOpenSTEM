@@ -661,17 +661,26 @@ def review_fragments(node):
             yield '\n\ufffc\n'
         elif node.has('katex') or node.tag in ('math', 'code', 'img'):
             yield '\ufffc'  # Opaque inline object, never part of a label.
+        elif node.tag in ('th', 'td') and re.fullmatch(
+                rf'(?:Problem|Exercise|Practice)\s+(?:{SECTION}\.)?\d+',
+                line(''.join(text(k, True) for k in node.kids)), re.I):
+            yield '\n\ufffc\n'  # A table column name has no task body.
         else:
             if node.tag in REVIEW_BREAKS:
                 yield '\n'
+            # A subsection title can start with its own number. Still check
+            # following lines and headings nested inside actual exercises.
+            if (node.tag in ('h1', 'h2', 'h3', 'h4', 'h5', 'h6') and node.parent and node.parent.tag == 'main'
+                    and re.match(rf'^{SECTION}\.\d+\s+\S', line(text(node, True)))):
+                yield '\ufffc'
             for child in node.kids:
                 yield from review_fragments(child)
             if node.tag in REVIEW_BREAKS:
                 yield '\n'
 
 
-def review_block_has_label(node, section, *, first=False, choices=False):
-    """Flag named problems anywhere. Plain numbered steps can be subparts outside a choice list."""
+def review_block_has_label(node, section, *, first=False, numbered=False):
+    """Flag named problems anywhere. Plain numbered steps can be subparts inside a recognized task."""
     if any(review_number(k) for k in prompt_nodes(node) if not first or k is not node):
         return True
     lines = (line(s) for s in ''.join(review_fragments(node)).splitlines() if s.strip())
@@ -682,9 +691,45 @@ def review_block_has_label(node, section, *, first=False, choices=False):
             return True
         if re.match(r'^(?:Practice|Exercise)\s+(?:[A-Z]\.)?(?:\d+\.)*\d+[.:)]\s+\S', value, re.I):
             return True
-        if choices and re.match(r'^\d+[.)]\s+\S', value):
+        if numbered and re.match(r'^\d+[.)]\s+\S', value):
             return True
     return False
+
+
+def check_review_blocks(main, visible, sets, section):
+    """Inspect both the recognized prompts and anything the item assembler could skip."""
+    containers = {main}
+    for group in sets:
+        containers.update((group, *ancestors(group)))
+    included = set(visible)
+    for parent in visible:
+        if parent not in containers:
+            continue
+        # Keep adjacent text and inline formatting together. The normal item
+        # parser reads only element children, so raw text also needs a check.
+        loose = Node('div', line=parent.line)
+        for child in parent.kids:
+            if isinstance(child, str):
+                loose.kids.append(child)
+                continue
+            if parent is main and not hidden(child) and not solution(child) and answer_heading(child):
+                break
+            if child in containers or solution(child):
+                loose.kids.append(Node('br'))
+                continue
+            if child not in included:
+                continue
+            first = ((parent is main and review_number(child)) or
+                     (parent.has('problem-set') and (child.has('problem') or
+                      (child.tag == 'p' and problem_number(child, section) is not None))))
+            if first:
+                require(not review_block_has_label(child, section, first=True),
+                        f'{section}, line {child.line}: another task inside review block')
+                loose.kids.append(Node('br'))
+            else:
+                loose.kids.append(child)
+        require(not review_block_has_label(loose, section, numbered=bool(sets)),
+                f'{section}, line {parent.line}: unassociated task in review block')
 
 
 def built_review(main, row, index):
@@ -709,7 +754,7 @@ def built_review(main, row, index):
                     f"{row['section']}, line {n.line}: numbered list needs explicit review boundaries")
         if n.tag in ('ol', 'ul'):
             require(not any(solution(k) or exercise(k) for k in n.walk())
-                    and not review_block_has_label(n, row['section'], choices=True),
+                    and not review_block_has_label(n, row['section'], numbered=True),
                     f"{row['section']}, line {n.line}: another task or solution inside review list")
     sets = [n for n in visible if n.has('problem-set')]
     for node in visible:
@@ -721,18 +766,7 @@ def built_review(main, row, index):
             raise ValueError(f"{row['section']}, line {node.line}: review problem outside a problem set")
         if review_number(node) and not in_group and (sets or node.parent is not main):
             raise ValueError(f"{row['section']}, line {node.line}: mixed or nested numbered review layout")
-    # Check every block before assembling items. Otherwise a second task could
-    # join a continuation, or be discarded as trailing setup after a solution.
-    containers = {p for group in sets for p in (group, *ancestors(group))}
-    for node in visible:
-        if node.parent is main and node not in containers:
-            first = bool(review_number(node))
-        elif node.parent and node.parent.has('problem-set'):
-            first = node.has('problem') or (node.tag == 'p' and problem_number(node, row['section']) is not None)
-        else:
-            continue
-        require(not review_block_has_label(node, row['section'], first=first),
-                f"{row['section']}, line {node.line}: another task inside review block")
+    check_review_blocks(main, visible, sets, row['section'])
     if sets:
         require(not in_answers,
                 f"{row['section']}: separate answer key with problem sets needs explicit association")

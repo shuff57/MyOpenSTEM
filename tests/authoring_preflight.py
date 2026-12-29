@@ -339,6 +339,44 @@ class TextGateTest(GateFixture):
         self.assertNotIn('PRIVATE', prompt)
         self.assertIn('PRIVATE', answer)
 
+    def test_review_cannot_ignore_unowned_tasks_in_containers(self):
+        page = Path(self.add_review()['page'])
+        start = '<main><h1>Chapter 10 Review</h1>'
+        group = '<div class="problem-set"><p>Problem 1. First task</p>'
+        answer = '<details class="solution">PRIVATE</details>'
+        for orphan in ('<div><p>2. Separate task</p></div>', '<section>2) Another task</section>',
+                       '<article><p>2. Another task</p></article>', '<br>Problem 2. Separate task'):
+            for middle in ('', answer):
+                with self.subTest(orphan=orphan, after_solution=bool(middle)):
+                    page.write_text(start + group + middle + orphan + '</div></main>')
+                    self.pin()
+                    with self.assertRaisesRegex(ValueError, 'review block'):
+                        self.selected('review-10:chapter_review')
+        for body in ['<article>' + group + answer + '</div><h5>Problem 2. Separate task</h5></article>',
+                     '<div><section>' + group + '</div></section>Problem 2. Another task</div>',
+                     group + 'Lead' + answer + 'Pro<em>blem</em> 2. Another task</div>',
+                     '<p><strong>1.</strong> Prompt</p><br>Problem 2. Another task']:
+            with self.subTest(body=body):
+                page.write_text(start + body + '</main>')
+                self.pin()
+                with self.assertRaisesRegex(ValueError, 'review block'):
+                    self.selected('review-10:chapter_review')
+        self.assertFalse((self.root / 'banks').exists())
+
+    def test_review_subsection_titles_and_table_headers_are_context(self):
+        page = Path(self.add_review('10.3')['page'])
+        page.write_text('<main><h1>10.3 Chapter Review</h1><h2>10.3.1 Vocabulary</h2>'
+                        '<p><strong>1.</strong> Compare the entries.</p><table><tr><th>Problem 1</th>'
+                        '<th>Problem 2</th></tr><tr><td>Amber</td><td>Blue</td></tr></table>'
+                        '<h2>Answer key</h2><p><strong>1.</strong> PRIVATE</p></main>')
+        self.pin()
+        work = self.selected('10.3:chapter_review')
+        prompt, answer = (work / 'items/R-01.md').read_text().split('## Book answer')
+        self.assertIn('| Problem 1 | Problem 2 |', prompt)
+        self.assertIn('| Amber | Blue |', prompt)
+        self.assertNotIn('PRIVATE', prompt)
+        self.assertIn('PRIVATE', answer)
+
     def semantic_fixture(self):
         """Anonymous renderer layout. Numbered rubrics exercise isolated selection and ordering."""
         math = (r'<span class="equation"><span class="katex"><span class="katex-mathml"><math><semantics>'
