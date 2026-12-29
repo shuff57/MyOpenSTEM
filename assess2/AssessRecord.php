@@ -1236,42 +1236,55 @@ class AssessRecord
       }
       if ($pn == 0) {
         if (preg_match('/^(qn|tc|qs)('.$qn.'\\b|'.$qref.'\\b)(-\d+|-val)?/', $key, $match)) {
-          $data[$qn]['post'][$key] = $val;
           $thisref = $match[2];
           $subref = $match[3] ?? '';
         } else {
           continue;
         }
       } else if (preg_match('/^(qn|tc|qs)'.$qref.'\\b(-\d+|-val)?/', $key, $match)) {
-        $data[$qn]['post'][$key] = $val;
         $thisref = $qref;
         $subref = $match[2] ?? '';
       } else {
         continue;
       }
+      if ($subref !== '' && $subref !== '-val' && is_array($_SESSION['choicemap'][$this->curAid][$thisref][0] ?? null)) {
+        // Matching posts all rows together. Only a complete set can clear a draft.
+        if ($key !== "qn$thisref-0") { continue; }
+        list($randqkeys, $randakeys) = $_SESSION['choicemap'][$this->curAid][$thisref];
+        $rows = $mapped = [];
+        foreach ($randqkeys as $row=>$original) {
+          $field = "qn$thisref-$row";
+          if (!is_scalar($_POST[$field] ?? null)) { continue 2; }
+          $choice = trim($_POST[$field]);
+          if ($choice === '') { $choice = '-'; }
+          if ($choice !== '-' && !isset($randakeys[$choice])) { continue 2; }
+          $rows[$field] = $choice;
+          $mapped[$original] = $randakeys[$choice] ?? '';
+        }
+        $data[$qn]['post'] = array_replace($data[$qn]['post'], $rows);
+        ksort($mapped);
+        $val = implode('|', $mapped);
+        if (trim($val, '|') === '') {
+          // Mask a previous draft or submission without marking untouched parts entered.
+          if (!isset($data[$qn]['stuans'][$pn]) &&
+              (empty($this->data['assess_versions']) || empty($this->getQuestionVer($qn)['tries'][$pn]))) {
+            continue;
+          }
+          $val = '';
+        }
+        $data[$qn]['stuans'][$pn] = $val;
+        continue;
+      }
+      $data[$qn]['post'][$key] = $val;
       if (isset($data[$qn]['post'][$key]) && ($subref == '' || $subref == '-0')) {
-        if ($subref == '-0') { // matrix or matching
+        if ($subref == '-0') { // matrix
           $tmp = array();
           $spc = 0;
           while (isset($_POST["qn$thisref-$spc"])) {
               $tmp[] = $_POST["qn$thisref-$spc"];
               $spc++;
           }
-          if (isset($_SESSION['choicemap'][$this->curAid][$thisref])) { // matching
-            // matching - map back to unrandomized values
-            list($randqkeys, $randakeys) = $_SESSION['choicemap'][$this->curAid][$thisref];
-            $mapped = array();
-            $dosave = false;
-            foreach ($tmp as $k=>$v) {
-              if ($v !== '-') { $dosave = true;}
-              $mapped[$randqkeys[$k]] = $randakeys[$v] ?? '';
-            }
-            if (!$dosave) { continue; }
-            ksort($mapped);
-            $val = implode('|', $mapped);
-          } else { //matrix
-            $val = implode('|', $tmp);
-          }
+          $val = implode('|', $tmp);
         } else if (isset($_SESSION['choicemap'][$this->curAid][$thisref])) {
           if ($val === 'NA') {
             // An explicitly cleared dropdown replaces the saved choice.
