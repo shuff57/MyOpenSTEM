@@ -1,4 +1,5 @@
-import {formatPrompt, pointsTotal} from './stemworksheet-pages.js?v=5';
+import {partCount} from './stemworksheet-parts.js?v=6';
+import {formatPrompt, pointsTotal} from './stemworksheet-pages.js?v=6';
 
 function add(parent, tag, text) {
     const el = parent.ownerDocument.createElement(tag);
@@ -139,10 +140,10 @@ export async function studentWord(sheet, root) {
         if (work.length && flow[i]) {
             // A response area that starts on the following page must still
             // identify the question it belongs to. Keep its lines together.
-            const label = 'Work for question ' + (i + 1) + (item.parts.length > 1 ? ' (all parts)' : '');
+            const label = 'Work for question ' + (i + 1) + (partCount(item) > 1 ? ' (all parts)' : '');
             work.unshift(raw(row(true) + '<w:p><w:r><w:t>' + label + '</w:t></w:r></w:p>'));
             work.push(raw(endRow));
-        } else if (work.length && item.parts.length > 1) add(block, 'p', 'Work for all parts');
+        } else if (work.length && partCount(item) > 1) add(block, 'p', 'Work for all parts');
         else if (work.length && block.querySelector('img[data-answer-spaces]')) add(block, 'p', 'Work');
         // Keep compact questions together and let very tall prompts reflow.
         ast.blocks.push(raw('<w:p><w:pPr><w:pStyle w:val="Heading2"/><w:keepNext/><w:keepLines/>' + start +

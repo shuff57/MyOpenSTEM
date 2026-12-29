@@ -745,6 +745,76 @@ def word_archive(page, sheet):
     return zipfile.ZipFile(BytesIO(base64.b64decode(word)))
 
 
+def assert_scoring(page):
+    source = json.loads(subprocess.check_output(
+        [os.getenv('PHP_BIN', 'php'), 'tests/stemworksheet_scoring.php', '--json'], cwd=ROOT))
+    outputs = project(source)
+    keys = [q['key'] for q in source['questions']]
+    private = re.compile(rb'7723[123]|PRIVATE_FIXTURE_MARKER|A: ALPHA|C: GAMMA')
+    package = exchange(page, outputs['vershion'])
+    assert sum('manual grading' in note for note in package['notes']) == 4
+    records = package['file']['questionBanks'][0]['record']['bank']['questions']
+    assert len(records) == 6 and all(q['points'] == 10 for q in records)
+    for q in records[:4]:
+        assert q['type'] == 'short-answer' and 'parts' not in q and 'choices' not in q
+        assert q['worksheetWholeScoreParts'] == 3 and 'suggestedAnswer' in q
+        assert not private.search(json.dumps(q['stem']).encode())
+    for i in (4, 5):
+        assert [p['points'] for p in records[i]['parts']] == source['questions'][i]['parts']
+    assert json.dumps(records, ensure_ascii=False).count('≈ 3.3333') == 3
+    reopened = project(package['file'])
+    again = exchange(page, reopened['vershion'])
+    assert [q['type'] for q in again['file']['questionBanks'][0]['record']['bank']['questions']] == [
+        q['type'] for q in records]
+    for data in (outputs, reopened):
+        assert [q['key'] for q in data['key']['questions']] == keys
+        assert [q['parts'] for q in data['print']['questions']] == [q['parts'] for q in source['questions']]
+        assert all(q['lines'] == 2 and q['points'] == 10 for q in data['print']['questions'])
+        for mode in ('print', 'docx'):
+            assert not private.search(json.dumps(data[mode]).encode())
+        for mode in ('print', 'key'):
+            page.evaluate("""async ([sheet, key]) => {
+                const {renderPages} = await import('/javascript/stemworksheet-pages.js');
+                await renderPages(document, [sheet], location.origin, {key, popup:true});
+            }""", [data[mode], mode == 'key'])
+            assert page.locator('.sheet-points').all_text_contents() == ['10 pts'] * 6
+            body = page.locator('body').inner_text()
+            assert '60 pts total' in body and body.count('≈ 3.3333 pts') == 3 and body.count('3.3333') == 3
+            pdf = page.pdf(prefer_css_page_size=True, print_background=True)
+            printed = subprocess.check_output(['pdftotext', '-layout', '-', '-'], input=pdf)
+            assert printed.count(b'3.3333') == 3 and b'60 pts total' in printed
+            if mode == 'key':
+                assert body.count('One score for all parts') == 4
+                assert page.locator('.sheet-answer').all_text_contents() == ['Answer   ' + k for k in keys]
+                assert printed.count(b'77231') == printed.count(b'77233') == 6 and b'C: GAMMA' in printed
+            else:
+                assert not private.search(printed + pdf + page.content().encode())
+                assert page.locator('.sheet-space').count() == 12 and body.count('Work for all parts') == 6
+                prompts = page.locator('.sheet-prompt').all_text_contents()
+                assert [len(re.findall(r'(?<!_)_{10}(?!_)', p)) for p in prompts] == [3, 3, 2, 3, 3, 3]
+                assert all('pts' not in p for p in prompts[:4])
+                assert re.findall(r'FIRST|SECOND|THIRD', printed.decode()) == ['FIRST', 'SECOND', 'THIRD'] * 5
+                assert re.findall(rb'ALPHA|BETA|GAMMA', printed) == [b'ALPHA', b'BETA', b'GAMMA']
+                assert b'Circle all that apply' in printed and b'any 2 of 3' in printed
+        with word_archive(page, data['docx']) as archive:
+            assert all(not private.search(archive.read(path)) for path in archive.namelist())
+            doc = archive.read('word/document.xml')
+            assert doc.count(b'(10 points)') == 6 and doc.count(b'<w:pBdr>') == 12
+            assert doc.count(b'Work for all parts') == 6 and b'type the letters here' in doc
+            assert len(re.findall(rb'(?<!_)_{10}(?!_)', doc)) == 17
+            assert doc.count('≈ 3.3333 pts'.encode()) == doc.count(b'3.3333') == 3
+            assert re.findall(rb'FIRST|SECOND|THIRD', doc) == [b'FIRST', b'SECOND', b'THIRD'] * 5
+            assert re.findall(rb'ALPHA|BETA|GAMMA', doc) == [b'ALPHA', b'BETA', b'GAMMA']
+
+    # A shared table cannot be split into part records. The generated rounded
+    # summary must come back as part values, never as additional prompt text.
+    table = worksheet(dict(fixture()['questions'][0], points=10, parts=[3.3333] * 3,
+                           key='Part 1. A\nPart 2. B\nPart 3. C'))
+    packed = exchange(page, project(table)['vershion'])['file']
+    item = project(packed)['print']['questions'][0]
+    assert item['parts'] == [3.3333] * 3 and '3.3333' not in item['html']
+
+
 def assert_documents(page):
     fixture_data = worksheet(
         {'html': '<p>VISIBLE_MARK \\(x^2\\)</p><span hidden>' + PRIVATE + '</span>'
@@ -879,6 +949,8 @@ def main():
         print('Passed detached figure edits and version, choice and direction label safeguards')
         assert_pins(page)
         print('Passed embedded answer positions, original image exclusion and overlap checks')
+        assert_scoring(page)
+        print('Passed native scoring, work space, part labels and package reopen checks')
         assert_documents(page)
         print('Passed student PDF, Word and teacher projection checks')
         assert_pagination(page)

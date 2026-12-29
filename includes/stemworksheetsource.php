@@ -166,7 +166,17 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
         if ($prefs === null) unset($_SESSION['userprefs']);
         else $_SESSION['userprefs'] = $prefs;
     }
-    $weights = resolveQuestionPartWeights($render['weights'] ?? [], $override);
+    // In the native print renderer submitall reflects the evaluated whole
+    // method (including scoremethod['whole']) or a multi-input conditional.
+    // Conditionals have just one weight, even with several answer boxes.
+    $params = $render['jsparams'];
+    $wholeScoreParts = 0;
+    if (!empty($params['submitall'])) {
+        $wholeScoreParts = $type === 'conditional'
+            ? count(array_filter($params, fn($param) => isset($param['qtype'])))
+            : count($render['weights']);
+    }
+    $weights = $wholeScoreParts ? [] : resolveQuestionPartWeights($render['weights'] ?? [], $override);
     $sum = array_sum($weights);
     $parts = $sum > 0 && count($weights) > 1
         ? array_map(fn($weight) => round($points * $weight / $sum, 4), $weights) : [];
@@ -191,6 +201,7 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
     $answer = $issue || !empty($key['errors']) ? '' : stemWorksheetAnswer((array)($key['jsparams']['ans'] ?? []),
         $control, $raw, ($source['qcontrol'] ?? '') . "\n" . ($source['answer'] ?? ''), $key['jsparams'] ?? [], $choiceSets);
     return ['html' => $html, 'parts' => $parts, 'points' => $points, 'issue' => $issue, 'key' => $answer,
+        ...($wholeScoreParts > 1 ? ['wholeScoreParts' => $wholeScoreParts] : []),
         ...($choiceSets ? ['choiceSets' => $choiceSets] : []),
         'lines' => match ($type) {
             'essay' => 6, 'choices', 'multans', 'matching', 'draw', 'string' => 0,

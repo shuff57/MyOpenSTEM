@@ -1,4 +1,4 @@
-import {numberedKeys, splitParts} from './stemworksheet-parts.js?v=5';
+import {addChoiceHints, numberedKeys, partCount, splitParts} from './stemworksheet-parts.js?v=6';
 import {answerDocument, checkPipeRows, fragmentOf, parrotWriter, text} from './stemworksheet-parrot-doc.js?v=7';
 
 // verSHion imports one bank and an exam in the same Test Parrot package.
@@ -9,7 +9,7 @@ const groupSelector = '[role="radiogroup"], [role="group"]';
 // Ignore whitespace only when comparing a key with the visible options.
 const normalized = value => value.replace(/\s+/gu, '');
 const simpleMath = /^(?:\p{N}+|[\p{L}\p{N}]+\p{Sm}[\p{L}\p{N}]+)$/u;
-const pointLabel = n => '(' + n + (n === 1 ? ' point)' : ' points)');
+const pointLabel = (item, n) => (item.roundedParts ? '(≈ ' : '(') + n + (n === 1 ? ' point)' : ' points)');
 
 function choiceRecord(group, key, id, write, sets, reviewPictures) {
     if (!key || key === 'Teacher review') return null;
@@ -185,21 +185,29 @@ export async function vershionPackage(sheet, partLabel = 'Part %d', confirmSelec
         if (item.context) lead.push(...write(fragmentOf(item.context)).content.map(node => ({...node, worksheetSection: 'context'})));
         if (item.heading) lead.push({type: 'heading', level: 3, worksheetSection: 'heading',
             content: [text(item.heading)]});
-        const keys = numberedKeys(item.key, partLabel, item.parts.length);
-        const count = item.parts.length || keys.length;
+        const keys = numberedKeys(item.key, partLabel, partCount(item));
+        const count = partCount(item) || keys.length;
         const key = count <= 1 && keys.length === 1 ? keys[0] : item.key;
-        const split = count > 1 && count <= 30 && (!item.key || keys.length === count) ? splitParts(body, count) : null;
+        const split = !item.wholeScoreParts && count > 1 && count <= 30 && (!item.key || keys.length === count)
+            ? splitParts(body, count) : null;
         if (split?.parts.some(part => part.querySelector('[role] img'))) {
             throw new Error(where + ' has pictures in a part’s choices. Keep the editable worksheet or move those pictures to the main prompt for verSHion.');
         }
         let question;
-        if (split && !split.parts.some(part => part.querySelector('img'))) {
+        if (item.wholeScoreParts) {
+            // A multipart record could assign independent credit. Keep every
+            // prompt and blank together, even if just one part has choices.
+            addChoiceHints(body, true);
+            question = {id: item.id, type: 'short-answer', stem: write(body), worksheetWholeScoreParts: item.wholeScoreParts,
+                suggestedAnswer: answerDocument(item.key || 'Teacher review', where + ' answer')};
+            notes.add(where + ' needs manual grading in verSHion. Use the original scoring rule and the suggested answer for one overall score.');
+        } else if (split && !split.parts.some(part => part.querySelector('img'))) {
             const parts = split.parts.map((part, i) => {
                 const record = answerRecord(part, keys[i] || '', item.id + '-part-' + (i + 1), write, notes, where,
                     {part: true, sets: item.choiceSets?.[i]});
                 if (item.parts.length) {
                     record.points = item.parts[i];
-                    record.stem.content.unshift({...answerDocument(pointLabel(record.points)).content[0], worksheetPartPoints: true});
+                    record.stem.content.unshift({...answerDocument(pointLabel(item, record.points)).content[0], worksheetPartPoints: true});
                 }
                 return record;
             });
@@ -221,7 +229,7 @@ export async function vershionPackage(sheet, partLabel = 'Part %d', confirmSelec
             question = answerRecord(body, key, item.id, write, notes, where, {sets: item.choiceSets?.[0], reviewPictures});
             if (count > 1) {
                 if (item.parts.length) {
-                    const summary = item.parts.map((p, i) => partLabel.replace('%d', i + 1) + ' ' + pointLabel(p)).join(' · ');
+                    const summary = item.parts.map((p, i) => partLabel.replace('%d', i + 1) + ' ' + pointLabel(item, p)).join(' · ');
                     lead.push({...answerDocument(summary).content[0], worksheetPointSummary: item.parts});
                 }
                 notes.add(where + ' stays together as one printable response. Check its part scoring in verSHion.');

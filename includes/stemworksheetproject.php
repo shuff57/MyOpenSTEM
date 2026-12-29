@@ -101,6 +101,13 @@ function stemWorksheetContent(array $item): array {
     $clean = ['qid' => (int)($item['qid'] ?? 0), 'seed' => (int)($item['seed'] ?? 0),
         'title' => stemStudioText($item['title'] ?? '', 254), 'points' => $points, 'parts' => array_values($parts),
         'context' => $context, 'html' => $html, 'issue' => $issue, 'key' => rtrim(str_replace(["\r\n", "\r"], "\n", $key), "\n")];
+    if (isset($item['wholeScoreParts'])) {
+        $count = $item['wholeScoreParts'];
+        if ($parts || !is_int($count) || $count < 2 || $count > 100) {
+            throw new InvalidArgumentException(_('Invalid worksheet part count for a single score.'));
+        }
+        $clean['wholeScoreParts'] = $count;
+    }
     if ($diagram && str_contains($html, '<img')) $clean['diagram'] = $diagram;
     elseif (!$diagram && ($artwork = stemWorksheetArtwork($html))) $clean['diagram'] = $artwork;
     // A teacher-only list of accepted letter sets for each select-all part.
@@ -236,7 +243,8 @@ function stemWorksheetTeacherKey(array $form, bool $reviewPictures = false): str
     // Only a teacher exporter with a confirmation step can resolve a
     // caption that looks like a separator. It must check every letter
     // and caption against a single top-level list before asking.
-    if ($reviewPictures && count($form['parts']) <= 1 &&
+    $count = $form['wholeScoreParts'] ?? count($form['parts']);
+    if ($reviewPictures && $count <= 1 &&
         $xp->query('//*[@role="group" or @role="radiogroup"]')->length === 1) {
         $pictured = [];
         foreach ($xp->query('//*[@role="group"]/*[self::ol or self::ul]/li') as $i => $option) {
@@ -254,7 +262,7 @@ function stemWorksheetTeacherKey(array $form, bool $reviewPictures = false): str
             $part = (int)($match[1] ?: $match[2]) - 1;
         }
     }
-    $parts = stemWorksheetKeySections($key, $heading, count($form['parts']));
+    $parts = stemWorksheetKeySections($key, $heading, $count);
     if (!$parts) return $key;
     foreach ($parts as $part => $text) {
         if (isset($select[$part]) && empty($form['choiceSets'][$part]) && preg_match($ambiguous, $text)) {
@@ -285,6 +293,15 @@ function stemWorksheetOutput(array $sheet, string $output, int $version, bool $r
         $item = ['heading' => $question['heading'], 'space' => $question['space'], 'lines' => $question['lines'],
             'pageBreak' => $question['pageBreak'], 'points' => $form['points'], 'parts' => array_map('floatval', $form['parts']),
             'html' => $form['html'], 'context' => $form['context']];
+        if (isset($form['wholeScoreParts'])) $item['wholeScoreParts'] = $form['wholeScoreParts'];
+        // Flag equal shares rounded to four places for display only. Keep
+        // the saved numbers and the question total independent of the label.
+        $parts = $item['parts'];
+        if (count($parts) > 1 && min($parts) === max($parts) &&
+            round($item['points'] / count($parts), 4) === $parts[0] &&
+            abs(array_sum($parts) - $item['points']) > 1e-8) {
+            $item['roundedParts'] = true;
+        }
         // Used only to erase the original label during image composition.
         if (!empty($form['masks'])) $item['masks'] = $form['masks'];
         if ($key) $item['key'] = stemWorksheetTeacherKey($form, $output === 'vershion' && $reviewPictures);
