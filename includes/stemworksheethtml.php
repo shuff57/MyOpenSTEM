@@ -35,6 +35,7 @@ function stemWorksheetImagePath(string $url): ?string {
 function stemWorksheetHidden(DOMElement $node): bool {
     $styles = preg_replace('/\s+|\/\*.*?\*\//s', '', strtolower($node->getAttribute('style')));
     return $node->hasAttribute('hidden') || $node->hasAttribute('inert') ||
+        $node->tagName === 'input' && strtolower(trim($node->getAttribute('type'))) === 'hidden' ||
         $node->hasAttribute('popover') || strtolower(trim($node->getAttribute('aria-hidden'))) === 'true' ||
         in_array($node->tagName, ['details', 'dialog'], true) && !$node->hasAttribute('open') ||
         preg_match('/(?:^|;)(?:display:none|visibility:(?:hidden|collapse)|content-visibility:hidden|opacity:0*(?:\.0+)?%?(?:!important)?(?:;|$)|font-size:0(?:px|pt|em|%)?(?:!important)?(?:;|$)|color:(?:transparent|white\b|#fff(?:fff)?\b|rgba\([^\)]*,0\))|text-indent:-|clip:|clip-path:|(?:top|left):-\d{3,}|transform:scale\(0\))/', $styles) ||
@@ -64,7 +65,7 @@ function stemWorksheetSafeFormatting(DOMElement $node): bool {
             'overflow', 'overflow-x', 'overflow-y' => in_array($value, ['auto', 'visible', 'scroll'], true),
             'color' => in_array($value, ['black', '#000', '#000000', 'navy', 'blue', 'red', 'green', 'maroon', 'purple'], true),
             'background', 'background-color' => in_array($value, ['white', '#fff', '#ffffff', 'transparent'], true),
-            'font-size' => preg_match('/^(?:(?:[89]|\d\d)(?:px|pt)|[12](?:\.\d+)?(?:em|rem)|(?:[89]\d|1\d\d)%)$/D', $value),
+            'font-size' => preg_match('/^(?:(?:[89]|[1-9]\d)(?:px|pt)|[12](?:\.\d+)?(?:em|rem)|(?:[89]\d|1\d\d)%)$/D', $value),
             'opacity' => in_array($value, ['1', '100%'], true),
             'align', 'caption-side', 'text-align', 'font-weight', 'font-style', 'font-family', 'white-space', 'vertical-align',
             'list-style-type', 'list-style-position', 'border-collapse', 'border-spacing', 'float', 'clear',
@@ -116,6 +117,7 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
     // would turn aria-hidden, for example, into visible text.
     $doc = stemWorksheetDom($html);
     $xp = new DOMXPath($doc);
+    $native = in_array($origin, ['native', 'native-pie'], true);
     $class = 'contains(concat(" ", normalize-space(@class), " "), "%s")';
     // A question stylesheet can hide arbitrary answer-bearing nodes. Removing
     // the stylesheet alone would reveal them. Require a paper replacement.
@@ -139,15 +141,17 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
         if (!stemWorksheetSafeFormatting($node)) return stemWorksheetUnavailable();
     }
     if ($origin !== 'preview') {
-        foreach ($xp->query('//*[@data-pie]') as $node) {
-            if ($origin !== 'native' || $node->getAttribute('class') !== 'piechart' ||
+        $pies = $xp->query('//*[@data-pie]');
+        foreach ($pies as $node) {
+            if ($origin !== 'native-pie' || $pies->length !== 1 || $node->tagName !== 'div' || $node->hasChildNodes() ||
+                $node->getAttribute('class') !== 'piechart' || !$xp->query('parent::div[@class="studio-chart"]', $node)->length ||
                 !($table = stemWorksheetPie($node))) return stemWorksheetUnavailable();
             $node->parentNode->replaceChild($table, $node);
         }
     }
     // Converting an embed discards its source visibility attributes. Convert
     // only after removing hidden content and only for native engine output.
-    if ($origin === 'native') {
+    if ($native) {
         foreach ($xp->query('//embed[@script or @sscr]') as $embed) {
             if ($coordinatePlane && $xp->query('ancestor::*[' . sprintf($class, ' drawcanvas ') . ']', $embed)->length) continue;
             if (strtolower($embed->getAttribute('type')) !== 'image/svg+xml') continue;
@@ -159,14 +163,18 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
     // The native equation editor places a Preview button after its text input.
     // A paper response still has that input's blank and needs no button.
     foreach ($xp->query('//button[starts-with(@id, "pbtn")]') as $button) {
-        if (preg_match('/^pbtn(\d+)$/D', $button->getAttribute('id'), $match) &&
-            $xp->query('//input[@id="qn' . $match[1] . '"]')->length) $button->parentNode->removeChild($button);
+        if ($native && preg_match('/^pbtn(\d+)$/D', $button->getAttribute('id'), $match) &&
+            $xp->query('preceding-sibling::*[1][self::input and @id="qn' . $match[1] . '"]', $button)->length) {
+            $button->parentNode->removeChild($button);
+        }
     }
     foreach ($xp->query('//*[' . sprintf($class, ' drawcanvas ') . ']') as $element) {
         $background = $element->getElementsByTagName('img')->item(0);
-        if ($xp->query('.//iframe | .//object | .//audio | .//video | .//script | .//button', $element)->length ||
+        if ($xp->query('.//*[not(self::div or self::span or self::img or self::canvas or self::embed)]', $element)->length ||
+            $xp->query('.//text()[normalize-space()]', $element)->length ||
+            $element->getElementsByTagName('img')->length > 1 ||
             (!$coordinatePlane && $xp->query('.//embed', $element)->length) ||
-            ($origin === 'native' && !$background && !$coordinatePlane && !$blankGraph)) return stemWorksheetUnavailable();
+            ($native && !$background && !$coordinatePlane && !$blankGraph)) return stemWorksheetUnavailable();
         $image = $background && !$blankGraph && !$coordinatePlane ? $background->cloneNode(true) : $doc->createElement('img');
         if (!$image->hasAttribute('src')) {
             $image->setAttribute('src', $imasroot . ($coordinatePlane ? '/img/stem-worksheet-coordinates.svg' : '/img/stem-worksheet-grid.svg'));
@@ -181,6 +189,9 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
         $node->parentNode->replaceChild($warning, $node);
     }
     foreach ($xp->query('//button[@class="studio-label"]') as $label) {
+        if ($origin === 'file' || !$xp->query('ancestor::*[' . sprintf($class, ' studio-diagram ') . ']', $label)->length) {
+            return stemWorksheetUnavailable();
+        }
         $label->parentNode->replaceChild($doc->createTextNode(' ' . $label->textContent . ' '), $label);
     }
     foreach ($xp->query('//input | //select | //textarea | //button') as $element) {

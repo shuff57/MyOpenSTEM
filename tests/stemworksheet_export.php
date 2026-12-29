@@ -81,6 +81,9 @@ $blocked = static function (array $input, string $format): bool {
 foreach (['<style>.qscope1 .x {display:none}</style><b class="x">' . $private . '</b>',
     '<script>' . $private . '</script>', '<embed src="activity">', '<iframe></iframe>', '<canvas></canvas>',
     '<input type="button" value="' . $private . '">', '<div style="filter:opacity(0)">' . $private . '</div>',
+    '<span style="font-size:00px">' . $private . '</span>',
+    '<div class="drawcanvas"><img src="/img/quickscience/waves.png"><input type="button" value="' . $private . '"></div>',
+    '<input id="qn0"><button id="pbtn0">' . $private . '</button>',
     '<div class="studio-chart"><span class="sr-only private">' . $private . '</span><embed src="activity"></div>'] as $unprintable) {
     $case = $paper;
     $case['questions'][0]['html'] .= $unprintable;
@@ -179,4 +182,9 @@ verifyStudio(str_contains($display, 'worksheet-pie') && str_contains($display, '
     !str_contains($display, 'script') && !str_contains($display, 'data-pie'), 'Represent the native pie without a network script');
 verifyStudio(str_contains(stemStudioWorksheetHtml('<div class="piechart" data-pie="[]"></div>', origin: 'file'),
     'worksheet-unsupported'), 'Imported scripts cannot claim to be native chart data');
+$metadata = 'class="piechart" data-pie="' . htmlspecialchars(json_encode([[$private, 40], ['B', 60]]), ENT_QUOTES) . '"';
+verifyStudio(stemStudioWorksheetHtml('<input type="hidden" ' . $metadata . '>', origin: 'native') === '',
+    'Remove hidden inputs before looking at chart metadata');
+verifyStudio(str_contains(stemStudioWorksheetHtml('<div ' . $metadata . '></div>', origin: 'native'), 'worksheet-unsupported'),
+    'An unverified chart in directions cannot promote metadata to student text');
 echo ($checks - $initial) . " worksheet export checks passed\n";
