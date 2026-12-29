@@ -73,6 +73,8 @@ require_once __DIR__ . '/../assessment/interpret5.php';
 require_once __DIR__ . '/../assessment/macros.php';
 $settings = new class {
     public $single = false;
+    public $required = false;
+    public $scoreOnClear = false;
     public function getSetting($name) {
         return ['id' => 42, 'submitby' => 'by_question', 'showscores' => 'after', 'original_enddate' => 1000,
             'earlybonus' => [0, 0], 'retake_penalty' => ['penalty' => 0, 'n' => 1]][$name] ?? false;
@@ -95,6 +97,8 @@ $answer[0]=0
 $questions[1]=array("A","B","C")
 $answers[1]=array("X","Y","Z")
 $noshuffle[1]="all"'];
+        if ($this->scoreOnClear) $row['control'] .= "\n" . '$scoremethod[1]="submitblank"';
+        if ($this->required) $row['control'] .= "\n" . '$scoremethod["whole"]="allornothing"';
         if ($this->single) {
             $row['qtype'] = 'matching';
             $row['qtext'] = '$answerbox';
@@ -194,4 +198,73 @@ foreach ([false, true] as $prior) {
             "Unexpected matching tries or credit after $action");
     }
 }
+
+// A direct submit posts every row, even when only the numeric neighbor is scored.
+// Older players also list the cleared part for grading.
+// The same question's autosave queue is skipped, so the clear may still be pending.
+foreach ([false, true] as $prior) {
+    foreach ([[false, [0]], [true, [0]], [false, [0, 1]], [true, [0, 1]]] as [$saved, $submitted]) {
+        $tries = $prior ? [1 => [['stuans' => '0|1|2', 'raw' => 1, 'sub' => 0, 'time' => 2]]] : [];
+        $record = matchingRecord($settings, $tries);
+        $record->getQuestionHtml(0);
+        if (!$prior) {
+            $_POST = ['qn1001-0' => '0', 'qn1001-1' => '-', 'qn1001-2' => '-'];
+            $record->setAutoSave(107, 7, 0, 1);
+        }
+        $record->getQuestionHtml(0);
+        $_POST = ['qn1001-0' => '-', 'qn1001-1' => '-', 'qn1001-2' => '-'];
+        if ($saved) $record->setAutoSave(108, 8, 0, 1);
+        $_POST['qn1000'] = '0';
+        $submission = $record->addSubmission(109);
+        $record->scoreQuestion(0, 1000, $submission, $record->isSubmissionAllowed(0, 1, $submitted));
+        $out = $record->getQuestionHtml(0);
+        checkMatching($out['usedautosave'] === [] && substr_count($out['html'], 'value="-" selected="1"') === 3,
+            'A pending clear was lost on direct submission');
+        $_POST = [];
+        $record->scoreAutosaves($submission);
+        $record->regradeQuestion(1, 'last');
+        [$score, , $parts] = $record->getQuestionPartScores(0);
+        checkMatching($parts[0]['score'] == 1 && $parts[1]['try'] === (int)$prior && $score == ($prior ? 2 : 1),
+            'A pending clear used a try or changed credit');
+    }
+}
+
+// An older blank try may be posted untouched. Do not make it look like a new draft.
+$record = matchingRecord($settings, [1 => [['stuans' => '||', 'raw' => 0, 'sub' => 0, 'time' => 2]]]);
+$record->getQuestionHtml(0);
+$_POST = ['qn1000' => '0', 'qn1001-0' => '-', 'qn1001-1' => '-', 'qn1001-2' => '-'];
+$record->scoreQuestion(0, 1000, $record->addSubmission(109), [0 => true]);
+checkMatching(!$record->getAutoSaves(0), 'Untouched blank try created a draft');
+
+// The player must distinguish a configured blank from an ordinary matching clear.
+$settings->scoreOnClear = true;
+$record = matchingRecord($settings, [1 => [['stuans' => '0|1|2', 'raw' => 1, 'sub' => 0, 'time' => 2]]]);
+$out = $record->getQuestionHtml(0);
+checkMatching(!empty($out['jsparams'][1001]['scoreOnClear']) && !isset($out['jsparams'][1001]['submitblank']),
+    'Explicit blank grading must preserve the distinction between changed and untouched rows');
+$record->scoreQuestion(0, 1000, $record->addSubmission(109), [0 => true, 1 => true]);
+checkMatching($record->getQuestionPartScores(0)[2][1]['try'] === 2, 'Configured blank was skipped');
+// Returning to the initial blank doesn't submit this part, even when a changed
+// blank would be graded. Discard an interim autosave instead of finalizing it.
+$record = matchingRecord($settings);
+$record->getQuestionHtml(0);
+$_POST = ['qn1000' => '3', 'qn1001-0' => '0', 'qn1001-1' => '-', 'qn1001-2' => '-'];
+foreach ([0, 1] as $pn) $record->setAutoSave(107, 7, 0, $pn);
+$_POST['qn1000'] = '0';
+$_POST['qn1001-0'] = '-';
+$record->scoreQuestion(0, 1000, $record->addSubmission(109), [0 => true]);
+checkMatching($record->getQuestionHtml(0)['usedautosave'] === [], 'Cleared interim draft reappeared');
+$_POST = [];
+$record->scoreAutosaves();
+checkMatching($record->getQuestionPartScores(0)[2][1]['try'] === 0, 'Cleared interim draft was graded');
+$settings->scoreOnClear = false;
+
+// A whole-question grading rule requires a submission for every part.
+$settings->required = true;
+$record = matchingRecord($settings);
+$out = $record->getQuestionHtml(0);
+checkMatching(!empty($out['jsparams']['submitall']), 'Expected required submission');
+$_POST = ['qn1000' => '0', 'qn1001-0' => '-', 'qn1001-1' => '-', 'qn1001-2' => '-'];
+$record->scoreQuestion(0, 1000, $record->addSubmission(109), $record->isSubmissionAllowed(0, 1, [0, 1]));
+checkMatching($record->getQuestionPartScores(0)[2][1]['try'] === 1, 'Required blank was skipped');
 echo "Matching autosave passed\n";
