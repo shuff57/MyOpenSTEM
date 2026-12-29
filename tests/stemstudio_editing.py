@@ -463,6 +463,9 @@ def wording(browser, html):
         press = page.keyboard.press
         prompt = p(CARDS).first.locator('[data-prompt]')
         local, remote = 'Read a graph?', 'Read a graph.'
+        if width==390:
+            page.set_viewport_size({'width':390, 'height':410})
+            local, remote = ' '.join([local]*4), ' '.join([remote]*3)
         studio.document['questions'][0]['prompt'] = remote
         studio.revision += 1
         prompt.fill(local)
@@ -480,6 +483,8 @@ def wording(browser, html):
         selected = choices.locator(f'[value={keep}]')
         focused(page, choices.locator('[value=mine]'))
         if width==390:
+            expect(confirm).to_be_in_viewport(ratio=1)
+            expect(p('#studio-keep-editing')).to_be_in_viewport(ratio=1)
             selected.tap()
         else:
             press('Shift+Tab')

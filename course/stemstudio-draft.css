@@ -337,6 +337,16 @@
 
 @media (max-height: 450px) {
     #studio-question-nav { position: static; }
+    /* Keep both decision buttons in reach on a short screen. The dialog
+       can still scroll as a whole for long prompts or larger text. */
+    #studio-draft > dialog#studio-conflict { max-height: 96dvh; padding: .5rem .7rem; }
+    #studio-conflict h2 { font-size: 1.1rem; line-height: 1.25; margin: 0; }
+    #studio-conflict-note { font-size: .94rem; line-height: 1.3; margin-block: .25rem; }
+    #studio-conflict #studio-wording { font-size: .94rem; margin: 0; }
+    #studio-wording label { padding: .3rem .45rem; margin: .25rem 0; line-height: 1.3; }
+    #studio-conflict .studio-actions { gap: .35rem; margin: .25rem 0 0; }
+    #studio-conflict .studio-actions button { flex: 1 1 7rem; padding: .25rem; margin: 0; }
+    #studio-open-saved { font-size: .94rem; }
     #studio-save-warning { flex-wrap: nowrap; font-size: .85rem; line-height: 1.3; }
     #studio-draft-actions:has(#studio-save-warning:not([hidden])) #studio-sync { flex: 0 0 auto; }
     #studio-draft-actions:has(#studio-save-warning:not([hidden])) :is(#studio-save-draft:disabled,#studio-check:disabled) {
