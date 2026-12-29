@@ -5,6 +5,7 @@ starter fixtures are used. The draft and worksheet stay in the disposable DB.
 See docs/studio-integration.md for setup and cleanup.
 """
 import argparse
+from copy import deepcopy
 from hashlib import sha256
 import json
 import os
@@ -200,8 +201,15 @@ def print_view(page, out, key, image, description):
 
 def download(page, button, path):
     with page.expect_download(timeout=60000) as result:
-        page.locator('#studio-' + button).click()
+        action = page.locator('#studio-' + button)
+        if button == 'download':
+            with page.expect_response('**/stemstudio-api.php?*action=openWorksheet') as checked:
+                action.click()
+        else:
+            action.click()
     result.value.save_as(path)
+    if button == 'download':
+        assert checked.value.ok and checked.value.request.post_data_buffer == path.read_bytes()
     assert ('TEACHER' in result.value.suggested_filename) == (button != 'docx')
     wait_ready(page)
 
@@ -254,6 +262,59 @@ def edit_copy(page, out, original):
     expect(preview).to_have_attribute('src', original_src)
     download(page, 'download', out / 'undone.json')
     assert original == json.loads((out / 'undone.json').read_bytes())
+
+
+def check_pictures(page, out, saved):
+    """Use the existing uploaded fixture with its generator recipe removed."""
+    copy = deepcopy(saved)
+    copy['versionCount'] = 1
+    for row in copy['questions']:
+        row.pop('versions', None)
+    _, item, excluded = copy['questions']
+    upload = re.search(r'<img [^>]*src="/assessment/qimages/[^"]+"[^>]*>', item['html']).group()
+    item['diagram'] = {'alt': item['diagram']['alt']}
+    item['html'] += upload
+    excluded['html'] += '<img src="/img/studio/periodic-table.png">' * 2
+    assert not excluded['include']
+    file = {'format': 'myopenstem/worksheet', 'version': 2, 'worksheet': copy}
+    picker = page.locator('#studio-import')
+    review = page.get_by_label('I checked these pictures for visible answers.', exact=True)
+    rows = page.locator('#studio-sheet-items > li')
+
+    def open_copy(source):
+        page.once('dialog', lambda dialog: dialog.accept() if dialog.type == 'confirm' else dialog.dismiss())
+        return request(page, 'openWorksheet', lambda: picker.set_input_files(source))['worksheet']
+
+    open_copy({'name': 'review.json', 'mimeType': 'application/json', 'buffer': json.dumps(file).encode()})
+    expect(review).to_be_visible()
+    expect(review).not_to_be_checked()
+    for name in ('print', 'docx', 'vershion'):
+        expect(page.locator('#studio-' + name)).to_be_disabled()
+    expect(page.locator('#studio-key')).to_be_enabled()
+    review.check()
+    expect(page.locator('#studio-print')).to_be_enabled()
+    title = rows.nth(1).locator('.ws-item-name')
+    if title.get_attribute('aria-expanded') != 'true':
+        title.press('Enter')
+    rows.nth(1).get_by_role('textbox', name='Question text').evaluate("""editor => {
+        editor.querySelector('img').remove();
+        editor.dispatchEvent(new InputEvent('input', {bubbles:true}));
+    }""")
+    expect(review).not_to_be_checked()
+    expect(page.locator('#studio-print')).to_be_disabled()
+    backup = out / 'picture-check.worksheet.json'
+    download(page, 'download', backup)
+    restored = open_copy(backup)
+    assert any(f.get('stock') == 'periodic-table' for f in restored['figures'].values())
+    expect(review).to_be_visible()
+    expect(review).not_to_be_checked()
+    review.check()
+    expect(page.locator('#studio-print')).to_be_enabled()
+    rows.last.get_by_role('checkbox').first.check()
+    expect(page.locator('#studio-preview-state')).to_contain_text('answer labels enabled')
+    expect(page.locator('#studio-print')).to_be_disabled()
+    expect(page.locator('#studio-docx')).to_be_disabled()
+    expect(page.locator('#studio-download')).to_be_enabled()
 
 
 def exercise(page, origin, out):
@@ -323,6 +384,8 @@ def exercise(page, origin, out):
     assert first == json.loads((out / 'reopened.json').read_bytes()), 'Editable file changed on reopen'
     print('Student DOCX, separate teacher key, verSHion import and full editable round trip passed')
     edit_copy(page, out, first)
+    check_pictures(page, out, saved['document'])
+    print('Uploaded image review, independent private backup and restored stock label guard passed')
     other = page.context.new_page()
     unchanged = request(other, 'load', lambda: other.goto(page.url))
     assert all(unchanged[k] == loaded[k] for k in ('draft', 'worksheet'))
