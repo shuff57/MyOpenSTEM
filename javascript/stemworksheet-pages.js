@@ -84,6 +84,16 @@ export function formatPrompt(element, item) {
                 content.push(end);
                 end = end.nextSibling;
             }
+            const paragraphs = content.filter(n => n.nodeName === 'P');
+            if (paragraphs.length === 2 && /^\s*_{8,}\s*$/.test(paragraphs[1].textContent) &&
+                !paragraphs.some(p => p.querySelector('img, br, code'))) {
+                for (const p of paragraphs) {
+                    if (p === paragraphs[1]) p.prepend(' ');
+                    const children = [...p.childNodes];
+                    content.splice(content.indexOf(p), 1, ...children);
+                    p.replaceWith(...children);
+                }
+            }
             if (!end?.classList?.contains('afterquestion') ||
                 content.some(n => /^(IMG|DIV|TABLE|P|PRE|UL|OL)$/.test(n.nodeName)) ||
                 !/_{8,}\s*$/.test(content.map(n => n.textContent).join(''))) return;
@@ -111,7 +121,8 @@ export function formatPrompt(element, item) {
     const question = element.querySelector('.question') || element;
     if (item.lines > 0 && !item.parts.length && !question.querySelector('table td input, .studio-answer-pin')) {
         const last = question.lastChild;
-        if (last?.nodeType === 3 && /^\s*_{8,}\s*$/.test(last.textContent)) {
+        if ((last?.nodeType === 3 || last?.nodeName === 'P' && !last.children.length) &&
+            /^\s*_{8,}\s*$/.test(last.textContent)) {
             last.remove();
             while (question.lastChild && (question.lastChild.nodeName === 'BR' ||
                 question.lastChild.nodeType === 3 && !question.lastChild.textContent.trim())) question.lastChild.remove();

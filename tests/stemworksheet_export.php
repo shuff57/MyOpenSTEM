@@ -123,4 +123,43 @@ $atOnce['endingHtml'] = $atOnce['questions'][1]['html'];
 foreach (['print', 'docx', 'vershion'] as $format) {
     verifyStudio(stemWorksheetOutput($atOnce, $format, 1)['endingHtml'] !== '', 'Preserve closing directions');
 }
+// Use the existing synthetic Test Parrot package, including its two ordered
+// positions, embedded image, multipart weights and choice flags.
+$exchange = json_decode(json_encode($titledPackage), true);
+$bank = &$exchange['questionBanks'][0]['record'];
+$bank['generator'] = ['name' => 'MyOpenSTEM', 'version' => '3'];
+$bank['bank']['questions'][0]['allowMultiple'] = true;
+$paragraph = static fn(string $s) => $doc($s)['content'][0];
+$stem = &$bank['bank']['questions'][1]['stem']['content'];
+$stem[0]['worksheetSection'] = 'directions';
+$stem[1]['worksheetSection'] = 'heading';
+$stem[] = ['worksheetSection' => 'context'] + $paragraph('CONTEXT_MARK');
+$stem[] = ['worksheetSection' => 'ending'] + $paragraph('END_MARK');
+$stem[] = ['type' => 'code-block', 'content' => [
+    ['type' => 'text', 'text' => $literal], ['type' => 'hard-break'],
+    ['type' => 'text', 'text' => '    ' . $literal, 'marks' => ['inline-code']],
+]];
+$stem[] = ['type' => 'table', 'content' => [['type' => 'table-row', 'content' => [[
+    'type' => 'table-cell', 'header' => true, 'colspan' => 2, 'content' => [$paragraph('HEADER_MARK')],
+]]]]];
+$stem[] = ['type' => 'paragraph', 'content' => [['type' => 'display-math', 'source' => 'x']]];
+$exchange['exams'][0]['positions'][0] += ['workLines' => 7, 'space' => 'grid', 'pageBreak' => true];
+$roundtrip = vershionWorksheet($exchange);
+$item = $roundtrip['questions'][0];
+verifyStudio($roundtrip['directionsHtml'] !== '' && str_contains($roundtrip['endingHtml'], 'END_MARK') &&
+    str_contains($item['context'], 'CONTEXT_MARK') && $item['heading'] !== '', 'Restore separate rich directions and heading');
+verifyStudio(!str_contains($item['html'], 'CONTEXT_MARK') && !str_contains($item['html'], 'END_MARK'),
+    'Avoid printing both the directions and their portable fallback');
+verifyStudio($item['lines'] === 7 && $item['space'] === 'grid' && $item['pageBreak'], 'Keep the exam position layout');
+verifyStudio(str_contains($item['html'], "\n    " . $literal) && str_contains($item['html'], '<th colspan="2">') &&
+    str_contains($item['html'], '\[x\]'), 'Keep code whitespace, table headers and display math');
+verifyStudio(str_contains($roundtrip['questions'][1]['html'], 'role="group"'), 'Remember the multiple-select control');
+$stem[] = ['type' => 'unknown-interactive'];
+try {
+    vershionWorksheet($exchange);
+    verifyStudio(false, 'An unknown document block was omitted');
+} catch (InvalidArgumentException $e) {
+    verifyStudio(str_contains($e->getMessage(), 'cannot be printed'), 'Explain unsupported package content');
+}
+unset($stem, $bank);
 echo ($checks - $initial) . " worksheet export checks passed\n";
