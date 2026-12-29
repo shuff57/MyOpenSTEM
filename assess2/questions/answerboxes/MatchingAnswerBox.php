@@ -259,6 +259,12 @@ class MatchingAnswerBox implements AnswerBox
             }
         }
 
+        // Preserve grading an explicit clear without forcing untouched rows
+        // into every submission of a neighboring part.
+        if ($multi && getOptionVal($options, 'scoremethod', true, $partnum) === 'submitblank') {
+            $this->jsParams['scoreOnClear'] = true;
+        }
+
         // Done!
         $this->answerBox = $out;
         $this->entryTip = $tip;

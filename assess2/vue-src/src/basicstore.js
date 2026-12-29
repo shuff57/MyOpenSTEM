@@ -758,6 +758,21 @@ export const actions = {
     if (store.autosaveQueue[qn].indexOf(partnum) === -1) {
       store.autosaveQueue[qn].push(partnum);
     }
+    // A quiz counts queued answers immediately. Still queue a cleared draft
+    // for saving, but don't count it as an answer before or after that save.
+    const question = store.assessInfo.questions?.[qn];
+    const ref = (Number(qn) + 1) * 1000 + partnum;
+    const params = question?.jsparams?.[ref];
+    if (question?.parts_entered && params?.qtype === 'matching' && !question.parts?.[partnum]?.try) {
+      const rows = document.querySelectorAll(`#questionwrap${qn} select[name^="qn${ref}-"]`);
+      question.blankMatches ||= {};
+      question.blankMatches[partnum] = rows.length > 0 && Array.from(rows).every(row =>
+        row.value === '-' && (!params.scoreOnClear || actions.getInitValue(qn, row.name) === '-')
+      );
+      if (question.blankMatches[partnum]) {
+        question.parts_entered = question.parts_entered.filter(pn => pn !== partnum);
+      }
+    }
     store.autosaveTimeactive[qn] = timeactive;
     this.ensureAutosave();
   },
@@ -853,11 +868,10 @@ export const actions = {
         store.assessInfo.swgen = store.work['gen'];
         continue;
       }
-      for (const k in store.autosaveQueue[qn]) {
-        if (store.assessInfo.questions[parseInt(qn)].hasOwnProperty('parts_entered')) {
-          if (store.assessInfo.questions[parseInt(qn)].parts_entered.indexOf(store.autosaveQueue[qn][k]) === -1) {
-            store.assessInfo.questions[parseInt(qn)].parts_entered.push(store.autosaveQueue[qn][k]);
-          }
+      const question = store.assessInfo.questions[qn];
+      for (const pn of store.autosaveQueue[qn]) {
+        if (question.parts_entered && !question.blankMatches?.[pn] && !question.parts_entered.includes(pn)) {
+          question.parts_entered.push(pn);
         }
       }
     }
@@ -1265,6 +1279,7 @@ export const actions = {
         }
       }
       var regex = new RegExp('^(qn|tc|qs)(' + qn + '\\b|' + (qn * 1 + 1) + '\\d{3})');
+      const matches = {};
       const questionSelector = '#questionwrap' + qn + (forSubmission ? '' : ':not([data-readonly-question])');
       window.$(questionSelector).find('input,select,textarea').each(function (i, el) {
         if ((m = el.name.match(regex)) !== null) {
@@ -1284,6 +1299,16 @@ export const actions = {
             ) {
               thisChanged = true;
             }
+          }
+          // Matching rows share a try. Clearing one row changes a partial answer,
+          // but clearing the last choice only updates the draft. Required blanks
+          // are added separately below.
+          const params = store.assessInfo.questions[qn].jsparams?.[m[2]];
+          if (el.type === 'select-one' && m[2] >= 1000 && params?.qtype === 'matching' && !params.scoreOnClear) {
+            const group = matches[m[2]] ||= { changed: false, answered: false };
+            group.changed ||= thisChanged;
+            group.answered ||= el.value !== '-';
+            thisChanged = group.changed && group.answered;
           }
           if (thisChanged) {
             if (!changed.hasOwnProperty(qn)) {

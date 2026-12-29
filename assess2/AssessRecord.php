@@ -2899,8 +2899,23 @@ class AssessRecord
       $parts_to_score = true;
     }
 
-    //foreach ($rawparts as $k=>$v) {
+    // A direct submit skips the entire question's pending autosaves. Older
+    // players also list a cleared match for grading. Preserve the clear in
+    // either case, except when the question requires scoring all parts.
+    $independentParts = is_array($parts_to_score) && !$processed_stuans &&
+      empty($scoreResult['scoreMethod']) && $scoreQuestionParams->getQuestionData()['qtype'] === 'multipart';
     foreach ($partla as $k=>$v) {
+      if ($independentParts && $this->isMatchingClear($qn, $k, $scoreQuestionParams)) {
+        $tries = $qver['tries'][$k] ?? [];
+        $saved = $this->getAutoSaves($qn);
+        // An old blank try or a previously saved clear can be posted untouched.
+        if (empty($saved['clearedMatching'][$k]) &&
+            (isset($saved['stuans'][$k]) || trim(end($tries)['stuans'] ?? '', '|') !== '') &&
+            $this->isSubmissionAllowed($qn, $qver['qid'], [$k])[$k]) {
+          $this->setAutoSave($this->now, $timeactive, $qn, $k);
+        }
+        continue;
+      }
       if ($parts_to_score === true || !empty($parts_to_score[$k])) {
         $data[$k] = array(
           'sub' => $submission,
@@ -2940,6 +2955,25 @@ class AssessRecord
     } else {
         return [];
     }
+  }
+
+  private function isMatchingClear($qn, $pn, ScoreQuestionParams $params) {
+    $ref = ($qn + 1) * 1000 + $pn;
+    if (($_POST["qn$ref-0"] ?? null) !== '-') { return false; }
+    $options = $params->getVarsForScorePart();
+    if (($options['anstypes'][$pn] ?? '') !== 'matching' ||
+        (!empty($params->getPartsToScore()[$pn]) && getOptionVal($options, 'scoremethod', true, $pn) === 'submitblank')) {
+      return false;
+    }
+    $rows = $_SESSION['choicemap'][$this->curAid][$ref][0] ?? null;
+    $questions = getOptionVal($options, 'questions', true, $pn, 2);
+    if (!is_array($rows) || !is_array($questions) || count($rows) !== count($questions)) {
+      return false;
+    }
+    foreach (array_keys($rows) as $row) {
+      if (($_POST["qn$ref-$row"] ?? null) !== '-') { return false; }
+    }
+    return true;
   }
 
   /**
