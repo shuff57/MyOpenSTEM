@@ -165,7 +165,7 @@ function piePicture(table, where) {
 
 // Called only with a validated copy, never the live editor state. Student
 // documents use data URLs. Teacher projects deduplicate by content hash.
-export async function resolveMedia(sheet, portable = false, exchange = false) {
+export async function resolveMedia(sheet, portable = false, exchange = false, imageUses = new Map()) {
     const cache = new Map();
     const figures = {};
     async function embed(figure) {
@@ -186,9 +186,21 @@ export async function resolveMedia(sheet, portable = false, exchange = false) {
             }
             let image = cache.get(src);
             const pins = (!portable || exchange) && img.parentElement ? answerPins(img.parentElement, where) : [];
+            if (!portable || exchange) {
+                // Compare decoded pixels, including a photo reused through
+                // different local paths, attachments or worksheet versions.
+                const layout = JSON.stringify(pins);
+                const prior = imageUses.get(image.data);
+                if (prior && prior.layout !== layout) {
+                    throw new Error('The same picture in ' + prior.where + ' and ' + where +
+                        ' has different answer positions. Use the same positions or print the copies separately to keep covered labels hidden.');
+                }
+                imageUses.set(image.data, {layout, where});
+            }
             if (pins.length) {
                 image = await markedPicture(image, pins, where);
-                img.alt += pinDescription(pins);
+                // Descriptions of the original may name a now-covered label.
+                img.alt = (img.classList.contains('worksheet-punnett') ? 'Two by two Punnett square.' : 'Diagram.') + pinDescription(pins);
                 img.className = 'worksheet-pinned';
                 img.dataset.answerSpaces = pins.length;
                 img.parentElement.querySelectorAll(':scope > .studio-answer-pin').forEach(el => el.remove());

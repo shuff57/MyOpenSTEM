@@ -82,12 +82,12 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         viewport.scrollTo(0, 0);
     }
 
-    async function output(format, which = version) {
+    async function output(format, which = version, imageUses) {
         const body = {worksheet: sheet, output: format, version: which};
         requireSize(body);
         const {worksheet} = await api('checkWorksheet', body);
         if (!worksheet?.questions) throw new Error('Could not verify this worksheet.');
-        return resolveMedia(worksheet, format === 'json' || format === 'vershion', format === 'vershion');
+        return resolveMedia(worksheet, format === 'json' || format === 'vershion', format === 'vershion', imageUses);
     }
 
     async function preview(request) {
@@ -472,7 +472,8 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                     const all = sheet.versionCount > 1 && byId('sheet-all-versions').checked;
                     const sheets = [];
                     if (all) {
-                        for (let i = 0; i < sheet.versionCount; i++) sheets.push(await output(format, i));
+                        const imageUses = new Map();
+                        for (let i = 0; i < sheet.versionCount; i++) sheets.push(await output(format, i, imageUses));
                     } else sheets.push(await output(format));
                     await renderPages(popup.document, sheets, root.dataset.root, {key: format === 'key', popup: true});
                     return format === 'key' ? 'Separate teacher key opened.' : 'Student print view opened.';

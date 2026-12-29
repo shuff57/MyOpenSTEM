@@ -15,6 +15,14 @@ verifyStudio(stemWorksheetAnswer(['<br/>' . $picture . '<br/>CC'], '', str_repla
     'Part 1. ' . _('Teacher review'), 'Do not infer an answer letter when two pictures look the same');
 verifyStudio(stemWorksheetAnswer(['B: ' . $picture], '', str_replace('role="group"', 'role="radiogroup"', $options)) ===
     'Part 1. B: [Figure]', 'Use the supplied letter for a matching picture');
+verifyStudio(stemWorksheetAnswer(['B: ' . $picture], '', str_replace(['role="group"', 'AA'],
+    ['role="radiogroup"', 'B: ' . $picture], $options)) === 'Part 1. B: [Figure]',
+    'An explicit letter takes priority over an option containing the letter itself');
+foreach (['role="button"', 'tabindex="0"', 'onclick="void(0)"'] as $attrs) {
+    $markup = '<div class="drawcanvas" ' . $attrs . '><img src="/img/quickscience/waves.png"></div>';
+    verifyStudio(str_contains(stemStudioWorksheetHtml($markup, origin: 'native'), 'worksheet-unsupported'),
+        'Do not replace a control that uses a drawing wrapper');
+}
 $draft = ['title' => 'Fixture', 'reviewNotes' => $private, 'questions' => [
     ['title' => $private] + $wave, $chemistry, $blank, ['rubric' => $private] + $essay,
 ]];

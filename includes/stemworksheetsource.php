@@ -29,10 +29,12 @@ function stemWorksheetPictureKey(DOMXPath $xp, int $index, string $answer): ?str
     foreach ($rows as $row) {
         $key = $signature($row);
         $matches = $key === null ? [] : array_keys($labels, $key, true);
-        if (!$matches && preg_match('/^([A-Z]):\s*(.*)$/s', $row, $letter)) {
+        // The engine prefixes a single-choice key with its printed letter.
+        // A different option may itself begin with that same literal text.
+        if ((!$multiple || !$matches) && preg_match('/^([A-Z]):\s*(.*)$/s', $row, $letter)) {
             $key = $signature($letter[2]);
             $option = ord($letter[1]) - 65;
-            if ($key !== null && ($labels[$option] ?? null) === $key) $matches = [$option];
+            $matches = $key !== null && ($labels[$option] ?? null) === $key ? [$option] : [];
         }
         if (count($matches) !== 1 || $key === [[], '']) return _('Teacher review');
         $keys[] = rtrim(chr(65 + $matches[0]) . ': ' . ($key[0] ? '[Figure] ' : '') . $key[1]);

@@ -202,7 +202,11 @@ def assert_pins(page):
     assert len(images['files']) == 1 and images['files'] != images['raw']
     assert 'studio-answer-pin' not in images['output'] and images['publicData'] in images['output']
     assert '79% across' in images['output']
+    assert 'capital T' not in images['output'] and 'lowercase t' not in images['output']
     assert 'overlap' in exchange(page, data(47)['vershion'])['error']
+    disclosed = item['vershion']
+    disclosed['directionsHtml'] = '<img src="/img/quickscience/punnett-square.png">'
+    assert 'different answer positions' in exchange(page, disclosed)['error']
 
 
 def assert_documents(page):
