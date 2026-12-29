@@ -2,7 +2,8 @@
 $issueEsc = [Sanitize::class, 'encodeStringForDisplay'];
 $issueHints = ['bug' => _('Something stopped working'), 'quirk' => _('Something feels confusing'), 'improve' => _('Something could work better')];
 ?>
-<form class="stem-issue-form" method="post" action="<?= $issueEsc($imasroot . '/issues.php') ?>">
+<?php // the dialog sends without leaving the page, so the site's submit-only-once guard stays off it ?>
+<form class="stem-issue-form<?= $stemIssueUseDialog ? ' nolimit' : '' ?>" method="post" action="<?= $issueEsc($imasroot . '/issues.php') ?>">
     <input type="hidden" name="action" value="submit">
     <input type="hidden" name="issue_token" value="<?= $issueEsc(stemIssueToken()) ?>">
     <input type="hidden" name="submission_key" value="<?= $issueEsc($stemIssueForm['key']) ?>">

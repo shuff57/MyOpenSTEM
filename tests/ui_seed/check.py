@@ -274,12 +274,18 @@ def check_report_dialog_leaves_page_forms_alone(browser):
     try:
         context, page = open_page(browser, "phone", "rrivera")
         go(page, "/course/report-recentchg.php?cid=1")
+        alerts = []
+        page.on("dialog", lambda alert: (alerts.append(alert.message), alert.dismiss()))
         page.locator("details.stem-menu > summary").click()
-        page.locator("details.stem-menu [data-stem-issue-open]").click()
-        page.locator("#stem-issue-title").fill("Test report")
-        page.locator("#stem-issue-description").fill("Sent from the recent changes page.")
-        page.locator("#stem-issue-dialog [type=submit]").click()
-        page.locator("#stem-issue-dialog [data-stem-issue-sent]").wait_for(timeout=10000)
+        for report in ("Test report", "Second report"):  # a second one is not told it was already submitted
+            page.locator("details.stem-menu [data-stem-issue-open]").click()
+            page.locator("#stem-issue-dialog input[name=kind]").first.check()
+            page.locator("#stem-issue-title").fill(report)
+            page.locator("#stem-issue-description").fill("Sent from the recent changes page.")
+            page.locator("#stem-issue-dialog [type=submit]").click()
+            page.locator("#stem-issue-dialog [data-stem-issue-sent]").wait_for(timeout=10000)
+            page.locator("#stem-issue-dialog button[data-stem-issue-close]:visible").last.click()
+        assert not alerts, alerts
         context.close()
     finally:
         restore()
