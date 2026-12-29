@@ -41,7 +41,7 @@ function numberedKeys(key, partLabel) {
     return matches.map((match, i) => key.slice(match.index + match[0].length, matches[i + 1]?.index).replace(/[\n\r]+$/, ''));
 }
 
-function choiceRecord(group, key, id, write) {
+function choiceRecord(group, key, id, write, sets) {
     if (!key || key === 'Teacher review') return null;
     const multiple = group.getAttribute('role') === 'group';
     const lists = group.querySelectorAll(':scope > ol, :scope > ul');
@@ -54,16 +54,18 @@ function choiceRecord(group, key, id, write) {
     const rows = multiple ? key.split('\n') : [key];
     // A structured verSHion choice stores one correct set. Preserve every
     // alternative in a written-response key, including older unmarked keys.
-    if (rows.length > 1 && rows.some(row => /^(?:or|— .+ —)$/.test(row.trim()))) return null;
-    for (const row of rows) {
+    if (sets && (!multiple || sets.length !== 1 || sets[0].length !== rows.length)) return null;
+    if (!sets && rows.length > 1 && rows.some(row => /^(?:or|— .+ —)$/i.test(row.trim()))) return null;
+    for (const [position, row] of rows.entries()) {
         if (multiple && !hasPictures && !row.trim()) continue;
         const match = /^([A-Z]):\s*([\s\S]*)$/.exec(row);
+        if (sets && (!match || match[1] !== sets[0][position])) return null;
         if (multiple && hasPictures && !match) return null;
         // Older select-all keys stored literal text. If the complete line is
         // an option too, its letter could falsely identify a different one.
         const literal = labels.indexOf(normalized(row));
         const index = match ? match[1].charCodeAt(0) - 65 : literal;
-        if (multiple && match && literal >= 0) {
+        if (multiple && !sets && match && literal >= 0) {
             if (hasPictures || labels[index] === normalized(match[2]) || labels.lastIndexOf(normalized(row)) !== literal) return null;
             correct.add(literal);
             continue;
@@ -124,13 +126,13 @@ function inFlowBlank(stem, key) {
     return true;
 }
 
-function answerRecord(fragment, key, id, write, notes, where, part = false) {
+function answerRecord(fragment, key, id, write, notes, where, part = false, sets) {
     const groups = fragment.querySelectorAll(groupSelector);
     let structured;
     if (groups.length === 1) {
         const group = groups[0];
         structured = group.querySelector('.match') ? !part && matchingRecord(group, key, id, write) :
-            choiceRecord(group, key, id, write);
+            choiceRecord(group, key, id, write, sets);
         if (structured) {
             // Keep column headings and any other prose around the lists.
             const selector = structured.type === 'matching' ? '.match > ol, .matchans' : ':scope > ol, :scope > ul';
@@ -206,7 +208,7 @@ export async function vershionPackage(sheet, partLabel = 'Part %d') {
         let question;
         if (split && !split.parts.some(part => part.querySelector('img'))) {
             const parts = split.parts.map((part, i) => {
-                const record = answerRecord(part, keys[i] || '', item.id + '-part-' + (i + 1), write, notes, where, true);
+                const record = answerRecord(part, keys[i] || '', item.id + '-part-' + (i + 1), write, notes, where, true, item.choiceSets?.[i]);
                 if (item.parts.length) {
                     record.points = item.parts[i];
                     record.stem.content.unshift({...answerDocument(pointLabel(record.points)).content[0], worksheetPartPoints: true});
@@ -215,7 +217,7 @@ export async function vershionPackage(sheet, partLabel = 'Part %d') {
             });
             question = {id: item.id, type: 'multipart', stem: write(split.intro), parts};
         } else {
-            question = answerRecord(body, key, item.id, write, notes, where);
+            question = answerRecord(body, key, item.id, write, notes, where, false, item.choiceSets?.[0]);
             if (count > 1) {
                 if (item.parts.length) {
                     const summary = item.parts.map((p, i) => partLabel.replace('%d', i + 1) + ' ' + pointLabel(p)).join(' · ');

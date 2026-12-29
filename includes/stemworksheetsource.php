@@ -5,7 +5,8 @@
 // Select-all supplies literal option text, even when the text starts with
 // "A: ". Resolve the printed index before flattening the answer. Include image
 // sources in the comparison, since some options have no text at all.
-function stemWorksheetChoiceKey(DOMXPath $xp, int $index, string $answer, bool $custom): ?string {
+function stemWorksheetChoiceKey(DOMXPath $xp, int $index, string $answer, bool $custom,
+    array $params = [], ?array &$sets = null): ?string {
     $id = 1000 + $index;
     $selector = $index === 0 ? '@id="qnwrap0" or @id="qnwrap1000"' : '@id="qnwrap' . $id . '"';
     $groups = $xp->query('//*[' . $selector . '][@role="group" or @role="radiogroup"][.//img or .//input[@type="checkbox"]]');
@@ -30,6 +31,35 @@ function stemWorksheetChoiceKey(DOMXPath $xp, int $index, string $answer, bool $
     $labels = [];
     foreach ($options as $label) $labels[] = $signature($label->ownerDocument->saveHTML($label));
     $multiple = $group->getAttribute('role') === 'group';
+    // Native print data includes the actual selected indices and the shuffled
+    // order. The displayed HTML alone cannot distinguish an option called
+    // "<em>or</em>" from the separator between two acceptable sets.
+    $native = $params[(int)substr($group->getAttribute('id'), 6)] ?? [];
+    if ($multiple && !$custom && ($native['qtype'] ?? '') === 'multans') {
+        $order = $native['livepoll_randkeys'] ?? [];
+        $selected = $native['livepoll_ans'] ?? '';
+        if (!is_array($order) || count($order) !== count($labels) || !is_scalar($selected) || trim($answer) === '') {
+            return _('Teacher review');
+        }
+        $order = array_map('strval', $order);
+        $keys = $choices = [];
+        foreach (explode(' or ', (string)$selected) as $set) {
+            if ($keys) $keys[] = '— ' . _('or') . ' —';
+            $letters = '';
+            foreach (explode(',', $set) as $original) {
+                $position = array_search(trim($original), $order, true);
+                if ($position === false || empty($labels[$position]) || $labels[$position] === [[], '']) return _('Teacher review');
+                $letter = chr(65 + $position);
+                if (str_contains($letters, $letter)) return _('Teacher review');
+                $letters .= $letter;
+                [$images, $text] = $labels[$position];
+                $keys[] = rtrim($letter . ': ' . ($images ? '[Figure] ' : '') . $text);
+            }
+            $choices[] = $letters;
+        }
+        $sets = $choices;
+        return implode("\n", $keys);
+    }
     $rows = $multiple ? preg_split('~<br\s*/?>~i', preg_replace('~^\s*<br\s*/?>~i', '', $answer)) : [$answer];
     $keys = [];
     foreach ($rows as $position => $row) {
@@ -62,7 +92,8 @@ function stemWorksheetChoiceKey(DOMXPath $xp, int $index, string $answer, bool $
     return rtrim(implode("\n", $keys));
 }
 
-function stemWorksheetAnswer(array $answers, string $control, string $prompt = '', string $otherCode = ''): string {
+function stemWorksheetAnswer(array $answers, string $control, string $prompt = '', string $otherCode = '',
+    array $params = [], ?array &$choiceSets = null): string {
     if (str_contains($control, '$grid = "-10,10,-10,10,1,1,440,440"') &&
         preg_match('/^\$answers = (\[.*\])$/m', $control, $match)) {
         $objects = json_decode($match[1], true);
@@ -80,7 +111,9 @@ function stemWorksheetAnswer(array $answers, string $control, string $prompt = '
     foreach (array_values($answers) as $i => $answer) {
         if (is_array($answer)) $answer = implode(' / ', array_filter($answer, 'is_scalar'));
         $text = is_scalar($answer) ? (string)$answer : '';
-        $choiceKey = $choices ? stemWorksheetChoiceKey($choices, $i, $text, $custom) : null;
+        $sets = null;
+        $choiceKey = $choices ? stemWorksheetChoiceKey($choices, $i, $text, $custom, $params, $sets) : null;
+        if ($sets) $choiceSets[$i] = $sets;
         if ($choiceKey !== null || preg_match('~<img\b~i', $text)) {
             $parts[] = sprintf(_('Part %d'), $i + 1) . '. ' . ($choiceKey ?? _('Teacher review'));
             continue;
@@ -154,9 +187,11 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
     }
     if (str_contains($html, 'worksheet-missing-figure')) $issue = 'figure';
     if (trim(str_replace('_', '', stemStudioPlain($html))) === '' && !str_contains($html, '<img')) $issue = 'preview';
-    return ['html' => $html, 'parts' => $parts, 'points' => $points, 'issue' => $issue,
-        'key' => $issue || !empty($key['errors']) ? '' : stemWorksheetAnswer((array)($key['jsparams']['ans'] ?? []),
-            $control, $raw, ($source['qcontrol'] ?? '') . "\n" . ($source['answer'] ?? '')),
+    $choiceSets = [];
+    $answer = $issue || !empty($key['errors']) ? '' : stemWorksheetAnswer((array)($key['jsparams']['ans'] ?? []),
+        $control, $raw, ($source['qcontrol'] ?? '') . "\n" . ($source['answer'] ?? ''), $key['jsparams'] ?? [], $choiceSets);
+    return ['html' => $html, 'parts' => $parts, 'points' => $points, 'issue' => $issue, 'key' => $answer,
+        ...($choiceSets ? ['choiceSets' => $choiceSets] : []),
         'lines' => match ($type) {
             'essay' => 6, 'choices', 'multans', 'matching', 'draw', 'string' => 0,
             'multipart', 'conditional' => 0,

@@ -22,13 +22,24 @@ verifyStudio(stemWorksheetAnswer(['<br/>A: AA<br/>CC'], '', $checkboxes) === "Pa
 verifyStudio(stemWorksheetAnswer(['A: AA'], '$showanswer = $questions[1]', $checkboxes) === 'Part 1. ' . _('Teacher review'),
     'Do not guess between a literal checkbox label and a custom key with the same prefix');
 // Exercise the native answer box with the same structural labels as above.
-foreach ([['CC', '0 or 1'], ['or', '0 or 1'], ['or', '2'], ['A: AA', '2']] as [$last, $set]) {
+foreach ([['CC', '0 or 1'], ['or', '0 or 1'], ['or', '2'], ['A: AA', '2'], ['<em>or</em>', '0,2,1']] as [$last, $set]) {
     $control = '$questions = array("AA","BB","' . $last . '")' . "\n" .
         '$noshuffle = "all"' . "\n" . '$answers = "' . $set . '"';
     $native = stemWorksheetRenderItem($DBH, ['type' => 'multans', 'description' => 'Fixture', 'control' => $control,
         'text' => '$answerbox'], 7, 0, true, 1);
-    $expected = $set === '2' ? 'C: ' . $last : "A: AA\n— " . _('or') . " —\nB: BB";
+    [$expected, $sets] = match ($set) {
+        '2' => ['C: ' . $last, ['C']],
+        '0,2,1' => ["A: AA\nC: or\nB: BB", ['ACB']],
+        default => ["A: AA\n— " . _('or') . " —\nB: BB", ['A', 'B']]
+    };
     verifyStudio($native['key'] === 'Part 1. ' . $expected, 'Separate alternatives from literal checkbox labels');
+    $saved = stemStudioValidateWorksheet(['title' => 'Fixture', 'questions' => [['id' => str_repeat('a', 16)] + $native]]);
+    verifyStudio($saved['questions'][0]['choiceSets'] === [$sets] &&
+        stemWorksheetOutput($saved, 'vershion', 0)['questions'][0]['choiceSets'] === [$sets],
+        'Preserve native checkbox sets through a private worksheet reopen');
+    verifyStudio(stemWorksheetOutput($saved, 'key', 0)['questions'][0]['key'] === $native['key'] &&
+        !isset(stemWorksheetOutput($saved, 'print', 0)['questions'][0]['choiceSets']) &&
+        !isset(stemWorksheetOutput($saved, 'docx', 0)['questions'][0]['choiceSets']), 'Only private copies receive checkbox sets');
 }
 verifyStudio(stemWorksheetAnswer(['<br/>' . $picture . '<br/>CC'], '', $options) === "Part 1. B: [Figure]\nC: CC",
     'A picture-only answer keeps its letter before the key becomes plain text');

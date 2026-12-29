@@ -371,6 +371,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                 const p = node('p', text);
                 data.html = p.outerHTML.replaceAll('\n', '<br>');
                 data.key = '';
+                delete data.choiceSets;
                 data.issue = '';
                 delete data.diagram;
                 item.lines ||= 2;
@@ -378,6 +379,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
             });
         } else {
             editPrompt(parent, data, 'html', 'Question text', () => {
+                delete data.choiceSets;
                 label.textContent = shortText(data);
                 change();
             });
@@ -385,7 +387,11 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                 where: 'question ' + (index + 1), change, update: (changes, dialog) => updatePicture(index, changes, dialog)});
             const answer = node('details', null, parent);
             node('summary', 'Teacher key', answer);
-            field(answer, 'Answer for this version', data.key, value => { data.key = value; remember(); }, {rows: 3}).maxLength = 10000;
+            field(answer, 'Answer for this version', data.key, value => {
+                data.key = value;
+                delete data.choiceSets;
+                remember();
+            }, {rows: 3}).maxLength = 10000;
         }
         const actions = node('div', null, parent);
         actions.className = 'ws-actions';
@@ -553,7 +559,7 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
                 download(jsonFile(file), fileName + ' - TEACHER.worksheet.json');
                 return 'Editable teacher worksheet downloaded. Keep it private.';
             }
-            const {vershionPackage} = await import('./stemstudio-vershion.js?v=12');
+            const {vershionPackage} = await import('./stemstudio-vershion.js?v=13');
             const {file, notes} = await vershionPackage(project, root.dataset.worksheetPartLabel);
             requireSize(file);
             download(jsonFile(file), fileName + ' - TEACHER.parrot.json');

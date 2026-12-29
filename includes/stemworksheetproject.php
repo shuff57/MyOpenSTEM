@@ -103,6 +103,23 @@ function stemWorksheetContent(array $item): array {
         'context' => $context, 'html' => $html, 'issue' => $issue, 'key' => rtrim(str_replace(["\r\n", "\r"], "\n", $key), "\n")];
     if ($diagram && str_contains($html, '<img')) $clean['diagram'] = $diagram;
     elseif (!$diagram && ($artwork = stemWorksheetArtwork($html))) $clean['diagram'] = $artwork;
+    // A teacher-only list of accepted letter sets for each select-all part.
+    // Keep the printed key editable. The exporter checks both against the
+    // current choices before transferring any machine-readable selection.
+    $choiceSets = $item['choiceSets'] ?? [];
+    if (!is_array($choiceSets)) throw new InvalidArgumentException(_('Check the worksheet answer choices.'));
+    foreach ($choiceSets as $part => $sets) {
+        if (!is_int($part) || $part < 0 || $part >= 100 || !is_array($sets) || !array_is_list($sets) || !$sets) {
+            throw new InvalidArgumentException(_('Check the worksheet answer choices.'));
+        }
+        foreach ($sets as $letters) {
+            if (!is_string($letters) || !preg_match('/^[A-Z]{1,26}$/D', $letters) ||
+                count(array_unique(str_split($letters))) !== strlen($letters)) {
+                throw new InvalidArgumentException(_('Check the worksheet answer choices.'));
+            }
+        }
+        $clean['choiceSets'][$part] = $sets;
+    }
     $masks = stemWorksheetMasks($html, $item['masks'] ?? null);
     if ($masks) $clean['masks'] = $masks;
     return $clean;
@@ -193,8 +210,17 @@ function stemWorksheetOutput(array $sheet, string $output, int $version): array 
             'html' => $form['html'], 'context' => $form['context']];
         // Used only to erase the original label during image composition.
         if (!empty($form['masks'])) $item['masks'] = $form['masks'];
-        if ($key) $item['key'] = $form['key'];
+        if ($key) {
+            $item['key'] = $form['key'];
+            // An older snapshot could encode a separator as a selected
+            // option. Leave the editable original intact for comparison.
+            if (empty($form['choiceSets']) && str_contains($form['html'], 'role="group"') &&
+                preg_match('/\n[A-Z]:\h*(?:or|' . preg_quote(_('or'), '/') . ')\h*\n/i', $item['key'])) {
+                $item['key'] = _('Teacher review');
+            }
+        }
         if ($output === 'vershion') {
+            if (!empty($form['choiceSets'])) $item['choiceSets'] = $form['choiceSets'];
             $item['id'] = $question['id'];
             $item['title'] = $item['heading'];
         }

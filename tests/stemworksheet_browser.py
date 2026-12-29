@@ -190,6 +190,22 @@ def assert_exchange(page):
             item = output['file']['questionBanks'][0]['record']['bank']['questions'][0]
             assert item['type'] == 'short-answer' and 'could not be paired' in ' '.join(output['notes'])
             assert all(token in json.dumps(item['suggestedAnswer']) for token in ('A: AA', 'or', 'B: BB'))
+    # An old exporter could write the separator itself as a lettered choice.
+    # Native indices distinguish the same visible key for a literal option.
+    choices = fixture()['questions'][5]['html'].replace('</ol>', '<li><em>or</em></li></ol>')
+    key = 'Part 1. A: AA\nC: or\nB: BB'
+    for metadata in ({}, {'choiceSets': [['ACB']]}, {'choiceSets': [['A', 'B']]}):
+        forms = project(worksheet({'html': choices, 'key': key, **metadata}))
+        assert all('choiceSets' not in forms[kind]['questions'][0] for kind in ('print', 'docx'))
+        output = exchange(page, forms['vershion'])
+        item = output['file']['questionBanks'][0]['record']['bank']['questions'][0]
+        if metadata.get('choiceSets') == [['ACB']]:
+            assert item['allowMultiple'] and all(option['correct'] for option in item['choices'])
+        else:
+            assert item['type'] == 'short-answer' and 'could not be paired' in ' '.join(output['notes'])
+            if not metadata:
+                assert forms['key']['questions'][0]['key'] == 'Teacher review'
+                assert 'Teacher review' in json.dumps(item['suggestedAnswer'])
     unique = fixture()['questions'][5]['html'].replace('BB', 'A: ZZ')
     output = exchange(page, project(worksheet({'html': unique, 'key': 'A: ZZ'}))['vershion'])
     item = output['file']['questionBanks'][0]['record']['bank']['questions'][0]
