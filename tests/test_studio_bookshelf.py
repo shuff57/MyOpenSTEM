@@ -265,6 +265,8 @@ class SafetyTests(unittest.TestCase):
         self.assertEqual(illustration(pulse).label, "Pulse width is 4 ms.")
         ring = tag(SVG.replace("Lemon &amp; lime", "Two rings. The ring pulses."))
         self.assertEqual(illustration(ring).label, "Two rings.")
+        color = "Two rings. The outer ring appears blue."
+        self.assertEqual(illustration(tag(SVG.replace("Lemon &amp; lime", color))).label, color)
         visible = '<text>Length</text><text>Width</text>' + '<text>42</text>' * 4
         svg = tag(SVG.replace("Lemon &amp; lime", "Two axes. The line fades in.")
                   .replace("Two shapes", "A chart. The arrow sweeps across.")
@@ -500,12 +502,12 @@ class StageTests(unittest.TestCase):
         for value in ("", "   ", "PRIVATE <img>", "Submission note: PRIVATE", "Student-submitted diagram",
                       "Submission\u2011note: PRIVATE", "Uploaded\u2013by X", "Submitted\u2014by X",
                       "//example.invalid/path", "ftp://example.invalid/path", "See www.example.invalid",
-                      "See (//example.invalid)", "mailto:private", "X\x1fY",
+                      "See (//example.invalid)", "See //host/path", "//host", "mailto:private", "X\x1fY",
                       "student name PRIVATE", "http://invalid.test", "a" * 501, None, [], "\N{LEMON}" * 251):
             save(path, json.dumps({"revision": self.rev, "descriptions": {HISTORICAL: value}}))
             with self.subTest(value=value), self.assertRaises(ValueError):
                 shelf.read_descriptions(path, self.rev)
-        valid = "Using integer division, a//b and a // b show the same result."
+        valid = "Using integer division, a//b and a // b match a //b. Another example is (a + 1)//2."
         save(path, json.dumps({"revision": self.rev, "descriptions": {HISTORICAL: valid}}))
         self.assertEqual(shelf.read_descriptions(path, self.rev)[0], {HISTORICAL: valid})
         save(path, json.dumps({"revision": "1" * 40, "descriptions": {HISTORICAL: "Two shapes."}}))

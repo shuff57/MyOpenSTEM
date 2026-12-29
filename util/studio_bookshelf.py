@@ -49,8 +49,11 @@ def digest(data):
     return sha256(data).hexdigest()
 
 
+# A leading // denotes a network path. Inside a sentence require a host
+# separator or path, since programming labels also use // for division.
 DESCRIPTION_LINK = re.compile(
-    r"\b(?:https?|ftp|file|javascript|data|mailto|tel):|\bwww\.|(?<![\w/])//[^\s/]", re.I,
+    r"\b(?:https?|ftp|file|javascript|data|mailto|tel):|\bwww\.|^\s*//\S|"
+    r"(?<![\w/])//(?:\[[\da-f:]+\]|[\w-]+(?:[.:]\w|[/@?#]))", re.I,
 )
 
 
