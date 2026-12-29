@@ -262,7 +262,15 @@
     padding: 6px;
     margin-inline: -6px;
 }
-#studio-student :is(.fv-bar input[type=range], .fl-plant-parts button):focus-visible { outline-offset: -3px; }
+/* The dialog already scrolls. A second clipping box would cut the focus
+   ring off the first and last controls of each interactive row. */
+#studio-student .studio-question-preview:has([data-ready="1"]) { overflow: visible; }
+#studio-student .fv-bar input[type=range]:focus-visible { outline-offset: -3px; }
+#studio-live [data-ready="1"]:has(.fl-plant) > [role=status]:not(:empty) {
+    border-inline-start: 3px solid var(--stem-rust, #8a361d);
+    padding-inline-start: .6rem;
+    font-weight: 600;
+}
 #studio-outline .studio-image-description { display: none; }
 #studio-student .studio-image-description {
     border-block-start: 1px solid var(--stem-border);

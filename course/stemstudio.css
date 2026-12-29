@@ -42,7 +42,9 @@
     background: var(--stem-tint);
     color: var(--stem-action);
 }
-.stem-studio button:hover:enabled {
+/* The plant model supplies paired foreground and background colors for
+   its selected parts. Touch browsers may keep :hover after a tap. */
+.stem-studio button:hover:enabled:not(:where(.fl-plant *)) {
     border-color: var(--stem-action);
     background: var(--stem-tint);
 }

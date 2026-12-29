@@ -8,6 +8,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import re
 from subprocess import check_output
 from urllib.parse import urlsplit
 
@@ -15,6 +16,18 @@ from playwright.sync_api import expect, sync_playwright
 
 from stemstudio_activity_browser import ROOT, page_html
 from stemstudio_editing import Studio, prevents_unload
+
+
+def button_contrast(button):
+    def luminance(rgb):
+        values = [int(n) / 255 for n in re.findall(r'\d+', rgb)]
+        assert len(values) == 3, rgb
+        linear = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in values]
+        return sum(weight * value for weight, value in zip((.2126, .7152, .0722), linear))
+
+    colors = button.evaluate('e => [getComputedStyle(e).color, getComputedStyle(e).backgroundColor]')
+    low, high = sorted(map(luminance, colors))
+    return (high + .05) / (low + .05)
 
 
 def examples():
@@ -69,10 +82,23 @@ def exercise(browser, html, item, check, images, fail=False):
         expect(answer).to_have_value('')
         assert '87,79' not in modal.inner_html()
     elif item['type'] == 'plantcell':
-        modal.locator('.fl-plant-parts button').first.tap()
+        part = modal.locator('.fl-plant-parts button').first
+        part.tap()
         expect(answer).to_have_value('1')
+        # Touch browsers can keep the tapped button hovered even after
+        # selection. The Studio theme must not overwrite half its palette.
+        page.evaluate("document.documentElement.style.setProperty('--stem-tint', '#e6edf5')")
+        for theme in ('dark', 'light'):
+            page.evaluate("value => document.documentElement.dataset.theme = value", theme)
+            part.hover()
+            expect(part).to_have_attribute('aria-pressed', 'true')
+            other = modal.locator('.fl-plant-parts button').nth(1)
+            assert button_contrast(part) >= 4.5
+            other.hover()
+            assert button_contrast(other) >= 4.5
         answer.fill('2,2')
         expect(modal).to_contain_text('Use different part numbers')
+        expect(modal.get_by_text('Use different part numbers', exact=False)).to_have_css('border-inline-start-width', '3px')
         answer.fill('')
         assert 'chloroplast' not in modal.inner_html().lower()
     else:
