@@ -66,6 +66,41 @@ class ScoreTest(unittest.TestCase):
         report = self.check('conflict', ok=False)
         self.assertIn('rejects the correctly rounded', report['questions']['conflict']['errors'][0])
 
+    def test_actual_parts_and_hidden_elements(self):
+        self.fixture('extended', 'multipart',
+                     '$anstypes = array("number","number")\n$anstypes[2] = "essay"\n$answer = array(1,2,"")',
+                     '<p>First $answerbox[0] Second $answerbox[1]</p><pre>if (x &lt; 3) {\n  record(x)\n}</pre>'
+                     '<p>Notes $answerbox[2]</p><span hidden><strong>PRIVATE</strong></span>'
+                     '<div style="display: none">PRIVATE</div><aside aria-hidden="true">PRIVATE</aside>')
+        report = self.check()
+        tests = report['questions']['extended']['tests']
+        self.assertEqual(len(tests), 6)
+        self.assertEqual([(row['part'], row['manual']) for row in tests if row['type'] == 'essay'], [(3, -2)] * 2)
+        blind = (self.review / 'blind.txt').read_text()
+        self.assertIn('if (x < 3) {\n  record(x)\n}', blind)
+        self.assertNotIn('PRIVATE', blind)
+        self.assertIn('Part 3 needs a written response', blind)
+        self.fixture('missing', 'multipart', '$anstypes = array("number","essay")\n$answer = array(1,"")',
+                     '<p>Only one $answerbox[0]</p>')
+        self.check('missing', ok=False)
+
+    def test_algebra_chemistry_intervals_and_sentinel_collisions(self):
+        for name, kind, control in [
+            ('function', 'numfunc', '$answer = "2*x+4"\n$variables = "x"'),
+            ('equation', 'numfunc', '$answer = "y=2x+4"\n$variables = "x,y"\n$answerformat = "equation"'),
+            ('union', 'interval', '$answer = "(-oo,-1]U[2,oo)"'),
+            ('calc-union', 'calcinterval', '$answer = "(-oo,-1/2]U[2,oo)"'),
+            ('formula', 'chemeqn', '$answer = "CO_2"'),
+            ('reaction', 'chemeqn', '$answer = "2H_2 + O_2 -> 2H_2O"\n$answerformat = "reaction"'),
+            ('word', 'string', '$answer = "UP or OUT"\n$strflags = "ignore_case=0"'),
+            ('text-collision', 'string', '$answer = "zzzz"'),
+            ('formula-collision', 'chemeqn', '$answer = "XeF_6"'),
+            ('interval-collision', 'interval', '$answer = "[765431,765432]"'),
+        ]:
+            self.fixture(name, kind, control)
+        report = self.check()
+        self.assertEqual(report['checked'], 10)
+
 
 if __name__ == '__main__':
     os.umask(0o077)

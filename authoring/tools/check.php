@@ -15,6 +15,7 @@ $coreMacros = $GLOBALS['allowedmacros'];
 require_once dirname(__DIR__, 2) . '/assessment/libs/stats.php';
 $statsMacros = $GLOBALS['allowedmacros'];
 require __DIR__ . '/parse.php';
+require __DIR__ . '/answer_check.php';
 require __DIR__ . '/interactive.php';
 $_SESSION['mathdisp'] = $_SESSION['userprefs']['mathdisp'] = 9;
 
@@ -45,7 +46,7 @@ function protectInequalities(string $html): string {
 }
 
 function norm(string $html): string {
-    $html = protectInequalities($html);
+    $html = protectInequalities(visibleMarkup($html));
     $html = preg_replace('~<(br|/p|/li|/tr|/div|/caption|/h[1-6])\b[^>]*>~i', ' ', $html);
     return trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8')));
 }
@@ -62,6 +63,7 @@ function validRulerCurve(DOMElement $graph): bool {
 
 // [name => [value => label]] for radios, checkboxes, pull-downs and matching rows.
 function inputs(string $html): array {
+    $html = visibleMarkup($html);
     $dom = new DOMDocument();
     @$dom->loadHTML('<?xml encoding="utf-8"?><div>' . $html . '</div>');
     $xp = new DOMXPath($dom);
@@ -94,6 +96,7 @@ function inputs(string $html): array {
 
 // What a reader sees: graphs become their text alternative, so keys can be checked from text alone.
 function textView(string $html, bool $numberBoxes = false): string {
+    $html = visibleMarkup($html);
     // A program is evidence for the student. Preserve line breaks, spaces and
     // literal comparison operators. Don't carry UI or hidden scripts into a packet.
     $html = preg_replace('~<(script|style)\b[^>]*>.*?</\1>~is', '', $html);
@@ -251,16 +254,12 @@ foreach ($files as $file) {
                 $errors[] = "$at: the engine printed Invalid variable in the question";
             }
             $ans = $r['jsparams']['ans'] ?? [];
-            if (!empty($q['dynamic'])) {
-                $q['anstypes'] = [];
-                for ($i = 0; isset($r['jsparams'][1000 + $i]['qtype']); $i++) {
-                    $q['anstypes'][] = $r['jsparams'][1000 + $i]['qtype'];
-                }
-                if (!$q['anstypes']) {
-                    $errors[] = "$at: no answer parts drawn";
-                }
+            try {
+                $types = renderedParts($q, $r['jsparams'] ?? [], $html);
+            } catch (RuntimeException $e) {
+                $errors[] = "$at: " . $e->getMessage();
+                break 2;
             }
-            $types = $q['TYPE'] === 'multipart' ? $q['anstypes'] : [$q['TYPE']];
             $opts = inputs($html);
             $key = $wrong = $keyText = $blindKey = $choicesShown = $numeric = $manual = [];
             if (!$types || array_diff($types, SEED_PART_TYPES)) {
@@ -367,11 +366,7 @@ foreach ($files as $file) {
                     if ($type === 'calcinterval') $value = str_replace('uu', 'U', $value);
                     $keyText[$i] = $blindKey[$i] = $value;
                     $key[$i] = [$name => $value];
-                    $bad = match ($type) {
-                        'numfunc' => preg_match('/[<>=]/', $value) ? $value . '+7' : "($value)+7",
-                        'chemeqn' => str_contains($value, '->') ? 'H2 + O2 -> H2O2' : 'XeF_6',
-                        default => '[765431,765432]',
-                    };
+                    $bad = alternativeProbe($type, $value);
                     $wrong[$i][] = [$name => $bad];
                 } else {
                     $value = html_entity_decode(strip_tags((string)$a), ENT_QUOTES, 'UTF-8');
@@ -387,7 +382,7 @@ foreach ($files as $file) {
                         $numeric[$i] = [$name, $first];
                     }
                     if ($type === 'string') {
-                        $wrong[$i][] = [$name => 'zzzz'];
+                        $wrong[$i][] = [$name => alternativeProbe('string', $value)];
                     } else {
                         $num = is_numeric(str_replace(',', '', $first)) ? (float)str_replace(',', '', $first) : null;
                         $wrong[$i][] = [$name => $num === null ? '987654' : (string)($num + max(1, abs($num) * 0.2))];
@@ -759,7 +754,7 @@ foreach ($files as $file) {
                     }
                 }
                 // An unreduced fraction, where the box takes fractions.
-                if ($q['TYPE'] === 'multipart' ? ($q['anstypes'][$i] ?? '') === 'calculated' : $q['TYPE'] === 'calculated') {
+                if ($types[$i] === 'calculated') {
                     for ($d = 2; $d <= 1000 && $exact > 0; $d++) {
                         if (abs(round($value * $d) / $d - $value) < 1e-9) {
                             $fraction = (2 * (int)round($value * $d)) . '/' . (2 * $d);
