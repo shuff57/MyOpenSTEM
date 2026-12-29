@@ -22,6 +22,56 @@ function stemStudioFigureCatalog(): array {
     return stemStudioFigureLibrary()['catalog'];
 }
 
+// Targets refer to the original pixels. Do not regenerate or reposition
+// them. Check the incoming PNG before GD normalization changes its digest,
+// and check stored IDs again at both exits from the private draft.
+function stemStudioCheckActivityPicture(string $id): void {
+    static $marked;
+    if (!isset($marked)) {
+        $catalog = stemStudioFigureCatalog();
+        $path = __DIR__ . '/../img/studio/vershion.lock.json';
+        $lock = is_readable($path) ? json_decode(file_get_contents($path), true) : null;
+        if (empty($catalog['vershion']['contract']) || ($lock['source']['contract'] ?? null) !== $catalog['vershion']['contract'] ||
+            !is_array($lock['retained'] ?? null) || !is_array($catalog['figureImages'] ?? null)) {
+            throw new InvalidArgumentException(_('Reload the matching figure library and check the draft again.'));
+        }
+        $marked = [];
+        foreach ($catalog['figureImages'] as $name => $asset) {
+            // Mirror the default studentEdits switches in the figure editor.
+            foreach ($catalog['figures'][$name][3] as [$label, $kind, , $initial, $meta]) {
+                if (isset($meta['student'])) {
+                    [$from, $to] = $meta['student'];
+                    if ($initial === $to || ($from && !in_array($initial, $from, true))) continue;
+                } elseif ($kind !== 'bool' || !$initial || !preg_match('/\banswer(?:s| key)?\b/i', $label)) {
+                    continue;
+                }
+                $marked[$name] = $marked[$asset] = $marked['studio-' . substr($asset, 3)] = true;
+                if (isset($lock['retained'][$name])) $marked['studio-' . $lock['retained'][$name]] = true;
+                break;
+            }
+        }
+    }
+    if (isset($marked[$id])) {
+        throw new InvalidArgumentException(_('This activity picture has answer labels enabled. Hide answers on a student copy before using it.'));
+    }
+}
+
+function stemStudioRequireActivityReview(array $draft, bool $reviewed): void {
+    foreach ($draft['questions'] ?? [] as $item) {
+        $pictures = match ($item['type'] ?? '') {
+            'figuretarget' => [$item['targetImage'] ?? []],
+            'figureviews' => $item['views'] ?? [],
+            default => []
+        };
+        if (!is_array($pictures)) throw new InvalidArgumentException(_('Check the activity pictures.'));
+        foreach ($pictures as $picture) {
+            if (!is_string($picture['id'] ?? null)) throw new InvalidArgumentException(_('Check the activity pictures.'));
+            stemStudioCheckActivityPicture($picture['id']);
+            if (!$reviewed) throw new InvalidArgumentException(_('Check the activity pictures for visible answers and teacher notes.'));
+        }
+    }
+}
+
 function stemStudioFigureReady(): bool {
     static $ready;
     if (isset($ready)) return $ready;

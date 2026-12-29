@@ -2,13 +2,13 @@
 
 import {worksheetStudio} from './stemworksheet.js?v=12';
 import {optionalScoring} from './stemstudio-optional.js?v=1';
-import {activityTools,isActivity,reviewActivityPictures} from './stemstudio-activities.js?v=6';
+import {activityTools,isActivity,reviewActivityPictures} from './stemstudio-activities.js?v=7';
 import {progressText,reviewMessage} from './stemstudio-review.js?v=2';
 import {costLabels, importCounter} from './stemstudio-cost.js?v=4';
-import {draftSession} from './stemstudio-session.js?v=11';
+import {draftSession} from './stemstudio-session.js?v=12';
 import {draftRecovery} from './stemstudio-recovery.js?v=5';
 import {builder} from './stemstudio-builder.js?v=49';
-import {draftChecks} from './stemstudio-checks.js?v=3';
+import {draftChecks} from './stemstudio-checks.js?v=4';
 import {draftNavigation} from './stemstudio-navigation.js?v=6';
 
 (() => {
@@ -559,9 +559,9 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
         });
         byId('repair').disabled = !draftReady || !hasErrors || manualReview || state.draft.questions.length > 10;
         byId('publish').disabled = hasErrors || Boolean(state.draft.published) || session.conflict();
-        if (!byId('publish').disabled) reviewActivityPictures({questions:state.draft.questions,
-            tools:editor.worksheetFigures,root,byId,node,field,conflict:session.conflict});
         byId('save-library').disabled = hasErrors;
+        if (!hasErrors) reviewActivityPictures({questions:state.draft.questions,
+            tools:editor.worksheetFigures,root,byId,node,field,conflict:session.conflict});
     }
 
     function composerTargetsCurrent() {
@@ -1524,8 +1524,10 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
     };
     byId('library-form').onsubmit = event => {
         event.preventDefault();
+        if (byId('save-library').disabled) return;
         run('Saving to your book library…', async () => {
-            const {added, existing} = await api('saveLibrary', {draft: state.draft});
+            const {added, existing} = await api('saveLibrary', {draft: state.draft,
+                picturesReviewed:byId('activity-pictures-checked')?.checked});
             const saved = added === 1 ? '1 question saved.' : `${added} questions saved.`;
             const retained = existing === 1 ? '1 question was already in this library.' : `${existing} questions were already in this library.`;
             return [added ? saved : '', existing ? retained : ''].filter(Boolean).join(' ');
@@ -1540,7 +1542,8 @@ import {draftNavigation} from './stemstudio-navigation.js?v=6';
         return 'Review the revised questions.';
     });
     byId('publish').onclick = () => run('Adding questions to the assessment…', async () => {
-        const {saved, settings, questionsWithRubrics} = await api('publish', {revision: state.draftRev, draft: state.draft});
+        const {saved, settings, questionsWithRubrics} = await api('publish', {revision: state.draftRev, draft: state.draft,
+            picturesReviewed:byId('activity-pictures-checked')?.checked});
         state.draft = saved.document;
         state.draftRev = saved.revision;
         if (state.draft.published) session.reset(); else session.acknowledge();

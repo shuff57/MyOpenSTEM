@@ -30,16 +30,71 @@ def button_contrast(button):
     return (high + .05) / (low + .05)
 
 
+def check_picture_rules(page):
+    # Compare both application paths against the same current generators,
+    # including SHA-based uploads before conversion and the retained PNGs.
+    expected = page.evaluate("""async () => {
+        const {studentEdits} = await import('/javascript/stemstudio-figure-preview.js');
+        const library = await (await fetch('/img/studio/catalog.json')).json();
+        const marked = {};
+        for (const id of Object.keys(library.figureImages)) {
+            marked[id] = Boolean(Object.keys(studentEdits(id, library.figures[id][3])).length);
+        }
+        return marked;
+    }""")
+    php = """
+        require 'includes/stemstudiofigurerender.php';
+        $retained = json_decode(file_get_contents('img/studio/vershion.lock.json'), true)['retained'];
+        foreach (stemStudioFigureCatalog()['figureImages'] as $name => $asset) {
+            foreach ([$name, $asset, 'studio-' . substr($asset, 3), 'studio-' . $retained[$name]] as $id) {
+                try {
+                    stemStudioCheckActivityPicture($id);
+                    $blocked = false;
+                } catch (InvalidArgumentException $e) {
+                    if (!str_contains($e->getMessage(), 'answer labels enabled')) throw $e;
+                    $blocked = true;
+                }
+                if (isset($flags[$name]) && $flags[$name] !== $blocked) throw new RuntimeException($name);
+                $flags[$name] = $blocked;
+            }
+        }
+        echo json_encode($flags, JSON_THROW_ON_ERROR);
+    """
+    actual = json.loads(check_output([os.environ.get('PHP_BIN', 'php'), '-r', php], cwd=ROOT))
+    assert actual == expected and set(actual.values()) == {False, True}
+    print(len(actual), 'generator picture checks agree across the editor, upload and draft')
+
+
 def examples():
     # Use the exact sanitized response from the compiler. No learner scripts
     # are in this HTML. The teacher editor receives the original draft item.
     php = """
         ob_start();
         require 'tests/' . $argv[1] . '_question.php';
+        require_once 'includes/stemstudiofigurerender.php';
         ob_end_clean();
         $items = $argv[1] === 'figuretarget' ? [$item] : [$item, $slider, $plant];
         foreach ($items as $q) {
             $check = stemStudioCheckDraft($DBH, ['questions' => [$q]], true)[0];
+            if ($q['type'] !== 'plantcell') {
+                try {
+                    stemStudioRequireActivityReview(['questions' => [$q]], true);
+                    throw new RuntimeException('A labeled activity picture reached the library or assignment.');
+                } catch (InvalidArgumentException $e) {
+                    if (!str_contains($e->getMessage(), 'has answer labels enabled')) throw $e;
+                }
+            }
+            if ($q['type'] === 'figuretarget') {
+                $upload = $q;
+                $upload['targetImage']['id'] = 'studio-' . hash_file('sha256', 'img/quickscience/waves.png');
+                try {
+                    stemStudioRequireActivityReview(['questions' => [$upload]], false);
+                    throw new RuntimeException('An unchecked local picture passed the server check.');
+                } catch (InvalidArgumentException $e) {
+                    if (!str_contains($e->getMessage(), 'visible answers')) throw $e;
+                }
+                stemStudioRequireActivityReview(['questions' => [$upload]], true);
+            }
             echo json_encode([$q, $check], JSON_THROW_ON_ERROR), PHP_EOL;
         }
     """
@@ -130,8 +185,10 @@ def exercise(browser, html, item, check, images, fail=False):
     if not fail:
         page.locator('#studio-check').press('Enter')
         add = page.locator('#studio-publish')
+        library = page.locator('#studio-save-library')
         if item['type'] == 'plantcell':
             expect(add).to_be_enabled()
+            expect(library).to_be_enabled()
         else:
             # The historic target and the byte-identical leaf upload in the
             # native fixtures contain printed grading notes. Keep the saved
@@ -141,6 +198,8 @@ def exercise(browser, html, item, check, images, fail=False):
             page.locator('#studio-review-all').press('Enter')
             expect(notice).to_be_focused()
             expect(add).to_be_disabled()
+            expect(library).to_be_disabled()
+            page.locator('#studio-library-form').evaluate('form => form.requestSubmit()')
         assert studio.revision == 1 and studio.document['questions'] == [item]
     studio.close()
 
@@ -154,18 +213,23 @@ def picture_review(browser, html, item):
     page = studio.page
     page.route('https://studio.test/assessment/qimages/*.png', lambda route: route.fulfill(path=picture))
     studio.open()
+    check_picture_rules(page)
     check = page.locator('#studio-check')
     add = page.locator('#studio-publish')
+    library = page.locator('#studio-save-library')
     review = page.get_by_label('I checked the activity pictures for visible answers and teacher notes.', exact=True)
     check.press('Enter')
     expect(review).to_be_visible()
     expect(add).to_be_disabled()
+    expect(library).to_be_disabled()
     review.press('Space')
     expect(add).to_be_enabled()
+    expect(library).to_be_enabled()
     page.keyboard.press('Tab')
     expect(add).to_be_focused()
     review.uncheck()
     expect(add).to_be_disabled()
+    expect(library).to_be_disabled()
     review.check()
     check.press('Enter')
     expect(review).to_be_visible()
@@ -175,10 +239,12 @@ def picture_review(browser, html, item):
     page.locator('#studio-draft-title').fill('Activity 2')
     expect(review).to_have_count(0)
     expect(add).to_be_disabled()
+    expect(library).to_be_disabled()
     page.route('**/vershion.lock.json?*', lambda route: route.abort())
     check.press('Enter')
     expect(page.locator('#studio-activity-review')).to_contain_text('Could not check activity pictures')
     expect(add).to_be_disabled()
+    expect(library).to_be_disabled()
     assert studio.document['questions'] == [local]
     studio.close()
 

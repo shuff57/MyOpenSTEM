@@ -42,7 +42,8 @@ const id='studio-'+'a'.repeat(64);
 const upload = async (action,data)=>{
     calls++;
     assert.equal(action,'saveIllustration');
-    assert.deepEqual([...data.keys()],['file']);
+    assert.deepEqual([...data.keys()],['file','activity']);
+    assert.equal(data.get('activity'),'1');
     const image=data.get('file');
     assert.equal(image.type,'image/png');
     assert.equal(Buffer.from(await image.arrayBuffer()).toString('base64'), png.slice(22));

@@ -108,7 +108,9 @@ try {
             throw new InvalidArgumentException(_('Choose a figure up to 4 MB.'));
         }
         stemStudioUseModelBudget('render',120);
-        stemStudioJson(['id'=>stemStudioSaveImage(file_get_contents($file['tmp_name']))]);
+        $bytes = file_get_contents($file['tmp_name']);
+        if (($_POST['activity'] ?? '') === '1') stemStudioCheckActivityPicture('studio-' . hash('sha256', $bytes));
+        stemStudioJson(['id'=>stemStudioSaveImage($bytes)]);
         exit;
     }
     if ($action === 'convertWorksheet' && isset($_FILES['file'])) {
@@ -407,10 +409,13 @@ try {
             break;
         case 'saveLibrary':
             $draft = stemStudioNormalizeDraft($body['draft'] ?? []);
+            stemStudioRequireActivityReview($draft, ($body['picturesReviewed'] ?? false) === true);
             $result = stemStudioSaveLibrary($DBH, (int)$userid, stemStudioLibraryEntries($DBH, $draft, $canGradeAxes));
             break;
         case 'publish':
             $draft = array_key_exists('draft', $body) ? stemStudioNormalizeDraft($body['draft']) : null;
+            stemStudioRequireActivityReview($draft ?? stemStudioLoad($DBH, $aid, $userid, 'draft')['document'] ?? [],
+                ($body['picturesReviewed'] ?? false) === true);
             $result = stemStudioPublishDraft($DBH, $cid, $aid, $userid, $revision, $draft);
             break;
         case 'worksheetSource':

@@ -15,12 +15,17 @@ export async function reviewActivityPictures({questions, tools, root, byId, node
     });
     if (!pictures.length) return;
     const add = byId('publish');
-    add.disabled = true;
+    const save = byId('save-library');
+    const canAdd = !add.disabled;
+    add.disabled = save.disabled = true;
+    const reminder = node('p','Choose Review questions and check the activity pictures before saving to the library.');
+    reminder.id = 'studio-activity-library-note';
+    save.before(reminder);
     const notice = node('div');
     notice.id = 'studio-activity-review';
     notice.tabIndex = -1;
     byId('checked-actions').before(notice);
-    byId('check-note').textContent += ' Review activity pictures before adding the draft.';
+    byId('check-note').textContent += ' Review activity pictures before adding or sharing questions.';
     const note = node('p','Checking activity pictures…',notice);
     note.setAttribute('role','status');
     try {
@@ -35,7 +40,9 @@ export async function reviewActivityPictures({questions, tools, root, byId, node
             sources.set(asset,name);
             sources.set('studio-'+asset.slice(3),name);
         }
-        for (const [name,digest] of Object.entries(lock.retained)) sources.set('studio-'+digest,name);
+        for (const [name,digest] of Object.entries(lock.retained)) {
+            if (Object.hasOwn(catalog.figures,name)) sources.set('studio-'+digest,name);
+        }
         const unsafe = pictures.find(({id}) => {
             const name = sources.get(id);
             if (!name) return false;
@@ -54,8 +61,11 @@ export async function reviewActivityPictures({questions, tools, root, byId, node
         note.textContent = 'Review the pictures and descriptions at full size in '+(numbers.length===1 ? 'question ' : 'questions ')+
             numbers.join(', ')+'. Check the small print below each drawing for grading notes.';
         field(notice,'I checked the activity pictures for visible answers and teacher notes.',false,checked => {
-            if (notice.isConnected) add.disabled = !checked || conflict();
-        },{type:'checkbox'});
+            if (!notice.isConnected) return;
+            save.disabled = !checked || conflict();
+            add.disabled = !canAdd || save.disabled;
+            reminder.hidden = !save.disabled;
+        },{type:'checkbox'}).id = 'studio-activity-pictures-checked';
     } catch {
         note.className = 'studio-error';
         note.textContent = 'Could not check activity pictures against the library. Reload the matching figure library and check the draft again.';
@@ -130,6 +140,7 @@ async function activityPng(png) {
 async function uploadPng(image, api) {
     const data = new FormData();
     data.append('file',image,'figure.png');
+    data.append('activity','1');
     const {id} = await api('saveIllustration',data);
     if (typeof id!=='string' || !/^studio-[0-9a-f]{64}$/.test(id)) throw Error('Image upload failed. Please retry.');
     return id;

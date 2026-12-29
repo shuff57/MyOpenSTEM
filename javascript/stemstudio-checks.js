@@ -26,6 +26,7 @@ export function draftChecks({byId, state, navigation, node, renderEngineCheck}) 
         next.hidden = review.hidden = true;
         review.onclick = null;
         byId('activity-review')?.remove();
+        byId('activity-library-note')?.remove();
         preview.replaceChildren();
         byId('publish').disabled = byId('save-library').disabled = byId('repair').disabled = true;
     }
