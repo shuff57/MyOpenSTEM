@@ -25,13 +25,13 @@ $worksheetSourceReady = StemStudioWorksheetModels::ready() && is_executable(STEM
 $rubricDraftLabel = $draftReady && stemStudioModelSettings()['document']['draft']['provider'] === 'claude'
     ? _('Draft rubrics with Claude') : _('Draft rubrics with AI');
 $placeinhead = '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio.css?v=122906">';
-$placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio-draft.css?v=2">';
+$placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/course/stemstudio-draft.css?v=3">';
 if (($_SESSION['mathdisp'] ?? null) != 6) {
     $placeinhead .= '<link rel="stylesheet" href="' . $staticroot . '/katex/katex.min.css">';
     $placeinhead .= '<script defer src="' . $staticroot . '/katex/katex.min.js"></script>';
 }
 $placeinhead .= '<script defer src="' . $staticroot . '/katex/auto-render.js?v=121426"></script>';
-$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=46"></script>';
+$placeinfooter = '<script type="module" src="' . $staticroot . '/javascript/stemstudio.js?v=47"></script>';
 require_once '../header.php';
 ?>
 <div class="breadcrumb"><?= $breadcrumbbase ?> <a href="course.php?cid=<?= $cid ?>"><?= Sanitize::encodeStringForDisplay($coursename) ?></a>
@@ -51,12 +51,16 @@ require_once '../header.php';
         </div>
     </div>
     <nav aria-label="Assessment studio">
-        <button type="button" data-tab="draft" aria-controls="studio-draft">Build assignment</button>
+        <button type="button" data-tab="draft" aria-controls="studio-draft">Build assignment<span id="studio-draft-alert" hidden> · Not saved</span></button>
         <button type="button" data-tab="worksheet" aria-controls="studio-worksheet">Worksheet</button>
         <button type="button" data-tab="ai" aria-controls="studio-ai">AI settings and grading</button>
     </nav>
     <p id="studio-message" role="status" aria-live="polite"></p>
     <section id="studio-draft" class="studio-panel">
+        <div id="studio-load-issue" role="alert" hidden>
+            Your draft could not be opened. Check your connection and reload to try again.
+            <button type="button" id="studio-reload">Reload draft</button>
+        </div>
         <button type="button" id="studio-jump" hidden>Skip to the current question</button>
         <div class="studio-start studio-actions">
             <button type="button" id="studio-new" class="studio-primary">Write a question</button>
@@ -294,19 +298,16 @@ require_once '../header.php';
             <button type="button" id="studio-next-review" hidden>Next flagged question</button>
         </div>
         <p id="studio-draft-source-note" hidden></p>
-        <div id="studio-question-nav" role="group" aria-label="Question navigation">
-            <button type="button" id="studio-questions-toggle" aria-haspopup="dialog">Questions</button>
-            <button type="button" id="studio-previous-question" aria-label="Previous question" title="Previous question">‹</button>
-            <span id="studio-position" role="status" aria-atomic="true"></span>
-            <button type="button" id="studio-next-question" aria-label="Next question" title="Next question">›</button>
-            <button type="button" id="studio-preview-question" aria-haspopup="dialog">Preview<span> as student</span></button>
+        <div class="studio-current-editor">
+            <div id="studio-question-nav" role="group" aria-label="Question navigation">
+                <button type="button" id="studio-questions-toggle" aria-haspopup="dialog">Questions</button>
+                <button type="button" id="studio-previous-question" aria-label="Previous question" title="Previous question">‹</button>
+                <span id="studio-position" role="status" aria-atomic="true"></span>
+                <button type="button" id="studio-next-question" aria-label="Next question" title="Next question">›</button>
+                <button type="button" id="studio-preview-question" aria-haspopup="dialog">Preview<span> as student</span></button>
+            </div>
+            <div id="studio-draft-questions"></div>
         </div>
-        <div id="studio-draft-questions"></div>
-        <div id="studio-checked-actions" class="studio-actions">
-            <button type="button" id="studio-repair" disabled>Repair flagged questions with AI</button>
-            <button type="button" id="studio-publish" disabled>Add checked draft to assignment</button>
-        </div>
-        <div id="studio-preview"></div>
         <div class="studio-actions" id="studio-finish" hidden>
             <a href="../assess2/?cid=<?= $cid ?>&amp;aid=<?= $aid ?>" target="_blank" rel="noopener">Student preview ↗</a>
             <a href="addassessment2.php?cid=<?= $cid ?>&amp;id=<?= $aid ?>">Set dates and availability</a>
@@ -327,11 +328,22 @@ require_once '../header.php';
         </div>
         </section>
         </div>
+        <div id="studio-checked-actions" class="studio-actions">
+            <button type="button" id="studio-repair" disabled>Repair flagged questions with AI</button>
+            <button type="button" id="studio-publish" disabled>Add checked draft to assignment</button>
+        </div>
+        <div id="studio-preview"></div>
         <div id="studio-draft-actions">
             <div id="studio-save-warning" hidden>
                 <span id="studio-save-reason" role="alert"></span>
                 <button type="button" id="studio-retry-draft">Try again</button>
                 <button type="button" id="studio-review-draft" hidden>Review changes</button>
+            </div>
+            <div id="studio-check-feedback">
+                <span id="studio-check-progress" role="status"></span>
+                <span id="studio-check-note" role="status"></span>
+                <button type="button" id="studio-next-issue" hidden>Next issue</button>
+                <button type="button" id="studio-review-all" hidden>Review draft</button>
             </div>
             <div class="studio-draft-bar">
                 <button type="button" id="studio-save-draft" class="studio-primary" disabled>Save draft</button>

@@ -21,6 +21,7 @@ export function draftSession({state, cropSources, byId, api, renderDraft, invali
     }
     function acknowledge() {
         clearTimeout(timer);
+        lastInput=null;
         issue=null;
         onSaveIssue?.(null);
         current=saved=snapshot();
@@ -118,11 +119,17 @@ export function draftSession({state, cropSources, byId, api, renderDraft, invali
                 const {check}=await api('previewItem',{item});
                 if (ticket!==request) return;
                 content.replaceChildren();
-                if (check.error) content.textContent=check.error;
+                if (check.error) {
+                    title.textContent='Preview unavailable · Question '+(active+1);
+                    content.textContent=check.error;
+                }
                 else {
                     renderEngineCheck(content,check,{student:true,index:active});
                     const picture=item.diagram && content.querySelector('img[alt]');
                     if (picture?.alt) {
+                        // Only scale plain images. Interactive overlays position
+                        // their controls relative to the whole image.
+                        if (!item.pin && !item.parts && item.type!=='figuretarget') picture.classList.add('studio-preview-image');
                         const info=document.createElement('details');
                         info.className='studio-image-description';
                         const label=document.createElement('summary');

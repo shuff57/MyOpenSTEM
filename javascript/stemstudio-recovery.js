@@ -31,6 +31,7 @@ export function draftRecovery({byId, api, state, session, renderDraft, invalidat
 
     function report(error) {
         warning.hidden = !error;
+        byId('draft-alert').hidden = !error;
         if (!error) return;
         const conflict = error.status === 409;
         review.hidden = !conflict;
