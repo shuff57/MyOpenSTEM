@@ -81,6 +81,8 @@ CASES = [
      {'loaded_length': '18 cm', 'object_label': '6 N', 'extension': 50}),
     ('doppler-effect', 'Wavefronts for a source at rest and in motion with a fixed observer',
      {'source_speed': 170, 'direction': 'Left'}, {'direction': 'Right', 'frequency': 440}),
+    ('coordinate-grid', 'A pair of axes with tick marks and no gridlines',
+     {'grid': 'None', 'numbers': False, 'x_tick_marks': True}, {'y_tick_marks': True}),
 ]
 
 
@@ -96,6 +98,22 @@ def pixels(image):
     }""")
 
 
+LABELLED = 'Original picture with teacher labels'
+
+
+def refresh_description(page, new_alt):
+    # Hiding a previously visible answer or guide must leave the old text
+    # only in the teacher's placeholder, never on the student image.
+    box = page.get_by_label('Image description for students')
+    expect(box).to_have_value('')
+    expect(box).to_have_attribute('placeholder', LABELLED)
+    assert box.evaluate('el => el.required && !el.validity.valid')
+    expect(page.locator('.studio-board img')).to_have_attribute('alt', '')
+    assert page.evaluate('state.draft.questions[0].diagram.alt') == ''
+    box.fill(new_alt)
+    expect(page.locator('.studio-board img')).to_have_attribute('alt', new_alt)
+
+
 def save_draft(bridge, draft):
     result = bridge('save', draft)
     assert result.get('draft') == draft, result.get('error')
@@ -103,7 +121,9 @@ def save_draft(bridge, draft):
     directory = '/assessment/qimages/' if diagram['id'].startswith('studio-') else '/img/studio/'
     for html in (result['student'], result['worksheet']):
         assert f'{directory}{diagram["id"]}.png' in html
-        assert diagram['alt'] in html and 'show_answers' not in html and 'params' not in html
+        if diagram['alt'] != LABELLED:
+            assert LABELLED not in html
+        assert diagram['alt'] and diagram['alt'] in html and 'show_answers' not in html and 'params' not in html
     return result['draft']
 
 
@@ -136,13 +156,17 @@ def exercise(page, bridge, saved, slug, alt, first, second):
         picker.get_by_label('Hide answer labels for students').check()
         picker.get_by_text('Check the picture and its description', exact=False).wait_for()
     picker.get_by_role('button', name='Insert figure').click()
-    page.get_by_label('Image description for students').fill(alt)
+    # Bar charts already start with the student version from the picker.
+    hides_labels = slug in ('coordinate-grid', 'scatterplot', 'titration-curve',
+                            'punnett-square', 'doppler-effect')
+    initial_alt = LABELLED if hides_labels else alt
+    page.get_by_label('Image description for students').fill(initial_alt)
     opening = page.evaluate('state.draft')
     initial = opening['questions'][0]['diagram']
     if slug != 'bar-chart':  # The hidden student copy above is already a rendered edit.
         image_id = LIBRARY['figureImages'][slug]
         assert re.fullmatch(r'vs-[a-f0-9]{64}', image_id)
-        assert initial == {'id': image_id, 'source': slug, 'alt': alt}, initial
+        assert initial == {'id': image_id, 'source': slug, 'alt': initial_alt}, initial
         loaded = save_draft(bridge, opening)
         page.reload()
         page.evaluate('loadDraft', loaded)
@@ -224,6 +248,8 @@ def exercise(page, bridge, saved, slug, alt, first, second):
         details.get_by_role('button', name='Apply figure changes').click()
         expect(details.locator('.studio-edit-area')).to_be_hidden(timeout=20000)
         assert pixels(board) == candidate
+        if not turn and hides_labels:
+            refresh_description(page, alt)
         draft = page.evaluate('state.draft')
         diagram = draft['questions'][0]['diagram']
         expected.update(changes)
@@ -297,13 +323,15 @@ def legacy_titration(page, bridge):
         page.get_by_text('Edit figure parameters', exact=True).click()
         assert page.evaluate('state.draft') == document
 
-    def apply():
+    def apply(hides_guides=False):
         details.get_by_text('Preview · not applied', exact=True).wait_for()
         candidate = pixels(details.locator('.studio-edit-preview img'))
         assert candidate != pixels(board)
         details.get_by_role('button', name='Apply figure changes').click()
         expect(details.locator('.studio-edit-area')).to_be_hidden(timeout=20000)
         assert pixels(board) == candidate
+        if hides_guides:
+            refresh_description(page, 'Titration curve without guides')
         return page.evaluate('state.draft')
 
     # A previously saved bare slug must still open as its original image.
@@ -317,7 +345,7 @@ def legacy_titration(page, bridge):
               'half': True, 'half_mark': 'Not marked'}
     seed = bridge('renderFigure', {'id': slug, 'params': params})
     assert 'id' in seed, seed.get('error')
-    draft['questions'][0]['diagram'].update(id=seed['id'], source=slug, params=params)
+    draft['questions'][0]['diagram'].update(id=seed['id'], source=slug, params=params, alt=LABELLED)
     reopen(draft)
     expect(warning.locator('span')).to_be_visible()
     expect(hide).to_be_visible()
@@ -338,7 +366,7 @@ def legacy_titration(page, bridge):
         else:
             hide.click()
         expect(warning).to_be_hidden()
-        unmarked = apply()
+        unmarked = apply(hides_guides=True)
         diagram = unmarked['questions'][0]['diagram']
         assert diagram['params']['half'] is False and diagram['id'] == plain['id']
         for key in ('equiv', 'half_mark'):

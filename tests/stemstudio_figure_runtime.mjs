@@ -39,6 +39,19 @@ for (const {id,student} of engine.figures) {
 }
 console.log(engine.figures.length+' PNGs, '+parameters+' explicit opening settings, '+paired+' student copies checked');
 assert.deepEqual(failures,[]);
+// Each axis can be marked independently, including on an unnumbered blank grid.
+for (const style of ['Colour','Print']) {
+    const axes={style,grid:'None',numbers:false};
+    const grid=marks=>draw('coordinate-grid',{...axes,...marks});
+    const legacy=grid({});
+    assert.ok(legacy.equals(grid({x_tick_marks:false,y_tick_marks:false})));
+    const x=grid({x_tick_marks:true});
+    const y=grid({y_tick_marks:true});
+    const both=grid({x_tick_marks:true,y_tick_marks:true});
+    for (const [i,image] of [legacy,x,y,both].entries()) {
+        for (const previous of [legacy,x,y].slice(0,i)) assert.ok(!image.equals(previous),style+' tick settings '+i);
+    }
+}
 assert.ok(draw('scatterplot',{axes_mode:'Manual',pts:''}).length);
 for (const id of ['scatterplot','residual-plot']) {
     const ordinary=draw(id,{pts:'6,8\n7,9\n8,12'});
@@ -54,6 +67,7 @@ const invalid=[
     ['volume-reading',{mag_marks:2.5}],['bar-chart',{title:'a'.repeat(501)}],
     ['bar-chart',{data:'x'.repeat(24001)}],['bar-chart',{data:'🌱'.repeat(20000)}],
     ['titration-curve',{curve_color:'invalid'}],['bar-chart',[]],['bar-chart','{'],
+    ['coordinate-grid',{x_tick_marks:'true'}],['coordinate-grid',{y_tick_marks:1}],
     ['coordinate-grid',{polygons:'A: 1,1 5,1'}],['geometry-diagram',{diagram:'{'}],
     ['coordinate-grid',{xmin:12,xmax:9}],['scatterplot',{axes_mode:'Manual',ymin:5,ymax:3}],
     ['scatterplot',{pts:'bad'}],['scatterplot',{pts:'6,8\n9,broken'}],
