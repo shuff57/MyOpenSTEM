@@ -652,7 +652,21 @@ REVIEW_BREAKS = {
 }
 
 
-def review_fragments(node):
+def review_column_title(node):
+    """A row of column names is context. A row label next to data may declare a task."""
+    if node.tag != 'th' or not node.parent or node.parent.tag != 'tr':
+        return False
+    if ((node.attrs.get('scope') or '').strip().lower() not in ('', 'col', 'colgroup')
+            or (node.attrs.get('role') or '').strip().lower() not in ('', 'columnheader')):
+        return False
+    if not re.fullmatch(rf'(?:Problem|Exercise|Practice)\s+(?:{SECTION}\.)?\d+',
+                        line(''.join(text(k, True) for k in node.kids)), re.I):
+        return False
+    return all(k.tag == 'th' or (k.tag == 'td' and not line(''.join(text(c) for c in k.kids)))
+               for k in as_nodes(node.parent))
+
+
+def review_fragments(node, title_parent=None):
     """Keep HTML block boundaries for label checks without changing exported item text."""
     if isinstance(node, str):
         yield re.sub(r'\s+', ' ', node)
@@ -661,29 +675,28 @@ def review_fragments(node):
             yield '\n\ufffc\n'
         elif node.has('katex') or node.tag in ('math', 'code', 'img'):
             yield '\ufffc'  # Opaque inline object, never part of a label.
-        elif node.tag in ('th', 'td') and re.fullmatch(
-                rf'(?:Problem|Exercise|Practice)\s+(?:{SECTION}\.)?\d+',
-                line(''.join(text(k, True) for k in node.kids)), re.I):
-            yield '\n\ufffc\n'  # A table column name has no task body.
+        elif review_column_title(node):
+            yield '\n\ufffc\n'
         else:
             if node.tag in REVIEW_BREAKS:
                 yield '\n'
             # A subsection title can start with its own number. Still check
             # following lines and headings nested inside actual exercises.
-            if (node.tag in ('h1', 'h2', 'h3', 'h4', 'h5', 'h6') and node.parent and node.parent.tag == 'main'
+            if (title_parent is not None and node.parent is title_parent
+                    and node.tag in ('h1', 'h2', 'h3', 'h4', 'h5', 'h6')
                     and re.match(rf'^{SECTION}\.\d+\s+\S', line(text(node, True)))):
                 yield '\ufffc'
             for child in node.kids:
-                yield from review_fragments(child)
+                yield from review_fragments(child, title_parent)
             if node.tag in REVIEW_BREAKS:
                 yield '\n'
 
 
-def review_block_has_label(node, section, *, first=False, numbered=False):
+def review_block_has_label(node, section, *, first=False, numbered=False, title_parent=None):
     """Flag named problems anywhere. Plain numbered steps can be subparts inside a recognized task."""
     if any(review_number(k) for k in prompt_nodes(node) if not first or k is not node):
         return True
-    lines = (line(s) for s in ''.join(review_fragments(node)).splitlines() if s.strip())
+    lines = (line(s) for s in ''.join(review_fragments(node, title_parent)).splitlines() if s.strip())
     if first:
         next(lines, None)
     for value in lines:
@@ -728,7 +741,10 @@ def check_review_blocks(main, visible, sets, section):
                 loose.kids.append(Node('br'))
             else:
                 loose.kids.append(child)
-        require(not review_block_has_label(loose, section, numbered=bool(sets)),
+        # The main page and structural wrappers can introduce a subsection.
+        # A heading inside a problem set or a choice gets no such exemption.
+        title_parent = None if parent.has('problem-set') else parent
+        require(not review_block_has_label(loose, section, numbered=bool(sets), title_parent=title_parent),
                 f'{section}, line {parent.line}: unassociated task in review block')
 
 

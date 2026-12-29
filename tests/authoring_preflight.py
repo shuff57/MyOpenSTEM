@@ -377,6 +377,42 @@ class TextGateTest(GateFixture):
         self.assertNotIn('PRIVATE', prompt)
         self.assertIn('PRIVATE', answer)
 
+    def test_review_row_labels_are_not_column_titles(self):
+        page = Path(self.add_review('10.3')['page'])
+        start = '<main><h1>10.3 Chapter Review</h1><div class="problem-set"><p>Problem 1. First task</p>'
+        for cells in ['<th scope="row">Problem 2</th><td>Separate task</td>',
+                      '<th scope="row">Problem 2</th><th>Separate task</th>',
+                      '<th role="rowheader">Problem 2</th><th>Separate task</th>',
+                      '<th>Problem 2</th><td>Separate task</td>', '<td>Problem 2</td><td>Separate task</td>']:
+            with self.subTest(cells=cells):
+                page.write_text(start + '<table><tr>' + cells + '</tr></table></div></main>')
+                self.pin()
+                with self.assertRaisesRegex(ValueError, 'review block'):
+                    self.selected('10.3:chapter_review')
+        self.assertFalse((self.root / 'banks').exists())
+        page.write_text(start + '<table><thead><tr><td></td><th scope="col">Problem 1</th><th scope="col">Problem 2</th>'
+                        '</tr></thead><tbody><tr><th>Label</th><td>Amber</td><td>Blue</td></tr></tbody></table></div></main>')
+        self.pin()
+        work = self.selected('10.3:chapter_review')
+        self.assertIn('| Problem 1 | Problem 2 |', (work / 'items/R-01.md').read_text())
+
+    def test_review_titles_beside_wrapped_sets_keep_their_section_role(self):
+        page = Path(self.add_review('10.3')['page'])
+        start = '<main><h1>10.3 Chapter Review</h1><article><section><h2>10.3.1 Vocabulary</h2>'
+        group = '<div class="problem-set"><p>Problem 1. First task</p>'
+        end = '</section></article></main>'
+        for body in [group + '</div><h5>Problem 2. Separate task</h5>',
+                     group + '<ol type="a"><li>Blue<h5>10.3.2 Separate task</h5></li></ol></div>']:
+            with self.subTest(body=body):
+                page.write_text(start + body + end)
+                self.pin()
+                with self.assertRaisesRegex(ValueError, 'review block|review list'):
+                    self.selected('10.3:chapter_review')
+        page.write_text(start + group + '</div>' + end)
+        self.pin()
+        work = self.selected('10.3:chapter_review')
+        self.assertIn('First task', (work / 'items/R-01.md').read_text())
+
     def semantic_fixture(self):
         """Anonymous renderer layout. Numbered rubrics exercise isolated selection and ordering."""
         math = (r'<span class="equation"><span class="katex"><span class="katex-mathml"><math><semantics>'
