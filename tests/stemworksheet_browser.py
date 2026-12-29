@@ -189,6 +189,27 @@ def assert_choice_reopen(page, package):
     for row in reviewed['file']['questionBanks'][0]['record']['bank']['questions']:
         assert row['parts'][0]['type'] == 'short-answer'
         assert [part['points'] for part in row['parts']] == [1, 2]
+    # An old response carries no locale. The same word could be an
+    # alternative separator or a selected option in a structured file.
+    sheet = copied['vershion']
+    original = sheet['questions'][spaces.index('\u00a0')]
+    for word in ('ou', 'oder'):
+        row = {**original, 'html': original['html'].replace('>or<', f'>{word}<'),
+               'key': original['key'].replace('C: or', 'C: ' + word)}
+        for verified in (False, True):
+            if verified:
+                row['choiceSets'] = literal_choice()['choiceSets']
+            result = exchange(page, {**sheet, 'questions': [row]})
+            first, second = result['file']['questionBanks'][0]['record']['bank']['questions'][0]['parts']
+            assert [first['points'], second['points']] == [1, 2] and 'K2' in json.dumps(second['suggestedAnswer'])
+            if verified:
+                assert first['allowMultiple'] and all(c['correct'] for c in first['choices'])
+            else:
+                assert 'could not be paired' in ' '.join(result['notes'])
+                assert first['type'] == 'short-answer'
+                for label in ('AA', 'BB', word):
+                    assert f'"{label}"' in json.dumps(first['stem'])
+                    assert ': ' + label in json.dumps(first['suggestedAnswer'])
 
 
 def assert_exchange(page):

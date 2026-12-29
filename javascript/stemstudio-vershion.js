@@ -24,9 +24,12 @@ function choiceRecord(group, key, id, write, sets) {
     // A structured verSHion choice stores one correct set. Preserve every
     // alternative in a written-response key, including older unmarked keys.
     if (sets && (!multiple || sets.length !== 1 || sets[0].length !== rows.length)) return null;
-    if (!sets && rows.length > 1 && rows.some((row, i) =>
-        /^(?:or|— .+ —)$/i.test(row.trim()) ||
-        (i > 0 && i < rows.length - 1 && /^[A-Z]:or$/i.test(normalized(row))))) return null;
+    // Old keys have no source locale. Any interior line, even one with
+    // a letter matching an option, could be a translated separator.
+    if (!sets && rows.length > 1) {
+        const lines = rows.map(row => row.trim()).filter(Boolean);
+        if (lines.length > 2 || lines.some(line => /^(?:or|— .+ —)$/i.test(line))) return null;
+    }
     for (const [position, row] of rows.entries()) {
         if (multiple && !hasPictures && !row.trim()) continue;
         const match = /^([A-Z]):\s*([\s\S]*)$/.exec(row);
@@ -111,7 +114,7 @@ function answerRecord(fragment, key, id, write, notes, where, part = false, sets
         }
     }
     if (!structured && groups.length) {
-        notes.add(where + ' has a choice or matching key that could not be paired. The list stays printable as a written response.');
+        notes.add(where + ' has a choice or matching key that could not be paired. The list stays printable as a written response. Check the suggested answer in verSHion.');
     }
     const stem = write(fragment);
     return {id, stem, ...(structured || {type: 'short-answer', suggestedAnswer: answerDocument(key || 'Teacher review', where + ' answer')})};
