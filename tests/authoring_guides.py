@@ -12,14 +12,16 @@ for topic in ('stem-chem', 'Lewis structures', 'ideal gas law', 'balance the che
               'VSEPR', 'spectator ions', 'manometers', 'electron-pair geometry', 'solubility',
               'diluting a stock solution', 'buret readings', 'titration end point', 'reagent volume',
               'gas stoichiometry', 'gas-volume ratios', 'gas collected over water', 'dry gas pressure',
+              'mole ratios', 'limiting reagent', 'reaction stoichiometry', 'percent yield', 'pair molecules',
               'partial pressures', 'molecular formula from gas volumes'):
     assert 'chemistry' in interaction_guides(topic), topic
 for other in ('balance a budget', 'pressure to perform', 'mass of a sample', 'endpoint of a segment',
-              'stock price', 'dilution of shares', 'volume of a cylinder', 'scientific notation'):
+              'stock price', 'dilution of shares', 'volume of a cylinder', 'scientific notation', 'bond yield'):
     assert 'chemistry' not in interaction_guides(other), other
 chemistry = guides_for(['chemistry'])[0]
 assert all(word in chemistry for word in ('stem-chem', 'data-centers', 'data-equation', 'data-volumes',
                                         'data-conditions', 'gas-formula', 'data-vapor', 'data-format="scientific"',
+                                        'mole-ratio', 'reactant-comparison', 'data-counts', 'reactant-roles', 'percent yield',
                                         'data-temperatures', 'data-mark', 'data-reagent', 'data-final', 'data-observations'))
 assert '### App fields' not in chemistry
 entries = guides_for(['answer-controls'])[0]

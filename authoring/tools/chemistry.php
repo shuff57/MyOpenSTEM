@@ -15,6 +15,13 @@ function chemistryRanges(DOMElement $g, int $numbers): ?array {
             || array_filter($places, fn($x) => !preg_match('/^[0-6]$/D', $x))) {
         return null;
     }
+    if ($kind === 'mole-ratio') {
+        return $size === 2 && $numbers === 2 ? [[1, 999, 0], [1, 999, 0]] : null;
+    }
+    if ($kind === 'reactant-comparison') {
+        return $size === 2 && $numbers === 2 && count($places) === 1 && $hi > 0
+            ? array_fill(0, 2, [0, $hi, (int)$places[0]]) : null;
+    }
     if ($kind === 'quantities') {
         $scientific = $g->getAttribute('data-format') === 'scientific';
         if ($size > 2 || count($conditions) > 1 || count($units) !== $size || count($places) !== $size
@@ -228,6 +235,62 @@ function chemistryError(DOMXPath $xp, DOMElement $g, array $types, array $key, c
                 }
             }
             break;
+        case 'reactant-roles':
+            $names = $labels('labels');
+            $amounts = plotNumbers($g, 'data-amounts');
+            $roles = $xp->query('.//ul[contains(concat(" ",normalize-space(@class)," "), " matchans ")]/li', $g);
+            // Compare the visible roles without the shuffled choice letters.
+            $options = [];
+            foreach ($roles as $role) {
+                $parts = $xp->query('./node()[not(self::span[@class="matchletter"])]', $role);
+                $options[] = trim(implode('', array_map(fn($p) => $p->textContent, iterator_to_array($parts))));
+            }
+            $valid = $fields->length === 2 && $selects === 2 && count($names) === 2
+                && count(array_unique($names)) === 2 && count($amounts) === 2 && min($amounts) > 0
+                && count($options) === 2 && $options[0] !== $options[1]
+                && !array_filter(array_merge($names, $options), fn($s) => $s === '' || mb_strlen($s) > 64);
+            $species = [];
+            foreach ($fields as $field) {
+                $id = $field->getAttribute('id');
+                if (!$valid || !preg_match('/^[\w-]+$/D', $id)) {
+                    $valid = false;
+                    break;
+                }
+                $values = $xp->query('./option', $field);
+                $valid = array_map(fn($o) => $o->getAttribute('value'), iterator_to_array($values)) === ['-', '0', '1'];
+                $species[] = trim($xp->query('.//label[@for="' . $id . '"]', $g)->item(0)->textContent ?? '');
+            }
+            $valid = $valid && !array_diff($names, $species);
+            break;
+        case 'yield':
+        case 'particle-pairs':
+            $pairs = $kind === 'particle-pairs';
+            $names = $labels('labels');
+            $axes = $xp->query('.//div[contains(concat(" ",normalize-space(@class)," "), " stem-axis ")]', $g);
+            $valid = count($names) === ($pairs ? 3 : $numbers) && count(array_unique($names)) === count($names)
+                && !array_filter($names, fn($s) => mb_strlen($s) > 64)
+                && $numbers >= 1 && $numbers <= 2 && $axes->length === $numbers;
+            $hi = $valid ? plotValue($axes->item(0), 'data-max') : null;
+            if ($pairs) {
+                $counts = plotNumbers($g, 'data-counts');
+                $options = array_map(fn($o) => trim($o->textContent), plotRadioLabels($xp, $g));
+                $valid = $valid && $numbers === 2 && !$selects && $radios >= 2
+                    && !array_diff(array_slice($names, 0, 2), $options)
+                    && count($counts) === 2 && min($counts) >= 1 && max($counts) <= 60 && max($counts) == $hi
+                    && !array_filter($counts, fn($n) => $n != floor($n));
+            } else {
+                $valid = $valid && $plain && $hi > 100 && $hi <= 1000000;
+            }
+            foreach ($axes as $axis) {
+                $precision = $axis->getAttribute('data-precision');
+                $valid = $valid && plotValue($axis, 'data-min') === 0.0 && plotValue($axis, 'data-max') === $hi
+                    && $xp->query('.//input[starts-with(@name,"qn") and @type="text"]', $axis)->length === 1
+                    && preg_match('/^[0-6]$/D', $precision) && (!$pairs || $precision === '0')
+                    && round($hi, (int)$precision) == $hi && abs(plotValue($axis, 'data-step') * 10 ** (int)$precision - 1) <= 1e-9;
+            }
+            break;
+        case 'mole-ratio':
+        case 'reactant-comparison':
         case 'gas-volumes':
         case 'gas-formula':
         case 'quantities':

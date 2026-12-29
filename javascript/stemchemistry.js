@@ -813,7 +813,7 @@ window.stemChemistry = function (ui) {
   }
 
   function bar(svg, x, y, w, h, cls, r = 0) {
-    draw(svg, 'rect', {x, y, width:w, height:h, rx:r, class:cls});
+    return draw(svg, 'rect', {x, y, width:w, height:h, rx:r, class:cls});
   }
   function line(svg, x1, y1, x2, y2, cls = 'sc-tick') {
     draw(svg, 'line', {x1, y1, x2, y2, class:cls});
@@ -1561,7 +1561,193 @@ window.stemChemistry = function (ui) {
     });
   }
 
+  function distinctLabels(data, count) {
+    const names = list(data.labels);
+    return names.length === count && new Set(names).size === count && names.every(valid) ? names : null;
+  }
+
+  function moleRatio({data, model, numbers, choices, selects}) {
+    const names = distinctLabels(data, 2);
+    if (!names || numbers.length !== 2 || choices.length || selects.length) { return; }
+    const head = panel(model, t('Build the mole ratio'),
+      t('Use the printed coefficients. Set the numerator and denominator separately, including any ones.'));
+    text(head, names[1] + ' → ' + names[0]);
+    const fraction = add(model, 'div', 'sc-factor');
+    const values = names.map((species, i) => {
+      const term = add(fraction, 'div', 'sc-factor-term');
+      add(term, 'span', 'sc-small', i ? t('Denominator') : t('Numerator'));
+      return counter(term, 'mol ' + species, () => numbers[i], 1);
+    });
+    return () => values.forEach(sync => sync());
+  }
+
+  // A common scale makes the student's predictions comparable. Draw only
+  // entries made by the student and the fixed 100% reference for yields.
+  function reactionScales({data, model, numbers, choices, selects}) {
+    const percent = data.kind === 'yield';
+    const names = distinctLabels(data, numbers.length);
+    if (!names || choices.length || selects.length || !numbers.length || numbers.length > 2 ||
+        (!percent && numbers.length !== 2)) { return; }
+    const ranges = numbers.map(field => {
+      const axis = field.closest('.stem-axis');
+      if (percent !== !!axis) { return null; }
+      const source = percent ? axis.dataset : data;
+      const hi = Number(source.max), digits = Number(source.precision), step = 10 ** -digits;
+      if (!/^[0-6]$/.test(source.precision) || !(hi > 0 && hi <= 1000000) ||
+          +hi.toFixed(digits) !== hi || (percent && (+source.min !== 0 || hi <= 100 ||
+            Math.abs(+source.step / step - 1) > 1e-9 || !(+source.step > 0)))) { return null; }
+      return {field, digits, step, lo:0, hi, unit:percent ? '%' : 'mol'};
+    });
+    if (ranges.some(c => !c || c.hi !== ranges[0].hi)) { return; }
+
+    const head = panel(model, percent ? t('Percent yield') : t('Compare reactants'), percent ?
+      t('Move each marker to your estimate. The dashed line marks the theoretical yield.') :
+      t('Divide each amount in moles by its coefficient. Set both bars, then compare their lengths.'));
+    text(head, percent ? t('Theoretical') + ' = 100%' : t('Moles ÷ coefficient'));
+    const updates = ranges.map((range, i) => {
+      const box = add(model, 'div', 'sc-comparison');
+      const tools = add(box, 'div', 'sc-comparison-tools');
+      add(tools, 'strong', '', names[i]);
+      const surface = add(box, 'div', 'sc-surface');
+      const svg = svgFrame(surface, 360, 58, 'sc-strip');
+      const left = 34, width = 292;
+      const x = value => left + width * value / range.hi;
+      const config = () => ({...range, title:names[i] + ' · ' + range.unit,
+        map:point => (point.x - left) * range.hi / width});
+      bar(svg, left, 12, width, 16, 'sc-track', 8);
+      const fill = bar(svg, left, 12, 0, 16, i ? 'sc-warm' : 'sc-cool', 8);
+      for (let j = 0; j <= 10; j++) {
+        const tick = x(j * range.hi / 10);
+        line(svg, tick, 29, tick, j % 5 ? 33 : 37);
+      }
+      word(svg, left, 52, '0');
+      word(svg, left + width, 52, range.hi + (percent ? '%' : ''));
+      if (percent) {
+        line(svg, x(100), 0, x(100), 37, 'sc-reference');
+        if (x(100) > left + 45 && x(100) < left + width - 46) { word(svg, x(100), 52, '100%'); }
+      }
+      const handle = draw(svg, 'circle', {cy:20, r:10, class:'sc-thumb'});
+      const adjust = adjustments(tools, config);
+      const note = add(box, 'div', 'sc-note');
+      return instrument(surface, svg, config, (c, value, display, outside) => {
+        fill.setAttribute('width', value === null ? 0 : x(value) - left);
+        handle.setAttribute('visibility', value === null ? 'hidden' : 'visible');
+        if (value !== null) { handle.setAttribute('cx', x(value)); }
+        adjust(c, value, display);
+        text(note, outside ? t('Outside the drawing range. The typed response is kept.') : '');
+      });
+    });
+    return () => updates.forEach(sync => sync());
+  }
+
+  // Matching rows and their lettered answers can shuffle independently.
+  // Find each reagent by its visible label and keep the native option values.
+  function reactantRoles({root, data, model, numbers, choices, selects}) {
+    const names = distinctLabels(data, 2), amounts = list(data.amounts);
+    const roles = [...root.querySelectorAll('.matchans > li')].map(item => {
+      const copy = item.cloneNode(true);
+      copy.querySelector('.matchletter')?.remove();
+      return copy.textContent.trim();
+    });
+    if (!names || numbers.length || choices.length || selects.length !== 2 ||
+        amounts.length !== 2 || amounts.some(v => !(+v > 0) || !Number.isFinite(+v)) ||
+        roles.length !== 2 || roles[0] === roles[1] || !roles.every(valid) ||
+        selects.some(field => field.options.length !== 3 ||
+          [...field.options].some((o, j) => o.value !== ['-', '0', '1'][j]))) { return; }
+    const fields = names.map(name => selects.find(s => optionLabel(s) === name));
+    if (fields.some(s => !s)) { return; }
+    panel(model, t('Assign reactant roles'),
+      t('Use the balanced equation. Choose a role for each starting amount. Select it again to clear.'));
+    const cards = add(model, 'div', 'sc-role-cards');
+    const updates = fields.map((field, i) => {
+      const card = group(cards, names[i], 'sc-role');
+      add(card, 'strong', '', names[i] + ' · ' + amounts[i] + ' mol');
+      const buttons = roles.map((role, j) => {
+        const value = String(j);
+        const pick = button(card, role, () => {
+          if (!locked(field)) { choose(field, field.value === value ? '-' : value); }
+        });
+        label(pick, names[i] + ' · ' + role);
+        return pick;
+      });
+      return () => buttons.forEach((pick, j) => {
+        pick.disabled = locked(field);
+        pressed(pick, field.value === String(j));
+      });
+    });
+    return () => updates.forEach(sync => sync());
+  }
+
+  // Show the inventory the student has used. Do not stop at the smaller
+  // supply or infer either of the student's separate leftover answers.
+  function particlePairs({data, model, numbers, choices, selects}) {
+    const names = distinctLabels(data, 3), counts = list(data.counts).map(Number);
+    if (!names || counts.length !== 2 || counts.some(n => !Number.isInteger(n) || n < 1 || n > 60) ||
+        numbers.length !== 2 || selects.length || choices.length < 2 ||
+        choices.some(f => f.type !== 'radio' || f.name !== choices[0].name) ||
+        names.slice(0, 2).some(name => !choices.some(o => optionLabel(o) === name))) { return; }
+    const max = Math.max(...counts);
+    if (numbers.some(field => {
+      const axis = field.closest('.stem-axis')?.dataset;
+      return !axis || +axis.min !== 0 || +axis.max !== max || +axis.step !== 1 || axis.precision !== '0';
+    })) { return; }
+    const product = numbers[0];
+    panel(model, t('Pair the molecules'),
+      t('Tap one tray and then the other to make a pair. Use minus to undo one pair. Set the leftover count separately.'));
+    let active = -1;
+    const rack = add(model, 'div', 'sc-trays');
+    const dots = [];
+    const trays = counts.map((n, i) => {
+      const tray = button(rack, '', () => {
+        if (locked(product)) { return; }
+        if (active < 0 || active === i) {
+          active = active === i ? -1 : i;
+        } else {
+          active = -1;
+          enter(product, Math.min(max, (integer(product, 0, max) ?? 0) + 1));
+        }
+        sync();
+      }, 'sc-tray');
+      add(tray, 'strong', '', names[i] + ' · ' + n);
+      const supply = add(tray, 'span', 'sc-supply');
+      supply.setAttribute('aria-hidden', 'true');
+      dots.push(Array.from({length:n}, () => add(supply, 'span', 'sc-dot')));
+      return tray;
+    });
+    const status = add(model, 'div', 'sc-note');
+    status.setAttribute('role', 'status');
+    const result = add(model, 'div', 'sc-products');
+    result.setAttribute('aria-hidden', 'true');
+    const paired = counter(model, names[2] + ' · ' + t('Pairs formed'), () => product, 0, max, true);
+    const left = counter(model, t('Molecules left over'), () => numbers[1], 0, max, true);
+    let previous;
+    function sync() {
+      const n = integer(product, 0, max);
+      if (locked(product) || previous !== product.value) { active = -1; }
+      previous = product.value;
+      paired();
+      left();
+      trays.forEach((tray, i) => {
+        tray.disabled = locked(product) || n === max;
+        pressed(tray, active === i);
+        dots[i].forEach((dot, j) => dot.classList.toggle('sc-used', j < n));
+      });
+      result.replaceChildren();
+      for (let j = 0; j < n; j++) {
+        const pair = add(result, 'span', 'sc-couple');
+        counts.forEach(m => add(pair, 'span', 'sc-dot' + (j >= m ? ' sc-used' : '')));
+      }
+      text(status, active >= 0 ? t('Now select') + ' ' + names[1 - active] :
+        n === null && product.value.trim() ? t('Outside the drawing range. The typed response is kept.') :
+        n > Math.min(...counts) ? t('An outline shows a molecule missing from a pair.') :
+        t('Pairing changes only the product count.'));
+    }
+    return sync;
+  }
+
   const builders = {balance, trace, ions, solution:ions, lewis, geometry, pressure:gas, piston:gas,
+    'mole-ratio':moleRatio, 'reactant-comparison':reactionScales, yield:reactionScales,
+    'reactant-roles':reactantRoles, 'particle-pairs':particlePairs,
     'gas-volumes':gasVolumes, 'gas-formula':gasVolumes, 'gas-collection':gasCollection, quantities,
     gauge:gas, balloon:gas, manometer:gas, contact:gas, samples:gas,
     solubility:aqueous, dilution:aqueous, reagent:aqueous, buret:aqueous, indicator:observationCards};
@@ -1584,7 +1770,7 @@ window.stemChemistry = function (ui) {
     // Fold only its generated duplicate controls, never the submitted fields.
     const scales = root.querySelectorAll('.stem-axis > .stem-range.stem-editor');
     for (const scale of scales) {
-      if (!model.querySelector('.sc-surface') || scale.querySelector('[name]')) { continue; }
+      if ((!model.querySelector('.sc-surface') && data.kind !== 'particle-pairs') || scale.querySelector('[name]')) { continue; }
       const advanced = make('details', 'sc-precision');
       add(advanced, 'summary', '', t('Use the precision scale'));
       scale.before(advanced);

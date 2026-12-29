@@ -377,6 +377,34 @@ Synthetic fixture
     check(wet, '$answer = 92')
     check(wet.replace('"3"', '"95"'), '$answer = 92', error='invalid stem-chem gas-collection')
 
+    fraction = '<div class="stem-chem" data-kind="mole-ratio" data-labels="A|B">$answerbox[0] $answerbox[1]</div>'
+    check(fraction, pair, 'multipart')
+    check(fraction.replace('A|B', 'A|A'), pair, 'multipart', error='invalid stem-chem mole-ratio')
+    check(fraction, pair.replace('20,70', '0,1'), 'multipart', error='reachable scale')
+    bars = fraction.replace('mole-ratio"', 'reactant-comparison" data-max="80" data-precision="3"')
+    check(bars, pair, 'multipart')
+    check(bars.replace('"80"', '"65"'), pair, 'multipart', error='reachable scale')
+    recovery = ('<div class="stem-chem" data-kind="yield" data-labels="Recovery">'
+                '<div class="stem-axis" data-min="0" data-max="125" data-step="1" data-precision="0">$answerbox</div></div>')
+    check(recovery, '$answer = 105')
+    check(recovery.replace('125', '100'), error='invalid stem-chem yield')
+    check(recovery.replace('Recovery', 'X' * 65), error='invalid stem-chem yield')
+    roles = ('<div class="stem-chem" data-kind="reactant-roles" data-labels="A|B" '
+             'data-amounts="0.4|0.6">$answerbox[0]</div>')
+    match = ('$anstypes = array("matching")\n$questions[0] = array("A","B")\n'
+             '$answers[0] = array("Limiting","Excess")\n$matchlist[0] = "1,0"')
+    check(roles, match, 'multipart')
+    check(roles.replace('A|B', 'B|C'), match, 'multipart', error='invalid stem-chem reactant-roles')
+    check(roles, match.replace('Excess', 'Limiting'), 'multipart', error='invalid stem-chem reactant-roles')
+    whole = '<div class="stem-axis" data-min="0" data-max="6" data-step="1" data-precision="0">$answerbox[{}]</div>'
+    trays = ('<div class="stem-chem" data-kind="particle-pairs" data-labels="A|B|AB" data-counts="6|4">'
+             + whole.format(0) + '$answerbox[1]' + whole.format(2) + '</div>')
+    particles = ('$anstypes = array("number","choices","number")\n$questions[1] = array("B","A","Neither")\n'
+                 '$answer = array(4,1,2)\n$abstolerance = 0.5')
+    check(trays, particles, 'multipart')
+    for invalid in [trays.replace('6|4', '4|4'), trays.replace('6|4', '6|2.5'), trays.replace('A|B|AB', 'A|C|AC')]:
+        check(invalid, particles, 'multipart', error='invalid stem-chem particle-pairs')
+
     # A label containing the literal zero must survive filtering. Here it is
     # the entire correct selection, distinguishable from an unanswered part.
     events = '<div class="stem-events" data-view="counts">$answerbox</div>'
