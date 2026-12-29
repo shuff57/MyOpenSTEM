@@ -364,6 +364,36 @@ def check_pictures(page, out, saved):
     expect(page.locator('#studio-print')).to_be_enabled()
 
 
+def check_choice_edit(page, out):
+    from stemworksheet_browser import literal_choice, worksheet as fixture
+    item = literal_choice()
+    file = {'format': 'myopenstem/worksheet', 'version': 2, 'worksheet': fixture(item)}
+    page.once('dialog', lambda dialog: dialog.accept() if dialog.type == 'confirm' else dialog.dismiss())
+    request(page, 'openWorksheet', lambda: page.locator('#studio-import').set_input_files({
+        'name': 'choices.json', 'mimeType': 'application/json', 'buffer': json.dumps(file).encode()}))
+    page.locator('#studio-sheet-items .ws-item-name').click()
+    editor = page.get_by_role('textbox', name='Question text', exact=True)
+    editor.press('Control+Home')
+    page.keyboard.insert_text('GROUP_MARK ')
+    edited = out / 'edited-prompt.json'
+    download(page, 'download', edited)
+    row, = json.loads(edited.read_bytes())['worksheet']['questions']
+    assert row['html'].count('GROUP_MARK') == 2
+    assert row['choiceSets'] == item['choiceSets'] and row['key'] == item['key']
+    exported = out / 'edited-prompt.parrot.json'
+    download(page, 'vershion', exported)
+    record, = json.loads(exported.read_bytes())['questionBanks'][0]['record']['bank']['questions']
+    assert record['allowMultiple'] and all(option['correct'] for option in record['choices'])
+    # Changing the choices themselves must invalidate the saved indices.
+    editor.locator('li').first.evaluate("""option => {
+        option.textContent = 'BB';
+        option.dispatchEvent(new InputEvent('input', {bubbles:true}));
+    }""")
+    changed = out / 'edited-options.json'
+    download(page, 'download', changed)
+    assert 'choiceSets' not in json.loads(changed.read_bytes())['worksheet']['questions'][0]
+
+
 def exercise(page, origin, out):
     enter(page, origin)
     worksheet(page, 'assessment')
@@ -433,6 +463,8 @@ def exercise(page, origin, out):
     edit_copy(page, out, first)
     check_pictures(page, out, saved['document'])
     print('Uploaded image review, independent private backup and restored stock label guard passed')
+    check_choice_edit(page, out)
+    print('Prompt edits preserved the private select-all key. Editing a choice cleared the saved indices.')
     other = page.context.new_page()
     unchanged = request(other, 'load', lambda: other.goto(page.url))
     assert all(unchanged[k] == loaded[k] for k in ('draft', 'worksheet'))

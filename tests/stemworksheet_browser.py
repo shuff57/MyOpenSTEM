@@ -94,6 +94,11 @@ def fixture():
     )
 
 
+def literal_choice():
+    html = fixture()['questions'][5]['html'].replace('</ol>', '<li><em>or</em></li></ol>')
+    return {'html': html, 'key': 'Part 1. A: AA\nC: or\nB: BB', 'choiceSets': [['ACB']]}
+
+
 def exchange(page, data):
     return page.evaluate("""async sheet => {
         const {resolveMedia} = await import('/javascript/stemworksheet-media.js');
@@ -104,6 +109,28 @@ def exchange(page, data):
             return {error: error.message};
         }
     }""", data)
+
+
+def assert_choice_reopen(page, package):
+    # Move the literal "or" between two other correct options. Repeat as
+    # part two after a written response to exercise a sparse list of keys.
+    choice = package['questionBanks'][0]['record']['bank']['questions'][0]
+    options = choice['choices']
+    options[1], options[2] = options[2], options[1]
+    mixed = exchange(page, project(worksheet(fixture()['questions'][7]))['vershion'])['file']
+    second = mixed['questionBanks'][0]['record']['bank']['questions'][0]['parts'][1]
+    second.update(type=choice['type'], choices=options, allowMultiple=True)
+    second.pop('suggestedAnswer')
+    for file, expected in [(package, [['ABC']]), (mixed, {'1': ['ABC']})]:
+        reopened = project(file)
+        assert reopened['vershion']['questions'][0]['choiceSets'] == expected
+        assert 'B: or' in reopened['key']['questions'][0]['key']
+        assert all('choiceSets' not in reopened[kind]['questions'][0] for kind in ('print', 'docx'))
+        again = exchange(page, reopened['vershion'])['file']['questionBanks'][0]['record']['bank']['questions'][0]
+        if file is mixed:
+            assert again['parts'][0]['type'] == 'short-answer'
+            again = again['parts'][1]
+        assert again['allowMultiple'] and all(c['correct'] for c in again['choices'])
 
 
 def assert_exchange(page):
@@ -192,15 +219,15 @@ def assert_exchange(page):
             assert all(token in json.dumps(item['suggestedAnswer']) for token in ('A: AA', 'or', 'B: BB'))
     # An old exporter could write the separator itself as a lettered choice.
     # Native indices distinguish the same visible key for a literal option.
-    choices = fixture()['questions'][5]['html'].replace('</ol>', '<li><em>or</em></li></ol>')
-    key = 'Part 1. A: AA\nC: or\nB: BB'
+    literal = literal_choice()
     for metadata in ({}, {'choiceSets': [['ACB']]}, {'choiceSets': [['A', 'B']]}):
-        forms = project(worksheet({'html': choices, 'key': key, **metadata}))
+        forms = project(worksheet({'html': literal['html'], 'key': literal['key'], **metadata}))
         assert all('choiceSets' not in forms[kind]['questions'][0] for kind in ('print', 'docx'))
         output = exchange(page, forms['vershion'])
         item = output['file']['questionBanks'][0]['record']['bank']['questions'][0]
         if metadata.get('choiceSets') == [['ACB']]:
             assert item['allowMultiple'] and all(option['correct'] for option in item['choices'])
+            assert_choice_reopen(page, output['file'])
         else:
             assert item['type'] == 'short-answer' and 'could not be paired' in ' '.join(output['notes'])
             if not metadata:

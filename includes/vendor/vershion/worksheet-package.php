@@ -136,6 +136,7 @@ function vershionWorksheet(array $package): array {
             'title' => stemStudioText($question['title'] ?? _('Imported question'), 254),
             'heading' => $heading, 'context' => $context, 'space' => $own ? ($position['space'] ?? 'lines') : 'lines',
             'html' => $render['html'], 'key' => $render['key'],
+            'choiceSets' => $render['choiceSets'],
             'points' => $position['points'] ?? $question['points'] ?? ($partPoints ? array_sum($partPoints) : 1),
             'parts' => $partPoints, 'lines' => $position['workLines'] ?? 2, 'pageBreak' => $position['pageBreak'] ?? false,
         ];
@@ -145,6 +146,7 @@ function vershionWorksheet(array $package): array {
 
 function vershionWorksheetQuestion(array $question, array $media, ?array &$figures, array &$partPoints, bool $own = false): array {
     $blanks = [];
+    $choiceSets = [];
     $html = vershionWorksheetDocument($question['stem'] ?? null, $media, $figures, $blanks, own: $own);
     $key = '';
     $type = $question['type'] ?? (isset($question['parts']) ? 'multipart' :
@@ -167,6 +169,7 @@ function vershionWorksheetQuestion(array $question, array $media, ?array &$figur
                     array_shift($part['stem']['content']);
                 }
                 $render = vershionWorksheetQuestion($part, $media, $figures, $unused, $own);
+                if ($render['choiceSets']) $choiceSets[$index] = $render['choiceSets'][0];
                 $label = sprintf(_('Part %d'), $index + 1);
                 $html .= '<strong>' . htmlspecialchars($label) . '</strong><br>' . $render['html'] . '<span class="afterquestion"></span>';
                 $key .= ($key === '' ? '' : "\n") . $label . '. ' . $render['key'];
@@ -186,6 +189,7 @@ function vershionWorksheetQuestion(array $question, array $media, ?array &$figur
             }
             $options = [];
             $answers = [];
+            $selected = '';
             foreach ($choices as $index => $choice) {
                 $option = vershionWorksheetDocument($choice['content'] ?? null, $media, $figures, $unusedBlanks, own: $own);
                 if (stemStudioPlain($option) === '' && !str_contains($option, '<img')) {
@@ -193,10 +197,15 @@ function vershionWorksheetQuestion(array $question, array $media, ?array &$figur
                 }
                 $options[] = '<li>' . $option . '</li>';
                 if (($choice['correct'] ?? false) === true) {
-                    $answers[] = chr(65 + $index) . ': ' . vershionWorksheetPlain($option);
+                    $letter = chr(65 + $index);
+                    $selected .= $letter;
+                    $answers[] = $letter . ': ' . vershionWorksheetPlain($option);
                 }
             }
             $role = count($answers) > 1 || !empty($question['allowMultiple']) ? 'group' : 'radiogroup';
+            // The package has explicit correctness flags. Preserve them even
+            // if an option's literal text looks like an answer separator.
+            if ($role === 'group' && $selected !== '') $choiceSets[0] = [$selected];
             $html .= '<div role="' . $role . '"><ol type="A">' . implode('', $options) . '</ol></div>';
             $key = implode("\n", $answers);
             break;
@@ -238,7 +247,8 @@ function vershionWorksheetQuestion(array $question, array $media, ?array &$figur
         default:
             throw new InvalidArgumentException(_('This verSHion question type does not have a printable worksheet equivalent.'));
     }
-    return ['html' => $html === '' ? '<p>__________</p>' : $html, 'key' => $key === '' ? _('Teacher review') : $key];
+    return ['html' => $html === '' ? '<p>__________</p>' : $html, 'key' => $key === '' ? _('Teacher review') : $key,
+        'choiceSets' => $choiceSets];
 }
 
 function vershionWorksheetKey(string $html): string {

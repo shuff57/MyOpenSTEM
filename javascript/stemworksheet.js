@@ -293,12 +293,21 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
         editable.setAttribute('aria-label', label);
         editable.setAttribute('aria-multiline', 'true');
         editableContent(editable, data[property], sheet.figures);
+        // A sentence above the options can change without changing the key.
+        // Keep the selected letters only while their lists still match.
+        const lists = () => editable.querySelectorAll('[role="group"] > ol, [role="group"] > ul');
+        const original = property === 'html' && data.choiceSets ? Array.from(lists(), list => list.cloneNode(true)) : null;
         editable.onpaste = event => {
             event.preventDefault();
             document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
         };
         editable.ondrop = event => event.preventDefault();
         editable.oninput = () => {
+            if (original && data.choiceSets) {
+                const current = lists();
+                if (!current.length || original.length !== current.length ||
+                    original.some((list, i) => !list.isEqualNode(current[i]))) delete data.choiceSets;
+            }
             data[property] = editedHtml(editable);
             onChange(editable);
         };
@@ -388,7 +397,6 @@ export function worksheetStudio({root, byId, node, button, field, run, api, mess
             });
         } else {
             editPrompt(parent, data, 'html', 'Question text', () => {
-                delete data.choiceSets;
                 label.textContent = shortText(data);
                 change();
             });
