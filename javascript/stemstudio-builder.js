@@ -1,4 +1,5 @@
 import {nativeIllustration,nativeSettings} from './stemstudio-native.js';
+import {hiddenFigureDetails} from './stemstudio-figure-description.js?v=1';
 import {reviewFilter,suggestFigures} from './stemstudio-review.js';
 import {figureControlVisible,prepareFigureControls,prepareFigureCatalog,figureDisplayLabels,figureInput} from './stemstudio-figure-controls.js?v=6';
 import {templates} from './stemstudio-templates.js';
@@ -941,13 +942,22 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             }
             const regenerate=parameterEditor(source,figure,details,img,(id,params,preview)=>{
                 if (item.diagram!==figure || !state.draft.questions.includes(item)) return 'Question changed. Figure was not replaced.';
+                // A description of the old picture can reveal an answer that
+                // was just hidden. Keep its wording only as a teacher hint.
+                const definitions=catalog.figures[source][3];
+                const hidden=hiddenFigureDetails(studentEdits,source,definitions,figure.params,params);
+                if (hidden) {
+                    description.placeholder=description.value;
+                    description.value=img.alt=figure.alt='';
+                    description.required=true;
+                }
                 Object.assign(figure,{id,source,params});
                 img.src=imageUrl(id);
                 preview.clear();
                 details.open=false;
                 reviewChange();
                 invalidateDraft();
-                return 'Figure updated. Check the description, answer positions and key.';
+                return hidden ? 'Labels hidden. Enter a fresh description for students before using this figure.' : 'Figure updated. Check the description, answer positions and key.';
             });
             if (regenerate) button('Regenerate figure',actions,regenerate);
         }).catch(()=>message('The figure controls could not load.',true));

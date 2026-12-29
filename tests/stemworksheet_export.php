@@ -6,6 +6,13 @@ require __DIR__ . '/stemstudio_tests.php';
 require_once 'includes/stemstudioconversion.php';
 $initial = $checks;
 $private = 'PRIVATE_FIXTURE_MARKER';
+$chips = '<div class="studio-diagram"><button class="studio-label">CHIP_1</button>' .
+    '<button class="studio-label">CHIP_2</button></div>';
+$bank = stemStudioWorksheetHtml($chips, origin: 'native');
+verifyStudio(str_contains($bank, '<strong>' . _('Word bank') . '</strong>') &&
+    preg_match('/CHIP_1\s+·\s+CHIP_2/', $bank) && !str_contains($bank, 'button') &&
+    stemStudioWorksheetHtml($bank, origin: 'file') === $bank,
+    'One printable word bank survives a project reopen with labels kept apart');
 $picture = '<img src="/img/studio/box-plot.png" alt="' . $private . '">';
 $options = '<div role="group" id="qnwrap0"><ol><li><label>AA</label></li><li><label>' . $picture .
     '</label></li><li><label>CC</label></li></ol></div>';
@@ -19,7 +26,9 @@ verifyStudio(stemWorksheetAnswer(['B: ' . $picture], '', str_replace(['role="gro
     ['role="radiogroup"', 'B: ' . $picture], $options)) === 'Part 1. B: [Figure]',
     'An explicit letter takes priority over an option containing the letter itself');
 $ambiguous = str_replace(['role="group"', 'AA'], ['role="radiogroup"', 'B: ' . $picture], $options);
-foreach ([['$showanswer = $questions[0]', ''], ['', '$showanswer[0] = $questions[0]']] as [$control, $otherCode]) {
+foreach ([['$showanswer = $questions[0]', ''], ['', '$showanswer[0] = $questions[0]'],
+    ['includecodefrom(1)', ''], ['', 'importcodefrom (2)'],
+    ["includecodefrom &\n(1)", ''], ['', "importcodefrom & \r\n(2)"]] as [$control, $otherCode]) {
     verifyStudio(stemWorksheetAnswer(['B: ' . $picture], $control, $ambiguous, $otherCode) === 'Part 1. ' . _('Teacher review'),
         'Do not choose between conflicting custom and prefixed keys');
 }

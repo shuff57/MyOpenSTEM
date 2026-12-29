@@ -6,9 +6,9 @@ Assessment Studio keeps question authoring, rubric review, and worksheet layout 
 | --- | --- | --- |
 | DAD | **Assessment studio → Build assignment → Open a DAD question file** | A marked-up DAD question file fills the native question editor with its type, description, Common Control, prompt, and solution. Review and save it from the editor. |
 | OGRE | **Assessment studio → AI settings and grading** | Paste point-based rubric text into the assignment, question, or part rubric field. Criterion names and descriptions are preserved. Fractional points are converted to equivalent integer weights when the native rubric can represent the same ratio. Convert percentage-weighted rubrics to points before pasting. |
-| verSHion | **Assessment studio → Worksheet → Open MyOpenSTEM or verSHion worksheet** | Open a JSON question bank or single-exam package. The editable worksheet keeps exam question order, supplied points, answer text, TeX equations, and embedded PNG or JPEG figures. Use MyOpenSTEM’s print view or DOCX download. **Download verSHion package** provides a portable copy. |
+| verSHion | **Assessment Studio → Worksheet → Open worksheet file** | Open a JSON question bank or single-test package. Review the order, scores, answer text, equations and embedded pictures. Use **Teacher files → verSHion package** for a private copy of the selected version. |
 
-The verSHion import creates a worksheet layout. Use the native question editor for changes to online scoring. The worksheet starts with the package’s questions and uses MyOpenSTEM’s print layout.
+See [Print an assignment as a worksheet](worksheet-export.md) for the student print and Word options, separate teacher key, editable projects and desktop compatibility. The native question editor controls online scoring.
 
 ## AI question composer
 

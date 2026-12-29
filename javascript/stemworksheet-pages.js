@@ -1,3 +1,5 @@
+import {overflows, splitPageSection} from './stemworksheet-flow.js?v=1';
+
 function add(parent, tag, name, text) {
     const el = parent.ownerDocument.createElement(tag);
     if (name) el.className = name;
@@ -46,9 +48,64 @@ function math(element) {
 const points = n => n + (n === 1 ? ' pt' : ' pts');
 export const pointsTotal = sheet => Number(sheet.questions.reduce((total, q) => total + q.points, 0).toFixed(4));
 
+// A tagged Chromium PDF can lose exponent and grouping relationships when
+// it flattens math. Supply speech for the printed glyphs, leaving navigable
+// MathML in place on screen. Never use the source annotation as a label.
+async function printMathLabels(doc) {
+    const formulas = new Map();
+    for (const equation of doc.querySelectorAll('.katex')) {
+        const semantic = equation.querySelector('.katex-mathml');
+        const visible = equation.querySelector('.katex-html');
+        const math = semantic?.querySelector('math')?.cloneNode(true);
+        if (!math || !visible || math.querySelector('mphantom, [mathcolor], [mathbackground]')) continue;
+        math.querySelectorAll('annotation, annotation-xml').forEach(node => node.remove());
+        const xml = math.outerHTML;
+        if (!formulas.has(xml)) formulas.set(xml, []);
+        formulas.get(xml).push({semantic, visible});
+    }
+    if (!formulas.size) return;
+    let worker;
+    try {
+        worker = new Worker(new URL('./stemworksheet-speech.js?v=1', import.meta.url));
+        const labels = await new Promise(resolve => {
+            const timer = setTimeout(() => resolve([]), 3500);
+            const finish = speech => { clearTimeout(timer); resolve(speech); };
+            worker.onerror = () => finish([]);
+            worker.onmessage = ({data}) => {
+                if (data.cmd === 'Ready') worker.postMessage([...formulas.keys()]);
+                if (data.cmd === 'Worksheet') finish(data.speech);
+            };
+        });
+        if (!labels.length) return;
+        const groups = [...formulas.values()];
+        const switchLabels = printing => labels.forEach((label, i) => {
+            if (!label) return;
+            for (const {semantic, visible} of groups[i]) {
+                if (printing) {
+                    semantic.setAttribute('aria-hidden', 'true');
+                    visible.removeAttribute('aria-hidden');
+                    visible.setAttribute('role', 'img');
+                    visible.setAttribute('aria-label', label);
+                } else {
+                    semantic.removeAttribute('aria-hidden');
+                    visible.setAttribute('aria-hidden', 'true');
+                    visible.removeAttribute('role');
+                    visible.removeAttribute('aria-label');
+                }
+            }
+        });
+        doc.defaultView.addEventListener('beforeprint', () => switchLabels(true));
+        doc.defaultView.addEventListener('afterprint', () => switchLabels(false));
+    } catch {
+        // A browser blocking local workers can still print the original math.
+    } finally {
+        worker?.terminate();
+    }
+}
+
 // Remove redundant engine spacing only where a table, figure, answer area or
 // choice group already supplies it. Preserve code, inline blanks and part breaks.
-export function formatPrompt(element, item) {
+export function formatPrompt(element, item, keyboard = false) {
     for (const empty of element.querySelectorAll('span:empty:not(.afterquestion), div:empty')) empty.remove();
     element.normalize();
     for (const br of element.querySelectorAll('br')) {
@@ -62,11 +119,15 @@ export function formatPrompt(element, item) {
     }
     for (const choices of element.querySelectorAll('[role="radiogroup"], [role="group"]')) {
         if (!choices.querySelector(':scope > ol, :scope > ul') || choices.querySelector('.match')) continue;
+        const list = choices.querySelector(':scope > ol, :scope > ul');
         const hint = element.ownerDocument.createElement('p');
         hint.className = 'sheet-choice-hint';
-        add(hint, 'em', '', choices.getAttribute('role') === 'group' ? 'Circle all that apply.' : 'Circle one.');
+        const multiple = choices.getAttribute('role') === 'group';
+        add(hint, 'em', '', multiple ? 'Circle all that apply.' : 'Circle one.');
+        if (keyboard && list.matches('ol[type="A" i]')) {
+            hint.append(multiple ? '   Or type the letters here. __________________' : '   Or type the letter here. ______');
+        }
         choices.prepend(hint);
-        const list = choices.querySelector(':scope > ol, :scope > ul');
         if (list.children.length >= 4 && !list.querySelector('img, table, br, ul, ol, pre') &&
             [...list.children].every(li => li.textContent.trim().length < 72)) list.classList.add('sheet-short-choices');
     }
@@ -115,7 +176,10 @@ export function formatPrompt(element, item) {
     } else if (item.parts.length > 1) {
         const summary = element.ownerDocument.createElement('p');
         summary.className = 'sheet-part-points';
-        summary.textContent = item.parts.map((n, i) => 'Part ' + (i + 1) + ' · ' + points(n)).join('  /  ');
+        const spaces = element.querySelector('img[data-answer-spaces]')?.dataset.answerSpaces;
+        summary.textContent = Number(spaces) === item.parts.length && item.parts.every(n => n === item.parts[0])
+            ? spaces + ' spaces · ' + points(item.parts[0]) + ' each'
+            : item.parts.map((n, i) => 'Part ' + (i + 1) + ' · ' + points(n)).join('  /  ');
         element.prepend(summary);
     }
     const question = element.querySelector('.question') || element;
@@ -127,6 +191,17 @@ export function formatPrompt(element, item) {
             while (question.lastChild && (question.lastChild.nodeName === 'BR' ||
                 question.lastChild.nodeType === 3 && !question.lastChild.textContent.trim())) question.lastChild.remove();
         }
+    }
+    // Read a standalone instruction before a leading stimulus, especially
+    // a graph with long alt text. Keep references to the source order intact.
+    const [stimulus, lead, next] = [...question.childNodes].filter(node =>
+        node.nodeType !== 3 || node.textContent.trim());
+    if (stimulus?.matches?.('img.worksheet-wave, pre, table') && lead?.nodeType === 3 &&
+        /^\s*(?:use|trace|find|calculate|determine|read|consider|examine|identify)\b/i.test(lead.data) &&
+        !/\b(?:above|below|before|after|previous|following|preceding|earlier|later)\b|_{3,}/i.test(lead.data) &&
+        lead.data.length <= 300 && (!next || next.matches?.('.sheet-part')) &&
+        question.querySelectorAll('img, table, pre').length === 1) {
+        stimulus.before(lead);
     }
     // Preserve leading indentation in text that the native renderer turned into br lines.
     for (const br of element.querySelectorAll('br')) {
@@ -157,7 +232,9 @@ function question(parent, item, index, key) {
         const prompt = add(body, 'div', 'sheet-prompt');
         prompt.innerHTML = item.html;
         formatPrompt(prompt, item);
-        if (item.lines && item.parts.length > 1) add(body, 'div', 'sheet-part-points', 'Work for all parts');
+        if (item.lines && (item.parts.length > 1 || prompt.querySelector('img[data-answer-spaces]'))) {
+            add(body, 'div', 'sheet-part-points', item.parts.length > 1 ? 'Work for all parts' : 'Work');
+        }
         const work = add(body, 'div', 'sheet-work');
         for (let i = 0; i < item.lines; i++) {
             const row = add(work, 'div', 'sheet-space ' + item.space);
@@ -191,7 +268,6 @@ function page(parent, sheet, number, key) {
     return main;
 }
 
-const overflows = main => main.scrollHeight > main.clientHeight + 1;
 function paginate(parent, sheet, sections, key) {
     const pages = [];
     const next = () => {
@@ -200,32 +276,24 @@ function paginate(parent, sheet, sections, key) {
         return main;
     };
     let main = next();
-    for (const {section, newPage} of sections) {
+    for (const {section: original, newPage} of sections) {
+        let section = original;
         if (newPage && main.querySelector('.sheet-question')) main = next();
         main.append(section);
         if (overflows(main) && main.childElementCount > 1) {
+            const rect = section.getBoundingClientRect();
+            const room = main.getBoundingClientRect().bottom - rect.top;
+            // Avoid a page containing only a short introduction when the
+            // first question already needs more than a full page.
+            if (room < main.clientHeight / 2 || rect.height <= main.clientHeight + 80) {
+                main = next();
+                main.append(section);
+            }
+        }
+        while (overflows(main)) {
+            section = splitPageSection(section, main);
             main = next();
             main.append(section);
-        }
-        if (overflows(main)) {
-            // Work space is allowed to continue. Never clip a prompt or leave
-            // a question number by itself at the foot of the previous page.
-            const work = section.querySelector('.sheet-work');
-            const extra = [];
-            while (overflows(main) && work?.lastElementChild) {
-                extra.unshift(work.removeChild(work.lastElementChild));
-            }
-            if (overflows(main)) {
-                throw new Error('The ' + (section.dataset.location || 'directions') + ' will not fit on one page. Shorten or split it before printing.');
-            }
-            if (extra.length) {
-                main = next();
-                const continued = add(main, 'section', 'sheet-question');
-                add(continued, 'div', 'sheet-number', section.querySelector('.sheet-number').textContent);
-                const body = add(continued, 'div', 'sheet-body');
-                add(body, 'div', 'sheet-heading', 'Continued');
-                body.append(...extra);
-            }
         }
     }
     for (const main of pages) {
@@ -275,7 +343,10 @@ export async function renderPages(doc, sheets, root, {key = false, popup = false
         count += paginate(doc.body, sheet, sections, key);
         stage.remove();
     }
+    // Pagination may clone a table header or picture into a continuation.
+    await Promise.all([...doc.images].map(img => img.decode()));
     if (popup) {
+        if (!key) await printMathLabels(doc);
         const bar = doc.querySelector('.sheet-toolbar');
         bar.textContent = (key ? 'Teacher key only' : 'Student copies only') + ' · ' + count +
             (count === 1 ? ' page' : ' pages') + ' · Letter, 100% scale, headers and footers off';

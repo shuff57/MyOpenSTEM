@@ -1,4 +1,4 @@
-import {answerDocument, checkPipeRows, fragmentOf, parrotWriter, text} from './stemworksheet-parrot-doc.js?v=4';
+import {answerDocument, checkPipeRows, fragmentOf, parrotWriter, text} from './stemworksheet-parrot-doc.js?v=7';
 
 // verSHion imports one bank and an exam in the same Test Parrot package.
 // The teacher-only file includes correct choices and suggested answers.
@@ -73,13 +73,15 @@ function matchingRecord(group, key, id, write) {
     const left = Array.from(group.querySelectorAll('.match > ol > li'));
     const right = Array.from(group.querySelectorAll('.matchans > li'));
     const order = key.trim().toLowerCase().split(/\s+/);
-    if (group.querySelector('img') || !right.length || order.length !== left.length ||
+    if (group.querySelector('img') || left.length < 2 || right.length < 2 || right.length > 26 || order.length !== left.length ||
         !order.every(value => /^[a-z]$/.test(value) && value.charCodeAt(0) - 97 < right.length)) return null;
     const wordBank = right.map((option, i) => {
         const clone = option.cloneNode(true);
         clone.querySelector('.matchletter')?.remove();
         return {id: id + '-option-' + (i + 1), content: write(clone)};
     });
+    const words = wordBank.map(word => JSON.stringify(word.content));
+    if (new Set(words).size !== words.length || wordBank.some(word => !word.content.content.length)) return null;
     const prompts = left.map((prompt, i) => {
         const copy = prompt.cloneNode(true);
         if (copy.firstChild?.nodeType === Node.TEXT_NODE) copy.firstChild.data = copy.firstChild.data.replace(/^\s*_{3,}\s*/, '');
@@ -148,6 +150,13 @@ function checkTransfer(record, index, part = false) {
     }
     if (count(record.stem) > (part ? 0 : 1) || record.choices?.some(choice => count(choice.content) > (part ? 0 : 1))) {
         throw new Error('Question ' + (index + 1) + ' has pictures verSHion cannot keep together. Use the editable worksheet, or keep one picture per main prompt and choice.');
+    }
+    // Our writer emits independent picture blocks. A block inside a table,
+    // quote or list has no corresponding editable picture slot on desktop.
+    for (const doc of [record.stem, ...(record.choices || []).map(choice => choice.content)]) {
+        if (count(doc) && !doc.content.some(block => block.type === 'block-image')) {
+            throw new Error(where + ' has a nested picture. Move it to a separate paragraph for verSHion or keep the editable worksheet.');
+        }
     }
     record.parts?.forEach(p => checkTransfer(p, index, true));
 }
@@ -220,7 +229,7 @@ export async function vershionPackage(sheet, partLabel = 'Part %d') {
         return {...question, points: item.points};
     });
     if (sheet.questions.some(item => item.lines || item.pageBreak)) {
-        notes.add('verSHion imports question order. Keep the editable worksheet for exact work space and page breaks.');
+        notes.add('Select the imported test in verSHion to see writing space and page breaks. Older builds may reset them. Check pagination before printing.');
     }
     if (media.size) notes.add('Figures transfer to verSHion as embedded pictures.');
     if (sheet.label) notes.add('This package contains only version ' + sheet.label + '. Save the editable worksheet to keep all versions.');

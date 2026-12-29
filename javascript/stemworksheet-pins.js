@@ -29,7 +29,25 @@ export function pinBounds({x, y}, width, height) {
         top: Math.min(height - h, Math.max(0, height * y / 100 - h / 2)), w, h};
 }
 
-export async function markedPicture(figure, pins, where) {
+export function checkPictureUse(uses, identity, pins, masks, where) {
+    const layout = JSON.stringify([pins, masks || pins]);
+    const prior = uses.get(identity);
+    if (prior && prior.layout !== layout) {
+        throw new Error('The same picture in ' + prior.where + ' and ' + where +
+            ' has different answer positions. Use the same positions or print the copies separately to keep covered labels hidden.');
+    }
+    uses.set(identity, {layout, where});
+}
+
+// A cover may obscure the symbol that identifies an unknown in a drawing.
+// Echo a single, explicit symbol from the visible task only. Never consult
+// the answer, figure parameters, original pixels or a private description.
+export function spaceVariable(instruction) {
+    return /^\s*1\.\s+(?:find|solve for|determine)\s+([a-z])(?:\s+to the nearest [a-z-]+)?[.?!]?\s*$/i
+        .exec(instruction)?.[1] || '';
+}
+
+export async function markedPicture(figure, pins, where, masks = pins, variable = '') {
     const img = new Image();
     img.src = 'data:image/png;base64,' + figure.data;
     await img.decode();
@@ -39,6 +57,13 @@ export async function markedPicture(figure, pins, where) {
     const height = canvas.height = Math.round(img.naturalHeight * scale);
     const ctx = canvas.getContext('2d', {alpha: false});
     ctx.drawImage(img, 0, 0, width, height);
+    // Apply the original opaque covers first. A moved field must never
+    // uncover an answer or erase the number from another moved field.
+    ctx.fillStyle = 'white';
+    for (const mask of masks) {
+        const {left, top, w, h} = pinBounds(mask, width, height);
+        ctx.fillRect(Math.floor(left), Math.floor(top), Math.ceil(left + w) - Math.floor(left), Math.ceil(top + h) - Math.floor(top));
+    }
     const boxes = pins.map(pin => pinBounds(pin, width, height));
     for (const [i, {left, top, w, h}] of boxes.entries()) {
         if (boxes.slice(0, i).some(b => Math.abs(b.left - left) < w && Math.abs(b.top - top) < h)) {
@@ -48,10 +73,15 @@ export async function markedPicture(figure, pins, where) {
         ctx.fillRect(left, top, w, h);
         ctx.strokeStyle = '#273d4d';
         ctx.fillStyle = '#273d4d';
+        if (pins.length === 1) {
+            // A boundary crossing a white field should end at a visible box.
+            ctx.lineWidth = h * .034;
+            ctx.strokeRect(left + 1, top + 1, w - 2, h - 2);
+        }
         ctx.lineWidth = h * .044;
-        ctx.font = 'bold ' + h * .56 + 'px Arial, sans-serif';
+        ctx.font = 'bold ' + h * (variable ? .49 : .56) + 'px Arial, sans-serif';
         ctx.textBaseline = 'middle';
-        const number = String(i + 1);
+        const number = variable ? '1. ' + variable + ' =' : (i + 1) + '.';
         ctx.fillText(number, left + h * .12, top + h / 2);
         ctx.beginPath();
         ctx.moveTo(left + h * .25 + ctx.measureText(number).width, top + h * .81);
@@ -61,7 +91,8 @@ export async function markedPicture(figure, pins, where) {
     return {mimeType: 'image/png', data: canvas.toDataURL('image/png').split(',')[1]};
 }
 
-export function pinDescription(pins) {
+export function pinDescription(pins, variable = '') {
     return ' Numbered answer spaces, measured from the left and top of the image. ' +
-        pins.map(({x, y}, i) => (i + 1) + ' at ' + x + '% across and ' + y + '% down.').join(' ');
+        pins.map(({x, y}, i) => (i + 1) + (variable ? ' for ' + variable : '') +
+            ' at ' + x + '% across and ' + y + '% down.').join(' ');
 }

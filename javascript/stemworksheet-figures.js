@@ -1,6 +1,7 @@
-import {editableContent, mediaId, picture, positionWaveTicks, waveDescription} from './stemworksheet-media.js?v=4';
-import {answerPins} from './stemworksheet-pins.js?v=1';
+import {editableContent, mediaId, picture, positionWaveTicks, stockImage, waveDescription} from './stemworksheet-media.js?v=7';
+import {answerPins, checkPictureUse} from './stemworksheet-pins.js?v=4';
 import {nativeSettings} from './stemstudio-native.js';
+import {hiddenFigureDetails} from './stemstudio-figure-description.js?v=1';
 
 const illustration = id => Object.hasOwn(nativeSettings, id) || /^shelf-[a-f0-9]{20}$/.test(id);
 const fragment = html => {
@@ -8,6 +9,31 @@ const fragment = html => {
     template.innerHTML = html;
     return template.content;
 };
+
+// The normal Studio load can return a saved project from before the original
+// covers were stored. Capture them before any text edit, version switch or
+// undo snapshot. Deleting a blank must not reveal the image behind it.
+export function restoreWorksheetCovers(sheet) {
+    for (const item of sheet.questions) {
+        for (const form of [item, ...(item.versions || [])]) {
+            if (form.masks?.length || !form.html?.includes('studio-answer-pin')) continue;
+            const content = fragment(form.html);
+            const pins = content.querySelectorAll('.studio-answer-pin');
+            if (!pins.length) continue;
+            const frame = pins[0].parentElement;
+            try {
+                const covers = frame && answerPins(frame, 'the saved question');
+                if (covers?.length === pins.length && content.querySelectorAll('img').length === 1) {
+                    form.masks = covers;
+                    continue;
+                }
+            } catch {
+                // Keep the text and picture in the private project for repair.
+            }
+            form.issue ||= 'figure';
+        }
+    }
+}
 
 async function settings(tools, source) {
     const library = await tools.load();
@@ -21,18 +47,59 @@ async function settings(tools, source) {
 
 export class WorksheetFigureWarning extends Error {}
 
+function nativeSource(img) {
+    const src = img.getAttribute('src');
+    for (const [name, path] of [['wave', 'waves'], ['heating', 'heating-curve'], ['punnett', 'punnett-square']]) {
+        if (img.classList.contains('worksheet-' + name) || src.endsWith('/img/quickscience/' + path + '.png')) return 'native-' + name;
+    }
+}
+
+// Older projects and imported packages can contain a picture without any
+// recipe. No generator can verify what is visible in an arbitrary bitmap.
+export function unverifiedPictures(sheet) {
+    const locations = new Set();
+    function inspect(html, where, diagram) {
+        if (!html?.includes('#stem-worksheet-figure-')) return;
+        const images = fragment(html).querySelectorAll('img');
+        for (const img of images) {
+            const src = img.getAttribute('src');
+            if (!src.startsWith('#stem-worksheet-figure-') || stockImage(src, sheet.figures) ||
+                nativeSource(img) || img.matches('.worksheet-plane, .worksheet-grid') ||
+                images.length === 1 && diagram?.source) continue;
+            locations.add(where);
+        }
+    }
+    inspect(sheet.directionsHtml, 'introduction');
+    for (const [index, item] of sheet.questions.entries()) {
+        if (!item.include) continue;
+        for (const [which, form] of [item, ...(item.versions || [])].entries()) {
+            const where = 'question ' + (index + 1) + (sheet.versionCount > 1 ? ' ' + String.fromCharCode(65 + which) : '');
+            inspect(form.context, where);
+            inspect(form.html, where, form.diagram);
+        }
+    }
+    inspect(sheet.endingHtml, 'closing section');
+    return [...locations];
+}
+
 // Use the builder's switches, including for catalog pictures inside choices
 // or instructions. A stock image always shows its catalog defaults. Only an
 // applied rendering can reflect a change to those settings.
-export async function checkWorksheetFigures(tools, sheet, version, privateFile = false) {
-    async function inspect(html, where, diagram) {
+export async function checkWorksheetFigures(tools, sheet, version, privateFile = false, uses = new Map()) {
+    async function inspect(html, where, diagram, masks) {
         if (!html?.includes('<img')) return;
         const images = fragment(html).querySelectorAll('img');
         for (const img of images) {
-            const stock = /\/img\/studio\/([a-z0-9-]+)\.png$/.exec(img.getAttribute('src'))?.[1];
-            const source = stock || (images.length === 1 && diagram?.source);
-            if (!source || illustration(source)) continue;
-            const entry = await settings(tools, source);
+            const stock = stockImage(img.getAttribute('src'), sheet.figures);
+            const source = stock || nativeSource(img) || (images.length === 1 && diagram?.source);
+            if (!source) continue;
+            const entry = illustration(source) ? null : await settings(tools, source);
+            if (!privateFile) {
+                // The same source can be rasterized at different resolutions,
+                // e.g. the stock and freshly edited copies of a native graph.
+                const pins = img.parentElement ? answerPins(img.parentElement, where) : [];
+                checkPictureUse(uses, 'source:' + (entry?.id || source), pins, masks, where);
+            }
             if (!entry?.needsStudentCopy(stock ? {} : diagram.params)) continue;
             const editable = images.length === 1 && (diagram?.source === entry.id || diagram?.source === source);
             // A portable teacher project must retain the switch after it
@@ -48,11 +115,11 @@ export async function checkWorksheetFigures(tools, sheet, version, privateFile =
     for (const [index, item] of sheet.questions.entries()) {
         if (!privateFile && !item.include) continue;
         const forms = [item, ...(item.versions || [])];
-        for (const [which, {diagram, html, context}] of forms.entries()) {
+        for (const [which, {diagram, html, context, masks}] of forms.entries()) {
             if (!privateFile && which !== version) continue;
             const where = 'Question ' + (index + 1) + (forms.length > 1 ? ' (version ' + String.fromCharCode(65 + which) + ')' : '');
             await inspect(context, where + ' directions');
-            await inspect(html, where, diagram);
+            await inspect(html, where, diagram, masks);
         }
     }
     await inspect(sheet.endingHtml, 'The closing section');
@@ -117,7 +184,8 @@ export function figureActions({root, tools, node, field, button, run, parent, da
         try {
             if (positions) {
                 const frame = image.parentElement;
-                const parts = answerPins(frame, where).map(pin => ({pin}));
+                const before = answerPins(frame, where);
+                const parts = structuredClone(before).map(pin => ({pin}));
                 if (!parts.length) throw new Error('Restore the numbered fields before moving them.');
                 const board = node('div', null, dialog);
                 board.className = 'studio-board';
@@ -132,7 +200,9 @@ export function figureActions({root, tools, node, field, button, run, parent, da
                         el.style.top = parts[i].pin.y + '%';
                     });
                     try {
-                        return await finish({});
+                        // A private project saved before masks were introduced
+                        // can restore directly from Studio without file parsing.
+                        return await finish({masks: data.masks?.length ? data.masks : before});
                     } catch (error) {
                         showError(error);
                         throw error;
@@ -187,6 +257,11 @@ export function figureActions({root, tools, node, field, button, run, parent, da
                     } catch (error) {
                         showError(error);
                         throw error;
+                    }
+                    // A student description of the old labels may now be a key.
+                    const stock = stockImage(image.getAttribute('src'), figures);
+                    if (hiddenFigureDetails(tools.studentEdits, entry.id, entry.params, stock ? {} : recipe.params, params)) {
+                        recipe.alt = '';
                     }
                     return apply(src, params, preview);
                 }
