@@ -37,17 +37,55 @@ function stemWorksheetHidden(DOMElement $node): bool {
     return $node->hasAttribute('hidden') || $node->hasAttribute('inert') ||
         $node->hasAttribute('popover') || strtolower(trim($node->getAttribute('aria-hidden'))) === 'true' ||
         in_array($node->tagName, ['details', 'dialog'], true) && !$node->hasAttribute('open') ||
-        preg_match('/(?:^|;)(?:display:none|visibility:(?:hidden|collapse)|content-visibility:hidden|opacity:0*(?:\.0+)?(?:!important)?(?:;|$)|font-size:0(?:px|pt|em|%)?(?:!important)?(?:;|$)|color:(?:transparent|white\b|#fff(?:fff)?\b|rgba\([^\)]*,0\))|text-indent:-|clip:|clip-path:|(?:top|left):-\d{3,}|transform:scale\(0\))/', $styles) ||
+        preg_match('/(?:^|;)(?:display:none|visibility:(?:hidden|collapse)|content-visibility:hidden|opacity:0*(?:\.0+)?%?(?:!important)?(?:;|$)|font-size:0(?:px|pt|em|%)?(?:!important)?(?:;|$)|color:(?:transparent|white\b|#fff(?:fff)?\b|rgba\([^\)]*,0\))|text-indent:-|clip:|clip-path:|(?:top|left):-\d{3,}|transform:scale\(0\))/', $styles) ||
         preg_match('/(?:^|\s)(?:sr-only|visually-hidden|hidden|d-none|screenreader|drawtools|seqscoreresult|hint|showhint|solution|answerkey|answer-key|correctanswer|teacher(?:-only)?|teacher-notes?|private|feedback|scoring|question-part-points)(?:\s|$)/i',
             $node->getAttribute('class'));
+}
+
+// Only discard inline formatting we understand. Unknown visibility effects,
+// including custom properties and escaped declarations, require a paper copy.
+function stemWorksheetSafeFormatting(DOMElement $node): bool {
+    $style = preg_replace('/\s+|\/\*.*?\*\//s', '', strtolower($node->getAttribute('style')));
+    $pin = preg_match('/\bstudio-answer-pin\b/', $node->getAttribute('class'));
+    $canvas = preg_match('/\b(?:canvasbg|drawcanvasholder)\b/', $node->getAttribute('class'));
+    foreach (explode(';', $style) as $rule) {
+        if ($rule === '') continue;
+        if (!str_contains($rule, ':')) return false;
+        [$name, $value] = explode(':', str_replace('!important', '', $rule), 2);
+        $safe = match ($name) {
+            'display' => in_array($value, ['block', 'inline', 'inline-block', 'flex', 'inline-flex', 'grid', 'table', 'table-cell'], true),
+            'position' => in_array($value, ['static', 'relative'], true) || (($pin || $canvas) && $value === 'absolute'),
+            'left', 'top' => ($pin && preg_match('/^\d{1,3}(?:\.\d+)?%$/D', $value)) ||
+                ($canvas && in_array($value, ['0', '0px'], true)),
+            'z-index' => $canvas && ctype_digit($value),
+            'transform' => $pin && preg_match('/^translate\(-?[\d.]+%,-?[\d.]+%\)$/D', $value),
+            'width', 'height', 'max-width', 'max-height', 'min-width', 'min-height' =>
+                $value === 'auto' || preg_match('/^[1-9]\d*(?:\.\d+)?(?:px|pt|%|em|ch|rem|in|cm)$/D', $value),
+            'overflow', 'overflow-x', 'overflow-y' => in_array($value, ['auto', 'visible', 'scroll'], true),
+            'color' => in_array($value, ['black', '#000', '#000000', 'navy', 'blue', 'red', 'green', 'maroon', 'purple'], true),
+            'background', 'background-color' => in_array($value, ['white', '#fff', '#ffffff', 'transparent'], true),
+            'font-size' => preg_match('/^(?:(?:[89]|\d\d)(?:px|pt)|[12](?:\.\d+)?(?:em|rem)|(?:[89]\d|1\d\d)%)$/D', $value),
+            'opacity' => in_array($value, ['1', '100%'], true),
+            'align', 'caption-side', 'text-align', 'font-weight', 'font-style', 'font-family', 'white-space', 'vertical-align',
+            'list-style-type', 'list-style-position', 'border-collapse', 'border-spacing', 'float', 'clear',
+            'padding', 'padding-left', 'padding-top', 'padding-bottom', 'padding-right',
+            'margin', 'margin-left', 'margin-top', 'margin-bottom', 'margin-right', 'text-decoration',
+            'border', 'border-top', 'border-bottom', 'border-left', 'border-right', 'border-style', 'border-width' =>
+                !preg_match('/[\\\\(){}]|-\d/', $value) && strlen($value) <= 100,
+            default => false,
+        };
+        if (!$safe) return false;
+    }
+    return true;
 }
 
 function stemWorksheetUnavailable(): string {
     return '<span class="worksheet-unsupported">' . htmlspecialchars(_('Paper replacement needed')) . '</span>';
 }
 
-function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $coordinatePlane = false): string {
+function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $coordinatePlane = false, string $origin = 'preview'): string {
     global $imasroot;
+    if (trim($html) === '') return '';
     // Inspect the original nodes before stripping attributes. Sanitizing first
     // would turn aria-hidden, for example, into visible text.
     $doc = stemWorksheetDom($html);
@@ -59,19 +97,31 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
     foreach ($xp->query('//comment() | //processing-instruction() | //template | //noscript | //title | //head//script') as $node) {
         $node->parentNode->removeChild($node);
     }
-    // Keep the alternative only for a chart with no rendered picture. Source
-    // conversion flags such charts for a paper replacement before export.
-    foreach ($xp->query('//*[' . sprintf($class, ' studio-chart ') . ']') as $chart) {
-        if ($xp->query('.//img', $chart)->length) continue;
-        foreach ($xp->query('.//embed', $chart) as $embed) {
-            $embed->parentNode->removeChild($embed);
-        }
-        foreach ($xp->query('.//*[' . sprintf($class, ' sr-only ') . ']', $chart) as $alternative) {
-            $alternative->removeAttribute('class');
+    // Studio's legacy plain chart preview can show its accessibility text.
+    // No imported or exportable document may promote concealed alternatives.
+    if ($origin === 'preview') {
+        foreach ($xp->query('//*[' . sprintf($class, ' studio-chart ') . ']') as $chart) {
+            if ($xp->query('.//img', $chart)->length) continue;
+            foreach ($xp->query('.//embed[@script or @sscr]', $chart) as $embed) $embed->parentNode->removeChild($embed);
+            foreach ($xp->query('.//*[@class="sr-only"]', $chart) as $alternative) $alternative->removeAttribute('class');
         }
     }
     foreach ($xp->query('//body//*') as $node) {
         if (stemWorksheetHidden($node)) $node->parentNode->removeChild($node);
+    }
+    foreach ($xp->query('//body//*[@style]') as $node) {
+        if (!stemWorksheetSafeFormatting($node)) return stemWorksheetUnavailable();
+    }
+    // Converting an embed discards its source visibility attributes. Convert
+    // only after removing hidden content and only for native engine output.
+    if ($origin === 'native') {
+        foreach ($xp->query('//embed[@script or @sscr]') as $embed) {
+            if ($coordinatePlane && $xp->query('ancestor::*[' . sprintf($class, ' drawcanvas ') . ']', $embed)->length) continue;
+            if (strtolower($embed->getAttribute('type')) !== 'image/svg+xml') continue;
+            $rendered = forcefiltergraph($doc->saveHTML($embed));
+            $image = stemWorksheetDom($rendered)->getElementsByTagName('img')->item(0);
+            if ($image) $embed->parentNode->replaceChild($doc->importNode($image, true), $embed);
+        }
     }
     // The native equation editor places a Preview button after its text input.
     // A paper response still has that input's blank and needs no button.
@@ -81,6 +131,9 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
     }
     foreach ($xp->query('//*[' . sprintf($class, ' drawcanvas ') . ']') as $element) {
         $background = $element->getElementsByTagName('img')->item(0);
+        if ($xp->query('.//iframe | .//object | .//audio | .//video | .//script | .//button', $element)->length ||
+            (!$coordinatePlane && $xp->query('.//embed', $element)->length) ||
+            ($origin === 'native' && !$background && !$coordinatePlane && !$blankGraph)) return stemWorksheetUnavailable();
         $image = $background && !$blankGraph && !$coordinatePlane ? $background->cloneNode(true) : $doc->createElement('img');
         if (!$image->hasAttribute('src')) {
             $image->setAttribute('src', $imasroot . ($coordinatePlane ? '/img/stem-worksheet-coordinates.svg' : '/img/stem-worksheet-grid.svg'));
@@ -99,6 +152,7 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
     }
     foreach ($xp->query('//input | //select | //textarea | //button') as $element) {
         $type = strtolower($element->getAttribute('type'));
+        if (in_array($type, ['button', 'submit', 'reset', 'image', 'range', 'color'], true)) return stemWorksheetUnavailable();
         $line = in_array($element->tagName, ['select', 'textarea'], true) ||
             ($element->tagName === 'input' && !in_array($type, ['hidden', 'checkbox', 'radio', 'button', 'submit', 'reset'], true));
         $label = $line ? ' __________ ' : '';

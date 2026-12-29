@@ -23,11 +23,11 @@ function stemWorksheetAnswer(array $answers, string $control): string {
 }
 
 function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version, bool $draft,
-    float $points, ?array $override = null): array {
+    float $points, ?array $override = null, bool $fixedSeed = false): array {
     // Studio's paired values cycle in the order entered, even for A. This copy
     // of Common Control is never written back to the assignment or its bank.
     $control = $source['control'];
-    if (preg_match('/^\$inputs = \[[^\n]+\]\R\$keys = \[[^\n]+\]\R\$pick = rand\(0,(\d+)\)\r?$/m', $control, $m)) {
+    if (!$fixedSeed && preg_match('/^\$inputs = \[[^\n]+\]\R\$keys = \[[^\n]+\]\R\$pick = rand\(0,(\d+)\)\r?$/m', $control, $m)) {
         $source['control'] = preg_replace_callback('/^\$pick = rand\(0,\d+\)\r?$/m',
             fn() => '$pick = ' . ($version % (1 + (int)$m[1])), $control);
     }
@@ -36,20 +36,23 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
     // substitute an alternate question based on the current viewer's settings.
     if (!$draft) $source['a11yalttype'] = 0;
     $graph = $_SESSION['graphdisp'] ?? null;
+    $math = $_SESSION['mathdisp'] ?? null;
     $prefs = $_SESSION['userprefs'] ?? null;
     try {
         $_SESSION['graphdisp'] = 1;
-        $_SESSION['userprefs'] = ['graphdisp' => 1, 'drawentry' => 1] + ($prefs ?? []);
+        $_SESSION['mathdisp'] = 9;
+        $_SESSION['userprefs'] = ['graphdisp' => 1, 'drawentry' => 1, 'mathdisp' => 9] + ($prefs ?? []);
         $render = stemStudioRender($db, $source, $seed, $draft, false);
         if (!empty($render['errors'])) throw new InvalidArgumentException(_('Preview this question first.'));
         $raw = $render['html'];
-        $problem = forcefiltergraph($raw);
         $_SESSION['graphdisp'] = 0;
         require_once __DIR__ . '/../filter/graph/sscrtotext.php';
         $key = stemStudioRender($db, $source, $seed, $draft);
     } finally {
         if ($graph === null) unset($_SESSION['graphdisp']);
         else $_SESSION['graphdisp'] = $graph;
+        if ($math === null) unset($_SESSION['mathdisp']);
+        else $_SESSION['mathdisp'] = $math;
         if ($prefs === null) unset($_SESSION['userprefs']);
         else $_SESSION['userprefs'] = $prefs;
     }
@@ -62,14 +65,13 @@ function stemWorksheetRenderItem(PDO $db, array $source, int $seed, int $version
     $plane = $type === 'draw' && str_contains($control, '$grid = "-10,10,-10,10,1,1,440,440"')
         && str_contains($control, '$snaptogrid = "1:1"')
         && preg_match('~\bscript=[\'"]setBorder\(5\);\s*initPicture\(-10,10,-10,10\);axes\(1,1,1,1,1\);[\'"]~', $raw);
-    $html = stemStudioWorksheetHtml($problem, str_contains($control, '$gridchoices ='), $plane);
+    $html = stemStudioWorksheetHtml($raw, str_contains($control, '$gridchoices ='), $plane, 'native');
     $issue = '';
     if (!empty($render['jsparams']['scripts']) || str_contains($html, 'worksheet-unsupported') ||
         in_array($type, ['file', 'fileupload', 'video', 'audio'], true) ||
         preg_match('/\b(?:plantcellsetup|figureviewssetup|figuretargetsetup|loadlibrary\(["\'](?:figuretarget|figureviews|plantcell)["\'])/i', $control) ||
         preg_match('~<(?:iframe|video|audio|object|applet)\b|<input[^>]*type=["\']?file\b~i', $raw) ||
         (str_contains($raw, '<canvas') && !str_contains($raw, 'drawcanvas')) ||
-        preg_match('/<embed\b/i', $problem) ||
         (str_contains($raw, 'studio-chart') && !preg_match('~<(?:img|table)\b~i', $html))) {
         $issue = 'interactive';
     }
@@ -144,24 +146,16 @@ function stemWorksheetLinkedText(PDO $db, int $cid, string $text): string {
 // versions use these cached inputs even if the online assignment is edited.
 function stemWorksheetAssessment(PDO $db, int $cid, int $aid): AssessInfo {
     require_once __DIR__ . '/../assess2/AssessInfo.php';
-    $ownTransaction = !$db->inTransaction();
-    if ($ownTransaction) $db->beginTransaction();
-    try {
-        $info = new AssessInfo($db, $aid, $cid, false);
-        $info->loadQuestionSettings('all', true, false);
-        $info->overrideSetting('intro', stemWorksheetLinkedText($db, $cid, (string)$info->getSetting('intro')));
-        $sections = $info->getSetting('interquestion_text') ?: [];
-        foreach ($sections as &$section) {
-            if (!empty($section['text'])) $section['text'] = stemWorksheetLinkedText($db, $cid, $section['text']);
-        }
-        unset($section);
-        $info->overrideSetting('interquestion_text', $sections);
-        if ($ownTransaction) $db->commit();
-        return $info;
-    } catch (Throwable $e) {
-        if ($ownTransaction && $db->inTransaction()) $db->rollBack();
-        throw $e;
+    $info = new AssessInfo($db, $aid, $cid, false);
+    $info->loadQuestionSettings('all', true, false);
+    $info->overrideSetting('intro', stemWorksheetLinkedText($db, $cid, (string)$info->getSetting('intro')));
+    $sections = $info->getSetting('interquestion_text') ?: [];
+    foreach ($sections as &$section) {
+        if (!empty($section['text'])) $section['text'] = stemWorksheetLinkedText($db, $cid, $section['text']);
     }
+    unset($section);
+    $info->overrideSetting('interquestion_text', $sections);
+    return $info;
 }
 
 function stemWorksheetSeeds(array $seeds, array $fixed, bool $same, int $version): array {
@@ -203,7 +197,7 @@ function stemStudioWorksheetSeed(PDO $db, int $cid, int $aid, ?int $version = nu
     foreach ($between as $index => $section) {
         if (empty($section['atend']) && (int)($section['displayBefore'] ?? -1) < count($ids)) continue;
         if (!empty($section['pagetitle'])) $ending .= '<h3>' . htmlspecialchars($section['pagetitle']) . '</h3>';
-        if (!empty($section['text'])) $ending .= stemStudioWorksheetHtml(forcefiltergraph($section['text']));
+        if (!empty($section['text'])) $ending .= stemStudioWorksheetHtml($section['text'], origin: 'native');
         unset($between[$index]);
     }
     foreach ($ids as $slot => $qid) {
@@ -220,22 +214,24 @@ function stemStudioWorksheetSeed(PDO $db, int $cid, int $aid, ?int $version = nu
             $mapped = is_array($setting['text'] ?? null) && in_array($index, $setting['text'], true);
             $positioned = $slot >= $before && $slot <= (int)($section['displayUntil'] ?? $before);
             if (($mapped || (!($shuffle & 49) && $positioned) || (!empty($section['ispage']) && $before === $slot)) && !empty($section['text'])) {
-                $item['context'] .= stemStudioWorksheetHtml(forcefiltergraph($section['text']));
+                $item['context'] .= stemStudioWorksheetHtml($section['text'], origin: 'native');
             }
         }
         try {
             if (!$setting) throw new InvalidArgumentException();
             $source = $info->getQuestionSetData($setting['questionsetid']);
+            if (!$source) throw new InvalidArgumentException();
             $item['title'] = mb_substr((string)$source['description'], 0, 254);
             $override = $info->getQuestionSetting($qid, 'partpoints') ?: null;
-            $item = stemWorksheetRenderItem($db, $source, $seed, $version, false, $points, $override) + $item;
+            $fixedSeed = !empty($fixed[$slot]) || (($shuffle & 2) && array_filter($fixed));
+            $item = stemWorksheetRenderItem($db, $source, $seed, $version, false, $points, $override, $fixedSeed) + $item;
         } catch (InvalidArgumentException | RuntimeException | TypeError $error) {
             if ($error instanceof PDOException) throw $error;
             // The unresolved slot remains in the editor and prevents export.
         }
         $items[] = $item;
     }
-    $intro = stemStudioWorksheetHtml(forcefiltergraph((string)$info->getSetting('intro')));
+    $intro = stemStudioWorksheetHtml((string)$info->getSetting('intro'), origin: 'native');
     $directions = trim(html_entity_decode(strip_tags(preg_replace('~<br\s*/?>|</(?:div|p|li)>~i', "\n", $intro)), ENT_QUOTES, 'UTF-8'));
     return ['title' => $info->getSetting('name'), 'directions' => $directions, 'directionsHtml' => $intro,
         'endingHtml' => $ending, 'questions' => $items];

@@ -23,6 +23,7 @@ $project['questions'][2]['html'] .= '<!--' . $private . '--><span aria-hidden="t
     '</span><p hidden>' . $private . '</p><span style="display: none;">' . $private . '</span>' .
     '<input type="hidden" value="' . $private . '"><details><summary>Test</summary>' . $private . '</details>' .
     '<dialog>' . $private . '</dialog><span popover>' . $private . '</span><img src="/img/quickscience/waves.png" alt="' . $private . '">' .
+    '<span style="opacity:0%">' . $private . '</span><div class="studio-chart"><p class="sr-only private">' . $private . '</p></div>' .
     '<strong title="' . $private . '" data-answer="' . $private . '">.</strong>';
 $project = stemStudioValidateWorksheet($project);
 foreach (['docx', 'print'] as $format) {
@@ -78,7 +79,9 @@ $blocked = static function (array $input, string $format): bool {
     }
 };
 foreach (['<style>.qscope1 .x {display:none}</style><b class="x">' . $private . '</b>',
-    '<script>' . $private . '</script>', '<embed src="activity">', '<iframe></iframe>', '<canvas></canvas>'] as $unprintable) {
+    '<script>' . $private . '</script>', '<embed src="activity">', '<iframe></iframe>', '<canvas></canvas>',
+    '<input type="button" value="' . $private . '">', '<div style="filter:opacity(0)">' . $private . '</div>',
+    '<div class="studio-chart"><span class="sr-only private">' . $private . '</span><embed src="activity"></div>'] as $unprintable) {
     $case = $paper;
     $case['questions'][0]['html'] .= $unprintable;
     $checked = stemStudioValidateWorksheet($case);
@@ -96,6 +99,10 @@ $literal = chr(96) . 'x' . chr(96);
 $paper['questions'][0]['html'] = '<pre>' . $literal . '</pre><code>' . $literal . '</code><p>' . $literal . '</p>';
 $code = stemWorksheetOutput(stemStudioValidateWorksheet($paper), 'docx', 0)['questions'][0]['html'];
 verifyStudio(substr_count($code, $literal) === 2 && substr_count($code, '\(') === 1, 'Only prose backticks are math');
+foreach (['hidden', 'aria-hidden="true"', 'class="private"', 'style="opacity:0%"'] as $hide) {
+    $graph = '<p>OK</p><embed type="image/svg+xml" ' . $hide . ' script="' . $private . '">';
+    verifyStudio(stemStudioWorksheetHtml($graph, origin: 'native') === '<p>OK</p>', 'Remove hidden graphs before rasterization');
+}
 verifyStudio(stemWorksheetSeeds([4, 4], [[], []], true, 1) === [1013, 1013], 'Same-seed assignments advance together');
 verifyStudio(stemWorksheetSeeds([4, 4], [[5, 7, 11], [7, 11, 13]], true, 1) === [11, 11], 'Same-seed lists use the intersection');
 verifyStudio(stemWorksheetSeeds([4, 7], [[3, 4, 5], [7]], false, 2) === [5, 7], 'Cycle each fixed list without inventing seeds');
@@ -108,10 +115,13 @@ try {
 $body = ['source' => 'draft', 'draft' => $draft, 'versionCount' => 3];
 $atOnce = stemWorksheetSource($DBH, 0, 0, $body, true, 'Fixture');
 $preferences = $_SESSION['userprefs'];
+$mathMode = $_SESSION['mathdisp'];
 $_SESSION['userprefs'] = ['graphdisp' => 0, 'drawentry' => 0];
+$_SESSION['mathdisp'] = 2;
 $rerun = stemWorksheetSource($DBH, 0, 0, $body, true, 'Fixture');
-verifyStudio($_SESSION['userprefs'] === ['graphdisp' => 0, 'drawentry' => 0], 'Restore viewer preferences');
+verifyStudio($_SESSION['userprefs'] === ['graphdisp' => 0, 'drawentry' => 0] && $_SESSION['mathdisp'] === 2, 'Restore viewer preferences');
 $_SESSION['userprefs'] = $preferences;
+$_SESSION['mathdisp'] = $mathMode;
 foreach ([0, 1, 2] as $version) {
     foreach (['print', 'key'] as $format) {
         verifyStudio(stemWorksheetOutput($atOnce, $format, $version) === stemWorksheetOutput($rerun, $format, $version),
