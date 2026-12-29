@@ -220,8 +220,8 @@ export function parrotWriter(figures, media, notes, where) {
             if (tag === 'TABLE') {
                 flush();
                 if (node.caption) content.push(...blocks(node.caption));
-                if (node.querySelector('table, [rowspan], [colspan]')) {
-                    notes.add(where + ' has merged or nested table cells. Check the result in verSHion.');
+                if (node.querySelector('table') || [...node.querySelectorAll('td,th')].some(cell => cell.rowSpan !== 1 || cell.colSpan !== 1)) {
+                    throw new Error(where + ' has merged or nested table cells. Use a simple table for verSHion or keep the editable worksheet.');
                 }
                 const rows = Array.from(node.rows, row => {
                     const cells = Array.from(row.cells, cell => ({

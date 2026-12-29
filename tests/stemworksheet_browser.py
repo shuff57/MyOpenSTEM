@@ -153,18 +153,24 @@ def assert_exchange(page):
         data = worksheet({'html': '<table><tr><td>' + cell + '</td></tr></table>'})
         assert warning in exchange(page, project(data)['vershion'])['error']
     data = worksheet({'html': '<table><tr><td rowspan="2">AA</td><td>BB</td></tr><tr><td>CC</td></tr></table>'})
-    merged = exchange(page, project(data)['vershion'])
-    assert 'Question 1 has merged' in ' '.join(merged['notes'])
-    assert 'rowspan="2"' in project(merged['file'])['print']['questions'][0]['html']
-    other = merged['file']
+    merged = project(data)
+    assert 'rowspan="2"' in merged['print']['questions'][0]['html']
+    assert 'Question 1 has merged' in exchange(page, merged['vershion'])['error']
+    nested = '<table><tr><td><table><tr><td>MARK</td></tr></table></td></tr></table>'
+    assert 'nested table' in exchange(page, project(worksheet({'html': nested}))['vershion'])['error']
+    other = exchange(page, project(worksheet({'html': '<p>MARK</p>'}))['vershion'])['file']
     other['questionBanks'][0]['record'].pop('generator')
     other['exams'][0]['positions'][0]['space'] = 'another-format'
     assert project(other)['print']['questions'][0]['space'] == 'lines'
     partial = worksheet({'html': '<div role="group"><ol type="A"><li><img src="/img/studio/box-plot.png">'
                                  '</li><li>CC</li><li>DD</li></ol></div>', 'key': 'CC'})
     partial = exchange(page, project(partial)['vershion'])
-    assert partial['file']['questionBanks'][0]['record']['bank']['questions'][0]['type'] == 'short-answer'
-    assert 'could not be paired' in ' '.join(partial['notes'])
+    assert 'nested picture' in partial['error']
+    repeated = fixture()['questions'][3]
+    repeated['html'] = repeated['html'].replace('R2', 'R1')
+    fallback = exchange(page, project(worksheet(repeated))['vershion'])
+    assert fallback['file']['questionBanks'][0]['record']['bank']['questions'][0]['type'] == 'short-answer'
+    assert 'could not be paired' in ' '.join(fallback['notes'])
     for body, warning in [('<pre>A || B\nB || C</pre>', 'adjacent lines'),
                           ('<ol><li>X|Y</li><li>A|B</li></ol>', 'adjacent lines'),
                           ('\\[x %A\ny\\]', 'TeX comment')]:
