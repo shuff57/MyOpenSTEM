@@ -48,15 +48,16 @@ PRIVATE = re.compile(
 # Match explicit marking, not legitimate subject terms such as "chemical solution".
 SENSITIVE_TEXT = re.compile(
     r"\b(?:answer\s*key|teacher[- ]only|model answer|correct answer|worked solution|"
-    r"(?:student|learner|user)\s+(?:id|name|email|submission|submitted|uploaded)\b|"
-    r"(?:submitted|uploaded) by\b|mermaid source\s*:|(?:solution|answer)\s*[:=])|"
+    r"(?:student|learner|user)[\s_\u2010-\u2015-]+(?:id|name|email|submission|submitted|uploaded)\b|"
+    r"(?:submitted|uploaded)[\s_-]+by\b|submission[\s_-]+notes?\b|mermaid source\s*:|"
+    r"(?:solution|answer)\s*[:=])|"
     r"[\w.+-]+@[\w.-]+\.[a-z]{2,}|<\s*/?\s*[a-z][^<>]*>|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f"
     r"\u202a-\u202e\u2066-\u2069]", re.I,
 )
 MOTION_CUE = re.compile(
-    r"\b(?:animat\w*|fad(?:e[sd]?|ing)|sweep\w*|puls(?:e[sd]?|ing)|lights? up|playback|"
-    r"flash(?:es|ing)|replays?|reduced.motion|highlight moves|slides? (?:across|into)|"
-    r"\d+(?:\.\d+)?[ -](?:second|seconds|sec))\b", re.I,
+    r"\b(?:animation|animated|fades? (?:in|out|from|to)|sweeps? (?:over|across|from)|"
+    r"(?:arrow|point|highlight|line|box|label) (?:pulses|flashes|appears|moves)|"
+    r"lights? up|playback|replays?|reduced.motion|slides? (?:across|into))\b", re.I,
 )
 
 
@@ -248,6 +249,12 @@ def paint_colors(svg, elements):
                     tokens.extend(args[2:])
             elif token.type == "function" and token.lower_name == "color-mix":
                 tokens.extend(token.arguments)
+            elif token.type == "function" and token.lower_name in {"rgb", "rgba", "hsl", "hsla"}:
+                args = [a for a in token.arguments if a.type not in {"whitespace", "comment"}]
+                # Relative colors have a source paint followed by the three
+                # channels. A hex token alone is not a valid RGB channel.
+                if len(args) >= 5 and args[0].type == "ident" and args[0].lower_value == "from":
+                    tokens.append(args[1])
 
     for tag in [svg, *elements]:
         for name in COLOR_PROPERTIES & tag.attrs.keys():
@@ -329,7 +336,7 @@ def still_description(svg, motion):
     # A short caption can omit both axes of a plot or all the stage names.
     # Include compact literal labels in document order when they fit. Omit
     # isolated numbers, which could be mistaken for a series of data points.
-    texts = [clean(t.get_text()) for t in svg.find_all("text")]
+    texts = [clean(t.get_text(" ")) for t in svg.find_all("text")]
     if len(texts) >= 6 and (len(label) < 100 or source.endswith("-still")):
         extra = list(dict.fromkeys(t for t in texts if 3 <= len(t) <= 40 and any(c.isalpha() for c in t)
                                   and t.casefold() not in label.casefold() and not MOTION_CUE.search(t)))
