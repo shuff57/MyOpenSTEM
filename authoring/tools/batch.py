@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import tempfile
 
@@ -131,6 +132,12 @@ def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
+    census = sub.add_parser('survey', help='inventory committed project metadata and current signed evidence')
+    census.add_argument('--root', required=True, type=Path)
+    census.add_argument('--catalog', required=True, type=Path)
+    census.add_argument('--repo', required=True, type=Path)
+    census.add_argument('--revision', required=True)
+    census.add_argument('--output', required=True, type=Path)
     inspect = sub.add_parser('audit', help='check evidence only, without question production')
     start = sub.add_parser('prepare', help='split named, cleared built pages into a new bound workspace')
     for cmd in (inspect, start):
@@ -144,6 +151,18 @@ def main():
     start.add_argument('--license', type=int, default=0, help='application license code, defaults to copyrighted')
     args = parser.parse_args()
     try:
+        if args.command == 'survey':
+            if __package__:
+                from . import survey
+            else:
+                import survey
+            folder, summary = survey.run(args.root, args.catalog, args.repo, args.revision, args.output)
+            print(f'Metadata only, no questions opened in banks. {folder / "summary.json"}')
+            for book in summary['books']:
+                print(f"{book['book']}: {book['committed_pages']} committed pages, {book['unbuilt']} unbuilt, "
+                      f"{book['unmapped']} unmapped, {book['ambiguous']} ambiguous, "
+                      f"{book['matched_components']} signed component(s), {book['signed_items']} reported items")
+            return
         request = preflight.selections(args.section, args.component)
         if args.command == 'audit':
             if not audit(args.root, args.book, request, args.output):
@@ -152,7 +171,7 @@ def main():
             for work in prepare(args.root, args.book, request, args.title, args.attribution, args.license):
                 ledger = preflight.read_json(work / 'inventory.json')
                 print(f"{work}: {dict(Counter(r['status'] for r in ledger['items']))} (see inventory.json)")
-    except (ValueError, OSError, TypeError, KeyError) as error:
+    except (ValueError, OSError, TypeError, KeyError, subprocess.SubprocessError) as error:
         sys.exit(f'HOLD: {error}')
 
 
