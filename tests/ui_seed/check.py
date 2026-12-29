@@ -2583,20 +2583,44 @@ def check_one_width(browser):
 
 
 def check_quiz_needs_takes(browser):
-    """A quiz saved with no number of takes would lock out everyone who has not started it, so it is not saved."""
-    takes = lambda: database(ask="SELECT defregens FROM imas_assessments WHERE id=3")[0][0]
+    """A quiz with no takes, or a question with no tries, locks students out, so neither is ever saved as a blank."""
     try:
-        was = takes()
         context, page = open_page(browser, "laptop", "rrivera")
-        go(page, "/course/addassessment2.php?cid=1&id=3")
-        page.get_by_text("More settings").click()
-        page.get_by_text("Display and attempts").click()
-        page.locator("#defregens").fill("")
-        page.get_by_text("Display and attempts").click()  # closed again: the save has to show the field
-        page.get_by_role("button", name="Save", exact=True).click()
-        page.wait_for_timeout(1500)
-        assert takes() == was, "stored %s" % takes()
-        assert page.locator("#defregens").is_visible(), "nothing on screen says why it was not saved"
+
+        def opened(group="Display and attempts"):
+            go(page, "/course/addassessment2.php?cid=1&id=3")
+            page.get_by_text("More settings").click()
+            page.get_by_text(group).click()
+
+        save = page.get_by_role("button", name="Save", exact=True)
+        for column in ("defregens", "defattempts"):
+            stored = lambda: database(ask="SELECT %s FROM imas_assessments WHERE id=3" % column)[0][0]
+            field = page.locator("#" + column)
+            was = stored()
+
+            opened()
+            field.fill("")
+            page.get_by_text("Display and attempts").click()  # closed again: the save has to show the field
+            save.click()
+            page.wait_for_timeout(1500)
+            assert stored() == was, "%s stored %s" % (column, stored())
+            assert field.is_visible(), "%s: nothing on screen says why it was not saved" % column
+
+            # a blank that gets past the browser is stored as one
+            opened()
+            field.fill("")
+            field.evaluate("field => field.form.noValidate = true")
+            with page.expect_navigation():
+                save.click()
+            assert stored() == 1, "%s stored %s" % (column, stored())
+
+            # a 0 already stored must not stop the save once the field is put away by copying another's options
+            database("UPDATE imas_assessments SET %s=0 WHERE id=3" % column)
+            opened()
+            page.locator("#copyfrom").select_option(index=1)
+            save.click()
+            page.wait_for_timeout(1500)
+            assert stored() > 0, "%s: it was not saved" % column
         context.close()
     finally:
         restore()

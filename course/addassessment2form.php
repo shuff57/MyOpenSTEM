@@ -336,7 +336,7 @@ $vueData = array(
 					<label for="defregens" v-show="subtype == 'by_assessment'">
 						<?php echo _('Number of times assessment can be taken');?>:
 					</label>
-					<input type=number min=1 max=999 size=3 id="defregens"
+					<input type=number :min="subtype != 'drill' && copyfrom == 0 ? 1 : 0" max=999 size=3 id="defregens"
 						name="defregens" v-model.number="defregens" :required="subtype == 'by_assessment' && copyfrom == 0" />
 					</template>
 					<span v-if="defregens > 1">
@@ -378,8 +378,8 @@ $vueData = array(
 				<label for="defattempts">
 					<?php echo _('Number of tries on each version of a question');?>
 				</label>
-				<input type=number min=1 max=100 size=3 id="defattempts"
-					name="defattempts" v-model.number="defattempts" />
+				<input type=number :min="copyfrom == 0 ? 1 : 0" max=100 size=3 id="defattempts"
+					name="defattempts" v-model.number="defattempts" :required="copyfrom == 0" />
 				<span v-if="defattempts>1">
 					<br/>
 					<?php echo _('With a penalty of');?>
