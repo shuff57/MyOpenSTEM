@@ -54,6 +54,16 @@ def markup():
              data-min="0" data-max="10" data-step="1">{table}</div>
         <div id="standard" class="stem-graph" data-type="box">
           {'<input type="text">' * 5}</div>
+        <div class="stem-work" id="counts" style="max-width: calc(100vw - 30px)">
+          <table class="stem-contingency">
+            <caption>Daily counts</caption>
+            <thead><tr><th scope="col">Region</th><th scope="col">Monday</th>
+              <th scope="col">Tuesday</th><th scope="col">Wednesday</th></tr></thead>
+            <tbody><tr><th scope="row">A</th>
+              {''.join(f'<td><input type="text" class="text" style="font-size: 16px" name="qn{i}"></td>' for i in range(3))}
+            </tr></tbody>
+          </table>
+        </div>
       </div></div>"""
 
 
@@ -135,6 +145,13 @@ def layout(page):
         for width in (320, 390, 768, 1280):
             page.set_viewport_size({'width': width, 'height': 880})
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (width, player)
+            # A table can fit the viewport while squeezing its first heading down to one letter per line.
+            assert page.locator('#counts').evaluate("""wrap => {
+                const heading = document.createRange();
+                heading.selectNodeContents(wrap.querySelector('thead th'));
+                return heading.getClientRects().length === 1 && wrap.scrollWidth <= wrap.clientWidth &&
+                    [...wrap.querySelectorAll('input')].every(input => input.offsetWidth >= 44);
+            }"""), (width, player)
             assert page.locator('.stem-work input').evaluate_all("""inputs => inputs.every(e => {
                 const style = getComputedStyle(e);
                 const textTop = (e.clientHeight - parseFloat(style.fontSize) +

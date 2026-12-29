@@ -75,6 +75,17 @@ function inputs(string $html): array {
             }
         }
     }
+    // Every matching grid has its own lettered list, possibly split across columns.
+    // Keep the choice text under the part name and the letters under the row names.
+    foreach ($xp->query('//span[@class="matchletter"]') as $letter) {
+        $group = $xp->query('ancestor::div[starts-with(@id, "qnwrap")][1]', $letter)->item(0);
+        if (!$group) {
+            continue;
+        }
+        $item = $letter->parentNode;
+        $item->removeChild($letter);
+        $out['qn' . substr($group->getAttribute('id'), 6)][] = norm($dom->saveHTML($item));
+    }
     return $out;
 }
 
@@ -301,15 +312,13 @@ foreach ($files as $file) {
                     $letters = preg_split('/\s+/', trim(strip_tags((string)$a)));
                     $post = $rot = $shown = $inOrder = [];
                     $n = 0;
-                    preg_match_all('~<li><span class="matchletter">.*?</span>\s*[a-z]+\.</span>(.*?)</li>~s', $html, $mm);
-                    $choices = array_map('norm', $mm[1]);
                     preg_match_all('~<label for="' . $name . '-(\d+)">(.*?)</label>~s', $html, $rows);
                     foreach ($letters as $rowNumber => $l) {
                         $val = ord($l) - 97;
                         $post["$name-$rowNumber"] = (string)$val;
                         $n = max($n, count($opts["$name-$rowNumber"] ?? []));
                         $pos = array_search((string)$rowNumber, $rows[1], true);
-                        $shown[] = norm($rows[2][$pos] ?? '?') . ' -> ' . ($choices[$val] ?? $l);
+                        $shown[] = norm($rows[2][$pos] ?? '?') . ' -> ' . ($labels[$val] ?? $l);
                         $inOrder[$pos === false ? $rowNumber : $pos] = $l;
                     }
                     ksort($inOrder);

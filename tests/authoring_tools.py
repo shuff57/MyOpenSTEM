@@ -183,7 +183,34 @@ Synthetic fixture
         scatter.write_text(invalid)
         bad = subprocess.run(['sh', TOOLS / 'check.sh', work, ids[2]], capture_output=True, text=True)
         assert bad.returncode == 1 and error in bad.stdout, bad.stdout
+    matching_report(work, ids[1])
     simulation_checks(work, ids[0])
+
+
+def matching_report(work, question_id):
+    """Each matching part starts its own list at 'a', even when displayed out of order."""
+    path = work / 'q' / (question_id + '.q')
+    path.write_text(f"""ID: {question_id}
+TITLE: Repeated matching rows
+TYPE: multipart
+=== CONTROL
+$v = rand(0,3)
+$anstypes = array("matching","matching")
+$questions[0] = array("A","B")
+$answers[0] = array("Circle","Square")
+$questions[1] = array("A","B")
+$answers[1] = array("Light","Dark")
+$matchlist[1] = "1,0"
+=== QTEXT
+<p>Trial $v</p>
+<p>Shade</p>$answerbox[1]
+<p>Shape</p>$answerbox[0]
+=== BOOK
+Synthetic fixture
+""")
+    report = run('sh', TOOLS / 'check.sh', work, '--dump', question_id)
+    assert report.count('KEY part 1: A -> Circle; B -> Square') == 4, report
+    assert report.count('KEY part 2: A -> Dark; B -> Light') == 4, report
 
 
 def guided_practice(work, path, question_id, blind):
