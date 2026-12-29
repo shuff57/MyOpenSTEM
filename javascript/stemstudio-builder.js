@@ -316,7 +316,8 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             for (const [input,key,initial] of fields) input.value=values[key]??initial;
         };
         const fields=[];
-        const preview=figurePreview({details,node,button,img,reset,render:draw,local:true});
+        const preview=figurePreview({details,node,button,img,reset,local:true,
+            render:async params=>(await draw(params)).toDataURL()});
         const controls=node('div',null,preview.body);
         controls.className='studio-fields studio-params';
         if (native) for (const [key,title,initial,min,max] of nativeSettings[source]) {
@@ -347,20 +348,25 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             fields.push([input,color,color]);
         });
         node('p','Clear a label to leave a blank. Place an answer field over it after applying changes.',details);
-        function draw(params) {
-            const edited=native?parse(nativeIllustration(source,params)):svg.cloneNode(true);
+        async function draw(params) {
+            // Recolor the source before inserting text. A label that contains
+            // a color code must remain exactly as the teacher entered it.
+            const xml=native?nativeIllustration(source,params):new XMLSerializer().serializeToString(svg);
+            const edited=parse(xml.replace(/#[a-f0-9]{6}\b/ig,
+                color=>/^#[a-f0-9]{6}$/i.test(params[color])?params[color]:color));
             const texts=[...edited.querySelectorAll('text,tspan')].flatMap(el=>[...el.childNodes])
                 .filter(n=>n.nodeType===Node.TEXT_NODE && n.textContent.trim());
             texts.forEach((t,i)=>{ if (Object.hasOwn(params,i)) t.textContent=params[i]; });
             // Only decode the drawing as an image. Never mount source markup in the editor.
-            const data=new XMLSerializer().serializeToString(edited).replace(/#[a-f0-9]{6}\b/ig,
-                color=>/^#[a-f0-9]{6}$/i.test(params[color])?params[color]:color);
-            return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(data);
-        }
-        async function save() {
+            // Use the same opaque raster for preview and Apply. Direct SVG
+            // display can change text antialiasing on a scaled phone preview.
+            const data=new XMLSerializer().serializeToString(edited);
             const image=new Image();
-            image.src=draw(values);
+            image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(data);
             await image.decode();
+            if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth*image.naturalHeight>16000000) {
+                throw new Error('Choose an illustration up to 16 megapixels.');
+            }
             const canvas=document.createElement('canvas');
             canvas.width=image.naturalWidth;
             canvas.height=image.naturalHeight;
@@ -368,6 +374,10 @@ export function builder({root, byId, node, field, button, state, run, api, messa
             context.fillStyle='white';
             context.fillRect(0,0,canvas.width,canvas.height);
             context.drawImage(image,0,0);
+            return canvas;
+        }
+        async function save() {
+            const canvas=await draw(values);
             const form=new FormData();
             form.set('file',await new Promise(resolve=>canvas.toBlob(resolve)),'illustration.png');
             const {id}=await api('saveIllustration',form);
