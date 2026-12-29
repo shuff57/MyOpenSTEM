@@ -253,7 +253,8 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 			$toset['displaymethod'] = $isDrillChg ? 'drill' : Sanitize::stripHtmlTags($_POST['displaymethod']);
 
 			$toset['submitby'] = Sanitize::stripHtmlTags($_POST['subtype']);
-			$toset['defregens'] = Sanitize::onlyInt($_POST['defregens']);
+			// never 0: a quiz with no takes locks out everyone who has not started it
+			$toset['defregens'] = max(1, (int) Sanitize::onlyInt($_POST['defregens'] ?? 1));
 			$defregenpenalty_aftern = Sanitize::onlyInt($_POST['defregenpenaltyaftern'] ?? 0);
             $defregenpenalty = Sanitize::onlyInt($_POST['defregenpenalty'] ?? 0);
 			if ($toset['defregens'] == 1) {
@@ -285,7 +286,7 @@ if (!(isset($teacherid))) { // loaded by a NON-teacher
 				$toset['drilljson'] = '';
 			}
 
-			$toset['defattempts'] = Sanitize::onlyInt($_POST['defattempts']);
+			$toset['defattempts'] = max(1, (int) Sanitize::onlyInt($_POST['defattempts'] ?? 1));
 			$defattemptpenalty_aftern = Sanitize::onlyInt($_POST['defattemptpenaltyaftern'] ?? 0);
             $defattemptpenalty = Sanitize::onlyInt($_POST['defattemptpenalty'] ?? 0);
 			if ($toset['defattempts'] == 1) {
