@@ -125,6 +125,41 @@ class GateFixture(unittest.TestCase):
 
 
 class TextGateTest(GateFixture):
+    def test_qualified_problem_numbers_use_the_complete_section_and_item(self):
+        row = self.rows[0]
+        path = Path(row['page'])
+        first = '<div class="problem" id="problem-98-10-1-7"><p><strong>Problem 10.1.7.</strong> Alpha</p></div>'
+        second = '<p><b>10.1.24)</b> Beta</p>'
+        last = '<div class="problem">Problem 3. Gamma</div>'
+        answer = ('<details class="cluster-solution"><h4 class="cluster-solution-heading">'
+                  'Problem 10.1.24</h4><p>PRIVATE</p></details>')
+        page = ('<main><h1>10.1 Synthetic</h1><div class="problem-set">' +
+                first + second + last + answer + '</div></main>')
+        row['components'] = {'problems': self.decision(row, 3)}
+        for label in ('Problem 10.1.7.', 'Problem 7.', '10.1.7:', 'Problem 10.1.7'):
+            with self.subTest(label=label):
+                path.write_text(page.replace('Problem 10.1.7.', label))
+                self.pin()
+                work = self.selected('10.1:problems')
+                self.assertEqual(list(brief.manifest(work)), ['10.1-p07', '10.1-p24', '10.1-p03'])
+                self.assertIn('PRIVATE', (work / 'items/10.1-p24.md').read_text().split('## Book answer')[1])
+                self.assertNotIn('PRIVATE', '\n'.join(brief.plan_brief(work, '10.1')[1]))
+        for before, after, why in [
+                ('Problem 10.1.7.', 'Problem 10.10.7.', 'disagrees with section'),
+                ('Problem 10.1.7.', 'Problem 10.1.', 'disagrees with section'),
+                ('Problem 10.1.7.', 'Problem 10.1.7.8.', 'disagrees with section'),
+                ('Problem 10.1.7.', 'Problem 7..1.', 'ambiguous problem'),
+                ('Problem 10.1.7.', 'Problem 7a.', 'ambiguous problem'),
+                ('10.1.24)', '11.1.24)', 'disagrees with section'),
+                ('Problem 10.1.24', 'Problem 10.2.24', 'disagrees with section'),
+                ('problem-98-10-1-7', 'problem-98-10-1-2', 'item ID'),
+                ('Problem 3.', 'Problem 10.1.7.', 'duplicate item ID')]:
+            with self.subTest(before=before, after=after):
+                path.write_text(page.replace(before, after))
+                self.pin()
+                with self.assertRaisesRegex(ValueError, why):
+                    self.selected('10.1:problems')
+
     def test_review_heading_disambiguation_and_mixed_categories(self):
         path = self.root / '10.3_review.html'
         for title in ['10.3 Chapter 99 Review', '10.3 Quiz Review', '10.3 Chapter 10 Review of Chapter 2']:

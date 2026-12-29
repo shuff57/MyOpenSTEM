@@ -343,6 +343,26 @@ def make_item(row, nodes, kind, number, title, index, *, setup=(), answers=(), i
                  references=links, figures=figures, solutions=len(parts), body=body)
 
 
+def problem_label(source, section, *, heading=False):
+    """Return the terminal item number. Never fall back to a chapter or section number."""
+    named = re.match(r'Problem\s+', source, re.I)
+    value = source[named.end():] if named else source
+    if not named and (heading or not re.match(rf'{SECTION}\.\d', value)):
+        return None
+    # Read the complete numeric token before deciding whether it is a plain
+    # item or a qualified one. A partial prefix such as 2.1 in 2.10 must fail.
+    token = re.match(r'(?:[A-Z]\.)?\d+(?:\.\d+)*', value)
+    if not token:
+        return None
+    end = value[token.end():]
+    if not (re.fullmatch(r'[.:]?', end) if heading else re.match(r'(?:[.:)](?!\.)|\s|$)', end)):
+        raise ValueError('ambiguous problem label')
+    prefix, dot, number = token[0].rpartition('.')
+    if dot and prefix != section:
+        raise ValueError('problem label disagrees with section')
+    return int(number)
+
+
 def cluster_answers(problem_set, row, records):
     answers = defaultdict(list)
     for block in as_nodes(problem_set):
@@ -352,8 +372,12 @@ def cluster_answers(problem_set, row, records):
         if not headings:
             records.append(ambiguous(row, block, 'solution', 'cluster has no numbered headings'))
         for heading in headings:
-            label = re.fullmatch(r'Problem\s+(\d+)[.:]?', line(text(heading)), re.I)
-            if not label:
+            try:
+                number = problem_label(line(text(heading)), row['section'], heading=True)
+            except ValueError as error:
+                records.append(ambiguous(row, heading, 'solution', str(error)))
+                continue
+            if number is None:
                 records.append(ambiguous(row, heading, 'solution', 'unrecognized cluster heading'))
                 continue
             answer = Node('div', line=heading.line)
@@ -363,16 +387,18 @@ def cluster_answers(problem_set, row, records):
                     break
                 answer.kids.append(child)
             if clean(text(answer)):
-                answers[int(label[1])].append(answer)
+                answers[number].append(answer)
             else:
                 records.append(ambiguous(row, heading, 'solution', 'empty cluster answer'))
     return answers
 
 
 def problem_number(node, section):
-    prefix = line(text(node, True))
-    match = re.match(rf'^(?:Problem\s+|{re.escape(section)}\.)(\d+)(?:[.:)]|\s|$)', prefix, re.I)
-    return int(match[1]) if match else None
+    number = problem_label(line(text(node, True)), section)
+    anchor = re.fullmatch(r'problem-\d+-(\d+|[A-Z])-(\d+)-(\d+)', node.attrs.get('id') or '')
+    if anchor and (f'{anchor[1]}.{anchor[2]}' != section or int(anchor[3]) != number):
+        raise ValueError('problem label disagrees with section or item ID')
+    return number
 
 
 def problem_items(group, row, index, records):
@@ -386,7 +412,11 @@ def problem_items(group, row, index, records):
         i += 1
         if node.has('cluster-solution'):
             continue
-        number = problem_number(node, section) if node.has('problem') or node.tag == 'p' else None
+        try:
+            number = problem_number(node, section) if node.has('problem') or node.tag == 'p' else None
+        except ValueError as error:
+            records.append(ambiguous(row, node, 'problem', str(error)))
+            continue
         if number is None:
             if node.has('problem') or solution(node) or any(n.has('problem') for n in node.walk()):
                 reason = 'problem has no recognized number' if node.has('problem') else 'unassociated answer or nested problems'
@@ -403,7 +433,11 @@ def problem_items(group, row, index, records):
             # An unwrapped paragraph may have starter code, choices and continuation text before its answer.
             while i < len(children):
                 kid = children[i]
-                if kid.has('problem') or kid.has('cluster-solution') or (kid.tag == 'p' and problem_number(kid, section) is not None):
+                try:
+                    if kid.has('problem') or kid.has('cluster-solution') or (kid.tag == 'p' and problem_number(kid, section) is not None):
+                        break
+                except ValueError:
+                    # Leave the conflicting paragraph for the outer loop to report.
                     break
                 i += 1
                 nodes.append(kid)
