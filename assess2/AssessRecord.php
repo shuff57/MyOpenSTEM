@@ -1236,42 +1236,58 @@ class AssessRecord
       }
       if ($pn == 0) {
         if (preg_match('/^(qn|tc|qs)('.$qn.'\\b|'.$qref.'\\b)(-\d+|-val)?/', $key, $match)) {
-          $data[$qn]['post'][$key] = $val;
           $thisref = $match[2];
           $subref = $match[3] ?? '';
         } else {
           continue;
         }
       } else if (preg_match('/^(qn|tc|qs)'.$qref.'\\b(-\d+|-val)?/', $key, $match)) {
-        $data[$qn]['post'][$key] = $val;
         $thisref = $qref;
         $subref = $match[2] ?? '';
       } else {
         continue;
       }
+      if ($subref !== '' && $subref !== '-val' && is_array($_SESSION['choicemap'][$this->curAid][$thisref][0] ?? null)) {
+        // Matching posts all rows together. Only a complete set can clear a draft.
+        if ($key !== "qn$thisref-0") { continue; }
+        list($randqkeys, $randakeys) = $_SESSION['choicemap'][$this->curAid][$thisref];
+        $rows = $mapped = [];
+        foreach ($randqkeys as $row=>$original) {
+          $field = "qn$thisref-$row";
+          if (!is_scalar($_POST[$field] ?? null)) { continue 2; }
+          $choice = trim($_POST[$field]);
+          if ($choice === '') { $choice = '-'; }
+          if ($choice !== '-' && !isset($randakeys[$choice])) { continue 2; }
+          $rows[$field] = $choice;
+          $mapped[$original] = $randakeys[$choice] ?? '';
+        }
+        $data[$qn]['post'] = array_replace($data[$qn]['post'], $rows);
+        ksort($mapped);
+        $val = implode('|', $mapped);
+        unset($data[$qn]['clearedMatching'][$pn]);
+        if (trim($val, '|') === '') {
+          if (empty($this->data['assess_versions']) || empty($this->getQuestionVer($qn)['tries'][$pn])) {
+            // A cleared, never-submitted draft must not consume a first try.
+            unset($data[$qn]['stuans'][$pn]);
+            continue;
+          }
+          // Hide the submitted answer on resume without charging another try.
+          $data[$qn]['clearedMatching'][$pn] = true;
+          $val = '';
+        }
+        $data[$qn]['stuans'][$pn] = $val;
+        continue;
+      }
+      $data[$qn]['post'][$key] = $val;
       if (isset($data[$qn]['post'][$key]) && ($subref == '' || $subref == '-0')) {
-        if ($subref == '-0') { // matrix or matching
+        if ($subref == '-0') { // matrix
           $tmp = array();
           $spc = 0;
           while (isset($_POST["qn$thisref-$spc"])) {
               $tmp[] = $_POST["qn$thisref-$spc"];
               $spc++;
           }
-          if (isset($_SESSION['choicemap'][$this->curAid][$thisref])) { // matching
-            // matching - map back to unrandomized values
-            list($randqkeys, $randakeys) = $_SESSION['choicemap'][$this->curAid][$thisref];
-            $mapped = array();
-            $dosave = false;
-            foreach ($tmp as $k=>$v) {
-              if ($v !== '-') { $dosave = true;}
-              $mapped[$randqkeys[$k]] = $randakeys[$v] ?? '';
-            }
-            if (!$dosave) { continue; }
-            ksort($mapped);
-            $val = implode('|', $mapped);
-          } else { //matrix
-            $val = implode('|', $tmp);
-          }
+          $val = implode('|', $tmp);
         } else if (isset($_SESSION['choicemap'][$this->curAid][$thisref])) {
           if ($val === 'NA') {
             // An explicitly cleared dropdown replaces the saved choice.
@@ -1372,10 +1388,12 @@ class AssessRecord
     } else if ($pn === 'work') {
       unset($data[$qn]['work']);
     } else if (isset(($data[$qn]['stuans']))) {
-      if (count($data[$qn]['stuans']) === 1) {
+      // A neighbor can be submitted directly while the only saved part is a cleared match.
+      if (count($data[$qn]['stuans']) === 1 &&
+          (empty($data[$qn]['clearedMatching']) || isset($data[$qn]['stuans'][$pn]))) {
         unset($data[$qn]);
       } else {
-        unset($data[$qn]['stuans'][$pn]);
+        unset($data[$qn]['stuans'][$pn], $data[$qn]['clearedMatching'][$pn]);
       }
     }
     $this->need_to_record = true;
@@ -1417,6 +1435,13 @@ class AssessRecord
 
     // score the questions
     foreach ($autosaves as $qn=>$qdata) {
+      if (!empty($qdata['clearedMatching'])) {
+        // These blanks only override the displayed answer. Keep prior credit on finalization.
+        $qdata['stuans'] = array_diff_key($qdata['stuans'], $qdata['clearedMatching']);
+      }
+      // A cleared draft can still contain blank POST rows after a direct submission.
+      // Replaying them with no answers to score can overwrite the submitted credit.
+      if (!$qdata['stuans'] && !isset($qdata['work'])) { continue; }
       $parts_to_score = array();
       foreach (array_keys($qdata['stuans']) as $pn) {
         $parts_to_score[$pn] = true;
@@ -2564,7 +2589,11 @@ class AssessRecord
         } else {
           $autosaves[$qn+1][$pn] = $autosave['stuans'][$pn];
         }
-        $usedAutosave[] = $pn;
+        // Let the player record these blank rows as initial values. Otherwise
+        // submitting a neighbor also submits the cleared part as a new try.
+        if (empty($autosave['clearedMatching'][$pn])) {
+          $usedAutosave[] = $pn;
+        }
       }
     }
 
