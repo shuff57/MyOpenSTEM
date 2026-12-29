@@ -2,6 +2,60 @@
 
 Turn a chapter of book pages into one small file per exercise.
 
+## Signed sections
+
+Use this path when the project requires verified reader text and explicit sign-off for
+each component. The tools were tested on Linux with Python 3.13, GNU coreutils and
+`flock`. Use a private root outside Git supplied by the coordinator. For checks and draft packs use
+local Podman and an installed PHP application image via `CHECK_IMAGE`.
+
+1. Select only the requested section and component names. For an ordinary section the
+   choices are `problems`, `examples` and `tins`. A dedicated review needs its own
+   `--section "$REVIEW:chapter_review"` with a numbered page ID or `review-N` for
+   chapter N. Repeat `--section` for multiple selections. Omitted pages stay out.
+2. Check the selection and prepare the exact built pages. Use the verified book ID,
+   title and attribution. The default license is 0 (copyrighted). Set `--license` only
+   with the rights holder's authorization.
+
+```sh
+umask 077
+export ENGINE=podman
+python3 authoring/tools/preflight.py --root "$ROOT" --book "$ID" --section "$SECTION:problems,tins"
+python3 authoring/tools/batch.py prepare --root "$ROOT" --book "$ID" --section "$SECTION:problems,tins" \
+  --title "$TITLE" --attribution "$CREDIT"
+```
+
+3. Use each printed chapter directory as `$W`. Inspect `inventory.json` for the source
+   order, counts, missing context, references and figures. Resolve any issues before
+   writing. Keep `book.json`, the inventory, manifest, items and concepts unchanged.
+   An identical request resumes the same workspace. A new revision, selection or
+   attribution gets a new directory. Never copy a held question into a new directory.
+4. Continue with stage 02. Plan a chapter review using the section name `Review`.
+   Immediately before writing, run the preflight in the writer brief and include its
+   `SOURCE` header in each new file. A hold at any stage stops that selection. Ask the
+   source coordinator to resolve it. Use the guarded local review and draft pack only.
+
+The independent coordinator maintains `checks/text-gate/eligible.json` under `$ROOT`.
+Its cleared rows pin the book, exact section, source, built page and build, check and
+verification proof digests. Each signed component pins a worker, timestamp, positive
+count and proof digest. The guard matches these against `checks/text-gate/<ID>.json`,
+checks the current files, build, passing checks, verification and unresolved issues,
+then reconciles the selected counts against the built page. No authoring command
+grants clearance. A missing or stale entry stops work.
+
+For metadata only, use `batch.py audit` with the same root, book and selections and
+`--output "$PRIVATE_DIR"`. Choose a fresh private output directory when a report
+changes. To compare multiple projects against a local Git revision,
+use `batch.py survey --root "$ROOT" --catalog "$CATALOG" --repo "$REPO" --revision "$REV" --output "$PRIVATE_DIR"`.
+The catalog is a JSON array with `id`, `title` (project directory) and `slug` (reader
+directory) for each book. Survey needs PyYAML. Its reports distinguish missing and
+ambiguous pages, current evidence and counts reported by workers. They never authorize
+extraction or report a question as completed.
+
+## Unmanaged chapters
+
+The remaining instructions apply only to ordinary projects without a signed workspace.
+
 ## Inputs
 
 | Source | File | Scope | Why |

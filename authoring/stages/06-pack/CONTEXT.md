@@ -31,7 +31,10 @@ only. Scoring, source review and teacher approval are separate steps.
 
 ## Reviewed pack
 
-1. After review, run `sh authoring/tools/check.sh "$W"` on everything written.
+Signed conversions stop at the private draft. The wrapper refuses a reviewed pack for them.
+For an unmanaged project, only the owner can authorize release after independent and teacher review.
+
+1. After authorization, run `sh authoring/tools/check.sh "$W"` on everything written.
 2. Run `sh authoring/tools/pack.sh "$W"` to produce `$W/review/pack.imas` for Import Libraries.
 
 ## Offline validation

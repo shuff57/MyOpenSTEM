@@ -120,10 +120,18 @@ def audit(root, book, request, output):
         rows.append(row)
     totals = dict(Counter(r['status'] for r in rows))
     report = dict(book=book, requested=len(rows), totals=totals, sections=rows)
-    path = private_directory(output) / (book + '.json')
-    preflight.require(not path.resolve().is_relative_to((Path(root) / 'checks/text-gate').resolve()),
-                      'audit cannot write to the independent gate')
-    write_json(path, report)
+    for reserved in ('checks/text-gate', 'banks'):
+        preflight.require(not output.resolve().is_relative_to((Path(root) / reserved).resolve()),
+                          'choose a separate private audit area')
+    folder = private_directory(output)
+    path = folder / (book + '.json')
+    data = as_json(report)
+    with exclusive(folder):
+        if path.exists() or path.is_symlink():
+            preflight.require(path.is_file() and not path.is_symlink() and path.read_bytes() == data,
+                              'existing report differs, choose a fresh audit output directory')
+        else:
+            write_json(path, report)
     print(f'{book}: {totals} ({path})')
     return not totals.get('held')
 
