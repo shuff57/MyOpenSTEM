@@ -51,6 +51,7 @@ function choiceRecord(group, key, id, write) {
     const correct = new Set();
     const hasPictures = !!lists[0].querySelector('img');
     for (const row of multiple ? key.split('\n') : [key]) {
+        if (multiple && !hasPictures && !row.trim()) continue;
         const match = /^([A-Z]):\s*([\s\S]*)$/.exec(row);
         if (multiple && hasPictures && !match) return null;
         const index = match ? match[1].charCodeAt(0) - 65 : labels.indexOf(normalized(row));
@@ -125,15 +126,18 @@ function answerRecord(fragment, key, id, write, notes, where, part = false) {
         notes.add(where + ' has a choice or matching key that could not be paired. The list stays printable as a written response.');
     }
     const stem = write(fragment);
-    return {id, stem, ...(structured || {type: 'short-answer', suggestedAnswer: answerDocument(key || 'Teacher review')})};
+    return {id, stem, ...(structured || {type: 'short-answer', suggestedAnswer: answerDocument(key || 'Teacher review', where + ' answer')})};
 }
 
 // The package reader keeps one picture per stem or answer and no pictures
 // inside part stems. A failed handoff must never turn into a missing figure.
 function checkTransfer(record, index, part = false) {
     const where = 'Question ' + (index + 1);
-    checkPipeRows([record.stem], where);
-    if (record.choices) checkPipeRows(record.choices.map(c => c.content), where);
+    // The exam prints top-level choices independently, but joins a part's
+    // prompt and options with single line breaks.
+    const choices = (record.choices || []).map(c => c.content);
+    checkPipeRows(part ? [record.stem, ...choices] : [record.stem], where);
+    if (!part) choices.forEach(doc => checkPipeRows([doc], where));
     if (record.prompts) checkPipeRows([...record.prompts, ...record.wordBank].map(c => c.content), where);
     function count(node) {
         if (node.type === 'block-image' || node.type === 'inline-image') return 1;

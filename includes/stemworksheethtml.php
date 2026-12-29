@@ -84,6 +84,35 @@ function stemWorksheetUnavailable(): string {
     return '<span class="worksheet-unsupported">' . htmlspecialchars(_('Paper replacement needed')) . '</span>';
 }
 
+// The engine can arrange the same choices in a row, inline or in multiple
+// columns. Give them one continuous letter sequence in their displayed order.
+function stemWorksheetChoiceLists(DOMXPath $xp): void {
+    foreach ($xp->query('//*[starts-with(@id,"qnwrap")][@role="group" or @role="radiogroup"]') as $group) {
+        $parts = $xp->query('./div[@class="choice"] | ./span[@class="inline-choice"] | ' .
+            './div[@class="match"]/*[self::ol or self::ul]/li[.//input[@type="radio" or @type="checkbox"]]', $group);
+        if ($parts->length < 2) continue;
+        $doc = $group->ownerDocument;
+        $list = $doc->createElement('ol');
+        $list->setAttribute('type', 'A');
+        $first = $parts->item(0);
+        $group->insertBefore($list, $first->tagName === 'li' ? $first->parentNode->parentNode : $first);
+        foreach ($parts as $part) {
+            $li = $list->appendChild($doc->createElement('li'));
+            while ($part->firstChild) $li->appendChild($part->firstChild);
+            $part->parentNode->removeChild($part);
+        }
+        foreach ($xp->query('./div[@class="match"][not(.//li) and not(normalize-space()) and not(.//*[not(self::ol or self::ul)])]', $group) as $empty) {
+            $empty->parentNode->removeChild($empty);
+        }
+        if ($group->tagName === 'span') {
+            $block = $doc->createElement('div');
+            $block->setAttribute('role', $group->getAttribute('role'));
+            while ($group->firstChild) $block->appendChild($group->firstChild);
+            $group->parentNode->replaceChild($block, $group);
+        }
+    }
+}
+
 // Keep the visible sector labels and shares as an editable, accessible table.
 // The browser draws a printable chart from those rows, without network calls.
 function stemWorksheetPie(DOMElement $node, string $control): ?DOMElement {
@@ -217,6 +246,7 @@ function stemStudioWorksheetHtml(string $html, bool $blankGraph = false, bool $c
         }
         $label->parentNode->replaceChild($doc->createTextNode(' ' . $label->textContent . ' '), $label);
     }
+    if ($native) stemWorksheetChoiceLists($xp);
     foreach ($xp->query('//input | //select | //textarea | //button') as $element) {
         $type = strtolower($element->getAttribute('type'));
         if (in_array($type, ['button', 'submit', 'reset', 'image', 'range', 'color'], true)) return stemWorksheetUnavailable();
