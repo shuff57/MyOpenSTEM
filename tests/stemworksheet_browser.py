@@ -249,8 +249,8 @@ def assert_exchange(page):
 
 
 def assert_artwork(page):
-    entry = json.loads((ROOT / 'img/studio/catalog.json').read_text())['figures']['periodic-table']
-    result = page.evaluate("""async entry => {
+    entries = json.loads((ROOT / 'img/studio/catalog.json').read_text())['figures']
+    result = page.evaluate("""async ([entry, guides]) => {
         const {checkWorksheetFigures, WorksheetFigureWarning, figureActions, unverifiedPictures} = await import('/javascript/stemworksheet-figures.js');
         const {studentEdits} = await import('/javascript/stemstudio-figure-preview.js');
         const {nativeIllustration} = await import('/javascript/stemstudio-native.js');
@@ -334,9 +334,24 @@ def assert_artwork(page):
         board.querySelector('button').click();
         await board.querySelector('.studio-primary').onclick();
         board.remove();
-        return {cases, legacy, known, conflict, movement, cancelled, ticks, edited:result.diagram.params.amplitude, mime:result.figure.mimeType,
+        const panel = node('section', '', document.body);
+        panel.dataset.engine = '1';
+        const source = 'titration-curve';
+        catalog.figures[source] = guides;
+        tools.previewImage = async () => src;
+        let applied;
+        const ready = new Promise(resolve => {tools.parameterEditor = (id,copy,details,img,action) => resolve(action)});
+        figureActions({root:panel,tools,node,button,parent:panel,run:(_,action)=>action(),
+            data:{html:'<img src="/img/studio/titration-curve.png">',diagram:{source,params:{answer:false},alt:'OLD_MARK'}},
+            update:async changes => {applied=changes; return true;}});
+        panel.querySelector('button').click();
+        await (await ready).applyToCopy({answer:false,equiv:'Not marked'}, {clear() {}});
+        panel.remove();
+        return {cases, legacy, known, conflict, movement, cancelled, ticks, cleared:applied.diagram.alt === '',
+            edited:result.diagram.params.amplitude, mime:result.figure.mimeType,
             embedded:result.html.includes('#stem-worksheet-figure-' + result.id), original:data.html};
-    }""", entry)
+    }""", [entries['periodic-table'], entries['titration-curve']])
+    assert result['cleared']
     assert [bool(value) for value in result['cases']] == [True, False, False, True, False, True, False, True, True, True, False, True]
     assert result['legacy'] == ['question 1'] and not result['known']
     assert 'different answer positions' in result['conflict']
@@ -372,6 +387,31 @@ def assert_draft_description(page):
     assert PRIVATE not in page.evaluate('JSON.stringify(item)')
     description.fill('STUDENT_DESCRIPTION')
     assert page.evaluate('item.diagram.alt') == 'STUDENT_DESCRIPTION'
+    # These optional guides are independent of the answer-key switch. Exercise
+    # both the original selector and the new catalog shortcut where available.
+    page.evaluate("""marker => {
+        item.diagram={id:'titration-curve',source:'titration-curve',alt:marker,params:{answer:false}};
+        startMultipart();
+    }""", PRIVATE)
+    page.get_by_text('Edit figure parameters', exact=True).click()
+    button = page.get_by_role('button', name='Hide marked points', exact=True)
+    if button.is_visible():
+        button.click()
+    else:
+        page.locator('select:has(option[value="Not marked"])').first.select_option('Not marked')
+    page.get_by_role('button', name='Apply figure changes', exact=True).click()
+    page.wait_for_function("item.diagram.params?.equiv === 'Not marked'")
+    assert not description.input_value() and PRIVATE not in page.evaluate('JSON.stringify(item)')
+    levels = page.evaluate("""async () => {
+        const {hiddenFigureDetails} = await import('/javascript/stemstudio-figure-description.js');
+        const {studentEdits} = await import('/javascript/stemstudio-figure-preview.js');
+        const source='titration-curve';
+        const defs=(await (await fetch('/img/studio/catalog.json')).json()).figures[source][3];
+        const hidden=(from,to)=>hiddenFigureDetails(studentEdits,source,defs,from,to);
+        return [hidden({half:true},{half:false}), hidden({}, {equiv:'Dot'}),
+                hidden({}, {equiv:defs.equiv[3]}), hidden({half:false}, {half:true})];
+    }""")
+    assert levels == [True, True, False, False]
 
 
 def assert_pins(page):

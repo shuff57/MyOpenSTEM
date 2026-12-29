@@ -1,6 +1,7 @@
 import {editableContent, mediaId, picture, positionWaveTicks, stockImage, waveDescription} from './stemworksheet-media.js?v=6';
 import {answerPins, checkPictureUse} from './stemworksheet-pins.js?v=3';
 import {nativeSettings} from './stemstudio-native.js';
+import {hiddenFigureDetails} from './stemstudio-figure-description.js?v=1';
 
 const illustration = id => Object.hasOwn(nativeSettings, id) || /^shelf-[a-f0-9]{20}$/.test(id);
 const fragment = html => {
@@ -259,7 +260,9 @@ export function figureActions({root, tools, node, field, button, run, parent, da
                     }
                     // A student description of the old labels may now be a key.
                     const stock = stockImage(image.getAttribute('src'), figures);
-                    if (entry.needsStudentCopy(stock ? {} : recipe.params)) recipe.alt = '';
+                    if (hiddenFigureDetails(tools.studentEdits, entry.id, entry.params, stock ? {} : recipe.params, params)) {
+                        recipe.alt = '';
+                    }
                     return apply(src, params, preview);
                 }
             });
