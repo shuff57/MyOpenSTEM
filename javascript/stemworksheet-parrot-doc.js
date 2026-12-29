@@ -25,7 +25,7 @@ function barInArgument(source) {
     for (const match of source.matchAll(/\\verb\*?([^a-zA-Z\s])(.*?)\1/g)) {
         if (match[1] === '|' || match[2].includes('|')) return true;
     }
-    const literal = /\\(?:text[a-z]*|mbox|operatorname\*?|begin\s*\{(?:array|tabular)\})\s*\{/g;
+    const literal = /\\(?:text[a-z]*|[mh]box|operatorname\*?|begin\s*\{(?:d?array|tabular)\})\s*\{/g;
     for (const token of source.matchAll(literal)) {
         let depth = 1;
         for (let i = token.index + token[0].length; i < source.length && depth; i++) {
@@ -47,8 +47,11 @@ function equation(source, where) {
     }
     // The desktop reader splits adjacent pipe rows into a table before it
     // recognizes math. Its typesetter understands the TeX bar commands.
-    return source.replace(/\s*\r?\n\s*/gu, ' ').replace(/\\\||\|\||\|/g, (bar, offset, value) =>
-        (bar === '|' ? '\\vert' : '\\Vert') + (/[A-Za-z]/.test(value[offset + bar.length] || '') ? '{}' : ''));
+    // Consume both slashes of a row break before looking for an escaped bar.
+    return source.replace(/\s*\r?\n\s*/gu, ' ').replace(/\\\\|\\\||\|\||\|/g, (bar, offset, value) => {
+        if (bar === '\\\\') return bar;
+        return (bar === '|' ? '\\vert' : '\\Vert') + (/[A-Za-z]/.test(value[offset + bar.length] || '') ? '{}' : '');
+    });
 }
 
 function tokens(value, marks = [], keepWhitespace = false, where = 'An answer') {
@@ -85,16 +88,24 @@ function protectTable(node, where) {
 // bars can be interpreted as a table, including inside a multipart question.
 export function checkPipeRows(documents, where) {
     function lines(node) {
-        if (node.type === 'table') return '';
+        // A table's own rows belong together. Represent them as one line
+        // so we can detect an unrelated row abutting either edge.
+        if (node.type === 'table') {
+            return node.content.some(row => row.content.length > 1 || row.content.some(cell => cell.colspan > 1)) ? '|' : 'cell';
+        }
         if (node.type === 'hard-break') return '\n';
         if (node.type === 'text') return node.text;
+        if (node.type.endsWith('-math') || node.type.endsWith('-image')) return 'item';
+        if (node.type === 'blockquote') {
+            return node.content.map(lines).join('\n').split('\n').filter(line => line.trim()).join('\n');
+        }
         if (node.type === 'list-item') {
             const list = child => ['bullet-list', 'ordered-list'].includes(child.type);
             const first = node.content.filter(child => !list(child)).map(lines).join(' ').replaceAll('\n', ' ');
             return [first, ...node.content.filter(list).map(lines)].join('\n');
         }
         const join = ['document', 'panel'].includes(node.type) ? '\n\n' :
-            ['bullet-list', 'ordered-list', 'blockquote'].includes(node.type) ? '\n' : '';
+            ['bullet-list', 'ordered-list'].includes(node.type) ? '\n' : '';
         return (node.content || []).map(lines).join(join);
     }
     const rows = documents.map(lines).join('\n').split('\n');
@@ -137,7 +148,7 @@ export function parrotWriter(figures, media, notes, where) {
                 node.marks?.includes('inline-code') && node.text.includes('\n')) {
                 throw new Error(where + ' has multiline code inside a table or list. Move it outside for verSHion.');
             }
-            if (node.type === 'hard-break' || ['ordered-list', 'bullet-list', 'panel', 'blockquote'].includes(node.type) &&
+            if (node.type === 'hard-break' || ['ordered-list', 'bullet-list', 'panel', 'blockquote', 'table'].includes(node.type) &&
                 node.content.length > 1) joined = true;
             node.content?.forEach(inspect);
         }

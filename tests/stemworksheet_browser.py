@@ -196,6 +196,31 @@ def assert_exchange(page):
                       '<strong>Part 2</strong><p>P2</p></div>', 'parts': [1, 1], 'points': 2,
                       'key': 'Part 1. A|B\nPart 2. K2'})
     assert 'adjacent lines' in exchange(page, project(part)['vershion'])['error']
+    rows = [r'\begin{aligned}|x|&=3\\|y|&=4\end{aligned}', r'\begin{cases}|x|\\|y|\end{cases}',
+            r'\begin{cases}|x|\\\|y\|\end{cases}', r'\begin{cases}|x|\\||y||\end{cases}']
+    source = worksheet(*[{'html': r'\[' + row + r'\]', 'key': r'\[' + row + r'\]'} for row in rows])
+    result = exchange(page, project(source)['vershion'])
+    items = result['file']['questionBanks'][0]['record']['bank']['questions']
+    expect_rows = [r'\\\vert{}y\vert', r'\\\vert{}y\vert', r'\\\Vert{}y\Vert', r'\\\Vert{}y\Vert']
+    for item, expected in zip(items, expect_rows):
+        for field in ['stem', 'suggestedAnswer']:
+            node = item[field]['content'][0]['content'][0]
+            assert expected in node['source'] and '|' not in node['source']
+            assert page.evaluate("s => !!katex.renderToString(s, {displayMode:true, throwOnError:true})", node['source'])
+    for unsafe in [r'\begin{darray}{c|c}x&y\end{darray}', r'\hbox{X|Y}']:
+        assert 'vertical bar' in exchange(page, project(worksheet({'html': r'\[' + unsafe + r'\]'}))['vershion'])['error']
+    table = '<table><tr><td>X</td><td>Y</td></tr><tr><td>Z</td><td>W</td></tr></table>'
+    joined = '<div class="question">{}<strong>Part 1</strong>{}<strong>Part 2</strong>{}</div>'
+    for body in [joined.format('', 'A|B', 'C|D'), joined.format('A|B', 'C|D', 'Z'),
+                 joined.format('', table + choice.replace('C|D', 'CD'), 'Z'),
+                 '<blockquote><ol type="A"><li>A|B</li><li>C|D</li></ol></blockquote>',
+                 '<blockquote><pre>A|B\n\nC|D</pre></blockquote>', '<ol><li>' + table + '</li><li>' + table + '</li></ol>']:
+        data = project(worksheet({'html': body, 'key': 'Part 1. A|B\nPart 2. K2'}))['vershion']
+        assert 'adjacent lines' in exchange(page, data).get('error', ''), body
+    separated = worksheet({'html': joined.format('', 'A|B', 'C|D'), 'parts': [1, 1], 'points': 2},
+                          {'html': '<ol><li>' + table + '</li></ol>'})
+    result = exchange(page, project(separated)['vershion'])
+    assert 'file' in result and 'Question 2 uses line breaks' in ' '.join(result['notes'])
 
 
 def assert_artwork(page):

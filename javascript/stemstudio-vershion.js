@@ -1,4 +1,4 @@
-import {answerDocument, checkPipeRows, fragmentOf, parrotWriter, text} from './stemworksheet-parrot-doc.js?v=3';
+import {answerDocument, checkPipeRows, fragmentOf, parrotWriter, text} from './stemworksheet-parrot-doc.js?v=4';
 
 // verSHion imports one bank and an exam in the same Test Parrot package.
 // The teacher-only file includes correct choices and suggested answers.
@@ -133,11 +133,14 @@ function answerRecord(fragment, key, id, write, notes, where, part = false) {
 // inside part stems. A failed handoff must never turn into a missing figure.
 function checkTransfer(record, index, part = false) {
     const where = 'Question ' + (index + 1);
-    // The exam prints top-level choices independently, but joins a part's
-    // prompt and options with single line breaks.
-    const choices = (record.choices || []).map(c => c.content);
-    checkPipeRows(part ? [record.stem, ...choices] : [record.stem], where);
-    if (!part) choices.forEach(doc => checkPipeRows([doc], where));
+    // The exam joins the introduction, all parts and their options with
+    // single line breaks. Only top-level choices print independently.
+    if (!part) {
+        const joined = [record.stem];
+        for (const p of record.parts || []) joined.push(p.stem, ...(p.choices || []).map(c => c.content));
+        checkPipeRows(joined, where);
+        record.choices?.forEach(c => checkPipeRows([c.content], where));
+    }
     if (record.prompts) checkPipeRows([...record.prompts, ...record.wordBank].map(c => c.content), where);
     function count(node) {
         if (node.type === 'block-image' || node.type === 'inline-image') return 1;
