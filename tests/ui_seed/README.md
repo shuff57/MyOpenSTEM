@@ -109,7 +109,8 @@ predictions and experimental runs, probability tables, overlapping marks, relabe
 observations, histograms, and refitting a line. It checks that exploration leaves graded fields intact.
 The chemistry check exercises lazy loading, atom and charge counts, shuffled options, molecular rotation,
 gas and liquid measurements, independent gas cylinders, scientific notation, atom counts from fixed
-volumes, dry gas pressure, mole ratios, reactant comparisons, role assignment, molecule pairing,
+volumes, formula groups and mass contributions, condensed chains, conversions between grams and moles,
+dry gas pressure, mole ratios, reactant comparisons, role assignment, molecule pairing,
 percent yields above 100%, independent solubility and dilution entries, fixed buret readings,
 chronological indicator choices, locked and restored responses and ordinary-field fallback. The
 [chemistry examples](../../authoring/guides/chemistry.md) also run in the authoring example tests.

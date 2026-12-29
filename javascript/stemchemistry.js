@@ -1745,7 +1745,212 @@ window.stemChemistry = function (ui) {
     return sync;
   }
 
+  // A movable rider with a separate range and resolution for each answer.
+  // Swapping a sample changes the target field, never its submitted value.
+  function massBeam(parent, config) {
+    const item = add(parent, 'div', 'sc-beam');
+    const name = add(item, 'strong');
+    const surface = add(item, 'div', 'sc-surface sc-ruler');
+    const svg = svgFrame(surface, 320, 78, 'sc-apparatus');
+    bar(svg, 32, 24, 256, 6, 'sc-core', 3);
+    for (let k = 0; k <= 20; k++) {
+      const x = 32 + k * 12.8;
+      line(svg, x, 32, x, k % 5 ? 38 : 45);
+    }
+    word(svg, 32, 65, '0');
+    const maximum = draw(svg, 'text', {x:305, y:65, 'text-anchor':'end', class:'sc-tick-text'});
+    const rider = draw(svg, 'g', {});
+    bar(rider, -11, 6, 22, 28, 'sc-warm', 4);
+    line(rider, 0, 13, 0, 27, 'sc-handle');
+    draw(rider, 'path', {d:'M-6 34H6L0 42Z', class:'sc-warm'});
+    const range = () => {
+      const c = config();
+      return {...c, title:c.title + ' · ' + c.unit, lo:0, step:10 ** -c.digits, map:point => (point.x - 32) * c.hi / 256};
+    };
+    const adjust = adjustments(add(item, 'div', 'sc-tools sc-beam-edit'), range);
+    const note = add(item, 'div', 'sc-note');
+    return instrument(surface, svg, range, (c, v, display, outside) => {
+      text(name, c.title);
+      text(maximum, c.hi);
+      rider.setAttribute('visibility', v === null || outside ? 'hidden' : 'visible');
+      if (v !== null) { rider.setAttribute('transform', 'translate(' + (32 + 256 * v / c.hi) + ' 0)'); }
+      adjust(c, v, display);
+      text(note, outside ? t('Outside the drawing range. The typed response is kept.') : '');
+    });
+  }
+
+  function measureLimit(max, precision) {
+    return /^[0-6]$/.test(precision) && /^(?:\d+\.?\d*|\.\d+)$/.test(max) &&
+      +max > 0 && +max <= 1000000 && +(+max).toFixed(+precision) === +max;
+  }
+
+  // Keep the instruments on the same row as a typed or stepped answer.
+  function followPair(numbers, select, columns = false) {
+    numbers.forEach((field, i) => {
+      const activate = () => select(columns ? i % (numbers.length / 2) : Math.floor(i / 2));
+      field.addEventListener('focus', activate);
+      field.addEventListener('input', activate);
+    });
+  }
+
+  function moleConversion({data, model, numbers, choices, selects}) {
+    const size = numbers.length, columns = data.order === 'columns';
+    const names = distinctLabels(data, size), samples = distinctLabels({labels:data.samples}, size / 2);
+    const units = list(data.units), limits = list(data.max), places = list(data.precision);
+    if (!names || !samples || (data.order !== undefined && !columns) || choices.length || selects.length || ![2, 4, 6].includes(size) ||
+        [units, limits, places].some(a => a.length !== size) || units.some(u => !['u', 'g', 'g/mol', 'mol'].includes(u)) ||
+        limits.some((v, i) => !measureLimit(v, places[i]))) { return; }
+    const caption = panel(model, t('Mass and amount'),
+      t('Set each reading independently. Check its unit and scale. Type below for exact values.'));
+    let active = 0;
+    function select(i) { if (active !== i) { active = i; sync(); } }
+    const tabs = samples.length > 1 ? group(model, t('Samples'), 'sc-samples') : null;
+    const picks = tabs ? samples.map((s, i) => button(tabs, s, () => select(i))) : [];
+    if (!tabs) { text(caption, samples[0]); }
+    const pair = add(model, 'div', 'sc-beams');
+    const updates = [0, 1].map(offset => massBeam(pair, () => {
+      const i = columns ? active + offset * samples.length : active * 2 + offset;
+      return {field:numbers[i], digits:+places[i], hi:+limits[i], title:names[i], unit:units[i]};
+    }));
+    function sync() {
+      picks.forEach((pick, i) => pressed(pick, i === active));
+      updates.forEach(update => update());
+    }
+    followPair(numbers, select, columns);
+    return sync;
+  }
+
+  // Keep the printed subscripts. A group is a visual cue to its scope, never
+  // a computed atom total. Only support neutral formulas with simple groups.
+  function formulaTokens(raw) {
+    if (!valid(raw) || !/^(?:[A-Z][a-z]?[₀-₉0-9]*|\((?:[A-Z][a-z]?[₀-₉0-9]*)+\)[₀-₉0-9]*)+$/.test(raw) ||
+        /[0-9₀-₉]{4}/.test(raw) || !composition(raw)) { return null; }
+    return raw.match(/[A-Z][a-z]?[₀-₉0-9]*|\(|\)[₀-₉0-9]*/g);
+  }
+
+  function tokenSymbol(token) {
+    return token.replace(/[₀-₉0-9]+$/, '');
+  }
+
+  // Each press represents ONE independently entered atom or group, even
+  // when the printed token has a subscript. The original count stays editable.
+  function countStrip(parent, tokens, target, field) {
+    const strip = group(parent, t('Formula'), 'sc-formula');
+    const marks = [];
+    // In a condensed chain students can mark the actual positions in any
+    // order. Only the count is submitted, so restore it in reading order.
+    const positions = tokens.filter(token => tokenSymbol(token) === target);
+    const separate = positions.length > 1 && positions.every(token => token === target) &&
+      !tokens.includes('(');
+    const selected = new Set();
+    for (const token of tokens) {
+      if (tokenSymbol(token) !== target) {
+        add(strip, 'span', '', token);
+        continue;
+      }
+      const mark = button(strip, token, () => {
+        const input = field();
+        const count = integer(input, 0, 999) ?? 0;
+        const remove = separate && selected.has(mark);
+        if (remove) { selected.delete(mark); }
+        else if (separate) { selected.add(mark); }
+        enter(input, clamp(count + (remove ? -1 : 1), 0, 999));
+      });
+      marks.push(mark);
+      label(mark, (separate ? t('Mark position') : t('Count one')) + ' ' + target + ' · ' + marks.length);
+    }
+    return () => {
+      const input = field(), count = integer(input, 0, 999);
+      if (separate && selected.size !== Math.min(count ?? 0, marks.length)) {
+        selected.clear();
+        marks.slice(0, count ?? 0).forEach(mark => selected.add(mark));
+      }
+      marks.forEach(mark => {
+        mark.disabled = locked(input) || (count === 999 && !separate);
+        if (separate) { pressed(mark, selected.has(mark)); }
+      });
+    };
+  }
+
+  function formulaCount({data, model, numbers, choices, selects}) {
+    const tokens = formulaTokens(data.formula);
+    const target = data.group ? '(' + data.group + ')' : data.element;
+    if (!tokens || numbers.length !== 1 || choices.length || selects.length ||
+        !!data.group === !!data.element || (data.element && !/^[A-Z][a-z]?$/.test(data.element))) { return; }
+    const parts = data.group ? data.formula.match(/\([^)]+\)[₀-₉0-9]*|[A-Z][a-z]?[₀-₉0-9]*/g) : tokens;
+    if (!parts.some(x => tokenSymbol(x) === target)) { return; }
+    const name = target + ' · ' + (data.group ? t('Groups') : t('Atoms'));
+    panel(model, data.group ? t('Count groups') : t('Count atoms'), data.group ?
+      t('Tap the highlighted group once for each copy you count. Use minus to undo.') :
+      t('Tap the highlighted symbol once for each atom you count. Use minus to undo.'));
+    const field = () => numbers[0];
+    const strip = countStrip(model, parts, target, field);
+    const count = counter(model, name, field, 0, 999, true);
+    return () => { strip(); count(); };
+  }
+
+  function formulaMass({data, model, numbers, choices, selects}) {
+    const names = distinctLabels(data, numbers.length / 2);
+    const masses = list(data.masses), element = data.element;
+    if (!names || !names.length || names.length > 8 || choices.length || selects.length ||
+        !!element === !!data.formula || !measureLimit(data.max, data.precision) ||
+        masses.length !== (element ? 1 : names.length) ||
+        masses.some(m => !valid(m) || !/^(?:\d+\.?\d*|\.\d+)$/.test(m) || +m <= 0)) { return; }
+    const formulas = (element ? names : [data.formula]).map(formulaTokens);
+    if (formulas.some(parts => !parts)) { return; }
+    const symbols = new Set(formulas[0].filter(t => /^[A-Z]/.test(t)).map(tokenSymbol));
+    if (element ? !/^[A-Z][a-z]?$/.test(element) || formulas.some(parts => !parts.some(x => tokenSymbol(x) === element)) :
+        symbols.size !== names.length || names.some(name => !symbols.has(name))) { return; }
+    const caption = panel(model, t('Build the formula mass'), element ?
+      t('Choose a formula. Count each atom by tapping its symbol, then set the mass contribution.') :
+      t('Pick an element in the formula. Set its atom count and mass contribution separately.'));
+    let active = 0;
+    const picks = [], strips = [];
+    const field = () => numbers[2 * active];
+    function select(i) { if (active !== i) { active = i; sync(); } }
+    if (element) {
+      const row = group(model, t('Formulas'), 'sc-samples');
+      names.forEach((name, i) => {
+        picks.push([button(row, name, () => select(i)), i]);
+        const holder = add(model, 'div');
+        const update = countStrip(holder, formulas[i], element, field);
+        strips.push(() => { holder.hidden = active !== i; if (!holder.hidden) { update(); } });
+      });
+    } else {
+      const row = group(model, t('Choose an element'), 'sc-formula');
+      let scope = row;
+      for (const token of formulas[0]) {
+        if (token === '(') {
+          scope = add(row, 'div', 'sc-scope');
+          add(scope, 'span', '', token);
+        } else if (token.startsWith(')')) {
+          add(scope, 'span', '', token);
+          scope = row;
+        } else {
+          const i = names.indexOf(tokenSymbol(token));
+          picks.push([button(scope, token, () => select(i)), i]);
+        }
+      }
+    }
+    const count = counter(model, t('Atoms'), field, 0, 999, true);
+    const beam = massBeam(model, () => ({
+      field:numbers[2 * active + 1], digits:+data.precision, hi:+data.max, unit:'u',
+      title:names[active] + ' · ' + t('Mass contribution')
+    }));
+    function sync() {
+      const atom = element || names[active];
+      text(caption, atom + ' · ' + masses[element ? 0 : active] + ' ' + t('u per atom'));
+      picks.forEach(([pick, i]) => pressed(pick, i === active));
+      strips.forEach(update => update());
+      count(atom + ' · ' + t('Atoms'));
+      beam();
+    }
+    followPair(numbers, select);
+    return sync;
+  }
+
   const builders = {balance, trace, ions, solution:ions, lewis, geometry, pressure:gas, piston:gas,
+    'formula-count':formulaCount, 'formula-mass':formulaMass, 'mole-conversion':moleConversion,
     'mole-ratio':moleRatio, 'reactant-comparison':reactionScales, yield:reactionScales,
     'reactant-roles':reactantRoles, 'particle-pairs':particlePairs,
     'gas-volumes':gasVolumes, 'gas-formula':gasVolumes, 'gas-collection':gasCollection, quantities,

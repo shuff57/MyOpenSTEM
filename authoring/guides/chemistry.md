@@ -202,6 +202,84 @@ $abstolerance = 0.05
 </div>
 ```
 
+### Count a group in a formula
+
+Use `formula-count` around one whole-number answer. Give the formula as printed, including parentheses. Set `data-group` to the text inside one pair of parentheses or use `data-element="O"` to count one element. A tap adds **one** to the student's tally, even on a symbol with a subscript. Keep the second count independent.
+
+```control formula-count
+$anstypes = array("number","number")
+$answer = array(3,9)
+$abstolerance = array(0.000001,0.000001)
+```
+
+```qtext formula-count
+<p>Count nitrate groups and oxygen atoms in one formula unit of Fe(NO₃)₃. Give whole numbers.</p>
+<div class="stem-chem" data-kind="formula-count" data-formula="Fe(NO₃)₃" data-group="NO₃">
+  <p>Nitrate groups $answerbox[0]</p>
+</div>
+<p>Oxygen atoms in the formula unit $answerbox[1]</p>
+```
+
+### Build a formula mass
+
+Use `formula-mass` to let students select each element and set its count and mass contribution. The highlight shows the scope of the parentheses. List each distinct element once in **answer row order**. Supply its printed atomic mass in the same position in `data-masses`. Each pair of answers is a whole count followed by a mass in u. Set `data-precision` to the decimal places for each contribution. Give the final sum its own field and rounding rule.
+
+```control formula-mass
+$anstypes = array("number","number","number","number","number","number","number")
+$answer = array(1,40.080,2,32.000,2,2.016,74.10)
+$abstolerance = array(0.000001,0.0005,0.000001,0.0005,0.000001,0.0005,0.005)
+```
+
+```qtext formula-mass
+<p>Find the formula mass of Ca(OH)₂. Use Ca 40.08 u, O 16.00 u and H 1.008 u. Enter whole counts and each contribution to three decimal places.</p>
+<div class="stem-chem" data-kind="formula-mass" data-formula="Ca(OH)₂" data-labels="Ca|O|H" data-masses="40.08|16.00|1.008" data-max="100" data-precision="3">
+  <p>Ca atoms $answerbox[0] and Ca contribution $answerbox[1] u</p>
+  <p>O atoms $answerbox[2] and O contribution $answerbox[3] u</p>
+  <p>H atoms $answerbox[4] and H contribution $answerbox[5] u</p>
+</div>
+<p>Add the unrounded contributions. Report the formula mass to two decimal places $answerbox[6] u</p>
+```
+
+### Trace one element across formulas
+
+To compare the same element in several molecules, replace `data-formula` with `data-element`, list the formulas in `data-labels` and supply one atomic mass. In a condensed chain, tap each separate C to mark or unmark it. Only the tally is graded, so a restored tally marks positions in reading order. Both formula controls accept neutral formulas with ordinary digits or subscripts and one level of parentheses. For charges, hydrate dots or nested groups, keep the labeled answer boxes on their own.
+
+```control element-mass
+$anstypes = array("number","number","number","number")
+$answer = array(3,36.03,2,24.02)
+$abstolerance = array(0.000001,0.005,0.000001,0.005)
+```
+
+```qtext element-mass
+<p>Use 12.01 u per carbon atom. Count carbon atoms in each molecule and give their combined mass to two decimal places.</p>
+<div class="stem-chem" data-kind="formula-mass" data-element="C" data-labels="CH₃CH₂CH₃|C₂H₆" data-masses="12.01" data-max="100" data-precision="2">
+  <p>CH₃CH₂CH₃ carbon atoms $answerbox[0] and carbon mass $answerbox[1] u</p>
+  <p>C₂H₆ carbon atoms $answerbox[2] and carbon mass $answerbox[3] u</p>
+</div>
+```
+
+### Convert between mass and amount
+
+Use `mole-conversion` for one to three pairs of independently graded measurements. Each sample gets two movable scales and exact entry boxes. Label each sample with printed givens. List one name, unit (`u`, `g/mol`, `g` or `mol`), maximum and decimal precision **per field in answer box order**. Use distinct names. A second use for a single pair is comparing the mass of one entity in u with its molar mass in g/mol.
+
+```control mole-conversion
+$anstypes = array("number","number","number","number")
+$answer = array(32.00,16.00,20.18,0.250)
+$abstolerance = array(0.005,0.005,0.005,0.0005)
+```
+
+```qtext mole-conversion
+<p>Use atomic masses O 16.00 u and Ne 20.18 u. Find the mass of 0.500 mol O₂ and the amount in 5.045 g Ne. Use two decimal places for molar masses and grams and three for moles.</p>
+<div class="stem-chem" data-kind="mole-conversion" data-samples="O₂ · 0.500 mol|Ne · 5.045 g" data-labels="O₂ molar mass|O₂ mass|Ne molar mass|Ne amount" data-units="g/mol|g|g/mol|mol" data-max="100|50|100|1" data-precision="2|2|2|3">
+  <p>O₂ molar mass $answerbox[0] g/mol and mass $answerbox[1] g</p>
+  <p>Ne molar mass $answerbox[2] g/mol and amount $answerbox[3] mol</p>
+</div>
+```
+
+By default the two answers for each sample are adjacent. If the worksheet lists all molar masses first and then all results, add `data-order="columns"`. With two samples, this pairs boxes 0 and 2, then 1 and 3. Keep labels, units, limits and precisions in the original field order. Choose broad limits valid across versions. Decimal steps can vary with the printed data when a problem asks for significant figures.
+
+For very large or small results, use the scientific notation example above. Keep the signed exponent and coefficient of each quantity separate. Check a negative exponent, an explicit zero and a cleared entry. Leave unit matching, operation choices and written explanations outside the model.
+
 ### Build a mole ratio
 
 Give a balanced equation and specify the conversion direction. Put the desired species first in `data-labels` and the starting species second. Use two positive integer fields in that order. The horizontal line separates the numerator and denominator. Keep the result of the conversion in a separate field so students can revise the fraction without losing their calculation.
@@ -398,6 +476,8 @@ $answer = array(2)
 ## App fields
 
 For chemistry tasks draft ordinary numeric, choice and multipart fields. Keep a single submitted value for each measurement. Label the units, precision, chemical species and order explicitly. Balance whole coefficients in formula order, including ones. Use distinct fields for bond order, neighbors, central lone pairs and domain count when requested. For gas questions keep each prediction independent, including separate coefficient and exponent fields when required. Check charges, atom counts, central atoms, reciprocal-volume ordering and absolute temperatures. Keep all keys and intermediate results out of the prompt. Use the supplied draft schema. The interactive drawings are added in the HTML question editor or the book authoring workflow.
+
+For moles and molar mass, preserve formula subscripts and group multipliers. Pair each atom count with its own mass contribution in u and ask for the total separately. Distinguish one particle in u, molar mass in g/mol, sample mass in g and amount in mol. Name the entities counted and supply the Avogadro constant when needed. State the intermediate rounding rule and final significant figures. Preserve independent answers and teacher-graded reasoning.
 
 For reaction stoichiometry, print the balanced equation. Ask for a mole ratio in the requested direction with separate numerator and denominator fields. Compare amounts in moles divided by each coefficient before choosing a limiting reactant. For one-to-one pairs, keep product count, excess species and leftover count independent. Distinguish measured and theoretical yield. Allow percent yield above 100% when interpreting experimental results. Never calculate or preselect another graded answer from a student's prediction.
 

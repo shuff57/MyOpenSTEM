@@ -525,6 +525,52 @@ html.stemui :is(#app.assess-player, .question) .sc-model .sc-tray {
 .stem-chem .sc-quantity .sc-note { font-size: 1em; color: var(--sc-slate); }
 .stem-chem .sc-quantity .sc-note:empty, .stem-chem .sc-collection .sc-note:empty { display: none; }
 .stem-chem .sc-ruler { margin-top: 8px; touch-action: pan-y; cursor: ew-resize; }
+
+/* Formula tokens stay in reading order. Keep a group's multiplier with it. */
+.stem-chem .sc-samples { margin-bottom: 10px; }
+.stem-chem .sc-formula, .stem-chem .sc-scope {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 8px;
+  background: var(--sc-wash);
+  font-weight: 600;
+}
+.stem-chem .sc-formula { font-size: 1.18em; }
+.stem-chem .sc-scope {
+  max-width: 100%;
+  background: var(--sc-sheet);
+  border: 1px solid var(--sc-rule);
+}
+.stem-chem .sc-scope:has([aria-pressed=true]) {
+  border-color: var(--sc-copper);
+  background: var(--sc-amber);
+  color: var(--sc-copper);
+}
+html.stemui :is(#app.assess-player, .question) .sc-model .sc-formula .sc-btn {
+  padding-inline: 7px;
+  border-color: var(--sc-sea);
+  font-size: 1em;
+}
+.stem-chem .sc-beams {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0 16px;
+}
+.stem-chem .sc-beam {
+  min-width: 0;
+  text-align: center;
+  border-top: 1px solid var(--sc-rule);
+  padding-top: 10px;
+  margin-top: 10px;
+}
+.stem-chem .sc-beam-edit { justify-content: center; gap: 4px 14px; }
+.stem-chem .sc-beam-edit .sc-fine { margin-top: 0; }
+.stem-chem .sc-beam .sc-note:empty { display: none; }
+
 .stem-chem .sc-collection { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
 .stem-chem .sc-wet-gas {
   display: flex;
