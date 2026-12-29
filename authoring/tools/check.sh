@@ -12,6 +12,11 @@ preflight() {
     python3 "$repo/authoring/tools/preflight.py" --work "$work" --stage check --receipt
 }
 receipt=$(preflight) || exit 1
+local_flag=
+if [ "$receipt" != unmanaged ]; then
+    [ "${ENGINE:-podman}" = podman ] || { echo 'HOLD: managed checks require local Podman' >&2; exit 1; }
+    local_flag=--remote=false
+fi
 review=$work/review
 [ ! -L "$review" ] || { echo 'review must be a local directory' >&2; exit 1; }
 mkdir -p "$review"
@@ -22,6 +27,9 @@ trap 'rm -rf -- "$stage"' EXIT
 trap 'exit 1' HUP INT TERM
 status=0
 stdin=
+if [ -f "$review/packet.json" ] && [ ! -L "$review/packet.json" ]; then
+    cp -- "$review/packet.json" "$stage/previous-packet.json"
+fi
 for arg in "$@"; do
     case "$arg" in
         --reader) stdin=-i ;;
@@ -32,7 +40,7 @@ for arg in "$@"; do
             ;;
     esac
 done
-"${ENGINE:-podman}" run $stdin --rm --pull=never --network none --security-opt label=disable --log-driver=none \
+"${ENGINE:-podman}" $local_flag run $stdin --rm --pull=never --network none --security-opt label=disable --log-driver=none \
     -v "$repo":/app:ro -v "$work":/work:ro -v "$stage":/work/review -e "STEM_PREFLIGHT_INPUT=$receipt" \
     --entrypoint php "${CHECK_IMAGE:-localhost/studio-release-app:latest}" /app/authoring/tools/check.php /work "$@" || status=$?
 [ "$receipt" = "$(preflight)" ] || { echo 'HOLD: inputs changed during checking' >&2; exit 1; }

@@ -104,7 +104,7 @@ def packet_at(work, *, managed=False):
                           preflight.digest(path.read_bytes()) == packet.get(name + '_sha256'),
                           f'{name} file does not match this packet')
     header, _, body = (review / 'blind.txt').read_bytes().partition(b'\n')
-    preflight.require(preflight.digest(body) == packet['packet'] and
+    preflight.require(preflight.digest(body) == packet.get('body_sha256', packet['packet']) and
                       header == ('Packet: ' + packet['packet']).encode(), 'invalid student packet identity')
     prefixes = packet.get('requested')
     preflight.require(isinstance(prefixes, list) and
@@ -130,7 +130,7 @@ def replay(work, packet, responses):
     preflight.require(run.returncode == 0 and len(data) == 1,
                       'reader scoring failed, rerun the private engine check and inspect its diagnostics')
     actual = json.loads(data[0], object_pairs_hook=preflight.unique_pairs)
-    preflight.require(actual.get('packet') == packet['packet'] and actual.get('teacher') == packet['teacher'],
+    preflight.require(all(actual.get(k) == packet[k] for k in ('packet', 'input_sha256', 'ids', 'requested', 'teacher')),
                       'reader scoring produced a different packet')
     scores = actual.get('scores')
     preflight.require(isinstance(scores, dict) and set(scores) == set(responses), 'incomplete reader scoring')

@@ -15,6 +15,11 @@ preflight() {
     python3 "$repo/authoring/tools/preflight.py" --work "$work" --stage pack --receipt
 }
 receipt=$(preflight) || exit 1
+local_flag=
+if [ "$receipt" != unmanaged ]; then
+    [ "${ENGINE:-podman}" = podman ] || fail 'managed packs require local Podman'
+    local_flag=--remote=false
+fi
 if [ "$receipt" != unmanaged ] && [ "$#" -ne 1 ]; then
     fail 'managed book conversions produce local --draft packs only'
 fi
@@ -49,7 +54,7 @@ trap 'exit 1' HUP INT TERM
 run_php() {
     script=$1
     shift
-    "${ENGINE:-podman}" run --rm --pull=never --network none --read-only --log-driver=none --security-opt label=disable \
+    "${ENGINE:-podman}" $local_flag run --rm --pull=never --network none --read-only --log-driver=none --security-opt label=disable \
         -v "$repo":/app:ro -v "$work":/work:ro -e "STEM_PREFLIGHT_INPUT=$receipt" \
         --entrypoint php "${CHECK_IMAGE:-localhost/studio-release-app:latest}" \
         -d display_errors=stderr -d log_errors=0 "/app/authoring/tools/$script" "$@"

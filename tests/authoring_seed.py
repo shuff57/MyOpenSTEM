@@ -27,6 +27,20 @@ class LocalSeedTest(GateFixture):
                 seed_review.selection(request)
         self.assertEqual(seed_review.selection([first, extra]), seed_review.selection([extra, first]))
         self.assertNotEqual(seed_review.selection([first])[1], seed_review.selection([first, extra])[1])
+        self.add_review('review-10')
+        self.add_review('10.3')
+        with self.assertRaisesRegex(preflight.Hold, 'conflicting chapter reviews'):
+            seed_review.selection([self.selected('review-10:chapter_review'), self.selected('10.3:chapter_review')])
+
+    def test_same_line_order_comes_from_source_not_workspace(self):
+        from pathlib import Path
+        page = Path(self.rows[0]['page'])
+        page.write_text(page.read_text().replace('\n', ''))
+        self.pin()
+        example = self.selected('10.1:examples')
+        trial = self.selected('10.1:tins')
+        for works in ([example, trial], [trial, example]):
+            self.assertEqual(seed_review.document_order(works), {'10.1-ex01': 0, '10.1-tin02': 1})
 
     def test_safeguards(self):
         with self.assertRaisesRegex(preflight.Hold, 'REVIEW_APP'):
@@ -34,15 +48,25 @@ class LocalSeedTest(GateFixture):
         with patch.dict(os.environ, {'CONTAINER_HOST': 'unreachable'}):
             with self.assertRaisesRegex(preflight.Hold, 'remote'):
                 seed_review.target('podman', 'demo', 'abc')
+        with self.assertRaisesRegex(preflight.Hold, 'local Podman'):
+            seed_review.target('docker', 'demo', 'abc')
+        ident = 'a' * 64
         for values, expected in [
             (['other'], 'labeled'),
             (['abc', '{"80/tcp":[{"HostIp":"0.0.0.0"}]}'], 'loopback'),
             (['abc', '{}', '{}'], 'internal'),
             (['abc', '{}', '{"test":{}}', 'false'], 'internal'),
         ]:
-            with patch('seed_review.subprocess.check_output', side_effect=values):
+            with patch('seed_review.subprocess.check_output', side_effect=[ident, *values]):
                 with self.assertRaisesRegex(preflight.Hold, expected):
                     seed_review.target('podman', 'demo', 'abc')
+        with patch('seed_review.subprocess.check_output',
+                   side_effect=[ident, 'abc', '{}', '{"internal":{}}', 'true']) as inspect:
+            self.assertEqual(seed_review.target('podman', 'demo', 'abc'), ident)
+            self.assertEqual(inspect.call_args_list[0].args[0][-1], 'demo')
+            for call in inspect.call_args_list[1:-1]:
+                self.assertEqual(call.args[0][-1], ident)
+                self.assertEqual(call.args[0][1], '--remote=false')
 
     def launch(self, identity):
         port = os.getenv('REVIEW_TEST_PORT')
@@ -120,12 +144,18 @@ class LocalSeedTest(GateFixture):
             self.assertEqual(self.query('SELECT COUNT(*) FROM imas_questions'), '5')
             self.query("UPDATE imas_questionset SET lastmoddate=adddate+20,description='Hand edit' "
                        "WHERE description='Synthetic title 10.1-p01'")
+            self.query("UPDATE imas_questionset SET lastmoddate=adddate,description='Same second' "
+                       "WHERE description='Synthetic title 10.1-p02'")
+            edited = work / 'q/10.1-ex01.q'
+            edited.write_text(edited.read_text().replace('TITLE: Synthetic title', 'TITLE: Updated locally'))
             assignment = " WHERE name='10.1 Problem Set'"
             order = self.query('SELECT itemorder FROM imas_assessments' + assignment)
             edited_order = ','.join(reversed(order.split(',')))
             self.query(f"UPDATE imas_assessments SET ptsposs=27,showhints=0,itemorder='{edited_order}'" + assignment)
-            self.assertEqual(seed()['keptYourEdits'], ['10.1-p01'])
+            self.assertEqual(seed()['keptYourEdits'], ['10.1-p01', '10.1-p02'])
             self.assertEqual(self.query("SELECT COUNT(*) FROM imas_questionset WHERE description='Hand edit'"), '1')
+            self.assertEqual(self.query("SELECT COUNT(*) FROM imas_questionset WHERE description='Same second'"), '1')
+            self.assertEqual(self.query("SELECT COUNT(*) FROM imas_questionset WHERE description='Updated locally 10.1-ex01'"), '1')
             self.assertEqual(self.query('SELECT itemorder FROM imas_assessments' + assignment), edited_order)
             self.assertEqual(self.query('SELECT ptsposs=27 AND showhints=0 FROM imas_assessments' + assignment), '1')
 

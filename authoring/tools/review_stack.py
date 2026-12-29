@@ -21,7 +21,7 @@ else:
 
 def engine(*args, env=None, data=None, check=True):
     # Suppress raw bootstrap and database logs. No secret is passed in the command line.
-    return subprocess.run(['podman', *args], capture_output=True, text=True, check=check,
+    return subprocess.run(['podman', '--remote=false', *args], capture_output=True, text=True, check=check,
                           input=data, env=env, timeout=180)
 
 

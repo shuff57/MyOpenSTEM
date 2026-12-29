@@ -59,6 +59,16 @@ function reviewOrder(array $wanted, $previous): array {
     return array_merge($old, array_diff($wanted, $old));
 }
 
+function reviewRowDigest(int $id): string {
+    global $DBH;
+    // The application timestamps edits to the second. Compare the actual saved
+    // fields too, under the same row lock used by the pending transaction.
+    $stmt = $DBH->prepare('SELECT description,qtype,control,qcontrol,qtext,answer,solution,solutionopts,extref,
+        ownerid,license,otherattribution,deleted FROM imas_questionset WHERE id=? FOR UPDATE');
+    $stmt->execute([$id]);
+    return hash('sha256', serialize($stmt->fetch(PDO::FETCH_NUM)));
+}
+
 $chapterLabel = seedChapterLabel($book);
 $courseName = "{$book['book']} - $chapterLabel review";
 $pw = trim((string)fgets(STDIN));
@@ -105,12 +115,15 @@ foreach (seedManifest($work) as $id => $row) {
 }
 
 $sets = $kept = $helps = [];
+$previous = $book['text_gate']['previous'] ?? [];
+$digests = [];
 foreach ($questions as $id => $q) {
     $row = ['description' => $q['TITLE'], 'qtype' => $q['TYPE'], 'control' => $q['CONTROL'], 'qtext' => $q['QTEXT'],
         'solution' => $q['SOLUTION'], 'solutionopts' => $q['solutionopts'], 'extref' => $q['extref']];
     $qsid = (int)one('SELECT id FROM imas_questionset WHERE uniqueid=?', [seedUid($book, $id)]);
-    // The app's editor moves lastmoddate but not adddate, so a later lastmoddate means edited by hand: keep it.
-    if ($qsid && one('SELECT lastmoddate>adddate FROM imas_questionset WHERE id=?', [$qsid])) {
+    $changed = $managed && $qsid && !hash_equals((string)($previous[$id] ?? ''), reviewRowDigest($qsid));
+    $keep = $qsid && ($changed || one('SELECT lastmoddate>adddate FROM imas_questionset WHERE id=?', [$qsid]));
+    if ($keep) {
         $kept[] = $id;
     } else if ($qsid) {
         $DBH->prepare('UPDATE imas_questionset SET description=?,qtype=?,control=?,qtext=?,solution=?,solutionopts=?,extref=?,license=?,otherattribution=?,adddate=?,lastmoddate=?,deleted=0 WHERE id=?')
@@ -119,6 +132,9 @@ foreach ($questions as $id => $q) {
         $qsid = ins('imas_questionset', $row + ['uniqueid' => seedUid($book, $id), 'adddate' => $now, 'lastmoddate' => $now, 'ownerid' => $owner,
             'author' => 'MyOpenSTEM', 'userights' => 0, 'license' => $book['license'] ?? 3, 'qcontrol' => '', 'answer' => '',
             'ancestors' => '', 'ancestorauthors' => '', 'otherattribution' => $book['attribution'], 'isrand' => 1, 'deleted' => 0]);
+    }
+    if ($managed && (!$keep || isset($previous[$id]))) {
+        $digests[$id] = $keep ? $previous[$id] : reviewRowDigest($qsid);
     }
     $lib = library($q['section'], $chapter, $owner);
     if (!one('SELECT id FROM imas_library_items WHERE libid=? AND qsetid=?', [$lib, $qsid])) {
@@ -186,5 +202,7 @@ if ($managed) {
     }
     $DBH->commit();
 }
-echo json_encode(['cid' => $cid, 'questions' => count($questions), 'assignments' => array_map('count', $sets),
-    'keptYourEdits' => $kept]), "\n";
+$result = ['cid' => $cid, 'questions' => count($questions), 'assignments' => array_map('count', $sets),
+    'keptYourEdits' => $kept];
+if ($managed) $result['rowDigests'] = (object)$digests;
+echo json_encode($result), "\n";

@@ -4,7 +4,7 @@ if (PHP_SAPI !== 'cli') exit;
 
 // DOM removal handles nesting. Stripping the tags alone would retain private text.
 function visibleMarkup(string $html): string {
-    if (!preg_match('~\bhidden\b|\bdisplay\s*:\s*none|\bvisibility\s*:\s*collapse|<(?:script|style|template|noscript)\b~i', $html)) {
+    if (!preg_match('~\bhidden\b|/\*|\bdisplay\s*:\s*none|\bvisibility\s*:\s*collapse|<(?:script|style|template|noscript)\b~i', $html)) {
         return $html;
     }
     $dom = new DOMDocument();
@@ -16,7 +16,7 @@ function visibleMarkup(string $html): string {
                 || $node->hasAttribute('hidden') || strtolower(trim($node->getAttribute('aria-hidden'))) === 'true'
                 || preg_match('/(?:^|\s)hidden(?:\s|$)/i', $node->getAttribute('class'))
                 || preg_match('/(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*(?:hidden|collapse))\b/i',
-                              $node->getAttribute('style'))) {
+                              preg_replace('~/\*.*?\*/~s', '', $node->getAttribute('style')))) {
             $remove[] = $node;
         }
     }
@@ -78,7 +78,9 @@ function alternativeProbe(string $type, string $value): string {
         return str_contains($value, 'Xe') ? 'KCl' : 'XeF_6';
     }
     if ($type === 'string') {
-        return stripos($value, 'zzzz') === false ? 'zzzz' : 'synthetic mismatch ' . strlen($value);
+        $bad = 'zzzz';
+        while (stripos($value, $bad) !== false) $bad .= 'z';
+        return $bad;
     }
     // An arbitrary constant interval might actually be the requested answer.
     // Use an endpoint absent from all numeric bounds, even when written as decimals.

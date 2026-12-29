@@ -100,6 +100,19 @@ class ScoreTest(unittest.TestCase):
         self.assertIn('0 of 2 agree', self.compare('legacy|0|1|up\nlegacy|0|2|10001\n', 1))
         self.assertIn('2 of 2 agree', self.compare('legacy|0|1|UP\nlegacy|0|2|10,000\n', 0))
 
+    def test_key_only_change_invalidates_opaque_reader_id(self):
+        field = self.fixture('alpha', 'number', '$answer = 4\n$abstolerance = 0.1')
+        self.check()
+        blind = self.review / 'blind.txt'
+        original = blind.read_text()
+        self.check()
+        self.assertEqual(blind.read_text(), original)
+        field.write_text(field.read_text().replace('answer = 4', 'answer = 5'))
+        self.check()
+        self.assertNotEqual(blind.read_text().splitlines()[0], original.splitlines()[0])
+        self.assertEqual(blind.read_text().splitlines()[1:], original.splitlines()[1:])
+        self.assertIn('Packet', self.compare(original.splitlines()[0] + '\nalpha|0|1|5\n', 2))
+
     def test_rendered_precision_does_not_strip_measured_zeros(self):
         for label, value, setting in [('integral', '12', 'decimals = "=2"'),
                                       ('trailing', '2.1', 'decimals = "=2"'),
@@ -124,7 +137,8 @@ class ScoreTest(unittest.TestCase):
                      '$anstypes = array("number","number")\n$anstypes[2] = "essay"\n$answer = array(1,2,"")',
                      '<p>First $answerbox[0] Second $answerbox[1]</p><pre>if (x &lt; 3) {\n  record(x)\n}</pre>'
                      '<p>Notes $answerbox[2]</p><span hidden><strong>PRIVATE</strong></span>'
-                     '<div style="display: none">PRIVATE</div><aside aria-hidden="true">PRIVATE</aside>')
+                     '<div style="display: none">PRIVATE</div><aside aria-hidden="true">PRIVATE</aside>'
+                     '<span style="DISPLAY: /* comment */ none !important">PRIVATE</span>')
         report = self.check()
         tests = report['questions']['extended']['tests']
         self.assertEqual(len(tests), 6)
@@ -146,7 +160,7 @@ class ScoreTest(unittest.TestCase):
             ('formula', 'chemeqn', '$answer = "CO_2"'),
             ('reaction', 'chemeqn', '$answer = "2H_2 + O_2 -> 2H_2O"\n$answerformat = "reaction"'),
             ('word', 'string', '$answer = "UP or OUT"\n$strflags = "ignore_case=0"'),
-            ('text-collision', 'string', '$answer = "zzzz"'),
+            ('text-collision', 'string', '$answer = "zzzz or synthetic mismatch 29"'),
             ('formula-collision', 'chemeqn', '$answer = "XeF_6"'),
             ('interval-collision', 'interval', '$answer = "[765431,765432]"'),
         ]:

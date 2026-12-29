@@ -888,9 +888,15 @@ if ($blind && !$failed && $checked) {
     $body = "Copy the Packet line into your reply. Answer each 'Answer as:' line after the last |.\n"
         . "Choices: the option letter. Select all: letters joined by commas. Matching: the option letter for each row, "
         . "top to bottom, joined by commas. Otherwise enter the requested value, expression or term.\n" . $blindText;
-    // The public-facing identifier describes exactly what the reader saw.
-    // Secret keys, hints and solutions affect only the private input receipt.
-    $token = hash('sha256', $body);
+    // An opaque ID is safe for the reader. Only the private receipt knows
+    // whether the visible content, answer key and requested scope are unchanged.
+    $priorFile = "$work/review/previous-packet.json";
+    $prior = is_file($priorFile) ? json_decode(file_get_contents($priorFile), true) : [];
+    $same = is_array($prior) && preg_match('/^[a-f0-9]{64}$/D', $prior['packet'] ?? '')
+        && ($prior['body_sha256'] ?? $prior['packet']) === hash('sha256', $body)
+        && ($prior['keys_sha256'] ?? null) === hash('sha256', $keyFile)
+        && ($prior['requested'] ?? null) === $only;
+    $token = $same ? $prior['packet'] : bin2hex(random_bytes(32));
     $packet = ['schema' => 1, 'packet' => $token, 'input_sha256' => $inputDigest, 'requested' => $only,
         'ids' => array_map('strval', array_keys($results)), 'teacher' => $teacherRefs];
     if ($reader) {
@@ -900,7 +906,8 @@ if ($blind && !$failed && $checked) {
         writeReviewFile("$work/review/keys.txt", $keyFile);
         writeReviewFile("$work/review/blind.txt", $studentText);
         writeReviewFile("$work/review/packet.json", json_encode($packet + [
-            'blind_sha256' => hash('sha256', $studentText), 'keys_sha256' => hash('sha256', $keyFile),
+            'body_sha256' => hash('sha256', $body), 'blind_sha256' => hash('sha256', $studentText),
+            'keys_sha256' => hash('sha256', $keyFile),
             'key_count' => substr_count($keyFile, "\n")], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . "\n");
     }
 }
